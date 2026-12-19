@@ -85,10 +85,12 @@ describe("VfsPath.parseText", () => {
     expect(VfsPath.parseText(text).ok).toBe(false);
   });
 
-  it("splits at the first colon so names may contain colons", () => {
-    const path = unwrap(VfsPath.parseText("media:/a:b"));
+  it("writes a colon in a name as %3A and refuses a raw one", () => {
+    const path = unwrap(VfsPath.parseText("media:/a%3Ab"));
     expect(path.rootId).toBe("media");
     expect(path.segments).toEqual(["a:b"]);
+    expect(path.toString()).toBe("media:/a%3Ab");
+    expect(VfsPath.parseText("media:/a:b").ok).toBe(false);
   });
 });
 

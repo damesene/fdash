@@ -206,7 +206,11 @@ function percent(byte: number): string {
   return `%${byte.toString(16).toUpperCase().padStart(2, "0")}`;
 }
 
-/** Inverse of {@link encodeSegment}; also accepts percent-encoded UTF-8 from URLs. */
+/**
+ * Inverse of {@link encodeSegment}. Only the canonical spelling is accepted (C-29): exactly what
+ * `encodeSegment` produces, so `a%3Ab` but not `a:b`, `%3a`, `%41` or `%C3%A9` for `é`. One name
+ * has one text, which keeps URLs, cache keys and comparisons unambiguous.
+ */
 export function decodeSegment(text: string): Result<EntryName, DomainError> {
   if (!text.isWellFormed()) {
     return err(domainError("INVALID_NAME", "Text form must be well-formed Unicode"));
@@ -227,7 +231,15 @@ export function decodeSegment(text: string): Result<EntryName, DomainError> {
     bytes.push(...entryNameToBytes(char as EntryName));
     index += char.length;
   }
-  return entryNameFromBytes(Uint8Array.from(bytes));
+  const name = entryNameFromBytes(Uint8Array.from(bytes));
+  if (name.ok && encodeSegment(name.value) !== text) {
+    return err(
+      domainError("INVALID_NAME", "Name is not in canonical text form", {
+        expected: encodeSegment(name.value),
+      }),
+    );
+  }
+  return name;
 }
 
 function parseTextAtDepth(text: string, depth: number): Result<VfsPath, DomainError> {

@@ -1,9 +1,11 @@
 import type { PathSegmentDto, VfsPathDto } from "@fdash/contracts";
 import {
   type DomainError,
+  domainError,
   type EntryName,
   entryNameFromBytes,
   entryNameToBytes,
+  err,
   hasEscapedBytes,
   ok,
   parseEntryName,
@@ -68,8 +70,27 @@ export function fromPathDto(dto: VfsPathDto): Result<VfsPath, DomainError> {
   return ok(VfsPath.inTree(root, segments));
 }
 
+/**
+ * One name, one wire form (G43): a string must be well-formed Unicode (no lone surrogates, which
+ * other languages and SQLite TEXT cannot keep), and `{ bytes }` must not be valid UTF-8 (that name
+ * is sent as a string). Anything else is `INVALID_NAME`, so two spellings never name one file.
+ */
 export function fromSegmentDto(segment: PathSegmentDto): Result<EntryName, DomainError> {
-  return typeof segment === "string"
-    ? parseEntryName(segment)
-    : entryNameFromBytes(new Uint8Array(Buffer.from(segment.bytes, "base64")));
+  if (typeof segment === "string") {
+    if (!segment.isWellFormed()) {
+      return err(
+        domainError("INVALID_NAME", "A name string must be well-formed Unicode; send { bytes } instead"),
+      );
+    }
+    return parseEntryName(segment);
+  }
+  const bytes = Buffer.from(segment.bytes, "base64");
+  if (bytes.toString("base64") !== segment.bytes) {
+    return err(domainError("INVALID_NAME", "Name bytes must be canonical base64"));
+  }
+  const name = entryNameFromBytes(new Uint8Array(bytes));
+  if (name.ok && !hasEscapedBytes(name.value)) {
+    return err(domainError("INVALID_NAME", "A valid UTF-8 name must be sent as a string"));
+  }
+  return name;
 }

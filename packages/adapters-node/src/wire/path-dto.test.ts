@@ -2,7 +2,7 @@ import { VfsPathSchema } from "@fdash/contracts";
 import { entryNameFromBytes, type RootId, unwrap, VfsPath } from "@fdash/domain";
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { fromPathDto, toPathDto } from "./path-dto.ts";
+import { fromPathDto, fromSegmentDto, toPathDto } from "./path-dto.ts";
 
 describe("path DTO mapping", () => {
   it("sends valid UTF-8 names as strings and other names as bytes", () => {
@@ -51,5 +51,14 @@ describe("path DTO mapping", () => {
         segments: [],
       }).ok,
     ).toBe(false);
+  });
+
+  it("accepts exactly one wire form per name", () => {
+    const escaped = Buffer.from([0x61, 0xff]).toString("base64");
+    expect(fromSegmentDto({ bytes: escaped }).ok).toBe(true);
+    expect(fromSegmentDto("a\udcff").ok).toBe(false); // lone surrogate: must be { bytes }
+    expect(fromSegmentDto({ bytes: Buffer.from("abc").toString("base64") }).ok).toBe(false); // must be a string
+    expect(escaped).toBe("Yf8=");
+    expect(fromSegmentDto({ bytes: "Yf9=" }).ok).toBe(false); // same bytes, non-canonical base64
   });
 });

@@ -1,6 +1,7 @@
 export * from "./common.ts";
 export * from "./config.ts";
 export * from "./entries.ts";
+export * from "./http/query-string.ts";
 export * from "./http/route.ts";
 export * from "./http/routes.ts";
 export * from "./ipc/worker-protocol.ts";

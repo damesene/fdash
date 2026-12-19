@@ -1,6 +1,6 @@
 # M0 plan: foundation
 
-Status: in progress. Step 1 implemented; step 2 (architecture review) next.
+Status: done. Step 1, step 2 (reviews a to p) and step 4 complete; tagged `m0-done`.
 
 M0 is split in two by the owner's instructions:
 
@@ -59,16 +59,21 @@ M0 is split in two by the owner's instructions:
 
 From `architecture-review.md`; each milestone plan picks up its items and its review checks them.
 
-| Finding                  | What                                                                                                                             | Milestone           |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
-| F-07                     | `completedSteps` sent as one array; page it for resumes of millions of steps                                                     | M3                  |
-| F-10                     | Supervisor-side validation of worker messages, including protocol version mismatch                                               | M3                  |
-| F-16, F-26               | Feature hooks and `features/` folder in the web app; workspace model aligned with brief 11.2 (tab ids, history, sort, view mode) | M2                  |
-| F-19                     | Streaming routes (`content`, `upload`) in `RouteContract`                                                                        | M1                  |
-| F-21                     | DTO fields without a port source (plan expiry, pending question, job task)                                                       | M1, M3              |
-| F-23                     | Remote provider failures: `IO_ERROR` with `details.reason` (decided, TSDoc in `DomainError`)                                     | done                |
-| F-27                     | Desktop-only plugin command: `Platform` port in web-core and a platform action                                                   | M5                  |
-| F-29 to F-35, F-37, F-40 | Remaining nits                                                                                                                   | with their features |
+| Finding                                                  | What                                                                                                                                                                                                                                                             | Milestone                                      |
+| -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| F-07                                                     | `completedSteps` sent as one array; page it for resumes of millions of steps                                                                                                                                                                                     | M3                                             |
+| F-10                                                     | Supervisor-side validation of worker messages, including protocol version mismatch                                                                                                                                                                               | M3                                             |
+| F-16, F-26                                               | Feature hooks and `features/` folder in the web app; workspace model aligned with brief 11.2 (tab ids, history, sort, view mode)                                                                                                                                 | M2                                             |
+| F-19                                                     | Streaming routes (`content`, `upload`) in `RouteContract`                                                                                                                                                                                                        | M1                                             |
+| F-21                                                     | DTO fields without a port source (plan expiry, pending question, job task)                                                                                                                                                                                       | M1, M3                                         |
+| F-23                                                     | Remote provider failures: `IO_ERROR` with `details.reason` (decided, TSDoc in `DomainError`)                                                                                                                                                                     | done                                           |
+| F-27                                                     | Desktop-only plugin command: `Platform` port in web-core and a platform action                                                                                                                                                                                   | M5                                             |
+| F-29 to F-35, F-37, F-40                                 | Remaining nits                                                                                                                                                                                                                                                   | with their features                            |
+| G15, G39, G41 to G44                                     | Names never as lone surrogates in JSON or SQLite; canonical text form; strict query decoding; one wire form per name; segment-typed rename and mkdir names                                                                                                       | done (M0 review fixes, query decoding with M1) |
+| G34, G36, G40, G46                                       | Tolerant client parsing of additions; start id in hello and welcome; no SPA fallback for missing chunks; sort, search and display rules for escaped names                                                                                                        | M2                                             |
+| G16, G18, G19, G23, G24, G30 (limit), G35, G37, G38, G45 | Binary framing spec; stale comments; incompatible worker error; per-owner event delivery; mount roots in `mounts.closed`; source-count limit test; stored cleanup data; `notResumable` on the wire; idempotency across restart; `invalidName` question           | M3                                             |
+| G17, G20 to G22, G25 to G27                              | Worker capabilities and sandbox launch; structured paths in the plugin runtime API; created directories reported as made; plugin versions on operations and mounts; per-user column cache; task reads checked against the owner; capability URLs without cookies | M5                                             |
+| G28, G29, G30 (selection shape), G31 to G33              | Batch access checks; symlink rule wording; selection over incomplete listings; server-side sort and snapshots; incremental change events; totals and archive paging                                                                                              | multi-user and paging backlog                  |
 
 ## Archive plugin and iframe UI readiness (owner decision 2026-12-19), carried to M5
 

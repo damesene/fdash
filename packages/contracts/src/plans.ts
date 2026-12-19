@@ -1,11 +1,17 @@
 import { z } from "zod";
-import { ConflictPolicySchema, IdSchema, TimestampSchema, VfsPathSchema } from "./common.ts";
+import {
+  ConflictPolicySchema,
+  IdSchema,
+  PathSegmentSchema,
+  TimestampSchema,
+  VfsPathSchema,
+} from "./common.ts";
 
 export const OperationSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("mkdir"), path: VfsPathSchema }),
   z.object({ type: z.literal("copy"), from: VfsPathSchema, to: VfsPathSchema }),
   z.object({ type: z.literal("move"), from: VfsPathSchema, to: VfsPathSchema }),
-  z.object({ type: z.literal("rename"), path: VfsPathSchema, newName: z.string().min(1) }),
+  z.object({ type: z.literal("rename"), path: VfsPathSchema, newName: PathSegmentSchema }),
   z.object({ type: z.literal("delete"), path: VfsPathSchema }),
   z.object({ type: z.literal("writeFile"), path: VfsPathSchema, contentBase64: z.base64() }),
   /** Plugin code run in the job worker; writes only `declaredOutputs`, through core streams. */
@@ -44,12 +50,14 @@ export const TransferPlanRequestSchema = z.object({
 
 export const CreateFolderPlanRequestSchema = z.object({
   parent: VfsPathSchema,
-  name: z.string().min(1),
+  /** A segment like those of paths, so a name with escaped bytes survives (G44). */
+  name: PathSegmentSchema,
 });
 
 export const RenamePlanRequestSchema = z.object({
   path: VfsPathSchema,
-  newName: z.string().min(1),
+  /** A segment like those of paths: renaming keeps or sets bytes that are not UTF-8 (G44). */
+  newName: PathSegmentSchema,
 });
 
 export const DeletePlanRequestSchema = z.object({

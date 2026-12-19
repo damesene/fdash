@@ -98,7 +98,11 @@ describe("names as bytes", () => {
     );
   });
 
-  it("accepts percent-encoded UTF-8 from URLs as the same name", () => {
-    expect(unwrap(decodeSegment("caf%C3%A9"))).toBe("caf\u00e9");
+  it("accepts only the canonical spelling of a name (one name, one text)", () => {
+    expect(unwrap(decodeSegment("caf\u00e9"))).toBe("caf\u00e9");
+    expect(unwrap(decodeSegment("a%3Ab%25%2F"))).toBe("a:b%/");
+    for (const spelling of ["caf%C3%A9", "a:b", "a%3ab", "%41", "a/b", "%7F%"]) {
+      expect(decodeSegment(spelling).ok, spelling).toBe(false);
+    }
   });
 });
