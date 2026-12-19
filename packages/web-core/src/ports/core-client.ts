@@ -1,0 +1,28 @@
+import type { ErrorCode, RouteResponse, routes } from "@fdash/contracts";
+
+/**
+ * Why a core call failed, as the UI needs to distinguish it:
+ * - `api`: the core answered with an error envelope (a validated `ErrorCode`);
+ * - `network`: the core could not be reached (offline, proxy down, timeout);
+ * - `protocol`: the core answered something that does not match the contract (a bug or a version skew).
+ */
+export type CoreClientError =
+  | { readonly kind: "api"; readonly code: ErrorCode; readonly message: string; readonly status: number }
+  | { readonly kind: "network"; readonly message: string }
+  | { readonly kind: "protocol"; readonly message: string };
+
+export type ClientResult<T> =
+  { readonly ok: true; readonly value: T } | { readonly ok: false; readonly error: CoreClientError };
+
+/**
+ * The only way the web UI talks to the core (brief 14). The browser implementation uses HTTP and a
+ * WebSocket; a desktop shell can implement it over IPC. Every method validates the response against
+ * its contract and never throws for expected failures.
+ *
+ * Grows milestone by milestone: listing and plans in M1, jobs in M3.
+ */
+export interface CoreClient {
+  health(): Promise<ClientResult<RouteResponse<typeof routes.health>>>;
+  me(): Promise<ClientResult<RouteResponse<typeof routes.me>>>;
+  listRoots(): Promise<ClientResult<RouteResponse<typeof routes.listRoots>>>;
+}

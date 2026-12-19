@@ -22,3 +22,8 @@ export const API_PREFIX = "/api/v1";
 /** Header every mutating request must carry (CSRF protection). */
 export const CSRF_HEADER = "x-fdash";
 export const CSRF_HEADER_VALUE = "1";
+
+/** Body type of a successful response of a route, as the client receives it after validation. */
+export type RouteResponse<C extends RouteContract> = C["response"] extends z.ZodType
+  ? z.output<C["response"]>
+  : null;
