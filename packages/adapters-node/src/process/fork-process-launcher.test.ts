@@ -1,0 +1,173 @@
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import type { ManagedProcess } from "@fdash/application";
+import { afterEach, describe, expect, it } from "vitest";
+import { createTempDir, type TempDir } from "../test-support/temp-dir.ts";
+import { ForkProcessLauncher, permissionArgs } from "./fork-process-launcher.ts";
+
+/**
+ * Probe (ADR-0002): real child processes. Verifies the IPC channel, killing a whole process group
+ * and that a detached worker exits when its parent dies.
+ *
+ * Only process groups started by this test are signalled, through their `ManagedProcess`. Fixtures
+ * end by themselves after 15 s, so a failing test leaves nothing behind.
+ */
+
+const fixtures = fileURLToPath(new URL("../../test-fixtures/", import.meta.url));
+const launcher = new ForkProcessLauncher();
+const started: ManagedProcess[] = [];
+
+interface Message {
+  readonly type: string;
+  readonly pid?: number;
+  readonly message?: unknown;
+}
+
+/** Signal 0 only checks existence; it never affects the process. */
+function isAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function waitFor(predicate: () => boolean, timeoutMs: number): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  while (!predicate()) {
+    if (Date.now() > deadline) throw new Error(`Condition not met within ${timeoutMs} ms`);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+}
+
+function nextMessage(child: ManagedProcess, type: string): Promise<Message> {
+  return new Promise((resolve) => {
+    child.onMessage((raw) => {
+      const message = raw as Message;
+      if (message.type === type) resolve(message);
+    });
+  });
+}
+
+function exited(child: ManagedProcess): Promise<{ code: number | null; signal: string | null }> {
+  return new Promise((resolve) => child.onExit((code, signal) => resolve({ code, signal })));
+}
+
+function spawn(entry: string, args: string[] = []): ManagedProcess {
+  const child = launcher.spawn({ entry: join(fixtures, entry), args });
+  started.push(child);
+  return child;
+}
+
+afterEach(() => {
+  for (const child of started.splice(0)) child.kill("SIGKILL");
+});
+
+describe("ForkProcessLauncher (probe)", () => {
+  it("exchanges messages over IPC and the child exits when the channel disconnects", async () => {
+    const child = spawn("echo-child.mjs");
+    await nextMessage(child, "ready");
+    const echo = nextMessage(child, "echo");
+    expect(child.send({ hello: "worker" })).toBe(true);
+    expect((await echo).message).toEqual({ hello: "worker" });
+    const exit = exited(child);
+    child.disconnect();
+    expect(await exit).toEqual({ code: 0, signal: null });
+    expect(child.send({ late: true })).toBe(false);
+  });
+
+  it("kills the whole process group, including grandchildren", async () => {
+    const child = spawn("echo-child.mjs");
+    await nextMessage(child, "ready");
+    const grandchildMessage = nextMessage(child, "grandchild");
+    child.send({ type: "spawnGrandchild" });
+    const grandchildPid = (await grandchildMessage).pid ?? -1;
+    expect(isAlive(grandchildPid)).toBe(true);
+    const exit = exited(child);
+    child.kill("SIGTERM");
+    expect((await exit).signal).toBe("SIGTERM");
+    await waitFor(() => !isAlive(grandchildPid), 3000);
+  });
+
+  it("a detached worker exits by itself when its parent is killed", async () => {
+    const parent = spawn("intermediate.mjs");
+    const workerPid = (await nextMessage(parent, "worker")).pid ?? -1;
+    expect(isAlive(workerPid)).toBe(true);
+    // The worker lives in its own process group, so killing the parent's group leaves it running
+    // unless it reacts to the disconnect of its IPC channel.
+    parent.kill("SIGKILL");
+    await waitFor(() => !isAlive(workerPid), 5000);
+  });
+
+  it("reports an exit listener registered after the exit immediately", async () => {
+    const child = spawn("echo-child.mjs");
+    await nextMessage(child, "ready");
+    const exit = exited(child);
+    child.disconnect();
+    await exit;
+    const late = await exited(child);
+    expect(late.code).toBe(0);
+  });
+
+  it("reports a failing entry module as a non-zero exit", async () => {
+    const child = spawn("does-not-exist.mjs");
+    expect((await exited(child)).code).not.toBe(0);
+  });
+});
+
+describe("Node permission model (probe, ADR-0003)", () => {
+  let sandbox: TempDir | undefined;
+
+  afterEach(() => {
+    sandbox?.remove();
+  });
+
+  it("confines file access, processes, workers and network to what is granted", async () => {
+    sandbox = createTempDir("permission");
+    const allowed = join(sandbox.path, "allowed");
+    const forbidden = join(sandbox.path, "forbidden");
+    mkdirSync(allowed);
+    mkdirSync(forbidden);
+    writeFileSync(join(allowed, "input.txt"), "in");
+    writeFileSync(join(forbidden, "secret.txt"), "secret");
+
+    const child = launcher.spawn({
+      entry: join(fixtures, "permission-probe.mjs"),
+      args: [allowed, forbidden],
+      permissions: {
+        fsRead: [fixtures, allowed],
+        fsWrite: [allowed],
+        allowNetwork: false,
+        allowChildProcess: false,
+        allowWorkers: false,
+      },
+    });
+    started.push(child);
+    const report = await new Promise<unknown>((resolve) => child.onMessage(resolve));
+    expect(report).toEqual({
+      readAllowed: "allowed",
+      readForbidden: "denied",
+      writeAllowed: "allowed",
+      writeForbidden: "denied",
+      network: "denied",
+      childProcess: "denied",
+      worker: "denied",
+      permissionApi: "false",
+    });
+  });
+
+  it("translates permissions into Node flags", () => {
+    expect(
+      permissionArgs({
+        fsRead: ["/a"],
+        fsWrite: ["/b"],
+        allowNetwork: true,
+        allowChildProcess: false,
+        allowWorkers: false,
+      }),
+    ).toEqual(["--permission", "--allow-fs-read=/a", "--allow-fs-write=/b", "--allow-net"]);
+    expect(permissionArgs(undefined)).toEqual([]);
+  });
+});

@@ -1,6 +1,6 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
 import { cruise, type ICruiseResult } from "dependency-cruiser";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
@@ -173,7 +173,10 @@ describe("dependency rules (brief 4.1)", () => {
   let violations: ICruiseResult["summary"]["violations"];
 
   beforeAll(async () => {
-    root = mkdtempSync(join(tmpdir(), "fdash-architecture-"));
+    // On disk, not in /tmp (which may be memory-backed).
+    const base = fileURLToPath(new URL("../../../.test-tmp/", import.meta.url));
+    mkdirSync(base, { recursive: true });
+    root = mkdtempSync(join(base, "architecture-"));
     scaffold(root, cases);
     const result = await cruise(
       ["apps", "packages", "plugins", "templates"],

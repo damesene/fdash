@@ -1,0 +1,107 @@
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { createTempDir, type TempDir } from "../test-support/temp-dir.ts";
+import { loadConfig, parseCompactRoots, toInstanceConfig } from "./load-config.ts";
+
+describe("loadConfig", () => {
+  let dir: TempDir;
+  let file: string;
+
+  beforeEach(() => {
+    dir = createTempDir("config");
+    file = join(dir.path, "fdash.yaml");
+  });
+
+  afterEach(() => dir.remove());
+
+  it("reads fdash.yaml and fills defaults", async () => {
+    writeFileSync(file, "roots:\n  - id: media\n    path: /data/media\n");
+    const result = await loadConfig({ file, env: {} });
+    expect(result.ok && result.config.roots).toEqual([{ id: "media", path: "/data/media", writable: true }]);
+    expect(result.ok && result.config.server.host).toBe("127.0.0.1");
+  });
+
+  it("lets environment variables override individual keys", async () => {
+    writeFileSync(file, "server:\n  port: 9000\nroots:\n  - id: media\n    path: /data/media\n");
+    const result = await loadConfig({
+      file,
+      env: {
+        FDASH_HOST: "0.0.0.0",
+        FDASH_PORT: "8081",
+        FDASH_PUBLIC_URL: "https://files.example.org",
+        FDASH_LOG_LEVEL: "debug",
+      },
+    });
+    expect(result.ok && result.config.server).toEqual({
+      host: "0.0.0.0",
+      port: 8081,
+      publicUrl: "https://files.example.org",
+      logLevel: "debug",
+    });
+  });
+
+  it("works without a file when FDASH_ROOTS provides the roots", async () => {
+    const result = await loadConfig({
+      file,
+      env: { FDASH_ROOTS: "media=/data/media:rw,backup=/data/backup:ro" },
+    });
+    expect(result.ok && result.config.roots).toEqual([
+      { id: "media", path: "/data/media", writable: true },
+      { id: "backup", path: "/data/backup", writable: false },
+    ]);
+  });
+
+  it("names the file and every problem when the configuration is invalid", async () => {
+    writeFileSync(file, "roots:\n  - id: Media\n    path: /m\nsrever: {}\n");
+    const result = await loadConfig({ file, env: {} });
+    expect(result.ok).toBe(false);
+    const message = result.ok ? "" : result.error.message;
+    expect(message).toContain(file);
+    expect(message).toContain("roots.0.id");
+    expect(message).toContain("srever");
+  });
+
+  it("rejects broken YAML and non-mapping documents with a clear message", async () => {
+    writeFileSync(file, "roots: [unclosed");
+    const broken = await loadConfig({ file, env: {} });
+    expect(broken.ok ? "" : broken.error.message).toContain("not valid YAML");
+    writeFileSync(file, "- a\n- b\n");
+    const list = await loadConfig({ file, env: {} });
+    expect(list.ok ? "" : list.error.message).toContain("mapping");
+  });
+
+  it("rejects a non-numeric port override", async () => {
+    const result = await loadConfig({ file, env: { FDASH_ROOTS: "m=/m", FDASH_PORT: "eighty" } });
+    expect(result.ok ? "" : result.error.message).toContain("FDASH_PORT");
+  });
+
+  it("requires roots from somewhere", async () => {
+    const result = await loadConfig({ file, env: {} });
+    expect(result.ok ? "" : result.error.message).toContain("roots");
+  });
+});
+
+describe("parseCompactRoots", () => {
+  it("keeps colons inside paths and defaults to writable", () => {
+    const result = parseCompactRoots("a=/mnt/x:y, b=/b:ro");
+    expect(result.ok && result.value).toEqual([
+      { id: "a", path: "/mnt/x:y", writable: true },
+      { id: "b", path: "/b", writable: false },
+    ]);
+  });
+
+  it("rejects entries without an id", () => {
+    expect(parseCompactRoots("/data/media").ok).toBe(false);
+  });
+});
+
+describe("toInstanceConfig", () => {
+  it("exposes only core values and converts the writeFile limit to bytes", async () => {
+    const result = await loadConfig({ file: "/nonexistent/fdash.yaml", env: { FDASH_ROOTS: "m=/m" } });
+    if (!result.ok) throw new Error(result.error.message);
+    const instance = toInstanceConfig(result.config);
+    expect(instance.jobs.maxWriteFileBytes).toBe(1024 * 1024);
+    expect(Object.keys(instance).sort()).toEqual(["jobs", "plans", "plugins", "uploads"]);
+  });
+});

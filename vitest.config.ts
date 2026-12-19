@@ -12,6 +12,8 @@ export default defineConfig({
     include: ["{apps,packages,plugins}/*/src/**/*.test.{ts,tsx}", "tooling/*/src/**/*.test.ts"],
     exclude: ["**/node_modules/**", "**/dist/**"],
     environment: "node",
+    // The dev machine has 3 cores and 10 GB RAM shared with /tmp; keep parallelism modest.
+    maxWorkers: 3,
     restoreMocks: true,
   },
 });
