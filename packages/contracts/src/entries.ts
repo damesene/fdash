@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { FileTimeSchema, RootIdSchema, VfsPathStringSchema } from "./common.ts";
+import { FileTimeSchema, ProviderIdSchema, RootIdSchema, VfsPathStringSchema } from "./common.ts";
 
 export const RootCapabilitiesSchema = z.object({
   writable: z.boolean(),
@@ -8,10 +8,14 @@ export const RootCapabilitiesSchema = z.object({
   supportsPosixPermissions: z.boolean(),
 });
 
+/** Set for a mounted root: the archive it shows and the provider that opened it. */
+export const RootMountSchema = z.object({ source: VfsPathStringSchema, providerId: ProviderIdSchema });
+
 export const RootSchema = z.object({
   id: RootIdSchema,
   label: z.string(),
   capabilities: RootCapabilitiesSchema,
+  mount: RootMountSchema.optional(),
 });
 
 export const EntrySchema = z.object({

@@ -1,3 +1,4 @@
+export { FakeArchiveProviderFactory } from "./fake-archive-provider-factory.ts";
 export { FakeClock } from "./fake-clock.ts";
 export { FakeIdentityProvider } from "./fake-identity-provider.ts";
 export { FakeFileWatcher, FakeJobScheduler, FakeWorker, FakeWorkerPool } from "./fake-job-control.ts";

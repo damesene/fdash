@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { IdSchema, VfsPathStringSchema } from "./common.ts";
+import { IdSchema, RootIdSchema, VfsPathStringSchema } from "./common.ts";
 import { JobProgressSchema, JobQuestionSchema, JobSchema } from "./jobs.ts";
 import { RestartStateSchema } from "./system.ts";
 
@@ -8,6 +8,11 @@ import { RestartStateSchema } from "./system.ts";
 export const WsClientMessageSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("watch"), paths: z.array(VfsPathStringSchema).max(200) }),
   z.object({ type: z.literal("unwatch"), paths: z.array(VfsPathStringSchema).max(200) }),
+  /**
+   * The full set of mounted roots this client's tabs show, sent whenever it changes. Keeps them
+   * open; a disconnect releases them (after the idle grace period).
+   */
+  z.object({ type: z.literal("mounts.inUse"), rootIds: z.array(RootIdSchema).max(200) }),
 ]);
 
 export const WsServerMessageSchema = z.discriminatedUnion("type", [
@@ -19,6 +24,12 @@ export const WsServerMessageSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("settings.changed") }),
   /** Restart scheduled, cancelled or starting; on `restarting` the client shows its overlay. */
   z.object({ type: z.literal("system.restart"), state: RestartStateSchema }),
+  /** Mounted roots closed while possibly in use; tabs move to the outermost source's folder. */
+  z.object({
+    type: z.literal("mounts.closed"),
+    rootIds: z.array(RootIdSchema).min(1),
+    reason: z.enum(["pluginUnavailable", "sourceChanged", "providerFailed"]),
+  }),
 ]);
 
 export type WsClientMessage = z.infer<typeof WsClientMessageSchema>;

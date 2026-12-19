@@ -46,7 +46,7 @@ export const PACKAGE_RULES: Readonly<Record<PackageKey, PackageRule>> = {
   server: { dir: "apps/server", allowed: ["domain", "application", "contracts", "adapters-node"] },
   worker: { dir: "apps/worker", allowed: ["domain", "contracts", "adapters-node", "job-runtime"] },
   "plugin-host": { dir: "apps/plugin-host", allowed: ["contracts", "adapters-node"] },
-  web: { dir: "apps/web", allowed: ["web-core", "ui-kit", "contracts", "plugin-sdk"] },
+  web: { dir: "apps/web", allowed: ["web-core", "ui-kit", "contracts"] },
   plugins: { dir: "plugins/[^/]+", allowed: ["plugin-sdk"] },
   "plugin-template": { dir: "templates/plugin", allowed: ["plugin-sdk"] },
 };

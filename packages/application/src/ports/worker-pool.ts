@@ -73,9 +73,15 @@ export interface WorkerHandle {
  *   (`exited` with `protocolError`).
  * - Heartbeat timeout and cancel grace period are enforced here, with values from configuration.
  * - `listener` receives events in order and `exited` exactly once, last.
- * - Temporary files announced by `stepStarted` are removed when the worker is killed, through the
+ * - A plan that reads from mounted roots gets every root of each mount chain (the archive's own
+ *   root first). The worker runs the plugin's provider code itself, with read access to the
+ *   plugin's directory and to the outermost source file only (brief 7.1, 8.1). A plan with
+ *   `pluginOperation` steps also gets the code of those plugins; their reads are limited to the
+ *   step's inputs and their writes to partial files of its declared outputs.
+ * - Temporary files announced by `stepStarted` or `partialFile` are removed when the worker is killed, through the
  *   root's `VfsProvider`, and only when `isPartialFileFor(path, jobId)` holds and the file lies in the
- *   directory of the step's target. Any other announced path is a protocol error (`protocolError`).
+ *   directory of the step's target (or below a declared output of a `pluginOperation` step). Any
+ *   other announced path is a protocol error (`protocolError`).
  */
 export interface WorkerPool {
   start(

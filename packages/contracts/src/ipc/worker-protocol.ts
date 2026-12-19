@@ -4,6 +4,7 @@ import {
   ErrorBodySchema,
   ErrorCodeSchema,
   IdSchema,
+  ProviderIdSchema,
   RootIdSchema,
   VfsPathStringSchema,
 } from "../common.ts";
@@ -24,7 +25,31 @@ export const WORKER_PROTOCOL_VERSION = 1;
  */
 export const WorkerRootProviderSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("local"), osPath: z.string().min(1) }),
+  /**
+   * A mounted root: the worker opens `source` (a path in another root of the same message) with the
+   * provider code of plugin `pluginId` from `plugins`. Nested mounts chain through `source`.
+   */
+  z.object({
+    type: z.literal("plugin"),
+    providerId: ProviderIdSchema,
+    pluginId: z.string().min(1),
+    source: VfsPathStringSchema,
+  }),
 ]);
+
+/**
+ * Plugin code a plan worker loads (mounted roots, `pluginOperation` steps). The worker runs it with
+ * read access to `directory` and, for providers, to the outermost source file only; it reaches
+ * every other path through the core's VFS (brief 8.1, ADR-0003).
+ */
+export const WorkerPluginCodeSchema = z.object({
+  id: z.string().min(1),
+  version: z.string().min(1),
+  /** OS path of the plugin's directory (server side only, like `osPath`). */
+  directory: z.string().min(1),
+  /** Server entry module, relative to `directory`. */
+  serverEntry: z.string().min(1),
+});
 
 /** A root as a plan worker needs it. */
 export const WorkerRootSchema = z.object({
@@ -48,6 +73,8 @@ export const WorkerJobSchema = z.discriminatedUnion("kind", [
     attempt: z.int().positive(),
     plan: PlanSchema,
     roots: z.array(WorkerRootSchema).min(1),
+    /** Code of the plugins whose providers or operations the plan uses. */
+    plugins: z.array(WorkerPluginCodeSchema).default([]),
     /** Refs of steps completed in earlier attempts. */
     completedSteps: z.array(z.string()),
     verifyCrossDeviceMoveWithChecksum: z.boolean(),
@@ -105,6 +132,12 @@ export const WorkerToSupervisorSchema = z.discriminatedUnion("type", [
      */
     partial: VfsPathStringSchema.optional(),
   }),
+  /**
+   * A further temporary file of the running step: one per output a `pluginOperation` writes
+   * (`.fdash-partial-<jobId>-<seq>-<part>`). Same deletion rule as `stepStarted.partial`; it must lie
+   * below one of the step's declared outputs.
+   */
+  z.object({ type: z.literal("partialFile"), ref: z.string().min(1), path: VfsPathStringSchema }),
   z.object({ type: z.literal("stepsDone"), steps: z.array(WorkerStepSchema).min(1) }),
   z.object({ type: z.literal("question"), question: JobQuestionSchema }),
   z.object({
@@ -122,6 +155,7 @@ export const WorkerToSupervisorSchema = z.discriminatedUnion("type", [
 ]);
 
 export type WorkerRoot = z.infer<typeof WorkerRootSchema>;
+export type WorkerPluginCode = z.infer<typeof WorkerPluginCodeSchema>;
 export type WorkerJob = z.infer<typeof WorkerJobSchema>;
 export type SupervisorToWorker = z.infer<typeof SupervisorToWorkerSchema>;
 export type WorkerToSupervisor = z.infer<typeof WorkerToSupervisorSchema>;

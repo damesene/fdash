@@ -1,7 +1,18 @@
 /**
- * Server entry of the plugin SDK (runs in a plugin host process). M0 skeleton: the API version and
- * the manifest type. The runtime interfaces (`PluginContext`, VFS read access, `PlanBuilder`) are
- * types in `@fdash/contracts` and arrive here in M5.
+ * Server entry of the plugin SDK (runs in a plugin host process and, for VFS providers and plugin
+ * operations, in job workers). M0 skeleton: the API version, the manifest type and the M5 draft
+ * runtime interfaces, which are types in `@fdash/contracts`.
  */
-export type { PluginManifest } from "@fdash/contracts";
+export type {
+  MountedVfs,
+  PluginAbortSignal,
+  PluginInputFs,
+  PluginManifest,
+  PluginOperationContext,
+  PluginOperationImplementation,
+  PluginOutputStream,
+  PluginVfsEntry,
+  RandomAccessSource,
+  VfsProviderImplementation,
+} from "@fdash/contracts";
 export { PLUGIN_API_VERSION } from "./version.ts";

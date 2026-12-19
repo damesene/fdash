@@ -14,9 +14,11 @@ export { OWNER_IDENTITY, OWNER_USER_ID, type UserIdentity } from "./identity.ts"
 export {
   type JobId,
   type PlanId,
+  type ProviderId,
+  parseConfiguredRootId,
   parseJobId,
   parsePlanId,
-  parseRootId,
+  parseProviderId,
   parseUserId,
   type RootId,
   type UserId,
@@ -42,7 +44,25 @@ export {
   transitionJob,
 } from "./job-state-machine.ts";
 export { type JobStep, type JobStepStatus, type StepRef, stepRef } from "./job-step.ts";
-export { type Operation, type OperationType, operationTarget, operationWrites } from "./operation.ts";
+export {
+  configuredRootOf,
+  isMountRootId,
+  type MountSpec,
+  mountChain,
+  mountDepth,
+  mountRootId,
+  mountSpecOf,
+  parseRootId,
+  pathLineage,
+} from "./mount.ts";
+export {
+  type JsonValue,
+  type Operation,
+  type OperationType,
+  operationSources,
+  operationTargets,
+  operationWrites,
+} from "./operation.ts";
 export { isPartialFileFor, partialFileName } from "./partial-file.ts";
 export { pathContains, pathKey } from "./path-key.ts";
 export { createPlan, excludeOperations, type Plan, type PlanInput, type PlanOrigin } from "./plan.ts";
@@ -56,4 +76,4 @@ export {
 export { type PlanIssue, type PlanValidationContext, validatePlan } from "./plan-validator.ts";
 export { andThen, type Err, err, mapResult, type Ok, ok, type Result, unwrap } from "./result.ts";
 export type { Root, RootCapabilities } from "./root.ts";
-export { VfsPath } from "./vfs-path.ts";
+export { MAX_MOUNT_DEPTH, VfsPath } from "./vfs-path.ts";

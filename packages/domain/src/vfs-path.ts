@@ -1,6 +1,6 @@
 import { type EntryName, parseEntryName } from "./entry-name.ts";
 import { type DomainError, domainError } from "./errors.ts";
-import { parseRootId, type RootId } from "./ids.ts";
+import { parseConfiguredRootId, parseProviderId, type RootId } from "./ids.ts";
 import { err, ok, type Result } from "./result.ts";
 
 /**
@@ -9,6 +9,11 @@ import { err, ok, type Result } from "./result.ts";
  * The domain never sees OS paths; only VFS adapters translate a `VfsPath` into one. Wire format:
  * `rootId:/a/b/c`; the root itself is `rootId:/`. Instances are immutable and can only be created
  * through the static factories, which reject empty segments, `.`, `..`, NUL and separators.
+ *
+ * A path inside a mounted root (an archive opened as a folder) has a mounted root id, so its wire
+ * format nests: `media:/a.zip//acme-zip.zip:/dir/file`, and an archive inside it
+ * `media:/a.zip//acme-zip.zip:/b.tar//acme-tar.tar:/x`. `//` cannot occur inside a path (empty
+ * segments are invalid), so the format is unambiguous. Helpers live in `mount.ts` (ADR-0004).
  */
 export class VfsPath {
   readonly rootId: RootId;
@@ -51,17 +56,9 @@ export class VfsPath {
     return ok(new VfsPath(rootId, segments));
   }
 
-  /** Parses the wire format `rootId:/a/b`. */
+  /** Parses the wire format `rootId:/a/b`, including paths in mounted roots (`source//provider:/a`). */
   static parseWire(text: string): Result<VfsPath, DomainError> {
-    const colon = text.indexOf(":");
-    if (colon <= 0) {
-      return err(domainError("VALIDATION_ERROR", "Path must look like 'rootId:/path'", { path: text }));
-    }
-    const rootId = parseRootId(text.slice(0, colon));
-    if (!rootId.ok) {
-      return rootId;
-    }
-    return VfsPath.parse(rootId.value, text.slice(colon + 1));
+    return parseWireAtDepth(text, 0);
   }
 
   get isRoot(): boolean {
@@ -119,4 +116,46 @@ export class VfsPath {
   toString(): string {
     return `${this.rootId}:${this.pathText}`;
   }
+}
+
+/** Archives inside archives are allowed, but not without limit. */
+export const MAX_MOUNT_DEPTH = 8;
+
+export const MOUNT_SEPARATOR = "//";
+
+function parseWireAtDepth(text: string, depth: number): Result<VfsPath, DomainError> {
+  const separator = text.lastIndexOf(MOUNT_SEPARATOR);
+  if (separator === -1) {
+    const colon = text.indexOf(":");
+    if (colon <= 0) {
+      return err(domainError("VALIDATION_ERROR", "Path must look like 'rootId:/path'", { path: text }));
+    }
+    const rootId = parseConfiguredRootId(text.slice(0, colon));
+    return rootId.ok ? VfsPath.parse(rootId.value, text.slice(colon + 1)) : rootId;
+  }
+  if (depth >= MAX_MOUNT_DEPTH) {
+    return err(
+      domainError("VALIDATION_ERROR", `Mounts nest at most ${MAX_MOUNT_DEPTH} levels deep`, { path: text }),
+    );
+  }
+  const colon = text.indexOf(":", separator + MOUNT_SEPARATOR.length);
+  if (colon === -1) {
+    return err(
+      domainError("VALIDATION_ERROR", "Mounted path must look like 'source//provider:/path'", { path: text }),
+    );
+  }
+  const source = parseWireAtDepth(text.slice(0, separator), depth + 1);
+  if (!source.ok) {
+    return source;
+  }
+  if (source.value.isRoot) {
+    return err(domainError("VALIDATION_ERROR", "A root cannot be mounted, only a file", { path: text }));
+  }
+  const provider = parseProviderId(text.slice(separator + MOUNT_SEPARATOR.length, colon));
+  if (!provider.ok) {
+    return provider;
+  }
+  // The only place besides mount.ts that builds a mounted root id; both use the same format.
+  const rootId = `${source.value.toString()}${MOUNT_SEPARATOR}${provider.value}` as RootId;
+  return VfsPath.parse(rootId, text.slice(colon + 1));
 }

@@ -4,7 +4,7 @@ import {
   type DomainError,
   domainError,
   err,
-  parseRootId,
+  parseConfiguredRootId,
   type Result,
   type Root,
   type RootId,
@@ -23,7 +23,7 @@ export class LocalRootRegistry implements RootRegistry {
   constructor(roots: readonly RootConfig[], platform: NodeJS.Platform = process.platform) {
     const posix = platform !== "win32";
     this.#roots = roots.map((root) => {
-      const id = parseRootId(root.id);
+      const id = parseConfiguredRootId(root.id);
       if (!id.ok) {
         // The config schema already enforces the pattern; reaching this is a programmer error.
         throw new Error(`Invalid root id '${root.id}' passed past config validation`);

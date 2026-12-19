@@ -8,11 +8,76 @@ import { z } from "zod";
 
 export const PLUGIN_ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,63}$/;
 
+/** A key chord in keymap notation: `Alt+F5`, `Ctrl+Shift+K`. Matched on the physical key. */
+export const KeyChordSchema = z
+  .string()
+  .regex(/^(?:(?:Ctrl|Alt|Shift|Meta)\+)*[^+\s]+$/, "Expected a key chord such as 'Alt+F5'");
+
 const CommandContributionSchema = z.strictObject({
   id: z.string().min(1),
   title: z.string().min(1),
   placements: z.array(z.enum(["contextMenu", "toolbar", "actionDialog", "palette"])).min(1),
   when: z.string().optional(),
+  /**
+   * Recommended default keys. Only a recommendation: the keymap owns key bindings, the user can
+   * remap them, and a chord already bound to another command is not taken (conflict shown).
+   */
+  keys: z.array(KeyChordSchema).default([]),
+});
+
+/** `PK\x03\x04` at offset 0 is `{ "offset": 0, "hex": "504b0304" }`. */
+const FileSignatureSchema = z.strictObject({
+  offset: z.int().nonnegative().max(65_536),
+  hex: z.string().regex(/^(?:[0-9a-f]{2}){1,64}$/, "Lower-case hex bytes expected"),
+});
+
+/**
+ * Opens matching files as read-only folders (archives browsed like directories). Detection: the
+ * extension, confirmed by a signature when any is declared. The provider is implemented in the
+ * server entry (`definePlugin({ vfsProviders: { <id>: ... } })`).
+ */
+const VfsProviderContributionSchema = z.strictObject({
+  id: z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/),
+  label: z.string().min(1),
+  extensions: z
+    .array(z.string().regex(/^(?:\.[a-z0-9]+)+$/, "Lower-case extension with dot expected"))
+    .min(1),
+  signatures: z.array(FileSignatureSchema).default([]),
+});
+
+/**
+ * Work the plugin does inside a job worker as a `pluginOperation` plan step (pack, unpack). `form`
+ * is the JSON Schema (subset, brief 8.6) of the options the user fills in; the plugin's command
+ * builds the plan with the declared outputs.
+ */
+const OperationContributionSchema = z.strictObject({
+  id: z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/),
+  title: z.string().min(1),
+  form: z.record(z.string(), z.unknown()).optional(),
+});
+
+/**
+ * Plugin UI is a plain HTML page shown in a sandboxed iframe (brief 8.7). `page` is relative to the
+ * plugin folder and served through `CoreClient.pluginAssetUrl`.
+ */
+const PageSchema = z
+  .string()
+  .regex(/^(?!\/)(?!.*\.\.)[A-Za-z0-9._/-]+\.html$/, "Relative .html path expected");
+
+const ViewerContributionSchema = z.strictObject({
+  id: z.string().min(1),
+  title: z.string().min(1),
+  page: PageSchema,
+  extensions: z.array(z.string().regex(/^(?:\.[a-z0-9]+)+$/)).default([]),
+  mimeTypes: z.array(z.string().min(1)).default([]),
+  mobile: z.boolean(),
+});
+
+const SidePanelContributionSchema = z.strictObject({
+  id: z.string().min(1),
+  title: z.string().min(1),
+  page: PageSchema,
+  mobile: z.boolean(),
 });
 
 const ColumnContributionSchema = z.strictObject({
@@ -27,7 +92,8 @@ const ManifestCoreSchema = z.object({
   version: z.string().regex(/^\d+\.\d+\.\d+(?:[-+].*)?$/, "Semantic version expected"),
   sdk: z.string().min(1),
   description: z.string().optional(),
-  entry: z.strictObject({ server: z.string().optional(), web: z.string().optional() }),
+  /** Server code (commands, columns, tasks, VFS providers, operations). UI lives in `viewers` and `sidePanels` pages. */
+  entry: z.strictObject({ server: z.string().optional() }),
   activation: z.array(z.string()).default([]),
   permissions: z
     .strictObject({
@@ -39,6 +105,10 @@ const ManifestCoreSchema = z.object({
     .strictObject({
       commands: z.array(CommandContributionSchema).default([]),
       columns: z.array(ColumnContributionSchema).default([]),
+      vfsProviders: z.array(VfsProviderContributionSchema).default([]),
+      operations: z.array(OperationContributionSchema).default([]),
+      viewers: z.array(ViewerContributionSchema).default([]),
+      sidePanels: z.array(SidePanelContributionSchema).default([]),
       settings: z.record(z.string(), z.unknown()).optional(),
     })
     .prefault({}),

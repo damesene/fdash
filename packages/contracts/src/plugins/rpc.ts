@@ -31,14 +31,29 @@ export const PluginHostCallParamsSchema = z.object({
   args: z.unknown().optional(),
 });
 
-/** Methods the plugin manager calls on a host. */
+/**
+ * Methods the plugin manager calls on a host. `vfs.*` browse a mounted archive: `vfs.open`
+ * `{ mountId, providerId, sourceName, sourceSize }`, `vfs.list` / `vfs.stat` `{ mountId, path }`,
+ * `vfs.read` `{ mountId, path, offset, length }` (base64, at most 1 MiB), `vfs.close` `{ mountId }`.
+ */
 export const PLUGIN_HOST_METHODS = [
   "activate",
   "deactivate",
   "invokeCommand",
   "computeColumn",
   "validateSettings",
+  "vfs.open",
+  "vfs.list",
+  "vfs.stat",
+  "vfs.read",
+  "vfs.close",
 ] as const;
+
+/**
+ * Methods a host calls on the server. `source.read` `{ mountId, offset, length }` returns base64
+ * bytes of the mount's source file (served through the source root's provider).
+ */
+export const PLUGIN_SERVER_METHODS = ["source.read"] as const;
 
 export type JsonRpcRequest = z.infer<typeof JsonRpcRequestSchema>;
 export type JsonRpcResponse = z.infer<typeof JsonRpcResponseSchema>;

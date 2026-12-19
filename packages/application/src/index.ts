@@ -1,14 +1,32 @@
 export type { CoreEvent, CoreEventType } from "./events.ts";
 export type { InstanceConfig } from "./instance-config.ts";
 export type { JobAnswer, JobQuestion } from "./jobs.ts";
+export { detectVfsProviders, signatureLength } from "./mounts/detect-vfs-providers.ts";
+export {
+  acquireMount,
+  EMPTY_MOUNT_TABLE,
+  ensureMount,
+  expiredMounts,
+  holderKey,
+  type MountEntry,
+  type MountHolder,
+  type MountTable,
+  releaseHolder,
+  removeMount,
+  setClientMounts,
+} from "./mounts/mount-table.ts";
+export { RootResolver, type RootResolverOptions } from "./mounts/root-resolver.ts";
 export type {
+  FileSignature,
   PluginAction,
   PluginColumnValue,
   PluginCommandContext,
   PluginDescriptor,
   PluginError,
+  PluginOperationDeclaration,
   PluginPendingChange,
   PluginState,
+  VfsProviderDeclaration,
 } from "./plugins.ts";
 export type * from "./ports/index.ts";
 export {

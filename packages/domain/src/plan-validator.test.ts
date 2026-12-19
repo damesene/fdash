@@ -19,6 +19,7 @@ const context: PlanValidationContext = {
     ["media" as RootId, caps(true)],
     ["backup" as RootId, caps(false)],
     ["mac" as RootId, caps(true, false)],
+    ["media:/a.zip//acme-zip.zip" as RootId, caps(false)],
   ]),
   maxWriteFileBytes: 4,
 };
@@ -153,5 +154,59 @@ describe("validatePlan", () => {
     it("still allows a rename that only changes case", () => {
       expect(codes([{ type: "rename", path: p("mac:/readme"), newName: name("README") }])).toEqual([]);
     });
+  });
+});
+
+describe("validatePlan with mounts and plugin operations", () => {
+  const inZip = (inner: string) => p(`media:/a.zip//acme-zip.zip:${inner}`);
+  const pack = (inputs: string[], outputs: string[]): Operation => ({
+    type: "pluginOperation",
+    pluginId: "acme-zip",
+    operationId: "pack",
+    input: { level: 6 },
+    inputs: inputs.map(p),
+    declaredOutputs: outputs.map(p),
+  });
+
+  it("copies out of a mounted archive like from any root", () => {
+    expect(codes([{ type: "copy", from: inZip("/dir"), to: p("media:/out") }])).toEqual([]);
+  });
+
+  it("never writes into a mounted root (read-only in v1)", () => {
+    expect(codes([{ type: "copy", from: p("media:/x"), to: inZip("/x") }])).toContain("ROOT_READ_ONLY");
+    expect(codes([{ type: "delete", path: inZip("/x") }])).toContain("ROOT_READ_ONLY");
+  });
+
+  it("rejects reading from an archive removed or replaced earlier in the plan", () => {
+    const fromZip: Operation = { type: "copy", from: inZip("/x"), to: p("media:/out") };
+    expect(codes([{ type: "delete", path: p("media:/a.zip") }, fromZip])).toContain("VALIDATION_ERROR");
+    expect(codes([{ type: "copy", from: p("media:/b.zip"), to: p("media:/a.zip") }, fromZip])).toContain(
+      "VALIDATION_ERROR",
+    );
+    expect(codes([fromZip, { type: "delete", path: p("media:/a.zip") }])).toEqual([]);
+  });
+
+  it("validates plugin outputs as targets", () => {
+    expect(codes([pack(["media:/dir"], ["media:/dir.zip"])])).toEqual([]);
+    expect(codes([pack(["media:/dir"], ["backup:/dir.zip"])])).toContain("ROOT_READ_ONLY");
+    expect(codes([pack(["media:/dir"], [])])).toContain("VALIDATION_ERROR");
+    expect(codes([pack(["media:/dir"], ["media:/dir/self.zip"])])).toContain("CYCLE");
+    expect(
+      codes([
+        { type: "copy", from: p("media:/x"), to: p("media:/dir.zip") },
+        pack(["media:/dir"], ["media:/dir.zip"]),
+      ]),
+    ).toContain("CONFLICT");
+  });
+
+  it("allows unpacking into a root or the folder holding the archive", () => {
+    expect(codes([pack(["media:/d/a.zip"], ["media:/"])])).toEqual([]);
+    expect(codes([pack(["media:/d/a.zip"], ["media:/d"])])).toEqual([]);
+  });
+
+  it("rejects plugin inputs removed earlier", () => {
+    expect(
+      codes([{ type: "delete", path: p("media:/dir") }, pack(["media:/dir/f"], ["media:/f.zip"])]),
+    ).toContain("VALIDATION_ERROR");
   });
 });

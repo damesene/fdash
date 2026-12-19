@@ -6,11 +6,30 @@ import { z } from "zod";
  * to domain types.
  */
 
+/** Id of a configured root (`fdash.yaml`). */
 export const ROOT_ID_PATTERN = /^[a-z0-9][a-z0-9_-]{0,31}$/;
 
-export const RootIdSchema = z.string().regex(ROOT_ID_PATTERN);
+/** `pluginId.providerId`: a VFS provider contributed by a plugin. */
+export const PROVIDER_ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,63}\.[a-z0-9][a-z0-9-]{0,63}$/;
 
-/** `rootId:/a/b`. Only the shape is checked here; segment rules are checked by the domain. */
+export const ProviderIdSchema = z.string().regex(PROVIDER_ID_PATTERN);
+
+/**
+ * Any root id: a configured root (`media`) or a mounted root, an archive opened as a folder
+ * (`media:/a.zip//acme-zip.zip`, nested mounts chain further). Shape only; the domain parses it.
+ */
+export const RootIdSchema = z
+  .string()
+  .max(32_768)
+  .regex(
+    /^[a-z0-9][a-z0-9_-]{0,31}(?::\/.*\/\/[a-z0-9][a-z0-9-]{0,63}\.[a-z0-9][a-z0-9-]{0,63})?$/s,
+    "Expected a root id",
+  );
+
+/**
+ * `rootId:/a/b`, also inside mounted roots (`media:/a.zip//acme-zip.zip:/dir/file`). Only the shape
+ * is checked here; segment and mount rules are checked by the domain.
+ */
 export const VfsPathStringSchema = z
   .string()
   .max(32_768)

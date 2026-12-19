@@ -1,4 +1,4 @@
-import type { DomainError, PlanId, VfsPath } from "@fdash/domain";
+import type { DomainError, PlanId, ProviderId, VfsPath } from "@fdash/domain";
 
 /**
  * Plugin types as the core sees them. Draft for M5: shapes may still change before the plugin
@@ -54,3 +54,34 @@ export interface PluginColumnValue {
 }
 
 export type PluginError = DomainError;
+
+/** A byte pattern at a fixed offset that identifies a file format (`PK\x03\x04` at 0 for zip). */
+export interface FileSignature {
+  readonly offset: number;
+  readonly bytes: Uint8Array;
+}
+
+/**
+ * A VFS provider an enabled plugin contributes (manifest `contributes.vfsProviders`): it opens
+ * matching files as read-only folders (brief 8.6).
+ */
+export interface VfsProviderDeclaration {
+  readonly providerId: ProviderId;
+  readonly pluginId: string;
+  readonly label: string;
+  /** Lower-case, with the dot: `.zip`, `.tar.gz`. */
+  readonly extensions: readonly string[];
+  /** Any one matching confirms the format; none declared means extension only. */
+  readonly signatures: readonly FileSignature[];
+}
+
+/**
+ * An operation an enabled plugin contributes (manifest `contributes.operations`), run as a
+ * `pluginOperation` step inside a job worker. `inputSchema` is the JSON Schema of its form.
+ */
+export interface PluginOperationDeclaration {
+  readonly pluginId: string;
+  readonly operationId: string;
+  readonly title: string;
+  readonly inputSchema: unknown;
+}

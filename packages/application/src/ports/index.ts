@@ -27,6 +27,7 @@ export type {
 export type { PluginRegistry } from "./plugin-registry.ts";
 export type { PluginSettingsRepository } from "./plugin-settings-repository.ts";
 export type { PluginStateRepository } from "./plugin-state-repository.ts";
+export type { MountOpenRequest, PluginVfsProviderFactory } from "./plugin-vfs-provider-factory.ts";
 export type {
   ExitListener,
   ManagedProcess,

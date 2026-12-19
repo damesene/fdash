@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { IdSchema, VfsPathStringSchema } from "../common.ts";
+import { IdSchema, ProviderIdSchema, RootIdSchema, VfsPathStringSchema } from "../common.ts";
 import { DirectoryListingSchema, EntrySchema, RootSchema } from "../entries.ts";
 import {
   AddToDraftRequestSchema,
@@ -85,6 +85,37 @@ export const routes = {
     method: "GET",
     path: "/roots",
     response: z.object({ roots: z.array(RootSchema) }),
+    mutating: false,
+  },
+  /**
+   * Providers that can open a file as a folder (by extension and signature), best first. Empty
+   * when none can; the UI then opens the file normally.
+   */
+  listMountProviders: {
+    method: "GET",
+    path: "/mounts/providers",
+    query: z.object({ source: VfsPathStringSchema }),
+    response: z.object({ providers: z.array(z.object({ id: ProviderIdSchema, label: z.string() })) }),
+    mutating: false,
+  },
+  /**
+   * Opens a file as a folder (Enter on an archive). Without `providerId` the best match is used.
+   * The mount stays open while a tab reports it in `mounts.inUse`. Errors: `UNSUPPORTED` when no
+   * provider can open it, `NOT_FOUND`, `PLUGIN_ERROR`.
+   */
+  openMount: {
+    method: "POST",
+    path: "/mounts",
+    body: z.object({ source: VfsPathStringSchema, providerId: ProviderIdSchema.optional() }),
+    response: z.object({ root: RootSchema }),
+    mutating: true,
+  },
+  /** Any root by id, also a mounted one (opened on demand, e.g. for a tab restored after a restart). */
+  getRoot: {
+    method: "GET",
+    path: "/root",
+    query: z.object({ id: RootIdSchema }),
+    response: RootSchema,
     mutating: false,
   },
   listDirectory: {
