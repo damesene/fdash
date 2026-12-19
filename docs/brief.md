@@ -1,8 +1,8 @@
 # fdash: Implementation Brief (v1)
 
 **Audience:** an AI coding agent or developer starting from an empty repository with no prior context.
-**Status:** approved plan, 2026-12-19.
-**Language:** code, comments, documentation and commit messages are in English. The UI ships in English (default) and Czech.
+**Status:** approved plan, 2026-12-19. Revised 2026-12-19 after the phase A review (English-only UI, Chromium-only end-to-end tests, Biome plus type-aware ESLint, Knip, `server.host`, job coordination in the application layer); see `docs/decisions-log.md`.
+**Language:** code, comments, documentation and commit messages are in English. The UI ships in English only (all strings still go through i18next, so languages can be added later).
 
 ## How to use this document
 
@@ -96,9 +96,10 @@ Use the latest stable version of each tool at the time of M0, pin exact versions
 | Long lists | TanStack Virtual | Smooth scrolling in folders with tens of thousands of entries. |
 | UI components | shadcn/ui (Radix) + Tailwind CSS | Accessible, keyboard-friendly primitives; component code lives in the repo. |
 | Drag and drop | dnd-kit (pointer and touch sensors) | Native HTML5 drag and drop does not work on touch devices. |
-| i18n | i18next | English and Czech from day one. |
-| Tests | Vitest, memfs, fast-check, Testing Library, Playwright | Unit, property, integration and end-to-end (desktop and mobile emulation). |
-| Lint and format | ESLint (typescript-eslint) + Prettier | Standard tooling. |
+| i18n | i18next | All UI strings go through it; English is the only shipped locale in v1, so adding a language later needs no refactoring. |
+| Tests | Vitest, memfs, fast-check, Testing Library, Playwright (Chromium only) | Unit, property, integration and end-to-end (desktop and Android emulation). |
+| Lint and format | Biome (formatter and general lint rules) + ESLint with a small set of type-aware typescript-eslint rules | Biome keeps formatting and most linting fast; ESLint keeps the checks that need the TypeScript compiler (`no-floating-promises`, `no-misused-promises`, `switch-exhaustiveness-check`). |
+| Unused code | Knip | Unused files, exports and dependencies across the workspace. |
 | Architecture checks | dependency-cruiser | Dependency rules enforced in CI, not only documented. |
 | Bundling | tsup (packages, workers, plugins), Vite (web) | Fast ESM bundles. |
 | Container | `node:<LTS>-slim` (Debian), multi-stage build | glibc-based image avoids musl surprises with any native dependency. |
@@ -127,7 +128,7 @@ fdash/
     ui-kit/          Presentational React components (props in, events out; no data fetching, no business logic)
   plugins/           Built-in plugins, same format and SDK as external plugins
   templates/plugin/  Template for new plugins (build config, manifest, tests)
-  tooling/           Shared tsconfig, ESLint, Prettier and dependency-cruiser configs
+  tooling/           Shared tsconfig, Biome, ESLint and dependency-cruiser configs
   docs/
     brief.md         This document
     architecture.md  Living overview, kept in sync with the code
@@ -161,7 +162,7 @@ Additional rules:
 - `contracts` knows nothing about the domain. Mapping between wire DTOs and domain types lives in the code that crosses the boundary: the HTTP transport in `apps/server`, the IPC client in `job-runtime`, and the adapters in `adapters-node`.
 - The runtime interfaces that plugins program against (plugin context, task context, actions) are defined as types in `contracts`. `plugin-sdk` re-exports them with helpers such as `definePlugin`; `apps/plugin-host` and `job-runtime` implement them. This is why neither of them imports `plugin-sdk`.
 - Inside `apps/web`, only files under `src/infrastructure/` may use `fetch`, `WebSocket`, `localStorage` or other browser I/O APIs.
-- Enforce all of the above with dependency-cruiser and ESLint `no-restricted-imports`. M0 must include a deliberately broken fixture proving that CI fails on a violation.
+- Enforce all of the above with dependency-cruiser and lint import restrictions (Biome `noRestrictedImports`). M0 must include a deliberately broken fixture proving that CI fails on a violation.
 
 ---
 
@@ -291,7 +292,8 @@ interface IdentityProvider { identify(req: RequestMeta): Result<UserIdentity, Do
 interface Clock { now(): Date; }
 interface IdGenerator { next(): string; } // time-sortable ids (UUIDv7)
 interface Logger { debug/info/warn/error(msg, fields?) }
-interface ProcessLauncher { spawn(spec): ManagedProcess; } // used by the supervisor adapter; hides POSIX vs Windows process groups
+interface WorkerPool { start(job, spec): WorkerHandle; } // spawns, messages and kills job workers and reports their events; no scheduling policy
+interface ProcessLauncher { spawn(spec): ManagedProcess; } // used by the WorkerPool adapter; hides POSIX vs Windows process groups
 interface Platform { openWithSystem?(p: VfsPath); revealInOs?(p: VfsPath); } // native integrations, unsupported on web
 ```
 
@@ -315,7 +317,8 @@ Each use case is a function or small class that receives its dependencies explic
 Browser (UI) ── HTTP + WebSocket ──► [server process]
                                        ├─ Fastify transport (thin)
                                        ├─ use cases
-                                       ├─ JobSupervisor   (implements JobScheduler)
+                                       ├─ JobCoordinator  (application; implements JobScheduler)
+                                       ├─ WorkerPool      (adapter; processes and IPC)
                                        ├─ PluginManager   (implements PluginGateway)
                                        └─ SQLite + JSON state files (single writer), PlanStore (memory)
                                             │ fork + IPC                │ fork + JSON-RPC
@@ -327,7 +330,7 @@ Browser (UI) ── HTTP + WebSocket ──► [server process]
 ### 7.1 Rules
 
 1. The server process only lists, stats, streams downloads and uploads, and runs small metadata operations needed by use cases. All copy, move, delete, mkdir, rename and writeFile operations run in workers.
-2. Exactly one worker process per running job. The worker receives the job over IPC, executes it, reports and exits. The supervisor (an adapter in `adapters-node`) launches the built worker entry (`apps/worker/dist/main.js`) by path through `ProcessLauncher`; the server never imports `job-runtime`.
+2. Exactly one worker process per running job. The worker receives the job over IPC, executes it, reports and exits. Scheduling policy (queue, lanes, limits, state transitions, persistence, events) lives in `JobCoordinator` in `application`. The `WorkerPool` adapter in `adapters-node` launches the built worker entry (`apps/worker/dist/main.js`, path injected by the composition root) through `ProcessLauncher` and only spawns, messages and kills workers; the server never imports `job-runtime`. In this document "supervisor" means these two together (ADR-0007).
 3. Workers never open the database. Everything they want to persist goes to the supervisor as IPC messages.
 4. A worker aborts its current step and exits when the IPC channel disconnects (`process.on("disconnect")`), so no orphan keeps working after a server crash.
 5. Workers run in their own process group so the supervisor can kill the whole group. On POSIX: `detached: true` and `process.kill(-pid, signal)`. This lives behind `ProcessLauncher` so a Windows implementation can be added later.
@@ -581,7 +584,7 @@ Settings that apply to the whole instance and belong to the administrator: roots
 
 | Data | File | Owner |
 |---|---|---|
-| Personal settings: language, date and size formats, theme, custom keymap, default conflict policy, new-tab start location, default view and sort, show hidden files, home folder | `/config/users/<userId>/settings.json` | user |
+| Personal settings: date and size formats, theme, custom keymap, default conflict policy, new-tab start location, default view and sort, show hidden files, home folder | `/config/users/<userId>/settings.json` | user |
 | Saved tab sets | `/config/users/<userId>/tab-sets.json` | user |
 | Plugin state: enabled, crash count, disabled reason, installed version | `/config/plugins/state.json` | global |
 | Installed plugin packages | `/config/plugins/<id>/<version>/` | global |
@@ -689,7 +692,7 @@ Keyboard shortcuts are active in every layout. Users can override layout (auto, 
 
 `Command { id, titleKey, icon?, when, run(ctx) }`. The keymap maps key chords to command ids. Shortcuts are ignored while focus is in a text input, except Escape. Chords are matched on `KeyboardEvent.code` (physical key), not on `key`, so they work with any keyboard layout and with macOS Option combinations.
 
-Browsers reserve some shortcuts in a normal tab (for example Ctrl/Cmd+T, Ctrl/Cmd+W, Ctrl/Cmd+N, Ctrl/Cmd+Tab), so the defaults avoid them. Function keys have browser defaults too (F5 reload, F3 find, F7 caret browsing); the app calls `preventDefault` and the end-to-end suite verifies this in Chromium, Firefox and WebKit. A clickable function-key bar at the bottom of the desktop layout works as a fallback and for discoverability.
+Browsers reserve some shortcuts in a normal tab (for example Ctrl/Cmd+T, Ctrl/Cmd+W, Ctrl/Cmd+N, Ctrl/Cmd+Tab), so the defaults avoid them. Function keys have browser defaults too (F5 reload, F3 find, F7 caret browsing); the app calls `preventDefault` and the end-to-end suite verifies this in Chromium. A clickable function-key bar at the bottom of the desktop layout works as a fallback and for discoverability.
 
 Default desktop keymap (all remappable, conflicts detected):
 
@@ -764,7 +767,7 @@ These behaviours are acceptance criteria for M4. All thresholds are constants in
 ### 11.10 Accessibility and i18n
 
 - The file list uses grid or listbox ARIA semantics with a roving tabindex and a visible focus indicator.
-- All UI strings go through i18next; English is the default, Czech the second language. Dates and sizes are formatted with `Intl`.
+- All UI strings go through i18next; English is the only locale in v1. Dates and sizes are formatted with `Intl`.
 
 ---
 
@@ -777,6 +780,7 @@ These behaviours are acceptance criteria for M4. All thresholds are constants in
   - Global data (roots, plugins, plugin settings, plugin key-value data) has no owner.
   - A later `ProxyHeaderIdentityProvider` (Authelia's `Remote-User` header, accepted only from trusted proxy addresses) and per-user permissions are backlog items.
 - **Deployment guidance (README)**: fdash must not be reachable without the protecting proxy. Do not publish its port to the host or the internet; attach it only to the internal Docker network used by the reverse proxy.
+- **Bind address**: `server.host` defaults to `127.0.0.1`; the Docker image sets `FDASH_HOST=0.0.0.0`. When bound to a non-loopback address, the server logs a prominent warning that fdash has no authentication and must only be reachable through the protecting proxy.
 - **CSRF**: the browser sends the proxy's session cookie automatically, so mutating requests must carry a custom header (`X-Fdash: 1`) and pass an `Origin` check (against `FDASH_PUBLIC_URL` if set, otherwise against the request's `Host`); WebSocket upgrades check `Origin` the same way.
 - **Path safety**: only configured roots are reachable; every path goes through `VfsPath`; the local VFS adapter resolves the real path and verifies that it stays inside the root on every call; the worker re-checks before each step.
 - **Read-only roots** are enforced in the domain (plan validation) and in the adapter.
@@ -797,6 +801,7 @@ Example with all keys and their defaults:
 
 ```yaml
 server:
+  host: 127.0.0.1           # the Docker image sets 0.0.0.0
   port: 8080
   publicUrl: null            # used for the Origin check; falls back to the Host header
   logLevel: info
@@ -829,6 +834,7 @@ plugins:
 
 | Environment variable | Overrides |
 |---|---|
+| `FDASH_HOST` | `server.host` |
 | `FDASH_PORT` | `server.port` |
 | `FDASH_PUBLIC_URL` | `server.publicUrl` |
 | `FDASH_LOG_LEVEL` | `server.logLevel` |
@@ -865,7 +871,7 @@ The same plugin package must work, without changes or rebuilds, on the Docker se
 
 1. **Only the SDK, never the environment.** Plugins get paths, storage, settings, network access and platform information exclusively through the SDK. They never read environment variables, absolute OS paths, `process.cwd()` or deployment-specific URLs.
 2. **Only VfsPath.** Plugins see and return `rootId:/path` strings, never OS paths. This works the same for Docker volumes and for local folders on a desktop machine (including Windows later).
-3. **No direct I/O built-ins.** Plugin server code must not import `node:fs`, `node:child_process`, `node:net`, `node:http(s)`, `node:worker_threads` or similar. Pure computation built-ins (`node:crypto`, `node:path` for string handling of names, `node:util`) are allowed. The plugin template enforces this with an ESLint rule, and the Node.js permission model backs it up at runtime (section 8.8).
+3. **No direct I/O built-ins.** Plugin server code must not import `node:fs`, `node:child_process`, `node:net`, `node:http(s)`, `node:worker_threads` or similar. Pure computation built-ins (`node:crypto`, `node:path` for string handling of names, `node:util`) are allowed. The plugin template enforces this with a lint rule, and the Node.js permission model backs it up at runtime (section 8.8).
 4. **Pure JavaScript or WebAssembly only.** No native Node addons in plugins: their binary interface differs between Node.js and Electron and between operating systems. A plugin that needs heavy computation uses WebAssembly.
 5. **Process launching is the core's job.** Plugin hosts and plugin task workers are started through `ProcessLauncher`. On the server this is `child_process.fork`; in Electron the desktop ADR will choose between Electron's utility processes and `child_process.fork` with Electron's Node mode. Plugins cannot tell the difference.
 6. **Plugin web assets are resolved, never hard-coded.** The web app obtains plugin asset URLs from `CoreClient.pluginAssetUrl(pluginId, version, file)` and builds the import map from them. On the server this returns `/api/v1/plugins/<id>/<version>/<file>`; in Electron it will return a custom protocol URL. Plugin web components never construct URLs to the core themselves; they talk to the core only through the SDK client object they receive as a prop.
@@ -881,8 +887,8 @@ Work expected later, not now: the Electron shell itself, an `IpcCoreClient`, Win
 
 ### 15.1 Commands
 
-- `pnpm check`: TypeScript build (`tsc -b`), ESLint, Prettier check, dependency-cruiser, Vitest. Must pass before every commit. Keep it fast (target under 2 minutes on a laptop).
-- `pnpm test:e2e`: Playwright (desktop browsers and mobile emulation).
+- `pnpm check`: TypeScript build (`tsc -b`), Biome (format check and lint), ESLint (type-aware rules), dependency-cruiser, Knip, Vitest. Must pass before every commit. Keep it fast (target under 2 minutes on a laptop).
+- `pnpm test:e2e`: Playwright in Chromium (desktop and Android emulation).
 - `pnpm dev`: server, worker build watch and web dev server together.
 
 ### 15.2 Test strategy
@@ -897,7 +903,7 @@ Work expected later, not now: the Electron shell itself, an `IpcCoreClient`, Win
 | plugins | SDK contract test for the movie-organizer flow with fakes; all built-in plugins against the current SDK in both `host: "server"` and `host: "desktop"` configurations; host crash and auto-disable; template lint rule rejects forbidden built-ins |
 | security | Path traversal (`..`, encoded variants, symlink escape), writes to read-only roots, upload size limit; CSRF header and `Origin` checks; user-owned records always carry `ownerId` and use cases filter by identity (tested with a fake provider returning two different users) |
 | web-core | Reducers, target resolution, when clauses, keymap conflicts, layout hysteresis, gesture classification |
-| end-to-end | Desktop (Chromium, Firefox, WebKit): keyboard navigation, selection, F5 copy with progress, cancel, conflict dialog. Mobile emulation (an Android phone and an iPhone profile): swipe between tabs, swipe past last tab creates a tab, long-press selection, range selection, drag to tab and action dialog, clipboard paste |
+| end-to-end | Desktop (Chromium): keyboard navigation, selection, F5 copy with progress, cancel, conflict dialog. Mobile emulation (one Android phone profile in Chromium): swipe between tabs, swipe past last tab creates a tab, long-press selection, range selection, drag to tab and action dialog, clipboard paste |
 
 ### 15.3 Coding conventions
 
@@ -913,13 +919,13 @@ Work expected later, not now: the Electron shell itself, an `IpcCoreClient`, Win
 ### 15.4 Architecture enforcement
 
 - dependency-cruiser rules mirror section 4.1 exactly.
-- ESLint `no-restricted-imports` blocks `node:*`, `react`, `zod` and I/O libraries in `domain` and `application`, and blocks browser I/O APIs outside `apps/web/src/infrastructure/`.
+- Lint import restrictions (Biome `noRestrictedImports`) block `node:*`, `react`, `zod` and I/O libraries in `domain` and `application`, and blocks browser I/O APIs outside `apps/web/src/infrastructure/`.
 - CI fails on any violation.
 
 ### 15.5 Documentation
 
 - `docs/architecture.md` is updated in the same change that alters the architecture.
-- ADRs (context, decision, consequences) for significant decisions. Write these in M0: ADR-0001 stack and versions, ADR-0002 process per job, ADR-0003 plugin execution contexts, ADR-0004 VfsPath model, ADR-0005 single database writer, ADR-0006 future desktop shell (Electron) and deployment-agnostic plugins.
+- ADRs (context, decision, consequences) for significant decisions. Write these in M0: ADR-0001 stack and versions, ADR-0002 process per job, ADR-0003 plugin execution contexts, ADR-0004 VfsPath model, ADR-0005 single database writer, ADR-0006 future desktop shell (Electron) and deployment-agnostic plugins, ADR-0007 job coordination in the application layer.
 - The plugin authoring guide (`docs/plugins.md`) is written together with the SDK in M5.
 
 ---
@@ -935,8 +941,8 @@ Accept when: `pnpm check` is green; the violation fixture makes CI fail; `docker
 Accept when: listing a generated 10,000-entry directory takes under 500 ms in the integration test; all traversal tests pass; mutating requests without the CSRF header or with a foreign `Origin` are rejected.
 
 **M2: Desktop UI, read-only**
-`web-core` workspace model; dual layout with tabs; keyboard navigation and selection; sorting; quick search; path bar; virtualized list; English and Czech; download; personal settings stored in `/config/users/<userId>/settings.json` (language, keymap, view defaults) with the atomic JSON store.
-Accept when: Playwright keyboard suite passes in Chromium, Firefox and WebKit.
+`web-core` workspace model; dual layout with tabs; keyboard navigation and selection; sorting; quick search; path bar; virtualized list; UI strings through i18next (English); download; personal settings stored in `/config/users/<userId>/settings.json` (keymap, view defaults) with the atomic JSON store.
+Accept when: Playwright keyboard suite passes in Chromium.
 
 **M3: Background jobs**
 Supervisor, worker, IPC protocol, all core operations, plan builder and validator, in-memory `PlanStore` with expiry and caps, SQLite job storage on `node:sqlite`, conflict handling, progress over WebSocket, cancellation escalation, restart recovery, jobs drawer, F5/F6/F7/F8, rename, upload.
@@ -944,7 +950,7 @@ Accept when: the job isolation suite (crash, hang, cancel, restart, conflict) pa
 
 **M4: Mobile layout and clipboard**
 Layout and input policy, single layout tab strip, scroll-snap tab paging, phantom pages, long-press selection, bottom action bar, clipboard drafts (copy, cut, paste, repeat, add), drag to tab and action dialog (desktop and mobile), folder picker, saved tab sets, PWA manifest and share target.
-Accept when: the mobile Playwright suite passes on both emulated phone profiles; resizing a desktop window across the breakpoint keeps all tabs and selection.
+Accept when: the mobile Playwright suite passes on the emulated Android profile; resizing a desktop window across the breakpoint keeps all tabs and selection.
 
 **M5: Plugins**
 Manifest schema, plugin manager, plugin host process (lazy activation, idle shutdown, backoff, auto-disable), plugin tasks as jobs, plan preview, declarative contributions (commands, columns, forms, reports), web extensions with import map and error boundary, install, uninstall, enable and disable UI, published SDK package and plugin template, plugin authoring guide. Built-in plugins: text viewer, image viewer, checksum (a task that returns a report).
