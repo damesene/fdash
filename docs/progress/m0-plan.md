@@ -54,3 +54,18 @@ M0 is split in two by the owner's instructions:
 - Architecture tests generate a violating file for every forbidden category and assert that the
   checker reports the expected rule; a positive control asserts allowed imports pass.
 - `docker build -t fdash:dev .`, then `docker run` and `curl /api/v1/health`, both locally and in CI.
+
+## Review findings carried over to later milestones
+
+From `architecture-review.md`; each milestone plan picks up its items and its review checks them.
+
+| Finding                  | What                                                                                                                             | Milestone           |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
+| F-07                     | `completedSteps` sent as one array; page it for resumes of millions of steps                                                     | M3                  |
+| F-10                     | Supervisor-side validation of worker messages, including protocol version mismatch                                               | M3                  |
+| F-16, F-26               | Feature hooks and `features/` folder in the web app; workspace model aligned with brief 11.2 (tab ids, history, sort, view mode) | M2                  |
+| F-19                     | Streaming routes (`content`, `upload`) in `RouteContract`                                                                        | M1                  |
+| F-21                     | DTO fields without a port source (plan expiry, pending question, job task)                                                       | M1, M3              |
+| F-23                     | Remote provider failures: `IO_ERROR` with `details.reason` (decided, TSDoc in `DomainError`)                                     | done                |
+| F-27                     | Desktop-only plugin command: `Platform` port in web-core and a platform action                                                   | M5                  |
+| F-29 to F-35, F-37, F-40 | Remaining nits                                                                                                                   | with their features |

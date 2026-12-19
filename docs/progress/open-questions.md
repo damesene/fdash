@@ -30,3 +30,27 @@ recommendation with confidence, the default used if unanswered, and how hard it 
 - **Recommendation:** A for packages and apps; decide plugin bundling in M5. Confidence medium-high.
 - **Default without an answer:** A stays.
 - **Cost of change later:** low, only build scripts change.
+
+## OQ-3: Where does the transport-neutral core API live (review finding F-01)?
+
+- **What and why:** `createCore` and the request handling that is not HTTP-specific (validation
+  against contracts, identity resolution, DTO mapping, response validation) live in `apps/server`.
+  A future Electron app must not import another app, so it would duplicate this for about 28 routes.
+  The fix adds a package, which changes the layout and dependency table of brief section 4 (a hard
+  constraint), so it is the owner's decision.
+- **Options:**
+  - A. New package `packages/core-api` (may import `domain`, `application`, `contracts`) with
+    `createCore`, a dispatcher keyed by route name (`handle(routeName, input, requestMeta)`) and the
+    DTO mappers; `apps/server` keeps only Fastify glue (headers, CSRF, status codes, streaming), and
+    a desktop app adds an IPC transport over the same dispatcher. Pros: one validation and mapping
+    path for every transport; the desktop scenario becomes adapter-only. Cons: one more package and
+    a brief change.
+  - B. Keep it in `apps/server`; the desktop app runs the same HTTP server on localhost and the
+    renderer uses `HttpCoreClient`. Pros: no change. Cons: a local port in the desktop app (CSRF and
+    exposure concerns), `IpcCoreClient` from brief 14 would not be used.
+  - C. Move it into `adapters-node`. Pros: no new package. Cons: mixes transport logic into the Node
+    adapters; the dependency rules get muddier.
+- **Recommendation:** A, confidence medium-high. Best done before M1 adds the read routes.
+- **Default without an answer:** B (current structure) stays; work on other items continues.
+- **Cost of change later:** grows with the number of routes: low now (3 routes), around a day of
+  mechanical moves after M3.
