@@ -1,0 +1,55 @@
+import type { DomainError, Job, JobId, JobStatus, JobStep, Result, StepRef, UserId } from "@fdash/domain";
+
+export interface JobListFilter {
+  /** Only jobs of this owner. Absent means all owners (coordinator and maintenance only). */
+  readonly ownerId?: UserId;
+  readonly statuses?: readonly JobStatus[];
+  /** Newest first; at most this many. */
+  readonly limit?: number;
+}
+
+export interface JobLogEntry {
+  /** Milliseconds since the Unix epoch. */
+  readonly ts: number;
+  readonly level: "debug" | "info" | "warn" | "error";
+  readonly message: string;
+}
+
+/**
+ * Durable storage of jobs, their completed steps and logs. Only the server process holds an
+ * implementation (single writer).
+ *
+ * Promises: `save` is atomic per job; `saveSteps` is atomic per batch and idempotent per
+ * `(jobId, ref)`; all methods are safe to call concurrently. Failures of the store itself are
+ * reported as `IO_ERROR`.
+ */
+export interface JobRepository {
+  /** Inserts or replaces the job record. */
+  save(job: Job): Promise<Result<void, DomainError>>;
+
+  /** The job, or `NOT_FOUND`. Ownership is checked by the caller. */
+  get(id: JobId): Promise<Result<Job, DomainError>>;
+
+  list(filter: JobListFilter): Promise<Result<readonly Job[], DomainError>>;
+
+  /** Records completed steps of a job in one batch. */
+  saveSteps(jobId: JobId, steps: readonly JobStep[]): Promise<Result<void, DomainError>>;
+
+  /** Refs of steps already done or skipped, used to resume an interrupted job. */
+  completedStepRefs(jobId: JobId): Promise<Result<ReadonlySet<StepRef>, DomainError>>;
+
+  /** Appends log lines; the store caps the number kept per job. */
+  appendLogs(jobId: JobId, entries: readonly JobLogEntry[]): Promise<Result<void, DomainError>>;
+
+  /** Removes a job with its steps and logs. Missing job: `NOT_FOUND`. */
+  delete(id: JobId): Promise<Result<void, DomainError>>;
+
+  /**
+   * Deletes finished jobs older than `finishedBefore` and drafts created before `draftsCreatedBefore`
+   * (milliseconds since the epoch). Returns how many jobs were removed.
+   */
+  prune(options: {
+    readonly finishedBefore: number;
+    readonly draftsCreatedBefore: number;
+  }): Promise<Result<number, DomainError>>;
+}

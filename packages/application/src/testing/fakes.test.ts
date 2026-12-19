@@ -1,0 +1,93 @@
+import { type JobId, type PlanId, type UserId, createPlan, createPlanJob, OWNER_IDENTITY, stepRef, unwrap } from "@fdash/domain";
+import { describe, expect, it } from "vitest";
+import { ListRoots } from "../use-cases/list-roots.ts";
+import { FakeClock } from "./fake-clock.ts";
+import { FakeIdentityProvider } from "./fake-identity-provider.ts";
+import { InMemoryJobRepository } from "./in-memory-job-repository.ts";
+import { InMemoryPlanStore } from "./in-memory-plan-store.ts";
+import { InMemoryRootRegistry } from "./in-memory-root-registry.ts";
+import { InMemoryTabSetRepository } from "./in-memory-settings-repositories.ts";
+import { InMemoryVfs } from "./in-memory-vfs.ts";
+
+const alice = "alice" as UserId;
+const bob = "bob" as UserId;
+const plan = createPlan({ id: "p1" as PlanId, title: "t", origin: { kind: "core" }, operations: [], conflictPolicy: "ask" });
+
+describe("InMemoryPlanStore", () => {
+  it("isolates owners and expires after the TTL since last access", async () => {
+    const clock = new FakeClock(0);
+    const store = new InMemoryPlanStore(clock, 1000);
+    await store.put(plan, alice);
+    expect((await store.get(plan.id, bob)).ok).toBe(false);
+    clock.advance(900);
+    expect((await store.get(plan.id, alice)).ok).toBe(true);
+    clock.advance(900);
+    expect((await store.get(plan.id, alice)).ok).toBe(true);
+    clock.advance(1001);
+    const expired = await store.get(plan.id, alice);
+    expect(expired.ok ? undefined : expired.error.code).toBe("PLAN_EXPIRED");
+  });
+});
+
+describe("InMemoryJobRepository", () => {
+  it("filters by owner and status, newest first, and resumes by completed refs", async () => {
+    const repo = new InMemoryJobRepository();
+    const a = createPlanJob({ id: "j1" as JobId, ownerId: alice, plan, now: 1 });
+    const b = createPlanJob({ id: "j2" as JobId, ownerId: bob, plan, now: 2 });
+    const c = createPlanJob({ id: "j3" as JobId, ownerId: alice, plan, now: 3 });
+    for (const job of [a, b, c]) await repo.save(job);
+    expect(unwrap(await repo.list({ ownerId: alice })).map((j) => j.id)).toEqual(["j3", "j1"]);
+    expect(unwrap(await repo.list({ statuses: ["running"] }))).toEqual([]);
+    await repo.saveSteps(a.id, [
+      { seq: 1, operationIndex: 0, ref: stepRef(0, []), status: "done", bytes: 1 },
+      { seq: 2, operationIndex: 1, ref: stepRef(1, []), status: "failed", bytes: 0, errorCode: "IO_ERROR" },
+    ]);
+    expect([...unwrap(await repo.completedStepRefs(a.id))]).toEqual(["0:"]);
+  });
+
+  it("prunes old finished jobs and stale drafts only", async () => {
+    const repo = new InMemoryJobRepository();
+    const finished = { ...createPlanJob({ id: "j1" as JobId, ownerId: alice, plan, now: 1 }), status: "succeeded" as const, finishedAt: 10 };
+    const recent = { ...finished, id: "j2" as JobId, finishedAt: 100 };
+    const queued = createPlanJob({ id: "j3" as JobId, ownerId: alice, plan, now: 1 });
+    for (const job of [finished, recent, queued]) await repo.save(job);
+    expect(unwrap(await repo.prune({ finishedBefore: 50, draftsCreatedBefore: 50 }))).toBe(1);
+    expect(unwrap(await repo.list({})).map((j) => j.id).sort()).toEqual(["j2", "j3"]);
+  });
+});
+
+describe("InMemoryTabSetRepository", () => {
+  it("hides tab sets of other users", async () => {
+    const repo = new InMemoryTabSetRepository();
+    await repo.save(alice, { id: "t", ownerId: alice, name: "x", panels: [[], []], updatedAt: 1 });
+    expect(unwrap(await repo.list(bob))).toEqual([]);
+    expect((await repo.delete(bob, "t")).ok).toBe(false);
+    expect((await repo.save(bob, { id: "t", ownerId: bob, name: "y", panels: [[], []], updatedAt: 2 })).ok).toBe(false);
+  });
+});
+
+describe("FakeIdentityProvider", () => {
+  it("acts as the user named in x-test-user, else the owner", () => {
+    const provider = new FakeIdentityProvider();
+    expect(unwrap(provider.identify({ headers: {} }))).toEqual(OWNER_IDENTITY);
+    expect(unwrap(provider.identify({ headers: { "x-test-user": "bob" } })).id).toBe("bob");
+  });
+});
+
+describe("ListRoots", () => {
+  it("returns the registry's roots in configuration order with capabilities", () => {
+    const clock = new FakeClock();
+    const registry = new InMemoryRootRegistry(
+      [
+        new InMemoryVfs({ rootId: "media" as never, clock }),
+        new InMemoryVfs({ rootId: "backup" as never, clock, capabilities: { writable: false } }),
+      ],
+      { media: "Media" },
+    );
+    const roots = new ListRoots({ roots: registry }).execute(OWNER_IDENTITY);
+    expect(roots.map((r) => [r.id, r.label, r.capabilities.writable])).toEqual([
+      ["media", "Media", true],
+      ["backup", "backup", false],
+    ]);
+  });
+});

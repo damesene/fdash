@@ -1,0 +1,111 @@
+import { type DomainError, domainError, err, type Job, type JobId, ok, type Result, type VfsPath } from "@fdash/domain";
+import type { JobAnswer } from "../jobs.ts";
+import type { FileWatcher, Unsubscribe } from "../ports/file-watcher.ts";
+import type { JobScheduler } from "../ports/job-scheduler.ts";
+import type { WorkerEvent, WorkerHandle, WorkerPool, WorkerStartRequest } from "../ports/worker-pool.ts";
+
+/** Records what use cases ask the scheduler to do. */
+export class FakeJobScheduler implements JobScheduler {
+  readonly submitted: Job[] = [];
+  readonly cancelled: JobId[] = [];
+  readonly answers: { id: JobId; answer: JobAnswer }[] = [];
+
+  async submit(job: Job): Promise<Result<void, DomainError>> {
+    this.submitted.push(job);
+    return ok();
+  }
+
+  async cancel(id: JobId): Promise<Result<void, DomainError>> {
+    this.cancelled.push(id);
+    return ok();
+  }
+
+  async answer(id: JobId, answer: JobAnswer): Promise<Result<void, DomainError>> {
+    this.answers.push({ id, answer });
+    return ok();
+  }
+}
+
+/** A worker started by {@link FakeWorkerPool}; the test drives it by emitting events. */
+export class FakeWorker implements WorkerHandle {
+  readonly request: WorkerStartRequest;
+  readonly cancelReasons: string[] = [];
+  readonly answers: JobAnswer[] = [];
+  killed = false;
+  readonly #listener: (event: WorkerEvent) => void;
+
+  constructor(request: WorkerStartRequest, listener: (event: WorkerEvent) => void) {
+    this.request = request;
+    this.#listener = listener;
+  }
+
+  emit(event: WorkerEvent): void {
+    this.#listener(event);
+  }
+
+  cancel(reason: string): void {
+    this.cancelReasons.push(reason);
+  }
+
+  answer(answer: JobAnswer): void {
+    this.answers.push(answer);
+  }
+
+  async kill(): Promise<void> {
+    this.killed = true;
+    this.#listener({ type: "exited", reason: "crashed", exitCode: null, signal: "SIGKILL" });
+  }
+}
+
+/** Starts fake workers instead of processes. Set `failNextStart` to simulate a spawn failure. */
+export class FakeWorkerPool implements WorkerPool {
+  readonly workers: FakeWorker[] = [];
+  readonly orphanCleanups: (readonly Job[])[] = [];
+  failNextStart = false;
+
+  start(request: WorkerStartRequest, listener: (event: WorkerEvent) => void): Result<WorkerHandle, DomainError> {
+    if (this.failNextStart) {
+      this.failNextStart = false;
+      return err(domainError("IO_ERROR", "Simulated spawn failure"));
+    }
+    const worker = new FakeWorker(request, listener);
+    this.workers.push(worker);
+    return ok(worker);
+  }
+
+  async cleanupOrphans(jobs: readonly Job[]): Promise<void> {
+    this.orphanCleanups.push(jobs);
+  }
+
+  workerFor(jobId: JobId): FakeWorker | undefined {
+    return this.workers.find((worker) => worker.request.job.id === jobId);
+  }
+}
+
+/** Records watches; `trigger` simulates a change in a watched directory. */
+export class FakeFileWatcher implements FileWatcher {
+  readonly #listeners = new Map<string, Set<(dir: VfsPath) => void>>();
+
+  watch(dir: VfsPath, onChange: (dir: VfsPath) => void): Unsubscribe {
+    const key = dir.toString();
+    const set = this.#listeners.get(key) ?? new Set();
+    set.add(onChange);
+    this.#listeners.set(key, set);
+    return () => {
+      set.delete(onChange);
+      if (set.size === 0) {
+        this.#listeners.delete(key);
+      }
+    };
+  }
+
+  watched(): readonly string[] {
+    return [...this.#listeners.keys()];
+  }
+
+  trigger(dir: VfsPath): void {
+    for (const listener of this.#listeners.get(dir.toString()) ?? []) {
+      listener(dir);
+    }
+  }
+}
