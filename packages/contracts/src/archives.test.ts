@@ -8,7 +8,13 @@ import {
   WorkerToSupervisorSchema,
 } from "./ipc/worker-protocol.ts";
 import { OperationSchema } from "./plans.ts";
-import { FRAME_PROTOCOL_VERSION, FrameToHostSchema, HostToFrameSchema } from "./plugins/frame-protocol.ts";
+import {
+  FRAME_PROTOCOL_VERSION,
+  FRAME_RPC,
+  FrameToHostSchema,
+  HostToFrameSchema,
+  parseFrameRpcParams,
+} from "./plugins/frame-protocol.ts";
 import { KeyChordSchema, PluginManifestSchema } from "./plugins/manifest.ts";
 import { pathDto } from "./test-paths.ts";
 import { WsClientMessageSchema, WsServerMessageSchema } from "./ws.ts";
@@ -227,10 +233,18 @@ describe("plugin iframe protocol", () => {
       FrameToHostSchema.safeParse({
         type: "rpc.call",
         id: 1,
-        method: "file.read",
+        method: "file.url",
         params: { path: pathDto("media:/a.zip") },
       }).success,
     ).toBe(true);
+    expect(parseFrameRpcParams("file.url", { path: pathDto("media:/a.zip") })).toEqual({
+      path: pathDto("media:/a.zip"),
+    });
+    expect(parseFrameRpcParams("file.url", { path: pathDto("media:/a.zip"), offset: 0 })).toBeUndefined();
+    expect(parseFrameRpcParams("showMessage", { level: "info", text: "" })).toBeUndefined();
+    expect(FRAME_RPC["file.url"].result.safeParse({ url: "/p/x", expiresInSeconds: 7200 }).success).toBe(
+      false,
+    );
     expect(
       FrameToHostSchema.safeParse({ type: "rpc.call", id: 1, method: "deleteFile", params: {} }).success,
     ).toBe(false);
