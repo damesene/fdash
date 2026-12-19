@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ErrorBodySchema, VfsPathStringSchema } from "../common.ts";
+import { ErrorBodySchema, VfsPathSchema } from "../common.ts";
 import { KeyChordSchema } from "./manifest.ts";
 
 /**
@@ -14,7 +14,7 @@ export const FRAME_PROTOCOL_VERSION = 1;
 export const FrameThemeSchema = z.record(z.string().regex(/^--fd-[a-z0-9-]+$/), z.string().max(200));
 
 export const FrameFileSchema = z.object({
-  path: VfsPathStringSchema,
+  path: VfsPathSchema,
   name: z.string().min(1),
   size: z.int().nonnegative().optional(),
   mimeType: z.string().optional(),

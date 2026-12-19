@@ -6,6 +6,7 @@ import {
   type Result,
   type Root,
   type RootId,
+  type RootKey,
   type VfsPath,
 } from "@fdash/domain";
 import type { RootRegistry } from "../ports/root-registry.ts";
@@ -18,13 +19,13 @@ import { InMemoryVfs } from "./in-memory-vfs.ts";
  */
 export class InMemoryRootRegistry implements RootRegistry {
   readonly #roots: readonly Root[];
-  readonly #providers: ReadonlyMap<RootId, VfsProvider>;
+  readonly #providers: ReadonlyMap<RootKey, VfsProvider>;
 
   constructor(providers: readonly VfsProvider[], labels: Readonly<Record<string, string>> = {}) {
-    this.#providers = new Map(providers.map((provider) => [provider.rootId, provider]));
+    this.#providers = new Map(providers.map((provider) => [provider.root.rootKey, provider]));
     this.#roots = providers.map((provider) => ({
-      id: provider.rootId,
-      label: labels[provider.rootId] ?? provider.rootId,
+      path: provider.root,
+      label: labels[provider.root.rootId] ?? provider.root.rootId,
       capabilities: provider.capabilities(),
     }));
   }
@@ -34,15 +35,15 @@ export class InMemoryRootRegistry implements RootRegistry {
   }
 
   provider(id: RootId): Result<VfsProvider, DomainError> {
-    const provider = this.#providers.get(id);
+    const provider = this.#providers.get(id as string as RootKey);
     return provider === undefined
       ? err(domainError("NOT_FOUND", `Unknown root '${id}'`, { rootId: id }))
       : ok(provider);
   }
 
   async sameDevice(a: VfsPath, b: VfsPath): Promise<boolean> {
-    const first = this.#providers.get(a.rootId);
-    const second = this.#providers.get(b.rootId);
+    const first = this.#providers.get(a.rootKey);
+    const second = this.#providers.get(b.rootKey);
     if (first === undefined || second === undefined) {
       return false;
     }
@@ -59,8 +60,8 @@ export class InMemoryRootRegistry implements RootRegistry {
     to: VfsPath,
     options: { readonly overwrite: boolean },
   ): Promise<Result<void, DomainError>> {
-    const source = this.#providers.get(from.rootId);
-    const target = this.#providers.get(to.rootId);
+    const source = this.#providers.get(from.rootKey);
+    const target = this.#providers.get(to.rootKey);
     if (
       !(await this.sameDevice(from, to)) ||
       !(source instanceof InMemoryVfs) ||

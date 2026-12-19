@@ -4,12 +4,19 @@
  * serialisable for persisting tab sets.
  */
 
+import type { PathSegmentDto, VfsPathDto } from "@fdash/contracts";
+
 export type PanelIndex = 0 | 1;
 
-export interface TabLocation {
-  readonly rootId: string;
-  /** VfsPath text inside the root, always starting with "/". */
-  readonly path: string;
+/** A folder shown in a tab: the structured path from the core (also inside mounted archives). */
+export type TabLocation = VfsPathDto;
+
+/** An entry name as the core sends it: text, or raw bytes for names that are not valid UTF-8. */
+export type EntryNameDto = PathSegmentDto;
+
+/** Exact comparison of two names (no normalisation; bytes and text never equal). */
+export function sameName(a: EntryNameDto, b: EntryNameDto): boolean {
+  return typeof a === "string" || typeof b === "string" ? a === b : a.bytes === b.bytes;
 }
 
 export interface TabState {
@@ -17,9 +24,9 @@ export interface TabState {
   /** `null` shows the roots overview. */
   readonly location: TabLocation | null;
   /** Name of the entry under the cursor, or `null` when the listing is empty or not loaded. */
-  readonly cursor: string | null;
+  readonly cursor: EntryNameDto | null;
   /** Names of selected entries, in selection order, without duplicates. */
-  readonly selection: readonly string[];
+  readonly selection: readonly EntryNameDto[];
 }
 
 export interface PanelState {
@@ -43,8 +50,8 @@ export type WorkspaceAction =
   | { readonly type: "closeTab"; readonly panel: PanelIndex; readonly tab: number }
   | { readonly type: "activateTab"; readonly panel: PanelIndex; readonly tab: number }
   | { readonly type: "navigate"; readonly location: TabLocation | null }
-  | { readonly type: "setCursor"; readonly name: string | null }
-  | { readonly type: "toggleSelection"; readonly name: string }
+  | { readonly type: "setCursor"; readonly name: EntryNameDto | null }
+  | { readonly type: "toggleSelection"; readonly name: EntryNameDto }
   | { readonly type: "clearSelection" };
 
 export function createTab(id: string, location: TabLocation | null = null): TabState {
@@ -109,13 +116,16 @@ export function workspaceReducer(state: WorkspaceState, action: WorkspaceAction)
       }));
     case "setCursor":
       return updateActiveTab(state, (tab) =>
-        tab.cursor === action.name ? tab : { ...tab, cursor: action.name },
+        tab.cursor === action.name ||
+        (tab.cursor !== null && action.name !== null && sameName(tab.cursor, action.name))
+          ? tab
+          : { ...tab, cursor: action.name },
       );
     case "toggleSelection":
       return updateActiveTab(state, (tab) => ({
         ...tab,
-        selection: tab.selection.includes(action.name)
-          ? tab.selection.filter((name) => name !== action.name)
+        selection: tab.selection.some((name) => sameName(name, action.name))
+          ? tab.selection.filter((name) => !sameName(name, action.name))
           : [...tab.selection, action.name],
       }));
     case "clearSelection":

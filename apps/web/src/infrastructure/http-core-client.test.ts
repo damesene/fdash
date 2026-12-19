@@ -17,7 +17,7 @@ function respond(
 }
 
 const root = {
-  id: "media",
+  path: { rootId: "media", segments: [] },
   label: "Media",
   capabilities: {
     writable: true,

@@ -37,19 +37,19 @@ describe("InMemoryVfs", () => {
       ["Empty", "directory", undefined, false],
       ["Movies", "directory", undefined, false],
     ]);
-    expect(listing.unsupported).toEqual([]);
+    expect(listing.complete).toBe(true);
   });
 
   it("reports NOT_FOUND, NOT_A_DIRECTORY and OUTSIDE_ROOT", async () => {
     expect(code(await vfs.list(p("/nope")))).toBe("NOT_FOUND");
     expect(code(await vfs.list(p("/Movies/a.mkv")))).toBe("NOT_A_DIRECTORY");
-    expect(code(await vfs.stat(unwrap(VfsPath.parseWire("backup:/x"))))).toBe("OUTSIDE_ROOT");
+    expect(code(await vfs.stat(unwrap(VfsPath.parseText("backup:/x"))))).toBe("OUTSIDE_ROOT");
   });
 
   it("honours a cancelled signal", async () => {
     const ignore = (): void => undefined;
     const signal = { aborted: true, addEventListener: ignore, removeEventListener: ignore };
-    expect(code(await vfs.list(p("/"), signal))).toBe("CANCELLED");
+    expect(code(await vfs.list(p("/"), { signal }))).toBe("CANCELLED");
   });
 
   it("reads whole files and byte ranges", async () => {

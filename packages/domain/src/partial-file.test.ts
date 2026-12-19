@@ -5,7 +5,7 @@ import { unwrap } from "./result.ts";
 import { VfsPath } from "./vfs-path.ts";
 
 const job = "job-1" as JobId;
-const p = (text: string) => unwrap(VfsPath.parseWire(text));
+const p = (text: string) => unwrap(VfsPath.parseText(text));
 
 describe("partial files", () => {
   it("names one partial file per output of a plugin operation step", () => {

@@ -1,17 +1,21 @@
 import { type DomainError, type DomainErrorCode, domainError } from "./errors.ts";
-import type { RootId } from "./ids.ts";
 import { mountChain, pathLineage } from "./mount.ts";
 import { type Operation, operationSources, operationTargets, operationWrites } from "./operation.ts";
 import { pathContains, pathKey } from "./path-key.ts";
 import type { Plan } from "./plan.ts";
 import { err, ok, type Result } from "./result.ts";
 import type { RootCapabilities } from "./root.ts";
-import type { VfsPath } from "./vfs-path.ts";
+import type { RootKey, VfsPath } from "./vfs-path.ts";
 
 /** What the validator needs to know about the world. No I/O happens here. */
 export interface PlanValidationContext {
-  /** Every root the plan touches, mounted roots included (they are read-only in v1). */
-  readonly roots: ReadonlyMap<RootId, RootCapabilities>;
+  /** Every root the plan touches, by `VfsPath.rootKey`, mounted roots included (read-only in v1). */
+  readonly roots: ReadonlyMap<RootKey, RootCapabilities>;
+  /**
+   * Whether a plugin operation's outputs are files (a new archive) or directories (a folder to unpack
+   * into), from the plugin's manifest; `undefined` for an unknown operation.
+   */
+  readonly pluginOutputKind?: (pluginId: string, operationId: string) => "file" | "directory" | undefined;
   /** Maximum size of `writeFile` content in bytes. */
   readonly maxWriteFileBytes: number;
 }
@@ -45,7 +49,7 @@ export function validatePlan(plan: Plan, context: PlanValidationContext): Result
   const removed = new Set<string>();
   const written = new Set<string>();
   // Unknown roots are reported separately; treat them as case-sensitive here.
-  const caseSensitive = (path: VfsPath): boolean => context.roots.get(path.rootId)?.caseSensitive ?? true;
+  const caseSensitive = (path: VfsPath): boolean => context.roots.get(path.rootKey)?.caseSensitive ?? true;
   const keyOf = (path: VfsPath): string => pathKey(path, caseSensitive(path));
 
   plan.operations.forEach((operation, index) => {
@@ -54,16 +58,16 @@ export function validatePlan(plan: Plan, context: PlanValidationContext): Result
     };
 
     for (const path of operationPaths(operation)) {
-      if (!context.roots.has(path.rootId)) {
-        add("NOT_FOUND", `Unknown root '${path.rootId}'`);
+      if (!context.roots.has(path.rootKey)) {
+        add("NOT_FOUND", `Unknown root '${path.rootKey}'`);
       }
     }
     for (const path of operationWrites(operation)) {
-      if (context.roots.get(path.rootId)?.writable === false) {
-        add("ROOT_READ_ONLY", `Root '${path.rootId}' is read-only`);
+      if (context.roots.get(path.rootKey)?.writable === false) {
+        add("ROOT_READ_ONLY", `Root '${path.rootKey}' is read-only`);
       }
-      // A plugin operation's directory output is a write scope, which may be a root.
-      if (path.isRoot && operation.type !== "pluginOperation") {
+      // A directory output of a plugin operation is a write scope, which may be a root.
+      if (path.isRoot && !isDirectoryScope(operation, context)) {
         add("VALIDATION_ERROR", "A root itself cannot be created, replaced or removed");
       }
     }
@@ -80,7 +84,9 @@ export function validatePlan(plan: Plan, context: PlanValidationContext): Result
       }
     }
 
-    for (const target of operationTargets(operation)) {
+    // Directory outputs are merge scopes: several operations may unpack into the same folder.
+    const exclusiveTargets = isDirectoryScope(operation, context) ? [] : operationTargets(operation);
+    for (const target of exclusiveTargets) {
       const key = keyOf(target);
       const previous = targets.get(key);
       if (previous !== undefined) {
@@ -114,6 +120,10 @@ function checkOperation(
       if (pathContains(operation.from, operation.to, caseSensitive(operation.from))) {
         add("CYCLE", `'${operation.from.toString()}' cannot be ${operation.type}d into itself`);
       }
+      // Copying a.zip out of media:/x/a.zip into media:/x would overwrite the archive being read.
+      else if (isInLineageOf(operation.to, operation.from, caseSensitive)) {
+        add("CYCLE", `'${operation.to.toString()}' would overwrite the source it is read from`);
+      }
       return;
     case "rename":
       if (operation.path.name === operation.newName) {
@@ -128,21 +138,34 @@ function checkOperation(
         );
       }
       return;
-    case "pluginOperation":
+    case "pluginOperation": {
       if (operation.pluginId === "" || operation.operationId === "") {
         add("VALIDATION_ERROR", "A plugin operation names its plugin and operation");
       }
       if (operation.declaredOutputs.length === 0) {
         add("VALIDATION_ERROR", "A plugin operation declares at least one output");
       }
+      const kind = context.pluginOutputKind?.(operation.pluginId, operation.operationId);
+      if (kind === undefined) {
+        add("VALIDATION_ERROR", `Unknown plugin operation '${operation.pluginId}/${operation.operationId}'`);
+      }
       for (const output of operation.declaredOutputs) {
+        if (kind === "file" && output.isRoot) {
+          add("VALIDATION_ERROR", "A file output cannot be a root");
+        }
         for (const input of operation.inputs) {
           if (pathContains(input, output, caseSensitive(input))) {
             add("CYCLE", `Output '${output.toString()}' lies inside input '${input.toString()}'`);
           }
+          // A file output may not replace an input or its archive. A directory output may hold an
+          // input (unpack next to the archive); the runtime refuses a stream into an input's lineage.
+          if (kind === "file" && isInLineageOf(output, input, caseSensitive)) {
+            add("CYCLE", `Output '${output.toString()}' would overwrite input '${input.toString()}'`);
+          }
         }
       }
       return;
+    }
     case "mkdir":
     case "delete":
       return;
@@ -178,4 +201,17 @@ function operationRemoves(operation: Operation): readonly VfsPath[] {
     case "pluginOperation":
       return [];
   }
+}
+
+function isDirectoryScope(operation: Operation, context: PlanValidationContext): boolean {
+  return (
+    operation.type === "pluginOperation" &&
+    context.pluginOutputKind?.(operation.pluginId, operation.operationId) === "directory"
+  );
+}
+
+/** True when `target` is `path` itself or one of the items `path` depends on (`pathLineage`). */
+function isInLineageOf(target: VfsPath, path: VfsPath, caseSensitive: (path: VfsPath) => boolean): boolean {
+  const key = pathKey(target, caseSensitive(target));
+  return pathLineage(path).some((item) => pathKey(item, caseSensitive(item)) === key);
 }

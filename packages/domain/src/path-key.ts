@@ -15,7 +15,7 @@ export function pathKey(path: VfsPath, caseSensitive: boolean): string {
 
 /** `VfsPath.contains` with the root's case sensitivity. */
 export function pathContains(ancestor: VfsPath, other: VfsPath, caseSensitive: boolean): boolean {
-  if (ancestor.rootId !== other.rootId || ancestor.segments.length > other.segments.length) {
+  if (ancestor.rootKey !== other.rootKey || ancestor.segments.length > other.segments.length) {
     return false;
   }
   return ancestor.segments.every((segment, index) => {

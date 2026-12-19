@@ -24,7 +24,7 @@ export function RootsView() {
   return (
     <RootList
       roots={roots.data.map((root) => ({
-        id: root.id,
+        id: root.path.rootId,
         label: root.label,
         writable: root.capabilities.writable,
       }))}

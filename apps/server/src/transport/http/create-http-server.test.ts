@@ -62,7 +62,7 @@ describe("HTTP transport", () => {
     expect(response.json()).toEqual({
       roots: [
         {
-          id: "media",
+          path: { rootId: "media", segments: [] },
           label: "media",
           capabilities: {
             writable: true,
@@ -72,7 +72,7 @@ describe("HTTP transport", () => {
           },
         },
         {
-          id: "backup",
+          path: { rootId: "backup", segments: [] },
           label: "backup",
           capabilities: {
             writable: false,

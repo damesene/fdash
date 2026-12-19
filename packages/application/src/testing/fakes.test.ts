@@ -116,7 +116,7 @@ describe("ListRoots", () => {
       { media: "Media" },
     );
     const roots = new ListRoots({ roots: registry }).execute(OWNER_IDENTITY);
-    expect(roots.map((r) => [r.id, r.label, r.capabilities.writable])).toEqual([
+    expect(roots.map((r) => [r.path.rootId, r.label, r.capabilities.writable])).toEqual([
       ["media", "Media", true],
       ["backup", "backup", false],
     ]);

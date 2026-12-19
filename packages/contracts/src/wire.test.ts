@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ApiErrorSchema, ERROR_CODES, VfsPathStringSchema } from "./common.ts";
+import { ApiErrorSchema, ERROR_CODES, VfsPathSchema } from "./common.ts";
 import { EntrySchema } from "./entries.ts";
 import { routes } from "./http/routes.ts";
 import {
@@ -12,6 +12,7 @@ import { PlanSchema } from "./plans.ts";
 import { PluginManifestSchema } from "./plugins/manifest.ts";
 import { ListPluginsResponseSchema, PluginSchema } from "./plugins/plugin-dto.ts";
 import { RestartRequestSchema, RestartStateSchema } from "./system.ts";
+import { pathDto } from "./test-paths.ts";
 import { WsClientMessageSchema, WsServerMessageSchema } from "./ws.ts";
 
 const plan = {
@@ -19,8 +20,8 @@ const plan = {
   title: "Copy",
   origin: { kind: "core" },
   operations: [
-    { type: "copy", from: "media:/a", to: "backup:/a" },
-    { type: "writeFile", path: "media:/a.nfo", contentBase64: "aGVsbG8=" },
+    { type: "copy", from: pathDto("media:/a"), to: pathDto("backup:/a") },
+    { type: "writeFile", path: pathDto("media:/a.nfo"), contentBase64: "aGVsbG8=" },
   ],
   conflictPolicy: "ask",
   requiresConfirmation: false,
@@ -39,12 +40,28 @@ const job = {
 } as const;
 
 describe("shared shapes", () => {
-  it.each(["media:/", "media:/a/b", "my_root-2:/x y"])("accepts path %j", (value) => {
-    expect(VfsPathStringSchema.safeParse(value).success).toBe(true);
+  it.each([
+    pathDto("media:/"),
+    pathDto("media:/a/b"),
+    { rootId: "my_root-2", segments: ["x y", "a:b", "c/d", { bytes: "/w==" }] },
+    pathDto("media:/a.zip//acme-zip.zip:/x"),
+  ])("accepts path %j", (value) => {
+    expect(VfsPathSchema.safeParse(value).success).toBe(true);
   });
 
-  it.each(["media", "/a", "Media:/a", "media:a"])("rejects path %j", (value) => {
-    expect(VfsPathStringSchema.safeParse(value).success).toBe(false);
+  it.each([
+    "media:/a",
+    { rootId: "Media", segments: [] },
+    { rootId: "media", segments: [""] },
+    { rootId: "media", segments: [{ bytes: "not base64!" }] },
+    { rootId: "media", segments: [], extra: 1 },
+    {
+      rootId: "media",
+      mount: { source: { rootId: "media", segments: ["a.zip"] }, providerId: "zip" },
+      segments: [],
+    },
+  ])("rejects path %j", (value) => {
+    expect(VfsPathSchema.safeParse(value).success).toBe(false);
   });
 
   it("round-trips plans and jobs unchanged", () => {
@@ -54,8 +71,8 @@ describe("shared shapes", () => {
 
   it("accepts file times before 1970 and rejects fractional ones", () => {
     const entry = {
-      path: "media:/old.txt",
-      name: "old.txt",
+      path: pathDto("media:/old.txt"),
+      displayName: "old.txt",
       kind: "file",
       size: 1,
       mtimeMs: -86_400_000,
@@ -66,7 +83,10 @@ describe("shared shapes", () => {
   });
 
   it("rejects non-base64 writeFile content", () => {
-    const bad = { ...plan, operations: [{ type: "writeFile", path: "media:/a", contentBase64: "%%%" }] };
+    const bad = {
+      ...plan,
+      operations: [{ type: "writeFile", path: pathDto("media:/a"), contentBase64: "%%%" }],
+    };
     expect(PlanSchema.safeParse(bad).success).toBe(false);
   });
 
@@ -98,24 +118,26 @@ describe("HTTP route table", () => {
     }
   });
 
-  it("parses job status lists from the query string", () => {
-    expect(routes.listJobs.query.parse({ status: "running,queued" })).toEqual({
-      status: ["running", "queued"],
-    });
+  it("accepts job status lists in the query string as text", () => {
+    expect(routes.listJobs.query.parse({ status: "running,queued" })).toEqual({ status: "running,queued" });
+    expect(routes.listJobs.query.safeParse({ status: "running," }).success).toBe(false);
     expect(routes.listJobs.query.safeParse({ status: "running,nope" }).success).toBe(false);
   });
 
-  it("parses the hidden flag from query strings with a default", () => {
-    expect(routes.listDirectory.query.parse({ path: "media:/" })).toEqual({ path: "media:/", hidden: false });
-    expect(routes.listDirectory.query.parse({ path: "media:/", hidden: "true" }).hidden).toBe(true);
+  it("takes the text form of a path and plain flags in query strings", () => {
+    expect(routes.listDirectory.query.parse({ path: "media:/" })).toEqual({ path: "media:/" });
+    expect(routes.listDirectory.query.parse({ path: "media:/", hidden: "true" }).hidden).toBe("true");
+    expect(routes.listDirectory.query.safeParse({ path: "media:/", hidden: "yes" }).success).toBe(false);
   });
 });
 
 describe("WebSocket messages", () => {
   it("accepts watch requests and caps their size", () => {
-    expect(WsClientMessageSchema.safeParse({ type: "watch", paths: ["media:/a"] }).success).toBe(true);
+    expect(WsClientMessageSchema.safeParse({ type: "watch", paths: [pathDto("media:/a")] }).success).toBe(
+      true,
+    );
     expect(
-      WsClientMessageSchema.safeParse({ type: "watch", paths: Array(201).fill("media:/a") }).success,
+      WsClientMessageSchema.safeParse({ type: "watch", paths: Array(201).fill(pathDto("media:/a")) }).success,
     ).toBe(false);
     expect(WsClientMessageSchema.safeParse({ type: "subscribeAll" }).success).toBe(false);
   });
@@ -176,8 +198,10 @@ describe("worker IPC protocol", () => {
   it("announces temporary files as VfsPaths, never as OS paths", () => {
     const started = { type: "stepStarted", ref: "0:a" };
     expect(
-      WorkerToSupervisorSchema.safeParse({ ...started, partial: "media:/dir/.fdash-partial-job-1-3" })
-        .success,
+      WorkerToSupervisorSchema.safeParse({
+        ...started,
+        partial: pathDto("media:/dir/.fdash-partial-job-1-3"),
+      }).success,
     ).toBe(true);
     expect(WorkerToSupervisorSchema.safeParse({ ...started, partial: "/config/fdash.db" }).success).toBe(
       false,

@@ -4,9 +4,8 @@ import {
   ErrorBodySchema,
   ErrorCodeSchema,
   IdSchema,
-  ProviderIdSchema,
   RootIdSchema,
-  VfsPathStringSchema,
+  VfsPathSchema,
 } from "../common.ts";
 import { RootCapabilitiesSchema } from "../entries.ts";
 import { JobProgressSchema, JobQuestionSchema, JobResultSchema } from "../jobs.ts";
@@ -25,22 +24,15 @@ export const WORKER_PROTOCOL_VERSION = 1;
  */
 export const WorkerRootProviderSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("local"), osPath: z.string().min(1) }),
-  /**
-   * A mounted root: the worker opens `source` (a path in another root of the same message) with the
-   * provider code of plugin `pluginId` from `plugins`. Nested mounts chain through `source`.
-   */
-  z.object({
-    type: z.literal("plugin"),
-    providerId: ProviderIdSchema,
-    pluginId: z.string().min(1),
-    source: VfsPathStringSchema,
-  }),
 ]);
 
 /**
- * Plugin code a plan worker loads (mounted roots, `pluginOperation` steps). The worker runs it with
- * read access to `directory` and, for providers, to the outermost source file only; it reaches
- * every other path through the core's VFS (brief 8.1, ADR-0003).
+ * Plugin code a plan needs (paths inside mounts, `pluginOperation` steps). The worker never loads
+ * it itself: it starts a plugin sandbox process (ADR-0013) with read access to `directory` only, no
+ * write access, no OS paths and no network, and serves it the source and input bytes and accepts
+ * its output streams through the core's VFS. Mounts need no entry of their own: a path inside a
+ * mount names its source and provider (`VfsPath.mount`), and the provider's plugin is the part of
+ * `providerId` before the dot.
  */
 export const WorkerPluginCodeSchema = z.object({
   id: z.string().min(1),
@@ -51,7 +43,7 @@ export const WorkerPluginCodeSchema = z.object({
   serverEntry: z.string().min(1),
 });
 
-/** A root as a plan worker needs it. */
+/** A configured root as a plan worker needs it. Mounts are derived from the plan's paths. */
 export const WorkerRootSchema = z.object({
   id: RootIdSchema,
   capabilities: RootCapabilitiesSchema,
@@ -108,8 +100,8 @@ export const WorkerStepSchema = z.object({
   seq: z.int().nonnegative(),
   operationIndex: z.int().nonnegative(),
   ref: z.string().min(1),
-  source: VfsPathStringSchema.optional(),
-  target: VfsPathStringSchema.optional(),
+  source: VfsPathSchema.optional(),
+  target: VfsPathSchema.optional(),
   status: z.enum(["done", "skipped", "failed"]),
   bytes: z.number().nonnegative(),
   errorCode: ErrorCodeSchema.optional(),
@@ -123,21 +115,21 @@ export const WorkerToSupervisorSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("stepStarted"),
     ref: z.string().min(1),
-    current: VfsPathStringSchema.optional(),
+    current: VfsPathSchema.optional(),
     /**
      * Temporary file this step writes, to delete if the worker is killed during the step. A VfsPath,
      * never an OS path. The supervisor deletes it through the root's provider only if its name is
      * `.fdash-partial-<jobId>-<seq>` for this job (`isPartialFileFor` in the domain); anything else is
      * a protocol error, so a worker cannot make the server delete an arbitrary file.
      */
-    partial: VfsPathStringSchema.optional(),
+    partial: VfsPathSchema.optional(),
   }),
   /**
    * A further temporary file of the running step: one per output a `pluginOperation` writes
    * (`.fdash-partial-<jobId>-<seq>-<part>`). Same deletion rule as `stepStarted.partial`; it must lie
    * below one of the step's declared outputs.
    */
-  z.object({ type: z.literal("partialFile"), ref: z.string().min(1), path: VfsPathStringSchema }),
+  z.object({ type: z.literal("partialFile"), ref: z.string().min(1), path: VfsPathSchema }),
   z.object({ type: z.literal("stepsDone"), steps: z.array(WorkerStepSchema).min(1) }),
   z.object({ type: z.literal("question"), question: JobQuestionSchema }),
   z.object({

@@ -1,7 +1,16 @@
 export type { Brand } from "./brand.ts";
 export { CONFLICT_POLICIES, type ConflictPolicy, type ConflictResolution, numberedName } from "./conflict.ts";
-export type { DirectoryListing, Entry, EntryKind, UnsupportedEntry } from "./entry.ts";
-export { type EntryName, isHiddenName, parseEntryName, splitExtension } from "./entry-name.ts";
+export type { DirectoryListing, Entry, EntryKind } from "./entry.ts";
+export {
+  displayName,
+  type EntryName,
+  entryNameFromBytes,
+  entryNameToBytes,
+  hasEscapedBytes,
+  isHiddenName,
+  parseEntryName,
+  splitExtension,
+} from "./entry-name.ts";
 export {
   DOMAIN_ERROR_CODES,
   type DomainError,
@@ -15,10 +24,10 @@ export {
   type JobId,
   type PlanId,
   type ProviderId,
-  parseConfiguredRootId,
   parseJobId,
   parsePlanId,
   parseProviderId,
+  parseRootId,
   parseUserId,
   type RootId,
   type UserId,
@@ -44,17 +53,7 @@ export {
   transitionJob,
 } from "./job-state-machine.ts";
 export { type JobStep, type JobStepStatus, type StepRef, stepRef } from "./job-step.ts";
-export {
-  configuredRootOf,
-  isMountRootId,
-  type MountSpec,
-  mountChain,
-  mountDepth,
-  mountRootId,
-  mountSpecOf,
-  parseRootId,
-  pathLineage,
-} from "./mount.ts";
+export { mountChain, pathLineage } from "./mount.ts";
 export {
   type JsonValue,
   type Operation,
@@ -63,7 +62,7 @@ export {
   operationTargets,
   operationWrites,
 } from "./operation.ts";
-export { isPartialFileFor, partialFileName } from "./partial-file.ts";
+export { isPartialFileFor, isPartialLocationAllowed, partialFileName } from "./partial-file.ts";
 export { pathContains, pathKey } from "./path-key.ts";
 export { createPlan, excludeOperations, type Plan, type PlanInput, type PlanOrigin } from "./plan.ts";
 export {
@@ -76,4 +75,11 @@ export {
 export { type PlanIssue, type PlanValidationContext, validatePlan } from "./plan-validator.ts";
 export { andThen, type Err, err, mapResult, type Ok, ok, type Result, unwrap } from "./result.ts";
 export type { Root, RootCapabilities } from "./root.ts";
-export { MAX_MOUNT_DEPTH, VfsPath } from "./vfs-path.ts";
+export {
+  decodeSegment,
+  encodeSegment,
+  MAX_MOUNT_DEPTH,
+  type MountSpec,
+  type RootKey,
+  VfsPath,
+} from "./vfs-path.ts";

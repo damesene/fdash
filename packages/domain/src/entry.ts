@@ -23,17 +23,14 @@ export interface Entry {
 }
 
 /**
- * A directory item whose name cannot be represented as a {@link EntryName} (for example bytes that
- * are not valid UTF-8). It is shown to the user but no operation can address it.
+ * One page of a directory listing (brief 9, envelope `{ entries, complete, cursor? }`). v1 providers
+ * return everything at once with `complete: true`; clients already handle further pages, so paged
+ * listings of huge directories need no contract change. Every name is representable (invalid UTF-8
+ * bytes are escaped, `EntryName`), so no item is ever dropped.
  */
-export interface UnsupportedEntry {
-  /** Best-effort, lossy rendering of the name for display only. */
-  readonly displayName: string;
-  readonly reason: "invalidEncoding";
-}
-
-/** Result of listing a directory. */
 export interface DirectoryListing {
   readonly entries: readonly Entry[];
-  readonly unsupported: readonly UnsupportedEntry[];
+  readonly complete: boolean;
+  /** Opaque token for the next page; present exactly when `complete` is false. */
+  readonly cursor?: string;
 }

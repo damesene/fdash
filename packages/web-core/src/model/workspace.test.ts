@@ -9,7 +9,7 @@ import {
   workspaceReducer,
 } from "./workspace.ts";
 
-const media = { rootId: "media", path: "/movies" };
+const media = { rootId: "media", segments: ["movies"] };
 
 function apply(state: WorkspaceState, ...actions: WorkspaceAction[]): WorkspaceState {
   return actions.reduce(workspaceReducer, state);
@@ -46,7 +46,7 @@ describe("workspaceReducer", () => {
       { type: "navigate", location: media },
       { type: "setCursor", name: "a.mkv" },
       { type: "toggleSelection", name: "a.mkv" },
-      { type: "navigate", location: { rootId: "media", path: "/" } },
+      { type: "navigate", location: { rootId: "media", segments: [] } },
     );
     expect(activeTab(state)).toMatchObject({ cursor: null, selection: [] });
   });
@@ -96,5 +96,17 @@ describe("workspaceReducer", () => {
         await Promise.resolve();
       }),
     );
+  });
+});
+
+describe("names that are not valid UTF-8", () => {
+  it("selects byte names by exact bytes, apart from text names", () => {
+    const state = [
+      { type: "toggleSelection", name: { bytes: "Yf8=" } },
+      { type: "toggleSelection", name: "a" },
+      { type: "toggleSelection", name: { bytes: "Yf8=" } },
+    ] as const;
+    const initial = createWorkspace("l1", "r1");
+    expect(activeTab(apply(initial, ...state)).selection).toEqual(["a"]);
   });
 });

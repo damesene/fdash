@@ -4,7 +4,7 @@ import { createPlan, excludeOperations } from "./plan.ts";
 import { unwrap } from "./result.ts";
 import { VfsPath } from "./vfs-path.ts";
 
-const p = (text: string): VfsPath => unwrap(VfsPath.parseWire(text));
+const p = (text: string): VfsPath => unwrap(VfsPath.parseText(text));
 const base = { id: "p" as PlanId, title: "t", conflictPolicy: "ask" as const };
 
 describe("createPlan", () => {

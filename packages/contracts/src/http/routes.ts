@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { IdSchema, ProviderIdSchema, RootIdSchema, VfsPathStringSchema } from "../common.ts";
+import { IdSchema, ProviderIdSchema, VfsPathSchema, VfsPathTextSchema } from "../common.ts";
 import { DirectoryListingSchema, EntrySchema, RootSchema } from "../entries.ts";
 import {
   AddToDraftRequestSchema,
@@ -29,11 +29,18 @@ import type { RouteContract } from "./route.ts";
 
 const IdParams = z.object({ id: IdSchema });
 
-/** Comma-separated job statuses, for example `?status=running,queued`. */
+/**
+ * Comma-separated job statuses, for example `?status=running,queued`. A plain pattern, not a
+ * transform, so the contract converts to JSON Schema; the server splits it.
+ */
 const StatusListSchema = z
   .string()
-  .transform((value) => value.split(",").filter((part) => part.length > 0))
-  .pipe(z.array(JobStatusSchema));
+  .regex(
+    new RegExp(`^(?:${JobStatusSchema.options.join("|")})(?:,(?:${JobStatusSchema.options.join("|")}))*$`),
+  );
+
+/** `true` or `false` in a query string (the server maps it to a boolean). */
+const BooleanQuerySchema = z.enum(["true", "false"]);
 
 export const HealthResponseSchema = z.object({ status: z.literal("ok"), version: z.string() });
 
@@ -94,7 +101,7 @@ export const routes = {
   listMountProviders: {
     method: "GET",
     path: "/mounts/providers",
-    query: z.object({ source: VfsPathStringSchema }),
+    query: z.object({ source: VfsPathTextSchema }),
     response: z.object({ providers: z.array(z.object({ id: ProviderIdSchema, label: z.string() })) }),
     mutating: false,
   },
@@ -106,29 +113,40 @@ export const routes = {
   openMount: {
     method: "POST",
     path: "/mounts",
-    body: z.object({ source: VfsPathStringSchema, providerId: ProviderIdSchema.optional() }),
+    body: z.object({ source: VfsPathSchema, providerId: ProviderIdSchema.optional() }),
     response: z.object({ root: RootSchema }),
     mutating: true,
   },
-  /** Any root by id, also a mounted one (opened on demand, e.g. for a tab restored after a restart). */
+  /**
+   * The root a path is in, also a mount (opened on demand, e.g. for a tab restored after a restart).
+   * `path` is the text form of any path in it.
+   */
   getRoot: {
     method: "GET",
     path: "/root",
-    query: z.object({ id: RootIdSchema }),
+    query: z.object({ path: VfsPathTextSchema }),
     response: RootSchema,
     mutating: false,
   },
   listDirectory: {
     method: "GET",
     path: "/fs/list",
-    query: z.object({ path: VfsPathStringSchema, hidden: z.stringbool().default(false) }),
+    query: z.object({
+      path: VfsPathTextSchema,
+      hidden: BooleanQuerySchema.optional(),
+      cursor: z.string().min(1).max(4096).optional(),
+      limit: z
+        .string()
+        .regex(/^[1-9][0-9]{0,5}$/)
+        .optional(),
+    }),
     response: DirectoryListingSchema,
     mutating: false,
   },
   stat: {
     method: "GET",
     path: "/fs/stat",
-    query: z.object({ path: VfsPathStringSchema }),
+    query: z.object({ path: VfsPathTextSchema }),
     response: EntrySchema,
     mutating: false,
   },
@@ -137,8 +155,8 @@ export const routes = {
     method: "GET",
     path: "/fs/content",
     query: z.object({
-      path: VfsPathStringSchema,
-      disposition: z.enum(["inline", "attachment"]).default("inline"),
+      path: VfsPathTextSchema,
+      disposition: z.enum(["inline", "attachment"]).optional(),
     }),
     response: null,
     mutating: false,
@@ -148,9 +166,10 @@ export const routes = {
     method: "PUT",
     path: "/fs/upload",
     query: z.object({
-      dir: VfsPathStringSchema,
-      name: z.string().min(1),
-      conflict: z.enum(["fail", "overwrite", "rename"]).default("fail"),
+      dir: VfsPathTextSchema,
+      /** The new file's name in the text form of one segment (percent escapes allowed). */
+      name: z.string().min(1).max(16_384),
+      conflict: z.enum(["fail", "overwrite", "rename"]).optional(),
     }),
     response: EntrySchema,
     mutating: true,

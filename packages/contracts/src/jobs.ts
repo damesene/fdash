@@ -6,7 +6,7 @@ import {
   FileTimeSchema,
   IdSchema,
   TimestampSchema,
-  VfsPathStringSchema,
+  VfsPathSchema,
 } from "./common.ts";
 import { PlanSchema } from "./plans.ts";
 
@@ -28,14 +28,14 @@ export const JobProgressSchema = z.object({
   bytesTotal: z.number().nonnegative().optional(),
   itemsDone: z.int().nonnegative(),
   itemsTotal: z.int().nonnegative().optional(),
-  currentItem: VfsPathStringSchema.optional(),
+  currentItem: VfsPathSchema.optional(),
 });
 
 export const JobQuestionSchema = z.object({
   questionId: z.string().min(1),
   kind: z.literal("conflict"),
-  source: VfsPathStringSchema,
-  target: VfsPathStringSchema,
+  source: VfsPathSchema,
+  target: VfsPathSchema,
   sourceSize: z.number().nonnegative().optional(),
   targetSize: z.number().nonnegative().optional(),
   sourceMtimeMs: FileTimeSchema.optional(),
@@ -60,7 +60,7 @@ export const JobSchema = z.object({
   status: JobStatusSchema,
   label: z.string(),
   plan: PlanSchema.optional(),
-  draft: z.object({ mode: z.enum(["copy", "cut"]), sources: z.array(VfsPathStringSchema) }).optional(),
+  draft: z.object({ mode: z.enum(["copy", "cut"]), sources: z.array(VfsPathSchema) }).optional(),
   progress: JobProgressSchema,
   result: JobResultSchema.optional(),
   error: ErrorBodySchema.optional(),
@@ -82,15 +82,15 @@ export const SubmitJobRequestSchema = z.object({
 
 export const CreateDraftRequestSchema = z.object({
   kind: z.enum(["copy", "cut"]),
-  sources: z.array(VfsPathStringSchema).min(1),
+  sources: z.array(VfsPathSchema).min(1),
 });
 
 export const AddToDraftRequestSchema = z.object({
-  sources: z.array(VfsPathStringSchema).min(1),
+  sources: z.array(VfsPathSchema).min(1),
 });
 
 export const PasteDraftRequestSchema = z.object({
-  targetDir: VfsPathStringSchema,
+  targetDir: VfsPathSchema,
   conflictPolicy: ConflictPolicySchema,
 });
 

@@ -55,7 +55,7 @@ describe("VfsPath.parse", () => {
     await fc.assert(
       fc.property(rootIdArb, fc.array(validName, { maxLength: 8 }), (rootId, segments) => {
         const path = VfsPath.fromSegments(rootId as RootId, segments.map(name));
-        const reparsed = unwrap(VfsPath.parseWire(path.toString()));
+        const reparsed = unwrap(VfsPath.parseText(path.toString()));
         expect(reparsed.equals(path)).toBe(true);
         expect(reparsed.toString()).toBe(path.toString());
       }),
@@ -80,13 +80,13 @@ describe("VfsPath.parse", () => {
   });
 });
 
-describe("VfsPath.parseWire", () => {
+describe("VfsPath.parseText", () => {
   it.each([["media"], [":/a"], ["Media:/a"], ["me dia:/a"], ["media/"]])("rejects %j", (text) => {
-    expect(VfsPath.parseWire(text).ok).toBe(false);
+    expect(VfsPath.parseText(text).ok).toBe(false);
   });
 
   it("splits at the first colon so names may contain colons", () => {
-    const path = unwrap(VfsPath.parseWire("media:/a:b"));
+    const path = unwrap(VfsPath.parseText("media:/a:b"));
     expect(path.rootId).toBe("media");
     expect(path.segments).toEqual(["a:b"]);
   });

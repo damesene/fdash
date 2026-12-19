@@ -63,9 +63,12 @@ describe("LocalRootRegistry", () => {
   );
 
   it("lists roots in configuration order without exposing OS paths", () => {
-    expect(registry.list()).toEqual([
+    expect(
+      registry.list().map(({ path, ...rest }) => ({ id: path.rootId, isRoot: path.isRoot, ...rest })),
+    ).toEqual([
       {
         id: "media",
+        isRoot: true,
         label: "Media",
         capabilities: {
           writable: true,
@@ -76,6 +79,7 @@ describe("LocalRootRegistry", () => {
       },
       {
         id: "backup",
+        isRoot: true,
         label: "backup",
         capabilities: {
           writable: false,

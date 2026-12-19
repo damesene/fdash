@@ -1,5 +1,5 @@
 import type { DomainError, Result, Root, RootId, VfsPath } from "@fdash/domain";
-import type { VfsProvider } from "./vfs-provider.ts";
+import type { Confinement, VfsProvider } from "./vfs-provider.ts";
 
 /**
  * The configured roots. The set is fixed for the lifetime of the process (roots come from
@@ -27,7 +27,7 @@ export interface RootRegistry {
   renameAcrossRoots(
     from: VfsPath,
     to: VfsPath,
-    options: { readonly overwrite: boolean },
+    options: { readonly overwrite: boolean } & Confinement,
   ): Promise<Result<void, DomainError>>;
 
   /** Disposes every provider. Called once at shutdown. */

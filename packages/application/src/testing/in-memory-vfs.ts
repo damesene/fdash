@@ -13,9 +13,15 @@ import {
   unwrap,
   VfsPath,
 } from "@fdash/domain";
-import type { CancellationSignal } from "../ports/cancellation-signal.ts";
 import type { Clock } from "../ports/clock.ts";
-import type { ByteRange, ByteSource, VfsProvider, WriteOptions } from "../ports/vfs-provider.ts";
+import type {
+  ByteRange,
+  ByteSource,
+  Confinement,
+  ListOptions,
+  VfsProvider,
+  WriteOptions,
+} from "../ports/vfs-provider.ts";
 import { decodeUtf8, encodeUtf8 } from "./utf8.ts";
 
 interface FileNode {
@@ -45,7 +51,8 @@ type Node = FileNode | DirNode | SymlinkNode;
 const CHUNK = 64 * 1024;
 
 export interface InMemoryVfsOptions {
-  readonly rootId: RootId;
+  /** A configured root id, or the root directory of a mount. */
+  readonly rootId: RootId | VfsPath;
   readonly clock: Clock;
   readonly capabilities?: Partial<RootCapabilities>;
   /** Total bytes the volume can hold; writes beyond it fail with `NO_SPACE`. */
@@ -60,7 +67,7 @@ export interface InMemoryVfsOptions {
  * preserved mtime and mode, and moves between roots sharing a device.
  */
 export class InMemoryVfs implements VfsProvider {
-  readonly rootId: RootId;
+  readonly root: VfsPath;
   readonly deviceId: string;
   readonly #clock: Clock;
   readonly #capabilities: RootCapabilities;
@@ -68,8 +75,8 @@ export class InMemoryVfs implements VfsProvider {
   readonly #root: DirNode;
 
   constructor(options: InMemoryVfsOptions) {
-    this.rootId = options.rootId;
-    this.deviceId = options.deviceId ?? options.rootId;
+    this.root = typeof options.rootId === "string" ? VfsPath.root(options.rootId) : options.rootId.rootPath;
+    this.deviceId = options.deviceId ?? this.root.rootKey;
     this.#clock = options.clock;
     this.#capacity = options.capacityBytes;
     this.#capabilities = {
@@ -143,7 +150,8 @@ export class InMemoryVfs implements VfsProvider {
     return this.#capabilities;
   }
 
-  async list(dir: VfsPath, signal?: CancellationSignal): Promise<Result<DirectoryListing, DomainError>> {
+  async list(dir: VfsPath, options?: ListOptions): Promise<Result<DirectoryListing, DomainError>> {
+    const signal = options?.signal;
     if (signal?.aborted === true) {
       return err(domainError("CANCELLED", "Listing cancelled"));
     }
@@ -154,7 +162,7 @@ export class InMemoryVfs implements VfsProvider {
     const entries = [...node.value.children.values()].map((child) =>
       this.#entry(dir.child(child.name), child),
     );
-    return ok({ entries, unsupported: [] });
+    return ok({ entries, complete: true });
   }
 
   async stat(path: VfsPath): Promise<Result<Entry, DomainError>> {
@@ -181,8 +189,8 @@ export class InMemoryVfs implements VfsProvider {
     return ok(this.#capacity === undefined ? undefined : this.#capacity - this.#used(this.#root));
   }
 
-  async mkdir(path: VfsPath): Promise<Result<void, DomainError>> {
-    const target = this.#prepareTarget(path);
+  async mkdir(path: VfsPath, options?: Confinement): Promise<Result<void, DomainError>> {
+    const target = this.#prepareTarget(path, options);
     if (!target.ok) {
       return target;
     }
@@ -201,7 +209,7 @@ export class InMemoryVfs implements VfsProvider {
   }
 
   async write(path: VfsPath, data: ByteSource, options: WriteOptions): Promise<Result<void, DomainError>> {
-    const target = this.#prepareTarget(path);
+    const target = this.#prepareTarget(path, options);
     if (!target.ok) {
       return target;
     }
@@ -242,9 +250,11 @@ export class InMemoryVfs implements VfsProvider {
 
   async symlink(path: VfsPath, target: VfsPath): Promise<Result<void, DomainError>> {
     if (!this.#capabilities.supportsSymlinks) {
-      return err(domainError("UNSUPPORTED", "This root does not support symlinks", { rootId: this.rootId }));
+      return err(
+        domainError("UNSUPPORTED", "This root does not support symlinks", { root: this.root.rootKey }),
+      );
     }
-    if (target.rootId !== this.rootId) {
+    if (target.rootKey !== this.root.rootKey) {
       return err(
         domainError("OUTSIDE_ROOT", "A symlink target must be in the same root", {
           target: target.toString(),
@@ -267,9 +277,9 @@ export class InMemoryVfs implements VfsProvider {
   async rename(
     from: VfsPath,
     to: VfsPath,
-    options: { readonly overwrite: boolean },
+    options: { readonly overwrite: boolean } & Confinement,
   ): Promise<Result<void, DomainError>> {
-    const source = this.#prepareTarget(from);
+    const source = this.#prepareTarget(from, options);
     if (!source.ok) {
       return source;
     }
@@ -285,7 +295,7 @@ export class InMemoryVfs implements VfsProvider {
         }),
       );
     }
-    const target = this.#prepareTarget(to);
+    const target = this.#prepareTarget(to, options);
     if (!target.ok) {
       return target;
     }
@@ -334,9 +344,9 @@ export class InMemoryVfs implements VfsProvider {
     from: VfsPath,
     target: InMemoryVfs,
     to: VfsPath,
-    options: { readonly overwrite: boolean },
+    options: { readonly overwrite: boolean } & Confinement,
   ): Promise<Result<void, DomainError>> {
-    const source = this.#prepareTarget(from);
+    const source = this.#prepareTarget(from, options);
     if (!source.ok) {
       return source;
     }
@@ -372,7 +382,7 @@ export class InMemoryVfs implements VfsProvider {
   // ---- internals ----------------------------------------------------------------------------
 
   #parse(pathText: string): VfsPath {
-    return unwrap(VfsPath.parse(this.rootId, pathText));
+    return unwrap(this.root.resolveText(pathText));
   }
 
   #key(name: EntryName): string {
@@ -380,7 +390,7 @@ export class InMemoryVfs implements VfsProvider {
   }
 
   #resolve(path: VfsPath): Result<Node, DomainError> {
-    if (path.rootId !== this.rootId) {
+    if (path.rootKey !== this.root.rootKey) {
       return err(domainError("OUTSIDE_ROOT", "Path belongs to another root", { path: path.toString() }));
     }
     let node: Node = this.#root;
@@ -407,10 +417,30 @@ export class InMemoryVfs implements VfsProvider {
       : err(domainError("NOT_A_DIRECTORY", "Not a directory", { path: path.toString() }));
   }
 
-  /** Checks writability and resolves the existing parent directory of a path to be changed. */
-  #prepareTarget(path: VfsPath): Result<{ parent: DirNode; name: EntryName }, DomainError> {
+  /**
+   * Checks writability and resolves the existing parent directory of a path to be changed. With
+   * `confineTo`, no item from there to `path` may be a symlink (this fake never follows links in
+   * parents anyway; an existing symlink at `path` itself is refused).
+   */
+  #prepareTarget(
+    path: VfsPath,
+    confinement?: Confinement,
+  ): Result<{ parent: DirNode; name: EntryName }, DomainError> {
+    if (confinement?.confineTo !== undefined) {
+      if (!confinement.confineTo.contains(path)) {
+        return err(
+          domainError("PERMISSION_DENIED", "Path is outside the allowed directory", {
+            path: path.toString(),
+          }),
+        );
+      }
+      const existing = this.#resolve(path);
+      if (existing.ok && existing.value.kind === "symlink") {
+        return err(domainError("PERMISSION_DENIED", "Path is a symlink", { path: path.toString() }));
+      }
+    }
     if (!this.#capabilities.writable) {
-      return err(domainError("ROOT_READ_ONLY", "Root is read-only", { rootId: this.rootId }));
+      return err(domainError("ROOT_READ_ONLY", "Root is read-only", { root: this.root.rootKey }));
     }
     const parentPath = path.parent();
     const name = path.name;

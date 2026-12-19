@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { parseEntryName } from "./entry-name.ts";
-import type { PlanId, RootId } from "./ids.ts";
+import type { PlanId } from "./ids.ts";
 import type { Operation } from "./operation.ts";
 import { createPlan, type PlanOrigin } from "./plan.ts";
 import { type PlanIssue, type PlanValidationContext, validatePlan } from "./plan-validator.ts";
 import { unwrap } from "./result.ts";
 import type { RootCapabilities } from "./root.ts";
-import { VfsPath } from "./vfs-path.ts";
+import { type RootKey, VfsPath } from "./vfs-path.ts";
 
 const caps = (writable: boolean, caseSensitive = true): RootCapabilities => ({
   writable,
@@ -16,14 +16,22 @@ const caps = (writable: boolean, caseSensitive = true): RootCapabilities => ({
 });
 const context: PlanValidationContext = {
   roots: new Map([
-    ["media" as RootId, caps(true)],
-    ["backup" as RootId, caps(false)],
-    ["mac" as RootId, caps(true, false)],
-    ["media:/a.zip//acme-zip.zip" as RootId, caps(false)],
+    ["media" as RootKey, caps(true)],
+    ["backup" as RootKey, caps(false)],
+    ["mac" as RootKey, caps(true, false)],
+    ["media:/a.zip//acme-zip.zip" as RootKey, caps(false)],
   ]),
   maxWriteFileBytes: 4,
+  pluginOutputKind: (pluginId, operationId) =>
+    pluginId !== "acme-zip"
+      ? undefined
+      : operationId === "pack"
+        ? "file"
+        : operationId === "unpack"
+          ? "directory"
+          : undefined,
 };
-const p = (text: string): VfsPath => unwrap(VfsPath.parseWire(text));
+const p = (text: string): VfsPath => unwrap(VfsPath.parseText(text));
 const plan = (operations: Operation[], origin: PlanOrigin = { kind: "core" }) =>
   createPlan({ id: "p" as PlanId, title: "t", origin, operations, conflictPolicy: "ask" });
 
@@ -159,14 +167,17 @@ describe("validatePlan", () => {
 
 describe("validatePlan with mounts and plugin operations", () => {
   const inZip = (inner: string) => p(`media:/a.zip//acme-zip.zip:${inner}`);
-  const pack = (inputs: string[], outputs: string[]): Operation => ({
+  const pluginOp = (operationId: string, inputs: string[], outputs: string[]): Operation => ({
     type: "pluginOperation",
     pluginId: "acme-zip",
-    operationId: "pack",
+    operationId,
     input: { level: 6 },
     inputs: inputs.map(p),
     declaredOutputs: outputs.map(p),
   });
+
+  const pack = (inputs: string[], outputs: string[]) => pluginOp("pack", inputs, outputs);
+  const unpack = (inputs: string[], outputs: string[]) => pluginOp("unpack", inputs, outputs);
 
   it("copies out of a mounted archive like from any root", () => {
     expect(codes([{ type: "copy", from: inZip("/dir"), to: p("media:/out") }])).toEqual([]);
@@ -199,9 +210,24 @@ describe("validatePlan with mounts and plugin operations", () => {
     ).toContain("CONFLICT");
   });
 
-  it("allows unpacking into a root or the folder holding the archive", () => {
-    expect(codes([pack(["media:/d/a.zip"], ["media:/"])])).toEqual([]);
-    expect(codes([pack(["media:/d/a.zip"], ["media:/d"])])).toEqual([]);
+  it("allows unpacking into a root or the folder holding the archive, also twice into one folder", () => {
+    expect(codes([unpack(["media:/d/a.zip"], ["media:/"])])).toEqual([]);
+    expect(codes([unpack(["media:/d/a.zip"], ["media:/d"])])).toEqual([]);
+    expect(
+      codes([unpack(["media:/a.zip"], ["media:/out"]), unpack(["media:/b.zip"], ["media:/out"])]),
+    ).toEqual([]);
+  });
+
+  it("never lets a file output replace an input or the archive it is read from", () => {
+    expect(codes([pack(["media:/d/a.zip//acme-zip.zip:/x"], ["media:/d/a.zip"])])).toContain("CYCLE");
+    expect(codes([pack(["media:/a"], ["media:/"])])).toContain("VALIDATION_ERROR");
+    expect(codes([pluginOp("nope", ["media:/a"], ["media:/b"])])).toContain("VALIDATION_ERROR");
+  });
+
+  it("rejects copying an item out of an archive onto that archive", () => {
+    expect(
+      codes([{ type: "copy", from: p("media:/x/a.zip//acme-zip.zip:/a.zip"), to: p("media:/x/a.zip") }]),
+    ).toContain("CYCLE");
   });
 
   it("rejects plugin inputs removed earlier", () => {

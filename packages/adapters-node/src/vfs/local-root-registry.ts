@@ -4,11 +4,11 @@ import {
   type DomainError,
   domainError,
   err,
-  parseConfiguredRootId,
+  parseRootId,
   type Result,
   type Root,
   type RootId,
-  type VfsPath,
+  VfsPath,
 } from "@fdash/domain";
 
 /**
@@ -23,13 +23,13 @@ export class LocalRootRegistry implements RootRegistry {
   constructor(roots: readonly RootConfig[], platform: NodeJS.Platform = process.platform) {
     const posix = platform !== "win32";
     this.#roots = roots.map((root) => {
-      const id = parseConfiguredRootId(root.id);
+      const id = parseRootId(root.id);
       if (!id.ok) {
         // The config schema already enforces the pattern; reaching this is a programmer error.
         throw new Error(`Invalid root id '${root.id}' passed past config validation`);
       }
       return {
-        id: id.value,
+        path: VfsPath.root(id.value),
         label: root.label ?? root.id,
         capabilities: {
           writable: root.writable,
@@ -46,7 +46,7 @@ export class LocalRootRegistry implements RootRegistry {
   }
 
   provider(id: RootId): Result<VfsProvider, DomainError> {
-    if (!this.#roots.some((root) => root.id === id)) {
+    if (!this.#roots.some((root) => root.path.rootId === id)) {
       return err(domainError("NOT_FOUND", `Unknown root '${id}'`, { rootId: id }));
     }
     return err(domainError("UNSUPPORTED", "File access arrives in milestone M1", { rootId: id }));

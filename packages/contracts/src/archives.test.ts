@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { RootIdSchema, VfsPathStringSchema } from "./common.ts";
+import { RootIdSchema, VfsPathSchema } from "./common.ts";
 import { RootSchema } from "./entries.ts";
 import { routes } from "./http/routes.ts";
 import {
@@ -10,23 +10,23 @@ import {
 import { OperationSchema } from "./plans.ts";
 import { FRAME_PROTOCOL_VERSION, FrameToHostSchema, HostToFrameSchema } from "./plugins/frame-protocol.ts";
 import { PluginManifestSchema } from "./plugins/manifest.ts";
+import { pathDto } from "./test-paths.ts";
 import { WsClientMessageSchema, WsServerMessageSchema } from "./ws.ts";
 
-const mountId = "media:/a.zip//acme-zip.zip";
+const mountRoot = pathDto("media:/a.zip//acme-zip.zip:/");
 
 describe("mounted roots on the wire", () => {
-  it("accepts configured and mounted root ids and paths inside nested mounts", () => {
-    expect(RootIdSchema.safeParse("media").success).toBe(true);
-    expect(RootIdSchema.safeParse(mountId).success).toBe(true);
-    expect(RootIdSchema.safeParse(`${mountId}:/b.tar//acme-tar.tar`).success).toBe(true);
-    expect(RootIdSchema.safeParse("media:/a.zip").success).toBe(false);
-    expect(RootIdSchema.safeParse("media:/a.zip//zip").success).toBe(false);
-    expect(VfsPathStringSchema.safeParse(`${mountId}:/dir/file`).success).toBe(true);
+  it("carries paths inside nested mounts as structure", () => {
+    const nested = pathDto("media:/a.zip//acme-zip.zip:/b.tar//acme-tar.tar:/dir/file");
+    expect(nested.rootId).toBe("media");
+    expect(nested.mount?.source.mount?.source.segments).toEqual(["a.zip"]);
+    expect(VfsPathSchema.parse(nested)).toEqual(nested);
+    expect(RootIdSchema.safeParse("media:/a.zip//acme-zip.zip").success).toBe(false);
   });
 
-  it("describes a mounted root with its source and provider", () => {
+  it("describes a mounted root by its root directory, which names source and provider", () => {
     const root = {
-      id: mountId,
+      path: mountRoot,
       label: "a.zip",
       capabilities: {
         writable: false,
@@ -34,7 +34,6 @@ describe("mounted roots on the wire", () => {
         supportsSymlinks: false,
         supportsPosixPermissions: false,
       },
-      mount: { source: "media:/a.zip", providerId: "acme-zip.zip" },
     };
     expect(RootSchema.parse(root)).toEqual(root);
     expect(routes.openMount.mutating).toBe(true);
@@ -42,17 +41,16 @@ describe("mounted roots on the wire", () => {
   });
 
   it("keeps mounts alive per client and announces forced closing", () => {
-    expect(WsClientMessageSchema.safeParse({ type: "mounts.inUse", rootIds: [mountId] }).success).toBe(true);
+    expect(WsClientMessageSchema.safeParse({ type: "mounts.inUse", paths: [mountRoot] }).success).toBe(true);
     expect(
       WsServerMessageSchema.safeParse({
         type: "mounts.closed",
-        rootIds: [mountId],
+        roots: [mountRoot],
         reason: "pluginUnavailable",
       }).success,
     ).toBe(true);
     expect(
-      WsServerMessageSchema.safeParse({ type: "mounts.closed", rootIds: [], reason: "sourceChanged" })
-        .success,
+      WsServerMessageSchema.safeParse({ type: "mounts.closed", roots: [], reason: "sourceChanged" }).success,
     ).toBe(false);
   });
 });
@@ -63,8 +61,8 @@ describe("plugin operations on the wire", () => {
     pluginId: "acme-zip",
     operationId: "pack",
     input: { level: 6, comment: null },
-    inputs: ["media:/dir"],
-    declaredOutputs: ["media:/dir.zip"],
+    inputs: [pathDto("media:/dir")],
+    declaredOutputs: [pathDto("media:/dir.zip")],
   };
 
   it("carries JSON input, inputs and at least one declared output", () => {
@@ -73,7 +71,7 @@ describe("plugin operations on the wire", () => {
     expect(OperationSchema.safeParse({ ...pack, input: { when: new Date(0) } }).success).toBe(false);
   });
 
-  it("lets a plan worker load plugin code, open mounted roots and announce several partial files", () => {
+  it("gives a plan worker the plugin code for paths inside mounts and lets it announce several partial files", () => {
     const start = {
       type: "start",
       protocolVersion: WORKER_PROTOCOL_VERSION,
@@ -86,22 +84,14 @@ describe("plugin operations on the wire", () => {
           id: "p1",
           title: "Copy from archive",
           origin: { kind: "core" },
-          operations: [{ type: "copy", from: `${mountId}:/x`, to: "media:/x" }],
+          operations: [
+            { type: "copy", from: pathDto("media:/a.zip//acme-zip.zip:/x"), to: pathDto("media:/x") },
+          ],
           conflictPolicy: "ask",
           requiresConfirmation: false,
         },
         roots: [
           { id: "media", capabilities: caps(true), provider: { type: "local", osPath: "/data/media" } },
-          {
-            id: mountId,
-            capabilities: caps(false),
-            provider: {
-              type: "plugin",
-              providerId: "acme-zip.zip",
-              pluginId: "acme-zip",
-              source: "media:/a.zip",
-            },
-          },
         ],
         plugins: [
           {
@@ -120,7 +110,7 @@ describe("plugin operations on the wire", () => {
       WorkerToSupervisorSchema.safeParse({
         type: "partialFile",
         ref: "0:a",
-        path: "media:/out/.fdash-partial-job-1-0-2",
+        path: pathDto("media:/out/.fdash-partial-job-1-0-2"),
       }).success,
     ).toBe(true);
   });
@@ -211,7 +201,7 @@ describe("plugin iframe protocol", () => {
       theme: { "--fd-color-bg": "#fff" },
       locale: "en",
       appKeys: ["Escape", "F3", "Alt+1"],
-      file: { path: "media:/a.zip", name: "a.zip", size: 10 },
+      file: { path: pathDto("media:/a.zip"), name: "a.zip", size: 10 },
     };
     expect(HostToFrameSchema.safeParse(init).success).toBe(true);
     expect(HostToFrameSchema.safeParse({ ...init, theme: { color: "red" } }).success).toBe(false);
@@ -220,7 +210,7 @@ describe("plugin iframe protocol", () => {
         type: "rpc.call",
         id: 1,
         method: "file.read",
-        params: { path: "media:/a.zip" },
+        params: { path: pathDto("media:/a.zip") },
       }).success,
     ).toBe(true);
     expect(

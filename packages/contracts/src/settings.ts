@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ConflictPolicySchema, IdSchema, TimestampSchema, VfsPathStringSchema } from "./common.ts";
+import { ConflictPolicySchema, IdSchema, TimestampSchema, VfsPathSchema } from "./common.ts";
 
 export const UserSchema = z.object({ id: IdSchema, displayName: z.string() });
 
@@ -13,7 +13,7 @@ export const UserSettingsSchema = z.object({
   defaultViewMode: z.enum(["details", "compact"]),
   defaultSort: z.object({ key: z.enum(["name", "ext", "size", "mtime"]), dir: z.enum(["asc", "desc"]) }),
   showHidden: z.boolean(),
-  homeFolder: VfsPathStringSchema.optional(),
+  homeFolder: VfsPathSchema.optional(),
 });
 
 /** `PATCH /me/settings`: any subset; unknown keys are rejected. */
@@ -22,7 +22,7 @@ export const UserSettingsPatchSchema = UserSettingsSchema.partial().strict();
 export const TabSetSchema = z.object({
   id: IdSchema,
   name: z.string().min(1).max(200),
-  panels: z.tuple([z.array(VfsPathStringSchema), z.array(VfsPathStringSchema)]),
+  panels: z.tuple([z.array(VfsPathSchema), z.array(VfsPathSchema)]),
   updatedAt: TimestampSchema,
 });
 

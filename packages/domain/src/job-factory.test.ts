@@ -7,7 +7,7 @@ import { VfsPath } from "./vfs-path.ts";
 
 const owner = "owner" as UserId;
 const sensitive = () => true;
-const p = (text: string): VfsPath => unwrap(VfsPath.parseWire(text));
+const p = (text: string): VfsPath => unwrap(VfsPath.parseText(text));
 const plan = createPlan({
   id: "p1" as PlanId,
   title: "Move 1 item",

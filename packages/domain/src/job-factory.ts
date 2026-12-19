@@ -1,11 +1,11 @@
 import { type DomainError, domainError } from "./errors.ts";
-import type { JobId, RootId, UserId } from "./ids.ts";
+import type { JobId, UserId } from "./ids.ts";
 import { INITIAL_PROGRESS, type Job } from "./job.ts";
 import { transitionJob } from "./job-state-machine.ts";
 import { pathKey } from "./path-key.ts";
 import type { Plan } from "./plan.ts";
 import { err, ok, type Result } from "./result.ts";
-import type { VfsPath } from "./vfs-path.ts";
+import type { RootKey, VfsPath } from "./vfs-path.ts";
 
 /** A queued job executing a plan. */
 export function createPlanJob(input: {
@@ -35,7 +35,7 @@ export function createDraftJob(input: {
   readonly sources: readonly VfsPath[];
   readonly now: number;
   /** Case sensitivity of each root, so `A` and `a` count as one item on case-insensitive roots. */
-  readonly isCaseSensitive: (rootId: RootId) => boolean;
+  readonly isCaseSensitive: (rootKey: RootKey) => boolean;
 }): Result<Job, DomainError> {
   if (input.sources.length === 0) {
     return err(domainError("VALIDATION_ERROR", "A clipboard draft needs at least one item"));
@@ -57,7 +57,7 @@ export function createDraftJob(input: {
 export function addToDraft(
   job: Job,
   sources: readonly VfsPath[],
-  isCaseSensitive: (rootId: RootId) => boolean,
+  isCaseSensitive: (rootKey: RootKey) => boolean,
 ): Result<Job, DomainError> {
   if (job.status !== "draft" || job.draft === undefined) {
     return err(domainError("INVALID_TRANSITION", "Only a draft accepts more items", { jobId: job.id }));
@@ -82,10 +82,13 @@ export function consumeCutDraft(job: Job, plan: Plan, now: number): Result<Job, 
   return ok({ ...queued.value, plan, label: plan.title });
 }
 
-function dedupe(paths: readonly VfsPath[], isCaseSensitive: (rootId: RootId) => boolean): readonly VfsPath[] {
+function dedupe(
+  paths: readonly VfsPath[],
+  isCaseSensitive: (rootKey: RootKey) => boolean,
+): readonly VfsPath[] {
   const seen = new Set<string>();
   return paths.filter((path) => {
-    const key = pathKey(path, isCaseSensitive(path.rootId));
+    const key = pathKey(path, isCaseSensitive(path.rootKey));
     if (seen.has(key)) {
       return false;
     }

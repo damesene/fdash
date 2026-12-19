@@ -23,3 +23,23 @@ export function isPartialFileFor(path: VfsPath, jobId: JobId): boolean {
   const prefix = `${PREFIX}${jobId}-`;
   return name.startsWith(prefix) && /^[0-9]+(?:-[0-9]+)?$/.test(name.slice(prefix.length));
 }
+
+/**
+ * Where a step may put a partial file (the supervisor deletes announced partial files by this rule):
+ * in the target's directory for a copy or a file output, anywhere below a directory output.
+ */
+export function isPartialLocationAllowed(
+  partial: VfsPath,
+  target: VfsPath,
+  kind: "file" | "directory",
+): boolean {
+  const directory = partial.parent();
+  if (directory === undefined) {
+    return false;
+  }
+  if (kind === "directory") {
+    return target.contains(directory);
+  }
+  const targetDirectory = target.parent();
+  return targetDirectory?.equals(directory) === true;
+}

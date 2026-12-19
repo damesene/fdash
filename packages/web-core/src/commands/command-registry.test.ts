@@ -61,9 +61,9 @@ describe("workspace commands", () => {
 
   it("opens a tab at the current location and closes it again", async () => {
     const { registry, context, state } = setup();
-    context().dispatch({ type: "navigate", location: { rootId: "media", path: "/a" } });
+    context().dispatch({ type: "navigate", location: { rootId: "media", segments: ["a"] } });
     await registry.execute("tab.new", context());
-    expect(activeTab(state())).toMatchObject({ id: "t1", location: { rootId: "media", path: "/a" } });
+    expect(activeTab(state())).toMatchObject({ id: "t1", location: { rootId: "media", segments: ["a"] } });
     expect(await registry.execute("tab.close", context())).toEqual({ status: "ran" });
     expect(await registry.execute("tab.close", context())).toEqual({ status: "disabled", id: "tab.close" });
   });

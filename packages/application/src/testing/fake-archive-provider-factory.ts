@@ -44,7 +44,7 @@ export class FakeArchiveProviderFactory implements PluginVfsProviderFactory {
       return err(domainError("UNSUPPORTED", "Not an archive"));
     }
     const vfs = new InMemoryVfs({
-      rootId: request.rootId,
+      rootId: request.root,
       clock: this.#clock,
       capabilities: { writable: false },
     });
@@ -55,11 +55,11 @@ export class FakeArchiveProviderFactory implements PluginVfsProviderFactory {
         vfs.seedDir(path);
       }
     }
-    this.opened.push(request.rootId);
+    this.opened.push(request.root.rootKey);
     const disposed = this.disposed;
     const dispose = vfs.dispose.bind(vfs);
     vfs.dispose = async () => {
-      disposed.push(request.rootId);
+      disposed.push(request.root.rootKey);
       await dispose();
     };
     return ok(vfs);

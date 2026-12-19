@@ -3,12 +3,9 @@ import { type DomainError, domainError } from "./errors.ts";
 import { err, ok, type Result } from "./result.ts";
 
 /**
- * Identifier of a root. Two forms (ADR-0004):
- * - a configured root: `media` (pattern below, from `fdash.yaml`);
- * - a mounted root (a file opened as a folder by a plugin VFS provider): `<source>//<providerId>`,
- *   for example `media:/a/b.zip//acme-zip.zip`. It is derived from the source file's path and the
- *   provider, so the same mount gets the same id after a restart. Build and inspect it only through
- *   `mount.ts`.
+ * Identifier of a configured root (`fdash.yaml`), for example `media`. A path inside a mounted
+ * archive still names the configured root holding the archive (ADR-0004); the tree itself is
+ * identified by `VfsPath.rootKey`.
  */
 export type RootId = Brand<string, "RootId">;
 
@@ -30,8 +27,7 @@ const OPAQUE_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 
 const PROVIDER_ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,63}\.[a-z0-9][a-z0-9-]{0,63}$/;
 
-/** Parses the id of a configured root only. Mounted root ids are parsed by `parseRootId` in `mount.ts`. */
-export function parseConfiguredRootId(value: string): Result<RootId, DomainError> {
+export function parseRootId(value: string): Result<RootId, DomainError> {
   return ROOT_ID_PATTERN.test(value)
     ? ok(value as RootId)
     : err(

@@ -11,7 +11,7 @@ import { unwrap } from "./result.ts";
 import { VfsPath } from "./vfs-path.ts";
 
 const id = "p1" as PlanId;
-const p = (text: string): VfsPath => unwrap(VfsPath.parseWire(text));
+const p = (text: string): VfsPath => unwrap(VfsPath.parseText(text));
 
 describe("buildTransferPlan", () => {
   it("maps every source to targetDir/<name> with the chosen operation", () => {
