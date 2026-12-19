@@ -1,0 +1,140 @@
+import { API_PREFIX, type RouteContract } from "@fdash/contracts";
+import { type DomainError, domainError, type Result, type UserIdentity } from "@fdash/domain";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import type { z } from "zod";
+import type { Core } from "../../core/bootstrap.ts";
+import { HTTP_STATUS_BY_CODE, toApiError } from "./error-mapping.ts";
+import { checkMutatingRequest } from "./request-guard.ts";
+
+type Parsed<S> = S extends z.ZodType ? z.output<S> : undefined;
+
+export interface RouteInput<C extends RouteContract> {
+  readonly params: Parsed<C["params"]>;
+  readonly query: Parsed<C["query"]>;
+  readonly body: Parsed<C["body"]>;
+  readonly identity: UserIdentity;
+}
+
+/** What a JSON route handler returns: the response body (as the schema's input) or an error. */
+export type RouteOutput<C extends RouteContract> = Result<
+  C["response"] extends z.ZodType ? z.input<C["response"]> : null,
+  DomainError
+>;
+
+export interface HttpContext {
+  readonly core: Core;
+  readonly publicUrl: string | null;
+}
+
+/**
+ * Registers a JSON route from its contract: validates params, query and body, enforces the CSRF and
+ * Origin rules for mutating routes, resolves the identity, and validates the response before
+ * sending it, so both sides of the wire are checked against the same schema.
+ */
+export function registerRoute<C extends RouteContract>(
+  app: FastifyInstance,
+  context: HttpContext,
+  contract: C,
+  handler: (input: RouteInput<C>) => Promise<RouteOutput<C>> | RouteOutput<C>,
+): void {
+  app.route({
+    method: contract.method,
+    url: `${API_PREFIX}${contract.path}`,
+    handler: async (request, reply) => {
+      const prepared = prepare(request, context, contract);
+      if (!prepared.ok) {
+        return sendError(reply, prepared.error, context);
+      }
+      const output = await handler(prepared.value);
+      if (!output.ok) {
+        return sendError(reply, output.error, context);
+      }
+      if (contract.response === null) {
+        return reply.code(204).send();
+      }
+      const checked = contract.response.safeParse(output.value);
+      if (!checked.success) {
+        context.core.logger.error("Response does not match its contract", {
+          route: contract.path,
+          issues: checked.error.issues.map((issue) => issue.message),
+        });
+        return sendError(
+          reply,
+          domainError("PROTOCOL_ERROR", "Internal response validation failed"),
+          context,
+        );
+      }
+      return reply.code(200).send(checked.data);
+    },
+  });
+}
+
+function prepare<C extends RouteContract>(
+  request: FastifyRequest,
+  context: HttpContext,
+  contract: C,
+): Result<RouteInput<C>, DomainError> {
+  if (contract.mutating) {
+    const rejected = checkMutatingRequest(request, context.publicUrl);
+    if (rejected !== undefined) {
+      return { ok: false, error: rejected };
+    }
+  }
+  const identity = context.core.identity.identify({
+    headers: flattenHeaders(request.headers),
+    remoteAddress: request.ip,
+  });
+  if (!identity.ok) {
+    return identity;
+  }
+  const params = parsePart(contract.params, request.params, "params");
+  if (!params.ok) return params;
+  const query = parsePart(contract.query, request.query, "query");
+  if (!query.ok) return query;
+  const body = parsePart(contract.body, request.body, "body");
+  if (!body.ok) return body;
+  return {
+    ok: true,
+    value: {
+      params: params.value,
+      query: query.value,
+      body: body.value,
+      identity: identity.value,
+    } as RouteInput<C>,
+  };
+}
+
+function parsePart(
+  schema: z.ZodType | undefined,
+  value: unknown,
+  part: string,
+): Result<unknown, DomainError> {
+  if (schema === undefined) {
+    return { ok: true, value: undefined };
+  }
+  const parsed = schema.safeParse(value ?? {});
+  if (parsed.success) {
+    return { ok: true, value: parsed.data };
+  }
+  return {
+    ok: false,
+    error: domainError("VALIDATION_ERROR", `Invalid request ${part}`, {
+      issues: parsed.error.issues.map((issue) => ({ path: issue.path.join("."), message: issue.message })),
+    }),
+  };
+}
+
+export function sendError(reply: FastifyReply, error: DomainError, context: HttpContext): FastifyReply {
+  if (error.code === "PERMISSION_DENIED") {
+    context.core.logger.warn("Request rejected", { reason: error.message, details: error.details ?? {} });
+  }
+  return reply.code(HTTP_STATUS_BY_CODE[error.code]).send(toApiError(error));
+}
+
+function flattenHeaders(headers: FastifyRequest["headers"]): Record<string, string | undefined> {
+  const flat: Record<string, string | undefined> = {};
+  for (const [name, value] of Object.entries(headers)) {
+    flat[name] = Array.isArray(value) ? value.join(", ") : value;
+  }
+  return flat;
+}

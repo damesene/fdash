@@ -1,0 +1,58 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import fastifyStatic from "@fastify/static";
+import { API_PREFIX } from "@fdash/contracts";
+import { domainError } from "@fdash/domain";
+import Fastify, { type FastifyInstance } from "fastify";
+import type { Core } from "../../core/bootstrap.ts";
+import type { HttpContext } from "./register-route.ts";
+import { sendError } from "./register-route.ts";
+import { registerCoreRoutes } from "./routes/core-routes.ts";
+
+export interface HttpServerOptions {
+  /** Used for the Origin check; `null` falls back to the request's Host header. */
+  readonly publicUrl: string | null;
+  readonly version: string;
+  /** Built web app to serve (with SPA fallback); omitted in development and tests. */
+  readonly staticDir?: string;
+}
+
+/**
+ * The HTTP transport: a thin Fastify layer over the core. Knows nothing about how the core was
+ * built, so a desktop shell can reuse the core with a different transport.
+ */
+export async function createHttpServer(core: Core, options: HttpServerOptions): Promise<FastifyInstance> {
+  const app = Fastify({ logger: false, trustProxy: false, bodyLimit: 1024 * 1024 });
+  const context: HttpContext = { core, publicUrl: options.publicUrl };
+
+  app.setErrorHandler((error, _request, reply) => {
+    const status =
+      typeof error === "object" && error !== null && "statusCode" in error ? Number(error.statusCode) : 500;
+    if (status >= 400 && status < 500) {
+      return sendError(reply, domainError("VALIDATION_ERROR", "Malformed request"), context);
+    }
+    core.logger.error("Unhandled error in HTTP handler", { error: String(error) });
+    return sendError(reply, domainError("IO_ERROR", "Internal server error"), context);
+  });
+
+  registerCoreRoutes(app, context, options.version);
+
+  const staticDir = options.staticDir;
+  if (staticDir !== undefined && existsSync(join(staticDir, "index.html"))) {
+    await app.register(fastifyStatic, { root: staticDir, wildcard: false });
+  }
+  app.setNotFoundHandler((request, reply) => {
+    const isApi = request.url === API_PREFIX || request.url.startsWith(`${API_PREFIX}/`);
+    if (
+      !isApi &&
+      request.method === "GET" &&
+      staticDir !== undefined &&
+      existsSync(join(staticDir, "index.html"))
+    ) {
+      return reply.type("text/html").sendFile("index.html");
+    }
+    return sendError(reply, domainError("NOT_FOUND", `No route ${request.method} ${request.url}`), context);
+  });
+
+  return app;
+}

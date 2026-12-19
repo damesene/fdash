@@ -6,9 +6,12 @@
   "type": "module",
   "main": "./dist/main.js",
   "dependencies": {
-    "@fdash/domain": "workspace:*",
+    "@fastify/static": "11.0.0",
+    "@fdash/adapters-node": "workspace:*",
     "@fdash/application": "workspace:*",
     "@fdash/contracts": "workspace:*",
-    "@fdash/adapters-node": "workspace:*"
+    "@fdash/domain": "workspace:*",
+    "fastify": "5.12.10",
+    "zod": "4.6.7"
   }
 }
