@@ -51,11 +51,8 @@ function setup() {
 const startMessage = {
   type: "start",
   protocolVersion: WORKER_PROTOCOL_VERSION,
-  job: { id: "j1", kind: "plan", attempt: 1 },
-  roots: [],
-  completedSteps: [],
+  job: { id: "j1", kind: "pluginTask", attempt: 1, task: { pluginId: "p", taskName: "t", input: null } },
   heartbeatIntervalMs: 2000,
-  verifyCrossDeviceMoveWithChecksum: false,
 };
 
 describe("WorkerRuntime", () => {

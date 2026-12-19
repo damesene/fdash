@@ -91,7 +91,7 @@ export class VfsPath {
     );
   }
 
-  /** True when `other` is this path or lies below it. */
+  /** True when `other` is this path or lies below it (exact comparison; see `pathContains`). */
   contains(other: VfsPath): boolean {
     return (
       this.rootId === other.rootId &&

@@ -115,26 +115,56 @@ describe("worker IPC protocol", () => {
     const start = {
       type: "start",
       protocolVersion: WORKER_PROTOCOL_VERSION,
-      job: { id: "job-1", kind: "plan", attempt: 1, plan },
-      roots: [
-        {
-          id: "media",
-          osPath: "/data/media",
-          capabilities: {
-            writable: true,
-            caseSensitive: true,
-            supportsSymlinks: true,
-            supportsPosixPermissions: true,
+      job: {
+        id: "job-1",
+        kind: "plan",
+        attempt: 1,
+        plan,
+        roots: [
+          {
+            id: "media",
+            capabilities: {
+              writable: true,
+              caseSensitive: true,
+              supportsSymlinks: true,
+              supportsPosixPermissions: true,
+            },
+            provider: { type: "local", osPath: "/data/media" },
           },
-        },
-      ],
-      completedSteps: [],
+        ],
+        completedSteps: [],
+        verifyCrossDeviceMoveWithChecksum: false,
+      },
       heartbeatIntervalMs: 2000,
-      verifyCrossDeviceMoveWithChecksum: false,
     };
     expect(SupervisorToWorkerSchema.safeParse(start).success).toBe(true);
     expect(SupervisorToWorkerSchema.safeParse({ ...start, protocolVersion: 99 }).success).toBe(false);
     expect(WorkerToSupervisorSchema.safeParse({ type: "ready", protocolVersion: 99 }).success).toBe(false);
+  });
+
+  it("never gives plugin tasks roots or provider details", () => {
+    const task = {
+      type: "start",
+      protocolVersion: WORKER_PROTOCOL_VERSION,
+      job: { id: "job-2", kind: "pluginTask", attempt: 1, task: { pluginId: "p", taskName: "t", input: {} } },
+      heartbeatIntervalMs: 2000,
+    };
+    const parsed = SupervisorToWorkerSchema.parse({
+      ...task,
+      job: { ...task.job, roots: [{ id: "media", provider: { type: "local", osPath: "/data" } }] },
+    });
+    expect(parsed.type === "start" && "roots" in parsed.job).toBe(false);
+  });
+
+  it("announces temporary files as VfsPaths, never as OS paths", () => {
+    const started = { type: "stepStarted", ref: "0:a" };
+    expect(
+      WorkerToSupervisorSchema.safeParse({ ...started, partial: "media:/dir/.fdash-partial-job-1-3" })
+        .success,
+    ).toBe(true);
+    expect(WorkerToSupervisorSchema.safeParse({ ...started, partial: "/config/fdash.db" }).success).toBe(
+      false,
+    );
   });
 
   it("rejects malformed worker messages", () => {

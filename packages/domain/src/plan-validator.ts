@@ -1,6 +1,7 @@
 import { type DomainError, type DomainErrorCode, domainError } from "./errors.ts";
 import type { RootId } from "./ids.ts";
 import { type Operation, operationTarget, operationWrites } from "./operation.ts";
+import { pathContains, pathKey } from "./path-key.ts";
 import type { Plan } from "./plan.ts";
 import { err, ok, type Result } from "./result.ts";
 import type { RootCapabilities } from "./root.ts";
@@ -23,7 +24,7 @@ export interface PlanIssue {
 /**
  * Pure checks of a plan: roots exist and are writable where written, no directory is copied or moved
  * into itself, no two operations write the same target, no operation uses a path that an earlier
- * operation removed, no root is moved, renamed or deleted, and `writeFile` content is within limits.
+ * operation removed (all compared with the root's case sensitivity), no root is moved, renamed or deleted, and `writeFile` content is within limits.
  *
  * On failure returns `VALIDATION_ERROR` with every issue in `details.issues`, so a preview can show
  * them all at once.
@@ -36,6 +37,9 @@ export function validatePlan(plan: Plan, context: PlanValidationContext): Result
 
   const targets = new Map<string, number>();
   const removed = new Set<string>();
+  // Unknown roots are reported separately; treat them as case-sensitive here.
+  const caseSensitive = (path: VfsPath): boolean => context.roots.get(path.rootId)?.caseSensitive ?? true;
+  const keyOf = (path: VfsPath): string => pathKey(path, caseSensitive(path));
 
   plan.operations.forEach((operation, index) => {
     const add = (code: DomainErrorCode, message: string): void => {
@@ -55,26 +59,26 @@ export function validatePlan(plan: Plan, context: PlanValidationContext): Result
         add("VALIDATION_ERROR", "A root itself cannot be created, replaced or removed");
       }
     }
-    checkOperation(operation, context, add);
+    checkOperation(operation, context, caseSensitive, add);
 
     for (const source of operationSources(operation)) {
-      if (isInsideRemoved(source, removed)) {
+      if (isInsideRemoved(source, removed, keyOf)) {
         add("VALIDATION_ERROR", `'${source.toString()}' is removed by an earlier operation`);
       }
     }
 
     const target = operationTarget(operation);
     if (target !== undefined) {
-      const key = target.toString();
+      const key = keyOf(target);
       const previous = targets.get(key);
       if (previous !== undefined) {
-        add("CONFLICT", `Operation ${previous} already writes '${key}'`);
+        add("CONFLICT", `Operation ${previous} already writes '${target.toString()}'`);
       } else {
         targets.set(key, index);
       }
     }
     for (const path of operationRemoves(operation)) {
-      removed.add(path.toString());
+      removed.add(keyOf(path));
     }
   });
 
@@ -86,12 +90,13 @@ export function validatePlan(plan: Plan, context: PlanValidationContext): Result
 function checkOperation(
   operation: Operation,
   context: PlanValidationContext,
+  caseSensitive: (path: VfsPath) => boolean,
   add: (code: DomainErrorCode, message: string) => void,
 ): void {
   switch (operation.type) {
     case "copy":
     case "move":
-      if (operation.from.contains(operation.to)) {
+      if (pathContains(operation.from, operation.to, caseSensitive(operation.from))) {
         add("CYCLE", `'${operation.from.toString()}' cannot be ${operation.type}d into itself`);
       }
       return;
@@ -157,9 +162,13 @@ function operationRemoves(operation: Operation): readonly VfsPath[] {
   }
 }
 
-function isInsideRemoved(path: VfsPath, removed: ReadonlySet<string>): boolean {
+function isInsideRemoved(
+  path: VfsPath,
+  removed: ReadonlySet<string>,
+  keyOf: (path: VfsPath) => string,
+): boolean {
   for (let current: VfsPath | undefined = path; current !== undefined; current = current.parent()) {
-    if (removed.has(current.toString())) {
+    if (removed.has(keyOf(current))) {
       return true;
     }
   }

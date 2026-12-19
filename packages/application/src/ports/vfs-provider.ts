@@ -18,6 +18,20 @@ export interface ByteRange {
   readonly end?: number;
 }
 
+/** Options of {@link VfsProvider.write}. */
+export interface WriteOptions {
+  /** Without it an existing target fails with `ALREADY_EXISTS`. A directory is never replaced. */
+  readonly overwrite: boolean;
+  readonly signal?: CancellationSignal;
+  /** Modification time to set on the written file (copies preserve mtime, brief 7.5). */
+  readonly mtimeMs?: number;
+  /**
+   * POSIX mode bits to set. Applied only when the root has `supportsPosixPermissions`; silently
+   * ignored otherwise ("preserve mode where the provider supports it", brief 7.5).
+   */
+  readonly mode?: number;
+}
+
 /**
  * Access to the files of one root.
  *
@@ -44,10 +58,13 @@ export interface VfsProvider {
    */
   list(dir: VfsPath, signal?: CancellationSignal): Promise<Result<DirectoryListing, DomainError>>;
 
-  /** Metadata of one item without following a final symlink. */
+  /**
+   * Metadata of one item without following a final symlink. For a symlink, `Entry.symlink.target`
+   * carries the target when it resolves inside this root (the copy step uses it to recreate links).
+   */
   stat(path: VfsPath): Promise<Result<Entry, DomainError>>;
 
-  /** Reads a file, optionally a byte range. Fails with `NOT_A_DIRECTORY`-style errors for folders. */
+  /** Reads a file, optionally a byte range. A directory fails with `VALIDATION_ERROR`. */
   read(path: VfsPath, range?: ByteRange): Promise<Result<ByteSource, DomainError>>;
 
   /** Free bytes on the root's volume, or `undefined` when the provider cannot tell. */
@@ -57,18 +74,22 @@ export interface VfsProvider {
   mkdir(path: VfsPath): Promise<Result<void, DomainError>>;
 
   /**
-   * Writes a file from a stream. Without `overwrite` an existing target fails with
-   * `ALREADY_EXISTS`. On failure no partially written target is left under `path`.
+   * Writes a file from a stream. On failure no partially written target is left under `path`
+   * (callers that need an atomic replace write to a partial file and `rename` it, brief 7.5).
    */
-  write(
-    path: VfsPath,
-    data: ByteSource,
-    options: { readonly overwrite: boolean; readonly signal?: CancellationSignal },
-  ): Promise<Result<void, DomainError>>;
+  write(path: VfsPath, data: ByteSource, options: WriteOptions): Promise<Result<void, DomainError>>;
 
   /**
-   * Renames or moves an item within this root (same provider). Without `overwrite` an existing
-   * target fails with `ALREADY_EXISTS`. Atomic when both paths are on the same device.
+   * Creates a symlink at `path` pointing to `target`, which must be in this root (links to other roots
+   * or outside every root are skipped by the job runtime with a warning, brief 7.5). Fails with
+   * `UNSUPPORTED` when the root lacks `supportsSymlinks`, `ALREADY_EXISTS` when `path` exists.
+   */
+  symlink(path: VfsPath, target: VfsPath): Promise<Result<void, DomainError>>;
+
+  /**
+   * Renames or moves an item within this root. Without `overwrite` an existing target fails with
+   * `ALREADY_EXISTS`; moving a directory into itself fails with `CYCLE`. Atomic on local storage.
+   * Moves between roots go through `RootRegistry.renameAcrossRoots`.
    */
   rename(
     from: VfsPath,
@@ -79,6 +100,6 @@ export interface VfsProvider {
   /** Removes a file, or a directory (recursively only with `recursive`). Permanent in v1. */
   remove(path: VfsPath, options: { readonly recursive: boolean }): Promise<Result<void, DomainError>>;
 
-  /** True when a rename between the two paths is a metadata operation (same device). */
-  sameDevice(a: VfsPath, b: VfsPath): Promise<boolean>;
+  /** Releases connections or handles (an SFTP session, for example). Idempotent. */
+  dispose(): Promise<void>;
 }

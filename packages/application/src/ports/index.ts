@@ -24,7 +24,7 @@ export type {
 export type { RootRegistry } from "./root-registry.ts";
 export type { TabSetRepository } from "./tab-set-repository.ts";
 export type { UserSettingsRepository } from "./user-settings-repository.ts";
-export type { ByteRange, ByteSource, VfsProvider } from "./vfs-provider.ts";
+export type { ByteRange, ByteSource, VfsProvider, WriteOptions } from "./vfs-provider.ts";
 export type {
   WorkerEvent,
   WorkerExitReason,

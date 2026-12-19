@@ -8,6 +8,7 @@ import {
   type Result,
   type Root,
   type RootId,
+  type VfsPath,
 } from "@fdash/domain";
 
 /**
@@ -49,5 +50,23 @@ export class LocalRootRegistry implements RootRegistry {
       return err(domainError("NOT_FOUND", `Unknown root '${id}'`, { rootId: id }));
     }
     return err(domainError("UNSUPPORTED", "File access arrives in milestone M1", { rootId: id }));
+  }
+
+  async sameDevice(_a: VfsPath, _b: VfsPath): Promise<boolean> {
+    // M1 compares device ids of the root directories; until then nothing is moved.
+    return false;
+  }
+
+  async renameAcrossRoots(from: VfsPath, to: VfsPath): Promise<Result<void, DomainError>> {
+    return err(
+      domainError("UNSUPPORTED", "File access arrives in milestone M1", {
+        from: from.toString(),
+        to: to.toString(),
+      }),
+    );
+  }
+
+  async dispose(): Promise<void> {
+    // No providers are open before M1.
   }
 }

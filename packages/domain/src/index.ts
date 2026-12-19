@@ -43,6 +43,8 @@ export {
 } from "./job-state-machine.ts";
 export { type JobStep, type JobStepStatus, type StepRef, stepRef } from "./job-step.ts";
 export { type Operation, type OperationType, operationTarget, operationWrites } from "./operation.ts";
+export { isPartialFileFor, partialFileName } from "./partial-file.ts";
+export { pathContains, pathKey } from "./path-key.ts";
 export { createPlan, excludeOperations, type Plan, type PlanInput, type PlanOrigin } from "./plan.ts";
 export {
   buildCreateFolderPlan,

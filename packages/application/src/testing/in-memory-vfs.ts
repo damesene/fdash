@@ -15,7 +15,7 @@ import {
 } from "@fdash/domain";
 import type { CancellationSignal } from "../ports/cancellation-signal.ts";
 import type { Clock } from "../ports/clock.ts";
-import type { ByteRange, ByteSource, VfsProvider } from "../ports/vfs-provider.ts";
+import type { ByteRange, ByteSource, VfsProvider, WriteOptions } from "../ports/vfs-provider.ts";
 import { decodeUtf8, encodeUtf8 } from "./utf8.ts";
 
 interface FileNode {
@@ -23,6 +23,14 @@ interface FileNode {
   name: EntryName;
   content: Uint8Array;
   mtimeMs: number;
+  mode?: number;
+}
+
+interface SymlinkNode {
+  readonly kind: "symlink";
+  name: EntryName;
+  mtimeMs: number;
+  readonly target: VfsPath;
 }
 
 interface DirNode {
@@ -32,7 +40,7 @@ interface DirNode {
   readonly children: Map<string, Node>;
 }
 
-type Node = FileNode | DirNode;
+type Node = FileNode | DirNode | SymlinkNode;
 
 const CHUNK = 64 * 1024;
 
@@ -42,13 +50,14 @@ export interface InMemoryVfsOptions {
   readonly capabilities?: Partial<RootCapabilities>;
   /** Total bytes the volume can hold; writes beyond it fail with `NO_SPACE`. */
   readonly capacityBytes?: number;
-  /** Roots sharing a device id report `sameDevice` as true. Defaults to the root id. */
+  /** Roots sharing a device id can be moved between with one rename. Defaults to the root id. */
   readonly deviceId?: string;
 }
 
 /**
- * A complete in-memory `VfsProvider` for tests: a tree of directories and files honouring the port's
- * error contract, including read-only roots, case-insensitive roots and a capacity limit.
+ * A complete in-memory `VfsProvider` for tests: a tree of directories, files and symlinks honouring
+ * the port's error contract, including read-only roots, case-insensitive roots, a capacity limit,
+ * preserved mtime and mode, and moves between roots sharing a device.
  */
 export class InMemoryVfs implements VfsProvider {
   readonly rootId: RootId;
@@ -85,8 +94,8 @@ export class InMemoryVfs implements VfsProvider {
     let dir = this.#root;
     for (const name of this.#parse(pathText).segments) {
       const existing = dir.children.get(this.#key(name));
-      if (existing?.kind === "file") {
-        throw new Error(`seedDir: ${pathText} crosses a file`);
+      if (existing !== undefined && existing.kind !== "directory") {
+        throw new Error(`seedDir: ${pathText} crosses a non-directory`);
       }
       const next: DirNode = existing ?? {
         kind: "directory",
@@ -191,11 +200,7 @@ export class InMemoryVfs implements VfsProvider {
     return ok();
   }
 
-  async write(
-    path: VfsPath,
-    data: ByteSource,
-    options: { readonly overwrite: boolean; readonly signal?: CancellationSignal },
-  ): Promise<Result<void, DomainError>> {
+  async write(path: VfsPath, data: ByteSource, options: WriteOptions): Promise<Result<void, DomainError>> {
     const target = this.#prepareTarget(path);
     if (!target.ok) {
       return target;
@@ -226,7 +231,35 @@ export class InMemoryVfs implements VfsProvider {
       content.set(part, offset);
       offset += part.byteLength;
     }
-    parent.children.set(this.#key(name), { kind: "file", name, content, mtimeMs: this.#clock.now() });
+    const file: FileNode = { kind: "file", name, content, mtimeMs: options.mtimeMs ?? this.#clock.now() };
+    if (options.mode !== undefined && this.#capabilities.supportsPosixPermissions) {
+      file.mode = options.mode;
+    }
+    parent.children.set(this.#key(name), file);
+    parent.mtimeMs = this.#clock.now();
+    return ok();
+  }
+
+  async symlink(path: VfsPath, target: VfsPath): Promise<Result<void, DomainError>> {
+    if (!this.#capabilities.supportsSymlinks) {
+      return err(domainError("UNSUPPORTED", "This root does not support symlinks", { rootId: this.rootId }));
+    }
+    if (target.rootId !== this.rootId) {
+      return err(
+        domainError("OUTSIDE_ROOT", "A symlink target must be in the same root", {
+          target: target.toString(),
+        }),
+      );
+    }
+    const prepared = this.#prepareTarget(path);
+    if (!prepared.ok) {
+      return prepared;
+    }
+    const { parent, name } = prepared.value;
+    if (parent.children.has(this.#key(name))) {
+      return err(domainError("ALREADY_EXISTS", "Already exists", { path: path.toString() }));
+    }
+    parent.children.set(this.#key(name), { kind: "symlink", name, mtimeMs: this.#clock.now(), target });
     parent.mtimeMs = this.#clock.now();
     return ok();
   }
@@ -289,8 +322,51 @@ export class InMemoryVfs implements VfsProvider {
     return ok();
   }
 
-  async sameDevice(a: VfsPath, b: VfsPath): Promise<boolean> {
-    return a.rootId === this.rootId && b.rootId === this.rootId;
+  async dispose(): Promise<void> {
+    // Nothing to release in memory.
+  }
+
+  /**
+   * Moves an item into another in-memory root with one rename, as `RootRegistry.renameAcrossRoots`
+   * does for roots on the same device. Used by `InMemoryRootRegistry`.
+   */
+  async moveTo(
+    from: VfsPath,
+    target: InMemoryVfs,
+    to: VfsPath,
+    options: { readonly overwrite: boolean },
+  ): Promise<Result<void, DomainError>> {
+    const source = this.#prepareTarget(from);
+    if (!source.ok) {
+      return source;
+    }
+    const node = source.value.parent.children.get(this.#key(source.value.name));
+    if (node === undefined) {
+      return err(domainError("NOT_FOUND", "Not found", { path: from.toString() }));
+    }
+    const inserted = target.#insert(to, node, options.overwrite);
+    if (!inserted.ok) {
+      return inserted;
+    }
+    source.value.parent.children.delete(this.#key(source.value.name));
+    source.value.parent.mtimeMs = this.#clock.now();
+    return ok();
+  }
+
+  #insert(path: VfsPath, node: Node, overwrite: boolean): Result<void, DomainError> {
+    const prepared = this.#prepareTarget(path);
+    if (!prepared.ok) {
+      return prepared;
+    }
+    const { parent, name } = prepared.value;
+    const existing = parent.children.get(this.#key(name));
+    if (existing !== undefined && (!overwrite || existing.kind === "directory")) {
+      return err(domainError("ALREADY_EXISTS", "Already exists", { path: path.toString() }));
+    }
+    node.name = name;
+    parent.children.set(this.#key(name), node);
+    parent.mtimeMs = this.#clock.now();
+    return ok();
   }
 
   // ---- internals ----------------------------------------------------------------------------
@@ -348,14 +424,27 @@ export class InMemoryVfs implements VfsProvider {
   #entry(path: VfsPath, node: Node): Entry {
     const name = path.name ?? ("" as EntryName);
     const base = { path, name, mtimeMs: node.mtimeMs, isHidden: path.isRoot ? false : isHiddenName(name) };
-    return node.kind === "file"
-      ? { ...base, kind: "file", size: node.content.byteLength }
-      : { ...base, kind: "directory" };
+    switch (node.kind) {
+      case "file":
+        return {
+          ...base,
+          kind: "file",
+          size: node.content.byteLength,
+          ...(node.mode === undefined ? {} : { mode: node.mode }),
+        };
+      case "directory":
+        return { ...base, kind: "directory" };
+      case "symlink":
+        return { ...base, kind: "symlink", symlink: { target: node.target } };
+    }
   }
 
   #used(node: Node): number {
     if (node.kind === "file") {
       return node.content.byteLength;
+    }
+    if (node.kind === "symlink") {
+      return 0;
     }
     let total = 0;
     for (const child of node.children.values()) {

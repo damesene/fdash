@@ -17,31 +17,55 @@ import { PlanSchema } from "../plans.ts";
  */
 export const WORKER_PROTOCOL_VERSION = 1;
 
-/** A root as the worker needs it: including the OS location, which never leaves the server side. */
+/**
+ * How the worker reaches a root's storage. A union on `type` so new providers (SFTP, cloud) are
+ * additive; the worker builds the matching `VfsProvider` through a factory in `adapters-node`.
+ * Provider details never leave the server side (they are never sent to the browser).
+ */
+export const WorkerRootProviderSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("local"), osPath: z.string().min(1) }),
+]);
+
+/** A root as a plan worker needs it. */
 export const WorkerRootSchema = z.object({
   id: RootIdSchema,
-  osPath: z.string().min(1),
   capabilities: RootCapabilitiesSchema,
+  provider: WorkerRootProviderSchema,
 });
 
-export const WorkerJobSchema = z.object({
-  id: IdSchema,
-  kind: z.enum(["plan", "pluginTask"]),
-  attempt: z.int().positive(),
-  plan: PlanSchema.optional(),
-  task: z.object({ pluginId: z.string(), taskName: z.string(), input: z.unknown() }).optional(),
-});
+/**
+ * The job a worker runs.
+ * - `plan`: executes a validated plan; receives the roots it touches and the steps completed in
+ *   earlier attempts.
+ * - `pluginTask`: runs plugin code. It receives no roots and no provider details: plugin code must
+ *   not learn OS locations or credentials, and reads files only through the supervisor (read-only
+ *   request messages, defined with the plugin task runtime in M5, ADR-0010).
+ */
+export const WorkerJobSchema = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("plan"),
+    id: IdSchema,
+    attempt: z.int().positive(),
+    plan: PlanSchema,
+    roots: z.array(WorkerRootSchema).min(1),
+    /** Refs of steps completed in earlier attempts. */
+    completedSteps: z.array(z.string()),
+    verifyCrossDeviceMoveWithChecksum: z.boolean(),
+  }),
+  z.object({
+    kind: z.literal("pluginTask"),
+    id: IdSchema,
+    attempt: z.int().positive(),
+    task: z.object({ pluginId: z.string().min(1), taskName: z.string().min(1), input: z.unknown() }),
+  }),
+]);
 
 export const SupervisorToWorkerSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("start"),
     protocolVersion: z.literal(WORKER_PROTOCOL_VERSION),
     job: WorkerJobSchema,
-    roots: z.array(WorkerRootSchema),
-    /** Refs of steps completed in earlier attempts. */
-    completedSteps: z.array(z.string()),
     heartbeatIntervalMs: z.int().positive(),
-    verifyCrossDeviceMoveWithChecksum: z.boolean(),
   }),
   z.object({ type: z.literal("cancel"), reason: z.string() }),
   z.object({
@@ -72,8 +96,13 @@ export const WorkerToSupervisorSchema = z.discriminatedUnion("type", [
     type: z.literal("stepStarted"),
     ref: z.string().min(1),
     current: VfsPathStringSchema.optional(),
-    /** OS location of a temporary file to delete if the worker is killed during this step. */
-    tempPath: z.string().optional(),
+    /**
+     * Temporary file this step writes, to delete if the worker is killed during the step. A VfsPath,
+     * never an OS path. The supervisor deletes it through the root's provider only if its name is
+     * `.fdash-partial-<jobId>-<seq>` for this job (`isPartialFileFor` in the domain); anything else is
+     * a protocol error, so a worker cannot make the server delete an arbitrary file.
+     */
+    partial: VfsPathStringSchema.optional(),
   }),
   z.object({ type: z.literal("stepsDone"), steps: z.array(WorkerStepSchema).min(1) }),
   z.object({ type: z.literal("question"), question: JobQuestionSchema }),

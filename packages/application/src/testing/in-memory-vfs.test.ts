@@ -2,6 +2,7 @@ import { type RootId, unwrap, VfsPath } from "@fdash/domain";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { ByteSource } from "../ports/vfs-provider.ts";
 import { FakeClock } from "./fake-clock.ts";
+import { InMemoryRootRegistry } from "./in-memory-root-registry.ts";
 import { InMemoryVfs } from "./in-memory-vfs.ts";
 import { decodeUtf8, encodeUtf8 } from "./utf8.ts";
 
@@ -124,5 +125,52 @@ describe("InMemoryVfs", () => {
     clock.set(5000);
     await vfs.write(p("/t.txt"), bytes("x"), { overwrite: false });
     expect(unwrap(await vfs.stat(p("/t.txt"))).mtimeMs).toBe(5000);
+  });
+
+  it("preserves mtime always and mode only where POSIX permissions are supported", async () => {
+    await vfs.write(p("/copy.mkv"), bytes("x"), { overwrite: false, mtimeMs: 42, mode: 0o640 });
+    const plain = unwrap(await vfs.stat(p("/copy.mkv")));
+    expect(plain.mtimeMs).toBe(42);
+    expect(plain.mode).toBeUndefined();
+    const posix = new InMemoryVfs({ rootId: media, clock, capabilities: { supportsPosixPermissions: true } });
+    await posix.write(p("/f"), bytes("x"), { overwrite: false, mode: 0o640 });
+    expect(unwrap(await posix.stat(p("/f"))).mode).toBe(0o640);
+  });
+
+  it("creates symlinks only where supported and reports their target", async () => {
+    expect(code(await vfs.symlink(p("/link"), p("/Movies")))).toBe("UNSUPPORTED");
+    const links = new InMemoryVfs({ rootId: media, clock, capabilities: { supportsSymlinks: true } }).seedDir(
+      "/Movies",
+    );
+    expect(code(await links.symlink(p("/link"), p("/Movies")))).toBe("OK");
+    expect(code(await links.symlink(p("/link"), p("/Movies")))).toBe("ALREADY_EXISTS");
+    const other = unwrap(VfsPath.parse("other" as RootId, "/x"));
+    expect(code(await links.symlink(p("/link2"), other))).toBe("OUTSIDE_ROOT");
+    const entry = unwrap(await links.stat(p("/link")));
+    expect(entry.kind).toBe("symlink");
+    expect(entry.symlink?.target?.equals(p("/Movies"))).toBe(true);
+  });
+});
+
+describe("InMemoryRootRegistry", () => {
+  const clock = new FakeClock(1);
+  const q = (root: string, text: string) => unwrap(VfsPath.parse(root as RootId, text));
+
+  it("moves between roots on the same device with one rename and refuses otherwise", async () => {
+    const a = new InMemoryVfs({ rootId: "a" as RootId, clock, deviceId: "disk1" }).seedFile("/x.txt", "x");
+    const b = new InMemoryVfs({ rootId: "b" as RootId, clock, deviceId: "disk1" }).seedDir("/in");
+    const c = new InMemoryVfs({ rootId: "c" as RootId, clock, deviceId: "disk2" });
+    const registry = new InMemoryRootRegistry([a, b, c]);
+    expect(await registry.sameDevice(q("a", "/x.txt"), q("b", "/in"))).toBe(true);
+    expect(await registry.sameDevice(q("a", "/x.txt"), q("c", "/"))).toBe(false);
+    expect(
+      code(await registry.renameAcrossRoots(q("a", "/x.txt"), q("c", "/x.txt"), { overwrite: false })),
+    ).toBe("UNSUPPORTED");
+    expect(
+      code(await registry.renameAcrossRoots(q("a", "/x.txt"), q("b", "/in/x.txt"), { overwrite: false })),
+    ).toBe("OK");
+    expect(a.exists("/x.txt")).toBe(false);
+    expect(b.readText("/in/x.txt")).toBe("x");
+    await registry.dispose();
   });
 });

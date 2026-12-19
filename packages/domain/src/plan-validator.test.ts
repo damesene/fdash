@@ -8,9 +8,9 @@ import { unwrap } from "./result.ts";
 import type { RootCapabilities } from "./root.ts";
 import { VfsPath } from "./vfs-path.ts";
 
-const caps = (writable: boolean): RootCapabilities => ({
+const caps = (writable: boolean, caseSensitive = true): RootCapabilities => ({
   writable,
-  caseSensitive: true,
+  caseSensitive,
   supportsSymlinks: true,
   supportsPosixPermissions: true,
 });
@@ -18,6 +18,7 @@ const context: PlanValidationContext = {
   roots: new Map([
     ["media" as RootId, caps(true)],
     ["backup" as RootId, caps(false)],
+    ["mac" as RootId, caps(true, false)],
   ]),
   maxWriteFileBytes: 4,
 };
@@ -122,5 +123,35 @@ describe("validatePlan", () => {
       [0, "ROOT_READ_ONLY"],
       [1, "CYCLE"],
     ]);
+  });
+
+  describe("on a case-insensitive root", () => {
+    const name = (text: string) => unwrap(parseEntryName(text));
+    const write = (path: string): Operation => ({ type: "mkdir", path: p(path) });
+
+    it("reports two targets that differ only in case as a conflict", () => {
+      expect(codes([write("mac:/A.txt"), write("mac:/a.txt")])).toEqual(["CONFLICT"]);
+      expect(codes([write("media:/A.txt"), write("media:/a.txt")])).toEqual([]);
+    });
+
+    it("detects copying a folder into itself spelled in another case", () => {
+      expect(codes([{ type: "copy", from: p("mac:/Photos"), to: p("mac:/photos/inner") }])).toEqual([
+        "CYCLE",
+      ]);
+      expect(codes([{ type: "copy", from: p("media:/Photos"), to: p("media:/photos/inner") }])).toEqual([]);
+    });
+
+    it("treats a path removed in another case as removed", () => {
+      expect(
+        codes([
+          { type: "delete", path: p("mac:/Old") },
+          { type: "rename", path: p("mac:/old/file"), newName: name("new") },
+        ]),
+      ).toEqual(["VALIDATION_ERROR"]);
+    });
+
+    it("still allows a rename that only changes case", () => {
+      expect(codes([{ type: "rename", path: p("mac:/readme"), newName: name("README") }])).toEqual([]);
+    });
   });
 });
