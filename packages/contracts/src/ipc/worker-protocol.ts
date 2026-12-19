@@ -130,6 +130,18 @@ export const WorkerToSupervisorSchema = z.discriminatedUnion("type", [
    * below one of the step's declared outputs.
    */
   z.object({ type: z.literal("partialFile"), ref: z.string().min(1), path: VfsPathSchema }),
+  /**
+   * One output of a running `pluginOperation` is final: its partial file was renamed into place, so
+   * the supervisor stops tracking it (a later kill leaves the finished output alone). For a directory
+   * output, `createdDirectories` lists the directories the step created; if the step fails they are
+   * removed again when empty, so an aborted unpack leaves no empty folder tree behind.
+   */
+  z.object({
+    type: z.literal("outputDone"),
+    ref: z.string().min(1),
+    output: VfsPathSchema,
+    createdDirectories: z.array(VfsPathSchema).optional(),
+  }),
   z.object({ type: z.literal("stepsDone"), steps: z.array(WorkerStepSchema).min(1) }),
   z.object({ type: z.literal("question"), question: JobQuestionSchema }),
   z.object({

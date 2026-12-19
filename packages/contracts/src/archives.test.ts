@@ -139,8 +139,13 @@ describe("archive plugin manifest", () => {
         },
       ],
       operations: [
-        { id: "pack", title: "Pack", form: { type: "object", properties: { level: { type: "number" } } } },
-        { id: "unpack", title: "Unpack" },
+        {
+          id: "pack",
+          title: "Pack",
+          output: "file",
+          form: { type: "object", properties: { level: { type: "number" } } },
+        },
+        { id: "unpack", title: "Unpack", output: "directory" },
       ],
       commands: [
         {

@@ -61,6 +61,12 @@ const VfsProviderContributionSchema = z.strictObject({
 const OperationContributionSchema = z.strictObject({
   id: z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/),
   title: z.string().min(1),
+  /**
+   * What each declared output of the operation is: one `file` written exactly (pack), or a
+   * `directory` the operation fills below (unpack). The core validates plans with it (a directory
+   * output is a merge scope, a file output must not be an input or a root) and confines writes to it.
+   */
+  output: z.enum(["file", "directory"]),
   form: z.record(z.string(), z.unknown()).optional(),
 });
 

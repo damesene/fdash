@@ -83,5 +83,7 @@ export interface PluginOperationDeclaration {
   readonly pluginId: string;
   readonly operationId: string;
   readonly title: string;
+  /** Kind of each declared output; feeds `pluginOutputKind` of the plan validator. */
+  readonly output: "file" | "directory";
   readonly inputSchema: unknown;
 }
