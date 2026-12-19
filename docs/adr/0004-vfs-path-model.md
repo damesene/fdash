@@ -1,6 +1,6 @@
 # ADR-0004: VfsPath model
 
-- **Status:** Accepted
+- **Status:** Accepted (revised 2026-12-19, owner decisions A1 and A2)
 - **Date:** 2026-12-19
 
 ## Context
@@ -10,40 +10,53 @@ escape a root (`..`, symlinks) and must never reach the browser (brief sections 
 
 ## Decision
 
-- A location is a `VfsPath`: a `RootId` plus a list of validated `EntryName` segments. The class has a
-  private constructor; instances come only from `VfsPath.root`, `fromSegments`, `parse` (text starting
-  with "/") or `parseWire` (`<rootId>:/<path>`, split at the first colon, or for mounted roots as
-  below), and are frozen.
-- `EntryName` rejects empty names, `.`, `..`, `/`, NUL and strings that are not well-formed UTF-16.
-  Names are compared byte for byte: no Unicode normalization; names the platform cannot represent are
-  reported as unsupported entries (decisions-log, Q2 A).
+Revised on 2026-12-19 by the owner's decisions A1 and A2 (structured paths, mounts as temporary
+virtual roots). The first version (a branded `RootId` that also encoded mounts, and a wire string
+`rootId:/a/b`) is replaced; see "Alternatives considered".
+
+- **Structured path.** A location is `VfsPath { rootId, mount?, segments[] }`
+  (`domain/src/vfs-path.ts`): `rootId` is always a configured root (also inside a mount, so access
+  rules per root cover archives), `mount` is `MountSpec { source: VfsPath, providerId }` when the
+  location is inside a file opened as a folder, and `segments` are `EntryName`s relative to the root
+  or mount directory. Instances are frozen and come only from factories (`VfsPath.root`,
+  `fromSegments`, `mountRoot`, `parse`, `parseText`, `inTree`). Helpers: `rootPath`, `rootKey`,
+  `mountDepth`, `pathText`, `toString`; `mount.ts` keeps `mountChain` and `pathLineage`.
+- **Wire and storage use the structured form** (`contracts` `VfsPathSchema`, recursive through
+  `MountSchema`); a segment is a string, or `{ bytes: base64 }` for a name that is not valid UTF-8.
+  Mapping lives at the boundaries (`adapters-node/src/wire/path-dto.ts`, server mappers), with a
+  property test for the round trip.
+- **Text form for display and URLs only**: `media:/Movies/Alien (1979)`, the root `media:/`, inside a
+  mount `media:/a.zip//acme-zip.zip:/dir/file`, nested up to `MAX_MOUNT_DEPTH` = 8. `encodeSegment`
+  percent-encodes `%`, `/`, `:`, control characters and escaped bytes; everything else stays literal.
+  `decodeSegment` accepts only the canonical escape (an escape that spells valid UTF-8 must be
+  literal), so every path has exactly one text and `parseText(toString(p))` equals `p`. HTTP query
+  parameters use this form (`VfsPathTextSchema`).
+- **`EntryName`** (`domain/src/entry-name.ts`): Unicode when the bytes are valid UTF-8, never
+  normalised, compared exactly (case folding only by root capability, `pathKey`). Bytes that are not
+  valid UTF-8 are stored reversibly as lone surrogates U+DC80 to U+DCFF (`entryNameFromBytes`,
+  `entryNameToBytes`, strict UTF-8 decoding: no overlong forms, no encoded surrogates). Rejected: empty,
+  `.`, `..`, NUL and other lone surrogates. `/`, `\` and `:` are allowed in the domain; providers
+  reject names their platform cannot store with `INVALID_NAME`. `displayName` shows escaped bytes as
+  `\xNN`. This replaces "unsupported entries" (decision C-3): such files are now ordinary entries.
+- **`RootKey`** (branded string): the configured root id, or a canonical text for a mount
+  (`media:/a.zip//acme-zip.zip`). Map key for providers, capabilities and mount lifetimes; never parsed.
+  `parseRootId` accepts configured ids only.
 - Only `adapters-node` maps a `VfsPath` to an OS path, and checks containment against the real path
-  of the root there (M1). The domain and the wire format never contain OS paths.
+  of the root there. The domain and the wire format never contain OS paths.
 - Relations (`parent`, `child`, `contains`, `isAncestorOf`, `relativeSegments`) are domain functions
-  with property tests (fast-check) for round trips and containment.
+  with property tests.
 
-### Mounted roots (owner decision, 2026-12-19)
+### Mounted roots (owner decisions, 2026-12-19)
 
-Archives (and other files a plugin VFS provider can open) are browsed as folders. They become
-temporary mounted roots, and the path model carries them without a second path type:
-
-- A mounted root's id is derived from its source file and provider: `<source wire path>//<providerId>`,
-  for example `media:/a/b.zip//acme-zip.zip`; `providerId` is `<pluginId>.<providerId>` and contains
-  no `/` or `:`. A path inside it is `media:/a/b.zip//acme-zip.zip:/dir/file`; nesting chains further
-  (`.../b.tar//acme-tar.tar:/x`), at most 8 levels.
-- The format is unambiguous because `//` never occurs in a valid path (empty segments are rejected):
-  `parseWire` splits at the last `//`, parses the source recursively, and requires the source to be a
-  file path, not a root.
-- `RootId` stays one branded string type, so every map or capability lookup keyed by root id works for
-  mounts unchanged. `parseConfiguredRootId` accepts configured ids only (configuration); `parseRootId`
-  accepts both forms. `mount.ts` builds and inspects mounted ids (`mountRootId`, `mountSpecOf`,
-  `mountChain`, `configuredRootOf`, `pathLineage`).
-- Deterministic ids make mounts stateless across restarts: a tab or an interrupted job naming
-  `media:/a.zip//acme-zip.zip:/dir` recreates the mount on access. Their lifetime (who holds them,
-  idle closing) is an application state model, not part of the path.
+- A mount is identified by its source file and its provider (`<pluginId>.<providerId>`), so a tab or
+  an interrupted job holding a path inside it recreates the mount after a restart, with no registry.
+- `Root` is `{ path, label, capabilities }`, where `path` is the root directory (configured or mount).
+- Lifetime is an application state model keyed by `RootKey` (holders: clients through `mounts.inUse`,
+  jobs, nested mounts, and an "opening" holder while a nested mount opens); idle mounts close after a
+  grace period.
 - Plan validation treats a path in a mount as depending on its source lineage (`pathLineage`):
-  removing the archive or an ancestor, or writing the archive earlier in the same plan, invalidates
-  later reads from it.
+  removing the archive or an ancestor, writing the archive earlier in the same plan, or copying,
+  moving or writing a file output into the archive being read is rejected.
 
 ## Alternatives considered
 
@@ -54,9 +67,15 @@ temporary mounted roots, and the path model carries them without a second path t
 - Mounts with opaque, generated ids (`~m1`) registered by an API call: tabs, jobs and plans would need
   a separate mount descriptor to survive a restart, and every client would have to re-register and
   rewrite paths. Rejected in favour of derived ids.
-- A structured root reference (`{ kind: "mount", source, provider }`) instead of a string id: cleaner
-  typing, but every `RootId`-keyed lookup and the wire format would change. Rejected; `mount.ts` gives
-  the structured view on demand.
+- A mount encoded inside a branded string `RootId` (`<source>//<providerId>`, the first version of
+  this ADR): every root-keyed lookup kept working, but text parsing was needed everywhere, names with
+  `:` or `/` needed special rules, and per-root access rules could not see the configured root.
+  Replaced by the structured path (owner decision A1).
+- Text paths on the wire with escaping: one string per path is compact, but every boundary would have
+  to parse and escape, and invalid UTF-8 names would need a second channel. Kept only for display and
+  URLs.
+- Unicode normalisation (NFC) of names: two different files could map to one name. Rejected.
+- Dropping or hiding names that are not valid UTF-8: such files could not be copied or deleted.
 - `!` as separator (`a.zip!/dir`, Total Commander style): `!` is a valid file name character, so it
   would be ambiguous.
 
@@ -66,5 +85,9 @@ temporary mounted roots, and the path model carries them without a second path t
 - Case-insensitive roots are a capability of the root; conflict detection uses it (M1 to M3).
 - `pathKey` of a path in a mount folds the whole text, source part included, when the mount is
   case-insensitive; this errs towards reporting a conflict. Two spellings of the same archive on a
-  case-insensitive root give two mount ids (both read-only, so harmless; noted for writable mounts).
-- Mounted root ids can be long (up to the 32 KiB path limit of the wire format).
+  case-insensitive root give two root keys (both read-only, so harmless; noted for writable mounts).
+- A path inside a mount can be long (each nesting level carries its source path).
+- Names with invalid UTF-8 survive every layer: wire `{ bytes }`, domain surrogate escape, original
+  bytes on disk.
+- Scenario "a name with invalid UTF-8 and a colon": listed, shown as `\xNN`, addressed in URLs as
+  `%NN` and `%3A`, copied and renamed with the original bytes.

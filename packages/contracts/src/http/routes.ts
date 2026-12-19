@@ -97,14 +97,18 @@ export const routes = {
     mutating: false,
   },
   /**
-   * Providers that can open a file as a folder (by extension and signature), best first. Empty
-   * when none can; the UI then opens the file normally.
+   * Providers that can open a file as a folder, best first. `onEnter`: the extension matches (and
+   * the signature when declared); Enter opens the file with the first, or opens it normally when
+   * empty. `openAs`: only the signature matches (a `.docx` is a zip); offered under "Open as".
    */
   listMountProviders: {
     method: "GET",
     path: "/mounts/providers",
     query: z.object({ source: VfsPathTextSchema }),
-    response: z.object({ providers: z.array(z.object({ id: ProviderIdSchema, label: z.string() })) }),
+    response: z.object({
+      onEnter: z.array(z.object({ id: ProviderIdSchema, label: z.string() })),
+      openAs: z.array(z.object({ id: ProviderIdSchema, label: z.string() })),
+    }),
     mutating: false,
   },
   /**

@@ -77,6 +77,18 @@ brief disagree, the brief wins and this file must be fixed.
     worker processes (ADR-0007).
 14. **Deployment-agnostic.** No Docker or Linux assumptions outside adapters and Docker files; the web
     UI talks to the core only through the `CoreClient` port (brief section 14).
+15. **Process links only through `MessageTransport`** (ADR-0014). JSON messages carry plain JSON;
+    binary data over about 1 MiB (file content) never goes into a message but through a binary
+    stream. Plugin code in a job runs in a plugin sandbox process, never in the worker (ADR-0013).
+16. **Structured paths** (ADR-0004). `VfsPath { rootId, mount?, segments[] }` on the wire and in
+    storage; the escaped text form only for display and URLs. Never join names into path strings,
+    never normalise names, keep names with invalid UTF-8 reversible.
+17. **Access checks in every use case** (ADR-0016). Each use case calls `AccessPolicy` and is listed
+    in `createUseCases` with a deny-all probe.
+18. **Evolvable formats.** Stored JSON carries `schemaVersion` with migrations (ADR-0018); user data
+    carries revisions (ADR-0019); every contract schema converts losslessly to JSON Schema; API and
+    WebSocket payloads are versioned (ADR-0015); plugin features are capabilities (ADR-0020);
+    mutating requests are idempotent (ADR-0017).
 
 ## Repository layout
 
@@ -156,6 +168,11 @@ Additional rules:
 - Time and ids are always injected (`Clock`, `IdGenerator`) so tests are deterministic.
 - Structured logging with `jobId` and `pluginId` fields. Never log file contents or secrets.
 - Every `eslint-disable`, `biome-ignore` or `@ts-expect-error` carries a reason; `@ts-ignore` is banned.
+- Contract schemas avoid refinements, transforms and regex flags that do not convert to JSON Schema
+  (`json-schema.test.ts` fails otherwise).
+- A change to a stored shape adds a migration and a test that decodes the previous version.
+- Tests that spawn processes write under `.test-tmp/` and keep Vitest at no more than 3 workers (the
+  OS temp directory may be memory-backed).
 
 ## Testing
 

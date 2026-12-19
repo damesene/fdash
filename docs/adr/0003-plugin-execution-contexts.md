@@ -65,19 +65,29 @@ path (startup) while keeping the owner's workflow (no rebuild) intact.
 - **VFS providers from plugins.** A manifest declares `contributes.vfsProviders` (extensions, optional
   signatures). Opening a matching file mounts it as a read-only root (ADR-0004). Browsing (list,
   stat, read) runs in the plugin host; the provider reads the source only through the core
-  (`source.read` over JSON-RPC, served by the source root's provider), so nested archives and remote
-  roots behave the same. Copying out of a mount is an ordinary core copy job: the worker loads the
-  provider code itself, with read access to the plugin directory and the outermost source file only.
+  (`source.read` over JSON-RPC, returning a binary stream id, served by the source root's provider),
+  so nested archives and remote roots behave the same. Copying out of a mount is an ordinary core
+  copy job. Revised 2026-12-19: the worker does not load provider or operation code itself; it starts
+  a plugin sandbox process with read access to the plugin directory only and serves it the bytes
+  (ADR-0013). Enter opens a file only when the extension matches (and a declared signature
+  confirms it); signature-only matches (a `.docx` is a zip) are offered under "Open as".
 - **Plugin operations.** `Operation` gains `pluginOperation { pluginId, operationId, input, inputs,
   declaredOutputs }`. The rule "plugins never write" is extended in exactly one way: plugin code may
   write its declared outputs, validated as targets, previewed, and written only through streams the
   core opens into partial files and renames atomically. Operations run as worker steps with progress,
-  heartbeat and cancellation. Manifests declare operations (with a JSON Schema form) and commands
-  that build the plans; command keys are recommendations owned by the keymap.
+  heartbeat and cancellation. Manifests declare operations (with `output: "file" | "directory"` and a
+  JSON Schema form) and commands that build the plans; command keys are recommendations owned by the
+  keymap, in canonical chord form. A finished output is reported with `outputDone` and no longer
+  treated as partial; directories a failed step created are removed when empty.
 - **Plugin UI in sandboxed iframes.** The React-and-import-map web extension is replaced: a plugin
   ships plain HTML pages for slots (viewer, side panel), shown in `<iframe sandbox="allow-scripts">`
   from the same origin via `CoreClient.pluginAssetUrl`. All communication is `postMessage` wrapped by
-  `@fdash/plugin-sdk/web`, validated against `contracts/plugins/frame-protocol.ts`. fdash passes the
+  `@fdash/plugin-sdk/web`, validated against `contracts/plugins/frame-protocol.ts` (per-method params
+  and result schemas, `FRAME_RPC`; messages accepted only from the frame's own window). File content
+  reaches a page through `file.url`, a short-lived read-only capability URL served over HTTP with
+  `Range` (replacing `file.read` chunks); pages are served with `Content-Security-Policy: sandbox
+  allow-scripts`; file-reading calls need `permissions.fs`. The browser cannot enforce
+  `permissions.network` for a page that navigates its own frame. fdash passes the
   theme as CSS variables and forwards its own shortcuts; focus is handed over explicitly. Plugins need
   no framework, and a change of the fdash frontend framework does not break them.
 

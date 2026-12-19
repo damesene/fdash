@@ -12,10 +12,13 @@ jobs, and that every job is killable.
 ## Decision
 
 Exactly one OS process per running job, started with `child_process.fork` through the
-`ProcessLauncher` port (`ForkProcessLauncher`): an IPC channel with zod-validated JSON messages
-(`@fdash/contracts` worker protocol), `detached: true` on POSIX so the worker leads its own process
+`ProcessLauncher` port (`ForkProcessLauncher`): a link with zod-validated JSON messages
+(`@fdash/contracts` worker protocol) and raw binary streams, used only through the `MessageTransport`
+port (ADR-0014; stdio `["ignore", "inherit", "inherit", "ipc", "pipe", "pipe"]`, fork IPC with
+`serialization: "json"` plus binary pipes on fd 4 and 5), `detached: true` on POSIX so the worker leads its own process
 group, and kill through `process.kill(-pid, signal)` so the worker and anything it started die
-together. Workers exit when the IPC channel disconnects, so a worker never outlives the server.
+together. Workers exit when the link disconnects (`MessageTransport.onDisconnect`), so a worker never outlives
+the server. A worker that needs plugin code starts a plugin sandbox process of its own (ADR-0013).
 The child gets an explicit environment (no inherited secrets).
 
 Probe results (`packages/adapters-node/src/process/fork-process-launcher.test.ts`, real processes,

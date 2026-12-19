@@ -138,7 +138,7 @@ export const PluginManifestSchema = z
   })
   .meta({ patternProperties: { [`^${"x-"}`]: {} } });
 
-/** Validates a manifest as read from `fdash-plugin.json`; unknown fields need the `x-` prefix. */
+/** Validates a manifest as read from `manifest.json`; unknown fields need the `x-` prefix. */
 export function parsePluginManifest(raw: unknown): z.ZodSafeParseResult<PluginManifest> {
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
     return PluginManifestSchema.safeParse(raw);
