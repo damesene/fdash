@@ -10,6 +10,13 @@ export type { LogFields, Logger } from "./logger.ts";
 export type { PlanStore } from "./plan-store.ts";
 export type { Platform, PlatformCapabilities } from "./platform.ts";
 export type { PluginGateway } from "./plugin-gateway.ts";
+export type {
+  PluginHostCall,
+  PluginHostEvent,
+  PluginHostExitReason,
+  PluginHostHandle,
+  PluginHostPool,
+} from "./plugin-host-pool.ts";
 export type { PluginKvStore } from "./plugin-kv-store.ts";
 export type { PluginRegistry } from "./plugin-registry.ts";
 export type { PluginSettingsRepository } from "./plugin-settings-repository.ts";

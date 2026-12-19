@@ -12,7 +12,8 @@ export interface RouteInput<C extends RouteContract> {
   readonly params: Parsed<C["params"]>;
   readonly query: Parsed<C["query"]>;
   readonly body: Parsed<C["body"]>;
-  readonly identity: UserIdentity;
+  /** The caller; `undefined` only for routes whose contract says `identity: "none"`. */
+  readonly identity: C["identity"] extends "none" ? undefined : UserIdentity;
 }
 
 /** What a JSON route handler returns: the response body (as the schema's input) or an error. */
@@ -41,7 +42,7 @@ export function registerRoute<C extends RouteContract>(
     method: contract.method,
     url: `${API_PREFIX}${contract.path}`,
     handler: async (request, reply) => {
-      const prepared = prepare(request, context, contract);
+      const prepared = await prepare(request, context, contract);
       if (!prepared.ok) {
         return sendError(reply, prepared.error, context);
       }
@@ -69,23 +70,27 @@ export function registerRoute<C extends RouteContract>(
   });
 }
 
-function prepare<C extends RouteContract>(
+async function prepare<C extends RouteContract>(
   request: FastifyRequest,
   context: HttpContext,
   contract: C,
-): Result<RouteInput<C>, DomainError> {
+): Promise<Result<RouteInput<C>, DomainError>> {
   if (contract.mutating) {
     const rejected = checkMutatingRequest(request, context.publicUrl);
     if (rejected !== undefined) {
       return { ok: false, error: rejected };
     }
   }
-  const identity = context.core.identity.identify({
-    headers: flattenHeaders(request.headers),
-    remoteAddress: request.ip,
-  });
-  if (!identity.ok) {
-    return identity;
+  let identity: UserIdentity | undefined;
+  if (contract.identity !== "none") {
+    const identified = await context.core.identity.identify({
+      headers: headerLists(request.headers),
+      remoteAddress: request.ip,
+    });
+    if (!identified.ok) {
+      return identified;
+    }
+    identity = identified.value;
   }
   const params = parsePart(contract.params, request.params, "params");
   if (!params.ok) return params;
@@ -99,7 +104,7 @@ function prepare<C extends RouteContract>(
       params: params.value,
       query: query.value,
       body: body.value,
-      identity: identity.value,
+      identity,
     } as RouteInput<C>,
   };
 }
@@ -131,10 +136,12 @@ export function sendError(reply: FastifyReply, error: DomainError, context: Http
   return reply.code(HTTP_STATUS_BY_CODE[error.code]).send(toApiError(error));
 }
 
-function flattenHeaders(headers: FastifyRequest["headers"]): Record<string, string | undefined> {
-  const flat: Record<string, string | undefined> = {};
+function headerLists(headers: FastifyRequest["headers"]): Record<string, readonly string[]> {
+  const lists: Record<string, readonly string[]> = {};
   for (const [name, value] of Object.entries(headers)) {
-    flat[name] = Array.isArray(value) ? value.join(", ") : value;
+    if (value !== undefined) {
+      lists[name] = Array.isArray(value) ? value : [value];
+    }
   }
-  return flat;
+  return lists;
 }

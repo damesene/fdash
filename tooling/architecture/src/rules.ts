@@ -148,6 +148,14 @@ export function buildForbiddenRules(): IForbiddenRuleType[] {
       to: { dependencyTypes: ["core"], path: `^(node:)?(${PLUGIN_FORBIDDEN_BUILTINS.join("|")})$` },
     },
     {
+      name: "single-writer",
+      comment:
+        "Only the server persists state: the server-only adapters (SQLite, JSON state files) are imported by apps/server alone (brief principle 5)",
+      severity: "error",
+      from: { path: "^(packages|apps|plugins)/", pathNot: ["^apps/server/", "^packages/adapters-node/"] },
+      to: { path: "^packages/adapters-node/src/server\\.ts$" },
+    },
+    {
       name: "no-deep-imports",
       comment: "Cross-package imports go through the package entry points only",
       severity: "error",
@@ -158,6 +166,7 @@ export function buildForbiddenRules(): IForbiddenRuleType[] {
           "^$1/$2/",
           "^packages/[^/]+/src/index\\.tsx?$",
           "^packages/plugin-sdk/src/(server|web)\\.ts$",
+          "^packages/adapters-node/src/server\\.ts$",
           "^packages/application/src/testing/index\\.ts$",
         ],
       },

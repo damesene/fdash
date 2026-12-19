@@ -9,7 +9,7 @@ export interface GuardRequest {
  * CSRF protection for mutating requests (brief 12). The browser sends the proxy's session cookie
  * automatically, so a mutating request must carry `X-Fdash: 1` (a custom header forces a CORS
  * preflight for cross-site requests) and, when it has an `Origin`, that origin must match
- * `publicUrl` or, without one, the request's `Host`.
+ * the origin of `publicUrl` or, without one, the request's `Host`.
  *
  * Returns `undefined` when the request may proceed.
  */
@@ -30,17 +30,23 @@ function checkOrigin(request: GuardRequest, publicUrl: string | null): DomainErr
     // Browsers always send Origin on cross-site requests; non-browser clients cannot ride on cookies.
     return undefined;
   }
-  let originHost: string;
+  let originUrl: URL;
   try {
-    originHost = new URL(origin).host;
+    originUrl = new URL(origin);
   } catch {
     return domainError("PERMISSION_DENIED", "Malformed Origin header", { origin });
   }
-  const expected = publicUrl === null ? header(request, "host") : new URL(publicUrl).host;
-  if (expected === undefined || originHost !== expected) {
+  // With publicUrl the full origin (scheme, host, port) must match. Without it only the host can be
+  // compared: behind a TLS-terminating proxy the server does not know the browser's scheme.
+  const matches =
+    publicUrl === null
+      ? originUrl.host === header(request, "host")
+      : originUrl.origin === new URL(publicUrl).origin;
+  if (!matches) {
+    const expected = publicUrl === null ? (header(request, "host") ?? null) : new URL(publicUrl).origin;
     return domainError("PERMISSION_DENIED", "Origin does not match this server", {
       origin,
-      expected: expected ?? null,
+      expected,
       hint: publicUrl === null ? "Set server.publicUrl (FDASH_PUBLIC_URL) if a proxy rewrites Host" : null,
     });
   }

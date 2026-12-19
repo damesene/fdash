@@ -1,13 +1,35 @@
 {
   "$schema": "https://biomejs.dev/schemas/2.6.11/schema.json",
-  "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
+  "vcs": {
+    "enabled": true,
+    "clientKind": "git",
+    "useIgnoreFile": true
+  },
   "files": {
     "ignoreUnknown": true,
     "includes": ["**", "!**/dist", "!**/coverage", "!pnpm-lock.yaml", "!docs/brief.md"]
   },
-  "formatter": { "enabled": true, "indentStyle": "space", "indentWidth": 2, "lineWidth": 110 },
-  "javascript": { "formatter": { "quoteStyle": "double", "trailingCommas": "all", "semicolons": "always" } },
-  "assist": { "enabled": true, "actions": { "source": { "organizeImports": "on" } } },
+  "formatter": {
+    "enabled": true,
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineWidth": 110
+  },
+  "javascript": {
+    "formatter": {
+      "quoteStyle": "double",
+      "trailingCommas": "all",
+      "semicolons": "always"
+    }
+  },
+  "assist": {
+    "enabled": true,
+    "actions": {
+      "source": {
+        "organizeImports": "on"
+      }
+    }
+  },
   "linter": {
     "enabled": true,
     "rules": {
@@ -27,13 +49,22 @@
         "noParameterAssign": "error",
         "useConst": "error"
       },
-      "correctness": { "noUnusedImports": "error", "noUnusedVariables": "error" }
+      "correctness": {
+        "noUnusedImports": "error",
+        "noUnusedVariables": "error"
+      }
     }
   },
   "overrides": [
     {
       "includes": ["**/*.test.ts", "**/*.test.tsx", "tooling/**", "**/test-support/**"],
-      "linter": { "rules": { "style": { "noNonNullAssertion": "off" } } }
+      "linter": {
+        "rules": {
+          "style": {
+            "noNonNullAssertion": "off"
+          }
+        }
+      }
     },
     {
       "includes": [
@@ -43,17 +74,26 @@
         "eslint.config.mjs",
         "plugins/*/src/server.ts"
       ],
-      "linter": { "rules": { "style": { "noDefaultExport": "off" } } }
+      "linter": {
+        "rules": {
+          "style": {
+            "noDefaultExport": "off"
+          }
+        }
+      }
     },
     {
-      "includes": [
-        "apps/*/src/main.ts",
-        "apps/server/src/config/**",
-        "tooling/**",
-        "*.config.ts",
-        "*.config.mjs"
-      ],
-      "linter": { "rules": { "style": { "noProcessEnv": "off" }, "suspicious": { "noConsole": "off" } } }
+      "includes": ["apps/*/src/main.ts", "tooling/**", "*.config.ts", "*.config.mjs"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noProcessEnv": "off"
+          },
+          "suspicious": {
+            "noConsole": "off"
+          }
+        }
+      }
     },
     {
       "includes": ["apps/web/src/**", "!apps/web/src/infrastructure/**", "!apps/web/src/main.tsx"],
@@ -109,6 +149,58 @@
                   "https": "Plugins use t.http from the SDK.",
                   "worker_threads": "Plugins cannot start threads."
                 }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/ui-kit/src/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedGlobals": {
+              "level": "error",
+              "options": {
+                "deniedGlobals": {
+                  "fetch": "ui-kit is presentational: props in, events out. No browser I/O (brief 4).",
+                  "WebSocket": "ui-kit is presentational: props in, events out. No browser I/O (brief 4).",
+                  "XMLHttpRequest": "ui-kit is presentational: props in, events out. No browser I/O (brief 4).",
+                  "EventSource": "ui-kit is presentational: props in, events out. No browser I/O (brief 4).",
+                  "localStorage": "ui-kit is presentational: props in, events out. No browser I/O (brief 4).",
+                  "sessionStorage": "ui-kit is presentational: props in, events out. No browser I/O (brief 4).",
+                  "indexedDB": "ui-kit is presentational: props in, events out. No browser I/O (brief 4).",
+                  "caches": "ui-kit is presentational: props in, events out. No browser I/O (brief 4).",
+                  "navigator": "ui-kit is presentational: props in, events out. No browser I/O (brief 4).",
+                  "window": "ui-kit is presentational: props in, events out. No browser I/O (brief 4).",
+                  "document": "ui-kit is presentational: props in, events out. No browser I/O (brief 4)."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/domain/src/**", "packages/application/src/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "zod": "zod belongs at boundaries (contracts and adapters), not in the core.",
+                  "react": "The core has no UI framework.",
+                  "react-dom": "The core has no UI framework."
+                },
+                "patterns": [
+                  {
+                    "group": ["node:*"],
+                    "message": "The core reaches the outside world only through ports."
+                  }
+                ]
               }
             }
           }

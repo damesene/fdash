@@ -15,6 +15,11 @@ export interface RouteContract {
   readonly response: z.ZodType | null;
   /** True for requests that change state; they require the CSRF header and an Origin check. */
   readonly mutating: boolean;
+  /**
+   * `"none"` for routes that must answer without resolving a user (the health check, brief 9).
+   * Default: the identity is required.
+   */
+  readonly identity?: "none";
 }
 
 export const API_PREFIX = "/api/v1";

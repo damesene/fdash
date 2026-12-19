@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { RootIdSchema, TimestampSchema, VfsPathStringSchema } from "./common.ts";
+import { FileTimeSchema, RootIdSchema, VfsPathStringSchema } from "./common.ts";
 
 export const RootCapabilitiesSchema = z.object({
   writable: z.boolean(),
@@ -19,7 +19,7 @@ export const EntrySchema = z.object({
   name: z.string().min(1),
   kind: z.enum(["file", "directory", "symlink", "other"]),
   size: z.int().nonnegative().optional(),
-  mtimeMs: TimestampSchema,
+  mtimeMs: FileTimeSchema,
   mode: z.int().nonnegative().optional(),
   isHidden: z.boolean(),
   symlink: z.object({ target: VfsPathStringSchema.optional() }).optional(),

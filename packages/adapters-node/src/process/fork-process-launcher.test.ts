@@ -22,6 +22,7 @@ interface Message {
   readonly type: string;
   readonly pid?: number;
   readonly message?: unknown;
+  readonly keys?: readonly string[];
 }
 
 /** Signal 0 only checks existence; it never affects the process. */
@@ -76,6 +77,18 @@ describe("ForkProcessLauncher (probe)", () => {
     child.disconnect();
     expect(await exit).toEqual({ code: 0, signal: null });
     expect(child.send({ late: true })).toBe(false);
+  });
+
+  it("gives the child only the environment in the spec, nothing inherited", async () => {
+    const child = launcher.spawn({ entry: join(fixtures, "echo-child.mjs"), env: { FDASH_PROBE: "1" } });
+    started.push(child);
+    await nextMessage(child, "ready");
+    const reply = nextMessage(child, "env");
+    child.send({ type: "env" });
+    const keys = (await reply).keys ?? [];
+    expect(keys).toContain("FDASH_PROBE");
+    expect(keys).not.toContain("PATH");
+    expect(keys).not.toContain("HOME");
   });
 
   it("kills the whole process group, including grandchildren", async () => {

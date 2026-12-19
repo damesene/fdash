@@ -70,12 +70,7 @@ export class HttpCoreClient implements CoreClient {
       return parsed.success
         ? {
             ok: false,
-            error: {
-              kind: "api",
-              code: parsed.data.error.code,
-              message: parsed.data.error.message,
-              status: response.status,
-            },
+            error: { kind: "api", code: parsed.data.error.code, message: parsed.data.error.message },
           }
         : {
             ok: false,

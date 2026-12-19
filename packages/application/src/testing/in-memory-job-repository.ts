@@ -31,7 +31,7 @@ export class InMemoryJobRepository implements JobRepository {
 
   async list(filter: JobListFilter): Promise<Result<readonly Job[], DomainError>> {
     const jobs = [...this.#jobs.values()]
-      .filter((job) => filter.ownerId === undefined || job.ownerId === filter.ownerId)
+      .filter((job) => filter.owner === "all" || job.ownerId === filter.owner.id)
       .filter((job) => filter.statuses === undefined || filter.statuses.includes(job.status))
       .sort((a, b) => b.createdAt - a.createdAt || (a.id < b.id ? 1 : -1));
     return ok(filter.limit === undefined ? jobs : jobs.slice(0, filter.limit));

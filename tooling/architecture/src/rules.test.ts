@@ -115,6 +115,21 @@ function buildCases(): Case[] {
       rule: undefined,
     },
     {
+      file: "apps/worker/src/persist.ts",
+      content: importFrom("apps/worker/src/persist.ts", "packages/adapters-node/src/server.ts"),
+      rule: "single-writer",
+    },
+    {
+      file: "packages/job-runtime/src/persist.ts",
+      content: importFrom("packages/job-runtime/src/persist.ts", "packages/adapters-node/src/server.ts"),
+      rule: "single-writer",
+    },
+    {
+      file: "apps/server/src/persist.ts",
+      content: importFrom("apps/server/src/persist.ts", "packages/adapters-node/src/server.ts"),
+      rule: undefined,
+    },
+    {
       file: "packages/domain/src/cycle-a.ts",
       content: `import { b } from "./cycle-b.ts";\nexport const a = () => b;\n`,
       rule: "no-circular",
@@ -153,6 +168,7 @@ function scaffold(root: string, cases: readonly Case[]): void {
   }
   write(root, "plugins/beta/src/index.ts", "export const marker = 1;\n");
   write(root, "packages/domain/src/internal.ts", "export const marker = 1;\n");
+  write(root, "packages/adapters-node/src/server.ts", "export const marker = 1;\n");
   write(root, "packages/application/src/testing/index.ts", "export const marker = 1;\n");
   for (const name of ["left-pad", "zod", "react"]) {
     write(

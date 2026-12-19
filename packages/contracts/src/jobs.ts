@@ -3,6 +3,7 @@ import {
   ConflictPolicySchema,
   ConflictResolutionSchema,
   ErrorBodySchema,
+  FileTimeSchema,
   IdSchema,
   TimestampSchema,
   VfsPathStringSchema,
@@ -37,8 +38,8 @@ export const JobQuestionSchema = z.object({
   target: VfsPathStringSchema,
   sourceSize: z.number().nonnegative().optional(),
   targetSize: z.number().nonnegative().optional(),
-  sourceMtimeMs: TimestampSchema.optional(),
-  targetMtimeMs: TimestampSchema.optional(),
+  sourceMtimeMs: FileTimeSchema.optional(),
+  targetMtimeMs: FileTimeSchema.optional(),
 });
 
 export const JobAnswerSchema = z.object({

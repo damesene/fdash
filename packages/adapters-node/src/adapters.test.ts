@@ -8,9 +8,11 @@ import { UuidV7IdGenerator } from "./system/uuid-v7-id-generator.ts";
 import { LocalRootRegistry } from "./vfs/local-root-registry.ts";
 
 describe("SingleUserIdentityProvider", () => {
-  it("always answers the owner and ignores identity headers", () => {
+  it("always answers the owner and ignores identity headers", async () => {
     const provider = new SingleUserIdentityProvider();
-    expect(unwrap(provider.identify({ headers: { "remote-user": "mallory" } }))).toEqual(OWNER_IDENTITY);
+    expect(unwrap(await provider.identify({ headers: { "remote-user": ["mallory"] } }))).toEqual(
+      OWNER_IDENTITY,
+    );
   });
 });
 

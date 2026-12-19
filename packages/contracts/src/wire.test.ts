@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ApiErrorSchema, ERROR_CODES, VfsPathStringSchema } from "./common.ts";
+import { EntrySchema } from "./entries.ts";
 import { routes } from "./http/routes.ts";
 import {
   SupervisorToWorkerSchema,
@@ -47,6 +48,19 @@ describe("shared shapes", () => {
   it("round-trips plans and jobs unchanged", () => {
     expect(PlanSchema.parse(plan)).toEqual(plan);
     expect(JobSchema.parse(job)).toEqual(job);
+  });
+
+  it("accepts file times before 1970 and rejects fractional ones", () => {
+    const entry = {
+      path: "media:/old.txt",
+      name: "old.txt",
+      kind: "file",
+      size: 1,
+      mtimeMs: -86_400_000,
+      isHidden: false,
+    };
+    expect(EntrySchema.safeParse(entry).success).toBe(true);
+    expect(EntrySchema.safeParse({ ...entry, mtimeMs: 1.5 }).success).toBe(false);
   });
 
   it("rejects non-base64 writeFile content", () => {

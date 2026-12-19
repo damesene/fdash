@@ -7,7 +7,7 @@ import type { ErrorCode, RouteResponse, routes } from "@fdash/contracts";
  * - `protocol`: the core answered something that does not match the contract (a bug or a version skew).
  */
 export type CoreClientError =
-  | { readonly kind: "api"; readonly code: ErrorCode; readonly message: string; readonly status: number }
+  | { readonly kind: "api"; readonly code: ErrorCode; readonly message: string }
   | { readonly kind: "network"; readonly message: string }
   | { readonly kind: "protocol"; readonly message: string };
 

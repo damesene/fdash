@@ -20,6 +20,11 @@ export const IdSchema = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
 
 /** Milliseconds since the Unix epoch. */
 export const TimestampSchema = z.int().nonnegative();
+/**
+ * A file's modification time in whole milliseconds since the Unix epoch. May be negative (files dated
+ * before 1970); adapters truncate fractional OS times.
+ */
+export const FileTimeSchema = z.int();
 
 export const ConflictPolicySchema = z.enum(["ask", "overwrite", "skip", "rename", "overwriteIfNewer"]);
 

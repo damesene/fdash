@@ -11,6 +11,11 @@ process.on("message", (message) => {
     });
     return;
   }
+  if (message && message.type === "env") {
+    // biome-ignore lint/style/noProcessEnv: the probe reports which variables the child received.
+    process.send({ type: "env", keys: Object.keys(process.env) });
+    return;
+  }
   process.send({ type: "echo", message });
 });
 process.on("disconnect", () => process.exit(0));

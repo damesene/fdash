@@ -1,8 +1,11 @@
 import type { DomainError, Job, JobId, JobStatus, JobStep, Result, StepRef, UserId } from "@fdash/domain";
 
 export interface JobListFilter {
-  /** Only jobs of this owner. Absent means all owners (coordinator and maintenance only). */
-  readonly ownerId?: UserId;
+  /**
+   * Whose jobs. Required, so a use case cannot forget to filter by identity; `"all"` is for the
+   * coordinator and maintenance only.
+   */
+  readonly owner: { readonly id: UserId } | "all";
   readonly statuses?: readonly JobStatus[];
   /** Newest first; at most this many. */
   readonly limit?: number;

@@ -10,7 +10,7 @@ export interface Entry {
   readonly kind: EntryKind;
   /** Size in bytes; absent for directories and when unknown. */
   readonly size?: number;
-  /** Modification time in milliseconds since the Unix epoch. */
+  /** Modification time in whole milliseconds since the Unix epoch; negative before 1970. */
   readonly mtimeMs: number;
   /** POSIX mode bits, only when the root supports POSIX permissions. */
   readonly mode?: number;

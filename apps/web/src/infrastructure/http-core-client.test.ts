@@ -49,7 +49,7 @@ describe("HttpCoreClient", () => {
     }).me();
     expect(result).toEqual({
       ok: false,
-      error: { kind: "api", code: "NOT_FOUND", message: "gone", status: 404 },
+      error: { kind: "api", code: "NOT_FOUND", message: "gone" },
     });
   });
 

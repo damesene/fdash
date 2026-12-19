@@ -41,7 +41,13 @@ export const HealthResponseSchema = z.object({ status: z.literal("ok"), version:
  * M5. Server and web client both import this table: there is no code generation.
  */
 export const routes = {
-  health: { method: "GET", path: "/health", response: HealthResponseSchema, mutating: false },
+  health: {
+    method: "GET",
+    path: "/health",
+    response: HealthResponseSchema,
+    mutating: false,
+    identity: "none",
+  },
 
   me: { method: "GET", path: "/me", response: UserSchema, mutating: false },
   getSettings: { method: "GET", path: "/me/settings", response: UserSettingsSchema, mutating: false },

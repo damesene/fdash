@@ -27,7 +27,10 @@ describe("HTTP transport", () => {
   let app: FastifyInstance;
   let logger: RecordingLogger;
 
-  async function build(publicUrl: string | null = null): Promise<void> {
+  async function build(
+    publicUrl: string | null = null,
+    identity = new FakeIdentityProvider(),
+  ): Promise<void> {
     const clock = new FakeClock();
     logger = new RecordingLogger();
     const core = createCore({
@@ -35,7 +38,7 @@ describe("HTTP transport", () => {
         new InMemoryVfs({ rootId: "media" as RootId, clock }),
         new InMemoryVfs({ rootId: "backup" as RootId, clock, capabilities: { writable: false } }),
       ]),
-      identity: new FakeIdentityProvider(),
+      identity,
       logger,
     });
     app = await createHttpServer(core, { publicUrl, version: "1.2.3" });
@@ -89,6 +92,22 @@ describe("HTTP transport", () => {
     expect(bob.json()).toEqual({ id: "bob", displayName: "bob" });
   });
 
+  it("answers the health check without resolving an identity", async () => {
+    await app.close();
+    await build(null, new FakeIdentityProvider(null));
+    expect((await app.inject({ method: "GET", url: "/api/v1/me" })).statusCode).toBe(403);
+    expect((await app.inject({ method: "GET", url: "/api/v1/health" })).statusCode).toBe(200);
+  });
+
+  it("passes every value of a repeated header to the identity provider", async () => {
+    const response = await app.inject({
+      method: "GET",
+      url: "/api/v1/me",
+      headers: { "x-test-user": ["alice", "bob"] },
+    });
+    expect(response.statusCode).toBe(403);
+  });
+
   it("answers unknown API routes with the error envelope", async () => {
     const response = await app.inject({ method: "GET", url: "/api/v1/nope" });
     expect(response.statusCode).toBe(404);
@@ -135,6 +154,7 @@ describe("HTTP transport", () => {
       await build("https://files.example.org");
       expect((await post({ "x-fdash": "1", origin: "https://files.example.org" })).statusCode).toBe(200);
       expect((await post({ "x-fdash": "1", origin: "https://files.local" })).statusCode).toBe(403);
+      expect((await post({ "x-fdash": "1", origin: "http://files.example.org" })).statusCode).toBe(403);
     });
 
     it("validates the body and reports VALIDATION_ERROR with issues", async () => {

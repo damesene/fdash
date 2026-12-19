@@ -22,6 +22,15 @@ export const JsonRpcResponseSchema = z.union([
   }),
 ]);
 
+/**
+ * Parameters of every call from the server to a host. `pluginId` names the target plugin, so one host
+ * process may serve several plugins (ADR-0011).
+ */
+export const PluginHostCallParamsSchema = z.object({
+  pluginId: z.string().min(1),
+  args: z.unknown().optional(),
+});
+
 /** Methods the plugin manager calls on a host. */
 export const PLUGIN_HOST_METHODS = [
   "activate",
@@ -33,3 +42,4 @@ export const PLUGIN_HOST_METHODS = [
 
 export type JsonRpcRequest = z.infer<typeof JsonRpcRequestSchema>;
 export type JsonRpcResponse = z.infer<typeof JsonRpcResponseSchema>;
+export type PluginHostCallParams = z.infer<typeof PluginHostCallParamsSchema>;
