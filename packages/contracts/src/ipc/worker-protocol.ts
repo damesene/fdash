@@ -52,7 +52,8 @@ export const WorkerJobSchema = z.discriminatedUnion("kind", [
     completedSteps: z.array(z.string()),
     verifyCrossDeviceMoveWithChecksum: z.boolean(),
   }),
-  z.object({
+  // Strict: a stray `roots` field is a protocol error, never silently dropped.
+  z.strictObject({
     kind: z.literal("pluginTask"),
     id: IdSchema,
     attempt: z.int().positive(),

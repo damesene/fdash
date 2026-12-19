@@ -7,6 +7,17 @@ import tseslint from "typescript-eslint";
 // second; never CSS classes, DOM structure, XPath or visible text that is not an accessible name.
 const TEXT_SELECTOR =
   "Find elements by role and accessible name, or a documented data-testid (docs/testing.md).";
+const literalTestIds = [
+  {
+    selector:
+      "JSXAttribute[name.name='data-testid'][value.type='JSXExpressionContainer']:not([value.expression.type='Literal'])",
+    message: "data-testid values are string literals listed in docs/testing.md.",
+  },
+  {
+    selector: "CallExpression[callee.property.name='getByTestId']:not([arguments.0.type='Literal'])",
+    message: "data-testid values are string literals listed in docs/testing.md.",
+  },
+];
 const restrictedLocators = ["getByText", "getByTitle", "getByPlaceholder", "getByAltText"].map((type) => ({
   type,
   message: TEXT_SELECTOR,
@@ -52,6 +63,11 @@ export default tseslint.config(
   },
 
   {
+    // data-testid values must be literals so tooling/architecture/src/testids.test.ts can check them against the registry.
+    files: ["**/*.ts", "**/*.tsx"],
+    rules: { "no-restricted-syntax": ["error", ...literalTestIds] },
+  },
+  {
     // Page objects (e2e/pages) hold every selector and interaction of the end-to-end suite.
     files: ["e2e/**/*.ts"],
     ...playwright.configs["flat/recommended"],
@@ -60,6 +76,11 @@ export default tseslint.config(
       "playwright/no-raw-locators": "error",
       "playwright/no-nth-methods": "error",
       "playwright/no-restricted-locators": ["error", restrictedLocators],
+      "no-restricted-syntax": [
+        "error",
+        ...literalTestIds,
+        { selector: "Property[key.name=/^has(Not)?Text$/]", message: TEXT_SELECTOR },
+      ],
     },
   },
   {
@@ -68,23 +89,32 @@ export default tseslint.config(
     rules: {
       "no-restricted-syntax": [
         "error",
+        ...literalTestIds,
+        { selector: "Property[key.name=/^has(Not)?Text$/]", message: TEXT_SELECTOR },
         {
           selector:
-            "CallExpression[callee.property.name=/^(getBy[A-Za-z]+|locator|frameLocator|\\$|\\$\\$|\\$eval|\\$\\$eval)$/]",
+            "CallExpression[callee.property.name=/^(getBy[A-Za-z]+|locator|frameLocator|filter|\\$|\\$\\$|\\$eval|\\$\\$eval)$/]",
           message: "Tests use page objects from e2e/pages; selectors live only there (docs/testing.md).",
         },
       ],
     },
   },
   {
-    // Component tests query by role, accessible name or documented data-testid only.
+    // Component tests query by role, accessible name or documented data-testid only: no text queries
+    // (also when destructured from render()), no DOM queries and no walking the DOM tree.
     files: ["**/*.test.tsx"],
     rules: {
       "no-restricted-syntax": [
         "error",
+        ...literalTestIds,
         {
           selector:
-            "CallExpression[callee.property.name=/^(querySelector|querySelectorAll|getElementsBy[A-Za-z]+|closest|(get|getAll|query|queryAll|find|findAll)By(Text|Title|PlaceholderText|AltText|DisplayValue))$/]",
+            "Identifier[name=/^(get|getAll|query|queryAll|find|findAll)By(Text|Title|PlaceholderText|AltText|DisplayValue)$/]",
+          message: TEXT_SELECTOR,
+        },
+        {
+          selector:
+            "MemberExpression[property.name=/^(container|baseElement|querySelector|querySelectorAll|getElementsBy[A-Za-z]+|closest|children|childNodes|firstChild|lastChild|firstElementChild|lastElementChild|parentElement|parentNode|nextSibling|previousSibling|nextElementSibling|previousElementSibling|className|classList)$/]",
           message: TEXT_SELECTOR,
         },
       ],

@@ -537,3 +537,332 @@ port from brief 11.1 and a contract for the core's `host` and capabilities.
   beyond the probe, and Electron's Node build were not examined.
 - `JobCoordinator`, `LocalVfsProvider`, the WebSocket transport and the plugin system do not exist
   yet; findings about them are about the ports and contracts that constrain them.
+
+## Recheck (after fixes)
+
+Date: 2026-12-19. Commits rechecked: `42f27ce`, `df5536a` (review fixes), `706b790` (plugin lifecycle
+and controlled restart, owner decision), `95ba471` (UI test selector rules, owner decision). Inputs as
+before, plus `docs/testing.md`, `docs/decisions-log.md` and OQ-3 in `docs/progress/open-questions.md`.
+ADRs, `docs/architecture.md`, `STATUS.md`, `m0-plan.md` and `AGENTS.md` were not read.
+
+`pnpm check` passes: `tsc -b`, Biome, ESLint, dependency-cruiser (no violations, 179 modules), Knip,
+Vitest (29 files, 459 tests). The `MODULE_NOT_FOUND` stack trace is still the expected stderr of the
+failing-entry probe. The ESLint selector rules were probed with `eslint --stdin` against existing
+file names (nothing written to disk).
+
+### Verdict
+
+**Acceptable. The major findings are resolved, except F-01, which was correctly escalated.** F-02,
+F-03, F-05 and F-06 are fixed in the contracts, ports and domain, and the fixes have tests. F-04 is
+fixed at port level, with one gap that matters for shared hosts and live installation (N-01). Every
+fixed item checked holds up in the code and has a behavioural test, except F-18 (TSDoc only) and one
+bullet of F-24. The new plugin lifecycle and restart model is consistent across the brief,
+application, contracts and adapter. It has four draft-level gaps (N-01 to N-04) to close before M5. The
+selector rules are enforced as `docs/testing.md` claims for Playwright code, but component tests can
+bypass the lint (N-05), and the `data-testid` registry check cannot see dynamic values (N-06).
+
+| Status of rechecked findings             | Count | Findings                                                                                                         |
+| ---------------------------------------- | ----- | ---------------------------------------------------------------------------------------------------------------- |
+| Fixed                                    | 13    | F-02, F-03, F-06, F-11, F-12, F-13, F-15, F-17, F-20, F-22 (plus F-08, F-09 seen in passing); F-04 at port level |
+| Fixed, with a small gap left             | 3     | F-05 (draft dedupe), F-14 (`node:sqlite` itself not guarded), F-24 (settings fake)                               |
+| Partially fixed                          | 1     | F-18 (TSDoc only, no test, no filter)                                                                            |
+| Escalated to the owner (accurately)      | 1     | F-01 (OQ-3)                                                                                                      |
+| Deferred to a later milestone (accepted) | 7     | F-07, F-10, F-16, F-19, F-21, F-26, F-27                                                                         |
+
+| New findings | Count |
+| ------------ | ----- |
+| Blocker      | 0     |
+| Major        | 0     |
+| Minor        | 6     |
+| Nit          | 5     |
+
+### Findings status
+
+| Finding                            | Status                        | Evidence and remarks                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| ---------------------------------- | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| F-01 (major, defect c)             | Escalated, accurate           | Unchanged: `apps/server/src/core/bootstrap.ts`, `register-route.ts:35-110`, `mappers.ts`. OQ-3 describes the problem correctly, its option A is the fix the review proposed, and it is correct that adding a package changes brief section 4, so the owner has to decide. Two additions would make it complete. First, under default B, scenario i (desktop restart) and the restart-specific mapping (`holdReason`, restart state DTO) also live in the HTTP transport. Second, the cost is no longer "3 routes": the route table already declares the M1 to M3 and restart routes (`routes.ts:220-229`), and every handler written under B adds to the move. Decide before M1 adds handlers. |
+| F-02 (major, defect b, security)   | Fixed                         | `worker-protocol.ts:25-34`: provider union on `type`. `:99-105`: `stepStarted.partial` is a `VfsPathString`. `domain/src/partial-file.ts:15-22` `isPartialFileFor` accepts only `.fdash-partial-<jobId>-<digits>` of this job. Tests: `wire.test.ts` (an OS path is rejected as `partial`), `partial-file.test.ts` (another job, a non-numeric suffix, `fdash.db` and a root are all rejected). Not done: the "parent is the step's target directory" check, and the `WorkerPool` port (`worker-pool.ts:30,76`) does not state the deletion rule (N-10). The adapter check itself can only be tested in M3.                                                                                    |
+| F-03 (major, defect b)             | Fixed                         | `vfs-provider.ts:22-33` (`mtimeMs`, `mode` on write, mode ignored without POSIX permissions), `:82-87` (`symlink`), `:103-104` (`dispose`). `root-registry.ts:20-34` (`sameDevice`, `renameAcrossRoots`, `dispose`). A symlink target comes from `stat` (`:61-65`) instead of a separate `readLink`, which is acceptable. `InMemoryVfs` implements all of it, and `in-memory-vfs.test.ts:127-174` covers mtime, mode, symlink support and `OUTSIDE_ROOT`, same-device and cross-root rename.                                                                                                                                                                                                   |
+| F-04 (major, defect f)             | Fixed at port level, gap N-01 | `plugin-host-pool.ts:62-70` (`hostFor`, `stopAll`), `exited.pluginIds` (`:28-32`). `plugin-gateway.ts` TSDoc names the application coordinator. `rpc.ts:29-32` `PluginHostCallParamsSchema.pluginId`. The coordinator itself is M5. The pool can stop only a whole host (`PluginHostHandle.stop`), so the coordinator cannot disable or idle-stop one plugin of a shared host without knowing the hosting strategy (N-01).                                                                                                                                                                                                                                                                     |
+| F-05 (major, defect g)             | Fixed, small gap              | `domain/src/path-key.ts:11-25`. `plan-validator.ts:41-42,65,72-81,99` use it for targets, removed paths and cycles. Property tests in `path-key.test.ts`, examples in `plan-validator.test.ts:128-157`, including a rename that only changes case. Gap: draft dedupe still compares exactly (`job-factory.ts:78-88`). On a case-insensitive root, a cut draft holding `a:/Foo` and `a:/foo` is not merged, and the paste then fails validation ("removed by an earlier operation") instead of moving the item once. Fixing it touches `domain`, so scenario g keeps a one-line domain defect. Fix: dedupe with `pathKey(path, caseSensitive)`, with the capabilities passed in.                |
+| F-06 (major)                       | Fixed                         | `worker-protocol.ts:36-61`: `pluginTask` has no `roots`, and the TSDoc points to a supervisor read channel (M5). `wire.test.ts:161-172`. The test shows that a stray `roots` key is stripped, not rejected (N-09).                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| F-11 (minor, defect c)             | Fixed                         | `web-core/src/ports/core-client.ts:9-12`: no HTTP status. `http-core-client.ts` updated.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| F-12 (minor, defect a)             | Fixed                         | `route.ts:16-22` `identity?: "none"`, `routes.ts` health marks it, `register-route.ts:84-94` skips identification. `RouteInput.identity` is typed `undefined` for such routes. Test `create-http-server.test.ts:95-100` with a provider that rejects everything: `/me` 403, `/health` 200.                                                                                                                                                                                                                                                                                                                                                                                                     |
+| F-13 (minor)                       | Fixed                         | `common.ts` `FileTimeSchema = z.int()` (negative allowed, fractional rejected), used in `entries.ts` and `jobs.ts` question mtimes. `Entry` TSDoc updated. Test with a pre-1970 time and a fractional time in `wire.test.ts`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| F-14 (minor)                       | Fixed, small gap              | `adapters-node/src/server.ts` is the server-only entry (`./server` export). Rule `single-writer` at `rules.ts:151`, with violation cases for `apps/worker` and `job-runtime` in `rules.test.ts` and an allowed case for `apps/server`. Gap: the rule only matches direct imports of `server.ts`. `job-runtime` or `apps/worker` may still import `node:sqlite` directly, and a future re-export from the `.` entry would not be caught. Fix: also forbid `node:sqlite` (and the state-file adapters' folder) from `apps/worker`, `apps/plugin-host` and `packages/job-runtime` with `reachable: true`.                                                                                         |
+| F-15 (minor)                       | Fixed                         | `request-guard.ts:41-44` compares full origins when `publicUrl` is set, and only the host without it (reason documented). Test `create-http-server.test.ts:157`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| F-17 (minor)                       | Fixed                         | `biome.json:186` restricts `zod`, `react`, `react-dom` and `node:*` in `domain` and `application`. `biome.json:159` denies browser I/O globals in `ui-kit`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| F-18 (minor)                       | Partially fixed               | `domain/src/errors.ts` TSDoc now forbids OS paths and raw OS error text in `details` and documents `IO_ERROR` with `details.reason` for remote providers (which also settles F-23). There is no transport test and no filter, so a leak is caught only by review. Recheck in M1, when `LocalVfsProvider` starts producing OS errors: add the transport test from the original fix.                                                                                                                                                                                                                                                                                                             |
+| F-20 (minor, defect a)             | Fixed                         | `identity-provider.ts:20-26` states that ids are opaque and filesystem-safe, with the external name in `displayName`. `FakeIdentityProvider` validates with `parseUserId` and rejects repeated headers (`fake-identity-provider.ts`). Test `create-http-server.test.ts:102`.                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| F-22 (minor)                       | Fixed                         | `job-repository.ts:3-8`: `owner: { id } \| "all"`, required.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| F-24 (minor)                       | Mostly fixed                  | Environment isolation: `fork-process-launcher.test.ts:82-93` (asserts `PATH` and `HOME` absent). Scheme mismatch and identity-free health are tested (above). Not fixed: `InMemoryUserSettingsRepository.update` still merges without validating (`in-memory-settings-repositories.ts:18-22`), although the port promises `VALIDATION_ERROR` (`user-settings-repository.ts:7-8`).                                                                                                                                                                                                                                                                                                              |
+| F-27 (minor, defect e)             | Deferred to M5                | Unchanged (`plugins.ts` `PluginAction` has no platform action; `rpc.ts` has no host to core methods). Acceptable while the plugin contracts are drafts; must be settled when they are frozen.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| F-07, F-10, F-16, F-19, F-21, F-26 | Deferred                      | Unchanged, as stated. Each deferral is to the milestone that first uses the contract, so the cost of change does not grow before then. Not verified here where the deferrals are recorded (STATUS and the plan were out of scope).                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+
+### Change scenarios after the fixes
+
+**a. `ProxyHeaderIdentityProvider` and multiple users. Clean.** Touches: a new adapter in
+`adapters-node/src/identity/`, additive `identity.*` config keys in `contracts/src/config.ts`, and
+`apps/server/src/main.ts`. Identity is asynchronous and gets every header value (F-08, F-09), health
+needs no identity (F-12), and the id mapping is a port promise (F-20). Not a defect but new feature
+work: restart and plugin installation are global admin actions, and there is no authorization concept
+for them yet (backlog per brief 12).
+
+**b. SFTP `VfsProvider`. Clean.** Touches: a new `SftpVfsProvider` (new package or `adapters-node`),
+a provider factory in `adapters-node` used by `job-runtime`, an additive member of
+`WorkerRootProviderSchema` (`worker-protocol.ts:25-27`), an additive union in `RootConfigSchema`, and
+`main.ts`. `VfsProvider` and `RootRegistry` already have the M3 primitives and `dispose` (F-03), partial
+files are VfsPaths deleted through the provider (F-02), plugin tasks never see provider details
+(F-06), and remote failures use `IO_ERROR` with `details.reason` (`errors.ts`). Open for M3 only:
+F-07 (resume list size).
+
+**c. Electron with `IpcCoreClient`. Defect (unchanged), pending OQ-3.** Touches: a new
+`apps/desktop`, plus either an app-to-app import of `apps/server/src/core/bootstrap.ts` or a
+duplicate of validation, identity resolution, DTO mapping and response validation
+(`register-route.ts`, `mappers.ts`). F-11 is fixed, so `CoreClient` itself is transport-neutral. The
+defect disappears with OQ-3 option A.
+
+**d. SQLite replaced by PostgreSQL. Clean.** Touches: a new `adapters-postgres` package, an
+additive `database.url` key, and `main.ts`. F-14 now keeps workers away from `SqliteDatabase` through
+the `./server` entry.
+
+**e. Desktop-only plugin command. Achievable with additive changes, provided F-27 is settled in
+M5.** Touches: the manifest `when` clause, a `web-core` `Platform` port and when-clause keys (M5), an
+additive host and capabilities contract, and a desktop `Platform` adapter. Unchanged from the first
+review.
+
+**f. One shared plugin host. Almost clean. One small defect (N-01).** Touches: a new
+`SharedPluginHostPool` adapter and `main.ts`. Routing (`rpc.ts:29-32`), crash attribution
+(`exited.pluginIds`) and policy placement (the coordinator in application) are right. Disable and idle
+shutdown of one plugin can only call `PluginHostHandle.stop()`, which stops every plugin in a shared
+host. Alternatively they call the `deactivate` RPC, which leaves a per-plugin process running, against
+brief 8.4 "Disable: ... stop the host". Either way the coordinator must know the hosting strategy, so
+the swap would change application code. A listener passed to every `hostFor` call is also ambiguous
+for a shared host (which listener gets its `exited`). The per-process permission trade-off still has
+to be surfaced, as noted before.
+
+**g. Windows paths and permissions. Adapter-only, except the draft dedupe left over from F-05.**
+Touches: `LocalVfsProvider` and capability probing (M1), a Windows `ProcessLauncher` (job objects or
+`taskkill /T`, F-31), `WorkerPool.cleanupOrphans`, and `domain/src/job-factory.ts:78-88` (one-line
+fix, see F-05 above).
+
+**h. Live plugin installation added later. Defect (N-02, with N-01).** Intended touch: a
+`LivePluginPackageManager` adapter answering `now` (`plugin-package-manager.ts:5`, `:51`, `:54-57`),
+`main.ts`, nothing else. What goes wrong with the current ports:
+
+1. The effect is known only after the change has happened. `commit` and `stageRemove` act, then
+   return the effect. A live upgrade or removal swaps or deletes the code while the old host may be
+   running and plugin tasks of that plugin may be executing. Stopping them is the coordinator's and
+   job coordinator's job (brief 8.4 "Disable: cancel running tasks ..., stop the host"), and the use
+   case cannot do it beforehand because it does not know the answer yet.
+2. Stopping one plugin's host needs the per-plugin release from N-01.
+3. `PluginRegistry` (`plugin-registry.ts:10-13`) does not promise that `list()` reflects a `now`
+   change at once. A registry adapter that caches the startup state would make the fix span two
+   adapters, or need a reload call from the use case.
+4. The port claims that "use cases, contracts and the UI already handle both answers"
+   (`plugin-package-manager.ts:21-24`), but the use cases do not exist yet. The `now` path will be
+   dead code in v1 unless M5 tests it with a fake live adapter.
+
+Contracts and UI are ready: `PluginChangeResponseSchema.effective` (`plugin-dto.ts:56-59`), `pending`
+optional, notices shown only when changes are pending. With N-01 and N-02 fixed in the drafts, h
+becomes adapter-only.
+
+**i. Desktop shell restarting the application its own way. Clean at port level. Composition is
+blocked by F-01, as in c.** Touches: a desktop implementation of `ApplicationLifecycle`
+(`application-lifecycle.ts:6-18`), for example relaunching the core utility process, and the desktop
+composition root. The restart policy is pure application logic (`restart.ts`), exit code 75 is
+confined to `ProcessExitLifecycle` (`process-exit-lifecycle.ts:7`), and the client reload relies on
+`startId`, not on HTTP. The core bootstrap (and the future restart coordinator wiring) sits in
+`apps/server`, which a desktop app cannot import (F-01, OQ-3). `startId` is a `readonly` property,
+fine as long as a desktop in-process restart builds a new lifecycle object; document that it never
+changes within one instance. M5 must add restart and event subscription to `CoreClient` in a
+transport-neutral way (the overlay and the reconnection are not HTTP concepts).
+
+| Scenario | First review              | Recheck                                          |
+| -------- | ------------------------- | ------------------------------------------------ |
+| a        | Almost clean (F-12, F-20) | Clean                                            |
+| b        | Defect (F-02, F-03, F-06) | Clean                                            |
+| c        | Defect (F-01, F-11)       | Defect (F-01 only, escalated as OQ-3)            |
+| d        | Clean                     | Clean                                            |
+| e        | Additive, F-27            | Unchanged (F-27 deferred to M5)                  |
+| f        | Defect (F-04)             | Almost clean: N-01                               |
+| g        | Defect (F-05)             | Adapter-only except draft dedupe (F-05 gap)      |
+| h        | (new)                     | Defect: N-02 (and N-01)                          |
+| i        | (new)                     | Clean at port level; composition blocked by F-01 |
+
+### Plugin lifecycle and restart consistency
+
+Consistent:
+
+- Brief 8.4 and the application model agree. `restart.ts:9-63` covers `now` (straight to
+  `restarting`), `afterJobs` (scheduled, or immediate when nothing runs), escalation from scheduled to
+  now, cancel only while scheduled, `CONFLICT` once restarting, and `holdsNewJobs` in every non-idle
+  state. Property test: "never leaves restarting" (`restart.test.ts:60`).
+- The domain allows `running`, `waitingInput` and `cancelling` to become `interrupted`
+  (`job-state-machine.ts:14-16`), so "Restart now" maps onto existing transitions. `interrupted`
+  becomes `queued` again on resume, with the attempt incremented.
+- Brief 9 and the contracts agree: `GET`, `POST` and `DELETE /system/restart` (`routes.ts:220-229`;
+  `POST` and `DELETE` are mutating, so CSRF applies), `RestartStateSchema` with `pendingChanges`,
+  `runningJobs` and `startId` (`system.ts:13-20`), `holdReason: "restart"` on queued jobs with no new
+  domain status (`jobs.ts:69-70`, decisions log), the WS `system.restart { state }` event (`ws.ts:21`)
+  matching the application `CoreEvent` (`events.ts:28`), and `ListPluginsResponseSchema.restartRequired`
+  with `PluginPendingChangeSchema` (install or upgrade carry a version, remove does not), which mirrors
+  `PluginPendingChange` (`plugins.ts:8-12`) and the brief 11.11 labels.
+- `ApplicationLifecycle` matches brief 6.1 (`restart(): Promise<void>; startId`). `ProcessExitLifecycle`
+  runs the shutdown hook, exits once with 75 even if shutdown fails, and is tested
+  (`adapters.test.ts:104-119`). `docker-compose.example.yml` and `README.md:16-18` carry
+  `restart: unless-stopped` with the reason. The Dockerfile runs `node` as PID 1, so exit 75 ends the
+  container and the policy restarts it.
+- `PluginPackageManager` matches the staging steps of brief 8.4: stage with validation, SDK range,
+  built-in id rejection and permissions, then commit, remove with `deleteData`, cancel, and
+  `applyPending` at startup that never stops the server. `PluginDescriptor.pendingError` and
+  `PluginSchema.pendingError` carry failures of the last start.
+
+Gaps (all in M5 drafts, cheap now): N-02 (effect known too late for live changes), N-03 (no
+confirmation step in the HTTP API), N-04 (interrupted plugin tasks across upgrade or removal), N-08
+(the restart state contract is looser than the model), N-11 (what counts as a running job).
+`ProcessExitLifecycle` is not yet wired in `apps/server/src/main.ts`. That is expected until the
+restart routes get handlers, but `startId` already needs a source when they do.
+
+### UI test selector rules
+
+Enforced as claimed:
+
+- `eslint.config.mjs:54-64`: for every file under `e2e/`, `playwright/no-raw-locators`,
+  `no-nth-methods` (also `first` and `last`) and `no-restricted-locators` (`getByText`, `getByTitle`,
+  `getByPlaceholder`, `getByAltText`). `:65-78`: specs may not call `getBy*`, `locator`,
+  `frameLocator` or `$`-style selectors. Probed with `eslint --stdin`: `page.getByText`,
+  `page.locator(".root-list > li").nth(1)`, `css=` and `xpath=` locators and `getByTestId` in a spec are
+  all reported. ESLint runs in `pnpm check` (`package.json` `lint`).
+- Page objects `e2e/pages/fdash-app.ts` and `roots-overview.ts` use only `getByRole` with accessible
+  names. `e2e/roots.spec.ts` uses only page objects. `RootList` got `role="status"` for the empty state
+  instead of a `data-testid` (rule 6 applied). `ui-kit.test.tsx` queries only by role.
+- `tooling/architecture/src/testids.test.ts` fails when a value used in code is not documented as
+  `in use`, when an `in use` value is missing in code, or when a name is not kebab-case.
+  `docs/testing.md` lists the page objects and the registry (all values `planned`, none in use).
+
+Gaps: N-05 (component test lint bypasses, Playwright `hasText`), N-06 (dynamic `data-testid` values
+invisible to the registry check), N-07 (English not pinned in the test configuration).
+
+### New findings
+
+**N-01 (minor, defect f and h). `PluginHostPool` cannot release one plugin.**
+Location: `packages/application/src/ports/plugin-host-pool.ts:35-47,62-70`.
+What: the only stop operations are `PluginHostHandle.stop()` (the whole host) and `stopAll()`.
+Disable, idle shutdown and live upgrade of one plugin either stop every plugin in a shared host or
+leave a per-plugin process running. A listener per `hostFor` call is ambiguous for a shared host.
+Fix: add `release(pluginId): Promise<void>`. A per-plugin adapter stops the process; a shared adapter
+calls `deactivate` and exits when no plugin is left. Move the listener to the pool (one
+`PluginHostEvent` stream with `pluginIds`). Document the call in the coordinator's disable and idle
+paths.
+
+**N-02 (minor, defect h). Live plugin changes cannot be quiesced first.**
+Location: `packages/application/src/ports/plugin-package-manager.ts:5,51,54-57`,
+`plugin-registry.ts:10-13`.
+What: the effect (`now` or `afterRestart`) is reported only after the change has been made, so a use
+case cannot cancel the plugin's tasks or release its host before a live adapter swaps or deletes the
+code. `PluginRegistry` makes no freshness promise.
+Fix: expose the effect up front (`readonly effect: PluginChangeEffect` on the port, or return it from
+`stageInstall` and from a `prepareRemove`). Document the use case sequence for `now`: quiesce through
+the coordinator (cancel tasks, `release`), commit, emit `plugins.changed`. State that
+`PluginRegistry.list()` reflects committed `now` changes immediately. In M5, test the use cases with a
+fake live package manager, so the `now` branch is not dead code.
+
+**N-03 (minor). Install confirmation has no HTTP shape.**
+Location: brief 9 (`POST /plugins` multipart), `packages/contracts/src/plugins/plugin-dto.ts:56-59`,
+port `stageInstall` and `commit(token)`.
+What: the port and brief 8.4 have two steps (stage, show permissions, confirm), but the API has one
+call, and `PluginChangeResponseSchema` has no "awaiting confirmation" answer with the token and
+requested permissions. Staged tokens have no expiry or cleanup rule.
+Fix (brief change, owner approval): `POST /plugins` answers `{ token, pluginId, version, permissions }`;
+`POST /plugins/staged/:token` confirms and `DELETE` discards. Staged packages expire like plans (an
+expired token answers `PLAN_EXPIRED`, or a new code).
+
+**N-04 (minor). Interrupted plugin tasks across a plugin upgrade or removal.**
+Location: brief 8.4 ("Restart now": jobs become interrupted and resumable),
+`domain/src/job.ts` `JobTask`, `worker-protocol.ts:55-60`.
+What: a plugin task interrupted by "Restart now" is promised to be resumable, but the same restart may
+remove the plugin or replace its version. `JobTask` has no plugin version, so a resume would silently
+run new code on old input, or fail in an undefined way.
+Fix: add `pluginVersion` to `JobTask` and to the worker `pluginTask` payload. At startup, after
+`applyPending`, mark interrupted tasks of removed or upgraded plugins as not resumable (resume answers
+a typed error; discard still works), or restart them from scratch on the new version. Record the
+rule in brief 8.4 (owner).
+
+**N-05 (minor). Component test lint can be bypassed.**
+Location: `eslint.config.mjs:79-91` (and `:54-64` for `hasText`).
+What: the `no-restricted-syntax` selector matches only member calls. Probed with `eslint --stdin`
+on `packages/ui-kit/src/ui-kit.test.tsx`: `const { getByText, container } = render(...)` followed by
+`getByText(...)`, `container.firstElementChild?.children[0]` and `.parentElement` are not reported.
+In page objects, `getByRole("list").filter({ hasText: "media" })` passes, although it selects by
+visible text that is not an accessible name.
+Fix: add `CallExpression[callee.name=/^(get|getAll|query|queryAll|find|findAll)By(Text|Title|PlaceholderText|AltText|DisplayValue)$/]`
+and `MemberExpression[property.name=/^(children|childNodes|firstChild|firstElementChild|lastChild|lastElementChild|parentElement|parentNode|nextSibling|nextElementSibling|previousSibling|previousElementSibling)$/]`
+for `**/*.test.tsx`, and `Property[key.name=/^(hasText|hasNotText)$/]` for `e2e/**`. Add these
+cases to an ESLint rule test, so the enforcement itself is tested like the dependency rules are.
+
+**N-06 (minor). The `data-testid` registry check misses dynamic values.**
+Location: `tooling/architecture/src/testids.test.ts:13`.
+What: the scan matches only string literals (`data-testid="x"`, `data-testid={"x"}`,
+`getByTestId("x")`). ``data-testid={`file-panel-${side}`}``, a variable, or an object spread
+`{ "data-testid": id }` is invisible, so `file-panel-left` and `file-panel-right` (M2) could be used
+undocumented, or documented as `in use` while the check reports them missing.
+Fix: forbid non-literal `data-testid` values with a lint rule
+(`JSXAttribute[name.name="data-testid"] > JSXExpressionContainer > :not(Literal)` and the property
+form), so every value is a literal the test can see. Choose the panel id with a conditional between
+two literals.
+
+**N-07 (nit). English is not pinned in tests.**
+Location: `playwright.config.ts` (no `locale`), no i18n setup for Vitest component tests.
+Fix: `use: { locale: "en-US" }` in Playwright, and initialise i18next with `lng: "en"` in the test
+setup once i18n exists. v1 ships English only, so there is no impact today.
+
+**N-08 (nit). `RestartStateSchema` is looser than the model.**
+Location: `packages/contracts/src/system.ts:13-20`.
+What: `{ status: "idle", mode: "afterJobs" }` and `{ status: "scheduled", mode: "now" }` validate.
+The application `RestartState` forbids both.
+Fix: a discriminated union on `status` (`idle`; `scheduled` with `mode: "afterJobs"` and
+`requestedAt`; `restarting` with `mode` and `requestedAt`), plus the common fields.
+
+**N-09 (nit). `pluginTask` jobs strip `roots` instead of rejecting it.**
+Location: `worker-protocol.ts:55-60`, test `wire.test.ts:161-172`.
+What: a supervisor bug that sends the unparsed object would still leak root locations over IPC.
+Validation fails quietly instead of loudly (principle 10).
+Fix: `z.strictObject` for the `pluginTask` variant, with a test that `roots` is rejected.
+
+**N-10 (nit). `WorkerPool` does not state the partial deletion rule.**
+Location: `packages/application/src/ports/worker-pool.ts:30,76`.
+Fix: "deletes an announced partial only when `isPartialFileFor(path, job.id)` holds and its parent
+is the parent of the step's target; anything else is `protocolError`". This is the part of the
+F-02 fix that is still open. Check it in the M3 review against the real adapter.
+
+**N-11 (nit). "Running jobs" is undefined for a scheduled restart.**
+Location: `packages/application/src/restart.ts:33,60`.
+What: brief 5.4 treats `running`, `cancelling` and `waitingInput` as active. A job waiting for a
+conflict answer keeps an "after jobs finish" restart waiting indefinitely, which the UI should
+explain.
+Fix: define the count in the TSDoc (the three active statuses). In M5, show the waiting reason in the
+jobs drawer.
+
+## Fixes after the recheck (implementer)
+
+| Item                | Fix                                                                                                                                                                                    |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| F-05 leftover       | Draft dedupe uses `pathKey` with each root's case sensitivity (`job-factory.ts`), test for `mac:/Foo` and `mac:/foo`                                                                   |
+| F-14 leftover       | New dependency-cruiser rule `single-writer-sqlite`: only `adapters-node` and `apps/server` may import `node:sqlite`; violation and positive tests                                      |
+| F-18                | `toApiError` drops `os*` keys and redacts configured OS root paths in messages and details (longest first); transport tests                                                            |
+| F-24                | `UserSettingsRepository` promise aligned: patches are validated at the boundary, stored files when read                                                                                |
+| F-02 leftover, N-10 | `WorkerPool` TSDoc states the deletion rule (`isPartialFileFor` plus the step target's directory, otherwise `protocolError`)                                                           |
+| N-01                | `PluginHostPool` thinks in plugins: `onEvent`, `activate`, `call`, `release(pluginId)`, `stopAll`; `PluginHostHandle` removed; brief 6.1 and ADR-0011 updated                          |
+| N-02                | `PluginPackageManager.changeEffect` is known before any change; the port documents the use-case order (release the host before a live swap); `commit` and `stageRemove` return nothing |
+| N-03, N-04          | Need a brief change: open questions OQ-4 and OQ-5                                                                                                                                      |
+| N-05                | Lint: text queries also when destructured, DOM walking (`container`, `children`, `parentElement`, ...) in component tests, `hasText` in page objects and specs, `filter` in specs      |
+| N-06                | Lint: `data-testid` values and `getByTestId` arguments must be string literals                                                                                                         |
+| N-07                | Playwright `locale: "en-US"`                                                                                                                                                           |
+| N-08                | `RestartStateSchema` is a discriminated union matching the application model, with negative tests                                                                                      |
+| N-09                | `pluginTask` worker job is strict; a stray `roots` field is rejected (test)                                                                                                            |
+| N-11                | "Running jobs" defined for the restart model: jobs with a worker process (`running`, `cancelling`, `waitingInput`)                                                                     |
+| OQ-3                | Extended with the desktop restart path and the current handler count                                                                                                                   |
+
+Scenario verdicts after these fixes: f (shared plugin host) and h (live plugin installation) are now
+adapter-only at the port level; c and i still depend on OQ-3; the rest are unchanged.

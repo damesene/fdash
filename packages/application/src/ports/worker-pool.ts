@@ -73,7 +73,9 @@ export interface WorkerHandle {
  *   (`exited` with `protocolError`).
  * - Heartbeat timeout and cancel grace period are enforced here, with values from configuration.
  * - `listener` receives events in order and `exited` exactly once, last.
- * - Temporary files announced by `stepStarted` are removed when the worker is killed.
+ * - Temporary files announced by `stepStarted` are removed when the worker is killed, through the
+ *   root's `VfsProvider`, and only when `isPartialFileFor(path, jobId)` holds and the file lies in the
+ *   directory of the step's target. Any other announced path is a protocol error (`protocolError`).
  */
 export interface WorkerPool {
   start(

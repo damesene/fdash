@@ -6,6 +6,7 @@ import { unwrap } from "./result.ts";
 import { VfsPath } from "./vfs-path.ts";
 
 const owner = "owner" as UserId;
+const sensitive = () => true;
 const p = (text: string): VfsPath => unwrap(VfsPath.parseWire(text));
 const plan = createPlan({
   id: "p1" as PlanId,
@@ -23,7 +24,14 @@ describe("job factories", () => {
   });
 
   it("rejects an empty draft", () => {
-    const result = createDraftJob({ id: "j" as JobId, ownerId: owner, mode: "copy", sources: [], now: 1 });
+    const result = createDraftJob({
+      id: "j" as JobId,
+      ownerId: owner,
+      mode: "copy",
+      sources: [],
+      now: 1,
+      isCaseSensitive: sensitive,
+    });
     expect(result.ok ? undefined : result.error.code).toBe("VALIDATION_ERROR");
   });
 
@@ -35,26 +43,58 @@ describe("job factories", () => {
         mode: "copy",
         sources: [p("media:/a"), p("media:/a")],
         now: 1,
+        isCaseSensitive: sensitive,
       }),
     );
     expect(draft.draft?.sources).toHaveLength(1);
-    const more = unwrap(addToDraft(draft, [p("media:/a"), p("media:/b")]));
+    const more = unwrap(addToDraft(draft, [p("media:/a"), p("media:/b")], sensitive));
     expect(more.draft?.sources.map(String)).toEqual(["media:/a", "media:/b"]);
+  });
+
+  it("treats paths differing only in case as one item on case-onlyMediaIsCaseSensitive roots", () => {
+    const onlyMediaIsCaseSensitive = (rootId: string) => rootId === "media";
+    const draft = unwrap(
+      createDraftJob({
+        id: "j" as JobId,
+        ownerId: owner,
+        mode: "cut",
+        sources: [p("mac:/Foo"), p("mac:/foo"), p("media:/Foo"), p("media:/foo")],
+        now: 1,
+        isCaseSensitive: onlyMediaIsCaseSensitive,
+      }),
+    );
+    expect(draft.draft?.sources.map(String)).toEqual(["mac:/Foo", "media:/Foo", "media:/foo"]);
+    const more = unwrap(addToDraft(draft, [p("mac:/FOO")], onlyMediaIsCaseSensitive));
+    expect(more.draft?.sources).toHaveLength(3);
   });
 
   it("only a draft accepts more items", () => {
     const job = createPlanJob({ id: "j1" as JobId, ownerId: owner, plan, now: 10 });
-    expect(addToDraft(job, [p("media:/x")]).ok).toBe(false);
+    expect(addToDraft(job, [p("media:/x")], sensitive).ok).toBe(false);
   });
 
   it("a cut draft becomes the queued job; a copy draft cannot be consumed", () => {
     const cut = unwrap(
-      createDraftJob({ id: "j" as JobId, ownerId: owner, mode: "cut", sources: [p("media:/a")], now: 1 }),
+      createDraftJob({
+        id: "j" as JobId,
+        ownerId: owner,
+        mode: "cut",
+        sources: [p("media:/a")],
+        now: 1,
+        isCaseSensitive: sensitive,
+      }),
     );
     const queued = unwrap(consumeCutDraft(cut, plan, 2));
     expect(queued).toMatchObject({ id: "j", status: "queued", plan });
     const copy = unwrap(
-      createDraftJob({ id: "k" as JobId, ownerId: owner, mode: "copy", sources: [p("media:/a")], now: 1 }),
+      createDraftJob({
+        id: "k" as JobId,
+        ownerId: owner,
+        mode: "copy",
+        sources: [p("media:/a")],
+        now: 1,
+        isCaseSensitive: sensitive,
+      }),
     );
     expect(consumeCutDraft(copy, plan, 2).ok).toBe(false);
   });

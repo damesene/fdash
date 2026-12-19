@@ -30,6 +30,7 @@ export function holdsNewJobs(state: RestartState): boolean {
 export function requestRestart(
   state: RestartState,
   mode: RestartMode,
+  /** `runningJobs`: jobs with a worker process (see {@link onRunningJobsChanged}). */
   context: { readonly now: number; readonly runningJobs: number },
 ): Result<RestartState, DomainError> {
   if (state.status === "restarting") {
@@ -56,7 +57,11 @@ export function cancelRestart(state: RestartState): Result<RestartState, DomainE
   }
 }
 
-/** Called whenever the number of running jobs changes: a scheduled restart starts at zero. */
+/**
+ * Called whenever the number of running jobs changes: a scheduled restart starts at zero. "Running"
+ * means a worker process exists: status `running`, `cancelling` or `waitingInput` (a job waiting
+ * for an answer keeps a scheduled restart waiting until it is answered or cancelled).
+ */
 export function onRunningJobsChanged(state: RestartState, runningJobs: number): RestartState {
   return state.status === "scheduled" && runningJobs === 0
     ? { status: "restarting", mode: "afterJobs", requestedAt: state.requestedAt }

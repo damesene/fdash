@@ -42,7 +42,7 @@ describe("HTTP transport", () => {
       logger,
     });
     app = await createHttpServer(core, { publicUrl, version: "1.2.3" });
-    registerRoute(app, { core, publicUrl }, mutatingContract, ({ body, identity }) =>
+    registerRoute(app, { core, publicUrl, osPaths: [] }, mutatingContract, ({ body, identity }) =>
       ok({ value: body.value, user: identity.id }),
     );
     await app.ready();

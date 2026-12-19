@@ -13,6 +13,8 @@ export interface HttpServerOptions {
   /** Used for the Origin check; `null` falls back to the request's Host header. */
   readonly publicUrl: string | null;
   readonly version: string;
+  /** OS locations of the configured roots; redacted from error responses as a safety net. */
+  readonly osPaths?: readonly string[];
   /** Built web app to serve (with SPA fallback); omitted in development and tests. */
   readonly staticDir?: string;
 }
@@ -23,7 +25,7 @@ export interface HttpServerOptions {
  */
 export async function createHttpServer(core: Core, options: HttpServerOptions): Promise<FastifyInstance> {
   const app = Fastify({ logger: false, trustProxy: false, bodyLimit: 1024 * 1024 });
-  const context: HttpContext = { core, publicUrl: options.publicUrl };
+  const context: HttpContext = { core, publicUrl: options.publicUrl, osPaths: options.osPaths ?? [] };
 
   app.setErrorHandler((error, _request, reply) => {
     const status =

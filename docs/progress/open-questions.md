@@ -50,7 +50,43 @@ recommendation with confidence, the default used if unanswered, and how hard it 
     exposure concerns), `IpcCoreClient` from brief 14 would not be used.
   - C. Move it into `adapters-node`. Pros: no new package. Cons: mixes transport logic into the Node
     adapters; the dependency rules get muddier.
-- **Recommendation:** A, confidence medium-high. Best done before M1 adds the read routes.
+- **Also affected:** the desktop restart path (`ApplicationLifecycle` wiring) and the restart and
+  `holdReason` mapping would stay in the HTTP transport under B.
+- **Recommendation:** A, confidence medium-high. Best done before M1 adds handlers.
 - **Default without an answer:** B (current structure) stays; work on other items continues.
-- **Cost of change later:** grows with the number of routes: low now (3 routes), around a day of
-  mechanical moves after M3.
+- **Cost of change later:** grows with the number of route handlers: low now (3 handlers, while
+  `routes.ts` already declares the M1 to M3 and restart contracts), around a day of mechanical moves
+  after M3.
+
+## OQ-4: Install confirmation in the plugin API (recheck finding N-03)
+
+- **What and why:** brief 8.4 and `PluginPackageManager` install in two steps (stage and show the
+  requested permissions, then the owner confirms), but brief 9 lists a single `POST /plugins`.
+  Changing the API table changes the brief.
+- **Options:**
+  - A. `POST /plugins` (upload) answers `{ token, pluginId, version, permissions }`; a second call
+    `POST /plugins/staged/:token/confirm` commits it to the pending area. Pros: matches the port and
+    the permission dialog; the server never keeps an unconfirmed package beyond a short expiry.
+    Cons: two calls.
+  - B. Single `POST /plugins` with the confirmed permissions in the request (the client reads the
+    manifest locally first). Pros: one call. Cons: the client must unpack the archive; the server
+    still has to verify the permissions match.
+- **Recommendation:** A, confidence high.
+- **Default without an answer:** A is drafted in contracts in M5; nothing before M5 depends on it.
+- **Cost of change later:** low until M5.
+
+## OQ-5: Interrupted plugin tasks across a plugin upgrade or removal (recheck finding N-04)
+
+- **What and why:** "Restart now" marks running jobs `interrupted` and resumable, but the same
+  restart may upgrade or remove the plugin whose task was interrupted. Brief 8.4 does not say what
+  happens to those tasks.
+- **Options:**
+  - A. Store `pluginVersion` on plugin task jobs; at startup a task whose plugin was removed becomes
+    `failed` ("plugin removed"), and one whose plugin version changed stays `interrupted` but resumes
+    only from the start (plugin tasks have no step checkpoints). Pros: never runs old state with new
+    code. Cons: a long task restarts.
+  - B. Resume regardless of version. Pros: simple. Cons: new code with state from the old version.
+- **Recommendation:** A, confidence high.
+- **Default without an answer:** A, implemented with plugin tasks in M5 (`pluginVersion` is added to
+  the job model then).
+- **Cost of change later:** low until M5.

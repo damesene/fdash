@@ -15,7 +15,6 @@ export type {
   PluginHostCall,
   PluginHostEvent,
   PluginHostExitReason,
-  PluginHostHandle,
   PluginHostPool,
 } from "./plugin-host-pool.ts";
 export type { PluginKvStore } from "./plugin-kv-store.ts";

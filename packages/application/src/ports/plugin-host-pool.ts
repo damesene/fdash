@@ -17,7 +17,7 @@ export interface PluginHostCall {
   readonly timeoutMs: number;
 }
 
-/** Events of one host, already validated by the adapter. */
+/** Events of the pool, already validated by the adapter. */
 export type PluginHostEvent =
   | {
       readonly type: "log";
@@ -26,44 +26,42 @@ export type PluginHostEvent =
       readonly message: string;
     }
   /**
-   * Always the last event of a host. `pluginIds` lists every plugin the host served, so a shared host
-   * reports one crash for all of them.
+   * A host process ended. `pluginIds` lists every plugin it served at that moment, so a shared host
+   * reports one crash for all of them. Emitted exactly once per host process.
    */
   | { readonly type: "exited"; readonly pluginIds: readonly string[]; readonly reason: PluginHostExitReason };
 
-/** Control of one running host. */
-export interface PluginHostHandle {
-  /** Plugins this host serves (one for a per-plugin host, several for a shared host). */
-  readonly pluginIds: readonly string[];
-
-  /**
-   * Calls a method. Fails with `PLUGIN_ERROR` on timeout, crash or an invalid response; never throws.
-   * The result is the raw JSON-RPC result; the caller validates it against the method's contract.
-   */
-  call(request: PluginHostCall): Promise<Result<unknown, DomainError>>;
-
-  /** Asks the host to deactivate its plugins and exit; kills it after the grace period. */
-  stop(): Promise<void>;
-}
-
 /**
- * Starts, calls and stops plugin host processes. Process mechanics only: when to activate, idle
- * shutdown, crash counting, backoff and auto-disable belong to the application's plugin coordinator
- * (ADR-0011, mirroring `JobCoordinator` and `WorkerPool` in ADR-0007).
+ * Starts, calls and releases plugin hosts. Process mechanics only: when to activate, idle shutdown,
+ * crash counting, backoff and auto-disable belong to the application's plugin coordinator (ADR-0011,
+ * mirroring `JobCoordinator` and `WorkerPool` in ADR-0007).
  *
- * Whether a host serves one plugin or several is this adapter's decision: `hostFor` returns the
- * handle serving `pluginId`, starting a host when needed. Draft for M5.
+ * The coordinator thinks in plugins, never in processes: whether one host serves one plugin or
+ * several is this adapter's decision, invisible to the coordinator. Draft for M5.
  *
  * Promises:
- * - Hosts run with the Node permission model and the plugin's granted permissions only.
+ * - Hosts run with the Node permission model and the granted permissions of their plugins only.
  * - Every message from a host is validated; an invalid one kills the host (`protocolError`).
- * - `listener` receives `exited` exactly once per host, last.
+ * - Calls never throw; timeout, crash or an invalid response fail with `PLUGIN_ERROR`.
  */
 export interface PluginHostPool {
-  hostFor(
-    pluginId: string,
-    listener: (event: PluginHostEvent) => void,
-  ): Promise<Result<PluginHostHandle, DomainError>>;
+  /** Receives events of every host. Set once by the coordinator. */
+  onEvent(listener: (event: PluginHostEvent) => void): void;
+
+  /**
+   * Makes sure `pluginId` is loaded in a host (starting one or loading it into a shared host) and
+   * calls `activate`. Idempotent for an active plugin.
+   */
+  activate(pluginId: string): Promise<Result<void, DomainError>>;
+
+  /** Calls a method of an active plugin. Returns the raw JSON-RPC result for the caller to validate. */
+  call(request: PluginHostCall): Promise<Result<unknown, DomainError>>;
+
+  /**
+   * Deactivates one plugin (disable, idle shutdown, before a live package change). A host that serves
+   * no plugin any more is stopped; other plugins of a shared host keep running.
+   */
+  release(pluginId: string): Promise<void>;
 
   /** Stops every host. Called once at shutdown. */
   stopAll(): Promise<void>;

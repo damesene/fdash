@@ -11,12 +11,14 @@ framework, as long as the UI stays a web UI. Owner decision of 2026-12-19 (brief
       the tab strip, the "+ New tab" page).
 2. Forbidden: CSS classes, DOM structure (nesting, child order, `nth`), XPath, internal component
    names, and visible text that is not the element's accessible name (`getByText`, `getByTitle`,
-   `getByPlaceholder`, `getByAltText`, `querySelector`). ESLint enforces this (`eslint.config.mjs`:
+   `getByPlaceholder`, `getByAltText`, `hasText` filters, `querySelector`, walking the DOM with
+   `children` or `parentElement`). ESLint enforces this (`eslint.config.mjs`:
    `eslint-plugin-playwright` rules plus `no-restricted-syntax`).
 3. `data-testid` values are part of the UI contract: kebab-case names by meaning, not appearance
    (`file-panel-left`, not `blue-box`). Every value is listed below. Changing or removing one requires
    updating this file in the same commit; `tooling/architecture/src/testids.test.ts` fails when code
-   and this list disagree.
+   and this list disagree. Values are string literals, never built at runtime (lint-enforced), so
+   the check sees all of them.
 4. Tests run with the UI language fixed to English, so accessible names do not depend on
    translations. v1 ships English only; if more locales are added, tests for them check only that
    translations exist, not behaviour.

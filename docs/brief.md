@@ -281,7 +281,7 @@ interface EventPublisher { publish(e: CoreEvent): void; }
 interface FileWatcher { watch(dir: VfsPath): Unsubscribe; }
 interface PluginRegistry { /* installed plugins, manifests, enabled state */ }
 interface PluginGateway { invokeCommand(...): Promise<Result<PluginAction, DomainError>>; computeColumn(...): Promise<...>; } // implemented by the application's plugin coordinator
-interface PluginHostPool { hostFor(pluginId, listener): Promise<Result<PluginHostHandle, DomainError>>; stopAll(): Promise<void>; } // process mechanics only (ADR-0011)
+interface PluginHostPool { onEvent(listener); activate(pluginId): Promise<Result<void, DomainError>>; call(request): Promise<Result<unknown, DomainError>>; release(pluginId): Promise<void>; stopAll(): Promise<void>; } // process mechanics only, thinks in plugins (ADR-0011)
 interface PluginPackageManager { stageInstall(pkg); stageRemove(id); cancelPending(id); listPending(); applyPending(); } // results say "afterRestart" or "now" (8.4)
 interface ApplicationLifecycle { restart(): Promise<void>; startId: string; } // Node: exit code 75; desktop shell: its own way
 interface InstanceConfig { /* read-only values from fdash.yaml */ }

@@ -156,6 +156,17 @@ export function buildForbiddenRules(): IForbiddenRuleType[] {
       to: { path: "^packages/adapters-node/src/server\\.ts$" },
     },
     {
+      name: "single-writer-sqlite",
+      comment:
+        "Only adapters-node (used by the server) opens SQLite; workers and plugin code never do (brief principle 5)",
+      severity: "error",
+      from: {
+        path: "^(packages|apps|plugins|templates)/",
+        pathNot: ["^packages/adapters-node/", "^apps/server/"],
+      },
+      to: { dependencyTypes: ["core"], path: "^(node:)?sqlite$" },
+    },
+    {
       name: "no-deep-imports",
       comment: "Cross-package imports go through the package entry points only",
       severity: "error",

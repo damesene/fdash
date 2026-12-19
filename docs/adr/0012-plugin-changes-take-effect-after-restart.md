@@ -14,8 +14,9 @@ these changes take effect only after a controlled restart; enabling and disablin
 - **Staging**: `PluginPackageManager.stageInstall` unpacks and validates a package and returns the
   requested permissions; after the owner confirms, `commit` moves it to the pending area
   (`/config/plugins/.pending/`). `stageRemove` marks a plugin for removal; `cancelPending` discards a
-  pending change. Each answer says whether the change takes effect `afterRestart` (v1) or `now` (a
-  future live adapter).
+  pending change. The adapter's `changeEffect` (known before any change) says whether changes take
+  effect `afterRestart` (v1) or `now` (a future live adapter); the port documents the use-case order
+  for both, including releasing the plugin's host before a live swap.
 - **Apply at startup**: `applyPending` runs before plugins load, in the order remove, upgrade,
   install. A failing change is shown on the plugin (`pendingError`) and never stops the server.
 - **Restart state model** (`packages/application/src/restart.ts`, pure, property-tested):

@@ -165,11 +165,12 @@ describe("worker IPC protocol", () => {
       job: { id: "job-2", kind: "pluginTask", attempt: 1, task: { pluginId: "p", taskName: "t", input: {} } },
       heartbeatIntervalMs: 2000,
     };
-    const parsed = SupervisorToWorkerSchema.parse({
+    expect(SupervisorToWorkerSchema.safeParse(task).success).toBe(true);
+    const withRoots = SupervisorToWorkerSchema.safeParse({
       ...task,
       job: { ...task.job, roots: [{ id: "media", provider: { type: "local", osPath: "/data" } }] },
     });
-    expect(parsed.type === "start" && "roots" in parsed.job).toBe(false);
+    expect(withRoots.success).toBe(false);
   });
 
   it("announces temporary files as VfsPaths, never as OS paths", () => {
@@ -230,6 +231,15 @@ describe("restart and plugin lifecycle", () => {
       state,
     });
     expect(RestartRequestSchema.safeParse({ mode: "later" }).success).toBe(false);
+    const common = { pendingChanges: false, runningJobs: 0, startId: "s1" };
+    expect(RestartStateSchema.safeParse({ status: "idle", ...common }).success).toBe(true);
+    expect(RestartStateSchema.safeParse({ status: "idle", mode: "now", ...common }).success).toBe(false);
+    expect(
+      RestartStateSchema.safeParse({ status: "scheduled", mode: "now", requestedAt: 1, ...common }).success,
+    ).toBe(false);
+    expect(RestartStateSchema.safeParse({ status: "restarting", mode: "now", ...common }).success).toBe(
+      false,
+    );
     expect(routes.requestRestart.mutating && routes.cancelRestart.mutating).toBe(true);
   });
 

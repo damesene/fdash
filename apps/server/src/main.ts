@@ -26,6 +26,7 @@ const core = createCore({
 const app = await createHttpServer(core, {
   publicUrl: config.server.publicUrl,
   version: env.FDASH_VERSION ?? "dev",
+  osPaths: config.roots.map((root) => root.path),
   ...(env.FDASH_WEB_DIR === undefined ? {} : { staticDir: resolve(env.FDASH_WEB_DIR) }),
 });
 

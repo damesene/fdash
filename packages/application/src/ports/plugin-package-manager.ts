@@ -21,8 +21,14 @@ export interface PendingPluginChange {
  * Installs, upgrades and removes plugin packages. Draft for M5.
  *
  * v1 stages every change in a pending area and applies it at the next start (`applyPending`). An
- * adapter that installs live can answer `now` instead: use cases, contracts and the UI already
- * handle both answers, so live installation needs no change outside adapters.
+ * adapter that installs live has `changeEffect: "now"` instead: use cases, contracts and the UI
+ * handle both, so live installation needs no change outside adapters.
+ *
+ * Use-case order, fixed for both effects: (1) `stageInstall`; (2) the owner confirms the
+ * permissions; (3) when `changeEffect` is `now`, cancel the plugin's running tasks and
+ * `PluginHostPool.release` it (upgrade, removal); (4) `commit` or `stageRemove`; (5) publish
+ * `plugins.changed`. `PluginRegistry` reflects the result of step 4 immediately: a pending change for
+ * `afterRestart`, the new state for `now`.
  *
  * Promises:
  * - `stageInstall` unpacks to a temporary location, validates the manifest and the SDK range,
@@ -34,6 +40,9 @@ export interface PendingPluginChange {
  * unknown plugin, `IO_ERROR` for storage failures.
  */
 export interface PluginPackageManager {
+  /** When changes made through this adapter take effect. Known before any change is made. */
+  readonly changeEffect: PluginChangeEffect;
+
   /** Unpacks and validates a package; returns a staging token and what it asks for. */
   stageInstall(upload: PluginPackageUpload): Promise<
     Result<
@@ -48,13 +57,13 @@ export interface PluginPackageManager {
   >;
 
   /** Confirms a staged install or upgrade after the owner accepted its permissions. */
-  commit(token: string): Promise<Result<PluginChangeEffect, DomainError>>;
+  commit(token: string): Promise<Result<void, DomainError>>;
 
   /** Marks an installed plugin for removal; built-in plugins cannot be removed (`CONFLICT`). */
   stageRemove(
     pluginId: string,
     options: { readonly deleteData: boolean },
-  ): Promise<Result<PluginChangeEffect, DomainError>>;
+  ): Promise<Result<void, DomainError>>;
 
   /** Discards a plugin's pending change. */
   cancelPending(pluginId: string): Promise<Result<void, DomainError>>;

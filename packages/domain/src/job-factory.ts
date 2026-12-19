@@ -1,7 +1,8 @@
 import { type DomainError, domainError } from "./errors.ts";
-import type { JobId, UserId } from "./ids.ts";
+import type { JobId, RootId, UserId } from "./ids.ts";
 import { INITIAL_PROGRESS, type Job } from "./job.ts";
 import { transitionJob } from "./job-state-machine.ts";
+import { pathKey } from "./path-key.ts";
 import type { Plan } from "./plan.ts";
 import { err, ok, type Result } from "./result.ts";
 import type { VfsPath } from "./vfs-path.ts";
@@ -33,6 +34,8 @@ export function createDraftJob(input: {
   readonly mode: "copy" | "cut";
   readonly sources: readonly VfsPath[];
   readonly now: number;
+  /** Case sensitivity of each root, so `A` and `a` count as one item on case-insensitive roots. */
+  readonly isCaseSensitive: (rootId: RootId) => boolean;
 }): Result<Job, DomainError> {
   if (input.sources.length === 0) {
     return err(domainError("VALIDATION_ERROR", "A clipboard draft needs at least one item"));
@@ -43,19 +46,23 @@ export function createDraftJob(input: {
     status: "draft",
     ownerId: input.ownerId,
     label: `${input.mode === "copy" ? "Copy" : "Cut"} ${input.sources.length} item(s)`,
-    draft: { mode: input.mode, sources: dedupe(input.sources) },
+    draft: { mode: input.mode, sources: dedupe(input.sources, input.isCaseSensitive) },
     progress: INITIAL_PROGRESS,
     createdAt: input.now,
     attempt: 1,
   });
 }
 
-/** Adds sources to a draft, ignoring ones already present. */
-export function addToDraft(job: Job, sources: readonly VfsPath[]): Result<Job, DomainError> {
+/** Adds sources to a draft, ignoring ones already present (with each root's case sensitivity). */
+export function addToDraft(
+  job: Job,
+  sources: readonly VfsPath[],
+  isCaseSensitive: (rootId: RootId) => boolean,
+): Result<Job, DomainError> {
   if (job.status !== "draft" || job.draft === undefined) {
     return err(domainError("INVALID_TRANSITION", "Only a draft accepts more items", { jobId: job.id }));
   }
-  const merged = dedupe([...job.draft.sources, ...sources]);
+  const merged = dedupe([...job.draft.sources, ...sources], isCaseSensitive);
   return ok({
     ...job,
     draft: { mode: job.draft.mode, sources: merged },
@@ -75,10 +82,10 @@ export function consumeCutDraft(job: Job, plan: Plan, now: number): Result<Job, 
   return ok({ ...queued.value, plan, label: plan.title });
 }
 
-function dedupe(paths: readonly VfsPath[]): readonly VfsPath[] {
+function dedupe(paths: readonly VfsPath[], isCaseSensitive: (rootId: RootId) => boolean): readonly VfsPath[] {
   const seen = new Set<string>();
   return paths.filter((path) => {
-    const key = path.toString();
+    const key = pathKey(path, isCaseSensitive(path.rootId));
     if (seen.has(key)) {
       return false;
     }

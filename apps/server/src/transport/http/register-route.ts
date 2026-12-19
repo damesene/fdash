@@ -25,6 +25,8 @@ export type RouteOutput<C extends RouteContract> = Result<
 export interface HttpContext {
   readonly core: Core;
   readonly publicUrl: string | null;
+  /** OS locations of the roots, redacted from error responses (`toApiError`). */
+  readonly osPaths: readonly string[];
 }
 
 /**
@@ -133,7 +135,7 @@ export function sendError(reply: FastifyReply, error: DomainError, context: Http
   if (error.code === "PERMISSION_DENIED") {
     context.core.logger.warn("Request rejected", { reason: error.message, details: error.details ?? {} });
   }
-  return reply.code(HTTP_STATUS_BY_CODE[error.code]).send(toApiError(error));
+  return reply.code(HTTP_STATUS_BY_CODE[error.code]).send(toApiError(error, context.osPaths));
 }
 
 function headerLists(headers: FastifyRequest["headers"]): Record<string, readonly string[]> {

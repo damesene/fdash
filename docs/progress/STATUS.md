@@ -1,7 +1,7 @@
 # Status
 
-**Current:** M0, phase B step 2 (architecture review) done with fixes, recheck in progress; next is
-step 3 (stop for the owner). See [m0-plan.md](m0-plan.md) and
+**Current:** M0, phase B step 2 (architecture review) done: review, fixes, recheck and fixes after the
+recheck; next is step 3 (stop for the owner). See [m0-plan.md](m0-plan.md) and
 [architecture-review.md](architecture-review.md).
 **Done milestones:** none.
 
@@ -32,7 +32,8 @@ Decisions taken without the owner that the owner should confirm or change.
 ## Open questions
 
 See [open-questions.md](open-questions.md): OQ-1 (route layer), OQ-2 (tsc or tsup), OQ-3 (where
-the transport-neutral core API lives, review F-01). None blocks work; defaults are in place.
+the transport-neutral core API lives, review F-01), OQ-4 (plugin install confirmation in the API),
+OQ-5 (interrupted plugin tasks across a plugin upgrade). None blocks work; defaults are in place.
 
 ## Manual verification
 

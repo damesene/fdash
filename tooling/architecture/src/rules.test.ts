@@ -125,6 +125,16 @@ function buildCases(): Case[] {
       rule: "single-writer",
     },
     {
+      file: "packages/job-runtime/src/sqlite.ts",
+      content: `import { DatabaseSync } from "node:sqlite";\nexport const used = DatabaseSync;\n`,
+      rule: "single-writer-sqlite",
+    },
+    {
+      file: "packages/adapters-node/src/sqlite.ts",
+      content: `import { DatabaseSync } from "node:sqlite";\nexport const used = DatabaseSync;\n`,
+      rule: undefined,
+    },
+    {
       file: "apps/server/src/persist.ts",
       content: importFrom("apps/server/src/persist.ts", "packages/adapters-node/src/server.ts"),
       rule: undefined,

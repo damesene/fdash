@@ -17,9 +17,11 @@ Mirror ADR-0007:
 - A plugin coordinator in `packages/application` owns activation on activation events, idle timers,
   crash counting, backoff, auto-disable (persisted through `PluginStateRepository`) and stopping a
   plugin on disable. It implements `PluginGateway`, the facade use cases call.
-- The `PluginHostPool` port (process mechanics only) returns a `PluginHostHandle` for a plugin,
-  starting a host when needed, forwards calls with a timeout, and reports `exited` with the list of
-  plugin ids the host served, so a shared host reports one crash for several plugins.
+- The `PluginHostPool` port (process mechanics only) thinks in plugins, not processes: `activate`
+  loads a plugin into a host (starting one when needed), `call` forwards calls with a timeout,
+  `release` deactivates one plugin and stops a host only when it serves none, and one event
+  listener receives `exited` with the list of plugin ids the host served, so a shared host reports
+  one crash for several plugins. Whether hosts are shared is invisible to the coordinator.
 - Every JSON-RPC call carries `pluginId` in its parameters, so one host process may serve several
   plugins.
 
