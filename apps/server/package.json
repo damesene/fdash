@@ -13,5 +13,8 @@
     "@fdash/domain": "workspace:*",
     "fastify": "5.12.10",
     "zod": "4.6.7"
+  },
+  "scripts": {
+    "dev": "node --watch --conditions=@fdash/source src/main.ts"
   }
 }

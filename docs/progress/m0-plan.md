@@ -10,10 +10,10 @@ M0 is split in two by the owner's instructions:
 
 ## Acceptance criteria (brief section 16)
 
-- [ ] `pnpm check` is green.
-- [ ] The violation fixtures make the architecture check fail (one test case per forbidden category).
-- [ ] `docker build` succeeds.
-- [ ] `GET /api/v1/health` returns OK (from the built image).
+- [x] `pnpm check` is green.
+- [x] The violation fixtures make the architecture check fail (one test case per forbidden category).
+- [x] `docker build` succeeds.
+- [x] `GET /api/v1/health` returns OK (from the built image).
 
 ## Step 1 work items
 
