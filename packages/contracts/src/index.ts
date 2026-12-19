@@ -13,4 +13,5 @@ export * from "./plugins/rpc.ts";
 export type * from "./plugins/runtime.ts";
 export * from "./settings.ts";
 export * from "./system.ts";
+export * from "./versioning.ts";
 export * from "./ws.ts";

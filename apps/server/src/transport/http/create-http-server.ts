@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import fastifyStatic from "@fastify/static";
-import { API_PREFIX } from "@fdash/contracts";
+import { API_PREFIX, API_VERSION, API_VERSION_HEADER, BUILD_VERSION_HEADER } from "@fdash/contracts";
 import { domainError } from "@fdash/domain";
 import Fastify, { type FastifyInstance } from "fastify";
 import type { Core } from "../../core/bootstrap.ts";
@@ -12,6 +12,7 @@ import { registerCoreRoutes } from "./routes/core-routes.ts";
 export interface HttpServerOptions {
   /** Used for the Origin check; `null` falls back to the request's Host header. */
   readonly publicUrl: string | null;
+  /** Build version of the deployed application, announced to clients (C3). */
   readonly version: string;
   /** OS locations of the configured roots; redacted from error responses as a safety net. */
   readonly osPaths?: readonly string[];
@@ -26,6 +27,13 @@ export interface HttpServerOptions {
 export async function createHttpServer(core: Core, options: HttpServerOptions): Promise<FastifyInstance> {
   const app = Fastify({ logger: false, trustProxy: false, bodyLimit: 1024 * 1024 });
   const context: HttpContext = { core, publicUrl: options.publicUrl, osPaths: options.osPaths ?? [] };
+
+  // Every response names the API and build version, so any client notices a skew (C3).
+  app.addHook("onSend", async (_request, reply, payload) => {
+    reply.header(API_VERSION_HEADER, API_VERSION);
+    reply.header(BUILD_VERSION_HEADER, options.version);
+    return payload;
+  });
 
   app.setErrorHandler((error, _request, reply) => {
     const status =

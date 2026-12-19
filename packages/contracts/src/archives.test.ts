@@ -44,13 +44,19 @@ describe("mounted roots on the wire", () => {
     expect(WsClientMessageSchema.safeParse({ type: "mounts.inUse", paths: [mountRoot] }).success).toBe(true);
     expect(
       WsServerMessageSchema.safeParse({
+        seq: 3,
         type: "mounts.closed",
-        roots: [mountRoot],
-        reason: "pluginUnavailable",
+        version: 1,
+        payload: { roots: [mountRoot], reason: "pluginUnavailable" },
       }).success,
     ).toBe(true);
     expect(
-      WsServerMessageSchema.safeParse({ type: "mounts.closed", roots: [], reason: "sourceChanged" }).success,
+      WsServerMessageSchema.safeParse({
+        seq: 4,
+        type: "mounts.closed",
+        version: 1,
+        payload: { roots: [], reason: "sourceChanged" },
+      }).success,
     ).toBe(false);
   });
 });

@@ -5,7 +5,13 @@ import {
   InMemoryVfs,
   RecordingLogger,
 } from "@fdash/application/testing";
-import { ERROR_CODES, type RouteContract } from "@fdash/contracts";
+import {
+  API_VERSION,
+  API_VERSION_HEADER,
+  BUILD_VERSION_HEADER,
+  ERROR_CODES,
+  type RouteContract,
+} from "@fdash/contracts";
 import { DOMAIN_ERROR_CODES, ok, type RootId } from "@fdash/domain";
 import type { FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -50,6 +56,14 @@ describe("HTTP transport", () => {
 
   beforeEach(async () => build());
   afterEach(async () => app.close());
+
+  it("names the API and build version in every response, errors included", async () => {
+    for (const url of ["/api/v1/health", "/api/v1/roots", "/api/v1/nope"]) {
+      const response = await app.inject({ method: "GET", url });
+      expect(response.headers[API_VERSION_HEADER], url).toBe(API_VERSION);
+      expect(typeof response.headers[BUILD_VERSION_HEADER], url).toBe("string");
+    }
+  });
 
   it("answers the health check", async () => {
     const response = await app.inject({ method: "GET", url: "/api/v1/health" });

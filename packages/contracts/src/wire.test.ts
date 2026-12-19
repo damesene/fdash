@@ -142,9 +142,28 @@ describe("WebSocket messages", () => {
     expect(WsClientMessageSchema.safeParse({ type: "subscribeAll" }).success).toBe(false);
   });
 
-  it("round-trips server events", () => {
-    const message = { type: "job.updated", job };
+  it("wraps every server event in the envelope { seq, type, version, payload }", () => {
+    const message = { seq: 7, type: "job.updated", version: 1, payload: { job } };
     expect(WsServerMessageSchema.parse(message)).toEqual(message);
+    expect(WsServerMessageSchema.safeParse({ type: "job.updated", job }).success).toBe(false);
+    expect(WsServerMessageSchema.safeParse({ ...message, version: 2 }).success).toBe(false);
+  });
+
+  it("starts with hello and welcome, and can resume or resync", () => {
+    expect(WsClientMessageSchema.safeParse({ type: "hello", apiVersion: "1.0.0" }).success).toBe(true);
+    expect(WsClientMessageSchema.safeParse({ type: "hello", apiVersion: "1.0.0", lastSeq: 41 }).success).toBe(
+      true,
+    );
+    const welcome = {
+      seq: 42,
+      type: "welcome",
+      version: 1,
+      payload: { apiVersion: "1.0.0", build: "2026.12.19", resumed: false },
+    };
+    expect(WsServerMessageSchema.parse(welcome)).toEqual(welcome);
+    expect(
+      WsServerMessageSchema.safeParse({ seq: 42, type: "resync", version: 1, payload: {} }).success,
+    ).toBe(true);
   });
 });
 
@@ -247,10 +266,8 @@ describe("restart and plugin lifecycle", () => {
 
   it("round-trips the restart state, its WebSocket event and requests", () => {
     expect(RestartStateSchema.parse(state)).toEqual(state);
-    expect(WsServerMessageSchema.parse({ type: "system.restart", state })).toEqual({
-      type: "system.restart",
-      state,
-    });
+    const event = { seq: 1, type: "system.restart", version: 1, payload: { state } };
+    expect(WsServerMessageSchema.parse(event)).toEqual(event);
     expect(RestartRequestSchema.safeParse({ mode: "later" }).success).toBe(false);
     const common = { pendingChanges: false, runningJobs: 0, startId: "s1" };
     expect(RestartStateSchema.safeParse({ status: "idle", ...common }).success).toBe(true);

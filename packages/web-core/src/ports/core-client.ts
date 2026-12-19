@@ -1,4 +1,5 @@
 import type { ErrorCode, RouteResponse, routes } from "@fdash/contracts";
+import type { ServerVersions } from "../sync/version-check.ts";
 
 /**
  * Why a core call failed, as the UI needs to distinguish it:
@@ -22,6 +23,11 @@ export type ClientResult<T> =
  * Grows milestone by milestone: listing and plans in M1, jobs in M3.
  */
 export interface CoreClient {
+  /**
+   * Called with the versions from every response (HTTP headers, WebSocket `welcome`); the app
+   * decides with `checkServerVersions` whether to reload.
+   */
+  onServerVersions(listener: (versions: ServerVersions) => void): void;
   health(): Promise<ClientResult<RouteResponse<typeof routes.health>>>;
   me(): Promise<ClientResult<RouteResponse<typeof routes.me>>>;
   listRoots(): Promise<ClientResult<RouteResponse<typeof routes.listRoots>>>;

@@ -1,12 +1,14 @@
 import {
   API_PREFIX,
+  API_VERSION_HEADER,
   ApiErrorSchema,
+  BUILD_VERSION_HEADER,
   CSRF_HEADER,
   CSRF_HEADER_VALUE,
   type RouteContract,
   routes,
 } from "@fdash/contracts";
-import type { ClientResult, CoreClient } from "@fdash/web-core";
+import type { ClientResult, CoreClient, ServerVersions } from "@fdash/web-core";
 
 export type FetchFunction = (input: string, init: RequestInit) => Promise<Response>;
 
@@ -17,10 +19,15 @@ export type FetchFunction = (input: string, init: RequestInit) => Promise<Respon
 export class HttpCoreClient implements CoreClient {
   readonly #baseUrl: string;
   readonly #fetch: FetchFunction;
+  readonly #versionListeners: ((versions: ServerVersions) => void)[] = [];
 
   constructor(options: { readonly baseUrl?: string; readonly fetch?: FetchFunction } = {}) {
     this.#baseUrl = options.baseUrl ?? "";
     this.#fetch = options.fetch ?? ((input, init) => fetch(input, init));
+  }
+
+  onServerVersions(listener: (versions: ServerVersions) => void): void {
+    this.#versionListeners.push(listener);
   }
 
   health() {
@@ -52,6 +59,11 @@ export class HttpCoreClient implements CoreClient {
       });
     } catch (error) {
       return { ok: false, error: { kind: "network", message: String(error) } };
+    }
+    const apiVersion = response.headers.get(API_VERSION_HEADER);
+    const build = response.headers.get(BUILD_VERSION_HEADER);
+    if (apiVersion !== null && build !== null) {
+      for (const listener of this.#versionListeners) listener({ apiVersion, build });
     }
     let json: unknown;
     try {

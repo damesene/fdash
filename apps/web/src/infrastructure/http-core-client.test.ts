@@ -11,7 +11,16 @@ function respond(
     fetch: (url, init) => {
       calls.push({ url, init });
       const text = typeof body === "string" ? body : JSON.stringify(body);
-      return Promise.resolve(new Response(text, { status, headers: { "content-type": "application/json" } }));
+      return Promise.resolve(
+        new Response(text, {
+          status,
+          headers: {
+            "content-type": "application/json",
+            "x-fdash-api-version": "1.0.0",
+            "x-fdash-build": "b7",
+          },
+        }),
+      );
     },
   };
 }
@@ -28,6 +37,14 @@ const root = {
 };
 
 describe("HttpCoreClient", () => {
+  it("reports the server's API and build version from every response", async () => {
+    const client = new HttpCoreClient({ fetch: respond(200, { roots: [root] }).fetch });
+    const seen: unknown[] = [];
+    client.onServerVersions((versions) => seen.push(versions));
+    await client.listRoots();
+    expect(seen).toEqual([{ apiVersion: "1.0.0", build: "b7" }]);
+  });
+
   it("lists roots from the versioned API and validates the response", async () => {
     const server = respond(200, { roots: [root] });
     const result = await new HttpCoreClient({ fetch: server.fetch }).listRoots();
