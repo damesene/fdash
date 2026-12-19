@@ -69,6 +69,8 @@ export interface PluginOutputStream {
  * are resolved by the core with the plan's conflict policy before a stream is handed out.
  */
 export interface PluginOperationContext {
+  /** Who the operation runs for (D3); always the owner in v1. */
+  readonly user: { readonly userId: string; readonly displayName: string };
   readonly input: unknown;
   readonly inputs: readonly string[];
   readonly outputs: readonly string[];

@@ -7,6 +7,7 @@ export * from "./ipc/worker-protocol.ts";
 export * from "./jobs.ts";
 export * from "./plans.ts";
 export * from "./plugins/frame-protocol.ts";
+export * from "./plugins/handshake.ts";
 export * from "./plugins/manifest.ts";
 export * from "./plugins/plugin-dto.ts";
 export * from "./plugins/rpc.ts";
