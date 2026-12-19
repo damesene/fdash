@@ -1,0 +1,145 @@
+import { describe, expect, it } from "vitest";
+import { ApiErrorSchema, ERROR_CODES, VfsPathStringSchema } from "./common.ts";
+import { routes } from "./http/routes.ts";
+import { SupervisorToWorkerSchema, WORKER_PROTOCOL_VERSION, WorkerToSupervisorSchema } from "./ipc/worker-protocol.ts";
+import { JobSchema } from "./jobs.ts";
+import { PlanSchema } from "./plans.ts";
+import { PluginManifestSchema } from "./plugins/manifest.ts";
+import { WsClientMessageSchema, WsServerMessageSchema } from "./ws.ts";
+
+const plan = {
+  id: "plan-1",
+  title: "Copy",
+  origin: { kind: "core" },
+  operations: [
+    { type: "copy", from: "media:/a", to: "backup:/a" },
+    { type: "writeFile", path: "media:/a.nfo", contentBase64: "aGVsbG8=" },
+  ],
+  conflictPolicy: "ask",
+  requiresConfirmation: false,
+} as const;
+
+const job = {
+  id: "job-1",
+  kind: "plan",
+  status: "running",
+  label: "Copy",
+  plan,
+  progress: { phase: "working", bytesDone: 10, bytesTotal: 20, itemsDone: 1, itemsTotal: 2 },
+  createdAt: 1,
+  startedAt: 2,
+  attempt: 1,
+} as const;
+
+describe("shared shapes", () => {
+  it.each(["media:/", "media:/a/b", "my_root-2:/x y"])("accepts path %j", (value) => {
+    expect(VfsPathStringSchema.safeParse(value).success).toBe(true);
+  });
+
+  it.each(["media", "/a", "Media:/a", "media:a"])("rejects path %j", (value) => {
+    expect(VfsPathStringSchema.safeParse(value).success).toBe(false);
+  });
+
+  it("round-trips plans and jobs unchanged", () => {
+    expect(PlanSchema.parse(plan)).toEqual(plan);
+    expect(JobSchema.parse(job)).toEqual(job);
+  });
+
+  it("rejects non-base64 writeFile content", () => {
+    const bad = { ...plan, operations: [{ type: "writeFile", path: "media:/a", contentBase64: "%%%" }] };
+    expect(PlanSchema.safeParse(bad).success).toBe(false);
+  });
+
+  it("only accepts known error codes in error bodies", () => {
+    expect(ApiErrorSchema.safeParse({ error: { code: "NOT_FOUND", message: "x" } }).success).toBe(true);
+    expect(ApiErrorSchema.safeParse({ error: { code: "TEAPOT", message: "x" } }).success).toBe(false);
+    expect(new Set(ERROR_CODES).size).toBe(ERROR_CODES.length);
+  });
+});
+
+describe("HTTP route table", () => {
+  const entries = Object.entries(routes);
+
+  it("has unique method and path pairs", () => {
+    const keys = entries.map(([, route]) => `${route.method} ${route.path}`);
+    expect(new Set(keys).size).toBe(keys.length);
+  });
+
+  it("marks exactly the non-GET routes as mutating", () => {
+    for (const [name, route] of entries) {
+      expect([name, route.mutating]).toEqual([name, route.method !== "GET"]);
+    }
+  });
+
+  it("declares a params schema exactly when the path has parameters", () => {
+    for (const [name, route] of entries) {
+      const hasParams = route.path.includes(":");
+      expect([name, "params" in route]).toEqual([name, hasParams]);
+    }
+  });
+
+  it("parses job status lists from the query string", () => {
+    expect(routes.listJobs.query.parse({ status: "running,queued" })).toEqual({ status: ["running", "queued"] });
+    expect(routes.listJobs.query.safeParse({ status: "running,nope" }).success).toBe(false);
+  });
+
+  it("parses the hidden flag from query strings with a default", () => {
+    expect(routes.listDirectory.query.parse({ path: "media:/" })).toEqual({ path: "media:/", hidden: false });
+    expect(routes.listDirectory.query.parse({ path: "media:/", hidden: "true" }).hidden).toBe(true);
+  });
+});
+
+describe("WebSocket messages", () => {
+  it("accepts watch requests and caps their size", () => {
+    expect(WsClientMessageSchema.safeParse({ type: "watch", paths: ["media:/a"] }).success).toBe(true);
+    expect(WsClientMessageSchema.safeParse({ type: "watch", paths: Array(201).fill("media:/a") }).success).toBe(false);
+    expect(WsClientMessageSchema.safeParse({ type: "subscribeAll" }).success).toBe(false);
+  });
+
+  it("round-trips server events", () => {
+    const message = { type: "job.updated", job };
+    expect(WsServerMessageSchema.parse(message)).toEqual(message);
+  });
+});
+
+describe("worker IPC protocol", () => {
+  it("requires the current protocol version in start and ready", () => {
+    const start = {
+      type: "start",
+      protocolVersion: WORKER_PROTOCOL_VERSION,
+      job: { id: "job-1", kind: "plan", attempt: 1, plan },
+      roots: [{ id: "media", osPath: "/data/media", capabilities: { writable: true, caseSensitive: true, supportsSymlinks: true, supportsPosixPermissions: true } }],
+      completedSteps: [],
+      heartbeatIntervalMs: 2000,
+      verifyCrossDeviceMoveWithChecksum: false,
+    };
+    expect(SupervisorToWorkerSchema.safeParse(start).success).toBe(true);
+    expect(SupervisorToWorkerSchema.safeParse({ ...start, protocolVersion: 99 }).success).toBe(false);
+    expect(WorkerToSupervisorSchema.safeParse({ type: "ready", protocolVersion: 99 }).success).toBe(false);
+  });
+
+  it("rejects malformed worker messages", () => {
+    expect(WorkerToSupervisorSchema.safeParse({ type: "heartbeat" }).success).toBe(false);
+    expect(WorkerToSupervisorSchema.safeParse({ type: "stepsDone", steps: [] }).success).toBe(false);
+    expect(WorkerToSupervisorSchema.safeParse({ type: "result", status: "exploded" }).success).toBe(false);
+    expect(WorkerToSupervisorSchema.safeParse("hello").success).toBe(false);
+  });
+});
+
+describe("plugin manifest (M5 draft)", () => {
+  const manifest = {
+    id: "movie-organizer",
+    name: "Movie Organizer",
+    version: "1.0.0",
+    sdk: "^1.0.0",
+    entry: { server: "server.js" },
+  };
+
+  it("accepts the brief's example shape and x- extensions", () => {
+    expect(PluginManifestSchema.safeParse({ ...manifest, "x-homepage": "https://example.org" }).success).toBe(true);
+  });
+
+  it("rejects unknown top-level fields without the x- prefix", () => {
+    expect(PluginManifestSchema.safeParse({ ...manifest, homepage: "https://example.org" }).success).toBe(false);
+  });
+});

@@ -1,0 +1,98 @@
+import { z } from "zod";
+import {
+  ConflictPolicySchema,
+  ConflictResolutionSchema,
+  ErrorBodySchema,
+  IdSchema,
+  TimestampSchema,
+  VfsPathStringSchema,
+} from "./common.ts";
+import { PlanSchema } from "./plans.ts";
+
+export const JobStatusSchema = z.enum([
+  "draft",
+  "queued",
+  "running",
+  "waitingInput",
+  "cancelling",
+  "succeeded",
+  "failed",
+  "cancelled",
+  "interrupted",
+]);
+
+export const JobProgressSchema = z.object({
+  phase: z.enum(["scanning", "working"]),
+  bytesDone: z.number().nonnegative(),
+  bytesTotal: z.number().nonnegative().optional(),
+  itemsDone: z.int().nonnegative(),
+  itemsTotal: z.int().nonnegative().optional(),
+  currentItem: VfsPathStringSchema.optional(),
+});
+
+export const JobQuestionSchema = z.object({
+  questionId: z.string().min(1),
+  kind: z.literal("conflict"),
+  source: VfsPathStringSchema,
+  target: VfsPathStringSchema,
+  sourceSize: z.number().nonnegative().optional(),
+  targetSize: z.number().nonnegative().optional(),
+  sourceMtimeMs: TimestampSchema.optional(),
+  targetMtimeMs: TimestampSchema.optional(),
+});
+
+export const JobAnswerSchema = z.object({
+  questionId: z.string().min(1),
+  resolution: ConflictResolutionSchema,
+  applyToAll: z.boolean(),
+});
+
+export const JobResultSchema = z.object({
+  planId: IdSchema.optional(),
+  itemsSkipped: z.int().nonnegative().optional(),
+  warnings: z.array(z.string()).optional(),
+});
+
+export const JobSchema = z.object({
+  id: IdSchema,
+  kind: z.enum(["plan", "pluginTask"]),
+  status: JobStatusSchema,
+  label: z.string(),
+  plan: PlanSchema.optional(),
+  draft: z.object({ mode: z.enum(["copy", "cut"]), sources: z.array(VfsPathStringSchema) }).optional(),
+  progress: JobProgressSchema,
+  result: JobResultSchema.optional(),
+  error: ErrorBodySchema.optional(),
+  /** The pending question while the job is `waitingInput`. */
+  question: JobQuestionSchema.optional(),
+  createdAt: TimestampSchema,
+  startedAt: TimestampSchema.optional(),
+  finishedAt: TimestampSchema.optional(),
+  attempt: z.int().positive(),
+});
+
+export const SubmitJobRequestSchema = z.object({
+  planId: IdSchema,
+  /** Indexes of operations the user deselected in the preview. */
+  excludedOperations: z.array(z.int().nonnegative()).optional(),
+});
+
+export const CreateDraftRequestSchema = z.object({
+  kind: z.enum(["copy", "cut"]),
+  sources: z.array(VfsPathStringSchema).min(1),
+});
+
+export const AddToDraftRequestSchema = z.object({
+  sources: z.array(VfsPathStringSchema).min(1),
+});
+
+export const PasteDraftRequestSchema = z.object({
+  targetDir: VfsPathStringSchema,
+  conflictPolicy: ConflictPolicySchema,
+});
+
+export type JobDto = z.infer<typeof JobSchema>;
+export type JobStatusDto = z.infer<typeof JobStatusSchema>;
+export type JobProgressDto = z.infer<typeof JobProgressSchema>;
+export type JobQuestionDto = z.infer<typeof JobQuestionSchema>;
+export type JobAnswerDto = z.infer<typeof JobAnswerSchema>;
