@@ -7,6 +7,7 @@ export {
   toInstanceConfig,
 } from "./config/load-config.ts";
 export { type EventListener, InProcessEventBus } from "./events/in-process-event-bus.ts";
+export { AllowAllAccessPolicy } from "./identity/allow-all-access-policy.ts";
 export { SingleUserIdentityProvider } from "./identity/single-user-identity-provider.ts";
 export { ForkProcessLauncher, permissionArgs } from "./process/fork-process-launcher.ts";
 export { connectToParent } from "./process/parent-transport.ts";

@@ -1,18 +1,23 @@
 import type { Root, UserIdentity } from "@fdash/domain";
+import type { AccessPolicy } from "../ports/access-policy.ts";
 import type { RootRegistry } from "../ports/root-registry.ts";
 
-/**
- * Lists the configured roots. Roots are global (no owner); the identity is still part of the
- * signature so that per-user permissions can be added without changing callers.
- */
+/** Lists the configured roots the user may read, in configuration order. */
 export class ListRoots {
   readonly #roots: RootRegistry;
+  readonly #access: AccessPolicy;
 
-  constructor(deps: { readonly roots: RootRegistry }) {
+  constructor(deps: { readonly roots: RootRegistry; readonly access: AccessPolicy }) {
     this.#roots = deps.roots;
+    this.#access = deps.access;
   }
 
-  execute(_identity: UserIdentity): readonly Root[] {
-    return this.#roots.list();
+  async execute(identity: UserIdentity): Promise<readonly Root[]> {
+    const visible: Root[] = [];
+    for (const root of this.#roots.list()) {
+      const allowed = await this.#access.check(identity, "read", { kind: "root", rootId: root.path.rootId });
+      if (allowed.ok) visible.push(root);
+    }
+    return visible;
   }
 }

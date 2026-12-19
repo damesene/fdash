@@ -48,3 +48,4 @@ export {
   type ViewMode,
 } from "./settings.ts";
 export { ListRoots } from "./use-cases/list-roots.ts";
+export { createUseCases, type UseCaseDeps, type UseCases } from "./use-cases/use-cases.ts";

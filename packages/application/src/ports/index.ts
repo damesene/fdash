@@ -1,3 +1,4 @@
+export type { AccessAction, AccessPolicy, AccessResource } from "./access-policy.ts";
 export type { ApplicationLifecycle } from "./application-lifecycle.ts";
 export type { CancellationSignal } from "./cancellation-signal.ts";
 export type { Clock } from "./clock.ts";

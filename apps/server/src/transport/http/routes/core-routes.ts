@@ -9,7 +9,7 @@ export function registerCoreRoutes(app: FastifyInstance, context: HttpContext, v
 
   registerRoute(app, context, routes.me, ({ identity }) => ok(toUserDto(identity)));
 
-  registerRoute(app, context, routes.listRoots, ({ identity }) =>
-    ok({ roots: context.core.useCases.listRoots.execute(identity).map(toRootDto) }),
+  registerRoute(app, context, routes.listRoots, async ({ identity }) =>
+    ok({ roots: (await context.core.useCases.listRoots.execute(identity)).map(toRootDto) }),
   );
 }

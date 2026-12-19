@@ -1,4 +1,11 @@
-import { type IdentityProvider, ListRoots, type Logger, type RootRegistry } from "@fdash/application";
+import {
+  type AccessPolicy,
+  createUseCases,
+  type IdentityProvider,
+  type Logger,
+  type RootRegistry,
+  type UseCases,
+} from "@fdash/application";
 
 /**
  * Everything the core needs from the outside world, as ports. The composition root (this app's
@@ -7,6 +14,7 @@ import { type IdentityProvider, ListRoots, type Logger, type RootRegistry } from
 export interface CoreDependencies {
   readonly roots: RootRegistry;
   readonly identity: IdentityProvider;
+  readonly access: AccessPolicy;
   readonly logger: Logger;
 }
 
@@ -14,9 +22,7 @@ export interface CoreDependencies {
 export interface Core {
   readonly identity: IdentityProvider;
   readonly logger: Logger;
-  readonly useCases: {
-    readonly listRoots: ListRoots;
-  };
+  readonly useCases: UseCases;
 }
 
 /**
@@ -27,8 +33,6 @@ export function createCore(deps: CoreDependencies): Core {
   return {
     identity: deps.identity,
     logger: deps.logger,
-    useCases: {
-      listRoots: new ListRoots({ roots: deps.roots }),
-    },
+    useCases: createUseCases({ roots: deps.roots, access: deps.access }),
   };
 }

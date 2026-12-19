@@ -12,6 +12,7 @@ import { describe, expect, it } from "vitest";
 import { ListRoots } from "../use-cases/list-roots.ts";
 import { FakeClock } from "./fake-clock.ts";
 import { FakeIdentityProvider } from "./fake-identity-provider.ts";
+import { FixedAccessPolicy } from "./fixed-access-policy.ts";
 import { InMemoryJobRepository } from "./in-memory-job-repository.ts";
 import { InMemoryPlanStore } from "./in-memory-plan-store.ts";
 import { InMemoryRootRegistry } from "./in-memory-root-registry.ts";
@@ -106,7 +107,7 @@ describe("FakeIdentityProvider", () => {
 });
 
 describe("ListRoots", () => {
-  it("returns the registry's roots in configuration order with capabilities", () => {
+  it("returns the readable roots in configuration order with capabilities", async () => {
     const clock = new FakeClock();
     const registry = new InMemoryRootRegistry(
       [
@@ -115,7 +116,12 @@ describe("ListRoots", () => {
       ],
       { media: "Media" },
     );
-    const roots = new ListRoots({ roots: registry }).execute(OWNER_IDENTITY);
+    const access = new FixedAccessPolicy("allow");
+    const roots = await new ListRoots({ roots: registry, access }).execute(OWNER_IDENTITY);
+    expect(access.checks.map((check) => check.resource)).toEqual([
+      { kind: "root", rootId: "media" },
+      { kind: "root", rootId: "backup" },
+    ]);
     expect(roots.map((r) => [r.path.rootId, r.label, r.capabilities.writable])).toEqual([
       ["media", "Media", true],
       ["backup", "backup", false],

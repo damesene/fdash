@@ -1,6 +1,7 @@
 import {
   FakeClock,
   FakeIdentityProvider,
+  FixedAccessPolicy,
   InMemoryRootRegistry,
   InMemoryVfs,
   RecordingLogger,
@@ -45,6 +46,7 @@ describe("HTTP transport", () => {
         new InMemoryVfs({ rootId: "backup" as RootId, clock, capabilities: { writable: false } }),
       ]),
       identity,
+      access: new FixedAccessPolicy("allow"),
       logger,
     });
     app = await createHttpServer(core, { publicUrl, version: "1.2.3" });

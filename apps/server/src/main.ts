@@ -1,5 +1,11 @@
 import { resolve } from "node:path";
-import { LocalRootRegistry, loadConfig, PinoLogger, SingleUserIdentityProvider } from "@fdash/adapters-node";
+import {
+  AllowAllAccessPolicy,
+  LocalRootRegistry,
+  loadConfig,
+  PinoLogger,
+  SingleUserIdentityProvider,
+} from "@fdash/adapters-node";
 import { createCore } from "./core/bootstrap.ts";
 import { createHttpServer } from "./transport/http/create-http-server.ts";
 
@@ -20,6 +26,7 @@ const logger = PinoLogger.create({ level: config.server.logLevel });
 const core = createCore({
   roots: new LocalRootRegistry(config.roots),
   identity: new SingleUserIdentityProvider(),
+  access: new AllowAllAccessPolicy(),
   logger,
 });
 
