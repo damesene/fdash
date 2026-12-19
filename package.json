@@ -12,7 +12,7 @@
     "typecheck": "tsc -b",
     "lint": "biome ci . && eslint . --max-warnings=0",
     "format": "biome check --write .",
-    "arch": "depcruise apps packages plugins --config .dependency-cruiser.mjs",
+    "arch": "depcruise apps packages plugins templates tooling --config dependency-cruiser.config.mjs",
     "knip": "knip",
     "test": "vitest run",
     "build": "turbo run build",

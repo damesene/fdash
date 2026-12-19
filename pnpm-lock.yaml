@@ -321,6 +321,8 @@ importers:
         specifier: workspace:*
         version: link:../contracts
 
+  tooling/architecture: {}
+
 packages:
 
   '@biomejs/biome@2.6.11':

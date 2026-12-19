@@ -131,7 +131,7 @@ Additional rules:
 - Plugin server code must not import I/O built-ins (`node:fs`, `node:child_process`, `node:net`,
   `node:http(s)`, `node:worker_threads`), must not read env vars, OS paths or `process.cwd()`, and
   must not use native addons.
-- Enforced by dependency-cruiser (`.dependency-cruiser.cjs`) and Biome `noRestrictedImports` /
+- Enforced by dependency-cruiser (`dependency-cruiser.config.mjs`) and Biome `noRestrictedImports` /
   `noRestrictedGlobals`; `tooling/architecture` holds tests proving each rule fails on a violation.
 
 ## Commands
