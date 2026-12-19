@@ -17,7 +17,13 @@ import {
   RenamePlanRequestSchema,
   TransferPlanRequestSchema,
 } from "../plans.ts";
-import { SaveTabSetRequestSchema, TabSetSchema, UserSchema, UserSettingsPatchSchema, UserSettingsSchema } from "../settings.ts";
+import {
+  SaveTabSetRequestSchema,
+  TabSetSchema,
+  UserSchema,
+  UserSettingsPatchSchema,
+  UserSettingsSchema,
+} from "../settings.ts";
 import type { RouteContract } from "./route.ts";
 
 const IdParams = z.object({ id: IdSchema });
@@ -60,9 +66,20 @@ export const routes = {
     response: TabSetSchema,
     mutating: true,
   },
-  deleteTabSet: { method: "DELETE", path: "/me/tab-sets/:id", params: IdParams, response: null, mutating: true },
+  deleteTabSet: {
+    method: "DELETE",
+    path: "/me/tab-sets/:id",
+    params: IdParams,
+    response: null,
+    mutating: true,
+  },
 
-  listRoots: { method: "GET", path: "/roots", response: z.object({ roots: z.array(RootSchema) }), mutating: false },
+  listRoots: {
+    method: "GET",
+    path: "/roots",
+    response: z.object({ roots: z.array(RootSchema) }),
+    mutating: false,
+  },
   listDirectory: {
     method: "GET",
     path: "/fs/list",
@@ -70,12 +87,21 @@ export const routes = {
     response: DirectoryListingSchema,
     mutating: false,
   },
-  stat: { method: "GET", path: "/fs/stat", query: z.object({ path: VfsPathStringSchema }), response: EntrySchema, mutating: false },
+  stat: {
+    method: "GET",
+    path: "/fs/stat",
+    query: z.object({ path: VfsPathStringSchema }),
+    response: EntrySchema,
+    mutating: false,
+  },
   /** Streams file content; the response is raw bytes, not JSON. Supports `Range`. */
   content: {
     method: "GET",
     path: "/fs/content",
-    query: z.object({ path: VfsPathStringSchema, disposition: z.enum(["inline", "attachment"]).default("inline") }),
+    query: z.object({
+      path: VfsPathStringSchema,
+      disposition: z.enum(["inline", "attachment"]).default("inline"),
+    }),
     response: null,
     mutating: false,
   },
@@ -92,15 +118,51 @@ export const routes = {
     mutating: true,
   },
 
-  transferPlan: { method: "POST", path: "/plans/transfer", body: TransferPlanRequestSchema, response: PlanSchema, mutating: true },
-  mkdirPlan: { method: "POST", path: "/plans/mkdir", body: CreateFolderPlanRequestSchema, response: PlanSchema, mutating: true },
-  renamePlan: { method: "POST", path: "/plans/rename", body: RenamePlanRequestSchema, response: PlanSchema, mutating: true },
-  deletePlan: { method: "POST", path: "/plans/delete", body: DeletePlanRequestSchema, response: PlanSchema, mutating: true },
+  transferPlan: {
+    method: "POST",
+    path: "/plans/transfer",
+    body: TransferPlanRequestSchema,
+    response: PlanSchema,
+    mutating: true,
+  },
+  mkdirPlan: {
+    method: "POST",
+    path: "/plans/mkdir",
+    body: CreateFolderPlanRequestSchema,
+    response: PlanSchema,
+    mutating: true,
+  },
+  renamePlan: {
+    method: "POST",
+    path: "/plans/rename",
+    body: RenamePlanRequestSchema,
+    response: PlanSchema,
+    mutating: true,
+  },
+  deletePlan: {
+    method: "POST",
+    path: "/plans/delete",
+    body: DeletePlanRequestSchema,
+    response: PlanSchema,
+    mutating: true,
+  },
   getPlan: { method: "GET", path: "/plans/:id", params: IdParams, response: PlanSchema, mutating: false },
   discardPlan: { method: "DELETE", path: "/plans/:id", params: IdParams, response: null, mutating: true },
 
-  submitJob: { method: "POST", path: "/jobs", body: SubmitJobRequestSchema, response: JobSchema, mutating: true },
-  createDraft: { method: "POST", path: "/jobs/drafts", body: CreateDraftRequestSchema, response: JobSchema, mutating: true },
+  submitJob: {
+    method: "POST",
+    path: "/jobs",
+    body: SubmitJobRequestSchema,
+    response: JobSchema,
+    mutating: true,
+  },
+  createDraft: {
+    method: "POST",
+    path: "/jobs/drafts",
+    body: CreateDraftRequestSchema,
+    response: JobSchema,
+    mutating: true,
+  },
   addToDraft: {
     method: "POST",
     path: "/jobs/drafts/:id/add",
@@ -125,9 +187,28 @@ export const routes = {
     mutating: false,
   },
   getJob: { method: "GET", path: "/jobs/:id", params: IdParams, response: JobSchema, mutating: false },
-  cancelJob: { method: "POST", path: "/jobs/:id/cancel", params: IdParams, response: JobSchema, mutating: true },
-  answerJob: { method: "POST", path: "/jobs/:id/answer", params: IdParams, body: JobAnswerSchema, response: JobSchema, mutating: true },
-  resumeJob: { method: "POST", path: "/jobs/:id/resume", params: IdParams, response: JobSchema, mutating: true },
+  cancelJob: {
+    method: "POST",
+    path: "/jobs/:id/cancel",
+    params: IdParams,
+    response: JobSchema,
+    mutating: true,
+  },
+  answerJob: {
+    method: "POST",
+    path: "/jobs/:id/answer",
+    params: IdParams,
+    body: JobAnswerSchema,
+    response: JobSchema,
+    mutating: true,
+  },
+  resumeJob: {
+    method: "POST",
+    path: "/jobs/:id/resume",
+    params: IdParams,
+    response: JobSchema,
+    mutating: true,
+  },
   discardJob: { method: "DELETE", path: "/jobs/:id", params: IdParams, response: null, mutating: true },
 } as const satisfies Record<string, RouteContract>;
 

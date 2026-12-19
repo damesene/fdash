@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { JobId, PlanId, RootId, UserId } from "./ids.ts";
+import type { JobId, PlanId, UserId } from "./ids.ts";
 import { addToDraft, consumeCutDraft, createDraftJob, createPlanJob } from "./job-factory.ts";
 import { createPlan } from "./plan.ts";
 import { unwrap } from "./result.ts";
@@ -29,7 +29,13 @@ describe("job factories", () => {
 
   it("deduplicates draft sources, also when adding", () => {
     const draft = unwrap(
-      createDraftJob({ id: "j" as JobId, ownerId: owner, mode: "copy", sources: [p("media:/a"), p("media:/a")], now: 1 }),
+      createDraftJob({
+        id: "j" as JobId,
+        ownerId: owner,
+        mode: "copy",
+        sources: [p("media:/a"), p("media:/a")],
+        now: 1,
+      }),
     );
     expect(draft.draft?.sources).toHaveLength(1);
     const more = unwrap(addToDraft(draft, [p("media:/a"), p("media:/b")]));
@@ -42,10 +48,14 @@ describe("job factories", () => {
   });
 
   it("a cut draft becomes the queued job; a copy draft cannot be consumed", () => {
-    const cut = unwrap(createDraftJob({ id: "j" as JobId, ownerId: owner, mode: "cut", sources: [p("media:/a")], now: 1 }));
+    const cut = unwrap(
+      createDraftJob({ id: "j" as JobId, ownerId: owner, mode: "cut", sources: [p("media:/a")], now: 1 }),
+    );
     const queued = unwrap(consumeCutDraft(cut, plan, 2));
     expect(queued).toMatchObject({ id: "j", status: "queued", plan });
-    const copy = unwrap(createDraftJob({ id: "k" as JobId, ownerId: owner, mode: "copy", sources: [p("media:/a")], now: 1 }));
+    const copy = unwrap(
+      createDraftJob({ id: "k" as JobId, ownerId: owner, mode: "copy", sources: [p("media:/a")], now: 1 }),
+    );
     expect(consumeCutDraft(copy, plan, 2).ok).toBe(false);
   });
 });

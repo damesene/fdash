@@ -23,7 +23,13 @@ export const JsonRpcResponseSchema = z.union([
 ]);
 
 /** Methods the plugin manager calls on a host. */
-export const PLUGIN_HOST_METHODS = ["activate", "deactivate", "invokeCommand", "computeColumn", "validateSettings"] as const;
+export const PLUGIN_HOST_METHODS = [
+  "activate",
+  "deactivate",
+  "invokeCommand",
+  "computeColumn",
+  "validateSettings",
+] as const;
 
 export type JsonRpcRequest = z.infer<typeof JsonRpcRequestSchema>;
 export type JsonRpcResponse = z.infer<typeof JsonRpcResponseSchema>;

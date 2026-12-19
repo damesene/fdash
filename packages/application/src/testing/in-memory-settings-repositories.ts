@@ -1,7 +1,12 @@
 import { type DomainError, domainError, err, ok, type Result, type UserId } from "@fdash/domain";
 import type { TabSetRepository } from "../ports/tab-set-repository.ts";
 import type { UserSettingsRepository } from "../ports/user-settings-repository.ts";
-import { DEFAULT_USER_SETTINGS, type TabSet, type UserSettings, type UserSettingsPatch } from "../settings.ts";
+import {
+  DEFAULT_USER_SETTINGS,
+  type TabSet,
+  type UserSettings,
+  type UserSettingsPatch,
+} from "../settings.ts";
 
 export class InMemoryUserSettingsRepository implements UserSettingsRepository {
   readonly #settings = new Map<UserId, UserSettings>();

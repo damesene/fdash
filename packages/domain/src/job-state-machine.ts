@@ -49,11 +49,7 @@ export interface TransitionOptions {
  * `startedAt` is set on the first `running`, `finishedAt` on a terminal status, and resuming an
  * interrupted job (`interrupted → queued`) increments `attempt`.
  */
-export function transitionJob(
-  job: Job,
-  to: JobStatus,
-  options: TransitionOptions,
-): Result<Job, DomainError> {
+export function transitionJob(job: Job, to: JobStatus, options: TransitionOptions): Result<Job, DomainError> {
   if (!canTransition(job.status, to)) {
     return err(
       domainError("INVALID_TRANSITION", `A job cannot go from '${job.status}' to '${to}'`, {

@@ -14,9 +14,21 @@ export type { PluginKvStore } from "./plugin-kv-store.ts";
 export type { PluginRegistry } from "./plugin-registry.ts";
 export type { PluginSettingsRepository } from "./plugin-settings-repository.ts";
 export type { PluginStateRepository } from "./plugin-state-repository.ts";
-export type { ExitListener, ManagedProcess, ProcessLauncher, ProcessPermissions, ProcessSpec } from "./process-launcher.ts";
+export type {
+  ExitListener,
+  ManagedProcess,
+  ProcessLauncher,
+  ProcessPermissions,
+  ProcessSpec,
+} from "./process-launcher.ts";
 export type { RootRegistry } from "./root-registry.ts";
 export type { TabSetRepository } from "./tab-set-repository.ts";
 export type { UserSettingsRepository } from "./user-settings-repository.ts";
 export type { ByteRange, ByteSource, VfsProvider } from "./vfs-provider.ts";
-export type { WorkerEvent, WorkerExitReason, WorkerHandle, WorkerPool, WorkerStartRequest } from "./worker-pool.ts";
+export type {
+  WorkerEvent,
+  WorkerExitReason,
+  WorkerHandle,
+  WorkerPool,
+  WorkerStartRequest,
+} from "./worker-pool.ts";

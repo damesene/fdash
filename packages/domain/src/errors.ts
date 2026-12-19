@@ -34,11 +34,7 @@ export interface DomainError {
   readonly details?: ErrorDetails;
 }
 
-export function domainError(
-  code: DomainErrorCode,
-  message: string,
-  details?: ErrorDetails,
-): DomainError {
+export function domainError(code: DomainErrorCode, message: string, details?: ErrorDetails): DomainError {
   return details === undefined ? { code, message } : { code, message, details };
 }
 

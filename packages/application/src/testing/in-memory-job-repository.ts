@@ -66,10 +66,14 @@ export class InMemoryJobRepository implements JobRepository {
     return ok();
   }
 
-  async prune(options: { readonly finishedBefore: number; readonly draftsCreatedBefore: number }): Promise<Result<number, DomainError>> {
+  async prune(options: {
+    readonly finishedBefore: number;
+    readonly draftsCreatedBefore: number;
+  }): Promise<Result<number, DomainError>> {
     let removed = 0;
     for (const job of [...this.#jobs.values()]) {
-      const finishedOld = isTerminal(job.status) && job.finishedAt !== undefined && job.finishedAt < options.finishedBefore;
+      const finishedOld =
+        isTerminal(job.status) && job.finishedAt !== undefined && job.finishedAt < options.finishedBefore;
       const staleDraft = job.status === "draft" && job.createdAt < options.draftsCreatedBefore;
       if (finishedOld || staleDraft) {
         await this.delete(job.id);

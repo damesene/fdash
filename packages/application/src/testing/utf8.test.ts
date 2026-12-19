@@ -12,8 +12,8 @@ describe("utf8 helpers", () => {
     expect([...encodeUtf8(value)]).toEqual(expected);
   });
 
-  it("round-trips any well-formed string", () => {
-    fc.assert(
+  it("round-trips any well-formed string", async () => {
+    await fc.assert(
       fc.property(fc.string({ unit: "grapheme" }), (value) => {
         expect(decodeUtf8(encodeUtf8(value))).toBe(value);
       }),

@@ -1,5 +1,13 @@
+import type {
+  DirectoryListing,
+  DomainError,
+  Entry,
+  Result,
+  RootCapabilities,
+  RootId,
+  VfsPath,
+} from "@fdash/domain";
 import type { CancellationSignal } from "./cancellation-signal.ts";
-import type { DirectoryListing, DomainError, Entry, Result, RootCapabilities, RootId, VfsPath } from "@fdash/domain";
 
 /** A stream of bytes. Consumers may stop early; providers must release resources when they do. */
 export type ByteSource = AsyncIterable<Uint8Array>;

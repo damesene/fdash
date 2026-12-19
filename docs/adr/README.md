@@ -6,7 +6,7 @@ One file per decision: `NNNN-kebab-case-title.md`, numbered sequentially, create
 Statuses: `Proposed`, `Accepted`, `Superseded by ADR-NNNN`, `Rejected`.
 
 | ADR | Title | Status |
-|---|---|---|
+| --- | ----- | ------ |
 
 ADRs required in milestone M0 (brief section 15.5):
 

@@ -1,4 +1,13 @@
-import { type DomainError, domainError, err, ok, type Plan, type PlanId, type Result, type UserId } from "@fdash/domain";
+import {
+  type DomainError,
+  domainError,
+  err,
+  ok,
+  type Plan,
+  type PlanId,
+  type Result,
+  type UserId,
+} from "@fdash/domain";
 import type { Clock } from "../ports/clock.ts";
 import type { PlanStore } from "../ports/plan-store.ts";
 

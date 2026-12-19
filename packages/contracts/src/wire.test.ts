@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { ApiErrorSchema, ERROR_CODES, VfsPathStringSchema } from "./common.ts";
 import { routes } from "./http/routes.ts";
-import { SupervisorToWorkerSchema, WORKER_PROTOCOL_VERSION, WorkerToSupervisorSchema } from "./ipc/worker-protocol.ts";
+import {
+  SupervisorToWorkerSchema,
+  WORKER_PROTOCOL_VERSION,
+  WorkerToSupervisorSchema,
+} from "./ipc/worker-protocol.ts";
 import { JobSchema } from "./jobs.ts";
 import { PlanSchema } from "./plans.ts";
 import { PluginManifestSchema } from "./plugins/manifest.ts";
@@ -79,7 +83,9 @@ describe("HTTP route table", () => {
   });
 
   it("parses job status lists from the query string", () => {
-    expect(routes.listJobs.query.parse({ status: "running,queued" })).toEqual({ status: ["running", "queued"] });
+    expect(routes.listJobs.query.parse({ status: "running,queued" })).toEqual({
+      status: ["running", "queued"],
+    });
     expect(routes.listJobs.query.safeParse({ status: "running,nope" }).success).toBe(false);
   });
 
@@ -92,7 +98,9 @@ describe("HTTP route table", () => {
 describe("WebSocket messages", () => {
   it("accepts watch requests and caps their size", () => {
     expect(WsClientMessageSchema.safeParse({ type: "watch", paths: ["media:/a"] }).success).toBe(true);
-    expect(WsClientMessageSchema.safeParse({ type: "watch", paths: Array(201).fill("media:/a") }).success).toBe(false);
+    expect(
+      WsClientMessageSchema.safeParse({ type: "watch", paths: Array(201).fill("media:/a") }).success,
+    ).toBe(false);
     expect(WsClientMessageSchema.safeParse({ type: "subscribeAll" }).success).toBe(false);
   });
 
@@ -108,7 +116,18 @@ describe("worker IPC protocol", () => {
       type: "start",
       protocolVersion: WORKER_PROTOCOL_VERSION,
       job: { id: "job-1", kind: "plan", attempt: 1, plan },
-      roots: [{ id: "media", osPath: "/data/media", capabilities: { writable: true, caseSensitive: true, supportsSymlinks: true, supportsPosixPermissions: true } }],
+      roots: [
+        {
+          id: "media",
+          osPath: "/data/media",
+          capabilities: {
+            writable: true,
+            caseSensitive: true,
+            supportsSymlinks: true,
+            supportsPosixPermissions: true,
+          },
+        },
+      ],
       completedSteps: [],
       heartbeatIntervalMs: 2000,
       verifyCrossDeviceMoveWithChecksum: false,
@@ -136,10 +155,14 @@ describe("plugin manifest (M5 draft)", () => {
   };
 
   it("accepts the brief's example shape and x- extensions", () => {
-    expect(PluginManifestSchema.safeParse({ ...manifest, "x-homepage": "https://example.org" }).success).toBe(true);
+    expect(PluginManifestSchema.safeParse({ ...manifest, "x-homepage": "https://example.org" }).success).toBe(
+      true,
+    );
   });
 
   it("rejects unknown top-level fields without the x- prefix", () => {
-    expect(PluginManifestSchema.safeParse({ ...manifest, homepage: "https://example.org" }).success).toBe(false);
+    expect(PluginManifestSchema.safeParse({ ...manifest, homepage: "https://example.org" }).success).toBe(
+      false,
+    );
   });
 });

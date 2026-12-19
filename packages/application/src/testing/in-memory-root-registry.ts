@@ -22,6 +22,8 @@ export class InMemoryRootRegistry implements RootRegistry {
 
   provider(id: RootId): Result<VfsProvider, DomainError> {
     const provider = this.#providers.get(id);
-    return provider === undefined ? err(domainError("NOT_FOUND", `Unknown root '${id}'`, { rootId: id })) : ok(provider);
+    return provider === undefined
+      ? err(domainError("NOT_FOUND", `Unknown root '${id}'`, { rootId: id }))
+      : ok(provider);
   }
 }

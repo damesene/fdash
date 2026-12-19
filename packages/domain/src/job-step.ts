@@ -1,6 +1,6 @@
 import type { Brand } from "./brand.ts";
-import type { DomainErrorCode } from "./errors.ts";
 import type { EntryName } from "./entry-name.ts";
+import type { DomainErrorCode } from "./errors.ts";
 import type { VfsPath } from "./vfs-path.ts";
 
 /**

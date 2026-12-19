@@ -34,8 +34,8 @@ describe("job state machine", () => {
     });
   });
 
-  it("accepts a transition if and only if the table allows it", () => {
-    fc.assert(
+  it("accepts a transition if and only if the table allows it", async () => {
+    await fc.assert(
       fc.property(statusArb, statusArb, (from, to) => {
         const result = transitionJob(withStatus(from), to, { now: 2000, error: failure });
         expect(result.ok).toBe(canTransition(from, to));
@@ -46,8 +46,8 @@ describe("job state machine", () => {
     );
   });
 
-  it("random walks only visit allowed statuses and stop at terminal ones", () => {
-    fc.assert(
+  it("random walks only visit allowed statuses and stop at terminal ones", async () => {
+    await fc.assert(
       fc.property(fc.array(statusArb, { maxLength: 30 }), (attempts) => {
         let job: Job = queued;
         let now = 1000;

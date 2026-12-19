@@ -1,0 +1,119 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.6.11/schema.json",
+  "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
+  "files": {
+    "ignoreUnknown": true,
+    "includes": ["**", "!**/dist", "!**/coverage", "!pnpm-lock.yaml", "!docs/brief.md"]
+  },
+  "formatter": { "enabled": true, "indentStyle": "space", "indentWidth": 2, "lineWidth": 110 },
+  "javascript": { "formatter": { "quoteStyle": "double", "trailingCommas": "all", "semicolons": "always" } },
+  "assist": { "enabled": true, "actions": { "source": { "organizeImports": "on" } } },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "recommended",
+      "suspicious": {
+        "noExplicitAny": "error",
+        "noTsIgnore": "error",
+        "noConsole": "error",
+        "noEmptyBlockStatements": "error"
+      },
+      "style": {
+        "noNonNullAssertion": "error",
+        "noDefaultExport": "error",
+        "noProcessEnv": "error",
+        "useImportType": "error",
+        "useExportType": "error",
+        "noParameterAssign": "error",
+        "useConst": "error"
+      },
+      "correctness": { "noUnusedImports": "error", "noUnusedVariables": "error" }
+    }
+  },
+  "overrides": [
+    {
+      "includes": ["**/*.test.ts", "**/*.test.tsx", "tooling/**", "**/test-support/**"],
+      "linter": { "rules": { "style": { "noNonNullAssertion": "off" } } }
+    },
+    {
+      "includes": [
+        "*.config.ts",
+        "*.config.mjs",
+        "**/vite.config.ts",
+        "eslint.config.mjs",
+        "plugins/*/src/server.ts"
+      ],
+      "linter": { "rules": { "style": { "noDefaultExport": "off" } } }
+    },
+    {
+      "includes": [
+        "apps/*/src/main.ts",
+        "apps/server/src/config/**",
+        "tooling/**",
+        "*.config.ts",
+        "*.config.mjs"
+      ],
+      "linter": { "rules": { "style": { "noProcessEnv": "off" }, "suspicious": { "noConsole": "off" } } }
+    },
+    {
+      "includes": ["apps/web/src/**", "!apps/web/src/infrastructure/**", "!apps/web/src/main.tsx"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedGlobals": {
+              "level": "error",
+              "options": {
+                "deniedGlobals": {
+                  "fetch": "Browser I/O belongs in src/infrastructure (use CoreClient).",
+                  "WebSocket": "Browser I/O belongs in src/infrastructure (use CoreClient).",
+                  "XMLHttpRequest": "Browser I/O belongs in src/infrastructure (use CoreClient).",
+                  "EventSource": "Browser I/O belongs in src/infrastructure (use CoreClient).",
+                  "localStorage": "Browser storage belongs in src/infrastructure (use the Storage port).",
+                  "sessionStorage": "Browser storage belongs in src/infrastructure (use the Storage port).",
+                  "indexedDB": "Browser storage belongs in src/infrastructure (use the Storage port).",
+                  "caches": "Browser storage belongs in src/infrastructure.",
+                  "navigator": "Platform APIs belong in src/infrastructure (use the Platform port).",
+                  "window": "Browser APIs belong in src/infrastructure.",
+                  "document": "Browser APIs belong in src/infrastructure."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["plugins/**", "templates/plugin/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "node:fs": "Plugins get files only through the SDK.",
+                  "node:fs/promises": "Plugins get files only through the SDK.",
+                  "node:child_process": "Plugins cannot start processes.",
+                  "node:net": "Plugins use t.http from the SDK.",
+                  "node:http": "Plugins use t.http from the SDK.",
+                  "node:https": "Plugins use t.http from the SDK.",
+                  "node:http2": "Plugins use t.http from the SDK.",
+                  "node:dgram": "Plugins use t.http from the SDK.",
+                  "node:tls": "Plugins use t.http from the SDK.",
+                  "node:worker_threads": "Plugins cannot start threads.",
+                  "node:cluster": "Plugins cannot start processes.",
+                  "fs": "Plugins get files only through the SDK.",
+                  "child_process": "Plugins cannot start processes.",
+                  "net": "Plugins use t.http from the SDK.",
+                  "http": "Plugins use t.http from the SDK.",
+                  "https": "Plugins use t.http from the SDK.",
+                  "worker_threads": "Plugins cannot start threads."
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

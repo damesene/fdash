@@ -7,8 +7,8 @@
 
 Decisions taken without the owner that the owner should confirm or change.
 
-| ID | Decision | Reason | Alternatives considered | Recommendation | Confidence | Cost to change |
-|---|---|---|---|---|---|---|
+| ID  | Decision | Reason | Alternatives considered | Recommendation | Confidence | Cost to change |
+| --- | -------- | ------ | ----------------------- | -------------- | ---------- | -------------- |
 
 ## Open questions
 

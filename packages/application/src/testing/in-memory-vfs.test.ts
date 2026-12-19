@@ -46,7 +46,8 @@ describe("InMemoryVfs", () => {
   });
 
   it("honours a cancelled signal", async () => {
-    const signal = { aborted: true, addEventListener: () => {}, removeEventListener: () => {} };
+    const ignore = (): void => undefined;
+    const signal = { aborted: true, addEventListener: ignore, removeEventListener: ignore };
     expect(code(await vfs.list(p("/"), signal))).toBe("CANCELLED");
   });
 
@@ -63,7 +64,9 @@ describe("InMemoryVfs", () => {
   });
 
   it("writes files, refusing to overwrite unless asked", async () => {
-    expect(code(await vfs.write(p("/Movies/a.mkv"), bytes("new"), { overwrite: false }))).toBe("ALREADY_EXISTS");
+    expect(code(await vfs.write(p("/Movies/a.mkv"), bytes("new"), { overwrite: false }))).toBe(
+      "ALREADY_EXISTS",
+    );
     expect(vfs.readText("/Movies/a.mkv")).toBe("abcdef");
     expect(code(await vfs.write(p("/Movies/a.mkv"), bytes("new"), { overwrite: true }))).toBe("OK");
     expect(vfs.readText("/Movies/a.mkv")).toBe("new");
@@ -76,7 +79,9 @@ describe("InMemoryVfs", () => {
     expect(vfs.exists("/Movies/a.mkv")).toBe(false);
     expect(vfs.readText("/Empty/b.mkv")).toBe("abcdef");
     vfs.seedFile("/Empty/c.mkv", "c");
-    expect(code(await vfs.rename(p("/Empty/b.mkv"), p("/Empty/c.mkv"), { overwrite: false }))).toBe("ALREADY_EXISTS");
+    expect(code(await vfs.rename(p("/Empty/b.mkv"), p("/Empty/c.mkv"), { overwrite: false }))).toBe(
+      "ALREADY_EXISTS",
+    );
   });
 
   it("removes files and refuses non-empty directories unless recursive", async () => {
@@ -87,7 +92,10 @@ describe("InMemoryVfs", () => {
   });
 
   it("rejects every mutation on a read-only root", async () => {
-    const ro = new InMemoryVfs({ rootId: media, clock, capabilities: { writable: false } }).seedFile("/a", "x");
+    const ro = new InMemoryVfs({ rootId: media, clock, capabilities: { writable: false } }).seedFile(
+      "/a",
+      "x",
+    );
     expect(code(await ro.mkdir(p("/b")))).toBe("ROOT_READ_ONLY");
     expect(code(await ro.write(p("/b"), bytes("x"), { overwrite: false }))).toBe("ROOT_READ_ONLY");
     expect(code(await ro.rename(p("/a"), p("/c"), { overwrite: false }))).toBe("ROOT_READ_ONLY");
@@ -96,7 +104,10 @@ describe("InMemoryVfs", () => {
   });
 
   it("treats names case-insensitively on case-insensitive roots", async () => {
-    const ci = new InMemoryVfs({ rootId: media, clock, capabilities: { caseSensitive: false } }).seedFile("/Readme.md", "x");
+    const ci = new InMemoryVfs({ rootId: media, clock, capabilities: { caseSensitive: false } }).seedFile(
+      "/Readme.md",
+      "x",
+    );
     expect(code(await ci.write(p("/README.MD"), bytes("y"), { overwrite: false }))).toBe("ALREADY_EXISTS");
     expect(code(await ci.stat(p("/readme.md")))).toBe("OK");
   });

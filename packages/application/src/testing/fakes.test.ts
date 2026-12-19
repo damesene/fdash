@@ -1,4 +1,13 @@
-import { type JobId, type PlanId, type UserId, createPlan, createPlanJob, OWNER_IDENTITY, stepRef, unwrap } from "@fdash/domain";
+import {
+  createPlan,
+  createPlanJob,
+  type JobId,
+  OWNER_IDENTITY,
+  type PlanId,
+  stepRef,
+  type UserId,
+  unwrap,
+} from "@fdash/domain";
 import { describe, expect, it } from "vitest";
 import { ListRoots } from "../use-cases/list-roots.ts";
 import { FakeClock } from "./fake-clock.ts";
@@ -11,7 +20,13 @@ import { InMemoryVfs } from "./in-memory-vfs.ts";
 
 const alice = "alice" as UserId;
 const bob = "bob" as UserId;
-const plan = createPlan({ id: "p1" as PlanId, title: "t", origin: { kind: "core" }, operations: [], conflictPolicy: "ask" });
+const plan = createPlan({
+  id: "p1" as PlanId,
+  title: "t",
+  origin: { kind: "core" },
+  operations: [],
+  conflictPolicy: "ask",
+});
 
 describe("InMemoryPlanStore", () => {
   it("isolates owners and expires after the TTL since last access", async () => {
@@ -47,12 +62,20 @@ describe("InMemoryJobRepository", () => {
 
   it("prunes old finished jobs and stale drafts only", async () => {
     const repo = new InMemoryJobRepository();
-    const finished = { ...createPlanJob({ id: "j1" as JobId, ownerId: alice, plan, now: 1 }), status: "succeeded" as const, finishedAt: 10 };
+    const finished = {
+      ...createPlanJob({ id: "j1" as JobId, ownerId: alice, plan, now: 1 }),
+      status: "succeeded" as const,
+      finishedAt: 10,
+    };
     const recent = { ...finished, id: "j2" as JobId, finishedAt: 100 };
     const queued = createPlanJob({ id: "j3" as JobId, ownerId: alice, plan, now: 1 });
     for (const job of [finished, recent, queued]) await repo.save(job);
     expect(unwrap(await repo.prune({ finishedBefore: 50, draftsCreatedBefore: 50 }))).toBe(1);
-    expect(unwrap(await repo.list({})).map((j) => j.id).sort()).toEqual(["j2", "j3"]);
+    expect(
+      unwrap(await repo.list({}))
+        .map((j) => j.id)
+        .sort(),
+    ).toEqual(["j2", "j3"]);
   });
 });
 
@@ -62,7 +85,9 @@ describe("InMemoryTabSetRepository", () => {
     await repo.save(alice, { id: "t", ownerId: alice, name: "x", panels: [[], []], updatedAt: 1 });
     expect(unwrap(await repo.list(bob))).toEqual([]);
     expect((await repo.delete(bob, "t")).ok).toBe(false);
-    expect((await repo.save(bob, { id: "t", ownerId: bob, name: "y", panels: [[], []], updatedAt: 2 })).ok).toBe(false);
+    expect(
+      (await repo.save(bob, { id: "t", ownerId: bob, name: "y", panels: [[], []], updatedAt: 2 })).ok,
+    ).toBe(false);
   });
 });
 

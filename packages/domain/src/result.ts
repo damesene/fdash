@@ -30,10 +30,7 @@ export function mapResult<T, U, E>(result: Result<T, E>, fn: (value: T) => U): R
 }
 
 /** Chains a computation that can itself fail. */
-export function andThen<T, U, E, F>(
-  result: Result<T, E>,
-  fn: (value: T) => Result<U, F>,
-): Result<U, E | F> {
+export function andThen<T, U, E, F>(result: Result<T, E>, fn: (value: T) => Result<U, F>): Result<U, E | F> {
   return result.ok ? fn(result.value) : result;
 }
 

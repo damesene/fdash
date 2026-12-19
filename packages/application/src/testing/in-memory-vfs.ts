@@ -70,7 +70,12 @@ export class InMemoryVfs implements VfsProvider {
       supportsPosixPermissions: false,
       ...options.capabilities,
     };
-    this.#root = { kind: "directory", name: "" as EntryName, mtimeMs: this.#clock.now(), children: new Map() };
+    this.#root = {
+      kind: "directory",
+      name: "" as EntryName,
+      mtimeMs: this.#clock.now(),
+      children: new Map(),
+    };
   }
 
   // ---- test helpers -------------------------------------------------------------------------
@@ -83,7 +88,12 @@ export class InMemoryVfs implements VfsProvider {
       if (existing?.kind === "file") {
         throw new Error(`seedDir: ${pathText} crosses a file`);
       }
-      const next: DirNode = existing ?? { kind: "directory", name, mtimeMs: this.#clock.now(), children: new Map() };
+      const next: DirNode = existing ?? {
+        kind: "directory",
+        name,
+        mtimeMs: this.#clock.now(),
+        children: new Map(),
+      };
       dir.children.set(this.#key(name), next);
       dir = next;
     }
@@ -132,7 +142,9 @@ export class InMemoryVfs implements VfsProvider {
     if (!node.ok) {
       return node;
     }
-    const entries = [...node.value.children.values()].map((child) => this.#entry(dir.child(child.name), child));
+    const entries = [...node.value.children.values()].map((child) =>
+      this.#entry(dir.child(child.name), child),
+    );
     return ok({ entries, unsupported: [] });
   }
 
@@ -169,7 +181,12 @@ export class InMemoryVfs implements VfsProvider {
     if (parent.children.has(this.#key(name))) {
       return err(domainError("ALREADY_EXISTS", "Already exists", { path: path.toString() }));
     }
-    parent.children.set(this.#key(name), { kind: "directory", name, mtimeMs: this.#clock.now(), children: new Map() });
+    parent.children.set(this.#key(name), {
+      kind: "directory",
+      name,
+      mtimeMs: this.#clock.now(),
+      children: new Map(),
+    });
     parent.mtimeMs = this.#clock.now();
     return ok();
   }
@@ -214,7 +231,11 @@ export class InMemoryVfs implements VfsProvider {
     return ok();
   }
 
-  async rename(from: VfsPath, to: VfsPath, options: { readonly overwrite: boolean }): Promise<Result<void, DomainError>> {
+  async rename(
+    from: VfsPath,
+    to: VfsPath,
+    options: { readonly overwrite: boolean },
+  ): Promise<Result<void, DomainError>> {
     const source = this.#prepareTarget(from);
     if (!source.ok) {
       return source;
@@ -224,7 +245,12 @@ export class InMemoryVfs implements VfsProvider {
       return err(domainError("NOT_FOUND", "Not found", { path: from.toString() }));
     }
     if (from.isAncestorOf(to)) {
-      return err(domainError("CYCLE", "Cannot move a directory into itself", { from: from.toString(), to: to.toString() }));
+      return err(
+        domainError("CYCLE", "Cannot move a directory into itself", {
+          from: from.toString(),
+          to: to.toString(),
+        }),
+      );
     }
     const target = this.#prepareTarget(to);
     if (!target.ok) {
@@ -254,7 +280,9 @@ export class InMemoryVfs implements VfsProvider {
       return err(domainError("NOT_FOUND", "Not found", { path: path.toString() }));
     }
     if (node.kind === "directory" && node.children.size > 0 && !options.recursive) {
-      return err(domainError("IO_ERROR", "Directory is not empty", { path: path.toString(), reason: "notEmpty" }));
+      return err(
+        domainError("IO_ERROR", "Directory is not empty", { path: path.toString(), reason: "notEmpty" }),
+      );
     }
     parent.children.delete(this.#key(name));
     parent.mtimeMs = this.#clock.now();
@@ -320,7 +348,9 @@ export class InMemoryVfs implements VfsProvider {
   #entry(path: VfsPath, node: Node): Entry {
     const name = path.name ?? ("" as EntryName);
     const base = { path, name, mtimeMs: node.mtimeMs, isHidden: path.isRoot ? false : isHiddenName(name) };
-    return node.kind === "file" ? { ...base, kind: "file", size: node.content.byteLength } : { ...base, kind: "directory" };
+    return node.kind === "file"
+      ? { ...base, kind: "file", size: node.content.byteLength }
+      : { ...base, kind: "directory" };
   }
 
   #used(node: Node): number {

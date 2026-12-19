@@ -31,7 +31,7 @@ function issues(operations: Operation[]): PlanIssue[] {
     return [];
   }
   expect(result.error.code).toBe("VALIDATION_ERROR");
-  return result.error.details?.["issues"] as PlanIssue[];
+  return result.error.details?.issues as PlanIssue[];
 }
 const codes = (operations: Operation[]) => issues(operations).map((issue) => issue.code);
 
@@ -74,7 +74,8 @@ describe("validatePlan", () => {
       { type: "copy", from: p("media:/x/a"), to: p("media:/t/a") },
       { type: "copy", from: p("media:/y/a"), to: p("media:/t/a") },
     ]);
-    expect(result).toEqual([{ operationIndex: 1, code: "CONFLICT", message: expect.stringContaining("Operation 0") }]);
+    expect(result.map((issue) => [issue.operationIndex, issue.code])).toEqual([[1, "CONFLICT"]]);
+    expect(result[0]?.message).toContain("Operation 0");
   });
 
   it("treats a rename target as a write target", () => {
@@ -107,7 +108,9 @@ describe("validatePlan", () => {
   });
 
   it("enforces the writeFile size limit", () => {
-    expect(codes([{ type: "writeFile", path: p("media:/a"), content: new Uint8Array(5) }])).toEqual(["VALIDATION_ERROR"]);
+    expect(codes([{ type: "writeFile", path: p("media:/a"), content: new Uint8Array(5) }])).toEqual([
+      "VALIDATION_ERROR",
+    ]);
   });
 
   it("reports every issue with its operation index", () => {

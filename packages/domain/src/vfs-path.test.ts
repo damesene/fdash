@@ -51,8 +51,8 @@ describe("VfsPath.parse", () => {
     expect(nfc.equals(nfd)).toBe(false);
   });
 
-  it("round-trips through the wire format for any valid segments", () => {
-    fc.assert(
+  it("round-trips through the wire format for any valid segments", async () => {
+    await fc.assert(
       fc.property(rootIdArb, fc.array(validName, { maxLength: 8 }), (rootId, segments) => {
         const path = VfsPath.fromSegments(rootId as RootId, segments.map(name));
         const reparsed = unwrap(VfsPath.parseWire(path.toString()));
@@ -62,8 +62,8 @@ describe("VfsPath.parse", () => {
     );
   });
 
-  it("never yields a segment that is empty, '.', '..' or contains '/' or NUL", () => {
-    fc.assert(
+  it("never yields a segment that is empty, '.', '..' or contains '/' or NUL", async () => {
+    await fc.assert(
       fc.property(fc.string({ maxLength: 40 }), (text) => {
         const result = VfsPath.parse(media, text);
         if (result.ok) {
@@ -96,8 +96,8 @@ describe("VfsPath navigation", () => {
   const movies = unwrap(VfsPath.parse(media, "/Movies"));
   const alien = movies.child(name("Alien"));
 
-  it("child and parent are inverse", () => {
-    fc.assert(
+  it("child and parent are inverse", async () => {
+    await fc.assert(
       fc.property(fc.array(validName, { maxLength: 6 }), validName, (segments, last) => {
         const base = VfsPath.fromSegments(media, segments.map(name));
         expect(base.child(name(last)).parent()?.equals(base)).toBe(true);

@@ -32,11 +32,20 @@ describe("FdashConfigSchema", () => {
     const roots = [{ id: "media", path: "/m" }];
     expect(FdashConfigSchema.safeParse({ roots, srever: {} }).success).toBe(false);
     expect(FdashConfigSchema.safeParse({ roots, server: { prot: 1 } }).success).toBe(false);
-    expect(FdashConfigSchema.safeParse({ roots: [{ id: "media", path: "/m", writeable: true }] }).success).toBe(false);
+    expect(
+      FdashConfigSchema.safeParse({ roots: [{ id: "media", path: "/m", writeable: true }] }).success,
+    ).toBe(false);
   });
 
   it("rejects duplicate and malformed root ids", () => {
-    expect(FdashConfigSchema.safeParse({ roots: [{ id: "a", path: "/a" }, { id: "a", path: "/b" }] }).success).toBe(false);
+    expect(
+      FdashConfigSchema.safeParse({
+        roots: [
+          { id: "a", path: "/a" },
+          { id: "a", path: "/b" },
+        ],
+      }).success,
+    ).toBe(false);
     expect(FdashConfigSchema.safeParse({ roots: [{ id: "Media", path: "/a" }] }).success).toBe(false);
   });
 
@@ -45,8 +54,8 @@ describe("FdashConfigSchema", () => {
     expect(FdashConfigSchema.safeParse({ roots, server: { port: 70000 } }).success).toBe(false);
     expect(FdashConfigSchema.safeParse({ roots, server: { publicUrl: "not a url" } }).success).toBe(false);
     expect(FdashConfigSchema.safeParse({ roots, jobs: { maxConcurrent: 0 } }).success).toBe(false);
-    expect(FdashConfigSchema.parse({ roots, server: { publicUrl: "https://files.example.org" } }).server.publicUrl).toBe(
-      "https://files.example.org",
-    );
+    expect(
+      FdashConfigSchema.parse({ roots, server: { publicUrl: "https://files.example.org" } }).server.publicUrl,
+    ).toBe("https://files.example.org");
   });
 });

@@ -1,4 +1,13 @@
-import { type DomainError, domainError, err, ok, OWNER_IDENTITY, type Result, type UserId, type UserIdentity } from "@fdash/domain";
+import {
+  type DomainError,
+  domainError,
+  err,
+  OWNER_IDENTITY,
+  ok,
+  type Result,
+  type UserId,
+  type UserIdentity,
+} from "@fdash/domain";
 import type { IdentityProvider, RequestMeta } from "../ports/identity-provider.ts";
 
 /**

@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { parseEntryName } from "./entry-name.ts";
 import type { PlanId } from "./ids.ts";
-import { buildCreateFolderPlan, buildDeletePlan, buildRenamePlan, buildTransferPlan } from "./plan-builder.ts";
+import {
+  buildCreateFolderPlan,
+  buildDeletePlan,
+  buildRenamePlan,
+  buildTransferPlan,
+} from "./plan-builder.ts";
 import { unwrap } from "./result.ts";
 import { VfsPath } from "./vfs-path.ts";
 
@@ -11,7 +16,13 @@ const p = (text: string): VfsPath => unwrap(VfsPath.parseWire(text));
 describe("buildTransferPlan", () => {
   it("maps every source to targetDir/<name> with the chosen operation", () => {
     const plan = unwrap(
-      buildTransferPlan({ id, kind: "move", sources: [p("media:/a.txt"), p("media:/dir")], targetDir: p("backup:/x"), conflictPolicy: "rename" }),
+      buildTransferPlan({
+        id,
+        kind: "move",
+        sources: [p("media:/a.txt"), p("media:/dir")],
+        targetDir: p("backup:/x"),
+        conflictPolicy: "rename",
+      }),
     );
     expect(plan.operations.map((op) => (op.type === "move" ? `${op.from}>${op.to}` : op.type))).toEqual([
       "media:/a.txt>backup:/x/a.txt",
@@ -23,8 +34,18 @@ describe("buildTransferPlan", () => {
   });
 
   it("rejects an empty selection and a root as source", () => {
-    expect(buildTransferPlan({ id, kind: "copy", sources: [], targetDir: p("media:/"), conflictPolicy: "ask" }).ok).toBe(false);
-    expect(buildTransferPlan({ id, kind: "copy", sources: [p("media:/")], targetDir: p("backup:/"), conflictPolicy: "ask" }).ok).toBe(false);
+    expect(
+      buildTransferPlan({ id, kind: "copy", sources: [], targetDir: p("media:/"), conflictPolicy: "ask" }).ok,
+    ).toBe(false);
+    expect(
+      buildTransferPlan({
+        id,
+        kind: "copy",
+        sources: [p("media:/")],
+        targetDir: p("backup:/"),
+        conflictPolicy: "ask",
+      }).ok,
+    ).toBe(false);
   });
 });
 

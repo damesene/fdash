@@ -34,13 +34,13 @@ brief disagree, the brief wins and this file must be fixed.
 
 ## Where things go
 
-| Path | Content |
-|---|---|
-| `docs/brief.md` | Approved implementation brief. Change only with the owner's approval. |
-| `docs/architecture.md` | Living overview of the system as built. |
-| `docs/adr/` | Architecture decision records, `NNNN-kebab-title.md`, from `docs/adr/template.md`. |
-| `docs/decisions-log.md` | Small decisions, one line each. |
-| `docs/progress/` | `STATUS.md`, `open-questions.md`, milestone plans (`m1-plan.md`) and reviews (`m1-review.md`). |
+| Path                    | Content                                                                                        |
+| ----------------------- | ---------------------------------------------------------------------------------------------- |
+| `docs/brief.md`         | Approved implementation brief. Change only with the owner's approval.                          |
+| `docs/architecture.md`  | Living overview of the system as built.                                                        |
+| `docs/adr/`             | Architecture decision records, `NNNN-kebab-title.md`, from `docs/adr/template.md`.             |
+| `docs/decisions-log.md` | Small decisions, one line each.                                                                |
+| `docs/progress/`        | `STATUS.md`, `open-questions.md`, milestone plans (`m1-plan.md`) and reviews (`m1-review.md`). |
 
 ## Architectural principles
 
@@ -102,21 +102,21 @@ docs/              See "Where things go"
 
 ## Allowed imports
 
-| Package | May import (workspace) | Must not import |
-|---|---|---|
-| `domain` | nothing | any workspace package, `node:*`, DOM, React, zod, any I/O library |
-| `application` | `domain` | everything else, `node:*`, DOM, React, zod |
-| `contracts` | nothing (third party: zod) | any workspace package |
-| `adapters-node` | `domain`, `application`, `contracts` | `web-core`, `ui-kit`, any app, `plugin-sdk` |
-| `job-runtime` | `domain`, `application`, `contracts`, `adapters-node` | web packages, apps |
-| `plugin-sdk` | `contracts` | `domain`, `application`, `adapters-node`, `job-runtime`, web packages, apps |
-| `web-core` | `contracts` | React, DOM globals (use ports), Node packages, `ui-kit`, apps |
-| `ui-kit` | nothing internal (third party: React, Radix, Tailwind) | any workspace package |
-| `apps/server` | `domain`, `application`, `contracts`, `adapters-node` | `job-runtime`, web packages |
-| `apps/worker` | `domain`, `contracts`, `adapters-node`, `job-runtime` | web packages, `apps/*` |
-| `apps/plugin-host` | `contracts`, `adapters-node` | `domain`, `application`, `job-runtime`, `plugin-sdk`, web packages |
-| `apps/web` | `web-core`, `ui-kit`, `contracts`, `plugin-sdk` (web entry, via import map) | Node packages, `domain`, `application` |
-| `plugins/*` | `plugin-sdk` only | everything else |
+| Package            | May import (workspace)                                                      | Must not import                                                             |
+| ------------------ | --------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `domain`           | nothing                                                                     | any workspace package, `node:*`, DOM, React, zod, any I/O library           |
+| `application`      | `domain`                                                                    | everything else, `node:*`, DOM, React, zod                                  |
+| `contracts`        | nothing (third party: zod)                                                  | any workspace package                                                       |
+| `adapters-node`    | `domain`, `application`, `contracts`                                        | `web-core`, `ui-kit`, any app, `plugin-sdk`                                 |
+| `job-runtime`      | `domain`, `application`, `contracts`, `adapters-node`                       | web packages, apps                                                          |
+| `plugin-sdk`       | `contracts`                                                                 | `domain`, `application`, `adapters-node`, `job-runtime`, web packages, apps |
+| `web-core`         | `contracts`                                                                 | React, DOM globals (use ports), Node packages, `ui-kit`, apps               |
+| `ui-kit`           | nothing internal (third party: React, Radix, Tailwind)                      | any workspace package                                                       |
+| `apps/server`      | `domain`, `application`, `contracts`, `adapters-node`                       | `job-runtime`, web packages                                                 |
+| `apps/worker`      | `domain`, `contracts`, `adapters-node`, `job-runtime`                       | web packages, `apps/*`                                                      |
+| `apps/plugin-host` | `contracts`, `adapters-node`                                                | `domain`, `application`, `job-runtime`, `plugin-sdk`, web packages          |
+| `apps/web`         | `web-core`, `ui-kit`, `contracts`, `plugin-sdk` (web entry, via import map) | Node packages, `domain`, `application`                                      |
+| `plugins/*`        | `plugin-sdk` only                                                           | everything else                                                             |
 
 Additional rules:
 

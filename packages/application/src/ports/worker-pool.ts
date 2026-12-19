@@ -1,4 +1,13 @@
-import type { DomainError, Job, JobProgress, JobResult, JobStep, Result, StepRef, VfsPath } from "@fdash/domain";
+import type {
+  DomainError,
+  Job,
+  JobProgress,
+  JobResult,
+  JobStep,
+  Result,
+  StepRef,
+  VfsPath,
+} from "@fdash/domain";
 import type { JobAnswer, JobQuestion } from "../jobs.ts";
 import type { JobLogEntry } from "./job-repository.ts";
 

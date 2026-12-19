@@ -1,4 +1,13 @@
-import { type DomainError, domainError, err, type Job, type JobId, ok, type Result, type VfsPath } from "@fdash/domain";
+import {
+  type DomainError,
+  domainError,
+  err,
+  type Job,
+  type JobId,
+  ok,
+  type Result,
+  type VfsPath,
+} from "@fdash/domain";
 import type { JobAnswer } from "../jobs.ts";
 import type { FileWatcher, Unsubscribe } from "../ports/file-watcher.ts";
 import type { JobScheduler } from "../ports/job-scheduler.ts";
@@ -63,7 +72,10 @@ export class FakeWorkerPool implements WorkerPool {
   readonly orphanCleanups: (readonly Job[])[] = [];
   failNextStart = false;
 
-  start(request: WorkerStartRequest, listener: (event: WorkerEvent) => void): Result<WorkerHandle, DomainError> {
+  start(
+    request: WorkerStartRequest,
+    listener: (event: WorkerEvent) => void,
+  ): Result<WorkerHandle, DomainError> {
     if (this.failNextStart) {
       this.failNextStart = false;
       return err(domainError("IO_ERROR", "Simulated spawn failure"));
