@@ -11,6 +11,13 @@ export { AllowAllAccessPolicy } from "./identity/allow-all-access-policy.ts";
 export { SingleUserIdentityProvider } from "./identity/single-user-identity-provider.ts";
 export { ForkProcessLauncher, permissionArgs } from "./process/fork-process-launcher.ts";
 export { connectToParent } from "./process/parent-transport.ts";
+export {
+  defineVersionedFormat,
+  type Migration,
+  type StoredFormatError,
+  type StoredFormatResult,
+  type VersionedFormat,
+} from "./storage/versioned-format.ts";
 export { type LogLevel, PinoLogger } from "./system/pino-logger.ts";
 export { ProcessExitLifecycle, RESTART_EXIT_CODE } from "./system/process-exit-lifecycle.ts";
 export { SystemClock } from "./system/system-clock.ts";

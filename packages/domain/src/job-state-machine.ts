@@ -59,6 +59,13 @@ export function transitionJob(job: Job, to: JobStatus, options: TransitionOption
       }),
     );
   }
+  if (job.status === "interrupted" && to === "queued" && job.notResumable !== undefined) {
+    return err(
+      domainError("INVALID_TRANSITION", `This job cannot be resumed: ${job.notResumable.reason}`, {
+        jobId: job.id,
+      }),
+    );
+  }
   if (to === "failed" && options.error === undefined) {
     return err(domainError("VALIDATION_ERROR", "A failed job needs an error", { jobId: job.id }));
   }

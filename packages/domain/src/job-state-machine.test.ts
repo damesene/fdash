@@ -108,4 +108,15 @@ describe("job state machine", () => {
     transitionJob(queued, "running", { now: 2000 });
     expect(queued).toEqual(snapshot);
   });
+
+  it("never resumes a job marked as not resumable, but lets it be discarded", () => {
+    const interrupted: Job = {
+      ...queued,
+      status: "interrupted",
+      notResumable: { reason: "its plan was stored by an older version that cannot be read" },
+    };
+    const resumed = transitionJob(interrupted, "queued", { now: 5 });
+    expect(!resumed.ok && resumed.error.message).toMatch(/cannot be resumed: its plan/);
+    expect(transitionJob(interrupted, "cancelled", { now: 5 }).ok).toBe(true);
+  });
 });

@@ -78,6 +78,12 @@ export interface Job {
   readonly finishedAt?: number;
   /** 1 for the first run, incremented on every resume. */
   readonly attempt: number;
+  /**
+   * Set on an interrupted job that cannot be resumed, with an explanation for the user: its stored
+   * plan or task could not be migrated to this version (D1), or what it needs is gone. It can only
+   * be discarded.
+   */
+  readonly notResumable?: { readonly reason: string };
 }
 
 export const INITIAL_PROGRESS: JobProgress = { phase: "scanning", bytesDone: 0, itemsDone: 0 };
