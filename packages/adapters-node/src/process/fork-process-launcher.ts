@@ -1,17 +1,24 @@
 import { type ChildProcess, fork } from "node:child_process";
+import type { Readable, Writable } from "node:stream";
 import type {
   ExitListener,
+  IncomingBinaryStream,
   ManagedProcess,
+  OutgoingBinaryStream,
   ProcessLauncher,
   ProcessPermissions,
   ProcessSpec,
 } from "@fdash/application";
+import { CHILD_BINARY_IN_FD, CHILD_BINARY_OUT_FD } from "./binary-fds.ts";
+import { StreamTransport } from "./stream-transport.ts";
 
 /**
- * Launches Node.js children with `child_process.fork`: an IPC channel, JSON serialisation and, on
- * POSIX, a new process group (`detached`) so the whole group can be signalled with `kill(-pid)`.
- * Children are not tied to the parent's lifetime by the OS; they must exit when the IPC channel
- * disconnects (see the worker entry point).
+ * Launches Node.js children with `child_process.fork` and connects them through a
+ * {@link StreamTransport}: JSON messages over the IPC channel (`serialization: "json"`, never
+ * handles) and raw binary streams over two extra pipes (fd 4 into the child, fd 5 out of it).
+ * On POSIX the child gets a new process group (`detached`) so the whole group can be signalled with
+ * `kill(-pid)`. Children are not tied to the parent's lifetime by the OS; they must exit when the
+ * link disconnects (`connectToParent`).
  */
 export class ForkProcessLauncher implements ProcessLauncher {
   readonly #platform: NodeJS.Platform;
@@ -27,7 +34,7 @@ export class ForkProcessLauncher implements ProcessLauncher {
       execArgv: [...(spec.runtimeArgs ?? []), ...permissionArgs(spec.permissions)],
       env: { ...(spec.env ?? {}) },
       serialization: "json",
-      stdio: ["ignore", "inherit", "inherit", "ipc"],
+      stdio: ["ignore", "inherit", "inherit", "ipc", "pipe", "pipe"],
     });
     return new ForkedProcess(child, ownGroup);
   }
@@ -50,12 +57,34 @@ export function permissionArgs(permissions: ProcessPermissions | undefined): str
 class ForkedProcess implements ManagedProcess {
   readonly #child: ChildProcess;
   readonly #ownGroup: boolean;
+  readonly #transport: StreamTransport;
   readonly #exitListeners: ExitListener[] = [];
   #exit: { code: number | null; signal: string | null } | undefined;
 
   constructor(child: ChildProcess, ownGroup: boolean) {
     this.#child = child;
     this.#ownGroup = ownGroup;
+    const pipes: readonly unknown[] = child.stdio;
+    const toChild = pipes[CHILD_BINARY_IN_FD] as Writable;
+    const fromChild = pipes[CHILD_BINARY_OUT_FD] as Readable;
+    this.#transport = new StreamTransport(
+      {
+        send: (message) =>
+          child.connected &&
+          child.send(message as object, (error) => {
+            // Delivery failures surface as a disconnect or exit; nothing to do per message.
+            void error;
+          }),
+        onMessage: (listener) => child.on("message", (message: unknown) => listener(message)),
+        onDisconnect: (listener) => child.once("disconnect", listener),
+        isConnected: () => child.connected,
+        close: () => {
+          if (child.connected) child.disconnect();
+        },
+      },
+      toChild,
+      fromChild,
+    );
     child.once("exit", (code, signal) => this.#finish(code, signal));
     // A spawn failure emits "error" and possibly no "exit".
     child.once("error", () => {
@@ -68,17 +97,31 @@ class ForkedProcess implements ManagedProcess {
   }
 
   send(message: unknown): boolean {
-    if (!this.#child.connected) {
-      return false;
-    }
-    return this.#child.send(message as object, (error) => {
-      // Delivery failures surface as a disconnect or exit; nothing to do per message.
-      void error;
-    });
+    return this.#transport.send(message);
   }
 
   onMessage(listener: (message: unknown) => void): void {
-    this.#child.on("message", (message: unknown) => listener(message));
+    this.#transport.onMessage(listener);
+  }
+
+  onConnect(listener: () => void): void {
+    this.#transport.onConnect(listener);
+  }
+
+  onDisconnect(listener: () => void): void {
+    this.#transport.onDisconnect(listener);
+  }
+
+  openStream(): OutgoingBinaryStream {
+    return this.#transport.openStream();
+  }
+
+  onStream(listener: (stream: IncomingBinaryStream) => void): void {
+    this.#transport.onStream(listener);
+  }
+
+  close(): void {
+    this.#transport.close();
   }
 
   onExit(listener: ExitListener): void {
@@ -105,12 +148,6 @@ class ForkedProcess implements ManagedProcess {
       if (!(error instanceof Error && "code" in error && error.code === "ESRCH")) {
         throw error;
       }
-    }
-  }
-
-  disconnect(): void {
-    if (this.#child.connected) {
-      this.#child.disconnect();
     }
   }
 

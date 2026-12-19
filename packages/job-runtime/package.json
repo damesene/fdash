@@ -12,6 +12,7 @@
     }
   },
   "dependencies": {
+    "@fdash/application": "workspace:*",
     "@fdash/contracts": "workspace:*"
   }
 }

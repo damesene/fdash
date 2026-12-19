@@ -1,10 +1,13 @@
+import type { MessageTransport } from "@fdash/application";
 import {
   type SupervisorToWorker,
   SupervisorToWorkerSchema,
   WORKER_PROTOCOL_VERSION,
   type WorkerToSupervisor,
 } from "@fdash/contracts";
-import type { SupervisorChannel, WorkerExit } from "./supervisor-channel.ts";
+
+/** How the worker process ends; the entry point maps this to `process.exit`. */
+export type WorkerExit = (code: number) => void;
 
 /** Exit codes the WorkerPool interprets (brief 7.3). */
 export const WORKER_EXIT_CODES = { completed: 0, supervisorGone: 0, protocolError: 70 } as const;
@@ -18,19 +21,19 @@ export interface WorkerTimers {
 /**
  * Runs inside a worker process: announces readiness, validates every message from the supervisor,
  * sends heartbeats while a job runs and exits when the supervisor disconnects, so an orphaned worker
- * never keeps running (brief 7.1).
+ * never keeps running (brief 7.1). It talks to the supervisor only through a `MessageTransport`.
  *
  * M0 scope: the protocol skeleton. Executing plans arrives in M3; until then `start` is answered
  * with a failed result (`UNSUPPORTED`).
  */
 export class WorkerRuntime {
-  readonly #channel: SupervisorChannel;
+  readonly #channel: MessageTransport;
   readonly #exit: WorkerExit;
   readonly #timers: WorkerTimers;
   #heartbeat: unknown;
   #finished = false;
 
-  constructor(channel: SupervisorChannel, exit: WorkerExit, timers: WorkerTimers) {
+  constructor(channel: MessageTransport, exit: WorkerExit, timers: WorkerTimers) {
     this.#channel = channel;
     this.#exit = exit;
     this.#timers = timers;

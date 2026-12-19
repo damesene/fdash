@@ -1,28 +1,7 @@
+import { createTransportPair } from "@fdash/application/testing";
 import { WORKER_PROTOCOL_VERSION } from "@fdash/contracts";
 import { describe, expect, it } from "vitest";
-import type { SupervisorChannel } from "./supervisor-channel.ts";
 import { WORKER_EXIT_CODES, WorkerRuntime, type WorkerTimers } from "./worker-runtime.ts";
-
-class FakeChannel implements SupervisorChannel {
-  readonly sent: unknown[] = [];
-  #onMessage: (message: unknown) => void = () => undefined;
-  #onDisconnect: () => void = () => undefined;
-  send(message: unknown): void {
-    this.sent.push(message);
-  }
-  onMessage(listener: (message: unknown) => void): void {
-    this.#onMessage = listener;
-  }
-  onDisconnect(listener: () => void): void {
-    this.#onDisconnect = listener;
-  }
-  deliver(message: unknown): void {
-    this.#onMessage(message);
-  }
-  disconnect(): void {
-    this.#onDisconnect();
-  }
-}
 
 class ManualTimers implements WorkerTimers {
   readonly active = new Set<number>();
@@ -40,12 +19,27 @@ class ManualTimers implements WorkerTimers {
   }
 }
 
+/** The worker talks over one end of an in-memory transport; the test plays the supervisor. */
 function setup() {
-  const channel = new FakeChannel();
+  const [supervisor, worker] = createTransportPair();
+  const sent: unknown[] = [];
+  supervisor.onMessage((message) => sent.push(message));
   const timers = new ManualTimers();
   const exits: number[] = [];
-  new WorkerRuntime(channel, (code) => exits.push(code), timers).start();
-  return { channel, timers, exits };
+  new WorkerRuntime(worker, (code) => exits.push(code), timers).start();
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+  const channel = {
+    sent,
+    deliver: async (message: unknown) => {
+      supervisor.send(message);
+      await settle();
+    },
+    disconnect: async () => {
+      supervisor.close();
+      await settle();
+    },
+  };
+  return { channel, timers, exits, settle };
 }
 
 const startMessage = {
@@ -56,27 +50,31 @@ const startMessage = {
 };
 
 describe("WorkerRuntime", () => {
-  it("announces readiness with its protocol version", () => {
-    expect(setup().channel.sent).toEqual([{ type: "ready", protocolVersion: WORKER_PROTOCOL_VERSION }]);
+  it("announces readiness with its protocol version", async () => {
+    const { channel, settle } = setup();
+    await settle();
+    expect(channel.sent).toEqual([{ type: "ready", protocolVersion: WORKER_PROTOCOL_VERSION }]);
   });
 
-  it("exits when the supervisor disconnects, only once", () => {
+  it("exits when the supervisor disconnects, only once", async () => {
     const { channel, exits } = setup();
-    channel.disconnect();
-    channel.disconnect();
+    await channel.disconnect();
+    await channel.disconnect();
     expect(exits).toEqual([WORKER_EXIT_CODES.supervisorGone]);
   });
 
-  it("exits with the protocol error code on an invalid message", () => {
-    const { channel, exits } = setup();
-    channel.deliver({ type: "start", protocolVersion: 999 });
+  it("exits with the protocol error code on an invalid message", async () => {
+    const { channel, exits, settle } = setup();
+    await channel.deliver({ type: "start", protocolVersion: 999 });
     expect(exits).toEqual([WORKER_EXIT_CODES.protocolError]);
+    await settle();
     expect(channel.sent.at(-1)).toMatchObject({ type: "log", level: "error" });
   });
 
-  it("answers start with UNSUPPORTED until M3 and stops its heartbeat", () => {
-    const { channel, timers, exits } = setup();
-    channel.deliver(startMessage);
+  it("answers start with UNSUPPORTED until M3 and stops its heartbeat", async () => {
+    const { channel, timers, exits, settle } = setup();
+    await channel.deliver(startMessage);
+    await settle();
     expect(channel.sent.at(-1)).toEqual({
       type: "result",
       status: "failed",
@@ -86,9 +84,10 @@ describe("WorkerRuntime", () => {
     expect(exits).toEqual([WORKER_EXIT_CODES.completed]);
   });
 
-  it("confirms cancellation", () => {
-    const { channel, exits } = setup();
-    channel.deliver({ type: "cancel", reason: "user" });
+  it("confirms cancellation", async () => {
+    const { channel, exits, settle } = setup();
+    await channel.deliver({ type: "cancel", reason: "user" });
+    await settle();
     expect(channel.sent.at(-1)).toEqual({ type: "result", status: "cancelled" });
     expect(exits).toEqual([0]);
   });

@@ -74,7 +74,7 @@ describe("ForkProcessLauncher (probe)", () => {
     expect(child.send({ hello: "worker" })).toBe(true);
     expect((await echo).message).toEqual({ hello: "worker" });
     const exit = exited(child);
-    child.disconnect();
+    child.close();
     expect(await exit).toEqual({ code: 0, signal: null });
     expect(child.send({ late: true })).toBe(false);
   });
@@ -118,7 +118,7 @@ describe("ForkProcessLauncher (probe)", () => {
     const child = spawn("echo-child.mjs");
     await nextMessage(child, "ready");
     const exit = exited(child);
-    child.disconnect();
+    child.close();
     await exit;
     const late = await exited(child);
     expect(late.code).toBe(0);

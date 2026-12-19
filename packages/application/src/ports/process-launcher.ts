@@ -1,3 +1,5 @@
+import type { MessageTransport } from "./message-transport.ts";
+
 /**
  * Sandbox restrictions for a launched process, enforced with the Node.js permission model where the
  * platform supports it. Locations are opaque strings chosen by the adapter that builds the spec.
@@ -23,18 +25,16 @@ export interface ProcessSpec {
 
 export type ExitListener = (exitCode: number | null, signal: string | null) => void;
 
-/** A child process with a message channel, running in its own process group. */
-export interface ManagedProcess {
+/**
+ * A child process in its own process group, connected through a {@link MessageTransport}. `close`
+ * ends the link; a well-behaved child exits when that happens.
+ */
+export interface ManagedProcess extends MessageTransport {
   readonly pid: number | undefined;
-  /** Sends a message; returns false when the channel is closed. */
-  send(message: unknown): boolean;
-  onMessage(listener: (message: unknown) => void): void;
   /** Called exactly once when the process has exited. */
   onExit(listener: ExitListener): void;
   /** Signals the whole process group. */
   kill(signal: "SIGTERM" | "SIGKILL"): void;
-  /** Closes the message channel; a well-behaved child exits when this happens. */
-  disconnect(): void;
 }
 
 /**

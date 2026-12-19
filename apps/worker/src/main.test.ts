@@ -17,7 +17,7 @@ describe("worker entry point (real process)", () => {
         protocolVersion: WORKER_PROTOCOL_VERSION,
       });
       const exit = new Promise<number | null>((resolve) => worker.onExit((code) => resolve(code)));
-      worker.disconnect();
+      worker.close();
       expect(await exit).toBe(0);
     } finally {
       worker.kill("SIGKILL");
