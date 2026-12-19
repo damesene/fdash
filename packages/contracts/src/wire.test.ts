@@ -298,3 +298,18 @@ describe("restart and plugin lifecycle", () => {
     expect(PluginSchema.safeParse({ ...plugin, pending: { kind: "upgrade" } }).success).toBe(false);
   });
 });
+
+describe("revisions of user data", () => {
+  it("bases every change on a revision and creates tab sets without one", async () => {
+    const { UserSettingsPatchSchema, SaveTabSetRequestSchema } = await import("./settings.ts");
+    expect(UserSettingsPatchSchema.safeParse({ revision: 3, patch: { theme: "dark" } }).success).toBe(true);
+    expect(UserSettingsPatchSchema.safeParse({ patch: { theme: "dark" } }).success).toBe(false);
+    expect(UserSettingsPatchSchema.safeParse({ revision: 3, patch: { colour: "red" } }).success).toBe(false);
+    expect(SaveTabSetRequestSchema.safeParse({ name: "Work", panels: [[], []] }).success).toBe(true);
+    expect(SaveTabSetRequestSchema.safeParse({ name: "Work", panels: [[], []], revision: 2 }).success).toBe(
+      true,
+    );
+    expect(routes.deleteTabSet.query.safeParse({ revision: "2" }).success).toBe(true);
+    expect(routes.deleteTabSet.query.safeParse({}).success).toBe(false);
+  });
+});

@@ -1,5 +1,5 @@
 import type { DomainError, Result, UserId } from "@fdash/domain";
-import type { UserSettings, UserSettingsPatch } from "../settings.ts";
+import type { Revisioned, UserSettings, UserSettingsPatch } from "../settings.ts";
 
 /**
  * Personal settings per user.
@@ -10,6 +10,11 @@ import type { UserSettings, UserSettingsPatch } from "../settings.ts";
  * file is an `IO_ERROR` naming the file, never silently replaced).
  */
 export interface UserSettingsRepository {
-  get(userId: UserId): Promise<Result<UserSettings, DomainError>>;
-  update(userId: UserId, patch: UserSettingsPatch): Promise<Result<UserSettings, DomainError>>;
+  get(userId: UserId): Promise<Result<Revisioned<UserSettings>, DomainError>>;
+  /** Applies `patch` when the stored revision is `baseRevision`; otherwise `CONFLICT`. */
+  update(
+    userId: UserId,
+    patch: UserSettingsPatch,
+    baseRevision: number,
+  ): Promise<Result<Revisioned<UserSettings>, DomainError>>;
 }

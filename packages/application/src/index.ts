@@ -41,6 +41,7 @@ export {
 } from "./restart.ts";
 export {
   DEFAULT_USER_SETTINGS,
+  type Revisioned,
   type SortDirection,
   type SortKey,
   type TabSet,

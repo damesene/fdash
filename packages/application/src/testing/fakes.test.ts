@@ -16,7 +16,10 @@ import { FixedAccessPolicy } from "./fixed-access-policy.ts";
 import { InMemoryJobRepository } from "./in-memory-job-repository.ts";
 import { InMemoryPlanStore } from "./in-memory-plan-store.ts";
 import { InMemoryRootRegistry } from "./in-memory-root-registry.ts";
-import { InMemoryTabSetRepository } from "./in-memory-settings-repositories.ts";
+import {
+  InMemoryTabSetRepository,
+  InMemoryUserSettingsRepository,
+} from "./in-memory-settings-repositories.ts";
 import { InMemoryVfs } from "./in-memory-vfs.ts";
 
 const alice = "alice" as UserId;
@@ -83,12 +86,38 @@ describe("InMemoryJobRepository", () => {
 describe("InMemoryTabSetRepository", () => {
   it("hides tab sets of other users", async () => {
     const repo = new InMemoryTabSetRepository();
-    await repo.save(alice, { id: "t", ownerId: alice, name: "x", panels: [[], []], updatedAt: 1 });
+    await repo.save(alice, { id: "t", ownerId: alice, name: "x", panels: [[], []], updatedAt: 1 }, undefined);
     expect(unwrap(await repo.list(bob))).toEqual([]);
-    expect((await repo.delete(bob, "t")).ok).toBe(false);
+    expect((await repo.delete(bob, "t", 1)).ok).toBe(false);
     expect(
-      (await repo.save(bob, { id: "t", ownerId: bob, name: "y", panels: [[], []], updatedAt: 2 })).ok,
+      (await repo.save(bob, { id: "t", ownerId: bob, name: "y", panels: [[], []], updatedAt: 2 }, 1)).ok,
     ).toBe(false);
+  });
+
+  it("refuses a change based on an outdated revision (two devices)", async () => {
+    const repo = new InMemoryTabSetRepository();
+    const set = { id: "t", ownerId: alice, name: "x", panels: [[], []] as const, updatedAt: 1 };
+    expect(unwrap(await repo.save(alice, set, undefined)).revision).toBe(1);
+    expect(unwrap(await repo.save(alice, { ...set, name: "laptop" }, 1)).revision).toBe(2);
+    const phone = await repo.save(alice, { ...set, name: "phone" }, 1);
+    expect(!phone.ok && phone.error).toMatchObject({ code: "CONFLICT", details: { currentRevision: 2 } });
+    expect((await repo.save(alice, set, undefined)).ok).toBe(false);
+    expect((await repo.delete(alice, "t", 1)).ok).toBe(false);
+    expect((await repo.delete(alice, "t", 2)).ok).toBe(true);
+  });
+});
+
+describe("InMemoryUserSettingsRepository", () => {
+  it("starts at revision 0 and refuses a patch based on an outdated revision", async () => {
+    const repo = new InMemoryUserSettingsRepository();
+    expect(unwrap(await repo.get(alice)).revision).toBe(0);
+    expect(unwrap(await repo.update(alice, { theme: "dark" }, 0))).toMatchObject({
+      revision: 1,
+      value: { theme: "dark" },
+    });
+    const stale = await repo.update(alice, { theme: "light" }, 0);
+    expect(!stale.ok && stale.error.code).toBe("CONFLICT");
+    expect(unwrap(await repo.get(alice)).value.theme).toBe("dark");
   });
 });
 

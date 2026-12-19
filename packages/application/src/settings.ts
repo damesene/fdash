@@ -26,6 +26,16 @@ export interface UserSettings {
 
 export type UserSettingsPatch = Partial<UserSettings>;
 
+/**
+ * User data with its revision (D2, ADR-0019). The revision grows by one on every change; a change
+ * names the revision it was based on and fails with `CONFLICT` when the data changed meanwhile, so
+ * two devices never overwrite each other silently. 0 means "never stored" (defaults).
+ */
+export interface Revisioned<T> {
+  readonly value: T;
+  readonly revision: number;
+}
+
 export const DEFAULT_USER_SETTINGS: UserSettings = {
   theme: "system",
   dateFormat: "locale",
@@ -47,4 +57,6 @@ export interface TabSet {
   readonly panels: readonly [readonly VfsPath[], readonly VfsPath[]];
   /** Milliseconds since the Unix epoch. */
   readonly updatedAt: number;
+  /** Grows by one on every save, starting at 1 (D2). */
+  readonly revision: number;
 }

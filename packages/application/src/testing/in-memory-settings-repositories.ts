@@ -3,22 +3,37 @@ import type { TabSetRepository } from "../ports/tab-set-repository.ts";
 import type { UserSettingsRepository } from "../ports/user-settings-repository.ts";
 import {
   DEFAULT_USER_SETTINGS,
+  type Revisioned,
   type TabSet,
   type UserSettings,
   type UserSettingsPatch,
 } from "../settings.ts";
 
-export class InMemoryUserSettingsRepository implements UserSettingsRepository {
-  readonly #settings = new Map<UserId, UserSettings>();
+function conflict(current: number): DomainError {
+  return domainError("CONFLICT", "The data was changed elsewhere; reload and try again", {
+    currentRevision: current,
+  });
+}
 
-  async get(userId: UserId): Promise<Result<UserSettings, DomainError>> {
-    return ok(this.#settings.get(userId) ?? DEFAULT_USER_SETTINGS);
+export class InMemoryUserSettingsRepository implements UserSettingsRepository {
+  readonly #settings = new Map<UserId, Revisioned<UserSettings>>();
+
+  async get(userId: UserId): Promise<Result<Revisioned<UserSettings>, DomainError>> {
+    return ok(this.#settings.get(userId) ?? { value: DEFAULT_USER_SETTINGS, revision: 0 });
   }
 
-  async update(userId: UserId, patch: UserSettingsPatch): Promise<Result<UserSettings, DomainError>> {
-    const merged: UserSettings = { ...(this.#settings.get(userId) ?? DEFAULT_USER_SETTINGS), ...patch };
-    this.#settings.set(userId, merged);
-    return ok(merged);
+  async update(
+    userId: UserId,
+    patch: UserSettingsPatch,
+    baseRevision: number,
+  ): Promise<Result<Revisioned<UserSettings>, DomainError>> {
+    const current = this.#settings.get(userId) ?? { value: DEFAULT_USER_SETTINGS, revision: 0 };
+    if (current.revision !== baseRevision) {
+      return err(conflict(current.revision));
+    }
+    const next = { value: { ...current.value, ...patch }, revision: current.revision + 1 };
+    this.#settings.set(userId, next);
+    return ok(next);
   }
 }
 
@@ -29,7 +44,11 @@ export class InMemoryTabSetRepository implements TabSetRepository {
     return ok([...this.#sets.values()].filter((set) => set.ownerId === ownerId));
   }
 
-  async save(ownerId: UserId, tabSet: TabSet): Promise<Result<void, DomainError>> {
+  async save(
+    ownerId: UserId,
+    tabSet: Omit<TabSet, "revision">,
+    baseRevision: number | undefined,
+  ): Promise<Result<TabSet, DomainError>> {
     if (tabSet.ownerId !== ownerId) {
       return err(domainError("VALIDATION_ERROR", "Tab set owner mismatch"));
     }
@@ -37,13 +56,23 @@ export class InMemoryTabSetRepository implements TabSetRepository {
     if (existing !== undefined && existing.ownerId !== ownerId) {
       return err(domainError("NOT_FOUND", "Tab set not found", { id: tabSet.id }));
     }
-    this.#sets.set(tabSet.id, tabSet);
-    return ok();
+    if ((existing?.revision ?? undefined) !== baseRevision) {
+      return existing === undefined
+        ? err(domainError("NOT_FOUND", "Tab set not found", { id: tabSet.id }))
+        : err(conflict(existing.revision));
+    }
+    const stored: TabSet = { ...tabSet, revision: (existing?.revision ?? 0) + 1 };
+    this.#sets.set(tabSet.id, stored);
+    return ok(stored);
   }
 
-  async delete(ownerId: UserId, id: string): Promise<Result<void, DomainError>> {
-    if (this.#sets.get(id)?.ownerId !== ownerId) {
+  async delete(ownerId: UserId, id: string, baseRevision: number): Promise<Result<void, DomainError>> {
+    const existing = this.#sets.get(id);
+    if (existing?.ownerId !== ownerId) {
       return err(domainError("NOT_FOUND", "Tab set not found", { id }));
+    }
+    if (existing.revision !== baseRevision) {
+      return err(conflict(existing.revision));
     }
     this.#sets.delete(id);
     return ok();

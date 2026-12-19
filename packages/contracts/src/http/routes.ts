@@ -22,7 +22,7 @@ import {
   TabSetSchema,
   UserSchema,
   UserSettingsPatchSchema,
-  UserSettingsSchema,
+  UserSettingsResponseSchema,
 } from "../settings.ts";
 import { RestartRequestSchema, RestartStateSchema } from "../system.ts";
 import type { RouteContract } from "./route.ts";
@@ -58,12 +58,12 @@ export const routes = {
   },
 
   me: { method: "GET", path: "/me", response: UserSchema, mutating: false },
-  getSettings: { method: "GET", path: "/me/settings", response: UserSettingsSchema, mutating: false },
+  getSettings: { method: "GET", path: "/me/settings", response: UserSettingsResponseSchema, mutating: false },
   updateSettings: {
     method: "PATCH",
     path: "/me/settings",
     body: UserSettingsPatchSchema,
-    response: UserSettingsSchema,
+    response: UserSettingsResponseSchema,
     mutating: true,
   },
   listTabSets: {
@@ -84,6 +84,8 @@ export const routes = {
     method: "DELETE",
     path: "/me/tab-sets/:id",
     params: IdParams,
+    /** The revision the deletion is based on; a newer one is `CONFLICT`. */
+    query: z.object({ revision: z.string().regex(/^(0|[1-9][0-9]{0,15})$/) }),
     response: null,
     mutating: true,
   },
