@@ -9,7 +9,7 @@ import {
 } from "./ipc/worker-protocol.ts";
 import { OperationSchema } from "./plans.ts";
 import { FRAME_PROTOCOL_VERSION, FrameToHostSchema, HostToFrameSchema } from "./plugins/frame-protocol.ts";
-import { PluginManifestSchema } from "./plugins/manifest.ts";
+import { KeyChordSchema, PluginManifestSchema } from "./plugins/manifest.ts";
 import { pathDto } from "./test-paths.ts";
 import { WsClientMessageSchema, WsServerMessageSchema } from "./ws.ts";
 
@@ -167,6 +167,13 @@ describe("archive plugin manifest", () => {
     const parsed = PluginManifestSchema.parse(manifest);
     expect(parsed.contributes.vfsProviders[0]?.signatures[0]?.hex).toBe("504b0304");
     expect(parsed.contributes.commands[0]?.keys).toEqual(["Alt+F5"]);
+    for (const chord of ["Ctrl+Alt+F5", "Ctrl+Shift+Meta+K", "F3", "Alt++"]) {
+      expect(KeyChordSchema.safeParse(chord).success, chord).toBe(chord !== "Alt++");
+    }
+    // Only the canonical order, each modifier once, so equal chords are equal strings.
+    for (const chord of ["Alt+Ctrl+F5", "Shift+Ctrl+K", "Alt+Alt+F5"]) {
+      expect(KeyChordSchema.safeParse(chord).success, chord).toBe(false);
+    }
   });
 
   it("rejects a React web entry, unsafe page paths and malformed detection rules", () => {

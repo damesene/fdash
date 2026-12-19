@@ -8,10 +8,18 @@ import { z } from "zod";
 
 export const PLUGIN_ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,63}$/;
 
-/** A key chord in keymap notation: `Alt+F5`, `Ctrl+Shift+K`. Matched on the physical key. */
+/**
+ * A key chord in canonical keymap notation: modifiers in the order Ctrl, Alt, Shift, Meta, each at
+ * most once, then the key (`Alt+F5`, `Ctrl+Shift+K`). Matched on the physical key. Canonical form
+ * makes equal chords equal strings, so "take the recommended key only when it is free" is a plain
+ * comparison.
+ */
 export const KeyChordSchema = z
   .string()
-  .regex(/^(?:(?:Ctrl|Alt|Shift|Meta)\+)*[^+\s]+$/, "Expected a key chord such as 'Alt+F5'");
+  .regex(
+    /^(?:Ctrl\+)?(?:Alt\+)?(?:Shift\+)?(?:Meta\+)?[^+\s]+$/,
+    "Expected a key chord such as 'Ctrl+Alt+F5'",
+  );
 
 const CommandContributionSchema = z.strictObject({
   id: z.string().min(1),

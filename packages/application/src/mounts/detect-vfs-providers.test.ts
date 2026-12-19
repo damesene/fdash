@@ -15,24 +15,33 @@ const tar = declaration("acme.tar", [".tar", ".tar.gz"]);
 const sniffer = declaration("other.any", [], [0x50, 0x4b]);
 const zipHead = Uint8Array.from([0x50, 0x4b, 0x03, 0x04, 0]);
 
+const ids = (list: readonly VfsProviderDeclaration[]) => list.map((d) => d.providerId);
+
 describe("detectVfsProviders", () => {
-  it("matches by extension and confirms by signature, best match first", () => {
-    expect(detectVfsProviders("A.ZIP", zipHead, [sniffer, zip]).map((d) => d.providerId)).toEqual([
+  it("opens on Enter only when the extension matches, signature matches first", () => {
+    const zipLike = declaration("other.zip", [".zip"]);
+    expect(ids(detectVfsProviders("A.ZIP", zipHead, [zipLike, zip, sniffer]).onEnter)).toEqual([
       "acme.zip",
-      "other.any",
+      "other.zip",
     ]);
-    expect(detectVfsProviders("x.tar.gz", new Uint8Array(), [zip, tar]).map((d) => d.providerId)).toEqual([
-      "acme.tar",
-    ]);
+    expect(ids(detectVfsProviders("x.tar.gz", new Uint8Array(), [zip, tar]).onEnter)).toEqual(["acme.tar"]);
   });
 
-  it("finds a renamed archive by its signature and rejects a fake one", () => {
-    expect(detectVfsProviders("book.bin", zipHead, [zip]).map((d) => d.providerId)).toEqual(["acme.zip"]);
-    expect(detectVfsProviders("fake.zip", Uint8Array.from([1, 2, 3, 4]), [zip])).toEqual([]);
+  it("offers a signature-only match (a .docx is a zip) under Open as, never on Enter", () => {
+    const found = detectVfsProviders("report.docx", zipHead, [zip]);
+    expect(found.onEnter).toEqual([]);
+    expect(ids(found.openAs)).toEqual(["acme.zip"]);
+  });
+
+  it("rejects a file with the extension but the wrong signature", () => {
+    expect(detectVfsProviders("fake.zip", Uint8Array.from([1, 2, 3, 4]), [zip])).toEqual({
+      onEnter: [],
+      openAs: [],
+    });
   });
 
   it("does not treat a file named only like the extension as a match", () => {
-    expect(detectVfsProviders(".tar", new Uint8Array(), [tar])).toEqual([]);
+    expect(detectVfsProviders(".tar", new Uint8Array(), [tar]).onEnter).toEqual([]);
   });
 
   it("reads only as many bytes as the signatures need", () => {

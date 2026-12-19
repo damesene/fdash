@@ -11,19 +11,33 @@ export function signatureLength(declarations: readonly VfsProviderDeclaration[])
   return length;
 }
 
+/** Providers that can open a file, split by how they may be offered (brief 8.6). */
+export interface DetectedVfsProviders {
+  /**
+   * Enter opens the file with the first of these: the extension matches and, when the provider
+   * declares signatures, one of them matches too (a `.zip` that is not a zip is excluded).
+   * Signature matches rank first, then declaration order.
+   */
+  readonly onEnter: readonly VfsProviderDeclaration[];
+  /**
+   * Offered only under "Open as": the signature matches but the extension does not, for example a
+   * `.docx`, `.epub` or `.jar`, which are zip files a user rarely wants to browse.
+   */
+  readonly openAs: readonly VfsProviderDeclaration[];
+}
+
 /**
- * Providers that can open a file, best match first: a declared signature that matches beats an
- * extension match alone; a provider whose signatures are declared but none matches is excluded
- * (a `.zip` that is not a zip). Ties keep declaration order. Pure: the caller reads `head` (the
- * first {@link signatureLength} bytes) through the file's `VfsProvider`.
+ * Pure: the caller reads `head` (the first {@link signatureLength} bytes) through the file's
+ * `VfsProvider`.
  */
 export function detectVfsProviders(
   fileName: string,
   head: Uint8Array,
   declarations: readonly VfsProviderDeclaration[],
-): readonly VfsProviderDeclaration[] {
+): DetectedVfsProviders {
   const lower = fileName.toLowerCase();
-  const scored: { declaration: VfsProviderDeclaration; score: number }[] = [];
+  const onEnter: { declaration: VfsProviderDeclaration; bySignature: boolean }[] = [];
+  const openAs: VfsProviderDeclaration[] = [];
   for (const declaration of declarations) {
     const byExtension = declaration.extensions.some(
       (extension) => lower.endsWith(extension) && lower !== extension,
@@ -35,9 +49,16 @@ export function detectVfsProviders(
     if (signatureDeclared && !bySignature) {
       continue;
     }
-    if (bySignature || byExtension) {
-      scored.push({ declaration, score: (bySignature ? 2 : 0) + (byExtension ? 1 : 0) });
+    if (byExtension) {
+      onEnter.push({ declaration, bySignature });
+    } else if (bySignature) {
+      openAs.push(declaration);
     }
   }
-  return scored.sort((a, b) => b.score - a.score).map((entry) => entry.declaration);
+  return {
+    onEnter: onEnter
+      .sort((a, b) => Number(b.bySignature) - Number(a.bySignature))
+      .map((entry) => entry.declaration),
+    openAs,
+  };
 }
