@@ -1,0 +1,992 @@
+# fdash: Implementation Brief (v1)
+
+**Audience:** an AI coding agent or developer starting from an empty repository with no prior context.
+**Status:** approved plan, 2026-12-19.
+**Language:** code, comments, documentation and commit messages are in English. The UI ships in English (default) and Czech.
+
+## How to use this document
+
+1. Read the whole document before writing any code.
+2. Implement milestone by milestone (section 16). Do not start a milestone until the previous one meets its acceptance criteria and `pnpm check` passes.
+3. Sections 2, 4 and 15 are hard constraints. If you believe one of them is wrong, do not silently deviate. Write a proposed ADR in `docs/adr/` that explains the problem and the alternative, then keep following the brief until a human decides.
+4. In milestone M0, copy the hard constraints into `AGENTS.md` (and create a `CLAUDE.md` that only says "Read AGENTS.md") so they are always in your context.
+5. When something is not specified, choose the simplest option that keeps the architecture rules intact and record the decision in `docs/decisions-log.md` (one line per decision, with date and reason).
+6. Place this file in the repository as `docs/brief.md`.
+
+## 0. Summary
+
+- fdash ("file dash") is a self-hosted web file manager that runs in a Docker container and is used from a browser on desktop and on mobile.
+- Wide screens: two panels side by side, each with tabs, fully keyboard driven (Total Commander style).
+- Narrow screens: one panel with swipeable tabs and touch gestures (MiXplorer style).
+- TypeScript everywhere: Node.js + Fastify backend, React + Vite frontend, SQLite, pnpm monorepo.
+- Every file operation that can take time runs as a **background job in its own OS process**, independent of the UI, isolated from failures and cancellable at any time.
+- Extensible by **plugins** that can be installed and removed at runtime without rebuilding the app. Plugin code never runs inside the main server process and never mutates the filesystem directly.
+- Clean (hexagonal) architecture with **enforced** dependency rules.
+- **Priority is the web application.** A desktop application built with Electron is a future vision, not part of v1, but the architecture and the plugin system must already work unchanged in both deployments (section 14).
+
+---
+
+## 1. Product
+
+### 1.1 What fdash is
+
+A file manager for one person or household administering their own server or NAS, for example a media library on mounted volumes. It replaces SSH sessions and generic web file browsers with a fast, keyboard-friendly two-panel tool that also works well on a phone, and it can be extended with plugins that automate file organisation.
+
+### 1.2 v1 user stories
+
+1. Browse configured root folders (mounted Docker volumes) in two panels, each panel with tabs.
+2. Work entirely with the keyboard (Total Commander style) or with the mouse.
+3. Select files: single, toggle, range, all, by pattern.
+4. Copy, move, rename, delete and create folders, with progress, cancellation and conflict resolution.
+5. Close the browser while jobs run, come back later (from any device) and see their state.
+6. On a phone: one panel, switch tabs by swiping anywhere on the list, create a new tab by swiping past the last tab, select by long-press, copy or move between tabs with a clipboard or by dragging the selection onto a tab.
+7. View text and image files (F3) through built-in plugins.
+8. Upload files from the device and download single files.
+9. Install, enable, disable and remove plugins from the UI without restarting the server.
+10. Access fdash through a reverse proxy protected by Authelia. fdash v1 has no authentication of its own and works with a single built-in user.
+
+### 1.3 Non-goals for v1
+
+- Dashboards, statistics or charts. fdash is a file manager, not a dashboard.
+- Authentication, multiple users and per-user permissions. v1 has exactly one hard-coded user, but the architecture must support several identities later (section 12).
+- Remote storage providers (SFTP, S3, SMB). The architecture must allow them later (section 5.1).
+- Sync, versioning, office document editing, media streaming beyond simple preview.
+- Trash, undo history, thumbnails, archive browsing, folder download as zip.
+- The desktop application itself (but see section 14: the design must allow it).
+- The movie organizer plugin (but see section 8.11: the SDK must be able to support it).
+
+---
+
+## 2. Architectural principles (hard constraints)
+
+1. **Dependency rule.** Dependencies point inwards: apps → adapters → application → domain. Domain and application contain no framework, no I/O, no Node built-ins, no DOM, no React, no zod.
+2. **Ports and adapters.** Every interaction with the outside world (filesystem, database, processes, network, clock, randomness, browser APIs) goes through an interface (port) defined in an inner layer and implemented in an outer layer.
+3. **Every long or risky operation is a job in its own OS process.** The server process never does bulk file I/O. A crash, hang or memory blow-up in one job must not affect the server, the UI or other jobs, and every job must be killable.
+4. **Plan, then execute.** Every filesystem mutation is described first as a `Plan` (a list of `Operation`s), validated by the core, optionally previewed by the user, and only then executed by the core job runtime. Plugins produce plans; they never mutate files themselves.
+5. **One writer to persistent state.** Only the server process opens SQLite and writes the JSON state files. Workers and plugin hosts report through IPC.
+6. **Contracts are shared and validated.** Every wire format (HTTP, WebSocket, worker IPC, plugin RPC, plugin manifest, configuration) is a zod schema in `@fdash/contracts` and is validated on both sides.
+7. **Commands, not handlers in components.** User actions are commands with ids, resolved and executed by frontend application logic, never implemented inside React components.
+8. **Layout is presentation, state is model.** Panels, tabs, selection and cursor live in a pure model. One panel or two panels is only a rendering decision.
+9. **Plugins depend only on the SDK.** The SDK is the only public extension API and is versioned with semver.
+10. **Fail loudly at boundaries.** Invalid external input is rejected with a typed error at the boundary. Inside the core, expected failures are values (`Result`), not exceptions.
+11. **Testable by construction.** Every use case must be testable with in-memory adapters, without processes, network or disk.
+
+---
+
+## 3. Technology stack
+
+Use the latest stable version of each tool at the time of M0, pin exact versions through the lockfile and record them in ADR-0001.
+
+| Area | Choice | Why |
+|---|---|---|
+| Language | TypeScript, `strict` | One language for core, workers, plugins and UI. Types give fast feedback to agents. |
+| Runtime | Node.js, current LTS | Reliable `child_process` with IPC, mature ecosystem, permission model for plugin processes. |
+| Monorepo | pnpm workspaces + Turborepo | Fast installs, task caching, simple setup. |
+| Validation | zod | One schema gives runtime validation and static types for every boundary. |
+| HTTP server | Fastify + `@fastify/websocket` + `fastify-type-provider-zod` | Fast, good TypeScript support, zod integration, thin layer at the edge. |
+| Dependency injection | Manual composition root (constructor or factory injection) | No decorators or framework coupling; wiring stays explicit. |
+| Persistence | SQLite through Node's built-in `node:sqlite` (jobs, steps, logs, plugin key-value data) plus atomic JSON files (settings, tab sets, plugin state) and an in-memory plan store (section 10) | No extra service, transactions where they matter, readable files where they suffice, no native addon. |
+| Worker IPC | `child_process.fork` IPC channel, zod-validated messages | Process isolation with a typed protocol. |
+| Plugin RPC | JSON-RPC 2.0 over the IPC channel (`vscode-jsonrpc` or a thin own implementation) | Proven model (VS Code extension host, language servers). |
+| Filesystem watching | chokidar | Mature, works on mounted volumes. |
+| Logging | pino (JSON to stdout) | Structured logs; worker and plugin logs are forwarded and tagged. |
+| Frontend | React + Vite | Largest ecosystem, well known to agents, import maps for plugin UI. |
+| Server state | TanStack Query | Caching of listings and jobs; WebSocket events only invalidate queries. |
+| Client state | Zustand, as a thin adapter around pure reducers from `@fdash/web-core` | Logic stays testable without React. |
+| Long lists | TanStack Virtual | Smooth scrolling in folders with tens of thousands of entries. |
+| UI components | shadcn/ui (Radix) + Tailwind CSS | Accessible, keyboard-friendly primitives; component code lives in the repo. |
+| Drag and drop | dnd-kit (pointer and touch sensors) | Native HTML5 drag and drop does not work on touch devices. |
+| i18n | i18next | English and Czech from day one. |
+| Tests | Vitest, memfs, fast-check, Testing Library, Playwright | Unit, property, integration and end-to-end (desktop and mobile emulation). |
+| Lint and format | ESLint (typescript-eslint) + Prettier | Standard tooling. |
+| Architecture checks | dependency-cruiser | Dependency rules enforced in CI, not only documented. |
+| Bundling | tsup (packages, workers, plugins), Vite (web) | Fast ESM bundles. |
+| Container | `node:<LTS>-slim` (Debian), multi-stage build | glibc-based image avoids musl surprises with any native dependency. |
+
+Rejected alternatives (do not reopen without an ADR): NestJS (decorators couple the domain to the framework), Redis/BullMQ (extra service, cannot reliably stop a running job), `worker_threads` for jobs (a native crash or out-of-memory kills the whole process), NoSQL databases (we need transactions and simple queries; SQLite JSON columns cover flexible data), Alpine images (musl issues with native modules).
+
+---
+
+## 4. Repository layout and dependency rules (hard constraints)
+
+```
+fdash/
+  apps/
+    server/          Composition root: config, core bootstrap, HTTP/WS transport, job supervisor, plugin manager, static web assets
+    worker/          Entry point of a job worker process
+    plugin-host/     Entry point of a plugin host process
+    web/             React single-page app (UI layer and browser adapters), PWA
+  packages/
+    domain/          Entities, value objects, domain services, domain errors. Pure TypeScript.
+    application/     Use cases and port interfaces. Pure TypeScript.
+    contracts/       zod schemas for every wire format (HTTP, WebSocket, worker IPC, plugin RPC, plugin manifest, config)
+    adapters-node/   Node.js implementations of application ports (local VFS, SQLite, processes, watcher, clock, ids, logger, HTTP client)
+    job-runtime/     Code executed inside worker processes: step executors, IPC client, plugin task runner
+    plugin-sdk/      Public semver-versioned API for plugin authors, entry points `server` and `web`
+    web-core/        Frontend model and logic without React: workspace, commands, keymap, target resolution, gestures config, CoreClient port
+    ui-kit/          Presentational React components (props in, events out; no data fetching, no business logic)
+  plugins/           Built-in plugins, same format and SDK as external plugins
+  templates/plugin/  Template for new plugins (build config, manifest, tests)
+  tooling/           Shared tsconfig, ESLint, Prettier and dependency-cruiser configs
+  docs/
+    brief.md         This document
+    architecture.md  Living overview, kept in sync with the code
+    adr/             Architecture decision records
+    decisions-log.md Small decisions, one line each
+  AGENTS.md          Hard rules for coding agents
+  CLAUDE.md          "Read AGENTS.md"
+```
+
+### 4.1 Allowed imports
+
+| Package | May import (workspace) | Must not import |
+|---|---|---|
+| `domain` | nothing | any workspace package, `node:*`, DOM, React, zod, any I/O library |
+| `application` | `domain` | everything else, `node:*`, DOM, React, zod |
+| `contracts` | nothing (third party: zod) | any workspace package |
+| `adapters-node` | `domain`, `application`, `contracts` | `web-core`, `ui-kit`, any app, `plugin-sdk` |
+| `job-runtime` | `domain`, `application`, `contracts`, `adapters-node` | web packages, apps |
+| `plugin-sdk` | `contracts` | `domain`, `application`, `adapters-node`, `job-runtime`, web packages, apps |
+| `web-core` | `contracts` | React, DOM globals (use ports), Node packages, `ui-kit`, apps |
+| `ui-kit` | nothing internal (third party: React, Radix, Tailwind) | any workspace package |
+| `apps/server` | `domain`, `application`, `contracts`, `adapters-node` | `job-runtime`, web packages |
+| `apps/worker` | `domain`, `contracts`, `adapters-node`, `job-runtime` | web packages, `apps/*` |
+| `apps/plugin-host` | `contracts`, `adapters-node` | `domain`, `application`, `job-runtime`, `plugin-sdk`, web packages |
+| `apps/web` | `web-core`, `ui-kit`, `contracts`, `plugin-sdk` (web entry, exposed through the import map) | Node packages, `domain`, `application` |
+| `plugins/*` | `plugin-sdk` only | everything else |
+
+Additional rules:
+
+- No deep imports across packages. Each package exposes its public API through `src/index.ts` (and `plugin-sdk` through its `server` and `web` entry points).
+- `contracts` knows nothing about the domain. Mapping between wire DTOs and domain types lives in the code that crosses the boundary: the HTTP transport in `apps/server`, the IPC client in `job-runtime`, and the adapters in `adapters-node`.
+- The runtime interfaces that plugins program against (plugin context, task context, actions) are defined as types in `contracts`. `plugin-sdk` re-exports them with helpers such as `definePlugin`; `apps/plugin-host` and `job-runtime` implement them. This is why neither of them imports `plugin-sdk`.
+- Inside `apps/web`, only files under `src/infrastructure/` may use `fetch`, `WebSocket`, `localStorage` or other browser I/O APIs.
+- Enforce all of the above with dependency-cruiser and ESLint `no-restricted-imports`. M0 must include a deliberately broken fixture proving that CI fails on a violation.
+
+---
+
+## 5. Domain model (`@fdash/domain`)
+
+### 5.1 Roots and paths
+
+- **Root**: a named top-level location configured by the administrator, typically a mounted volume. `{ id: RootId, label, capabilities }`, where capabilities are `writable`, `caseSensitive`, `supportsSymlinks`, `supportsPosixPermissions`.
+- **VfsPath**: value object made of a `RootId` and an array of name segments, always relative to the root. Created only through `VfsPath.parse(rootId, text)` or `VfsPath.child(...)`, which reject empty segments, `.`, `..`, NUL characters and separators inside a segment.
+- Wire format: `rootId:/a/b/c` (for example `media:/Movies/Alien (1979)`). The root itself is `media:/`.
+- **The domain never sees OS paths.** Only VFS adapters translate a `VfsPath` into an OS path. This keeps the door open for Windows (desktop app) and remote providers.
+- **EntryName** validation is generic. Platform-specific restrictions (Windows reserved names, trailing dots, case-insensitive collisions) are provider capabilities checked by the adapter, not hard-coded in the domain.
+
+### 5.2 Entries
+
+`Entry { path: VfsPath, name, kind: "file" | "directory" | "symlink" | "other", size?, mtime, mode?, isHidden, symlinkTarget? }`.
+Hidden means "name starts with a dot" in v1.
+
+### 5.3 Operations and plans
+
+```ts
+type Operation =
+  | { type: "mkdir"; path: VfsPath }
+  | { type: "copy"; from: VfsPath; to: VfsPath }        // file or directory (recursive)
+  | { type: "move"; from: VfsPath; to: VfsPath }
+  | { type: "rename"; path: VfsPath; newName: EntryName } // same directory
+  | { type: "delete"; path: VfsPath }                     // recursive for directories, permanent in v1
+  | { type: "writeFile"; path: VfsPath; content: Uint8Array } // small files only (default limit 1 MiB), e.g. .nfo from plugins
+
+type ConflictPolicy = "ask" | "overwrite" | "skip" | "rename" | "overwriteIfNewer";
+
+interface Plan {
+  id: PlanId;
+  title: string;
+  origin: { kind: "core" } | { kind: "plugin"; pluginId: string };
+  operations: Operation[];
+  conflictPolicy: ConflictPolicy;
+  requiresConfirmation: boolean; // true for every plugin plan and every plan containing delete
+}
+```
+
+Domain services:
+
+- `PlanBuilder`: builds plans for core user actions (copy or move sources to a target directory, create folder, rename, delete).
+- `PlanValidator`: pure checks that need no I/O: no operation copies or moves a directory into itself, no two operations write the same target, names are valid, `writeFile` content within limits, no target is read-only according to root capabilities passed in. Returns typed errors.
+- Checks that need I/O (existence, free space) are done by use cases through ports, and again by the worker immediately before each step.
+
+### 5.4 Jobs
+
+```ts
+type JobKind = "plan" | "pluginTask";
+
+type JobStatus =
+  | "draft"          // clipboard copy/cut: sources known, no target yet (section 11.5)
+  | "queued"
+  | "running"
+  | "waitingInput"   // a question (e.g. a conflict) waits for the user
+  | "cancelling"
+  | "succeeded"
+  | "failed"
+  | "cancelled"
+  | "interrupted";   // the server stopped while the job was running; can be resumed or discarded
+```
+
+Allowed transitions (the domain owns this state machine and rejects anything else):
+
+| From | To |
+|---|---|
+| draft | queued (paste of a copy draft creates a new queued job and the draft stays; paste of a cut draft turns the draft itself into the queued job), cancelled (cleared or expired) |
+| queued | running, cancelled |
+| running | waitingInput, cancelling, succeeded, failed, interrupted |
+| waitingInput | running, cancelling, interrupted |
+| cancelling | cancelled, failed, interrupted |
+| interrupted | queued (resume), cancelled (discard) |
+
+A `Job` records `{ id, kind, status, ownerId, label, plan?, draft?, task?, progress, error?, createdAt, startedAt?, finishedAt?, attempt }`. A draft job has `kind: "plan"`, `draft: { mode: "copy" | "cut", sources }` and no plan; pasting builds the plan from the draft and the chosen target. `progress` is `{ phase: "scanning" | "working", bytesDone, bytesTotal?, itemsDone, itemsTotal?, currentItem? }`.
+
+A **JobStep** is one concrete unit of work (one file copied, one directory created). Steps are recorded as they complete (in batches) so that an interrupted job can resume and the user can see what happened. Steps are not all pre-expanded up front, because a tree can contain millions of files.
+
+### 5.5 Errors and results
+
+- Expected failures are returned as `Result<T, DomainError>`. Use a tiny local `Result` implementation in `domain`, no library.
+- `DomainError` is a discriminated union with a `code`: `NOT_FOUND`, `ALREADY_EXISTS`, `PERMISSION_DENIED`, `OUTSIDE_ROOT`, `NOT_A_DIRECTORY`, `ROOT_READ_ONLY`, `INVALID_NAME`, `CYCLE`, `NO_SPACE`, `IO_ERROR`, `CANCELLED`, `CONFLICT`, `INVALID_TRANSITION`, `PLUGIN_ERROR`, `VALIDATION_ERROR`, `UNSUPPORTED`, `WORKER_CRASHED`, `WORKER_UNRESPONSIVE`, `PROTOCOL_ERROR`, `PLAN_EXPIRED`.
+- Exceptions are only for programmer errors. The transport maps error codes to HTTP status codes in one place.
+
+---
+
+## 6. Application layer (`@fdash/application`)
+
+### 6.1 Ports
+
+Ports are TypeScript interfaces in `application/src/ports/`. Signatures below are a starting point; keep them minimal and stable.
+
+```ts
+type ByteSource = AsyncIterable<Uint8Array>;
+
+interface VfsProvider {
+  readonly rootId: RootId;
+  capabilities(): RootCapabilities;
+  list(dir: VfsPath, signal?: AbortSignal): Promise<Result<Entry[], DomainError>>;
+  stat(path: VfsPath): Promise<Result<Entry, DomainError>>;
+  read(path: VfsPath, range?: { start: number; end?: number }): Promise<Result<ByteSource, DomainError>>;
+  freeSpace(): Promise<Result<number | undefined, DomainError>>;
+  // Mutation primitives. Used by the job runtime and by uploads only.
+  mkdir(path: VfsPath): Promise<Result<void, DomainError>>;
+  write(path: VfsPath, data: ByteSource, opts: { overwrite: boolean }): Promise<Result<void, DomainError>>;
+  rename(from: VfsPath, to: VfsPath, opts: { overwrite: boolean }): Promise<Result<void, DomainError>>;
+  remove(path: VfsPath, opts: { recursive: boolean }): Promise<Result<void, DomainError>>;
+  sameDevice(a: VfsPath, b: VfsPath): Promise<boolean>;
+}
+
+interface RootRegistry { list(): Root[]; provider(id: RootId): Result<VfsProvider, DomainError>; }
+interface JobRepository { /* save, get, list, saveSteps, markInterrupted, prune */ }
+interface JobScheduler { submit(job: Job): Promise<void>; cancel(id: JobId): Promise<void>; answer(id: JobId, a: Answer): Promise<void>; }
+interface EventPublisher { publish(e: CoreEvent): void; }
+interface FileWatcher { watch(dir: VfsPath): Unsubscribe; }
+interface PluginRegistry { /* installed plugins, manifests, enabled state */ }
+interface PluginGateway { invokeCommand(...): Promise<Result<PluginAction, DomainError>>; computeColumn(...): Promise<...>; }
+interface InstanceConfig { /* read-only values from fdash.yaml */ }
+interface UserSettingsRepository { get(userId): UserSettings; update(userId, patch): Result<UserSettings, DomainError>; }
+interface TabSetRepository { list(userId); save(userId, tabSet); delete(userId, id); }
+interface PluginStateRepository { /* enabled, crash count, disabled reason, installed version */ }
+interface PluginSettingsRepository { get(pluginId); update(pluginId, patch); }
+interface PluginKvStore { get(pluginId, key); set(pluginId, key, value); delete(pluginId, key); }
+interface PlanStore { put(plan, ownerId); get(id, ownerId); delete(id, ownerId); sweep(now); } // in memory, TTL and caps from InstanceConfig
+interface IdentityProvider { identify(req: RequestMeta): Result<UserIdentity, DomainError>; } // v1: SingleUserIdentityProvider, always { id: "owner", displayName: "Owner" }
+interface Clock { now(): Date; }
+interface IdGenerator { next(): string; } // time-sortable ids (UUIDv7)
+interface Logger { debug/info/warn/error(msg, fields?) }
+interface ProcessLauncher { spawn(spec): ManagedProcess; } // used by the supervisor adapter; hides POSIX vs Windows process groups
+interface Platform { openWithSystem?(p: VfsPath); revealInOs?(p: VfsPath); } // native integrations, unsupported on web
+```
+
+### 6.2 Use cases
+
+Each use case is a function or small class that receives its dependencies explicitly and returns a `Result`. No framework types appear in signatures.
+
+- Read: `ListRoots`, `ListDirectory`, `StatEntry`, `ReadFileContent` (preview, download, range requests).
+- Write: `UploadFile` (streams to a temporary name, then renames; not a job because it is bound to the HTTP request).
+- Plans and jobs: `BuildTransferPlan` (copy or move), `BuildCreateFolderPlan`, `BuildRenamePlan`, `BuildDeletePlan`, `SubmitPlan`, `CreateClipboardDraft`, `AddToClipboardDraft`, `PasteClipboardDraft`, `CancelJob`, `AnswerJobQuestion`, `ResumeJob`, `DiscardJob`, `ListJobs`, `GetJob`.
+- Watching: `WatchDirectories`, `UnwatchDirectories`.
+- Plugins: `InstallPlugin`, `UninstallPlugin`, `EnablePlugin`, `DisablePlugin`, `InvokePluginCommand`, `StartPluginTask`, `ComputePluginColumn`.
+- Plans: `GetPlan`, `DiscardPlan` (plans themselves are built by the plan use cases above).
+- Settings and identity: `GetUserSettings`, `UpdateUserSettings`, `ListTabSets`, `SaveTabSet`, `DeleteTabSet`, `GetPluginSettings`, `UpdatePluginSettings`, `GetCurrentUser`.
+
+---
+
+## 7. Process topology and background jobs
+
+```
+Browser (UI) ── HTTP + WebSocket ──► [server process]
+                                       ├─ Fastify transport (thin)
+                                       ├─ use cases
+                                       ├─ JobSupervisor   (implements JobScheduler)
+                                       ├─ PluginManager   (implements PluginGateway)
+                                       └─ SQLite + JSON state files (single writer), PlanStore (memory)
+                                            │ fork + IPC                │ fork + JSON-RPC
+                                            ▼                           ▼
+                                   [worker process] × N        [plugin host process] × M
+                                   one per running job          one per active plugin
+```
+
+### 7.1 Rules
+
+1. The server process only lists, stats, streams downloads and uploads, and runs small metadata operations needed by use cases. All copy, move, delete, mkdir, rename and writeFile operations run in workers.
+2. Exactly one worker process per running job. The worker receives the job over IPC, executes it, reports and exits. The supervisor (an adapter in `adapters-node`) launches the built worker entry (`apps/worker/dist/main.js`) by path through `ProcessLauncher`; the server never imports `job-runtime`.
+3. Workers never open the database. Everything they want to persist goes to the supervisor as IPC messages.
+4. A worker aborts its current step and exits when the IPC channel disconnects (`process.on("disconnect")`), so no orphan keeps working after a server crash.
+5. Workers run in their own process group so the supervisor can kill the whole group. On POSIX: `detached: true` and `process.kill(-pid, signal)`. This lives behind `ProcessLauncher` so a Windows implementation can be added later.
+
+### 7.2 Scheduling
+
+- Global limit of concurrently running jobs (default 4) and a per-root limit (default 2), both configurable.
+- A separate fast lane (default 2 slots) for small plans (single rename, mkdir, small delete) so they never wait behind a 50 GB copy.
+- FIFO within each lane.
+
+### 7.3 Worker IPC protocol (`contracts/ipc`)
+
+Supervisor to worker: `start { job }`, `cancel { reason }`, `answer { questionId, answer, applyToAll }`.
+Worker to supervisor: `ready`, `heartbeat { ts }`, `progress { ... }` (at most 4 per second), `stepStarted { stepRef, tempPath? }`, `stepsDone { steps[] }` (batched), `question { questionId, kind: "conflict", details }`, `log { level, message, fields }`, `result { status, summary, error? }`.
+Both sides validate every message with zod. An invalid message is a protocol error: the supervisor kills the worker and fails the job.
+
+### 7.4 Cancellation, hangs and crashes
+
+- **Cancel**: status becomes `cancelling` and the supervisor sends `cancel`. The worker aborts its `AbortController`; copy loops check the signal at every chunk (for example every 1 MiB), delete the current temporary file and report `result: cancelled`.
+- **Escalation**: if no result arrives within the grace period (default 5 s), the supervisor sends SIGTERM to the process group, then SIGKILL after another 3 s, and deletes the temporary file announced in the last `stepStarted`.
+- **Heartbeat**: every 2 s. No heartbeat for 15 s means the worker is hung: kill it and fail the job with `WORKER_UNRESPONSIVE`.
+- **Crash**: an exit without a `result` fails the job with `WORKER_CRASHED` and the exit code or signal. Other jobs and the server keep running.
+- **Server restart**: on startup, jobs in `running`, `cancelling` or `waitingInput` become `interrupted`. The supervisor kills leftover worker processes if their PID still belongs to an fdash worker (verify through `/proc/<pid>/cmdline` on Linux; skip otherwise) and removes `.fdash-partial-*` files of those jobs. Resuming skips completed steps and redoes the incomplete one from scratch.
+
+### 7.5 File operation semantics
+
+- **Copy file**: write to `<targetDir>/.fdash-partial-<jobId>-<seq>`, then rename to the final name (atomic on the same filesystem). Preserve mtime; preserve mode where the provider supports it.
+- **Copy directory**: walk depth first, create directories, copy files. Symlinks are copied as symlinks only if the provider supports them and the link target stays inside a root; otherwise they are skipped with a warning. Never follow a symlink that points outside a root.
+- **Move**: same device means a single rename. Across devices it is copy, verify (size; optional checksum setting), then delete the source, file by file, so that a cancelled or crashed move never leaves a file missing from both places.
+- **Delete**: recursive and permanent in v1, always with UI confirmation, executed as a job.
+- **Conflicts**: the plan's `ConflictPolicy` applies. With `ask`, the worker sends a `question`, the job becomes `waitingInput`, the UI asks the user, and the answer can apply to all remaining conflicts. `rename` produces `name (2).ext`, `name (3).ext`, and so on.
+- **Scanning phase**: before working, the worker computes totals (bytes, items) in a cancellable scan phase so progress is meaningful. Progress is indeterminate until the scan finishes.
+- **Free space**: for cross-device copies, check free space after scanning when the provider supports it and fail early with `NO_SPACE`.
+- **Re-validation**: immediately before every step the worker re-checks that source and target resolve inside their roots (protects against symlinks swapped in during the job).
+
+---
+
+## 8. Plugin system
+
+### 8.1 Execution contexts
+
+| Context | Where it runs | Used for | Limits |
+|---|---|---|---|
+| Manifest | read by the server, no code | Static contributions: commands, columns, settings schema, viewers, activation events | Validated by zod |
+| Plugin host | own process per plugin, started lazily | Short calls: command handlers that return an action, column values, settings validation | Per-call timeout (default 5 s); restart with backoff |
+| Plugin task | job worker process (`pluginTask` job) | Long work: scanning, network lookups, analysis | Normal job controls (cancel, heartbeat, kill); read-only VFS; output is a plan and/or a report |
+| Web extension (optional) | browser | Custom viewers or panels as React components | Error boundary; loaded through the import map |
+
+**Key rule:** plugins never mutate the filesystem directly. Mutations are always plans returned to the core, validated, previewed when `requiresConfirmation` is true (always true for plugin plans), and executed by the core job runtime.
+
+### 8.2 Package format
+
+```
+<plugin-id>/
+  manifest.json
+  server.js     (optional) ESM bundle; default export created with definePlugin()
+  web.js        (optional) ESM bundle with React components for UI slots
+  assets/       (optional)
+  README.md
+```
+
+Distributed as a folder or as a `.fdash-plugin` zip archive uploaded in the UI. Plugins are built separately from fdash against a published `@fdash/plugin-sdk` version.
+
+Example manifest:
+
+```json
+{
+  "id": "movie-organizer",
+  "name": "Movie Organizer",
+  "version": "1.0.0",
+  "sdk": "^1.0.0",
+  "description": "Moves loose movie files into properly named folders using online metadata.",
+  "entry": { "server": "server.js" },
+  "activation": ["onCommand:movie-organizer.organize", "onColumn:movie-organizer.year"],
+  "permissions": { "fs": "read", "network": ["api.themoviedb.org", "image.tmdb.org"] },
+  "contributes": {
+    "commands": [
+      {
+        "id": "movie-organizer.organize",
+        "title": "Organize movies",
+        "placements": ["contextMenu", "actionDialog", "palette"],
+        "when": "selectionCount > 0 && rootWritable"
+      }
+    ],
+    "columns": [{ "id": "movie-organizer.year", "title": "Year", "type": "number" }],
+    "settings": {
+      "type": "object",
+      "properties": {
+        "apiKey": { "type": "string", "secret": true },
+        "folderTemplate": { "type": "string", "default": "{title} ({year})" }
+      }
+    }
+  }
+}
+```
+
+The manifest schema lives in `contracts/plugin-manifest.ts`. Unknown top-level fields are rejected unless prefixed with `x-`.
+
+### 8.3 Locations, built-in and installed plugins
+
+- Built-in plugins: `<app>/plugins/<id>/`, part of the Docker image, built from `plugins/` in this repository. They cannot be uninstalled but can be disabled.
+- Installed plugins: `/config/plugins/<id>/<version>/`.
+- Plugin state: `/config/plugins/state.json`. Plugin settings: `/config/plugin-data/<id>/settings.json`. Plugin key-value data: the `plugin_kv` table in SQLite (section 10).
+- Built-in plugins use exactly the same format and SDK as external ones. They prove that the SDK is sufficient.
+
+### 8.4 Lifecycle
+
+- **Install**: upload, unpack to a temporary folder, validate the manifest, check the SDK range, reject ids that collide with built-in plugins, show requested permissions, ask the user to confirm, move into place, register contributions, emit `plugins.changed`.
+- **Activate**: lazily, on the first matching activation event. The plugin manager starts the host process and calls `activate`.
+- **Idle shutdown**: stop the host after 5 minutes without calls (configurable). Contributions stay registered because they come from the manifest.
+- **Disable**: cancel running tasks of the plugin, stop the host, unregister contributions.
+- **Uninstall**: disable, then delete files. Plugin data is kept unless the user chooses to delete it.
+- **Upgrade**: install the new version next to the old one, switch, then remove the old one.
+
+The hosting strategy is behind the `PluginGateway` port. The default is one process per plugin. A shared host (for example one process with one `worker_thread` per plugin) must be possible later by replacing the adapter only.
+
+### 8.5 SDK surface (`@fdash/plugin-sdk`)
+
+```ts
+import { definePlugin } from "@fdash/plugin-sdk/server";
+
+export default definePlugin({
+  activate(ctx) {
+    ctx.commands.register("movie-organizer.organize", async (args) => {
+      // args: { selection: string[]; cwd: string; layout; pointer }
+      return ctx.actions.startTask("scan", { paths: args.selection });
+    });
+
+    ctx.columns.register("movie-organizer.year", async (entries) =>
+      entries.map((e) => ({ path: e.path, value: null })),
+    );
+  },
+
+  tasks: {
+    // Runs inside a job worker process.
+    async scan(input, t) {
+      // t.fs: read-only VFS (list, stat, read)
+      // t.http: fetch limited to the manifest's network allowlist
+      // t.kv: plugin key-value store
+      // t.settings, t.progress(), t.signal, t.log
+      return { plan: { title: "Organize 12 movies", operations: [] }, report: undefined };
+    },
+  },
+});
+```
+
+- Command handlers must be short and return an **action**: `showMessage`, `openForm` (JSON Schema form; the result is passed to a follow-up handler), `startTask`, `submitPlan` (always previewed), `openPath`, `none`.
+- Task results are `{ plan?, report? }`. A report is a table (`columns`, `rows`) rendered by the core.
+- The SDK exposes only types from `contracts`. Plugins never see core internals.
+
+### 8.6 Declarative UI contributions
+
+- **Commands** with placements: `contextMenu`, `toolbar`, `actionDialog` (shown when a selection is dropped onto a tab and under "More" on mobile), `palette`.
+- **When clauses**: a tiny safe expression language over context keys (`selectionCount`, `selectionKinds`, `fileExtensions`, `rootWritable`, `layout`, `pointer`, `host`, and platform capability keys such as `canRevealInOs`). Implement a small parser and evaluator in `web-core`; never use `eval`.
+- **Columns**: `{ id, title, type: "text" | "number" | "date" | "badge" }`. Values are computed by the plugin host in batches and cached by `(path, mtime, size)`.
+- **Forms**: a JSON Schema subset (string, number, boolean, enum, array of strings) rendered by core components. Plugins may generate the JSON Schema from zod.
+- **Plan preview**: a core component listing every operation as "before → after" with a checkbox per operation, so the user can deselect wrong items before execution.
+- **Reports**: a core table component.
+
+### 8.7 Custom web components
+
+`web.js` exports React components registered to slots: `viewer` (F3, matched by MIME type or extension) and `sidePanel`. The app loads them with dynamic `import()` from URLs obtained through `CoreClient.pluginAssetUrl` (section 14.1). React, ReactDOM and `@fdash/plugin-sdk/web` are provided through an import map, and plugins mark them as external in their build. Each component renders inside an error boundary, receives only props and an SDK client object, and must declare in the manifest whether it supports touch layouts (`"mobile": true | false`).
+
+### 8.8 Permissions and trust
+
+- Permissions declared in the manifest are shown at install time and enforced by the API surface: tasks get a read-only VFS, `t.http` only reaches allowlisted hosts, and there is no write API at all (writes go through plans).
+- Process isolation is **not** a security sandbox. Plugin code could call Node APIs directly. Mitigation: start plugin hosts and plugin task workers with the Node.js permission model (`--permission` with explicit `--allow-fs-read` and `--allow-fs-write` limited to the plugin directory and its data folder) if the chosen Node LTS supports it in a stable form. Record the decision in an ADR.
+- The UI states the trust model clearly: install only plugins you trust.
+- Settings marked `secret` are write-only from the browser's point of view: they are never sent back to the UI after saving.
+
+### 8.9 Versioning
+
+- `@fdash/plugin-sdk` follows semver. The core supports one SDK major version at a time.
+- The manifest's `sdk` range is checked at install and at startup; incompatible plugins are disabled with a clear reason.
+- CI runs all built-in plugins against the current SDK (contract tests).
+
+### 8.10 Failure handling
+
+- Host crash: restart with backoff (1 s, 5 s, 30 s). Three crashes within 10 minutes disable the plugin and notify the user.
+- Call timeout: the call fails with `PLUGIN_ERROR`; the UI shows a message; the core keeps working.
+- Task failure: an ordinary job failure.
+
+### 8.11 Reference scenario: movie organizer (not built in v1)
+
+This scenario defines what the SDK must make possible:
+
+1. The user selects a folder and runs "Organize movies".
+2. The command handler starts the task `scan`.
+3. The task (in a worker) finds video files that are not in their own folder, parses title and year from file names, queries an online movie database (network permission), and builds target paths from the `folderTemplate` setting.
+4. The task returns a plan (`mkdir`, `move`, `writeFile` for `.nfo`) and a report of uncertain matches.
+5. The core shows the plan preview; the user deselects wrong matches and confirms.
+6. The core executes the plan as a normal job.
+7. A "Year" column shows cached results in the panel.
+
+M5 must include a contract test where a fake plugin performs exactly this flow with fake HTTP and VFS.
+
+---
+
+## 9. Transport: HTTP and WebSocket API
+
+All routes are under `/api/v1`. Request and response bodies are zod schemas from `@fdash/contracts`; the server validates with `fastify-type-provider-zod`; the web client imports the same schemas (no code generation). Paths are passed as `rootId:/path` strings.
+
+| Method and path | Purpose |
+|---|---|
+| `GET /me` | Current user (in v1 always the single built-in user) |
+| `GET /roots` | Configured roots and capabilities |
+| `GET /fs/list?path=&hidden=` | Directory listing |
+| `GET /fs/stat?path=` | Single entry |
+| `GET /fs/content?path=&disposition=inline\|attachment` | Preview or download, supports `Range` |
+| `PUT /fs/upload?dir=&name=&conflict=` | Streamed upload |
+| `POST /plans/transfer` | Build a copy or move plan `{ kind, sources[], targetDir, conflictPolicy }`; returns the stored plan with its id |
+| `POST /plans/mkdir`, `POST /plans/rename`, `POST /plans/delete` | Build other core plans |
+| `GET /plans/:id`, `DELETE /plans/:id` | Read a pending plan for preview; discard it when the preview is closed |
+| `POST /jobs` | Submit a stored plan `{ planId, excludedOperations?: number[] }` and create a job |
+| `POST /jobs/drafts` | Create a clipboard draft `{ kind: "copy" \| "cut", sources[] }` |
+| `POST /jobs/drafts/:id/add` | Add sources to an existing draft |
+| `POST /jobs/drafts/:id/paste` | Paste `{ targetDir, conflictPolicy }` |
+| `GET /jobs?status=`, `GET /jobs/:id` | Job list and detail |
+| `POST /jobs/:id/cancel`, `POST /jobs/:id/answer`, `POST /jobs/:id/resume` | Job control |
+| `DELETE /jobs/:id` | Discard a finished, interrupted or draft job |
+| `GET /plugins`, `POST /plugins` (multipart), `POST /plugins/:id/enable`, `POST /plugins/:id/disable`, `DELETE /plugins/:id` | Plugin management |
+| `POST /plugins/:id/commands/:commandId` | Invoke a command `{ context }`, returns an action |
+| `POST /plugins/:id/columns/:columnId` | Compute column values for a batch of paths |
+| `GET /plugins/:id/:version/web.js` | Plugin web bundle, immutable cache headers |
+| `GET /me/settings`, `PATCH /me/settings` | Personal settings of the current user |
+| `GET /me/tab-sets`, `PUT /me/tab-sets/:id`, `DELETE /me/tab-sets/:id` | Saved tab sets of the current user |
+| `GET /plugins/:id/settings`, `PATCH /plugins/:id/settings` | Plugin settings (`secret` values are write-only) |
+| `GET /health` | Health check (no auth) |
+
+Plans are always built and stored on the server (core plans by the `/plans/*` endpoints, plugin plans by plugin tasks) and submitted by id. The client can only exclude operations, never edit or inject them, and the server validates the plan again at submission. Plans live only in memory with expiry and caps from `fdash.yaml` (section 10.4); an unknown or expired plan id returns `PLAN_EXPIRED`.
+
+Errors use one shape: `{ "error": { "code": "NOT_FOUND", "message": "...", "details": {} } }` with codes from `DomainError`.
+
+**WebSocket `/api/v1/events`**
+
+- Client to server: `watch { paths[] }`, `unwatch { paths[] }`. Only directories visible in open tabs are watched.
+- Server to client: `job.updated { job }`, `job.progress { id, progress }` (throttled), `job.question { id, question }`, `fs.changed { path }` (debounced 250 ms per directory), `plugins.changed`, `settings.changed`.
+- The client reconnects with backoff and invalidates cached queries after reconnecting.
+
+---
+
+## 10. Persistence
+
+State lives in four places, chosen by how the data behaves. Every store is behind an application port, so any of them can be replaced later without touching use cases.
+
+### 10.1 Instance configuration: `/config/fdash.yaml` (read-only for the app)
+
+Settings that apply to the whole instance and belong to the administrator: roots, job concurrency and limits, retention, plan store limits, upload limits. Edited by hand; the app only reads it at startup (section 13). It is never edited from the UI, and nothing in it is duplicated in UI-editable settings.
+
+### 10.2 JSON files in `/config` (small, rarely written)
+
+| Data | File | Owner |
+|---|---|---|
+| Personal settings: language, date and size formats, theme, custom keymap, default conflict policy, new-tab start location, default view and sort, show hidden files, home folder | `/config/users/<userId>/settings.json` | user |
+| Saved tab sets | `/config/users/<userId>/tab-sets.json` | user |
+| Plugin state: enabled, crash count, disabled reason, installed version | `/config/plugins/state.json` | global |
+| Installed plugin packages | `/config/plugins/<id>/<version>/` | global |
+| Plugin settings (including `secret` values) | `/config/plugin-data/<id>/settings.json` | global |
+
+Rules for JSON files:
+- Only the server process writes them, always atomically (write to a temporary file in the same directory, `fsync`, rename).
+- Every read is validated with a zod schema that carries a `schemaVersion`; migrations of the file format run at startup.
+- An invalid file stops startup with a clear message naming the file and the problem. The app never silently overwrites a file it could not parse.
+- The files may be edited by hand only while fdash is stopped. The app does not watch them.
+- In v1 the only `userId` is `owner`.
+
+### 10.3 SQLite: `/config/fdash.db` (built-in `node:sqlite`)
+
+For data that needs transactions, crash safety or volume.
+
+| Table | Content |
+|---|---|
+| `jobs` | id, kind, status, owner_id, label, plan_json, draft_json, task_json, progress_json, error_json, attempt, created_at, started_at, finished_at, expires_at (drafts) |
+| `job_steps` | job_id, seq, operation_index, source, target, status, bytes, error_code; index on (job_id, status) |
+| `job_logs` | job_id, ts, level, message (capped per job) |
+| `plugin_kv` | plugin_id, key, value_json, updated_at; primary key (plugin_id, key) |
+| `schema_meta` | schema version for migrations |
+
+- Use Node's built-in `node:sqlite` module (no native addon to compile, which also matters for the future Electron build). Verify in ADR-0001 that the chosen Node LTS ships it in a usable state and that Electron exposes it; fall back to `better-sqlite3` only if not.
+- WAL mode, `busy_timeout` set, foreign keys on. Only the server process opens the database.
+- Typed access through a thin repository layer in `adapters-node`. Use Drizzle ORM only if it supports `node:sqlite` in the chosen version; otherwise hand-written SQL with zod-validated row mapping. Migrations are numbered SQL files applied at startup.
+- Finished jobs are pruned after `jobs.retentionDays`; drafts expire after `jobs.draftExpiryHours` (both in `fdash.yaml`).
+- `/config` must be on a local disk; SQLite locking is unreliable on NFS or SMB.
+
+### 10.4 Memory only (lost on restart by design)
+
+**Plans** are kept only in memory in a `PlanStore` (port in `application`, in-memory adapter):
+- A plan lives from the moment it is built until it is submitted as a job (then it is copied into the job record), discarded by the client, or expired.
+- Expiry: `plans.ttlMinutes` after the last access (default 30).
+- Caps: at most `plans.maxPerUser` pending plans per user (default 50) and `plans.maxTotalMegabytes` in total (default 50); when a cap is exceeded the least recently used plans are evicted.
+- A periodic sweep removes expired plans. Closing a preview dialog without confirming deletes the plan immediately (`DELETE /plans/:id`).
+- A plugin task that produced a plan stores the `planId` in its job result. If the plan has expired or the server restarted, the job shows "plan expired, run again" and submission fails with `PLAN_EXPIRED`.
+- Pending plans hold no locks and block nothing. Every plan is validated again against the current disk state at submission.
+
+Also memory only: computed plugin column values (bounded cache keyed by path, mtime and size) and directory listings (never cached on the server).
+
+### 10.5 Browser (per device)
+
+The current workspace (open panels, tabs, selection), layout and input overrides are stored per device in browser storage, wrapped in `try/catch` and behind the `Storage` port. Named tab sets live on the server (10.2) so they are shared across devices.
+
+---
+
+## 11. Frontend
+
+### 11.1 Layering
+
+```
+packages/web-core/src/          (no React, no DOM globals)
+  workspace/   Pure model and reducers: panels, tabs, history, selection, cursor, sort, view mode
+  commands/    Command registry, when-clause parser and evaluator, built-in command definitions
+  keymap/      Keymap model, default keymaps, conflict detection
+  targets/     TargetResolver
+  layout/      Layout and input policy (breakpoints, hysteresis, overrides)
+  gestures/    Gesture thresholds and pure gesture classification logic
+  ports/       CoreClient, Storage, Platform, Clock interfaces
+
+apps/web/src/
+  infrastructure/  HttpWsCoreClient (implements CoreClient), browser Storage, web Platform
+  features/        Feature modules wiring web-core, TanStack Query and ui-kit: panel, tabs, jobs, clipboard, plugins, settings, viewer
+  ui/              App shell, pages, layout components
+  main.tsx         Composition root of the web app
+```
+
+Rules:
+
+- React components never call `CoreClient`, `fetch` or storage directly. They use feature hooks, which use TanStack Query and `CoreClient`, and they trigger behaviour by dispatching command ids.
+- What a command does, how the target is resolved and which layout applies are decided in `web-core` and unit tested without React or a DOM.
+
+### 11.2 Workspace model
+
+```ts
+interface Workspace { panels: [Panel, Panel]; activePanel: 0 | 1; }
+interface Panel { id: string; tabs: Tab[]; activeTabId: string; }
+interface Tab {
+  id: string;
+  path: string;                   // "rootId:/a/b"
+  history: { back: string[]; forward: string[] };
+  selection: string[];            // entry names
+  cursor?: string;
+  sort: { key: "name" | "ext" | "size" | "mtime"; dir: "asc" | "desc" };
+  viewMode: "details" | "compact";
+  showHidden: boolean;
+  locked: boolean;
+}
+```
+
+The model always has two panels. In the single layout, one tab strip shows the tabs of both panels (the first panel's tabs, a visual separator, then the second panel's tabs). The active panel is whichever owns the active tab. New tabs go to the active panel. Switching back to the dual layout restores the two panels unchanged.
+
+### 11.3 Layout and input policy
+
+Two independent decisions:
+
+- **Layout**: `override ?? (availableWidth >= 900 ? "dual" : "single")` with hysteresis (switch to single below 860 px, back to dual above 940 px). Constants live in `web-core/layout`.
+- **Input**: `override ?? (matchMedia("(pointer: coarse)").matches ? "coarse" : "fine")`. Individual interactions also check `PointerEvent.pointerType`, so touch gestures and mouse interactions both work on hybrid devices.
+
+Keyboard shortcuts are active in every layout. Users can override layout (auto, single, dual) and input (auto, touch, mouse) in settings, stored per device.
+
+### 11.4 Commands and keymap
+
+`Command { id, titleKey, icon?, when, run(ctx) }`. The keymap maps key chords to command ids. Shortcuts are ignored while focus is in a text input, except Escape. Chords are matched on `KeyboardEvent.code` (physical key), not on `key`, so they work with any keyboard layout and with macOS Option combinations.
+
+Browsers reserve some shortcuts in a normal tab (for example Ctrl/Cmd+T, Ctrl/Cmd+W, Ctrl/Cmd+N, Ctrl/Cmd+Tab), so the defaults avoid them. Function keys have browser defaults too (F5 reload, F3 find, F7 caret browsing); the app calls `preventDefault` and the end-to-end suite verifies this in Chromium, Firefox and WebKit. A clickable function-key bar at the bottom of the desktop layout works as a fallback and for discoverability.
+
+Default desktop keymap (all remappable, conflicts detected):
+
+| Keys | Command |
+|---|---|
+| Tab | Switch active panel |
+| Enter | Open entry |
+| Backspace | Parent directory |
+| Insert, Space | Toggle selection and move cursor down |
+| Shift+Up / Shift+Down | Extend selection |
+| Ctrl+A | Select all |
+| Numpad + / Numpad − | Select or deselect by pattern |
+| Typing letters | Quick search: jump to the next matching name |
+| F2, Shift+F6 | Rename |
+| F3 | View (viewer plugins) |
+| F5 | Copy to target |
+| F6 | Move to target |
+| F7 | New folder |
+| F8, Delete | Delete (with confirmation) |
+| Ctrl+C / Ctrl+X / Ctrl+V | Clipboard draft: copy, cut, paste |
+| Alt+T / Alt+W | New tab / close tab |
+| Alt+, / Alt+. | Previous / next tab |
+| Alt+1 … Alt+9 | Go to tab N |
+| Alt+F1 / Alt+F2 | Choose root for left / right panel |
+| Alt+R | Refresh |
+| Alt+H | Toggle hidden files |
+| Ctrl+U | Swap panels |
+
+### 11.5 Target resolution, clipboard and drag to tab
+
+- `TargetResolver` in `web-core`: in the dual layout the target of F5 and F6 is the active tab of the other panel; in the single layout the result is "ask", which opens a folder picker listing open tabs first, then roots and saved tab sets. Never guess a target silently.
+- F5 and F6 open a confirmation dialog with the target (editable) and the conflict policy, then build and submit the plan.
+- **Clipboard (MiXplorer-style)**: Copy or Cut creates a server-side draft job, so it survives reloads and is visible on other devices. A clipboard bar shows pending drafts with Paste and Clear. Copy drafts can be pasted repeatedly into different folders; a cut draft is consumed by its first paste. When a draft already exists and the user copies again, offer "New clipboard" or "Add to existing".
+- **Copy to / Move to**: commands that open the folder picker directly.
+- **Drag to tab**: dragging a selection onto a tab header (or onto the other panel in the dual layout) opens an action dialog: Copy here, Move here, plus plugin commands with the `actionDialog` placement.
+
+### 11.6 Desktop interaction
+
+- Two panels, each with a tab strip, an editable path bar with breadcrumbs, a details list (name, extension, size, modified, plugin columns) and a status line (selection count and size, free space).
+- Function-key bar at the bottom; jobs indicator with a badge, opening a jobs drawer with progress, cancel and pending questions.
+- Mouse: click selects, Ctrl+click toggles, Shift+click selects a range, double-click opens, right-click opens the context menu, drag and drop works between panels and onto tab headers.
+
+### 11.7 Mobile interaction (MiXplorer-inspired)
+
+These behaviours are acceptance criteria for M4. All thresholds are constants in `web-core/gestures` and covered by Playwright touch tests.
+
+1. **Tabs are horizontally paged views** across the full width of the list area, implemented with CSS scroll-snap (`scroll-snap-type: x mandatory`). Only the active tab and its direct neighbours are rendered.
+2. **Swiping past the last tab creates a new tab**: a phantom "+ New tab" page follows the last tab; when it snaps into view, a new tab is created there (starting location per setting: home root or a copy of the current folder). Swiping before the first tab reveals a phantom "Bookmarks" page (roots, bookmarks, saved tab sets).
+3. **Direction lock**: after about 10 px of movement the gesture is classified; if it is more vertical than horizontal (angle above 30° from horizontal), only vertical scrolling happens until the finger is lifted.
+4. **Edge exclusion**: gestures that start within 20 px of the left or right screen edge are left to the operating system (system back gesture).
+5. **Selection**: long-press (about 450 ms) enters selection mode and selects the item; in selection mode a tap toggles; long-press on another item selects the whole range in between.
+6. While in selection mode, horizontal tab swiping is disabled except during a selection drag (item 8).
+7. **Bottom action bar** in selection mode: Copy, Cut, Delete, Rename (single item), More (all other commands, including Copy to, Move to and plugin commands). Outside selection mode: New folder, Paste (when a draft exists), Sort and view, More.
+8. **Drag selection to a tab**: long-press an already selected item and drag; the tab strip becomes a list of drop targets; dropping onto a tab opens the action dialog from 11.5. Implemented with dnd-kit pointer and touch sensors.
+9. **Long-press on a tab header** opens the tab menu (close, close others, duplicate, lock, set as home, save tab set). Long-press on the path bar offers edit path and copy path.
+10. **Pull down** at the top of the list refreshes it.
+11. Touch targets are at least 44 px; list rows use the compact view (icon, name, size and date on a second line); the list never scrolls horizontally.
+12. Haptic feedback through `navigator.vibrate` where supported, on entering selection mode and on drop.
+
+### 11.8 Performance
+
+- Virtualized lists everywhere.
+- Target: a 10,000-entry directory lists in under 500 ms on a local disk (server side) and scrolls smoothly on a mid-range phone.
+- Sorting and filtering of very large listings may move to a Web Worker if profiling shows a need.
+
+### 11.9 PWA
+
+- Web app manifest and service worker caching the app shell, so fdash can be installed on a phone's home screen.
+- Core features must work without the service worker (desktop readiness).
+- `share_target` in the manifest so files shared from other Android apps can be uploaded into a chosen folder.
+
+### 11.10 Accessibility and i18n
+
+- The file list uses grid or listbox ARIA semantics with a roving tabindex and a visible focus indicator.
+- All UI strings go through i18next; English is the default, Czech the second language. Dates and sizes are formatted with `Intl`.
+
+---
+
+## 12. Security
+
+- **No authentication in v1.** fdash has no login, no passwords, no accounts and no sessions. It is meant to run behind a reverse proxy that protects it, typically with **Authelia** forward authentication. fdash does not read any identity headers in v1.
+- **Identity is still a first-class concept** so that several users can be added later without restructuring:
+  - Every request is resolved to a `UserIdentity` through the `IdentityProvider` port. v1 ships only `SingleUserIdentityProvider`, which always returns the built-in user `owner`.
+  - Every user-owned record carries an `ownerId`: jobs (including drafts), tab sets and per-user preferences. Use cases receive the identity explicitly and filter by it, even though in v1 there is only one value.
+  - Global data (roots, plugins, plugin settings, plugin key-value data) has no owner.
+  - A later `ProxyHeaderIdentityProvider` (Authelia's `Remote-User` header, accepted only from trusted proxy addresses) and per-user permissions are backlog items.
+- **Deployment guidance (README)**: fdash must not be reachable without the protecting proxy. Do not publish its port to the host or the internet; attach it only to the internal Docker network used by the reverse proxy.
+- **CSRF**: the browser sends the proxy's session cookie automatically, so mutating requests must carry a custom header (`X-Fdash: 1`) and pass an `Origin` check (against `FDASH_PUBLIC_URL` if set, otherwise against the request's `Host`); WebSocket upgrades check `Origin` the same way.
+- **Path safety**: only configured roots are reachable; every path goes through `VfsPath`; the local VFS adapter resolves the real path and verifies that it stays inside the root on every call; the worker re-checks before each step.
+- **Read-only roots** are enforced in the domain (plan validation) and in the adapter.
+- **Uploads**: configurable size limit; written to a temporary name and renamed on completion.
+- **Serving user files**: HTML, SVG and other active content is served as an attachment or with a sandboxing Content-Security-Policy, never as active content in the app origin.
+- **App CSP**: `default-src 'self'`; plugin web bundles are served from the same origin under `/api/v1/plugins/`.
+- **Processes**: the container runs as a non-root user (PUID and PGID).
+- **Secrets**: plugin settings marked `secret` are stored in `/config/plugin-data/<id>/settings.json` (plaintext in v1, documented; the file is created with mode 0600) and never returned to the browser.
+- **Dependencies**: `pnpm audit` runs in CI.
+
+---
+
+## 13. Configuration and deployment
+
+- Instance configuration comes from `/config/fdash.yaml`, validated with zod at startup. A small set of environment variables can override individual keys (convenient in docker-compose). Invalid configuration stops the server with a clear message. Every tunable value in this brief that says "configurable" is a key in this file.
+
+Example with all keys and their defaults:
+
+```yaml
+server:
+  port: 8080
+  publicUrl: null            # used for the Origin check; falls back to the Host header
+  logLevel: info
+roots:                        # required, at least one
+  - id: media
+    path: /data/media
+    writable: true
+  - id: backup
+    path: /data/backup
+    writable: false
+jobs:
+  maxConcurrent: 4
+  maxConcurrentPerRoot: 2
+  fastLaneSlots: 2
+  retentionDays: 30
+  draftExpiryHours: 24
+  cancelGraceSeconds: 5
+  heartbeatTimeoutSeconds: 15
+  verifyCrossDeviceMoveWithChecksum: false
+plans:
+  ttlMinutes: 30
+  maxPerUser: 50
+  maxTotalMegabytes: 50
+uploads:
+  maxFileMegabytes: 4096
+plugins:
+  idleShutdownMinutes: 5
+  callTimeoutSeconds: 5
+```
+
+| Environment variable | Overrides |
+|---|---|
+| `FDASH_PORT` | `server.port` |
+| `FDASH_PUBLIC_URL` | `server.publicUrl` |
+| `FDASH_LOG_LEVEL` | `server.logLevel` |
+| `FDASH_ROOTS` | `roots` (compact form `media=/data/media:rw,backup=/data/backup:ro`) |
+| `PUID` / `PGID` | User and group the server runs as (container entrypoint, default `1000`) |
+
+- **Docker image**: multi-stage build (install, build, runtime) on `node:<LTS>-slim`; an entrypoint drops privileges to PUID/PGID (for example with `setpriv`); one exposed port; `HEALTHCHECK` on `/api/v1/health`; volumes `/config` and `/data`.
+- Provide an example `docker-compose.yml` in the README.
+- Logs: JSON to stdout. Worker and plugin logs are forwarded over IPC and tagged with `jobId` or `pluginId`.
+
+---
+
+## 14. Desktop-app readiness (design constraint, not a v1 deliverable)
+
+The web application is the priority. A desktop application is a future vision. It will be built with **Electron**, because Electron contains a real Node.js runtime, so the core (workers, plugin hosts, SQLite, `child_process` IPC) runs there unchanged (`node:sqlite` availability in Electron's Node build must be confirmed when desktop work starts). Record this as ADR-0006 in M0, including the rejected alternatives (Tauri: Node core would run as a separate sidecar; Deno Desktop: experimental, Node compatibility of `fork` IPC and native modules unproven; React Native desktop and Avalonia: second UI or different language).
+
+The desktop application will reuse `domain`, `application`, `contracts`, `adapters-node`, `job-runtime`, the plugin system, `web-core`, `ui-kit` and most of `apps/web`.
+
+Constraints that must hold from M0:
+
+1. The web UI talks to the core only through the `CoreClient` port. A future `IpcCoreClient` replaces `HttpWsCoreClient`.
+2. `apps/server` separates **core bootstrap** (create adapters, use cases, supervisor, plugin manager) from **HTTP transport** (Fastify routes and WebSocket). The desktop app reuses the core bootstrap with a different transport, or runs Fastify bound to localhost.
+3. No Docker or Linux assumptions outside adapters and the Docker files: OS paths only in VFS adapters, process control only through `ProcessLauncher`, ownership and permissions only as optional capabilities.
+4. The local VFS adapter is written portably: `node:path` functions, no string concatenation of paths, case sensitivity as a capability. Windows tests come later, but the code must not prevent them.
+5. Identity goes through `IdentityProvider` (the desktop app uses a single local user).
+6. Native integrations (open with the default application, reveal in the OS file manager, drag files out to the OS, system trash) go through the `Platform` port. The web implementation reports them as unsupported and the UI hides them with `when` clauses.
+7. The service worker is optional.
+8. Memory stays proportional to activity: worker processes exist only while jobs run, plugin hosts start lazily and stop when idle, and the plugin hosting strategy can be swapped (section 8.4) so a desktop build can use one shared host to save memory.
+9. Startup stays light: the core bootstrap does no scanning, no plugin activation and no network calls; migrations run only when the schema version changed; directory watchers exist only for open tabs. The UI renders the last known workspace immediately and refreshes listings when the core is ready. Measure startup in CI from M6 onwards (time to first listing) so regressions are visible.
+
+### 14.1 Plugins must be deployment-agnostic
+
+The same plugin package must work, without changes or rebuilds, on the Docker server with the web UI and in the future Electron application. Rules:
+
+1. **Only the SDK, never the environment.** Plugins get paths, storage, settings, network access and platform information exclusively through the SDK. They never read environment variables, absolute OS paths, `process.cwd()` or deployment-specific URLs.
+2. **Only VfsPath.** Plugins see and return `rootId:/path` strings, never OS paths. This works the same for Docker volumes and for local folders on a desktop machine (including Windows later).
+3. **No direct I/O built-ins.** Plugin server code must not import `node:fs`, `node:child_process`, `node:net`, `node:http(s)`, `node:worker_threads` or similar. Pure computation built-ins (`node:crypto`, `node:path` for string handling of names, `node:util`) are allowed. The plugin template enforces this with an ESLint rule, and the Node.js permission model backs it up at runtime (section 8.8).
+4. **Pure JavaScript or WebAssembly only.** No native Node addons in plugins: their binary interface differs between Node.js and Electron and between operating systems. A plugin that needs heavy computation uses WebAssembly.
+5. **Process launching is the core's job.** Plugin hosts and plugin task workers are started through `ProcessLauncher`. On the server this is `child_process.fork`; in Electron the desktop ADR will choose between Electron's utility processes and `child_process.fork` with Electron's Node mode. Plugins cannot tell the difference.
+6. **Plugin web assets are resolved, never hard-coded.** The web app obtains plugin asset URLs from `CoreClient.pluginAssetUrl(pluginId, version, file)` and builds the import map from them. On the server this returns `/api/v1/plugins/<id>/<version>/<file>`; in Electron it will return a custom protocol URL. Plugin web components never construct URLs to the core themselves; they talk to the core only through the SDK client object they receive as a prop.
+7. **Capabilities instead of assumptions.** The SDK exposes `ctx.platform`: `{ host: "server" | "desktop", capabilities: { openWithSystem, revealInOs, ... } }`, and the same values are available in `when` clauses (`host`, `canRevealInOs`, ...). A plugin that wants a desktop-only feature declares it with a `when` clause, so it is hidden on the web instead of failing.
+8. **Same permissions everywhere.** Network allowlists, read-only VFS for tasks and plan-only mutations apply identically in both deployments.
+9. **Tested host-agnostic.** The SDK contract test suite runs every built-in plugin against a fake host in both `host: "server"` and `host: "desktop"` configurations from M5 onwards.
+
+Work expected later, not now: the Electron shell itself, an `IpcCoreClient`, Windows path and permission semantics, packaging, code signing, auto-update, native menus.
+
+---
+
+## 15. Quality, testing and conventions (hard constraints)
+
+### 15.1 Commands
+
+- `pnpm check`: TypeScript build (`tsc -b`), ESLint, Prettier check, dependency-cruiser, Vitest. Must pass before every commit. Keep it fast (target under 2 minutes on a laptop).
+- `pnpm test:e2e`: Playwright (desktop browsers and mobile emulation).
+- `pnpm dev`: server, worker build watch and web dev server together.
+
+### 15.2 Test strategy
+
+| Layer | What and how |
+|---|---|
+| domain | Pure unit tests; property-based tests (fast-check) for `VfsPath` parsing and the job state machine |
+| application | Every use case with in-memory adapters (`InMemoryVfs`, `InMemoryJobRepository`, `FakeClock`, `FakeScheduler`) |
+| adapters-node | Integration tests against real temporary directories and a real SQLite file; JSON stores: atomic write survives a simulated crash between write and rename, invalid file stops startup with a clear error, schema version migration; PlanStore: expiry after TTL, eviction by count and by size, owner isolation |
+| jobs | Integration tests spawning real workers: success; crash mid-job (exit code 1); hang that ignores cancel (must be killed within grace period plus 3 s); cancel during a large copy (no partial file left); server restart (job becomes interrupted, then resumes); conflict question and answer; cross-device move semantics where testable |
+| contracts | Schema round trips; invalid IPC message leads to worker kill and job failure |
+| plugins | SDK contract test for the movie-organizer flow with fakes; all built-in plugins against the current SDK in both `host: "server"` and `host: "desktop"` configurations; host crash and auto-disable; template lint rule rejects forbidden built-ins |
+| security | Path traversal (`..`, encoded variants, symlink escape), writes to read-only roots, upload size limit; CSRF header and `Origin` checks; user-owned records always carry `ownerId` and use cases filter by identity (tested with a fake provider returning two different users) |
+| web-core | Reducers, target resolution, when clauses, keymap conflicts, layout hysteresis, gesture classification |
+| end-to-end | Desktop (Chromium, Firefox, WebKit): keyboard navigation, selection, F5 copy with progress, cancel, conflict dialog. Mobile emulation (an Android phone and an iPhone profile): swipe between tabs, swipe past last tab creates a tab, long-press selection, range selection, drag to tab and action dialog, clipboard paste |
+
+### 15.3 Coding conventions
+
+- TypeScript `strict`, plus `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes`. No `any` (lint error). No non-null assertions outside tests.
+- Named exports only. One concept per file. A file over about 300 lines is a signal to split.
+- Expected failures are `Result` values; exceptions only for bugs.
+- zod only at boundaries: transport, IPC, plugin RPC, configuration, reading stored JSON.
+- Port interfaces live in `application/src/ports/`. Implementations are named after their technology (`LocalVfsProvider`, `SqliteJobRepository`, `ForkProcessLauncher`).
+- Time and ids are always injected (`Clock`, `IdGenerator`) so tests are deterministic.
+- Structured logging with `jobId` and `pluginId` fields. Never log file contents or secrets.
+- Conventional Commits.
+
+### 15.4 Architecture enforcement
+
+- dependency-cruiser rules mirror section 4.1 exactly.
+- ESLint `no-restricted-imports` blocks `node:*`, `react`, `zod` and I/O libraries in `domain` and `application`, and blocks browser I/O APIs outside `apps/web/src/infrastructure/`.
+- CI fails on any violation.
+
+### 15.5 Documentation
+
+- `docs/architecture.md` is updated in the same change that alters the architecture.
+- ADRs (context, decision, consequences) for significant decisions. Write these in M0: ADR-0001 stack and versions, ADR-0002 process per job, ADR-0003 plugin execution contexts, ADR-0004 VfsPath model, ADR-0005 single database writer, ADR-0006 future desktop shell (Electron) and deployment-agnostic plugins.
+- The plugin authoring guide (`docs/plugins.md`) is written together with the SDK in M5.
+
+---
+
+## 16. Milestones and acceptance criteria
+
+**M0: Foundation**
+Monorepo, tooling, `pnpm check`, dependency rules with a failing fixture, `AGENTS.md`, `CLAUDE.md`, initial ADRs, CI (GitHub Actions), empty apps that start, Dockerfile skeleton.
+Accept when: `pnpm check` is green; the violation fixture makes CI fail; `docker build` succeeds; `GET /api/v1/health` returns OK.
+
+**M1: Domain and read path**
+`VfsPath`, `Entry`, roots from configuration, `LocalVfsProvider` (list, stat, read), read use cases, HTTP endpoints, `IdentityProvider` port with `SingleUserIdentityProvider`, CSRF and `Origin` checks, security tests.
+Accept when: listing a generated 10,000-entry directory takes under 500 ms in the integration test; all traversal tests pass; mutating requests without the CSRF header or with a foreign `Origin` are rejected.
+
+**M2: Desktop UI, read-only**
+`web-core` workspace model; dual layout with tabs; keyboard navigation and selection; sorting; quick search; path bar; virtualized list; English and Czech; download; personal settings stored in `/config/users/<userId>/settings.json` (language, keymap, view defaults) with the atomic JSON store.
+Accept when: Playwright keyboard suite passes in Chromium, Firefox and WebKit.
+
+**M3: Background jobs**
+Supervisor, worker, IPC protocol, all core operations, plan builder and validator, in-memory `PlanStore` with expiry and caps, SQLite job storage on `node:sqlite`, conflict handling, progress over WebSocket, cancellation escalation, restart recovery, jobs drawer, F5/F6/F7/F8, rename, upload.
+Accept when: the job isolation suite (crash, hang, cancel, restart, conflict) passes; closing and reopening the browser shows correct job state.
+
+**M4: Mobile layout and clipboard**
+Layout and input policy, single layout tab strip, scroll-snap tab paging, phantom pages, long-press selection, bottom action bar, clipboard drafts (copy, cut, paste, repeat, add), drag to tab and action dialog (desktop and mobile), folder picker, saved tab sets, PWA manifest and share target.
+Accept when: the mobile Playwright suite passes on both emulated phone profiles; resizing a desktop window across the breakpoint keeps all tabs and selection.
+
+**M5: Plugins**
+Manifest schema, plugin manager, plugin host process (lazy activation, idle shutdown, backoff, auto-disable), plugin tasks as jobs, plan preview, declarative contributions (commands, columns, forms, reports), web extensions with import map and error boundary, install, uninstall, enable and disable UI, published SDK package and plugin template, plugin authoring guide. Built-in plugins: text viewer, image viewer, checksum (a task that returns a report).
+Accept when: a plugin is installed from a zip and removed again without restarting the server; killing a plugin host does not affect the UI or running jobs; the movie-organizer contract test passes.
+
+**M6: Hardening and release**
+CSP, upload limits, final Docker image (PUID/PGID, health check), README with a docker-compose example where fdash sits only on an internal network behind a reverse proxy with Authelia forward authentication, performance and accessibility passes.
+Accept when: `docker compose up` on a clean machine works end to end following only the README.
+
+**Backlog after v1:** movie organizer plugin, trash and undo, remote VFS providers, archives as folders, thumbnails, folder download as zip, desktop application, identity from proxy headers (Authelia) and multiple users with permissions.
+
+---
+
+## 17. Deferred decisions
+
+- How the Electron application launches worker and plugin processes (utility processes or `child_process.fork` in Node mode), and its transport (`IpcCoreClient` or Fastify bound to localhost).
+- Exact use of the Node.js permission model for plugin processes.
+- Trash design (per-root `.fdash-trash` folder or none).
+- Streaming listings for directories with hundreds of thousands of entries.
+- Encryption at rest for plugin secrets.
+- Plugin distribution beyond zip upload (URL install, registry).
+
+---
+
+## 18. Glossary
+
+| Term | Meaning |
+|---|---|
+| Root | Configured top-level location, usually a mounted volume |
+| VfsPath | Root id plus relative path segments; the only path type in the core |
+| Entry | A file, directory, symlink or other item in a listing |
+| Operation | One filesystem mutation (mkdir, copy, move, rename, delete, writeFile) |
+| Plan | Validated list of operations with a conflict policy, executed as a job |
+| Job | Background execution of a plan or plugin task in its own worker process |
+| Draft | Clipboard job with sources but no target yet |
+| Step | One concrete unit of work inside a job, recorded for progress and resume |
+| Supervisor | Server component that schedules, monitors and kills workers |
+| Worker | OS process executing one job |
+| Plugin host | OS process running one plugin's short calls |
+| Plugin task | Long plugin work executed as a job in a worker |
+| Contribution | Something a plugin adds declaratively: command, column, setting, viewer |
+| Action | Declarative result of a plugin command (show message, open form, start task, submit plan) |
+| Panel / Tab | Workspace model; one panel holds several tabs |
+| Layout | Single (one tab strip) or dual (two panels), chosen from available width |
+| Target | Destination folder of copy or move, resolved by `TargetResolver` |
