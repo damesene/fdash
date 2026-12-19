@@ -12,6 +12,7 @@
     { "path": "apps/server" },
     { "path": "apps/worker" },
     { "path": "apps/plugin-host" },
+    { "path": "apps/web" },
     { "path": "tooling/architecture" }
   ]
 }
