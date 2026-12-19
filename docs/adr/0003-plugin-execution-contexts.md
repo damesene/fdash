@@ -40,12 +40,33 @@ The plugin host therefore gets read access only to its own plugin directory and 
 no write, network, child process or worker access unless its manifest asks for it and the owner
 enables it.
 
+### Lifecycle (owner decision, 2026-12-19)
+
+- Installing, upgrading and removing a plugin take effect only after a controlled restart of the
+  application; nothing is installed, swapped or unregistered while the server runs. A package
+  uploaded at runtime is only staged (unpacked, manifest and SDK range validated, permissions
+  confirmed) in a pending area and becomes active at the next start; removal and upgrade are applied
+  at startup the same way.
+- Enabling and disabling stay immediate: disabling stops the plugin's host process and hides its
+  contributions, enabling shows them again.
+- Plugins are still added and removed without rebuilding the application and still run in their own
+  processes.
+- The restart is a controlled exit with code 75 behind the `ApplicationLifecycle` port (ADR-0012).
+- `PluginPackageManager` reports whether a change takes effect `afterRestart` or `now`, so live
+  installation can be added later by replacing the adapter only.
+
+Why: live installation means swapping code and contributions in a running server and in open
+clients, the most failure-prone part of a plugin system. A restart gives every change one well-tested
+path (startup) while keeping the owner's workflow (no rebuild) intact.
+
 ## Alternatives considered
 
 - Running plugin server code in the server process: rejected, one faulty plugin would stop fdash.
 - `vm` or isolated-vm sandboxes: weaker isolation guarantees than a process, or a native addon.
 - One shared host for all plugins: fewer processes, but one plugin can affect others. Kept open as a
-  change scenario; the `PluginGateway` port hides the choice.
+  change scenario; the `PluginHostPool` port hides the choice (ADR-0011).
+- Live installation and removal without a restart (the first brief): rejected by the owner for v1;
+  kept possible behind `PluginPackageManager`.
 
 ## Consequences
 

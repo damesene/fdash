@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { IdSchema, VfsPathStringSchema } from "./common.ts";
 import { JobProgressSchema, JobQuestionSchema, JobSchema } from "./jobs.ts";
+import { RestartStateSchema } from "./system.ts";
 
 /** Messages on `WS /api/v1/events`. Flat objects discriminated by `type`. */
 
@@ -16,6 +17,8 @@ export const WsServerMessageSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("fs.changed"), path: VfsPathStringSchema }),
   z.object({ type: z.literal("plugins.changed") }),
   z.object({ type: z.literal("settings.changed") }),
+  /** Restart scheduled, cancelled or starting; on `restarting` the client shows its overlay. */
+  z.object({ type: z.literal("system.restart"), state: RestartStateSchema }),
 ]);
 
 export type WsClientMessage = z.infer<typeof WsClientMessageSchema>;

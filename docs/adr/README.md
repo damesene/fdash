@@ -5,17 +5,20 @@ One file per decision: `NNNN-kebab-case-title.md`, numbered sequentially, create
 
 Statuses: `Proposed`, `Accepted`, `Superseded by ADR-NNNN`, `Rejected`.
 
-| ADR                                             | Title                                                           | Status   |
-| ----------------------------------------------- | --------------------------------------------------------------- | -------- |
-| [0001](0001-stack-and-versions.md)              | Stack and versions                                              | Accepted |
-| [0002](0002-process-per-job.md)                 | Process per job                                                 | Accepted |
-| [0003](0003-plugin-execution-contexts.md)       | Plugin execution contexts                                       | Accepted |
-| [0004](0004-vfs-path-model.md)                  | VfsPath model                                                   | Accepted |
-| [0005](0005-single-database-writer.md)          | Single database writer                                          | Accepted |
-| [0006](0006-future-desktop-shell.md)            | Future desktop shell (Electron) and deployment-agnostic plugins | Accepted |
-| [0007](0007-job-coordination-in-application.md) | Job coordination in the application layer                       | Accepted |
-| [0008](0008-contract-driven-http-routes.md)     | Contract-driven HTTP routes without fastify-type-provider-zod   | Proposed |
-| [0009](0009-build-output-with-tsc.md)           | Compile Node packages with tsc instead of tsup                  | Proposed |
+| ADR                                                      | Title                                                           | Status   |
+| -------------------------------------------------------- | --------------------------------------------------------------- | -------- |
+| [0001](0001-stack-and-versions.md)                       | Stack and versions                                              | Accepted |
+| [0002](0002-process-per-job.md)                          | Process per job                                                 | Accepted |
+| [0003](0003-plugin-execution-contexts.md)                | Plugin execution contexts                                       | Accepted |
+| [0004](0004-vfs-path-model.md)                           | VfsPath model                                                   | Accepted |
+| [0005](0005-single-database-writer.md)                   | Single database writer                                          | Accepted |
+| [0006](0006-future-desktop-shell.md)                     | Future desktop shell (Electron) and deployment-agnostic plugins | Accepted |
+| [0007](0007-job-coordination-in-application.md)          | Job coordination in the application layer                       | Accepted |
+| [0008](0008-contract-driven-http-routes.md)              | Contract-driven HTTP routes without fastify-type-provider-zod   | Proposed |
+| [0009](0009-build-output-with-tsc.md)                    | Compile Node packages with tsc instead of tsup                  | Proposed |
+| [0010](0010-plugin-tasks-without-root-access.md)         | Plugin tasks get no roots and read files through the supervisor | Proposed |
+| [0011](0011-plugin-coordination-in-application.md)       | Plugin coordination in the application layer                    | Proposed |
+| [0012](0012-plugin-changes-take-effect-after-restart.md) | Plugin package changes take effect after a controlled restart   | Accepted |
 
 ADRs required in milestone M0 (brief section 15.5):
 

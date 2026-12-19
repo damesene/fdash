@@ -7,9 +7,19 @@ export type {
   PluginCommandContext,
   PluginDescriptor,
   PluginError,
+  PluginPendingChange,
   PluginState,
 } from "./plugins.ts";
 export type * from "./ports/index.ts";
+export {
+  cancelRestart,
+  holdsNewJobs,
+  IDLE_RESTART,
+  onRunningJobsChanged,
+  type RestartMode,
+  type RestartState,
+  requestRestart,
+} from "./restart.ts";
 export {
   DEFAULT_USER_SETTINGS,
   type SortDirection,

@@ -66,6 +66,8 @@ export const JobSchema = z.object({
   error: ErrorBodySchema.optional(),
   /** The pending question while the job is `waitingInput`. */
   question: JobQuestionSchema.optional(),
+  /** Set on a `queued` job held because a restart is scheduled ("Waiting for application restart"). */
+  holdReason: z.literal("restart").optional(),
   createdAt: TimestampSchema,
   startedAt: TimestampSchema.optional(),
   finishedAt: TimestampSchema.optional(),

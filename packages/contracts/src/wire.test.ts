@@ -10,6 +10,8 @@ import {
 import { JobSchema } from "./jobs.ts";
 import { PlanSchema } from "./plans.ts";
 import { PluginManifestSchema } from "./plugins/manifest.ts";
+import { ListPluginsResponseSchema, PluginSchema } from "./plugins/plugin-dto.ts";
+import { RestartRequestSchema, RestartStateSchema } from "./system.ts";
 import { WsClientMessageSchema, WsServerMessageSchema } from "./ws.ts";
 
 const plan = {
@@ -208,5 +210,43 @@ describe("plugin manifest (M5 draft)", () => {
     expect(PluginManifestSchema.safeParse({ ...manifest, homepage: "https://example.org" }).success).toBe(
       false,
     );
+  });
+});
+
+describe("restart and plugin lifecycle", () => {
+  const state = {
+    status: "scheduled",
+    mode: "afterJobs",
+    requestedAt: 5,
+    pendingChanges: true,
+    runningJobs: 2,
+    startId: "s1",
+  };
+
+  it("round-trips the restart state, its WebSocket event and requests", () => {
+    expect(RestartStateSchema.parse(state)).toEqual(state);
+    expect(WsServerMessageSchema.parse({ type: "system.restart", state })).toEqual({
+      type: "system.restart",
+      state,
+    });
+    expect(RestartRequestSchema.safeParse({ mode: "later" }).success).toBe(false);
+    expect(routes.requestRestart.mutating && routes.cancelRestart.mutating).toBe(true);
+  });
+
+  it("describes pending plugin changes", () => {
+    const plugin = {
+      id: "checksum",
+      version: "1.0.0",
+      source: "installed",
+      enabled: true,
+      pending: { kind: "upgrade", version: "1.1.0" },
+    };
+    expect(
+      ListPluginsResponseSchema.parse({ plugins: [plugin], restartRequired: true }).plugins[0]?.pending,
+    ).toEqual({
+      kind: "upgrade",
+      version: "1.1.0",
+    });
+    expect(PluginSchema.safeParse({ ...plugin, pending: { kind: "upgrade" } }).success).toBe(false);
   });
 });

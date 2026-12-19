@@ -31,3 +31,6 @@ Significant decisions get an ADR in `adr/` instead.
 - 2026-12-19: Workspace dependencies are declared only when imported (Knip enforces it). Unused declarations hide the real dependency graph.
 - 2026-12-19: Docker build stage normalises file modes (`chmod -R u=rwX,go=rX`). The build context had mode 770, unreadable for the runtime user `node`.
 - 2026-12-19: Docker base `node:26-slim` follows the latest 26.x patch. Security patches without editing the Dockerfile; the dev machine runs 26.15.0.
+- 2026-12-19: Plugin install, upgrade and removal take effect only after a controlled restart (staging into a pending area, applied at startup); enable and disable stay immediate; restart modes "now" (running jobs become interrupted) and "after jobs finish" (cancellable, no new jobs start); restart is exit code 75 behind the `ApplicationLifecycle` port, relying on `restart: unless-stopped`. Owner decision; brief 8.4, 9, 11.11, 13, 15.2 and 16 updated; ADR-0003 and ADR-0012.
+- 2026-12-19: Plugin package management is behind `PluginPackageManager`, whose operations report `afterRestart` or `now`. Live installation can be added later by replacing the adapter only.
+- 2026-12-19: Queued jobs held by a scheduled restart keep the domain status `queued`; the API marks them with `holdReason: "restart"`. No new job status for a transient condition.

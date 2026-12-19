@@ -1,3 +1,4 @@
+export type { ApplicationLifecycle } from "./application-lifecycle.ts";
 export type { CancellationSignal } from "./cancellation-signal.ts";
 export type { Clock } from "./clock.ts";
 export type { EventPublisher } from "./event-publisher.ts";
@@ -18,6 +19,12 @@ export type {
   PluginHostPool,
 } from "./plugin-host-pool.ts";
 export type { PluginKvStore } from "./plugin-kv-store.ts";
+export type {
+  PendingPluginChange,
+  PluginChangeEffect,
+  PluginPackageManager,
+  PluginPackageUpload,
+} from "./plugin-package-manager.ts";
 export type { PluginRegistry } from "./plugin-registry.ts";
 export type { PluginSettingsRepository } from "./plugin-settings-repository.ts";
 export type { PluginStateRepository } from "./plugin-state-repository.ts";

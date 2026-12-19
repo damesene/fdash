@@ -4,6 +4,7 @@ import { OWNER_IDENTITY, type RootId, type UserId, unwrap } from "@fdash/domain"
 import { describe, expect, it } from "vitest";
 import { InProcessEventBus } from "./events/in-process-event-bus.ts";
 import { SingleUserIdentityProvider } from "./identity/single-user-identity-provider.ts";
+import { ProcessExitLifecycle, RESTART_EXIT_CODE } from "./system/process-exit-lifecycle.ts";
 import { UuidV7IdGenerator } from "./system/uuid-v7-id-generator.ts";
 import { LocalRootRegistry } from "./vfs/local-root-registry.ts";
 
@@ -97,5 +98,23 @@ describe("LocalRootRegistry", () => {
   it("derives capabilities from the platform", () => {
     const windows = new LocalRootRegistry([{ id: "c", path: "C:\\data", writable: true }], "win32");
     expect(windows.list()[0]?.capabilities).toMatchObject({ caseSensitive: false, supportsSymlinks: false });
+  });
+});
+
+describe("ProcessExitLifecycle", () => {
+  it("shuts down, then exits once with the restart code even if shutdown fails", async () => {
+    const exits: number[] = [];
+    const logger = new RecordingLogger();
+    const lifecycle = new ProcessExitLifecycle({
+      startId: "s1",
+      shutdown: () => Promise.reject(new Error("db busy")),
+      exit: (code) => exits.push(code),
+      logger,
+    });
+    await lifecycle.restart();
+    await lifecycle.restart();
+    expect(exits).toEqual([RESTART_EXIT_CODE]);
+    expect(RESTART_EXIT_CODE).toBe(75);
+    expect(logger.records.some((record) => record.level === "error")).toBe(true);
   });
 });

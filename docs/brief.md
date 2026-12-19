@@ -42,7 +42,7 @@ A file manager for one person or household administering their own server or NAS
 6. On a phone: one panel, switch tabs by swiping anywhere on the list, create a new tab by swiping past the last tab, select by long-press, copy or move between tabs with a clipboard or by dragging the selection onto a tab.
 7. View text and image files (F3) through built-in plugins.
 8. Upload files from the device and download single files.
-9. Install, enable, disable and remove plugins from the UI without restarting the server.
+9. Install, upgrade and remove plugins from the UI without rebuilding the application (the change takes effect after a controlled restart of the server); enable and disable plugins without a restart.
 10. Access fdash through a reverse proxy protected by Authelia. fdash v1 has no authentication of its own and works with a single built-in user.
 
 ### 1.3 Non-goals for v1
@@ -280,7 +280,10 @@ interface JobScheduler { submit(job: Job): Promise<void>; cancel(id: JobId): Pro
 interface EventPublisher { publish(e: CoreEvent): void; }
 interface FileWatcher { watch(dir: VfsPath): Unsubscribe; }
 interface PluginRegistry { /* installed plugins, manifests, enabled state */ }
-interface PluginGateway { invokeCommand(...): Promise<Result<PluginAction, DomainError>>; computeColumn(...): Promise<...>; }
+interface PluginGateway { invokeCommand(...): Promise<Result<PluginAction, DomainError>>; computeColumn(...): Promise<...>; } // implemented by the application's plugin coordinator
+interface PluginHostPool { hostFor(pluginId, listener): Promise<Result<PluginHostHandle, DomainError>>; stopAll(): Promise<void>; } // process mechanics only (ADR-0011)
+interface PluginPackageManager { stageInstall(pkg); stageRemove(id); cancelPending(id); listPending(); applyPending(); } // results say "afterRestart" or "now" (8.4)
+interface ApplicationLifecycle { restart(): Promise<void>; startId: string; } // Node: exit code 75; desktop shell: its own way
 interface InstanceConfig { /* read-only values from fdash.yaml */ }
 interface UserSettingsRepository { get(userId): UserSettings; update(userId, patch): Result<UserSettings, DomainError>; }
 interface TabSetRepository { list(userId); save(userId, tabSet); delete(userId, id); }
@@ -438,14 +441,24 @@ The manifest schema lives in `contracts/plugin-manifest.ts`. Unknown top-level f
 
 ### 8.4 Lifecycle
 
-- **Install**: upload, unpack to a temporary folder, validate the manifest, check the SDK range, reject ids that collide with built-in plugins, show requested permissions, ask the user to confirm, move into place, register contributions, emit `plugins.changed`.
-- **Activate**: lazily, on the first matching activation event. The plugin manager starts the host process and calls `activate`.
-- **Idle shutdown**: stop the host after 5 minutes without calls (configurable). Contributions stay registered because they come from the manifest.
-- **Disable**: cancel running tasks of the plugin, stop the host, unregister contributions.
-- **Uninstall**: disable, then delete files. Plugin data is kept unless the user chooses to delete it.
-- **Upgrade**: install the new version next to the old one, switch, then remove the old one.
+Installing, upgrading and removing a plugin take effect only after a controlled restart of the application. Nothing is installed, swapped or unregistered while the server runs. Enabling and disabling take effect immediately. Plugins are still added and removed without rebuilding the application and still run in their own processes.
 
-The hosting strategy is behind the `PluginGateway` port. The default is one process per plugin. A shared host (for example one process with one `worker_thread` per plugin) must be possible later by replacing the adapter only.
+- **Install (staging)**: upload, unpack to a temporary folder, validate the manifest, check the SDK range, reject ids that collide with built-in plugins, show requested permissions, ask the user to confirm, then move the package into a pending area (`/config/plugins/.pending/`). The plugin is listed with the pending change "install"; it becomes active at the next start. Emit `plugins.changed`.
+- **Upgrade (staging)**: the same steps for a new version of an installed plugin; the old version keeps running until the restart. Pending change "upgrade to <version>".
+- **Remove (staging)**: marks the plugin for removal; it keeps working until the restart. Pending change "remove". Plugin data is kept unless the user chooses to delete it.
+- **Cancel a pending change**: discards the staged package or the removal mark.
+- **Apply at startup**: before plugins are loaded, the server applies pending changes in order (remove, upgrade, install): move or delete files, update `/config/plugins/state.json`. A change that fails is reported in the plugin list with its error and does not stop the server.
+- **Activate**: lazily, on the first matching activation event. The plugin coordinator starts a host process and calls `activate`.
+- **Idle shutdown**: stop the host after 5 minutes without calls (configurable). Contributions stay registered because they come from the manifest.
+- **Disable** (no restart): cancel running tasks of the plugin, stop the host, hide its contributions in the UI.
+- **Enable** (no restart): show its contributions again; the host starts lazily.
+
+**Restart.** A restart is a controlled exit of the server process with an exit code that means "restart" (75). In Docker the container restart policy (`restart: unless-stopped`) starts it again. Restart is behind the `ApplicationLifecycle` port, so a future desktop shell can restart in its own way. Two modes:
+
+- **Restart now**: running jobs are cancelled in a controlled way and become `interrupted` (resumable after the restart), then the server exits.
+- **After jobs finish**: the server stops starting new jobs (queued jobs wait and are shown as waiting for the restart), and exits when the running jobs have finished. A scheduled restart can be cancelled; queued jobs then start normally.
+
+**Interfaces.** Plugin package management is behind the `PluginPackageManager` port. Its operations return whether a change takes effect after a restart or immediately, so live installation can be added later by replacing the adapter only, without changes in use cases, contracts or the UI (which shows pending changes only when there are any). The hosting strategy is behind the `PluginHostPool` port (process mechanics) used by the plugin coordinator in the application layer, which implements `PluginGateway` for use cases. The default is one process per plugin. A shared host (for example one process with one `worker_thread` per plugin) must be possible later by replacing the adapter only.
 
 ### 8.5 SDK surface (`@fdash/plugin-sdk`)
 
@@ -551,7 +564,11 @@ All routes are under `/api/v1`. Request and response bodies are zod schemas from
 | `GET /jobs?status=`, `GET /jobs/:id` | Job list and detail |
 | `POST /jobs/:id/cancel`, `POST /jobs/:id/answer`, `POST /jobs/:id/resume` | Job control |
 | `DELETE /jobs/:id` | Discard a finished, interrupted or draft job |
-| `GET /plugins`, `POST /plugins` (multipart), `POST /plugins/:id/enable`, `POST /plugins/:id/disable`, `DELETE /plugins/:id` | Plugin management |
+| `GET /plugins`, `POST /plugins` (multipart), `POST /plugins/:id/enable`, `POST /plugins/:id/disable`, `DELETE /plugins/:id` | Plugin management. `GET /plugins` returns each plugin with its pending change (`install`, `upgrade` with the target version, `remove`) and whether a restart is required. `POST /plugins` and `DELETE /plugins/:id` stage a change and report when it takes effect (`afterRestart`) |
+| `DELETE /plugins/:id/pending` | Cancel a plugin's pending change |
+| `GET /system/restart` | Restart state: whether changes are pending, whether a restart is scheduled (mode `afterJobs`) or in progress, and how many jobs are still running |
+| `POST /system/restart` | Restart `{ mode: "now" \| "afterJobs" }` |
+| `DELETE /system/restart` | Cancel a scheduled restart |
 | `POST /plugins/:id/commands/:commandId` | Invoke a command `{ context }`, returns an action |
 | `POST /plugins/:id/columns/:columnId` | Compute column values for a batch of paths |
 | `GET /plugins/:id/:version/web.js` | Plugin web bundle, immutable cache headers |
@@ -560,6 +577,8 @@ All routes are under `/api/v1`. Request and response bodies are zod schemas from
 | `GET /plugins/:id/settings`, `PATCH /plugins/:id/settings` | Plugin settings (`secret` values are write-only) |
 | `GET /health` | Health check (no auth) |
 
+While a restart is scheduled, `queued` jobs are returned with `holdReason: "restart"` (the domain status stays `queued`), and submitting a job is accepted but the job waits.
+
 Plans are always built and stored on the server (core plans by the `/plans/*` endpoints, plugin plans by plugin tasks) and submitted by id. The client can only exclude operations, never edit or inject them, and the server validates the plan again at submission. Plans live only in memory with expiry and caps from `fdash.yaml` (section 10.4); an unknown or expired plan id returns `PLAN_EXPIRED`.
 
 Errors use one shape: `{ "error": { "code": "NOT_FOUND", "message": "...", "details": {} } }` with codes from `DomainError`.
@@ -567,8 +586,8 @@ Errors use one shape: `{ "error": { "code": "NOT_FOUND", "message": "...", "deta
 **WebSocket `/api/v1/events`**
 
 - Client to server: `watch { paths[] }`, `unwatch { paths[] }`. Only directories visible in open tabs are watched.
-- Server to client: `job.updated { job }`, `job.progress { id, progress }` (throttled), `job.question { id, question }`, `fs.changed { path }` (debounced 250 ms per directory), `plugins.changed`, `settings.changed`.
-- The client reconnects with backoff and invalidates cached queries after reconnecting.
+- Server to client: `job.updated { job }`, `job.progress { id, progress }` (throttled), `job.question { id, question }`, `fs.changed { path }` (debounced 250 ms per directory), `plugins.changed`, `settings.changed`, `system.restart { state }` (restart scheduled, cancelled or starting; the client shows the restart overlay when it starts).
+- The client reconnects with backoff and invalidates cached queries after reconnecting. After a restart it reconnects the same way and reloads the page when the server reports a different start id.
 
 ---
 
@@ -769,6 +788,15 @@ These behaviours are acceptance criteria for M4. All thresholds are constants in
 - The file list uses grid or listbox ARIA semantics with a roving tabindex and a visible focus indicator.
 - All UI strings go through i18next; English is the only locale in v1. Dates and sizes are formatted with `Intl`.
 
+### 11.11 Plugin changes and restart
+
+- No global bar across the application.
+- In plugin settings, above the plugin list, a notice "Changes take effect after a restart" with the buttons "Restart now" and "After jobs finish", shown while changes are pending.
+- Each affected plugin has a label: "Installs after restart", "Removed after restart", "Updates to <version> after restart".
+- While changes are pending or a restart is scheduled, the Settings menu item shows a small dot.
+- In "After jobs finish" mode, waiting jobs in the jobs panel show "Waiting for application restart", and the panel offers "Cancel scheduled restart".
+- During a restart a short full-screen overlay "Restarting…" is shown; the client reconnects and reloads by itself.
+
 ---
 
 ## 12. Security
@@ -842,7 +870,7 @@ plugins:
 | `PUID` / `PGID` | User and group the server runs as (container entrypoint, default `1000`) |
 
 - **Docker image**: multi-stage build (install, build, runtime) on `node:<LTS>-slim`; an entrypoint drops privileges to PUID/PGID (for example with `setpriv`); one exposed port; `HEALTHCHECK` on `/api/v1/health`; volumes `/config` and `/data`.
-- Provide an example `docker-compose.yml` in the README.
+- Provide an example `docker-compose.yml` in the README with `restart: unless-stopped`. The README explains that installing, upgrading or removing a plugin restarts the server process (exit code 75) and relies on this restart policy; without a restart policy the server stays stopped after such a restart.
 - Logs: JSON to stdout. Worker and plugin logs are forwarded over IPC and tagged with `jobId` or `pluginId`.
 
 ---
@@ -898,9 +926,10 @@ Work expected later, not now: the Electron shell itself, an `IpcCoreClient`, Win
 | domain | Pure unit tests; property-based tests (fast-check) for `VfsPath` parsing and the job state machine |
 | application | Every use case with in-memory adapters (`InMemoryVfs`, `InMemoryJobRepository`, `FakeClock`, `FakeScheduler`) |
 | adapters-node | Integration tests against real temporary directories and a real SQLite file; JSON stores: atomic write survives a simulated crash between write and rename, invalid file stops startup with a clear error, schema version migration; PlanStore: expiry after TTL, eviction by count and by size, owner isolation |
+| restart | "Restart now": running jobs end `interrupted` and resume after the restart; "After jobs finish": no new job starts while the restart is scheduled, the server exits with code 75 when running jobs finish; cancelling a scheduled restart lets queued jobs start; `ApplicationLifecycle` is called exactly once |
 | jobs | Integration tests spawning real workers: success; crash mid-job (exit code 1); hang that ignores cancel (must be killed within grace period plus 3 s); cancel during a large copy (no partial file left); server restart (job becomes interrupted, then resumes); conflict question and answer; cross-device move semantics where testable |
 | contracts | Schema round trips; invalid IPC message leads to worker kill and job failure |
-| plugins | SDK contract test for the movie-organizer flow with fakes; all built-in plugins against the current SDK in both `host: "server"` and `host: "desktop"` configurations; host crash and auto-disable; template lint rule rejects forbidden built-ins |
+| plugins | Staging a package (unpack, manifest and SDK range validation, permission confirmation) into the pending area without activating it; applying pending install, upgrade and removal at startup, including a failing change that does not stop the server; enable and disable without restart; SDK contract test for the movie-organizer flow with fakes; all built-in plugins against the current SDK in both `host: "server"` and `host: "desktop"` configurations; host crash and auto-disable; template lint rule rejects forbidden built-ins |
 | security | Path traversal (`..`, encoded variants, symlink escape), writes to read-only roots, upload size limit; CSRF header and `Origin` checks; user-owned records always carry `ownerId` and use cases filter by identity (tested with a fake provider returning two different users) |
 | web-core | Reducers, target resolution, when clauses, keymap conflicts, layout hysteresis, gesture classification |
 | end-to-end | Desktop (Chromium): keyboard navigation, selection, F5 copy with progress, cancel, conflict dialog. Mobile emulation (one Android phone profile in Chromium): swipe between tabs, swipe past last tab creates a tab, long-press selection, range selection, drag to tab and action dialog, clipboard paste |
@@ -953,8 +982,8 @@ Layout and input policy, single layout tab strip, scroll-snap tab paging, phanto
 Accept when: the mobile Playwright suite passes on the emulated Android profile; resizing a desktop window across the breakpoint keeps all tabs and selection.
 
 **M5: Plugins**
-Manifest schema, plugin manager, plugin host process (lazy activation, idle shutdown, backoff, auto-disable), plugin tasks as jobs, plan preview, declarative contributions (commands, columns, forms, reports), web extensions with import map and error boundary, install, uninstall, enable and disable UI, published SDK package and plugin template, plugin authoring guide. Built-in plugins: text viewer, image viewer, checksum (a task that returns a report).
-Accept when: a plugin is installed from a zip and removed again without restarting the server; killing a plugin host does not affect the UI or running jobs; the movie-organizer contract test passes.
+Manifest schema, plugin manager, plugin host process (lazy activation, idle shutdown, backoff, auto-disable), plugin tasks as jobs, plan preview, declarative contributions (commands, columns, forms, reports), web extensions with import map and error boundary, install, upgrade and uninstall with staging and controlled restart (both modes, cancellable), enable and disable UI, published SDK package and plugin template, plugin authoring guide. Built-in plugins: text viewer, image viewer, checksum (a task that returns a report).
+Accept when: a plugin is installed from a package and removed without rebuilding the application, with a controlled restart; disabling and enabling works without a restart; killing a plugin host does not affect the UI or running jobs; the movie-organizer contract test passes.
 
 **M6: Hardening and release**
 CSP, upload limits, final Docker image (PUID/PGID, health check), README with a docker-compose example where fdash sits only on an internal network behind a reverse proxy with Authelia forward authentication, performance and accessibility passes.

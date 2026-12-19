@@ -24,6 +24,7 @@ import {
   UserSettingsPatchSchema,
   UserSettingsSchema,
 } from "../settings.ts";
+import { RestartRequestSchema, RestartStateSchema } from "../system.ts";
 import type { RouteContract } from "./route.ts";
 
 const IdParams = z.object({ id: IdSchema });
@@ -37,8 +38,8 @@ const StatusListSchema = z
 export const HealthResponseSchema = z.object({ status: z.literal("ok"), version: z.string() });
 
 /**
- * Every HTTP endpoint used by milestones M1 to M3 (brief section 9). Plugin endpoints are added in
- * M5. Server and web client both import this table: there is no code generation.
+ * Every HTTP endpoint used by milestones M1 to M3 (brief section 9), plus the restart endpoints.
+ * Plugin endpoints are added in M5 (drafts in `plugins/`). Server and web client both import this table: there is no code generation.
  */
 export const routes = {
   health: {
@@ -216,6 +217,16 @@ export const routes = {
     mutating: true,
   },
   discardJob: { method: "DELETE", path: "/jobs/:id", params: IdParams, response: null, mutating: true },
+  // Controlled restart (brief 8.4). Used from M5, when plugin changes need it.
+  getRestartState: { method: "GET", path: "/system/restart", response: RestartStateSchema, mutating: false },
+  requestRestart: {
+    method: "POST",
+    path: "/system/restart",
+    body: RestartRequestSchema,
+    response: RestartStateSchema,
+    mutating: true,
+  },
+  cancelRestart: { method: "DELETE", path: "/system/restart", response: RestartStateSchema, mutating: true },
 } as const satisfies Record<string, RouteContract>;
 
 export type Routes = typeof routes;

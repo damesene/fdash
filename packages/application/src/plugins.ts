@@ -5,12 +5,22 @@ import type { DomainError, PlanId, VfsPath } from "@fdash/domain";
  * system is implemented.
  */
 
+/** A change staged for the next start (brief 8.4). */
+export type PluginPendingChange =
+  | { readonly kind: "install"; readonly version: string }
+  | { readonly kind: "upgrade"; readonly version: string }
+  | { readonly kind: "remove" };
+
 export interface PluginDescriptor {
   readonly id: string;
+  /** The running version; for a plugin pending installation, the staged version. */
   readonly version: string;
   readonly source: "builtin" | "installed";
   readonly enabled: boolean;
   readonly disabledReason?: string;
+  readonly pending?: PluginPendingChange;
+  /** Set when applying the pending change at the last start failed. */
+  readonly pendingError?: DomainError;
 }
 
 export interface PluginState {
