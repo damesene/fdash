@@ -65,6 +65,7 @@ export const routes = {
     body: UserSettingsPatchSchema,
     response: UserSettingsResponseSchema,
     mutating: true,
+    revision: "required",
   },
   listTabSets: {
     method: "GET",
@@ -79,15 +80,15 @@ export const routes = {
     body: SaveTabSetRequestSchema,
     response: TabSetSchema,
     mutating: true,
+    revision: "optional",
   },
   deleteTabSet: {
     method: "DELETE",
     path: "/me/tab-sets/:id",
     params: IdParams,
-    /** The revision the deletion is based on; a newer one is `CONFLICT`. */
-    query: z.object({ revision: z.string().regex(/^(0|[1-9][0-9]{0,15})$/) }),
     response: null,
     mutating: true,
+    revision: "required",
   },
 
   listRoots: {

@@ -11,10 +11,11 @@ import {
   API_VERSION,
   API_VERSION_HEADER,
   BUILD_VERSION_HEADER,
+  CSRF_HEADER,
   ERROR_CODES,
   type RouteContract,
 } from "@fdash/contracts";
-import { DOMAIN_ERROR_CODES, ok, type RootId } from "@fdash/domain";
+import { DOMAIN_ERROR_CODES, domainError, ok, type RootId } from "@fdash/domain";
 import type { FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -29,6 +30,15 @@ const mutatingContract = {
   body: z.object({ value: z.string() }),
   response: z.object({ value: z.string(), user: z.string() }),
   mutating: true,
+} as const satisfies RouteContract;
+
+const revisionedContract = {
+  method: "PUT",
+  path: "/test/doc",
+  body: z.object({ text: z.string() }),
+  response: z.object({ text: z.string(), revision: z.int() }),
+  mutating: true,
+  revision: "required",
 } as const satisfies RouteContract;
 
 describe("HTTP transport", () => {
@@ -51,6 +61,7 @@ describe("HTTP transport", () => {
       identity,
       access: new FixedAccessPolicy("allow"),
       logger,
+      clock,
     });
     app = await createHttpServer(core, { publicUrl, version: "1.2.3" });
     const idempotency = new IdempotencyCache<unknown>({ clock, ttlMs: 60_000, maxEntries: 100 });
@@ -61,6 +72,22 @@ describe("HTTP transport", () => {
       ({ body, identity }) => {
         mutations += 1;
         return ok({ value: body.value, user: identity.id });
+      },
+    );
+    let stored = 3;
+    registerRoute(
+      app,
+      { core, publicUrl, osPaths: [], idempotency },
+      revisionedContract,
+      ({ body, baseRevision }) => {
+        if (baseRevision !== stored) {
+          return {
+            ok: false,
+            error: domainError("CONFLICT", "Changed elsewhere", { currentRevision: stored }),
+          };
+        }
+        stored += 1;
+        return ok({ text: body.text, revision: stored });
       },
     );
     await app.ready();
@@ -166,6 +193,26 @@ describe("HTTP transport", () => {
 
     it("rejects a malformed Origin", async () => {
       expect((await post({ "x-fdash": "1", origin: "not a url" })).statusCode).toBe(403);
+    });
+
+    it("bases changes of user data on If-Match and answers the new revision as ETag", async () => {
+      const put = (ifMatch?: string) =>
+        app.inject({
+          method: "PUT",
+          url: "/api/v1/test/doc",
+          payload: { text: "x" },
+          headers: { [CSRF_HEADER]: "1", ...(ifMatch === undefined ? {} : { "if-match": ifMatch }) },
+        });
+      const missing = await put();
+      expect(missing.statusCode).toBe(400);
+      expect(missing.json()).toMatchObject({ error: { details: { reason: "ifMatchRequired" } } });
+      expect((await put("3")).statusCode).toBe(400);
+      const changed = await put('"3"');
+      expect(changed.statusCode).toBe(200);
+      expect(changed.headers.etag).toBe('"4"');
+      const stale = await put('"3"');
+      expect(stale.statusCode).toBe(409);
+      expect(stale.json()).toMatchObject({ error: { code: "CONFLICT", details: { currentRevision: 4 } } });
     });
 
     it("answers a repeated idempotency key with the original result without acting again", async () => {

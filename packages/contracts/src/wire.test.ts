@@ -300,16 +300,17 @@ describe("restart and plugin lifecycle", () => {
 });
 
 describe("revisions of user data", () => {
-  it("bases every change on a revision and creates tab sets without one", async () => {
+  it("names the base revision in If-Match and creates tab sets without one", async () => {
     const { UserSettingsPatchSchema, SaveTabSetRequestSchema } = await import("./settings.ts");
-    expect(UserSettingsPatchSchema.safeParse({ revision: 3, patch: { theme: "dark" } }).success).toBe(true);
-    expect(UserSettingsPatchSchema.safeParse({ patch: { theme: "dark" } }).success).toBe(false);
-    expect(UserSettingsPatchSchema.safeParse({ revision: 3, patch: { colour: "red" } }).success).toBe(false);
+    const { parseRevisionTag, revisionTag } = await import("./http/route.ts");
+    expect(routes.updateSettings.revision).toBe("required");
+    expect(routes.deleteTabSet.revision).toBe("required");
+    expect(routes.saveTabSet.revision).toBe("optional");
+    expect(UserSettingsPatchSchema.safeParse({ theme: "dark" }).success).toBe(true);
+    expect(UserSettingsPatchSchema.safeParse({ colour: "red" }).success).toBe(false);
     expect(SaveTabSetRequestSchema.safeParse({ name: "Work", panels: [[], []] }).success).toBe(true);
-    expect(SaveTabSetRequestSchema.safeParse({ name: "Work", panels: [[], []], revision: 2 }).success).toBe(
-      true,
-    );
-    expect(routes.deleteTabSet.query.safeParse({ revision: "2" }).success).toBe(true);
-    expect(routes.deleteTabSet.query.safeParse({}).success).toBe(false);
+    expect(parseRevisionTag(revisionTag(7))).toBe(7);
+    for (const bad of ['W/"7"', "7", '"07"', '"7", "8"', "*"])
+      expect(parseRevisionTag(bad), bad).toBeUndefined();
   });
 });

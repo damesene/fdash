@@ -20,6 +20,14 @@ export interface RouteContract {
    * Default: the identity is required.
    */
   readonly identity?: "none";
+  /**
+   * Optimistic concurrency for user data (D2, ADR-0019): the request names the revision it is based
+   * on in `If-Match: "<revision>"`. `"required"`: a request without it is refused (400,
+   * `details.reason: "ifMatchRequired"`);
+   * `"optional"`: without it the request creates the item, which must not exist yet. A stale
+   * revision is `CONFLICT` (409). Responses carrying a `revision` also send it as `ETag`.
+   */
+  readonly revision?: "required" | "optional";
 }
 
 export const API_PREFIX = "/api/v1";
@@ -40,3 +48,14 @@ export type RouteResponse<C extends RouteContract> = C["response"] extends z.Zod
  */
 export const IDEMPOTENCY_KEY_HEADER = "idempotency-key";
 export const IDEMPOTENCY_KEY_PATTERN = /^[A-Za-z0-9_-]{8,128}$/;
+
+/** `ETag` and `If-Match` value of a revision: a strong entity tag, `"7"`. */
+export function revisionTag(revision: number): string {
+  return `"${revision}"`;
+}
+
+/** The revision in an `If-Match` header, or `undefined` when the header is not one revision tag. */
+export function parseRevisionTag(header: string): number | undefined {
+  const match = /^"(0|[1-9][0-9]{0,15})"$/.exec(header.trim());
+  return match?.[1] === undefined ? undefined : Number(match[1]);
+}

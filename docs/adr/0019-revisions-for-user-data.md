@@ -16,10 +16,14 @@ its copy is current.
 - Every change names the revision it is based on. The repository ports take a `baseRevision` and fail
   with `CONFLICT` and `details.currentRevision` when the stored revision differs. The in-memory fakes
   implement the same rule and are tested.
-- Contracts: `RevisionSchema`; `GET /me/settings` returns `{ value, revision }`
-  (`UserSettingsResponseSchema`); `PATCH /me/settings` takes `{ revision, patch }`;
-  `PUT /me/tab-sets/:id` takes an optional `revision` (absent means a new tab set);
-  `DELETE /me/tab-sets/:id?revision=`.
+- HTTP: the base revision travels in `If-Match: "<revision>"` (a strong entity tag), as the owner
+  decided. Route contracts declare `revision: "required"` (`PATCH /me/settings`,
+  `DELETE /me/tab-sets/:id`) or `"optional"` (`PUT /me/tab-sets/:id`: without `If-Match` it
+  creates). A missing required `If-Match` is `VALIDATION_ERROR` with `details.reason:
+  "ifMatchRequired"`; a stale one is `CONFLICT` (409). Responses carry the revision in the body
+  (`{ revision, settings }`, `TabSet.revision`) and as `ETag`, so JSON clients need no header access.
+  The route layer turns the header into `baseRevision` for the handler, so use cases and other
+  transports (a desktop IPC client) pass the revision as a plain value.
 - The WebSocket event `settings.changed { revision }` tells other clients to refetch.
 - On `CONFLICT` the client reloads the current value, reapplies its change when it does not touch the
   same keys, and otherwise asks the user (M2 UI).
@@ -29,8 +33,8 @@ its copy is current.
 ## Alternatives considered
 
 - Last write wins: simple, silently loses changes made on another device.
-- ETag and `If-Match` headers: equivalent, but would split the revision between headers and body and
-  differ between HTTP and a desktop transport. A body field is transport-neutral.
+- The revision as a body field or query parameter: transport-neutral, but not standard HTTP and not
+  what the owner decided; implemented first by mistake and replaced the same day.
 - Field-level merge on the server: more than settings need.
 
 ## Consequences

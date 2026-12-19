@@ -679,8 +679,8 @@ Every contract schema converts losslessly to JSON Schema (`z.toJSONSchema`, inpu
 | `POST /plugins/:id/columns/:columnId` | Compute column values for a batch of paths |
 | `GET /plugins/:id/:version/assets/<file>` | Plugin pages and assets for sandboxed iframes; `Content-Security-Policy: sandbox allow-scripts` plus the strict CSP, immutable cache headers |
 | capability URL from frame `file.url` (M5) | Read-only content of one file for a plugin page: short-lived, `Range`, `Access-Control-Allow-Origin: *`, no cookies (8.7) |
-| `GET /me/settings`, `PATCH /me/settings` | Personal settings of the current user: `{ value, revision }`; a patch is `{ revision, patch }` and fails with `CONFLICT` (`details.currentRevision`) when the revision is stale (D2, ADR-0019) |
-| `GET /me/tab-sets`, `PUT /me/tab-sets/:id`, `DELETE /me/tab-sets/:id?revision=` | Saved tab sets of the current user, each with a `revision`; saving names the revision it is based on (absent for a new tab set) |
+| `GET /me/settings`, `PATCH /me/settings` | Personal settings of the current user: `{ revision, settings }`, the revision also as `ETag`; a patch is a subset of settings sent with `If-Match: "<revision>"` and fails with `CONFLICT` (`details.currentRevision`) when the revision is stale (D2, ADR-0019) |
+| `GET /me/tab-sets`, `PUT /me/tab-sets/:id`, `DELETE /me/tab-sets/:id` | Saved tab sets of the current user, each with a `revision`; saving and deleting name the revision they are based on in `If-Match` (no `If-Match` creates a new tab set) |
 | `GET /plugins/:id/settings`, `PATCH /plugins/:id/settings` | Plugin settings (`secret` values are write-only) |
 | `GET /health` | Health check (no auth) |
 

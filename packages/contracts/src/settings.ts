@@ -18,8 +18,9 @@ export const UserSettingsSchema = z.object({
 
 /**
  * User data carries a revision (D2): it grows by one on every change, 0 means never stored. A
- * change names the revision it is based on; when the data changed meanwhile the server answers
- * `CONFLICT` with `details.currentRevision`, and the client reloads and reapplies.
+ * change names the revision it is based on in `If-Match` (`RouteContract.revision`); when the data
+ * changed meanwhile the server answers `CONFLICT` with `details.currentRevision`, and the client
+ * reloads and reapplies. Responses carry the revision in the body and as `ETag`.
  */
 export const RevisionSchema = z.int().nonnegative();
 
@@ -29,11 +30,8 @@ export const UserSettingsResponseSchema = z.strictObject({
   settings: UserSettingsSchema,
 });
 
-/** `PATCH /me/settings`: any subset of settings, based on `revision`; unknown keys are rejected. */
-export const UserSettingsPatchSchema = z.strictObject({
-  revision: RevisionSchema,
-  patch: UserSettingsSchema.partial().strict(),
-});
+/** `PATCH /me/settings` with `If-Match`: any subset of settings; unknown keys are rejected. */
+export const UserSettingsPatchSchema = UserSettingsSchema.partial().strict();
 
 export const TabSetSchema = z.object({
   id: IdSchema,
@@ -43,11 +41,10 @@ export const TabSetSchema = z.object({
   revision: RevisionSchema,
 });
 
-/** `PUT /me/tab-sets/:id`: without `revision` it creates the set; with it, it replaces that revision. */
+/** `PUT /me/tab-sets/:id`: without `If-Match` it creates the set; with it, it replaces that revision. */
 export const SaveTabSetRequestSchema = z.strictObject({
   name: TabSetSchema.shape.name,
   panels: TabSetSchema.shape.panels,
-  revision: RevisionSchema.optional(),
 });
 
 export type UserDto = z.infer<typeof UserSchema>;

@@ -3,7 +3,9 @@ import {
   API_PREFIX,
   IDEMPOTENCY_KEY_HEADER,
   IDEMPOTENCY_KEY_PATTERN,
+  parseRevisionTag,
   type RouteContract,
+  revisionTag,
 } from "@fdash/contracts";
 import { type DomainError, domainError, type Result, type UserIdentity } from "@fdash/domain";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
@@ -20,6 +22,11 @@ export interface RouteInput<C extends RouteContract> {
   readonly body: Parsed<C["body"]>;
   /** The caller; `undefined` only for routes whose contract says `identity: "none"`. */
   readonly identity: C["identity"] extends "none" ? undefined : UserIdentity;
+  /**
+   * The revision named in `If-Match` (D2): always present when the contract says
+   * `revision: "required"`, absent on an `"optional"` route when the request creates the item.
+   */
+  readonly baseRevision: C["revision"] extends "required" ? number : number | undefined;
 }
 
 /** What a JSON route handler returns: the response body (as the schema's input) or an error. */
@@ -52,7 +59,7 @@ export function registerRoute<C extends RouteContract>(
     method: contract.method,
     url: `${API_PREFIX}${contract.path}`,
     handler: async (request, reply) => {
-      const prepared = await prepare(request, context, contract);
+      const prepared = await prepareRequest(request, context, contract);
       if (!prepared.ok) {
         return sendError(reply, prepared.error, context);
       }
@@ -74,6 +81,10 @@ export function registerRoute<C extends RouteContract>(
           domainError("PROTOCOL_ERROR", "Internal response validation failed"),
           context,
         );
+      }
+      const revision = (checked.data as { revision?: unknown } | null)?.revision;
+      if (typeof revision === "number") {
+        reply.header("etag", revisionTag(revision));
       }
       return reply.code(200).send(checked.data);
     },
@@ -106,7 +117,11 @@ async function runIdempotent<C extends RouteContract>(
   return (result.ok ? result.value : result) as RouteOutput<C>;
 }
 
-async function prepare<C extends RouteContract>(
+/**
+ * Validates a request against its contract and resolves the caller, as JSON routes do. Exported for
+ * routes that stream their response (file content) and so cannot use {@link registerRoute}.
+ */
+export async function prepareRequest<C extends RouteContract>(
   request: FastifyRequest,
   context: HttpContext,
   contract: C,
@@ -128,6 +143,8 @@ async function prepare<C extends RouteContract>(
     }
     identity = identified.value;
   }
+  const baseRevision = readIfMatch(request, contract);
+  if (!baseRevision.ok) return baseRevision;
   const params = parsePart(contract.params, request.params, "params");
   if (!params.ok) return params;
   const query = parsePart(contract.query, request.query, "query");
@@ -141,8 +158,33 @@ async function prepare<C extends RouteContract>(
       query: query.value,
       body: body.value,
       identity,
+      baseRevision: baseRevision.value,
     } as RouteInput<C>,
   };
+}
+
+function readIfMatch(
+  request: FastifyRequest,
+  contract: RouteContract,
+): Result<number | undefined, DomainError> {
+  if (contract.revision === undefined) return { ok: true, value: undefined };
+  const header = request.headers["if-match"];
+  if (header === undefined) {
+    return contract.revision === "required"
+      ? {
+          ok: false,
+          error: domainError(
+            "VALIDATION_ERROR",
+            "This change needs If-Match with the revision it is based on",
+            { reason: "ifMatchRequired" },
+          ),
+        }
+      : { ok: true, value: undefined };
+  }
+  const revision = typeof header === "string" ? parseRevisionTag(header) : undefined;
+  return revision === undefined
+    ? { ok: false, error: domainError("VALIDATION_ERROR", 'If-Match must name one revision, such as "3"') }
+    : { ok: true, value: revision };
 }
 
 function parsePart(
