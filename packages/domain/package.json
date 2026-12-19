@@ -1,0 +1,14 @@
+{
+  "name": "@fdash/domain",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Entities, value objects, domain services and errors. Pure TypeScript.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "@fdash/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  }
+}

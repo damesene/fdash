@@ -1,0 +1,22 @@
+{
+  "name": "@fdash/plugin-sdk",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Public, semver-versioned API for plugin authors.",
+  "type": "module",
+  "exports": {
+    "./server": {
+      "@fdash/source": "./src/server.ts",
+      "types": "./dist/server.d.ts",
+      "default": "./dist/server.js"
+    },
+    "./web": {
+      "@fdash/source": "./src/web.ts",
+      "types": "./dist/web.d.ts",
+      "default": "./dist/web.js"
+    }
+  },
+  "dependencies": {
+    "@fdash/contracts": "workspace:*"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "name": "@fdash/worker",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Entry point of a job worker process.",
+  "type": "module",
+  "main": "./dist/main.js",
+  "dependencies": {
+    "@fdash/domain": "workspace:*",
+    "@fdash/contracts": "workspace:*",
+    "@fdash/adapters-node": "workspace:*",
+    "@fdash/job-runtime": "workspace:*"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "name": "@fdash/web-core",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Frontend model and logic without React or DOM.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "@fdash/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "dependencies": {
+    "@fdash/contracts": "workspace:*"
+  }
+}

@@ -1,0 +1,123 @@
+import { describe, expect, it } from "vitest";
+import { parseEntryName } from "./entry-name.ts";
+import type { PlanId, RootId } from "./ids.ts";
+import type { Operation } from "./operation.ts";
+import { createPlan, type PlanOrigin } from "./plan.ts";
+import { type PlanIssue, type PlanValidationContext, validatePlan } from "./plan-validator.ts";
+import { unwrap } from "./result.ts";
+import type { RootCapabilities } from "./root.ts";
+import { VfsPath } from "./vfs-path.ts";
+
+const caps = (writable: boolean): RootCapabilities => ({
+  writable,
+  caseSensitive: true,
+  supportsSymlinks: true,
+  supportsPosixPermissions: true,
+});
+const context: PlanValidationContext = {
+  roots: new Map([
+    ["media" as RootId, caps(true)],
+    ["backup" as RootId, caps(false)],
+  ]),
+  maxWriteFileBytes: 4,
+};
+const p = (text: string): VfsPath => unwrap(VfsPath.parseWire(text));
+const plan = (operations: Operation[], origin: PlanOrigin = { kind: "core" }) =>
+  createPlan({ id: "p" as PlanId, title: "t", origin, operations, conflictPolicy: "ask" });
+
+function issues(operations: Operation[]): PlanIssue[] {
+  const result = validatePlan(plan(operations), context);
+  if (result.ok) {
+    return [];
+  }
+  expect(result.error.code).toBe("VALIDATION_ERROR");
+  return result.error.details?.["issues"] as PlanIssue[];
+}
+const codes = (operations: Operation[]) => issues(operations).map((issue) => issue.code);
+
+describe("validatePlan", () => {
+  it("accepts a well-formed plan", () => {
+    expect(
+      codes([
+        { type: "mkdir", path: p("media:/new") },
+        { type: "copy", from: p("backup:/a"), to: p("media:/new/a") },
+        { type: "writeFile", path: p("media:/new/a.nfo"), content: new Uint8Array(4) },
+      ]),
+    ).toEqual([]);
+  });
+
+  it("rejects an empty plan", () => {
+    expect(codes([])).toEqual(["VALIDATION_ERROR"]);
+  });
+
+  it("rejects copying or moving a directory into itself (CYCLE)", () => {
+    expect(codes([{ type: "copy", from: p("media:/a"), to: p("media:/a/b/a") }])).toEqual(["CYCLE"]);
+    expect(codes([{ type: "move", from: p("media:/a"), to: p("media:/a") }])).toEqual(["CYCLE"]);
+  });
+
+  it("allows siblings with a common prefix", () => {
+    expect(codes([{ type: "copy", from: p("media:/a"), to: p("media:/ab") }])).toEqual([]);
+  });
+
+  it("rejects writes to read-only roots, including the source of a move", () => {
+    expect(codes([{ type: "copy", from: p("media:/a"), to: p("backup:/a") }])).toEqual(["ROOT_READ_ONLY"]);
+    expect(codes([{ type: "move", from: p("backup:/a"), to: p("media:/a") }])).toEqual(["ROOT_READ_ONLY"]);
+    expect(codes([{ type: "delete", path: p("backup:/a") }])).toEqual(["ROOT_READ_ONLY"]);
+  });
+
+  it("rejects unknown roots", () => {
+    expect(codes([{ type: "mkdir", path: p("nope:/a") }])).toEqual(["NOT_FOUND"]);
+  });
+
+  it("rejects two operations writing the same target (CONFLICT)", () => {
+    const result = issues([
+      { type: "copy", from: p("media:/x/a"), to: p("media:/t/a") },
+      { type: "copy", from: p("media:/y/a"), to: p("media:/t/a") },
+    ]);
+    expect(result).toEqual([{ operationIndex: 1, code: "CONFLICT", message: expect.stringContaining("Operation 0") }]);
+  });
+
+  it("treats a rename target as a write target", () => {
+    expect(
+      codes([
+        { type: "rename", path: p("media:/a"), newName: unwrap(parseEntryName("b")) },
+        { type: "mkdir", path: p("media:/b") },
+      ]),
+    ).toEqual(["CONFLICT"]);
+  });
+
+  it("rejects using a path removed by an earlier operation, including descendants", () => {
+    expect(
+      codes([
+        { type: "delete", path: p("media:/a") },
+        { type: "copy", from: p("media:/a/b"), to: p("media:/c") },
+      ]),
+    ).toEqual(["VALIDATION_ERROR"]);
+    expect(
+      codes([
+        { type: "move", from: p("media:/a"), to: p("media:/z") },
+        { type: "delete", path: p("media:/a") },
+      ]),
+    ).toEqual(["VALIDATION_ERROR"]);
+  });
+
+  it("refuses to create, replace or remove a root itself", () => {
+    expect(codes([{ type: "delete", path: p("media:/") }])).toEqual(["VALIDATION_ERROR"]);
+    expect(codes([{ type: "copy", from: p("backup:/x"), to: p("media:/") }])).toEqual(["VALIDATION_ERROR"]);
+  });
+
+  it("enforces the writeFile size limit", () => {
+    expect(codes([{ type: "writeFile", path: p("media:/a"), content: new Uint8Array(5) }])).toEqual(["VALIDATION_ERROR"]);
+  });
+
+  it("reports every issue with its operation index", () => {
+    const result = issues([
+      { type: "mkdir", path: p("backup:/a") },
+      { type: "copy", from: p("media:/a"), to: p("media:/a/x") },
+    ]);
+    expect(result.map((issue) => [issue.operationIndex, issue.code])).toEqual([
+      [0, "ROOT_READ_ONLY"],
+      [1, "CYCLE"],
+    ]);
+  });
+});
