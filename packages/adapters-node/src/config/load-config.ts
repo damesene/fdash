@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import type { InstanceConfig } from "@fdash/application";
-import { type FdashConfig, FdashConfigSchema } from "@fdash/contracts";
+import { CONFIG_VERSION, type FdashConfig, FdashConfigSchema } from "@fdash/contracts";
 import { parse as parseYaml } from "yaml";
 
 /** Why configuration could not be loaded. `message` is meant for the operator, verbatim. */
@@ -31,7 +31,11 @@ export async function loadConfig(source: ConfigSource): Promise<ConfigResult> {
   if (!overridden.ok) {
     return overridden;
   }
-  const parsed = FdashConfigSchema.safeParse(overridden.value);
+  const migrated = migrateConfig(overridden.value, source.file);
+  if (!migrated.ok) {
+    return migrated;
+  }
+  const parsed = FdashConfigSchema.safeParse(migrated.value);
   if (!parsed.success) {
     const problems = parsed.error.issues
       .map((issue) => `  - ${issue.path.length > 0 ? issue.path.join(".") : "(root)"}: ${issue.message}`)
@@ -41,7 +45,36 @@ export async function loadConfig(source: ConfigSource): Promise<ConfigResult> {
       error: { message: `Invalid configuration (${source.file} and FDASH_* variables):\n${problems}` },
     };
   }
+  const duplicate = parsed.data.roots.find(
+    (root, index) => parsed.data.roots.findIndex((other) => other.id === root.id) !== index,
+  );
+  if (duplicate !== undefined) {
+    return {
+      ok: false,
+      error: {
+        message: `Invalid configuration (${source.file}):\n  - roots: Duplicate root id '${duplicate.id}'`,
+      },
+    };
+  }
   return { ok: true, config: parsed.data };
+}
+
+/**
+ * Brings older `fdash.yaml` formats to {@link CONFIG_VERSION}. A file without `version` predates
+ * versioning and has the same shape as version 1. A newer version than this build knows is an
+ * error (the operator downgraded), never guessed.
+ */
+function migrateConfig(raw: Record<string, unknown>, file: string): Step<Record<string, unknown>> {
+  const version = raw.version ?? CONFIG_VERSION;
+  if (version === CONFIG_VERSION) {
+    return { ok: true, value: { ...raw, version } };
+  }
+  return {
+    ok: false,
+    error: {
+      message: `${file} has version ${JSON.stringify(version)}; this fdash build reads version ${CONFIG_VERSION} and older`,
+    },
+  };
 }
 
 type Step<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly error: ConfigError };

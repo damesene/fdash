@@ -9,7 +9,7 @@ import {
 } from "./ipc/worker-protocol.ts";
 import { JobSchema } from "./jobs.ts";
 import { PlanSchema } from "./plans.ts";
-import { PluginManifestSchema } from "./plugins/manifest.ts";
+import { parsePluginManifest } from "./plugins/manifest.ts";
 import { ListPluginsResponseSchema, PluginSchema } from "./plugins/plugin-dto.ts";
 import { RestartRequestSchema, RestartStateSchema } from "./system.ts";
 import { pathDto } from "./test-paths.ts";
@@ -170,6 +170,7 @@ describe("worker IPC protocol", () => {
             provider: { type: "local", osPath: "/data/media" },
           },
         ],
+        plugins: [],
         completedSteps: [],
         verifyCrossDeviceMoveWithChecksum: false,
       },
@@ -226,15 +227,11 @@ describe("plugin manifest (M5 draft)", () => {
   };
 
   it("accepts the brief's example shape and x- extensions", () => {
-    expect(PluginManifestSchema.safeParse({ ...manifest, "x-homepage": "https://example.org" }).success).toBe(
-      true,
-    );
+    expect(parsePluginManifest({ ...manifest, "x-homepage": "https://example.org" }).success).toBe(true);
   });
 
   it("rejects unknown top-level fields without the x- prefix", () => {
-    expect(PluginManifestSchema.safeParse({ ...manifest, homepage: "https://example.org" }).success).toBe(
-      false,
-    );
+    expect(parsePluginManifest({ ...manifest, homepage: "https://example.org" }).success).toBe(false);
   });
 });
 

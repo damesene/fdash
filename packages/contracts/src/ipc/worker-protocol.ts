@@ -66,7 +66,7 @@ export const WorkerJobSchema = z.discriminatedUnion("kind", [
     plan: PlanSchema,
     roots: z.array(WorkerRootSchema).min(1),
     /** Code of the plugins whose providers or operations the plan uses. */
-    plugins: z.array(WorkerPluginCodeSchema).default([]),
+    plugins: z.array(WorkerPluginCodeSchema),
     /** Refs of steps completed in earlier attempts. */
     completedSteps: z.array(z.string()),
     verifyCrossDeviceMoveWithChecksum: z.boolean(),

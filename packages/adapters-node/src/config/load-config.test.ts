@@ -22,6 +22,24 @@ describe("loadConfig", () => {
     expect(result.ok && result.config.server.host).toBe("127.0.0.1");
   });
 
+  it("migrates a file without a version, accepts version 1 and refuses newer versions", async () => {
+    writeFileSync(file, "roots:\n  - id: media\n    path: /data/media\n");
+    const legacy = await loadConfig({ file, env: {} });
+    expect(legacy.ok && legacy.config.version).toBe(1);
+    writeFileSync(file, "version: 1\nroots:\n  - id: media\n    path: /data/media\n");
+    const current = await loadConfig({ file, env: {} });
+    expect(current.ok && current.config.version).toBe(1);
+    writeFileSync(file, "version: 2\nroots:\n  - id: media\n    path: /data/media\n");
+    const newer = await loadConfig({ file, env: {} });
+    expect(!newer.ok && newer.error.message).toMatch(/version 2.*reads version 1/);
+  });
+
+  it("rejects duplicate root ids, a rule JSON Schema cannot state", async () => {
+    writeFileSync(file, "roots:\n  - id: a\n    path: /a\n  - id: a\n    path: /b\n");
+    const result = await loadConfig({ file, env: {} });
+    expect(!result.ok && result.error.message).toContain("Duplicate root id 'a'");
+  });
+
   it("lets environment variables override individual keys", async () => {
     writeFileSync(file, "server:\n  port: 9000\nroots:\n  - id: media\n    path: /data/media\n");
     const result = await loadConfig({

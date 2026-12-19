@@ -86,42 +86,53 @@ const ColumnContributionSchema = z.strictObject({
   type: z.enum(["text", "number", "date", "badge"]),
 });
 
-const ManifestCoreSchema = z.object({
-  id: z.string().regex(PLUGIN_ID_PATTERN),
-  name: z.string().min(1),
-  version: z.string().regex(/^\d+\.\d+\.\d+(?:[-+].*)?$/, "Semantic version expected"),
-  sdk: z.string().min(1),
-  description: z.string().optional(),
-  /** Server code (commands, columns, tasks, VFS providers, operations). UI lives in `viewers` and `sidePanels` pages. */
-  entry: z.strictObject({ server: z.string().optional() }),
-  activation: z.array(z.string()).default([]),
-  permissions: z
-    .strictObject({
-      fs: z.enum(["none", "read"]).default("none"),
-      network: z.array(z.string()).default([]),
-    })
-    .prefault({}),
-  contributes: z
-    .strictObject({
-      commands: z.array(CommandContributionSchema).default([]),
-      columns: z.array(ColumnContributionSchema).default([]),
-      vfsProviders: z.array(VfsProviderContributionSchema).default([]),
-      operations: z.array(OperationContributionSchema).default([]),
-      viewers: z.array(ViewerContributionSchema).default([]),
-      sidePanels: z.array(SidePanelContributionSchema).default([]),
-      settings: z.record(z.string(), z.unknown()).optional(),
-    })
-    .prefault({}),
-});
+/** Prefix of extension fields a manifest may carry; fdash ignores them. */
+export const MANIFEST_EXTENSION_PREFIX = "x-";
 
-const KNOWN_KEYS = new Set(Object.keys(ManifestCoreSchema.shape));
+/**
+ * The manifest without extension fields. Read manifests with {@link parsePluginManifest}, which
+ * drops `x-` fields first; the JSON Schema states the same rule with `patternProperties`, so the
+ * schema converts without loss (C2).
+ */
+export const PluginManifestSchema = z
+  .strictObject({
+    id: z.string().regex(PLUGIN_ID_PATTERN),
+    name: z.string().min(1),
+    version: z.string().regex(/^\d+\.\d+\.\d+(?:[-+].*)?$/, "Semantic version expected"),
+    sdk: z.string().min(1),
+    description: z.string().optional(),
+    /** Server code (commands, columns, tasks, VFS providers, operations). UI lives in `viewers` and `sidePanels` pages. */
+    entry: z.strictObject({ server: z.string().optional() }),
+    activation: z.array(z.string()).default([]),
+    permissions: z
+      .strictObject({
+        fs: z.enum(["none", "read"]).default("none"),
+        network: z.array(z.string()).default([]),
+      })
+      .default({ fs: "none", network: [] }),
+    contributes: z
+      .strictObject({
+        commands: z.array(CommandContributionSchema).default([]),
+        columns: z.array(ColumnContributionSchema).default([]),
+        vfsProviders: z.array(VfsProviderContributionSchema).default([]),
+        operations: z.array(OperationContributionSchema).default([]),
+        viewers: z.array(ViewerContributionSchema).default([]),
+        sidePanels: z.array(SidePanelContributionSchema).default([]),
+        settings: z.record(z.string(), z.json()).optional(),
+      })
+      .default({ commands: [], columns: [], vfsProviders: [], operations: [], viewers: [], sidePanels: [] }),
+  })
+  .meta({ patternProperties: { [`^${"x-"}`]: {} } });
 
-export const PluginManifestSchema = ManifestCoreSchema.catchall(z.unknown()).superRefine((manifest, ctx) => {
-  for (const key of Object.keys(manifest)) {
-    if (!KNOWN_KEYS.has(key) && !key.startsWith("x-")) {
-      ctx.addIssue({ code: "custom", message: `Unknown manifest field '${key}' (use an 'x-' prefix)` });
-    }
+/** Validates a manifest as read from `fdash-plugin.json`; unknown fields need the `x-` prefix. */
+export function parsePluginManifest(raw: unknown): z.ZodSafeParseResult<PluginManifest> {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+    return PluginManifestSchema.safeParse(raw);
   }
-});
+  const core = Object.fromEntries(
+    Object.entries(raw).filter(([key]) => !key.startsWith(MANIFEST_EXTENSION_PREFIX)),
+  );
+  return PluginManifestSchema.safeParse(core);
+}
 
 export type PluginManifest = z.output<typeof PluginManifestSchema>;
