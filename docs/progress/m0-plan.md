@@ -1,6 +1,6 @@
 # M0 plan: foundation
 
-Status: in progress (phase B, step 1: architecture foundation).
+Status: in progress. Step 1 implemented; step 2 (architecture review) next.
 
 M0 is split in two by the owner's instructions:
 
@@ -19,16 +19,16 @@ M0 is split in two by the owner's instructions:
 
 | #   | Item                                                                                                                                                                                                                          | Status |
 | --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
-| 1   | Monorepo (pnpm, Turborepo), shared tooling (tsconfig, Biome, ESLint type-aware, dependency-cruiser, Knip, Vitest), `pnpm check`, CI, every package of section 4 with `src/index.ts`                                           | todo   |
-| 1a  | dependency-cruiser rules mirroring table 4.1 plus deep-import and browser-I/O rules; generated violation fixtures, one per forbidden category, plus a positive control                                                        | todo   |
-| 2   | Domain: `Result`, `DomainError`, ids, `EntryName`, `VfsPath`, `Root`, `Entry`, `Operation`, `Plan`, `PlanBuilder`, `PlanValidator`, `Job` state machine, `JobStep`, identity; property tests for path parsing and transitions | todo   |
-| 3   | All ports of section 6.1 (plus `WorkerPool`, ADR-0007) with full TSDoc; in-memory fakes for the ports needed up to M3                                                                                                         | todo   |
-| 4   | zod contracts for M1 to M3 boundaries (HTTP, WebSocket, worker IPC, `fdash.yaml`); plugin manifest and RPC as M5 drafts                                                                                                       | todo   |
-| 5   | `apps/server`: core bootstrap separated from Fastify transport; `web-core` skeleton (workspace model, `CoreClient` port, command registry)                                                                                    | todo   |
-| 6   | Probes with tests and ADR entries: worker spawn through `ProcessLauncher` (IPC, group kill, exit on parent disconnect); `node:sqlite` (WAL, transactions, bulk step writes); Node permission model                            | todo   |
-| 7   | Thin slice through all layers: web UI → `CoreClient` → HTTP → `ListRoots` → `RootRegistry` → adapter                                                                                                                          | todo   |
-| 8   | ADR-0001 to ADR-0007, `docs/architecture.md`, `AGENTS.md`, `CLAUDE.md`                                                                                                                                                        | todo   |
-| 9   | Dockerfile skeleton, `docker build`, health check                                                                                                                                                                             | todo   |
+| 1   | Monorepo (pnpm, Turborepo), shared tooling (tsconfig, Biome, ESLint type-aware, dependency-cruiser, Knip, Vitest), `pnpm check`, CI, every package of section 4 with `src/index.ts`                                           | done   |
+| 1a  | dependency-cruiser rules mirroring table 4.1 plus deep-import and browser-I/O rules; generated violation fixtures, one per forbidden category, plus a positive control                                                        | done   |
+| 2   | Domain: `Result`, `DomainError`, ids, `EntryName`, `VfsPath`, `Root`, `Entry`, `Operation`, `Plan`, `PlanBuilder`, `PlanValidator`, `Job` state machine, `JobStep`, identity; property tests for path parsing and transitions | done   |
+| 3   | All ports of section 6.1 (plus `WorkerPool`, ADR-0007) with full TSDoc; in-memory fakes for the ports needed up to M3                                                                                                         | done   |
+| 4   | zod contracts for M1 to M3 boundaries (HTTP, WebSocket, worker IPC, `fdash.yaml`); plugin manifest and RPC as M5 drafts                                                                                                       | done   |
+| 5   | `apps/server`: core bootstrap separated from Fastify transport; `web-core` skeleton (workspace model, `CoreClient` port, command registry)                                                                                    | done   |
+| 6   | Probes with tests and ADR entries: worker spawn through `ProcessLauncher` (IPC, group kill, exit on parent disconnect); `node:sqlite` (WAL, transactions, bulk step writes); Node permission model                            | done   |
+| 7   | Thin slice through all layers: web UI → `CoreClient` → HTTP → `ListRoots` → `RootRegistry` → adapter                                                                                                                          | done   |
+| 8   | ADR-0001 to ADR-0007, `docs/architecture.md`, `AGENTS.md`, `CLAUDE.md`                                                                                                                                                        | done   |
+| 9   | Dockerfile skeleton, `docker build`, health check                                                                                                                                                                             | done   |
 
 ## Key technical choices (details in ADR-0001)
 

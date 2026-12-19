@@ -1,13 +1,78 @@
 # Architecture
 
 Living overview of fdash, kept in sync with the code. Update it in the same change that alters the
-architecture. The target design is described in `brief.md`; this file describes what actually exists.
+architecture. The target design is `brief.md`; this file describes what exists.
 
-## Current state
+## Current state (M0, phase B step 1)
 
-Repository initialized with documentation only. No code yet; milestone M0 (foundation) is next.
+All packages of brief section 4 exist with a public API. Working end to end: configuration, the roots
+overview through every layer (web UI, `CoreClient`, HTTP, `ListRoots`, `RootRegistry`), the worker
+protocol skeleton, and probes for processes, `node:sqlite` and the permission model. File access
+(`LocalVfsProvider`), plans, jobs, the WebSocket and plugins arrive in M1 to M5.
 
-## Overview
+## Processes
 
-To be written in M0: process topology (server, workers, plugin hosts), package graph and the
-composition roots as they are implemented.
+```
+browser ──HTTP /api/v1──▶ server (apps/server)        one process, the only writer of SQLite and JSON state
+                            │  createCore()  ◀── ports, wired in main.ts (composition root)
+                            │  Fastify transport (thin)
+                            ├─fork + IPC──▶ worker (apps/worker)        one per running job (M3)
+                            └─fork + IPC──▶ plugin host (apps/plugin-host) one per plugin, --permission (M5)
+```
+
+- Children are started by `ForkProcessLauncher`: own process group on POSIX, killed with
+  `kill(-pid)`, explicit environment, zod-validated JSON messages. A worker exits when its IPC
+  channel disconnects (ADR-0002).
+- Plugin hosts run under the Node permission model (ADR-0003).
+
+## Packages and dependencies
+
+Dependencies point inwards and are enforced by dependency-cruiser (`tooling/architecture`), with one
+generated violation test per forbidden pair or category.
+
+| Package                           | Contains today                                                                                                                                                                                                                      |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `domain`                          | `Result`, `DomainError` codes, ids, `EntryName`, `VfsPath`, `Root`, `Entry`, `Operation`, `Plan`, `PlanBuilder`, `PlanValidator`, `Job` and its state machine, `StepRef`, identity                                                  |
+| `application`                     | All ports (`src/ports/`, TSDoc with promises, errors and invariants), `ListRoots`, settings and job types; `testing` entry with in-memory fakes (VFS, repositories, plan store, worker pool, clock, ids, logger)                    |
+| `contracts`                       | zod schemas: common types and error codes, entries, plans, jobs, settings, HTTP route table (`routes`), WebSocket messages, worker protocol, `fdash.yaml`; plugin manifest and RPC as M5 drafts                                     |
+| `adapters-node`                   | `loadConfig` (yaml plus `FDASH_*` overrides), `PinoLogger`, `SystemClock`, `UuidV7IdGenerator`, `SingleUserIdentityProvider`, `InProcessEventBus`, `LocalRootRegistry` (file access in M1), `ForkProcessLauncher`, `SqliteDatabase` |
+| `job-runtime`                     | `WorkerRuntime`: ready, validation, heartbeat, exit on disconnect; `start` answers `UNSUPPORTED` until M3                                                                                                                           |
+| `plugin-sdk`                      | `server` and `web` entries with the API version and manifest type (M5)                                                                                                                                                              |
+| `web-core`                        | Workspace model (two panels, tabs, cursor, selection) as pure reducers, `CoreClient` port, `CommandRegistry`, workspace commands                                                                                                    |
+| `ui-kit`                          | `RootList`, `StatusMessage` (props in, events out)                                                                                                                                                                                  |
+| `apps/server`                     | `core/bootstrap.ts` (`createCore`, transport-agnostic), `transport/http` (contract-driven `registerRoute`, one error-to-status table, CSRF header and Origin check, SPA fallback), `main.ts`                                        |
+| `apps/worker`, `apps/plugin-host` | Process entry points                                                                                                                                                                                                                |
+| `apps/web`                        | React SPA; `infrastructure/HttpCoreClient` (the only place with `fetch`); TanStack Query                                                                                                                                            |
+
+## Request path (example: list roots)
+
+1. `RootsView` (React) asks `CoreClient.listRoots()` through TanStack Query.
+2. `HttpCoreClient` calls `GET /api/v1/roots` and validates the body with `routes.listRoots.response`.
+3. `registerRoute` resolves the identity (`IdentityProvider`), calls `ListRoots.execute(identity)`,
+   maps domain `Root` to `RootDto` and validates the response against the same schema.
+4. `ListRoots` reads `RootRegistry`; `LocalRootRegistry` holds roots from configuration. OS paths
+   never leave the adapter.
+
+## Boundaries and conventions
+
+- Workspace packages export TypeScript source under the `@fdash/source` condition (Vitest, Vite,
+  `node --conditions=@fdash/source` in development) and compiled `dist` for production (ADR-0009).
+- Pure packages (`domain`, `application`, `web-core`) compile with `lib: es2024` and no host types, so
+  any use of a host API is a compile error.
+- Errors: domain `Result` values inside the core; one table maps error codes to HTTP statuses;
+  a test asserts the domain and contract error code lists are identical.
+- Mutating HTTP routes require `X-Fdash: 1` and a matching `Origin` (against `server.publicUrl`, or
+  the `Host` header when unset).
+- Tests write scratch files under `.test-tmp/` in the repository, not the OS temp directory (which can
+  be memory-backed).
+
+## Build and delivery
+
+- `pnpm check`: `tsc -b`, Biome, ESLint (type-aware rules), dependency-cruiser, Knip, Vitest
+  (about 15 s locally).
+- `pnpm test:e2e`: Playwright, Chromium desktop and Pixel 7 profiles, against the server started from
+  source serving the built SPA.
+- `pnpm build`: `tsc -b` then Vite for the web app.
+- `Dockerfile`: multi-stage on `node:26-slim`; runtime stage holds compiled code and production
+  dependencies, runs as `node`, listens on `0.0.0.0:8080`, has a health check.
+- CI (`.github/workflows/ci.yml`): check, audit, e2e; Docker build plus health request.

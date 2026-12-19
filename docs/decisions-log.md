@@ -18,3 +18,16 @@ Significant decisions get an ADR in `adr/` instead.
 - 2026-12-19: Upload conflict modes are `fail`, `overwrite` and `rename` (`fail` returns 409 `CONFLICT`); the client asks before uploading. A server cannot ask mid-request, and `skip` would transfer bytes for nothing.
 - 2026-12-19: Job resume skips completed steps by identity (`stepRef` = operation index + relative path), not by position; directory walks are still sorted for predictable progress. Resume stays correct when directory contents change between attempts.
 - 2026-12-19: Biome formats and runs general lint rules (replaces Prettier and most of ESLint); ESLint stays only with a small set of type-aware typescript-eslint rules (`no-floating-promises`, `no-misused-promises`, `switch-exhaustiveness-check` and similar). Owner decision; fast checks during implementation without losing type-aware safety. Deviates from brief 15.1: brief sections 3 and 15.1 updated and recorded in ADR-0001 at the start of phase B.
+- 2026-12-19: TypeScript 6.0.3 instead of 7.x. typescript-eslint 8.76 supports `<6.1`; recorded in ADR-0001.
+- 2026-12-19: Pure layers get a structural `CancellationSignal` port instead of `AbortSignal`. `AbortSignal` is a host API, unavailable under `lib: es2024` without host types.
+- 2026-12-19: `VfsProvider.list` returns `DirectoryListing` (entries plus unsupported entries); `Entry.mtimeMs` is a number. Unsupported names must be reported, not dropped (Q2 A); numbers serialise without a Date mapping.
+- 2026-12-19: WebSocket messages use a flat discriminated union on `type`. One `switch` on both sides, no envelope nesting.
+- 2026-12-19: `fdash.yaml` key `plans.maxWriteFileKilobytes` (default 1024) limits inline `writeFile` content. The brief gives the limit but no key; the core receives it in bytes.
+- 2026-12-19: Ids from `crypto.randomUUIDv7` (millisecond ordering), no uuid package. Built into Node 26; the `IdGenerator` port documents millisecond resolution.
+- 2026-12-19: dependency-cruiser config named `dependency-cruiser.config.mjs`. Biome's config-file override matches `*.config.mjs`; dotfiles did not match.
+- 2026-12-19: Test scratch files go to `.test-tmp/` in the repository; Vitest runs at most 3 workers. The dev machine's `/tmp` is memory-backed and RAM is 10 GB (owner's note).
+- 2026-12-19: `ForkProcessLauncher` passes an explicit environment to children (nothing inherited). Children must not see secrets from the server's environment.
+- 2026-12-19: The plugin host entry sends nothing until M5. Any message would be a wire format outside `@fdash/contracts`.
+- 2026-12-19: Workspace dependencies are declared only when imported (Knip enforces it). Unused declarations hide the real dependency graph.
+- 2026-12-19: Docker build stage normalises file modes (`chmod -R u=rwX,go=rX`). The build context had mode 770, unreadable for the runtime user `node`.
+- 2026-12-19: Docker base `node:26-slim` follows the latest 26.x patch. Security patches without editing the Dockerfile; the dev machine runs 26.15.0.
