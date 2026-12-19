@@ -13,8 +13,9 @@ shell (ADR-0006).
 
 Three contexts, as in brief section 11:
 
-1. **Web context:** ES modules loaded by the SPA through an import map, using only the `web` entry of
-   `@fdash/plugin-sdk`.
+1. **Web context:** plain HTML pages in sandboxed iframes, talking to fdash only through
+   `postMessage` via the `web` entry of `@fdash/plugin-sdk` (revised 2026-12-19, see below; first
+   decided as ES modules loaded through an import map).
 2. **Plugin host process:** one Node process per plugin (`apps/plugin-host`), started through
    `ProcessLauncher` with the Node permission model, speaking JSON-RPC 2.0 over the IPC channel. It
    reads files only through the SDK's VFS API (served by the core) and changes files only by returning
@@ -59,12 +60,45 @@ Why: live installation means swapping code and contributions in a running server
 clients, the most failure-prone part of a plugin system. A restart gives every change one well-tested
 path (startup) while keeping the owner's workflow (no rebuild) intact.
 
+### Archive plugins and iframe UI (owner decision, 2026-12-19)
+
+- **VFS providers from plugins.** A manifest declares `contributes.vfsProviders` (extensions, optional
+  signatures). Opening a matching file mounts it as a read-only root (ADR-0004). Browsing (list,
+  stat, read) runs in the plugin host; the provider reads the source only through the core
+  (`source.read` over JSON-RPC, served by the source root's provider), so nested archives and remote
+  roots behave the same. Copying out of a mount is an ordinary core copy job: the worker loads the
+  provider code itself, with read access to the plugin directory and the outermost source file only.
+- **Plugin operations.** `Operation` gains `pluginOperation { pluginId, operationId, input, inputs,
+  declaredOutputs }`. The rule "plugins never write" is extended in exactly one way: plugin code may
+  write its declared outputs, validated as targets, previewed, and written only through streams the
+  core opens into partial files and renames atomically. Operations run as worker steps with progress,
+  heartbeat and cancellation. Manifests declare operations (with a JSON Schema form) and commands
+  that build the plans; command keys are recommendations owned by the keymap.
+- **Plugin UI in sandboxed iframes.** The React-and-import-map web extension is replaced: a plugin
+  ships plain HTML pages for slots (viewer, side panel), shown in `<iframe sandbox="allow-scripts">`
+  from the same origin via `CoreClient.pluginAssetUrl`. All communication is `postMessage` wrapped by
+  `@fdash/plugin-sdk/web`, validated against `contracts/plugins/frame-protocol.ts`. fdash passes the
+  theme as CSS variables and forwards its own shortcuts; focus is handed over explicitly. Plugins need
+  no framework, and a change of the fdash frontend framework does not break them.
+
+Why: archives are the most requested Total Commander feature and the hardest test of the plugin
+model (code that reads files, produces files and adds a virtual filesystem). Making it possible now,
+in the foundation, costs little; retrofitting mounts into paths and jobs later would touch every
+layer. The iframe boundary removes the shared-React coupling and gives a real browser-enforced
+sandbox for plugin UI.
+
 ## Alternatives considered
 
 - Running plugin server code in the server process: rejected, one faulty plugin would stop fdash.
 - `vm` or isolated-vm sandboxes: weaker isolation guarantees than a process, or a native addon.
 - One shared host for all plugins: fewer processes, but one plugin can affect others. Kept open as a
   change scenario; the `PluginHostPool` port hides the choice (ADR-0011).
+- Plugins writing files directly (with a write permission): simpler for pack and unpack, but loses
+  validation, preview, conflict handling and crash cleanup. Rejected; declared outputs keep all of it.
+- Extracting an archive to a temporary folder for browsing: slow for large archives and uses disk;
+  rejected in favour of streaming providers.
+- Web extensions as React components through an import map (first brief): couples plugins to the
+  fdash React version and runs plugin code in the app's origin. Replaced by iframes (owner decision).
 - Live installation and removal without a restart (the first brief): rejected by the owner for v1;
   kept possible behind `PluginPackageManager`.
 

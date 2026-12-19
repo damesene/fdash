@@ -69,3 +69,13 @@ From `architecture-review.md`; each milestone plan picks up its items and its re
 | F-23                     | Remote provider failures: `IO_ERROR` with `details.reason` (decided, TSDoc in `DomainError`)                                     | done                |
 | F-27                     | Desktop-only plugin command: `Platform` port in web-core and a platform action                                                   | M5                  |
 | F-29 to F-35, F-37, F-40 | Remaining nits                                                                                                                   | with their features |
+
+## Archive plugin and iframe UI readiness (owner decision 2026-12-19), carried to M5
+
+| Item                                                                                                                                                | Milestone                                                         |
+| --------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| Plugin host adapter for `PluginVfsProviderFactory` (`vfs.*` host methods, `source.read` server method)                                              | M5                                                                |
+| Worker loading plugin provider and operation code with single-file and input-only permissions; `partialFile` cleanup                                | M5 (worker side of plan jobs in M3 keeps the provider union open) |
+| Use cases `GetRoot`, `ListMountProviders`, `OpenMount`, `ReportClientMounts`, `SweepMounts` on `RootResolver`; config key for the idle grace period | M1 (read use cases use `RootResolver`), M5 (mount use cases)      |
+| SDK contract test with a fake archive plugin: browse, copy out, pack, unpack                                                                        | M5                                                                |
+| Iframe host in the web app, `@fdash/plugin-sdk/web` runtime, theme variables, key forwarding, focus hand-over                                       | M5                                                                |
