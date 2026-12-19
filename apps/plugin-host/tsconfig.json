@@ -5,13 +5,5 @@
     "outDir": "dist",
     "tsBuildInfoFile": "dist/.tsbuildinfo"
   },
-  "include": ["src"],
-  "references": [
-    {
-      "path": "../../packages/contracts"
-    },
-    {
-      "path": "../../packages/adapters-node"
-    }
-  ]
+  "include": ["src"]
 }

@@ -13,6 +13,7 @@
     { "path": "apps/worker" },
     { "path": "apps/plugin-host" },
     { "path": "apps/web" },
+    { "path": "e2e" },
     { "path": "tooling/architecture" }
   ]
 }

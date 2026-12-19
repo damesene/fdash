@@ -1,3 +1,4 @@
+import { resolve } from "node:path";
 import { LocalRootRegistry, loadConfig, PinoLogger, SingleUserIdentityProvider } from "@fdash/adapters-node";
 import { createCore } from "./core/bootstrap.ts";
 import { createHttpServer } from "./transport/http/create-http-server.ts";
@@ -25,7 +26,7 @@ const core = createCore({
 const app = await createHttpServer(core, {
   publicUrl: config.server.publicUrl,
   version: env.FDASH_VERSION ?? "dev",
-  ...(env.FDASH_WEB_DIR === undefined ? {} : { staticDir: env.FDASH_WEB_DIR }),
+  ...(env.FDASH_WEB_DIR === undefined ? {} : { staticDir: resolve(env.FDASH_WEB_DIR) }),
 });
 
 if (!isLoopback(config.server.host)) {

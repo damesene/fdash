@@ -4,9 +4,5 @@
   "private": true,
   "description": "Entry point of a plugin host process.",
   "type": "module",
-  "main": "./dist/main.js",
-  "dependencies": {
-    "@fdash/contracts": "workspace:*",
-    "@fdash/adapters-node": "workspace:*"
-  }
+  "main": "./dist/main.js"
 }

@@ -6,7 +6,6 @@
   "type": "module",
   "main": "./dist/main.js",
   "dependencies": {
-    "@fdash/domain": "workspace:*",
     "@fdash/contracts": "workspace:*",
     "@fdash/adapters-node": "workspace:*",
     "@fdash/job-runtime": "workspace:*"
