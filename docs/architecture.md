@@ -30,19 +30,19 @@ browser ──HTTP /api/v1──▶ server (apps/server)        one process, the
 Dependencies point inwards and are enforced by dependency-cruiser (`tooling/architecture`), with one
 generated violation test per forbidden pair or category.
 
-| Package                           | Contains today                                                                                                                                                                                                                      |
-| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `domain`                          | `Result`, `DomainError` codes, ids, `EntryName`, `VfsPath`, `Root`, `Entry`, `Operation`, `Plan`, `PlanBuilder`, `PlanValidator`, `Job` and its state machine, `StepRef`, identity                                                  |
-| `application`                     | All ports (`src/ports/`, TSDoc with promises, errors and invariants), `ListRoots`, settings and job types; `testing` entry with in-memory fakes (VFS, repositories, plan store, worker pool, clock, ids, logger)                    |
-| `contracts`                       | zod schemas: common types and error codes, entries, plans, jobs, settings, HTTP route table (`routes`), WebSocket messages, worker protocol, `fdash.yaml`; plugin manifest and RPC as M5 drafts                                     |
-| `adapters-node`                   | `loadConfig` (yaml plus `FDASH_*` overrides), `PinoLogger`, `SystemClock`, `UuidV7IdGenerator`, `SingleUserIdentityProvider`, `InProcessEventBus`, `LocalRootRegistry` (file access in M1), `ForkProcessLauncher`, `SqliteDatabase` |
-| `job-runtime`                     | `WorkerRuntime`: ready, validation, heartbeat, exit on disconnect; `start` answers `UNSUPPORTED` until M3                                                                                                                           |
-| `plugin-sdk`                      | `server` and `web` entries with the API version and manifest type (M5)                                                                                                                                                              |
-| `web-core`                        | Workspace model (two panels, tabs, cursor, selection) as pure reducers, `CoreClient` port, `CommandRegistry`, workspace commands                                                                                                    |
-| `ui-kit`                          | `RootList`, `StatusMessage` (props in, events out)                                                                                                                                                                                  |
-| `apps/server`                     | `core/bootstrap.ts` (`createCore`, transport-agnostic), `transport/http` (contract-driven `registerRoute`, one error-to-status table, CSRF header and Origin check, SPA fallback), `main.ts`                                        |
-| `apps/worker`, `apps/plugin-host` | Process entry points                                                                                                                                                                                                                |
-| `apps/web`                        | React SPA; `infrastructure/HttpCoreClient` (the only place with `fetch`); TanStack Query                                                                                                                                            |
+| Package                           | Contains today                                                                                                                                                                                                                                                                                                                                                          |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `domain`                          | `Result`, `DomainError` codes, ids, `EntryName`, `VfsPath`, case-aware `pathKey` and `pathContains`, partial file names, `Root`, `Entry`, `Operation`, `Plan`, `PlanBuilder`, `PlanValidator`, `Job` and its state machine, `StepRef`, identity                                                                                                                         |
+| `application`                     | All ports (`src/ports/`, TSDoc with promises, errors and invariants, including `ApplicationLifecycle`, `PluginPackageManager`, `PluginHostPool`), `ListRoots`, the restart state model (`restart.ts`), settings, job and plugin types; `testing` entry with in-memory fakes (VFS, root registry, repositories, plan store, worker pool, clock, ids, logger, identity)   |
+| `contracts`                       | zod schemas: common types and error codes, entries, plans, jobs, settings, restart state (`system.ts`), HTTP route table (`routes`), WebSocket messages, worker protocol, `fdash.yaml`; plugin manifest, RPC and plugin DTOs as M5 drafts                                                                                                                               |
+| `adapters-node`                   | `loadConfig` (yaml plus `FDASH_*` overrides), `PinoLogger`, `SystemClock`, `UuidV7IdGenerator`, `SingleUserIdentityProvider`, `InProcessEventBus`, `LocalRootRegistry` (file access in M1), `ForkProcessLauncher`, `ProcessExitLifecycle` (restart is exit code 75); the `./server` entry (`SqliteDatabase`) is importable only by `apps/server` (rule `single-writer`) |
+| `job-runtime`                     | `WorkerRuntime`: ready, validation, heartbeat, exit on disconnect; `start` answers `UNSUPPORTED` until M3                                                                                                                                                                                                                                                               |
+| `plugin-sdk`                      | `server` and `web` entries with the API version and manifest type (M5)                                                                                                                                                                                                                                                                                                  |
+| `web-core`                        | Workspace model (two panels, tabs, cursor, selection) as pure reducers, `CoreClient` port, `CommandRegistry`, workspace commands                                                                                                                                                                                                                                        |
+| `ui-kit`                          | `RootList`, `StatusMessage` (props in, events out); component tests with Testing Library by role                                                                                                                                                                                                                                                                        |
+| `apps/server`                     | `core/bootstrap.ts` (`createCore`, transport-agnostic), `transport/http` (contract-driven `registerRoute`, one error-to-status table, CSRF header and Origin check, SPA fallback), `main.ts`                                                                                                                                                                            |
+| `apps/worker`, `apps/plugin-host` | Process entry points                                                                                                                                                                                                                                                                                                                                                    |
+| `apps/web`                        | React SPA; `infrastructure/HttpCoreClient` (the only place with `fetch`); TanStack Query                                                                                                                                                                                                                                                                                |
 
 ## Request path (example: list roots)
 
@@ -61,10 +61,24 @@ generated violation test per forbidden pair or category.
   any use of a host API is a compile error.
 - Errors: domain `Result` values inside the core; one table maps error codes to HTTP statuses;
   a test asserts the domain and contract error code lists are identical.
-- Mutating HTTP routes require `X-Fdash: 1` and a matching `Origin` (against `server.publicUrl`, or
-  the `Host` header when unset).
+- Mutating HTTP routes require `X-Fdash: 1` and a matching `Origin` (the full origin of
+  `server.publicUrl`, or the `Host` header when unset). `/health` resolves no identity.
 - Tests write scratch files under `.test-tmp/` in the repository, not the OS temp directory (which can
   be memory-backed).
+
+## Plugin lifecycle and restart
+
+Installing, upgrading and removing plugins are staged by `PluginPackageManager` and applied at the
+next start; enabling and disabling are immediate (ADR-0012). A restart follows the pure state model
+`idle`, `scheduled` (mode `afterJobs`, holds queued jobs, cancellable), `restarting`, and ends in
+`ApplicationLifecycle.restart()`: the Node adapter exits with code 75 and Docker's
+`restart: unless-stopped` starts the container again. Clients compare `startId` after reconnecting.
+The coordinators that drive this arrive with jobs (M3) and plugins (M5).
+
+## UI tests
+
+End-to-end specs use page objects in `e2e/pages/` only; selectors are roles, accessible names and
+documented `data-testid` values (`docs/testing.md`), enforced by ESLint and a registry test.
 
 ## Build and delivery
 
