@@ -32,3 +32,11 @@ export const CSRF_HEADER_VALUE = "1";
 export type RouteResponse<C extends RouteContract> = C["response"] extends z.ZodType
   ? z.output<C["response"]>
   : null;
+
+/**
+ * Optional header of mutating requests (B3): a client-chosen key, unique per user action. A repeat
+ * with the same key and request returns the original result for a limited time instead of acting
+ * again; the same key with a different request is refused with `CONFLICT`.
+ */
+export const IDEMPOTENCY_KEY_HEADER = "idempotency-key";
+export const IDEMPOTENCY_KEY_PATTERN = /^[A-Za-z0-9_-]{8,128}$/;

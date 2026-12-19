@@ -1,3 +1,4 @@
+import { IdempotencyCache } from "@fdash/application";
 import {
   FakeClock,
   FakeIdentityProvider,
@@ -33,12 +34,14 @@ const mutatingContract = {
 describe("HTTP transport", () => {
   let app: FastifyInstance;
   let logger: RecordingLogger;
+  let mutations = 0;
 
   async function build(
     publicUrl: string | null = null,
     identity = new FakeIdentityProvider(),
   ): Promise<void> {
     const clock = new FakeClock();
+    mutations = 0;
     logger = new RecordingLogger();
     const core = createCore({
       roots: new InMemoryRootRegistry([
@@ -50,8 +53,15 @@ describe("HTTP transport", () => {
       logger,
     });
     app = await createHttpServer(core, { publicUrl, version: "1.2.3" });
-    registerRoute(app, { core, publicUrl, osPaths: [] }, mutatingContract, ({ body, identity }) =>
-      ok({ value: body.value, user: identity.id }),
+    const idempotency = new IdempotencyCache<unknown>({ clock, ttlMs: 60_000, maxEntries: 100 });
+    registerRoute(
+      app,
+      { core, publicUrl, osPaths: [], idempotency },
+      mutatingContract,
+      ({ body, identity }) => {
+        mutations += 1;
+        return ok({ value: body.value, user: identity.id });
+      },
     );
     await app.ready();
   }
@@ -156,6 +166,21 @@ describe("HTTP transport", () => {
 
     it("rejects a malformed Origin", async () => {
       expect((await post({ "x-fdash": "1", origin: "not a url" })).statusCode).toBe(403);
+    });
+
+    it("answers a repeated idempotency key with the original result without acting again", async () => {
+      const key = { "x-fdash": "1", "idempotency-key": "action-0001" };
+      const first = await post(key, { value: "a" });
+      const repeat = await post(key, { value: "a" });
+      expect(repeat.json()).toEqual(first.json());
+      expect(mutations).toBe(1);
+      expect((await post(key, { value: "b" })).json<{ error: { code: string } }>().error.code).toBe(
+        "CONFLICT",
+      );
+      expect((await post({ "x-fdash": "1", "idempotency-key": "bad key" })).statusCode).toBe(400);
+      await post({ "x-fdash": "1" });
+      await post({ "x-fdash": "1" });
+      expect(mutations).toBe(3);
     });
 
     it("accepts a same-origin request and a request without Origin", async () => {

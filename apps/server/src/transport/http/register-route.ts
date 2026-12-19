@@ -1,4 +1,10 @@
-import { API_PREFIX, type RouteContract } from "@fdash/contracts";
+import type { IdempotencyCache } from "@fdash/application";
+import {
+  API_PREFIX,
+  IDEMPOTENCY_KEY_HEADER,
+  IDEMPOTENCY_KEY_PATTERN,
+  type RouteContract,
+} from "@fdash/contracts";
 import { type DomainError, domainError, type Result, type UserIdentity } from "@fdash/domain";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { z } from "zod";
@@ -27,6 +33,8 @@ export interface HttpContext {
   readonly publicUrl: string | null;
   /** OS locations of the roots, redacted from error responses (`toApiError`). */
   readonly osPaths: readonly string[];
+  /** Outcomes of mutating requests by idempotency key (B3). */
+  readonly idempotency: IdempotencyCache<unknown>;
 }
 
 /**
@@ -48,7 +56,7 @@ export function registerRoute<C extends RouteContract>(
       if (!prepared.ok) {
         return sendError(reply, prepared.error, context);
       }
-      const output = await handler(prepared.value);
+      const output = await runIdempotent(request, context, contract, prepared.value, handler);
       if (!output.ok) {
         return sendError(reply, output.error, context);
       }
@@ -70,6 +78,32 @@ export function registerRoute<C extends RouteContract>(
       return reply.code(200).send(checked.data);
     },
   });
+}
+
+/**
+ * Runs a mutating handler at most once per idempotency key (B3): a repeat with the same key, user,
+ * route and request gets the original outcome; without the header the handler simply runs.
+ */
+async function runIdempotent<C extends RouteContract>(
+  request: FastifyRequest,
+  context: HttpContext,
+  contract: C,
+  input: RouteInput<C>,
+  handler: (input: RouteInput<C>) => Promise<RouteOutput<C>> | RouteOutput<C>,
+): Promise<RouteOutput<C>> {
+  const header = request.headers[IDEMPOTENCY_KEY_HEADER];
+  if (!contract.mutating || header === undefined) {
+    return handler(input);
+  }
+  if (typeof header !== "string" || !IDEMPOTENCY_KEY_PATTERN.test(header)) {
+    return { ok: false, error: domainError("VALIDATION_ERROR", "Invalid idempotency key") };
+  }
+  const { identity, ...parts } = input as RouteInput<C> & { identity?: UserIdentity };
+  const scope = `${identity?.id ?? ""} ${contract.method} ${contract.path}`;
+  const result = await context.idempotency.run(scope, header, JSON.stringify(parts), async () =>
+    handler(input),
+  );
+  return (result.ok ? result.value : result) as RouteOutput<C>;
 }
 
 async function prepare<C extends RouteContract>(
