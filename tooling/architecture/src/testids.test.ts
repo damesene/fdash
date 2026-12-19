@@ -1,0 +1,71 @@
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+
+/**
+ * `data-testid` values are part of the UI contract (docs/testing.md): every value used in code is
+ * documented, and every value documented as "in use" exists in code.
+ */
+
+const repo = fileURLToPath(new URL("../../../", import.meta.url));
+const SOURCE_DIRS = ["apps/web/src", "packages/ui-kit/src", "e2e"];
+const USAGE = /data-testid=(?:"([^"]+)"|\{"([^"]+)"\})|getByTestId\(\s*"([^"]+)"/g;
+
+function files(dir: string): string[] {
+  const absolute = join(repo, dir);
+  return readdirSync(absolute).flatMap((name) => {
+    const path = join(absolute, name);
+    if (statSync(path).isDirectory()) return files(join(dir, name));
+    return /\.(ts|tsx)$/.test(name) && !name.endsWith(".test.ts") ? [path] : [];
+  });
+}
+
+function usedInCode(): Set<string> {
+  const used = new Set<string>();
+  for (const dir of SOURCE_DIRS) {
+    for (const file of files(dir)) {
+      for (const match of readFileSync(file, "utf8").matchAll(USAGE)) {
+        used.add(match[1] ?? match[2] ?? match[3] ?? "");
+      }
+    }
+  }
+  return used;
+}
+
+function documented(): Map<string, string> {
+  const doc = readFileSync(join(repo, "docs/testing.md"), "utf8");
+  const rows = new Map<string, string>();
+  for (const match of doc.matchAll(/^\|\s*`([a-z0-9-]+)`\s*\|.*\|\s*(in use|planned[^|]*?)\s*\|$/gm)) {
+    rows.set(match[1] ?? "", (match[2] ?? "").startsWith("in use") ? "in use" : "planned");
+  }
+  return rows;
+}
+
+describe("data-testid registry", () => {
+  it("documents every data-testid used in code as in use", () => {
+    const docs = documented();
+    for (const id of usedInCode()) {
+      expect(docs.get(id), `data-testid "${id}" is missing in docs/testing.md or not marked in use`).toBe(
+        "in use",
+      );
+    }
+  });
+
+  it("lists in use only data-testids that exist in code", () => {
+    const used = usedInCode();
+    for (const [id, status] of documented()) {
+      if (status === "in use")
+        expect(used.has(id), `"${id}" is documented as in use but not found in code`).toBe(true);
+    }
+  });
+
+  it("uses kebab-case names", () => {
+    for (const id of [...usedInCode(), ...documented().keys()])
+      expect(id).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/);
+  });
+
+  it("reads the registry table", () => {
+    expect(documented().get("file-row")).toBe("planned");
+  });
+});

@@ -1,35 +1,47 @@
-import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+// @vitest-environment happy-dom
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
 import { RootList } from "./root-list.tsx";
 import { StatusMessage } from "./status-message.tsx";
 
+// Component tests find elements by role and accessible name only (docs/testing.md).
+
+afterEach(cleanup);
+
 describe("RootList", () => {
-  it("renders one button per root and marks read-only roots", () => {
-    const html = renderToStaticMarkup(
-      <RootList
-        roots={[
-          { id: "media", label: "Media", writable: true },
-          { id: "backup", label: "Backup", writable: false },
-        ]}
-        onOpen={() => undefined}
-      />,
-    );
-    expect(html.match(/<button/g)?.length).toBe(2);
-    expect(html).toContain("Media");
-    expect(html.match(/read-only/g)?.length).toBe(1);
+  const roots = [
+    { id: "media", label: "Media", writable: true },
+    { id: "backup", label: "Backup", writable: false },
+  ];
+
+  it("offers one button per root, with read-only roots named as such", () => {
+    render(<RootList roots={roots} onOpen={() => undefined} />);
+    const list = screen.getByRole("list", { name: "Roots" });
+    expect(within(list).getAllByRole("button")).toHaveLength(2);
+    expect(within(list).getByRole("button", { name: "Media" })).toBeDefined();
+    expect(within(list).getByRole("button", { name: /^Backup.*read-only$/ })).toBeDefined();
+  });
+
+  it("reports the chosen root through onOpen", () => {
+    const opened: string[] = [];
+    render(<RootList roots={roots} onOpen={(id) => opened.push(id)} />);
+    fireEvent.click(screen.getByRole("button", { name: /^Backup/ }));
+    expect(opened).toEqual(["backup"]);
   });
 
   it("explains an empty configuration", () => {
-    expect(renderToStaticMarkup(<RootList roots={[]} onOpen={() => undefined} />)).toContain(
-      "No roots are configured",
-    );
+    render(<RootList roots={[]} onOpen={() => undefined} />);
+    expect(screen.queryByRole("list", { name: "Roots" })).toBeNull();
+    expect(screen.getByRole("status").textContent).toContain("No roots are configured");
   });
 });
 
 describe("StatusMessage", () => {
-  it("uses the alert role for errors", () => {
-    const html = renderToStaticMarkup(<StatusMessage tone="error" title="Offline" detail="Retrying" />);
-    expect(html).toContain('role="alert"');
-    expect(html).toContain("Retrying");
+  it("announces errors as alerts and other messages as status", () => {
+    render(<StatusMessage tone="error" title="Offline" detail="Retrying" />);
+    expect(screen.getByRole("alert").textContent).toContain("Retrying");
+    cleanup();
+    render(<StatusMessage tone="info" title="Loading" />);
+    expect(screen.getByRole("status").textContent).toContain("Loading");
   });
 });

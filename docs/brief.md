@@ -934,6 +934,15 @@ Work expected later, not now: the Electron shell itself, an `IpcCoreClient`, Win
 | web-core | Reducers, target resolution, when clauses, keymap conflicts, layout hysteresis, gesture classification |
 | end-to-end | Desktop (Chromium): keyboard navigation, selection, F5 copy with progress, cancel, conflict dialog. Mobile emulation (one Android phone profile in Chromium): swipe between tabs, swipe past last tab creates a tab, long-press selection, range selection, drag to tab and action dialog, clipboard paste |
 
+**UI test selectors** (owner decision; details and the `data-testid` registry in `docs/testing.md`). End-to-end and component tests must survive refactoring of components and a change of UI framework, as long as the UI stays a web UI:
+
+1. Elements are found by accessibility role and accessible name (`getByRole`, `getByLabel`), and by `data-testid` only where an element has no meaningful role or name (a panel, a file row, the tab strip, the "+ New tab" page).
+2. Forbidden: CSS classes, DOM structure (nesting, child order), XPath, internal component names, and texts that are not the element's accessible name. A lint rule enforces this for Playwright and component tests.
+3. `data-testid` values are part of the UI contract: kebab-case by meaning, not appearance (`file-panel-left`, `tab-strip`, `file-row`, `jobs-drawer`, `new-tab-page`), listed with a description in `docs/testing.md`; changing or removing one requires updating `docs/testing.md` in the same commit (a test checks code and registry agree).
+4. Tests run with the UI language fixed to English. If more locales are added, tests for them check only that translations exist, not behaviour.
+5. All end-to-end selectors and interactions live in a page object layer (`e2e/pages/`: `FilePanel`, `TabStrip`, `JobsDrawer`, `ClipboardBar`, `ActionDialog`, ...). Specs use only page objects, never selectors, so a UI change touches only page objects.
+6. When an element cannot be found by role, treat it as an accessibility bug and fix the accessibility; do not add a `data-testid` by reflex.
+
 ### 15.3 Coding conventions
 
 - TypeScript `strict`, plus `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes`. No `any` (lint error). No non-null assertions outside tests.
@@ -944,6 +953,7 @@ Work expected later, not now: the Electron shell itself, an `IpcCoreClient`, Win
 - Time and ids are always injected (`Clock`, `IdGenerator`) so tests are deterministic.
 - Structured logging with `jobId` and `pluginId` fields. Never log file contents or secrets.
 - Conventional Commits.
+- UI tests follow the selector rules of 15.2: role and accessible name first, documented `data-testid` second, through page objects; never CSS classes, DOM structure, XPath or non-accessible texts.
 
 ### 15.4 Architecture enforcement
 

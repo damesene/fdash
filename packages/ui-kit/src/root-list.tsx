@@ -12,7 +12,11 @@ export interface RootListProps {
 /** The roots overview: one button per configured root. Props in, events out. */
 export function RootList({ roots, onOpen }: RootListProps) {
   if (roots.length === 0) {
-    return <p className="fd-empty">No roots are configured.</p>;
+    return (
+      <p className="fd-empty" role="status">
+        No roots are configured.
+      </p>
+    );
   }
   return (
     <ul className="fd-root-list" aria-label="Roots">

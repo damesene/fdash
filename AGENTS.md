@@ -10,7 +10,7 @@ brief disagree, the brief wins and this file must be fixed.
 1. Before starting work, read `docs/progress/STATUS.md`, the current milestone plan in
    `docs/progress/`, and the sections of `docs/brief.md` relevant to the task. Read
    `docs/architecture.md` before changing structure.
-2. Work milestone by milestone (brief section 16). A milestone starts only when the previous one meets
+2. Work milestone by milestone (brief section 16). Reviews follow `docs/progress/review-checklist.md`. A milestone starts only when the previous one meets
    its acceptance criteria, its review is clean and it is tagged `<milestone>-done`.
 3. Never silently deviate from a hard constraint. If you believe one is wrong, write a proposed ADR in
    `docs/adr/` (status `Proposed`) explaining the problem and the alternative, then keep following the
@@ -40,6 +40,7 @@ brief disagree, the brief wins and this file must be fixed.
 | `docs/architecture.md`  | Living overview of the system as built.                                                        |
 | `docs/adr/`             | Architecture decision records, `NNNN-kebab-title.md`, from `docs/adr/template.md`.             |
 | `docs/decisions-log.md` | Small decisions, one line each.                                                                |
+| `docs/testing.md`       | UI test rules, page objects and the `data-testid` registry.                                    |
 | `docs/progress/`        | `STATUS.md`, `open-questions.md`, milestone plans (`m1-plan.md`) and reviews (`m1-review.md`). |
 
 ## Architectural principles
@@ -157,6 +158,17 @@ Additional rules:
 - Every `eslint-disable`, `biome-ignore` or `@ts-expect-error` carries a reason; `@ts-ignore` is banned.
 
 ## Testing
+
+UI tests (brief 15.2, `docs/testing.md`):
+
+- Find elements by role and accessible name (`getByRole`, `getByLabel`); use `data-testid` only where
+  an element has no meaningful role or name. Never CSS classes, DOM structure, XPath, component names
+  or texts that are not an accessible name (lint-enforced).
+- `data-testid` values are kebab-case by meaning and listed in `docs/testing.md`; change that file in
+  the same commit as any added, renamed or removed `data-testid` (a test enforces it).
+- End-to-end specs use only page objects from `e2e/pages/`; selectors live only there.
+- Tests run in English. A missing role or name is an accessibility bug: fix it instead of adding a
+  `data-testid`.
 
 Every layer has tests as described in brief section 15.2: pure unit and property tests for `domain`;
 in-memory adapters for every use case in `application`; real temp directories and a real SQLite file
