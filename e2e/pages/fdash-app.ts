@@ -16,6 +16,13 @@ import { SettingsDialog } from "./settings-dialog.ts";
 import { ShortcutsDialog } from "./shortcuts-dialog.ts";
 import { SingleLayout } from "./single-layout.ts";
 
+/** What `expectColours` reads from the UI root (the e2e code has no DOM types). */
+interface StyledElement {
+  readonly ownerDocument: {
+    readonly defaultView: { getComputedStyle(element: unknown): { readonly backgroundColor: string } } | null;
+  };
+}
+
 /**
  * Entry point of the page object layer. Specs talk only to page objects; when the UI changes (even
  * its framework, as long as it stays a web UI) only this folder changes (docs/testing.md).
@@ -293,14 +300,15 @@ export class FdashApp {
     return download;
   }
 
+  /** The UI root: it carries the theme and input attributes and has no role (docs/testing.md). */
+  get #uiRoot(): Locator {
+    return this.#page.getByTestId("ui-root");
+  }
+
   /** The theme the page applies (`system`, `light` or `dark`). */
   async expectTheme(theme: "system" | "light" | "dark"): Promise<void> {
-    // UiRoot (the element with `data-input`) sets `data-theme` unless the theme follows the system.
-    await expect
-      .poll(() =>
-        this.#page.evaluate(`document.querySelector("[data-input]")?.getAttribute("data-theme") ?? "system"`),
-      )
-      .toBe(theme);
+    // UiRoot sets `data-theme` unless the theme follows the system.
+    await expect.poll(async () => (await this.#uiRoot.getAttribute("data-theme")) ?? "system").toBe(theme);
     if (theme !== "system") await this.expectColours(theme);
   }
 
@@ -311,13 +319,16 @@ export class FdashApp {
   async expectColours(scheme: "light" | "dark"): Promise<void> {
     await expect
       .poll(() =>
-        this.#page.evaluate(`(() => {
-          const element = document.querySelector("[data-input]");
-          const [r, g, b] = (element ? getComputedStyle(element).backgroundColor : "")
-            .match(/\\d+(\\.\\d+)?/g)?.map(Number) ?? [0, 0, 0];
-          const linear = (c) => ((c /= 255) <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+        this.#uiRoot.evaluate((element: StyledElement) => {
+          const view = element.ownerDocument.defaultView;
+          const colour = view === null ? "" : view.getComputedStyle(element).backgroundColor;
+          const [r = 0, g = 0, b = 0] = colour.match(/\d+(\.\d+)?/g)?.map(Number) ?? [];
+          const linear = (c: number) => {
+            const s = c / 255;
+            return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+          };
           return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b) < 0.2 ? "dark" : "light";
-        })()`),
+        }),
       )
       .toBe(scheme);
   }

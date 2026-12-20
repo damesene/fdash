@@ -175,7 +175,8 @@ features and may change until they are in use.
 | `file-type-icon`   | File type icon of a row            | Decorative (`aria-hidden`); the option is named after the entry          | in use                                          |
 | `menu-item-icon`   | Icon before a menu item's label    | Decorative (`aria-hidden`); the menu item is named by its label          | in use                                          |
 | `reorder-grip`     | Drag grip of a `ReorderList` row   | Decorative (`aria-hidden`); Move up and Move down are its accessible way | in use                                          |
+| `ui-root`          | The UI root (`UiRoot`)             | A plain container with no role; it carries the theme and input tokens    | in use                                          |
 
-`new-tab-page`, `row-icon`, `pull-spinner`, `file-type-icon`, `menu-item-icon` and `reorder-grip` are the `data-testid` values in use. The row icon toggles the row's
+`new-tab-page`, `row-icon`, `pull-spinner`, `file-type-icon`, `menu-item-icon`, `reorder-grip` and `ui-root` are the `data-testid` values in use (`ui-root` only to read the theme the page applies). The row icon toggles the row's
 selection when tapped (owner decision 2026-12-20); keyboard and screen reader users select through
 the listbox (Space, Shift+arrows) and the selection commands, so the icon needs no role of its own.
