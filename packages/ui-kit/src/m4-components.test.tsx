@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ActionBar } from "./action-bar.tsx";
 import { TabStrip } from "./tab-strip.tsx";
+import { UiRoot } from "./ui-root.tsx";
 
 // Component tests find elements by role and accessible name only (docs/testing.md).
 
@@ -27,10 +28,36 @@ describe("ActionBar", () => {
     );
     const bar = screen.getByRole("toolbar", { name: "Actions" });
     expect(within(bar).getByRole("button", { name: "Delete" })).toHaveProperty("disabled", true);
-    expect(within(bar).getByRole("button", { name: "More" }).getAttribute("aria-haspopup")).toBe("dialog");
+    // A mouse opens More as a menu popup (M4-28); a finger gets a sheet (see below).
+    expect(within(bar).getByRole("button", { name: "More" }).getAttribute("aria-haspopup")).toBe("menu");
     fireEvent.click(within(bar).getByRole("button", { name: "Copy" }));
     fireEvent.click(within(bar).getByRole("button", { name: "More" }));
     expect(pressed).toEqual(["entry.copy", "menu:more"]);
+  });
+
+  it("announces a dialog for its menus on touch, where they open as a bottom sheet (M4-28)", () => {
+    render(
+      <UiRoot input="coarse" theme="system">
+        <ActionBar
+          label="Actions"
+          buttons={[{ key: "menu:more", label: "More", icon: "more", enabled: true, menu: true }]}
+          onSelect={() => undefined}
+          selection={{
+            doneLabel: "Done",
+            count: "1",
+            size: "3 B",
+            menuLabel: "1 selected",
+            onDone: () => undefined,
+            onMenu: () => undefined,
+          }}
+        />
+      </UiRoot>,
+    );
+    const bar = screen.getByRole("toolbar", { name: "Actions" });
+    expect(within(bar).getByRole("button", { name: "More" }).getAttribute("aria-haspopup")).toBe("dialog");
+    expect(within(bar).getByRole("button", { name: "1 selected" }).getAttribute("aria-haspopup")).toBe(
+      "dialog",
+    );
   });
 
   it("starts with Done and the selected count and size in selection mode", () => {
