@@ -39,6 +39,17 @@ const LISTINGS = new Map<string, readonly EntryDto[]>([
   [JSON.stringify(root), [entry(root, "src", "directory"), entry(root, "dst", "directory")]],
 ]);
 
+/** The roots overview's only row: the writable root `work`. */
+const ROOT_ROW: Row = {
+  name: "work",
+  displayName: "work",
+  kind: "root",
+  mtimeMs: 0,
+  isHidden: false,
+  path: root,
+  readOnly: false,
+};
+
 function setup(left: TabLocation = src, right: TabLocation = dst): DropContext {
   let state: WorkspaceState = createWorkspace({ panels: ["left", "right"], tabs: ["l1", "r1"] });
   state = workspaceReducer(state, { type: "navigate", location: left });
@@ -56,6 +67,7 @@ function setup(left: TabLocation = src, right: TabLocation = dst): DropContext {
   const workspace = state;
   const rowsOf = (panel: PanelIndex): readonly Row[] | undefined => {
     const location = workspace.panels[panel].tabs[0]?.location ?? null;
+    if (location === null) return [ROOT_ROW];
     const entries = location === null ? undefined : LISTINGS.get(JSON.stringify(location));
     return entries === undefined ? undefined : withParentRow(entryRows(entries), location);
   };
@@ -148,6 +160,11 @@ describe("dropVerdict", () => {
       allowed: false,
       reason: "noFolder",
     });
+    // A root row of the overview is no drop target either (brief 11.5), though the root is writable.
+    expect(dropVerdict(overview, { kind: "row", panel: 1, index: 0 }, dragged("a.txt"), false)).toEqual({
+      allowed: false,
+      reason: "noFolder",
+    });
     const fromZip = { from: inZip, paths: [{ ...inZip, segments: ["x.txt"] }] };
     expect(dropVerdict(context, { kind: "panel", panel: 1 }, fromZip, false)).toMatchObject({
       allowed: true,
@@ -181,8 +198,12 @@ describe("uploadDropVerdict", () => {
     expect(uploadDropVerdict(context, { kind: "tab", tabId: "r1" })).toMatchObject({ targetDir: dst });
   });
 
-  it("refuses the roots overview and read-only folders", () => {
+  it("refuses the roots overview, its root rows included, and read-only folders", () => {
     expect(uploadDropVerdict(setup(src, null), { kind: "panel", panel: 1 })).toEqual({
+      allowed: false,
+      reason: "noFolder",
+    });
+    expect(uploadDropVerdict(setup(src, null), { kind: "row", panel: 1, index: 0 })).toEqual({
       allowed: false,
       reason: "noFolder",
     });

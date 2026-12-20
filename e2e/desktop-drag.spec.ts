@@ -165,15 +165,20 @@ test("uploads files dropped from the computer on the list, a folder row and the 
   await expect.poll(() => exists("top.txt")).toBe(true);
 });
 
-test("refuses files dropped on the roots overview", async ({ page }) => {
+test("refuses files dropped on the roots overview, on a root row too", async ({ page }) => {
   const app = new FdashApp(page);
   await openWork(app);
   await app.right.goTo("/");
   await app.right.expectFolder("Roots");
   await app.left.dropFiles(app.right.list, [{ name: "lost.txt", content: "lost" }]);
-  // A drop that is allowed afterwards lands; the refused one uploaded nothing anywhere.
+  // A root's row in the overview is refused too, though the root itself is writable (brief 11.5).
+  await app.left.dropFiles(app.right.row("work"), [{ name: "on-root.txt", content: "lost" }], () =>
+    app.right.expectNoDropTargetRow(),
+  );
+  // A drop that is allowed afterwards lands; the refused ones uploaded nothing anywhere.
   await app.left.dropFiles(app.left.list, [{ name: "kept.txt", content: "kept" }]);
   await expect(app.left.row("kept.txt")).toBeVisible();
   expect(exists("src/lost.txt")).toBe(false);
   expect(exists("lost.txt")).toBe(false);
+  expect(exists("on-root.txt")).toBe(false);
 });

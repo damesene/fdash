@@ -36,7 +36,7 @@ type DropMode = "copy" | "move";
 
 /** Why nothing happens on a drop there. */
 type DropRefusal =
-  /** No folder: the roots overview, the parent row of a root, a tab closed meanwhile. */
+  /** No folder: the roots overview (its rows too), the parent row of a root, a tab closed meanwhile. */
   | "noFolder"
   /** The folder the items are in already. */
   | "sameFolder"
@@ -65,6 +65,7 @@ function dropMode(shift: boolean): DropMode {
 /**
  * The folder a target stands for and what to highlight: a folder row or the parent row (that
  * folder), any other row or the list around the rows (the panel's folder), a tab (its folder).
+ * A panel showing the roots overview stands for no folder, whatever is under the pointer.
  */
 function resolve(
   context: DropContext,
@@ -76,13 +77,13 @@ function resolve(
     case "panel":
       return { dir: activeTab(context.workspace, target.panel).location, highlight: target };
     case "row": {
+      const location = activeTab(context.workspace, target.panel).location;
+      // The roots overview takes no drop, on its root rows neither (brief 11.5).
+      if (location === null) return { dir: null, highlight: target };
       const row = context.rowsOf(target.panel)?.[target.index];
       const panel: DropTarget = { kind: "panel", panel: target.panel };
       if (row === undefined) return resolve(context, panel);
-      if (row.kind === "parent") {
-        const location = activeTab(context.workspace, target.panel).location;
-        return { dir: parentOf(location)?.location ?? null, highlight: target };
-      }
+      if (row.kind === "parent") return { dir: parentOf(location)?.location ?? null, highlight: target };
       return isFolder(row) ? { dir: row.path, highlight: target } : resolve(context, panel);
     }
   }
