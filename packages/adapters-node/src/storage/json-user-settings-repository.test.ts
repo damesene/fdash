@@ -47,6 +47,20 @@ describe("JsonUserSettingsRepository", () => {
     expect(reread.value.actionBar).toEqual(actionBar);
   });
 
+  it("reads stored action bar lists beyond the request limits of the contract (M4-5)", async () => {
+    mkdirSync(join(dir, "users", owner), { recursive: true });
+    const browsing = Array.from({ length: 250 }, (_, index) => `plugin.p.${"x".repeat(210)}${index}`);
+    writeFileSync(
+      join(dir, "users", owner, "settings.json"),
+      JSON.stringify({
+        schemaVersion: 2,
+        revision: 3,
+        settings: { ...DEFAULT_USER_SETTINGS, actionBar: { browsing, selection: [] } },
+      }),
+    );
+    expect(unwrap(await repository.get(owner)).value.actionBar.browsing).toEqual(browsing);
+  });
+
   it("reads a version 1 file with the default action bar order and keeps its settings", async () => {
     mkdirSync(join(dir, "users", owner), { recursive: true });
     const file = join(dir, "users", owner, "settings.json");

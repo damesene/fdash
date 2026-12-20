@@ -5,7 +5,7 @@ import {
   type UserSettingsPatch,
   type UserSettingsRepository,
 } from "@fdash/application";
-import { ActionBarOrderSchema, VfsPathSchema } from "@fdash/contracts";
+import { VfsPathSchema } from "@fdash/contracts";
 import { type DomainError, err, ok, type Result, type UserId } from "@fdash/domain";
 import { z } from "zod";
 import { fromPathDto, toPathDto } from "../wire/path-dto.ts";
@@ -14,8 +14,13 @@ import { defineVersionedFormat } from "./versioned-format.ts";
 
 /**
  * The stored shape of `users/<userId>/settings.json` (ADR-0018, ADR-0019). It belongs to this
- * adapter, not to the HTTP contract, so either can change without the other.
+ * adapter, not to the HTTP contract, so either can change without the other: the action bar lists
+ * are plain lists of ids here, without the request limits of `ActionBarOrderSchema`, so tightening
+ * the contract never makes a stored file unreadable. (`VfsPathSchema` is the structured path form
+ * ADR-0004 fixes for the wire and storage alike.)
  */
+const StoredActionBarSchema = z.object({ browsing: z.array(z.string()), selection: z.array(z.string()) });
+
 const StoredSettingsSchema = z.object({
   revision: z.int().positive(),
   settings: z.object({
@@ -29,7 +34,7 @@ const StoredSettingsSchema = z.object({
     defaultSort: z.object({ key: z.enum(["name", "ext", "size", "mtime"]), dir: z.enum(["asc", "desc"]) }),
     showHidden: z.boolean(),
     homeFolder: VfsPathSchema.optional(),
-    actionBar: ActionBarOrderSchema,
+    actionBar: StoredActionBarSchema,
   }),
 });
 
