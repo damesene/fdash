@@ -1,0 +1,112 @@
+import { fromPathDto, fromSegmentDto, pathsFromDto, planToDto } from "@fdash/adapters-node";
+import type { PlanRequest } from "@fdash/application";
+import { routes } from "@fdash/contracts";
+import { type DomainError, type JobId, type JobStatus, ok, type PlanId, type Result } from "@fdash/domain";
+import type { FastifyInstance } from "fastify";
+import { toJobDto } from "../mappers.ts";
+import { type HttpContext, registerRoute } from "../register-route.ts";
+
+/**
+ * Plans and jobs (brief 9): plans are built and kept on the server and submitted by id; the client
+ * can only leave operations out. Drafts (copy and cut clipboards) arrive in M4.
+ */
+export function registerJobRoutes(app: FastifyInstance, context: HttpContext): void {
+  const { useCases } = context.core;
+
+  const prepare = async (
+    identity: Parameters<typeof useCases.preparePlan.execute>[0],
+    request: Result<PlanRequest, DomainError>,
+  ) => {
+    if (!request.ok) return request;
+    const stored = await useCases.preparePlan.execute(identity, request.value);
+    return stored.ok ? ok(planToDto(stored.value.plan, stored.value.expiresAt)) : stored;
+  };
+
+  registerRoute(app, context, routes.transferPlan, async ({ identity, body }) => {
+    const sources = pathsFromDto(body.sources);
+    if (!sources.ok) return sources;
+    const targetDir = fromPathDto(body.targetDir);
+    if (!targetDir.ok) return targetDir;
+    return prepare(
+      identity,
+      ok({
+        kind: body.kind,
+        sources: sources.value,
+        targetDir: targetDir.value,
+        conflictPolicy: body.conflictPolicy,
+      }),
+    );
+  });
+
+  registerRoute(app, context, routes.mkdirPlan, async ({ identity, body }) => {
+    const parent = fromPathDto(body.parent);
+    if (!parent.ok) return parent;
+    const name = fromSegmentDto(body.name);
+    if (!name.ok) return name;
+    return prepare(identity, ok({ kind: "mkdir", parent: parent.value, name: name.value }));
+  });
+
+  registerRoute(app, context, routes.renamePlan, async ({ identity, body }) => {
+    const path = fromPathDto(body.path);
+    if (!path.ok) return path;
+    const newName = fromSegmentDto(body.newName);
+    if (!newName.ok) return newName;
+    return prepare(identity, ok({ kind: "rename", path: path.value, newName: newName.value }));
+  });
+
+  registerRoute(app, context, routes.deletePlan, async ({ identity, body }) => {
+    const targets = pathsFromDto(body.paths);
+    if (!targets.ok) return targets;
+    return prepare(identity, ok({ kind: "delete", paths: targets.value }));
+  });
+
+  registerRoute(app, context, routes.getPlan, async ({ identity, params }) => {
+    const stored = await useCases.getPlan.execute(identity, params.id as PlanId);
+    return stored.ok ? ok(planToDto(stored.value.plan, stored.value.expiresAt)) : stored;
+  });
+
+  registerRoute(app, context, routes.discardPlan, async ({ identity, params }) => {
+    const discarded = await useCases.discardPlan.execute(identity, params.id as PlanId);
+    return discarded.ok ? ok(null) : discarded;
+  });
+
+  registerRoute(app, context, routes.submitJob, async ({ identity, body }) => {
+    const job = await useCases.submitPlan.execute(
+      identity,
+      body.planId as PlanId,
+      body.excludedOperations ?? [],
+    );
+    return job.ok ? ok(toJobDto(job.value)) : job;
+  });
+
+  registerRoute(app, context, routes.listJobs, async ({ identity, query }) => {
+    const statuses = query.status === undefined ? undefined : (query.status.split(",") as JobStatus[]);
+    const jobs = await useCases.listJobs.execute(identity, statuses);
+    return jobs.ok ? ok({ jobs: jobs.value.map(toJobDto) }) : jobs;
+  });
+
+  registerRoute(app, context, routes.getJob, async ({ identity, params }) => {
+    const job = await useCases.getJob.execute(identity, params.id as JobId);
+    return job.ok ? ok(toJobDto(job.value)) : job;
+  });
+
+  registerRoute(app, context, routes.cancelJob, async ({ identity, params }) => {
+    const job = await useCases.cancelJob.execute(identity, params.id as JobId);
+    return job.ok ? ok(toJobDto(job.value)) : job;
+  });
+
+  registerRoute(app, context, routes.answerJob, async ({ identity, params, body }) => {
+    const job = await useCases.answerJob.execute(identity, params.id as JobId, body);
+    return job.ok ? ok(toJobDto(job.value)) : job;
+  });
+
+  registerRoute(app, context, routes.resumeJob, async ({ identity, params }) => {
+    const job = await useCases.resumeJob.execute(identity, params.id as JobId);
+    return job.ok ? ok(toJobDto(job.value)) : job;
+  });
+
+  registerRoute(app, context, routes.discardJob, async ({ identity, params }) => {
+    const discarded = await useCases.discardJob.execute(identity, params.id as JobId);
+    return discarded.ok ? ok(null) : discarded;
+  });
+}

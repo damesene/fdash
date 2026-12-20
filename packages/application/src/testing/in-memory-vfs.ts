@@ -14,13 +14,14 @@ import {
   VfsPath,
 } from "@fdash/domain";
 import type { Clock } from "../ports/clock.ts";
-import type {
-  ByteRange,
-  ByteSource,
-  Confinement,
-  ListOptions,
-  VfsProvider,
-  WriteOptions,
+import {
+  type ByteRange,
+  type ByteSource,
+  ByteSourceError,
+  type Confinement,
+  type ListOptions,
+  type VfsProvider,
+  type WriteOptions,
 } from "../ports/vfs-provider.ts";
 import { decodeUtf8, encodeUtf8 } from "./utf8.ts";
 
@@ -220,12 +221,18 @@ export class InMemoryVfs implements VfsProvider {
     }
     const parts: Uint8Array[] = [];
     let size = 0;
-    for await (const chunk of data) {
-      if (options.signal?.aborted === true) {
-        return err(domainError("CANCELLED", "Write cancelled"));
+    try {
+      for await (const chunk of data) {
+        if (options.signal?.aborted === true) {
+          return err(domainError("CANCELLED", "Write cancelled"));
+        }
+        parts.push(chunk);
+        size += chunk.byteLength;
       }
-      parts.push(chunk);
-      size += chunk.byteLength;
+    } catch (error) {
+      // The port's contract: a failing source is an error value, nothing is written.
+      if (error instanceof ByteSourceError) return err(error.error);
+      throw error;
     }
     if (this.#capacity !== undefined) {
       const freed = existing?.kind === "file" ? existing.content.byteLength : 0;

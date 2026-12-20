@@ -93,6 +93,7 @@ const core = createCore({
     maxConcurrentPerRoot: config.jobs.maxConcurrentPerRoot,
     fastLaneSlots: config.jobs.fastLaneSlots,
     maxWriteFileBytes: config.plans.maxWriteFileKilobytes * 1024,
+    maxUploadBytes: config.uploads.maxFileMegabytes * 1024 * 1024,
   },
 });
 await core.coordinator.start();

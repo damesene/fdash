@@ -1,0 +1,116 @@
+import { domainError, err, OWNER_IDENTITY, ok, parseEntryName, unwrap, VfsPath } from "@fdash/domain";
+import { describe, expect, it } from "vitest";
+import { RootResolver } from "../mounts/root-resolver.ts";
+import type { AccessPolicy } from "../ports/access-policy.ts";
+import type { ByteSource } from "../ports/vfs-provider.ts";
+import { FakeClock } from "../testing/fake-clock.ts";
+import { FixedAccessPolicy } from "../testing/fixed-access-policy.ts";
+import { InMemoryRootRegistry } from "../testing/in-memory-root-registry.ts";
+import { InMemoryUserSettingsRepository } from "../testing/in-memory-settings-repositories.ts";
+import { InMemoryVfs } from "../testing/in-memory-vfs.ts";
+import { jobTestDeps } from "../testing/job-test-deps.ts";
+import { decodeUtf8, encodeUtf8 } from "../testing/utf8.ts";
+import { createUseCases } from "./use-cases.ts";
+
+const p = (text: string) => unwrap(VfsPath.parseText(text));
+const name = (text: string) => unwrap(parseEntryName(text));
+
+async function* bytes(...parts: string[]): ByteSource {
+  for (const part of parts) yield encodeUtf8(part);
+}
+
+function setup(access: AccessPolicy = new FixedAccessPolicy("allow")) {
+  const clock = new FakeClock();
+  const media = new InMemoryVfs({ rootId: "media" as never, clock })
+    .seedFile("/up/a.txt", "old")
+    .seedDir("/up/dir");
+  const roots = new InMemoryRootRegistry([media]);
+  const deps = {
+    ...jobTestDeps(clock),
+    roots,
+    resolver: new RootResolver({ registry: roots, clock, idleGraceMs: 1000 }),
+    access,
+    settings: new InMemoryUserSettingsRepository(),
+    limits: { maxWriteFileBytes: 1024, maxUploadBytes: 10 },
+  };
+  return { media, upload: createUseCases(deps).uploadFile };
+}
+
+async function text(vfs: InMemoryVfs, path: string): Promise<string> {
+  const source = unwrap(await vfs.read(p(path)));
+  const chunks: Uint8Array[] = [];
+  for await (const chunk of source) chunks.push(chunk);
+  return decodeUtf8(new Uint8Array(chunks.flatMap((chunk) => [...chunk])));
+}
+
+const names = async (vfs: InMemoryVfs) =>
+  unwrap(await vfs.list(p("media:/up")))
+    .entries.map((entry) => entry.name)
+    .sort();
+
+describe("UploadFile", () => {
+  it("writes a new file and answers its entry", async () => {
+    const { media, upload } = setup();
+    const entry = unwrap(
+      await upload.execute(OWNER_IDENTITY, {
+        dir: p("media:/up"),
+        name: name("b.txt"),
+        data: bytes("he", "llo"),
+        conflict: "fail",
+      }),
+    );
+    expect(entry).toMatchObject({ name: "b.txt", size: 5 });
+    expect(await text(media, "media:/up/b.txt")).toBe("hello");
+  });
+
+  it("handles an existing name as asked: fail, rename or overwrite, never a folder", async () => {
+    const { media, upload } = setup();
+    const run = (conflict: "fail" | "overwrite" | "rename", target = "a.txt") =>
+      upload.execute(OWNER_IDENTITY, {
+        dir: p("media:/up"),
+        name: name(target),
+        data: bytes("new"),
+        conflict,
+      });
+    const failed = await run("fail");
+    expect(!failed.ok && failed.error.code).toBe("ALREADY_EXISTS");
+    expect(unwrap(await run("rename")).name).toBe("a (2).txt");
+    unwrap(await run("overwrite"));
+    expect(await text(media, "media:/up/a.txt")).toBe("new");
+    const folder = await run("overwrite", "dir");
+    expect(!folder.ok && folder.error.code).toBe("ALREADY_EXISTS");
+  });
+
+  it("refuses a file over the limit and leaves nothing behind", async () => {
+    const { media, upload } = setup();
+    const result = await upload.execute(OWNER_IDENTITY, {
+      dir: p("media:/up"),
+      name: name("big.bin"),
+      data: bytes("123456", "789012"),
+      conflict: "fail",
+    });
+    expect(!result.ok && result.error).toMatchObject({
+      code: "VALIDATION_ERROR",
+      details: { reason: "tooLarge" },
+    });
+    expect(await names(media)).toEqual(["a.txt", "dir"]);
+  });
+
+  it("checks write access for the final name, also a renamed one", async () => {
+    const access: AccessPolicy = {
+      check: async (_identity, action, resource) =>
+        action === "write" && resource.kind === "path" && resource.path.toString().endsWith("(2).txt")
+          ? err(domainError("PERMISSION_DENIED", "No"))
+          : ok(undefined),
+    };
+    const { media, upload } = setup(access);
+    const result = await upload.execute(OWNER_IDENTITY, {
+      dir: p("media:/up"),
+      name: name("a.txt"),
+      data: bytes("x"),
+      conflict: "rename",
+    });
+    expect(!result.ok && result.error.code).toBe("PERMISSION_DENIED");
+    expect(await names(media)).toEqual(["a.txt", "dir"]);
+  });
+});

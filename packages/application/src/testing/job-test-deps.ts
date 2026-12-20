@@ -15,6 +15,6 @@ export function jobTestDeps(clock: Clock) {
     jobs: new InMemoryJobRepository(),
     scheduler: new FakeJobScheduler(),
     ids: new SequentialIdGenerator("plan"),
-    limits: { maxWriteFileBytes: 1024 * 1024 },
+    limits: { maxWriteFileBytes: 1024 * 1024, maxUploadBytes: 1024 * 1024 },
   };
 }

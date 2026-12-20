@@ -1,5 +1,6 @@
-import { toPathDto } from "@fdash/adapters-node";
-import type { DirectoryListingDto, EntryDto, RootDto, UserDto } from "@fdash/contracts";
+import { errorToDto, planToDto, progressToDto, questionToDto, toPathDto } from "@fdash/adapters-node";
+import type { JobView } from "@fdash/application";
+import type { DirectoryListingDto, EntryDto, JobDto, RootDto, UserDto } from "@fdash/contracts";
 import {
   type DirectoryListing,
   displayName,
@@ -40,5 +41,37 @@ export function toListingDto(path: VfsPath, listing: DirectoryListing): Director
     entries: listing.entries.map(toEntryDto),
     complete: listing.complete,
     ...(listing.cursor === undefined ? {} : { cursor: listing.cursor }),
+  };
+}
+
+/** A job as clients see it, with live progress and its pending question (HTTP and WebSocket). */
+export function toJobDto(view: JobView): JobDto {
+  const { job, question } = view;
+  return {
+    id: job.id,
+    kind: job.kind,
+    status: job.status,
+    label: job.label,
+    ...(job.plan === undefined ? {} : { plan: planToDto(job.plan) }),
+    ...(job.draft === undefined
+      ? {}
+      : { draft: { mode: job.draft.mode, sources: job.draft.sources.map(toPathDto) } }),
+    progress: progressToDto(job.progress),
+    ...(job.result === undefined
+      ? {}
+      : {
+          result: {
+            ...(job.result.planId === undefined ? {} : { planId: job.result.planId }),
+            ...(job.result.itemsSkipped === undefined ? {} : { itemsSkipped: job.result.itemsSkipped }),
+            ...(job.result.warnings === undefined ? {} : { warnings: [...job.result.warnings] }),
+          },
+        }),
+    ...(job.error === undefined ? {} : { error: errorToDto(job.error) }),
+    ...(question === undefined ? {} : { question: questionToDto(question) }),
+    createdAt: job.createdAt,
+    ...(job.startedAt === undefined ? {} : { startedAt: job.startedAt }),
+    ...(job.finishedAt === undefined ? {} : { finishedAt: job.finishedAt }),
+    attempt: job.attempt,
+    ...(job.notResumable === undefined ? {} : { notResumable: { reason: job.notResumable.reason } }),
   };
 }

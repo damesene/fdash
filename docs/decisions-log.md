@@ -131,3 +131,5 @@ Significant decisions get an ADR in `adr/` instead.
 - 2026-12-20: M3: a worker's command line carries `--fdash-job=<jobId>`; an orphan is killed only when both the worker entry and the marker of an interrupted job match (`/proc/<pid>/cmdline`, Linux only).
 - 2026-12-20: M3: the pool accepts an announced partial file only when it is named for the job and lies in a root the plan writes to; `partialFile` and `outputDone` are protocol errors until plugin operations exist (M5). Any valid message counts as a sign of life for the heartbeat timeout.
 - 2026-12-20: M3: after a restart, partial files of interrupted jobs are searched next to each target and below copied or moved folders, at most 100 000 entries per job.
+- 2026-12-20: M3: uploads are an `UploadFile` use case run by the server (brief 7.1), written to `.fdash-upload-<id>` in the folder and renamed into place when complete; over `uploads.maxFileMegabytes` is `VALIDATION_ERROR` with reason `tooLarge` (400); the upload route has its own Fastify scope whose body parser passes the raw stream.
+- 2026-12-20: M3: the draft routes (`/jobs/drafts*`) stay unregistered until M4.

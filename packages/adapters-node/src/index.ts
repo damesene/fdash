@@ -42,4 +42,4 @@ export {
   stepToDto,
 } from "./wire/job-event-dto.ts";
 export { fromPathDto, fromSegmentDto, toPathDto, toSegmentDto } from "./wire/path-dto.ts";
-export { operationFromDto, operationToDto, planFromDto, planToDto } from "./wire/plan-dto.ts";
+export { operationFromDto, operationToDto, pathsFromDto, planFromDto, planToDto } from "./wire/plan-dto.ts";

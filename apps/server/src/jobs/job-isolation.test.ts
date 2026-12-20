@@ -71,7 +71,13 @@ describe("jobs in real worker processes", () => {
         verifyCrossDeviceMoveWithChecksum: false,
       }),
       events: new InProcessEventBus(logger),
-      limits: { maxConcurrent: 4, maxConcurrentPerRoot: 2, fastLaneSlots: 2, maxWriteFileBytes: 1 << 20 },
+      limits: {
+        maxConcurrent: 4,
+        maxConcurrentPerRoot: 2,
+        fastLaneSlots: 2,
+        maxWriteFileBytes: 1 << 20,
+        maxUploadBytes: 1 << 20,
+      },
     });
     await core.coordinator.start();
   });

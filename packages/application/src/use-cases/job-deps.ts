@@ -17,7 +17,11 @@ export interface JobDeps {
   readonly scheduler: JobScheduler;
   readonly ids: IdGenerator;
   readonly clock: Clock;
-  readonly limits: { readonly maxWriteFileBytes: number };
+  readonly limits: {
+    readonly maxWriteFileBytes: number;
+    /** Largest file an upload may write (`uploads.maxFileMegabytes`). */
+    readonly maxUploadBytes: number;
+  };
 }
 
 /** A job as clients see it: the stored record with live progress and the pending question. */

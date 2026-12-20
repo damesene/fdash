@@ -18,6 +18,12 @@ export function jobTestDeps(clock: Clock) {
     plans: new InMemoryPlanStore(clock),
     pool: new FakeWorkerPool(),
     events: new RecordingEventPublisher(),
-    limits: { maxConcurrent: 4, maxConcurrentPerRoot: 2, fastLaneSlots: 2, maxWriteFileBytes: 1024 * 1024 },
+    limits: {
+      maxConcurrent: 4,
+      maxConcurrentPerRoot: 2,
+      fastLaneSlots: 2,
+      maxWriteFileBytes: 1024 * 1024,
+      maxUploadBytes: 1024 * 1024,
+    },
   };
 }

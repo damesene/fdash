@@ -18,7 +18,9 @@ import { sendError } from "./register-route.ts";
 import { checkMutatingRequest } from "./request-guard.ts";
 import { registerCoreRoutes } from "./routes/core-routes.ts";
 import { registerFileRoutes } from "./routes/file-routes.ts";
+import { registerJobRoutes } from "./routes/job-routes.ts";
 import { registerSettingsRoutes } from "./routes/settings-routes.ts";
+import { registerUploadRoute } from "./routes/upload-route.ts";
 
 export interface HttpServerOptions {
   /** Used for the Origin check; `null` falls back to the request's Host header. */
@@ -102,6 +104,8 @@ export async function createHttpServer(core: Core, options: HttpServerOptions): 
   registerCoreRoutes(app, context, options.version);
   registerFileRoutes(app, context);
   registerSettingsRoutes(app, context);
+  registerJobRoutes(app, context);
+  registerUploadRoute(app, context);
 
   const staticDir = options.staticDir;
   if (staticDir !== undefined && existsSync(join(staticDir, "index.html"))) {

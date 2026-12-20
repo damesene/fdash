@@ -1,0 +1,68 @@
+import type { Readable } from "node:stream";
+import { API_PREFIX, IDEMPOTENCY_KEY_HEADER, IDEMPOTENCY_KEY_PATTERN, routes } from "@fdash/contracts";
+import { type DomainError, decodeSegment, domainError, type Entry, type Result } from "@fdash/domain";
+import type { FastifyInstance } from "fastify";
+import { toEntryDto } from "../mappers.ts";
+import { type HttpContext, prepareRequest, sendError } from "../register-route.ts";
+import { pathFromQuery } from "./file-routes.ts";
+
+/**
+ * `PUT /fs/upload` (F-19): the body is the file's raw bytes, streamed into the root and never
+ * buffered or parsed as JSON. The route lives in its own Fastify scope, whose body parser hands
+ * the request stream through. An idempotency key makes a repeated upload return the first result
+ * without writing again (ADR-0017).
+ */
+export function registerUploadRoute(app: FastifyInstance, context: HttpContext): void {
+  const { useCases } = context.core;
+  void app.register(async (scope) => {
+    scope.removeAllContentTypeParsers();
+    scope.addContentTypeParser("*", (_request, payload, done) => done(null, payload));
+    scope.route({
+      method: routes.upload.method,
+      url: `${API_PREFIX}${routes.upload.path}`,
+      handler: async (request, reply) => {
+        const prepared = await prepareRequest(request, context, routes.upload);
+        if (!prepared.ok) return sendError(reply, prepared.error, context);
+        const { identity, query } = prepared.value;
+        const dir = pathFromQuery(query.dir);
+        if (!dir.ok) return sendError(reply, dir.error, context);
+        const name = decodeSegment(query.name);
+        if (!name.ok) return sendError(reply, name.error, context);
+        const body = request.body as Readable | undefined;
+        const abort = new AbortController();
+        // A client that goes away mid-upload stops the write; its temporary file is removed.
+        request.raw.once("close", () => {
+          if (!request.raw.complete) abort.abort();
+        });
+        const upload = async (): Promise<Result<Entry, DomainError>> =>
+          useCases.uploadFile.execute(identity, {
+            dir: dir.value,
+            name: name.value,
+            data: body ?? emptySource(),
+            conflict: query.conflict ?? "fail",
+            signal: abort.signal,
+          });
+        const key = request.headers[IDEMPOTENCY_KEY_HEADER];
+        let result: Result<Entry, DomainError>;
+        if (key === undefined) {
+          result = await upload();
+        } else if (typeof key !== "string" || !IDEMPOTENCY_KEY_PATTERN.test(key)) {
+          return sendError(reply, domainError("VALIDATION_ERROR", "Invalid idempotency key"), context);
+        } else {
+          const scopeKey = `${identity.id} ${routes.upload.method} ${routes.upload.path}`;
+          const outcome = await context.idempotency.run(scopeKey, key, JSON.stringify(query), upload);
+          result = (outcome.ok ? outcome.value : outcome) as Result<Entry, DomainError>;
+          // A replayed answer leaves the repeated body unread; drain it so the connection is reusable.
+          body?.resume();
+        }
+        if (!result.ok) return sendError(reply, result.error, context);
+        return reply.code(200).send(routes.upload.response.parse(toEntryDto(result.value)));
+      },
+    });
+  });
+}
+
+/** The body of an upload without content: an empty file. */
+async function* emptySource(): AsyncGenerator<Uint8Array> {
+  yield new Uint8Array(0);
+}

@@ -22,6 +22,7 @@ interface CoreLimits {
   readonly maxConcurrentPerRoot: number;
   readonly fastLaneSlots: number;
   readonly maxWriteFileBytes: number;
+  readonly maxUploadBytes: number;
 }
 
 /**
@@ -61,7 +62,7 @@ export interface Core {
  * `core.coordinator.start()`.
  */
 export function createCore(deps: CoreDependencies): Core {
-  const { maxWriteFileBytes, ...jobLimits } = deps.limits;
+  const { maxWriteFileBytes, maxUploadBytes, ...jobLimits } = deps.limits;
   const coordinator = new JobCoordinator({
     jobs: deps.jobs,
     pool: deps.pool,
@@ -88,7 +89,7 @@ export function createCore(deps: CoreDependencies): Core {
       scheduler: coordinator,
       ids: deps.ids,
       clock: deps.clock,
-      limits: { maxWriteFileBytes },
+      limits: { maxWriteFileBytes, maxUploadBytes },
     }),
   };
 }

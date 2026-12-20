@@ -67,6 +67,17 @@ const PROBES: Record<keyof UseCases, Probe> = {
     ),
   resumeJob: async (useCases) =>
     denied(await useCases.resumeJob.execute(OWNER_IDENTITY, INTERRUPTED_JOB as JobId)),
+  uploadFile: async (useCases) =>
+    denied(
+      await useCases.uploadFile.execute(OWNER_IDENTITY, {
+        dir: VfsPath.fromSegments("media" as never, []),
+        name: "u.txt" as never,
+        data: (async function* () {
+          yield new Uint8Array([1]);
+        })(),
+        conflict: "fail",
+      }),
+    ),
   discardJob: async (useCases) =>
     denied(await useCases.discardJob.execute(OWNER_IDENTITY, FINISHED_JOB as JobId)),
 };

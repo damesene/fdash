@@ -15,6 +15,7 @@ import { ReadContent } from "./read-content.ts";
 import { StatEntry } from "./stat-entry.ts";
 import { SubmitPlan } from "./submit-plan.ts";
 import { UpdateSettings } from "./update-settings.ts";
+import { UploadFile } from "./upload-file.ts";
 
 export interface UseCaseDeps extends JobDeps {
   readonly roots: RootRegistry;
@@ -48,6 +49,7 @@ export function createUseCases(deps: UseCaseDeps) {
     answerJob: new AnswerJob(deps),
     resumeJob: new ResumeJob(deps),
     discardJob: new DiscardJob(deps),
+    uploadFile: new UploadFile(deps),
   } as const;
 }
 
