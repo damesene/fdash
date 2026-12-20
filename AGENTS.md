@@ -163,7 +163,10 @@ Additional rules:
 - TypeScript `strict` plus `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`,
   `erasableSyntaxOnly` and `verbatimModuleSyntax`. No `any`. No non-null assertions outside tests.
 - Relative imports use the `.ts` extension (rewritten on emit).
-- Named exports only. One concept per file. A file over about 300 lines is a signal to split.
+- Named exports only. One concept per file. Production `.ts`/`.tsx` files and e2e page objects
+  stay within 300 lines (blank lines and comments not counted); split a longer file by meaning,
+  never mechanically. Enforced by ESLint `max-lines`; tests, test support, in-memory fakes and the
+  i18n dictionaries are exempt, each exemption with its reason in `eslint.config.mjs`.
 - Expected failures are `Result` values; exceptions only for bugs.
 - zod only at boundaries: transport, IPC, plugin RPC, configuration, reading stored JSON.
 - Port interfaces live in `packages/application/src/ports/`. Implementations are named after their
@@ -199,6 +202,21 @@ Additional rules:
   a new primitive.
 - Enforced by `tooling/architecture/src/styling.test.ts` and ESLint (raw `<button>`, `<dialog>`,
   `input type=button` and `role="menu"` are banned in apps/web).
+
+## Layout and input
+
+- One place decides the layout: `AppShell` renders the composition that `LAYOUTS`
+  (`apps/web/src/ui/layouts/layouts.ts`) maps the layout to. Each layout is a complete composition
+  in its own folder under `ui/layouts/` with its own header, panels and bottom bar; a new layout is
+  a new composition plus one entry in `LAYOUTS`.
+- No other component branches on the layout or on the input type to render differently: no
+  `layout` props, no comparisons with `"single"`/`"dual"` or `"coarse"`/`"fine"`. Layout-dependent
+  behaviour is decided in web-core (commands get the layout in their context); input changes
+  styles through `fine:`/`coarse:` tokens, and where it changes the element or a number the choice
+  sits in one ui-kit primitive (`Modal`, `Menu`, `FileList`).
+- What headers and bars offer is data from web-core (`headerItems`, `functionKeyItems`,
+  `actionBarItems`); components draw it and run commands by id.
+- Enforced by `tooling/architecture/src/layout-selection.test.ts` (allow-lists with reasons).
 
 ## Testing
 

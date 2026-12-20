@@ -23,3 +23,6 @@ Every milestone review (`<milestone>-review.md`) goes through all items and is r
 13. Process tests (isolation suite, transport) pass 10 times in a row.
 14. The Rust option stays open (ADR-0021): wire formats language-neutral, e2e tests black-box, stored
     formats portable, process boundaries as seams, paths structured.
+15. What would a redesign, a new layout or a rule change have to touch? Scattering of one concept
+    across files is a finding.
+16. No component branches on layout or input type to render differently.

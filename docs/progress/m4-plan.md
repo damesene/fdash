@@ -33,6 +33,7 @@ Status: in progress.
 | 10  | Styling per brief: Tailwind and Radix primitives in ui-kit, styles in components, tokens as CSS variables: `theme.css` tokens and density, primitives with tests, architecture tests; apps/web and every ui-kit component migrated, `styles.css` deleted, preflight on, the primitives lint rule on                                          | done    |
 | 11  | Phone UI after MiXplorer (owner): icon-tap selection (brief 11.7 item 5), compact density by default and comfortable as a device setting, two-line rows with type icons and folder item counts, icon action bar with a selection mode and Properties, home icon and ⋮ in the breadcrumb row, spinner pull to refresh, multi-select e2e specs | done    |
 | 12  | Unix-like path text form (owner decision 2026-12-20): `/`, `/media`, `/media/Deep`, `/media/a.zip//acme-zip.zip:/dir`; domain, contracts, path bar (home icon in both layouts, `/` on the roots overview), SQLite migration of step paths, docs and tests                                                                                    | done    |
+| 13  | Maintainability: one layout selection point (`LAYOUTS`, a complete composition per layout with its own header and bar, header and function-key items from web-core), file-size limit (ESLint `max-lines` 300), dedupe; enforced by architecture tests and lint                                                                               | done    |
 
 ## Decisions taken for M4
 
