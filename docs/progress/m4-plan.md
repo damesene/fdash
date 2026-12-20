@@ -35,6 +35,7 @@ Status: in progress.
 | 12  | Unix-like path text form (owner decision 2026-12-20): `/`, `/media`, `/media/Deep`, `/media/a.zip//acme-zip.zip:/dir`; domain, contracts, path bar (home icon in both layouts, `/` on the roots overview), SQLite migration of step paths, docs and tests                                                                                             | done    |
 | 13  | Maintainability: one layout selection point (`LAYOUTS`, a complete composition per layout with its own header and bar, header and function-key items from web-core), file-size limit (ESLint `max-lines` 300), dedupe; enforced by architecture tests and lint                                                                                        | done    |
 | 14  | TC-style rows, semantic surface tokens, header icon (owner, 2026-12-20): no active-panel frame; selection as text colour; outline cursor (accent in the active panel, dashed muted in the other); accent-tinted active path row; shaded areas from semantic tokens over a primitive palette, contrast and palette-use tests; app icon in both headers | done    |
+| 15  | URL routing and browser back (owner decision 2026-12-20, brief 11.12): the address `/files/...` names the active tab's folder; reload and shared links open it; Back and Forward walk one timeline of folder changes across tabs (tab history mirrors it); system back ends selection and closes dialogs first                                        | done    |
 
 ## Decisions taken for M4
 

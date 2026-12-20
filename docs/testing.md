@@ -64,6 +64,7 @@ runs do not write thousands of files each time; delete the folder to rebuild the
 | Page object                          | File                                | Covers                                                                                                             |
 | ------------------------------------ | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | `FdashApp`                           | `e2e/pages/fdash-app.ts`            | Opening and reloading the app, keys, notices, function keys, downloads, upload, history back, the others           |
+| `BrowserHistory`                     | `e2e/pages/browser-history.ts`      | The address, Back and Forward, loading an address directly (a shared link) and reloading                           |
 | `CoreTraffic`                        | `e2e/pages/core-traffic.ts`         | Traffic with the core routed through a test: failed or counted requests, a newer server build                      |
 | `LiveEvents`                         | `e2e/pages/core-traffic.ts`         | The live event WebSocket routed through a test: hold events, drop and restore the connection                       |
 | `HeldRequests`                       | `e2e/pages/core-traffic.ts`         | Core requests held without an answer (a stuck proxy or mount) until released                                       |

@@ -915,6 +915,15 @@ These behaviours are acceptance criteria for M4. All thresholds are constants in
 - In "After jobs finish" mode, waiting jobs in the jobs panel show "Waiting for application restart", and the panel offers "Cancel scheduled restart".
 - During a restart a short full-screen overlay "Restarting…" is shown; the client reconnects and reloads by itself.
 
+### 11.12 Addresses and browser history (owner decision 2026-12-20)
+
+- **Address = the active panel's active tab folder**, under the prefix `/files`: the text form of 5.1 with each `/`-separated piece URL-encoded once more (`/files/media/Deep/level%201`, a name `50% off #1?` in `/work` is `/files/work/50%2525%20off%20%231%3F`); the roots overview is `/files/`. The text form already escapes `%`, `/` and `:` in names, so the round trip is lossless for every name, including bytes that are not UTF-8. The prefix keeps folder addresses apart from `/api`, `/assets`, `/icons`, `/share-target` and the app's files. The server answers every page load that is not the API or an asset with `index.html` (no-cache), and the service worker treats `/files/**` loads as app navigations (network first, offline shell).
+- **Reload and shared links**: the folder of the loaded address opens in the active panel; the other panel and other tabs start as they do without an address. The core parses the address's text (as for a typed path). A folder that no longer exists or is not readable leaves the roots overview with the usual message in the panel, and the address becomes `/files/`.
+- **Back and Forward** (browser buttons, mouse back and forward buttons, Android system back) walk one navigation timeline: every folder change of any tab is one entry; Back returns the tab of the newest change to the folder it came from and activates it, Forward redoes it. Switching tabs or panels adds no entry (only the address changes). A replay moves through the tab's own history (`history.back` and `forward`) when that holds the folder, so Alt+Left and Alt+Right stay consistent; Alt+Left and Alt+Right are folder changes like any other and get entries.
+- **A change whose tab was closed** (or that an earlier page load made, after a reload) is replayed in the active tab. A locked tab keeps its folder: the replayed folder opens in a new tab of its panel.
+- **Back closes first**: in the single layout, Back ends selection mode before it changes folders; in every layout, Back closes an open menu, sheet or dialog first. These are entries of the same timeline, removed again when they end another way, so no stray entry or double step remains.
+- Browser APIs (`history`, `location`, `popstate`) live only in `apps/web/src/infrastructure` behind the `NavigationHistory` port (`Platform.history`); the timeline (which entries exist, what Back and Forward do) is a pure model in `web-core/navigation`.
+
 ---
 
 ## 12. Security
