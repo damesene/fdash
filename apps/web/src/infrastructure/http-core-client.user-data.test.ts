@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { type FetchFunction, HttpCoreClient } from "./http-core-client.ts";
+import { HttpCoreClient } from "./http-core-client.ts";
+import type { FetchFunction } from "./route-caller.ts";
 
 /** Answers from a list in order and records every request. */
 function server(answers: { status: number; body?: unknown }[]) {
