@@ -6,6 +6,7 @@ export {
   type ActionBarProps,
   type ActionBarSelection,
 } from "./action-bar.tsx";
+export { AppIcon, type AppIconProps } from "./app-icon.tsx";
 export { Banner, type BannerProps } from "./banner.tsx";
 export {
   Button,

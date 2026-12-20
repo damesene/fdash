@@ -66,6 +66,7 @@
   --spacing-row-icon-hit: var(--fd-row-icon-hit);
   --spacing-bar: var(--fd-bar-height);
   --spacing-strip: var(--fd-strip-height);
+  --spacing-app-icon: var(--fd-app-icon-size);
 
   --text-name: var(--fd-name-size);
   --text-meta: var(--fd-meta-size);
@@ -179,6 +180,7 @@
     --fd-name-size: 14px;
     --fd-meta-size: 11px;
     --fd-icon-size: 16px;
+    --fd-app-icon-size: 18px;
     --fd-bar-height: auto;
     --fd-strip-height: auto;
     --fd-hit-area: 0px;
@@ -199,6 +201,7 @@
     --fd-name-size: 14px;
     --fd-meta-size: 11px;
     --fd-icon-size: 20px;
+    --fd-app-icon-size: 24px;
     --fd-bar-height: 48px;
     --fd-strip-height: 44px;
     --fd-hit-area: 44px;
