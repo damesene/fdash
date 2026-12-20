@@ -11,7 +11,7 @@ Status: in progress.
       `e2e/desktop-resize.spec.ts`.
 - [x] Owner requirement (added during M4): the app never scrolls or overflows as a whole, on desktop
       or phone, in either layout: `e2e/page-overflow.spec.ts` (docs/testing.md).
-- [ ] Owner requirement (added during M4, item 11): multi-select and its actions on a phone are
+- [x] Owner requirement (added during M4, item 11): multi-select and its actions on a phone are
       reliable: `e2e/mobile-multiselect.spec.ts` passes `--repeat-each=10` on the Android profile
       without a failure (icon-tap selection of folders and files, copy and paste, cut and paste,
       Copy to and Move to, delete, rename, a 5000-entry folder, opening during selection, drag to a
