@@ -7,7 +7,15 @@
   },
   "files": {
     "ignoreUnknown": true,
-    "includes": ["**", "!**/dist", "!**/coverage", "!pnpm-lock.yaml", "!docs/brief.md"]
+    "includes": [
+      "**",
+      "!**/dist",
+      "!**/coverage",
+      "!pnpm-lock.yaml",
+      "!docs/brief.md",
+      "!.test-tmp",
+      "!.preview-data"
+    ]
   },
   "formatter": {
     "enabled": true,
