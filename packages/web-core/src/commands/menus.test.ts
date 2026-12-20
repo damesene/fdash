@@ -21,16 +21,44 @@ describe("the More menu", () => {
   it("lists only enabled commands of the allow-list that are not on the bar", () => {
     const ids = menuCommandIds(
       "more",
-      state(["file.copyTo", "cursor.down", "tab.goto.1", "folder.create", "jobs.toggle", "job.cancel"]),
+      state(["file.copyTo", "cursor.down", "tab.goto.1", "folder.create", "entry.download", "job.cancel"]),
     );
     // folder.create is on the bar; cursor moves, tab jumps and job commands are never listed.
-    expect(ids).toEqual(["file.copyTo", "jobs.toggle"]);
+    expect(ids).toEqual(["file.copyTo", "entry.download"]);
   });
 
   it("keeps the allow-list's order and has no duplicates", () => {
     expect(new Set(MORE_MENU_COMMAND_IDS).size).toBe(MORE_MENU_COMMAND_IDS.length);
-    const ids = menuCommandIds("more", state(["jobs.toggle", "selection.clear", "file.moveTo"]));
-    expect(ids).toEqual(["file.moveTo", "selection.clear", "jobs.toggle"]);
+    const ids = menuCommandIds("more", state(["selection.info", "file.upload", "file.moveTo"]));
+    expect(ids).toEqual(["file.moveTo", "file.upload", "selection.info"]);
+  });
+
+  it("lists only actions on the entries or the folder, never navigation, tabs, path, bookmarks or jobs", () => {
+    const elsewhere = [
+      "navigate.parent",
+      "navigate.back",
+      "navigate.forward",
+      "view.refresh",
+      "view.toggleHidden",
+      "tab.new",
+      "tab.close",
+      "tab.duplicate",
+      "tab.toggleLock",
+      "tabSet.save",
+      "bookmark.add",
+      "bookmark.remove",
+      "path.edit",
+      "path.copy",
+      "jobs.toggle",
+      "selection.clear",
+    ];
+    expect(menuCommandIds("more", state([...elsewhere, "file.copyTo"]))).toEqual(["file.copyTo"]);
+    expect(
+      menuCommandIds(
+        "more",
+        state([...elsewhere, "file.copyTo"], { selectionMode: true, selectionCount: 1 }),
+      ),
+    ).toEqual(["file.copyTo"]);
   });
 
   it("moves the bar's selection commands out of More in selection mode", () => {

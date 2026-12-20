@@ -12,8 +12,11 @@ import {
 import { PATH_MENU_COMMAND_IDS, TAB_MENU_COMMAND_IDS } from "./tab-commands.ts";
 
 /**
- * Commands the action bar's "More" menu may list: user actions, not cursor moves, tab jumps or
- * commands that need a target (a job, a draft, a tab set).
+ * Commands the action bar's "More" menu may list (owner decision 2026-12-20): only what acts on the
+ * cursor's entry, the selection or the folder shown. Navigation (Back is the phone's button, up is
+ * a crumb), Refresh and hidden files (on the bar, pull to refresh), tabs and tab sets (the tab
+ * menu), bookmarks (the path row's star), the path (its ⋮ menu), jobs (their indicator) and
+ * "Clear selection" (Done) live elsewhere, so More does not repeat them.
  */
 export const MORE_MENU_COMMAND_IDS: readonly string[] = [
   "file.copyTo",
@@ -29,22 +32,6 @@ export const MORE_MENU_COMMAND_IDS: readonly string[] = [
   "selection.all",
   "selection.invert",
   "selection.info",
-  "selection.clear",
-  "view.toggleHidden",
-  "view.refresh",
-  "navigate.parent",
-  "navigate.back",
-  "navigate.forward",
-  "tab.new",
-  "tab.close",
-  "tab.duplicate",
-  "tab.toggleLock",
-  "tabSet.save",
-  "bookmark.add",
-  "bookmark.remove",
-  "path.edit",
-  "path.copy",
-  "jobs.toggle",
 ];
 
 /**
