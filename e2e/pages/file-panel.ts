@@ -75,6 +75,22 @@ export class FilePanel extends FileRows {
     await target.dispatchEvent("drop", { dataTransfer, ...point });
   }
 
+  /**
+   * Drops files and folders from the disk (absolute paths) onto `target` the way the browser's own
+   * drag does (CDP `Input.dispatchDragEvent`), so dropped folders are read as folder entries.
+   */
+  async dropFromDisk(target: Locator, paths: readonly string[]): Promise<void> {
+    const box = await target.boundingBox();
+    if (box === null) throw new Error("Nothing to drop on");
+    const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    const data = { items: [], files: [...paths], dragOperationsMask: 1 };
+    const session = await this.#page.context().newCDPSession(this.#page);
+    for (const type of ["dragEnter", "dragOver", "drop"] as const) {
+      await session.send("Input.dispatchDragEvent", { type, ...point, data });
+    }
+    await session.detach();
+  }
+
   /** Presses the mouse on the list's empty space under its rows and drags onto `target`. */
   async dragBlankSpaceTo(target: Locator): Promise<void> {
     const from = await this.list.boundingBox();

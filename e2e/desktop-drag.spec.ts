@@ -1,5 +1,5 @@
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { expect, test } from "./fixtures/test.ts";
 import { WORK_ROOT } from "./fixtures/work-root.ts";
 import { FdashApp } from "./pages/fdash-app.ts";
@@ -163,6 +163,24 @@ test("uploads files dropped from the computer on the list, a folder row and the 
 
   await app.left.dropFiles(app.left.parentRow, [{ name: "top.txt", content: "top" }]);
   await expect.poll(() => exists("top.txt")).toBe(true);
+});
+
+test("uploads a folder dropped from the computer with its subfolders, an empty one too", async ({ page }) => {
+  // A folder outside the roots, as on the user's computer.
+  const computer = resolve(".test-tmp/e2e-dropped");
+  rmSync(computer, { recursive: true, force: true });
+  mkdirSync(join(computer, "album", "2026"), { recursive: true });
+  mkdirSync(join(computer, "album", "empty"));
+  writeFileSync(join(computer, "album", "cover.jpg"), "cover");
+  writeFileSync(join(computer, "album", "2026", "a.jpg"), "a");
+  const app = new FdashApp(page);
+  await openWork(app);
+  await app.left.dropFromDisk(app.left.list, [join(computer, "album")]);
+  await expect.poll(() => exists("src/album/2026/a.jpg")).toBe(true);
+  await expect.poll(() => exists("src/album/cover.jpg")).toBe(true);
+  expect(read("src/album/2026/a.jpg")).toBe("a");
+  expect(exists("src/album/empty")).toBe(true);
+  await expect(app.left.row("album")).toBeVisible();
 });
 
 test("refuses files dropped on the roots overview, on a root row too", async ({ page }) => {
