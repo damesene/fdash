@@ -1,0 +1,2 @@
+/** In-memory fakes of web-core ports for tests (not part of the production entry). */
+export { MemoryNavigationHistory } from "./memory-navigation-history.ts";

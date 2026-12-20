@@ -1,7 +1,7 @@
 /**
  * Settings stored per device, not per user (brief 11.3, M4 plan): the layout and input overrides,
  * where a tab created from the phantom "New tab" page starts and how much room the touch UI takes. The browser keeps them through
- * the {@link DeviceSettingsStore} port; this module only defines the shape, the defaults and how a
+ * the `DeviceSettingsStore` port (`ports/`); this module only defines the shape, the defaults and how a
  * stored value is read back.
  */
 import type { MouseSelection } from "../listing/pointer-policy.ts";
@@ -47,16 +47,6 @@ export const DEVICE_SETTINGS_SCHEMA_VERSION = 3;
 /** The stored form of the settings (plain JSON). */
 export interface StoredDeviceSettings extends DeviceSettings {
   readonly schemaVersion: typeof DEVICE_SETTINGS_SCHEMA_VERSION;
-}
-
-/**
- * Per-device storage of the settings (browser storage in the web app). Synchronous, because the
- * layout must be known before the first render; an implementation that cannot read returns
- * `undefined` and the defaults apply.
- */
-export interface DeviceSettingsStore {
-  load(): unknown;
-  save(settings: StoredDeviceSettings): void;
 }
 
 export function encodeDeviceSettings(settings: DeviceSettings): StoredDeviceSettings {

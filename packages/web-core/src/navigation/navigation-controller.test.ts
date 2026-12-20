@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { MemoryNavigationHistory } from "../testing/memory-navigation-history.ts";
 import { workspaceReducer } from "../workspace/workspace.ts";
 import {
   activeTab,
@@ -10,7 +11,6 @@ import {
 } from "../workspace/workspace-state.ts";
 import { addressOf } from "./folder-address.ts";
 import { decodeHistoryEntry, encodeHistoryEntry } from "./history-entry.ts";
-import { MemoryNavigationHistory } from "./memory-navigation-history.ts";
 import { type AddressResolution, NavigationController } from "./navigation-controller.ts";
 
 const work = { rootId: "work", segments: [] };

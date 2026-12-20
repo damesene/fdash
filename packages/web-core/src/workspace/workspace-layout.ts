@@ -3,7 +3,7 @@
  * panels' tabs with folder, lock, cursor, sort and view options, each panel's active tab and the
  * active panel. Tab history, selections and tab ids are left out: history would make it large, a
  * selection is short-lived and ids are given again on load. The browser keeps it through the
- * {@link WorkspaceLayoutStore} port; this module defines the stored shape and reads it back.
+ * `WorkspaceLayoutStore` port (`ports/`); this module defines the stored shape and reads it back.
  */
 import { MAX_TABS_PER_PANEL, PathSegmentSchema, VfsPathSchema } from "@fdash/contracts";
 import {
@@ -52,16 +52,6 @@ export interface StoredWorkspaceLayout {
    * equal to them follows the defaults again, as before the reload (`applyTabDefaults`).
    */
   readonly tabDefaults: TabDefaults;
-}
-
-/**
- * Per-device storage of the workspace. Synchronous, so the first render shows the restored tabs;
- * an implementation that cannot read returns `undefined` and the workspace starts fresh. Saving
- * may be delayed (the browser adapter writes the latest value after a short pause).
- */
-export interface WorkspaceLayoutStore {
-  load(): unknown;
-  save(layout: StoredWorkspaceLayout): void;
 }
 
 /** What a stored workspace gives back. */
