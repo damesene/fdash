@@ -183,7 +183,7 @@ opens it (`tapRow`), a long-press selects or extends (`longPressRow`). The actio
 items from `web-core/commands/action-bar.ts`) is a row of icon buttons named by their commands; in
 selection mode it starts with Done and the selected count over the size (`selectionSummary`),
 which opens the selection menu. Properties (`selection.info`) shows `selectionInfo` in a sheet.
-The breadcrumb row has a home icon (the roots crumb) and a ⋮ path menu. Pull to refresh is a
+The breadcrumb row has a home icon (the roots crumb, in both layouts) and a ⋮ path menu. Pull to refresh is a
 spinner (`PullIndicator`) driven by `web-core/gestures/pull-progress.ts` and the listing query's
 fetching state (`usePullToRefresh`).
 
