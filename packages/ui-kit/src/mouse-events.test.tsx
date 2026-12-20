@@ -8,7 +8,7 @@ import { PathBar } from "./path-bar.tsx";
 import { TabStrip } from "./tab-strip.tsx";
 import { UiRoot } from "./ui-root.tsx";
 
-// The mouse in lists, tab strips and path rows (owner decision 2026-12-20).
+// The mouse in lists, tab strips and the path row (owner decision 2026-12-20).
 
 afterEach(cleanup);
 
@@ -110,7 +110,7 @@ describe("TabStrip with a mouse", () => {
 });
 
 describe("PathBar with a mouse", () => {
-  it("keeps the browser's menu away from the crumbs", () => {
+  it("keeps the browser's menu on the crumbs, so a selected path can be copied with it", () => {
     render(
       <PathBar
         label="Path"
@@ -124,6 +124,6 @@ describe("PathBar with a mouse", () => {
         onDone={() => undefined}
       />,
     );
-    expect(fireEvent.contextMenu(screen.getByRole("button", { name: "Edit path" }))).toBe(false);
+    expect(fireEvent.contextMenu(screen.getByRole("navigation", { name: "Path" }))).toBe(true);
   });
 });
