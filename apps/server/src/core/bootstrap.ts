@@ -7,6 +7,7 @@ import {
   type RootRegistry,
   RootResolver,
   type UseCases,
+  type UserSettingsRepository,
 } from "@fdash/application";
 
 /**
@@ -19,6 +20,7 @@ export interface CoreDependencies {
   readonly access: AccessPolicy;
   readonly logger: Logger;
   readonly clock: Clock;
+  readonly settings: UserSettingsRepository;
 }
 
 /** How long a mounted archive nobody uses stays open (brief 5.3). */
@@ -47,6 +49,7 @@ export function createCore(deps: CoreDependencies): Core {
         idleGraceMs: MOUNT_IDLE_GRACE_MS,
       }),
       access: deps.access,
+      settings: deps.settings,
     }),
   };
 }

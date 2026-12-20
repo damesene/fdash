@@ -1,6 +1,7 @@
-import { resolve } from "node:path";
+import { dirname, resolve } from "node:path";
 import {
   AllowAllAccessPolicy,
+  JsonUserSettingsRepository,
   LocalRootRegistry,
   loadConfig,
   PinoLogger,
@@ -16,7 +17,8 @@ import { createHttpServer } from "./transport/http/create-http-server.ts";
  */
 
 const env = process.env;
-const loaded = await loadConfig({ file: env.FDASH_CONFIG ?? "/config/fdash.yaml", env });
+const configFile = resolve(env.FDASH_CONFIG ?? "/config/fdash.yaml");
+const loaded = await loadConfig({ file: configFile, env });
 if (!loaded.ok) {
   console.error(loaded.error.message);
   process.exit(1);
@@ -24,12 +26,22 @@ if (!loaded.ok) {
 const config = loaded.config;
 const logger = PinoLogger.create({ level: config.server.logLevel });
 
+// State files live next to the configuration (`/config/users/<userId>/settings.json`, brief 13).
+const settings = new JsonUserSettingsRepository(dirname(configFile));
+const stored = await settings.verifyAll();
+if (!stored.ok) {
+  // Brief 10.2: an invalid state file stops startup; it is never silently replaced.
+  console.error(`${stored.error.message}: ${JSON.stringify(stored.error.details)}`);
+  process.exit(1);
+}
+
 const core = createCore({
   roots: await LocalRootRegistry.open(config.roots),
   identity: new SingleUserIdentityProvider(),
   access: new AllowAllAccessPolicy(),
   logger,
   clock: new SystemClock(),
+  settings,
 });
 
 const app = await createHttpServer(core, {

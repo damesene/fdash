@@ -1,4 +1,4 @@
-import type { ErrorCode, RouteResponse, routes } from "@fdash/contracts";
+import type { ErrorCode, RouteBody, RouteResponse, routes } from "@fdash/contracts";
 import type { ServerVersions } from "../sync/version-check.ts";
 
 /**
@@ -8,7 +8,13 @@ import type { ServerVersions } from "../sync/version-check.ts";
  * - `protocol`: the core answered something that does not match the contract (a bug or a version skew).
  */
 export type CoreClientError =
-  | { readonly kind: "api"; readonly code: ErrorCode; readonly message: string }
+  | {
+      readonly kind: "api";
+      readonly code: ErrorCode;
+      readonly message: string;
+      /** Structured details, e.g. `currentRevision` of a `CONFLICT`. */
+      readonly details?: Readonly<Record<string, unknown>>;
+    }
   | { readonly kind: "network"; readonly message: string }
   | { readonly kind: "protocol"; readonly message: string };
 
@@ -39,6 +45,16 @@ export interface CoreClient {
     options?: { readonly showHidden?: boolean; readonly cursor?: string },
   ): Promise<ClientResult<RouteResponse<typeof routes.listDirectory>>>;
   stat(path: string): Promise<ClientResult<RouteResponse<typeof routes.stat>>>;
+  /** The caller's settings with their revision. */
+  getSettings(): Promise<ClientResult<RouteResponse<typeof routes.getSettings>>>;
+  /**
+   * Changes some settings, based on the revision last read (`If-Match`). A change made elsewhere
+   * meanwhile fails with `CONFLICT` (`details.currentRevision`): reload, reapply, send again.
+   */
+  updateSettings(
+    patch: RouteBody<typeof routes.updateSettings>,
+    baseRevision: number,
+  ): Promise<ClientResult<RouteResponse<typeof routes.updateSettings>>>;
   /** URL that downloads a file (or shows it inline in a viewer); the browser streams it. */
   contentUrl(path: string, disposition: "inline" | "attachment"): string;
 }

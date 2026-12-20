@@ -1,0 +1,197 @@
+import type { EntryDto, VfsPathDto } from "@fdash/contracts";
+import { describe, expect, it } from "vitest";
+import { entryRows, nameCollator, type Row, rootRows, viewEntries } from "../listing/listing-view.ts";
+import {
+  activeTab,
+  createWorkspace,
+  DEFAULT_TAB_DEFAULTS,
+  type PanelIndex,
+  type TabLocation,
+  type WorkspaceState,
+  workspaceReducer,
+} from "../workspace/workspace.ts";
+import { BROWSE_COMMANDS, type BrowseContext, navigateIn, parentOf } from "./browse-commands.ts";
+import { CommandRegistry } from "./command-registry.ts";
+
+const movies: VfsPathDto = { rootId: "media", segments: ["Movies"] };
+
+function entry(parent: VfsPathDto, name: string, kind: EntryDto["kind"] = "file"): EntryDto {
+  return {
+    path: { ...parent, segments: [...parent.segments, name] },
+    displayName: name,
+    kind,
+    size: 1,
+    mtimeMs: 0,
+    isHidden: false,
+  };
+}
+
+/** A fake core: listings per location text. */
+const listings = new Map<string, EntryDto[]>([
+  [
+    JSON.stringify({ rootId: "media", segments: [] }),
+    [entry({ rootId: "media", segments: [] }, "Movies", "directory")],
+  ],
+  [JSON.stringify(movies), ["a.mkv", "b.mkv", "c.mkv", "d.mkv"].map((name) => entry(movies, name))],
+]);
+
+function setup() {
+  const registry = new CommandRegistry<BrowseContext>();
+  for (const command of BROWSE_COMMANDS) registry.register(command);
+  let workspace: WorkspaceState = createWorkspace({ panels: ["left", "right"], tabs: ["l1", "r1"] });
+  let next = 0;
+  const opened: VfsPathDto[] = [];
+  const refreshed: PanelIndex[] = [];
+  const edited: PanelIndex[] = [];
+  const rowsFor = (location: TabLocation): readonly Row[] | undefined => {
+    if (location === null) {
+      return rootRows([
+        { path: { rootId: "media", segments: [] }, label: "Media", capabilities: {} as never },
+      ]);
+    }
+    const entries = listings.get(JSON.stringify(location));
+    return entries === undefined
+      ? undefined
+      : viewEntries(entryRows(entries), {
+          sort: { key: "name", dir: "asc" },
+          showHidden: false,
+          collator: nameCollator("en"),
+        });
+  };
+  const context = (): BrowseContext => ({
+    workspace,
+    dispatch: (action) => {
+      workspace = workspaceReducer(workspace, action);
+    },
+    newTabId: () => `t${++next}`,
+    tabDefaults: DEFAULT_TAB_DEFAULTS,
+    rowsOf: (panel) => rowsFor(activeTab(workspace, panel).location),
+    pageSize: 3,
+    openFile: (path) => void opened.push(path),
+    refresh: (panel) => void refreshed.push(panel),
+    editPath: (panel) => void edited.push(panel),
+  });
+  const run = async (...ids: string[]) => {
+    for (const id of ids) await registry.execute(id, context());
+  };
+  return { registry, context, run, state: () => workspace, opened, refreshed, edited };
+}
+
+describe("browse commands", () => {
+  it("opens a root and a folder with Enter and goes up with the cursor on the folder left", async () => {
+    const { run, state } = setup();
+    await run("cursor.down", "entry.open", "entry.open");
+    expect(activeTab(state()).location).toEqual(movies);
+    await run("navigate.parent");
+    expect(activeTab(state())).toMatchObject({
+      location: { rootId: "media", segments: [] },
+      cursor: "Movies",
+    });
+    await run("navigate.parent");
+    expect(activeTab(state())).toMatchObject({ location: null, cursor: "media" });
+  });
+
+  it("downloads a file opened with Enter", async () => {
+    const { run, opened, context } = setup();
+    context().dispatch({ type: "navigate", location: movies });
+    await run("cursor.last", "entry.open");
+    expect(opened).toEqual([{ rootId: "media", segments: ["Movies", "d.mkv"] }]);
+  });
+
+  it("moves the cursor by pages and to the ends", async () => {
+    const { run, state, context } = setup();
+    context().dispatch({ type: "navigate", location: movies });
+    await run("cursor.pageDown");
+    expect(activeTab(state()).cursor).toBe("c.mkv");
+    await run("cursor.pageDown", "cursor.first");
+    expect(activeTab(state()).cursor).toBe("a.mkv");
+  });
+
+  it("toggles selection moving down, extends with Shift and selects all", async () => {
+    const { run, state, context } = setup();
+    context().dispatch({ type: "navigate", location: movies });
+    await run("cursor.first", "selection.toggleAndDown", "selection.toggleAndDown");
+    expect(activeTab(state())).toMatchObject({ selection: ["a.mkv", "b.mkv"], cursor: "c.mkv" });
+    await run("selection.clear", "selection.extendDown", "selection.extendDown");
+    expect(activeTab(state())).toMatchObject({ selection: ["c.mkv", "d.mkv"], cursor: "d.mkv" });
+    await run("selection.all");
+    expect(activeTab(state()).selection).toHaveLength(4);
+  });
+
+  it("selects nothing in the roots overview", async () => {
+    const { registry, context } = setup();
+    expect(await registry.execute("selection.toggleAndDown", context())).toMatchObject({
+      status: "disabled",
+    });
+  });
+
+  it("manages tabs: new at the same folder, cycle, go to N, lock, close", async () => {
+    const { run, state, registry, context } = setup();
+    context().dispatch({ type: "navigate", location: movies });
+    await run("tab.new", "tab.new");
+    expect(state().panels[0].tabs.map((tab) => tab.location)).toEqual([movies, movies, movies]);
+    await run("tab.goto1");
+    expect(activeTab(state()).id).toBe("l1");
+    await run("tab.previous");
+    expect(activeTab(state()).id).toBe("t2");
+    await run("tab.toggleLock");
+    expect(await registry.execute("tab.close", context())).toMatchObject({ status: "disabled" });
+    await run("navigate.parent");
+    expect(activeTab(state())).toMatchObject({
+      id: "t3",
+      location: { rootId: "media", segments: [] },
+      cursor: "Movies",
+    });
+  });
+
+  it("switches and swaps panels and chooses a root for a panel", async () => {
+    const { run, state, context } = setup();
+    context().dispatch({ type: "navigate", location: movies });
+    await run("panel.focusOther");
+    expect(state().activePanel).toBe(1);
+    await run("panel.swap");
+    expect(activeTab(state(), 1).location).toEqual(movies);
+    await run("root.chooseRight");
+    expect(activeTab(state(), 1)).toMatchObject({ location: null, cursor: "media" });
+  });
+
+  it("toggles hidden files, sorts, refreshes and asks for the path field", async () => {
+    const { run, state, refreshed, edited } = setup();
+    await run("view.toggleHidden", "view.sortBy.size", "view.sortBy.size", "view.refresh", "path.edit");
+    expect(activeTab(state())).toMatchObject({ showHidden: true, sort: { key: "size", dir: "desc" } });
+    expect(refreshed).toEqual([0]);
+    expect(edited).toEqual([0]);
+  });
+
+  it("does not extend a selection in the roots overview", async () => {
+    const { registry, context } = setup();
+    expect(await registry.execute("selection.extendDown", context())).toMatchObject({ status: "disabled" });
+  });
+
+  it("keeps a locked tab where it is for every way of navigating", async () => {
+    const { run, state, context } = setup();
+    context().dispatch({ type: "navigate", location: movies });
+    await run("tab.toggleLock");
+    // A breadcrumb or a typed path in the other panel's locked tab.
+    navigateIn(context(), 0, { rootId: "media", segments: [] });
+    expect(state().panels[0].tabs.map((tab) => tab.location)).toEqual([
+      movies,
+      { rootId: "media", segments: [] },
+    ]);
+    await run("tab.goto1", "root.chooseLeft");
+    expect(state().panels[0].tabs[0]?.location).toEqual(movies);
+    expect(activeTab(state())).toMatchObject({ location: null, cursor: "media" });
+  });
+});
+
+describe("parentOf", () => {
+  it("leaves a mount for the folder holding the archive, cursor on the archive", () => {
+    const inZip = {
+      rootId: "media",
+      mount: { source: { rootId: "media", segments: ["Docs", "a.zip"] }, providerId: "zip" },
+      segments: [],
+    };
+    expect(parentOf(inZip)).toEqual({ location: { rootId: "media", segments: ["Docs"] }, cursor: "a.zip" });
+    expect(parentOf(null)).toBeUndefined();
+  });
+});

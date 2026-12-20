@@ -41,7 +41,7 @@ measured, several times the CPU time.
   Plugin pages in the browser read a file through a short-lived capability URL over HTTP (frame
   `file.url`), never through messages. The transport carries bytes only where a plugin or a mount
   source lives in another process.
-- **Tests.** `stream-transport.test.ts` with real processes: JSON plus connect, disconnect and exit;
+- **Tests.** `stream-transport.perf.test.ts` (serial perf run) with real processes: JSON plus connect, disconnect and exit;
   abort; peer death fails open streams; 1 GiB in each direction must take at most 3 times a bare pipe
   of the same size (floor 0.5 s) and under 30 s; a negative control proves base64 over JSON would fail
   that limit (measured on 256 MiB). Local results: bare pipe about 0.35 s/GiB, transport about

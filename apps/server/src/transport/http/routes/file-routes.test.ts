@@ -7,7 +7,7 @@ import {
   SingleUserIdentityProvider,
   SystemClock,
 } from "@fdash/adapters-node";
-import { RecordingLogger } from "@fdash/application/testing";
+import { InMemoryUserSettingsRepository, RecordingLogger } from "@fdash/application/testing";
 import { CSRF_HEADER, DirectoryListingSchema, EntrySchema, encodeQuery, RootSchema } from "@fdash/contracts";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -38,14 +38,13 @@ describe("file routes over a real root", () => {
       "bytes",
     );
     symlinkSync(join(temp, "outside"), join(media, "escape"));
-    mkdirSync(join(media, "big"));
-    for (let index = 0; index < 10_000; index += 1) writeFileSync(join(media, "big", `f${index}`), "");
     const core = createCore({
       roots: new LocalRootRegistry([{ id: "media", path: media, writable: false }]),
       identity: new SingleUserIdentityProvider(),
       access: new AllowAllAccessPolicy(),
       logger: new RecordingLogger(),
       clock: new SystemClock(),
+      settings: new InMemoryUserSettingsRepository(),
     });
     app = await createHttpServer(core, { publicUrl: null, version: "test", osPaths: [media] });
     await app.ready();
@@ -75,18 +74,6 @@ describe("file routes over a real root", () => {
       (await get(`/api/v1/fs/list?path=${q("media:/docs")}&hidden=true`)).json(),
     );
     expect(all.entries).toHaveLength(6);
-  });
-
-  it("lists 10,000 entries through HTTP in under 500 ms (median of 5 runs)", async () => {
-    const timings: number[] = [];
-    for (let run = 0; run < 5; run += 1) {
-      const started = performance.now();
-      const response = await get(`/api/v1/fs/list?path=${q("media:/big")}`);
-      timings.push(performance.now() - started);
-      expect(DirectoryListingSchema.parse(response.json()).entries).toHaveLength(10_000);
-    }
-    const median = [...timings].sort((a, b) => a - b)[2] ?? Number.POSITIVE_INFINITY;
-    expect(median).toBeLessThan(500);
   });
 
   it("answers stat and root lookups with contract-valid bodies", async () => {

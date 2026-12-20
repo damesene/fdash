@@ -15,6 +15,9 @@ import { ForkProcessLauncher } from "./fork-process-launcher.ts";
  * bytes over a bare pipe measured on the same machine in the same run, so the check holds on slow
  * CI runners too. Measured on the dev machine: bare pipe about 0.35 s, transport about 0.7 s,
  * JSON with base64 about 3.3 s per GiB (roughly ten times the bare pipe), which fails.
+ *
+ * The whole file runs in the serial perf run (vitest.perf.config.ts, docs/testing.md): its limits
+ * are timings, and its functional tests share the same process helpers.
  */
 
 const fixture = fileURLToPath(new URL("../../test-fixtures/binary-peer.mjs", import.meta.url));
@@ -212,8 +215,16 @@ describe("StreamTransport over forked processes", () => {
 
   it("would catch encoding: base64 in JSON messages fails the same limit (negative control)", async () => {
     const bytes = 256 * CHUNK;
-    const bare = await bareSeconds("toParent", bytes);
-    const encoded = await base64JsonSeconds(bytes);
+    // A single small sample is dominated by load from parallel test files (the review saw it fail
+    // under `pnpm check`). The fastest of interleaved runs estimates each path's own cost.
+    const bareRuns: number[] = [];
+    const encodedRuns: number[] = [];
+    for (let run = 0; run < 5; run += 1) {
+      bareRuns.push(await bareSeconds("toParent", bytes));
+      encodedRuns.push(await base64JsonSeconds(bytes));
+    }
+    const bare = Math.min(...bareRuns);
+    const encoded = Math.min(...encodedRuns);
     expect(encoded, `base64 ${encoded.toFixed(2)} s, bare pipe ${bare.toFixed(2)} s`).toBeGreaterThan(
       MAX_SLOWDOWN * bare,
     );

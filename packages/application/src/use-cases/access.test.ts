@@ -4,6 +4,7 @@ import { RootResolver } from "../mounts/root-resolver.ts";
 import { FakeClock } from "../testing/fake-clock.ts";
 import { FixedAccessPolicy } from "../testing/fixed-access-policy.ts";
 import { InMemoryRootRegistry } from "../testing/in-memory-root-registry.ts";
+import { InMemoryUserSettingsRepository } from "../testing/in-memory-settings-repositories.ts";
 import { InMemoryVfs } from "../testing/in-memory-vfs.ts";
 import { createUseCases, type UseCases } from "./use-cases.ts";
 
@@ -26,6 +27,9 @@ const PROBES: Record<keyof UseCases, Probe> = {
     denied(await useCases.listDirectory.execute(OWNER_IDENTITY, file.rootPath, { showHidden: true })),
   statEntry: async (useCases) => denied(await useCases.statEntry.execute(OWNER_IDENTITY, file)),
   readContent: async (useCases) => denied(await useCases.readContent.execute(OWNER_IDENTITY, file)),
+  getSettings: async (useCases) => denied(await useCases.getSettings.execute(OWNER_IDENTITY)),
+  updateSettings: async (useCases) =>
+    denied(await useCases.updateSettings.execute(OWNER_IDENTITY, { showHidden: true }, 0)),
 };
 
 function build(decision: "allow" | "deny") {
@@ -36,7 +40,10 @@ function build(decision: "allow" | "deny") {
     new InMemoryVfs({ rootId: "backup" as never, clock }),
   ]);
   const resolver = new RootResolver({ registry: roots, clock, idleGraceMs: 1000 });
-  return { access, useCases: createUseCases({ roots, resolver, access }) };
+  return {
+    access,
+    useCases: createUseCases({ roots, resolver, access, settings: new InMemoryUserSettingsRepository() }),
+  };
 }
 
 describe("access policy coverage", () => {

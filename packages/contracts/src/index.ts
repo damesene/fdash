@@ -6,6 +6,7 @@ export * from "./http/route.ts";
 export * from "./http/routes.ts";
 export * from "./ipc/worker-protocol.ts";
 export * from "./jobs.ts";
+export * from "./path-text.ts";
 export * from "./plans.ts";
 export * from "./plugins/frame-protocol.ts";
 export * from "./plugins/handshake.ts";

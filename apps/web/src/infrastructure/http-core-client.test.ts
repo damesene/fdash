@@ -95,4 +95,38 @@ describe("HttpCoreClient", () => {
     }).health();
     expect(result).toMatchObject({ ok: false, error: { kind: "network" } });
   });
+
+  it("sends settings changes with If-Match and the CSRF header, and reports conflicts with details", async () => {
+    const { fetch, calls } = respond(409, {
+      error: { code: "CONFLICT", message: "Changed elsewhere", details: { currentRevision: 4 } },
+    });
+    const client = new HttpCoreClient({ fetch });
+    const result = await client.updateSettings({ showHidden: true }, 3);
+    const headers = calls[0]?.init.headers as Record<string, string>;
+    expect(calls[0]?.init.method).toBe("PATCH");
+    expect(headers["if-match"]).toBe('"3"');
+    expect(headers["x-fdash"]).toBeDefined();
+    expect(result).toEqual({
+      ok: false,
+      error: { kind: "api", code: "CONFLICT", message: "Changed elsewhere", details: { currentRevision: 4 } },
+    });
+  });
+
+  it("accepts responses with fields added by a newer server (G34)", async () => {
+    const settings = {
+      theme: "dark",
+      dateFormat: "iso",
+      sizeFormat: "binary",
+      keymap: {},
+      defaultConflictPolicy: "ask",
+      newTabLocation: "home",
+      defaultViewMode: "details",
+      defaultSort: { key: "name", dir: "asc" },
+      showHidden: false,
+      fontSize: 14,
+    };
+    const { fetch } = respond(200, { revision: 2, settings, syncedAt: 1 });
+    const result = await new HttpCoreClient({ fetch }).getSettings();
+    expect(result.ok && result.value.revision).toBe(2);
+  });
 });

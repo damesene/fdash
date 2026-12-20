@@ -1,31 +1,251 @@
-/* M0 placeholder styles; Tailwind and the real layout arrive in M1. */
+/* Desktop layout (M2). Colours follow the theme setting; "system" follows the OS. */
 :root {
   color-scheme: light dark;
   font-family: system-ui, sans-serif;
+  font-size: 14px;
+  --fd-bg: Canvas;
+  --fd-fg: CanvasText;
+  --fd-border: color-mix(in srgb, CanvasText 18%, transparent);
+  --fd-muted: color-mix(in srgb, CanvasText 60%, transparent);
+  --fd-cursor: color-mix(in srgb, Highlight 30%, transparent);
+  --fd-cursor-active: Highlight;
+  --fd-cursor-active-fg: HighlightText;
+  --fd-selected: #c62828;
 }
-.fd-app {
-  max-width: 40rem;
-  margin: 2rem auto;
-  padding: 0 1rem;
+:root[data-theme="light"] {
+  color-scheme: light;
 }
-.fd-root-list {
-  list-style: none;
-  padding: 0;
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+.fd-shell {
+  height: 100%;
   display: grid;
-  gap: 0.5rem;
+  grid-template-rows: auto auto 1fr auto;
 }
-.fd-root-list button {
-  width: 100%;
-  min-height: 2.75rem;
+.fd-header {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  padding: 0.5rem 1rem;
+  gap: 1rem;
+  padding: 0.25rem 0.75rem;
+  border-bottom: 1px solid var(--fd-border);
 }
-.fd-badge {
-  font-size: 0.75rem;
-  opacity: 0.7;
+.fd-header h1 {
+  font-size: 1rem;
+  margin: 0;
+}
+.fd-notice {
+  flex: 1;
+  margin: 0;
+  color: var(--fd-muted);
+}
+.fd-banner {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  padding: 0.4rem 0.75rem;
+  background: color-mix(in srgb, Highlight 15%, Canvas);
+}
+.fd-panels {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  min-height: 0;
+}
+.fd-panel {
+  display: grid;
+  grid-template-rows: auto auto 1fr auto;
+  min-height: 0;
+  min-width: 0;
+  border-right: 1px solid var(--fd-border);
+}
+.fd-tab-strip {
+  display: flex;
+  border-bottom: 1px solid var(--fd-border);
+  overflow-x: auto;
+}
+.fd-tab-strip [role="tablist"] {
+  display: flex;
+}
+.fd-tab,
+.fd-tab-new {
+  border: 0;
+  border-right: 1px solid var(--fd-border);
+  background: transparent;
+  padding: 0.3rem 0.75rem;
+  white-space: nowrap;
+  max-width: 14rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fd-tab[aria-selected="true"] {
+  font-weight: 600;
+  background: color-mix(in srgb, CanvasText 8%, transparent);
+}
+.fd-path-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.2rem 0.5rem;
+  border-bottom: 1px solid var(--fd-border);
+  min-width: 0;
+}
+.fd-path-bar nav {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+.fd-path-bar input {
+  flex: 1;
+  font: inherit;
+}
+.fd-crumbs {
+  display: flex;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  white-space: nowrap;
+}
+.fd-crumbs li + li::before {
+  content: "›";
+  color: var(--fd-muted);
+  padding: 0 0.15rem;
+}
+.fd-crumbs button,
+.fd-path-edit {
+  border: 0;
+  background: transparent;
+  padding: 0.1rem 0.25rem;
+  font: inherit;
+}
+.fd-file-list {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  min-height: 0;
+}
+.fd-file-list-header,
+.fd-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 4rem 6rem 9rem;
+  align-items: center;
+}
+.fd-file-list-header {
+  border-bottom: 1px solid var(--fd-border);
+}
+.fd-file-list-header button {
+  border: 0;
+  background: transparent;
+  text-align: left;
+  padding: 0.2rem 0.5rem;
+  font: inherit;
+  color: var(--fd-muted);
+}
+.fd-file-list-viewport {
+  overflow-y: auto;
+  min-height: 0;
+  outline: none;
+}
+.fd-row {
+  padding: 0 0.5rem;
+  cursor: default;
+  user-select: none;
+}
+.fd-col {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding-right: 0.5rem;
+}
+.fd-col-size {
+  text-align: right;
+}
+.fd-kind {
+  display: inline-block;
+  width: 1.2rem;
+  color: var(--fd-muted);
+}
+.fd-row-hidden {
+  opacity: 0.6;
+}
+.fd-row-selected {
+  color: var(--fd-selected);
+  font-weight: 600;
+}
+.fd-row-cursor {
+  background: var(--fd-cursor);
+}
+.fd-file-list-active .fd-file-list-viewport:focus .fd-row-cursor {
+  background: var(--fd-cursor-active);
+  color: var(--fd-cursor-active-fg);
+}
+.fd-file-list-active .fd-file-list-viewport:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--fd-cursor-active);
+}
+.fd-status-line {
+  margin: 0;
+  padding: 0.2rem 0.5rem;
+  border-top: 1px solid var(--fd-border);
+  color: var(--fd-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fd-panel-error {
+  padding: 1rem;
 }
 .fd-status-error {
   color: #b00020;
+}
+.fd-function-keys {
+  display: flex;
+  border-top: 1px solid var(--fd-border);
+}
+.fd-function-keys button {
+  flex: 1;
+  border: 0;
+  border-right: 1px solid var(--fd-border);
+  background: transparent;
+  padding: 0.3rem;
+  font: inherit;
+}
+.fd-function-keys kbd {
+  font-weight: 700;
+}
+.fd-dialog::backdrop {
+  background: color-mix(in srgb, CanvasText 30%, transparent);
+}
+.fd-dialog {
+  background: var(--fd-bg);
+  color: var(--fd-fg);
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--fd-border);
+  border-radius: 0.5rem;
+  min-width: 22rem;
+}
+.fd-dialog-form {
+  display: grid;
+  gap: 0.75rem;
+}
+.fd-dialog h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+.fd-dialog label {
+  display: grid;
+  gap: 0.25rem;
+}
+.fd-dialog .fd-checkbox {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+.fd-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
 }

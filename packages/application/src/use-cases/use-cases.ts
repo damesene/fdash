@@ -1,17 +1,21 @@
 import type { RootResolver } from "../mounts/root-resolver.ts";
 import type { AccessPolicy } from "../ports/access-policy.ts";
 import type { RootRegistry } from "../ports/root-registry.ts";
+import type { UserSettingsRepository } from "../ports/user-settings-repository.ts";
 import { GetRoot } from "./get-root.ts";
+import { GetSettings } from "./get-settings.ts";
 import { ListDirectory } from "./list-directory.ts";
 import { ListRoots } from "./list-roots.ts";
 import { ReadContent } from "./read-content.ts";
 import { StatEntry } from "./stat-entry.ts";
+import { UpdateSettings } from "./update-settings.ts";
 
 export interface UseCaseDeps {
   readonly roots: RootRegistry;
   /** Resolves any path, mounts included, to its provider. */
   readonly resolver: RootResolver;
   readonly access: AccessPolicy;
+  readonly settings: UserSettingsRepository;
 }
 
 /**
@@ -26,6 +30,8 @@ export function createUseCases(deps: UseCaseDeps) {
     listDirectory: new ListDirectory(deps),
     statEntry: new StatEntry(deps),
     readContent: new ReadContent(deps),
+    getSettings: new GetSettings(deps),
+    updateSettings: new UpdateSettings(deps),
   } as const;
 }
 

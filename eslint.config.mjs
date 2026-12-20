@@ -41,7 +41,7 @@ export default tseslint.config(
     languageOptions: {
       parser: tseslint.parser,
       parserOptions: {
-        projectService: { allowDefaultProject: ["vitest.config.ts"] },
+        projectService: { allowDefaultProject: ["vitest.config.ts", "vitest.perf.config.ts"] },
         tsconfigRootDir: import.meta.dirname,
       },
     },
@@ -85,6 +85,8 @@ export default tseslint.config(
       "playwright/no-raw-locators": "error",
       "playwright/no-nth-methods": "error",
       "playwright/no-restricted-locators": ["error", restrictedLocators],
+      // Page objects assert through `expect...` methods (expectCursor, expectFolder, ...).
+      "playwright/expect-expect": ["warn", { assertFunctionPatterns: ["^expect", "\\.expect[A-Z]\\w*$"] }],
       "no-restricted-syntax": [
         "error",
         ...literalTestIds,

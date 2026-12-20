@@ -18,6 +18,7 @@ import { sendError } from "./register-route.ts";
 import { checkMutatingRequest } from "./request-guard.ts";
 import { registerCoreRoutes } from "./routes/core-routes.ts";
 import { registerFileRoutes } from "./routes/file-routes.ts";
+import { registerSettingsRoutes } from "./routes/settings-routes.ts";
 
 export interface HttpServerOptions {
   /** Used for the Origin check; `null` falls back to the request's Host header. */
@@ -100,6 +101,7 @@ export async function createHttpServer(core: Core, options: HttpServerOptions): 
 
   registerCoreRoutes(app, context, options.version);
   registerFileRoutes(app, context);
+  registerSettingsRoutes(app, context);
 
   const staticDir = options.staticDir;
   if (staticDir !== undefined && existsSync(join(staticDir, "index.html"))) {
@@ -110,6 +112,7 @@ export async function createHttpServer(core: Core, options: HttpServerOptions): 
     if (
       !isApi &&
       request.method === "GET" &&
+      isNavigation(request.headers, request.url) &&
       staticDir !== undefined &&
       existsSync(join(staticDir, "index.html"))
     ) {
@@ -119,4 +122,20 @@ export async function createHttpServer(core: Core, options: HttpServerOptions): 
   });
 
   return app;
+}
+
+/**
+ * Whether a request loads a page (SPA fallback to `index.html`) rather than an asset. A missing
+ * asset, such as a code-split chunk of an older build, must be a 404 so the old client notices and
+ * reloads, instead of receiving HTML it cannot run (G40).
+ */
+function isNavigation(
+  headers: Readonly<Record<string, string | string[] | undefined>>,
+  url: string,
+): boolean {
+  if (url.startsWith("/assets/")) return false;
+  const destination = headers["sec-fetch-dest"];
+  if (typeof destination === "string") return destination === "document";
+  const accept = headers.accept;
+  return typeof accept === "string" && accept.includes("text/html");
 }

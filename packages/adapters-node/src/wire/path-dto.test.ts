@@ -1,8 +1,8 @@
-import { VfsPathSchema } from "@fdash/contracts";
-import { entryNameFromBytes, type RootId, unwrap, VfsPath } from "@fdash/domain";
+import { formatPathText, formatSegmentDisplay, VfsPathSchema } from "@fdash/contracts";
+import { displayName, entryNameFromBytes, type RootId, unwrap, VfsPath } from "@fdash/domain";
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { fromPathDto, fromSegmentDto, toPathDto } from "./path-dto.ts";
+import { fromPathDto, fromSegmentDto, toPathDto, toSegmentDto } from "./path-dto.ts";
 
 describe("path DTO mapping", () => {
   it("sends valid UTF-8 names as strings and other names as bytes", () => {
@@ -60,5 +60,45 @@ describe("path DTO mapping", () => {
     expect(fromSegmentDto({ bytes: Buffer.from("abc").toString("base64") }).ok).toBe(false); // must be a string
     expect(escaped).toBe("Yf8=");
     expect(fromSegmentDto({ bytes: "Yf9=" }).ok).toBe(false); // same bytes, non-canonical base64
+  });
+
+  it("formats the same text form in contracts as the domain, for any name (property)", async () => {
+    const anyName = fc
+      .oneof(
+        fc.uint8Array({ minLength: 1, maxLength: 12 }),
+        fc
+          .string({ minLength: 1, maxLength: 6, unit: "binary" })
+          .map((text) => new TextEncoder().encode(text)),
+        fc
+          .constantFrom("%", ":", "/x", "\u0001", "a b", "\u007f")
+          .map((text) => new TextEncoder().encode(text)),
+      )
+      .filter((bytes) => bytes.length > 0 && !bytes.includes(0) && !bytes.includes(0x2f))
+      .filter((bytes) => !(bytes.length <= 2 && bytes.every((byte) => byte === 0x2e)));
+    await fc.assert(
+      fc.property(
+        fc.array(anyName, { minLength: 1, maxLength: 3 }),
+        fc.array(anyName, { maxLength: 3 }),
+        (outer, inner) => {
+          const source = VfsPath.fromSegments(
+            "media" as RootId,
+            outer.map((bytes) => unwrap(entryNameFromBytes(bytes))),
+          );
+          const root = unwrap(VfsPath.mountRoot({ source, providerId: "acme-zip.zip" as never }));
+          for (const path of [
+            source,
+            VfsPath.inTree(
+              root,
+              inner.map((bytes) => unwrap(entryNameFromBytes(bytes))),
+            ),
+          ]) {
+            expect(formatPathText(toPathDto(path))).toBe(path.toString());
+            for (const name of path.segments)
+              expect(formatSegmentDisplay(toSegmentDto(name))).toBe(displayName(name));
+          }
+        },
+      ),
+    );
+    expect(formatPathText({ rootId: "media", segments: [] })).toBe("media:/");
   });
 });

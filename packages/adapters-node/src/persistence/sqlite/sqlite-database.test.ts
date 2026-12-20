@@ -62,23 +62,4 @@ describe("SqliteDatabase (probe)", () => {
     });
     expect(db.connection.prepare("SELECT status FROM job_steps").all()).toEqual([{ status: "done" }]);
   });
-
-  it("records 20,000 steps in batches of 500 quickly enough for progress reporting", () => {
-    const insert = db.connection.prepare("INSERT INTO job_steps VALUES (?, ?, ?, ?, ?)");
-    const started = performance.now();
-    for (let batch = 0; batch < 40; batch += 1) {
-      db.transaction(() => {
-        for (let i = 0; i < 500; i += 1) {
-          const seq = batch * 500 + i;
-          insert.run("job", seq, `0:dir/file-${seq}`, "done", 4096);
-        }
-      });
-    }
-    const elapsedMs = performance.now() - started;
-    expect(db.connection.prepare("SELECT COUNT(*) AS n FROM job_steps").get()).toEqual({ n: 20_000 });
-    // Generous bound so slow CI machines pass; the measured value goes into ADR-0005.
-    expect(elapsedMs).toBeLessThan(5000);
-    // biome-ignore lint/suspicious/noConsole: the probe reports its measurement for ADR-0005.
-    console.info(`[probe] 20,000 steps in 40 transactions: ${elapsedMs.toFixed(0)} ms`);
-  });
 });

@@ -1,11 +1,12 @@
 # Status
 
-**Current:** M2 (desktop UI, read-only). The owner waived the step 3 stop (2026-12-19); work
+**Current:** M3 (jobs, workers, SQLite, WebSocket). The owner waived the step 3 stop (2026-12-19); work
 continues to M3 without waiting. Preview: `tooling/preview/run-preview.sh` on 10.102.0.10:8090 with
 generated dummy data only.
 **Done milestones:** M0 (`m0-done`, [m0-plan.md](m0-plan.md), reviews a to p in
 [architecture-review.md](architecture-review.md)); M1 (`m1-done`, [m1-plan.md](m1-plan.md),
-[m1-review.md](m1-review.md)).
+[m1-review.md](m1-review.md)); M2 (`m2-done`, [m2-plan.md](m2-plan.md),
+[m2-review.md](m2-review.md)).
 
 ## To confirm afterwards
 
@@ -52,6 +53,14 @@ Decisions taken without the owner that the owner should confirm or change.
 
 Superseded by the owner's additions of 2026-12-19: C-3 (unsupported entries; names with invalid UTF-8 are ordinary entries now), C-4 (flat WebSocket union; envelope per ADR-0015), C-18 and C-19 (derived mounted root ids in a branded `RootId`; structured paths per ADR-0004), C-23 for workers (direct single-file read replaced by the sandbox, C-28), C-25 for file content (`file.read` replaced by `file.url`, C-33).
 
+## Carried over to later milestones
+
+| ID    | Item                                                                        | Milestone |
+| ----- | --------------------------------------------------------------------------- | --------- |
+| G34   | WebSocket part: tolerant event parsing (HTTP part decided, decisions log)   | M3        |
+| G36   | Server start id in `hello` and `welcome`                                    | M3        |
+| M1-17 | Inline PDF under the sandbox CSP (M2 downloads files; viewers arrive in M5) | M5        |
+
 ## Open questions
 
 See [open-questions.md](open-questions.md): OQ-1 (route layer), OQ-2 (tsc or tsup), OQ-3 (where
@@ -60,11 +69,12 @@ OQ-5 (interrupted plugin tasks across a plugin upgrade). None blocks work; defau
 
 ## Manual verification
 
-Roots overview through the whole stack (from the repository root, after `pnpm install`):
+Desktop UI through the whole stack (from the repository root, after `pnpm install`):
 
 1. `pnpm build`
 2. `mkdir -p ~/fdash-demo && FDASH_CONFIG=/nonexistent FDASH_ROOTS="demo=$HOME/fdash-demo" FDASH_WEB_DIR=apps/web/dist node apps/server/dist/main.js`
-3. Open `http://127.0.0.1:8080/`: the page shows "fdash" and one button "demo".
+3. Open `http://127.0.0.1:8080/`: two panels show the roots overview with "demo"; Enter opens it,
+   Tab switches panels, Alt+T opens a tab, Enter on a file downloads it.
 4. `curl -s http://127.0.0.1:8080/api/v1/health` returns `{"status":"ok","version":"dev"}`.
 5. `curl -s http://127.0.0.1:8080/api/v1/nope` returns 404 with `{"error":{"code":"NOT_FOUND",...}}`.
 
