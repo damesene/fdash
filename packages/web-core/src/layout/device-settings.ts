@@ -72,8 +72,9 @@ const MOUSE_SELECTIONS: readonly MouseSelection[] = ["totalCommander", "standard
 const READABLE_VERSIONS: readonly unknown[] = [1, 2, DEVICE_SETTINGS_SCHEMA_VERSION];
 
 /**
- * Reads stored settings. Device settings are a convenience, so a value that is missing, unknown
- * or from a newer version falls back to its default field by field instead of failing.
+ * Reads stored settings. Device settings are a convenience, so reading never fails: in a version
+ * this code reads, a field that is missing or unknown falls back to its default field by field; a
+ * value of any other version (a newer fdash, no version at all) gives all the defaults.
  */
 export function decodeDeviceSettings(stored: unknown): DeviceSettings {
   if (typeof stored !== "object" || stored === null) return DEFAULT_DEVICE_SETTINGS;

@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
-/** The folder picker of Copy to, Move to and F5/F6 without a visible target (brief 11.5). */
+/** The folder picker of F5/F6 without a visible target and of a shared file (brief 11.5). */
 export class FolderPicker {
   readonly #page: Page;
 
