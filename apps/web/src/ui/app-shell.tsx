@@ -203,6 +203,7 @@ export function AppShell({
             actions: headerActions(
               t,
               headerItems((commandId) => registry.isEnabled(commandId, commandContext)),
+              (commandId) => registry.get(commandId),
             ),
             run,
           }}

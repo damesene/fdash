@@ -33,6 +33,8 @@ test("moving Refresh to the end puts it into More, survives a reload, and Reset 
   await app.single.action("More actions");
   await app.menus.expectOpen("More actions");
   await app.menus.expectLastItem("More actions", "Refresh");
+  // Every item of More shows its icon before its label.
+  await app.menus.expectIcons("More actions");
   await app.menus.choose("More actions", "Refresh");
 
   await app.reload();

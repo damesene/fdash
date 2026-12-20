@@ -1,0 +1,85 @@
+import { describe, expect, it } from "vitest";
+import { CLIPBOARD_COMMANDS, DRAFT_CARD_COMMAND_IDS } from "../clipboard/clipboard-commands.ts";
+import { JOB_ACTION_COMMAND_IDS, JOB_CARD_COMMAND_IDS, JOB_COMMANDS } from "../jobs/job-commands.ts";
+import { hotlistItems } from "../user-data/hotlist.ts";
+import { MENU_OPENING_COMMANDS, SELECTION_MENU_COMMAND_IDS, SORT_COMMAND_IDS } from "./action-bar.ts";
+import { ACTION_BAR_MODES, DEFAULT_ACTION_BAR_ORDER } from "./action-bar-order.ts";
+import { FUNCTION_KEY_ENTRIES, HEADER_ENTRIES } from "./bar-items.ts";
+import { BROWSE_COMMANDS } from "./browse-commands.ts";
+import { COMMAND_ICONS, commandIcon, GENERIC_COMMAND_ICON } from "./command-icons.ts";
+import type { Command } from "./command-registry.ts";
+import { FILE_COMMANDS } from "./file-commands.ts";
+import { FILE_MENU_COMMAND_IDS } from "./menus.ts";
+import { SHELL_COMMANDS } from "./shell-commands.ts";
+import { PATH_MENU_COMMAND_IDS, TAB_MENU_COMMAND_IDS, TAB_MENU_COMMANDS } from "./tab-commands.ts";
+
+/** Every built-in command, as the app registers them. */
+const COMMANDS: readonly Command<never>[] = [
+  ...BROWSE_COMMANDS,
+  ...FILE_COMMANDS,
+  ...JOB_COMMANDS,
+  ...CLIPBOARD_COMMANDS,
+  ...TAB_MENU_COMMANDS,
+  ...SHELL_COMMANDS,
+] as readonly Command<never>[];
+const byId = new Map(COMMANDS.map((command) => [command.id, command]));
+
+/** Listed before a command exists: F3 View arrives with the viewer plugins (M5), with the generic icon. */
+const NOT_YET_REGISTERED = new Set(["entry.view"]);
+
+/** Every list a menu, a bar, the header or a card draws commands from. */
+const LISTS: Readonly<Record<string, readonly string[]>> = {
+  "file menu": FILE_MENU_COMMAND_IDS,
+  "tab menu": TAB_MENU_COMMAND_IDS,
+  "path menu": PATH_MENU_COMMAND_IDS,
+  "sort menu": SORT_COMMAND_IDS,
+  "selection menu": SELECTION_MENU_COMMAND_IDS,
+  "action bar (browsing)": DEFAULT_ACTION_BAR_ORDER.browsing,
+  "action bar (selection)": DEFAULT_ACTION_BAR_ORDER.selection,
+  header: HEADER_ENTRIES.map((entry) => entry.commandId),
+  "function keys": FUNCTION_KEY_ENTRIES.map((entry) => entry.commandId),
+  "draft card": DRAFT_CARD_COMMAND_IDS,
+  "job card": JOB_CARD_COMMAND_IDS,
+  "job row": JOB_ACTION_COMMAND_IDS,
+  hotlist: [
+    ...hotlistItems([], null).map((item) => item.commandId),
+    ...hotlistItems([{ path: { rootId: "r", segments: [] } }], { rootId: "r", segments: [] }).map(
+      (item) => item.commandId,
+    ),
+  ],
+};
+
+describe("command icons", () => {
+  it.each(Object.entries(LISTS))("every command of the %s is registered and has its own icon", (_, ids) => {
+    const missing = ids.filter((id) => !NOT_YET_REGISTERED.has(id) && byId.get(id)?.icon === undefined);
+    expect(missing).toEqual([]);
+  });
+
+  it("names only known icons, and every built-in command has one", () => {
+    const known = new Set<string>(COMMAND_ICONS);
+    expect(COMMANDS.filter((command) => command.icon === undefined).map((command) => command.id)).toEqual([]);
+    expect(COMMANDS.filter((command) => !known.has(commandIcon(command)))).toEqual([]);
+    expect(new Set(COMMAND_ICONS).size).toBe(COMMAND_ICONS.length);
+  });
+
+  it("draws the commands of one menu or bar with different icons", () => {
+    const lists = [
+      ...Object.entries(LISTS).filter(([name]) => name !== "hotlist"),
+      ...ACTION_BAR_MODES.map((mode) => [`More (${mode})`, DEFAULT_ACTION_BAR_ORDER[mode]] as const),
+    ];
+    for (const [name, ids] of lists) {
+      const icons = ids.map((id) => commandIcon(byId.get(id)));
+      expect({ name, icons: new Set(icons).size }).toEqual({ name, icons: icons.length });
+    }
+    // Sort opens the sort menu: its icon differs from every sort key's.
+    const sortIcons = SORT_COMMAND_IDS.map((id) => commandIcon(byId.get(id)));
+    for (const id of Object.keys(MENU_OPENING_COMMANDS))
+      expect(sortIcons).not.toContain(commandIcon(byId.get(id)));
+  });
+
+  it("gives a command without an icon (a plugin's) the generic one", () => {
+    expect(commandIcon({})).toBe(GENERIC_COMMAND_ICON);
+    expect(commandIcon(undefined)).toBe(GENERIC_COMMAND_ICON);
+    expect(commandIcon({ icon: "copy" })).toBe("copy");
+  });
+});

@@ -173,8 +173,9 @@ features and may change until they are in use.
 | `row-icon`         | Type icon of a row (tap target)    | Part of a listbox option; a control inside an option is not allowed      | in use                                        |
 | `pull-spinner`     | Pull-to-refresh spinner            | Decorative (`aria-hidden`); its state is announced by a status           | in use                                        |
 | `file-type-icon`   | File type icon of a row            | Decorative (`aria-hidden`); the option is named after the entry          | in use                                        |
+| `menu-item-icon`   | Icon before a menu item's label    | Decorative (`aria-hidden`); the menu item is named by its label          | in use                                        |
 | `reorder-grip`     | Drag grip of a `ReorderList` row   | Decorative (`aria-hidden`); Move up and Move down are its accessible way | in use                                        |
 
-`new-tab-page`, `row-icon`, `pull-spinner`, `file-type-icon` and `reorder-grip` are the `data-testid` values in use. The row icon toggles the row's
+`new-tab-page`, `row-icon`, `pull-spinner`, `file-type-icon`, `menu-item-icon` and `reorder-grip` are the `data-testid` values in use. The row icon toggles the row's
 selection when tapped (owner decision 2026-12-20); keyboard and screen reader users select through
 the listbox (Space, Shift+arrows) and the selection commands, so the icon needs no role of its own.

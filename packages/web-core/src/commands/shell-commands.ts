@@ -16,15 +16,22 @@ export interface ShellCommandContext {
 }
 
 export const SHELL_COMMANDS: readonly Command<ShellCommandContext>[] = [
-  { id: "bookmarks.show", titleKey: "commands.bookmarks.show", run: (context) => context.showBookmarks() },
+  {
+    id: "bookmarks.show",
+    titleKey: "commands.bookmarks.show",
+    icon: "bookmarks",
+    run: (context) => context.showBookmarks(),
+  },
   {
     id: "bookmarks.hotlist",
     titleKey: "commands.bookmarks.hotlist",
+    icon: "hotlist",
     run: (context) => context.openHotlist(),
   },
   {
     id: "settings.open",
     titleKey: "commands.settings.open",
+    icon: "settings",
     isEnabled: (context) => context.settingsAvailable,
     run: (context) => context.openSettings(),
   },

@@ -1,4 +1,4 @@
-import { Button, Dialog, DialogActions, FieldGroup, ReorderList } from "@fdash/ui-kit";
+import { Button, Dialog, DialogActions, FieldGroup, type IconName, ReorderList } from "@fdash/ui-kit";
 import {
   ACTION_BAR_MODES,
   type ActionBarMode,
@@ -12,7 +12,6 @@ import {
 } from "@fdash/web-core";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { actionBarIcon } from "./action-bar-buttons.ts";
 
 export interface ActionBarDialogProps {
   /** The user's lists now (decoded). */
@@ -23,6 +22,8 @@ export interface ActionBarDialogProps {
   readonly hasDraft: boolean;
   /** The title of a command. */
   readonly titleOf: (commandId: string) => string;
+  /** The icon of a command. */
+  readonly iconOf: (commandId: string) => IconName;
   readonly saving: boolean;
   /** Stores the lists in the user settings (`actionBar`; the default order stored empty). */
   readonly onSave: (stored: { browsing: string[]; selection: string[] }) => void;
@@ -39,6 +40,7 @@ export function ActionBarDialog({
   slots,
   hasDraft,
   titleOf,
+  iconOf,
   saving,
   onSave,
   onClose,
@@ -49,7 +51,7 @@ export function ActionBarDialog({
     <FieldGroup key={mode} label={t(`actionBarSettings.${mode}`)} boxed>
       <ReorderList
         label={t(`actionBarSettings.${mode}`)}
-        items={order[mode].map((id) => ({ id, label: titleOf(id), icon: actionBarIcon(id) }))}
+        items={order[mode].map((id) => ({ id, label: titleOf(id), icon: iconOf(id) }))}
         onMove={(from, to) => setOrder((current) => reorderActionBar(current, mode, from, to))}
         moveUpLabel={(item) => t("actionBarSettings.moveUp", { item })}
         moveDownLabel={(item) => t("actionBarSettings.moveDown", { item })}

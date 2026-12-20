@@ -40,6 +40,7 @@ function open(order = DEFAULT_ACTION_BAR_ORDER, hasDraft = false) {
       slots={{ browsing: 6, selection: 4 }}
       hasDraft={hasDraft}
       titleOf={(id) => TITLES[id] ?? id}
+      iconOf={() => "command"}
       saving={false}
       onSave={onSave}
       onClose={() => undefined}

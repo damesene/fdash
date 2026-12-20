@@ -56,7 +56,7 @@ export {
 } from "./form.tsx";
 export { type FunctionKey, FunctionKeyBar, type FunctionKeyBarProps } from "./function-key-bar.tsx";
 export { IconButton, type IconButtonProps, TipBubble } from "./icon-button.tsx";
-export { Icon, type IconName } from "./icons.tsx";
+export { ICON_NAMES, Icon, type IconName } from "./icons.tsx";
 export type { JobAction } from "./job-action.tsx";
 export { type JobCardItem, JobCards, type JobCardsProps } from "./job-cards.tsx";
 export { type JobItem, JobsDrawer, type JobsDrawerProps } from "./jobs-drawer.tsx";

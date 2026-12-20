@@ -5,6 +5,7 @@ import { useBackEntry } from "./back-entry.tsx";
 import { cn } from "./cn.ts";
 import { useFocusReturn } from "./focus-return.ts";
 import { HIT_AREA } from "./hit-area.ts";
+import { Icon, type IconName } from "./icons.tsx";
 import { Sheet } from "./sheet.tsx";
 import { useInputDensity, usePortalContainer } from "./ui-root.tsx";
 
@@ -12,6 +13,8 @@ export interface MenuItem {
   /** Passed to `onSelect`; usually a command id. */
   readonly id: string;
   readonly label: string;
+  /** An icon before the label (decorative: the item is named by its label). */
+  readonly icon?: IconName;
   readonly disabled?: boolean;
   /** The key chord that runs it too, shown after the label as a hint (e.g. "F8"). */
   readonly shortcut?: string;
@@ -175,6 +178,15 @@ function MenuList({ title, items, onSelect }: MenuListProps) {
                   HIT_AREA,
                 )}
               >
+                {item.icon === undefined ? null : (
+                  <span
+                    aria-hidden="true"
+                    data-testid="menu-item-icon"
+                    className="mr-2 flex shrink-0 text-muted-fg"
+                  >
+                    <Icon name={item.icon} className="size-(--fd-icon-size)" />
+                  </span>
+                )}
                 <span className="min-w-0 flex-1">{item.label}</span>
                 {item.shortcut === undefined ? null : (
                   <span className="shrink-0 pl-4 text-meta text-muted-fg coarse:hidden" aria-hidden="true">

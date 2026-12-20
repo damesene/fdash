@@ -4,7 +4,9 @@
  * set to its job; from the keyboard (no target) the job commands are disabled, so only
  * `jobs.toggle` has a default key.
  */
+
 import type { JobDto } from "@fdash/contracts";
+import type { CommandIcon } from "../commands/command-icons.ts";
 import type { Command } from "../commands/command-registry.ts";
 import { canCancel, canDiscard, canResume, isActiveJob } from "./job-list.ts";
 
@@ -35,12 +37,14 @@ function target(context: JobsContext): JobDto | undefined {
 function onJob(
   id: string,
   titleKey: string,
+  icon: CommandIcon,
   applies: (job: JobDto) => boolean,
   run: (context: JobsContext, job: JobDto) => void,
 ): JobCommand {
   return {
     id,
     titleKey,
+    icon,
     isEnabled: (context) => {
       const job = target(context);
       return job !== undefined && applies(job);
@@ -53,26 +57,38 @@ function onJob(
 }
 
 export const JOB_COMMANDS: readonly JobCommand[] = [
-  { id: "jobs.toggle", titleKey: "commands.jobs.toggle", run: (context) => context.toggleJobs() },
-  { id: "jobs.togglePin", titleKey: "commands.jobs.togglePin", run: (context) => context.toggleJobsPin() },
+  {
+    id: "jobs.toggle",
+    titleKey: "commands.jobs.toggle",
+    icon: "jobs",
+    run: (context) => context.toggleJobs(),
+  },
+  {
+    id: "jobs.togglePin",
+    titleKey: "commands.jobs.togglePin",
+    icon: "pin",
+    run: (context) => context.toggleJobsPin(),
+  },
   onJob(
     "job.answer",
     "commands.job.answer",
+    "answer",
     (job) => job.status === "waitingInput" && job.question !== undefined,
     (context, job) => context.answerJob(job.id),
   ),
-  onJob("job.cancel", "commands.job.cancel", canCancel, (context, job) =>
+  onJob("job.cancel", "commands.job.cancel", "cancel", canCancel, (context, job) =>
     context.runJobAction(job.id, "cancel"),
   ),
-  onJob("job.resume", "commands.job.resume", canResume, (context, job) =>
+  onJob("job.resume", "commands.job.resume", "resume", canResume, (context, job) =>
     context.runJobAction(job.id, "resume"),
   ),
-  onJob("job.remove", "commands.job.remove", canDiscard, (context, job) =>
+  onJob("job.remove", "commands.job.remove", "remove", canDiscard, (context, job) =>
     context.runJobAction(job.id, "discard"),
   ),
   onJob(
     "job.dismissCard",
     "commands.job.dismissCard",
+    "dismiss",
     (job) => !isActiveJob(job),
     (context, job) => context.dismissJobCard(job.id),
   ),

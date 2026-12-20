@@ -6,11 +6,13 @@
  * folder picker otherwise); the app then asks the user in a dialog and prepares and submits the
  * plan. Nothing here talks to the core.
  */
+
 import type { VfsPathDto } from "@fdash/contracts";
 import { cursorRow, type Row } from "../listing/listing-view.ts";
 import { resolveTransferTarget } from "../targets/target-resolver.ts";
 import { activeTab, sameLocation, sameName } from "../workspace/workspace-state.ts";
 import type { BrowseContext } from "./browse-context.ts";
+import type { CommandIcon } from "./command-icons.ts";
 import type { Command } from "./command-registry.ts";
 
 /** An item an action applies to, with the name shown in dialogs. */
@@ -95,10 +97,12 @@ function sourceAllows(mode: "copy" | "move", context: FileContext): boolean {
 
 /** F5 and F6: to the resolved target, or through the folder picker when the target is "ask". */
 function transfer(mode: "copy" | "move", id: string, titleKey: string): FileCommand {
+  const icon: CommandIcon = mode === "copy" ? "copyTo" : "moveTo";
   const target = (context: FileContext) => resolveTransferTarget(context.workspace, context.layout ?? "dual");
   return {
     id,
     titleKey,
+    icon,
     isEnabled: (context) => {
       if (!sourceAllows(mode, context)) return false;
       const resolved = target(context);
@@ -121,6 +125,7 @@ export const FILE_COMMANDS: readonly FileCommand[] = [
   {
     id: "entry.rename",
     titleKey: "commands.entry.rename",
+    icon: "rename",
     isEnabled: (context) => writableHere(context) && actionItems(context).length === 1,
     run: (context) => {
       const [item] = actionItems(context);
@@ -130,6 +135,7 @@ export const FILE_COMMANDS: readonly FileCommand[] = [
   {
     id: "folder.create",
     titleKey: "commands.folder.create",
+    icon: "newFolder",
     isEnabled: writableHere,
     run: (context) => {
       const parent = here(context);
@@ -139,12 +145,14 @@ export const FILE_COMMANDS: readonly FileCommand[] = [
   {
     id: "entry.delete",
     titleKey: "commands.entry.delete",
+    icon: "delete",
     isEnabled: (context) => writableHere(context) && actionItems(context).length > 0,
     run: (context) => context.requestAction({ kind: "delete", items: actionItems(context) }),
   },
   {
     id: "file.upload",
     titleKey: "commands.file.upload",
+    icon: "upload",
     isEnabled: (context) => writableHere(context) && context.uploading !== true,
     run: (context) => {
       const dir = here(context);

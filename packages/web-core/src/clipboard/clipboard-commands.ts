@@ -56,6 +56,7 @@ function toClipboard(mode: DraftMode, id: string, titleKey: string): ClipboardCo
   return {
     id,
     titleKey,
+    icon: mode,
     isEnabled: (context) =>
       actionItems(context).length > 0 && (mode === "copy" || writableHere(context) !== null),
     run: async (context) => {
@@ -74,6 +75,7 @@ export const CLIPBOARD_COMMANDS: readonly ClipboardCommand[] = [
   {
     id: "clipboard.paste",
     titleKey: "commands.clipboard.paste",
+    icon: "paste",
     isEnabled: (context) =>
       writableHere(context) !== null &&
       draftToUse(clipboardDrafts(context.jobs), "paste", context.targetJobId) !== undefined,
@@ -87,6 +89,7 @@ export const CLIPBOARD_COMMANDS: readonly ClipboardCommand[] = [
   {
     id: "clipboard.clear",
     titleKey: "commands.clipboard.clear",
+    icon: "discard",
     isEnabled: (context) =>
       draftToUse(clipboardDrafts(context.jobs), "clear", context.targetJobId) !== undefined,
     run: async (context) => {

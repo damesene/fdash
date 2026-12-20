@@ -27,6 +27,7 @@ import type { useShellDialogActions } from "../features/shell/use-shell-dialog-a
 import { ActionBarDialog } from "./action-bar-dialog.tsx";
 import { type AppContext, draftTitle, menuItems, type ShellMenu } from "./app-shell-parts.ts";
 import { BookmarksView } from "./bookmarks-view.tsx";
+import { iconOf } from "./command-icon.ts";
 import { DraftChoiceDialog } from "./draft-choice-dialog.tsx";
 import { FileDialogs } from "./file-action-dialog.tsx";
 import { FolderPicker } from "./folder-picker.tsx";
@@ -199,6 +200,7 @@ export function ShellDialogs(props: ShellDialogsProps) {
           slots={props.actionBar.slots}
           hasDraft={hasDraft}
           titleOf={(commandId) => t(props.registry.get(commandId)?.titleKey ?? commandId)}
+          iconOf={(commandId) => iconOf(props.registry.get(commandId))}
           saving={props.saving}
           onClose={dialogs.closeActionBar}
           onSave={dialogs.saveActionBar}

@@ -10,6 +10,7 @@ import {
   SORT_COMMAND_IDS,
 } from "./action-bar.ts";
 import type { ActionBarMode, ActionBarOrder } from "./action-bar-order.ts";
+import type { CommandIcon } from "./command-icons.ts";
 import { PATH_MENU_COMMAND_IDS, TAB_MENU_COMMAND_IDS } from "./tab-commands.ts";
 
 /**
@@ -45,6 +46,8 @@ export interface MenuState {
   };
   /** Whether a command can run now (the command registry). */
   readonly isEnabled: (commandId: string) => boolean;
+  /** A command's icon (the command registry, `commandIcon`). */
+  readonly iconOf: (commandId: string) => CommandIcon;
 }
 
 /** The action bar's items: the icons that fit, then More with the rest of the mode's list. */
@@ -85,6 +88,8 @@ export function menuCommandIds(menu: CommandMenuKind, state: MenuState): readonl
 /** One item of a menu: the command, whether it can run now and its first key chord (the hint shown). */
 export interface MenuEntry {
   readonly commandId: string;
+  /** The command's icon, drawn before its title (the generic one for a command without one). */
+  readonly icon: CommandIcon;
   readonly enabled: boolean;
   readonly shortcut: string | null;
 }
@@ -100,6 +105,7 @@ export function menuEntries(
 ): readonly MenuEntry[] {
   return menuCommandIds(menu, state).map((commandId) => ({
     commandId,
+    icon: state.iconOf(commandId),
     enabled: state.isEnabled(commandId),
     shortcut: chordsOf(commandId)[0] ?? null,
   }));

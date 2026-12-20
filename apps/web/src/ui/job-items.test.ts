@@ -108,7 +108,7 @@ describe("job items", () => {
         primary: true,
         disabled: false,
       },
-      { id: "clipboard.clear", label: "Discard", name: "Discard Move · Alien.mkv", icon: "remove" },
+      { id: "clipboard.clear", label: "Discard", name: "Discard Move · Alien.mkv", icon: "discard" },
     ]);
     expect(model.items[1]?.actions[0]?.disabled).toBe(true);
   });

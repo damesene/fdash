@@ -13,21 +13,26 @@ import { TAB_STRIP_COMMANDS } from "./tab-strip-commands.ts";
 
 const otherPanel = (panel: PanelIndex): PanelIndex => (panel === 0 ? 1 : 0);
 
+const SORT_ICONS = { name: "sortName", ext: "sortExt", size: "sortSize", mtime: "sortDate" } as const;
+
 export const BROWSE_COMMANDS: readonly BrowseCommand[] = [
   {
     id: "panel.focusOther",
     titleKey: "commands.panel.focusOther",
+    icon: "focusOther",
     run: ({ workspace, dispatch }) =>
       dispatch({ type: "focusPanel", panel: otherPanel(workspace.activePanel) }),
   },
   {
     id: "panel.swap",
     titleKey: "commands.panel.swap",
+    icon: "swapPanels",
     run: ({ dispatch }) => dispatch({ type: "swapPanels" }),
   },
   {
     id: "entry.open",
     titleKey: "commands.entry.open",
+    icon: "open",
     isEnabled: (context) => cursorRow(context) !== undefined,
     run: (context) => {
       const row = cursorRow(context);
@@ -40,6 +45,7 @@ export const BROWSE_COMMANDS: readonly BrowseCommand[] = [
   {
     id: "entry.openInNewTab",
     titleKey: "commands.entry.openInNewTab",
+    icon: "openInNewTab",
     // A middle click on a folder row, or the file menu: the folder opens behind the active tab.
     isEnabled: (context) => {
       const row = cursorRow(context);
@@ -61,18 +67,21 @@ export const BROWSE_COMMANDS: readonly BrowseCommand[] = [
   {
     id: "entry.contextMenu",
     titleKey: "commands.entry.contextMenu",
+    icon: "contextMenu",
     isEnabled: (context) => context.openContextMenu !== undefined,
     run: (context) => context.openContextMenu?.(),
   },
   {
     id: "view.sortMenu",
     titleKey: "commands.view.sortMenu",
+    icon: "sort",
     isEnabled: (context) => context.openSortMenu !== undefined,
     run: (context) => context.openSortMenu?.(),
   },
   {
     id: "entry.download",
     titleKey: "commands.entry.download",
+    icon: "download",
     isEnabled: (context) => cursorRow(context)?.kind === "file",
     run: (context) => {
       const row = cursorRow(context);
@@ -82,6 +91,7 @@ export const BROWSE_COMMANDS: readonly BrowseCommand[] = [
   {
     id: "navigate.parent",
     titleKey: "commands.navigate.parent",
+    icon: "parent",
     isEnabled: ({ workspace }) => activeTab(workspace).location !== null,
     run: (context) => {
       const parent = parentOf(activeTab(context.workspace).location);
@@ -91,6 +101,7 @@ export const BROWSE_COMMANDS: readonly BrowseCommand[] = [
   {
     id: "navigate.back",
     titleKey: "commands.navigate.back",
+    icon: "back",
     isEnabled: ({ workspace }) =>
       activeTab(workspace).history.back.length > 0 && !activeTab(workspace).locked,
     run: ({ dispatch }) => dispatch({ type: "back" }),
@@ -98,6 +109,7 @@ export const BROWSE_COMMANDS: readonly BrowseCommand[] = [
   {
     id: "navigate.forward",
     titleKey: "commands.navigate.forward",
+    icon: "forward",
     isEnabled: ({ workspace }) =>
       activeTab(workspace).history.forward.length > 0 && !activeTab(workspace).locked,
     run: ({ dispatch }) => dispatch({ type: "forward" }),
@@ -109,6 +121,7 @@ export const BROWSE_COMMANDS: readonly BrowseCommand[] = [
     (panel): BrowseCommand => ({
       id: panel === 0 ? "root.chooseLeft" : "root.chooseRight",
       titleKey: panel === 0 ? "commands.root.chooseLeft" : "commands.root.chooseRight",
+      icon: "roots",
       // Shows the roots overview in that panel, cursor on the root shown now.
       run: (context) => {
         const location = activeTab(context.workspace, panel).location;
@@ -120,16 +133,19 @@ export const BROWSE_COMMANDS: readonly BrowseCommand[] = [
   {
     id: "path.edit",
     titleKey: "commands.path.edit",
+    icon: "editPath",
     run: ({ workspace, editPath }) => editPath(workspace.activePanel),
   },
   {
     id: "view.refresh",
     titleKey: "commands.view.refresh",
+    icon: "refresh",
     run: ({ workspace, refresh }) => refresh(workspace.activePanel),
   },
   {
     id: "view.toggleHidden",
     titleKey: "commands.view.toggleHidden",
+    icon: "showHidden",
     run: ({ workspace, dispatch }) =>
       dispatch({ type: "setShowHidden", showHidden: !activeTab(workspace).showHidden }),
   },
@@ -137,6 +153,7 @@ export const BROWSE_COMMANDS: readonly BrowseCommand[] = [
     (key): BrowseCommand => ({
       id: `view.sortBy.${key}`,
       titleKey: `commands.view.sortBy.${key}`,
+      icon: SORT_ICONS[key],
       // Choosing the current key again reverses the direction.
       run: ({ workspace, dispatch }) => {
         const { sort } = activeTab(workspace);

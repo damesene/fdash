@@ -22,6 +22,7 @@ export const TAB_STRIP_COMMANDS: readonly BrowseCommand[] = [
   {
     id: "tab.new",
     titleKey: "commands.tab.new",
+    icon: "newTab",
     run: ({ workspace, dispatch, newTabId, tabDefaults }) => {
       const tab = activeTab(workspace);
       dispatch({
@@ -36,6 +37,7 @@ export const TAB_STRIP_COMMANDS: readonly BrowseCommand[] = [
   {
     id: "tab.close",
     titleKey: "commands.tab.close",
+    icon: "closeTab",
     // The target tab (a middle click on its header), else the active one; never a panel's last
     // tab or a locked one.
     isEnabled: (context) => {
@@ -57,6 +59,7 @@ export const TAB_STRIP_COMMANDS: readonly BrowseCommand[] = [
     (direction): BrowseCommand => ({
       id: `tab.${direction}`,
       titleKey: `commands.tab.${direction}`,
+      icon: direction === "next" ? "nextTab" : "previousTab",
       isEnabled: (context) => tabsInReach(context).length > 1,
       run: (context) => {
         const step = direction === "next" ? 1 : -1;
@@ -77,6 +80,7 @@ export const TAB_STRIP_COMMANDS: readonly BrowseCommand[] = [
     (_, index): BrowseCommand => ({
       id: `tab.goto${index + 1}`,
       titleKey: `commands.tab.goto${index + 1}`,
+      icon: "gotoTab",
       isEnabled: (context) => tabsInReach(context).length > index,
       run: (context) => {
         const target = tabsInReach(context)[index];
@@ -87,6 +91,7 @@ export const TAB_STRIP_COMMANDS: readonly BrowseCommand[] = [
   {
     id: "tab.toggleLock",
     titleKey: "commands.tab.toggleLock",
+    icon: "lock",
     run: ({ workspace, dispatch }) => {
       const tab = activeTab(workspace);
       dispatch({ type: "setLocked", tabId: tab.id, locked: !tab.locked });

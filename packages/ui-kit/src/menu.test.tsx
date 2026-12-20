@@ -191,4 +191,30 @@ describe("Menu on fine input", () => {
     const menu = screen.getByRole("dialog", { name: "More actions" });
     expect(fireEvent.contextMenu(menu)).toBe(false);
   });
+
+  it.each(["fine", "coarse"] as const)(
+    "draws an item's icon before its label on %s input, named by the label",
+    (input) => {
+      render(
+        <UiRoot input={input} theme="system">
+          <Menu
+            title="File"
+            items={[
+              { id: "copy", label: "Copy", icon: "copy" },
+              { id: "plain", label: "Plain" },
+            ]}
+            anchor={anchor}
+            onSelect={() => undefined}
+            onClose={() => undefined}
+          />
+        </UiRoot>,
+      );
+      const copy = screen.getByRole("menuitem", { name: "Copy" });
+      const icon = within(copy).getByTestId("menu-item-icon");
+      expect(icon.getAttribute("aria-hidden")).toBe("true");
+      expect(
+        within(screen.getByRole("menuitem", { name: "Plain" })).queryByTestId("menu-item-icon"),
+      ).toBeNull();
+    },
+  );
 });

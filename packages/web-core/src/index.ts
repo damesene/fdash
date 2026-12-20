@@ -26,6 +26,7 @@ export * from "./commands/action-bar-order.ts";
 export { type BarItem, functionKeyItems, headerItems } from "./commands/bar-items.ts";
 export { BROWSE_COMMANDS } from "./commands/browse-commands.ts";
 export type { BrowseContext } from "./commands/browse-context.ts";
+export * from "./commands/command-icons.ts";
 export { type Command, type CommandOutcome, CommandRegistry } from "./commands/command-registry.ts";
 export {
   type ActionItem,

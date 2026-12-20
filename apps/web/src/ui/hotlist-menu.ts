@@ -4,6 +4,7 @@ import { activeTab, type CommandRegistry, type HotlistItem, hotlistItems } from 
 import type { TFunction } from "i18next";
 import type { RunExtra } from "../features/shell/use-shell-context.ts";
 import type { AppContext } from "./app-shell-parts.ts";
+import { iconOf } from "./command-icon.ts";
 
 /** What running a hotlist item means: its command, with the bookmark it opens. */
 function extraOf(item: HotlistItem): RunExtra {
@@ -31,6 +32,7 @@ export function hotlistMenu(
         item.bookmark === undefined
           ? t(item.labelKey ?? item.commandId)
           : (item.name ?? formatPathText(item.bookmark)),
+      icon: iconOf(registry.get(item.commandId)),
       disabled: !registry.isEnabled(item.commandId, { ...context, ...extraOf(item) }),
       ...(item.separatorBefore === true ? { separatorBefore: true } : {}),
     }),

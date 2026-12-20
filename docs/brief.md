@@ -824,7 +824,7 @@ Keyboard shortcuts are active in every layout. Users can override layout (auto, 
 
 ### 11.4 Commands and keymap
 
-`Command { id, titleKey, icon?, when, run(ctx) }`. The keymap maps key chords to command ids. Shortcuts are ignored while focus is in a text input, except Escape. Chords are matched on `KeyboardEvent.code` (physical key), not on `key`, so they work with any keyboard layout and with macOS Option combinations.
+`Command { id, titleKey, icon?, when, run(ctx) }`. Every action has an icon and a title (owner decision 2026-12-20): `icon` names the icon by meaning, a bar draws the icon alone (named by the title), every menu (file context menu, tab, path, More, Sort, Selection, hotlist) draws the icon before the title; every built-in command that a menu, a bar or the header lists has its own icon, and a command without one (a plugin's) gets a generic icon. The keymap maps key chords to command ids. Shortcuts are ignored while focus is in a text input, except Escape. Chords are matched on `KeyboardEvent.code` (physical key), not on `key`, so they work with any keyboard layout and with macOS Option combinations.
 
 Browsers reserve some shortcuts in a normal tab (for example Ctrl/Cmd+T, Ctrl/Cmd+W, Ctrl/Cmd+N, Ctrl/Cmd+Tab), so the defaults avoid them. Function keys have browser defaults too (F5 reload, F3 find, F7 caret browsing); the app calls `preventDefault` and the end-to-end suite verifies this in Chromium. A clickable function-key bar at the bottom of the desktop layout works as a fallback and for discoverability.
 

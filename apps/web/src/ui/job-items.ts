@@ -102,7 +102,7 @@ function draftActions(t: TFunction, draft: ClipboardDraft, isEnabled: JobCommand
       id: "clipboard.clear",
       label: t("jobs.discard"),
       name: t("jobs.discardJob", { label }),
-      icon: "remove",
+      icon: "discard",
     },
   ];
 }

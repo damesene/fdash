@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { headerItems } from "@fdash/web-core";
+import { FILE_COMMANDS, headerItems, SHELL_COMMANDS } from "@fdash/web-core";
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import type { ComponentType } from "react";
 import { afterEach, describe, expect, it } from "vitest";
@@ -21,6 +21,7 @@ function model(overrides: { readonly disabled?: readonly string[] } = {}) {
     actions: headerActions(
       t,
       headerItems((id) => !(overrides.disabled ?? []).includes(id)),
+      (id) => [...SHELL_COMMANDS, ...FILE_COMMANDS].find((command) => command.id === id),
     ),
     run: (id) => void ran.push(id),
   };

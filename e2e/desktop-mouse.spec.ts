@@ -75,6 +75,7 @@ test("the right button held opens the file menu at the pointer, never the browse
   await app.menus.expectAt(FILE_MENU, point);
   await app.mouse.expectNoNativeMenu();
   await app.menus.expectShortcut(FILE_MENU, "Delete", "F8");
+  await app.menus.expectIcons(FILE_MENU);
   await app.menus.close(FILE_MENU);
   // The hold opened the menu without marking the row and moved the cursor there.
   await app.left.expectSelected([]);

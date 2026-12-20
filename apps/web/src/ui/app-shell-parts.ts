@@ -6,6 +6,7 @@ import {
   type ClipboardDraft,
   type CommandMenuKind,
   type CommandRegistry,
+  commandIcon,
   inSelectionMode,
   type JobsContext,
   type Keymap,
@@ -18,6 +19,7 @@ import {
 import type { TFunction } from "i18next";
 import { failureText } from "../features/errors/error-text.ts";
 import type { ActionBarState } from "../features/shell/use-action-bar.ts";
+import { iconOf } from "./command-icon.ts";
 
 /** What commands see: the file panels, the jobs, the clipboard, the tab menu's and the shell's services. */
 export type AppContext = JobsContext & ClipboardContext & TabMenuContext & ShellCommandContext;
@@ -76,6 +78,7 @@ export function menuState(
     hasDraft,
     actionBar,
     isEnabled: (id) => registry.isEnabled(id, context),
+    iconOf: (id) => commandIcon(registry.get(id)),
   };
 }
 
@@ -100,6 +103,7 @@ export function menuItems(
         entry.commandId === "tab.toggleLock"
           ? t(locked ? "tabMenu.unlock" : "tabMenu.lock")
           : t(registry.get(entry.commandId)?.titleKey ?? entry.commandId),
+      icon: iconOf({ icon: entry.icon }),
       disabled: !entry.enabled,
       ...(entry.shortcut === null ? {} : { shortcut: entry.shortcut }),
     }),
