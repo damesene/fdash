@@ -18,26 +18,29 @@ const input = (overrides: Partial<Parameters<typeof actionBar>[0]> = {}) => ({
 });
 
 describe("action bar", () => {
-  it("shows View, New folder, Refresh, Sort, Select all, Paste with a draft and More by default on a wide bar", () => {
+  it("shows Paste with a draft, New folder, Select all, Sort, Refresh, Copy and More by default on a wide bar", () => {
     const bar = actionBar(input({ hasDraft: true }));
     expect(bar.map(label)).toEqual([
-      "view.toggleHidden",
-      "folder.create",
-      "view.refresh",
-      "view.sortMenu",
-      "selection.all",
       "clipboard.paste",
+      "folder.create",
+      "selection.all",
+      "view.sortMenu",
+      "view.refresh",
+      "clipboard.copy",
       "menu:more",
     ]);
     expect(bar[3]).toEqual({ kind: "command", commandId: "view.sortMenu", enabled: true, menu: "sort" });
     expect(more(bar)).toEqual(DEFAULT_ACTION_BAR_ORDER.browsing.slice(6));
+    // Show hidden files is only in More by default (owner decision 2026-12-20, M4-31).
+    expect(more(bar).at(-1)).toBe("view.toggleHidden");
   });
 
   it("leaves Paste out without a draft, so the next item takes its slot", () => {
     const bar = actionBar(input());
     expect(bar.map(label)).not.toContain("clipboard.paste");
     expect(more(bar)).not.toContain("clipboard.paste");
-    expect(bar.map(label).at(-2)).toBe("clipboard.copy");
+    expect(bar.map(label)[0]).toBe("folder.create");
+    expect(bar.map(label).at(-2)).toBe("clipboard.cut");
   });
 
   it("shows Delete, Copy, Cut, Rename, Info and More in selection mode; More holds the rest", () => {
@@ -55,8 +58,8 @@ describe("action bar", () => {
 
   it("splits the list by the slots: a narrow bar moves the last icons into More, More stays", () => {
     const narrow = actionBar(input({ slots: 3 }));
-    expect(narrow.map(label)).toEqual(["view.toggleHidden", "folder.create", "menu:more"]);
-    expect(more(narrow)[0]).toBe("view.refresh");
+    expect(narrow.map(label)).toEqual(["folder.create", "selection.all", "menu:more"]);
+    expect(more(narrow)[0]).toBe("view.sortMenu");
     expect(actionBar(input({ slots: 1 })).map(label)).toEqual(["menu:more"]);
   });
 
@@ -71,7 +74,7 @@ describe("action bar", () => {
   });
 
   it("follows the user's order: Refresh moved to the end goes into More", () => {
-    const order = reorderActionBar(DEFAULT_ACTION_BAR_ORDER, "browsing", 2, 99);
+    const order = reorderActionBar(DEFAULT_ACTION_BAR_ORDER, "browsing", 4, 99);
     const bar = actionBar(input({ order }));
     expect(bar.map(label)).not.toContain("view.refresh");
     expect(more(bar).at(-1)).toBe("view.refresh");

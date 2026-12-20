@@ -16,14 +16,14 @@ import { FdashApp } from "./pages/fdash-app.ts";
  * default list's first items, named by their commands; the rest of the list is in More.
  */
 const BROWSING = [
-  "Show hidden files",
   "New folder",
-  "Refresh",
-  "Sort",
   "Select all",
+  "Sort",
+  "Refresh",
   "Copy to clipboard",
   "Cut to clipboard",
   "Rename",
+  "Delete",
   "More actions",
 ];
 
@@ -159,8 +159,8 @@ test("copies with the action bar and pastes into another folder", async ({ page 
   await app.single.expectSelected([]);
   await app.single.goTo("/work/dst");
   await app.single.expectFolder("dst");
-  // Paste takes its place in the list (after Select all) while a draft exists; Rename moves to More.
-  await app.single.expectActions([...BROWSING.slice(0, 5), "Paste", ...BROWSING.slice(5, 7), "More actions"]);
+  // Paste takes its place at the head of the list while a draft exists; Delete moves to More.
+  await app.single.expectActions(["Paste", ...BROWSING.slice(0, 7), "More actions"]);
   await app.single.action("Paste");
   await expect(app.single.row("a.txt")).toBeVisible();
   expect(existsSync(join(WORK_ROOT, "src", "a.txt"))).toBe(true);

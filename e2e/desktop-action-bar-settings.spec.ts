@@ -20,7 +20,7 @@ test("a mouse drags Sort to the top of the browsing list and the narrow window's
   // A wide window shows every item as an icon: the marker follows the last row.
   await app.actionBarSettings.expectMarkerAfter("While browsing", before.at(-1) ?? "");
 
-  await app.actionBarSettings.dragWithMouse("While browsing", "Sort", "Show hidden files");
+  await app.actionBarSettings.dragWithMouse("While browsing", "Sort", before[0] ?? "");
   await expect
     .poll(() => app.actionBarSettings.items("While browsing"))
     .toEqual(["Sort", ...before.slice(0, 3), ...before.slice(4)]);

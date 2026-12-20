@@ -57,15 +57,17 @@ describe("ActionBarDialog", () => {
   it("lists both modes with the marker after the icons this screen shows; Paste takes no slot without a draft", () => {
     const { parts } = open();
     expect(parts("While browsing").slice(0, 8)).toEqual([
-      "Show hidden files",
-      "New folder",
-      "Refresh",
-      "Sort",
-      "Select all",
       "Paste",
-      "---",
+      "New folder",
+      "Select all",
+      "Sort",
+      "Refresh",
       "Copy to clipboard",
+      "---",
+      "clipboard.cut",
     ]);
+    // Show hidden files is only in More by default (owner decision 2026-12-20, M4-31).
+    expect(parts("While browsing").at(-1)).toBe("Show hidden files");
     cleanup();
     const withDraft = open(DEFAULT_ACTION_BAR_ORDER, true);
     expect(withDraft.parts("While browsing").indexOf("---")).toBe(5);
@@ -76,17 +78,17 @@ describe("ActionBarDialog", () => {
     const { dialog, list, parts, onSave } = open();
     const save = within(dialog).getByRole("button", { name: "Save" });
     expect(save).toHaveProperty("disabled", true);
-    const steps = DEFAULT_ACTION_BAR_ORDER.browsing.length - 3;
+    const steps = DEFAULT_ACTION_BAR_ORDER.browsing.length - 5;
     for (let step = 0; step < steps; step += 1)
       fireEvent.click(within(list("While browsing")).getByRole("button", { name: "Move Refresh down" }));
     expect(parts("While browsing").at(-1)).toBe("Refresh");
     fireEvent.click(save);
     expect(onSave).toHaveBeenCalledWith({
-      browsing: reorderActionBar(DEFAULT_ACTION_BAR_ORDER, "browsing", 2, 99).browsing,
+      browsing: reorderActionBar(DEFAULT_ACTION_BAR_ORDER, "browsing", 4, 99).browsing,
       selection: [],
     });
     fireEvent.click(within(dialog).getByRole("button", { name: "Reset to defaults" }));
-    expect(parts("While browsing")[2]).toBe("Refresh");
+    expect(parts("While browsing")[4]).toBe("Refresh");
     expect(within(dialog).getByRole("button", { name: "Reset to defaults" })).toHaveProperty(
       "disabled",
       true,

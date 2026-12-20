@@ -15,21 +15,21 @@ export const ACTION_BAR_MODES: readonly ActionBarMode[] = ["browsing", "selectio
 export type ActionBarOrder = Readonly<Record<ActionBarMode, readonly string[]>>;
 
 /**
- * The default order: the bar as it was before the lists became the user's (owner decision
- * 2026-12-20), followed by what More listed. Browsing: Show hidden files, New folder, Refresh,
- * Sort, Select all, Paste, then the actions on the cursor's entry and the folder. Selection mode:
+ * The default order (owner decisions 2026-12-20). Browsing: Paste (only while a draft exists), New
+ * folder, Select all, Sort, Refresh, then the actions on the cursor's entry and the folder, and
+ * Show hidden files last, so it lands in More ("hidden files only in the menu"). Selection mode:
  * Delete, Copy, Cut, Rename, Properties, then Paste, Download, New folder, Upload (Select all and
  * Invert are in the selection menu of the selected count). Each list holds exactly the commands
- * its mode can offer; unknown ids are dropped on decode.
+ * its mode can offer; unknown ids are dropped on decode. A stored empty list means this order, so
+ * users who never reordered follow it; a stored order is kept.
  */
 export const DEFAULT_ACTION_BAR_ORDER: ActionBarOrder = {
   browsing: [
-    "view.toggleHidden",
-    "folder.create",
-    "view.refresh",
-    "view.sortMenu",
-    "selection.all",
     "clipboard.paste",
+    "folder.create",
+    "selection.all",
+    "view.sortMenu",
+    "view.refresh",
     "clipboard.copy",
     "clipboard.cut",
     "entry.rename",
@@ -38,6 +38,7 @@ export const DEFAULT_ACTION_BAR_ORDER: ActionBarOrder = {
     "file.upload",
     "selection.invert",
     "selection.info",
+    "view.toggleHidden",
   ],
   selection: [
     "entry.delete",

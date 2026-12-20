@@ -36,8 +36,8 @@ describe("the More menu", () => {
     const narrow = state([], {
       actionBar: { order: DEFAULT_ACTION_BAR_ORDER, slots: { browsing: 3, selection: 2 } },
     });
-    expect(menuCommandIds("more", narrow).slice(0, 2)).toEqual(["view.refresh", "view.sortMenu"]);
-    const order = reorderActionBar(DEFAULT_ACTION_BAR_ORDER, "browsing", 2, 99);
+    expect(menuCommandIds("more", narrow).slice(0, 2)).toEqual(["view.sortMenu", "view.refresh"]);
+    const order = reorderActionBar(DEFAULT_ACTION_BAR_ORDER, "browsing", 4, 99);
     const moved = state([], { actionBar: { order, slots: { browsing: 7, selection: 6 } } });
     expect(menuCommandIds("more", moved).at(-1)).toBe("view.refresh");
     for (const current of [narrow, moved, state([], { selectionMode: true, selectionCount: 2 })]) {
@@ -49,11 +49,11 @@ describe("the More menu", () => {
   });
 
   it("keeps the bar's own commands enabled", () => {
-    const items = actionBarItems(state(["view.toggleHidden", "view.refresh", "folder.create"]));
+    const items = actionBarItems(state(["selection.all", "view.refresh", "folder.create"]));
     const enabled = items.flatMap((item) =>
       item.kind === "command" && item.enabled ? [item.commandId] : [],
     );
-    expect(enabled).toEqual(["view.toggleHidden", "folder.create", "view.refresh"]);
+    expect(enabled).toEqual(["folder.create", "selection.all", "view.refresh"]);
   });
 
   it("lists only actions on the entries or the folder, never navigation, tabs, path, bookmarks or jobs", () => {
