@@ -79,12 +79,18 @@
 }
 
 @layer base {
-  :root {
+  /*
+   * The colour tokens are declared again on the element that chooses a theme (UiRoot's
+   * `data-theme`): the build turns `light-dark()` into variables that follow the `color-scheme` of
+   * the element declaring the token, so tokens resolved only on `:root` would keep the system's
+   * scheme whatever the setting says.
+   */
+  :root,
+  [data-theme] {
     /*
      * Colours, tier 1: the primitive palette. Only this file uses it; the scale numbers name
      * lightness steps, never a role. Values are plain hex so the contrast test can compute them.
      */
-    color-scheme: light dark;
     --fd-palette-white: #ffffff;
     --fd-palette-black: #000000;
     --fd-palette-gray-50: #f4f6f8;
@@ -170,7 +176,11 @@
     --fd-cursor-inactive-outline: var(--fd-muted-fg);
     --fd-cursor-inactive-outline-style: dashed;
     --fd-drop-outline: var(--fd-accent);
+  }
 
+  /* Sizes do not depend on the theme: only `:root` declares them, with the default scheme. */
+  :root {
+    color-scheme: light dark;
     /* Type, spacing and shape. */
     --fd-font-sans: system-ui, sans-serif;
     --fd-font-mono: ui-monospace, monospace;

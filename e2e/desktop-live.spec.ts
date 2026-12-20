@@ -18,6 +18,22 @@ async function openMedia(app: FdashApp): Promise<void> {
   await app.left.expectCursor("Documents");
 }
 
+test("the theme setting recolours the app whatever the system's scheme is", async ({ page }) => {
+  const app = new FdashApp(page);
+  await page.emulateMedia({ colorScheme: "light" });
+  await openMedia(app);
+  await app.expectColours("light");
+  await app.openSettings();
+  await app.settings.chooseTheme("Dark");
+  await app.settings.save();
+  await app.expectTheme("dark");
+  await page.emulateMedia({ colorScheme: "dark" });
+  await app.openSettings();
+  await app.settings.chooseTheme("Light");
+  await app.settings.save();
+  await app.expectTheme("light");
+});
+
 test("a change made elsewhere arrives live, so saving on top of it simply saves", async ({
   page,
   request,

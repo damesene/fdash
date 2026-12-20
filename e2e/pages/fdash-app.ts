@@ -268,6 +268,25 @@ export class FdashApp {
         this.#page.evaluate(`document.querySelector("[data-input]")?.getAttribute("data-theme") ?? "system"`),
       )
       .toBe(theme);
+    if (theme !== "system") await this.expectColours(theme);
+  }
+
+  /**
+   * The app is drawn in the light or the dark colours: the root's background is light or dark
+   * (relative luminance of its computed colour), whatever the system's scheme is.
+   */
+  async expectColours(scheme: "light" | "dark"): Promise<void> {
+    await expect
+      .poll(() =>
+        this.#page.evaluate(`(() => {
+          const element = document.querySelector("[data-input]");
+          const [r, g, b] = (element ? getComputedStyle(element).backgroundColor : "")
+            .match(/\\d+(\\.\\d+)?/g)?.map(Number) ?? [0, 0, 0];
+          const linear = (c) => ((c /= 255) <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+          return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b) < 0.2 ? "dark" : "light";
+        })()`),
+      )
+      .toBe(scheme);
   }
 
   /** Focus is back on the Settings button (where it was before the dialog opened). */

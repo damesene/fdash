@@ -23,12 +23,23 @@ function withoutComments(css: string): string {
   return css.replace(/\/\*[\s\S]*?\*\//g, "");
 }
 
-/** The declarations (`name: value`) of the first block whose prelude is `prelude`. */
+/**
+ * The declarations (`name: value`) of the first block whose selector list holds `prelude`
+ * (`:root` also finds `:root, [data-theme] { ... }`).
+ */
 function block(css: string, prelude: string): ReadonlyArray<readonly [string, string]> {
   const text = withoutComments(css);
-  const start = text.indexOf(`${prelude} {`);
+  let start = -1;
+  for (let open = text.indexOf("{"); open >= 0; open = text.indexOf("{", open + 1)) {
+    const before = text.slice(0, open);
+    const selectors = before.slice(Math.max(before.lastIndexOf("{"), before.lastIndexOf("}")) + 1);
+    if (selectors.split(",").some((selector) => selector.trim() === prelude)) {
+      start = open;
+      break;
+    }
+  }
   if (start < 0) return [];
-  const body = text.slice(text.indexOf("{", start) + 1, text.indexOf("}", start));
+  const body = text.slice(start + 1, text.indexOf("}", start));
   return body
     .split(";")
     .map((declaration) => declaration.trim())
