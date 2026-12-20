@@ -1,0 +1,140 @@
+/*
+ * The one style file of fdash (AGENTS.md "Styling"): Tailwind, design tokens and the page base.
+ * Components style themselves with Tailwind utility classes in their JSX; this file holds no class
+ * selectors. Tokens are CSS variables named `--fd-*`, so plugin iframes (brief section 8) can be
+ * given the same theme.
+ *
+ * Transitional: Tailwind's preflight is left out while apps/web still renders hand-written controls
+ * styled by apps/web/src/styles.css. The migration to ui-kit primitives replaces the two imports
+ * below with `@import "tailwindcss" source(none);` when styles.css is deleted.
+ */
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+
+/* Class names are read from the components; the path is relative to this file. */
+@source "./";
+@source "../../../apps/web/src";
+
+/* `coarse:` and `fine:` variants follow the input density set on the app root (UiRoot). */
+@custom-variant coarse (&:where([data-input="coarse"], [data-input="coarse"] *));
+@custom-variant fine (&:where([data-input="fine"], [data-input="fine"] *));
+
+/*
+ * Tailwind's tokens map to the `--fd-*` variables, so utilities such as `bg-surface`, `text-muted`,
+ * `h-control` or `rounded-md` follow the theme and the density at run time. The default palette
+ * is removed: components use these tokens only.
+ */
+@theme inline {
+  --color-*: initial;
+  --color-surface: var(--fd-surface);
+  --color-fg: var(--fd-fg);
+  --color-muted: var(--fd-muted);
+  --color-border: var(--fd-border);
+  --color-accent: var(--fd-accent);
+  --color-accent-fg: var(--fd-accent-fg);
+  --color-accent-subtle: var(--fd-accent-subtle);
+  --color-info: var(--fd-info);
+  --color-hover: var(--fd-hover);
+  --color-cursor: var(--fd-cursor);
+  --color-cursor-active: var(--fd-cursor-active);
+  --color-cursor-active-fg: var(--fd-cursor-active-fg);
+  --color-selected: var(--fd-selected);
+  --color-danger: var(--fd-danger);
+  --color-danger-fg: var(--fd-danger-fg);
+  --color-backdrop: var(--fd-backdrop);
+  --color-transparent: transparent;
+
+  --font-sans: var(--fd-font-sans);
+  --font-mono: var(--fd-font-mono);
+
+  --spacing: var(--fd-space);
+  --spacing-control: var(--fd-control-height);
+  --spacing-row: var(--fd-row-height);
+  --spacing-hit: var(--fd-hit-area);
+
+  --radius-sm: var(--fd-radius-sm);
+  --radius-md: var(--fd-radius-md);
+  --radius-lg: var(--fd-radius-lg);
+}
+
+@layer base {
+  :root {
+    /* Colours: system colours, so the light and dark schemes come from `color-scheme`. */
+    color-scheme: light dark;
+    --fd-surface: Canvas;
+    --fd-fg: CanvasText;
+    --fd-muted: color-mix(in srgb, CanvasText 60%, transparent);
+    --fd-border: color-mix(in srgb, CanvasText 18%, transparent);
+    --fd-accent: Highlight;
+    --fd-accent-fg: HighlightText;
+    --fd-accent-subtle: color-mix(in srgb, Highlight 8%, Canvas);
+    --fd-info: color-mix(in srgb, Highlight 15%, Canvas);
+    --fd-hover: color-mix(in srgb, CanvasText 8%, transparent);
+    --fd-cursor: color-mix(in srgb, Highlight 30%, transparent);
+    --fd-cursor-active: Highlight;
+    --fd-cursor-active-fg: HighlightText;
+    --fd-selected: light-dark(#c62828, #ef5350);
+    --fd-danger: light-dark(#b3261e, #f2b8b5);
+    --fd-danger-fg: light-dark(#ffffff, #601410);
+    --fd-backdrop: color-mix(in srgb, CanvasText 30%, transparent);
+
+    /* Type, spacing and shape. */
+    --fd-font-sans: system-ui, sans-serif;
+    --fd-font-mono: ui-monospace, monospace;
+    --fd-font-size: 14px;
+    --fd-space: 0.25rem;
+    --fd-radius-sm: 0.25rem;
+    --fd-radius-md: 0.3rem;
+    --fd-radius-lg: 0.5rem;
+
+    /* Density: fine input (mouse) is the compact desktop. */
+    --fd-control-height: 24px;
+    --fd-row-height: 28px;
+    --fd-hit-area: 0px;
+    --fd-control-gap: 0.25rem;
+  }
+
+  /* Coarse input (touch, brief 11.7 item 11): 36 px controls whose clickable area reaches 44 px. */
+  [data-input="coarse"] {
+    --fd-control-height: 36px;
+    --fd-row-height: 44px;
+    --fd-hit-area: 44px;
+    --fd-control-gap: 0.5rem;
+  }
+
+  /* Theme override; without `data-theme` (or with "system") the OS preference applies. */
+  [data-theme="light"] {
+    color-scheme: light;
+  }
+  [data-theme="dark"] {
+    color-scheme: dark;
+  }
+
+  /*
+   * The page is exactly the viewport and never scrolls as a whole; only inner areas scroll
+   * (docs/testing.md). `100dvh` keeps the mobile browser bars from causing a page scroll. Pull to
+   * refresh is the app's own; the browser's would reload the page.
+   */
+  html,
+  body,
+  #root {
+    width: 100%;
+    height: 100vh;
+    margin: 0;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+  @supports (height: 100dvh) {
+    html,
+    body,
+    #root {
+      height: 100dvh;
+    }
+  }
+  html {
+    font-family: var(--fd-font-sans);
+    font-size: var(--fd-font-size);
+    background: var(--fd-surface);
+    color: var(--fd-fg);
+  }
+}
