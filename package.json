@@ -22,6 +22,7 @@
     "build": "tsc -b && turbo run build",
     "dev": "turbo run dev",
     "format": "biome check --write .",
+    "icons": "node tooling/icon/generate-icons.mjs",
     "test:e2e": "playwright test"
   },
   "devDependencies": {
