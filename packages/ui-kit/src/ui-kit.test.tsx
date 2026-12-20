@@ -248,9 +248,11 @@ describe("PathBar", () => {
     );
     const nav = screen.getByRole("navigation", { name: "Left panel path" });
     expect(within(nav).getByRole("button", { name: "Movies" }).getAttribute("aria-current")).toBe("location");
-    // The top crumb is a home icon, named by its label; the others show their names.
-    expect(within(nav).getByRole("button", { name: "Roots" }).textContent).toBe("");
+    // The crumbs read like a path: the top crumb is its `/`, named by its label; later folders are
+    // separated by `/`.
+    expect(within(nav).getByRole("button", { name: "Roots" }).textContent).toBe("/");
     expect(within(nav).getByRole("button", { name: "Media" }).textContent).toBe("Media");
+    expect(nav.textContent).toBe("/Media/Movies");
     fireEvent.click(within(nav).getByRole("button", { name: "Roots" }));
     fireEvent.click(within(nav).getByRole("button", { name: "Media" }));
     fireEvent.click(screen.getByRole("button", { name: "Edit path" }));
@@ -300,7 +302,38 @@ describe("StatusMessage", () => {
 });
 
 describe("PathBar with a menu", () => {
-  it("shows the roots crumb as a home icon and offers the path menu", () => {
+  it("copies the exact text form when all crumbs are copied, a part as shown", () => {
+    render(
+      <PathBar
+        label="Left panel path"
+        crumbs={[
+          { key: "r", label: "Roots" },
+          { key: "d", label: "media" },
+          { key: "m", label: "50% off" },
+        ]}
+        text="/media/50%25 off"
+        editLabel="Edit path"
+        inputLabel="Path"
+        onCrumb={() => undefined}
+        onSubmit={() => undefined}
+        editToken={0}
+        onDone={() => undefined}
+      />,
+    );
+    const nav = screen.getByRole("navigation", { name: "Left panel path" });
+    const copied = (target: Node): string => {
+      target.ownerDocument?.getSelection()?.selectAllChildren(target);
+      let data = "";
+      const clipboardData = { setData: (_type: string, value: string) => (data = value) };
+      fireEvent.copy(nav, { clipboardData });
+      return data;
+    };
+    expect(copied(nav)).toBe("/media/50%25 off");
+    // A part of the crumbs keeps the browser's own copy.
+    expect(copied(within(nav).getByRole("button", { name: "media" }))).toBe("");
+  });
+
+  it("shows the roots crumb as a slash and offers the path menu", () => {
     const events: string[] = [];
     render(
       <PathBar
@@ -321,7 +354,7 @@ describe("PathBar with a menu", () => {
     );
     const nav = screen.getByRole("navigation", { name: "Path" });
     const home = within(nav).getByRole("button", { name: "Roots" });
-    expect(home.textContent).toBe("");
+    expect(home.textContent).toBe("/");
     fireEvent.click(home);
     fireEvent.click(screen.getByRole("button", { name: "Path menu" }));
     expect(events).toEqual(["crumb 0", "menu"]);

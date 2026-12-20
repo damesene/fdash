@@ -867,7 +867,7 @@ Plugin commands may recommend default keys in their manifest (for example Alt+F5
 
 ### 11.6 Desktop interaction
 
-- Two panels, each with a tab strip, an editable path bar with breadcrumbs (a home icon for the roots overview, then the root and each folder; the edit field shows the text form, `/` on the roots overview), a details list (name, extension, size, modified, plugin columns) and a status line (selection count and size, free space).
+- Two panels, each with a tab strip, an editable path bar with breadcrumbs that read like the path (`/` for the roots overview, then the root and each folder separated by `/`; copying all of them gives the exact text form, which the edit field opens; a roots-overview tab is titled `/`; the edit field shows the text form, `/` on the roots overview), a details list (name, extension, size, modified, plugin columns) and a status line (selection count and size, free space).
 - Function-key bar at the bottom; jobs indicator with a badge, opening a jobs drawer with progress, cancel and pending questions.
 - Mouse: click selects, Ctrl+click toggles, Shift+click selects a range, double-click opens, right-click opens the context menu, drag and drop works between panels and onto tab headers.
 

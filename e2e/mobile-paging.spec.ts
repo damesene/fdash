@@ -20,7 +20,7 @@ test("pages between tabs by swiping and renders only the shown tab and its neigh
   await single.goTo("/media/Movies");
   await single.expectFolder("Movies");
   // The first panel's tabs, then the second panel's (its roots overview).
-  await expect(single.tabs).toHaveText(["src", "dst", "Movies", "Roots"]);
+  await expect(single.tabs).toHaveText(["src", "dst", "Movies", "/"]);
   await expect(single.activeTab).toHaveAccessibleName("Movies");
   // Movies with its neighbours dst and Roots; src is not rendered.
   await expect(single.renderedLists).toHaveCount(3);
@@ -61,7 +61,7 @@ test("swiping past the last tab opens a new tab in the current folder; before th
   await single.swipeLeft();
   // The "New tab" page snapped into view: a tab was created there, in the current folder.
   await expect(single.tabs).toHaveCount(3);
-  await expect(single.tabs).toHaveText(["Roots", "src", "src"]);
+  await expect(single.tabs).toHaveText(["/", "src", "src"]);
   await expect(single.activeTab).toHaveAccessibleName("src");
   await single.expectFolder("src");
   await expect(single.newTabPage).toBeAttached();
@@ -95,7 +95,7 @@ test("with the device setting for the home folder, a tab opened by swiping start
   await single.swipeLeft();
   await expect(single.tabs).toHaveCount(3);
   // No home folder is set: the home is the roots overview.
-  await expect(single.tabs).toHaveText(["Roots", "src", "Roots"]);
+  await expect(single.tabs).toHaveText(["/", "src", "/"]);
   await single.expectFolder("Roots");
 });
 

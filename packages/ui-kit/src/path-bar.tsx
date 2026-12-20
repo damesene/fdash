@@ -13,7 +13,7 @@ export interface PathCrumb {
 export interface PathBarProps {
   /** Accessible name of the breadcrumb navigation, e.g. "Left panel path". */
   readonly label: string;
-  /** The first crumb is the top of the hierarchy (the roots overview, `/`): a home icon named by its label. */
+  /** The first crumb is the top of the hierarchy (the roots overview): shown as `/`, named by its label. */
   readonly crumbs: readonly PathCrumb[];
   /** The text form shown when editing. */
   readonly text: string;
@@ -100,39 +100,46 @@ export function PathBar(props: PathBarProps) {
   const last = props.crumbs.length - 1;
   return (
     <div className={barClass(props.active)}>
-      <nav aria-label={props.label} className="flex min-w-0 flex-1 self-stretch overflow-hidden">
+      <nav
+        aria-label={props.label}
+        className="flex min-w-0 flex-1 self-stretch overflow-hidden"
+        onCopy={(event) => {
+          // The crumbs read like the path (`/media/Deep`); copying all of them gives the exact text
+          // form, which the path field opens, also for names that display differently (`%`, `:`).
+          const selected = event.currentTarget.ownerDocument.getSelection()?.toString() ?? "";
+          if (selected.trim() !== (event.currentTarget.textContent ?? "").trim()) return;
+          event.preventDefault();
+          event.clipboardData.setData("text/plain", props.text);
+        }}
+      >
         {/* The path starts at the left while it fits; when it is too long, its start is cut off and
             the deepest folders stay visible (crumbs keep their width, the list overflows at its start). */}
         {/* On touch the list keeps room inside its clipping box for the crumbs' 44 px hit areas. */}
         <ol className="m-0 flex h-full min-w-0 shrink list-none justify-end overflow-hidden p-0 whitespace-nowrap coarse:gap-0 coarse:px-1">
           {props.crumbs.map((crumb, index) => (
             <li key={crumb.key} className="flex max-w-full flex-none items-center">
-              {index > 0 ? (
-                <span aria-hidden="true" className="px-[0.15rem] text-muted-fg">
-                  ›
+              {/* The first crumb is the `/` of the path; every later folder is preceded by one. */}
+              {index > 1 ? (
+                <span aria-hidden="true" className="text-muted-fg">
+                  /
                 </span>
               ) : null}
-              {index === 0 ? (
-                <IconButton
-                  label={crumb.label}
-                  variant="ghost"
-                  tabIndex={-1}
-                  aria-current={index === last ? "location" : undefined}
-                  onClick={() => props.onCrumb(index)}
-                >
-                  <Icon name="home" />
-                </IconButton>
-              ) : (
-                <Button
-                  variant="ghost"
-                  tabIndex={-1}
-                  aria-current={index === last ? "location" : undefined}
-                  onClick={() => props.onCrumb(index)}
-                  className={cn("max-w-56 min-w-0 border-0 px-1", index === last && "font-semibold")}
-                >
-                  <span className="block min-w-0 truncate">{crumb.label}</span>
-                </Button>
-              )}
+              <Button
+                variant="ghost"
+                tabIndex={-1}
+                aria-current={index === last ? "location" : undefined}
+                {...(index === 0 ? { "aria-label": crumb.label } : {})}
+                onClick={() => props.onCrumb(index)}
+                className={cn(
+                  // On touch every crumb is at least a finger wide, so a short name (or the `/`) is
+                  // hit over its own area and never through its neighbour, which sits right next to it.
+                  "max-w-56 min-w-0 border-0 px-0.5 coarse:min-w-(--fd-hit-area)",
+                  index === last && "font-semibold",
+                  index === 0 && "text-muted-fg",
+                )}
+              >
+                <span className="block min-w-0 truncate">{index === 0 ? "/" : crumb.label}</span>
+              </Button>
             </li>
           ))}
         </ol>

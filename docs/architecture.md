@@ -252,7 +252,7 @@ items from `web-core/commands/action-bar.ts`) is a row of icon buttons named by 
 selection mode it starts with Done and the selected count over the size (`selectionSummary`),
 which opens the selection menu. Properties (`selection.info`) shows `selectionInfo` in a `Modal`
 (a sheet on touch).
-The breadcrumb row has a home icon (the roots crumb, in both layouts) and a ⋮ path menu. Pull to refresh is a
+The breadcrumb row reads like the path, `/media/Deep/level 1` (the roots crumb is the leading `/`, named "Roots"; copying all crumbs gives the exact text form; in both layouts) and a ⋮ path menu. Pull to refresh is a
 spinner (`PullIndicator`) driven by `web-core/gestures/pull-progress.ts` and the listing query's
 fetching state (`usePullToRefresh`).
 

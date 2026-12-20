@@ -205,8 +205,9 @@ export function StatusLine({ tab, view, label, quickSearch, message, ...props }:
   );
 }
 
-/** A tab's title in a tab strip: the folder's name, or "Roots". */
+/** A tab's title in a tab strip: the folder's name, or `/` for the roots overview (as in the path). */
 export function tabTitle(location: TabLocation, roots: readonly RootDto[], rootsLabel: string): string {
+  if (location === null) return ROOTS_TEXT;
   return crumbsOf(location, roots, rootsLabel).at(-1)?.label ?? "";
 }
 

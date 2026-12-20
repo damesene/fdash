@@ -268,7 +268,7 @@ export class SingleLayout extends SinglePager {
     return this.page.getByRole("banner").getByRole("button");
   }
 
-  /** The breadcrumbs (the first is the home icon), "Edit path", the path menu and "New tab". */
+  /** The breadcrumbs (the first is the leading `/`, named "Roots"), "Edit path", the path menu and "New tab". */
   get pathAndStripTargets(): Locator {
     return this.pathBar
       .getByRole("button")
