@@ -1,7 +1,9 @@
 import type { BookmarkDto, RootDto, TabSetDto, UserSettingsDto, VfsPathDto } from "@fdash/contracts";
+import type { JobCardItem, JobItem } from "@fdash/ui-kit";
 import type {
   CommandRegistry,
   DeviceSettings,
+  JobsSummary,
   Keymap,
   PanelIndex,
   TabDefaults,
@@ -44,6 +46,25 @@ export interface BarModel {
   readonly onMenu: (menu: ShellMenu) => void;
 }
 
+/**
+ * The user's jobs as every layout can show them (owner decision 2026-12-20): the jobs list (the
+ * dual layout's corner panel, the phone's sheet), the cards in the corner, and what the indicator
+ * or the phone's progress strip says. Buttons run job commands by id (`targetJobId` for one job).
+ */
+export interface JobsModel {
+  readonly open: boolean;
+  /** The corner panel stays open when the user clicks elsewhere. */
+  readonly pinned: boolean;
+  /** Id of the jobs list (the indicator's `aria-controls`). */
+  readonly panelId: string;
+  readonly summary: JobsSummary;
+  readonly items: readonly JobItem[];
+  readonly cards: readonly JobCardItem[];
+  /** Cards that did not fit ("+N more"). */
+  readonly more: number;
+  readonly run: RunCommand;
+}
+
 /** The workspace model and the shell's services a layout shows the file panels with. */
 interface WorkspaceModel {
   readonly store: WorkspaceStore;
@@ -81,4 +102,5 @@ export interface LayoutProps {
   readonly header: HeaderModel;
   readonly workspace: WorkspaceModel;
   readonly bar: BarModel;
+  readonly jobs: JobsModel;
 }

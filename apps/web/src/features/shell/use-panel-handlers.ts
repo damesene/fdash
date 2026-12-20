@@ -20,6 +20,10 @@ export interface PanelHandlers {
   readonly onPathMenu: (anchor: MenuAnchor) => void;
   /** A middle click on a tab: close it (`tab.close` on that tab). */
   readonly onTabClose: (tabId: string) => void;
+  /** The path row's star: this panel's bookmark hotlist at the star. */
+  readonly onHotlist: (anchor: HTMLElement) => void;
+  /** Receives the path row's star (Ctrl+D opens the hotlist there). */
+  readonly starRef: (element: HTMLElement | null) => void;
 }
 
 /**
@@ -36,6 +40,8 @@ export function usePanelHandlers(options: {
   readonly menus: {
     readonly openTabMenu: (anchor?: MenuAnchor) => void;
     readonly openPathMenu: (anchor: MenuAnchor) => void;
+    readonly openHotlist: (panel: PanelIndex, anchor: MenuAnchor) => void;
+    readonly starElement: (panel: PanelIndex) => (element: HTMLElement | null) => void;
   };
 }) {
   const { t, store, run, focusList, setMessage } = options;
@@ -74,6 +80,8 @@ export function usePanelHandlers(options: {
       options.menus.openPathMenu(anchor);
     },
     onTabClose: (tabId) => run("tab.close", { targetTabId: tabId }),
+    onHotlist: (anchor) => options.menus.openHotlist(panel, anchor),
+    starRef: options.menus.starElement(panel),
   });
 
   /** Opens `path` in the active panel (a bookmark, a root). */

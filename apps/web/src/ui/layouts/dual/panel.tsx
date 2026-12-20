@@ -1,4 +1,4 @@
-import type { RootDto } from "@fdash/contracts";
+import type { BookmarkDto, RootDto } from "@fdash/contracts";
 import { cn, type MenuAnchor, TabStrip } from "@fdash/ui-kit";
 import type { PanelIndex, PanelState, TabLocation } from "@fdash/web-core";
 import { useState } from "react";
@@ -28,6 +28,7 @@ export interface PanelProps extends ListEvents {
   readonly active: boolean;
   readonly view: PanelView;
   readonly roots: readonly RootDto[];
+  readonly bookmarks: readonly BookmarkDto[];
   readonly formats: Formats;
   readonly quickSearch: string | null;
   readonly focusToken: number;
@@ -43,6 +44,9 @@ export interface PanelProps extends ListEvents {
   /** Opens the tab menu of a tab (right-click at the pointer, or a long-press with a finger). */
   readonly onTabMenu: (tabId: string, anchor?: MenuAnchor) => void;
   readonly onPathMenu: (anchor: MenuAnchor) => void;
+  /** The path row's star: this panel's bookmark hotlist. */
+  readonly onHotlist: (anchor: HTMLElement) => void;
+  readonly starRef: (element: HTMLElement | null) => void;
   /** A middle click on a tab closes it. */
   readonly onTabClose: (tabId: string) => void;
   /** A finger was held on the list (the pressed row was reported through `onRowPress`). */
@@ -118,6 +122,9 @@ export function Panel(props: PanelProps) {
         onSubmitPath={props.onSubmitPath}
         onPathDone={props.onPathDone}
         onPathContextMenu={props.onPathMenu}
+        bookmarks={props.bookmarks}
+        onHotlist={props.onHotlist}
+        starRef={props.starRef}
       />
       <div
         className="grid min-h-0 min-w-0"

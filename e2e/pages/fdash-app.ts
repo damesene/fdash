@@ -68,6 +68,19 @@ export class FdashApp {
     this.splitter = new PanelSplitter(page);
   }
 
+  /**
+   * Lets the test move the page's clock on (`passTime`) instead of waiting; time otherwise runs
+   * as usual. Call before {@link open}.
+   */
+  async controlTime(): Promise<void> {
+    await this.#page.clock.install();
+  }
+
+  /** Moves the page's clock on by `ms` milliseconds, firing the timers due (see `controlTime`). */
+  async passTime(ms: number): Promise<void> {
+    await this.#page.clock.fastForward(ms);
+  }
+
   async open(path = "/"): Promise<void> {
     await this.#page.goto(path);
     // The list, or a question a job asks at once (a modal dialog hides the list from roles).
@@ -180,9 +193,11 @@ export class FdashApp {
     await expect((await this.activeList()).getByRole("option", { name, exact: true })).toBeVisible();
   }
 
-  /** The roots, bookmarks and tab sets dialog of the header. */
+  /** The roots, bookmarks and tab sets dialog: "Manage bookmarks…" of the shown path row's star. */
   async openBookmarks(): Promise<BookmarksList> {
-    await this.#page.getByRole("banner").getByRole("button", { name: "Bookmarks" }).click();
+    const hotlist = (await this.isSingle()) ? this.single.hotlist : this.left.hotlist;
+    await hotlist.open();
+    await hotlist.choose("Manage bookmarks…");
     return new BookmarksList(this.#page.getByRole("dialog", { name: "Bookmarks" }));
   }
 
@@ -242,12 +257,13 @@ export class FdashApp {
 
   /**
    * Presses `key` and reports whether the page kept it from the browser (`preventDefault`), so a
-   * spec can prove that F3, F5 and F7 never reach their browser defaults. The probe listens last,
-   * on `window` in the bubble phase, after the app's own listener.
+   * spec can prove that F3, F5, F7 and Ctrl+D never reach their browser defaults. The probe listens
+   * last, on `window` in the bubble phase, after the app's own listener; it skips the presses of
+   * the modifiers alone (`Control` before `d`).
    */
   async pressIsKeptFromBrowser(key: string): Promise<boolean> {
     await this.#page.evaluate(
-      `window.__fdashKept = null; window.addEventListener("keydown", (event) => { window.__fdashKept = event.defaultPrevented; }, { once: true });`,
+      `window.__fdashKept = null; window.addEventListener("keydown", function probe(event) { if (["Control", "Shift", "Alt", "Meta"].includes(event.key)) return; window.__fdashKept = event.defaultPrevented; window.removeEventListener("keydown", probe); });`,
     );
     await this.#page.keyboard.press(key);
     return (await this.#page.evaluate("window.__fdashKept")) === true;

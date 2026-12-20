@@ -24,17 +24,9 @@ export function PhoneHeader({ notice, connected, actions, run }: HeaderModel) {
             label={action.label}
             variant="ghost"
             disabled={!action.enabled}
-            aria-expanded={action.expanded}
-            aria-controls={action.controls}
-            aria-haspopup={action.hasPopup}
             onClick={() => run(action.commandId)}
           >
             <Icon name={action.icon} />
-            {action.badge === undefined ? null : (
-              <span className="absolute top-0 right-0 min-w-4 rounded-full bg-accent px-1 text-meta leading-4 text-accent-fg">
-                {action.badge}
-              </span>
-            )}
           </IconButton>
         ))}
       </div>

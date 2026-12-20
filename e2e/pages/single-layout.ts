@@ -3,6 +3,7 @@ import {
   DIRECTION_LOCK_DISTANCE_PX,
   LONG_PRESS_MS,
 } from "../../packages/web-core/src/gestures/gesture-constants.ts";
+import { BookmarkHotlist } from "./hotlist.ts";
 import { BookmarksList } from "./menus.ts";
 import { SingleLayoutChecks } from "./single-layout-checks.ts";
 import { SinglePager } from "./single-pager.ts";
@@ -19,6 +20,11 @@ export class SingleLayout extends SinglePager {
   constructor(page: Page) {
     super(page);
     this.checks = new SingleLayoutChecks(page);
+  }
+
+  /** The star at the end of the shown tab's path row and its bookmark hotlist (a sheet). */
+  get hotlist(): BookmarkHotlist {
+    return new BookmarkHotlist(this.page, this.main, (target) => this.touch.tap(target));
   }
 
   get strip(): Locator {
@@ -273,16 +279,20 @@ export class SingleLayout extends SinglePager {
     return this.tabs;
   }
 
-  /** The header's buttons (Upload, Jobs, Bookmarks, Settings). */
+  /** The header's buttons (Upload, Settings). */
   get headerTargets(): Locator {
     return this.page.getByRole("banner").getByRole("button");
   }
 
-  /** The breadcrumbs (the first is the leading `/`, named "Roots"), "Edit path", the path menu and "New tab". */
+  /**
+   * The breadcrumbs (the first is the leading `/`, named "Roots"), "Edit path", the bookmarks star,
+   * the path menu and "New tab".
+   */
   get pathAndStripTargets(): Locator {
     return this.pathBar
       .getByRole("button")
       .or(this.main.getByRole("button", { name: "Edit path" }))
+      .or(this.main.getByRole("button", { name: "Bookmarks", exact: true }))
       .or(this.main.getByRole("button", { name: "Path actions" }))
       .or(this.main.getByRole("button", { name: "New tab", exact: true }));
   }

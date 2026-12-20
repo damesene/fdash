@@ -8,7 +8,6 @@ import {
   type DeviceSettingsStore,
   headerItems,
   INITIAL_QUESTION_STATE,
-  isActiveJob,
   type NavigationController,
   nameCollator,
   type Platform,
@@ -16,11 +15,12 @@ import {
   questionToAsk,
   selectionSummary,
 } from "@fdash/web-core";
-import { useCallback, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useClipboard } from "../features/clipboard/use-clipboard.ts";
 import { useFileActions } from "../features/files/use-file-actions.ts";
 import { useFolderPicker } from "../features/folder-picker/use-folder-picker.ts";
+import { useJobCorner } from "../features/jobs/use-job-corner.ts";
 import { useKeyboard } from "../features/keyboard/use-keyboard.ts";
 import { useLayout } from "../features/layout/use-layout.ts";
 import { createFormatters } from "../features/panel/format.ts";
@@ -39,7 +39,8 @@ import { useShellNotices } from "../features/shell/use-shell-notices.ts";
 import { useWorkspace, type WorkspaceStore } from "../features/workspace/workspace-store.ts";
 import { headerNotice } from "./app-shell-parts.ts";
 import { DraftsBar } from "./drafts-bar.tsx";
-import { JobsPanel } from "./jobs-panel.tsx";
+import { jobsModel } from "./job-items.ts";
+import { JobQuestions } from "./job-questions.tsx";
 import { headerActions } from "./layouts/header-actions.ts";
 import { LAYOUTS } from "./layouts/layouts.ts";
 import { ShellDialogs, shellDialogOpen } from "./shell-dialogs.tsx";
@@ -84,11 +85,10 @@ export function AppShell({
   const tabDefaults = useTabDefaultsSync(store, settings, settingsQuery.data !== undefined);
   const signals = usePanelSignals(workspace.activePanel);
   const quickSearch = useQuickSearch(store, rowsRef, collator);
-  const [jobsOpen, setJobsOpen] = useState(false);
+  const corner = useJobCorner(jobs, data.jobsLoaded);
   const menus = useShellMenus(store, rowsRef);
   const [dragging, setDragging] = useState(false);
   const [questions, setQuestions] = useState<QuestionState>(INITIAL_QUESTION_STATE);
-  const jobsDrawerId = useId();
   const drafts = clipboardDrafts(jobs);
   const formatters = useMemo(() => createFormatters(settings), [settings]);
   const picker = useFolderPicker();
@@ -125,7 +125,9 @@ export function AppShell({
     clipboard: clipboard.actions,
     jobs,
     runJobAction: jobActions.run,
-    toggleJobs: () => setJobsOpen((open) => !open),
+    toggleJobs: corner.toggle,
+    toggleJobsPin: corner.togglePin,
+    dismissJobCard: corner.dismiss,
     setQuestions,
     setNotice: notices.setNotice,
     bookmarks,
@@ -135,6 +137,7 @@ export function AppShell({
     saveSettingsPatch: notices.saveSettingsPatch,
     saveTabSet: dialogs.askTabSetName,
     showBookmarks: () => menus.setMenu({ kind: "bookmarks" }),
+    openHotlist: () => menus.openHotlist(),
     settingsAvailable: !settingsQuery.isError,
     openSettings: dialogs.openSettings,
     editPath: signals.editPath,
@@ -198,7 +201,6 @@ export function AppShell({
             actions: headerActions(
               t,
               headerItems((commandId) => registry.isEnabled(commandId, commandContext)),
-              { activeJobs: jobs.filter(isActiveJob).length, jobsOpen, jobsDrawerId },
             ),
             run,
           }}
@@ -230,26 +232,10 @@ export function AppShell({
                 store.dispatch({ type: "setCursor", name });
               },
             },
-            bottom: (
-              <JobsPanel
-                jobs={jobs}
-                loaded={data.jobsLoaded}
-                open={jobsOpen}
-                drawerId={jobsDrawerId}
-                roots={roots}
-                formats={formatters}
-                questions={questions}
-                onQuestions={setQuestions}
-                isEnabled={(commandId, jobId) =>
-                  registry.isEnabled(commandId, { ...commandContext, targetJobId: jobId })
-                }
-                onCommand={(commandId, jobId) =>
-                  void registry.execute(commandId, { ...shell.contextRef.current(), targetJobId: jobId })
-                }
-                onNotice={notices.setNotice}
-              />
-            ),
           }}
+          jobs={jobsModel(t, corner, jobs, run, (commandId, jobId) =>
+            registry.isEnabled(commandId, { ...commandContext, targetJobId: jobId }),
+          )}
           workspace={{
             store,
             workspace,
@@ -285,6 +271,15 @@ export function AppShell({
           }}
         />
       )}
+      <JobQuestions
+        jobs={jobs}
+        loaded={data.jobsLoaded}
+        roots={roots}
+        formats={formatters}
+        questions={questions}
+        onQuestions={setQuestions}
+        onNotice={notices.setNotice}
+      />
       <ShellDialogs
         t={t}
         registry={registry}

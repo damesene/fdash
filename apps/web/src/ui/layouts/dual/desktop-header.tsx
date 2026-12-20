@@ -23,9 +23,6 @@ export function DesktopHeader({ notice, connected, actions, run }: HeaderModel) 
             key={action.commandId}
             className="min-w-0"
             disabled={!action.enabled}
-            aria-expanded={action.expanded}
-            aria-controls={action.controls}
-            aria-haspopup={action.hasPopup}
             onClick={() => run(action.commandId)}
           >
             <span className="block min-w-0 truncate">{action.label}</span>

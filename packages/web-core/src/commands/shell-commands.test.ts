@@ -8,6 +8,7 @@ function setup(settingsAvailable: boolean) {
   for (const command of SHELL_COMMANDS) registry.register(command);
   const context: ShellCommandContext = {
     showBookmarks: () => calls.push("bookmarks"),
+    openHotlist: () => calls.push("hotlist"),
     settingsAvailable,
     openSettings: () => calls.push("settings"),
   };
@@ -15,11 +16,12 @@ function setup(settingsAvailable: boolean) {
 }
 
 describe("shell commands", () => {
-  it("open the bookmarks and the settings", async () => {
+  it("open the bookmarks, the hotlist and the settings", async () => {
     const { calls, registry, context } = setup(true);
     await registry.execute("bookmarks.show", context);
+    await registry.execute("bookmarks.hotlist", context);
     await registry.execute("settings.open", context);
-    expect(calls).toEqual(["bookmarks", "settings"]);
+    expect(calls).toEqual(["bookmarks", "hotlist", "settings"]);
   });
 
   it("cannot open the settings while they did not load", async () => {

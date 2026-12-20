@@ -63,6 +63,8 @@ function props(
     onSnap: ignore,
     onTabMenu: (tabId) => events.push(`menu ${tabId}`),
     onPathMenu: ignore,
+    onHotlist: ignore,
+    starRef: ignore,
     onLongPress: ignore,
     onRefresh: () => events.push("refresh"),
     canSwipe: () => true,

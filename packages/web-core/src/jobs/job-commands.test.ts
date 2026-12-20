@@ -1,7 +1,12 @@
 import type { JobDto } from "@fdash/contracts";
 import { describe, expect, it } from "vitest";
 import { CommandRegistry } from "../commands/command-registry.ts";
-import { JOB_ACTION_COMMAND_IDS, JOB_COMMANDS, type JobsContext } from "./job-commands.ts";
+import {
+  JOB_ACTION_COMMAND_IDS,
+  JOB_CARD_COMMAND_IDS,
+  JOB_COMMANDS,
+  type JobsContext,
+} from "./job-commands.ts";
 
 const question = {
   questionId: "q1",
@@ -31,6 +36,8 @@ function setup(jobs: readonly JobDto[]) {
     jobs,
     ...(targetJobId === undefined ? {} : { targetJobId }),
     toggleJobs: () => void calls.push("toggle"),
+    toggleJobsPin: () => void calls.push("pin"),
+    dismissJobCard: (id) => void calls.push(`dismiss ${id}`),
     answerJob: (id) => void calls.push(`answer ${id}`),
     runJobAction: (id, action) => void calls.push(`${action} ${id}`),
   });
@@ -42,6 +49,25 @@ describe("job commands", () => {
     const { registry, calls, context } = setup([]);
     expect(await registry.execute("jobs.toggle", context())).toEqual({ status: "ran" });
     expect(calls).toEqual(["toggle"]);
+  });
+
+  it("pins the panel without a target", async () => {
+    const { registry, calls, context } = setup([]);
+    await registry.execute("jobs.togglePin", context());
+    expect(calls).toEqual(["pin"]);
+  });
+
+  it("offers on a card Answer, Cancel or Resume while they apply, and Dismiss once the job ended", async () => {
+    const jobs = [job("r", "running"), job("f", "failed"), job("i", "interrupted"), job("d", "succeeded")];
+    const { registry, calls, context } = setup(jobs);
+    const enabled = (id: string) =>
+      JOB_CARD_COMMAND_IDS.filter((command) => registry.isEnabled(command, context(id)));
+    expect(enabled("r")).toEqual(["job.cancel"]);
+    expect(enabled("f")).toEqual(["job.dismissCard"]);
+    expect(enabled("i")).toEqual(["job.resume", "job.dismissCard"]);
+    expect(enabled("d")).toEqual(["job.dismissCard"]);
+    await registry.execute("job.dismissCard", context("f"));
+    expect(calls).toEqual(["dismiss f"]);
   });
 
   it("acts on the target job only when the action applies to it", async () => {

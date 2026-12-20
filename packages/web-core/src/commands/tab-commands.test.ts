@@ -67,6 +67,21 @@ describe("tab menu commands", () => {
     expect(marked.calls).toEqual(["remove Movies"]);
   });
 
+  it("opens a hotlist bookmark in the active tab, or in a new tab when that one is locked", async () => {
+    const plain = setup();
+    expect(plain.registry.isEnabled("bookmark.open", plain.context())).toBe(false);
+    await plain.registry.execute("bookmark.open", plain.context({ targetBookmark: music }));
+    const tab = plain.workspace().panels[0].tabs[0];
+    expect(tab?.location).toEqual(music);
+
+    const locked = setup();
+    locked.context().dispatch({ type: "setLocked", tabId: "l1", locked: true });
+    await locked.registry.execute("bookmark.open", locked.context({ targetBookmark: music }));
+    const panel = locked.workspace().panels[0];
+    expect(panel.tabs.map((candidate) => candidate.location)).toEqual([movies, music]);
+    expect(panel.activeTabId).toBe("n1");
+  });
+
   it("needs a folder for home, bookmarks, copying the path and saving a set", async () => {
     const roots = setup({ location: null });
     for (const id of ["tab.setHome", "bookmark.add", "path.copy", "tabSet.save"])

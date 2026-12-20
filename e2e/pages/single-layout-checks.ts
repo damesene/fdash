@@ -193,6 +193,15 @@ export class SingleLayoutChecks {
     }
   }
 
+  /** `part` sits right above the action bar, full width (the jobs' progress strip). */
+  async expectAboveActionBar(part: Locator): Promise<void> {
+    const box = await part.boundingBox();
+    const bar = await this.#page.getByRole("toolbar", { name: "Actions" }).boundingBox();
+    if (box === null || bar === null) throw new Error("The part or the action bar is not shown");
+    expect(Math.abs(box.y + box.height - bar.y)).toBeLessThan(2);
+    expect(Math.abs(box.width - bar.width)).toBeLessThan(2);
+  }
+
   /**
    * The header is one row: title and buttons side by side, no taller than a touch target; the
    * notice takes no room while it has no text (W-4).

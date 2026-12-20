@@ -10,16 +10,17 @@ import {
 import { useEffect, useState } from "react";
 import type { LayoutProps } from "../layout-props.ts";
 import { ShellFrame } from "../shell-frame.tsx";
+import { JobsStrip } from "./jobs-strip.tsx";
 import { PhoneActionBar } from "./phone-action-bar.tsx";
 import { PhoneHeader } from "./phone-header.tsx";
 import { SingleWorkspace } from "./single-workspace.tsx";
 
 /**
  * The single layout (brief 11.2, 11.7): the phone header, the shown tab with its tab strip, path
- * bar and paged tabs, and the action bar. Which page the pager shows (the phantom "Bookmarks" page)
- * is this layout's own state.
+ * bar and paged tabs, the jobs' progress strip and the action bar. Which page the pager shows (the
+ * phantom "Bookmarks" page) is this layout's own state.
  */
-export function SingleLayout({ frame, header, workspace: model, bar }: LayoutProps) {
+export function SingleLayout({ frame, header, workspace: model, bar, jobs }: LayoutProps) {
   const { store, workspace, views, signals, quick } = model;
   const [pagerView, setPagerView] = useState<PagerView>(INITIAL_PAGER_VIEW);
 
@@ -32,7 +33,16 @@ export function SingleLayout({ frame, header, workspace: model, bar }: LayoutPro
   const active = workspace.activePanel;
   const handlers = model.handlers(active);
   return (
-    <ShellFrame slots={frame} header={<PhoneHeader {...header} />} bar={<PhoneActionBar {...bar} />}>
+    <ShellFrame
+      slots={frame}
+      header={<PhoneHeader {...header} />}
+      bar={
+        <>
+          <JobsStrip jobs={jobs} />
+          <PhoneActionBar {...bar} />
+        </>
+      }
+    >
       <main className="min-h-0 min-w-0 flex-1">
         <SingleWorkspace
           workspace={workspace}
@@ -70,6 +80,8 @@ export function SingleLayout({ frame, header, workspace: model, bar }: LayoutPro
           onPathMenu={(anchor) =>
             model.onMenu(anchor === undefined ? { kind: "path" } : { kind: "path", anchor })
           }
+          onHotlist={handlers.onHotlist}
+          starRef={handlers.starRef}
           onLongPress={model.onLongPress}
           onRefresh={() => model.run("view.refresh")}
           canSwipe={() => canSwipeTabs({ selectionMode: inSelectionMode(activeTab(store.getState())) })}

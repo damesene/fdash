@@ -1,15 +1,19 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { FileRows } from "./file-rows.ts";
+import { BookmarkHotlist } from "./hotlist.ts";
 
 /** One file panel ("Left panel" or "Right panel"): tabs, path, file list and status line. */
 export class FilePanel extends FileRows {
   readonly #page: Page;
   readonly region: Locator;
+  /** The star at the end of the path row and the bookmark hotlist it opens. */
+  readonly hotlist: BookmarkHotlist;
 
   constructor(page: Page, side: "Left" | "Right") {
     super();
     this.#page = page;
     this.region = page.getByRole("region", { name: `${side} panel` });
+    this.hotlist = new BookmarkHotlist(page, this.region);
   }
 
   /** The file list (or the roots overview) of the active tab. */
