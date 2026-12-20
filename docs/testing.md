@@ -87,9 +87,14 @@ runs do not write thousands of files each time; delete the folder to rebuild the
 | `BookmarksList`                      | `e2e/pages/menus.ts`                | Roots, bookmarks and saved tab sets: the dialog from "Manage bookmarks…" (dual layout) or the "Bookmarks" page (single layout)                                                                                        |
 | `SingleLayout`                       | `e2e/pages/single-layout.ts`        | The single layout: one tab strip, shown list, phantom pages, action bar, drop targets, row gestures by real touch                                                                                                     |
 | `SinglePager`                        | `e2e/pages/single-pager.ts`         | The single layout's pages (`SingleLayout` extends it): paging swipes, direction lock, pull to refresh                                                                                                                 |
-| `FileRows`                           | `e2e/pages/file-rows.ts`            | Rows of a file list and its selection, shared by `FilePanel` and `SinglePager`                                                                                                                                        |
+| `FileRows`                           | `e2e/pages/file-rows.ts`            | Rows of a file list and its selection, shared by `FilePanel` and `SinglePager`; `rows` are the entries, `allRows` adds the parent row, `parentRow` (`PARENT_ROW`, "Parent folder")                                    |
 | `SingleLayoutChecks`                 | `e2e/pages/single-layout-checks.ts` | Geometry on a phone: touch target hit areas, 44 px rows, order of the parts, one-row header, path alignment                                                                                                           |
 | `Touch`                              | `e2e/pages/touch.ts`                | Real touch input over CDP `Input.dispatchTouchEvent`: tap, hold, long-press, swipe, touch drag                                                                                                                        |
+
+Every folder listing starts with the parent row `..` (named "Parent folder"). `FileRows.rows`
+and `rowNames()` leave it out, so counts and "the first row" mean the folder's entries; a spec
+that needs it uses `parentRow` or `allRows`. Home puts the cursor on the parent row, so a spec
+that wants the first entry by keyboard uses `FdashApp.cursorToFirstEntry()`.
 
 The roots overview is a `FilePanel` showing roots. The cursor is exposed only through the
 listbox's `aria-activedescendant`, so `FilePanel.cursor()` follows that reference; row names in
