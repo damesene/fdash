@@ -1,0 +1,102 @@
+/** Cursor and selection commands of the active panel (keys, the function-key bar and menus). */
+import { cursorRow as cursorRowOf, moveCursor, nameKey, rangeNames } from "../listing/listing-view.ts";
+import { activeTab } from "../workspace/workspace-state.ts";
+import { type BrowseCommand, type BrowseContext, cursorRow, moveTo, rows } from "./browse-context.ts";
+
+function cursorMove(
+  id: string,
+  titleKey: string,
+  move: (context: BrowseContext) => Parameters<typeof moveCursor>[2],
+): BrowseCommand {
+  return {
+    id,
+    titleKey,
+    run: (context) =>
+      moveTo(context, moveCursor(rows(context), activeTab(context.workspace).cursor, move(context))),
+  };
+}
+
+function extend(id: string, titleKey: string, by: 1 | -1): BrowseCommand {
+  return {
+    id,
+    titleKey,
+    // The roots overview has nothing to select.
+    isEnabled: (context) => activeTab(context.workspace).location !== null,
+    run: (context) => {
+      const view = rows(context);
+      const tab = activeTab(context.workspace);
+      const from = cursorRowOf(view, tab.cursor)?.name;
+      if (from === undefined) return;
+      const to = moveCursor(view, from, { by });
+      if (to === null) return;
+      context.dispatch({ type: "select", names: rangeNames(view, from, to), mode: "add" });
+      moveTo(context, to);
+    },
+  };
+}
+
+export const CURSOR_COMMANDS: readonly BrowseCommand[] = [
+  cursorMove("cursor.up", "commands.cursor.up", () => ({ by: -1 })),
+  cursorMove("cursor.down", "commands.cursor.down", () => ({ by: 1 })),
+  cursorMove("cursor.pageUp", "commands.cursor.pageUp", (context) => ({
+    by: -Math.max(1, context.pageSize - 1),
+  })),
+  cursorMove("cursor.pageDown", "commands.cursor.pageDown", (context) => ({
+    by: Math.max(1, context.pageSize - 1),
+  })),
+  cursorMove("cursor.first", "commands.cursor.first", () => ({ to: "first" })),
+  cursorMove("cursor.last", "commands.cursor.last", () => ({ to: "last" })),
+];
+
+export const SELECTION_COMMANDS: readonly BrowseCommand[] = [
+  {
+    id: "selection.toggleAndDown",
+    titleKey: "commands.selection.toggleAndDown",
+    // The roots overview has nothing to select.
+    isEnabled: (context) =>
+      activeTab(context.workspace).location !== null && cursorRow(context) !== undefined,
+    run: (context) => {
+      const row = cursorRow(context);
+      if (row === undefined) return;
+      context.dispatch({ type: "select", names: [row.name], mode: "toggle" });
+      moveTo(context, moveCursor(rows(context), row.name, { by: 1 }));
+    },
+  },
+  extend("selection.extendUp", "commands.selection.extendUp", -1),
+  extend("selection.extendDown", "commands.selection.extendDown", 1),
+  {
+    id: "selection.all",
+    titleKey: "commands.selection.all",
+    isEnabled: ({ workspace }) => activeTab(workspace).location !== null,
+    run: (context) =>
+      context.dispatch({ type: "select", names: rows(context).map((row) => row.name), mode: "replace" }),
+  },
+  {
+    id: "selection.invert",
+    titleKey: "commands.selection.invert",
+    isEnabled: ({ workspace }) => activeTab(workspace).location !== null,
+    run: (context) => {
+      const selected = new Set(activeTab(context.workspace).selection.map(nameKey));
+      context.dispatch({
+        type: "select",
+        names: rows(context)
+          .filter((row) => !selected.has(nameKey(row.name)))
+          .map((row) => row.name),
+        mode: "replace",
+      });
+    },
+  },
+  {
+    id: "selection.info",
+    titleKey: "commands.selection.info",
+    // The selection, or the item under the cursor; roots have no properties to show.
+    isEnabled: (context) =>
+      activeTab(context.workspace).location !== null && cursorRow(context) !== undefined,
+    run: ({ showInfo }) => showInfo(),
+  },
+  {
+    id: "selection.clear",
+    titleKey: "commands.selection.clear",
+    run: ({ dispatch }) => dispatch({ type: "select", names: [], mode: "replace" }),
+  },
+];

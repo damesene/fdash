@@ -8,7 +8,7 @@ import type { BookmarkDto, TabSetDto, VfsPathDto } from "@fdash/contracts";
 import { isBookmarked } from "../user-data/bookmarks.ts";
 import { openTabSet } from "../user-data/tab-sets.ts";
 import { activeTab } from "../workspace/workspace-state.ts";
-import type { BrowseContext } from "./browse-commands.ts";
+import type { BrowseContext } from "./browse-context.ts";
 import type { Command } from "./command-registry.ts";
 
 export interface TabMenuContext extends BrowseContext {

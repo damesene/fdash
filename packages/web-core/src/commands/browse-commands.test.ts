@@ -10,8 +10,10 @@ import {
   type TabLocation,
   type WorkspaceState,
 } from "../workspace/workspace-state.ts";
-import { BROWSE_COMMANDS, type BrowseContext, navigateIn, parentOf } from "./browse-commands.ts";
+import { BROWSE_COMMANDS } from "./browse-commands.ts";
+import type { BrowseContext } from "./browse-context.ts";
 import { CommandRegistry } from "./command-registry.ts";
+import { navigateIn, parentOf } from "./navigation.ts";
 
 const movies: VfsPathDto = { rootId: "media", segments: ["Movies"] };
 

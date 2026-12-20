@@ -9,7 +9,7 @@ import type { VfsPathDto } from "@fdash/contracts";
 import { cursorRow, type Row } from "../listing/listing-view.ts";
 import { resolveTransferTarget } from "../targets/target-resolver.ts";
 import { activeTab, sameLocation, sameName } from "../workspace/workspace-state.ts";
-import type { BrowseContext } from "./browse-commands.ts";
+import type { BrowseContext } from "./browse-context.ts";
 import type { Command } from "./command-registry.ts";
 
 /** An item an action applies to, with the name shown in dialogs. */

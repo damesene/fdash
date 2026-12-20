@@ -1,0 +1,77 @@
+/**
+ * Commands of a panel's tab strip: new, close, previous and next, go to the n-th tab and lock. In
+ * the single layout they walk the one strip holding both panels' tabs.
+ */
+import { stripNeighbour, stripTabIds } from "../workspace/single-layout.ts";
+import { activeTab } from "../workspace/workspace-state.ts";
+import type { BrowseCommand, BrowseContext } from "./browse-context.ts";
+
+/** Tab ids the tab commands walk: the active panel's, or the whole strip in the single layout. */
+function tabsInReach({ workspace, layout }: BrowseContext): readonly string[] {
+  return layout === "single"
+    ? stripTabIds(workspace)
+    : workspace.panels[workspace.activePanel].tabs.map((tab) => tab.id);
+}
+
+export const TAB_STRIP_COMMANDS: readonly BrowseCommand[] = [
+  {
+    id: "tab.new",
+    titleKey: "commands.tab.new",
+    run: ({ workspace, dispatch, newTabId, tabDefaults }) => {
+      const tab = activeTab(workspace);
+      dispatch({
+        type: "openTab",
+        panel: workspace.activePanel,
+        id: newTabId(),
+        location: tab.location,
+        defaults: tabDefaults,
+      });
+    },
+  },
+  {
+    id: "tab.close",
+    titleKey: "commands.tab.close",
+    isEnabled: ({ workspace }) =>
+      workspace.panels[workspace.activePanel].tabs.length > 1 && !activeTab(workspace).locked,
+    run: ({ workspace, dispatch }) => dispatch({ type: "closeTab", tabId: activeTab(workspace).id }),
+  },
+  ...(["previous", "next"] as const).map(
+    (direction): BrowseCommand => ({
+      id: `tab.${direction}`,
+      titleKey: `commands.tab.${direction}`,
+      isEnabled: (context) => tabsInReach(context).length > 1,
+      run: (context) => {
+        const step = direction === "next" ? 1 : -1;
+        if (context.layout === "single") {
+          context.dispatch({ type: "activateTab", tabId: stripNeighbour(context.workspace, step) });
+          return;
+        }
+        const { workspace } = context;
+        const panel = workspace.panels[workspace.activePanel];
+        const index = panel.tabs.findIndex((tab) => tab.id === panel.activeTabId);
+        const target = panel.tabs[(index + step + panel.tabs.length) % panel.tabs.length];
+        if (target !== undefined) context.dispatch({ type: "activateTab", tabId: target.id });
+      },
+    }),
+  ),
+  ...Array.from(
+    { length: 9 },
+    (_, index): BrowseCommand => ({
+      id: `tab.goto${index + 1}`,
+      titleKey: "commands.tab.goto",
+      isEnabled: (context) => tabsInReach(context).length > index,
+      run: (context) => {
+        const target = tabsInReach(context)[index];
+        if (target !== undefined) context.dispatch({ type: "activateTab", tabId: target });
+      },
+    }),
+  ),
+  {
+    id: "tab.toggleLock",
+    titleKey: "commands.tab.toggleLock",
+    run: ({ workspace, dispatch }) => {
+      const tab = activeTab(workspace);
+      dispatch({ type: "setLocked", tabId: tab.id, locked: !tab.locked });
+    },
+  },
+];

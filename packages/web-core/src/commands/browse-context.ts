@@ -1,0 +1,54 @@
+import type { VfsPathDto } from "@fdash/contracts";
+import type { Layout } from "../layout/layout-policy.ts";
+import { cursorRow as cursorRowOf, type Row } from "../listing/listing-view.ts";
+import {
+  activeTab,
+  type EntryNameDto,
+  type PanelIndex,
+  type TabDefaults,
+  type WorkspaceAction,
+  type WorkspaceState,
+} from "../workspace/workspace-state.ts";
+import type { Command } from "./command-registry.ts";
+
+/** What the read-only commands of the desktop UI work on, and the calls that leave the model. */
+export interface BrowseContext {
+  /**
+   * The layout shown; `dual` when not given. In the single layout tab commands walk the one strip
+   * holding both panels' tabs.
+   */
+  readonly layout?: Layout;
+  readonly workspace: WorkspaceState;
+  readonly dispatch: (action: WorkspaceAction) => void;
+  readonly newTabId: () => string;
+  readonly tabDefaults: TabDefaults;
+  /** Rows of a panel's active tab in view order; `undefined` while loading or after an error. */
+  readonly rowsOf: (panel: PanelIndex) => readonly Row[] | undefined;
+  /** Rows visible at once in the active panel (PageUp and PageDown). */
+  readonly pageSize: number;
+  /** Delivers a file to the user (M2: download; viewers come with plugins). */
+  readonly openFile: (path: VfsPathDto) => void;
+  /** Loads a panel's listing again. */
+  readonly refresh: (panel: PanelIndex) => void;
+  /** Turns a panel's path bar into a text field (the user types a path). */
+  readonly editPath: (panel: PanelIndex) => void;
+  /** Shows the properties of the active tab's selection, or of the item under its cursor. */
+  readonly showInfo: () => void;
+}
+
+export type BrowseCommand = Command<BrowseContext>;
+
+/** Rows of the active panel's tab in view order (none while loading). */
+export function rows(context: BrowseContext): readonly Row[] {
+  return context.rowsOf(context.workspace.activePanel) ?? [];
+}
+
+/** The row under the active tab's cursor. */
+export function cursorRow(context: BrowseContext): Row | undefined {
+  return cursorRowOf(rows(context), activeTab(context.workspace).cursor);
+}
+
+/** Puts the active tab's cursor on `name`. */
+export function moveTo(context: BrowseContext, name: EntryNameDto | null): void {
+  context.dispatch({ type: "setCursor", name });
+}
