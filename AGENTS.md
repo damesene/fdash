@@ -25,7 +25,8 @@ brief disagree, the brief wins and this file must be fixed.
 5. If a port, contract or domain type turns out to be wrong, change it properly (code, docs, ADR) and
    list the change under "To confirm afterwards". Never work around it outside the ports.
 6. Update `docs/architecture.md` in the same change that alters the architecture.
-7. `pnpm check` must pass before every commit. Commits follow Conventional Commits.
+7. `pnpm check` must pass before every commit. Commits follow Conventional Commits. A `pre-push` hook
+   (`.githooks/pre-push`, installed by `pnpm install`) runs it again before every push.
 8. Never disable, skip or weaken tests, lint rules or architecture checks to make them pass. Fix flaky
    tests; never delete them.
 9. Everything in the repository is written in English. Never use an em dash. (The owner prefers to be
