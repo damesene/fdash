@@ -13,8 +13,8 @@ export interface SavingTabSet {
 }
 
 /**
- * The settings dialog and the tab set name dialog: whether they are open, and what saving them
- * does (device settings stay on the device; user settings and tab sets go to the core).
+ * The settings dialog, the keyboard shortcuts page and the tab set name dialog: whether they are
+ * open, and what saving them does (device settings stay on the device; user settings and tab sets go to the core).
  */
 export function useShellDialogActions(options: {
   readonly t: TFunction;
@@ -26,6 +26,7 @@ export function useShellDialogActions(options: {
 }) {
   const { t, store, save, userData, setNotice } = options;
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [savingTabSet, setSavingTabSet] = useState<SavingTabSet | null>(null);
 
   const saveTabSet = (name: string) => {
@@ -54,8 +55,30 @@ export function useShellDialogActions(options: {
     });
   };
 
+  /** Stores the keyboard shortcuts page's overrides; the keymap follows the saved settings. */
+  const saveShortcuts = (keymap: Record<string, string[]>) => {
+    save.mutate(
+      { keymap },
+      {
+        onSuccess: ({ outcome }) => {
+          setShortcutsOpen(false);
+          setNotice(outcome === "saved" ? t("shortcuts.saved") : t("settings.conflictRetried"));
+        },
+        onError: (error) => setNotice(t("settings.failed", { message: failureText(t, error) })),
+      },
+    );
+  };
+
   return {
     settingsOpen,
+    shortcutsOpen,
+    /** The settings dialog gives way to the keyboard shortcuts page. */
+    openShortcuts: () => {
+      setSettingsOpen(false);
+      setShortcutsOpen(true);
+    },
+    closeShortcuts: () => setShortcutsOpen(false),
+    saveShortcuts,
     openSettings: () => setSettingsOpen(true),
     closeSettings: () => setSettingsOpen(false),
     saveSettings,

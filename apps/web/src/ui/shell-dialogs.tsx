@@ -32,6 +32,7 @@ import { InfoSheet } from "./info-sheet.tsx";
 import { NameDialog } from "./name-dialog.tsx";
 import { tabTitle } from "./panel-parts.tsx";
 import { SettingsDialog } from "./settings-dialog.tsx";
+import { ShortcutsDialog } from "./shortcuts-dialog.tsx";
 
 export interface ShellDialogsProps {
   readonly t: TFunction;
@@ -70,6 +71,7 @@ export function shellDialogOpen(
     open.picker.request !== null ||
     open.clipboard.choice !== null ||
     open.dialogs.settingsOpen ||
+    open.dialogs.shortcutsOpen ||
     open.dialogs.savingTabSet !== null ||
     open.info !== null
   );
@@ -153,6 +155,16 @@ export function ShellDialogs(props: ShellDialogsProps) {
           saving={props.saving}
           onClose={dialogs.closeSettings}
           onSave={dialogs.saveSettings}
+          onOpenShortcuts={dialogs.openShortcuts}
+        />
+      ) : null}
+      {dialogs.shortcutsOpen ? (
+        <ShortcutsDialog
+          commands={props.registry.all().map((command) => ({ id: command.id, title: t(command.titleKey) }))}
+          keymap={props.settings.keymap}
+          saving={props.saving}
+          onClose={dialogs.closeShortcuts}
+          onSave={dialogs.saveShortcuts}
         />
       ) : null}
       {props.info === null ? null : (
