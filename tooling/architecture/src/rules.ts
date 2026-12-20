@@ -179,6 +179,8 @@ export function buildForbiddenRules(): IForbiddenRuleType[] {
           "^packages/plugin-sdk/src/(server|web)\\.ts$",
           "^packages/adapters-node/src/server\\.ts$",
           "^packages/application/src/testing/index\\.ts$",
+          // The one style file (AGENTS.md "Styling"), a package export the web app imports once.
+          "^packages/ui-kit/src/theme\\.css$",
         ],
       },
     },
