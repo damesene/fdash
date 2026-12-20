@@ -1,11 +1,8 @@
 import {
   errorToDto,
-  fromPathDto,
-  type PartialFilePlace,
   planFromDto,
   progressToDto,
   questionToDto,
-  removePartialFiles,
   resultToDto,
   stepToDto,
   toPathDto,
@@ -23,6 +20,7 @@ import {
   type WorkerToSupervisor,
 } from "@fdash/contracts";
 import { domainError, type JobId, type JobResult, type StepRef } from "@fdash/domain";
+import { runCleanupJob } from "./cleanup-job.ts";
 import { executePlan } from "./executor/plan-executor.ts";
 import type { ExecutionOutcome, ExecutionReporter } from "./executor/types.ts";
 
@@ -184,7 +182,20 @@ export class WorkerRuntime {
   }
 
   async #execute(job: WorkerJob, completed: ReadonlySet<StepRef>): Promise<ExecutionOutcome> {
-    if (job.kind === "cleanup") return this.#cleanup(job);
+    if (job.kind === "cleanup") {
+      return runCleanupJob(
+        job,
+        this.#options.roots(job.roots),
+        this.#abort.signal,
+        (interruptedJobId, removed) =>
+          this.#send({
+            type: "log",
+            level: "info",
+            message: "Removed partial files of an interrupted job",
+            fields: { interruptedJobId, removed },
+          }),
+      );
+    }
     if (job.kind === "pluginTask") {
       return {
         status: "failed",
@@ -213,29 +224,6 @@ export class WorkerRuntime {
         error: domainError("IO_ERROR", "The worker failed unexpectedly", { reason: String(error) }),
       };
     }
-  }
-
-  /** Removes partial files of interrupted jobs (P-8); stops between jobs when cancelled. */
-  async #cleanup(job: Extract<WorkerJob, { kind: "cleanup" }>): Promise<ExecutionOutcome> {
-    const roots = this.#options.roots(job.roots);
-    for (const entry of job.jobs) {
-      if (this.#abort.signal.aborted) return { status: "cancelled", result: {} };
-      const places: PartialFilePlace[] = [];
-      for (const place of entry.places) {
-        const dir = fromPathDto(place.dir);
-        if (dir.ok) places.push({ dir: dir.value, deep: place.deep });
-      }
-      const removed = await removePartialFiles(roots, entry.jobId as JobId, places);
-      if (removed > 0) {
-        this.#send({
-          type: "log",
-          level: "info",
-          message: "Removed partial files of an interrupted job",
-          fields: { interruptedJobId: entry.jobId, removed },
-        });
-      }
-    }
-    return { status: "succeeded", result: {} };
   }
 
   #reporter(): ExecutionReporter {
