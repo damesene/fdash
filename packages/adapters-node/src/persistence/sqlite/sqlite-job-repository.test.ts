@@ -233,6 +233,36 @@ describe("SqliteJobRepository", () => {
     expect(unwrap(await repository.get("corrupt" as JobId)).notResumable?.reason).toBe("its plugin is gone");
   });
 
+  it("reads steps written in the old text form after migrating a version 1 database (2026-12-20)", async () => {
+    const oldFile = join(temp.path, "v1.db");
+    const old = SqliteDatabase.open(oldFile);
+    old.connection.exec(
+      "CREATE TABLE schema_meta (version INTEGER NOT NULL); INSERT INTO schema_meta VALUES (1)",
+    );
+    old.connection.exec(MIGRATIONS[0] ?? "");
+    old.connection
+      .prepare(
+        `INSERT INTO jobs (id, kind, status, owner_id, label, progress_json, attempt, created_at, step_ref_format)
+         VALUES ('j1', 'plan', 'interrupted', 'alice', 'Copy', '{}', 1, 1, 1)`,
+      )
+      .run();
+    const insert = old.connection.prepare(
+      "INSERT INTO job_steps (job_id, seq, ref, operation_index, source, target, status, bytes) VALUES ('j1', ?, ?, 0, ?, ?, 'done', 0)",
+    );
+    insert.run(1, "0:a", "media:/a%3Ab", "backup:/");
+    insert.run(2, "0:b", "media:/a.zip//acme-zip.zip:/x/b", null);
+    insert.run(3, "0:c", "/media/c", "work-2:/d/e");
+    const migrated = new SqliteJobRepository(old);
+    const steps = unwrap(await migrated.steps("j1" as JobId));
+    expect(steps.map((step) => [step.source?.toString(), step.target?.toString()])).toEqual([
+      ["/media/a%3Ab", "/backup"],
+      ["/media/a.zip//acme-zip.zip:/x/b", undefined],
+      ["/media/c", "/work-2/d/e"],
+    ]);
+    expect(steps[0]?.source?.segments).toEqual(["a:b"]);
+    old.close();
+  });
+
   it("migrates once and refuses a database newer than this build", () => {
     expect(db.connection.prepare("SELECT version FROM schema_meta").get()).toEqual({
       version: MIGRATIONS.length,
