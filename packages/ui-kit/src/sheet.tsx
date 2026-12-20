@@ -1,5 +1,6 @@
 import * as RadixDialog from "@radix-ui/react-dialog";
 import type { ReactNode } from "react";
+import { useBackEntry } from "./back-entry.tsx";
 import { cn } from "./cn.ts";
 import { useFocusReturn } from "./focus-return.ts";
 import { usePortalContainer } from "./ui-root.tsx";
@@ -20,6 +21,7 @@ export interface SheetProps {
 export function Sheet({ title, onClose, children, className }: SheetProps) {
   const container = usePortalContainer();
   const focus = useFocusReturn();
+  useBackEntry(onClose);
   return (
     <RadixDialog.Root
       open

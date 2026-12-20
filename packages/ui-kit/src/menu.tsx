@@ -1,6 +1,7 @@
 import * as Popover from "@radix-ui/react-popover";
 import * as RovingFocus from "@radix-ui/react-roving-focus";
 import type { ReactNode } from "react";
+import { useBackEntry } from "./back-entry.tsx";
 import { cn } from "./cn.ts";
 import { Dialog } from "./dialog.tsx";
 import { useFocusReturn } from "./focus-return.ts";
@@ -81,6 +82,7 @@ interface MenuDropdownProps {
 function MenuDropdown({ title, anchor, onClose, children }: MenuDropdownProps) {
   const container = usePortalContainer();
   const focus = useFocusReturn();
+  useBackEntry(onClose);
   return (
     <Popover.Root
       open
