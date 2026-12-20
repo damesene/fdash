@@ -70,7 +70,7 @@ export interface InlineStyleAllowance {
   readonly reason: string;
 }
 
-export const INLINE_STYLE_ALLOW_LIST: Readonly<Record<string, InlineStyleAllowance>> = {
+const INLINE_STYLE_ALLOW_LIST: Readonly<Record<string, InlineStyleAllowance>> = {
   "packages/ui-kit/src/file-list.tsx": {
     properties: ["height", "position", "top", "left", "right"],
     reason:
