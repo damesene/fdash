@@ -14,7 +14,7 @@ import { ListPluginsResponseSchema, PluginSchema } from "./plugins/plugin-dto.ts
 import { UserSettingsResponseSchema } from "./settings.ts";
 import { RestartRequestSchema, RestartStateSchema } from "./system.ts";
 import { pathDto } from "./test-paths.ts";
-import { WsClientMessageSchema, WsServerMessageSchema } from "./ws.ts";
+import { readWsServerFrame, WsClientMessageSchema, WsServerMessageSchema } from "./ws.ts";
 
 const plan = {
   id: "plan-1",
@@ -159,12 +159,27 @@ describe("WebSocket messages", () => {
       seq: 42,
       type: "welcome",
       version: 1,
-      payload: { apiVersion: "1.0.0", build: "2026.12.19", resumed: false },
+      payload: { apiVersion: "1.0.0", build: "2026.12.19", startId: "s1", resumed: false },
     };
     expect(WsServerMessageSchema.parse(welcome)).toEqual(welcome);
     expect(
       WsServerMessageSchema.safeParse({ seq: 42, type: "resync", version: 1, payload: {} }).success,
     ).toBe(true);
+  });
+
+  it("reads messages of a newer server without losing their seq (G34)", () => {
+    const updated = { seq: 3, type: "job.updated", version: 1, payload: { job: { ...job, newField: 1 } } };
+    const read = readWsServerFrame(updated);
+    expect(read.kind).toBe("event");
+    expect(read.kind === "event" && read.message.payload).toEqual({ job });
+    expect(readWsServerFrame({ ...updated, extra: true }).kind).toBe("event");
+    expect(readWsServerFrame({ seq: 4, type: "jobs.archived", version: 1, payload: {} })).toEqual({
+      kind: "unknownType",
+      seq: 4,
+    });
+    expect(readWsServerFrame({ ...updated, seq: 5, version: 2 })).toEqual({ kind: "unknownVersion", seq: 5 });
+    expect(readWsServerFrame({ ...updated, payload: { job: { id: "x" } } })).toEqual({ kind: "invalid" });
+    expect(readWsServerFrame({ type: "job.updated" })).toEqual({ kind: "invalid" });
   });
 });
 

@@ -44,7 +44,7 @@ describe("InProcessEventBus", () => {
       throw new Error("bad subscriber");
     });
     const unsubscribe = bus.subscribe((event) => received.push(event));
-    const event: CoreEvent = { type: "settings.changed", userId: "owner" as UserId };
+    const event: CoreEvent = { type: "settings.changed", userId: "owner" as UserId, revision: 1 };
     bus.publish(event);
     unsubscribe();
     bus.publish(event);

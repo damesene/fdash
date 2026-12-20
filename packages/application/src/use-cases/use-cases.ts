@@ -1,5 +1,6 @@
 import type { RootResolver } from "../mounts/root-resolver.ts";
 import type { AccessPolicy } from "../ports/access-policy.ts";
+import type { EventPublisher } from "../ports/event-publisher.ts";
 import type { RootRegistry } from "../ports/root-registry.ts";
 import type { UserSettingsRepository } from "../ports/user-settings-repository.ts";
 import { GetRoot } from "./get-root.ts";
@@ -23,6 +24,7 @@ export interface UseCaseDeps extends JobDeps {
   readonly resolver: RootResolver;
   readonly access: AccessPolicy;
   readonly settings: UserSettingsRepository;
+  readonly events: EventPublisher;
 }
 
 /**

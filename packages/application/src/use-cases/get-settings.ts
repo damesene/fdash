@@ -1,11 +1,14 @@
 import type { DomainError, Result, UserIdentity } from "@fdash/domain";
 import type { AccessPolicy } from "../ports/access-policy.ts";
+import type { EventPublisher } from "../ports/event-publisher.ts";
 import type { UserSettingsRepository } from "../ports/user-settings-repository.ts";
 import type { Revisioned, UserSettings } from "../settings.ts";
 
 export interface SettingsDeps {
   readonly settings: UserSettingsRepository;
   readonly access: AccessPolicy;
+  /** Tells the user's other open clients that their settings changed. */
+  readonly events: EventPublisher;
 }
 
 /** The caller's personal settings with their revision; defaults at revision 0 when never stored. */

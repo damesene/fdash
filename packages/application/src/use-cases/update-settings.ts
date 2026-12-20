@@ -5,7 +5,7 @@ import type { SettingsDeps } from "./get-settings.ts";
 /**
  * Changes some of the caller's settings, based on the revision the client saw (ADR-0019): when the
  * stored settings changed meanwhile the result is `CONFLICT` with `details.currentRevision`, and
- * nothing is written.
+ * nothing is written. A change is announced as `settings.changed` to the user's other clients.
  */
 export class UpdateSettings {
   readonly #deps: SettingsDeps;
@@ -24,6 +24,14 @@ export class UpdateSettings {
       ownerId: identity.id,
     });
     if (!allowed.ok) return allowed;
-    return this.#deps.settings.update(identity.id, patch, baseRevision);
+    const updated = await this.#deps.settings.update(identity.id, patch, baseRevision);
+    if (updated.ok) {
+      this.#deps.events.publish({
+        type: "settings.changed",
+        userId: identity.id,
+        revision: updated.value.revision,
+      });
+    }
+    return updated;
   }
 }

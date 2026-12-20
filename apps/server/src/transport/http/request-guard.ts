@@ -24,7 +24,7 @@ export function checkMutatingRequest(
 }
 
 /** Origin check alone, also used for WebSocket upgrades. */
-function checkOrigin(request: GuardRequest, publicUrl: string | null): DomainError | undefined {
+export function checkOrigin(request: GuardRequest, publicUrl: string | null): DomainError | undefined {
   const origin = header(request, "origin");
   if (origin === undefined) {
     // Browsers always send Origin on cross-site requests; non-browser clients cannot ride on cookies.

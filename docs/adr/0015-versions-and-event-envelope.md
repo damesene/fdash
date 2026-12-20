@@ -48,3 +48,15 @@ events, and a payload could not evolve without breaking old clients.
 - A server restart resets `seq` and empties the replay buffer, so a reconnecting client always gets
   `resync`; the restart overlay uses `startId` from the restart state (brief 11.11), not `seq`.
 - The replay buffer is optional; until it exists the server always sends `resync`.
+
+## Amendment (2026-12-20, M3)
+
+- `welcome` carries `startId` (changes with every server start) and `hello` may send the `startId`
+  its `lastSeq` belongs to (G36). The server replays only within one start; the client reloads its
+  state (not the page) when the start differs. Page reloads stay with the version rules above.
+- `seq` is counted per connection, not per server: events are routed per user (G23), so a shared
+  counter would show every client gaps caused by other users' events. `welcome` and `resync` carry
+  the current `seq` without advancing it.
+- Clients read a server message in two steps (`readWsServerFrame`, G34): the envelope first, so an
+  unknown event type is skipped with its `seq`; a known type in a newer payload `version` makes the
+  client reload its state. Server payloads are `z.object`, so added fields are tolerated.

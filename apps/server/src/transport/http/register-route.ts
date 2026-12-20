@@ -217,7 +217,8 @@ export function sendError(reply: FastifyReply, error: DomainError, context: Http
   return reply.code(HTTP_STATUS_BY_CODE[error.code]).send(toApiError(error, context.osPaths));
 }
 
-function headerLists(headers: FastifyRequest["headers"]): Record<string, readonly string[]> {
+/** Request headers as lists, the form `IdentityProvider.identify` takes. */
+export function headerLists(headers: FastifyRequest["headers"]): Record<string, readonly string[]> {
   const lists: Record<string, readonly string[]> = {};
   for (const [name, value] of Object.entries(headers)) {
     if (value !== undefined) {

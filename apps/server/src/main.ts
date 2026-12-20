@@ -71,13 +71,15 @@ const pool = new ForkWorkerPool({
   findOrphans: (jobIds) => findWorkerOrphans(workerEntry, WORKER_JOB_ARG, jobIds),
   killPid: killProcessGroup,
 });
+const ids = new UuidV7IdGenerator();
+const events = new InProcessEventBus(logger);
 const core = createCore({
   roots,
   identity: new SingleUserIdentityProvider(),
   access: new AllowAllAccessPolicy(),
   logger,
   clock,
-  ids: new UuidV7IdGenerator(),
+  ids,
   settings,
   jobs: new SqliteJobRepository(database),
   plans: new MemoryPlanStore({
@@ -87,7 +89,7 @@ const core = createCore({
     maxTotalBytes: config.plans.maxTotalMegabytes * 1024 * 1024,
   }),
   pool,
-  events: new InProcessEventBus(logger),
+  events,
   limits: {
     maxConcurrent: config.jobs.maxConcurrent,
     maxConcurrentPerRoot: config.jobs.maxConcurrentPerRoot,
@@ -103,6 +105,8 @@ const app = await createHttpServer(core, {
   version: env.FDASH_VERSION ?? "dev",
   osPaths: config.roots.map((root) => root.path),
   ...(env.FDASH_WEB_DIR === undefined ? {} : { staticDir: resolve(env.FDASH_WEB_DIR) }),
+  // A new id for every start: a reconnecting client then knows its state is from before (G36).
+  eventSocket: { events, startId: ids.next() },
 });
 
 if (!isLoopback(config.server.host)) {

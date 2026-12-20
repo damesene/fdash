@@ -84,6 +84,7 @@ export function createCore(deps: CoreDependencies): Core {
       }),
       access: deps.access,
       settings: deps.settings,
+      events: deps.events,
       jobs: deps.jobs,
       plans: deps.plans,
       scheduler: coordinator,

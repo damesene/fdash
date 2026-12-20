@@ -21,6 +21,8 @@ export const WsHelloSchema = z.strictObject({
   apiVersion: z.string().min(1),
   /** Last event the client processed; absent on the first connection. */
   lastSeq: z.int().nonnegative().optional(),
+  /** The server start `lastSeq` belongs to (G36): events are replayed only within one start. */
+  startId: z.string().min(1).optional(),
 });
 
 export const WsClientMessageSchema = z.discriminatedUnion("type", [
@@ -34,8 +36,10 @@ export const WsClientMessageSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("mounts.inUse"), paths: z.array(VfsPathSchema).max(200) }),
 ]);
 
+// Server messages are read by clients that may be older than the server, so they tolerate added
+// fields (ADR-0015, G34): `z.object` drops keys it does not know instead of failing.
 const envelope = <T extends string, P extends z.ZodType>(type: T, payload: P) =>
-  z.strictObject({
+  z.object({
     seq: z.int().nonnegative(),
     type: z.literal(type),
     version: z.literal(1),
@@ -43,25 +47,33 @@ const envelope = <T extends string, P extends z.ZodType>(type: T, payload: P) =>
   });
 
 export const WsServerMessageSchema = z.discriminatedUnion("type", [
-  /** First message after `hello`; `seq` is the server's current event number. */
+  /**
+   * First message after `hello`; `seq` is the connection's current event number. `startId` names
+   * this server start (G36): a client that saw another one reloads its state.
+   */
   envelope(
     "welcome",
-    z.strictObject({ apiVersion: z.string().min(1), build: z.string().min(1), resumed: z.boolean() }),
+    z.object({
+      apiVersion: z.string().min(1),
+      build: z.string().min(1),
+      startId: z.string().min(1),
+      resumed: z.boolean(),
+    }),
   ),
   /** Events since `lastSeq` are not available: reload state over HTTP, then continue from `seq`. */
-  envelope("resync", z.strictObject({})),
-  envelope("job.updated", z.strictObject({ job: JobSchema })),
-  envelope("job.progress", z.strictObject({ id: IdSchema, progress: JobProgressSchema })),
-  envelope("job.question", z.strictObject({ id: IdSchema, question: JobQuestionSchema })),
-  envelope("fs.changed", z.strictObject({ path: VfsPathSchema })),
-  envelope("plugins.changed", z.strictObject({})),
-  envelope("settings.changed", z.strictObject({ revision: z.int().nonnegative() })),
+  envelope("resync", z.object({})),
+  envelope("job.updated", z.object({ job: JobSchema })),
+  envelope("job.progress", z.object({ id: IdSchema, progress: JobProgressSchema })),
+  envelope("job.question", z.object({ id: IdSchema, question: JobQuestionSchema })),
+  envelope("fs.changed", z.object({ path: VfsPathSchema })),
+  envelope("plugins.changed", z.object({})),
+  envelope("settings.changed", z.object({ revision: z.int().nonnegative() })),
   /** Restart scheduled, cancelled or starting; on `restarting` the client shows its overlay. */
-  envelope("system.restart", z.strictObject({ state: RestartStateSchema })),
+  envelope("system.restart", z.object({ state: RestartStateSchema })),
   /** Mounted roots closed while possibly in use; tabs move to the outermost source's folder. */
   envelope(
     "mounts.closed",
-    z.strictObject({
+    z.object({
       /** Root directories of the closed mounts. */
       roots: z.array(VfsPathSchema).min(1),
       reason: z.enum(["pluginUnavailable", "sourceChanged", "providerFailed"]),
@@ -71,3 +83,42 @@ export const WsServerMessageSchema = z.discriminatedUnion("type", [
 
 export type WsClientMessage = z.infer<typeof WsClientMessageSchema>;
 export type WsServerMessage = z.infer<typeof WsServerMessageSchema>;
+
+/**
+ * Any server message before its payload is read. A client reads this first, so it can account for
+ * the `seq` of an event it cannot understand (G34) instead of seeing a gap.
+ */
+export const WsEnvelopeSchema = z.object({
+  seq: z.int().nonnegative(),
+  type: z.string().min(1),
+  version: z.int().positive(),
+  payload: z.unknown(),
+});
+
+const KNOWN_SERVER_TYPES: ReadonlySet<string> = new Set(
+  WsServerMessageSchema.options.map((option) => option.shape.type.value),
+);
+
+/**
+ * A server message as a client reads it, in two steps (G34): the envelope, then the payload by type
+ * and version.
+ * - `event`: a message this client understands.
+ * - `unknownType`: an event type added after this client was built; skip it, keeping its `seq`.
+ * - `unknownVersion`: a newer payload version of a known event; reload state over HTTP.
+ * - `invalid`: not a valid message at all: a protocol error.
+ */
+export type WsServerFrame =
+  | { readonly kind: "event"; readonly seq: number; readonly message: WsServerMessage }
+  | { readonly kind: "unknownType"; readonly seq: number }
+  | { readonly kind: "unknownVersion"; readonly seq: number }
+  | { readonly kind: "invalid" };
+
+export function readWsServerFrame(data: unknown): WsServerFrame {
+  const envelope = WsEnvelopeSchema.safeParse(data);
+  if (!envelope.success) return { kind: "invalid" };
+  const { seq, type, version } = envelope.data;
+  if (!KNOWN_SERVER_TYPES.has(type)) return { kind: "unknownType", seq };
+  if (version !== 1) return { kind: "unknownVersion", seq };
+  const message = WsServerMessageSchema.safeParse(data);
+  return message.success ? { kind: "event", seq, message: message.data } : { kind: "invalid" };
+}

@@ -7,6 +7,7 @@
   "main": "./dist/main.js",
   "dependencies": {
     "@fastify/static": "11.0.0",
+    "@fastify/websocket": "11.3.8",
     "@fdash/adapters-node": "workspace:*",
     "@fdash/application": "workspace:*",
     "@fdash/contracts": "workspace:*",
