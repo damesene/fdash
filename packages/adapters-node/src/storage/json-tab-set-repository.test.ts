@@ -89,9 +89,21 @@ describe("JsonTabSetRepository", () => {
   });
 
   it(`refuses to create more than ${MAX_TAB_SETS} sets, but still changes existing ones`, async () => {
-    for (let index = 0; index < MAX_TAB_SETS; index += 1) {
-      unwrap(await repository.save(owner, { ...work, id: `set-${index}` }, undefined));
-    }
+    // One save writes a set in the stored shape; the file is then filled to the limit in a single
+    // write, so the test does not depend on 200 synced writes finishing within the timeout.
+    unwrap(await repository.save(owner, { ...work, id: "set-0" }, undefined));
+    const file = join(temp.path, "users", owner, "tab-sets.json");
+    const stored = JSON.parse(readFileSync(file, "utf8")) as { tabSets: Record<string, unknown>[] };
+    const [template] = stored.tabSets;
+    const tabSets = Array.from({ length: MAX_TAB_SETS }, (_, index) => ({
+      ...template,
+      id: `set-${index}`,
+      revision: index + 1,
+    }));
+    writeFileSync(file, JSON.stringify({ ...stored, tabSets, lastRevision: MAX_TAB_SETS }));
+    const reopened = new JsonTabSetRepository(temp.path);
+    expect(unwrap(await reopened.list(owner))).toHaveLength(MAX_TAB_SETS);
+    repository = reopened;
     const tooMany = await repository.save(owner, { ...work, id: "one-more" }, undefined);
     expect(!tooMany.ok && tooMany.error).toMatchObject({
       code: "VALIDATION_ERROR",

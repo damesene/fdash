@@ -141,7 +141,9 @@ describe("jobs in real worker processes", () => {
   }, 30_000);
 
   it("kills a worker that stops sending heartbeats", async () => {
-    const core = await start({ heartbeatTimeoutMs: 1_500 });
+    // The watchdog runs from the spawn on, so the limit also covers the worker's start-up, which
+    // took longer than 1.5 s on a loaded machine; 5 s still is 25 heartbeat intervals of 200 ms.
+    const core = await start({ heartbeatTimeoutMs: 5_000 });
     const { id, pid } = await waitingJob(core);
     process.kill(pid, "SIGSTOP");
     const failed = await untilStatus(core, id, ["failed"]);
