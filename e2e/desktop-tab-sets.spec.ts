@@ -1,17 +1,10 @@
-import { expect, test } from "@playwright/test";
-import { clearJobs, clearUserData, resetWorkRoot } from "./fixtures/work-root.ts";
+import { expect, test } from "./fixtures/test.ts";
 import { FdashApp } from "./pages/fdash-app.ts";
 
 /**
  * Saved tab sets and bookmarks (brief 11.5, M4 plan): the tab menu saves the open tabs under a
  * name and bookmarks the tab's folder; the Bookmarks dialog lists roots, bookmarks and sets.
  */
-
-test.beforeEach(async ({ request }) => {
-  await clearJobs(request);
-  await clearUserData(request);
-  resetWorkRoot();
-});
 
 test("saves the open tabs as a set and opens the set again", async ({ page }) => {
   const app = new FdashApp(page);

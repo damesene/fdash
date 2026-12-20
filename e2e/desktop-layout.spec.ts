@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures/test.ts";
 import { FdashApp } from "./pages/fdash-app.ts";
 
 /**
@@ -21,7 +21,7 @@ test("the panels fill the window without the reload notice", async ({ page }) =>
 
 test("the panels fill the window with the reload notice", async ({ page }) => {
   const app = new FdashApp(page);
-  await app.reportNewerServerBuild();
+  await app.traffic.reportNewerServerBuild();
   await app.open();
   await expect(app.reloadButton).toBeVisible();
   await expectPanelsFillTheWindow(app);

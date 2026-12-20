@@ -1,19 +1,13 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { expect, test } from "@playwright/test";
-import { clearJobs, clearUserData, resetWorkRoot, WORK_ROOT } from "./fixtures/work-root.ts";
+import { expect, test } from "./fixtures/test.ts";
+import { WORK_ROOT } from "./fixtures/work-root.ts";
 import { FdashApp } from "./pages/fdash-app.ts";
 
 /**
  * Brief 11.7 items 8, 9 and 12 on a phone: dragging the selection onto a tab, the tab menu and the
  * path bar menu opened by a long-press.
  */
-
-test.beforeEach(async ({ request }) => {
-  await clearJobs(request);
-  await clearUserData(request);
-  resetWorkRoot();
-});
 
 test("drags the selection onto a tab and copies it there", async ({ page }) => {
   const app = new FdashApp(page);
@@ -80,15 +74,18 @@ test("a long-press on a tab header opens the tab menu", async ({ page }) => {
 
 test("a long-press on the path bar offers to edit or copy the path", async ({ page }) => {
   const app = new FdashApp(page);
+  await app.allowClipboard();
   await app.openSingle();
   await app.single.goTo("work:/src");
   await app.single.expectFolder("src");
   await app.single.longPressPathBar();
   await app.menus.expectItems("Path", ["Edit path", "Copy path"]);
+  await app.single.checks.expectTouchTargets(app.menus.items("Path"));
   await app.menus.choose("Path", "Edit path");
   await expect(app.single.pathField).toHaveValue("work:/src");
   await app.press("Escape");
   await app.single.longPressPathBar();
   await app.menus.choose("Path", "Copy path");
-  await expect(app.notice).toHaveText(/^(Path copied\.|The path could not be copied\.)$/);
+  await expect(app.notice).toHaveText("Path copied.");
+  await app.expectClipboardText("work:/src");
 });

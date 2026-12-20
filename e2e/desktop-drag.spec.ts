@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { expect, test } from "@playwright/test";
-import { clearJobs, resetWorkRoot, WORK_ROOT } from "./fixtures/work-root.ts";
+import { expect, test } from "./fixtures/test.ts";
+import { WORK_ROOT } from "./fixtures/work-root.ts";
 import { FdashApp } from "./pages/fdash-app.ts";
 
 /**
@@ -18,11 +18,6 @@ async function openWork(app: FdashApp): Promise<void> {
   await app.left.goTo("work:/src");
   await app.left.expectFolder("src");
 }
-
-test.beforeEach(async ({ request }) => {
-  await clearJobs(request);
-  resetWorkRoot();
-});
 
 test("drags the selection onto the other panel and copies it there", async ({ page }) => {
   const app = new FdashApp(page);
@@ -72,4 +67,17 @@ test("a drop where the items are does nothing, and Escape closes the action dial
   await app.press("Escape");
   await app.fileDialog.expectClosed("Copy or move");
   expect(existsSync(join(WORK_ROOT, "dst", "a.txt"))).toBe(false);
+});
+
+test("a drag that starts on empty list space drags nothing, whatever was clicked before (W-1)", async ({
+  page,
+}) => {
+  const app = new FdashApp(page);
+  await openWork(app);
+  await app.left.click("a.txt");
+  await app.left.dragBlankSpaceTo(app.right.list);
+  // Something that surely follows the drop: the dialog of F7 opens, Copy or move did not.
+  await app.press("F7");
+  await app.fileDialog.expectOpen("New folder");
+  await app.fileDialog.expectClosed("Copy or move");
 });

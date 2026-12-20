@@ -1,14 +1,7 @@
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { expect, test } from "@playwright/test";
-import {
-  clearJobs,
-  patchSettings,
-  rawNames,
-  resetWorkRoot,
-  WORK_ROOT,
-  writeRawName,
-} from "./fixtures/work-root.ts";
+import { expect, test } from "./fixtures/test.ts";
+import { patchSettings, rawNames, WORK_ROOT, writeRawName } from "./fixtures/work-root.ts";
 import { FdashApp } from "./pages/fdash-app.ts";
 
 /**
@@ -26,11 +19,6 @@ async function openWork(app: FdashApp): Promise<void> {
   await app.left.goTo("work:/src");
   await app.left.expectFolder("src");
 }
-
-test.beforeEach(async ({ request }) => {
-  await clearJobs(request);
-  resetWorkRoot();
-});
 
 test("copies with F5, moves with F6 and deletes with F8, each as a job", async ({ page }) => {
   const app = new FdashApp(page);
@@ -154,40 +142,37 @@ test("copies to a typed target with the default policy, never into the items' ow
   page,
   request,
 }) => {
+  // The automatic fixture puts the default policy back after this test.
   await patchSettings(request, { defaultConflictPolicy: "overwrite" });
-  try {
-    const app = new FdashApp(page);
-    await openWork(app);
-    await app.left.click("c.txt");
-    await app.press("F5");
-    await app.fileDialog.expectConflictPolicy("Copy", "Overwrite");
-    await expect(app.fileDialog.targetField("Copy")).toHaveValue("work:/dst");
-    await app.fileDialog.fillTarget("Copy", "work:/src");
-    await app.fileDialog.confirm("Copy");
-    await app.fileDialog.expectError(
-      "Copy",
-      "The items are in this folder already; choose another target folder.",
-    );
-    await app.fileDialog.fillTarget("Copy", "work:/src/a.txt");
-    await app.fileDialog.confirm("Copy");
-    await app.fileDialog.expectError("Copy", "“work:/src/a.txt” is not a folder.");
-    await app.fileDialog.fillTarget("Copy", "work:/dst");
-    await app.fileDialog.confirm("Copy");
-    await app.fileDialog.expectClosed("Copy");
-    // Overwritten without a question, as the default policy says.
-    await expect.poll(() => read("dst/c.txt")).toBe("C");
+  const app = new FdashApp(page);
+  await openWork(app);
+  await app.left.click("c.txt");
+  await app.press("F5");
+  await app.fileDialog.expectConflictPolicy("Copy", "Overwrite");
+  await expect(app.fileDialog.targetField("Copy")).toHaveValue("work:/dst");
+  await app.fileDialog.fillTarget("Copy", "work:/src");
+  await app.fileDialog.confirm("Copy");
+  await app.fileDialog.expectError(
+    "Copy",
+    "The items are in this folder already; choose another target folder.",
+  );
+  await app.fileDialog.fillTarget("Copy", "work:/src/a.txt");
+  await app.fileDialog.confirm("Copy");
+  await app.fileDialog.expectError("Copy", "“work:/src/a.txt” is not a folder.");
+  await app.fileDialog.fillTarget("Copy", "work:/dst");
+  await app.fileDialog.confirm("Copy");
+  await app.fileDialog.expectClosed("Copy");
+  // Overwritten without a question, as the default policy says.
+  await expect.poll(() => read("dst/c.txt")).toBe("C");
 
-    // With both panels in the same folder, copy and move are off.
-    await app.right.goTo("work:/src");
-    await app.right.expectFolder("src");
-    await app.right.click("a.txt");
-    await expect(app.functionKey("Copy")).toBeDisabled();
-    await expect(app.functionKey("Move")).toBeDisabled();
-    await app.press("F5");
-    await app.fileDialog.expectClosed("Copy");
-  } finally {
-    await patchSettings(request, { defaultConflictPolicy: "ask" });
-  }
+  // With both panels in the same folder, copy and move are off.
+  await app.right.goTo("work:/src");
+  await app.right.expectFolder("src");
+  await app.right.click("a.txt");
+  await expect(app.functionKey("Copy")).toBeDisabled();
+  await expect(app.functionKey("Move")).toBeDisabled();
+  await app.press("F5");
+  await app.fileDialog.expectClosed("Copy");
 });
 
 test("cancels a waiting job from the drawer and removes it", async ({ page }) => {
@@ -233,7 +218,7 @@ test("a dialog whose request never answers can still be closed, and nothing runs
   page,
 }) => {
   const app = new FdashApp(page);
-  const plans = await app.holdRequests("/plans/transfer");
+  const plans = await app.traffic.holdRequests("/plans/transfer");
   await openWork(app);
   await app.left.click("a.txt");
   await app.press("F5");
@@ -275,7 +260,7 @@ test("says why the settings cannot be loaded in the user's words, not the server
   page,
 }) => {
   const app = new FdashApp(page);
-  await app.failRequests("/me/settings", "IO_ERROR");
+  await app.traffic.failRequests("/me/settings", "IO_ERROR");
   await app.open();
   await expect(app.notice).toHaveText(
     "Your settings could not be loaded; defaults are shown and saving is off. Reading or writing failed.",

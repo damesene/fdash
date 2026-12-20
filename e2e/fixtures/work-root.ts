@@ -41,7 +41,28 @@ export async function patchSettings(
   if (response.status() !== 200) throw new Error(`Settings not changed: ${response.status()}`);
 }
 
-/** Removes every job of earlier tests through the API, cancelling those still running. */
+/**
+ * The settings every test starts with: the server's defaults (`DEFAULT_USER_SETTINGS`). A home
+ * folder cannot be removed through the API, so no test sets one.
+ */
+const DEFAULT_SETTINGS = {
+  theme: "system",
+  dateFormat: "locale",
+  sizeFormat: "binary",
+  keymap: {},
+  defaultConflictPolicy: "ask",
+  newTabLocation: "home",
+  defaultViewMode: "details",
+  defaultSort: { key: "name", dir: "asc" },
+  showHidden: false,
+};
+
+/** Puts the stored settings back to the defaults (a test may have changed them). */
+export async function resetSettings(request: APIRequestContext): Promise<void> {
+  await patchSettings(request, DEFAULT_SETTINGS);
+}
+
+/** Removes every job (clipboard drafts included) through the API, cancelling those still running. */
 export async function clearJobs(request: APIRequestContext): Promise<void> {
   const headers = { "x-fdash": "1" };
   const { jobs } = (await (await request.get("/api/v1/jobs")).json()) as {

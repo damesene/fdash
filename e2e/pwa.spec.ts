@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { expect, test } from "@playwright/test";
-import { resetWorkRoot, WORK_ROOT } from "./fixtures/work-root.ts";
+import { expect, test } from "./fixtures/test.ts";
+import { WORK_ROOT } from "./fixtures/work-root.ts";
 import { FdashApp } from "./pages/fdash-app.ts";
 import { Pwa } from "./pages/pwa.ts";
 
@@ -76,7 +76,6 @@ async function shareTwoFiles(app: FdashApp, pwa: Pwa): Promise<string> {
 }
 
 test("files shared by another app are uploaded into the folder chosen in the picker", async ({ page }) => {
-  resetWorkRoot();
   const app = new FdashApp(page);
   const pwa = new Pwa(page);
   const title = await shareTwoFiles(app, pwa);
@@ -103,7 +102,6 @@ test("files shared by another app are uploaded into the folder chosen in the pic
 });
 
 test("cancelling the folder picker discards the shared files", async ({ page }) => {
-  resetWorkRoot();
   const app = new FdashApp(page);
   const pwa = new Pwa(page);
   const title = await shareTwoFiles(app, pwa);

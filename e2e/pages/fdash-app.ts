@@ -1,50 +1,20 @@
-import {
-  type Download,
-  expect,
-  type Locator,
-  type Page,
-  type Route,
-  type WebSocketRoute,
-} from "@playwright/test";
+import { type Download, expect, type Locator, type Page } from "@playwright/test";
+import { AnyLayout } from "./any-layout.ts";
 import { ClipboardBar } from "./clipboard-bar.ts";
+import { CoreTraffic } from "./core-traffic.ts";
 import { ConflictDialog, FileActionDialog, UploadConflictDialog } from "./file-dialogs.ts";
 import { FilePanel } from "./file-panel.ts";
 import { FolderPicker } from "./folder-picker.ts";
 import { JobsDrawer } from "./jobs-drawer.ts";
 import { BookmarksList, CommandMenus, TabSetDialog } from "./menus.ts";
+import { PageFit } from "./page-fit.ts";
 import { SettingsDialog } from "./settings-dialog.ts";
 import { SingleLayout } from "./single-layout.ts";
-
-/** Control over the live event connection of a page (see `FdashApp.interceptLiveEvents`). */
-export interface LiveEvents {
-  readonly hold: () => void;
-  readonly drop: () => Promise<void>;
-  readonly restore: () => void;
-  readonly expectReconnectAttempt: () => Promise<void>;
-}
-
-/** Requests to the core held by a test (see `FdashApp.holdRequests`). */
-export interface HeldRequests {
-  /** Waits until the page sent at least one request that is now held. */
-  readonly expectHeld: () => Promise<void>;
-  /** Stops holding: held requests go on to the core (one the page gave up on is dropped). */
-  readonly release: () => Promise<void>;
-}
 
 /**
  * Entry point of the page object layer. Specs talk only to page objects; when the UI changes (even
  * its framework, as long as it stays a web UI) only this folder changes (docs/testing.md).
  */
-interface PageMeasure {
-  readonly scrollWidth: number;
-  readonly clientWidth: number;
-  readonly scrollHeight: number;
-  readonly clientHeight: number;
-  readonly scrolled: readonly number[];
-  readonly dialog: { left: number; top: number; right: number; bottom: number } | null;
-  readonly viewport: { width: number; height: number };
-}
-
 export class FdashApp {
   readonly #page: Page;
   readonly left: FilePanel;
@@ -60,6 +30,12 @@ export class FdashApp {
   readonly tabSetDialog: TabSetDialog;
   /** The single layout (narrow windows, phones). */
   readonly single: SingleLayout;
+  /** The rule that the page as a whole never scrolls or overflows. */
+  readonly fit: PageFit;
+  /** Actions done the same way in whichever layout is shown. */
+  readonly any: AnyLayout;
+  /** The page's traffic with the core, routed through the test. */
+  readonly traffic: CoreTraffic;
 
   constructor(page: Page) {
     this.#page = page;
@@ -75,6 +51,9 @@ export class FdashApp {
     this.menus = new CommandMenus(page);
     this.tabSetDialog = new TabSetDialog(page);
     this.single = new SingleLayout(page);
+    this.fit = new PageFit(page);
+    this.any = new AnyLayout(this.single, this.left, this.right);
+    this.traffic = new CoreTraffic(page);
   }
 
   async open(path = "/"): Promise<void> {
@@ -82,10 +61,42 @@ export class FdashApp {
     await this.left.list.waitFor();
   }
 
+  /** Loads the page again (as after closing and opening the app) and waits for its list. */
+  async reload(): Promise<void> {
+    await this.#page.reload();
+    await (await this.activeList()).waitFor();
+  }
+
   /** Opens the app in the single layout (a phone, or a narrow window). */
   async openSingle(path = "/"): Promise<void> {
     await this.#page.goto(path);
     await this.single.list.waitFor();
+  }
+
+  /** Lets the page write to and read from the system clipboard. */
+  async allowClipboard(): Promise<void> {
+    await this.#page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  }
+
+  /** The text on the system clipboard (after {@link allowClipboard}). */
+  async expectClipboardText(text: string): Promise<void> {
+    await expect.poll(() => this.#page.evaluate("navigator.clipboard.readText()")).toBe(text);
+  }
+
+  /** Goes back in the browser's history (the system back gesture of a phone). */
+  async goBack(): Promise<void> {
+    await this.#page.goBack({ waitUntil: "commit" });
+  }
+
+  /** The page left the app (history went back past it). */
+  async expectLeftApp(): Promise<void> {
+    await expect(this.#page).toHaveURL("about:blank");
+  }
+
+  /** The page still shows the app at its own address. */
+  async expectInApp(): Promise<void> {
+    await expect(this.#page).not.toHaveURL("about:blank");
+    await expect(this.shell).toBeVisible();
   }
 
   /** Records haptic feedback (`navigator.vibrate`) from the next page load on. */
@@ -101,48 +112,24 @@ export class FdashApp {
     await expect.poll(() => this.#page.evaluate("window.__fdashVibrations")).toBe(count);
   }
 
+  /** The window's width in CSS pixels. */
+  viewportWidth(): number {
+    return this.#page.viewportSize()?.width ?? 0;
+  }
+
   /** Changes the window's width (the height stays). */
   async resizeTo(width: number): Promise<void> {
     const height = this.#page.viewportSize()?.height ?? 800;
     await this.#page.setViewportSize({ width, height });
+    // The layout follows the shell's size from a resize observer: let it run and render.
+    await this.#page.evaluate(
+      "new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done))))",
+    );
   }
 
-  /**
-   * The app never scrolls or overflows as a whole (owner requirement, docs/testing.md): the
-   * document is no wider or taller than the viewport, trying to scroll the page leaves it where it
-   * is, and an open dialog fits the viewport.
-   */
+  /** The app never scrolls or overflows as a whole (see {@link PageFit}). */
   async expectNoPageOverflow(): Promise<void> {
-    const measure = () =>
-      this.#page.evaluate<PageMeasure>(`(() => {
-        const root = document.documentElement;
-        window.scrollTo(10000, 10000);
-        document.body.scrollTo(10000, 10000);
-        const dialog = document.querySelector("dialog[open]")?.getBoundingClientRect();
-        return {
-          scrollWidth: root.scrollWidth,
-          clientWidth: root.clientWidth,
-          scrollHeight: root.scrollHeight,
-          clientHeight: root.clientHeight,
-          scrolled: [window.scrollX, window.scrollY, document.body.scrollLeft, document.body.scrollTop],
-          dialog: dialog === undefined ? null : { left: dialog.left, top: dialog.top, right: dialog.right, bottom: dialog.bottom },
-          viewport: { width: window.innerWidth, height: window.innerHeight },
-        };
-      })()`);
-    const size = await measure();
-    expect(size.scrollWidth, "document width").toBeLessThanOrEqual(size.clientWidth);
-    expect(size.scrollHeight, "document height").toBeLessThanOrEqual(size.clientHeight);
-    expect(size.clientWidth, "layout viewport width").toBeLessThanOrEqual(size.viewport.width);
-    expect(size.scrolled, "page scroll").toEqual([0, 0, 0, 0]);
-    if (size.dialog !== null) {
-      expect(size.dialog.left, "dialog left").toBeGreaterThanOrEqual(0);
-      expect(size.dialog.top, "dialog top").toBeGreaterThanOrEqual(0);
-      expect(size.dialog.right, "dialog right").toBeLessThanOrEqual(size.viewport.width);
-      expect(size.dialog.bottom, "dialog bottom").toBeLessThanOrEqual(size.viewport.height);
-    }
-    // A wheel over the app scrolls at most an inner area, never the page.
-    await this.#page.mouse.wheel(400, 400);
-    await expect.poll(() => this.#page.evaluate("[window.scrollX, window.scrollY]")).toEqual([0, 0]);
+    await this.fit.expectNoPageOverflow();
   }
 
   /** Whether the single layout is shown (a phone, or a narrow window). */
@@ -206,109 +193,6 @@ export class FdashApp {
     await this.uploadButton.click();
     await (await chooser).setFiles(
       files.map(({ name, content }) => ({ name, mimeType: "text/plain", buffer: Buffer.from(content) })),
-    );
-  }
-
-  /**
-   * Routes the live event WebSocket through the test (call before {@link open}). `hold` stops
-   * passing the core's events to the page (the page misses them, the connection stays up);
-   * `drop` closes the page's connection and refuses new ones until `restore`;
-   * `expectReconnectAttempt` waits until the page tried to connect again meanwhile.
-   */
-  async interceptLiveEvents(): Promise<LiveEvents> {
-    let held = false;
-    let dropped = false;
-    let refused = 0;
-    const open = new Set<WebSocketRoute>();
-    await this.#page.routeWebSocket(/\/api\/v1\/events$/, (socket) => {
-      if (dropped) {
-        refused += 1;
-        void socket.close({ code: 1011, reason: "dropped by test" });
-        return;
-      }
-      open.add(socket);
-      const server = socket.connectToServer();
-      socket.onMessage((message) => server.send(message));
-      server.onMessage((message) => {
-        if (!held) socket.send(message);
-      });
-      socket.onClose(() => {
-        open.delete(socket);
-        void server.close();
-      });
-      server.onClose(() => {
-        open.delete(socket);
-        void socket.close();
-      });
-    });
-    return {
-      hold: () => {
-        held = true;
-      },
-      drop: async () => {
-        dropped = true;
-        refused = 0;
-        for (const socket of [...open]) await socket.close({ code: 1011, reason: "dropped by test" });
-      },
-      restore: () => {
-        dropped = false;
-      },
-      expectReconnectAttempt: async () => {
-        await expect.poll(() => refused, { timeout: 10_000 }).toBeGreaterThan(0);
-      },
-    };
-  }
-
-  /**
-   * Holds the page's requests to the core API path `path` (for example `/plans/transfer`): they
-   * get no answer, like a stuck proxy or a hung mount, until `release`.
-   */
-  async holdRequests(path: string): Promise<HeldRequests> {
-    const held: Route[] = [];
-    const matches = (url: URL) => url.pathname === `/api/v1${path}`;
-    const hold = (route: Route) => {
-      held.push(route);
-    };
-    await this.#page.route(matches, hold);
-    return {
-      expectHeld: async () => {
-        await expect.poll(() => held.length).toBeGreaterThan(0);
-      },
-      release: async () => {
-        await this.#page.unroute(matches, hold);
-        // A request the page aborted meanwhile cannot go on any more.
-        for (const route of held.splice(0)) await route.continue().catch(() => undefined);
-      },
-    };
-  }
-
-  /**
-   * Answers the page's requests to the core API path `path` with an fdash error `code` whose
-   * server text the page must never show (call before {@link open}).
-   */
-  async failRequests(path: string, code: string): Promise<void> {
-    await this.#page.route(
-      (url) => url.pathname === `/api/v1${path}`,
-      (route) =>
-        route.fulfill({
-          status: 500,
-          contentType: "application/json",
-          body: JSON.stringify({ error: { code, message: "Server text that is never shown" } }),
-        }),
-    );
-  }
-
-  /**
-   * Makes every core response report a newer server build than the page's, so the page offers a
-   * reload (call before {@link open}).
-   */
-  async reportNewerServerBuild(): Promise<void> {
-    await this.#page.route(
-      (url) => url.pathname.startsWith("/api/v1/"),
-      async (route) => {
-        const response = await route.fetch();
-        await route.fulfill({ response, headers: { ...response.headers(), "x-fdash-build": "newer-build" } });
-      },
     );
   }
 

@@ -23,6 +23,11 @@ export class CommandMenus {
     await expect(this.named(title)).toBeHidden();
   }
 
+  /** The menu's commands. */
+  items(title: string): Locator {
+    return this.named(title).getByRole("button");
+  }
+
   /** The labels of the menu's commands, in order. */
   async expectItems(title: string, items: readonly string[]): Promise<void> {
     await expect(this.named(title).getByRole("button")).toHaveText([...items]);

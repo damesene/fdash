@@ -1,18 +1,13 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { expect, test } from "@playwright/test";
-import { clearJobs, resetWorkRoot, WORK_ROOT } from "./fixtures/work-root.ts";
+import { expect, test } from "./fixtures/test.ts";
+import { WORK_ROOT } from "./fixtures/work-root.ts";
 import { FdashApp } from "./pages/fdash-app.ts";
 
 /**
  * Copy to with the folder picker (brief 11.5): when the other panel shows no folder, F5 asks for
  * the target; the picker lists open tabs first, then roots, and goes into folders.
  */
-
-test.beforeEach(async ({ request }) => {
-  await clearJobs(request);
-  resetWorkRoot();
-});
 
 test("F5 without a target folder opens the folder picker, and the copy goes where it says", async ({
   page,

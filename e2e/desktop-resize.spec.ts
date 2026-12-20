@@ -1,5 +1,4 @@
-import { expect, test } from "@playwright/test";
-import { clearJobs, resetWorkRoot } from "./fixtures/work-root.ts";
+import { expect, test } from "./fixtures/test.ts";
 import { FdashApp } from "./pages/fdash-app.ts";
 
 /**
@@ -7,11 +6,6 @@ import { FdashApp } from "./pages/fdash-app.ts";
  * selection. Below 860 px the single layout shows both panels' tabs in one strip; above 940 px
  * the two panels come back as they were.
  */
-
-test.beforeEach(async ({ request }) => {
-  await clearJobs(request);
-  resetWorkRoot();
-});
 
 test("resizing across the breakpoint keeps every tab and the selection", async ({ page }) => {
   const app = new FdashApp(page);
@@ -28,7 +22,8 @@ test("resizing across the breakpoint keeps every tab and the selection", async (
   await app.left.expectFolder("src");
   await app.left.click("a.txt");
   await app.left.click("c.txt", ["Control"]);
-  await expect(app.left.selectedRows).toHaveCount(2);
+  await app.left.expectSelected(["a.txt", "c.txt"]);
+  await app.left.expectCursor("c.txt");
 
   // Between 860 and 940 px the layout stays as it is (hysteresis).
   await app.resizeTo(900);
@@ -48,6 +43,7 @@ test("resizing across the breakpoint keeps every tab and the selection", async (
   await expect(app.left.tabs).toHaveText(["src", "dst"]);
   await expect(app.right.tabs).toHaveText(["Movies"]);
   await expect(app.left.activeTab).toHaveAccessibleName("src");
-  await expect(app.left.selectedRows).toHaveCount(2);
+  await app.left.expectSelected(["a.txt", "c.txt"]);
+  await app.left.expectCursor("c.txt");
   await app.right.expectFolder("Movies");
 });

@@ -1,12 +1,5 @@
-import { expect, test } from "@playwright/test";
-import {
-  clearJobs,
-  clearUserData,
-  DEEP_PATH,
-  LONG_FILE_NAME,
-  resetWorkRoot,
-  writeLongNames,
-} from "./fixtures/work-root.ts";
+import { expect, test } from "./fixtures/test.ts";
+import { DEEP_PATH, LONG_FILE_NAME, writeLongNames } from "./fixtures/work-root.ts";
 import { FdashApp } from "./pages/fdash-app.ts";
 import { Pwa } from "./pages/pwa.ts";
 
@@ -19,10 +12,7 @@ import { Pwa } from "./pages/pwa.ts";
 const WIDTHS = [320, 412, 860, 940, 1400] as const;
 const DEEP_FOLDER = "fifth-level-folder";
 
-test.beforeEach(async ({ request }) => {
-  await clearJobs(request);
-  await clearUserData(request);
-  resetWorkRoot();
+test.beforeEach(() => {
   writeLongNames();
 });
 
@@ -45,7 +35,7 @@ test("the roots overview and a folder with long names and a deep path", async ({
 
 test("the reload notice, the jobs drawer and the clipboard bar", async ({ page }) => {
   const app = new FdashApp(page);
-  await app.reportNewerServerBuild();
+  await app.traffic.reportNewerServerBuild();
   await app.open();
   await expect(app.reloadButton).toBeVisible();
   await app.jobs.open();
@@ -99,4 +89,53 @@ test("the folder picker asking where files shared by another app go", async ({ p
   await atEveryWidth(app, () => app.expectNoPageOverflow());
   await app.picker.cancel(title);
   await app.picker.expectClosed(title);
+});
+
+test("the overflow check itself catches a shell that overflows or scrolls", async ({ page }) => {
+  const app = new FdashApp(page);
+  await app.open();
+  await app.expectNoPageOverflow();
+  await app.fit.breakForSelfTest("tall");
+  await expect(app.expectNoPageOverflow()).rejects.toThrow(/content height/);
+  await app.reload();
+  await app.expectNoPageOverflow();
+  await app.fit.breakForSelfTest("wide");
+  await expect(app.expectNoPageOverflow()).rejects.toThrow(/content (width|height)|scroll/);
+});
+
+test("menus and the tab set, copy or move and conflict dialogs fit the window", async ({ page }) => {
+  const app = new FdashApp(page);
+  const start = app.viewportWidth();
+  await app.open();
+  await app.any.showTwoFolders(["work:/src", "src"], ["work:/dst", "dst"]);
+  /** Checks every width, then goes back to the layout the test started in. */
+  const sweep = async () => {
+    await atEveryWidth(app, () => app.expectNoPageOverflow());
+    await app.resizeTo(start);
+  };
+
+  for (const menu of await app.any.menus("src")) {
+    await menu.open();
+    await app.menus.expectOpen(menu.title);
+    await sweep();
+    await app.press("Escape");
+    await app.menus.expectClosed(menu.title);
+  }
+
+  await app.any.openTabMenu("src");
+  await app.menus.choose("Tab src", "Save tab set");
+  await expect(app.tabSetDialog.dialog).toBeVisible();
+  await sweep();
+  await app.press("Escape");
+  await expect(app.tabSetDialog.dialog).toBeHidden();
+
+  // c.txt exists in dst: copying it there asks about the conflict.
+  await app.any.dragRowToTab("c.txt", "dst");
+  await app.fileDialog.expectOpen("Copy or move");
+  await sweep();
+  await app.fileDialog.confirm("Copy or move", "Copy here");
+  await expect(app.conflict.dialog).toBeVisible();
+  await sweep();
+  await app.conflict.answer("Skip");
+  await expect(app.conflict.dialog).toBeHidden();
 });

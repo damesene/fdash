@@ -1,5 +1,4 @@
-import { expect, test } from "@playwright/test";
-import { clearJobs, clearUserData, resetWorkRoot } from "./fixtures/work-root.ts";
+import { expect, test } from "./fixtures/test.ts";
 import { FdashApp } from "./pages/fdash-app.ts";
 
 /**
@@ -7,12 +6,6 @@ import { FdashApp } from "./pages/fdash-app.ts";
  * active tab and its neighbours only; swiping past the last tab creates a tab, before the first
  * one shows the "Bookmarks" page. Keyboard shortcuts still work in this layout.
  */
-
-test.beforeEach(async ({ request }) => {
-  await clearJobs(request);
-  await clearUserData(request);
-  resetWorkRoot();
-});
 
 test("pages between tabs by swiping and renders only the shown tab and its neighbours", async ({ page }) => {
   const app = new FdashApp(page);
@@ -53,7 +46,7 @@ test("pages between tabs by swiping and renders only the shown tab and its neigh
   await single.expectFolder("src");
 });
 
-test("swiping past the last tab opens a new tab; before the first one shows the Bookmarks page", async ({
+test("swiping past the last tab opens a new tab in the current folder; before the first one shows the Bookmarks page", async ({
   page,
 }) => {
   const app = new FdashApp(page);
@@ -62,11 +55,15 @@ test("swiping past the last tab opens a new tab; before the first one shows the 
   await expect(single.tabs).toHaveCount(2);
   await single.swipeLeft();
   await expect(single.tabs).toHaveCount(2);
+  // The last tab shows src.
+  await single.goTo("work:/src");
+  await single.expectFolder("src");
   await single.swipeLeft();
   // The "New tab" page snapped into view: a tab was created there, in the current folder.
   await expect(single.tabs).toHaveCount(3);
-  await expect(single.activeTab).toHaveAccessibleName("Roots");
-  await single.expectFolder("Roots");
+  await expect(single.tabs).toHaveText(["Roots", "src", "src"]);
+  await expect(single.activeTab).toHaveAccessibleName("src");
+  await single.expectFolder("src");
   await expect(single.newTabPage).toBeAttached();
 
   await single.swipeRight();
@@ -80,4 +77,24 @@ test("swiping past the last tab opens a new tab; before the first one shows the 
   await single.expectFolder("work");
   await expect(single.activeTab).toHaveAccessibleName("work");
   await expect(single.tabs).toHaveCount(3);
+});
+
+test("with the device setting for the home folder, a tab opened by swiping starts there", async ({
+  page,
+}) => {
+  const app = new FdashApp(page);
+  await app.openSingle();
+  await app.openSettings();
+  await app.settings.chooseNewTabStart("The home folder");
+  await app.settings.save();
+  await expect(app.settings.dialog).toBeHidden();
+  const single = app.single;
+  await single.swipeLeft();
+  await single.goTo("work:/src");
+  await single.expectFolder("src");
+  await single.swipeLeft();
+  await expect(single.tabs).toHaveCount(3);
+  // No home folder is set: the home is the roots overview.
+  await expect(single.tabs).toHaveText(["Roots", "src", "Roots"]);
+  await single.expectFolder("Roots");
 });

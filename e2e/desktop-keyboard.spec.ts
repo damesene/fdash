@@ -1,6 +1,6 @@
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures/test.ts";
 import { FdashApp } from "./pages/fdash-app.ts";
 
 /**
@@ -245,24 +245,16 @@ test("the settings dialog is modal: keys stay inside, Escape closes it and focus
   await expect(app.left.tabs).toHaveCount(2);
 });
 
-test("open tabs and tabs after a reload follow the stored view defaults", async ({ page, request }) => {
+test("open tabs and tabs after a reload follow the stored view defaults", async ({ page }) => {
   const app = new FdashApp(page);
   await openMedia(app);
   await app.openSettings();
   await app.settings.setShowHidden(true);
   await app.settings.save();
-  try {
-    // The open tab follows the changed default at once.
-    await expect(app.left.row(".hidden")).toBeVisible();
-    await app.open();
-    await app.type("me");
-    await app.press("Enter");
-    await expect(app.left.row(".hidden")).toBeVisible();
-  } finally {
-    const current = await request.get("/api/v1/me/settings");
-    await request.patch("/api/v1/me/settings", {
-      headers: { "x-fdash": "1", "if-match": current.headers().etag ?? "" },
-      data: { showHidden: false },
-    });
-  }
+  // The open tab follows the changed default at once.
+  await expect(app.left.row(".hidden")).toBeVisible();
+  await app.open();
+  await app.type("me");
+  await app.press("Enter");
+  await expect(app.left.row(".hidden")).toBeVisible();
 });

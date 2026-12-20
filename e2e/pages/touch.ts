@@ -6,8 +6,26 @@ export interface Point {
   readonly y: number;
 }
 
-/** How long Chrome's fling after a swipe swallows taps (measured: less than 300 ms). */
-const FLING_MS = 400;
+/**
+ * Waits until the page had neither scrolling nor pointer events for 150 ms (at most 3 s): the list
+ * and the pages came to rest after a gesture, so the next touch starts a new one.
+ */
+const QUIET = `new Promise((done) => {
+  let timer;
+  const events = ["scroll", "pointermove", "pointerdown", "pointerup"];
+  const finish = () => {
+    for (const type of events) document.removeEventListener(type, restart, true);
+    clearTimeout(limit);
+    done(undefined);
+  };
+  const restart = () => {
+    clearTimeout(timer);
+    timer = setTimeout(finish, 150);
+  };
+  const limit = setTimeout(finish, 3000);
+  for (const type of events) document.addEventListener(type, restart, { capture: true, passive: true });
+  restart();
+})`;
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -41,17 +59,18 @@ export class Touch {
   }
 
   async tap(locator: Locator): Promise<void> {
-    const point = await this.pointOf(locator);
-    await this.#send("touchStart", point);
-    await pause(50);
-    await this.#send("touchEnd");
+    await this.holdAt(await this.pointOf(locator), 50);
   }
 
   /** Holds a finger still on the element well past the long-press time. */
   async longPress(locator: Locator): Promise<void> {
-    const point = await this.pointOf(locator);
+    await this.holdAt(await this.pointOf(locator), LONG_PRESS_MS + 250);
+  }
+
+  /** Holds a finger still at a point for `ms`, then lifts it. */
+  async holdAt(point: Point, ms: number): Promise<void> {
     await this.#send("touchStart", point);
-    await pause(LONG_PRESS_MS + 250);
+    await pause(ms);
     await this.#send("touchEnd");
   }
 
@@ -65,11 +84,14 @@ export class Touch {
         y: from.y + ((to.y - from.y) * step) / steps,
       });
     }
-    await pause(30);
+    // The finger rests before it lifts, so the browser starts no fling: a touch during a fling
+    // only stops it (no click), as on a phone. Then wait until the page is quiet.
+    for (let rest = 0; rest < 3; rest += 1) {
+      await pause(40);
+      await this.#send("touchMove", to);
+    }
     await this.#send("touchEnd");
-    // Lifting a moving finger starts a fling; a touch during the fling only stops it (no click),
-    // as on a phone. Let it end so the next tap counts.
-    await pause(FLING_MS);
+    await this.#page.evaluate(QUIET);
   }
 
   /** Long-presses `source`, then drags it onto the element `target` resolves to once it shows. */

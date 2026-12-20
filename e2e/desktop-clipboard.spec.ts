@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { expect, test } from "@playwright/test";
-import { clearJobs, resetWorkRoot, WORK_ROOT } from "./fixtures/work-root.ts";
+import { expect, test } from "./fixtures/test.ts";
+import { WORK_ROOT } from "./fixtures/work-root.ts";
 import { FdashApp } from "./pages/fdash-app.ts";
 
 /**
@@ -19,11 +19,6 @@ async function openWork(app: FdashApp): Promise<void> {
   await app.left.goTo("work:/src");
   await app.left.expectFolder("src");
 }
-
-test.beforeEach(async ({ request }) => {
-  await clearJobs(request);
-  resetWorkRoot();
-});
 
 test("copies with Ctrl+C, adds to the clipboard, pastes with Ctrl+V and from the bar", async ({ page }) => {
   const app = new FdashApp(page);
@@ -90,7 +85,6 @@ test("starts a new clipboard when asked, and the clipboard survives a reload", a
   await app.clipboard.choose("New clipboard");
   await app.clipboard.expectDrafts(["Copy: c.txt", "Copy: a.txt"]);
 
-  await page.reload();
-  await app.left.list.waitFor();
+  await app.reload();
   await app.clipboard.expectDrafts(["Copy: c.txt", "Copy: a.txt"]);
 });

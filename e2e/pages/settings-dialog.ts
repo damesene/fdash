@@ -14,6 +14,11 @@ export class SettingsDialog {
     await this.dialog.getByLabel("Theme").selectOption({ label: theme });
   }
 
+  /** Where tabs opened by swiping past the last tab start (a setting of this device). */
+  async chooseNewTabStart(start: "The current folder" | "The home folder"): Promise<void> {
+    await this.dialog.getByLabel("Tabs opened by swiping start in").selectOption({ label: start });
+  }
+
   async setShowHidden(show: boolean): Promise<void> {
     await this.dialog.getByRole("checkbox", { name: "Show hidden files" }).setChecked(show);
   }

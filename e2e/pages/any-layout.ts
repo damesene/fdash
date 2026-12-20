@@ -1,0 +1,77 @@
+import type { FilePanel } from "./file-panel.ts";
+import type { SingleLayout } from "./single-layout.ts";
+
+/** A menu or dialog of the app and how to open it in the layout shown. */
+export interface Opener {
+  readonly title: string;
+  readonly open: () => Promise<void>;
+}
+
+/**
+ * The same user action in whichever layout is shown: the mouse in the dual layout, real touch in
+ * the single one. For checks that hold in both layouts (page overflow).
+ */
+export class AnyLayout {
+  readonly #single: SingleLayout;
+  readonly #left: FilePanel;
+  readonly #right: FilePanel;
+
+  constructor(single: SingleLayout, left: FilePanel, right: FilePanel) {
+    this.#single = single;
+    this.#left = left;
+    this.#right = right;
+  }
+
+  async #isSingle(): Promise<boolean> {
+    return this.#single.strip.isVisible();
+  }
+
+  /**
+   * Shows `first` in the active tab and `second` in another tab (the right panel's in the dual
+   * layout, a new tab in the single one), then makes the first tab active again.
+   */
+  async showTwoFolders(first: [path: string, folder: string], second: [path: string, folder: string]) {
+    if (await this.#isSingle()) {
+      const single = this.#single;
+      await single.goTo(first[0]);
+      await single.expectFolder(first[1]);
+      await single.newTab();
+      await single.goTo(second[0]);
+      await single.expectFolder(second[1]);
+      await single.tapTab(first[1]);
+      await single.expectFolder(first[1]);
+    } else {
+      await this.#right.goTo(second[0]);
+      await this.#right.expectFolder(second[1]);
+      await this.#left.goTo(first[0]);
+      await this.#left.expectFolder(first[1]);
+    }
+  }
+
+  /** The menus of the layout shown: the tab menu everywhere, the path and action bar menus on a phone. */
+  async menus(tab: string): Promise<Opener[]> {
+    const single = this.#single;
+    if (!(await this.#isSingle())) return [{ title: `Tab ${tab}`, open: () => this.#left.openTabMenu(tab) }];
+    return [
+      { title: `Tab ${tab}`, open: () => single.longPressTab(tab) },
+      { title: "Path", open: () => single.longPressPathBar() },
+      { title: "More actions", open: () => single.action("More") },
+      { title: "Sort and view", open: () => single.action("Sort and view") },
+    ];
+  }
+
+  async openTabMenu(tab: string): Promise<void> {
+    if (await this.#isSingle()) await this.#single.longPressTab(tab);
+    else await this.#left.openTabMenu(tab);
+  }
+
+  /** Drags the row `name` of the active tab onto the other tab `tab` (the "Copy or move" dialog follows). */
+  async dragRowToTab(name: string, tab: string): Promise<void> {
+    if (await this.#isSingle()) {
+      await this.#single.longPressRow(name);
+      await this.#single.dragRowToTab(name, tab);
+    } else {
+      await this.#left.dragRowTo(name, this.#right.tab(tab));
+    }
+  }
+}

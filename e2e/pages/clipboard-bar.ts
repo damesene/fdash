@@ -10,6 +10,11 @@ export class ClipboardBar {
     this.bar = page.getByRole("region", { name: "Clipboard" });
   }
 
+  /** Every button of the bar (Paste and Clear of each draft). */
+  get buttons(): Locator {
+    return this.bar.getByRole("button");
+  }
+
   /** A draft by what it holds, e.g. "Copy: a.txt, b.txt". */
   draft(title: string): Locator {
     return this.bar.getByRole("group", { name: title, exact: true });

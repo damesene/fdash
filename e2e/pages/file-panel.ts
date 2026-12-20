@@ -28,6 +28,12 @@ export class FilePanel {
     return this.list.getByRole("option", { selected: true });
   }
 
+  /** Exactly these rows are selected. */
+  async expectSelected(names: readonly string[]): Promise<void> {
+    await expect(this.selectedRows).toHaveCount(names.length);
+    for (const name of names) await expect(this.row(name)).toHaveAttribute("aria-selected", "true");
+  }
+
   get tabs(): Locator {
     return this.region.getByRole("tablist").getByRole("tab");
   }
@@ -53,6 +59,20 @@ export class FilePanel {
     await mouse.move(from.x + from.width / 3, from.y + from.height / 2);
     await mouse.down();
     await mouse.move(from.x + from.width / 3 + 10, from.y + from.height / 2 + 10, { steps: 4 });
+    await mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 12 });
+    await mouse.up();
+  }
+
+  /** Presses the mouse on the list's empty space under its rows and drags onto `target`. */
+  async dragBlankSpaceTo(target: Locator): Promise<void> {
+    const from = await this.list.boundingBox();
+    const to = await target.boundingBox();
+    if (from === null || to === null) throw new Error("Nothing to drag from or to");
+    const mouse = this.#page.mouse;
+    const start = { x: from.x + from.width / 3, y: from.y + from.height - 12 };
+    await mouse.move(start.x, start.y);
+    await mouse.down();
+    await mouse.move(start.x + 10, start.y - 10, { steps: 4 });
     await mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 12 });
     await mouse.up();
   }
