@@ -1,7 +1,8 @@
 import { ActionBar, type MenuAnchor } from "@fdash/ui-kit";
 import { useTranslation } from "react-i18next";
-import { actionBarButtons } from "../../app-shell-parts.ts";
+
 import type { BarModel } from "../layout-props.ts";
+import { actionBarButtons } from "./action-bar-buttons.ts";
 
 /**
  * The action bar under the shown tab (brief 11.7 item 7): `actionBarItems` (web-core) as icon
