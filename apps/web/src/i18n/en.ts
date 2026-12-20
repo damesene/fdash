@@ -468,6 +468,7 @@ export const EN = {
     view: {
       refresh: "Refresh",
       toggleHidden: "Show hidden files",
+      sortMenu: "Sort",
       sortBy: { name: "Sort by name", ext: "Sort by extension", size: "Sort by size", mtime: "Sort by date" },
     },
   },

@@ -17,9 +17,11 @@ export {
   type ActionBarItem,
   type ActionBarMenu,
   actionBar,
+  MENU_OPENING_COMMANDS,
   SELECTION_MENU_COMMAND_IDS,
   SORT_COMMAND_IDS,
 } from "./commands/action-bar.ts";
+export * from "./commands/action-bar-order.ts";
 export { type BarItem, functionKeyItems, headerItems } from "./commands/bar-items.ts";
 export { BROWSE_COMMANDS } from "./commands/browse-commands.ts";
 export type { BrowseContext } from "./commands/browse-context.ts";
@@ -38,7 +40,6 @@ export {
   FILE_MENU_COMMAND_IDS,
   type MenuEntry,
   type MenuState,
-  MORE_MENU_COMMAND_IDS,
   menuCommandIds,
   menuEntries,
 } from "./commands/menus.ts";

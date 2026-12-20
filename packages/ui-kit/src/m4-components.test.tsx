@@ -1,12 +1,15 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { ActionBar } from "./action-bar.tsx";
 import { TabStrip } from "./tab-strip.tsx";
 
 // Component tests find elements by role and accessible name only (docs/testing.md).
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 describe("ActionBar", () => {
   it("offers its buttons, marks menus and reports the key pressed", () => {
@@ -57,6 +60,62 @@ describe("ActionBar", () => {
     fireEvent.click(within(bar).getByRole("button", { name: "3 selected, 20.0 MiB: selection" }));
     fireEvent.click(within(bar).getByRole("button", { name: "Delete" }));
     expect(pressed).toEqual(["done", "menu", "entry.delete"]);
+  });
+});
+
+describe("ActionBar slots", () => {
+  const selection = {
+    doneLabel: "Done",
+    count: "3",
+    size: "20.0 MiB",
+    menuLabel: "3 selected",
+    onDone: () => undefined,
+    onMenu: () => undefined,
+  };
+  const buttons = [
+    { key: "entry.copy", label: "Copy", icon: "copy" as const, enabled: true },
+    { key: "menu:more", label: "More", icon: "more" as const, enabled: true, menu: true },
+  ];
+
+  it("reports how many buttons of More's width fit, less the room Done and the count take", () => {
+    // The page draws no layout here: a 400 px bar and 44 px buttons (a button and its gap).
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(400);
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(44);
+    const slots: number[] = [];
+    const { rerender } = render(
+      <ActionBar
+        label="Actions"
+        buttons={buttons}
+        onSelect={() => undefined}
+        onSlotsChange={(n) => slots.push(n)}
+      />,
+    );
+    expect(slots.at(-1)).toBe(9);
+    rerender(
+      <ActionBar
+        label="Actions"
+        buttons={buttons}
+        onSelect={() => undefined}
+        onSlotsChange={(n) => slots.push(n)}
+        selection={selection}
+      />,
+    );
+    expect(slots.at(-1)).toBe(7);
+  });
+
+  it("always keeps a slot for More, also on a bar narrower than one button", () => {
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(20);
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(44);
+    const slots: number[] = [];
+    render(
+      <ActionBar
+        label="Actions"
+        buttons={buttons}
+        onSelect={() => undefined}
+        onSlotsChange={(n) => slots.push(n)}
+      />,
+    );
+    expect(slots.at(-1)).toBe(1);
   });
 });
 

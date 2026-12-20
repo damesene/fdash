@@ -1,13 +1,18 @@
 import {
+  ArrowDown,
   ArrowDownAZ,
+  ArrowLeftRight,
+  ArrowUp,
   Bookmark,
   Check,
   ChevronDown,
   ClipboardPaste,
   Copy,
+  Download,
   EllipsisVertical,
   Eye,
   FolderPlus,
+  GripVertical,
   House,
   Info,
   ListChecks,
@@ -55,6 +60,11 @@ const ICONS = {
   star: Star,
   pin: Pin,
   remove: X,
+  download: Download,
+  invert: ArrowLeftRight,
+  moveUp: ArrowUp,
+  moveDown: ArrowDown,
+  grip: GripVertical,
 } as const satisfies Readonly<Record<string, LucideIcon>>;
 
 export type IconName = keyof typeof ICONS;

@@ -35,6 +35,19 @@ export const COARSE_METRICS: Readonly<Record<Density, ListMetrics>> = {
  */
 export const PANEL_MIN_WIDTH_PX = 280;
 
+/**
+ * One button slot of the phone's action bar on coarse input (both densities): the touch hit area
+ * (`--fd-hit-area`), which is a 36 px button (`--fd-control-height`) and the 8 px gap after it
+ * (`--fd-control-gap`). The bar measures its real slots; this estimates them where it is not shown.
+ */
+export const ACTION_BAR_SLOT_PX = 44;
+
+/**
+ * Room the action bar keeps besides its buttons, for the estimate: its padding, and in selection
+ * mode also Done and the selected count.
+ */
+export const ACTION_BAR_RESERVED_PX = { browsing: 16, selection: 140 };
+
 /** The list sizes for an input and density. */
 export function listMetrics(input: "fine" | "coarse", density: Density): ListMetrics {
   return input === "fine" ? FINE_METRICS : COARSE_METRICS[density];

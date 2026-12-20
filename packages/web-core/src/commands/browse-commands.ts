@@ -65,6 +65,12 @@ export const BROWSE_COMMANDS: readonly BrowseCommand[] = [
     run: (context) => context.openContextMenu?.(),
   },
   {
+    id: "view.sortMenu",
+    titleKey: "commands.view.sortMenu",
+    isEnabled: (context) => context.openSortMenu !== undefined,
+    run: (context) => context.openSortMenu?.(),
+  },
+  {
     id: "entry.download",
     titleKey: "commands.entry.download",
     isEnabled: (context) => cursorRow(context)?.kind === "file",

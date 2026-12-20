@@ -11,8 +11,21 @@ import { FdashApp } from "./pages/fdash-app.ts";
  * (drafts wait with the jobs: the strip above the action bar and the jobs sheet).
  */
 
-/** The action bar outside selection mode (icons, named by their commands). */
-const BROWSING = ["Show hidden files", "New folder", "Refresh", "Sort", "Select all", "More actions"];
+/**
+ * The action bar outside selection mode on the phone profile (412 px: eight icons and More), the
+ * default list's first items, named by their commands; the rest of the list is in More.
+ */
+const BROWSING = [
+  "Show hidden files",
+  "New folder",
+  "Refresh",
+  "Sort",
+  "Select all",
+  "Copy to clipboard",
+  "Cut to clipboard",
+  "Rename",
+  "More actions",
+];
 
 /** The action bar in selection mode with `count` items of `size` selected. */
 function selecting(count: number, size: string): string[] {
@@ -146,7 +159,8 @@ test("copies with the action bar and pastes into another folder", async ({ page 
   await app.single.expectSelected([]);
   await app.single.goTo("/work/dst");
   await app.single.expectFolder("dst");
-  await app.single.expectActions([...BROWSING.slice(0, -1), "Paste", "More actions"]);
+  // Paste takes its place in the list (after Select all) while a draft exists; Rename moves to More.
+  await app.single.expectActions([...BROWSING.slice(0, 5), "Paste", ...BROWSING.slice(5, 7), "More actions"]);
   await app.single.action("Paste");
   await expect(app.single.row("a.txt")).toBeVisible();
   expect(existsSync(join(WORK_ROOT, "src", "a.txt"))).toBe(true);

@@ -77,6 +77,14 @@ describe("density tokens", () => {
     );
   });
 
+  it("give the action bar's slot as the touch hit area: a control and the gap after it", () => {
+    expect(constants.ACTION_BAR_SLOT_PX).toBe(compact["--fd-hit-area"]);
+    expect(constants.ACTION_BAR_SLOT_PX).toBe(
+      (compact["--fd-control-height"] ?? 0) + (compact["--fd-control-gap"] ?? 0),
+    );
+    expect(comfortable["--fd-hit-area"]).toBe(constants.ACTION_BAR_SLOT_PX);
+  });
+
   it("keep the touch hit area at 44 px, the row icon's target at 48 px or more, controls at 36 px or less", () => {
     expect(compact["--fd-hit-area"]).toBe(44);
     expect(compact["--fd-row-icon-hit"]).toBeGreaterThanOrEqual(48);

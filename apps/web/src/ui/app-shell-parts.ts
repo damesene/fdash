@@ -17,6 +17,7 @@ import {
 } from "@fdash/web-core";
 import type { TFunction } from "i18next";
 import { failureText } from "../features/errors/error-text.ts";
+import type { ActionBarState } from "../features/shell/use-action-bar.ts";
 
 /** What commands see: the file panels, the jobs, the clipboard, the tab menu's and the shell's services. */
 export type AppContext = JobsContext & ClipboardContext & TabMenuContext & ShellCommandContext;
@@ -66,12 +67,14 @@ export function menuState(
   registry: CommandRegistry<AppContext>,
   context: AppContext,
   hasDraft: boolean,
+  actionBar: ActionBarState,
 ): MenuState {
   const tab = activeTab(context.workspace);
   return {
     selectionMode: inSelectionMode(tab),
     selectionCount: tab.selection.length,
     hasDraft,
+    actionBar,
     isEnabled: (id) => registry.isEnabled(id, context),
   };
 }
@@ -87,15 +90,18 @@ export function menuItems(
   context: AppContext,
   hasDraft: boolean,
   keymap: Keymap,
+  actionBar: ActionBarState,
 ): readonly MenuItem[] {
   const locked = activeTab(context.workspace).locked;
-  return menuEntries(menu, menuState(registry, context, hasDraft), keymap.chordsOf).map((entry) => ({
-    id: entry.commandId,
-    label:
-      entry.commandId === "tab.toggleLock"
-        ? t(locked ? "tabMenu.unlock" : "tabMenu.lock")
-        : t(registry.get(entry.commandId)?.titleKey ?? entry.commandId),
-    disabled: !entry.enabled,
-    ...(entry.shortcut === null ? {} : { shortcut: entry.shortcut }),
-  }));
+  return menuEntries(menu, menuState(registry, context, hasDraft, actionBar), keymap.chordsOf).map(
+    (entry) => ({
+      id: entry.commandId,
+      label:
+        entry.commandId === "tab.toggleLock"
+          ? t(locked ? "tabMenu.unlock" : "tabMenu.lock")
+          : t(registry.get(entry.commandId)?.titleKey ?? entry.commandId),
+      disabled: !entry.enabled,
+      ...(entry.shortcut === null ? {} : { shortcut: entry.shortcut }),
+    }),
+  );
 }

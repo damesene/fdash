@@ -122,12 +122,16 @@ test("a long-press on empty list space or on the New tab button acts on nothing 
   // W-1: the last row pressed was a.txt; the long-press is on no row.
   await app.single.longPressBlankSpace();
   await app.single.expectSelected([]);
+  // The browsing bar (no selection mode): its list starts with these.
   await app.single.expectActions([
     "Show hidden files",
     "New folder",
     "Refresh",
     "Sort",
     "Select all",
+    "Copy to clipboard",
+    "Cut to clipboard",
+    "Rename",
     "More actions",
   ]);
   // W-6: the last tab pressed was src; "+" is no tab.

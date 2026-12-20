@@ -9,28 +9,8 @@ import {
   SELECTION_MENU_COMMAND_IDS,
   SORT_COMMAND_IDS,
 } from "./action-bar.ts";
+import type { ActionBarMode, ActionBarOrder } from "./action-bar-order.ts";
 import { PATH_MENU_COMMAND_IDS, TAB_MENU_COMMAND_IDS } from "./tab-commands.ts";
-
-/**
- * Commands the action bar's "More" menu may list (owner decision 2026-12-20): only what acts on the
- * cursor's entry, the selection or the folder shown. Navigation (Back is the phone's button, up is
- * a crumb), Refresh and hidden files (on the bar, pull to refresh), tabs and tab sets (the tab
- * menu), bookmarks (the path row's star), the path (its ⋮ menu), jobs (their indicator) and
- * "Clear selection" (Done) live elsewhere, so More does not repeat them.
- */
-export const MORE_MENU_COMMAND_IDS: readonly string[] = [
-  "clipboard.copy",
-  "clipboard.cut",
-  "clipboard.paste",
-  "entry.rename",
-  "entry.delete",
-  "entry.download",
-  "folder.create",
-  "file.upload",
-  "selection.all",
-  "selection.invert",
-  "selection.info",
-];
 
 /**
  * The file context menu (right button held, Shift+F10, the ContextMenu key; owner decision
@@ -58,17 +38,22 @@ export interface MenuState {
   readonly selectionCount: number;
   /** Whether a clipboard draft exists. */
   readonly hasDraft: boolean;
+  /** The user's action bar lists and the bar's button slots per mode (More's content follows them). */
+  readonly actionBar: {
+    readonly order: ActionBarOrder;
+    readonly slots: Readonly<Record<ActionBarMode, number>>;
+  };
   /** Whether a command can run now (the command registry). */
   readonly isEnabled: (commandId: string) => boolean;
 }
 
-/** The action bar's items: the "More" menu lists the enabled commands of the allow-list. */
+/** The action bar's items: the icons that fit, then More with the rest of the mode's list. */
 export function actionBarItems(state: MenuState): readonly ActionBarItem[] {
   return actionBar({
     selectionMode: state.selectionMode,
-    selectionCount: state.selectionCount,
     hasDraft: state.hasDraft,
-    enabledCommandIds: MORE_MENU_COMMAND_IDS.filter(state.isEnabled),
+    order: state.actionBar.order,
+    slots: state.actionBar.slots[state.selectionMode ? "selection" : "browsing"],
     isEnabled: state.isEnabled,
   });
 }

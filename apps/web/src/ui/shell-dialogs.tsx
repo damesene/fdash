@@ -21,6 +21,7 @@ import type { useClipboard } from "../features/clipboard/use-clipboard.ts";
 import type { useFileActions } from "../features/files/use-file-actions.ts";
 import type { useFolderPicker } from "../features/folder-picker/use-folder-picker.ts";
 import type { Formatters } from "../features/panel/format.ts";
+import type { ActionBarState } from "../features/shell/use-action-bar.ts";
 import type { RunExtra } from "../features/shell/use-shell-context.ts";
 import type { useShellDialogActions } from "../features/shell/use-shell-dialog-actions.ts";
 import { type AppContext, draftTitle, menuItems, type ShellMenu } from "./app-shell-parts.ts";
@@ -41,6 +42,8 @@ export interface ShellDialogsProps {
   readonly commandContext: AppContext;
   readonly run: (commandId: string, extra?: RunExtra) => void;
   readonly keymap: Keymap;
+  /** The phone's action bar lists and slots (what More lists follows them). */
+  readonly actionBar: ActionBarState;
   readonly menu: ShellMenu | null;
   readonly onMenuClose: () => void;
   readonly files: ReturnType<typeof useFileActions>;
@@ -126,7 +129,15 @@ export function ShellDialogs(props: ShellDialogsProps) {
                 })
               : t(`menus.${menu.kind}`)
           }
-          items={menuItems(t, menu.kind, props.registry, { ...context, ...scope }, hasDraft, props.keymap)}
+          items={menuItems(
+            t,
+            menu.kind,
+            props.registry,
+            { ...context, ...scope },
+            hasDraft,
+            props.keymap,
+            props.actionBar,
+          )}
           onSelect={(commandId) => props.run(commandId, scope)}
           onClose={props.onMenuClose}
           {...(menu.anchor === undefined ? {} : { anchor: menu.anchor })}
