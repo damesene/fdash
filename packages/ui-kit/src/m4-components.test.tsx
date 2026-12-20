@@ -1,0 +1,95 @@
+// @vitest-environment happy-dom
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
+import { ActionBar } from "./action-bar.tsx";
+import { ClipboardBar } from "./clipboard-bar.tsx";
+import { TabStrip } from "./tab-strip.tsx";
+
+// Component tests find elements by role and accessible name only (docs/testing.md).
+
+afterEach(cleanup);
+
+describe("ClipboardBar", () => {
+  it("lists each draft as a group with Paste and Clear, and is absent without drafts", () => {
+    const events: string[] = [];
+    const props = {
+      label: "Clipboard",
+      pasteLabel: "Paste",
+      clearLabel: "Clear",
+      onPaste: (id: string) => void events.push(`paste ${id}`),
+      onClear: (id: string) => void events.push(`clear ${id}`),
+    };
+    const { rerender } = render(
+      <ClipboardBar
+        {...props}
+        drafts={[
+          { id: "d1", title: "Copy: a.txt", canPaste: true },
+          { id: "d2", title: "Cut: b.txt", canPaste: false },
+        ]}
+      />,
+    );
+    const bar = screen.getByRole("region", { name: "Clipboard" });
+    fireEvent.click(
+      within(within(bar).getByRole("group", { name: "Copy: a.txt" })).getByRole("button", { name: "Paste" }),
+    );
+    const cut = within(bar).getByRole("group", { name: "Cut: b.txt" });
+    expect(within(cut).getByRole("button", { name: "Paste" })).toHaveProperty("disabled", true);
+    fireEvent.click(within(cut).getByRole("button", { name: "Clear" }));
+    expect(events).toEqual(["paste d1", "clear d2"]);
+    rerender(<ClipboardBar {...props} drafts={[]} />);
+    expect(screen.queryByRole("region", { name: "Clipboard" })).toBeNull();
+  });
+});
+
+describe("ActionBar", () => {
+  it("offers its buttons, marks menus and reports the key pressed", () => {
+    const pressed: string[] = [];
+    render(
+      <ActionBar
+        label="Actions"
+        buttons={[
+          { key: "entry.copy", label: "Copy", enabled: true },
+          { key: "entry.delete", label: "Delete", enabled: false },
+          { key: "menu:more", label: "More", enabled: true, menu: true },
+        ]}
+        onSelect={(key) => pressed.push(key)}
+      />,
+    );
+    const bar = screen.getByRole("toolbar", { name: "Actions" });
+    expect(within(bar).getByRole("button", { name: "Delete" })).toHaveProperty("disabled", true);
+    expect(within(bar).getByRole("button", { name: "More" }).getAttribute("aria-haspopup")).toBe("dialog");
+    fireEvent.click(within(bar).getByRole("button", { name: "Copy" }));
+    fireEvent.click(within(bar).getByRole("button", { name: "More" }));
+    expect(pressed).toEqual(["entry.copy", "menu:more"]);
+  });
+});
+
+describe("TabStrip (M4)", () => {
+  it("reports presses and right-clicks on a tab, and passes each tab's element", () => {
+    const events: string[] = [];
+    const elements = new Map<string, unknown>();
+    render(
+      <TabStrip
+        label="Tabs"
+        tabs={[
+          { id: "a", title: "src", locked: false },
+          { id: "b", title: "Roots", locked: false, separatorBefore: true },
+        ]}
+        activeTabId="a"
+        lockedLabel="locked"
+        newTabLabel="New tab"
+        onActivate={(id) => events.push(`activate ${id}`)}
+        onNewTab={() => events.push("new")}
+        onTabPress={(id) => events.push(`press ${id}`)}
+        onTabMenu={(id) => events.push(`menu ${id}`)}
+        tabRef={(id, element) => elements.set(id, element)}
+      />,
+    );
+    const roots = screen.getByRole("tab", { name: "Roots" });
+    fireEvent.pointerDown(roots);
+    fireEvent.contextMenu(roots);
+    expect(events).toEqual(["press b", "menu b"]);
+    expect(elements.get("b")).toBe(roots);
+    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["src", "Roots"]);
+  });
+});

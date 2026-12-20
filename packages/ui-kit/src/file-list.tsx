@@ -17,6 +17,15 @@ export interface FileListRow {
 
 export type FileListColumn = "name" | "ext" | "size" | "mtime";
 
+/** How a click was made: a finger taps, a mouse or pen clicks (brief 11.3: per event). */
+export type ClickPointer = "touch" | "mouse" | "pen";
+
+/**
+ * `details`: one row per entry with columns and a sortable header (desktop); `compact`: icon and
+ * name, size and date on a second line, no header, tall rows for fingers (brief 11.7 item 11).
+ */
+export type FileListVariant = "details" | "compact";
+
 export interface FileListProps {
   /** Accessible name of the list, e.g. "Files in Movies". */
   readonly label: string;
@@ -31,17 +40,24 @@ export interface FileListProps {
   readonly focusToken: number;
   readonly onRowClick: (
     index: number,
-    modifiers: { readonly toggle: boolean; readonly range: boolean },
+    modifiers: { readonly toggle: boolean; readonly range: boolean; readonly pointer: ClickPointer },
   ) => void;
   readonly onRowOpen: (index: number) => void;
   readonly onSortClick: (column: FileListColumn) => void;
   readonly onFocus: () => void;
   /** Rows visible at once, for PageUp and PageDown. */
   readonly onPageSize: (rows: number) => void;
+  readonly variant?: FileListVariant;
+  /** A pointer went down on a row (the row a long-press or a drag starts from). */
+  readonly onRowPress?: (index: number) => void;
+  /** The list scrolled; `scrollTop` 0 is the top (pull to refresh). */
+  readonly onScrolled?: (scrollTop: number) => void;
 }
 
 /** Row height in pixels; fixed so the list can be virtualised without measuring rows. */
 export const FILE_ROW_HEIGHT = 28;
+/** Height of a compact two-line row: above the 44 px touch target (brief 11.7 item 11). */
+export const COMPACT_ROW_HEIGHT = 52;
 /** Rows rendered above and below the visible part. */
 const OVERSCAN = 10;
 /** Rows rendered when the viewport has no measured height yet (tests, first paint). */
@@ -63,6 +79,8 @@ const KIND_MARK: Readonly<Record<FileListRow["kind"], string>> = {
  */
 export function FileList(props: FileListProps) {
   const { rows, cursorIndex } = props;
+  const compact = props.variant === "compact";
+  const rowHeight = compact ? COMPACT_ROW_HEIGHT : FILE_ROW_HEIGHT;
   const id = useId();
   const viewport = useRef<HTMLDivElement>(null);
   const [scrollTop, setScrollTop] = useState(0);
@@ -79,7 +97,7 @@ export function FileList(props: FileListProps) {
     return () => observer.disconnect();
   }, []);
 
-  const pageRows = height > 0 ? Math.max(1, Math.floor(height / FILE_ROW_HEIGHT)) : FALLBACK_VISIBLE;
+  const pageRows = height > 0 ? Math.max(1, Math.floor(height / rowHeight)) : FALLBACK_VISIBLE;
   const { onPageSize } = props;
   useEffect(() => onPageSize(pageRows), [pageRows, onPageSize]);
 
@@ -87,17 +105,16 @@ export function FileList(props: FileListProps) {
   useLayoutEffect(() => {
     const element = viewport.current;
     if (element === null || cursorIndex < 0 || height === 0) return;
-    const top = cursorIndex * FILE_ROW_HEIGHT;
+    const top = cursorIndex * rowHeight;
     if (top < element.scrollTop) element.scrollTop = top;
-    else if (top + FILE_ROW_HEIGHT > element.scrollTop + height)
-      element.scrollTop = top + FILE_ROW_HEIGHT - height;
-  }, [cursorIndex, height]);
+    else if (top + rowHeight > element.scrollTop + height) element.scrollTop = top + rowHeight - height;
+  }, [cursorIndex, height, rowHeight]);
 
   useEffect(() => {
     if (props.focusToken > 0) viewport.current?.focus({ preventScroll: true });
   }, [props.focusToken]);
 
-  const first = Math.max(0, Math.floor(scrollTop / FILE_ROW_HEIGHT) - OVERSCAN);
+  const first = Math.max(0, Math.floor(scrollTop / rowHeight) - OVERSCAN);
   const last = Math.min(rows.length, first + pageRows + 2 * OVERSCAN);
   const rowId = (index: number) => `${id}-row-${index}`;
   const cursorRow = rows[cursorIndex];
@@ -109,12 +126,18 @@ export function FileList(props: FileListProps) {
   if (cursorRow !== undefined && cursorIndex >= last) rendered.push(cursorIndex);
 
   const click = (index: number) => (event: MouseEvent) => {
-    props.onRowClick(index, { toggle: event.ctrlKey || event.metaKey, range: event.shiftKey });
+    props.onRowClick(index, {
+      toggle: event.ctrlKey || event.metaKey,
+      range: event.shiftKey,
+      pointer: pointerOf(event),
+    });
   };
 
   return (
-    <div className={`fd-file-list${props.active ? " fd-file-list-active" : ""}`}>
-      <div className="fd-file-list-header">
+    <div
+      className={`fd-file-list${props.active ? " fd-file-list-active" : ""}${compact ? " fd-file-list-compact" : ""}`}
+    >
+      <div className="fd-file-list-header" hidden={compact}>
         {(Object.keys(props.columns) as FileListColumn[]).map((column) => (
           <button
             key={column}
@@ -138,9 +161,12 @@ export function FileList(props: FileListProps) {
         aria-activedescendant={cursorRow === undefined ? undefined : rowId(cursorIndex)}
         tabIndex={0}
         onFocus={props.onFocus}
-        onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
+        onScroll={(event) => {
+          setScrollTop(event.currentTarget.scrollTop);
+          props.onScrolled?.(event.currentTarget.scrollTop);
+        }}
       >
-        <div style={{ height: rows.length * FILE_ROW_HEIGHT, position: "relative" }}>
+        <div style={{ height: rows.length * rowHeight, position: "relative" }}>
           {rendered.map((index) => {
             const row = rows[index];
             if (row === undefined) return null;
@@ -164,13 +190,14 @@ export function FileList(props: FileListProps) {
                 ].join(" ")}
                 style={{
                   position: "absolute",
-                  top: index * FILE_ROW_HEIGHT,
-                  height: FILE_ROW_HEIGHT,
+                  top: index * rowHeight,
+                  height: rowHeight,
                   left: 0,
                   right: 0,
                 }}
                 onClick={click(index)}
                 onDoubleClick={() => props.onRowOpen(index)}
+                onPointerDown={() => props.onRowPress?.(index)}
               >
                 <span className="fd-col fd-col-name">
                   <span className="fd-kind" aria-hidden="true">
@@ -178,9 +205,17 @@ export function FileList(props: FileListProps) {
                   </span>
                   {row.name}
                 </span>
-                <span className="fd-col fd-col-ext">{row.ext}</span>
-                <span className="fd-col fd-col-size">{row.size}</span>
-                <span className="fd-col fd-col-mtime">{row.modified}</span>
+                {compact ? (
+                  <span className="fd-row-detail">
+                    {[row.size, row.modified].filter((text) => text !== "").join(" · ")}
+                  </span>
+                ) : (
+                  <>
+                    <span className="fd-col fd-col-ext">{row.ext}</span>
+                    <span className="fd-col fd-col-size">{row.size}</span>
+                    <span className="fd-col fd-col-mtime">{row.modified}</span>
+                  </>
+                )}
               </div>
             );
           })}
@@ -188,4 +223,11 @@ export function FileList(props: FileListProps) {
       </div>
     </div>
   );
+}
+
+/** A click's pointer: browsers send clicks as `PointerEvent`s with `pointerType`; others are a mouse. */
+function pointerOf(event: MouseEvent): ClickPointer {
+  const native = event.nativeEvent;
+  const type = "pointerType" in native ? native.pointerType : undefined;
+  return type === "touch" || type === "pen" ? type : "mouse";
 }
