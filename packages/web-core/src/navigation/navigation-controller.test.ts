@@ -350,6 +350,16 @@ describe("loading an address", () => {
     expect(app.addresses()).toEqual(["*/"]);
   });
 
+  it("follows the folder again after the core's answer failed (M4-21)", async () => {
+    const history = new MemoryNavigationHistory({ entries: [{ address: "/?path=/work/src", state: null }] });
+    const app = setup({ history, resolve: () => Promise.reject(new Error("offline")) });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(app.unresolved).toHaveLength(1);
+    app.go(media);
+    expect(app.history.current().address).toBe(addressOf(media));
+  });
+
   it("names the roots overview / when the app opens at another address", () => {
     const app = setup({ history: new MemoryNavigationHistory({ entries: [{ address: "/", state: null }] }) });
     expect(app.addresses()).toEqual(["*/"]);
