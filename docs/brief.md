@@ -761,7 +761,7 @@ Also memory only: idempotency keys of mutating requests (10 minutes, at most 10,
 
 ### 10.5 Browser (per device)
 
-The current workspace (open panels, tabs, selection), layout and input overrides are stored per device in browser storage, wrapped in `try/catch` and behind the `Storage` port. The workspace comes back after a reload (owner decision 2026-12-20): both panels' tabs with folder, lock, cursor, sort and view options, each panel's active tab and the active panel; tab history and selections are not stored. The restore creates no history entries; the address's folder, when it names one, then opens in the active tab as before, and a restored folder that no longer exists shows the usual error. Named tab sets live on the server (10.2) so they are shared across devices.
+The current workspace (open panels, tabs, selection), layout and input overrides are stored per device in browser storage, wrapped in `try/catch` and behind the `Storage` port. The workspace comes back after a reload (owner decision 2026-12-20): both panels' tabs with folder, lock, cursor, sort and view options, each panel's active tab and the active panel; tab history and selections are not stored. The restore creates no history entries; the address's folder, when it names one, then opens in the active tab as before (the bare page `/` names none and keeps the restored workspace; `?path=/` opens the roots overview), and a restored folder that no longer exists shows the usual error. Named tab sets live on the server (10.2) so they are shared across devices.
 
 ---
 

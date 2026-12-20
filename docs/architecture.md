@@ -200,7 +200,8 @@ folder changes of all tabs.
   device's stored workspace (`WorkspaceStore.restored`) before it creates the controller, so the
   restore is the controller's starting state and makes no history entries; the loaded address's
   folder then opens in the active tab as before (a restored tab showing it already stays as it
-  is). Tab histories are not stored, and folder changes of earlier loads replay in the active tab
+  is). The bare page `/` names no folder and keeps the restored workspace (a reload of the roots
+  overview, the app opened from its start page); `?path=/` opens the roots overview. Tab histories are not stored, and folder changes of earlier loads replay in the active tab
   (`replayActions`), so Back after a reload walks the browser's entries as before.
   `useWorkspacePersistence` hands every change to the store.
 - `apps/web`: `infrastructure/browser-navigation-history.ts` implements the port
