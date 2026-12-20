@@ -1,14 +1,16 @@
 import type { Stats } from "node:fs";
 import { constants } from "node:fs";
 import { type FileHandle, lstat, open, readdir, readlink, realpath, statfs } from "node:fs/promises";
-import { dirname, sep } from "node:path";
+import { dirname } from "node:path";
 import {
   type ByteRange,
   type ByteSource,
   ByteSourceError,
   type CancellationSignal,
+  type Confinement,
   type ListOptions,
   type VfsProvider,
+  type WriteOptions,
 } from "@fdash/application";
 import {
   type DirectoryListing,
@@ -27,9 +29,10 @@ import {
   VfsPath,
 } from "@fdash/domain";
 import { fsError } from "./fs-error.ts";
+import { LocalMutations, type Location, type MutationHost } from "./local-mutations.ts";
+import { isInside, joinOs as join, SEPARATOR, splitOs as splitBuffer } from "./os-path.ts";
 import { platformNameProblem } from "./platform-names.ts";
 
-const SEPARATOR = Buffer.from(sep);
 /** `lstat` calls in flight while listing; enough to hide latency, few enough for slow disks. */
 const LIST_CONCURRENCY = 64;
 const READ_CHUNK = 256 * 1024;
@@ -55,19 +58,22 @@ export interface LocalVfsProviderOptions {
  * is never followed out. Node has no `openat`, so a swap between check and use remains possible;
  * reads re-check the opened file (ADR-0004).
  *
- * M1 scope: the read side. Mutation primitives answer `UNSUPPORTED` until the job runtime (M3).
+ * Changes go through {@link LocalMutations}, which uses `locate`, `resolve` and `realRoot` (adapter
+ * internals, not part of the port; `LocalRootRegistry` uses them for moves between roots).
  */
-export class LocalVfsProvider implements VfsProvider {
+export class LocalVfsProvider implements VfsProvider, MutationHost {
   readonly root: VfsPath;
   readonly #osRoot: string;
   readonly #capabilities: RootCapabilities;
   readonly #platform: NodeJS.Platform;
+  readonly #mutations: LocalMutations;
 
   constructor(options: LocalVfsProviderOptions) {
     this.root = options.root;
     this.#osRoot = options.osPath;
     this.#capabilities = options.capabilities;
     this.#platform = options.platform ?? process.platform;
+    this.#mutations = new LocalMutations(this);
   }
 
   capabilities(): RootCapabilities {
@@ -250,24 +256,51 @@ export class LocalVfsProvider implements VfsProvider {
     }
   }
 
-  async mkdir(path: VfsPath): Promise<Result<void, DomainError>> {
-    return notYet(path);
+  mkdir(path: VfsPath, options?: Confinement): Promise<Result<void, DomainError>> {
+    return this.#mutations.mkdir(path, options);
   }
 
-  async write(path: VfsPath): Promise<Result<void, DomainError>> {
-    return notYet(path);
+  write(path: VfsPath, data: ByteSource, options: WriteOptions): Promise<Result<void, DomainError>> {
+    return this.#mutations.write(path, data, options);
   }
 
-  async symlink(path: VfsPath): Promise<Result<void, DomainError>> {
-    return notYet(path);
+  symlink(path: VfsPath, target: VfsPath): Promise<Result<void, DomainError>> {
+    return this.#mutations.symlink(path, target);
   }
 
-  async rename(from: VfsPath): Promise<Result<void, DomainError>> {
-    return notYet(from);
+  rename(
+    from: VfsPath,
+    to: VfsPath,
+    options: { readonly overwrite: boolean } & Confinement,
+  ): Promise<Result<void, DomainError>> {
+    return this.#mutations.rename(from, to, options);
   }
 
-  async remove(path: VfsPath): Promise<Result<void, DomainError>> {
-    return notYet(path);
+  remove(path: VfsPath, options: { readonly recursive: boolean }): Promise<Result<void, DomainError>> {
+    return this.#mutations.remove(path, options);
+  }
+
+  realRoot(): Promise<Result<Buffer, DomainError>> {
+    return this.#realRootPath();
+  }
+
+  resolve(path: VfsPath): Promise<Result<Buffer, DomainError>> {
+    return this.#resolve(path);
+  }
+
+  async locate(path: VfsPath): Promise<Result<Location, DomainError>> {
+    const name = path.name;
+    const parent = path.parent();
+    if (name === undefined || parent === undefined) {
+      return err(
+        domainError("VALIDATION_ERROR", "A root itself cannot be changed", { path: path.toString() }),
+      );
+    }
+    const dir = await this.#resolve(parent);
+    if (!dir.ok) return dir;
+    const bytes = this.#nameBytes(name, path);
+    if (!bytes.ok) return bytes;
+    return ok({ dir: dir.value, name: bytes.value, full: join(dir.value, bytes.value) });
   }
 
   async dispose(): Promise<void> {
@@ -361,7 +394,7 @@ export class LocalVfsProvider implements VfsProvider {
       const real = await realpath(osPath, { encoding: "buffer" });
       if (!isInside(real, realRoot)) return undefined;
       const segments: EntryName[] = [];
-      for (const part of splitBuffer(real.subarray(realRoot.length), SEPARATOR)) {
+      for (const part of splitBuffer(real.subarray(realRoot.length))) {
         const segment = entryNameFromBytes(part);
         if (!segment.ok) return undefined;
         segments.push(segment.value);
@@ -400,38 +433,8 @@ export class LocalVfsProvider implements VfsProvider {
   }
 }
 
-function notYet(path: VfsPath): Result<never, DomainError> {
-  return err(
-    domainError("UNSUPPORTED", "File changes arrive with background jobs (M3)", { path: path.toString() }),
-  );
-}
-
 function cancelled(signal: CancellationSignal | undefined): boolean {
   return signal?.aborted === true;
-}
-
-function join(dir: Buffer, name: Buffer): Buffer {
-  return dir.at(-1) === SEPARATOR[0] ? Buffer.concat([dir, name]) : Buffer.concat([dir, SEPARATOR, name]);
-}
-
-function isInside(real: Buffer, root: Buffer): boolean {
-  if (real.equals(root)) return true;
-  const prefix = root.at(-1) === SEPARATOR[0] ? root : Buffer.concat([root, SEPARATOR]);
-  return real.length > prefix.length && real.subarray(0, prefix.length).equals(prefix);
-}
-
-function splitBuffer(buffer: Buffer, separator: Buffer): Buffer[] {
-  const parts: Buffer[] = [];
-  let start = 0;
-  for (;;) {
-    const index = buffer.indexOf(separator, start);
-    if (index === -1) {
-      if (start < buffer.length) parts.push(buffer.subarray(start));
-      return parts;
-    }
-    if (index > start) parts.push(buffer.subarray(start, index));
-    start = index + separator.length;
-  }
 }
 
 /** The root directory's own name in `stat` of a root: its id (the UI shows the label). */
@@ -507,11 +510,11 @@ async function leadsOutside(
     if (target === undefined) return true;
     const remaining = names.slice(index + 1);
     if (target.at(0) !== SEPARATOR[0]) {
-      return leadsOutside(realRoot, current, [...splitBuffer(target, SEPARATOR), ...remaining], hops - 1);
+      return leadsOutside(realRoot, current, [...splitBuffer(target), ...remaining], hops - 1);
     }
     // An absolute target: outside unless it names the root's real path or something below it.
     if (!isInside(target, realRoot)) return true;
-    const below = splitBuffer(target.subarray(realRoot.length), SEPARATOR);
+    const below = splitBuffer(target.subarray(realRoot.length));
     return leadsOutside(realRoot, realRoot, [...below, ...remaining], hops - 1);
   }
   return false;

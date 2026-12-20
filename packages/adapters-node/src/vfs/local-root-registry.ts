@@ -1,4 +1,5 @@
-import { lstat, readdir, realpath, stat } from "node:fs/promises";
+import { randomBytes } from "node:crypto";
+import { chmod, lstat, mkdir, readdir, realpath, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { RootRegistry, VfsProvider } from "@fdash/application";
 import type { RootConfig } from "@fdash/contracts";
@@ -10,16 +11,24 @@ import {
   parseRootId,
   type Result,
   type Root,
+  type RootCapabilities,
   type RootId,
   VfsPath,
 } from "@fdash/domain";
+import { renameLocated } from "./local-mutations.ts";
 import { LocalVfsProvider } from "./local-vfs-provider.ts";
+
+/** Capabilities found on disk at startup; anything missing keeps the platform default. */
+export type ProbedCapabilities = Partial<
+  Pick<RootCapabilities, "caseSensitive" | "supportsSymlinks" | "supportsPosixPermissions">
+>;
 
 /**
  * Roots from `fdash.yaml` on the local filesystem. Capabilities beyond `writable` are platform
- * defaults; {@link LocalRootRegistry.open} probes each root's case sensitivity at startup, because a
- * Linux server may serve a case-insensitive volume (SMB, an APFS or NTFS disk) and plan validation
- * depends on it.
+ * defaults refined by probes at startup ({@link LocalRootRegistry.open}): a Linux server may serve
+ * a case-insensitive volume (SMB, an APFS or NTFS disk) or one without symlinks or POSIX modes (FAT,
+ * many SMB shares), and plan validation and the job runtime depend on it. Writable roots are probed
+ * in a temporary folder that is removed again; read-only roots only by looking.
  *
  * Each root is served by a {@link LocalVfsProvider}, created on first use.
  */
@@ -29,15 +38,17 @@ export class LocalRootRegistry implements RootRegistry {
   readonly #osPaths = new Map<RootId, string>();
   readonly #platform: NodeJS.Platform;
 
-  /** Builds the registry with case sensitivity probed on disk where the root's name allows it. */
+  /** Builds the registry with capabilities probed on disk. */
   static async open(
     roots: readonly RootConfig[],
     platform: NodeJS.Platform = process.platform,
   ): Promise<LocalRootRegistry> {
-    const probed = new Map<string, boolean>();
+    const probed = new Map<string, ProbedCapabilities>();
     for (const root of roots) {
-      const sensitive = await probeCaseSensitivity(root.path);
-      if (sensitive !== undefined) probed.set(root.id, sensitive);
+      probed.set(
+        root.id,
+        root.writable ? await probeWritableRoot(root.path) : await probeReadOnlyRoot(root.path),
+      );
     }
     return new LocalRootRegistry(roots, platform, probed);
   }
@@ -45,7 +56,7 @@ export class LocalRootRegistry implements RootRegistry {
   constructor(
     roots: readonly RootConfig[],
     platform: NodeJS.Platform = process.platform,
-    caseSensitivity: ReadonlyMap<string, boolean> = new Map(),
+    probed: ReadonlyMap<string, ProbedCapabilities> = new Map(),
   ) {
     const posix = platform !== "win32";
     this.#platform = platform;
@@ -61,9 +72,10 @@ export class LocalRootRegistry implements RootRegistry {
         label: root.label ?? root.id,
         capabilities: {
           writable: root.writable,
-          caseSensitive: caseSensitivity.get(root.id) ?? (platform !== "win32" && platform !== "darwin"),
-          supportsSymlinks: posix,
-          supportsPosixPermissions: posix,
+          caseSensitive:
+            probed.get(root.id)?.caseSensitive ?? (platform !== "win32" && platform !== "darwin"),
+          supportsSymlinks: probed.get(root.id)?.supportsSymlinks ?? posix,
+          supportsPosixPermissions: probed.get(root.id)?.supportsPosixPermissions ?? posix,
         },
       };
     });
@@ -105,19 +117,108 @@ export class LocalRootRegistry implements RootRegistry {
     }
   }
 
-  async renameAcrossRoots(from: VfsPath, to: VfsPath): Promise<Result<void, DomainError>> {
-    return err(
-      domainError("UNSUPPORTED", "Moves between roots arrive with background jobs (M3)", {
+  async renameAcrossRoots(
+    from: VfsPath,
+    to: VfsPath,
+    options: { readonly overwrite: boolean },
+  ): Promise<Result<void, DomainError>> {
+    const unsupported = err(
+      domainError("UNSUPPORTED", "These roots cannot be moved between with a rename", {
         from: from.toString(),
         to: to.toString(),
       }),
     );
+    if (!(await this.sameDevice(from, to))) return unsupported;
+    const source = this.#local(from.rootId);
+    const target = this.#local(to.rootId);
+    if (source === undefined || target === undefined) return unsupported;
+    for (const [provider, path] of [
+      [source, from],
+      [target, to],
+    ] as const) {
+      if (!provider.capabilities().writable) {
+        return err(domainError("ROOT_READ_ONLY", "This root is read-only", { path: path.toString() }));
+      }
+    }
+    if (from.isAncestorOf(to)) {
+      return err(
+        domainError("CYCLE", "Cannot move a directory into itself", {
+          from: from.toString(),
+          to: to.toString(),
+        }),
+      );
+    }
+    const located = await source.locate(from);
+    if (!located.ok) return located;
+    const destination = await target.locate(to);
+    if (!destination.ok) return destination;
+    return renameLocated(from, located.value, to, destination.value, options.overwrite);
+  }
+
+  #local(id: RootId): LocalVfsProvider | undefined {
+    const provider = this.provider(id);
+    return provider.ok && provider.value instanceof LocalVfsProvider ? provider.value : undefined;
   }
 
   async dispose(): Promise<void> {
     await Promise.all([...this.#providers.values()].map((provider) => provider.dispose()));
     this.#providers.clear();
   }
+}
+
+/** Case sensitivity of a read-only root, found by looking only. */
+async function probeReadOnlyRoot(osPath: string): Promise<ProbedCapabilities> {
+  const caseSensitive = await probeCaseSensitivity(osPath);
+  return caseSensitive === undefined ? {} : { caseSensitive };
+}
+
+/**
+ * Probes a writable root in a temporary folder `.fdash-probe-<random>` inside it: a file under two
+ * spellings (case sensitivity), a symlink, and a mode change that must read back. The folder is
+ * removed again; a root that cannot be probed keeps the platform defaults.
+ */
+export async function probeWritableRoot(osPath: string): Promise<ProbedCapabilities> {
+  let dir: string;
+  try {
+    dir = join(await realpath(osPath), `.fdash-probe-${randomBytes(6).toString("hex")}`);
+    await mkdir(dir);
+  } catch {
+    return probeReadOnlyRoot(osPath);
+  }
+  const result: { -readonly [K in keyof ProbedCapabilities]: ProbedCapabilities[K] } = {};
+  try {
+    const file = join(dir, "probe-a");
+    await writeFile(file, "");
+    try {
+      const original = await lstat(file);
+      const other = await lstat(join(dir, "PROBE-A")).catch(() => undefined);
+      result.caseSensitive = !(
+        other !== undefined &&
+        other.ino === original.ino &&
+        other.dev === original.dev
+      );
+    } catch {
+      // Keep the default.
+    }
+    try {
+      await symlink("probe-a", join(dir, "probe-link"));
+      result.supportsSymlinks = (await lstat(join(dir, "probe-link"))).isSymbolicLink();
+    } catch {
+      result.supportsSymlinks = false;
+    }
+    try {
+      await chmod(file, 0o640);
+      const first = (await stat(file)).mode & 0o777;
+      await chmod(file, 0o604);
+      const second = (await stat(file)).mode & 0o777;
+      result.supportsPosixPermissions = first === 0o640 && second === 0o604;
+    } catch {
+      result.supportsPosixPermissions = false;
+    }
+  } finally {
+    await rm(dir, { recursive: true, force: true }).catch(() => undefined);
+  }
+  return result;
 }
 
 /**

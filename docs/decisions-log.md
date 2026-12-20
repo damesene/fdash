@@ -117,3 +117,8 @@ Significant decisions get an ADR in `adr/` instead.
 - 2026-12-20: M3: SQLite schema migrations are SQL strings in `migrations.ts` instead of separate `.sql` files (brief 10.3 says files), so the built package needs no asset copying; numbering and `schema_meta` are as in the brief.
 - 2026-12-20: M3: `jobs` stores `result_json`, `step_ref_format` and `not_resumable` besides the brief's columns; a job whose step format differs from this build is not resumable.
 - 2026-12-20: M3: `MemoryPlanStore` estimates plan size from path text and `writeFile` content; eviction removes the owner's least recently used plans beyond `maxPerUser`, then anyone's beyond `maxTotalMegabytes`, never the plan just stored.
+- 2026-12-20: M3: writable roots are probed at startup in a temporary folder `.fdash-probe-<random>` inside the root (case sensitivity, symlinks, modes), removed right after; read-only roots are only looked at.
+- 2026-12-20: M3: `LocalVfsProvider.symlink` writes relative link text, so links keep working when the root is mounted at another path.
+- 2026-12-20: M3: a rename that crosses devices (`EXDEV`, for example a bind mount inside a root) answers `UNSUPPORTED` with reason `crossDevice`, so the job runtime falls back to copy, verify, delete.
+- 2026-12-20: M3: a case-only rename on a case-insensitive volume goes through a temporary name, because Linux `rename(2)` does nothing when both names are the same file.
+- 2026-12-20: M3: `write` with `overwrite` writes a temporary sibling and renames it over the target; without it, it creates the target exclusively (`O_EXCL`, `O_NOFOLLOW`); a failed write removes what it created.
