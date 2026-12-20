@@ -28,6 +28,7 @@ import { BookmarksView } from "./bookmarks-view.tsx";
 import { DraftChoiceDialog } from "./draft-choice-dialog.tsx";
 import { FileDialogs } from "./file-action-dialog.tsx";
 import { FolderPicker } from "./folder-picker.tsx";
+import { hotlistMenu } from "./hotlist-menu.ts";
 import { InfoSheet } from "./info-sheet.tsx";
 import { NameDialog } from "./name-dialog.tsx";
 import { tabTitle } from "./panel-parts.tsx";
@@ -82,8 +83,8 @@ export function ShellDialogs(props: ShellDialogsProps) {
   const openTabs = allTabs(workspace).flatMap((tab) => (tab.location === null ? [] : [tab.location]));
   const hasDraft = clipboardDrafts(context.jobs).length > 0;
   // The file menu acts on the selection or on the cursor row alone (a menu on an unmarked row).
-  const scope =
-    menu !== null && menu.kind !== "bookmarks" && menu.scope !== undefined ? { menuScope: menu.scope } : {};
+  const scope = menu !== null && "scope" in menu && menu.scope !== undefined ? { menuScope: menu.scope } : {};
+  const hotlist = menu?.kind === "hotlist" ? hotlistMenu(t, props.registry, context) : null;
   return (
     <>
       <FileDialogs files={props.files} defaultPolicy={props.defaultPolicy} />
@@ -103,6 +104,17 @@ export function ShellDialogs(props: ShellDialogsProps) {
             }}
           />
         </Dialog>
+      ) : menu.kind === "hotlist" ? (
+        <Menu
+          title={t("hotlist.title")}
+          items={hotlist?.items ?? []}
+          onSelect={(id) => {
+            const chosen = hotlist?.select(id);
+            if (chosen !== undefined && chosen !== null) props.run(...chosen);
+          }}
+          onClose={props.onMenuClose}
+          {...(menu.anchor === undefined ? {} : { anchor: menu.anchor })}
+        />
       ) : (
         <Menu
           title={

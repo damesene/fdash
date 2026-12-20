@@ -10,12 +10,15 @@ import { openTabSet } from "../user-data/tab-sets.ts";
 import { activeTab, type PanelIndex } from "../workspace/workspace-state.ts";
 import type { BrowseContext } from "./browse-context.ts";
 import type { Command } from "./command-registry.ts";
+import { go } from "./navigation.ts";
 
 export interface TabMenuContext extends BrowseContext {
   readonly bookmarks: readonly BookmarkDto[];
   readonly tabSets: readonly TabSetDto[];
   /** The saved set a command opens (a button of the bookmarks page). */
   readonly targetTabSetId?: string;
+  /** The bookmark `bookmark.open` opens (an item of the hotlist). */
+  readonly targetBookmark?: VfsPathDto;
   /** Makes `path` the user's home folder (settings). */
   readonly setHome: (path: VfsPathDto) => void;
   /** Asks for a name and saves the open tabs as a set. */
@@ -125,6 +128,15 @@ export const TAB_MENU_COMMANDS: readonly TabCommand[] = [
     },
   },
   onFolder("path.copy", "commands.path.copy", (context, path) => context.copyPath(path)),
+  {
+    // A hotlist item: the bookmark opens in the active panel's tab (a new tab when it is locked).
+    id: "bookmark.open",
+    titleKey: "commands.bookmark.open",
+    isEnabled: (context) => context.targetBookmark !== undefined,
+    run: (context) => {
+      if (context.targetBookmark !== undefined) go(context, context.targetBookmark);
+    },
+  },
 ];
 
 /** The tab menu's commands in the order shown (brief 11.7 item 9). */

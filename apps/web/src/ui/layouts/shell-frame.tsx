@@ -5,8 +5,6 @@ import { DragLayer, type DragLayerProps } from "../../features/drag/drag-layer.t
 export interface ShellFrameSlots {
   /** Under the header: the reload banner and the clipboard drafts. */
   readonly top: ReactNode;
-  /** Over the bottom bar: the jobs drawer. */
-  readonly bottom: ReactNode;
   /** Drag to tab and to the other panel, around the file panels. */
   readonly drag: Omit<DragLayerProps, "children">;
 }
@@ -21,7 +19,8 @@ export interface ShellFrameProps {
 
 /**
  * The order of the screen's parts, top to bottom, the same in every layout: the layout's header,
- * the shared notices, its file panels inside the drag layer, the jobs drawer and its bottom bar.
+ * the shared notices, its file panels inside the drag layer and its bottom bar (which holds the
+ * layout's jobs: the corner of the dual layout, the phone's progress strip).
  */
 export function ShellFrame({ slots, header, bar, children }: ShellFrameProps) {
   return (
@@ -29,7 +28,6 @@ export function ShellFrame({ slots, header, bar, children }: ShellFrameProps) {
       {header}
       {slots.top}
       <DragLayer {...slots.drag}>{children}</DragLayer>
-      {slots.bottom}
       {bar}
     </>
   );

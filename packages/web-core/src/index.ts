@@ -90,7 +90,19 @@ export {
   pullProgressAt,
 } from "./gestures/pull-progress.ts";
 export {
+  dismissJobCard,
+  INITIAL_JOB_CARD_STATE,
+  type JobCardState,
+  type JobCards,
+  type JobsSummary,
+  jobCards,
+  jobsSummary,
+  nextJobCardChange,
+  trackJobCards,
+} from "./jobs/job-cards.ts";
+export {
   JOB_ACTION_COMMAND_IDS,
+  JOB_CARD_COMMAND_IDS,
   JOB_COMMANDS,
   type JobActionKind,
   type JobsContext,
@@ -242,6 +254,7 @@ export {
 export { resolveTransferTarget, type TransferTarget } from "./targets/target-resolver.ts";
 export { isWritableLocation } from "./targets/writable-location.ts";
 export { isBookmarked, withBookmark, withoutBookmark } from "./user-data/bookmarks.ts";
+export { type HotlistItem, hotlistItems, isStarred } from "./user-data/hotlist.ts";
 export { openTabSet, type TabSetContent, tabSetOf } from "./user-data/tab-sets.ts";
 export {
   currentPageIndex,

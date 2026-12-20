@@ -6,18 +6,14 @@ import { afterEach, describe, expect, it } from "vitest";
 import { createI18n } from "../../i18n/i18n.ts";
 import { renderWithApp } from "../../test-support/render.tsx";
 import { DesktopHeader } from "./dual/desktop-header.tsx";
-import { headerActions, type JobsToggleState } from "./header-actions.ts";
+import { headerActions } from "./header-actions.ts";
 import type { HeaderModel } from "./layout-props.ts";
 import { PhoneHeader } from "./single/phone-header.tsx";
 
 afterEach(cleanup);
 
 const { t } = createI18n();
-const jobs: JobsToggleState = { activeJobs: 0, jobsOpen: false, jobsDrawerId: "drawer" };
-
-function model(
-  overrides: { readonly disabled?: readonly string[]; readonly jobs?: Partial<JobsToggleState> } = {},
-) {
+function model(overrides: { readonly disabled?: readonly string[] } = {}) {
   const ran: string[] = [];
   const header: HeaderModel = {
     notice: null,
@@ -25,7 +21,6 @@ function model(
     actions: headerActions(
       t,
       headerItems((id) => !(overrides.disabled ?? []).includes(id)),
-      { ...jobs, ...overrides.jobs },
     ),
     run: (id) => void ran.push(id),
   };
@@ -43,16 +38,6 @@ describe.each(HEADERS)("%s", (_name, Header) => {
     expect(screen.getByRole("heading", { level: 1, name: "fdash" })).toBeTruthy();
   });
 
-  it("names the drawer the jobs toggle controls and counts active jobs (W-13)", () => {
-    const { rerender } = renderWithApp(<Header {...model().header} />);
-    const toggle = screen.getByRole("button", { name: "Jobs" });
-    expect(toggle.getAttribute("aria-controls")).toBe("drawer");
-    expect(toggle.getAttribute("aria-expanded")).toBe("false");
-    rerender(<Header {...model({ jobs: { activeJobs: 2, jobsOpen: true } }).header} />);
-    const open = screen.getByRole("button", { name: "Jobs (2 active)" });
-    expect(open.getAttribute("aria-expanded")).toBe("true");
-  });
-
   it("disables a command that cannot run (upload while one runs) and shows the notice", () => {
     renderWithApp(<Header {...model({ disabled: ["file.upload"] }).header} notice="Uploading 2 files…" />);
     expect(screen.getByRole("button", { name: "Upload" })).toHaveProperty("disabled", true);
@@ -60,13 +45,18 @@ describe.each(HEADERS)("%s", (_name, Header) => {
   });
 
   it("offers the same commands by the same names and runs them by id", () => {
-    const { header, ran } = model({ jobs: { activeJobs: 3 } });
+    const { header, ran } = model();
     renderWithApp(<Header {...header} />);
-    for (const name of ["Upload", "Jobs (3 active)", "Bookmarks", "Settings"]) {
+    for (const name of ["Upload", "Settings"]) {
       fireEvent.click(screen.getByRole("button", { name }));
     }
-    expect(ran).toEqual(["file.upload", "jobs.toggle", "bookmarks.show", "settings.open"]);
-    expect(screen.getByRole("button", { name: "Bookmarks" }).getAttribute("aria-haspopup")).toBe("dialog");
+    expect(ran).toEqual(["file.upload", "settings.open"]);
+  });
+
+  it("has no Bookmarks or Jobs button: the path rows' stars and the jobs corner offer them", () => {
+    renderWithApp(<Header {...model().header} />);
+    expect(screen.queryByRole("button", { name: "Bookmarks" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Jobs/ })).toBeNull();
   });
 
   it("says it reconnects while live events do not arrive", () => {

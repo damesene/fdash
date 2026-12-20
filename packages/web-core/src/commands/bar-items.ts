@@ -17,11 +17,13 @@ interface BarEntry {
   readonly labelKey: string;
 }
 
-/** The header's commands, in order: upload, the jobs drawer, bookmarks, settings. */
+/**
+ * The header's commands, in order: upload and settings. Bookmarks open from the star of each path
+ * row (the hotlist) and jobs from the bottom-right corner or the phone's progress strip (owner
+ * decisions 2026-12-20), so the header has neither.
+ */
 export const HEADER_ENTRIES: readonly BarEntry[] = [
   { commandId: "file.upload", labelKey: "app.upload" },
-  { commandId: "jobs.toggle", labelKey: "app.jobs" },
-  { commandId: "bookmarks.show", labelKey: "app.bookmarks" },
   { commandId: "settings.open", labelKey: "app.settings" },
 ];
 

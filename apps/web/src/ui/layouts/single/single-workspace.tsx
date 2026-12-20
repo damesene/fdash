@@ -53,6 +53,9 @@ export interface SingleWorkspaceProps {
   readonly onTabMenu: (tabId: string) => void;
   /** Opens the path menu (a long-press on the path, or its ⋮ button, at `anchor`). */
   readonly onPathMenu: (anchor?: HTMLElement) => void;
+  /** The path row's star: the shown tab's bookmark hotlist (a sheet on touch). */
+  readonly onHotlist: (anchor: HTMLElement) => void;
+  readonly starRef: (element: HTMLElement | null) => void;
   /** A finger was held on a row of the shown list (reported through `list.onRowPress`). */
   readonly onLongPress: () => void;
   readonly onRefresh: () => void;
@@ -167,6 +170,9 @@ export function SingleWorkspace(props: SingleWorkspaceProps) {
           onSubmitPath={props.onSubmitPath}
           onPathDone={props.onPathDone}
           onPathMenu={(anchor) => props.onPathMenu(anchor)}
+          bookmarks={props.bookmarks}
+          onHotlist={props.onHotlist}
+          starRef={props.starRef}
         />
       </div>
       {/* The spinner slides over the list; nothing moves when it shows (W-3). */}

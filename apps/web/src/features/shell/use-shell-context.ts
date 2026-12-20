@@ -34,9 +34,15 @@ import type { WorkspaceStore } from "../workspace/workspace-store.ts";
 
 type Rows = readonly [readonly Row[], readonly Row[]];
 
-/** What a run may add to the context: the draft, tab set or tab it targets, a context menu's scope. */
+/**
+ * What a run may add to the context: the draft, tab set, tab, job or bookmark it targets, a context
+ * menu's scope.
+ */
 export type RunExtra = Partial<
-  Pick<AppContext, "targetDraftId" | "targetTabSetId" | "targetTabId" | "menuScope">
+  Pick<
+    AppContext,
+    "targetDraftId" | "targetTabSetId" | "targetTabId" | "targetJobId" | "targetBookmark" | "menuScope"
+  >
 >;
 
 /** What the command context is built from: the shell's features and state. */
@@ -55,6 +61,8 @@ export interface ShellContextDeps {
   readonly jobs: readonly JobDto[];
   readonly runJobAction: (jobId: string, action: JobActionKind) => Promise<CoreClientError | null>;
   readonly toggleJobs: () => void;
+  readonly toggleJobsPin: () => void;
+  readonly dismissJobCard: (jobId: string) => void;
   readonly setQuestions: (update: (state: QuestionState) => QuestionState) => void;
   readonly setNotice: (notice: string) => void;
   readonly bookmarks: ReturnType<typeof useBookmarks>;
@@ -64,6 +72,7 @@ export interface ShellContextDeps {
   readonly saveSettingsPatch: (patch: { readonly homeFolder: VfsPathDto }, done: string) => void;
   readonly saveTabSet: () => void;
   readonly showBookmarks: () => void;
+  readonly openHotlist: () => void;
   readonly settingsAvailable: boolean;
   readonly openSettings: () => void;
   readonly editPath: (panel: 0 | 1) => void;
@@ -134,6 +143,8 @@ export function useShellContext(deps: ShellContextDeps) {
     jobs: deps.jobs,
     clipboard: deps.clipboard,
     toggleJobs: deps.toggleJobs,
+    toggleJobsPin: deps.toggleJobsPin,
+    dismissJobCard: deps.dismissJobCard,
     answerJob: (jobId) => {
       const job = deps.jobs.find((known) => known.id === jobId);
       if (job !== undefined) deps.setQuestions((state) => chooseQuestion(state, job));
@@ -148,6 +159,7 @@ export function useShellContext(deps: ShellContextDeps) {
     setHome: (path) => deps.saveSettingsPatch({ homeFolder: path }, t("tabMenu.homeSet")),
     saveTabSet: deps.saveTabSet,
     showBookmarks: deps.showBookmarks,
+    openHotlist: deps.openHotlist,
     settingsAvailable: deps.settingsAvailable,
     openSettings: deps.openSettings,
     addBookmark: (path) => deps.reportUserData(deps.userData.addBookmark(path), t("bookmarks.added")),

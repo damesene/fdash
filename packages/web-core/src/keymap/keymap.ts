@@ -54,6 +54,7 @@ export const DEFAULT_DESKTOP_KEYMAP: KeymapBindings = {
   "path.edit": ["Alt+L"],
   "panel.swap": ["Ctrl+U"],
   "jobs.toggle": ["Alt+J"],
+  "bookmarks.hotlist": ["Ctrl+D"],
 };
 
 export interface Keymap {

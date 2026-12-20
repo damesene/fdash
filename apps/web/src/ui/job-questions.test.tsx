@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import type { JobDto } from "@fdash/contracts";
+import { JobsDrawer } from "@fdash/ui-kit";
 import {
   CommandRegistry,
   type CoreClient,
@@ -14,8 +15,10 @@ import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createFormatters } from "../features/panel/format.ts";
 import { DEFAULT_SETTINGS } from "../features/settings/use-settings.ts";
+import { createI18n } from "../i18n/i18n.ts";
 import { renderWithApp } from "../test-support/render.tsx";
-import { JobsPanel } from "./jobs-panel.tsx";
+import { jobListItem } from "./job-items.ts";
+import { JobQuestions } from "./job-questions.tsx";
 
 afterEach(cleanup);
 
@@ -41,10 +44,11 @@ function job(id: string, status: JobDto["status"], createdAt: number, questionId
   };
 }
 
+const { t } = createI18n();
 const registry = new CommandRegistry<JobsContext>();
 for (const command of JOB_COMMANDS) registry.register(command);
 
-/** The panel wired as the app shell wires it: job commands through a registry. */
+/** The questions and a jobs list wired as the app shell wires them: job commands through a registry. */
 function Harness({
   jobs,
   onNotice,
@@ -59,6 +63,8 @@ function Harness({
     jobs,
     targetJobId,
     toggleJobs: () => undefined,
+    toggleJobsPin: () => undefined,
+    dismissJobCard: () => undefined,
     answerJob: (id) => {
       const chosen = jobs.find((known) => known.id === id);
       if (chosen !== undefined) setQuestions((state) => chooseQuestion(state, chosen));
@@ -66,19 +72,26 @@ function Harness({
     runJobAction: onRun,
   });
   return (
-    <JobsPanel
-      jobs={jobs}
-      loaded
-      open
-      drawerId="jobs-drawer"
-      roots={[]}
-      formats={createFormatters(DEFAULT_SETTINGS)}
-      questions={questions}
-      onQuestions={setQuestions}
-      isEnabled={(commandId, jobId) => registry.isEnabled(commandId, context(jobId))}
-      onCommand={(commandId, jobId) => void registry.execute(commandId, context(jobId))}
-      onNotice={onNotice}
-    />
+    <>
+      <JobsDrawer
+        title="Jobs"
+        emptyText="No jobs."
+        progressLabel={(label) => label}
+        items={jobs.map((one) =>
+          jobListItem(t, one, (commandId, jobId) => registry.isEnabled(commandId, context(jobId))),
+        )}
+        onAction={(jobId, commandId) => void registry.execute(commandId, context(jobId))}
+      />
+      <JobQuestions
+        jobs={jobs}
+        loaded
+        roots={[]}
+        formats={createFormatters(DEFAULT_SETTINGS)}
+        questions={questions}
+        onQuestions={setQuestions}
+        onNotice={onNotice}
+      />
+    </>
   );
 }
 
@@ -102,7 +115,7 @@ function show(jobs: readonly JobDto[], client: Partial<CoreClient> = {}) {
   };
 }
 
-describe("JobsPanel", () => {
+describe("JobQuestions with the jobs list", () => {
   const first = job("j1", "waitingInput", 1, "q1");
   const second = job("j2", "waitingInput", 2, "q2");
 

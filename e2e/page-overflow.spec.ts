@@ -6,7 +6,7 @@ import { Pwa } from "./pages/pwa.ts";
 /**
  * The app never scrolls or overflows as a whole (owner requirement for M4, docs/testing.md), on
  * the desktop and the phone profile, in both layouts and at several widths: only inner areas
- * (lists, tab strips, dialogs, the jobs drawer) scroll, and long names never widen the page.
+ * (lists, tab strips, dialogs, the jobs panel) scroll, and long names never widen the page.
  */
 
 const WIDTHS = [320, 412, 860, 940, 1400] as const;
@@ -33,17 +33,19 @@ test("the roots overview and a folder with long names and a deep path", async ({
   await atEveryWidth(app, () => app.expectNoPageOverflow());
 });
 
-test("the reload notice, the jobs drawer and the clipboard bar", async ({ page }) => {
+test("the reload notice, the jobs and the clipboard bar", async ({ page }) => {
   const app = new FdashApp(page);
   await app.traffic.reportNewerServerBuild();
   await app.open();
   await expect(app.reloadButton).toBeVisible();
-  await app.jobs.open();
   await app.showFolder(DEEP_PATH, DEEP_FOLDER);
   // Selecting the long name (selection mode with the action bar in the single layout), then
-  // copying it shows the clipboard bar.
+  // copying it shows the clipboard bar. The jobs (the corner panel, the phone's sheet) are open
+  // while the window changes its width.
   await app.press("End", "Insert");
+  await app.jobs.open();
   await atEveryWidth(app, () => app.expectNoPageOverflow());
+  await app.jobs.close();
   await app.press("Control+c");
   await app.clipboard.expectDrafts([`Copy: ${LONG_FILE_NAME}`]);
   await atEveryWidth(app, () => app.expectNoPageOverflow());

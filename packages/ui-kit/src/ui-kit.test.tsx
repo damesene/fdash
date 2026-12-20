@@ -300,6 +300,41 @@ describe("PathBar", () => {
     fireEvent.submit(input);
     expect(events).toEqual(["crumb 0", "crumb 1", "done", "go /media/Music"]);
   });
+  it("ends with the bookmarks star, described while the folder is bookmarked", () => {
+    const opened: string[] = [];
+    const bar = (starred: boolean) => (
+      <PathBar
+        label="Left panel path"
+        crumbs={[{ key: "r", label: "Media" }]}
+        text="/media"
+        editLabel="Edit path"
+        inputLabel="Path"
+        onCrumb={() => undefined}
+        onSubmit={() => undefined}
+        editToken={0}
+        onDone={() => undefined}
+        bookmarks={{
+          label: "Bookmarks",
+          starred,
+          starredText: "This folder is bookmarked",
+          onOpen: (anchor) => opened.push(anchor.getAttribute("aria-label") ?? ""),
+        }}
+        menu={{ label: "Path actions", onOpen: () => undefined }}
+      />
+    );
+    const { rerender } = render(bar(false));
+    const star = screen.getByRole("button", { name: "Bookmarks" });
+    expect(star.getAttribute("aria-haspopup")).toBe("menu");
+    expect(star.getAttribute("aria-description")).toBeNull();
+    // The star sits before the path menu (⋮) at the end of the row.
+    const buttons = screen.getAllByRole("button").map((button) => button.getAttribute("aria-label"));
+    expect(buttons.slice(-2)).toEqual(["Bookmarks", "Path actions"]);
+    fireEvent.click(star);
+    expect(opened).toEqual(["Bookmarks"]);
+    rerender(bar(true));
+    const filled = screen.getByRole("button", { name: "Bookmarks" });
+    expect(filled.getAttribute("aria-description")).toBe("This folder is bookmarked");
+  });
 });
 
 describe("FunctionKeyBar and Banner", () => {

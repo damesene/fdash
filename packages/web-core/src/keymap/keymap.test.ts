@@ -58,6 +58,10 @@ describe("keymap", () => {
     expect(keymap.chordsOf("entry.delete")).toEqual(["F8", "Delete"]);
   });
 
+  it("opens the bookmark hotlist with Ctrl+D (Total Commander's directory hotlist)", () => {
+    expect(buildKeymap(DEFAULT_DESKTOP_KEYMAP).commandFor("Ctrl+D")).toBe("bookmarks.hotlist");
+  });
+
   it("binds Ctrl+C, Ctrl+X and Ctrl+V to the clipboard commands", () => {
     const keymap = buildKeymap(DEFAULT_DESKTOP_KEYMAP);
     expect(keymap.commandFor(chordOf(press("KeyC", { key: "c", ctrlKey: true })) ?? "")).toBe(

@@ -1,4 +1,10 @@
-import { formatPathText, ROOTS_TEXT, type RootDto, type UserSettingsDto } from "@fdash/contracts";
+import {
+  type BookmarkDto,
+  formatPathText,
+  ROOTS_TEXT,
+  type RootDto,
+  type UserSettingsDto,
+} from "@fdash/contracts";
 import {
   Button,
   FileList,
@@ -16,6 +22,7 @@ import {
   entryIcon,
   extensionOf,
   indexOfName,
+  isStarred,
   isWithin,
   nameKey,
   type Row,
@@ -152,9 +159,15 @@ export interface TabPathBarProps {
   readonly onPathContextMenu?: (anchor: MenuAnchor) => void;
   /** The bar of the active one of several panels side by side (drawn accent-tinted). */
   readonly active?: boolean;
+  /** The user's bookmarks: the star is filled when the tab's folder is one of them. */
+  readonly bookmarks: readonly BookmarkDto[];
+  /** The star: the bookmark hotlist of this tab, at the star. */
+  readonly onHotlist: (anchor: HTMLElement) => void;
+  /** Receives the star (the hotlist opened with Ctrl+D is anchored there). */
+  readonly starRef: (element: HTMLElement | null) => void;
 }
 
-/** The path bar of a tab: breadcrumbs and the typed path. */
+/** The path bar of a tab: breadcrumbs, the typed path and the bookmarks star. */
 export function TabPathBar(props: TabPathBarProps) {
   const { t } = useTranslation();
   const { location } = props.tab;
@@ -181,6 +194,13 @@ export function TabPathBar(props: TabPathBarProps) {
       onSubmit={props.onSubmitPath}
       editToken={props.editToken}
       onDone={props.onPathDone}
+      bookmarks={{
+        label: t("hotlist.title"),
+        starred: isStarred(props.bookmarks, props.tab.location),
+        starredText: t("hotlist.starred"),
+        onOpen: props.onHotlist,
+        ref: props.starRef,
+      }}
       {...(props.active === undefined ? {} : { active: props.active })}
       {...(props.onPathMenu === undefined
         ? {}
