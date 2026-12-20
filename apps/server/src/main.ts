@@ -1,3 +1,4 @@
+import { mkdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -47,8 +48,19 @@ if (!stored.ok) {
 }
 
 const clock = new SystemClock();
-// Brief 10.3: the job database lives next to the configuration, on a local disk.
-const database = SqliteDatabase.open(join(dirname(configFile), "fdash.db"));
+// Brief 10.3: the job database lives next to the configuration, on a local disk. The folder may not
+// exist yet on a first start without a configuration file; it cannot be written, say so clearly.
+const stateDir = dirname(configFile);
+let database: SqliteDatabase;
+try {
+  mkdirSync(stateDir, { recursive: true });
+  database = SqliteDatabase.open(join(stateDir, "fdash.db"));
+} catch (error) {
+  console.error(
+    `Cannot open the job database in ${stateDir} (it must be a writable folder): ${String(error)}`,
+  );
+  process.exit(1);
+}
 const roots = await LocalRootRegistry.open(config.roots);
 /** Heap limit of one worker process (P-14); copies stream, so a job needs far less. */
 const WORKER_MAX_HEAP_MEGABYTES = 1024;
