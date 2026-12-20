@@ -67,14 +67,43 @@ loosen a limit to make such a test pass.
 | `FileActionDialog`, `ConflictDialog` | `e2e/pages/file-dialogs.ts`    | Dialogs of copy, move (target, policy), new folder, rename and delete (waiting, cancel); a job's conflict question |
 | `UploadConflictDialog`               | `e2e/pages/file-dialogs.ts`    | The question about uploaded files whose names exist                                                                |
 | `Pwa`                                | `e2e/pages/pwa.ts`             | The manifest, the service worker, a newer build served, offline, files shared by another app and their prompt      |
+| `ClipboardBar`                       | `e2e/pages/clipboard-bar.ts`   | Clipboard drafts (by what they hold) with Paste and Clear; the "New clipboard" or "Add to existing" question       |
+| `FolderPicker`                       | `e2e/pages/folder-picker.ts`   | The folder picker: start groups (open tabs, roots, bookmarks, tab sets), folders, up, choose, cancel               |
+| `CommandMenus`, `TabSetDialog`       | `e2e/pages/menus.ts`           | Tab menu, path menu, "More actions", "Sort and view" sheets; the tab set name dialog                               |
+| `BookmarksList`                      | `e2e/pages/menus.ts`           | Roots, bookmarks and saved tab sets: the header's dialog (dual layout) or the "Bookmarks" page (single layout)     |
+| `SingleLayout`                       | `e2e/pages/single-layout.ts`   | The single layout: one tab strip, shown list, phantom pages, action bar, drop targets, gestures by real touch      |
+| `Touch`                              | `e2e/pages/touch.ts`           | Real touch input over CDP `Input.dispatchTouchEvent`: tap, long-press, swipe, touch drag                           |
 
 The roots overview is a `FilePanel` showing roots. The cursor is exposed only through the
 listbox's `aria-activedescendant`, so `FilePanel.cursor()` follows that reference; row names in
 order are read from the options' `aria-label` (their accessible name). Both stay inside the page
 object.
 
-Planned with their features: `JobsDrawer` (M3), `ClipboardBar` (M4), `ActionDialog` (M4),
-`PluginSettings` (M5).
+The drop action dialog ("Copy or move", with "Copy here" and "Move here") is a `FileActionDialog`
+title. Mouse drags (`FilePanel.dragRowTo`) move the pointer in steps like a hand does, so the drag
+sensors start as for a user. Touch helpers take their thresholds (long-press time, direction lock,
+edge exclusion, pull distance, 44 px targets) from `web-core/gestures`, so tests and app agree. A
+swipe waits briefly after lifting the finger: Chrome turns a fast swipe into a fling, and a tap
+during the fling only stops it (no click), as on a phone.
+
+Specs named `desktop-*.spec.ts` run only on `desktop-chromium`, `mobile-*.spec.ts` only on
+`android-chromium` (Pixel 7 with real touch); the others run on both.
+
+Planned with their features: `PluginSettings` (M5).
+
+## The page never scrolls
+
+The app never scrolls or overflows as a whole, on desktop or phone, in either layout (owner
+requirement, M4): `html`, `body`, `#root` and the shell are exactly the viewport (`100dvh` with a
+`100vh` fallback) with `overflow: hidden` and `overscroll-behavior: none`; only inner areas scroll
+(the file list vertically, tab strips horizontally, dialogs and the jobs drawer internally). Grid and
+flex children that hold a scroller have `min-width: 0` and `min-height: 0`, and long names, paths,
+tab titles and notices are cut with an ellipsis or wrap inside their box. Dialogs fit the viewport
+down to 320 px. `FdashApp.expectNoPageOverflow()` checks the document is no larger than the viewport,
+that scrolling the page (by script and wheel) leaves it at 0, 0, and that an open dialog fits;
+`e2e/page-overflow.spec.ts` runs it on both projects at widths 320, 412, 860, 940 and 1400 in the
+roots overview, a folder with a 200-character name and a deep path, with the reload notice, the jobs
+drawer, a selection (the action bar in selection mode), the clipboard bar, and each dialog open.
 
 ## `data-testid` registry
 
@@ -88,6 +117,6 @@ features and may change until they are in use.
 | `tab-strip`        | Tab strip of a panel               | A tablist exists per panel; identifies the panel's strip            | dropped (M2): a tablist named "<panel> tabs"  |
 | `file-row`         | One entry in a file list           | Rows have a role, but tests need the row container of a named entry | dropped (M2): an option named after the entry |
 | `jobs-drawer`      | Jobs drawer                        | A region whose title changes with its state                         | planned (M3)                                  |
-| `new-tab-page`     | "+ New tab" phantom page on mobile | Not interactive, no accessible name                                 | planned (M4)                                  |
+| `new-tab-page`     | "+ New tab" phantom page on mobile | Not interactive, no accessible name                                 | in use                                        |
 
-No `data-testid` is in use yet.
+`new-tab-page` is the only `data-testid` in use.

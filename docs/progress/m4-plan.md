@@ -4,10 +4,13 @@ Status: in progress.
 
 ## Acceptance criteria (brief section 16)
 
-- [ ] The mobile Playwright suite passes on the emulated Android profile (touch: paging, phantom
+- [x] The mobile Playwright suite passes on the emulated Android profile (touch: paging, phantom
       pages, direction lock, edge exclusion, long-press selection, action bar, drag to tab, tab and
-      path bar menus, pull to refresh).
-- [ ] Resizing a desktop window across the breakpoint keeps all tabs and selection.
+      path bar menus, pull to refresh): `e2e/mobile-*.spec.ts`.
+- [x] Resizing a desktop window across the breakpoint keeps all tabs and selection:
+      `e2e/desktop-resize.spec.ts`.
+- [x] Owner requirement (added during M4): the app never scrolls or overflows as a whole, on desktop
+      or phone, in either layout: `e2e/page-overflow.spec.ts` (docs/testing.md).
 
 ## Work items
 
@@ -16,10 +19,10 @@ Status: in progress.
 | 1   | CI: suites per need, parallel jobs, sharded end-to-end tests, Docker job checks the build id; app shell grid fix (done before the plan, see decisions-log 2026-12-20)                                                                                                                              | done    |
 | 2   | Core: clipboard drafts (create, add, paste, clear; copy drafts paste repeatedly, a cut draft is consumed by its first paste), routes and live events; saved tab sets and bookmarks as per-user records with revisions (ADR-0019), routes and live events                                           | done    |
 | 3   | `web-core`: layout and input policy with hysteresis and overrides (`web-core/layout`), gesture constants and classifiers (`web-core/gestures`), single-layout tab strip, phantom pages, selection mode, `TargetResolver` ("ask" in single), action bar model, clipboard model                      | done    |
-| 4   | Web, both layouts: clipboard bar and commands (Ctrl+C, Ctrl+X, Ctrl+V, new or add), Copy to and Move to with the folder picker, drag to tab and to the other panel with the action dialog (dnd-kit), saved tab sets, per-device layout and input settings                                          | planned |
-| 5   | Web, single layout: scroll-snap tab paging rendering the active tab and its neighbours, phantom "New tab" and "Bookmarks" pages, direction lock, edge exclusion, long-press selection and ranges, bottom action bar, tab and path bar menus, pull to refresh, compact rows, 44 px targets, haptics | planned |
+| 4   | Web, both layouts: clipboard bar and commands (Ctrl+C, Ctrl+X, Ctrl+V, new or add), Copy to and Move to with the folder picker, drag to tab and to the other panel with the action dialog (dnd-kit), saved tab sets, per-device layout and input settings                                          | done    |
+| 5   | Web, single layout: scroll-snap tab paging rendering the active tab and its neighbours, phantom "New tab" and "Bookmarks" pages, direction lock, edge exclusion, long-press selection and ranges, bottom action bar, tab and path bar menus, pull to refresh, compact rows, 44 px targets, haptics | done    |
 | 6   | PWA: manifest, service worker (app shell network first, cache only offline, never blocks a new version), `share_target` uploading into a chosen folder                                                                                                                                             | done    |
-| 7   | Tests: unit tests for every model in item 3; mobile Playwright suite on the Android profile; resize across the breakpoint keeps tabs and selection                                                                                                                                                 | planned |
+| 7   | Tests: unit tests for every model in item 3; mobile Playwright suite on the Android profile; resize across the breakpoint keeps tabs and selection                                                                                                                                                 | done    |
 | 8   | Carried over: R-B1 (a job waiting for the startup cleanup shows `running`), R-B4 (test of three failed upload attempts under one key)                                                                                                                                                              | planned |
 | 9   | Review per `review-checklist.md`, fixes, tag `m4-done`, push, refresh the preview                                                                                                                                                                                                                  | planned |
 
