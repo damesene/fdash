@@ -27,6 +27,11 @@ export interface ForkWorkerPoolOptions {
   /** After SIGTERM, how long until SIGKILL (brief 7.4: 3 s). */
   readonly killGraceMs: number;
   readonly verifyCrossDeviceMoveWithChecksum: boolean;
+  /**
+   * The longest the startup cleanup worker may run before it is killed and the jobs that wait for
+   * it start anyway (R-B1). Default `DEFAULT_CLEANUP_TIME_LIMIT_MS`.
+   */
+  readonly cleanupTimeLimitMs?: number;
   /** Finds leftover workers of a previous server run; empty where the platform cannot tell. */
   readonly findOrphans?: (jobIds: ReadonlySet<string>) => Promise<readonly number[]>;
   readonly killPid?: (pid: number) => void;

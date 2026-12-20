@@ -8,6 +8,7 @@ import type {
 } from "@fdash/application";
 import {
   COMPLETED_STEPS_PAGE_SIZE,
+  incompatibleWorkerProtocolDetails,
   WORKER_PROTOCOL_VERSION,
   type WorkerRoot,
   type WorkerToSupervisor,
@@ -290,20 +291,16 @@ export class SupervisedWorker implements WorkerHandle {
    * generic protocol error, and the worker is killed before it gets a job it cannot read.
    */
   #incompatible(version: unknown): void {
+    const details = incompatibleWorkerProtocolDetails({ worker: version, server: WORKER_PROTOCOL_VERSION });
     this.#options.logger.error("The worker speaks another protocol version", {
       jobId: this.#jobId,
-      workerVersion: JSON.stringify(version),
-      serverVersion: WORKER_PROTOCOL_VERSION,
+      ...details,
     });
     this.#result = true;
     this.#listener({
       type: "result",
       status: "failed",
-      error: domainError("UNSUPPORTED", "Incompatible worker protocol", {
-        reason: "incompatibleWorkerProtocol",
-        workerVersion: JSON.stringify(version),
-        serverVersion: WORKER_PROTOCOL_VERSION,
-      }),
+      error: domainError("UNSUPPORTED", "Incompatible worker protocol", details),
     });
     this.#reason ??= "protocolError";
     this.#child.kill("SIGKILL");

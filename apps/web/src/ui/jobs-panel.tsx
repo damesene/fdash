@@ -52,7 +52,9 @@ const ACTIONS: Readonly<Record<(typeof JOB_ACTION_COMMAND_IDS)[number], { label:
 /**
  * The jobs drawer with its actions, the conflict question to answer and the announcement of jobs
  * that ended. The question shown is the job's the user chose with "Answer", else the oldest one
- * not closed; closing it leaves the job waiting, and the drawer offers to answer it later.
+ * not closed; closing it leaves the job waiting, and the drawer offers to answer it later. Closing
+ * it while an answer is on its way gives up on that request (R-W1): the job either took the answer
+ * or still waits, and the drawer shows which.
  */
 export function JobsPanel(props: JobsPanelProps) {
   const { jobs, roots, questions, onQuestions, onNotice } = props;
@@ -67,6 +69,7 @@ export function JobsPanel(props: JobsPanelProps) {
   const waiting = questionToAsk(jobs, questions);
   const question = waiting?.question;
   const answerState = answering !== null && answering.questionId === question?.questionId ? answering : null;
+  const answerRequest = useRef<AbortController | null>(null);
   const label = (path: VfsPathDto) => pathLabel(path, roots, t("panel.roots"));
 
   // Jobs that ended are announced in the status line (a polite live region), W-10.
@@ -79,10 +82,12 @@ export function JobsPanel(props: JobsPanelProps) {
     onNotice(
       ended
         .map((job) =>
-          t(`jobs.ended.${job.status}`, {
-            label: job.label,
-            message: job.error === undefined ? "" : t(`errors.${job.error.code}`),
-          }),
+          job.status === "failed" && job.error === undefined
+            ? t("jobs.ended.failedNoReason", { label: job.label })
+            : t(`jobs.ended.${job.status}`, {
+                label: job.label,
+                message: job.error === undefined ? "" : t(`errors.${job.error.code}`),
+              }),
         )
         .join(" "),
     );
@@ -138,13 +143,24 @@ export function JobsPanel(props: JobsPanelProps) {
           busy={answerState?.busy ?? false}
           error={answerState?.error ?? null}
           onClose={() => {
-            if (answerState?.busy !== true)
-              onQuestions((state) => dismissQuestion(state, question.questionId));
+            answerRequest.current?.abort();
+            answerRequest.current = null;
+            if (answerState?.busy === true) setAnswering(null);
+            onQuestions((state) => dismissQuestion(state, question.questionId));
           }}
           onAnswer={(resolution, applyToAll) => {
             const { questionId } = question;
+            const controller = new AbortController();
+            answerRequest.current = controller;
             setAnswering({ questionId, busy: true, error: null });
-            void answer(waiting.id, { questionId, resolution, applyToAll }).then((error) => {
+            void answer(
+              waiting.id,
+              { questionId, resolution, applyToAll },
+              { signal: controller.signal },
+            ).then((error) => {
+              // Closed meanwhile: the result belongs to no dialog any more.
+              if (controller.signal.aborted) return;
+              answerRequest.current = null;
               setAnswering({ questionId, busy: false, error: error === null ? null : errorText(t, error) });
               // Answered: the question stays hidden until the job's events replace it.
               if (error === null) onQuestions((state) => dismissQuestion(state, questionId));

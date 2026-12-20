@@ -15,7 +15,15 @@ import {
   revisionTag,
   routes,
 } from "@fdash/contracts";
-import type { ClientResult, CoreClient, CoreSignal, ServerVersions, UploadFile } from "@fdash/web-core";
+import type {
+  CallOptions,
+  CallSignal,
+  ClientResult,
+  CoreClient,
+  CoreSignal,
+  ServerVersions,
+  UploadFile,
+} from "@fdash/web-core";
 
 export type FetchFunction = (input: string, init: RequestInit) => Promise<Response>;
 
@@ -41,6 +49,8 @@ interface CallRequest {
   readonly revision?: number;
   /** A raw request body (upload) instead of JSON. */
   readonly raw?: Blob;
+  /** Gives up on the request (a closed dialog); it is then not sent again. */
+  readonly signal?: CallSignal | undefined;
 }
 
 /**
@@ -84,8 +94,8 @@ export class HttpCoreClient implements CoreClient {
     return this.#call(routes.listRoots);
   }
 
-  getRoot(path: string) {
-    return this.#call(routes.getRoot, { query: { path } });
+  getRoot(path: string, options: CallOptions = {}) {
+    return this.#call(routes.getRoot, { query: { path }, signal: options.signal });
   }
 
   listDirectory(path: string, options: { readonly showHidden?: boolean; readonly cursor?: string } = {}) {
@@ -98,8 +108,8 @@ export class HttpCoreClient implements CoreClient {
     });
   }
 
-  stat(path: string) {
-    return this.#call(routes.stat, { query: { path } });
+  stat(path: string, options: CallOptions = {}) {
+    return this.#call(routes.stat, { query: { path }, signal: options.signal });
   }
 
   getSettings() {
@@ -114,28 +124,28 @@ export class HttpCoreClient implements CoreClient {
     return `${this.#baseUrl}${API_PREFIX}${routes.content.path}${encodeQuery({ path, disposition })}`;
   }
 
-  transferPlan(request: RouteBody<typeof routes.transferPlan>) {
-    return this.#call(routes.transferPlan, { body: request });
+  transferPlan(request: RouteBody<typeof routes.transferPlan>, options: CallOptions = {}) {
+    return this.#call(routes.transferPlan, { body: request, signal: options.signal });
   }
 
-  mkdirPlan(request: RouteBody<typeof routes.mkdirPlan>) {
-    return this.#call(routes.mkdirPlan, { body: request });
+  mkdirPlan(request: RouteBody<typeof routes.mkdirPlan>, options: CallOptions = {}) {
+    return this.#call(routes.mkdirPlan, { body: request, signal: options.signal });
   }
 
-  renamePlan(request: RouteBody<typeof routes.renamePlan>) {
-    return this.#call(routes.renamePlan, { body: request });
+  renamePlan(request: RouteBody<typeof routes.renamePlan>, options: CallOptions = {}) {
+    return this.#call(routes.renamePlan, { body: request, signal: options.signal });
   }
 
-  deletePlan(request: RouteBody<typeof routes.deletePlan>) {
-    return this.#call(routes.deletePlan, { body: request });
+  deletePlan(request: RouteBody<typeof routes.deletePlan>, options: CallOptions = {}) {
+    return this.#call(routes.deletePlan, { body: request, signal: options.signal });
   }
 
   discardPlan(id: string) {
     return this.#call(routes.discardPlan, { params: { id } });
   }
 
-  submitJob(request: RouteBody<typeof routes.submitJob>) {
-    return this.#call(routes.submitJob, { body: request });
+  submitJob(request: RouteBody<typeof routes.submitJob>, options: CallOptions = {}) {
+    return this.#call(routes.submitJob, { body: request, signal: options.signal });
   }
 
   listJobs(statuses?: readonly JobStatusDto[]) {
@@ -150,8 +160,8 @@ export class HttpCoreClient implements CoreClient {
     return this.#call(routes.cancelJob, { params: { id } });
   }
 
-  answerJob(id: string, answer: JobAnswerDto) {
-    return this.#call(routes.answerJob, { params: { id }, body: answer });
+  answerJob(id: string, answer: JobAnswerDto, options: CallOptions = {}) {
+    return this.#call(routes.answerJob, { params: { id }, body: answer, signal: options.signal });
   }
 
   resumeJob(id: string) {
@@ -175,21 +185,34 @@ export class HttpCoreClient implements CoreClient {
   /**
    * One request. A mutating request carries an idempotency key and is sent once more with the same
    * key when it did not reach the core, so a lost request or response never runs twice (ADR-0017).
+   * A request given up on through its signal ends at once and is not sent again.
    */
   async #call<C extends RouteContract>(
     contract: C,
     request: CallRequest = {},
   ): Promise<ClientResult<ResponseOf<C>>> {
-    const key = contract.mutating ? this.#newKey() : undefined;
-    const first = await this.#send(contract, request, key);
-    if (first.reached || key === undefined) return first.result;
-    return (await this.#send(contract, request, key)).result;
+    const { signal } = request;
+    if (signal?.aborted === true) return ABORTED;
+    const controller = new AbortController();
+    const abort = () => controller.abort();
+    signal?.addEventListener("abort", abort);
+    try {
+      const key = contract.mutating ? this.#newKey() : undefined;
+      const first = await this.#send(contract, request, key, controller.signal);
+      if (controller.signal.aborted) return ABORTED;
+      if (first.reached || key === undefined) return first.result;
+      const second = await this.#send(contract, request, key, controller.signal);
+      return controller.signal.aborted ? ABORTED : second.result;
+    } finally {
+      signal?.removeEventListener("abort", abort);
+    }
   }
 
   async #send<C extends RouteContract>(
     contract: C,
     request: CallRequest,
     key: string | undefined,
+    signal: AbortSignal,
   ): Promise<{ readonly reached: boolean; readonly result: ClientResult<ResponseOf<C>> }> {
     const reached = (result: ClientResult<ResponseOf<C>>) => ({ reached: true, result });
     const failed = (kind: "network" | "protocol", message: string) =>
@@ -211,6 +234,7 @@ export class HttpCoreClient implements CoreClient {
         method: contract.method,
         headers,
         credentials: "same-origin",
+        signal,
         ...(request.raw === undefined
           ? body === undefined
             ? {}
@@ -250,6 +274,9 @@ export class HttpCoreClient implements CoreClient {
     return reached({ ok: true, value: parsed.data as ResponseOf<C> });
   }
 }
+
+/** The result of a request given up on by its caller (who ignores it). */
+const ABORTED = { ok: false, error: { kind: "network", message: "Aborted by the caller" } } as const;
 
 type ResponseOf<C extends RouteContract> = C["response"] extends { parse: (value: unknown) => infer R }
   ? R

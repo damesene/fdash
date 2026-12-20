@@ -6,7 +6,6 @@ import {
   canDiscard,
   canResume,
   isActiveJob,
-  nextQuestion,
   progressFraction,
   sortJobs,
 } from "./job-list.ts";
@@ -44,9 +43,10 @@ describe("job list", () => {
     expect(progressFraction(jobs[0] as JobDto)).toBe(0.5);
     // A later job.updated without the question keeps it while the job waits.
     jobs = applyJobEvent(jobs, event({ type: "job.updated", payload: { job: job("b", "waitingInput") } }));
-    expect(nextQuestion(jobs)?.question).toEqual(question);
+    expect(jobs.find((j) => j.id === "b")?.question).toEqual(question);
+    // Running again: the question is gone.
     jobs = applyJobEvent(jobs, event({ type: "job.updated", payload: { job: job("b", "running") } }));
-    expect(nextQuestion(jobs)).toBeUndefined();
+    expect(jobs.find((j) => j.id === "b")?.question).toBeUndefined();
     const same = applyJobEvent(jobs, event({ type: "settings.changed", payload: { revision: 2 } }));
     expect(same).toBe(jobs);
     expect(applyJobEvent(jobs, event({ type: "job.progress", payload: { id: "zzz", progress } }))).toBe(jobs);

@@ -13,6 +13,12 @@ export interface CleanupWorkerOptions {
   };
   readonly heartbeatIntervalMs: number;
   readonly heartbeatTimeoutMs: number;
+  /**
+   * The longest the cleanup may take (R-B1). A walk stuck in a blocked file system call keeps
+   * sending heartbeats from its timer; after this limit the worker is killed and the promise
+   * resolves at once, so jobs that wait for the cleanup are never held for ever.
+   */
+  readonly timeLimitMs: number;
   /** Marks the command line, like a job worker's (`--fdash-job=<id>`). */
   readonly jobArg: string;
 }
@@ -22,7 +28,9 @@ export interface CleanupWorkerOptions {
  * server restart are searched and removed there, not in the server (principle 3), and the server
  * listens meanwhile (brief 14 item 9). Supervised like a job worker: every message validated, the
  * heartbeat timeout enforced, killed on a protocol error. Resolves when the process has ended,
- * whatever happened; failures are logged, never thrown.
+ * whatever happened, or when the overall time limit has passed (the worker is then killed without
+ * waiting for its exit: a process stuck in the kernel may take long to go); failures are logged,
+ * never thrown.
  */
 export function runCleanupWorker(
   options: CleanupWorkerOptions,
@@ -45,10 +53,24 @@ export function runCleanupWorker(
     }
     let heartbeat: unknown;
     let ended = false;
-    const kill = (message: string) => {
-      options.logger.warn(message, fields);
+    const kill = (message: string, extra: Readonly<Record<string, unknown>> = {}) => {
+      options.logger.warn(message, { ...fields, ...extra });
       child.kill("SIGKILL");
     };
+    const finish = () => {
+      if (ended) return;
+      ended = true;
+      if (heartbeat !== undefined) options.timers.clearTimeout(heartbeat);
+      options.timers.clearTimeout(limit);
+      resolve();
+    };
+    const limit = options.timers.setTimeout(() => {
+      if (ended) return;
+      kill("The cleanup of interrupted jobs took too long; killing it and starting the waiting jobs", {
+        timeLimitMs: options.timeLimitMs,
+      });
+      finish();
+    }, options.timeLimitMs);
     const arm = () => {
       if (heartbeat !== undefined) options.timers.clearTimeout(heartbeat);
       heartbeat = options.timers.setTimeout(() => {
@@ -97,12 +119,7 @@ export function runCleanupWorker(
           kill("The cleanup worker sent a message a cleanup does not use");
       }
     });
-    child.onExit(() => {
-      if (ended) return;
-      ended = true;
-      if (heartbeat !== undefined) options.timers.clearTimeout(heartbeat);
-      resolve();
-    });
+    child.onExit(finish);
     arm();
   });
 }

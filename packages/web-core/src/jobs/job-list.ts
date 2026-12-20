@@ -76,13 +76,6 @@ function patch(jobs: readonly JobDto[], id: string, change: (job: JobDto) => Job
   return jobs.some((job) => job.id === id) ? jobs.map((job) => (job.id === id ? change(job) : job)) : jobs;
 }
 
-/** The job whose question the user should answer next: the oldest waiting one. */
-export function nextQuestion(jobs: readonly JobDto[]): JobDto | undefined {
-  return [...jobs]
-    .filter((job) => job.status === "waitingInput" && job.question !== undefined)
-    .sort((a, b) => a.createdAt - b.createdAt)[0];
-}
-
 /** A job that ended, so listings may have changed (refreshed until file watching arrives in M4). */
 export function isFinished(job: JobDto): boolean {
   return job.status === "succeeded" || job.status === "failed" || job.status === "cancelled";

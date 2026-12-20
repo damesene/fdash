@@ -178,3 +178,15 @@ Verification after integrating the fixes: `pnpm check` green (927 tests plus the
 `pnpm test:e2e` 30 of 30 (both profiles), the new job and live specs 5 runs in a row (55 of 55),
 the isolation suite (now 7 cases, including a kill in the middle of a write and a worker that
 runs out of heap) 10 of 10 in a row, no worker left behind.
+
+## Recheck (after 759938a)
+
+Backend recheck: clean; all C-* and P-* findings fixed or deferred with an accepted reason (a few
+fixes checked by reverting them in a scratch copy: the tests failed each time), 5 new nits
+(R-B1 to R-B5). Web recheck: not clean; all W-* findings fixed or recorded, 3 new minor findings
+introduced by the fixes (R-W1 a busy dialog could trap the user, R-W2 an ending upload closed
+another dialog, R-W3 server text still shown in four places) and 3 nits.
+
+All eleven are fixed with tests (decisions log 2026-12-20, "M3 recheck" lines; STATUS C-47), except
+two small parts recorded there: a job waiting for the startup cleanup shows `running`, and the
+test of three failed upload attempts under one key is missing.

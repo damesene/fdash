@@ -33,7 +33,10 @@ export interface FileContext extends BrowseContext {
   readonly isWritable: (path: VfsPathDto) => boolean;
   /** Asks the user to confirm or complete the action, then runs it. */
   readonly requestAction: (action: FileAction) => void;
-  /** Whether an upload is running; another one waits until it ends (no parallel uploads). */
+  /**
+   * Whether an upload is running or its question about existing names waits; another one waits
+   * until it ends (no parallel uploads).
+   */
   readonly uploading?: boolean;
 }
 

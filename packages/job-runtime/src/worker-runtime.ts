@@ -11,6 +11,7 @@ import {
 } from "@fdash/adapters-node";
 import type { JobAnswer, MessageTransport, RootRegistry } from "@fdash/application";
 import {
+  incompatibleWorkerProtocolDetails,
   type SupervisorToWorker,
   SupervisorToWorkerSchema,
   WORKER_PROTOCOL_VERSION,
@@ -87,11 +88,11 @@ export class WorkerRuntime {
         type: "result",
         status: "failed",
         error: errorToDto(
-          domainError("UNSUPPORTED", "Incompatible worker protocol", {
-            reason: "incompatibleWorkerProtocol",
-            workerVersion: WORKER_PROTOCOL_VERSION,
-            serverVersion: JSON.stringify(version),
-          }),
+          domainError(
+            "UNSUPPORTED",
+            "Incompatible worker protocol",
+            incompatibleWorkerProtocolDetails({ worker: WORKER_PROTOCOL_VERSION, server: version }),
+          ),
         ),
       });
       this.#finish(WORKER_EXIT_CODES.protocolError);

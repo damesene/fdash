@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import {
@@ -224,6 +224,60 @@ test("uploads files and asks about names that exist", async ({ page }) => {
   await expect(app.uploadConflict.dialog).toBeHidden();
   await expect(app.notice).toHaveText("Uploaded 1 file.");
   await expect(app.left.row("d.txt")).toBeVisible();
-  expect(read("src/c.txt")).toBe("new C");
+  // The chosen overwrite runs in the background after the question closed.
+  await expect.poll(() => read("src/c.txt")).toBe("new C");
   expect(read("src/d.txt")).toBe("D");
+});
+
+test("a dialog whose request never answers can still be closed, and nothing runs (R-W1)", async ({
+  page,
+}) => {
+  const app = new FdashApp(page);
+  const plans = await app.holdRequests("/plans/transfer");
+  await openWork(app);
+  await app.left.click("a.txt");
+  await app.press("F5");
+  await app.fileDialog.confirm("Copy");
+  await plans.expectHeld();
+  await app.fileDialog.expectWaiting("Copy");
+  await app.fileDialog.cancel("Copy");
+  await app.fileDialog.expectClosed("Copy");
+  await expect(app.notice).toHaveText(
+    "Closed before fdash answered; if the action started anyway, it is listed under Jobs.",
+  );
+  await plans.release();
+  // The app is usable again, and the abandoned copy never ran.
+  await app.press("F7");
+  await app.fileDialog.expectOpen("New folder");
+  await app.press("Escape");
+  await app.fileDialog.expectClosed("New folder");
+  await app.jobs.expectActiveCount(0);
+  expect(existsSync(join(WORK_ROOT, "dst", "a.txt"))).toBe(false);
+});
+
+test("shows why a path or a folder cannot be shown in the user's words, not the server's (R-W3)", async ({
+  page,
+}) => {
+  const app = new FdashApp(page);
+  await openWork(app);
+  await app.left.goTo("work:/nope");
+  await expect(app.left.status).toHaveText("The item does not exist (any more).");
+  // The folder shown disappears: the listing error says why in the same words.
+  await app.left.click("a.txt");
+  rmSync(join(WORK_ROOT, "src"), { recursive: true });
+  await app.press("Alt+R");
+  await expect(app.left.listError).toHaveText(
+    /^Cannot show this folder\s*The item does not exist \(any more\)\.$/,
+  );
+});
+
+test("says why the settings cannot be loaded in the user's words, not the server's (R-W3)", async ({
+  page,
+}) => {
+  const app = new FdashApp(page);
+  await app.failRequests("/me/settings", "IO_ERROR");
+  await app.open();
+  await expect(app.notice).toHaveText(
+    "Your settings could not be loaded; defaults are shown and saving is off. Reading or writing failed.",
+  );
 });

@@ -173,5 +173,33 @@ describe("JobsPanel", () => {
     act(() => update([job("b", "succeeded", 3), job("old", "succeeded", 1)]));
     expect(onNotice).toHaveBeenLastCalledWith("Done: Job b");
     expect(onNotice).toHaveBeenCalledTimes(2);
+    // A failure without an error code: no empty parentheses (R-W4).
+    act(() => update([job("b", "succeeded", 3), job("c", "running", 4), job("old", "succeeded", 1)]));
+    act(() => update([job("b", "succeeded", 3), job("c", "failed", 4), job("old", "succeeded", 1)]));
+    expect(onNotice).toHaveBeenLastCalledWith("Failed: Job c");
+  });
+
+  it("closes a question whose answer never arrives, aborts it and ignores its late result (R-W1)", async () => {
+    let signal: AbortSignal | undefined;
+    let settle: (value: unknown) => void = () => undefined;
+    const answerJob = vi.fn(
+      (_id: string, _answer: unknown, options: { signal: AbortSignal }) =>
+        new Promise((resolve) => {
+          signal = options.signal;
+          settle = resolve;
+        }),
+    );
+    show([second, first], { answerJob } as unknown as Partial<CoreClient>);
+    fireEvent.click(screen.getByRole("button", { name: "Overwrite" }));
+    expect(screen.getByRole("button", { name: "Skip" })).toHaveProperty("disabled", true);
+    // Escape while the answer is on its way: the question closes, the next one is asked.
+    closeQuestion();
+    expect(signal?.aborted).toBe(true);
+    expect(conflict()?.textContent).toContain("Job j2:");
+    expect(screen.getByRole("button", { name: "Skip" })).toHaveProperty("disabled", false);
+    // The late failure of the abandoned answer shows nowhere.
+    await act(async () => settle({ ok: false, error: { kind: "network", message: "late" } }));
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(conflict()?.textContent).toContain("Job j2:");
   });
 });

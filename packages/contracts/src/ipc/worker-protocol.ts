@@ -18,6 +18,30 @@ import { PlanSchema } from "../plans.ts";
 export const WORKER_PROTOCOL_VERSION = 2;
 
 /**
+ * The details of an `incompatibleWorkerProtocol` failure (G19), the same shape whichever side
+ * notices it (R-B5): each side's protocol version as JSON text, so a version of any type the peer
+ * announced is kept as it was sent.
+ */
+export function incompatibleWorkerProtocolDetails(versions: {
+  readonly worker: unknown;
+  readonly server: unknown;
+}): {
+  readonly reason: "incompatibleWorkerProtocol";
+  readonly workerVersion: string;
+  readonly serverVersion: string;
+} {
+  return {
+    reason: "incompatibleWorkerProtocol",
+    workerVersion: versionText(versions.worker),
+    serverVersion: versionText(versions.server),
+  };
+}
+
+function versionText(version: unknown): string {
+  return JSON.stringify(version) ?? String(version);
+}
+
+/**
  * Refs of completed steps per message on resume (F-07): a job resumed after millions of copied
  * files gets them page by page, each asked for by the worker, never as one huge message.
  */

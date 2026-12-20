@@ -1,6 +1,7 @@
 import type { JobAnswerDto, JobDto } from "@fdash/contracts";
 import {
   applyJobEvent,
+  type CallOptions,
   type CoreClient,
   type CoreClientError,
   type CoreSignal,
@@ -104,8 +105,12 @@ export function useJobActions() {
     [client, queryClient],
   );
   const answer = useCallback(
-    async (jobId: string, reply: JobAnswerDto): Promise<CoreClientError | null> => {
-      const result = await client.answerJob(jobId, reply);
+    async (
+      jobId: string,
+      reply: JobAnswerDto,
+      options: CallOptions = {},
+    ): Promise<CoreClientError | null> => {
+      const result = await client.answerJob(jobId, reply, options);
       if (!result.ok) return result.error;
       rememberJob(queryClient, result.value);
       return null;

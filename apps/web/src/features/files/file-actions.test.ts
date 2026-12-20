@@ -50,6 +50,30 @@ const docs = { rootId: "media", segments: ["docs"] };
 const a = { path: { rootId: "media", segments: ["docs", "a"] }, displayName: "a" };
 
 describe("file actions", () => {
+  it("discards the plan and submits nothing when the user gave up while it was prepared (R-W1)", async () => {
+    const { client, calls } = fakeCore("ok");
+    const controller = new AbortController();
+    const mkdirPlan = client.mkdirPlan.bind(client);
+    const result = await executeFileAction(
+      {
+        ...client,
+        mkdirPlan: async (...args) => {
+          const plan = await mkdirPlan(...args);
+          controller.abort();
+          return plan;
+        },
+      },
+      { kind: "mkdir", parent: docs },
+      { name: "New" },
+      { signal: controller.signal },
+    );
+    expect(result.ok).toBe(false);
+    expect(calls).toEqual([
+      'mkdir {"parent":{"rootId":"media","segments":["docs"]},"name":"New"}',
+      "discard p1",
+    ]);
+  });
+
   it("prepares the plan the dialog describes, then submits it", async () => {
     const { client, calls } = fakeCore("ok");
     await executeFileAction(

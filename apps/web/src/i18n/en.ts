@@ -63,6 +63,7 @@ export const EN = {
     target: "Target folder",
     targetNotFolder: "“{{path}}” is not a folder.",
     sameFolder: "The items are in this folder already; choose another target folder.",
+    abandoned: "Closed before fdash answered; if the action started anyway, it is listed under Jobs.",
     escapedName: "Bytes that are not text are shown as %XX; type %25 for a percent sign.",
     mkdir: { title: "New folder", confirm: "Create" },
     rename: { title: "Rename", confirm: "Rename" },
@@ -122,6 +123,7 @@ export const EN = {
     ended: {
       succeeded: "Done: {{label}}",
       failed: "Failed: {{label}} ({{message}})",
+      failedNoReason: "Failed: {{label}}",
       cancelled: "Cancelled: {{label}}",
     },
     started: "Started: {{label}}",
@@ -158,7 +160,7 @@ export const EN = {
     saved: "Settings saved.",
     conflictRetried: "The settings were changed elsewhere; your change was applied on top.",
     invalidKeys: "Some key bindings in your settings are not valid and are ignored: {{keys}}",
-    loadFailed: "Your settings could not be loaded ({{message}}); defaults are shown and saving is off.",
+    loadFailed: "Your settings could not be loaded; defaults are shown and saving is off. {{message}}",
     failed: "The settings could not be saved: {{message}}",
   },
   errors: {

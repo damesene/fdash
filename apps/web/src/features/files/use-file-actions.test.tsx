@@ -45,6 +45,7 @@ function events(): FileActionEvents & { readonly log: string[] } {
     onUploaded: (outcome, total) =>
       void log.push(`uploaded ${outcome.uploaded}/${total}, ${outcome.errors.length} failed`),
     onSubmitted: (action) => void log.push(`submitted ${action.kind}`),
+    onAbandoned: (action) => void log.push(`abandoned ${action.kind}`),
   };
 }
 
@@ -66,9 +67,6 @@ describe("useFileActions", () => {
       confirmed = result.current.confirm({ conflictPolicy: "ask", targetText: "work:/dst" });
     });
     await waitFor(() => expect(result.current.dialog).toMatchObject({ kind: "action", busy: true }));
-    // Escape or Cancel while busy: ignored.
-    act(() => result.current.close());
-    expect(result.current.dialog).toMatchObject({ kind: "action", busy: true });
     await act(async () => {
       answer.resolve({
         ok: false,
@@ -121,12 +119,15 @@ describe("useFileActions", () => {
     expect(transferPlan).not.toHaveBeenCalled();
 
     await act(() => result.current.confirm({ conflictPolicy: "overwrite", targetText: " work:/out " }));
-    expect(transferPlan).toHaveBeenCalledWith({
-      kind: "copy",
-      sources: [copy.kind === "transfer" ? copy.items[0]?.path : undefined],
-      targetDir: out,
-      conflictPolicy: "overwrite",
-    });
+    expect(transferPlan).toHaveBeenCalledWith(
+      {
+        kind: "copy",
+        sources: [copy.kind === "transfer" ? copy.items[0]?.path : undefined],
+        targetDir: out,
+        conflictPolicy: "overwrite",
+      },
+      expect.anything(),
+    );
     expect(result.current.dialog).toBeNull();
     expect(log.log).toEqual(["submitted transfer", 'started Copy "a.txt"']);
   });
@@ -143,7 +144,7 @@ describe("useFileActions", () => {
     act(() => result.current.request(copy));
     await act(() => result.current.confirm({ conflictPolicy: "ask", targetText: "work:/dst" }));
     expect(stat).not.toHaveBeenCalled();
-    expect(transferPlan).toHaveBeenCalledWith(expect.objectContaining({ targetDir: dst }));
+    expect(transferPlan).toHaveBeenCalledWith(expect.objectContaining({ targetDir: dst }), expect.anything());
   });
 
   it("runs one upload at a time and reports how many succeeded and failed (W-9)", async () => {
@@ -197,9 +198,11 @@ describe("useFileActions", () => {
       { upload } as unknown as Partial<CoreClient>,
     );
     await act(async () => result.current.request({ kind: "upload", dir: src }));
-    await waitFor(() => expect(result.current.dialog).toMatchObject({ kind: "uploadConflict", busy: false }));
-    await act(() => result.current.resolveUploads("rename"));
+    await waitFor(() => expect(result.current.dialog).toMatchObject({ kind: "uploadConflict" }));
+    act(() => result.current.resolveUploads("rename"));
+    // The question closes at once; the upload runs in the background.
     expect(result.current.dialog).toBeNull();
+    await waitFor(() => expect(result.current.uploading).toBeNull());
     expect(upload.mock.calls.map((call) => `${call[1].name} ${call[2]}`)).toEqual([
       "c.txt fail",
       "d.txt fail",
@@ -211,5 +214,87 @@ describe("useFileActions", () => {
       "uploading 1",
       "uploaded 1/1, 0 failed",
     ]);
+  });
+
+  it("lets the user close a dialog whose request never answers, aborts it and ignores its result (R-W1)", async () => {
+    let signal: AbortSignal | undefined;
+    const answer = deferred<ClientResult<unknown>>();
+    const submitJob = vi.fn();
+    const client = {
+      transferPlan: vi.fn((_body: unknown, options: { signal: AbortSignal }) => {
+        signal = options.signal;
+        return answer.promise;
+      }),
+      submitJob,
+      discardPlan: vi.fn(async () => ({ ok: true as const, value: null })),
+    } as unknown as Partial<CoreClient>;
+    const log = events();
+    const { result } = renderHookWithApp(() => useFileActions(platform([]), log), client);
+    act(() => result.current.request(copy));
+    let confirmed: Promise<void> = Promise.resolve();
+    act(() => {
+      confirmed = result.current.confirm({ conflictPolicy: "ask", targetText: "work:/dst" });
+    });
+    await waitFor(() => expect(result.current.dialog).toMatchObject({ kind: "action", busy: true }));
+    act(() => result.current.close());
+    expect(result.current.dialog).toBeNull();
+    expect(signal?.aborted).toBe(true);
+    expect(log.log).toEqual(["abandoned transfer"]);
+
+    // A new dialog opens; the late answer of the old request changes nothing and submits nothing.
+    const rename: DialogAction = {
+      kind: "rename",
+      item: { path: { rootId: "work", segments: ["src", "a.txt"] }, displayName: "a.txt" },
+    };
+    act(() => result.current.request(rename));
+    await act(async () => {
+      answer.resolve({ ok: true, value: plan });
+      await confirmed;
+    });
+    expect(result.current.dialog).toEqual({ kind: "action", action: rename, busy: false, error: null });
+    expect(submitJob).not.toHaveBeenCalled();
+    expect(log.log).toEqual(["abandoned transfer"]);
+  });
+
+  it("keeps an open dialog when a background upload ends and asks about its names afterwards (R-W2)", async () => {
+    const first = deferred<ClientResult<unknown>>();
+    const upload = vi.fn((_dir: string, file: UploadFile, conflict: string) =>
+      file.name === "c.txt" && conflict === "fail"
+        ? first.promise
+        : Promise.resolve({ ok: true as const, value: {} }),
+    );
+    const log = events();
+    const mkdir: DialogAction = { kind: "mkdir", parent: src };
+    let other = false;
+    const { result, rerender } = renderHookWithApp(
+      () => useFileActions(platform([{ name: "c.txt", size: 1 }]), log, other),
+      { upload } as unknown as Partial<CoreClient>,
+    );
+    await act(async () => result.current.request({ kind: "upload", dir: src }));
+    await waitFor(() => expect(result.current.uploading).toBe(1));
+    act(() => result.current.request(mkdir));
+    const opened = result.current.dialog;
+    await act(async () =>
+      first.resolve({ ok: false, error: { kind: "api", code: "ALREADY_EXISTS", message: "exists" } }),
+    );
+    await waitFor(() => expect(result.current.uploading).toBeNull());
+    // The upload ended: the New folder dialog is untouched, and the upload command waits for the answer.
+    expect(result.current.dialog).toBe(opened);
+    expect(result.current.uploadAsked).toBe(true);
+    // Another dialog of the app opens: the question still waits.
+    other = true;
+    act(() => result.current.close());
+    rerender();
+    expect(result.current.dialog).toBeNull();
+    // Answers while hidden are ignored.
+    act(() => result.current.resolveUploads("overwrite"));
+    expect(upload).toHaveBeenCalledOnce();
+    other = false;
+    rerender();
+    expect(result.current.dialog).toMatchObject({ kind: "uploadConflict", files: [{ name: "c.txt" }] });
+    act(() => result.current.resolveUploads("overwrite"));
+    expect(result.current.dialog).toBeNull();
+    await waitFor(() => expect(upload).toHaveBeenCalledTimes(2));
+    expect(upload.mock.calls[1]?.[2]).toBe("overwrite");
   });
 });

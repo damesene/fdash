@@ -35,6 +35,13 @@ export function heartbeatIntervalFor(timeoutMs: number): number {
   return Math.max(1, Math.min(MAX_HEARTBEAT_INTERVAL_MS, Math.floor(timeoutMs / 3)));
 }
 
+/**
+ * How long the startup cleanup worker may run (R-B1): ample for walking the trees of the
+ * interrupted jobs (at most 100,000 entries each), short enough that a walk stuck on a hung mount
+ * does not hold the resumed jobs for long.
+ */
+export const DEFAULT_CLEANUP_TIME_LIMIT_MS = 5 * 60_000;
+
 /** Marks a worker's command line so orphans are found by job id, never by PID alone. */
 export const WORKER_JOB_ARG = "--fdash-job=";
 
@@ -82,7 +89,8 @@ export class ForkWorkerPool implements WorkerPool {
    * Startup recovery (brief 7.4): kills leftover workers of the interrupted jobs at once (a cheap
    * `/proc` lookup), then removes their partial files in a cleanup worker that runs while the server
    * already listens (P-8): the server does no tree walk itself (principle 3, brief 14 item 9). A job
-   * resumed meanwhile starts its worker only after the cleanup worker ended.
+   * resumed meanwhile starts its worker only after the cleanup worker ended, or after its time limit
+   * passed (R-B1).
    */
   async cleanupOrphans(jobs: readonly Job[]): Promise<void> {
     if (jobs.length === 0) return;
@@ -100,7 +108,11 @@ export class ForkWorkerPool implements WorkerPool {
       .filter((root) => root !== undefined);
     if (work.length === 0 || roots.length === 0) return;
     const done = runCleanupWorker(
-      { ...this.#options, jobArg: WORKER_JOB_ARG },
+      {
+        ...this.#options,
+        jobArg: WORKER_JOB_ARG,
+        timeLimitMs: this.#options.cleanupTimeLimitMs ?? DEFAULT_CLEANUP_TIME_LIMIT_MS,
+      },
       {
         kind: "cleanup",
         id: `cleanup-${this.#options.timers.now()}`,

@@ -61,6 +61,11 @@ export class FilePanel {
     return this.region.getByRole("status");
   }
 
+  /** The error shown instead of the file list when the folder cannot be listed (its alert). */
+  get listError(): Locator {
+    return this.region.getByRole("alert");
+  }
+
   /** Waits until the panel shows `folder` ("Roots" for the roots overview); the list is named after it. */
   async expectFolder(folder: string): Promise<void> {
     await expect(this.list).toHaveAccessibleName(folder === "Roots" ? "Roots" : `Files in ${folder}`);

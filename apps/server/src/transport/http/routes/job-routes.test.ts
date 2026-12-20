@@ -32,6 +32,8 @@ describe("plan, job and upload routes", () => {
   let media: string;
   let app: FastifyInstance;
   let deps: ReturnType<typeof jobTestDeps>;
+  /** How often the idempotency cache was entered: it reads the clock once per request (R-B4). */
+  let idempotencyRuns: number;
 
   beforeEach(async () => {
     mkdirSync(BASE, { recursive: true });
@@ -53,7 +55,19 @@ describe("plan, job and upload routes", () => {
       limits: { ...deps.limits, maxUploadBytes: 16 },
     });
     await core.coordinator.start();
-    app = await createHttpServer(core, { publicUrl: null, version: "test", osPaths: [media] });
+    idempotencyRuns = 0;
+    const idempotencyClock = {
+      now: () => {
+        idempotencyRuns += 1;
+        return clock.now();
+      },
+    };
+    app = await createHttpServer(core, {
+      publicUrl: null,
+      version: "test",
+      osPaths: [media],
+      clock: idempotencyClock,
+    });
     await app.ready();
   });
 
@@ -216,6 +230,46 @@ describe("plan, job and upload routes", () => {
       const retried = await putWithKey("upload-0002", "whole");
       expect(retried.statusCode).toBe(200);
       expect(readFileSync(join(media, "out", "x.txt"), "utf8")).toBe("whole");
+    });
+
+    it("runs a request with its own body when the attempt it waited for with the same key fails", async () => {
+      await app.listen({ host: "127.0.0.1", port: 0 });
+      const address = app.server.address();
+      if (address === null || typeof address === "string") throw new Error("No port");
+      const first = httpRequest({
+        host: "127.0.0.1",
+        port: address.port,
+        method: "PUT",
+        path: `/api/v1/fs/upload${encodeQuery({ dir: "media:/out", name: "x.txt" })}`,
+        headers: {
+          [CSRF_HEADER]: "1",
+          "content-type": "application/octet-stream",
+          "idempotency-key": "upload-0003",
+          "content-length": "12",
+        },
+      });
+      first.on("error", () => undefined);
+      first.write("half ");
+      const temporary = () =>
+        readdirSync(join(media, "out")).filter((name) => name.startsWith(".fdash-upload-"));
+      await until(() => temporary().length === 1);
+      expect(idempotencyRuns).toBe(1);
+      // The second request with the same key waits for the first one instead of writing.
+      const second = putWithKey("upload-0003", "mine");
+      await until(() => idempotencyRuns === 2);
+      expect(temporary()).toHaveLength(1);
+      // The first attempt fails (its client goes away); the waiting request runs with its own body.
+      first.destroy();
+      const response = await second;
+      expect(response.statusCode).toBe(200);
+      expect(idempotencyRuns).toBe(3);
+      expect(EntrySchema.parse(response.json()).displayName).toBe("x.txt");
+      expect(readFileSync(join(media, "out", "x.txt"), "utf8")).toBe("mine");
+      expect(readdirSync(join(media, "out"))).toEqual(["x.txt"]);
+      // Its success is the one remembered for the key.
+      const replayed = await putWithKey("upload-0003", "other");
+      expect(replayed.json()).toEqual(response.json());
+      expect(readFileSync(join(media, "out", "x.txt"), "utf8")).toBe("mine");
     });
 
     it("needs the CSRF header", async () => {

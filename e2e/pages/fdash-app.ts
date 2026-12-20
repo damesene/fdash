@@ -1,4 +1,11 @@
-import { type Download, expect, type Locator, type Page, type WebSocketRoute } from "@playwright/test";
+import {
+  type Download,
+  expect,
+  type Locator,
+  type Page,
+  type Route,
+  type WebSocketRoute,
+} from "@playwright/test";
 import { ConflictDialog, FileActionDialog, UploadConflictDialog } from "./file-dialogs.ts";
 import { FilePanel } from "./file-panel.ts";
 import { JobsDrawer } from "./jobs-drawer.ts";
@@ -10,6 +17,14 @@ export interface LiveEvents {
   readonly drop: () => Promise<void>;
   readonly restore: () => void;
   readonly expectReconnectAttempt: () => Promise<void>;
+}
+
+/** Requests to the core held by a test (see `FdashApp.holdRequests`). */
+export interface HeldRequests {
+  /** Waits until the page sent at least one request that is now held. */
+  readonly expectHeld: () => Promise<void>;
+  /** Stops holding: held requests go on to the core (one the page gave up on is dropped). */
+  readonly release: () => Promise<void>;
 }
 
 /**
@@ -113,6 +128,45 @@ export class FdashApp {
         await expect.poll(() => refused, { timeout: 10_000 }).toBeGreaterThan(0);
       },
     };
+  }
+
+  /**
+   * Holds the page's requests to the core API path `path` (for example `/plans/transfer`): they
+   * get no answer, like a stuck proxy or a hung mount, until `release`.
+   */
+  async holdRequests(path: string): Promise<HeldRequests> {
+    const held: Route[] = [];
+    const matches = (url: URL) => url.pathname === `/api/v1${path}`;
+    const hold = (route: Route) => {
+      held.push(route);
+    };
+    await this.#page.route(matches, hold);
+    return {
+      expectHeld: async () => {
+        await expect.poll(() => held.length).toBeGreaterThan(0);
+      },
+      release: async () => {
+        await this.#page.unroute(matches, hold);
+        // A request the page aborted meanwhile cannot go on any more.
+        for (const route of held.splice(0)) await route.continue().catch(() => undefined);
+      },
+    };
+  }
+
+  /**
+   * Answers the page's requests to the core API path `path` with an fdash error `code` whose
+   * server text the page must never show (call before {@link open}).
+   */
+  async failRequests(path: string, code: string): Promise<void> {
+    await this.#page.route(
+      (url) => url.pathname === `/api/v1${path}`,
+      (route) =>
+        route.fulfill({
+          status: 500,
+          contentType: "application/json",
+          body: JSON.stringify({ error: { code, message: "Server text that is never shown" } }),
+        }),
+    );
   }
 
   /** A button of the function-key bar, by its label ("Copy", "View", ...). */

@@ -499,6 +499,33 @@ describe("JobCoordinator", () => {
     expect(coordinator.live(copying.id)).toBeUndefined();
   });
 
+  it("publishes a question whose waiting status cannot be saved, and goes on with the answer", async () => {
+    // R-B3: the worker waits for an answer either way; the question must reach the user.
+    const { jobs, coordinator, pool, status, submit, events } = setup();
+    const copying = job([copy()]);
+    await submit(copying);
+    const worker = pool.workerFor(copying.id);
+    jobs.failSaves = true;
+    worker?.emit({ type: "question", question: conflictQuestion });
+    await coordinator.idle();
+    expect(await status(copying.id)).toBe("running");
+    expect(coordinator.live(copying.id)).toMatchObject({
+      job: { status: "waitingInput" },
+      question: conflictQuestion,
+    });
+    expect(events.ofType("job.question").map((event) => event.question)).toEqual([conflictQuestion]);
+    expect(events.ofType("job.updated").map((event) => event.job.status)).toEqual([
+      "queued",
+      "running",
+      "waitingInput",
+    ]);
+    jobs.failSaves = false;
+    unwrap(await coordinator.answer(copying.id, { questionId: "q1", resolution: "skip", applyToAll: false }));
+    expect(worker?.answers).toEqual([{ questionId: "q1", resolution: "skip", applyToAll: false }]);
+    expect(await status(copying.id)).toBe("running");
+    expect(coordinator.live(copying.id)?.job.status).toBe("running");
+  });
+
   it("cancels a job waiting for input through its worker", async () => {
     const { pool, coordinator, status, submit, events } = setup();
     const copying = job([copy()]);

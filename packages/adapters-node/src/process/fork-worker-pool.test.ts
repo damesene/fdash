@@ -32,7 +32,12 @@ import {
 import { afterEach, describe, expect, it } from "vitest";
 import { toPathDto } from "../wire/path-dto.ts";
 import { ForkProcessLauncher } from "./fork-process-launcher.ts";
-import { ForkWorkerPool, heartbeatIntervalFor, WORKER_JOB_ARG } from "./fork-worker-pool.ts";
+import {
+  DEFAULT_CLEANUP_TIME_LIMIT_MS,
+  ForkWorkerPool,
+  heartbeatIntervalFor,
+  WORKER_JOB_ARG,
+} from "./fork-worker-pool.ts";
 import { findWorkerOrphans, removePartialFiles } from "./orphan-cleanup.ts";
 import type { PoolTimers } from "./worker-pool-options.ts";
 
@@ -69,6 +74,8 @@ class ManualTimers implements PoolTimers {
 class FakeProcess implements ManagedProcess {
   readonly pid = 4242;
   readonly signals: string[] = [];
+  /** A process stuck in the kernel (a hung mount): signals do not end it. */
+  stuck = false;
   readonly #link: InMemoryTransport;
   readonly worker: InMemoryTransport;
   #exit: ExitListener | undefined;
@@ -104,7 +111,7 @@ class FakeProcess implements ManagedProcess {
   }
   kill(signal: "SIGTERM" | "SIGKILL"): void {
     this.signals.push(signal);
-    if (signal === "SIGKILL") this.exit(null, "SIGKILL");
+    if (signal === "SIGKILL" && !this.stuck) this.exit(null, "SIGKILL");
   }
   exit(code: number | null, signal: string | null = null): void {
     const listener = this.#exit;
@@ -122,6 +129,7 @@ function setup(overrides: { readonly logger?: RecordingLogger } = {}) {
   const media = new InMemoryVfs({ rootId: "media" as never, clock }).seedFile("/a.txt", "a").seedDir("/out");
   const roots = new InMemoryRootRegistry([media]);
   const timers = new ManualTimers();
+  const logger = overrides.logger ?? new RecordingLogger();
   const processes: FakeProcess[] = [];
   const specs: ProcessSpec[] = [];
   const killed: number[] = [];
@@ -151,7 +159,7 @@ function setup(overrides: { readonly logger?: RecordingLogger } = {}) {
           }
         : undefined,
     roots,
-    logger: overrides.logger ?? new RecordingLogger(),
+    logger,
     timers,
     heartbeatIntervalMs: 2_000,
     heartbeatTimeoutMs: 15_000,
@@ -178,7 +186,7 @@ function setup(overrides: { readonly logger?: RecordingLogger } = {}) {
     process.worker.onMessage((message) => received.push(message));
     return { handle, process, received };
   };
-  return { pool, timers, specs, events, started, media, job, killed };
+  return { pool, timers, specs, events, started, media, job, killed, logger };
 }
 
 const partial = toPathDto(p("media:/out/.fdash-partial-job-1-1"));
@@ -342,10 +350,18 @@ describe("ForkWorkerPool", () => {
     await settle();
     expect(received).toEqual([]);
     expect(process.signals).toEqual(["SIGKILL"]);
+    // The same detail types as the worker reports when it notices the mismatch (R-B5).
     expect(events[0]).toMatchObject({
       type: "result",
       status: "failed",
-      error: { code: "UNSUPPORTED", details: { reason: "incompatibleWorkerProtocol" } },
+      error: {
+        code: "UNSUPPORTED",
+        details: {
+          reason: "incompatibleWorkerProtocol",
+          workerVersion: String(WORKER_PROTOCOL_VERSION + 1),
+          serverVersion: String(WORKER_PROTOCOL_VERSION),
+        },
+      },
     });
     expect(events.at(-1)).toMatchObject({ type: "exited", reason: "protocolError" });
   });
@@ -477,6 +493,47 @@ describe("ForkWorkerPool", () => {
     await settle();
     expect(events).toEqual([{ type: "exited", reason: "crashed", exitCode: null, signal: null }]);
     expect(specs).toHaveLength(1);
+  });
+
+  it("stops a cleanup worker that is still busy after its time limit and starts the waiting job", async () => {
+    // R-B1: a walk stuck on a hung mount keeps sending heartbeats, and SIGKILL does not end a
+    // process blocked in the kernel; the waiting job starts anyway once the time limit has passed.
+    const { pool, job, specs, timers, events, logger } = setup();
+    await pool.cleanupOrphans([job]);
+    const cleaner = cleanupProcess(specs);
+    cleaner.stuck = true;
+    unwrap(pool.start({ job, completedSteps: new Set() }, (event) => events.push(event)));
+    let finished = false;
+    void pool.cleanupDone().then(() => {
+      finished = true;
+    });
+    for (let elapsed = 0; elapsed < DEFAULT_CLEANUP_TIME_LIMIT_MS - 10_000; elapsed += 10_000) {
+      cleaner.worker.send({ type: "heartbeat", ts: 0 });
+      await settle();
+      timers.advance(10_000);
+    }
+    await settle();
+    expect(specs).toHaveLength(1);
+    expect(finished).toBe(false);
+    cleaner.worker.send({ type: "heartbeat", ts: 0 });
+    await settle();
+    timers.advance(10_000);
+    await settle();
+    expect(cleaner.signals).toEqual(["SIGKILL"]);
+    expect(finished).toBe(true);
+    expect(specs).toHaveLength(2);
+    expect(specs[1]?.args).toEqual([`${WORKER_JOB_ARG}job-1`]);
+    expect(logger.records).toContainEqual(
+      expect.objectContaining({
+        level: "warn",
+        message: expect.stringContaining("took too long") as unknown,
+        fields: expect.objectContaining({ timeLimitMs: DEFAULT_CLEANUP_TIME_LIMIT_MS }) as unknown,
+      }),
+    );
+    // A late exit of the stuck process changes nothing.
+    cleaner.exit(null, "SIGKILL");
+    await settle();
+    expect(specs).toHaveLength(2);
   });
 
   it("kills a cleanup worker that stops responding", async () => {

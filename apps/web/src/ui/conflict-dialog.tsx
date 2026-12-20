@@ -14,7 +14,10 @@ export interface ConflictDialogProps {
   readonly busy: boolean;
   readonly error: string | null;
   readonly onAnswer: (resolution: ConflictResolutionDto, applyToAll: boolean) => void;
-  /** Closes the dialog; the job keeps waiting and the jobs drawer offers to answer later. */
+  /**
+   * Closes the dialog (Escape), also while an answer is on its way; the job keeps waiting unless
+   * the answer reached it, and the jobs drawer offers to answer later.
+   */
   readonly onClose: () => void;
 }
 

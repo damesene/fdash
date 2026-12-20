@@ -21,6 +21,7 @@ import {
   type Platform,
   type QuestionState,
   type QuickSearchState,
+  questionToAsk,
   type TabDefaults,
   type TabLocation,
   typeInQuickSearch,
@@ -29,7 +30,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useCoreClient } from "../features/core-client-context.tsx";
-import { errorText } from "../features/errors/error-text.ts";
+import { errorText, failureText } from "../features/errors/error-text.ts";
 import { type FileActionEvents, useFileActions } from "../features/files/use-file-actions.ts";
 import { useCoreEvents, useJobActions, useJobs } from "../features/jobs/use-jobs.ts";
 import { useKeyboard } from "../features/keyboard/use-keyboard.ts";
@@ -130,10 +131,13 @@ export function AppShell({ store, platform, reloadSuggested, onReload }: AppShel
         if (action.kind === "transfer" || action.kind === "delete")
           store.dispatch({ type: "select", names: [], mode: "replace" });
       },
+      onAbandoned: () => setNotice(t("fileActions.abandoned")),
     }),
     [t, store],
   );
-  const files = useFileActions(platform, fileEvents);
+  // An upload's question about existing names waits while another dialog is open (R-W2).
+  const otherDialogOpen = settingsOpen || questionToAsk(jobs, questions) !== undefined;
+  const files = useFileActions(platform, fileEvents, otherDialogOpen);
 
   // The active panel's list takes keyboard focus.
   useEffect(() => {
@@ -192,7 +196,7 @@ export function AppShell({ store, platform, reloadSuggested, onReload }: AppShel
       path.mount === undefined &&
       roots.some((root) => root.path.rootId === path.rootId && root.capabilities.writable),
     requestAction: files.request,
-    uploading: files.uploading !== null,
+    uploading: files.uploading !== null || files.uploadAsked,
     jobs,
     toggleJobs: () => setJobsOpen((open) => !open),
     answerJob: (jobId) => {
@@ -275,7 +279,7 @@ export function AppShell({ store, platform, reloadSuggested, onReload }: AppShel
     },
     onSubmitPath: (text: string) => {
       void resolveTypedPath(client, text).then((result) => {
-        if (!result.ok) return setMessage(panel, result.error.message);
+        if (!result.ok) return setMessage(panel, errorText(t, result.error));
         if (result.value === null) return setMessage(panel, t("panel.pathNotFolder", { path: text }));
         navigateIn(navigation(), panel, result.value);
         focusList(panel);
@@ -295,7 +299,7 @@ export function AppShell({ store, platform, reloadSuggested, onReload }: AppShel
         notice={
           notice ??
           (settingsQuery.isError
-            ? t("settings.loadFailed", { message: settingsQuery.error.message })
+            ? t("settings.loadFailed", { message: failureText(t, settingsQuery.error) })
             : keymap.invalid.length > 0
               ? t("settings.invalidKeys", {
                   keys: keymap.invalid.map(({ commandId, chord }) => `${chord} (${commandId})`).join(", "),
@@ -372,7 +376,7 @@ export function AppShell({ store, platform, reloadSuggested, onReload }: AppShel
                 setSettingsOpen(false);
                 setNotice(outcome === "saved" ? t("settings.saved") : t("settings.conflictRetried"));
               },
-              onError: (error) => setNotice(t("settings.failed", { message: error.message })),
+              onError: (error) => setNotice(t("settings.failed", { message: failureText(t, error) })),
             })
           }
         />

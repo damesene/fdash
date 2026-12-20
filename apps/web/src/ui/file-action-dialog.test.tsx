@@ -78,14 +78,17 @@ describe("FileActionDialog", () => {
     expect(onConfirm).toHaveBeenCalledWith({ conflictPolicy: "skip", targetText: "work:/other" });
   });
 
-  it("cannot be closed while its request runs (W-3)", () => {
+  it("locks its fields while its request runs, but Cancel and Escape still close it (W-3, R-W1)", () => {
     const { onClose, onConfirm } = show({ action: copy, busy: true });
-    expect(screen.getByRole("button", { name: "Cancel" })).toHaveProperty("disabled", true);
     expect(screen.getByRole("button", { name: "Copy" })).toHaveProperty("disabled", true);
-    fireEvent(dialogOf("Copy"), new Event("cancel", { cancelable: true }));
-    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByRole("textbox", { name: "Target folder" })).toHaveProperty("readOnly", true);
     fireEvent.submit(screen.getByRole("button", { name: "Copy" }));
     expect(onConfirm).not.toHaveBeenCalled();
+    const cancel = screen.getByRole("button", { name: "Cancel" });
+    expect(cancel).toHaveProperty("disabled", false);
+    fireEvent.click(cancel);
+    fireEvent(dialogOf("Copy"), new Event("cancel", { cancelable: true }));
+    expect(onClose).toHaveBeenCalledTimes(2);
   });
 
   it("closes on Escape when idle", () => {

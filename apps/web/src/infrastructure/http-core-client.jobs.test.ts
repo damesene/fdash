@@ -92,4 +92,38 @@ describe("HttpCoreClient jobs and plans", () => {
       error: { kind: "protocol" },
     });
   });
+
+  it("gives up on a request that never answers when its caller aborts, and does not send it again", async () => {
+    const calls: RequestInit[] = [];
+    // Never answers; fails only when the request is aborted, like the browser's fetch.
+    const fetch: FetchFunction = (_url, init) => {
+      calls.push(init);
+      return new Promise((_resolve, reject) => {
+        init.signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")));
+      });
+    };
+    const client = new HttpCoreClient({ fetch, newKey });
+    const controller = new AbortController();
+    const pending = client.submitJob({ planId: "p1" }, { signal: controller.signal });
+    controller.abort();
+    expect(await pending).toEqual({
+      ok: false,
+      error: { kind: "network", message: "Aborted by the caller" },
+    });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.signal?.aborted).toBe(true);
+  });
+
+  it("sends nothing for a request already given up on", async () => {
+    const fake = server([{ status: 200, body: job }]);
+    const controller = new AbortController();
+    controller.abort();
+    const result = await new HttpCoreClient({ fetch: fake.fetch, newKey }).answerJob(
+      "j1",
+      { questionId: "q1", resolution: "skip", applyToAll: false },
+      { signal: controller.signal },
+    );
+    expect(result.ok).toBe(false);
+    expect(fake.calls).toHaveLength(0);
+  });
 });

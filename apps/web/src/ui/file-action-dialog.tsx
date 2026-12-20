@@ -31,7 +31,8 @@ function actionErrorText(t: TFunction, error: ActionError): string {
  * Asks for what a file command needs: confirmation, a conflict policy, the target folder or a name
  * (brief 11.5, 11.7). The target is editable in the text form the path bar uses. A name that is not
  * valid UTF-8 is edited in its canonical text form (`%XX` for a byte) and decoded back on confirm,
- * so its bytes survive (ADR-0004). While the request runs the dialog cannot be closed.
+ * so its bytes survive (ADR-0004). While the request runs the fields are locked, but Cancel and
+ * Escape still close the dialog: the owner then gives up on the request (R-W1).
  */
 export function FileActionDialog({
   action,
@@ -58,14 +59,10 @@ export function FileActionDialog({
   const nameUsable = parsedName !== null && !(original !== undefined && sameSegment(parsedName, original));
   const targetUsable = action.kind !== "transfer" || target.trim() !== "";
   const title = t(`fileActions.${action.kind === "transfer" ? action.mode : action.kind}.title`);
-  const close = () => {
-    if (!busy) onClose();
-  };
-
   return (
     <ModalDialog
       title={title}
-      onClose={close}
+      onClose={onClose}
       {...(action.kind === "delete" ? { role: "alertdialog" as const } : {})}
     >
       <form
@@ -148,8 +145,7 @@ export function FileActionDialog({
         <div className="fd-dialog-actions">
           <button
             type="button"
-            onClick={close}
-            disabled={busy}
+            onClick={onClose}
             // Deleting starts on Cancel, so Enter alone deletes nothing.
             data-autofocus={action.kind === "delete" ? "" : undefined}
           >
@@ -171,20 +167,17 @@ export function FileActionDialog({
 
 interface UploadConflictDialogProps {
   readonly names: readonly string[];
-  readonly busy: boolean;
   readonly onChoose: (choice: "overwrite" | "rename" | "skip") => void;
 }
 
-/** Uploaded files whose names exist already: one choice for all of them. */
-function UploadConflictDialog({ names, busy, onChoose }: UploadConflictDialogProps) {
+/**
+ * Uploaded files whose names exist already: one choice for all of them. Choosing closes it at once;
+ * the upload then runs in the background like any other.
+ */
+function UploadConflictDialog({ names, onChoose }: UploadConflictDialogProps) {
   const { t } = useTranslation();
   return (
-    <ModalDialog
-      title={t("upload.conflictTitle")}
-      onClose={() => {
-        if (!busy) onChoose("skip");
-      }}
-    >
+    <ModalDialog title={t("upload.conflictTitle")} onClose={() => onChoose("skip")}>
       <div className="fd-dialog-form">
         <p>{t("upload.conflictQuestion", { count: names.length })}</p>
         <ul className="fd-dialog-items" aria-label={t("fileActions.items")}>
@@ -195,7 +188,7 @@ function UploadConflictDialog({ names, busy, onChoose }: UploadConflictDialogPro
         </ul>
         <div className="fd-dialog-actions">
           {(["skip", "rename", "overwrite"] as const).map((choice) => (
-            <button key={choice} type="button" disabled={busy} onClick={() => onChoose(choice)}>
+            <button key={choice} type="button" onClick={() => onChoose(choice)}>
               {t(`conflict.${choice}`)}
             </button>
           ))}
@@ -228,11 +221,7 @@ export function FileDialogs({
   }
   if (dialog?.kind === "uploadConflict") {
     return (
-      <UploadConflictDialog
-        names={dialog.files.map((file) => file.name)}
-        busy={dialog.busy}
-        onChoose={(choice) => void files.resolveUploads(choice)}
-      />
+      <UploadConflictDialog names={dialog.files.map((file) => file.name)} onChoose={files.resolveUploads} />
     );
   }
   return null;

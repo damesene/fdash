@@ -205,6 +205,31 @@ describe("LocalVfsProvider mutations", () => {
     expect(readFileSync(join(dir, "docs", "hard.txt"), "utf8")).toBe("a");
   });
 
+  it("treats a target reaching another hard link under another case as that link, not a case-only rename", async () => {
+    // R-B2: `a.txt` renamed to `b.txt` next to its hard link `B.txt`. On a case-insensitive volume
+    // `b.txt` reaches `B.txt`, a second entry of the same file; on a case-sensitive one it is free.
+    linkSync(join(dir, "docs", "a.txt"), join(dir, "docs", "B.txt"));
+    const caseInsensitive = existsSync(join(dir, "docs", "b.txt"));
+    const listing = () => readdirSync(join(dir, "docs")).sort();
+    if (caseInsensitive) {
+      expect(
+        code(await provider.rename(path("docs", "a.txt"), path("docs", "b.txt"), { overwrite: false })),
+      ).toBe("ALREADY_EXISTS");
+      expect(listing()).toEqual(["B.txt", "a.txt"]);
+      unwrap(await provider.rename(path("docs", "a.txt"), path("docs", "b.txt"), { overwrite: true }));
+      // The source name is gone and no temporary name is left; the file stays under the link's name.
+      expect(listing()).toEqual(["B.txt"]);
+      // A real case-only rename of a file that has another hard link still works.
+      linkSync(join(dir, "docs", "B.txt"), join(dir, "docs", "other.txt"));
+      unwrap(await provider.rename(path("docs", "B.txt"), path("docs", "b.txt"), { overwrite: true }));
+      expect(listing()).toEqual(["b.txt", "other.txt"]);
+    } else {
+      unwrap(await provider.rename(path("docs", "a.txt"), path("docs", "b.txt"), { overwrite: false }));
+      expect(listing()).toEqual(["B.txt", "b.txt"]);
+    }
+    expect(readFileSync(join(dir, "docs", "b.txt"), "utf8")).toBe("a");
+  });
+
   it("removes files, links (not their targets) and trees, and refuses a non-empty folder without recursive", async () => {
     writeFileSync(join(outside, "keep.txt"), "keep");
     mkdirSync(join(dir, "tree", "deep"), { recursive: true });

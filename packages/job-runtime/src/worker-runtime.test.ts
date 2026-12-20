@@ -127,10 +127,18 @@ describe("WorkerRuntime", () => {
     const { channel, exits } = setup();
     await channel.deliver({ ...startPlan([]), protocolVersion: WORKER_PROTOCOL_VERSION + 1 });
     expect(exits).toEqual([WORKER_EXIT_CODES.protocolError]);
+    // The same detail types as the pool reports when it notices the mismatch (R-B5).
     expect(channel.sent.at(-1)).toMatchObject({
       type: "result",
       status: "failed",
-      error: { code: "UNSUPPORTED", details: { reason: "incompatibleWorkerProtocol" } },
+      error: {
+        code: "UNSUPPORTED",
+        details: {
+          reason: "incompatibleWorkerProtocol",
+          workerVersion: String(WORKER_PROTOCOL_VERSION),
+          serverVersion: String(WORKER_PROTOCOL_VERSION + 1),
+        },
+      },
     });
   });
 

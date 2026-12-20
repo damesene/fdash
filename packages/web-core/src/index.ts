@@ -21,7 +21,6 @@ export {
   canResume,
   isActiveJob,
   isFinished,
-  nextQuestion,
   progressFraction,
   sortJobs,
 } from "./jobs/job-list.ts";
@@ -63,6 +62,8 @@ export {
 } from "./listing/listing-view.ts";
 export { type EditableName, editableName, parseEditedName, sameSegment } from "./names/edited-name.ts";
 export type {
+  CallOptions,
+  CallSignal,
   ClientResult,
   CoreClient,
   CoreClientError,

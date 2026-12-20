@@ -59,6 +59,17 @@ export class FileActionDialog {
     await this.named(title).getByRole("button", { name: button, exact: true }).click();
   }
 
+  /** Closes the dialog with its Cancel button. */
+  async cancel(title: string): Promise<void> {
+    await this.named(title).getByRole("button", { name: "Cancel", exact: true }).click();
+  }
+
+  /** The dialog waits for the core: its confirming button is off, Cancel still works. */
+  async expectWaiting(title: string, button = title === "New folder" ? "Create" : title): Promise<void> {
+    await expect(this.named(title).getByRole("button", { name: button, exact: true })).toBeDisabled();
+    await expect(this.named(title).getByRole("button", { name: "Cancel", exact: true })).toBeEnabled();
+  }
+
   /** The button that has keyboard focus in the dialog. */
   async expectFocusedButton(title: string, button: string): Promise<void> {
     await expect(this.named(title).getByRole("button", { name: button, exact: true })).toBeFocused();

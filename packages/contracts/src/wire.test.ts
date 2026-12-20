@@ -3,6 +3,7 @@ import { ApiErrorSchema, ERROR_CODES, VfsPathSchema } from "./common.ts";
 import { EntrySchema } from "./entries.ts";
 import { routes } from "./http/routes.ts";
 import {
+  incompatibleWorkerProtocolDetails,
   SupervisorToWorkerSchema,
   WORKER_PROTOCOL_VERSION,
   WorkerToSupervisorSchema,
@@ -255,6 +256,22 @@ describe("worker IPC protocol", () => {
     expect(WorkerToSupervisorSchema.safeParse({ type: "stepsDone", steps: [] }).success).toBe(false);
     expect(WorkerToSupervisorSchema.safeParse({ type: "result", status: "exploded" }).success).toBe(false);
     expect(WorkerToSupervisorSchema.safeParse("hello").success).toBe(false);
+  });
+
+  it("describes an incompatible protocol with both versions as JSON text, whatever the peer sent", () => {
+    expect(incompatibleWorkerProtocolDetails({ worker: 3, server: WORKER_PROTOCOL_VERSION })).toEqual({
+      reason: "incompatibleWorkerProtocol",
+      workerVersion: "3",
+      serverVersion: String(WORKER_PROTOCOL_VERSION),
+    });
+    expect(incompatibleWorkerProtocolDetails({ worker: WORKER_PROTOCOL_VERSION, server: "v3" })).toEqual({
+      reason: "incompatibleWorkerProtocol",
+      workerVersion: String(WORKER_PROTOCOL_VERSION),
+      serverVersion: '"v3"',
+    });
+    expect(incompatibleWorkerProtocolDetails({ worker: undefined, server: 2 }).workerVersion).toBe(
+      "undefined",
+    );
   });
 });
 

@@ -354,9 +354,17 @@ export class JobCoordinator implements JobScheduler {
       }
       case "question": {
         if (job.status !== "running") return;
-        const moved = await this.#transitionAndSave(job, "waitingInput");
-        if (!moved.ok) return;
-        running.job = moved.value;
+        const next = settle(job, "waitingInput", this.#deps.clock.now());
+        if (!next.ok) {
+          this.#deps.logger.error("A job cannot change its status", { jobId: id, error: next.error });
+          return;
+        }
+        // The worker waits for an answer whether or not the status is saved (R-B3): an unsaved
+        // `waitingInput` is kept in memory and published like any other unsaved status, so the
+        // question reaches the user and the answer (which saves `running`) lets the job go on.
+        const saved = await this.#save(next.value);
+        if (!saved.ok) this.#deps.events.publish({ type: "job.updated", job: next.value });
+        running.job = next.value;
         running.question = event.question;
         this.#deps.events.publish({
           type: "job.question",
