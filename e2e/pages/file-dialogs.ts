@@ -17,6 +17,21 @@ export class FileActionDialog {
     await expect(this.named(title)).toBeVisible();
   }
 
+  /** The dialog's name field and its buttons lie inside the window (not under the keyboard). */
+  async expectFieldAndButtonsInView(title: "New folder" | "Rename"): Promise<void> {
+    const window = this.#page.viewportSize();
+    if (window === null) throw new Error("The page has no viewport");
+    const parts = [this.nameField(title), ...(await this.named(title).getByRole("button").all())];
+    for (const part of parts) {
+      await expect
+        .poll(async () => {
+          const box = await part.boundingBox();
+          return box !== null && box.y >= 0 && box.y + box.height <= window.height + 0.5;
+        }, `${title}: every part above the keyboard`)
+        .toBe(true);
+    }
+  }
+
   async expectClosed(title: string): Promise<void> {
     await expect(this.named(title)).toBeHidden();
   }

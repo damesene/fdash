@@ -147,6 +147,15 @@ export class FdashApp {
   }
 
   /** Changes the window's width (the height stays). */
+  /**
+   * Stands in for the phone's on-screen keyboard: the page keeps only the part of its height above
+   * the keyboard, as `interactive-widget=resizes-content` makes the browser do.
+   */
+  async showKeyboard(keyboardHeight = 340): Promise<void> {
+    const size = this.#page.viewportSize() ?? { width: 412, height: 915 };
+    await this.#page.setViewportSize({ width: size.width, height: size.height - keyboardHeight });
+  }
+
   async resizeTo(width: number): Promise<void> {
     const height = this.#page.viewportSize()?.height ?? 800;
     await this.#page.setViewportSize({ width, height });
