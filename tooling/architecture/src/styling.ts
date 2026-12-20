@@ -93,8 +93,36 @@ function visit(node: ts.Node, callback: (node: ts.Node) => void): void {
 }
 
 /**
- * `style={...}` attributes that set anything but CSS custom properties (`"--x"`), unless the file
- * is on the allow-list for those properties. `fileName` is relative to the repository root.
+ * The CSS property a DOM style write sets: `x.style.prop = ...`, `x.style["prop"] = ...` or
+ * `x.style.setProperty("prop", ...)`; `null` for anything else, `"?"` when the name is not a
+ * literal.
+ */
+function styleWrite(node: ts.Node): string | null {
+  const isStyle = (expression: ts.Expression) =>
+    ts.isPropertyAccessExpression(expression) && expression.name.text === "style";
+  if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
+    const target = node.left;
+    if (ts.isPropertyAccessExpression(target) && isStyle(target.expression)) return target.name.text;
+    if (ts.isElementAccessExpression(target) && isStyle(target.expression)) {
+      return ts.isStringLiteral(target.argumentExpression) ? target.argumentExpression.text : "?";
+    }
+  }
+  if (
+    ts.isCallExpression(node) &&
+    ts.isPropertyAccessExpression(node.expression) &&
+    node.expression.name.text === "setProperty" &&
+    isStyle(node.expression.expression)
+  ) {
+    const [name] = node.arguments;
+    return name !== undefined && ts.isStringLiteral(name) ? name.text : "?";
+  }
+  return null;
+}
+
+/**
+ * `style={...}` attributes, and writes to an element's `style` in code (`element.style.x = ...`,
+ * `setProperty`), that set anything but CSS custom properties (`"--x"`), unless the file is on the
+ * allow-list for those properties. `fileName` is relative to the repository root.
  */
 export function inlineStyleViolations(
   fileName: string,
@@ -105,6 +133,10 @@ export function inlineStyleViolations(
   const allowed = new Set(allowList[fileName]?.properties ?? []);
   const violations: string[] = [];
   visit(file, (node) => {
+    const written = styleWrite(node);
+    if (written !== null && !written.startsWith("--") && !allowed.has(written)) {
+      violations.push(`${location(file, node)}: inline style "${written}"`);
+    }
     if (!ts.isJsxAttribute(node) || node.name.getText(file) !== "style") return;
     const expression =
       node.initializer !== undefined && ts.isJsxExpression(node.initializer)
