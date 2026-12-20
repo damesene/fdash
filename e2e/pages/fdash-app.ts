@@ -169,6 +169,35 @@ export class FdashApp {
     );
   }
 
+  /**
+   * Makes every core response report a newer server build than the page's, so the page offers a
+   * reload (call before {@link open}).
+   */
+  async reportNewerServerBuild(): Promise<void> {
+    await this.#page.route(
+      (url) => url.pathname.startsWith("/api/v1/"),
+      async (route) => {
+        const response = await route.fetch();
+        await route.fulfill({ response, headers: { ...response.headers(), "x-fdash-build": "newer-build" } });
+      },
+    );
+  }
+
+  /** The button of the notice offering a reload to a newer build. */
+  get reloadButton(): Locator {
+    return this.#page.getByRole("button", { name: "Reload", exact: true });
+  }
+
+  /** Rendered heights in CSS pixels of the viewport, the left panel and the function-key bar. */
+  async layoutHeights(): Promise<{ viewport: number; panel: number; functionKeys: number }> {
+    const height = async (locator: Locator): Promise<number> => (await locator.boundingBox())?.height ?? 0;
+    return {
+      viewport: this.#page.viewportSize()?.height ?? 0,
+      panel: await height(this.left.region),
+      functionKeys: await height(this.#page.getByRole("toolbar", { name: "Function keys" })),
+    };
+  }
+
   /** A button of the function-key bar, by its label ("Copy", "View", ...). */
   functionKey(label: string): Locator {
     return this.#page

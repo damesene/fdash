@@ -27,9 +27,12 @@ body,
 .fd-shell {
   height: 100%;
   display: grid;
-  grid-template-rows: auto auto 1fr auto;
+  /* Named areas: an optional row (the reload notice) must not shift which row stretches. */
+  grid-template-areas: "header" "banner" "panels" "keys";
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
 }
 .fd-header {
+  grid-area: header;
   display: flex;
   align-items: center;
   gap: 1rem;
@@ -46,6 +49,7 @@ body,
   color: var(--fd-muted);
 }
 .fd-banner {
+  grid-area: banner;
   display: flex;
   gap: 1rem;
   align-items: center;
@@ -53,6 +57,7 @@ body,
   background: color-mix(in srgb, Highlight 15%, Canvas);
 }
 .fd-panels {
+  grid-area: panels;
   display: grid;
   grid-template-columns: 1fr 1fr;
   min-height: 0;
@@ -202,6 +207,7 @@ body,
   color: #b00020;
 }
 .fd-function-keys {
+  grid-area: keys;
   display: flex;
   border-top: 1px solid var(--fd-border);
 }
