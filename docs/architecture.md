@@ -133,6 +133,32 @@ carry a revision, and a stale change fails with `CONFLICT` (ADR-0019). Per user,
 startup. Clipboard drafts are jobs with status `draft` in SQLite and expire after
 `jobs.draftExpiryHours`. Interrupted jobs that cannot be decoded are `notResumable`.
 
+## PWA (M4)
+
+- `apps/web/public/manifest.webmanifest` (linked from `index.html`) names the app, its icons
+  (`public/icons/`, SVG plus PNG 192 and 512, one maskable) and a `share_target` (multipart POST of
+  `files` to `/share-target`).
+- The service worker is `apps/web/src/infrastructure/service-worker/service-worker.ts`, built by the
+  `fdash-service-worker` plugin in `apps/web/vite.config.ts` after the app as one self-contained
+  classic script, `dist/sw.js`, with the list of the build's hashed files baked in (so `sw.js`
+  changes with every build). Its decisions are pure functions in `sw-routing.ts`.
+- Strategies: page loads network first, the cached `index.html` only when the network fails;
+  `/assets/*` cache first (hashed, immutable); other app files (manifest, icons) network first;
+  `/api` (HTTP and WebSocket) and every non-GET request except the share target are never
+  intercepted. The shell cache is named after `VITE_FDASH_BUILD`; a new worker installs with
+  `skipWaiting`, claims open pages and deletes the other builds' shell caches, so it never holds a
+  new version back.
+- Registration (`infrastructure/service-worker-registration.ts`) runs after `load`, only in a
+  production build in a secure context; failure is ignored and the app works without the worker.
+- Share target: the worker stores the shared files in the `fdash-share` Cache Storage cache and
+  redirects to `/?share=<id>`. The app reads them through the `SharedFilesSource` port
+  (`web-core`, on `Platform.sharedFiles`; browser adapter `infrastructure/shared-files.ts`) and
+  `useShareTarget` asks for a folder and uploads through the normal upload path
+  (`useFileActions().upload`). Until the folder picker exists, `ShareTargetPrompt` offers the
+  active tab's folder after a confirmation. Shares never taken are dropped after a day.
+- The server sends `Cache-Control: no-cache` for the page (also the SPA fallback), `sw.js`, the
+  manifest and icons, and `public, max-age=31536000, immutable` for `/assets/*`.
+
 ## UI tests
 
 End-to-end specs use page objects in `e2e/pages/` only; selectors are roles, accessible names and
