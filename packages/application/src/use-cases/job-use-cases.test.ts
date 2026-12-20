@@ -98,6 +98,42 @@ describe("preparing plans", () => {
   });
 });
 
+describe("preparing a folder tree", () => {
+  const folders = (...paths: string[][]) => ({
+    kind: "folders" as const,
+    parent: p("/media/backup"),
+    folders: paths.map((names) => names.map(name)),
+  });
+
+  it("creates nested folders in one plan, though their parents do not exist yet", async () => {
+    const { useCases } = setup();
+    const stored = unwrap(await useCases.preparePlan.execute(OWNER_IDENTITY, folders(["x", "y"], ["z"])));
+    expect(stored.plan.operations).toEqual([
+      { type: "mkdir", path: p("/media/backup/x") },
+      { type: "mkdir", path: p("/media/backup/z") },
+      { type: "mkdir", path: p("/media/backup/x/y") },
+    ]);
+    // A folder that exists already is kept: its mkdir is part of the plan and done when it runs.
+    expect((await useCases.preparePlan.execute(OWNER_IDENTITY, folders(["x"]))).ok).toBe(true);
+  });
+
+  it("refuses a folder where a file of that name is, a missing parent and a denied write", async () => {
+    const { useCases, deps } = setup();
+    const onFile = await useCases.preparePlan.execute(OWNER_IDENTITY, {
+      ...folders(["a.txt", "sub"]),
+      parent: p("/media/docs"),
+    });
+    expect(onFile.ok ? "ok" : onFile.error.code).toBe("ALREADY_EXISTS");
+    const missing = await useCases.preparePlan.execute(OWNER_IDENTITY, {
+      ...folders(["x"]),
+      parent: p("/media/missing"),
+    });
+    expect(missing.ok ? "ok" : missing.error.code).toBe("NOT_FOUND");
+    const denied = createUseCases({ ...deps, access: new FixedAccessPolicy("deny") });
+    expect((await denied.preparePlan.execute(OWNER_IDENTITY, folders(["x"]))).ok).toBe(false);
+  });
+});
+
 describe("submitting plans", () => {
   it("queues a job named after the plan, once, even when submitted twice", async () => {
     const { useCases, fakes } = setup();

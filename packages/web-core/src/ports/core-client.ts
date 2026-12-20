@@ -115,6 +115,11 @@ export interface CoreClient {
     request: RouteBody<typeof routes.mkdirPlan>,
     options?: CallOptions,
   ): Promise<ClientResult<RouteResponse<typeof routes.mkdirPlan>>>;
+  /** A folder tree in one plan (folders dropped from the computer). */
+  foldersPlan(
+    request: RouteBody<typeof routes.foldersPlan>,
+    options?: CallOptions,
+  ): Promise<ClientResult<RouteResponse<typeof routes.foldersPlan>>>;
   renamePlan(
     request: RouteBody<typeof routes.renamePlan>,
     options?: CallOptions,

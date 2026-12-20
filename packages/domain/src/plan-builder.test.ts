@@ -3,6 +3,7 @@ import { parseEntryName } from "./entry-name.ts";
 import type { PlanId } from "./ids.ts";
 import {
   buildCreateFolderPlan,
+  buildCreateFoldersPlan,
   buildDeletePlan,
   buildRenamePlan,
   buildTransferPlan,
@@ -54,6 +55,29 @@ describe("other core plans", () => {
     const plan = buildCreateFolderPlan({ id, parent: p("/media/a"), name: unwrap(parseEntryName("new")) });
     expect(plan.operations).toEqual([{ type: "mkdir", path: p("/media/a/new") }]);
     expect(plan.requiresConfirmation).toBe(false);
+  });
+
+  it("creates a folder tree parents first, each folder once, the ones between included", () => {
+    const n = (text: string) => unwrap(parseEntryName(text));
+    const plan = unwrap(
+      buildCreateFoldersPlan({
+        id,
+        parent: p("/media/a"),
+        folders: [[n("x"), n("y"), n("z")], [n("x")], [n("w")], [n("x"), n("v")]],
+      }),
+    );
+    expect(plan.operations.map((operation) => operation.type === "mkdir" && operation.path)).toEqual([
+      p("/media/a/x"),
+      p("/media/a/w"),
+      p("/media/a/x/y"),
+      p("/media/a/x/v"),
+      p("/media/a/x/y/z"),
+    ]);
+    expect(plan.title).toBe("Create 5 folders in /media/a");
+    expect(unwrap(buildCreateFoldersPlan({ id, parent: p("/media/a"), folders: [[n("x")]] })).title).toBe(
+      'Create folder "x"',
+    );
+    expect(buildCreateFoldersPlan({ id, parent: p("/media/a"), folders: [[]] }).ok).toBe(false);
   });
 
   it("refuses to rename a root or to the same name", () => {

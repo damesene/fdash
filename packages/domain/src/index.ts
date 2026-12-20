@@ -79,6 +79,7 @@ export { pathContains, pathKey } from "./path-key.ts";
 export { createPlan, excludeOperations, type Plan, type PlanInput, type PlanOrigin } from "./plan.ts";
 export {
   buildCreateFolderPlan,
+  buildCreateFoldersPlan,
   buildDeletePlan,
   buildRenamePlan,
   buildTransferPlan,

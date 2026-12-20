@@ -1,7 +1,15 @@
 import { fromPathDto, fromSegmentDto, pathsFromDto, planToDto } from "@fdash/adapters-node";
 import type { PlanRequest } from "@fdash/application";
 import { routes } from "@fdash/contracts";
-import { type DomainError, type JobId, type JobStatus, ok, type PlanId, type Result } from "@fdash/domain";
+import {
+  type DomainError,
+  type EntryName,
+  type JobId,
+  type JobStatus,
+  ok,
+  type PlanId,
+  type Result,
+} from "@fdash/domain";
 import type { FastifyInstance } from "fastify";
 import { toJobDto } from "../mappers.ts";
 import { type HttpContext, registerRoute } from "../register-route.ts";
@@ -45,6 +53,22 @@ export function registerJobRoutes(app: FastifyInstance, context: HttpContext): v
     const name = fromSegmentDto(body.name);
     if (!name.ok) return name;
     return prepare(identity, ok({ kind: "mkdir", parent: parent.value, name: name.value }));
+  });
+
+  registerRoute(app, context, routes.foldersPlan, async ({ identity, body }) => {
+    const parent = fromPathDto(body.parent);
+    if (!parent.ok) return parent;
+    const folders: EntryName[][] = [];
+    for (const segments of body.folders) {
+      const names: EntryName[] = [];
+      for (const segment of segments) {
+        const name = fromSegmentDto(segment);
+        if (!name.ok) return name;
+        names.push(name.value);
+      }
+      folders.push(names);
+    }
+    return prepare(identity, ok({ kind: "folders", parent: parent.value, folders }));
   });
 
   registerRoute(app, context, routes.renamePlan, async ({ identity, body }) => {

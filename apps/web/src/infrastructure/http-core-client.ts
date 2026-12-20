@@ -131,6 +131,10 @@ export class HttpCoreClient implements CoreClient {
     return this.#caller.call(routes.mkdirPlan, { body: request, signal: options.signal });
   }
 
+  foldersPlan(request: RouteBody<typeof routes.foldersPlan>, options: CallOptions = {}) {
+    return this.#caller.call(routes.foldersPlan, { body: request, signal: options.signal });
+  }
+
   renamePlan(request: RouteBody<typeof routes.renamePlan>, options: CallOptions = {}) {
     return this.#caller.call(routes.renamePlan, { body: request, signal: options.signal });
   }

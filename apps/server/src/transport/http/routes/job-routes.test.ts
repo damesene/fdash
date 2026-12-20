@@ -155,6 +155,25 @@ describe("plan, job and upload routes", () => {
     expect(expired.json()).toMatchObject({ error: { code: "PLAN_EXPIRED" } });
   });
 
+  it("builds a folder tree as one plan, once per idempotency key, and refuses a folder on a file", async () => {
+    const body = { parent: path("media", "out"), folders: [["x", "y"], ["z"]] };
+    const key = { "idempotency-key": "folders-0001" };
+    const response = await post("/plans/folders", body, key);
+    expect(response.statusCode).toBe(200);
+    const plan = PlanSchema.parse(response.json());
+    expect(plan.operations).toEqual([
+      { type: "mkdir", path: path("media", "out", "x") },
+      { type: "mkdir", path: path("media", "out", "z") },
+      { type: "mkdir", path: path("media", "out", "x", "y") },
+    ]);
+    // A retry with the same key gets the same plan, not a second one.
+    expect(PlanSchema.parse((await post("/plans/folders", body, key)).json()).id).toBe(plan.id);
+    const onFile = await post("/plans/folders", { parent: path("media", "docs"), folders: [["a.txt"]] });
+    expect(onFile.json()).toMatchObject({ error: { code: "ALREADY_EXISTS" } });
+    const empty = await post("/plans/folders", { parent: path("media", "out"), folders: [[]] });
+    expect(empty.statusCode).toBe(400);
+  });
+
   describe("upload", () => {
     const put = (dir: string, name: string, body: string, extra: Record<string, string> = {}) =>
       app.inject({

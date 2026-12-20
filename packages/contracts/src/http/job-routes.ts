@@ -10,6 +10,7 @@ import {
 } from "../jobs.ts";
 import {
   CreateFolderPlanRequestSchema,
+  CreateFoldersPlanRequestSchema,
   DeletePlanRequestSchema,
   PlanSchema,
   RenamePlanRequestSchema,
@@ -43,6 +44,14 @@ export const jobRoutes = {
     body: CreateFolderPlanRequestSchema,
     response: PlanSchema,
     mutating: true,
+  },
+  foldersPlan: {
+    method: "POST",
+    path: "/plans/folders",
+    body: CreateFoldersPlanRequestSchema,
+    response: PlanSchema,
+    mutating: true,
+    bodyLimitBytes: LARGE_BODY_LIMIT_BYTES,
   },
   renamePlan: {
     method: "POST",

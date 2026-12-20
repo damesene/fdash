@@ -61,6 +61,15 @@ export const CreateFolderPlanRequestSchema = z.object({
   name: PathSegmentSchema,
 });
 
+/**
+ * A folder tree below `parent` in one plan (folders dropped from the computer): each entry of
+ * `folders` is a path relative to `parent`, as segments; the folders between are created too.
+ */
+export const CreateFoldersPlanRequestSchema = z.object({
+  parent: VfsPathSchema,
+  folders: z.array(z.array(PathSegmentSchema).min(1)).min(1).max(MAX_PLAN_SOURCES),
+});
+
 export const RenamePlanRequestSchema = z.object({
   path: VfsPathSchema,
   /** A segment like those of paths: renaming keeps or sets bytes that are not UTF-8 (G44). */
