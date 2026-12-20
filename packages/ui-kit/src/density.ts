@@ -1,0 +1,35 @@
+/**
+ * Sizes the JavaScript needs in pixels (the virtualised file list positions rows without measuring
+ * them), one value per density. `theme.css` sets the same numbers as `--fd-*` tokens for the
+ * classes; `tooling/architecture/src/density-tokens.test.ts` compares both, so a size is changed in both places of one commit.
+ *
+ * Density follows the input (brief 11.3): fine input (a mouse) is the compact desktop; coarse
+ * input (a finger) is `compact` by default or `comfortable` (a device setting, owner decision
+ * 2026-12-20). Only token values differ between densities.
+ */
+
+/** How much room the touch UI takes: `compact` (default) or `comfortable` (larger rows). */
+export type Density = "compact" | "comfortable";
+
+export interface ListMetrics {
+  /** Height of a one-line row of the details list (`--fd-row-height`). */
+  readonly rowHeight: number;
+  /** Height of a two-line row of the compact list (`--fd-row2-height`). */
+  readonly twoLineRowHeight: number;
+  /** Size of the type icon of a two-line row (`--fd-row-icon-size`). */
+  readonly rowIconSize: number;
+}
+
+/** Fine input: the desktop as before the phone redesign. */
+export const FINE_METRICS: ListMetrics = { rowHeight: 28, twoLineRowHeight: 36, rowIconSize: 24 };
+
+/** Coarse input, per density. */
+export const COARSE_METRICS: Readonly<Record<Density, ListMetrics>> = {
+  compact: { rowHeight: 36, twoLineRowHeight: 36, rowIconSize: 28 },
+  comfortable: { rowHeight: 44, twoLineRowHeight: 44, rowIconSize: 32 },
+};
+
+/** The list sizes for an input and density. */
+export function listMetrics(input: "fine" | "coarse", density: Density): ListMetrics {
+  return input === "fine" ? FINE_METRICS : COARSE_METRICS[density];
+}

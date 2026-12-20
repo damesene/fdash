@@ -85,7 +85,7 @@ function Harness({
 const conflict = () => screen.queryByRole("dialog", { name: "Item exists" });
 const closeQuestion = () => {
   const dialog = conflict();
-  if (dialog !== null) fireEvent(dialog, new Event("cancel", { cancelable: true }));
+  if (dialog !== null) fireEvent.keyDown(dialog.ownerDocument.activeElement ?? dialog, { key: "Escape" });
 };
 const drawerJob = (label: string) =>
   within(screen.getByRole("region", { name: "Jobs" })).getByRole("listitem", { name: label });

@@ -1,5 +1,5 @@
 import type { VfsPathDto } from "@fdash/contracts";
-import type { ClickPointer, FileListColumn } from "@fdash/ui-kit";
+import type { FileListColumn, RowClick } from "@fdash/ui-kit";
 import {
   activeTab,
   clickRow,
@@ -9,6 +9,7 @@ import {
   type Platform,
   type Row,
   tapRow,
+  tapRowIcon,
 } from "@fdash/web-core";
 import { type RefObject, useRef } from "react";
 import type { PressedRow } from "../features/drag/drag-layer.tsx";
@@ -31,8 +32,9 @@ export interface ListEventsDeps {
 
 /**
  * What the file lists report, turned into workspace actions and commands: mouse clicks with
- * modifiers, finger taps (open, or toggle in selection mode) and long-presses (select, extend the
- * range), brief 11.6 and 11.7 items 5 and 6. Also keeps where the last pointer went down in a list
+ * modifiers, taps on a row's icon (toggle its selection, with any pointer), finger taps elsewhere
+ * on a row (open, also in selection mode) and long-presses (select, extend the range), brief 11.6
+ * and 11.7 items 5 and 6 (owner decision 2026-12-20). Also keeps where the last pointer went down in a list
  * (a row, or none), where a long-press or a drag starts.
  */
 export function useListEvents(deps: ListEventsDeps) {
@@ -68,7 +70,7 @@ export function useListEvents(deps: ListEventsDeps) {
         pressed.current = { panel, index };
         longPressed.current = false;
       },
-      onRowClick: (index: number, modifiers: { toggle: boolean; range: boolean; pointer: ClickPointer }) => {
+      onRowClick: (index: number, click: RowClick) => {
         if (longPressed.current) {
           longPressed.current = false;
           return;
@@ -76,11 +78,19 @@ export function useListEvents(deps: ListEventsDeps) {
         store.dispatch({ type: "focusPanel", panel });
         const tab = activeTab(store.getState(), panel);
         const rows = rowsRef.current[panel];
-        if (modifiers.pointer !== "touch") {
-          for (const action of clickRow(tab, rows, index, modifiers)) store.dispatch(action);
+        if (click.icon) {
+          // The icon toggles the row's selection, also with nothing selected yet.
+          const outcome = tapRowIcon(tab, rows, index);
+          for (const action of outcome.actions) store.dispatch(action);
+          if (outcome.intent === "open") run("entry.open");
+          else if (!inSelectionMode(tab)) latest.current.platform.vibrate(HAPTIC_MS);
           return;
         }
-        // A finger taps: open, or toggle in selection mode (brief 11.7 item 5).
+        if (click.pointer !== "touch") {
+          for (const action of clickRow(tab, rows, index, click)) store.dispatch(action);
+          return;
+        }
+        // A finger taps the rest of the row: open it, also while items are selected.
         const outcome = tapRow(tab, rows, index);
         for (const action of outcome.actions) store.dispatch(action);
         if (outcome.intent === "open") run("entry.open");

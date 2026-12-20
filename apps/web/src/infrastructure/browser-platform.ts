@@ -17,10 +17,6 @@ export const browserPlatform: Platform = {
     link.remove();
   },
 
-  applyTheme(theme) {
-    document.documentElement.dataset.theme = theme;
-  },
-
   onKeyDown(listener) {
     const handle = (event: KeyboardEvent) => listener(toKeyEvent(event));
     window.addEventListener("keydown", handle);
@@ -88,7 +84,7 @@ function toKeyEvent(event: KeyboardEvent): KeyEventLike {
 
 function focusOf(target: EventTarget | null): KeyEventLike["focus"] {
   if (!(target instanceof Element) || target === document.body) return "page";
-  if (target.closest("dialog, [role=dialog]") !== null) return "dialog";
+  if (target.closest("dialog, [role=dialog], [role=alertdialog]") !== null) return "dialog";
   if (
     target instanceof HTMLInputElement ||
     target instanceof HTMLTextAreaElement ||

@@ -40,7 +40,8 @@ function setup() {
   return { store, run, vibrations, result, selection };
 }
 
-const touchTap = { toggle: false, range: false, pointer: "touch" as const };
+const touchTap = { toggle: false, range: false, pointer: "touch" as const, icon: false };
+const iconTap = { ...touchTap, icon: true };
 
 describe("useListEvents", () => {
   it("selects the row a finger is held on, and vibrates once on entering selection mode", () => {
@@ -67,11 +68,35 @@ describe("useListEvents", () => {
     result.current.longPress();
     events.onRowClick(0, touchTap);
     expect(selection()).toEqual(["a.txt"]);
-    // A new press and tap in selection mode toggles.
+    // A new press and a tap on the icon toggles.
     events.onRowPress?.(1);
-    events.onRowClick(1, touchTap);
+    events.onRowClick(1, iconTap);
     expect(selection()).toEqual(["a.txt", "b.txt"]);
     expect(run).toEqual([]);
+  });
+
+  it("a tap on the icon selects with nothing selected, and vibrates on entering selection mode", () => {
+    const { result, selection, run, vibrations } = setup();
+    const events = result.current.listEvents(0);
+    events.onRowPress?.(0);
+    events.onRowClick(0, iconTap);
+    expect(selection()).toEqual(["a.txt"]);
+    expect(vibrations).toEqual([20]);
+    events.onRowPress?.(0);
+    events.onRowClick(0, iconTap);
+    expect(selection()).toEqual([]);
+    expect(run).toEqual([]);
+  });
+
+  it("a tap on the rest of a row opens it, also while items are selected (owner decision 2026-12-20)", () => {
+    const { result, selection, run } = setup();
+    const events = result.current.listEvents(0);
+    events.onRowPress?.(0);
+    events.onRowClick(0, iconTap);
+    events.onRowPress?.(1);
+    events.onRowClick(1, touchTap);
+    expect(run).toEqual(["entry.open"]);
+    expect(selection()).toEqual(["a.txt"]);
   });
 
   it("opens the row tapped outside selection mode", () => {

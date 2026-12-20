@@ -56,6 +56,7 @@ function setup(left: TabLocation, right: TabLocation) {
     openFile: () => undefined,
     refresh: () => undefined,
     editPath: () => undefined,
+    showInfo: () => undefined,
     isWritable: (path) => path.rootId === "media" && path.mount === undefined,
     requestAction: (action) => void requested.push(action),
   });

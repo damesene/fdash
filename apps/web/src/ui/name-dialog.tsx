@@ -1,6 +1,6 @@
+import { Button, Dialog, DialogActions, Field, FormError, Input } from "@fdash/ui-kit";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ModalDialog } from "./modal-dialog.tsx";
 
 export interface NameDialogProps {
   readonly title: string;
@@ -17,39 +17,32 @@ export function NameDialog({ title, confirmLabel, busy, error, onConfirm, onClos
   const [name, setName] = useState("");
   const usable = name.trim() !== "" && name.trim().length <= 200;
   return (
-    <ModalDialog title={title} onClose={onClose}>
+    <Dialog title={title} onClose={onClose}>
       <form
-        className="fd-dialog-form"
+        className="grid gap-3"
         aria-busy={busy}
         onSubmit={(event) => {
           event.preventDefault();
           if (usable && !busy) onConfirm(name.trim());
         }}
       >
-        <label>
-          {t("tabSets.name")}
-          <input
+        <Field label={t("tabSets.name")}>
+          <Input
             data-autofocus
             value={name}
             readOnly={busy}
             autoComplete="off"
             onChange={(event) => setName(event.target.value)}
           />
-        </label>
-        {error === null ? null : (
-          <p role="alert" className="fd-dialog-error">
-            {error}
-          </p>
-        )}
-        <div className="fd-dialog-actions">
-          <button type="button" onClick={onClose}>
-            {t("tabSets.cancel")}
-          </button>
-          <button type="submit" disabled={!usable || busy}>
+        </Field>
+        {error === null ? null : <FormError>{error}</FormError>}
+        <DialogActions>
+          <Button onClick={onClose}>{t("tabSets.cancel")}</Button>
+          <Button type="submit" variant="primary" disabled={!usable || busy}>
             {confirmLabel}
-          </button>
-        </div>
+          </Button>
+        </DialogActions>
       </form>
-    </ModalDialog>
+    </Dialog>
   );
 }

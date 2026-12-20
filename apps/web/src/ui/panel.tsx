@@ -1,5 +1,5 @@
 import type { RootDto } from "@fdash/contracts";
-import { TabStrip } from "@fdash/ui-kit";
+import { cn, TabStrip } from "@fdash/ui-kit";
 import type { PanelIndex, PanelState, TabLocation } from "@fdash/web-core";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -11,7 +11,15 @@ import {
 } from "../features/drag/drop-targets.tsx";
 import { useTouchGestures } from "../features/gestures/use-touch-gestures.ts";
 import type { PanelView } from "../features/panel/use-panel-view.ts";
-import { type Formats, type ListEvents, StatusLine, TabList, TabPathBar, tabTitle } from "./panel-parts.tsx";
+import {
+  DROP_OVER,
+  type Formats,
+  type ListEvents,
+  StatusLine,
+  TabList,
+  TabPathBar,
+  tabTitle,
+} from "./panel-parts.tsx";
 
 export interface PanelProps extends ListEvents {
   readonly index: PanelIndex;
@@ -37,8 +45,6 @@ export interface PanelProps extends ListEvents {
   readonly onLongPress: () => void;
   /** The tab a dragged selection is over. */
   readonly dropTabId: string | null;
-  /** The pointer is coarse: rows are touch targets (brief 11.7 item 11), in any layout. */
-  readonly coarse: boolean;
   readonly viewportWidth: () => number;
 }
 
@@ -68,7 +74,10 @@ export function Panel(props: PanelProps) {
   return (
     <section
       ref={drop.setNodeRef}
-      className={`fd-panel${props.active ? " fd-panel-active" : ""}${drop.isOver ? " fd-drop-over" : ""}`}
+      className={cn(
+        "grid min-h-0 min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_minmax(0,1fr)_auto] border-r border-border",
+        drop.isOver && DROP_OVER,
+      )}
       aria-label={panelName}
     >
       <div ref={setStrip}>
@@ -103,7 +112,7 @@ export function Panel(props: PanelProps) {
         onPathDone={props.onPathDone}
       />
       <div
-        className="fd-list-area"
+        className="grid min-h-0 min-w-0"
         ref={(element) => {
           drag.setNodeRef(element);
           setListArea(element);
@@ -118,7 +127,6 @@ export function Panel(props: PanelProps) {
           active={props.active}
           focusToken={props.focusToken}
           variant="details"
-          coarse={props.coarse}
           onRowClick={props.onRowClick}
           onRowOpen={props.onRowOpen}
           onSort={props.onSort}

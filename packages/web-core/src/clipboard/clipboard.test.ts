@@ -104,6 +104,7 @@ function setup(location: TabLocation, jobs: readonly JobDto[]) {
     openFile: () => undefined,
     refresh: () => undefined,
     editPath: () => undefined,
+    showInfo: () => undefined,
     isWritable: (path) => path.rootId === "media",
     requestAction: () => undefined,
     jobs,

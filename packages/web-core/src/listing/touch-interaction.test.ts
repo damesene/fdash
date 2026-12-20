@@ -16,6 +16,7 @@ import {
   longPressRow,
   type TouchOutcome,
   tapRow,
+  tapRowIcon,
 } from "./touch-interaction.ts";
 
 const folder = { rootId: "media", segments: ["Movies"] };
@@ -45,7 +46,8 @@ function apply(state: WorkspaceState, outcome: TouchOutcome): WorkspaceState {
 }
 
 const tab = (state: WorkspaceState): TabState => activeTab(state);
-const tap = (state: WorkspaceState, index: number) => apply(state, tapRow(tab(state), rows, index));
+/** A tap on a row's icon (it toggles the item). */
+const tap = (state: WorkspaceState, index: number) => apply(state, tapRowIcon(tab(state), rows, index));
 const press = (state: WorkspaceState, index: number) => apply(state, longPressRow(tab(state), rows, index));
 
 describe("touch selection", () => {
@@ -55,7 +57,28 @@ describe("touch selection", () => {
     expect(inSelectionMode(tab(apply(start(), outcome)))).toBe(false);
   });
 
-  it("enters selection mode on long-press, then toggles on tap", () => {
+  it("opens on a tap outside the icon, in selection mode too, keeping the selection", () => {
+    const selecting = press(start(), 1);
+    const outcome = tapRow(tab(selecting), rows, 3);
+    expect(outcome).toEqual({ intent: "open", actions: [{ type: "setCursor", name: "d" }] });
+    expect(tab(apply(selecting, outcome)).selection).toEqual(["b"]);
+  });
+
+  it("toggles on a tap on the icon, entering selection mode with nothing selected", () => {
+    const first = tap(start(), 2);
+    expect(tab(first).selection).toEqual(["c"]);
+    expect(tab(first).cursor).toBe("c");
+    expect(tab(tap(tap(first, 4), 2)).selection).toEqual(["e"]);
+    expect(inSelectionMode(tab(tap(first, 2)))).toBe(false);
+  });
+
+  it("opens on a tap on an icon in the roots overview, which has no selection", () => {
+    const overview = workspaceReducer(start(), { type: "navigate", location: null });
+    expect(tapRowIcon(tab(overview), rows, 0).intent).toBe("open");
+    expect(tapRowIcon(tab(start()), rows, 99)).toEqual({ intent: "none", actions: [] });
+  });
+
+  it("enters selection mode on long-press, then toggles on icon taps", () => {
     const selecting = press(start(), 1);
     expect(inSelectionMode(tab(selecting))).toBe(true);
     expect(tab(selecting).selection).toEqual(["b"]);

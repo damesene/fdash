@@ -2,17 +2,13 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { Banner } from "./banner.tsx";
-import {
-  FILE_ROW_HEIGHT,
-  FileList,
-  type FileListProps,
-  type FileListRow,
-  TOUCH_ROW_HEIGHT,
-} from "./file-list.tsx";
+import { COARSE_METRICS, type Density, FINE_METRICS } from "./density.ts";
+import { FileList, type FileListProps, type FileListRow } from "./file-list.tsx";
 import { FunctionKeyBar } from "./function-key-bar.tsx";
 import { PathBar } from "./path-bar.tsx";
 import { StatusMessage } from "./status-message.tsx";
 import { TabStrip } from "./tab-strip.tsx";
+import { type InputDensity, UiRoot } from "./ui-root.tsx";
 
 // Component tests find elements by role and accessible name only (docs/testing.md).
 
@@ -26,13 +22,17 @@ function row(name: string, overrides: Partial<FileListRow> = {}): FileListRow {
     size: "1 B",
     modified: "",
     kind: "file",
+    icon: "file",
     selected: false,
     hidden: false,
     ...overrides,
   };
 }
 
-function fileList(overrides: Partial<FileListProps> = {}) {
+function fileList(
+  overrides: Partial<FileListProps> = {},
+  root: { readonly input: InputDensity; readonly density?: Density } = { input: "fine" },
+) {
   const events: string[] = [];
   const props: FileListProps = {
     label: "Files in Movies",
@@ -42,15 +42,19 @@ function fileList(overrides: Partial<FileListProps> = {}) {
     columns: { name: "Name", ext: "Ext", size: "Size", mtime: "Modified" },
     sort: { key: "name", dir: "asc" },
     focusToken: 0,
-    onRowClick: (index, { toggle, range }) =>
-      events.push(`click ${index}${toggle ? " toggle" : ""}${range ? " range" : ""}`),
+    onRowClick: (index, { toggle, range, icon }) =>
+      events.push(`click ${index}${toggle ? " toggle" : ""}${range ? " range" : ""}${icon ? " icon" : ""}`),
     onRowOpen: (index) => events.push(`open ${index}`),
     onSortClick: (column) => events.push(`sort ${column}`),
     onFocus: () => events.push("focus"),
     onPageSize: () => undefined,
     ...overrides,
   };
-  render(<FileList {...props} />);
+  render(
+    <UiRoot input={root.input} density={root.density ?? "compact"} theme="system">
+      <FileList {...props} />
+    </UiRoot>,
+  );
   return events;
 }
 
@@ -101,17 +105,52 @@ describe("FileList", () => {
     expect(pressed).toEqual([2, null, null, 0]);
   });
 
-  it("makes rows touch targets for a coarse pointer in any variant (W-10)", () => {
-    const height = () => screen.getByRole("option", { name: "a.mkv" }).style.height;
+  it("sizes rows by input and density, from the numbers theme.css also holds (W-10)", () => {
+    const top = (name: string) => screen.getByRole("option", { name }).style.getPropertyValue("--row-top");
+    const height = () =>
+      screen.getByRole("listbox", { name: "Files in Movies" }).style.getPropertyValue("--row-height");
     fileList();
-    expect(height()).toBe(`${FILE_ROW_HEIGHT}px`);
+    expect([height(), top("b.mkv")]).toEqual([`${FINE_METRICS.rowHeight}px`, `${FINE_METRICS.rowHeight}px`]);
     cleanup();
-    fileList({ coarse: true });
-    expect(height()).toBe(`${TOUCH_ROW_HEIGHT}px`);
+    fileList({ variant: "compact" });
+    expect(height()).toBe(`${FINE_METRICS.twoLineRowHeight}px`);
     cleanup();
-    fileList({ coarse: true, variant: "compact" });
-    expect(height()).toBe(`${TOUCH_ROW_HEIGHT}px`);
-    expect(TOUCH_ROW_HEIGHT).toBeGreaterThanOrEqual(44);
+    fileList({}, { input: "coarse" });
+    expect(height()).toBe(`${COARSE_METRICS.compact.rowHeight}px`);
+    cleanup();
+    fileList({ variant: "compact" }, { input: "coarse", density: "comfortable" });
+    expect(height()).toBe(`${COARSE_METRICS.comfortable.twoLineRowHeight}px`);
+    expect(top("c.mkv")).toBe(`${2 * COARSE_METRICS.comfortable.twoLineRowHeight}px`);
+  });
+
+  it("shows two-line rows with the date and size, a folder's child count, and an icon that toggles", () => {
+    const events = fileList({
+      variant: "compact",
+      rows: [
+        row("Docs", { kind: "directory", icon: "folder", size: "", modified: "2026-01-02", count: "12" }),
+        row("a.mp3", { icon: "audio", modified: "2026-01-03", size: "3 MiB" }),
+      ],
+    });
+    const docs = screen.getByRole("option", { name: "Docs" });
+    expect(docs.textContent).toBe("Docs2026-01-02(12)");
+    expect(screen.getByRole("option", { name: "a.mp3" }).textContent).toBe("a.mp32026-01-03 | 3 MiB");
+    // The header with the sort buttons belongs to the details list only.
+    expect(screen.queryByRole("button", { name: "Size" })).toBeNull();
+    fireEvent.click(within(docs).getByTestId("row-icon"));
+    fireEvent.doubleClick(within(docs).getByTestId("row-icon"));
+    fireEvent.click(screen.getByRole("option", { name: "a.mp3" }));
+    expect(events).toEqual(["click 0 icon", "click 1"]);
+  });
+
+  it("draws the cursor strongly only while the active list has focus", () => {
+    fileList({ cursorIndex: 0 });
+    const list = screen.getByRole("listbox", { name: "Files in Movies" });
+    const cursor = () => screen.getByRole("option", { name: "a.mkv" }).getAttribute("data-cursor");
+    expect(cursor()).toBe("subtle");
+    fireEvent.focus(list);
+    expect(cursor()).toBe("strong");
+    fireEvent.blur(list);
+    expect(cursor()).toBe("subtle");
   });
 
   it("hands its scrolling element to the app", () => {
@@ -243,5 +282,35 @@ describe("StatusMessage", () => {
     cleanup();
     render(<StatusMessage tone="info" title="Loading" />);
     expect(screen.getByRole("status").textContent).toContain("Loading");
+  });
+});
+
+describe("PathBar on a phone", () => {
+  it("shows the roots crumb as a home icon and offers the path menu", () => {
+    const events: string[] = [];
+    render(
+      <PathBar
+        label="Path"
+        crumbs={[
+          { key: "r", label: "Roots" },
+          { key: "m", label: "media" },
+        ]}
+        text="media:/"
+        editLabel="Edit path"
+        inputLabel="Path text"
+        onCrumb={(index) => events.push(`crumb ${index}`)}
+        onSubmit={() => undefined}
+        editToken={0}
+        onDone={() => undefined}
+        homeIcon
+        menu={{ label: "Path menu", onOpen: () => events.push("menu") }}
+      />,
+    );
+    const nav = screen.getByRole("navigation", { name: "Path" });
+    const home = within(nav).getByRole("button", { name: "Roots" });
+    expect(home.textContent).toBe("");
+    fireEvent.click(home);
+    fireEvent.click(screen.getByRole("button", { name: "Path menu" }));
+    expect(events).toEqual(["crumb 0", "menu"]);
   });
 });

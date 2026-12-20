@@ -1,37 +1,19 @@
-import {
-  type MouseEvent,
-  type Ref,
-  useCallback,
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
+import { type Ref, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { Button } from "./button.tsx";
+import { cn } from "./cn.ts";
+import { listMetrics } from "./density.ts";
+import { DETAILS_COLUMNS, type FileListRow, FileRow, type RowClick } from "./file-row.tsx";
+import { useDensity, useInputDensity } from "./ui-root.tsx";
+
+export type { FileListRow } from "./file-row.tsx";
 
 /** One row as the list shows it; texts are already formatted and translated. */
-export interface FileListRow {
-  /** Stable key of the entry (unique in the list). */
-  readonly key: string;
-  readonly name: string;
-  readonly ext: string;
-  readonly size: string;
-  readonly modified: string;
-  readonly kind: "root" | "directory" | "file" | "symlink" | "other";
-  readonly selected: boolean;
-  readonly hidden: boolean;
-  /** Read out after the name, e.g. "read-only" for a root. */
-  readonly description?: string;
-}
-
 export type FileListColumn = "name" | "ext" | "size" | "mtime";
 
-/** How a click was made: a finger taps, a mouse or pen clicks (brief 11.3: per event). */
-export type ClickPointer = "touch" | "mouse" | "pen";
-
 /**
- * `details`: one row per entry with columns and a sortable header (desktop); `compact`: icon and
- * name, size and date on a smaller second line, no header, 44 px rows for fingers (brief 11.7 item 11).
+ * `details`: one row per entry with columns and a sortable header (desktop); `compact`: type icon and
+ * name, date and size on a smaller second line, no header (brief 11.7 item 11). Row heights come
+ * from the input and density of the `UiRoot` (`density.ts`).
  */
 export type FileListVariant = "details" | "compact";
 
@@ -47,21 +29,13 @@ export interface FileListProps {
   readonly sort: { readonly key: FileListColumn; readonly dir: "asc" | "desc" };
   /** Changes whenever the list should take keyboard focus. */
   readonly focusToken: number;
-  readonly onRowClick: (
-    index: number,
-    modifiers: { readonly toggle: boolean; readonly range: boolean; readonly pointer: ClickPointer },
-  ) => void;
+  readonly onRowClick: (index: number, click: RowClick) => void;
   readonly onRowOpen: (index: number) => void;
   readonly onSortClick: (column: FileListColumn) => void;
   readonly onFocus: () => void;
   /** Rows visible at once, for PageUp and PageDown. */
   readonly onPageSize: (rows: number) => void;
   readonly variant?: FileListVariant;
-  /**
-   * The primary pointer is coarse (a finger): rows are at least {@link TOUCH_ROW_HEIGHT} tall in
-   * any variant (brief 11.7 item 11, 11.3: input is independent of the layout).
-   */
-  readonly coarse?: boolean;
   /**
    * A pointer went down in the list: on row `index`, or on no row (`null`: blank space, the
    * header). The row a long-press or a drag starts from; `null` means none.
@@ -71,36 +45,22 @@ export interface FileListProps {
   readonly viewportRef?: Ref<HTMLDivElement>;
 }
 
-/** Row height in pixels; fixed so the list can be virtualised without measuring rows. */
-export const FILE_ROW_HEIGHT = 28;
-/**
- * Height of a row for a finger and of a compact two-line row (a smaller second line fits): the
- * 44 px touch target (brief 11.7 item 11); the row is the target.
- */
-export const TOUCH_ROW_HEIGHT = 44;
 /** Rows rendered above and below the visible part. */
 const OVERSCAN = 10;
 /** Rows rendered when the viewport has no measured height yet (tests, first paint). */
 const FALLBACK_VISIBLE = 40;
 
-const KIND_MARK: Readonly<Record<FileListRow["kind"], string>> = {
-  root: "▣",
-  directory: "▸",
-  file: "",
-  symlink: "↪",
-  other: "·",
-};
-
 /**
- * The details list of a panel (brief 11.6, 11.8, 11.10): a listbox whose options are the entries.
+ * The file list of a tab (brief 11.6, 11.7, 11.8, 11.10): a listbox whose options are the entries.
  * Focus stays on the listbox and `aria-activedescendant` names the cursor row, so the cursor works
  * with virtualised rows that come and go. Selection is `aria-selected`. Only visible rows are in
  * the DOM, so 10,000 entries scroll smoothly. Keys are handled by the app's keymap, not here.
  */
 export function FileList(props: FileListProps) {
   const { rows, cursorIndex } = props;
-  const compact = props.variant === "compact";
-  const rowHeight = compact || props.coarse === true ? TOUCH_ROW_HEIGHT : FILE_ROW_HEIGHT;
+  const twoLine = props.variant === "compact";
+  const metrics = listMetrics(useInputDensity(), useDensity());
+  const rowHeight = twoLine ? metrics.twoLineRowHeight : metrics.rowHeight;
   const id = useId();
   const viewport = useRef<HTMLDivElement>(null);
   const { viewportRef } = props;
@@ -116,6 +76,7 @@ export function FileList(props: FileListProps) {
   const pressedRow = useRef<number | null>(null);
   const [scrollTop, setScrollTop] = useState(0);
   const [height, setHeight] = useState(0);
+  const [focused, setFocused] = useState(false);
 
   useLayoutEffect(() => {
     const element = viewport.current;
@@ -155,102 +116,56 @@ export function FileList(props: FileListProps) {
   if (cursorRow !== undefined && cursorIndex < first) rendered.push(cursorIndex);
   for (let index = first; index < last; index += 1) rendered.push(index);
   if (cursorRow !== undefined && cursorIndex >= last) rendered.push(cursorIndex);
-
-  const click = (index: number) => (event: MouseEvent) => {
-    props.onRowClick(index, {
-      toggle: event.ctrlKey || event.metaKey,
-      range: event.shiftKey,
-      pointer: pointerOf(event),
-    });
-  };
+  const strongCursor = props.active && focused;
 
   return (
     <div
-      className={`fd-file-list${props.active ? " fd-file-list-active" : ""}${compact ? " fd-file-list-compact" : ""}`}
+      className="grid min-h-0 min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)]"
       onPointerDown={() => {
         props.onRowPress?.(pressedRow.current);
         pressedRow.current = null;
       }}
     >
-      <div className="fd-file-list-header" hidden={compact}>
-        {(Object.keys(props.columns) as FileListColumn[]).map((column) => (
-          <button
-            key={column}
-            type="button"
-            tabIndex={-1}
-            className={`fd-col fd-col-${column}`}
-            aria-pressed={props.sort.key === column}
-            onClick={() => props.onSortClick(column)}
-          >
-            {props.columns[column]}
-            {props.sort.key === column ? (props.sort.dir === "asc" ? " ▲" : " ▼") : ""}
-          </button>
-        ))}
-      </div>
+      {twoLine ? <div /> : <ListHeader {...props} />}
       <div
         ref={setViewport}
-        className="fd-file-list-viewport"
         role="listbox"
         aria-label={props.label}
         aria-multiselectable="true"
         aria-activedescendant={cursorRow === undefined ? undefined : rowId(cursorIndex)}
         tabIndex={0}
-        onFocus={props.onFocus}
+        className={cn(
+          "min-h-0 touch-pan-y overflow-x-hidden overflow-y-auto overscroll-y-contain outline-none",
+          props.active && "focus-visible:ring-2 focus-visible:ring-cursor-active focus-visible:ring-inset",
+        )}
+        style={{ "--row-height": `${rowHeight}px`, "--list-height": `${rows.length * rowHeight}px` }}
+        onFocus={() => {
+          setFocused(true);
+          props.onFocus();
+        }}
+        onBlur={() => setFocused(false)}
         onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
       >
-        <div style={{ height: rows.length * rowHeight, position: "relative" }}>
+        <div className="relative h-(--list-height)">
           {rendered.map((index) => {
             const row = rows[index];
             if (row === undefined) return null;
             return (
-              // biome-ignore lint/a11y/useFocusableInteractive: options of an aria-activedescendant listbox are not focusable themselves; the listbox holds focus.
-              // biome-ignore lint/a11y/useKeyWithClickEvents: keys reach the list through the app keymap on the focused listbox.
-              <div
+              <FileRow
                 key={row.key}
                 id={rowId(index)}
-                role="option"
-                aria-selected={row.selected}
-                aria-setsize={rows.length}
-                aria-posinset={index + 1}
-                aria-label={row.name}
-                aria-description={row.description}
-                className={[
-                  "fd-row",
-                  index === cursorIndex ? "fd-row-cursor" : "",
-                  row.selected ? "fd-row-selected" : "",
-                  row.hidden ? "fd-row-hidden" : "",
-                ].join(" ")}
-                style={{
-                  position: "absolute",
-                  top: index * rowHeight,
-                  height: rowHeight,
-                  left: 0,
-                  right: 0,
+                row={row}
+                index={index}
+                top={index * rowHeight}
+                count={rows.length}
+                twoLine={twoLine}
+                cursor={index !== cursorIndex ? "none" : strongCursor ? "strong" : "subtle"}
+                onClick={props.onRowClick}
+                onOpen={props.onRowOpen}
+                onPress={(pressed) => {
+                  pressedRow.current = pressed;
                 }}
-                onClick={click(index)}
-                onDoubleClick={() => props.onRowOpen(index)}
-                onPointerDown={() => {
-                  pressedRow.current = index;
-                }}
-              >
-                <span className="fd-col fd-col-name">
-                  <span className="fd-kind" aria-hidden="true">
-                    {KIND_MARK[row.kind]}
-                  </span>
-                  {row.name}
-                </span>
-                {compact ? (
-                  <span className="fd-row-detail">
-                    {[row.size, row.modified].filter((text) => text !== "").join(" · ")}
-                  </span>
-                ) : (
-                  <>
-                    <span className="fd-col fd-col-ext">{row.ext}</span>
-                    <span className="fd-col fd-col-size">{row.size}</span>
-                    <span className="fd-col fd-col-mtime">{row.modified}</span>
-                  </>
-                )}
-              </div>
+              />
             );
           })}
         </div>
@@ -259,9 +174,25 @@ export function FileList(props: FileListProps) {
   );
 }
 
-/** A click's pointer: browsers send clicks as `PointerEvent`s with `pointerType`; others are a mouse. */
-function pointerOf(event: MouseEvent): ClickPointer {
-  const native = event.nativeEvent;
-  const type = "pointerType" in native ? native.pointerType : undefined;
-  return type === "touch" || type === "pen" ? type : "mouse";
+/** The sortable column header of the details list. */
+function ListHeader(props: FileListProps) {
+  return (
+    <div className={cn(DETAILS_COLUMNS, "border-b border-border")}>
+      {(Object.keys(props.columns) as FileListColumn[]).map((column) => (
+        <Button
+          key={column}
+          variant="ghost"
+          tabIndex={-1}
+          aria-pressed={props.sort.key === column}
+          onClick={() => props.onSortClick(column)}
+          className="h-auto min-h-0 min-w-0 justify-start rounded-none border-0 px-2 py-[0.2rem] text-muted"
+        >
+          <span className="truncate">
+            {props.columns[column]}
+            {props.sort.key === column ? (props.sort.dir === "asc" ? " ▲" : " ▼") : ""}
+          </span>
+        </Button>
+      ))}
+    </div>
+  );
 }

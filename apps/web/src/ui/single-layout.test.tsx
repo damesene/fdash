@@ -37,7 +37,7 @@ function props(
   return {
     workspace: workspace(shown),
     pagerView: INITIAL_PAGER_VIEW,
-    view: { status: "ready", error: undefined, rows: [], total: 0 },
+    view: { status: "ready", error: undefined, rows: [], total: 0, fetching: false },
     roots: [],
     bookmarks: [],
     tabSets: [],
@@ -69,7 +69,6 @@ function props(
     onOpenFolder: ignore,
     onOpenTabSet: ignore,
     dragging: false,
-    coarse: true,
     viewportWidth: () => 400,
     ...overrides,
   };

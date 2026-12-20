@@ -1,5 +1,6 @@
 import { createContext, type ReactNode, type Ref, useCallback, useContext, useState } from "react";
 import { cn } from "./cn.ts";
+import type { Density } from "./density.ts";
 
 /** How the user points: a mouse (compact desktop) or a finger (44 px targets). Brief 11.3. */
 export type InputDensity = "fine" | "coarse";
@@ -8,15 +9,18 @@ export type ThemeChoice = "light" | "dark" | "system";
 
 interface UiRootContext {
   readonly input: InputDensity;
+  readonly density: Density;
   /** Where dialogs, sheets and menus are portalled, so they inherit the density and theme. */
   readonly container: HTMLElement | null;
 }
 
-const Context = createContext<UiRootContext>({ input: "fine", container: null });
+const Context = createContext<UiRootContext>({ input: "fine", density: "compact", container: null });
 
 export interface UiRootProps {
   readonly input: InputDensity;
   readonly theme: ThemeChoice;
+  /** Room the touch UI takes (coarse input only; fine input is always the compact desktop). */
+  readonly density?: Density;
   readonly className?: string;
   readonly children: ReactNode;
   /** The root element, for example to measure the available width (layout policy, brief 11.3). */
@@ -24,10 +28,10 @@ export interface UiRootProps {
 }
 
 /**
- * The root of the UI: sets `data-input` and `data-theme`, which switch the density and colour
- * tokens of `theme.css`, and hosts the portals of overlays so they get the same tokens.
+ * The root of the UI: sets `data-input`, `data-density` and `data-theme`, which switch the size and
+ * colour tokens of `theme.css`, and hosts the portals of overlays so they get the same tokens.
  */
-export function UiRoot({ input, theme, className, children, ref }: UiRootProps) {
+export function UiRoot({ input, theme, density = "compact", className, children, ref }: UiRootProps) {
   const [container, setContainer] = useState<HTMLElement | null>(null);
   const setRef = useCallback(
     (element: HTMLDivElement | null) => {
@@ -42,10 +46,11 @@ export function UiRoot({ input, theme, className, children, ref }: UiRootProps) 
     <div
       ref={setRef}
       data-input={input}
+      data-density={density}
       {...(theme === "system" ? {} : { "data-theme": theme })}
       className={cn("h-full w-full overflow-hidden bg-surface font-sans text-fg", className)}
     >
-      <Context.Provider value={{ input, container }}>{children}</Context.Provider>
+      <Context.Provider value={{ input, density, container }}>{children}</Context.Provider>
     </div>
   );
 }
@@ -53,6 +58,11 @@ export function UiRoot({ input, theme, className, children, ref }: UiRootProps) 
 /** The input density of the nearest `UiRoot` ("fine" without one). */
 export function useInputDensity(): InputDensity {
   return useContext(Context).input;
+}
+
+/** The density of the nearest `UiRoot` ("compact" without one). */
+export function useDensity(): Density {
+  return useContext(Context).density;
 }
 
 /** The element overlays are portalled into (`null` without a `UiRoot`: the document body). */

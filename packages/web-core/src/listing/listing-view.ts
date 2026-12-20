@@ -22,6 +22,8 @@ export interface Row {
   readonly path: VfsPathDto;
   /** A root that cannot be written (entries: always false; their root decides). */
   readonly readOnly: boolean;
+  /** Direct children of a folder, when the listing counted them (absent: unknown). */
+  readonly childCount?: number | undefined;
 }
 
 export function entryRows(entries: readonly EntryDto[]): readonly Row[] {
@@ -34,6 +36,7 @@ export function entryRows(entries: readonly EntryDto[]): readonly Row[] {
     isHidden: entry.isHidden,
     path: entry.path,
     readOnly: false,
+    ...(entry.childCount === undefined ? {} : { childCount: entry.childCount }),
   }));
 }
 

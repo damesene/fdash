@@ -1,6 +1,6 @@
+import { Button, Dialog, DialogActions } from "@fdash/ui-kit";
 import { useTranslation } from "react-i18next";
 import type { DraftChoiceRequest } from "../features/clipboard/use-clipboard.ts";
-import { ModalDialog } from "./modal-dialog.tsx";
 
 export interface DraftChoiceDialogProps {
   readonly request: DraftChoiceRequest;
@@ -12,26 +12,22 @@ export interface DraftChoiceDialogProps {
 export function DraftChoiceDialog({ request, existingTitle, onAnswer }: DraftChoiceDialogProps) {
   const { t } = useTranslation();
   return (
-    <ModalDialog title={t("clipboard.choiceTitle")} onClose={() => onAnswer(null)}>
-      <div className="fd-dialog-form">
+    <Dialog title={t("clipboard.choiceTitle")} onClose={() => onAnswer(null)}>
+      <div className="grid gap-3">
         <p>
           {t(request.mode === "copy" ? "clipboard.choiceCopy" : "clipboard.choiceCut", {
             count: request.sources.length,
             existing: existingTitle,
           })}
         </p>
-        <div className="fd-dialog-actions">
-          <button type="button" onClick={() => onAnswer(null)}>
-            {t("clipboard.cancel")}
-          </button>
-          <button type="button" onClick={() => onAnswer("add")}>
-            {t("clipboard.addToExisting")}
-          </button>
-          <button type="button" data-autofocus onClick={() => onAnswer("new")}>
+        <DialogActions>
+          <Button onClick={() => onAnswer(null)}>{t("clipboard.cancel")}</Button>
+          <Button onClick={() => onAnswer("add")}>{t("clipboard.addToExisting")}</Button>
+          <Button variant="primary" data-autofocus onClick={() => onAnswer("new")}>
             {t("clipboard.newClipboard")}
-          </button>
-        </div>
+          </Button>
+        </DialogActions>
       </div>
-    </ModalDialog>
+    </Dialog>
   );
 }

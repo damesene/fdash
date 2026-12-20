@@ -12,6 +12,8 @@ export interface PanelView {
   readonly rows: readonly Row[];
   /** Entries in the folder, hidden ones included. */
   readonly total: number;
+  /** A request for the listing is running (also a refresh of a shown one). */
+  readonly fetching: boolean;
 }
 
 export const rootsQueryKey = ["roots"] as const;
@@ -69,5 +71,6 @@ export function usePanelView(tab: TabState, collator: Intl.Collator): PanelView 
       : undefined,
     rows,
     total: all.length,
+    fetching: source.isFetching,
   };
 }

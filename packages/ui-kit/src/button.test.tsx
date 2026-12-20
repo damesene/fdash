@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { Button } from "./button.tsx";
 import { HIT_AREA } from "./hit-area.ts";
 import { IconButton } from "./icon-button.tsx";
@@ -64,5 +64,34 @@ describe("IconButton", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "Close tab" }));
     expect(clicks).toEqual(["close"]);
+  });
+});
+
+describe("IconButton tooltip", () => {
+  it("shows its name after a long touch and swallows that click; a short tap clicks", async () => {
+    vi.useFakeTimers();
+    try {
+      const clicks: string[] = [];
+      render(
+        <IconButton label="Delete" onClick={() => clicks.push("delete")}>
+          ×
+        </IconButton>,
+      );
+      const button = screen.getByRole("button", { name: "Delete" });
+      expect(button.textContent).toBe("×");
+      fireEvent.pointerDown(button, { pointerType: "touch" });
+      fireEvent.pointerUp(button, { pointerType: "touch" });
+      fireEvent.click(button);
+      fireEvent.pointerDown(button, { pointerType: "touch" });
+      await act(() => vi.advanceTimersByTimeAsync(600));
+      expect(button.textContent).toContain("Delete");
+      fireEvent.pointerUp(button, { pointerType: "touch" });
+      fireEvent.click(button);
+      expect(clicks).toEqual(["delete"]);
+      await act(() => vi.advanceTimersByTimeAsync(2000));
+      expect(button.textContent).not.toContain("Delete");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

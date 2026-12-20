@@ -14,8 +14,10 @@ export {
 export {
   type ActionBarInput,
   type ActionBarItem,
+  type ActionBarMenu,
   actionBar,
-  SORT_AND_VIEW_COMMAND_IDS,
+  SELECTION_MENU_COMMAND_IDS,
+  SORT_COMMAND_IDS,
 } from "./commands/action-bar.ts";
 export { BROWSE_COMMANDS, type BrowseContext, navigateIn, parentOf } from "./commands/browse-commands.ts";
 export { type Command, type CommandOutcome, CommandRegistry } from "./commands/command-registry.ts";
@@ -63,11 +65,20 @@ export {
   moveGesture,
   type PointerKind,
   type PointerSample,
-  pullState,
   startGesture,
   tickGesture,
 } from "./gestures/gesture-tracker.ts";
 export { pageAfterSwipe, type SwipeEnd } from "./gestures/page-turn.ts";
+export {
+  PULL_MAX_OFFSET_PX,
+  PULL_REFRESHING_OFFSET_PX,
+  PULL_ROTATION_DEG,
+  type PullIndicatorState,
+  type PullProgress,
+  pullIndicator,
+  pullProgress,
+  pullProgressAt,
+} from "./gestures/pull-progress.ts";
 export {
   JOB_ACTION_COMMAND_IDS,
   JOB_COMMANDS,
@@ -104,6 +115,7 @@ export {
 export {
   DEFAULT_DEVICE_SETTINGS,
   DEVICE_SETTINGS_SCHEMA_VERSION,
+  type DensitySetting,
   type DeviceSettings,
   type DeviceSettingsStore,
   decodeDeviceSettings,
@@ -124,6 +136,7 @@ export {
   type LayoutOverride,
   SINGLE_LAYOUT_BELOW_PX,
 } from "./layout/layout-policy.ts";
+export { type EntryIcon, entryIcon } from "./listing/file-type.ts";
 export { clickRow, type QuickSearchState, typeInQuickSearch } from "./listing/interaction.ts";
 export {
   type CursorMove,
@@ -143,12 +156,14 @@ export {
   type ViewOptions,
   viewEntries,
 } from "./listing/listing-view.ts";
+export { type ItemInfo, type SelectionInfo, selectionInfo } from "./listing/selection-info.ts";
 export {
   backEndsSelection,
   inSelectionMode,
   longPressRow,
   type TouchOutcome,
   tapRow,
+  tapRowIcon,
 } from "./listing/touch-interaction.ts";
 export { type EditableName, editableName, parseEditedName, sameSegment } from "./names/edited-name.ts";
 export type {

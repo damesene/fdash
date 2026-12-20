@@ -49,7 +49,7 @@ function setup(handlers: Partial<TouchGestureHandlers> = {}) {
     onLongPress: () => events.push("longPress"),
     onSwipeMove: (dx) => events.push(`move ${dx}`),
     onSwipeEnd: (dx) => events.push(`swipe ${dx}`),
-    onPull: (state) => events.push(`pull ${state}`),
+    onPull: (pull) => events.push(`pull ${pull === null ? "none" : pull.armed ? "armed" : "pulling"}`),
     onRefresh: () => events.push("refresh"),
     onEnd: (end) => events.push(`end ${end}`),
     ...handlers,

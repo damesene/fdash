@@ -27,7 +27,8 @@ export function backEndsSelection(layout: Layout, tab: TabState): boolean {
 
 /**
  * What a touch on a row does:
- * - `open`: a tap outside selection mode opens the row (the app runs `entry.open`);
+ * - `open`: a tap on the row outside its icon opens it (the app runs `entry.open`), also while
+ *   items are selected; opening a folder shows another folder, whose selection starts empty;
  * - `select`: changes the selection (the actions say how);
  * - `drag`: a long-press on an item already selected starts dragging the selection (item 8);
  * - `none`: nothing (no such row).
@@ -39,13 +40,31 @@ export interface TouchOutcome {
 
 const NOTHING: TouchOutcome = { intent: "none", actions: [] };
 
-/** A tap on row `index`: toggles it in selection mode, else opens it. */
-export function tapRow(tab: TabState, rows: readonly Row[], index: number): TouchOutcome {
+/**
+ * A tap on row `index` outside its icon: opens it, in selection mode too (owner decision
+ * 2026-12-20, brief 11.7 item 5, after MiXplorer). The selection is left as it is.
+ */
+export function tapRow(_tab: TabState, rows: readonly Row[], index: number): TouchOutcome {
   const row = rows[index];
   if (row === undefined) return NOTHING;
-  const cursor: WorkspaceAction = { type: "setCursor", name: row.name };
-  if (!inSelectionMode(tab)) return { intent: "open", actions: [cursor] };
-  return { intent: "select", actions: [{ type: "select", names: [row.name], mode: "toggle" }, cursor] };
+  return { intent: "open", actions: [{ type: "setCursor", name: row.name }] };
+}
+
+/**
+ * A tap on the type icon of row `index`: toggles that item's selection, always; with nothing
+ * selected it starts selection mode. The roots overview has no selection: there it opens.
+ */
+export function tapRowIcon(tab: TabState, rows: readonly Row[], index: number): TouchOutcome {
+  const row = rows[index];
+  if (row === undefined) return NOTHING;
+  if (tab.location === null) return tapRow(tab, rows, index);
+  return {
+    intent: "select",
+    actions: [
+      { type: "select", names: [row.name], mode: "toggle" },
+      { type: "setCursor", name: row.name },
+    ],
+  };
 }
 
 /**

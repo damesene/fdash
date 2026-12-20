@@ -1,3 +1,5 @@
+import { Button } from "./button.tsx";
+
 export interface JobItem {
   readonly id: string;
   readonly label: string;
@@ -27,16 +29,24 @@ export interface JobsDrawerProps {
 /** The jobs drawer (brief 11.8): every job of the user with its state, progress and actions. */
 export function JobsDrawer({ id, title, emptyText, progressLabel, items, onAction }: JobsDrawerProps) {
   return (
-    <section id={id} aria-label={title} className="fd-jobs">
-      <h2>{title}</h2>
+    <section
+      id={id}
+      aria-label={title}
+      className="max-h-[30vh] overflow-auto border-t border-border px-4 py-2 wrap-anywhere"
+    >
+      <h2 className="m-0 mb-2 text-base font-semibold">{title}</h2>
       {items.length === 0 ? (
-        <p>{emptyText}</p>
+        <p className="m-0">{emptyText}</p>
       ) : (
-        <ul>
+        <ul className="m-0 grid list-none gap-[0.4rem] p-0">
           {items.map((item) => (
-            <li key={item.id} aria-label={item.label} className="fd-job">
-              <span className="fd-job-label">{item.label}</span>
-              <span className="fd-job-status">{item.status}</span>
+            <li
+              key={item.id}
+              aria-label={item.label}
+              className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto] items-center gap-3"
+            >
+              <span>{item.label}</span>
+              <span>{item.status}</span>
               {item.showProgress ? (
                 <progress
                   aria-label={progressLabel(item.label)}
@@ -44,17 +54,18 @@ export function JobsDrawer({ id, title, emptyText, progressLabel, items, onActio
                   {...(item.fraction === undefined ? {} : { value: item.fraction })}
                 />
               ) : null}
-              {item.detail === undefined ? null : <span className="fd-job-detail">{item.detail}</span>}
-              <span className="fd-job-actions">
+              {item.detail === undefined ? null : (
+                <span className="col-[1/-2] text-sm opacity-80">{item.detail}</span>
+              )}
+              <span className="col-end-[-1] flex justify-end gap-(--fd-control-gap)">
                 {item.actions.map((action) => (
-                  <button
+                  <Button
                     key={action.id}
-                    type="button"
                     aria-label={action.name}
                     onClick={() => onAction(item.id, action.id)}
                   >
                     {action.label}
-                  </button>
+                  </Button>
                 ))}
               </span>
             </li>

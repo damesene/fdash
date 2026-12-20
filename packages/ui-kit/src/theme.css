@@ -2,14 +2,10 @@
  * The one style file of fdash (AGENTS.md "Styling"): Tailwind, design tokens and the page base.
  * Components style themselves with Tailwind utility classes in their JSX; this file holds no class
  * selectors. Tokens are CSS variables named `--fd-*`, so plugin iframes (brief section 8) can be
- * given the same theme.
- *
- * Transitional: Tailwind's preflight is left out while apps/web still renders hand-written controls
- * styled by apps/web/src/styles.css. The migration to ui-kit primitives replaces the two imports
- * below with `@import "tailwindcss" source(none);` when styles.css is deleted.
+ * given the same theme. Sizes the JavaScript needs too are also in `density.ts`
+ * (`density.test.ts` keeps both equal).
  */
-@import "tailwindcss/theme.css" layer(theme);
-@import "tailwindcss/utilities.css" layer(utilities) source(none);
+@import "tailwindcss" source(none);
 
 /* Class names are read from the components; the path is relative to this file. */
 @source "./";
@@ -39,6 +35,7 @@
   --color-cursor-active: var(--fd-cursor-active);
   --color-cursor-active-fg: var(--fd-cursor-active-fg);
   --color-selected: var(--fd-selected);
+  --color-selected-bg: var(--fd-selected-bg);
   --color-danger: var(--fd-danger);
   --color-danger-fg: var(--fd-danger-fg);
   --color-backdrop: var(--fd-backdrop);
@@ -51,6 +48,14 @@
   --spacing-control: var(--fd-control-height);
   --spacing-row: var(--fd-row-height);
   --spacing-hit: var(--fd-hit-area);
+  --spacing-row2: var(--fd-row2-height);
+  --spacing-row-icon: var(--fd-row-icon-size);
+  --spacing-row-icon-hit: var(--fd-row-icon-hit);
+  --spacing-bar: var(--fd-bar-height);
+  --spacing-strip: var(--fd-strip-height);
+
+  --text-name: var(--fd-name-size);
+  --text-meta: var(--fd-meta-size);
 
   --radius-sm: var(--fd-radius-sm);
   --radius-md: var(--fd-radius-md);
@@ -74,6 +79,7 @@
     --fd-cursor-active: Highlight;
     --fd-cursor-active-fg: HighlightText;
     --fd-selected: light-dark(#c62828, #ef5350);
+    --fd-selected-bg: color-mix(in srgb, Highlight 24%, Canvas);
     --fd-danger: light-dark(#b3261e, #f2b8b5);
     --fd-danger-fg: light-dark(#ffffff, #601410);
     --fd-backdrop: color-mix(in srgb, CanvasText 30%, transparent);
@@ -87,19 +93,50 @@
     --fd-radius-md: 0.3rem;
     --fd-radius-lg: 0.5rem;
 
-    /* Density: fine input (mouse) is the compact desktop. */
+    /* Density: fine input (mouse) is the compact desktop. Rows match `FINE_METRICS` (density.ts). */
     --fd-control-height: 24px;
     --fd-row-height: 28px;
+    --fd-row2-height: 36px;
+    --fd-row-icon-size: 24px;
+    --fd-row-icon-hit: 36px;
+    --fd-name-size: 14px;
+    --fd-meta-size: 11px;
+    --fd-icon-size: 16px;
+    --fd-bar-height: auto;
+    --fd-strip-height: auto;
     --fd-hit-area: 0px;
     --fd-control-gap: 0.25rem;
   }
 
-  /* Coarse input (touch, brief 11.7 item 11): 36 px controls whose clickable area reaches 44 px. */
+  /*
+   * Coarse input (touch), compact density (the default, owner decision 2026-12-20): 36 px rows and
+   * controls whose clickable area reaches 44 px (brief 11.7 item 11); bars 48 px with 20 px icons (`--fd-icon-size`);
+   * the tab strip and path rows hold the 44 px hit areas. Rows match `COARSE_METRICS.compact`.
+   */
   [data-input="coarse"] {
     --fd-control-height: 36px;
-    --fd-row-height: 44px;
+    --fd-row-height: 36px;
+    --fd-row2-height: 36px;
+    --fd-row-icon-size: 28px;
+    --fd-row-icon-hit: 52px;
+    --fd-name-size: 14px;
+    --fd-meta-size: 11px;
+    --fd-icon-size: 20px;
+    --fd-bar-height: 48px;
+    --fd-strip-height: 44px;
     --fd-hit-area: 44px;
-    --fd-control-gap: 0.5rem;
+    --fd-control-gap: 8px;
+  }
+
+  /* Coarse input, comfortable density (a device setting): larger rows and icons. */
+  [data-input="coarse"][data-density="comfortable"] {
+    --fd-row-height: 44px;
+    --fd-row2-height: 44px;
+    --fd-row-icon-size: 32px;
+    --fd-name-size: 15px;
+    --fd-meta-size: 12px;
+    --fd-bar-height: 52px;
+    --fd-icon-size: 22px;
   }
 
   /* Theme override; without `data-theme` (or with "system") the OS preference applies. */

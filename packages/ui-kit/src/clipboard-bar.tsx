@@ -1,3 +1,5 @@
+import { Button } from "./button.tsx";
+
 export interface ClipboardBarDraft {
   readonly id: string;
   /** What the draft holds, e.g. "Copy: a.txt, b.txt"; also the accessible name of its group. */
@@ -23,16 +25,20 @@ export interface ClipboardBarProps {
 export function ClipboardBar(props: ClipboardBarProps) {
   if (props.drafts.length === 0) return null;
   return (
-    <section className="fd-clipboard-bar" aria-label={props.label}>
+    <section
+      aria-label={props.label}
+      className="flex flex-wrap gap-2 border-b border-border bg-accent-subtle px-3 py-1 coarse:py-[0.3rem]"
+    >
       {props.drafts.map((draft) => (
-        <fieldset key={draft.id} className="fd-clipboard-draft">
-          <legend className="fd-clipboard-title">{draft.title}</legend>
-          <button type="button" disabled={!draft.canPaste} onClick={() => props.onPaste(draft.id)}>
+        <fieldset
+          key={draft.id}
+          className="m-0 flex min-w-0 items-center gap-(--fd-control-gap) border-0 p-0"
+        >
+          <legend className="float-left mr-1 max-w-[min(24rem,60vw)] truncate p-0">{draft.title}</legend>
+          <Button disabled={!draft.canPaste} onClick={() => props.onPaste(draft.id)}>
             {props.pasteLabel}
-          </button>
-          <button type="button" onClick={() => props.onClear(draft.id)}>
-            {props.clearLabel}
-          </button>
+          </Button>
+          <Button onClick={() => props.onClear(draft.id)}>{props.clearLabel}</Button>
         </fieldset>
       ))}
     </section>

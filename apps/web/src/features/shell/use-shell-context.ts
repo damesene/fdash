@@ -57,6 +57,8 @@ export interface ShellContextDeps {
   readonly saveSettingsPatch: (patch: { readonly homeFolder: VfsPathDto }, done: string) => void;
   readonly saveTabSet: () => void;
   readonly editPath: (panel: 0 | 1) => void;
+  /** Shows the properties of the selection (or the cursor item) of the active tab. */
+  readonly showInfo: () => void;
   /** Runs before every command: quick search and panel messages end. */
   readonly beforeRun: () => void;
 }
@@ -105,6 +107,7 @@ export function useShellContext(deps: ShellContextDeps) {
       });
     },
     editPath: deps.editPath,
+    showInfo: deps.showInfo,
     isWritable,
     requestAction: files.request,
     askTarget: ({ mode, items }) =>

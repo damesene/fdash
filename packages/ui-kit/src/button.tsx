@@ -24,7 +24,9 @@ export const buttonVariants = cva(
       size: {
         md: "h-control min-w-control",
         sm: "h-[calc(var(--fd-control-height)*0.8)] px-1",
-        icon: "size-control px-0",
+        icon: "size-control px-0 [&_svg]:size-(--fd-icon-size)",
+        /** A full-width entry of a list of choices (bookmarks, folders); long names wrap. */
+        item: "min-h-control w-full justify-start px-2 py-1 text-left whitespace-normal wrap-anywhere",
         /** Fills a cell of a bar (function keys, action bar). */
         bar: "h-control min-w-0 flex-1 rounded-none",
       },

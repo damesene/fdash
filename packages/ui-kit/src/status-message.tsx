@@ -1,3 +1,5 @@
+import { cn } from "./cn.ts";
+
 export interface StatusMessageProps {
   readonly tone: "info" | "error";
   readonly title: string;
@@ -7,9 +9,12 @@ export interface StatusMessageProps {
 /** A short status or error message with an accessible role. */
 export function StatusMessage({ tone, title, detail }: StatusMessageProps) {
   return (
-    <div className={`fd-status fd-status-${tone}`} role={tone === "error" ? "alert" : "status"}>
+    <div
+      className={cn("grid gap-2", tone === "error" && "text-danger")}
+      role={tone === "error" ? "alert" : "status"}
+    >
       <strong>{title}</strong>
-      {detail === undefined ? null : <p>{detail}</p>}
+      {detail === undefined ? null : <p className="m-0">{detail}</p>}
     </div>
   );
 }

@@ -1,3 +1,5 @@
+import { Toolbar, ToolbarButton } from "./toolbar.tsx";
+
 export interface FunctionKey {
   readonly key: string;
   readonly label: string;
@@ -14,19 +16,19 @@ export interface FunctionKeyBarProps {
 /** The clickable function-key bar at the bottom of the desktop layout (brief 11.4). */
 export function FunctionKeyBar({ label, keys, onRun }: FunctionKeyBarProps) {
   return (
-    <div role="toolbar" aria-label={label} className="fd-function-keys">
+    <Toolbar label={label} className="gap-0 overflow-x-auto border-t border-border">
       {keys.map((key) => (
-        <button
+        <ToolbarButton
           key={key.commandId}
-          type="button"
-          tabIndex={-1}
+          size="bar"
           disabled={!key.enabled}
-          aria-keyshortcuts={key.key}
+          keyShortcuts={key.key}
           onClick={() => onRun(key.commandId)}
+          className="h-auto border-0 border-r border-border p-[0.3rem] coarse:h-control"
         >
-          <kbd>{key.key}</kbd> {key.label}
-        </button>
+          <kbd className="font-bold">{key.key}</kbd> {key.label}
+        </ToolbarButton>
       ))}
-    </div>
+    </Toolbar>
   );
 }

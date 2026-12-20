@@ -1,10 +1,11 @@
 import type { RootDto } from "@fdash/contracts";
+import { cn } from "@fdash/ui-kit";
 import type { Page, TabState, WorkspaceState } from "@fdash/web-core";
 import type { RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { useDropTarget, useListDraggable } from "../features/drag/drop-targets.tsx";
 import { type PanelView, usePanelView } from "../features/panel/use-panel-view.ts";
-import { type Formats, type ListEvents, TabList, tabTitle } from "./panel-parts.tsx";
+import { DROP_OVER, type Formats, type ListEvents, TabList, tabTitle } from "./panel-parts.tsx";
 
 /** Pages of the single layout's pager: the shown tab, its neighbours, and the drop targets of a drag. */
 
@@ -15,7 +16,6 @@ export interface PageProps {
   readonly collator: Intl.Collator;
   readonly focusToken: number;
   readonly list: ListEvents;
-  readonly coarse: boolean;
 }
 
 export function pageKey(page: Page | undefined): string {
@@ -43,7 +43,7 @@ export function ShownTab({
 }) {
   const drag = useListDraggable("list-shown");
   return (
-    <section aria-label={name} className="fd-page-content" ref={drag.setNodeRef} {...drag.listeners}>
+    <section aria-label={name} className={PAGE} ref={drag.setNodeRef} {...drag.listeners}>
       <TabList
         tab={tab}
         view={view}
@@ -52,7 +52,6 @@ export function ShownTab({
         active
         focusToken={props.focusToken}
         variant="compact"
-        coarse={props.coarse}
         viewportRef={listRef}
         {...props.list}
       />
@@ -61,6 +60,9 @@ export function ShownTab({
 }
 
 const ignore = () => undefined;
+
+/** A page of the pager: its content fills it and never spills. */
+export const PAGE = "grid min-h-0 min-w-0 overflow-hidden";
 
 /** A tab next to the shown one: rendered for paging, but out of reach (inert) until shown. */
 export function NeighbourTab({
@@ -74,7 +76,7 @@ export function NeighbourTab({
 }) {
   const view = usePanelView(tab, props.collator);
   return (
-    <section aria-label={name} className="fd-page-content">
+    <section aria-label={name} className={PAGE}>
       <TabList
         tab={tab}
         view={view}
@@ -83,7 +85,6 @@ export function NeighbourTab({
         active={false}
         focusToken={0}
         variant="compact"
-        coarse={props.coarse}
         onRowClick={ignore}
         onRowOpen={ignore}
         onSort={ignore}
@@ -106,9 +107,9 @@ export function DropTargetList({
   const { t } = useTranslation();
   const tabs = [...workspace.panels[0].tabs, ...workspace.panels[1].tabs];
   return (
-    <div className="fd-drop-targets">
-      <p>{t("single.dropOnTab")}</p>
-      <ul aria-label={t("single.dropTargets")}>
+    <div className="absolute inset-0 z-20 overflow-auto bg-bg p-3">
+      <p className="mt-0">{t("single.dropOnTab")}</p>
+      <ul className="m-0 grid list-none gap-1 p-0" aria-label={t("single.dropTargets")}>
         {tabs.map((tab) => (
           <DropTargetItem
             key={tab.id}
@@ -124,7 +125,14 @@ export function DropTargetList({
 function DropTargetItem({ tabId, title }: { readonly tabId: string; readonly title: string }) {
   const drop = useDropTarget(`drop-tab-${tabId}`, { kind: "tab", tabId });
   return (
-    <li ref={drop.setNodeRef} aria-label={title} className={drop.isOver ? "fd-drop-over" : undefined}>
+    <li
+      ref={drop.setNodeRef}
+      aria-label={title}
+      className={cn(
+        "flex min-h-12 items-center rounded-sm border border-border px-3 wrap-anywhere",
+        drop.isOver && DROP_OVER,
+      )}
+    >
       {title}
     </li>
   );

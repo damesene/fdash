@@ -249,7 +249,12 @@ export class FdashApp {
 
   /** The theme the page applies (`system`, `light` or `dark`). */
   async expectTheme(theme: "system" | "light" | "dark"): Promise<void> {
-    await expect.poll(() => this.#page.evaluate("document.documentElement.dataset.theme")).toBe(theme);
+    // UiRoot (the element with `data-input`) sets `data-theme` unless the theme follows the system.
+    await expect
+      .poll(() =>
+        this.#page.evaluate(`document.querySelector("[data-input]")?.getAttribute("data-theme") ?? "system"`),
+      )
+      .toBe(theme);
   }
 
   /** Focus is back on the Settings button (where it was before the dialog opened). */

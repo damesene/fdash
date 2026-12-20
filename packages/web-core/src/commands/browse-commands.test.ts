@@ -43,6 +43,7 @@ function setup() {
   const opened: VfsPathDto[] = [];
   const refreshed: PanelIndex[] = [];
   const edited: PanelIndex[] = [];
+  let infos = 0;
   const rowsFor = (location: TabLocation): readonly Row[] | undefined => {
     if (location === null) {
       return rootRows([
@@ -70,11 +71,14 @@ function setup() {
     openFile: (path) => void opened.push(path),
     refresh: (panel) => void refreshed.push(panel),
     editPath: (panel) => void edited.push(panel),
+    showInfo: () => {
+      infos += 1;
+    },
   });
   const run = async (...ids: string[]) => {
     for (const id of ids) await registry.execute(id, context());
   };
-  return { registry, context, run, state: () => workspace, opened, refreshed, edited };
+  return { registry, context, run, state: () => workspace, opened, refreshed, edited, infos: () => infos };
 }
 
 describe("browse commands", () => {
@@ -116,6 +120,19 @@ describe("browse commands", () => {
     expect(activeTab(state())).toMatchObject({ selection: ["c.mkv", "d.mkv"], cursor: "d.mkv" });
     await run("selection.all");
     expect(activeTab(state()).selection).toHaveLength(4);
+  });
+
+  it("inverts the selection and shows the properties of the selection or the cursor item", async () => {
+    const { run, state, context, registry, infos } = setup();
+    expect(registry.isEnabled("selection.invert", context())).toBe(false);
+    expect(registry.isEnabled("selection.info", context())).toBe(false);
+    context().dispatch({ type: "navigate", location: movies });
+    await run("cursor.first", "selection.toggleAndDown", "selection.invert");
+    expect(activeTab(state()).selection).toEqual(["b.mkv", "c.mkv", "d.mkv"]);
+    await run("selection.invert");
+    expect(activeTab(state()).selection).toEqual(["a.mkv"]);
+    await run("selection.info");
+    expect(infos()).toBe(1);
   });
 
   it("walks the one tab strip of both panels in the single layout", async () => {

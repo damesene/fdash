@@ -6,7 +6,6 @@ import {
   hardCodedStyleViolations,
   inlineStyleViolations,
   strayCssFiles,
-  TEMPORARY_CSS_ALLOW_LIST,
   THEME_CSS,
   themeCssViolations,
 } from "./styling.ts";
@@ -29,15 +28,10 @@ const sources = (dirs: readonly string[], pattern: RegExp) =>
   dirs.flatMap((dir) => walk(dir, (name) => pattern.test(name) && !/\.test\.tsx?$/.test(name)));
 
 describe("style files", () => {
-  it("has no .css file but the ui-kit theme (and the temporary allow-list)", () => {
+  it("has no .css file but the ui-kit theme", () => {
     const css = ["apps", "packages", "plugins"].flatMap((dir) => walk(dir, (name) => name.endsWith(".css")));
     expect(css).toContain(THEME_CSS);
     expect(strayCssFiles(css)).toEqual([]);
-  });
-
-  it("keeps the temporary allow-list to files that still exist", () => {
-    const css = ["apps", "packages", "plugins"].flatMap((dir) => walk(dir, (name) => name.endsWith(".css")));
-    for (const file of TEMPORARY_CSS_ALLOW_LIST) expect(css).toContain(file);
   });
 
   it("fails on another style file", () => {
@@ -78,7 +72,7 @@ describe("theme.css", () => {
 });
 
 describe("inline styles", () => {
-  it("set only custom properties, except the allow-listed list geometry", () => {
+  it("set only custom properties, also in the virtualised list", () => {
     const files = sources(["apps", "packages", "plugins"], /\.tsx$/);
     expect(files).toContain("packages/ui-kit/src/file-list.tsx");
     expect(files.flatMap((file) => inlineStyleViolations(file, read(file)))).toEqual([]);
@@ -98,11 +92,13 @@ describe("inline styles", () => {
     ]);
   });
 
-  it("allows an allow-listed file only its listed properties", () => {
+  it("allows an allow-listed file only its listed properties, and no file anything by default", () => {
     const source = `const a = <div style={{ top: 0, height: 4, color: "red" }} />;`;
-    expect(inlineStyleViolations("packages/ui-kit/src/file-list.tsx", source)).toEqual([
-      'packages/ui-kit/src/file-list.tsx:1: inline style "color"',
+    const allowList = { "packages/ui-kit/src/x.tsx": { properties: ["top", "height"], reason: "test" } };
+    expect(inlineStyleViolations("packages/ui-kit/src/x.tsx", source, allowList)).toEqual([
+      'packages/ui-kit/src/x.tsx:1: inline style "color"',
     ]);
+    expect(inlineStyleViolations("packages/ui-kit/src/file-list.tsx", source)).toHaveLength(3);
   });
 });
 

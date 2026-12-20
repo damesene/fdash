@@ -36,6 +36,8 @@ function show(props: Partial<FileActionDialogProps> & { readonly action: DialogA
 }
 
 const dialogOf = (name: string) => screen.getByRole("dialog", { name });
+const pressEscape = (dialog: HTMLElement) =>
+  fireEvent.keyDown(dialog.ownerDocument.activeElement ?? dialog, { key: "Escape" });
 
 describe("FileActionDialog", () => {
   it("renames a name that is not UTF-8 by its bytes, never by its display text (W-1)", () => {
@@ -87,13 +89,13 @@ describe("FileActionDialog", () => {
     const cancel = screen.getByRole("button", { name: "Cancel" });
     expect(cancel).toHaveProperty("disabled", false);
     fireEvent.click(cancel);
-    fireEvent(dialogOf("Copy"), new Event("cancel", { cancelable: true }));
+    pressEscape(dialogOf("Copy"));
     expect(onClose).toHaveBeenCalledTimes(2);
   });
 
   it("closes on Escape when idle", () => {
     const { onClose } = show({ action: copy });
-    fireEvent(dialogOf("Copy"), new Event("cancel", { cancelable: true }));
+    pressEscape(dialogOf("Copy"));
     expect(onClose).toHaveBeenCalledOnce();
   });
 

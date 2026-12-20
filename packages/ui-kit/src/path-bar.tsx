@@ -1,4 +1,9 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { Button } from "./button.tsx";
+import { cn } from "./cn.ts";
+import { Input } from "./form.tsx";
+import { IconButton } from "./icon-button.tsx";
+import { Icon } from "./icons.tsx";
 
 export interface PathCrumb {
   readonly key: string;
@@ -20,7 +25,14 @@ export interface PathBarProps {
   readonly editToken: number;
   /** Editing ended with Enter or Escape; the app returns focus to the list. */
   readonly onDone: () => void;
+  /** Shows the first crumb (the roots overview) as a home icon named by its label (the phone). */
+  readonly homeIcon?: boolean;
+  /** An overflow (⋮) button at the end that opens the path's menu, named `menu.label`. */
+  readonly menu?: { readonly label: string; readonly onOpen: (anchor: HTMLElement) => void };
 }
+
+const BAR =
+  "flex min-w-0 items-center gap-1 border-b border-border px-2 py-[0.2rem] coarse:h-strip coarse:py-0";
 
 /**
  * Breadcrumbs of the folder a tab shows, plus an editable text field (brief 11.6). Enter opens the
@@ -52,7 +64,7 @@ export function PathBar(props: PathBarProps) {
   if (editing) {
     return (
       <form
-        className="fd-path-bar"
+        className={BAR}
         onSubmit={(event) => {
           event.preventDefault();
           setEditing(false);
@@ -60,7 +72,7 @@ export function PathBar(props: PathBarProps) {
           props.onSubmit(draft);
         }}
       >
-        <input
+        <Input
           ref={input}
           aria-label={props.inputLabel}
           value={draft}
@@ -77,36 +89,67 @@ export function PathBar(props: PathBarProps) {
       </form>
     );
   }
+  const last = props.crumbs.length - 1;
   return (
-    <div className="fd-path-bar">
-      <nav aria-label={props.label}>
-        <ol className="fd-crumbs">
+    <div className={BAR}>
+      <nav aria-label={props.label} className="flex min-w-0 flex-1 self-stretch overflow-hidden">
+        {/* The path starts at the left while it fits; when it is too long, its start is cut off and
+            the deepest folders stay visible (crumbs keep their width, the list overflows at its start). */}
+        <ol className="m-0 flex h-full min-w-0 shrink list-none justify-end overflow-hidden p-0 whitespace-nowrap coarse:gap-0">
           {props.crumbs.map((crumb, index) => (
-            <li key={crumb.key}>
-              <button
-                type="button"
-                tabIndex={-1}
-                aria-current={index === props.crumbs.length - 1 ? "location" : undefined}
-                onClick={() => props.onCrumb(index)}
-              >
-                <span className="fd-label">{crumb.label}</span>
-              </button>
+            <li key={crumb.key} className="flex max-w-full flex-none items-center">
+              {index > 0 ? (
+                <span aria-hidden="true" className="px-[0.15rem] text-muted">
+                  ›
+                </span>
+              ) : null}
+              {index === 0 && props.homeIcon === true ? (
+                <IconButton
+                  label={crumb.label}
+                  variant="ghost"
+                  tabIndex={-1}
+                  aria-current={index === last ? "location" : undefined}
+                  onClick={() => props.onCrumb(index)}
+                >
+                  <Icon name="home" />
+                </IconButton>
+              ) : (
+                <Button
+                  variant="ghost"
+                  tabIndex={-1}
+                  aria-current={index === last ? "location" : undefined}
+                  onClick={() => props.onCrumb(index)}
+                  className={cn("max-w-56 min-w-0 border-0 px-1", index === last && "font-semibold")}
+                >
+                  <span className="block min-w-0 truncate">{crumb.label}</span>
+                </Button>
+              )}
             </li>
           ))}
         </ol>
       </nav>
-      <button
-        type="button"
+      <IconButton
+        label={props.editLabel}
+        variant="ghost"
         tabIndex={-1}
-        className="fd-path-edit"
-        aria-label={props.editLabel}
         onClick={() => {
           setDraft(props.text);
           setEditing(true);
         }}
       >
-        ✎
-      </button>
+        <Icon name="edit" />
+      </IconButton>
+      {props.menu === undefined ? null : (
+        <IconButton
+          label={props.menu.label}
+          variant="ghost"
+          tabIndex={-1}
+          aria-haspopup="dialog"
+          onClick={(event) => props.menu?.onOpen(event.currentTarget)}
+        >
+          <Icon name="more" />
+        </IconButton>
+      )}
     </div>
   );
 }

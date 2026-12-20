@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type ActionBarItem, actionBar, SORT_AND_VIEW_COMMAND_IDS } from "./action-bar.ts";
+import { type ActionBarItem, actionBar, SORT_COMMAND_IDS } from "./action-bar.ts";
 
 const ENABLED = [
   "clipboard.copy",
@@ -11,14 +11,17 @@ const ENABLED = [
   "file.moveTo",
   "folder.create",
   "plugin.archive.pack",
+  "selection.all",
+  "selection.invert",
+  "selection.info",
   "view.refresh",
-  "view.sortBy.name",
+  "view.toggleHidden",
 ];
 
 const label = (item: ActionBarItem) => (item.kind === "command" ? item.commandId : `menu:${item.menu}`);
 
 describe("action bar", () => {
-  it("shows Copy, Cut, Delete, Rename and More in selection mode", () => {
+  it("shows Delete, Copy, Cut, Rename, Info and More in selection mode; More holds the rest", () => {
     const bar = actionBar({
       selectionMode: true,
       selectionCount: 1,
@@ -26,10 +29,11 @@ describe("action bar", () => {
       enabledCommandIds: ENABLED,
     });
     expect(bar.map(label)).toEqual([
+      "entry.delete",
       "clipboard.copy",
       "clipboard.cut",
-      "entry.delete",
       "entry.rename",
+      "selection.info",
       "menu:more",
     ]);
     expect(bar.at(-1)).toEqual({
@@ -42,22 +46,28 @@ describe("action bar", () => {
         "folder.create",
         "plugin.archive.pack",
         "view.refresh",
-        "view.sortBy.name",
+        "view.toggleHidden",
       ],
     });
   });
 
-  it("offers Rename only for a single item", () => {
+  it("keeps Rename on the bar but disabled for several items, and out of More", () => {
     const bar = actionBar({
       selectionMode: true,
       selectionCount: 3,
       hasDraft: false,
       enabledCommandIds: ENABLED,
     });
-    expect(bar.map(label)).toEqual(["clipboard.copy", "clipboard.cut", "entry.delete", "menu:more"]);
+    expect(bar.find((item) => label(item) === "entry.rename")).toEqual({
+      kind: "command",
+      commandId: "entry.rename",
+      enabled: false,
+    });
+    const more = bar.at(-1);
+    expect(more?.kind === "menu" ? more.commandIds : []).not.toContain("entry.rename");
   });
 
-  it("shows New folder, Paste with a draft, Sort and view and More outside selection mode", () => {
+  it("shows View, New folder, Refresh, Sort, Select all, Paste with a draft and More outside selection mode", () => {
     const withDraft = actionBar({
       selectionMode: false,
       selectionCount: 0,
@@ -65,25 +75,34 @@ describe("action bar", () => {
       enabledCommandIds: ENABLED,
     });
     expect(withDraft.map(label)).toEqual([
+      "view.toggleHidden",
       "folder.create",
+      "view.refresh",
+      "menu:sort",
+      "selection.all",
       "clipboard.paste",
-      "menu:sortAndView",
       "menu:more",
     ]);
-    expect(withDraft[2]).toEqual({
-      kind: "menu",
-      menu: "sortAndView",
-      commandIds: SORT_AND_VIEW_COMMAND_IDS,
-    });
+    expect(withDraft[3]).toEqual({ kind: "menu", menu: "sort", commandIds: SORT_COMMAND_IDS });
     const more = withDraft.at(-1);
-    expect(more?.kind === "menu" ? more.commandIds : []).not.toContain("view.refresh");
+    expect(more?.kind === "menu" ? more.commandIds : []).toEqual([
+      "clipboard.copy",
+      "clipboard.cut",
+      "entry.delete",
+      "entry.rename",
+      "file.copyTo",
+      "file.moveTo",
+      "plugin.archive.pack",
+      "selection.invert",
+      "selection.info",
+    ]);
     const noDraft = actionBar({
       selectionMode: false,
       selectionCount: 0,
       hasDraft: false,
       enabledCommandIds: ENABLED,
     });
-    expect(noDraft.map(label)).toEqual(["folder.create", "menu:sortAndView", "menu:more"]);
+    expect(noDraft.map(label)).not.toContain("clipboard.paste");
   });
 
   it("marks commands that cannot run now as disabled", () => {
@@ -94,9 +113,9 @@ describe("action bar", () => {
       enabledCommandIds: ["clipboard.copy"],
     });
     expect(bar.slice(0, 3)).toEqual([
+      { kind: "command", commandId: "entry.delete", enabled: false },
       { kind: "command", commandId: "clipboard.copy", enabled: true },
       { kind: "command", commandId: "clipboard.cut", enabled: false },
-      { kind: "command", commandId: "entry.delete", enabled: false },
     ]);
   });
 });

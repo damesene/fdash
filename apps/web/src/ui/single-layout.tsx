@@ -1,5 +1,5 @@
 import type { BookmarkDto, RootDto, TabSetDto, VfsPathDto } from "@fdash/contracts";
-import { TabStrip } from "@fdash/ui-kit";
+import { cn, PullIndicator, TabStrip } from "@fdash/ui-kit";
 import {
   activeTab,
   currentPageIndex,
@@ -12,12 +12,13 @@ import {
 } from "@fdash/web-core";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { usePullToRefresh } from "../features/gestures/use-pull-to-refresh.ts";
 import { useTouchGestures } from "../features/gestures/use-touch-gestures.ts";
 import type { PanelView } from "../features/panel/use-panel-view.ts";
 import { BookmarksView } from "./bookmarks-view.tsx";
 import { Pager } from "./pager.tsx";
 import { type Formats, type ListEvents, StatusLine, TabPathBar, tabTitle } from "./panel-parts.tsx";
-import { DropTargetList, findTab, NeighbourTab, pageKey, ShownTab } from "./single-pages.tsx";
+import { DropTargetList, findTab, NeighbourTab, PAGE, pageKey, ShownTab } from "./single-pages.tsx";
 
 export interface SingleLayoutProps {
   readonly workspace: WorkspaceState;
@@ -42,7 +43,8 @@ export interface SingleLayoutProps {
   /** The pager came to rest on page `index` of `pages(workspace)`. */
   readonly onSnap: (index: number) => void;
   readonly onTabMenu: (tabId: string) => void;
-  readonly onPathMenu: () => void;
+  /** Opens the path menu (a long-press on the path, or its ⋮ button, at `anchor`). */
+  readonly onPathMenu: (anchor?: HTMLElement) => void;
   /** A finger was held on a row of the shown list (reported through `list.onRowPress`). */
   readonly onLongPress: () => void;
   readonly onRefresh: () => void;
@@ -51,8 +53,6 @@ export interface SingleLayoutProps {
   readonly onOpenTabSet: (tabSetId: string) => void;
   /** Items are being dragged: the tab strip becomes a list of drop targets (brief 11.7 item 8). */
   readonly dragging: boolean;
-  /** The pointer is coarse: rows are touch targets. */
-  readonly coarse: boolean;
   readonly viewportWidth: () => number;
 }
 
@@ -72,14 +72,14 @@ export function SingleLayout(props: SingleLayoutProps) {
   // The shown list's scrolling element: pull to refresh starts only at its top, read when the
   // finger goes down (a tab shown after another was scrolled starts at its own top, W-2).
   const shownList = useRef<HTMLDivElement | null>(null);
-  const [pull, setPull] = useState<"none" | "pulling" | "armed">("none");
+  const pull = usePullToRefresh(props.view.fetching, props.onRefresh);
   useTouchGestures(strip, {
     viewportWidth: props.viewportWidth,
     onLongPress: () => {
       if (pressedTab !== null) props.onTabMenu(pressedTab);
     },
   });
-  useTouchGestures(pathArea, { viewportWidth: props.viewportWidth, onLongPress: props.onPathMenu });
+  useTouchGestures(pathArea, { viewportWidth: props.viewportWidth, onLongPress: () => props.onPathMenu() });
 
   const all = pages(workspace);
   const current = currentPageIndex(workspace, props.pagerView);
@@ -103,7 +103,7 @@ export function SingleLayout(props: SingleLayoutProps) {
   const renderPage = (page: Page, index: number) => {
     if (page.kind === "bookmarks") {
       return (
-        <section aria-label={t("single.bookmarksPage")} className="fd-page-content">
+        <section aria-label={t("single.bookmarksPage")} className={PAGE}>
           <BookmarksView
             roots={props.roots}
             bookmarks={props.bookmarks}
@@ -116,7 +116,10 @@ export function SingleLayout(props: SingleLayoutProps) {
     }
     if (page.kind === "newTab") {
       return (
-        <div data-testid="new-tab-page" className="fd-page-content fd-new-tab-page">
+        <div
+          data-testid="new-tab-page"
+          className={cn(PAGE, "place-content-center text-center text-lg text-muted")}
+        >
           <span aria-hidden="true">+</span> {t("panel.newTab")}
         </div>
       );
@@ -131,8 +134,8 @@ export function SingleLayout(props: SingleLayoutProps) {
   };
 
   return (
-    <div className="fd-single">
-      <div ref={setStrip} className="fd-single-strip">
+    <div className="relative grid h-full min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_minmax(0,1fr)_auto]">
+      <div ref={setStrip} className="min-w-0">
         <TabStrip
           label={t("single.tabs")}
           tabs={stripTabs}
@@ -145,7 +148,7 @@ export function SingleLayout(props: SingleLayoutProps) {
           onTabMenu={props.onTabMenu}
         />
       </div>
-      <div ref={setPathArea} className="fd-single-path">
+      <div ref={setPathArea} className="min-w-0">
         <TabPathBar
           tab={shown}
           roots={props.roots}
@@ -154,31 +157,40 @@ export function SingleLayout(props: SingleLayoutProps) {
           onNavigate={props.onNavigate}
           onSubmitPath={props.onSubmitPath}
           onPathDone={props.onPathDone}
+          onPathMenu={(anchor) => props.onPathMenu(anchor)}
         />
       </div>
-      {pull === "none" ? null : (
-        <p className="fd-pull" role="status">
-          {pull === "armed" ? t("single.releaseToRefresh") : t("single.pullToRefresh")}
-        </p>
-      )}
-      <Pager
-        count={all.length}
-        current={current}
-        keyOf={(index) => pageKey(all[index])}
-        renderPage={(index) => {
-          const page = all[index];
-          return page === undefined ? null : renderPage(page, index);
-        }}
-        gestures={{
-          viewportWidth: props.viewportWidth,
-          listAtTop: () => shownList.current !== null && shownList.current.scrollTop <= 0,
-          canSwipe: props.canSwipe,
-          onLongPress: props.onLongPress,
-          onPull: setPull,
-          onRefresh: props.onRefresh,
-        }}
-        onSnap={props.onSnap}
-      />
+      {/* The spinner slides over the list; nothing moves when it shows (W-3). */}
+      <div className="relative grid min-h-0 min-w-0 overflow-hidden">
+        <PullIndicator
+          {...pull.indicator}
+          label={
+            pull.indicator.phase === "refreshing"
+              ? t("single.refreshing")
+              : pull.indicator.phase === "armed"
+                ? t("single.releaseToRefresh")
+                : t("single.pullToRefresh")
+          }
+        />
+        <Pager
+          count={all.length}
+          current={current}
+          keyOf={(index) => pageKey(all[index])}
+          renderPage={(index) => {
+            const page = all[index];
+            return page === undefined ? null : renderPage(page, index);
+          }}
+          gestures={{
+            viewportWidth: props.viewportWidth,
+            listAtTop: () => shownList.current !== null && shownList.current.scrollTop <= 0,
+            canSwipe: props.canSwipe,
+            onLongPress: props.onLongPress,
+            onPull: pull.onPull,
+            onRefresh: pull.onRefresh,
+          }}
+          onSnap={props.onSnap}
+        />
+      </div>
       {props.dragging ? <DropTargetList workspace={workspace} roots={props.roots} /> : null}
       <StatusLine
         tab={shown}

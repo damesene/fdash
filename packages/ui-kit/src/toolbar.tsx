@@ -41,6 +41,8 @@ export interface ToolbarButtonProps {
   /** An accessible name when the content does not give one (an icon). */
   readonly label?: string;
   readonly pressed?: boolean;
+  /** The keys that run the same command (`aria-keyshortcuts`). */
+  readonly keyShortcuts?: string;
   readonly className?: string;
   readonly ref?: Ref<HTMLButtonElement>;
 }
@@ -54,6 +56,7 @@ export function ToolbarButton({
   disabled,
   label,
   pressed,
+  keyShortcuts,
   className,
   ref,
 }: ToolbarButtonProps) {
@@ -65,11 +68,20 @@ export function ToolbarButton({
       disabled={disabled}
       {...(label === undefined ? {} : { "aria-label": label })}
       {...(pressed === undefined ? {} : { "aria-pressed": pressed })}
+      {...(keyShortcuts === undefined || keyShortcuts === "" ? {} : { "aria-keyshortcuts": keyShortcuts })}
       className={cn(buttonVariants({ variant, size }), className)}
     >
       {children}
     </RadixToolbar.Button>
   );
+}
+
+/**
+ * Makes its single child (an `IconButton`, a `Button`) an item of the enclosing `Toolbar`: it joins
+ * the toolbar's arrow-key navigation and keeps its own look.
+ */
+export function ToolbarItem({ children }: { readonly children: ReactNode }) {
+  return <RadixToolbar.Button asChild>{children}</RadixToolbar.Button>;
 }
 
 /** A visual divider between groups of toolbar buttons. */

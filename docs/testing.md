@@ -144,5 +144,9 @@ features and may change until they are in use.
 | `file-row`         | One entry in a file list           | Rows have a role, but tests need the row container of a named entry | dropped (M2): an option named after the entry |
 | `jobs-drawer`      | Jobs drawer                        | A region whose title changes with its state                         | planned (M3)                                  |
 | `new-tab-page`     | "+ New tab" phantom page on mobile | Not interactive, no accessible name                                 | in use                                        |
+| `row-icon`         | Type icon of a row (tap target)    | Part of a listbox option; a control inside an option is not allowed | in use                                        |
+| `pull-spinner`     | Pull-to-refresh spinner            | Decorative (`aria-hidden`); its state is announced by a status      | in use                                        |
 
-`new-tab-page` is the only `data-testid` in use.
+`new-tab-page`, `row-icon` and `pull-spinner` are the `data-testid` values in use. The row icon toggles the row's
+selection when tapped (owner decision 2026-12-20); keyboard and screen reader users select through
+the listbox (Space, Shift+arrows) and the selection commands, so the icon needs no role of its own.

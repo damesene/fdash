@@ -1,8 +1,8 @@
 import type { ConflictResolutionDto, JobQuestionDto } from "@fdash/contracts";
+import { Button, Checkbox, Dialog, DialogActions, FormError } from "@fdash/ui-kit";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Formatters } from "../features/panel/format.ts";
-import { ModalDialog } from "./modal-dialog.tsx";
 
 export interface ConflictDialogProps {
   readonly jobLabel: string;
@@ -31,43 +31,31 @@ export function ConflictDialog(props: ConflictDialogProps) {
       .filter((part) => part !== null)
       .join(", ");
   return (
-    <ModalDialog title={t("conflict.title")} onClose={props.onClose}>
-      <div className="fd-dialog-form">
+    <Dialog title={t("conflict.title")} onClose={props.onClose}>
+      <div className="grid gap-3">
         <p>{t("conflict.question", { job: props.jobLabel, target: props.targetLabel })}</p>
-        <dl className="fd-conflict">
+        <dl className="m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1">
           <dt>{t("conflict.existing")}</dt>
-          <dd>{describe(question.targetSize, question.targetMtimeMs)}</dd>
+          <dd className="m-0">{describe(question.targetSize, question.targetMtimeMs)}</dd>
           <dt>{t("conflict.incoming", { source: props.sourceLabel })}</dt>
-          <dd>{describe(question.sourceSize, question.sourceMtimeMs)}</dd>
+          <dd className="m-0">{describe(question.sourceSize, question.sourceMtimeMs)}</dd>
         </dl>
-        <label className="fd-checkbox">
-          <input
-            type="checkbox"
-            checked={applyToAll}
-            onChange={(event) => setApplyToAll(event.target.checked)}
-          />
-          {t("conflict.applyToAll")}
-        </label>
-        {props.error === null ? null : (
-          <p role="alert" className="fd-dialog-error">
-            {props.error}
-          </p>
-        )}
-        <div className="fd-dialog-actions">
+        <Checkbox label={t("conflict.applyToAll")} checked={applyToAll} onCheckedChange={setApplyToAll} />
+        {props.error === null ? null : <FormError>{props.error}</FormError>}
+        <DialogActions>
           {(["skip", "rename", "overwrite"] as const).map((resolution, index) => (
-            <button
+            <Button
               key={resolution}
-              type="button"
               disabled={props.busy}
               // The safest answer (skip) takes focus.
               data-autofocus={index === 0 ? "" : undefined}
               onClick={() => props.onAnswer(resolution, applyToAll)}
             >
               {t(`conflict.${resolution}`)}
-            </button>
+            </Button>
           ))}
-        </div>
+        </DialogActions>
       </div>
-    </ModalDialog>
+    </Dialog>
   );
 }

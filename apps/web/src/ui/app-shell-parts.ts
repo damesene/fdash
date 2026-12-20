@@ -1,5 +1,5 @@
 import { formatSegmentDisplay } from "@fdash/contracts";
-import type { ActionBarButton } from "@fdash/ui-kit";
+import type { ActionBarButton, IconName, MenuAnchor, MenuItem } from "@fdash/ui-kit";
 import {
   actionBarItems,
   activeTab,
@@ -16,13 +16,16 @@ import {
 } from "@fdash/web-core";
 import type { TFunction } from "i18next";
 import { failureText } from "../features/errors/error-text.ts";
-import type { CommandMenuItem } from "./command-menu.tsx";
 
 /** What commands see: the file panels, the jobs, the clipboard and the tab menu's services. */
 export type AppContext = JobsContext & ClipboardContext & TabMenuContext;
 
-/** The menu or sheet the shell has open: a menu of commands, or the bookmarks dialog. */
-export type ShellMenu = { readonly kind: CommandMenuKind } | { readonly kind: "bookmarks" };
+/**
+ * The menu or sheet the shell has open: a menu of commands (opened as a dropdown at `anchor` on
+ * fine input when it has one), or the bookmarks dialog.
+ */
+export type ShellMenu =
+  { readonly kind: CommandMenuKind; readonly anchor?: MenuAnchor } | { readonly kind: "bookmarks" };
 
 /**
  * The header's notice: the latest one, else why the settings could not load, else the keys of the
@@ -68,14 +71,20 @@ function menuState(registry: CommandRegistry<AppContext>, context: AppContext, h
   };
 }
 
-/** Short labels for the buttons on the action bar itself. */
-const BAR_LABELS: Readonly<Record<string, string>> = {
-  "clipboard.copy": "actionBar.copy",
-  "clipboard.cut": "actionBar.cut",
-  "clipboard.paste": "actionBar.paste",
-  "entry.delete": "actionBar.delete",
-  "entry.rename": "actionBar.rename",
-  "folder.create": "actionBar.newFolder",
+/** The icon of each command and menu the action bar can show (labels are the command titles). */
+const BAR_ICONS: Readonly<Record<string, IconName>> = {
+  "clipboard.copy": "copy",
+  "clipboard.cut": "cut",
+  "clipboard.paste": "paste",
+  "entry.delete": "delete",
+  "entry.rename": "rename",
+  "folder.create": "newFolder",
+  "selection.all": "selectAll",
+  "selection.info": "info",
+  "view.refresh": "refresh",
+  "view.toggleHidden": "view",
+  "menu:sort": "sort",
+  "menu:more": "more",
 };
 
 /** The bottom action bar's buttons (brief 11.7 item 7); menus have the keys `menu:<name>`. */
@@ -85,16 +94,30 @@ export function actionBarButtons(
   context: AppContext,
   hasDraft: boolean,
 ): readonly ActionBarButton[] {
-  return actionBarItems(menuState(registry, context, hasDraft)).map((item) =>
-    item.kind === "command"
-      ? { key: item.commandId, label: t(BAR_LABELS[item.commandId] ?? item.commandId), enabled: item.enabled }
-      : {
-          key: `menu:${item.menu}`,
-          label: t(item.menu === "more" ? "actionBar.more" : "actionBar.sortAndView"),
-          enabled: item.commandIds.length > 0,
-          menu: true,
+  return actionBarItems(menuState(registry, context, hasDraft)).flatMap((item): ActionBarButton[] => {
+    if (item.kind === "command") {
+      return [
+        {
+          key: item.commandId,
+          label: t(registry.get(item.commandId)?.titleKey ?? item.commandId),
+          icon: BAR_ICONS[item.commandId] ?? "more",
+          enabled: item.enabled,
         },
-  );
+      ];
+    }
+    // The selection menu opens from the selected count, not from a button of its own.
+    if (item.menu === "selection") return [];
+    const key = `menu:${item.menu}`;
+    return [
+      {
+        key,
+        label: t(`menus.${item.menu}`),
+        icon: BAR_ICONS[key] ?? "more",
+        enabled: item.commandIds.length > 0,
+        menu: true,
+      },
+    ];
+  });
 }
 
 /** The commands a menu lists (`menuCommandIds`, web-core), with their titles and whether they can run now. */
@@ -104,14 +127,14 @@ export function menuItems(
   registry: CommandRegistry<AppContext>,
   context: AppContext,
   hasDraft: boolean,
-): readonly CommandMenuItem[] {
+): readonly MenuItem[] {
   const locked = activeTab(context.workspace).locked;
   return menuCommandIds(menu, menuState(registry, context, hasDraft)).map((commandId) => ({
-    commandId,
+    id: commandId,
     label:
       commandId === "tab.toggleLock"
         ? t(locked ? "tabMenu.unlock" : "tabMenu.lock")
         : t(registry.get(commandId)?.titleKey ?? commandId),
-    enabled: registry.isEnabled(commandId, context),
+    disabled: !registry.isEnabled(commandId, context),
   }));
 }

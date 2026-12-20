@@ -48,9 +48,9 @@ describe("ActionBar", () => {
       <ActionBar
         label="Actions"
         buttons={[
-          { key: "entry.copy", label: "Copy", enabled: true },
-          { key: "entry.delete", label: "Delete", enabled: false },
-          { key: "menu:more", label: "More", enabled: true, menu: true },
+          { key: "entry.copy", label: "Copy", icon: "copy", enabled: true },
+          { key: "entry.delete", label: "Delete", icon: "delete", enabled: false },
+          { key: "menu:more", label: "More", icon: "more", enabled: true, menu: true },
         ]}
         onSelect={(key) => pressed.push(key)}
       />,
@@ -61,6 +61,35 @@ describe("ActionBar", () => {
     fireEvent.click(within(bar).getByRole("button", { name: "Copy" }));
     fireEvent.click(within(bar).getByRole("button", { name: "More" }));
     expect(pressed).toEqual(["entry.copy", "menu:more"]);
+  });
+
+  it("starts with Done and the selected count and size in selection mode", () => {
+    const pressed: string[] = [];
+    render(
+      <ActionBar
+        label="Actions"
+        buttons={[{ key: "entry.delete", label: "Delete", icon: "delete", enabled: true }]}
+        onSelect={(key) => pressed.push(key)}
+        selection={{
+          doneLabel: "Done",
+          count: "3",
+          size: "20.0 MiB",
+          menuLabel: "3 selected, 20.0 MiB: selection",
+          onDone: () => pressed.push("done"),
+          onMenu: () => pressed.push("menu"),
+        }}
+      />,
+    );
+    const bar = screen.getByRole("toolbar", { name: "Actions" });
+    expect(
+      within(bar)
+        .getAllByRole("button")
+        .map((button) => button.getAttribute("aria-label")),
+    ).toEqual(["Done", "3 selected, 20.0 MiB: selection", "Delete"]);
+    fireEvent.click(within(bar).getByRole("button", { name: "Done" }));
+    fireEvent.click(within(bar).getByRole("button", { name: "3 selected, 20.0 MiB: selection" }));
+    fireEvent.click(within(bar).getByRole("button", { name: "Delete" }));
+    expect(pressed).toEqual(["done", "menu", "entry.delete"]);
   });
 });
 

@@ -14,10 +14,15 @@ function memoryStorage(): KeyValueStorage & { readonly items: Map<string, string
 describe("localDeviceSettings", () => {
   it("stores the settings as versioned JSON and reads them back", () => {
     const storage = memoryStorage();
-    const settings = { layout: "single", input: "touch", newTabStart: "homeRoot" } as const;
+    const settings = {
+      layout: "single",
+      input: "touch",
+      newTabStart: "homeRoot",
+      density: "comfortable",
+    } as const;
     localDeviceSettings(storage).save(encodeDeviceSettings(settings));
     expect(JSON.parse(storage.items.get(DEVICE_SETTINGS_KEY) ?? "")).toEqual({
-      schemaVersion: 1,
+      schemaVersion: 2,
       ...settings,
     });
     expect(decodeDeviceSettings(localDeviceSettings(storage).load())).toEqual(settings);

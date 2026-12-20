@@ -1,0 +1,108 @@
+import type { InputHTMLAttributes, ReactNode, Ref, SelectHTMLAttributes } from "react";
+import { cn } from "./cn.ts";
+
+/**
+ * Form controls of dialogs and settings. Native elements keep their roles (`textbox`, `combobox`,
+ * `checkbox`) and the browser's own behaviour (a phone's picker for a `select`); the classes give
+ * them the theme and a 44 px box on coarse input (brief 11.7 item 11).
+ */
+
+const FIELD_CONTROL = cn(
+  "min-h-control w-full min-w-0 max-w-full rounded-sm border border-border bg-surface px-2 text-fg",
+  "font-[inherit] text-[length:inherit] outline-none focus-visible:ring-2 focus-visible:ring-accent",
+  "disabled:opacity-50 read-only:opacity-80 aria-invalid:border-danger coarse:min-h-hit",
+);
+
+export interface InputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "type"> {
+  /** Text-like types only; a checkbox is {@link Checkbox}, a button is `Button`. */
+  readonly type?: "text" | "search" | "url";
+  readonly ref?: Ref<HTMLInputElement>;
+}
+
+/** A one-line text field. */
+export function Input({ className, type = "text", ...props }: InputProps) {
+  return <input type={type} className={cn(FIELD_CONTROL, className)} {...props} />;
+}
+
+export interface SelectProps extends SelectHTMLAttributes<HTMLSelectElement> {
+  readonly ref?: Ref<HTMLSelectElement>;
+}
+
+/** A native drop-down list (`<select>` with `<option>` children). */
+export function Select({ className, ...props }: SelectProps) {
+  return <select className={cn(FIELD_CONTROL, "cursor-default", className)} {...props} />;
+}
+
+export interface CheckboxProps {
+  readonly label: string;
+  readonly checked: boolean;
+  readonly onCheckedChange: (checked: boolean) => void;
+  readonly disabled?: boolean;
+}
+
+/** A checkbox with its label; the whole label is the target. */
+export function Checkbox({ label, checked, onCheckedChange, disabled }: CheckboxProps) {
+  return (
+    <label className="flex min-h-control items-center gap-2 coarse:min-h-hit">
+      <input
+        type="checkbox"
+        checked={checked}
+        disabled={disabled}
+        onChange={(event) => onCheckedChange(event.target.checked)}
+        className="size-4 shrink-0 accent-accent coarse:size-5"
+      />
+      {label}
+    </label>
+  );
+}
+
+export interface FieldProps {
+  readonly label: string;
+  /** The control the label names (an `Input` or a `Select`). */
+  readonly children: ReactNode;
+}
+
+/** A labelled control: the label above, the control below; the label names the control. */
+export function Field({ label, children }: FieldProps) {
+  return (
+    // biome-ignore lint/a11y/noLabelWithoutControl: `children` is the control (Input or Select), wrapped so the label names it.
+    <label className="grid min-w-0 gap-1">
+      {label}
+      {children}
+    </label>
+  );
+}
+
+export interface FieldGroupProps {
+  /** The group's accessible name and visible legend. */
+  readonly label: string;
+  readonly children: ReactNode;
+  /** `boxed` draws a border around the group (a section of a form). */
+  readonly boxed?: boolean;
+  readonly className?: string;
+}
+
+/** A named group of controls (`fieldset` and `legend`). */
+export function FieldGroup({ label, children, boxed = false, className }: FieldGroupProps) {
+  return (
+    <fieldset
+      className={cn(
+        "m-0 grid min-w-0 gap-2",
+        boxed ? "gap-3 rounded-sm border border-border px-3 pt-1 pb-3" : "border-0 p-0",
+        className,
+      )}
+    >
+      <legend className={cn(boxed ? "px-1" : "my-1 p-0 text-sm text-muted")}>{label}</legend>
+      {children}
+    </fieldset>
+  );
+}
+
+/** An error message of a form, read out as soon as it appears. */
+export function FormError({ children }: { readonly children: ReactNode }) {
+  return (
+    <p role="alert" className="m-0 text-danger">
+      {children}
+    </p>
+  );
+}

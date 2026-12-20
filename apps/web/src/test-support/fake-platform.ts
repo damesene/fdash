@@ -13,7 +13,6 @@ export function fakePlatform(overrides: Partial<Platform> = {}) {
   let coarse = false;
   const platform: Platform = {
     download: () => undefined,
-    applyTheme: () => undefined,
     onKeyDown: () => () => undefined,
     pickFiles: () => Promise.resolve([]),
     sharedFiles: noShares,

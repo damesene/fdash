@@ -9,6 +9,7 @@ import {
   cursorRow as cursorRowOf,
   isFolder,
   moveCursor,
+  nameKey,
   type Row,
   rangeNames,
 } from "../listing/listing-view.ts";
@@ -44,6 +45,8 @@ export interface BrowseContext {
   readonly refresh: (panel: PanelIndex) => void;
   /** Turns a panel's path bar into a text field (the user types a path). */
   readonly editPath: (panel: PanelIndex) => void;
+  /** Shows the properties of the active tab's selection, or of the item under its cursor. */
+  readonly showInfo: () => void;
 }
 
 type BrowseCommand = Command<BrowseContext>;
@@ -236,6 +239,29 @@ export const BROWSE_COMMANDS: readonly BrowseCommand[] = [
     isEnabled: ({ workspace }) => activeTab(workspace).location !== null,
     run: (context) =>
       context.dispatch({ type: "select", names: rows(context).map((row) => row.name), mode: "replace" }),
+  },
+  {
+    id: "selection.invert",
+    titleKey: "commands.selection.invert",
+    isEnabled: ({ workspace }) => activeTab(workspace).location !== null,
+    run: (context) => {
+      const selected = new Set(activeTab(context.workspace).selection.map(nameKey));
+      context.dispatch({
+        type: "select",
+        names: rows(context)
+          .filter((row) => !selected.has(nameKey(row.name)))
+          .map((row) => row.name),
+        mode: "replace",
+      });
+    },
+  },
+  {
+    id: "selection.info",
+    titleKey: "commands.selection.info",
+    // The selection, or the item under the cursor; roots have no properties to show.
+    isEnabled: (context) =>
+      activeTab(context.workspace).location !== null && cursorRow(context) !== undefined,
+    run: ({ showInfo }) => showInfo(),
   },
   {
     id: "selection.clear",

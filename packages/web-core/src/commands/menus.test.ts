@@ -22,24 +22,34 @@ describe("the More menu", () => {
 
   it("keeps the allow-list's order and has no duplicates", () => {
     expect(new Set(MORE_MENU_COMMAND_IDS).size).toBe(MORE_MENU_COMMAND_IDS.length);
-    const ids = menuCommandIds("more", state(["jobs.toggle", "selection.all", "file.moveTo"]));
-    expect(ids).toEqual(["file.moveTo", "selection.all", "jobs.toggle"]);
+    const ids = menuCommandIds("more", state(["jobs.toggle", "selection.clear", "file.moveTo"]));
+    expect(ids).toEqual(["file.moveTo", "selection.clear", "jobs.toggle"]);
   });
 
   it("moves the bar's selection commands out of More in selection mode", () => {
-    const enabled = ["clipboard.copy", "clipboard.cut", "entry.delete", "entry.rename", "file.copyTo"];
-    const items = actionBarItems(state(enabled, { selectionMode: true, selectionCount: 2 }));
-    expect(items.map((item) => (item.kind === "command" ? item.commandId : `menu:${item.menu}`))).toEqual([
+    const enabled = [
       "clipboard.copy",
       "clipboard.cut",
       "entry.delete",
+      "entry.rename",
+      "file.copyTo",
+      "selection.all",
+      "selection.invert",
+    ];
+    const items = actionBarItems(state(enabled, { selectionMode: true, selectionCount: 2 }));
+    expect(items.map((item) => (item.kind === "command" ? item.commandId : `menu:${item.menu}`))).toEqual([
+      "entry.delete",
+      "clipboard.copy",
+      "clipboard.cut",
+      "entry.rename",
+      "selection.info",
       "menu:more",
     ]);
-    // Rename is not on the bar for two items, so More offers it.
+    // The selection menu holds Select all and Invert; More holds what is left.
     expect(menuCommandIds("more", state(enabled, { selectionMode: true, selectionCount: 2 }))).toEqual([
       "file.copyTo",
-      "entry.rename",
     ]);
+    expect(menuCommandIds("selection", state(enabled))).toEqual(["selection.all", "selection.invert"]);
   });
 });
 
@@ -60,8 +70,8 @@ describe("the tab menu", () => {
 });
 
 describe("other menus", () => {
-  it("lists the path menu and Sort and view as they are", () => {
+  it("lists the path menu and Sort as they are", () => {
     expect(menuCommandIds("path", state([]))).toEqual(PATH_MENU_COMMAND_IDS);
-    expect(menuCommandIds("sortAndView", state([]))).toContain("view.refresh");
+    expect(menuCommandIds("sort", state([]))).toContain("view.sortBy.mtime");
   });
 });

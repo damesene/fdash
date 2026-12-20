@@ -134,7 +134,9 @@ export function DragLayer(props: DragLayerProps) {
       {props.children}
       <DragOverlay dropAnimation={null}>
         {dragged === null ? null : (
-          <div className="fd-drag-preview">{t("drag.items", { count: dragged.items.length })}</div>
+          <div className="pointer-events-none inline-block rounded-sm bg-cursor-active px-2.5 py-1 text-cursor-active-fg">
+            {t("drag.items", { count: dragged.items.length })}
+          </div>
         )}
       </DragOverlay>
     </DndContext>

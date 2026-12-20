@@ -5,7 +5,8 @@ import {
   LONG_PRESS_MS,
   moveGesture,
   type PointerSample,
-  pullState,
+  type PullProgress,
+  pullProgress,
   startGesture,
   tickGesture,
 } from "@fdash/web-core";
@@ -24,8 +25,8 @@ export interface TouchGestureHandlers {
   readonly onSwipeMove?: (dx: number) => void;
   /** A horizontal swipe ended (`dx` in pixels, `velocity` in pixels per millisecond). */
   readonly onSwipeEnd?: (dx: number, velocity: number) => void;
-  /** Pull to refresh changed: none, pulling, or armed (releasing refreshes). */
-  readonly onPull?: (state: "none" | "pulling" | "armed") => void;
+  /** Pull to refresh moved: where the spinner is and whether releasing refreshes; `null`: no pull. */
+  readonly onPull?: (pull: PullProgress | null) => void;
   readonly onRefresh?: () => void;
   /** The gesture ended (also when it was ignored); `end` says what it was. */
   readonly onEnd?: (end: GestureEnd) => void;
@@ -47,7 +48,7 @@ export function useTouchGestures(element: HTMLElement | null, handlers: TouchGes
     let state: GestureState | null = null;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let swiping = false;
-    let pull: "none" | "pulling" | "armed" = "none";
+    let pull: PullProgress | null = null;
     let last = { x: 0, time: 0 };
     let velocity = 0;
 
@@ -59,7 +60,7 @@ export function useTouchGestures(element: HTMLElement | null, handlers: TouchGes
       viewportWidth: latest.current.viewportWidth(),
     });
     const setPull = (next: typeof pull) => {
-      if (next === pull) return;
+      if (next === pull || (next !== null && pull !== null && next.offset === pull.offset)) return;
       pull = next;
       latest.current.onPull?.(next);
     };
@@ -67,7 +68,7 @@ export function useTouchGestures(element: HTMLElement | null, handlers: TouchGes
       clearTimeout(timer);
       state = null;
       swiping = false;
-      setPull("none");
+      setPull(null);
     };
 
     const start = (event: TouchEvent) => {
@@ -103,7 +104,7 @@ export function useTouchGestures(element: HTMLElement | null, handlers: TouchGes
         if (!swiping) swiping = latest.current.canSwipe?.() ?? false;
         if (swiping) latest.current.onSwipeMove?.(state.dx);
       }
-      setPull(pullState(state));
+      setPull(pullProgress(state));
     };
 
     const end = () => {

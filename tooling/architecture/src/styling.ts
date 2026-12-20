@@ -11,18 +11,9 @@ import ts from "typescript";
 /** The one allowed style file. */
 export const THEME_CSS = "packages/ui-kit/src/theme.css";
 
-/**
- * Style files that exist only until the migration to ui-kit primitives is finished
- * (docs/progress/m4-plan.md item 10). The migration deletes them and empties this list.
- */
-export const TEMPORARY_CSS_ALLOW_LIST: readonly string[] = ["apps/web/src/styles.css"];
-
-/** `.css` files other than the theme and the temporary allow-list (paths relative to the repo). */
-export function strayCssFiles(
-  files: readonly string[],
-  allowed: readonly string[] = [THEME_CSS, ...TEMPORARY_CSS_ALLOW_LIST],
-): string[] {
-  return files.filter((file) => file.endsWith(".css") && !allowed.includes(file));
+/** `.css` files other than the theme (paths relative to the repo). */
+export function strayCssFiles(files: readonly string[]): string[] {
+  return files.filter((file) => file.endsWith(".css") && file !== THEME_CSS);
 }
 
 /** At-rules the theme may use, with the preludes they may carry when they open a block. */
@@ -32,8 +23,11 @@ const BLOCK_AT_RULES: Readonly<Record<string, RegExp>> = {
   layer: /^base$/,
   supports: /^\(\s*height:\s*100dvh\s*\)$/,
 };
-/** Element and attribute selectors the theme may style: the page base, density and theme. */
-const THEME_SELECTOR = /^(html|body|#root|:root|\[data-(input|theme)(="[a-z]+")?\])$/;
+/**
+ * Element and attribute selectors the theme may style: the page base, and the input, density and
+ * theme switches set by `UiRoot` (alone or combined, e.g. coarse input with comfortable density).
+ */
+const THEME_SELECTOR = /^(html|body|#root|:root|(\[data-(input|density|theme)(="[a-z]+")?\])+)$/;
 
 /** Violations of the theme rules in the text of `theme.css` (empty when it complies). */
 export function themeCssViolations(css: string): string[] {
@@ -70,13 +64,11 @@ export interface InlineStyleAllowance {
   readonly reason: string;
 }
 
-const INLINE_STYLE_ALLOW_LIST: Readonly<Record<string, InlineStyleAllowance>> = {
-  "packages/ui-kit/src/file-list.tsx": {
-    properties: ["height", "position", "top", "left", "right"],
-    reason:
-      "Virtualised list geometry: the spacer's height and each rendered row's offset change while scrolling.",
-  },
-};
+/**
+ * Empty: even the virtualised list's geometry goes through custom properties (`--row-top`,
+ * `--list-height`). A file that truly needs another inline property is listed here with a reason.
+ */
+const INLINE_STYLE_ALLOW_LIST: Readonly<Record<string, InlineStyleAllowance>> = {};
 
 function parse(fileName: string, source: string): ts.SourceFile {
   return ts.createSourceFile(fileName, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);

@@ -6,19 +6,26 @@ import type {
   UserSettingsDto,
   VfsPathDto,
 } from "@fdash/contracts";
-import { activeTab, type CommandRegistry, clipboardDrafts, type DeviceSettings } from "@fdash/web-core";
+import { Dialog, Menu } from "@fdash/ui-kit";
+import {
+  activeTab,
+  type CommandRegistry,
+  clipboardDrafts,
+  type DeviceSettings,
+  type SelectionInfo,
+} from "@fdash/web-core";
 import type { TFunction } from "i18next";
 import type { DraftChoiceRequest } from "../features/clipboard/use-clipboard.ts";
 import type { useFileActions } from "../features/files/use-file-actions.ts";
 import type { useFolderPicker } from "../features/folder-picker/use-folder-picker.ts";
+import type { Formatters } from "../features/panel/format.ts";
 import type { SettingsPatch } from "../features/settings/use-settings.ts";
 import { type AppContext, menuItems, type ShellMenu } from "./app-shell-parts.ts";
 import { BookmarksView } from "./bookmarks-view.tsx";
-import { CommandMenu } from "./command-menu.tsx";
 import { DraftChoiceDialog } from "./draft-choice-dialog.tsx";
 import { FileDialogs } from "./file-action-dialog.tsx";
 import { FolderPicker } from "./folder-picker.tsx";
-import { ModalDialog } from "./modal-dialog.tsx";
+import { InfoSheet } from "./info-sheet.tsx";
 import { NameDialog } from "./name-dialog.tsx";
 import { tabTitle } from "./panel-parts.tsx";
 import { SettingsDialog } from "./settings-dialog.tsx";
@@ -49,6 +56,10 @@ export interface ShellDialogsProps {
   readonly saving: boolean;
   readonly onSettingsClose: () => void;
   readonly onSettingsSave: (patch: SettingsPatch, device: DeviceSettings) => void;
+  /** The properties shown (`selection.info`), or `null`. */
+  readonly info: SelectionInfo | null;
+  readonly formats: Formatters;
+  readonly onInfoClose: () => void;
 }
 
 /** The dialogs and menus of the shell; at most one of them is open at a time. */
@@ -63,7 +74,7 @@ export function ShellDialogs(props: ShellDialogsProps) {
     <>
       <FileDialogs files={props.files} defaultPolicy={props.defaultPolicy} />
       {menu === null ? null : menu.kind === "bookmarks" ? (
-        <ModalDialog title={t("bookmarks.title")} onClose={props.onMenuClose}>
+        <Dialog title={t("bookmarks.title")} onClose={props.onMenuClose}>
           <BookmarksView
             roots={props.roots}
             bookmarks={props.bookmarks}
@@ -77,9 +88,9 @@ export function ShellDialogs(props: ShellDialogsProps) {
               props.run("tabSet.open", { targetTabSetId: tabSetId });
             }}
           />
-        </ModalDialog>
+        </Dialog>
       ) : (
-        <CommandMenu
+        <Menu
           title={
             menu.kind === "tab"
               ? t("tabMenu.title", {
@@ -88,8 +99,9 @@ export function ShellDialogs(props: ShellDialogsProps) {
               : t(`menus.${menu.kind}`)
           }
           items={menuItems(t, menu.kind, props.registry, context, hasDraft)}
-          onRun={(commandId) => props.run(commandId)}
+          onSelect={(commandId) => props.run(commandId)}
           onClose={props.onMenuClose}
+          {...(menu.anchor === undefined ? {} : { anchor: menu.anchor })}
         />
       )}
       {props.picker.request === null ? null : (
@@ -129,6 +141,9 @@ export function ShellDialogs(props: ShellDialogsProps) {
           onSave={props.onSettingsSave}
         />
       ) : null}
+      {props.info === null ? null : (
+        <InfoSheet info={props.info} formats={props.formats} onClose={props.onInfoClose} />
+      )}
     </>
   );
 }

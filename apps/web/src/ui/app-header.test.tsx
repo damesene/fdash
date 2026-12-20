@@ -7,6 +7,7 @@ import { AppHeader, type AppHeaderProps } from "./app-header.tsx";
 afterEach(cleanup);
 
 const props: AppHeaderProps = {
+  layout: "dual",
   notice: null,
   connected: true,
   canUpload: false,
@@ -35,5 +36,12 @@ describe("AppHeader", () => {
     renderWithApp(<AppHeader {...props} notice="Uploading 2 files…" />);
     expect(screen.getByRole("button", { name: "Upload" })).toHaveProperty("disabled", true);
     expect(screen.getByRole("status").textContent).toBe("Uploading 2 files…");
+  });
+
+  it("shows icon buttons with the same accessible names on a phone", () => {
+    renderWithApp(<AppHeader {...props} layout="single" activeJobs={3} />);
+    for (const name of ["Upload", "Jobs (3 active)", "Bookmarks", "Settings"]) {
+      expect(screen.getByRole("button", { name })).toBeDefined();
+    }
   });
 });

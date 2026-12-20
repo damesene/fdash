@@ -2,7 +2,13 @@
  * Which commands the action bar and the shell's menus list (brief 11.7 items 7 and 9). The app
  * shows them and runs the chosen id through the command registry; what is listed is decided here.
  */
-import { type ActionBarItem, actionBar, SORT_AND_VIEW_COMMAND_IDS } from "./action-bar.ts";
+import {
+  type ActionBarItem,
+  type ActionBarMenu,
+  actionBar,
+  SELECTION_MENU_COMMAND_IDS,
+  SORT_COMMAND_IDS,
+} from "./action-bar.ts";
 import { PATH_MENU_COMMAND_IDS, TAB_MENU_COMMAND_IDS } from "./tab-commands.ts";
 
 /**
@@ -21,7 +27,11 @@ export const MORE_MENU_COMMAND_IDS: readonly string[] = [
   "folder.create",
   "file.upload",
   "selection.all",
+  "selection.invert",
+  "selection.info",
   "selection.clear",
+  "view.toggleHidden",
+  "view.refresh",
   "navigate.parent",
   "navigate.back",
   "navigate.forward",
@@ -37,8 +47,8 @@ export const MORE_MENU_COMMAND_IDS: readonly string[] = [
   "jobs.toggle",
 ];
 
-/** A menu of commands: the tab menu, the path bar menu and the action bar's two menus. */
-export type CommandMenuKind = "tab" | "path" | "more" | "sortAndView";
+/** A menu of commands: the tab menu, the path bar menu and the action bar's menus. */
+export type CommandMenuKind = "tab" | "path" | ActionBarMenu;
 
 export interface MenuState {
   /** Whether the shown tab is in selection mode, and how many items are selected. */
@@ -71,10 +81,12 @@ export function menuCommandIds(menu: CommandMenuKind, state: MenuState): readonl
       ? TAB_MENU_COMMAND_IDS
       : menu === "path"
         ? PATH_MENU_COMMAND_IDS
-        : menu === "sortAndView"
-          ? SORT_AND_VIEW_COMMAND_IDS
-          : actionBarItems(state).flatMap((item) =>
-              item.kind === "menu" && item.menu === "more" ? item.commandIds : [],
-            );
+        : menu === "sort"
+          ? SORT_COMMAND_IDS
+          : menu === "selection"
+            ? SELECTION_MENU_COMMAND_IDS
+            : actionBarItems(state).flatMap((item) =>
+                item.kind === "menu" && item.menu === "more" ? item.commandIds : [],
+              );
   return ids.filter((id) => !(id === "bookmark.add" || id === "bookmark.remove") || state.isEnabled(id));
 }

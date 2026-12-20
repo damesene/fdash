@@ -1,9 +1,9 @@
 import type { UserSettingsDto } from "@fdash/contracts";
+import { Button, Checkbox, Dialog, DialogActions, Field, FieldGroup, Select } from "@fdash/ui-kit";
 import type { DeviceSettings } from "@fdash/web-core";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { SettingsPatch } from "../features/settings/use-settings.ts";
-import { ModalDialog } from "./modal-dialog.tsx";
 
 export interface SettingsDialogProps {
   readonly settings: UserSettingsDto;
@@ -38,7 +38,8 @@ export function SettingsDialog({
   const deviceChanged =
     device.layout !== deviceSettings.layout ||
     device.input !== deviceSettings.input ||
-    device.newTabStart !== deviceSettings.newTabStart;
+    device.newTabStart !== deviceSettings.newTabStart ||
+    device.density !== deviceSettings.density;
   const patch: SettingsPatch = {
     ...(theme === settings.theme ? {} : { theme }),
     ...(dateFormat === settings.dateFormat ? {} : { dateFormat }),
@@ -47,17 +48,16 @@ export function SettingsDialog({
   };
 
   return (
-    <ModalDialog title={t("settings.title")} onClose={onClose}>
+    <Dialog title={t("settings.title")} onClose={onClose}>
       <form
-        className="fd-dialog-form"
+        className="grid gap-3"
         onSubmit={(event) => {
           event.preventDefault();
           onSave(patch, device);
         }}
       >
-        <label>
-          {t("settings.theme")}
-          <select
+        <Field label={t("settings.theme")}>
+          <Select
             data-autofocus
             value={theme}
             onChange={(event) => setTheme(event.target.value as typeof theme)}
@@ -65,41 +65,30 @@ export function SettingsDialog({
             <option value="system">{t("settings.themeSystem")}</option>
             <option value="light">{t("settings.themeLight")}</option>
             <option value="dark">{t("settings.themeDark")}</option>
-          </select>
-        </label>
-        <label>
-          {t("settings.dateFormat")}
-          <select
+          </Select>
+        </Field>
+        <Field label={t("settings.dateFormat")}>
+          <Select
             value={dateFormat}
             onChange={(event) => setDateFormat(event.target.value as typeof dateFormat)}
           >
             <option value="locale">{t("settings.dateLocale")}</option>
             <option value="iso">{t("settings.dateIso")}</option>
-          </select>
-        </label>
-        <label>
-          {t("settings.sizeFormat")}
-          <select
+          </Select>
+        </Field>
+        <Field label={t("settings.sizeFormat")}>
+          <Select
             value={sizeFormat}
             onChange={(event) => setSizeFormat(event.target.value as typeof sizeFormat)}
           >
             <option value="binary">{t("settings.sizeBinary")}</option>
             <option value="decimal">{t("settings.sizeDecimal")}</option>
-          </select>
-        </label>
-        <label className="fd-checkbox">
-          <input
-            type="checkbox"
-            checked={showHidden}
-            onChange={(event) => setShowHidden(event.target.checked)}
-          />
-          {t("settings.showHidden")}
-        </label>
-        <fieldset className="fd-fieldset">
-          <legend>{t("settings.device")}</legend>
-          <label>
-            {t("settings.layout")}
-            <select
+          </Select>
+        </Field>
+        <Checkbox label={t("settings.showHidden")} checked={showHidden} onCheckedChange={setShowHidden} />
+        <FieldGroup label={t("settings.device")} boxed>
+          <Field label={t("settings.layout")}>
+            <Select
               value={device.layout}
               onChange={(event) =>
                 setDevice({ ...device, layout: event.target.value as DeviceSettings["layout"] })
@@ -108,11 +97,10 @@ export function SettingsDialog({
               <option value="auto">{t("settings.layoutAuto")}</option>
               <option value="single">{t("settings.layoutSingle")}</option>
               <option value="dual">{t("settings.layoutDual")}</option>
-            </select>
-          </label>
-          <label>
-            {t("settings.input")}
-            <select
+            </Select>
+          </Field>
+          <Field label={t("settings.input")}>
+            <Select
               value={device.input}
               onChange={(event) =>
                 setDevice({ ...device, input: event.target.value as DeviceSettings["input"] })
@@ -121,11 +109,21 @@ export function SettingsDialog({
               <option value="auto">{t("settings.inputAuto")}</option>
               <option value="touch">{t("settings.inputTouch")}</option>
               <option value="mouse">{t("settings.inputMouse")}</option>
-            </select>
-          </label>
-          <label>
-            {t("settings.newTabStart")}
-            <select
+            </Select>
+          </Field>
+          <Field label={t("settings.density")}>
+            <Select
+              value={device.density}
+              onChange={(event) =>
+                setDevice({ ...device, density: event.target.value as DeviceSettings["density"] })
+              }
+            >
+              <option value="compact">{t("settings.densityCompact")}</option>
+              <option value="comfortable">{t("settings.densityComfortable")}</option>
+            </Select>
+          </Field>
+          <Field label={t("settings.newTabStart")}>
+            <Select
               value={device.newTabStart}
               onChange={(event) =>
                 setDevice({ ...device, newTabStart: event.target.value as DeviceSettings["newTabStart"] })
@@ -133,18 +131,20 @@ export function SettingsDialog({
             >
               <option value="currentFolder">{t("settings.newTabCurrent")}</option>
               <option value="homeRoot">{t("settings.newTabHome")}</option>
-            </select>
-          </label>
-        </fieldset>
-        <div className="fd-dialog-actions">
-          <button type="button" onClick={onClose}>
-            {t("settings.cancel")}
-          </button>
-          <button type="submit" disabled={saving || (Object.keys(patch).length === 0 && !deviceChanged)}>
+            </Select>
+          </Field>
+        </FieldGroup>
+        <DialogActions>
+          <Button onClick={onClose}>{t("settings.cancel")}</Button>
+          <Button
+            type="submit"
+            variant="primary"
+            disabled={saving || (Object.keys(patch).length === 0 && !deviceChanged)}
+          >
             {t("settings.save")}
-          </button>
-        </div>
+          </Button>
+        </DialogActions>
       </form>
-    </ModalDialog>
+    </Dialog>
   );
 }

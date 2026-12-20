@@ -6,6 +6,7 @@ import {
   type TabSetDto,
   type VfsPathDto,
 } from "@fdash/contracts";
+import { Button, ChoiceList, Dialog, DialogActions, FieldGroup, FormError } from "@fdash/ui-kit";
 import { parentOf, sameLocation } from "@fdash/web-core";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
@@ -14,7 +15,6 @@ import { useCoreClient } from "../features/core-client-context.tsx";
 import { failureText } from "../features/errors/error-text.ts";
 import type { FolderPickerRequest } from "../features/folder-picker/use-folder-picker.ts";
 import { fetchListing, listingQueryKey } from "../features/panel/use-panel-view.ts";
-import { ModalDialog } from "./modal-dialog.tsx";
 
 export interface FolderPickerProps {
   readonly request: FolderPickerRequest;
@@ -37,25 +37,28 @@ export function FolderPicker(props: FolderPickerProps) {
   const [folder, setFolder] = useState<VfsPathDto | null>(null);
   const choosable = folder !== null && props.request.canChoose(folder);
   return (
-    <ModalDialog title={props.request.title} onClose={props.onCancel}>
-      <div className="fd-dialog-form fd-picker">
+    <Dialog title={props.request.title} onClose={props.onCancel}>
+      <div className="grid gap-3">
         {folder === null ? (
           <Start {...props} onOpen={setFolder} />
         ) : (
           <Browse folder={folder} onOpen={setFolder} />
         )}
-        <div className="fd-dialog-actions">
-          <button type="button" onClick={props.onCancel}>
-            {t("picker.cancel")}
-          </button>
+        <DialogActions>
+          <Button onClick={props.onCancel}>{t("picker.cancel")}</Button>
           {folder === null ? null : (
-            <button type="button" data-autofocus disabled={!choosable} onClick={() => props.onChoose(folder)}>
+            <Button
+              variant="primary"
+              data-autofocus
+              disabled={!choosable}
+              onClick={() => props.onChoose(folder)}
+            >
               {t("picker.choose")}
-            </button>
+            </Button>
           )}
-        </div>
+        </DialogActions>
       </div>
-    </ModalDialog>
+    </Dialog>
   );
 }
 
@@ -70,18 +73,15 @@ function FolderButtons({
 }) {
   if (folders.length === 0) return null;
   return (
-    <fieldset className="fd-picker-group">
-      <legend>{label}</legend>
-      <ul>
-        {folders.map((folder) => (
-          <li key={JSON.stringify(folder.path)}>
-            <button type="button" onClick={() => onOpen(folder.path)}>
-              {folder.name}
-            </button>
-          </li>
-        ))}
-      </ul>
-    </fieldset>
+    <FieldGroup label={label}>
+      <ChoiceList
+        choices={folders.map((folder) => ({
+          key: JSON.stringify(folder.path),
+          label: folder.name,
+          onSelect: () => onOpen(folder.path),
+        }))}
+      />
+    </FieldGroup>
   );
 }
 
@@ -137,30 +137,28 @@ function Browse({
   const parent = parentOf(folder);
   return (
     <>
-      <p className="fd-picker-path" role="status" aria-label={t("picker.folder")}>
+      <p className="m-0 font-mono wrap-anywhere" role="status" aria-label={t("picker.folder")}>
         {text}
       </p>
-      <button type="button" onClick={() => onOpen(parent?.location ?? null)}>
+      <Button className="justify-self-start" onClick={() => onOpen(parent?.location ?? null)}>
         {t("picker.up")}
-      </button>
+      </Button>
       {listing.isError ? (
-        <p role="alert" className="fd-dialog-error">
-          {failureText(t, listing.error)}
-        </p>
+        <FormError>{failureText(t, listing.error)}</FormError>
       ) : (
-        <fieldset className="fd-picker-group">
-          <legend>{t("picker.subfolders")}</legend>
-          <ul aria-busy={listing.isPending}>
-            {subfolders.map((entry) => (
-              <li key={JSON.stringify(entry.path)}>
-                <button type="button" onClick={() => onOpen(entry.path)}>
-                  {formatSegmentDisplay(entry.path.segments.at(-1) ?? entry.displayName)}
-                </button>
-              </li>
-            ))}
-          </ul>
-          {listing.isSuccess && subfolders.length === 0 ? <p>{t("picker.noSubfolders")}</p> : null}
-        </fieldset>
+        <FieldGroup label={t("picker.subfolders")}>
+          <ChoiceList
+            busy={listing.isPending}
+            choices={subfolders.map((entry) => ({
+              key: JSON.stringify(entry.path),
+              label: formatSegmentDisplay(entry.path.segments.at(-1) ?? entry.displayName),
+              onSelect: () => onOpen(entry.path),
+            }))}
+          />
+          {listing.isSuccess && subfolders.length === 0 ? (
+            <p className="m-0">{t("picker.noSubfolders")}</p>
+          ) : null}
+        </FieldGroup>
       )}
     </>
   );

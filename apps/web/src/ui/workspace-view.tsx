@@ -53,7 +53,6 @@ export function WorkspaceView(props: WorkspaceViewProps) {
   const { shape, store, workspace, views, signals, quick } = props;
   const [pagerView, setPagerView] = useState<PagerView>(INITIAL_PAGER_VIEW);
   const viewportWidth = () => shape.width;
-  const coarse = shape.input === "coarse";
 
   // The "Bookmarks" page gives way when another tab is shown (keys, the strip).
   const shownId = shownTabId(workspace);
@@ -64,7 +63,7 @@ export function WorkspaceView(props: WorkspaceViewProps) {
   if (shape.layout === undefined) return null;
   if (shape.layout === "dual") {
     return (
-      <main className="fd-panels">
+      <main className="grid min-h-0 min-w-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         {([0, 1] as const).map((panel) => (
           <Panel
             key={panel}
@@ -80,7 +79,6 @@ export function WorkspaceView(props: WorkspaceViewProps) {
             editToken={signals.editTokens[panel]}
             onLongPress={props.onLongPress}
             dropTabId={null}
-            coarse={coarse}
             viewportWidth={viewportWidth}
             {...props.listEvents(panel)}
             {...props.handlers(panel)}
@@ -93,7 +91,7 @@ export function WorkspaceView(props: WorkspaceViewProps) {
   const active = workspace.activePanel;
   const handlers = props.handlers(active);
   return (
-    <main className="fd-panels fd-panels-single">
+    <main className="min-h-0 min-w-0 flex-1">
       <SingleLayout
         workspace={workspace}
         pagerView={pagerView}
@@ -127,7 +125,9 @@ export function WorkspaceView(props: WorkspaceViewProps) {
           setPagerView(outcome.view);
         }}
         onTabMenu={handlers.onTabMenu}
-        onPathMenu={() => props.onMenu({ kind: "path" })}
+        onPathMenu={(anchor) =>
+          props.onMenu(anchor === undefined ? { kind: "path" } : { kind: "path", anchor })
+        }
         onLongPress={props.onLongPress}
         onRefresh={() => props.run("view.refresh")}
         canSwipe={() => canSwipeTabs({ selectionMode: inSelectionMode(activeTab(store.getState())) })}
@@ -140,7 +140,6 @@ export function WorkspaceView(props: WorkspaceViewProps) {
           props.run("tabSet.open", { targetTabSetId: tabSetId });
         }}
         dragging={props.dragging}
-        coarse={coarse}
         viewportWidth={viewportWidth}
       />
     </main>

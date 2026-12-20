@@ -1,14 +1,16 @@
 import { formatPathText, type RootDto, type UserSettingsDto } from "@fdash/contracts";
 import {
-  type ClickPointer,
+  Button,
   FileList,
   type FileListColumn,
   type FileListRow,
   type FileListVariant,
   PathBar,
+  type RowClick,
   StatusMessage,
 } from "@fdash/ui-kit";
 import {
+  entryIcon,
   extensionOf,
   indexOfName,
   nameKey,
@@ -24,6 +26,9 @@ import { crumbsOf } from "../features/panel/crumbs.ts";
 import { createFormatters, type Formatters } from "../features/panel/format.ts";
 import type { PanelView } from "../features/panel/use-panel-view.ts";
 
+/** How a drop target looks while dragged items are over it. */
+export const DROP_OVER = "outline-2 -outline-offset-2 outline-cursor-active outline-dashed";
+
 export type Formats = Pick<UserSettingsDto, "dateFormat" | "sizeFormat">;
 
 function useFormatters(formats: Formats): Formatters {
@@ -33,10 +38,7 @@ function useFormatters(formats: Formats): Formatters {
 
 /** Events of a tab's file list (the same in both layouts). */
 export interface ListEvents {
-  readonly onRowClick: (
-    index: number,
-    modifiers: { readonly toggle: boolean; readonly range: boolean; readonly pointer: ClickPointer },
-  ) => void;
+  readonly onRowClick: (index: number, click: RowClick) => void;
   readonly onRowOpen: (index: number) => void;
   /** A pointer went down in the list: on a row, or on none (`null`). */
   readonly onRowPress?: (index: number | null) => void;
@@ -54,8 +56,6 @@ export interface TabListProps extends ListEvents {
   readonly active: boolean;
   readonly focusToken: number;
   readonly variant: FileListVariant;
-  /** The pointer is coarse: rows are touch targets (brief 11.7 item 11). */
-  readonly coarse: boolean;
   /** Receives the list's scrolling element. */
   readonly viewportRef?: Ref<HTMLDivElement>;
 }
@@ -81,16 +81,14 @@ export function TabList(props: TabListProps) {
 
   if (view.status === "error") {
     return (
-      <div className="fd-panel-error">
+      <div className="grid content-start justify-items-start gap-3 p-4">
         <StatusMessage
           tone="error"
           title={t("panel.cannotList")}
           detail={view.error === undefined ? "" : errorText(t, view.error.error)}
         />
         {view.error?.error.kind === "api" && view.error.error.code === "NOT_A_DIRECTORY" ? (
-          <button type="button" onClick={props.onDownloadCurrent}>
-            {t("panel.download")}
-          </button>
+          <Button onClick={props.onDownloadCurrent}>{t("panel.download")}</Button>
         ) : null}
       </div>
     );
@@ -110,7 +108,6 @@ export function TabList(props: TabListProps) {
       sort={tab.sort}
       focusToken={props.focusToken}
       variant={props.variant}
-      coarse={props.coarse}
       onRowClick={props.onRowClick}
       onRowOpen={props.onRowOpen}
       onSortClick={props.onSort}
@@ -130,6 +127,8 @@ export interface TabPathBarProps {
   readonly onNavigate: (location: TabLocation) => void;
   readonly onSubmitPath: (text: string) => void;
   readonly onPathDone: () => void;
+  /** The phone's path bar: a home icon for the roots crumb and the path menu (⋮). */
+  readonly onPathMenu?: (anchor: HTMLElement) => void;
 }
 
 /** The path bar of a tab: breadcrumbs and the typed path. */
@@ -151,6 +150,9 @@ export function TabPathBar(props: TabPathBarProps) {
       onSubmit={props.onSubmitPath}
       editToken={props.editToken}
       onDone={props.onPathDone}
+      {...(props.onPathMenu === undefined
+        ? {}
+        : { homeIcon: true, menu: { label: t("pathBar.menu"), onOpen: props.onPathMenu } })}
     />
   );
 }
@@ -170,7 +172,11 @@ export function StatusLine({ tab, view, label, quickSearch, message, ...props }:
   const formats = useFormatters(props.formats);
   const summary = selectionSummary(view.rows, tab.selection);
   return (
-    <p className="fd-status-line" role="status" aria-label={label}>
+    <p
+      className="m-0 truncate border-t border-border px-2 py-[0.2rem] text-muted coarse:py-0.5 coarse:text-meta"
+      role="status"
+      aria-label={label}
+    >
       {view.status === "loading"
         ? t("panel.loading")
         : quickSearch !== null
@@ -209,6 +215,8 @@ function toFileListRow(row: Row, formats: Formatters, readOnly: string): FileLis
     size: row.kind === "file" && row.size !== undefined ? formats.size(row.size) : "",
     modified: row.kind === "root" ? "" : formats.date(row.mtimeMs),
     kind: row.kind,
+    icon: entryIcon(row),
+    ...(row.childCount === undefined ? {} : { count: formats.count(row.childCount) }),
     selected: false,
     hidden: row.isHidden,
     ...(row.readOnly ? { description: readOnly } : {}),

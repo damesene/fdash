@@ -2,11 +2,9 @@ import { expect, type Locator, type Page } from "@playwright/test";
 
 /** The personal settings dialog. */
 export class SettingsDialog {
-  readonly #page: Page;
   readonly dialog: Locator;
 
   constructor(page: Page) {
-    this.#page = page;
     this.dialog = page.getByRole("dialog", { name: "Settings" });
   }
 
@@ -19,6 +17,11 @@ export class SettingsDialog {
     await this.dialog.getByLabel("Tabs opened by swiping start in").selectOption({ label: start });
   }
 
+  /** How much room the touch UI takes on this device. */
+  async chooseDensity(density: "Compact" | "Comfortable"): Promise<void> {
+    await this.dialog.getByLabel("Touch sizes").selectOption({ label: density });
+  }
+
   async setShowHidden(show: boolean): Promise<void> {
     await this.dialog.getByRole("checkbox", { name: "Show hidden files" }).setChecked(show);
   }
@@ -26,7 +29,12 @@ export class SettingsDialog {
   /** Whether keyboard focus is inside the dialog. */
   async expectFocusInside(): Promise<void> {
     await expect
-      .poll(() => this.#page.evaluate('document.activeElement?.closest("dialog")?.open === true'))
+      .poll(() =>
+        this.dialog.evaluate(
+          (element: { contains(node: unknown): boolean; ownerDocument: { activeElement: unknown } }) =>
+            element.contains(element.ownerDocument.activeElement),
+        ),
+      )
       .toBe(true);
   }
 

@@ -161,36 +161,36 @@ export default tseslint.config(
       ],
     },
   },
-  // TODO(m4-plan item 10, last step "enable the primitives lint rule"): the app builds its UI from
-  // ui-kit primitives only (AGENTS.md "Styling"), so a change is made once. Enable this block when
-  // every raw control in apps/web/src is migrated (it would fail today). It must stay before the
-  // `**/*.test.tsx` block (a later `no-restricted-syntax` replaces an earlier one).
-  // {
-  //   files: ["apps/web/src/**/*.tsx"],
-  //   ignores: ["**/*.test.tsx"],
-  //   rules: {
-  //     "no-restricted-syntax": [
-  //       "error",
-  //       ...literalTestIds,
-  //       {
-  //         selector: "JSXOpeningElement[name.name='button']",
-  //         message: "Use Button, IconButton, ToolbarButton or Menu from @fdash/ui-kit.",
-  //       },
-  //       {
-  //         selector: "JSXOpeningElement[name.name='dialog']",
-  //         message: "Use Dialog or Sheet from @fdash/ui-kit.",
-  //       },
-  //       {
-  //         selector: "JSXOpeningElement[name.name='input'] > JSXAttribute[name.name='type'][value.value='button']",
-  //         message: "Use Button from @fdash/ui-kit.",
-  //       },
-  //       {
-  //         selector: "JSXAttribute[name.name='role'][value.value='menu']",
-  //         message: "Use Menu from @fdash/ui-kit.",
-  //       },
-  //     ],
-  //   },
-  // },
+  // The app builds its UI from ui-kit primitives only (AGENTS.md "Styling"), so a change is made
+  // once. It must stay before the `**/*.test.tsx` block (a later `no-restricted-syntax` replaces
+  // an earlier one).
+  {
+    files: ["apps/web/src/**/*.tsx"],
+    ignores: ["**/*.test.tsx"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...literalTestIds,
+        {
+          selector: "JSXOpeningElement[name.name='button']",
+          message: "Use Button, IconButton, ToolbarButton or Menu from @fdash/ui-kit.",
+        },
+        {
+          selector: "JSXOpeningElement[name.name='dialog']",
+          message: "Use Dialog or Sheet from @fdash/ui-kit.",
+        },
+        {
+          selector:
+            "JSXOpeningElement[name.name='input'] > JSXAttribute[name.name='type'][value.value='button']",
+          message: "Use Button from @fdash/ui-kit.",
+        },
+        {
+          selector: "JSXAttribute[name.name='role'][value.value='menu']",
+          message: "Use Menu from @fdash/ui-kit.",
+        },
+      ],
+    },
+  },
   {
     // Component tests query by role, accessible name or documented data-testid only: no text queries
     // (also when destructured from render()), no DOM queries and no walking the DOM tree.

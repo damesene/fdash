@@ -85,14 +85,17 @@ export function Pager(props: PagerProps) {
   }, [element]);
 
   return (
-    <div ref={setElement} className="fd-pager">
+    <div
+      ref={setElement}
+      className="flex min-h-0 touch-pan-y snap-x snap-mandatory overflow-x-auto overflow-y-hidden overscroll-x-contain [scrollbar-width:none]"
+    >
       {Array.from({ length: props.count }, (_, index) => {
         const near = Math.abs(index - props.current) <= 1;
         const inView = index === props.current;
         return (
           <div
             key={props.keyOf(index)}
-            className="fd-page"
+            className="grid min-h-0 w-full min-w-0 flex-[0_0_100%] snap-start snap-always"
             aria-hidden={inView ? undefined : true}
             inert={!inView}
           >

@@ -1,4 +1,8 @@
 import { type MouseEvent, useRef } from "react";
+import { Button } from "./button.tsx";
+import { cn } from "./cn.ts";
+import { IconButton } from "./icon-button.tsx";
+import { Icon } from "./icons.tsx";
 
 export interface TabStripTab {
   readonly id: string;
@@ -40,52 +44,73 @@ export function TabStrip(props: TabStripProps) {
   const pressedTab = useRef<string | null>(null);
   return (
     <div
-      className="fd-tab-strip"
+      className={cn(
+        "flex min-w-0 items-center overflow-x-auto overflow-y-hidden border-b border-border [scrollbar-width:none]",
+        "coarse:h-strip coarse:gap-(--fd-control-gap) coarse:px-1",
+      )}
       onPointerDown={() => {
         props.onTabPress?.(pressedTab.current);
         pressedTab.current = null;
       }}
     >
-      <div role="tablist" aria-label={props.label}>
-        {props.tabs.map((tab) => [
-          tab.separatorBefore === true ? (
-            <span key={`${tab.id}-separator`} className="fd-tab-separator" aria-hidden="true" />
-          ) : null,
-          <button
-            key={tab.id}
-            ref={props.tabRef === undefined ? undefined : (element) => props.tabRef?.(tab.id, element)}
-            type="button"
-            role="tab"
-            tabIndex={-1}
-            aria-selected={tab.id === props.activeTabId}
-            className={`fd-tab${props.dropTabId === tab.id ? " fd-tab-drop" : ""}`}
-            aria-label={tab.locked ? `${tab.title}, ${props.lockedLabel}` : tab.title}
-            onClick={() => props.onActivate(tab.id)}
-            onPointerDown={() => {
-              pressedTab.current = tab.id;
-            }}
-            onContextMenu={(event: MouseEvent) => {
-              if (props.onTabMenu === undefined) return;
-              event.preventDefault();
-              props.onTabMenu(tab.id);
-            }}
-          >
-            <span className="fd-label">
-              {tab.locked ? <span aria-hidden="true">🔒 </span> : null}
-              {tab.title}
-            </span>
-          </button>,
-        ])}
-      </div>
-      <button
-        type="button"
-        tabIndex={-1}
-        className="fd-tab-new"
-        aria-label={props.newTabLabel}
-        onClick={props.onNewTab}
+      <div
+        role="tablist"
+        aria-label={props.label}
+        className="flex shrink-0 items-center coarse:gap-(--fd-control-gap)"
       >
-        +
-      </button>
+        {props.tabs.map((tab) => {
+          const selected = tab.id === props.activeTabId;
+          return [
+            tab.separatorBefore === true ? (
+              <span
+                key={`${tab.id}-separator`}
+                className="mx-1 h-5 w-0.75 shrink-0 bg-border"
+                aria-hidden="true"
+              />
+            ) : null,
+            <Button
+              key={tab.id}
+              {...(props.tabRef === undefined
+                ? {}
+                : { ref: (element: HTMLButtonElement | null) => props.tabRef?.(tab.id, element) })}
+              variant="ghost"
+              role="tab"
+              tabIndex={-1}
+              aria-selected={selected}
+              aria-label={tab.locked ? `${tab.title}, ${props.lockedLabel}` : tab.title}
+              onClick={() => props.onActivate(tab.id)}
+              onPointerDown={() => {
+                pressedTab.current = tab.id;
+              }}
+              onContextMenu={(event: MouseEvent) => {
+                if (props.onTabMenu === undefined) return;
+                event.preventDefault();
+                props.onTabMenu(tab.id);
+              }}
+              className={cn(
+                "max-w-56 min-w-0 rounded-none border-0 border-r border-border px-3 py-[0.3rem] [-webkit-touch-callout:none]",
+                "fine:h-auto coarse:max-w-44 coarse:border-r-0 coarse:border-b-2 coarse:border-transparent coarse:px-2",
+                selected && "font-semibold fine:bg-hover coarse:border-accent coarse:text-accent",
+                props.dropTabId === tab.id && "outline-2 outline-cursor-active outline-dashed",
+              )}
+            >
+              <span className="block min-w-0 truncate">
+                {tab.locked ? <span aria-hidden="true">🔒 </span> : null}
+                {tab.title}
+              </span>
+            </Button>,
+          ];
+        })}
+      </div>
+      <IconButton
+        label={props.newTabLabel}
+        variant="ghost"
+        tabIndex={-1}
+        onClick={props.onNewTab}
+        className="shrink-0 fine:h-auto fine:rounded-none fine:border-0 fine:px-3 fine:py-[0.3rem] [-webkit-touch-callout:none]"
+      >
+        <Icon name="add" />
+      </IconButton>
     </div>
   );
 }

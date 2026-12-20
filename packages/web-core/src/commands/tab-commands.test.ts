@@ -40,6 +40,7 @@ function setup(options: { bookmarks?: readonly BookmarkDto[]; location?: VfsPath
     openFile: () => undefined,
     refresh: () => undefined,
     editPath: () => undefined,
+    showInfo: () => undefined,
     bookmarks: options.bookmarks ?? [],
     tabSets: [set],
     setHome: (path) => void calls.push(`home ${name(path)}`),

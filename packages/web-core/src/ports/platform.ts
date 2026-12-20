@@ -8,8 +8,6 @@ import type { SharedFilesSource } from "./shared-files.ts";
 export interface Platform {
   /** Starts a download of `url` (the server sends `Content-Disposition: attachment`). */
   download(url: string): void;
-  /** Applies the colour theme of the user's settings ("system" follows the environment). */
-  applyTheme(theme: "system" | "light" | "dark"): void;
   /**
    * Delivers every key press of the page to `listener` (the app keymap); returns a function that
    * stops it. Kept abstract here: the listener receives the environment's key event.

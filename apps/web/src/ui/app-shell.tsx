@@ -1,5 +1,5 @@
 import type { UserSettingsDto } from "@fdash/contracts";
-import { Banner } from "@fdash/ui-kit";
+import { Banner, UiRoot } from "@fdash/ui-kit";
 import {
   activeTab,
   buildKeymap,
@@ -13,8 +13,11 @@ import {
   type QuestionState,
   questionToAsk,
   type Row,
+  type SelectionInfo,
+  selectionInfo,
+  selectionSummary,
 } from "@fdash/web-core";
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useClipboard } from "../features/clipboard/use-clipboard.ts";
 import { DragLayer } from "../features/drag/drag-layer.tsx";
@@ -89,6 +92,7 @@ export function AppShell({ store, platform, deviceSettings, reloadSuggested, onR
   const [menu, setMenu] = useState<ShellMenu | null>(null);
   const [dragging, setDragging] = useState(false);
   const [questions, setQuestions] = useState<QuestionState>(INITIAL_QUESTION_STATE);
+  const [info, setInfo] = useState<SelectionInfo | null>(null);
   const jobsDrawerId = useId();
   const connected = useCoreEvents();
   const { jobs, loaded: jobsLoaded } = useJobs();
@@ -115,6 +119,7 @@ export function AppShell({ store, platform, deviceSettings, reloadSuggested, onR
     dialogs.settingsOpen ||
     questionToAsk(jobs, questions) !== undefined ||
     menu !== null ||
+    info !== null ||
     picker.request !== null ||
     clipboard.choice !== null ||
     dialogs.savingTabSet !== null;
@@ -143,6 +148,10 @@ export function AppShell({ store, platform, deviceSettings, reloadSuggested, onR
     saveSettingsPatch: notices.saveSettingsPatch,
     saveTabSet: dialogs.askTabSetName,
     editPath: signals.editPath,
+    showInfo: () => {
+      const state = store.getState();
+      setInfo(selectionInfo(activeTab(state), rowsRef.current[state.activePanel]));
+    },
     beforeRun: () => {
       quickSearch.end();
       signals.clearMessages();
@@ -150,7 +159,6 @@ export function AppShell({ store, platform, deviceSettings, reloadSuggested, onR
   });
   const { registry, run } = shell;
 
-  useEffect(() => platform.applyTheme(settings.theme), [platform, settings.theme]);
   useSharedFilesPicker({ platform, upload: files.upload, picker, isWritable: shell.isWritable });
   useKeyboard({ platform, keymap, run, onType: quickSearch.type });
   useSelectionBack(platform, shape.layout, workspace, run);
@@ -171,10 +179,22 @@ export function AppShell({ store, platform, deviceSettings, reloadSuggested, onR
     openTabMenu: () => setMenu({ kind: "tab" }),
   });
   const commandContext = shell.context();
+  const shownTab = activeTab(workspace);
+  const shownSelection =
+    shownTab.selection.length === 0
+      ? null
+      : selectionSummary(views[workspace.activePanel].rows, shownTab.selection);
 
   return (
-    <div className="fd-shell" ref={shape.measure} data-layout={shape.layout} data-input={shape.input}>
+    <UiRoot
+      ref={shape.measure}
+      input={shape.input}
+      theme={settings.theme}
+      density={shape.deviceSettings.density}
+      className="flex flex-col overscroll-none *:shrink-0"
+    >
       <AppHeader
+        layout={layout}
         notice={headerNotice(t, notices.notice, settingsQuery.isError ? settingsQuery.error : null, keymap)}
         connected={connected}
         canUpload={registry.isEnabled("file.upload", commandContext)}
@@ -251,6 +271,8 @@ export function AppShell({ store, platform, deviceSettings, reloadSuggested, onR
         registry={registry}
         context={commandContext}
         hasDraft={drafts.length > 0}
+        selection={shownSelection}
+        formats={formatters}
         run={run}
         onMenu={setMenu}
       />
@@ -280,7 +302,10 @@ export function AppShell({ store, platform, deviceSettings, reloadSuggested, onR
         saving={save.isPending}
         onSettingsClose={dialogs.closeSettings}
         onSettingsSave={dialogs.saveSettings}
+        info={info}
+        formats={formatters}
+        onInfoClose={() => setInfo(null)}
       />
-    </div>
+    </UiRoot>
   );
 }

@@ -51,3 +51,8 @@ export function Dialog({ title, onClose, children, role = "dialog", className }:
     </RadixDialog.Root>
   );
 }
+
+/** The buttons at the end of a dialog: right-aligned, wrapping on a narrow screen. */
+export function DialogActions({ children }: { readonly children: ReactNode }) {
+  return <div className="flex flex-wrap justify-end gap-2 coarse:gap-(--fd-control-gap)">{children}</div>;
+}
