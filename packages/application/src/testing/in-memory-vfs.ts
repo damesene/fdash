@@ -5,7 +5,6 @@ import {
   type Entry,
   type EntryName,
   err,
-  isHiddenName,
   ok,
   type Result,
   type RootCapabilities,
@@ -23,33 +22,16 @@ import {
   type VfsProvider,
   type WriteOptions,
 } from "../ports/vfs-provider.ts";
+import {
+  chunks,
+  concatBytes,
+  type DirNode,
+  entryOf,
+  type FileNode,
+  type Node,
+  usedBytes,
+} from "./in-memory-vfs-nodes.ts";
 import { decodeUtf8, encodeUtf8 } from "./utf8.ts";
-
-interface FileNode {
-  readonly kind: "file";
-  name: EntryName;
-  content: Uint8Array;
-  mtimeMs: number;
-  mode?: number;
-}
-
-interface SymlinkNode {
-  readonly kind: "symlink";
-  name: EntryName;
-  mtimeMs: number;
-  readonly target: VfsPath;
-}
-
-interface DirNode {
-  readonly kind: "directory";
-  name: EntryName;
-  mtimeMs: number;
-  readonly children: Map<string, Node>;
-}
-
-type Node = FileNode | DirNode | SymlinkNode;
-
-const CHUNK = 64 * 1024;
 
 export interface InMemoryVfsOptions {
   /** A configured root id, or the root directory of a mount. */
@@ -160,15 +142,13 @@ export class InMemoryVfs implements VfsProvider {
     if (!node.ok) {
       return node;
     }
-    const entries = [...node.value.children.values()].map((child) =>
-      this.#entry(dir.child(child.name), child),
-    );
+    const entries = [...node.value.children.values()].map((child) => entryOf(dir.child(child.name), child));
     return ok({ entries, complete: true });
   }
 
   async stat(path: VfsPath): Promise<Result<Entry, DomainError>> {
     const node = this.#resolve(path);
-    return node.ok ? ok(this.#entry(path, node.value)) : node;
+    return node.ok ? ok(entryOf(path, node.value)) : node;
   }
 
   async read(path: VfsPath, range?: ByteRange): Promise<Result<ByteSource, DomainError>> {
@@ -187,7 +167,7 @@ export class InMemoryVfs implements VfsProvider {
   }
 
   async freeSpace(): Promise<Result<number | undefined, DomainError>> {
-    return ok(this.#capacity === undefined ? undefined : this.#capacity - this.#used(this.#root));
+    return ok(this.#capacity === undefined ? undefined : this.#capacity - usedBytes(this.#root));
   }
 
   async mkdir(path: VfsPath, options?: Confinement): Promise<Result<void, DomainError>> {
@@ -236,16 +216,11 @@ export class InMemoryVfs implements VfsProvider {
     }
     if (this.#capacity !== undefined) {
       const freed = existing?.kind === "file" ? existing.content.byteLength : 0;
-      if (this.#used(this.#root) - freed + size > this.#capacity) {
+      if (usedBytes(this.#root) - freed + size > this.#capacity) {
         return err(domainError("NO_SPACE", "Not enough space", { path: path.toString() }));
       }
     }
-    const content = new Uint8Array(size);
-    let offset = 0;
-    for (const part of parts) {
-      content.set(part, offset);
-      offset += part.byteLength;
-    }
+    const content = concatBytes(parts, size);
     const file: FileNode = { kind: "file", name, content, mtimeMs: options.mtimeMs ?? this.#clock.now() };
     if (options.mode !== undefined && this.#capabilities.supportsPosixPermissions) {
       file.mode = options.mode;
@@ -456,43 +431,5 @@ export class InMemoryVfs implements VfsProvider {
     }
     const parent = this.#resolveDir(parentPath);
     return parent.ok ? ok({ parent: parent.value, name }) : parent;
-  }
-
-  #entry(path: VfsPath, node: Node): Entry {
-    const name = path.name ?? ("" as EntryName);
-    const base = { path, name, mtimeMs: node.mtimeMs, isHidden: path.isRoot ? false : isHiddenName(name) };
-    switch (node.kind) {
-      case "file":
-        return {
-          ...base,
-          kind: "file",
-          size: node.content.byteLength,
-          ...(node.mode === undefined ? {} : { mode: node.mode }),
-        };
-      case "directory":
-        return { ...base, kind: "directory", childCount: node.children.size };
-      case "symlink":
-        return { ...base, kind: "symlink", symlink: { target: node.target } };
-    }
-  }
-
-  #used(node: Node): number {
-    if (node.kind === "file") {
-      return node.content.byteLength;
-    }
-    if (node.kind === "symlink") {
-      return 0;
-    }
-    let total = 0;
-    for (const child of node.children.values()) {
-      total += this.#used(child);
-    }
-    return total;
-  }
-}
-
-async function* chunks(bytes: Uint8Array): AsyncGenerator<Uint8Array> {
-  for (let offset = 0; offset < bytes.byteLength; offset += CHUNK) {
-    yield bytes.slice(offset, offset + CHUNK);
   }
 }
