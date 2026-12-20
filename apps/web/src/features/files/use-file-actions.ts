@@ -206,6 +206,8 @@ export function useFileActions(platform: Platform, events: FileActionEvents, oth
     (prepare: () => Promise<ClientResult<PreparedUpload>>): boolean => {
       if (uploadRunning.current || questionRef.current !== null) return false;
       uploadRunning.current = true;
+      // Busy for the Upload command too while the drop is read (no file counted yet).
+      setUploading(0);
       void (async () => {
         const prepared = await prepare().catch(
           (error: unknown): ClientResult<PreparedUpload> => ({
@@ -214,6 +216,7 @@ export function useFileActions(platform: Platform, events: FileActionEvents, oth
           }),
         );
         uploadRunning.current = false;
+        setUploading(null);
         if (!prepared.ok) return events.onFailed(prepared.error);
         await runUploads(prepared.value.groups, "fail", prepared.value.unreadable);
       })();

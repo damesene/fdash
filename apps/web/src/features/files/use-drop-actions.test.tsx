@@ -42,7 +42,7 @@ function render(client: Partial<CoreClient>) {
   const platform = { vibrate: () => undefined } as unknown as Platform;
   const { result } = renderHookWithApp(() => {
     const files = useFileActions(platform, log);
-    return useDropActions(platform, log, clearSelection, files);
+    return { ...useDropActions(platform, log, clearSelection, files), uploading: files.uploading };
   }, client);
   return { result, log, clearSelection };
 }
@@ -88,6 +88,8 @@ describe("useDropActions: uploadDropped", () => {
     const { result, log } = render(client);
     const first = deferred<DroppedItems>();
     act(() => result.current.uploadDropped(dst, first.promise));
+    // The Upload command counts it as running before a file is known.
+    expect(result.current.uploading).toBe(0);
     act(() => result.current.uploadDropped(dst, Promise.resolve(dropped("second.txt"))));
     expect(log.log).toEqual(["upload busy"]);
     await act(async () => first.resolve(dropped("first.txt")));
