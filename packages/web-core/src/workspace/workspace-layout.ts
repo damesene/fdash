@@ -98,18 +98,31 @@ export function encodeWorkspaceLayout(
   };
 }
 
-/** Steps from each older version to the next; empty while there is only version 1. */
-const MIGRATIONS: Readonly<Record<number, (stored: Record<string, unknown>) => Record<string, unknown>>> = {};
+/** A step from one stored version to a later one. */
+type WorkspaceLayoutMigrations = Readonly<
+  Record<number, (stored: Record<string, unknown>) => Record<string, unknown>>
+>;
 
-/** Brings a stored value to the current version; `undefined` when it is not one this code reads. */
-export function migrateWorkspaceLayout(stored: unknown): Record<string, unknown> | undefined {
+/** Steps from each older version to the next; empty while there is only version 1. */
+const MIGRATIONS: WorkspaceLayoutMigrations = {};
+
+/**
+ * Brings a stored value to the current version; `undefined` when it is not one this code reads.
+ * Every step must raise `schemaVersion`: a step that does not (a bug) ends the walk with
+ * `undefined` instead of looping forever.
+ */
+export function migrateWorkspaceLayout(
+  stored: unknown,
+  migrations: WorkspaceLayoutMigrations = MIGRATIONS,
+): Record<string, unknown> | undefined {
   if (!isRecord(stored)) return undefined;
   let current = stored;
   while (current.schemaVersion !== WORKSPACE_LAYOUT_SCHEMA_VERSION) {
     const version = current.schemaVersion;
-    const step = typeof version === "number" ? MIGRATIONS[version] : undefined;
-    if (step === undefined) return undefined;
+    const step = typeof version === "number" ? migrations[version] : undefined;
+    if (step === undefined || typeof version !== "number") return undefined;
     current = step(current);
+    if (typeof current.schemaVersion !== "number" || current.schemaVersion <= version) return undefined;
   }
   return current;
 }

@@ -96,6 +96,20 @@ describe("the stored workspace", () => {
     expect(SaveTabSetRequestSchema.safeParse({ name: "All", ...tabSetOf(state) }).success).toBe(true);
   });
 
+  it("walks migration steps up to the current version and stops on a step that makes no progress (M4-20)", () => {
+    const current = encodeWorkspaceLayout(sample(), defaults);
+    const steps = {
+      [WORKSPACE_LAYOUT_SCHEMA_VERSION - 1]: (stored: Record<string, unknown>) => ({
+        ...stored,
+        schemaVersion: WORKSPACE_LAYOUT_SCHEMA_VERSION,
+      }),
+    };
+    const older = { ...current, schemaVersion: WORKSPACE_LAYOUT_SCHEMA_VERSION - 1 };
+    expect(migrateWorkspaceLayout(older, steps)).toEqual(current);
+    const stuck = { [WORKSPACE_LAYOUT_SCHEMA_VERSION - 1]: (stored: Record<string, unknown>) => stored };
+    expect(migrateWorkspaceLayout(older, stuck)).toBeUndefined();
+  });
+
   it("is versioned: the current version reads, unknown and newer versions do not", () => {
     const stored = encodeWorkspaceLayout(sample(), defaults);
     expect(stored.schemaVersion).toBe(WORKSPACE_LAYOUT_SCHEMA_VERSION);
