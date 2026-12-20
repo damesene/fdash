@@ -100,4 +100,25 @@ describe("live job state", () => {
     );
     stop();
   });
+
+  it("reloads bookmarks only when newer and tab sets on every change (M4)", () => {
+    const { queryClient, stale } = setup();
+    queryClient.setQueryData(["bookmarks"], { revision: 4, bookmarks: [] });
+    queryClient.setQueryData(["tabSets"], []);
+    applySignal(queryClient, {
+      type: "event",
+      message: { seq: 1, type: "bookmarks.changed", version: 1, payload: { revision: 4 } },
+    });
+    expect(stale(["bookmarks"])).toBe(false);
+    applySignal(queryClient, {
+      type: "event",
+      message: { seq: 2, type: "bookmarks.changed", version: 1, payload: { revision: 5 } },
+    });
+    expect(stale(["bookmarks"])).toBe(true);
+    applySignal(queryClient, {
+      type: "event",
+      message: { seq: 3, type: "tabSets.changed", version: 1, payload: { id: "s1", revision: 2 } },
+    });
+    expect(stale(["tabSets"])).toBe(true);
+  });
 });

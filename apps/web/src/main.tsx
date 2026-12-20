@@ -5,6 +5,7 @@ import { createI18n } from "./i18n/i18n.ts";
 import { browserPlatform } from "./infrastructure/browser-platform.ts";
 import { reloadOnMissingChunks } from "./infrastructure/chunk-reload.ts";
 import { HttpCoreClient } from "./infrastructure/http-core-client.ts";
+import { localDeviceSettings } from "./infrastructure/local-device-settings.ts";
 import { registerServiceWorker } from "./infrastructure/service-worker-registration.ts";
 import { sessionStore } from "./infrastructure/session-storage.ts";
 import { watchServerVersions } from "./infrastructure/version-watcher.ts";
@@ -50,6 +51,7 @@ function Root() {
     <App
       client={client}
       platform={browserPlatform}
+      deviceSettings={deviceSettings}
       i18n={i18n}
       reloadSuggested={suggested}
       onReload={reload}
@@ -58,6 +60,7 @@ function Root() {
 }
 
 const i18n = createI18n();
+const deviceSettings = localDeviceSettings();
 createRoot(container).render(
   <StrictMode>
     <Root />

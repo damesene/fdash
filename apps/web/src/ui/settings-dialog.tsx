@@ -1,4 +1,5 @@
 import type { UserSettingsDto } from "@fdash/contracts";
+import type { DeviceSettings } from "@fdash/web-core";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { SettingsPatch } from "../features/settings/use-settings.ts";
@@ -6,13 +7,25 @@ import { ModalDialog } from "./modal-dialog.tsx";
 
 export interface SettingsDialogProps {
   readonly settings: UserSettingsDto;
+  /** Settings of this device only (layout, input, where swiped tabs start; brief 11.3). */
+  readonly deviceSettings: DeviceSettings;
   readonly saving: boolean;
-  readonly onSave: (patch: SettingsPatch) => void;
+  /** Saves the personal settings changed (`patch`, maybe empty) and this device's settings. */
+  readonly onSave: (patch: SettingsPatch, device: DeviceSettings) => void;
   readonly onClose: () => void;
 }
 
-/** Personal settings stored on the server (brief 13): sent as a patch of the fields changed. */
-export function SettingsDialog({ settings: live, saving, onSave, onClose }: SettingsDialogProps) {
+/**
+ * Personal settings stored on the server (brief 13), sent as a patch of the fields changed, and
+ * this device's layout and input settings, stored in the browser.
+ */
+export function SettingsDialog({
+  settings: live,
+  deviceSettings,
+  saving,
+  onSave,
+  onClose,
+}: SettingsDialogProps) {
   const { t } = useTranslation();
   // The patch holds what the user changed since opening the dialog, compared with what it showed
   // then: settings changed elsewhere meanwhile (they arrive live) must not be sent back as changes.
@@ -21,6 +34,11 @@ export function SettingsDialog({ settings: live, saving, onSave, onClose }: Sett
   const [dateFormat, setDateFormat] = useState(settings.dateFormat);
   const [sizeFormat, setSizeFormat] = useState(settings.sizeFormat);
   const [showHidden, setShowHidden] = useState(settings.showHidden);
+  const [device, setDevice] = useState(deviceSettings);
+  const deviceChanged =
+    device.layout !== deviceSettings.layout ||
+    device.input !== deviceSettings.input ||
+    device.newTabStart !== deviceSettings.newTabStart;
   const patch: SettingsPatch = {
     ...(theme === settings.theme ? {} : { theme }),
     ...(dateFormat === settings.dateFormat ? {} : { dateFormat }),
@@ -34,7 +52,7 @@ export function SettingsDialog({ settings: live, saving, onSave, onClose }: Sett
         className="fd-dialog-form"
         onSubmit={(event) => {
           event.preventDefault();
-          onSave(patch);
+          onSave(patch, device);
         }}
       >
         <label>
@@ -77,11 +95,52 @@ export function SettingsDialog({ settings: live, saving, onSave, onClose }: Sett
           />
           {t("settings.showHidden")}
         </label>
+        <fieldset className="fd-fieldset">
+          <legend>{t("settings.device")}</legend>
+          <label>
+            {t("settings.layout")}
+            <select
+              value={device.layout}
+              onChange={(event) =>
+                setDevice({ ...device, layout: event.target.value as DeviceSettings["layout"] })
+              }
+            >
+              <option value="auto">{t("settings.layoutAuto")}</option>
+              <option value="single">{t("settings.layoutSingle")}</option>
+              <option value="dual">{t("settings.layoutDual")}</option>
+            </select>
+          </label>
+          <label>
+            {t("settings.input")}
+            <select
+              value={device.input}
+              onChange={(event) =>
+                setDevice({ ...device, input: event.target.value as DeviceSettings["input"] })
+              }
+            >
+              <option value="auto">{t("settings.inputAuto")}</option>
+              <option value="touch">{t("settings.inputTouch")}</option>
+              <option value="mouse">{t("settings.inputMouse")}</option>
+            </select>
+          </label>
+          <label>
+            {t("settings.newTabStart")}
+            <select
+              value={device.newTabStart}
+              onChange={(event) =>
+                setDevice({ ...device, newTabStart: event.target.value as DeviceSettings["newTabStart"] })
+              }
+            >
+              <option value="currentFolder">{t("settings.newTabCurrent")}</option>
+              <option value="homeRoot">{t("settings.newTabHome")}</option>
+            </select>
+          </label>
+        </fieldset>
         <div className="fd-dialog-actions">
           <button type="button" onClick={onClose}>
             {t("settings.cancel")}
           </button>
-          <button type="submit" disabled={saving || Object.keys(patch).length === 0}>
+          <button type="submit" disabled={saving || (Object.keys(patch).length === 0 && !deviceChanged)}>
             {t("settings.save")}
           </button>
         </div>

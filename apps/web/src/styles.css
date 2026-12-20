@@ -18,22 +18,50 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
 }
+/*
+ * The app never scrolls or overflows as a whole (M4 owner requirement, docs/testing.md): the page
+ * is exactly the viewport and only inner areas scroll (lists, tab strips, dialogs, the jobs
+ * drawer). `100dvh` keeps the mobile browser bars from causing a page scroll.
+ */
 html,
 body,
 #root {
-  height: 100%;
+  width: 100%;
+  height: 100vh;
   margin: 0;
+  overflow: hidden;
+  /* Pull to refresh is the app's own; the browser's would reload the page. */
+  overscroll-behavior: none;
+}
+@supports (height: 100dvh) {
+  html,
+  body,
+  #root {
+    height: 100dvh;
+  }
+}
+.fd-file-list-header[hidden] {
+  display: none;
 }
 .fd-shell {
   height: 100%;
+  width: 100%;
+  overflow: hidden;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   /* Named areas: an optional row (the reload notice) must not shift which row stretches. */
-  grid-template-areas: "header" "banner" "panels" "keys";
-  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  grid-template-areas: "header" "banner" "clipboard" "panels" "jobs" "keys";
+  grid-template-rows: auto auto auto minmax(0, 1fr) auto auto;
+  overscroll-behavior: none;
+}
+.fd-shell > * {
+  min-width: 0;
+  min-height: 0;
 }
 .fd-header {
   grid-area: header;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 1rem;
   padding: 0.25rem 0.75rem;
@@ -44,27 +72,45 @@ body,
   margin: 0;
 }
 .fd-notice {
-  flex: 1;
+  flex: 1 1 8rem;
+  min-width: 0;
   margin: 0;
   color: var(--fd-muted);
+  overflow-wrap: anywhere;
 }
 .fd-banner {
   grid-area: banner;
   display: flex;
   gap: 1rem;
   align-items: center;
+  flex-wrap: wrap;
   padding: 0.4rem 0.75rem;
   background: color-mix(in srgb, Highlight 15%, Canvas);
+  overflow-wrap: anywhere;
 }
 .fd-panels {
   grid-area: panels;
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   min-height: 0;
+  min-width: 0;
+}
+.fd-list-area {
+  display: grid;
+  min-height: 0;
+  min-width: 0;
+}
+.fd-drop-over {
+  outline: 2px dashed var(--fd-cursor-active);
+  outline-offset: -2px;
+}
+.fd-tab-drop {
+  outline: 2px dashed var(--fd-cursor-active);
 }
 .fd-panel {
   display: grid;
-  grid-template-rows: auto auto 1fr auto;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
   min-height: 0;
   min-width: 0;
   border-right: 1px solid var(--fd-border);
@@ -73,6 +119,8 @@ body,
   display: flex;
   border-bottom: 1px solid var(--fd-border);
   overflow-x: auto;
+  overflow-y: hidden;
+  min-width: 0;
 }
 .fd-tab-strip [role="tablist"] {
   display: flex;
@@ -107,10 +155,13 @@ body,
 }
 .fd-path-bar input {
   flex: 1;
+  min-width: 0;
   font: inherit;
 }
 .fd-crumbs {
   display: flex;
+  /* The deepest folders stay visible; the start of a long path is cut off. */
+  justify-content: flex-end;
   list-style: none;
   margin: 0;
   padding: 0;
@@ -121,6 +172,18 @@ body,
   color: var(--fd-muted);
   padding: 0 0.15rem;
 }
+.fd-crumbs li {
+  display: flex;
+  min-width: 0;
+  flex: 0 1 auto;
+}
+.fd-crumbs button {
+  min-width: 0;
+  max-width: 14rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .fd-crumbs button,
 .fd-path-edit {
   border: 0;
@@ -130,8 +193,10 @@ body,
 }
 .fd-file-list {
   display: grid;
-  grid-template-rows: auto 1fr;
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   min-height: 0;
+  min-width: 0;
 }
 .fd-file-list-header,
 .fd-row {
@@ -151,9 +216,16 @@ body,
   color: var(--fd-muted);
 }
 .fd-file-list-viewport {
+  overflow-x: hidden;
   overflow-y: auto;
   min-height: 0;
   outline: none;
+}
+/* The list never scrolls sideways; pull to refresh is the app's own (brief 11.7). */
+.fd-pager .fd-file-list-viewport {
+  overflow-x: hidden;
+  overscroll-behavior-y: contain;
+  touch-action: pan-y;
 }
 .fd-row {
   padding: 0 0.5rem;
@@ -209,6 +281,7 @@ body,
 .fd-function-keys {
   grid-area: keys;
   display: flex;
+  overflow-x: auto;
   border-top: 1px solid var(--fd-border);
 }
 .fd-function-keys button {
@@ -231,7 +304,23 @@ body,
   padding: 1rem 1.25rem;
   border: 1px solid var(--fd-border);
   border-radius: 0.5rem;
-  min-width: 22rem;
+  box-sizing: border-box;
+  width: min(32rem, calc(100vw - 1rem));
+  max-width: calc(100vw - 1rem);
+  max-height: calc(100vh - 1rem);
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+@supports (height: 100dvh) {
+  .fd-dialog {
+    max-height: calc(100dvh - 1rem);
+  }
+}
+.fd-dialog input,
+.fd-dialog select {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 .fd-dialog-form {
   display: grid;
@@ -252,6 +341,7 @@ body,
 }
 .fd-dialog-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 0.5rem;
 }
@@ -267,7 +357,7 @@ body,
 }
 .fd-conflict {
   display: grid;
-  grid-template-columns: auto 1fr;
+  grid-template-columns: auto minmax(0, 1fr);
   gap: 0.25rem 1rem;
   margin: 0;
 }
@@ -275,9 +365,11 @@ body,
   margin: 0;
 }
 .fd-jobs {
+  grid-area: jobs;
   border-top: 1px solid var(--fd-border);
   max-height: 30vh;
   overflow: auto;
+  overflow-wrap: anywhere;
   padding: 0.5rem 1rem;
 }
 .fd-jobs h2 {
@@ -293,7 +385,7 @@ body,
 }
 .fd-job {
   display: grid;
-  grid-template-columns: minmax(10rem, 2fr) minmax(8rem, 1fr) minmax(6rem, 1fr) auto;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) auto;
   gap: 0.75rem;
   align-items: center;
 }
@@ -306,4 +398,216 @@ body,
   display: flex;
   gap: 0.4rem;
   justify-content: flex-end;
+}
+
+.fd-action-bar {
+  grid-area: keys;
+  display: flex;
+  min-width: 0;
+  border-top: 1px solid var(--fd-border);
+}
+.fd-action-bar button {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-height: 48px;
+  border: 0;
+  border-right: 1px solid var(--fd-border);
+  background: transparent;
+  font: inherit;
+}
+/* Clipboard bar (M4, both layouts). */
+.fd-clipboard-bar {
+  grid-area: clipboard;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.25rem 0.75rem;
+  border-bottom: 1px solid var(--fd-border);
+  background: color-mix(in srgb, Highlight 8%, Canvas);
+}
+.fd-clipboard-draft {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+}
+.fd-clipboard-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: min(24rem, 60vw);
+}
+.fd-fieldset {
+  display: grid;
+  gap: 0.75rem;
+  border: 1px solid var(--fd-border);
+  border-radius: 0.25rem;
+}
+.fd-menu,
+.fd-picker ul,
+.fd-bookmarks ul,
+.fd-drop-targets ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.25rem;
+}
+.fd-menu button,
+.fd-picker li button,
+.fd-bookmarks li button {
+  width: 100%;
+  text-align: left;
+  padding: 0.4rem 0.6rem;
+  font: inherit;
+  overflow-wrap: anywhere;
+}
+.fd-picker-group legend,
+.fd-bookmarks-group legend {
+  font-size: 0.9rem;
+  margin: 0.25rem 0;
+  color: var(--fd-muted);
+}
+.fd-picker {
+  max-height: 70vh;
+  overflow: auto;
+}
+.fd-picker-path {
+  margin: 0;
+  font-family: ui-monospace, monospace;
+  overflow-wrap: anywhere;
+}
+.fd-drag-preview {
+  display: inline-block;
+  padding: 0.3rem 0.6rem;
+  border-radius: 0.3rem;
+  background: var(--fd-cursor-active);
+  color: var(--fd-cursor-active-fg);
+  pointer-events: none;
+}
+
+/* Single layout (M4, brief 11.7). */
+.fd-panels-single {
+  display: block;
+  min-width: 0;
+}
+.fd-single {
+  position: relative;
+  height: 100%;
+  display: grid;
+  grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+  min-width: 0;
+}
+.fd-tab-separator {
+  display: inline-block;
+  width: 3px;
+  margin: 0.25rem 0.2rem;
+  background: var(--fd-border);
+}
+.fd-pull {
+  grid-row: 3;
+  margin: 0;
+  text-align: center;
+  padding: 0.3rem;
+  color: var(--fd-muted);
+}
+.fd-pager {
+  grid-row: 4;
+  display: flex;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  /* Horizontal movement is the app's (direction lock, edge exclusion, selection mode). */
+  touch-action: pan-y;
+  scrollbar-width: none;
+  min-height: 0;
+}
+.fd-page {
+  flex: 0 0 100%;
+  width: 100%;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  display: grid;
+  min-height: 0;
+  min-width: 0;
+}
+.fd-page-content {
+  display: grid;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+.fd-single .fd-row,
+.fd-single .fd-tab,
+.fd-single .fd-tab-new {
+  -webkit-touch-callout: none;
+}
+.fd-new-tab-page {
+  place-content: center;
+  text-align: center;
+  font-size: 1.2rem;
+  color: var(--fd-muted);
+}
+.fd-bookmarks {
+  overflow: auto;
+  padding: 0.5rem 0.75rem;
+  display: grid;
+  align-content: start;
+  gap: 0.5rem;
+}
+.fd-drop-targets {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background: var(--fd-bg);
+  padding: 0.75rem;
+  overflow: auto;
+}
+.fd-drop-targets li {
+  overflow-wrap: anywhere;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  padding: 0 0.75rem;
+  border: 1px solid var(--fd-border);
+  border-radius: 0.3rem;
+}
+.fd-file-list-compact .fd-row {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  align-content: center;
+  padding: 0 0.75rem;
+}
+.fd-file-list-compact .fd-row-detail {
+  padding-left: 1.2rem;
+  font-size: 0.85em;
+  color: var(--fd-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Touch targets of at least 44 px (brief 11.7 item 11). */
+.fd-shell[data-layout="single"] button,
+.fd-shell[data-input="coarse"] button,
+.fd-shell[data-layout="single"] select,
+.fd-shell[data-layout="single"] input {
+  min-height: 44px;
+  min-width: 44px;
+}
+.fd-picker-group,
+.fd-bookmarks-group,
+.fd-clipboard-draft {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.fd-clipboard-draft legend {
+  float: left;
+  padding: 0;
+  margin-right: 0.4rem;
 }

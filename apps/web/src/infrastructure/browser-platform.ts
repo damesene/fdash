@@ -35,6 +35,25 @@ export const browserPlatform: Platform = {
   },
 
   sharedFiles: new CacheStorageSharedFiles(),
+
+  vibrate(durationMs) {
+    // Not every browser has it (desktop Safari, Firefox on desktop): then there is no feedback.
+    if (typeof navigator.vibrate === "function") navigator.vibrate(durationMs);
+  },
+
+  coarsePointer() {
+    return window.matchMedia("(pointer: coarse)").matches;
+  },
+
+  async copyText(text) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // No permission, an insecure context (plain HTTP on the LAN) or no clipboard at all.
+      return false;
+    }
+  },
 };
 
 function toKeyEvent(event: KeyboardEvent): KeyEventLike {

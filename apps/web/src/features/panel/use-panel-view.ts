@@ -1,5 +1,5 @@
 import { type EntryDto, formatPathText, type RootDto } from "@fdash/contracts";
-import { entryRows, type Row, rootRows, type TabState, viewEntries } from "@fdash/web-core";
+import { type CoreClient, entryRows, type Row, rootRows, type TabState, viewEntries } from "@fdash/web-core";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { CoreCallError, callValue } from "../core-call.ts";
@@ -25,6 +25,20 @@ export function useRoots() {
   });
 }
 
+/** A whole folder listing (`text` form), hidden entries included; pages are joined. */
+export async function fetchListing(client: CoreClient, text: string): Promise<readonly EntryDto[]> {
+  const entries: EntryDto[] = [];
+  let cursor: string | undefined;
+  for (;;) {
+    const page = await callValue(
+      client.listDirectory(text, { showHidden: true, ...(cursor === undefined ? {} : { cursor }) }),
+    );
+    entries.push(...page.entries);
+    if (page.complete || page.cursor === undefined) return entries;
+    cursor = page.cursor;
+  }
+}
+
 /**
  * What a tab shows: the roots overview, or a folder's listing. Hidden entries are always fetched and
  * filtered here, so toggling them needs no request; pages of a large listing are joined.
@@ -36,19 +50,7 @@ export function usePanelView(tab: TabState, collator: Intl.Collator): PanelView 
   const listing = useQuery({
     queryKey: listingQueryKey(text ?? ""),
     enabled: text !== null,
-    queryFn: async (): Promise<readonly EntryDto[]> => {
-      if (text === null) return [];
-      const entries: EntryDto[] = [];
-      let cursor: string | undefined;
-      for (;;) {
-        const page = await callValue(
-          client.listDirectory(text, { showHidden: true, ...(cursor === undefined ? {} : { cursor }) }),
-        );
-        entries.push(...page.entries);
-        if (page.complete || page.cursor === undefined) return entries;
-        cursor = page.cursor;
-      }
-    },
+    queryFn: () => (text === null ? Promise.resolve([]) : fetchListing(client, text)),
   });
   const source = tab.location === null ? roots : listing;
   const all = useMemo(

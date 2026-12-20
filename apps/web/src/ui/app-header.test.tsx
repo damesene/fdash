@@ -15,6 +15,7 @@ const props: AppHeaderProps = {
   jobsOpen: false,
   jobsDrawerId: "drawer",
   onToggleJobs: () => undefined,
+  onBookmarks: () => undefined,
   settingsDisabled: false,
   onSettings: () => undefined,
 };

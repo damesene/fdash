@@ -52,13 +52,16 @@ export function FileActionDialog({
   );
   const [name, setName] = useState(initialName.text);
   const [target, setTarget] = useState(action.kind === "transfer" ? formatPathText(action.targetDir) : "");
-  const items = action.kind === "transfer" || action.kind === "delete" ? action.items : [];
+  const items =
+    action.kind === "transfer" || action.kind === "delete" || action.kind === "drop" ? action.items : [];
+  const choosesPolicy = action.kind === "transfer" || action.kind === "drop";
   const needsName = action.kind === "mkdir" || action.kind === "rename";
   const parsedName = needsName ? parseEditedName(name, initialName.escaped) : null;
   const original = action.kind === "rename" ? action.item.path.segments.at(-1) : undefined;
   const nameUsable = parsedName !== null && !(original !== undefined && sameSegment(parsedName, original));
   const targetUsable = action.kind !== "transfer" || target.trim() !== "";
   const title = t(`fileActions.${action.kind === "transfer" ? action.mode : action.kind}.title`);
+  const confirmLabel = t(`fileActions.${action.kind === "transfer" ? action.mode : action.kind}.confirm`);
   return (
     <ModalDialog
       title={title}
@@ -75,6 +78,14 @@ export function FileActionDialog({
             if (parsedName !== null && nameUsable) onConfirm({ name: parsedName });
             return;
           }
+          if (action.kind === "drop") {
+            // Enter copies: the safe choice of the two buttons.
+            const submitter = event.nativeEvent.submitter;
+            const mode =
+              submitter instanceof HTMLButtonElement && submitter.value === "move" ? "move" : "copy";
+            onConfirm({ conflictPolicy: policy, mode });
+            return;
+          }
           onConfirm(action.kind === "transfer" ? { conflictPolicy: policy, targetText: target } : {});
         }}
       >
@@ -82,6 +93,14 @@ export function FileActionDialog({
           <p>{t(`fileActions.${action.mode}.question`, { count: items.length })}</p>
         ) : null}
         {action.kind === "delete" ? <p>{t("fileActions.delete.question", { count: items.length })}</p> : null}
+        {action.kind === "drop" ? (
+          <p>
+            {t("fileActions.drop.question", {
+              count: items.length,
+              target: formatPathText(action.targetDir),
+            })}
+          </p>
+        ) : null}
         {items.length > 0 ? (
           <ul className="fd-dialog-items" aria-label={t("fileActions.items")}>
             {items.slice(0, LISTED).map((item) => (
@@ -92,19 +111,21 @@ export function FileActionDialog({
             ) : null}
           </ul>
         ) : null}
-        {action.kind === "transfer" ? (
+        {choosesPolicy ? (
           <>
-            <label>
-              {t("fileActions.target")}
-              <input
-                value={target}
-                readOnly={busy}
-                spellCheck={false}
-                autoComplete="off"
-                onChange={(event) => setTarget(event.target.value)}
-                aria-invalid={!targetUsable}
-              />
-            </label>
+            {action.kind === "transfer" ? (
+              <label>
+                {t("fileActions.target")}
+                <input
+                  value={target}
+                  readOnly={busy}
+                  spellCheck={false}
+                  autoComplete="off"
+                  onChange={(event) => setTarget(event.target.value)}
+                  aria-invalid={!targetUsable}
+                />
+              </label>
+            ) : null}
             <label>
               {t("fileActions.policy")}
               <select
@@ -151,14 +172,25 @@ export function FileActionDialog({
           >
             {t("fileActions.cancel")}
           </button>
-          <button
-            type="submit"
-            disabled={busy || (needsName && !nameUsable) || !targetUsable}
-            // Without a field, the confirming button takes focus.
-            data-autofocus={action.kind === "transfer" ? "" : undefined}
-          >
-            {t(`fileActions.${action.kind === "transfer" ? action.mode : action.kind}.confirm`)}
-          </button>
+          {action.kind === "drop" ? (
+            <>
+              <button type="submit" value="copy" disabled={busy} data-autofocus="">
+                {t("fileActions.drop.copy")}
+              </button>
+              <button type="submit" value="move" disabled={busy || !action.canMove}>
+                {t("fileActions.drop.move")}
+              </button>
+            </>
+          ) : (
+            <button
+              type="submit"
+              disabled={busy || (needsName && !nameUsable) || !targetUsable}
+              // Without a field, the confirming button takes focus.
+              data-autofocus={action.kind === "transfer" ? "" : undefined}
+            >
+              {confirmLabel}
+            </button>
+          )}
         </div>
       </form>
     </ModalDialog>

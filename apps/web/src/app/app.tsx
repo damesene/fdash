@@ -1,4 +1,4 @@
-import type { CoreClient, Platform } from "@fdash/web-core";
+import type { CoreClient, DeviceSettingsStore, Platform } from "@fdash/web-core";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { i18n } from "i18next";
 import { useState } from "react";
@@ -11,12 +11,14 @@ import { AppShell } from "../ui/app-shell.tsx";
 export interface AppProps {
   readonly client: CoreClient;
   readonly platform: Platform;
+  /** Where this device keeps its layout and input settings (brief 11.3). */
+  readonly deviceSettings: DeviceSettingsStore;
   readonly i18n: i18n;
   readonly reloadSuggested: boolean;
   readonly onReload: () => void;
 }
 
-export function App({ client, platform, i18n, reloadSuggested, onReload }: AppProps) {
+export function App({ client, platform, deviceSettings, i18n, reloadSuggested, onReload }: AppProps) {
   const [queryClient] = useState(
     () => new QueryClient({ defaultOptions: { queries: { retry: shouldRetry } } }),
   );
@@ -25,7 +27,13 @@ export function App({ client, platform, i18n, reloadSuggested, onReload }: AppPr
     <I18nextProvider i18n={i18n}>
       <CoreClientProvider client={client}>
         <QueryClientProvider client={queryClient}>
-          <AppShell store={store} platform={platform} reloadSuggested={reloadSuggested} onReload={onReload} />
+          <AppShell
+            store={store}
+            platform={platform}
+            deviceSettings={deviceSettings}
+            reloadSuggested={reloadSuggested}
+            onReload={onReload}
+          />
         </QueryClientProvider>
       </CoreClientProvider>
     </I18nextProvider>

@@ -12,6 +12,8 @@ export interface AppHeaderProps {
   /** Id of the jobs drawer (`aria-controls`). */
   readonly jobsDrawerId: string;
   readonly onToggleJobs: () => void;
+  /** Opens roots, bookmarks and saved tab sets. */
+  readonly onBookmarks: () => void;
   readonly settingsDisabled: boolean;
   readonly onSettings: () => void;
 }
@@ -36,6 +38,9 @@ export function AppHeader(props: AppHeaderProps) {
         onClick={props.onToggleJobs}
       >
         {props.activeJobs > 0 ? t("app.jobsActive", { count: props.activeJobs }) : t("app.jobs")}
+      </button>
+      <button type="button" aria-haspopup="dialog" onClick={props.onBookmarks}>
+        {t("app.bookmarks")}
       </button>
       <button type="button" disabled={props.settingsDisabled} onClick={props.onSettings}>
         {t("app.settings")}
