@@ -12,19 +12,19 @@ test("switching panels adds no entry; Back returns each panel to its folder and 
   await app.left.expectFolder("src");
   await app.right.goTo("/media");
   await app.right.expectFolder("media");
-  await app.history.expectAddress("/files/media");
+  await app.history.expectAddress("/?path=/media");
   // A click in the left panel makes it active: the address follows, no entry is added.
   await app.left.click("a.txt");
-  await app.history.expectAddress("/files/work/src");
+  await app.history.expectAddress("/?path=/work/src");
   await app.history.back();
   await app.right.expectFolder("Roots");
   await app.left.expectFolder("src");
-  await app.history.expectAddress("/files/");
+  await app.history.expectAddress("/");
   await app.history.back();
   await app.left.expectFolder("Roots");
   await app.history.forward();
   await app.left.expectFolder("src");
-  await app.history.expectAddress("/files/work/src");
+  await app.history.expectAddress("/?path=/work/src");
 });
 
 test("Alt+Left is a folder change the browser's Back undoes", async ({ page }) => {
@@ -35,7 +35,7 @@ test("Alt+Left is a folder change the browser's Back undoes", async ({ page }) =
   await app.left.expectFolder("src");
   await app.press("Alt+ArrowLeft");
   await app.left.expectFolder("work");
-  await app.history.expectAddress("/files/work");
+  await app.history.expectAddress("/?path=/work");
   await app.history.back();
   await app.left.expectFolder("src");
   // The tab's own history stays in step: Alt+Left goes to work again, Alt+Right back to src.

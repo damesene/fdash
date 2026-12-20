@@ -31,9 +31,9 @@ export class BrowserHistory {
     await this.#page.goForward({ waitUntil: "commit" });
   }
 
-  /** The address bar shows `path` (URL-encoded, as the browser shows it). */
-  async expectAddress(path: string): Promise<void> {
-    await expect(this.#page).toHaveURL((url) => url.pathname === path);
+  /** The address bar shows `address`: the page and its query, URL-encoded as the browser shows it. */
+  async expectAddress(address: string): Promise<void> {
+    await expect(this.#page).toHaveURL((url) => `${url.pathname}${url.search}` === address);
   }
 
   get #lists(): Locator {

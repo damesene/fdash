@@ -13,7 +13,7 @@
  * written while the browser is still moving.
  */
 import { sameLocation, type TabLocation } from "../workspace/workspace-state.ts";
-import { addressOf } from "./files-address.ts";
+import { addressOf } from "./folder-address.ts";
 import { decodeHistoryEntry, type FolderNavigation, type HistoryEntry } from "./history-entry.ts";
 
 interface BackEntryRecord {

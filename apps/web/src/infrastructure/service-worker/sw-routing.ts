@@ -132,9 +132,14 @@ export function shareIdOf(url: string): string | null {
 
 /** The app's URL without the share parameter (after the share was handled or dropped). */
 export function withoutShare(url: string): string {
+  // The other parameters are kept as written: a URL serialiser would re-encode the folder address.
   const next = new URL(url);
-  next.searchParams.delete(SHARE_PARAM);
-  return `${next.pathname}${next.search}${next.hash}`;
+  const kept = next.search
+    .replace(/^\?/, "")
+    .split("&")
+    .filter((pair) => pair !== "" && pair.split("=", 1)[0] !== SHARE_PARAM)
+    .join("&");
+  return `${next.pathname}${kept === "" ? "" : `?${kept}`}${next.hash}`;
 }
 
 /** Whether a stored share, received at `sharedAt` (milliseconds, as text), is old enough to drop. */

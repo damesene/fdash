@@ -1,6 +1,6 @@
 /** One entry of the environment's session history: its address and the state stored with it. */
 export interface NavigationHistoryEntry {
-  /** The path part of the page address (`/files/media/Deep`), still URL-encoded. */
+  /** The page address with its query (`/?path=/media/Deep`), still URL-encoded. */
   readonly address: string;
   /** What was stored with the entry; `undefined` or foreign data for entries fdash did not write. */
   readonly state: unknown;

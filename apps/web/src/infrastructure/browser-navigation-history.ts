@@ -1,4 +1,4 @@
-import type { NavigationHistory, NavigationHistoryEntry } from "@fdash/web-core";
+import { type NavigationHistory, type NavigationHistoryEntry, PATH_PARAM } from "@fdash/web-core";
 
 /** The parts of `window` the history uses (a fake in tests). */
 export interface HistoryWindow {
@@ -23,7 +23,7 @@ export class BrowserNavigationHistory implements NavigationHistory {
   }
 
   current(): NavigationHistoryEntry {
-    return { address: this.#window.location.pathname, state: this.#window.history.state };
+    return { address: this.#address(), state: this.#window.history.state };
   }
 
   push(address: string, state: unknown): void {
@@ -31,9 +31,22 @@ export class BrowserNavigationHistory implements NavigationHistory {
   }
 
   replace(address: string, state: unknown): void {
-    // The query (a share the app still has to take) and the fragment stay with the entry.
+    // Other query parameters (a share the app still has to take) and the fragment stay with the
+    // entry; only the folder parameter is the timeline's. The strings are joined as they are, so
+    // the folder's encoding is never rewritten by a URL serialiser.
     const { search, hash } = this.#window.location;
-    this.#window.history.replaceState(state, "", `${address}${search}${hash}`);
+    const [page = "/", query = ""] = address.split("?", 2);
+    const own = pairs(query);
+    // The folder parameter is the timeline's even when the address has none (the roots overview).
+    const taken = new Set([PATH_PARAM, ...own.map(keyOf)]);
+    const others = pairs(search.replace(/^\?/, "")).filter((pair) => !taken.has(keyOf(pair)));
+    const joined = [...own, ...others].join("&");
+    this.#window.history.replaceState(state, "", `${page}${joined === "" ? "" : `?${joined}`}${hash}`);
+  }
+
+  /** The address of the entry shown: the page and its query (`/?path=/media/Deep`). */
+  #address(): string {
+    return `${this.#window.location.pathname}${this.#window.location.search}`;
   }
 
   go(delta: -1 | 1): void {
@@ -41,8 +54,7 @@ export class BrowserNavigationHistory implements NavigationHistory {
   }
 
   onPop(listener: (entry: NavigationHistoryEntry) => void): () => void {
-    const handle = (event: PopStateEvent) =>
-      listener({ address: this.#window.location.pathname, state: event.state });
+    const handle = (event: PopStateEvent) => listener({ address: this.#address(), state: event.state });
     this.#window.addEventListener("popstate", handle);
     return () => this.#window.removeEventListener("popstate", handle);
   }
@@ -51,4 +63,12 @@ export class BrowserNavigationHistory implements NavigationHistory {
 /** An id for this page load; it only has to differ from earlier loads of the same history. */
 function newLoadId(): string {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+}
+
+function pairs(query: string): string[] {
+  return query.split("&").filter((pair) => pair !== "");
+}
+
+function keyOf(pair: string): string {
+  return pair.split("=", 1)[0] ?? "";
 }

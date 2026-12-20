@@ -8,7 +8,7 @@ import {
   type WorkspaceAction,
   type WorkspaceState,
 } from "../workspace/workspace-state.ts";
-import { addressOf } from "./files-address.ts";
+import { addressOf } from "./folder-address.ts";
 import { decodeHistoryEntry, encodeHistoryEntry } from "./history-entry.ts";
 import { MemoryNavigationHistory } from "./memory-navigation-history.ts";
 import { type AddressResolution, NavigationController } from "./navigation-controller.ts";
@@ -74,7 +74,7 @@ describe("the navigation timeline", () => {
     app.go(work);
     app.go(src);
     app.go(lib);
-    expect(app.addresses()).toEqual(["/files/", "/files/work", "/files/work/src", "*/files/work/src/lib"]);
+    expect(app.addresses()).toEqual(["/", "/?path=/work", "/?path=/work/src", "*/?path=/work/src/lib"]);
   });
 
   it("goes back twice and forward once through the folders, mirroring the tab's own history", () => {
@@ -92,17 +92,17 @@ describe("the navigation timeline", () => {
     app.history.settle();
     expect(app.shown().location).toEqual(src);
     expect(app.shown().history).toEqual({ back: [null, work], forward: [lib] });
-    expect(app.addresses()).toEqual(["/files/", "/files/work", "*/files/work/src", "/files/work/src/lib"]);
+    expect(app.addresses()).toEqual(["/", "/?path=/work", "*/?path=/work/src", "/?path=/work/src/lib"]);
   });
 
   it("adds no entry when tabs or panels switch, but the address follows the active tab", () => {
     const app = setup();
     app.go(work);
     app.workspace.dispatch({ type: "focusPanel", panel: 1 });
-    expect(app.addresses()).toEqual(["/files/", "*/files/"]);
+    expect(app.addresses()).toEqual(["/", "*/"]);
     app.go(media);
     app.workspace.dispatch({ type: "focusPanel", panel: 0 });
-    expect(app.addresses()).toEqual(["/files/", "/files/", "*/files/work"]);
+    expect(app.addresses()).toEqual(["/", "/", "*/?path=/work"]);
   });
 
   it("returns the tab of the change undone to its folder and activates it", () => {
@@ -122,11 +122,11 @@ describe("the navigation timeline", () => {
     expect(app.workspace.getState().activePanel).toBe(1);
     expect(app.shown().location).toBeNull();
     expect(activeTab(app.workspace.getState(), 0).location).toEqual(work);
-    expect(app.history.current().address).toBe("/files/");
+    expect(app.history.current().address).toBe("/");
     app.history.forward();
     app.history.settle();
     expect(app.shown().location).toEqual(media);
-    expect(app.history.current().address).toBe("/files/media");
+    expect(app.history.current().address).toBe("/?path=/media");
   });
 
   it("opens the folder of a change whose tab was closed in the active tab", () => {
@@ -157,7 +157,7 @@ describe("the navigation timeline", () => {
     app.go(work);
     app.go(src);
     app.workspace.dispatch({ type: "back" });
-    expect(app.addresses()).toEqual(["/files/", "/files/work", "/files/work/src", "*/files/work"]);
+    expect(app.addresses()).toEqual(["/", "/?path=/work", "/?path=/work/src", "*/?path=/work"]);
     app.history.back();
     app.history.settle();
     expect(app.shown().location).toEqual(src);
@@ -172,7 +172,7 @@ describe("back entries", () => {
     app.go(src);
     const used: string[] = [];
     app.controller.pushBackEntry(() => used.push("selection"));
-    expect(app.addresses()).toEqual(["/files/", "/files/work", "/files/work/src", "*/files/work/src"]);
+    expect(app.addresses()).toEqual(["/", "/?path=/work", "/?path=/work/src", "*/?path=/work/src"]);
     app.history.back();
     app.history.settle();
     expect(used).toEqual(["selection"]);
@@ -190,7 +190,7 @@ describe("back entries", () => {
     remove();
     app.history.settle();
     // Like any entry gone back over, it stays forward of the current one, and Forward skips it.
-    expect(app.addresses()).toEqual(["/files/", "*/files/work", "/files/work"]);
+    expect(app.addresses()).toEqual(["/", "*/?path=/work", "/?path=/work"]);
     app.history.forward();
     app.history.settle();
     expect(app.history.snapshot().index).toBe(1);
@@ -223,7 +223,7 @@ describe("back entries", () => {
     app.go(src);
     remove();
     app.history.settle();
-    expect(app.addresses()).toEqual(["/files/", "/files/work", "*/files/work/src"]);
+    expect(app.addresses()).toEqual(["/", "/?path=/work", "*/?path=/work/src"]);
     app.history.back();
     app.history.settle();
     expect(app.shown().location).toEqual(work);
@@ -236,9 +236,9 @@ describe("back entries", () => {
     remove();
     // The folder opens before the browser reported going back over the removed entry.
     app.go(src);
-    expect(app.addresses()).toEqual(["/files/", "/files/work", "*/files/work"]);
+    expect(app.addresses()).toEqual(["/", "/?path=/work", "*/?path=/work"]);
     app.history.settle();
-    expect(app.addresses()).toEqual(["/files/", "/files/work", "*/files/work/src"]);
+    expect(app.addresses()).toEqual(["/", "/?path=/work", "*/?path=/work/src"]);
   });
 
   it("skips an older back entry removed under a newer one, in both directions", () => {
@@ -268,7 +268,7 @@ describe("back entries", () => {
 
 describe("loading an address", () => {
   it("opens the folder of a shared link in the active panel through the core", async () => {
-    const history = new MemoryNavigationHistory({ entries: [{ address: "/files/work/src", state: null }] });
+    const history = new MemoryNavigationHistory({ entries: [{ address: "/?path=/work/src", state: null }] });
     const asked: string[] = [];
     const app = setup({
       history,
@@ -278,11 +278,11 @@ describe("loading an address", () => {
       },
     });
     // The address stays while the core answers.
-    expect(history.current().address).toBe("/files/work/src");
+    expect(history.current().address).toBe("/?path=/work/src");
     await Promise.resolve();
     expect(asked).toEqual(["/work/src"]);
     expect(app.shown().location).toEqual(src);
-    expect(app.addresses()).toEqual(["*/files/work/src"]);
+    expect(app.addresses()).toEqual(["*/?path=/work/src"]);
     expect(decodeHistoryEntry(history.current().state)).toEqual({ index: 0, shown: src });
   });
 
@@ -294,31 +294,31 @@ describe("loading an address", () => {
     const history = first.history.reload("load-2");
     const app = setup({ history });
     expect(app.shown().location).toEqual(src);
-    expect(app.addresses()).toEqual(["/files/", "/files/work", "*/files/work/src"]);
+    expect(app.addresses()).toEqual(["/", "/?path=/work", "*/?path=/work/src"]);
     // The tabs of the earlier load are gone: Back replays the change in the active tab.
     app.history.back();
     app.history.settle();
     expect(app.shown().location).toEqual(work);
     app.go(lib);
-    expect(app.addresses()).toEqual(["/files/", "/files/work", "*/files/work/src/lib"]);
+    expect(app.addresses()).toEqual(["/", "/?path=/work", "*/?path=/work/src/lib"]);
   });
 
   it("shows the roots overview and reports why when the folder cannot be opened", async () => {
-    const history = new MemoryNavigationHistory({ entries: [{ address: "/files/work/gone", state: null }] });
+    const history = new MemoryNavigationHistory({ entries: [{ address: "/?path=/work/gone", state: null }] });
     const app = setup({ history, resolve: () => Promise.resolve({ ok: false, error: "NOT_FOUND" }) });
     await Promise.resolve();
     expect(app.unresolved).toEqual(["NOT_FOUND"]);
     expect(app.shown().location).toBeNull();
-    expect(app.addresses()).toEqual(["*/files/"]);
+    expect(app.addresses()).toEqual(["*/"]);
   });
 
-  it("names the roots overview /files/ when the app opens at another address", () => {
+  it("names the roots overview / when the app opens at another address", () => {
     const app = setup({ history: new MemoryNavigationHistory({ entries: [{ address: "/", state: null }] }) });
-    expect(app.addresses()).toEqual(["*/files/"]);
+    expect(app.addresses()).toEqual(["*/"]);
   });
 
   it("lets a folder the user opened while the core answered win", async () => {
-    const history = new MemoryNavigationHistory({ entries: [{ address: "/files/work/src", state: null }] });
+    const history = new MemoryNavigationHistory({ entries: [{ address: "/?path=/work/src", state: null }] });
     const app = setup({ history, resolve: () => Promise.resolve({ ok: true, location: src }) });
     app.go(media);
     await Promise.resolve();
@@ -328,11 +328,11 @@ describe("loading an address", () => {
 
   it("keeps foreign state it does not understand out of the timeline", () => {
     const history = new MemoryNavigationHistory({
-      entries: [{ address: "/files/", state: encodeHistoryEntry({ index: 0 }) }],
+      entries: [{ address: "/", state: encodeHistoryEntry({ index: 0 }) }],
     });
     const app = setup({ history });
     app.go(work);
-    history.replace("/files/work", { other: true });
+    history.replace("/?path=/work", { other: true });
     app.history.back();
     app.history.settle();
     expect(app.shown().location).toBeNull();

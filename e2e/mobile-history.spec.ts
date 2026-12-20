@@ -46,9 +46,9 @@ test("switching tabs adds no entry", async ({ page }) => {
   await app.single.newTab();
   await app.single.goTo("/media");
   await app.single.expectFolder("media");
-  await app.history.expectAddress("/files/media");
+  await app.history.expectAddress("/?path=/media");
   await app.single.tapTab("src");
-  await app.history.expectAddress("/files/work/src");
+  await app.history.expectAddress("/?path=/work/src");
   await app.goBack();
   await app.single.expectFolder("src");
   await app.goBack();

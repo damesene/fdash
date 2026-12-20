@@ -14,7 +14,7 @@ const work = { rootId: "work", segments: [] };
 const src = { rootId: "work", segments: ["src"] };
 const toWork = { loadId: "load-1", tabId: "a", from: null, to: work };
 const toSrc = { loadId: "load-1", tabId: "a", from: work, to: src };
-const fresh = startTimeline({ address: "/files/", state: null }).state;
+const fresh = startTimeline({ address: "/", state: null }).state;
 
 describe("the timeline's decisions", () => {
   it("marks the entry it starts on and keeps one written before a reload", () => {
@@ -22,7 +22,7 @@ describe("the timeline's decisions", () => {
       { kind: "replace", address: "/", entry: { index: 0 } },
     ]);
     const stored = encodeHistoryEntry({ index: 4, navigation: toSrc, shown: src });
-    const reloaded = startTimeline({ address: "/files/work/src", state: stored });
+    const reloaded = startTimeline({ address: "/?path=/work/src", state: stored });
     expect(reloaded.effects).toEqual([]);
     expect(reloaded.state.current).toBe(4);
     expect(reloaded.state.navigations.get(4)).toEqual(toSrc);
@@ -31,24 +31,24 @@ describe("the timeline's decisions", () => {
   it("pushes an entry for a folder change and replaces the address for a switch", () => {
     const step = recordNavigation(fresh, toWork, work);
     expect(step.effects).toEqual([
-      { kind: "push", address: "/files/work", entry: { index: 1, navigation: toWork, shown: work } },
+      { kind: "push", address: "/?path=/work", entry: { index: 1, navigation: toWork, shown: work } },
     ]);
     expect(showFolder(step.state, work).effects).toEqual([]);
     expect(showFolder(step.state, null).effects).toEqual([
-      { kind: "replace", address: "/files/", entry: { index: 1, navigation: toWork, shown: null } },
+      { kind: "replace", address: "/", entry: { index: 1, navigation: toWork, shown: null } },
     ]);
   });
 
   it("undoes the changes between two entries newest first and redoes them oldest first", () => {
     let state: TimelineState = recordNavigation(fresh, toWork, work).state;
     state = recordNavigation(state, toSrc, src).state;
-    const back = popped(state, { address: "/files/", state: encodeHistoryEntry({ index: 0 }) });
+    const back = popped(state, { address: "/", state: encodeHistoryEntry({ index: 0 }) });
     expect(back.effects).toEqual([
       { kind: "undo", navigation: toSrc },
       { kind: "undo", navigation: toWork },
     ]);
     const forward = popped(back.state, {
-      address: "/files/work/src",
+      address: "/?path=/work/src",
       state: encodeHistoryEntry({ index: 2, navigation: toSrc }),
     });
     expect(forward.effects).toEqual([
@@ -62,7 +62,7 @@ describe("the timeline's decisions", () => {
     state = pushBackEntry(state, "s").state;
     state = pushBackEntry(state, "d").state;
     const step = popped(state, {
-      address: "/files/work",
+      address: "/?path=/work",
       state: encodeHistoryEntry({ index: 1, navigation: toWork }),
     });
     expect(step.effects).toEqual([
@@ -81,11 +81,11 @@ describe("the timeline's decisions", () => {
     state = removeBackEntry(state, "t").state;
     expect(state.queue).toEqual([{ kind: "navigate", navigation: toSrc, shown: src }]);
     const arrived = popped(state, {
-      address: "/files/work",
+      address: "/?path=/work",
       state: encodeHistoryEntry({ index: 1, navigation: toWork }),
     });
     expect(arrived.effects).toEqual([
-      { kind: "push", address: "/files/work/src", entry: { index: 2, navigation: toSrc, shown: src } },
+      { kind: "push", address: "/?path=/work/src", entry: { index: 2, navigation: toSrc, shown: src } },
     ]);
   });
 });

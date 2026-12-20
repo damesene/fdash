@@ -1,7 +1,7 @@
 import { formatPathText, type VfsPathDto } from "@fdash/contracts";
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { addressOf, pathTextOfAddress } from "./files-address.ts";
+import { addressOf, pathTextOfAddress } from "./folder-address.ts";
 
 const BASE64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
@@ -21,22 +21,23 @@ function base64(bytes: Uint8Array): string {
 const deep: VfsPathDto = { rootId: "media", segments: ["Deep", "level 1"] };
 
 describe("folder addresses", () => {
-  it("puts the text form under /files, the roots overview at /files/", () => {
-    expect(addressOf(null)).toBe("/files/");
-    expect(addressOf({ rootId: "media", segments: [] })).toBe("/files/media");
-    expect(addressOf(deep)).toBe("/files/media/Deep/level%201");
+  it("puts the text form into ?path=, the roots overview at the bare page", () => {
+    expect(addressOf(null)).toBe("/");
+    expect(addressOf({ rootId: "media", segments: [] })).toBe("/?path=/media");
+    expect(addressOf(deep)).toBe("/?path=/media/Deep/level%201");
     const zip = {
       rootId: "media",
       mount: { source: { rootId: "media", segments: ["a.zip"] }, providerId: "acme-zip.zip" },
       segments: ["dir"],
     };
-    expect(addressOf(zip)).toBe("/files/media/a.zip//acme-zip.zip:/dir");
+    // The `//` of a mount stays in the query, where proxies do not merge slashes.
+    expect(addressOf(zip)).toBe("/?path=/media/a.zip//acme-zip.zip:/dir");
   });
 
-  it("encodes the characters a URL path gives a meaning (%, #, ?) once more", () => {
-    const odd: VfsPathDto = { rootId: "work", segments: ["50% off #1?", "a/b:c"] };
+  it("encodes the characters a query gives a meaning (%, #, &, +, ?) once more", () => {
+    const odd: VfsPathDto = { rootId: "work", segments: ["50% off #1?", "a&b+c", "a/b:c"] };
     const address = addressOf(odd);
-    expect(address).toBe("/files/work/50%2525%20off%20%231%3F/a%252Fb%253Ac");
+    expect(address).toBe("/?path=/work/50%2525%20off%20%231%3F/a%26b%2Bc/a%252Fb%253Ac");
     expect(pathTextOfAddress(address)).toBe(formatPathText(odd));
   });
 
@@ -53,12 +54,14 @@ describe("folder addresses", () => {
     );
   });
 
-  it("reads /files and /files/ as the roots overview and other addresses as none", () => {
-    expect(pathTextOfAddress("/files")).toBe("/");
-    expect(pathTextOfAddress("/files/")).toBe("/");
-    expect(pathTextOfAddress("/files/media/Deep/")).toBe("/media/Deep/");
-    expect(pathTextOfAddress("/")).toBeUndefined();
-    expect(pathTextOfAddress("/filesystem")).toBeUndefined();
-    expect(pathTextOfAddress("/files/bad%E0%A4%A")).toBeUndefined();
+  it("reads an address without the parameter as the roots overview and ignores other parameters", () => {
+    expect(pathTextOfAddress("/")).toBe("/");
+    expect(pathTextOfAddress("/?path=")).toBe("/");
+    expect(pathTextOfAddress("/?share=abc")).toBe("/");
+    expect(pathTextOfAddress("/?share=abc&path=/media/Deep/")).toBe("/media/Deep/");
+    expect(pathTextOfAddress("/?path=/media#top")).toBe("/media");
+    expect(pathTextOfAddress("/?path=/bad%E0%A4%A")).toBeUndefined();
+    // A form-encoded copy (a URL serialiser wrote it) reads the same.
+    expect(pathTextOfAddress("/?path=%2Fmedia%2FDeep%2Flevel+1")).toBe("/media/Deep/level 1");
   });
 });

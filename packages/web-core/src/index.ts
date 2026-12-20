@@ -172,7 +172,7 @@ export {
   tapRowIcon,
 } from "./listing/touch-interaction.ts";
 export { type EditableName, editableName, parseEditedName, sameSegment } from "./names/edited-name.ts";
-export { addressOf, FILES_PREFIX } from "./navigation/files-address.ts";
+export { addressOf, PATH_PARAM } from "./navigation/folder-address.ts";
 export { MemoryNavigationHistory } from "./navigation/memory-navigation-history.ts";
 export {
   type AddressResolution,

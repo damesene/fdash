@@ -107,6 +107,8 @@ describe("service worker routing (brief 11.9)", () => {
     expect(shareIdOf(`${ORIGIN}/media`)).toBeNull();
     expect(withoutShare(`${ORIGIN}/media?share=1&x=2#h`)).toBe("/media?x=2#h");
     expect(withoutShare(`${ORIGIN}/?share=1`)).toBe("/");
+    // The folder address keeps its own encoding (a serialiser would write %2F and +).
+    expect(withoutShare(`${ORIGIN}/?path=/work/a%20b&share=1`)).toBe("/?path=/work/a%20b");
   });
 
   it("drops shares the app never took after a day", () => {
