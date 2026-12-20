@@ -53,6 +53,18 @@ describe("HttpCoreClient", () => {
     expect(server.calls[0]?.init.method).toBe("GET");
   });
 
+  it("lists a directory with the path encoded strictly in the query", async () => {
+    const listing = { path: { rootId: "media", segments: ["a+b"] }, entries: [], complete: true };
+    const server = respond(200, listing);
+    const client = new HttpCoreClient({ fetch: server.fetch });
+    const result = await client.listDirectory("media:/a+b%3Ac", { showHidden: true });
+    expect(result).toEqual({ ok: true, value: listing });
+    expect(server.calls[0]?.url).toBe("/api/v1/fs/list?path=media%3A%2Fa%2Bb%253Ac&hidden=true");
+    expect(client.contentUrl("media:/x y", "inline")).toBe(
+      "/api/v1/fs/content?path=media%3A%2Fx%20y&disposition=inline",
+    );
+  });
+
   it("reports a contract mismatch as a protocol error", async () => {
     const result = await new HttpCoreClient({
       fetch: respond(200, { roots: [{ id: "media" }] }).fetch,

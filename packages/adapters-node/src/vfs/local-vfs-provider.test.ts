@@ -1,0 +1,171 @@
+import { mkdirSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import {
+  displayName,
+  type EntryName,
+  entryNameFromBytes,
+  parseEntryName,
+  parseRootId,
+  unwrap,
+  VfsPath,
+} from "@fdash/domain";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { createTempDir, type TempDir } from "../test-support/temp-dir.ts";
+import { probeCaseSensitivity } from "./local-root-registry.ts";
+import { LocalVfsProvider } from "./local-vfs-provider.ts";
+
+const rootId = unwrap(parseRootId("media"));
+const root = VfsPath.root(rootId);
+const name = (text: string): EntryName => unwrap(parseEntryName(text));
+const path = (...names: string[]): VfsPath => VfsPath.fromSegments(rootId, names.map(name));
+const capabilities = {
+  writable: false,
+  caseSensitive: true,
+  supportsSymlinks: true,
+  supportsPosixPermissions: true,
+};
+
+async function collect(source: AsyncIterable<Uint8Array>): Promise<string> {
+  const chunks: Uint8Array[] = [];
+  for await (const chunk of source) chunks.push(chunk);
+  return Buffer.concat(chunks).toString("utf8");
+}
+
+describe("LocalVfsProvider", () => {
+  let temp: TempDir;
+  let dir: string;
+  let outside: string;
+  let provider: LocalVfsProvider;
+
+  beforeEach(() => {
+    temp = createTempDir("local-vfs");
+    dir = join(temp.path, "root");
+    outside = join(temp.path, "outside");
+    mkdirSync(join(dir, "Movies"), { recursive: true });
+    mkdirSync(outside);
+    writeFileSync(join(dir, "Movies", "Alien (1979).mkv"), "0123456789");
+    writeFileSync(join(dir, ".hidden"), "");
+    writeFileSync(join(outside, "secret.txt"), "secret");
+    utimesSync(join(dir, "Movies", "Alien (1979).mkv"), 1_000, 1_000);
+    provider = new LocalVfsProvider({ root, osPath: dir, capabilities, platform: "linux" });
+  });
+
+  afterEach(() => temp.remove());
+
+  it("lists a directory with kinds, sizes, times and hidden flags", async () => {
+    const listing = unwrap(await provider.list(root));
+    expect(listing.complete).toBe(true);
+    const byName = new Map(listing.entries.map((entry) => [entry.name as string, entry]));
+    expect(byName.get("Movies")).toMatchObject({ kind: "directory", isHidden: false });
+    expect(byName.get(".hidden")).toMatchObject({ kind: "file", size: 0, isHidden: true });
+    const movie = unwrap(await provider.stat(path("Movies", "Alien (1979).mkv")));
+    expect(movie).toMatchObject({ kind: "file", size: 10, mtimeMs: 1_000_000 });
+    expect(movie.path.equals(path("Movies", "Alien (1979).mkv"))).toBe(true);
+    expect(movie.mode).toBeTypeOf("number");
+  });
+
+  it("reads a whole file and byte ranges", async () => {
+    const file = path("Movies", "Alien (1979).mkv");
+    expect(await collect(unwrap(await provider.read(file)))).toBe("0123456789");
+    expect(await collect(unwrap(await provider.read(file, { start: 2, end: 5 })))).toBe("234");
+    expect(await collect(unwrap(await provider.read(file, { start: 8 })))).toBe("89");
+    expect((await provider.read(file, { start: 5, end: 2 })).ok).toBe(false);
+    const directory = await provider.read(path("Movies"));
+    expect(!directory.ok && directory.error.code).toBe("VALIDATION_ERROR");
+  });
+
+  it("keeps names that are not valid UTF-8, byte for byte", async () => {
+    const raw = Buffer.from([0x66, 0xff, 0x3a, 0x2e, 0x74, 0x78, 0x74]); // f\xFF:.txt
+    writeFileSync(Buffer.concat([Buffer.from(`${dir}/`), raw]), "bytes");
+    const listed = unwrap(await provider.list(root)).entries.find(
+      (entry) => displayName(entry.name) === "f\\xFF:.txt",
+    );
+    expect(listed).toBeDefined();
+    const expected = unwrap(entryNameFromBytes(raw));
+    expect(listed?.name).toBe(expected);
+    expect(await collect(unwrap(await provider.read(VfsPath.fromSegments(rootId, [expected]))))).toBe(
+      "bytes",
+    );
+  });
+
+  it("refuses names the platform cannot store instead of treating them as separators", async () => {
+    const slash = await provider.stat(path("Movies/Alien (1979).mkv"));
+    expect(!slash.ok && slash.error.code).toBe("INVALID_NAME");
+    const windows = new LocalVfsProvider({ root, osPath: dir, capabilities, platform: "win32" });
+    for (const bad of ["a:b", "CON", "x.", "a\\b"]) {
+      const result = await windows.stat(path(bad));
+      expect(!result.ok && result.error.code, bad).toBe("INVALID_NAME");
+    }
+  });
+
+  it("lists a symlink that leaves the root but never follows it", async () => {
+    symlinkSync(outside, join(dir, "escape"));
+    symlinkSync(join(outside, "secret.txt"), join(dir, "secret-link"));
+    symlinkSync(join(dir, "Movies"), join(dir, "inside"));
+    const entries = unwrap(await provider.list(root)).entries;
+    const escaping = entries.find((entry) => entry.name === "escape");
+    expect(escaping).toMatchObject({ kind: "symlink", symlink: {} });
+    expect(escaping?.symlink?.target).toBeUndefined();
+    const inside = entries.find((entry) => entry.name === "inside");
+    expect(inside?.symlink?.target?.equals(path("Movies"))).toBe(true);
+    for (const result of [
+      await provider.list(path("escape")),
+      await provider.read(path("secret-link")),
+      await provider.read(path("escape", "secret.txt")),
+      await provider.stat(path("escape", "secret.txt")),
+    ]) {
+      expect(!result.ok && result.error.code).toBe("OUTSIDE_ROOT");
+    }
+    expect(unwrap(await provider.list(path("inside"))).entries.map((entry) => entry.name)).toEqual([
+      "Alien (1979).mkv",
+    ]);
+  });
+
+  it("notices a directory swapped for a symlink out of the root after it was listed", async () => {
+    expect(unwrap(await provider.list(path("Movies"))).entries).toHaveLength(1);
+    rmSync(join(dir, "Movies"), { recursive: true });
+    symlinkSync(outside, join(dir, "Movies"));
+    const result = await provider.list(path("Movies"));
+    expect(!result.ok && result.error.code).toBe("OUTSIDE_ROOT");
+  });
+
+  it("refuses paths of another root and reports missing items", async () => {
+    const other = VfsPath.root(unwrap(parseRootId("backup")));
+    expect((await provider.list(other)).ok).toBe(false);
+    const missing = await provider.stat(path("nope"));
+    expect(!missing.ok && missing.error.code).toBe("NOT_FOUND");
+    const notDir = await provider.list(path("Movies", "Alien (1979).mkv"));
+    expect(!notDir.ok && notDir.error.code).toBe("NOT_A_DIRECTORY");
+  });
+
+  it("reports free space and refuses changes until M3", async () => {
+    expect(unwrap(await provider.freeSpace())).toBeGreaterThan(0);
+    const result = await provider.mkdir(path("new"));
+    expect(!result.ok && result.error.code).toBe("UNSUPPORTED");
+  });
+
+  it("lists 10,000 entries quickly", async () => {
+    const big = join(dir, "big");
+    mkdirSync(big);
+    for (let index = 0; index < 10_000; index += 1) writeFileSync(join(big, `file-${index}.txt`), "");
+    const started = performance.now();
+    const listing = unwrap(await provider.list(path("big")));
+    const elapsed = performance.now() - started;
+    expect(listing.entries).toHaveLength(10_000);
+    expect(elapsed).toBeLessThan(500);
+  });
+
+  it("probes case sensitivity of the root's filesystem", async () => {
+    const sensitive = await probeCaseSensitivity(dir); // "root" on the test machine's disk
+    const upper = join(temp.path, "ROOT");
+    const exists = (() => {
+      try {
+        return statSync(upper).ino === statSync(dir).ino;
+      } catch {
+        return false;
+      }
+    })();
+    expect(sensitive).toBe(!exists);
+    expect(await probeCaseSensitivity(join(temp.path, "missing"))).toBeUndefined();
+  });
+});

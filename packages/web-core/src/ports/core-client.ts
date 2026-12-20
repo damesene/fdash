@@ -31,4 +31,14 @@ export interface CoreClient {
   health(): Promise<ClientResult<RouteResponse<typeof routes.health>>>;
   me(): Promise<ClientResult<RouteResponse<typeof routes.me>>>;
   listRoots(): Promise<ClientResult<RouteResponse<typeof routes.listRoots>>>;
+  /** The root a path is in (`path` in text form, `VfsPath.toString` on the server). */
+  getRoot(path: string): Promise<ClientResult<RouteResponse<typeof routes.getRoot>>>;
+  /** One page of a directory listing; pass the previous page's `cursor` while `complete` is false. */
+  listDirectory(
+    path: string,
+    options?: { readonly showHidden?: boolean; readonly cursor?: string },
+  ): Promise<ClientResult<RouteResponse<typeof routes.listDirectory>>>;
+  stat(path: string): Promise<ClientResult<RouteResponse<typeof routes.stat>>>;
+  /** URL that downloads a file (or shows it inline in a viewer); the browser streams it. */
+  contentUrl(path: string, disposition: "inline" | "attachment"): string;
 }

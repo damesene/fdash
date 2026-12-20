@@ -3,13 +3,21 @@ import { join } from "node:path";
 import fastifyStatic from "@fastify/static";
 import { SystemClock } from "@fdash/adapters-node";
 import { type Clock, IdempotencyCache } from "@fdash/application";
-import { API_PREFIX, API_VERSION, API_VERSION_HEADER, BUILD_VERSION_HEADER } from "@fdash/contracts";
+import {
+  API_PREFIX,
+  API_VERSION,
+  API_VERSION_HEADER,
+  BUILD_VERSION_HEADER,
+  decodeQuery,
+} from "@fdash/contracts";
 import { domainError } from "@fdash/domain";
 import Fastify, { type FastifyInstance } from "fastify";
 import type { Core } from "../../core/bootstrap.ts";
 import type { HttpContext } from "./register-route.ts";
 import { sendError } from "./register-route.ts";
+import { checkMutatingRequest } from "./request-guard.ts";
 import { registerCoreRoutes } from "./routes/core-routes.ts";
+import { registerFileRoutes } from "./routes/file-routes.ts";
 
 export interface HttpServerOptions {
   /** Used for the Origin check; `null` falls back to the request's Host header. */
@@ -27,13 +35,24 @@ export interface HttpServerOptions {
 /** Idempotency keys live this long (B3); retries after a lost response come within seconds. */
 const IDEMPOTENCY_TTL_MS = 10 * 60 * 1000;
 const IDEMPOTENCY_MAX_KEYS = 10_000;
+const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+const INVALID_QUERY: Record<string, string> = Object.freeze({});
 
 /**
  * The HTTP transport: a thin Fastify layer over the core. Knows nothing about how the core was
  * built, so a desktop shell can reuse the core with a different transport.
  */
 export async function createHttpServer(core: Core, options: HttpServerOptions): Promise<FastifyInstance> {
-  const app = Fastify({ logger: false, trustProxy: false, bodyLimit: 1024 * 1024 });
+  const app = Fastify({
+    logger: false,
+    trustProxy: false,
+    bodyLimit: 1024 * 1024,
+    // Strict decoding (G42): `+` stays a plus, invalid UTF-8 escapes and repeated keys are refused.
+    routerOptions: {
+      // Parsing runs during routing, where a throw escapes; the onRequest hook answers the marker.
+      querystringParser: (query) => decodeQuery(query) ?? INVALID_QUERY,
+    },
+  });
   const context: HttpContext = {
     core,
     publicUrl: options.publicUrl,
@@ -52,6 +71,21 @@ export async function createHttpServer(core: Core, options: HttpServerOptions): 
     return payload;
   });
 
+  // CSRF and Origin rules for every state-changing request to the API, before routing: also unknown
+  // routes and routes registered outside `registerRoute` are covered (brief 12).
+  app.addHook("onRequest", async (request, reply) => {
+    if (request.query === INVALID_QUERY) {
+      await sendError(reply, domainError("VALIDATION_ERROR", "Malformed query string"), context);
+      return;
+    }
+    const isApi = request.url === API_PREFIX || request.url.startsWith(`${API_PREFIX}/`);
+    if (!isApi || SAFE_METHODS.has(request.method)) return;
+    const rejected = checkMutatingRequest(request, context.publicUrl);
+    if (rejected !== undefined) {
+      await sendError(reply, rejected, context);
+    }
+  });
+
   app.setErrorHandler((error, _request, reply) => {
     const status =
       typeof error === "object" && error !== null && "statusCode" in error ? Number(error.statusCode) : 500;
@@ -63,6 +97,7 @@ export async function createHttpServer(core: Core, options: HttpServerOptions): 
   });
 
   registerCoreRoutes(app, context, options.version);
+  registerFileRoutes(app, context);
 
   const staticDir = options.staticDir;
   if (staticDir !== undefined && existsSync(join(staticDir, "index.html"))) {

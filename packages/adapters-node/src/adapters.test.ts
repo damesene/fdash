@@ -1,6 +1,6 @@
 import type { CoreEvent } from "@fdash/application";
 import { RecordingLogger } from "@fdash/application/testing";
-import { OWNER_IDENTITY, type RootId, type UserId, unwrap } from "@fdash/domain";
+import { OWNER_IDENTITY, type RootId, type UserId, unwrap, type VfsPath } from "@fdash/domain";
 import { describe, expect, it } from "vitest";
 import { InProcessEventBus } from "./events/in-process-event-bus.ts";
 import { SingleUserIdentityProvider } from "./identity/single-user-identity-provider.ts";
@@ -92,11 +92,12 @@ describe("LocalRootRegistry", () => {
     expect(JSON.stringify(registry.list())).not.toContain("/data");
   });
 
-  it("distinguishes unknown roots from file access not yet implemented (M1)", () => {
+  it("serves each known root through one local provider", () => {
     const unknown = registry.provider("nope" as RootId);
     const known = registry.provider("media" as RootId);
     expect(unknown.ok ? "" : unknown.error.code).toBe("NOT_FOUND");
-    expect(known.ok ? "" : known.error.code).toBe("UNSUPPORTED");
+    expect(known.ok && known.value.root.equals(registry.list()[0]?.path as VfsPath)).toBe(true);
+    expect(registry.provider("media" as RootId)).toEqual(known);
   });
 
   it("derives capabilities from the platform", () => {

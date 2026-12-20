@@ -1,5 +1,6 @@
-import { OWNER_IDENTITY } from "@fdash/domain";
+import { OWNER_IDENTITY, unwrap, VfsPath } from "@fdash/domain";
 import { describe, expect, it } from "vitest";
+import { RootResolver } from "../mounts/root-resolver.ts";
 import { FakeClock } from "../testing/fake-clock.ts";
 import { FixedAccessPolicy } from "../testing/fixed-access-policy.ts";
 import { InMemoryRootRegistry } from "../testing/in-memory-root-registry.ts";
@@ -14,19 +15,28 @@ import { createUseCases, type UseCases } from "./use-cases.ts";
 
 type Probe = (useCases: UseCases) => Promise<"denied" | "nothingVisible" | "allowed">;
 
+const file = unwrap(VfsPath.parseText("media:/docs/a.txt"));
+const denied = (result: { readonly ok: boolean }) => (result.ok ? "allowed" : "denied");
+
 const PROBES: Record<keyof UseCases, Probe> = {
   listRoots: async (useCases) =>
     (await useCases.listRoots.execute(OWNER_IDENTITY)).length === 0 ? "nothingVisible" : "allowed",
+  getRoot: async (useCases) => denied(await useCases.getRoot.execute(OWNER_IDENTITY, file)),
+  listDirectory: async (useCases) =>
+    denied(await useCases.listDirectory.execute(OWNER_IDENTITY, file.rootPath, { showHidden: true })),
+  statEntry: async (useCases) => denied(await useCases.statEntry.execute(OWNER_IDENTITY, file)),
+  readContent: async (useCases) => denied(await useCases.readContent.execute(OWNER_IDENTITY, file)),
 };
 
 function build(decision: "allow" | "deny") {
   const clock = new FakeClock();
   const access = new FixedAccessPolicy(decision);
   const roots = new InMemoryRootRegistry([
-    new InMemoryVfs({ rootId: "media" as never, clock }),
+    new InMemoryVfs({ rootId: "media" as never, clock }).seedFile("/docs/a.txt", "a"),
     new InMemoryVfs({ rootId: "backup" as never, clock }),
   ]);
-  return { access, useCases: createUseCases({ roots, access }) };
+  const resolver = new RootResolver({ registry: roots, clock, idleGraceMs: 1000 });
+  return { access, useCases: createUseCases({ roots, resolver, access }) };
 }
 
 describe("access policy coverage", () => {

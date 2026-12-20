@@ -55,6 +55,9 @@ export function registerRoute<C extends RouteContract>(
   contract: C,
   handler: (input: RouteInput<C>) => Promise<RouteOutput<C>> | RouteOutput<C>,
 ): void {
+  if (contract.streaming !== undefined) {
+    throw new Error(`${contract.path} streams its body; register it by hand with prepareRequest`);
+  }
   app.route({
     method: contract.method,
     url: `${API_PREFIX}${contract.path}`,
