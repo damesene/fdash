@@ -1,4 +1,5 @@
 import { Readable } from "node:stream";
+import { ByteSourceError } from "@fdash/application";
 import { API_PREFIX, routes } from "@fdash/contracts";
 import { type DomainError, displayName, domainError, err, ok, type Result, VfsPath } from "@fdash/domain";
 import type { FastifyInstance } from "fastify";
@@ -76,7 +77,15 @@ export function registerFileRoutes(app: FastifyInstance, context: HttpContext): 
           .send();
       }
       if (!content.ok) return sendError(reply, content.error, context);
-      const { entry, data, range, requestedName } = content.value;
+      const { entry, range, requestedName } = content.value;
+      // GET pulls the first chunk before any header is set: the file is opened and verified then,
+      // and a failure (replaced, gone) is still answered as a normal error (M1 recheck).
+      let body: Readable | undefined;
+      if (request.method !== "HEAD") {
+        const started = await startStream(content.value.data);
+        if (!started.ok) return sendError(reply, started.error, context);
+        body = started.value;
+      }
       // The name the user asked for: a link downloads under its own name.
       const name = displayName(requestedName);
       const disposition = query.disposition ?? "attachment";
@@ -92,10 +101,33 @@ export function registerFileRoutes(app: FastifyInstance, context: HttpContext): 
       if (range !== undefined) {
         reply.code(206).header("content-range", `bytes ${range.start}-${range.end - 1}/${entry.size}`);
       }
-      // The source opens the file only when read, so a HEAD request touches no content.
-      return request.method === "HEAD"
-        ? reply.send()
-        : reply.send(Readable.from(data, { objectMode: false }));
+      // A failure after this point (the file shrank) aborts the response; the client sees a short body.
+      return body === undefined ? reply.send() : reply.send(body);
     },
   });
+}
+
+/** Reads the first chunk of `source`, then streams it and the rest; a failure before that is a value. */
+async function startStream(source: AsyncIterable<Uint8Array>): Promise<Result<Readable, DomainError>> {
+  const iterator = source[Symbol.asyncIterator]();
+  let first: IteratorResult<Uint8Array>;
+  try {
+    first = await iterator.next();
+  } catch (error) {
+    if (error instanceof ByteSourceError) return err(error.error);
+    throw error;
+  }
+  async function* all(): AsyncGenerator<Uint8Array> {
+    if (first.done === true) return;
+    yield first.value;
+    for (;;) {
+      const next = await iterator.next();
+      if (next.done === true) return;
+      yield next.value;
+    }
+  }
+  const stream = Readable.from(all(), { objectMode: false });
+  // A response destroyed early must release the provider's file handle.
+  stream.once("close", () => void iterator.return?.());
+  return ok(stream);
 }

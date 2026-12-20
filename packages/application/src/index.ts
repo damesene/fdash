@@ -30,6 +30,7 @@ export type {
   VfsProviderDeclaration,
 } from "./plugins.ts";
 export type * from "./ports/index.ts";
+export { ByteSourceError } from "./ports/vfs-provider.ts";
 export {
   cancelRestart,
   holdsNewJobs,

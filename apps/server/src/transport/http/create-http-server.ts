@@ -78,10 +78,10 @@ export async function createHttpServer(core: Core, options: HttpServerOptions): 
       await sendError(reply, domainError("VALIDATION_ERROR", "Malformed query string"), context);
       return;
     }
+    // Every state-changing request, whatever its target: the router normalises percent escapes and
+    // absolute-form targets (`POST http://host/api/v1/...`), so matching the raw URL against the
+    // API prefix could be bypassed (M1 recheck). Nothing outside the API accepts such methods.
     if (SAFE_METHODS.has(request.method)) return;
-    // The router decodes percent escapes (`/%61pi/v1` is `/api/v1`), so the check looks at the
-    // decoded path; a path that does not decode is checked too (M1-06).
-    if (!isApiPath(request.url)) return;
     const rejected = checkMutatingRequest(request, context.publicUrl);
     if (rejected !== undefined) {
       await sendError(reply, rejected, context);
@@ -119,16 +119,4 @@ export async function createHttpServer(core: Core, options: HttpServerOptions): 
   });
 
   return app;
-}
-
-function isApiPath(url: string): boolean {
-  const [path = ""] = url.split("?");
-  let decoded: string;
-  try {
-    decoded = decodeURIComponent(path);
-  } catch {
-    return true;
-  }
-  const lower = decoded.toLowerCase();
-  return lower === API_PREFIX || lower.startsWith(`${API_PREFIX}/`);
 }

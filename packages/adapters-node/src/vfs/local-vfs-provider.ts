@@ -1,8 +1,15 @@
 import type { Stats } from "node:fs";
 import { constants } from "node:fs";
-import { type FileHandle, lstat, open, readdir, realpath, statfs } from "node:fs/promises";
-import { sep } from "node:path";
-import type { ByteRange, ByteSource, CancellationSignal, ListOptions, VfsProvider } from "@fdash/application";
+import { type FileHandle, lstat, open, readdir, readlink, realpath, statfs } from "node:fs/promises";
+import { dirname, resolve as resolvePath, sep } from "node:path";
+import {
+  type ByteRange,
+  type ByteSource,
+  ByteSourceError,
+  type CancellationSignal,
+  type ListOptions,
+  type VfsProvider,
+} from "@fdash/application";
 import {
   type DirectoryListing,
   type DomainError,
@@ -172,10 +179,10 @@ export class LocalVfsProvider implements VfsProvider {
       readChunks(
         async () => {
           const reopened = await this.#openChecked(path);
-          if (!reopened.ok) throw new StoredError(reopened.error);
+          if (!reopened.ok) throw new ByteSourceError(reopened.error);
           if (reopened.value.ino !== identity.ino || reopened.value.dev !== identity.dev) {
             await reopened.value.handle.close();
-            throw new StoredError(
+            throw new ByteSourceError(
               domainError("IO_ERROR", "The file was replaced before it was read", {
                 path: path.toString(),
                 reason: "changed",
@@ -320,16 +327,35 @@ export class LocalVfsProvider implements VfsProvider {
       : err(domainError("OUTSIDE_ROOT", "The path leads outside its root", { path: path.toString() }));
   }
 
+  /**
+   * Whether `path`, which does not resolve, goes through a link out of the root: an ancestor that
+   * resolves outside, or a link (also a dangling one) whose target lies outside. Used to answer
+   * `OUTSIDE_ROOT` instead of `NOT_FOUND` or `PERMISSION_DENIED`, which would tell what exists
+   * outside the root (M1-05).
+   */
   async #leadsOutside(realRoot: Buffer, path: VfsPath): Promise<boolean> {
-    for (let length = path.segments.length - 1; length >= 0; length -= 1) {
-      let joined = realRoot;
-      for (const segment of path.segments.slice(0, length)) {
-        joined = join(joined, Buffer.from(entryNameToBytes(segment)));
-      }
+    let joined = realRoot;
+    for (const segment of path.segments) {
+      joined = join(joined, Buffer.from(entryNameToBytes(segment)));
+      let stats: Stats;
       try {
-        return !isInside(await realpath(joined, { encoding: "buffer" }), realRoot);
+        stats = await lstat(joined);
       } catch {
-        // Keep walking up.
+        return false; // Missing inside the root: an ordinary NOT_FOUND.
+      }
+      if (!stats.isSymbolicLink()) continue;
+      try {
+        const real = await realpath(joined, { encoding: "buffer" });
+        if (!isInside(real, realRoot)) return true;
+        joined = real;
+      } catch {
+        // Dangling: judge by where it points, without asking the filesystem about it.
+        const target = await readlink(joined, { encoding: "buffer" });
+        const absolute = Buffer.from(
+          resolvePath(dirname(joined.toString("latin1")), target.toString("latin1")),
+          "latin1",
+        );
+        return !isInside(absolute, realRoot);
       }
     }
     return false;
@@ -438,16 +464,6 @@ function rootName(path: VfsPath): EntryName {
   return name.value;
 }
 
-/** A DomainError carried through an async iterator, which can only throw. */
-class StoredError extends Error {
-  readonly error: DomainError;
-
-  constructor(error: DomainError) {
-    super(error.message);
-    this.error = error;
-  }
-}
-
 async function* readChunks(
   openFile: () => Promise<FileHandle>,
   start: number,
@@ -461,7 +477,14 @@ async function* readChunks(
       if (want <= 0) return;
       const buffer = Buffer.allocUnsafe(want);
       const { bytesRead } = await handle.read(buffer, 0, want, position);
-      if (bytesRead === 0) return;
+      if (bytesRead === 0) {
+        if (end === undefined) return;
+        // Fewer bytes than announced: fail, so the transport aborts instead of leaving the client
+        // waiting for bytes that never come (M1-01).
+        throw new ByteSourceError(
+          domainError("IO_ERROR", "The file shrank while it was read", { reason: "changed" }),
+        );
+      }
       position += bytesRead;
       yield buffer.subarray(0, bytesRead);
     }

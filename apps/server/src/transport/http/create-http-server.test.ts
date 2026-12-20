@@ -90,6 +90,7 @@ describe("HTTP transport", () => {
         return ok({ text: body.text, revision: stored });
       },
     );
+    app.post("/api/v1/hand-registered", async () => ({ ok: true }));
     await app.ready();
   }
 
@@ -193,6 +194,18 @@ describe("HTTP transport", () => {
 
     it("rejects a malformed Origin", async () => {
       expect((await post({ "x-fdash": "1", origin: "not a url" })).statusCode).toBe(403);
+    });
+
+    it("checks CSRF and Origin on every state-changing request, also outside contract routes", async () => {
+      const foreign = { origin: "https://evil.example", host: "fdash.local" };
+      for (const url of [
+        "/api/v1/hand-registered",
+        "http://fdash.local/api/v1/hand-registered",
+        "/%61pi/v1/x",
+      ]) {
+        const response = await app.inject({ method: "POST", url, headers: foreign, payload: {} });
+        expect(response.statusCode, url).toBe(403);
+      }
     });
 
     it("bases changes of user data on If-Match and answers the new revision as ETag", async () => {

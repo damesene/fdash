@@ -160,3 +160,21 @@ and security or process relevant), and recheck before tagging `m1-done`.
 | M1-19   | fixed         | The root's real path is resolved on every call.                                                                                             |
 | M1-20   | fixed         | Listings are sorted by name.                                                                                                                |
 | M1-21   | kept          | Decision logged: `contentUrl` stays in the port.                                                                                            |
+
+## Recheck (2026-12-20) and fixes
+
+The recheck found M1-01, M1-05, M1-06, M1-11, M1-12 and M1-13 only partly fixed, one regression and
+three further minor points. Fixed:
+
+| Item                                        | Change                                                                                                                                                      |
+| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Regression: lazy open failure after headers | GET pulls the first chunk before any header is set; a failure there is a normal `ApiError` (`ByteSourceError` carries the `DomainError` out of the stream). |
+| M1-01 shrink                                | A source bounded by `end` that ends early throws `ByteSourceError` (`IO_ERROR`, `reason: changed`); the response is aborted instead of hanging. Test added. |
+| M1-05 dangling links                        | `#leadsOutside` walks the path with `lstat`; a dangling link pointing out of the root is `OUTSIDE_ROOT`, one pointing inside stays `NOT_FOUND`. Test added. |
+| M1-06 absolute-form bypass                  | The CSRF hook checks every state-changing request regardless of target; test with a hand-registered route, an absolute-form target and an encoded prefix.   |
+| M1-11 intermediate links                    | Rights granularity per root documented in ADR-0016; path-level policies are backlog.                                                                        |
+| M1-12 provider test                         | Median of 5 runs.                                                                                                                                           |
+| M1-13 stat and disposition                  | Stat over HTTP and `Content-Disposition` for the invalid UTF-8 name tested.                                                                                 |
+| M1-09 unit tests                            | `http-range.test.ts`.                                                                                                                                       |
+| M1-02 nits                                  | Names that are not UTF-8 and case swaps that are not one-to-one are skipped by the probe.                                                                   |
+| Docs claiming the tag early                 | The tag is set right after this round.                                                                                                                      |

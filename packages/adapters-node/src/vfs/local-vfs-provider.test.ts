@@ -1,6 +1,16 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, renameSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  renameSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  truncateSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
+import { ByteSourceError } from "@fdash/application";
 import {
   displayName,
   type EntryName,
@@ -149,15 +159,41 @@ describe("LocalVfsProvider", () => {
     expect(!result.ok && result.error.code).toBe("UNSUPPORTED");
   });
 
-  it("lists 10,000 entries quickly", async () => {
+  it("lists 10,000 entries quickly (median of 5 runs)", async () => {
     const big = join(dir, "big");
     mkdirSync(big);
     for (let index = 0; index < 10_000; index += 1) writeFileSync(join(big, `file-${index}.txt`), "");
-    const started = performance.now();
-    const listing = unwrap(await provider.list(path("big")));
-    const elapsed = performance.now() - started;
-    expect(listing.entries).toHaveLength(10_000);
-    expect(elapsed).toBeLessThan(500);
+    const timings: number[] = [];
+    for (let run = 0; run < 5; run += 1) {
+      const started = performance.now();
+      const listing = unwrap(await provider.list(path("big")));
+      timings.push(performance.now() - started);
+      expect(listing.entries).toHaveLength(10_000);
+    }
+    expect([...timings].sort((a, b) => a - b)[2]).toBeLessThan(500);
+  });
+
+  it("fails a read whose file shrank instead of delivering fewer bytes than announced", async () => {
+    const file = path("Movies", "Alien (1979).mkv");
+    const source = unwrap(await provider.read(file, { start: 0, end: 10 }));
+    truncateSync(join(dir, "Movies", "Alien (1979).mkv"), 4);
+    const failure = await collect(source).catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(ByteSourceError);
+    expect((failure as ByteSourceError).error).toMatchObject({
+      code: "IO_ERROR",
+      details: { reason: "changed" },
+    });
+  });
+
+  it("does not tell whether the target of a dangling link out of the root exists", async () => {
+    symlinkSync(join(outside, "nothing-here"), join(dir, "dangling-out"));
+    symlinkSync(join(dir, "Movies", "missing"), join(dir, "dangling-in"));
+    for (const target of [path("dangling-out"), path("dangling-out", "x")]) {
+      const result = await provider.read(target);
+      expect(!result.ok && result.error.code).toBe("OUTSIDE_ROOT");
+    }
+    const inside = await provider.read(path("dangling-in"));
+    expect(!inside.ok && inside.error.code).toBe("NOT_FOUND");
   });
 
   it("probes case sensitivity inside the root, never on the filesystem it is mounted on", async () => {

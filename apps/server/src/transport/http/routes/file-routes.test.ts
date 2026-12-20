@@ -170,6 +170,11 @@ describe("file routes over a real root", () => {
     expect(colon.headers["content-disposition"]).toContain("filename*=UTF-8''colon%3A%20100%25.txt");
     const bytes = await get(`/api/v1/fs/content?path=${q("media:/docs/b%FF.t")}`);
     expect(bytes.body).toBe("bytes");
+    expect(bytes.headers["content-disposition"]).toBe(
+      `attachment; filename="b_xFF.t"; filename*=UTF-8''b%5CxFF.t`,
+    );
+    const stat = await get(`/api/v1/fs/stat?path=${q("media:/docs/b%FF.t")}`);
+    expect(EntrySchema.parse(stat.json())).toMatchObject({ displayName: "b\\xFF.t", size: 5 });
     const listed = DirectoryListingSchema.parse(
       (await get(`/api/v1/fs/list?path=${q("media:/docs")}`)).json(),
     );

@@ -130,12 +130,15 @@ export class LocalRootRegistry implements RootRegistry {
 export async function probeCaseSensitivity(osPath: string): Promise<boolean | undefined> {
   try {
     const real = await realpath(osPath);
-    const names = await readdir(real);
+    // Names that are not valid UTF-8 cannot be looked up through strings; they are skipped.
+    const names = (await readdir(real, { encoding: "buffer" }))
+      .filter((raw) => Buffer.from(raw.toString("utf8")).equals(raw))
+      .map((raw) => raw.toString("utf8"));
     for (const name of names.slice(0, 1000)) {
-      const swapped = [...name]
-        .map((c) => (c === c.toLowerCase() ? c.toUpperCase() : c.toLowerCase()))
-        .join("");
-      if (swapped === name || names.includes(swapped)) continue;
+      const swapped = swapCase(name);
+      // Only simple one-to-one case pairs decide (`ß` becomes `SS`, which proves nothing).
+      if (swapped === name || swapped.length !== name.length || swapCase(swapped) !== name) continue;
+      if (names.includes(swapped)) continue;
       const original = await lstat(join(real, name));
       try {
         const other = await lstat(join(real, swapped));
@@ -148,4 +151,8 @@ export async function probeCaseSensitivity(osPath: string): Promise<boolean | un
   } catch {
     return undefined;
   }
+}
+
+function swapCase(text: string): string {
+  return [...text].map((c) => (c === c.toLowerCase() ? c.toUpperCase() : c.toLowerCase())).join("");
 }
