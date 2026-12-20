@@ -3,6 +3,7 @@ import { ApiErrorSchema, ERROR_CODES, VfsPathSchema } from "./common.ts";
 import { EntrySchema } from "./entries.ts";
 import { routes } from "./http/routes.ts";
 import {
+  announcedWorkerProtocolVersion,
   incompatibleWorkerProtocolDetails,
   SupervisorToWorkerSchema,
   WORKER_PROTOCOL_VERSION,
@@ -287,6 +288,17 @@ describe("worker IPC protocol", () => {
     expect(incompatibleWorkerProtocolDetails({ worker: undefined, server: 2 }).workerVersion).toBe(
       "undefined",
     );
+  });
+
+  it("reads the announced protocol version of a first message before validating it", () => {
+    expect(announcedWorkerProtocolVersion({ type: "ready", protocolVersion: "v9", junk: 1 }, "ready")).toBe(
+      "v9",
+    );
+    expect(announcedWorkerProtocolVersion({ type: "start", protocolVersion: 3 }, "start")).toBe(3);
+    expect(announcedWorkerProtocolVersion({ type: "start", protocolVersion: 3 }, "ready")).toBeUndefined();
+    expect(announcedWorkerProtocolVersion({ type: "heartbeat" }, "ready")).toBeUndefined();
+    expect(announcedWorkerProtocolVersion(null, "ready")).toBeUndefined();
+    expect(announcedWorkerProtocolVersion("ready", "ready")).toBeUndefined();
   });
 });
 

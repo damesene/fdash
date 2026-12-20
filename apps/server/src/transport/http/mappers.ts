@@ -1,4 +1,11 @@
-import { errorToDto, planToDto, progressToDto, questionToDto, toPathDto } from "@fdash/adapters-node";
+import {
+  errorToDto,
+  planToDto,
+  progressToDto,
+  questionToDto,
+  resultToDto,
+  toPathDto,
+} from "@fdash/adapters-node";
 import type { JobView } from "@fdash/application";
 import type { DirectoryListingDto, EntryDto, JobDto, RootDto, UserDto } from "@fdash/contracts";
 import {
@@ -59,15 +66,7 @@ export function toJobDto(view: JobView): JobDto {
       : { draft: { mode: job.draft.mode, sources: job.draft.sources.map(toPathDto) } }),
     ...(job.task === undefined ? {} : { task: { pluginId: job.task.pluginId, taskName: job.task.taskName } }),
     progress: progressToDto(job.progress),
-    ...(job.result === undefined
-      ? {}
-      : {
-          result: {
-            ...(job.result.planId === undefined ? {} : { planId: job.result.planId }),
-            ...(job.result.itemsSkipped === undefined ? {} : { itemsSkipped: job.result.itemsSkipped }),
-            ...(job.result.warnings === undefined ? {} : { warnings: [...job.result.warnings] }),
-          },
-        }),
+    ...(job.result === undefined ? {} : { result: resultToDto(job.result) }),
     ...(job.error === undefined ? {} : { error: errorToDto(job.error) }),
     ...(question === undefined ? {} : { question: questionToDto(question) }),
     createdAt: job.createdAt,

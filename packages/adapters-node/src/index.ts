@@ -41,6 +41,7 @@ export {
   progressToDto,
   questionFromDto,
   questionToDto,
+  resultToDto,
   stepFromDto,
   stepToDto,
 } from "./wire/job-event-dto.ts";

@@ -6,11 +6,13 @@ import {
   progressToDto,
   questionToDto,
   removePartialFiles,
+  resultToDto,
   stepToDto,
   toPathDto,
 } from "@fdash/adapters-node";
 import type { JobAnswer, MessageTransport, RootRegistry } from "@fdash/application";
 import {
+  announcedWorkerProtocolVersion,
   incompatibleWorkerProtocolDetails,
   type SupervisorToWorker,
   SupervisorToWorkerSchema,
@@ -81,7 +83,7 @@ export class WorkerRuntime {
   }
 
   #handle(raw: unknown): void {
-    const version = startProtocolVersion(raw);
+    const version = announcedWorkerProtocolVersion(raw, "start");
     if (version !== undefined && version !== WORKER_PROTOCOL_VERSION) {
       // G19: say why, so the job fails as incompatible and not as a crash.
       this.#send({
@@ -175,7 +177,7 @@ export class WorkerRuntime {
     this.#send({
       type: "result",
       status: outcome.status,
-      ...(resultToDto(outcome.result) ?? {}),
+      ...(resultSummary(outcome.result) ?? {}),
       ...(outcome.status === "failed" ? { error: errorToDto(outcome.error) } : {}),
     });
     this.#finish(WORKER_EXIT_CODES.completed);
@@ -298,20 +300,8 @@ function completedOf(job: WorkerJob): ReadonlySet<StepRef> {
   return new Set(job.kind === "plan" ? (job.completedSteps as StepRef[]) : []);
 }
 
-/** The `protocolVersion` of a `start` message, read before full validation (G19). */
-function startProtocolVersion(raw: unknown): unknown {
-  if (typeof raw !== "object" || raw === null) return undefined;
-  const message = raw as { readonly type?: unknown; readonly protocolVersion?: unknown };
-  return message.type === "start" ? message.protocolVersion : undefined;
-}
-
 /** The summary for the `result` message; nothing when there is nothing to say. */
-function resultToDto(
-  result: JobResult,
-): { result: { itemsSkipped?: number; warnings?: string[] } } | undefined {
-  const dto = {
-    ...(result.itemsSkipped === undefined ? {} : { itemsSkipped: result.itemsSkipped }),
-    ...(result.warnings === undefined ? {} : { warnings: [...result.warnings] }),
-  };
+function resultSummary(result: JobResult): { result: ReturnType<typeof resultToDto> } | undefined {
+  const dto = resultToDto(result);
   return Object.keys(dto).length === 0 ? undefined : { result: dto };
 }
