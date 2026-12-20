@@ -1,0 +1,85 @@
+import { expect, test } from "@playwright/test";
+import {
+  clearJobs,
+  clearUserData,
+  DEEP_PATH,
+  LONG_FILE_NAME,
+  resetWorkRoot,
+  writeLongNames,
+} from "./fixtures/work-root.ts";
+import { FdashApp } from "./pages/fdash-app.ts";
+
+/**
+ * The app never scrolls or overflows as a whole (owner requirement for M4, docs/testing.md), on
+ * the desktop and the phone profile, in both layouts and at several widths: only inner areas
+ * (lists, tab strips, dialogs, the jobs drawer) scroll, and long names never widen the page.
+ */
+
+const WIDTHS = [320, 412, 860, 940, 1400] as const;
+const DEEP_FOLDER = "fifth-level-folder";
+
+test.beforeEach(async ({ request }) => {
+  await clearJobs(request);
+  await clearUserData(request);
+  resetWorkRoot();
+  writeLongNames();
+});
+
+/** Runs `check` at every width, in the layout each width gets. */
+async function atEveryWidth(app: FdashApp, check: (width: number) => Promise<void>): Promise<void> {
+  for (const width of WIDTHS) {
+    await app.resizeTo(width);
+    await check(width);
+  }
+}
+
+test("the roots overview and a folder with long names and a deep path", async ({ page }) => {
+  const app = new FdashApp(page);
+  await app.open();
+  await atEveryWidth(app, () => app.expectNoPageOverflow());
+  await app.showFolder(DEEP_PATH, DEEP_FOLDER);
+  await app.expectEntry(LONG_FILE_NAME);
+  await atEveryWidth(app, () => app.expectNoPageOverflow());
+});
+
+test("the reload notice, the jobs drawer and the clipboard bar", async ({ page }) => {
+  const app = new FdashApp(page);
+  await app.reportNewerServerBuild();
+  await app.open();
+  await expect(app.reloadButton).toBeVisible();
+  await app.jobs.open();
+  await app.showFolder(DEEP_PATH, DEEP_FOLDER);
+  // Selecting the long name (selection mode with the action bar in the single layout), then
+  // copying it shows the clipboard bar.
+  await app.press("End", "Insert");
+  await atEveryWidth(app, () => app.expectNoPageOverflow());
+  await app.press("Control+c");
+  await app.clipboard.expectDrafts([`Copy: ${LONG_FILE_NAME}`]);
+  await atEveryWidth(app, () => app.expectNoPageOverflow());
+});
+
+test("every dialog fits the window", async ({ page }) => {
+  const app = new FdashApp(page);
+  await app.open();
+  await app.showFolder(DEEP_PATH, DEEP_FOLDER);
+
+  const dialogs: { name: string; open: () => Promise<void> }[] = [
+    { name: "Settings", open: () => app.openSettings() },
+    { name: "New folder", open: () => app.press("F7") },
+    { name: "Rename", open: () => app.press("F2") },
+    { name: "Delete", open: () => app.press("F8") },
+    { name: "Copy to folder", open: () => app.press("F5") },
+    { name: "Bookmarks", open: async () => void (await app.openBookmarks()) },
+  ];
+  for (const dialog of dialogs) {
+    // The last width was the widest: the dual layout.
+    await (await app.activeList()).focus();
+    await app.press("Home");
+    await dialog.open();
+    const shown = app.dialog(dialog.name);
+    await expect(shown).toBeVisible();
+    await atEveryWidth(app, () => app.expectNoPageOverflow());
+    await app.press("Escape");
+    await expect(shown).toBeHidden();
+  }
+});

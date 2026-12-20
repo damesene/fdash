@@ -62,3 +62,47 @@ export async function clearJobs(request: APIRequestContext): Promise<void> {
   }
   throw new Error("Jobs of earlier tests could not be removed");
 }
+
+/** Removes the saved tab sets and bookmarks of earlier tests through the API. */
+export async function clearUserData(request: APIRequestContext): Promise<void> {
+  const headers = { "x-fdash": "1" };
+  const { tabSets } = (await (await request.get("/api/v1/me/tab-sets")).json()) as {
+    tabSets: { id: string; revision: number }[];
+  };
+  for (const set of tabSets) {
+    const response = await request.delete(`/api/v1/me/tab-sets/${set.id}`, {
+      headers: { ...headers, "if-match": `"${set.revision}"` },
+    });
+    if (response.status() !== 204) throw new Error(`Tab set not removed: ${response.status()}`);
+  }
+  const bookmarks = await request.get("/api/v1/me/bookmarks");
+  const saved = await request.put("/api/v1/me/bookmarks", {
+    headers: { ...headers, "if-match": bookmarks.headers().etag ?? "" },
+    data: { bookmarks: [] },
+  });
+  if (saved.status() !== 200) throw new Error(`Bookmarks not cleared: ${saved.status()}`);
+}
+
+/** Creates `count` files `file-001.txt`, ... in `folder` of the work root (a list that scrolls). */
+export function writeManyFiles(folder: string, count: number): void {
+  mkdirSync(join(WORK_ROOT, folder), { recursive: true });
+  for (let index = 1; index <= count; index += 1)
+    writeFileSync(join(WORK_ROOT, folder, `file-${String(index).padStart(3, "0")}.txt`), String(index));
+}
+
+/** A file name of 200 characters (`long-name.txt` padded), for layouts that must not widen. */
+export const LONG_FILE_NAME = `${"very-long-file-name-".repeat(10).slice(0, 196)}.txt`;
+
+/** The deep folder of {@link writeLongNames} as text, e.g. for the path bar. */
+export const DEEP_PATH = `work:/${["a-rather-long-folder-name-for-the-breadcrumbs", "second-level", "third-level-with-a-long-name", "fourth", "fifth-level-folder"].join("/")}`;
+
+/**
+ * Creates a folder with a 200-character file name, and a deep path of long folder names whose
+ * breadcrumbs are wider than any window.
+ */
+export function writeLongNames(): void {
+  const deep = DEEP_PATH.slice("work:/".length).split("/");
+  mkdirSync(join(WORK_ROOT, ...deep), { recursive: true });
+  writeFileSync(join(WORK_ROOT, ...deep, LONG_FILE_NAME), "long");
+  writeFileSync(join(WORK_ROOT, ...deep, "short.txt"), "short");
+}

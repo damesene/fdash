@@ -152,12 +152,16 @@ test("keeps the browser's own function keys away (F3, F5, F7 do not reload or se
   await app.press("Alt+t");
   await expect(app.left.tabs).toHaveCount(2);
   // F7 opens the new folder dialog; F8 and F5 pressed in it still never reach the browser.
-  for (const key of ["F5", "F3", "F7", "F8", "F5"])
-    expect(await app.pressIsKeptFromBrowser(key), key).toBe(true);
+  for (const key of ["F3", "F7", "F8", "F5"]) expect(await app.pressIsKeptFromBrowser(key), key).toBe(true);
   await app.fileDialog.expectOpen("New folder");
   // A reload would have reset the workspace to one tab per panel.
   await expect(app.left.tabs).toHaveCount(2);
-  await expect(app.functionKey("Copy")).toBeDisabled();
+  await app.fileDialog.cancel("New folder");
+  // The other panel shows no folder, so F5 asks for the target in the folder picker (M4); keys
+  // pressed there stay away from the browser too.
+  for (const key of ["F5", "F3", "F7", "F5"]) expect(await app.pressIsKeptFromBrowser(key), key).toBe(true);
+  await app.picker.expectOpen("Copy to folder");
+  await expect(app.left.tabs).toHaveCount(2);
 });
 
 test("downloads the file under the cursor with Enter", async ({ page }) => {

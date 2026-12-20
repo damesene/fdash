@@ -6,10 +6,14 @@ import {
   type Route,
   type WebSocketRoute,
 } from "@playwright/test";
+import { ClipboardBar } from "./clipboard-bar.ts";
 import { ConflictDialog, FileActionDialog, UploadConflictDialog } from "./file-dialogs.ts";
 import { FilePanel } from "./file-panel.ts";
+import { FolderPicker } from "./folder-picker.ts";
 import { JobsDrawer } from "./jobs-drawer.ts";
+import { BookmarksList, CommandMenus, TabSetDialog } from "./menus.ts";
 import { SettingsDialog } from "./settings-dialog.ts";
+import { SingleLayout } from "./single-layout.ts";
 
 /** Control over the live event connection of a page (see `FdashApp.interceptLiveEvents`). */
 export interface LiveEvents {
@@ -31,6 +35,16 @@ export interface HeldRequests {
  * Entry point of the page object layer. Specs talk only to page objects; when the UI changes (even
  * its framework, as long as it stays a web UI) only this folder changes (docs/testing.md).
  */
+interface PageMeasure {
+  readonly scrollWidth: number;
+  readonly clientWidth: number;
+  readonly scrollHeight: number;
+  readonly clientHeight: number;
+  readonly scrolled: readonly number[];
+  readonly dialog: { left: number; top: number; right: number; bottom: number } | null;
+  readonly viewport: { width: number; height: number };
+}
+
 export class FdashApp {
   readonly #page: Page;
   readonly left: FilePanel;
@@ -40,6 +54,12 @@ export class FdashApp {
   readonly fileDialog: FileActionDialog;
   readonly conflict: ConflictDialog;
   readonly uploadConflict: UploadConflictDialog;
+  readonly clipboard: ClipboardBar;
+  readonly picker: FolderPicker;
+  readonly menus: CommandMenus;
+  readonly tabSetDialog: TabSetDialog;
+  /** The single layout (narrow windows, phones). */
+  readonly single: SingleLayout;
 
   constructor(page: Page) {
     this.#page = page;
@@ -50,11 +70,120 @@ export class FdashApp {
     this.fileDialog = new FileActionDialog(page);
     this.conflict = new ConflictDialog(page);
     this.uploadConflict = new UploadConflictDialog(page);
+    this.clipboard = new ClipboardBar(page);
+    this.picker = new FolderPicker(page);
+    this.menus = new CommandMenus(page);
+    this.tabSetDialog = new TabSetDialog(page);
+    this.single = new SingleLayout(page);
   }
 
   async open(path = "/"): Promise<void> {
     await this.#page.goto(path);
     await this.left.list.waitFor();
+  }
+
+  /** Opens the app in the single layout (a phone, or a narrow window). */
+  async openSingle(path = "/"): Promise<void> {
+    await this.#page.goto(path);
+    await this.single.list.waitFor();
+  }
+
+  /** Records haptic feedback (`navigator.vibrate`) from the next page load on. */
+  async recordVibrations(): Promise<void> {
+    await this.#page.addInitScript(`
+      window.__fdashVibrations = 0;
+      navigator.vibrate = () => { window.__fdashVibrations += 1; return true; };
+    `);
+  }
+
+  /** Waits until the page gave haptic feedback `count` times so far. */
+  async expectVibrations(count: number): Promise<void> {
+    await expect.poll(() => this.#page.evaluate("window.__fdashVibrations")).toBe(count);
+  }
+
+  /** Changes the window's width (the height stays). */
+  async resizeTo(width: number): Promise<void> {
+    const height = this.#page.viewportSize()?.height ?? 800;
+    await this.#page.setViewportSize({ width, height });
+  }
+
+  /**
+   * The app never scrolls or overflows as a whole (owner requirement, docs/testing.md): the
+   * document is no wider or taller than the viewport, trying to scroll the page leaves it where it
+   * is, and an open dialog fits the viewport.
+   */
+  async expectNoPageOverflow(): Promise<void> {
+    const measure = () =>
+      this.#page.evaluate<PageMeasure>(`(() => {
+        const root = document.documentElement;
+        window.scrollTo(10000, 10000);
+        document.body.scrollTo(10000, 10000);
+        const dialog = document.querySelector("dialog[open]")?.getBoundingClientRect();
+        return {
+          scrollWidth: root.scrollWidth,
+          clientWidth: root.clientWidth,
+          scrollHeight: root.scrollHeight,
+          clientHeight: root.clientHeight,
+          scrolled: [window.scrollX, window.scrollY, document.body.scrollLeft, document.body.scrollTop],
+          dialog: dialog === undefined ? null : { left: dialog.left, top: dialog.top, right: dialog.right, bottom: dialog.bottom },
+          viewport: { width: window.innerWidth, height: window.innerHeight },
+        };
+      })()`);
+    const size = await measure();
+    expect(size.scrollWidth, "document width").toBeLessThanOrEqual(size.clientWidth);
+    expect(size.scrollHeight, "document height").toBeLessThanOrEqual(size.clientHeight);
+    expect(size.clientWidth, "layout viewport width").toBeLessThanOrEqual(size.viewport.width);
+    expect(size.scrolled, "page scroll").toEqual([0, 0, 0, 0]);
+    if (size.dialog !== null) {
+      expect(size.dialog.left, "dialog left").toBeGreaterThanOrEqual(0);
+      expect(size.dialog.top, "dialog top").toBeGreaterThanOrEqual(0);
+      expect(size.dialog.right, "dialog right").toBeLessThanOrEqual(size.viewport.width);
+      expect(size.dialog.bottom, "dialog bottom").toBeLessThanOrEqual(size.viewport.height);
+    }
+    // A wheel over the app scrolls at most an inner area, never the page.
+    await this.#page.mouse.wheel(400, 400);
+    await expect.poll(() => this.#page.evaluate("[window.scrollX, window.scrollY]")).toEqual([0, 0]);
+  }
+
+  /** Whether the single layout is shown (a phone, or a narrow window). */
+  async isSingle(): Promise<boolean> {
+    return this.single.strip.isVisible();
+  }
+
+  /** Shows `path` in the active tab of whichever layout is shown, and focuses its list. */
+  async showFolder(path: string, folder: string): Promise<void> {
+    if (await this.isSingle()) {
+      await this.single.goTo(path);
+      await this.single.expectFolder(folder);
+      await this.single.list.focus();
+    } else {
+      await this.left.goTo(path);
+      await this.left.expectFolder(folder);
+      await this.left.list.focus();
+    }
+  }
+
+  /** The list of the shown (single layout) or left (dual layout) panel. */
+  async activeList(): Promise<Locator> {
+    return (await this.isSingle()) ? this.single.list : this.left.list;
+  }
+
+  /** A dialog by its title, for checks that hold for every dialog. */
+  dialog(title: string): Locator {
+    return this.#page
+      .getByRole("dialog", { name: title, exact: true })
+      .or(this.#page.getByRole("alertdialog", { name: title, exact: true }));
+  }
+
+  /** Waits until the active list shows an entry `name`. */
+  async expectEntry(name: string): Promise<void> {
+    await expect((await this.activeList()).getByRole("option", { name, exact: true })).toBeVisible();
+  }
+
+  /** The roots, bookmarks and tab sets dialog of the header. */
+  async openBookmarks(): Promise<BookmarksList> {
+    await this.#page.getByRole("banner").getByRole("button", { name: "Bookmarks" }).click();
+    return new BookmarksList(this.#page.getByRole("dialog", { name: "Bookmarks" }));
   }
 
   /** The application shell, identified by its main heading. */

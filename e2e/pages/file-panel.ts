@@ -32,6 +32,31 @@ export class FilePanel {
     return this.region.getByRole("tablist").getByRole("tab");
   }
 
+  tab(name: string): Locator {
+    return this.region.getByRole("tablist").getByRole("tab", { name, exact: true });
+  }
+
+  /** Opens a tab's menu with a right-click on its header. */
+  async openTabMenu(name: string): Promise<void> {
+    await this.tab(name).click({ button: "right" });
+  }
+
+  /**
+   * Drags the row `name` with the mouse onto `target` (a tab header or the other panel), moving in
+   * steps like a hand does.
+   */
+  async dragRowTo(name: string, target: Locator): Promise<void> {
+    const from = await this.row(name).boundingBox();
+    const to = await target.boundingBox();
+    if (from === null || to === null) throw new Error("Nothing to drag from or to");
+    const mouse = this.#page.mouse;
+    await mouse.move(from.x + from.width / 3, from.y + from.height / 2);
+    await mouse.down();
+    await mouse.move(from.x + from.width / 3 + 10, from.y + from.height / 2 + 10, { steps: 4 });
+    await mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 12 });
+    await mouse.up();
+  }
+
   get activeTab(): Locator {
     return this.region.getByRole("tablist").getByRole("tab", { selected: true });
   }

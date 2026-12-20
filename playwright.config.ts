@@ -20,8 +20,9 @@ export default defineConfig({
   // UI language fixed to English (docs/testing.md rule 4).
   use: { baseURL: `http://127.0.0.1:${PORT}`, trace: "retain-on-failure", locale: "en-US" },
   projects: [
-    { name: "desktop-chromium", use: { ...devices["Desktop Chrome"] } },
-    // The mobile layout arrives in M4; until then the phone profile runs only the smoke tests.
+    // Specs named `desktop-*` drive the dual layout with mouse and keys, `mobile-*` the single
+    // layout with real touch input; the others (smoke tests) run on both.
+    { name: "desktop-chromium", use: { ...devices["Desktop Chrome"] }, testIgnore: /mobile-.*\.spec\.ts/ },
     { name: "android-chromium", use: { ...devices["Pixel 7"] }, testIgnore: /desktop-.*\.spec\.ts/ },
   ],
   webServer: {
