@@ -106,3 +106,7 @@ Significant decisions get an ADR in `adr/` instead.
 - 2026-12-20: M2: a changed view default (at startup or on save) reaches every tab field still showing the previous default; a field changed in that tab (Alt+H, a sort) keeps its value.
 - 2026-12-20: M2: sort keys Ctrl+Alt+N/E/S/D are AltGr chords on Windows layouts; they act only when a file list or the page has focus (never in text fields), so AltGr characters still type in fields. Users can rebind them in the keymap.
 - 2026-12-20: timing tests are named `*.perf.test.ts` and run after the other tests, serially (`vitest.perf.config.ts`, part of `pnpm test`), so contention with parallel test files cannot fail the gate; their limits stay as the brief sets them.
+- 2026-12-20: M3: the fast lane takes plans of at most 20 operations that are all `mkdir`, `rename` or `writeFile`; a delete never takes it, because its size is unknown before the scan (brief 7.2 says "small delete"). Fast-lane jobs ignore the per-root limit.
+- 2026-12-20: M3: within a lane, a queued job whose root is at its limit does not block later jobs for other roots; among jobs that can start, the order stays FIFO.
+- 2026-12-20: M3: a job whose worker reports success after the user asked to cancel ends as `cancelled` (the brief 5.4 table has no `cancelling -> succeeded`); its result is kept. A job waiting for input whose worker ends passes through `running` to `failed`.
+- 2026-12-20: M3: `JobCoordinator` handles requests and worker events one after another on one internal chain, so saves and status changes never interleave.

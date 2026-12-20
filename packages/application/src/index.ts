@@ -1,6 +1,13 @@
 export type { CoreEvent, CoreEventType } from "./events.ts";
 export { IdempotencyCache, type IdempotencyCacheOptions } from "./idempotency/idempotency-cache.ts";
 export type { InstanceConfig } from "./instance-config.ts";
+export {
+  FAST_LANE_MAX_OPERATIONS,
+  JobCoordinator,
+  type JobCoordinatorDeps,
+  type JobCoordinatorLimits,
+  laneOf,
+} from "./jobs/job-coordinator.ts";
 export type { JobAnswer, JobQuestion } from "./jobs.ts";
 export { detectVfsProviders, signatureLength } from "./mounts/detect-vfs-providers.ts";
 export {
