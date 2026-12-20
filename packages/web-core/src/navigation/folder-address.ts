@@ -2,8 +2,9 @@
  * The page address of a folder (owner decisions 2026-12-20, brief 11.12): the app's page with the
  * folder's text form (brief 5.1) in the `path` query parameter, `/?path=/media/Deep/level%201`;
  * the roots overview is the bare page `/`. A query parameter, not a URL path, because reverse
- * proxies may merge the `//` of a path in a mount and the app may be served below a prefix; the
- * page itself is the only route the server needs.
+ * proxies may merge the `//` of a path in a mount; the page itself is the only route the server
+ * needs. Addresses are absolute from `/`: the app is served at the root of its origin (v1 has no
+ * path prefix; the build sets no `base`).
  *
  * The text form already escapes `%`, `/` and `:` inside names, so URL-encoding it once more keeps
  * every name (spaces, `#`, `&`, `+`, `%`, Unicode, bytes that are not UTF-8) lossless; `/`, `:`
