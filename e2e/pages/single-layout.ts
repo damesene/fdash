@@ -50,6 +50,17 @@ export class SingleLayout {
     return this.main.getByRole("listbox");
   }
 
+  /**
+   * Neither the shown list nor any of its rows draws a frame (the keyboard's active-list frame and
+   * cursor ring belong to a fine pointer only).
+   */
+  async expectNoKeyboardFrames(): Promise<void> {
+    await expect(this.list).toHaveCSS("box-shadow", "none");
+    const rows = await this.rows.all();
+    expect(rows.length).toBeGreaterThan(0);
+    for (const row of rows) await expect(row).toHaveCSS("box-shadow", "none");
+  }
+
   /** Every list rendered, hidden neighbours included. */
   get renderedLists(): Locator {
     return this.main.getByRole("listbox", { includeHidden: true });

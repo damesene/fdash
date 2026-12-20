@@ -25,6 +25,11 @@ export interface FileListProps {
   readonly cursorIndex: number;
   /** Whether the list belongs to the active panel (the cursor is drawn strongly). */
   readonly active: boolean;
+  /**
+   * Frame the list while it is the active one and has keyboard focus: set by layouts that show
+   * several lists side by side, where the frame tells which one the keyboard steers.
+   */
+  readonly markActive?: boolean;
   readonly columns: Readonly<Record<FileListColumn, string>>;
   readonly sort: { readonly key: FileListColumn; readonly dir: "asc" | "desc" };
   /** Changes whenever the list should take keyboard focus. */
@@ -136,7 +141,9 @@ export function FileList(props: FileListProps) {
         tabIndex={0}
         className={cn(
           "min-h-0 touch-pan-y overflow-x-hidden overflow-y-auto overscroll-y-contain outline-none",
-          props.active && "focus-visible:ring-2 focus-visible:ring-cursor-active focus-visible:ring-inset",
+          props.active &&
+            props.markActive === true &&
+            "focus-visible:ring-2 focus-visible:ring-cursor-active focus-visible:ring-inset",
         )}
         style={{ "--row-height": `${rowHeight}px`, "--list-height": `${rows.length * rowHeight}px` }}
         onFocus={() => {

@@ -26,3 +26,15 @@ test("the panels fill the window with the reload notice", async ({ page }) => {
   await expect(app.reloadButton).toBeVisible();
   await expectPanelsFillTheWindow(app);
 });
+
+test("the keyboard's panel is framed, the other one is not", async ({ page }) => {
+  const app = new FdashApp(page);
+  await app.open();
+  await app.left.list.focus();
+  await app.press("Tab");
+  await app.right.expectFramed(true);
+  await app.left.expectFramed(false);
+  await app.press("Tab");
+  await app.left.expectFramed(true);
+  await app.right.expectFramed(false);
+});

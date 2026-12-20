@@ -15,6 +15,12 @@ export class FilePanel {
     return this.region.getByRole("listbox");
   }
 
+  /** Whether the list draws the active-panel frame (it does while it is active and focused). */
+  async expectFramed(framed: boolean): Promise<void> {
+    if (framed) await expect(this.list).not.toHaveCSS("box-shadow", "none");
+    else await expect(this.list).toHaveCSS("box-shadow", "none");
+  }
+
   /** Every row of the list as rendered (large lists render only the visible part). */
   get rows(): Locator {
     return this.list.getByRole("option");

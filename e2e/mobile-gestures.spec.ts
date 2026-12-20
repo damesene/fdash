@@ -157,3 +157,11 @@ test("the parts sit in order, the header is one row and the path starts at the l
   await app.single.expectNoHorizontalScroll();
   await app.single.checks.expectTouchTargets(app.single.rowTargets, "row");
 });
+
+test("the list and its rows draw no keyboard frame on a phone", async ({ page }) => {
+  const app = new FdashApp(page);
+  await app.openSingle();
+  await app.single.goTo("work:/src");
+  await app.single.expectFolder("src");
+  await app.single.expectNoKeyboardFrames();
+});

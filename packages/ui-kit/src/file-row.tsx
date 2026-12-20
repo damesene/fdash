@@ -128,8 +128,9 @@ function detailsState(selected: boolean, cursor: FileRowProps["cursor"]): string
 function twoLineState(selected: boolean, cursor: FileRowProps["cursor"]): string {
   return cn(
     selected && "bg-selected-bg",
-    cursor !== "none" && "ring-1 ring-cursor-active/60 ring-inset",
-    cursor === "strong" && "ring-2",
+    // The keyboard cursor is shown with a fine pointer only: on touch there is no keyboard to steer it.
+    cursor !== "none" && "fine:ring-1 fine:ring-cursor-active/60 fine:ring-inset",
+    cursor === "strong" && "fine:ring-2",
   );
 }
 
