@@ -254,8 +254,14 @@ test("open tabs and tabs after a reload follow the stored view defaults", async 
   await app.settings.save();
   // The open tab follows the changed default at once.
   await expect(app.left.row(".hidden")).toBeVisible();
-  await app.open();
+  // After a reload the restored tab still follows it, and so does a new tab.
+  await app.reload();
+  await app.left.expectFolder("media");
+  await expect(app.left.row(".hidden")).toBeVisible();
+  await app.press("Alt+t");
+  await app.left.expectFolder("Roots");
   await app.type("me");
   await app.press("Enter");
+  await app.left.expectFolder("media");
   await expect(app.left.row(".hidden")).toBeVisible();
 });

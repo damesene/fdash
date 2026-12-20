@@ -47,6 +47,11 @@ export class SettingsDialog {
       .toBe(true);
   }
 
+  /** Leaves the settings for the keyboard shortcuts page (`ShortcutsDialog`). */
+  async openShortcuts(): Promise<void> {
+    await this.dialog.getByRole("button", { name: "Keyboard shortcuts…" }).click();
+  }
+
   async save(): Promise<void> {
     await this.dialog.getByRole("button", { name: "Save" }).click();
   }
