@@ -60,3 +60,10 @@ export interface TabSet {
   /** Grows by one on every save, starting at 1 (D2). */
   readonly revision: number;
 }
+
+/** A bookmarked folder (brief 11.7 item 2), shown on the "Bookmarks" page with roots and tab sets. */
+export interface Bookmark {
+  readonly path: VfsPath;
+  /** Shown instead of the folder name when set. */
+  readonly label?: string;
+}

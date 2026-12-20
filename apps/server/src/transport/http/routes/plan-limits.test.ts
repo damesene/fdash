@@ -7,7 +7,12 @@ import {
   SingleUserIdentityProvider,
   SystemClock,
 } from "@fdash/adapters-node";
-import { InMemoryUserSettingsRepository, RecordingLogger } from "@fdash/application/testing";
+import {
+  InMemoryBookmarkRepository,
+  InMemoryTabSetRepository,
+  InMemoryUserSettingsRepository,
+  RecordingLogger,
+} from "@fdash/application/testing";
 import { CSRF_HEADER, MAX_PLAN_SOURCES, PlanSchema } from "@fdash/contracts";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -40,6 +45,8 @@ describe("plan request limits (G30)", () => {
       logger: new RecordingLogger(),
       clock,
       settings: new InMemoryUserSettingsRepository(),
+      tabSets: new InMemoryTabSetRepository(),
+      bookmarks: new InMemoryBookmarkRepository(),
       ...jobTestDeps(clock),
     });
     app = await createHttpServer(core, { publicUrl: null, version: "test", osPaths: [media] });

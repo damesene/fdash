@@ -1,10 +1,12 @@
 import {
+  consumeCutDraft,
   type DomainError,
   domainError,
   err,
   type Job,
   type JobId,
   ok,
+  type Plan,
   type Result,
   type VfsPath,
 } from "@fdash/domain";
@@ -16,7 +18,8 @@ import type { WorkerEvent, WorkerHandle, WorkerPool, WorkerStartRequest } from "
 
 /**
  * Records what use cases ask the scheduler to do. Like the real scheduler it saves submitted jobs
- * (once per id) and deletes discarded ones in the given repository, but it never changes a status.
+ * (once per id), drafts and pasted cut drafts, and deletes discarded ones in the given repository,
+ * but it never runs a job or changes a status otherwise.
  */
 export class FakeJobScheduler implements JobScheduler {
   readonly submitted: Job[] = [];
@@ -35,6 +38,41 @@ export class FakeJobScheduler implements JobScheduler {
     if (!saved.ok) return saved;
     this.submitted.push(job);
     return ok(job);
+  }
+
+  async createDraft(job: Job): Promise<Result<Job, DomainError>> {
+    if ((await this.#jobs.get(job.id)).ok) return err(domainError("CONFLICT", "Id taken"));
+    const saved = await this.#jobs.save(job);
+    return saved.ok ? ok(job) : saved;
+  }
+
+  async updateDraft(
+    id: JobId,
+    change: (draft: Job) => Result<Job, DomainError>,
+  ): Promise<Result<Job, DomainError>> {
+    const draft = await this.#draft(id);
+    if (!draft.ok) return draft;
+    const changed = change(draft.value);
+    if (!changed.ok) return changed;
+    const saved = await this.#jobs.save(changed.value);
+    return saved.ok ? changed : saved;
+  }
+
+  async consumeDraft(basedOn: Job, plan: Plan): Promise<Result<Job, DomainError>> {
+    const draft = await this.#draft(basedOn.id);
+    if (!draft.ok) return draft;
+    const queued = consumeCutDraft(draft.value, plan, 0);
+    if (!queued.ok) return queued;
+    const saved = await this.#jobs.save(queued.value);
+    if (!saved.ok) return saved;
+    this.submitted.push(queued.value);
+    return queued;
+  }
+
+  async #draft(id: JobId): Promise<Result<Job, DomainError>> {
+    const job = await this.#jobs.get(id);
+    if (!job.ok) return job;
+    return job.value.status === "draft" ? job : err(domainError("INVALID_TRANSITION", "Not a draft"));
   }
 
   async resume(id: JobId): Promise<Result<Job, DomainError>> {

@@ -22,6 +22,7 @@ import { registerFileRoutes } from "./routes/file-routes.ts";
 import { registerJobRoutes } from "./routes/job-routes.ts";
 import { registerSettingsRoutes } from "./routes/settings-routes.ts";
 import { registerUploadRoute } from "./routes/upload-route.ts";
+import { registerUserDataRoutes } from "./routes/user-data-routes.ts";
 
 export interface HttpServerOptions {
   /** Used for the Origin check; `null` falls back to the request's Host header. */
@@ -107,6 +108,7 @@ export async function createHttpServer(core: Core, options: HttpServerOptions): 
   registerCoreRoutes(app, context, options.version);
   registerFileRoutes(app, context);
   registerSettingsRoutes(app, context);
+  registerUserDataRoutes(app, context);
   registerJobRoutes(app, context);
   registerUploadRoute(app, context);
   if (options.eventSocket !== undefined) {

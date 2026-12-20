@@ -1,4 +1,4 @@
-import type { DomainError, Job, JobId, Result } from "@fdash/domain";
+import type { DomainError, Job, JobId, Plan, Result } from "@fdash/domain";
 import type { JobAnswer, JobQuestion } from "../jobs.ts";
 
 /**
@@ -16,6 +16,27 @@ export interface JobScheduler {
    * job as it is after scheduling (it may already run).
    */
   submit(job: Job): Promise<Result<Job, DomainError>>;
+
+  /**
+   * Saves a new clipboard draft (status `draft`, brief 11.5) and announces it with `job.updated`.
+   * `INVALID_TRANSITION` for any other status, `CONFLICT` when the id is taken.
+   */
+  createDraft(job: Job): Promise<Result<Job, DomainError>>;
+
+  /**
+   * Changes a stored draft (adds sources). `change` gets the draft as it is now, after every
+   * earlier request, so two additions at once never lose items; what it returns must still be a
+   * draft. `INVALID_TRANSITION` when the job is no longer a draft (a cut draft already pasted).
+   */
+  updateDraft(id: JobId, change: (draft: Job) => Result<Job, DomainError>): Promise<Result<Job, DomainError>>;
+
+  /**
+   * Pastes a cut draft: the draft itself becomes the queued job that executes `plan` (domain
+   * `consumeCutDraft`) and runs like a submitted job. `basedOn` is the draft the plan was built and
+   * checked from; when its sources changed meanwhile the result is `CONFLICT` and nothing happens.
+   * `INVALID_TRANSITION` when the job is no longer a draft (pasted already).
+   */
+  consumeDraft(basedOn: Job, plan: Plan): Promise<Result<Job, DomainError>>;
 
   /**
    * Queues an interrupted job again with the next attempt (brief 7.4). `INVALID_TRANSITION` for any

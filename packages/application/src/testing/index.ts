@@ -7,6 +7,7 @@ export { InMemoryJobRepository } from "./in-memory-job-repository.ts";
 export { InMemoryPlanStore } from "./in-memory-plan-store.ts";
 export { InMemoryRootRegistry } from "./in-memory-root-registry.ts";
 export {
+  InMemoryBookmarkRepository,
   InMemoryTabSetRepository,
   InMemoryUserSettingsRepository,
 } from "./in-memory-settings-repositories.ts";

@@ -8,6 +8,8 @@ import {
   findWorkerOrphans,
   heartbeatIntervalFor,
   InProcessEventBus,
+  JsonBookmarkRepository,
+  JsonTabSetRepository,
   JsonUserSettingsRepository,
   killProcessGroup,
   LocalRootRegistry,
@@ -40,11 +42,15 @@ const logger = PinoLogger.create({ level: config.server.logLevel });
 
 // State files live next to the configuration (`/config/users/<userId>/settings.json`, brief 13).
 const settings = new JsonUserSettingsRepository(dirname(configFile));
-const stored = await settings.verifyAll();
-if (!stored.ok) {
-  // Brief 10.2: an invalid state file stops startup; it is never silently replaced.
-  console.error(`${stored.error.message}: ${JSON.stringify(stored.error.details)}`);
-  process.exit(1);
+const tabSets = new JsonTabSetRepository(dirname(configFile));
+const bookmarks = new JsonBookmarkRepository(dirname(configFile));
+for (const store of [settings, tabSets, bookmarks]) {
+  const stored = await store.verifyAll();
+  if (!stored.ok) {
+    // Brief 10.2: an invalid state file stops startup; it is never silently replaced.
+    console.error(`${stored.error.message}: ${JSON.stringify(stored.error.details)}`);
+    process.exit(1);
+  }
 }
 
 const clock = new SystemClock();
@@ -101,6 +107,8 @@ const core = createCore({
   clock,
   ids,
   settings,
+  tabSets,
+  bookmarks,
   jobs: new SqliteJobRepository(database),
   plans: new MemoryPlanStore({
     clock,

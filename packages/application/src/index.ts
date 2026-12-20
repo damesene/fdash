@@ -48,6 +48,7 @@ export {
   requestRestart,
 } from "./restart.ts";
 export {
+  type Bookmark,
   DEFAULT_USER_SETTINGS,
   type Revisioned,
   type SortDirection,
@@ -57,8 +58,10 @@ export {
   type UserSettingsPatch,
   type ViewMode,
 } from "./settings.ts";
+export type { DraftMode } from "./use-cases/drafts.ts";
 export type { JobView } from "./use-cases/job-deps.ts";
 export { ListRoots } from "./use-cases/list-roots.ts";
 export type { PlanRequest } from "./use-cases/prepare-plan.ts";
 export type { UploadRequest } from "./use-cases/upload-file.ts";
 export { createUseCases, type UseCaseDeps, type UseCases } from "./use-cases/use-cases.ts";
+export type { TabSetInput } from "./use-cases/user-data.ts";

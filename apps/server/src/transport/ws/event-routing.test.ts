@@ -14,4 +14,29 @@ describe("routeEvent", () => {
     expect(WsServerMessageSchema.safeParse({ seq: 1, ...routed }).success).toBe(true);
     expect(routeEvent(event, other)).toBeUndefined();
   });
+
+  it("sends tab set and bookmark changes only to their owner, as valid messages", () => {
+    const changed = { type: "tabSets.changed", userId: owner, id: "work", revision: 3 } as const;
+    const deleted = { type: "tabSets.changed", userId: owner, id: "work" } as const;
+    const bookmarks = { type: "bookmarks.changed", userId: owner, revision: 2 } as const;
+    expect(routeEvent(changed, owner)).toEqual({
+      type: "tabSets.changed",
+      version: 1,
+      payload: { id: "work", revision: 3 },
+    });
+    expect(routeEvent(deleted, owner)).toEqual({
+      type: "tabSets.changed",
+      version: 1,
+      payload: { id: "work" },
+    });
+    expect(routeEvent(bookmarks, owner)).toEqual({
+      type: "bookmarks.changed",
+      version: 1,
+      payload: { revision: 2 },
+    });
+    for (const event of [changed, deleted, bookmarks]) {
+      expect(WsServerMessageSchema.safeParse({ seq: 1, ...routeEvent(event, owner) }).success).toBe(true);
+      expect(routeEvent(event, other)).toBeUndefined();
+    }
+  });
 });

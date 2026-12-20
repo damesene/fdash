@@ -19,6 +19,8 @@ export {
 } from "./process/orphan-cleanup.ts";
 export { connectToParent } from "./process/parent-transport.ts";
 export type { ForkWorkerPoolOptions, PoolTimers } from "./process/worker-pool-options.ts";
+export { JsonBookmarkRepository } from "./storage/json-bookmark-repository.ts";
+export { JsonTabSetRepository } from "./storage/json-tab-set-repository.ts";
 export { JsonUserSettingsRepository } from "./storage/json-user-settings-repository.ts";
 export {
   defineVersionedFormat,

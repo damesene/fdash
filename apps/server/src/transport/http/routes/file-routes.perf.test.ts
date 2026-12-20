@@ -7,7 +7,12 @@ import {
   SingleUserIdentityProvider,
   SystemClock,
 } from "@fdash/adapters-node";
-import { InMemoryUserSettingsRepository, RecordingLogger } from "@fdash/application/testing";
+import {
+  InMemoryBookmarkRepository,
+  InMemoryTabSetRepository,
+  InMemoryUserSettingsRepository,
+  RecordingLogger,
+} from "@fdash/application/testing";
 import { DirectoryListingSchema, encodeQuery } from "@fdash/contracts";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -36,6 +41,8 @@ describe("listing performance (brief section 16, M1 acceptance)", () => {
       logger: new RecordingLogger(),
       clock: new SystemClock(),
       settings: new InMemoryUserSettingsRepository(),
+      tabSets: new InMemoryTabSetRepository(),
+      bookmarks: new InMemoryBookmarkRepository(),
       ...jobTestDeps(new SystemClock()),
     });
     app = await createHttpServer(core, { publicUrl: null, version: "test", osPaths: [media] });

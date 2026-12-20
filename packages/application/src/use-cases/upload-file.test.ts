@@ -6,7 +6,11 @@ import type { ByteSource } from "../ports/vfs-provider.ts";
 import { FakeClock } from "../testing/fake-clock.ts";
 import { FixedAccessPolicy } from "../testing/fixed-access-policy.ts";
 import { InMemoryRootRegistry } from "../testing/in-memory-root-registry.ts";
-import { InMemoryUserSettingsRepository } from "../testing/in-memory-settings-repositories.ts";
+import {
+  InMemoryBookmarkRepository,
+  InMemoryTabSetRepository,
+  InMemoryUserSettingsRepository,
+} from "../testing/in-memory-settings-repositories.ts";
 import { InMemoryVfs } from "../testing/in-memory-vfs.ts";
 import { jobTestDeps } from "../testing/job-test-deps.ts";
 import { decodeUtf8, encodeUtf8 } from "../testing/utf8.ts";
@@ -32,6 +36,8 @@ function setup(access: AccessPolicy = new FixedAccessPolicy("allow")) {
     resolver: new RootResolver({ registry: roots, clock, idleGraceMs: 1000 }),
     access,
     settings: new InMemoryUserSettingsRepository(),
+    tabSets: new InMemoryTabSetRepository(),
+    bookmarks: new InMemoryBookmarkRepository(),
     limits: { maxWriteFileBytes: 1024, maxUploadBytes: 10 },
   };
   return { media, clock, upload: createUseCases(deps).uploadFile };

@@ -4,7 +4,9 @@ import type { WebSocket } from "@fastify/websocket";
 import { AllowAllAccessPolicy, SingleUserIdentityProvider, SystemClock } from "@fdash/adapters-node";
 import type { CoreEvent } from "@fdash/application";
 import {
+  InMemoryBookmarkRepository,
   InMemoryRootRegistry,
+  InMemoryTabSetRepository,
   InMemoryUserSettingsRepository,
   RecordingLogger,
 } from "@fdash/application/testing";
@@ -148,6 +150,8 @@ describe("WS /api/v1/events", () => {
       logger: new RecordingLogger(),
       clock,
       settings: new InMemoryUserSettingsRepository(),
+      tabSets: new InMemoryTabSetRepository(),
+      bookmarks: new InMemoryBookmarkRepository(),
       ...jobTestDeps(clock),
     });
     app = await createHttpServer(core, {

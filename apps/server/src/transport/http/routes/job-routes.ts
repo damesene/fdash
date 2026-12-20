@@ -8,7 +8,8 @@ import { type HttpContext, registerRoute } from "../register-route.ts";
 
 /**
  * Plans and jobs (brief 9): plans are built and kept on the server and submitted by id; the client
- * can only leave operations out. Drafts (copy and cut clipboards) arrive in M4.
+ * can only leave operations out. Clipboard drafts (brief 11.5) are jobs too; clearing one is
+ * `DELETE /jobs/:id`.
  */
 export function registerJobRoutes(app: FastifyInstance, context: HttpContext): void {
   const { useCases } = context.core;
@@ -76,6 +77,30 @@ export function registerJobRoutes(app: FastifyInstance, context: HttpContext): v
       body.planId as PlanId,
       body.excludedOperations ?? [],
     );
+    return job.ok ? ok(toJobDto(job.value)) : job;
+  });
+
+  registerRoute(app, context, routes.createDraft, async ({ identity, body }) => {
+    const sources = pathsFromDto(body.sources);
+    if (!sources.ok) return sources;
+    const draft = await useCases.createDraft.execute(identity, { mode: body.kind, sources: sources.value });
+    return draft.ok ? ok(toJobDto(draft.value)) : draft;
+  });
+
+  registerRoute(app, context, routes.addToDraft, async ({ identity, params, body }) => {
+    const sources = pathsFromDto(body.sources);
+    if (!sources.ok) return sources;
+    const draft = await useCases.addToDraft.execute(identity, params.id as JobId, sources.value);
+    return draft.ok ? ok(toJobDto(draft.value)) : draft;
+  });
+
+  registerRoute(app, context, routes.pasteDraft, async ({ identity, params, body }) => {
+    const targetDir = fromPathDto(body.targetDir);
+    if (!targetDir.ok) return targetDir;
+    const job = await useCases.pasteDraft.execute(identity, params.id as JobId, {
+      targetDir: targetDir.value,
+      conflictPolicy: body.conflictPolicy,
+    });
     return job.ok ? ok(toJobDto(job.value)) : job;
   });
 

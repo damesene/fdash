@@ -9,7 +9,7 @@ export type OutgoingEvent = Omit<WsServerMessage, "seq">;
 
 /**
  * The wire form of a core event for one connection's user, or `undefined` when that user must not
- * see it (G23): job and settings events go only to their owner.
+ * see it (G23): job, settings, tab set and bookmark events go only to their owner.
  *
  * Not forwarded yet, because nothing produces them before their milestone: `fs.changed` (needs the
  * per-connection `watch` set with a read check, M4), `mounts.closed` (needs `mounts.inUse`, M5) and
@@ -45,6 +45,19 @@ export function routeEvent(event: CoreEvent, viewer: UserId): OutgoingEvent | un
     case "settings.changed":
       return event.userId === viewer
         ? { type: "settings.changed", version: 1, payload: { revision: event.revision } }
+        : undefined;
+    case "tabSets.changed":
+      return event.userId === viewer
+        ? {
+            type: "tabSets.changed",
+            version: 1,
+            payload:
+              event.revision === undefined ? { id: event.id } : { id: event.id, revision: event.revision },
+          }
+        : undefined;
+    case "bookmarks.changed":
+      return event.userId === viewer
+        ? { type: "bookmarks.changed", version: 1, payload: { revision: event.revision } }
         : undefined;
     case "plugins.changed":
       return { type: "plugins.changed", version: 1, payload: {} };

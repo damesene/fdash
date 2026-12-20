@@ -1,4 +1,5 @@
 import {
+  consumeCutDraft,
   type DomainError,
   domainError,
   err,
@@ -7,6 +8,7 @@ import {
   type JobId,
   type JobStatus,
   ok,
+  type Plan,
   type Result,
   transitionJob,
 } from "@fdash/domain";
@@ -142,6 +144,62 @@ export class JobCoordinator implements JobScheduler {
     });
   }
 
+  createDraft(job: Job): Promise<Result<Job, DomainError>> {
+    return this.#serial(async () => {
+      if (job.status !== "draft" || job.draft === undefined) {
+        return err(
+          domainError("INVALID_TRANSITION", `Only a draft can be created, not '${job.status}'`, {
+            jobId: job.id,
+          }),
+        );
+      }
+      const stored = await this.#load(job.id);
+      if (stored.ok || this.#current(job.id) !== undefined) {
+        return err(domainError("CONFLICT", "A job with this id exists", { jobId: job.id }));
+      }
+      if (stored.error.code !== "NOT_FOUND") return stored;
+      const saved = await this.#save(job);
+      return saved.ok ? ok(job) : saved;
+    });
+  }
+
+  updateDraft(
+    id: JobId,
+    change: (draft: Job) => Result<Job, DomainError>,
+  ): Promise<Result<Job, DomainError>> {
+    return this.#serial(async () => {
+      const draft = await this.#loadDraft(id);
+      if (!draft.ok) return draft;
+      const changed = change(draft.value);
+      if (!changed.ok) return changed;
+      const next = changed.value;
+      if (next.id !== id || next.status !== "draft" || next.draft === undefined) {
+        return err(domainError("INVALID_TRANSITION", "A draft change must keep a draft", { jobId: id }));
+      }
+      const saved = await this.#save(next);
+      return saved.ok ? ok(next) : saved;
+    });
+  }
+
+  consumeDraft(basedOn: Job, plan: Plan): Promise<Result<Job, DomainError>> {
+    return this.#serial(async () => {
+      const draft = await this.#loadDraft(basedOn.id);
+      if (!draft.ok) return draft;
+      if (!sameSources(draft.value, basedOn)) {
+        return err(
+          domainError("CONFLICT", "The clipboard changed meanwhile; paste again", { jobId: basedOn.id }),
+        );
+      }
+      const queued = consumeCutDraft(draft.value, plan, this.#deps.clock.now());
+      if (!queued.ok) return queued;
+      const saved = await this.#save(queued.value);
+      if (!saved.ok) return saved;
+      this.#queued.push(queued.value);
+      await this.#pump();
+      return ok(this.#current(basedOn.id) ?? queued.value);
+    });
+  }
+
   resume(id: JobId): Promise<Result<Job, DomainError>> {
     return this.#serial(async () => {
       const current = this.#current(id);
@@ -265,6 +323,22 @@ export class JobCoordinator implements JobScheduler {
   async #load(id: JobId): Promise<Result<Job, DomainError>> {
     const unsaved = this.#unsaved.get(id);
     return unsaved === undefined ? this.#deps.jobs.get(id) : ok(unsaved);
+  }
+
+  /** A stored draft; `INVALID_TRANSITION` when the job is something else (a pasted cut draft). */
+  async #loadDraft(id: JobId): Promise<Result<Job, DomainError>> {
+    const current = this.#current(id);
+    const job = current === undefined ? await this.#load(id) : ok(current);
+    if (!job.ok) return job;
+    if (job.value.status !== "draft" || job.value.draft === undefined) {
+      return err(
+        domainError("INVALID_TRANSITION", "The job is not a clipboard draft (any more)", {
+          jobId: id,
+          status: job.value.status,
+        }),
+      );
+    }
+    return job;
   }
 
   /** Starts queued jobs while their lane and roots have room. */
@@ -447,4 +521,11 @@ export class JobCoordinator implements JobScheduler {
     this.#deps.events.publish({ type: "job.updated", job });
     return ok();
   }
+}
+
+/** Whether two drafts list the same sources in the same order. */
+function sameSources(a: Job, b: Job): boolean {
+  const left = a.draft?.sources ?? [];
+  const right = b.draft?.sources ?? [];
+  return left.length === right.length && left.every((path, index) => right[index]?.equals(path) === true);
 }

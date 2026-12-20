@@ -14,6 +14,8 @@ import { MemoryPlanStore, SqliteDatabase, SqliteJobRepository } from "@fdash/ada
 import {
   FakeIdentityProvider,
   FixedAccessPolicy,
+  InMemoryBookmarkRepository,
+  InMemoryTabSetRepository,
   InMemoryUserSettingsRepository,
   RecordingLogger,
 } from "@fdash/application/testing";
@@ -52,6 +54,8 @@ export async function createIsolationCore(
     clock,
     ids: new UuidV7IdGenerator(),
     settings: new InMemoryUserSettingsRepository(),
+    tabSets: new InMemoryTabSetRepository(),
+    bookmarks: new InMemoryBookmarkRepository(),
     jobs: new SqliteJobRepository(database),
     plans: new MemoryPlanStore({ clock, ttlMs: 60_000, maxPerUser: 10, maxTotalBytes: 1 << 20 }),
     pool: new ForkWorkerPool({

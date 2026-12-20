@@ -8,7 +8,12 @@ import {
   SingleUserIdentityProvider,
   SystemClock,
 } from "@fdash/adapters-node";
-import { InMemoryUserSettingsRepository, RecordingLogger } from "@fdash/application/testing";
+import {
+  InMemoryBookmarkRepository,
+  InMemoryTabSetRepository,
+  InMemoryUserSettingsRepository,
+  RecordingLogger,
+} from "@fdash/application/testing";
 import { CSRF_HEADER, EntrySchema, encodeQuery, JobSchema, PlanSchema } from "@fdash/contracts";
 import type { FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -51,6 +56,8 @@ describe("plan, job and upload routes", () => {
       logger: new RecordingLogger(),
       clock,
       settings: new InMemoryUserSettingsRepository(),
+      tabSets: new InMemoryTabSetRepository(),
+      bookmarks: new InMemoryBookmarkRepository(),
       ...deps,
       limits: { ...deps.limits, maxUploadBytes: 16 },
     });
