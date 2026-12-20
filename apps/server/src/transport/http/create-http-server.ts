@@ -71,7 +71,7 @@ export async function createHttpServer(core: Core, options: HttpServerOptions): 
     return payload;
   });
 
-  // CSRF and Origin rules for every state-changing request to the API, before routing: also unknown
+  // CSRF and Origin rules for every state-changing request, whatever its target, before routing: also unknown
   // routes and routes registered outside `registerRoute` are covered (brief 12).
   app.addHook("onRequest", async (request, reply) => {
     if (request.query === INVALID_QUERY) {

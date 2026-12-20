@@ -194,6 +194,25 @@ describe("LocalVfsProvider", () => {
     }
     const inside = await provider.read(path("dangling-in"));
     expect(!inside.ok && inside.error.code).toBe("NOT_FOUND");
+    // Chains: a dangling link through another link that leaves the root (second recheck).
+    symlinkSync(join(outside, "missing"), join(dir, "abs-out"));
+    symlinkSync(join(dir, "abs-out"), join(dir, "chain-missing"));
+    symlinkSync(outside, join(dir, "dir-out"));
+    symlinkSync("dir-out/missing", join(dir, "via-dir-out"));
+    symlinkSync("Movies/../dangling-out", join(dir, "relative-chain"));
+    for (const target of [
+      path("chain-missing"),
+      path("via-dir-out"),
+      path("relative-chain"),
+      path("dir-out", "missing"),
+    ]) {
+      const result = await provider.read(target);
+      expect(!result.ok && result.error.code, target.toString()).toBe("OUTSIDE_ROOT");
+    }
+    symlinkSync("Movies/nothing", join(dir, "inner-chain"));
+    symlinkSync("inner-chain", join(dir, "inner-chain-2"));
+    const innerChain = await provider.read(path("inner-chain-2"));
+    expect(!innerChain.ok && innerChain.error.code).toBe("NOT_FOUND");
   });
 
   it("probes case sensitivity inside the root, never on the filesystem it is mounted on", async () => {

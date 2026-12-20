@@ -1,7 +1,7 @@
 import type { Stats } from "node:fs";
 import { constants } from "node:fs";
 import { type FileHandle, lstat, open, readdir, readlink, realpath, statfs } from "node:fs/promises";
-import { dirname, resolve as resolvePath, sep } from "node:path";
+import { dirname, sep } from "node:path";
 import {
   type ByteRange,
   type ByteSource,
@@ -334,31 +334,8 @@ export class LocalVfsProvider implements VfsProvider {
    * outside the root (M1-05).
    */
   async #leadsOutside(realRoot: Buffer, path: VfsPath): Promise<boolean> {
-    let joined = realRoot;
-    for (const segment of path.segments) {
-      joined = join(joined, Buffer.from(entryNameToBytes(segment)));
-      let stats: Stats;
-      try {
-        stats = await lstat(joined);
-      } catch {
-        return false; // Missing inside the root: an ordinary NOT_FOUND.
-      }
-      if (!stats.isSymbolicLink()) continue;
-      try {
-        const real = await realpath(joined, { encoding: "buffer" });
-        if (!isInside(real, realRoot)) return true;
-        joined = real;
-      } catch {
-        // Dangling: judge by where it points, without asking the filesystem about it.
-        const target = await readlink(joined, { encoding: "buffer" });
-        const absolute = Buffer.from(
-          resolvePath(dirname(joined.toString("latin1")), target.toString("latin1")),
-          "latin1",
-        );
-        return !isInside(absolute, realRoot);
-      }
-    }
-    return false;
+    const names = path.segments.map((segment) => Buffer.from(entryNameToBytes(segment)));
+    return leadsOutside(realRoot, realRoot, names, MAX_LINK_HOPS);
   }
 
   /** `lstat` of one item whose parent is already checked; a symlink gets its target when inside. */
@@ -492,3 +469,53 @@ async function* readChunks(
     await handle.close();
   }
 }
+
+/** Links followed by {@link leadsOutside} before it gives up and answers "outside" (the safe side). */
+const MAX_LINK_HOPS = 40;
+
+/**
+ * Walks `names` from `start` with `lstat` and `readlink` only, following every link (also dangling
+ * ones and links inside a link's target) the way the kernel would. Answers whether the walk leaves
+ * `realRoot` before it ends at something missing. Too many links count as outside.
+ */
+async function leadsOutside(
+  realRoot: Buffer,
+  start: Buffer,
+  names: readonly Buffer[],
+  hops: number,
+): Promise<boolean> {
+  let current = start;
+  for (let index = 0; index < names.length; index += 1) {
+    const name = names[index];
+    if (name === undefined || name.length === 0 || name.equals(DOT)) continue;
+    const next = name.equals(DOT_DOT)
+      ? Buffer.from(dirname(current.toString("latin1")), "latin1")
+      : join(current, name);
+    if (!isInside(next, realRoot)) return true;
+    let stats: Stats;
+    try {
+      stats = await lstat(next);
+    } catch {
+      return false; // Missing inside the root: an ordinary NOT_FOUND.
+    }
+    if (!stats.isSymbolicLink()) {
+      current = next;
+      continue;
+    }
+    if (hops <= 0) return true;
+    const target = await readlink(next, { encoding: "buffer" }).catch(() => undefined);
+    if (target === undefined) return true;
+    const remaining = names.slice(index + 1);
+    if (target.at(0) !== SEPARATOR[0]) {
+      return leadsOutside(realRoot, current, [...splitBuffer(target, SEPARATOR), ...remaining], hops - 1);
+    }
+    // An absolute target: outside unless it names the root's real path or something below it.
+    if (!isInside(target, realRoot)) return true;
+    const below = splitBuffer(target.subarray(realRoot.length), SEPARATOR);
+    return leadsOutside(realRoot, realRoot, [...below, ...remaining], hops - 1);
+  }
+  return false;
+}
+
+const DOT = Buffer.from(".");
+const DOT_DOT = Buffer.from("..");

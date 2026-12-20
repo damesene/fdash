@@ -178,3 +178,13 @@ three further minor points. Fixed:
 | M1-09 unit tests                            | `http-range.test.ts`.                                                                                                                                       |
 | M1-02 nits                                  | Names that are not UTF-8 and case swaps that are not one-to-one are skipped by the probe.                                                                   |
 | Docs claiming the tag early                 | The tag is set right after this round.                                                                                                                      |
+
+## Second recheck (2026-12-20)
+
+All items confirmed except one low finding: a dangling link whose target goes through another link
+out of the root still answered `NOT_FOUND`. Fixed: `leadsOutside` walks the path with `lstat` and
+`readlink` only, following every link (dangling ones and links inside a target) with a hop limit;
+too many links count as outside. Tests cover chains through absolute links, links to outside
+folders and relative targets with `..`. Nits fixed: a failing close after an aborted download is
+caught; the CSRF comment names every target. The 500 status of a changed file is logged as a
+decision.

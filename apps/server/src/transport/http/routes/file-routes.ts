@@ -128,6 +128,9 @@ async function startStream(source: AsyncIterable<Uint8Array>): Promise<Result<Re
   }
   const stream = Readable.from(all(), { objectMode: false });
   // A response destroyed early must release the provider's file handle.
-  stream.once("close", () => void iterator.return?.());
+  stream.once("close", () => {
+    // Closing can fail (the handle is already gone); that must never become an unhandled rejection.
+    iterator.return?.().catch(() => undefined);
+  });
   return ok(stream);
 }
