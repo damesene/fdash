@@ -28,6 +28,7 @@ test("moving Refresh to the end puts it into More, survives a reload, and Reset 
   await app.actionBarSettings.moveToEnd("While browsing", "Refresh");
   await app.actionBarSettings.expectMarkerAfter("While browsing", "Delete");
   await app.actionBarSettings.save();
+  await app.settings.cancel();
 
   await app.single.expectActionShown("Refresh", false);
   await app.single.action("More actions");
@@ -46,6 +47,7 @@ test("moving Refresh to the end puts it into More, survives a reload, and Reset 
   await app.actionBarSettings.reset();
   expect((await app.actionBarSettings.items("While browsing"))[2]).toBe("Refresh");
   await app.actionBarSettings.save();
+  await app.settings.cancel();
   await app.single.expectActionShown("Refresh", true);
 });
 
@@ -65,6 +67,7 @@ test("a finger drags an item by its grip to another place", async ({ page }) => 
     .poll(() => app.actionBarSettings.items("In selection mode"))
     .toEqual(["Copy to clipboard", "Cut to clipboard", "Delete", ...before.slice(3)]);
   await app.actionBarSettings.save();
+  await app.settings.cancel();
 
   // In selection mode the bar follows the new order.
   await app.single.goTo("/work/src");

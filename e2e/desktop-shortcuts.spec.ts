@@ -27,13 +27,19 @@ test("rebinds Copy to Ctrl+Shift+C, uses it, shows it as the hint and keeps it a
 }) => {
   const app = new FdashApp(page);
   await openWork(app);
-  await openShortcuts(app);
+  // An unsaved change in Settings survives a visit to the shortcuts page (M4-10).
+  await app.openSettings();
+  await app.settings.chooseTheme("Dark");
+  await app.settings.openShortcuts();
+  await expect(app.shortcuts.dialog).toBeVisible();
   await app.shortcuts.expectChords("Copy", ["F5"]);
   await app.shortcuts.record("Copy", "Control+Shift+C");
   await app.shortcuts.expectChords("Copy", ["F5", "Ctrl+Shift+C"]);
   await app.shortcuts.removeChord("Copy", "F5");
   await app.shortcuts.expectChords("Copy", ["Ctrl+Shift+C"]);
   await app.shortcuts.save();
+  await app.settings.expectTheme("Dark");
+  await app.settings.cancel();
   await expect(app.notice).toHaveText("Keyboard shortcuts saved.");
 
   // The function-key bar names the new key; F5 no longer copies, Ctrl+Shift+C does.
@@ -73,6 +79,7 @@ test("a chord bound elsewhere asks first; Replace moves it, Cancel keeps it wher
   await app.shortcuts.expectChords("Copy", ["F5", "Ctrl+C"]);
   await app.shortcuts.expectChords("Copy to clipboard", []);
   await app.shortcuts.save();
+  await app.settings.cancel();
 
   await app.left.click("a.txt");
   await app.press("Control+c");
@@ -105,6 +112,7 @@ test("Reset brings F5 back to Copy, Reset all every default, and search finds co
   await app.shortcuts.removeChord("Copy", "F5");
   await app.shortcuts.removeChord("Rename", "F2");
   await app.shortcuts.save();
+  await app.settings.cancel();
   await app.left.click("a.txt");
   await app.press("F5");
   await expect(app.fileDialog.named("Copy")).toHaveCount(0);
@@ -120,6 +128,7 @@ test("Reset brings F5 back to Copy, Reset all every default, and search finds co
   await app.shortcuts.resetAll();
   await app.shortcuts.expectChords("Rename", ["F2", "Shift+F6"]);
   await app.shortcuts.save();
+  await app.settings.cancel();
 
   await app.press("F5");
   await app.fileDialog.expectOpen("Copy");

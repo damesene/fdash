@@ -60,4 +60,15 @@ export class SettingsDialog {
   async save(): Promise<void> {
     await this.dialog.getByRole("button", { name: "Save" }).click();
   }
+
+  /** Closes the settings without saving. */
+  async cancel(): Promise<void> {
+    await this.dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(this.dialog).toBeHidden();
+  }
+
+  /** The theme the dialog shows (edited, not yet saved). */
+  async expectTheme(theme: "System" | "Light" | "Dark"): Promise<void> {
+    await expect(this.dialog.getByLabel("Theme")).toHaveValue(theme.toLowerCase());
+  }
 }

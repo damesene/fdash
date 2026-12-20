@@ -183,6 +183,7 @@ export function ShellDialogs(props: ShellDialogsProps) {
           onSave={dialogs.saveSettings}
           onOpenShortcuts={dialogs.openShortcuts}
           onOpenActionBar={dialogs.openActionBar}
+          {...(dialogs.settingsDraft === null ? {} : { draft: dialogs.settingsDraft })}
         />
       ) : null}
       {dialogs.shortcutsOpen ? (

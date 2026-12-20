@@ -3,6 +3,7 @@ import { Button, Checkbox, Dialog, DialogActions, Field, FieldGroup, Select } fr
 import type { DeviceSettings } from "@fdash/web-core";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import type { SettingsDraft } from "../features/settings/settings-draft.ts";
 import type { SettingsPatch } from "../features/settings/use-settings.ts";
 
 export interface SettingsDialogProps {
@@ -13,10 +14,12 @@ export interface SettingsDialogProps {
   /** Saves the personal settings changed (`patch`, maybe empty) and this device's settings. */
   readonly onSave: (patch: SettingsPatch, device: DeviceSettings) => void;
   readonly onClose: () => void;
-  /** Leaves this dialog for the keyboard shortcuts page. */
-  readonly onOpenShortcuts: () => void;
-  /** Leaves this dialog for the action bar page. */
-  readonly onOpenActionBar: () => void;
+  /** Leaves this dialog for the keyboard shortcuts page, handing over the unsaved edits. */
+  readonly onOpenShortcuts: (draft: SettingsDraft) => void;
+  /** Leaves this dialog for the action bar page, handing over the unsaved edits. */
+  readonly onOpenActionBar: (draft: SettingsDraft) => void;
+  /** Unsaved edits to show again (back from the keyboard shortcuts or action bar page). */
+  readonly draft?: SettingsDraft;
 }
 
 /**
@@ -31,16 +34,18 @@ export function SettingsDialog({
   onClose,
   onOpenShortcuts,
   onOpenActionBar,
+  draft,
 }: SettingsDialogProps) {
   const { t } = useTranslation();
   // The patch holds what the user changed since opening the dialog, compared with what it showed
   // then: settings changed elsewhere meanwhile (they arrive live) must not be sent back as changes.
-  const [settings] = useState(live);
-  const [theme, setTheme] = useState(settings.theme);
-  const [dateFormat, setDateFormat] = useState(settings.dateFormat);
-  const [sizeFormat, setSizeFormat] = useState(settings.sizeFormat);
-  const [showHidden, setShowHidden] = useState(settings.showHidden);
-  const [device, setDevice] = useState(deviceSettings);
+  const [settings] = useState(draft?.shown ?? live);
+  const [theme, setTheme] = useState(draft?.theme ?? settings.theme);
+  const [dateFormat, setDateFormat] = useState(draft?.dateFormat ?? settings.dateFormat);
+  const [sizeFormat, setSizeFormat] = useState(draft?.sizeFormat ?? settings.sizeFormat);
+  const [showHidden, setShowHidden] = useState(draft?.showHidden ?? settings.showHidden);
+  const [device, setDevice] = useState(draft?.device ?? deviceSettings);
+  const current: SettingsDraft = { shown: settings, theme, dateFormat, sizeFormat, showHidden, device };
   const deviceChanged =
     device.layout !== deviceSettings.layout ||
     device.input !== deviceSettings.input ||
@@ -94,8 +99,8 @@ export function SettingsDialog({
         </Field>
         <Checkbox label={t("settings.showHidden")} checked={showHidden} onCheckedChange={setShowHidden} />
         <div className="flex flex-wrap gap-2">
-          <Button onClick={onOpenShortcuts}>{t("shortcuts.open")}</Button>
-          <Button onClick={onOpenActionBar}>{t("actionBarSettings.open")}</Button>
+          <Button onClick={() => onOpenShortcuts(current)}>{t("shortcuts.open")}</Button>
+          <Button onClick={() => onOpenActionBar(current)}>{t("actionBarSettings.open")}</Button>
         </div>
         <FieldGroup label={t("settings.device")} boxed>
           <Field label={t("settings.layout")}>
