@@ -53,7 +53,8 @@ export type ClientResult<T> =
  * WebSocket; a desktop shell can implement it over IPC. Every method validates the response against
  * its contract and never throws for expected failures.
  *
- * Grows milestone by milestone: listing and plans in M1, jobs in M3.
+ * Grows milestone by milestone: listing and plans in M1, jobs in M3, clipboard, tab sets and
+ * bookmarks in M4.
  */
 export interface CoreClient {
   /**
@@ -82,6 +83,25 @@ export interface CoreClient {
     patch: RouteBody<typeof routes.updateSettings>,
     baseRevision: number,
   ): Promise<ClientResult<RouteResponse<typeof routes.updateSettings>>>;
+  /** The caller's saved tab sets, each with its revision. */
+  listTabSets(): Promise<ClientResult<RouteResponse<typeof routes.listTabSets>>>;
+  /**
+   * Stores a tab set under `id`: without `baseRevision` it creates the set (`CONFLICT` when it
+   * exists), with it it replaces that revision (`CONFLICT` when the set changed elsewhere).
+   */
+  saveTabSet(
+    id: string,
+    tabSet: RouteBody<typeof routes.saveTabSet>,
+    baseRevision?: number,
+  ): Promise<ClientResult<RouteResponse<typeof routes.saveTabSet>>>;
+  deleteTabSet(id: string, baseRevision: number): Promise<ClientResult<null>>;
+  /** The caller's bookmarks with their revision (0 when never stored). */
+  getBookmarks(): Promise<ClientResult<RouteResponse<typeof routes.getBookmarks>>>;
+  /** Replaces the whole bookmark list, based on the revision last read (`CONFLICT` when stale). */
+  saveBookmarks(
+    request: RouteBody<typeof routes.saveBookmarks>,
+    baseRevision: number,
+  ): Promise<ClientResult<RouteResponse<typeof routes.saveBookmarks>>>;
   /** URL that downloads a file (or shows it inline in a viewer); the browser streams it. */
   contentUrl(path: string, disposition: "inline" | "attachment"): string;
 
@@ -109,6 +129,25 @@ export interface CoreClient {
     request: RouteBody<typeof routes.submitJob>,
     options?: CallOptions,
   ): Promise<ClientResult<RouteResponse<typeof routes.submitJob>>>;
+  /**
+   * Clipboard (M4, brief 11.5): Copy or Cut stores a draft job on the server; adding appends
+   * sources; pasting runs it into a folder (a copy draft stays, a cut draft becomes the job).
+   * Clearing a draft is `discardJob`.
+   */
+  createDraft(
+    request: RouteBody<typeof routes.createDraft>,
+    options?: CallOptions,
+  ): Promise<ClientResult<RouteResponse<typeof routes.createDraft>>>;
+  addToDraft(
+    id: string,
+    request: RouteBody<typeof routes.addToDraft>,
+    options?: CallOptions,
+  ): Promise<ClientResult<RouteResponse<typeof routes.addToDraft>>>;
+  pasteDraft(
+    id: string,
+    request: RouteBody<typeof routes.pasteDraft>,
+    options?: CallOptions,
+  ): Promise<ClientResult<RouteResponse<typeof routes.pasteDraft>>>;
   listJobs(statuses?: readonly JobStatusDto[]): Promise<ClientResult<RouteResponse<typeof routes.listJobs>>>;
   getJob(id: string): Promise<ClientResult<RouteResponse<typeof routes.getJob>>>;
   cancelJob(id: string): Promise<ClientResult<RouteResponse<typeof routes.cancelJob>>>;

@@ -120,6 +120,30 @@ export class HttpCoreClient implements CoreClient {
     return this.#call(routes.updateSettings, { body: patch, revision: baseRevision });
   }
 
+  listTabSets() {
+    return this.#call(routes.listTabSets);
+  }
+
+  saveTabSet(id: string, tabSet: RouteBody<typeof routes.saveTabSet>, baseRevision?: number) {
+    return this.#call(routes.saveTabSet, {
+      params: { id },
+      body: tabSet,
+      ...(baseRevision === undefined ? {} : { revision: baseRevision }),
+    });
+  }
+
+  deleteTabSet(id: string, baseRevision: number) {
+    return this.#call(routes.deleteTabSet, { params: { id }, revision: baseRevision });
+  }
+
+  getBookmarks() {
+    return this.#call(routes.getBookmarks);
+  }
+
+  saveBookmarks(request: RouteBody<typeof routes.saveBookmarks>, baseRevision: number) {
+    return this.#call(routes.saveBookmarks, { body: request, revision: baseRevision });
+  }
+
   contentUrl(path: string, disposition: "inline" | "attachment"): string {
     return `${this.#baseUrl}${API_PREFIX}${routes.content.path}${encodeQuery({ path, disposition })}`;
   }
@@ -146,6 +170,18 @@ export class HttpCoreClient implements CoreClient {
 
   submitJob(request: RouteBody<typeof routes.submitJob>, options: CallOptions = {}) {
     return this.#call(routes.submitJob, { body: request, signal: options.signal });
+  }
+
+  createDraft(request: RouteBody<typeof routes.createDraft>, options: CallOptions = {}) {
+    return this.#call(routes.createDraft, { body: request, signal: options.signal });
+  }
+
+  addToDraft(id: string, request: RouteBody<typeof routes.addToDraft>, options: CallOptions = {}) {
+    return this.#call(routes.addToDraft, { params: { id }, body: request, signal: options.signal });
+  }
+
+  pasteDraft(id: string, request: RouteBody<typeof routes.pasteDraft>, options: CallOptions = {}) {
+    return this.#call(routes.pasteDraft, { params: { id }, body: request, signal: options.signal });
   }
 
   listJobs(statuses?: readonly JobStatusDto[]) {
