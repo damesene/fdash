@@ -2,7 +2,8 @@
  * Which page the single layout's pager comes to rest on after a horizontal swipe (brief 11.7 item
  * 1): a swipe over {@link PAGE_TURN_FRACTION} of the width, or a flick faster than
  * {@link PAGE_FLICK_PX_PER_MS}, turns one page in the swipe's direction; anything less snaps back.
- * The first and last pages stay the ends.
+ * A flick against the drag (the finger changed its mind) snaps back too, so the page never moves
+ * against the finger's last motion. The first and last pages stay the ends.
  */
 import { PAGE_FLICK_PX_PER_MS, PAGE_TURN_FRACTION } from "./gesture-constants.ts";
 
@@ -20,7 +21,9 @@ export interface SwipeEnd {
 }
 
 export function pageAfterSwipe({ current, count, dx, velocity, width }: SwipeEnd): number {
-  const turn = Math.abs(dx) > width * PAGE_TURN_FRACTION || Math.abs(velocity) > PAGE_FLICK_PX_PER_MS;
+  const flick = Math.abs(velocity) > PAGE_FLICK_PX_PER_MS;
+  const againstDrag = flick && Math.sign(velocity) !== Math.sign(dx);
+  const turn = !againstDrag && (flick || Math.abs(dx) > width * PAGE_TURN_FRACTION);
   const step = !turn || dx === 0 ? 0 : dx < 0 ? 1 : -1;
   return Math.min(count - 1, Math.max(0, current + step));
 }

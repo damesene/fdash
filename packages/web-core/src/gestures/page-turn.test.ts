@@ -21,6 +21,13 @@ describe("pageAfterSwipe", () => {
     expect(swipe(20, PAGE_FLICK_PX_PER_MS + 0.01)).toBe(1);
   });
 
+  it("snaps back when the finger flicks against its drag (M4-2)", () => {
+    expect(swipe(-30, PAGE_FLICK_PX_PER_MS + 0.1)).toBe(2);
+    expect(swipe(30, -PAGE_FLICK_PX_PER_MS - 0.1)).toBe(2);
+    expect(swipe(-LIMIT - 50, PAGE_FLICK_PX_PER_MS + 0.1)).toBe(2);
+    expect(swipe(-LIMIT - 50, 0.1)).toBe(3);
+  });
+
   it("turns at most one page and stays within the pages", () => {
     expect(swipe(-3 * WIDTH, -5)).toBe(3);
     expect(swipe(-WIDTH, -1, 4)).toBe(4);
