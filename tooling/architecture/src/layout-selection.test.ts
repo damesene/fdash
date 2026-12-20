@@ -42,6 +42,12 @@ describe("the layout", () => {
     }
   });
 
+  it("allow-lists only files that would break the rule without their entry (M4-9)", () => {
+    for (const file of Object.keys(LAYOUT_ALLOW_LIST)) {
+      expect(layoutReadViolations(file, read(file), {}), `${file} needs no entry`).not.toEqual([]);
+    }
+  });
+
   it("fails on reading the layout, comparing with a layout name or a layout prop", () => {
     const source = [
       `const a = shape.layout === "single" ? <Phone /> : <Desktop />;`,
@@ -108,6 +114,12 @@ describe("the input type", () => {
     for (const [file, reason] of Object.entries(INPUT_ALLOW_LIST)) {
       expect(files, file).toContain(file);
       expect(reason).toMatch(/\S/);
+    }
+  });
+
+  it("allow-lists only files that would break the rule without their entry (M4-9)", () => {
+    for (const file of Object.keys(INPUT_ALLOW_LIST)) {
+      expect(inputReadViolations(file, read(file), {}), `${file} needs no entry`).not.toEqual([]);
     }
   });
 

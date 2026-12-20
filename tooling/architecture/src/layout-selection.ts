@@ -38,7 +38,6 @@ export const INPUT_ALLOW_LIST: AllowList = {
   "apps/web/src/features/layout/use-layout.ts":
     "runs the input policy (`decideInput`) from the primary pointer",
   "apps/web/src/infrastructure/browser-platform.ts": "implements `Platform.coarsePointer` with a media query",
-  "apps/web/src/ui/settings-dialog.tsx": "edits the device's input override setting, not the input in use",
 };
 
 const LAYOUT_NAMES = new Set(["single", "dual"]);
