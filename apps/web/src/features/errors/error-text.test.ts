@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createI18n } from "../../i18n/i18n.ts";
 import { CoreCallError } from "../core-call.ts";
-import { errorText, failureText } from "./error-text.ts";
+import { errorText, failureText, reasonText } from "./error-text.ts";
 
 const { t } = createI18n();
 
@@ -17,5 +17,9 @@ describe("error texts", () => {
     expect(failureText(t, new Error("TypeError: x is undefined"))).toBe(
       "fdash answered something unexpected; reload the page.",
     );
+  });
+
+  it("say a job's error code the same way as a failed call's", () => {
+    expect(reasonText(t, "NOT_FOUND")).toBe(errorText(t, { kind: "api", code: "NOT_FOUND", message: "x" }));
   });
 });

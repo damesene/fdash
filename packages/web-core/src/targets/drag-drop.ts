@@ -9,6 +9,7 @@ import { inSelectionMode } from "../listing/touch-interaction.ts";
 import {
   activeTab,
   type EntryNameDto,
+  findTab,
   type PanelIndex,
   sameLocation,
   sameName,
@@ -87,8 +88,7 @@ export function dropTargetLocation(
   const location =
     target.kind === "panel"
       ? activeTab(workspace, target.panel).location
-      : [...workspace.panels[0].tabs, ...workspace.panels[1].tabs].find((tab) => tab.id === target.tabId)
-          ?.location;
+      : findTab(workspace, target.tabId)?.location;
   if (location === null || location === undefined || sameLocation(location, from)) return null;
   return location;
 }

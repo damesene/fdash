@@ -169,6 +169,16 @@ export function activeTab(state: WorkspaceState, panel: PanelIndex = state.activ
   return tab;
 }
 
+/** Every tab of both panels: the first panel's, then the second's. */
+export function allTabs(state: WorkspaceState): readonly TabState[] {
+  return [...state.panels[0].tabs, ...state.panels[1].tabs];
+}
+
+/** The tab with id `tabId` in either panel, or `undefined`. */
+export function findTab(state: WorkspaceState, tabId: string): TabState | undefined {
+  return allTabs(state).find((tab) => tab.id === tabId);
+}
+
 /** The panel holding `tabId`, or `undefined`. */
 export function panelOf(state: WorkspaceState, tabId: string): PanelIndex | undefined {
   if (state.panels[0].tabs.some((tab) => tab.id === tabId)) return 0;

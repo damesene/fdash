@@ -1,5 +1,5 @@
 import type { ConflictResolutionDto, JobQuestionDto } from "@fdash/contracts";
-import { Button, Checkbox, Dialog, DialogActions, FormError } from "@fdash/ui-kit";
+import { Button, Checkbox, DetailList, Dialog, DialogActions, FormError } from "@fdash/ui-kit";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Formatters } from "../features/panel/format.ts";
@@ -34,12 +34,15 @@ export function ConflictDialog(props: ConflictDialogProps) {
     <Dialog title={t("conflict.title")} onClose={props.onClose}>
       <div className="grid gap-3">
         <p>{t("conflict.question", { job: props.jobLabel, target: props.targetLabel })}</p>
-        <dl className="m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1">
-          <dt>{t("conflict.existing")}</dt>
-          <dd className="m-0">{describe(question.targetSize, question.targetMtimeMs)}</dd>
-          <dt>{t("conflict.incoming", { source: props.sourceLabel })}</dt>
-          <dd className="m-0">{describe(question.sourceSize, question.sourceMtimeMs)}</dd>
-        </dl>
+        <DetailList
+          items={[
+            [t("conflict.existing"), describe(question.targetSize, question.targetMtimeMs)],
+            [
+              t("conflict.incoming", { source: props.sourceLabel }),
+              describe(question.sourceSize, question.sourceMtimeMs),
+            ],
+          ]}
+        />
         <Checkbox label={t("conflict.applyToAll")} checked={applyToAll} onCheckedChange={setApplyToAll} />
         {props.error === null ? null : <FormError>{props.error}</FormError>}
         <DialogActions>

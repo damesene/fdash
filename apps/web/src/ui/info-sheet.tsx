@@ -1,5 +1,5 @@
 import { formatPathText } from "@fdash/contracts";
-import { Button, DialogActions, Modal } from "@fdash/ui-kit";
+import { Button, DetailList, DialogActions, Modal } from "@fdash/ui-kit";
 import type { SelectionInfo } from "@fdash/web-core";
 import { useTranslation } from "react-i18next";
 import type { Formatters } from "../features/panel/format.ts";
@@ -40,16 +40,7 @@ export function InfoSheet({ info, formats, onClose }: InfoSheetProps) {
   }
   return (
     <Modal title={t("info.title")} onClose={onClose}>
-      <dl className="m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1">
-        {rows.map(([term, value]) => [
-          <dt key={`${term}-t`} className="text-muted">
-            {term}
-          </dt>,
-          <dd key={`${term}-d`} className="m-0 wrap-anywhere">
-            {value}
-          </dd>,
-        ])}
-      </dl>
+      <DetailList items={rows} />
       <DialogActions>
         <Button data-autofocus onClick={onClose}>
           {t("info.close")}

@@ -1,10 +1,15 @@
-import { type CoreClientError, errorReason } from "@fdash/web-core";
+import { type CoreClientError, type ErrorReason, errorReason } from "@fdash/web-core";
 import type { TFunction } from "i18next";
 import { CoreCallError } from "../core-call.ts";
 
+/** An error reason (a core error code, or why the core could not be reached) in the user's language. */
+export function reasonText(t: TFunction, reason: ErrorReason): string {
+  return t(`errors.${reason}`);
+}
+
 /** A failed core call in the user's language, from its error code (brief 11.10), never the server's text. */
 export function errorText(t: TFunction, error: CoreClientError): string {
-  return t(`errors.${errorReason(error)}`);
+  return reasonText(t, errorReason(error));
 }
 
 /**

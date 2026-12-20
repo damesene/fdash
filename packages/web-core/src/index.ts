@@ -221,10 +221,12 @@ export {
 export { HISTORY_LIMIT, workspaceReducer } from "./workspace/workspace.ts";
 export {
   activeTab,
+  allTabs,
   createTab,
   createWorkspace,
   DEFAULT_TAB_DEFAULTS,
   type EntryNameDto,
+  findTab,
   type NewTab,
   type PanelIndex,
   type PanelState,

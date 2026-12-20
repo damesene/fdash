@@ -18,7 +18,7 @@ import {
 } from "@fdash/web-core";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { errorText } from "../features/errors/error-text.ts";
+import { errorText, reasonText } from "../features/errors/error-text.ts";
 import { useJobActions } from "../features/jobs/use-jobs.ts";
 import { pathLabel } from "../features/panel/crumbs.ts";
 import type { Formatters } from "../features/panel/format.ts";
@@ -86,7 +86,7 @@ export function JobsPanel(props: JobsPanelProps) {
             ? t("jobs.ended.failedNoReason", { label: job.label })
             : t(`jobs.ended.${job.status}`, {
                 label: job.label,
-                message: job.error === undefined ? "" : t(`errors.${job.error.code}`),
+                message: job.error === undefined ? "" : reasonText(t, job.error.code),
               }),
         )
         .join(" "),
@@ -103,7 +103,7 @@ export function JobsPanel(props: JobsPanelProps) {
     const current = job.progress.currentItem;
     const status =
       job.status === "failed" && job.error !== undefined
-        ? t("jobs.failedWith", { message: t(`errors.${job.error.code}`) })
+        ? t("jobs.failedWith", { message: reasonText(t, job.error.code) })
         : job.status === "interrupted" && job.notResumable !== undefined
           ? t("jobs.notResumable")
           : t(`jobs.status.${job.status}`);

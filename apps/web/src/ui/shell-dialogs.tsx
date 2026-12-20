@@ -9,6 +9,7 @@ import type {
 import { Dialog, Menu } from "@fdash/ui-kit";
 import {
   activeTab,
+  allTabs,
   type CommandRegistry,
   clipboardDrafts,
   type DeviceSettings,
@@ -75,9 +76,7 @@ export function shellDialogOpen(
 export function ShellDialogs(props: ShellDialogsProps) {
   const { t, menu, commandContext: context, clipboard, dialogs } = props;
   const workspace = context.workspace;
-  const openTabs = [...workspace.panels[0].tabs, ...workspace.panels[1].tabs].flatMap((tab) =>
-    tab.location === null ? [] : [tab.location],
-  );
+  const openTabs = allTabs(workspace).flatMap((tab) => (tab.location === null ? [] : [tab.location]));
   const hasDraft = clipboardDrafts(context.jobs).length > 0;
   return (
     <>

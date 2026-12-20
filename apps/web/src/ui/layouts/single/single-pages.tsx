@@ -1,6 +1,6 @@
 import type { RootDto } from "@fdash/contracts";
 import { cn } from "@fdash/ui-kit";
-import type { Page, TabState, WorkspaceState } from "@fdash/web-core";
+import { allTabs, type Page, type TabState, type WorkspaceState } from "@fdash/web-core";
 import type { RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { useDropTarget, useListDraggable } from "../../../features/drag/drop-targets.tsx";
@@ -21,10 +21,6 @@ export interface PageProps {
 export function pageKey(page: Page | undefined): string {
   if (page === undefined) return "none";
   return page.kind === "tab" ? `tab-${page.tabId}` : page.kind;
-}
-
-export function findTab(workspace: WorkspaceState, tabId: string): TabState | undefined {
-  return [...workspace.panels[0].tabs, ...workspace.panels[1].tabs].find((tab) => tab.id === tabId);
 }
 
 /** The tab in view: its list is where touches, long-presses and drags start. */
@@ -105,7 +101,7 @@ export function DropTargetList({
   readonly roots: readonly RootDto[];
 }) {
   const { t } = useTranslation();
-  const tabs = [...workspace.panels[0].tabs, ...workspace.panels[1].tabs];
+  const tabs = allTabs(workspace);
   return (
     <div className="absolute inset-0 z-20 overflow-auto bg-bg p-3">
       <p className="mt-0">{t("single.dropOnTab")}</p>

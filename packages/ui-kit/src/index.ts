@@ -24,6 +24,7 @@ export {
   type ListMetrics,
   listMetrics,
 } from "./density.ts";
+export { DetailList, type DetailListProps } from "./detail-list.tsx";
 export { Dialog, DialogActions, type DialogProps } from "./dialog.tsx";
 export {
   FileList,

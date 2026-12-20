@@ -3,6 +3,7 @@ import { cn, PullIndicator, TabStrip } from "@fdash/ui-kit";
 import {
   activeTab,
   currentPageIndex,
+  findTab,
   type Page,
   type PagerView,
   pages,
@@ -18,7 +19,7 @@ import type { PanelView } from "../../../features/panel/use-panel-view.ts";
 import { BookmarksView } from "../../bookmarks-view.tsx";
 import { type Formats, type ListEvents, StatusLine, TabPathBar, tabTitle } from "../../panel-parts.tsx";
 import { Pager } from "./pager.tsx";
-import { DropTargetList, findTab, NeighbourTab, PAGE, pageKey, ShownTab } from "./single-pages.tsx";
+import { DropTargetList, NeighbourTab, PAGE, pageKey, ShownTab } from "./single-pages.tsx";
 
 export interface SingleWorkspaceProps {
   readonly workspace: WorkspaceState;
