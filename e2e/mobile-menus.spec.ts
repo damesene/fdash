@@ -56,11 +56,11 @@ test("a long-press on a tab header opens the tab menu", async ({ page }) => {
   await app.menus.choose("Tab src", "Save tab set");
   await app.tabSetDialog.save("Phone");
 
-  await app.single.longPressTab("/");
+  await app.single.longPressTab("Roots");
   // The second panel's only tab cannot be closed.
-  await app.menus.expectDisabled("Tab /", "Close tab");
+  await app.menus.expectDisabled("Tab Roots", "Close tab");
   await app.press("Escape");
-  await app.menus.expectClosed("Tab /");
+  await app.menus.expectClosed("Tab Roots");
 
   // Bookmarks and tab sets show on the "Bookmarks" page before the first tab.
   await app.single.tapTab("src");
@@ -71,7 +71,7 @@ test("a long-press on a tab header opens the tab menu", async ({ page }) => {
 
   await app.single.longPressTab("src");
   await app.menus.choose("Tab src", "Duplicate tab");
-  await expect(app.single.tabs).toHaveText(["src", "src", "/"]);
+  await app.single.expectTabNames(["src", "src", "Roots"]);
 });
 
 test("a long-press on the path bar offers to edit or copy the path", async ({ page }) => {

@@ -16,6 +16,8 @@ export interface PanelHandlers {
   readonly onPathDone: () => void;
   /** Opens a tab's menu: at the pointer with a mouse (`anchor`), as a sheet with a finger. */
   readonly onTabMenu: (tabId: string, anchor?: MenuAnchor) => void;
+  /** A right click on the path bar: the path menu at the pointer, for this panel's tab. */
+  readonly onPathMenu: (anchor: MenuAnchor) => void;
   /** A middle click on a tab: close it (`tab.close` on that tab). */
   readonly onTabClose: (tabId: string) => void;
 }
@@ -30,7 +32,11 @@ export function usePanelHandlers(options: {
   readonly run: (commandId: string, extra?: { readonly targetTabId?: string }) => void;
   readonly focusList: (panel: PanelIndex) => void;
   readonly setMessage: (panel: PanelIndex, message: string | null) => void;
-  readonly openTabMenu: (anchor?: MenuAnchor) => void;
+  /** Opens the tab menu and the path menu (the shell's menus). */
+  readonly menus: {
+    readonly openTabMenu: (anchor?: MenuAnchor) => void;
+    readonly openPathMenu: (anchor: MenuAnchor) => void;
+  };
 }) {
   const { t, store, run, focusList, setMessage } = options;
   const client = useCoreClient();
@@ -61,7 +67,11 @@ export function usePanelHandlers(options: {
     onPathDone: () => focusList(panel),
     onTabMenu: (tabId, anchor) => {
       store.dispatch({ type: "activateTab", tabId });
-      options.openTabMenu(anchor);
+      options.menus.openTabMenu(anchor);
+    },
+    onPathMenu: (anchor) => {
+      store.dispatch({ type: "focusPanel", panel });
+      options.menus.openPathMenu(anchor);
     },
     onTabClose: (tabId) => run("tab.close", { targetTabId: tabId }),
   });

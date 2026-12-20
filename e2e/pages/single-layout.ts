@@ -29,6 +29,16 @@ export class SingleLayout extends SinglePager {
     return this.strip.getByRole("tab");
   }
 
+  /**
+   * The tabs' accessible names in order. A tab may show an icon instead of its name (the roots
+   * overview's drive), so its text is not its name.
+   */
+  async expectTabNames(names: readonly string[]): Promise<void> {
+    await expect
+      .poll(async () => Promise.all((await this.tabs.all()).map((tab) => tab.getAttribute("aria-label"))))
+      .toEqual(names);
+  }
+
   tab(name: string): Locator {
     return this.strip.getByRole("tab", { name, exact: true });
   }

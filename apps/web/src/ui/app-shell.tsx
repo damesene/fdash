@@ -167,7 +167,7 @@ export function AppShell({
     run,
     focusList: signals.focusList,
     setMessage: signals.setMessage,
-    openTabMenu: menus.openTabMenu,
+    menus,
   });
   const commandContext = shell.context();
   const shownTab = activeTab(workspace);

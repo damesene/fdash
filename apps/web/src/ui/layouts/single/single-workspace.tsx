@@ -17,7 +17,14 @@ import { usePullToRefresh } from "../../../features/gestures/use-pull-to-refresh
 import { useTouchGestures } from "../../../features/gestures/use-touch-gestures.ts";
 import type { PanelView } from "../../../features/panel/use-panel-view.ts";
 import { BookmarksView } from "../../bookmarks-view.tsx";
-import { type Formats, type ListEvents, StatusLine, TabPathBar, tabTitle } from "../../panel-parts.tsx";
+import {
+  type Formats,
+  type ListEvents,
+  StatusLine,
+  TabPathBar,
+  tabIcon,
+  tabTitle,
+} from "../../panel-parts.tsx";
 import { Pager } from "./pager.tsx";
 import { DropTargetList, NeighbourTab, PAGE, pageKey, ShownTab } from "./single-pages.tsx";
 
@@ -95,6 +102,7 @@ export function SingleWorkspace(props: SingleWorkspaceProps) {
           {
             id: tab.id,
             title: tabTitle(tab.location, props.roots, t("panel.roots")),
+            ...tabIcon(tab.location),
             locked: tab.locked,
             separatorBefore,
           },

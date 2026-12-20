@@ -43,6 +43,8 @@ export function useShellMenus(
   const openTabMenu = (anchor?: MenuAnchor) =>
     setMenu(anchor === undefined ? { kind: "tab" } : { kind: "tab", anchor });
 
+  const openPathMenu = (anchor: MenuAnchor) => setMenu({ kind: "path", anchor });
+
   const showInfo = (scope: MenuScope) => {
     const state = store.getState();
     setInfo(selectionInfo(activeTab(state), rowsRef.current[state.activePanel], scope));
@@ -52,7 +54,18 @@ export function useShellMenus(
     lists.current[panel] = element;
   };
 
-  return { menu, setMenu, info, setInfo, openFileMenu, openContextMenu, openTabMenu, showInfo, listElement };
+  return {
+    menu,
+    setMenu,
+    info,
+    setInfo,
+    openFileMenu,
+    openContextMenu,
+    openTabMenu,
+    openPathMenu,
+    showInfo,
+    listElement,
+  };
 }
 
 /** The cursor row of a list (its active descendant), else the list itself. */

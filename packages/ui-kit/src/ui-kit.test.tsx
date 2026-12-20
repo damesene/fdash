@@ -196,6 +196,22 @@ describe("TabStrip", () => {
     fireEvent.click(screen.getByRole("button", { name: "New tab" }));
     expect(activated).toEqual(["t2", "new"]);
   });
+
+  it("shows a tab's icon instead of its title, which stays its name", () => {
+    render(
+      <TabStrip
+        label="Tabs"
+        tabs={[{ id: "r", title: "Roots", locked: false, icon: "root" }]}
+        activeTabId="r"
+        lockedLabel="locked"
+        newTabLabel="New tab"
+        onActivate={() => undefined}
+        onNewTab={() => undefined}
+      />,
+    );
+    const tab = screen.getByRole("tab", { name: "Roots" });
+    expect(tab.textContent).toBe("");
+  });
 });
 
 describe("PathBar", () => {

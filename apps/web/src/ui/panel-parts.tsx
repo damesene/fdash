@@ -6,7 +6,9 @@ import {
   type FileListRow,
   type FileListVariant,
   type ListPointerEvent,
+  type MenuAnchor,
   PathBar,
+  pointAnchor,
   type RowClick,
   StatusMessage,
 } from "@fdash/ui-kit";
@@ -144,6 +146,8 @@ export interface TabPathBarProps {
   readonly onPathDone: () => void;
   /** The phone's path bar: the path menu (⋮). */
   readonly onPathMenu?: (anchor: HTMLElement) => void;
+  /** A right click on the bar: the path menu at the pointer. */
+  readonly onPathContextMenu?: (anchor: MenuAnchor) => void;
   /** The bar of the active one of several panels side by side (drawn accent-tinted). */
   readonly active?: boolean;
 }
@@ -171,6 +175,12 @@ export function TabPathBar(props: TabPathBarProps) {
       {...(props.onPathMenu === undefined
         ? {}
         : { menu: { label: t("pathBar.menu"), onOpen: props.onPathMenu } })}
+      {...(props.onPathContextMenu === undefined
+        ? {}
+        : {
+            onContextMenu: (point: { readonly x: number; readonly y: number }) =>
+              props.onPathContextMenu?.(pointAnchor(point.x, point.y)),
+          })}
     />
   );
 }
@@ -220,10 +230,14 @@ export function StatusLine({ tab, view, label, quickSearch, message, ...props }:
   );
 }
 
-/** A tab's title in a tab strip: the folder's name, or `/` for the roots overview (as in the path). */
+/** A tab's title: the folder's name, or "Roots" for the roots overview (its name; it shows an icon). */
 export function tabTitle(location: TabLocation, roots: readonly RootDto[], rootsLabel: string): string {
-  if (location === null) return ROOTS_TEXT;
   return crumbsOf(location, roots, rootsLabel).at(-1)?.label ?? "";
+}
+
+/** The icon a tab shows instead of its title: the roots overview's drive, so its tab is no `/`. */
+export function tabIcon(location: TabLocation): { readonly icon?: "root" } {
+  return location === null ? { icon: "root" } : {};
 }
 
 function toFileListRow(row: Row, formats: Formatters, readOnly: string): FileListRow {

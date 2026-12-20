@@ -18,6 +18,7 @@ import {
   StatusLine,
   TabList,
   TabPathBar,
+  tabIcon,
   tabTitle,
 } from "../../panel-parts.tsx";
 
@@ -41,6 +42,7 @@ export interface PanelProps extends ListEvents {
   readonly onPathDone: () => void;
   /** Opens the tab menu of a tab (right-click at the pointer, or a long-press with a finger). */
   readonly onTabMenu: (tabId: string, anchor?: MenuAnchor) => void;
+  readonly onPathMenu: (anchor: MenuAnchor) => void;
   /** A middle click on a tab closes it. */
   readonly onTabClose: (tabId: string) => void;
   /** A finger was held on the list (the pressed row was reported through `onRowPress`). */
@@ -88,6 +90,7 @@ export function Panel(props: PanelProps) {
           tabs={props.panel.tabs.map((candidate) => ({
             id: candidate.id,
             title: tabTitle(candidate.location, props.roots, t("panel.roots")),
+            ...tabIcon(candidate.location),
             locked: candidate.locked,
           }))}
           activeTabId={props.panel.activeTabId}
@@ -114,6 +117,7 @@ export function Panel(props: PanelProps) {
         onNavigate={props.onNavigate}
         onSubmitPath={props.onSubmitPath}
         onPathDone={props.onPathDone}
+        onPathContextMenu={props.onPathMenu}
       />
       <div
         className="grid min-h-0 min-w-0"

@@ -80,6 +80,11 @@ export class FilePanel extends FileRows {
     await expect(this.status).toHaveText("This folder is empty.");
   }
 
+  /** The breadcrumbs of the path bar ("Left panel path" or "Right panel path"). */
+  get crumbs(): Locator {
+    return this.region.getByRole("navigation", { name: /panel path$/ });
+  }
+
   /** The text field of the path bar (shown after Alt+L or the edit button). */
   get pathField(): Locator {
     return this.region.getByRole("textbox", { name: "Path" });

@@ -33,6 +33,11 @@ export interface PathBarProps {
    * accent (Total Commander style), which tells which panel the keyboard steers.
    */
   readonly active?: boolean;
+  /**
+   * A right click (or the ContextMenu key) on the bar: the app opens its own path menu at the
+   * pointer instead of the browser's (owner decision 2026-12-20: Copy path lives in that menu).
+   */
+  readonly onContextMenu?: (point: { readonly x: number; readonly y: number }) => void;
 }
 
 const BAR =
@@ -99,7 +104,18 @@ export function PathBar(props: PathBarProps) {
   }
   const last = props.crumbs.length - 1;
   return (
-    <div className={barClass(props.active)}>
+    // biome-ignore lint/a11y/noStaticElementInteractions: a right click opens the app's path menu; the crumbs and buttons inside are the controls.
+    <div
+      className={barClass(props.active)}
+      onContextMenu={
+        props.onContextMenu === undefined
+          ? undefined
+          : (event) => {
+              event.preventDefault();
+              props.onContextMenu?.({ x: event.clientX, y: event.clientY });
+            }
+      }
+    >
       <nav
         aria-label={props.label}
         className="flex min-w-0 flex-1 self-stretch overflow-hidden"

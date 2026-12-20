@@ -1,6 +1,7 @@
 import { type MouseEvent, type PointerEvent, useRef } from "react";
 import { Button } from "./button.tsx";
 import { cn } from "./cn.ts";
+import { type FileIconType, FileTypeIcon } from "./file-type-icon.tsx";
 import { IconButton } from "./icon-button.tsx";
 import { Icon } from "./icons.tsx";
 import { type MenuAnchor, pointAnchor } from "./menu.tsx";
@@ -9,6 +10,11 @@ export interface TabStripTab {
   readonly id: string;
   readonly title: string;
   readonly locked: boolean;
+  /**
+   * An icon shown instead of the title (which stays the tab's accessible name), e.g. the roots
+   * overview's drive (owner decision 2026-12-20: its `/` read like the path).
+   */
+  readonly icon?: FileIconType;
   /** Draws a separator before this tab (the single layout: where the second panel's tabs start). */
   readonly separatorBefore?: boolean;
 }
@@ -111,7 +117,11 @@ export function TabStrip(props: TabStripProps) {
             >
               <span className="block min-w-0 truncate">
                 {tab.locked ? <span aria-hidden="true">🔒 </span> : null}
-                {tab.title}
+                {tab.icon === undefined ? (
+                  tab.title
+                ) : (
+                  <FileTypeIcon type={tab.icon} className="size-(--fd-icon-size)" />
+                )}
               </span>
             </Button>,
           ];

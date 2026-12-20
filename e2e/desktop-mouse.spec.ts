@@ -1,5 +1,6 @@
 import { expect, test } from "./fixtures/test.ts";
 import { FdashApp } from "./pages/fdash-app.ts";
+import { pointOn } from "./pages/mouse.ts";
 
 /**
  * The mouse on the desktop (owner decision 2026-12-20, brief 11.6): Total Commander selection by
@@ -141,4 +142,18 @@ test("Standard mouse selection: a right click opens the menu at once, a click se
   await app.menus.close(FILE_MENU);
   // The right click selected the unmarked row alone, as in Explorer.
   await app.left.expectSelected(["c.txt"]);
+});
+
+test("a right click on the path row opens the path menu at the pointer, not the browser's", async ({
+  page,
+}) => {
+  const app = new FdashApp(page);
+  await openSrc(app);
+  await app.mouse.watchNativeMenus();
+  const point = await pointOn(app.left.crumbs);
+  await app.mouse.rightClickAt(point);
+  await app.menus.expectOpen("Path");
+  await app.menus.expectAt("Path", point);
+  await expect(app.menus.items("Path")).toContainText(["Copy path"]);
+  await app.mouse.expectNoNativeMenu();
 });

@@ -29,6 +29,11 @@ export class ListMouse {
     await target.click({ button: "right" });
   }
 
+  /** A right click at a point on the page (on a bar, not a row). */
+  async rightClickAt(point: Point): Promise<void> {
+    await this.#page.mouse.click(point.x, point.y, { button: "right" });
+  }
+
   async middleClick(target: Locator): Promise<void> {
     await target.click({ button: "middle" });
   }

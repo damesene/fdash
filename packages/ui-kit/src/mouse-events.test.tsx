@@ -110,7 +110,8 @@ describe("TabStrip with a mouse", () => {
 });
 
 describe("PathBar with a mouse", () => {
-  it("keeps the browser's menu on the crumbs, so a selected path can be copied with it", () => {
+  it("opens the app's path menu at the pointer instead of the browser's menu", () => {
+    const opened: unknown[] = [];
     render(
       <PathBar
         label="Path"
@@ -122,8 +123,11 @@ describe("PathBar with a mouse", () => {
         onSubmit={() => undefined}
         editToken={0}
         onDone={() => undefined}
+        onContextMenu={(point) => opened.push(point)}
       />,
     );
-    expect(fireEvent.contextMenu(screen.getByRole("navigation", { name: "Path" }))).toBe(true);
+    const nav = screen.getByRole("navigation", { name: "Path" });
+    expect(fireEvent.contextMenu(nav, { clientX: 40, clientY: 12 })).toBe(false);
+    expect(opened).toEqual([{ x: 40, y: 12 }]);
   });
 });
