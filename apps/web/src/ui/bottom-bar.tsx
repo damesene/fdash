@@ -68,6 +68,7 @@ export function BottomBar(props: BottomBarProps) {
               size: formats.size(selection.bytes),
               menuLabel: t("actionBar.selected", {
                 count: selection.count,
+                formatted: formats.count(selection.count),
                 size: formats.size(selection.bytes),
               }),
               onDone: () => run("selection.clear"),

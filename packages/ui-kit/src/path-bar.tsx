@@ -32,7 +32,7 @@ export interface PathBarProps {
 }
 
 const BAR =
-  "flex min-w-0 items-center gap-1 border-b border-border px-2 py-[0.2rem] coarse:h-strip coarse:py-0";
+  "flex min-w-0 items-center gap-1 border-b border-border px-2 py-[0.2rem] coarse:h-strip coarse:gap-(--fd-control-gap) coarse:py-0";
 
 /**
  * Breadcrumbs of the folder a tab shows, plus an editable text field (brief 11.6). Enter opens the
@@ -95,7 +95,8 @@ export function PathBar(props: PathBarProps) {
       <nav aria-label={props.label} className="flex min-w-0 flex-1 self-stretch overflow-hidden">
         {/* The path starts at the left while it fits; when it is too long, its start is cut off and
             the deepest folders stay visible (crumbs keep their width, the list overflows at its start). */}
-        <ol className="m-0 flex h-full min-w-0 shrink list-none justify-end overflow-hidden p-0 whitespace-nowrap coarse:gap-0">
+        {/* On touch the list keeps room inside its clipping box for the crumbs' 44 px hit areas. */}
+        <ol className="m-0 flex h-full min-w-0 shrink list-none justify-end overflow-hidden p-0 whitespace-nowrap coarse:gap-0 coarse:px-1">
           {props.crumbs.map((crumb, index) => (
             <li key={crumb.key} className="flex max-w-full flex-none items-center">
               {index > 0 ? (

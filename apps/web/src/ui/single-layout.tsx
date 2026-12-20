@@ -164,6 +164,7 @@ export function SingleLayout(props: SingleLayoutProps) {
       <div className="relative grid min-h-0 min-w-0 overflow-hidden">
         <PullIndicator
           {...pull.indicator}
+          name={t("single.pullStatus")}
           label={
             pull.indicator.phase === "refreshing"
               ? t("single.refreshing")

@@ -66,3 +66,40 @@ describe.each([
     expect(screen.getByRole("button", { name: "OK" })).toBeDefined();
   });
 });
+
+/** A dialog whose action moves focus elsewhere (as "Edit path" focuses the path field). */
+function FocusTaker() {
+  const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState(false);
+  return (
+    <>
+      <Button onClick={() => setOpen(true)}>Open</Button>
+      {editing ? <input aria-label="Path" ref={(element) => element?.focus()} /> : null}
+      {open ? (
+        <Dialog title="Path" onClose={() => setOpen(false)}>
+          <Button
+            onClick={() => {
+              setOpen(false);
+              setEditing(true);
+            }}
+          >
+            Edit path
+          </Button>
+        </Dialog>
+      ) : null}
+    </>
+  );
+}
+
+describe("focus return", () => {
+  it("leaves focus where an action moved it when the dialog closes", async () => {
+    render(<FocusTaker />);
+    const opener = screen.getByRole("button", { name: "Open" });
+    opener.focus();
+    fireEvent.click(opener);
+    fireEvent.click(screen.getByRole("button", { name: "Edit path" }));
+    const field = screen.getByRole("textbox", { name: "Path" });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(field.ownerDocument.activeElement).toBe(field);
+  });
+});

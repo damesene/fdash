@@ -15,6 +15,8 @@ export interface PullIndicatorProps {
   readonly offset: number;
   /** How far it has turned, in degrees. */
   readonly rotation: number;
+  /** The name of the status, e.g. "Pull to refresh". */
+  readonly name: string;
   /** What a screen reader hears (for example "Release to refresh"); empty while idle. */
   readonly label: string;
 }
@@ -25,11 +27,11 @@ export interface PullIndicatorProps {
  * app (web-core computes them); this component only draws them through custom properties. Place it
  * in a `relative` container over the list.
  */
-export function PullIndicator({ phase, offset, rotation, label }: PullIndicatorProps) {
+export function PullIndicator({ phase, offset, rotation, name, label }: PullIndicatorProps) {
   const moving = phase === "pulling" || phase === "armed";
   return (
     <>
-      <p role="status" className="sr-only">
+      <p role="status" aria-label={name} className="sr-only">
         {phase === "idle" ? "" : label}
       </p>
       <div

@@ -168,8 +168,8 @@ export const EN = {
   actionBar: {
     label: "Actions",
     done: "Done",
-    selected_one: "{{count}} selected, {{size}}: selection options",
-    selected_other: "{{count}} selected, {{size}}: selection options",
+    selected_one: "{{formatted}} selected, {{size}}: selection options",
+    selected_other: "{{formatted}} selected, {{size}}: selection options",
   },
   pathBar: { menu: "Path actions" },
   info: {
@@ -202,6 +202,7 @@ export const EN = {
     bookmarksPage: "Bookmarks",
     pullToRefresh: "Pull down to refresh",
     refreshing: "Refreshing",
+    pullStatus: "Pull to refresh",
     releaseToRefresh: "Release to refresh",
     dropOnTab: "Drop on a tab to copy or move there",
     dropTargets: "Drop targets",

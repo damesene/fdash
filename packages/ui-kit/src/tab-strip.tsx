@@ -89,8 +89,10 @@ export function TabStrip(props: TabStripProps) {
               }}
               className={cn(
                 "max-w-56 min-w-0 rounded-none border-0 border-r border-border px-3 py-[0.3rem] [-webkit-touch-callout:none]",
-                "fine:h-auto coarse:max-w-44 coarse:border-r-0 coarse:border-b-2 coarse:border-transparent coarse:px-2",
-                selected && "font-semibold fine:bg-hover coarse:border-accent coarse:text-accent",
+                "fine:h-auto coarse:max-w-44 coarse:border-r-0 coarse:px-2",
+                // The phone's underline is drawn, not a border, so the hit area stays centred.
+                selected &&
+                  "font-semibold fine:bg-hover coarse:text-accent coarse:before:absolute coarse:before:inset-x-0 coarse:before:bottom-0 coarse:before:h-0.5 coarse:before:bg-accent",
                 props.dropTabId === tab.id && "outline-2 outline-cursor-active outline-dashed",
               )}
             >
