@@ -30,6 +30,7 @@ describe("SettingsDialog, this device (M4)", () => {
         saving={false}
         onSave={onSave}
         onClose={() => undefined}
+        onOpenShortcuts={() => undefined}
       />,
     );
     const save = screen.getByRole("button", { name: "Save" });

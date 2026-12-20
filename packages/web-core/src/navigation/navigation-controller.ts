@@ -10,11 +10,12 @@ import { navigateIn } from "../commands/navigation.ts";
 import type { NavigationHistory, NavigationHistoryEntry } from "../ports/navigation-history.ts";
 import {
   activeTab,
+  sameLocation,
   type TabLocation,
   type WorkspaceAction,
   type WorkspaceState,
 } from "../workspace/workspace-state.ts";
-import { addressOf, pathTextOfAddress } from "./folder-address.ts";
+import { addressNamesFolder, addressOf, pathTextOfAddress } from "./folder-address.ts";
 import { encodeHistoryEntry } from "./history-entry.ts";
 import { folderChanges, replayActions } from "./replay.ts";
 import {
@@ -121,8 +122,13 @@ export class NavigationController implements BackEntries {
   #openLoadedAddress(onUnresolved: (error: unknown) => void): void {
     const { address } = this.#history.current();
     const text = pathTextOfAddress(address);
-    // An address without a folder (`/`) or one that is not valid: the roots overview.
-    if (text === undefined || text === ROOTS_TEXT) return;
+    // An address that names no folder (`/`) keeps the workspace as restored; one that is not valid
+    // too. `?path=/` names the roots overview explicitly.
+    if (text === undefined || !addressNamesFolder(address)) return;
+    if (text === ROOTS_TEXT) {
+      this.#open(null);
+      return;
+    }
     const shown = this.#state().entry.shown;
     if (shown !== undefined && addressOf(shown) === address) {
       this.#open(shown);
@@ -140,11 +146,16 @@ export class NavigationController implements BackEntries {
     });
   }
 
-  /** Shows `location` in the active panel without a new entry (the entry is already there). */
+  /**
+   * Shows `location` in the active panel without a new entry (the entry is already there). A
+   * workspace restored after a reload often shows it already: then nothing changes (a locked tab
+   * would otherwise open a copy of itself on every reload).
+   */
   #open(location: TabLocation): void {
     this.#replay(() => {
       const workspace = this.#workspace;
       const state = workspace.getState();
+      if (sameLocation(activeTab(state).location, location)) return;
       navigateIn(
         { workspace: state, dispatch: (action) => workspace.dispatch(action), newTabId: workspace.newTabId },
         state.activePanel,

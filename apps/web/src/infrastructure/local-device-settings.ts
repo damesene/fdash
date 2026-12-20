@@ -34,7 +34,8 @@ export function localDeviceSettings(storage: KeyValueStorage | null = browserSto
   };
 }
 
-function browserStorage(): KeyValueStorage | null {
+/** The page's `localStorage`, or `null` where the browser blocks it. */
+export function browserStorage(): KeyValueStorage | null {
   try {
     return window.localStorage;
   } catch {

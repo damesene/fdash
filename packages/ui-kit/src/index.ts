@@ -59,6 +59,8 @@ export { Icon, type IconName } from "./icons.tsx";
 export { type JobCardItem, JobCards, type JobCardsProps } from "./job-cards.tsx";
 export { type JobItem, JobsDrawer, type JobsDrawerProps } from "./jobs-drawer.tsx";
 export { JobsIndicator, type JobsIndicatorProps } from "./jobs-indicator.tsx";
+export { KeyRecorder, type KeyRecorderProps, type RecordedKey } from "./key-recorder.tsx";
+export { Keycap, type KeycapProps } from "./keycap.tsx";
 export { Menu, type MenuAnchor, type MenuItem, type MenuProps, pointAnchor } from "./menu.tsx";
 export { Modal, type ModalProps } from "./modal.tsx";
 export { PathBar, type PathBarProps, type PathCrumb } from "./path-bar.tsx";

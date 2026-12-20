@@ -1,7 +1,7 @@
 import { formatPathText, type VfsPathDto } from "@fdash/contracts";
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { addressOf, pathTextOfAddress } from "./folder-address.ts";
+import { addressNamesFolder, addressOf, pathTextOfAddress } from "./folder-address.ts";
 
 const BASE64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
@@ -32,6 +32,14 @@ describe("folder addresses", () => {
     };
     // The `//` of a mount stays in the query, where proxies do not merge slashes.
     expect(addressOf(zip)).toBe("/?path=/media/a.zip//acme-zip.zip:/dir");
+  });
+
+  it("tells an address naming a folder from the bare page", () => {
+    expect(addressNamesFolder("/?path=/work")).toBe(true);
+    expect(addressNamesFolder("/?x=1&path=/")).toBe(true);
+    expect(addressNamesFolder("/")).toBe(false);
+    expect(addressNamesFolder("/?path=")).toBe(false);
+    expect(addressNamesFolder("/#path=/work")).toBe(false);
   });
 
   it("encodes the characters a query gives a meaning (%, #, &, +, ?) once more", () => {

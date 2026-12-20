@@ -22,6 +22,16 @@ export function addressOf(location: TabLocation): string {
 }
 
 /**
+ * Whether an address names a folder with the `path` parameter. A bare page address names none: a
+ * reload of the roots overview, or the app opened from its start page; the workspace restored on
+ * the device then stays as it is (`NavigationController`).
+ */
+export function addressNamesFolder(address: string): boolean {
+  const query = address.split("#", 1)[0]?.split("?").slice(1).join("?") ?? "";
+  return query.split("&").some((pair) => pair.startsWith(`${PATH_PARAM}=`) && pair !== `${PATH_PARAM}=`);
+}
+
+/**
  * The text form an address names: `/` for the roots overview (an address without the parameter),
  * or `undefined` when the parameter's escapes are not valid. Other query parameters are ignored.
  * The text still has to be parsed by the core, which knows whether it is a folder.

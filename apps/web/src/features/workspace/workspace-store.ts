@@ -1,11 +1,15 @@
 import {
   createWorkspace,
   DEFAULT_TAB_DEFAULTS,
+  restoreWorkspace,
+  type TabDefaults,
   type WorkspaceAction,
   type WorkspaceState,
   workspaceReducer,
 } from "@fdash/web-core";
 import { useSyncExternalStore } from "react";
+
+const PANEL_IDS = ["left", "right"] as const;
 
 /**
  * Holds the workspace model (web-core) for React: one state, changed only through
@@ -15,14 +19,31 @@ export class WorkspaceStore {
   #state: WorkspaceState;
   readonly #listeners = new Set<() => void>();
   #nextId = 0;
+  /**
+   * The user's tab defaults the tabs follow (`useTabDefaultsSync` moves them on); a restored
+   * workspace starts with the defaults it was stored with.
+   */
+  tabDefaults: TabDefaults = DEFAULT_TAB_DEFAULTS;
 
   constructor(initial?: WorkspaceState) {
     this.#state =
       initial ??
-      createWorkspace(
-        { panels: ["left", "right"], tabs: [this.newTabId(), this.newTabId()] },
-        DEFAULT_TAB_DEFAULTS,
-      );
+      createWorkspace({ panels: PANEL_IDS, tabs: [this.newTabId(), this.newTabId()] }, DEFAULT_TAB_DEFAULTS);
+  }
+
+  /**
+   * A store with the workspace stored on this device (`WorkspaceLayoutStore`), or a fresh one when
+   * nothing usable is stored. Restoring creates no navigation entries: the navigation controller
+   * starts from this state.
+   */
+  static restored(stored: unknown): WorkspaceStore {
+    const store = new WorkspaceStore();
+    const restored = restoreWorkspace(stored, { panels: PANEL_IDS, newTabId: store.newTabId });
+    if (restored !== undefined) {
+      store.#state = restored.workspace;
+      store.tabDefaults = restored.tabDefaults;
+    }
+    return store;
   }
 
   readonly getState = (): WorkspaceState => this.#state;

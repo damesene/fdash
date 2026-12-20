@@ -43,6 +43,7 @@ describe("CommandRegistry", () => {
     registry.register({ id: "a", titleKey: "apple", run: () => undefined });
     registry.register({ id: "h", titleKey: "hidden", isEnabled: (on) => on, run: () => undefined });
     expect(registry.available(false).map((c) => c.id)).toEqual(["a", "z"]);
+    expect(registry.all().map((c) => c.id)).toEqual(["a", "h", "z"]);
     expect(registry.isEnabled("h", false)).toBe(false);
     expect(registry.isEnabled("h", true)).toBe(true);
     expect(registry.isEnabled("missing", true)).toBe(false);

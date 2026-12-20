@@ -76,7 +76,7 @@ export const TAB_STRIP_COMMANDS: readonly BrowseCommand[] = [
     { length: 9 },
     (_, index): BrowseCommand => ({
       id: `tab.goto${index + 1}`,
-      titleKey: "commands.tab.goto",
+      titleKey: `commands.tab.goto${index + 1}`,
       isEnabled: (context) => tabsInReach(context).length > index,
       run: (context) => {
         const target = tabsInReach(context)[index];

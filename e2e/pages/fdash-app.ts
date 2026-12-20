@@ -12,6 +12,7 @@ import { ListMouse } from "./mouse.ts";
 import { PageFit } from "./page-fit.ts";
 import { PanelSplitter } from "./panel-splitter.ts";
 import { SettingsDialog } from "./settings-dialog.ts";
+import { ShortcutsDialog } from "./shortcuts-dialog.ts";
 import { SingleLayout } from "./single-layout.ts";
 
 /**
@@ -23,6 +24,7 @@ export class FdashApp {
   readonly left: FilePanel;
   readonly right: FilePanel;
   readonly settings: SettingsDialog;
+  readonly shortcuts: ShortcutsDialog;
   readonly jobs: JobsDrawer;
   readonly fileDialog: FileActionDialog;
   readonly conflict: ConflictDialog;
@@ -51,6 +53,7 @@ export class FdashApp {
     this.left = new FilePanel(page, "Left");
     this.right = new FilePanel(page, "Right");
     this.settings = new SettingsDialog(page);
+    this.shortcuts = new ShortcutsDialog(page);
     this.jobs = new JobsDrawer(page);
     this.fileDialog = new FileActionDialog(page);
     this.conflict = new ConflictDialog(page);

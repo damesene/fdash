@@ -23,6 +23,7 @@ import {
   Star,
   Trash2,
   Upload,
+  X,
 } from "lucide-react";
 
 /**
@@ -53,6 +54,7 @@ const ICONS = {
   settings: Settings,
   star: Star,
   pin: Pin,
+  remove: X,
 } as const satisfies Readonly<Record<string, LucideIcon>>;
 
 export type IconName = keyof typeof ICONS;

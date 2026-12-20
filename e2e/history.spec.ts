@@ -53,8 +53,12 @@ test("a name with spaces, %, #, ? and accents round-trips through the address", 
   await app.history.expectAddress(address);
   await app.history.reload();
   await app.any.expectFolder("50% off #1? žluť");
+  // The bare page keeps the restored workspace; `?path=/` names the roots overview.
   await app.history.open("/");
+  await app.any.expectFolder("50% off #1? žluť");
+  await app.history.open("/?path=/");
   await app.any.expectFolder("Roots");
+  await app.history.expectAddress("/");
   await app.history.open(address);
   await app.any.expectFolder("50% off #1? žluť");
   await app.history.expectAddress(address);

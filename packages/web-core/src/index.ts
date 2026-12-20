@@ -134,6 +134,10 @@ export {
   type Keymap,
   type KeymapBindings,
 } from "./keymap/keymap.ts";
+export * from "./keymap/reserved-chords.ts";
+export * from "./keymap/shortcut-editor.ts";
+export * from "./keymap/shortcut-groups.ts";
+export * from "./keymap/shortcut-sections.ts";
 export {
   DEFAULT_DEVICE_SETTINGS,
   DEVICE_SETTINGS_SCHEMA_VERSION,
@@ -273,6 +277,7 @@ export {
 } from "./workspace/single-layout.ts";
 export { isWithin } from "./workspace/trail.ts";
 export { HISTORY_LIMIT, workspaceReducer } from "./workspace/workspace.ts";
+export * from "./workspace/workspace-layout.ts";
 export {
   activeTab,
   allTabs,

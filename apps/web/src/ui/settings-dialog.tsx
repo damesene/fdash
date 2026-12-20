@@ -13,6 +13,8 @@ export interface SettingsDialogProps {
   /** Saves the personal settings changed (`patch`, maybe empty) and this device's settings. */
   readonly onSave: (patch: SettingsPatch, device: DeviceSettings) => void;
   readonly onClose: () => void;
+  /** Leaves this dialog for the keyboard shortcuts page. */
+  readonly onOpenShortcuts: () => void;
 }
 
 /**
@@ -25,6 +27,7 @@ export function SettingsDialog({
   saving,
   onSave,
   onClose,
+  onOpenShortcuts,
 }: SettingsDialogProps) {
   const { t } = useTranslation();
   // The patch holds what the user changed since opening the dialog, compared with what it showed
@@ -87,6 +90,9 @@ export function SettingsDialog({
           </Select>
         </Field>
         <Checkbox label={t("settings.showHidden")} checked={showHidden} onCheckedChange={setShowHidden} />
+        <Button className="justify-self-start" onClick={onOpenShortcuts}>
+          {t("shortcuts.open")}
+        </Button>
         <FieldGroup label={t("settings.device")} boxed>
           <Field label={t("settings.layout")}>
             <Select
