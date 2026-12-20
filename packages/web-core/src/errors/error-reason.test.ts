@@ -1,0 +1,35 @@
+import { describe, expect, it } from "vitest";
+import { errorReason } from "./error-reason.ts";
+
+describe("errorReason", () => {
+  it("takes the code of an api error", () => {
+    expect(errorReason({ kind: "api", code: "ROOT_READ_ONLY", message: "x" })).toBe("ROOT_READ_ONLY");
+  });
+
+  it("takes the first known issue code of an invalid plan", () => {
+    const details = {
+      issues: [
+        { operationIndex: 0, code: "VALIDATION_ERROR", message: "a" },
+        "junk",
+        { operationIndex: 0, code: "TEAPOT", message: "b" },
+        { operationIndex: 1, code: "CYCLE", message: "c" },
+        { operationIndex: 2, code: "ALREADY_EXISTS", message: "d" },
+      ],
+    };
+    expect(
+      errorReason({ kind: "api", code: "VALIDATION_ERROR", message: "The plan is not valid", details }),
+    ).toBe("CYCLE");
+  });
+
+  it("keeps VALIDATION_ERROR when the issues say nothing more", () => {
+    expect(errorReason({ kind: "api", code: "VALIDATION_ERROR", message: "x" })).toBe("VALIDATION_ERROR");
+    expect(
+      errorReason({ kind: "api", code: "VALIDATION_ERROR", message: "x", details: { issues: "no" } }),
+    ).toBe("VALIDATION_ERROR");
+  });
+
+  it("names failures without an answer", () => {
+    expect(errorReason({ kind: "network", message: "offline" })).toBe("network");
+    expect(errorReason({ kind: "protocol", message: "bad body" })).toBe("protocol");
+  });
+});

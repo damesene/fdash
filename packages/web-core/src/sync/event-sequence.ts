@@ -12,41 +12,49 @@
 export interface EventSequence {
   /** Last event processed; `undefined` before the first `welcome`. */
   readonly lastSeq: number | undefined;
+  /** The server start `lastSeq` belongs to (G36); `seq` restarts with every start. */
+  readonly startId?: string;
 }
 
 export type EventDecision = "process" | "skip" | "resync";
 
 export const INITIAL_EVENT_SEQUENCE: EventSequence = { lastSeq: undefined };
 
+const at = (state: EventSequence, lastSeq: number): EventSequence =>
+  state.startId === undefined ? { lastSeq } : { lastSeq, startId: state.startId };
+
 export function decideEvent(
   state: EventSequence,
   seq: number,
 ): { readonly decision: EventDecision; readonly state: EventSequence } {
   if (state.lastSeq === undefined || seq === state.lastSeq + 1) {
-    return { decision: "process", state: { lastSeq: seq } };
+    return { decision: "process", state: at(state, seq) };
   }
   if (seq <= state.lastSeq) {
     return { decision: "skip", state };
   }
-  return { decision: "resync", state: { lastSeq: seq } };
+  return { decision: "resync", state: at(state, seq) };
 }
 
 /**
- * Applies `welcome`: a resumed connection keeps the client's position (the replay follows); a
- * fresh one starts at the server's `seq` and needs a reload of state when the client had state.
+ * Applies `welcome`: a resumed connection of the same server start keeps the client's position
+ * (the replay follows); otherwise the client starts at the server's `seq` and reloads its state if
+ * it had any, also when the server restarted (another `startId`, G36).
  */
 export function onWelcome(
   state: EventSequence,
-  serverSeq: number,
-  resumed: boolean,
+  welcome: { readonly seq: number; readonly startId: string; readonly resumed: boolean },
 ): { readonly resync: boolean; readonly state: EventSequence } {
-  if (resumed && state.lastSeq !== undefined) {
+  if (welcome.resumed && state.lastSeq !== undefined && state.startId === welcome.startId) {
     return { resync: false, state };
   }
-  return { resync: state.lastSeq !== undefined, state: { lastSeq: serverSeq } };
+  return { resync: state.lastSeq !== undefined, state: { lastSeq: welcome.seq, startId: welcome.startId } };
 }
 
-/** The `lastSeq` to put into `hello`, if any. */
-export function resumeFrom(state: EventSequence): number | undefined {
-  return state.lastSeq;
+/** What to put into `hello` after a reconnect: the last event processed and its server start. */
+export function resumeFrom(state: EventSequence): { readonly lastSeq?: number; readonly startId?: string } {
+  return {
+    ...(state.lastSeq === undefined ? {} : { lastSeq: state.lastSeq }),
+    ...(state.startId === undefined ? {} : { startId: state.startId }),
+  };
 }

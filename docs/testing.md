@@ -38,11 +38,16 @@ loosen a limit to make such a test pass.
 
 ## Page objects
 
-| Page object      | File                           | Covers                                                                         |
-| ---------------- | ------------------------------ | ------------------------------------------------------------------------------ |
-| `FdashApp`       | `e2e/pages/fdash-app.ts`       | Opening the app, keys, notices, function keys, downloads, access to the others |
-| `FilePanel`      | `e2e/pages/file-panel.ts`      | One panel: tabs, path bar, file list (rows, cursor, selection, sort), status   |
-| `SettingsDialog` | `e2e/pages/settings-dialog.ts` | The personal settings dialog                                                   |
+| Page object                          | File                           | Covers                                                                                                             |
+| ------------------------------------ | ------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
+| `FdashApp`                           | `e2e/pages/fdash-app.ts`       | Opening the app, keys, notices, function keys, downloads, upload, failed core requests, the others                 |
+| `LiveEvents`                         | `e2e/pages/fdash-app.ts`       | The live event WebSocket routed through a test: hold events, drop and restore the connection                       |
+| `HeldRequests`                       | `e2e/pages/fdash-app.ts`       | Core requests held without an answer (a stuck proxy or mount) until released                                       |
+| `FilePanel`                          | `e2e/pages/file-panel.ts`      | One panel: tabs, path bar (also typing a path), file list (rows, cursor, selection, sort), status, listing error   |
+| `SettingsDialog`                     | `e2e/pages/settings-dialog.ts` | The personal settings dialog                                                                                       |
+| `JobsDrawer`                         | `e2e/pages/jobs-drawer.ts`     | The jobs drawer: its toggle (count, `aria-controls`), jobs by label, their state and actions                       |
+| `FileActionDialog`, `ConflictDialog` | `e2e/pages/file-dialogs.ts`    | Dialogs of copy, move (target, policy), new folder, rename and delete (waiting, cancel); a job's conflict question |
+| `UploadConflictDialog`               | `e2e/pages/file-dialogs.ts`    | The question about uploaded files whose names exist                                                                |
 
 The roots overview is a `FilePanel` showing roots. The cursor is exposed only through the
 listbox's `aria-activedescendant`, so `FilePanel.cursor()` follows that reference; row names in

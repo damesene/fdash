@@ -1,6 +1,13 @@
 export type { CoreEvent, CoreEventType } from "./events.ts";
 export { IdempotencyCache, type IdempotencyCacheOptions } from "./idempotency/idempotency-cache.ts";
 export type { InstanceConfig } from "./instance-config.ts";
+export {
+  JobCoordinator,
+  type JobCoordinatorDeps,
+  type JobCoordinatorLimits,
+} from "./jobs/job-coordinator.ts";
+export { FAST_LANE_MAX_OPERATIONS, laneOf } from "./jobs/job-rules.ts";
+export { Maintenance, type MaintenanceDeps, type MaintenanceReport } from "./jobs/maintenance.ts";
 export type { JobAnswer, JobQuestion } from "./jobs.ts";
 export { detectVfsProviders, signatureLength } from "./mounts/detect-vfs-providers.ts";
 export {
@@ -50,5 +57,8 @@ export {
   type UserSettingsPatch,
   type ViewMode,
 } from "./settings.ts";
+export type { JobView } from "./use-cases/job-deps.ts";
 export { ListRoots } from "./use-cases/list-roots.ts";
+export type { PlanRequest } from "./use-cases/prepare-plan.ts";
+export type { UploadRequest } from "./use-cases/upload-file.ts";
 export { createUseCases, type UseCaseDeps, type UseCases } from "./use-cases/use-cases.ts";

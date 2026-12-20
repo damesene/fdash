@@ -153,10 +153,10 @@ describe("LocalVfsProvider", () => {
     expect(!notDir.ok && notDir.error.code).toBe("NOT_A_DIRECTORY");
   });
 
-  it("reports free space and refuses changes until M3", async () => {
+  it("reports free space and refuses changes on a read-only root", async () => {
     expect(unwrap(await provider.freeSpace())).toBeGreaterThan(0);
     const result = await provider.mkdir(path("new"));
-    expect(!result.ok && result.error.code).toBe("UNSUPPORTED");
+    expect(!result.ok && result.error.code).toBe("ROOT_READ_ONLY");
   });
 
   it("fails a read whose file shrank instead of delivering fewer bytes than announced", async () => {

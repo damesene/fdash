@@ -12,6 +12,7 @@ import { DirectoryListingSchema, encodeQuery } from "@fdash/contracts";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createCore } from "../../../core/bootstrap.ts";
+import { jobTestDeps } from "../../../test-support/job-test-deps.ts";
 import { createHttpServer } from "../create-http-server.ts";
 
 // A timing test: it runs in the serial perf run (vitest.perf.config.ts), after the other tests,
@@ -35,6 +36,7 @@ describe("listing performance (brief section 16, M1 acceptance)", () => {
       logger: new RecordingLogger(),
       clock: new SystemClock(),
       settings: new InMemoryUserSettingsRepository(),
+      ...jobTestDeps(new SystemClock()),
     });
     app = await createHttpServer(core, { publicUrl: null, version: "test", osPaths: [media] });
     await app.ready();

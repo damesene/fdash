@@ -9,7 +9,7 @@ import {
   type UserId,
 } from "@fdash/domain";
 import type { Clock } from "../ports/clock.ts";
-import type { PlanStore } from "../ports/plan-store.ts";
+import type { PlanStore, StoredPlan } from "../ports/plan-store.ts";
 
 /**
  * Simple plan store for use case tests: owner isolation and TTL from last access, no size caps. The
@@ -25,18 +25,20 @@ export class InMemoryPlanStore implements PlanStore {
     this.#ttlMs = ttlMs;
   }
 
-  async put(plan: Plan, ownerId: UserId): Promise<void> {
-    this.#plans.set(plan.id, { plan, ownerId, lastAccess: this.#clock.now() });
+  async put(plan: Plan, ownerId: UserId): Promise<StoredPlan> {
+    const now = this.#clock.now();
+    this.#plans.set(plan.id, { plan, ownerId, lastAccess: now });
+    return { plan, expiresAt: now + this.#ttlMs };
   }
 
-  async get(id: PlanId, ownerId: UserId): Promise<Result<Plan, DomainError>> {
+  async get(id: PlanId, ownerId: UserId): Promise<Result<StoredPlan, DomainError>> {
     const stored = this.#plans.get(id);
     const now = this.#clock.now();
     if (stored === undefined || stored.ownerId !== ownerId || now - stored.lastAccess > this.#ttlMs) {
       return err(domainError("PLAN_EXPIRED", "The plan expired or does not exist", { planId: id }));
     }
     stored.lastAccess = now;
-    return ok(stored.plan);
+    return ok({ plan: stored.plan, expiresAt: now + this.#ttlMs });
   }
 
   async delete(id: PlanId, ownerId: UserId): Promise<void> {

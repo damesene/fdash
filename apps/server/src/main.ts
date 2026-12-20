@@ -1,14 +1,25 @@
-import { dirname, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   AllowAllAccessPolicy,
+  ForkProcessLauncher,
+  ForkWorkerPool,
+  findWorkerOrphans,
+  heartbeatIntervalFor,
+  InProcessEventBus,
   JsonUserSettingsRepository,
+  killProcessGroup,
   LocalRootRegistry,
   loadConfig,
   PinoLogger,
   SingleUserIdentityProvider,
   SystemClock,
+  UuidV7IdGenerator,
+  WORKER_JOB_ARG,
 } from "@fdash/adapters-node";
+import { MemoryPlanStore, SqliteDatabase, SqliteJobRepository } from "@fdash/adapters-node/server";
 import { createCore } from "./core/bootstrap.ts";
+import { MAINTENANCE_INTERVAL_MS, scheduleMaintenance } from "./core/maintenance-schedule.ts";
 import { createHttpServer } from "./transport/http/create-http-server.ts";
 
 /**
@@ -35,13 +46,77 @@ if (!stored.ok) {
   process.exit(1);
 }
 
+const clock = new SystemClock();
+// Brief 10.3: the job database lives next to the configuration, on a local disk.
+const database = SqliteDatabase.open(join(dirname(configFile), "fdash.db"));
+const roots = await LocalRootRegistry.open(config.roots);
+/** Heap limit of one worker process (P-14); copies stream, so a job needs far less. */
+const WORKER_MAX_HEAP_MEGABYTES = 1024;
+// The built worker entry next to this app (`apps/worker/dist/main.js`, brief 7.1).
+const workerEntry = resolve(
+  env.FDASH_WORKER_ENTRY ?? fileURLToPath(new URL("../../worker/dist/main.js", import.meta.url)),
+);
+const pool = new ForkWorkerPool({
+  launcher: new ForkProcessLauncher(),
+  workerEntry,
+  // A runaway worker hits its own heap limit and is reported as crashed before it can push the host
+  // into swap (P-14); Node's default would scale with the host's memory, per worker.
+  runtimeArgs: [`--max-old-space-size=${WORKER_MAX_HEAP_MEGABYTES}`],
+  describeRoot: (rootId) => roots.describeForWorker(rootId),
+  roots,
+  logger,
+  timers: {
+    setTimeout: (callback, ms) => setTimeout(callback, ms),
+    clearTimeout: (handle) => clearTimeout(handle as NodeJS.Timeout),
+    now: () => Date.now(),
+  },
+  // Derived from the timeout, so a short configured timeout never kills a waiting worker (P-9).
+  heartbeatIntervalMs: heartbeatIntervalFor(config.jobs.heartbeatTimeoutSeconds * 1000),
+  heartbeatTimeoutMs: config.jobs.heartbeatTimeoutSeconds * 1000,
+  cancelGraceMs: config.jobs.cancelGraceSeconds * 1000,
+  killGraceMs: 3_000,
+  verifyCrossDeviceMoveWithChecksum: config.jobs.verifyCrossDeviceMoveWithChecksum,
+  findOrphans: (jobIds) => findWorkerOrphans(workerEntry, WORKER_JOB_ARG, jobIds),
+  killPid: killProcessGroup,
+});
+const ids = new UuidV7IdGenerator();
+const events = new InProcessEventBus(logger);
 const core = createCore({
-  roots: await LocalRootRegistry.open(config.roots),
+  roots,
   identity: new SingleUserIdentityProvider(),
   access: new AllowAllAccessPolicy(),
   logger,
-  clock: new SystemClock(),
+  clock,
+  ids,
   settings,
+  jobs: new SqliteJobRepository(database),
+  plans: new MemoryPlanStore({
+    clock,
+    ttlMs: config.plans.ttlMinutes * 60_000,
+    maxPerUser: config.plans.maxPerUser,
+    maxTotalBytes: config.plans.maxTotalMegabytes * 1024 * 1024,
+  }),
+  pool,
+  events,
+  limits: {
+    maxConcurrent: config.jobs.maxConcurrent,
+    maxConcurrentPerRoot: config.jobs.maxConcurrentPerRoot,
+    fastLaneSlots: config.jobs.fastLaneSlots,
+    maxWriteFileBytes: config.plans.maxWriteFileKilobytes * 1024,
+    maxUploadBytes: config.uploads.maxFileMegabytes * 1024 * 1024,
+    jobRetentionMs: config.jobs.retentionDays * 24 * 60 * 60 * 1000,
+    draftExpiryMs: config.jobs.draftExpiryHours * 60 * 60 * 1000,
+  },
+});
+await core.coordinator.start();
+// Plan sweep and job pruning at startup and every few minutes (brief 10.3, 10.4).
+scheduleMaintenance(core.maintenance, {
+  timers: {
+    setInterval: (callback, ms) => setInterval(callback, ms).unref(),
+    clearInterval: (handle) => clearInterval(handle as NodeJS.Timeout),
+  },
+  intervalMs: MAINTENANCE_INTERVAL_MS,
+  logger,
 });
 
 const app = await createHttpServer(core, {
@@ -49,6 +124,8 @@ const app = await createHttpServer(core, {
   version: env.FDASH_VERSION ?? "dev",
   osPaths: config.roots.map((root) => root.path),
   ...(env.FDASH_WEB_DIR === undefined ? {} : { staticDir: resolve(env.FDASH_WEB_DIR) }),
+  // A new id for every start: a reconnecting client then knows its state is from before (G36).
+  eventSocket: { events, startId: ids.next() },
 });
 
 if (!isLoopback(config.server.host)) {

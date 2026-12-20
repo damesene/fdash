@@ -39,3 +39,7 @@ A lost response, a double click or a reconnect makes a client repeat a mutating 
 - Streamed uploads (M3) have no body to fingerprint; the upload route will not use the cache and a
   repeated upload relies on its conflict policy (decided when the route is built; recorded in
   decisions-log then).
+
+## Amendment 2026-12-20 (M3 review P-7)
+
+The upload route remembers only successful outcomes: a failed upload changed nothing, and its cause may be the attempt's own body, so a retry with the same key runs again.

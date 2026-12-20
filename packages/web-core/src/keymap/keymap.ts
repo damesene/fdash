@@ -49,6 +49,7 @@ export const DEFAULT_DESKTOP_KEYMAP: KeymapBindings = {
   "view.sortBy.mtime": ["Ctrl+Alt+D"],
   "path.edit": ["Alt+L"],
   "panel.swap": ["Ctrl+U"],
+  "jobs.toggle": ["Alt+J"],
 };
 
 export interface Keymap {

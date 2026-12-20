@@ -62,7 +62,13 @@ export {
   operationTargets,
   operationWrites,
 } from "./operation.ts";
-export { isPartialFileFor, isPartialLocationAllowed, partialFileName } from "./partial-file.ts";
+export {
+  isPartialFileFor,
+  isPartialLocationAllowed,
+  isUploadTempFileName,
+  partialFileName,
+  uploadTempFileName,
+} from "./partial-file.ts";
 export { pathContains, pathKey } from "./path-key.ts";
 export { createPlan, excludeOperations, type Plan, type PlanInput, type PlanOrigin } from "./plan.ts";
 export {

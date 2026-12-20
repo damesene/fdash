@@ -61,6 +61,11 @@ export class FilePanel {
     return this.region.getByRole("status");
   }
 
+  /** The error shown instead of the file list when the folder cannot be listed (its alert). */
+  get listError(): Locator {
+    return this.region.getByRole("alert");
+  }
+
   /** Waits until the panel shows `folder` ("Roots" for the roots overview); the list is named after it. */
   async expectFolder(folder: string): Promise<void> {
     await expect(this.list).toHaveAccessibleName(folder === "Roots" ? "Roots" : `Files in ${folder}`);
@@ -95,6 +100,13 @@ export class FilePanel {
 
   async openWithDoubleClick(name: string): Promise<void> {
     await this.row(name).dblclick();
+  }
+
+  /** Shows `path` (text form, e.g. `work:/src`) by typing it into the path bar. */
+  async goTo(path: string): Promise<void> {
+    await this.region.getByRole("button", { name: "Edit path" }).click();
+    await this.pathField.fill(path);
+    await this.pathField.press("Enter");
   }
 
   async sortBy(column: "Name" | "Ext" | "Size" | "Modified"): Promise<void> {

@@ -1,7 +1,15 @@
-import { RootSchema } from "@fdash/contracts";
-import { type ProviderId, type RootId, unwrap, VfsPath } from "@fdash/domain";
+import { JobSchema, RootSchema } from "@fdash/contracts";
+import {
+  INITIAL_PROGRESS,
+  type JobId,
+  type ProviderId,
+  type RootId,
+  type UserId,
+  unwrap,
+  VfsPath,
+} from "@fdash/domain";
 import { describe, expect, it } from "vitest";
-import { toRootDto } from "./mappers.ts";
+import { toJobDto, toRootDto } from "./mappers.ts";
 
 const capabilities = {
   writable: false,
@@ -29,5 +37,25 @@ describe("toRootDto", () => {
       segments: [],
     });
     expect(RootSchema.safeParse(dto).success).toBe(true);
+  });
+});
+
+describe("toJobDto", () => {
+  it("shows which plugin task a job runs, without its input", () => {
+    const dto = toJobDto({
+      job: {
+        id: "job-1" as JobId,
+        kind: "pluginTask",
+        status: "queued",
+        ownerId: "owner" as UserId,
+        label: "Checksums",
+        task: { pluginId: "checksums", taskName: "verify", input: { secret: "x" } },
+        progress: INITIAL_PROGRESS,
+        createdAt: 1,
+        attempt: 1,
+      },
+    });
+    expect(dto.task).toEqual({ pluginId: "checksums", taskName: "verify" });
+    expect(JobSchema.parse(dto).task).toEqual({ pluginId: "checksums", taskName: "verify" });
   });
 });

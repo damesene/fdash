@@ -25,7 +25,7 @@ import {
   UserSettingsResponseSchema,
 } from "../settings.ts";
 import { RestartRequestSchema, RestartStateSchema } from "../system.ts";
-import type { RouteContract } from "./route.ts";
+import { LARGE_BODY_LIMIT_BYTES, type RouteContract } from "./route.ts";
 
 const IdParams = z.object({ id: IdSchema });
 
@@ -190,6 +190,7 @@ export const routes = {
     body: TransferPlanRequestSchema,
     response: PlanSchema,
     mutating: true,
+    bodyLimitBytes: LARGE_BODY_LIMIT_BYTES,
   },
   mkdirPlan: {
     method: "POST",
@@ -211,6 +212,7 @@ export const routes = {
     body: DeletePlanRequestSchema,
     response: PlanSchema,
     mutating: true,
+    bodyLimitBytes: LARGE_BODY_LIMIT_BYTES,
   },
   getPlan: { method: "GET", path: "/plans/:id", params: IdParams, response: PlanSchema, mutating: false },
   discardPlan: { method: "DELETE", path: "/plans/:id", params: IdParams, response: null, mutating: true },
@@ -228,6 +230,7 @@ export const routes = {
     body: CreateDraftRequestSchema,
     response: JobSchema,
     mutating: true,
+    bodyLimitBytes: LARGE_BODY_LIMIT_BYTES,
   },
   addToDraft: {
     method: "POST",
@@ -236,6 +239,7 @@ export const routes = {
     body: AddToDraftRequestSchema,
     response: JobSchema,
     mutating: true,
+    bodyLimitBytes: LARGE_BODY_LIMIT_BYTES,
   },
   pasteDraft: {
     method: "POST",

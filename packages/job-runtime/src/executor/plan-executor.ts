@@ -1,0 +1,95 @@
+import { type DomainError, domainError, err, type Operation, ok, type Result, stepRef } from "@fdash/domain";
+import { ExecutionState } from "./execution-state.ts";
+import { type PlanTotals, scanPlan } from "./scanner.ts";
+import { deleteItem, makeDirectory, renameItem, writeSmallFile } from "./simple-operations.ts";
+import { transfer } from "./transfer.ts";
+import type { ExecutionInput, ExecutionOutcome } from "./types.ts";
+
+/**
+ * Executes a validated plan inside a worker (brief 7.5): a cancellable scan phase for totals, a
+ * free-space check, then every operation in order. The first failing step stops the job; steps
+ * completed before stay recorded, so a resumed job continues after them (brief 7.4). Every
+ * provider call resolves its paths inside their roots again, which is the re-validation before
+ * each step.
+ */
+export async function executePlan(input: ExecutionInput): Promise<ExecutionOutcome> {
+  const state = new ExecutionState(input);
+  state.progress.flush();
+  const run = await runAll(state);
+  state.progress.flush();
+  const result = {
+    ...(state.itemsSkipped === 0 ? {} : { itemsSkipped: state.itemsSkipped }),
+    ...(state.warnings.length === 0 ? {} : { warnings: state.warnings }),
+  };
+  if (run.ok) return { status: "succeeded", result };
+  return run.error.code === "CANCELLED"
+    ? { status: "cancelled", result }
+    : { status: "failed", result, error: run.error };
+}
+
+async function runAll(state: ExecutionState): Promise<Result<void, DomainError>> {
+  const unsupported = state.input.plan.operations.find((operation) => operation.type === "pluginOperation");
+  if (unsupported !== undefined) {
+    return err(
+      domainError("UNSUPPORTED", "Plugin operations need plugins, which this build does not run yet"),
+    );
+  }
+  const totals = await scanPlan(state);
+  if (!totals.ok) return totals;
+  const space = await checkFreeSpace(state, totals.value);
+  if (!space.ok) return space;
+  state.progress.startWorking(totals.value.items, totals.value.bytes);
+  for (const [index, operation] of state.input.plan.operations.entries()) {
+    if (state.isCompleted(stepRef(index, []))) continue;
+    const cancelled = state.checkCancelled();
+    if (!cancelled.ok) return cancelled;
+    const done = await runOperation(state, index, operation);
+    if (!done.ok) return done;
+  }
+  return ok();
+}
+
+function runOperation(
+  state: ExecutionState,
+  index: number,
+  operation: Operation,
+): Promise<Result<void, DomainError>> {
+  switch (operation.type) {
+    case "copy":
+    case "move":
+      return transfer(state, index, operation.type, operation.from, operation.to);
+    case "mkdir":
+      return makeDirectory(state, index, operation.path);
+    case "rename":
+      return renameItem(state, index, operation.path, operation.newName);
+    case "delete":
+      return deleteItem(state, index, operation.path);
+    case "writeFile":
+      return writeSmallFile(state, index, operation.path, operation.content);
+    case "pluginOperation":
+      return Promise.resolve(err(domainError("UNSUPPORTED", "Plugin operations are not supported yet")));
+  }
+}
+
+/**
+ * Fails early with `NO_SPACE` when the bytes to copy into a root exceed its free space (brief 7.5),
+ * for copies and for moves across devices, when the provider can tell.
+ */
+async function checkFreeSpace(state: ExecutionState, totals: PlanTotals): Promise<Result<void, DomainError>> {
+  for (const { target, bytes } of totals.incoming.values()) {
+    const provider = state.provider(target);
+    if (!provider.ok) return provider;
+    const free = await provider.value.freeSpace();
+    if (!free.ok) return free;
+    if (free.value !== undefined && free.value < bytes) {
+      return err(
+        domainError("NO_SPACE", "Not enough free space in the target", {
+          path: target.toString(),
+          neededBytes: bytes,
+          freeBytes: free.value,
+        }),
+      );
+    }
+  }
+  return ok();
+}

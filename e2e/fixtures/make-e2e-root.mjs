@@ -3,15 +3,18 @@
 import { mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
-const [rootArg, configArg] = process.argv.slice(2);
-if (rootArg === undefined || configArg === undefined) {
-  throw new Error("usage: make-e2e-root.mjs <root folder> <config folder>");
+const [rootArg, configArg, workArg] = process.argv.slice(2);
+if (rootArg === undefined || configArg === undefined || workArg === undefined) {
+  throw new Error("usage: make-e2e-root.mjs <root folder> <config folder> <work folder>");
 }
 const root = resolve(rootArg);
 const config = resolve(configArg);
 rmSync(root, { recursive: true, force: true });
 rmSync(config, { recursive: true, force: true });
 mkdirSync(config, { recursive: true });
+// The job flows fill the work root themselves.
+rmSync(resolve(workArg), { recursive: true, force: true });
+mkdirSync(resolve(workArg), { recursive: true });
 
 const file = (path, content = "") => {
   mkdirSync(join(root, path, ".."), { recursive: true });

@@ -13,7 +13,8 @@ export interface KeyboardOptions {
  * The one key listener of the app (brief 11.4): a key press becomes a canonical chord on the
  * physical key, the keymap names the command, and the command runs. Bound keys never reach the
  * browser (F3, F5, F7 and friends have defaults there). Rules:
- * - dialogs handle their own keys;
+ * - dialogs handle their own keys, but a function key the app binds still never reaches the
+ *   browser there (F5 would reload the page and lose what the dialog holds);
  * - in a text field only Escape is taken;
  * - on other controls (buttons, the path bar) plain keys such as Tab, Enter and Space keep their
  *   usual meaning; chords with Ctrl, Alt or Meta, function keys and Escape still work;
@@ -27,9 +28,15 @@ export function useKeyboard(options: KeyboardOptions): void {
   useEffect(
     () =>
       platform.onKeyDown((event) => {
-        if (event.defaultPrevented || event.isComposing || event.focus === "dialog") return;
+        if (event.defaultPrevented || event.isComposing) return;
         const chord = chordOf(event);
         if (chord === null) return;
+        if (event.focus === "dialog") {
+          if (/^F\d+$/.test(event.code) && latest.current.keymap.commandFor(chord) !== undefined) {
+            event.preventDefault();
+          }
+          return;
+        }
         if (event.focus === "text" && !allowedInTextInput(chord)) return;
         const inList = event.focus === "list" || event.focus === "page";
         const plain =

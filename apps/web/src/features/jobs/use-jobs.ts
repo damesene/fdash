@@ -1,0 +1,144 @@
+import type { JobAnswerDto, JobDto } from "@fdash/contracts";
+import {
+  applyJobEvent,
+  type CallOptions,
+  type CoreClient,
+  type CoreClientError,
+  type CoreSignal,
+  isFinished,
+  type JobActionKind,
+  sortJobs,
+} from "@fdash/web-core";
+import { type QueryClient, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback, useEffect, useState } from "react";
+import { callValue } from "../core-call.ts";
+import { useCoreClient } from "../core-client-context.tsx";
+import { rootsQueryKey } from "../panel/use-panel-view.ts";
+import { type StoredSettings, settingsQueryKey } from "../settings/use-settings.ts";
+
+export const jobsQueryKey = ["jobs"] as const;
+const listingsKey = ["listing"] as const;
+
+/** The user's jobs, newest and active first; kept current by {@link useCoreEvents}. */
+export function useJobs(): {
+  readonly jobs: readonly JobDto[];
+  readonly loaded: boolean;
+  readonly error: Error | null;
+} {
+  const client = useCoreClient();
+  const query = useQuery({
+    queryKey: jobsQueryKey,
+    queryFn: async () => (await callValue(client.listJobs())).jobs as readonly JobDto[],
+    select: sortJobs,
+  });
+  return { jobs: query.data ?? [], loaded: query.isSuccess, error: query.error };
+}
+
+/**
+ * Applies a live signal to the query cache: job events patch the job list, a finished job and a
+ * resync refresh listings (file watching arrives in M4), `settings.changed` reloads newer settings.
+ * Exported for tests.
+ */
+export function applySignal(queryClient: QueryClient, signal: CoreSignal): void {
+  if (signal.type === "resync") {
+    for (const key of [jobsQueryKey, settingsQueryKey, listingsKey, rootsQueryKey]) {
+      void queryClient.invalidateQueries({ queryKey: key });
+    }
+    return;
+  }
+  if (signal.type !== "event") return;
+  const { message } = signal;
+  if (message.type === "settings.changed") {
+    const known = queryClient.getQueryData<StoredSettings>(settingsQueryKey);
+    if (known === undefined || known.revision < message.payload.revision) {
+      void queryClient.invalidateQueries({ queryKey: settingsQueryKey });
+    }
+    return;
+  }
+  const jobs = queryClient.getQueryData<readonly JobDto[]>(jobsQueryKey);
+  if (jobs !== undefined) queryClient.setQueryData(jobsQueryKey, applyJobEvent(jobs, message));
+  // A list request on its way may answer with a state older than this event: ask again (the core
+  // saves a job before announcing it, so the new answer includes the event).
+  if (message.type.startsWith("job.") && queryClient.isFetching({ queryKey: jobsQueryKey }) > 0) {
+    void queryClient.invalidateQueries({ queryKey: jobsQueryKey });
+  }
+  if (message.type === "job.updated" && isFinished(message.payload.job)) {
+    void queryClient.invalidateQueries({ queryKey: listingsKey });
+  }
+}
+
+/** Listens to the core's live events while the app runs; returns whether the connection is up. */
+export function useCoreEvents(): boolean {
+  const client = useCoreClient();
+  const queryClient = useQueryClient();
+  const [connected, setConnected] = useState(true);
+  useEffect(
+    () =>
+      client.subscribe((signal) => {
+        if (signal.type === "connection") setConnected(signal.connected);
+        else applySignal(queryClient, signal);
+      }),
+    [client, queryClient],
+  );
+  return connected;
+}
+
+/**
+ * Adds a job the core returned to the list when its event has not arrived yet. A job already listed
+ * stays as its events left it: a reply can arrive after a newer event (the job finished between
+ * the core's reply and its arrival), and events are ordered while replies are not.
+ */
+export function rememberJob(queryClient: QueryClient, job: JobDto): void {
+  const jobs = queryClient.getQueryData<readonly JobDto[]>(jobsQueryKey);
+  if (jobs === undefined || jobs.some((known) => known.id === job.id)) return;
+  queryClient.setQueryData(jobsQueryKey, [...jobs, job]);
+}
+
+export type JobAction = JobActionKind;
+
+/** Runs a job action and the answer to a question; resolves to the error or `null`. */
+export function useJobActions() {
+  const client = useCoreClient();
+  const queryClient = useQueryClient();
+  const run = useCallback(
+    (jobId: string, action: JobAction) => runJobAction(client, queryClient, jobId, action),
+    [client, queryClient],
+  );
+  const answer = useCallback(
+    async (
+      jobId: string,
+      reply: JobAnswerDto,
+      options: CallOptions = {},
+    ): Promise<CoreClientError | null> => {
+      const result = await client.answerJob(jobId, reply, options);
+      if (!result.ok) return result.error;
+      rememberJob(queryClient, result.value);
+      return null;
+    },
+    [client, queryClient],
+  );
+  return { run, answer };
+}
+
+async function runJobAction(
+  client: CoreClient,
+  queryClient: QueryClient,
+  jobId: string,
+  action: JobAction,
+): Promise<CoreClientError | null> {
+  if (action === "discard") {
+    const result = await client.discardJob(jobId);
+    if (!result.ok) return result.error;
+    const jobs = queryClient.getQueryData<readonly JobDto[]>(jobsQueryKey);
+    if (jobs !== undefined)
+      queryClient.setQueryData(
+        jobsQueryKey,
+        jobs.filter((job) => job.id !== jobId),
+      );
+    return null;
+  }
+  const result = action === "cancel" ? await client.cancelJob(jobId) : await client.resumeJob(jobId);
+  if (!result.ok) return result.error;
+  rememberJob(queryClient, result.value);
+  return null;
+}

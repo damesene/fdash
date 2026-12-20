@@ -13,12 +13,15 @@ import {
 import { domainError } from "@fdash/domain";
 import Fastify, { type FastifyInstance } from "fastify";
 import type { Core } from "../../core/bootstrap.ts";
+import { type EventSocketOptions, registerEventSocket } from "../ws/register-event-socket.ts";
 import type { HttpContext } from "./register-route.ts";
 import { sendError } from "./register-route.ts";
 import { checkMutatingRequest } from "./request-guard.ts";
 import { registerCoreRoutes } from "./routes/core-routes.ts";
 import { registerFileRoutes } from "./routes/file-routes.ts";
+import { registerJobRoutes } from "./routes/job-routes.ts";
 import { registerSettingsRoutes } from "./routes/settings-routes.ts";
+import { registerUploadRoute } from "./routes/upload-route.ts";
 
 export interface HttpServerOptions {
   /** Used for the Origin check; `null` falls back to the request's Host header. */
@@ -31,6 +34,8 @@ export interface HttpServerOptions {
   readonly clock?: Clock;
   /** Built web app to serve (with SPA fallback); omitted in development and tests. */
   readonly staticDir?: string;
+  /** Core events for `WS /api/v1/events`, and this server start's id (G36); no socket without. */
+  readonly eventSocket?: Omit<EventSocketOptions, "build">;
 }
 
 /** Idempotency keys live this long (B3); retries after a lost response come within seconds. */
@@ -102,6 +107,11 @@ export async function createHttpServer(core: Core, options: HttpServerOptions): 
   registerCoreRoutes(app, context, options.version);
   registerFileRoutes(app, context);
   registerSettingsRoutes(app, context);
+  registerJobRoutes(app, context);
+  registerUploadRoute(app, context);
+  if (options.eventSocket !== undefined) {
+    await registerEventSocket(app, context, { ...options.eventSocket, build: options.version });
+  }
 
   const staticDir = options.staticDir;
   if (staticDir !== undefined && existsSync(join(staticDir, "index.html"))) {

@@ -1,7 +1,8 @@
 import type { UserSettingsDto } from "@fdash/contracts";
-import { useEffect, useId, useRef, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { SettingsPatch } from "../features/settings/use-settings.ts";
+import { ModalDialog } from "./modal-dialog.tsx";
 
 export interface SettingsDialogProps {
   readonly settings: UserSettingsDto;
@@ -11,30 +12,15 @@ export interface SettingsDialogProps {
 }
 
 /** Personal settings stored on the server (brief 13): sent as a patch of the fields changed. */
-export function SettingsDialog({ settings, saving, onSave, onClose }: SettingsDialogProps) {
+export function SettingsDialog({ settings: live, saving, onSave, onClose }: SettingsDialogProps) {
   const { t } = useTranslation();
-  const titleId = useId();
+  // The patch holds what the user changed since opening the dialog, compared with what it showed
+  // then: settings changed elsewhere meanwhile (they arrive live) must not be sent back as changes.
+  const [settings] = useState(live);
   const [theme, setTheme] = useState(settings.theme);
   const [dateFormat, setDateFormat] = useState(settings.dateFormat);
   const [sizeFormat, setSizeFormat] = useState(settings.sizeFormat);
   const [showHidden, setShowHidden] = useState(settings.showHidden);
-  const dialog = useRef<HTMLDialogElement>(null);
-
-  // A modal <dialog>: the rest of the page is inert (Tab stays inside, the app keymap sees a
-  // dialog), and closing returns focus to where it was (brief 11.10).
-  useEffect(() => {
-    const element = dialog.current;
-    if (element === null) return undefined;
-    // The browser restores focus only when `close()` runs while the dialog is still in the page;
-    // React removes it first, so the element focused before opening is focused again here (M2-25).
-    const previous = element.ownerDocument.activeElement;
-    if (!element.open) element.showModal();
-    return () => {
-      element.close();
-      if (previous instanceof HTMLElement && previous.isConnected) previous.focus({ preventScroll: true });
-    };
-  }, []);
-
   const patch: SettingsPatch = {
     ...(theme === settings.theme ? {} : { theme }),
     ...(dateFormat === settings.dateFormat ? {} : { dateFormat }),
@@ -43,16 +29,7 @@ export function SettingsDialog({ settings, saving, onSave, onClose }: SettingsDi
   };
 
   return (
-    <dialog
-      ref={dialog}
-      aria-labelledby={titleId}
-      className="fd-dialog"
-      onCancel={(event) => {
-        // Escape: the app closes the dialog itself, so its state stays the source of truth.
-        event.preventDefault();
-        onClose();
-      }}
-    >
+    <ModalDialog title={t("settings.title")} onClose={onClose}>
       <form
         className="fd-dialog-form"
         onSubmit={(event) => {
@@ -60,12 +37,10 @@ export function SettingsDialog({ settings, saving, onSave, onClose }: SettingsDi
           onSave(patch);
         }}
       >
-        <h2 id={titleId}>{t("settings.title")}</h2>
         <label>
           {t("settings.theme")}
           <select
-            // biome-ignore lint/a11y/noAutofocus: a modal dialog focuses its first control (WAI-ARIA dialog pattern).
-            autoFocus
+            data-autofocus
             value={theme}
             onChange={(event) => setTheme(event.target.value as typeof theme)}
           >
@@ -111,6 +86,6 @@ export function SettingsDialog({ settings, saving, onSave, onClose }: SettingsDi
           </button>
         </div>
       </form>
-    </dialog>
+    </ModalDialog>
   );
 }

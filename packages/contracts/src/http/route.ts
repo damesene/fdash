@@ -35,9 +35,17 @@ export interface RouteContract {
    * revision is `CONFLICT` (409). Responses carrying a `revision` also send it as `ETag`.
    */
   readonly revision?: "required" | "optional";
+  /**
+   * Largest JSON body in bytes, when a route needs more than the server default of 1 MiB: plan and
+   * draft requests that list many sources (G30).
+   */
+  readonly bodyLimitBytes?: number;
 }
 
 export const API_PREFIX = "/api/v1";
+
+/** Body limit of routes that take a list of up to `MAX_PLAN_SOURCES` paths (G30). */
+export const LARGE_BODY_LIMIT_BYTES = 32 * 1024 * 1024;
 
 /** Header every mutating request must carry (CSRF protection). */
 export const CSRF_HEADER = "x-fdash";

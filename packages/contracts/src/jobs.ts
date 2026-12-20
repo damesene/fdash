@@ -8,7 +8,7 @@ import {
   TimestampSchema,
   VfsPathSchema,
 } from "./common.ts";
-import { PlanSchema } from "./plans.ts";
+import { MAX_PLAN_SOURCES, PlanSchema } from "./plans.ts";
 
 export const JobStatusSchema = z.enum([
   "draft",
@@ -61,6 +61,8 @@ export const JobSchema = z.object({
   label: z.string(),
   plan: PlanSchema.optional(),
   draft: z.object({ mode: z.enum(["copy", "cut"]), sources: z.array(VfsPathSchema) }).optional(),
+  /** The plugin task a `pluginTask` job runs (F-21); its input stays on the server. */
+  task: z.object({ pluginId: z.string().min(1), taskName: z.string().min(1) }).optional(),
   progress: JobProgressSchema,
   result: JobResultSchema.optional(),
   error: ErrorBodySchema.optional(),
@@ -72,21 +74,23 @@ export const JobSchema = z.object({
   startedAt: TimestampSchema.optional(),
   finishedAt: TimestampSchema.optional(),
   attempt: z.int().positive(),
+  /** An interrupted job that cannot be resumed, only discarded, and why (ADR-0018, G37). */
+  notResumable: z.object({ reason: z.string() }).optional(),
 });
 
 export const SubmitJobRequestSchema = z.object({
   planId: IdSchema,
   /** Indexes of operations the user deselected in the preview. */
-  excludedOperations: z.array(z.int().nonnegative()).optional(),
+  excludedOperations: z.array(z.int().nonnegative()).max(MAX_PLAN_SOURCES).optional(),
 });
 
 export const CreateDraftRequestSchema = z.object({
   kind: z.enum(["copy", "cut"]),
-  sources: z.array(VfsPathSchema).min(1),
+  sources: z.array(VfsPathSchema).min(1).max(MAX_PLAN_SOURCES),
 });
 
 export const AddToDraftRequestSchema = z.object({
-  sources: z.array(VfsPathSchema).min(1),
+  sources: z.array(VfsPathSchema).min(1).max(MAX_PLAN_SOURCES),
 });
 
 export const PasteDraftRequestSchema = z.object({

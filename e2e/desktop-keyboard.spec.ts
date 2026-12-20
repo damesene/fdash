@@ -151,7 +151,10 @@ test("keeps the browser's own function keys away (F3, F5, F7 do not reload or se
   await openMedia(app);
   await app.press("Alt+t");
   await expect(app.left.tabs).toHaveCount(2);
-  for (const key of ["F5", "F3", "F7", "F8"]) expect(await app.pressIsKeptFromBrowser(key), key).toBe(true);
+  // F7 opens the new folder dialog; F8 and F5 pressed in it still never reach the browser.
+  for (const key of ["F5", "F3", "F7", "F8", "F5"])
+    expect(await app.pressIsKeptFromBrowser(key), key).toBe(true);
+  await app.fileDialog.expectOpen("New folder");
   // A reload would have reset the workspace to one tab per panel.
   await expect(app.left.tabs).toHaveCount(2);
   await expect(app.functionKey("Copy")).toBeDisabled();
@@ -182,28 +185,6 @@ test("works with the mouse too: click, Ctrl+click, Shift+click, double-click, so
   await app.left.expectFolder("Movies");
   await app.left.sortBy("Size");
   await expect.poll(async () => (await app.left.rowNames())[0]).toBe("Alien (1979).mkv");
-});
-
-test("saves settings, applying the change on top of one made elsewhere meanwhile", async ({
-  page,
-  request,
-}) => {
-  const app = new FdashApp(page);
-  await openMedia(app);
-  await app.openSettings();
-  await app.settings.chooseTheme("Dark");
-  // Another device changes the settings while the dialog is open.
-  const before = await request.get("/api/v1/me/settings");
-  const other = await request.patch("/api/v1/me/settings", {
-    headers: { "x-fdash": "1", "if-match": before.headers().etag ?? "" },
-    data: { dateFormat: "iso" },
-  });
-  expect(other.status()).toBe(200);
-  await app.settings.save();
-  await expect(app.notice).toHaveText("The settings were changed elsewhere; your change was applied on top.");
-  await app.expectTheme("dark");
-  const stored: unknown = await (await request.get("/api/v1/me/settings")).json();
-  expect(stored).toMatchObject({ settings: { theme: "dark", dateFormat: "iso" } });
 });
 
 test("sorts and types a path with the keyboard only", async ({ page }) => {

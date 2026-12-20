@@ -15,7 +15,37 @@ import { PlanSchema } from "../plans.ts";
  * Messages between the server (supervisor side) and a job worker process over the IPC channel.
  * Both sides validate every message; an invalid message is a protocol error and the worker is killed.
  */
-export const WORKER_PROTOCOL_VERSION = 1;
+export const WORKER_PROTOCOL_VERSION = 2;
+
+/**
+ * The details of an `incompatibleWorkerProtocol` failure (G19), the same shape whichever side
+ * notices it (R-B5): each side's protocol version as JSON text, so a version of any type the peer
+ * announced is kept as it was sent.
+ */
+export function incompatibleWorkerProtocolDetails(versions: {
+  readonly worker: unknown;
+  readonly server: unknown;
+}): {
+  readonly reason: "incompatibleWorkerProtocol";
+  readonly workerVersion: string;
+  readonly serverVersion: string;
+} {
+  return {
+    reason: "incompatibleWorkerProtocol",
+    workerVersion: versionText(versions.worker),
+    serverVersion: versionText(versions.server),
+  };
+}
+
+function versionText(version: unknown): string {
+  return JSON.stringify(version) ?? String(version);
+}
+
+/**
+ * Refs of completed steps per message on resume (F-07): a job resumed after millions of copied
+ * files gets them page by page, each asked for by the worker, never as one huge message.
+ */
+export const COMPLETED_STEPS_PAGE_SIZE = 1000;
 
 /**
  * How the worker reaches a root's storage. A union on `type` so new providers (SFTP, cloud) are
@@ -67,9 +97,32 @@ export const WorkerJobSchema = z.discriminatedUnion("kind", [
     roots: z.array(WorkerRootSchema).min(1),
     /** Code of the plugins whose providers or operations the plan uses. */
     plugins: z.array(WorkerPluginCodeSchema),
-    /** Refs of steps completed in earlier attempts. */
-    completedSteps: z.array(z.string()),
+    /** First page of the refs of steps completed in earlier attempts. */
+    completedSteps: z.array(z.string()).max(COMPLETED_STEPS_PAGE_SIZE),
+    /**
+     * More pages follow (F-07). The worker asks for each with `nextCompletedSteps` and starts
+     * executing only after the last page (`more: false`). Absent means no more pages.
+     */
+    moreCompletedSteps: z.boolean().optional(),
     verifyCrossDeviceMoveWithChecksum: z.boolean(),
+  }),
+  /**
+   * Removes the partial files of jobs interrupted by a server restart (brief 7.4), in a worker so
+   * the server does no bulk file I/O and starts listening at once (principle 3, P-8). `places` are
+   * directories next to a target (`deep: false`) and copied or moved trees (`deep: true`); only
+   * `.fdash-partial-<jobId>-*` files of each listed job are removed, links are never followed.
+   */
+  z.strictObject({
+    kind: z.literal("cleanup"),
+    id: IdSchema,
+    attempt: z.int().positive(),
+    roots: z.array(WorkerRootSchema).min(1),
+    jobs: z.array(
+      z.object({
+        jobId: IdSchema,
+        places: z.array(z.object({ dir: VfsPathSchema, deep: z.boolean() })),
+      }),
+    ),
   }),
   // Strict: a stray `roots` field is a protocol error, never silently dropped.
   z.strictObject({
@@ -88,6 +141,12 @@ export const SupervisorToWorkerSchema = z.discriminatedUnion("type", [
     heartbeatIntervalMs: z.int().positive(),
   }),
   z.object({ type: z.literal("cancel"), reason: z.string() }),
+  /** The next page of completed step refs, the answer to `nextCompletedSteps` (F-07). */
+  z.object({
+    type: z.literal("completedSteps"),
+    refs: z.array(z.string()).max(COMPLETED_STEPS_PAGE_SIZE),
+    more: z.boolean(),
+  }),
   z.object({
     type: z.literal("answer"),
     questionId: z.string().min(1),
@@ -110,6 +169,8 @@ export const WorkerStepSchema = z.object({
 export const WorkerToSupervisorSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("ready"), protocolVersion: z.literal(WORKER_PROTOCOL_VERSION) }),
   z.object({ type: z.literal("heartbeat"), ts: z.int().nonnegative() }),
+  /** Asks for the next page of completed step refs, only while `start` or a page said `more`. */
+  z.object({ type: z.literal("nextCompletedSteps") }),
   /** At most four per second. */
   z.object({ type: z.literal("progress"), progress: JobProgressSchema }),
   z.object({
@@ -126,8 +187,9 @@ export const WorkerToSupervisorSchema = z.discriminatedUnion("type", [
   }),
   /**
    * A further temporary file of the running step: one per output a `pluginOperation` writes
-   * (`.fdash-partial-<jobId>-<seq>-<part>`). Same deletion rule as `stepStarted.partial`; it must lie
-   * below one of the step's declared outputs.
+   * (`.fdash-partial-<jobId>-<seq>-<part>`). Same deletion rule as `stepStarted.partial`; its location
+   * must satisfy `isPartialLocationAllowed` for one of the step's declared outputs (next to a file
+   * output, anywhere below a directory output; G18).
    */
   z.object({ type: z.literal("partialFile"), ref: z.string().min(1), path: VfsPathSchema }),
   /**

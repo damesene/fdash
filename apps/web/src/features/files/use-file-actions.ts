@@ -1,0 +1,221 @@
+import { formatPathText, type VfsPathDto } from "@fdash/contracts";
+import {
+  type CoreClientError,
+  type FileAction,
+  type Platform,
+  parentOf,
+  sameLocation,
+  type UploadFile,
+} from "@fdash/web-core";
+import { useQueryClient } from "@tanstack/react-query";
+import { useCallback, useRef, useState } from "react";
+import { useCoreClient } from "../core-client-context.tsx";
+import { rememberJob } from "../jobs/use-jobs.ts";
+import { resolveTypedPath } from "../panel/open-path.ts";
+import { listingQueryKey } from "../panel/use-panel-view.ts";
+import {
+  type ActionInput,
+  type DialogAction,
+  executeFileAction,
+  type UploadOutcome,
+  uploadFiles,
+} from "./file-actions.ts";
+
+/** Why the dialog of an action could not go on; the dialog says it in the user's language. */
+export type ActionError =
+  | { readonly kind: "core"; readonly error: CoreClientError }
+  | { readonly kind: "targetNotFolder"; readonly path: string }
+  | { readonly kind: "sameFolder" };
+
+export type FileDialog =
+  | {
+      readonly kind: "action";
+      readonly action: DialogAction;
+      readonly busy: boolean;
+      readonly error: ActionError | null;
+    }
+  | {
+      readonly kind: "uploadConflict";
+      readonly dir: VfsPathDto;
+      readonly files: readonly UploadFile[];
+    }
+  | null;
+
+/** Upload files whose names exist, waiting for the user to choose what to do with them. */
+interface UploadQuestion {
+  readonly dir: VfsPathDto;
+  readonly files: readonly UploadFile[];
+}
+
+/** What the dialog of an action sends when confirmed; the typed target is resolved here. */
+export interface DialogInput extends Omit<ActionInput, "targetDir"> {
+  /** The target folder as the user left it (text form, like the path bar). */
+  readonly targetText?: string;
+}
+
+export interface FileActionEvents {
+  /** A job was submitted (its label). */
+  readonly onStarted: (label: string) => void;
+  /** Uploading `count` files began. */
+  readonly onUploading: (count: number) => void;
+  /** An upload finished: how many files were sent, how many failed. */
+  readonly onUploaded: (outcome: UploadOutcome, total: number) => void;
+  /** The action changed the selection's meaning: clear it. */
+  readonly onSubmitted: (action: DialogAction) => void;
+  /** The user closed a dialog while its request ran: the action may still have started. */
+  readonly onAbandoned: (action: DialogAction) => void;
+}
+
+/**
+ * The dialogs of the file commands: what is open, and what confirming it does. Commands only
+ * request an action; this hook asks the user and talks to the core.
+ *
+ * A dialog can always be closed (R-W1). Closing it while its request runs aborts the request and
+ * ignores its late result, so a request that never answers cannot trap the user; a job the core
+ * created anyway shows up in the jobs drawer. A result applies only to the dialog that sent it (W-3).
+ *
+ * One upload runs at a time (`uploading`); the upload command is disabled meanwhile and while its
+ * question about existing names waits. Uploads run in the background: when one ends, it never
+ * touches another dialog (R-W2). Its question waits until no dialog is open: neither one of these
+ * file dialogs nor another one of the app (`otherDialogOpen`). Choosing an answer closes the
+ * question at once and uploads in the background, so that dialog is never busy.
+ */
+export function useFileActions(platform: Platform, events: FileActionEvents, otherDialogOpen = false) {
+  const client = useCoreClient();
+  const queryClient = useQueryClient();
+  const [actionDialog, setActionState] = useState<FileDialog>(null);
+  const [question, setQuestionState] = useState<UploadQuestion | null>(null);
+  const [uploading, setUploading] = useState<number | null>(null);
+  const current = useRef<FileDialog>(null);
+  const pending = useRef<{ readonly dialog: FileDialog; readonly controller: AbortController } | null>(null);
+  const questionRef = useRef<UploadQuestion | null>(null);
+  const uploadRunning = useRef(false);
+  const setDialog = useCallback((next: FileDialog) => {
+    current.current = next;
+    setActionState(next);
+  }, []);
+  const setQuestion = useCallback((next: UploadQuestion | null) => {
+    questionRef.current = next;
+    setQuestionState(next);
+  }, []);
+  // The upload question shows only while nothing else is open.
+  const dialog: FileDialog =
+    actionDialog ?? (question === null || otherDialogOpen ? null : { kind: "uploadConflict", ...question });
+  const questionShown = useRef(false);
+  questionShown.current = actionDialog === null && question !== null && !otherDialogOpen;
+
+  const runUpload = useCallback(
+    async (dir: VfsPathDto, files: readonly UploadFile[], conflict: "fail" | "overwrite" | "rename") => {
+      uploadRunning.current = true;
+      setUploading(files.length);
+      events.onUploading(files.length);
+      try {
+        const outcome = await uploadFiles(client, dir, files, conflict);
+        void queryClient.invalidateQueries({ queryKey: listingQueryKey(formatPathText(dir)) });
+        // Only this upload's own question; any open dialog stays as it is (R-W2).
+        if (outcome.conflicts.length > 0) setQuestion({ dir, files: outcome.conflicts });
+        if (outcome.uploaded > 0 || outcome.errors.length > 0) events.onUploaded(outcome, files.length);
+      } finally {
+        uploadRunning.current = false;
+        setUploading(null);
+      }
+    },
+    [client, queryClient, events, setQuestion],
+  );
+
+  const request = useCallback(
+    (action: FileAction) => {
+      if (action.kind !== "upload") {
+        setDialog({ kind: "action", action, busy: false, error: null });
+        return;
+      }
+      if (uploadRunning.current || questionRef.current !== null) return;
+      void platform.pickFiles().then(async (files) => {
+        if (files.length === 0 || uploadRunning.current || questionRef.current !== null) return;
+        await runUpload(action.dir, files, "fail");
+      });
+    },
+    [platform, runUpload, setDialog],
+  );
+
+  const confirm = useCallback(
+    async (input: DialogInput) => {
+      const open = current.current;
+      if (open?.kind !== "action" || open.busy) return;
+      const { action } = open;
+      const busy = { ...open, busy: true, error: null };
+      const controller = new AbortController();
+      const options = { signal: controller.signal };
+      setDialog(busy);
+      pending.current = { dialog: busy, controller };
+      // Only the dialog that sent the request takes its result; a closed one takes none.
+      const mine = () => current.current === busy && !controller.signal.aborted;
+      const fail = (error: ActionError) => {
+        if (mine()) setDialog({ ...open, busy: false, error });
+      };
+      try {
+        let targetDir: VfsPathDto | undefined;
+        if (action.kind === "transfer" && input.targetText !== undefined) {
+          const typed = input.targetText.trim();
+          if (typed !== formatPathText(action.targetDir)) {
+            const resolved = await resolveTypedPath(client, typed, options);
+            if (!resolved.ok) return fail({ kind: "core", error: resolved.error });
+            if (resolved.value === null) return fail({ kind: "targetNotFolder", path: typed });
+            targetDir = resolved.value;
+          }
+          const source = action.items[0] === undefined ? undefined : parentOf(action.items[0].path)?.location;
+          if (source !== undefined && sameLocation(source, targetDir ?? action.targetDir))
+            return fail({ kind: "sameFolder" });
+        }
+        if (!mine()) return;
+        const job = await executeFileAction(
+          client,
+          action,
+          {
+            ...(input.conflictPolicy === undefined ? {} : { conflictPolicy: input.conflictPolicy }),
+            ...(input.name === undefined ? {} : { name: input.name }),
+            ...(targetDir === undefined ? {} : { targetDir }),
+          },
+          options,
+        );
+        if (!job.ok) return fail({ kind: "core", error: job.error });
+        rememberJob(queryClient, job.value);
+        if (!mine()) return;
+        setDialog(null);
+        events.onSubmitted(action);
+        events.onStarted(job.value.label);
+      } finally {
+        if (pending.current?.controller === controller) pending.current = null;
+      }
+    },
+    [client, queryClient, events, setDialog],
+  );
+
+  const resolveUploads = useCallback(
+    (choice: "overwrite" | "rename" | "skip") => {
+      const open = questionRef.current;
+      if (open === null || !questionShown.current) return;
+      setQuestion(null);
+      if (choice !== "skip") void runUpload(open.dir, open.files, choice);
+    },
+    [runUpload, setQuestion],
+  );
+
+  /** Closes the open dialog; a request it still runs is aborted and its result ignored (R-W1). */
+  const close = useCallback(() => {
+    const open = current.current;
+    if (open === null) {
+      if (questionShown.current) setQuestion(null);
+      return;
+    }
+    const running = pending.current;
+    if (running !== null && running.dialog === open) {
+      running.controller.abort();
+      pending.current = null;
+      if (open.kind === "action") events.onAbandoned(open.action);
+    }
+    setDialog(null);
+  }, [events, setDialog, setQuestion]);
+
+  return { dialog, uploading, uploadAsked: question !== null, request, confirm, resolveUploads, close };
+}

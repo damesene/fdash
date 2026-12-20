@@ -61,6 +61,7 @@ export const FdashConfigSchema = z.strictObject({
     .strictObject({
       maxConcurrent: positiveInt.default(JOBS_DEFAULTS.maxConcurrent),
       maxConcurrentPerRoot: positiveInt.default(JOBS_DEFAULTS.maxConcurrentPerRoot),
+      /** Extra slots for small metadata plans; `0` turns the fast lane off (they use the normal lane). */
       fastLaneSlots: z.int().nonnegative().default(JOBS_DEFAULTS.fastLaneSlots),
       retentionDays: positiveInt.default(JOBS_DEFAULTS.retentionDays),
       draftExpiryHours: positiveInt.default(JOBS_DEFAULTS.draftExpiryHours),

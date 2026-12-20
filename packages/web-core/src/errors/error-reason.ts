@@ -1,0 +1,24 @@
+import { ERROR_CODES, type ErrorCode } from "@fdash/contracts";
+import type { CoreClientError } from "../ports/core-client.ts";
+
+/**
+ * What to tell the user about a failed core call, as a code the app translates (brief 11.10): the
+ * error code, or for an invalid plan (`VALIDATION_ERROR` with `details.issues`) the code of its
+ * first issue, which says why (for example `CYCLE`). `network` and `protocol` stand for failures
+ * without an answer of the core.
+ */
+export type ErrorReason = ErrorCode | "network" | "protocol";
+
+const CODES: ReadonlySet<string> = new Set(ERROR_CODES);
+
+export function errorReason(error: CoreClientError): ErrorReason {
+  if (error.kind !== "api") return error.kind;
+  if (error.code !== "VALIDATION_ERROR") return error.code;
+  const issues = error.details?.issues;
+  if (!Array.isArray(issues)) return error.code;
+  for (const issue of issues as readonly unknown[]) {
+    const code = typeof issue === "object" && issue !== null ? (issue as { code?: unknown }).code : undefined;
+    if (typeof code === "string" && CODES.has(code) && code !== "VALIDATION_ERROR") return code as ErrorCode;
+  }
+  return error.code;
+}

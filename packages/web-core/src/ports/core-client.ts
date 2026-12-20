@@ -1,4 +1,12 @@
-import type { ErrorCode, RouteBody, RouteResponse, routes } from "@fdash/contracts";
+import type {
+  ErrorCode,
+  JobAnswerDto,
+  JobStatusDto,
+  RouteBody,
+  RouteResponse,
+  routes,
+  WsServerMessage,
+} from "@fdash/contracts";
 import type { ServerVersions } from "../sync/version-check.ts";
 
 /**
@@ -17,6 +25,25 @@ export type CoreClientError =
     }
   | { readonly kind: "network"; readonly message: string }
   | { readonly kind: "protocol"; readonly message: string };
+
+/**
+ * Lets a caller give up on a request (a dialog closed while it waits). The browser's `AbortSignal`
+ * fits; web-core declares only what it uses, so it stays free of DOM types.
+ */
+export interface CallSignal {
+  readonly aborted: boolean;
+  addEventListener(type: "abort", listener: () => void): void;
+  removeEventListener(type: "abort", listener: () => void): void;
+}
+
+/**
+ * Options of a call a user can give up on. Aborting ends the wait at once with a `network` error
+ * and the client does not send the request again; whether the core already acted on it is
+ * unknown (a submitted job may still run and is listed with the user's jobs).
+ */
+export interface CallOptions {
+  readonly signal?: CallSignal;
+}
 
 export type ClientResult<T> =
   { readonly ok: true; readonly value: T } | { readonly ok: false; readonly error: CoreClientError };
@@ -38,13 +65,13 @@ export interface CoreClient {
   me(): Promise<ClientResult<RouteResponse<typeof routes.me>>>;
   listRoots(): Promise<ClientResult<RouteResponse<typeof routes.listRoots>>>;
   /** The root a path is in (`path` in text form, `VfsPath.toString` on the server). */
-  getRoot(path: string): Promise<ClientResult<RouteResponse<typeof routes.getRoot>>>;
+  getRoot(path: string, options?: CallOptions): Promise<ClientResult<RouteResponse<typeof routes.getRoot>>>;
   /** One page of a directory listing; pass the previous page's `cursor` while `complete` is false. */
   listDirectory(
     path: string,
     options?: { readonly showHidden?: boolean; readonly cursor?: string },
   ): Promise<ClientResult<RouteResponse<typeof routes.listDirectory>>>;
-  stat(path: string): Promise<ClientResult<RouteResponse<typeof routes.stat>>>;
+  stat(path: string, options?: CallOptions): Promise<ClientResult<RouteResponse<typeof routes.stat>>>;
   /** The caller's settings with their revision. */
   getSettings(): Promise<ClientResult<RouteResponse<typeof routes.getSettings>>>;
   /**
@@ -57,4 +84,64 @@ export interface CoreClient {
   ): Promise<ClientResult<RouteResponse<typeof routes.updateSettings>>>;
   /** URL that downloads a file (or shows it inline in a viewer); the browser streams it. */
   contentUrl(path: string, disposition: "inline" | "attachment"): string;
+
+  // Plans and jobs (M3). Mutating calls carry an idempotency key, so a retry after a lost
+  // response never runs twice (ADR-0017).
+  transferPlan(
+    request: RouteBody<typeof routes.transferPlan>,
+    options?: CallOptions,
+  ): Promise<ClientResult<RouteResponse<typeof routes.transferPlan>>>;
+  mkdirPlan(
+    request: RouteBody<typeof routes.mkdirPlan>,
+    options?: CallOptions,
+  ): Promise<ClientResult<RouteResponse<typeof routes.mkdirPlan>>>;
+  renamePlan(
+    request: RouteBody<typeof routes.renamePlan>,
+    options?: CallOptions,
+  ): Promise<ClientResult<RouteResponse<typeof routes.renamePlan>>>;
+  deletePlan(
+    request: RouteBody<typeof routes.deletePlan>,
+    options?: CallOptions,
+  ): Promise<ClientResult<RouteResponse<typeof routes.deletePlan>>>;
+  discardPlan(id: string): Promise<ClientResult<null>>;
+  /** Runs a prepared plan as a job; submitting the same plan twice returns the same job. */
+  submitJob(
+    request: RouteBody<typeof routes.submitJob>,
+    options?: CallOptions,
+  ): Promise<ClientResult<RouteResponse<typeof routes.submitJob>>>;
+  listJobs(statuses?: readonly JobStatusDto[]): Promise<ClientResult<RouteResponse<typeof routes.listJobs>>>;
+  getJob(id: string): Promise<ClientResult<RouteResponse<typeof routes.getJob>>>;
+  cancelJob(id: string): Promise<ClientResult<RouteResponse<typeof routes.cancelJob>>>;
+  answerJob(
+    id: string,
+    answer: JobAnswerDto,
+    options?: CallOptions,
+  ): Promise<ClientResult<RouteResponse<typeof routes.answerJob>>>;
+  resumeJob(id: string): Promise<ClientResult<RouteResponse<typeof routes.resumeJob>>>;
+  discardJob(id: string): Promise<ClientResult<null>>;
+  /** Streams a file into a folder (`dir` in text form); the file comes from `Platform.pickFiles`. */
+  upload(
+    dir: string,
+    file: UploadFile,
+    conflict: "fail" | "overwrite" | "rename",
+  ): Promise<ClientResult<RouteResponse<typeof routes.upload>>>;
+
+  /**
+   * Live events of the core (WebSocket in the browser). The client keeps the connection, numbers
+   * and resumes it; a listener gets events in order, `resync` whenever state must be reloaded over
+   * HTTP (a reconnect, a gap, a restarted server) and the connection state. Returns a function that
+   * stops listening; the connection closes with the last listener.
+   */
+  subscribe(listener: (signal: CoreSignal) => void): () => void;
 }
+
+/** A file chosen by the user, as the environment gives it (a browser `File`); opaque to web-core. */
+export interface UploadFile {
+  readonly name: string;
+  readonly size: number;
+}
+
+export type CoreSignal =
+  | { readonly type: "event"; readonly message: WsServerMessage }
+  | { readonly type: "resync" }
+  | { readonly type: "connection"; readonly connected: boolean };

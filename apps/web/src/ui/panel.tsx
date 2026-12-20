@@ -19,6 +19,7 @@ import {
 } from "@fdash/web-core";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
+import { errorText } from "../features/errors/error-text.ts";
 import { crumbsOf } from "../features/panel/crumbs.ts";
 import { createFormatters, type Formatters } from "../features/panel/format.ts";
 import type { PanelView } from "../features/panel/use-panel-view.ts";
@@ -112,7 +113,7 @@ export function Panel(props: PanelProps) {
           <StatusMessage
             tone="error"
             title={t("panel.cannotList")}
-            detail={props.view.error?.message ?? ""}
+            detail={props.view.error === undefined ? "" : errorText(t, props.view.error.error)}
           />
           {props.view.error?.error.kind === "api" && props.view.error.error.code === "NOT_A_DIRECTORY" ? (
             <button type="button" onClick={props.onDownloadCurrent}>

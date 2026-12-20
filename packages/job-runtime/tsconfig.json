@@ -8,10 +8,16 @@
   "include": ["src"],
   "references": [
     {
+      "path": "../adapters-node"
+    },
+    {
       "path": "../application"
     },
     {
       "path": "../contracts"
+    },
+    {
+      "path": "../domain"
     }
   ]
 }

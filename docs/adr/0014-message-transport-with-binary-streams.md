@@ -66,3 +66,7 @@ measured, several times the CPU time.
   frames on another); the change scenario "Rust worker over stdio" needs a new adapter only.
 - Windows support needs the fd inheritance checked (libuv supports extra stdio pipes on Windows).
 - Each side must consume or cancel every incoming stream; otherwise backpressure stalls the pipe.
+
+## Amendment 2026-12-20 (M3 review)
+
+Worker protocol version 2: `nextCompletedSteps` and `completedSteps` page the refs of completed steps on resume (F-07); the `cleanup` job kind removes partial files of interrupted jobs off the server process (P-8). A version mismatch is reported as `UNSUPPORTED` with reason `incompatibleWorkerProtocol` (G19).

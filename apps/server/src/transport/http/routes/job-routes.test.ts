@@ -1,0 +1,286 @@
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { request as httpRequest } from "node:http";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import {
+  AllowAllAccessPolicy,
+  LocalRootRegistry,
+  SingleUserIdentityProvider,
+  SystemClock,
+} from "@fdash/adapters-node";
+import { InMemoryUserSettingsRepository, RecordingLogger } from "@fdash/application/testing";
+import { CSRF_HEADER, EntrySchema, encodeQuery, JobSchema, PlanSchema } from "@fdash/contracts";
+import type { FastifyInstance } from "fastify";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { createCore } from "../../../core/bootstrap.ts";
+import { jobTestDeps } from "../../../test-support/job-test-deps.ts";
+import { createHttpServer } from "../create-http-server.ts";
+
+/** Polls `condition` every 10 ms; fails after 5 s. */
+async function until(condition: () => boolean): Promise<void> {
+  const deadline = Date.now() + 5_000;
+  while (!condition()) {
+    if (Date.now() > deadline) throw new Error("Condition not reached in time");
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+}
+
+const BASE = fileURLToPath(new URL("../../../../../../.test-tmp/", import.meta.url));
+
+describe("plan, job and upload routes", () => {
+  let temp: string;
+  let media: string;
+  let app: FastifyInstance;
+  let deps: ReturnType<typeof jobTestDeps>;
+  /** How often the idempotency cache was entered: it reads the clock once per request (R-B4). */
+  let idempotencyRuns: number;
+
+  beforeEach(async () => {
+    mkdirSync(BASE, { recursive: true });
+    temp = mkdtempSync(join(BASE, "job-routes-"));
+    media = join(temp, "media");
+    mkdirSync(join(media, "docs"), { recursive: true });
+    mkdirSync(join(media, "out"));
+    writeFileSync(join(media, "docs", "a.txt"), "aaaa");
+    const clock = new SystemClock();
+    deps = jobTestDeps(clock);
+    const core = createCore({
+      roots: new LocalRootRegistry([{ id: "media", path: media, writable: true }]),
+      identity: new SingleUserIdentityProvider(),
+      access: new AllowAllAccessPolicy(),
+      logger: new RecordingLogger(),
+      clock,
+      settings: new InMemoryUserSettingsRepository(),
+      ...deps,
+      limits: { ...deps.limits, maxUploadBytes: 16 },
+    });
+    await core.coordinator.start();
+    idempotencyRuns = 0;
+    const idempotencyClock = {
+      now: () => {
+        idempotencyRuns += 1;
+        return clock.now();
+      },
+    };
+    app = await createHttpServer(core, {
+      publicUrl: null,
+      version: "test",
+      osPaths: [media],
+      clock: idempotencyClock,
+    });
+    await app.ready();
+  });
+
+  afterEach(async () => {
+    await app.close();
+    rmSync(temp, { recursive: true, force: true });
+  });
+
+  const post = (url: string, payload?: unknown, headers: Record<string, string> = {}) =>
+    app.inject({
+      method: "POST",
+      url: `/api/v1${url}`,
+      headers: { [CSRF_HEADER]: "1", ...headers },
+      ...(payload === undefined ? {} : { payload: payload as Record<string, unknown> }),
+    });
+  const path = (rootId: string, ...segments: string[]) => ({ rootId, segments });
+
+  async function transferPlan() {
+    const response = await post("/plans/transfer", {
+      kind: "copy",
+      sources: [path("media", "docs", "a.txt")],
+      targetDir: path("media", "out"),
+      conflictPolicy: "ask",
+    });
+    expect(response.statusCode).toBe(200);
+    return PlanSchema.parse(response.json());
+  }
+
+  it("builds a plan on the server, shows it, and submits it once per plan id", async () => {
+    const plan = await transferPlan();
+    expect(plan.operations).toEqual([
+      { type: "copy", from: path("media", "docs", "a.txt"), to: path("media", "out", "a.txt") },
+    ]);
+    expect(plan.expiresAt).toBeGreaterThan(Date.now());
+    const shown = await app.inject({ method: "GET", url: `/api/v1/plans/${plan.id}` });
+    expect(PlanSchema.parse(shown.json()).id).toBe(plan.id);
+    const first = await post("/jobs", { planId: plan.id });
+    expect(first.statusCode).toBe(200);
+    const job = JobSchema.parse(first.json());
+    // The answer shows the job as scheduled: with a free slot it already runs.
+    expect(job).toMatchObject({ id: plan.id, kind: "plan", status: "running" });
+    const again = JobSchema.parse((await post("/jobs", { planId: plan.id })).json());
+    expect(again.id).toBe(job.id);
+    expect(deps.pool.workers).toHaveLength(1);
+  });
+
+  it("lists, gets, cancels and removes jobs", async () => {
+    const plan = await transferPlan();
+    const job = JobSchema.parse((await post("/jobs", { planId: plan.id })).json());
+    const listed = await app.inject({ method: "GET", url: "/api/v1/jobs?status=queued,running" });
+    expect(listed.json()).toMatchObject({ jobs: [{ id: job.id }] });
+    const running = JobSchema.parse(
+      (await app.inject({ method: "GET", url: `/api/v1/jobs/${job.id}` })).json(),
+    );
+    expect(running.status).toBe("running");
+    const cancelled = await post(`/jobs/${job.id}/cancel`);
+    expect(JobSchema.parse(cancelled.json()).status).toBe("cancelling");
+    deps.pool.workerFor(job.id as never)?.emit({ type: "result", status: "cancelled" });
+    deps.pool
+      .workerFor(job.id as never)
+      ?.emit({ type: "exited", reason: "completed", exitCode: 0, signal: null });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    const removed = await app.inject({
+      method: "DELETE",
+      url: `/api/v1/jobs/${job.id}`,
+      headers: { [CSRF_HEADER]: "1" },
+    });
+    expect(removed.statusCode).toBe(204);
+    expect((await app.inject({ method: "GET", url: `/api/v1/jobs/${job.id}` })).statusCode).toBe(404);
+  });
+
+  it("refuses invalid plans with the domain's errors", async () => {
+    const missing = await post("/plans/transfer", {
+      kind: "copy",
+      sources: [path("media", "docs", "missing.txt")],
+      targetDir: path("media", "out"),
+      conflictPolicy: "ask",
+    });
+    expect(missing.statusCode).toBe(404);
+    const expired = await post("/jobs", { planId: "nope" });
+    expect(expired.json()).toMatchObject({ error: { code: "PLAN_EXPIRED" } });
+  });
+
+  describe("upload", () => {
+    const put = (dir: string, name: string, body: string, extra: Record<string, string> = {}) =>
+      app.inject({
+        method: "PUT",
+        url: `/api/v1/fs/upload${encodeQuery({ dir, name, ...extra })}`,
+        headers: { [CSRF_HEADER]: "1", "content-type": "application/octet-stream" },
+        payload: Buffer.from(body),
+      });
+
+    it("streams a file into a folder and answers its entry", async () => {
+      const response = await put("media:/out", "new file.txt", "hello");
+      expect(response.statusCode).toBe(200);
+      expect(EntrySchema.parse(response.json())).toMatchObject({ displayName: "new file.txt", size: 5 });
+      expect(readFileSync(join(media, "out", "new file.txt"), "utf8")).toBe("hello");
+    });
+
+    it("refuses a file over the limit and an existing name, leaving no temporary file", async () => {
+      const big = await put("media:/out", "big.bin", "x".repeat(17));
+      expect(big.statusCode).toBe(400);
+      expect(big.json()).toMatchObject({ error: { details: { reason: "tooLarge" } } });
+      const taken = await put("media:/docs", "a.txt", "x");
+      expect(taken.statusCode).toBe(409);
+      const renamed = await put("media:/docs", "a.txt", "x", { conflict: "rename" });
+      expect(EntrySchema.parse(renamed.json()).displayName).toBe("a (2).txt");
+      expect(readdirSync(join(media, "out"))).toEqual([]);
+    });
+
+    const putWithKey = (key: string, body: string) =>
+      app.inject({
+        method: "PUT",
+        url: `/api/v1/fs/upload${encodeQuery({ dir: "media:/out", name: "x.txt" })}`,
+        headers: {
+          [CSRF_HEADER]: "1",
+          "content-type": "application/octet-stream",
+          "idempotency-key": key,
+        },
+        payload: Buffer.from(body),
+      });
+
+    it("replays a finished upload for its idempotency key, but never a failed one", async () => {
+      const tooLarge = await putWithKey("upload-0001", "x".repeat(17));
+      expect(tooLarge.statusCode).toBe(400);
+      // The failure is not remembered: the retry with the same key writes.
+      const first = await putWithKey("upload-0001", "first");
+      expect(first.statusCode).toBe(200);
+      const again = await putWithKey("upload-0001", "second");
+      expect(again.statusCode).toBe(200);
+      expect(again.json()).toEqual(first.json());
+      expect(readFileSync(join(media, "out", "x.txt"), "utf8")).toBe("first");
+      expect(readdirSync(join(media, "out"))).toEqual(["x.txt"]);
+    });
+
+    it("removes the temporary file when the client aborts, and a retry with the same key writes", async () => {
+      await app.listen({ host: "127.0.0.1", port: 0 });
+      const address = app.server.address();
+      if (address === null || typeof address === "string") throw new Error("No port");
+      const url = `/api/v1/fs/upload${encodeQuery({ dir: "media:/out", name: "x.txt" })}`;
+      const headers = {
+        [CSRF_HEADER]: "1",
+        "content-type": "application/octet-stream",
+        "idempotency-key": "upload-0002",
+      };
+      const request = httpRequest({
+        host: "127.0.0.1",
+        port: address.port,
+        method: "PUT",
+        path: url,
+        headers: { ...headers, "content-length": "12" },
+      });
+      request.on("error", () => undefined);
+      request.write("half ");
+      const temporary = () =>
+        readdirSync(join(media, "out")).filter((name) => name.startsWith(".fdash-upload-"));
+      await until(() => temporary().length === 1);
+      request.destroy();
+      await until(() => readdirSync(join(media, "out")).length === 0);
+      const retried = await putWithKey("upload-0002", "whole");
+      expect(retried.statusCode).toBe(200);
+      expect(readFileSync(join(media, "out", "x.txt"), "utf8")).toBe("whole");
+    });
+
+    it("runs a request with its own body when the attempt it waited for with the same key fails", async () => {
+      await app.listen({ host: "127.0.0.1", port: 0 });
+      const address = app.server.address();
+      if (address === null || typeof address === "string") throw new Error("No port");
+      const first = httpRequest({
+        host: "127.0.0.1",
+        port: address.port,
+        method: "PUT",
+        path: `/api/v1/fs/upload${encodeQuery({ dir: "media:/out", name: "x.txt" })}`,
+        headers: {
+          [CSRF_HEADER]: "1",
+          "content-type": "application/octet-stream",
+          "idempotency-key": "upload-0003",
+          "content-length": "12",
+        },
+      });
+      first.on("error", () => undefined);
+      first.write("half ");
+      const temporary = () =>
+        readdirSync(join(media, "out")).filter((name) => name.startsWith(".fdash-upload-"));
+      await until(() => temporary().length === 1);
+      expect(idempotencyRuns).toBe(1);
+      // The second request with the same key waits for the first one instead of writing.
+      const second = putWithKey("upload-0003", "mine");
+      await until(() => idempotencyRuns === 2);
+      expect(temporary()).toHaveLength(1);
+      // The first attempt fails (its client goes away); the waiting request runs with its own body.
+      first.destroy();
+      const response = await second;
+      expect(response.statusCode).toBe(200);
+      expect(idempotencyRuns).toBe(3);
+      expect(EntrySchema.parse(response.json()).displayName).toBe("x.txt");
+      expect(readFileSync(join(media, "out", "x.txt"), "utf8")).toBe("mine");
+      expect(readdirSync(join(media, "out"))).toEqual(["x.txt"]);
+      // Its success is the one remembered for the key.
+      const replayed = await putWithKey("upload-0003", "other");
+      expect(replayed.json()).toEqual(response.json());
+      expect(readFileSync(join(media, "out", "x.txt"), "utf8")).toBe("mine");
+    });
+
+    it("needs the CSRF header", async () => {
+      const response = await app.inject({
+        method: "PUT",
+        url: `/api/v1/fs/upload${encodeQuery({ dir: "media:/out", name: "x.txt" })}`,
+        headers: { "content-type": "application/octet-stream" },
+        payload: Buffer.from("x"),
+      });
+      expect(response.statusCode).toBe(403);
+      expect(readdirSync(join(media, "out"))).toEqual([]);
+    });
+  });
+});

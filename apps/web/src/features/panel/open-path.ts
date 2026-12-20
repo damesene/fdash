@@ -1,5 +1,5 @@
 import type { VfsPathDto } from "@fdash/contracts";
-import type { ClientResult, CoreClient } from "@fdash/web-core";
+import type { CallOptions, ClientResult, CoreClient } from "@fdash/web-core";
 
 /**
  * Resolves a path typed into the path bar (text form, `media:/Movies`) to a folder. The core parses
@@ -8,13 +8,14 @@ import type { ClientResult, CoreClient } from "@fdash/web-core";
 export async function resolveTypedPath(
   client: CoreClient,
   text: string,
+  options: CallOptions = {},
 ): Promise<ClientResult<VfsPathDto | null>> {
   const trimmed = text.trim();
   if (/^[^/]*:\/?$/.test(trimmed)) {
-    const root = await client.getRoot(trimmed.endsWith("/") ? trimmed : `${trimmed}/`);
+    const root = await client.getRoot(trimmed.endsWith("/") ? trimmed : `${trimmed}/`, options);
     return root.ok ? { ok: true, value: root.value.path } : root;
   }
-  const stat = await client.stat(trimmed);
+  const stat = await client.stat(trimmed, options);
   if (!stat.ok) return stat;
   return { ok: true, value: stat.value.kind === "directory" ? stat.value.path : null };
 }

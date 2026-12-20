@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CoreCallError, callValue } from "../core-call.ts";
 import { useCoreClient } from "../core-client-context.tsx";
 
-const settingsQueryKey = ["settings"] as const;
+export const settingsQueryKey = ["settings"] as const;
 
 /** What the UI uses until the settings are loaded (the server's defaults for a new user). */
 export const DEFAULT_SETTINGS: UserSettingsDto = {

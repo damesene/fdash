@@ -33,3 +33,15 @@ export function fsError(error: unknown, path: string): DomainError {
       return domainError("IO_ERROR", "Filesystem error", { path, reason: code || "unknown" });
   }
 }
+
+/**
+ * `fsError` for a call that creates a name (mkdir, exclusive open, symlink, rename onto a new name).
+ * There, `EINVAL` means the filesystem refuses the name itself, as an SMB or CIFS mount does for
+ * `:` or a trailing dot (G45), so it becomes `INVALID_NAME` instead of a generic `IO_ERROR`.
+ */
+export function createError(error: unknown, path: string): DomainError {
+  const code = typeof error === "object" && error !== null && "code" in error ? String(error.code) : "";
+  return code === "EINVAL"
+    ? domainError("INVALID_NAME", "The filesystem cannot store this name", { path })
+    : fsError(error, path);
+}

@@ -16,17 +16,30 @@ export function connectToParent(): MessageTransport | undefined {
   }
   const output = createWriteStream("", { fd: CHILD_BINARY_OUT_FD, highWaterMark: 1 << 20 });
   const input = createReadStream("", { fd: CHILD_BINARY_IN_FD, highWaterMark: 1 << 20 });
+  // `process.send` is asynchronous: closing waits until every message is written, so a worker's
+  // last message (its result) is never lost when it ends right after sending it.
+  let unsent = 0;
+  let closeWhenSent = false;
+  const disconnect = (): void => {
+    if (process.connected) process.disconnect?.();
+    input.destroy();
+  };
   return new StreamTransport(
     {
       send: (message) => {
         if (process.send === undefined || !process.connected) return false;
-        return process.send(message);
+        unsent += 1;
+        return process.send(message, undefined, undefined, () => {
+          unsent -= 1;
+          if (closeWhenSent && unsent === 0) disconnect();
+        });
       },
       onMessage: (listener) => process.on("message", (message: unknown) => listener(message)),
       onDisconnect: (listener) => process.once("disconnect", listener),
       isConnected: () => process.connected,
       close: () => {
-        if (process.connected) process.disconnect?.();
+        if (unsent === 0) disconnect();
+        else closeWhenSent = true;
       },
     },
     output,

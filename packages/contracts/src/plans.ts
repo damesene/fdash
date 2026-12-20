@@ -41,9 +41,16 @@ export const PlanSchema = z.object({
   expiresAt: TimestampSchema.optional(),
 });
 
+/**
+ * Most sources (or paths) one plan request may name (G30). A selection of a whole large folder is
+ * sent as a list until the "all children except" form exists (G30, backlog); the plan routes accept
+ * bodies up to `LARGE_BODY_LIMIT_BYTES` for it.
+ */
+export const MAX_PLAN_SOURCES = 50_000;
+
 export const TransferPlanRequestSchema = z.object({
   kind: z.enum(["copy", "move"]),
-  sources: z.array(VfsPathSchema).min(1),
+  sources: z.array(VfsPathSchema).min(1).max(MAX_PLAN_SOURCES),
   targetDir: VfsPathSchema,
   conflictPolicy: ConflictPolicySchema,
 });
@@ -61,7 +68,7 @@ export const RenamePlanRequestSchema = z.object({
 });
 
 export const DeletePlanRequestSchema = z.object({
-  paths: z.array(VfsPathSchema).min(1),
+  paths: z.array(VfsPathSchema).min(1).max(MAX_PLAN_SOURCES),
 });
 
 export type OperationDto = z.infer<typeof OperationSchema>;

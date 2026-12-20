@@ -9,7 +9,7 @@ import { toEntryDto, toListingDto, toRootDto } from "../mappers.ts";
 import { type HttpContext, prepareRequest, registerRoute, sendError } from "../register-route.ts";
 
 /** The text form of a path from a query string (`media:/a%2Fb`), as a `VfsPath`. */
-function pathFromQuery(text: string): Result<VfsPath, DomainError> {
+export function pathFromQuery(text: string): Result<VfsPath, DomainError> {
   const parsed = VfsPath.parseText(text);
   return parsed.ok ? parsed : err(domainError("VALIDATION_ERROR", "Invalid path", { path: text }));
 }

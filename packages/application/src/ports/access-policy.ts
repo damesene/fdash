@@ -1,4 +1,4 @@
-import type { DomainError, JobId, Result, RootId, UserId, VfsPath } from "@fdash/domain";
+import type { DomainError, JobId, PlanId, Result, RootId, UserId, VfsPath } from "@fdash/domain";
 
 /**
  * What a user wants to do (A3). Coarse on purpose: per-path rules, roles and sharing can refine
@@ -14,6 +14,8 @@ export type AccessResource =
   | { readonly kind: "root"; readonly rootId: RootId }
   | { readonly kind: "path"; readonly path: VfsPath }
   | { readonly kind: "job"; readonly jobId: JobId; readonly ownerId: UserId }
+  /** A pending plan (before it becomes a job); only its owner sees it. */
+  | { readonly kind: "plan"; readonly planId: PlanId; readonly ownerId: UserId }
   | { readonly kind: "plugin"; readonly pluginId: string }
   | { readonly kind: "settings"; readonly ownerId: UserId }
   | { readonly kind: "system" };

@@ -29,3 +29,7 @@ tied it to the server app. The owner chose option B in phase A (decisions-log, Q
 
 - Scheduling and recovery are unit-tested with `FakeWorkerPool` and in-memory repositories; real
   processes are needed only for the isolation suite (M3).
+
+## Amendment 2026-12-20 (M3 review C-1)
+
+Use cases never save a job's status. `JobScheduler.submit` saves a new job (idempotent by id), `resume` and `discard` run on the coordinator's serial chain like cancel and answer, and `discard` publishes `job.removed`. A status the coordinator could not save is kept in memory and published until a save succeeds.

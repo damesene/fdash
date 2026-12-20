@@ -12,7 +12,9 @@
     }
   },
   "dependencies": {
+    "@fdash/adapters-node": "workspace:*",
     "@fdash/application": "workspace:*",
-    "@fdash/contracts": "workspace:*"
+    "@fdash/contracts": "workspace:*",
+    "@fdash/domain": "workspace:*"
   }
 }

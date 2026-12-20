@@ -7,14 +7,14 @@ export type { FileWatcher, Unsubscribe } from "./file-watcher.ts";
 export type { IdGenerator } from "./id-generator.ts";
 export type { IdentityProvider, RequestMeta } from "./identity-provider.ts";
 export type { JobListFilter, JobLogEntry, JobRepository } from "./job-repository.ts";
-export type { JobScheduler } from "./job-scheduler.ts";
+export type { JobScheduler, LiveJob } from "./job-scheduler.ts";
 export type { LogFields, Logger } from "./logger.ts";
 export type {
   IncomingBinaryStream,
   MessageTransport,
   OutgoingBinaryStream,
 } from "./message-transport.ts";
-export type { PlanStore } from "./plan-store.ts";
+export type { PlanStore, StoredPlan } from "./plan-store.ts";
 export type { Platform, PlatformCapabilities } from "./platform.ts";
 export type { PluginGateway } from "./plugin-gateway.ts";
 export type {

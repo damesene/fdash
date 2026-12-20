@@ -10,7 +10,15 @@ export { type EventListener, InProcessEventBus } from "./events/in-process-event
 export { AllowAllAccessPolicy } from "./identity/allow-all-access-policy.ts";
 export { SingleUserIdentityProvider } from "./identity/single-user-identity-provider.ts";
 export { ForkProcessLauncher, permissionArgs } from "./process/fork-process-launcher.ts";
+export { ForkWorkerPool, heartbeatIntervalFor, WORKER_JOB_ARG } from "./process/fork-worker-pool.ts";
+export {
+  findWorkerOrphans,
+  killProcessGroup,
+  type PartialFilePlace,
+  removePartialFiles,
+} from "./process/orphan-cleanup.ts";
 export { connectToParent } from "./process/parent-transport.ts";
+export type { ForkWorkerPoolOptions, PoolTimers } from "./process/worker-pool-options.ts";
 export { JsonUserSettingsRepository } from "./storage/json-user-settings-repository.ts";
 export {
   defineVersionedFormat,
@@ -24,4 +32,15 @@ export { ProcessExitLifecycle, RESTART_EXIT_CODE } from "./system/process-exit-l
 export { SystemClock } from "./system/system-clock.ts";
 export { UuidV7IdGenerator } from "./system/uuid-v7-id-generator.ts";
 export { LocalRootRegistry } from "./vfs/local-root-registry.ts";
+export {
+  errorFromDto,
+  errorToDto,
+  progressFromDto,
+  progressToDto,
+  questionFromDto,
+  questionToDto,
+  stepFromDto,
+  stepToDto,
+} from "./wire/job-event-dto.ts";
 export { fromPathDto, fromSegmentDto, toPathDto, toSegmentDto } from "./wire/path-dto.ts";
+export { operationFromDto, operationToDto, pathsFromDto, planFromDto, planToDto } from "./wire/plan-dto.ts";

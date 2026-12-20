@@ -1,4 +1,4 @@
-import { connectToParent } from "@fdash/adapters-node";
+import { connectToParent, LocalRootRegistry } from "@fdash/adapters-node";
 import { WorkerRuntime } from "@fdash/job-runtime";
 
 /**
@@ -7,14 +7,38 @@ import { WorkerRuntime } from "@fdash/job-runtime";
  * disconnects, so a worker never outlives its server.
  */
 
+/** How long a finished worker waits for its last messages to be written before it exits anyway. */
+const EXIT_GRACE_MS = 2_000;
+
 const transport = connectToParent();
 if (transport === undefined) {
   console.error("fdash worker must be started by the fdash server (no IPC channel)");
   process.exit(64);
 }
 
-new WorkerRuntime(transport, (code) => process.exit(code), {
-  setInterval: (callback, ms) => setInterval(callback, ms),
-  clearInterval: (handle) => clearInterval(handle as NodeJS.Timeout),
-  now: () => Date.now(),
+new WorkerRuntime({
+  channel: transport,
+  // The result must reach the supervisor: close the link (it flushes pending messages) and let the
+  // process end on its own; the timer only ends a process something else keeps alive.
+  exit: (code) => {
+    process.exitCode = code;
+    transport.close();
+    setTimeout(() => process.exit(code), EXIT_GRACE_MS).unref();
+  },
+  timers: {
+    setInterval: (callback, ms) => setInterval(callback, ms),
+    clearInterval: (handle) => clearInterval(handle as NodeJS.Timeout),
+    now: () => Date.now(),
+  },
+  // Capabilities were probed by the server; the worker uses them as they are.
+  roots: (roots) =>
+    new LocalRootRegistry(
+      roots.map((root) => ({
+        id: root.id,
+        path: root.provider.osPath,
+        writable: root.capabilities.writable,
+      })),
+      process.platform,
+      new Map(roots.map((root) => [root.id, root.capabilities])),
+    ),
 }).start();

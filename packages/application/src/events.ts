@@ -1,13 +1,17 @@
-import type { Job, JobId, JobProgress, RootId, UserId, VfsPath } from "@fdash/domain";
+import type { Job, JobId, JobProgress, UserId, VfsPath } from "@fdash/domain";
 import type { JobQuestion } from "./jobs.ts";
 import type { RestartState } from "./restart.ts";
 
 /**
- * Events the core publishes. The transport forwards them to connected clients, filtered by owner
- * where an event carries one.
+ * Events the core publishes. The transport forwards each only to the clients allowed to see it
+ * (G23): job and settings events to their owner's connections, `fs.changed` to connections watching
+ * that folder, `mounts.closed` to connections that hold one of the roots in use, and
+ * `plugins.changed` and `system.restart` to everyone.
  */
 export type CoreEvent =
   | { readonly type: "job.updated"; readonly job: Job }
+  /** The job was removed from the list (discarded); clients drop it. */
+  | { readonly type: "job.removed"; readonly jobId: JobId; readonly ownerId: UserId }
   | {
       readonly type: "job.progress";
       readonly jobId: JobId;
@@ -23,7 +27,7 @@ export type CoreEvent =
   /** Something changed inside a watched directory (debounced by the watcher adapter). */
   | { readonly type: "fs.changed"; readonly path: VfsPath }
   | { readonly type: "plugins.changed" }
-  | { readonly type: "settings.changed"; readonly userId: UserId }
+  | { readonly type: "settings.changed"; readonly userId: UserId; readonly revision: number }
   /** The restart was scheduled, cancelled or is starting (brief 8.4); sent to every client. */
   | { readonly type: "system.restart"; readonly state: RestartState }
   /**
@@ -33,7 +37,8 @@ export type CoreEvent =
    */
   | {
       readonly type: "mounts.closed";
-      readonly rootIds: readonly RootId[];
+      /** Root directories of the closed mounts (G24): a mount root is a path, not a configured root. */
+      readonly roots: readonly VfsPath[];
       readonly reason: "pluginUnavailable" | "sourceChanged" | "providerFailed";
     };
 
