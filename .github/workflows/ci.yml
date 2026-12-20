@@ -1,5 +1,8 @@
 name: CI
 
+# Independent jobs run in parallel; each test suite has its own job (docs/testing.md "Test
+# suites"), end-to-end tests are sharded, and the `ci` job at the end is the single required check.
+
 on:
   push:
     branches: [dev, main]
@@ -13,43 +16,131 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  check:
+  static:
+    name: Format, lint, architecture, unused code, audit
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: ./.github/actions/setup
+      - run: pnpm exec biome ci .
+      - run: pnpm run arch
+      - run: pnpm run knip
+      - run: pnpm audit --audit-level=high
+
+  types:
+    name: Typecheck and type-aware lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/setup
+      - run: pnpm run typecheck
+      - run: pnpm exec eslint . --max-warnings=0
+
+  test:
+    name: Tests (${{ matrix.suite }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [unit, web, node, process]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/setup
+      - name: Build (the process suite starts the built worker)
+        if: matrix.suite == 'process'
+        run: pnpm run typecheck
+      - run: pnpm run test:${{ matrix.suite }}
+
+  perf:
+    name: Timing tests (serial)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/setup
+      - run: pnpm run typecheck
+      - run: pnpm run test:perf
+
+  e2e:
+    name: End-to-end (${{ matrix.project }} ${{ matrix.shard }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { project: desktop-chromium, shard: 1/2 }
+          - { project: desktop-chromium, shard: 2/2 }
+          - { project: android-chromium, shard: 1/1 }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/setup
+      - name: Playwright version
+        id: playwright
+        run: echo "version=$(pnpm exec playwright --version | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
+      - name: Cache Chromium
+        id: browsers
+        uses: actions/cache@v4
         with:
-          node-version: 26
-      - name: Install pnpm
-        run: npm install --global pnpm@12.29.0
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-      - name: pnpm check
-        run: pnpm check
-      - name: Dependency audit
-        run: pnpm audit --audit-level=high
-      - name: Install Chromium for Playwright
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+      - name: Install Chromium
+        if: steps.browsers.outputs.cache-hit != 'true'
         run: pnpm exec playwright install --with-deps --only-shell chromium
-      - name: End-to-end tests
-        run: pnpm test:e2e
+      - name: Install Chromium system dependencies
+        if: steps.browsers.outputs.cache-hit == 'true'
+        run: pnpm exec playwright install-deps chromium
+      # The web server command of playwright.config.ts builds the web bundle and the worker.
+      - run: pnpm exec playwright test --project=${{ matrix.project }} --shard=${{ matrix.shard }}
+      - name: Keep traces of failed tests
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-${{ matrix.project }}-${{ strategy.job-index }}
+          path: .test-tmp/playwright
+          retention-days: 7
 
   docker:
+    name: Docker image
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
+      - uses: docker/setup-buildx-action@v3
       - name: Build image
-        run: docker build -t fdash:ci .
-      - name: Start container and check health
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: fdash:ci
+          build-args: FDASH_VERSION=${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Start without a config volume; server and web bundle report this build
         run: |
           mkdir -p "$RUNNER_TEMP/media"
           docker run -d --name fdash -p 8080:8080 \
             -e FDASH_ROOTS=media=/data/media \
             -v "$RUNNER_TEMP/media:/data/media" fdash:ci
           for attempt in $(seq 1 30); do
-            if curl -fsS http://127.0.0.1:8080/api/v1/health; then exit 0; fi
+            if curl -fsS http://127.0.0.1:8080/api/v1/health > "$RUNNER_TEMP/health.json"; then break; fi
             sleep 1
           done
-          docker logs fdash
-          exit 1
+          cat "$RUNNER_TEMP/health.json" || { docker logs fdash; exit 1; }
+          grep -q '"version":"${{ github.sha }}"' "$RUNNER_TEMP/health.json"
+          bundle=$(curl -fsS http://127.0.0.1:8080/ | grep -oE '/assets/[^"]+\.js' | head -1)
+          curl -fsS "http://127.0.0.1:8080$bundle" | grep -q '${{ github.sha }}' \
+            || { echo "The web bundle does not carry build ${{ github.sha }}"; exit 1; }
+
+  ci:
+    name: CI
+    if: always()
+    needs: [static, types, test, perf, e2e, docker]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every job passed
+        run: |
+          echo '${{ toJSON(needs) }}' | grep -q '"result": "\(failure\|cancelled\|skipped\)"' && exit 1 || exit 0

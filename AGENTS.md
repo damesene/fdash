@@ -151,6 +151,9 @@ Additional rules:
 
 - `pnpm check`: `tsc -b`, Biome (format and lint), ESLint (type-aware rules), dependency-cruiser,
   Knip, Vitest. Must pass before every commit; keep it under 2 minutes.
+- `pnpm test:unit`, `test:web`, `test:node`, `test:process`, `test:perf`: one test suite
+  (`docs/testing.md` "Test suites"); CI runs them as parallel jobs. Name a test that starts a
+  process `*.process.test.ts`.
 - `pnpm test:e2e`: Playwright in Chromium (desktop and one Android profile).
 - `pnpm dev`: server, worker build watch and web dev server together.
 - `pnpm format`: apply Biome formatting.

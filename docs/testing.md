@@ -29,6 +29,24 @@ framework, as long as the UI stays a web UI. Owner decision of 2026-12-19 (brief
 6. When a test cannot find an element by role, that is most likely an accessibility bug: fix the
    accessibility (role, label, name), do not add a `data-testid` by reflex.
 
+## Test suites
+
+Vitest tests are split by what they need, defined once in `tooling/architecture/src/test-suites.ts`
+and run as Vitest projects (`pnpm test:<suite>`). CI runs each suite in its own parallel job.
+
+| Suite     | What it covers                                                           | Needs             |
+| --------- | ------------------------------------------------------------------------ | ----------------- |
+| `unit`    | domain, application, contracts, web-core, plugin-sdk, architecture rules | nothing           |
+| `web`     | apps/web and ui-kit in a simulated DOM                                   | happy-dom         |
+| `node`    | adapters-node, job-runtime, server, worker and plugins in one process    | temp dirs, SQLite |
+| `process` | files named `*.process.test.ts`: real worker and plugin host processes   | `tsc -b` first    |
+| `perf`    | files named `*.perf.test.ts`, serially (see "Timing tests")              | `tsc -b` first    |
+
+`test-suites.test.ts` fails when a test file belongs to no suite or to two, when a test that starts
+a process is not named `*.process.test.ts`, or when a unit test of a pure package imports I/O. A
+new package adds its folder to the right suite. End-to-end tests are independent of each other, so
+CI shards them per test (`--shard`); locally they run with one worker because they share a server.
+
 ## Timing tests
 
 Tests that assert a time limit (for example the 10,000-entry listing under 500 ms) are named

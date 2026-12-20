@@ -1,20 +1,29 @@
 import { defaultClientConditions, defaultServerConditions } from "vite";
 import { defineConfig } from "vitest/config";
+import { TEST_SUITES } from "./tooling/architecture/src/test-suites.ts";
 
 // Workspace packages export their TypeScript sources under the "@fdash/source" condition, so tests
 // run against src/ without a build step.
 const SOURCE_CONDITION = "@fdash/source";
 
+/**
+ * One Vitest project per test suite (`tooling/architecture/src/test-suites.ts`, docs/testing.md "Test suites"): the
+ * suites differ in what they need (nothing, a DOM, a disk, real processes), so CI runs each in its
+ * own job and a local run can pick one with `pnpm test:<suite>`. Timing tests run separately and
+ * serially (vitest.perf.config.ts).
+ */
 export default defineConfig({
   resolve: { conditions: [SOURCE_CONDITION, ...defaultClientConditions] },
   ssr: { resolve: { conditions: [SOURCE_CONDITION, ...defaultServerConditions] } },
   test: {
-    include: ["{apps,packages,plugins}/*/src/**/*.test.{ts,tsx}", "tooling/*/src/**/*.test.ts"],
-    // Timing tests run separately and serially (vitest.perf.config.ts).
     exclude: ["**/node_modules/**", "**/dist/**", "**/*.perf.test.{ts,tsx}"],
     environment: "node",
     // The dev machine has 3 cores and 10 GB RAM shared with /tmp; keep parallelism modest.
     maxWorkers: 3,
     restoreMocks: true,
+    projects: TEST_SUITES.map((suite) => ({
+      extends: true,
+      test: { name: suite.name, include: [...suite.include], exclude: [...suite.exclude] },
+    })),
   },
 });

@@ -22,7 +22,7 @@ the server. A worker that needs plugin code starts a plugin sandbox process of i
 The child gets an explicit environment (no inherited secrets).
 
 Probe results (`packages/adapters-node/src/process/fork-process-launcher.test.ts`, real processes,
-5 consecutive green runs; `apps/worker/src/main.test.ts` runs the real worker entry):
+5 consecutive green runs; `apps/worker/src/main.process.test.ts` runs the real worker entry):
 
 | Property                                                   | Result                               |
 | ---------------------------------------------------------- | ------------------------------------ |

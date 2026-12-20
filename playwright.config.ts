@@ -12,7 +12,9 @@ const configDir = resolve(".test-tmp/e2e-config");
 export default defineConfig({
   testDir: "e2e",
   outputDir: ".test-tmp/playwright",
-  fullyParallel: false,
+  // Specs share one server and its roots, so one worker per machine; tests are independent, so CI
+  // shards split them per test rather than per file.
+  fullyParallel: true,
   workers: 1,
   reporter: "list",
   // UI language fixed to English (docs/testing.md rule 4).

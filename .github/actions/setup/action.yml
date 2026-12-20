@@ -1,0 +1,13 @@
+name: Set up fdash
+description: Node, pnpm (version from package.json) and the workspace dependencies, with the pnpm store cached.
+runs:
+  using: composite
+  steps:
+    - uses: pnpm/action-setup@v4
+    - uses: actions/setup-node@v5
+      with:
+        node-version: 26
+        cache: pnpm
+    - name: Install dependencies
+      shell: bash
+      run: pnpm install --frozen-lockfile
