@@ -659,7 +659,7 @@ Every contract schema converts losslessly to JSON Schema (`z.toJSONSchema`, inpu
 | `GET /fs/list?path=&hidden=&cursor=&limit=` | Directory listing `{ entries, complete, cursor? }` (C5); v1 returns everything with `complete: true` |
 | `GET /fs/stat?path=` | Single entry |
 | `GET /fs/content?path=&disposition=inline\|attachment` | Preview or download, supports `Range` |
-| `PUT /fs/upload?dir=&name=&conflict=` | Streamed upload; `name` is one segment in text form (percent escapes allowed) |
+| `PUT /fs/upload?dir=&name=&conflict=` | Streamed upload; `name` is one segment in canonical text form |
 | `POST /plans/transfer` | Build a copy or move plan `{ kind, sources[], targetDir, conflictPolicy }`; returns the stored plan with its id |
 | `POST /plans/mkdir`, `POST /plans/rename`, `POST /plans/delete` | Build other core plans |
 | `GET /plans/:id`, `DELETE /plans/:id` | Read a pending plan for preview; discard it when the preview is closed |
@@ -732,7 +732,7 @@ For data that needs transactions, crash safety or volume.
 | Table | Content |
 |---|---|
 | `jobs` | id, kind, status, owner_id, label, plan_json, draft_json, task_json, progress_json, error_json, attempt, created_at, started_at, finished_at, expires_at (drafts) |
-| `job_steps` | job_id, seq, operation_index, source, target, status, bytes, error_code; index on (job_id, status) |
+| `job_steps` | job_id, seq, ref (step ref in canonical segment text; its format version is stored with the job), operation_index, source, target, status, bytes, error_code; index on (job_id, status) |
 | `job_logs` | job_id, ts, level, message (capped per job) |
 | `plugin_kv` | plugin_id, scope (`global` or `user`), owner_id (empty for `global`), key, value_json, updated_at; primary key (plugin_id, scope, owner_id, key) (D3, ADR-0020) |
 | `schema_meta` | schema version for migrations |

@@ -25,7 +25,16 @@ const restrictedLocators = ["getByText", "getByTitle", "getByPlaceholder", "getB
 
 export default tseslint.config(
   {
-    ignores: ["**/dist/**", "**/node_modules/**", "**/coverage/**", "**/*.mjs", "**/*.cjs", "**/*.js"],
+    ignores: [
+      "**/dist/**",
+      "**/node_modules/**",
+      "**/coverage/**",
+      ".test-tmp/**",
+      ".preview-data/**",
+      "**/*.mjs",
+      "**/*.cjs",
+      "**/*.js",
+    ],
   },
   {
     files: ["**/*.ts", "**/*.tsx"],

@@ -89,5 +89,10 @@ virtual roots). The first version (a branded `RootId` that also encoded mounts, 
 - A path inside a mount can be long (each nesting level carries its source path).
 - Names with invalid UTF-8 survive every layer: wire `{ bytes }`, domain surrogate escape, original
   bytes on disk.
-- Scenario "a name with invalid UTF-8 and a colon": listed, shown as `\xNN`, addressed in URLs as
-  `%NN` and `%3A`, copied and renamed with the original bytes.
+- Scenario "a name with invalid UTF-8 and a colon": listed, shown as `\xNN`, written in the canonical
+  text form as `%NN` and `%3A`, copied and renamed with the original bytes.
+- URLs carry the text form in two layers: the canonical text form (`%NN` for escaped bytes and
+  special characters, other Unicode as is), then `encodeURIComponent` of that text
+  (`encodeQuery`), so `a\xFF:b` travels as `a%25FF%253Ab`. The server decodes the query strictly
+  (invalid UTF-8 escapes, repeated keys and non-canonical text are refused; `+` is a plus), so a
+  wrongly encoded path is an error, never a different file (review G42).

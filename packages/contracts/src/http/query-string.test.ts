@@ -12,5 +12,7 @@ describe("query strings", () => {
     expect(decodeQuery("path=a%FF")).toBeUndefined();
     expect(decodeQuery("path=a&path=b")).toBeUndefined();
     expect(decodeQuery("path=a+b")).toEqual({ path: "a+b" });
+    expect(decodeQuery("__proto__=x&__proto__=y")).toBeUndefined();
+    expect(Object.keys(decodeQuery("__proto__=x") ?? {})).toEqual(["__proto__"]);
   });
 });

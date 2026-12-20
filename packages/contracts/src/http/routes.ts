@@ -167,6 +167,7 @@ export const routes = {
     }),
     response: null,
     mutating: false,
+    streaming: "response",
   },
   /** Streamed upload; the body is raw bytes. */
   upload: {
@@ -174,12 +175,13 @@ export const routes = {
     path: "/fs/upload",
     query: z.object({
       dir: VfsPathTextSchema,
-      /** The new file's name in the text form of one segment (percent escapes allowed). */
+      /** The new file's name: one segment in canonical text form (`encodeSegment`), sent through `encodeQuery`. */
       name: z.string().min(1).max(16_384),
       conflict: z.enum(["fail", "overwrite", "rename"]).optional(),
     }),
     response: EntrySchema,
     mutating: true,
+    streaming: "request",
   },
 
   transferPlan: {

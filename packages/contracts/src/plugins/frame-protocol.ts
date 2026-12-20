@@ -25,7 +25,8 @@ export const FrameThemeSchema = z.record(z.string().regex(/^--fd-[a-z0-9-]+$/), 
 
 export const FrameFileSchema = z.object({
   path: VfsPathSchema,
-  name: z.string().min(1),
+  /** The name for display (`\xNN` for bytes that are not UTF-8); the name itself is in `path`. */
+  displayName: z.string().min(1),
   size: z.int().nonnegative().optional(),
   mimeType: z.string().optional(),
 });

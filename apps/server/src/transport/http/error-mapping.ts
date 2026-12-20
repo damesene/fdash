@@ -1,5 +1,6 @@
 import type { ApiError } from "@fdash/contracts";
 import type { DomainError, DomainErrorCode } from "@fdash/domain";
+import { displayName } from "@fdash/domain";
 
 /** The single place where error codes become HTTP statuses (brief 5.5). */
 export const HTTP_STATUS_BY_CODE: Readonly<Record<DomainErrorCode, number>> = {
@@ -62,9 +63,11 @@ function redactValue(value: unknown, osPaths: readonly string[]): unknown {
 }
 
 function redactText(text: string, osPaths: readonly string[]): string {
+  // Error texts may echo unchecked input; `displayName` keeps them well-formed Unicode (no lone
+  // surrogates in JSON) and shows escaped bytes as `\xNN`.
   // Longest first, so a nested root is not half-replaced by its parent; "/" alone is not redacted.
   return [...osPaths]
     .filter((osPath) => osPath.length > 1)
     .sort((a, b) => b.length - a.length)
-    .reduce((current, osPath) => current.split(osPath).join("<root>"), text);
+    .reduce((current, osPath) => current.split(osPath).join("<root>"), displayName(text));
 }

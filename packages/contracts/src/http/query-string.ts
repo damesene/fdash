@@ -17,8 +17,8 @@ export function encodeQuery(params: Readonly<Record<string, string | undefined>>
 
 /** Strict inverse of {@link encodeQuery} (without the `?`); `undefined` when the string is invalid. */
 export function decodeQuery(query: string): Record<string, string> | undefined {
-  const result: Record<string, string> = {};
-  if (query === "") return result;
+  const result = new Map<string, string>();
+  if (query === "") return {};
   for (const part of query.split("&")) {
     if (part === "") continue;
     const index = part.indexOf("=");
@@ -32,8 +32,8 @@ export function decodeQuery(query: string): Record<string, string> | undefined {
     } catch {
       return undefined;
     }
-    if (Object.hasOwn(result, key)) return undefined;
-    result[key] = value;
+    if (result.has(key)) return undefined;
+    result.set(key, value);
   }
-  return result;
+  return Object.fromEntries(result);
 }

@@ -13,6 +13,13 @@ export interface RouteContract {
   readonly query?: z.ZodType;
   readonly body?: z.ZodType;
   readonly response: z.ZodType | null;
+  /**
+   * Routes whose body is raw bytes, never JSON (F-19): `"response"` streams file content (with
+   * `Range`), `"request"` takes an uploaded file as the body. Large binary data travels only this
+   * way, directly over HTTP (ADR-0014). A `"response"` route has `response: null` because its body
+   * has no schema; it does not answer 204.
+   */
+  readonly streaming?: "request" | "response";
   /** True for requests that change state; they require the CSRF header and an Origin check. */
   readonly mutating: boolean;
   /**

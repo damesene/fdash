@@ -30,4 +30,13 @@ describe("toApiError", () => {
       error: { code: "NOT_FOUND", message: "Entry not found", details: { path: "media:/a", oscillation: 1 } },
     });
   });
+
+  it("never puts lone surrogates into an error body", () => {
+    const body = toApiError(
+      domainError("VALIDATION_ERROR", "Bad \uD83D name", { path: "a\uDCFF", list: ["\uDFFF"] }),
+    );
+    expect(JSON.stringify(body).isWellFormed()).toBe(true);
+    expect(body.error.message).toBe("Bad \\uD83D name");
+    expect(body.error.details).toEqual({ path: "a\\xFF", list: ["\\uDFFF"] });
+  });
 });

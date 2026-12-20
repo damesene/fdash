@@ -225,7 +225,7 @@ describe("plugin iframe protocol", () => {
       theme: { "--fd-color-bg": "#fff" },
       locale: "en",
       appKeys: ["Escape", "F3", "Alt+1"],
-      file: { path: pathDto("media:/a.zip"), name: "a.zip", size: 10 },
+      file: { path: pathDto("media:/a.zip"), displayName: "a.zip", size: 10 },
     };
     expect(HostToFrameSchema.safeParse(init).success).toBe(true);
     expect(HostToFrameSchema.safeParse({ ...init, theme: { color: "red" } }).success).toBe(false);

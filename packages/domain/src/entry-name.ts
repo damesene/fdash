@@ -146,13 +146,18 @@ function validSequenceLength(bytes: Uint8Array, index: number): number {
   return 0;
 }
 
-/** A readable rendering for messages and logs: escaped bytes become `\xNN`. */
+/**
+ * A readable rendering for messages, titles and logs, always well-formed Unicode: escaped bytes
+ * become `\xNN`; any other lone surrogate (only possible in unchecked input) becomes `\uXXXX`.
+ */
 export function displayName(name: string): string {
-  return name.replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]|[\uDC80-\uDCFF]/g, (match) =>
-    match.length === 2
-      ? match
-      : `\\x${(match.charCodeAt(0) - 0xdc00).toString(16).toUpperCase().padStart(2, "0")}`,
-  );
+  return name.replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]|[\uD800-\uDFFF]/g, (match) => {
+    if (match.length === 2) return match;
+    const code = match.charCodeAt(0);
+    return code >= 0xdc80 && code <= 0xdcff
+      ? `\\x${(code - 0xdc00).toString(16).toUpperCase().padStart(2, "0")}`
+      : `\\u${code.toString(16).toUpperCase()}`;
+  });
 }
 
 /** Hidden means "name starts with a dot" in v1. */

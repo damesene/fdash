@@ -94,7 +94,7 @@ export class VfsPath {
     return this.isRoot ? this : new VfsPath(this.rootId, this.mount, []);
   }
 
-  /** Parses `/a/b` (text form, escapes allowed) relative to this path's root. */
+  /** Parses `/a/b` (canonical text form) relative to this path's root. */
   resolveText(text: string): Result<VfsPath, DomainError> {
     if (!text.startsWith("/")) {
       return err(domainError("VALIDATION_ERROR", "Path must start with '/'", { path: text }));

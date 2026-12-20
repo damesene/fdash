@@ -1,5 +1,6 @@
 import type { ConflictPolicy } from "./conflict.ts";
 import type { EntryName } from "./entry-name.ts";
+import { displayName } from "./entry-name.ts";
 import { type DomainError, domainError } from "./errors.ts";
 import type { PlanId } from "./ids.ts";
 import type { Operation } from "./operation.ts";
@@ -55,7 +56,7 @@ export function buildCreateFolderPlan(input: {
 }): Plan {
   return createPlan({
     id: input.id,
-    title: `Create folder "${input.name}"`,
+    title: `Create folder "${displayName(input.name)}"`,
     origin: { kind: "core" },
     operations: [{ type: "mkdir", path: input.parent.child(input.name) }],
     conflictPolicy: "ask",
@@ -77,7 +78,7 @@ export function buildRenamePlan(input: {
   return ok(
     createPlan({
       id: input.id,
-      title: `Rename "${current}" to "${input.newName}"`,
+      title: `Rename "${displayName(current)}" to "${displayName(input.newName)}"`,
       origin: { kind: "core" },
       operations: [{ type: "rename", path: input.path, newName: input.newName }],
       conflictPolicy: "ask",
@@ -106,7 +107,7 @@ export function buildDeletePlan(input: {
 function describeItems(paths: readonly VfsPath[]): string {
   const [first] = paths;
   if (paths.length === 1 && first !== undefined) {
-    return `"${first.name ?? first.toString()}"`;
+    return `"${first.name === undefined ? first.toString() : displayName(first.name)}"`;
   }
   return `${paths.length} items`;
 }
