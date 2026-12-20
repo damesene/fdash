@@ -95,6 +95,21 @@ function buildCases(): Case[] {
       rule: undefined,
     },
     {
+      file: "apps/web/src/radix-menu.tsx",
+      content: `import * as Popover from "@radix-ui/react-popover";\nexport const used = Popover;\n`,
+      rule: "radix-only-in-ui-kit",
+    },
+    {
+      file: "packages/web-core/src/radix.ts",
+      content: `import * as Popover from "@radix-ui/react-popover";\nexport const used = Popover;\n`,
+      rule: "radix-only-in-ui-kit",
+    },
+    {
+      file: "packages/ui-kit/src/radix-menu.tsx",
+      content: `import * as Popover from "@radix-ui/react-popover";\nexport const used = Popover;\n`,
+      rule: undefined,
+    },
+    {
       file: "plugins/alpha/src/other-plugin.ts",
       content: importFrom("plugins/alpha/src/other-plugin.ts", "plugins/beta/src/index.ts"),
       rule: "plugins-isolated",
@@ -186,7 +201,7 @@ function scaffold(root: string, cases: readonly Case[]): void {
   write(root, "packages/adapters-node/src/server.ts", "export const marker = 1;\n");
   write(root, "packages/application/src/testing/index.ts", "export const marker = 1;\n");
   write(root, "packages/ui-kit/src/theme.css", '@import "tailwindcss";\n');
-  for (const name of ["left-pad", "zod", "react"]) {
+  for (const name of ["left-pad", "zod", "react", "@radix-ui/react-popover"]) {
     write(
       root,
       `node_modules/${name}/package.json`,

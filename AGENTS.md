@@ -204,10 +204,11 @@ Additional rules:
 - Runtime values are custom properties set inline (`style={{ "--offset": ... }}`); inline styles
   set nothing else (also not in the virtualised list).
 - Apps build UI only from `ui-kit` primitives (`Button`, `IconButton`, `Dialog`, `Sheet`, `Menu`,
-  `Toolbar`, ...), never from raw `<button>`, `<dialog>` or `role="menu"`; a new kind of control is
-  a new primitive.
-- Enforced by `tooling/architecture/src/styling.test.ts`, `theme-tokens.test.ts` and ESLint (raw
-  `<button>`, `<dialog>`, `input type=button` and `role="menu"` are banned in apps/web).
+  `Toolbar`, `Splitter`, ...), never from raw `<button>`, `<dialog>` or `role="menu"`; a new kind
+  of control is a new primitive. Radix is imported only in `packages/ui-kit`.
+- Enforced by `tooling/architecture/src/styling.test.ts`, `theme-tokens.test.ts`, ESLint (raw
+  `<button>`, `<dialog>`, `input type=button` and `role="menu"` are banned in apps/web) and
+  dependency-cruiser (`radix-only-in-ui-kit`, proven in `rules.test.ts`).
 
 ## Layout and input
 
@@ -220,9 +221,15 @@ Additional rules:
   behaviour is decided in web-core (commands get the layout in their context); input changes
   styles through `fine:`/`coarse:` tokens, and where it changes the element or a number the choice
   sits in one ui-kit primitive (`Modal`, `Menu`, `FileList`).
-- What headers and bars offer is data from web-core (`headerItems`, `functionKeyItems`,
-  `actionBarItems`); components draw it and run commands by id.
-- Enforced by `tooling/architecture/src/layout-selection.test.ts` (allow-lists with reasons).
+- What headers, bars and menus offer is data from web-core (`headerItems`, `functionKeyItems`,
+  `actionBarItems`, `menuEntries` with shortcut hints from the keymap); components draw it and run
+  commands by id. Never pass a literal array as the `items` of `Menu`.
+- On fine input menus are popups at the pointer or their anchor element, never centred dialogs; on
+  coarse input a bottom sheet. The choice sits only in the ui-kit `Menu`.
+- Mouse behaviour in file lists is the web-core pointer policy (`listing/pointer-policy.ts`, device
+  setting "Mouse selection"), not conditions in components.
+- Enforced by `tooling/architecture/src/layout-selection.test.ts` (allow-lists with reasons) and
+  ESLint (literal `Menu` items in apps/web, proven in `menu-items.test.ts`).
 
 ## Testing
 

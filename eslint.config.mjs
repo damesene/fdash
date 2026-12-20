@@ -208,6 +208,13 @@ export default tseslint.config(
           selector: "JSXAttribute[name.name='role'][value.value='menu']",
           message: "Use Menu from @fdash/ui-kit.",
         },
+        {
+          // Menu content is data from web-core (`menuEntries`, commands by id), never listed in a
+          // component. Proven by tooling/architecture/src/menu-items.test.ts.
+          selector:
+            "JSXOpeningElement[name.name='Menu'] > JSXAttribute[name.name='items'] > JSXExpressionContainer > ArrayExpression",
+          message: "Menu items come from web-core data (menuEntries, menuItems), never a literal list.",
+        },
       ],
     },
   },
