@@ -1,5 +1,5 @@
 import type { JobAnswer, JobQuestion } from "@fdash/application";
-import { FakeClock, InMemoryRootRegistry, InMemoryVfs } from "@fdash/application/testing";
+import { FakeClock, InMemoryRootRegistry, InMemoryVfs, testPath as p } from "@fdash/application/testing";
 import {
   type ConflictPolicy,
   createPlan,
@@ -12,13 +12,11 @@ import {
   type StepRef,
   stepRef,
   unwrap,
-  VfsPath,
 } from "@fdash/domain";
 import { describe, expect, it } from "vitest";
 import { executePlan } from "./plan-executor.ts";
 import type { ExecutionReporter } from "./types.ts";
 
-const p = (text: string) => unwrap(VfsPath.parseText(text));
 const name = (text: string) => unwrap(parseEntryName(text));
 const JOB = "job-1" as JobId;
 

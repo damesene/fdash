@@ -1,12 +1,12 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { OWNER_IDENTITY, type UserId, unwrap, VfsPath } from "@fdash/domain";
+import { testPath as p } from "@fdash/application/testing";
+import { OWNER_IDENTITY, type UserId, unwrap } from "@fdash/domain";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createTempDir, type TempDir } from "../test-support/temp-dir.ts";
 import { JsonBookmarkRepository } from "./json-bookmark-repository.ts";
 
 const owner = OWNER_IDENTITY.id;
-const p = (text: string) => unwrap(VfsPath.parseText(text));
 
 describe("JsonBookmarkRepository", () => {
   let temp: TempDir;

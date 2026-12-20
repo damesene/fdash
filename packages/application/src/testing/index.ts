@@ -18,4 +18,5 @@ export { RecordingEventPublisher } from "./recording-event-publisher.ts";
 export { type LogRecord, RecordingLogger } from "./recording-logger.ts";
 export { SequentialIdGenerator } from "./sequential-id-generator.ts";
 export { testInstanceConfig } from "./test-instance-config.ts";
+export { testPath } from "./test-path.ts";
 export { decodeUtf8, encodeUtf8 } from "./utf8.ts";

@@ -16,6 +16,7 @@ import {
   InMemoryRootRegistry,
   type InMemoryTransport,
   InMemoryVfs,
+  testPath as p,
   RecordingLogger,
 } from "@fdash/application/testing";
 import { COMPLETED_STEPS_PAGE_SIZE, WORKER_PROTOCOL_VERSION } from "@fdash/contracts";
@@ -27,7 +28,6 @@ import {
   type StepRef,
   type UserId,
   unwrap,
-  VfsPath,
 } from "@fdash/domain";
 import { afterEach, describe, expect, it } from "vitest";
 import { toPathDto } from "../wire/path-dto.ts";
@@ -42,7 +42,6 @@ import { findWorkerOrphans, removePartialFiles } from "./orphan-cleanup.ts";
 import { SYSTEM_POOL_TIMERS } from "./system-pool-timers.ts";
 import type { PoolTimers } from "./worker-pool-options.ts";
 
-const p = (text: string) => unwrap(VfsPath.parseText(text));
 const fixtures = fileURLToPath(new URL("../../test-fixtures/", import.meta.url));
 
 class ManualTimers implements PoolTimers {

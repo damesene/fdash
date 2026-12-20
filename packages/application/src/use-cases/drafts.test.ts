@@ -1,4 +1,4 @@
-import { MAX_DRAFT_SOURCES, OWNER_IDENTITY, type UserIdentity, unwrap, VfsPath } from "@fdash/domain";
+import { MAX_DRAFT_SOURCES, OWNER_IDENTITY, type UserIdentity, unwrap, type VfsPath } from "@fdash/domain";
 import { describe, expect, it } from "vitest";
 import { JobCoordinator } from "../jobs/job-coordinator.ts";
 import { RootResolver } from "../mounts/root-resolver.ts";
@@ -14,9 +14,9 @@ import {
 import { InMemoryVfs } from "../testing/in-memory-vfs.ts";
 import { jobTestDeps } from "../testing/job-test-deps.ts";
 import { RecordingLogger } from "../testing/recording-logger.ts";
+import { testPath as p } from "../testing/test-path.ts";
 import { createUseCases } from "./use-cases.ts";
 
-const p = (text: string) => unwrap(VfsPath.parseText(text));
 const guest: UserIdentity = { id: "guest" as never, displayName: "Guest" };
 
 /** Use cases on the real `JobCoordinator` with fake workers, over two in-memory roots. */

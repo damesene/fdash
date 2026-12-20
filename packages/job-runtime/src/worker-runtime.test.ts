@@ -4,9 +4,10 @@ import {
   FakeClock,
   InMemoryRootRegistry,
   InMemoryVfs,
+  testPath as p,
 } from "@fdash/application/testing";
 import { WORKER_PROTOCOL_VERSION, WorkerToSupervisorSchema } from "@fdash/contracts";
-import { unwrap, VfsPath } from "@fdash/domain";
+import { unwrap } from "@fdash/domain";
 import { describe, expect, it } from "vitest";
 import { WORKER_EXIT_CODES, WorkerRuntime, type WorkerTimers } from "./worker-runtime.ts";
 
@@ -25,8 +26,6 @@ class ManualTimers implements WorkerTimers {
     return 1000;
   }
 }
-
-const p = (text: string) => unwrap(VfsPath.parseText(text));
 
 /** The worker talks over one end of an in-memory transport; the test plays the supervisor. */
 function setup() {

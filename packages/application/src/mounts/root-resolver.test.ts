@@ -1,13 +1,13 @@
-import { type JobId, type ProviderId, type RootId, unwrap, VfsPath } from "@fdash/domain";
+import { type JobId, type ProviderId, type RootId, unwrap, type VfsPath } from "@fdash/domain";
 import { beforeEach, describe, expect, it } from "vitest";
 import { FakeArchiveProviderFactory } from "../testing/fake-archive-provider-factory.ts";
 import { FakeClock } from "../testing/fake-clock.ts";
 import { InMemoryRootRegistry } from "../testing/in-memory-root-registry.ts";
 import { InMemoryVfs } from "../testing/in-memory-vfs.ts";
+import { testPath as p } from "../testing/test-path.ts";
 import { RootResolver } from "./root-resolver.ts";
 
 const zip = "acme-zip.zip" as ProviderId;
-const p = (text: string): VfsPath => unwrap(VfsPath.parseText(text));
 /** The root directory of the mount with this root key. */
 const root = (key: string): VfsPath => p(`${key}:/`);
 const keys = (paths: readonly VfsPath[]) => paths.map((path) => path.rootKey);

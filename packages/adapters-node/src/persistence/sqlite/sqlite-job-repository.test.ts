@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { testPath as p } from "@fdash/application/testing";
 import {
   createPlan,
   createPlanJob,
@@ -12,7 +13,6 @@ import {
   stepRef,
   type UserId,
   unwrap,
-  VfsPath,
 } from "@fdash/domain";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createTempDir, type TempDir } from "../../test-support/temp-dir.ts";
@@ -20,7 +20,6 @@ import { MIGRATIONS } from "./migrations.ts";
 import { SqliteDatabase } from "./sqlite-database.ts";
 import { MAX_LOG_LINES_PER_JOB, SqliteJobRepository } from "./sqlite-job-repository.ts";
 
-const p = (text: string) => unwrap(VfsPath.parseText(text));
 const alice = "alice" as UserId;
 const bob = "bob" as UserId;
 // A name that is not UTF-8 must survive storage unchanged (G15).

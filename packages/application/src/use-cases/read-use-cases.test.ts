@@ -1,4 +1,4 @@
-import { domainError, err, OWNER_IDENTITY, ok, unwrap, VfsPath } from "@fdash/domain";
+import { domainError, err, OWNER_IDENTITY, ok, unwrap } from "@fdash/domain";
 import { describe, expect, it } from "vitest";
 import { RootResolver } from "../mounts/root-resolver.ts";
 import type { AccessPolicy } from "../ports/access-policy.ts";
@@ -13,10 +13,9 @@ import {
 } from "../testing/in-memory-settings-repositories.ts";
 import { InMemoryVfs } from "../testing/in-memory-vfs.ts";
 import { jobTestDeps } from "../testing/job-test-deps.ts";
+import { testPath as p } from "../testing/test-path.ts";
 import { decodeUtf8 } from "../testing/utf8.ts";
 import { createUseCases } from "./use-cases.ts";
-
-const p = (text: string) => unwrap(VfsPath.parseText(text));
 
 async function text(source: AsyncIterable<Uint8Array>): Promise<string> {
   const chunks: number[] = [];

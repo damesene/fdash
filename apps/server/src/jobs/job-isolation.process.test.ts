@@ -14,7 +14,8 @@ import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { findWorkerOrphans, WORKER_JOB_ARG } from "@fdash/adapters-node";
-import { type JobId, OWNER_IDENTITY, unwrap, VfsPath } from "@fdash/domain";
+import { testPath as p } from "@fdash/application/testing";
+import { type JobId, OWNER_IDENTITY, unwrap } from "@fdash/domain";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Core } from "../core/bootstrap.ts";
 import {
@@ -32,7 +33,6 @@ import { createTempDir, type TempDir, testTmpBase } from "../test-support/temp-d
  * when the server dies is resumable after its restart.
  */
 const SERVER_FIXTURE = fileURLToPath(new URL("../test-support/isolation-server.ts", import.meta.url));
-const p = (text: string) => unwrap(VfsPath.parseText(text));
 
 /** The worker process of a job, found by its command line (never by PID alone). */
 async function workerOf(id: JobId): Promise<number | undefined> {

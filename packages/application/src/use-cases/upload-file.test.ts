@@ -1,4 +1,4 @@
-import { domainError, err, OWNER_IDENTITY, ok, parseEntryName, unwrap, VfsPath } from "@fdash/domain";
+import { domainError, err, OWNER_IDENTITY, ok, parseEntryName, unwrap } from "@fdash/domain";
 import { describe, expect, it } from "vitest";
 import { RootResolver } from "../mounts/root-resolver.ts";
 import type { AccessPolicy } from "../ports/access-policy.ts";
@@ -13,11 +13,11 @@ import {
 } from "../testing/in-memory-settings-repositories.ts";
 import { InMemoryVfs } from "../testing/in-memory-vfs.ts";
 import { jobTestDeps } from "../testing/job-test-deps.ts";
+import { testPath as p } from "../testing/test-path.ts";
 import { decodeUtf8, encodeUtf8 } from "../testing/utf8.ts";
 import { STALE_UPLOAD_MS } from "./upload-file.ts";
 import { createUseCases } from "./use-cases.ts";
 
-const p = (text: string) => unwrap(VfsPath.parseText(text));
 const name = (text: string) => unwrap(parseEntryName(text));
 
 async function* bytes(...parts: string[]): ByteSource {

@@ -1,14 +1,14 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { TabSet } from "@fdash/application";
+import { testPath as p } from "@fdash/application/testing";
 import { MAX_TAB_SETS } from "@fdash/contracts";
-import { OWNER_IDENTITY, type UserId, unwrap, VfsPath } from "@fdash/domain";
+import { OWNER_IDENTITY, type UserId, unwrap, type VfsPath } from "@fdash/domain";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createTempDir, type TempDir } from "../test-support/temp-dir.ts";
 import { JsonTabSetRepository } from "./json-tab-set-repository.ts";
 
 const owner = OWNER_IDENTITY.id;
-const p = (text: string) => unwrap(VfsPath.parseText(text));
 
 const work: Omit<TabSet, "revision"> = {
   id: "work",
