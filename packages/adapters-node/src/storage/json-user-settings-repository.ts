@@ -5,7 +5,7 @@ import {
   type UserSettingsPatch,
   type UserSettingsRepository,
 } from "@fdash/application";
-import { VfsPathSchema } from "@fdash/contracts";
+import { ActionBarOrderSchema, VfsPathSchema } from "@fdash/contracts";
 import { type DomainError, err, ok, type Result, type UserId } from "@fdash/domain";
 import { z } from "zod";
 import { fromPathDto, toPathDto } from "../wire/path-dto.ts";
@@ -29,14 +29,21 @@ const StoredSettingsSchema = z.object({
     defaultSort: z.object({ key: z.enum(["name", "ext", "size", "mtime"]), dir: z.enum(["asc", "desc"]) }),
     showHidden: z.boolean(),
     homeFolder: VfsPathSchema.optional(),
+    actionBar: ActionBarOrderSchema,
   }),
 });
 
 const USER_SETTINGS_FORMAT = defineVersionedFormat({
   name: "user-settings",
   schema: StoredSettingsSchema,
-  currentVersion: 1,
-  migrations: {},
+  currentVersion: 2,
+  migrations: {
+    // Version 2 adds the phone's action bar order; version 1 files keep the default order.
+    1: (document) => {
+      const settings = (document.settings ?? {}) as Record<string, unknown>;
+      return { ...document, settings: { ...settings, actionBar: { browsing: [], selection: [] } } };
+    },
+  },
 });
 
 /**
@@ -97,6 +104,7 @@ function toStored(settings: Revisioned<UserSettings>): z.output<typeof StoredSet
     settings: {
       ...rest,
       keymap: { ...rest.keymap } as Record<string, string[]>,
+      actionBar: { browsing: [...rest.actionBar.browsing], selection: [...rest.actionBar.selection] },
       ...(homeFolder === undefined ? {} : { homeFolder: toPathDto(homeFolder) }),
     },
   };

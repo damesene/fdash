@@ -55,6 +55,7 @@ const DEFAULT_SETTINGS = {
   defaultViewMode: "details",
   defaultSort: { key: "name", dir: "asc" },
   showHidden: false,
+  actionBar: { browsing: [], selection: [] },
 };
 
 /** Puts the stored settings back to the defaults (a test may have changed them). */

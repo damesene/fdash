@@ -18,6 +18,7 @@ const settings: UserSettingsDto = {
   defaultViewMode: "details",
   defaultSort: { key: "name", dir: "asc" },
   showHidden: false,
+  actionBar: { browsing: [], selection: [] },
 };
 
 describe("SettingsDialog, this device (M4)", () => {

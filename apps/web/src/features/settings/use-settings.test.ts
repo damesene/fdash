@@ -12,6 +12,7 @@ const settings = {
   defaultViewMode: "details",
   defaultSort: { key: "name", dir: "asc" },
   showHidden: false,
+  actionBar: { browsing: [], selection: [] },
 } as const;
 
 /** A core whose settings are at `revision`; every accepted change increments it. */

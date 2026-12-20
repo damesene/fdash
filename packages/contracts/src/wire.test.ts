@@ -402,6 +402,7 @@ describe("response enums (decisions log, G34)", () => {
         defaultViewMode: "details",
         defaultSort: { key: "name", dir: "asc" },
         showHidden: false,
+        actionBar: { browsing: ["view.refresh"], selection: [] },
       },
     };
     expect(UserSettingsResponseSchema.safeParse({ ...stored, addedLater: 1 }).success).toBe(true);

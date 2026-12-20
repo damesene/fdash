@@ -36,8 +36,46 @@ describe("JsonUserSettingsRepository", () => {
       string,
       unknown
     >;
-    expect(stored).toMatchObject({ schemaVersion: 1, revision: 1, settings: { showHidden: true } });
+    expect(stored).toMatchObject({ schemaVersion: 2, revision: 1, settings: { showHidden: true } });
     expect(readdirSync(join(dir, "users", owner))).toEqual(["settings.json"]);
+  });
+
+  it("stores the action bar order and reads it back after a restart", async () => {
+    const actionBar = { browsing: ["view.refresh", "folder.create"], selection: ["entry.delete"] };
+    unwrap(await repository.update(owner, { actionBar }, 0));
+    const reread = unwrap(await new JsonUserSettingsRepository(dir).get(owner));
+    expect(reread.value.actionBar).toEqual(actionBar);
+  });
+
+  it("reads a version 1 file with the default action bar order and keeps its settings", async () => {
+    mkdirSync(join(dir, "users", owner), { recursive: true });
+    const file = join(dir, "users", owner, "settings.json");
+    const { actionBar: _added, ...version1 } = DEFAULT_USER_SETTINGS;
+    writeFileSync(
+      file,
+      JSON.stringify({
+        schemaVersion: 1,
+        revision: 4,
+        settings: { ...version1, theme: "dark", keymap: { "view.refresh": ["F9"] } },
+      }),
+    );
+    const read = unwrap(await repository.get(owner));
+    expect(read).toEqual({
+      revision: 4,
+      value: {
+        ...DEFAULT_USER_SETTINGS,
+        theme: "dark",
+        keymap: { "view.refresh": ["F9"] },
+        actionBar: { browsing: [], selection: [] },
+      },
+    });
+    // The next change writes version 2.
+    unwrap(await repository.update(owner, { showHidden: true }, 4));
+    expect(JSON.parse(readFileSync(file, "utf8"))).toMatchObject({
+      schemaVersion: 2,
+      revision: 5,
+      settings: { theme: "dark", actionBar: { browsing: [], selection: [] } },
+    });
   });
 
   it("refuses a change based on an old revision and writes nothing", async () => {
