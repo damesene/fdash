@@ -180,6 +180,23 @@ Additional rules:
 - Tests that spawn processes write under `.test-tmp/` and keep Vitest at no more than 3 workers (the
   OS temp directory may be memory-backed).
 
+## Styling
+
+- Styles live in the components: Tailwind utility classes in JSX (`cn()`, `cva` variants). No
+  per-component or global style files; the only `.css` file is `packages/ui-kit/src/theme.css`,
+  holding the Tailwind imports, `@theme` tokens and the html/body/#root base, never class selectors.
+- Design tokens are CSS variables named `--fd-*` (colours, fonts, spacing, radius, density). Use
+  them through Tailwind utilities; never hard-code colours or pixel sizes (`[13px]`, `#fff`,
+  `rgb(...)`) in class names.
+- Density and theme switch with `data-input="fine"|"coarse"` and `data-theme` on `UiRoot`, not
+  with JavaScript conditions on sizes. Touch targets come from `--fd-hit-area` (44 px on coarse).
+- Runtime values are custom properties set inline (`style={{ "--offset": ... }}`); inline styles
+  set nothing else (virtualised list geometry is allow-listed).
+- Apps build UI only from `ui-kit` primitives (`Button`, `IconButton`, `Dialog`, `Sheet`, `Menu`,
+  `Toolbar`, ...), never from raw `<button>`, `<dialog>` or `role="menu"`; a new kind of control is
+  a new primitive.
+- Enforced by `tooling/architecture/src/styling.test.ts` (and, after the migration, ESLint).
+
 ## Testing
 
 UI tests (brief 15.2, `docs/testing.md`):

@@ -176,6 +176,50 @@ exclusion, long-press, pull to refresh); taps are clicks with pointer type `touc
 (dnd-kit) ends in a `drop` file action that asks "Copy here" or "Move here". The page itself never
 scrolls: only lists, tab strips, dialogs and the jobs drawer do (`docs/testing.md`).
 
+## Styling (M4)
+
+Brief stack: Tailwind CSS v4 (`@tailwindcss/vite` in `apps/web`) and Radix primitives in the
+shadcn/ui style, all in `ui-kit`.
+
+- **Styles live in the components** as Tailwind classes in JSX, composed with `cn()` (`clsx` and
+  `tailwind-merge`) and `class-variance-authority` variants. There are no per-component or global
+  style files.
+- **One style file**, `packages/ui-kit/src/theme.css` (exported as `@fdash/ui-kit/theme.css`,
+  imported once by `apps/web/src/main.tsx`): the Tailwind imports and `@source` paths, the
+  `coarse:`/`fine:` custom variants, the `@theme inline` mapping and, in `@layer base`, the
+  `--fd-*` tokens, the density and theme switches and the html/body/#root base (exactly the
+  viewport, `100dvh` with a `100vh` fallback, `overflow: hidden`, `overscroll-behavior: none`).
+  No class selectors.
+- **Tokens** (CSS variables, the names plugins receive in M5): colours `--fd-surface`, `--fd-fg`,
+  `--fd-muted`, `--fd-border`, `--fd-accent`, `--fd-accent-fg`, `--fd-accent-subtle`, `--fd-info`,
+  `--fd-hover`, `--fd-cursor`, `--fd-cursor-active`, `--fd-cursor-active-fg`, `--fd-selected`,
+  `--fd-danger`, `--fd-danger-fg`, `--fd-backdrop`; type `--fd-font-sans`, `--fd-font-mono`,
+  `--fd-font-size`; spacing unit `--fd-space`; radii `--fd-radius-sm|md|lg`; density
+  `--fd-control-height`, `--fd-row-height`, `--fd-hit-area`, `--fd-control-gap`. Tailwind maps
+  them to utilities (`bg-surface`, `text-muted`, `border-border`, `h-control`, `h-row`,
+  `rounded-md`, `p-2` = 2 x `--fd-space`); its default palette is removed.
+- **Themes**: colours are system colours or `light-dark()`, so `color-scheme` switches them.
+  `data-theme="light"|"dark"` overrides; without it the OS preference (`prefers-color-scheme`)
+  applies.
+- **Density**: `data-input="fine"` (compact desktop: 24 px controls, 28 px rows, no hit-area
+  extension) or `"coarse"` (36 px controls, 44 px rows, 44 px hit area). The hit area is an
+  invisible centred `::after` (`HIT_AREA` in `ui-kit`); `--fd-control-gap` keeps it off the
+  neighbours' visible boxes.
+- **Runtime values** are custom properties set inline (`style={{ "--pull": ... }}`) and read by
+  classes; inline styles set nothing else, except the allow-listed virtualised list geometry.
+- **Primitives** (`ui-kit`, props in, events out): `UiRoot` (sets `data-input` and `data-theme`,
+  hosts overlay portals, `useInputDensity`), `Button` (`default`, `primary`, `danger`, `ghost`;
+  sizes `md`, `sm`, `icon`, `bar`; `asChild`), `IconButton` (label required), `Dialog` (modal,
+  title required), `Sheet` (bottom sheet), `Menu` (sheet on coarse, dropdown or dialog on fine),
+  `Toolbar` with `ToolbarButton` and `ToolbarSeparator` (roving focus). Apps build their UI from
+  these, so a change is made once.
+- **Enforced** by `tooling/architecture/src/styling.test.ts` (one style file, no class selectors
+  in it, inline styles only for custom properties, no hard-coded colours or pixel sizes in
+  arbitrary values) and, after the migration, an ESLint rule banning raw controls in apps/web.
+- **Transitional** (m4-plan item 10): `apps/web/src/styles.css` still styles the existing
+  components and is on a temporary allow-list; until it is gone `theme.css` leaves Tailwind's
+  preflight out.
+
 ## UI tests
 
 End-to-end specs use page objects in `e2e/pages/` only; selectors are roles, accessible names and

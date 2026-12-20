@@ -2,6 +2,9 @@
 
 **Current:** M4 in progress ([m4-plan.md](m4-plan.md)). Preview: `tooling/preview/run-preview.sh` on 10.102.0.10:8090 with
 generated dummy data only.
+**Styling:** the M2 decision for one plain CSS file (decisions-log 2026-12-20, "M2: plain CSS") is
+replaced by the brief's stack: shadcn/ui-style Radix primitives and Tailwind CSS in `ui-kit`, styles
+in the components, tokens as CSS variables (owner decision 2026-12-20; m4-plan item 10).
 **Done milestones:** M0 (`m0-done`, [m0-plan.md](m0-plan.md), reviews a to p in
 [architecture-review.md](architecture-review.md)); M1 (`m1-done`, [m1-plan.md](m1-plan.md),
 [m1-review.md](m1-review.md)); M2 (`m2-done`, [m2-plan.md](m2-plan.md),
