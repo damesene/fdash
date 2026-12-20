@@ -27,7 +27,7 @@ import { createFormatters, type Formatters } from "../features/panel/format.ts";
 import type { PanelView } from "../features/panel/use-panel-view.ts";
 
 /** How a drop target looks while dragged items are over it. */
-export const DROP_OVER = "outline-2 -outline-offset-2 outline-cursor-active outline-dashed";
+export const DROP_OVER = "outline-2 -outline-offset-2 outline-drop-outline outline-dashed";
 
 export type Formats = Pick<UserSettingsDto, "dateFormat" | "sizeFormat">;
 
@@ -132,6 +132,8 @@ export interface TabPathBarProps {
   readonly onPathDone: () => void;
   /** The phone's path bar: the path menu (⋮). */
   readonly onPathMenu?: (anchor: HTMLElement) => void;
+  /** The bar of the active one of several panels side by side (drawn accent-tinted). */
+  readonly active?: boolean;
 }
 
 /** The path bar of a tab: breadcrumbs and the typed path. */
@@ -153,6 +155,7 @@ export function TabPathBar(props: TabPathBarProps) {
       onSubmit={props.onSubmitPath}
       editToken={props.editToken}
       onDone={props.onPathDone}
+      {...(props.active === undefined ? {} : { active: props.active })}
       {...(props.onPathMenu === undefined
         ? {}
         : { menu: { label: t("pathBar.menu"), onOpen: props.onPathMenu } })}
@@ -176,7 +179,7 @@ export function StatusLine({ tab, view, label, quickSearch, message, ...props }:
   const summary = selectionSummary(view.rows, tab.selection);
   return (
     <p
-      className="m-0 truncate border-t border-border px-2 py-[0.2rem] text-muted coarse:py-0.5 coarse:text-meta"
+      className="m-0 truncate border-t border-border bg-statusbar-bg px-2 py-[0.2rem] text-muted-fg coarse:py-0.5 coarse:text-meta"
       role="status"
       aria-label={label}
     >

@@ -45,7 +45,7 @@ export function PullIndicator({ phase, offset, rotation, name, label }: PullIndi
           moving ? "transition-[opacity,scale,color]" : "transition-[translate,opacity,scale]",
           "duration-200 motion-reduce:transition-none",
           phase === "idle" && "opacity-0",
-          phase === "pulling" && "text-muted opacity-60",
+          phase === "pulling" && "text-muted-fg opacity-60",
           phase === "armed" && "scale-110 text-accent opacity-100",
           phase === "refreshing" && "text-accent opacity-100",
         )}

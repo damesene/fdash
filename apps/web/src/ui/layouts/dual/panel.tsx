@@ -106,6 +106,7 @@ export function Panel(props: PanelProps) {
         tab={tab}
         roots={props.roots}
         label={t("panel.path", { panel: panelName })}
+        active={props.active}
         editToken={props.editToken}
         onNavigate={props.onNavigate}
         onSubmitPath={props.onSubmitPath}

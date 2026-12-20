@@ -119,7 +119,7 @@ export function SingleWorkspace(props: SingleWorkspaceProps) {
       return (
         <div
           data-testid="new-tab-page"
-          className={cn(PAGE, "place-content-center text-center text-lg text-muted")}
+          className={cn(PAGE, "place-content-center text-center text-lg text-muted-fg")}
         >
           <span aria-hidden="true">+</span> {t("panel.newTab")}
         </div>

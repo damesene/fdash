@@ -16,7 +16,7 @@ export interface FunctionKeyBarProps {
 /** The clickable function-key bar at the bottom of the desktop layout (brief 11.4). */
 export function FunctionKeyBar({ label, keys, onRun }: FunctionKeyBarProps) {
   return (
-    <Toolbar label={label} className="gap-0 overflow-x-auto border-t border-border">
+    <Toolbar label={label} className="gap-0 overflow-x-auto border-t border-border bg-statusbar-bg">
       {keys.map((key) => (
         <ToolbarButton
           key={key.commandId}

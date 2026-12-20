@@ -119,9 +119,9 @@ export function FileRow({
 
 function detailsState(selected: boolean, cursor: FileRowProps["cursor"]): string {
   return cn(
-    selected && "font-semibold text-selected",
-    cursor === "subtle" && "bg-cursor",
-    cursor === "strong" && "bg-cursor-active text-cursor-active-fg",
+    selected && "font-semibold text-selected-fg",
+    cursor === "subtle" && "bg-hover-bg",
+    cursor === "strong" && "bg-accent text-accent-fg",
   );
 }
 
@@ -129,7 +129,7 @@ function twoLineState(selected: boolean, cursor: FileRowProps["cursor"]): string
   return cn(
     selected && "bg-selected-bg",
     // The keyboard cursor is shown with a fine pointer only: on touch there is no keyboard to steer it.
-    cursor !== "none" && "fine:ring-1 fine:ring-cursor-active/60 fine:ring-inset",
+    cursor !== "none" && "fine:ring-1 fine:ring-cursor-outline/60 fine:ring-inset",
     cursor === "strong" && "fine:ring-2",
   );
 }
@@ -138,7 +138,7 @@ function DetailsContent({ row }: { readonly row: FileListRow }) {
   return (
     <>
       <span className={CELL}>
-        <span className="inline-block w-[1.2rem] text-muted" aria-hidden="true">
+        <span className="inline-block w-[1.2rem] text-muted-fg" aria-hidden="true">
           {KIND_MARK[row.kind]}
         </span>
         {row.name}
@@ -165,10 +165,10 @@ function TwoLineContent({
       </IconTarget>
       <span className="grid min-w-0 flex-1 leading-tight">
         <span className="truncate text-name">{row.name}</span>
-        {meta === "" ? null : <span className="truncate text-meta text-muted">{meta}</span>}
+        {meta === "" ? null : <span className="truncate text-meta text-muted-fg">{meta}</span>}
       </span>
       {row.count === undefined ? null : (
-        <span className="shrink-0 pl-2 text-meta text-muted">({row.count})</span>
+        <span className="shrink-0 pl-2 text-meta text-muted-fg">({row.count})</span>
       )}
     </>
   );

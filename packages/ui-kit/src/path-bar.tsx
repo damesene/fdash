@@ -28,10 +28,19 @@ export interface PathBarProps {
   readonly onDone: () => void;
   /** An overflow (⋮) button at the end that opens the path's menu, named `menu.label`. */
   readonly menu?: { readonly label: string; readonly onOpen: (anchor: HTMLElement) => void };
+  /**
+   * The bar belongs to the active one of several panels shown side by side: it is tinted with the
+   * accent (Total Commander style), which tells which panel the keyboard steers.
+   */
+  readonly active?: boolean;
 }
 
 const BAR =
   "flex min-w-0 items-center gap-1 border-b border-border px-2 py-[0.2rem] coarse:h-strip coarse:gap-(--fd-control-gap) coarse:py-0";
+
+function barClass(active: boolean | undefined): string {
+  return cn(BAR, active === true ? "bg-pathbar-active-bg" : "bg-pathbar-bg");
+}
 
 /**
  * Breadcrumbs of the folder a tab shows, plus an editable text field (brief 11.6). Enter opens the
@@ -63,7 +72,7 @@ export function PathBar(props: PathBarProps) {
   if (editing) {
     return (
       <form
-        className={BAR}
+        className={barClass(props.active)}
         onSubmit={(event) => {
           event.preventDefault();
           setEditing(false);
@@ -90,7 +99,7 @@ export function PathBar(props: PathBarProps) {
   }
   const last = props.crumbs.length - 1;
   return (
-    <div className={BAR}>
+    <div className={barClass(props.active)}>
       <nav aria-label={props.label} className="flex min-w-0 flex-1 self-stretch overflow-hidden">
         {/* The path starts at the left while it fits; when it is too long, its start is cut off and
             the deepest folders stay visible (crumbs keep their width, the list overflows at its start). */}
@@ -99,7 +108,7 @@ export function PathBar(props: PathBarProps) {
           {props.crumbs.map((crumb, index) => (
             <li key={crumb.key} className="flex max-w-full flex-none items-center">
               {index > 0 ? (
-                <span aria-hidden="true" className="px-[0.15rem] text-muted">
+                <span aria-hidden="true" className="px-[0.15rem] text-muted-fg">
                   ›
                 </span>
               ) : null}

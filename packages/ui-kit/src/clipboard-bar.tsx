@@ -27,7 +27,7 @@ export function ClipboardBar(props: ClipboardBarProps) {
   return (
     <section
       aria-label={props.label}
-      className="flex flex-wrap gap-2 border-b border-border bg-accent-subtle px-3 py-1 coarse:py-[0.3rem]"
+      className="flex flex-wrap gap-2 border-b border-border bg-clipboard-bg px-3 py-1 coarse:py-[0.3rem]"
     >
       {props.drafts.map((draft) => (
         <fieldset

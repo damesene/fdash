@@ -45,7 +45,7 @@ export function FileTypeIcon({
       strokeWidth={1.5}
       className={cn(
         "size-row-icon shrink-0",
-        type === "folder" || type === "root" ? "fill-accent-subtle text-accent" : "text-muted",
+        type === "folder" || type === "root" ? "fill-folder-icon-fill text-accent" : "text-muted-fg",
         className,
       )}
     />

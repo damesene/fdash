@@ -16,29 +16,42 @@
 @custom-variant fine (&:where([data-input="fine"], [data-input="fine"] *));
 
 /*
- * Tailwind's tokens map to the `--fd-*` variables, so utilities such as `bg-surface`, `text-muted`,
- * `h-control` or `rounded-md` follow the theme and the density at run time. The default palette
- * is removed: components use these tokens only.
+ * Tailwind's colours are the semantic `--fd-*` colour tokens, each utility named like its token
+ * without the prefix (`bg-header-bg`, `text-muted-fg`, `outline-cursor-outline`). Sizes map to the
+ * density tokens (`h-control`, `rounded-md`). The default palette is removed and the primitive
+ * palette (`--fd-palette-*`) is not mapped: components use semantic tokens only
+ * (`tooling/architecture/src/theme-tokens.test.ts`).
  */
 @theme inline {
   --color-*: initial;
-  --color-surface: var(--fd-surface);
   --color-fg: var(--fd-fg);
-  --color-muted: var(--fd-muted);
+  --color-muted-fg: var(--fd-muted-fg);
   --color-border: var(--fd-border);
+  --color-surface: var(--fd-surface);
+  --color-hover-bg: var(--fd-hover-bg);
   --color-accent: var(--fd-accent);
   --color-accent-fg: var(--fd-accent-fg);
-  --color-accent-subtle: var(--fd-accent-subtle);
-  --color-info: var(--fd-info);
-  --color-hover: var(--fd-hover);
-  --color-cursor: var(--fd-cursor);
-  --color-cursor-active: var(--fd-cursor-active);
-  --color-cursor-active-fg: var(--fd-cursor-active-fg);
-  --color-selected: var(--fd-selected);
-  --color-selected-bg: var(--fd-selected-bg);
   --color-danger: var(--fd-danger);
   --color-danger-fg: var(--fd-danger-fg);
   --color-backdrop: var(--fd-backdrop);
+  --color-notice-bg: var(--fd-notice-bg);
+  --color-clipboard-bg: var(--fd-clipboard-bg);
+  --color-folder-icon-fill: var(--fd-folder-icon-fill);
+  --color-header-bg: var(--fd-header-bg);
+  --color-tabs-bg: var(--fd-tabs-bg);
+  --color-tab-active-bg: var(--fd-tab-active-bg);
+  --color-pathbar-bg: var(--fd-pathbar-bg);
+  --color-pathbar-active-bg: var(--fd-pathbar-active-bg);
+  --color-columns-bg: var(--fd-columns-bg);
+  --color-columns-hover-bg: var(--fd-columns-hover-bg);
+  --color-columns-sort-fg: var(--fd-columns-sort-fg);
+  --color-list-bg: var(--fd-list-bg);
+  --color-statusbar-bg: var(--fd-statusbar-bg);
+  --color-selected-fg: var(--fd-selected-fg);
+  --color-selected-bg: var(--fd-selected-bg);
+  --color-cursor-outline: var(--fd-cursor-outline);
+  --color-cursor-inactive-outline: var(--fd-cursor-inactive-outline);
+  --color-drop-outline: var(--fd-drop-outline);
   --color-transparent: transparent;
 
   --font-sans: var(--fd-font-sans);
@@ -64,25 +77,89 @@
 
 @layer base {
   :root {
-    /* Colours: system colours, so the light and dark schemes come from `color-scheme`. */
+    /*
+     * Colours, tier 1: the primitive palette. Only this file uses it; the scale numbers name
+     * lightness steps, never a role. Values are plain hex so the contrast test can compute them.
+     */
     color-scheme: light dark;
-    --fd-surface: Canvas;
-    --fd-fg: CanvasText;
-    --fd-muted: color-mix(in srgb, CanvasText 60%, transparent);
-    --fd-border: color-mix(in srgb, CanvasText 18%, transparent);
-    --fd-accent: Highlight;
-    --fd-accent-fg: HighlightText;
-    --fd-accent-subtle: color-mix(in srgb, Highlight 8%, Canvas);
-    --fd-info: color-mix(in srgb, Highlight 15%, Canvas);
-    --fd-hover: color-mix(in srgb, CanvasText 8%, transparent);
-    --fd-cursor: color-mix(in srgb, Highlight 30%, transparent);
-    --fd-cursor-active: Highlight;
-    --fd-cursor-active-fg: HighlightText;
-    --fd-selected: light-dark(#c62828, #ef5350);
-    --fd-selected-bg: color-mix(in srgb, Highlight 24%, Canvas);
-    --fd-danger: light-dark(#b3261e, #f2b8b5);
-    --fd-danger-fg: light-dark(#ffffff, #601410);
-    --fd-backdrop: color-mix(in srgb, CanvasText 30%, transparent);
+    --fd-palette-white: #ffffff;
+    --fd-palette-black: #000000;
+    --fd-palette-gray-50: #f4f6f8;
+    --fd-palette-gray-100: #ebeef2;
+    --fd-palette-gray-150: #e1e5ea;
+    --fd-palette-gray-200: #d9dee5;
+    --fd-palette-gray-300: #c3cad3;
+    --fd-palette-gray-400: #9ba4b0;
+    --fd-palette-gray-600: #535b67;
+    --fd-palette-gray-700: #3a414c;
+    --fd-palette-gray-750: #2c323b;
+    --fd-palette-gray-800: #262b33;
+    --fd-palette-gray-850: #20252c;
+    --fd-palette-gray-900: #1c2128;
+    --fd-palette-gray-925: #181b20;
+    --fd-palette-gray-950: #121418;
+    --fd-palette-blue-50: #e8f0fc;
+    --fd-palette-blue-100: #dbe7fb;
+    --fd-palette-blue-200: #c9dcf8;
+    --fd-palette-blue-400: #6aa8ff;
+    --fd-palette-blue-700: #1a52c4;
+    --fd-palette-blue-800: #24395a;
+    --fd-palette-blue-900: #1d2c44;
+    --fd-palette-blue-950: #1a2638;
+    --fd-palette-red-200: #f2b8b5;
+    --fd-palette-red-400: #ff7b72;
+    --fd-palette-red-700: #c4221a;
+    --fd-palette-red-800: #b3261e;
+    --fd-palette-red-950: #601410;
+
+    /*
+     * Colours, tier 2: semantic tokens by role, the only colours components use. `light-dark()`
+     * picks the light or the dark value from `color-scheme`. Text tokens meet WCAG AA (4.5:1) on
+     * every surface they are drawn on, outlines 3:1 on the list (`theme-contrast.test.ts`).
+     */
+    --fd-fg: light-dark(var(--fd-palette-gray-900), var(--fd-palette-gray-150));
+    --fd-muted-fg: light-dark(var(--fd-palette-gray-600), var(--fd-palette-gray-400));
+    --fd-border: light-dark(var(--fd-palette-gray-300), var(--fd-palette-gray-700));
+    --fd-accent: light-dark(var(--fd-palette-blue-700), var(--fd-palette-blue-400));
+    --fd-accent-fg: light-dark(var(--fd-palette-white), var(--fd-palette-gray-950));
+    --fd-danger: light-dark(var(--fd-palette-red-800), var(--fd-palette-red-200));
+    --fd-danger-fg: light-dark(var(--fd-palette-white), var(--fd-palette-red-950));
+    --fd-backdrop: color-mix(in srgb, var(--fd-palette-black) 35%, transparent);
+    /* Controls, dialogs, menus and sheets. */
+    --fd-surface: light-dark(var(--fd-palette-white), var(--fd-palette-gray-900));
+    /* Hovered buttons and menu items: a veil over whatever surface they sit on. */
+    --fd-hover-bg: color-mix(in srgb, var(--fd-fg) 9%, transparent);
+    --fd-notice-bg: light-dark(var(--fd-palette-blue-100), var(--fd-palette-blue-900));
+    --fd-clipboard-bg: light-dark(var(--fd-palette-blue-50), var(--fd-palette-blue-950));
+    --fd-folder-icon-fill: light-dark(var(--fd-palette-blue-100), var(--fd-palette-blue-900));
+
+    /*
+     * Areas of the screen, top to bottom, each a step apart (Total Commander style): the app
+     * header, the tab strip (the active tab has the list's colour and joins its panel), the path
+     * row (accent-tinted in the active panel), the column header, the list, and the status line
+     * and function-key bar at the header's level.
+     */
+    --fd-header-bg: light-dark(var(--fd-palette-gray-150), var(--fd-palette-gray-800));
+    --fd-tabs-bg: light-dark(var(--fd-palette-gray-200), var(--fd-palette-gray-925));
+    --fd-tab-active-bg: var(--fd-list-bg);
+    --fd-pathbar-bg: light-dark(var(--fd-palette-gray-100), var(--fd-palette-gray-850));
+    --fd-pathbar-active-bg: light-dark(var(--fd-palette-blue-100), var(--fd-palette-blue-900));
+    --fd-columns-bg: light-dark(var(--fd-palette-gray-50), var(--fd-palette-gray-900));
+    --fd-columns-hover-bg: light-dark(var(--fd-palette-gray-150), var(--fd-palette-gray-750));
+    --fd-columns-sort-fg: var(--fd-accent);
+    --fd-list-bg: light-dark(var(--fd-palette-white), var(--fd-palette-gray-950));
+    --fd-statusbar-bg: var(--fd-header-bg);
+
+    /*
+     * Row states. Selected rows: the selection colour on the text (desktop rows) or a background
+     * (two-line phone rows). The cursor is an outline only, so a selected row keeps its colour
+     * under it: accent in the active panel, a dashed muted line in the other one.
+     */
+    --fd-selected-fg: light-dark(var(--fd-palette-red-700), var(--fd-palette-red-400));
+    --fd-selected-bg: light-dark(var(--fd-palette-blue-200), var(--fd-palette-blue-800));
+    --fd-cursor-outline: var(--fd-accent);
+    --fd-cursor-inactive-outline: var(--fd-muted-fg);
+    --fd-drop-outline: var(--fd-accent);
 
     /* Type, spacing and shape. */
     --fd-font-sans: system-ui, sans-serif;
@@ -171,7 +248,7 @@
   html {
     font-family: var(--fd-font-sans);
     font-size: var(--fd-font-size);
-    background: var(--fd-surface);
+    background: var(--fd-list-bg);
     color: var(--fd-fg);
   }
 }

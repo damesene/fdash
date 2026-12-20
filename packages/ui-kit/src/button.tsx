@@ -16,10 +16,10 @@ export const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: "border-border bg-surface text-fg hover:bg-hover",
+        default: "border-border bg-surface text-fg hover:bg-hover-bg",
         primary: "border-accent bg-accent text-accent-fg hover:opacity-90",
         danger: "border-danger bg-danger text-danger-fg hover:opacity-90",
-        ghost: "border-transparent bg-transparent text-fg hover:bg-hover",
+        ghost: "border-transparent bg-transparent text-fg hover:bg-hover-bg",
       },
       size: {
         md: "h-control min-w-control",

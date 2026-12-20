@@ -140,10 +140,10 @@ export function FileList(props: FileListProps) {
         aria-activedescendant={cursorRow === undefined ? undefined : rowId(cursorIndex)}
         tabIndex={0}
         className={cn(
-          "min-h-0 touch-pan-y overflow-x-hidden overflow-y-auto overscroll-y-contain outline-none",
+          "min-h-0 touch-pan-y overflow-x-hidden overflow-y-auto overscroll-y-contain bg-list-bg outline-none",
           props.active &&
             props.markActive === true &&
-            "focus-visible:ring-2 focus-visible:ring-cursor-active focus-visible:ring-inset",
+            "focus-visible:ring-2 focus-visible:ring-cursor-outline focus-visible:ring-inset",
         )}
         style={{ "--row-height": `${rowHeight}px`, "--list-height": `${rows.length * rowHeight}px` }}
         onFocus={() => {
@@ -184,7 +184,7 @@ export function FileList(props: FileListProps) {
 /** The sortable column header of the details list. */
 function ListHeader(props: FileListProps) {
   return (
-    <div className={cn(DETAILS_COLUMNS, "border-b border-border")}>
+    <div className={cn(DETAILS_COLUMNS, "border-b border-border bg-columns-bg")}>
       {(Object.keys(props.columns) as FileListColumn[]).map((column) => (
         <Button
           key={column}
@@ -192,7 +192,10 @@ function ListHeader(props: FileListProps) {
           tabIndex={-1}
           aria-pressed={props.sort.key === column}
           onClick={() => props.onSortClick(column)}
-          className="h-auto min-h-0 min-w-0 justify-start rounded-none border-0 px-2 py-[0.2rem] text-muted"
+          className={cn(
+            "h-auto min-h-0 min-w-0 justify-start rounded-none border-0 px-2 py-[0.2rem] text-muted-fg hover:bg-columns-hover-bg",
+            props.sort.key === column && "text-columns-sort-fg",
+          )}
         >
           <span className="truncate">
             {props.columns[column]}

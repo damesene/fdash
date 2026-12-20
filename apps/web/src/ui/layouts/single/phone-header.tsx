@@ -8,7 +8,7 @@ import type { HeaderModel } from "../layout-props.ts";
  */
 export function PhoneHeader({ notice, connected, actions, run }: HeaderModel) {
   return (
-    <header className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-border px-2 py-1">
+    <header className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-border bg-header-bg px-2 py-1">
       <HeaderNotices notice={notice} connected={connected} className="order-1 flex-[1_1_8rem] basis-full" />
       <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-(--fd-control-gap)">
         {actions.map((action) => (

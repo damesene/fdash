@@ -9,7 +9,10 @@ export interface BannerProps {
 /** A message across the top with one action, e.g. "A new version is available. Reload". */
 export function Banner({ message, actionLabel, onAction }: BannerProps) {
   return (
-    <div role="status" className="flex flex-wrap items-center gap-4 bg-info px-3 py-[0.4rem] wrap-anywhere">
+    <div
+      role="status"
+      className="flex flex-wrap items-center gap-4 bg-notice-bg px-3 py-[0.4rem] wrap-anywhere"
+    >
       <span>{message}</span>
       <Button onClick={onAction}>{actionLabel}</Button>
     </div>

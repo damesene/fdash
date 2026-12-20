@@ -103,7 +103,7 @@ export function DropTargetList({
   const { t } = useTranslation();
   const tabs = allTabs(workspace);
   return (
-    <div className="absolute inset-0 z-20 overflow-auto bg-bg p-3">
+    <div className="absolute inset-0 z-20 overflow-auto bg-surface p-3">
       <p className="mt-0">{t("single.dropOnTab")}</p>
       <ul className="m-0 grid list-none gap-1 p-0" aria-label={t("single.dropTargets")}>
         {tabs.map((tab) => (

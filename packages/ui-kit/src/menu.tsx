@@ -129,7 +129,7 @@ function MenuList({ title, items, onSelect }: MenuListProps) {
               className={cn(
                 "flex min-h-control w-full cursor-default items-center rounded-sm border-0 bg-transparent px-2",
                 "text-left font-[inherit] text-[length:inherit] text-fg wrap-anywhere outline-none",
-                "hover:bg-hover focus-visible:bg-hover focus-visible:ring-2 focus-visible:ring-accent",
+                "hover:bg-hover-bg focus-visible:bg-hover-bg focus-visible:ring-2 focus-visible:ring-accent",
                 "disabled:opacity-50",
                 HIT_AREA,
               )}

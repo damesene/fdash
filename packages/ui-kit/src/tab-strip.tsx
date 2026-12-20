@@ -45,7 +45,7 @@ export function TabStrip(props: TabStripProps) {
   return (
     <div
       className={cn(
-        "flex min-w-0 items-center overflow-x-auto overflow-y-hidden border-b border-border [scrollbar-width:none]",
+        "flex min-w-0 items-center overflow-x-auto overflow-y-hidden border-b border-border bg-tabs-bg [scrollbar-width:none]",
         "coarse:h-strip coarse:gap-(--fd-control-gap) coarse:px-1",
       )}
       onPointerDown={() => {
@@ -92,8 +92,8 @@ export function TabStrip(props: TabStripProps) {
                 "fine:h-auto coarse:max-w-44 coarse:border-r-0 coarse:px-2",
                 // The phone's underline is drawn, not a border, so the hit area stays centred.
                 selected &&
-                  "font-semibold fine:bg-hover coarse:text-accent coarse:before:absolute coarse:before:inset-x-0 coarse:before:bottom-0 coarse:before:h-0.5 coarse:before:bg-accent",
-                props.dropTabId === tab.id && "outline-2 outline-cursor-active outline-dashed",
+                  "font-semibold fine:bg-tab-active-bg coarse:text-accent coarse:before:absolute coarse:before:inset-x-0 coarse:before:bottom-0 coarse:before:h-0.5 coarse:before:bg-accent",
+                props.dropTabId === tab.id && "outline-2 outline-drop-outline outline-dashed",
               )}
             >
               <span className="block min-w-0 truncate">

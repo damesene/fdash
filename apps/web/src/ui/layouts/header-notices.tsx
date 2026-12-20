@@ -11,7 +11,7 @@ export interface HeaderNoticesProps {
 /** The app title and the header's notices: the latest notice and, while offline, reconnecting. */
 export function HeaderNotices({ notice, connected, className }: HeaderNoticesProps) {
   const { t } = useTranslation();
-  const text = cn("m-0 min-w-0 text-muted wrap-anywhere", className);
+  const text = cn("m-0 min-w-0 text-muted-fg wrap-anywhere", className);
   return (
     <>
       <h1 className="m-0 text-base font-semibold">{t("app.title")}</h1>

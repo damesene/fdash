@@ -92,7 +92,7 @@ export function FieldGroup({ label, children, boxed = false, className }: FieldG
         className,
       )}
     >
-      <legend className={cn(boxed ? "px-1" : "my-1 p-0 text-sm text-muted")}>{label}</legend>
+      <legend className={cn(boxed ? "px-1" : "my-1 p-0 text-sm text-muted-fg")}>{label}</legend>
       {children}
     </fieldset>
   );

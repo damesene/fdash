@@ -8,7 +8,7 @@ export function DetailList({ items }: DetailListProps) {
   return (
     <dl className="m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1">
       {items.map(([term, value]) => [
-        <dt key={`${term}-t`} className="text-muted">
+        <dt key={`${term}-t`} className="text-muted-fg">
           {term}
         </dt>,
         <dd key={`${term}-d`} className="m-0 wrap-anywhere">

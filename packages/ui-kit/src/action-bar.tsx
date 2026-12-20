@@ -49,7 +49,7 @@ export function ActionBar({ label, buttons, onSelect, selection }: ActionBarProp
     <Toolbar
       label={label}
       className={cn(
-        "h-bar shrink-0 overflow-x-auto overflow-y-hidden border-t border-border px-2 [scrollbar-width:none]",
+        "h-bar shrink-0 overflow-x-auto overflow-y-hidden border-t border-border bg-statusbar-bg px-2 [scrollbar-width:none]",
         selection === undefined && "justify-between",
       )}
     >
@@ -70,7 +70,7 @@ export function ActionBar({ label, buttons, onSelect, selection }: ActionBarProp
             >
               <span className="grid justify-items-start gap-0.5">
                 <span className="font-semibold">{selection.count}</span>
-                <span className="text-meta text-muted">{selection.size}</span>
+                <span className="text-meta text-muted-fg">{selection.size}</span>
               </span>
               <Icon name="expand" className="size-4!" />
             </Button>
