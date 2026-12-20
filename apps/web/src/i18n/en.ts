@@ -26,6 +26,7 @@ export const EN = {
     empty: "This folder is empty.",
     noRoots: "No roots are configured.",
     readOnly: "read-only",
+    parentRow: "Parent folder",
     quickSearch: "Quick search: {{query}}",
     notFound: "Nothing matches “{{query}}”",
     selection_one: "{{selected}} of {{total}} selected, {{size}}",

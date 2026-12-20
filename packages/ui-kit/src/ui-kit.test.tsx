@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { CornerLeftUp } from "lucide-react";
 import { afterEach, describe, expect, it } from "vitest";
 import { Banner } from "./banner.tsx";
 import { COARSE_METRICS, type Density, FINE_METRICS } from "./density.ts";
@@ -160,6 +161,27 @@ describe("FileList", () => {
     expect(cursor()).toBe("inactive");
     fireEvent.focus(list);
     expect(cursor()).toBe("inactive");
+  });
+
+  it("shows the parent row as `..` named Parent folder, with the up icon and no metadata", () => {
+    const parent = row("..", {
+      key: "t..",
+      kind: "parent",
+      icon: "parent",
+      size: "",
+      label: "Parent folder",
+      note: "Parent folder",
+    });
+    render(<CornerLeftUp data-testid="file-type-icon" />);
+    const upIcon = screen.getByTestId("file-type-icon").innerHTML;
+    cleanup();
+    fileList({ rows: [parent, row("a.mkv")] });
+    const option = screen.getByRole("option", { name: "Parent folder" });
+    expect(option.textContent).toBe("..");
+    expect(within(option).getByTestId("file-type-icon").innerHTML).toBe(upIcon);
+    cleanup();
+    fileList({ rows: [parent, row("a.mkv")], variant: "compact" });
+    expect(screen.getByRole("option", { name: "Parent folder" }).textContent).toBe("..Parent folder");
   });
 
   it("hands its scrolling element to the app", () => {

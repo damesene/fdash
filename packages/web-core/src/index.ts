@@ -169,11 +169,12 @@ export { type EntryIcon, entryIcon } from "./listing/file-type.ts";
 export { clickRow, type QuickSearchState, typeInQuickSearch } from "./listing/interaction.ts";
 export {
   type CursorMove,
+  cursorIndex,
   cursorRow,
   entryRows,
   extensionOf,
-  indexOfName,
   isFolder,
+  itemCount,
   moveCursor,
   nameCollator,
   nameKey,
@@ -184,6 +185,7 @@ export {
   selectionSummary,
   type ViewOptions,
   viewEntries,
+  withParentRow,
 } from "./listing/listing-view.ts";
 export {
   holdTick,

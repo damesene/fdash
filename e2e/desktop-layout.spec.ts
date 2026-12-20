@@ -75,7 +75,9 @@ test("a selected row keeps its selection colour under the cursor, and the cursor
   await app.left.expectCursor("Movies");
   await app.left.expectCursorDrawn("active");
   await app.left.expectSelectionColour("Movies", "Music");
-  await app.press("ArrowDown", "ArrowDown", "End", "Home", "ArrowDown");
+  await app.press("ArrowDown", "ArrowDown", "End");
+  await app.cursorToFirstEntry();
+  await app.press("ArrowDown");
   await app.left.expectCursor("Movies");
   await app.left.expectSelected(["Documents", "Movies"]);
   await app.left.expectSelectionColour("Movies", "Music");

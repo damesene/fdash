@@ -38,6 +38,15 @@ export function go(context: BrowseContext, location: TabLocation, cursor: EntryN
   navigateIn(context, context.workspace.activePanel, location, cursor);
 }
 
+/**
+ * Shows the parent of the active tab's folder, cursor on the folder it came from (Backspace, the
+ * parent row).
+ */
+export function goParent(context: BrowseContext): void {
+  const parent = parentOf(activeTab(context.workspace).location);
+  if (parent !== undefined) go(context, parent.location, parent.cursor);
+}
+
 /** The parent of a location and the name to put the cursor on. `undefined` in the roots overview. */
 export function parentOf(
   location: TabLocation,

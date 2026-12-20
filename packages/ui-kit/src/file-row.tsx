@@ -11,7 +11,7 @@ export interface FileListRow {
   readonly ext: string;
   readonly size: string;
   readonly modified: string;
-  readonly kind: "root" | "directory" | "file" | "symlink" | "other";
+  readonly kind: "root" | "parent" | "directory" | "file" | "symlink" | "other";
   /** The type icon of a two-line row. */
   readonly icon: FileIconType;
   /** Direct children of a folder, formatted; shown as "(N)" on a two-line row. Absent: unknown. */
@@ -20,6 +20,10 @@ export interface FileListRow {
   readonly hidden: boolean;
   /** Read out after the name, e.g. "read-only" for a root. */
   readonly description?: string;
+  /** The accessible name when it is not the visible name (the parent row: `..` is "Parent folder"). */
+  readonly label?: string;
+  /** A two-line row's second line when it shows no date or size (the parent row's "Parent folder"). */
+  readonly note?: string;
 }
 
 export type ClickPointer = "touch" | "mouse" | "pen";
@@ -94,7 +98,7 @@ export function FileRow({
       aria-selected={row.selected}
       aria-setsize={count}
       aria-posinset={index + 1}
-      aria-label={row.name}
+      aria-label={row.label ?? row.name}
       aria-description={row.description}
       data-cursor={cursor === "none" ? undefined : cursor}
       className={cn(
@@ -153,7 +157,7 @@ function TwoLineContent({
   readonly row: FileListRow;
   readonly onIconClick: (event: MouseEvent) => void;
 }) {
-  const meta = [row.modified, row.size].filter((part) => part !== "").join(" | ");
+  const meta = [row.modified, row.size].filter((part) => part !== "").join(" | ") || (row.note ?? "");
   return (
     <>
       <IconTarget onClick={onIconClick}>

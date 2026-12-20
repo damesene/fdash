@@ -268,6 +268,14 @@ export class FdashApp {
     for (const key of keys) await this.#page.keyboard.press(key);
   }
 
+  /**
+   * Puts the active list's cursor on its first entry with the keyboard: Home goes to the parent
+   * row, which is first in every folder, so one row down from there.
+   */
+  async cursorToFirstEntry(): Promise<void> {
+    await this.press("Home", "ArrowDown");
+  }
+
   async type(text: string): Promise<void> {
     await this.#page.keyboard.type(text);
   }

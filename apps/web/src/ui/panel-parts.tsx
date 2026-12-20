@@ -19,11 +19,12 @@ import {
   StatusMessage,
 } from "@fdash/ui-kit";
 import {
+  cursorIndex as cursorIndexOf,
   entryIcon,
   extensionOf,
-  indexOfName,
   isStarred,
   isWithin,
+  itemCount,
   nameKey,
   type Row,
   sameLocation,
@@ -84,7 +85,11 @@ export function TabList(props: TabListProps) {
   // Formatting every row is the costly part; it does not depend on the selection, which changes
   // with every Space or Insert. Marking selected rows afterwards is a cheap pass.
   const cells = useMemo(
-    () => view.rows.map((row): FileListRow => toFileListRow(row, formats, t("panel.readOnly"))),
+    () =>
+      view.rows.map(
+        (row): FileListRow =>
+          toFileListRow(row, formats, { readOnly: t("panel.readOnly"), parent: t("panel.parentRow") }),
+      ),
     [view.rows, formats, t],
   );
   const rows = useMemo(() => {
@@ -92,7 +97,7 @@ export function TabList(props: TabListProps) {
     const selected = new Set(tab.selection.map(nameKey));
     return cells.map((cell) => (selected.has(cell.key) ? { ...cell, selected: true } : cell));
   }, [cells, tab.selection]);
-  const cursorIndex = Math.max(0, indexOfName(view.rows, tab.cursor));
+  const cursorIndex = cursorIndexOf(view.rows, tab.cursor);
   const { viewportRef, onListElement } = props;
   const listRef = useCallback(
     (element: HTMLDivElement | null) => {
@@ -122,7 +127,7 @@ export function TabList(props: TabListProps) {
     <FileList
       label={tab.location === null ? t("panel.roots") : t("panel.files", { folder })}
       rows={rows}
-      cursorIndex={view.rows.length === 0 ? -1 : cursorIndex}
+      cursorIndex={cursorIndex}
       active={props.active}
       columns={{
         name: t("columns.name"),
@@ -229,6 +234,8 @@ export function StatusLine({ tab, view, label, quickSearch, message, ...props }:
   const { t } = useTranslation();
   const formats = useFormatters(props.formats);
   const summary = selectionSummary(view.rows, tab.selection);
+  // The parent row is not an item of the folder.
+  const items = itemCount(view.rows);
   return (
     <p
       className="m-0 truncate border-t border-border bg-statusbar-bg px-2 py-[0.2rem] text-muted-fg coarse:py-0.5 coarse:text-meta"
@@ -241,7 +248,7 @@ export function StatusLine({ tab, view, label, quickSearch, message, ...props }:
           ? t("panel.quickSearch", { query: quickSearch })
           : message !== null
             ? message
-            : view.rows.length === 0 && view.status === "ready"
+            : items === 0 && view.status === "ready"
               ? tab.location === null
                 ? t("panel.noRoots")
                 : t("panel.empty")
@@ -249,12 +256,12 @@ export function StatusLine({ tab, view, label, quickSearch, message, ...props }:
                 ? t("panel.selection", {
                     count: summary.count,
                     selected: formats.count(summary.count),
-                    total: formats.count(view.rows.length),
+                    total: formats.count(items),
                     size: formats.size(summary.bytes),
                   })
                 : t("panel.items", {
-                    count: view.rows.length,
-                    formatted: formats.count(view.rows.length),
+                    count: items,
+                    formatted: formats.count(items),
                   })}
     </p>
   );
@@ -270,7 +277,25 @@ export function tabIcon(location: TabLocation): { readonly icon?: "root" } {
   return location === null ? { icon: "root" } : {};
 }
 
-function toFileListRow(row: Row, formats: Formatters, readOnly: string): FileListRow {
+function toFileListRow(
+  row: Row,
+  formats: Formatters,
+  texts: { readonly readOnly: string; readonly parent: string },
+): FileListRow {
+  const { readOnly } = texts;
+  if (row.kind === "parent") {
+    // `..` with empty columns; read out and shown below the name on a phone as "Parent folder".
+    const parent = { name: row.displayName, ext: "", size: "", modified: "", kind: row.kind };
+    return {
+      ...parent,
+      key: nameKey(row.name),
+      icon: entryIcon(row),
+      selected: false,
+      hidden: false,
+      label: texts.parent,
+      note: texts.parent,
+    };
+  }
   return {
     key: nameKey(row.name),
     name: row.displayName,

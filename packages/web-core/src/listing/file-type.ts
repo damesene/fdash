@@ -5,7 +5,17 @@
 import { extensionOf, type Row } from "./listing-view.ts";
 
 export type EntryIcon =
-  "root" | "folder" | "symlink" | "file" | "audio" | "image" | "video" | "document" | "archive" | "other";
+  | "root"
+  | "parent"
+  | "folder"
+  | "symlink"
+  | "file"
+  | "audio"
+  | "image"
+  | "video"
+  | "document"
+  | "archive"
+  | "other";
 
 const BY_EXTENSION: ReadonlyMap<string, EntryIcon> = new Map(
   (
@@ -67,6 +77,8 @@ export function entryIcon(row: Row): EntryIcon {
   switch (row.kind) {
     case "root":
       return "root";
+    case "parent":
+      return "parent";
     case "directory":
       return "folder";
     case "symlink":

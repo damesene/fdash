@@ -67,7 +67,8 @@ test("every dialog fits the window", async ({ page }) => {
   for (const dialog of dialogs) {
     // The last width was the widest: the dual layout.
     await (await app.activeList()).focus();
-    await app.press("Home");
+    // Rename and Delete need an entry under the cursor (the parent row has no actions).
+    await app.cursorToFirstEntry();
     await dialog.open();
     const shown = app.dialog(dialog.name);
     await expect(shown).toBeVisible();

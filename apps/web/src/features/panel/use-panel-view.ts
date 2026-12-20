@@ -8,6 +8,7 @@ import {
   type TabState,
   viewEntries,
   type WorkspaceState,
+  withParentRow,
 } from "@fdash/web-core";
 import { useQuery } from "@tanstack/react-query";
 import { type RefObject, useMemo, useRef } from "react";
@@ -17,7 +18,10 @@ import { useCoreClient } from "../core-client-context.tsx";
 export interface PanelView {
   readonly status: "loading" | "error" | "ready";
   readonly error: CoreCallError | undefined;
-  /** Rows in view order (hidden filtered, sorted); empty while loading. */
+  /**
+   * Rows in view order: a folder's parent row first, then its entries (hidden filtered, sorted);
+   * empty while loading.
+   */
   readonly rows: readonly Row[];
   /** Entries in the folder, hidden ones included. */
   readonly total: number;
@@ -68,10 +72,11 @@ export function usePanelView(tab: TabState, collator: Intl.Collator): PanelView 
     () => (tab.location === null ? rootRows(roots.data ?? []) : entryRows(listing.data ?? [])),
     [tab.location, roots.data, listing.data],
   );
-  const rows = useMemo(
-    () => viewEntries(all, { sort: tab.sort, showHidden: tab.showHidden, collator }),
-    [all, tab.sort, tab.showHidden, collator],
-  );
+  const loaded = tab.location === null ? roots.data !== undefined : listing.data !== undefined;
+  const rows = useMemo(() => {
+    const entries = viewEntries(all, { sort: tab.sort, showHidden: tab.showHidden, collator });
+    return loaded ? withParentRow(entries, tab.location) : entries;
+  }, [all, tab.sort, tab.showHidden, collator, loaded, tab.location]);
   const error = source.error instanceof CoreCallError ? source.error : undefined;
   return {
     status: source.isPending ? "loading" : source.isError ? "error" : "ready",

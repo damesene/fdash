@@ -4,7 +4,7 @@
  */
 import type { VfsPathDto } from "@fdash/contracts";
 import type { ActionItem } from "../commands/file-commands.ts";
-import type { Row } from "../listing/listing-view.ts";
+import { isEntryRow, type Row } from "../listing/listing-view.ts";
 import { inSelectionMode } from "../listing/touch-interaction.ts";
 import {
   activeTab,
@@ -41,7 +41,8 @@ export interface DragPayload {
 function pressedRow(tab: TabState, rows: readonly Row[], index: number | null): Row | null {
   if (index === null || tab.location === null) return null;
   const row = rows[index];
-  return row === undefined || row.kind === "root" ? null : row;
+  // Roots and the parent row are not dragged.
+  return row === undefined || !isEntryRow(row) ? null : row;
 }
 
 const isSelected = (tab: TabState, name: EntryNameDto) =>

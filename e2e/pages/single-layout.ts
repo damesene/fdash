@@ -59,7 +59,7 @@ export class SingleLayout extends SinglePager {
    */
   async expectNoKeyboardFrames(): Promise<void> {
     await this.expectNoListFrame();
-    const rows = await this.rows.all();
+    const rows = await this.allRows.all();
     expect(rows.length).toBeGreaterThan(0);
     for (const row of rows) await expect(row).toHaveCSS("outline-style", "none");
   }
@@ -327,8 +327,9 @@ export class SingleLayout extends SinglePager {
     await this.checks.expectCompactRow(this.row(name), name);
   }
 
+  /** Every row is a touch target, the parent row too. */
   get rowTargets(): Locator {
-    return this.rows;
+    return this.allRows;
   }
 
   /** The type icons of the rows: each a target of its own (toggles the selection). */

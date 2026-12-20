@@ -9,7 +9,7 @@
 
 import type { Layout } from "../layout/layout-policy.ts";
 import { sameName, type TabState, type WorkspaceAction } from "../workspace/workspace-state.ts";
-import { type Row, rangeNames } from "./listing-view.ts";
+import { isParentRow, type Row, rangeNames } from "./listing-view.ts";
 
 /** Whether a tab is in selection mode. */
 export function inSelectionMode(tab: TabState): boolean {
@@ -52,12 +52,13 @@ export function tapRow(_tab: TabState, rows: readonly Row[], index: number): Tou
 
 /**
  * A tap on the type icon of row `index`: toggles that item's selection, always; with nothing
- * selected it starts selection mode. The roots overview has no selection: there it opens.
+ * selected it starts selection mode. The roots overview and the parent row have no selection:
+ * there it opens.
  */
 export function tapRowIcon(tab: TabState, rows: readonly Row[], index: number): TouchOutcome {
   const row = rows[index];
   if (row === undefined) return NOTHING;
-  if (tab.location === null) return tapRow(tab, rows, index);
+  if (tab.location === null || isParentRow(row)) return tapRow(tab, rows, index);
   return {
     intent: "select",
     actions: [
@@ -70,11 +71,12 @@ export function tapRowIcon(tab: TabState, rows: readonly Row[], index: number): 
 /**
  * A long-press on row `index`. Outside selection mode it enters selection mode with that row
  * selected; in selection mode, on an unselected row it adds the whole range from the last item
- * touched, and on a selected row it starts a drag. The roots overview has no selection.
+ * touched, and on a selected row it starts a drag. The roots overview and the parent row have no
+ * selection: nothing happens there.
  */
 export function longPressRow(tab: TabState, rows: readonly Row[], index: number): TouchOutcome {
   const row = rows[index];
-  if (row === undefined || tab.location === null) return NOTHING;
+  if (row === undefined || tab.location === null || isParentRow(row)) return NOTHING;
   const cursor: WorkspaceAction = { type: "setCursor", name: row.name };
   if (!inSelectionMode(tab)) {
     return { intent: "select", actions: [{ type: "select", names: [row.name], mode: "replace" }, cursor] };

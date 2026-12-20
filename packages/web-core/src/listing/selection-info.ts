@@ -7,7 +7,7 @@
 import type { VfsPathDto } from "@fdash/contracts";
 import type { TabState } from "../workspace/workspace-state.ts";
 import { type EntryIcon, entryIcon } from "./file-type.ts";
-import { cursorRow, nameKey, type Row } from "./listing-view.ts";
+import { cursorRow, isParentRow, nameKey, type Row } from "./listing-view.ts";
 
 export interface ItemInfo {
   readonly name: string;
@@ -57,10 +57,11 @@ export function selectionInfo(
   scope: "selection" | "cursor" = "selection",
 ): SelectionInfo {
   const selected = new Set(scope === "cursor" ? [] : tab.selection.map(nameKey));
-  const items =
+  const items = (
     selected.size === 0
       ? [cursorRow(rows, tab.cursor)].flatMap((row) => (row === undefined ? [] : [row]))
-      : rows.filter((row) => selected.has(nameKey(row.name)));
+      : rows.filter((row) => selected.has(nameKey(row.name)))
+  ).filter((row) => !isParentRow(row));
   const [first] = items;
   if (first === undefined) return { kind: "none" };
   if (items.length === 1) return { kind: "one", item: itemInfo(first) };

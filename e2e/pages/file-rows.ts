@@ -11,6 +11,12 @@ function computed(element: unknown, property: string): string {
 /** The computed background of an element without a fill. */
 const NO_FILL = "rgba(0, 0, 0, 0)";
 
+/** The accessible name of a folder's parent row (shown as `..`, first in every folder). */
+export const PARENT_ROW = "Parent folder";
+
+/** Any accessible name but the parent row's. */
+const NOT_PARENT = new RegExp(`^(?!${PARENT_ROW}$)`);
+
 /**
  * The rows of a file list and its selection, read the same way wherever the list is shown: a
  * panel of the dual layout or the shown tab of the single layout.
@@ -19,9 +25,29 @@ export abstract class FileRows {
   /** The file list (or the roots overview) the rows belong to. */
   abstract get list(): Locator;
 
-  /** Every row of the list as rendered (large lists render only the visible part). */
+  /**
+   * The entry rows of the list as rendered (large lists render only the visible part): every row
+   * but the parent row, so counts and "the first row" mean the folder's items.
+   */
   get rows(): Locator {
+    return this.list.getByRole("option", { name: NOT_PARENT });
+  }
+
+  /** Every row as rendered, the parent row included. */
+  get allRows(): Locator {
     return this.list.getByRole("option");
+  }
+
+  /** The first row of the list is the parent row. */
+  async expectParentRowFirst(): Promise<void> {
+    const [first] = await this.allRows.all();
+    if (first === undefined) throw new Error("The list has no rows");
+    await expect(first).toHaveAccessibleName(PARENT_ROW);
+  }
+
+  /** The parent row (`..`), first in every folder; the roots overview has none. */
+  get parentRow(): Locator {
+    return this.row(PARENT_ROW);
   }
 
   row(name: string): Locator {

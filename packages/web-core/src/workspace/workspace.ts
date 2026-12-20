@@ -3,6 +3,7 @@
  * selection and view options is a `WorkspaceAction` applied by the pure `workspaceReducer`.
  */
 
+import { isParentName } from "../listing/parent-row-name.ts";
 import { trailAfter } from "./trail.ts";
 import {
   createTab,
@@ -246,11 +247,16 @@ function reduce(state: WorkspaceState, action: WorkspaceAction): WorkspaceState 
   }
 }
 
+/**
+ * A selection after a `select` action. The parent row (`..`) is never marked, whichever way it was
+ * reached (a key, a click, a paint, Select all): this is the one place that keeps it out.
+ */
 function applySelection(
   current: readonly EntryNameDto[],
-  names: readonly EntryNameDto[],
+  requested: readonly EntryNameDto[],
   mode: SelectMode,
 ): readonly EntryNameDto[] {
+  const names = requested.filter((name) => !isParentName(name));
   const has = (list: readonly EntryNameDto[], name: EntryNameDto) =>
     list.some((other) => sameName(other, name));
   if (mode === "remove") return current.filter((name) => !has(names, name));
