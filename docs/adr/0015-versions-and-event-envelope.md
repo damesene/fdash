@@ -1,0 +1,50 @@
+# ADR-0015: API and build versions, WebSocket envelope with resume
+
+- **Status:** Accepted (owner decisions C3 and C4, 2026-12-19)
+- **Date:** 2026-12-19
+
+## Context
+
+After an upgrade, an open browser tab (or an installed PWA) keeps running old code against a new
+server. It must notice, and must never be stuck on a cached old version. WebSocket events were a
+flat union without sequence numbers, so a client that reconnected could not tell whether it missed
+events, and a payload could not evolve without breaking old clients.
+
+## Decision
+
+- **Versions** (`contracts/src/versioning.ts`): `API_VERSION` is the semver of the HTTP and WebSocket
+  contracts (now `1.0.0`). Every HTTP response carries `x-fdash-api-version` and `x-fdash-build`
+  (build from `FDASH_VERSION`, `dev` otherwise; set by an `onSend` hook in `apps/server`). The
+  WebSocket `welcome` message carries both too.
+- **Client reaction** (`web-core/src/sync/version-check.ts`, pure): a different API major version is
+  `reloadRequired` (reload at once); the same API but a different build is `reloadSuggested` (the UI
+  offers a reload); otherwise `current`. `CoreClient.onServerVersions` reports the versions seen;
+  `apps/web/src/infrastructure/version-watcher.ts` reloads at most once per server build and session
+  (sessionStorage key), so a stale cache cannot cause a reload loop.
+- **Service worker** (M4): serves the app shell network first and never blocks a new version.
+- **WebSocket envelope** (`contracts/src/ws.ts`): every server message is
+  `{ seq, type, version, payload }`. `seq` grows by one per event on this server instance; `version`
+  is the payload schema version (1 for all types now). The client's first message is
+  `hello { apiVersion, lastSeq? }`; the server answers `welcome { apiVersion, build, resumed }` and
+  then either replays the events after `lastSeq` from a short buffer or sends `resync`, after which
+  the client reloads its state over HTTP. v1 may always answer `resync`.
+- `web-core/src/sync/event-sequence.ts` tracks `seq` on the client and detects gaps (a gap means
+  resync).
+- Event payloads: `job.updated`, `job.progress`, `job.question`, `fs.changed`, `plugins.changed`,
+  `settings.changed { revision }`, `system.restart { state }`, `mounts.closed { roots, reason }`.
+
+## Alternatives considered
+
+- Version only in `/health`: the client would have to poll; headers cost nothing per response.
+- Reload on every build change: interrupts work for compatible updates; asking is enough.
+- No sequence numbers, always reload after reconnect: correct but wasteful; `seq` keeps that as the
+  fallback (`resync`) and allows a cheap resume later.
+- A flat union on `type` (decision C-4, replaced): no place for a payload version or sequence.
+
+## Consequences
+
+- Adding a field to a payload is compatible; changing one bumps that payload's `version` and the
+  server may send both versions during a transition.
+- A server restart resets `seq` and empties the replay buffer, so a reconnecting client always gets
+  `resync`; the restart overlay uses `startId` from the restart state (brief 11.11), not `seq`.
+- The replay buffer is optional; until it exists the server always sends `resync`.

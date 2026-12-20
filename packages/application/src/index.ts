@@ -1,0 +1,53 @@
+export type { CoreEvent, CoreEventType } from "./events.ts";
+export { IdempotencyCache, type IdempotencyCacheOptions } from "./idempotency/idempotency-cache.ts";
+export type { InstanceConfig } from "./instance-config.ts";
+export type { JobAnswer, JobQuestion } from "./jobs.ts";
+export { detectVfsProviders, signatureLength } from "./mounts/detect-vfs-providers.ts";
+export {
+  acquireMount,
+  EMPTY_MOUNT_TABLE,
+  ensureMount,
+  expiredMounts,
+  holderKey,
+  type MountEntry,
+  type MountHolder,
+  type MountTable,
+  releaseHolder,
+  removeMount,
+  setClientMounts,
+} from "./mounts/mount-table.ts";
+export { RootResolver, type RootResolverOptions } from "./mounts/root-resolver.ts";
+export type {
+  FileSignature,
+  PluginAction,
+  PluginColumnValue,
+  PluginCommandContext,
+  PluginDescriptor,
+  PluginError,
+  PluginOperationDeclaration,
+  PluginPendingChange,
+  PluginState,
+  VfsProviderDeclaration,
+} from "./plugins.ts";
+export type * from "./ports/index.ts";
+export {
+  cancelRestart,
+  holdsNewJobs,
+  IDLE_RESTART,
+  onRunningJobsChanged,
+  type RestartMode,
+  type RestartState,
+  requestRestart,
+} from "./restart.ts";
+export {
+  DEFAULT_USER_SETTINGS,
+  type Revisioned,
+  type SortDirection,
+  type SortKey,
+  type TabSet,
+  type UserSettings,
+  type UserSettingsPatch,
+  type ViewMode,
+} from "./settings.ts";
+export { ListRoots } from "./use-cases/list-roots.ts";
+export { createUseCases, type UseCaseDeps, type UseCases } from "./use-cases/use-cases.ts";

@@ -1,0 +1,193 @@
+# AGENTS.md
+
+Rules for every coding agent (and human) working in this repository. They are copied from the hard
+constraints of the implementation brief (`docs/brief.md`, sections 2, 4 and 15) plus decisions taken
+since (`docs/decisions-log.md`, `docs/adr/`). The brief is the source of truth; if this file and the
+brief disagree, the brief wins and this file must be fixed.
+
+## Workflow
+
+1. Before starting work, read `docs/progress/STATUS.md`, the current milestone plan in
+   `docs/progress/`, and the sections of `docs/brief.md` relevant to the task. Read
+   `docs/architecture.md` before changing structure.
+2. Work milestone by milestone (brief section 16). Reviews follow `docs/progress/review-checklist.md`. A milestone starts only when the previous one meets
+   its acceptance criteria, its review is clean and it is tagged `<milestone>-done`.
+3. Never silently deviate from a hard constraint. If you believe one is wrong, write a proposed ADR in
+   `docs/adr/` (status `Proposed`) explaining the problem and the alternative, then keep following the
+   brief until the owner decides.
+4. Decisions not covered by the brief:
+   - small and easy to reverse: decide and add one line to `docs/decisions-log.md` (date, decision,
+     reason);
+   - significant but reversible: pick the conservative option behind an interface, write an ADR with
+     status `Proposed`, and add it to the "To confirm afterwards" table in `docs/progress/STATUS.md`;
+   - irreversible or contrary to the brief: do not decide; add it to `docs/progress/open-questions.md`
+     with options, recommendation, confidence, default and cost of change.
+5. If a port, contract or domain type turns out to be wrong, change it properly (code, docs, ADR) and
+   list the change under "To confirm afterwards". Never work around it outside the ports.
+6. Update `docs/architecture.md` in the same change that alters the architecture.
+7. `pnpm check` must pass before every commit. Commits follow Conventional Commits.
+8. Never disable, skip or weaken tests, lint rules or architecture checks to make them pass. Fix flaky
+   tests; never delete them.
+9. Everything in the repository is written in English. Never use an em dash. (The owner prefers to be
+   addressed in Czech in conversation.)
+10. Work on branch `dev`. Never merge into `main`, never force-push.
+
+## Where things go
+
+| Path                    | Content                                                                                        |
+| ----------------------- | ---------------------------------------------------------------------------------------------- |
+| `docs/brief.md`         | Approved implementation brief. Change only with the owner's approval.                          |
+| `docs/architecture.md`  | Living overview of the system as built.                                                        |
+| `docs/adr/`             | Architecture decision records, `NNNN-kebab-title.md`, from `docs/adr/template.md`.             |
+| `docs/decisions-log.md` | Small decisions, one line each.                                                                |
+| `docs/testing.md`       | UI test rules, page objects and the `data-testid` registry.                                    |
+| `docs/progress/`        | `STATUS.md`, `open-questions.md`, milestone plans (`m1-plan.md`) and reviews (`m1-review.md`). |
+
+## Architectural principles
+
+1. **Dependency rule.** Dependencies point inwards: apps → adapters → application → domain. Domain and
+   application contain no framework, no I/O, no Node built-ins, no DOM, no React, no zod.
+2. **Ports and adapters.** Every interaction with the outside world (filesystem, database, processes,
+   network, clock, randomness, browser APIs) goes through a port defined in an inner layer and
+   implemented in an outer layer. Repository ports are asynchronous so any store can be swapped.
+3. **Every long or risky operation is a job in its own OS process.** The server process never does bulk
+   file I/O. A crash, hang or memory blow-up in one job must not affect the server, the UI or other
+   jobs, and every job must be killable.
+4. **Plan, then execute.** Every filesystem mutation is first a `Plan` (a list of `Operation`s),
+   validated by the core, optionally previewed, and only then executed by the core job runtime.
+   Plugins produce plans; they never mutate files themselves.
+5. **One writer to persistent state.** Only the server process opens SQLite and writes the JSON state
+   files. Workers and plugin hosts report through IPC.
+6. **Contracts are shared and validated.** Every wire format (HTTP, WebSocket, worker IPC, plugin RPC,
+   plugin manifest, `fdash.yaml`) is a zod schema in `@fdash/contracts`, validated on both sides.
+   Storage formats (JSON state files, SQLite rows) belong to `adapters-node`.
+7. **Commands, not handlers in components.** User actions are commands with ids, resolved and executed
+   by frontend application logic, never implemented inside React components.
+8. **Layout is presentation, state is model.** Panels, tabs, selection and cursor live in a pure model.
+9. **Plugins depend only on the SDK.** The SDK is the only public extension API, versioned with semver.
+10. **Fail loudly at boundaries.** Invalid external input is rejected with a typed error at the
+    boundary. Inside the core, expected failures are values (`Result`), not exceptions.
+11. **Testable by construction.** Every use case is testable with in-memory adapters, without
+    processes, network or disk.
+12. **Identity everywhere, authentication nowhere (v1).** Every request resolves to a `UserIdentity`
+    through `IdentityProvider` (v1: always `owner`). User-owned records carry `ownerId` and use cases
+    filter by it. fdash has no login; it runs behind a protecting reverse proxy.
+13. **Job coordination is application logic.** `JobCoordinator` (application) owns queueing, lanes,
+    limits, state transitions and persistence; the `WorkerPool` adapter only spawns, messages and kills
+    worker processes (ADR-0007).
+14. **Deployment-agnostic.** No Docker or Linux assumptions outside adapters and Docker files; the web
+    UI talks to the core only through the `CoreClient` port (brief section 14).
+15. **Process links only through `MessageTransport`** (ADR-0014). JSON messages carry plain JSON;
+    binary data over about 1 MiB (file content) never goes into a message but through a binary
+    stream. Plugin code in a job runs in a plugin sandbox process, never in the worker (ADR-0013).
+16. **Structured paths** (ADR-0004). `VfsPath { rootId, mount?, segments[] }` on the wire and in
+    storage; the escaped text form only for display and URLs. Never join names into path strings,
+    never normalise names, keep names with invalid UTF-8 reversible.
+17. **Access checks in every use case** (ADR-0016). Each use case calls `AccessPolicy` and is listed
+    in `createUseCases` with a deny-all probe.
+18. **Evolvable formats.** Stored JSON carries `schemaVersion` with migrations (ADR-0018); user data
+    carries revisions (ADR-0019); every contract schema converts losslessly to JSON Schema; API and
+    WebSocket payloads are versioned (ADR-0015); plugin features are capabilities (ADR-0020);
+    mutating requests are idempotent (ADR-0017).
+
+## Repository layout
+
+```
+apps/
+  server/          Composition root: config, core bootstrap, HTTP/WS transport, static web assets
+  worker/          Entry point of a job worker process
+  plugin-host/     Entry point of a plugin host process
+  web/             React SPA (UI layer and browser adapters), PWA
+packages/
+  domain/          Entities, value objects, domain services, domain errors. Pure TypeScript.
+  application/     Use cases, port interfaces, JobCoordinator. Pure TypeScript.
+  contracts/       zod schemas for every wire format
+  adapters-node/   Node.js implementations of application ports
+  job-runtime/     Code executed inside worker processes
+  plugin-sdk/      Public semver API for plugin authors (entry points `server` and `web`)
+  web-core/        Frontend model and logic without React
+  ui-kit/          Presentational React components (props in, events out)
+plugins/           Built-in plugins, same format and SDK as external plugins
+templates/plugin/  Template for new plugins
+tooling/           Shared tsconfig, ESLint and dependency-cruiser configs, architecture tests
+docs/              See "Where things go"
+```
+
+## Allowed imports
+
+| Package            | May import (workspace)                                 | Must not import                                                                            |
+| ------------------ | ------------------------------------------------------ | ------------------------------------------------------------------------------------------ |
+| `domain`           | nothing                                                | any workspace package, `node:*`, DOM, React, zod, any I/O library                          |
+| `application`      | `domain`                                               | everything else, `node:*`, DOM, React, zod                                                 |
+| `contracts`        | nothing (third party: zod)                             | any workspace package                                                                      |
+| `adapters-node`    | `domain`, `application`, `contracts`                   | `web-core`, `ui-kit`, any app, `plugin-sdk`                                                |
+| `job-runtime`      | `domain`, `application`, `contracts`, `adapters-node`  | web packages, apps                                                                         |
+| `plugin-sdk`       | `contracts`                                            | `domain`, `application`, `adapters-node`, `job-runtime`, web packages, apps                |
+| `web-core`         | `contracts`                                            | React, DOM globals (use ports), Node packages, `ui-kit`, apps                              |
+| `ui-kit`           | nothing internal (third party: React, Radix, Tailwind) | any workspace package                                                                      |
+| `apps/server`      | `domain`, `application`, `contracts`, `adapters-node`  | `job-runtime`, web packages                                                                |
+| `apps/worker`      | `domain`, `contracts`, `adapters-node`, `job-runtime`  | web packages, `apps/*`                                                                     |
+| `apps/plugin-host` | `contracts`, `adapters-node`                           | `domain`, `application`, `job-runtime`, `plugin-sdk`, web packages                         |
+| `apps/web`         | `web-core`, `ui-kit`, `contracts`                      | Node packages, `domain`, `application`, `plugin-sdk` (plugin UI runs in sandboxed iframes) |
+| `plugins/*`        | `plugin-sdk` only                                      | everything else                                                                            |
+
+Additional rules:
+
+- No deep imports across packages. Each package exposes its public API through `src/index.ts`
+  (`plugin-sdk` through `server` and `web`; `application` also through `testing` for in-memory fakes).
+- `contracts` knows nothing about the domain. DTO to domain mapping lives in the code that crosses the
+  boundary (HTTP transport in `apps/server`, IPC client in `job-runtime`, adapters in `adapters-node`).
+- Runtime interfaces that plugins program against are types in `contracts`; `plugin-sdk` re-exports
+  them; `apps/plugin-host` and `job-runtime` implement them without importing `plugin-sdk`.
+- Inside `apps/web`, only files under `src/infrastructure/` may use `fetch`, `WebSocket`,
+  `localStorage` or other browser I/O APIs.
+- Plugin server code must not import I/O built-ins (`node:fs`, `node:child_process`, `node:net`,
+  `node:http(s)`, `node:worker_threads`), must not read env vars, OS paths or `process.cwd()`, and
+  must not use native addons.
+- Enforced by dependency-cruiser (`dependency-cruiser.config.mjs`) and Biome `noRestrictedImports` /
+  `noRestrictedGlobals`; `tooling/architecture` holds tests proving each rule fails on a violation.
+
+## Commands
+
+- `pnpm check`: `tsc -b`, Biome (format and lint), ESLint (type-aware rules), dependency-cruiser,
+  Knip, Vitest. Must pass before every commit; keep it under 2 minutes.
+- `pnpm test:e2e`: Playwright in Chromium (desktop and one Android profile).
+- `pnpm dev`: server, worker build watch and web dev server together.
+- `pnpm format`: apply Biome formatting.
+
+## Coding conventions
+
+- TypeScript `strict` plus `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`,
+  `erasableSyntaxOnly` and `verbatimModuleSyntax`. No `any`. No non-null assertions outside tests.
+- Relative imports use the `.ts` extension (rewritten on emit).
+- Named exports only. One concept per file. A file over about 300 lines is a signal to split.
+- Expected failures are `Result` values; exceptions only for bugs.
+- zod only at boundaries: transport, IPC, plugin RPC, configuration, reading stored JSON.
+- Port interfaces live in `packages/application/src/ports/`. Implementations are named after their
+  technology (`LocalVfsProvider`, `SqliteJobRepository`, `ForkProcessLauncher`).
+- Time and ids are always injected (`Clock`, `IdGenerator`) so tests are deterministic.
+- Structured logging with `jobId` and `pluginId` fields. Never log file contents or secrets.
+- Every `eslint-disable`, `biome-ignore` or `@ts-expect-error` carries a reason; `@ts-ignore` is banned.
+- Contract schemas avoid refinements, transforms and regex flags that do not convert to JSON Schema
+  (`json-schema.test.ts` fails otherwise).
+- A change to a stored shape adds a migration and a test that decodes the previous version.
+- Tests that spawn processes write under `.test-tmp/` and keep Vitest at no more than 3 workers (the
+  OS temp directory may be memory-backed).
+
+## Testing
+
+UI tests (brief 15.2, `docs/testing.md`):
+
+- Find elements by role and accessible name (`getByRole`, `getByLabel`); use `data-testid` only where
+  an element has no meaningful role or name. Never CSS classes, DOM structure, XPath, component names
+  or texts that are not an accessible name (lint-enforced).
+- `data-testid` values are kebab-case by meaning and listed in `docs/testing.md`; change that file in
+  the same commit as any added, renamed or removed `data-testid` (a test enforces it).
+- End-to-end specs use only page objects from `e2e/pages/`; selectors live only there.
+- Tests run in English. A missing role or name is an accessibility bug: fix it instead of adding a
+  `data-testid`.
+
+Every layer has tests as described in brief section 15.2: pure unit and property tests for `domain`;
+in-memory adapters for every use case in `application`; real temp directories and a real SQLite file
+for `adapters-node`; real worker processes for the job isolation suite; Playwright for end-to-end
+flows. Tests assert behaviour, never only that code runs.

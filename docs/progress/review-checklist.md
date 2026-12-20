@@ -1,0 +1,23 @@
+# Milestone review checklist
+
+Every milestone review (`<milestone>-review.md`) goes through all items and is repeated until clean.
+
+1. Acceptance criteria of the milestone (brief 16) are met and verified.
+2. Hard constraints of brief sections 2, 4 and 15 hold.
+3. dependency-cruiser passes without exceptions.
+4. The change scenarios (architecture-review.md) are not worse than before: ProxyHeaderIdentityProvider
+   and multiple users, SFTP VfsProvider, Electron with IpcCoreClient, SQLite to PostgreSQL, desktop-only
+   plugin command, shared plugin host, Windows paths and permissions, live plugin installation, a Rust
+   worker over stdio, an archive plugin, users with rights on roots, a paginated huge folder, an
+   upgrade with interrupted jobs and an old PWA client, a name with invalid UTF-8 and a colon.
+5. Tests test behaviour, not only that code runs.
+6. Security items of brief section 12.
+7. No `any`, `@ts-ignore`, or `eslint-disable` / `biome-ignore` without a reason.
+8. UI tests use only roles, accessible names and documented data-testid through page objects.
+9. Documentation is up to date (architecture.md, ADRs, decisions-log, STATUS.md, testing.md).
+10. No process link bypasses `MessageTransport`, and no file content travels in a JSON message.
+11. Every new use case checks `AccessPolicy` and has a deny-all probe; every new mutating route works
+    with `Idempotency-Key`.
+12. Every new or changed stored format has a `schemaVersion` and a migration test; every new contract
+    schema converts to JSON Schema; paths are structured on the wire and in storage.
+13. Process tests (isolation suite, transport) pass 10 times in a row.

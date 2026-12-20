@@ -1,0 +1,22 @@
+# Example deployment. fdash has no authentication of its own: it must only be reachable through a
+# reverse proxy that authenticates users (for example Authelia forward authentication). Do not
+# publish its port to the host or the internet; attach it to the proxy's internal network only.
+services:
+  fdash:
+    image: fdash:latest
+    # Required: installing, upgrading or removing a plugin restarts the server process (exit code 75).
+    # Without a restart policy fdash stays stopped after such a restart.
+    restart: unless-stopped
+    environment:
+      FDASH_PUBLIC_URL: https://files.example.org
+      FDASH_ROOTS: media=/data/media:rw,backup=/data/backup:ro
+    volumes:
+      - ./config:/config
+      - /srv/media:/data/media
+      - /srv/backup:/data/backup:ro
+    networks:
+      - proxy
+
+networks:
+  proxy:
+    external: true

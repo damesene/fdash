@@ -1,0 +1,31 @@
+/* M0 placeholder styles; Tailwind and the real layout arrive in M1. */
+:root {
+  color-scheme: light dark;
+  font-family: system-ui, sans-serif;
+}
+.fd-app {
+  max-width: 40rem;
+  margin: 2rem auto;
+  padding: 0 1rem;
+}
+.fd-root-list {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+.fd-root-list button {
+  width: 100%;
+  min-height: 2.75rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.5rem 1rem;
+}
+.fd-badge {
+  font-size: 0.75rem;
+  opacity: 0.7;
+}
+.fd-status-error {
+  color: #b00020;
+}

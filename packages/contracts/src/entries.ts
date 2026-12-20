@@ -1,0 +1,51 @@
+import { z } from "zod";
+import { FileTimeSchema, VfsPathSchema } from "./common.ts";
+
+export const RootCapabilitiesSchema = z.object({
+  writable: z.boolean(),
+  caseSensitive: z.boolean(),
+  supportsSymlinks: z.boolean(),
+  supportsPosixPermissions: z.boolean(),
+});
+
+/**
+ * A configured root or a mount (an archive opened as a folder). `path` is its root directory:
+ * `path.mount` is set for a mount, and `path.mount.source` chains outwards, so the client builds
+ * breadcrumbs through the source files without parsing text.
+ */
+export const RootSchema = z.object({
+  path: VfsPathSchema,
+  label: z.string(),
+  capabilities: RootCapabilitiesSchema,
+});
+
+export const EntrySchema = z.object({
+  path: VfsPathSchema,
+  /**
+   * The name for display: Unicode as is, bytes that are not valid UTF-8 as `\xNN`. Never parse it;
+   * the name itself is the last segment of `path`.
+   */
+  displayName: z.string().min(1),
+  kind: z.enum(["file", "directory", "symlink", "other"]),
+  size: z.int().nonnegative().optional(),
+  mtimeMs: FileTimeSchema,
+  mode: z.int().nonnegative().optional(),
+  isHidden: z.boolean(),
+  symlink: z.object({ target: VfsPathSchema.optional() }).optional(),
+});
+
+/**
+ * One page of a directory listing: `{ entries, complete, cursor? }`. v1 always returns everything
+ * with `complete: true`; clients already request the next page with `cursor` while `complete` is
+ * false, so paged listings of huge folders need no contract change.
+ */
+export const DirectoryListingSchema = z.object({
+  path: VfsPathSchema,
+  entries: z.array(EntrySchema),
+  complete: z.boolean(),
+  cursor: z.string().min(1).max(4096).optional(),
+});
+
+export type RootDto = z.infer<typeof RootSchema>;
+export type EntryDto = z.infer<typeof EntrySchema>;
+export type DirectoryListingDto = z.infer<typeof DirectoryListingSchema>;

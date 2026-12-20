@@ -1,0 +1,182 @@
+import { readFile } from "node:fs/promises";
+import type { InstanceConfig } from "@fdash/application";
+import { CONFIG_VERSION, type FdashConfig, FdashConfigSchema } from "@fdash/contracts";
+import { parse as parseYaml } from "yaml";
+
+/** Why configuration could not be loaded. `message` is meant for the operator, verbatim. */
+export interface ConfigError {
+  readonly message: string;
+}
+
+export type ConfigResult =
+  { readonly ok: true; readonly config: FdashConfig } | { readonly ok: false; readonly error: ConfigError };
+
+export interface ConfigSource {
+  /** Path of `fdash.yaml`. A missing file is allowed when the environment provides the roots. */
+  readonly file: string;
+  readonly env: Readonly<Record<string, string | undefined>>;
+}
+
+/**
+ * Loads `fdash.yaml`, applies the environment overrides of brief section 13 and validates the
+ * result. Never throws for operator mistakes: they are returned with a message that names the file
+ * and the problem.
+ */
+export async function loadConfig(source: ConfigSource): Promise<ConfigResult> {
+  const raw = await readYaml(source.file);
+  if (!raw.ok) {
+    return raw;
+  }
+  const overridden = applyEnvOverrides(raw.value, source.env);
+  if (!overridden.ok) {
+    return overridden;
+  }
+  const migrated = migrateConfig(overridden.value, source.file);
+  if (!migrated.ok) {
+    return migrated;
+  }
+  const parsed = FdashConfigSchema.safeParse(migrated.value);
+  if (!parsed.success) {
+    const problems = parsed.error.issues
+      .map((issue) => `  - ${issue.path.length > 0 ? issue.path.join(".") : "(root)"}: ${issue.message}`)
+      .join("\n");
+    return {
+      ok: false,
+      error: { message: `Invalid configuration (${source.file} and FDASH_* variables):\n${problems}` },
+    };
+  }
+  const duplicate = parsed.data.roots.find(
+    (root, index) => parsed.data.roots.findIndex((other) => other.id === root.id) !== index,
+  );
+  if (duplicate !== undefined) {
+    return {
+      ok: false,
+      error: {
+        message: `Invalid configuration (${source.file}):\n  - roots: Duplicate root id '${duplicate.id}'`,
+      },
+    };
+  }
+  return { ok: true, config: parsed.data };
+}
+
+/**
+ * Brings older `fdash.yaml` formats to {@link CONFIG_VERSION}. A file without `version` predates
+ * versioning and has the same shape as version 1. A newer version than this build knows is an
+ * error (the operator downgraded), never guessed.
+ */
+function migrateConfig(raw: Record<string, unknown>, file: string): Step<Record<string, unknown>> {
+  const version = raw.version ?? CONFIG_VERSION;
+  if (version === CONFIG_VERSION) {
+    return { ok: true, value: { ...raw, version } };
+  }
+  return {
+    ok: false,
+    error: {
+      message: `${file} has version ${JSON.stringify(version)}; this fdash build reads version ${CONFIG_VERSION} and older`,
+    },
+  };
+}
+
+type Step<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly error: ConfigError };
+
+async function readYaml(file: string): Promise<Step<Record<string, unknown>>> {
+  let text: string;
+  try {
+    text = await readFile(file, "utf8");
+  } catch (error) {
+    if (isNodeError(error) && error.code === "ENOENT") {
+      return { ok: true, value: {} };
+    }
+    return { ok: false, error: { message: `Cannot read ${file}: ${String(error)}` } };
+  }
+  let value: unknown;
+  try {
+    value = parseYaml(text);
+  } catch (error) {
+    return { ok: false, error: { message: `${file} is not valid YAML: ${String(error)}` } };
+  }
+  if (value === null || value === undefined) {
+    return { ok: true, value: {} };
+  }
+  if (!isRecord(value)) {
+    return { ok: false, error: { message: `${file} must contain a mapping at the top level` } };
+  }
+  return { ok: true, value };
+}
+
+function applyEnvOverrides(
+  raw: Record<string, unknown>,
+  env: Readonly<Record<string, string | undefined>>,
+): Step<Record<string, unknown>> {
+  const server: Record<string, unknown> = isRecord(raw.server) ? { ...raw.server } : {};
+  const result: Record<string, unknown> = { ...raw };
+  if (env.FDASH_HOST !== undefined) server.host = env.FDASH_HOST;
+  if (env.FDASH_PORT !== undefined) {
+    const port = Number(env.FDASH_PORT);
+    if (!Number.isInteger(port)) {
+      return { ok: false, error: { message: `FDASH_PORT must be an integer, got '${env.FDASH_PORT}'` } };
+    }
+    server.port = port;
+  }
+  if (env.FDASH_PUBLIC_URL !== undefined) server.publicUrl = env.FDASH_PUBLIC_URL;
+  if (env.FDASH_LOG_LEVEL !== undefined) server.logLevel = env.FDASH_LOG_LEVEL;
+  if (Object.keys(server).length > 0) result.server = server;
+  const roots = env.FDASH_ROOTS;
+  if (roots !== undefined) {
+    const parsed = parseCompactRoots(roots);
+    if (!parsed.ok) {
+      return parsed;
+    }
+    result.roots = parsed.value;
+  }
+  return { ok: true, value: result };
+}
+
+/** `media=/data/media:rw,backup=/data/backup:ro`; the mode suffix is optional (default `rw`). */
+export function parseCompactRoots(text: string): Step<{ id: string; path: string; writable: boolean }[]> {
+  const roots: { id: string; path: string; writable: boolean }[] = [];
+  for (const item of text
+    .split(",")
+    .map((part) => part.trim())
+    .filter((part) => part.length > 0)) {
+    const equals = item.indexOf("=");
+    if (equals <= 0) {
+      return {
+        ok: false,
+        error: { message: `FDASH_ROOTS entry '${item}' must look like id=/path[:rw|:ro]` },
+      };
+    }
+    const id = item.slice(0, equals);
+    let path = item.slice(equals + 1);
+    let writable = true;
+    const mode = /:(rw|ro)$/.exec(path);
+    if (mode !== null) {
+      writable = mode[1] === "rw";
+      path = path.slice(0, -3);
+    }
+    roots.push({ id, path, writable });
+  }
+  return { ok: true, value: roots };
+}
+
+/** The part of the configuration the core sees (no transport settings, no OS paths). */
+export function toInstanceConfig(config: FdashConfig): InstanceConfig {
+  return {
+    jobs: { ...config.jobs, maxWriteFileBytes: config.plans.maxWriteFileKilobytes * 1024 },
+    plans: {
+      ttlMinutes: config.plans.ttlMinutes,
+      maxPerUser: config.plans.maxPerUser,
+      maxTotalMegabytes: config.plans.maxTotalMegabytes,
+    },
+    uploads: config.uploads,
+    plugins: config.plugins,
+  };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isNodeError(error: unknown): error is NodeJS.ErrnoException {
+  return error instanceof Error && "code" in error;
+}

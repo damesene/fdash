@@ -1,0 +1,122 @@
+import { z } from "zod";
+import { ErrorBodySchema, VfsPathSchema } from "../common.ts";
+import { DirectoryListingSchema, EntrySchema } from "../entries.ts";
+import { KeyChordSchema } from "./manifest.ts";
+
+/**
+ * DRAFT for M5: messages between fdash and a plugin page shown in a sandboxed iframe (viewer, side
+ * panel; brief 8.7). `postMessage` only; `@fdash/plugin-sdk/web` wraps them for plugin authors.
+ * Both sides validate every message, including the params and result of every RPC method
+ * (`FRAME_RPC`), and drop invalid ones; the host accepts a message only when `event.source` is the
+ * frame's window, because an opaque origin (`null`) identifies nobody.
+ *
+ * The iframe has `sandbox="allow-scripts"` (opaque origin). File content never travels in messages:
+ * `file.url` returns a short-lived, read-only capability URL for one file, served by the core with
+ * HTTP Range support, `Access-Control-Allow-Origin: *` and no cookies, so a viewer streams even a
+ * large video directly over HTTP (ADR-0014). The plugin page routes serve
+ * `Content-Security-Policy: sandbox allow-scripts` plus the strict CSP, so a top-level visit to a
+ * page URL never runs plugin code with the app's origin. Frame RPC that reads files is allowed only
+ * when the plugin's manifest grants `permissions.fs`.
+ */
+export const FRAME_PROTOCOL_VERSION = 1;
+
+/** Theme as CSS custom properties (`--fd-color-bg: #fff`), applied by the SDK to the page root. */
+export const FrameThemeSchema = z.record(z.string().regex(/^--fd-[a-z0-9-]+$/), z.string().max(200));
+
+export const FrameFileSchema = z.object({
+  path: VfsPathSchema,
+  /** The name for display (`\xNN` for bytes that are not UTF-8); the name itself is in `path`. */
+  displayName: z.string().min(1),
+  size: z.int().nonnegative().optional(),
+  mimeType: z.string().optional(),
+});
+
+/** Core calls a plugin page may make: params and result of each, validated on both sides. */
+export const FRAME_RPC = {
+  listDirectory: {
+    params: z.strictObject({ path: VfsPathSchema, cursor: z.string().min(1).optional() }),
+    result: DirectoryListingSchema,
+  },
+  stat: { params: z.strictObject({ path: VfsPathSchema }), result: EntrySchema },
+  /** A capability URL for reading one file, valid for `expiresInSeconds` (at most 3600). */
+  "file.url": {
+    params: z.strictObject({ path: VfsPathSchema }),
+    result: z.strictObject({ url: z.string().min(1), expiresInSeconds: z.int().positive().max(3600) }),
+  },
+  /** One of the page's own plugin commands. */
+  invokeCommand: {
+    params: z.strictObject({ commandId: z.string().min(1), args: z.json().optional() }),
+    result: z.json(),
+  },
+  openPath: { params: z.strictObject({ path: VfsPathSchema }), result: z.null() },
+  showMessage: {
+    params: z.strictObject({
+      level: z.enum(["info", "warning", "error"]),
+      text: z.string().min(1).max(2000),
+    }),
+    result: z.null(),
+  },
+} as const;
+
+export type FrameRpcMethod = keyof typeof FRAME_RPC;
+export const FRAME_RPC_METHODS = Object.keys(FRAME_RPC) as [FrameRpcMethod, ...FrameRpcMethod[]];
+
+export const HostToFrameSchema = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("init"),
+    protocolVersion: z.literal(FRAME_PROTOCOL_VERSION),
+    pluginId: z.string().min(1),
+    slot: z.enum(["viewer", "sidePanel"]),
+    theme: FrameThemeSchema,
+    locale: z.string().min(2),
+    /** Shortcuts owned by fdash (Escape, F3, tab switching); the SDK forwards them as `key`. */
+    appKeys: z.array(KeyChordSchema),
+    file: FrameFileSchema.optional(),
+  }),
+  z.object({ type: z.literal("theme"), theme: FrameThemeSchema }),
+  z.object({ type: z.literal("file.show"), file: FrameFileSchema }),
+  z.object({
+    type: z.literal("event"),
+    name: z.enum(["fs.changed", "selection.changed"]),
+    payload: z.json(),
+  }),
+  /** `result` is validated against `FRAME_RPC[method].result` of the call with this `id`. */
+  z.object({ type: z.literal("rpc.result"), id: z.int().nonnegative(), result: z.json() }),
+  z.object({ type: z.literal("rpc.error"), id: z.int().nonnegative(), error: ErrorBodySchema }),
+  /** fdash moved focus into the iframe. */
+  z.object({ type: z.literal("focus.enter") }),
+]);
+
+export const FrameToHostSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("ready"), protocolVersion: z.literal(FRAME_PROTOCOL_VERSION) }),
+  z.object({
+    type: z.literal("rpc.call"),
+    id: z.int().nonnegative(),
+    method: z.enum(FRAME_RPC_METHODS),
+    /** Validated against `FRAME_RPC[method].params`. */
+    params: z.json(),
+  }),
+  /** An app-owned shortcut pressed inside the iframe (physical key code plus modifiers). */
+  z.object({
+    type: z.literal("key"),
+    code: z.string().min(1),
+    ctrl: z.boolean(),
+    alt: z.boolean(),
+    shift: z.boolean(),
+    meta: z.boolean(),
+  }),
+  /** The page gives focus back to fdash (for example on Tab past its last control). */
+  z.object({ type: z.literal("focus.leave") }),
+]);
+
+export type HostToFrame = z.infer<typeof HostToFrameSchema>;
+export type FrameToHost = z.infer<typeof FrameToHostSchema>;
+
+/** Validates the params of a frame RPC call; `undefined` when invalid. */
+export function parseFrameRpcParams<M extends FrameRpcMethod>(
+  method: M,
+  params: unknown,
+): z.output<(typeof FRAME_RPC)[M]["params"]> | undefined {
+  const parsed = FRAME_RPC[method].params.safeParse(params);
+  return parsed.success ? (parsed.data as z.output<(typeof FRAME_RPC)[M]["params"]>) : undefined;
+}

@@ -1,0 +1,19 @@
+{
+  "files": [],
+  "references": [
+    { "path": "packages/domain" },
+    { "path": "packages/application" },
+    { "path": "packages/contracts" },
+    { "path": "packages/adapters-node" },
+    { "path": "packages/job-runtime" },
+    { "path": "packages/plugin-sdk" },
+    { "path": "packages/web-core" },
+    { "path": "packages/ui-kit" },
+    { "path": "apps/server" },
+    { "path": "apps/worker" },
+    { "path": "apps/plugin-host" },
+    { "path": "apps/web" },
+    { "path": "e2e" },
+    { "path": "tooling/architecture" }
+  ]
+}

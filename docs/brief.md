@@ -1,8 +1,8 @@
 # fdash: Implementation Brief (v1)
 
 **Audience:** an AI coding agent or developer starting from an empty repository with no prior context.
-**Status:** approved plan, 2026-12-19.
-**Language:** code, comments, documentation and commit messages are in English. The UI ships in English (default) and Czech.
+**Status:** approved plan, 2026-12-19. Revised 2026-12-19 after the phase A review (English-only UI, Chromium-only end-to-end tests, Biome plus type-aware ESLint, Knip, `server.host`, job coordination in the application layer); see `docs/decisions-log.md`.
+**Language:** code, comments, documentation and commit messages are in English. The UI ships in English only (all strings still go through i18next, so languages can be added later).
 
 ## How to use this document
 
@@ -42,7 +42,7 @@ A file manager for one person or household administering their own server or NAS
 6. On a phone: one panel, switch tabs by swiping anywhere on the list, create a new tab by swiping past the last tab, select by long-press, copy or move between tabs with a clipboard or by dragging the selection onto a tab.
 7. View text and image files (F3) through built-in plugins.
 8. Upload files from the device and download single files.
-9. Install, enable, disable and remove plugins from the UI without restarting the server.
+9. Install, upgrade and remove plugins from the UI without rebuilding the application (the change takes effect after a controlled restart of the server); enable and disable plugins without a restart.
 10. Access fdash through a reverse proxy protected by Authelia. fdash v1 has no authentication of its own and works with a single built-in user.
 
 ### 1.3 Non-goals for v1
@@ -51,7 +51,8 @@ A file manager for one person or household administering their own server or NAS
 - Authentication, multiple users and per-user permissions. v1 has exactly one hard-coded user, but the architecture must support several identities later (section 12).
 - Remote storage providers (SFTP, S3, SMB). The architecture must allow them later (section 5.1).
 - Sync, versioning, office document editing, media streaming beyond simple preview.
-- Trash, undo history, thumbnails, archive browsing, folder download as zip.
+- Trash, undo history, thumbnails, folder download as zip.
+- An archive plugin (browse, copy out, pack, unpack). It comes after v1, but the core and the SDK must support it without core changes (sections 5.1, 5.3, 8.12).
 - The desktop application itself (but see section 14: the design must allow it).
 - The movie organizer plugin (but see section 8.11: the SDK must be able to support it).
 
@@ -90,15 +91,16 @@ Use the latest stable version of each tool at the time of M0, pin exact versions
 | Plugin RPC | JSON-RPC 2.0 over the IPC channel (`vscode-jsonrpc` or a thin own implementation) | Proven model (VS Code extension host, language servers). |
 | Filesystem watching | chokidar | Mature, works on mounted volumes. |
 | Logging | pino (JSON to stdout) | Structured logs; worker and plugin logs are forwarded and tagged. |
-| Frontend | React + Vite | Largest ecosystem, well known to agents, import maps for plugin UI. |
+| Frontend | React + Vite | Largest ecosystem, well known to agents. Plugin UI does not depend on it (sandboxed iframes, section 8.7). |
 | Server state | TanStack Query | Caching of listings and jobs; WebSocket events only invalidate queries. |
 | Client state | Zustand, as a thin adapter around pure reducers from `@fdash/web-core` | Logic stays testable without React. |
 | Long lists | TanStack Virtual | Smooth scrolling in folders with tens of thousands of entries. |
 | UI components | shadcn/ui (Radix) + Tailwind CSS | Accessible, keyboard-friendly primitives; component code lives in the repo. |
 | Drag and drop | dnd-kit (pointer and touch sensors) | Native HTML5 drag and drop does not work on touch devices. |
-| i18n | i18next | English and Czech from day one. |
-| Tests | Vitest, memfs, fast-check, Testing Library, Playwright | Unit, property, integration and end-to-end (desktop and mobile emulation). |
-| Lint and format | ESLint (typescript-eslint) + Prettier | Standard tooling. |
+| i18n | i18next | All UI strings go through it; English is the only shipped locale in v1, so adding a language later needs no refactoring. |
+| Tests | Vitest, memfs, fast-check, Testing Library, Playwright (Chromium only) | Unit, property, integration and end-to-end (desktop and Android emulation). |
+| Lint and format | Biome (formatter and general lint rules) + ESLint with a small set of type-aware typescript-eslint rules | Biome keeps formatting and most linting fast; ESLint keeps the checks that need the TypeScript compiler (`no-floating-promises`, `no-misused-promises`, `switch-exhaustiveness-check`). |
+| Unused code | Knip | Unused files, exports and dependencies across the workspace. |
 | Architecture checks | dependency-cruiser | Dependency rules enforced in CI, not only documented. |
 | Bundling | tsup (packages, workers, plugins), Vite (web) | Fast ESM bundles. |
 | Container | `node:<LTS>-slim` (Debian), multi-stage build | glibc-based image avoids musl surprises with any native dependency. |
@@ -127,7 +129,7 @@ fdash/
     ui-kit/          Presentational React components (props in, events out; no data fetching, no business logic)
   plugins/           Built-in plugins, same format and SDK as external plugins
   templates/plugin/  Template for new plugins (build config, manifest, tests)
-  tooling/           Shared tsconfig, ESLint, Prettier and dependency-cruiser configs
+  tooling/           Shared tsconfig, Biome, ESLint and dependency-cruiser configs
   docs/
     brief.md         This document
     architecture.md  Living overview, kept in sync with the code
@@ -152,16 +154,17 @@ fdash/
 | `apps/server` | `domain`, `application`, `contracts`, `adapters-node` | `job-runtime`, web packages |
 | `apps/worker` | `domain`, `contracts`, `adapters-node`, `job-runtime` | web packages, `apps/*` |
 | `apps/plugin-host` | `contracts`, `adapters-node` | `domain`, `application`, `job-runtime`, `plugin-sdk`, web packages |
-| `apps/web` | `web-core`, `ui-kit`, `contracts`, `plugin-sdk` (web entry, exposed through the import map) | Node packages, `domain`, `application` |
+| `apps/web` | `web-core`, `ui-kit`, `contracts` | Node packages, `domain`, `application`, `plugin-sdk` (plugin UI runs in sandboxed iframes and bundles the SDK itself, section 8.7) |
 | `plugins/*` | `plugin-sdk` only | everything else |
 
 Additional rules:
 
-- No deep imports across packages. Each package exposes its public API through `src/index.ts` (and `plugin-sdk` through its `server` and `web` entry points).
+- No deep imports across packages. Each package exposes its public API through `src/index.ts` (and `plugin-sdk` through its `server` and `web` entry points; `application` also through `testing` for in-memory fakes).
+- Code on either side of a process link uses only the `MessageTransport` port (ADR-0014); direct fork IPC calls outside the transport adapters fail an architecture test.
 - `contracts` knows nothing about the domain. Mapping between wire DTOs and domain types lives in the code that crosses the boundary: the HTTP transport in `apps/server`, the IPC client in `job-runtime`, and the adapters in `adapters-node`.
 - The runtime interfaces that plugins program against (plugin context, task context, actions) are defined as types in `contracts`. `plugin-sdk` re-exports them with helpers such as `definePlugin`; `apps/plugin-host` and `job-runtime` implement them. This is why neither of them imports `plugin-sdk`.
 - Inside `apps/web`, only files under `src/infrastructure/` may use `fetch`, `WebSocket`, `localStorage` or other browser I/O APIs.
-- Enforce all of the above with dependency-cruiser and ESLint `no-restricted-imports`. M0 must include a deliberately broken fixture proving that CI fails on a violation.
+- Enforce all of the above with dependency-cruiser and lint import restrictions (Biome `noRestrictedImports`). M0 must include a deliberately broken fixture proving that CI fails on a violation.
 
 ---
 
@@ -169,16 +172,27 @@ Additional rules:
 
 ### 5.1 Roots and paths
 
-- **Root**: a named top-level location configured by the administrator, typically a mounted volume. `{ id: RootId, label, capabilities }`, where capabilities are `writable`, `caseSensitive`, `supportsSymlinks`, `supportsPosixPermissions`.
-- **VfsPath**: value object made of a `RootId` and an array of name segments, always relative to the root. Created only through `VfsPath.parse(rootId, text)` or `VfsPath.child(...)`, which reject empty segments, `.`, `..`, NUL characters and separators inside a segment.
-- Wire format: `rootId:/a/b/c` (for example `media:/Movies/Alien (1979)`). The root itself is `media:/`.
+- **Root**: a named top-level location configured by the administrator, typically a mounted volume. `{ path: VfsPath, label, capabilities }`, where `path` is the root directory (a configured root or a mount) and capabilities are `writable`, `caseSensitive`, `supportsSymlinks`, `supportsPosixPermissions`.
+- **VfsPath** (structured, owner decision A1, ADR-0004): `{ rootId, mount?, segments[] }`.
+  - `rootId` is always a configured root id, also for a path inside a mounted archive, so access rules per root (ADR-0016) cover archives too.
+  - `mount` is present when the location is inside a file opened as a folder: `{ source: VfsPath, providerId }` (see mounted roots below).
+  - `segments` are `EntryName`s relative to the root or mount directory.
+  - Instances are immutable and created only through factories (`VfsPath.root`, `fromSegments`, `mountRoot`, `parse`, `parseText`); helpers `rootPath`, `rootKey`, `mountDepth`, `pathText`, `mountChain`, `pathLineage` live in the domain.
+  - Wire and storage use the structured form (contracts `VfsPathSchema`; a segment on the wire is a string, or `{ bytes: base64 }` for a name that is not valid UTF-8). Mapping happens at the boundaries (`adapters-node/src/wire/path-dto.ts`, server mappers).
+  - **Text form for display and URLs only**: `media:/Movies/Alien (1979)`, the root itself `media:/`, inside a mount `media:/a.zip//acme-zip.zip:/dir/file`, nested `media:/a.zip//acme-zip.zip:/b.tar//acme-tar.tar:/x`. In names, `%`, `/`, `:`, control characters and escaped bytes are percent-encoded (`encodeSegment`, `decodeSegment`), so the text is unambiguous for every name, including names with a colon or a slash. Only the canonical escape is accepted (an escape that spells valid UTF-8 must be written literally), so each path has exactly one text. HTTP query parameters use the text form (`VfsPathTextSchema`); request and response bodies use the structured form.
+  - `rootKey(path)` identifies the tree a path lives in (the configured root id, or a canonical text for a mount). It is the key of maps (providers, capabilities, mount lifetimes); it is never parsed.
+- **EntryName** (A1): one segment. Names whose bytes are valid UTF-8 are Unicode strings, never normalised and compared exactly (case folding only by root capability, `pathKey`). Bytes that are not valid UTF-8 (possible on Linux) are kept reversibly as lone surrogates U+DC80 to U+DCFF ("surrogate escape", `entryNameFromBytes`, `entryNameToBytes`); valid UTF-8 never decodes to a lone surrogate, so every file can be listed, opened, copied and renamed. Validation is generic: empty, `.`, `..`, NUL and other lone surrogates are rejected; `/`, `\` and `:` are allowed in the domain because paths are structured. A provider rejects names its platform cannot store (`/` on POSIX, reserved names on Windows) with `INVALID_NAME`. `displayName` renders escaped bytes as `\xNN` for messages. Property tests (fast-check) cover byte round trips, text round trips and canonical escapes.
+- **Mounted root** (temporary mount, owner decision A2): a file opened as a folder by a VFS provider contributed by a plugin, for example an archive. The mount is identified only by its source file and its provider (`<pluginId>.<providerId>`), so the same archive always gives the same path and a tab showing it recreates the mount after a restart. Mounts nest (an archive inside an archive: the source lies in another mount), up to 8 levels (`MAX_MOUNT_DEPTH`). A mounted root is read-only in v1, its label is the source file's name, and its capabilities come from the provider. The path bar builds its breadcrumb from the chain of sources (`media / a.zip / dir`).
+- **Mount lifetime** (application, pure state model keyed by `rootKey`): a mount stays open while a client shows it in a tab, a job reads from it, or a mount nested in it is open (including while a nested mount is being opened); without holders it closes after a grace period. Mounts live in memory only (section 10.4).
 - **The domain never sees OS paths.** Only VFS adapters translate a `VfsPath` into an OS path. This keeps the door open for Windows (desktop app) and remote providers.
-- **EntryName** validation is generic. Platform-specific restrictions (Windows reserved names, trailing dots, case-insensitive collisions) are provider capabilities checked by the adapter, not hard-coded in the domain.
+- Platform-specific restrictions (Windows reserved names, trailing dots, case-insensitive collisions) are provider capabilities checked by the adapter, not hard-coded in the domain.
 
 ### 5.2 Entries
 
-`Entry { path: VfsPath, name, kind: "file" | "directory" | "symlink" | "other", size?, mtime, mode?, isHidden, symlinkTarget? }`.
-Hidden means "name starts with a dot" in v1.
+`Entry { path: VfsPath, name, displayName, kind: "file" | "directory" | "symlink" | "other", size?, mtime, mode?, isHidden, symlinkTarget? }`.
+Hidden means "name starts with a dot" in v1. `displayName` is the readable rendering of `name` (escaped bytes as `\xNN`); the structured `name` is what commands use.
+
+A listing is an envelope `DirectoryListing { entries, complete, cursor? }` (owner decision C5). v1 returns everything with `complete: true`; clients already request the next page with `cursor` while `complete` is false, so paginated listings of huge folders need no contract change.
 
 ### 5.3 Operations and plans
 
@@ -190,6 +204,8 @@ type Operation =
   | { type: "rename"; path: VfsPath; newName: EntryName } // same directory
   | { type: "delete"; path: VfsPath }                     // recursive for directories, permanent in v1
   | { type: "writeFile"; path: VfsPath; content: Uint8Array } // small files only (default limit 1 MiB), e.g. .nfo from plugins
+  | { type: "pluginOperation"; pluginId: string; operationId: string; input: JsonValue;
+      inputs: VfsPath[]; declaredOutputs: VfsPath[] }    // plugin code in the job worker (pack, unpack), see below
 
 type ConflictPolicy = "ask" | "overwrite" | "skip" | "rename" | "overwriteIfNewer";
 
@@ -203,11 +219,16 @@ interface Plan {
 }
 ```
 
+Partial files are `.fdash-partial-<jobId>-<seq>` for core copies and `.fdash-partial-<jobId>-<seq>-<part>` for plugin operation outputs; `isPartialLocationAllowed` (domain) decides where a step may place them (next to its target, below a declared output).
+
 Domain services:
 
 - `PlanBuilder`: builds plans for core user actions (copy or move sources to a target directory, create folder, rename, delete).
-- `PlanValidator`: pure checks that need no I/O: no operation copies or moves a directory into itself, no two operations write the same target, names are valid, `writeFile` content within limits, no target is read-only according to root capabilities passed in. Returns typed errors.
+- `PlanValidator`: pure checks that need no I/O, keyed by `rootKey`: no operation copies or moves a directory into itself (also through a mount lineage: a copy, move or file output may not land inside the archive it reads), no two operations write the same target, names are valid, `writeFile` content within limits, no target is read-only according to root capabilities passed in. Returns typed errors.
 - Checks that need I/O (existence, free space) are done by use cases through ports, and again by the worker immediately before each step.
+- Paths in mounted roots depend on their source file: an operation that removes the archive or one of its ancestors makes later reads from it invalid, and reading from an archive that an earlier operation of the same plan writes is rejected. Writes into a mounted root fail with `ROOT_READ_ONLY` (v1).
+
+**Plugin operations.** `pluginOperation` extends the rule "plugins do not write" in one controlled way: the plugin may write only to its `declaredOutputs`. They are validated like every other target (roots exist and are writable, no two operations write the same path, no output inside one of the operation's own inputs), shown in the plan preview, and checked for conflicts with the plan's policy. Whether an output is a file or a directory is declared by the operation in the manifest (`output: "file" | "directory"`, required) and looked up by the validator (`pluginOutputKind(pluginId, operationId)`); an operation the validator cannot resolve is rejected. A file output is written exactly (pack) and must be neither an input nor a root. A directory output is a merge scope (the core creates it when missing; the plugin creates items below it; unpacking into the current folder or a root is allowed); its writes are confined to it (`Confinement.confineTo`: no symlink between the scope and the written item, checked when created and again at the final rename), because the names come from untrusted archive content. The plugin never opens files itself: it reads its `inputs` (and items below them) through the SDK and writes each output through a stream the core gives it, into a partial file (`.fdash-partial-<jobId>-<seq>-<part>`) that the core renames atomically when the operation succeeds and deletes after a cancel or crash. When one output is complete and renamed into place, the worker reports `outputDone` and the supervisor stops tracking it, so a later kill leaves the finished output alone; directories a failed step created below a directory output are removed again when empty. The plugin code runs in a plugin sandbox process started by the job worker (7.1, ADR-0013), with progress, heartbeat and cancellation like any other step.
 
 ### 5.4 Jobs
 
@@ -237,7 +258,7 @@ Allowed transitions (the domain owns this state machine and rejects anything els
 | cancelling | cancelled, failed, interrupted |
 | interrupted | queued (resume), cancelled (discard) |
 
-A `Job` records `{ id, kind, status, ownerId, label, plan?, draft?, task?, progress, error?, createdAt, startedAt?, finishedAt?, attempt }`. A draft job has `kind: "plan"`, `draft: { mode: "copy" | "cut", sources }` and no plan; pasting builds the plan from the draft and the chosen target. `progress` is `{ phase: "scanning" | "working", bytesDone, bytesTotal?, itemsDone, itemsTotal?, currentItem? }`.
+A `Job` records `{ id, kind, status, ownerId, label, plan?, draft?, task?, progress, error?, createdAt, startedAt?, finishedAt?, attempt, notResumable? }`. `notResumable { reason }` marks an interrupted job that cannot be resumed (its stored plan or task is in a format this build cannot read, or the plugin version it needs is gone; D1, ADR-0018); the state machine then refuses `interrupted → queued` and the user can only discard it. A draft job has `kind: "plan"`, `draft: { mode: "copy" | "cut", sources }` and no plan; pasting builds the plan from the draft and the chosen target. `progress` is `{ phase: "scanning" | "working", bytesDone, bytesTotal?, itemsDone, itemsTotal?, currentItem? }`.
 
 A **JobStep** is one concrete unit of work (one file copied, one directory created). Steps are recorded as they complete (in batches) so that an interrupted job can resume and the user can see what happened. Steps are not all pre-expanded up front, because a tree can contain millions of files.
 
@@ -259,47 +280,59 @@ Ports are TypeScript interfaces in `application/src/ports/`. Signatures below ar
 type ByteSource = AsyncIterable<Uint8Array>;
 
 interface VfsProvider {
-  readonly rootId: RootId;
+  readonly root: VfsPath;                           // root directory served: a configured root or a mount
   capabilities(): RootCapabilities;
-  list(dir: VfsPath, signal?: AbortSignal): Promise<Result<Entry[], DomainError>>;
+  list(dir: VfsPath, opts?: { signal?; cursor?; limit? }): Promise<Result<DirectoryListing, DomainError>>; // C5 envelope
   stat(path: VfsPath): Promise<Result<Entry, DomainError>>;
   read(path: VfsPath, range?: { start: number; end?: number }): Promise<Result<ByteSource, DomainError>>;
   freeSpace(): Promise<Result<number | undefined, DomainError>>;
   // Mutation primitives. Used by the job runtime and by uploads only.
-  mkdir(path: VfsPath): Promise<Result<void, DomainError>>;
-  write(path: VfsPath, data: ByteSource, opts: { overwrite: boolean }): Promise<Result<void, DomainError>>;
-  rename(from: VfsPath, to: VfsPath, opts: { overwrite: boolean }): Promise<Result<void, DomainError>>;
+  // Confinement { confineTo?: VfsPath }: no symlink between confineTo and the mutated item (plugin outputs).
+  mkdir(path: VfsPath, opts?: Confinement): Promise<Result<void, DomainError>>;
+  write(path: VfsPath, data: ByteSource, opts: { overwrite: boolean; mtimeMs?; mode?; signal? } & Confinement): Promise<Result<void, DomainError>>;
+  rename(from: VfsPath, to: VfsPath, opts: { overwrite: boolean } & Confinement): Promise<Result<void, DomainError>>;
   remove(path: VfsPath, opts: { recursive: boolean }): Promise<Result<void, DomainError>>;
-  sameDevice(a: VfsPath, b: VfsPath): Promise<boolean>;
 }
 
-interface RootRegistry { list(): Root[]; provider(id: RootId): Result<VfsProvider, DomainError>; }
+interface RootRegistry { list(): Root[]; provider(id: RootId): Result<VfsProvider, DomainError>; sameDevice(a, b); renameAcrossRoots(from, to, opts & Confinement); } // configured roots only
+interface PluginVfsProviderFactory { open({ root: VfsPath, spec: MountSpec, source: VfsProvider }): Promise<Result<VfsProvider, DomainError>>; } // provider code runs in the plugin host, reads the source through `source` (ranges); read-only VfsProvider
+interface AccessPolicy { check(identity, action: "read" | "write" | "control" | "manage", resource): Promise<Result<void, DomainError>>; } // A3, ADR-0016; v1: AllowAllAccessPolicy
+interface MessageTransport { send(json); onMessage; onConnect; onDisconnect; openStream(): OutgoingBinaryStream; onStream(listener); close(); } // C1, ADR-0014: JSON messages plus raw binary streams
 interface JobRepository { /* save, get, list, saveSteps, markInterrupted, prune */ }
 interface JobScheduler { submit(job: Job): Promise<void>; cancel(id: JobId): Promise<void>; answer(id: JobId, a: Answer): Promise<void>; }
 interface EventPublisher { publish(e: CoreEvent): void; }
 interface FileWatcher { watch(dir: VfsPath): Unsubscribe; }
-interface PluginRegistry { /* installed plugins, manifests, enabled state */ }
-interface PluginGateway { invokeCommand(...): Promise<Result<PluginAction, DomainError>>; computeColumn(...): Promise<...>; }
+interface PluginRegistry { /* installed plugins, manifests, enabled state */ vfsProviders(); operations(); } // declarations of enabled plugins
+interface PluginGateway { invokeCommand(...): Promise<Result<PluginAction, DomainError>>; computeColumn(...): Promise<...>; } // implemented by the application's plugin coordinator
+interface PluginHostPool { onEvent(listener); activate(pluginId): Promise<Result<void, DomainError>>; call(request): Promise<Result<unknown, DomainError>>; release(pluginId): Promise<void>; stopAll(): Promise<void>; } // process mechanics only, thinks in plugins (ADR-0011)
+interface PluginPackageManager { stageInstall(pkg); stageRemove(id); cancelPending(id); listPending(); applyPending(); } // results say "afterRestart" or "now" (8.4)
+interface ApplicationLifecycle { restart(): Promise<void>; startId: string; } // Node: exit code 75; desktop shell: its own way
 interface InstanceConfig { /* read-only values from fdash.yaml */ }
-interface UserSettingsRepository { get(userId): UserSettings; update(userId, patch): Result<UserSettings, DomainError>; }
-interface TabSetRepository { list(userId); save(userId, tabSet); delete(userId, id); }
+interface UserSettingsRepository { get(userId): Revisioned<UserSettings>; update(userId, patch, baseRevision): Result<Revisioned<UserSettings>, DomainError>; } // CONFLICT on a stale revision (D2, ADR-0019)
+interface TabSetRepository { list(userId); save(userId, tabSet, baseRevision?); delete(userId, id, baseRevision); } // tab sets carry `revision`
 interface PluginStateRepository { /* enabled, crash count, disabled reason, installed version */ }
 interface PluginSettingsRepository { get(pluginId); update(pluginId, patch); }
-interface PluginKvStore { get(pluginId, key); set(pluginId, key, value); delete(pluginId, key); }
+interface PluginKvStore { get(pluginId, scope, ownerId, key); set(...); delete(...); list(...); } // scope "global" | "user" (D3, ADR-0020; the M0 port still has (pluginId, key), extended in M5)
 interface PlanStore { put(plan, ownerId); get(id, ownerId); delete(id, ownerId); sweep(now); } // in memory, TTL and caps from InstanceConfig
 interface IdentityProvider { identify(req: RequestMeta): Result<UserIdentity, DomainError>; } // v1: SingleUserIdentityProvider, always { id: "owner", displayName: "Owner" }
 interface Clock { now(): Date; }
 interface IdGenerator { next(): string; } // time-sortable ids (UUIDv7)
 interface Logger { debug/info/warn/error(msg, fields?) }
-interface ProcessLauncher { spawn(spec): ManagedProcess; } // used by the supervisor adapter; hides POSIX vs Windows process groups
+interface WorkerPool { start(job, spec): WorkerHandle; } // spawns, messages and kills job workers and reports their events; no scheduling policy
+interface ProcessLauncher { spawn(spec): ManagedProcess; } // ManagedProcess = MessageTransport + pid, onExit, kill; hides POSIX vs Windows process groups
 interface Platform { openWithSystem?(p: VfsPath); revealInOs?(p: VfsPath); } // native integrations, unsupported on web
 ```
 
+`RootResolver` (application service, not a port) is the only way use cases and the job coordinator reach a root: configured roots through `RootRegistry`, mounted roots opened on demand through `PluginVfsProviderFactory` (nested mounts open their parents first, holding them while the nested one opens) and kept alive by the mount lifetime model (5.1). Because a path inside a mount names its source and provider, any path resolves without prior registration.
+
+`IdempotencyCache` (application) remembers outcomes of mutating requests by client key (B3, ADR-0017).
+
 ### 6.2 Use cases
 
-Each use case is a function or small class that receives its dependencies explicitly and returns a `Result`. No framework types appear in signatures.
+Each use case is a function or small class that receives its dependencies explicitly and returns a `Result`. No framework types appear in signatures. Every use case checks `AccessPolicy` before touching files, jobs, plugins or settings (listing use cases filter instead of failing). Use cases are created through one catalogue (`createUseCases`), and a test runs each of them under a deny-all policy (A3, ADR-0016).
 
-- Read: `ListRoots`, `ListDirectory`, `StatEntry`, `ReadFileContent` (preview, download, range requests).
+- Read: `ListRoots`, `GetRoot`, `ListDirectory`, `StatEntry`, `ReadFileContent` (preview, download, range requests). All of them work in mounted roots too.
+- Mounts: `ListMountProviders` (detection by extension and signature), `OpenMount`, `ReportClientMounts` (the set of mounted roots a client's tabs show), `SweepMounts` (closes idle mounts).
 - Write: `UploadFile` (streams to a temporary name, then renames; not a job because it is bound to the HTTP request).
 - Plans and jobs: `BuildTransferPlan` (copy or move), `BuildCreateFolderPlan`, `BuildRenamePlan`, `BuildDeletePlan`, `SubmitPlan`, `CreateClipboardDraft`, `AddToClipboardDraft`, `PasteClipboardDraft`, `CancelJob`, `AnswerJobQuestion`, `ResumeJob`, `DiscardJob`, `ListJobs`, `GetJob`.
 - Watching: `WatchDirectories`, `UnwatchDirectories`.
@@ -315,7 +348,8 @@ Each use case is a function or small class that receives its dependencies explic
 Browser (UI) ── HTTP + WebSocket ──► [server process]
                                        ├─ Fastify transport (thin)
                                        ├─ use cases
-                                       ├─ JobSupervisor   (implements JobScheduler)
+                                       ├─ JobCoordinator  (application; implements JobScheduler)
+                                       ├─ WorkerPool      (adapter; processes and IPC)
                                        ├─ PluginManager   (implements PluginGateway)
                                        └─ SQLite + JSON state files (single writer), PlanStore (memory)
                                             │ fork + IPC                │ fork + JSON-RPC
@@ -327,10 +361,12 @@ Browser (UI) ── HTTP + WebSocket ──► [server process]
 ### 7.1 Rules
 
 1. The server process only lists, stats, streams downloads and uploads, and runs small metadata operations needed by use cases. All copy, move, delete, mkdir, rename and writeFile operations run in workers.
-2. Exactly one worker process per running job. The worker receives the job over IPC, executes it, reports and exits. The supervisor (an adapter in `adapters-node`) launches the built worker entry (`apps/worker/dist/main.js`) by path through `ProcessLauncher`; the server never imports `job-runtime`.
+2. Exactly one worker process per running job. The worker receives the job over IPC, executes it, reports and exits. Scheduling policy (queue, lanes, limits, state transitions, persistence, events) lives in `JobCoordinator` in `application`. The `WorkerPool` adapter in `adapters-node` launches the built worker entry (`apps/worker/dist/main.js`, path injected by the composition root) through `ProcessLauncher` and only spawns, messages and kills workers; the server never imports `job-runtime`. In this document "supervisor" means these two together (ADR-0007).
 3. Workers never open the database. Everything they want to persist goes to the supervisor as IPC messages.
-4. A worker aborts its current step and exits when the IPC channel disconnects (`process.on("disconnect")`), so no orphan keeps working after a server crash.
-5. Workers run in their own process group so the supervisor can kill the whole group. On POSIX: `detached: true` and `process.kill(-pid, signal)`. This lives behind `ProcessLauncher` so a Windows implementation can be added later.
+4. A worker aborts its current step and exits when its link to the supervisor disconnects (`MessageTransport.onDisconnect`; the fork IPC channel in the Node adapter), so no orphan keeps working after a server crash.
+5. A plan that reads from a mounted root or contains a `pluginOperation` step needs plugin code. The worker never loads it itself: it starts a **plugin sandbox process** (ADR-0013) with read access to the plugin's directory only, no write access, no network and no OS paths of user data (Node permission model, section 8.8). The worker serves the sandbox the source and input bytes and accepts its output streams, all through the core's VFS providers and `MessageTransport` binary streams. The sandbox is in the worker's process group, so killing the job kills it. Selection, progress, conflicts and cancellation work as for every other job.
+6. Workers run in their own process group so the supervisor can kill the whole group. On POSIX: `detached: true` and `process.kill(-pid, signal)`. This lives behind `ProcessLauncher` so a Windows implementation can be added later.
+7. Every process link (server and worker, server and plugin host, worker and sandbox) goes through the `MessageTransport` port (ADR-0014): JSON messages only, plus raw binary streams for content. Binary data over about 1 MiB never travels in a JSON message. On-disk copies and moves are done by the worker directly through its VFS providers; downloads and uploads are streamed by the server over HTTP. An architecture test forbids direct use of `process.send` and similar outside the transport adapters.
 
 ### 7.2 Scheduling
 
@@ -340,8 +376,10 @@ Browser (UI) ── HTTP + WebSocket ──► [server process]
 
 ### 7.3 Worker IPC protocol (`contracts/ipc`)
 
-Supervisor to worker: `start { job }`, `cancel { reason }`, `answer { questionId, answer, applyToAll }`.
-Worker to supervisor: `ready`, `heartbeat { ts }`, `progress { ... }` (at most 4 per second), `stepStarted { stepRef, tempPath? }`, `stepsDone { steps[] }` (batched), `question { questionId, kind: "conflict", details }`, `log { level, message, fields }`, `result { status, summary, error? }`.
+Messages travel over `MessageTransport` (ADR-0014). The Node adapter uses fork IPC with `serialization: "json"` for messages and two extra pipes (fd 4 parent to child, fd 5 child to parent) for binary frames `[u32 streamId][u32 length][bytes]` (length 0 ends a stream, `0xFFFFFFFF` aborts it; frames of at most 1 MiB; reading pauses above 8 MiB buffered). A worker in another language needs only an adapter with the same framing, for example over stdio.
+
+Supervisor to worker: `start { job }` (with the roots, and the plugin code the plan needs, `plugins: []` otherwise), `cancel { reason }`, `answer { questionId, answer, applyToAll }`.
+Worker to supervisor: `ready`, `heartbeat { ts }`, `progress { ... }` (at most 4 per second), `stepStarted { stepRef, partial? }`, `partialFile { ref, path }` (each further partial file of a plugin operation step), `outputDone { ref, output, createdDirectories? }` (a plugin operation output is final), `stepsDone { steps[] }` (batched), `question { questionId, kind: "conflict", details }`, `log { level, message, fields }`, `result { status, summary, error? }`. Partial files are VfsPaths the supervisor checks with `isPartialLocationAllowed` before it ever deletes one.
 Both sides validate every message with zod. An invalid message is a protocol error: the supervisor kills the worker and fails the job.
 
 ### 7.4 Cancellation, hangs and crashes
@@ -358,6 +396,8 @@ Both sides validate every message with zod. An invalid message is a protocol err
 - **Copy directory**: walk depth first, create directories, copy files. Symlinks are copied as symlinks only if the provider supports them and the link target stays inside a root; otherwise they are skipped with a warning. Never follow a symlink that points outside a root.
 - **Move**: same device means a single rename. Across devices it is copy, verify (size; optional checksum setting), then delete the source, file by file, so that a cancelled or crashed move never leaves a file missing from both places.
 - **Delete**: recursive and permanent in v1, always with UI confirmation, executed as a job.
+- **Copy out of a mounted root** (F5 in an archive): an ordinary copy job whose source provider is the plugin's provider, run inside the worker (7.1). Contents are streamed; no temporary extraction.
+- **Plugin operation outputs**: each output file is written to its own partial file and renamed into place when it is complete (`outputDone`); conflicts use the plan's `ConflictPolicy`, decided by the core before a stream is handed to the plugin. Writes below a directory output are confined to it (no symlinks on the way, checked at creation and at the rename). A cancelled or crashed operation leaves no partial file and no half-written output; outputs already reported done stay, and directories the step created are removed again when empty.
 - **Conflicts**: the plan's `ConflictPolicy` applies. With `ask`, the worker sends a `question`, the job becomes `waitingInput`, the UI asks the user, and the answer can apply to all remaining conflicts. `rename` produces `name (2).ext`, `name (3).ext`, and so on.
 - **Scanning phase**: before working, the worker computes totals (bytes, items) in a cancellable scan phase so progress is meaningful. Progress is indeterminate until the scan finishes.
 - **Free space**: for cross-device copies, check free space after scanning when the provider supports it and fail early with `NO_SPACE`.
@@ -371,12 +411,13 @@ Both sides validate every message with zod. An invalid message is a protocol err
 
 | Context | Where it runs | Used for | Limits |
 |---|---|---|---|
-| Manifest | read by the server, no code | Static contributions: commands, columns, settings schema, viewers, activation events | Validated by zod |
-| Plugin host | own process per plugin, started lazily | Short calls: command handlers that return an action, column values, settings validation | Per-call timeout (default 5 s); restart with backoff |
+| Manifest | read by the server, no code | Static contributions: commands (with recommended keys), columns, settings schema, VFS providers, operations, viewer and side panel pages, activation events | Validated by zod |
+| Plugin host | own process per plugin, started lazily | Short calls: command handlers that return an action, column values, settings validation; browsing mounted archives (VFS provider list, stat, read) | Per-call timeout (default 5 s); restart with backoff; reads a mount's source only through the core |
 | Plugin task | job worker process (`pluginTask` job) | Long work: scanning, network lookups, analysis | Normal job controls (cancel, heartbeat, kill); read-only VFS; output is a plan and/or a report |
-| Web extension (optional) | browser | Custom viewers or panels as React components | Error boundary; loaded through the import map |
+| Provider and operation code in a plan job | plugin sandbox process started by the job worker (`plan` job, ADR-0013) | Copying out of a mounted archive; `pluginOperation` steps (pack, unpack) | Normal job controls; read access to its own plugin directory only; reads the source or the step's inputs as streams served by the worker; writes only declared outputs through core streams |
+| Web page (optional) | sandboxed iframe in the browser | Custom viewers (F3) and side panels as plain HTML and JavaScript | `sandbox="allow-scripts"`; talks to fdash only through `postMessage` via the SDK (8.7); reads a file through a short-lived capability URL |
 
-**Key rule:** plugins never mutate the filesystem directly. Mutations are always plans returned to the core, validated, previewed when `requiresConfirmation` is true (always true for plugin plans), and executed by the core job runtime.
+**Key rule:** plugins never mutate the filesystem directly. Mutations are always plans returned to the core, validated, previewed when `requiresConfirmation` is true (always true for plugin plans), and executed by the core job runtime. The only place plugin code produces file content is a `pluginOperation` step, and there it writes only to the plan's declared outputs through streams the core opens and finalises (5.3).
 
 ### 8.2 Package format
 
@@ -384,7 +425,7 @@ Both sides validate every message with zod. An invalid message is a protocol err
 <plugin-id>/
   manifest.json
   server.js     (optional) ESM bundle; default export created with definePlugin()
-  web.js        (optional) ESM bundle with React components for UI slots
+  ui/           (optional) plain HTML pages with their JavaScript and CSS for viewers and side panels
   assets/       (optional)
   README.md
 ```
@@ -398,7 +439,7 @@ Example manifest:
   "id": "movie-organizer",
   "name": "Movie Organizer",
   "version": "1.0.0",
-  "sdk": "^1.0.0",
+  "sdk": "^0.1.0",
   "description": "Moves loose movie files into properly named folders using online metadata.",
   "entry": { "server": "server.js" },
   "activation": ["onCommand:movie-organizer.organize", "onColumn:movie-organizer.year"],
@@ -424,7 +465,25 @@ Example manifest:
 }
 ```
 
-The manifest schema lives in `contracts/plugin-manifest.ts`. Unknown top-level fields are rejected unless prefixed with `x-`.
+An archive plugin adds VFS providers, operations and commands with recommended keys (excerpt; the required fields are omitted):
+
+```json
+{
+  "id": "acme-zip",
+  "entry": { "server": "server.js" },
+  "contributes": {
+    "vfsProviders": [{ "id": "zip", "label": "Zip", "extensions": [".zip", ".cbz"], "signatures": [{ "offset": 0, "hex": "504b0304" }] }],
+    "operations": [{ "id": "pack", "title": "Pack", "output": "file", "form": { "type": "object", "properties": { "level": { "type": "number" } } } }, { "id": "unpack", "title": "Unpack", "output": "directory" }],
+    "commands": [
+      { "id": "acme-zip.pack", "title": "Pack into zip", "placements": ["contextMenu", "palette"], "keys": ["Alt+F5"] },
+      { "id": "acme-zip.unpack", "title": "Unpack", "placements": ["contextMenu"], "keys": ["Alt+F9"], "when": "fileExtensions == '.zip'" }
+    ],
+    "viewers": [{ "id": "acme-zip.info", "title": "Archive info", "page": "ui/info.html", "extensions": [".zip"], "mobile": true }]
+  }
+}
+```
+
+The manifest schema lives in `contracts/src/plugins/manifest.ts`. Unknown fields are rejected unless prefixed with `x-` (`parsePluginManifest` drops them before strict validation; the JSON Schema states the same rule with `patternProperties`). Key chords use the canonical notation: modifiers in the order Ctrl, Alt, Shift, Meta, each at most once, then the key (`Ctrl+Alt+F5`), so equal chords are equal strings.
 
 ### 8.3 Locations, built-in and installed plugins
 
@@ -435,14 +494,24 @@ The manifest schema lives in `contracts/plugin-manifest.ts`. Unknown top-level f
 
 ### 8.4 Lifecycle
 
-- **Install**: upload, unpack to a temporary folder, validate the manifest, check the SDK range, reject ids that collide with built-in plugins, show requested permissions, ask the user to confirm, move into place, register contributions, emit `plugins.changed`.
-- **Activate**: lazily, on the first matching activation event. The plugin manager starts the host process and calls `activate`.
-- **Idle shutdown**: stop the host after 5 minutes without calls (configurable). Contributions stay registered because they come from the manifest.
-- **Disable**: cancel running tasks of the plugin, stop the host, unregister contributions.
-- **Uninstall**: disable, then delete files. Plugin data is kept unless the user chooses to delete it.
-- **Upgrade**: install the new version next to the old one, switch, then remove the old one.
+Installing, upgrading and removing a plugin take effect only after a controlled restart of the application. Nothing is installed, swapped or unregistered while the server runs. Enabling and disabling take effect immediately. Plugins are still added and removed without rebuilding the application and still run in their own processes.
 
-The hosting strategy is behind the `PluginGateway` port. The default is one process per plugin. A shared host (for example one process with one `worker_thread` per plugin) must be possible later by replacing the adapter only.
+- **Install (staging)**: upload, unpack to a temporary folder, validate the manifest, check the SDK range, reject ids that collide with built-in plugins, show requested permissions, ask the user to confirm, then move the package into a pending area (`/config/plugins/.pending/`). The plugin is listed with the pending change "install"; it becomes active at the next start. Emit `plugins.changed`.
+- **Upgrade (staging)**: the same steps for a new version of an installed plugin; the old version keeps running until the restart. Pending change "upgrade to <version>".
+- **Remove (staging)**: marks the plugin for removal; it keeps working until the restart. Pending change "remove". Plugin data is kept unless the user chooses to delete it.
+- **Cancel a pending change**: discards the staged package or the removal mark.
+- **Apply at startup**: before plugins are loaded, the server applies pending changes in order (remove, upgrade, install): move or delete files, update `/config/plugins/state.json`. A change that fails is reported in the plugin list with its error and does not stop the server.
+- **Activate**: lazily, on the first matching activation event. The plugin coordinator starts a host process and calls `activate`.
+- **Idle shutdown**: stop the host after 5 minutes without calls (configurable). Contributions stay registered because they come from the manifest.
+- **Disable** (no restart): cancel running tasks of the plugin, stop the host, hide its contributions in the UI.
+- **Enable** (no restart): show its contributions again; the host starts lazily.
+
+**Restart.** A restart is a controlled exit of the server process with an exit code that means "restart" (75). In Docker the container restart policy (`restart: unless-stopped`) starts it again. Restart is behind the `ApplicationLifecycle` port, so a future desktop shell can restart in its own way. Two modes:
+
+- **Restart now**: running jobs are cancelled in a controlled way and become `interrupted` (resumable after the restart), then the server exits.
+- **After jobs finish**: the server stops starting new jobs (queued jobs wait and are shown as waiting for the restart), and exits when the running jobs have finished. A scheduled restart can be cancelled; queued jobs then start normally.
+
+**Interfaces.** Plugin package management is behind the `PluginPackageManager` port. Its operations return whether a change takes effect after a restart or immediately, so live installation can be added later by replacing the adapter only, without changes in use cases, contracts or the UI (which shows pending changes only when there are any). The hosting strategy is behind the `PluginHostPool` port (process mechanics) used by the plugin coordinator in the application layer, which implements `PluginGateway` for use cases. The default is one process per plugin. A shared host (for example one process with one `worker_thread` per plugin) must be possible later by replacing the adapter only.
 
 ### 8.5 SDK surface (`@fdash/plugin-sdk`)
 
@@ -474,33 +543,66 @@ export default definePlugin({
 });
 ```
 
+Archive-like plugins also implement VFS providers and operations (types in `contracts`, re-exported by the SDK):
+
+```ts
+export default definePlugin({
+  vfsProviders: {
+    // Runs in the plugin host (browsing) and in job workers (copying out). `source` is read at any
+    // offset through the core; the plugin never gets an OS path.
+    zip: { async open(source, signal) { /* return { list, stat, read, close } over "/inner/paths" */ } },
+  },
+  operations: {
+    // Runs as a pluginOperation step in a job worker.
+    async pack(op) {
+      // op.input (form values), op.inputs, op.outputs, op.fs (read-only, inputs only),
+      // op.openOutput(path) → stream into a core partial file, op.mkdir, op.progress, op.signal
+    },
+  },
+});
+```
+
+**Compatibility** (D3, ADR-0020). The SDK is `0.x` and marked `experimental` (`PLUGIN_API_STABILITY`) until fdash v1. At activation in a host, and at the start of every plugin task or operation sandbox, the host sends `hello { hostVersion, sdkVersions, capabilities }` and the plugin answers `helloReply { sdkVersion, requires, uses }`; a missing required capability stops the plugin with a clear message. Capabilities (`commands`, `columns`, `tasks`, `kv.global`, `kv.user`, `vfs.provider`, `operation.streams`, `frame.v1`) are append-only; new features arrive as new capabilities. Every call into plugin code carries the caller (`{ userId, displayName }`, always the owner in v1), and the key-value store has the scopes `global` and `user` (`kv.get`, `kv.set`, `kv.delete`, `kv.list` with `{ scope, key, value? }`). File content is never inline in plugin RPC: `vfs.read` and `source.read` return a binary `streamId` (ADR-0014).
+
 - Command handlers must be short and return an **action**: `showMessage`, `openForm` (JSON Schema form; the result is passed to a follow-up handler), `startTask`, `submitPlan` (always previewed), `openPath`, `none`.
 - Task results are `{ plan?, report? }`. A report is a table (`columns`, `rows`) rendered by the core.
 - The SDK exposes only types from `contracts`. Plugins never see core internals.
 
 ### 8.6 Declarative UI contributions
 
-- **Commands** with placements: `contextMenu`, `toolbar`, `actionDialog` (shown when a selection is dropped onto a tab and under "More" on mobile), `palette`.
+- **Commands** with placements: `contextMenu`, `toolbar`, `actionDialog` (shown when a selection is dropped onto a tab and under "More" on mobile), `palette`. A command may recommend default keys (`"keys": ["Alt+F5"]`). Keys belong to the keymap, not to the plugin: the recommendation is applied only when the chord is free, a conflict is shown in the keymap settings, and the user can remap or remove it. On mobile, plugin commands appear under "More".
+- **VFS providers**: `{ id, label, extensions, signatures? }`. Enter opens a file as a read-only mounted root (5.1) only when its extension matches and, when the provider declares signatures, one of them matches too (a `.zip` that is not a zip is not opened). Signature matches rank first, then declaration order; the best match opens. A file whose signature matches but whose extension does not (a `.docx`, `.epub` or `.jar` is a zip) is offered only under "Open as", together with the other matching providers (`detectVfsProviders` returns `{ onEnter, openAs }`).
+- **Operations**: `{ id, title, output: "file" | "directory", form? }`, run as `pluginOperation` plan steps (5.3); `output` says what every declared output of the operation is. The plugin's command opens the form and returns a plan (`submitPlan`) with the operation and its declared outputs; the core previews and executes it.
 - **When clauses**: a tiny safe expression language over context keys (`selectionCount`, `selectionKinds`, `fileExtensions`, `rootWritable`, `layout`, `pointer`, `host`, and platform capability keys such as `canRevealInOs`). Implement a small parser and evaluator in `web-core`; never use `eval`.
 - **Columns**: `{ id, title, type: "text" | "number" | "date" | "badge" }`. Values are computed by the plugin host in batches and cached by `(path, mtime, size)`.
 - **Forms**: a JSON Schema subset (string, number, boolean, enum, array of strings) rendered by core components. Plugins may generate the JSON Schema from zod.
 - **Plan preview**: a core component listing every operation as "before → after" with a checkbox per operation, so the user can deselect wrong items before execution.
 - **Reports**: a core table component.
+- **Viewer and side panel pages**: `{ id, title, page, extensions?, mimeTypes?, mobile }` (8.7).
 
-### 8.7 Custom web components
+### 8.7 Custom plugin UI in sandboxed iframes
 
-`web.js` exports React components registered to slots: `viewer` (F3, matched by MIME type or extension) and `sidePanel`. The app loads them with dynamic `import()` from URLs obtained through `CoreClient.pluginAssetUrl` (section 14.1). React, ReactDOM and `@fdash/plugin-sdk/web` are provided through an import map, and plugins mark them as external in their build. Each component renders inside an error boundary, receives only props and an SDK client object, and must declare in the manifest whether it supports touch layouts (`"mobile": true | false`).
+A plugin that needs its own UI in a slot (`viewer` for F3, matched by MIME type or extension; `sidePanel`) ships a plain HTML page with its JavaScript in `ui/`. fdash shows it in an `<iframe sandbox="allow-scripts">` loaded from the same origin through the URL from `CoreClient.pluginAssetUrl` (14.1); the sandbox gives it an opaque origin, so it cannot read cookies, call the API or touch the app's DOM.
+
+- **Messages only.** The page talks to fdash only through `postMessage`, wrapped by `@fdash/plugin-sdk/web` (bundled into the page): calls into the core, the file to display, and events. The calls are a fixed table (`FRAME_RPC` in `contracts/src/plugins/frame-protocol.ts`) with a params and a result schema per method: `listDirectory`, `stat`, `file.url`, `invokeCommand` (the page's own plugin commands), `openPath`, `showMessage`. Both sides validate every message, including params and results, and drop invalid ones. The host accepts a message only when `event.source` is that frame's window, because the opaque origin (`null`) identifies nobody.
+- **File content by capability URL.** File content never travels in messages. `file.url` returns `{ url, expiresInSeconds }` (at most 3600): a short-lived, read-only capability URL for one file, served by the core over HTTP with `Range` support, `Access-Control-Allow-Origin: *` and no cookies, so a viewer streams even a large video directly. Frame calls that read files (`listDirectory`, `stat`, `file.url`) are allowed only when the manifest grants `permissions.fs`.
+- **Theme.** fdash passes its theme as CSS custom properties (colours, fonts, sizes) at start and on every change; the SDK applies them to the page.
+- **Keys and focus.** Shortcuts owned by the app (Escape, F3, tab switching and the others fdash lists at start) are forwarded by the SDK from the iframe to fdash. The iframe may receive focus and hands it back explicitly.
+- **No framework required.** Plugins do not use React or anything else from fdash; replacing the fdash frontend framework does not break plugins. Each page declares in the manifest whether it supports touch layouts (`"mobile": true | false`).
+- Pages and assets are served with `Content-Security-Policy: sandbox allow-scripts` plus the strict policy, and immutable cache headers, so opening a page URL directly in a tab never runs plugin code with the app's origin.
 
 ### 8.8 Permissions and trust
 
-- Permissions declared in the manifest are shown at install time and enforced by the API surface: tasks get a read-only VFS, `t.http` only reaches allowlisted hosts, and there is no write API at all (writes go through plans).
+- Permissions declared in the manifest are shown at install time and enforced by the API surface: tasks get a read-only VFS, `t.http` only reaches allowlisted hosts, and there is no write API at all (writes go through plans, and plugin operations write only declared outputs through core streams).
+- VFS provider code reads only the mount's source file, always through the core: over `source.read` in the plugin host, and as streams served by the worker in a plugin sandbox process (ADR-0013). Operation code reads only its inputs and writes only its declared outputs, both as streams. The sandbox has read access to its plugin directory only and no write or network access, so the rule does not depend on the plugin's good behaviour.
+- Plugin pages: the browser enforces the iframe sandbox, the CSP and the frame RPC rules above, but it cannot enforce `permissions.network` for a page that navigates its own frame to another URL (CSP has no reliable navigation control). The install dialog says so; network allowlists are enforced for server-side code only.
 - Process isolation is **not** a security sandbox. Plugin code could call Node APIs directly. Mitigation: start plugin hosts and plugin task workers with the Node.js permission model (`--permission` with explicit `--allow-fs-read` and `--allow-fs-write` limited to the plugin directory and its data folder) if the chosen Node LTS supports it in a stable form. Record the decision in an ADR.
 - The UI states the trust model clearly: install only plugins you trust.
 - Settings marked `secret` are write-only from the browser's point of view: they are never sent back to the UI after saving.
 
 ### 8.9 Versioning
 
-- `@fdash/plugin-sdk` follows semver. The core supports one SDK major version at a time.
+- `@fdash/plugin-sdk` follows semver. The core supports one SDK major version at a time. Until fdash v1 the SDK is `0.x` and `experimental` (a minor version may change calls); optional host features are negotiated as capabilities in the handshake (8.5, ADR-0020).
 - The manifest's `sdk` range is checked at install and at startup; incompatible plugins are disabled with a clear reason.
 - CI runs all built-in plugins against the current SDK (contract tests).
 
@@ -524,20 +626,40 @@ This scenario defines what the SDK must make possible:
 
 M5 must include a contract test where a fake plugin performs exactly this flow with fake HTTP and VFS.
 
+### 8.12 Reference scenario: archive plugin (not built in v1)
+
+A future plugin works with archives like Total Commander. It must need no core changes beyond sections 5.1, 5.3 and this section; the SDK contract tests for M5 include a fake archive plugin that goes through all four actions:
+
+1. **Browse**: Enter on a file whose extension the provider declares (confirmed by its signature) opens it as a mounted root, and "Open as" offers providers whose signature matches another extension; Backspace at the mount's root returns to the folder holding the archive; the path bar shows the source chain. Archives inside archives open the same way.
+2. **Copy out**: F5 from an archive is an ordinary copy job with the plugin's provider as source, executed in the worker. F6 (move) out of an archive is not offered, because mounts are read-only in v1.
+3. **Pack**: Alt+F5 (plugin command, recommended key) asks for options (form) and returns a plan with one `pluginOperation` whose declared output is the new archive.
+4. **Unpack**: Alt+F9 returns a plan with a `pluginOperation` whose declared output is the target folder (a write scope).
+
+Enter, Backspace and F5 are the core's open, parent and copy commands, which work in mounted roots without plugin commands. Alt+F5 and Alt+F9 belong to the plugin's commands; the defaults are recommendations in the manifest and remappable. On mobile all of them are under "More" or the normal tap and back gestures. The plugin is pure JavaScript or WebAssembly (14.1).
+
 ---
 
 ## 9. Transport: HTTP and WebSocket API
 
-All routes are under `/api/v1`. Request and response bodies are zod schemas from `@fdash/contracts`; the server validates with `fastify-type-provider-zod`; the web client imports the same schemas (no code generation). Paths are passed as `rootId:/path` strings.
+All routes are under `/api/v1`. Request and response bodies are zod schemas from `@fdash/contracts`; the server validates with `fastify-type-provider-zod` (OQ-1 proposes an own contract-driven route layer, ADR-0008); the web client imports the same schemas (no code generation). Paths in bodies use the structured form `{ rootId, mount?, segments[] }`; paths in query strings use the escaped text form (`media:/a.zip//acme-zip.zip:/dir`, 5.1).
+
+Every contract schema converts losslessly to JSON Schema (`z.toJSONSchema`, input and output side); a test walks all schemas and fails on constructs that do not convert (refinements, transforms, regex flags), so black-box clients and generated documentation can follow later (C2).
+
+**Versions** (C3, ADR-0015). Every response carries `x-fdash-api-version` (semver of the HTTP and WebSocket contracts, `API_VERSION`) and `x-fdash-build`. A client whose API major version differs reloads itself at once (at most once per server build and session); a different build with the same API makes the UI offer a reload.
+
+**Idempotency** (B3, ADR-0017). Mutating requests may carry `Idempotency-Key` (`[A-Za-z0-9_-]{8,128}`), unique per user action. A repeat with the same key and request within 10 minutes returns the original outcome; the same key with a different request is `CONFLICT`. Submitting the same plan id twice returns the existing job.
 
 | Method and path | Purpose |
 |---|---|
 | `GET /me` | Current user (in v1 always the single built-in user) |
 | `GET /roots` | Configured roots and capabilities |
-| `GET /fs/list?path=&hidden=` | Directory listing |
+| `GET /root?path=` | The root a path is in, also a mounted one (opened on demand, for example for a tab restored after a restart) |
+| `GET /mounts/providers?source=` | VFS providers that can open a file as a folder, best match first |
+| `POST /mounts` | Open a file as a folder `{ source, providerId? }`; returns the mounted root |
+| `GET /fs/list?path=&hidden=&cursor=&limit=` | Directory listing `{ entries, complete, cursor? }` (C5); v1 returns everything with `complete: true` |
 | `GET /fs/stat?path=` | Single entry |
 | `GET /fs/content?path=&disposition=inline\|attachment` | Preview or download, supports `Range` |
-| `PUT /fs/upload?dir=&name=&conflict=` | Streamed upload |
+| `PUT /fs/upload?dir=&name=&conflict=` | Streamed upload; `name` is one segment in canonical text form |
 | `POST /plans/transfer` | Build a copy or move plan `{ kind, sources[], targetDir, conflictPolicy }`; returns the stored plan with its id |
 | `POST /plans/mkdir`, `POST /plans/rename`, `POST /plans/delete` | Build other core plans |
 | `GET /plans/:id`, `DELETE /plans/:id` | Read a pending plan for preview; discard it when the preview is closed |
@@ -548,14 +670,21 @@ All routes are under `/api/v1`. Request and response bodies are zod schemas from
 | `GET /jobs?status=`, `GET /jobs/:id` | Job list and detail |
 | `POST /jobs/:id/cancel`, `POST /jobs/:id/answer`, `POST /jobs/:id/resume` | Job control |
 | `DELETE /jobs/:id` | Discard a finished, interrupted or draft job |
-| `GET /plugins`, `POST /plugins` (multipart), `POST /plugins/:id/enable`, `POST /plugins/:id/disable`, `DELETE /plugins/:id` | Plugin management |
+| `GET /plugins`, `POST /plugins` (multipart), `POST /plugins/:id/enable`, `POST /plugins/:id/disable`, `DELETE /plugins/:id` | Plugin management. `GET /plugins` returns each plugin with its pending change (`install`, `upgrade` with the target version, `remove`) and whether a restart is required. `POST /plugins` and `DELETE /plugins/:id` stage a change and report when it takes effect (`afterRestart`) |
+| `DELETE /plugins/:id/pending` | Cancel a plugin's pending change |
+| `GET /system/restart` | Restart state: whether changes are pending, whether a restart is scheduled (mode `afterJobs`) or in progress, and how many jobs are still running |
+| `POST /system/restart` | Restart `{ mode: "now" \| "afterJobs" }` |
+| `DELETE /system/restart` | Cancel a scheduled restart |
 | `POST /plugins/:id/commands/:commandId` | Invoke a command `{ context }`, returns an action |
 | `POST /plugins/:id/columns/:columnId` | Compute column values for a batch of paths |
-| `GET /plugins/:id/:version/web.js` | Plugin web bundle, immutable cache headers |
-| `GET /me/settings`, `PATCH /me/settings` | Personal settings of the current user |
-| `GET /me/tab-sets`, `PUT /me/tab-sets/:id`, `DELETE /me/tab-sets/:id` | Saved tab sets of the current user |
+| `GET /plugins/:id/:version/assets/<file>` | Plugin pages and assets for sandboxed iframes; `Content-Security-Policy: sandbox allow-scripts` plus the strict CSP, immutable cache headers |
+| capability URL from frame `file.url` (M5) | Read-only content of one file for a plugin page: short-lived, `Range`, `Access-Control-Allow-Origin: *`, no cookies (8.7) |
+| `GET /me/settings`, `PATCH /me/settings` | Personal settings of the current user: `{ revision, settings }`, the revision also as `ETag`; a patch is a subset of settings sent with `If-Match: "<revision>"` and fails with `CONFLICT` (`details.currentRevision`) when the revision is stale (D2, ADR-0019) |
+| `GET /me/tab-sets`, `PUT /me/tab-sets/:id`, `DELETE /me/tab-sets/:id` | Saved tab sets of the current user, each with a `revision`; saving and deleting name the revision they are based on in `If-Match` (no `If-Match` creates a new tab set) |
 | `GET /plugins/:id/settings`, `PATCH /plugins/:id/settings` | Plugin settings (`secret` values are write-only) |
 | `GET /health` | Health check (no auth) |
+
+While a restart is scheduled, `queued` jobs are returned with `holdReason: "restart"` (the domain status stays `queued`), and submitting a job is accepted but the job waits.
 
 Plans are always built and stored on the server (core plans by the `/plans/*` endpoints, plugin plans by plugin tasks) and submitted by id. The client can only exclude operations, never edit or inject them, and the server validates the plan again at submission. Plans live only in memory with expiry and caps from `fdash.yaml` (section 10.4); an unknown or expired plan id returns `PLAN_EXPIRED`.
 
@@ -563,9 +692,10 @@ Errors use one shape: `{ "error": { "code": "NOT_FOUND", "message": "...", "deta
 
 **WebSocket `/api/v1/events`**
 
-- Client to server: `watch { paths[] }`, `unwatch { paths[] }`. Only directories visible in open tabs are watched.
-- Server to client: `job.updated { job }`, `job.progress { id, progress }` (throttled), `job.question { id, question }`, `fs.changed { path }` (debounced 250 ms per directory), `plugins.changed`, `settings.changed`.
-- The client reconnects with backoff and invalidates cached queries after reconnecting.
+- **Handshake and envelope** (C4, ADR-0015). The client's first message is `hello { apiVersion, lastSeq? }`. The server answers `welcome { apiVersion, build, resumed }` and then either replays the events after `lastSeq` from a short buffer or sends `resync`, after which the client reloads its state over HTTP (v1 may always answer `resync`). Every server message is an envelope `{ seq, type, version, payload }`: `seq` grows by one per event on this server instance, `version` is the payload schema version, so payloads can evolve without breaking older clients. A gap in `seq` makes the client resync.
+- Client to server: `hello`, `watch { paths[] }`, `unwatch { paths[] }`, `mounts.inUse { paths[] }` (the paths the client's tabs show, sent whenever the set of mounts among them changes; a disconnect releases them). Only directories visible in open tabs are watched. Watching a path inside a mount watches the outermost source file instead; a change of that file closes the mount with reason `sourceChanged`.
+- Server to client (payloads): `welcome`, `resync`, `job.updated { job }`, `job.progress { id, progress }` (throttled), `job.question { id, question }`, `fs.changed { path }` (debounced 250 ms per directory), `plugins.changed`, `settings.changed { revision }`, `system.restart { state }` (restart scheduled, cancelled or starting; the client shows the restart overlay when it starts), `mounts.closed { roots, reason }` (root directories of mounts closed while possibly in use because their plugin became unavailable, their source changed or the provider failed; tabs move to the folder of the outermost source).
+- The client reconnects with backoff and sends `hello` with its `lastSeq`. After a restart it reconnects the same way and reloads the page when the server reports a different start id.
 
 ---
 
@@ -575,13 +705,13 @@ State lives in four places, chosen by how the data behaves. Every store is behin
 
 ### 10.1 Instance configuration: `/config/fdash.yaml` (read-only for the app)
 
-Settings that apply to the whole instance and belong to the administrator: roots, job concurrency and limits, retention, plan store limits, upload limits. Edited by hand; the app only reads it at startup (section 13). It is never edited from the UI, and nothing in it is duplicated in UI-editable settings.
+Settings that apply to the whole instance and belong to the administrator: roots, job concurrency and limits, retention, plan store limits, upload limits. Edited by hand; the app only reads it at startup (section 13). The file has `version: 1`; a file without `version` is read as version 1, older versions are migrated in memory before validation, and a newer version stops startup with a clear message (D1, ADR-0018). It is never edited from the UI, and nothing in it is duplicated in UI-editable settings.
 
 ### 10.2 JSON files in `/config` (small, rarely written)
 
 | Data | File | Owner |
 |---|---|---|
-| Personal settings: language, date and size formats, theme, custom keymap, default conflict policy, new-tab start location, default view and sort, show hidden files, home folder | `/config/users/<userId>/settings.json` | user |
+| Personal settings: date and size formats, theme, custom keymap, default conflict policy, new-tab start location, default view and sort, show hidden files, home folder | `/config/users/<userId>/settings.json` | user |
 | Saved tab sets | `/config/users/<userId>/tab-sets.json` | user |
 | Plugin state: enabled, crash count, disabled reason, installed version | `/config/plugins/state.json` | global |
 | Installed plugin packages | `/config/plugins/<id>/<version>/` | global |
@@ -589,7 +719,8 @@ Settings that apply to the whole instance and belong to the administrator: roots
 
 Rules for JSON files:
 - Only the server process writes them, always atomically (write to a temporary file in the same directory, `fsync`, rename).
-- Every read is validated with a zod schema that carries a `schemaVersion`; migrations of the file format run at startup.
+- Every file carries a `schemaVersion` and is read through one mechanism (`defineVersionedFormat` in `adapters-node`, ADR-0018): older versions are migrated one step at a time, then validated with zod; a missing `schemaVersion` is version 0 (written before versioning).
+- Settings and tab sets carry a `revision` that grows by one on every change; a change based on a stale revision fails with `CONFLICT` (D2, ADR-0019).
 - An invalid file stops startup with a clear message naming the file and the problem. The app never silently overwrites a file it could not parse.
 - The files may be edited by hand only while fdash is stopped. The app does not watch them.
 - In v1 the only `userId` is `owner`.
@@ -601,13 +732,14 @@ For data that needs transactions, crash safety or volume.
 | Table | Content |
 |---|---|
 | `jobs` | id, kind, status, owner_id, label, plan_json, draft_json, task_json, progress_json, error_json, attempt, created_at, started_at, finished_at, expires_at (drafts) |
-| `job_steps` | job_id, seq, operation_index, source, target, status, bytes, error_code; index on (job_id, status) |
+| `job_steps` | job_id, seq, ref (step ref in canonical segment text; its format version is stored with the job), operation_index, source, target, status, bytes, error_code; index on (job_id, status) |
 | `job_logs` | job_id, ts, level, message (capped per job) |
-| `plugin_kv` | plugin_id, key, value_json, updated_at; primary key (plugin_id, key) |
+| `plugin_kv` | plugin_id, scope (`global` or `user`), owner_id (empty for `global`), key, value_json, updated_at; primary key (plugin_id, scope, owner_id, key) (D3, ADR-0020) |
 | `schema_meta` | schema version for migrations |
 
 - Use Node's built-in `node:sqlite` module (no native addon to compile, which also matters for the future Electron build). Verify in ADR-0001 that the chosen Node LTS ships it in a usable state and that Electron exposes it; fall back to `better-sqlite3` only if not.
 - WAL mode, `busy_timeout` set, foreign keys on. Only the server process opens the database.
+- JSON columns (`plan_json`, `draft_json`, `task_json`, `progress_json`, `error_json`) are versioned formats like the JSON files (ADR-0018). An interrupted job whose stored plan or task cannot be decoded stays `interrupted` with `notResumable { reason }` instead of stopping startup.
 - Typed access through a thin repository layer in `adapters-node`. Use Drizzle ORM only if it supports `node:sqlite` in the chosen version; otherwise hand-written SQL with zod-validated row mapping. Migrations are numbered SQL files applied at startup.
 - Finished jobs are pruned after `jobs.retentionDays`; drafts expire after `jobs.draftExpiryHours` (both in `fdash.yaml`).
 - `/config` must be on a local disk; SQLite locking is unreliable on NFS or SMB.
@@ -622,7 +754,9 @@ For data that needs transactions, crash safety or volume.
 - A plugin task that produced a plan stores the `planId` in its job result. If the plan has expired or the server restarted, the job shows "plan expired, run again" and submission fails with `PLAN_EXPIRED`.
 - Pending plans hold no locks and block nothing. Every plan is validated again against the current disk state at submission.
 
-Also memory only: computed plugin column values (bounded cache keyed by path, mtime and size) and directory listings (never cached on the server).
+**Mounts** (archives opened as folders) are memory only. A path inside a mount names its source and provider, so tabs and interrupted jobs recreate the mount after a restart; an archive that is gone or a plugin that is disabled leaves the tab at the source's folder with a message.
+
+Also memory only: idempotency keys of mutating requests (10 minutes, at most 10,000; ADR-0017), the WebSocket replay buffer, computed plugin column values (bounded cache keyed by path, mtime and size) and directory listings (never cached on the server).
 
 ### 10.5 Browser (per device)
 
@@ -663,9 +797,9 @@ interface Workspace { panels: [Panel, Panel]; activePanel: 0 | 1; }
 interface Panel { id: string; tabs: Tab[]; activeTabId: string; }
 interface Tab {
   id: string;
-  path: string;                   // "rootId:/a/b"
-  history: { back: string[]; forward: string[] };
-  selection: string[];            // entry names
+  path: VfsPathDto;               // structured path, also inside a mount (5.1)
+  history: { back: VfsPathDto[]; forward: VfsPathDto[] };
+  selection: EntryNameDto[];      // entry names (string or { bytes }), compared with sameName
   cursor?: string;
   sort: { key: "name" | "ext" | "size" | "mtime"; dir: "asc" | "desc" };
   viewMode: "details" | "compact";
@@ -673,6 +807,8 @@ interface Tab {
   locked: boolean;
 }
 ```
+
+A tab inside a mounted root reports it through `mounts.inUse`, so the mount stays open while the tab shows it. "Parent directory" at the root of a mount goes to the folder holding the archive (cursor on the archive). The path bar shows the chain of sources as breadcrumbs.
 
 The model always has two panels. In the single layout, one tab strip shows the tabs of both panels (the first panel's tabs, a visual separator, then the second panel's tabs). The active panel is whichever owns the active tab. New tabs go to the active panel. Switching back to the dual layout restores the two panels unchanged.
 
@@ -689,15 +825,15 @@ Keyboard shortcuts are active in every layout. Users can override layout (auto, 
 
 `Command { id, titleKey, icon?, when, run(ctx) }`. The keymap maps key chords to command ids. Shortcuts are ignored while focus is in a text input, except Escape. Chords are matched on `KeyboardEvent.code` (physical key), not on `key`, so they work with any keyboard layout and with macOS Option combinations.
 
-Browsers reserve some shortcuts in a normal tab (for example Ctrl/Cmd+T, Ctrl/Cmd+W, Ctrl/Cmd+N, Ctrl/Cmd+Tab), so the defaults avoid them. Function keys have browser defaults too (F5 reload, F3 find, F7 caret browsing); the app calls `preventDefault` and the end-to-end suite verifies this in Chromium, Firefox and WebKit. A clickable function-key bar at the bottom of the desktop layout works as a fallback and for discoverability.
+Browsers reserve some shortcuts in a normal tab (for example Ctrl/Cmd+T, Ctrl/Cmd+W, Ctrl/Cmd+N, Ctrl/Cmd+Tab), so the defaults avoid them. Function keys have browser defaults too (F5 reload, F3 find, F7 caret browsing); the app calls `preventDefault` and the end-to-end suite verifies this in Chromium. A clickable function-key bar at the bottom of the desktop layout works as a fallback and for discoverability.
 
 Default desktop keymap (all remappable, conflicts detected):
 
 | Keys | Command |
 |---|---|
 | Tab | Switch active panel |
-| Enter | Open entry |
-| Backspace | Parent directory |
+| Enter | Open entry (a file a VFS provider can open is mounted as a folder) |
+| Backspace | Parent directory (at a mount's root: the folder holding the archive) |
 | Insert, Space | Toggle selection and move cursor down |
 | Shift+Up / Shift+Down | Extend selection |
 | Ctrl+A | Select all |
@@ -717,6 +853,8 @@ Default desktop keymap (all remappable, conflicts detected):
 | Alt+R | Refresh |
 | Alt+H | Toggle hidden files |
 | Ctrl+U | Swap panels |
+
+Plugin commands may recommend default keys in their manifest (for example Alt+F5 pack, Alt+F9 unpack for an archive plugin). They are added only when the chord is free; conflicts are listed in the keymap settings and the user can remap them like any other command. Chords are stored in canonical form (modifiers Ctrl, Alt, Shift, Meta in this order, each once), so "free" is a plain string comparison.
 
 ### 11.5 Target resolution, clipboard and drag to tab
 
@@ -759,12 +897,22 @@ These behaviours are acceptance criteria for M4. All thresholds are constants in
 
 - Web app manifest and service worker caching the app shell, so fdash can be installed on a phone's home screen.
 - Core features must work without the service worker (desktop readiness).
+- The service worker never blocks a new version: it serves the app shell network first and falls back to the cache only offline. A client that sees an incompatible API version reloads (section 9, ADR-0015).
 - `share_target` in the manifest so files shared from other Android apps can be uploaded into a chosen folder.
 
 ### 11.10 Accessibility and i18n
 
 - The file list uses grid or listbox ARIA semantics with a roving tabindex and a visible focus indicator.
-- All UI strings go through i18next; English is the default, Czech the second language. Dates and sizes are formatted with `Intl`.
+- All UI strings go through i18next; English is the only locale in v1. Dates and sizes are formatted with `Intl`.
+
+### 11.11 Plugin changes and restart
+
+- No global bar across the application.
+- In plugin settings, above the plugin list, a notice "Changes take effect after a restart" with the buttons "Restart now" and "After jobs finish", shown while changes are pending.
+- Each affected plugin has a label: "Installs after restart", "Removed after restart", "Updates to <version> after restart".
+- While changes are pending or a restart is scheduled, the Settings menu item shows a small dot.
+- In "After jobs finish" mode, waiting jobs in the jobs panel show "Waiting for application restart", and the panel offers "Cancel scheduled restart".
+- During a restart a short full-screen overlay "Restarting…" is shown; the client reconnects and reloads by itself.
 
 ---
 
@@ -774,11 +922,13 @@ These behaviours are acceptance criteria for M4. All thresholds are constants in
 - **Identity is still a first-class concept** so that several users can be added later without restructuring:
   - Every request is resolved to a `UserIdentity` through the `IdentityProvider` port. v1 ships only `SingleUserIdentityProvider`, which always returns the built-in user `owner`.
   - Every user-owned record carries an `ownerId`: jobs (including drafts), tab sets and per-user preferences. Use cases receive the identity explicitly and filter by it, even though in v1 there is only one value.
-  - Global data (roots, plugins, plugin settings, plugin key-value data) has no owner.
+  - Global data (roots, plugins, plugin settings, plugin key-value data in the `global` scope) has no owner; plugin key-value data in the `user` scope belongs to the calling user.
+  - Every use case asks the `AccessPolicy` port whether the identity may `read`, `write`, `control` or `manage` the resource (root, path, job, plugin, settings, system) before acting (A3, ADR-0016). v1 ships `AllowAllAccessPolicy`; a test runs every use case under a deny-all policy, so per-user rights on roots are a new adapter, not a change to use cases.
   - A later `ProxyHeaderIdentityProvider` (Authelia's `Remote-User` header, accepted only from trusted proxy addresses) and per-user permissions are backlog items.
 - **Deployment guidance (README)**: fdash must not be reachable without the protecting proxy. Do not publish its port to the host or the internet; attach it only to the internal Docker network used by the reverse proxy.
+- **Bind address**: `server.host` defaults to `127.0.0.1`; the Docker image sets `FDASH_HOST=0.0.0.0`. When bound to a non-loopback address, the server logs a prominent warning that fdash has no authentication and must only be reachable through the protecting proxy.
 - **CSRF**: the browser sends the proxy's session cookie automatically, so mutating requests must carry a custom header (`X-Fdash: 1`) and pass an `Origin` check (against `FDASH_PUBLIC_URL` if set, otherwise against the request's `Host`); WebSocket upgrades check `Origin` the same way.
-- **Path safety**: only configured roots are reachable; every path goes through `VfsPath`; the local VFS adapter resolves the real path and verifies that it stays inside the root on every call; the worker re-checks before each step.
+- **Path safety**: only configured roots are reachable; every path goes through `VfsPath` (structured, so a name with `/` or `:` can never be read as a separator); the local VFS adapter resolves the real path and verifies that it stays inside the root on every call; the worker re-checks before each step.
 - **Read-only roots** are enforced in the domain (plan validation) and in the adapter.
 - **Uploads**: configurable size limit; written to a temporary name and renamed on completion.
 - **Serving user files**: HTML, SVG and other active content is served as an attachment or with a sandboxing Content-Security-Policy, never as active content in the app origin.
@@ -796,7 +946,9 @@ These behaviours are acceptance criteria for M4. All thresholds are constants in
 Example with all keys and their defaults:
 
 ```yaml
+version: 1                  # format version of this file (D1); missing means 1
 server:
+  host: 127.0.0.1           # the Docker image sets 0.0.0.0
   port: 8080
   publicUrl: null            # used for the Origin check; falls back to the Host header
   logLevel: info
@@ -829,6 +981,7 @@ plugins:
 
 | Environment variable | Overrides |
 |---|---|
+| `FDASH_HOST` | `server.host` |
 | `FDASH_PORT` | `server.port` |
 | `FDASH_PUBLIC_URL` | `server.publicUrl` |
 | `FDASH_LOG_LEVEL` | `server.logLevel` |
@@ -836,7 +989,7 @@ plugins:
 | `PUID` / `PGID` | User and group the server runs as (container entrypoint, default `1000`) |
 
 - **Docker image**: multi-stage build (install, build, runtime) on `node:<LTS>-slim`; an entrypoint drops privileges to PUID/PGID (for example with `setpriv`); one exposed port; `HEALTHCHECK` on `/api/v1/health`; volumes `/config` and `/data`.
-- Provide an example `docker-compose.yml` in the README.
+- Provide an example `docker-compose.yml` in the README with `restart: unless-stopped`. The README explains that installing, upgrading or removing a plugin restarts the server process (exit code 75) and relies on this restart policy; without a restart policy the server stays stopped after such a restart.
 - Logs: JSON to stdout. Worker and plugin logs are forwarded over IPC and tagged with `jobId` or `pluginId`.
 
 ---
@@ -864,11 +1017,11 @@ Constraints that must hold from M0:
 The same plugin package must work, without changes or rebuilds, on the Docker server with the web UI and in the future Electron application. Rules:
 
 1. **Only the SDK, never the environment.** Plugins get paths, storage, settings, network access and platform information exclusively through the SDK. They never read environment variables, absolute OS paths, `process.cwd()` or deployment-specific URLs.
-2. **Only VfsPath.** Plugins see and return `rootId:/path` strings, never OS paths. This works the same for Docker volumes and for local folders on a desktop machine (including Windows later).
-3. **No direct I/O built-ins.** Plugin server code must not import `node:fs`, `node:child_process`, `node:net`, `node:http(s)`, `node:worker_threads` or similar. Pure computation built-ins (`node:crypto`, `node:path` for string handling of names, `node:util`) are allowed. The plugin template enforces this with an ESLint rule, and the Node.js permission model backs it up at runtime (section 8.8).
-4. **Pure JavaScript or WebAssembly only.** No native Node addons in plugins: their binary interface differs between Node.js and Electron and between operating systems. A plugin that needs heavy computation uses WebAssembly.
+2. **Only VfsPath.** Plugins see and return structured `VfsPath` values (text form only for display), never OS paths. This works the same for Docker volumes and for local folders on a desktop machine (including Windows later).
+3. **No direct I/O built-ins.** Plugin server code must not import `node:fs`, `node:child_process`, `node:net`, `node:http(s)`, `node:worker_threads` or similar. Pure computation built-ins (`node:crypto`, `node:path` for string handling of names, `node:util`) are allowed. The plugin template enforces this with a lint rule, and the Node.js permission model backs it up at runtime (section 8.8).
+4. **Pure JavaScript or WebAssembly only.** No native Node addons in plugins: their binary interface differs between Node.js and Electron and between operating systems. A plugin that needs heavy computation uses WebAssembly (for example compression in an archive plugin).
 5. **Process launching is the core's job.** Plugin hosts and plugin task workers are started through `ProcessLauncher`. On the server this is `child_process.fork`; in Electron the desktop ADR will choose between Electron's utility processes and `child_process.fork` with Electron's Node mode. Plugins cannot tell the difference.
-6. **Plugin web assets are resolved, never hard-coded.** The web app obtains plugin asset URLs from `CoreClient.pluginAssetUrl(pluginId, version, file)` and builds the import map from them. On the server this returns `/api/v1/plugins/<id>/<version>/<file>`; in Electron it will return a custom protocol URL. Plugin web components never construct URLs to the core themselves; they talk to the core only through the SDK client object they receive as a prop.
+6. **Plugin web assets are resolved, never hard-coded.** The web app obtains the URL of a plugin page from `CoreClient.pluginAssetUrl(pluginId, version, file)` and loads it into a sandboxed iframe. On the server this returns `/api/v1/plugins/<id>/<version>/assets/<file>`; in Electron it will return a custom protocol URL. Plugin pages never construct URLs to the core; they talk to fdash only through `postMessage`, wrapped by `@fdash/plugin-sdk/web` (8.7), so they do not depend on the web app's framework.
 7. **Capabilities instead of assumptions.** The SDK exposes `ctx.platform`: `{ host: "server" | "desktop", capabilities: { openWithSystem, revealInOs, ... } }`, and the same values are available in `when` clauses (`host`, `canRevealInOs`, ...). A plugin that wants a desktop-only feature declares it with a `when` clause, so it is hidden on the web instead of failing.
 8. **Same permissions everywhere.** Network allowlists, read-only VFS for tasks and plan-only mutations apply identically in both deployments.
 9. **Tested host-agnostic.** The SDK contract test suite runs every built-in plugin against a fake host in both `host: "server"` and `host: "desktop"` configurations from M5 onwards.
@@ -881,23 +1034,35 @@ Work expected later, not now: the Electron shell itself, an `IpcCoreClient`, Win
 
 ### 15.1 Commands
 
-- `pnpm check`: TypeScript build (`tsc -b`), ESLint, Prettier check, dependency-cruiser, Vitest. Must pass before every commit. Keep it fast (target under 2 minutes on a laptop).
-- `pnpm test:e2e`: Playwright (desktop browsers and mobile emulation).
+- `pnpm check`: TypeScript build (`tsc -b`), Biome (format check and lint), ESLint (type-aware rules), dependency-cruiser, Knip, Vitest. Must pass before every commit. Keep it fast (target under 2 minutes on a laptop).
+- `pnpm test:e2e`: Playwright in Chromium (desktop and Android emulation).
 - `pnpm dev`: server, worker build watch and web dev server together.
 
 ### 15.2 Test strategy
 
 | Layer | What and how |
 |---|---|
-| domain | Pure unit tests; property-based tests (fast-check) for `VfsPath` parsing and the job state machine |
-| application | Every use case with in-memory adapters (`InMemoryVfs`, `InMemoryJobRepository`, `FakeClock`, `FakeScheduler`) |
+| domain | Pure unit tests; property-based tests (fast-check) for `VfsPath` text round trips including nested mounted paths, names with colons, slashes and invalid UTF-8 bytes, canonical escapes, `EntryName` byte round trips, and the job state machine (including non-resumable jobs); plan validation of mounted sources and plugin operation outputs |
+| application | Every use case with in-memory adapters (`InMemoryVfs`, `InMemoryJobRepository`, `FakeClock`, `FakeScheduler`); the mount lifetime model with property tests; `RootResolver` with a fake archive provider (nested mounts, idle closing, forced closing) |
 | adapters-node | Integration tests against real temporary directories and a real SQLite file; JSON stores: atomic write survives a simulated crash between write and rename, invalid file stops startup with a clear error, schema version migration; PlanStore: expiry after TTL, eviction by count and by size, owner isolation |
+| restart | "Restart now": running jobs end `interrupted` and resume after the restart; "After jobs finish": no new job starts while the restart is scheduled, the server exits with code 75 when running jobs finish; cancelling a scheduled restart lets queued jobs start; `ApplicationLifecycle` is called exactly once |
 | jobs | Integration tests spawning real workers: success; crash mid-job (exit code 1); hang that ignores cancel (must be killed within grace period plus 3 s); cancel during a large copy (no partial file left); server restart (job becomes interrupted, then resumes); conflict question and answer; cross-device move semantics where testable |
-| contracts | Schema round trips; invalid IPC message leads to worker kill and job failure |
-| plugins | SDK contract test for the movie-organizer flow with fakes; all built-in plugins against the current SDK in both `host: "server"` and `host: "desktop"` configurations; host crash and auto-disable; template lint rule rejects forbidden built-ins |
+| contracts | Schema round trips; every schema converts losslessly to JSON Schema (C2); invalid IPC message leads to worker kill and job failure; path DTO round trips (property test, including names with invalid UTF-8) |
+| processes | `MessageTransport` with real processes: JSON, connect, disconnect and exit events, abort, peer death; 1 GiB through a binary stream in each direction at most 3 times slower than a bare pipe (and under 30 s), with a negative control proving base64 in JSON would fail the limit (ADR-0014) |
+| access | Every use case under a deny-all `AccessPolicy` refuses or hides everything, and works under allow-all (A3) |
+| plugins | Staging a package (unpack, manifest and SDK range validation, permission confirmation) into the pending area without activating it; applying pending install, upgrade and removal at startup, including a failing change that does not stop the server; enable and disable without restart; SDK contract test for the movie-organizer flow with fakes; SDK contract test with a fake archive plugin that goes through browse, copy out, pack and unpack (8.12); a plugin operation cannot write outside its declared outputs and leaves no partial file after cancel or crash; the iframe protocol (messages validated both ways, app keys forwarded, focus hand-over); all built-in plugins against the current SDK in both `host: "server"` and `host: "desktop"` configurations; host crash and auto-disable; template lint rule rejects forbidden built-ins |
 | security | Path traversal (`..`, encoded variants, symlink escape), writes to read-only roots, upload size limit; CSRF header and `Origin` checks; user-owned records always carry `ownerId` and use cases filter by identity (tested with a fake provider returning two different users) |
 | web-core | Reducers, target resolution, when clauses, keymap conflicts, layout hysteresis, gesture classification |
-| end-to-end | Desktop (Chromium, Firefox, WebKit): keyboard navigation, selection, F5 copy with progress, cancel, conflict dialog. Mobile emulation (an Android phone and an iPhone profile): swipe between tabs, swipe past last tab creates a tab, long-press selection, range selection, drag to tab and action dialog, clipboard paste |
+| end-to-end | Desktop (Chromium): keyboard navigation, selection, F5 copy with progress, cancel, conflict dialog. Mobile emulation (one Android phone profile in Chromium): swipe between tabs, swipe past last tab creates a tab, long-press selection, range selection, drag to tab and action dialog, clipboard paste |
+
+**UI test selectors** (owner decision; details and the `data-testid` registry in `docs/testing.md`). End-to-end and component tests must survive refactoring of components and a change of UI framework, as long as the UI stays a web UI:
+
+1. Elements are found by accessibility role and accessible name (`getByRole`, `getByLabel`), and by `data-testid` only where an element has no meaningful role or name (a panel, a file row, the tab strip, the "+ New tab" page).
+2. Forbidden: CSS classes, DOM structure (nesting, child order), XPath, internal component names, and texts that are not the element's accessible name. A lint rule enforces this for Playwright and component tests.
+3. `data-testid` values are part of the UI contract: kebab-case by meaning, not appearance (`file-panel-left`, `tab-strip`, `file-row`, `jobs-drawer`, `new-tab-page`), listed with a description in `docs/testing.md`; changing or removing one requires updating `docs/testing.md` in the same commit (a test checks code and registry agree).
+4. Tests run with the UI language fixed to English. If more locales are added, tests for them check only that translations exist, not behaviour.
+5. All end-to-end selectors and interactions live in a page object layer (`e2e/pages/`: `FilePanel`, `TabStrip`, `JobsDrawer`, `ClipboardBar`, `ActionDialog`, ...). Specs use only page objects, never selectors, so a UI change touches only page objects.
+6. When an element cannot be found by role, treat it as an accessibility bug and fix the accessibility; do not add a `data-testid` by reflex.
 
 ### 15.3 Coding conventions
 
@@ -909,17 +1074,19 @@ Work expected later, not now: the Electron shell itself, an `IpcCoreClient`, Win
 - Time and ids are always injected (`Clock`, `IdGenerator`) so tests are deterministic.
 - Structured logging with `jobId` and `pluginId` fields. Never log file contents or secrets.
 - Conventional Commits.
+- UI tests follow the selector rules of 15.2: role and accessible name first, documented `data-testid` second, through page objects; never CSS classes, DOM structure, XPath or non-accessible texts.
 
 ### 15.4 Architecture enforcement
 
 - dependency-cruiser rules mirror section 4.1 exactly.
-- ESLint `no-restricted-imports` blocks `node:*`, `react`, `zod` and I/O libraries in `domain` and `application`, and blocks browser I/O APIs outside `apps/web/src/infrastructure/`.
+- Lint import restrictions (Biome `noRestrictedImports`) block `node:*`, `react`, `zod` and I/O libraries in `domain` and `application`, and blocks browser I/O APIs outside `apps/web/src/infrastructure/`.
+- An architecture test (`tooling/architecture/src/ipc-boundary.test.ts`) forbids `process.send`, `process.on("message")` and similar outside the transport adapters: process links go only through `MessageTransport`.
 - CI fails on any violation.
 
 ### 15.5 Documentation
 
 - `docs/architecture.md` is updated in the same change that alters the architecture.
-- ADRs (context, decision, consequences) for significant decisions. Write these in M0: ADR-0001 stack and versions, ADR-0002 process per job, ADR-0003 plugin execution contexts, ADR-0004 VfsPath model, ADR-0005 single database writer, ADR-0006 future desktop shell (Electron) and deployment-agnostic plugins.
+- ADRs (context, decision, consequences) for significant decisions. Write these in M0: ADR-0001 stack and versions, ADR-0002 process per job, ADR-0003 plugin execution contexts, ADR-0004 VfsPath model, ADR-0005 single database writer, ADR-0006 future desktop shell (Electron) and deployment-agnostic plugins, ADR-0007 job coordination in the application layer. The owner's additions of 2026-12-19 added ADR-0013 (plugin sandbox process) to ADR-0020 (plugin SDK compatibility); the index is `docs/adr/README.md`.
 - The plugin authoring guide (`docs/plugins.md`) is written together with the SDK in M5.
 
 ---
@@ -928,33 +1095,38 @@ Work expected later, not now: the Electron shell itself, an `IpcCoreClient`, Win
 
 **M0: Foundation**
 Monorepo, tooling, `pnpm check`, dependency rules with a failing fixture, `AGENTS.md`, `CLAUDE.md`, initial ADRs, CI (GitHub Actions), empty apps that start, Dockerfile skeleton.
+Also in M0 (owner additions of 2026-12-19): structured `VfsPath` with escaped text form and invalid UTF-8 names (A1, A2); `AccessPolicy` with the deny-all test (A3); idempotency keys (B3); `MessageTransport` with binary streams and the throughput test (C1); lossless JSON Schema conversion test (C2); version headers and the WebSocket envelope contracts (C3, C4); listing envelope (C5); versioned stored formats and `fdash.yaml` `version` (D1); revisions (D2); plugin handshake, capabilities, caller identity and KV scopes (D3).
 Accept when: `pnpm check` is green; the violation fixture makes CI fail; `docker build` succeeds; `GET /api/v1/health` returns OK.
 
 **M1: Domain and read path**
 `VfsPath`, `Entry`, roots from configuration, `LocalVfsProvider` (list, stat, read), read use cases, HTTP endpoints, `IdentityProvider` port with `SingleUserIdentityProvider`, CSRF and `Origin` checks, security tests.
+Also: listings use the envelope `{ entries, complete, cursor? }`; names with invalid UTF-8 bytes, colons and percent signs list, stat and download correctly; read use cases check `AccessPolicy`.
 Accept when: listing a generated 10,000-entry directory takes under 500 ms in the integration test; all traversal tests pass; mutating requests without the CSRF header or with a foreign `Origin` are rejected.
 
 **M2: Desktop UI, read-only**
-`web-core` workspace model; dual layout with tabs; keyboard navigation and selection; sorting; quick search; path bar; virtualized list; English and Czech; download; personal settings stored in `/config/users/<userId>/settings.json` (language, keymap, view defaults) with the atomic JSON store.
-Accept when: Playwright keyboard suite passes in Chromium, Firefox and WebKit.
+`web-core` workspace model; dual layout with tabs; keyboard navigation and selection; sorting; quick search; path bar; virtualized list; UI strings through i18next (English); download; personal settings stored in `/config/users/<userId>/settings.json` (keymap, view defaults) with the atomic JSON store.
+Also: the UI offers a reload when the server reports a new build; settings changes send their revision and handle `CONFLICT`.
+Accept when: Playwright keyboard suite passes in Chromium.
 
 **M3: Background jobs**
 Supervisor, worker, IPC protocol, all core operations, plan builder and validator, in-memory `PlanStore` with expiry and caps, SQLite job storage on `node:sqlite`, conflict handling, progress over WebSocket, cancellation escalation, restart recovery, jobs drawer, F5/F6/F7/F8, rename, upload.
-Accept when: the job isolation suite (crash, hang, cancel, restart, conflict) passes; closing and reopening the browser shows correct job state.
+Also: workers talk to the supervisor only through `MessageTransport`; plan submission is idempotent by plan id and the web client sends idempotency keys; job JSON columns are versioned formats and unreadable interrupted jobs are `notResumable`; the WebSocket uses `hello`, `welcome`, `resync` and the envelope.
+Accept when: the job isolation suite (crash, hang, cancel, restart, conflict) passes 10 times in a row with real processes; closing and reopening the browser shows correct job state.
 
 **M4: Mobile layout and clipboard**
 Layout and input policy, single layout tab strip, scroll-snap tab paging, phantom pages, long-press selection, bottom action bar, clipboard drafts (copy, cut, paste, repeat, add), drag to tab and action dialog (desktop and mobile), folder picker, saved tab sets, PWA manifest and share target.
-Accept when: the mobile Playwright suite passes on both emulated phone profiles; resizing a desktop window across the breakpoint keeps all tabs and selection.
+Also: the service worker serves the app shell network first and never blocks a new version.
+Accept when: the mobile Playwright suite passes on the emulated Android profile; resizing a desktop window across the breakpoint keeps all tabs and selection.
 
 **M5: Plugins**
-Manifest schema, plugin manager, plugin host process (lazy activation, idle shutdown, backoff, auto-disable), plugin tasks as jobs, plan preview, declarative contributions (commands, columns, forms, reports), web extensions with import map and error boundary, install, uninstall, enable and disable UI, published SDK package and plugin template, plugin authoring guide. Built-in plugins: text viewer, image viewer, checksum (a task that returns a report).
-Accept when: a plugin is installed from a zip and removed again without restarting the server; killing a plugin host does not affect the UI or running jobs; the movie-organizer contract test passes.
+Manifest schema, plugin manager, plugin host process (lazy activation, idle shutdown, backoff, auto-disable), plugin tasks as jobs, plan preview, declarative contributions (commands with recommended keys, columns, forms, reports), plugin pages in sandboxed iframes with the `postMessage` SDK, VFS providers with mounted roots (open, nested, idle closing, copy out in workers), plugin operations (`pluginOperation` steps with declared outputs), install, upgrade and uninstall with staging and controlled restart (both modes, cancellable), enable and disable UI, published SDK package and plugin template, plugin authoring guide. Built-in plugins: text viewer, image viewer, checksum (a task that returns a report). Also: plugin sandbox processes for provider and operation code in jobs (ADR-0013); the plugin handshake with capabilities and `user`-scoped KV (ADR-0020); per-method frame RPC validation, `event.source` checks and capability URLs for file content; `outputDone` finalisation of operation outputs; Enter versus "Open as" provider detection; watching mounts through their outermost source.
+Accept when: a plugin is installed from a package and removed without rebuilding the application, with a controlled restart; disabling and enabling works without a restart; killing a plugin host does not affect the UI or running jobs; the movie-organizer contract test passes; the fake archive plugin contract test passes all four actions (browse, copy out, pack, unpack) without core changes; a viewer page in an iframe receives the theme and a file and forwards Escape to the app.
 
 **M6: Hardening and release**
 CSP, upload limits, final Docker image (PUID/PGID, health check), README with a docker-compose example where fdash sits only on an internal network behind a reverse proxy with Authelia forward authentication, performance and accessibility passes.
 Accept when: `docker compose up` on a clean machine works end to end following only the README.
 
-**Backlog after v1:** movie organizer plugin, trash and undo, remote VFS providers, archives as folders, thumbnails, folder download as zip, desktop application, identity from proxy headers (Authelia) and multiple users with permissions.
+**Backlog after v1:** black-box API tests against the HTTP and WebSocket contracts; JSON Schema files generated from the contracts into the repository; documentation of every on-disk format with its versions; paginated listings (provider cursors) and the WebSocket replay buffer; movie organizer plugin, archive plugin (zip, tar, 7z; browse, copy out, pack, unpack on the M5 provider and operation APIs), writing into archives (writable mounts), trash and undo, remote VFS providers, thumbnails, folder download as zip, desktop application, identity from proxy headers (Authelia) and multiple users with permissions.
 
 ---
 
@@ -963,7 +1135,7 @@ Accept when: `docker compose up` on a clean machine works end to end following o
 - How the Electron application launches worker and plugin processes (utility processes or `child_process.fork` in Node mode), and its transport (`IpcCoreClient` or Fastify bound to localhost).
 - Exact use of the Node.js permission model for plugin processes.
 - Trash design (per-root `.fdash-trash` folder or none).
-- Streaming listings for directories with hundreds of thousands of entries.
+- Paging of listings for directories with hundreds of thousands of entries (the contract already has `cursor` and `complete`; providers and the UI still return and load everything).
 - Encryption at rest for plugin secrets.
 - Plugin distribution beyond zip upload (URL install, registry).
 
@@ -973,10 +1145,16 @@ Accept when: `docker compose up` on a clean machine works end to end following o
 
 | Term | Meaning |
 |---|---|
-| Root | Configured top-level location, usually a mounted volume |
-| VfsPath | Root id plus relative path segments; the only path type in the core |
+| Root | Configured top-level location, usually a mounted volume, or a mounted root |
+| Mounted root (mount) | A file opened as a read-only folder by a plugin VFS provider; a path inside it carries `mount { source, providerId }`, text form `<source>//<providerId>:/...` |
+| VFS provider (plugin) | Plugin code that presents a file (an archive) as a directory tree |
+| VfsPath | `{ rootId, mount?, segments[] }`: configured root, optional mount and name segments; the only path type in the core; text form for display and URLs only |
+| RootKey | Identity of the tree a path lives in (configured root id or canonical mount text); a map key, never parsed |
+| MessageTransport | The port for every process link: JSON messages plus raw binary streams |
+| Plugin sandbox | Process started by a job worker to run plugin provider or operation code with read access to its plugin directory only |
 | Entry | A file, directory, symlink or other item in a listing |
-| Operation | One filesystem mutation (mkdir, copy, move, rename, delete, writeFile) |
+| Operation | One filesystem mutation (mkdir, copy, move, rename, delete, writeFile, pluginOperation) |
+| Plugin operation | Plugin code run as a plan step in a worker; writes only its declared outputs through core streams |
 | Plan | Validated list of operations with a conflict policy, executed as a job |
 | Job | Background execution of a plan or plugin task in its own worker process |
 | Draft | Clipboard job with sources but no target yet |
@@ -985,7 +1163,7 @@ Accept when: `docker compose up` on a clean machine works end to end following o
 | Worker | OS process executing one job |
 | Plugin host | OS process running one plugin's short calls |
 | Plugin task | Long plugin work executed as a job in a worker |
-| Contribution | Something a plugin adds declaratively: command, column, setting, viewer |
+| Contribution | Something a plugin adds declaratively: command, column, setting, VFS provider, operation, viewer or side panel page |
 | Action | Declarative result of a plugin command (show message, open form, start task, submit plan) |
 | Panel / Tab | Workspace model; one panel holds several tabs |
 | Layout | Single (one tab strip) or dual (two panels), chosen from available width |

@@ -1,0 +1,68 @@
+# ADR-0014: MessageTransport with JSON messages and raw binary streams
+
+- **Status:** Accepted (owner decisions C1 and "large binary data", 2026-12-19)
+- **Date:** 2026-12-19
+
+## Context
+
+The server talks to job workers and plugin hosts, and workers will talk to plugin sandboxes
+(ADR-0013). The first implementation used Node's fork IPC directly in several places, which ties
+every process to Node and makes a worker in another language (for example a Rust worker over stdio)
+a rewrite. File content also has to cross these links (copy out of an archive, plugin reads, pack and
+unpack). Sending it inside JSON messages means base64, which costs about a third more bytes and, as
+measured, several times the CPU time.
+
+## Decision
+
+- **Port.** `MessageTransport` (`application/src/ports/message-transport.ts`) is the only way code on
+  either side of a process link talks to the other side:
+  - `send(message)` carries plain JSON values only (no Node types, no handles). Fork IPC uses
+    `serialization: "json"`.
+  - `onMessage`, `onConnect` (once, immediately when already connected), `onDisconnect` (once; after
+    it `send` returns false and open streams fail), `close()`.
+  - Binary streams: `openStream()` returns an `OutgoingBinaryStream` (`id`, `write` with
+    backpressure, `end`, `abort`); `onStream` delivers `IncomingBinaryStream`s (async iterable of
+    `Uint8Array`, `cancel`). A JSON message announces a stream by its id; the bytes follow on the
+    stream.
+  - `ManagedProcess` (from `ProcessLauncher`) extends it with `pid`, `onExit` and `kill`; the process
+    exit event belongs there, not to the transport.
+- **Rule.** Binary data over about 1 MiB (typically file content) never travels in a JSON message.
+  Plugin RPC results for reads return a `streamId` (`vfs.read`, `source.read`).
+- **Node adapter** (`adapters-node/src/process/stream-transport.ts`, `StreamTransport`): JSON over the
+  fork IPC channel plus two dedicated pipes for bytes, fd 4 (parent to child) and fd 5 (child to
+  parent); stdio of a forked child is `["ignore", "inherit", "inherit", "ipc", "pipe", "pipe"]`. Frames
+  are `[u32 streamId][u32 length][bytes]` big endian; length 0 ends a stream, `0xFFFFFFFF` aborts it;
+  writes are split into frames of at most 1 MiB so streams interleave; the reader parses frames
+  without copying payloads and pauses the pipe when more than 8 MiB are buffered across streams. The
+  child side (`connectToParent`) opens the fds with `fs.createReadStream` and `fs.createWriteStream`,
+  which work under `--permission` (a `net.Socket` on an fd would need `--allow-net`).
+- **Where bytes do not cross a process link at all.** On-disk copies and moves are done by the worker
+  directly through its VFS providers; downloads and uploads are streamed by the server over HTTP.
+  Plugin pages in the browser read a file through a short-lived capability URL over HTTP (frame
+  `file.url`), never through messages. The transport carries bytes only where a plugin or a mount
+  source lives in another process.
+- **Tests.** `stream-transport.test.ts` with real processes: JSON plus connect, disconnect and exit;
+  abort; peer death fails open streams; 1 GiB in each direction must take at most 3 times a bare pipe
+  of the same size (floor 0.5 s) and under 30 s; a negative control proves base64 over JSON would fail
+  that limit (measured on 256 MiB). Local results: bare pipe about 0.35 s/GiB, transport about
+  0.7 s/GiB child to parent and 1.0 s/GiB parent to child, base64 over JSON about 3.3 s/GiB.
+  `tooling/architecture/src/ipc-boundary.test.ts` fails when code outside the transport adapters uses
+  `process.send`, `process.on("message")` or similar directly.
+- In-memory pair for tests: `createTransportPair()` in `@fdash/application/testing`.
+
+## Alternatives considered
+
+- Fork IPC with base64 for bytes: simplest, but measured at about 10 times a bare pipe per GiB.
+- Fork IPC `serialization: "advanced"` (structured clone with `Buffer`): Node-only, still copies
+  every chunk through the IPC channel, and would let non-JSON values into the protocol.
+- A Unix socket or TCP per link: needs `--allow-net` under the permission model and a rendezvous;
+  Windows named pipes later. Inherited pipes need neither.
+- One pipe multiplexing JSON and bytes: JSON then waits behind large frames (heartbeats and cancel
+  would be delayed); separate channels keep control messages prompt.
+
+## Consequences
+
+- A worker in another language implements the same framing over stdio (JSON lines on one stream,
+  frames on another); the change scenario "Rust worker over stdio" needs a new adapter only.
+- Windows support needs the fd inheritance checked (libuv supports extra stdio pipes on Windows).
+- Each side must consume or cancel every incoming stream; otherwise backpressure stalls the pipe.

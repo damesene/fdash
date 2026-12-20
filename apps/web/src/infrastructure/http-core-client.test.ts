@@ -1,0 +1,86 @@
+import { describe, expect, it } from "vitest";
+import { type FetchFunction, HttpCoreClient } from "./http-core-client.ts";
+
+function respond(
+  status: number,
+  body: unknown,
+): { fetch: FetchFunction; calls: { url: string; init: RequestInit }[] } {
+  const calls: { url: string; init: RequestInit }[] = [];
+  return {
+    calls,
+    fetch: (url, init) => {
+      calls.push({ url, init });
+      const text = typeof body === "string" ? body : JSON.stringify(body);
+      return Promise.resolve(
+        new Response(text, {
+          status,
+          headers: {
+            "content-type": "application/json",
+            "x-fdash-api-version": "1.0.0",
+            "x-fdash-build": "b7",
+          },
+        }),
+      );
+    },
+  };
+}
+
+const root = {
+  path: { rootId: "media", segments: [] },
+  label: "Media",
+  capabilities: {
+    writable: true,
+    caseSensitive: true,
+    supportsSymlinks: true,
+    supportsPosixPermissions: true,
+  },
+};
+
+describe("HttpCoreClient", () => {
+  it("reports the server's API and build version from every response", async () => {
+    const client = new HttpCoreClient({ fetch: respond(200, { roots: [root] }).fetch });
+    const seen: unknown[] = [];
+    client.onServerVersions((versions) => seen.push(versions));
+    await client.listRoots();
+    expect(seen).toEqual([{ apiVersion: "1.0.0", build: "b7" }]);
+  });
+
+  it("lists roots from the versioned API and validates the response", async () => {
+    const server = respond(200, { roots: [root] });
+    const result = await new HttpCoreClient({ fetch: server.fetch }).listRoots();
+    expect(result).toEqual({ ok: true, value: { roots: [root] } });
+    expect(server.calls[0]?.url).toBe("/api/v1/roots");
+    expect(server.calls[0]?.init.method).toBe("GET");
+  });
+
+  it("reports a contract mismatch as a protocol error", async () => {
+    const result = await new HttpCoreClient({
+      fetch: respond(200, { roots: [{ id: "media" }] }).fetch,
+    }).listRoots();
+    expect(result).toMatchObject({ ok: false, error: { kind: "protocol" } });
+  });
+
+  it("maps the error envelope to an api error with its code", async () => {
+    const result = await new HttpCoreClient({
+      fetch: respond(404, { error: { code: "NOT_FOUND", message: "gone" } }).fetch,
+    }).me();
+    expect(result).toEqual({
+      ok: false,
+      error: { kind: "api", code: "NOT_FOUND", message: "gone" },
+    });
+  });
+
+  it("treats a proxy error page as a network error", async () => {
+    const result = await new HttpCoreClient({
+      fetch: respond(502, "<html>Bad gateway</html>").fetch,
+    }).health();
+    expect(result).toMatchObject({ ok: false, error: { kind: "network" } });
+  });
+
+  it("reports an unreachable server as a network error", async () => {
+    const result = await new HttpCoreClient({
+      fetch: () => Promise.reject(new TypeError("Failed to fetch")),
+    }).health();
+    expect(result).toMatchObject({ ok: false, error: { kind: "network" } });
+  });
+});

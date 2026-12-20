@@ -1,0 +1,17 @@
+{
+  "name": "@fdash/contracts",
+  "version": "0.0.0",
+  "private": true,
+  "description": "zod schemas for every wire format.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "@fdash/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "dependencies": {
+    "zod": "4.6.7"
+  }
+}

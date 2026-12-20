@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  push:
+    branches: [dev, main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 26
+      - name: Install pnpm
+        run: npm install --global pnpm@12.29.0
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: pnpm check
+        run: pnpm check
+      - name: Dependency audit
+        run: pnpm audit --audit-level=high
+      - name: Install Chromium for Playwright
+        run: pnpm exec playwright install --with-deps --only-shell chromium
+      - name: End-to-end tests
+        run: pnpm test:e2e
+
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build image
+        run: docker build -t fdash:ci .
+      - name: Start container and check health
+        run: |
+          mkdir -p "$RUNNER_TEMP/media"
+          docker run -d --name fdash -p 8080:8080 \
+            -e FDASH_ROOTS=media=/data/media \
+            -v "$RUNNER_TEMP/media:/data/media" fdash:ci
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8080/api/v1/health; then exit 0; fi
+            sleep 1
+          done
+          docker logs fdash
+          exit 1

@@ -1,0 +1,14 @@
+{
+  "extends": "../../tooling/tsconfig/pure.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "dist",
+    "tsBuildInfoFile": "dist/.tsbuildinfo"
+  },
+  "include": ["src"],
+  "references": [
+    {
+      "path": "../domain"
+    }
+  ]
+}

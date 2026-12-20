@@ -1,0 +1,68 @@
+import { z } from "zod";
+import {
+  ConflictPolicySchema,
+  IdSchema,
+  PathSegmentSchema,
+  TimestampSchema,
+  VfsPathSchema,
+} from "./common.ts";
+
+export const OperationSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("mkdir"), path: VfsPathSchema }),
+  z.object({ type: z.literal("copy"), from: VfsPathSchema, to: VfsPathSchema }),
+  z.object({ type: z.literal("move"), from: VfsPathSchema, to: VfsPathSchema }),
+  z.object({ type: z.literal("rename"), path: VfsPathSchema, newName: PathSegmentSchema }),
+  z.object({ type: z.literal("delete"), path: VfsPathSchema }),
+  z.object({ type: z.literal("writeFile"), path: VfsPathSchema, contentBase64: z.base64() }),
+  /** Plugin code run in the job worker; writes only `declaredOutputs`, through core streams. */
+  z.object({
+    type: z.literal("pluginOperation"),
+    pluginId: z.string().min(1),
+    operationId: z.string().min(1),
+    input: z.json(),
+    inputs: z.array(VfsPathSchema),
+    declaredOutputs: z.array(VfsPathSchema).min(1),
+  }),
+]);
+
+export const PlanOriginSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("core") }),
+  z.object({ kind: z.literal("plugin"), pluginId: z.string().min(1) }),
+]);
+
+export const PlanSchema = z.object({
+  id: IdSchema,
+  title: z.string(),
+  origin: PlanOriginSchema,
+  operations: z.array(OperationSchema),
+  conflictPolicy: ConflictPolicySchema,
+  requiresConfirmation: z.boolean(),
+  /** When the pending plan expires if not accessed again; absent inside job records. */
+  expiresAt: TimestampSchema.optional(),
+});
+
+export const TransferPlanRequestSchema = z.object({
+  kind: z.enum(["copy", "move"]),
+  sources: z.array(VfsPathSchema).min(1),
+  targetDir: VfsPathSchema,
+  conflictPolicy: ConflictPolicySchema,
+});
+
+export const CreateFolderPlanRequestSchema = z.object({
+  parent: VfsPathSchema,
+  /** A segment like those of paths, so a name with escaped bytes survives (G44). */
+  name: PathSegmentSchema,
+});
+
+export const RenamePlanRequestSchema = z.object({
+  path: VfsPathSchema,
+  /** A segment like those of paths: renaming keeps or sets bytes that are not UTF-8 (G44). */
+  newName: PathSegmentSchema,
+});
+
+export const DeletePlanRequestSchema = z.object({
+  paths: z.array(VfsPathSchema).min(1),
+});
+
+export type OperationDto = z.infer<typeof OperationSchema>;
+export type PlanDto = z.infer<typeof PlanSchema>;

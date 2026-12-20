@@ -1,0 +1,163 @@
+import { type ChildProcess, fork } from "node:child_process";
+import type { Readable, Writable } from "node:stream";
+import type {
+  ExitListener,
+  IncomingBinaryStream,
+  ManagedProcess,
+  OutgoingBinaryStream,
+  ProcessLauncher,
+  ProcessPermissions,
+  ProcessSpec,
+} from "@fdash/application";
+import { CHILD_BINARY_IN_FD, CHILD_BINARY_OUT_FD } from "./binary-fds.ts";
+import { StreamTransport } from "./stream-transport.ts";
+
+/**
+ * Launches Node.js children with `child_process.fork` and connects them through a
+ * {@link StreamTransport}: JSON messages over the IPC channel (`serialization: "json"`, never
+ * handles) and raw binary streams over two extra pipes (fd 4 into the child, fd 5 out of it).
+ * On POSIX the child gets a new process group (`detached`) so the whole group can be signalled with
+ * `kill(-pid)`. Children are not tied to the parent's lifetime by the OS; they must exit when the
+ * link disconnects (`connectToParent`).
+ */
+export class ForkProcessLauncher implements ProcessLauncher {
+  readonly #platform: NodeJS.Platform;
+
+  constructor(platform: NodeJS.Platform = process.platform) {
+    this.#platform = platform;
+  }
+
+  spawn(spec: ProcessSpec): ManagedProcess {
+    const ownGroup = this.#platform !== "win32";
+    const child = fork(spec.entry, [...(spec.args ?? [])], {
+      detached: ownGroup,
+      execArgv: [...(spec.runtimeArgs ?? []), ...permissionArgs(spec.permissions)],
+      env: { ...(spec.env ?? {}) },
+      serialization: "json",
+      stdio: ["ignore", "inherit", "inherit", "ipc", "pipe", "pipe"],
+    });
+    return new ForkedProcess(child, ownGroup);
+  }
+}
+
+export function permissionArgs(permissions: ProcessPermissions | undefined): string[] {
+  if (permissions === undefined) {
+    return [];
+  }
+  return [
+    "--permission",
+    ...permissions.fsRead.map((location) => `--allow-fs-read=${location}`),
+    ...permissions.fsWrite.map((location) => `--allow-fs-write=${location}`),
+    ...(permissions.allowNetwork ? ["--allow-net"] : []),
+    ...(permissions.allowChildProcess ? ["--allow-child-process"] : []),
+    ...(permissions.allowWorkers ? ["--allow-worker"] : []),
+  ];
+}
+
+class ForkedProcess implements ManagedProcess {
+  readonly #child: ChildProcess;
+  readonly #ownGroup: boolean;
+  readonly #transport: StreamTransport;
+  readonly #exitListeners: ExitListener[] = [];
+  #exit: { code: number | null; signal: string | null } | undefined;
+
+  constructor(child: ChildProcess, ownGroup: boolean) {
+    this.#child = child;
+    this.#ownGroup = ownGroup;
+    const pipes: readonly unknown[] = child.stdio;
+    const toChild = pipes[CHILD_BINARY_IN_FD] as Writable;
+    const fromChild = pipes[CHILD_BINARY_OUT_FD] as Readable;
+    this.#transport = new StreamTransport(
+      {
+        send: (message) =>
+          child.connected &&
+          child.send(message as object, (error) => {
+            // Delivery failures surface as a disconnect or exit; nothing to do per message.
+            void error;
+          }),
+        onMessage: (listener) => child.on("message", (message: unknown) => listener(message)),
+        onDisconnect: (listener) => child.once("disconnect", listener),
+        isConnected: () => child.connected,
+        close: () => {
+          if (child.connected) child.disconnect();
+        },
+      },
+      toChild,
+      fromChild,
+    );
+    child.once("exit", (code, signal) => this.#finish(code, signal));
+    // A spawn failure emits "error" and possibly no "exit".
+    child.once("error", () => {
+      if (child.pid === undefined) this.#finish(null, null);
+    });
+  }
+
+  get pid(): number | undefined {
+    return this.#child.pid;
+  }
+
+  send(message: unknown): boolean {
+    return this.#transport.send(message);
+  }
+
+  onMessage(listener: (message: unknown) => void): void {
+    this.#transport.onMessage(listener);
+  }
+
+  onConnect(listener: () => void): void {
+    this.#transport.onConnect(listener);
+  }
+
+  onDisconnect(listener: () => void): void {
+    this.#transport.onDisconnect(listener);
+  }
+
+  openStream(): OutgoingBinaryStream {
+    return this.#transport.openStream();
+  }
+
+  onStream(listener: (stream: IncomingBinaryStream) => void): void {
+    this.#transport.onStream(listener);
+  }
+
+  close(): void {
+    this.#transport.close();
+  }
+
+  onExit(listener: ExitListener): void {
+    if (this.#exit !== undefined) {
+      listener(this.#exit.code, this.#exit.signal);
+      return;
+    }
+    this.#exitListeners.push(listener);
+  }
+
+  kill(signal: "SIGTERM" | "SIGKILL"): void {
+    const pid = this.#child.pid;
+    if (pid === undefined || this.#exit !== undefined) {
+      return;
+    }
+    try {
+      if (this.#ownGroup) {
+        process.kill(-pid, signal);
+      } else {
+        this.#child.kill(signal);
+      }
+    } catch (error) {
+      // ESRCH: the group is already gone, which is the desired state.
+      if (!(error instanceof Error && "code" in error && error.code === "ESRCH")) {
+        throw error;
+      }
+    }
+  }
+
+  #finish(code: number | null, signal: string | null): void {
+    if (this.#exit !== undefined) {
+      return;
+    }
+    this.#exit = { code, signal };
+    for (const listener of this.#exitListeners.splice(0)) {
+      listener(code, signal);
+    }
+  }
+}

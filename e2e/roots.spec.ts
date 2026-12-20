@@ -1,0 +1,22 @@
+import { expect, test } from "@playwright/test";
+import { FdashApp } from "./pages/fdash-app.ts";
+
+test("the roots overview lists configured roots through the whole stack", async ({ page }) => {
+  const app = new FdashApp(page);
+  await app.open();
+  await expect(app.roots.entries).toHaveCount(2);
+  await expect(app.roots.root("media")).toBeVisible();
+  await expect(app.roots.readOnlyRoot("archive")).toBeVisible();
+});
+
+test("deep links fall back to the SPA while unknown API routes answer the error envelope", async ({
+  page,
+  request,
+}) => {
+  const app = new FdashApp(page);
+  await app.open("/media/some/folder");
+  await expect(app.shell).toBeVisible();
+  const api = await request.get("/api/v1/does-not-exist");
+  expect(api.status()).toBe(404);
+  expect(await api.json()).toMatchObject({ error: { code: "NOT_FOUND" } });
+});

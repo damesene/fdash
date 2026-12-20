@@ -1,0 +1,94 @@
+import { z } from "zod";
+import { ROOT_ID_PATTERN } from "./common.ts";
+
+/**
+ * Schema of `/config/fdash.yaml` with the brief's defaults. Unknown keys are rejected so that a typo
+ * stops startup instead of being ignored.
+ */
+
+const positiveInt = z.int().positive();
+
+export const RootConfigSchema = z.strictObject({
+  id: z.string().regex(ROOT_ID_PATTERN, "Root id must match ^[a-z0-9][a-z0-9_-]{0,31}$"),
+  /** OS location of the root inside the container (or on the desktop machine). */
+  path: z.string().min(1),
+  writable: z.boolean().default(true),
+  label: z.string().min(1).optional(),
+});
+
+/** Version of the `fdash.yaml` format. Older files are migrated by the loader (D1). */
+export const CONFIG_VERSION = 1;
+
+const SERVER_DEFAULTS = { host: "127.0.0.1", port: 8080, publicUrl: null, logLevel: "info" } as const;
+const JOBS_DEFAULTS = {
+  maxConcurrent: 4,
+  maxConcurrentPerRoot: 2,
+  fastLaneSlots: 2,
+  retentionDays: 30,
+  draftExpiryHours: 24,
+  cancelGraceSeconds: 5,
+  heartbeatTimeoutSeconds: 15,
+  verifyCrossDeviceMoveWithChecksum: false,
+} as const;
+const PLANS_DEFAULTS = {
+  ttlMinutes: 30,
+  maxPerUser: 50,
+  maxTotalMegabytes: 50,
+  maxWriteFileKilobytes: 1024,
+} as const;
+const UPLOADS_DEFAULTS = { maxFileMegabytes: 4096 } as const;
+const PLUGINS_DEFAULTS = { idleShutdownMinutes: 5, callTimeoutSeconds: 5 } as const;
+
+/**
+ * Only constructs that convert to JSON Schema without loss (C2): defaults are plain values, and
+ * rules JSON Schema cannot state (unique root ids) are checked by the loader.
+ */
+export const FdashConfigSchema = z.strictObject({
+  version: z.literal(CONFIG_VERSION),
+  server: z
+    .strictObject({
+      host: z.string().min(1).default(SERVER_DEFAULTS.host),
+      port: z.int().min(1).max(65_535).default(SERVER_DEFAULTS.port),
+      publicUrl: z.url().nullable().default(SERVER_DEFAULTS.publicUrl),
+      logLevel: z
+        .enum(["trace", "debug", "info", "warn", "error", "fatal"])
+        .default(SERVER_DEFAULTS.logLevel),
+    })
+    .default(SERVER_DEFAULTS),
+  /** Root ids must be unique; the loader reports duplicates. */
+  roots: z.array(RootConfigSchema).min(1, "At least one root is required"),
+  jobs: z
+    .strictObject({
+      maxConcurrent: positiveInt.default(JOBS_DEFAULTS.maxConcurrent),
+      maxConcurrentPerRoot: positiveInt.default(JOBS_DEFAULTS.maxConcurrentPerRoot),
+      fastLaneSlots: z.int().nonnegative().default(JOBS_DEFAULTS.fastLaneSlots),
+      retentionDays: positiveInt.default(JOBS_DEFAULTS.retentionDays),
+      draftExpiryHours: positiveInt.default(JOBS_DEFAULTS.draftExpiryHours),
+      cancelGraceSeconds: positiveInt.default(JOBS_DEFAULTS.cancelGraceSeconds),
+      heartbeatTimeoutSeconds: positiveInt.default(JOBS_DEFAULTS.heartbeatTimeoutSeconds),
+      verifyCrossDeviceMoveWithChecksum: z.boolean().default(JOBS_DEFAULTS.verifyCrossDeviceMoveWithChecksum),
+    })
+    .default(JOBS_DEFAULTS),
+  plans: z
+    .strictObject({
+      ttlMinutes: positiveInt.default(PLANS_DEFAULTS.ttlMinutes),
+      maxPerUser: positiveInt.default(PLANS_DEFAULTS.maxPerUser),
+      maxTotalMegabytes: positiveInt.default(PLANS_DEFAULTS.maxTotalMegabytes),
+      /** Size limit of `writeFile` content (brief: default 1 MiB). */
+      maxWriteFileKilobytes: positiveInt.default(PLANS_DEFAULTS.maxWriteFileKilobytes),
+    })
+    .default(PLANS_DEFAULTS),
+  uploads: z
+    .strictObject({ maxFileMegabytes: positiveInt.default(UPLOADS_DEFAULTS.maxFileMegabytes) })
+    .default(UPLOADS_DEFAULTS),
+  plugins: z
+    .strictObject({
+      idleShutdownMinutes: positiveInt.default(PLUGINS_DEFAULTS.idleShutdownMinutes),
+      callTimeoutSeconds: positiveInt.default(PLUGINS_DEFAULTS.callTimeoutSeconds),
+    })
+    .default(PLUGINS_DEFAULTS),
+});
+
+export type FdashConfigInput = z.input<typeof FdashConfigSchema>;
+export type FdashConfig = z.output<typeof FdashConfigSchema>;
+export type RootConfig = z.output<typeof RootConfigSchema>;

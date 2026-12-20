@@ -1,0 +1,85 @@
+export type { Brand } from "./brand.ts";
+export { CONFLICT_POLICIES, type ConflictPolicy, type ConflictResolution, numberedName } from "./conflict.ts";
+export type { DirectoryListing, Entry, EntryKind } from "./entry.ts";
+export {
+  displayName,
+  type EntryName,
+  entryNameFromBytes,
+  entryNameToBytes,
+  hasEscapedBytes,
+  isHiddenName,
+  parseEntryName,
+  splitExtension,
+} from "./entry-name.ts";
+export {
+  DOMAIN_ERROR_CODES,
+  type DomainError,
+  type DomainErrorCode,
+  domainError,
+  type ErrorDetails,
+  isDomainErrorCode,
+} from "./errors.ts";
+export { OWNER_IDENTITY, OWNER_USER_ID, type UserIdentity } from "./identity.ts";
+export {
+  type JobId,
+  type PlanId,
+  type ProviderId,
+  parseJobId,
+  parsePlanId,
+  parseProviderId,
+  parseRootId,
+  parseUserId,
+  type RootId,
+  type UserId,
+} from "./ids.ts";
+export {
+  INITIAL_PROGRESS,
+  JOB_STATUSES,
+  type Job,
+  type JobDraft,
+  type JobKind,
+  type JobProgress,
+  type JobResult,
+  type JobStatus,
+  type JobTask,
+} from "./job.ts";
+export { addToDraft, consumeCutDraft, createDraftJob, createPlanJob } from "./job-factory.ts";
+export {
+  canTransition,
+  isActive,
+  isTerminal,
+  JOB_TRANSITIONS,
+  type TransitionOptions,
+  transitionJob,
+} from "./job-state-machine.ts";
+export { type JobStep, type JobStepStatus, type StepRef, stepRef } from "./job-step.ts";
+export { mountChain, pathLineage } from "./mount.ts";
+export {
+  type JsonValue,
+  type Operation,
+  type OperationType,
+  operationSources,
+  operationTargets,
+  operationWrites,
+} from "./operation.ts";
+export { isPartialFileFor, isPartialLocationAllowed, partialFileName } from "./partial-file.ts";
+export { pathContains, pathKey } from "./path-key.ts";
+export { createPlan, excludeOperations, type Plan, type PlanInput, type PlanOrigin } from "./plan.ts";
+export {
+  buildCreateFolderPlan,
+  buildDeletePlan,
+  buildRenamePlan,
+  buildTransferPlan,
+  type TransferPlanInput,
+} from "./plan-builder.ts";
+export { type PlanIssue, type PlanValidationContext, validatePlan } from "./plan-validator.ts";
+export { andThen, type Err, err, mapResult, type Ok, ok, type Result, unwrap } from "./result.ts";
+export type { Root, RootCapabilities } from "./root.ts";
+export {
+  decodeSegment,
+  encodeSegment,
+  MAX_MOUNT_DEPTH,
+  type MountSpec,
+  type RootKey,
+  VfsPath,
+} from "./vfs-path.ts";

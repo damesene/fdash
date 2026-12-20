@@ -1,0 +1,249 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
+import { cruise, type ICruiseResult } from "dependency-cruiser";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import {
+  buildForbiddenRules,
+  NO_NODE_BUILTINS,
+  NO_THIRD_PARTY,
+  PACKAGE_KEYS,
+  PACKAGE_RULES,
+  type PackageKey,
+  PLUGIN_FORBIDDEN_BUILTINS,
+  RESOLVE_OPTIONS,
+  workspaceRuleName,
+} from "./rules.ts";
+
+/**
+ * Proves that every dependency rule fails on a violation. A throwaway repository is generated with
+ * one violating file per forbidden category, plus allowed imports as a positive control, and the
+ * real rule set is run against it.
+ */
+
+interface Case {
+  readonly file: string;
+  readonly content: string;
+  /**
+   * Rule that must report this file, `undefined` for a file that must stay clean, or `null` for a
+   * helper file that is not asserted (the second half of a cycle is reported on the first file).
+   */
+  readonly rule: string | undefined | null;
+}
+
+const dirOf = (key: PackageKey): string => (key === "plugins" ? "plugins/alpha" : PACKAGE_RULES[key].dir);
+
+function importFrom(fromFile: string, targetFile: string): string {
+  const specifier = relative(dirname(fromFile), targetFile);
+  return `import { marker } from "${specifier.startsWith(".") ? specifier : `./${specifier}`}";\nexport const used = marker;\n`;
+}
+
+function buildCases(): Case[] {
+  const cases: Case[] = [];
+  for (const from of PACKAGE_KEYS) {
+    for (const target of PACKAGE_KEYS) {
+      if (target === from) continue;
+      const file = `${dirOf(from)}/src/workspace/to-${target}.ts`;
+      const allowed = PACKAGE_RULES[from].allowed.includes(target);
+      cases.push({
+        file,
+        content: importFrom(file, `${dirOf(target)}/src/index.ts`),
+        rule: allowed ? undefined : workspaceRuleName(from),
+      });
+    }
+  }
+  for (const key of NO_NODE_BUILTINS) {
+    cases.push({
+      file: `${dirOf(key)}/src/builtin.ts`,
+      content: `import { readFileSync } from "node:fs";\nexport const used = readFileSync;\n`,
+      rule: "no-node-builtins",
+    });
+  }
+  for (const key of NO_THIRD_PARTY) {
+    cases.push(
+      {
+        file: `${dirOf(key)}/src/library.ts`,
+        content: `import pad from "left-pad";\nexport const used = pad;\n`,
+        rule: "no-third-party-in-core",
+      },
+      {
+        file: `${dirOf(key)}/src/library.test.ts`,
+        content: `import pad from "left-pad";\nexport const used = pad;\n`,
+        rule: undefined,
+      },
+    );
+  }
+  cases.push(
+    {
+      file: "packages/contracts/src/library.ts",
+      content: `import pad from "left-pad";\nexport const used = pad;\n`,
+      rule: "contracts-only-zod",
+    },
+    {
+      file: "packages/contracts/src/schema.ts",
+      content: `import { z } from "zod";\nexport const used = z;\n`,
+      rule: undefined,
+    },
+    {
+      file: "packages/web-core/src/react.ts",
+      content: `import React from "react";\nexport const used = React;\n`,
+      rule: "web-core-no-react",
+    },
+    {
+      file: "packages/ui-kit/src/react.ts",
+      content: `import React from "react";\nexport const used = React;\n`,
+      rule: undefined,
+    },
+    {
+      file: "plugins/alpha/src/other-plugin.ts",
+      content: importFrom("plugins/alpha/src/other-plugin.ts", "plugins/beta/src/index.ts"),
+      rule: "plugins-isolated",
+    },
+    {
+      file: "plugins/alpha/src/crypto.ts",
+      content: `import { createHash } from "node:crypto";\nexport const used = createHash;\n`,
+      rule: undefined,
+    },
+    {
+      file: "apps/server/src/deep.ts",
+      content: importFrom("apps/server/src/deep.ts", "packages/domain/src/internal.ts"),
+      rule: "no-deep-imports",
+    },
+    {
+      file: "apps/server/src/testing-entry.ts",
+      content: importFrom("apps/server/src/testing-entry.ts", "packages/application/src/testing/index.ts"),
+      rule: undefined,
+    },
+    {
+      file: "apps/worker/src/persist.ts",
+      content: importFrom("apps/worker/src/persist.ts", "packages/adapters-node/src/server.ts"),
+      rule: "single-writer",
+    },
+    {
+      file: "packages/job-runtime/src/persist.ts",
+      content: importFrom("packages/job-runtime/src/persist.ts", "packages/adapters-node/src/server.ts"),
+      rule: "single-writer",
+    },
+    {
+      file: "packages/job-runtime/src/sqlite.ts",
+      content: `import { DatabaseSync } from "node:sqlite";\nexport const used = DatabaseSync;\n`,
+      rule: "single-writer-sqlite",
+    },
+    {
+      file: "packages/adapters-node/src/sqlite.ts",
+      content: `import { DatabaseSync } from "node:sqlite";\nexport const used = DatabaseSync;\n`,
+      rule: undefined,
+    },
+    {
+      file: "apps/server/src/persist.ts",
+      content: importFrom("apps/server/src/persist.ts", "packages/adapters-node/src/server.ts"),
+      rule: undefined,
+    },
+    {
+      file: "packages/domain/src/cycle-a.ts",
+      content: `import { b } from "./cycle-b.ts";\nexport const a = () => b;\n`,
+      rule: "no-circular",
+    },
+    {
+      file: "packages/domain/src/cycle-b.ts",
+      content: `import { a } from "./cycle-a.ts";\nexport const b = () => a;\n`,
+      rule: null,
+    },
+    {
+      file: "packages/domain/src/unresolvable.ts",
+      content: `import { gone } from "./missing.ts";\nexport const used = gone;\n`,
+      rule: "not-to-unresolvable",
+    },
+  );
+  for (const key of ["plugins", "plugin-template"] as const) {
+    for (const builtin of PLUGIN_FORBIDDEN_BUILTINS) {
+      cases.push({
+        file: `${dirOf(key)}/src/io/${builtin.replace("/", "-")}.ts`,
+        content: `import * as io from "node:${builtin}";\nexport const used = io;\n`,
+        rule: "plugins-no-io-builtins",
+      });
+    }
+  }
+  return cases;
+}
+
+function write(root: string, file: string, content: string): void {
+  mkdirSync(dirname(join(root, file)), { recursive: true });
+  writeFileSync(join(root, file), content);
+}
+
+function scaffold(root: string, cases: readonly Case[]): void {
+  for (const key of PACKAGE_KEYS) {
+    write(root, `${dirOf(key)}/src/index.ts`, "export const marker = 1;\n");
+  }
+  write(root, "plugins/beta/src/index.ts", "export const marker = 1;\n");
+  write(root, "packages/domain/src/internal.ts", "export const marker = 1;\n");
+  write(root, "packages/adapters-node/src/server.ts", "export const marker = 1;\n");
+  write(root, "packages/application/src/testing/index.ts", "export const marker = 1;\n");
+  for (const name of ["left-pad", "zod", "react"]) {
+    write(
+      root,
+      `node_modules/${name}/package.json`,
+      JSON.stringify({ name, version: "1.0.0", main: "index.js" }),
+    );
+    write(root, `node_modules/${name}/index.js`, "module.exports = {};\n");
+  }
+  for (const item of cases) {
+    write(root, item.file, item.content);
+  }
+}
+
+describe("dependency rules (brief 4.1)", () => {
+  const cases = buildCases();
+  let root: string;
+  let violations: ICruiseResult["summary"]["violations"];
+
+  beforeAll(async () => {
+    // On disk, not in /tmp (which may be memory-backed).
+    const base = fileURLToPath(new URL("../../../.test-tmp/", import.meta.url));
+    mkdirSync(base, { recursive: true });
+    root = mkdtempSync(join(base, "architecture-"));
+    scaffold(root, cases);
+    const result = await cruise(
+      ["apps", "packages", "plugins", "templates"],
+      {
+        baseDir: root,
+        validate: true,
+        ruleSet: { forbidden: buildForbiddenRules() },
+        tsPreCompilationDeps: true,
+        doNotFollow: { path: "node_modules" },
+      },
+      RESOLVE_OPTIONS,
+    );
+    if (typeof result.output === "string") throw new Error("Expected a structured cruise result");
+    violations = result.output.summary.violations;
+  }, 120_000);
+
+  afterAll(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  const rulesFor = (file: string): string[] =>
+    violations.filter((violation) => violation.from === file).map((violation) => violation.rule.name);
+
+  it("covers every forbidden workspace import of every package", () => {
+    const expected = PACKAGE_KEYS.flatMap((from) =>
+      PACKAGE_KEYS.filter((to) => to !== from && !PACKAGE_RULES[from].allowed.includes(to)),
+    );
+    expect(cases.filter((item) => item.rule?.startsWith("workspace-imports-")).length).toBe(expected.length);
+  });
+
+  it.each(cases.flatMap((item) => (typeof item.rule === "string" ? [[item.file, item.rule] as const] : [])))(
+    "%s is reported by %s",
+    (file, rule) => {
+      expect(rulesFor(file)).toContain(rule);
+    },
+  );
+
+  it.each(cases.filter((item) => item.rule === undefined).map((item) => [item.file] as const))(
+    "%s (allowed) is not reported",
+    (file) => {
+      expect(rulesFor(file)).toEqual([]);
+    },
+  );
+});

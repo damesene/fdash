@@ -1,0 +1,27 @@
+{
+  "name": "@fdash/adapters-node",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Node.js implementations of application ports.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "@fdash/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./server": {
+      "@fdash/source": "./src/server.ts",
+      "types": "./dist/server.d.ts",
+      "default": "./dist/server.js"
+    }
+  },
+  "dependencies": {
+    "@fdash/application": "workspace:*",
+    "@fdash/contracts": "workspace:*",
+    "@fdash/domain": "workspace:*",
+    "pino": "10.4.0",
+    "yaml": "2.9.1",
+    "zod": "4.6.7"
+  }
+}

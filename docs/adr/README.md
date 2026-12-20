@@ -1,0 +1,38 @@
+# Architecture decision records
+
+One file per decision: `NNNN-kebab-case-title.md`, numbered sequentially, created from
+[`template.md`](template.md). Never rewrite an accepted ADR; supersede it with a new one.
+
+Statuses: `Proposed`, `Accepted`, `Superseded by ADR-NNNN`, `Rejected`.
+
+| ADR                                                      | Title                                                                         | Status   |
+| -------------------------------------------------------- | ----------------------------------------------------------------------------- | -------- |
+| [0001](0001-stack-and-versions.md)                       | Stack and versions                                                            | Accepted |
+| [0002](0002-process-per-job.md)                          | Process per job                                                               | Accepted |
+| [0003](0003-plugin-execution-contexts.md)                | Plugin execution contexts                                                     | Accepted |
+| [0004](0004-vfs-path-model.md)                           | VfsPath model                                                                 | Accepted |
+| [0005](0005-single-database-writer.md)                   | Single database writer                                                        | Accepted |
+| [0006](0006-future-desktop-shell.md)                     | Future desktop shell (Electron) and deployment-agnostic plugins               | Accepted |
+| [0007](0007-job-coordination-in-application.md)          | Job coordination in the application layer                                     | Accepted |
+| [0008](0008-contract-driven-http-routes.md)              | Contract-driven HTTP routes without fastify-type-provider-zod                 | Proposed |
+| [0009](0009-build-output-with-tsc.md)                    | Compile Node packages with tsc instead of tsup                                | Proposed |
+| [0010](0010-plugin-tasks-without-root-access.md)         | Plugin tasks get no roots and read files through the supervisor               | Proposed |
+| [0011](0011-plugin-coordination-in-application.md)       | Plugin coordination in the application layer                                  | Proposed |
+| [0012](0012-plugin-changes-take-effect-after-restart.md) | Plugin package changes take effect after a controlled restart                 | Accepted |
+| [0013](0013-plugin-code-in-a-sandbox-process.md)         | Plugin code in a job runs in a sandbox process                                | Proposed |
+| [0014](0014-message-transport-with-binary-streams.md)    | MessageTransport with JSON messages and raw binary streams                    | Accepted |
+| [0015](0015-versions-and-event-envelope.md)              | API and build versions, WebSocket envelope with resume                        | Accepted |
+| [0016](0016-access-policy.md)                            | AccessPolicy port checked by every use case                                   | Accepted |
+| [0017](0017-idempotent-mutations.md)                     | Idempotent mutating requests                                                  | Accepted |
+| [0018](0018-versioned-stored-formats.md)                 | Every stored format carries a version and has migrations                      | Accepted |
+| [0019](0019-revisions-for-user-data.md)                  | Revisions for user settings and tab sets                                      | Accepted |
+| [0020](0020-plugin-sdk-compatibility.md)                 | Plugin SDK compatibility: handshake, capabilities, caller identity, KV scopes | Accepted |
+
+ADRs required in milestone M0 (brief section 15.5):
+
+- ADR-0001 Stack and versions
+- ADR-0002 Process per job
+- ADR-0003 Plugin execution contexts
+- ADR-0004 VfsPath model
+- ADR-0005 Single database writer
+- ADR-0006 Future desktop shell (Electron) and deployment-agnostic plugins
