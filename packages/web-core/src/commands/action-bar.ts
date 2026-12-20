@@ -48,8 +48,10 @@ export interface ActionBarInput {
   readonly selectionCount: number;
   /** Whether a clipboard draft exists (Paste is shown only then). */
   readonly hasDraft: boolean;
-  /** Ids of the commands enabled now, in the order "More" lists them (`CommandRegistry.available`). */
+  /** Ids of the commands "More" may list that are enabled now, in the order it lists them. */
   readonly enabledCommandIds: readonly string[];
+  /** Whether a command on the bar can run now (the bar's own commands need not be in More's list). */
+  readonly isEnabled: (commandId: string) => boolean;
 }
 
 /**
@@ -59,11 +61,10 @@ export interface ActionBarInput {
  * (Copy to, Move to, Paste, plugin commands); commands on the bar are not repeated there.
  */
 export function actionBar(input: ActionBarInput): readonly ActionBarItem[] {
-  const enabled = new Set(input.enabledCommandIds);
   const command = (commandId: string, extra = true): ActionBarItem => ({
     kind: "command",
     commandId,
-    enabled: extra && enabled.has(commandId),
+    enabled: extra && input.isEnabled(commandId),
   });
   const shown: ActionBarItem[] = input.selectionMode
     ? SELECTION_COMMAND_IDS.map((id) => command(id, id !== "entry.rename" || input.selectionCount === 1))

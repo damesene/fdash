@@ -169,8 +169,7 @@ test("a path longer than the row scrolls sideways with a finger and never change
   const tab = await app.single.activeTab.getAttribute("aria-label");
   await app.single.expectCrumbShown("fifth-level-folder", true);
   await app.single.expectCrumbShown("Roots", false);
-  await app.single.swipePathRight();
-  await app.single.swipePathRight();
+  await app.single.swipePathUntilShown("Roots");
   await app.single.expectCrumbShown("Roots", true);
   await expect(app.single.activeTab).toHaveAccessibleName(tab ?? "");
   await app.single.expectFolder("fifth-level-folder");
@@ -193,8 +192,7 @@ test("tapping a crumb above keeps the deeper folders in the path row until anoth
   await app.single.goTo(DEEP_PATH);
   await app.single.expectFolder("fifth-level-folder");
   const trail = ["Roots", "work", ...DEEP_PATH.split("/").slice(2)];
-  await app.single.swipePathRight();
-  await app.single.swipePathRight();
+  await app.single.swipePathUntilShown("work");
   await app.single.tapCrumb("work");
   await app.single.expectFolder("work");
   await app.single.expectTrail(trail, "work");

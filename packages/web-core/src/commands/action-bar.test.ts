@@ -27,6 +27,7 @@ describe("action bar", () => {
       selectionCount: 1,
       hasDraft: true,
       enabledCommandIds: ENABLED,
+      isEnabled: (id: string) => (ENABLED as readonly string[]).includes(id),
     });
     expect(bar.map(label)).toEqual([
       "entry.delete",
@@ -57,6 +58,7 @@ describe("action bar", () => {
       selectionCount: 3,
       hasDraft: false,
       enabledCommandIds: ENABLED,
+      isEnabled: (id: string) => (ENABLED as readonly string[]).includes(id),
     });
     expect(bar.find((item) => label(item) === "entry.rename")).toEqual({
       kind: "command",
@@ -73,6 +75,7 @@ describe("action bar", () => {
       selectionCount: 0,
       hasDraft: true,
       enabledCommandIds: ENABLED,
+      isEnabled: (id: string) => (ENABLED as readonly string[]).includes(id),
     });
     expect(withDraft.map(label)).toEqual([
       "view.toggleHidden",
@@ -101,6 +104,7 @@ describe("action bar", () => {
       selectionCount: 0,
       hasDraft: false,
       enabledCommandIds: ENABLED,
+      isEnabled: (id: string) => (ENABLED as readonly string[]).includes(id),
     });
     expect(noDraft.map(label)).not.toContain("clipboard.paste");
   });
@@ -111,6 +115,7 @@ describe("action bar", () => {
       selectionCount: 1,
       hasDraft: false,
       enabledCommandIds: ["clipboard.copy"],
+      isEnabled: (id: string) => (["clipboard.copy"] as readonly string[]).includes(id),
     });
     expect(bar.slice(0, 3)).toEqual([
       { kind: "command", commandId: "entry.delete", enabled: false },

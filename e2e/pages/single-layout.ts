@@ -111,14 +111,21 @@ export class SingleLayout extends SinglePager {
 
   /** Whether a crumb is fully inside the breadcrumb row (not scrolled out of it). */
   async expectCrumbShown(name: string, shown: boolean): Promise<void> {
+    await expect.poll(() => this.#crumbShown(name)).toBe(shown);
+  }
+
+  /** Swipes the breadcrumbs to the right until the crumb `name` shows (a few swipes at most). */
+  async swipePathUntilShown(name: string): Promise<void> {
+    for (let swipes = 0; swipes < 6 && !(await this.#crumbShown(name)); swipes += 1) {
+      await this.swipePathRight();
+    }
+  }
+
+  async #crumbShown(name: string): Promise<boolean> {
     const crumb = this.pathBar.getByRole("button", { name, exact: true });
-    await expect
-      .poll(async () => {
-        const [bar, box] = await Promise.all([this.pathBar.boundingBox(), crumb.boundingBox()]);
-        if (bar === null || box === null) return false;
-        return box.x >= bar.x - 1 && box.x + box.width <= bar.x + bar.width + 1;
-      })
-      .toBe(shown);
+    const [bar, box] = await Promise.all([this.pathBar.boundingBox(), crumb.boundingBox()]);
+    if (bar === null || box === null) return false;
+    return box.x >= bar.x - 1 && box.x + box.width <= bar.x + bar.width + 1;
   }
 
   get pathField(): Locator {

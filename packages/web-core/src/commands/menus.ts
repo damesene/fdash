@@ -73,6 +73,7 @@ export function actionBarItems(state: MenuState): readonly ActionBarItem[] {
     selectionCount: state.selectionCount,
     hasDraft: state.hasDraft,
     enabledCommandIds: MORE_MENU_COMMAND_IDS.filter(state.isEnabled),
+    isEnabled: state.isEnabled,
   });
 }
 

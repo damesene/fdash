@@ -33,6 +33,14 @@ describe("the More menu", () => {
     expect(ids).toEqual(["file.moveTo", "file.upload", "selection.info"]);
   });
 
+  it("keeps the bar's own commands enabled although More never lists them", () => {
+    const items = actionBarItems(state(["view.toggleHidden", "view.refresh", "folder.create"]));
+    const enabled = items.flatMap((item) =>
+      item.kind === "command" && item.enabled ? [item.commandId] : [],
+    );
+    expect(enabled).toEqual(["view.toggleHidden", "folder.create", "view.refresh"]);
+  });
+
   it("lists only actions on the entries or the folder, never navigation, tabs, path, bookmarks or jobs", () => {
     const elsewhere = [
       "navigate.parent",
