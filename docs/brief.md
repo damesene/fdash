@@ -761,7 +761,7 @@ Also memory only: idempotency keys of mutating requests (10 minutes, at most 10,
 
 ### 10.5 Browser (per device)
 
-The current workspace (open panels, tabs, selection), layout and input overrides are stored per device in browser storage, wrapped in `try/catch` and behind the `Storage` port. Named tab sets live on the server (10.2) so they are shared across devices.
+The current workspace (open panels, tabs, selection), layout and input overrides are stored per device in browser storage, wrapped in `try/catch` and behind the `Storage` port. The workspace comes back after a reload (owner decision 2026-12-20): both panels' tabs with folder, lock, cursor, sort and view options, each panel's active tab and the active panel; tab history and selections are not stored. The restore creates no history entries; the address's folder, when it names one, then opens in the active tab as before, and a restored folder that no longer exists shows the usual error. Named tab sets live on the server (10.2) so they are shared across devices.
 
 ---
 
@@ -857,6 +857,8 @@ Default desktop keymap (all remappable, conflicts detected):
 | Ctrl+U | Swap panels |
 
 Plugin commands may recommend default keys in their manifest (for example Alt+F5 pack, Alt+F9 unpack for an archive plugin). They are added only when the chord is free; conflicts are listed in the keymap settings and the user can remap them like any other command. Chords are stored in canonical form (modifiers Ctrl, Alt, Shift, Meta in this order, each once), so "free" is a plain string comparison.
+
+**Keyboard shortcuts page** (owner decision 2026-12-20): every binding can be changed, per user, with a UI. Settings lead to a "Keyboard shortcuts" page listing every command of the registry in groups (navigation, selection, files, clipboard, tabs, view, panels, other) with a search by title or chord. Each command shows its chords as keycaps (several allowed), "Add shortcut" (records the next chord, "Press keys…", Escape cancels), a remove button per chord and "Reset" to its defaults; "Reset all" resets every command. A recorded chord bound to another command asks first ("Also used by Copy"): replace (the chord moves) or cancel; the keymap's conflict detection decides. Chords the browser keeps in a normal tab (Ctrl/Cmd+W, T, N and their Shift variants, Ctrl+Tab, F11 and others, kept in `web-core`) are refused with a short explanation. Saving stores only the overrides in the user settings `keymap` (10.2); the defaults stay in code, and the keymap, menu hints and the function-key bar follow the saved keymap at once. The page's model is pure `web-core`.
 
 ### 11.5 Target resolution, clipboard and drag to tab
 
