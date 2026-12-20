@@ -42,8 +42,11 @@ and run as Vitest projects (`pnpm test:<suite>`). CI runs each suite in its own 
 | `process` | files named `*.process.test.ts`: real worker and plugin host processes   | `tsc -b` first    |
 | `perf`    | files named `*.perf.test.ts`, serially (see "Timing tests")              | `tsc -b` first    |
 
-`test-suites.test.ts` fails when a test file belongs to no suite or to two, when a test that starts
-a process is not named `*.process.test.ts`, or when a unit test of a pure package imports I/O. A
+`test-suites.test.ts` fails when a test file (under `apps`, `packages`, `plugins`, `templates` or
+`tooling`) belongs to no suite or to two, when a perf file is outside the perf run's globs
+(`PERF_INCLUDE`), when a test that starts a long-lived process (a worker, a plugin host) is not named
+`*.process.test.ts`, when a test runs a short command that ends within the call (`execFileSync`,
+`spawnSync`) outside the node and process suites, or when a unit test of a pure package imports I/O. A
 new package adds its folder to the right suite. End-to-end tests are independent of each other, so
 CI shards them per test (`--shard`); locally they run with one worker because they share a server.
 
@@ -56,23 +59,27 @@ loosen a limit to make such a test pass.
 
 ## Page objects
 
-| Page object                          | File                           | Covers                                                                                                             |
-| ------------------------------------ | ------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
-| `FdashApp`                           | `e2e/pages/fdash-app.ts`       | Opening the app, keys, notices, function keys, downloads, upload, failed core requests, the others                 |
-| `LiveEvents`                         | `e2e/pages/fdash-app.ts`       | The live event WebSocket routed through a test: hold events, drop and restore the connection                       |
-| `HeldRequests`                       | `e2e/pages/fdash-app.ts`       | Core requests held without an answer (a stuck proxy or mount) until released                                       |
-| `FilePanel`                          | `e2e/pages/file-panel.ts`      | One panel: tabs, path bar (also typing a path), file list (rows, cursor, selection, sort), status, listing error   |
-| `SettingsDialog`                     | `e2e/pages/settings-dialog.ts` | The personal settings dialog                                                                                       |
-| `JobsDrawer`                         | `e2e/pages/jobs-drawer.ts`     | The jobs drawer: its toggle (count, `aria-controls`), jobs by label, their state and actions                       |
-| `FileActionDialog`, `ConflictDialog` | `e2e/pages/file-dialogs.ts`    | Dialogs of copy, move (target, policy), new folder, rename and delete (waiting, cancel); a job's conflict question |
-| `UploadConflictDialog`               | `e2e/pages/file-dialogs.ts`    | The question about uploaded files whose names exist                                                                |
-| `Pwa`                                | `e2e/pages/pwa.ts`             | The manifest, the service worker, a newer build served, offline, shared files (their folder picker's title)        |
-| `ClipboardBar`                       | `e2e/pages/clipboard-bar.ts`   | Clipboard drafts (by what they hold) with Paste and Clear; the "New clipboard" or "Add to existing" question       |
-| `FolderPicker`                       | `e2e/pages/folder-picker.ts`   | The folder picker: start groups (open tabs, roots, bookmarks, tab sets), folders, up, choose, cancel               |
-| `CommandMenus`, `TabSetDialog`       | `e2e/pages/menus.ts`           | Tab menu, path menu, "More actions", "Sort and view" sheets; the tab set name dialog                               |
-| `BookmarksList`                      | `e2e/pages/menus.ts`           | Roots, bookmarks and saved tab sets: the header's dialog (dual layout) or the "Bookmarks" page (single layout)     |
-| `SingleLayout`                       | `e2e/pages/single-layout.ts`   | The single layout: one tab strip, shown list, phantom pages, action bar, drop targets, gestures by real touch      |
-| `Touch`                              | `e2e/pages/touch.ts`           | Real touch input over CDP `Input.dispatchTouchEvent`: tap, long-press, swipe, touch drag                           |
+| Page object                          | File                                | Covers                                                                                                             |
+| ------------------------------------ | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `FdashApp`                           | `e2e/pages/fdash-app.ts`            | Opening and reloading the app, keys, notices, function keys, downloads, upload, history back, the others           |
+| `CoreTraffic`                        | `e2e/pages/core-traffic.ts`         | Traffic with the core routed through a test: failed or counted requests, a newer server build                      |
+| `LiveEvents`                         | `e2e/pages/core-traffic.ts`         | The live event WebSocket routed through a test: hold events, drop and restore the connection                       |
+| `HeldRequests`                       | `e2e/pages/core-traffic.ts`         | Core requests held without an answer (a stuck proxy or mount) until released                                       |
+| `PageFit`                            | `e2e/pages/page-fit.ts`             | The rule that the page never scrolls (see below), with a self-test that breaks the shell                           |
+| `AnyLayout`                          | `e2e/pages/any-layout.ts`           | The same action in whichever layout is shown (mouse in the dual layout, touch in the single one)                   |
+| `FilePanel`                          | `e2e/pages/file-panel.ts`           | One panel: tabs, path bar (also typing a path), file list (rows, cursor, selection, sort), status, listing error   |
+| `SettingsDialog`                     | `e2e/pages/settings-dialog.ts`      | The personal settings dialog                                                                                       |
+| `JobsDrawer`                         | `e2e/pages/jobs-drawer.ts`          | The jobs drawer: its toggle (count, `aria-controls`), jobs by label, their state and actions                       |
+| `FileActionDialog`, `ConflictDialog` | `e2e/pages/file-dialogs.ts`         | Dialogs of copy, move (target, policy), new folder, rename and delete (waiting, cancel); a job's conflict question |
+| `UploadConflictDialog`               | `e2e/pages/file-dialogs.ts`         | The question about uploaded files whose names exist                                                                |
+| `Pwa`                                | `e2e/pages/pwa.ts`                  | The manifest, the service worker, a newer build served, offline, shared files (their folder picker's title)        |
+| `ClipboardBar`                       | `e2e/pages/clipboard-bar.ts`        | Clipboard drafts (by what they hold) with Paste and Clear; the "New clipboard" or "Add to existing" question       |
+| `FolderPicker`                       | `e2e/pages/folder-picker.ts`        | The folder picker: start groups (open tabs, roots, bookmarks, tab sets), folders, up, choose, cancel               |
+| `CommandMenus`, `TabSetDialog`       | `e2e/pages/menus.ts`                | Tab menu, path menu, "More actions", "Sort and view" sheets; the tab set name dialog                               |
+| `BookmarksList`                      | `e2e/pages/menus.ts`                | Roots, bookmarks and saved tab sets: the header's dialog (dual layout) or the "Bookmarks" page (single layout)     |
+| `SingleLayout`                       | `e2e/pages/single-layout.ts`        | The single layout: one tab strip, shown list, phantom pages, action bar, drop targets, gestures by real touch      |
+| `SingleLayoutChecks`                 | `e2e/pages/single-layout-checks.ts` | Geometry on a phone: touch target hit areas, 44 px rows, order of the parts, one-row header, path alignment        |
+| `Touch`                              | `e2e/pages/touch.ts`                | Real touch input over CDP `Input.dispatchTouchEvent`: tap, hold, long-press, swipe, touch drag                     |
 
 The roots overview is a `FilePanel` showing roots. The cursor is exposed only through the
 listbox's `aria-activedescendant`, so `FilePanel.cursor()` follows that reference; row names in
@@ -82,9 +89,21 @@ object.
 The drop action dialog ("Copy or move", with "Copy here" and "Move here") is a `FileActionDialog`
 title. Mouse drags (`FilePanel.dragRowTo`) move the pointer in steps like a hand does, so the drag
 sensors start as for a user. Touch helpers take their thresholds (long-press time, direction lock,
-edge exclusion, pull distance, 44 px targets) from `web-core/gestures`, so tests and app agree. A
-swipe waits briefly after lifting the finger: Chrome turns a fast swipe into a fling, and a tap
-during the fling only stops it (no click), as on a phone.
+edge exclusion, pull distance, 44 px targets) from `web-core/gestures`, so tests and app agree;
+`mobile-thresholds.spec.ts` touches just inside and just outside each of them. A swipe rests the
+finger before lifting it, so Chrome starts no fling (a tap during a fling only stops it, no click,
+as on a phone), then waits until the page had no scroll or pointer events for 150 ms.
+
+Touch targets are checked by their hit area, not their box (`SingleLayoutChecks.expectTouchTargets`):
+`elementFromPoint` 21 px above, below, left and right of a control's centre must hit the control,
+while the control looks at most 36 px tall; file rows are exactly 44 px. The check waits for at
+least one target, so a renamed role cannot make it pass empty.
+
+Every spec imports `test` and `expect` from `e2e/fixtures/test.ts`. Its automatic `cleanState`
+fixture runs before every test: it removes jobs and clipboard drafts, clears tab sets and bookmarks,
+gives the work root its known contents and sets the stored settings to the defaults. Specs keep no
+resets or restores of their own; a `beforeEach` only adds data a file needs (many files, long
+names). Device settings live in the browser context, which is new for every test.
 
 Specs named `desktop-*.spec.ts` run only on `desktop-chromium`, `mobile-*.spec.ts` only on
 `android-chromium` (Pixel 7 with real touch); the others run on both.
@@ -99,11 +118,18 @@ requirement, M4): `html`, `body`, `#root` and the shell are exactly the viewport
 (the file list vertically, tab strips horizontally, dialogs and the jobs drawer internally). Grid and
 flex children that hold a scroller have `min-width: 0` and `min-height: 0`, and long names, paths,
 tab titles and notices are cut with an ellipsis or wrap inside their box. Dialogs fit the viewport
-down to 320 px. `FdashApp.expectNoPageOverflow()` checks the document is no larger than the viewport,
-that scrolling the page (by script and wheel) leaves it at 0, 0, and that an open dialog fits;
+down to 320 px. `html`, `body`, `#root` and the shell clip their content, so their sizes alone prove
+nothing: `FdashApp.expectNoPageOverflow()` (`PageFit`) asks `main` and every ancestor of it to scroll
+as far as it can and expects none to move or to have more content than room, expects the window at
+0, 0 (also after a wheel), every open dialog and menu inside the viewport, and the header, the tab
+strips, `main` and the bottom toolbar ("Function keys" or "Actions") fully inside it. A resize waits
+until the layout followed it. A self-test in `page-overflow.spec.ts` puts a 3000 px block into the
+shell (and scrolls it) and expects the check to fail;
 `e2e/page-overflow.spec.ts` runs it on both projects at widths 320, 412, 860, 940 and 1400 in the
 roots overview, a folder with a 200-character name and a deep path, with the reload notice, the jobs
-drawer, a selection (the action bar in selection mode), the clipboard bar, and each dialog open.
+drawer, a selection (the action bar in selection mode), the clipboard bar, each dialog, the menus
+(tab, path, More actions, Sort and view), the tab set dialog, "Copy or move" and a conflict question
+open.
 
 ## `data-testid` registry
 
