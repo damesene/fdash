@@ -207,3 +207,11 @@ test("going up by the path row keeps the deeper folders there until another fold
   await app.left.goTo("/work/src");
   await app.left.expectTrail(["Roots", "work", "src"], "src");
 });
+
+test("the rows of the desktop list show the icons of folders and files", async ({ page }) => {
+  const app = new FdashApp(page);
+  await app.open();
+  await app.left.goTo("/media");
+  await app.left.expectFolder("media");
+  await app.left.expectRowIcons(["Movies", "readme.txt", "Documents"]);
+});

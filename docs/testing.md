@@ -169,7 +169,8 @@ features and may change until they are in use.
 | `new-tab-page`     | "+ New tab" phantom page on mobile | Not interactive, no accessible name                                 | in use                                        |
 | `row-icon`         | Type icon of a row (tap target)    | Part of a listbox option; a control inside an option is not allowed | in use                                        |
 | `pull-spinner`     | Pull-to-refresh spinner            | Decorative (`aria-hidden`); its state is announced by a status      | in use                                        |
+| `file-type-icon`   | File type icon of a row            | Decorative (`aria-hidden`); the option is named after the entry     | in use                                        |
 
-`new-tab-page`, `row-icon` and `pull-spinner` are the `data-testid` values in use. The row icon toggles the row's
+`new-tab-page`, `row-icon`, `pull-spinner` and `file-type-icon` are the `data-testid` values in use. The row icon toggles the row's
 selection when tapped (owner decision 2026-12-20); keyboard and screen reader users select through
 the listbox (Space, Shift+arrows) and the selection commands, so the icon needs no role of its own.

@@ -85,6 +85,11 @@ export class FilePanel extends FileRows {
     return this.region.getByRole("navigation", { name: /panel path$/ });
   }
 
+  /** Every row of the list shows its file type icon (folders, files), in the details view too. */
+  async expectRowIcons(names: readonly string[]): Promise<void> {
+    for (const name of names) await expect(this.row(name).getByTestId("file-type-icon")).toBeVisible();
+  }
+
   /** Opens a folder of the breadcrumb trail by clicking its crumb. */
   async clickCrumb(name: string): Promise<void> {
     await this.crumbs.getByRole("button", { name, exact: true }).click();

@@ -42,6 +42,7 @@ export function FileTypeIcon({
   return (
     <Icon
       aria-hidden="true"
+      data-testid="file-type-icon"
       strokeWidth={1.5}
       className={cn(
         "size-row-icon shrink-0",

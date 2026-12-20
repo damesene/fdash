@@ -33,14 +33,6 @@ export interface RowClick {
   readonly icon: boolean;
 }
 
-const KIND_MARK: Readonly<Record<FileListRow["kind"], string>> = {
-  root: "▣",
-  directory: "▸",
-  file: "",
-  symlink: "↪",
-  other: "·",
-};
-
 /** The columns of the details list (header and rows share them). */
 export const DETAILS_COLUMNS = "grid grid-cols-[minmax(0,1fr)_4rem_6rem_9rem] items-center";
 
@@ -142,11 +134,10 @@ function cursorState(cursor: RowCursor): string | false {
 function DetailsContent({ row }: { readonly row: FileListRow }) {
   return (
     <>
-      <span className={CELL}>
-        <span className="inline-block w-[1.2rem] text-muted-fg" aria-hidden="true">
-          {KIND_MARK[row.kind]}
-        </span>
-        {row.name}
+      <span className={cn(CELL, "flex items-center gap-1.5")}>
+        {/* The file type icon, as in the two-line rows, at the size of the compact rows. */}
+        <FileTypeIcon type={row.icon} className="size-(--fd-icon-size)" />
+        <span className="min-w-0 truncate">{row.name}</span>
       </span>
       <span className={CELL}>{row.ext}</span>
       <span className={cn(CELL, "text-right")}>{row.size}</span>
