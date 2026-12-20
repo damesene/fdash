@@ -77,14 +77,6 @@ describe("serving the web app", () => {
       expect(page.body, url).toContain("<title>fdash</title>");
       expect(page.headers["cache-control"], url).toBe("no-cache");
     }
-    // A reload under the service worker: it passes the page load on with the destination `empty`.
-    const relayed = await app.inject({
-      method: "GET",
-      url: "/files/work/src",
-      headers: { "sec-fetch-dest": "empty", "sec-fetch-mode": "navigate" },
-    });
-    expect(relayed.statusCode).toBe(200);
-    expect(relayed.body).toContain("<title>fdash</title>");
     // The API under its own prefix is never answered with the page.
     const api = await app.inject({
       method: "GET",

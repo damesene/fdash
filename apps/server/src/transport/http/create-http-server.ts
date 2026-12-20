@@ -158,9 +158,6 @@ function isNavigation(
   url: string,
 ): boolean {
   if (url.startsWith("/assets/")) return false;
-  // A service worker passing a page load on (`fetch(event.request)`) keeps the mode `navigate`
-  // but sends the destination `empty` (brief 11.12: reloading a folder address).
-  if (headers["sec-fetch-mode"] === "navigate") return true;
   const destination = headers["sec-fetch-dest"];
   if (typeof destination === "string") return destination === "document";
   const accept = headers.accept;
