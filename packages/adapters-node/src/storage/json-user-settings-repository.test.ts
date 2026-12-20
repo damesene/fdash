@@ -82,6 +82,15 @@ describe("JsonUserSettingsRepository", () => {
     });
   });
 
+  it("reports an unusable users folder at startup as a value, not a crash", async () => {
+    writeFileSync(join(dir, "users"), "not a folder");
+    const verified = await repository.verifyAll();
+    expect(!verified.ok && verified.error).toMatchObject({
+      code: "IO_ERROR",
+      details: { file: "users", reason: "ENOTDIR" },
+    });
+  });
+
   it("reports a failed write without the OS path", async () => {
     // The temporary file of the first write already exists, so creating it fails.
     mkdirSync(join(dir, "users", owner), { recursive: true });

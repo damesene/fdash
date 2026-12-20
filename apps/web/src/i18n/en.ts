@@ -59,6 +59,7 @@ export const EN = {
     cancel: "Cancel",
     saved: "Settings saved.",
     conflictRetried: "The settings were changed elsewhere; your change was applied on top.",
+    invalidKeys: "Some key bindings in your settings are not valid and are ignored: {{keys}}",
     loadFailed: "Your settings could not be loaded ({{message}}); defaults are shown and saving is off.",
     failed: "The settings could not be saved: {{message}}",
   },

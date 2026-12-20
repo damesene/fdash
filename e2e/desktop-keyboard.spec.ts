@@ -118,7 +118,7 @@ test("shows a file created meanwhile after Alt+R", async ({ page }) => {
   await app.type("mu");
   await app.press("Enter");
   await app.left.expectFolder("Music");
-  await expect(app.left.rows).toHaveCount(0);
+  await app.left.expectEmptyFolder();
   const created = resolve(".test-tmp/e2e-root/Music/new song.flac");
   writeFileSync(created, "");
   try {
@@ -201,6 +201,7 @@ test("saves settings, applying the change on top of one made elsewhere meanwhile
   expect(other.status()).toBe(200);
   await app.settings.save();
   await expect(app.notice).toHaveText("The settings were changed elsewhere; your change was applied on top.");
+  await app.expectTheme("dark");
   const stored: unknown = await (await request.get("/api/v1/me/settings")).json();
   expect(stored).toMatchObject({ settings: { theme: "dark", dateFormat: "iso" } });
 });
@@ -254,17 +255,20 @@ test("the settings dialog is modal: keys stay inside, Escape closes it and focus
   await expect(app.left.tabs).toHaveCount(1);
   await app.press("Escape");
   await expect(app.settings.dialog).toHaveCount(0);
+  await app.expectSettingsButtonFocused();
   await app.press("Alt+t");
   await expect(app.left.tabs).toHaveCount(2);
 });
 
-test("new and existing tabs follow the stored view defaults after a reload", async ({ page, request }) => {
+test("open tabs and tabs after a reload follow the stored view defaults", async ({ page, request }) => {
   const app = new FdashApp(page);
   await openMedia(app);
   await app.openSettings();
   await app.settings.setShowHidden(true);
   await app.settings.save();
   try {
+    // The open tab follows the changed default at once.
+    await expect(app.left.row(".hidden")).toBeVisible();
     await app.open();
     await app.type("me");
     await app.press("Enter");

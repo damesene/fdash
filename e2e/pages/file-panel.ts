@@ -47,6 +47,11 @@ export class FilePanel {
     ).toBeVisible();
   }
 
+  /** Waits until the listing has arrived and is empty (the status line says so). */
+  async expectEmptyFolder(): Promise<void> {
+    await expect(this.status).toHaveText("This folder is empty.");
+  }
+
   /** The text field of the path bar (shown after Alt+L or the edit button). */
   get pathField(): Locator {
     return this.region.getByRole("textbox", { name: "Path" });

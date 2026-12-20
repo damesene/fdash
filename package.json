@@ -14,7 +14,7 @@
     "format": "biome check --write .",
     "arch": "depcruise apps packages plugins templates tooling --config dependency-cruiser.config.mjs",
     "knip": "knip",
-    "test": "vitest run",
+    "test": "vitest run && vitest run --config vitest.perf.config.ts",
     "build": "tsc -b && turbo run build",
     "dev": "turbo run dev",
     "test:e2e": "playwright test"

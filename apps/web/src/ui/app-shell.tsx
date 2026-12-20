@@ -8,6 +8,7 @@ import {
   CommandRegistry,
   clickRow,
   DEFAULT_DESKTOP_KEYMAP,
+  DEFAULT_TAB_DEFAULTS,
   nameCollator,
   navigateIn,
   type PanelIndex,
@@ -101,12 +102,13 @@ export function AppShell({ store, platform, reloadSuggested, onReload }: AppShel
     }),
     [settings.defaultSort, settings.defaultViewMode, settings.showHidden],
   );
-  // The first tabs exist before the settings load; they take the user's view defaults once (M2-01).
-  const defaultsApplied = useRef(false);
+  // Tabs follow the user's view defaults: the first tabs exist before the settings load (M2-01),
+  // and a saved change reaches open tabs too (M2-26); a field changed in a tab stays (M2-27).
+  const appliedDefaults = useRef<TabDefaults>(DEFAULT_TAB_DEFAULTS);
   useEffect(() => {
-    if (settingsQuery.data === undefined || defaultsApplied.current) return;
-    defaultsApplied.current = true;
-    store.dispatch({ type: "applyTabDefaults", defaults: tabDefaults });
+    if (settingsQuery.data === undefined || appliedDefaults.current === tabDefaults) return;
+    store.dispatch({ type: "applyTabDefaults", previous: appliedDefaults.current, next: tabDefaults });
+    appliedDefaults.current = tabDefaults;
   }, [settingsQuery.data, store, tabDefaults]);
 
   const focusList = useCallback(
@@ -229,7 +231,11 @@ export function AppShell({ store, platform, reloadSuggested, onReload }: AppShel
           {notice ??
             (settingsQuery.isError
               ? t("settings.loadFailed", { message: settingsQuery.error.message })
-              : null)}
+              : keymap.invalid.length > 0
+                ? t("settings.invalidKeys", {
+                    keys: keymap.invalid.map(({ commandId, chord }) => `${chord} (${commandId})`).join(", "),
+                  })
+                : null)}
         </p>
         <button type="button" disabled={settingsQuery.isError} onClick={() => setSettingsOpen(true)}>
           {t("app.settings")}

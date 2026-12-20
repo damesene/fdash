@@ -112,7 +112,12 @@ export class JsonUserSettingsRepository implements UserSettingsRepository {
       users = await readdir(join(this.#folder, "users"));
     } catch (error) {
       if (errorCode(error) === "ENOENT") return ok(undefined);
-      throw error;
+      return err(
+        domainError("IO_ERROR", "The users folder of the settings is unreadable", {
+          file: "users",
+          reason: errorCode(error),
+        }),
+      );
     }
     for (const user of users.sort()) {
       if (!SAFE_USER_ID.test(user)) continue;

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 export interface PathCrumb {
   readonly key: string;
@@ -35,15 +35,19 @@ export function PathBar(props: PathBarProps) {
     if (editing) input.current?.select();
   }, [editing]);
 
-  // Only a new token opens the field; the text changing on navigation must not.
-  const handledToken = useRef(props.editToken);
-  if (handledToken.current !== props.editToken) {
-    handledToken.current = props.editToken;
-    if (!editing) {
-      setDraft(props.text);
-      setEditing(true);
-    }
-  }
+  // Only a new token opens the field: not mounting (the bar remounts per tab) and not the text
+  // changing on navigation.
+  const seenToken = useRef(props.editToken);
+  const { editToken } = props;
+  const openWithText = useEffectEvent(() => {
+    setDraft(props.text);
+    setEditing(true);
+  });
+  useEffect(() => {
+    if (seenToken.current === editToken) return;
+    seenToken.current = editToken;
+    openWithText();
+  }, [editToken]);
 
   if (editing) {
     return (

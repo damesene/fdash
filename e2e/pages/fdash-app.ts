@@ -1,4 +1,4 @@
-import type { Download, Locator, Page } from "@playwright/test";
+import { type Download, expect, type Locator, type Page } from "@playwright/test";
 import { FilePanel } from "./file-panel.ts";
 import { SettingsDialog } from "./settings-dialog.ts";
 
@@ -68,6 +68,16 @@ export class FdashApp {
     const download = this.#page.waitForEvent("download");
     await action();
     return download;
+  }
+
+  /** The theme the page applies (`system`, `light` or `dark`). */
+  async expectTheme(theme: "system" | "light" | "dark"): Promise<void> {
+    await expect.poll(() => this.#page.evaluate("document.documentElement.dataset.theme")).toBe(theme);
+  }
+
+  /** Focus is back on the Settings button (where it was before the dialog opened). */
+  async expectSettingsButtonFocused(): Promise<void> {
+    await expect(this.#page.getByRole("button", { name: "Settings" })).toBeFocused();
   }
 
   async openSettings(): Promise<void> {

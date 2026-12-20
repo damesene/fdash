@@ -80,10 +80,11 @@ export type WorkspaceAction =
   | { readonly type: "setViewMode"; readonly viewMode: ViewMode }
   | { readonly type: "setShowHidden"; readonly showHidden: boolean }
   /**
-   * The user's view defaults arrived (settings load after the first tabs exist): every tab takes
-   * them. Sent once at startup, before the user can have changed a tab's view.
+   * The user's view defaults changed from `previous` to `next` (settings loaded at startup, or
+   * saved): each tab view field still equal to its previous default takes the new one; a field the
+   * user changed in that tab (Alt+H, a sort) stays as it is.
    */
-  | { readonly type: "applyTabDefaults"; readonly defaults: TabDefaults }
+  | { readonly type: "applyTabDefaults"; readonly previous: TabDefaults; readonly next: TabDefaults }
   | { readonly type: "setLocked"; readonly tabId: string; readonly locked: boolean }
   | { readonly type: "swapPanels" };
 
@@ -276,14 +277,16 @@ export function workspaceReducer(state: WorkspaceState, action: WorkspaceAction)
         tab.showHidden === action.showHidden ? tab : { ...tab, showHidden: action.showHidden },
       );
     case "applyTabDefaults": {
-      const { sort, viewMode, showHidden } = action.defaults;
-      const apply = (tab: TabState): TabState =>
-        tab.sort.key === sort.key &&
-        tab.sort.dir === sort.dir &&
-        tab.viewMode === viewMode &&
-        tab.showHidden === showHidden
+      const { previous, next } = action;
+      const sameSort = (x: SortSpec, y: SortSpec) => x.key === y.key && x.dir === y.dir;
+      const apply = (tab: TabState): TabState => {
+        const sort = sameSort(tab.sort, previous.sort) ? next.sort : tab.sort;
+        const viewMode = tab.viewMode === previous.viewMode ? next.viewMode : tab.viewMode;
+        const showHidden = tab.showHidden === previous.showHidden ? next.showHidden : tab.showHidden;
+        return sameSort(sort, tab.sort) && viewMode === tab.viewMode && showHidden === tab.showHidden
           ? tab
           : { ...tab, sort, viewMode, showHidden };
+      };
       const update = (panel: PanelState): PanelState => {
         const tabs = panel.tabs.map(apply);
         return tabs.every((tab, index) => tab === panel.tabs[index]) ? panel : { ...panel, tabs };

@@ -29,6 +29,13 @@ framework, as long as the UI stays a web UI. Owner decision of 2026-12-19 (brief
 6. When a test cannot find an element by role, that is most likely an accessibility bug: fix the
    accessibility (role, label, name), do not add a `data-testid` by reflex.
 
+## Timing tests
+
+Tests that assert a time limit (for example the 10,000-entry listing under 500 ms) are named
+`*.perf.test.ts`. `pnpm test` runs them after all other tests, one file at a time
+(`vitest.perf.config.ts`), so they measure fdash and not the load of parallel test files. Never
+loosen a limit to make such a test pass.
+
 ## Page objects
 
 | Page object      | File                           | Covers                                                                         |

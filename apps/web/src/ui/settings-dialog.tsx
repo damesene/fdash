@@ -25,8 +25,14 @@ export function SettingsDialog({ settings, saving, onSave, onClose }: SettingsDi
   useEffect(() => {
     const element = dialog.current;
     if (element === null) return undefined;
+    // The browser restores focus only when `close()` runs while the dialog is still in the page;
+    // React removes it first, so the element focused before opening is focused again here (M2-25).
+    const previous = element.ownerDocument.activeElement;
     if (!element.open) element.showModal();
-    return () => element.close();
+    return () => {
+      element.close();
+      if (previous instanceof HTMLElement && previous.isConnected) previous.focus({ preventScroll: true });
+    };
   }, []);
 
   const patch: SettingsPatch = {

@@ -177,13 +177,17 @@ describe("selection", () => {
     expect(activeTab(state).selection).toEqual(["a"]);
   });
 
-  it("gives every tab the user's view defaults once they arrive", () => {
-    const defaults = { sort: { key: "size", dir: "desc" }, viewMode: "compact", showHidden: true } as const;
-    const applied = apply(initial, { type: "applyTabDefaults", defaults });
+  it("gives tabs a changed view default unless the user changed that field in the tab", () => {
+    const next = { sort: { key: "size", dir: "desc" }, viewMode: "compact", showHidden: true } as const;
+    const applied = apply(initial, { type: "applyTabDefaults", previous: DEFAULT_TAB_DEFAULTS, next });
     for (const panel of applied.panels) {
-      for (const tab of panel.tabs) expect(tab).toMatchObject(defaults);
+      for (const tab of panel.tabs) expect(tab).toMatchObject(next);
     }
-    expect(apply(applied, { type: "applyTabDefaults", defaults })).toBe(applied);
+    expect(apply(applied, { type: "applyTabDefaults", previous: next, next })).toBe(applied);
+    // The user sorted by date in the active tab before the defaults arrived: the sort stays.
+    const sorted = apply(initial, { type: "setSort", sort: { key: "mtime", dir: "asc" } });
+    const kept = apply(sorted, { type: "applyTabDefaults", previous: DEFAULT_TAB_DEFAULTS, next });
+    expect(activeTab(kept)).toMatchObject({ sort: { key: "mtime", dir: "asc" }, showHidden: true });
   });
 
   it("returns the same object for no-op actions", () => {
