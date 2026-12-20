@@ -15,6 +15,9 @@ import { ForkProcessLauncher } from "./fork-process-launcher.ts";
  * bytes over a bare pipe measured on the same machine in the same run, so the check holds on slow
  * CI runners too. Measured on the dev machine: bare pipe about 0.35 s, transport about 0.7 s,
  * JSON with base64 about 3.3 s per GiB (roughly ten times the bare pipe), which fails.
+ *
+ * The whole file runs in the serial perf run (vitest.perf.config.ts, docs/testing.md): its limits
+ * are timings, and its functional tests share the same process helpers.
  */
 
 const fixture = fileURLToPath(new URL("../../test-fixtures/binary-peer.mjs", import.meta.url));

@@ -39,7 +39,7 @@ declares the peer range `<6.1`, so the type-aware ESLint rules required by the b
 unsupported compiler. 6.0.3 is the newest version inside that range. Upgrade when typescript-eslint
 supports 7.
 
-**`node:sqlite` probe** (`packages/adapters-node/src/persistence/sqlite/sqlite-database.test.ts`):
+**`node:sqlite` probe** (`packages/adapters-node/src/persistence/sqlite/sqlite-database.test.ts`, timing in `sqlite-database.perf.test.ts`):
 loads without an experimental warning on Node 26.15.0, WAL mode, `BEGIN IMMEDIATE` transactions with
 rollback on error and upserts work. 20,000 step rows written in 40 transactions of 500 took about
 80 ms on the development machine (3 runs: 77, 81, 84 ms). No fallback to `better-sqlite3` is needed.

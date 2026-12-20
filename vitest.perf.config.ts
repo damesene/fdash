@@ -10,7 +10,7 @@ export default defineConfig({
   ...base,
   test: {
     ...base.test,
-    include: ["{apps,packages,plugins}/*/src/**/*.perf.test.{ts,tsx}"],
+    include: ["{apps,packages,plugins}/*/src/**/*.perf.test.{ts,tsx}", "tooling/*/src/**/*.perf.test.ts"],
     exclude: ["**/node_modules/**", "**/dist/**"],
     maxWorkers: 1,
     fileParallelism: false,

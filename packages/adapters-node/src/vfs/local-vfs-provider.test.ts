@@ -159,20 +159,6 @@ describe("LocalVfsProvider", () => {
     expect(!result.ok && result.error.code).toBe("UNSUPPORTED");
   });
 
-  it("lists 10,000 entries quickly (median of 5 runs)", async () => {
-    const big = join(dir, "big");
-    mkdirSync(big);
-    for (let index = 0; index < 10_000; index += 1) writeFileSync(join(big, `file-${index}.txt`), "");
-    const timings: number[] = [];
-    for (let run = 0; run < 5; run += 1) {
-      const started = performance.now();
-      const listing = unwrap(await provider.list(path("big")));
-      timings.push(performance.now() - started);
-      expect(listing.entries).toHaveLength(10_000);
-    }
-    expect([...timings].sort((a, b) => a - b)[2]).toBeLessThan(500);
-  });
-
   it("fails a read whose file shrank instead of delivering fewer bytes than announced", async () => {
     const file = path("Movies", "Alien (1979).mkv");
     const source = unwrap(await provider.read(file, { start: 0, end: 10 }));
