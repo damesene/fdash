@@ -85,6 +85,18 @@ export class FilePanel extends FileRows {
     return this.region.getByRole("navigation", { name: /panel path$/ });
   }
 
+  /** Whether a crumb lies fully inside the breadcrumb row (not scrolled out of it). */
+  async expectCrumbShown(name: string, shown: boolean): Promise<void> {
+    const crumb = this.crumbs.getByRole("button", { name, exact: true });
+    await expect
+      .poll(async () => {
+        const [bar, box] = await Promise.all([this.crumbs.boundingBox(), crumb.boundingBox()]);
+        if (bar === null || box === null) return false;
+        return box.x >= bar.x - 1 && box.x + box.width <= bar.x + bar.width + 1;
+      })
+      .toBe(shown);
+  }
+
   /** The text field of the path bar (shown after Alt+L or the edit button). */
   get pathField(): Locator {
     return this.region.getByRole("textbox", { name: "Path" });

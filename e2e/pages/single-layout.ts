@@ -79,6 +79,25 @@ export class SingleLayout extends SinglePager {
     return this.main.getByRole("navigation");
   }
 
+  /** Drags the breadcrumbs with a finger towards the right, to reveal the start of a long path. */
+  async swipePathRight(): Promise<void> {
+    const from = await this.touch.pointOf(this.pathBar, 0.2, 0.5);
+    const to = await this.touch.pointOf(this.pathBar, 0.95, 0.5);
+    await this.touch.swipe(from, to);
+  }
+
+  /** Whether a crumb is fully inside the breadcrumb row (not scrolled out of it). */
+  async expectCrumbShown(name: string, shown: boolean): Promise<void> {
+    const crumb = this.pathBar.getByRole("button", { name, exact: true });
+    await expect
+      .poll(async () => {
+        const [bar, box] = await Promise.all([this.pathBar.boundingBox(), crumb.boundingBox()]);
+        if (bar === null || box === null) return false;
+        return box.x >= bar.x - 1 && box.x + box.width <= bar.x + bar.width + 1;
+      })
+      .toBe(shown);
+  }
+
   get pathField(): Locator {
     return this.main.getByRole("textbox", { name: "Path" });
   }

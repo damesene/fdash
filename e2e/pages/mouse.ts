@@ -34,6 +34,24 @@ export class ListMouse {
     await this.#page.mouse.click(point.x, point.y, { button: "right" });
   }
 
+  /** Turns the wheel over a target (positive `dy` scrolls down, or a sideways row to the right). */
+  async wheelOver(target: Locator, dy: number): Promise<void> {
+    const point = await pointOn(target);
+    await this.#page.mouse.move(point.x, point.y);
+    await this.#page.mouse.wheel(0, dy);
+  }
+
+  /** Drags with the left button from one part of a target to another (`fx` are width fractions). */
+  async dragWithin(target: Locator, fromFx: number, toFx: number): Promise<void> {
+    const box = await target.boundingBox();
+    if (box === null) throw new Error("The element is not on screen");
+    const y = box.y + box.height / 2;
+    await this.#page.mouse.move(box.x + box.width * fromFx, y);
+    await this.#page.mouse.down();
+    await this.#page.mouse.move(box.x + box.width * toFx, y, { steps: 10 });
+    await this.#page.mouse.up();
+  }
+
   async middleClick(target: Locator): Promise<void> {
     await target.click({ button: "middle" });
   }

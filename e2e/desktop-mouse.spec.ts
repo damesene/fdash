@@ -1,4 +1,5 @@
 import { expect, test } from "./fixtures/test.ts";
+import { DEEP_PATH, writeLongNames } from "./fixtures/work-root.ts";
 import { FdashApp } from "./pages/fdash-app.ts";
 import { pointOn } from "./pages/mouse.ts";
 
@@ -156,4 +157,21 @@ test("a right click on the path row opens the path menu at the pointer, not the 
   await app.menus.expectAt("Path", point);
   await expect(app.menus.items("Path")).toContainText(["Copy path"]);
   await app.mouse.expectNoNativeMenu();
+});
+
+test("a long path scrolls sideways with the wheel and by dragging, and a drag opens nothing", async ({
+  page,
+}) => {
+  writeLongNames();
+  const app = new FdashApp(page);
+  await app.open();
+  await app.left.goTo(DEEP_PATH);
+  await app.left.expectFolder("fifth-level-folder");
+  await app.left.expectCrumbShown("fifth-level-folder", true);
+  await app.left.expectCrumbShown("Roots", false);
+  await app.mouse.wheelOver(app.left.crumbs, -2000);
+  await app.left.expectCrumbShown("Roots", true);
+  await app.mouse.dragWithin(app.left.crumbs, 0.9, 0.1);
+  await app.left.expectCrumbShown("fifth-level-folder", true);
+  await app.left.expectFolder("fifth-level-folder");
 });

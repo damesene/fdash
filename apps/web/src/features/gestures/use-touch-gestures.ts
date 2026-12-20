@@ -64,6 +64,7 @@ export function useTouchGestures(element: HTMLElement | null, handlers: TouchGes
       pull = next;
       latest.current.onPull?.(next);
     };
+    let inSidewaysScroller = false;
     const reset = () => {
       clearTimeout(timer);
       state = null;
@@ -77,6 +78,7 @@ export function useTouchGestures(element: HTMLElement | null, handlers: TouchGes
         reset();
         return;
       }
+      inSidewaysScroller = scrollsSideways(event.target, element);
       const now = event.timeStamp;
       state = startGesture(sample(touch, now), { listAtTop: latest.current.listAtTop?.() ?? false });
       last = { x: touch.clientX, time: now };
@@ -101,7 +103,8 @@ export function useTouchGestures(element: HTMLElement | null, handlers: TouchGes
       if (elapsed > 0) velocity = (touch.clientX - last.x) / elapsed;
       last = { x: touch.clientX, time: event.timeStamp };
       if (state.phase === "horizontal") {
-        if (!swiping) swiping = latest.current.canSwipe?.() ?? false;
+        // A row that scrolls sideways itself (long breadcrumbs) keeps the finger; it never pages.
+        if (!swiping && !inSidewaysScroller) swiping = latest.current.canSwipe?.() ?? false;
         if (swiping) latest.current.onSwipeMove?.(state.dx);
       }
       setPull(pullProgress(state));
@@ -137,4 +140,21 @@ export function useTouchGestures(element: HTMLElement | null, handlers: TouchGes
       element.removeEventListener("touchcancel", cancel);
     };
   }, [element]);
+}
+
+/**
+ * Whether the touch starts inside an element below `root` that can scroll sideways now (content
+ * wider than it, `overflow-x` auto or scroll): that element pans with the finger instead.
+ */
+function scrollsSideways(target: EventTarget | null, root: HTMLElement): boolean {
+  for (
+    let node = target instanceof Element ? target : null;
+    node !== null && node !== root;
+    node = node.parentElement
+  ) {
+    if (node.scrollWidth <= node.clientWidth + 1) continue;
+    const { overflowX } = getComputedStyle(node);
+    if (overflowX === "auto" || overflowX === "scroll") return true;
+  }
+  return false;
 }

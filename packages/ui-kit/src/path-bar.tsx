@@ -4,6 +4,7 @@ import { cn } from "./cn.ts";
 import { Input } from "./form.tsx";
 import { IconButton } from "./icon-button.tsx";
 import { Icon } from "./icons.tsx";
+import { useDragScroll } from "./use-drag-scroll.ts";
 
 export interface PathCrumb {
   readonly key: string;
@@ -55,6 +56,9 @@ export function PathBar(props: PathBarProps) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(props.text);
   const input = useRef<HTMLInputElement>(null);
+  const crumbRow = useRef<HTMLElement>(null);
+  // While the field is open there is no row to scroll; leaving it shows the row's end again.
+  const scroll = useDragScroll(crumbRow, editing ? "" : props.text);
 
   useEffect(() => {
     if (editing) input.current?.select();
@@ -117,8 +121,12 @@ export function PathBar(props: PathBarProps) {
       }
     >
       <nav
+        ref={crumbRow}
         aria-label={props.label}
-        className="flex min-w-0 flex-1 self-stretch overflow-hidden"
+        // A path longer than the row scrolls sideways (finger, mouse drag or wheel); it never hands
+        // the swipe on to the tab pager. Scrollbars stay hidden: the cut crumbs show there is more.
+        className="flex min-w-0 flex-1 touch-pan-x self-stretch overflow-x-auto overflow-y-hidden overscroll-x-contain [scrollbar-width:none]"
+        {...scroll}
         onCopy={(event) => {
           // The crumbs read like the path (`/media/Deep`); copying all of them gives the exact text
           // form, which the path field opens, also for names that display differently (`%`, `:`).
@@ -128,10 +136,10 @@ export function PathBar(props: PathBarProps) {
           event.clipboardData.setData("text/plain", props.text);
         }}
       >
-        {/* The path starts at the left while it fits; when it is too long, its start is cut off and
-            the deepest folders stay visible (crumbs keep their width, the list overflows at its start). */}
-        {/* On touch the list keeps room inside its clipping box for the crumbs' 44 px hit areas. */}
-        <ol className="m-0 flex h-full min-w-0 shrink list-none justify-end overflow-hidden p-0 whitespace-nowrap coarse:gap-0 coarse:px-1">
+        {/* The path starts at the left while it fits; when it is too long, the row is scrolled to
+            its end so the deepest folders show, and it scrolls back to reveal the start. */}
+        {/* On touch the list keeps room inside its scroll box for the crumbs' 44 px hit areas. */}
+        <ol className="m-0 flex h-full flex-none list-none p-0 whitespace-nowrap coarse:gap-0 coarse:px-1">
           {props.crumbs.map((crumb, index) => (
             <li key={crumb.key} className="flex max-w-full flex-none items-center">
               {/* The first crumb is the `/` of the path; every later folder is preceded by one. */}

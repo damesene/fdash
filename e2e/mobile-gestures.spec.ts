@@ -158,6 +158,24 @@ test("the parts sit in order, the header is one row and the path starts at the l
   await app.single.checks.expectTouchTargets(app.single.rowTargets, "row");
 });
 
+test("a path longer than the row scrolls sideways with a finger and never changes the tab", async ({
+  page,
+}) => {
+  writeLongNames();
+  const app = new FdashApp(page);
+  await app.openSingle();
+  await app.single.goTo(DEEP_PATH);
+  await app.single.expectFolder("fifth-level-folder");
+  const tab = await app.single.activeTab.getAttribute("aria-label");
+  await app.single.expectCrumbShown("fifth-level-folder", true);
+  await app.single.expectCrumbShown("Roots", false);
+  await app.single.swipePathRight();
+  await app.single.swipePathRight();
+  await app.single.expectCrumbShown("Roots", true);
+  await expect(app.single.activeTab).toHaveAccessibleName(tab ?? "");
+  await app.single.expectFolder("fifth-level-folder");
+});
+
 test("the list and its rows draw no keyboard frame on a phone", async ({ page }) => {
   const app = new FdashApp(page);
   await app.openSingle();
