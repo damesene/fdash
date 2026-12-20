@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { sep } from "node:path";
 
 /**
@@ -30,4 +31,24 @@ export function splitOs(buffer: Buffer): Buffer[] {
     if (index > start) parts.push(buffer.subarray(start, index));
     start = index + SEPARATOR.length;
   }
+}
+
+/** A fresh, unlikely name next to the items of `dir`, for content that is renamed into place. */
+export function temporarySibling(dir: Buffer): Buffer {
+  return joinOs(dir, Buffer.from(`.fdash-tmp-${randomBytes(8).toString("hex")}`));
+}
+
+/**
+ * The relative OS path from the directory with the parts `from` to the item with the parts `to`
+ * (both below one base): `..` up to their common ancestor, then down; `.` when they are equal.
+ */
+export function relativeOs(from: readonly Buffer[], to: readonly Buffer[]): Buffer {
+  let common = 0;
+  while (common < from.length && common < to.length && from[common]?.equals(to[common] ?? Buffer.alloc(0))) {
+    common += 1;
+  }
+  const parts = [...from.slice(common).map(() => Buffer.from("..")), ...to.slice(common)];
+  return parts.length === 0
+    ? Buffer.from(".")
+    : Buffer.concat(parts.flatMap((part, index) => (index === 0 ? [part] : [SEPARATOR, part])));
 }

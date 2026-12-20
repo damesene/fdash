@@ -15,8 +15,8 @@ import {
   type RootId,
   VfsPath,
 } from "@fdash/domain";
-import { renameLocated } from "./local-mutations.ts";
 import { LocalVfsProvider } from "./local-vfs-provider.ts";
+import { renameLocated } from "./rename-located.ts";
 
 /** Capabilities found on disk at startup; anything missing keeps the platform default. */
 export type ProbedCapabilities = Partial<

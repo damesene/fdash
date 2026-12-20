@@ -1,5 +1,7 @@
 import { lstat, opendir } from "node:fs/promises";
 import type { CancellationSignal, Clock } from "@fdash/application";
+import { type Entry, entryNameToBytes } from "@fdash/domain";
+import { joinOs } from "./os-path.ts";
 
 /** Folders counted at the same time; few, so counting never crowds out the listing itself. */
 const CHILD_COUNT_CONCURRENCY = 8;
@@ -26,6 +28,31 @@ export interface ChildCountOptions {
   readonly clock: Clock;
   readonly limits: ChildCountLimits;
   readonly signal?: CancellationSignal | undefined;
+}
+
+/**
+ * `entries` of the folder at `realDir` with `childCount` on the folders that could be counted in
+ * time (best effort, {@link countDirectChildren}).
+ */
+export async function withChildCounts(
+  entries: readonly Entry[],
+  realDir: Buffer,
+  options: ChildCountOptions,
+): Promise<Entry[]> {
+  const dirs = entries.filter((entry) => entry.kind === "directory");
+  const counts = await countDirectChildren(
+    dirs.map((entry) => joinOs(realDir, Buffer.from(entryNameToBytes(entry.name)))),
+    options,
+  );
+  const byEntry = new Map<Entry, number>();
+  dirs.forEach((entry, index) => {
+    const count = counts[index];
+    if (count !== undefined) byEntry.set(entry, count);
+  });
+  return entries.map((entry) => {
+    const childCount = byEntry.get(entry);
+    return childCount === undefined ? entry : { ...entry, childCount };
+  });
 }
 
 /**
