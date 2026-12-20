@@ -27,6 +27,7 @@ Statuses: `Proposed`, `Accepted`, `Superseded by ADR-NNNN`, `Rejected`.
 | [0018](0018-versioned-stored-formats.md)                 | Every stored format carries a version and has migrations                      | Accepted |
 | [0019](0019-revisions-for-user-data.md)                  | Revisions for user settings and tab sets                                      | Accepted |
 | [0020](0020-plugin-sdk-compatibility.md)                 | Plugin SDK compatibility: handshake, capabilities, caller identity, KV scopes | Accepted |
+| [0021](0021-rust-core-migration-path.md)                 | A migration path to a Rust core, kept open but not taken                      | Proposed |
 
 ADRs required in milestone M0 (brief section 15.5):
 

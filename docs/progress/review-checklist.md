@@ -21,3 +21,5 @@ Every milestone review (`<milestone>-review.md`) goes through all items and is r
 12. Every new or changed stored format has a `schemaVersion` and a migration test; every new contract
     schema converts to JSON Schema; paths are structured on the wire and in storage.
 13. Process tests (isolation suite, transport) pass 10 times in a row.
+14. The Rust option stays open (ADR-0021): wire formats language-neutral, e2e tests black-box, stored
+    formats portable, process boundaries as seams, paths structured.
