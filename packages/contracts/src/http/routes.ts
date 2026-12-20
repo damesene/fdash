@@ -18,6 +18,8 @@ import {
   TransferPlanRequestSchema,
 } from "../plans.ts";
 import {
+  BookmarksResponseSchema,
+  SaveBookmarksRequestSchema,
   SaveTabSetRequestSchema,
   TabSetSchema,
   UserSchema,
@@ -45,7 +47,7 @@ const BooleanQuerySchema = z.enum(["true", "false"]);
 export const HealthResponseSchema = z.object({ status: z.literal("ok"), version: z.string() });
 
 /**
- * Every HTTP endpoint used by milestones M1 to M3 (brief section 9), plus the restart endpoints.
+ * Every HTTP endpoint used by milestones M1 to M4 (brief section 9), plus the restart endpoints.
  * Plugin endpoints are added in M5 (drafts in `plugins/`). Server and web client both import this table: there is no code generation.
  */
 export const routes = {
@@ -87,6 +89,20 @@ export const routes = {
     path: "/me/tab-sets/:id",
     params: IdParams,
     response: null,
+    mutating: true,
+    revision: "required",
+  },
+  getBookmarks: {
+    method: "GET",
+    path: "/me/bookmarks",
+    response: BookmarksResponseSchema,
+    mutating: false,
+  },
+  saveBookmarks: {
+    method: "PUT",
+    path: "/me/bookmarks",
+    body: SaveBookmarksRequestSchema,
+    response: BookmarksResponseSchema,
     mutating: true,
     revision: "required",
   },
