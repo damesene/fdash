@@ -1,6 +1,7 @@
 /**
- * Commands that change files (M3): copy, move, rename, new folder, delete and upload, plus Copy to
- * and Move to (M4). They decide what the action applies to (the selection, else the entry under
+ * Commands that change files (M3): copy, move (F5 and F6), rename, new folder, delete and upload.
+ * Copying or moving to a folder of the user's choice is the clipboard (Copy or Cut, then Paste
+ * there; owner decision 2026-12-20). They decide what the action applies to (the selection, else the entry under
  * the cursor) and where it goes (`TargetResolver`: the other panel's folder in the dual layout, the
  * folder picker otherwise); the app then asks the user in a dialog and prepares and submits the
  * plan. Nothing here talks to the core.
@@ -114,21 +115,9 @@ function transfer(mode: "copy" | "move", id: string, titleKey: string): FileComm
   };
 }
 
-/** Copy to and Move to: always through the folder picker. */
-function transferTo(mode: "copy" | "move", id: string, titleKey: string): FileCommand {
-  return {
-    id,
-    titleKey,
-    isEnabled: (context) => context.askTarget !== undefined && sourceAllows(mode, context),
-    run: (context) => context.askTarget?.({ mode, items: actionItems(context) }),
-  };
-}
-
 export const FILE_COMMANDS: readonly FileCommand[] = [
   transfer("copy", "entry.copy", "commands.entry.copy"),
   transfer("move", "entry.move", "commands.entry.move"),
-  transferTo("copy", "file.copyTo", "commands.file.copyTo"),
-  transferTo("move", "file.moveTo", "commands.file.moveTo"),
   {
     id: "entry.rename",
     titleKey: "commands.entry.rename",

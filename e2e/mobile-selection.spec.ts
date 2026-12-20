@@ -145,17 +145,3 @@ test("copies with the action bar and pastes into another folder", async ({ page 
   await expect(app.single.row("a.txt")).toBeVisible();
   expect(existsSync(join(WORK_ROOT, "src", "a.txt"))).toBe(true);
 });
-
-test("Copy to from the More menu picks the target in the folder picker", async ({ page }) => {
-  const app = new FdashApp(page);
-  await openSrc(app);
-  await app.single.longPressRow("b.txt");
-  await app.single.action("More actions");
-  await app.menus.choose("More actions", "Copy to folder");
-  await app.picker.open("Copy to folder", "Roots", "work");
-  await app.picker.openFolder("Copy to folder", "dst");
-  await app.picker.choose("Copy to folder");
-  await app.fileDialog.confirm("Copy");
-  await app.fileDialog.expectClosed("Copy");
-  await expect.poll(() => existsSync(join(WORK_ROOT, "dst", "b.txt"))).toBe(true);
-});

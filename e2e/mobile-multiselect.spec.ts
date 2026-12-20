@@ -7,7 +7,7 @@ import { FdashApp } from "./pages/fdash-app.ts";
 /**
  * Multi-select on a phone after MiXplorer (owner decision 2026-12-20): a tap on a row's type icon
  * toggles it, a tap on the rest opens it, a long-press selects or extends the range; the selection
- * bar copies, cuts, deletes and renames; More holds Copy to and Move to; a selection can be
+ * bar copies, cuts, deletes and renames; More has no Copy to or Move to; a selection can be
  * dragged onto a tab. Every result is checked on disk.
  */
 
@@ -58,30 +58,14 @@ test("cut and paste moves the selection", async ({ page }) => {
   await expect.poll(() => exists("src", "b.txt") || exists("src", "inner")).toBe(false);
 });
 
-test("Copy to and Move to from the More menu pick the target in the folder picker", async ({ page }) => {
+test("More offers no Copy to or Move to: Copy or Cut, then Paste in the folder chosen", async ({ page }) => {
   const app = new FdashApp(page);
   await openSrc(app);
   await app.single.tapRowIcon("a.txt");
-  await app.single.tapRowIcon("inner");
   await app.single.action("More actions");
-  await app.menus.choose("More actions", "Copy to folder");
-  await app.picker.open("Copy to folder", "Roots", "work");
-  await app.picker.openFolder("Copy to folder", "dst");
-  await app.picker.choose("Copy to folder");
-  await app.fileDialog.confirm("Copy");
-  await app.fileDialog.expectClosed("Copy");
-  await expect.poll(() => exists("dst", "a.txt") && exists("dst", "inner", "deep.txt")).toBe(true);
-
-  await app.single.tapRowIcon("b.txt");
-  await app.single.action("More actions");
-  await app.menus.choose("More actions", "Move to folder");
-  await app.picker.open("Move to folder", "Roots", "work");
-  await app.picker.openFolder("Move to folder", "dst");
-  await app.picker.choose("Move to folder");
-  await app.fileDialog.confirm("Move");
-  await app.fileDialog.expectClosed("Move");
-  await expect.poll(() => exists("dst", "b.txt")).toBe(true);
-  await expect.poll(() => exists("src", "b.txt")).toBe(false);
+  await app.menus.expectNoItem("More actions", "Copy to folder");
+  await app.menus.expectNoItem("More actions", "Move to folder");
+  await app.menus.close("More actions");
 });
 
 test("Delete asks first, then deletes the selection", async ({ page }) => {

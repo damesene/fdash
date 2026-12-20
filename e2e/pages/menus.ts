@@ -53,6 +53,12 @@ export class CommandMenus {
     await expect(this.named(title).getByRole("menuitem", { name: item, exact: true })).toBeDisabled();
   }
 
+  /** A command the open menu does not list. */
+  async expectNoItem(title: string, item: string): Promise<void> {
+    await expect(this.named(title)).toBeVisible();
+    await expect(this.named(title).getByRole("menuitem", { name: item, exact: true })).toHaveCount(0);
+  }
+
   async choose(title: string, item: string): Promise<void> {
     await this.named(title).getByRole("menuitem", { name: item, exact: true }).click();
   }

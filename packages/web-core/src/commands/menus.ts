@@ -19,8 +19,6 @@ import { PATH_MENU_COMMAND_IDS, TAB_MENU_COMMAND_IDS } from "./tab-commands.ts";
  * "Clear selection" (Done) live elsewhere, so More does not repeat them.
  */
 export const MORE_MENU_COMMAND_IDS: readonly string[] = [
-  "file.copyTo",
-  "file.moveTo",
   "clipboard.copy",
   "clipboard.cut",
   "clipboard.paste",
@@ -45,8 +43,6 @@ export const FILE_MENU_COMMAND_IDS: readonly string[] = [
   "clipboard.copy",
   "clipboard.cut",
   "clipboard.paste",
-  "file.copyTo",
-  "file.moveTo",
   "entry.rename",
   "entry.delete",
   "folder.create",

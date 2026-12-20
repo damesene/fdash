@@ -400,7 +400,7 @@ export const EN = {
       delete: "Delete",
     },
     folder: { create: "New folder" },
-    file: { upload: "Upload files", copyTo: "Copy to folder", moveTo: "Move to folder" },
+    file: { upload: "Upload files" },
     clipboard: {
       copy: "Copy to clipboard",
       cut: "Cut to clipboard",

@@ -21,16 +21,16 @@ describe("the More menu", () => {
   it("lists only enabled commands of the allow-list that are not on the bar", () => {
     const ids = menuCommandIds(
       "more",
-      state(["file.copyTo", "cursor.down", "tab.goto.1", "folder.create", "entry.download", "job.cancel"]),
+      state(["selection.info", "cursor.down", "tab.goto.1", "folder.create", "entry.download", "job.cancel"]),
     );
     // folder.create is on the bar; cursor moves, tab jumps and job commands are never listed.
-    expect(ids).toEqual(["file.copyTo", "entry.download"]);
+    expect(ids).toEqual(["entry.download", "selection.info"]);
   });
 
   it("keeps the allow-list's order and has no duplicates", () => {
     expect(new Set(MORE_MENU_COMMAND_IDS).size).toBe(MORE_MENU_COMMAND_IDS.length);
-    const ids = menuCommandIds("more", state(["selection.info", "file.upload", "file.moveTo"]));
-    expect(ids).toEqual(["file.moveTo", "file.upload", "selection.info"]);
+    const ids = menuCommandIds("more", state(["selection.info", "file.upload", "entry.download"]));
+    expect(ids).toEqual(["entry.download", "file.upload", "selection.info"]);
   });
 
   it("keeps the bar's own commands enabled although More never lists them", () => {
@@ -60,13 +60,13 @@ describe("the More menu", () => {
       "jobs.toggle",
       "selection.clear",
     ];
-    expect(menuCommandIds("more", state([...elsewhere, "file.copyTo"]))).toEqual(["file.copyTo"]);
+    expect(menuCommandIds("more", state([...elsewhere, "entry.download"]))).toEqual(["entry.download"]);
     expect(
       menuCommandIds(
         "more",
-        state([...elsewhere, "file.copyTo"], { selectionMode: true, selectionCount: 1 }),
+        state([...elsewhere, "entry.download"], { selectionMode: true, selectionCount: 1 }),
       ),
-    ).toEqual(["file.copyTo"]);
+    ).toEqual(["entry.download"]);
   });
 
   it("moves the bar's selection commands out of More in selection mode", () => {
@@ -75,7 +75,7 @@ describe("the More menu", () => {
       "clipboard.cut",
       "entry.delete",
       "entry.rename",
-      "file.copyTo",
+      "entry.download",
       "selection.all",
       "selection.invert",
     ];
@@ -90,9 +90,22 @@ describe("the More menu", () => {
     ]);
     // The selection menu holds Select all and Invert; More holds what is left.
     expect(menuCommandIds("more", state(enabled, { selectionMode: true, selectionCount: 2 }))).toEqual([
-      "file.copyTo",
+      "entry.download",
     ]);
     expect(menuCommandIds("selection", state(enabled))).toEqual(["selection.all", "selection.invert"]);
+  });
+});
+
+describe("Copy to and Move to", () => {
+  it("are gone from every menu: Copy or Cut, then Paste where the items go (owner decision 2026-12-20)", () => {
+    const all = (selectionMode: boolean) =>
+      (["file", "tab", "path", "sort", "selection", "more"] as const).flatMap((menu) =>
+        menuCommandIds(menu, state(["file.copyTo", "file.moveTo"], { selectionMode, selectionCount: 1 })),
+      );
+    for (const ids of [all(false), all(true), MORE_MENU_COMMAND_IDS, FILE_MENU_COMMAND_IDS]) {
+      expect(ids).not.toContain("file.copyTo");
+      expect(ids).not.toContain("file.moveTo");
+    }
   });
 });
 
