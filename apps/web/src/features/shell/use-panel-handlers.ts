@@ -1,4 +1,5 @@
 import type { VfsPathDto } from "@fdash/contracts";
+import type { MenuAnchor } from "@fdash/ui-kit";
 import { navigateIn, type PanelIndex, type TabLocation } from "@fdash/web-core";
 import type { TFunction } from "i18next";
 import { useCoreClient } from "../core-client-context.tsx";
@@ -13,7 +14,10 @@ export interface PanelHandlers {
   readonly onNavigate: (location: TabLocation) => void;
   readonly onSubmitPath: (text: string) => void;
   readonly onPathDone: () => void;
-  readonly onTabMenu: (tabId: string) => void;
+  /** Opens a tab's menu: at the pointer with a mouse (`anchor`), as a sheet with a finger. */
+  readonly onTabMenu: (tabId: string, anchor?: MenuAnchor) => void;
+  /** A middle click on a tab: close it (`tab.close` on that tab). */
+  readonly onTabClose: (tabId: string) => void;
 }
 
 /**
@@ -23,10 +27,10 @@ export interface PanelHandlers {
 export function usePanelHandlers(options: {
   readonly t: TFunction;
   readonly store: WorkspaceStore;
-  readonly run: (commandId: string) => void;
+  readonly run: (commandId: string, extra?: { readonly targetTabId?: string }) => void;
   readonly focusList: (panel: PanelIndex) => void;
   readonly setMessage: (panel: PanelIndex, message: string | null) => void;
-  readonly openTabMenu: () => void;
+  readonly openTabMenu: (anchor?: MenuAnchor) => void;
 }) {
   const { t, store, run, focusList, setMessage } = options;
   const client = useCoreClient();
@@ -55,10 +59,11 @@ export function usePanelHandlers(options: {
       });
     },
     onPathDone: () => focusList(panel),
-    onTabMenu: (tabId) => {
+    onTabMenu: (tabId, anchor) => {
       store.dispatch({ type: "activateTab", tabId });
-      options.openTabMenu();
+      options.openTabMenu(anchor);
     },
+    onTabClose: (tabId) => run("tab.close", { targetTabId: tabId }),
   });
 
   /** Opens `path` in the active panel (a bookmark, a root). */

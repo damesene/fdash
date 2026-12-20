@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
-import { activeTab, entryRows, type Row } from "@fdash/web-core";
+import type { ListPointerEvent } from "@fdash/ui-kit";
+import { activeTab, entryRows, type MouseSelection, RIGHT_HOLD_MENU_MS, type Row } from "@fdash/web-core";
 import { cleanup, renderHook } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { WorkspaceStore } from "../features/workspace/workspace-store.ts";
 import { fakePlatform } from "../test-support/fake-platform.ts";
 import { useListEvents } from "./use-list-events.ts";
@@ -20,10 +21,11 @@ const rows: readonly Row[] = entryRows(
   })),
 );
 
-function setup() {
+function setup(mouseSelection: MouseSelection = "totalCommander") {
   const store = new WorkspaceStore();
   store.dispatch({ type: "navigate", location: folder });
   const run: string[] = [];
+  const menus: string[] = [];
   const vibrations: number[] = [];
   const { platform } = fakePlatform({ vibrate: (ms) => void vibrations.push(ms) });
   const { result } = renderHook(() =>
@@ -34,10 +36,19 @@ function setup() {
       pageSizes: { current: [20, 20] },
       run: (commandId) => void run.push(commandId),
       openFile: () => undefined,
+      mouseSelection,
+      menus: {
+        openFileMenu: (anchor, scope) => {
+          const { x, y } = anchor.getBoundingClientRect();
+          menus.push(`menu ${x},${y} ${scope}`);
+        },
+        listElement: () => () => undefined,
+      },
     }),
   );
   const selection = () => activeTab(store.getState()).selection;
-  return { store, run, vibrations, result, selection };
+  const cursor = () => activeTab(store.getState()).cursor;
+  return { store, run, vibrations, result, selection, cursor, menus };
 }
 
 const touchTap = { toggle: false, range: false, pointer: "touch" as const, icon: false };
@@ -104,5 +115,61 @@ describe("useListEvents", () => {
     result.current.listEvents(0).onRowPress?.(2);
     result.current.listEvents(0).onRowClick(2, touchTap);
     expect(run).toEqual(["entry.open"]);
+  });
+});
+
+const mouseClick = { toggle: false, range: false, pointer: "mouse" as const, icon: false };
+const right = (phase: ListPointerEvent["phase"], index: number | null, time = 0): ListPointerEvent => ({
+  phase,
+  index,
+  button: phase === "move" ? -1 : 2,
+  x: 30,
+  y: 40 + (index ?? 0) * 28,
+  time,
+});
+
+describe("useListEvents with a mouse", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("moves the cursor only on a left click in Total Commander mode", () => {
+    const { result, selection, cursor } = setup();
+    result.current.listEvents(0).onRowClick(1, { ...mouseClick, toggle: true });
+    result.current.listEvents(0).onRowClick(2, mouseClick);
+    expect(selection()).toEqual(["b.txt"]);
+    expect(cursor()).toBe("c.txt");
+  });
+
+  it("toggles with a right click and paints marks with a right drag", () => {
+    const { result, selection } = setup();
+    const onPointer = result.current.listEvents(0).onListPointer;
+    onPointer?.(right("down", 0));
+    onPointer?.(right("up", 0, 50));
+    expect(selection()).toEqual(["a.txt"]);
+    onPointer?.(right("down", 1));
+    onPointer?.(right("move", 2, 20));
+    onPointer?.(right("up", 2, 60));
+    expect(selection()).toEqual(["a.txt", "b.txt", "c.txt"]);
+  });
+
+  it("opens the file menu at the pointer when the right button is held", () => {
+    vi.useFakeTimers();
+    const { result, selection, menus } = setup();
+    const onPointer = result.current.listEvents(0).onListPointer;
+    onPointer?.(right("down", 1));
+    vi.advanceTimersByTime(RIGHT_HOLD_MENU_MS);
+    expect(menus).toEqual(["menu 30,68 selection"]);
+    onPointer?.(right("up", 1, RIGHT_HOLD_MENU_MS + 100));
+    expect(selection()).toEqual([]);
+  });
+
+  it("opens the menu at once on a right click in Standard mode", () => {
+    const { result, selection, menus } = setup("standard");
+    const onPointer = result.current.listEvents(0).onListPointer;
+    onPointer?.(right("down", 2));
+    onPointer?.(right("up", 2, 10));
+    expect(selection()).toEqual(["c.txt"]);
+    expect(menus).toEqual(["menu 30,96 selection"]);
   });
 });

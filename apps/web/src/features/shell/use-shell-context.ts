@@ -12,6 +12,7 @@ import {
   JOB_COMMANDS,
   type JobActionKind,
   type Layout,
+  type MenuScope,
   type Platform,
   type QuestionState,
   type Row,
@@ -32,6 +33,11 @@ import type { useBookmarks, useTabSets, useUserDataActions } from "../user-data/
 import type { WorkspaceStore } from "../workspace/workspace-store.ts";
 
 type Rows = readonly [readonly Row[], readonly Row[]];
+
+/** What a run may add to the context: the draft, tab set or tab it targets, a context menu's scope. */
+export type RunExtra = Partial<
+  Pick<AppContext, "targetDraftId" | "targetTabSetId" | "targetTabId" | "menuScope">
+>;
 
 /** What the command context is built from: the shell's features and state. */
 export interface ShellContextDeps {
@@ -62,7 +68,9 @@ export interface ShellContextDeps {
   readonly openSettings: () => void;
   readonly editPath: (panel: 0 | 1) => void;
   /** Shows the properties of the selection (or the cursor item) of the active tab. */
-  readonly showInfo: () => void;
+  readonly showInfo: (scope: MenuScope) => void;
+  /** Opens the file context menu at the active panel's cursor row (Shift+F10). */
+  readonly openContextMenu: () => void;
   /** Runs before every command: quick search and panel messages end. */
   readonly beforeRun: () => void;
 }
@@ -113,6 +121,7 @@ export function useShellContext(deps: ShellContextDeps) {
     },
     editPath: deps.editPath,
     showInfo: deps.showInfo,
+    openContextMenu: deps.openContextMenu,
     isWritable,
     requestAction: files.request,
     askTarget: ({ mode, items }) =>
@@ -154,7 +163,7 @@ export function useShellContext(deps: ShellContextDeps) {
   const beforeRun = useRef(deps.beforeRun);
   beforeRun.current = deps.beforeRun;
   const run = useCallback(
-    (commandId: string, extra: Partial<Pick<AppContext, "targetDraftId" | "targetTabSetId">> = {}) => {
+    (commandId: string, extra: RunExtra = {}) => {
       beforeRun.current();
       void registry.execute(commandId, { ...contextRef.current(), ...extra });
     },

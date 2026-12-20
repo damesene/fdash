@@ -14,8 +14,6 @@ import {
   type Platform,
   type QuestionState,
   questionToAsk,
-  type SelectionInfo,
-  selectionInfo,
   selectionSummary,
 } from "@fdash/web-core";
 import { useCallback, useId, useMemo, useRef, useState } from "react";
@@ -36,9 +34,10 @@ import { useQuickSearch } from "../features/shell/use-quick-search.ts";
 import { useShellContext } from "../features/shell/use-shell-context.ts";
 import { useShellData } from "../features/shell/use-shell-data.ts";
 import { useShellDialogActions } from "../features/shell/use-shell-dialog-actions.ts";
+import { useShellMenus } from "../features/shell/use-shell-menus.ts";
 import { useShellNotices } from "../features/shell/use-shell-notices.ts";
 import { useWorkspace, type WorkspaceStore } from "../features/workspace/workspace-store.ts";
-import { headerNotice, type ShellMenu } from "./app-shell-parts.ts";
+import { headerNotice } from "./app-shell-parts.ts";
 import { DraftsBar } from "./drafts-bar.tsx";
 import { JobsPanel } from "./jobs-panel.tsx";
 import { headerActions } from "./layouts/header-actions.ts";
@@ -86,10 +85,9 @@ export function AppShell({
   const signals = usePanelSignals(workspace.activePanel);
   const quickSearch = useQuickSearch(store, rowsRef, collator);
   const [jobsOpen, setJobsOpen] = useState(false);
-  const [menu, setMenu] = useState<ShellMenu | null>(null);
+  const menus = useShellMenus(store, rowsRef);
   const [dragging, setDragging] = useState(false);
   const [questions, setQuestions] = useState<QuestionState>(INITIAL_QUESTION_STATE);
-  const [info, setInfo] = useState<SelectionInfo | null>(null);
   const jobsDrawerId = useId();
   const drafts = clipboardDrafts(jobs);
   const formatters = useMemo(() => createFormatters(settings), [settings]);
@@ -110,7 +108,7 @@ export function AppShell({
   });
   // An upload's question about existing names waits while another dialog is open (R-W2).
   const otherDialogOpen =
-    shellDialogOpen({ menu, picker, clipboard, dialogs, info }) ||
+    shellDialogOpen({ menu: menus.menu, picker, clipboard, dialogs, info: menus.info }) ||
     questionToAsk(jobs, questions) !== undefined;
   const files = useFileActions(platform, notices.fileEvents, otherDialogOpen);
   const shell = useShellContext({
@@ -136,14 +134,12 @@ export function AppShell({
     reportUserData: notices.reportUserData,
     saveSettingsPatch: notices.saveSettingsPatch,
     saveTabSet: dialogs.askTabSetName,
-    showBookmarks: () => setMenu({ kind: "bookmarks" }),
+    showBookmarks: () => menus.setMenu({ kind: "bookmarks" }),
     settingsAvailable: !settingsQuery.isError,
     openSettings: dialogs.openSettings,
     editPath: signals.editPath,
-    showInfo: () => {
-      const state = store.getState();
-      setInfo(selectionInfo(activeTab(state), rowsRef.current[state.activePanel]));
-    },
+    showInfo: menus.showInfo,
+    openContextMenu: menus.openContextMenu,
     beforeRun: () => {
       quickSearch.end();
       signals.clearMessages();
@@ -162,6 +158,8 @@ export function AppShell({
     pageSizes,
     run,
     openFile: shell.openFile,
+    mouseSelection: shape.deviceSettings.mouseSelection,
+    menus,
   });
   const panels = usePanelHandlers({
     t,
@@ -169,7 +167,7 @@ export function AppShell({
     run,
     focusList: signals.focusList,
     setMessage: signals.setMessage,
-    openTabMenu: () => setMenu({ kind: "tab" }),
+    openTabMenu: menus.openTabMenu,
   });
   const commandContext = shell.context();
   const shownTab = activeTab(workspace);
@@ -261,6 +259,7 @@ export function AppShell({
             tabSets,
             settings,
             deviceSettings: shape.deviceSettings,
+            saveDeviceSettings: shape.saveDeviceSettings,
             tabDefaults,
             collator,
             quick: quickSearch.quick,
@@ -272,7 +271,7 @@ export function AppShell({
             viewportWidth: () => shape.width,
             run,
             openFolder: panels.openFolder,
-            onMenu: setMenu,
+            onMenu: menus.setMenu,
           }}
           bar={{
             keymap,
@@ -282,17 +281,18 @@ export function AppShell({
             selection: shownSelection,
             formats: formatters,
             run,
-            onMenu: setMenu,
+            onMenu: menus.setMenu,
           }}
         />
       )}
       <ShellDialogs
         t={t}
         registry={registry}
+        keymap={keymap}
         commandContext={commandContext}
         run={run}
-        menu={menu}
-        onMenuClose={() => setMenu(null)}
+        menu={menus.menu}
+        onMenuClose={() => menus.setMenu(null)}
         files={files}
         defaultPolicy={settings.defaultConflictPolicy}
         picker={picker}
@@ -305,9 +305,9 @@ export function AppShell({
         settings={settings}
         deviceSettings={shape.deviceSettings}
         saving={save.isPending}
-        info={info}
+        info={menus.info}
         formats={formatters}
-        onInfoClose={() => setInfo(null)}
+        onInfoClose={() => menus.setInfo(null)}
       />
     </UiRoot>
   );

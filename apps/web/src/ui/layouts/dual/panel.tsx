@@ -1,5 +1,5 @@
 import type { RootDto } from "@fdash/contracts";
-import { cn, TabStrip } from "@fdash/ui-kit";
+import { cn, type MenuAnchor, TabStrip } from "@fdash/ui-kit";
 import type { PanelIndex, PanelState, TabLocation } from "@fdash/web-core";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -39,8 +39,10 @@ export interface PanelProps extends ListEvents {
   readonly editToken: number;
   /** Editing the path ended (Enter or Escape). */
   readonly onPathDone: () => void;
-  /** Opens the tab menu of a tab (right-click, or a long-press with a finger). */
-  readonly onTabMenu: (tabId: string) => void;
+  /** Opens the tab menu of a tab (right-click at the pointer, or a long-press with a finger). */
+  readonly onTabMenu: (tabId: string, anchor?: MenuAnchor) => void;
+  /** A middle click on a tab closes it. */
+  readonly onTabClose: (tabId: string) => void;
   /** A finger was held on the list (the pressed row was reported through `onRowPress`). */
   readonly onLongPress: () => void;
   /** The tab a dragged selection is over. */
@@ -75,7 +77,7 @@ export function Panel(props: PanelProps) {
     <section
       ref={drop.setNodeRef}
       className={cn(
-        "grid min-h-0 min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_minmax(0,1fr)_auto] border-r border-border",
+        "grid min-h-0 min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_minmax(0,1fr)_auto]",
         drop.isOver && DROP_OVER,
       )}
       aria-label={panelName}
@@ -95,6 +97,7 @@ export function Panel(props: PanelProps) {
           onNewTab={props.onNewTab}
           onTabPress={setPressedTab}
           onTabMenu={props.onTabMenu}
+          onTabClose={props.onTabClose}
           tabRef={tabDrops.tabRef}
           dropTabId={props.dropTabId}
         />
@@ -135,6 +138,8 @@ export function Panel(props: PanelProps) {
           onPageSize={props.onPageSize}
           onDownloadCurrent={props.onDownloadCurrent}
           {...(props.onRowPress === undefined ? {} : { onRowPress: props.onRowPress })}
+          {...(props.onListPointer === undefined ? {} : { onListPointer: props.onListPointer })}
+          {...(props.onListElement === undefined ? {} : { onListElement: props.onListElement })}
         />
       </div>
       <StatusLine

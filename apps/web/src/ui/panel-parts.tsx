@@ -5,6 +5,7 @@ import {
   type FileListColumn,
   type FileListRow,
   type FileListVariant,
+  type ListPointerEvent,
   PathBar,
   type RowClick,
   StatusMessage,
@@ -19,7 +20,7 @@ import {
   type TabLocation,
   type TabState,
 } from "@fdash/web-core";
-import { type Ref, useMemo } from "react";
+import { type Ref, useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { errorText } from "../features/errors/error-text.ts";
 import { crumbsOf } from "../features/panel/crumbs.ts";
@@ -42,6 +43,10 @@ export interface ListEvents {
   readonly onRowOpen: (index: number) => void;
   /** A pointer went down in the list: on a row, or on none (`null`). */
   readonly onRowPress?: (index: number | null) => void;
+  /** Mouse and pen buttons in the list (the pointer policy). */
+  readonly onListPointer?: (event: ListPointerEvent) => void;
+  /** Receives the list's element (the listbox), to anchor menus at its cursor row. */
+  readonly onListElement?: (element: HTMLElement | null) => void;
   readonly onSort: (column: FileListColumn) => void;
   readonly onFocus: () => void;
   readonly onPageSize: (rows: number) => void;
@@ -77,6 +82,15 @@ export function TabList(props: TabListProps) {
     return cells.map((cell) => (selected.has(cell.key) ? { ...cell, selected: true } : cell));
   }, [cells, tab.selection]);
   const cursorIndex = Math.max(0, indexOfName(view.rows, tab.cursor));
+  const { viewportRef, onListElement } = props;
+  const listRef = useCallback(
+    (element: HTMLDivElement | null) => {
+      onListElement?.(element);
+      if (typeof viewportRef === "function") viewportRef(element);
+      else if (viewportRef !== undefined && viewportRef !== null) viewportRef.current = element;
+    },
+    [viewportRef, onListElement],
+  );
   const folder = crumbsOf(tab.location, props.roots, t("panel.roots")).at(-1)?.label ?? "";
 
   if (view.status === "error") {
@@ -114,7 +128,8 @@ export function TabList(props: TabListProps) {
       onFocus={props.onFocus}
       onPageSize={props.onPageSize}
       {...(props.onRowPress === undefined ? {} : { onRowPress: props.onRowPress })}
-      {...(props.viewportRef === undefined ? {} : { viewportRef: props.viewportRef })}
+      {...(props.onListPointer === undefined ? {} : { onListPointer: props.onListPointer })}
+      viewportRef={listRef}
     />
   );
 }

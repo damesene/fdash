@@ -1,10 +1,11 @@
 import type { VfsPathDto } from "@fdash/contracts";
-import type { FileListColumn, RowClick } from "@fdash/ui-kit";
+import type { FileListColumn, MenuAnchor, RowClick } from "@fdash/ui-kit";
 import {
   activeTab,
-  clickRow,
   inSelectionMode,
   longPressRow,
+  type MenuScope,
+  type MouseSelection,
   type PanelIndex,
   type Platform,
   type Row,
@@ -13,6 +14,7 @@ import {
 } from "@fdash/web-core";
 import { type RefObject, useRef } from "react";
 import type { PressedRow } from "../features/drag/drag-layer.tsx";
+import { useListMouse } from "../features/shell/use-list-mouse.ts";
 import type { WorkspaceStore } from "../features/workspace/workspace-store.ts";
 import type { ListEvents } from "./panel-parts.tsx";
 
@@ -28,11 +30,19 @@ export interface ListEventsDeps {
   readonly pageSizes: RefObject<[number, number]>;
   readonly run: (commandId: string) => void;
   readonly openFile: (path: VfsPathDto) => void;
+  /** The device setting "Mouse selection" (web-core pointer policy). */
+  readonly mouseSelection: MouseSelection;
+  readonly menus: {
+    /** Opens the file context menu at `anchor`, acting on `scope`. */
+    readonly openFileMenu: (anchor: MenuAnchor, scope: MenuScope) => void;
+    /** Receives each panel's list element (to anchor the context menu at the cursor row). */
+    readonly listElement: (panel: PanelIndex) => (element: HTMLElement | null) => void;
+  };
 }
 
 /**
- * What the file lists report, turned into workspace actions and commands: mouse clicks with
- * modifiers, taps on a row's icon (toggle its selection, with any pointer), finger taps elsewhere
+ * What the file lists report, turned into workspace actions and commands: the mouse through the
+ * web-core pointer policy (`useListMouse`, owner decision 2026-12-20), taps on a row's icon (toggle its selection, with any pointer), finger taps elsewhere
  * on a row (open, also in selection mode) and long-presses (select, extend the range), brief 11.6
  * and 11.7 items 5 and 6 (owner decision 2026-12-20). Also keeps where the last pointer went down in a list
  * (a row, or none), where a long-press or a drag starts.
@@ -43,6 +53,13 @@ export function useListEvents(deps: ListEventsDeps) {
   const longPressed = useRef(false);
   const latest = useRef(deps);
   latest.current = deps;
+  const mouse = useListMouse({
+    store: deps.store,
+    rowsRef: deps.rowsRef,
+    mode: deps.mouseSelection,
+    run: deps.run,
+    openFileMenu: deps.menus.openFileMenu,
+  });
 
   /** A finger held on a row: select, extend the range, or (on a selected row) let the drag start. */
   const longPress = () => {
@@ -66,6 +83,8 @@ export function useListEvents(deps: ListEventsDeps) {
       onPageSize: (rows: number) => {
         pageSizes.current[panel] = rows;
       },
+      onListPointer: mouse.onListPointer(panel),
+      onListElement: latest.current.menus.listElement(panel),
       onRowPress: (index: number | null) => {
         pressed.current = { panel, index };
         longPressed.current = false;
@@ -87,7 +106,7 @@ export function useListEvents(deps: ListEventsDeps) {
           return;
         }
         if (click.pointer !== "touch") {
-          for (const action of clickRow(tab, rows, index, click)) store.dispatch(action);
+          mouse.onMouseClick(panel, index, click);
           return;
         }
         // A finger taps the rest of the row: open it, also while items are selected.

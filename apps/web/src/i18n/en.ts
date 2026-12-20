@@ -15,6 +15,7 @@ export const EN = {
   panel: {
     left: "Left panel",
     right: "Right panel",
+    split: "Panel width",
     tabs: "{{panel}} tabs",
     path: "{{panel}} path",
     status: "{{panel}} status",
@@ -298,7 +299,6 @@ export const EN = {
     mouseSelection: "Mouse selection",
     mouseTotalCommander: "Total Commander (right button marks, hold for the menu)",
     mouseStandard: "Standard (click selects, right button opens the menu)",
-    panelSplit: "Panel width",
     newTabStart: "Tabs opened by swiping start in",
     newTabCurrent: "The current folder",
     newTabHome: "The home folder",

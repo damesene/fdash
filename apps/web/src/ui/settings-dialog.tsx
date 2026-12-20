@@ -39,7 +39,8 @@ export function SettingsDialog({
     device.layout !== deviceSettings.layout ||
     device.input !== deviceSettings.input ||
     device.newTabStart !== deviceSettings.newTabStart ||
-    device.density !== deviceSettings.density;
+    device.density !== deviceSettings.density ||
+    device.mouseSelection !== deviceSettings.mouseSelection;
   const patch: SettingsPatch = {
     ...(theme === settings.theme ? {} : { theme }),
     ...(dateFormat === settings.dateFormat ? {} : { dateFormat }),
@@ -120,6 +121,20 @@ export function SettingsDialog({
             >
               <option value="compact">{t("settings.densityCompact")}</option>
               <option value="comfortable">{t("settings.densityComfortable")}</option>
+            </Select>
+          </Field>
+          <Field label={t("settings.mouseSelection")}>
+            <Select
+              value={device.mouseSelection}
+              onChange={(event) =>
+                setDevice({
+                  ...device,
+                  mouseSelection: event.target.value as DeviceSettings["mouseSelection"],
+                })
+              }
+            >
+              <option value="totalCommander">{t("settings.mouseTotalCommander")}</option>
+              <option value="standard">{t("settings.mouseStandard")}</option>
             </Select>
           </Field>
           <Field label={t("settings.newTabStart")}>

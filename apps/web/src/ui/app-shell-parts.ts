@@ -9,8 +9,9 @@ import {
   inSelectionMode,
   type JobsContext,
   type Keymap,
+  type MenuScope,
   type MenuState,
-  menuCommandIds,
+  menuEntries,
   type ShellCommandContext,
   type TabMenuContext,
 } from "@fdash/web-core";
@@ -21,11 +22,12 @@ import { failureText } from "../features/errors/error-text.ts";
 export type AppContext = JobsContext & ClipboardContext & TabMenuContext & ShellCommandContext;
 
 /**
- * The menu or sheet the shell has open: a menu of commands (opened as a dropdown at `anchor` on
- * fine input when it has one), or the bookmarks dialog.
+ * The menu or sheet the shell has open: a menu of commands (a popup at `anchor` on fine input;
+ * the file menu acts on `scope`), or the bookmarks dialog.
  */
 export type ShellMenu =
-  { readonly kind: CommandMenuKind; readonly anchor?: MenuAnchor } | { readonly kind: "bookmarks" };
+  | { readonly kind: CommandMenuKind; readonly anchor?: MenuAnchor; readonly scope?: MenuScope }
+  | { readonly kind: "bookmarks" };
 
 /**
  * The header's notice: the latest one, else why the settings could not load, else the keys of the
@@ -75,21 +77,26 @@ export function menuState(
   };
 }
 
-/** The commands a menu lists (`menuCommandIds`, web-core), with their titles and whether they can run now. */
+/**
+ * The items a menu shows (`menuEntries`, web-core): titles, whether they can run now and the
+ * keymap's shortcut hints.
+ */
 export function menuItems(
   t: TFunction,
   menu: CommandMenuKind,
   registry: CommandRegistry<AppContext>,
   context: AppContext,
   hasDraft: boolean,
+  keymap: Keymap,
 ): readonly MenuItem[] {
   const locked = activeTab(context.workspace).locked;
-  return menuCommandIds(menu, menuState(registry, context, hasDraft)).map((commandId) => ({
-    id: commandId,
+  return menuEntries(menu, menuState(registry, context, hasDraft), keymap.chordsOf).map((entry) => ({
+    id: entry.commandId,
     label:
-      commandId === "tab.toggleLock"
+      entry.commandId === "tab.toggleLock"
         ? t(locked ? "tabMenu.unlock" : "tabMenu.lock")
-        : t(registry.get(commandId)?.titleKey ?? commandId),
-    disabled: !registry.isEnabled(commandId, context),
+        : t(registry.get(entry.commandId)?.titleKey ?? entry.commandId),
+    disabled: !entry.enabled,
+    ...(entry.shortcut === null ? {} : { shortcut: entry.shortcut }),
   }));
 }

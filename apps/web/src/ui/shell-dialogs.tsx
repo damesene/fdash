@@ -13,6 +13,7 @@ import {
   type CommandRegistry,
   clipboardDrafts,
   type DeviceSettings,
+  type Keymap,
   type SelectionInfo,
 } from "@fdash/web-core";
 import type { TFunction } from "i18next";
@@ -20,6 +21,7 @@ import type { useClipboard } from "../features/clipboard/use-clipboard.ts";
 import type { useFileActions } from "../features/files/use-file-actions.ts";
 import type { useFolderPicker } from "../features/folder-picker/use-folder-picker.ts";
 import type { Formatters } from "../features/panel/format.ts";
+import type { RunExtra } from "../features/shell/use-shell-context.ts";
 import type { useShellDialogActions } from "../features/shell/use-shell-dialog-actions.ts";
 import { type AppContext, draftTitle, menuItems, type ShellMenu } from "./app-shell-parts.ts";
 import { BookmarksView } from "./bookmarks-view.tsx";
@@ -35,7 +37,8 @@ export interface ShellDialogsProps {
   readonly t: TFunction;
   readonly registry: CommandRegistry<AppContext>;
   readonly commandContext: AppContext;
-  readonly run: (commandId: string, extra?: Partial<Pick<AppContext, "targetTabSetId">>) => void;
+  readonly run: (commandId: string, extra?: RunExtra) => void;
+  readonly keymap: Keymap;
   readonly menu: ShellMenu | null;
   readonly onMenuClose: () => void;
   readonly files: ReturnType<typeof useFileActions>;
@@ -78,6 +81,9 @@ export function ShellDialogs(props: ShellDialogsProps) {
   const workspace = context.workspace;
   const openTabs = allTabs(workspace).flatMap((tab) => (tab.location === null ? [] : [tab.location]));
   const hasDraft = clipboardDrafts(context.jobs).length > 0;
+  // The file menu acts on the selection or on the cursor row alone (a menu on an unmarked row).
+  const scope =
+    menu !== null && menu.kind !== "bookmarks" && menu.scope !== undefined ? { menuScope: menu.scope } : {};
   return (
     <>
       <FileDialogs files={props.files} defaultPolicy={props.defaultPolicy} />
@@ -106,8 +112,8 @@ export function ShellDialogs(props: ShellDialogsProps) {
                 })
               : t(`menus.${menu.kind}`)
           }
-          items={menuItems(t, menu.kind, props.registry, context, hasDraft)}
-          onSelect={(commandId) => props.run(commandId)}
+          items={menuItems(t, menu.kind, props.registry, { ...context, ...scope }, hasDraft, props.keymap)}
+          onSelect={(commandId) => props.run(commandId, scope)}
           onClose={props.onMenuClose}
           {...(menu.anchor === undefined ? {} : { anchor: menu.anchor })}
         />

@@ -12,6 +12,7 @@ import type { PanelView } from "../../features/panel/use-panel-view.ts";
 import type { PanelHandlers } from "../../features/shell/use-panel-handlers.ts";
 import type { usePanelSignals } from "../../features/shell/use-panel-signals.ts";
 import type { QuickSearch } from "../../features/shell/use-quick-search.ts";
+import type { RunExtra } from "../../features/shell/use-shell-context.ts";
 import type { WorkspaceStore } from "../../features/workspace/workspace-store.ts";
 import type { AppContext, ShellMenu } from "../app-shell-parts.ts";
 import type { ListEvents } from "../panel-parts.tsx";
@@ -19,7 +20,7 @@ import type { HeaderAction } from "./header-actions.ts";
 import type { ShellFrameSlots } from "./shell-frame.tsx";
 
 /** Runs a command by id with the shell's latest context (`useShellContext`). */
-type RunCommand = (commandId: string, extra?: { readonly targetTabSetId?: string }) => void;
+type RunCommand = (commandId: string, extra?: RunExtra) => void;
 
 /** What every header shows: the notices and the header's commands (`headerItems`, web-core). */
 export interface HeaderModel {
@@ -53,6 +54,8 @@ interface WorkspaceModel {
   readonly tabSets: readonly TabSetDto[];
   readonly settings: UserSettingsDto;
   readonly deviceSettings: DeviceSettings;
+  /** Keeps this device's settings (the dual layout's panel split). */
+  readonly saveDeviceSettings: (settings: DeviceSettings) => void;
   readonly tabDefaults: TabDefaults;
   readonly collator: Intl.Collator;
   readonly quick: QuickSearch;
