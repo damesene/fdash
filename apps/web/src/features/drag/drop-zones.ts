@@ -1,5 +1,5 @@
 import { fileListRowAt } from "@fdash/ui-kit";
-import type { DropTarget, PanelIndex } from "@fdash/web-core";
+import type { DropTarget, PanelIndex, Row } from "@fdash/web-core";
 import { createContext, useContext } from "react";
 import type { DragEnvironment } from "./drag-environment.ts";
 
@@ -25,15 +25,26 @@ export class DropZones {
     set(this.#tabs, tabId, element);
   }
 
-  /** A tab header, a row of a panel's list, or the panel, under the point; `null` outside them. */
-  targetAt(environment: DragEnvironment, x: number, y: number): DropTarget | null {
+  /**
+   * A tab header, a row of a panel's list (named after `rowsOf`, the rows shown now), or the panel,
+   * under the point; `null` outside them.
+   */
+  targetAt(
+    environment: DragEnvironment,
+    rowsOf: (panel: PanelIndex) => readonly Row[] | undefined,
+    x: number,
+    y: number,
+  ): DropTarget | null {
     const element = environment.elementAt(x, y);
     if (element === null) return null;
     for (const [tabId, tab] of this.#tabs) if (tab.contains(element)) return { kind: "tab", tabId };
     for (const [panel, area] of this.#panels) {
       if (!area.contains(element)) continue;
       const index = this.#lists.get(panel)?.contains(element) === true ? fileListRowAt(element) : null;
-      return index === null ? { kind: "panel", panel } : { kind: "row", panel, index };
+      const row = index === null ? undefined : rowsOf(panel)?.[index];
+      return row === undefined || index === null
+        ? { kind: "panel", panel }
+        : { kind: "row", panel, name: row.name, index };
     }
     return null;
   }

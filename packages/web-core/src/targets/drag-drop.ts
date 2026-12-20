@@ -11,21 +11,41 @@ import { type EntryNameDto, type PanelIndex, sameName, type TabState } from "../
 
 /**
  * What is under the pointer during a drag: a tab (its folder), a panel's list outside its rows
- * (the folder it shows), or row `index` of a panel's list (a folder row or the parent row: that
+ * (the folder it shows), or the row `name` of a panel's list (a folder row or the parent row: that
  * folder; another row: the panel's folder). `dropVerdict` decides what a drop there does.
+ *
+ * A row is named, not counted: a listing that refreshes during the hover moves rows, and the drop
+ * still goes to the folder the pointer was on. `index` is where that row was then, for the frame
+ * only; the verdict's highlight carries where it is now.
  */
 export type DropTarget =
   | { readonly kind: "tab"; readonly tabId: string }
   | { readonly kind: "panel"; readonly panel: PanelIndex }
-  | { readonly kind: "row"; readonly panel: PanelIndex; readonly index: number };
+  | {
+      readonly kind: "row";
+      readonly panel: PanelIndex;
+      readonly name: EntryNameDto;
+      readonly index: number;
+    };
 
 const isPanel = (value: unknown): value is PanelIndex => value === 0 || value === 1;
+
+const isName = (value: unknown): value is EntryNameDto =>
+  typeof value === "string" ||
+  (typeof value === "object" && value !== null && "bytes" in value && typeof value.bytes === "string");
 
 export function isDropTarget(value: unknown): value is DropTarget {
   if (typeof value !== "object" || value === null || !("kind" in value)) return false;
   if (value.kind === "tab") return "tabId" in value && typeof value.tabId === "string";
   if (value.kind === "row") {
-    return "panel" in value && isPanel(value.panel) && "index" in value && Number.isInteger(value.index);
+    return (
+      "panel" in value &&
+      isPanel(value.panel) &&
+      "name" in value &&
+      isName(value.name) &&
+      "index" in value &&
+      Number.isInteger(value.index)
+    );
   }
   return value.kind === "panel" && "panel" in value && isPanel(value.panel);
 }

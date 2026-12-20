@@ -90,8 +90,10 @@ describe("isDropTarget", () => {
     expect(isDropTarget({ kind: "tab", tabId: "x" })).toBe(true);
     expect(isDropTarget({ kind: "panel", panel: 1 })).toBe(true);
     expect(isDropTarget({ kind: "panel", panel: 2 })).toBe(false);
-    expect(isDropTarget({ kind: "row", panel: 0, index: 3 })).toBe(true);
-    expect(isDropTarget({ kind: "row", panel: 0, index: 0.5 })).toBe(false);
+    expect(isDropTarget({ kind: "row", panel: 0, name: "docs", index: 3 })).toBe(true);
+    expect(isDropTarget({ kind: "row", panel: 0, name: { bytes: "/w==" }, index: 3 })).toBe(true);
+    expect(isDropTarget({ kind: "row", panel: 0, index: 3 })).toBe(false);
+    expect(isDropTarget({ kind: "row", panel: 0, name: "docs", index: 0.5 })).toBe(false);
     expect(isDropTarget({ kind: "row", panel: 1 })).toBe(false);
     expect(isDropTarget({ kind: "tab" })).toBe(false);
     expect(isDropTarget(null)).toBe(false);

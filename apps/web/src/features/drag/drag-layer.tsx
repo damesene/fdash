@@ -183,7 +183,7 @@ export function DragLayer(props: DragLayerProps) {
     if (dragged === null) return;
     const x = dragged.start.x + event.delta.x;
     const y = dragged.start.y + event.delta.y;
-    const fromZones = environment === undefined ? null : zones.targetAt(environment, x, y);
+    const fromZones = environment === undefined ? null : zones.targetAt(environment, context.rowsOf, x, y);
     const fromKit: unknown = event.over?.data.current;
     const target =
       dragged.pointer === "mouse" && fromZones !== null ? fromZones : isDropTarget(fromKit) ? fromKit : null;

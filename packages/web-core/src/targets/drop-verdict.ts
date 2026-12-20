@@ -6,7 +6,7 @@
  */
 import type { VfsPathDto } from "@fdash/contracts";
 import { parentOf } from "../commands/navigation.ts";
-import { isFolder, type Row } from "../listing/listing-view.ts";
+import { indexOfName, isFolder, type Row } from "../listing/listing-view.ts";
 import { isWithin } from "../workspace/trail.ts";
 import {
   activeTab,
@@ -80,11 +80,15 @@ function resolve(
       const location = activeTab(context.workspace, target.panel).location;
       // The roots overview takes no drop, on its root rows neither (brief 11.5).
       if (location === null) return { dir: null, highlight: target };
-      const row = context.rowsOf(target.panel)?.[target.index];
+      // By name: rows may have moved since the pointer came (a refresh); the frame follows the row.
+      const rows = context.rowsOf(target.panel) ?? [];
+      const index = indexOfName(rows, target.name);
+      const row = rows[index];
       const panel: DropTarget = { kind: "panel", panel: target.panel };
       if (row === undefined) return resolve(context, panel);
-      if (row.kind === "parent") return { dir: parentOf(location)?.location ?? null, highlight: target };
-      return isFolder(row) ? { dir: row.path, highlight: target } : resolve(context, panel);
+      const highlight: DropTarget = { ...target, index };
+      if (row.kind === "parent") return { dir: parentOf(location)?.location ?? null, highlight };
+      return isFolder(row) ? { dir: row.path, highlight } : resolve(context, panel);
     }
   }
 }

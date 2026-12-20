@@ -31,7 +31,7 @@ export function useFileDrop(
       setHighlight(target);
     };
     const verdictAt = (x: number, y: number) => {
-      const target = zones.targetAt(environment, x, y);
+      const target = zones.targetAt(environment, latest.current.context.rowsOf, x, y);
       return target === null ? null : uploadDropVerdict(latest.current.context, target);
     };
     // The whole page listens: a drop outside the panels is refused rather than opened by the browser.

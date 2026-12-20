@@ -86,7 +86,7 @@ const dragged = (...names: string[]) => ({
 describe("dropVerdict", () => {
   it("copies into a folder row of the same panel or the other one, and moves with Shift", () => {
     const context = setup();
-    const docs = { kind: "row", panel: 0, index: 1 } as const;
+    const docs = { kind: "row", panel: 0, name: "docs", index: 1 } as const;
     expect(dropVerdict(context, docs, dragged("a.txt"), false)).toEqual({
       allowed: true,
       targetDir: { ...src, segments: ["src", "docs"] },
@@ -94,7 +94,7 @@ describe("dropVerdict", () => {
       highlight: docs,
     });
     expect(dropVerdict(context, docs, dragged("a.txt"), true)).toMatchObject({ allowed: true, mode: "move" });
-    const inbox = { kind: "row", panel: 1, index: 1 } as const;
+    const inbox = { kind: "row", panel: 1, name: "inbox", index: 1 } as const;
     expect(dropVerdict(context, inbox, dragged("a.txt"), false)).toMatchObject({
       allowed: true,
       targetDir: { ...dst, segments: ["dst", "inbox"] },
@@ -104,14 +104,16 @@ describe("dropVerdict", () => {
 
   it("goes into the parent through the parent row, and into the panel's folder elsewhere", () => {
     const context = setup();
-    const parent = { kind: "row", panel: 0, index: 0 } as const;
+    const parent = { kind: "row", panel: 0, name: "..", index: 0 } as const;
     expect(dropVerdict(context, parent, dragged("a.txt"), false)).toMatchObject({
       allowed: true,
       targetDir: root,
       highlight: parent,
     });
     // A file row of the other panel stands for its folder: the panel is highlighted.
-    expect(dropVerdict(context, { kind: "row", panel: 1, index: 2 }, dragged("a.txt"), false)).toMatchObject({
+    expect(
+      dropVerdict(context, { kind: "row", panel: 1, name: "b.txt", index: 2 }, dragged("a.txt"), false),
+    ).toMatchObject({
       allowed: true,
       targetDir: dst,
       highlight: { kind: "panel", panel: 1 },
@@ -130,11 +132,15 @@ describe("dropVerdict", () => {
       reason: "sameFolder",
     });
     // A file row in the same panel stands for the same folder.
-    expect(dropVerdict(context, { kind: "row", panel: 0, index: 2 }, dragged("a.txt"), false)).toMatchObject({
+    expect(
+      dropVerdict(context, { kind: "row", panel: 0, name: "a.txt", index: 2 }, dragged("a.txt"), false),
+    ).toMatchObject({
       allowed: false,
       reason: "sameFolder",
     });
-    expect(dropVerdict(context, { kind: "row", panel: 0, index: 1 }, dragged("docs"), false)).toEqual({
+    expect(
+      dropVerdict(context, { kind: "row", panel: 0, name: "docs", index: 1 }, dragged("docs"), false),
+    ).toEqual({
       allowed: false,
       reason: "intoItself",
     });
@@ -161,7 +167,9 @@ describe("dropVerdict", () => {
       reason: "noFolder",
     });
     // A root row of the overview is no drop target either (brief 11.5), though the root is writable.
-    expect(dropVerdict(overview, { kind: "row", panel: 1, index: 0 }, dragged("a.txt"), false)).toEqual({
+    expect(
+      dropVerdict(overview, { kind: "row", panel: 1, name: "work", index: 0 }, dragged("a.txt"), false),
+    ).toEqual({
       allowed: false,
       reason: "noFolder",
     });
@@ -175,9 +183,35 @@ describe("dropVerdict", () => {
     });
   });
 
+  it("goes to the row named when the pointer came, though a refresh moved it", () => {
+    const context = setup();
+    const moved = (panel: PanelIndex) => {
+      const rows = context.rowsOf(panel) ?? [];
+      return panel === 0 ? [rows[0], rows[2], rows[3], rows[1]].filter((row) => row !== undefined) : rows;
+    };
+    const refreshed = { ...context, rowsOf: moved };
+    // The pointer came on `docs` at index 1; `a.txt` is there now, `docs` at index 3.
+    const docs = { kind: "row", panel: 0, name: "docs", index: 1 } as const;
+    expect(dropVerdict(refreshed, docs, dragged("a.txt"), false)).toEqual({
+      allowed: true,
+      targetDir: { ...src, segments: ["src", "docs"] },
+      mode: "copy",
+      highlight: { ...docs, index: 3 },
+    });
+    // A row gone meanwhile stands for the panel's folder.
+    const gone = { kind: "row", panel: 1, name: "gone", index: 1 } as const;
+    expect(dropVerdict(context, gone, dragged("a.txt"), false)).toMatchObject({
+      allowed: true,
+      targetDir: dst,
+      highlight: { kind: "panel", panel: 1 },
+    });
+  });
+
   it("refuses the parent row of a root: its parent is the roots overview", () => {
     const context = setup(root);
-    expect(dropVerdict(context, { kind: "row", panel: 0, index: 0 }, dragged("a.txt"), false)).toEqual({
+    expect(
+      dropVerdict(context, { kind: "row", panel: 0, name: "..", index: 0 }, dragged("a.txt"), false),
+    ).toEqual({
       allowed: false,
       reason: "noFolder",
     });
@@ -191,7 +225,7 @@ describe("uploadDropVerdict", () => {
       allowed: true,
       targetDir: src,
     });
-    expect(uploadDropVerdict(context, { kind: "row", panel: 1, index: 1 })).toMatchObject({
+    expect(uploadDropVerdict(context, { kind: "row", panel: 1, name: "inbox", index: 1 })).toMatchObject({
       allowed: true,
       targetDir: { ...dst, segments: ["dst", "inbox"] },
     });
@@ -203,7 +237,7 @@ describe("uploadDropVerdict", () => {
       allowed: false,
       reason: "noFolder",
     });
-    expect(uploadDropVerdict(setup(src, null), { kind: "row", panel: 1, index: 0 })).toEqual({
+    expect(uploadDropVerdict(setup(src, null), { kind: "row", panel: 1, name: "work", index: 0 })).toEqual({
       allowed: false,
       reason: "noFolder",
     });
