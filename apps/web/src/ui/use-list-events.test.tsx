@@ -1,0 +1,83 @@
+// @vitest-environment happy-dom
+import { activeTab, entryRows, type Row } from "@fdash/web-core";
+import { cleanup, renderHook } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
+import { WorkspaceStore } from "../features/workspace/workspace-store.ts";
+import { fakePlatform } from "../test-support/fake-platform.ts";
+import { useListEvents } from "./use-list-events.ts";
+
+afterEach(cleanup);
+
+const folder = { rootId: "work", segments: ["src"] };
+const rows: readonly Row[] = entryRows(
+  ["a.txt", "b.txt", "c.txt"].map((name) => ({
+    path: { ...folder, segments: [...folder.segments, name] },
+    displayName: name,
+    kind: "file" as const,
+    size: 1,
+    mtimeMs: 0,
+    isHidden: false,
+  })),
+);
+
+function setup() {
+  const store = new WorkspaceStore();
+  store.dispatch({ type: "navigate", location: folder });
+  const run: string[] = [];
+  const vibrations: number[] = [];
+  const { platform } = fakePlatform({ vibrate: (ms) => void vibrations.push(ms) });
+  const { result } = renderHook(() =>
+    useListEvents({
+      store,
+      platform,
+      rowsRef: { current: [rows, []] },
+      pageSizes: { current: [20, 20] },
+      run: (commandId) => void run.push(commandId),
+      openFile: () => undefined,
+    }),
+  );
+  const selection = () => activeTab(store.getState()).selection;
+  return { store, run, vibrations, result, selection };
+}
+
+const touchTap = { toggle: false, range: false, pointer: "touch" as const };
+
+describe("useListEvents", () => {
+  it("selects the row a finger is held on, and vibrates once on entering selection mode", () => {
+    const { result, selection, vibrations } = setup();
+    result.current.listEvents(0).onRowPress?.(1);
+    result.current.longPress();
+    expect(selection()).toEqual(["b.txt"]);
+    expect(vibrations).toHaveLength(1);
+  });
+
+  it("never acts on the last row pressed after a press on blank space (W-1)", () => {
+    const { result, selection } = setup();
+    result.current.listEvents(0).onRowPress?.(2);
+    result.current.listEvents(0).onRowPress?.(null);
+    result.current.longPress();
+    expect(selection()).toEqual([]);
+    expect(result.current.pressed.current).toEqual({ panel: 0, index: null });
+  });
+
+  it("ignores the click that follows a long-press, and a later tap acts again", () => {
+    const { result, selection, run } = setup();
+    const events = result.current.listEvents(0);
+    events.onRowPress?.(0);
+    result.current.longPress();
+    events.onRowClick(0, touchTap);
+    expect(selection()).toEqual(["a.txt"]);
+    // A new press and tap in selection mode toggles.
+    events.onRowPress?.(1);
+    events.onRowClick(1, touchTap);
+    expect(selection()).toEqual(["a.txt", "b.txt"]);
+    expect(run).toEqual([]);
+  });
+
+  it("opens the row tapped outside selection mode", () => {
+    const { result, run } = setup();
+    result.current.listEvents(0).onRowPress?.(2);
+    result.current.listEvents(0).onRowClick(2, touchTap);
+    expect(run).toEqual(["entry.open"]);
+  });
+});
