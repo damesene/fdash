@@ -1,5 +1,5 @@
 import { formatPathText } from "@fdash/contracts";
-import { Button, Dialog, DialogActions, Sheet, useInputDensity } from "@fdash/ui-kit";
+import { Button, DialogActions, Modal } from "@fdash/ui-kit";
 import type { SelectionInfo } from "@fdash/web-core";
 import { useTranslation } from "react-i18next";
 import type { Formatters } from "../features/panel/format.ts";
@@ -12,12 +12,11 @@ export interface InfoSheetProps {
 
 /**
  * Properties of the selection (the "Info" action, `selection.info`): one item's name, path, size,
- * date and type, or how many files and folders are selected and the files' total size. A bottom
- * sheet on touch, a dialog with a mouse. What it shows is computed by `selectionInfo` (web-core).
+ * date and type, or how many files and folders are selected and the files' total size, in a
+ * `Modal` (a bottom sheet on touch, a dialog with a mouse). What it shows is computed by `selectionInfo` (web-core).
  */
 export function InfoSheet({ info, formats, onClose }: InfoSheetProps) {
   const { t } = useTranslation();
-  const coarse = useInputDensity() === "coarse";
   const rows: (readonly [string, string])[] = [];
   if (info.kind === "one") {
     const { item } = info;
@@ -39,8 +38,8 @@ export function InfoSheet({ info, formats, onClose }: InfoSheetProps) {
     rows.push([t("info.size"), formats.size(info.bytes)]);
     if (info.folder !== null) rows.push([t("info.path"), formatPathText(info.folder)]);
   }
-  const content = (
-    <>
+  return (
+    <Modal title={t("info.title")} onClose={onClose}>
       <dl className="m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1">
         {rows.map(([term, value]) => [
           <dt key={`${term}-t`} className="text-muted">
@@ -56,15 +55,6 @@ export function InfoSheet({ info, formats, onClose }: InfoSheetProps) {
           {t("info.close")}
         </Button>
       </DialogActions>
-    </>
-  );
-  return coarse ? (
-    <Sheet title={t("info.title")} onClose={onClose}>
-      {content}
-    </Sheet>
-  ) : (
-    <Dialog title={t("info.title")} onClose={onClose}>
-      {content}
-    </Dialog>
+    </Modal>
   );
 }

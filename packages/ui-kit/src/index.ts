@@ -52,6 +52,7 @@ export { IconButton, type IconButtonProps, TipBubble } from "./icon-button.tsx";
 export { Icon, type IconName } from "./icons.tsx";
 export { type JobItem, JobsDrawer, type JobsDrawerProps } from "./jobs-drawer.tsx";
 export { Menu, type MenuAnchor, type MenuItem, type MenuProps } from "./menu.tsx";
+export { Modal, type ModalProps } from "./modal.tsx";
 export { PathBar, type PathBarProps, type PathCrumb } from "./path-bar.tsx";
 export { PullIndicator, type PullIndicatorProps, type PullPhase } from "./pull-indicator.tsx";
 export { Sheet, type SheetProps } from "./sheet.tsx";
@@ -70,7 +71,5 @@ export {
   type ThemeChoice,
   UiRoot,
   type UiRootProps,
-  useDensity,
-  useInputDensity,
   usePortalContainer,
 } from "./ui-root.tsx";
