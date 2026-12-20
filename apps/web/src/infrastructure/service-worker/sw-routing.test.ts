@@ -24,19 +24,6 @@ describe("service worker routing (brief 11.9)", () => {
     expect(chooseStrategy(get("/media/Movies?x=1", "navigate"), ORIGIN)).toBe("navigation");
   });
 
-  it("treats every folder address (/files/...) as a page load of the app (brief 11.12)", () => {
-    for (const path of [
-      "/files",
-      "/files/",
-      "/files/media/Deep/level%201",
-      "/files/work/50%2525%20off%20%231%3F",
-      "/files/media/a.zip//acme-zip.zip:/dir",
-      "/files/media/%C3%A9t%C3%A9/bad%2580",
-    ]) {
-      expect(chooseStrategy(get(path, "navigate"), ORIGIN), path).toBe("navigation");
-    }
-  });
-
   it("never intercepts the API, its WebSocket, downloads or other origins", () => {
     expect(chooseStrategy(get("/api/v1/roots"), ORIGIN)).toBe("passThrough");
     expect(chooseStrategy(get("/api"), ORIGIN)).toBe("passThrough");

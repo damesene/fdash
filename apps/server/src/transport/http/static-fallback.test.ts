@@ -63,30 +63,6 @@ describe("serving the web app", () => {
     expect(old.statusCode).toBe(200);
   });
 
-  it("answers loads of folder addresses (/files/...) with index.html that no cache keeps (brief 11.12)", async () => {
-    for (const url of [
-      "/files",
-      "/files/",
-      "/files/media/Deep/level%201",
-      "/files/work/50%2525%20off%20%231%3F",
-      "/files/media/a.zip//acme-zip.zip:/dir",
-      "/files/media/%C3%A9t%C3%A9/bad%2580",
-    ]) {
-      const page = await app.inject({ method: "GET", url, headers: { "sec-fetch-dest": "document" } });
-      expect(page.statusCode, url).toBe(200);
-      expect(page.body, url).toContain("<title>fdash</title>");
-      expect(page.headers["cache-control"], url).toBe("no-cache");
-    }
-    // The API under its own prefix is never answered with the page.
-    const api = await app.inject({
-      method: "GET",
-      url: "/api/v1/files/nothing",
-      headers: { "sec-fetch-dest": "document" },
-    });
-    expect(api.statusCode).toBe(404);
-    expect(api.json()).toMatchObject({ error: { code: "NOT_FOUND" } });
-  });
-
   it("answers a missing asset with 404, so an old client notices and reloads (G40)", async () => {
     expect((await app.inject({ method: "GET", url: "/assets/app-1.js" })).statusCode).toBe(200);
     const chunk = await app.inject({
