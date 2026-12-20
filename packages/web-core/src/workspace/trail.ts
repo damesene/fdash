@@ -3,7 +3,7 @@
  * keeps the deeper folders in the path row, so the way back down stays one click away; opening a
  * folder off the trail starts a new trail there.
  */
-import { sameLocation, type TabLocation } from "./workspace-state.ts";
+import { archiveHolder, sameLocation, type TabLocation } from "./workspace-state.ts";
 
 /**
  * Whether `ancestor` is `location` or one of the folders above it: the roots overview, the root,
@@ -20,8 +20,7 @@ export function isWithin(ancestor: TabLocation, location: TabLocation): boolean 
   }
   if (location.mount === undefined) return false;
   // Above the archive's root come the folders that hold the archive.
-  const source = location.mount.source;
-  return source !== null && isWithin(ancestor, { ...source, segments: source.segments.slice(0, -1) });
+  return isWithin(ancestor, archiveHolder(location.mount.source).folder);
 }
 
 /** The trail after the tab moved from its trail to `location`. */

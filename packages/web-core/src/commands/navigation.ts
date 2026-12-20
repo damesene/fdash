@@ -1,5 +1,6 @@
 import {
   activeTab,
+  archiveHolder,
   type EntryNameDto,
   type PanelIndex,
   type TabLocation,
@@ -48,9 +49,8 @@ export function parentOf(
     return { location: { ...location, segments: location.segments.slice(0, -1) }, cursor: last };
   if (location.mount !== undefined) {
     // At a mount's root: the folder holding the archive, cursor on the archive (brief 11.2).
-    const source = location.mount.source;
-    const archive = source.segments.at(-1) ?? null;
-    return { location: { ...source, segments: source.segments.slice(0, -1) }, cursor: archive };
+    const { folder, archive } = archiveHolder(location.mount.source);
+    return { location: folder, cursor: archive };
   }
   return { location: null, cursor: location.rootId };
 }

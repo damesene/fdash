@@ -196,6 +196,20 @@ export function canOpenTab(state: WorkspaceState, panel: PanelIndex): boolean {
   return state.panels[panel].tabs.length < MAX_TABS_PER_PANEL;
 }
 
+/**
+ * The folder holding a mounted archive and the archive's name, from the mount's `source` (the
+ * archive file): one step up from an archive's root (Go up, the breadcrumb trail).
+ */
+export function archiveHolder(source: VfsPathDto): {
+  readonly folder: VfsPathDto;
+  readonly archive: EntryNameDto | null;
+} {
+  return {
+    folder: { ...source, segments: source.segments.slice(0, -1) },
+    archive: source.segments.at(-1) ?? null,
+  };
+}
+
 /** The panel holding `tabId`, or `undefined`. */
 export function panelOf(state: WorkspaceState, tabId: string): PanelIndex | undefined {
   if (state.panels[0].tabs.some((tab) => tab.id === tabId)) return 0;
