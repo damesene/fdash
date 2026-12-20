@@ -126,18 +126,7 @@ export {
   type QuestionState,
   questionToAsk,
 } from "./jobs/job-questions.ts";
-export { canonicalChord, chordOf, isTypingKey, type KeyInput, keyName } from "./keymap/chord.ts";
-export {
-  allowedInTextInput,
-  buildKeymap,
-  DEFAULT_DESKTOP_KEYMAP,
-  type Keymap,
-  type KeymapBindings,
-} from "./keymap/keymap.ts";
-export * from "./keymap/reserved-chords.ts";
-export * from "./keymap/shortcut-editor.ts";
-export * from "./keymap/shortcut-groups.ts";
-export * from "./keymap/shortcut-sections.ts";
+export * from "./keymap/index.ts";
 export {
   DEFAULT_DEVICE_SETTINGS,
   DEVICE_SETTINGS_SCHEMA_VERSION,
