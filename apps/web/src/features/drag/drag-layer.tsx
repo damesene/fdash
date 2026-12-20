@@ -14,7 +14,9 @@ import {
   activeTab,
   canStartDrag,
   type DropTarget,
+  dragImageMode,
   dragPayload,
+  dropOutcome,
   dropVerdict,
   type EntryNameDto,
   isDropTarget,
@@ -85,7 +87,8 @@ interface Over {
  * The drag image sits at the pointer: copy, move while Shift is held, or "not allowed". With the
  * mouse, what is under the pointer comes from the registered `DropZones` and a drop copies or
  * moves at once; a finger drops on the tab list and is asked. Files dragged in from the computer
- * are uploaded (`useFileDrop`). Every decision is web-core's (`dragPayload`, `dropVerdict`).
+ * are uploaded (`useFileDrop`). Every decision is web-core's (`dragPayload`, `dropVerdict`,
+ * `dropOutcome`); this layer only reports the pointer and follows the outcome.
  */
 export function DragLayer(props: DragLayerProps) {
   const { t } = useTranslation();
@@ -148,20 +151,18 @@ export function DragLayer(props: DragLayerProps) {
     });
   }, [dragged, environment]);
 
-  const verdictOf = (now: { dragged: Dragged | null; over: Over | null; shift: boolean }) =>
-    now.dragged === null || now.over === null || now.over.target === null
-      ? null
-      : dropVerdict(
-          context,
-          now.over.target,
-          { from: now.dragged.from, paths: now.dragged.items.map((item) => item.path) },
-          now.dragged.pointer === "mouse" && now.shift,
-        );
-  const verdict = verdictOf({ dragged, over, shift });
+  /** What a drop now would do (web-core decides); `null` while nothing is under the pointer. */
+  const outcomeOf = (now: { dragged: Dragged | null; over: Over | null; shift: boolean }) => {
+    if (now.dragged === null || now.over === null || now.over.target === null) return null;
+    const items = { from: now.dragged.from, paths: now.dragged.items.map((item) => item.path) };
+    const gesture = { pointer: now.dragged.pointer, shift: now.shift };
+    return dropOutcome(dropVerdict(context, now.over.target, items, gesture), now.dragged.pointer);
+  };
+  const outcome = outcomeOf({ dragged, over, shift });
   // dnd-kit may call a handler before the render that follows a state change: handlers read these.
   const live = useRef({ dragged, over, shift, cancelled });
   live.current = { dragged, over, shift, cancelled };
-  const highlight = !cancelled && verdict?.allowed === true ? verdict.highlight : null;
+  const highlight = !cancelled && outcome !== null && outcome.kind !== "refused" ? outcome.highlight : null;
 
   const start = (event: DragStartEvent) => {
     const at = pressed();
@@ -193,26 +194,22 @@ export function DragLayer(props: DragLayerProps) {
 
   const end = () => {
     const current = live.current.dragged;
-    const result = live.current.cancelled ? null : verdictOf(live.current);
+    const result = live.current.cancelled ? null : outcomeOf(live.current);
     live.current = { dragged: null, over: null, shift: false, cancelled: false };
     setDragged(null);
     setOver(null);
     latest.current.onDragging(false);
-    if (current === null || result === null || !result.allowed) return;
-    if (current.pointer === "mouse") {
-      latest.current.onTransfer({ items: current.items, targetDir: result.targetDir, mode: result.mode });
-    } else {
-      latest.current.onDrop({
-        kind: "drop",
-        items: current.items,
-        targetDir: result.targetDir,
-        canMove: latest.current.isWritable(current.from),
-      });
+    if (current === null || result === null) return;
+    const { items } = current;
+    if (result.kind === "transfer") {
+      latest.current.onTransfer({ items, targetDir: result.targetDir, mode: result.mode });
+    } else if (result.kind === "ask") {
+      latest.current.onDrop({ kind: "drop", items, targetDir: result.targetDir, canMove: result.canMove });
     }
   };
 
   const count = dragged?.items.length ?? 0;
-  const mode = cancelled || verdict === null || !verdict.allowed ? "refused" : verdict.mode;
+  const mode = cancelled || outcome === null ? "refused" : dragImageMode(outcome);
   return (
     <DropStateContext.Provider value={{ zones, highlight: highlight ?? fileHighlight }}>
       <DndContext

@@ -52,14 +52,28 @@ export type DropVerdict =
       readonly allowed: true;
       readonly targetDir: VfsPathDto;
       readonly mode: DropMode;
+      /** Whether the items may be moved, not only copied: their folder can be written. */
+      readonly canMove: boolean;
       /** What to highlight: the folder row, or the panel or tab when the drop is on its folder. */
       readonly highlight: DropTarget;
     }
   | { readonly allowed: false; readonly reason: DropRefusal };
 
-/** Shift held while dragging moves instead of copying (Total Commander). */
-function dropMode(shift: boolean): DropMode {
-  return shift ? "move" : "copy";
+/** What drags: the mouse (a pen counts as one) or a finger. */
+export type DragPointer = "mouse" | "touch";
+
+/** The pointer of a drag and whether Shift is held now. */
+export interface DragGesture {
+  readonly pointer: DragPointer;
+  readonly shift: boolean;
+}
+
+/**
+ * Shift held while dragging moves instead of copying (Total Commander). Only the mouse has it: a
+ * finger's drop asks (`dropOutcome`), whatever key a keyboard attached to the phone holds.
+ */
+function dropMode(gesture: DragGesture): DropMode {
+  return gesture.pointer === "mouse" && gesture.shift ? "move" : "copy";
 }
 
 /**
@@ -98,16 +112,17 @@ export function dropVerdict(
   context: DropContext,
   target: DropTarget,
   dragged: DraggedItems,
-  shift: boolean,
+  gesture: DragGesture,
 ): DropVerdict {
   const { dir, highlight } = resolve(context, target);
   if (dir === null) return { allowed: false, reason: "noFolder" };
   if (sameLocation(dir, dragged.from)) return { allowed: false, reason: "sameFolder" };
   if (dragged.paths.some((path) => isWithin(path, dir))) return { allowed: false, reason: "intoItself" };
   if (!context.isWritable(dir)) return { allowed: false, reason: "readOnly" };
-  const mode = dropMode(shift);
-  if (mode === "move" && !context.isWritable(dragged.from)) return { allowed: false, reason: "cannotMove" };
-  return { allowed: true, targetDir: dir, mode, highlight };
+  const mode = dropMode(gesture);
+  const canMove = context.isWritable(dragged.from);
+  if (mode === "move" && !canMove) return { allowed: false, reason: "cannotMove" };
+  return { allowed: true, targetDir: dir, mode, canMove, highlight };
 }
 
 /** Whether files dragged in from the computer may be dropped on `target` (an upload), and where. */
@@ -115,5 +130,5 @@ export function uploadDropVerdict(context: DropContext, target: DropTarget): Dro
   const { dir, highlight } = resolve(context, target);
   if (dir === null) return { allowed: false, reason: "noFolder" };
   if (!context.isWritable(dir)) return { allowed: false, reason: "readOnly" };
-  return { allowed: true, targetDir: dir, mode: "copy", highlight };
+  return { allowed: true, targetDir: dir, mode: "copy", canMove: false, highlight };
 }
