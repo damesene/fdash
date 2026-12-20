@@ -93,7 +93,7 @@ Superseded by the owner's additions of 2026-12-19: C-3 (unsupported entries; nam
 
 See [open-questions.md](open-questions.md): OQ-1 (route layer), OQ-2 (tsc or tsup), OQ-3 (where
 the transport-neutral core API lives, review F-01), OQ-4 (plugin install confirmation in the API),
-OQ-5 (interrupted plugin tasks across a plugin upgrade). OQ-1, OQ-2, OQ-4 and OQ-5 were decided on 2026-12-20 (recommended options); OQ-3 is open, its default is in place.
+OQ-5 (interrupted plugin tasks across a plugin upgrade). OQ-1, OQ-2, OQ-4 and OQ-5 were decided on 2026-12-20 (recommended options); OQ-3 is open, its default is in place. OQ-6 (plugins as WebAssembly next to JavaScript): owner agrees with option B in principle; decided at the start of M5 from a 1 to 2 day spike.
 
 ## Manual verification
 

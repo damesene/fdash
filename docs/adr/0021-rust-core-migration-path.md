@@ -33,8 +33,9 @@ processes behind existing contracts instead of changing the rest of the system:
    they never reach into server internals. They are the safety net that behaviour did not change.
 3. **Portable stored formats.** SQLite rows and JSON state files keep `schemaVersion` and documented
    shapes (ADR-0018), with no Node-only serialisation, so a Rust core reads the same data.
-4. **Process boundaries stay the seams.** The worker is replaceable on its own (step 1); the plugin
-   host stays a Node process even under a Rust core, because plugins are JavaScript.
+4. **Process boundaries stay the seams.** The worker is replaceable on its own (step 1). JavaScript
+   plugins keep a Node plugin host even under a Rust core; WebAssembly plugins (OQ-6, decided at the
+   start of M5) would run unchanged in a Rust host.
 5. **Paths stay structured** (ADR-0004), with invalid UTF-8 names reversible, which maps to `OsString`.
 
 The order, if the rewrite happens: the worker first (most CPU and disk load, smallest scope), then

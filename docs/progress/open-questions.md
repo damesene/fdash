@@ -94,3 +94,33 @@ recommendation with confidence, the default used if unanswered, and how hard it 
   the job model then).
 - **Cost of change later:** low until M5.
 - **Decided 2026-12-20 (owner delegation):** A (store `pluginVersion`; removed plugin fails the task, changed version restarts it), implemented in M5.
+
+## OQ-6: Plugin server code as WebAssembly components next to JavaScript
+
+- **What and why:** The brief (section 8) has plugin server code in JavaScript/TypeScript through the
+  SDK. WebAssembly components would let plugins be written in any language, give a capability-based
+  sandbox, let several plugins share one process, and keep plugins unchanged if the core ever moves
+  to Rust (ADR-0021). Changing the plugin format later is a breaking change for every plugin, so it is
+  decided before plugins exist (M5).
+- **Options:**
+  - A. JavaScript only (brief as written). Pros: simplest for authors and for M5. Cons: one language;
+    a later Wasm format is a breaking change or a second SDK added afterwards.
+  - B. Both formats behind one interface: the plugin API is defined once (WIT, generated from or
+    together with the `@fdash/contracts` plugin RPC schemas); the TypeScript SDK is generated from it;
+    the manifest names the runtime (`js` runs natively in the Node plugin host, `wasm` runs as a
+    component); both pass the same data-driven contract tests. Pros: any language, stronger sandbox,
+    Rust-ready. Cons: M5 grows (estimate 1 to 2 weeks), Wasm debugging is weaker.
+  - C. Wasm only. Cons: JavaScript authors must compile to Wasm (larger plugins, slower start).
+- **Mitigations for B:** JavaScript authors never need Wasm; the interface is message based (the
+  plugin receives a message and returns messages, the host does all waiting and I/O), so it needs no
+  async inside Wasm; the SDK ships a local harness with a fake VFS and a message log; a small shared
+  JS engine (QuickJS through Javy, dynamically linked) is an option for JavaScript in Wasm.
+- **Spike at the start of M5 (1 to 2 days), measuring:** message-based calls and file streaming from a
+  Wasm component in the Node plugin host; size, start time and memory of a Rust plugin and of a
+  JavaScript plugin compiled to Wasm; generating the TypeScript SDK and WIT from one definition.
+- **Recommendation:** B, confidence medium, confirmed or changed by the spike data.
+- **Default without an answer:** B, decided with the spike data at the start of M5.
+- **Cost of change later:** low until M5, high once plugins exist.
+- **Owner direction 2026-12-20:** agrees with B (both formats, TypeScript SDK generated) and with the
+  mitigations; the final decision is made at the start of M5 from the spike's measurements. Until then
+  the brief stays as written.
