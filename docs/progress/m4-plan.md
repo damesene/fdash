@@ -1,0 +1,32 @@
+# M4 plan: mobile layout and clipboard
+
+Status: in progress.
+
+## Acceptance criteria (brief section 16)
+
+- [ ] The mobile Playwright suite passes on the emulated Android profile (touch: paging, phantom
+      pages, direction lock, edge exclusion, long-press selection, action bar, drag to tab, tab and
+      path bar menus, pull to refresh).
+- [ ] Resizing a desktop window across the breakpoint keeps all tabs and selection.
+
+## Work items
+
+| #   | Item                                                                                                                                                                                                                                                                                               | Status  |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| 1   | CI: suites per need, parallel jobs, sharded end-to-end tests, Docker job checks the build id; app shell grid fix (done before the plan, see decisions-log 2026-12-20)                                                                                                                              | done    |
+| 2   | Core: clipboard drafts (create, add, paste, clear; copy drafts paste repeatedly, a cut draft is consumed by its first paste), routes and live events; saved tab sets and bookmarks as per-user records with revisions (ADR-0019), routes and live events                                           | planned |
+| 3   | `web-core`: layout and input policy with hysteresis and overrides (`web-core/layout`), gesture constants and classifiers (`web-core/gestures`), single-layout tab strip, phantom pages, selection mode, `TargetResolver` ("ask" in single), action bar model, clipboard model                      | planned |
+| 4   | Web, both layouts: clipboard bar and commands (Ctrl+C, Ctrl+X, Ctrl+V, new or add), Copy to and Move to with the folder picker, drag to tab and to the other panel with the action dialog (dnd-kit), saved tab sets, per-device layout and input settings                                          | planned |
+| 5   | Web, single layout: scroll-snap tab paging rendering the active tab and its neighbours, phantom "New tab" and "Bookmarks" pages, direction lock, edge exclusion, long-press selection and ranges, bottom action bar, tab and path bar menus, pull to refresh, compact rows, 44 px targets, haptics | planned |
+| 6   | PWA: manifest, service worker (app shell network first, cache only offline, never blocks a new version), `share_target` uploading into a chosen folder                                                                                                                                             | planned |
+| 7   | Tests: unit tests for every model in item 3; mobile Playwright suite on the Android profile; resize across the breakpoint keeps tabs and selection                                                                                                                                                 | planned |
+| 8   | Carried over: R-B1 (a job waiting for the startup cleanup shows `running`), R-B4 (test of three failed upload attempts under one key)                                                                                                                                                              | planned |
+| 9   | Review per `review-checklist.md`, fixes, tag `m4-done`, push, refresh the preview                                                                                                                                                                                                                  | planned |
+
+## Decisions taken for M4
+
+- New tab from the phantom page starts in a copy of the current folder (setting: or the home root).
+- Bookmarks are a per-user list of folders with revisions, added and removed from the tab menu and
+  shown on the "Bookmarks" phantom page with the roots and the saved tab sets.
+- Layout and input overrides and the new-tab start are device settings (browser storage through a
+  port), not user settings, as brief 11.3 says "stored per device".

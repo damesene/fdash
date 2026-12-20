@@ -1,6 +1,6 @@
 # Status
 
-**Current:** M3 done; waiting for the owner before M4 (the waiver of 2026-12-19 ran up to M3). Preview: `tooling/preview/run-preview.sh` on 10.102.0.10:8090 with
+**Current:** M4 in progress ([m4-plan.md](m4-plan.md)). Preview: `tooling/preview/run-preview.sh` on 10.102.0.10:8090 with
 generated dummy data only.
 **Done milestones:** M0 (`m0-done`, [m0-plan.md](m0-plan.md), reviews a to p in
 [architecture-review.md](architecture-review.md)); M1 (`m1-done`, [m1-plan.md](m1-plan.md),
