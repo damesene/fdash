@@ -10,6 +10,7 @@ import { navigateIn } from "../commands/navigation.ts";
 import type { NavigationHistory, NavigationHistoryEntry } from "../ports/navigation-history.ts";
 import {
   activeTab,
+  sameLocation,
   type TabLocation,
   type WorkspaceAction,
   type WorkspaceState,
@@ -140,11 +141,16 @@ export class NavigationController implements BackEntries {
     });
   }
 
-  /** Shows `location` in the active panel without a new entry (the entry is already there). */
+  /**
+   * Shows `location` in the active panel without a new entry (the entry is already there). A
+   * workspace restored after a reload often shows it already: then nothing changes (a locked tab
+   * would otherwise open a copy of itself on every reload).
+   */
   #open(location: TabLocation): void {
     this.#replay(() => {
       const workspace = this.#workspace;
       const state = workspace.getState();
+      if (sameLocation(activeTab(state).location, location)) return;
       navigateIn(
         { workspace: state, dispatch: (action) => workspace.dispatch(action), newTabId: workspace.newTabId },
         state.activePanel,

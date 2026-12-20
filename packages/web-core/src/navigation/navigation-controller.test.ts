@@ -303,6 +303,25 @@ describe("loading an address", () => {
     expect(app.addresses()).toEqual(["/", "/?path=/work", "*/?path=/work/src/lib"]);
   });
 
+  it("starts from a workspace restored after a reload without entries or a copy of a locked tab", () => {
+    const first = setup();
+    first.go(work);
+    first.go(src);
+    first.stop();
+    const history = first.history.reload("load-2");
+    // The workspace as the device stored it: the active tab shows the address's folder, locked.
+    const restored = workspaceReducer(
+      workspaceReducer(createWorkspace({ panels: ["l", "r"], tabs: ["x", "y"] }), {
+        type: "navigate",
+        location: src,
+      }),
+      { type: "setLocked", tabId: "x", locked: true },
+    );
+    const app = setup({ history, workspace: store(restored) });
+    expect(app.workspace.getState()).toBe(restored);
+    expect(app.addresses()).toEqual(["/", "/?path=/work", "*/?path=/work/src"]);
+  });
+
   it("shows the roots overview and reports why when the folder cannot be opened", async () => {
     const history = new MemoryNavigationHistory({ entries: [{ address: "/?path=/work/gone", state: null }] });
     const app = setup({ history, resolve: () => Promise.resolve({ ok: false, error: "NOT_FOUND" }) });
