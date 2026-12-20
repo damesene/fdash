@@ -184,6 +184,40 @@ describe("browse commands", () => {
     });
   });
 
+  it("opens a folder row in a background tab and closes a target tab by id", async () => {
+    const { run, state, registry, context } = setup();
+    await run("cursor.first");
+    expect(registry.isEnabled("entry.openInNewTab", context())).toBe(true);
+    await run("entry.openInNewTab");
+    expect(state().panels[0].tabs.map((tab) => tab.location)).toEqual([
+      null,
+      { rootId: "media", segments: [] },
+    ]);
+    expect(activeTab(state()).id).toBe("l1");
+    // A middle click on the background tab closes it, not the active one.
+    await registry.execute("tab.close", { ...context(), targetTabId: "t1" });
+    expect(state().panels[0].tabs.map((tab) => tab.id)).toEqual(["l1"]);
+    expect(await registry.execute("tab.close", { ...context(), targetTabId: "l1" })).toMatchObject({
+      status: "disabled",
+    });
+    context().dispatch({ type: "navigate", location: movies });
+    await run("cursor.first");
+    expect(registry.isEnabled("entry.openInNewTab", context())).toBe(false);
+  });
+
+  it("opens the context menu through the shell", async () => {
+    const { registry, context } = setup();
+    expect(registry.isEnabled("entry.contextMenu", context())).toBe(false);
+    let opened = 0;
+    await registry.execute("entry.contextMenu", {
+      ...context(),
+      openContextMenu: () => {
+        opened += 1;
+      },
+    });
+    expect(opened).toBe(1);
+  });
+
   it("switches and swaps panels and chooses a root for a panel", async () => {
     const { run, state, context } = setup();
     context().dispatch({ type: "navigate", location: movies });

@@ -4,7 +4,9 @@
  * the {@link DeviceSettingsStore} port; this module only defines the shape, the defaults and how a
  * stored value is read back.
  */
+import type { MouseSelection } from "../listing/pointer-policy.ts";
 import type { InputOverride, LayoutOverride } from "./layout-policy.ts";
+import { SPLIT_DEFAULT } from "./split.ts";
 
 /** Where a tab created by swiping past the last tab starts. */
 export type NewTabStart = "currentFolder" | "homeRoot";
@@ -20,6 +22,10 @@ export interface DeviceSettings {
   readonly input: InputOverride;
   readonly newTabStart: NewTabStart;
   readonly density: DensitySetting;
+  /** How the mouse selects in file lists (owner decision 2026-12-20, `pointer-policy.ts`). */
+  readonly mouseSelection: MouseSelection;
+  /** The left panel's share of the dual layout's width in percent (the splitter, `split.ts`). */
+  readonly split: number;
 }
 
 export const DEFAULT_DEVICE_SETTINGS: DeviceSettings = {
@@ -27,13 +33,16 @@ export const DEFAULT_DEVICE_SETTINGS: DeviceSettings = {
   input: "auto",
   newTabStart: "currentFolder",
   density: "compact",
+  mouseSelection: "totalCommander",
+  split: SPLIT_DEFAULT,
 };
 
 /**
  * Version of the stored form; a change adds a migration in {@link decodeDeviceSettings}.
- * 1: layout, input, newTabStart. 2: adds density (version 1 reads as compact).
+ * 1: layout, input, newTabStart. 2: adds density (version 1 reads as compact). 3: adds
+ * mouseSelection and split (versions 1 and 2 read as Total Commander and 50 : 50).
  */
-export const DEVICE_SETTINGS_SCHEMA_VERSION = 2;
+export const DEVICE_SETTINGS_SCHEMA_VERSION = 3;
 
 /** The stored form of the settings (plain JSON). */
 export interface StoredDeviceSettings extends DeviceSettings {
@@ -58,6 +67,9 @@ const LAYOUTS: readonly LayoutOverride[] = ["auto", "single", "dual"];
 const INPUTS: readonly InputOverride[] = ["auto", "touch", "mouse"];
 const STARTS: readonly NewTabStart[] = ["currentFolder", "homeRoot"];
 const DENSITIES: readonly DensitySetting[] = ["compact", "comfortable"];
+const MOUSE_SELECTIONS: readonly MouseSelection[] = ["totalCommander", "standard"];
+/** Versions read: older ones get the defaults for the fields they did not have yet. */
+const READABLE_VERSIONS: readonly unknown[] = [1, 2, DEVICE_SETTINGS_SCHEMA_VERSION];
 
 /**
  * Reads stored settings. Device settings are a convenience, so a value that is missing, unknown
@@ -66,18 +78,24 @@ const DENSITIES: readonly DensitySetting[] = ["compact", "comfortable"];
 export function decodeDeviceSettings(stored: unknown): DeviceSettings {
   if (typeof stored !== "object" || stored === null) return DEFAULT_DEVICE_SETTINGS;
   const record = stored as Partial<Readonly<Record<keyof StoredDeviceSettings, unknown>>>;
-  // Version 1 had no density: its other fields read as before and the density is the default.
-  if (record.schemaVersion !== 1 && record.schemaVersion !== DEVICE_SETTINGS_SCHEMA_VERSION) {
-    return DEFAULT_DEVICE_SETTINGS;
-  }
+  // Version 1 had no density, versions 1 and 2 no mouse selection and split: their other fields
+  // read as before and the missing ones are the defaults.
+  if (!READABLE_VERSIONS.includes(record.schemaVersion)) return DEFAULT_DEVICE_SETTINGS;
   return {
     layout: pick(LAYOUTS, record.layout, DEFAULT_DEVICE_SETTINGS.layout),
     input: pick(INPUTS, record.input, DEFAULT_DEVICE_SETTINGS.input),
     newTabStart: pick(STARTS, record.newTabStart, DEFAULT_DEVICE_SETTINGS.newTabStart),
     density: pick(DENSITIES, record.density, DEFAULT_DEVICE_SETTINGS.density),
+    mouseSelection: pick(MOUSE_SELECTIONS, record.mouseSelection, DEFAULT_DEVICE_SETTINGS.mouseSelection),
+    split: percent(record.split, DEFAULT_DEVICE_SETTINGS.split),
   };
 }
 
 function pick<T extends string>(allowed: readonly T[], value: unknown, fallback: T): T {
   return allowed.find((candidate) => candidate === value) ?? fallback;
+}
+
+/** A share in percent (0 to 100); the layout clamps it to the window's width when it shows it. */
+function percent(value: unknown, fallback: number): number {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 100 ? value : fallback;
 }

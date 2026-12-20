@@ -3,7 +3,7 @@
  * the single layout they walk the one strip holding both panels' tabs.
  */
 import { stripNeighbour, stripTabIds } from "../workspace/single-layout.ts";
-import { activeTab } from "../workspace/workspace-state.ts";
+import { activeTab, findTab, panelOf, type TabState } from "../workspace/workspace-state.ts";
 import type { BrowseCommand, BrowseContext } from "./browse-context.ts";
 
 /** Tab ids the tab commands walk: the active panel's, or the whole strip in the single layout. */
@@ -11,6 +11,11 @@ function tabsInReach({ workspace, layout }: BrowseContext): readonly string[] {
   return layout === "single"
     ? stripTabIds(workspace)
     : workspace.panels[workspace.activePanel].tabs.map((tab) => tab.id);
+}
+
+/** The tab a tab command acts on: `targetTabId`, else the active tab. */
+function targetTab({ workspace, targetTabId }: BrowseContext): TabState | undefined {
+  return targetTabId === undefined ? activeTab(workspace) : findTab(workspace, targetTabId);
 }
 
 export const TAB_STRIP_COMMANDS: readonly BrowseCommand[] = [
@@ -31,9 +36,22 @@ export const TAB_STRIP_COMMANDS: readonly BrowseCommand[] = [
   {
     id: "tab.close",
     titleKey: "commands.tab.close",
-    isEnabled: ({ workspace }) =>
-      workspace.panels[workspace.activePanel].tabs.length > 1 && !activeTab(workspace).locked,
-    run: ({ workspace, dispatch }) => dispatch({ type: "closeTab", tabId: activeTab(workspace).id }),
+    // The target tab (a middle click on its header), else the active one; never a panel's last
+    // tab or a locked one.
+    isEnabled: (context) => {
+      const tab = targetTab(context);
+      const panel = tab === undefined ? undefined : panelOf(context.workspace, tab.id);
+      return (
+        tab !== undefined &&
+        panel !== undefined &&
+        !tab.locked &&
+        context.workspace.panels[panel].tabs.length > 1
+      );
+    },
+    run: (context) => {
+      const tab = targetTab(context);
+      if (tab !== undefined) context.dispatch({ type: "closeTab", tabId: tab.id });
+    },
   },
   ...(["previous", "next"] as const).map(
     (direction): BrowseCommand => ({

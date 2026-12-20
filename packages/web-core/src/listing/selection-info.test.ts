@@ -58,6 +58,11 @@ describe("selectionInfo", () => {
     });
   });
 
+  it("describes the cursor item alone with the scope cursor", () => {
+    const tab = activeTab(state(["a.mp3", "b.txt"], "Album"));
+    expect(selectionInfo(tab, rows, "cursor")).toMatchObject({ kind: "one", item: { name: "Album" } });
+  });
+
   it("has nothing to describe in an empty folder", () => {
     expect(selectionInfo(activeTab(state([])), [])).toEqual({ kind: "none" });
   });

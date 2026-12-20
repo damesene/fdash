@@ -7,7 +7,7 @@
 import type { BookmarkDto, TabSetDto, VfsPathDto } from "@fdash/contracts";
 import { isBookmarked } from "../user-data/bookmarks.ts";
 import { openTabSet } from "../user-data/tab-sets.ts";
-import { activeTab } from "../workspace/workspace-state.ts";
+import { activeTab, type PanelIndex } from "../workspace/workspace-state.ts";
 import type { BrowseContext } from "./browse-context.ts";
 import type { Command } from "./command-registry.ts";
 
@@ -27,6 +27,8 @@ export interface TabMenuContext extends BrowseContext {
 }
 
 type TabCommand = Command<TabMenuContext>;
+
+const otherPanel = (panel: PanelIndex): PanelIndex => (panel === 0 ? 1 : 0);
 
 const folder = (context: TabMenuContext): VfsPathDto | null => activeTab(context.workspace).location;
 
@@ -51,6 +53,37 @@ export const TAB_MENU_COMMANDS: readonly TabCommand[] = [
       return tabs.some((tab) => tab.id !== activeTabId && !tab.locked);
     },
     run: ({ workspace, dispatch }) => dispatch({ type: "closeOtherTabs", tabId: activeTab(workspace).id }),
+  },
+  {
+    id: "tab.closeAll",
+    titleKey: "commands.tab.closeAll",
+    // Every unlocked tab of both panels but each panel's active one (a panel keeps a tab).
+    isEnabled: ({ workspace }) =>
+      workspace.panels.some((panel) => panel.tabs.some((tab) => tab.id !== panel.activeTabId && !tab.locked)),
+    run: ({ workspace, dispatch }) => {
+      const active = workspace.activePanel;
+      for (const panel of [otherPanel(active), active]) {
+        dispatch({ type: "closeOtherTabs", tabId: workspace.panels[panel].activeTabId });
+      }
+    },
+  },
+  {
+    id: "tab.copyToOther",
+    titleKey: "commands.tab.copyToOther",
+    // A new tab in the other panel on the same folder, shown there; the keyboard stays here.
+    run: ({ workspace, dispatch, newTabId, tabDefaults }) => {
+      const tab = activeTab(workspace);
+      const here = workspace.activePanel;
+      dispatch({
+        type: "openTab",
+        panel: otherPanel(here),
+        id: newTabId(),
+        location: tab.location,
+        defaults: { sort: tab.sort, viewMode: tab.viewMode, showHidden: tab.showHidden },
+        cursor: tab.cursor,
+      });
+      dispatch({ type: "focusPanel", panel: here });
+    },
   },
   {
     id: "tab.duplicate",
@@ -98,6 +131,8 @@ export const TAB_MENU_COMMANDS: readonly TabCommand[] = [
 export const TAB_MENU_COMMAND_IDS: readonly string[] = [
   "tab.close",
   "tab.closeOthers",
+  "tab.closeAll",
+  "tab.copyToOther",
   "tab.duplicate",
   "tab.toggleLock",
   "tab.setHome",

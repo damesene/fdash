@@ -60,12 +60,18 @@ function here(context: FileContext): VfsPathDto | null {
   return activeTab(context.workspace).location;
 }
 
-/** The selected entries in view order, else the entry under the cursor; never roots. */
+/**
+ * The selected entries in view order, else the entry under the cursor (only that one with the menu
+ * scope `cursor`); never roots.
+ */
 export function actionItems(context: FileContext): readonly ActionItem[] {
   if (here(context) === null) return [];
   const tab = activeTab(context.workspace);
   const rows = context.rowsOf(context.workspace.activePanel) ?? [];
-  const selected = rows.filter((row) => tab.selection.some((name) => sameName(name, row.name)));
+  const selected =
+    context.menuScope === "cursor"
+      ? []
+      : rows.filter((row) => tab.selection.some((name) => sameName(name, row.name)));
   const chosen: readonly Row[] = selected.length > 0 ? selected : [cursorRow(rows, tab.cursor)].filter(isRow);
   return chosen
     .filter((row) => row.kind !== "root")

@@ -47,9 +47,16 @@ function itemInfo(row: Row): ItemInfo {
   };
 }
 
-/** The Info sheet's content for a tab's rows (in view order). */
-export function selectionInfo(tab: TabState, rows: readonly Row[]): SelectionInfo {
-  const selected = new Set(tab.selection.map(nameKey));
+/**
+ * The Info sheet's content for a tab's rows (in view order): the selection, else the cursor row;
+ * the cursor row alone with the scope `cursor` (a context menu opened on an unmarked row).
+ */
+export function selectionInfo(
+  tab: TabState,
+  rows: readonly Row[],
+  scope: "selection" | "cursor" = "selection",
+): SelectionInfo {
+  const selected = new Set(scope === "cursor" ? [] : tab.selection.map(nameKey));
   const items =
     selected.size === 0
       ? [cursorRow(rows, tab.cursor)].flatMap((row) => (row === undefined ? [] : [row]))

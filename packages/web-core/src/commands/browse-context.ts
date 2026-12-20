@@ -1,6 +1,7 @@
 import type { VfsPathDto } from "@fdash/contracts";
 import type { Layout } from "../layout/layout-policy.ts";
 import { cursorRow as cursorRowOf, type Row } from "../listing/listing-view.ts";
+import type { MenuScope } from "../listing/pointer-policy.ts";
 import {
   activeTab,
   type EntryNameDto,
@@ -32,8 +33,20 @@ export interface BrowseContext {
   readonly refresh: (panel: PanelIndex) => void;
   /** Turns a panel's path bar into a text field (the user types a path). */
   readonly editPath: (panel: PanelIndex) => void;
-  /** Shows the properties of the active tab's selection, or of the item under its cursor. */
-  readonly showInfo: () => void;
+  /**
+   * Shows the properties of the active tab's selection, or of the item under its cursor (always
+   * the cursor item with the scope `cursor`).
+   */
+  readonly showInfo: (scope: MenuScope) => void;
+  /**
+   * What file commands act on: the selection, else the cursor row (`selection`, the default), or
+   * the cursor row alone (`cursor`: a context menu opened on an unmarked row).
+   */
+  readonly menuScope?: MenuScope;
+  /** The tab a tab command acts on (a middle click on a tab header); the active tab without it. */
+  readonly targetTabId?: string;
+  /** Opens the file context menu at the cursor row (Shift+F10, the ContextMenu key). */
+  readonly openContextMenu?: () => void;
 }
 
 export type BrowseCommand = Command<BrowseContext>;

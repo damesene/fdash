@@ -34,9 +34,12 @@ export {
 export {
   actionBarItems,
   type CommandMenuKind,
+  FILE_MENU_COMMAND_IDS,
+  type MenuEntry,
   type MenuState,
   MORE_MENU_COMMAND_IDS,
   menuCommandIds,
+  menuEntries,
 } from "./commands/menus.ts";
 export { navigateIn, parentOf } from "./commands/navigation.ts";
 export { SHELL_COMMANDS, type ShellCommandContext } from "./commands/shell-commands.ts";
@@ -58,6 +61,7 @@ export {
   PAGE_SETTLE_MIN_MS,
   PAGE_TURN_FRACTION,
   PULL_TO_REFRESH_PX,
+  RIGHT_HOLD_MENU_MS,
   VERTICAL_ANGLE_DEG,
 } from "./gestures/gesture-constants.ts";
 export {
@@ -142,6 +146,15 @@ export {
   type LayoutOverride,
   SINGLE_LAYOUT_BELOW_PX,
 } from "./layout/layout-policy.ts";
+export {
+  clampSplit,
+  SPLIT_DEFAULT,
+  type SplitKey,
+  splitAfterKey,
+  splitBounds,
+  splitFromOffset,
+  splitLabel,
+} from "./layout/split.ts";
 export { type EntryIcon, entryIcon } from "./listing/file-type.ts";
 export { clickRow, type QuickSearchState, typeInQuickSearch } from "./listing/interaction.ts";
 export {
@@ -162,6 +175,23 @@ export {
   type ViewOptions,
   viewEntries,
 } from "./listing/listing-view.ts";
+export {
+  holdTick,
+  IDLE_POINTER,
+  type ListPointer,
+  leftClick,
+  type MenuScope,
+  MOUSE_BUTTON,
+  type MouseSelection,
+  menuScopeFor,
+  type PointerIntent,
+  type PointerState,
+  type PointerStep,
+  pointerDown,
+  pointerMove,
+  pointerUp,
+  type RightPress,
+} from "./listing/pointer-policy.ts";
 export { type ItemInfo, type SelectionInfo, selectionInfo } from "./listing/selection-info.ts";
 export {
   backEndsSelection,

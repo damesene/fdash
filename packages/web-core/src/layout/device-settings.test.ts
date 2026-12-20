@@ -13,6 +13,8 @@ describe("device settings", () => {
       input: "auto",
       newTabStart: "currentFolder",
       density: "compact",
+      mouseSelection: "totalCommander",
+      split: 50,
     });
   });
 
@@ -22,9 +24,11 @@ describe("device settings", () => {
       input: "touch",
       newTabStart: "homeRoot",
       density: "comfortable",
+      mouseSelection: "standard",
+      split: 62.5,
     };
     const stored = JSON.parse(JSON.stringify(encodeDeviceSettings(settings))) as unknown;
-    expect(stored).toEqual({ schemaVersion: 2, ...settings });
+    expect(stored).toEqual({ schemaVersion: 3, ...settings });
     expect(decodeDeviceSettings(stored)).toEqual(settings);
   });
 
@@ -32,7 +36,10 @@ describe("device settings", () => {
     expect(decodeDeviceSettings(undefined)).toEqual(DEFAULT_DEVICE_SETTINGS);
     expect(decodeDeviceSettings("dual")).toEqual(DEFAULT_DEVICE_SETTINGS);
     expect(decodeDeviceSettings({ layout: "dual" })).toEqual(DEFAULT_DEVICE_SETTINGS);
-    expect(decodeDeviceSettings({ schemaVersion: 3, layout: "dual" })).toEqual(DEFAULT_DEVICE_SETTINGS);
+    expect(decodeDeviceSettings({ schemaVersion: 4, layout: "dual" })).toEqual(DEFAULT_DEVICE_SETTINGS);
+    expect(
+      decodeDeviceSettings({ schemaVersion: 3, layout: "dual", mouseSelection: "left", split: 140 }),
+    ).toEqual({ ...DEFAULT_DEVICE_SETTINGS, layout: "dual" });
     expect(decodeDeviceSettings({ schemaVersion: 2, layout: "dual", density: "huge" })).toEqual({
       ...DEFAULT_DEVICE_SETTINGS,
       layout: "dual",
@@ -46,6 +53,32 @@ describe("device settings", () => {
   it("read version 1 (no density) with the compact density", () => {
     expect(
       decodeDeviceSettings({ schemaVersion: 1, layout: "single", input: "touch", newTabStart: "homeRoot" }),
-    ).toEqual({ layout: "single", input: "touch", newTabStart: "homeRoot", density: "compact" });
+    ).toEqual({
+      layout: "single",
+      input: "touch",
+      newTabStart: "homeRoot",
+      density: "compact",
+      mouseSelection: "totalCommander",
+      split: 50,
+    });
+  });
+
+  it("read version 2 (no mouse selection, no split) with Total Commander and 50 : 50", () => {
+    expect(
+      decodeDeviceSettings({
+        schemaVersion: 2,
+        layout: "dual",
+        input: "mouse",
+        newTabStart: "currentFolder",
+        density: "comfortable",
+      }),
+    ).toEqual({
+      layout: "dual",
+      input: "mouse",
+      newTabStart: "currentFolder",
+      density: "comfortable",
+      mouseSelection: "totalCommander",
+      split: 50,
+    });
   });
 });

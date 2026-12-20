@@ -67,6 +67,16 @@ describe("keymap", () => {
     expect(keymap.commandFor("Ctrl+V")).toBe("clipboard.paste");
   });
 
+  it("opens the context menu with Shift+F10 and the ContextMenu key", () => {
+    const keymap = buildKeymap(DEFAULT_DESKTOP_KEYMAP);
+    expect(keymap.commandFor(chordOf(press("F10", { key: "F10", shiftKey: true })) ?? "")).toBe(
+      "entry.contextMenu",
+    );
+    expect(keymap.commandFor(chordOf(press("ContextMenu", { key: "ContextMenu" })) ?? "")).toBe(
+      "entry.contextMenu",
+    );
+  });
+
   it("avoids shortcuts browsers keep for themselves", () => {
     const keymap = buildKeymap(DEFAULT_DESKTOP_KEYMAP);
     for (const reserved of ["Ctrl+T", "Ctrl+W", "Ctrl+N", "Ctrl+Tab", "Meta+T", "Meta+W"]) {

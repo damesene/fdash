@@ -88,6 +88,30 @@ describe("tab menu commands", () => {
     expect(workspace().panels[0].tabs.map((tab) => tab.id)).toEqual(["n1"]);
   });
 
+  it("copies the active tab to the other panel and keeps the keyboard here", async () => {
+    const { registry, context, workspace } = setup();
+    await registry.execute("tab.copyToOther", context());
+    expect(workspace().activePanel).toBe(0);
+    expect(workspace().panels[1].tabs.map((tab) => tab.location)).toEqual([null, movies]);
+    expect(workspace().panels[1].activeTabId).toBe("n1");
+  });
+
+  it("closes all tabs but each panel's active one and the locked ones", async () => {
+    const { registry, context, workspace } = setup();
+    expect(registry.isEnabled("tab.closeAll", context())).toBe(false);
+    await registry.execute("tab.duplicate", context());
+    await registry.execute("tab.duplicate", context());
+    await registry.execute("tab.copyToOther", context());
+    context().dispatch({ type: "setLocked", tabId: "l1", locked: true });
+    expect(registry.isEnabled("tab.closeAll", context())).toBe(true);
+    await registry.execute("tab.closeAll", context());
+    expect(workspace().panels.map((panel) => panel.tabs.map((tab) => tab.id))).toEqual([
+      ["l1", "n2"],
+      ["n3"],
+    ]);
+    expect(workspace().activePanel).toBe(0);
+  });
+
   it("opens the saved set the command names", async () => {
     const { registry, context, workspace } = setup();
     expect(registry.isEnabled("tabSet.open", context())).toBe(false);

@@ -32,6 +32,20 @@ describe("tabs", () => {
     expect(state.panels[0]).toBe(initial.panels[0]);
   });
 
+  it("opens a background tab after the others without activating it or its panel", () => {
+    const state = apply(initial, {
+      type: "openTab",
+      panel: 1,
+      id: "r2",
+      location: movies,
+      defaults,
+      background: true,
+    });
+    expect(state.activePanel).toBe(0);
+    expect(state.panels[1].tabs.map((tab) => tab.id)).toEqual(["r1", "r2"]);
+    expect(state.panels[1].activeTabId).toBe("r1");
+  });
+
   it("refuses a duplicate tab id anywhere in the workspace", () => {
     expect(apply(initial, { type: "openTab", panel: 1, id: "l1", location: null, defaults })).toBe(initial);
   });

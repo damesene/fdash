@@ -102,6 +102,18 @@ describe("file commands", () => {
     ]);
   });
 
+  it("works on the cursor entry alone with the menu scope cursor, despite a selection", async () => {
+    const { registry, context, dispatch, requested } = setup(docs, out);
+    dispatch({ type: "select", names: ["a.txt"], mode: "replace" });
+    dispatch({ type: "setCursor", name: "c.txt" });
+    await registry.execute("entry.delete", { ...context(), menuScope: "cursor" });
+    await registry.execute("entry.delete", context());
+    expect(requested).toEqual([
+      { kind: "delete", items: [item("c.txt")] },
+      { kind: "delete", items: [item("a.txt")] },
+    ]);
+  });
+
   it("is disabled where nothing can be written or nothing is chosen", () => {
     const toReadOnly = setup(docs, backup);
     toReadOnly.dispatch({ type: "setCursor", name: "a.txt" });

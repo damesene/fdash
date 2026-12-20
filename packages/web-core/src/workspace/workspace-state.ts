@@ -72,6 +72,8 @@ export type WorkspaceAction =
       readonly location: TabLocation;
       readonly defaults: TabDefaults;
       readonly cursor?: EntryNameDto | null;
+      /** Opens the tab behind the others: the active panel and its active tab stay as they are. */
+      readonly background?: boolean;
     }
   | { readonly type: "closeTab"; readonly tabId: string }
   /** Closes every other unlocked tab of the panel holding `tabId`, which becomes active. */

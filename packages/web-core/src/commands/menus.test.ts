@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { actionBarItems, type MenuState, MORE_MENU_COMMAND_IDS, menuCommandIds } from "./menus.ts";
+import {
+  actionBarItems,
+  FILE_MENU_COMMAND_IDS,
+  type MenuState,
+  MORE_MENU_COMMAND_IDS,
+  menuCommandIds,
+  menuEntries,
+} from "./menus.ts";
 import { PATH_MENU_COMMAND_IDS } from "./tab-commands.ts";
 
 const state = (enabled: readonly string[], overrides: Partial<MenuState> = {}): MenuState => ({
@@ -58,6 +65,8 @@ describe("the tab menu", () => {
     expect(menuCommandIds("tab", state(["bookmark.add"]))).toEqual([
       "tab.close",
       "tab.closeOthers",
+      "tab.closeAll",
+      "tab.copyToOther",
       "tab.duplicate",
       "tab.toggleLock",
       "tab.setHome",
@@ -73,5 +82,39 @@ describe("other menus", () => {
   it("lists the path menu and Sort as they are", () => {
     expect(menuCommandIds("path", state([]))).toEqual(PATH_MENU_COMMAND_IDS);
     expect(menuCommandIds("sort", state([]))).toContain("view.sortBy.mtime");
+  });
+});
+
+describe("the file context menu", () => {
+  it("lists what can be done with the items and in the folder, disabled ones too", () => {
+    expect(menuCommandIds("file", state([]))).toEqual(FILE_MENU_COMMAND_IDS);
+    expect(FILE_MENU_COMMAND_IDS).toEqual(
+      expect.arrayContaining([
+        "entry.open",
+        "entry.openInNewTab",
+        "clipboard.copy",
+        "entry.delete",
+        "selection.info",
+      ]),
+    );
+  });
+
+  it("gives each item whether it can run and the first chord bound to it as the hint", () => {
+    const chords: Readonly<Record<string, readonly string[]>> = {
+      "entry.delete": ["F8", "Delete"],
+      "clipboard.copy": ["Ctrl+C"],
+    };
+    const entries = menuEntries("file", state(["entry.delete"]), (id) => chords[id] ?? []);
+    expect(entries.find((entry) => entry.commandId === "entry.delete")).toEqual({
+      commandId: "entry.delete",
+      enabled: true,
+      shortcut: "F8",
+    });
+    expect(entries.find((entry) => entry.commandId === "clipboard.copy")).toEqual({
+      commandId: "clipboard.copy",
+      enabled: false,
+      shortcut: "Ctrl+C",
+    });
+    expect(entries.find((entry) => entry.commandId === "entry.openInNewTab")?.shortcut).toBeNull();
   });
 });

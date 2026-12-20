@@ -38,6 +38,9 @@ export function workspaceReducer(state: WorkspaceState, action: WorkspaceAction)
         ...createTab(action.id, action.location, action.defaults),
         cursor: action.cursor ?? null,
       };
+      if (action.background === true) {
+        return updatePanel(state, action.panel, (panel) => ({ ...panel, tabs: [...panel.tabs, tab] }));
+      }
       return updatePanel({ ...state, activePanel: action.panel }, action.panel, (panel) => ({
         ...panel,
         tabs: [...panel.tabs, tab],

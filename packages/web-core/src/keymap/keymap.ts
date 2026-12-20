@@ -12,6 +12,7 @@ export type KeymapBindings = Readonly<Record<string, readonly string[]>>;
 export const DEFAULT_DESKTOP_KEYMAP: KeymapBindings = {
   "panel.focusOther": ["Tab"],
   "entry.open": ["Enter"],
+  "entry.contextMenu": ["Shift+F10", "ContextMenu"],
   "navigate.parent": ["Backspace"],
   "navigate.back": ["Alt+ArrowLeft"],
   "navigate.forward": ["Alt+ArrowRight"],

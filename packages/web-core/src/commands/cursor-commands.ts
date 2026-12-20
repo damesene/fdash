@@ -92,7 +92,7 @@ export const SELECTION_COMMANDS: readonly BrowseCommand[] = [
     // The selection, or the item under the cursor; roots have no properties to show.
     isEnabled: (context) =>
       activeTab(context.workspace).location !== null && cursorRow(context) !== undefined,
-    run: ({ showInfo }) => showInfo(),
+    run: ({ showInfo, menuScope }) => showInfo(menuScope ?? "selection"),
   },
   {
     id: "selection.clear",

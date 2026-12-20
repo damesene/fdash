@@ -27,3 +27,11 @@ export const PAGE_FLICK_PX_PER_MS = 0.4;
 /** Shortest and longest glide of the pager to its page after the finger lifts. */
 export const PAGE_SETTLE_MIN_MS = 120;
 export const PAGE_SETTLE_MAX_MS = 280;
+
+/**
+ * Mouse (owner decision 2026-12-20, brief 11.6): holding the right button this long on a row
+ * without moving opens its context menu at the pointer (Total Commander mouse selection).
+ */
+export const RIGHT_HOLD_MENU_MS = 500;
+/** Movement a held mouse button tolerates before the press counts as a drag. */
+export const MOUSE_HOLD_SLOP_PX = 4;

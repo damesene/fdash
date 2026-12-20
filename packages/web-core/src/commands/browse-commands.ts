@@ -38,6 +38,33 @@ export const BROWSE_COMMANDS: readonly BrowseCommand[] = [
     },
   },
   {
+    id: "entry.openInNewTab",
+    titleKey: "commands.entry.openInNewTab",
+    // A middle click on a folder row, or the file menu: the folder opens behind the active tab.
+    isEnabled: (context) => {
+      const row = cursorRow(context);
+      return row !== undefined && isFolder(row);
+    },
+    run: (context) => {
+      const row = cursorRow(context);
+      if (row === undefined || !isFolder(row)) return;
+      context.dispatch({
+        type: "openTab",
+        panel: context.workspace.activePanel,
+        id: context.newTabId(),
+        location: row.path,
+        defaults: context.tabDefaults,
+        background: true,
+      });
+    },
+  },
+  {
+    id: "entry.contextMenu",
+    titleKey: "commands.entry.contextMenu",
+    isEnabled: (context) => context.openContextMenu !== undefined,
+    run: (context) => context.openContextMenu?.(),
+  },
+  {
     id: "entry.download",
     titleKey: "commands.entry.download",
     isEnabled: (context) => cursorRow(context)?.kind === "file",
