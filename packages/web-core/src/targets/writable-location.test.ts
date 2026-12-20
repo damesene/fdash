@@ -1,6 +1,8 @@
 import type { RootDto, VfsPathDto } from "@fdash/contracts";
 import { describe, expect, it } from "vitest";
-import { isWritableLocation } from "./writable-location.ts";
+import { workspaceReducer } from "../workspace/workspace.ts";
+import { createWorkspace } from "../workspace/workspace-state.ts";
+import { isWritableLocation, writableActiveFolder } from "./writable-location.ts";
 
 const capabilities = (writable: boolean) => ({
   writable,
@@ -32,5 +34,22 @@ describe("isWritableLocation", () => {
       segments: ["inner"],
     };
     expect(isWritableLocation(roots, inArchive)).toBe(false);
+  });
+});
+
+describe("writableActiveFolder", () => {
+  const at = (location: VfsPathDto | null) =>
+    writableActiveFolder({
+      workspace: workspaceReducer(createWorkspace({ panels: ["l", "r"], tabs: ["l1", "r1"] }), {
+        type: "navigate",
+        location,
+      }),
+      isWritable: (path) => isWritableLocation(roots, path),
+    });
+
+  it("is the active folder where files can be written, else null", () => {
+    expect(at({ rootId: "work", segments: ["src"] })).toEqual({ rootId: "work", segments: ["src"] });
+    expect(at({ rootId: "archive", segments: ["x"] })).toBeNull();
+    expect(at(null)).toBeNull();
   });
 });

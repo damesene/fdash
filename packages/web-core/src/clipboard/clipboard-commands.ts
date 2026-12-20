@@ -7,7 +7,7 @@ import type { VfsPathDto } from "@fdash/contracts";
 import type { Command } from "../commands/command-registry.ts";
 import { actionItems, type FileContext } from "../commands/file-commands.ts";
 import type { JobsContext } from "../jobs/job-commands.ts";
-import { activeTab } from "../workspace/workspace-state.ts";
+import { writableActiveFolder } from "../targets/writable-location.ts";
 import {
   type ClipboardDraft,
   clipboardDrafts,
@@ -47,18 +47,13 @@ export interface ClipboardContext extends FileContext, Pick<JobsContext, "jobs" 
 
 type ClipboardCommand = Command<ClipboardContext>;
 
-function writableHere(context: ClipboardContext): VfsPathDto | null {
-  const location = activeTab(context.workspace).location;
-  return location !== null && context.isWritable(location) ? location : null;
-}
-
 function toClipboard(mode: DraftMode, id: string, titleKey: string): ClipboardCommand {
   return {
     id,
     titleKey,
     icon: mode,
     isEnabled: (context) =>
-      actionItems(context).length > 0 && (mode === "copy" || writableHere(context) !== null),
+      actionItems(context).length > 0 && (mode === "copy" || writableActiveFolder(context) !== null),
     run: async (context) => {
       const sources = actionItems(context).map((item) => item.path);
       const choice = draftChoice(clipboardDrafts(context.jobs), mode);
@@ -77,11 +72,11 @@ export const CLIPBOARD_COMMANDS: readonly ClipboardCommand[] = [
     titleKey: "commands.clipboard.paste",
     icon: "paste",
     isEnabled: (context) =>
-      writableHere(context) !== null &&
+      writableActiveFolder(context) !== null &&
       draftToUse(clipboardDrafts(context.jobs), "paste", context.targetJobId) !== undefined,
     run: async (context) => {
       const draft = draftToUse(clipboardDrafts(context.jobs), "paste", context.targetJobId);
-      const targetDir = writableHere(context);
+      const targetDir = writableActiveFolder(context);
       if (draft !== undefined && targetDir !== null)
         await context.clipboard.pasteDraft(draft.jobId, targetDir);
     },
