@@ -27,7 +27,7 @@ import { type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } 
 import { useTranslation } from "react-i18next";
 import type { DropAction } from "../files/file-actions.ts";
 import type { PanelView } from "../panel/use-panel-view.ts";
-import type { DragEnvironment, DroppedFile } from "./drag-environment.ts";
+import type { DragEnvironment, DroppedItems } from "./drag-environment.ts";
 import { LongPressDragSensor, MouseDragSensor, sensorOptions } from "./drag-sensors.ts";
 import { DropStateContext, DropZones } from "./drop-zones.ts";
 import { useFileDrop } from "./use-file-drop.ts";
@@ -66,7 +66,7 @@ export interface DragLayerProps {
   /** A finger dropped items on a tab: ask "Copy here" or "Move here" (no Shift on a phone). */
   readonly onDrop: (action: DropAction) => void;
   /** Files from the computer were dropped on a folder: upload them there. */
-  readonly onUpload: (targetDir: VfsPathDto, files: Promise<readonly DroppedFile[]>) => void;
+  readonly onUpload: (targetDir: VfsPathDto, items: Promise<DroppedItems>) => void;
   /** A mouse drag started on a row outside the selection: that row moves (the cursor goes there). */
   readonly onDragFrom: (row: { readonly panel: PanelIndex; readonly name: EntryNameDto }) => void;
   readonly children: ReactNode;

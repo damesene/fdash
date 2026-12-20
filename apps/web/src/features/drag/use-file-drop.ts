@@ -1,7 +1,7 @@
 import type { VfsPathDto } from "@fdash/contracts";
 import { type DropContext, type DropTarget, uploadDropVerdict } from "@fdash/web-core";
 import { useEffect, useRef, useState } from "react";
-import type { DragEnvironment, DroppedFile } from "./drag-environment.ts";
+import type { DragEnvironment, DroppedItems } from "./drag-environment.ts";
 import type { DropZones } from "./drop-zones.ts";
 
 const sameTarget = (a: DropTarget | null, b: DropTarget | null) => JSON.stringify(a) === JSON.stringify(b);
@@ -16,7 +16,7 @@ export function useFileDrop(
   environment: DragEnvironment | undefined,
   zones: DropZones,
   context: DropContext,
-  onUpload: (targetDir: VfsPathDto, files: Promise<readonly DroppedFile[]>) => void,
+  onUpload: (targetDir: VfsPathDto, items: Promise<DroppedItems>) => void,
 ): DropTarget | null {
   const [highlight, setHighlight] = useState<DropTarget | null>(null);
   const latest = useRef({ context, onUpload });
@@ -42,10 +42,10 @@ export function useFileDrop(
         return verdict?.allowed === true;
       },
       leave: () => show(null),
-      drop: (x, y, files) => {
+      drop: (x, y, items) => {
         const verdict = verdictAt(x, y);
         show(null);
-        if (verdict?.allowed === true) latest.current.onUpload(verdict.targetDir, files);
+        if (verdict?.allowed === true) latest.current.onUpload(verdict.targetDir, items);
       },
     });
   }, [environment, zones]);

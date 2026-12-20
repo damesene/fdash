@@ -3,7 +3,7 @@ import type { Platform } from "@fdash/web-core";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 import { useCoreClient } from "../core-client-context.tsx";
-import type { DroppedFile } from "../drag/drag-environment.ts";
+import type { DroppedItems } from "../drag/drag-environment.ts";
 import type { DirectDrop } from "../drag/drag-layer.tsx";
 import { HAPTIC_MS } from "../gestures/haptics.ts";
 import { rememberJob } from "../jobs/use-jobs.ts";
@@ -44,10 +44,10 @@ export function useDropActions(
   );
 
   const uploadDropped = useCallback(
-    async (targetDir: VfsPathDto, files: Promise<readonly DroppedFile[]>) => {
+    async (targetDir: VfsPathDto, items: Promise<DroppedItems>) => {
       if (uploads.uploadBusy()) return;
-      const dropped = await files;
-      if (dropped.length === 0) return;
+      const dropped = await items;
+      if (dropped.files.length === 0 && dropped.folders.length === 0) return;
       const groups = await prepareDroppedUpload(client, targetDir, dropped);
       if (!groups.ok) return events.onFailed(groups.error);
       await uploads.uploadGroups(groups.value);

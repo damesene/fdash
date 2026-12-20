@@ -1,28 +1,23 @@
-import type { CoreClient } from "@fdash/web-core";
+import type { CoreClient, CoreClientError } from "@fdash/web-core";
 import { describe, expect, it } from "vitest";
 import { prepareDroppedUpload } from "./drop-upload.ts";
 
 const work = { rootId: "work", segments: ["dst"] };
 const file = (name: string) => new File([name], name);
 
-/** A core where `existing` folders exist; new-folder jobs run `states` in order (then succeed). */
-function fakeCore(existing: readonly string[], states: readonly string[] = []) {
+/**
+ * A core whose folder plans succeed, or answer `planError` (such as a file where a folder goes);
+ * the folder job runs `states` in order, then succeeds.
+ */
+function fakeCore(states: readonly string[] = [], planError: CoreClientError | null = null) {
   const calls: string[] = [];
-  const created = new Set(existing);
   let look = 0;
-  let plans = 0;
   const client = {
-    stat: async (text: string) => {
-      calls.push(`stat ${text}`);
-      return created.has(text)
-        ? { ok: true, value: {} }
-        : { ok: false, error: { kind: "api", code: "NOT_FOUND", message: "none" } };
-    },
-    mkdirPlan: async (body: { parent: { segments: string[] }; name: string }) => {
-      plans += 1;
-      calls.push(`mkdir ${[...body.parent.segments, body.name].join("/")}`);
-      created.add(`/work/${[...body.parent.segments, body.name].join("/")}`);
-      return { ok: true, value: { id: `p${plans}` } };
+    foldersPlan: async (body: { parent: { segments: string[] }; folders: string[][] }) => {
+      calls.push(
+        `folders in ${body.parent.segments.join("/")}: ${body.folders.map((f) => f.join("/")).join(", ")}`,
+      );
+      return planError === null ? { ok: true, value: { id: "p1" } } : { ok: false, error: planError };
     },
     submitJob: async ({ planId }: { planId: string }) => ({ ok: true, value: { id: `j-${planId}` } }),
     discardPlan: async () => ({ ok: true, value: null }),
@@ -46,27 +41,22 @@ function fakeCore(existing: readonly string[], states: readonly string[] = []) {
 const noPause = async () => undefined;
 
 describe("prepareDroppedUpload", () => {
-  it("creates the dropped folders parents first, waits for each, and groups files per folder", async () => {
-    const { client, calls } = fakeCore([], ["running", "succeeded"]);
+  it("creates the dropped folder tree in one job, waits for it, and groups files per folder", async () => {
+    const { client, calls } = fakeCore(["running", "succeeded"]);
     const result = await prepareDroppedUpload(
       client,
       work,
-      [
-        { folders: [], file: file("top.txt") },
-        { folders: ["photos", "2026"], file: file("b.jpg") },
-        { folders: ["photos"], file: file("a.jpg") },
-      ],
+      {
+        files: [
+          { folders: [], file: file("top.txt") },
+          { folders: ["photos", "2026"], file: file("b.jpg") },
+          { folders: ["photos"], file: file("a.jpg") },
+        ],
+        folders: [["photos"], ["photos", "2026"]],
+      },
       noPause,
     );
-    expect(calls).toEqual([
-      "stat /work/dst/photos",
-      "mkdir dst/photos",
-      "job j-p1 running",
-      "job j-p1 succeeded",
-      "stat /work/dst/photos/2026",
-      "mkdir dst/photos/2026",
-      "job j-p2 succeeded",
-    ]);
+    expect(calls).toEqual(["folders in dst: photos, photos/2026", "job j-p1 running", "job j-p1 succeeded"]);
     expect(
       result.ok && result.value.map((group) => [group.dir.segments, group.files.map((f) => f.name)]),
     ).toEqual([
@@ -76,25 +66,44 @@ describe("prepareDroppedUpload", () => {
     ]);
   });
 
-  it("uses a folder that exists already, and stops when a folder cannot be created", async () => {
-    const existing = fakeCore(["/work/dst/photos"]);
-    const merged = await prepareDroppedUpload(
-      existing.client,
+  it("creates empty dropped folders, and no job at all for files dropped alone", async () => {
+    const empty = fakeCore();
+    const created = await prepareDroppedUpload(
+      empty.client,
       work,
-      [{ folders: ["photos"], file: file("a") }],
+      { files: [], folders: [["empty"], ["full"], ["full", "inner"]] },
       noPause,
     );
-    expect(merged.ok).toBe(true);
-    expect(existing.calls).toEqual(["stat /work/dst/photos"]);
+    expect(created).toEqual({ ok: true, value: [] });
+    expect(empty.calls[0]).toBe("folders in dst: empty, full, full/inner");
 
-    const full = fakeCore([], ["failed"]);
+    const alone = fakeCore();
+    await prepareDroppedUpload(alone.client, work, {
+      files: [{ folders: [], file: file("a") }],
+      folders: [],
+    });
+    expect(alone.calls).toEqual([]);
+  });
+
+  it("stops when the folders cannot be created or a file has a folder's name, uploading nothing", async () => {
+    const full = fakeCore(["failed"]);
     const failed = await prepareDroppedUpload(
       full.client,
       work,
-      [{ folders: ["x", "y"], file: file("a") }],
+      { files: [{ folders: ["x", "y"], file: file("a") }], folders: [] },
       noPause,
     );
     expect(failed).toEqual({ ok: false, error: { kind: "api", code: "NO_SPACE", message: "full" } });
-    expect(full.calls.filter((call) => call.startsWith("mkdir"))).toEqual(["mkdir dst/x"]);
+
+    const conflict = { kind: "api", code: "ALREADY_EXISTS", message: "not a folder" } as const;
+    const onFile = fakeCore([], conflict);
+    const refused = await prepareDroppedUpload(
+      onFile.client,
+      work,
+      { files: [{ folders: ["notes.txt"], file: file("a") }], folders: [["notes.txt"]] },
+      noPause,
+    );
+    expect(refused).toEqual({ ok: false, error: conflict });
+    expect(onFile.calls).toEqual(["folders in dst: notes.txt"]);
   });
 });

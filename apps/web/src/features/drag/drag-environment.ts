@@ -5,10 +5,20 @@
  */
 
 /** A file dragged in from the computer, with the folders between the drop and the file. */
-export interface DroppedFile {
+interface DroppedFile {
   /** Folder names from the dropped folder down to the file's folder; empty for a file dropped alone. */
   readonly folders: readonly string[];
   readonly file: File;
+}
+
+/** What was dropped from the computer, folders read through. */
+export interface DroppedItems {
+  readonly files: readonly DroppedFile[];
+  /**
+   * Every dropped folder and every folder inside one, as names from the dropped folder down; an
+   * empty folder is here too, so it is created.
+   */
+  readonly folders: readonly (readonly string[])[];
 }
 
 /** Keys that change a drag while it runs. */
@@ -26,7 +36,7 @@ export interface FileDragListener {
   /** The drag left the app or ended without a drop. */
   readonly leave: () => void;
   /** Files were dropped at the point; the folders are read while the promise runs. */
-  readonly drop: (x: number, y: number, files: Promise<readonly DroppedFile[]>) => void;
+  readonly drop: (x: number, y: number, items: Promise<DroppedItems>) => void;
 }
 
 export interface DragEnvironment {

@@ -1,7 +1,7 @@
 import type {
   DragEnvironment,
   DragKeyListener,
-  DroppedFile,
+  DroppedItems,
   FileDragListener,
 } from "../features/drag/drag-environment.ts";
 
@@ -67,29 +67,42 @@ function watchFileDrags(listener: FileDragListener): () => void {
   };
 }
 
-/** The dropped files, folders read recursively (`webkitGetAsEntry`); plain files without it. */
-function readDropped(transfer: DataTransfer): Promise<readonly DroppedFile[]> {
+/**
+ * The dropped files and folders, folders read recursively (`webkitGetAsEntry`); plain files without
+ * it. Folders are listed too, so an empty one is created.
+ */
+function readDropped(transfer: DataTransfer): Promise<DroppedItems> {
   const entries = [...transfer.items]
     .filter((item) => item.kind === "file")
     .map((item) => item.webkitGetAsEntry?.() ?? null);
   if (entries.length === 0 || entries.some((entry) => entry === null)) {
-    return Promise.resolve([...transfer.files].map((file) => ({ folders: [], file })));
+    return Promise.resolve({
+      files: [...transfer.files].map((file) => ({ folders: [], file })),
+      folders: [],
+    });
   }
   return Promise.all(
-    entries.map((entry) => (entry === null ? Promise.resolve([]) : readEntry(entry, []))),
-  ).then((lists) => lists.flat());
+    entries.map((entry) => (entry === null ? Promise.resolve(NOTHING) : readEntry(entry, []))),
+  ).then(merge);
 }
 
-async function readEntry(entry: FileSystemEntry, folders: readonly string[]): Promise<DroppedFile[]> {
+const NOTHING: DroppedItems = { files: [], folders: [] };
+
+const merge = (parts: readonly DroppedItems[]): DroppedItems => ({
+  files: parts.flatMap((part) => part.files),
+  folders: parts.flatMap((part) => part.folders),
+});
+
+async function readEntry(entry: FileSystemEntry, folders: readonly string[]): Promise<DroppedItems> {
   if (isFile(entry)) {
     const file = await new Promise<File>((resolve, reject) => entry.file(resolve, reject));
-    return [{ folders, file }];
+    return { files: [{ folders, file }], folders: [] };
   }
-  if (!isDirectory(entry)) return [];
+  if (!isDirectory(entry)) return NOTHING;
   const children = await readAll(entry.createReader());
   const inside = [...folders, entry.name];
-  const lists = await Promise.all(children.map((child) => readEntry(child, inside)));
-  return lists.flat();
+  const parts = await Promise.all(children.map((child) => readEntry(child, inside)));
+  return merge([{ files: [], folders: [inside] }, ...parts]);
 }
 
 /** Every entry of a folder: a reader returns them in batches until an empty one. */
