@@ -58,7 +58,8 @@ export class FdashApp {
 
   async open(path = "/"): Promise<void> {
     await this.#page.goto(path);
-    await this.left.list.waitFor();
+    // The list, or a question a job asks at once (a modal dialog hides the list from roles).
+    await expect(this.left.list.or(this.#page.getByRole("dialog"))).not.toHaveCount(0);
   }
 
   /** Loads the page again (as after closing and opening the app) and waits for its list. */

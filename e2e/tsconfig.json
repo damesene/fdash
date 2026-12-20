@@ -4,5 +4,10 @@
     "noEmit": true,
     "tsBuildInfoFile": "../.test-tmp/e2e.tsbuildinfo"
   },
-  "include": [".", "../playwright.config.ts", "../packages/web-core/src/gestures/gesture-constants.ts"]
+  "include": [
+    ".",
+    "../playwright.config.ts",
+    "../packages/web-core/src/gestures/gesture-constants.ts",
+    "../packages/ui-kit/src/density.ts"
+  ]
 }

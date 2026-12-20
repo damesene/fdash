@@ -5,10 +5,27 @@ import { WORK_ROOT } from "./fixtures/work-root.ts";
 import { FdashApp } from "./pages/fdash-app.ts";
 
 /**
- * Brief 11.7 items 5, 6, 7 and 12 on a phone: long-press selection and ranges, taps that toggle in
- * selection mode, no tab swiping in selection mode, the bottom action bar, haptic feedback, and the
- * clipboard from the action bar.
+ * Brief 11.7 items 5, 6, 7 and 12 on a phone: long-press selection and ranges, taps on the type
+ * icon that toggle (owner decision 2026-12-20), taps elsewhere that open, no tab swiping in
+ * selection mode, the bottom action bar, haptic feedback, and the clipboard from the action bar.
  */
+
+/** The action bar outside selection mode (icons, named by their commands). */
+const BROWSING = ["Show hidden files", "New folder", "Refresh", "Sort", "Select all", "More actions"];
+
+/** The action bar in selection mode with `count` items of `size` selected. */
+function selecting(count: number, size: string): string[] {
+  return [
+    "Done",
+    `${count} selected, ${size}: selection options`,
+    "Delete",
+    "Copy to clipboard",
+    "Cut to clipboard",
+    "Rename",
+    "Properties",
+    "More actions",
+  ];
+}
 
 async function openSrc(app: FdashApp): Promise<void> {
   await app.recordVibrations();
@@ -17,25 +34,29 @@ async function openSrc(app: FdashApp): Promise<void> {
   await app.single.expectFolder("src");
 }
 
-test("long-press selects, taps toggle, a long-press on another item selects the range", async ({ page }) => {
+test("long-press selects, icon taps toggle, a long-press on another item selects the range", async ({
+  page,
+}) => {
   const app = new FdashApp(page);
   await openSrc(app);
-  await app.single.expectActions(["New folder", "Sort and view", "More"]);
+  await app.single.expectActions(BROWSING);
 
   await app.single.longPressRow("a.txt");
   await app.single.expectSelected(["a.txt"]);
   await app.expectVibrations(1);
-  await app.single.expectActions(["Copy", "Cut", "Delete", "Rename", "More"]);
+  await app.single.expectActions(selecting(1, "1 B"));
+  await app.single.expectActionEnabled("Rename", true);
 
-  // In selection mode a tap toggles.
-  await app.single.tapRow("b.txt");
+  // A tap on the icon toggles; Rename needs exactly one item.
+  await app.single.tapRowIcon("b.txt");
   await app.single.expectSelected(["a.txt", "b.txt"]);
-  await app.single.expectActions(["Copy", "Cut", "Delete", "More"]);
-  await app.single.tapRow("b.txt");
+  await app.single.expectActions(selecting(2, "2 B"));
+  await app.single.expectActionEnabled("Rename", false);
+  await app.single.tapRowIcon("b.txt");
   await app.single.expectSelected(["a.txt"]);
 
   // A long-press on another item selects everything from the last item touched.
-  await app.single.tapRow("a.txt");
+  await app.single.tapRowIcon("a.txt");
   await app.single.expectSelected([]);
   await app.single.longPressRow("a.txt");
   await app.single.longPressRow("c.txt");
@@ -46,10 +67,22 @@ test("long-press selects, taps toggle, a long-press on another item selects the 
   // Escape leaves selection mode (the system back gesture too, see below).
   await app.press("Escape");
   await app.single.expectSelected([]);
-  await app.single.expectActions(["New folder", "Sort and view", "More"]);
+  await app.single.expectActions(BROWSING);
 });
 
-test("in selection mode swiping does not change tabs; a tap outside it opens a folder", async ({ page }) => {
+test("a tap on the icon selects with nothing selected; Done ends selection mode", async ({ page }) => {
+  const app = new FdashApp(page);
+  await openSrc(app);
+  await app.single.tapRowIcon("c.txt");
+  await app.single.expectSelected(["c.txt"]);
+  await app.expectVibrations(1);
+  await app.single.expectSelectionSummary(1, "1 B");
+  await app.single.done();
+  await app.single.expectSelected([]);
+  await app.single.expectActions(BROWSING);
+});
+
+test("in selection mode swiping does not change tabs; a tap on a name opens a folder", async ({ page }) => {
   const app = new FdashApp(page);
   await app.openSingle();
   await app.single.goTo("media:/");
@@ -64,11 +97,11 @@ test("in selection mode swiping does not change tabs; a tap outside it opens a f
   await app.single.expectFolder("work");
   await app.single.expectSelected(["src"]);
   await expect(app.single.tabs).toHaveCount(3);
-  await app.single.tapRow("src");
-  await app.single.expectSelected([]);
-  // Out of selection mode: a tap opens, and swiping turns pages again.
+  // A tap on the name opens the folder also during selection; the old folder's selection ends.
   await app.single.tapRow("src");
   await app.single.expectFolder("src");
+  await app.single.expectSelected([]);
+  // Out of selection mode swiping turns pages again.
   await app.single.swipeRight();
   await expect(app.single.activeTab).toHaveAccessibleName("media");
 });
@@ -97,14 +130,14 @@ test("copies with the action bar and pastes into another folder", async ({ page 
   const app = new FdashApp(page);
   await openSrc(app);
   await app.single.longPressRow("a.txt");
-  await app.single.action("Copy");
+  await app.single.action("Copy to clipboard");
   await app.clipboard.expectDrafts(["Copy: a.txt"]);
   await app.single.checks.expectTouchTargets(app.clipboard.buttons);
   // Copying ends selection mode; Paste shows while a draft exists.
   await app.single.expectSelected([]);
   await app.single.goTo("work:/dst");
   await app.single.expectFolder("dst");
-  await app.single.expectActions(["New folder", "Paste", "Sort and view", "More"]);
+  await app.single.expectActions([...BROWSING.slice(0, -1), "Paste", "More actions"]);
   await app.single.action("Paste");
   await expect(app.single.row("a.txt")).toBeVisible();
   expect(existsSync(join(WORK_ROOT, "src", "a.txt"))).toBe(true);
@@ -114,7 +147,7 @@ test("Copy to from the More menu picks the target in the folder picker", async (
   const app = new FdashApp(page);
   await openSrc(app);
   await app.single.longPressRow("b.txt");
-  await app.single.action("More");
+  await app.single.action("More actions");
   await app.menus.choose("More actions", "Copy to folder");
   await app.picker.open("Copy to folder", "Roots", "work");
   await app.picker.openFolder("Copy to folder", "dst");

@@ -20,7 +20,7 @@ test("drags the selection onto a tab and copies it there", async ({ page }) => {
   await app.single.expectFolder("src");
 
   await app.single.longPressRow("a.txt");
-  await app.single.tapRow("b.txt");
+  await app.single.tapRowIcon("b.txt");
   await app.single.expectSelected(["a.txt", "b.txt"]);
   // A long-press on a selected item starts the drag; the tabs become drop targets.
   await app.single.dragRowToTab("b.txt", "dst");
@@ -88,4 +88,8 @@ test("a long-press on the path bar offers to edit or copy the path", async ({ pa
   await app.menus.choose("Path", "Copy path");
   await expect(app.notice).toHaveText("Path copied.");
   await app.expectClipboardText("work:/src");
+  // The ⋮ button at the end of the breadcrumb row opens the same menu.
+  await app.single.openPathMenu();
+  await app.menus.expectItems("Path", ["Edit path", "Copy path"]);
+  await app.menus.close("Path");
 });

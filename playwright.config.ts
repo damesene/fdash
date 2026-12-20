@@ -1,7 +1,8 @@
 import { resolve } from "node:path";
 import { defineConfig, devices } from "@playwright/test";
 
-const PORT = 18081;
+/** The server's port; `FDASH_E2E_PORT` moves it when 18081 is taken (another checkout, a preview). */
+const PORT = Number(process.env.FDASH_E2E_PORT ?? 18081);
 const smokeRoot = resolve(".test-tmp/e2e-root");
 /** A writable root for the job flows; each spec of them resets its contents. */
 const workRoot = resolve(".test-tmp/e2e-work");

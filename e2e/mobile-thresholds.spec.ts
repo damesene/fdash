@@ -67,21 +67,37 @@ test("a swipe starting 1 px inside either screen edge is the system's, 1 px outs
   await expect(app.single.activeTab).toHaveAccessibleName("src");
 });
 
-test("a pull 8 px short of the threshold does not refresh; a full pull does", async ({ page }) => {
+test("a pull 8 px short of the threshold does not arm or refresh; a full pull arms, spins and refreshes", async ({
+  page,
+}) => {
   const app = new FdashApp(page);
   await app.openSingle();
   await app.single.goTo("work:/src");
   await app.single.expectFolder("src");
   await expect(app.single.rows).toHaveCount(3);
+  await app.single.expectPull("idle");
   writeFileSync(join(WORK_ROOT, "src", "new.txt"), "new");
   const listings = await app.traffic.countRequests("/fs/list");
-  await app.single.pullToRefresh(PULL_TO_REFRESH_PX - 8);
+
+  // Below the threshold the spinner follows the finger, muted; letting go slides it back.
+  const short = await app.single.pullAndHold(PULL_TO_REFRESH_PX - 8);
+  await app.single.expectPull("pulling");
+  await short.release();
+  await app.single.expectPull("idle");
   await app.single.expectSettled();
   expect(listings.count()).toBe(0);
   await expect(app.single.rows).toHaveCount(3);
-  await app.single.pullToRefresh(PULL_TO_REFRESH_PX + 8);
+
+  // Past the threshold it locks (armed); released, it spins until the listing arrives.
+  const held = await app.traffic.holdRequests("/fs/list");
+  const full = await app.single.pullAndHold(PULL_TO_REFRESH_PX + 8);
+  await app.single.expectPull("armed");
+  await full.release();
+  await held.expectHeld();
+  await app.single.expectPull("refreshing");
+  await held.release();
   await expect(app.single.row("new.txt")).toBeVisible();
-  expect(listings.count()).toBeGreaterThan(0);
+  await app.single.expectPull("idle");
 });
 
 test("a hold 150 ms short of a long-press is a tap, not a selection", async ({ page }) => {

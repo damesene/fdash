@@ -55,8 +55,8 @@ export class AnyLayout {
     return [
       { title: `Tab ${tab}`, open: () => single.longPressTab(tab) },
       { title: "Path", open: () => single.longPressPathBar() },
-      { title: "More actions", open: () => single.action("More") },
-      { title: "Sort and view", open: () => single.action("Sort and view") },
+      { title: "More actions", open: () => single.action("More actions") },
+      { title: "Sort", open: () => single.action("Sort") },
     ];
   }
 

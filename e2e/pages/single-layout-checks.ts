@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test";
+import { type Density, listMetrics } from "../../packages/ui-kit/src/density.ts";
 import { MIN_TOUCH_TARGET_PX } from "../../packages/web-core/src/gestures/gesture-constants.ts";
 
 /**
@@ -7,15 +8,23 @@ import { MIN_TOUCH_TARGET_PX } from "../../packages/web-core/src/gestures/gestur
  */
 const MAX_CONTROL_HEIGHT_PX = 36;
 
+/** The row icon's own target is at least this wide (it is as tall as the row). */
+const MIN_ROW_ICON_TARGET_PX = 48;
+
 /** An element as the hit test in the page sees it (the e2e code has no DOM types). */
 interface HitElement {
+  readonly tagName: string;
+  getAttribute(name: string): string | null;
   getBoundingClientRect(): { left: number; top: number; width: number; height: number };
   contains(other: unknown): boolean;
-  readonly ownerDocument: { elementFromPoint(x: number, y: number): unknown };
+  readonly ownerDocument: { elementFromPoint(x: number, y: number): HitElement | null };
 }
 
-/** What a touch at the centre and `reach` px above, below, left and right of it hits. */
-function hits(element: HitElement, reach: number): boolean[] {
+/**
+ * What a touch at the centre and `reach` px above, below, left and right of it hits: `true` for
+ * the element itself, otherwise what was hit instead (so a failure says what is in the way).
+ */
+function hits(element: HitElement, reach: number): (true | string)[] {
   const box = element.getBoundingClientRect();
   const x = box.left + box.width / 2;
   const y = box.top + box.height / 2;
@@ -28,7 +37,10 @@ function hits(element: HitElement, reach: number): boolean[] {
   ] as const;
   return points.map(([px, py]) => {
     const hit = element.ownerDocument.elementFromPoint(px, py);
-    return hit !== null && (hit === element || element.contains(hit));
+    if (hit !== null && (hit === element || element.contains(hit))) return true;
+    if (hit === null) return "nothing";
+    const name = hit.getAttribute("aria-label") ?? hit.getAttribute("role") ?? "";
+    return `${hit.tagName.toLowerCase()} ${name} at ${Math.round(px)},${Math.round(py)}`.trim();
   });
 }
 
@@ -44,9 +56,16 @@ export class SingleLayoutChecks {
 
   /**
    * Every control (at least one) can be hit within 22 px of its centre in every direction (brief
-   * 11.7 item 11), while it looks at most 36 px tall; rows are exactly 44 px tall.
+   * 11.7 item 11), while it looks at most 36 px tall. Rows are exactly as tall as `density.ts`
+   * says for touch (36 px compact, 44 px comfortable) and can be hit over their whole height; a
+   * row's type icon is a target of its own, the row's height and at least 48 px wide (owner
+   * decision 2026-12-20).
    */
-  async expectTouchTargets(targets: Locator, kind: "control" | "row" = "control"): Promise<void> {
+  async expectTouchTargets(
+    targets: Locator,
+    kind: "control" | "row" | "rowIcon" = "control",
+    density: Density = "compact",
+  ): Promise<void> {
     // A check over no targets proves nothing: wait for them.
     await expect(targets).not.toHaveCount(0);
     let checked = 0;
@@ -66,9 +85,18 @@ export class SingleLayoutChecks {
       if (box === null) throw new Error("A touch target has no box");
       checked += 1;
       const name = (await target.getAttribute("aria-label")) ?? (await target.textContent()) ?? "";
-      if (kind === "row") expect(Math.round(box.height), `row ${name} height`).toBe(MIN_TOUCH_TARGET_PX);
-      else expect(box.height, `${name} visual height`).toBeLessThanOrEqual(MAX_CONTROL_HEIGHT_PX);
-      const hit = await target.evaluate(hits, MIN_TOUCH_TARGET_PX / 2 - 1);
+      const rowHeight = listMetrics("coarse", density).twoLineRowHeight;
+      if (kind === "control") {
+        expect(box.height, `${name} visual height`).toBeLessThanOrEqual(MAX_CONTROL_HEIGHT_PX);
+      } else {
+        expect(Math.round(box.height), `${kind} ${name} height`).toBe(rowHeight);
+      }
+      if (kind === "rowIcon") {
+        expect(box.width, `row icon ${name} width`).toBeGreaterThanOrEqual(MIN_ROW_ICON_TARGET_PX);
+      }
+      // A row (and its icon) is hit over its whole height, and never through a neighbour.
+      const reach = kind === "control" ? MIN_TOUCH_TARGET_PX / 2 - 1 : rowHeight / 2 - 1;
+      const hit = await target.evaluate(hits, reach);
       expect(hit, `${name} hit at its centre, above, below, left and right`).toEqual([
         true,
         true,
@@ -97,14 +125,42 @@ export class SingleLayoutChecks {
     expect(widths.scroll).toBeLessThanOrEqual(widths.client);
   }
 
-  /** A compact row: its name, then size and date on a second, lower line (brief 11.7 item 11). */
+  /**
+   * A compact row: its type icon, its name, then date and size on a second, lower line in smaller
+   * text (brief 11.7 item 11).
+   */
   async expectCompactRow(row: Locator, name: string): Promise<void> {
     await expect(row).toHaveAccessibleName(name);
+    const icon = row.getByTestId("row-icon");
+    await expect(icon).toBeVisible();
+    expect(
+      await icon.evaluate((element: { querySelector(selector: string): unknown }) =>
+        element.querySelector("svg"),
+      ),
+      "type icon drawn",
+    ).not.toBeNull();
     const lines = await row.evaluate(
-      (element: { children: ArrayLike<{ getBoundingClientRect(): { top: number } }> }) =>
-        Array.from(element.children, (child) => Math.round(child.getBoundingClientRect().top)),
+      (element: {
+        querySelectorAll(selector: string): ArrayLike<{
+          readonly textContent: string | null;
+          readonly childElementCount: number;
+          getBoundingClientRect(): { top: number };
+          readonly ownerDocument: { defaultView: { getComputedStyle(e: unknown): { fontSize: string } } };
+        }>;
+      }) =>
+        Array.from(element.querySelectorAll("span"))
+          .filter((span) => span.childElementCount === 0 && (span.textContent ?? "") !== "")
+          .map((span) => ({
+            top: Math.round(span.getBoundingClientRect().top),
+            size: Number.parseFloat(span.ownerDocument.defaultView.getComputedStyle(span).fontSize),
+            text: span.textContent ?? "",
+          })),
     );
-    expect(new Set(lines).size).toBe(2);
+    const nameLine = lines.find((line) => line.text === name);
+    const meta = lines.find((line) => line.text.includes("|"));
+    if (nameLine === undefined || meta === undefined) throw new Error(`row ${name} has no name or meta line`);
+    expect(meta.top, "meta line below the name").toBeGreaterThan(nameLine.top);
+    expect(meta.size, "meta text smaller than the name").toBeLessThan(nameLine.size);
   }
 
   /**

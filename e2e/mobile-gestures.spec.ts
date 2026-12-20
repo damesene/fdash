@@ -65,17 +65,33 @@ test("pulling down at the top of the list refreshes it", async ({ page }) => {
   await expect(app.single.row("new.txt")).toBeVisible();
 });
 
-test("rows are compact with 44 px touch targets, and the list never scrolls sideways", async ({ page }) => {
+test("rows are compact (36 px) with 44 px touch targets, and the list never scrolls sideways", async ({
+  page,
+}) => {
   const app = new FdashApp(page);
   await openTwoTabs(app);
   await app.single.checks.expectTouchTargets(app.single.rowTargets, "row");
+  await app.single.checks.expectTouchTargets(app.single.rowIconTargets, "rowIcon");
   await app.single.checks.expectTouchTargets(app.single.actionTargets);
   await app.single.checks.expectTouchTargets(app.single.tabTargets);
   await app.single.checks.expectTouchTargets(app.single.headerTargets);
   await app.single.checks.expectTouchTargets(app.single.pathAndStripTargets);
-  await app.single.action("More");
+  await app.single.action("More actions");
   await app.single.checks.expectTouchTargets(app.menus.items("More actions"));
+  await app.menus.close("More actions");
   await app.single.expectNoHorizontalScroll();
+  await app.single.expectCompactRow("file-001.txt");
+});
+
+test("the comfortable density of this device makes rows 44 px tall", async ({ page }) => {
+  const app = new FdashApp(page);
+  await openTwoTabs(app);
+  await app.openSettings();
+  await app.settings.chooseDensity("Comfortable");
+  await app.settings.save();
+  await app.single.checks.expectTouchTargets(app.single.rowTargets, "row", "comfortable");
+  await app.single.checks.expectTouchTargets(app.single.rowIconTargets, "rowIcon", "comfortable");
+  await app.single.checks.expectTouchTargets(app.single.actionTargets);
   await app.single.expectCompactRow("file-001.txt");
 });
 
@@ -106,7 +122,14 @@ test("a long-press on empty list space or on the New tab button acts on nothing 
   // W-1: the last row pressed was a.txt; the long-press is on no row.
   await app.single.longPressBlankSpace();
   await app.single.expectSelected([]);
-  await app.single.expectActions(["New folder", "Sort and view", "More"]);
+  await app.single.expectActions([
+    "Show hidden files",
+    "New folder",
+    "Refresh",
+    "Sort",
+    "Select all",
+    "More actions",
+  ]);
   // W-6: the last tab pressed was src; "+" is no tab.
   await app.single.tapTab("src");
   await app.single.longPressNewTabButton();

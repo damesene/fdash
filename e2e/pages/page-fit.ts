@@ -48,8 +48,10 @@ const MEASURE = `(() => {
     scrollLeft: element.scrollLeft,
     scrollTop: element.scrollTop,
   }));
-  const overlays = [...document.querySelectorAll("dialog[open], [role=dialog], [role=alertdialog], [role=menu]")]
-    .filter((element) => element.getClientRects().length > 0)
+  // Outermost overlays only: a menu inside a sheet scrolls there and may be taller than it.
+  const OVERLAY = "dialog[open], [role=dialog], [role=alertdialog], [role=menu]";
+  const overlays = [...document.querySelectorAll(OVERLAY)]
+    .filter((element) => element.getClientRects().length > 0 && element.parentElement?.closest(OVERLAY) == null)
     .map((element) => {
       const box = element.getBoundingClientRect();
       return { name: element.getAttribute("aria-label") ?? name(element), left: box.left, top: box.top, right: box.right, bottom: box.bottom };
@@ -102,12 +104,14 @@ export class PageFit {
   /** The parts of the app that must always be on screen (those rendered in the current layout). */
   get #frame(): Locator[] {
     const page = this.#page;
+    // A modal dialog hides the rest from assistive technology; the parts stay on screen.
+    const hidden = { includeHidden: true };
     return [
-      page.getByRole("banner"),
-      page.getByRole("main"),
-      page.getByRole("tablist"),
-      page.getByRole("toolbar", { name: "Function keys" }),
-      page.getByRole("toolbar", { name: "Actions" }),
+      page.getByRole("banner", hidden),
+      page.getByRole("main", hidden),
+      page.getByRole("tablist", hidden),
+      page.getByRole("toolbar", { name: "Function keys", ...hidden }),
+      page.getByRole("toolbar", { name: "Actions", ...hidden }),
     ];
   }
 

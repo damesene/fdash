@@ -116,9 +116,55 @@ export class SingleLayout {
     return this.#page.getByRole("toolbar", { name: "Actions" });
   }
 
-  /** The labels of the action bar's buttons, in order. */
-  async expectActions(labels: readonly string[]): Promise<void> {
-    await expect(this.actionBar.getByRole("button")).toHaveText([...labels]);
+  /** The accessible names of the action bar's buttons (icons named by their command), in order. */
+  async expectActions(labels: readonly (string | RegExp)[]): Promise<void> {
+    const buttons = this.actionBar.getByRole("button");
+    await expect(buttons).toHaveCount(labels.length);
+    const all = await buttons.all();
+    for (const [index, label] of labels.entries()) {
+      const button = all[index];
+      if (button === undefined) throw new Error(`no action bar button ${index}`);
+      await expect(button).toHaveAccessibleName(label);
+    }
+  }
+
+  /** Whether an action bar button can be used now. */
+  async expectActionEnabled(label: string, enabled: boolean): Promise<void> {
+    const button = this.actionBar.getByRole("button", { name: label, exact: true });
+    if (enabled) await expect(button).toBeEnabled();
+    else await expect(button).toBeDisabled();
+  }
+
+  /** Selection mode's summary: `count` items of `size` selected (the selection menu's button). */
+  async expectSelectionSummary(count: number, size: string): Promise<void> {
+    await expect(
+      this.actionBar.getByRole("button", { name: `${count} selected, ${size}: selection options` }),
+    ).toBeVisible();
+  }
+
+  /** Opens the selection menu (Select all, Invert selection) from the selected count. */
+  async openSelectionMenu(): Promise<void> {
+    await this.touch.tap(this.actionBar.getByRole("button", { name: /selected, .*: selection options$/ }));
+  }
+
+  /** Ends selection mode with the Done button. */
+  async done(): Promise<void> {
+    await this.action("Done");
+  }
+
+  /** Taps a row's type icon: toggles its selection (owner decision 2026-12-20). */
+  async tapRowIcon(name: string): Promise<void> {
+    await this.touch.tap(this.row(name).getByTestId("row-icon"));
+  }
+
+  /** The pull-to-refresh spinner (decorative; its state is announced by a status). */
+  get pullSpinner(): Locator {
+    return this.#page.getByTestId("pull-spinner");
+  }
+
+  /** The spoken state of pull to refresh: "Pull down to refresh", "Release to refresh", "Refreshing". */
+  get pullStatus(): Locator {
+    return this.#page.getByRole("status", { name: "Pull to refresh" });
   }
 
   async action(label: string): Promise<void> {
@@ -220,6 +266,30 @@ export class SingleLayout {
     await this.touch.swipe(from, { x: from.x, y: from.y + distance }, 400, 16);
   }
 
+  /**
+   * Pulls the list down by `distance` px and holds the finger there; `release` lets go. Between
+   * the two a test checks the spinner (armed or not).
+   */
+  async pullAndHold(distance: number): Promise<{ readonly release: () => Promise<void> }> {
+    const from = await this.#listPoint(0.5, 0.15);
+    const to = { x: from.x, y: from.y + distance };
+    await this.touch.press(from);
+    await this.touch.moveTo(from, to, 300, 12);
+    return { release: () => this.touch.release(to) };
+  }
+
+  /** The spinner shows `phase` (`idle`, `pulling`, `armed`, `refreshing`) and the matching status. */
+  async expectPull(phase: "idle" | "pulling" | "armed" | "refreshing"): Promise<void> {
+    await expect(this.pullSpinner).toHaveAttribute("data-phase", phase);
+    const spoken = {
+      idle: "",
+      pulling: "Pull down to refresh",
+      armed: "Release to refresh",
+      refreshing: "Refreshing",
+    };
+    await expect(this.pullStatus).toHaveText(spoken[phase]);
+  }
+
   /** A small movement that stays below the direction lock distance. */
   async wiggle(name: string): Promise<void> {
     const from = await this.touch.pointOf(this.row(name));
@@ -268,6 +338,52 @@ export class SingleLayout {
     await this.touch.drag(this.row(name), () => this.dropTarget(tab));
   }
 
+  /**
+   * The rows fully in view, top to bottom, with their place in the folder (`aria-posinset`, from
+   * 1). The list is virtual: only rows near the view exist.
+   */
+  async shownRows(): Promise<{ readonly name: string; readonly position: number }[]> {
+    await expect(this.rows).not.toHaveCount(0);
+    await this.expectSettled();
+    const list = await this.list.boundingBox();
+    if (list === null) throw new Error("The list is not shown");
+    const shown = [];
+    for (const row of await this.rows.all()) {
+      const box = await row.boundingBox();
+      if (box === null || box.y < list.y || box.y + box.height > list.y + list.height) continue;
+      shown.push({
+        name: (await row.getAttribute("aria-label")) ?? "",
+        position: Number(await row.getAttribute("aria-posinset")),
+      });
+    }
+    return shown.sort((a, b) => a.position - b.position);
+  }
+
+  /**
+   * The row fully in view at `index` (negative: from the bottom), see {@link shownRows}.
+   */
+  async shownRow(index: number): Promise<{ readonly name: string; readonly position: number }> {
+    const row = (await this.shownRows()).at(index);
+    if (row === undefined) throw new Error(`no row ${index} in view`);
+    return row;
+  }
+
+  /** `count` items are selected (the selection bar's summary; also when they are out of view). */
+  async expectSelectedCount(count: number): Promise<void> {
+    const formatted = count.toLocaleString("en-US");
+    await expect(
+      this.actionBar.getByRole("button", { name: new RegExp(`^${formatted} selected, `) }),
+    ).toBeVisible();
+  }
+
+  /** Chooses an item of the selection menu ("Select all", "Invert selection"). */
+  async chooseFromSelectionMenu(item: string): Promise<void> {
+    await this.openSelectionMenu();
+    await this.touch.tap(
+      this.#page.getByRole("menu", { name: "Selection" }).getByRole("menuitem", { name: item }),
+    );
+  }
+
   /** How far the shown list is scrolled down. */
   async listScrollTop(): Promise<number> {
     return this.list.evaluate((element: { scrollTop: number }) => element.scrollTop);
@@ -287,6 +403,11 @@ export class SingleLayout {
     return this.rows;
   }
 
+  /** The type icons of the rows: each a target of its own (toggles the selection). */
+  get rowIconTargets(): Locator {
+    return this.rows.getByTestId("row-icon");
+  }
+
   get actionTargets(): Locator {
     return this.actionBar.getByRole("button");
   }
@@ -300,11 +421,17 @@ export class SingleLayout {
     return this.#page.getByRole("banner").getByRole("button");
   }
 
-  /** The breadcrumbs, "Edit path" and the strip's "New tab" button. */
+  /** The breadcrumbs (the first is the home icon), "Edit path", the path menu and "New tab". */
   get pathAndStripTargets(): Locator {
     return this.pathBar
       .getByRole("button")
       .or(this.main.getByRole("button", { name: "Edit path" }))
+      .or(this.main.getByRole("button", { name: "Path actions" }))
       .or(this.main.getByRole("button", { name: "New tab", exact: true }));
+  }
+
+  /** Opens the path menu with the ⋮ button at the end of the breadcrumb row. */
+  async openPathMenu(): Promise<void> {
+    await this.touch.tap(this.main.getByRole("button", { name: "Path actions" }));
   }
 }

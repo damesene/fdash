@@ -76,7 +76,20 @@ export class Touch {
 
   /** Moves a finger from one point to another in steps over `durationMs`, then lifts it. */
   async swipe(from: Point, to: Point, durationMs = 240, steps = 12): Promise<void> {
-    await this.#send("touchStart", from);
+    await this.press(from);
+    await this.moveTo(from, to, durationMs, steps);
+    // The finger rests before it lifts, so the browser starts no fling: a touch during a fling
+    // only stops it (no click), as on a phone. Then wait until the page is quiet.
+    await this.release(to);
+  }
+
+  /** Puts a finger down at a point and keeps it there (see {@link moveTo} and {@link release}). */
+  async press(point: Point): Promise<void> {
+    await this.#send("touchStart", point);
+  }
+
+  /** Moves a finger that is down from one point to another in steps over `durationMs`. */
+  async moveTo(from: Point, to: Point, durationMs = 240, steps = 12): Promise<void> {
     for (let step = 1; step <= steps; step += 1) {
       await pause(durationMs / steps);
       await this.#send("touchMove", {
@@ -84,11 +97,13 @@ export class Touch {
         y: from.y + ((to.y - from.y) * step) / steps,
       });
     }
-    // The finger rests before it lifts, so the browser starts no fling: a touch during a fling
-    // only stops it (no click), as on a phone. Then wait until the page is quiet.
+  }
+
+  /** Lifts a finger that rests at `point` (it rests first, so no fling starts). */
+  async release(point: Point): Promise<void> {
     for (let rest = 0; rest < 3; rest += 1) {
       await pause(40);
-      await this.#send("touchMove", to);
+      await this.#send("touchMove", point);
     }
     await this.#send("touchEnd");
     await this.#page.evaluate(QUIET);

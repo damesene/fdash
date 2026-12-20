@@ -1,8 +1,9 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
 /**
- * Menus of commands shown as sheets: the tab menu ("Tab <folder>"), the path bar menu ("Path"),
- * "More actions" and "Sort and view" of the action bar.
+ * Menus of commands (ui-kit `Menu`): a bottom sheet on a phone, a dropdown at the pressed button with
+ * a mouse. Each holds a `menu` named by its title with `menuitem`s: the tab menu ("Tab <folder>"),
+ * the path menu ("Path"), and the action bar's "More actions", "Sort" and "Selection".
  */
 export class CommandMenus {
   readonly #page: Page;
@@ -12,7 +13,7 @@ export class CommandMenus {
   }
 
   named(title: string): Locator {
-    return this.#page.getByRole("dialog", { name: title });
+    return this.#page.getByRole("menu", { name: title, exact: true });
   }
 
   async expectOpen(title: string): Promise<void> {
@@ -25,21 +26,27 @@ export class CommandMenus {
 
   /** The menu's commands. */
   items(title: string): Locator {
-    return this.named(title).getByRole("button");
+    return this.named(title).getByRole("menuitem");
   }
 
   /** The labels of the menu's commands, in order. */
   async expectItems(title: string, items: readonly string[]): Promise<void> {
-    await expect(this.named(title).getByRole("button")).toHaveText([...items]);
+    await expect(this.items(title)).toHaveText([...items]);
   }
 
   /** A command the menu lists but that cannot run now. */
   async expectDisabled(title: string, item: string): Promise<void> {
-    await expect(this.named(title).getByRole("button", { name: item, exact: true })).toBeDisabled();
+    await expect(this.named(title).getByRole("menuitem", { name: item, exact: true })).toBeDisabled();
   }
 
   async choose(title: string, item: string): Promise<void> {
-    await this.named(title).getByRole("button", { name: item, exact: true }).click();
+    await this.named(title).getByRole("menuitem", { name: item, exact: true }).click();
+  }
+
+  /** Closes the menu without choosing (Escape). */
+  async close(title: string): Promise<void> {
+    await this.named(title).press("Escape");
+    await this.expectClosed(title);
   }
 }
 
