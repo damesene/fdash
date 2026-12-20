@@ -68,6 +68,17 @@ describe.each(HEADERS)("%s", (_name, Header) => {
   });
 });
 
+describe("the desktop header's commands", () => {
+  it("draw the command's icon before the text, decorative (M4-27)", () => {
+    renderWithApp(<DesktopHeader {...model().header} />);
+    for (const name of ["Upload", "Settings"]) {
+      const button = screen.getByRole("button", { name });
+      expect(button.textContent).toBe(name);
+      expect(within(button).getByTestId("leading-icon").getAttribute("aria-hidden")).toBe("true");
+    }
+  });
+});
+
 describe("the app icon", () => {
   it("stands before the title on desktop, decorative", () => {
     renderWithApp(<DesktopHeader {...model().header} />);

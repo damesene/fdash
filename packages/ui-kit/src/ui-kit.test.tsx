@@ -338,6 +338,23 @@ describe("PathBar", () => {
 });
 
 describe("FunctionKeyBar and Banner", () => {
+  it("draws the key, the command's icon and the label, named by the key and the label (M4-27)", () => {
+    render(
+      <FunctionKeyBar
+        label="Function keys"
+        keys={[
+          { key: "F5", label: "Copy", icon: "copy", enabled: true, commandId: "entry.copy" },
+          { key: "F9", label: "Plain", enabled: true, commandId: "entry.plain" },
+        ]}
+        onRun={() => undefined}
+      />,
+    );
+    const copy = screen.getByRole("button", { name: "F5 Copy" });
+    expect(copy.textContent).toBe("F5 Copy");
+    expect(within(copy).getByTestId("leading-icon").getAttribute("aria-hidden")).toBe("true");
+    expect(within(screen.getByRole("button", { name: "F9 Plain" })).queryByTestId("leading-icon")).toBeNull();
+  });
+
   it("runs enabled function keys and offers the banner action", () => {
     const ran: string[] = [];
     render(
