@@ -123,3 +123,29 @@ recommendation with confidence, the default used if unanswered, and how hard it 
 - **Owner direction 2026-12-20:** agrees with B (both formats, TypeScript SDK generated) and with the
   mitigations; the final decision is made at the start of M5 from the spike's measurements. Until then
   the brief stays as written.
+
+## OQ-7: File types and icons contributed by plugins
+
+- **What and why:** The list shows a type icon per row (owner reference: Total Commander, MiXplorer).
+  Today `web-core/listing/file-type.ts` maps extensions to built-in icons. The owner wants plugins to
+  register their own icons, with the core distinguishing only what it knows.
+- **Decision direction (owner agreed 2026-12-20):**
+  - The core distinguishes only folder, file, symlink, broken symlink and "inside a mounted file"
+    (a file a plugin VFS provider opened as a folder). It knows nothing about archives or formats.
+  - **File types are a plugin capability of their own**, separate from viewers: a plugin declares a
+    type id (e.g. `text`, `archive`), its extensions and MIME types, its icon and optional badge.
+    Viewers and editors declare which type ids they open, so several handlers can share a type and
+    disabling a viewer never removes an icon.
+  - **Capabilities combine freely:** a plugin may contribute any mix of file types with icons,
+    viewers/readers, VFS providers (e.g. opening a zip as a folder), commands and other M5
+    capabilities, or none of some; each is declared separately in the manifest (ADR-0020).
+  - **Declarative only:** types and icons come from the manifest (rules plus SVG files), resolved by
+    a pure web-core function; no plugin code runs per row. Icons render as an image or CSS mask,
+    never inline SVG, so they cannot run scripts, and a mask follows the theme colour.
+  - **Precedence:** user setting, then plugins, then the built-in "File types" plugin; a failed or
+    disabled plugin falls back to the generic file icon.
+  - A built-in "File types" plugin replaces today's `file-type.ts` mapping in M5; the core keeps only
+    the generic icons.
+- **Recommendation:** as above, confidence medium-high.
+- **Default without an answer:** as above, implemented in M5 (decided together with OQ-6).
+- **Cost of change later:** low until M5, medium once third-party plugins exist.
