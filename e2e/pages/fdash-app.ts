@@ -1,5 +1,6 @@
 import { type Download, expect, type Locator, type Page } from "@playwright/test";
 import { AnyLayout } from "./any-layout.ts";
+import { BrowserHistory } from "./browser-history.ts";
 import { ClipboardBar } from "./clipboard-bar.ts";
 import { CoreTraffic } from "./core-traffic.ts";
 import { ConflictDialog, FileActionDialog, UploadConflictDialog } from "./file-dialogs.ts";
@@ -36,6 +37,8 @@ export class FdashApp {
   readonly any: AnyLayout;
   /** The page's traffic with the core, routed through the test. */
   readonly traffic: CoreTraffic;
+  /** The browser's address, Back and Forward. */
+  readonly history: BrowserHistory;
 
   constructor(page: Page) {
     this.#page = page;
@@ -54,6 +57,7 @@ export class FdashApp {
     this.fit = new PageFit(page);
     this.any = new AnyLayout(this.single, this.left, this.right);
     this.traffic = new CoreTraffic(page);
+    this.history = new BrowserHistory(page);
   }
 
   async open(path = "/"): Promise<void> {

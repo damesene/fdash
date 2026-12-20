@@ -76,7 +76,8 @@ export class Pwa {
    */
   async serveNewBuild(): Promise<void> {
     await this.#context.route(
-      (url) => url.pathname === "/",
+      // The app's own pages: `/` and the folder addresses it moves to (brief 11.12).
+      (url) => url.pathname === "/" || url.pathname === "/files" || url.pathname.startsWith("/files/"),
       async (route) => {
         if (route.request().method() !== "GET") return route.fallback();
         const response = await route.fetch();

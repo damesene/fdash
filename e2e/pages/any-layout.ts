@@ -48,6 +48,18 @@ export class AnyLayout {
     }
   }
 
+  /** Waits until the active tab shows `folder` ("Roots" for the roots overview). */
+  async expectFolder(folder: string): Promise<void> {
+    if (await this.#isSingle()) await this.#single.expectFolder(folder);
+    else await this.#left.expectFolder(folder);
+  }
+
+  /** Opens the row `name` of the active tab (a tap on a phone, a double-click with the mouse). */
+  async openRow(name: string): Promise<void> {
+    if (await this.#isSingle()) await this.#single.tapRow(name);
+    else await this.#left.openWithDoubleClick(name);
+  }
+
   /** The menus of the layout shown: the tab menu everywhere, the path and action bar menus on a phone. */
   async menus(tab: string): Promise<Opener[]> {
     const single = this.#single;

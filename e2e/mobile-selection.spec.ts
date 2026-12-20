@@ -121,7 +121,10 @@ test("the system back gesture ends selection mode and leaves no history entry be
   await app.single.expectSelected([]);
   await app.expectInApp();
   await app.single.expectFolder("src");
-  // Out of selection mode, back leaves the app as usual.
+  // Out of selection mode, back goes to the folder before (no step for the removed entry), then
+  // leaves the app (brief 11.12).
+  await app.goBack();
+  await app.single.expectFolder("Roots");
   await app.goBack();
   await app.expectLeftApp();
 });
