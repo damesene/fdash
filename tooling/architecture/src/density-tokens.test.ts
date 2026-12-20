@@ -102,8 +102,9 @@ describe("density tokens", () => {
     expect(new Set(listed("THEME_TEXT"))).toEqual(new Set(declared("text")));
   });
 
-  it("give the phone's path row the height of density.ts", () => {
+  it("give the phone's path row the height of density.ts in both densities", () => {
     expect(compact["--fd-pathbar-height"]).toBe(constants.PATH_ROW_HEIGHT_PX);
+    expect(comfortable["--fd-pathbar-height"]).toBe(constants.PATH_ROW_HEIGHT_PX);
   });
 
   it("give a dual-layout panel the same smallest width in both", () => {
