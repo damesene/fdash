@@ -12,15 +12,15 @@ import {
 } from "@fdash/web-core";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { usePullToRefresh } from "../features/gestures/use-pull-to-refresh.ts";
-import { useTouchGestures } from "../features/gestures/use-touch-gestures.ts";
-import type { PanelView } from "../features/panel/use-panel-view.ts";
-import { BookmarksView } from "./bookmarks-view.tsx";
+import { usePullToRefresh } from "../../../features/gestures/use-pull-to-refresh.ts";
+import { useTouchGestures } from "../../../features/gestures/use-touch-gestures.ts";
+import type { PanelView } from "../../../features/panel/use-panel-view.ts";
+import { BookmarksView } from "../../bookmarks-view.tsx";
+import { type Formats, type ListEvents, StatusLine, TabPathBar, tabTitle } from "../../panel-parts.tsx";
 import { Pager } from "./pager.tsx";
-import { type Formats, type ListEvents, StatusLine, TabPathBar, tabTitle } from "./panel-parts.tsx";
 import { DropTargetList, findTab, NeighbourTab, PAGE, pageKey, ShownTab } from "./single-pages.tsx";
 
-export interface SingleLayoutProps {
+export interface SingleWorkspaceProps {
   readonly workspace: WorkspaceState;
   readonly pagerView: PagerView;
   /** The listing of the shown tab (the active panel's active tab). */
@@ -57,11 +57,11 @@ export interface SingleLayoutProps {
 }
 
 /**
- * The single layout (brief 11.2, 11.7): one tab strip for both panels' tabs, the shown tab's path
- * bar, its tabs as horizontally paged views with the phantom "Bookmarks" and "New tab" pages, and
- * the status line. The bottom action bar belongs to the shell.
+ * The workspace of the single layout (brief 11.2, 11.7): one tab strip for both panels' tabs, the
+ * shown tab's path bar, its tabs as horizontally paged views with the phantom "Bookmarks" and "New
+ * tab" pages, and the status line. The header and the action bar belong to `SingleLayout`.
  */
-export function SingleLayout(props: SingleLayoutProps) {
+export function SingleWorkspace(props: SingleWorkspaceProps) {
   const { t } = useTranslation();
   const { workspace } = props;
   const shown = activeTab(workspace);

@@ -15,12 +15,12 @@ import {
   type SelectionInfo,
 } from "@fdash/web-core";
 import type { TFunction } from "i18next";
-import type { DraftChoiceRequest } from "../features/clipboard/use-clipboard.ts";
+import type { useClipboard } from "../features/clipboard/use-clipboard.ts";
 import type { useFileActions } from "../features/files/use-file-actions.ts";
 import type { useFolderPicker } from "../features/folder-picker/use-folder-picker.ts";
 import type { Formatters } from "../features/panel/format.ts";
-import type { SettingsPatch } from "../features/settings/use-settings.ts";
-import { type AppContext, menuItems, type ShellMenu } from "./app-shell-parts.ts";
+import type { useShellDialogActions } from "../features/shell/use-shell-dialog-actions.ts";
+import { type AppContext, draftTitle, menuItems, type ShellMenu } from "./app-shell-parts.ts";
 import { BookmarksView } from "./bookmarks-view.tsx";
 import { DraftChoiceDialog } from "./draft-choice-dialog.tsx";
 import { FileDialogs } from "./file-action-dialog.tsx";
@@ -44,27 +44,36 @@ export interface ShellDialogsProps {
   readonly bookmarks: readonly BookmarkDto[];
   readonly tabSets: readonly TabSetDto[];
   readonly onOpenFolder: (path: VfsPathDto) => void;
-  readonly clipboardChoice: DraftChoiceRequest | null;
-  readonly choiceTitle: (request: DraftChoiceRequest) => string;
-  readonly onChoice: (answer: "new" | "add" | null) => void;
-  readonly savingTabSet: { readonly busy: boolean; readonly error: string | null } | null;
-  readonly onSaveTabSet: (name: string) => void;
-  readonly onTabSetClose: () => void;
-  readonly settingsOpen: boolean;
+  /** The question which clipboard draft to add to. */
+  readonly clipboard: Pick<ReturnType<typeof useClipboard>, "choice" | "answer">;
+  /** The settings dialog and the tab set name dialog. */
+  readonly dialogs: ReturnType<typeof useShellDialogActions>;
   readonly settings: UserSettingsDto;
   readonly deviceSettings: DeviceSettings;
   readonly saving: boolean;
-  readonly onSettingsClose: () => void;
-  readonly onSettingsSave: (patch: SettingsPatch, device: DeviceSettings) => void;
   /** The properties shown (`selection.info`), or `null`. */
   readonly info: SelectionInfo | null;
   readonly formats: Formatters;
   readonly onInfoClose: () => void;
 }
 
+/** Whether one of the shell's own dialogs or menus is open (`ShellDialogs`; file dialogs aside). */
+export function shellDialogOpen(
+  open: Pick<ShellDialogsProps, "menu" | "picker" | "clipboard" | "dialogs" | "info">,
+): boolean {
+  return (
+    open.menu !== null ||
+    open.picker.request !== null ||
+    open.clipboard.choice !== null ||
+    open.dialogs.settingsOpen ||
+    open.dialogs.savingTabSet !== null ||
+    open.info !== null
+  );
+}
+
 /** The dialogs and menus of the shell; at most one of them is open at a time. */
 export function ShellDialogs(props: ShellDialogsProps) {
-  const { t, menu, commandContext: context } = props;
+  const { t, menu, commandContext: context, clipboard, dialogs } = props;
   const workspace = context.workspace;
   const openTabs = [...workspace.panels[0].tabs, ...workspace.panels[1].tabs].flatMap((tab) =>
     tab.location === null ? [] : [tab.location],
@@ -115,30 +124,30 @@ export function ShellDialogs(props: ShellDialogsProps) {
           onCancel={() => props.picker.finish(null)}
         />
       )}
-      {props.clipboardChoice === null ? null : (
+      {clipboard.choice === null ? null : (
         <DraftChoiceDialog
-          request={props.clipboardChoice}
-          existingTitle={props.choiceTitle(props.clipboardChoice)}
-          onAnswer={props.onChoice}
+          request={clipboard.choice}
+          existingTitle={draftTitle(t, clipboard.choice.existing)}
+          onAnswer={clipboard.answer}
         />
       )}
-      {props.savingTabSet === null ? null : (
+      {dialogs.savingTabSet === null ? null : (
         <NameDialog
           title={t("tabSets.saveTitle")}
           confirmLabel={t("tabSets.save")}
-          busy={props.savingTabSet.busy}
-          error={props.savingTabSet.error}
-          onConfirm={props.onSaveTabSet}
-          onClose={props.onTabSetClose}
+          busy={dialogs.savingTabSet.busy}
+          error={dialogs.savingTabSet.error}
+          onConfirm={dialogs.saveTabSet}
+          onClose={dialogs.closeTabSet}
         />
       )}
-      {props.settingsOpen ? (
+      {dialogs.settingsOpen ? (
         <SettingsDialog
           settings={props.settings}
           deviceSettings={props.deviceSettings}
           saving={props.saving}
-          onClose={props.onSettingsClose}
-          onSave={props.onSettingsSave}
+          onClose={dialogs.closeSettings}
+          onSave={dialogs.saveSettings}
         />
       ) : null}
       {props.info === null ? null : (

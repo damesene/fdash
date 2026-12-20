@@ -1,0 +1,81 @@
+import type { BookmarkDto, RootDto, TabSetDto, UserSettingsDto, VfsPathDto } from "@fdash/contracts";
+import type {
+  CommandRegistry,
+  DeviceSettings,
+  Keymap,
+  PanelIndex,
+  TabDefaults,
+  WorkspaceState,
+} from "@fdash/web-core";
+import type { Formatters } from "../../features/panel/format.ts";
+import type { PanelView } from "../../features/panel/use-panel-view.ts";
+import type { PanelHandlers } from "../../features/shell/use-panel-handlers.ts";
+import type { usePanelSignals } from "../../features/shell/use-panel-signals.ts";
+import type { QuickSearch } from "../../features/shell/use-quick-search.ts";
+import type { WorkspaceStore } from "../../features/workspace/workspace-store.ts";
+import type { AppContext, ShellMenu } from "../app-shell-parts.ts";
+import type { ListEvents } from "../panel-parts.tsx";
+import type { HeaderAction } from "./header-actions.ts";
+import type { ShellFrameSlots } from "./shell-frame.tsx";
+
+/** Runs a command by id with the shell's latest context (`useShellContext`). */
+type RunCommand = (commandId: string, extra?: { readonly targetTabSetId?: string }) => void;
+
+/** What every header shows: the notices and the header's commands (`headerItems`, web-core). */
+export interface HeaderModel {
+  readonly notice: string | null;
+  /** Whether live events arrive; while not, the header says it reconnects. */
+  readonly connected: boolean;
+  readonly actions: readonly HeaderAction[];
+  readonly run: RunCommand;
+}
+
+/** What every bottom bar can show: the commands now, the clipboard and the shown selection. */
+export interface BarModel {
+  readonly keymap: Keymap;
+  readonly registry: CommandRegistry<AppContext>;
+  readonly context: AppContext;
+  readonly hasDraft: boolean;
+  /** What the shown tab has selected (items, and bytes of the selected files); `null`: nothing. */
+  readonly selection: { readonly count: number; readonly bytes: number } | null;
+  readonly formats: Formatters;
+  readonly run: RunCommand;
+  readonly onMenu: (menu: ShellMenu) => void;
+}
+
+/** The workspace model and the shell's services a layout shows the file panels with. */
+interface WorkspaceModel {
+  readonly store: WorkspaceStore;
+  readonly workspace: WorkspaceState;
+  readonly views: readonly [PanelView, PanelView];
+  readonly roots: readonly RootDto[];
+  readonly bookmarks: readonly BookmarkDto[];
+  readonly tabSets: readonly TabSetDto[];
+  readonly settings: UserSettingsDto;
+  readonly deviceSettings: DeviceSettings;
+  readonly tabDefaults: TabDefaults;
+  readonly collator: Intl.Collator;
+  readonly quick: QuickSearch;
+  readonly signals: ReturnType<typeof usePanelSignals>;
+  readonly listEvents: (panel: PanelIndex) => ListEvents;
+  readonly onLongPress: () => void;
+  readonly handlers: (panel: PanelIndex) => PanelHandlers;
+  readonly dragging: boolean;
+  /** Width of the shell in CSS pixels, read when a gesture needs it. */
+  readonly viewportWidth: () => number;
+  readonly run: RunCommand;
+  readonly openFolder: (path: VfsPathDto) => void;
+  readonly onMenu: (menu: ShellMenu) => void;
+}
+
+/**
+ * What a layout composition gets from the app shell (`LAYOUTS`): the same for every layout. A
+ * composition decides how the header, the file panels and the bottom bar look; the shared parts
+ * between them come in `frame`.
+ */
+export interface LayoutProps {
+  readonly frame: ShellFrameSlots;
+  readonly header: HeaderModel;
+  readonly workspace: WorkspaceModel;
+  readonly bar: BarModel;
+}

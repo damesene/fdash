@@ -8,9 +8,9 @@ import {
   useDropTarget,
   useListDraggable,
   useTabDropRefs,
-} from "../features/drag/drop-targets.tsx";
-import { useTouchGestures } from "../features/gestures/use-touch-gestures.ts";
-import type { PanelView } from "../features/panel/use-panel-view.ts";
+} from "../../../features/drag/drop-targets.tsx";
+import { useTouchGestures } from "../../../features/gestures/use-touch-gestures.ts";
+import type { PanelView } from "../../../features/panel/use-panel-view.ts";
 import {
   DROP_OVER,
   type Formats,
@@ -19,7 +19,7 @@ import {
   TabList,
   TabPathBar,
   tabTitle,
-} from "./panel-parts.tsx";
+} from "../../panel-parts.tsx";
 
 export interface PanelProps extends ListEvents {
   readonly index: PanelIndex;

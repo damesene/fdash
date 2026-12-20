@@ -387,6 +387,8 @@ export const EN = {
     },
     tabSet: { save: "Save tab set", open: "Open tab set" },
     bookmark: { add: "Bookmark this folder", remove: "Remove bookmark" },
+    bookmarks: { show: "Show bookmarks" },
+    settings: { open: "Open settings" },
     root: { chooseLeft: "Choose root for left panel", chooseRight: "Choose root for right panel" },
     path: { edit: "Edit path", copy: "Copy path" },
     view: {

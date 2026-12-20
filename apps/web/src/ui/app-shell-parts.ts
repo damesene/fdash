@@ -12,13 +12,14 @@ import {
   type Keymap,
   type MenuState,
   menuCommandIds,
+  type ShellCommandContext,
   type TabMenuContext,
 } from "@fdash/web-core";
 import type { TFunction } from "i18next";
 import { failureText } from "../features/errors/error-text.ts";
 
-/** What commands see: the file panels, the jobs, the clipboard and the tab menu's services. */
-export type AppContext = JobsContext & ClipboardContext & TabMenuContext;
+/** What commands see: the file panels, the jobs, the clipboard, the tab menu's and the shell's services. */
+export type AppContext = JobsContext & ClipboardContext & TabMenuContext & ShellCommandContext;
 
 /**
  * The menu or sheet the shell has open: a menu of commands (opened as a dropdown at `anchor` on

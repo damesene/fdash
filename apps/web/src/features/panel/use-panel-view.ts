@@ -1,7 +1,16 @@
 import { type EntryDto, formatPathText, type RootDto } from "@fdash/contracts";
-import { type CoreClient, entryRows, type Row, rootRows, type TabState, viewEntries } from "@fdash/web-core";
+import {
+  activeTab,
+  type CoreClient,
+  entryRows,
+  type Row,
+  rootRows,
+  type TabState,
+  viewEntries,
+  type WorkspaceState,
+} from "@fdash/web-core";
 import { useQuery } from "@tanstack/react-query";
-import { useMemo } from "react";
+import { type RefObject, useMemo, useRef } from "react";
 import { CoreCallError, callValue } from "../core-call.ts";
 import { useCoreClient } from "../core-client-context.tsx";
 
@@ -73,4 +82,24 @@ export function usePanelView(tab: TabState, collator: Intl.Collator): PanelView 
     total: all.length,
     fetching: source.isFetching,
   };
+}
+
+/**
+ * The views of both panels' active tabs, and a ref that always holds their rows (read by commands
+ * and events after a render).
+ */
+export function usePanelViews(
+  workspace: WorkspaceState,
+  collator: Intl.Collator,
+): {
+  readonly views: readonly [PanelView, PanelView];
+  readonly rowsRef: RefObject<readonly [readonly Row[], readonly Row[]]>;
+} {
+  const views = [
+    usePanelView(activeTab(workspace, 0), collator),
+    usePanelView(activeTab(workspace, 1), collator),
+  ] as const;
+  const rowsRef = useRef<readonly [readonly Row[], readonly Row[]]>([views[0].rows, views[1].rows]);
+  rowsRef.current = [views[0].rows, views[1].rows];
+  return { views, rowsRef };
 }

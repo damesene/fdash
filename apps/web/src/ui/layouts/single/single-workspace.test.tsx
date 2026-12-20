@@ -9,8 +9,8 @@ import {
 } from "@fdash/web-core";
 import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { renderWithApp } from "../test-support/render.tsx";
-import { SingleLayout, type SingleLayoutProps } from "./single-layout.tsx";
+import { renderWithApp } from "../../../test-support/render.tsx";
+import { SingleWorkspace, type SingleWorkspaceProps } from "./single-workspace.tsx";
 
 afterEach(cleanup);
 
@@ -32,8 +32,8 @@ function workspace(shown: "a" | "b"): WorkspaceState {
 function props(
   shown: "a" | "b",
   events: string[],
-  overrides: Partial<SingleLayoutProps> = {},
-): SingleLayoutProps {
+  overrides: Partial<SingleWorkspaceProps> = {},
+): SingleWorkspaceProps {
   return {
     workspace: workspace(shown),
     pagerView: INITIAL_PAGER_VIEW,
@@ -86,16 +86,16 @@ function touch(target: Element, type: string, point: readonly [number, number] |
 /** The shown list (neighbours are hidden from the accessibility tree). */
 const shownList = () => screen.getByRole("listbox");
 
-describe("SingleLayout", () => {
+describe("SingleWorkspace", () => {
   it("pulls to refresh after switching away from a scrolled tab (W-2)", () => {
     const events: string[] = [];
     // Listings of the neighbours never load: they only need to be rendered.
     const client = { listRoots: () => new Promise<never>(() => undefined) };
-    const { rerender } = renderWithApp(<SingleLayout {...props("a", events)} />, client);
+    const { rerender } = renderWithApp(<SingleWorkspace {...props("a", events)} />, client);
     const first = shownList();
     first.scrollTop = 900;
     fireEvent.scroll(first);
-    rerender(<SingleLayout {...props("b", events)} />);
+    rerender(<SingleWorkspace {...props("b", events)} />);
     const second = shownList();
     expect(second).not.toBe(first);
     expect(second.scrollTop).toBe(0);
@@ -111,7 +111,7 @@ describe("SingleLayout", () => {
 
   it("opens no tab menu for a long-press on New tab after a tab was pressed (W-6)", async () => {
     const events: string[] = [];
-    renderWithApp(<SingleLayout {...props("a", events)} />, {
+    renderWithApp(<SingleWorkspace {...props("a", events)} />, {
       listRoots: () => new Promise<never>(() => undefined),
     });
     const tabs = screen.getByRole("tablist", { name: "Tabs" });

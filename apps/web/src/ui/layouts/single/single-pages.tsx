@@ -3,9 +3,9 @@ import { cn } from "@fdash/ui-kit";
 import type { Page, TabState, WorkspaceState } from "@fdash/web-core";
 import type { RefObject } from "react";
 import { useTranslation } from "react-i18next";
-import { useDropTarget, useListDraggable } from "../features/drag/drop-targets.tsx";
-import { type PanelView, usePanelView } from "../features/panel/use-panel-view.ts";
-import { DROP_OVER, type Formats, type ListEvents, TabList, tabTitle } from "./panel-parts.tsx";
+import { useDropTarget, useListDraggable } from "../../../features/drag/drop-targets.tsx";
+import { type PanelView, usePanelView } from "../../../features/panel/use-panel-view.ts";
+import { DROP_OVER, type Formats, type ListEvents, TabList, tabTitle } from "../../panel-parts.tsx";
 
 /** Pages of the single layout's pager: the shown tab, its neighbours, and the drop targets of a drag. */
 

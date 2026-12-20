@@ -19,6 +19,7 @@ export {
   SELECTION_MENU_COMMAND_IDS,
   SORT_COMMAND_IDS,
 } from "./commands/action-bar.ts";
+export { type BarItem, functionKeyItems, headerItems } from "./commands/bar-items.ts";
 export { BROWSE_COMMANDS, type BrowseContext, navigateIn, parentOf } from "./commands/browse-commands.ts";
 export { type Command, type CommandOutcome, CommandRegistry } from "./commands/command-registry.ts";
 export {
@@ -36,6 +37,7 @@ export {
   MORE_MENU_COMMAND_IDS,
   menuCommandIds,
 } from "./commands/menus.ts";
+export { SHELL_COMMANDS, type ShellCommandContext } from "./commands/shell-commands.ts";
 export {
   PATH_MENU_COMMAND_IDS,
   TAB_MENU_COMMAND_IDS,

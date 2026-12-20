@@ -15,6 +15,7 @@ import {
   type Platform,
   type QuestionState,
   type Row,
+  SHELL_COMMANDS,
   TAB_MENU_COMMANDS,
   type TabDefaults,
 } from "@fdash/web-core";
@@ -56,6 +57,9 @@ export interface ShellContextDeps {
   readonly reportUserData: (promise: Promise<CoreClientError | null>, done: string) => void;
   readonly saveSettingsPatch: (patch: { readonly homeFolder: VfsPathDto }, done: string) => void;
   readonly saveTabSet: () => void;
+  readonly showBookmarks: () => void;
+  readonly settingsAvailable: boolean;
+  readonly openSettings: () => void;
   readonly editPath: (panel: 0 | 1) => void;
   /** Shows the properties of the selection (or the cursor item) of the active tab. */
   readonly showInfo: () => void;
@@ -78,6 +82,7 @@ export function useShellContext(deps: ShellContextDeps) {
       ...JOB_COMMANDS,
       ...CLIPBOARD_COMMANDS,
       ...TAB_MENU_COMMANDS,
+      ...SHELL_COMMANDS,
     ])
       commands.register(command);
     return commands;
@@ -133,6 +138,9 @@ export function useShellContext(deps: ShellContextDeps) {
     tabSets: deps.tabSets,
     setHome: (path) => deps.saveSettingsPatch({ homeFolder: path }, t("tabMenu.homeSet")),
     saveTabSet: deps.saveTabSet,
+    showBookmarks: deps.showBookmarks,
+    settingsAvailable: deps.settingsAvailable,
+    openSettings: deps.openSettings,
     addBookmark: (path) => deps.reportUserData(deps.userData.addBookmark(path), t("bookmarks.added")),
     removeBookmark: (path) => deps.reportUserData(deps.userData.removeBookmark(path), t("bookmarks.removed")),
     copyPath: (path) =>

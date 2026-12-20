@@ -1,6 +1,9 @@
 import { pageAfterSwipe, pageSettleOffset, planPageSettle } from "@fdash/web-core";
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
-import { type TouchGestureHandlers, useTouchGestures } from "../features/gestures/use-touch-gestures.ts";
+import {
+  type TouchGestureHandlers,
+  useTouchGestures,
+} from "../../../features/gestures/use-touch-gestures.ts";
 
 export interface PagerProps {
   readonly count: number;
