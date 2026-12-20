@@ -16,6 +16,7 @@ import {
   loadConfig,
   PinoLogger,
   SingleUserIdentityProvider,
+  SYSTEM_POOL_TIMERS,
   SystemClock,
   UuidV7IdGenerator,
   WORKER_JOB_ARG,
@@ -83,11 +84,7 @@ const pool = new ForkWorkerPool({
   describeRoot: (rootId) => roots.describeForWorker(rootId),
   roots,
   logger,
-  timers: {
-    setTimeout: (callback, ms) => setTimeout(callback, ms),
-    clearTimeout: (handle) => clearTimeout(handle as NodeJS.Timeout),
-    now: () => Date.now(),
-  },
+  timers: SYSTEM_POOL_TIMERS,
   // Derived from the timeout, so a short configured timeout never kills a waiting worker (P-9).
   heartbeatIntervalMs: heartbeatIntervalFor(config.jobs.heartbeatTimeoutSeconds * 1000),
   heartbeatTimeoutMs: config.jobs.heartbeatTimeoutSeconds * 1000,

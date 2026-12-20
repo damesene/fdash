@@ -18,6 +18,7 @@ export {
   removePartialFiles,
 } from "./process/orphan-cleanup.ts";
 export { connectToParent } from "./process/parent-transport.ts";
+export { SYSTEM_POOL_TIMERS } from "./process/system-pool-timers.ts";
 export type { ForkWorkerPoolOptions, PoolTimers } from "./process/worker-pool-options.ts";
 export { JsonBookmarkRepository } from "./storage/json-bookmark-repository.ts";
 export { JsonTabSetRepository } from "./storage/json-tab-set-repository.ts";

@@ -39,6 +39,7 @@ import {
   WORKER_JOB_ARG,
 } from "./fork-worker-pool.ts";
 import { findWorkerOrphans, removePartialFiles } from "./orphan-cleanup.ts";
+import { SYSTEM_POOL_TIMERS } from "./system-pool-timers.ts";
 import type { PoolTimers } from "./worker-pool-options.ts";
 
 const p = (text: string) => unwrap(VfsPath.parseText(text));
@@ -573,11 +574,7 @@ describe("ForkWorkerPool with a real process", () => {
       }),
       roots: new InMemoryRootRegistry([media]),
       logger: new RecordingLogger(),
-      timers: {
-        setTimeout: (callback, ms) => setTimeout(callback, ms),
-        clearTimeout: (handle) => clearTimeout(handle as NodeJS.Timeout),
-        now: () => Date.now(),
-      },
+      timers: SYSTEM_POOL_TIMERS,
       heartbeatIntervalMs: 2_000,
       heartbeatTimeoutMs: 20_000,
       cancelGraceMs: 5_000,
