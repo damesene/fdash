@@ -169,6 +169,9 @@ Additional rules:
 - Port interfaces live in `packages/application/src/ports/`. Implementations are named after their
   technology (`LocalVfsProvider`, `SqliteJobRepository`, `ForkProcessLauncher`).
 - Time and ids are always injected (`Clock`, `IdGenerator`) so tests are deterministic.
+- No synchronous calls (`readFileSync`, `existsSync`, `execSync`, `gzipSync`, `scryptSync`, ...) in code that
+  serves requests or runs jobs (server, worker, plugin host, `adapters-node`, `job-runtime`); startup code in
+  `main.ts` and tests may use them. `node:sqlite` (`DatabaseSync`) is the documented exception. ESLint enforces it.
 - Structured logging with `jobId` and `pluginId` fields. Never log file contents or secrets.
 - Every `eslint-disable`, `biome-ignore` or `@ts-expect-error` carries a reason; `@ts-ignore` is banned.
 - Contract schemas avoid refinements, transforms and regex flags that do not convert to JSON Schema

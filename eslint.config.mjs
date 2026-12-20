@@ -7,6 +7,21 @@ import tseslint from "typescript-eslint";
 // second; never CSS classes, DOM structure, XPath or visible text that is not an accessible name.
 const TEXT_SELECTOR =
   "Find elements by role and accessible name, or a documented data-testid (docs/testing.md).";
+/** Modules with synchronous variants that block the event loop (`readFileSync`, `execSync`, `gzipSync`, `scryptSync`). */
+const SYNC_MODULES = [
+  "node:fs",
+  "fs",
+  "node:child_process",
+  "child_process",
+  "node:zlib",
+  "zlib",
+  "node:crypto",
+  "crypto",
+];
+const SYNC_MODULE_REGEX = "/^(node:)?(fs|child_process|zlib|crypto)$/";
+const SYNC_MESSAGE =
+  "Synchronous calls block every request and job: use the asynchronous API (startup code goes in main.ts).";
+
 const literalTestIds = [
   {
     selector:
@@ -77,6 +92,40 @@ export default tseslint.config(
     // data-testid values must be literals so tooling/architecture/src/testids.test.ts can check them against the registry.
     files: ["**/*.ts", "**/*.tsx"],
     rules: { "no-restricted-syntax": ["error", ...literalTestIds] },
+  },
+  {
+    // Code that serves requests or runs jobs never blocks the event loop with synchronous calls, by
+    // name, through a namespace or default import, or on any object. Startup in the entry points and
+    // tests may (they run before or outside request handling). `new DatabaseSync()` stays allowed:
+    // node:sqlite has no asynchronous API (single writer, short transactions). Placed after the
+    // data-testid block because a later `no-restricted-syntax` replaces an earlier one.
+    files: [
+      "apps/server/src/**/*.ts",
+      "apps/worker/src/**/*.ts",
+      "apps/plugin-host/src/**/*.ts",
+      "packages/adapters-node/src/**/*.ts",
+      "packages/job-runtime/src/**/*.ts",
+    ],
+    ignores: ["**/*.test.ts", "**/test-support/**", "apps/*/src/main.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        { patterns: [{ group: SYNC_MODULES, importNamePattern: "Sync$", message: SYNC_MESSAGE }] },
+      ],
+      "no-restricted-syntax": [
+        "error",
+        ...literalTestIds,
+        {
+          selector: `ImportDeclaration[source.value=${SYNC_MODULE_REGEX}] > :matches(ImportNamespaceSpecifier, ImportDefaultSpecifier)`,
+          message:
+            "Import functions by name (node:fs/promises, node:child_process, ...) so the sync check sees them.",
+        },
+        {
+          selector: "CallExpression > MemberExpression.callee[property.name=/Sync$/]",
+          message: SYNC_MESSAGE,
+        },
+      ],
+    },
   },
   {
     // Page objects (e2e/pages) hold every selector and interaction of the end-to-end suite.

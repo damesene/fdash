@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { access } from "node:fs/promises";
 import { join, relative, sep } from "node:path";
 import fastifyStatic from "@fastify/static";
 import { SystemClock } from "@fdash/adapters-node";
@@ -116,8 +116,16 @@ export async function createHttpServer(core: Core, options: HttpServerOptions): 
     await registerEventSocket(app, context, { ...options.eventSocket, build: options.version });
   }
 
+  // Checked once at startup: the web build does not change while the server runs, and a check per
+  // request would block the event loop on every SPA navigation.
   const staticDir = options.staticDir;
-  if (staticDir !== undefined && existsSync(join(staticDir, "index.html"))) {
+  const servesWeb =
+    staticDir !== undefined &&
+    (await access(join(staticDir, "index.html")).then(
+      () => true,
+      () => false,
+    ));
+  if (servesWeb) {
     await app.register(fastifyStatic, {
       root: staticDir,
       wildcard: false,
@@ -128,13 +136,7 @@ export async function createHttpServer(core: Core, options: HttpServerOptions): 
   }
   app.setNotFoundHandler((request, reply) => {
     const isApi = request.url === API_PREFIX || request.url.startsWith(`${API_PREFIX}/`);
-    if (
-      !isApi &&
-      request.method === "GET" &&
-      isNavigation(request.headers, request.url) &&
-      staticDir !== undefined &&
-      existsSync(join(staticDir, "index.html"))
-    ) {
+    if (!isApi && request.method === "GET" && isNavigation(request.headers, request.url) && servesWeb) {
       return reply
         .type("text/html")
         .header("cache-control", staticCacheControl("index.html"))
