@@ -188,14 +188,17 @@ Additional rules:
 - Design tokens are CSS variables named `--fd-*` (colours, fonts, spacing, radius, density). Use
   them through Tailwind utilities; never hard-code colours or pixel sizes (`[13px]`, `#fff`,
   `rgb(...)`) in class names.
-- Density and theme switch with `data-input="fine"|"coarse"` and `data-theme` on `UiRoot`, not
-  with JavaScript conditions on sizes. Touch targets come from `--fd-hit-area` (44 px on coarse).
+- Density and theme switch with `data-input="fine"|"coarse"`, `data-density="compact"|"comfortable"`
+  and `data-theme` on `UiRoot`, not with JavaScript conditions on sizes. Touch targets come from
+  `--fd-hit-area` (44 px on coarse). Sizes JavaScript needs as numbers live in
+  `ui-kit/src/density.ts`, compared with the tokens by a test.
 - Runtime values are custom properties set inline (`style={{ "--offset": ... }}`); inline styles
-  set nothing else (virtualised list geometry is allow-listed).
+  set nothing else (also not in the virtualised list).
 - Apps build UI only from `ui-kit` primitives (`Button`, `IconButton`, `Dialog`, `Sheet`, `Menu`,
   `Toolbar`, ...), never from raw `<button>`, `<dialog>` or `role="menu"`; a new kind of control is
   a new primitive.
-- Enforced by `tooling/architecture/src/styling.test.ts` (and, after the migration, ESLint).
+- Enforced by `tooling/architecture/src/styling.test.ts` and ESLint (raw `<button>`, `<dialog>`,
+  `input type=button` and `role="menu"` are banned in apps/web).
 
 ## Testing
 

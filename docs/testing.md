@@ -75,7 +75,7 @@ loosen a limit to make such a test pass.
 | `Pwa`                                | `e2e/pages/pwa.ts`                  | The manifest, the service worker, a newer build served, offline, shared files (their folder picker's title)        |
 | `ClipboardBar`                       | `e2e/pages/clipboard-bar.ts`        | Clipboard drafts (by what they hold) with Paste and Clear; the "New clipboard" or "Add to existing" question       |
 | `FolderPicker`                       | `e2e/pages/folder-picker.ts`        | The folder picker: start groups (open tabs, roots, bookmarks, tab sets), folders, up, choose, cancel               |
-| `CommandMenus`, `TabSetDialog`       | `e2e/pages/menus.ts`                | Tab menu, path menu, "More actions", "Sort and view" sheets; the tab set name dialog                               |
+| `CommandMenus`, `TabSetDialog`       | `e2e/pages/menus.ts`                | Menus (`menu`, `menuitem`): tab, path, "More actions", "Sort", "Selection"; the tab set name dialog                |
 | `BookmarksList`                      | `e2e/pages/menus.ts`                | Roots, bookmarks and saved tab sets: the header's dialog (dual layout) or the "Bookmarks" page (single layout)     |
 | `SingleLayout`                       | `e2e/pages/single-layout.ts`        | The single layout: one tab strip, shown list, phantom pages, action bar, drop targets, gestures by real touch      |
 | `SingleLayoutChecks`                 | `e2e/pages/single-layout-checks.ts` | Geometry on a phone: touch target hit areas, 44 px rows, order of the parts, one-row header, path alignment        |
@@ -128,7 +128,7 @@ shell (and scrolls it) and expects the check to fail;
 `e2e/page-overflow.spec.ts` runs it on both projects at widths 320, 412, 860, 940 and 1400 in the
 roots overview, a folder with a 200-character name and a deep path, with the reload notice, the jobs
 drawer, a selection (the action bar in selection mode), the clipboard bar, each dialog, the menus
-(tab, path, More actions, Sort and view), the tab set dialog, "Copy or move" and a conflict question
+(tab, path, More actions, Sort, Selection), the tab set dialog, "Copy or move" and a conflict question
 open.
 
 ## `data-testid` registry
