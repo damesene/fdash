@@ -162,6 +162,29 @@ describe("Menu on fine input", () => {
     expect(item.textContent).toBe("DeleteF8");
   });
 
+  it("draws a separator before an item that starts a group", () => {
+    render(
+      <UiRoot input="fine" theme="system">
+        <Menu
+          title="Bookmarks"
+          items={[
+            { id: "a", label: "/media/Movies" },
+            { id: "add", label: "Add current folder", separatorBefore: true },
+          ]}
+          onClose={() => undefined}
+          onSelect={() => undefined}
+        />
+      </UiRoot>,
+    );
+    const menu = screen.getByRole("menu", { name: "Bookmarks" });
+    const separator = within(menu).getByRole("separator");
+    const [bookmark, add] = within(menu).getAllByRole("menuitem");
+    const following = (a: Node, b: Node | undefined) =>
+      b !== undefined && (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+    expect(following(separator, bookmark)).toBe(false);
+    expect(following(separator, add)).toBe(true);
+  });
+
   it("keeps the browser's context menu away from the menu", () => {
     render(<Harness input="fine" withAnchor log={[]} />);
     open();

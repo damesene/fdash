@@ -1,4 +1,6 @@
+import type { ReactNode } from "react";
 import { Button } from "./button.tsx";
+import { cn } from "./cn.ts";
 
 export interface JobItem {
   readonly id: string;
@@ -24,17 +26,33 @@ export interface JobsDrawerProps {
   readonly progressLabel: (label: string) => string;
   readonly items: readonly JobItem[];
   readonly onAction: (jobId: string, actionId: string) => void;
+  /** Shown at the end of the heading row (the corner panel's pin). */
+  readonly headerAction?: ReactNode;
+  /** Whether the heading shows; a sheet around the list names it already. */
+  readonly showHeading?: boolean;
+  readonly className?: string;
 }
 
-/** The jobs drawer (brief 11.8): every job of the user with its state, progress and actions. */
-export function JobsDrawer({ id, title, emptyText, progressLabel, items, onAction }: JobsDrawerProps) {
+/** The jobs list (brief 11.8): every job of the user with its state, progress and actions. */
+export function JobsDrawer({
+  id,
+  title,
+  emptyText,
+  progressLabel,
+  items,
+  onAction,
+  headerAction,
+  showHeading = true,
+  className,
+}: JobsDrawerProps) {
   return (
-    <section
-      id={id}
-      aria-label={title}
-      className="max-h-[30vh] overflow-auto border-t border-border px-4 py-2 wrap-anywhere"
-    >
-      <h2 className="m-0 mb-2 text-base font-semibold">{title}</h2>
+    <section id={id} aria-label={title} className={cn("overflow-auto px-4 py-2 wrap-anywhere", className)}>
+      {showHeading ? (
+        <div className="mb-2 flex items-center gap-2">
+          <h2 className="m-0 flex-1 text-base font-semibold">{title}</h2>
+          {headerAction}
+        </div>
+      ) : null}
       {items.length === 0 ? (
         <p className="m-0">{emptyText}</p>
       ) : (

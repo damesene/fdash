@@ -14,11 +14,13 @@ import {
   ListTodo,
   type LucideIcon,
   Pencil,
+  Pin,
   Plus,
   RefreshCw,
   Scissors,
   Settings,
   SquarePen,
+  Star,
   Trash2,
   Upload,
 } from "lucide-react";
@@ -49,6 +51,8 @@ const ICONS = {
   jobs: ListTodo,
   bookmarks: Bookmark,
   settings: Settings,
+  star: Star,
+  pin: Pin,
 } as const satisfies Readonly<Record<string, LucideIcon>>;
 
 export type IconName = keyof typeof ICONS;

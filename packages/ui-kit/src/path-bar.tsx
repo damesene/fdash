@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { type Ref, useEffect, useEffectEvent, useRef, useState } from "react";
 import { Button } from "./button.tsx";
 import { cn } from "./cn.ts";
 import { Input } from "./form.tsx";
@@ -26,6 +26,19 @@ export interface PathBarProps {
   readonly editToken: number;
   /** Editing ended with Enter or Escape; the app returns focus to the list. */
   readonly onDone: () => void;
+  /**
+   * The star at the end that opens the folder's bookmark hotlist, named `label` ("Bookmarks").
+   * Drawn filled when the folder is bookmarked, which `starredText` then also says (its
+   * accessible description).
+   */
+  readonly bookmarks?: {
+    readonly label: string;
+    readonly starred: boolean;
+    readonly starredText: string;
+    readonly onOpen: (anchor: HTMLElement) => void;
+    /** Receives the star (the hotlist opened from the keyboard is anchored there). */
+    readonly ref?: Ref<HTMLButtonElement>;
+  };
   /** An overflow (⋮) button at the end that opens the path's menu, named `menu.label`. */
   readonly menu?: { readonly label: string; readonly onOpen: (anchor: HTMLElement) => void };
   /**
@@ -171,6 +184,19 @@ export function PathBar(props: PathBarProps) {
       >
         <Icon name="edit" />
       </IconButton>
+      {props.bookmarks === undefined ? null : (
+        <IconButton
+          {...(props.bookmarks.ref === undefined ? {} : { ref: props.bookmarks.ref })}
+          label={props.bookmarks.label}
+          variant="ghost"
+          tabIndex={-1}
+          aria-haspopup="menu"
+          aria-description={props.bookmarks.starred ? props.bookmarks.starredText : undefined}
+          onClick={(event) => props.bookmarks?.onOpen(event.currentTarget)}
+        >
+          <Icon name="star" className={cn(props.bookmarks.starred && "fill-current text-accent")} />
+        </IconButton>
+      )}
       {props.menu === undefined ? null : (
         <IconButton
           label={props.menu.label}

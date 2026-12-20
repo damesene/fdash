@@ -1,6 +1,6 @@
 import * as Popover from "@radix-ui/react-popover";
 import * as RovingFocus from "@radix-ui/react-roving-focus";
-import { type MouseEvent, type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, type MouseEvent, type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { useBackEntry } from "./back-entry.tsx";
 import { cn } from "./cn.ts";
 import { useFocusReturn } from "./focus-return.ts";
@@ -15,6 +15,8 @@ export interface MenuItem {
   readonly disabled?: boolean;
   /** The key chord that runs it too, shown after the label as a hint (e.g. "F8"). */
   readonly shortcut?: string;
+  /** A separator line goes before the item (a group of items starts). */
+  readonly separatorBefore?: boolean;
 }
 
 /** Something with a position on screen to open a dropdown at: an element or a virtual point. */
@@ -154,31 +156,34 @@ function MenuList({ title, items, onSelect }: MenuListProps) {
     <RovingFocus.Root asChild orientation="vertical" loop>
       <div role="menu" aria-label={title} aria-orientation="vertical" className="grid gap-(--fd-control-gap)">
         {items.map((item) => (
-          <RovingFocus.Item key={item.id} asChild focusable={item.disabled !== true}>
-            <button
-              type="button"
-              role="menuitem"
-              // Named by the label alone; the shortcut is announced as a shortcut.
-              aria-label={item.label}
-              {...(item.shortcut === undefined ? {} : { "aria-keyshortcuts": item.shortcut })}
-              disabled={item.disabled === true}
-              onClick={() => onSelect(item.id)}
-              className={cn(
-                "flex min-h-control w-full cursor-default items-center rounded-sm border-0 bg-transparent px-2",
-                "text-left font-[inherit] text-[length:inherit] text-fg wrap-anywhere outline-none",
-                "hover:bg-hover-bg focus-visible:bg-hover-bg focus-visible:ring-2 focus-visible:ring-accent",
-                "disabled:opacity-50",
-                HIT_AREA,
-              )}
-            >
-              <span className="min-w-0 flex-1">{item.label}</span>
-              {item.shortcut === undefined ? null : (
-                <span className="shrink-0 pl-4 text-meta text-muted-fg coarse:hidden" aria-hidden="true">
-                  {item.shortcut}
-                </span>
-              )}
-            </button>
-          </RovingFocus.Item>
+          <Fragment key={item.id}>
+            {item.separatorBefore === true ? <hr className="my-0.5 h-px w-full border-0 bg-border" /> : null}
+            <RovingFocus.Item asChild focusable={item.disabled !== true}>
+              <button
+                type="button"
+                role="menuitem"
+                // Named by the label alone; the shortcut is announced as a shortcut.
+                aria-label={item.label}
+                {...(item.shortcut === undefined ? {} : { "aria-keyshortcuts": item.shortcut })}
+                disabled={item.disabled === true}
+                onClick={() => onSelect(item.id)}
+                className={cn(
+                  "flex min-h-control w-full cursor-default items-center rounded-sm border-0 bg-transparent px-2",
+                  "text-left font-[inherit] text-[length:inherit] text-fg wrap-anywhere outline-none",
+                  "hover:bg-hover-bg focus-visible:bg-hover-bg focus-visible:ring-2 focus-visible:ring-accent",
+                  "disabled:opacity-50",
+                  HIT_AREA,
+                )}
+              >
+                <span className="min-w-0 flex-1">{item.label}</span>
+                {item.shortcut === undefined ? null : (
+                  <span className="shrink-0 pl-4 text-meta text-muted-fg coarse:hidden" aria-hidden="true">
+                    {item.shortcut}
+                  </span>
+                )}
+              </button>
+            </RovingFocus.Item>
+          </Fragment>
         ))}
       </div>
     </RovingFocus.Root>
