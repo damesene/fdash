@@ -74,7 +74,8 @@ jobs:
         include:
           - { project: desktop-chromium, shard: 1/2 }
           - { project: desktop-chromium, shard: 2/2 }
-          - { project: android-chromium, shard: 1/1 }
+          - { project: android-chromium, shard: 1/2 }
+          - { project: android-chromium, shard: 2/2 }
     steps:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/setup
@@ -95,8 +96,9 @@ jobs:
         run: pnpm exec playwright install-deps chromium
       # The web server command of playwright.config.ts builds the web bundle and the worker.
       - run: pnpm exec playwright test --project=${{ matrix.project }} --shard=${{ matrix.shard }}
+      # Also when the job was cancelled (a timeout): that is when traces matter most.
       - name: Keep traces of failed tests
-        if: failure()
+        if: ${{ !success() }}
         uses: actions/upload-artifact@v4
         with:
           name: playwright-${{ matrix.project }}-${{ strategy.job-index }}
