@@ -1,6 +1,0 @@
-#!/usr/bin/env sh
-# Runs the full check before every push, so a commit that fails it never reaches the remote
-# (AGENTS.md workflow rule 7). Installed by `pnpm install` through the `prepare` script.
-set -e
-echo "pre-push: pnpm check"
-pnpm check

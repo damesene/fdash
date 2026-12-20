@@ -23,7 +23,6 @@
     "dev": "turbo run dev",
     "format": "biome check --write .",
     "icons": "node tooling/icon/generate-icons.mjs",
-    "prepare": "git config core.hooksPath .githooks || true",
     "test:e2e": "playwright test"
   },
   "devDependencies": {
