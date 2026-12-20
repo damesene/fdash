@@ -1,6 +1,5 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import {
   AllowAllAccessPolicy,
   LocalRootRegistry,
@@ -18,19 +17,17 @@ import type { FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createCore } from "../../../core/bootstrap.ts";
 import { jobTestDeps } from "../../../test-support/job-test-deps.ts";
+import { createTempDir, type TempDir } from "../../../test-support/temp-dir.ts";
 import { createHttpServer } from "../create-http-server.ts";
 
-const BASE = fileURLToPath(new URL("../../../../../../.test-tmp/", import.meta.url));
-
 describe("clipboard draft routes", () => {
-  let temp: string;
+  let temp: TempDir;
   let app: FastifyInstance;
   let deps: ReturnType<typeof jobTestDeps>;
 
   beforeEach(async () => {
-    mkdirSync(BASE, { recursive: true });
-    temp = mkdtempSync(join(BASE, "draft-routes-"));
-    const media = join(temp, "media");
+    temp = createTempDir("draft-routes");
+    const media = join(temp.path, "media");
     mkdirSync(join(media, "docs"), { recursive: true });
     mkdirSync(join(media, "one"));
     mkdirSync(join(media, "two"));
@@ -56,7 +53,7 @@ describe("clipboard draft routes", () => {
 
   afterEach(async () => {
     await app.close();
-    rmSync(temp, { recursive: true, force: true });
+    temp.remove();
   });
 
   const post = (url: string, payload: unknown, headers: Record<string, string> = {}) =>

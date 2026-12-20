@@ -1,6 +1,5 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { AllowAllAccessPolicy, SingleUserIdentityProvider, SystemClock } from "@fdash/adapters-node";
 import {
   InMemoryBookmarkRepository,
@@ -13,22 +12,20 @@ import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createCore } from "../../core/bootstrap.ts";
 import { jobTestDeps } from "../../test-support/job-test-deps.ts";
+import { createTempDir, type TempDir } from "../../test-support/temp-dir.ts";
 import { createHttpServer } from "./create-http-server.ts";
 
-const BASE = fileURLToPath(new URL("../../../../../.test-tmp/", import.meta.url));
-
 describe("serving the web app", () => {
-  let web: string;
+  let web: TempDir;
   let app: FastifyInstance;
 
   beforeAll(async () => {
-    mkdirSync(BASE, { recursive: true });
-    web = mkdtempSync(join(BASE, "web-"));
-    mkdirSync(join(web, "assets"));
-    writeFileSync(join(web, "index.html"), "<!doctype html><title>fdash</title>");
-    writeFileSync(join(web, "assets", "app-1.js"), "export {};");
-    writeFileSync(join(web, "sw.js"), "self.addEventListener('fetch', () => {});");
-    writeFileSync(join(web, "manifest.webmanifest"), '{"name":"fdash"}');
+    web = createTempDir("web");
+    mkdirSync(join(web.path, "assets"));
+    writeFileSync(join(web.path, "index.html"), "<!doctype html><title>fdash</title>");
+    writeFileSync(join(web.path, "assets", "app-1.js"), "export {};");
+    writeFileSync(join(web.path, "sw.js"), "self.addEventListener('fetch', () => {});");
+    writeFileSync(join(web.path, "manifest.webmanifest"), '{"name":"fdash"}');
     const core = createCore({
       roots: new InMemoryRootRegistry([]),
       identity: new SingleUserIdentityProvider(),
@@ -40,13 +37,18 @@ describe("serving the web app", () => {
       bookmarks: new InMemoryBookmarkRepository(),
       ...jobTestDeps(new SystemClock()),
     });
-    app = await createHttpServer(core, { publicUrl: null, version: "test", osPaths: [], staticDir: web });
+    app = await createHttpServer(core, {
+      publicUrl: null,
+      version: "test",
+      osPaths: [],
+      staticDir: web.path,
+    });
     await app.ready();
   });
 
   afterAll(async () => {
     await app.close();
-    rmSync(web, { recursive: true, force: true });
+    web.remove();
   });
 
   it("answers page navigations to any path with index.html", async () => {

@@ -4,11 +4,9 @@ import {
   existsSync,
   ftruncateSync,
   mkdirSync,
-  mkdtempSync,
   openSync,
   readdirSync,
   readFileSync,
-  rmSync,
   watch,
   writeFileSync,
 } from "node:fs";
@@ -25,6 +23,7 @@ import {
   untilStatus,
   WORKER_ENTRY,
 } from "../test-support/isolation-core.ts";
+import { createTempDir, type TempDir, testTmpBase } from "../test-support/temp-dir.ts";
 
 /**
  * The M3 isolation suite (brief 15.2, 16): jobs in real worker processes, started by the forked
@@ -32,7 +31,6 @@ import {
  * that crashes, hangs or is cancelled must not affect the server or other jobs, and a job running
  * when the server dies is resumable after its restart.
  */
-const TEST_TMP = fileURLToPath(new URL("../../../../.test-tmp/", import.meta.url));
 const SERVER_FIXTURE = fileURLToPath(new URL("../test-support/isolation-server.ts", import.meta.url));
 const p = (text: string) => unwrap(VfsPath.parseText(text));
 
@@ -50,33 +48,32 @@ async function untilNoWorker(id: JobId, timeoutMs = 10_000): Promise<void> {
 }
 
 describe("jobs in real worker processes", () => {
-  let dir: string;
+  let dir: TempDir;
   let isolated: IsolationCore | undefined;
 
   beforeEach(() => {
-    mkdirSync(TEST_TMP, { recursive: true });
-    dir = mkdtempSync(join(TEST_TMP, "job-isolation-"));
-    mkdirSync(join(dir, "media", "docs"), { recursive: true });
-    mkdirSync(join(dir, "media", "out"));
-    writeFileSync(join(dir, "media", "docs", "a.txt"), "hello");
-    writeFileSync(join(dir, "media", "docs", "b.txt"), "bbb");
+    dir = createTempDir("job-isolation");
+    mkdirSync(join(dir.path, "media", "docs"), { recursive: true });
+    mkdirSync(join(dir.path, "media", "out"));
+    writeFileSync(join(dir.path, "media", "docs", "a.txt"), "hello");
+    writeFileSync(join(dir.path, "media", "docs", "b.txt"), "bbb");
   });
 
   afterEach((context) => {
     if (context.task.result?.state === "fail" && isolated !== undefined) {
       // What the core and the pool logged, kept for diagnosis next to the other test files.
       writeFileSync(
-        join(TEST_TMP, "job-isolation-failure.log"),
+        join(testTmpBase(), "job-isolation-failure.log"),
         JSON.stringify(isolated.logger.records, null, 1),
       );
     }
     isolated?.close();
     isolated = undefined;
-    rmSync(dir, { recursive: true, force: true });
+    dir.remove();
   });
 
   async function start(options: { readonly heartbeatTimeoutMs?: number } = {}): Promise<Core> {
-    isolated = await createIsolationCore(dir, options);
+    isolated = await createIsolationCore(dir.path, options);
     return isolated.core;
   }
 
@@ -94,7 +91,7 @@ describe("jobs in real worker processes", () => {
 
   /** A job whose worker waits for an answer: alive, idle and deterministic. */
   async function waitingJob(core: Core): Promise<{ readonly id: JobId; readonly pid: number }> {
-    writeFileSync(join(dir, "media", "out", "a.txt"), "old");
+    writeFileSync(join(dir.path, "media", "out", "a.txt"), "old");
     const id = await copy(core, "/media/docs/a.txt");
     await untilStatus(core, id, ["waitingInput"]);
     const pid = await workerOf(id);
@@ -106,14 +103,14 @@ describe("jobs in real worker processes", () => {
   async function stillWorks(core: Core): Promise<void> {
     const id = await copy(core, "/media/docs/b.txt");
     expect((await untilStatus(core, id, ["succeeded", "failed"])).job.status).toBe("succeeded");
-    expect(readFileSync(join(dir, "media", "out", "b.txt"), "utf8")).toBe("bbb");
+    expect(readFileSync(join(dir.path, "media", "out", "b.txt"), "utf8")).toBe("bbb");
   }
 
   it("copies a file in a worker process and records the job as succeeded", async () => {
     const core = await start();
     const id = await copy(core, "/media/docs/a.txt");
     expect((await untilStatus(core, id, ["succeeded", "failed"])).job.status).toBe("succeeded");
-    expect(readFileSync(join(dir, "media", "out", "a.txt"), "utf8")).toBe("hello");
+    expect(readFileSync(join(dir.path, "media", "out", "a.txt"), "utf8")).toBe("hello");
     await untilNoWorker(id);
   }, 30_000);
 
@@ -131,7 +128,7 @@ describe("jobs in real worker processes", () => {
       }),
     );
     expect((await untilStatus(core, id, ["succeeded", "failed"])).job.status).toBe("succeeded");
-    expect(readFileSync(join(dir, "media", "out", "a.txt"), "utf8")).toBe("hello");
+    expect(readFileSync(join(dir.path, "media", "out", "a.txt"), "utf8")).toBe("hello");
   }, 30_000);
 
   it("fails only the job whose worker crashes", async () => {
@@ -165,24 +162,24 @@ describe("jobs in real worker processes", () => {
     unwrap(await core.useCases.cancelJob.execute(OWNER_IDENTITY, stuck.id));
     expect((await untilStatus(core, stuck.id, ["cancelled", "failed"])).job.status).toBe("cancelled");
     await untilNoWorker(stuck.id);
-    expect(readFileSync(join(dir, "media", "out", "a.txt"), "utf8")).toBe("old");
-    expect(readdirSync(join(dir, "media", "out")).sort()).toEqual(["a.txt"]);
+    expect(readFileSync(join(dir.path, "media", "out", "a.txt"), "utf8")).toBe("old");
+    expect(readdirSync(join(dir.path, "media", "out")).sort()).toEqual(["a.txt"]);
     await stillWorks(core);
   }, 40_000);
 
   it("removes the partial file of a worker killed in the middle of a write and leaves the target alone", async () => {
     const core = await start();
     // A large sparse source: reading it costs nothing, writing it takes long enough to be cut off.
-    const big = join(dir, "media", "docs", "big.bin");
+    const big = join(dir.path, "media", "docs", "big.bin");
     const handle = openSync(big, "w");
     ftruncateSync(handle, 512 * 1024 * 1024);
     closeSync(handle);
-    writeFileSync(join(dir, "media", "out", "big.bin"), "old");
+    writeFileSync(join(dir.path, "media", "out", "big.bin"), "old");
     const id = await copy(core, "/media/docs/big.bin");
     const asked = await untilStatus(core, id, ["waitingInput"]);
     const pid = await workerOf(id);
     if (pid === undefined) throw new Error("No worker process found for a waiting job");
-    const out = join(dir, "media", "out");
+    const out = join(dir.path, "media", "out");
     const partialSeen = new Promise<string>((resolve) => {
       const watcher = watch(out, (_event, name) => {
         if (name?.startsWith(".fdash-partial-") === true) {
@@ -211,8 +208,8 @@ describe("jobs in real worker processes", () => {
   }, 40_000);
 
   it("makes a job interrupted when the server dies, and resumes it after the restart", async () => {
-    writeFileSync(join(dir, "media", "out", "a.txt"), "old");
-    const server = spawn(process.execPath, ["--conditions=@fdash/source", SERVER_FIXTURE, dir], {
+    writeFileSync(join(dir.path, "media", "out", "a.txt"), "old");
+    const server = spawn(process.execPath, ["--conditions=@fdash/source", SERVER_FIXTURE, dir.path], {
       stdio: ["ignore", "pipe", "inherit"],
     });
     const exited = new Promise((resolve) => server.once("exit", resolve));
@@ -227,7 +224,7 @@ describe("jobs in real worker processes", () => {
     // A worker never outlives its server: it exits when its link disconnects.
     await untilNoWorker(jobId);
     // What a worker killed in the middle of a write would leave; the restart removes it.
-    const leftover = join(dir, "media", "out", `.fdash-partial-${jobId}-5`);
+    const leftover = join(dir.path, "media", "out", `.fdash-partial-${jobId}-5`);
     writeFileSync(leftover, "half");
 
     const core = await start();
@@ -250,7 +247,7 @@ describe("jobs in real worker processes", () => {
       }),
     );
     expect((await untilStatus(core, jobId, ["succeeded", "failed"])).job.status).toBe("succeeded");
-    expect(readFileSync(join(dir, "media", "out", "a.txt"), "utf8")).toBe("hello");
-    expect(existsSync(join(dir, "fdash.db"))).toBe(true);
+    expect(readFileSync(join(dir.path, "media", "out", "a.txt"), "utf8")).toBe("hello");
+    expect(existsSync(join(dir.path, "fdash.db"))).toBe(true);
   }, 40_000);
 });

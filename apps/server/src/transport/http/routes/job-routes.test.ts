@@ -1,7 +1,6 @@
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { request as httpRequest } from "node:http";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import {
   AllowAllAccessPolicy,
   LocalRootRegistry,
@@ -19,6 +18,7 @@ import type { FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createCore } from "../../../core/bootstrap.ts";
 import { jobTestDeps } from "../../../test-support/job-test-deps.ts";
+import { createTempDir, type TempDir } from "../../../test-support/temp-dir.ts";
 import { createHttpServer } from "../create-http-server.ts";
 
 /** Polls `condition` every 10 ms; fails after 5 s. */
@@ -30,10 +30,8 @@ async function until(condition: () => boolean): Promise<void> {
   }
 }
 
-const BASE = fileURLToPath(new URL("../../../../../../.test-tmp/", import.meta.url));
-
 describe("plan, job and upload routes", () => {
-  let temp: string;
+  let temp: TempDir;
   let media: string;
   let app: FastifyInstance;
   let deps: ReturnType<typeof jobTestDeps>;
@@ -41,9 +39,8 @@ describe("plan, job and upload routes", () => {
   let idempotencyRuns: number;
 
   beforeEach(async () => {
-    mkdirSync(BASE, { recursive: true });
-    temp = mkdtempSync(join(BASE, "job-routes-"));
-    media = join(temp, "media");
+    temp = createTempDir("job-routes");
+    media = join(temp.path, "media");
     mkdirSync(join(media, "docs"), { recursive: true });
     mkdirSync(join(media, "out"));
     writeFileSync(join(media, "docs", "a.txt"), "aaaa");
@@ -80,7 +77,7 @@ describe("plan, job and upload routes", () => {
 
   afterEach(async () => {
     await app.close();
-    rmSync(temp, { recursive: true, force: true });
+    temp.remove();
   });
 
   const post = (url: string, payload?: unknown, headers: Record<string, string> = {}) =>

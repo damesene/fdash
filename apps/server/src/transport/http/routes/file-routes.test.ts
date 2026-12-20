@@ -1,6 +1,5 @@
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import {
   AllowAllAccessPolicy,
   LocalRootRegistry,
@@ -18,22 +17,21 @@ import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createCore } from "../../../core/bootstrap.ts";
 import { jobTestDeps } from "../../../test-support/job-test-deps.ts";
+import { createTempDir, type TempDir } from "../../../test-support/temp-dir.ts";
 import { createHttpServer } from "../create-http-server.ts";
 
 // Real directories on disk, under <repo>/.test-tmp (never the memory-backed /tmp).
-const BASE = fileURLToPath(new URL("../../../../../../.test-tmp/", import.meta.url));
 
 describe("file routes over a real root", () => {
-  let temp: string;
+  let temp: TempDir;
   let app: FastifyInstance;
 
   beforeAll(async () => {
-    mkdirSync(BASE, { recursive: true });
-    temp = mkdtempSync(join(BASE, "file-routes-"));
-    const media = join(temp, "media");
+    temp = createTempDir("file-routes");
+    const media = join(temp.path, "media");
     mkdirSync(join(media, "docs"), { recursive: true });
-    mkdirSync(join(temp, "outside"));
-    writeFileSync(join(temp, "outside", "secret.txt"), "secret");
+    mkdirSync(join(temp.path, "outside"));
+    writeFileSync(join(temp.path, "outside", "secret.txt"), "secret");
     writeFileSync(join(media, "docs", "a b.txt"), "0123456789");
     writeFileSync(join(media, "docs", "page.html"), "<script>alert(1)</script>");
     writeFileSync(join(media, "docs", ".hidden"), "");
@@ -43,7 +41,7 @@ describe("file routes over a real root", () => {
       Buffer.concat([Buffer.from(join(media, "docs", "/")), Buffer.from([0x62, 0xff, 0x2e, 0x74])]),
       "bytes",
     );
-    symlinkSync(join(temp, "outside"), join(media, "escape"));
+    symlinkSync(join(temp.path, "outside"), join(media, "escape"));
     const core = createCore({
       roots: new LocalRootRegistry([{ id: "media", path: media, writable: false }]),
       identity: new SingleUserIdentityProvider(),
@@ -61,7 +59,7 @@ describe("file routes over a real root", () => {
 
   afterAll(async () => {
     await app.close();
-    rmSync(temp, { recursive: true, force: true });
+    temp.remove();
   });
 
   const get = (url: string, headers: Record<string, string> = {}) =>
@@ -134,7 +132,7 @@ describe("file routes over a real root", () => {
       const response = await get(url);
       expect(response.json(), url).toMatchObject({ error: { code: "OUTSIDE_ROOT" } });
       expect(response.body).not.toContain("secret");
-      expect(response.body).not.toContain(temp);
+      expect(response.body).not.toContain(temp.path);
     }
     // A wrongly encoded query never silently names another file (G42).
     for (const query of ["path=/media/docs/a%FFb", "path=/media/a&path=/media/b", "path=/media/docs/a:b"]) {
