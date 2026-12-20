@@ -52,13 +52,13 @@ import { createFormatters } from "../features/panel/format.ts";
 import { resolveTypedPath } from "../features/panel/open-path.ts";
 import { listingQueryKey, rootsQueryKey, usePanelView, useRoots } from "../features/panel/use-panel-view.ts";
 import { DEFAULT_SETTINGS, useSaveSettings, useSettings } from "../features/settings/use-settings.ts";
+import { useShareTarget } from "../features/share/use-share-target.ts";
 import { useBookmarks, useTabSets, useUserDataActions } from "../features/user-data/use-user-data.ts";
 import { useWorkspace, type WorkspaceStore } from "../features/workspace/workspace-store.ts";
 import { AppHeader } from "./app-header.tsx";
 import { type AppContext, actionBarButtons, draftTitle, type ShellMenu } from "./app-shell-parts.ts";
 import { JobsPanel } from "./jobs-panel.tsx";
 import { Panel } from "./panel.tsx";
-import { ShareTargetPrompt } from "./share-target-prompt.tsx";
 import { ShellDialogs } from "./shell-dialogs.tsx";
 import { SingleLayout } from "./single-layout.tsx";
 import { HAPTIC_MS, useListEvents } from "./use-list-events.ts";
@@ -239,6 +239,21 @@ export function AppShell({ store, platform, deviceSettings, reloadSuggested, onR
   const isWritable = (path: VfsPathDto) =>
     path.mount === undefined &&
     roots.some((root) => root.path.rootId === path.rootId && root.capabilities.writable);
+  // A share is handled as soon as the shell mounts, maybe before the roots have loaded: the picker
+  // asks the latest roots whether a folder is writable.
+  const isWritableRef = useRef(isWritable);
+  isWritableRef.current = isWritable;
+  // Files shared by another app (PWA share target, brief 11.9) go to a folder chosen in the picker;
+  // cancelling the picker discards them.
+  useShareTarget({
+    source: platform.sharedFiles,
+    upload: files.upload,
+    askFolder: (shared) =>
+      picker.pick({
+        title: t("share.pickerTitle", { count: shared.length }),
+        canChoose: (path) => isWritableRef.current(path),
+      }),
+  });
 
   const saveSettingsPatch = (patch: Parameters<typeof save.mutate>[0], done: string) =>
     save.mutate(patch, {
@@ -552,13 +567,6 @@ export function AppShell({ store, platform, deviceSettings, reloadSuggested, onR
           }}
         />
       )}
-      {/* Files shared by another app (PWA); the folder picker replaces the temporary prompt (M4). */}
-      <ShareTargetPrompt
-        source={platform.sharedFiles}
-        upload={files.upload}
-        folder={activeTab(workspace).location}
-        isWritable={commandContext.isWritable}
-      />
       <ShellDialogs
         t={t}
         registry={registry}

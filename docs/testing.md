@@ -66,7 +66,7 @@ loosen a limit to make such a test pass.
 | `JobsDrawer`                         | `e2e/pages/jobs-drawer.ts`     | The jobs drawer: its toggle (count, `aria-controls`), jobs by label, their state and actions                       |
 | `FileActionDialog`, `ConflictDialog` | `e2e/pages/file-dialogs.ts`    | Dialogs of copy, move (target, policy), new folder, rename and delete (waiting, cancel); a job's conflict question |
 | `UploadConflictDialog`               | `e2e/pages/file-dialogs.ts`    | The question about uploaded files whose names exist                                                                |
-| `Pwa`                                | `e2e/pages/pwa.ts`             | The manifest, the service worker, a newer build served, offline, files shared by another app and their prompt      |
+| `Pwa`                                | `e2e/pages/pwa.ts`             | The manifest, the service worker, a newer build served, offline, shared files (their folder picker's title)        |
 | `ClipboardBar`                       | `e2e/pages/clipboard-bar.ts`   | Clipboard drafts (by what they hold) with Paste and Clear; the "New clipboard" or "Add to existing" question       |
 | `FolderPicker`                       | `e2e/pages/folder-picker.ts`   | The folder picker: start groups (open tabs, roots, bookmarks, tab sets), folders, up, choose, cancel               |
 | `CommandMenus`, `TabSetDialog`       | `e2e/pages/menus.ts`           | Tab menu, path menu, "More actions", "Sort and view" sheets; the tab set name dialog                               |

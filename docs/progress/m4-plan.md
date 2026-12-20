@@ -35,4 +35,5 @@ Status: in progress.
   port), not user settings, as brief 11.3 says "stored per device".
 - Item 6 ships the share flow as `useShareTarget({ source, upload, askFolder })`; until the folder
   picker of item 4 exists, `askFolder` is a temporary prompt for the active tab's folder
-  (`ui/share-target-prompt.tsx`). Item 4 passes the picker as `askFolder` and removes the prompt.
+  (`ui/share-target-prompt.tsx`). Item 4 passes the picker as `askFolder` and removes the prompt
+  (done: the shell passes `useFolderPicker().pick`, the prompt is gone).

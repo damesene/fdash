@@ -8,6 +8,7 @@ import {
   writeLongNames,
 } from "./fixtures/work-root.ts";
 import { FdashApp } from "./pages/fdash-app.ts";
+import { Pwa } from "./pages/pwa.ts";
 
 /**
  * The app never scrolls or overflows as a whole (owner requirement for M4, docs/testing.md), on
@@ -82,4 +83,20 @@ test("every dialog fits the window", async ({ page }) => {
     await app.press("Escape");
     await expect(shown).toBeHidden();
   }
+});
+
+test("the folder picker asking where files shared by another app go", async ({ page }) => {
+  const app = new FdashApp(page);
+  const pwa = new Pwa(page);
+  await app.open();
+  await pwa.expectWorkerControlsPage();
+  await pwa.shareFiles([{ name: LONG_FILE_NAME, content: "shared" }]);
+  const title = pwa.sharePickerTitle(1);
+  await app.picker.expectOpen(title);
+  await atEveryWidth(app, () => app.expectNoPageOverflow());
+  await app.picker.open(title, "Roots", "work");
+  await app.picker.expectFolder(title, "work:/");
+  await atEveryWidth(app, () => app.expectNoPageOverflow());
+  await app.picker.cancel(title);
+  await app.picker.expectClosed(title);
 });

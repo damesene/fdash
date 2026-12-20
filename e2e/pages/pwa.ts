@@ -1,4 +1,4 @@
-import { type BrowserContext, expect, type Locator, type Page } from "@playwright/test";
+import { type BrowserContext, expect, type Page } from "@playwright/test";
 
 /** A web app manifest as far as the tests read it. */
 export interface WebAppManifest {
@@ -20,7 +20,8 @@ const NEW_BUILD_TITLE = "fdash (new build)";
 
 /**
  * The installable app (brief 11.9): its manifest, its service worker, the network as the worker
- * sees it, and files shared with fdash by another app (the manifest's `share_target`).
+ * sees it, and files shared with fdash by another app (the manifest's `share_target`), which the
+ * app asks a folder for in the folder picker.
  */
 export class Pwa {
   readonly #page: Page;
@@ -123,21 +124,11 @@ export class Pwa {
     await this.#page.goto(landing);
   }
 
-  /** The action of the notice saying shared files wait for a folder. */
-  get uploadSharedHere(): Locator {
-    return this.#page.getByRole("button", { name: "Upload here…" });
-  }
-
-  get shareDialog(): Locator {
-    return this.#page.getByRole("dialog", { name: "Upload shared files" });
-  }
-
-  /** The files the dialog lists as shared. */
-  get sharedFiles(): Locator {
-    return this.shareDialog.getByRole("list", { name: "Shared files" }).getByRole("listitem");
-  }
-
-  async confirmShareUpload(): Promise<void> {
-    await this.shareDialog.getByRole("button", { name: "Upload", exact: true }).click();
+  /**
+   * Title of the folder picker that asks where `count` shared files go; the picker itself is the
+   * `FolderPicker` page object.
+   */
+  sharePickerTitle(count: number): string {
+    return count === 1 ? "Upload 1 shared file to" : `Upload ${count} shared files to`;
   }
 }

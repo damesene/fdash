@@ -154,8 +154,9 @@ startup. Clipboard drafts are jobs with status `draft` in SQLite and expire afte
   redirects to `/?share=<id>`. The app reads them through the `SharedFilesSource` port
   (`web-core`, on `Platform.sharedFiles`; browser adapter `infrastructure/shared-files.ts`) and
   `useShareTarget` asks for a folder and uploads through the normal upload path
-  (`useFileActions().upload`). Until the folder picker exists, `ShareTargetPrompt` offers the
-  active tab's folder after a confirmation. Shares never taken are dropped after a day.
+  (`useFileActions().upload`). `AppShell` passes the folder picker as `askFolder`
+  (`useFolderPicker().pick`, only writable folders can be chosen) in both layouts; cancelling it
+  discards the share. Shares never taken are dropped after a day.
 - The server sends `Cache-Control: no-cache` for the page (also the SPA fallback), `sw.js`, the
   manifest and icons, and `public, max-age=31536000, immutable` for `/assets/*`.
 
