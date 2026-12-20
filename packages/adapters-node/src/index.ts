@@ -10,6 +10,13 @@ export { type EventListener, InProcessEventBus } from "./events/in-process-event
 export { AllowAllAccessPolicy } from "./identity/allow-all-access-policy.ts";
 export { SingleUserIdentityProvider } from "./identity/single-user-identity-provider.ts";
 export { ForkProcessLauncher, permissionArgs } from "./process/fork-process-launcher.ts";
+export {
+  ForkWorkerPool,
+  type ForkWorkerPoolOptions,
+  type PoolTimers,
+  WORKER_JOB_ARG,
+} from "./process/fork-worker-pool.ts";
+export { findWorkerOrphans, killProcessGroup } from "./process/orphan-cleanup.ts";
 export { connectToParent } from "./process/parent-transport.ts";
 export { JsonUserSettingsRepository } from "./storage/json-user-settings-repository.ts";
 export {

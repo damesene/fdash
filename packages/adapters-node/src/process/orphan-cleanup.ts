@@ -1,0 +1,92 @@
+import { readdir, readFile } from "node:fs/promises";
+import type { RootRegistry } from "@fdash/application";
+import { isPartialFileFor, type Job, type VfsPath } from "@fdash/domain";
+
+/** Entries looked at per job while searching for partial files; a bound for huge target trees. */
+const MAX_VISITED = 100_000;
+
+/**
+ * Removes `.fdash-partial-<jobId>-*` files an interrupted job may have left (brief 7.4): next to
+ * each target and anywhere below a copied or moved folder. Only names of this job are removed.
+ * Returns how many were removed.
+ */
+export async function removePartialFiles(roots: RootRegistry, job: Job): Promise<number> {
+  const places: { dir: VfsPath; deep: boolean }[] = [];
+  for (const operation of job.plan?.operations ?? []) {
+    const target =
+      operation.type === "copy" || operation.type === "move"
+        ? operation.to
+        : operation.type === "writeFile"
+          ? operation.path
+          : undefined;
+    if (target === undefined || target.mount !== undefined) continue;
+    const parent = target.parent();
+    if (parent !== undefined) places.push({ dir: parent, deep: false });
+    if (operation.type !== "writeFile") places.push({ dir: target, deep: true });
+  }
+  let removed = 0;
+  let visited = 0;
+  const visit = async (dir: VfsPath, deep: boolean): Promise<void> => {
+    const provider = roots.provider(dir.rootId);
+    if (!provider.ok) return;
+    const listing = await provider.value.list(dir);
+    if (!listing.ok) return;
+    for (const entry of listing.value.entries) {
+      visited += 1;
+      if (visited > MAX_VISITED) return;
+      if (entry.kind === "file" && isPartialFileFor(entry.path, job.id)) {
+        const result = await provider.value.remove(entry.path, { recursive: false });
+        if (result.ok) removed += 1;
+      } else if (deep && entry.kind === "directory") {
+        await visit(entry.path, true);
+      }
+    }
+  };
+  for (const place of places) await visit(place.dir, place.deep);
+  return removed;
+}
+
+/**
+ * Processes whose command line is a worker of one of `jobIds` (Linux, through `/proc/<pid>/cmdline`;
+ * elsewhere none). A worker is recognised by its entry path and its job marker together, never by
+ * PID alone, so an unrelated process that reused a PID is never killed.
+ */
+export async function findWorkerOrphans(
+  workerEntry: string,
+  jobArg: string,
+  jobIds: ReadonlySet<string>,
+  platform: NodeJS.Platform = process.platform,
+): Promise<number[]> {
+  if (platform !== "linux") return [];
+  let names: string[];
+  try {
+    names = await readdir("/proc");
+  } catch {
+    return [];
+  }
+  const found: number[] = [];
+  for (const name of names) {
+    if (!/^[0-9]+$/.test(name) || Number(name) === process.pid) continue;
+    let cmdline: string;
+    try {
+      cmdline = await readFile(`/proc/${name}/cmdline`, "utf8");
+    } catch {
+      continue;
+    }
+    const args = cmdline.split("\0");
+    const marker = args.find((arg) => arg.startsWith(jobArg));
+    if (args.includes(workerEntry) && marker !== undefined && jobIds.has(marker.slice(jobArg.length))) {
+      found.push(Number(name));
+    }
+  }
+  return found;
+}
+
+/** Kills a worker's whole process group (it was started as a group leader). */
+export function killProcessGroup(pid: number): void {
+  try {
+    process.kill(-pid, "SIGKILL");
+  } catch {
+    // Already gone.
+  }
+}

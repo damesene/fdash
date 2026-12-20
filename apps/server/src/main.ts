@@ -1,18 +1,22 @@
 import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   AllowAllAccessPolicy,
+  ForkProcessLauncher,
+  ForkWorkerPool,
+  findWorkerOrphans,
   InProcessEventBus,
   JsonUserSettingsRepository,
+  killProcessGroup,
   LocalRootRegistry,
   loadConfig,
   PinoLogger,
   SingleUserIdentityProvider,
   SystemClock,
   UuidV7IdGenerator,
+  WORKER_JOB_ARG,
 } from "@fdash/adapters-node";
 import { MemoryPlanStore, SqliteDatabase, SqliteJobRepository } from "@fdash/adapters-node/server";
-import type { WorkerPool } from "@fdash/application";
-import { domainError, err } from "@fdash/domain";
 import { createCore } from "./core/bootstrap.ts";
 import { createHttpServer } from "./transport/http/create-http-server.ts";
 
@@ -43,13 +47,32 @@ if (!stored.ok) {
 const clock = new SystemClock();
 // Brief 10.3: the job database lives next to the configuration, on a local disk.
 const database = SqliteDatabase.open(join(dirname(configFile), "fdash.db"));
-// Replaced by the forked worker pool in M3 item 6; until then jobs fail to start with this error.
-const pool: WorkerPool = {
-  start: () => err(domainError("IO_ERROR", "Job workers are not available in this build yet")),
-  cleanupOrphans: async () => undefined,
-};
+const roots = await LocalRootRegistry.open(config.roots);
+// The built worker entry next to this app (`apps/worker/dist/main.js`, brief 7.1).
+const workerEntry = resolve(
+  env.FDASH_WORKER_ENTRY ?? fileURLToPath(new URL("../../worker/dist/main.js", import.meta.url)),
+);
+const pool = new ForkWorkerPool({
+  launcher: new ForkProcessLauncher(),
+  workerEntry,
+  describeRoot: (rootId) => roots.describeForWorker(rootId),
+  roots,
+  logger,
+  timers: {
+    setTimeout: (callback, ms) => setTimeout(callback, ms),
+    clearTimeout: (handle) => clearTimeout(handle as NodeJS.Timeout),
+    now: () => Date.now(),
+  },
+  heartbeatIntervalMs: 2_000,
+  heartbeatTimeoutMs: config.jobs.heartbeatTimeoutSeconds * 1000,
+  cancelGraceMs: config.jobs.cancelGraceSeconds * 1000,
+  killGraceMs: 3_000,
+  verifyCrossDeviceMoveWithChecksum: config.jobs.verifyCrossDeviceMoveWithChecksum,
+  findOrphans: (jobIds) => findWorkerOrphans(workerEntry, WORKER_JOB_ARG, jobIds),
+  killPid: killProcessGroup,
+});
 const core = createCore({
-  roots: await LocalRootRegistry.open(config.roots),
+  roots,
   identity: new SingleUserIdentityProvider(),
   access: new AllowAllAccessPolicy(),
   logger,

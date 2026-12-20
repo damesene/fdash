@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { chmod, lstat, mkdir, readdir, realpath, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { RootRegistry, VfsProvider } from "@fdash/application";
-import type { RootConfig } from "@fdash/contracts";
+import type { RootConfig, WorkerRoot } from "@fdash/contracts";
 import {
   type DomainError,
   domainError,
@@ -101,6 +101,14 @@ export class LocalRootRegistry implements RootRegistry {
     });
     this.#providers.set(id, provider);
     return ok(provider);
+  }
+
+  /** How a job worker reaches a root: its OS path and the probed capabilities (server side only). */
+  describeForWorker(rootId: string): WorkerRoot | undefined {
+    const root = this.#roots.find((candidate) => candidate.path.rootId === rootId);
+    const osPath = this.#osPaths.get(rootId as RootId);
+    if (root === undefined || osPath === undefined) return undefined;
+    return { id: root.path.rootId, capabilities: root.capabilities, provider: { type: "local", osPath } };
   }
 
   /** True when both configured roots live on one device, so a move between them is a rename. */
