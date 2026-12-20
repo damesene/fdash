@@ -8,7 +8,7 @@ import { isFolder } from "../listing/listing-view.ts";
 import { activeTab, type PanelIndex } from "../workspace/workspace-state.ts";
 import { type BrowseCommand, cursorRow } from "./browse-context.ts";
 import { CURSOR_COMMANDS, SELECTION_COMMANDS } from "./cursor-commands.ts";
-import { go, navigateIn, parentOf } from "./navigation.ts";
+import { go, goParent, navigateIn } from "./navigation.ts";
 import { TAB_STRIP_COMMANDS } from "./tab-strip-commands.ts";
 
 const otherPanel = (panel: PanelIndex): PanelIndex => (panel === 0 ? 1 : 0);
@@ -38,7 +38,8 @@ export const BROWSE_COMMANDS: readonly BrowseCommand[] = [
       const row = cursorRow(context);
       if (row === undefined) return;
       // Links are opened as folders; a link to a file shows the error and the download action.
-      if (isFolder(row) || row.kind === "symlink") go(context, row.path);
+      if (row.kind === "parent") goParent(context);
+      else if (isFolder(row) || row.kind === "symlink") go(context, row.path);
       else if (row.kind === "file") context.openFile(row.path);
     },
   },
@@ -93,10 +94,7 @@ export const BROWSE_COMMANDS: readonly BrowseCommand[] = [
     titleKey: "commands.navigate.parent",
     icon: "parent",
     isEnabled: ({ workspace }) => activeTab(workspace).location !== null,
-    run: (context) => {
-      const parent = parentOf(activeTab(context.workspace).location);
-      if (parent !== undefined) go(context, parent.location, parent.cursor);
-    },
+    run: goParent,
   },
   {
     id: "navigate.back",

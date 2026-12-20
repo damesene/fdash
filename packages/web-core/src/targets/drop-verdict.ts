@@ -1,0 +1,114 @@
+/**
+ * Where a drop goes and whether it may (owner decision 2026-12-20, brief 11.5, Total Commander
+ * style): items dragged inside the app, or files dragged in from the computer. The app's drag
+ * layer reports what is under the pointer as a {@link DropTarget}; everything else is decided
+ * here: the folder, copy or move (Shift held), the element to highlight, and refusals.
+ */
+import type { VfsPathDto } from "@fdash/contracts";
+import { parentOf } from "../commands/navigation.ts";
+import { isFolder, type Row } from "../listing/listing-view.ts";
+import { isWithin } from "../workspace/trail.ts";
+import {
+  activeTab,
+  findTab,
+  type PanelIndex,
+  sameLocation,
+  type WorkspaceState,
+} from "../workspace/workspace-state.ts";
+import type { DropTarget } from "./drag-drop.ts";
+
+/** What the drop layer knows besides the workspace. */
+export interface DropContext {
+  readonly workspace: WorkspaceState;
+  /** Rows of a panel's active tab in view order; `undefined` while loading. */
+  readonly rowsOf: (panel: PanelIndex) => readonly Row[] | undefined;
+  /** Whether files can be written into a folder (`isWritableLocation`). */
+  readonly isWritable: (path: VfsPathDto) => boolean;
+}
+
+/** What a drag inside the app carries: the folder it comes from and the items' paths. */
+export interface DraggedItems {
+  readonly from: VfsPathDto;
+  readonly paths: readonly VfsPathDto[];
+}
+
+type DropMode = "copy" | "move";
+
+/** Why nothing happens on a drop there. */
+type DropRefusal =
+  /** No folder: the roots overview, the parent row of a root, a tab closed meanwhile. */
+  | "noFolder"
+  /** The folder the items are in already. */
+  | "sameFolder"
+  /** A dragged folder itself or a folder inside it. */
+  | "intoItself"
+  /** A folder that cannot be written (a read-only root, a mounted archive). */
+  | "readOnly"
+  /** A move out of a folder that cannot be written. */
+  | "cannotMove";
+
+export type DropVerdict =
+  | {
+      readonly allowed: true;
+      readonly targetDir: VfsPathDto;
+      readonly mode: DropMode;
+      /** What to highlight: the folder row, or the panel or tab when the drop is on its folder. */
+      readonly highlight: DropTarget;
+    }
+  | { readonly allowed: false; readonly reason: DropRefusal };
+
+/** Shift held while dragging moves instead of copying (Total Commander). */
+function dropMode(shift: boolean): DropMode {
+  return shift ? "move" : "copy";
+}
+
+/**
+ * The folder a target stands for and what to highlight: a folder row or the parent row (that
+ * folder), any other row or the list around the rows (the panel's folder), a tab (its folder).
+ */
+function resolve(
+  context: DropContext,
+  target: DropTarget,
+): { readonly dir: VfsPathDto | null; readonly highlight: DropTarget } {
+  switch (target.kind) {
+    case "tab":
+      return { dir: findTab(context.workspace, target.tabId)?.location ?? null, highlight: target };
+    case "panel":
+      return { dir: activeTab(context.workspace, target.panel).location, highlight: target };
+    case "row": {
+      const row = context.rowsOf(target.panel)?.[target.index];
+      const panel: DropTarget = { kind: "panel", panel: target.panel };
+      if (row === undefined) return resolve(context, panel);
+      if (row.kind === "parent") {
+        const location = activeTab(context.workspace, target.panel).location;
+        return { dir: parentOf(location)?.location ?? null, highlight: target };
+      }
+      return isFolder(row) ? { dir: row.path, highlight: target } : resolve(context, panel);
+    }
+  }
+}
+
+/** Whether items dragged inside the app may be dropped on `target`, and where they go. */
+export function dropVerdict(
+  context: DropContext,
+  target: DropTarget,
+  dragged: DraggedItems,
+  shift: boolean,
+): DropVerdict {
+  const { dir, highlight } = resolve(context, target);
+  if (dir === null) return { allowed: false, reason: "noFolder" };
+  if (sameLocation(dir, dragged.from)) return { allowed: false, reason: "sameFolder" };
+  if (dragged.paths.some((path) => isWithin(path, dir))) return { allowed: false, reason: "intoItself" };
+  if (!context.isWritable(dir)) return { allowed: false, reason: "readOnly" };
+  const mode = dropMode(shift);
+  if (mode === "move" && !context.isWritable(dragged.from)) return { allowed: false, reason: "cannotMove" };
+  return { allowed: true, targetDir: dir, mode, highlight };
+}
+
+/** Whether files dragged in from the computer may be dropped on `target` (an upload), and where. */
+export function uploadDropVerdict(context: DropContext, target: DropTarget): DropVerdict {
+  const { dir, highlight } = resolve(context, target);
+  if (dir === null) return { allowed: false, reason: "noFolder" };
+  if (!context.isWritable(dir)) return { allowed: false, reason: "readOnly" };
+  return { allowed: true, targetDir: dir, mode: "copy", highlight };
+}

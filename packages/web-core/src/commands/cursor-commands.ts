@@ -1,5 +1,6 @@
 /** Cursor and selection commands of the active panel (keys, the function-key bar and menus). */
 import { cursorRow as cursorRowOf, moveCursor, nameKey, rangeNames } from "../listing/listing-view.ts";
+import { selectionInfo } from "../listing/selection-info.ts";
 import { activeTab } from "../workspace/workspace-state.ts";
 import { type BrowseCommand, type BrowseContext, cursorRow, moveTo, rows } from "./browse-context.ts";
 import type { CommandIcon } from "./command-icons.ts";
@@ -97,9 +98,10 @@ export const SELECTION_COMMANDS: readonly BrowseCommand[] = [
     id: "selection.info",
     titleKey: "commands.selection.info",
     icon: "info",
-    // The selection, or the item under the cursor; roots have no properties to show.
+    // The selection, or the item under the cursor; roots and the parent row have no properties.
     isEnabled: (context) =>
-      activeTab(context.workspace).location !== null && cursorRow(context) !== undefined,
+      activeTab(context.workspace).location !== null &&
+      selectionInfo(activeTab(context.workspace), rows(context), context.menuScope).kind !== "none",
     run: ({ showInfo, menuScope }) => showInfo(menuScope ?? "selection"),
   },
   {

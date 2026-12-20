@@ -2,6 +2,7 @@ import { StrictMode, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./app/app.tsx";
 import { createI18n } from "./i18n/i18n.ts";
+import { browserDragEnvironment } from "./infrastructure/browser-drag-environment.ts";
 import { browserPlatform } from "./infrastructure/browser-platform.ts";
 import { reloadOnMissingChunks } from "./infrastructure/chunk-reload.ts";
 import { HttpCoreClient } from "./infrastructure/http-core-client.ts";
@@ -54,6 +55,7 @@ function Root() {
     <App
       client={client}
       platform={browserPlatform}
+      dragEnvironment={browserDragEnvironment}
       deviceSettings={deviceSettings}
       workspaceLayout={workspaceLayout}
       i18n={i18n}

@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { FileRows } from "./file-rows.ts";
 import { BookmarkHotlist } from "./hotlist.ts";
+import { MouseDrag } from "./mouse-drag.ts";
 
 /** One file panel ("Left panel" or "Right panel"): tabs, path, file list and status line. */
 export class FilePanel extends FileRows {
@@ -48,6 +49,30 @@ export class FilePanel extends FileRows {
     await mouse.move(from.x + from.width / 3 + 10, from.y + from.height / 2 + 10, { steps: 4 });
     await mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 12 });
     await mouse.up();
+  }
+
+  /** Starts dragging the row `name` with the mouse; the drag goes on until `drop()`. */
+  async startDrag(name: string): Promise<MouseDrag> {
+    return MouseDrag.start(this.#page, this.row(name));
+  }
+
+  /**
+   * Drops files from the computer onto `target` (a row, the list, a tab): the browser's drag
+   * events with a `DataTransfer` holding the files, at the middle of the target.
+   */
+  async dropFiles(
+    target: Locator,
+    files: readonly { name: string; content: string }[],
+    whileOver: () => Promise<void> = async () => undefined,
+  ): Promise<void> {
+    const box = await target.boundingBox();
+    if (box === null) throw new Error("Nothing to drop on");
+    const point = { clientX: box.x + box.width / 2, clientY: box.y + box.height / 2 };
+    const dataTransfer = await this.#page.evaluateHandle(makeDataTransfer, files);
+    await target.dispatchEvent("dragenter", { dataTransfer, ...point });
+    await target.dispatchEvent("dragover", { dataTransfer, ...point });
+    await whileOver();
+    await target.dispatchEvent("drop", { dataTransfer, ...point });
   }
 
   /** Presses the mouse on the list's empty space under its rows and drags onto `target`. */
@@ -193,4 +218,18 @@ export class FilePanel extends FileRows {
   async sortBy(column: "Name" | "Ext" | "Size" | "Modified"): Promise<void> {
     await this.region.getByRole("button", { name: new RegExp(`^${column}`) }).click();
   }
+}
+
+/** The page's `DataTransfer` and `File` (the e2e code is compiled without the DOM types). */
+type FileWindow = {
+  DataTransfer: new () => { items: { add(file: unknown): void } };
+  File: new (parts: string[], name: string) => unknown;
+};
+
+/** Runs in the page: a `DataTransfer` holding the files, as a drag from the computer carries. */
+function makeDataTransfer(files: readonly { name: string; content: string }[]): unknown {
+  const page = globalThis as unknown as FileWindow;
+  const transfer = new page.DataTransfer();
+  for (const file of files) transfer.items.add(new page.File([file.content], file.name));
+  return transfer;
 }

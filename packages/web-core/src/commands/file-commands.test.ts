@@ -1,6 +1,6 @@
 import type { EntryDto, VfsPathDto } from "@fdash/contracts";
 import { describe, expect, it } from "vitest";
-import { entryRows, nameCollator, rootRows, viewEntries } from "../listing/listing-view.ts";
+import { entryRows, nameCollator, rootRows, viewEntries, withParentRow } from "../listing/listing-view.ts";
 import { workspaceReducer } from "../workspace/workspace.ts";
 import {
   createWorkspace,
@@ -46,11 +46,12 @@ function setup(left: TabLocation, right: TabLocation) {
     rowsOf: (panel) => {
       const location = workspace.panels[panel].tabs[0]?.location ?? null;
       if (location === null) return rootRows([]);
-      return viewEntries(entryRows(["a.txt", "b.txt", "c.txt"].map(entry)), {
+      const view = viewEntries(entryRows(["a.txt", "b.txt", "c.txt"].map(entry)), {
         sort: { key: "name", dir: "asc" },
         showHidden: false,
         collator: nameCollator("en"),
       });
+      return withParentRow(view, location);
     },
     pageSize: 10,
     openFile: () => undefined,
@@ -66,6 +67,18 @@ function setup(left: TabLocation, right: TabLocation) {
 const item = (name: string) => ({ path: { ...docs, segments: ["docs", name] }, displayName: name });
 
 describe("file commands", () => {
+  it("have no target with the cursor on the parent row and nothing marked", async () => {
+    const { registry, context, dispatch, requested } = setup(docs, out);
+    dispatch({ type: "setCursor", name: ".." });
+    for (const id of ["entry.copy", "entry.move", "entry.rename", "entry.delete"]) {
+      expect(registry.isEnabled(id, context())).toBe(false);
+    }
+    // Marked entries are the target wherever the cursor is.
+    dispatch({ type: "select", names: ["b.txt"], mode: "replace" });
+    await registry.execute("entry.delete", context());
+    expect(requested).toEqual([{ kind: "delete", items: [item("b.txt")] }]);
+  });
+
   it("copies the selection, in view order, into the other panel's folder", async () => {
     const { registry, context, dispatch, requested } = setup(docs, out);
     dispatch({ type: "select", names: ["c.txt", "a.txt"], mode: "replace" });

@@ -46,6 +46,7 @@ function events(): FileActionEvents & { readonly log: string[] } {
       void log.push(`uploaded ${outcome.uploaded}/${total}, ${outcome.errors.length} failed`),
     onSubmitted: (action) => void log.push(`submitted ${action.kind}`),
     onAbandoned: (action) => void log.push(`abandoned ${action.kind}`),
+    onFailed: (error) => void log.push(`failed ${error.message}`),
   };
 }
 
@@ -199,6 +200,47 @@ describe("useFileActions", () => {
     expect(await running).toBe(true);
     expect(upload).toHaveBeenCalledExactlyOnceWith("/work/dst", files[0], "fail");
     expect(log.log).toEqual(["uploading 1", "uploaded 1/1, 0 failed"]);
+  });
+
+  it("uploads groups into their folders and asks once about existing names in any of them", async () => {
+    const upload = vi.fn(async (_dir: string, file: UploadFile, conflict: string) =>
+      file.name === "c.txt" && conflict === "fail"
+        ? {
+            ok: false as const,
+            error: { kind: "api" as const, code: "ALREADY_EXISTS" as const, message: "exists" },
+          }
+        : { ok: true as const, value: {} },
+    );
+    const log = events();
+    const { result } = renderHookWithApp(() => useFileActions(platform([]), log), {
+      upload,
+    } as unknown as Partial<CoreClient>);
+    const sub = { ...src, segments: [...src.segments, "sub"] };
+    await act(async () => {
+      await result.current.uploadGroups([
+        { dir: src, files: [{ name: "c.txt", size: 1 }] },
+        {
+          dir: sub,
+          files: [
+            { name: "c.txt", size: 1 },
+            { name: "e.txt", size: 1 },
+          ],
+        },
+      ]);
+    });
+    await waitFor(() =>
+      expect(result.current.dialog).toMatchObject({
+        kind: "uploadConflict",
+        files: [{ name: "c.txt" }, { name: "c.txt" }],
+      }),
+    );
+    act(() => result.current.resolveUploads("overwrite"));
+    await waitFor(() => expect(upload).toHaveBeenCalledTimes(5));
+    expect(upload.mock.calls.slice(3).map((call) => `${call[0]} ${call[1].name} ${call[2]}`)).toEqual([
+      "/work/src c.txt overwrite",
+      "/work/src/sub c.txt overwrite",
+    ]);
+    expect(log.log.slice(0, 2)).toEqual(["uploading 3", "uploaded 1/3, 0 failed"]);
   });
 
   it("asks about existing names and uploads them as chosen", async () => {

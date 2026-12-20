@@ -75,7 +75,9 @@ test("switches panels with Tab and swaps them with Ctrl+U", async ({ page }) => 
 test("selects with Insert, Space, Shift+arrows and Ctrl+A, clears with Escape", async ({ page }) => {
   const app = new FdashApp(page);
   await openMedia(app);
-  await app.press("End", "Insert", "Home", "Space");
+  await app.press("End", "Insert");
+  await app.cursorToFirstEntry();
+  await app.press("Space");
   await expect(app.left.selectedRows).toHaveCount(2);
   await app.left.expectCursor("Movies");
   await expect(app.left.status).toContainText("2 of 9 selected");

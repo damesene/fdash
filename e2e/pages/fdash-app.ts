@@ -76,7 +76,7 @@ export class FdashApp {
     this.tabSetDialog = new TabSetDialog(page);
     this.single = new SingleLayout(page);
     this.fit = new PageFit(page);
-    this.any = new AnyLayout(this.single, this.left, this.right);
+    this.any = new AnyLayout(this.single, this.left, this.right, this.fileDialog);
     this.traffic = new CoreTraffic(page);
     this.history = new BrowserHistory(page);
     this.mouse = new ListMouse(page);
@@ -273,6 +273,14 @@ export class FdashApp {
   /** Presses keys in order, e.g. `press("ArrowDown", "Enter")`. */
   async press(...keys: string[]): Promise<void> {
     for (const key of keys) await this.#page.keyboard.press(key);
+  }
+
+  /**
+   * Puts the active list's cursor on its first entry with the keyboard: Home goes to the parent
+   * row, which is first in every folder, so one row down from there.
+   */
+  async cursorToFirstEntry(): Promise<void> {
+    await this.press("Home", "ArrowDown");
   }
 
   async type(text: string): Promise<void> {

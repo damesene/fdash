@@ -34,17 +34,18 @@ export type FileDialog =
       readonly busy: boolean;
       readonly error: ActionError | null;
     }
-  | {
-      readonly kind: "uploadConflict";
-      readonly dir: VfsPathDto;
-      readonly files: readonly UploadFile[];
-    }
+  | { readonly kind: "uploadConflict"; readonly files: readonly UploadFile[] }
   | null;
+
+/** Files to upload into one folder (a dropped folder tree is one group per folder). */
+export interface UploadGroup {
+  readonly dir: VfsPathDto;
+  readonly files: readonly UploadFile[];
+}
 
 /** Upload files whose names exist, waiting for the user to choose what to do with them. */
 interface UploadQuestion {
-  readonly dir: VfsPathDto;
-  readonly files: readonly UploadFile[];
+  readonly groups: readonly UploadGroup[];
 }
 
 /** What the dialog of an action sends when confirmed; the typed target is resolved here. */
@@ -64,6 +65,8 @@ export interface FileActionEvents {
   readonly onSubmitted: (action: DialogAction) => void;
   /** The user closed a dialog while its request ran: the action may still have started. */
   readonly onAbandoned: (action: DialogAction) => void;
+  /** An action started without a dialog (a drop) could not start. */
+  readonly onFailed: (error: CoreClientError) => void;
 }
 
 /**
@@ -100,21 +103,38 @@ export function useFileActions(platform: Platform, events: FileActionEvents, oth
   }, []);
   // The upload question shows only while nothing else is open.
   const dialog: FileDialog =
-    actionDialog ?? (question === null || otherDialogOpen ? null : { kind: "uploadConflict", ...question });
+    actionDialog ??
+    (question === null || otherDialogOpen
+      ? null
+      : { kind: "uploadConflict", files: question.groups.flatMap((group) => group.files) });
   const questionShown = useRef(false);
   questionShown.current = actionDialog === null && question !== null && !otherDialogOpen;
 
-  const runUpload = useCallback(
-    async (dir: VfsPathDto, files: readonly UploadFile[], conflict: "fail" | "overwrite" | "rename") => {
+  const runUploads = useCallback(
+    async (groups: readonly UploadGroup[], conflict: "fail" | "overwrite" | "rename") => {
+      const total = groups.reduce((sum, group) => sum + group.files.length, 0);
       uploadRunning.current = true;
-      setUploading(files.length);
-      events.onUploading(files.length);
+      setUploading(total);
+      events.onUploading(total);
       try {
-        const outcome = await uploadFiles(client, dir, files, conflict);
-        void queryClient.invalidateQueries({ queryKey: listingQueryKey(formatPathText(dir)) });
+        const conflicts: UploadGroup[] = [];
+        let uploaded = 0;
+        const errors: UploadOutcome["errors"][number][] = [];
+        for (const { dir, files } of groups) {
+          const outcome = await uploadFiles(client, dir, files, conflict);
+          void queryClient.invalidateQueries({ queryKey: listingQueryKey(formatPathText(dir)) });
+          if (outcome.conflicts.length > 0) conflicts.push({ dir, files: outcome.conflicts });
+          uploaded += outcome.uploaded;
+          errors.push(...outcome.errors);
+        }
         // Only this upload's own question; any open dialog stays as it is (R-W2).
-        if (outcome.conflicts.length > 0) setQuestion({ dir, files: outcome.conflicts });
-        if (outcome.uploaded > 0 || outcome.errors.length > 0) events.onUploaded(outcome, files.length);
+        if (conflicts.length > 0) setQuestion({ groups: conflicts });
+        if (uploaded > 0 || errors.length > 0) {
+          events.onUploaded(
+            { uploaded, errors, conflicts: conflicts.flatMap((group) => group.files) },
+            total,
+          );
+        }
       } finally {
         uploadRunning.current = false;
         setUploading(null);
@@ -132,20 +152,27 @@ export function useFileActions(platform: Platform, events: FileActionEvents, oth
       if (uploadRunning.current || questionRef.current !== null) return;
       void platform.pickFiles().then(async (files) => {
         if (files.length === 0 || uploadRunning.current || questionRef.current !== null) return;
-        await runUpload(action.dir, files, "fail");
+        await runUploads([{ dir: action.dir, files }], "fail");
       });
     },
-    [platform, runUpload, setDialog],
+    [platform, runUploads, setDialog],
   );
 
-  /** Uploads files that did not come from the file chooser (shared by another app, M4); `false` while busy. */
-  const upload = useCallback(
-    async (dir: VfsPathDto, files: readonly UploadFile[]): Promise<boolean> => {
+  /**
+   * Uploads files that did not come from the file chooser (shared by another app, dropped from the
+   * computer), one group per folder; `false` while another upload runs or waits.
+   */
+  const uploadGroups = useCallback(
+    async (groups: readonly UploadGroup[]): Promise<boolean> => {
       if (uploadRunning.current || questionRef.current !== null) return false;
-      if (files.length > 0) await runUpload(dir, files, "fail");
+      if (groups.some((group) => group.files.length > 0)) await runUploads(groups, "fail");
       return true;
     },
-    [runUpload],
+    [runUploads],
+  );
+  const upload = useCallback(
+    (dir: VfsPathDto, files: readonly UploadFile[]) => uploadGroups([{ dir, files }]),
+    [uploadGroups],
   );
 
   const confirm = useCallback(
@@ -214,9 +241,9 @@ export function useFileActions(platform: Platform, events: FileActionEvents, oth
       const open = questionRef.current;
       if (open === null || !questionShown.current) return;
       setQuestion(null);
-      if (choice !== "skip") void runUpload(open.dir, open.files, choice);
+      if (choice !== "skip") void runUploads(open.groups, choice);
     },
-    [runUpload, setQuestion],
+    [runUploads, setQuestion],
   );
 
   /** Closes the open dialog; a request it still runs is aborted and its result ignored (R-W1). */
@@ -241,6 +268,9 @@ export function useFileActions(platform: Platform, events: FileActionEvents, oth
     uploadAsked: question !== null,
     request,
     upload,
+    uploadGroups,
+    /** Whether an upload runs or its question waits (another one is refused meanwhile). */
+    uploadBusy: () => uploadRunning.current || questionRef.current !== null,
     confirm,
     resolveUploads,
     close,

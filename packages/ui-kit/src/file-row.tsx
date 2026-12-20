@@ -11,7 +11,7 @@ export interface FileListRow {
   readonly ext: string;
   readonly size: string;
   readonly modified: string;
-  readonly kind: "root" | "directory" | "file" | "symlink" | "other";
+  readonly kind: "root" | "parent" | "directory" | "file" | "symlink" | "other";
   /** The type icon of a two-line row. */
   readonly icon: FileIconType;
   /** Direct children of a folder, formatted; shown as "(N)" on a two-line row. Absent: unknown. */
@@ -20,6 +20,10 @@ export interface FileListRow {
   readonly hidden: boolean;
   /** Read out after the name, e.g. "read-only" for a root. */
   readonly description?: string;
+  /** The accessible name when it is not the visible name (the parent row: `..` is "Parent folder"). */
+  readonly label?: string;
+  /** A two-line row's second line when it shows no date or size (the parent row's "Parent folder"). */
+  readonly note?: string;
 }
 
 export type ClickPointer = "touch" | "mouse" | "pen";
@@ -50,6 +54,8 @@ export interface FileRowProps {
   readonly twoLine: boolean;
   /** Whether the cursor is on this row, in the active panel's list or in another one. */
   readonly cursor: RowCursor;
+  /** A drop would go into this row's folder (it is under dragged items). */
+  readonly dropTarget?: boolean;
   readonly onClick: (index: number, click: RowClick) => void;
   readonly onOpen: (index: number) => void;
   readonly onPress: (index: number) => void;
@@ -72,6 +78,7 @@ export function FileRow({
   count,
   twoLine,
   cursor,
+  dropTarget = false,
   onClick,
   onOpen,
   onPress,
@@ -94,7 +101,7 @@ export function FileRow({
       aria-selected={row.selected}
       aria-setsize={count}
       aria-posinset={index + 1}
-      aria-label={row.name}
+      aria-label={row.label ?? row.name}
       aria-description={row.description}
       data-cursor={cursor === "none" ? undefined : cursor}
       className={cn(
@@ -102,7 +109,10 @@ export function FileRow({
         twoLine ? "flex items-center pr-3" : cn(DETAILS_COLUMNS, "px-2"),
         row.hidden && "opacity-60",
         twoLine ? row.selected && "bg-selected-bg" : row.selected && "text-selected-fg",
-        cursorState(cursor),
+        // The drop frame replaces the cursor's look while it lasts (the cursor's `fine:` utilities would win).
+        dropTarget
+          ? "bg-drop-bg outline-2 -outline-offset-2 outline-solid outline-drop-outline"
+          : cursorState(cursor),
       )}
       style={{ "--row-top": `${top}px` }}
       onClick={click(false)}
@@ -110,6 +120,8 @@ export function FileRow({
       onPointerDown={() => onPress(index)}
     >
       {twoLine ? <TwoLineContent row={row} onIconClick={click(true)} /> : <DetailsContent row={row} />}
+      {/* Marks the row a drop would go into, for tests: the frame itself is only a style. */}
+      {dropTarget ? <span data-testid="drop-target-row" className="hidden" /> : null}
     </div>
   );
 }
@@ -153,7 +165,7 @@ function TwoLineContent({
   readonly row: FileListRow;
   readonly onIconClick: (event: MouseEvent) => void;
 }) {
-  const meta = [row.modified, row.size].filter((part) => part !== "").join(" | ");
+  const meta = [row.modified, row.size].filter((part) => part !== "").join(" | ") || (row.note ?? "");
   return (
     <>
       <IconTarget onClick={onIconClick}>
@@ -191,6 +203,16 @@ function IconTarget({
       {children}
     </span>
   );
+}
+
+/**
+ * The index of the file list row holding `element` (a hit test during a drag), or `null` outside
+ * every row. Rows know their place in the whole list (`aria-posinset`), virtualised or not.
+ */
+export function fileListRowAt(element: Element | null): number | null {
+  const option = element?.closest('[role="option"]');
+  const position = Number(option?.getAttribute("aria-posinset"));
+  return Number.isInteger(position) && position > 0 ? position - 1 : null;
 }
 
 /** A click's pointer: browsers send clicks as `PointerEvent`s with `pointerType`; others are a mouse. */

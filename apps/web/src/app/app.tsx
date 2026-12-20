@@ -6,6 +6,7 @@ import { useState } from "react";
 import { I18nextProvider } from "react-i18next";
 import { shouldRetry } from "../features/core-call.ts";
 import { CoreClientProvider } from "../features/core-client-context.tsx";
+import type { DragEnvironment } from "../features/drag/drag-environment.ts";
 import { createNavigation } from "../features/shell/use-navigation.ts";
 import { useWorkspacePersistence } from "../features/workspace/use-workspace-persistence.ts";
 import { WorkspaceStore } from "../features/workspace/workspace-store.ts";
@@ -18,6 +19,8 @@ export interface AppProps {
   readonly deviceSettings: DeviceSettingsStore;
   /** Where this device keeps the workspace across reloads (brief 10.5). */
   readonly workspaceLayout: WorkspaceLayoutStore;
+  /** Dragging in the browser (hit tests, keys, files from the computer). */
+  readonly dragEnvironment?: DragEnvironment;
   readonly i18n: i18n;
   readonly reloadSuggested: boolean;
   readonly onReload: () => void;
@@ -43,6 +46,7 @@ export function App(props: AppProps) {
               navigation={navigation}
               platform={platform}
               deviceSettings={deviceSettings}
+              {...(props.dragEnvironment === undefined ? {} : { dragEnvironment: props.dragEnvironment })}
               reloadSuggested={reloadSuggested}
               onReload={onReload}
             />

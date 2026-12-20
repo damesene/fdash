@@ -67,7 +67,8 @@ test("every dialog fits the window", async ({ page }) => {
   for (const dialog of dialogs) {
     // The last width was the widest: the dual layout.
     await (await app.activeList()).focus();
-    await app.press("Home");
+    // Rename and Delete need an entry under the cursor (the parent row has no actions).
+    await app.cursorToFirstEntry();
     await dialog.open();
     const shown = app.dialog(dialog.name);
     await expect(shown).toBeVisible();
@@ -131,11 +132,8 @@ test("menus and the tab set, copy or move and conflict dialogs fit the window", 
   await app.press("Escape");
   await expect(app.tabSetDialog.dialog).toBeHidden();
 
-  // c.txt exists in dst: copying it there asks about the conflict.
-  await app.any.dragRowToTab("c.txt", "dst");
-  await app.fileDialog.expectOpen("Copy or move");
-  await sweep();
-  await app.fileDialog.confirm("Copy or move", "Copy here");
+  // c.txt exists in dst: copying it there asks about the conflict (a finger's drop asks "Copy or move" first).
+  await app.any.copyByDragToTab("c.txt", "dst", sweep);
   await expect(app.conflict.dialog).toBeVisible();
   await sweep();
   await app.conflict.answer("Skip");

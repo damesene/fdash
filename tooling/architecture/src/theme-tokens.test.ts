@@ -94,6 +94,7 @@ const TEXT_SURFACES = [
   "--fd-statusbar-bg",
   "--fd-selected-bg",
   "--fd-cursor-bg",
+  "--fd-drop-bg",
 ];
 
 /** Text (4.5:1) and outline (3:1) colours with the surfaces they are drawn on. */
@@ -108,7 +109,9 @@ const PAIRS: ReadonlyArray<readonly [string, readonly string[], number]> = [
   ["--fd-danger-fg", ["--fd-danger"], 4.5],
   ["--fd-cursor-outline", ["--fd-list-bg", "--fd-selected-bg", "--fd-cursor-bg"], 3],
   ["--fd-cursor-inactive-outline", ["--fd-list-bg"], 3],
-  ["--fd-drop-outline", ["--fd-list-bg", "--fd-tabs-bg"], 3],
+  ["--fd-drop-outline", ["--fd-list-bg", "--fd-tabs-bg", "--fd-drop-bg"], 3],
+  ["--fd-drag-copy", ["--fd-surface"], 4.5],
+  ["--fd-drag-move", ["--fd-surface"], 4.5],
 ];
 
 /** Neighbouring areas that must be told apart (top to bottom in a panel). */

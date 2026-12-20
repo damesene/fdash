@@ -19,6 +19,7 @@ import {
 import { useCallback, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useClipboard } from "../features/clipboard/use-clipboard.ts";
+import type { DragEnvironment } from "../features/drag/drag-environment.ts";
 import { useFileActions } from "../features/files/use-file-actions.ts";
 import { useFolderPicker } from "../features/folder-picker/use-folder-picker.ts";
 import { useJobCorner } from "../features/jobs/use-job-corner.ts";
@@ -45,7 +46,8 @@ import { JobQuestions } from "./job-questions.tsx";
 import { headerActions } from "./layouts/header-actions.ts";
 import { LAYOUTS } from "./layouts/layouts.ts";
 import { ShellDialogs, shellDialogOpen } from "./shell-dialogs.tsx";
-import { HAPTIC_MS, useListEvents } from "./use-list-events.ts";
+import { useListEvents } from "./use-list-events.ts";
+import { useShellDrag } from "./use-shell-drag.ts";
 
 export interface AppShellProps {
   readonly store: WorkspaceStore;
@@ -53,6 +55,8 @@ export interface AppShellProps {
   readonly navigation: NavigationController;
   readonly platform: Platform;
   readonly deviceSettings: DeviceSettingsStore;
+  /** Hit tests, keys and files from the computer while dragging; absent in component tests. */
+  readonly dragEnvironment?: DragEnvironment;
   readonly reloadSuggested: boolean;
   readonly onReload: () => void;
 }
@@ -69,6 +73,7 @@ export function AppShell({
   navigation,
   platform,
   deviceSettings,
+  dragEnvironment,
   reloadSuggested,
   onReload,
 }: AppShellProps) {
@@ -87,7 +92,6 @@ export function AppShell({
   const quickSearch = useQuickSearch(store, rowsRef, collator);
   const corner = useJobCorner(jobs, data.jobsLoaded, platform.now);
   const menus = useShellMenus(store, rowsRef);
-  const [dragging, setDragging] = useState(false);
   const [questions, setQuestions] = useState<QuestionState>(INITIAL_QUESTION_STATE);
   const hasDraft = clipboardDrafts(jobs).length > 0;
   const formatters = useMemo(() => createFormatters(settings), [settings]);
@@ -174,6 +178,17 @@ export function AppShell({
     mouseSelection: shape.deviceSettings.mouseSelection,
     menus,
   });
+  const { drag, dragging } = useShellDrag({
+    store,
+    workspace,
+    views,
+    pressed,
+    isWritable: shell.isWritable,
+    platform,
+    events: notices.fileEvents,
+    files,
+    environment: dragEnvironment,
+  });
   const panels = usePanelHandlers({
     t,
     store,
@@ -219,21 +234,7 @@ export function AppShell({
             top: reloadSuggested ? (
               <Banner message={t("app.reloadMessage")} actionLabel={t("app.reload")} onAction={onReload} />
             ) : null,
-            drag: {
-              pressed,
-              workspace,
-              views,
-              isWritable: shell.isWritable,
-              onDragging: setDragging,
-              onDrop: (action) => {
-                platform.vibrate(HAPTIC_MS);
-                files.request(action);
-              },
-              onDragFrom: ({ panel, name }) => {
-                store.dispatch({ type: "focusPanel", panel });
-                store.dispatch({ type: "setCursor", name });
-              },
-            },
+            drag,
           }}
           jobs={jobsModel(t, corner, jobs, run, (commandId, jobId) =>
             registry.isEnabled(commandId, { ...commandContext, targetJobId: jobId }),

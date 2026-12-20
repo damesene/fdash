@@ -14,12 +14,10 @@ import {
 } from "@fdash/web-core";
 import { type RefObject, useRef } from "react";
 import type { PressedRow } from "../features/drag/drag-layer.tsx";
+import { HAPTIC_MS } from "../features/gestures/haptics.ts";
 import { useListMouse } from "../features/shell/use-list-mouse.ts";
 import type { WorkspaceStore } from "../features/workspace/workspace-store.ts";
 import type { ListEvents } from "./panel-parts.tsx";
-
-/** Haptic feedback when selection mode starts or a drop lands (brief 11.7 item 12). */
-export const HAPTIC_MS = 20;
 
 export interface ListEventsDeps {
   readonly store: WorkspaceStore;

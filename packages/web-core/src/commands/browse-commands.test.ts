@@ -1,6 +1,13 @@
 import type { EntryDto, VfsPathDto } from "@fdash/contracts";
 import { describe, expect, it } from "vitest";
-import { entryRows, nameCollator, type Row, rootRows, viewEntries } from "../listing/listing-view.ts";
+import {
+  entryRows,
+  nameCollator,
+  type Row,
+  rootRows,
+  viewEntries,
+  withParentRow,
+} from "../listing/listing-view.ts";
 import { workspaceReducer } from "../workspace/workspace.ts";
 import {
   activeTab,
@@ -55,11 +62,14 @@ function setup() {
     const entries = listings.get(JSON.stringify(location));
     return entries === undefined
       ? undefined
-      : viewEntries(entryRows(entries), {
-          sort: { key: "name", dir: "asc" },
-          showHidden: false,
-          collator: nameCollator("en"),
-        });
+      : withParentRow(
+          viewEntries(entryRows(entries), {
+            sort: { key: "name", dir: "asc" },
+            showHidden: false,
+            collator: nameCollator("en"),
+          }),
+          location,
+        );
   };
   const context = (): BrowseContext => ({
     workspace,
@@ -110,13 +120,17 @@ describe("browse commands", () => {
     await run("cursor.pageDown");
     expect(activeTab(state()).cursor).toBe("c.mkv");
     await run("cursor.pageDown", "cursor.first");
-    expect(activeTab(state()).cursor).toBe("a.mkv");
+    // Home goes to the parent row, End to the last entry.
+    expect(activeTab(state()).cursor).toBe("..");
+    await run("cursor.last");
+    expect(activeTab(state()).cursor).toBe("d.mkv");
   });
 
   it("toggles selection moving down, extends with Shift and selects all", async () => {
     const { run, state, context } = setup();
     context().dispatch({ type: "navigate", location: movies });
-    await run("cursor.first", "selection.toggleAndDown", "selection.toggleAndDown");
+    // A folder opens with the cursor on its first entry, after the parent row.
+    await run("selection.toggleAndDown", "selection.toggleAndDown");
     expect(activeTab(state())).toMatchObject({ selection: ["a.mkv", "b.mkv"], cursor: "c.mkv" });
     await run("selection.clear", "selection.extendDown", "selection.extendDown");
     expect(activeTab(state())).toMatchObject({ selection: ["c.mkv", "d.mkv"], cursor: "d.mkv" });
@@ -129,7 +143,7 @@ describe("browse commands", () => {
     expect(registry.isEnabled("selection.invert", context())).toBe(false);
     expect(registry.isEnabled("selection.info", context())).toBe(false);
     context().dispatch({ type: "navigate", location: movies });
-    await run("cursor.first", "selection.toggleAndDown", "selection.invert");
+    await run("selection.toggleAndDown", "selection.invert");
     expect(activeTab(state()).selection).toEqual(["b.mkv", "c.mkv", "d.mkv"]);
     await run("selection.invert");
     expect(activeTab(state()).selection).toEqual(["a.mkv"]);
@@ -255,6 +269,62 @@ describe("browse commands", () => {
     await run("tab.goto1", "root.chooseLeft");
     expect(state().panels[0].tabs[0]?.location).toEqual(movies);
     expect(activeTab(state())).toMatchObject({ location: null, cursor: "media" });
+  });
+});
+
+describe("the parent row", () => {
+  const media: VfsPathDto = { rootId: "media", segments: [] };
+
+  it("is first in a folder and in a root's own listing, and absent from the roots overview", () => {
+    const { context } = setup();
+    expect(
+      context()
+        .rowsOf(0)
+        ?.map((row) => row.kind),
+    ).toEqual(["root"]);
+    context().dispatch({ type: "navigate", location: media });
+    expect(
+      context()
+        .rowsOf(0)
+        ?.map((row) => row.displayName),
+    ).toEqual(["..", "Movies"]);
+  });
+
+  it("opens the parent with Enter: the folder we came from, and the roots overview from a root", async () => {
+    const { run, state, context } = setup();
+    context().dispatch({ type: "navigate", location: movies });
+    await run("cursor.first", "entry.open");
+    expect(activeTab(state())).toMatchObject({ location: media, cursor: "Movies" });
+    await run("cursor.first", "entry.open");
+    expect(activeTab(state())).toMatchObject({ location: null, cursor: "media" });
+  });
+
+  it("holds the cursor but never a mark: Insert, Shift ranges, Select all and Invert skip it", async () => {
+    const { run, state, context } = setup();
+    context().dispatch({ type: "navigate", location: movies });
+    await run("cursor.first", "selection.toggleAndDown");
+    expect(activeTab(state())).toMatchObject({ selection: [], cursor: "a.mkv" });
+    await run("cursor.first", "selection.extendDown", "selection.extendDown");
+    expect(activeTab(state())).toMatchObject({ selection: ["a.mkv", "b.mkv"], cursor: "b.mkv" });
+    await run("selection.extendUp", "selection.extendUp");
+    expect(activeTab(state()).cursor).toBe("..");
+    await run("selection.all");
+    expect(activeTab(state()).selection).toEqual(["a.mkv", "b.mkv", "c.mkv", "d.mkv"]);
+    await run("selection.clear", "selection.invert");
+    expect(activeTab(state()).selection).toEqual(["a.mkv", "b.mkv", "c.mkv", "d.mkv"]);
+  });
+
+  it("has no properties and does not open in a new tab or download", async () => {
+    const { run, registry, context } = setup();
+    context().dispatch({ type: "navigate", location: movies });
+    await run("cursor.first");
+    for (const id of ["selection.info", "entry.openInNewTab", "entry.download"]) {
+      expect(registry.isEnabled(id, context())).toBe(false);
+    }
+    expect(registry.isEnabled("entry.open", context())).toBe(true);
+    // Marked entries keep their properties with the cursor on the parent row.
+    await run("selection.all");
+    expect(registry.isEnabled("selection.info", context())).toBe(true);
   });
 });
 

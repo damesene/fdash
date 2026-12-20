@@ -53,6 +53,9 @@
   --color-cursor-inactive-bg: var(--fd-cursor-inactive-bg);
   --color-cursor-inactive-outline: var(--fd-cursor-inactive-outline);
   --color-drop-outline: var(--fd-drop-outline);
+  --color-drop-bg: var(--fd-drop-bg);
+  --color-drag-copy: var(--fd-drag-copy);
+  --color-drag-move: var(--fd-drag-move);
   --color-transparent: transparent;
 
   --font-sans: var(--fd-font-sans);
@@ -175,6 +178,13 @@
     --fd-cursor-inactive-outline: var(--fd-muted-fg);
     --fd-cursor-inactive-outline-style: dashed;
     --fd-drop-outline: var(--fd-accent);
+    /*
+     * Dragging: the folder row a drop goes into is tinted inside a drop outline; the drag image's
+     * document icon carries a plus in the copy colour, or a minus in the move colour (Shift).
+     */
+    --fd-drop-bg: light-dark(var(--fd-palette-blue-200), var(--fd-palette-blue-800));
+    --fd-drag-copy: var(--fd-accent);
+    --fd-drag-move: light-dark(var(--fd-palette-red-800), var(--fd-palette-red-400));
   }
 
   /* Sizes do not depend on the theme: only `:root` declares them, with the default scheme. */

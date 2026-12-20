@@ -72,6 +72,8 @@ export interface FileListProps {
    * Clicks and double clicks still arrive through `onRowClick` and `onRowOpen`.
    */
   readonly onListPointer?: (event: ListPointerEvent) => void;
+  /** The row a drop would go into while something is dragged over it (framed and tinted); -1: none. */
+  readonly dropIndex?: number;
   /** Receives the scrolling element (the app reads whether it is at its top, for pull to refresh). */
   readonly viewportRef?: Ref<HTMLDivElement>;
 }
@@ -213,6 +215,7 @@ export function FileList(props: FileListProps) {
                 count={rows.length}
                 twoLine={twoLine}
                 cursor={index === cursorIndex ? cursor : "none"}
+                dropTarget={index === props.dropIndex}
                 onClick={props.onRowClick}
                 onOpen={props.onRowOpen}
                 onPress={(pressed) => {

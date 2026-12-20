@@ -8,6 +8,7 @@
  */
 
 import type { VfsPathDto } from "@fdash/contracts";
+import { isEntryRow } from "../listing/listing-view.ts";
 import { targetRows } from "../listing/target-rows.ts";
 import { resolveTransferTarget } from "../targets/target-resolver.ts";
 import { writableActiveFolder } from "../targets/writable-location.ts";
@@ -66,13 +67,14 @@ function here(context: FileContext): VfsPathDto | null {
 
 /**
  * The selected entries in view order, else the entry under the cursor (only that one with the menu
- * scope `cursor`); never roots.
+ * scope `cursor`); never roots or the parent row, so with the cursor on the parent row and nothing
+ * marked, entry actions have no target and are disabled.
  */
 export function actionItems(context: FileContext): readonly ActionItem[] {
   if (here(context) === null) return [];
   const rows = context.rowsOf(context.workspace.activePanel) ?? [];
   return targetRows(activeTab(context.workspace), rows, context.menuScope)
-    .filter((row) => row.kind !== "root")
+    .filter(isEntryRow)
     .map((row) => ({ path: row.path, displayName: row.displayName }));
 }
 

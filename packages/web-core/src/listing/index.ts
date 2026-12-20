@@ -3,11 +3,13 @@ export { type EntryIcon, entryIcon } from "./file-type.ts";
 export { clickRow, type QuickSearchState, typeInQuickSearch } from "./interaction.ts";
 export {
   type CursorMove,
+  cursorIndex,
   cursorRow,
   entryRows,
   extensionOf,
   indexOfName,
   isFolder,
+  itemCount,
   moveCursor,
   nameCollator,
   nameKey,
@@ -18,6 +20,7 @@ export {
   selectionSummary,
   type ViewOptions,
   viewEntries,
+  withParentRow,
 } from "./listing-view.ts";
 export {
   holdTick,

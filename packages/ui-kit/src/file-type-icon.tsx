@@ -1,4 +1,5 @@
 import {
+  CornerLeftUp,
   File,
   FileArchive,
   FileImage,
@@ -15,10 +16,21 @@ import { cn } from "./cn.ts";
 
 /** What an entry is, as its icon shows it (the app decides it, e.g. from the extension). */
 export type FileIconType =
-  "root" | "folder" | "symlink" | "file" | "audio" | "image" | "video" | "document" | "archive" | "other";
+  | "root"
+  | "parent"
+  | "folder"
+  | "symlink"
+  | "file"
+  | "audio"
+  | "image"
+  | "video"
+  | "document"
+  | "archive"
+  | "other";
 
 const ICONS: Readonly<Record<FileIconType, LucideIcon>> = {
   root: HardDrive,
+  parent: CornerLeftUp,
   folder: Folder,
   symlink: FileSymlink,
   file: File,
@@ -30,7 +42,10 @@ const ICONS: Readonly<Record<FileIconType, LucideIcon>> = {
   other: FileQuestion,
 };
 
-/** The large type icon of a list row; folders and roots in the accent colour. */
+/**
+ * The large type icon of a list row; folders and roots in the accent colour, the parent row's
+ * up arrow too (no fill: it is not a folder of its own).
+ */
 export function FileTypeIcon({
   type,
   className,
@@ -46,7 +61,11 @@ export function FileTypeIcon({
       strokeWidth={1.5}
       className={cn(
         "size-row-icon shrink-0",
-        type === "folder" || type === "root" ? "fill-folder-icon-fill text-accent" : "text-muted-fg",
+        type === "folder" || type === "root"
+          ? "fill-folder-icon-fill text-accent"
+          : type === "parent"
+            ? "text-accent"
+            : "text-muted-fg",
         className,
       )}
     />
