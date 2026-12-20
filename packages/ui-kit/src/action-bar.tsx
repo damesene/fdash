@@ -3,6 +3,7 @@ import { Button } from "./button.tsx";
 import { cn } from "./cn.ts";
 import { IconButton } from "./icon-button.tsx";
 import { Icon, type IconName } from "./icons.tsx";
+import { useMenuPopup } from "./menu.tsx";
 import { Toolbar, ToolbarItem } from "./toolbar.tsx";
 
 export interface ActionBarButton {
@@ -111,6 +112,7 @@ export function ActionBar({ label, buttons, onSelect, selection, onSlotsChange }
   const done = useRef<HTMLButtonElement>(null);
   const count = useRef<HTMLButtonElement>(null);
   useSlots(bar, last, [done, count], onSlotsChange);
+  const popup = useMenuPopup();
   return (
     <Toolbar
       ref={bar}
@@ -132,7 +134,7 @@ export function ActionBar({ label, buttons, onSelect, selection, onSlotsChange }
               ref={count}
               variant="ghost"
               aria-label={selection.menuLabel}
-              aria-haspopup="dialog"
+              aria-haspopup={popup}
               onClick={(event) => selection.onMenu(event.currentTarget)}
               className="h-control gap-0.5 px-1 leading-none"
             >
@@ -153,7 +155,7 @@ export function ActionBar({ label, buttons, onSelect, selection, onSlotsChange }
             label={button.label}
             variant="ghost"
             disabled={!button.enabled}
-            aria-haspopup={button.menu === true ? "dialog" : undefined}
+            aria-haspopup={button.menu === true ? popup : undefined}
             onClick={(event) => onSelect(button.key, event.currentTarget)}
           >
             <Icon name={button.icon} />

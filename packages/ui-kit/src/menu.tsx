@@ -48,6 +48,15 @@ export function pointAnchor(x: number, y: number): MenuAnchor {
 }
 
 /**
+ * What a button that opens a `Menu` announces (`aria-haspopup`): the `menu` popup on fine input,
+ * the bottom `Sheet` (a dialog holding the menu) on coarse input. Read here, where the choice
+ * between the two is made.
+ */
+export function useMenuPopup(): "menu" | "dialog" {
+  return useInputDensity() === "coarse" ? "dialog" : "menu";
+}
+
+/**
  * A menu of commands, shown while mounted. On coarse input it is a bottom `Sheet`; on fine input
  * (mouse and keyboard) always a popup at `anchor`, never a centred dialog (owner decision
  * 2026-12-20). The items are a `menu` with arrow-key navigation (Radix roving focus, Home and End,

@@ -5,6 +5,7 @@ import {
   type KeyInput,
   type KeymapBindings,
   keymapOverrides,
+  knownOverrides,
   recordKey,
   removeChord,
   resetAll,
@@ -29,7 +30,13 @@ export function useShortcutEditor(
   commands: readonly ShortcutCommand[],
   compare: (a: string, b: string) => number,
 ) {
-  const [initial] = useState(() => startShortcutEditor(DEFAULT_DESKTOP_KEYMAP, stored));
+  // Overrides of commands that no longer exist are dropped here, so saving removes them too.
+  const [initial] = useState(() =>
+    startShortcutEditor(
+      DEFAULT_DESKTOP_KEYMAP,
+      knownOverrides(DEFAULT_DESKTOP_KEYMAP, stored, (id) => commands.some((command) => command.id === id)),
+    ),
+  );
   const [editor, setEditor] = useState<ShortcutEditor>(initial);
   const [query, setQuery] = useState("");
   const sections = useMemo(

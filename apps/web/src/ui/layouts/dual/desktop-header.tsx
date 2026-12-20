@@ -1,12 +1,12 @@
-import { AppIcon, Button } from "@fdash/ui-kit";
+import { AppIcon, Button, LeadingIcon } from "@fdash/ui-kit";
 import { useTranslation } from "react-i18next";
 import { APP_ICON_SRC } from "../app-icon.ts";
 import { HeaderNotices } from "../header-notices.tsx";
 import type { HeaderModel } from "../layout-props.ts";
 
 /**
- * The desktop header: the app icon and title, notices and the header's commands as text buttons
- * on one row.
+ * The desktop header: the app icon and title, notices and the header's commands on one row, each
+ * a button with the command's icon and its text (owner decision 2026-12-20).
  */
 export function DesktopHeader({ notice, connected, actions, run }: HeaderModel) {
   const { t } = useTranslation();
@@ -25,6 +25,7 @@ export function DesktopHeader({ notice, connected, actions, run }: HeaderModel) 
             disabled={!action.enabled}
             onClick={() => run(action.commandId)}
           >
+            <LeadingIcon name={action.icon} />
             <span className="block min-w-0 truncate">{action.label}</span>
           </Button>
         ))}

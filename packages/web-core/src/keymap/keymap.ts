@@ -96,6 +96,23 @@ export function buildKeymap(defaults: KeymapBindings, overrides: KeymapBindings 
   };
 }
 
+/**
+ * The stored overrides that belong to a command the app has: a default binding or a registered
+ * command (plugins included). An id no command has any more (a command removed in a later version,
+ * such as `file.copyTo`) is dropped, so it never takes a chord from a live command and the keyboard
+ * shortcuts page never reports a conflict with a command it does not list. The shortcuts page
+ * saves only what this keeps, so a stale id also leaves the stored settings on the next save.
+ */
+export function knownOverrides(
+  defaults: KeymapBindings,
+  overrides: KeymapBindings,
+  isRegistered: (commandId: string) => boolean,
+): KeymapBindings {
+  return Object.fromEntries(
+    Object.entries(overrides).filter(([commandId]) => commandId in defaults || isRegistered(commandId)),
+  );
+}
+
 /** Whether a chord may run while focus is in a text input: only Escape (brief 11.4). */
 export function allowedInTextInput(chord: string): boolean {
   return chord === "Escape";

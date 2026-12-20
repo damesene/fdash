@@ -2,6 +2,7 @@ import { type DeviceSettings, tabSetOf } from "@fdash/web-core";
 import type { TFunction } from "i18next";
 import { useState } from "react";
 import { errorText, failureText } from "../errors/error-text.ts";
+import type { SettingsDraft } from "../settings/settings-draft.ts";
 import type { SettingsPatch, useSaveSettings } from "../settings/use-settings.ts";
 import type { useUserDataActions } from "../user-data/use-user-data.ts";
 import type { WorkspaceStore } from "../workspace/workspace-store.ts";
@@ -28,6 +29,16 @@ export function useShellDialogActions(options: {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [actionBarOpen, setActionBarOpen] = useState(false);
+  // The settings dialog's unsaved edits while a page opened from it is shown (M4-10).
+  const [settingsDraft, setSettingsDraft] = useState<SettingsDraft | null>(null);
+  const closeSettings = () => {
+    setSettingsOpen(false);
+    setSettingsDraft(null);
+  };
+  /** A page opened from the settings dialog closed: the dialog comes back with its edits. */
+  const backToSettings = () => {
+    if (settingsDraft !== null) setSettingsOpen(true);
+  };
   const [savingTabSet, setSavingTabSet] = useState<SavingTabSet | null>(null);
 
   const saveTabSet = (name: string) => {
@@ -43,13 +54,13 @@ export function useShellDialogActions(options: {
   const saveSettings = (patch: SettingsPatch, device: DeviceSettings) => {
     options.saveDeviceSettings(device);
     if (Object.keys(patch).length === 0) {
-      setSettingsOpen(false);
+      closeSettings();
       setNotice(t("settings.saved"));
       return;
     }
     save.mutate(patch, {
       onSuccess: ({ outcome }) => {
-        setSettingsOpen(false);
+        closeSettings();
         setNotice(outcome === "saved" ? t("settings.saved") : t("settings.conflictRetried"));
       },
       onError: (error) => setNotice(t("settings.failed", { message: failureText(t, error) })),
@@ -69,32 +80,59 @@ export function useShellDialogActions(options: {
 
   /** Stores the keyboard shortcuts page's overrides; the keymap follows the saved settings. */
   const saveShortcuts = (keymap: Record<string, string[]>) =>
-    savePage({ keymap }, () => setShortcutsOpen(false), t("shortcuts.saved"));
+    savePage(
+      { keymap },
+      () => {
+        setShortcutsOpen(false);
+        backToSettings();
+      },
+      t("shortcuts.saved"),
+    );
 
   /** Stores the action bar page's lists; the bar follows the saved settings. */
   const saveActionBar = (actionBar: { browsing: string[]; selection: string[] }) =>
-    savePage({ actionBar }, () => setActionBarOpen(false), t("actionBarSettings.saved"));
+    savePage(
+      { actionBar },
+      () => {
+        setActionBarOpen(false);
+        backToSettings();
+      },
+      t("actionBarSettings.saved"),
+    );
 
   return {
     settingsOpen,
     shortcutsOpen,
-    /** The settings dialog gives way to the keyboard shortcuts page. */
-    openShortcuts: () => {
+    /** The unsaved edits of the settings dialog, to show again when it comes back. */
+    settingsDraft,
+    /** The settings dialog gives way to the keyboard shortcuts page and comes back after it. */
+    openShortcuts: (draft: SettingsDraft) => {
+      setSettingsDraft(draft);
       setSettingsOpen(false);
       setShortcutsOpen(true);
     },
-    closeShortcuts: () => setShortcutsOpen(false),
+    closeShortcuts: () => {
+      setShortcutsOpen(false);
+      backToSettings();
+    },
     saveShortcuts,
     actionBarOpen,
-    /** The settings dialog gives way to the action bar page. */
-    openActionBar: () => {
+    /** The settings dialog gives way to the action bar page and comes back after it. */
+    openActionBar: (draft: SettingsDraft) => {
+      setSettingsDraft(draft);
       setSettingsOpen(false);
       setActionBarOpen(true);
     },
-    closeActionBar: () => setActionBarOpen(false),
+    closeActionBar: () => {
+      setActionBarOpen(false);
+      backToSettings();
+    },
     saveActionBar,
-    openSettings: () => setSettingsOpen(true),
-    closeSettings: () => setSettingsOpen(false),
+    openSettings: () => {
+      setSettingsDraft(null);
+      setSettingsOpen(true);
+    },
+    closeSettings,
     saveSettings,
     savingTabSet,
     askTabSetName: () => setSavingTabSet({ busy: false, error: null }),

@@ -170,6 +170,24 @@ describe("clipboard drafts", () => {
     expect(unwrap(await fakes.jobs.get(draft.id)).status).toBe("running");
   });
 
+  it("pastes a cut draft once when two pastes arrive at the same time (M4-30)", async () => {
+    const { useCases, fakes, pool } = setup();
+    const { job: draft } = unwrap(
+      await useCases.createDraft.execute(OWNER_IDENTITY, { mode: "cut", sources }),
+    );
+    const results = await Promise.all(
+      ["/media/one", "/media/two"].map((dir) =>
+        useCases.pasteDraft.execute(OWNER_IDENTITY, draft.id, { targetDir: p(dir), conflictPolicy: "skip" }),
+      ),
+    );
+    const done = results.filter((result) => result.ok);
+    const refused = results.flatMap((result) => (result.ok ? [] : [result.error.code]));
+    expect(done).toHaveLength(1);
+    expect(refused).toEqual(["INVALID_TRANSITION"]);
+    expect(pool.workers).toHaveLength(1);
+    expect(unwrap(await fakes.jobs.get(draft.id)).status).toBe("running");
+  });
+
   it("leaves the draft as it was when a paste fails its checks", async () => {
     const { useCases, fakes, pool } = setup();
     const { job: cut } = unwrap(

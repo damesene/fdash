@@ -53,6 +53,8 @@ export const browserPlatform: Platform = {
 
   history: new BrowserNavigationHistory(window),
 
+  now: () => Date.now(),
+
   async copyText(text) {
     try {
       await navigator.clipboard.writeText(text);

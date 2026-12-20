@@ -1,4 +1,4 @@
-import type { BookmarkDto, TabSetDto, VfsPathDto } from "@fdash/contracts";
+import { type BookmarkDto, MAX_TABS_PER_PANEL, type TabSetDto, type VfsPathDto } from "@fdash/contracts";
 import { describe, expect, it } from "vitest";
 import { workspaceReducer } from "../workspace/workspace.ts";
 import {
@@ -9,6 +9,7 @@ import {
 } from "../workspace/workspace-state.ts";
 import { CommandRegistry } from "./command-registry.ts";
 import { TAB_MENU_COMMANDS, type TabMenuContext } from "./tab-commands.ts";
+import { TAB_STRIP_COMMANDS } from "./tab-strip-commands.ts";
 
 const movies: VfsPathDto = { rootId: "media", segments: ["Movies"] };
 const music: VfsPathDto = { rootId: "media", segments: ["Music"] };
@@ -22,7 +23,7 @@ const name = (path: VfsPathDto): string => {
 
 function setup(options: { bookmarks?: readonly BookmarkDto[]; location?: VfsPathDto | null } = {}) {
   const registry = new CommandRegistry<TabMenuContext>();
-  for (const command of TAB_MENU_COMMANDS) registry.register(command);
+  for (const command of [...TAB_MENU_COMMANDS, ...TAB_STRIP_COMMANDS]) registry.register(command);
   let workspace: WorkspaceState = createWorkspace({ panels: ["left", "right"], tabs: ["l1", "r1"] });
   const location = options.location === undefined ? movies : options.location;
   if (location !== null) workspace = workspaceReducer(workspace, { type: "navigate", location });
@@ -54,6 +55,30 @@ function setup(options: { bookmarks?: readonly BookmarkDto[]; location?: VfsPath
 }
 
 describe("tab menu commands", () => {
+  it("opens no tab past the most a panel holds; New tab and Duplicate are disabled there (M4-4)", async () => {
+    const full = setup();
+    for (let count = 1; count < MAX_TABS_PER_PANEL; count += 1) {
+      expect(full.registry.isEnabled("tab.new", full.context())).toBe(true);
+      await full.registry.execute("tab.new", full.context());
+    }
+    expect(full.workspace().panels[0].tabs).toHaveLength(MAX_TABS_PER_PANEL);
+    expect(full.registry.isEnabled("tab.new", full.context())).toBe(false);
+    expect(full.registry.isEnabled("tab.duplicate", full.context())).toBe(false);
+    const before = full.workspace();
+    full.context().dispatch({ type: "duplicateTab", tabId: before.panels[0].activeTabId, id: "x" });
+    full.context().dispatch({
+      type: "openTab",
+      panel: 0,
+      id: "y",
+      location: null,
+      defaults: DEFAULT_TAB_DEFAULTS,
+    });
+    expect(full.workspace()).toBe(before);
+    expect(
+      full.registry.isEnabled("tab.new", full.context({ workspace: { ...before, activePanel: 1 } })),
+    ).toBe(true);
+  });
+
   it("bookmarks the tab's folder, then offers only to remove it", async () => {
     const fresh = setup();
     expect(fresh.registry.isEnabled("bookmark.add", fresh.context())).toBe(true);

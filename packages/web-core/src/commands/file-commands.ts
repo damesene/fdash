@@ -8,9 +8,10 @@
  */
 
 import type { VfsPathDto } from "@fdash/contracts";
-import { cursorRow, type Row } from "../listing/listing-view.ts";
+import { targetRows } from "../listing/target-rows.ts";
 import { resolveTransferTarget } from "../targets/target-resolver.ts";
-import { activeTab, sameLocation, sameName } from "../workspace/workspace-state.ts";
+import { writableActiveFolder } from "../targets/writable-location.ts";
+import { activeTab, sameLocation } from "../workspace/workspace-state.ts";
 import type { BrowseContext } from "./browse-context.ts";
 import type { CommandIcon } from "./command-icons.ts";
 import type { Command } from "./command-registry.ts";
@@ -69,25 +70,14 @@ function here(context: FileContext): VfsPathDto | null {
  */
 export function actionItems(context: FileContext): readonly ActionItem[] {
   if (here(context) === null) return [];
-  const tab = activeTab(context.workspace);
   const rows = context.rowsOf(context.workspace.activePanel) ?? [];
-  const selected =
-    context.menuScope === "cursor"
-      ? []
-      : rows.filter((row) => tab.selection.some((name) => sameName(name, row.name)));
-  const chosen: readonly Row[] = selected.length > 0 ? selected : [cursorRow(rows, tab.cursor)].filter(isRow);
-  return chosen
+  return targetRows(activeTab(context.workspace), rows, context.menuScope)
     .filter((row) => row.kind !== "root")
     .map((row) => ({ path: row.path, displayName: row.displayName }));
 }
 
-function isRow(row: Row | undefined): row is Row {
-  return row !== undefined;
-}
-
 function writableHere(context: FileContext): boolean {
-  const location = here(context);
-  return location !== null && context.isWritable(location);
+  return writableActiveFolder(context) !== null;
 }
 
 /** Whether the items may leave the folder they are in: copying always, moving where writable. */

@@ -33,8 +33,18 @@ const WIDTH = 400;
 
 /** A touch event as the browser sends it: one finger at `x`, `y` at `time` ms (none when lifted). */
 function touch(element: HTMLElement, type: string, point: readonly [number, number] | null, time: number) {
+  touches(element, type, point === null ? [] : [point], time);
+}
+
+/** A touch event with every finger on the screen at `time` ms. */
+function touches(
+  element: HTMLElement,
+  type: string,
+  points: readonly (readonly [number, number])[],
+  time: number,
+) {
   const event = new Event(type, { bubbles: true, cancelable: true });
-  const touches = point === null ? [] : [{ clientX: point[0], clientY: point[1] }];
+  const touches = points.map((point) => ({ clientX: point[0], clientY: point[1] }));
   Object.defineProperty(event, "touches", { value: touches });
   Object.defineProperty(event, "timeStamp", { value: time });
   element.dispatchEvent(event);
@@ -144,5 +154,39 @@ describe("useTouchGestures", () => {
     touch(element, "touchmove", [150, 100], 10);
     touch(element, "touchcancel", null, 20);
     expect(events.slice(-2)).toEqual(["swipe 0", "end ignored"]);
+  });
+
+  it("a second finger during a swipe snaps it back and ends it as ignored", () => {
+    const { element, events } = setup();
+    touch(element, "touchstart", [200, 100], 0);
+    touch(element, "touchmove", [150, 100], 10);
+    touches(
+      element,
+      "touchstart",
+      [
+        [150, 100],
+        [300, 300],
+      ],
+      20,
+    );
+    expect(events.slice(-2)).toEqual(["swipe 0", "end ignored"]);
+    touch(element, "touchend", null, 30);
+    expect(events.slice(-2)).toEqual(["swipe 0", "end ignored"]);
+  });
+
+  it("a second finger before any movement ends the gesture without a long-press", () => {
+    const { element, events } = setup();
+    touch(element, "touchstart", [200, 100], 0);
+    touches(
+      element,
+      "touchstart",
+      [
+        [200, 100],
+        [300, 300],
+      ],
+      20,
+    );
+    vi.advanceTimersByTime(LONG_PRESS_MS);
+    expect(events).toEqual(["end ignored"]);
   });
 });

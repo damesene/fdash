@@ -135,7 +135,8 @@ export class NavigationController implements BackEntries {
       return;
     }
     this.#resolving = true;
-    void this.#resolve(text).then((result) => {
+    // Settled also when the request itself fails, so the address follows the folder again.
+    const settle = (result: AddressResolution) => {
       this.#resolving = false;
       // The user went somewhere else meanwhile: that wins.
       if (!this.#moved) {
@@ -143,7 +144,8 @@ export class NavigationController implements BackEntries {
         else onUnresolved(result.error);
       }
       this.#showActiveFolder();
-    });
+    };
+    void this.#resolve(text).then(settle, (error: unknown) => settle({ ok: false, error }));
   }
 
   /**

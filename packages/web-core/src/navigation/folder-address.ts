@@ -2,8 +2,9 @@
  * The page address of a folder (owner decisions 2026-12-20, brief 11.12): the app's page with the
  * folder's text form (brief 5.1) in the `path` query parameter, `/?path=/media/Deep/level%201`;
  * the roots overview is the bare page `/`. A query parameter, not a URL path, because reverse
- * proxies may merge the `//` of a path in a mount and the app may be served below a prefix; the
- * page itself is the only route the server needs.
+ * proxies may merge the `//` of a path in a mount; the page itself is the only route the server
+ * needs. Addresses are absolute from `/`: the app is served at the root of its origin (v1 has no
+ * path prefix; the build sets no `base`).
  *
  * The text form already escapes `%`, `/` and `:` inside names, so URL-encoding it once more keeps
  * every name (spaces, `#`, `&`, `+`, `%`, Unicode, bytes that are not UTF-8) lossless; `/`, `:`
@@ -27,8 +28,8 @@ export function addressOf(location: TabLocation): string {
  * the device then stays as it is (`NavigationController`).
  */
 export function addressNamesFolder(address: string): boolean {
-  const query = address.split("#", 1)[0]?.split("?").slice(1).join("?") ?? "";
-  return query.split("&").some((pair) => pair.startsWith(`${PATH_PARAM}=`) && pair !== `${PATH_PARAM}=`);
+  const value = pathParam(address);
+  return value !== undefined && value !== "";
 }
 
 /**
@@ -37,12 +38,7 @@ export function addressNamesFolder(address: string): boolean {
  * The text still has to be parsed by the core, which knows whether it is a folder.
  */
 export function pathTextOfAddress(address: string): string | undefined {
-  const query = address.split("#", 1)[0]?.split("?").slice(1).join("?") ?? "";
-  const prefix = `${PATH_PARAM}=`;
-  const value = query
-    .split("&")
-    .find((pair) => pair.startsWith(prefix))
-    ?.slice(prefix.length);
+  const value = pathParam(address);
   if (value === undefined || value === "") return ROOTS_TEXT;
   try {
     // `+` is a space in a query; the address itself writes `%2B` for a plus, so this only helps
@@ -51,6 +47,16 @@ export function pathTextOfAddress(address: string): string | undefined {
   } catch {
     return undefined;
   }
+}
+
+/** The raw (still encoded) value of the first `path` parameter of an address, if it has one. */
+function pathParam(address: string): string | undefined {
+  const query = address.split("#", 1)[0]?.split("?").slice(1).join("?") ?? "";
+  const prefix = `${PATH_PARAM}=`;
+  return query
+    .split("&")
+    .find((pair) => pair.startsWith(prefix))
+    ?.slice(prefix.length);
 }
 
 function encodeText(text: string): string {

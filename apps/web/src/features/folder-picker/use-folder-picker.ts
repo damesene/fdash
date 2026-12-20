@@ -10,8 +10,8 @@ export interface FolderPickerRequest {
 
 /**
  * The folder picker (brief 11.5) as a function that returns the chosen folder: `pick` opens the
- * dialog and resolves to the folder, or `null` when the user cancels. Copy to, Move to, F5 and F6
- * in the single layout use it, and so can any later flow that needs a folder (the share target).
+ * dialog and resolves to the folder, or `null` when the user cancels. F5 and F6 in the single
+ * layout and the share target use it, and so can any later flow that needs a folder.
  * One picker is open at a time; opening another cancels the first.
  */
 export function useFolderPicker() {

@@ -96,6 +96,20 @@ export class SinglePager extends FileRows {
     return { positions, between, onlyForward };
   }
 
+  /**
+   * Drags the shown page halfway to the left, then a second finger lands before the first lifts
+   * (a pinch or a stray touch).
+   */
+  async swipeHalfwayThenSecondFinger(): Promise<void> {
+    await this.expectSettled();
+    const page = this.#shownPage;
+    const from = await this.touch.pointOf(page, 0.8, 0.5);
+    const to = await this.touch.pointOf(page, 0.4, 0.5);
+    await this.touch.press(from);
+    await this.touch.moveTo(from, to, 240, 12);
+    await this.touch.secondFingerThenLift(to, await this.touch.pointOf(page, 0.5, 0.8));
+  }
+
   /** Swipes the shown page to the left (towards the next tab). */
   async swipeLeft(): Promise<void> {
     await this.#swipe("left");

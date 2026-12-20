@@ -3,7 +3,7 @@
  * panels' tabs with folder, lock, cursor, sort and view options, each panel's active tab and the
  * active panel. Tab history, selections and tab ids are left out: history would make it large, a
  * selection is short-lived and ids are given again on load. The browser keeps it through the
- * {@link WorkspaceLayoutStore} port; this module defines the stored shape and reads it back.
+ * `WorkspaceLayoutStore` port (`ports/`); this module defines the stored shape and reads it back.
  */
 import { MAX_TABS_PER_PANEL, PathSegmentSchema, VfsPathSchema } from "@fdash/contracts";
 import {
@@ -54,16 +54,6 @@ export interface StoredWorkspaceLayout {
   readonly tabDefaults: TabDefaults;
 }
 
-/**
- * Per-device storage of the workspace. Synchronous, so the first render shows the restored tabs;
- * an implementation that cannot read returns `undefined` and the workspace starts fresh. Saving
- * may be delayed (the browser adapter writes the latest value after a short pause).
- */
-export interface WorkspaceLayoutStore {
-  load(): unknown;
-  save(layout: StoredWorkspaceLayout): void;
-}
-
 /** What a stored workspace gives back. */
 export interface RestoredWorkspace {
   readonly workspace: WorkspaceState;
@@ -75,11 +65,11 @@ export function encodeWorkspaceLayout(
   tabDefaults: TabDefaults,
 ): StoredWorkspaceLayout {
   const panel = (index: PanelIndex): StoredPanel => {
+    // Every tab: the reducer keeps a panel within `MAX_TABS_PER_PANEL` (`canOpenTab`).
     const { tabs, activeTabId } = state.panels[index];
-    const kept = tabs.slice(0, MAX_TABS_PER_PANEL);
-    const active = kept.findIndex((tab) => tab.id === activeTabId);
+    const active = tabs.findIndex((tab) => tab.id === activeTabId);
     return {
-      tabs: kept.map((tab) => ({
+      tabs: tabs.map((tab) => ({
         location: tab.location,
         cursor: tab.cursor,
         locked: tab.locked,
@@ -98,18 +88,31 @@ export function encodeWorkspaceLayout(
   };
 }
 
-/** Steps from each older version to the next; empty while there is only version 1. */
-const MIGRATIONS: Readonly<Record<number, (stored: Record<string, unknown>) => Record<string, unknown>>> = {};
+/** A step from one stored version to a later one. */
+type WorkspaceLayoutMigrations = Readonly<
+  Record<number, (stored: Record<string, unknown>) => Record<string, unknown>>
+>;
 
-/** Brings a stored value to the current version; `undefined` when it is not one this code reads. */
-export function migrateWorkspaceLayout(stored: unknown): Record<string, unknown> | undefined {
+/** Steps from each older version to the next; empty while there is only version 1. */
+const MIGRATIONS: WorkspaceLayoutMigrations = {};
+
+/**
+ * Brings a stored value to the current version; `undefined` when it is not one this code reads.
+ * Every step must raise `schemaVersion`: a step that does not (a bug) ends the walk with
+ * `undefined` instead of looping forever.
+ */
+export function migrateWorkspaceLayout(
+  stored: unknown,
+  migrations: WorkspaceLayoutMigrations = MIGRATIONS,
+): Record<string, unknown> | undefined {
   if (!isRecord(stored)) return undefined;
   let current = stored;
   while (current.schemaVersion !== WORKSPACE_LAYOUT_SCHEMA_VERSION) {
     const version = current.schemaVersion;
-    const step = typeof version === "number" ? MIGRATIONS[version] : undefined;
-    if (step === undefined) return undefined;
+    const step = typeof version === "number" ? migrations[version] : undefined;
+    if (step === undefined || typeof version !== "number") return undefined;
     current = step(current);
+    if (typeof current.schemaVersion !== "number" || current.schemaVersion <= version) return undefined;
   }
   return current;
 }

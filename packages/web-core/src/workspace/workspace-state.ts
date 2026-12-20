@@ -4,7 +4,7 @@
  * through `workspaceReducer` (workspace.ts), and it is serialisable for tab sets and for the single
  * layout (M4). This module holds the shapes, constructors and queries.
  */
-import type { PathSegmentDto, VfsPathDto } from "@fdash/contracts";
+import { MAX_TABS_PER_PANEL, type PathSegmentDto, type VfsPathDto } from "@fdash/contracts";
 
 export type PanelIndex = 0 | 1;
 
@@ -185,6 +185,29 @@ export function allTabs(state: WorkspaceState): readonly TabState[] {
 /** The tab with id `tabId` in either panel, or `undefined`. */
 export function findTab(state: WorkspaceState, tabId: string): TabState | undefined {
   return allTabs(state).find((tab) => tab.id === tabId);
+}
+
+/**
+ * Whether `panel` may take one more tab. A panel holds at most `MAX_TABS_PER_PANEL` tabs, the most
+ * a saved tab set keeps per panel (decisions-log, M4-4): the reducer refuses one more, so the
+ * restored workspace and a saved tab set always keep every tab.
+ */
+export function canOpenTab(state: WorkspaceState, panel: PanelIndex): boolean {
+  return state.panels[panel].tabs.length < MAX_TABS_PER_PANEL;
+}
+
+/**
+ * The folder holding a mounted archive and the archive's name, from the mount's `source` (the
+ * archive file): one step up from an archive's root (Go up, the breadcrumb trail).
+ */
+export function archiveHolder(source: VfsPathDto): {
+  readonly folder: VfsPathDto;
+  readonly archive: EntryNameDto | null;
+} {
+  return {
+    folder: { ...source, segments: source.segments.slice(0, -1) },
+    archive: source.segments.at(-1) ?? null,
+  };
 }
 
 /** The panel holding `tabId`, or `undefined`. */

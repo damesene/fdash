@@ -51,7 +51,7 @@ export function Pager(props: PagerProps) {
     const finish = () => {
       glide.current = null;
       element.scrollLeft = plan.to;
-      element.style.scrollSnapType = "";
+      element.removeAttribute("data-gliding");
       settling.current = false;
       if (index !== latest.current.current) latest.current.onSnap(index);
     };
@@ -90,8 +90,9 @@ export function Pager(props: PagerProps) {
         stopGlide();
         settling.current = false;
         swipeBase.current = element.scrollLeft;
-        // The pages follow the finger; snapping resumes when it lifts.
-        element.style.scrollSnapType = "none";
+        // The pages follow the finger; snapping resumes when the glide after it ends
+        // (`data-gliding` turns `scroll-snap-type` off through the `data-gliding:snap-none` class).
+        element.setAttribute("data-gliding", "");
       }
       element.scrollLeft = swipeBase.current - dx;
     },
@@ -125,7 +126,7 @@ export function Pager(props: PagerProps) {
   return (
     <div
       ref={setElement}
-      className="flex min-h-0 touch-pan-y snap-x snap-mandatory overflow-x-auto overflow-y-hidden overscroll-x-contain [scrollbar-width:none]"
+      className="flex min-h-0 touch-pan-y snap-x snap-mandatory data-gliding:snap-none overflow-x-auto overflow-y-hidden overscroll-x-contain [scrollbar-width:none]"
     >
       {Array.from({ length: props.count }, (_, index) => {
         const near = Math.abs(index - props.current) <= 1;

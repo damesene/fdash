@@ -73,7 +73,7 @@ describe("theme.css", () => {
 
 describe("inline styles", () => {
   it("set only custom properties, also in the virtualised list", () => {
-    const files = sources(["apps", "packages", "plugins"], /\.tsx$/);
+    const files = sources(["apps", "packages", "plugins"], /\.tsx?$/);
     expect(files).toContain("packages/ui-kit/src/file-list.tsx");
     expect(files.flatMap((file) => inlineStyleViolations(file, read(file)))).toEqual([]);
   });
@@ -89,6 +89,21 @@ describe("inline styles", () => {
       'apps/web/src/x.tsx:2: inline style "height"',
       "apps/web/src/x.tsx:3: style must be an object literal of custom properties",
       'apps/web/src/x.tsx:4: inline style "...rest"',
+    ]);
+  });
+
+  it("fails on style writes in code that are not custom properties (M4-8)", () => {
+    const source = [
+      `element.style.scrollSnapType = "none";`,
+      `element.style["height"] = "4px";`,
+      `element.style.setProperty("color", "red");`,
+      `element.style.setProperty("--offset", "3px");`,
+      `element.dataset.gliding = "";`,
+    ].join("\n");
+    expect(inlineStyleViolations("apps/web/src/x.tsx", source)).toEqual([
+      'apps/web/src/x.tsx:1: inline style "scrollSnapType"',
+      'apps/web/src/x.tsx:2: inline style "height"',
+      'apps/web/src/x.tsx:3: inline style "color"',
     ]);
   });
 

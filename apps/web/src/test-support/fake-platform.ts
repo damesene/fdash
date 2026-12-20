@@ -1,4 +1,5 @@
-import { MemoryNavigationHistory, type Platform, type SharedFilesSource } from "@fdash/web-core";
+import type { Platform, SharedFilesSource } from "@fdash/web-core";
+import { MemoryNavigationHistory } from "@fdash/web-core/testing";
 
 const noShares: SharedFilesSource = {
   pendingShare: () => null,
@@ -23,6 +24,7 @@ export function fakePlatform(overrides: Partial<Platform> = {}) {
     },
     history: new MemoryNavigationHistory(),
     copyText: () => Promise.resolve(true),
+    now: () => 0,
     ...overrides,
   };
   return {

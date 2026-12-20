@@ -134,7 +134,7 @@ docs/              See "Where things go"
 Additional rules:
 
 - No deep imports across packages. Each package exposes its public API through `src/index.ts`
-  (`plugin-sdk` through `server` and `web`; `application` also through `testing` for in-memory fakes).
+  (`plugin-sdk` through `server` and `web`; `application` and `web-core` also through `testing` for in-memory fakes).
 - `contracts` knows nothing about the domain. DTO to domain mapping lives in the code that crosses the
   boundary (HTTP transport in `apps/server`, IPC client in `job-runtime`, adapters in `adapters-node`).
 - Runtime interfaces that plugins program against are types in `contracts`; `plugin-sdk` re-exports

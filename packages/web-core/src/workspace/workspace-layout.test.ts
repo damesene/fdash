@@ -1,5 +1,6 @@
-import { MAX_TABS_PER_PANEL, type VfsPathDto } from "@fdash/contracts";
+import { MAX_TABS_PER_PANEL, SaveTabSetRequestSchema, type VfsPathDto } from "@fdash/contracts";
 import { describe, expect, it } from "vitest";
+import { tabSetOf } from "../user-data/tab-sets.ts";
 import { workspaceReducer } from "./workspace.ts";
 import {
   encodeWorkspaceLayout,
@@ -74,7 +75,7 @@ describe("the stored workspace", () => {
     expect(tab?.selection).toEqual([]);
   });
 
-  it("stores at most the tabs a tab set may hold per panel", () => {
+  it("keeps every tab and the active one: a panel never holds more than a tab set may (M4-4)", () => {
     let state = createWorkspace({ panels: ["left", "right"], tabs: ["l0", "r0"] });
     for (let index = 1; index <= MAX_TABS_PER_PANEL + 5; index += 1) {
       state = workspaceReducer(state, {
@@ -85,9 +86,28 @@ describe("the stored workspace", () => {
         defaults: DEFAULT_TAB_DEFAULTS,
       });
     }
+    expect(state.panels[0].tabs).toHaveLength(MAX_TABS_PER_PANEL);
     const stored = encodeWorkspaceLayout(state, DEFAULT_TAB_DEFAULTS);
     expect(stored.panels[0].tabs).toHaveLength(MAX_TABS_PER_PANEL);
-    expect(stored.panels[0].activeTab).toBe(0);
+    expect(stored.panels[0].activeTab).toBe(MAX_TABS_PER_PANEL - 1);
+    const restored = restoreWorkspace(stored, ids())?.workspace.panels[0];
+    expect(restored?.tabs).toHaveLength(MAX_TABS_PER_PANEL);
+    expect(restored?.activeTabId).toBe(restored?.tabs.at(-1)?.id);
+    expect(SaveTabSetRequestSchema.safeParse({ name: "All", ...tabSetOf(state) }).success).toBe(true);
+  });
+
+  it("walks migration steps up to the current version and stops on a step that makes no progress (M4-20)", () => {
+    const current = encodeWorkspaceLayout(sample(), defaults);
+    const steps = {
+      [WORKSPACE_LAYOUT_SCHEMA_VERSION - 1]: (stored: Record<string, unknown>) => ({
+        ...stored,
+        schemaVersion: WORKSPACE_LAYOUT_SCHEMA_VERSION,
+      }),
+    };
+    const older = { ...current, schemaVersion: WORKSPACE_LAYOUT_SCHEMA_VERSION - 1 };
+    expect(migrateWorkspaceLayout(older, steps)).toEqual(current);
+    const stuck = { [WORKSPACE_LAYOUT_SCHEMA_VERSION - 1]: (stored: Record<string, unknown>) => stored };
+    expect(migrateWorkspaceLayout(older, stuck)).toBeUndefined();
   });
 
   it("is versioned: the current version reads, unknown and newer versions do not", () => {

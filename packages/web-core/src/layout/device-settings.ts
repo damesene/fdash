@@ -1,7 +1,7 @@
 /**
  * Settings stored per device, not per user (brief 11.3, M4 plan): the layout and input overrides,
  * where a tab created from the phantom "New tab" page starts and how much room the touch UI takes. The browser keeps them through
- * the {@link DeviceSettingsStore} port; this module only defines the shape, the defaults and how a
+ * the `DeviceSettingsStore` port (`ports/`); this module only defines the shape, the defaults and how a
  * stored value is read back.
  */
 import type { MouseSelection } from "../listing/pointer-policy.ts";
@@ -49,16 +49,6 @@ export interface StoredDeviceSettings extends DeviceSettings {
   readonly schemaVersion: typeof DEVICE_SETTINGS_SCHEMA_VERSION;
 }
 
-/**
- * Per-device storage of the settings (browser storage in the web app). Synchronous, because the
- * layout must be known before the first render; an implementation that cannot read returns
- * `undefined` and the defaults apply.
- */
-export interface DeviceSettingsStore {
-  load(): unknown;
-  save(settings: StoredDeviceSettings): void;
-}
-
 export function encodeDeviceSettings(settings: DeviceSettings): StoredDeviceSettings {
   return { schemaVersion: DEVICE_SETTINGS_SCHEMA_VERSION, ...settings };
 }
@@ -72,8 +62,9 @@ const MOUSE_SELECTIONS: readonly MouseSelection[] = ["totalCommander", "standard
 const READABLE_VERSIONS: readonly unknown[] = [1, 2, DEVICE_SETTINGS_SCHEMA_VERSION];
 
 /**
- * Reads stored settings. Device settings are a convenience, so a value that is missing, unknown
- * or from a newer version falls back to its default field by field instead of failing.
+ * Reads stored settings. Device settings are a convenience, so reading never fails: in a version
+ * this code reads, a field that is missing or unknown falls back to its default field by field; a
+ * value of any other version (a newer fdash, no version at all) gives all the defaults.
  */
 export function decodeDeviceSettings(stored: unknown): DeviceSettings {
   if (typeof stored !== "object" || stored === null) return DEFAULT_DEVICE_SETTINGS;

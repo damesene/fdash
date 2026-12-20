@@ -10,7 +10,7 @@ import {
   nextJobCardChange,
   trackJobCards,
 } from "@fdash/web-core";
-import { useCallback, useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 
 /** The jobs panel's state and the cards in the corner, as every layout gets them. */
 export interface JobCorner {
@@ -28,26 +28,28 @@ export interface JobCorner {
 /**
  * Keeps the job cards in step with the job list (`trackJobCards`, web-core; from the first loaded
  * list on) and renders again when a card of a successful job is due to hide. The rules live in
- * web-core; this hook only supplies the clock.
+ * web-core; this hook only supplies the clock (`now`, injected: `Platform.now`).
  */
-export function useJobCorner(jobs: readonly JobDto[], loaded: boolean): JobCorner {
+export function useJobCorner(jobs: readonly JobDto[], loaded: boolean, now: () => number): JobCorner {
   const [open, setOpen] = useState(false);
   const [pinned, setPinned] = useState(false);
   const [state, setState] = useState<JobCardState>(INITIAL_JOB_CARD_STATE);
-  const [now, setNow] = useState(() => Date.now());
+  const [time, setTime] = useState(now);
+  const clock = useRef(now);
+  clock.current = now;
   const panelId = useId();
 
   useEffect(() => {
     if (!loaded) return;
-    const at = Date.now();
+    const at = clock.current();
     setState((current) => trackJobCards(current, jobs, at));
-    setNow(at);
+    setTime(at);
   }, [jobs, loaded]);
 
-  const wait = nextJobCardChange(state, jobs, now);
+  const wait = nextJobCardChange(state, jobs, time);
   useEffect(() => {
     if (wait === undefined) return;
-    const timer = setTimeout(() => setNow(Date.now()), Math.max(0, wait));
+    const timer = setTimeout(() => setTime(clock.current()), Math.max(0, wait));
     return () => clearTimeout(timer);
   }, [wait]);
 
@@ -56,7 +58,7 @@ export function useJobCorner(jobs: readonly JobDto[], loaded: boolean): JobCorne
     pinned,
     panelId,
     summary: jobsSummary(jobs),
-    cards: jobCards(state, jobs, now, open),
+    cards: jobCards(state, jobs, time, open),
     toggle: useCallback(() => setOpen((shown) => !shown), []),
     togglePin: useCallback(() => setPinned((kept) => !kept), []),
     dismiss: useCallback((jobId: string) => setState((current) => dismissJobCard(current, jobId)), []),

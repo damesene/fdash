@@ -5,6 +5,7 @@
 import type { VfsPathDto } from "@fdash/contracts";
 import type { ActionItem } from "../commands/file-commands.ts";
 import type { Row } from "../listing/listing-view.ts";
+import { markedRows } from "../listing/target-rows.ts";
 import { inSelectionMode } from "../listing/touch-interaction.ts";
 import {
   activeTab,
@@ -68,7 +69,7 @@ export function dragPayload(tab: TabState, rows: readonly Row[], index: number |
   const row = pressedRow(tab, rows, index);
   if (row === null || tab.location === null) return null;
   const inSelection = isSelected(tab, row.name);
-  const chosen = inSelection ? rows.filter((candidate) => isSelected(tab, candidate.name)) : [row];
+  const chosen = inSelection ? markedRows(tab, rows) : [row];
   return {
     from: tab.location,
     items: chosen.map((item) => ({ path: item.path, displayName: item.displayName })),

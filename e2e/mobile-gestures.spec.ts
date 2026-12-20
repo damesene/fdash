@@ -54,6 +54,17 @@ test("a gesture from the screen edge is left to the system", async ({ page }) =>
   await expect(app.single.activeTab).toHaveAccessibleName("many");
 });
 
+test("a second finger during a swipe puts the page back, and tabs still turn it (M4-1)", async ({ page }) => {
+  const app = new FdashApp(page);
+  await openTwoTabs(app);
+  await app.single.swipeHalfwayThenSecondFinger();
+  await app.single.expectSettled();
+  await expect(app.single.activeTab).toHaveAccessibleName("many");
+  await app.single.tapTab("src");
+  await app.single.expectFolder("src");
+  await app.single.expectSettled();
+});
+
 test("pulling down at the top of the list refreshes it", async ({ page }) => {
   const app = new FdashApp(page);
   await app.openSingle();
@@ -126,14 +137,14 @@ test("a long-press on empty list space or on the New tab button acts on nothing 
   await app.single.expectSelected([]);
   // The browsing bar (no selection mode): its list starts with these.
   await app.single.expectActions([
-    "Show hidden files",
     "New folder",
-    "Refresh",
-    "Sort",
     "Select all",
+    "Sort",
+    "Refresh",
     "Copy to clipboard",
     "Cut to clipboard",
     "Rename",
+    "Delete",
     "More actions",
   ]);
   // W-6: the last tab pressed was src; "+" is no tab.

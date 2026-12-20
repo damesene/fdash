@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { MemoryNavigationHistory } from "../testing/memory-navigation-history.ts";
 import { workspaceReducer } from "../workspace/workspace.ts";
 import {
   activeTab,
@@ -10,7 +11,6 @@ import {
 } from "../workspace/workspace-state.ts";
 import { addressOf } from "./folder-address.ts";
 import { decodeHistoryEntry, encodeHistoryEntry } from "./history-entry.ts";
-import { MemoryNavigationHistory } from "./memory-navigation-history.ts";
 import { type AddressResolution, NavigationController } from "./navigation-controller.ts";
 
 const work = { rootId: "work", segments: [] };
@@ -348,6 +348,16 @@ describe("loading an address", () => {
     expect(app.unresolved).toEqual(["NOT_FOUND"]);
     expect(app.shown().location).toBeNull();
     expect(app.addresses()).toEqual(["*/"]);
+  });
+
+  it("follows the folder again after the core's answer failed (M4-21)", async () => {
+    const history = new MemoryNavigationHistory({ entries: [{ address: "/?path=/work/src", state: null }] });
+    const app = setup({ history, resolve: () => Promise.reject(new Error("offline")) });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(app.unresolved).toHaveLength(1);
+    app.go(media);
+    expect(app.history.current().address).toBe(addressOf(media));
   });
 
   it("names the roots overview / when the app opens at another address", () => {

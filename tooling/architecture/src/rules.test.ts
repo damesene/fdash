@@ -130,6 +130,14 @@ function buildCases(): Case[] {
       rule: undefined,
     },
     {
+      file: "apps/web/src/test-support/web-testing-entry.ts",
+      content: importFrom(
+        "apps/web/src/test-support/web-testing-entry.ts",
+        "packages/web-core/src/testing/index.ts",
+      ),
+      rule: undefined,
+    },
+    {
       file: "apps/web/src/theme-entry.ts",
       content: `import "../../../packages/ui-kit/src/theme.css";\nexport const used = 1;\n`,
       rule: undefined,
@@ -200,6 +208,7 @@ function scaffold(root: string, cases: readonly Case[]): void {
   write(root, "packages/domain/src/internal.ts", "export const marker = 1;\n");
   write(root, "packages/adapters-node/src/server.ts", "export const marker = 1;\n");
   write(root, "packages/application/src/testing/index.ts", "export const marker = 1;\n");
+  write(root, "packages/web-core/src/testing/index.ts", "export const marker = 1;\n");
   write(root, "packages/ui-kit/src/theme.css", '@import "tailwindcss";\n');
   for (const name of ["left-pad", "zod", "react", "@radix-ui/react-popover"]) {
     write(

@@ -8,6 +8,7 @@ import {
   type DeviceSettingsStore,
   headerItems,
   INITIAL_QUESTION_STATE,
+  knownOverrides,
   type NavigationController,
   nameCollator,
   type Platform,
@@ -81,15 +82,14 @@ export function AppShell({
   const collator = useMemo(() => nameCollator(i18n.language), [i18n.language]);
   const { views, rowsRef } = usePanelViews(workspace, collator);
   const pageSizes = useRef<[number, number]>([20, 20]);
-  const keymap = useMemo(() => buildKeymap(DEFAULT_DESKTOP_KEYMAP, settings.keymap), [settings.keymap]);
   const tabDefaults = useTabDefaultsSync(store, settings, settingsQuery.data !== undefined);
   const signals = usePanelSignals(workspace.activePanel);
   const quickSearch = useQuickSearch(store, rowsRef, collator);
-  const corner = useJobCorner(jobs, data.jobsLoaded);
+  const corner = useJobCorner(jobs, data.jobsLoaded, platform.now);
   const menus = useShellMenus(store, rowsRef);
   const [dragging, setDragging] = useState(false);
   const [questions, setQuestions] = useState<QuestionState>(INITIAL_QUESTION_STATE);
-  const drafts = clipboardDrafts(jobs);
+  const hasDraft = clipboardDrafts(jobs).length > 0;
   const formatters = useMemo(() => createFormatters(settings), [settings]);
   const actionBar = useActionBar(settings.actionBar, shape.width);
   const picker = useFolderPicker();
@@ -151,6 +151,14 @@ export function AppShell({
     },
   });
   const { registry, run } = shell;
+  const keymap = useMemo(
+    () =>
+      buildKeymap(
+        DEFAULT_DESKTOP_KEYMAP,
+        knownOverrides(DEFAULT_DESKTOP_KEYMAP, settings.keymap, (id) => registry.get(id) !== undefined),
+      ),
+    [settings.keymap, registry],
+  );
 
   useSharedFilesPicker({ platform, upload: files.upload, picker, isWritable: shell.isWritable });
   useKeyboard({ platform, keymap, run, onType: quickSearch.type });
@@ -257,7 +265,7 @@ export function AppShell({
             keymap,
             registry,
             context: commandContext,
-            hasDraft: drafts.length > 0,
+            hasDraft,
             actionBar,
             selection: shownSelection,
             formats: formatters,
@@ -281,6 +289,7 @@ export function AppShell({
         keymap={keymap}
         actionBar={actionBar}
         commandContext={commandContext}
+        hasDraft={hasDraft}
         run={run}
         menu={menus.menu}
         onMenuClose={() => menus.setMenu(null)}

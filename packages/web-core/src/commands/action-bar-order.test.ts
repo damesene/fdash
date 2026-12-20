@@ -18,16 +18,16 @@ import {
 const defaults = decodeActionBarOrder({ browsing: [], selection: [] });
 
 describe("the action bar order", () => {
-  it("decodes empty lists as the default order: today's bar, then what More listed", () => {
+  it("decodes empty lists as the default order: Paste, New folder, Select all, Sort, Refresh first, Show hidden files last (M4-31)", () => {
     expect(defaults).toEqual(DEFAULT_ACTION_BAR_ORDER);
-    expect(defaults.browsing.slice(0, 6)).toEqual([
-      "view.toggleHidden",
-      "folder.create",
-      "view.refresh",
-      "view.sortMenu",
-      "selection.all",
+    expect(defaults.browsing.slice(0, 5)).toEqual([
       "clipboard.paste",
+      "folder.create",
+      "selection.all",
+      "view.sortMenu",
+      "view.refresh",
     ]);
+    expect(defaults.browsing.at(-1)).toBe("view.toggleHidden");
     expect(defaults.selection.slice(0, 5)).toEqual([
       "entry.delete",
       "clipboard.copy",
@@ -79,7 +79,7 @@ describe("the action bar order", () => {
 
   it("stores a list in the default order empty, another one complete", () => {
     expect(encodeActionBarOrder(defaults)).toEqual({ browsing: [], selection: [] });
-    const moved = reorderActionBar(defaults, "browsing", 2, defaults.browsing.length - 1);
+    const moved = reorderActionBar(defaults, "browsing", 4, defaults.browsing.length - 1);
     const stored = encodeActionBarOrder(moved);
     expect(stored.selection).toEqual([]);
     expect(stored.browsing.at(-1)).toBe("view.refresh");

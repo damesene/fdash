@@ -3,7 +3,7 @@ import { DragLayer, type DragLayerProps } from "../../features/drag/drag-layer.t
 
 /** The shell's parts every layout shows in the same place, built by the app shell. */
 export interface ShellFrameSlots {
-  /** Under the header: the reload banner and the clipboard drafts. */
+  /** Under the header: the reload banner (clipboard drafts wait with the jobs). */
   readonly top: ReactNode;
   /** Drag to tab and to the other panel, around the file panels. */
   readonly drag: Omit<DragLayerProps, "children">;

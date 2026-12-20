@@ -11,7 +11,6 @@ import {
   activeTab,
   allTabs,
   type CommandRegistry,
-  clipboardDrafts,
   type DeviceSettings,
   type Keymap,
   type SelectionInfo,
@@ -42,6 +41,8 @@ export interface ShellDialogsProps {
   readonly t: TFunction;
   readonly registry: CommandRegistry<AppContext>;
   readonly commandContext: AppContext;
+  /** Whether a clipboard draft waits to be pasted (the app shell reads the drafts once). */
+  readonly hasDraft: boolean;
   readonly run: (commandId: string, extra?: RunExtra) => void;
   readonly keymap: Keymap;
   /** The phone's action bar lists and slots (what More lists follows them). */
@@ -89,7 +90,7 @@ export function ShellDialogs(props: ShellDialogsProps) {
   const { t, menu, commandContext: context, clipboard, dialogs } = props;
   const workspace = context.workspace;
   const openTabs = allTabs(workspace).flatMap((tab) => (tab.location === null ? [] : [tab.location]));
-  const hasDraft = clipboardDrafts(context.jobs).length > 0;
+  const { hasDraft } = props;
   // The file menu acts on the selection or on the cursor row alone (a menu on an unmarked row).
   const scope = menu !== null && "scope" in menu && menu.scope !== undefined ? { menuScope: menu.scope } : {};
   const hotlist = menu?.kind === "hotlist" ? hotlistMenu(t, props.registry, context) : null;
@@ -183,6 +184,7 @@ export function ShellDialogs(props: ShellDialogsProps) {
           onSave={dialogs.saveSettings}
           onOpenShortcuts={dialogs.openShortcuts}
           onOpenActionBar={dialogs.openActionBar}
+          {...(dialogs.settingsDraft === null ? {} : { draft: dialogs.settingsDraft })}
         />
       ) : null}
       {dialogs.shortcutsOpen ? (

@@ -45,6 +45,7 @@ export function UiRoot({ input, theme, density = "compact", className, children,
   return (
     <div
       ref={setRef}
+      data-testid="ui-root"
       data-input={input}
       data-density={density}
       {...(theme === "system" ? {} : { "data-theme": theme })}
