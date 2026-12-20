@@ -4,6 +4,7 @@ import {
   FakeIdentityProvider,
   FixedAccessPolicy,
   InMemoryRootRegistry,
+  InMemoryUserSettingsRepository,
   InMemoryVfs,
   RecordingLogger,
 } from "@fdash/application/testing";
@@ -62,6 +63,7 @@ describe("HTTP transport", () => {
       access: new FixedAccessPolicy("allow"),
       logger,
       clock,
+      settings: new InMemoryUserSettingsRepository(),
     });
     app = await createHttpServer(core, { publicUrl, version: "1.2.3" });
     const idempotency = new IdempotencyCache<unknown>({ clock, ttlMs: 60_000, maxEntries: 100 });

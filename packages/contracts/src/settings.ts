@@ -25,7 +25,7 @@ export const UserSettingsSchema = z.object({
 export const RevisionSchema = z.int().nonnegative();
 
 /** `GET /me/settings` and the result of a change. */
-export const UserSettingsResponseSchema = z.strictObject({
+export const UserSettingsResponseSchema = z.object({
   revision: RevisionSchema,
   settings: UserSettingsSchema,
 });

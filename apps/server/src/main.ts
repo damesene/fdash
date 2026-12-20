@@ -1,6 +1,7 @@
-import { resolve } from "node:path";
+import { dirname, resolve } from "node:path";
 import {
   AllowAllAccessPolicy,
+  JsonUserSettingsRepository,
   LocalRootRegistry,
   loadConfig,
   PinoLogger,
@@ -16,7 +17,8 @@ import { createHttpServer } from "./transport/http/create-http-server.ts";
  */
 
 const env = process.env;
-const loaded = await loadConfig({ file: env.FDASH_CONFIG ?? "/config/fdash.yaml", env });
+const configFile = resolve(env.FDASH_CONFIG ?? "/config/fdash.yaml");
+const loaded = await loadConfig({ file: configFile, env });
 if (!loaded.ok) {
   console.error(loaded.error.message);
   process.exit(1);
@@ -30,6 +32,8 @@ const core = createCore({
   access: new AllowAllAccessPolicy(),
   logger,
   clock: new SystemClock(),
+  // State files live next to the configuration (`/config/users/<userId>/settings.json`, brief 13).
+  settings: new JsonUserSettingsRepository(dirname(configFile)),
 });
 
 const app = await createHttpServer(core, {

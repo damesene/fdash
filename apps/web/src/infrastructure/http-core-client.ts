@@ -6,7 +6,9 @@ import {
   CSRF_HEADER,
   CSRF_HEADER_VALUE,
   encodeQuery,
+  type RouteBody,
   type RouteContract,
+  revisionTag,
   routes,
 } from "@fdash/contracts";
 import type { ClientResult, CoreClient, ServerVersions } from "@fdash/web-core";
@@ -61,18 +63,32 @@ export class HttpCoreClient implements CoreClient {
     return this.#call(routes.stat, { query: { path } });
   }
 
+  getSettings() {
+    return this.#call(routes.getSettings);
+  }
+
+  updateSettings(patch: RouteBody<typeof routes.updateSettings>, baseRevision: number) {
+    return this.#call(routes.updateSettings, { body: patch, revision: baseRevision });
+  }
+
   contentUrl(path: string, disposition: "inline" | "attachment"): string {
     return `${this.#baseUrl}${API_PREFIX}${routes.content.path}${encodeQuery({ path, disposition })}`;
   }
 
   async #call<C extends RouteContract & { response: NonNullable<RouteContract["response"]> }>(
     contract: C,
-    request: { readonly query?: Readonly<Record<string, string | undefined>>; readonly body?: unknown } = {},
+    request: {
+      readonly query?: Readonly<Record<string, string | undefined>>;
+      readonly body?: unknown;
+      /** Sent as `If-Match` (ADR-0019). */
+      readonly revision?: number;
+    } = {},
   ): Promise<ClientResult<ReturnType<C["response"]["parse"]>>> {
     const body = request.body;
     const headers: Record<string, string> = { accept: "application/json" };
     if (contract.mutating) headers[CSRF_HEADER] = CSRF_HEADER_VALUE;
     if (body !== undefined) headers["content-type"] = "application/json";
+    if (request.revision !== undefined) headers["if-match"] = revisionTag(request.revision);
     let response: Response;
     try {
       const query = request.query === undefined ? "" : encodeQuery(request.query);
@@ -107,7 +123,12 @@ export class HttpCoreClient implements CoreClient {
       return parsed.success
         ? {
             ok: false,
-            error: { kind: "api", code: parsed.data.error.code, message: parsed.data.error.message },
+            error: {
+              kind: "api",
+              code: parsed.data.error.code,
+              message: parsed.data.error.message,
+              ...(parsed.data.error.details === undefined ? {} : { details: parsed.data.error.details }),
+            },
           }
         : {
             ok: false,

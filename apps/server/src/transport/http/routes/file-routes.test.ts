@@ -7,7 +7,7 @@ import {
   SingleUserIdentityProvider,
   SystemClock,
 } from "@fdash/adapters-node";
-import { RecordingLogger } from "@fdash/application/testing";
+import { InMemoryUserSettingsRepository, RecordingLogger } from "@fdash/application/testing";
 import { CSRF_HEADER, DirectoryListingSchema, EntrySchema, encodeQuery, RootSchema } from "@fdash/contracts";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -46,6 +46,7 @@ describe("file routes over a real root", () => {
       access: new AllowAllAccessPolicy(),
       logger: new RecordingLogger(),
       clock: new SystemClock(),
+      settings: new InMemoryUserSettingsRepository(),
     });
     app = await createHttpServer(core, { publicUrl: null, version: "test", osPaths: [media] });
     await app.ready();

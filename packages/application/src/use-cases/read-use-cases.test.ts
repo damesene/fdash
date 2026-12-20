@@ -6,6 +6,7 @@ import { FakeArchiveProviderFactory } from "../testing/fake-archive-provider-fac
 import { FakeClock } from "../testing/fake-clock.ts";
 import { FixedAccessPolicy } from "../testing/fixed-access-policy.ts";
 import { InMemoryRootRegistry } from "../testing/in-memory-root-registry.ts";
+import { InMemoryUserSettingsRepository } from "../testing/in-memory-settings-repositories.ts";
 import { InMemoryVfs } from "../testing/in-memory-vfs.ts";
 import { decodeUtf8 } from "../testing/utf8.ts";
 import { createUseCases } from "./use-cases.ts";
@@ -26,7 +27,15 @@ function setup() {
     .seedDir("/docs/sub");
   const roots = new InMemoryRootRegistry([media]);
   const resolver = new RootResolver({ registry: roots, clock, idleGraceMs: 1000 });
-  return { media, useCases: createUseCases({ roots, resolver, access: new FixedAccessPolicy("allow") }) };
+  return {
+    media,
+    useCases: createUseCases({
+      roots,
+      resolver,
+      access: new FixedAccessPolicy("allow"),
+      settings: new InMemoryUserSettingsRepository(),
+    }),
+  };
 }
 
 describe("read use cases", () => {
@@ -94,7 +103,12 @@ describe("read use cases", () => {
       idleGraceMs: 1000,
       factory: new FakeArchiveProviderFactory(clock),
     });
-    const useCases = createUseCases({ roots, resolver, access: new FixedAccessPolicy("allow") });
+    const useCases = createUseCases({
+      roots,
+      resolver,
+      access: new FixedAccessPolicy("allow"),
+      settings: new InMemoryUserSettingsRepository(),
+    });
     const root = await useCases.getRoot.execute(OWNER_IDENTITY, p("media:/b.zip//acme-zip.zip:/"));
     expect(root.ok && root.value.label).toBe("b.zip");
   });
@@ -118,6 +132,7 @@ describe("read use cases", () => {
       roots,
       resolver: new RootResolver({ registry: roots, clock, idleGraceMs: 1 }),
       access,
+      settings: new InMemoryUserSettingsRepository(),
     });
     const result = await useCases.readContent.execute(OWNER_IDENTITY, p("media:/open-link"));
     expect(!result.ok && result.error.code).toBe("PERMISSION_DENIED");

@@ -1,0 +1,81 @@
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { DEFAULT_USER_SETTINGS } from "@fdash/application";
+import { OWNER_IDENTITY, unwrap, VfsPath } from "@fdash/domain";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { createTempDir, type TempDir } from "../test-support/temp-dir.ts";
+import { JsonUserSettingsRepository } from "./json-user-settings-repository.ts";
+
+const owner = OWNER_IDENTITY.id;
+
+describe("JsonUserSettingsRepository", () => {
+  let temp: TempDir;
+  let dir: string;
+  let repository: JsonUserSettingsRepository;
+
+  beforeEach(() => {
+    temp = createTempDir("settings");
+    dir = temp.path;
+    repository = new JsonUserSettingsRepository(dir);
+  });
+  afterEach(() => temp.remove());
+
+  it("returns defaults at revision 0 before anything is stored", async () => {
+    expect(unwrap(await repository.get(owner))).toEqual({ value: DEFAULT_USER_SETTINGS, revision: 0 });
+  });
+
+  it("stores a change atomically with the next revision and reads it back after a restart", async () => {
+    const home = unwrap(VfsPath.parseText("media:/Movies"));
+    const saved = unwrap(await repository.update(owner, { showHidden: true, homeFolder: home }, 0));
+    expect(saved.revision).toBe(1);
+    const reread = unwrap(await new JsonUserSettingsRepository(dir).get(owner));
+    expect(reread.revision).toBe(1);
+    expect(reread.value.showHidden).toBe(true);
+    expect(reread.value.homeFolder?.equals(home)).toBe(true);
+    const stored = JSON.parse(readFileSync(join(dir, "users", owner, "settings.json"), "utf8")) as Record<
+      string,
+      unknown
+    >;
+    expect(stored).toMatchObject({ schemaVersion: 1, revision: 1, settings: { showHidden: true } });
+    expect(readdirSync(join(dir, "users", owner))).toEqual(["settings.json"]);
+  });
+
+  it("refuses a change based on an old revision and writes nothing", async () => {
+    unwrap(await repository.update(owner, { theme: "dark" }, 0));
+    const stale = await repository.update(owner, { theme: "light" }, 0);
+    expect(!stale.ok && stale.error).toMatchObject({ code: "CONFLICT", details: { currentRevision: 1 } });
+    expect(unwrap(await repository.get(owner)).value.theme).toBe("dark");
+  });
+
+  it("serialises concurrent updates: exactly one of two based on the same revision wins", async () => {
+    const results = await Promise.all([
+      repository.update(owner, { theme: "dark" }, 0),
+      repository.update(owner, { theme: "light" }, 0),
+    ]);
+    expect(results.filter((result) => result.ok)).toHaveLength(1);
+    expect(unwrap(await repository.get(owner)).revision).toBe(1);
+  });
+
+  it("reports an unreadable file instead of replacing it", async () => {
+    mkdirSync(join(dir, "users", owner), { recursive: true });
+    writeFileSync(join(dir, "users", owner, "settings.json"), "{ not json");
+    const read = await repository.get(owner);
+    expect(!read.ok && read.error).toMatchObject({
+      code: "IO_ERROR",
+      details: { file: `users/${owner}/settings.json` },
+    });
+    const update = await repository.update(owner, { theme: "dark" }, 0);
+    expect(update.ok).toBe(false);
+    expect(readFileSync(join(dir, "users", owner, "settings.json"), "utf8")).toBe("{ not json");
+  });
+
+  it("refuses a file written by a newer fdash", async () => {
+    mkdirSync(join(dir, "users", owner), { recursive: true });
+    writeFileSync(
+      join(dir, "users", owner, "settings.json"),
+      JSON.stringify({ schemaVersion: 9, revision: 1, settings: {} }),
+    );
+    const read = await repository.get(owner);
+    expect(!read.ok && read.error.code).toBe("IO_ERROR");
+  });
+});
