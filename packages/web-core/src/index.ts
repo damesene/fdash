@@ -172,6 +172,13 @@ export {
   tapRowIcon,
 } from "./listing/touch-interaction.ts";
 export { type EditableName, editableName, parseEditedName, sameSegment } from "./names/edited-name.ts";
+export { addressOf, FILES_PREFIX } from "./navigation/files-address.ts";
+export { MemoryNavigationHistory } from "./navigation/memory-navigation-history.ts";
+export {
+  type AddressResolution,
+  type BackEntries,
+  NavigationController,
+} from "./navigation/navigation-controller.ts";
 export type {
   CallOptions,
   CallSignal,
@@ -181,6 +188,7 @@ export type {
   CoreSignal,
   UploadFile,
 } from "./ports/core-client.ts";
+export type { NavigationHistory, NavigationHistoryEntry } from "./ports/navigation-history.ts";
 export type { KeyEventLike, Platform } from "./ports/platform.ts";
 export type { SharedFilesSource } from "./ports/shared-files.ts";
 export {
