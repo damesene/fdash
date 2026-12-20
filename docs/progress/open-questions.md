@@ -113,8 +113,7 @@ recommendation with confidence, the default used if unanswered, and how hard it 
   - C. Wasm only. Cons: JavaScript authors must compile to Wasm (larger plugins, slower start).
 - **Mitigations for B:** JavaScript authors never need Wasm; the interface is message based (the
   plugin receives a message and returns messages, the host does all waiting and I/O), so it needs no
-  async inside Wasm; the SDK ships a local harness with a fake VFS and a message log; a small shared
-  JS engine (QuickJS through Javy, dynamically linked) is an option for JavaScript in Wasm.
+  async inside Wasm; the SDK ships a local harness with a fake VFS and a message log.
 - **Spike at the start of M5 (1 to 2 days), measuring:** message-based calls and file streaming from a
   Wasm component in the Node plugin host; size, start time and memory of a Rust plugin and of a
   JavaScript plugin compiled to Wasm; generating the TypeScript SDK and WIT from one definition.
