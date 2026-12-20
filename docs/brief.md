@@ -179,7 +179,7 @@ Additional rules:
   - `segments` are `EntryName`s relative to the root or mount directory.
   - Instances are immutable and created only through factories (`VfsPath.root`, `fromSegments`, `mountRoot`, `parse`, `parseText`); helpers `rootPath`, `rootKey`, `mountDepth`, `pathText`, `mountChain`, `pathLineage` live in the domain.
   - Wire and storage use the structured form (contracts `VfsPathSchema`; a segment on the wire is a string, or `{ bytes: base64 }` for a name that is not valid UTF-8). Mapping happens at the boundaries (`adapters-node/src/wire/path-dto.ts`, server mappers).
-  - **Text form for display and URLs only**: `media:/Movies/Alien (1979)`, the root itself `media:/`, inside a mount `media:/a.zip//acme-zip.zip:/dir/file`, nested `media:/a.zip//acme-zip.zip:/b.tar//acme-tar.tar:/x`. In names, `%`, `/`, `:`, control characters and escaped bytes are percent-encoded (`encodeSegment`, `decodeSegment`), so the text is unambiguous for every name, including names with a colon or a slash. Only the canonical escape is accepted (an escape that spells valid UTF-8 must be written literally), so each path has exactly one text. HTTP query parameters use the text form (`VfsPathTextSchema`); request and response bodies use the structured form.
+  - **Text form for display and URLs only**, Unix-like with the root id as the first segment (owner decision 2026-12-20): `/media/Movies/Alien (1979)`, the root itself `/media`, inside a mount `/media/a.zip//acme-zip.zip:/dir/file`, nested `/media/a.zip//acme-zip.zip:/b.tar//acme-tar.tar:/x`. The roots overview is `/` where a text is needed (path bar, editing); it is not a path. Root ids cannot contain `/`, `%` or `:` (`^[a-z0-9][a-z0-9_-]{0,31}$`), so the first segment is unambiguous, and a root has no trailing `/`. In names, `%`, `/`, `:`, control characters and escaped bytes are percent-encoded (`encodeSegment`, `decodeSegment`), so the text is unambiguous for every name, including names with a colon or a slash. Only the canonical escape is accepted (an escape that spells valid UTF-8 must be written literally), so each path has exactly one text. HTTP query parameters use the text form (`VfsPathTextSchema`); request and response bodies use the structured form.
   - `rootKey(path)` identifies the tree a path lives in (the configured root id, or a canonical text for a mount). It is the key of maps (providers, capabilities, mount lifetimes); it is never parsed.
 - **EntryName** (A1): one segment. Names whose bytes are valid UTF-8 are Unicode strings, never normalised and compared exactly (case folding only by root capability, `pathKey`). Bytes that are not valid UTF-8 (possible on Linux) are kept reversibly as lone surrogates U+DC80 to U+DCFF ("surrogate escape", `entryNameFromBytes`, `entryNameToBytes`); valid UTF-8 never decodes to a lone surrogate, so every file can be listed, opened, copied and renamed. Validation is generic: empty, `.`, `..`, NUL and other lone surrogates are rejected; `/`, `\` and `:` are allowed in the domain because paths are structured. A provider rejects names its platform cannot store (`/` on POSIX, reserved names on Windows) with `INVALID_NAME`. `displayName` renders escaped bytes as `\xNN` for messages. Property tests (fast-check) cover byte round trips, text round trips and canonical escapes.
 - **Mounted root** (temporary mount, owner decision A2): a file opened as a folder by a VFS provider contributed by a plugin, for example an archive. The mount is identified only by its source file and its provider (`<pluginId>.<providerId>`), so the same archive always gives the same path and a tab showing it recreates the mount after a restart. Mounts nest (an archive inside an archive: the source lies in another mount), up to 8 levels (`MAX_MOUNT_DEPTH`). A mounted root is read-only in v1, its label is the source file's name, and its capabilities come from the provider. The path bar builds its breadcrumb from the chain of sources (`media / a.zip / dir`).
@@ -642,7 +642,7 @@ Enter, Backspace and F5 are the core's open, parent and copy commands, which wor
 
 ## 9. Transport: HTTP and WebSocket API
 
-All routes are under `/api/v1`. Request and response bodies are zod schemas from `@fdash/contracts`; the server validates with `fastify-type-provider-zod` (OQ-1 proposes an own contract-driven route layer, ADR-0008); the web client imports the same schemas (no code generation). Paths in bodies use the structured form `{ rootId, mount?, segments[] }`; paths in query strings use the escaped text form (`media:/a.zip//acme-zip.zip:/dir`, 5.1).
+All routes are under `/api/v1`. Request and response bodies are zod schemas from `@fdash/contracts`; the server validates with `fastify-type-provider-zod` (OQ-1 proposes an own contract-driven route layer, ADR-0008); the web client imports the same schemas (no code generation). Paths in bodies use the structured form `{ rootId, mount?, segments[] }`; paths in query strings use the escaped text form (`/media/a.zip//acme-zip.zip:/dir`, 5.1).
 
 Every contract schema converts losslessly to JSON Schema (`z.toJSONSchema`, input and output side); a test walks all schemas and fails on constructs that do not convert (refinements, transforms, regex flags), so black-box clients and generated documentation can follow later (C2).
 
@@ -867,7 +867,7 @@ Plugin commands may recommend default keys in their manifest (for example Alt+F5
 
 ### 11.6 Desktop interaction
 
-- Two panels, each with a tab strip, an editable path bar with breadcrumbs, a details list (name, extension, size, modified, plugin columns) and a status line (selection count and size, free space).
+- Two panels, each with a tab strip, an editable path bar with breadcrumbs (a home icon for the roots overview, then the root and each folder; the edit field shows the text form, `/` on the roots overview), a details list (name, extension, size, modified, plugin columns) and a status line (selection count and size, free space).
 - Function-key bar at the bottom; jobs indicator with a badge, opening a jobs drawer with progress, cancel and pending questions.
 - Mouse: click selects, Ctrl+click toggles, Shift+click selects a range, double-click opens, right-click opens the context menu, drag and drop works between panels and onto tab headers.
 
@@ -1147,9 +1147,9 @@ Accept when: `docker compose up` on a clean machine works end to end following o
 | Term | Meaning |
 |---|---|
 | Root | Configured top-level location, usually a mounted volume, or a mounted root |
-| Mounted root (mount) | A file opened as a read-only folder by a plugin VFS provider; a path inside it carries `mount { source, providerId }`, text form `<source>//<providerId>:/...` |
+| Mounted root (mount) | A file opened as a read-only folder by a plugin VFS provider; a path inside it carries `mount { source, providerId }`, text form `<source>//<providerId>:/...` (`/media/a.zip//acme-zip.zip:/dir`) |
 | VFS provider (plugin) | Plugin code that presents a file (an archive) as a directory tree |
-| VfsPath | `{ rootId, mount?, segments[] }`: configured root, optional mount and name segments; the only path type in the core; text form for display and URLs only |
+| VfsPath | `{ rootId, mount?, segments[] }`: configured root, optional mount and name segments; the only path type in the core; text form `/rootId/a/b` for display and URLs only |
 | RootKey | Identity of the tree a path lives in (configured root id or canonical mount text); a map key, never parsed |
 | MessageTransport | The port for every process link: JSON messages plus raw binary streams |
 | Plugin sandbox | Process started by a job worker to run plugin provider or operation code with read access to its plugin directory only |

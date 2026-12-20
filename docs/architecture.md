@@ -74,7 +74,7 @@ generated violation test per forbidden pair or category.
    maps domain `Root` to `RootDto` and validates the response against the same schema.
 4. `ListRoots` reads `RootRegistry`; `LocalRootRegistry` holds roots from configuration. OS paths
    never leave the adapter.
-5. A listing (`GET /fs/list?path=<encodeQuery of the text form>`) is parsed strictly
+5. A listing (`GET /fs/list?path=<encodeQuery of the text form, /media/a/b>`) is parsed strictly
    (`decodeQuery`, canonical `VfsPath.parseText`), then `ListDirectory` asks the `AccessPolicy`,
    resolves the provider through `RootResolver` and `LocalVfsProvider` lists by real path. File
    content is the only response that is not JSON: it streams from the provider straight into the
@@ -111,7 +111,7 @@ The coordinators that drive this arrive with jobs (M3) and plugins (M5).
 ## Mounted roots and plugin operations
 
 An archive opened as a folder is a mounted root: a path inside it carries `mount { source,
-providerId }` (text `media:/a.zip//acme-zip.zip:/dir`, ADR-0004), so paths in tabs and jobs recreate
+providerId }` (text `/media/a.zip//acme-zip.zip:/dir`, ADR-0004), so paths in tabs and jobs recreate
 it after a restart. Enter mounts a file only when its extension matches a provider (confirmed by a
 declared signature); signature-only matches are offered under "Open as" (`detectVfsProviders`).
 Watching inside a mount watches the outermost source file; a change closes the mount. `RootResolver` (application) reaches configured roots through `RootRegistry` and opens
