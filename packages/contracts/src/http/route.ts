@@ -1,4 +1,5 @@
-import type { z } from "zod";
+import { z } from "zod";
+import { IdSchema } from "../common.ts";
 
 export type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
@@ -77,3 +78,6 @@ export function parseRevisionTag(header: string): number | undefined {
   const match = /^"(0|[1-9][0-9]{0,15})"$/.exec(header.trim());
   return match?.[1] === undefined ? undefined : Number(match[1]);
 }
+
+/** `:id` path parameters (tab sets, plans, jobs). */
+export const IdParams = z.object({ id: IdSchema });

@@ -9,6 +9,15 @@ import { z } from "zod";
 export const PLUGIN_ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,63}$/;
 
 /**
+ * The id of a VFS provider or operation, unique within its plugin and joined with the plugin id
+ * (`<plugin>.<id>`), so it follows the same rule as a plugin id.
+ */
+const ContributionIdSchema = z.string().regex(PLUGIN_ID_PATTERN);
+
+/** A file extension with its dot, lower case; several parts are allowed (`.tar.gz`). */
+const FileExtensionSchema = z.string().regex(/^(?:\.[a-z0-9]+)+$/, "Lower-case extension with dot expected");
+
+/**
  * A key chord in canonical keymap notation: modifiers in the order Ctrl, Alt, Shift, Meta, each at
  * most once, then the key (`Alt+F5`, `Ctrl+Shift+K`). Matched on the physical key. Canonical form
  * makes equal chords equal strings, so "take the recommended key only when it is free" is a plain
@@ -45,11 +54,9 @@ const FileSignatureSchema = z.strictObject({
  * server entry (`definePlugin({ vfsProviders: { <id>: ... } })`).
  */
 const VfsProviderContributionSchema = z.strictObject({
-  id: z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/),
+  id: ContributionIdSchema,
   label: z.string().min(1),
-  extensions: z
-    .array(z.string().regex(/^(?:\.[a-z0-9]+)+$/, "Lower-case extension with dot expected"))
-    .min(1),
+  extensions: z.array(FileExtensionSchema).min(1),
   signatures: z.array(FileSignatureSchema).default([]),
 });
 
@@ -59,7 +66,7 @@ const VfsProviderContributionSchema = z.strictObject({
  * builds the plan with the declared outputs.
  */
 const OperationContributionSchema = z.strictObject({
-  id: z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/),
+  id: ContributionIdSchema,
   title: z.string().min(1),
   /**
    * What each declared output of the operation is: one `file` written exactly (pack), or a
@@ -82,7 +89,7 @@ const ViewerContributionSchema = z.strictObject({
   id: z.string().min(1),
   title: z.string().min(1),
   page: PageSchema,
-  extensions: z.array(z.string().regex(/^(?:\.[a-z0-9]+)+$/)).default([]),
+  extensions: z.array(FileExtensionSchema).default([]),
   mimeTypes: z.array(z.string().min(1)).default([]),
   mobile: z.boolean(),
 });
