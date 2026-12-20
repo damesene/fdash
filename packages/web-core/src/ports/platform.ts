@@ -38,6 +38,8 @@ export interface Platform {
   readonly history: NavigationHistory;
   /** Puts text on the system clipboard; resolves to `false` when the environment refuses. */
   copyText(text: string): Promise<boolean>;
+  /** The current time in milliseconds since the epoch (the UI's clock; tests set it). */
+  readonly now: () => number;
 }
 
 /** The parts of a key event the keymap reads, plus what it needs to decide and to stop the default. */

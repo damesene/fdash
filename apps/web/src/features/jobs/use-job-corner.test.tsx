@@ -1,0 +1,47 @@
+// @vitest-environment happy-dom
+import type { JobDto } from "@fdash/contracts";
+import { JOB_CARD_HIDE_MS } from "@fdash/web-core";
+import { act, renderHook } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { useJobCorner } from "./use-job-corner.ts";
+
+beforeEach(() => vi.useFakeTimers());
+afterEach(() => vi.useRealTimers());
+
+const job = (status: JobDto["status"]): JobDto => ({
+  id: "a",
+  kind: "plan",
+  status,
+  label: "Job a",
+  progress: { phase: "working", bytesDone: 0, itemsDone: 0 },
+  createdAt: 1,
+  attempt: 1,
+});
+
+describe("useJobCorner (M4-11: the clock is injected)", () => {
+  it("hides a succeeded job's card when the injected clock says so, not the wall clock", () => {
+    let time = 1000;
+    const { result, rerender } = renderHook(
+      ({ jobs }: { jobs: readonly JobDto[] }) => useJobCorner(jobs, true, () => time),
+      { initialProps: { jobs: [] as readonly JobDto[] } },
+    );
+    time = 1100;
+    rerender({ jobs: [job("running")] });
+    time = 2000;
+    rerender({ jobs: [job("succeeded")] });
+    expect(result.current.cards.cards.map((card) => card.id)).toEqual(["a"]);
+
+    // The wall clock runs past the hide time; the app's clock is 1 ms short of it.
+    time = 2000 + JOB_CARD_HIDE_MS - 1;
+    act(() => {
+      vi.advanceTimersByTime(JOB_CARD_HIDE_MS);
+    });
+    expect(result.current.cards.cards.map((card) => card.id)).toEqual(["a"]);
+
+    time = 2000 + JOB_CARD_HIDE_MS;
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+    expect(result.current.cards.cards).toEqual([]);
+  });
+});

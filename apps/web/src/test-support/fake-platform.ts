@@ -23,6 +23,7 @@ export function fakePlatform(overrides: Partial<Platform> = {}) {
     },
     history: new MemoryNavigationHistory(),
     copyText: () => Promise.resolve(true),
+    now: () => 0,
     ...overrides,
   };
   return {

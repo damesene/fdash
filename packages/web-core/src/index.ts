@@ -96,6 +96,7 @@ export {
 export {
   dismissJobCard,
   INITIAL_JOB_CARD_STATE,
+  JOB_CARD_HIDE_MS,
   type JobCardState,
   type JobCards,
   type JobsSummary,

@@ -85,7 +85,7 @@ export function AppShell({
   const tabDefaults = useTabDefaultsSync(store, settings, settingsQuery.data !== undefined);
   const signals = usePanelSignals(workspace.activePanel);
   const quickSearch = useQuickSearch(store, rowsRef, collator);
-  const corner = useJobCorner(jobs, data.jobsLoaded);
+  const corner = useJobCorner(jobs, data.jobsLoaded, platform.now);
   const menus = useShellMenus(store, rowsRef);
   const [dragging, setDragging] = useState(false);
   const [questions, setQuestions] = useState<QuestionState>(INITIAL_QUESTION_STATE);
