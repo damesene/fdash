@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative, sep } from "node:path";
 import fastifyStatic from "@fastify/static";
 import { SystemClock } from "@fdash/adapters-node";
 import { type Clock, IdempotencyCache } from "@fdash/application";
@@ -23,6 +23,7 @@ import { registerJobRoutes } from "./routes/job-routes.ts";
 import { registerSettingsRoutes } from "./routes/settings-routes.ts";
 import { registerUploadRoute } from "./routes/upload-route.ts";
 import { registerUserDataRoutes } from "./routes/user-data-routes.ts";
+import { staticCacheControl } from "./static-cache.ts";
 
 export interface HttpServerOptions {
   /** Used for the Origin check; `null` falls back to the request's Host header. */
@@ -117,7 +118,13 @@ export async function createHttpServer(core: Core, options: HttpServerOptions): 
 
   const staticDir = options.staticDir;
   if (staticDir !== undefined && existsSync(join(staticDir, "index.html"))) {
-    await app.register(fastifyStatic, { root: staticDir, wildcard: false });
+    await app.register(fastifyStatic, {
+      root: staticDir,
+      wildcard: false,
+      setHeaders: (reply, path) => {
+        reply.header("cache-control", staticCacheControl(relative(staticDir, path).split(sep).join("/")));
+      },
+    });
   }
   app.setNotFoundHandler((request, reply) => {
     const isApi = request.url === API_PREFIX || request.url.startsWith(`${API_PREFIX}/`);
@@ -128,7 +135,10 @@ export async function createHttpServer(core: Core, options: HttpServerOptions): 
       staticDir !== undefined &&
       existsSync(join(staticDir, "index.html"))
     ) {
-      return reply.type("text/html").sendFile("index.html");
+      return reply
+        .type("text/html")
+        .header("cache-control", staticCacheControl("index.html"))
+        .sendFile("index.html");
     }
     return sendError(reply, domainError("NOT_FOUND", `No route ${request.method} ${request.url}`), context);
   });

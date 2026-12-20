@@ -27,6 +27,8 @@ describe("serving the web app", () => {
     mkdirSync(join(web, "assets"));
     writeFileSync(join(web, "index.html"), "<!doctype html><title>fdash</title>");
     writeFileSync(join(web, "assets", "app-1.js"), "export {};");
+    writeFileSync(join(web, "sw.js"), "self.addEventListener('fetch', () => {});");
+    writeFileSync(join(web, "manifest.webmanifest"), '{"name":"fdash"}');
     const core = createCore({
       roots: new InMemoryRootRegistry([]),
       identity: new SingleUserIdentityProvider(),
@@ -70,5 +72,29 @@ describe("serving the web app", () => {
     expect(chunk.json()).toMatchObject({ error: { code: "NOT_FOUND" } });
     const fetched = await app.inject({ method: "GET", url: "/logo.svg", headers: { accept: "*/*" } });
     expect(fetched.statusCode).toBe(404);
+  });
+
+  it("never lets an HTTP cache keep the page, the service worker or the manifest (brief 11.9)", async () => {
+    for (const url of ["/", "/index.html", "/sw.js", "/manifest.webmanifest"]) {
+      const response = await app.inject({ method: "GET", url });
+      expect(response.statusCode, url).toBe(200);
+      expect(response.headers["cache-control"], url).toBe("no-cache");
+    }
+    const fallback = await app.inject({
+      method: "GET",
+      url: "/media/Movies",
+      headers: { "sec-fetch-dest": "document" },
+    });
+    expect(fallback.headers["cache-control"]).toBe("no-cache");
+    const worker = await app.inject({ method: "GET", url: "/sw.js" });
+    expect(worker.headers["content-type"]).toMatch(/^(text|application)\/javascript/);
+    expect(worker.headers["service-worker-allowed"]).toBeUndefined();
+    const manifest = await app.inject({ method: "GET", url: "/manifest.webmanifest" });
+    expect(manifest.headers["content-type"]).toMatch(/^application\/manifest\+json/);
+  });
+
+  it("lets browsers keep hashed assets for good", async () => {
+    const asset = await app.inject({ method: "GET", url: "/assets/app-1.js" });
+    expect(asset.headers["cache-control"]).toBe("public, max-age=31536000, immutable");
   });
 });
