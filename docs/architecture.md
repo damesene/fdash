@@ -127,11 +127,16 @@ through short-lived capability URLs. Plugins and fdash negotiate capabilities in
 ## Stored state
 
 Every stored JSON format has a `schemaVersion` and migrations (`defineVersionedFormat`, ADR-0018);
-`fdash.yaml` has `version: 1`. User settings, tab sets (one revision per set) and the bookmark list
-carry a revision, and a stale change fails with `CONFLICT` (ADR-0019). Per user, they live in
-`/config/users/<userId>/settings.json`, `tab-sets.json` and `bookmarks.json`; an invalid file stops
-startup. Clipboard drafts are jobs with status `draft` in SQLite and expire after
-`jobs.draftExpiryHours`. Interrupted jobs that cannot be decoded are `notResumable`.
+`fdash.yaml` has `version: 1`. User settings, tab sets (one revision per set, taken from a counter
+per user file so it never repeats after a delete; at most 200 sets of 50 tabs per panel) and the
+bookmark list carry a revision, and a stale change fails with `CONFLICT` (ADR-0019). Per user, they
+live in `/config/users/<userId>/settings.json`, `tab-sets.json` and `bookmarks.json`; an invalid file
+stops startup. Clipboard drafts are jobs with status `draft` in SQLite (at most 50,000 sources, a cut
+only on writable roots) and expire after `jobs.draftExpiryHours`: `Maintenance` asks the
+`JobCoordinator` (`expireDrafts`), which removes them on its chain and publishes `job.removed`;
+`JobRepository.prune` removes finished jobs only. Interrupted jobs that cannot be decoded are
+`notResumable`. A resumed job that waits for the startup cleanup stays `running` with
+`progress.waiting` set (live only, never stored).
 
 ## PWA (M4)
 
