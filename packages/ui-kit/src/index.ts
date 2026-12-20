@@ -12,13 +12,13 @@ export { cn } from "./cn.ts";
 export { Dialog, type DialogProps } from "./dialog.tsx";
 export {
   type ClickPointer,
-  COMPACT_ROW_HEIGHT,
   FILE_ROW_HEIGHT,
   FileList,
   type FileListColumn,
   type FileListProps,
   type FileListRow,
   type FileListVariant,
+  TOUCH_ROW_HEIGHT,
 } from "./file-list.tsx";
 export { type FunctionKey, FunctionKeyBar, type FunctionKeyBarProps } from "./function-key-bar.tsx";
 export { IconButton, type IconButtonProps } from "./icon-button.tsx";

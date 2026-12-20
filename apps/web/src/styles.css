@@ -71,12 +71,33 @@ body,
   font-size: 1rem;
   margin: 0;
 }
-.fd-notice {
+.fd-notice,
+.fd-reconnecting {
   flex: 1 1 8rem;
   min-width: 0;
   margin: 0;
   color: var(--fd-muted);
   overflow-wrap: anywhere;
+}
+/* An empty notice takes no room (a live region stays in the page so later text is announced). */
+.fd-notice:empty {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.fd-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-left: auto;
+}
+.fd-header-actions button {
+  min-width: 0;
 }
 .fd-banner {
   grid-area: banner;
@@ -131,10 +152,18 @@ body,
   border-right: 1px solid var(--fd-border);
   background: transparent;
   padding: 0.3rem 0.75rem;
-  white-space: nowrap;
   max-width: 14rem;
+}
+/*
+ * The text of a control that may be cut: the label, not the control, clips it, so a control's
+ * touch extension (::after) is never clipped with it.
+ */
+.fd-label {
+  display: block;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .fd-tab[aria-selected="true"] {
   font-weight: 600;
@@ -152,15 +181,22 @@ body,
   flex: 1;
   min-width: 0;
   overflow: hidden;
+  display: flex;
 }
 .fd-path-bar input {
   flex: 1;
   min-width: 0;
   font: inherit;
 }
+/*
+ * The path starts at the left while it fits; when it is too long, the deepest folders stay visible
+ * and its start is cut off (the list shrinks to its content, and overflows at its start).
+ */
 .fd-crumbs {
   display: flex;
-  /* The deepest folders stay visible; the start of a long path is cut off. */
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
   justify-content: flex-end;
   list-style: none;
   margin: 0;
@@ -174,15 +210,13 @@ body,
 }
 .fd-crumbs li {
   display: flex;
+  align-items: center;
   min-width: 0;
   flex: 0 1 auto;
 }
 .fd-crumbs button {
   min-width: 0;
   max-width: 14rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .fd-crumbs button,
 .fd-path-edit {
@@ -409,10 +443,6 @@ body,
 .fd-action-bar button {
   flex: 1 1 0;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  min-height: 48px;
   border: 0;
   border-right: 1px solid var(--fd-border);
   background: transparent;
@@ -494,12 +524,26 @@ body,
   display: block;
   min-width: 0;
 }
+/* Every part has its area: an absent pull indicator leaves its row empty, nothing moves (W-3). */
 .fd-single {
   position: relative;
   height: 100%;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "strip" "path" "pull" "pager" "status";
   grid-template-rows: auto auto auto minmax(0, 1fr) auto;
   min-width: 0;
+}
+.fd-single-strip {
+  grid-area: strip;
+  min-width: 0;
+}
+.fd-single-path {
+  grid-area: path;
+  min-width: 0;
+}
+.fd-single > .fd-status-line {
+  grid-area: status;
 }
 .fd-tab-separator {
   display: inline-block;
@@ -508,14 +552,14 @@ body,
   background: var(--fd-border);
 }
 .fd-pull {
-  grid-row: 3;
+  grid-area: pull;
   margin: 0;
   text-align: center;
   padding: 0.3rem;
   color: var(--fd-muted);
 }
 .fd-pager {
-  grid-row: 4;
+  grid-area: pager;
   display: flex;
   overflow-x: auto;
   overflow-y: hidden;
@@ -581,22 +625,16 @@ body,
   grid-template-rows: auto auto;
   align-content: center;
   padding: 0 0.75rem;
+  line-height: 1.25;
 }
+/* The second line is smaller so both fit the 44 px row. */
 .fd-file-list-compact .fd-row-detail {
   padding-left: 1.2rem;
-  font-size: 0.85em;
+  font-size: 0.8em;
   color: var(--fd-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-/* Touch targets of at least 44 px (brief 11.7 item 11). */
-.fd-shell[data-layout="single"] button,
-.fd-shell[data-input="coarse"] button,
-.fd-shell[data-layout="single"] select,
-.fd-shell[data-layout="single"] input {
-  min-height: 44px;
-  min-width: 44px;
 }
 .fd-picker-group,
 .fd-bookmarks-group,
@@ -610,4 +648,60 @@ body,
   float: left;
   padding: 0;
   margin-right: 0.4rem;
+}
+
+/* Phone and touch sizes (M4): last, so they win over the rules above. */
+/*
+ * Touch targets of at least 44 px (brief 11.7 item 11) in the single layout and for a coarse
+ * pointer: controls look compact (34 px tall, at least 44 px wide) and a transparent ::after extends
+ * their hit area 5 px up and down, to 44 px. Controls side by side are at least 44 px wide, so no
+ * extension covers a neighbour; rows of controls keep 5 px to the next row (padding or gaps), and
+ * containers that clip or scroll get 5 px of vertical padding so the extension is not cut off. File
+ * list rows are the target themselves (44 px). Inputs keep a 44 px box.
+ */
+.fd-shell:is([data-layout="single"], [data-input="coarse"]) button {
+  position: relative;
+  min-height: 34px;
+  min-width: 44px;
+}
+.fd-shell:is([data-layout="single"], [data-input="coarse"]) button::after {
+  content: "";
+  position: absolute;
+  inset: -5px 0;
+}
+.fd-shell:is([data-layout="single"], [data-input="coarse"]) :is(.fd-tab-strip, .fd-crumbs, .fd-action-bar) {
+  padding-block: 5px;
+}
+.fd-shell:is([data-layout="single"], [data-input="coarse"]) .fd-path-bar {
+  padding-block: 0;
+}
+.fd-shell:is([data-layout="single"], [data-input="coarse"]) :is(select, input) {
+  min-height: 44px;
+  min-width: 44px;
+}
+.fd-shell:is([data-layout="single"], [data-input="coarse"])
+  :is(.fd-menu, .fd-dialog-actions, .fd-picker ul, .fd-bookmarks ul) {
+  gap: 10px;
+}
+/*
+ * On a phone the title and the buttons share one row (the buttons shrink with an ellipsis before
+ * anything wraps); a notice gets its own row below them only when it has text.
+ */
+.fd-shell[data-layout="single"] .fd-header {
+  gap: 0.25rem 0.5rem;
+  padding: 0.25rem 0.5rem;
+}
+.fd-shell[data-layout="single"] .fd-header-actions {
+  flex: 1 1 0;
+  justify-content: flex-end;
+  gap: 0.25rem;
+}
+.fd-shell[data-layout="single"] .fd-header-actions button {
+  flex: 0 1 auto;
+  padding-inline: 0.3rem;
+}
+.fd-shell[data-layout="single"] .fd-notice,
+.fd-shell[data-layout="single"] .fd-reconnecting {
+  order: 1;
+  flex: 1 0 100%;
 }

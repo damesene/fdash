@@ -2,14 +2,14 @@ import type { EntryDto, JobDto, VfsPathDto } from "@fdash/contracts";
 import { describe, expect, it } from "vitest";
 import { CommandRegistry } from "../commands/command-registry.ts";
 import { entryRows, nameCollator, rootRows, viewEntries } from "../listing/listing-view.ts";
+import { workspaceReducer } from "../workspace/workspace.ts";
 import {
   createWorkspace,
   DEFAULT_TAB_DEFAULTS,
   type TabLocation,
   type WorkspaceAction,
   type WorkspaceState,
-  workspaceReducer,
-} from "../workspace/workspace.ts";
+} from "../workspace/workspace-state.ts";
 import { clipboardDrafts, draftChoice, draftToUse } from "./clipboard.ts";
 import { CLIPBOARD_COMMANDS, type ClipboardContext } from "./clipboard-commands.ts";
 

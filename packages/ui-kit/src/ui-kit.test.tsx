@@ -2,7 +2,13 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { Banner } from "./banner.tsx";
-import { FileList, type FileListProps, type FileListRow } from "./file-list.tsx";
+import {
+  FILE_ROW_HEIGHT,
+  FileList,
+  type FileListProps,
+  type FileListRow,
+  TOUCH_ROW_HEIGHT,
+} from "./file-list.tsx";
 import { FunctionKeyBar } from "./function-key-bar.tsx";
 import { PathBar } from "./path-bar.tsx";
 import { StatusMessage } from "./status-message.tsx";
@@ -83,6 +89,39 @@ describe("FileList", () => {
     expect(list.getAttribute("aria-activedescendant")).toBe(last.id);
     expect(last.getAttribute("aria-posinset")).toBe("10000");
     expect(last.getAttribute("aria-setsize")).toBe("10000");
+  });
+
+  it("reports the row pressed, and a press on blank space or the header as no row (W-1)", () => {
+    const pressed: (number | null)[] = [];
+    fileList({ onRowPress: (index) => pressed.push(index) });
+    fireEvent.pointerDown(screen.getByRole("option", { name: "c.mkv" }));
+    fireEvent.pointerDown(screen.getByRole("listbox", { name: "Files in Movies" }));
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Size" }));
+    fireEvent.pointerDown(screen.getByRole("option", { name: "a.mkv" }));
+    expect(pressed).toEqual([2, null, null, 0]);
+  });
+
+  it("makes rows touch targets for a coarse pointer in any variant (W-10)", () => {
+    const height = () => screen.getByRole("option", { name: "a.mkv" }).style.height;
+    fileList();
+    expect(height()).toBe(`${FILE_ROW_HEIGHT}px`);
+    cleanup();
+    fileList({ coarse: true });
+    expect(height()).toBe(`${TOUCH_ROW_HEIGHT}px`);
+    cleanup();
+    fileList({ coarse: true, variant: "compact" });
+    expect(height()).toBe(`${TOUCH_ROW_HEIGHT}px`);
+    expect(TOUCH_ROW_HEIGHT).toBeGreaterThanOrEqual(44);
+  });
+
+  it("hands its scrolling element to the app", () => {
+    let element: HTMLDivElement | null = null;
+    fileList({
+      viewportRef: (node) => {
+        element = node;
+      },
+    });
+    expect(element).toBe(screen.getByRole("listbox", { name: "Files in Movies" }));
   });
 });
 

@@ -89,7 +89,7 @@ export function PathBar(props: PathBarProps) {
                 aria-current={index === props.crumbs.length - 1 ? "location" : undefined}
                 onClick={() => props.onCrumb(index)}
               >
-                {crumb.label}
+                <span className="fd-label">{crumb.label}</span>
               </button>
             </li>
           ))}

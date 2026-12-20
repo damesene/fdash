@@ -1,13 +1,13 @@
 import type { EntryDto, VfsPathDto } from "@fdash/contracts";
 import { describe, expect, it } from "vitest";
 import { entryRows, nameCollator, rootRows, viewEntries } from "../listing/listing-view.ts";
+import { workspaceReducer } from "../workspace/workspace.ts";
 import {
   createWorkspace,
   DEFAULT_TAB_DEFAULTS,
   type TabLocation,
   type WorkspaceState,
-  workspaceReducer,
-} from "../workspace/workspace.ts";
+} from "../workspace/workspace-state.ts";
 import { CommandRegistry } from "./command-registry.ts";
 import { FILE_COMMANDS, type FileAction, type FileContext, type TargetRequest } from "./file-commands.ts";
 

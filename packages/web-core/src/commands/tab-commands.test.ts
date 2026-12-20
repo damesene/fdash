@@ -1,12 +1,12 @@
 import type { BookmarkDto, TabSetDto, VfsPathDto } from "@fdash/contracts";
 import { describe, expect, it } from "vitest";
+import { workspaceReducer } from "../workspace/workspace.ts";
 import {
   createWorkspace,
   DEFAULT_TAB_DEFAULTS,
   type WorkspaceAction,
   type WorkspaceState,
-  workspaceReducer,
-} from "../workspace/workspace.ts";
+} from "../workspace/workspace-state.ts";
 import { CommandRegistry } from "./command-registry.ts";
 import { TAB_MENU_COMMANDS, type TabMenuContext } from "./tab-commands.ts";
 

@@ -9,7 +9,7 @@ import {
   type Layout,
   type Platform,
 } from "@fdash/web-core";
-import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 export interface LayoutState {
   /** `undefined` until the shell was measured once (before the first paint). */
@@ -26,7 +26,8 @@ export interface LayoutState {
 /**
  * Layout and input policy in the page (brief 11.3): the shell's width, measured on every resize,
  * goes through `decideLayout` with the layout shown now, so the hysteresis holds; the device's
- * overrides come from the `DeviceSettingsStore`. Switching layouts changes only what is shown:
+ * overrides come from the `DeviceSettingsStore`, and the input mode follows the primary pointer as it
+ * changes (`Platform.onCoarsePointerChange`). Switching layouts changes only what is shown:
  * tabs and selection stay in the workspace model.
  */
 export function useLayout(store: DeviceSettingsStore, platform: Platform): LayoutState {
@@ -34,7 +35,7 @@ export function useLayout(store: DeviceSettingsStore, platform: Platform): Layou
   const [layout, setLayout] = useState<Layout | undefined>(undefined);
   const [width, setWidth] = useState(0);
   const [element, setElement] = useState<HTMLElement | null>(null);
-  const [coarse] = useState(() => platform.coarsePointer());
+  const [coarse, setCoarse] = useState(() => platform.coarsePointer());
   const override = useRef(deviceSettings.layout);
   override.current = deviceSettings.layout;
   const lastWidth = useRef(0);
@@ -53,6 +54,12 @@ export function useLayout(store: DeviceSettingsStore, platform: Platform): Layou
     observer.observe(element);
     return () => observer.disconnect();
   }, [element, decide]);
+
+  // A hybrid device can switch its primary pointer (tablet mode, a docked mouse) (W-14).
+  useEffect(() => {
+    setCoarse(platform.coarsePointer());
+    return platform.onCoarsePointerChange(setCoarse);
+  }, [platform]);
 
   const saveDeviceSettings = useCallback(
     (next: DeviceSettings) => {

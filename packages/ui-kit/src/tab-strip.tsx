@@ -1,4 +1,4 @@
-import type { MouseEvent } from "react";
+import { type MouseEvent, useRef } from "react";
 
 export interface TabStripTab {
   readonly id: string;
@@ -18,8 +18,11 @@ export interface TabStripProps {
   readonly newTabLabel: string;
   readonly onActivate: (tabId: string) => void;
   readonly onNewTab: () => void;
-  /** A pointer went down on a tab (the tab a long-press opens the menu of). */
-  readonly onTabPress?: (tabId: string) => void;
+  /**
+   * A pointer went down in the strip: on tab `tabId`, or elsewhere (`null`: the "+" button, empty
+   * strip space). The tab a long-press opens the menu of; `null` means none.
+   */
+  readonly onTabPress?: (tabId: string | null) => void;
   /** Right-click on a tab: its menu. */
   readonly onTabMenu?: (tabId: string) => void;
   /** Receives each tab's element (drop targets of a drag). */
@@ -33,8 +36,16 @@ export interface TabStripProps {
  * take keyboard focus themselves, so focus stays in the file list.
  */
 export function TabStrip(props: TabStripProps) {
+  // The tab a pointer went down on, until the press reaches the strip itself (it bubbles there).
+  const pressedTab = useRef<string | null>(null);
   return (
-    <div className="fd-tab-strip">
+    <div
+      className="fd-tab-strip"
+      onPointerDown={() => {
+        props.onTabPress?.(pressedTab.current);
+        pressedTab.current = null;
+      }}
+    >
       <div role="tablist" aria-label={props.label}>
         {props.tabs.map((tab) => [
           tab.separatorBefore === true ? (
@@ -50,15 +61,19 @@ export function TabStrip(props: TabStripProps) {
             className={`fd-tab${props.dropTabId === tab.id ? " fd-tab-drop" : ""}`}
             aria-label={tab.locked ? `${tab.title}, ${props.lockedLabel}` : tab.title}
             onClick={() => props.onActivate(tab.id)}
-            onPointerDown={() => props.onTabPress?.(tab.id)}
+            onPointerDown={() => {
+              pressedTab.current = tab.id;
+            }}
             onContextMenu={(event: MouseEvent) => {
               if (props.onTabMenu === undefined) return;
               event.preventDefault();
               props.onTabMenu(tab.id);
             }}
           >
-            {tab.locked ? <span aria-hidden="true">🔒 </span> : null}
-            {tab.title}
+            <span className="fd-label">
+              {tab.locked ? <span aria-hidden="true">🔒 </span> : null}
+              {tab.title}
+            </span>
           </button>,
         ])}
       </div>

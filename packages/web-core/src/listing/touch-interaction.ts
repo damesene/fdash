@@ -1,16 +1,28 @@
 /**
  * Touch selection (brief 11.7 item 5), as pure functions like `clickRow` for the mouse. Selection
  * mode is not stored separately: a tab is in selection mode while its selection is not empty. So
- * it ends when the last item is toggled off or the selection is cleared (the system back gesture
- * and Escape run `selection.clear`), and a selection kept across a resize or a layout switch
- * keeps the mode too. The cursor marks the last item touched and anchors ranges.
+ * it ends when the last item is toggled off or the selection is cleared (Escape runs
+ * `selection.clear`, and so does the system back gesture in the single layout, see
+ * {@link backEndsSelection}), and a selection kept across a resize or a layout switch keeps the
+ * mode too. The cursor marks the last item touched and anchors ranges.
  */
-import { sameName, type TabState, type WorkspaceAction } from "../workspace/workspace.ts";
+
+import type { Layout } from "../layout/layout-policy.ts";
+import { sameName, type TabState, type WorkspaceAction } from "../workspace/workspace-state.ts";
 import { type Row, rangeNames } from "./listing-view.ts";
 
 /** Whether a tab is in selection mode. */
 export function inSelectionMode(tab: TabState): boolean {
   return tab.selection.length > 0;
+}
+
+/**
+ * Whether the system back gesture ends selection mode now instead of leaving the app: in the
+ * single layout while the shown tab is in selection mode. The app adds a back entry for as long as
+ * this holds (`Platform.pushBackEntry`) and runs `selection.clear` when it is used.
+ */
+export function backEndsSelection(layout: Layout, tab: TabState): boolean {
+  return layout === "single" && inSelectionMode(tab);
 }
 
 /**

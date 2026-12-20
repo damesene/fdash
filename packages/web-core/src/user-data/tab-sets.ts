@@ -4,7 +4,7 @@
  * tabs, and a panel without folders shows the roots overview.
  */
 import type { TabSetDto, VfsPathDto } from "@fdash/contracts";
-import type { TabDefaults, WorkspaceAction, WorkspaceState } from "../workspace/workspace.ts";
+import type { TabDefaults, WorkspaceAction, WorkspaceState } from "../workspace/workspace-state.ts";
 
 export interface TabSetContent {
   readonly panels: readonly [readonly VfsPathDto[], readonly VfsPathDto[]];

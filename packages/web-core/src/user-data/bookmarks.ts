@@ -3,7 +3,7 @@
  * removing are pure changes of the list; the app saves the result based on the revision it read.
  */
 import type { BookmarkDto, VfsPathDto } from "@fdash/contracts";
-import { sameLocation } from "../workspace/workspace.ts";
+import { sameLocation } from "../workspace/workspace-state.ts";
 
 export function isBookmarked(bookmarks: readonly BookmarkDto[], path: VfsPathDto): boolean {
   return bookmarks.some((bookmark) => sameLocation(bookmark.path, path));

@@ -1,3 +1,4 @@
+import { PAGE_SETTLE_MS, pageAfterSwipe } from "@fdash/web-core";
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { type TouchGestureHandlers, useTouchGestures } from "../features/gestures/use-touch-gestures.ts";
 
@@ -13,17 +14,12 @@ export interface PagerProps {
   readonly onSnap: (index: number) => void;
 }
 
-/** Part of the width a swipe must cover to turn the page (or a quick flick). */
-const TURN_FRACTION = 0.25;
-const FLICK_PX_PER_MS = 0.4;
-/** Longest wait for a smooth scroll to come to rest. */
-const SETTLE_MS = 600;
-
 /**
  * Horizontally paged views with CSS scroll-snap (`scroll-snap-type: x mandatory`, brief 11.7 item
  * 1). The browser pans only vertically here (`touch-action: pan-y`), so the gesture tracker decides
  * every horizontal movement: the direction lock, edge exclusion and selection mode keep a gesture
- * from paging. A swipe drags the pages with the finger, then a smooth scroll snaps to the page.
+ * from paging. A swipe drags the pages with the finger, then a smooth scroll snaps to the page
+ * `pageAfterSwipe` (web-core) chose.
  * Pages away from the current one are empty placeholders, and the neighbours are inert.
  */
 export function Pager(props: PagerProps) {
@@ -45,7 +41,7 @@ export function Pager(props: PagerProps) {
       if (index !== latest.current.current) latest.current.onSnap(index);
     };
     element.addEventListener("scrollend", done);
-    setTimeout(done, SETTLE_MS);
+    setTimeout(done, PAGE_SETTLE_MS);
     element.scrollTo({ left: index * width(), behavior: "smooth" });
   };
 
@@ -64,10 +60,8 @@ export function Pager(props: PagerProps) {
       if (element === null || swipeBase.current === null) return;
       swipeBase.current = null;
       element.style.scrollSnapType = "";
-      const turn = Math.abs(dx) > width() * TURN_FRACTION || Math.abs(velocity) > FLICK_PX_PER_MS;
-      const step = turn ? (dx < 0 ? 1 : -1) : 0;
-      const target = Math.min(latest.current.count - 1, Math.max(0, latest.current.current + step));
-      settleOn(target);
+      const { current, count } = latest.current;
+      settleOn(pageAfterSwipe({ current, count, dx, velocity, width: width() }));
     },
   });
 

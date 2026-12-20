@@ -1,0 +1,67 @@
+import { type DeviceSettings, tabSetOf } from "@fdash/web-core";
+import type { TFunction } from "i18next";
+import { useState } from "react";
+import { errorText, failureText } from "../errors/error-text.ts";
+import type { SettingsPatch, useSaveSettings } from "../settings/use-settings.ts";
+import type { useUserDataActions } from "../user-data/use-user-data.ts";
+import type { WorkspaceStore } from "../workspace/workspace-store.ts";
+
+/** The tab set name dialog's state: saving, or the error of the last attempt. */
+export interface SavingTabSet {
+  readonly busy: boolean;
+  readonly error: string | null;
+}
+
+/**
+ * The settings dialog and the tab set name dialog: whether they are open, and what saving them
+ * does (device settings stay on the device; user settings and tab sets go to the core).
+ */
+export function useShellDialogActions(options: {
+  readonly t: TFunction;
+  readonly store: WorkspaceStore;
+  readonly save: ReturnType<typeof useSaveSettings>;
+  readonly userData: ReturnType<typeof useUserDataActions>;
+  readonly saveDeviceSettings: (settings: DeviceSettings) => void;
+  readonly setNotice: (notice: string) => void;
+}) {
+  const { t, store, save, userData, setNotice } = options;
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [savingTabSet, setSavingTabSet] = useState<SavingTabSet | null>(null);
+
+  const saveTabSet = (name: string) => {
+    setSavingTabSet({ busy: true, error: null });
+    void userData.saveTabSet(name, tabSetOf(store.getState()).panels).then((error) => {
+      if (error === null) {
+        setSavingTabSet(null);
+        setNotice(t("tabSets.saved", { name }));
+      } else setSavingTabSet({ busy: false, error: errorText(t, error) });
+    });
+  };
+
+  const saveSettings = (patch: SettingsPatch, device: DeviceSettings) => {
+    options.saveDeviceSettings(device);
+    if (Object.keys(patch).length === 0) {
+      setSettingsOpen(false);
+      setNotice(t("settings.saved"));
+      return;
+    }
+    save.mutate(patch, {
+      onSuccess: ({ outcome }) => {
+        setSettingsOpen(false);
+        setNotice(outcome === "saved" ? t("settings.saved") : t("settings.conflictRetried"));
+      },
+      onError: (error) => setNotice(t("settings.failed", { message: failureText(t, error) })),
+    });
+  };
+
+  return {
+    settingsOpen,
+    openSettings: () => setSettingsOpen(true),
+    closeSettings: () => setSettingsOpen(false),
+    saveSettings,
+    savingTabSet,
+    askTabSetName: () => setSavingTabSet({ busy: false, error: null }),
+    closeTabSet: () => setSavingTabSet(null),
+    saveTabSet,
+  };
+}

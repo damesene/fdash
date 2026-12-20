@@ -1,6 +1,7 @@
 import type { EntryDto, VfsPathDto } from "@fdash/contracts";
 import { describe, expect, it } from "vitest";
 import { entryRows, nameCollator, type Row, rootRows, viewEntries } from "../listing/listing-view.ts";
+import { workspaceReducer } from "../workspace/workspace.ts";
 import {
   activeTab,
   createWorkspace,
@@ -8,8 +9,7 @@ import {
   type PanelIndex,
   type TabLocation,
   type WorkspaceState,
-  workspaceReducer,
-} from "../workspace/workspace.ts";
+} from "../workspace/workspace-state.ts";
 import { BROWSE_COMMANDS, type BrowseContext, navigateIn, parentOf } from "./browse-commands.ts";
 import { CommandRegistry } from "./command-registry.ts";
 

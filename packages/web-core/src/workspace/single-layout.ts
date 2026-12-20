@@ -13,7 +13,7 @@ import {
   type TabLocation,
   type WorkspaceAction,
   type WorkspaceState,
-} from "./workspace.ts";
+} from "./workspace-state.ts";
 
 export type StripItem =
   | { readonly kind: "tab"; readonly tabId: string; readonly panel: PanelIndex }

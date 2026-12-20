@@ -8,17 +8,16 @@ import {
   pages,
   singleTabStrip,
   type TabLocation,
-  type TabState,
   type WorkspaceState,
 } from "@fdash/web-core";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useDropTarget, useListDraggable } from "../features/drag/drop-targets.tsx";
 import { useTouchGestures } from "../features/gestures/use-touch-gestures.ts";
-import { type PanelView, usePanelView } from "../features/panel/use-panel-view.ts";
+import type { PanelView } from "../features/panel/use-panel-view.ts";
 import { BookmarksView } from "./bookmarks-view.tsx";
 import { Pager } from "./pager.tsx";
-import { type Formats, type ListEvents, StatusLine, TabList, TabPathBar, tabTitle } from "./panel-parts.tsx";
+import { type Formats, type ListEvents, StatusLine, TabPathBar, tabTitle } from "./panel-parts.tsx";
+import { DropTargetList, findTab, NeighbourTab, pageKey, ShownTab } from "./single-pages.tsx";
 
 export interface SingleLayoutProps {
   readonly workspace: WorkspaceState;
@@ -52,6 +51,8 @@ export interface SingleLayoutProps {
   readonly onOpenTabSet: (tabSetId: string) => void;
   /** Items are being dragged: the tab strip becomes a list of drop targets (brief 11.7 item 8). */
   readonly dragging: boolean;
+  /** The pointer is coarse: rows are touch targets. */
+  readonly coarse: boolean;
   readonly viewportWidth: () => number;
 }
 
@@ -68,7 +69,9 @@ export function SingleLayout(props: SingleLayoutProps) {
   const [strip, setStrip] = useState<HTMLElement | null>(null);
   const [pathArea, setPathArea] = useState<HTMLElement | null>(null);
   const [pressedTab, setPressedTab] = useState<string | null>(null);
-  const [atTop, setAtTop] = useState(true);
+  // The shown list's scrolling element: pull to refresh starts only at its top, read when the
+  // finger goes down (a tab shown after another was scrolled starts at its own top, W-2).
+  const shownList = useRef<HTMLDivElement | null>(null);
   const [pull, setPull] = useState<"none" | "pulling" | "armed">("none");
   useTouchGestures(strip, {
     viewportWidth: props.viewportWidth,
@@ -121,13 +124,7 @@ export function SingleLayout(props: SingleLayoutProps) {
     const tab = findTab(workspace, page.tabId);
     if (tab === undefined) return null;
     return index === current ? (
-      <ShownTab
-        tab={tab}
-        name={panelName(page.panel)}
-        view={props.view}
-        props={props}
-        onScrolled={(scrollTop) => setAtTop(scrollTop <= 0)}
-      />
+      <ShownTab tab={tab} name={panelName(page.panel)} view={props.view} props={props} listRef={shownList} />
     ) : (
       <NeighbourTab tab={tab} name={panelName(page.panel)} props={props} />
     );
@@ -174,7 +171,7 @@ export function SingleLayout(props: SingleLayoutProps) {
         }}
         gestures={{
           viewportWidth: props.viewportWidth,
-          listAtTop: () => atTop,
+          listAtTop: () => shownList.current !== null && shownList.current.scrollTop <= 0,
           canSwipe: props.canSwipe,
           onLongPress: props.onLongPress,
           onPull: setPull,
@@ -192,114 +189,5 @@ export function SingleLayout(props: SingleLayoutProps) {
         message={props.message}
       />
     </div>
-  );
-}
-
-function pageKey(page: Page | undefined): string {
-  if (page === undefined) return "none";
-  return page.kind === "tab" ? `tab-${page.tabId}` : page.kind;
-}
-
-function findTab(workspace: WorkspaceState, tabId: string): TabState | undefined {
-  return [...workspace.panels[0].tabs, ...workspace.panels[1].tabs].find((tab) => tab.id === tabId);
-}
-
-function ShownTab({
-  tab,
-  name,
-  view,
-  props,
-  onScrolled,
-}: {
-  readonly tab: TabState;
-  readonly name: string;
-  readonly view: PanelView;
-  readonly props: SingleLayoutProps;
-  readonly onScrolled: (scrollTop: number) => void;
-}) {
-  const drag = useListDraggable("list-shown");
-  return (
-    <section aria-label={name} className="fd-page-content" ref={drag.setNodeRef} {...drag.listeners}>
-      <TabList
-        tab={tab}
-        view={view}
-        roots={props.roots}
-        formats={props.formats}
-        active
-        focusToken={props.focusToken}
-        variant="compact"
-        {...props.list}
-        onScrolled={onScrolled}
-      />
-    </section>
-  );
-}
-
-const ignore = () => undefined;
-
-/** A tab next to the shown one: rendered for paging, but out of reach (inert) until shown. */
-function NeighbourTab({
-  tab,
-  name,
-  props,
-}: {
-  readonly tab: TabState;
-  readonly name: string;
-  readonly props: SingleLayoutProps;
-}) {
-  const view = usePanelView(tab, props.collator);
-  return (
-    <section aria-label={name} className="fd-page-content">
-      <TabList
-        tab={tab}
-        view={view}
-        roots={props.roots}
-        formats={props.formats}
-        active={false}
-        focusToken={0}
-        variant="compact"
-        onRowClick={ignore}
-        onRowOpen={ignore}
-        onSort={ignore}
-        onFocus={ignore}
-        onPageSize={ignore}
-        onDownloadCurrent={ignore}
-      />
-    </section>
-  );
-}
-
-/** While items are dragged, every tab is a large drop target (brief 11.7 item 8). */
-function DropTargetList({
-  workspace,
-  roots,
-}: {
-  readonly workspace: WorkspaceState;
-  readonly roots: readonly RootDto[];
-}) {
-  const { t } = useTranslation();
-  const tabs = [...workspace.panels[0].tabs, ...workspace.panels[1].tabs];
-  return (
-    <div className="fd-drop-targets">
-      <p>{t("single.dropOnTab")}</p>
-      <ul aria-label={t("single.dropTargets")}>
-        {tabs.map((tab) => (
-          <DropTargetItem
-            key={tab.id}
-            tabId={tab.id}
-            title={tabTitle(tab.location, roots, t("panel.roots"))}
-          />
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-function DropTargetItem({ tabId, title }: { readonly tabId: string; readonly title: string }) {
-  const drop = useDropTarget(`drop-tab-${tabId}`, { kind: "tab", tabId });
-  return (
-    <li ref={drop.setNodeRef} aria-label={title} className={drop.isOver ? "fd-drop-over" : undefined}>
-      {title}
-    </li>
   );
 }

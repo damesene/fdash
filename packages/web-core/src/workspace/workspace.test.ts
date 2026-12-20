@@ -1,17 +1,16 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
+import { HISTORY_LIMIT, workspaceReducer } from "./workspace.ts";
 import {
   activeTab,
   createWorkspace,
   DEFAULT_TAB_DEFAULTS,
-  HISTORY_LIMIT,
   type PanelIndex,
   sameLocation,
   type TabLocation,
   type WorkspaceAction,
   type WorkspaceState,
-  workspaceReducer,
-} from "./workspace.ts";
+} from "./workspace-state.ts";
 
 const root = { rootId: "media", segments: [] };
 const movies = { rootId: "media", segments: ["Movies"] };

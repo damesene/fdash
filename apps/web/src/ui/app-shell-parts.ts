@@ -1,32 +1,46 @@
 import { formatSegmentDisplay } from "@fdash/contracts";
 import type { ActionBarButton } from "@fdash/ui-kit";
 import {
-  type ActionBarItem,
-  actionBar,
+  actionBarItems,
   activeTab,
   type ClipboardContext,
   type ClipboardDraft,
+  type CommandMenuKind,
   type CommandRegistry,
   inSelectionMode,
   type JobsContext,
-  PATH_MENU_COMMAND_IDS,
-  SORT_AND_VIEW_COMMAND_IDS,
-  TAB_MENU_COMMAND_IDS,
+  type Keymap,
+  type MenuState,
+  menuCommandIds,
   type TabMenuContext,
 } from "@fdash/web-core";
 import type { TFunction } from "i18next";
+import { failureText } from "../features/errors/error-text.ts";
 import type { CommandMenuItem } from "./command-menu.tsx";
 
 /** What commands see: the file panels, the jobs, the clipboard and the tab menu's services. */
 export type AppContext = JobsContext & ClipboardContext & TabMenuContext;
 
-/** The menu or sheet the shell has open. */
-export type ShellMenu =
-  | { readonly kind: "tab" }
-  | { readonly kind: "path" }
-  | { readonly kind: "more" }
-  | { readonly kind: "sortAndView" }
-  | { readonly kind: "bookmarks" };
+/** The menu or sheet the shell has open: a menu of commands, or the bookmarks dialog. */
+export type ShellMenu = { readonly kind: CommandMenuKind } | { readonly kind: "bookmarks" };
+
+/**
+ * The header's notice: the latest one, else why the settings could not load, else the keys of the
+ * user's keymap that are invalid.
+ */
+export function headerNotice(
+  t: TFunction,
+  notice: string | null,
+  settingsError: unknown,
+  keymap: Keymap,
+): string | null {
+  if (notice !== null) return notice;
+  if (settingsError !== null) return t("settings.loadFailed", { message: failureText(t, settingsError) });
+  if (keymap.invalid.length === 0) return null;
+  return t("settings.invalidKeys", {
+    keys: keymap.invalid.map(({ commandId, chord }) => `${chord} (${commandId})`).join(", "),
+  });
+}
 
 /** Names of the items listed in a clipboard draft's title. */
 const LISTED = 2;
@@ -43,37 +57,16 @@ export function draftTitle(t: TFunction, draft: ClipboardDraft): string {
   return t(draft.mode === "copy" ? "clipboard.copyDraft" : "clipboard.cutDraft", { names: listed });
 }
 
-/**
- * Commands the action bar's "More" menu may list: user actions, not cursor moves, tab jumps or
- * commands that need a target (a job, a draft, a tab set).
- */
-const MORE_MENU_COMMAND_IDS: readonly string[] = [
-  "file.copyTo",
-  "file.moveTo",
-  "clipboard.copy",
-  "clipboard.cut",
-  "clipboard.paste",
-  "entry.rename",
-  "entry.delete",
-  "entry.download",
-  "folder.create",
-  "file.upload",
-  "selection.all",
-  "selection.clear",
-  "navigate.parent",
-  "navigate.back",
-  "navigate.forward",
-  "tab.new",
-  "tab.close",
-  "tab.duplicate",
-  "tab.toggleLock",
-  "tabSet.save",
-  "bookmark.add",
-  "bookmark.remove",
-  "path.edit",
-  "path.copy",
-  "jobs.toggle",
-];
+/** What the menus need to know about the shell's state now. */
+function menuState(registry: CommandRegistry<AppContext>, context: AppContext, hasDraft: boolean): MenuState {
+  const tab = activeTab(context.workspace);
+  return {
+    selectionMode: inSelectionMode(tab),
+    selectionCount: tab.selection.length,
+    hasDraft,
+    isEnabled: (id) => registry.isEnabled(id, context),
+  };
+}
 
 /** Short labels for the buttons on the action bar itself. */
 const BAR_LABELS: Readonly<Record<string, string>> = {
@@ -85,20 +78,6 @@ const BAR_LABELS: Readonly<Record<string, string>> = {
   "folder.create": "actionBar.newFolder",
 };
 
-function barItems(
-  registry: CommandRegistry<AppContext>,
-  context: AppContext,
-  hasDraft: boolean,
-): readonly ActionBarItem[] {
-  const tab = activeTab(context.workspace);
-  return actionBar({
-    selectionMode: inSelectionMode(tab),
-    selectionCount: tab.selection.length,
-    hasDraft,
-    enabledCommandIds: MORE_MENU_COMMAND_IDS.filter((id) => registry.isEnabled(id, context)),
-  });
-}
-
 /** The bottom action bar's buttons (brief 11.7 item 7); menus have the keys `menu:<name>`. */
 export function actionBarButtons(
   t: TFunction,
@@ -106,7 +85,7 @@ export function actionBarButtons(
   context: AppContext,
   hasDraft: boolean,
 ): readonly ActionBarButton[] {
-  return barItems(registry, context, hasDraft).map((item) =>
+  return actionBarItems(menuState(registry, context, hasDraft)).map((item) =>
     item.kind === "command"
       ? { key: item.commandId, label: t(BAR_LABELS[item.commandId] ?? item.commandId), enabled: item.enabled }
       : {
@@ -118,32 +97,16 @@ export function actionBarButtons(
   );
 }
 
-/** The commands a menu lists, with their titles and whether they can run now. */
+/** The commands a menu lists (`menuCommandIds`, web-core), with their titles and whether they can run now. */
 export function menuItems(
   t: TFunction,
-  menu: ShellMenu,
+  menu: CommandMenuKind,
   registry: CommandRegistry<AppContext>,
   context: AppContext,
   hasDraft: boolean,
 ): readonly CommandMenuItem[] {
-  const ids =
-    menu.kind === "tab"
-      ? TAB_MENU_COMMAND_IDS
-      : menu.kind === "path"
-        ? PATH_MENU_COMMAND_IDS
-        : menu.kind === "sortAndView"
-          ? SORT_AND_VIEW_COMMAND_IDS
-          : menu.kind === "more"
-            ? barItems(registry, context, hasDraft).flatMap((item) =>
-                item.kind === "menu" && item.menu === "more" ? item.commandIds : [],
-              )
-            : [];
   const locked = activeTab(context.workspace).locked;
-  // Of "Bookmark this folder" and "Remove bookmark" only the one that applies is listed.
-  const shown = ids.filter(
-    (id) => !(id === "bookmark.add" || id === "bookmark.remove") || registry.isEnabled(id, context),
-  );
-  return shown.map((commandId) => ({
+  return menuCommandIds(menu, menuState(registry, context, hasDraft)).map((commandId) => ({
     commandId,
     label:
       commandId === "tab.toggleLock"

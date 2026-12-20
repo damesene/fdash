@@ -87,7 +87,7 @@ export function ShellDialogs(props: ShellDialogsProps) {
                 })
               : t(`menus.${menu.kind}`)
           }
-          items={menuItems(t, menu, props.registry, context, hasDraft)}
+          items={menuItems(t, menu.kind, props.registry, context, hasDraft)}
           onRun={(commandId) => props.run(commandId)}
           onClose={props.onMenuClose}
         />

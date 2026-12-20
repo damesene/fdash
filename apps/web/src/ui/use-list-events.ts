@@ -32,8 +32,8 @@ export interface ListEventsDeps {
 /**
  * What the file lists report, turned into workspace actions and commands: mouse clicks with
  * modifiers, finger taps (open, or toggle in selection mode) and long-presses (select, extend the
- * range), brief 11.6 and 11.7 items 5 and 6. Also keeps the row a pointer went down on, where a
- * drag starts.
+ * range), brief 11.6 and 11.7 items 5 and 6. Also keeps where the last pointer went down in a list
+ * (a row, or none), where a long-press or a drag starts.
  */
 export function useListEvents(deps: ListEventsDeps) {
   const pressed = useRef<PressedRow | null>(null);
@@ -46,7 +46,8 @@ export function useListEvents(deps: ListEventsDeps) {
   const longPress = () => {
     const { store, rowsRef, platform } = latest.current;
     const at = pressed.current;
-    if (at === null) return;
+    // A press on blank list space or the header holds no row: nothing to select (W-1).
+    if (at === null || at.index === null) return;
     const tab = activeTab(store.getState(), at.panel);
     const outcome = longPressRow(tab, rowsRef.current[at.panel], at.index);
     if (outcome.intent !== "select") return;
@@ -63,7 +64,7 @@ export function useListEvents(deps: ListEventsDeps) {
       onPageSize: (rows: number) => {
         pageSizes.current[panel] = rows;
       },
-      onRowPress: (index: number) => {
+      onRowPress: (index: number | null) => {
         pressed.current = { panel, index };
         longPressed.current = false;
       },

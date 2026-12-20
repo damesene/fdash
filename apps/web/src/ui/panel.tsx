@@ -37,6 +37,8 @@ export interface PanelProps extends ListEvents {
   readonly onLongPress: () => void;
   /** The tab a dragged selection is over. */
   readonly dropTabId: string | null;
+  /** The pointer is coarse: rows are touch targets (brief 11.7 item 11), in any layout. */
+  readonly coarse: boolean;
   readonly viewportWidth: () => number;
 }
 
@@ -116,6 +118,7 @@ export function Panel(props: PanelProps) {
           active={props.active}
           focusToken={props.focusToken}
           variant="details"
+          coarse={props.coarse}
           onRowClick={props.onRowClick}
           onRowOpen={props.onRowOpen}
           onSort={props.onSort}

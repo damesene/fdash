@@ -92,4 +92,24 @@ describe("TabStrip (M4)", () => {
     expect(elements.get("b")).toBe(roots);
     expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["src", "Roots"]);
   });
+
+  it("reports a press on the New tab button or blank strip space as no tab (W-6)", () => {
+    const pressed: (string | null)[] = [];
+    render(
+      <TabStrip
+        label="Tabs"
+        tabs={[{ id: "a", title: "src", locked: false }]}
+        activeTabId="a"
+        lockedLabel="locked"
+        newTabLabel="New tab"
+        onActivate={() => undefined}
+        onNewTab={() => undefined}
+        onTabPress={(id) => pressed.push(id)}
+      />,
+    );
+    fireEvent.pointerDown(screen.getByRole("tab", { name: "src" }));
+    fireEvent.pointerDown(screen.getByRole("button", { name: "New tab" }));
+    fireEvent.pointerDown(screen.getByRole("tablist", { name: "Tabs" }));
+    expect(pressed).toEqual(["a", null, null]);
+  });
 });

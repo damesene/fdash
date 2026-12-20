@@ -239,9 +239,18 @@ describe("pull to refresh", () => {
 });
 
 describe("tab swiping in selection mode", () => {
-  it("is off in selection mode except during a selection drag", () => {
-    expect(canSwipeTabs({ selectionMode: false, selectionDrag: false })).toBe(true);
-    expect(canSwipeTabs({ selectionMode: true, selectionDrag: false })).toBe(false);
-    expect(canSwipeTabs({ selectionMode: true, selectionDrag: true })).toBe(true);
+  it("is off in selection mode", () => {
+    expect(canSwipeTabs({ selectionMode: false })).toBe(true);
+    expect(canSwipeTabs({ selectionMode: true })).toBe(false);
+  });
+
+  it("never sees a swipe while a long-pressed selection is dragged", () => {
+    const state = track([
+      [100, 100, 0],
+      [100, 100, LONG_PRESS_MS],
+      [300, 110, LONG_PRESS_MS + 100],
+    ]);
+    expect(state.phase).toBe("longPress");
+    expect(endGesture(state)).toBe("drag");
   });
 });

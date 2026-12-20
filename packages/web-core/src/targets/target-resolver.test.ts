@@ -1,6 +1,7 @@
 import type { VfsPathDto } from "@fdash/contracts";
 import { describe, expect, it } from "vitest";
-import { createWorkspace, DEFAULT_TAB_DEFAULTS, workspaceReducer } from "../workspace/workspace.ts";
+import { workspaceReducer } from "../workspace/workspace.ts";
+import { createWorkspace, DEFAULT_TAB_DEFAULTS } from "../workspace/workspace-state.ts";
 import { resolveTransferTarget } from "./target-resolver.ts";
 
 const docs: VfsPathDto = { rootId: "media", segments: ["docs"] };

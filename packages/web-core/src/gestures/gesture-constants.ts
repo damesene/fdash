@@ -20,3 +20,9 @@ export const LONG_PRESS_SLOP_PX = 8;
 export const PULL_TO_REFRESH_PX = 64;
 /** Smallest width and height of a touch target. */
 export const MIN_TOUCH_TARGET_PX = 44;
+/** Part of the pager's width a swipe must cover to turn the page. */
+export const PAGE_TURN_FRACTION = 0.25;
+/** A swipe faster than this (pixels per millisecond) turns the page however short it is (a flick). */
+export const PAGE_FLICK_PX_PER_MS = 0.4;
+/** Longest wait for the pager's smooth scroll to come to rest on a page. */
+export const PAGE_SETTLE_MS = 600;

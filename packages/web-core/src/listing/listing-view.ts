@@ -5,7 +5,7 @@
  * order is total. Cursor moves, ranges and quick search work on this view.
  */
 import type { EntryDto, RootDto, VfsPathDto } from "@fdash/contracts";
-import { type EntryNameDto, type SortSpec, sameName } from "../workspace/workspace.ts";
+import { type EntryNameDto, type SortSpec, sameName } from "../workspace/workspace-state.ts";
 
 /**
  * One row of a panel: an entry of a folder, or a root in the roots overview. `name` identifies the

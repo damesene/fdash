@@ -1,15 +1,6 @@
 import { useDraggable, useDroppable } from "@dnd-kit/core";
-import type { PanelIndex } from "@fdash/web-core";
+import type { DropTarget } from "@fdash/web-core";
 import { useCallback, useLayoutEffect, useRef } from "react";
-
-/** Where dragged items can be dropped: a tab (its folder) or a panel (its active tab's folder). */
-export type DropTarget =
-  { readonly kind: "tab"; readonly tabId: string } | { readonly kind: "panel"; readonly panel: PanelIndex };
-
-export function isDropTarget(value: unknown): value is DropTarget {
-  if (typeof value !== "object" || value === null || !("kind" in value)) return false;
-  return value.kind === "tab" || value.kind === "panel";
-}
 
 /** The file list a drag starts from (one draggable per list; the pressed row says what moves). */
 export function useListDraggable(id: string) {
@@ -46,7 +37,8 @@ export function TabDropTarget({
   readonly tabId: string;
   readonly refs: ReturnType<typeof useTabDropRefs>;
 }) {
-  const { setNodeRef } = useDroppable({ id: `tab-${tabId}`, data: { kind: "tab", tabId } });
+  const target: DropTarget = { kind: "tab", tabId };
+  const { setNodeRef } = useDroppable({ id: `tab-${tabId}`, data: target });
   useLayoutEffect(() => {
     refs.nodes.set(tabId, setNodeRef);
     setNodeRef(refs.elements.get(tabId) ?? null);

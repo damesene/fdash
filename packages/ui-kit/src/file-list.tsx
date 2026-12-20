@@ -1,4 +1,13 @@
-import { type MouseEvent, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import {
+  type MouseEvent,
+  type Ref,
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 
 /** One row as the list shows it; texts are already formatted and translated. */
 export interface FileListRow {
@@ -22,7 +31,7 @@ export type ClickPointer = "touch" | "mouse" | "pen";
 
 /**
  * `details`: one row per entry with columns and a sortable header (desktop); `compact`: icon and
- * name, size and date on a second line, no header, tall rows for fingers (brief 11.7 item 11).
+ * name, size and date on a smaller second line, no header, 44 px rows for fingers (brief 11.7 item 11).
  */
 export type FileListVariant = "details" | "compact";
 
@@ -48,16 +57,27 @@ export interface FileListProps {
   /** Rows visible at once, for PageUp and PageDown. */
   readonly onPageSize: (rows: number) => void;
   readonly variant?: FileListVariant;
-  /** A pointer went down on a row (the row a long-press or a drag starts from). */
-  readonly onRowPress?: (index: number) => void;
-  /** The list scrolled; `scrollTop` 0 is the top (pull to refresh). */
-  readonly onScrolled?: (scrollTop: number) => void;
+  /**
+   * The primary pointer is coarse (a finger): rows are at least {@link TOUCH_ROW_HEIGHT} tall in
+   * any variant (brief 11.7 item 11, 11.3: input is independent of the layout).
+   */
+  readonly coarse?: boolean;
+  /**
+   * A pointer went down in the list: on row `index`, or on no row (`null`: blank space, the
+   * header). The row a long-press or a drag starts from; `null` means none.
+   */
+  readonly onRowPress?: (index: number | null) => void;
+  /** Receives the scrolling element (the app reads whether it is at its top, for pull to refresh). */
+  readonly viewportRef?: Ref<HTMLDivElement>;
 }
 
 /** Row height in pixels; fixed so the list can be virtualised without measuring rows. */
 export const FILE_ROW_HEIGHT = 28;
-/** Height of a compact two-line row: above the 44 px touch target (brief 11.7 item 11). */
-export const COMPACT_ROW_HEIGHT = 52;
+/**
+ * Height of a row for a finger and of a compact two-line row (a smaller second line fits): the
+ * 44 px touch target (brief 11.7 item 11); the row is the target.
+ */
+export const TOUCH_ROW_HEIGHT = 44;
 /** Rows rendered above and below the visible part. */
 const OVERSCAN = 10;
 /** Rows rendered when the viewport has no measured height yet (tests, first paint). */
@@ -80,9 +100,20 @@ const KIND_MARK: Readonly<Record<FileListRow["kind"], string>> = {
 export function FileList(props: FileListProps) {
   const { rows, cursorIndex } = props;
   const compact = props.variant === "compact";
-  const rowHeight = compact ? COMPACT_ROW_HEIGHT : FILE_ROW_HEIGHT;
+  const rowHeight = compact || props.coarse === true ? TOUCH_ROW_HEIGHT : FILE_ROW_HEIGHT;
   const id = useId();
   const viewport = useRef<HTMLDivElement>(null);
+  const { viewportRef } = props;
+  const setViewport = useCallback(
+    (element: HTMLDivElement | null) => {
+      viewport.current = element;
+      if (typeof viewportRef === "function") viewportRef(element);
+      else if (viewportRef !== undefined && viewportRef !== null) viewportRef.current = element;
+    },
+    [viewportRef],
+  );
+  // The row a pointer went down on, until the press reaches the list itself (it bubbles there).
+  const pressedRow = useRef<number | null>(null);
   const [scrollTop, setScrollTop] = useState(0);
   const [height, setHeight] = useState(0);
 
@@ -136,6 +167,10 @@ export function FileList(props: FileListProps) {
   return (
     <div
       className={`fd-file-list${props.active ? " fd-file-list-active" : ""}${compact ? " fd-file-list-compact" : ""}`}
+      onPointerDown={() => {
+        props.onRowPress?.(pressedRow.current);
+        pressedRow.current = null;
+      }}
     >
       <div className="fd-file-list-header" hidden={compact}>
         {(Object.keys(props.columns) as FileListColumn[]).map((column) => (
@@ -153,7 +188,7 @@ export function FileList(props: FileListProps) {
         ))}
       </div>
       <div
-        ref={viewport}
+        ref={setViewport}
         className="fd-file-list-viewport"
         role="listbox"
         aria-label={props.label}
@@ -161,10 +196,7 @@ export function FileList(props: FileListProps) {
         aria-activedescendant={cursorRow === undefined ? undefined : rowId(cursorIndex)}
         tabIndex={0}
         onFocus={props.onFocus}
-        onScroll={(event) => {
-          setScrollTop(event.currentTarget.scrollTop);
-          props.onScrolled?.(event.currentTarget.scrollTop);
-        }}
+        onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
       >
         <div style={{ height: rows.length * rowHeight, position: "relative" }}>
           {rendered.map((index) => {
@@ -197,7 +229,9 @@ export function FileList(props: FileListProps) {
                 }}
                 onClick={click(index)}
                 onDoubleClick={() => props.onRowOpen(index)}
-                onPointerDown={() => props.onRowPress?.(index)}
+                onPointerDown={() => {
+                  pressedRow.current = index;
+                }}
               >
                 <span className="fd-col fd-col-name">
                   <span className="fd-kind" aria-hidden="true">

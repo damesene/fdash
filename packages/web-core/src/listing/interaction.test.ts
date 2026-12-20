@@ -1,6 +1,6 @@
 import type { EntryDto } from "@fdash/contracts";
 import { describe, expect, it } from "vitest";
-import { createTab, DEFAULT_TAB_DEFAULTS } from "../workspace/workspace.ts";
+import { createTab, DEFAULT_TAB_DEFAULTS } from "../workspace/workspace-state.ts";
 import { clickRow, typeInQuickSearch } from "./interaction.ts";
 import { entryRows, nameCollator } from "./listing-view.ts";
 

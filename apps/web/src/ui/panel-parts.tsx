@@ -17,7 +17,7 @@ import {
   type TabLocation,
   type TabState,
 } from "@fdash/web-core";
-import { useMemo } from "react";
+import { type Ref, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { errorText } from "../features/errors/error-text.ts";
 import { crumbsOf } from "../features/panel/crumbs.ts";
@@ -38,11 +38,11 @@ export interface ListEvents {
     modifiers: { readonly toggle: boolean; readonly range: boolean; readonly pointer: ClickPointer },
   ) => void;
   readonly onRowOpen: (index: number) => void;
-  readonly onRowPress?: (index: number) => void;
+  /** A pointer went down in the list: on a row, or on none (`null`). */
+  readonly onRowPress?: (index: number | null) => void;
   readonly onSort: (column: FileListColumn) => void;
   readonly onFocus: () => void;
   readonly onPageSize: (rows: number) => void;
-  readonly onScrolled?: (scrollTop: number) => void;
   readonly onDownloadCurrent: () => void;
 }
 
@@ -54,6 +54,10 @@ export interface TabListProps extends ListEvents {
   readonly active: boolean;
   readonly focusToken: number;
   readonly variant: FileListVariant;
+  /** The pointer is coarse: rows are touch targets (brief 11.7 item 11). */
+  readonly coarse: boolean;
+  /** Receives the list's scrolling element. */
+  readonly viewportRef?: Ref<HTMLDivElement>;
 }
 
 /** A tab's file list, or why its folder cannot be shown. */
@@ -106,13 +110,14 @@ export function TabList(props: TabListProps) {
       sort={tab.sort}
       focusToken={props.focusToken}
       variant={props.variant}
+      coarse={props.coarse}
       onRowClick={props.onRowClick}
       onRowOpen={props.onRowOpen}
       onSortClick={props.onSort}
       onFocus={props.onFocus}
       onPageSize={props.onPageSize}
       {...(props.onRowPress === undefined ? {} : { onRowPress: props.onRowPress })}
-      {...(props.onScrolled === undefined ? {} : { onScrolled: props.onScrolled })}
+      {...(props.viewportRef === undefined ? {} : { viewportRef: props.viewportRef })}
     />
   );
 }

@@ -1,16 +1,22 @@
 import type { EntryDto } from "@fdash/contracts";
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
+import { workspaceReducer } from "../workspace/workspace.ts";
 import {
   activeTab,
   createWorkspace,
   type EntryNameDto,
   type TabState,
   type WorkspaceState,
-  workspaceReducer,
-} from "../workspace/workspace.ts";
+} from "../workspace/workspace-state.ts";
 import { entryRows } from "./listing-view.ts";
-import { inSelectionMode, longPressRow, type TouchOutcome, tapRow } from "./touch-interaction.ts";
+import {
+  backEndsSelection,
+  inSelectionMode,
+  longPressRow,
+  type TouchOutcome,
+  tapRow,
+} from "./touch-interaction.ts";
 
 const folder = { rootId: "media", segments: ["Movies"] };
 const NAMES = ["a", "b", "c", "d", "e", "f"];
@@ -109,5 +115,15 @@ describe("touch selection", () => {
         },
       ),
     );
+  });
+});
+
+describe("backEndsSelection", () => {
+  it("lets system back end selection mode in the single layout only", () => {
+    const idle = activeTab(start());
+    const selecting = { ...idle, selection: ["a"] };
+    expect(backEndsSelection("single", selecting)).toBe(true);
+    expect(backEndsSelection("single", idle)).toBe(false);
+    expect(backEndsSelection("dual", selecting)).toBe(false);
   });
 });

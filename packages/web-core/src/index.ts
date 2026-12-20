@@ -28,6 +28,13 @@ export {
   type TargetRequest,
 } from "./commands/file-commands.ts";
 export {
+  actionBarItems,
+  type CommandMenuKind,
+  type MenuState,
+  MORE_MENU_COMMAND_IDS,
+  menuCommandIds,
+} from "./commands/menus.ts";
+export {
   PATH_MENU_COMMAND_IDS,
   TAB_MENU_COMMAND_IDS,
   TAB_MENU_COMMANDS,
@@ -40,6 +47,9 @@ export {
   LONG_PRESS_MS,
   LONG_PRESS_SLOP_PX,
   MIN_TOUCH_TARGET_PX,
+  PAGE_FLICK_PX_PER_MS,
+  PAGE_SETTLE_MS,
+  PAGE_TURN_FRACTION,
   PULL_TO_REFRESH_PX,
   VERTICAL_ANGLE_DEG,
 } from "./gestures/gesture-constants.ts";
@@ -57,6 +67,7 @@ export {
   startGesture,
   tickGesture,
 } from "./gestures/gesture-tracker.ts";
+export { pageAfterSwipe, type SwipeEnd } from "./gestures/page-turn.ts";
 export {
   JOB_ACTION_COMMAND_IDS,
   JOB_COMMANDS,
@@ -132,7 +143,13 @@ export {
   type ViewOptions,
   viewEntries,
 } from "./listing/listing-view.ts";
-export { inSelectionMode, longPressRow, type TouchOutcome, tapRow } from "./listing/touch-interaction.ts";
+export {
+  backEndsSelection,
+  inSelectionMode,
+  longPressRow,
+  type TouchOutcome,
+  tapRow,
+} from "./listing/touch-interaction.ts";
 export { type EditableName, editableName, parseEditedName, sameSegment } from "./names/edited-name.ts";
 export type {
   CallOptions,
@@ -155,7 +172,16 @@ export {
 } from "./sync/event-sequence.ts";
 export { type FrameOutcome, readFrame, reconnectDelayMs } from "./sync/event-stream.ts";
 export { checkServerVersions, type ServerVersions, type VersionVerdict } from "./sync/version-check.ts";
+export {
+  canStartDrag,
+  type DragPayload,
+  type DropTarget,
+  dragPayload,
+  dropTargetLocation,
+  isDropTarget,
+} from "./targets/drag-drop.ts";
 export { resolveTransferTarget, type TransferTarget } from "./targets/target-resolver.ts";
+export { isWritableLocation } from "./targets/writable-location.ts";
 export { isBookmarked, withBookmark, withoutBookmark } from "./user-data/bookmarks.ts";
 export { openTabSet, type TabSetContent, tabSetOf } from "./user-data/tab-sets.ts";
 export {
@@ -173,13 +199,13 @@ export {
   stripNeighbour,
   stripTabIds,
 } from "./workspace/single-layout.ts";
+export { HISTORY_LIMIT, workspaceReducer } from "./workspace/workspace.ts";
 export {
   activeTab,
   createTab,
   createWorkspace,
   DEFAULT_TAB_DEFAULTS,
   type EntryNameDto,
-  HISTORY_LIMIT,
   type NewTab,
   type PanelIndex,
   type PanelState,
@@ -195,5 +221,4 @@ export {
   type ViewMode,
   type WorkspaceAction,
   type WorkspaceState,
-  workspaceReducer,
-} from "./workspace/workspace.ts";
+} from "./workspace/workspace-state.ts";

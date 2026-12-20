@@ -1,5 +1,9 @@
 import type { KeyEventLike, Platform } from "@fdash/web-core";
+import { HistoryBackEntries } from "./history-back-entries.ts";
 import { CacheStorageSharedFiles } from "./shared-files.ts";
+
+const COARSE_POINTER = "(pointer: coarse)";
+const backEntries = new HistoryBackEntries(window);
 
 /** `Platform` in a browser tab. */
 export const browserPlatform: Platform = {
@@ -42,7 +46,18 @@ export const browserPlatform: Platform = {
   },
 
   coarsePointer() {
-    return window.matchMedia("(pointer: coarse)").matches;
+    return window.matchMedia(COARSE_POINTER).matches;
+  },
+
+  onCoarsePointerChange(listener) {
+    const query = window.matchMedia(COARSE_POINTER);
+    const handle = (event: MediaQueryListEvent) => listener(event.matches);
+    query.addEventListener("change", handle);
+    return () => query.removeEventListener("change", handle);
+  },
+
+  pushBackEntry(onBack) {
+    return backEntries.push(onBack);
   },
 
   async copyText(text) {

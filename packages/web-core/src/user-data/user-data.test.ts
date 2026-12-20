@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { createWorkspace, DEFAULT_TAB_DEFAULTS, workspaceReducer } from "../workspace/workspace.ts";
+import { workspaceReducer } from "../workspace/workspace.ts";
+import { createWorkspace, DEFAULT_TAB_DEFAULTS } from "../workspace/workspace-state.ts";
 import { isBookmarked, withBookmark, withoutBookmark } from "./bookmarks.ts";
 import { openTabSet, tabSetOf } from "./tab-sets.ts";
 

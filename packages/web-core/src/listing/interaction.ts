@@ -2,7 +2,8 @@
  * Pointer and typing behaviour of a file list, as pure functions (brief 11.1: decided in web-core,
  * tested without React). The app turns their results into workspace actions.
  */
-import type { EntryNameDto, TabState, WorkspaceAction } from "../workspace/workspace.ts";
+
+import type { EntryNameDto, TabState, WorkspaceAction } from "../workspace/workspace-state.ts";
 import { cursorRow, indexOfName, quickSearch, type Row, rangeNames } from "./listing-view.ts";
 
 /** A quick search in progress: the letters typed so far. */

@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
+import { workspaceReducer } from "./workspace.ts";
 import {
   activeTab,
   createWorkspace,
   DEFAULT_TAB_DEFAULTS,
   type WorkspaceAction,
   type WorkspaceState,
-  workspaceReducer,
-} from "./workspace.ts";
+} from "./workspace-state.ts";
 
 const movies = { rootId: "media", segments: ["Movies"] };
 const music = { rootId: "media", segments: ["Music"] };

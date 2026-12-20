@@ -13,14 +13,14 @@ import {
   snapToPage,
   stripNeighbour,
 } from "./single-layout.ts";
+import { workspaceReducer } from "./workspace.ts";
 import {
   activeTab,
   createWorkspace,
   DEFAULT_TAB_DEFAULTS,
   type WorkspaceAction,
   type WorkspaceState,
-  workspaceReducer,
-} from "./workspace.ts";
+} from "./workspace-state.ts";
 
 const docs: VfsPathDto = { rootId: "media", segments: ["docs"] };
 const home: VfsPathDto = { rootId: "home", segments: [] };

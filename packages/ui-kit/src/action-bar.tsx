@@ -13,7 +13,7 @@ export interface ActionBarProps {
   readonly onSelect: (key: string) => void;
 }
 
-/** The bottom action bar of the single layout (brief 11.7 item 7): large buttons for fingers. */
+/** The bottom action bar of the single layout (brief 11.7 item 7): buttons for fingers. */
 export function ActionBar({ label, buttons, onSelect }: ActionBarProps) {
   return (
     <div role="toolbar" aria-label={label} className="fd-action-bar">
@@ -26,7 +26,7 @@ export function ActionBar({ label, buttons, onSelect }: ActionBarProps) {
           aria-haspopup={button.menu === true ? "dialog" : undefined}
           onClick={() => onSelect(button.key)}
         >
-          {button.label}
+          <span className="fd-label">{button.label}</span>
         </button>
       ))}
     </div>

@@ -6,7 +6,7 @@
 import type { JobDto, VfsPathDto } from "@fdash/contracts";
 import type { Command } from "../commands/command-registry.ts";
 import { actionItems, type FileContext } from "../commands/file-commands.ts";
-import { activeTab } from "../workspace/workspace.ts";
+import { activeTab } from "../workspace/workspace-state.ts";
 import {
   type ClipboardDraft,
   clipboardDrafts,

@@ -21,7 +21,7 @@ import {
   type TabLocation,
   type WorkspaceAction,
   type WorkspaceState,
-} from "../workspace/workspace.ts";
+} from "../workspace/workspace-state.ts";
 import type { Command } from "./command-registry.ts";
 
 export interface BrowseContext {

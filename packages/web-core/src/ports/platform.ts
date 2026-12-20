@@ -26,6 +26,18 @@ export interface Platform {
   vibrate(durationMs: number): void;
   /** Whether the primary pointer is coarse (a finger), for the input policy (brief 11.3). */
   coarsePointer(): boolean;
+  /**
+   * Calls `listener` whenever the primary pointer changes between coarse and fine (a tablet mode,
+   * a mouse docked); returns a function that stops it.
+   */
+  onCoarsePointerChange(listener: (coarse: boolean) => void): () => void;
+  /**
+   * Adds an entry to the environment's back navigation (the system back gesture or button): going
+   * back then runs `onBack` once instead of leaving the app. The returned function removes the
+   * entry when it is no longer needed, without running `onBack`; it does nothing once the entry
+   * was used. Dialogs keep their own handling of back (they close first).
+   */
+  pushBackEntry(onBack: () => void): () => void;
   /** Puts text on the system clipboard; resolves to `false` when the environment refuses. */
   copyText(text: string): Promise<boolean>;
 }

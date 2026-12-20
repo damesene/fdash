@@ -18,7 +18,10 @@ export interface AppHeaderProps {
   readonly onSettings: () => void;
 }
 
-/** Title, status line and the buttons for upload, the jobs drawer and settings. */
+/**
+ * Title, notice and the buttons for upload, the jobs drawer, bookmarks and settings. On a phone the
+ * title and buttons share one row and the notice gets a row of its own only when it has text.
+ */
 export function AppHeader(props: AppHeaderProps) {
   const { t } = useTranslation();
   return (
@@ -27,24 +30,32 @@ export function AppHeader(props: AppHeaderProps) {
       <p className="fd-notice" role="status">
         {props.notice}
       </p>
-      {props.connected ? null : <p role="status">{t("app.reconnecting")}</p>}
-      <button type="button" disabled={!props.canUpload} onClick={props.onUpload}>
-        {t("app.upload")}
-      </button>
-      <button
-        type="button"
-        aria-expanded={props.jobsOpen}
-        aria-controls={props.jobsDrawerId}
-        onClick={props.onToggleJobs}
-      >
-        {props.activeJobs > 0 ? t("app.jobsActive", { count: props.activeJobs }) : t("app.jobs")}
-      </button>
-      <button type="button" aria-haspopup="dialog" onClick={props.onBookmarks}>
-        {t("app.bookmarks")}
-      </button>
-      <button type="button" disabled={props.settingsDisabled} onClick={props.onSettings}>
-        {t("app.settings")}
-      </button>
+      {props.connected ? null : (
+        <p className="fd-reconnecting" role="status">
+          {t("app.reconnecting")}
+        </p>
+      )}
+      <div className="fd-header-actions">
+        <button type="button" disabled={!props.canUpload} onClick={props.onUpload}>
+          <span className="fd-label">{t("app.upload")}</span>
+        </button>
+        <button
+          type="button"
+          aria-expanded={props.jobsOpen}
+          aria-controls={props.jobsDrawerId}
+          onClick={props.onToggleJobs}
+        >
+          <span className="fd-label">
+            {props.activeJobs > 0 ? t("app.jobsActive", { count: props.activeJobs }) : t("app.jobs")}
+          </span>
+        </button>
+        <button type="button" aria-haspopup="dialog" onClick={props.onBookmarks}>
+          <span className="fd-label">{t("app.bookmarks")}</span>
+        </button>
+        <button type="button" disabled={props.settingsDisabled} onClick={props.onSettings}>
+          <span className="fd-label">{t("app.settings")}</span>
+        </button>
+      </div>
     </header>
   );
 }

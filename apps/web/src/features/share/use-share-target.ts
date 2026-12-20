@@ -1,6 +1,8 @@
 import type { VfsPathDto } from "@fdash/contracts";
-import type { SharedFilesSource, UploadFile } from "@fdash/web-core";
+import type { Platform, SharedFilesSource, UploadFile } from "@fdash/web-core";
 import { useEffect, useRef } from "react";
+import { useTranslation } from "react-i18next";
+import type { useFolderPicker } from "../folder-picker/use-folder-picker.ts";
 
 /** Uploads files into a folder through the app's upload path; `false` when it cannot start now. */
 export type UploadInto = (dir: VfsPathDto, files: readonly UploadFile[]) => Promise<boolean>;
@@ -63,4 +65,30 @@ export function useShareTarget({ source, upload, askFolder }: ShareTargetOptions
       (dir, files) => latest.current.upload(dir, files),
     );
   }, [source]);
+}
+
+/**
+ * Files shared by another app (PWA share target, brief 11.9) go to a folder chosen in the folder
+ * picker, where only writable folders can be chosen; cancelling the picker discards them. A share
+ * is handled as soon as the shell mounts, maybe before the roots have loaded, so the picker asks the
+ * latest `isWritable`.
+ */
+export function useSharedFilesPicker(options: {
+  readonly platform: Platform;
+  readonly upload: UploadInto;
+  readonly picker: ReturnType<typeof useFolderPicker>;
+  readonly isWritable: (path: VfsPathDto) => boolean;
+}): void {
+  const { t } = useTranslation();
+  const isWritable = useRef(options.isWritable);
+  isWritable.current = options.isWritable;
+  useShareTarget({
+    source: options.platform.sharedFiles,
+    upload: options.upload,
+    askFolder: (shared) =>
+      options.picker.pick({
+        title: t("share.pickerTitle", { count: shared.length }),
+        canChoose: (path) => isWritable.current(path),
+      }),
+  });
 }
