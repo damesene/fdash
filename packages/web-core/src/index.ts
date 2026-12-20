@@ -258,6 +258,7 @@ export {
   stripNeighbour,
   stripTabIds,
 } from "./workspace/single-layout.ts";
+export { isWithin } from "./workspace/trail.ts";
 export { HISTORY_LIMIT, workspaceReducer } from "./workspace/workspace.ts";
 export {
   activeTab,

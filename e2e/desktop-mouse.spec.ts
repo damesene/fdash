@@ -175,3 +175,35 @@ test("a long path scrolls sideways with the wheel and by dragging, and a drag op
   await app.left.expectCrumbShown("fifth-level-folder", true);
   await app.left.expectFolder("fifth-level-folder");
 });
+
+const TRAIL = [
+  "Roots",
+  "work",
+  "a-rather-long-folder-name-for-the-breadcrumbs",
+  "second-level",
+  "third-level-with-a-long-name",
+  "fourth",
+  "fifth-level-folder",
+];
+
+test("going up by the path row keeps the deeper folders there until another folder opens", async ({
+  page,
+}) => {
+  writeLongNames();
+  const app = new FdashApp(page);
+  await app.open();
+  await app.left.goTo(DEEP_PATH);
+  await app.left.expectFolder("fifth-level-folder");
+  await app.left.clickCrumb("second-level");
+  await app.left.expectFolder("second-level");
+  await app.left.expectTrail(TRAIL, "second-level");
+  // A deeper crumb of the trail opens that folder; the trail stays.
+  await app.left.clickCrumb("fourth");
+  await app.left.expectFolder("fourth");
+  await app.left.expectTrail(TRAIL, "fourth");
+  await app.left.clickCrumb("work");
+  await app.left.expectTrail(TRAIL, "work");
+  // A folder off the trail starts a new one.
+  await app.left.goTo("/work/src");
+  await app.left.expectTrail(["Roots", "work", "src"], "src");
+});

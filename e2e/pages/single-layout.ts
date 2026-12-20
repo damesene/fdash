@@ -79,6 +79,23 @@ export class SingleLayout extends SinglePager {
     return this.main.getByRole("navigation");
   }
 
+  /** Opens a folder of the breadcrumb trail by tapping its crumb. */
+  async tapCrumb(name: string): Promise<void> {
+    await this.touch.tap(this.pathBar.getByRole("button", { name, exact: true }));
+  }
+
+  /** The crumbs of the trail, in order (the first is the roots overview), and the one shown. */
+  async expectTrail(names: readonly string[], current: string): Promise<void> {
+    await expect(this.pathBar.getByRole("button")).toHaveCount(names.length);
+    const crumbs = await this.pathBar.getByRole("button").all();
+    for (const [index, crumb] of crumbs.entries())
+      await expect(crumb).toHaveAccessibleName(names[index] ?? "");
+    await expect(this.pathBar.getByRole("button", { name: current, exact: true })).toHaveAttribute(
+      "aria-current",
+      "location",
+    );
+  }
+
   /** Drags the breadcrumbs with a finger towards the right, to reveal the start of a long path. */
   async swipePathRight(): Promise<void> {
     const from = await this.touch.pointOf(this.pathBar, 0.2, 0.5);

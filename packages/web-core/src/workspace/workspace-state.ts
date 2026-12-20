@@ -41,6 +41,11 @@ export interface TabState {
   readonly showHidden: boolean;
   /** A locked tab keeps its folder: navigation from it opens a new tab (commands decide that). */
   readonly locked: boolean;
+  /**
+   * The deepest folder of the breadcrumb trail: `location` or a folder below it that the tab was
+   * in before it went up (`trail.ts`); the path row shows the crumbs down to it.
+   */
+  readonly trail: TabLocation;
 }
 
 export interface PanelState {
@@ -140,6 +145,7 @@ export function createTab(id: string, location: TabLocation, defaults: TabDefaul
     viewMode: defaults.viewMode,
     showHidden: defaults.showHidden,
     locked: false,
+    trail: location,
   };
 }
 

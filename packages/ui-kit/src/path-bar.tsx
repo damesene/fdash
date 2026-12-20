@@ -16,8 +16,15 @@ export interface PathBarProps {
   readonly label: string;
   /** The first crumb is the top of the hierarchy (the roots overview): shown as `/`, named by its label. */
   readonly crumbs: readonly PathCrumb[];
+  /**
+   * The crumb of the folder shown, drawn strong; the crumbs after it are deeper folders of the
+   * trail, drawn muted like the ones above it. Defaults to the last crumb.
+   */
+  readonly current?: number;
   /** The text form shown when editing. */
   readonly text: string;
+  /** What copying the whole row puts on the clipboard: the text form of the trail's end. */
+  readonly copyText?: string;
   readonly editLabel: string;
   readonly inputLabel: string;
   readonly onCrumb: (index: number) => void;
@@ -57,7 +64,7 @@ export function PathBar(props: PathBarProps) {
   const [draft, setDraft] = useState(props.text);
   const input = useRef<HTMLInputElement>(null);
   const crumbRow = useRef<HTMLElement>(null);
-  // While the field is open there is no row to scroll; leaving it shows the row's end again.
+  // While the field is open there is no row to scroll; leaving it shows the current crumb again.
   const scroll = useDragScroll(crumbRow, editing ? "" : props.text);
 
   useEffect(() => {
@@ -106,7 +113,7 @@ export function PathBar(props: PathBarProps) {
       </form>
     );
   }
-  const last = props.crumbs.length - 1;
+  const current = props.current ?? props.crumbs.length - 1;
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: a right click opens the app's path menu; the crumbs and buttons inside are the controls.
     <div
@@ -133,7 +140,7 @@ export function PathBar(props: PathBarProps) {
           const selected = event.currentTarget.ownerDocument.getSelection()?.toString() ?? "";
           if (selected.trim() !== (event.currentTarget.textContent ?? "").trim()) return;
           event.preventDefault();
-          event.clipboardData.setData("text/plain", props.text);
+          event.clipboardData.setData("text/plain", props.copyText ?? props.text);
         }}
       >
         {/* The path starts at the left while it fits; when it is too long, the row is scrolled to
@@ -151,15 +158,15 @@ export function PathBar(props: PathBarProps) {
               <Button
                 variant="ghost"
                 tabIndex={-1}
-                aria-current={index === last ? "location" : undefined}
+                aria-current={index === current ? "location" : undefined}
                 {...(index === 0 ? { "aria-label": crumb.label } : {})}
                 onClick={() => props.onCrumb(index)}
                 className={cn(
                   // On touch every crumb is at least a finger wide, so a short name (or the `/`) is
                   // hit over its own area and never through its neighbour, which sits right next to it.
                   "max-w-56 min-w-0 border-0 px-0.5 coarse:min-w-(--fd-hit-area)",
-                  index === last && "font-semibold",
-                  index === 0 && "text-muted-fg",
+                  // The folder shown stands out; the rest of the trail, above and below it, is muted.
+                  index === current ? "font-semibold" : "text-muted-fg hover:text-fg",
                 )}
               >
                 <span className="block min-w-0 truncate">{index === 0 ? "/" : crumb.label}</span>

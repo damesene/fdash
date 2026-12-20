@@ -16,8 +16,10 @@ import {
   entryIcon,
   extensionOf,
   indexOfName,
+  isWithin,
   nameKey,
   type Row,
+  sameLocation,
   selectionSummary,
   type TabLocation,
   type TabState,
@@ -155,13 +157,21 @@ export interface TabPathBarProps {
 /** The path bar of a tab: breadcrumbs and the typed path. */
 export function TabPathBar(props: TabPathBarProps) {
   const { t } = useTranslation();
-  const crumbs = crumbsOf(props.tab.location, props.roots, t("panel.roots"));
+  const { location } = props.tab;
+  // The row shows the tab's trail: the folder shown and the deeper folders it came up from.
+  const trail = isWithin(location, props.tab.trail) ? props.tab.trail : location;
+  const crumbs = crumbsOf(trail, props.roots, t("panel.roots"));
   return (
     <PathBar
       key={props.tab.id}
       label={props.label}
       crumbs={crumbs.map((crumb, index) => ({ key: String(index), label: crumb.label }))}
-      text={props.tab.location === null ? ROOTS_TEXT : formatPathText(props.tab.location)}
+      current={Math.max(
+        0,
+        crumbs.findIndex((crumb) => sameLocation(crumb.location, location)),
+      )}
+      text={textOf(location)}
+      copyText={textOf(trail)}
       editLabel={t("panel.editPath")}
       inputLabel={t("panel.pathInput")}
       onCrumb={(index) => {
@@ -254,4 +264,8 @@ function toFileListRow(row: Row, formats: Formatters, readOnly: string): FileLis
     hidden: row.isHidden,
     ...(row.readOnly ? { description: readOnly } : {}),
   };
+}
+
+function textOf(location: TabLocation): string {
+  return location === null ? ROOTS_TEXT : formatPathText(location);
 }

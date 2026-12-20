@@ -231,6 +231,29 @@ describe("PathBar", () => {
     );
   }
 
+  it("marks the folder shown among the trail's crumbs and keeps the deeper ones clickable", () => {
+    const opened: number[] = [];
+    render(
+      <PathBar
+        label="Left panel path"
+        crumbs={["Roots", "Media", "Movies", "Alien"].map((label) => ({ key: label, label }))}
+        current={2}
+        text="/media/Movies"
+        copyText="/media/Movies/Alien"
+        editLabel="Edit path"
+        inputLabel="Path"
+        onCrumb={(index) => opened.push(index)}
+        onSubmit={() => undefined}
+        editToken={0}
+        onDone={() => undefined}
+      />,
+    );
+    const crumbs = screen.getAllByRole("button").slice(0, 4);
+    expect(crumbs.map((crumb) => crumb.getAttribute("aria-current"))).toEqual([null, null, "location", null]);
+    fireEvent.click(screen.getByRole("button", { name: "Alien" }));
+    expect(opened).toEqual([3]);
+  });
+
   it("opens the text field on a new edit token and keeps Escape to itself", () => {
     const events: string[] = [];
     const { rerender } = render(pathBar(events));

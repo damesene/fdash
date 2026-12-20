@@ -85,6 +85,23 @@ export class FilePanel extends FileRows {
     return this.region.getByRole("navigation", { name: /panel path$/ });
   }
 
+  /** Opens a folder of the breadcrumb trail by clicking its crumb. */
+  async clickCrumb(name: string): Promise<void> {
+    await this.crumbs.getByRole("button", { name, exact: true }).click();
+  }
+
+  /** The crumbs of the trail, in order (the first is the roots overview), and the one shown. */
+  async expectTrail(names: readonly string[], current: string): Promise<void> {
+    await expect(this.crumbs.getByRole("button")).toHaveCount(names.length);
+    const crumbs = await this.crumbs.getByRole("button").all();
+    for (const [index, crumb] of crumbs.entries())
+      await expect(crumb).toHaveAccessibleName(names[index] ?? "");
+    await expect(this.crumbs.getByRole("button", { name: current, exact: true })).toHaveAttribute(
+      "aria-current",
+      "location",
+    );
+  }
+
   /** Whether a crumb lies fully inside the breadcrumb row (not scrolled out of it). */
   async expectCrumbShown(name: string, shown: boolean): Promise<void> {
     const crumb = this.crumbs.getByRole("button", { name, exact: true });

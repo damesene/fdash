@@ -183,3 +183,24 @@ test("the list and its rows draw no keyboard frame on a phone", async ({ page })
   await app.single.expectFolder("src");
   await app.single.expectNoKeyboardFrames();
 });
+
+test("tapping a crumb above keeps the deeper folders in the path row until another folder opens", async ({
+  page,
+}) => {
+  writeLongNames();
+  const app = new FdashApp(page);
+  await app.openSingle();
+  await app.single.goTo(DEEP_PATH);
+  await app.single.expectFolder("fifth-level-folder");
+  const trail = ["Roots", "work", ...DEEP_PATH.split("/").slice(2)];
+  await app.single.swipePathRight();
+  await app.single.swipePathRight();
+  await app.single.tapCrumb("work");
+  await app.single.expectFolder("work");
+  await app.single.expectTrail(trail, "work");
+  await app.single.tapCrumb("fourth");
+  await app.single.expectFolder("fourth");
+  await app.single.expectTrail(trail, "fourth");
+  await app.single.goTo("/work/src");
+  await app.single.expectTrail(["Roots", "work", "src"], "src");
+});

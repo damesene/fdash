@@ -2,6 +2,8 @@
  * Transitions of the workspace model (brief 11.2): every change of panels, tabs, history, cursor,
  * selection and view options is a `WorkspaceAction` applied by the pure `workspaceReducer`.
  */
+
+import { trailAfter } from "./trail.ts";
 import {
   createTab,
   type EntryNameDto,
@@ -29,6 +31,31 @@ export const HISTORY_LIMIT = 100;
  * state unchanged, and a no-op returns the same object.
  */
 export function workspaceReducer(state: WorkspaceState, action: WorkspaceAction): WorkspaceState {
+  return withTrails(state, reduce(state, action));
+}
+
+/**
+ * Every tab whose folder changed (navigation, Back, Forward, a restore) updates its breadcrumb
+ * trail here, in one place, whatever action moved it.
+ */
+function withTrails(before: WorkspaceState, after: WorkspaceState): WorkspaceState {
+  if (after === before) return after;
+  const previous = new Map(before.panels.flatMap((panel) => panel.tabs).map((tab) => [tab.id, tab]));
+  const follow = (panel: PanelState): PanelState => {
+    let changed = false;
+    const tabs = panel.tabs.map((tab) => {
+      const old = previous.get(tab.id);
+      if (old === undefined || old === tab || sameLocation(old.location, tab.location)) return tab;
+      changed = true;
+      return { ...tab, trail: trailAfter(old.trail, tab.location) };
+    });
+    return changed ? { ...panel, tabs } : panel;
+  };
+  const panels: [PanelState, PanelState] = [follow(after.panels[0]), follow(after.panels[1])];
+  return panels[0] === after.panels[0] && panels[1] === after.panels[1] ? after : { ...after, panels };
+}
+
+function reduce(state: WorkspaceState, action: WorkspaceAction): WorkspaceState {
   switch (action.type) {
     case "focusPanel":
       return state.activePanel === action.panel ? state : { ...state, activePanel: action.panel };

@@ -274,7 +274,7 @@ items from `web-core/commands/action-bar.ts`) is a row of icon buttons named by 
 selection mode it starts with Done and the selected count over the size (`selectionSummary`),
 which opens the selection menu. Properties (`selection.info`) shows `selectionInfo` in a `Modal`
 (a sheet on touch).
-The breadcrumb row reads like the path, `/media/Deep/level 1` (the roots crumb is the leading `/`, named "Roots"; copying all crumbs gives the exact text form; in both layouts) and a ⋮ path menu. Pull to refresh is a
+The breadcrumb row reads like the path, `/media/Deep/level 1` (the roots crumb is the leading `/`, named "Roots"; copying all crumbs gives the exact text form; in both layouts). It shows the tab's trail (`TabState.trail`, kept by `workspaceReducer` through `trail.ts` for every action that moves a tab): going up along it keeps the deeper crumbs, opening a folder off it starts a new trail; the folder shown is the `aria-current` crumb. A row too long for its space scrolls sideways (`useDragScroll`: native pan by finger, which the tab pager leaves alone, mouse drag and wheel) and a ⋮ path menu. Pull to refresh is a
 spinner (`PullIndicator`) driven by `web-core/gestures/pull-progress.ts` and the listing query's
 fetching state (`usePullToRefresh`).
 
