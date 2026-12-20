@@ -341,12 +341,18 @@ importers:
 
   packages/job-runtime:
     dependencies:
+      '@fdash/adapters-node':
+        specifier: workspace:*
+        version: link:../adapters-node
       '@fdash/application':
         specifier: workspace:*
         version: link:../application
       '@fdash/contracts':
         specifier: workspace:*
         version: link:../contracts
+      '@fdash/domain':
+        specifier: workspace:*
+        version: link:../domain
 
   packages/plugin-sdk:
     dependencies:

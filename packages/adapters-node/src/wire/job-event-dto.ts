@@ -1,0 +1,105 @@
+import type { JobQuestion } from "@fdash/application";
+import type { ErrorBody, JobProgressSchema, JobQuestionSchema, WorkerStep } from "@fdash/contracts";
+import {
+  type DomainError,
+  domainError,
+  isDomainErrorCode,
+  type JobProgress,
+  type JobStep,
+  ok,
+  type Result,
+  type StepRef,
+} from "@fdash/domain";
+import type { z } from "zod";
+import { fromPathDto, toPathDto } from "./path-dto.ts";
+
+type ProgressDto = z.infer<typeof JobProgressSchema>;
+type QuestionDto = z.infer<typeof JobQuestionSchema>;
+
+/**
+ * Job progress, questions, steps and errors between domain and wire form: the worker sends them,
+ * the WorkerPool reads them, the HTTP and WebSocket transports send them to the browser.
+ */
+export function progressToDto(progress: JobProgress): ProgressDto {
+  const { currentItem, ...rest } = progress;
+  return currentItem === undefined ? rest : { ...rest, currentItem: toPathDto(currentItem) };
+}
+
+export function progressFromDto(dto: ProgressDto): Result<JobProgress, DomainError> {
+  const progress: JobProgress = {
+    phase: dto.phase,
+    bytesDone: dto.bytesDone,
+    itemsDone: dto.itemsDone,
+    ...(dto.bytesTotal === undefined ? {} : { bytesTotal: dto.bytesTotal }),
+    ...(dto.itemsTotal === undefined ? {} : { itemsTotal: dto.itemsTotal }),
+  };
+  if (dto.currentItem === undefined) return ok(progress);
+  const item = fromPathDto(dto.currentItem);
+  return item.ok ? ok({ ...progress, currentItem: item.value }) : item;
+}
+
+export function questionToDto(question: JobQuestion): QuestionDto {
+  return { ...question, source: toPathDto(question.source), target: toPathDto(question.target) };
+}
+
+export function questionFromDto(dto: QuestionDto): Result<JobQuestion, DomainError> {
+  const source = fromPathDto(dto.source);
+  if (!source.ok) return source;
+  const target = fromPathDto(dto.target);
+  if (!target.ok) return target;
+  return ok({
+    questionId: dto.questionId,
+    kind: dto.kind,
+    source: source.value,
+    target: target.value,
+    ...(dto.sourceSize === undefined ? {} : { sourceSize: dto.sourceSize }),
+    ...(dto.targetSize === undefined ? {} : { targetSize: dto.targetSize }),
+    ...(dto.sourceMtimeMs === undefined ? {} : { sourceMtimeMs: dto.sourceMtimeMs }),
+    ...(dto.targetMtimeMs === undefined ? {} : { targetMtimeMs: dto.targetMtimeMs }),
+  });
+}
+
+export function stepToDto(step: JobStep): WorkerStep {
+  return {
+    seq: step.seq,
+    operationIndex: step.operationIndex,
+    ref: step.ref,
+    status: step.status,
+    bytes: step.bytes,
+    ...(step.source === undefined ? {} : { source: toPathDto(step.source) }),
+    ...(step.target === undefined ? {} : { target: toPathDto(step.target) }),
+    ...(step.errorCode === undefined ? {} : { errorCode: step.errorCode }),
+  };
+}
+
+export function stepFromDto(dto: WorkerStep): Result<JobStep, DomainError> {
+  const source = dto.source === undefined ? undefined : fromPathDto(dto.source);
+  if (source !== undefined && !source.ok) return source;
+  const target = dto.target === undefined ? undefined : fromPathDto(dto.target);
+  if (target !== undefined && !target.ok) return target;
+  return ok({
+    seq: dto.seq,
+    operationIndex: dto.operationIndex,
+    ref: dto.ref as StepRef,
+    status: dto.status,
+    bytes: dto.bytes,
+    ...(source === undefined ? {} : { source: source.value }),
+    ...(target === undefined ? {} : { target: target.value }),
+    ...(dto.errorCode === undefined || !isDomainErrorCode(dto.errorCode) ? {} : { errorCode: dto.errorCode }),
+  });
+}
+
+/** Details pass as plain JSON; anything that does not survive JSON is dropped. */
+export function errorToDto(error: DomainError): ErrorBody {
+  return error.details === undefined
+    ? { code: error.code, message: error.message }
+    : {
+        code: error.code,
+        message: error.message,
+        details: JSON.parse(JSON.stringify(error.details)) as Record<string, unknown>,
+      };
+}
+
+export function errorFromDto(dto: ErrorBody): DomainError {
+  return domainError(isDomainErrorCode(dto.code) ? dto.code : "IO_ERROR", dto.message, dto.details);
+}

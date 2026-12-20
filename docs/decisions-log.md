@@ -122,3 +122,8 @@ Significant decisions get an ADR in `adr/` instead.
 - 2026-12-20: M3: a rename that crosses devices (`EXDEV`, for example a bind mount inside a root) answers `UNSUPPORTED` with reason `crossDevice`, so the job runtime falls back to copy, verify, delete.
 - 2026-12-20: M3: a case-only rename on a case-insensitive volume goes through a temporary name, because Linux `rename(2)` does nothing when both names are the same file.
 - 2026-12-20: M3: `write` with `overwrite` writes a temporary sibling and renames it over the target; without it, it creates the target exclusively (`O_EXCL`, `O_NOFOLLOW`); a failed write removes what it created.
+- 2026-12-20: M3: the first failing step stops a job (`failed`); steps completed before stay recorded, so resuming continues after them. Skipped items (conflicts, links out of the root, special files) do not stop it and are counted in `itemsSkipped`.
+- 2026-12-20: M3: a folder and a file never replace each other, whatever the conflict policy (`ALREADY_EXISTS`); two folders merge without a question.
+- 2026-12-20: M3: a delete records one step per operation and removes items one at a time (cancellable, with progress); a resumed delete walks what is left.
+- 2026-12-20: M3: the worker ends by closing its link, which waits until every message is written (`process.send` is asynchronous), so the result is never lost; a 2 s fallback timer ends a process something else keeps alive.
+- 2026-12-20: M3: completed steps go to the supervisor in batches of up to 64 or every 500 ms, and always before a question and before the result.

@@ -24,4 +24,15 @@ export { ProcessExitLifecycle, RESTART_EXIT_CODE } from "./system/process-exit-l
 export { SystemClock } from "./system/system-clock.ts";
 export { UuidV7IdGenerator } from "./system/uuid-v7-id-generator.ts";
 export { LocalRootRegistry } from "./vfs/local-root-registry.ts";
+export {
+  errorFromDto,
+  errorToDto,
+  progressFromDto,
+  progressToDto,
+  questionFromDto,
+  questionToDto,
+  stepFromDto,
+  stepToDto,
+} from "./wire/job-event-dto.ts";
 export { fromPathDto, fromSegmentDto, toPathDto, toSegmentDto } from "./wire/path-dto.ts";
+export { operationFromDto, operationToDto, planFromDto, planToDto } from "./wire/plan-dto.ts";

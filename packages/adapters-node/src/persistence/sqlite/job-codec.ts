@@ -1,4 +1,4 @@
-import { PathSegmentSchema, type VfsPathDto, VfsPathSchema } from "@fdash/contracts";
+import { PathSegmentSchema, VfsPathSchema } from "@fdash/contracts";
 import {
   createPlan,
   type DomainError,
@@ -15,11 +15,11 @@ import {
   type Plan,
   type PlanId,
   type Result,
-  type VfsPath,
 } from "@fdash/domain";
 import { z } from "zod";
 import { defineVersionedFormat, type VersionedFormat } from "../../storage/versioned-format.ts";
-import { fromPathDto, fromSegmentDto, toPathDto, toSegmentDto } from "../../wire/path-dto.ts";
+import { fromPathDto, toPathDto } from "../../wire/path-dto.ts";
+import { operationFromDto, operationToDto, pathsFromDto } from "../../wire/plan-dto.ts";
 
 /*
  * The JSON columns of the `jobs` table (brief 10.3, ADR-0018). Each is a versioned format of its
@@ -137,50 +137,21 @@ export function decodeColumn<T>(format: VersionedFormat<T>, text: string): Resul
 // ---- domain <-> stored ------------------------------------------------------------------------
 
 type StoredPlan = z.output<typeof StoredPlanSchema>;
-type StoredOperation = z.output<typeof StoredOperationSchema>;
 
 export function planToStored(plan: Plan): StoredPlan {
   return {
     id: plan.id,
     title: plan.title,
     origin: plan.origin,
-    operations: plan.operations.map(operationToStored),
+    operations: plan.operations.map(operationToDto),
     conflictPolicy: plan.conflictPolicy,
   };
-}
-
-function operationToStored(operation: Operation): StoredOperation {
-  switch (operation.type) {
-    case "mkdir":
-    case "delete":
-      return { type: operation.type, path: toPathDto(operation.path) };
-    case "copy":
-    case "move":
-      return { type: operation.type, from: toPathDto(operation.from), to: toPathDto(operation.to) };
-    case "rename":
-      return { type: "rename", path: toPathDto(operation.path), newName: toSegmentDto(operation.newName) };
-    case "writeFile":
-      return {
-        type: "writeFile",
-        path: toPathDto(operation.path),
-        contentBase64: Buffer.from(operation.content).toString("base64"),
-      };
-    case "pluginOperation":
-      return {
-        type: "pluginOperation",
-        pluginId: operation.pluginId,
-        operationId: operation.operationId,
-        input: operation.input as z.core.util.JSONType,
-        inputs: operation.inputs.map(toPathDto),
-        declaredOutputs: operation.declaredOutputs.map(toPathDto),
-      };
-  }
 }
 
 export function planFromStored(stored: StoredPlan): Result<Plan, string> {
   const operations: Operation[] = [];
   for (const operation of stored.operations) {
-    const decoded = operationFromStored(operation);
+    const decoded = operationFromDto(operation);
     if (!decoded.ok) return err(`job-plan: ${decoded.error.message}`);
     operations.push(decoded.value);
   }
@@ -193,64 +164,6 @@ export function planFromStored(stored: StoredPlan): Result<Plan, string> {
       conflictPolicy: stored.conflictPolicy,
     }),
   );
-}
-
-function operationFromStored(stored: StoredOperation): Result<Operation, DomainError> {
-  const path = (dto: VfsPathDto) => fromPathDto(dto);
-  switch (stored.type) {
-    case "mkdir":
-    case "delete": {
-      const at = path(stored.path);
-      return at.ok ? ok({ type: stored.type, path: at.value }) : at;
-    }
-    case "copy":
-    case "move": {
-      const from = path(stored.from);
-      if (!from.ok) return from;
-      const to = path(stored.to);
-      return to.ok ? ok({ type: stored.type, from: from.value, to: to.value }) : to;
-    }
-    case "rename": {
-      const at = path(stored.path);
-      if (!at.ok) return at;
-      const newName = fromSegmentDto(stored.newName);
-      return newName.ok ? ok({ type: "rename", path: at.value, newName: newName.value }) : newName;
-    }
-    case "writeFile": {
-      const at = path(stored.path);
-      return at.ok
-        ? ok({
-            type: "writeFile",
-            path: at.value,
-            content: new Uint8Array(Buffer.from(stored.contentBase64, "base64")),
-          })
-        : at;
-    }
-    case "pluginOperation": {
-      const inputs = paths(stored.inputs);
-      if (!inputs.ok) return inputs;
-      const outputs = paths(stored.declaredOutputs);
-      if (!outputs.ok) return outputs;
-      return ok({
-        type: "pluginOperation",
-        pluginId: stored.pluginId,
-        operationId: stored.operationId,
-        input: stored.input,
-        inputs: inputs.value,
-        declaredOutputs: outputs.value,
-      });
-    }
-  }
-}
-
-function paths(dtos: readonly VfsPathDto[]): Result<VfsPath[], DomainError> {
-  const decoded: VfsPath[] = [];
-  for (const dto of dtos) {
-    const path = fromPathDto(dto);
-    if (!path.ok) return path;
-    decoded.push(path.value);
-  }
-  return ok(decoded);
 }
 
 export function progressToStored(progress: JobProgress): z.output<typeof StoredProgressSchema> {
@@ -294,7 +207,7 @@ export function draftToStored(draft: JobDraft): z.output<typeof StoredDraftSchem
 }
 
 export function draftFromStored(stored: z.output<typeof StoredDraftSchema>): Result<JobDraft, string> {
-  const sources = paths(stored.sources);
+  const sources = pathsFromDto(stored.sources);
   return sources.ok
     ? ok({ mode: stored.mode, sources: sources.value })
     : err(`job-draft: ${sources.error.message}`);
