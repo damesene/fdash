@@ -1,0 +1,52 @@
+import { Slot } from "@radix-ui/react-slot";
+import { cva, type VariantProps } from "class-variance-authority";
+import type { ButtonHTMLAttributes, Ref } from "react";
+import { cn } from "./cn.ts";
+import { HIT_AREA } from "./hit-area.ts";
+
+/** Classes of a button by variant and size; also used by toolbar buttons and menu items. */
+export const buttonVariants = cva(
+  [
+    "inline-flex shrink-0 cursor-default items-center justify-center gap-1 rounded-sm border px-2",
+    "font-[inherit] text-[length:inherit] leading-tight whitespace-nowrap select-none",
+    "outline-none focus-visible:ring-2 focus-visible:ring-accent",
+    "disabled:pointer-events-none disabled:opacity-50 aria-disabled:opacity-50",
+    HIT_AREA,
+  ],
+  {
+    variants: {
+      variant: {
+        default: "border-border bg-surface text-fg hover:bg-hover",
+        primary: "border-accent bg-accent text-accent-fg hover:opacity-90",
+        danger: "border-danger bg-danger text-danger-fg hover:opacity-90",
+        ghost: "border-transparent bg-transparent text-fg hover:bg-hover",
+      },
+      size: {
+        md: "h-control min-w-control",
+        sm: "h-[calc(var(--fd-control-height)*0.8)] px-1",
+        icon: "size-control px-0",
+        /** Fills a cell of a bar (function keys, action bar). */
+        bar: "h-control min-w-0 flex-1 rounded-none",
+      },
+    },
+    defaultVariants: { variant: "default", size: "md" },
+  },
+);
+
+export type ButtonVariant = NonNullable<VariantProps<typeof buttonVariants>["variant"]>;
+export type ButtonSize = NonNullable<VariantProps<typeof buttonVariants>["size"]>;
+
+export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+  readonly variant?: ButtonVariant;
+  readonly size?: ButtonSize;
+  /** Renders the single child (for example a link) with the button's classes instead of a `<button>`. */
+  readonly asChild?: boolean;
+  readonly ref?: Ref<HTMLButtonElement>;
+}
+
+/** A button (shadcn/ui style). `type` defaults to "button", so it never submits a form by accident. */
+export function Button({ variant, size, asChild = false, className, type, ...props }: ButtonProps) {
+  const classes = cn(buttonVariants({ variant, size }), className);
+  if (asChild) return <Slot className={classes} {...props} />;
+  return <button type={type ?? "button"} className={classes} {...props} />;
+}
