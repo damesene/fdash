@@ -55,7 +55,9 @@ CI shards them per test (`--shard`); locally they run with one worker because th
 Tests that assert a time limit (for example the 10,000-entry listing under 500 ms) are named
 `*.perf.test.ts`. `pnpm test` runs them after all other tests, one file at a time
 (`vitest.perf.config.ts`), so they measure fdash and not the load of parallel test files. Never
-loosen a limit to make such a test pass.
+loosen a limit to make such a test pass. Large read-only fixtures (the 10,000 empty files) are built
+once under `.test-tmp/fixtures/` by `persistentEmptyFiles` and reused by later runs, so repeated
+runs do not write thousands of files each time; delete the folder to rebuild them.
 
 ## Page objects
 

@@ -1,4 +1,3 @@
-import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   AllowAllAccessPolicy,
@@ -17,21 +16,21 @@ import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createCore } from "../../../core/bootstrap.ts";
 import { jobTestDeps } from "../../../test-support/job-test-deps.ts";
-import { createTempDir, type TempDir } from "../../../test-support/temp-dir.ts";
+import { persistentEmptyFiles } from "../../../test-support/temp-dir.ts";
 import { createHttpServer } from "../create-http-server.ts";
 
 // A timing test: it runs in the serial perf run (vitest.perf.config.ts), after the other tests,
 // so the machine is not shared with parallel test files while it measures (review M2-24).
 
 describe("listing performance (brief section 16, M1 acceptance)", () => {
-  let temp: TempDir;
   let app: FastifyInstance;
 
   beforeAll(async () => {
-    temp = createTempDir("file-routes-perf");
-    const media = join(temp.path, "media");
-    mkdirSync(join(media, "big"), { recursive: true });
-    for (let index = 0; index < 10_000; index += 1) writeFileSync(join(media, "big", `f${index}`), "");
+    // A read-only root over the fixtures folder: the 10,000 files are built once and reused.
+    const media = join(
+      persistentEmptyFiles("listing-10000", 10_000, (index) => `file-${index}.txt`),
+      "..",
+    );
     const core = createCore({
       roots: new LocalRootRegistry([{ id: "media", path: media, writable: false }]),
       identity: new SingleUserIdentityProvider(),
@@ -49,11 +48,10 @@ describe("listing performance (brief section 16, M1 acceptance)", () => {
 
   afterAll(async () => {
     await app.close();
-    temp.remove();
   });
 
   it("lists 10,000 entries through HTTP in under 500 ms (median of 5 runs)", async () => {
-    const path = encodeQuery({ path: "/media/big" }).slice("?path=".length);
+    const path = encodeQuery({ path: "/media/listing-10000" }).slice("?path=".length);
     const timings: number[] = [];
     for (let run = 0; run < 5; run += 1) {
       const started = performance.now();

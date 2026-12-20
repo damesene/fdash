@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -29,4 +29,24 @@ export function createTempDir(prefix: string): TempDir {
     path,
     remove: () => rmSync(path, { recursive: true, force: true }),
   };
+}
+
+/**
+ * A folder of `count` empty files that is built once and then kept under `.test-tmp/fixtures/`, so
+ * repeated test runs read it instead of writing thousands of files every time (SSD wear), as in `adapters-node`. Tests
+ * must only read it. A marker file beside the folder records a complete build; an interrupted build is redone.
+ */
+export function persistentEmptyFiles(
+  name: string,
+  count: number,
+  fileName: (index: number) => string,
+): string {
+  const dir = join(testTmpBase(), "fixtures", name);
+  const marker = `${dir}.complete`;
+  if (existsSync(marker) && readFileSync(marker, "utf8") === String(count)) return dir;
+  rmSync(dir, { recursive: true, force: true });
+  mkdirSync(dir, { recursive: true });
+  for (let index = 0; index < count; index += 1) writeFileSync(join(dir, fileName(index)), "");
+  writeFileSync(marker, String(count));
+  return dir;
 }

@@ -282,3 +282,4 @@ Significant decisions get an ADR in `adr/` instead.
 - 2026-12-20: M4: switching layouts now also remounts the drag layer and resets the single layout's pager view (its own state); the workspace model (tabs, cursor, selection) still survives a switch.
 - 2026-12-20: M4: production files and e2e page objects stay within 300 lines (ESLint `max-lines`, blank lines and comments not counted); tests, test support, in-memory fakes and i18n dictionaries are exempt.
 - 2026-12-20: M4: no pre-push hook (owner: two minutes before every push is too slow; CI is the gate before a release); `pnpm check` still runs before every commit.
+- 2026-12-20: M4: the 10,000-file listing fixture of the perf tests is built once under `.test-tmp/fixtures/` and reused (owner: avoid SSD wear); tests only read it.
