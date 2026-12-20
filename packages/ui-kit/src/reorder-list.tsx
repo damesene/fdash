@@ -1,5 +1,6 @@
-import { type PointerEvent, type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import { type PointerEvent, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "./cn.ts";
+import { edgeScrollStep, scrollParent } from "./edge-scroll.ts";
 import { IconButton } from "./icon-button.tsx";
 import { Icon, type IconName } from "./icons.tsx";
 
@@ -57,13 +58,24 @@ function dropSide(drag: Drag | null, index: number): "before" | "after" | undefi
  * A list the user puts in order (owner decision 2026-12-20, the action bar settings): each row has
  * a grip to drag it with a mouse, a pen or a finger (pointer events; the grip does not scroll the
  * page), its icon and name, and Move up and Move down buttons for the keyboard and screen
- * readers. An optional marker line splits the list in two named parts. Props in, `onMove` out.
+ * readers. Dragging near the top or bottom edge of the scrolling container (a dialog taller than
+ * a phone screen) scrolls it (`edge-scroll.ts`). An optional marker line splits the list in two
+ * named parts. Props in, `onMove` out.
  */
 export function ReorderList({ label, items, onMove, moveUpLabel, moveDownLabel, divider }: ReorderListProps) {
   const rows = useRef<(HTMLLIElement | null)[]>([]);
+  const list = useRef<HTMLUListElement | null>(null);
   const buttons = useRef(new Map<string, HTMLButtonElement | null>());
-  const pressY = useRef(0);
   const [drag, setDrag] = useState<Drag | null>(null);
+  // The running drag, for the pointer handlers and the edge scrolling frames alike.
+  const dragging = useRef<{
+    readonly from: number;
+    readonly pressY: number;
+    readonly scroller: Element | null;
+    readonly pressScroll: number;
+    y: number;
+    frame: number | null;
+  } | null>(null);
   // After a move by button the row is drawn elsewhere: its button keeps the focus.
   const [focusAfterMove, setFocusAfterMove] = useState<string | null>(null);
   useLayoutEffect(() => {
@@ -76,6 +88,47 @@ export function ReorderList({ label, items, onMove, moveUpLabel, moveDownLabel, 
     setFocusAfterMove(null);
   }, [focusAfterMove]);
 
+  const stopDrag = () => {
+    const current = dragging.current;
+    if (current?.frame !== null && current?.frame !== undefined) cancelAnimationFrame(current.frame);
+    dragging.current = null;
+    setDrag(null);
+  };
+  // A drag never outlives the list.
+  useEffect(
+    () => () => {
+      const frame = dragging.current?.frame;
+      if (frame !== null && frame !== undefined) cancelAnimationFrame(frame);
+    },
+    [],
+  );
+
+  /** Draws the drag where the pointer is, counting what the container scrolled since the press. */
+  const follow = () => {
+    const current = dragging.current;
+    if (current === null) return;
+    const scrolled = (current.scroller?.scrollTop ?? 0) - current.pressScroll;
+    setDrag({
+      from: current.from,
+      to: dropIndex(rows.current, current.from, current.y),
+      dy: current.y - current.pressY + scrolled,
+    });
+  };
+
+  /** One frame of edge scrolling while the drag lasts. */
+  const scrollFrame = () => {
+    const current = dragging.current;
+    if (current === null || current.scroller === null) return;
+    const box = current.scroller.getBoundingClientRect();
+    const step = edgeScrollStep(current.y, box.top, box.bottom);
+    if (step !== 0) {
+      const before = current.scroller.scrollTop;
+      current.scroller.scrollTop = before + step;
+      if (current.scroller.scrollTop !== before) follow();
+    }
+    current.frame = requestAnimationFrame(scrollFrame);
+  };
+
   const move = (index: number, by: -1 | 1, id: string) => {
     onMove(index, index + by);
     setFocusAfterMove(`${id}\n${by < 0 ? "up" : "down"}`);
@@ -86,22 +139,28 @@ export function ReorderList({ label, items, onMove, moveUpLabel, moveDownLabel, 
       if (event.button !== 0) return;
       event.preventDefault();
       event.currentTarget.setPointerCapture(event.pointerId);
-      pressY.current = event.clientY;
+      const scroller = list.current === null ? null : scrollParent(list.current);
+      dragging.current = {
+        from: index,
+        pressY: event.clientY,
+        scroller,
+        pressScroll: scroller?.scrollTop ?? 0,
+        y: event.clientY,
+        frame: null,
+      };
       setDrag({ from: index, to: index, dy: 0 });
+      if (scroller !== null) dragging.current.frame = requestAnimationFrame(scrollFrame);
     },
     onPointerMove: (event: PointerEvent<HTMLSpanElement>) => {
-      if (drag === null) return;
-      setDrag({
-        from: drag.from,
-        to: dropIndex(rows.current, drag.from, event.clientY),
-        dy: event.clientY - pressY.current,
-      });
+      if (dragging.current === null) return;
+      dragging.current.y = event.clientY;
+      follow();
     },
     onPointerUp: () => {
       if (drag !== null && drag.to !== drag.from) onMove(drag.from, drag.to);
-      setDrag(null);
+      stopDrag();
     },
-    onPointerCancel: () => setDrag(null),
+    onPointerCancel: stopDrag,
   });
 
   const marker = (index: number) =>
@@ -119,7 +178,7 @@ export function ReorderList({ label, items, onMove, moveUpLabel, moveDownLabel, 
     );
 
   return (
-    <ul aria-label={label} className="m-0 grid list-none gap-1 p-0">
+    <ul ref={list} aria-label={label} className="m-0 grid list-none gap-1 p-0">
       {items.map((item, index) => (
         <ReorderRow
           key={item.id}

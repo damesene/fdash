@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { EDGE_SCROLL_MAX_STEP_PX, EDGE_SCROLL_ZONE_PX, edgeScrollStep } from "./edge-scroll.ts";
 import { ReorderList, type ReorderListItem } from "./reorder-list.tsx";
 
 // Component tests find elements by role and accessible name only (docs/testing.md).
@@ -113,5 +114,59 @@ describe("ReorderList", () => {
     fireEvent.pointerDown(grip, { button: 0, pointerId: 1, clientY: 60 });
     fireEvent.pointerUp(grip, { pointerId: 1, clientY: 60 });
     expect(moves).toEqual([]);
+  });
+
+  it("scrolls its container while a row is held near the bottom edge, so it reaches rows off screen (M4-12)", () => {
+    vi.useFakeTimers({ toFake: ["requestAnimationFrame", "cancelAnimationFrame"] });
+    try {
+      const moves: string[] = [];
+      render(
+        <section aria-label="Dialog body" style={{ overflowY: "auto" }}>
+          <List moves={moves} />
+        </section>,
+      );
+      // The container shows 60 px of the 120 px tall list (three rows of 40 px).
+      const scroller = screen.getByRole("region", { name: "Dialog body" });
+      let scrollTop = 0;
+      Object.defineProperty(scroller, "scrollTop", {
+        get: () => scrollTop,
+        set: (value: number) => {
+          scrollTop = Math.max(0, Math.min(60, value));
+        },
+      });
+      Object.defineProperty(scroller, "scrollHeight", { value: 120 });
+      Object.defineProperty(scroller, "clientHeight", { value: 60 });
+      vi.spyOn(scroller, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 300, 60));
+      const rows = within(screen.getByRole("list", { name: "Browsing" })).getAllByRole("listitem");
+      for (const [index, row] of rows.entries())
+        vi.spyOn(row, "getBoundingClientRect").mockImplementation(
+          () => new DOMRect(0, index * 40 - scrollTop, 300, 40),
+        );
+      const grip = within(rows[0] ?? screen.getByRole("list")).getByTestId("reorder-grip");
+      grip.setPointerCapture = () => undefined;
+      fireEvent.pointerDown(grip, { button: 0, pointerId: 1, clientY: 20 });
+      fireEvent.pointerMove(grip, { pointerId: 1, clientY: 58 });
+      act(() => {
+        vi.advanceTimersByTime(500);
+      });
+      expect(scrollTop).toBe(60);
+      fireEvent.pointerUp(grip, { pointerId: 1, clientY: 58 });
+      expect(moves).toEqual(["0>2"]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe("edgeScrollStep", () => {
+  it("scrolls faster towards an edge, up near the top and down near the bottom, never in the middle", () => {
+    expect(edgeScrollStep(300, 0, 600)).toBe(0);
+    expect(edgeScrollStep(EDGE_SCROLL_ZONE_PX + 1, 0, 600)).toBe(0);
+    expect(edgeScrollStep(EDGE_SCROLL_ZONE_PX / 2, 0, 600)).toBe(-EDGE_SCROLL_MAX_STEP_PX / 2);
+    expect(edgeScrollStep(-50, 0, 600)).toBe(-EDGE_SCROLL_MAX_STEP_PX);
+    expect(edgeScrollStep(600 - EDGE_SCROLL_ZONE_PX / 2, 0, 600)).toBe(EDGE_SCROLL_MAX_STEP_PX / 2);
+    expect(edgeScrollStep(700, 0, 600)).toBe(EDGE_SCROLL_MAX_STEP_PX);
+    // A short container keeps a middle: the zones take at most a quarter of it each.
+    expect(edgeScrollStep(30, 0, 60)).toBe(0);
   });
 });

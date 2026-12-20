@@ -62,8 +62,19 @@ export class ActionBarSettings {
     expect((await this.items(list)).at(-1)).toBe(item);
   }
 
+  /**
+   * Scrolls the dialog so a row is in its middle: a drag held near the dialog's top or bottom edge
+   * scrolls it on purpose (M4-12), which a drag between two visible rows must not trigger.
+   */
+  async #centre(list: ActionBarList, item: string): Promise<void> {
+    await this.row(list, item).evaluate((row: { scrollIntoView(options: { block: string }): void }) =>
+      row.scrollIntoView({ block: "center" }),
+    );
+  }
+
   /** Drags an item by its grip with a finger and drops it on another item's place. */
   async dragWithFinger(touch: Touch, list: ActionBarList, item: string, onto: string): Promise<void> {
+    await this.#centre(list, item);
     const grip = this.row(list, item).getByTestId("reorder-grip");
     const from = await touch.pointOf(grip);
     // Measured without scrolling, so the grip stays where the finger goes down.
@@ -77,6 +88,7 @@ export class ActionBarSettings {
 
   /** Drags an item by its grip with the mouse and drops it on another item's place. */
   async dragWithMouse(list: ActionBarList, item: string, onto: string): Promise<void> {
+    await this.#centre(list, item);
     const grip = await this.row(list, item).getByTestId("reorder-grip").boundingBox();
     const target = await this.row(list, onto).boundingBox();
     if (grip === null || target === null) throw new Error("The rows have no box to drag");
