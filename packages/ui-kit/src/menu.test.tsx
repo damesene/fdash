@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { Button } from "./button.tsx";
-import { Menu, type MenuAnchor } from "./menu.tsx";
+import { Menu, type MenuAnchor, pointAnchor } from "./menu.tsx";
 import { type InputDensity, UiRoot } from "./ui-root.tsx";
 
 afterEach(cleanup);
@@ -59,7 +59,7 @@ function focused(): Element | null {
 describe.each([
   ["coarse (sheet)", "coarse", false, "dialog"],
   ["fine with an anchor (dropdown)", "fine", true, "dialog"],
-  ["fine without an anchor (dialog)", "fine", false, "dialog"],
+  ["fine without an anchor (popup at the focused element)", "fine", false, "dialog"],
 ] as const)("Menu on %s", (_name, input, withAnchor, container) => {
   it("lists the items as menu items, disabled ones included", () => {
     render(<Harness input={input} withAnchor={withAnchor} log={[]} />);
@@ -109,5 +109,63 @@ describe.each([
     fireEvent.keyDown(screen.getByRole("menuitem", { name: "Copy" }), { key: "Escape" });
     expect(log).toEqual(["close"]);
     expect(screen.queryByRole("menu")).toBeNull();
+  });
+});
+
+describe("Menu on fine input", () => {
+  it("opens as a popup at the point it is given (the pointer)", async () => {
+    const asked: string[] = [];
+    const point = pointAnchor(40, 70);
+    const at: MenuAnchor = {
+      getBoundingClientRect: () => {
+        asked.push("point");
+        return point.getBoundingClientRect();
+      },
+    };
+    render(
+      <UiRoot input="fine" theme="system">
+        <Menu
+          title="File actions"
+          items={ITEMS}
+          anchor={at}
+          onClose={() => undefined}
+          onSelect={() => undefined}
+        />
+      </UiRoot>,
+    );
+    expect(screen.getByRole("menu", { name: "File actions" })).toBeDefined();
+    await waitFor(() => expect(asked).toContain("point"));
+    expect(point.getBoundingClientRect()).toMatchObject({ x: 40, y: 70, width: 0, height: 0 });
+  });
+
+  it("opens at the focused element without an anchor, never as a centred dialog", async () => {
+    render(<Harness input="fine" withAnchor={false} log={[]} />);
+    const opener = screen.getByRole("button", { name: "More" });
+    const measured = vi.spyOn(opener, "getBoundingClientRect");
+    open();
+    await waitFor(() => expect(measured).toHaveBeenCalled());
+  });
+
+  it("shows each item's shortcut as a hint, named by the label alone", () => {
+    render(
+      <UiRoot input="fine" theme="system">
+        <Menu
+          title="File actions"
+          items={[{ id: "delete", label: "Delete", shortcut: "F8" }]}
+          onClose={() => undefined}
+          onSelect={() => undefined}
+        />
+      </UiRoot>,
+    );
+    const item = screen.getByRole("menuitem", { name: "Delete" });
+    expect(item.getAttribute("aria-keyshortcuts")).toBe("F8");
+    expect(item.textContent).toBe("DeleteF8");
+  });
+
+  it("keeps the browser's context menu away from the menu", () => {
+    render(<Harness input="fine" withAnchor log={[]} />);
+    open();
+    const menu = screen.getByRole("dialog", { name: "More actions" });
+    expect(fireEvent.contextMenu(menu)).toBe(false);
   });
 });

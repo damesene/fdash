@@ -1,9 +1,8 @@
 import * as Popover from "@radix-ui/react-popover";
 import * as RovingFocus from "@radix-ui/react-roving-focus";
-import type { ReactNode } from "react";
+import { type MouseEvent, type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { useBackEntry } from "./back-entry.tsx";
 import { cn } from "./cn.ts";
-import { Dialog } from "./dialog.tsx";
 import { useFocusReturn } from "./focus-return.ts";
 import { HIT_AREA } from "./hit-area.ts";
 import { Sheet } from "./sheet.tsx";
@@ -14,6 +13,8 @@ export interface MenuItem {
   readonly id: string;
   readonly label: string;
   readonly disabled?: boolean;
+  /** The key chord that runs it too, shown after the label as a hint (e.g. "F8"). */
+  readonly shortcut?: string;
 }
 
 /** Something with a position on screen to open a dropdown at: an element or a virtual point. */
@@ -29,15 +30,24 @@ export interface MenuProps {
   readonly onSelect: (id: string) => void;
   /** Escape, or a click outside: the owner closes the menu by unmounting it. */
   readonly onClose: () => void;
-  /** Where a dropdown opens on fine input; without it the menu opens as a small dialog. */
+  /**
+   * Where the popup opens on fine input: the pointer (a point) or the element it was opened from.
+   * Without it, the element that has focus when the menu opens.
+   */
   readonly anchor?: MenuAnchor;
 }
 
+/** A point on screen to open a menu at (the pointer). */
+export function pointAnchor(x: number, y: number): MenuAnchor {
+  return { getBoundingClientRect: () => new DOMRect(x, y, 0, 0) };
+}
+
 /**
- * A menu of commands, shown while mounted. On coarse input it is a bottom `Sheet`; on fine input a
- * dropdown at `anchor`, or a `Dialog` without one. The items are a `menu` with arrow-key
- * navigation (Radix roving focus, Home and End, wrapping); disabled items are skipped. Focus
- * starts on the first enabled item and returns where it was when the menu closes.
+ * A menu of commands, shown while mounted. On coarse input it is a bottom `Sheet`; on fine input
+ * (mouse and keyboard) always a popup at `anchor`, never a centred dialog (owner decision
+ * 2026-12-20). The items are a `menu` with arrow-key navigation (Radix roving focus, Home and End,
+ * wrapping); disabled items are skipped. Focus starts on the first enabled item and returns where
+ * it was when the menu closes. The browser's own context menu never opens over it.
  */
 export function Menu({ title, items, onSelect, onClose, anchor }: MenuProps) {
   const input = useInputDensity();
@@ -58,19 +68,39 @@ export function Menu({ title, items, onSelect, onClose, anchor }: MenuProps) {
       </Sheet>
     );
   }
-  if (anchor === undefined) {
-    return (
-      <Dialog title={title} onClose={onClose} className="w-[min(20rem,calc(100vw-1rem))] p-2">
-        {list}
-      </Dialog>
-    );
-  }
+  if (anchor === undefined) return <AtFocusedElement title={title} onClose={onClose} list={list} />;
   return (
     <MenuDropdown title={title} anchor={anchor} onClose={onClose}>
       {list}
     </MenuDropdown>
   );
 }
+
+/**
+ * A popup without an anchor opens at the element that has focus when it opens: a probe is
+ * rendered first to read it (before focus moves into the menu), then the popup.
+ */
+function AtFocusedElement(props: {
+  readonly title: string;
+  readonly onClose: () => void;
+  readonly list: ReactNode;
+}) {
+  const probe = useRef<HTMLSpanElement>(null);
+  const [anchor, setAnchor] = useState<MenuAnchor | null>(null);
+  useLayoutEffect(() => {
+    const focused = probe.current?.ownerDocument.activeElement;
+    const usable = focused instanceof HTMLElement && focused !== focused.ownerDocument.body;
+    setAnchor(usable ? focused : pointAnchor(0, 0));
+  }, []);
+  if (anchor === null) return <span ref={probe} hidden />;
+  return (
+    <MenuDropdown title={props.title} anchor={anchor} onClose={props.onClose}>
+      {props.list}
+    </MenuDropdown>
+  );
+}
+
+const suppress = (event: MouseEvent) => event.preventDefault();
 
 interface MenuDropdownProps {
   readonly title: string;
@@ -98,6 +128,8 @@ function MenuDropdown({ title, anchor, onClose, children }: MenuDropdownProps) {
           side="bottom"
           align="start"
           collisionPadding={8}
+          // A right button released over the menu (Windows opens the browser's menu on release).
+          onContextMenu={suppress}
           {...focus}
           className={cn(
             "z-50 max-h-(--radix-popover-content-available-height) min-w-48 overflow-auto",
@@ -126,6 +158,9 @@ function MenuList({ title, items, onSelect }: MenuListProps) {
             <button
               type="button"
               role="menuitem"
+              // Named by the label alone; the shortcut is announced as a shortcut.
+              aria-label={item.label}
+              {...(item.shortcut === undefined ? {} : { "aria-keyshortcuts": item.shortcut })}
               disabled={item.disabled === true}
               onClick={() => onSelect(item.id)}
               className={cn(
@@ -136,7 +171,12 @@ function MenuList({ title, items, onSelect }: MenuListProps) {
                 HIT_AREA,
               )}
             >
-              {item.label}
+              <span className="min-w-0 flex-1">{item.label}</span>
+              {item.shortcut === undefined ? null : (
+                <span className="shrink-0 pl-4 text-meta text-muted-fg coarse:hidden" aria-hidden="true">
+                  {item.shortcut}
+                </span>
+              )}
             </button>
           </RovingFocus.Item>
         ))}

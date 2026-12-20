@@ -1,4 +1,13 @@
-import { type Ref, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import {
+  type PointerEvent,
+  type Ref,
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { Button } from "./button.tsx";
 import { cn } from "./cn.ts";
 import { listMetrics } from "./density.ts";
@@ -6,6 +15,20 @@ import { DETAILS_COLUMNS, type FileListRow, FileRow, type RowClick } from "./fil
 import { useDensity, useInputDensity } from "./ui-root.tsx";
 
 export type { FileListRow } from "./file-row.tsx";
+
+/**
+ * A mouse or pen button in the list (fingers have their own gestures): pressed, moved while held,
+ * released, or cancelled by the browser. `index` is the row under the pointer, `null` below the
+ * rows or outside the list; positions are viewport pixels, `time` the event's time stamp.
+ */
+export interface ListPointerEvent {
+  readonly phase: "down" | "move" | "up" | "cancel";
+  readonly index: number | null;
+  readonly button: number;
+  readonly x: number;
+  readonly y: number;
+  readonly time: number;
+}
 
 /** One row as the list shows it; texts are already formatted and translated. */
 export type FileListColumn = "name" | "ext" | "size" | "mtime";
@@ -44,6 +67,11 @@ export interface FileListProps {
    * header). The row a long-press or a drag starts from; `null` means none.
    */
   readonly onRowPress?: (index: number | null) => void;
+  /**
+   * Mouse and pen buttons (owner decision 2026-12-20): what they do is the app's mouse policy.
+   * Clicks and double clicks still arrive through `onRowClick` and `onRowOpen`.
+   */
+  readonly onListPointer?: (event: ListPointerEvent) => void;
   /** Receives the scrolling element (the app reads whether it is at its top, for pull to refresh). */
   readonly viewportRef?: Ref<HTMLDivElement>;
 }
@@ -119,14 +147,40 @@ export function FileList(props: FileListProps) {
   for (let index = first; index < last; index += 1) rendered.push(index);
   if (cursorRow !== undefined && cursorIndex >= last) rendered.push(cursorIndex);
   const cursor = props.active ? "active" : "inactive";
+  const { onListPointer } = props;
+  const pointer = (phase: ListPointerEvent["phase"]) => (event: PointerEvent<HTMLDivElement>) => {
+    if (onListPointer === undefined || event.pointerType === "touch") return;
+    if (phase === "move" && event.buttons === 0) return;
+    const element = event.currentTarget;
+    if (phase === "down") {
+      // The middle button would start the browser's autoscroll; a held right button keeps
+      // reporting moves and its release even outside the list.
+      if (event.button === 1) event.preventDefault();
+      if (event.button === 2) element.setPointerCapture?.(event.pointerId);
+    }
+    const box = element.getBoundingClientRect();
+    const inside = event.clientY >= box.top && event.clientY < box.bottom;
+    const at = Math.floor((event.clientY - box.top + element.scrollTop) / rowHeight);
+    onListPointer({
+      phase,
+      index: inside && at >= 0 && at < rows.length ? at : null,
+      button: event.button,
+      x: event.clientX,
+      y: event.clientY,
+      time: event.timeStamp,
+    });
+  };
 
   return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: only keeps the browser's context menu away; the listbox inside is the interactive element.
     <div
       className="grid min-h-0 min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)]"
       onPointerDown={() => {
         props.onRowPress?.(pressedRow.current);
         pressedRow.current = null;
       }}
+      // The browser's context menu never opens over a file list (owner decision 2026-12-20).
+      onContextMenu={(event) => event.preventDefault()}
     >
       {twoLine ? <div /> : <ListHeader {...props} />}
       <div
@@ -140,6 +194,10 @@ export function FileList(props: FileListProps) {
         style={{ "--row-height": `${rowHeight}px`, "--list-height": `${rows.length * rowHeight}px` }}
         onFocus={props.onFocus}
         onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
+        onPointerDown={pointer("down")}
+        onPointerMove={pointer("move")}
+        onPointerUp={pointer("up")}
+        onPointerCancel={pointer("cancel")}
       >
         <div className="relative h-(--list-height)">
           {rendered.map((index) => {

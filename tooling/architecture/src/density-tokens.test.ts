@@ -83,6 +83,10 @@ describe("density tokens", () => {
     expect(compact["--fd-control-height"]).toBeLessThanOrEqual(36);
   });
 
+  it("give a dual-layout panel the same smallest width in both", () => {
+    expect(fine["--fd-panel-min-width"]).toBe(constants.PANEL_MIN_WIDTH_PX);
+  });
+
   it("fail when a constant and its token differ", () => {
     expect(metricsOf({ ...fine, "--fd-row-height": 30 })).not.toEqual(constants.FINE_METRICS);
   });

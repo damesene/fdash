@@ -29,6 +29,12 @@ export const COARSE_METRICS: Readonly<Record<Density, ListMetrics>> = {
   comfortable: { rowHeight: 44, twoLineRowHeight: 44, rowIconSize: 32 },
 };
 
+/**
+ * Smallest width of a file panel next to the other one (`--fd-panel-min-width`): the splitter stops
+ * here, so the Name column keeps room beside the extension, size and date columns.
+ */
+export const PANEL_MIN_WIDTH_PX = 280;
+
 /** The list sizes for an input and density. */
 export function listMetrics(input: "fine" | "coarse", density: Density): ListMetrics {
   return input === "fine" ? FINE_METRICS : COARSE_METRICS[density];

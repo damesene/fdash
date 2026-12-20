@@ -1,8 +1,9 @@
-import { type MouseEvent, useRef } from "react";
+import { type MouseEvent, type PointerEvent, useRef } from "react";
 import { Button } from "./button.tsx";
 import { cn } from "./cn.ts";
 import { IconButton } from "./icon-button.tsx";
 import { Icon } from "./icons.tsx";
+import { type MenuAnchor, pointAnchor } from "./menu.tsx";
 
 export interface TabStripTab {
   readonly id: string;
@@ -27,8 +28,10 @@ export interface TabStripProps {
    * strip space). The tab a long-press opens the menu of; `null` means none.
    */
   readonly onTabPress?: (tabId: string | null) => void;
-  /** Right-click on a tab: its menu. */
-  readonly onTabMenu?: (tabId: string) => void;
+  /** Right-click on a tab: its menu, at the pointer (`anchor`). */
+  readonly onTabMenu?: (tabId: string, anchor?: MenuAnchor) => void;
+  /** Middle click on a tab: close it (the app decides whether it may). */
+  readonly onTabClose?: (tabId: string) => void;
   /** Receives each tab's element (drop targets of a drag). */
   readonly tabRef?: (tabId: string, element: HTMLElement | null) => void;
   /** The tab a dragged selection is over (drawn as the drop target). */
@@ -43,6 +46,7 @@ export function TabStrip(props: TabStripProps) {
   // The tab a pointer went down on, until the press reaches the strip itself (it bubbles there).
   const pressedTab = useRef<string | null>(null);
   return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: reports presses and keeps the browser's context menu away; the tabs are the interactive elements.
     <div
       className={cn(
         "flex min-w-0 items-center overflow-x-auto overflow-y-hidden border-b border-border bg-tabs-bg [scrollbar-width:none]",
@@ -52,6 +56,8 @@ export function TabStrip(props: TabStripProps) {
         props.onTabPress?.(pressedTab.current);
         pressedTab.current = null;
       }}
+      // The browser's context menu never opens over the tab strip (owner decision 2026-12-20).
+      onContextMenu={(event: MouseEvent) => event.preventDefault()}
     >
       <div
         role="tablist"
@@ -79,13 +85,20 @@ export function TabStrip(props: TabStripProps) {
               aria-selected={selected}
               aria-label={tab.locked ? `${tab.title}, ${props.lockedLabel}` : tab.title}
               onClick={() => props.onActivate(tab.id)}
-              onPointerDown={() => {
+              onPointerDown={(event: PointerEvent) => {
                 pressedTab.current = tab.id;
+                // No autoscroll: the middle button closes the tab.
+                if (event.button === 1) event.preventDefault();
+              }}
+              onAuxClick={(event: MouseEvent) => {
+                if (event.button !== 1 || props.onTabClose === undefined) return;
+                event.preventDefault();
+                props.onTabClose(tab.id);
               }}
               onContextMenu={(event: MouseEvent) => {
                 if (props.onTabMenu === undefined) return;
                 event.preventDefault();
-                props.onTabMenu(tab.id);
+                props.onTabMenu(tab.id, pointAnchor(event.clientX, event.clientY));
               }}
               className={cn(
                 "max-w-56 min-w-0 rounded-none border-0 border-r border-border px-3 py-[0.3rem] [-webkit-touch-callout:none]",

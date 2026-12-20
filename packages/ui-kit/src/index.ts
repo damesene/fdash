@@ -25,6 +25,7 @@ export {
   FINE_METRICS,
   type ListMetrics,
   listMetrics,
+  PANEL_MIN_WIDTH_PX,
 } from "./density.ts";
 export { DetailList, type DetailListProps } from "./detail-list.tsx";
 export { Dialog, DialogActions, type DialogProps } from "./dialog.tsx";
@@ -34,6 +35,7 @@ export {
   type FileListProps,
   type FileListRow,
   type FileListVariant,
+  type ListPointerEvent,
 } from "./file-list.tsx";
 export type { ClickPointer, RowClick } from "./file-row.tsx";
 export { type FileIconType, FileTypeIcon } from "./file-type-icon.tsx";
@@ -54,11 +56,12 @@ export { type FunctionKey, FunctionKeyBar, type FunctionKeyBarProps } from "./fu
 export { IconButton, type IconButtonProps, TipBubble } from "./icon-button.tsx";
 export { Icon, type IconName } from "./icons.tsx";
 export { type JobItem, JobsDrawer, type JobsDrawerProps } from "./jobs-drawer.tsx";
-export { Menu, type MenuAnchor, type MenuItem, type MenuProps } from "./menu.tsx";
+export { Menu, type MenuAnchor, type MenuItem, type MenuProps, pointAnchor } from "./menu.tsx";
 export { Modal, type ModalProps } from "./modal.tsx";
 export { PathBar, type PathBarProps, type PathCrumb } from "./path-bar.tsx";
 export { PullIndicator, type PullIndicatorProps, type PullPhase } from "./pull-indicator.tsx";
 export { Sheet, type SheetProps } from "./sheet.tsx";
+export { Splitter, type SplitterKey, type SplitterProps } from "./splitter.tsx";
 export { StatusMessage, type StatusMessageProps } from "./status-message.tsx";
 export { TabStrip, type TabStripProps, type TabStripTab } from "./tab-strip.tsx";
 export {
