@@ -18,7 +18,7 @@ const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, 
 export async function prepareDroppedUpload(
   client: CoreClient,
   dir: VfsPathDto,
-  dropped: DroppedItems,
+  dropped: Pick<DroppedItems, "files" | "folders">,
   pause: (ms: number) => Promise<void> = wait,
 ): Promise<ClientResult<readonly UploadGroup[]>> {
   const groups = new Map<string, { dir: VfsPathDto; files: File[] }>();

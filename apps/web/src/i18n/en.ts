@@ -227,6 +227,8 @@ export const EN = {
     done_other: "Uploaded {{count}} files.",
     failed_one: "Uploaded {{uploaded}} of {{count}} file; {{failed}} failed: {{message}}",
     failed_other: "Uploaded {{uploaded}} of {{count}} files; {{failed}} failed: {{message}}",
+    unreadable: "{{name}} could not be read",
+    busy: "An upload is already running; the dropped files were not uploaded.",
   },
   share: {
     pickerTitle_one: "Upload {{count}} shared file to",

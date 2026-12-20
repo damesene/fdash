@@ -1,9 +1,9 @@
 import type {
   DragEnvironment,
   DragKeyListener,
-  DroppedItems,
   FileDragListener,
 } from "../features/drag/drag-environment.ts";
+import { readDropped } from "./dropped-items-reader.ts";
 
 /** Dragging in the browser: `elementFromPoint`, key events and the HTML drag and drop events. */
 export const browserDragEnvironment: DragEnvironment = {
@@ -66,56 +66,3 @@ function watchFileDrags(listener: FileDragListener): () => void {
     element.removeEventListener("drop", drop);
   };
 }
-
-/**
- * The dropped files and folders, folders read recursively (`webkitGetAsEntry`); plain files without
- * it. Folders are listed too, so an empty one is created.
- */
-function readDropped(transfer: DataTransfer): Promise<DroppedItems> {
-  const entries = [...transfer.items]
-    .filter((item) => item.kind === "file")
-    .map((item) => item.webkitGetAsEntry?.() ?? null);
-  if (entries.length === 0 || entries.some((entry) => entry === null)) {
-    return Promise.resolve({
-      files: [...transfer.files].map((file) => ({ folders: [], file })),
-      folders: [],
-    });
-  }
-  return Promise.all(
-    entries.map((entry) => (entry === null ? Promise.resolve(NOTHING) : readEntry(entry, []))),
-  ).then(merge);
-}
-
-const NOTHING: DroppedItems = { files: [], folders: [] };
-
-const merge = (parts: readonly DroppedItems[]): DroppedItems => ({
-  files: parts.flatMap((part) => part.files),
-  folders: parts.flatMap((part) => part.folders),
-});
-
-async function readEntry(entry: FileSystemEntry, folders: readonly string[]): Promise<DroppedItems> {
-  if (isFile(entry)) {
-    const file = await new Promise<File>((resolve, reject) => entry.file(resolve, reject));
-    return { files: [{ folders, file }], folders: [] };
-  }
-  if (!isDirectory(entry)) return NOTHING;
-  const children = await readAll(entry.createReader());
-  const inside = [...folders, entry.name];
-  const parts = await Promise.all(children.map((child) => readEntry(child, inside)));
-  return merge([{ files: [], folders: [inside] }, ...parts]);
-}
-
-/** Every entry of a folder: a reader returns them in batches until an empty one. */
-async function readAll(reader: FileSystemDirectoryReader): Promise<FileSystemEntry[]> {
-  const all: FileSystemEntry[] = [];
-  for (;;) {
-    const batch = await new Promise<FileSystemEntry[]>((resolve, reject) =>
-      reader.readEntries(resolve, reject),
-    );
-    if (batch.length === 0) return all;
-    all.push(...batch);
-  }
-}
-
-const isFile = (entry: FileSystemEntry): entry is FileSystemFileEntry => entry.isFile;
-const isDirectory = (entry: FileSystemEntry): entry is FileSystemDirectoryEntry => entry.isDirectory;

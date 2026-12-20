@@ -19,6 +19,8 @@ export interface DroppedItems {
    * empty folder is here too, so it is created.
    */
   readonly folders: readonly (readonly string[])[];
+  /** Files and folders that could not be read (paths from the drop down, `/` between): skipped. */
+  readonly unreadable: readonly string[];
 }
 
 /** Keys that change a drag while it runs. */
@@ -35,7 +37,10 @@ export interface FileDragListener {
   readonly over: (x: number, y: number) => boolean;
   /** The drag left the app or ended without a drop. */
   readonly leave: () => void;
-  /** Files were dropped at the point; the folders are read while the promise runs. */
+  /**
+   * Files were dropped at the point; the folders are read while the promise runs. It never
+   * rejects: what cannot be read is named in `unreadable`.
+   */
   readonly drop: (x: number, y: number, items: Promise<DroppedItems>) => void;
 }
 

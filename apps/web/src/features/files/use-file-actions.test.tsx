@@ -47,6 +47,7 @@ function events(): FileActionEvents & { readonly log: string[] } {
     onSubmitted: (action) => void log.push(`submitted ${action.kind}`),
     onAbandoned: (action) => void log.push(`abandoned ${action.kind}`),
     onFailed: (error) => void log.push(`failed ${error.message}`),
+    onUploadBusy: () => void log.push("upload busy"),
   };
 }
 

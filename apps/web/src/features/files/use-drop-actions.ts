@@ -9,7 +9,7 @@ import { HAPTIC_MS } from "../gestures/haptics.ts";
 import { rememberJob } from "../jobs/use-jobs.ts";
 import { prepareDroppedUpload } from "./drop-upload.ts";
 import { executeFileAction } from "./file-actions.ts";
-import type { FileActionEvents, UploadGroup } from "./use-file-actions.ts";
+import type { FileActionEvents, useFileActions } from "./use-file-actions.ts";
 
 /**
  * What a drop with the mouse does (owner decision 2026-12-20, Total Commander style): dragged
@@ -21,10 +21,7 @@ export function useDropActions(
   events: FileActionEvents,
   /** Clears the selection of a tab (by id: focus may have moved since the drag started). */
   clearSelection: (tabId: string) => void,
-  uploads: {
-    readonly uploadGroups: (groups: readonly UploadGroup[]) => Promise<boolean>;
-    readonly uploadBusy: () => boolean;
-  },
+  uploads: Pick<ReturnType<typeof useFileActions>, "uploadPrepared">,
 ) {
   const client = useCoreClient();
   const queryClient = useQueryClient();
@@ -43,14 +40,20 @@ export function useDropActions(
     [client, queryClient, events, platform, clearSelection],
   );
 
+  /**
+   * Files dropped from the computer: the upload is taken at once (a drop while another upload runs
+   * or waits is refused with a notice), then the drop is read, its folders created and its files
+   * uploaded; what could not be read is reported with the upload.
+   */
   const uploadDropped = useCallback(
-    async (targetDir: VfsPathDto, items: Promise<DroppedItems>) => {
-      if (uploads.uploadBusy()) return;
-      const dropped = await items;
-      if (dropped.files.length === 0 && dropped.folders.length === 0) return;
-      const groups = await prepareDroppedUpload(client, targetDir, dropped);
-      if (!groups.ok) return events.onFailed(groups.error);
-      await uploads.uploadGroups(groups.value);
+    (targetDir: VfsPathDto, items: Promise<DroppedItems>) => {
+      const started = uploads.uploadPrepared(async () => {
+        const dropped = await items;
+        const groups = await prepareDroppedUpload(client, targetDir, dropped);
+        if (!groups.ok) return groups;
+        return { ok: true, value: { groups: groups.value, unreadable: dropped.unreadable } };
+      });
+      if (!started) events.onUploadBusy();
     },
     [client, events, uploads],
   );

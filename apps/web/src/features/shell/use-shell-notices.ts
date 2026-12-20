@@ -22,19 +22,19 @@ export function useShellNotices(options: {
     (): FileActionEvents => ({
       onStarted: (label) => setNotice(t("jobs.started", { label })),
       onUploading: (count) => setNotice(t("upload.running", { count })),
-      onUploaded: ({ uploaded, errors }, total) => {
+      onUploaded: ({ uploaded, errors, unreadable }, total) => {
         const first = errors[0];
+        const failed = errors.length + unreadable.length;
+        // The first reason: a failed upload, else an item of the drop that could not be read.
+        const message =
+          first === undefined ? t("upload.unreadable", { name: unreadable[0] }) : errorText(t, first.error);
         setNotice(
-          first === undefined
+          failed === 0
             ? t("upload.done", { count: uploaded })
-            : t("upload.failed", {
-                count: total,
-                uploaded,
-                failed: errors.length,
-                message: errorText(t, first.error),
-              }),
+            : t("upload.failed", { count: total, uploaded, failed, message }),
         );
       },
+      onUploadBusy: () => setNotice(t("upload.busy")),
       onSubmitted: (action) => {
         if (action.kind === "transfer" || action.kind === "delete" || action.kind === "drop")
           clearSelection();

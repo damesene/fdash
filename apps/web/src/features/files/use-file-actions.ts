@@ -1,5 +1,6 @@
 import { formatPathText, type VfsPathDto } from "@fdash/contracts";
 import {
+  type ClientResult,
   type CoreClientError,
   type FileAction,
   type Platform,
@@ -43,6 +44,18 @@ export interface UploadGroup {
   readonly files: readonly UploadFile[];
 }
 
+/** How an upload ended: its outcome, and the dropped items that could not even be read. */
+interface UploadReport extends UploadOutcome {
+  /** Paths of dropped files or folders the browser could not read; they were skipped. */
+  readonly unreadable: readonly string[];
+}
+
+/** An upload made ready (a drop read through and its folders created): the files and what was skipped. */
+export interface PreparedUpload {
+  readonly groups: readonly UploadGroup[];
+  readonly unreadable: readonly string[];
+}
+
 /** Upload files whose names exist, waiting for the user to choose what to do with them. */
 interface UploadQuestion {
   readonly groups: readonly UploadGroup[];
@@ -59,8 +72,10 @@ export interface FileActionEvents {
   readonly onStarted: (label: string) => void;
   /** Uploading `count` files began. */
   readonly onUploading: (count: number) => void;
-  /** An upload finished: how many files were sent, how many failed. */
-  readonly onUploaded: (outcome: UploadOutcome, total: number) => void;
+  /** An upload finished: how many files were sent, how many failed or could not be read. */
+  readonly onUploaded: (report: UploadReport, total: number) => void;
+  /** Files were dropped while another upload runs or waits: they are not uploaded. */
+  readonly onUploadBusy: () => void;
   /** The action changed the selection's meaning: clear it. */
   readonly onSubmitted: (action: DialogAction) => void;
   /** The user closed a dialog while its request ran: the action may still have started. */
@@ -111,8 +126,14 @@ export function useFileActions(platform: Platform, events: FileActionEvents, oth
   questionShown.current = actionDialog === null && question !== null && !otherDialogOpen;
 
   const runUploads = useCallback(
-    async (groups: readonly UploadGroup[], conflict: "fail" | "overwrite" | "rename") => {
-      const total = groups.reduce((sum, group) => sum + group.files.length, 0);
+    async (
+      groups: readonly UploadGroup[],
+      conflict: "fail" | "overwrite" | "rename",
+      unreadable: readonly string[] = [],
+    ) => {
+      const total = groups.reduce((sum, group) => sum + group.files.length, 0) + unreadable.length;
+      // Only folders were dropped (created already): nothing to upload, nothing to say.
+      if (total === 0) return;
       uploadRunning.current = true;
       setUploading(total);
       events.onUploading(total);
@@ -129,9 +150,9 @@ export function useFileActions(platform: Platform, events: FileActionEvents, oth
         }
         // Only this upload's own question; any open dialog stays as it is (R-W2).
         if (conflicts.length > 0) setQuestion({ groups: conflicts });
-        if (uploaded > 0 || errors.length > 0) {
+        if (uploaded > 0 || errors.length > 0 || unreadable.length > 0) {
           events.onUploaded(
-            { uploaded, errors, conflicts: conflicts.flatMap((group) => group.files) },
+            { uploaded, errors, conflicts: conflicts.flatMap((group) => group.files), unreadable },
             total,
           );
         }
@@ -173,6 +194,32 @@ export function useFileActions(platform: Platform, events: FileActionEvents, oth
   const upload = useCallback(
     (dir: VfsPathDto, files: readonly UploadFile[]) => uploadGroups([{ dir, files }]),
     [uploadGroups],
+  );
+
+  /**
+   * Takes the one upload at once and uploads what `prepare` makes ready (a drop: reading it and
+   * creating its folders takes a while, and another drop meanwhile must not slip through);
+   * `false`, with `prepare` not called, while another upload runs or waits. A failed
+   * preparation is reported and uploads nothing.
+   */
+  const uploadPrepared = useCallback(
+    (prepare: () => Promise<ClientResult<PreparedUpload>>): boolean => {
+      if (uploadRunning.current || questionRef.current !== null) return false;
+      uploadRunning.current = true;
+      void (async () => {
+        const prepared = await prepare().catch(
+          (error: unknown): ClientResult<PreparedUpload> => ({
+            ok: false,
+            error: { kind: "protocol", message: String(error) },
+          }),
+        );
+        uploadRunning.current = false;
+        if (!prepared.ok) return events.onFailed(prepared.error);
+        await runUploads(prepared.value.groups, "fail", prepared.value.unreadable);
+      })();
+      return true;
+    },
+    [events, runUploads],
   );
 
   const confirm = useCallback(
@@ -269,8 +316,7 @@ export function useFileActions(platform: Platform, events: FileActionEvents, oth
     request,
     upload,
     uploadGroups,
-    /** Whether an upload runs or its question waits (another one is refused meanwhile). */
-    uploadBusy: () => uploadRunning.current || questionRef.current !== null,
+    uploadPrepared,
     confirm,
     resolveUploads,
     close,
