@@ -1,36 +1,28 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import {
   DIRECTION_LOCK_DISTANCE_PX,
-  EDGE_EXCLUSION_PX,
   LONG_PRESS_MS,
-  PULL_TO_REFRESH_PX,
 } from "../../packages/web-core/src/gestures/gesture-constants.ts";
 import { BookmarksList } from "./menus.ts";
 import { SingleLayoutChecks } from "./single-layout-checks.ts";
-import { Touch } from "./touch.ts";
+import { SinglePager } from "./single-pager.ts";
 
 /**
  * The single layout (brief 11.7): one tab strip for both panels, the shown tab's path bar and list
- * as paged views, the phantom pages, the bottom action bar. Gestures are real touch input.
+ * as paged views, the phantom pages, the bottom action bar. Gestures are real touch input; the
+ * gestures on the pages themselves (paging, pull to refresh) are `SinglePager`'s.
  */
-export class SingleLayout {
-  readonly #page: Page;
-  readonly touch: Touch;
+export class SingleLayout extends SinglePager {
   /** Geometry checks: touch targets, rows, header, path bar and the order of the parts. */
   readonly checks: SingleLayoutChecks;
 
   constructor(page: Page) {
-    this.#page = page;
-    this.touch = new Touch(page);
+    super(page);
     this.checks = new SingleLayoutChecks(page);
   }
 
-  get main(): Locator {
-    return this.#page.getByRole("main");
-  }
-
   get strip(): Locator {
-    return this.#page.getByRole("tablist", { name: "Tabs", exact: true });
+    return this.page.getByRole("tablist", { name: "Tabs", exact: true });
   }
 
   get tabs(): Locator {
@@ -43,11 +35,6 @@ export class SingleLayout {
 
   get activeTab(): Locator {
     return this.strip.getByRole("tab", { selected: true });
-  }
-
-  /** The list of the shown tab (pages out of view are inert and hidden from it). */
-  get list(): Locator {
-    return this.main.getByRole("listbox");
   }
 
   /**
@@ -66,18 +53,6 @@ export class SingleLayout {
     return this.main.getByRole("listbox", { includeHidden: true });
   }
 
-  get rows(): Locator {
-    return this.list.getByRole("option");
-  }
-
-  row(name: string): Locator {
-    return this.list.getByRole("option", { name, exact: true });
-  }
-
-  get selectedRows(): Locator {
-    return this.list.getByRole("option", { selected: true });
-  }
-
   /** Shows `path` (text form, e.g. `/work/src`) in the shown tab by typing it into the path bar. */
   async goTo(path: string): Promise<void> {
     await this.touch.tap(this.main.getByRole("button", { name: "Edit path" }));
@@ -88,16 +63,6 @@ export class SingleLayout {
   /** Opens a new tab with the strip's "+" button. */
   async newTab(): Promise<void> {
     await this.touch.tap(this.main.getByRole("button", { name: "New tab", exact: true }));
-  }
-
-  /** Exactly these rows are selected. */
-  async expectSelected(names: readonly string[]): Promise<void> {
-    await expect(this.selectedRows).toHaveCount(names.length);
-    for (const name of names) await expect(this.row(name)).toHaveAttribute("aria-selected", "true");
-  }
-
-  async expectFolder(folder: string): Promise<void> {
-    await expect(this.list).toHaveAccessibleName(folder === "Roots" ? "Roots" : `Files in ${folder}`);
   }
 
   get pathBar(): Locator {
@@ -115,7 +80,7 @@ export class SingleLayout {
 
   /** The phantom "+ New tab" page after the last tab. */
   get newTabPage(): Locator {
-    return this.#page.getByTestId("new-tab-page");
+    return this.page.getByTestId("new-tab-page");
   }
 
   /** The phantom "Bookmarks" page before the first tab. */
@@ -124,7 +89,7 @@ export class SingleLayout {
   }
 
   get actionBar(): Locator {
-    return this.#page.getByRole("toolbar", { name: "Actions" });
+    return this.page.getByRole("toolbar", { name: "Actions" });
   }
 
   /** The accessible names of the action bar's buttons (icons named by their command), in order. */
@@ -168,158 +133,13 @@ export class SingleLayout {
     await this.touch.tap(this.row(name).getByTestId("row-icon"));
   }
 
-  /** The pull-to-refresh spinner (decorative; its state is announced by a status). */
-  get pullSpinner(): Locator {
-    return this.#page.getByTestId("pull-spinner");
-  }
-
-  /** The spoken state of pull to refresh: "Pull down to refresh", "Release to refresh", "Refreshing". */
-  get pullStatus(): Locator {
-    return this.#page.getByRole("status", { name: "Pull to refresh" });
-  }
-
   async action(label: string): Promise<void> {
     await this.touch.tap(this.actionBar.getByRole("button", { name: label, exact: true }));
   }
 
   /** While items are dragged: a tab as a drop target. */
   dropTarget(name: string): Locator {
-    return this.#page
-      .getByRole("list", { name: "Drop targets" })
-      .getByRole("listitem", { name, exact: true });
-  }
-
-  /** A point inside the shown list at fractions of its width and height. */
-  async #listPoint(fx: number, fy: number) {
-    await this.expectSettled();
-    return this.touch.pointOf(this.list, fx, fy);
-  }
-
-  /** The page in view: the shown tab's list, or the "Bookmarks" page. */
-  get #shownPage(): Locator {
-    return this.list.or(this.main.getByRole("region", { name: "Bookmarks" }));
-  }
-
-  /** Waits until the pages came to rest with one page exactly in view. */
-  async expectSettled(): Promise<void> {
-    await expect
-      .poll(async () => {
-        const box = (await this.#shownPage.count()) === 1 ? await this.#shownPage.boundingBox() : null;
-        return box === null ? null : Math.round(box.x);
-      })
-      .toBe(0);
-  }
-
-  async #swipe(direction: "left" | "right"): Promise<void> {
-    await this.expectSettled();
-    const page = this.#shownPage;
-    const from = await this.touch.pointOf(page, direction === "left" ? 0.8 : 0.2, 0.5);
-    const to = await this.touch.pointOf(page, direction === "left" ? 0.15 : 0.85, 0.5);
-    await this.touch.swipe(from, to);
-    await this.expectSettled();
-  }
-
-  /**
-   * Drags the shown page halfway to the left, holds and lets go. Returns its left edge on every
-   * frame after the release, how many distinct positions lay between the start and the end (a
-   * glide has several, a jump none) and whether it only ever moved left.
-   */
-  async releaseHalfwayLeft(): Promise<{ positions: number[]; between: number; onlyForward: boolean }> {
-    await this.expectSettled();
-    const page = this.#shownPage;
-    const from = await this.touch.pointOf(page, 0.8, 0.5);
-    const to = await this.touch.pointOf(page, 0.3, 0.5);
-    await this.touch.press(from);
-    await this.touch.moveTo(from, to, 300, 12);
-    const positions = await this.touch.releaseWatching(to, page);
-    await this.expectSettled();
-    const first = positions[0] ?? 0;
-    const last = positions[positions.length - 1] ?? 0;
-    const between = new Set(positions.filter((x) => x < first - 1 && x > last + 1).map(Math.round)).size;
-    const onlyForward = positions.every((x, i) => i === 0 || x <= (positions[i - 1] ?? x) + 0.5);
-    return { positions, between, onlyForward };
-  }
-
-  /** Swipes the shown page to the left (towards the next tab). */
-  async swipeLeft(): Promise<void> {
-    await this.#swipe("left");
-  }
-
-  /** Swipes the shown page to the right (towards the previous tab). */
-  async swipeRight(): Promise<void> {
-    await this.#swipe("right");
-  }
-
-  /** A swipe starting inside the screen edge (the system back gesture's area). */
-  async swipeFromLeftEdge(): Promise<void> {
-    await this.swipeFromEdge("left", EDGE_EXCLUSION_PX / 2);
-  }
-
-  /**
-   * A swipe across the page starting `offset` px from the left or right screen edge, towards the
-   * other side. Inside {@link EDGE_EXCLUSION_PX} it belongs to the system.
-   */
-  async swipeFromEdge(edge: "left" | "right", offset: number): Promise<void> {
-    const middle = await this.#listPoint(0.5, 0.5);
-    const width = this.#page.viewportSize()?.width ?? 0;
-    const x = edge === "left" ? offset : width - offset;
-    await this.touch.swipe({ x, y: middle.y }, { x: edge === "left" ? x + 300 : x - 300, y: middle.y });
-  }
-
-  /**
-   * A mostly vertical gesture with a sideways part (angle above 30 degrees from horizontal) that
-   * on its own would turn the page.
-   */
-  async swipeDiagonallyUp(): Promise<void> {
-    const from = await this.#listPoint(0.8, 0.85);
-    await this.touch.swipe(from, { x: from.x - 160, y: from.y - 380 }, 300, 16);
-  }
-
-  /**
-   * A 280 px swipe to the left and up at `degrees` from horizontal (the direction lock decides at
-   * 30 degrees: flatter turns the page, steeper scrolls the list).
-   */
-  async swipeAtAngle(degrees: number): Promise<void> {
-    const from = await this.#listPoint(0.85, 0.8);
-    const radians = (degrees * Math.PI) / 180;
-    const to = { x: from.x - 280 * Math.cos(radians), y: from.y - 280 * Math.sin(radians) };
-    await this.touch.swipe(from, to, 300, 16);
-  }
-
-  /** Scrolls the shown list down by a vertical swipe. */
-  async scrollListDown(): Promise<void> {
-    const from = await this.#listPoint(0.5, 0.85);
-    await this.touch.swipe(from, { x: from.x, y: from.y - 400 }, 300, 16);
-  }
-
-  /** Pulls the list down from its top by `distance` px (twice the threshold by default), and lets go. */
-  async pullToRefresh(distance = PULL_TO_REFRESH_PX * 2): Promise<void> {
-    const from = await this.#listPoint(0.5, 0.15);
-    await this.touch.swipe(from, { x: from.x, y: from.y + distance }, 400, 16);
-  }
-
-  /**
-   * Pulls the list down by `distance` px and holds the finger there; `release` lets go. Between
-   * the two a test checks the spinner (armed or not).
-   */
-  async pullAndHold(distance: number): Promise<{ readonly release: () => Promise<void> }> {
-    const from = await this.#listPoint(0.5, 0.15);
-    const to = { x: from.x, y: from.y + distance };
-    await this.touch.press(from);
-    await this.touch.moveTo(from, to, 300, 12);
-    return { release: () => this.touch.release(to) };
-  }
-
-  /** The spinner shows `phase` (`idle`, `pulling`, `armed`, `refreshing`) and the matching status. */
-  async expectPull(phase: "idle" | "pulling" | "armed" | "refreshing"): Promise<void> {
-    await expect(this.pullSpinner).toHaveAttribute("data-phase", phase);
-    const spoken = {
-      idle: "",
-      pulling: "Pull down to refresh",
-      armed: "Release to refresh",
-      refreshing: "Refreshing",
-    };
-    await expect(this.pullStatus).toHaveText(spoken[phase]);
+    return this.page.getByRole("list", { name: "Drop targets" }).getByRole("listitem", { name, exact: true });
   }
 
   /** A small movement that stays below the direction lock distance. */
@@ -412,13 +232,8 @@ export class SingleLayout {
   async chooseFromSelectionMenu(item: string): Promise<void> {
     await this.openSelectionMenu();
     await this.touch.tap(
-      this.#page.getByRole("menu", { name: "Selection" }).getByRole("menuitem", { name: item }),
+      this.page.getByRole("menu", { name: "Selection" }).getByRole("menuitem", { name: item }),
     );
-  }
-
-  /** How far the shown list is scrolled down. */
-  async listScrollTop(): Promise<number> {
-    return this.list.evaluate((element: { scrollTop: number }) => element.scrollTop);
   }
 
   /** The list never scrolls sideways: its content is no wider than the list. */
@@ -450,7 +265,7 @@ export class SingleLayout {
 
   /** The header's buttons (Upload, Jobs, Bookmarks, Settings). */
   get headerTargets(): Locator {
-    return this.#page.getByRole("banner").getByRole("button");
+    return this.page.getByRole("banner").getByRole("button");
   }
 
   /** The breadcrumbs (the first is the home icon), "Edit path", the path menu and "New tab". */

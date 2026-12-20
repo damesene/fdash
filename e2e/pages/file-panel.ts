@@ -1,11 +1,13 @@
 import { expect, type Locator, type Page } from "@playwright/test";
+import { FileRows } from "./file-rows.ts";
 
 /** One file panel ("Left panel" or "Right panel"): tabs, path, file list and status line. */
-export class FilePanel {
+export class FilePanel extends FileRows {
   readonly #page: Page;
   readonly region: Locator;
 
   constructor(page: Page, side: "Left" | "Right") {
+    super();
     this.#page = page;
     this.region = page.getByRole("region", { name: `${side} panel` });
   }
@@ -19,25 +21,6 @@ export class FilePanel {
   async expectFramed(framed: boolean): Promise<void> {
     if (framed) await expect(this.list).not.toHaveCSS("box-shadow", "none");
     else await expect(this.list).toHaveCSS("box-shadow", "none");
-  }
-
-  /** Every row of the list as rendered (large lists render only the visible part). */
-  get rows(): Locator {
-    return this.list.getByRole("option");
-  }
-
-  row(name: string): Locator {
-    return this.list.getByRole("option", { name, exact: true });
-  }
-
-  get selectedRows(): Locator {
-    return this.list.getByRole("option", { selected: true });
-  }
-
-  /** Exactly these rows are selected. */
-  async expectSelected(names: readonly string[]): Promise<void> {
-    await expect(this.selectedRows).toHaveCount(names.length);
-    for (const name of names) await expect(this.row(name)).toHaveAttribute("aria-selected", "true");
   }
 
   get tabs(): Locator {
@@ -115,11 +98,6 @@ export class FilePanel {
   /** The error shown instead of the file list when the folder cannot be listed (its alert). */
   get listError(): Locator {
     return this.region.getByRole("alert");
-  }
-
-  /** Waits until the panel shows `folder` ("Roots" for the roots overview); the list is named after it. */
-  async expectFolder(folder: string): Promise<void> {
-    await expect(this.list).toHaveAccessibleName(folder === "Roots" ? "Roots" : `Files in ${folder}`);
   }
 
   /** Names of the rendered rows, in order. */

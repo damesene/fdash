@@ -77,7 +77,9 @@ loosen a limit to make such a test pass.
 | `FolderPicker`                       | `e2e/pages/folder-picker.ts`        | The folder picker: start groups (open tabs, roots, bookmarks, tab sets), folders, up, choose, cancel               |
 | `CommandMenus`, `TabSetDialog`       | `e2e/pages/menus.ts`                | Menus (`menu`, `menuitem`): tab, path, "More actions", "Sort", "Selection"; the tab set name dialog                |
 | `BookmarksList`                      | `e2e/pages/menus.ts`                | Roots, bookmarks and saved tab sets: the header's dialog (dual layout) or the "Bookmarks" page (single layout)     |
-| `SingleLayout`                       | `e2e/pages/single-layout.ts`        | The single layout: one tab strip, shown list, phantom pages, action bar, drop targets, gestures by real touch      |
+| `SingleLayout`                       | `e2e/pages/single-layout.ts`        | The single layout: one tab strip, shown list, phantom pages, action bar, drop targets, row gestures by real touch  |
+| `SinglePager`                        | `e2e/pages/single-pager.ts`         | The single layout's pages (`SingleLayout` extends it): paging swipes, direction lock, pull to refresh              |
+| `FileRows`                           | `e2e/pages/file-rows.ts`            | Rows of a file list and its selection, shared by `FilePanel` and `SinglePager`                                     |
 | `SingleLayoutChecks`                 | `e2e/pages/single-layout-checks.ts` | Geometry on a phone: touch target hit areas, 44 px rows, order of the parts, one-row header, path alignment        |
 | `Touch`                              | `e2e/pages/touch.ts`                | Real touch input over CDP `Input.dispatchTouchEvent`: tap, hold, long-press, swipe, touch drag                     |
 
