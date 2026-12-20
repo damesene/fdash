@@ -21,7 +21,8 @@ Rough estimate (±50 %, the core still grows in M5 to M7):
 
 ## Decision
 
-Do not rewrite now. Keep the following properties so that a rewrite, if ever needed, replaces
+Do not rewrite now. No step of a Rust rewrite (worker or core), and no spike or prototype of one, starts
+without the owner's explicit approval of that step. Keep the following properties so that a rewrite, if ever needed, replaces
 processes behind existing contracts instead of changing the rest of the system:
 
 1. **Language-neutral wire formats.** HTTP, WebSocket, worker IPC and plugin RPC stay plain JSON plus
