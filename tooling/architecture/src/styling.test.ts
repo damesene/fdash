@@ -1,0 +1,130 @@
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+import {
+  hardCodedStyleViolations,
+  inlineStyleViolations,
+  strayCssFiles,
+  TEMPORARY_CSS_ALLOW_LIST,
+  THEME_CSS,
+  themeCssViolations,
+} from "./styling.ts";
+
+/** Styling rules (AGENTS.md "Styling"), checked on the repository and proven on violations. */
+
+const repo = fileURLToPath(new URL("../../../", import.meta.url));
+
+function walk(dir: string, accept: (name: string) => boolean): string[] {
+  return readdirSync(join(repo, dir)).flatMap((name) => {
+    if (name === "node_modules" || name === "dist") return [];
+    const path = join(dir, name);
+    if (statSync(join(repo, path)).isDirectory()) return walk(path, accept);
+    return accept(name) ? [relative(repo, join(repo, path))] : [];
+  });
+}
+
+const read = (file: string) => readFileSync(join(repo, file), "utf8");
+const sources = (dirs: readonly string[], pattern: RegExp) =>
+  dirs.flatMap((dir) => walk(dir, (name) => pattern.test(name) && !/\.test\.tsx?$/.test(name)));
+
+describe("style files", () => {
+  it("has no .css file but the ui-kit theme (and the temporary allow-list)", () => {
+    const css = ["apps", "packages", "plugins"].flatMap((dir) => walk(dir, (name) => name.endsWith(".css")));
+    expect(css).toContain(THEME_CSS);
+    expect(strayCssFiles(css)).toEqual([]);
+  });
+
+  it("keeps the temporary allow-list to files that still exist", () => {
+    const css = ["apps", "packages", "plugins"].flatMap((dir) => walk(dir, (name) => name.endsWith(".css")));
+    for (const file of TEMPORARY_CSS_ALLOW_LIST) expect(css).toContain(file);
+  });
+
+  it("fails on another style file", () => {
+    expect(strayCssFiles([THEME_CSS, "apps/web/src/panel.css", "packages/ui-kit/src/button.css"])).toEqual([
+      "apps/web/src/panel.css",
+      "packages/ui-kit/src/button.css",
+    ]);
+  });
+});
+
+describe("theme.css", () => {
+  it("holds only imports, tokens and the page base", () => {
+    expect(themeCssViolations(read(THEME_CSS))).toEqual([]);
+  });
+
+  it("fails on class selectors, other selectors and other at-rules", () => {
+    expect(
+      themeCssViolations(`
+        @import "tailwindcss";
+        @layer base { html, body { margin: 0; } [data-input="coarse"] { --fd-hit-area: 44px; } }
+        .fd-row { color: red; }
+        html .button, #root { color: red; }
+        main > div { padding: 0; }
+        @layer components { button { border: 0; } }
+        @utility hit { padding: 0; }
+        @apply p-2;
+      `),
+    ).toEqual([
+      "class selector: .fd-row",
+      "class selector: html .button",
+      "selector not allowed: main > div",
+      "at-rule not allowed: @layer components",
+      "selector not allowed: button",
+      "at-rule not allowed: @utility hit",
+      "at-rule not allowed: @apply p-2",
+    ]);
+  });
+});
+
+describe("inline styles", () => {
+  it("set only custom properties, except the allow-listed list geometry", () => {
+    const files = sources(["apps", "packages", "plugins"], /\.tsx$/);
+    expect(files).toContain("packages/ui-kit/src/file-list.tsx");
+    expect(files.flatMap((file) => inlineStyleViolations(file, read(file)))).toEqual([]);
+  });
+
+  it("fails on CSS properties and non-literal styles, and allows custom properties", () => {
+    const source = [
+      `const a = <div style={{ "--pull": "3px", "--offset": x }} />;`,
+      `const b = <div style={{ height: 4, "--x": 1 }} />;`,
+      `const c = <div style={styles} />;`,
+      `const d = <div style={{ ...rest }} />;`,
+    ].join("\n");
+    expect(inlineStyleViolations("apps/web/src/x.tsx", source)).toEqual([
+      'apps/web/src/x.tsx:2: inline style "height"',
+      "apps/web/src/x.tsx:3: style must be an object literal of custom properties",
+      'apps/web/src/x.tsx:4: inline style "...rest"',
+    ]);
+  });
+
+  it("allows an allow-listed file only its listed properties", () => {
+    const source = `const a = <div style={{ top: 0, height: 4, color: "red" }} />;`;
+    expect(inlineStyleViolations("packages/ui-kit/src/file-list.tsx", source)).toEqual([
+      'packages/ui-kit/src/file-list.tsx:1: inline style "color"',
+    ]);
+  });
+});
+
+describe("hard-coded colours and sizes", () => {
+  it("never appear in Tailwind arbitrary values of the UI", () => {
+    const files = sources(["apps/web/src", "packages/ui-kit/src"], /\.tsx?$/);
+    expect(files.flatMap((file) => hardCodedStyleViolations(file, read(file)))).toEqual([]);
+  });
+
+  it("fails on pixel sizes and colour literals, and allows token expressions", () => {
+    const source = [
+      `const a = <div className="h-[13px] p-2" />;`,
+      // `$\{` keeps the placeholder in the probe source instead of evaluating it here.
+      `const b = cn(\`text-[#c62828] $\{x}\`, 'bg-[rgb(0_0_0)]');`,
+      `const c = <div className="h-[max(100%,var(--fd-hit-area))] w-[min(32rem,calc(100vw-1rem))]" />;`,
+      `const d = { danger: "border-[hsl(0,50%,50%)]" };`,
+    ].join("\n");
+    expect(hardCodedStyleViolations("x.tsx", source)).toEqual([
+      "x.tsx:1: [13px] (use a token)",
+      "x.tsx:2: [#c62828] (use a token)",
+      "x.tsx:2: [rgb(0_0_0)] (use a token)",
+      "x.tsx:4: [hsl(0,50%,50%)] (use a token)",
+    ]);
+  });
+});
