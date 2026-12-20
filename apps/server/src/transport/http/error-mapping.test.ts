@@ -10,7 +10,7 @@ describe("toApiError", () => {
       reason: "EACCES",
       osPath: "/srv/media/a.txt",
       os_path: "/srv/media/b.txt",
-      path: "media:/a.txt",
+      path: "/media/a.txt",
       nested: { cause: "stat /srv/media/x failed", list: ["/srv/media/y", 3] },
     });
     const body = toApiError(error, osPaths);
@@ -19,15 +19,15 @@ describe("toApiError", () => {
     expect(body.error.message).toBe("EACCES: permission denied, open '<root>/a.txt'");
     expect(body.error.details).toEqual({
       reason: "EACCES",
-      path: "media:/a.txt",
+      path: "/media/a.txt",
       nested: { cause: "stat <root>/x failed", list: ["<root>/y", 3] },
     });
   });
 
   it("keeps details unchanged when they hold no OS paths", () => {
-    const error = domainError("NOT_FOUND", "Entry not found", { path: "media:/a", oscillation: 1 });
+    const error = domainError("NOT_FOUND", "Entry not found", { path: "/media/a", oscillation: 1 });
     expect(toApiError(error, osPaths)).toEqual({
-      error: { code: "NOT_FOUND", message: "Entry not found", details: { path: "media:/a", oscillation: 1 } },
+      error: { code: "NOT_FOUND", message: "Entry not found", details: { path: "/media/a", oscillation: 1 } },
     });
   });
 

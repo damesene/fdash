@@ -7,34 +7,32 @@ import type {
   WorkerStartRequest,
 } from "@fdash/application";
 import {
-  COMPLETED_STEPS_PAGE_SIZE,
+  announcedWorkerProtocolVersion,
   incompatibleWorkerProtocolDetails,
   WORKER_PROTOCOL_VERSION,
   type WorkerRoot,
   type WorkerToSupervisor,
   WorkerToSupervisorSchema,
 } from "@fdash/contracts";
+import { type DomainError, domainError, err, type JobId, ok, type Result, type StepRef } from "@fdash/domain";
 import {
-  type DomainError,
-  domainError,
-  err,
-  isPartialFileFor,
-  type JobId,
-  ok,
-  operationTargets,
-  type Result,
-  type StepRef,
-  type VfsPath,
-} from "@fdash/domain";
-import { errorFromDto, progressFromDto, questionFromDto, stepFromDto } from "../wire/job-event-dto.ts";
+  errorFromDto,
+  progressFromDto,
+  questionFromDto,
+  stepFromDto,
+  workerResultFromDto,
+} from "../wire/job-event-dto.ts";
 import { fromPathDto } from "../wire/path-dto.ts";
 import { planToDto } from "../wire/plan-dto.ts";
+import { AnnouncedPartials } from "./announced-partials.ts";
+import { CompletedStepPager } from "./completed-step-pager.ts";
 import type { ForkWorkerPoolOptions } from "./worker-pool-options.ts";
 
 /**
  * One job's worker process under supervision (brief 7.1, 7.3, 7.4): validates every message,
  * enforces the heartbeat timeout and the cancel escalation, pages completed steps on request, and
- * removes the partial files of steps not reported done when the worker ends without finishing.
+ * removes the partial files of steps not reported done ({@link AnnouncedPartials}) when the worker
+ * ends without finishing.
  */
 export class SupervisedWorker implements WorkerHandle {
   readonly #options: ForkWorkerPoolOptions;
@@ -46,19 +44,12 @@ export class SupervisedWorker implements WorkerHandle {
   #resolveExited: () => void = () => undefined;
   #heartbeat: unknown;
   #escalation: unknown;
-  /**
-   * Partial files announced by `stepStarted` whose step has not been reported done, by step ref.
-   * Steps are reported in batches, usually after later steps started, so a batch clears only the
-   * partial files of its own steps (P-1). Bounded by the worker's batch size plus the running step.
-   */
-  readonly #partials = new Map<string, VfsPath>();
+  readonly #partials: AnnouncedPartials;
   #reason: WorkerExitReason | undefined;
   #result = false;
   #ready = false;
   /** Completed step refs not yet sent; the worker asks for them page by page (F-07). */
-  #refs: Iterator<StepRef> | undefined;
-  #nextRef: IteratorResult<StepRef> | undefined;
-  #morePages = false;
+  readonly #completed: CompletedStepPager;
   #ended = false;
 
   constructor(
@@ -73,6 +64,8 @@ export class SupervisedWorker implements WorkerHandle {
     this.#request = request;
     this.#roots = roots;
     this.#listener = listener;
+    this.#partials = new AnnouncedPartials(request.job);
+    this.#completed = new CompletedStepPager(request.completedSteps);
     this.#exited = new Promise((resolve) => {
       this.#resolveExited = resolve;
     });
@@ -119,7 +112,7 @@ export class SupervisedWorker implements WorkerHandle {
 
   #onMessage(raw: unknown): void {
     if (this.#ended) return;
-    const version = announcedProtocolVersion(raw);
+    const version = announcedWorkerProtocolVersion(raw, "ready");
     if (version !== undefined && version !== WORKER_PROTOCOL_VERSION) {
       this.#incompatible(version);
       return;
@@ -151,12 +144,12 @@ export class SupervisedWorker implements WorkerHandle {
       case "heartbeat":
         return ok();
       case "nextCompletedSteps":
-        if (!this.#morePages) {
+        if (!this.#completed.more) {
           return err(
             domainError("PROTOCOL_ERROR", "The worker asked for completed steps it was not offered"),
           );
         }
-        this.#child.send({ type: "completedSteps", ...this.#completedPage() });
+        this.#child.send({ type: "completedSteps", ...this.#completed.nextPage() });
         return ok();
       case "progress": {
         const progress = progressFromDto(message.progress);
@@ -167,9 +160,10 @@ export class SupervisedWorker implements WorkerHandle {
       case "stepStarted": {
         const current = message.current === undefined ? undefined : fromPathDto(message.current);
         if (current !== undefined && !current.ok) return current;
-        const partial = message.partial === undefined ? undefined : this.#checkedPartial(message.partial);
-        if (partial !== undefined && !partial.ok) return partial;
-        if (partial !== undefined) this.#partials.set(message.ref, partial.value);
+        if (message.partial !== undefined) {
+          const announced = this.#partials.announce(message.ref, message.partial);
+          if (!announced.ok) return announced;
+        }
         this.#listener({
           type: "stepStarted",
           ref: message.ref as StepRef,
@@ -185,7 +179,7 @@ export class SupervisedWorker implements WorkerHandle {
           steps.push(step.value);
         }
         // A finished step leaves no partial file behind; steps not in this batch may still write.
-        for (const step of steps) this.#partials.delete(step.ref);
+        for (const step of steps) this.#partials.done(step.ref);
         this.#listener({ type: "stepsDone", steps });
         return ok();
       }
@@ -213,7 +207,7 @@ export class SupervisedWorker implements WorkerHandle {
         this.#listener({
           type: "result",
           status: message.status,
-          ...(message.result === undefined ? {} : { result: resultFromDto(message.result) }),
+          ...(message.result === undefined ? {} : { result: workerResultFromDto(message.result) }),
           ...(message.error === undefined ? {} : { error: errorFromDto(message.error) }),
         });
         return ok();
@@ -225,30 +219,11 @@ export class SupervisedWorker implements WorkerHandle {
     }
   }
 
-  /** Only a partial file of this job in a root the plan writes to is ever deleted (brief 7.3). */
-  #checkedPartial(dto: Parameters<typeof fromPathDto>[0]): Result<VfsPath, DomainError> {
-    const path = fromPathDto(dto);
-    if (!path.ok) return path;
-    const writes = new Set(
-      (this.#request.job.plan?.operations ?? []).flatMap((operation) =>
-        operationTargets(operation).map((path) => path.rootKey),
-      ),
-    );
-    if (
-      !isPartialFileFor(path.value, this.#jobId) ||
-      path.value.mount !== undefined ||
-      !writes.has(path.value.rootKey)
-    ) {
-      return err(domainError("PROTOCOL_ERROR", "The worker announced a partial file it may not write"));
-    }
-    return ok(path.value);
-  }
-
   #workerJob() {
     const { job } = this.#request;
     const plan = job.plan;
     if (plan === undefined) throw new Error("start() refuses jobs without a plan");
-    const first = this.#completedPage();
+    const first = this.#completed.nextPage();
     return {
       kind: "plan" as const,
       id: job.id,
@@ -260,20 +235,6 @@ export class SupervisedWorker implements WorkerHandle {
       ...(first.more ? { moreCompletedSteps: true } : {}),
       verifyCrossDeviceMoveWithChecksum: this.#options.verifyCrossDeviceMoveWithChecksum,
     };
-  }
-
-  /** The next page of completed step refs; `more` when another page follows. */
-  #completedPage(): { refs: string[]; more: boolean } {
-    this.#refs ??= this.#request.completedSteps.values();
-    const refs: string[] = [];
-    let next = this.#nextRef ?? this.#refs.next();
-    while (!next.done && refs.length < COMPLETED_STEPS_PAGE_SIZE) {
-      refs.push(next.value);
-      next = this.#refs.next();
-    }
-    this.#nextRef = next;
-    this.#morePages = next.done !== true;
-    return { refs, more: this.#morePages };
   }
 
   #armHeartbeat(): void {
@@ -318,35 +279,9 @@ export class SupervisedWorker implements WorkerHandle {
     for (const timer of [this.#heartbeat, this.#escalation]) {
       if (timer !== undefined) this.#options.timers.clearTimeout(timer);
     }
-    // Every announced partial file whose step was not reported done: the running step's, and those
-    // of steps finished but still waiting in the worker's batch (already renamed: NOT_FOUND).
-    for (const partial of this.#partials.values()) {
-      const provider = this.#options.roots.provider(partial.rootId);
-      const removed = provider.ok ? await provider.value.remove(partial, { recursive: false }) : provider;
-      if (!removed.ok && removed.error.code !== "NOT_FOUND") {
-        this.#options.logger.warn("Cannot remove the partial file of a killed worker", {
-          jobId: this.#jobId,
-          code: removed.error.code,
-        });
-      }
-    }
-    this.#partials.clear();
+    await this.#partials.removeAll(this.#options.roots, this.#options.logger);
     const reason: WorkerExitReason = this.#reason ?? (this.#result ? "completed" : "crashed");
     this.#listener({ type: "exited", reason, exitCode, signal });
     this.#resolveExited();
   }
-}
-
-function resultFromDto(dto: { itemsSkipped?: number | undefined; warnings?: string[] | undefined }) {
-  return {
-    ...(dto.itemsSkipped === undefined ? {} : { itemsSkipped: dto.itemsSkipped }),
-    ...(dto.warnings === undefined ? {} : { warnings: dto.warnings }),
-  };
-}
-
-/** The `protocolVersion` of a `ready` message, read before full validation (G19). */
-function announcedProtocolVersion(raw: unknown): unknown {
-  if (typeof raw !== "object" || raw === null) return undefined;
-  const message = raw as { readonly type?: unknown; readonly protocolVersion?: unknown };
-  return message.type === "ready" ? message.protocolVersion : undefined;
 }

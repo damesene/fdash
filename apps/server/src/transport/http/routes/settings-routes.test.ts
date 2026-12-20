@@ -1,6 +1,8 @@
 import { AllowAllAccessPolicy, SingleUserIdentityProvider, SystemClock } from "@fdash/adapters-node";
 import {
+  InMemoryBookmarkRepository,
   InMemoryRootRegistry,
+  InMemoryTabSetRepository,
   InMemoryUserSettingsRepository,
   RecordingLogger,
 } from "@fdash/application/testing";
@@ -22,6 +24,8 @@ describe("settings routes", () => {
       logger: new RecordingLogger(),
       clock: new SystemClock(),
       settings: new InMemoryUserSettingsRepository(),
+      tabSets: new InMemoryTabSetRepository(),
+      bookmarks: new InMemoryBookmarkRepository(),
       ...jobTestDeps(new SystemClock()),
     });
     app = await createHttpServer(core, { publicUrl: null, version: "test", osPaths: [] });
@@ -53,6 +57,7 @@ describe("settings routes", () => {
         showHidden: true,
         keymap: { "view.refresh": ["F9"] },
         homeFolder: { rootId: "media", segments: ["Movies"] },
+        actionBar: { browsing: ["view.refresh", "folder.create"], selection: [] },
       },
       '"0"',
     );
@@ -64,6 +69,7 @@ describe("settings routes", () => {
         showHidden: true,
         keymap: { "view.refresh": ["F9"] },
         homeFolder: { rootId: "media", segments: ["Movies"] },
+        actionBar: { browsing: ["view.refresh", "folder.create"], selection: [] },
       },
     });
   });

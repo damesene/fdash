@@ -1,0 +1,30 @@
+import { fromPathDto, type PartialFilePlace, removePartialFiles } from "@fdash/adapters-node";
+import type { CancellationSignal, RootRegistry } from "@fdash/application";
+import type { WorkerJob } from "@fdash/contracts";
+import type { JobId } from "@fdash/domain";
+import type { ExecutionOutcome } from "./executor/types.ts";
+
+type CleanupJob = Extract<WorkerJob, { kind: "cleanup" }>;
+
+/**
+ * Removes the partial files of interrupted jobs (P-8), job by job; stops between jobs when
+ * cancelled. `removed` is told how many files of each job went away (when any did).
+ */
+export async function runCleanupJob(
+  job: CleanupJob,
+  roots: RootRegistry,
+  signal: CancellationSignal,
+  removed: (interruptedJobId: string, count: number) => void,
+): Promise<ExecutionOutcome> {
+  for (const entry of job.jobs) {
+    if (signal.aborted) return { status: "cancelled", result: {} };
+    const places: PartialFilePlace[] = [];
+    for (const place of entry.places) {
+      const dir = fromPathDto(place.dir);
+      if (dir.ok) places.push({ dir: dir.value, deep: place.deep });
+    }
+    const count = await removePartialFiles(roots, entry.jobId as JobId, places);
+    if (count > 0) removed(entry.jobId, count);
+  }
+  return { status: "succeeded", result: {} };
+}

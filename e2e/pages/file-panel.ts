@@ -1,13 +1,20 @@
 import { expect, type Locator, type Page } from "@playwright/test";
+import { FileRows } from "./file-rows.ts";
+import { BookmarkHotlist } from "./hotlist.ts";
+import { MouseDrag } from "./mouse-drag.ts";
 
 /** One file panel ("Left panel" or "Right panel"): tabs, path, file list and status line. */
-export class FilePanel {
+export class FilePanel extends FileRows {
   readonly #page: Page;
   readonly region: Locator;
+  /** The star at the end of the path row and the bookmark hotlist it opens. */
+  readonly hotlist: BookmarkHotlist;
 
   constructor(page: Page, side: "Left" | "Right") {
+    super();
     this.#page = page;
     this.region = page.getByRole("region", { name: `${side} panel` });
+    this.hotlist = new BookmarkHotlist(page, this.region);
   }
 
   /** The file list (or the roots overview) of the active tab. */
@@ -15,21 +22,87 @@ export class FilePanel {
     return this.region.getByRole("listbox");
   }
 
-  /** Every row of the list as rendered (large lists render only the visible part). */
-  get rows(): Locator {
-    return this.list.getByRole("option");
-  }
-
-  row(name: string): Locator {
-    return this.list.getByRole("option", { name, exact: true });
-  }
-
-  get selectedRows(): Locator {
-    return this.list.getByRole("option", { selected: true });
-  }
-
   get tabs(): Locator {
     return this.region.getByRole("tablist").getByRole("tab");
+  }
+
+  tab(name: string): Locator {
+    return this.region.getByRole("tablist").getByRole("tab", { name, exact: true });
+  }
+
+  /** Opens a tab's menu with a right-click on its header. */
+  async openTabMenu(name: string): Promise<void> {
+    await this.tab(name).click({ button: "right" });
+  }
+
+  /**
+   * Drags the row `name` with the mouse onto `target` (a tab header or the other panel), moving in
+   * steps like a hand does.
+   */
+  async dragRowTo(name: string, target: Locator): Promise<void> {
+    const from = await this.row(name).boundingBox();
+    const to = await target.boundingBox();
+    if (from === null || to === null) throw new Error("Nothing to drag from or to");
+    const mouse = this.#page.mouse;
+    await mouse.move(from.x + from.width / 3, from.y + from.height / 2);
+    await mouse.down();
+    await mouse.move(from.x + from.width / 3 + 10, from.y + from.height / 2 + 10, { steps: 4 });
+    await mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 12 });
+    await mouse.up();
+  }
+
+  /** Starts dragging the row `name` with the mouse; the drag goes on until `drop()`. */
+  async startDrag(name: string): Promise<MouseDrag> {
+    return MouseDrag.start(this.#page, this.row(name));
+  }
+
+  /**
+   * Drops files from the computer onto `target` (a row, the list, a tab): the browser's drag
+   * events with a `DataTransfer` holding the files, at the middle of the target.
+   */
+  async dropFiles(
+    target: Locator,
+    files: readonly { name: string; content: string }[],
+    whileOver: () => Promise<void> = async () => undefined,
+  ): Promise<void> {
+    const box = await target.boundingBox();
+    if (box === null) throw new Error("Nothing to drop on");
+    const point = { clientX: box.x + box.width / 2, clientY: box.y + box.height / 2 };
+    const dataTransfer = await this.#page.evaluateHandle(makeDataTransfer, files);
+    await target.dispatchEvent("dragenter", { dataTransfer, ...point });
+    await target.dispatchEvent("dragover", { dataTransfer, ...point });
+    await whileOver();
+    await target.dispatchEvent("drop", { dataTransfer, ...point });
+  }
+
+  /**
+   * Drops files and folders from the disk (absolute paths) onto `target` the way the browser's own
+   * drag does (CDP `Input.dispatchDragEvent`), so dropped folders are read as folder entries.
+   */
+  async dropFromDisk(target: Locator, paths: readonly string[]): Promise<void> {
+    const box = await target.boundingBox();
+    if (box === null) throw new Error("Nothing to drop on");
+    const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    const data = { items: [], files: [...paths], dragOperationsMask: 1 };
+    const session = await this.#page.context().newCDPSession(this.#page);
+    for (const type of ["dragEnter", "dragOver", "drop"] as const) {
+      await session.send("Input.dispatchDragEvent", { type, ...point, data });
+    }
+    await session.detach();
+  }
+
+  /** Presses the mouse on the list's empty space under its rows and drags onto `target`. */
+  async dragBlankSpaceTo(target: Locator): Promise<void> {
+    const from = await this.list.boundingBox();
+    const to = await target.boundingBox();
+    if (from === null || to === null) throw new Error("Nothing to drag from or to");
+    const mouse = this.#page.mouse;
+    const start = { x: from.x + from.width / 3, y: from.y + from.height - 12 };
+    await mouse.move(start.x, start.y);
+    await mouse.down();
+    await mouse.move(start.x + 10, start.y - 10, { steps: 4 });
+    await mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 12 });
+    await mouse.up();
   }
 
   get activeTab(): Locator {
@@ -52,6 +125,52 @@ export class FilePanel {
     await expect(this.status).toHaveText("This folder is empty.");
   }
 
+  /** The breadcrumbs of the path bar ("Left panel path" or "Right panel path"). */
+  get crumbs(): Locator {
+    return this.region.getByRole("navigation", { name: /panel path$/ });
+  }
+
+  /** Every row of the list shows its file type icon (folders, files), in the details view too. */
+  async expectRowIcons(names: readonly string[]): Promise<void> {
+    for (const name of names) await expect(this.row(name).getByTestId("file-type-icon")).toBeVisible();
+  }
+
+  /** The height of the panel's active tab, in CSS pixels. */
+  async activeTabHeight(): Promise<number> {
+    const box = await this.activeTab.boundingBox();
+    if (box === null) throw new Error("No active tab is shown");
+    return box.height;
+  }
+
+  /** Opens a folder of the breadcrumb trail by clicking its crumb. */
+  async clickCrumb(name: string): Promise<void> {
+    await this.crumbs.getByRole("button", { name, exact: true }).click();
+  }
+
+  /** The crumbs of the trail, in order (the first is the roots overview), and the one shown. */
+  async expectTrail(names: readonly string[], current: string): Promise<void> {
+    await expect(this.crumbs.getByRole("button")).toHaveCount(names.length);
+    const crumbs = await this.crumbs.getByRole("button").all();
+    for (const [index, crumb] of crumbs.entries())
+      await expect(crumb).toHaveAccessibleName(names[index] ?? "");
+    await expect(this.crumbs.getByRole("button", { name: current, exact: true })).toHaveAttribute(
+      "aria-current",
+      "location",
+    );
+  }
+
+  /** Whether a crumb lies fully inside the breadcrumb row (not scrolled out of it). */
+  async expectCrumbShown(name: string, shown: boolean): Promise<void> {
+    const crumb = this.crumbs.getByRole("button", { name, exact: true });
+    await expect
+      .poll(async () => {
+        const [bar, box] = await Promise.all([this.crumbs.boundingBox(), crumb.boundingBox()]);
+        if (bar === null || box === null) return false;
+        return box.x >= bar.x - 1 && box.x + box.width <= bar.x + bar.width + 1;
+      })
+      .toBe(shown);
+  }
+
   /** The text field of the path bar (shown after Alt+L or the edit button). */
   get pathField(): Locator {
     return this.region.getByRole("textbox", { name: "Path" });
@@ -64,11 +183,6 @@ export class FilePanel {
   /** The error shown instead of the file list when the folder cannot be listed (its alert). */
   get listError(): Locator {
     return this.region.getByRole("alert");
-  }
-
-  /** Waits until the panel shows `folder` ("Roots" for the roots overview); the list is named after it. */
-  async expectFolder(folder: string): Promise<void> {
-    await expect(this.list).toHaveAccessibleName(folder === "Roots" ? "Roots" : `Files in ${folder}`);
   }
 
   /** Names of the rendered rows, in order. */
@@ -89,6 +203,14 @@ export class FilePanel {
     await expect.poll(() => this.cursor()).toBe(name);
   }
 
+  /** Whether the list has keyboard focus now (no waiting). */
+  async hasFocus(): Promise<boolean> {
+    return this.list.evaluate(
+      (list: unknown) =>
+        (globalThis as unknown as { document: { activeElement: unknown } }).document.activeElement === list,
+    );
+  }
+
   /** Whether the list has keyboard focus (the active panel). */
   async expectFocused(): Promise<void> {
     await expect(this.list).toBeFocused();
@@ -102,7 +224,7 @@ export class FilePanel {
     await this.row(name).dblclick();
   }
 
-  /** Shows `path` (text form, e.g. `work:/src`) by typing it into the path bar. */
+  /** Shows `path` (text form, e.g. `/work/src`) by typing it into the path bar. */
   async goTo(path: string): Promise<void> {
     await this.region.getByRole("button", { name: "Edit path" }).click();
     await this.pathField.fill(path);
@@ -112,4 +234,18 @@ export class FilePanel {
   async sortBy(column: "Name" | "Ext" | "Size" | "Modified"): Promise<void> {
     await this.region.getByRole("button", { name: new RegExp(`^${column}`) }).click();
   }
+}
+
+/** The page's `DataTransfer` and `File` (the e2e code is compiled without the DOM types). */
+type FileWindow = {
+  DataTransfer: new () => { items: { add(file: unknown): void } };
+  File: new (parts: string[], name: string) => unknown;
+};
+
+/** Runs in the page: a `DataTransfer` holding the files, as a drag from the computer carries. */
+function makeDataTransfer(files: readonly { name: string; content: string }[]): unknown {
+  const page = globalThis as unknown as FileWindow;
+  const transfer = new page.DataTransfer();
+  for (const file of files) transfer.items.add(new page.File([file.content], file.name));
+  return transfer;
 }

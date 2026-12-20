@@ -1,4 +1,5 @@
 import {
+  createDraftJob,
   createPlan,
   createPlanJob,
   type JobId,
@@ -13,7 +14,11 @@ import { RootResolver } from "../mounts/root-resolver.ts";
 import { FakeClock } from "../testing/fake-clock.ts";
 import { FixedAccessPolicy } from "../testing/fixed-access-policy.ts";
 import { InMemoryRootRegistry } from "../testing/in-memory-root-registry.ts";
-import { InMemoryUserSettingsRepository } from "../testing/in-memory-settings-repositories.ts";
+import {
+  InMemoryBookmarkRepository,
+  InMemoryTabSetRepository,
+  InMemoryUserSettingsRepository,
+} from "../testing/in-memory-settings-repositories.ts";
 import { InMemoryVfs } from "../testing/in-memory-vfs.ts";
 import { jobTestDeps } from "../testing/job-test-deps.ts";
 import { createUseCases, type UseCases } from "./use-cases.ts";
@@ -26,12 +31,14 @@ import { createUseCases, type UseCases } from "./use-cases.ts";
 
 type Probe = (useCases: UseCases) => Promise<"denied" | "nothingVisible" | "allowed">;
 
-const file = unwrap(VfsPath.parseText("media:/docs/a.txt"));
+const file = unwrap(VfsPath.parseText("/media/docs/a.txt"));
 const denied = (result: { readonly ok: boolean }) => (result.ok ? "allowed" : "denied");
 const SEEDED_PLAN = "plan-seeded" as PlanId;
 const RUNNING_JOB = "job-running";
 const INTERRUPTED_JOB = "job-interrupted";
 const FINISHED_JOB = "job-finished";
+const DRAFT_JOB = "job-draft";
+const TAB_SET = "tab-set";
 
 const PROBES: Record<keyof UseCases, Probe> = {
   listRoots: async (useCases) =>
@@ -80,13 +87,37 @@ const PROBES: Record<keyof UseCases, Probe> = {
     ),
   discardJob: async (useCases) =>
     denied(await useCases.discardJob.execute(OWNER_IDENTITY, FINISHED_JOB as JobId)),
+  listTabSets: async (useCases) => denied(await useCases.listTabSets.execute(OWNER_IDENTITY)),
+  saveTabSet: async (useCases) =>
+    denied(
+      await useCases.saveTabSet.execute(
+        OWNER_IDENTITY,
+        { id: "new", name: "New", panels: [[file], []] },
+        undefined,
+      ),
+    ),
+  deleteTabSet: async (useCases) => denied(await useCases.deleteTabSet.execute(OWNER_IDENTITY, TAB_SET, 1)),
+  getBookmarks: async (useCases) => denied(await useCases.getBookmarks.execute(OWNER_IDENTITY)),
+  saveBookmarks: async (useCases) =>
+    denied(await useCases.saveBookmarks.execute(OWNER_IDENTITY, [{ path: file.rootPath }], 0)),
+  createDraft: async (useCases) =>
+    denied(await useCases.createDraft.execute(OWNER_IDENTITY, { mode: "copy", sources: [file] })),
+  addToDraft: async (useCases) =>
+    denied(await useCases.addToDraft.execute(OWNER_IDENTITY, DRAFT_JOB as JobId, [file])),
+  pasteDraft: async (useCases) =>
+    denied(
+      await useCases.pasteDraft.execute(OWNER_IDENTITY, DRAFT_JOB as JobId, {
+        targetDir: unwrap(VfsPath.parseText("/media/out")),
+        conflictPolicy: "skip",
+      }),
+    ),
 };
 
 function build(decision: "allow" | "deny") {
   const clock = new FakeClock();
   const access = new FixedAccessPolicy(decision);
   const roots = new InMemoryRootRegistry([
-    new InMemoryVfs({ rootId: "media" as never, clock }).seedFile("/docs/a.txt", "a"),
+    new InMemoryVfs({ rootId: "media" as never, clock }).seedFile("/docs/a.txt", "a").seedDir("/out"),
     new InMemoryVfs({ rootId: "backup" as never, clock }),
   ]);
   const resolver = new RootResolver({ registry: roots, clock, idleGraceMs: 1000 });
@@ -107,6 +138,24 @@ function build(decision: "allow" | "deny") {
   seeded(RUNNING_JOB, "running");
   seeded(INTERRUPTED_JOB, "interrupted");
   seeded(FINISHED_JOB, "succeeded");
+  void jobDeps.jobs.save(
+    unwrap(
+      createDraftJob({
+        id: DRAFT_JOB as JobId,
+        ownerId: OWNER_IDENTITY.id,
+        mode: "copy",
+        sources: [file],
+        now: 0,
+        isCaseSensitive: () => true,
+      }),
+    ),
+  );
+  const tabSets = new InMemoryTabSetRepository();
+  void tabSets.save(
+    OWNER_IDENTITY.id,
+    { id: TAB_SET, ownerId: OWNER_IDENTITY.id, name: "Saved", panels: [[file], []], updatedAt: 0 },
+    undefined,
+  );
   return {
     access,
     useCases: createUseCases({
@@ -114,6 +163,8 @@ function build(decision: "allow" | "deny") {
       resolver,
       access,
       settings: new InMemoryUserSettingsRepository(),
+      tabSets,
+      bookmarks: new InMemoryBookmarkRepository(),
       ...jobDeps,
     }),
   };

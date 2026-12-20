@@ -1,5 +1,6 @@
 import {
   buildCreateFolderPlan,
+  buildCreateFoldersPlan,
   buildDeletePlan,
   buildRenamePlan,
   buildTransferPlan,
@@ -26,6 +27,12 @@ export type PlanRequest =
       readonly conflictPolicy: ConflictPolicy;
     }
   | { readonly kind: "mkdir"; readonly parent: VfsPath; readonly name: EntryName }
+  /** A folder tree below `parent` in one job (folders dropped from the computer). */
+  | {
+      readonly kind: "folders";
+      readonly parent: VfsPath;
+      readonly folders: readonly (readonly EntryName[])[];
+    }
   | { readonly kind: "rename"; readonly path: VfsPath; readonly newName: EntryName }
   | { readonly kind: "delete"; readonly paths: readonly VfsPath[] };
 
@@ -60,6 +67,8 @@ function build(id: PlanId, request: PlanRequest): Result<Plan, DomainError> {
       return buildTransferPlan({ id, ...request });
     case "mkdir":
       return ok(buildCreateFolderPlan({ id, parent: request.parent, name: request.name }));
+    case "folders":
+      return buildCreateFoldersPlan({ id, parent: request.parent, folders: request.folders });
     case "rename":
       return buildRenamePlan({ id, path: request.path, newName: request.newName });
     case "delete":

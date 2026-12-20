@@ -37,7 +37,7 @@ export interface MountDto {
 /**
  * A location on the wire and in storage: the configured root holding the data, the mount when the
  * location is inside an opened archive (`source` nests for an archive in an archive), and name
- * segments relative to the root or mount directory. The text form `media:/a.zip//acme-zip.zip:/x`
+ * segments relative to the root or mount directory. The text form `/media/a.zip//acme-zip.zip:/x`
  * is for display and URLs only (`VfsPath.toString` in the domain). Shape only; the domain checks
  * names and the nesting limit.
  */
@@ -65,11 +65,11 @@ export const MountSchema: z.ZodType<MountDto> = z.strictObject({
 });
 
 /**
- * The text form of a path in a URL query (`?path=media:/Movies/a%20b`). Only for GET routes and
+ * The text form of a path in a URL query (`?path=/media/Movies/a%20b`). Only for GET routes and
  * links; the server parses it with the domain parser. Request and response bodies use
  * {@link VfsPathSchema}.
  */
-export const VfsPathTextSchema = z.string().min(3).max(32_768);
+export const VfsPathTextSchema = z.string().min(2).max(32_768);
 
 export const IdSchema = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
 

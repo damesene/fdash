@@ -16,6 +16,7 @@ recommendation with confidence, the default used if unanswered, and how hard it 
 - **Recommendation:** A, confidence medium-high.
 - **Default without an answer:** A stays; the brief's stack table is updated when the owner confirms.
 - **Cost of change later:** low, one file (`apps/server/src/transport/http/register-route.ts`).
+- **Decided 2026-12-20 (owner delegation):** A (own route layer, ADR-0008).
 
 ## OQ-2: Build Node packages with `tsc -b` or tsup?
 
@@ -30,6 +31,7 @@ recommendation with confidence, the default used if unanswered, and how hard it 
 - **Recommendation:** A for packages and apps; decide plugin bundling in M5. Confidence medium-high.
 - **Default without an answer:** A stays.
 - **Cost of change later:** low, only build scripts change.
+- **Decided 2026-12-20 (owner delegation):** A (`tsc -b`, ADR-0009); plugin bundling is decided in M5.
 
 ## OQ-3: Where does the transport-neutral core API live (review finding F-01)?
 
@@ -74,6 +76,7 @@ recommendation with confidence, the default used if unanswered, and how hard it 
 - **Recommendation:** A, confidence high.
 - **Default without an answer:** A is drafted in contracts in M5; nothing before M5 depends on it.
 - **Cost of change later:** low until M5.
+- **Decided 2026-12-20 (owner delegation):** A (two calls: stage, then confirm), drafted in M5.
 
 ## OQ-5: Interrupted plugin tasks across a plugin upgrade or removal (recheck finding N-04)
 
@@ -90,3 +93,59 @@ recommendation with confidence, the default used if unanswered, and how hard it 
 - **Default without an answer:** A, implemented with plugin tasks in M5 (`pluginVersion` is added to
   the job model then).
 - **Cost of change later:** low until M5.
+- **Decided 2026-12-20 (owner delegation):** A (store `pluginVersion`; removed plugin fails the task, changed version restarts it), implemented in M5.
+
+## OQ-6: Plugin server code as WebAssembly components next to JavaScript
+
+- **What and why:** The brief (section 8) has plugin server code in JavaScript/TypeScript through the
+  SDK. WebAssembly components would let plugins be written in any language, give a capability-based
+  sandbox, let several plugins share one process, and keep plugins unchanged if the core ever moves
+  to Rust (ADR-0021). Changing the plugin format later is a breaking change for every plugin, so it is
+  decided before plugins exist (M5).
+- **Options:**
+  - A. JavaScript only (brief as written). Pros: simplest for authors and for M5. Cons: one language;
+    a later Wasm format is a breaking change or a second SDK added afterwards.
+  - B. Both formats behind one interface: the plugin API is defined once (WIT, generated from or
+    together with the `@fdash/contracts` plugin RPC schemas); the TypeScript SDK is generated from it;
+    the manifest names the runtime (`js` runs natively in the Node plugin host, `wasm` runs as a
+    component); both pass the same data-driven contract tests. Pros: any language, stronger sandbox,
+    Rust-ready. Cons: M5 grows (estimate 1 to 2 weeks), Wasm debugging is weaker.
+  - C. Wasm only. Cons: JavaScript authors must compile to Wasm (larger plugins, slower start).
+- **Mitigations for B:** JavaScript authors never need Wasm; the interface is message based (the
+  plugin receives a message and returns messages, the host does all waiting and I/O), so it needs no
+  async inside Wasm; the SDK ships a local harness with a fake VFS and a message log.
+- **Spike at the start of M5 (1 to 2 days), measuring:** message-based calls and file streaming from a
+  Wasm component in the Node plugin host; size, start time and memory of a Rust plugin and of a
+  JavaScript plugin compiled to Wasm; generating the TypeScript SDK and WIT from one definition.
+- **Recommendation:** B, confidence medium, confirmed or changed by the spike data.
+- **Default without an answer:** B, decided with the spike data at the start of M5.
+- **Cost of change later:** low until M5, high once plugins exist.
+- **Owner direction 2026-12-20:** agrees with B (both formats, TypeScript SDK generated) and with the
+  mitigations; the final decision is made at the start of M5 from the spike's measurements. Until then
+  the brief stays as written.
+
+## OQ-7: File types and icons contributed by plugins
+
+- **What and why:** The list shows a type icon per row (owner reference: Total Commander, MiXplorer).
+  Today `web-core/listing/file-type.ts` maps extensions to built-in icons. The owner wants plugins to
+  register their own icons, with the core distinguishing only what it knows.
+- **Decision direction (owner agreed 2026-12-20):**
+  - The core distinguishes only folder, file, symlink, broken symlink and "inside a mounted file"
+    (a file a plugin VFS provider opened as a folder). It knows nothing about archives or formats.
+  - **File types are a plugin capability of their own**, separate from viewers: a plugin declares a
+    type id (e.g. `text`, `archive`), its extensions and MIME types, its icon and optional badge.
+    Viewers and editors declare which type ids they open, so several handlers can share a type and
+    disabling a viewer never removes an icon.
+  - **Capabilities combine freely:** a plugin may contribute any mix of file types with icons,
+    viewers/readers, VFS providers (e.g. opening a zip as a folder), commands and other M5
+    capabilities, or none of some; each is declared separately in the manifest (ADR-0020).
+  - **Declarative only:** types and icons come from the manifest (rules plus SVG files), resolved by
+    a pure web-core function; no plugin code runs per row. Icons render as an image or CSS mask,
+    never inline SVG, so they cannot run scripts, and a mask follows the theme colour.
+  - **Precedence:** user setting, then plugins, then the built-in "File types" plugin; a failed or
+    disabled plugin falls back to the generic file icon.
+  - A built-in "File types" plugin replaces today's `file-type.ts` mapping in M5; the core keeps only
+    the generic icons.
+- **Recommendation:** as above, confidence medium-high.
+- **Default without an answer:** as above, implemented in M5 (decided together with OQ-6).
+- **Cost of change later:** low until M5, medium once third-party plugins exist.

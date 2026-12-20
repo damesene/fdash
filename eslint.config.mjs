@@ -7,6 +7,24 @@ import tseslint from "typescript-eslint";
 // second; never CSS classes, DOM structure, XPath or visible text that is not an accessible name.
 const TEXT_SELECTOR =
   "Find elements by role and accessible name, or a documented data-testid (docs/testing.md).";
+/** Modules with synchronous variants that block the event loop (`readFileSync`, `execSync`, `gzipSync`, `scryptSync`). */
+const SYNC_MODULES = [
+  "node:fs",
+  "fs",
+  "node:child_process",
+  "child_process",
+  "node:zlib",
+  "zlib",
+  "node:crypto",
+  "crypto",
+];
+const SYNC_MODULE_REGEX = "/^(node:)?(fs|child_process|zlib|crypto)$/";
+const SYNC_MESSAGE =
+  "Synchronous calls block every request and job: use the asynchronous API (startup code goes in main.ts).";
+
+/** Lines of code per file (blank lines and comments not counted). */
+const MAX_LINES = { max: 300, skipBlankLines: true, skipComments: true };
+
 const literalTestIds = [
   {
     selector:
@@ -31,6 +49,8 @@ export default tseslint.config(
       "**/coverage/**",
       ".test-tmp/**",
       ".preview-data/**",
+      // Agent worktrees are full copies of the repository.
+      ".claude/**",
       "**/*.mjs",
       "**/*.cjs",
       "**/*.js",
@@ -72,9 +92,60 @@ export default tseslint.config(
   },
 
   {
+    // One concept per file (AGENTS.md "Coding conventions"): a production file or page object over
+    // 300 lines of code is split by meaning. Proven by tooling/architecture/src/max-lines.test.ts.
+    files: ["**/*.ts", "**/*.tsx"],
+    ignores: [
+      // Tests read best as one file per unit under test, with every case next to its fixtures.
+      "**/*.test.ts",
+      "**/*.test.tsx",
+      "e2e/**/*.spec.ts",
+      // Test support and in-memory fakes mirror whole ports for tests; they are not shipped.
+      "**/test-support/**",
+      "**/src/testing/**",
+      // The i18n dictionaries are data (every UI string of a locale), not code to split.
+      "apps/web/src/i18n/*.ts",
+    ],
+    rules: { "max-lines": ["error", MAX_LINES] },
+  },
+  {
     // data-testid values must be literals so tooling/architecture/src/testids.test.ts can check them against the registry.
     files: ["**/*.ts", "**/*.tsx"],
     rules: { "no-restricted-syntax": ["error", ...literalTestIds] },
+  },
+  {
+    // Code that serves requests or runs jobs never blocks the event loop with synchronous calls, by
+    // name, through a namespace or default import, or on any object. Startup in the entry points and
+    // tests may (they run before or outside request handling). `new DatabaseSync()` stays allowed:
+    // node:sqlite has no asynchronous API (single writer, short transactions). Placed after the
+    // data-testid block because a later `no-restricted-syntax` replaces an earlier one.
+    files: [
+      "apps/server/src/**/*.ts",
+      "apps/worker/src/**/*.ts",
+      "apps/plugin-host/src/**/*.ts",
+      "packages/adapters-node/src/**/*.ts",
+      "packages/job-runtime/src/**/*.ts",
+    ],
+    ignores: ["**/*.test.ts", "**/test-support/**", "apps/*/src/main.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        { patterns: [{ group: SYNC_MODULES, importNamePattern: "Sync$", message: SYNC_MESSAGE }] },
+      ],
+      "no-restricted-syntax": [
+        "error",
+        ...literalTestIds,
+        {
+          selector: `ImportDeclaration[source.value=${SYNC_MODULE_REGEX}] > :matches(ImportNamespaceSpecifier, ImportDefaultSpecifier)`,
+          message:
+            "Import functions by name (node:fs/promises, node:child_process, ...) so the sync check sees them.",
+        },
+        {
+          selector: "CallExpression > MemberExpression.callee[property.name=/Sync$/]",
+          message: SYNC_MESSAGE,
+        },
+      ],
+    },
   },
   {
     // Page objects (e2e/pages) hold every selector and interaction of the end-to-end suite.
@@ -106,6 +177,43 @@ export default tseslint.config(
           selector:
             "CallExpression[callee.property.name=/^(getBy[A-Za-z]+|locator|frameLocator|filter|\\$|\\$\\$|\\$eval|\\$\\$eval)$/]",
           message: "Tests use page objects from e2e/pages; selectors live only there (docs/testing.md).",
+        },
+      ],
+    },
+  },
+  // The app builds its UI from ui-kit primitives only (AGENTS.md "Styling"), so a change is made
+  // once. It must stay before the `**/*.test.tsx` block (a later `no-restricted-syntax` replaces
+  // an earlier one).
+  {
+    files: ["apps/web/src/**/*.tsx"],
+    ignores: ["**/*.test.tsx"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...literalTestIds,
+        {
+          selector: "JSXOpeningElement[name.name='button']",
+          message: "Use Button, IconButton, ToolbarButton or Menu from @fdash/ui-kit.",
+        },
+        {
+          selector: "JSXOpeningElement[name.name='dialog']",
+          message: "Use Dialog or Sheet from @fdash/ui-kit.",
+        },
+        {
+          selector:
+            "JSXOpeningElement[name.name='input'] > JSXAttribute[name.name='type'][value.value='button']",
+          message: "Use Button from @fdash/ui-kit.",
+        },
+        {
+          selector: "JSXAttribute[name.name='role'][value.value='menu']",
+          message: "Use Menu from @fdash/ui-kit.",
+        },
+        {
+          // Menu content is data from web-core (`menuEntries`, commands by id), never listed in a
+          // component. Proven by tooling/architecture/src/menu-items.test.ts.
+          selector:
+            "JSXOpeningElement[name.name='Menu'] > JSXAttribute[name.name='items'] > JSXExpressionContainer > ArrayExpression",
+          message: "Menu items come from web-core data (menuEntries, menuItems), never a literal list.",
         },
       ],
     },

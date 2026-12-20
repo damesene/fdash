@@ -1,5 +1,6 @@
-import { JobSchema, RootSchema } from "@fdash/contracts";
+import { EntrySchema, JobSchema, RootSchema } from "@fdash/contracts";
 import {
+  type Entry,
   INITIAL_PROGRESS,
   type JobId,
   type ProviderId,
@@ -9,7 +10,7 @@ import {
   VfsPath,
 } from "@fdash/domain";
 import { describe, expect, it } from "vitest";
-import { toJobDto, toRootDto } from "./mappers.ts";
+import { toEntryDto, toJobDto, toRootDto } from "./mappers.ts";
 
 const capabilities = {
   writable: false,
@@ -28,7 +29,7 @@ describe("toRootDto", () => {
   });
 
   it("maps a mounted root with its source path and provider, valid against the contract", () => {
-    const source = unwrap(VfsPath.parseText("media:/a.zip"));
+    const source = unwrap(VfsPath.parseText("/media/a.zip"));
     const root = unwrap(VfsPath.mountRoot({ source, providerId: "acme-zip.zip" as ProviderId }));
     const dto = toRootDto({ path: root, label: "a.zip", capabilities });
     expect(dto.path).toEqual({
@@ -37,6 +38,19 @@ describe("toRootDto", () => {
       segments: [],
     });
     expect(RootSchema.safeParse(dto).success).toBe(true);
+  });
+});
+
+describe("toEntryDto", () => {
+  it("passes the child count of a folder through and leaves it out when unknown", () => {
+    const path = unwrap(VfsPath.parseText("/media/Movies"));
+    const name = path.name;
+    if (name === undefined) throw new Error("A child path has a name");
+    const folder: Entry = { path, name, kind: "directory", mtimeMs: 0, isHidden: false };
+    const counted = toEntryDto({ ...folder, childCount: 4 });
+    expect(counted.childCount).toBe(4);
+    expect(EntrySchema.safeParse(counted).success).toBe(true);
+    expect(toEntryDto(folder)).not.toHaveProperty("childCount");
   });
 });
 

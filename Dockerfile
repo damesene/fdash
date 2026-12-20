@@ -37,6 +37,10 @@ COPY --from=build /app/apps/worker ./apps/worker
 COPY --from=build /app/apps/plugin-host ./apps/plugin-host
 COPY --from=build /app/apps/web/dist ./apps/web/dist
 COPY --from=build /app/package.json ./package.json
+# State (configuration, settings, job database) lives in /config; it works without a mounted volume
+# too, but then the state is lost with the container.
+RUN mkdir -p /config && chown node:node /config
+VOLUME ["/config"]
 USER node
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=3s --start-period=10s \

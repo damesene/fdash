@@ -1,14 +1,23 @@
 import { fromPathDto, fromSegmentDto, pathsFromDto, planToDto } from "@fdash/adapters-node";
 import type { PlanRequest } from "@fdash/application";
 import { routes } from "@fdash/contracts";
-import { type DomainError, type JobId, type JobStatus, ok, type PlanId, type Result } from "@fdash/domain";
+import {
+  type DomainError,
+  type EntryName,
+  type JobId,
+  type JobStatus,
+  ok,
+  type PlanId,
+  type Result,
+} from "@fdash/domain";
 import type { FastifyInstance } from "fastify";
 import { toJobDto } from "../mappers.ts";
 import { type HttpContext, registerRoute } from "../register-route.ts";
 
 /**
  * Plans and jobs (brief 9): plans are built and kept on the server and submitted by id; the client
- * can only leave operations out. Drafts (copy and cut clipboards) arrive in M4.
+ * can only leave operations out. Clipboard drafts (brief 11.5) are jobs too; clearing one is
+ * `DELETE /jobs/:id`.
  */
 export function registerJobRoutes(app: FastifyInstance, context: HttpContext): void {
   const { useCases } = context.core;
@@ -46,6 +55,22 @@ export function registerJobRoutes(app: FastifyInstance, context: HttpContext): v
     return prepare(identity, ok({ kind: "mkdir", parent: parent.value, name: name.value }));
   });
 
+  registerRoute(app, context, routes.foldersPlan, async ({ identity, body }) => {
+    const parent = fromPathDto(body.parent);
+    if (!parent.ok) return parent;
+    const folders: EntryName[][] = [];
+    for (const segments of body.folders) {
+      const names: EntryName[] = [];
+      for (const segment of segments) {
+        const name = fromSegmentDto(segment);
+        if (!name.ok) return name;
+        names.push(name.value);
+      }
+      folders.push(names);
+    }
+    return prepare(identity, ok({ kind: "folders", parent: parent.value, folders }));
+  });
+
   registerRoute(app, context, routes.renamePlan, async ({ identity, body }) => {
     const path = fromPathDto(body.path);
     if (!path.ok) return path;
@@ -76,6 +101,30 @@ export function registerJobRoutes(app: FastifyInstance, context: HttpContext): v
       body.planId as PlanId,
       body.excludedOperations ?? [],
     );
+    return job.ok ? ok(toJobDto(job.value)) : job;
+  });
+
+  registerRoute(app, context, routes.createDraft, async ({ identity, body }) => {
+    const sources = pathsFromDto(body.sources);
+    if (!sources.ok) return sources;
+    const draft = await useCases.createDraft.execute(identity, { mode: body.kind, sources: sources.value });
+    return draft.ok ? ok(toJobDto(draft.value)) : draft;
+  });
+
+  registerRoute(app, context, routes.addToDraft, async ({ identity, params, body }) => {
+    const sources = pathsFromDto(body.sources);
+    if (!sources.ok) return sources;
+    const draft = await useCases.addToDraft.execute(identity, params.id as JobId, sources.value);
+    return draft.ok ? ok(toJobDto(draft.value)) : draft;
+  });
+
+  registerRoute(app, context, routes.pasteDraft, async ({ identity, params, body }) => {
+    const targetDir = fromPathDto(body.targetDir);
+    if (!targetDir.ok) return targetDir;
+    const job = await useCases.pasteDraft.execute(identity, params.id as JobId, {
+      targetDir: targetDir.value,
+      conflictPolicy: body.conflictPolicy,
+    });
     return job.ok ? ok(toJobDto(job.value)) : job;
   });
 

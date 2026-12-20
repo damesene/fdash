@@ -12,6 +12,7 @@ export type KeymapBindings = Readonly<Record<string, readonly string[]>>;
 export const DEFAULT_DESKTOP_KEYMAP: KeymapBindings = {
   "panel.focusOther": ["Tab"],
   "entry.open": ["Enter"],
+  "entry.contextMenu": ["Shift+F10", "ContextMenu"],
   "navigate.parent": ["Backspace"],
   "navigate.back": ["Alt+ArrowLeft"],
   "navigate.forward": ["Alt+ArrowRight"],
@@ -32,6 +33,9 @@ export const DEFAULT_DESKTOP_KEYMAP: KeymapBindings = {
   "entry.move": ["F6"],
   "folder.create": ["F7"],
   "entry.delete": ["F8", "Delete"],
+  "clipboard.copy": ["Ctrl+C"],
+  "clipboard.cut": ["Ctrl+X"],
+  "clipboard.paste": ["Ctrl+V"],
   "tab.new": ["Alt+T"],
   "tab.close": ["Alt+W"],
   "tab.previous": ["Alt+Comma"],
@@ -50,6 +54,7 @@ export const DEFAULT_DESKTOP_KEYMAP: KeymapBindings = {
   "path.edit": ["Alt+L"],
   "panel.swap": ["Ctrl+U"],
   "jobs.toggle": ["Alt+J"],
+  "bookmarks.hotlist": ["Ctrl+D"],
 };
 
 export interface Keymap {
@@ -89,6 +94,23 @@ export function buildKeymap(defaults: KeymapBindings, overrides: KeymapBindings 
     conflicts,
     invalid,
   };
+}
+
+/**
+ * The stored overrides that belong to a command the app has: a default binding or a registered
+ * command (plugins included). An id no command has any more (a command removed in a later version,
+ * such as `file.copyTo`) is dropped, so it never takes a chord from a live command and the keyboard
+ * shortcuts page never reports a conflict with a command it does not list. The shortcuts page
+ * saves only what this keeps, so a stale id also leaves the stored settings on the next save.
+ */
+export function knownOverrides(
+  defaults: KeymapBindings,
+  overrides: KeymapBindings,
+  isRegistered: (commandId: string) => boolean,
+): KeymapBindings {
+  return Object.fromEntries(
+    Object.entries(overrides).filter(([commandId]) => commandId in defaults || isRegistered(commandId)),
+  );
 }
 
 /** Whether a chord may run while focus is in a text input: only Escape (brief 11.4). */

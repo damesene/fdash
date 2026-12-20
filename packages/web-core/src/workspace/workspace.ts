@@ -1,180 +1,75 @@
 /**
- * The workspace model (brief 11.2): two panels, each with tabs; each tab shows a folder with its own
- * history, cursor, selection, sort and view options. Pure data and pure transitions: React renders
- * it, commands change it, and it is serialisable for tab sets and for the single layout (M4).
+ * Transitions of the workspace model (brief 11.2): every change of panels, tabs, history, cursor,
+ * selection and view options is a `WorkspaceAction` applied by the pure `workspaceReducer`.
  */
-import type { PathSegmentDto, VfsPathDto } from "@fdash/contracts";
 
-export type PanelIndex = 0 | 1;
-
-/** A folder shown in a tab (also inside a mounted archive); `null` is the roots overview. */
-export type TabLocation = VfsPathDto | null;
-
-/** An entry name as the core sends it: text, or raw bytes for names that are not valid UTF-8. */
-export type EntryNameDto = PathSegmentDto;
-
-export type SortKey = "name" | "ext" | "size" | "mtime";
-export interface SortSpec {
-  readonly key: SortKey;
-  readonly dir: "asc" | "desc";
-}
-export type ViewMode = "details" | "compact";
-
-/** Options a new tab starts with (from the user's settings). */
-export interface TabDefaults {
-  readonly sort: SortSpec;
-  readonly viewMode: ViewMode;
-  readonly showHidden: boolean;
-}
-
-export interface TabState {
-  readonly id: string;
-  readonly location: TabLocation;
-  readonly history: { readonly back: readonly TabLocation[]; readonly forward: readonly TabLocation[] };
-  /** Names of selected entries, in selection order, without duplicates. */
-  readonly selection: readonly EntryNameDto[];
-  /** Name of the entry under the cursor; `null` before the listing is shown or when it is empty. */
-  readonly cursor: EntryNameDto | null;
-  readonly sort: SortSpec;
-  readonly viewMode: ViewMode;
-  readonly showHidden: boolean;
-  /** A locked tab keeps its folder: navigation from it opens a new tab (commands decide that). */
-  readonly locked: boolean;
-}
-
-export interface PanelState {
-  readonly id: string;
-  readonly tabs: readonly TabState[];
-  readonly activeTabId: string;
-}
-
-export interface WorkspaceState {
-  readonly panels: readonly [PanelState, PanelState];
-  readonly activePanel: PanelIndex;
-}
-
-/** How a selection changes: replace it, add or remove names, or toggle each name. */
-export type SelectMode = "replace" | "add" | "remove" | "toggle";
-
-export type WorkspaceAction =
-  | { readonly type: "focusPanel"; readonly panel: PanelIndex }
-  | {
-      readonly type: "openTab";
-      readonly panel: PanelIndex;
-      readonly id: string;
-      readonly location: TabLocation;
-      readonly defaults: TabDefaults;
-      readonly cursor?: EntryNameDto | null;
-    }
-  | { readonly type: "closeTab"; readonly tabId: string }
-  | { readonly type: "activateTab"; readonly tabId: string }
-  /** Shows `location` in the active tab; `cursor` places the cursor (for example on the folder left). */
-  | { readonly type: "navigate"; readonly location: TabLocation; readonly cursor?: EntryNameDto | null }
-  | { readonly type: "back" }
-  | { readonly type: "forward" }
-  | { readonly type: "setCursor"; readonly name: EntryNameDto | null }
-  | { readonly type: "select"; readonly names: readonly EntryNameDto[]; readonly mode: SelectMode }
-  /** Drops selected names that no longer exist (after a listing changed). */
-  | { readonly type: "retainSelection"; readonly existing: readonly EntryNameDto[] }
-  | { readonly type: "setSort"; readonly sort: SortSpec }
-  | { readonly type: "setViewMode"; readonly viewMode: ViewMode }
-  | { readonly type: "setShowHidden"; readonly showHidden: boolean }
-  /**
-   * The user's view defaults changed from `previous` to `next` (settings loaded at startup, or
-   * saved): each tab view field still equal to its previous default takes the new one; a field the
-   * user changed in that tab (Alt+H, a sort) stays as it is.
-   */
-  | { readonly type: "applyTabDefaults"; readonly previous: TabDefaults; readonly next: TabDefaults }
-  | { readonly type: "setLocked"; readonly tabId: string; readonly locked: boolean }
-  | { readonly type: "swapPanels" };
+import { isParentName } from "../listing/parent-row-name.ts";
+import { trailAfter } from "./trail.ts";
+import {
+  canOpenTab,
+  createTab,
+  type EntryNameDto,
+  type PanelIndex,
+  type PanelState,
+  panelOf,
+  type SelectMode,
+  type SortSpec,
+  sameLocation,
+  sameName,
+  type TabLocation,
+  type TabState,
+  type WorkspaceAction,
+  type WorkspaceState,
+} from "./workspace-state.ts";
 
 /** History entries kept per direction; older ones are dropped. */
 export const HISTORY_LIMIT = 100;
 
-/** Exact comparison of two names (no normalisation; bytes and text never equal). */
-export function sameName(a: EntryNameDto, b: EntryNameDto): boolean {
-  return typeof a === "string" || typeof b === "string" ? a === b : a.bytes === b.bytes;
-}
-
-/** Exact comparison of two locations (same root, mount chain and names). */
-export function sameLocation(a: TabLocation, b: TabLocation): boolean {
-  if (a === null || b === null) return a === b;
-  if (a.rootId !== b.rootId || a.segments.length !== b.segments.length) return false;
-  if (!a.segments.every((segment, index) => sameNameAt(segment, b.segments[index]))) return false;
-  if (a.mount === undefined || b.mount === undefined) return a.mount === b.mount;
-  return a.mount.providerId === b.mount.providerId && sameLocation(a.mount.source, b.mount.source);
-}
-
-function sameNameAt(a: EntryNameDto, b: EntryNameDto | undefined): boolean {
-  return b !== undefined && sameName(a, b);
-}
-
-export function createTab(id: string, location: TabLocation, defaults: TabDefaults): TabState {
-  return {
-    id,
-    location,
-    history: { back: [], forward: [] },
-    selection: [],
-    cursor: null,
-    sort: defaults.sort,
-    viewMode: defaults.viewMode,
-    showHidden: defaults.showHidden,
-    locked: false,
-  };
-}
-
-export const DEFAULT_TAB_DEFAULTS: TabDefaults = {
-  sort: { key: "name", dir: "asc" },
-  viewMode: "details",
-  showHidden: false,
-};
-
-export function createWorkspace(
-  ids: { readonly panels: readonly [string, string]; readonly tabs: readonly [string, string] },
-  defaults: TabDefaults = DEFAULT_TAB_DEFAULTS,
-): WorkspaceState {
-  return {
-    panels: [
-      { id: ids.panels[0], tabs: [createTab(ids.tabs[0], null, defaults)], activeTabId: ids.tabs[0] },
-      { id: ids.panels[1], tabs: [createTab(ids.tabs[1], null, defaults)], activeTabId: ids.tabs[1] },
-    ],
-    activePanel: 0,
-  };
-}
-
-export function activeTab(state: WorkspaceState, panel: PanelIndex = state.activePanel): TabState {
-  const panelState = state.panels[panel];
-  const tab = panelState.tabs.find((candidate) => candidate.id === panelState.activeTabId);
-  if (tab === undefined) {
-    throw new Error("Workspace invariant broken: the active tab is not in its panel");
-  }
-  return tab;
-}
-
-/** The panel holding `tabId`, or `undefined`. */
-export function panelOf(state: WorkspaceState, tabId: string): PanelIndex | undefined {
-  if (state.panels[0].tabs.some((tab) => tab.id === tabId)) return 0;
-  if (state.panels[1].tabs.some((tab) => tab.id === tabId)) return 1;
-  return undefined;
-}
-
 /**
- * Applies an action. Invariants kept for every reachable state: each panel has at least one tab,
- * `activeTabId` names a tab of its panel, tab ids are unique across the workspace, a selection has
+ * Applies an action. Invariants kept for every reachable state: each panel has at least one tab
+ * and at most `MAX_TABS_PER_PANEL` ({@link canOpenTab}), `activeTabId` names a tab of its panel, tab ids are unique across the workspace, a selection has
  * no duplicates and each history direction holds at most {@link HISTORY_LIMIT} entries. An action
  * that would break one (closing the last or a locked tab, a duplicate id, an unknown tab) leaves the
  * state unchanged, and a no-op returns the same object.
  */
 export function workspaceReducer(state: WorkspaceState, action: WorkspaceAction): WorkspaceState {
+  return withTrails(state, reduce(state, action));
+}
+
+/**
+ * Every tab whose folder changed (navigation, Back, Forward, a restore) updates its breadcrumb
+ * trail here, in one place, whatever action moved it.
+ */
+function withTrails(before: WorkspaceState, after: WorkspaceState): WorkspaceState {
+  if (after === before) return after;
+  const previous = new Map(before.panels.flatMap((panel) => panel.tabs).map((tab) => [tab.id, tab]));
+  const follow = (panel: PanelState): PanelState => {
+    let changed = false;
+    const tabs = panel.tabs.map((tab) => {
+      const old = previous.get(tab.id);
+      if (old === undefined || old === tab || sameLocation(old.location, tab.location)) return tab;
+      changed = true;
+      return { ...tab, trail: trailAfter(old.trail, tab.location) };
+    });
+    return changed ? { ...panel, tabs } : panel;
+  };
+  const panels: [PanelState, PanelState] = [follow(after.panels[0]), follow(after.panels[1])];
+  return panels[0] === after.panels[0] && panels[1] === after.panels[1] ? after : { ...after, panels };
+}
+
+function reduce(state: WorkspaceState, action: WorkspaceAction): WorkspaceState {
   switch (action.type) {
     case "focusPanel":
       return state.activePanel === action.panel ? state : { ...state, activePanel: action.panel };
     case "openTab": {
-      if (panelOf(state, action.id) !== undefined) return state;
+      if (panelOf(state, action.id) !== undefined || !canOpenTab(state, action.panel)) return state;
       const tab = {
         ...createTab(action.id, action.location, action.defaults),
         cursor: action.cursor ?? null,
       };
+      if (action.background === true) {
+        return updatePanel(state, action.panel, (panel) => ({ ...panel, tabs: [...panel.tabs, tab] }));
+      }
       return updatePanel({ ...state, activePanel: action.panel }, action.panel, (panel) => ({
         ...panel,
         tabs: [...panel.tabs, tab],
@@ -193,6 +88,43 @@ export function workspaceReducer(state: WorkspaceState, action: WorkspaceAction)
         const next = tabs[Math.min(index, tabs.length - 1)];
         return next === undefined ? panel : { ...panel, tabs, activeTabId: next.id };
       });
+    }
+    case "closeOtherTabs": {
+      const panelIndex = panelOf(state, action.tabId);
+      if (panelIndex === undefined) return state;
+      const focused = state.activePanel === panelIndex ? state : { ...state, activePanel: panelIndex };
+      return updatePanel(focused, panelIndex, (panel) => {
+        const tabs = panel.tabs.filter((tab) => tab.id === action.tabId || tab.locked);
+        if (tabs.length === panel.tabs.length && panel.activeTabId === action.tabId) return panel;
+        return { ...panel, tabs, activeTabId: action.tabId };
+      });
+    }
+    case "duplicateTab": {
+      const panelIndex = panelOf(state, action.tabId);
+      if (panelIndex === undefined || panelOf(state, action.id) !== undefined) return state;
+      if (!canOpenTab(state, panelIndex)) return state;
+      return updatePanel({ ...state, activePanel: panelIndex }, panelIndex, (panel) => {
+        const index = panel.tabs.findIndex((tab) => tab.id === action.tabId);
+        const original = panel.tabs[index];
+        if (original === undefined) return panel;
+        const copy: TabState = { ...original, id: action.id, locked: false };
+        const tabs = [...panel.tabs.slice(0, index + 1), copy, ...panel.tabs.slice(index + 1)];
+        return { ...panel, tabs, activeTabId: copy.id };
+      });
+    }
+    case "replaceTabs": {
+      const ids = [...action.panels[0], ...action.panels[1]].map((tab) => tab.id);
+      if (new Set([...ids, ...action.emptyIds]).size !== ids.length + 2) return state;
+      const fill = (index: PanelIndex): PanelState => {
+        const wanted = action.panels[index];
+        const tabs =
+          wanted.length > 0
+            ? wanted.map((tab) => createTab(tab.id, tab.location, action.defaults))
+            : [createTab(action.emptyIds[index], null, action.defaults)];
+        const first = tabs[0] ?? createTab(action.emptyIds[index], null, action.defaults);
+        return { ...state.panels[index], tabs, activeTabId: first.id };
+      };
+      return { panels: [fill(0), fill(1)], activePanel: 0 };
     }
     case "activateTab": {
       const panelIndex = panelOf(state, action.tabId);
@@ -250,11 +182,17 @@ export function workspaceReducer(state: WorkspaceState, action: WorkspaceAction)
           ? tab
           : { ...tab, cursor: action.name },
       );
-    case "select":
-      return updateActiveTab(state, (tab) => {
+    case "select": {
+      const select = (tab: TabState): TabState => {
         const selection = applySelection(tab.selection, action.names, action.mode);
         return sameNames(selection, tab.selection) ? tab : { ...tab, selection };
-      });
+      };
+      const { tabId } = action;
+      if (tabId === undefined) return updateActiveTab(state, select);
+      const panelIndex = panelOf(state, tabId);
+      if (panelIndex === undefined) return state;
+      return updatePanel(state, panelIndex, (panel) => updateTab(panel, tabId, select));
+    }
     case "retainSelection":
       return updateActiveTab(state, (tab) => {
         const selection = tab.selection.filter((name) =>
@@ -317,11 +255,16 @@ export function workspaceReducer(state: WorkspaceState, action: WorkspaceAction)
   }
 }
 
+/**
+ * A selection after a `select` action. The parent row (`..`) is never marked, whichever way it was
+ * reached (a key, a click, a paint, Select all): this is the one place that keeps it out.
+ */
 function applySelection(
   current: readonly EntryNameDto[],
-  names: readonly EntryNameDto[],
+  requested: readonly EntryNameDto[],
   mode: SelectMode,
 ): readonly EntryNameDto[] {
+  const names = requested.filter((name) => !isParentName(name));
   const has = (list: readonly EntryNameDto[], name: EntryNameDto) =>
     list.some((other) => sameName(other, name));
   if (mode === "remove") return current.filter((name) => !has(names, name));
@@ -335,7 +278,13 @@ function applySelection(
 }
 
 function sameNames(a: readonly EntryNameDto[], b: readonly EntryNameDto[]): boolean {
-  return a.length === b.length && a.every((name, index) => sameNameAt(name, b[index]));
+  return (
+    a.length === b.length &&
+    a.every((name, index) => {
+      const other = b[index];
+      return other !== undefined && sameName(name, other);
+    })
+  );
 }
 
 function pushLimited(list: readonly TabLocation[], location: TabLocation): readonly TabLocation[] {

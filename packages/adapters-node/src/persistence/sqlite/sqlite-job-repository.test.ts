@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { testPath as p } from "@fdash/application/testing";
 import {
   createPlan,
   createPlanJob,
@@ -12,7 +13,6 @@ import {
   stepRef,
   type UserId,
   unwrap,
-  VfsPath,
 } from "@fdash/domain";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createTempDir, type TempDir } from "../../test-support/temp-dir.ts";
@@ -20,7 +20,6 @@ import { MIGRATIONS } from "./migrations.ts";
 import { SqliteDatabase } from "./sqlite-database.ts";
 import { MAX_LOG_LINES_PER_JOB, SqliteJobRepository } from "./sqlite-job-repository.ts";
 
-const p = (text: string) => unwrap(VfsPath.parseText(text));
 const alice = "alice" as UserId;
 const bob = "bob" as UserId;
 // A name that is not UTF-8 must survive storage unchanged (G15).
@@ -32,10 +31,10 @@ function planJob(id: string, ownerId = alice, now = 1): Job {
     title: "Mixed",
     origin: { kind: "core" },
     operations: [
-      { type: "copy", from: p("media:/a.txt"), to: p("backup:/a.txt") },
-      { type: "rename", path: p("media:/b"), newName: byteName },
-      { type: "writeFile", path: p("media:/x.nfo"), content: new Uint8Array([1, 2, 3]) },
-      { type: "delete", path: p("media:/old").child(byteName) },
+      { type: "copy", from: p("/media/a.txt"), to: p("/backup/a.txt") },
+      { type: "rename", path: p("/media/b"), newName: byteName },
+      { type: "writeFile", path: p("/media/x.nfo"), content: new Uint8Array([1, 2, 3]) },
+      { type: "delete", path: p("/media/old").child(byteName) },
     ],
     conflictPolicy: "rename",
   });
@@ -70,7 +69,7 @@ describe("SqliteJobRepository", () => {
         bytesDone: 5,
         bytesTotal: 9,
         itemsDone: 1,
-        currentItem: p("media:/a.txt"),
+        currentItem: p("/media/a.txt"),
       },
       error: domainError("NO_SPACE", "The target is full", { needed: 10 }),
       result: { itemsSkipped: 2, warnings: ["a link was skipped"] },
@@ -85,6 +84,21 @@ describe("SqliteJobRepository", () => {
     expect(rename?.type === "rename" && rename.newName).toBe(byteName);
     const raw = db.connection.prepare("SELECT plan_json FROM jobs WHERE id = ?").get(job.id);
     expect(String(raw?.plan_json)).not.toMatch(/[\uDC80-\uDCFF]/);
+  });
+
+  it("never stores that a job waits for the startup cleanup (live state of one run)", async () => {
+    const job: Job = {
+      ...planJob("j1"),
+      status: "running",
+      startedAt: 2,
+      progress: { phase: "scanning", waiting: true, bytesDone: 0, itemsDone: 0 },
+    };
+    unwrap(await repository.save(job));
+    expect(unwrap(await repository.get(job.id)).progress).toEqual({
+      phase: "scanning",
+      bytesDone: 0,
+      itemsDone: 0,
+    });
   });
 
   it("updates a job in place and filters lists by owner and status, newest first", async () => {
@@ -112,8 +126,8 @@ describe("SqliteJobRepository", () => {
       ref: stepRef(0, [unwrap(parseEntryName(name))]),
       status,
       bytes: 10,
-      source: p(`media:/${name}`),
-      target: p("backup:/").child(byteName),
+      source: p(`/media/${name}`),
+      target: p("/backup").child(byteName),
     });
     unwrap(await repository.saveSteps(job.id, [step(1, "a", "failed"), step(2, "b", "done")]));
     unwrap(await repository.saveSteps(job.id, [step(3, "a", "done"), step(4, "c", "skipped")]));
@@ -121,7 +135,7 @@ describe("SqliteJobRepository", () => {
     const steps = unwrap(await repository.steps(job.id));
     expect(steps).toHaveLength(3);
     expect(steps.find((item) => item.ref === "0:a")).toMatchObject({ seq: 3, status: "done" });
-    expect(steps[0]?.target?.equals(p("backup:/").child(byteName))).toBe(true);
+    expect(steps[0]?.target?.equals(p("/backup").child(byteName))).toBe(true);
   });
 
   it("keeps the newest log lines per job and removes steps and logs with the job", async () => {
@@ -147,7 +161,7 @@ describe("SqliteJobRepository", () => {
     expect((await repository.delete(job.id)).ok).toBe(false);
   });
 
-  it("prunes old finished jobs and expired drafts only", async () => {
+  it("prunes old finished jobs only, never drafts (they expire through the scheduler)", async () => {
     unwrap(await repository.save({ ...planJob("old"), status: "succeeded", finishedAt: 10 }));
     unwrap(
       await repository.save({
@@ -166,15 +180,15 @@ describe("SqliteJobRepository", () => {
       await repository.save({
         ...noPlan,
         status: "draft",
-        draft: { mode: "copy", sources: [p("media:/a.txt")] },
+        draft: { mode: "copy", sources: [p("/media/a.txt")] },
       }),
     );
-    expect(unwrap(await repository.prune({ finishedBefore: 50, draftsCreatedBefore: 50 }))).toBe(2);
+    expect(unwrap(await repository.prune({ finishedBefore: 50 }))).toBe(1);
     expect(
       unwrap(await repository.list({ owner: "all" }))
         .map((job) => job.id)
         .sort(),
-    ).toEqual(["cancelling", "interrupted", "new", "queued", "running", "waitingInput"]);
+    ).toEqual(["cancelling", "draft", "interrupted", "new", "queued", "running", "waitingInput"]);
   });
 
   it("marks a job whose stored plan cannot be read, or whose steps use another format, as not resumable", async () => {
@@ -216,6 +230,36 @@ describe("SqliteJobRepository", () => {
     // An explicit reason (not derived from the row) is stored.
     unwrap(await repository.save({ ...repaired, notResumable: { reason: "its plugin is gone" } }));
     expect(unwrap(await repository.get("corrupt" as JobId)).notResumable?.reason).toBe("its plugin is gone");
+  });
+
+  it("reads steps written in the old text form after migrating a version 1 database (2026-12-20)", async () => {
+    const oldFile = join(temp.path, "v1.db");
+    const old = SqliteDatabase.open(oldFile);
+    old.connection.exec(
+      "CREATE TABLE schema_meta (version INTEGER NOT NULL); INSERT INTO schema_meta VALUES (1)",
+    );
+    old.connection.exec(MIGRATIONS[0] ?? "");
+    old.connection
+      .prepare(
+        `INSERT INTO jobs (id, kind, status, owner_id, label, progress_json, attempt, created_at, step_ref_format)
+         VALUES ('j1', 'plan', 'interrupted', 'alice', 'Copy', '{}', 1, 1, 1)`,
+      )
+      .run();
+    const insert = old.connection.prepare(
+      "INSERT INTO job_steps (job_id, seq, ref, operation_index, source, target, status, bytes) VALUES ('j1', ?, ?, 0, ?, ?, 'done', 0)",
+    );
+    insert.run(1, "0:a", "media:/a%3Ab", "backup:/");
+    insert.run(2, "0:b", "media:/a.zip//acme-zip.zip:/x/b", null);
+    insert.run(3, "0:c", "/media/c", "work-2:/d/e");
+    const migrated = new SqliteJobRepository(old);
+    const steps = unwrap(await migrated.steps("j1" as JobId));
+    expect(steps.map((step) => [step.source?.toString(), step.target?.toString()])).toEqual([
+      ["/media/a%3Ab", "/backup"],
+      ["/media/a.zip//acme-zip.zip:/x/b", undefined],
+      ["/media/c", "/work-2/d/e"],
+    ]);
+    expect(steps[0]?.source?.segments).toEqual(["a:b"]);
+    old.close();
   });
 
   it("migrates once and refuses a database newer than this build", () => {

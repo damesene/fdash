@@ -12,10 +12,11 @@ import {
   setClientMounts,
 } from "./mount-table.ts";
 
+/** The root directory of the mount with this root key. */
 const root = (key: string): VfsPath => unwrap(VfsPath.parseText(`${key}:/`));
-const outer = root("media:/a.zip//acme-zip.zip");
-const inner = root("media:/a.zip//acme-zip.zip:/b.tar//acme-tar.tar");
-const other = root("media:/c.zip//acme-zip.zip");
+const outer = root("/media/a.zip//acme-zip.zip");
+const inner = root("/media/a.zip//acme-zip.zip:/b.tar//acme-tar.tar");
+const other = root("/media/c.zip//acme-zip.zip");
 const keys = (paths: readonly VfsPath[]) => paths.map((path) => path.rootKey);
 const job = { kind: "job", id: "j1" as JobId } as const;
 
@@ -51,11 +52,11 @@ describe("mount table", () => {
   });
 
   it("ignores configured roots", () => {
-    expect(acquireMount(EMPTY_MOUNT_TABLE, unwrap(VfsPath.parseText("media:/x")), job).entries.size).toBe(0);
+    expect(acquireMount(EMPTY_MOUNT_TABLE, unwrap(VfsPath.parseText("/media/x")), job).entries.size).toBe(0);
   });
 
   it("keeps its invariants under any sequence of changes (property)", async () => {
-    const ids = [outer, inner, other, root("media:/c.zip//acme-zip.zip:/d.zip//acme-zip.zip")];
+    const ids = [outer, inner, other, root("/media/c.zip//acme-zip.zip:/d.zip//acme-zip.zip")];
     const action = fc.oneof(
       fc.record({
         op: fc.constant("client" as const),

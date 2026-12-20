@@ -1,0 +1,72 @@
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
+import { test } from "./fixtures/test.ts";
+import { WORK_ROOT } from "./fixtures/work-root.ts";
+import { FdashApp } from "./pages/fdash-app.ts";
+
+/**
+ * The address and the browser's Back and Forward (brief 11.12), in both layouts: the address names
+ * the active tab's folder, and Back and Forward walk the folder changes.
+ */
+
+test("Back twice and Forward once walk the folders opened, and the address follows", async ({ page }) => {
+  const app = new FdashApp(page);
+  await app.history.open("/");
+  await app.history.expectAddress("/");
+  await app.showFolder("/work", "work");
+  await app.history.expectAddress("/?path=/work");
+  await app.any.openRow("src");
+  await app.any.expectFolder("src");
+  await app.showFolder("/media/Movies", "Movies");
+  await app.history.expectAddress("/?path=/media/Movies");
+  await app.history.back();
+  await app.any.expectFolder("src");
+  await app.history.expectAddress("/?path=/work/src");
+  await app.history.back();
+  await app.any.expectFolder("work");
+  await app.history.forward();
+  await app.any.expectFolder("src");
+  await app.history.expectAddress("/?path=/work/src");
+});
+
+test("opens the folder of an address loaded directly, keeps it on reload and still goes back", async ({
+  page,
+}) => {
+  const app = new FdashApp(page);
+  await app.history.open("/?path=/work/src");
+  await app.any.expectFolder("src");
+  await app.history.expectAddress("/?path=/work/src");
+  await app.showFolder("/work/dst", "dst");
+  await app.history.reload();
+  await app.any.expectFolder("dst");
+  await app.history.expectAddress("/?path=/work/dst");
+  await app.history.back();
+  await app.any.expectFolder("src");
+});
+
+test("a name with spaces, %, #, ? and accents round-trips through the address", async ({ page }) => {
+  mkdirSync(join(WORK_ROOT, "50% off #1? žluť"));
+  const address = "/?path=/work/50%2525%20off%20%231%3F%20%C5%BElu%C5%A5";
+  const app = new FdashApp(page);
+  await app.history.open("/");
+  await app.showFolder("/work/50%25 off #1? žluť", "50% off #1? žluť");
+  await app.history.expectAddress(address);
+  await app.history.reload();
+  await app.any.expectFolder("50% off #1? žluť");
+  // The bare page keeps the restored workspace; `?path=/` names the roots overview.
+  await app.history.open("/");
+  await app.any.expectFolder("50% off #1? žluť");
+  await app.history.open("/?path=/");
+  await app.any.expectFolder("Roots");
+  await app.history.expectAddress("/");
+  await app.history.open(address);
+  await app.any.expectFolder("50% off #1? žluť");
+  await app.history.expectAddress(address);
+});
+
+test("an address whose folder is gone shows the roots overview at /", async ({ page }) => {
+  const app = new FdashApp(page);
+  await app.history.open("/?path=/work/gone");
+  await app.any.expectFolder("Roots");
+  await app.history.expectAddress("/");
+});

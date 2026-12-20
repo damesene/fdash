@@ -16,7 +16,7 @@ const job = (id: string, status: JobDto["status"]): JobDto => ({
 function setup() {
   const queryClient = new QueryClient();
   queryClient.setQueryData(jobsQueryKey, [job("a", "running")]);
-  queryClient.setQueryData(["listing", "media:/"], { entries: [] });
+  queryClient.setQueryData(["listing", "/media"], { entries: [] });
   queryClient.setQueryData(["settings"], { revision: 3, settings: {} });
   const stale = (key: readonly unknown[]) => queryClient.getQueryState(key)?.isInvalidated === true;
   return { queryClient, stale };
@@ -30,12 +30,12 @@ describe("live job state", () => {
       message: { seq: 1, type: "job.updated", version: 1, payload: { job: job("b", "queued") } },
     });
     expect(queryClient.getQueryData<JobDto[]>(jobsQueryKey)?.map((j) => j.id)).toEqual(["a", "b"]);
-    expect(stale(["listing", "media:/"])).toBe(false);
+    expect(stale(["listing", "/media"])).toBe(false);
     applySignal(queryClient, {
       type: "event",
       message: { seq: 2, type: "job.updated", version: 1, payload: { job: job("a", "succeeded") } },
     });
-    expect(stale(["listing", "media:/"])).toBe(true);
+    expect(stale(["listing", "/media"])).toBe(true);
   });
 
   it("reloads settings only when a newer revision is announced, and everything on resync", () => {
@@ -99,5 +99,26 @@ describe("live job state", () => {
       expect(queryClient.getQueryData<JobDto[]>(jobsQueryKey)?.map((j) => j.status)).toEqual(["succeeded"]),
     );
     stop();
+  });
+
+  it("reloads bookmarks only when newer and tab sets on every change (M4)", () => {
+    const { queryClient, stale } = setup();
+    queryClient.setQueryData(["bookmarks"], { revision: 4, bookmarks: [] });
+    queryClient.setQueryData(["tabSets"], []);
+    applySignal(queryClient, {
+      type: "event",
+      message: { seq: 1, type: "bookmarks.changed", version: 1, payload: { revision: 4 } },
+    });
+    expect(stale(["bookmarks"])).toBe(false);
+    applySignal(queryClient, {
+      type: "event",
+      message: { seq: 2, type: "bookmarks.changed", version: 1, payload: { revision: 5 } },
+    });
+    expect(stale(["bookmarks"])).toBe(true);
+    applySignal(queryClient, {
+      type: "event",
+      message: { seq: 3, type: "tabSets.changed", version: 1, payload: { id: "s1", revision: 2 } },
+    });
+    expect(stale(["tabSets"])).toBe(true);
   });
 });

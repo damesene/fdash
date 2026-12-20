@@ -1,5 +1,5 @@
-import { existsSync } from "node:fs";
-import { join } from "node:path";
+import { access } from "node:fs/promises";
+import { join, relative, sep } from "node:path";
 import fastifyStatic from "@fastify/static";
 import { SystemClock } from "@fdash/adapters-node";
 import { type Clock, IdempotencyCache } from "@fdash/application";
@@ -22,6 +22,8 @@ import { registerFileRoutes } from "./routes/file-routes.ts";
 import { registerJobRoutes } from "./routes/job-routes.ts";
 import { registerSettingsRoutes } from "./routes/settings-routes.ts";
 import { registerUploadRoute } from "./routes/upload-route.ts";
+import { registerUserDataRoutes } from "./routes/user-data-routes.ts";
+import { staticCacheControl } from "./static-cache.ts";
 
 export interface HttpServerOptions {
   /** Used for the Origin check; `null` falls back to the request's Host header. */
@@ -107,26 +109,38 @@ export async function createHttpServer(core: Core, options: HttpServerOptions): 
   registerCoreRoutes(app, context, options.version);
   registerFileRoutes(app, context);
   registerSettingsRoutes(app, context);
+  registerUserDataRoutes(app, context);
   registerJobRoutes(app, context);
   registerUploadRoute(app, context);
   if (options.eventSocket !== undefined) {
     await registerEventSocket(app, context, { ...options.eventSocket, build: options.version });
   }
 
+  // Checked once at startup: the web build does not change while the server runs, and a check per
+  // request would block the event loop on every SPA navigation.
   const staticDir = options.staticDir;
-  if (staticDir !== undefined && existsSync(join(staticDir, "index.html"))) {
-    await app.register(fastifyStatic, { root: staticDir, wildcard: false });
+  const servesWeb =
+    staticDir !== undefined &&
+    (await access(join(staticDir, "index.html")).then(
+      () => true,
+      () => false,
+    ));
+  if (servesWeb) {
+    await app.register(fastifyStatic, {
+      root: staticDir,
+      wildcard: false,
+      setHeaders: (reply, path) => {
+        reply.header("cache-control", staticCacheControl(relative(staticDir, path).split(sep).join("/")));
+      },
+    });
   }
   app.setNotFoundHandler((request, reply) => {
     const isApi = request.url === API_PREFIX || request.url.startsWith(`${API_PREFIX}/`);
-    if (
-      !isApi &&
-      request.method === "GET" &&
-      isNavigation(request.headers, request.url) &&
-      staticDir !== undefined &&
-      existsSync(join(staticDir, "index.html"))
-    ) {
-      return reply.type("text/html").sendFile("index.html");
+    if (!isApi && request.method === "GET" && isNavigation(request.headers, request.url) && servesWeb) {
+      return reply
+        .type("text/html")
+        .header("cache-control", staticCacheControl("index.html"))
+        .sendFile("index.html");
     }
     return sendError(reply, domainError("NOT_FOUND", `No route ${request.method} ${request.url}`), context);
   });

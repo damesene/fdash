@@ -18,7 +18,10 @@ export {
   removePartialFiles,
 } from "./process/orphan-cleanup.ts";
 export { connectToParent } from "./process/parent-transport.ts";
+export { SYSTEM_POOL_TIMERS } from "./process/system-pool-timers.ts";
 export type { ForkWorkerPoolOptions, PoolTimers } from "./process/worker-pool-options.ts";
+export { JsonBookmarkRepository } from "./storage/json-bookmark-repository.ts";
+export { JsonTabSetRepository } from "./storage/json-tab-set-repository.ts";
 export { JsonUserSettingsRepository } from "./storage/json-user-settings-repository.ts";
 export {
   defineVersionedFormat,
@@ -39,6 +42,7 @@ export {
   progressToDto,
   questionFromDto,
   questionToDto,
+  resultToDto,
   stepFromDto,
   stepToDto,
 } from "./wire/job-event-dto.ts";

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { type FetchFunction, HttpCoreClient } from "./http-core-client.ts";
+import { HttpCoreClient } from "./http-core-client.ts";
+import type { FetchFunction } from "./route-caller.ts";
 
 const job = {
   id: "j1",
@@ -83,11 +84,11 @@ describe("HttpCoreClient jobs and plans", () => {
     const client = new HttpCoreClient({ fetch: fake.fetch, newKey });
     expect(await client.discardJob("j1")).toEqual({ ok: true, value: null });
     const file = new File(["abc"], "a b.txt");
-    expect(await client.upload("media:/up", file, "rename")).toMatchObject({ ok: true, value: { size: 3 } });
+    expect(await client.upload("/media/up", file, "rename")).toMatchObject({ ok: true, value: { size: 3 } });
     expect(fake.calls[1]?.init.method).toBe("PUT");
-    expect(fake.calls[1]?.url).toBe("/api/v1/fs/upload?dir=media%3A%2Fup&name=a%20b.txt&conflict=rename");
+    expect(fake.calls[1]?.url).toBe("/api/v1/fs/upload?dir=%2Fmedia%2Fup&name=a%20b.txt&conflict=rename");
     expect(fake.calls[1]?.init.body).toBe(file);
-    expect(await client.upload("media:/up", { name: "x", size: 1 }, "fail")).toMatchObject({
+    expect(await client.upload("/media/up", { name: "x", size: 1 }, "fail")).toMatchObject({
       ok: false,
       error: { kind: "protocol" },
     });

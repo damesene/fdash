@@ -49,7 +49,20 @@ export const MIGRATIONS: readonly string[] = [
      message TEXT NOT NULL
    );
    CREATE INDEX job_logs_job ON job_logs (job_id, ts);`,
+  // 1 -> 2: step paths in the Unix-like text form (ADR-0004, 2026-12-20): `media:/a` becomes
+  // `/media/a`, `media:/` becomes `/media`. Only the root prefix changes; a root id has no `:`, so
+  // the first `:` ends it, and a mount part (`//provider:/x`) stays as it is.
+  `UPDATE job_steps SET source = ${unixPathSql("source")}, target = ${unixPathSql("target")};`,
 ];
+
+/** SQL rewriting a step path column from `rootId:/rest` to `/rootId/rest`; other values stay. */
+function unixPathSql(column: string): string {
+  const colon = `instr(${column}, ':')`;
+  const rest = `substr(${column}, ${colon} + 1)`;
+  return `CASE WHEN ${column} GLOB '[a-z0-9]*:/*'
+    THEN '/' || substr(${column}, 1, ${colon} - 1) || CASE WHEN ${rest} = '/' THEN '' ELSE ${rest} END
+    ELSE ${column} END`;
+}
 
 /** Brings the schema to the latest version; a database newer than this build is refused. */
 export function migrate(db: SqliteDatabase): void {

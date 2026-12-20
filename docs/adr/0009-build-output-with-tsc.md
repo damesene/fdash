@@ -1,6 +1,6 @@
 # ADR-0009: Compile Node packages with tsc instead of tsup
 
-- **Status:** Proposed
+- **Status:** Accepted (owner delegation, 2026-12-20)
 - **Date:** 2026-12-19
 
 ## Context

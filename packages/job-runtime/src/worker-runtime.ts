@@ -1,16 +1,15 @@
 import {
   errorToDto,
-  fromPathDto,
-  type PartialFilePlace,
   planFromDto,
   progressToDto,
   questionToDto,
-  removePartialFiles,
+  resultToDto,
   stepToDto,
   toPathDto,
 } from "@fdash/adapters-node";
 import type { JobAnswer, MessageTransport, RootRegistry } from "@fdash/application";
 import {
+  announcedWorkerProtocolVersion,
   incompatibleWorkerProtocolDetails,
   type SupervisorToWorker,
   SupervisorToWorkerSchema,
@@ -21,6 +20,7 @@ import {
   type WorkerToSupervisor,
 } from "@fdash/contracts";
 import { domainError, type JobId, type JobResult, type StepRef } from "@fdash/domain";
+import { runCleanupJob } from "./cleanup-job.ts";
 import { executePlan } from "./executor/plan-executor.ts";
 import type { ExecutionOutcome, ExecutionReporter } from "./executor/types.ts";
 
@@ -81,7 +81,7 @@ export class WorkerRuntime {
   }
 
   #handle(raw: unknown): void {
-    const version = startProtocolVersion(raw);
+    const version = announcedWorkerProtocolVersion(raw, "start");
     if (version !== undefined && version !== WORKER_PROTOCOL_VERSION) {
       // G19: say why, so the job fails as incompatible and not as a crash.
       this.#send({
@@ -175,14 +175,27 @@ export class WorkerRuntime {
     this.#send({
       type: "result",
       status: outcome.status,
-      ...(resultToDto(outcome.result) ?? {}),
+      ...(resultSummary(outcome.result) ?? {}),
       ...(outcome.status === "failed" ? { error: errorToDto(outcome.error) } : {}),
     });
     this.#finish(WORKER_EXIT_CODES.completed);
   }
 
   async #execute(job: WorkerJob, completed: ReadonlySet<StepRef>): Promise<ExecutionOutcome> {
-    if (job.kind === "cleanup") return this.#cleanup(job);
+    if (job.kind === "cleanup") {
+      return runCleanupJob(
+        job,
+        this.#options.roots(job.roots),
+        this.#abort.signal,
+        (interruptedJobId, removed) =>
+          this.#send({
+            type: "log",
+            level: "info",
+            message: "Removed partial files of an interrupted job",
+            fields: { interruptedJobId, removed },
+          }),
+      );
+    }
     if (job.kind === "pluginTask") {
       return {
         status: "failed",
@@ -211,29 +224,6 @@ export class WorkerRuntime {
         error: domainError("IO_ERROR", "The worker failed unexpectedly", { reason: String(error) }),
       };
     }
-  }
-
-  /** Removes partial files of interrupted jobs (P-8); stops between jobs when cancelled. */
-  async #cleanup(job: Extract<WorkerJob, { kind: "cleanup" }>): Promise<ExecutionOutcome> {
-    const roots = this.#options.roots(job.roots);
-    for (const entry of job.jobs) {
-      if (this.#abort.signal.aborted) return { status: "cancelled", result: {} };
-      const places: PartialFilePlace[] = [];
-      for (const place of entry.places) {
-        const dir = fromPathDto(place.dir);
-        if (dir.ok) places.push({ dir: dir.value, deep: place.deep });
-      }
-      const removed = await removePartialFiles(roots, entry.jobId as JobId, places);
-      if (removed > 0) {
-        this.#send({
-          type: "log",
-          level: "info",
-          message: "Removed partial files of an interrupted job",
-          fields: { interruptedJobId: entry.jobId, removed },
-        });
-      }
-    }
-    return { status: "succeeded", result: {} };
   }
 
   #reporter(): ExecutionReporter {
@@ -298,20 +288,8 @@ function completedOf(job: WorkerJob): ReadonlySet<StepRef> {
   return new Set(job.kind === "plan" ? (job.completedSteps as StepRef[]) : []);
 }
 
-/** The `protocolVersion` of a `start` message, read before full validation (G19). */
-function startProtocolVersion(raw: unknown): unknown {
-  if (typeof raw !== "object" || raw === null) return undefined;
-  const message = raw as { readonly type?: unknown; readonly protocolVersion?: unknown };
-  return message.type === "start" ? message.protocolVersion : undefined;
-}
-
 /** The summary for the `result` message; nothing when there is nothing to say. */
-function resultToDto(
-  result: JobResult,
-): { result: { itemsSkipped?: number; warnings?: string[] } } | undefined {
-  const dto = {
-    ...(result.itemsSkipped === undefined ? {} : { itemsSkipped: result.itemsSkipped }),
-    ...(result.warnings === undefined ? {} : { warnings: [...result.warnings] }),
-  };
+function resultSummary(result: JobResult): { result: ReturnType<typeof resultToDto> } | undefined {
+  const dto = resultToDto(result);
   return Object.keys(dto).length === 0 ? undefined : { result: dto };
 }

@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures/test.ts";
 import { patchSettings } from "./fixtures/work-root.ts";
 import { FdashApp } from "./pages/fdash-app.ts";
 
@@ -18,8 +18,20 @@ async function openMedia(app: FdashApp): Promise<void> {
   await app.left.expectCursor("Documents");
 }
 
-test.afterEach(async ({ request }) => {
-  await patchSettings(request, { theme: "system", dateFormat: "locale", showHidden: false });
+test("the theme setting recolours the app whatever the system's scheme is", async ({ page }) => {
+  const app = new FdashApp(page);
+  await page.emulateMedia({ colorScheme: "light" });
+  await openMedia(app);
+  await app.expectColours("light");
+  await app.openSettings();
+  await app.settings.chooseTheme("Dark");
+  await app.settings.save();
+  await app.expectTheme("dark");
+  await page.emulateMedia({ colorScheme: "dark" });
+  await app.openSettings();
+  await app.settings.chooseTheme("Light");
+  await app.settings.save();
+  await app.expectTheme("light");
 });
 
 test("a change made elsewhere arrives live, so saving on top of it simply saves", async ({
@@ -45,7 +57,7 @@ test("a save that missed a change made elsewhere meets a conflict and is applied
   request,
 }) => {
   const app = new FdashApp(page);
-  const live = await app.interceptLiveEvents();
+  const live = await app.traffic.interceptLiveEvents();
   await openMedia(app);
   await app.openSettings();
   await app.settings.chooseTheme("Dark");
@@ -61,7 +73,7 @@ test("a save that missed a change made elsewhere meets a conflict and is applied
 
 test("catches up on what changed while the live connection was down", async ({ page, request }) => {
   const app = new FdashApp(page);
-  const live = await app.interceptLiveEvents();
+  const live = await app.traffic.interceptLiveEvents();
   await openMedia(app);
   await live.drop();
   await live.expectReconnectAttempt();

@@ -1,0 +1,295 @@
+/*
+ * The one style file of fdash (AGENTS.md "Styling"): Tailwind, design tokens and the page base.
+ * Components style themselves with Tailwind utility classes in their JSX; this file holds no class
+ * selectors. Tokens are CSS variables named `--fd-*`, so plugin iframes (brief section 8) can be
+ * given the same theme. Sizes the JavaScript needs too are also in `density.ts`
+ * (`density.test.ts` keeps both equal).
+ */
+@import "tailwindcss" source(none);
+
+/* Class names are read from the components; the path is relative to this file. */
+@source "./";
+@source "../../../apps/web/src";
+
+/* `coarse:` and `fine:` variants follow the input density set on the app root (UiRoot). */
+@custom-variant coarse (&:where([data-input="coarse"], [data-input="coarse"] *));
+@custom-variant fine (&:where([data-input="fine"], [data-input="fine"] *));
+
+/*
+ * Tailwind's colours are the semantic `--fd-*` colour tokens, each utility named like its token
+ * without the prefix (`bg-header-bg`, `text-muted-fg`, `outline-cursor-outline`). Sizes map to the
+ * density tokens (`h-control`, `rounded-md`). The default palette is removed and the primitive
+ * palette (`--fd-palette-*`) is not mapped: components use semantic tokens only
+ * (`tooling/architecture/src/theme-tokens.test.ts`).
+ */
+@theme inline {
+  --color-*: initial;
+  --color-fg: var(--fd-fg);
+  --color-muted-fg: var(--fd-muted-fg);
+  --color-border: var(--fd-border);
+  --color-surface: var(--fd-surface);
+  --color-hover-bg: var(--fd-hover-bg);
+  --color-accent: var(--fd-accent);
+  --color-accent-fg: var(--fd-accent-fg);
+  --color-danger: var(--fd-danger);
+  --color-danger-fg: var(--fd-danger-fg);
+  --color-backdrop: var(--fd-backdrop);
+  --color-notice-bg: var(--fd-notice-bg);
+  --color-folder-icon-fill: var(--fd-folder-icon-fill);
+  --color-header-bg: var(--fd-header-bg);
+  --color-tabs-bg: var(--fd-tabs-bg);
+  --color-tab-active-bg: var(--fd-tab-active-bg);
+  --color-pathbar-bg: var(--fd-pathbar-bg);
+  --color-pathbar-active-bg: var(--fd-pathbar-active-bg);
+  --color-columns-bg: var(--fd-columns-bg);
+  --color-columns-hover-bg: var(--fd-columns-hover-bg);
+  --color-columns-sort-fg: var(--fd-columns-sort-fg);
+  --color-list-bg: var(--fd-list-bg);
+  --color-statusbar-bg: var(--fd-statusbar-bg);
+  --color-selected-fg: var(--fd-selected-fg);
+  --color-selected-bg: var(--fd-selected-bg);
+  --color-cursor-bg: var(--fd-cursor-bg);
+  --color-cursor-outline: var(--fd-cursor-outline);
+  --color-cursor-inactive-bg: var(--fd-cursor-inactive-bg);
+  --color-cursor-inactive-outline: var(--fd-cursor-inactive-outline);
+  --color-drop-outline: var(--fd-drop-outline);
+  --color-drop-bg: var(--fd-drop-bg);
+  --color-drag-copy: var(--fd-drag-copy);
+  --color-drag-move: var(--fd-drag-move);
+  --color-transparent: transparent;
+
+  --font-sans: var(--fd-font-sans);
+  --font-mono: var(--fd-font-mono);
+
+  --spacing: var(--fd-space);
+  --spacing-control: var(--fd-control-height);
+  --spacing-row: var(--fd-row-height);
+  --spacing-hit: var(--fd-hit-area);
+  --spacing-row2: var(--fd-row2-height);
+  --spacing-row-icon: var(--fd-row-icon-size);
+  --spacing-row-icon-hit: var(--fd-row-icon-hit);
+  --spacing-bar: var(--fd-bar-height);
+  --spacing-strip: var(--fd-strip-height);
+  --spacing-pathbar: var(--fd-pathbar-height);
+  --spacing-app-icon: var(--fd-app-icon-size);
+
+  --text-name: var(--fd-name-size);
+  --text-meta: var(--fd-meta-size);
+
+  --radius-sm: var(--fd-radius-sm);
+  --radius-md: var(--fd-radius-md);
+  --radius-lg: var(--fd-radius-lg);
+}
+
+@layer base {
+  /*
+   * The colour tokens are declared again on the element that chooses a theme (UiRoot's
+   * `data-theme`): the build turns `light-dark()` into variables that follow the `color-scheme` of
+   * the element declaring the token, so tokens resolved only on `:root` would keep the system's
+   * scheme whatever the setting says.
+   */
+  :root,
+  [data-theme] {
+    /*
+     * Colours, tier 1: the primitive palette. Only this file uses it; the scale numbers name
+     * lightness steps, never a role. Values are plain hex so the contrast test can compute them.
+     */
+    --fd-palette-white: #ffffff;
+    --fd-palette-black: #000000;
+    --fd-palette-gray-50: #f4f6f8;
+    --fd-palette-gray-100: #ebeef2;
+    --fd-palette-gray-150: #e1e5ea;
+    --fd-palette-gray-200: #d9dee5;
+    --fd-palette-gray-300: #c3cad3;
+    --fd-palette-gray-400: #9ba4b0;
+    --fd-palette-gray-600: #535b67;
+    --fd-palette-gray-700: #3a414c;
+    --fd-palette-gray-750: #2c323b;
+    --fd-palette-gray-800: #262b33;
+    --fd-palette-gray-850: #20252c;
+    --fd-palette-gray-900: #1c2128;
+    --fd-palette-gray-925: #181b20;
+    --fd-palette-gray-950: #121418;
+    --fd-palette-blue-50: #e8f0fc;
+    --fd-palette-blue-100: #dbe7fb;
+    --fd-palette-blue-200: #c9dcf8;
+    --fd-palette-blue-400: #6aa8ff;
+    --fd-palette-blue-700: #1a52c4;
+    --fd-palette-blue-800: #24395a;
+    --fd-palette-blue-900: #1d2c44;
+    --fd-palette-blue-950: #1a2638;
+    --fd-palette-red-200: #f2b8b5;
+    --fd-palette-red-400: #ff7b72;
+    --fd-palette-red-700: #c4221a;
+    --fd-palette-red-800: #b3261e;
+    --fd-palette-red-950: #601410;
+
+    /*
+     * Colours, tier 2: semantic tokens by role, the only colours components use. `light-dark()`
+     * picks the light or the dark value from `color-scheme`. Text tokens meet WCAG AA (4.5:1) on
+     * every surface they are drawn on, outlines 3:1 on the list (`theme-contrast.test.ts`).
+     */
+    --fd-fg: light-dark(var(--fd-palette-gray-900), var(--fd-palette-gray-150));
+    --fd-muted-fg: light-dark(var(--fd-palette-gray-600), var(--fd-palette-gray-400));
+    --fd-border: light-dark(var(--fd-palette-gray-300), var(--fd-palette-gray-700));
+    --fd-accent: light-dark(var(--fd-palette-blue-700), var(--fd-palette-blue-400));
+    --fd-accent-fg: light-dark(var(--fd-palette-white), var(--fd-palette-gray-950));
+    --fd-danger: light-dark(var(--fd-palette-red-800), var(--fd-palette-red-200));
+    --fd-danger-fg: light-dark(var(--fd-palette-white), var(--fd-palette-red-950));
+    --fd-backdrop: color-mix(in srgb, var(--fd-palette-black) 35%, transparent);
+    /* Controls, dialogs, menus and sheets. */
+    --fd-surface: light-dark(var(--fd-palette-white), var(--fd-palette-gray-900));
+    /* Hovered buttons and menu items: a veil over whatever surface they sit on. */
+    --fd-hover-bg: color-mix(in srgb, var(--fd-fg) 9%, transparent);
+    --fd-notice-bg: light-dark(var(--fd-palette-blue-100), var(--fd-palette-blue-900));
+    --fd-folder-icon-fill: light-dark(var(--fd-palette-blue-100), var(--fd-palette-blue-900));
+
+    /*
+     * Areas of the screen, top to bottom, each a step apart (Total Commander style): the app
+     * header, the tab strip (the active tab has the list's colour and joins its panel), the path
+     * row (accent-tinted in the active panel), the column header, the list, and the status line
+     * and function-key bar at the header's level.
+     */
+    --fd-header-bg: light-dark(var(--fd-palette-gray-150), var(--fd-palette-gray-800));
+    --fd-tabs-bg: light-dark(var(--fd-palette-gray-200), var(--fd-palette-gray-925));
+    --fd-tab-active-bg: var(--fd-list-bg);
+    --fd-pathbar-bg: light-dark(var(--fd-palette-gray-100), var(--fd-palette-gray-850));
+    --fd-pathbar-active-bg: light-dark(var(--fd-palette-blue-100), var(--fd-palette-blue-900));
+    --fd-columns-bg: light-dark(var(--fd-palette-gray-50), var(--fd-palette-gray-900));
+    --fd-columns-hover-bg: light-dark(var(--fd-palette-gray-150), var(--fd-palette-gray-750));
+    --fd-columns-sort-fg: var(--fd-accent);
+    --fd-list-bg: light-dark(var(--fd-palette-white), var(--fd-palette-gray-950));
+    --fd-statusbar-bg: var(--fd-header-bg);
+
+    /*
+     * Row states. Selected rows: the selection colour on the text (desktop rows) or a background
+     * (two-line phone rows). The cursor, as in Total Commander: a pale accent fill with an accent
+     * outline in the active panel, a dashed muted outline and no fill in the other one. Text and
+     * the selection colour stay readable on the fill (contrast test), so a selected row keeps its
+     * colour under the cursor. Every part of both cursors (fill, outline colour, outline style) is
+     * a token here, so a theme changes them without touching components.
+     */
+    --fd-selected-fg: light-dark(var(--fd-palette-red-700), var(--fd-palette-red-400));
+    --fd-selected-bg: light-dark(var(--fd-palette-blue-200), var(--fd-palette-blue-800));
+    --fd-cursor-bg: light-dark(var(--fd-palette-blue-100), var(--fd-palette-blue-900));
+    --fd-cursor-outline: var(--fd-accent);
+    --fd-cursor-outline-style: solid;
+    --fd-cursor-inactive-bg: transparent;
+    --fd-cursor-inactive-outline: var(--fd-muted-fg);
+    --fd-cursor-inactive-outline-style: dashed;
+    --fd-drop-outline: var(--fd-accent);
+    /*
+     * Dragging: the folder row a drop goes into is tinted inside a drop outline; the drag image's
+     * document icon carries a plus in the copy colour, or a minus in the move colour (Shift).
+     */
+    --fd-drop-bg: light-dark(var(--fd-palette-blue-200), var(--fd-palette-blue-800));
+    --fd-drag-copy: var(--fd-accent);
+    --fd-drag-move: light-dark(var(--fd-palette-red-800), var(--fd-palette-red-400));
+  }
+
+  /* Sizes do not depend on the theme: only `:root` declares them, with the default scheme. */
+  :root {
+    color-scheme: light dark;
+    /* Type, spacing and shape. */
+    --fd-font-sans: system-ui, sans-serif;
+    --fd-font-mono: ui-monospace, monospace;
+    --fd-font-size: 14px;
+    --fd-space: 0.25rem;
+    --fd-radius-sm: 0.25rem;
+    --fd-radius-md: 0.3rem;
+    --fd-radius-lg: 0.5rem;
+
+    /* Density: fine input (mouse) is the compact desktop. Rows match `FINE_METRICS` (density.ts). */
+    --fd-control-height: 24px;
+    --fd-row-height: 28px;
+    --fd-row2-height: 36px;
+    --fd-row-icon-size: 24px;
+    --fd-row-icon-hit: 36px;
+    --fd-name-size: 14px;
+    --fd-meta-size: 11px;
+    --fd-icon-size: 16px;
+    --fd-app-icon-size: 18px;
+    --fd-bar-height: auto;
+    --fd-strip-height: auto;
+    /* The path row (breadcrumbs): only as tall as its controls on fine input. */
+    --fd-pathbar-height: auto;
+    --fd-hit-area: 0px;
+    --fd-control-gap: 0.25rem;
+    /* The smallest width of a panel of the dual layout: `PANEL_MIN_WIDTH_PX` (density.ts). */
+    --fd-panel-min-width: 280px;
+  }
+
+  /*
+   * Coarse input (touch), compact density (the default, owner decision 2026-12-20): 36 px rows and
+   * controls whose clickable area reaches 44 px (brief 11.7 item 11); bars 48 px with 20 px icons (`--fd-icon-size`);
+   * the tab strip and path rows hold the 44 px hit areas. Rows match `COARSE_METRICS.compact`.
+   */
+  [data-input="coarse"] {
+    --fd-control-height: 36px;
+    --fd-row-height: 36px;
+    --fd-row2-height: 36px;
+    --fd-row-icon-size: 28px;
+    --fd-row-icon-hit: 52px;
+    --fd-name-size: 14px;
+    --fd-meta-size: 11px;
+    --fd-icon-size: 20px;
+    --fd-app-icon-size: 24px;
+    --fd-bar-height: 48px;
+    --fd-strip-height: 44px;
+    /*
+     * The path row is a row of the list's height, not 44 px (owner decision 2026-12-20: it is
+     * mostly read, not tapped): its crumbs are 36 px tall and at least 44 px wide to tap.
+     * `PATH_ROW_HEIGHT_PX` (density.ts).
+     */
+    --fd-pathbar-height: 36px;
+    --fd-hit-area: 44px;
+    --fd-control-gap: 8px;
+  }
+
+  /* Coarse input, comfortable density (a device setting): larger rows and icons. */
+  [data-input="coarse"][data-density="comfortable"] {
+    --fd-row-height: 44px;
+    --fd-row2-height: 44px;
+    --fd-row-icon-size: 32px;
+    --fd-name-size: 15px;
+    --fd-meta-size: 12px;
+    --fd-bar-height: 52px;
+    --fd-icon-size: 22px;
+  }
+
+  /* Theme override; without `data-theme` (or with "system") the OS preference applies. */
+  [data-theme="light"] {
+    color-scheme: light;
+  }
+  [data-theme="dark"] {
+    color-scheme: dark;
+  }
+
+  /*
+   * The page is exactly the viewport and never scrolls as a whole; only inner areas scroll
+   * (docs/testing.md). `100dvh` keeps the mobile browser bars from causing a page scroll. Pull to
+   * refresh is the app's own; the browser's would reload the page.
+   */
+  html,
+  body,
+  #root {
+    width: 100%;
+    height: 100vh;
+    margin: 0;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+  @supports (height: 100dvh) {
+    html,
+    body,
+    #root {
+      height: 100dvh;
+    }
+  }
+  html {
+    font-family: var(--fd-font-sans);
+    font-size: var(--fd-font-size);
+    background: var(--fd-list-bg);
+    color: var(--fd-fg);
+  }
+}

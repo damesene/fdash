@@ -32,6 +32,8 @@ export const EntrySchema = z.object({
   mode: z.int().nonnegative().optional(),
   isHidden: z.boolean(),
   symlink: z.object({ target: VfsPathSchema.optional() }).optional(),
+  /** Direct children of a directory (hidden ones included); absent when the server did not count. */
+  childCount: z.int().nonnegative().optional(),
 });
 
 /**
@@ -39,11 +41,14 @@ export const EntrySchema = z.object({
  * with `complete: true`; clients already request the next page with `cursor` while `complete` is
  * false, so paged listings of huge folders need no contract change.
  */
+/** Where a paged directory listing goes on; opaque to clients (v1 never sends one). */
+export const ListingCursorSchema = z.string().min(1).max(4096);
+
 export const DirectoryListingSchema = z.object({
   path: VfsPathSchema,
   entries: z.array(EntrySchema),
   complete: z.boolean(),
-  cursor: z.string().min(1).max(4096).optional(),
+  cursor: ListingCursorSchema.optional(),
 });
 
 export type RootDto = z.infer<typeof RootSchema>;

@@ -1,15 +1,15 @@
 import type { EntryDto, VfsPathDto } from "@fdash/contracts";
 import { describe, expect, it } from "vitest";
-import { entryRows, nameCollator, rootRows, viewEntries } from "../listing/listing-view.ts";
+import { entryRows, nameCollator, rootRows, viewEntries, withParentRow } from "../listing/listing-view.ts";
+import { workspaceReducer } from "../workspace/workspace.ts";
 import {
   createWorkspace,
   DEFAULT_TAB_DEFAULTS,
   type TabLocation,
   type WorkspaceState,
-  workspaceReducer,
-} from "../workspace/workspace.ts";
+} from "../workspace/workspace-state.ts";
 import { CommandRegistry } from "./command-registry.ts";
-import { FILE_COMMANDS, type FileAction, type FileContext } from "./file-commands.ts";
+import { FILE_COMMANDS, type FileAction, type FileContext, type TargetRequest } from "./file-commands.ts";
 
 const docs: VfsPathDto = { rootId: "media", segments: ["docs"] };
 const out: VfsPathDto = { rootId: "media", segments: ["out"] };
@@ -46,16 +46,18 @@ function setup(left: TabLocation, right: TabLocation) {
     rowsOf: (panel) => {
       const location = workspace.panels[panel].tabs[0]?.location ?? null;
       if (location === null) return rootRows([]);
-      return viewEntries(entryRows(["a.txt", "b.txt", "c.txt"].map(entry)), {
+      const view = viewEntries(entryRows(["a.txt", "b.txt", "c.txt"].map(entry)), {
         sort: { key: "name", dir: "asc" },
         showHidden: false,
         collator: nameCollator("en"),
       });
+      return withParentRow(view, location);
     },
     pageSize: 10,
     openFile: () => undefined,
     refresh: () => undefined,
     editPath: () => undefined,
+    showInfo: () => undefined,
     isWritable: (path) => path.rootId === "media" && path.mount === undefined,
     requestAction: (action) => void requested.push(action),
   });
@@ -65,12 +67,38 @@ function setup(left: TabLocation, right: TabLocation) {
 const item = (name: string) => ({ path: { ...docs, segments: ["docs", name] }, displayName: name });
 
 describe("file commands", () => {
+  it("have no target with the cursor on the parent row and nothing marked", async () => {
+    const { registry, context, dispatch, requested } = setup(docs, out);
+    dispatch({ type: "setCursor", name: ".." });
+    for (const id of ["entry.copy", "entry.move", "entry.rename", "entry.delete"]) {
+      expect(registry.isEnabled(id, context())).toBe(false);
+    }
+    // Marked entries are the target wherever the cursor is.
+    dispatch({ type: "select", names: ["b.txt"], mode: "replace" });
+    await registry.execute("entry.delete", context());
+    expect(requested).toEqual([{ kind: "delete", items: [item("b.txt")] }]);
+  });
+
   it("copies the selection, in view order, into the other panel's folder", async () => {
     const { registry, context, dispatch, requested } = setup(docs, out);
     dispatch({ type: "select", names: ["c.txt", "a.txt"], mode: "replace" });
     await registry.execute("entry.copy", context());
     expect(requested).toEqual([
       { kind: "transfer", mode: "copy", items: [item("a.txt"), item("c.txt")], targetDir: out },
+    ]);
+  });
+
+  it("acts on the marked entries only, never on the cursor's entry outside them (Total Commander)", async () => {
+    const { registry, context, dispatch, requested } = setup(docs, out);
+    dispatch({ type: "select", names: ["a.txt"], mode: "replace" });
+    dispatch({ type: "setCursor", name: "b.txt" });
+    await registry.execute("entry.copy", context());
+    await registry.execute("entry.rename", context());
+    await registry.execute("entry.delete", context());
+    expect(requested).toEqual([
+      { kind: "transfer", mode: "copy", items: [item("a.txt")], targetDir: out },
+      { kind: "rename", item: item("a.txt") },
+      { kind: "delete", items: [item("a.txt")] },
     ]);
   });
 
@@ -84,6 +112,18 @@ describe("file commands", () => {
       { kind: "transfer", mode: "move", items: [item("b.txt")], targetDir: out },
       { kind: "rename", item: item("b.txt") },
       { kind: "delete", items: [item("b.txt")] },
+    ]);
+  });
+
+  it("works on the cursor entry alone with the menu scope cursor, despite a selection", async () => {
+    const { registry, context, dispatch, requested } = setup(docs, out);
+    dispatch({ type: "select", names: ["a.txt"], mode: "replace" });
+    dispatch({ type: "setCursor", name: "c.txt" });
+    await registry.execute("entry.delete", { ...context(), menuScope: "cursor" });
+    await registry.execute("entry.delete", context());
+    expect(requested).toEqual([
+      { kind: "delete", items: [item("c.txt")] },
+      { kind: "delete", items: [item("a.txt")] },
     ]);
   });
 
@@ -131,5 +171,35 @@ describe("file commands", () => {
     const { registry, context } = setup(docs, out);
     expect(registry.isEnabled("file.upload", { ...context(), uploading: true })).toBe(false);
     expect(registry.isEnabled("file.upload", { ...context(), uploading: false })).toBe(true);
+  });
+
+  it("asks for the target in the single layout instead of guessing the hidden panel", async () => {
+    const { registry, context, dispatch, requested } = setup(docs, out);
+    dispatch({ type: "setCursor", name: "a.txt" });
+    const asked: TargetRequest[] = [];
+    const single = (): FileContext => ({
+      ...context(),
+      layout: "single",
+      askTarget: (r) => void asked.push(r),
+    });
+    await registry.execute("entry.copy", single());
+    await registry.execute("entry.move", single());
+    expect(requested).toEqual([]);
+    expect(asked).toEqual([
+      { mode: "copy", items: [item("a.txt")] },
+      { mode: "move", items: [item("a.txt")] },
+    ]);
+    // Without a folder picker, a target that must be asked for disables the command.
+    expect(registry.isEnabled("entry.copy", { ...context(), layout: "single" })).toBe(false);
+    expect(registry.isEnabled("entry.copy", { ...context(), layout: "dual" })).toBe(true);
+  });
+
+  it("asks when the other panel shows the roots overview", async () => {
+    const { registry, context, dispatch } = setup(docs, null);
+    dispatch({ type: "setCursor", name: "a.txt" });
+    expect(registry.isEnabled("entry.copy", context())).toBe(false);
+    const asked: TargetRequest[] = [];
+    await registry.execute("entry.copy", { ...context(), askTarget: (r) => void asked.push(r) });
+    expect(asked).toEqual([{ mode: "copy", items: [item("a.txt")] }]);
   });
 });

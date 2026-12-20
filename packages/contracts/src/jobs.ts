@@ -24,6 +24,8 @@ export const JobStatusSchema = z.enum([
 
 export const JobProgressSchema = z.object({
   phase: z.enum(["scanning", "working"]),
+  /** The job waits for the startup cleanup before its worker starts (an optional field, not a phase, G34). */
+  waiting: z.literal(true).optional(),
   bytesDone: z.number().nonnegative(),
   bytesTotal: z.number().nonnegative().optional(),
   itemsDone: z.int().nonnegative(),

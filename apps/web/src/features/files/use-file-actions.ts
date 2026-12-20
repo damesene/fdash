@@ -1,5 +1,6 @@
 import { formatPathText, type VfsPathDto } from "@fdash/contracts";
 import {
+  type ClientResult,
   type CoreClientError,
   type FileAction,
   type Platform,
@@ -34,17 +35,30 @@ export type FileDialog =
       readonly busy: boolean;
       readonly error: ActionError | null;
     }
-  | {
-      readonly kind: "uploadConflict";
-      readonly dir: VfsPathDto;
-      readonly files: readonly UploadFile[];
-    }
+  | { readonly kind: "uploadConflict"; readonly files: readonly UploadFile[] }
   | null;
+
+/** Files to upload into one folder (a dropped folder tree is one group per folder). */
+export interface UploadGroup {
+  readonly dir: VfsPathDto;
+  readonly files: readonly UploadFile[];
+}
+
+/** How an upload ended: its outcome, and the dropped items that could not even be read. */
+interface UploadReport extends UploadOutcome {
+  /** Paths of dropped files or folders the browser could not read; they were skipped. */
+  readonly unreadable: readonly string[];
+}
+
+/** An upload made ready (a drop read through and its folders created): the files and what was skipped. */
+export interface PreparedUpload {
+  readonly groups: readonly UploadGroup[];
+  readonly unreadable: readonly string[];
+}
 
 /** Upload files whose names exist, waiting for the user to choose what to do with them. */
 interface UploadQuestion {
-  readonly dir: VfsPathDto;
-  readonly files: readonly UploadFile[];
+  readonly groups: readonly UploadGroup[];
 }
 
 /** What the dialog of an action sends when confirmed; the typed target is resolved here. */
@@ -58,12 +72,16 @@ export interface FileActionEvents {
   readonly onStarted: (label: string) => void;
   /** Uploading `count` files began. */
   readonly onUploading: (count: number) => void;
-  /** An upload finished: how many files were sent, how many failed. */
-  readonly onUploaded: (outcome: UploadOutcome, total: number) => void;
+  /** An upload finished: how many files were sent, how many failed or could not be read. */
+  readonly onUploaded: (report: UploadReport, total: number) => void;
+  /** Files were dropped while another upload runs or waits: they are not uploaded. */
+  readonly onUploadBusy: () => void;
   /** The action changed the selection's meaning: clear it. */
   readonly onSubmitted: (action: DialogAction) => void;
   /** The user closed a dialog while its request ran: the action may still have started. */
   readonly onAbandoned: (action: DialogAction) => void;
+  /** An action started without a dialog (a drop) could not start. */
+  readonly onFailed: (error: CoreClientError) => void;
 }
 
 /**
@@ -100,21 +118,44 @@ export function useFileActions(platform: Platform, events: FileActionEvents, oth
   }, []);
   // The upload question shows only while nothing else is open.
   const dialog: FileDialog =
-    actionDialog ?? (question === null || otherDialogOpen ? null : { kind: "uploadConflict", ...question });
+    actionDialog ??
+    (question === null || otherDialogOpen
+      ? null
+      : { kind: "uploadConflict", files: question.groups.flatMap((group) => group.files) });
   const questionShown = useRef(false);
   questionShown.current = actionDialog === null && question !== null && !otherDialogOpen;
 
-  const runUpload = useCallback(
-    async (dir: VfsPathDto, files: readonly UploadFile[], conflict: "fail" | "overwrite" | "rename") => {
+  const runUploads = useCallback(
+    async (
+      groups: readonly UploadGroup[],
+      conflict: "fail" | "overwrite" | "rename",
+      unreadable: readonly string[] = [],
+    ) => {
+      const total = groups.reduce((sum, group) => sum + group.files.length, 0) + unreadable.length;
+      // Only folders were dropped (created already): nothing to upload, nothing to say.
+      if (total === 0) return;
       uploadRunning.current = true;
-      setUploading(files.length);
-      events.onUploading(files.length);
+      setUploading(total);
+      events.onUploading(total);
       try {
-        const outcome = await uploadFiles(client, dir, files, conflict);
-        void queryClient.invalidateQueries({ queryKey: listingQueryKey(formatPathText(dir)) });
+        const conflicts: UploadGroup[] = [];
+        let uploaded = 0;
+        const errors: UploadOutcome["errors"][number][] = [];
+        for (const { dir, files } of groups) {
+          const outcome = await uploadFiles(client, dir, files, conflict);
+          void queryClient.invalidateQueries({ queryKey: listingQueryKey(formatPathText(dir)) });
+          if (outcome.conflicts.length > 0) conflicts.push({ dir, files: outcome.conflicts });
+          uploaded += outcome.uploaded;
+          errors.push(...outcome.errors);
+        }
         // Only this upload's own question; any open dialog stays as it is (R-W2).
-        if (outcome.conflicts.length > 0) setQuestion({ dir, files: outcome.conflicts });
-        if (outcome.uploaded > 0 || outcome.errors.length > 0) events.onUploaded(outcome, files.length);
+        if (conflicts.length > 0) setQuestion({ groups: conflicts });
+        if (uploaded > 0 || errors.length > 0 || unreadable.length > 0) {
+          events.onUploaded(
+            { uploaded, errors, conflicts: conflicts.flatMap((group) => group.files), unreadable },
+            total,
+          );
+        }
       } finally {
         uploadRunning.current = false;
         setUploading(null);
@@ -124,7 +165,7 @@ export function useFileActions(platform: Platform, events: FileActionEvents, oth
   );
 
   const request = useCallback(
-    (action: FileAction) => {
+    (action: FileAction | DialogAction) => {
       if (action.kind !== "upload") {
         setDialog({ kind: "action", action, busy: false, error: null });
         return;
@@ -132,10 +173,56 @@ export function useFileActions(platform: Platform, events: FileActionEvents, oth
       if (uploadRunning.current || questionRef.current !== null) return;
       void platform.pickFiles().then(async (files) => {
         if (files.length === 0 || uploadRunning.current || questionRef.current !== null) return;
-        await runUpload(action.dir, files, "fail");
+        await runUploads([{ dir: action.dir, files }], "fail");
       });
     },
-    [platform, runUpload, setDialog],
+    [platform, runUploads, setDialog],
+  );
+
+  /**
+   * Uploads files that did not come from the file chooser (shared by another app, dropped from the
+   * computer), one group per folder; `false` while another upload runs or waits.
+   */
+  const uploadGroups = useCallback(
+    async (groups: readonly UploadGroup[]): Promise<boolean> => {
+      if (uploadRunning.current || questionRef.current !== null) return false;
+      if (groups.some((group) => group.files.length > 0)) await runUploads(groups, "fail");
+      return true;
+    },
+    [runUploads],
+  );
+  const upload = useCallback(
+    (dir: VfsPathDto, files: readonly UploadFile[]) => uploadGroups([{ dir, files }]),
+    [uploadGroups],
+  );
+
+  /**
+   * Takes the one upload at once and uploads what `prepare` makes ready (a drop: reading it and
+   * creating its folders takes a while, and another drop meanwhile must not slip through);
+   * `false`, with `prepare` not called, while another upload runs or waits. A failed
+   * preparation is reported and uploads nothing.
+   */
+  const uploadPrepared = useCallback(
+    (prepare: () => Promise<ClientResult<PreparedUpload>>): boolean => {
+      if (uploadRunning.current || questionRef.current !== null) return false;
+      uploadRunning.current = true;
+      // Busy for the Upload command too while the drop is read (no file counted yet).
+      setUploading(0);
+      void (async () => {
+        const prepared = await prepare().catch(
+          (error: unknown): ClientResult<PreparedUpload> => ({
+            ok: false,
+            error: { kind: "protocol", message: String(error) },
+          }),
+        );
+        uploadRunning.current = false;
+        setUploading(null);
+        if (!prepared.ok) return events.onFailed(prepared.error);
+        await runUploads(prepared.value.groups, "fail", prepared.value.unreadable);
+      })();
+      return true;
+    },
+    [events, runUploads],
   );
 
   const confirm = useCallback(
@@ -155,13 +242,20 @@ export function useFileActions(platform: Platform, events: FileActionEvents, oth
       };
       try {
         let targetDir: VfsPathDto | undefined;
+        if (action.kind === "drop") {
+          const source = action.items[0] === undefined ? undefined : parentOf(action.items[0].path)?.location;
+          if (source !== undefined && sameLocation(source, action.targetDir))
+            return fail({ kind: "sameFolder" });
+        }
         if (action.kind === "transfer" && input.targetText !== undefined) {
           const typed = input.targetText.trim();
           if (typed !== formatPathText(action.targetDir)) {
             const resolved = await resolveTypedPath(client, typed, options);
             if (!resolved.ok) return fail({ kind: "core", error: resolved.error });
-            if (resolved.value === null) return fail({ kind: "targetNotFolder", path: typed });
-            targetDir = resolved.value;
+            // The roots overview is not a folder either: nothing can be copied into it.
+            const location = resolved.value?.location ?? null;
+            if (location === null) return fail({ kind: "targetNotFolder", path: typed });
+            targetDir = location;
           }
           const source = action.items[0] === undefined ? undefined : parentOf(action.items[0].path)?.location;
           if (source !== undefined && sameLocation(source, targetDir ?? action.targetDir))
@@ -173,6 +267,7 @@ export function useFileActions(platform: Platform, events: FileActionEvents, oth
           action,
           {
             ...(input.conflictPolicy === undefined ? {} : { conflictPolicy: input.conflictPolicy }),
+            ...(input.mode === undefined ? {} : { mode: input.mode }),
             ...(input.name === undefined ? {} : { name: input.name }),
             ...(targetDir === undefined ? {} : { targetDir }),
           },
@@ -196,9 +291,9 @@ export function useFileActions(platform: Platform, events: FileActionEvents, oth
       const open = questionRef.current;
       if (open === null || !questionShown.current) return;
       setQuestion(null);
-      if (choice !== "skip") void runUpload(open.dir, open.files, choice);
+      if (choice !== "skip") void runUploads(open.groups, choice);
     },
-    [runUpload, setQuestion],
+    [runUploads, setQuestion],
   );
 
   /** Closes the open dialog; a request it still runs is aborted and its result ignored (R-W1). */
@@ -217,5 +312,16 @@ export function useFileActions(platform: Platform, events: FileActionEvents, oth
     setDialog(null);
   }, [events, setDialog, setQuestion]);
 
-  return { dialog, uploading, uploadAsked: question !== null, request, confirm, resolveUploads, close };
+  return {
+    dialog,
+    uploading,
+    uploadAsked: question !== null,
+    request,
+    upload,
+    uploadGroups,
+    uploadPrepared,
+    confirm,
+    resolveUploads,
+    close,
+  };
 }

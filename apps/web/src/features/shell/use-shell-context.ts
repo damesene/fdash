@@ -1,0 +1,186 @@
+import { formatPathText, type JobDto, type RootDto, type VfsPathDto } from "@fdash/contracts";
+import {
+  activeTab,
+  BROWSE_COMMANDS,
+  CLIPBOARD_COMMANDS,
+  type ClipboardActions,
+  CommandRegistry,
+  type CoreClientError,
+  chooseQuestion,
+  FILE_COMMANDS,
+  isWritableLocation,
+  JOB_COMMANDS,
+  type JobActionKind,
+  type Layout,
+  type MenuScope,
+  type Platform,
+  type QuestionState,
+  type Row,
+  SHELL_COMMANDS,
+  TAB_MENU_COMMANDS,
+  type TabDefaults,
+} from "@fdash/web-core";
+import { useQueryClient } from "@tanstack/react-query";
+import type { TFunction } from "i18next";
+import { type RefObject, useCallback, useMemo, useRef } from "react";
+import type { AppContext } from "../../ui/app-shell-parts.ts";
+import { useCoreClient } from "../core-client-context.tsx";
+import { errorText } from "../errors/error-text.ts";
+import type { useFileActions } from "../files/use-file-actions.ts";
+import type { useFolderPicker } from "../folder-picker/use-folder-picker.ts";
+import { listingQueryKey, rootsQueryKey } from "../panel/use-panel-view.ts";
+import type { useBookmarks, useTabSets, useUserDataActions } from "../user-data/use-user-data.ts";
+import type { WorkspaceStore } from "../workspace/workspace-store.ts";
+
+type Rows = readonly [readonly Row[], readonly Row[]];
+
+/**
+ * What a run may add to the context: the draft, tab set, tab, job or bookmark it targets, a context
+ * menu's scope.
+ */
+export type RunExtra = Partial<
+  Pick<AppContext, "targetTabSetId" | "targetTabId" | "targetJobId" | "targetBookmark" | "menuScope">
+>;
+
+/** What the command context is built from: the shell's features and state. */
+export interface ShellContextDeps {
+  readonly t: TFunction;
+  readonly store: WorkspaceStore;
+  readonly platform: Platform;
+  readonly layout: Layout;
+  readonly tabDefaults: TabDefaults;
+  readonly rowsRef: RefObject<Rows>;
+  readonly pageSizes: RefObject<[number, number]>;
+  readonly roots: readonly RootDto[];
+  readonly files: ReturnType<typeof useFileActions>;
+  readonly picker: ReturnType<typeof useFolderPicker>;
+  readonly clipboard: ClipboardActions;
+  readonly jobs: readonly JobDto[];
+  readonly runJobAction: (jobId: string, action: JobActionKind) => Promise<CoreClientError | null>;
+  readonly toggleJobs: () => void;
+  readonly toggleJobsPin: () => void;
+  readonly dismissJobCard: (jobId: string) => void;
+  readonly setQuestions: (update: (state: QuestionState) => QuestionState) => void;
+  readonly setNotice: (notice: string) => void;
+  readonly bookmarks: ReturnType<typeof useBookmarks>;
+  readonly tabSets: ReturnType<typeof useTabSets>;
+  readonly userData: ReturnType<typeof useUserDataActions>;
+  readonly reportUserData: (promise: Promise<CoreClientError | null>, done: string) => void;
+  readonly saveSettingsPatch: (patch: { readonly homeFolder: VfsPathDto }, done: string) => void;
+  readonly saveTabSet: () => void;
+  readonly showBookmarks: () => void;
+  readonly openHotlist: () => void;
+  readonly settingsAvailable: boolean;
+  readonly openSettings: () => void;
+  readonly editPath: (panel: 0 | 1) => void;
+  /** Shows the properties of the selection (or the cursor item) of the active tab. */
+  readonly showInfo: (scope: MenuScope) => void;
+  /** Opens the file context menu at the active panel's cursor row (Shift+F10). */
+  readonly openContextMenu: () => void;
+  /** Opens the Sort menu (`view.sortMenu` from More). */
+  readonly openSortMenu: () => void;
+  /** Runs before every command: quick search and panel messages end. */
+  readonly beforeRun: () => void;
+}
+
+/**
+ * The command context (brief 11.1: commands, not handlers in components): every command the
+ * registry runs sees the workspace and the services of the shell through `AppContext`. `run`
+ * executes a command by id with the latest context, from keys, buttons, menus and gestures alike.
+ */
+export function useShellContext(deps: ShellContextDeps) {
+  const queryClient = useQueryClient();
+  const registry = useMemo(() => {
+    const commands = new CommandRegistry<AppContext>();
+    for (const command of [
+      ...BROWSE_COMMANDS,
+      ...FILE_COMMANDS,
+      ...JOB_COMMANDS,
+      ...CLIPBOARD_COMMANDS,
+      ...TAB_MENU_COMMANDS,
+      ...SHELL_COMMANDS,
+    ])
+      commands.register(command);
+    return commands;
+  }, []);
+  const { t, store, platform, roots, files, picker } = deps;
+
+  const client = useCoreClient();
+  const isWritable = (path: VfsPathDto) => isWritableLocation(roots, path);
+  const openFile = useCallback(
+    (path: VfsPathDto) => platform.download(client.contentUrl(formatPathText(path), "attachment")),
+    [platform, client],
+  );
+
+  const context = (): AppContext => ({
+    layout: deps.layout,
+    workspace: store.getState(),
+    dispatch: store.dispatch,
+    newTabId: store.newTabId,
+    tabDefaults: deps.tabDefaults,
+    rowsOf: (panel) => deps.rowsRef.current[panel],
+    pageSize: deps.pageSizes.current[store.getState().activePanel],
+    openFile,
+    refresh: (panel) => {
+      const location = activeTab(store.getState(), panel).location;
+      void queryClient.invalidateQueries({
+        queryKey: location === null ? rootsQueryKey : listingQueryKey(formatPathText(location)),
+      });
+    },
+    editPath: deps.editPath,
+    showInfo: deps.showInfo,
+    openContextMenu: deps.openContextMenu,
+    openSortMenu: deps.openSortMenu,
+    isWritable,
+    requestAction: files.request,
+    askTarget: ({ mode, items }) =>
+      void picker
+        .pick({ title: t(mode === "copy" ? "picker.copyTitle" : "picker.moveTitle"), canChoose: isWritable })
+        .then((targetDir) => {
+          if (targetDir !== null) files.request({ kind: "transfer", mode, items, targetDir });
+        }),
+    uploading: files.uploading !== null || files.uploadAsked,
+    jobs: deps.jobs,
+    clipboard: deps.clipboard,
+    toggleJobs: deps.toggleJobs,
+    toggleJobsPin: deps.toggleJobsPin,
+    dismissJobCard: deps.dismissJobCard,
+    answerJob: (jobId) => {
+      const job = deps.jobs.find((known) => known.id === jobId);
+      if (job !== undefined) deps.setQuestions((state) => chooseQuestion(state, job));
+    },
+    runJobAction: (jobId, action) => {
+      void deps.runJobAction(jobId, action).then((error) => {
+        if (error !== null) deps.setNotice(t("jobs.actionFailed", { message: errorText(t, error) }));
+      });
+    },
+    bookmarks: deps.bookmarks,
+    tabSets: deps.tabSets,
+    setHome: (path) => deps.saveSettingsPatch({ homeFolder: path }, t("tabMenu.homeSet")),
+    saveTabSet: deps.saveTabSet,
+    showBookmarks: deps.showBookmarks,
+    openHotlist: deps.openHotlist,
+    settingsAvailable: deps.settingsAvailable,
+    openSettings: deps.openSettings,
+    addBookmark: (path) => deps.reportUserData(deps.userData.addBookmark(path), t("bookmarks.added")),
+    removeBookmark: (path) => deps.reportUserData(deps.userData.removeBookmark(path), t("bookmarks.removed")),
+    copyPath: (path) =>
+      void platform
+        .copyText(formatPathText(path))
+        .then((copied) => deps.setNotice(copied ? t("pathMenu.copied") : t("pathMenu.copyFailed"))),
+  });
+  const contextRef = useRef(context);
+  contextRef.current = context;
+
+  const beforeRun = useRef(deps.beforeRun);
+  beforeRun.current = deps.beforeRun;
+  const run = useCallback(
+    (commandId: string, extra: RunExtra = {}) => {
+      beforeRun.current();
+      void registry.execute(commandId, { ...contextRef.current(), ...extra });
+    },
+    [registry],
+  );
+
+  return { registry, context, contextRef, run, isWritable, openFile };
+}

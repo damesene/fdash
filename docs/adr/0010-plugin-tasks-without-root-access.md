@@ -1,6 +1,6 @@
 # ADR-0010: Plugin tasks get no roots and read files through the supervisor
 
-- **Status:** Proposed
+- **Status:** Accepted (owner delegation, 2026-12-20)
 - **Date:** 2026-12-19
 
 ## Context

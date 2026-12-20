@@ -1,167 +1,88 @@
 /**
  * Read-only commands of the desktop UI (M2): navigation, cursor, selection, tabs, panels, view
  * options and download. Keys, the function-key bar and menus all run them by id; what they do is
- * decided here and tested without React.
+ * decided here and tested without React. Cursor, selection and tab strip commands live in their
+ * own modules and are listed here in the same order as before.
  */
-import type { VfsPathDto } from "@fdash/contracts";
-import {
-  cursorRow as cursorRowOf,
-  isFolder,
-  moveCursor,
-  type Row,
-  rangeNames,
-} from "../listing/listing-view.ts";
-import {
-  activeTab,
-  type EntryNameDto,
-  type PanelIndex,
-  type TabDefaults,
-  type TabLocation,
-  type WorkspaceAction,
-  type WorkspaceState,
-} from "../workspace/workspace.ts";
-import type { Command } from "./command-registry.ts";
-
-export interface BrowseContext {
-  readonly workspace: WorkspaceState;
-  readonly dispatch: (action: WorkspaceAction) => void;
-  readonly newTabId: () => string;
-  readonly tabDefaults: TabDefaults;
-  /** Rows of a panel's active tab in view order; `undefined` while loading or after an error. */
-  readonly rowsOf: (panel: PanelIndex) => readonly Row[] | undefined;
-  /** Rows visible at once in the active panel (PageUp and PageDown). */
-  readonly pageSize: number;
-  /** Delivers a file to the user (M2: download; viewers come with plugins). */
-  readonly openFile: (path: VfsPathDto) => void;
-  /** Loads a panel's listing again. */
-  readonly refresh: (panel: PanelIndex) => void;
-  /** Turns a panel's path bar into a text field (the user types a path). */
-  readonly editPath: (panel: PanelIndex) => void;
-}
-
-type BrowseCommand = Command<BrowseContext>;
-
-function rows(context: BrowseContext): readonly Row[] {
-  return context.rowsOf(context.workspace.activePanel) ?? [];
-}
-
-function cursorRow(context: BrowseContext): Row | undefined {
-  return cursorRowOf(rows(context), activeTab(context.workspace).cursor);
-}
-
-function moveTo(context: BrowseContext, name: EntryNameDto | null): void {
-  context.dispatch({ type: "setCursor", name });
-}
-
-/**
- * Shows `location` in a panel's active tab, or in a new tab of that panel when the active one is
- * locked; the panel becomes the active one. Every navigation (keys, breadcrumbs, a typed path) goes
- * through here, so locks behave the same everywhere.
- */
-export function navigateIn(
-  context: Pick<BrowseContext, "workspace" | "dispatch" | "newTabId">,
-  panel: PanelIndex,
-  location: TabLocation,
-  cursor: EntryNameDto | null = null,
-): void {
-  const tab = activeTab(context.workspace, panel);
-  context.dispatch({ type: "focusPanel", panel });
-  if (tab.locked) {
-    context.dispatch({
-      type: "openTab",
-      panel,
-      id: context.newTabId(),
-      location,
-      defaults: { sort: tab.sort, viewMode: tab.viewMode, showHidden: tab.showHidden },
-      cursor,
-    });
-    return;
-  }
-  context.dispatch({ type: "navigate", location, cursor });
-}
-
-function go(context: BrowseContext, location: TabLocation, cursor: EntryNameDto | null = null): void {
-  navigateIn(context, context.workspace.activePanel, location, cursor);
-}
-
-/** The parent of a location and the name to put the cursor on. `undefined` in the roots overview. */
-export function parentOf(
-  location: TabLocation,
-): { location: TabLocation; cursor: EntryNameDto | null } | undefined {
-  if (location === null) return undefined;
-  const last = location.segments.at(-1);
-  if (last !== undefined)
-    return { location: { ...location, segments: location.segments.slice(0, -1) }, cursor: last };
-  if (location.mount !== undefined) {
-    // At a mount's root: the folder holding the archive, cursor on the archive (brief 11.2).
-    const source = location.mount.source;
-    const archive = source.segments.at(-1) ?? null;
-    return { location: { ...source, segments: source.segments.slice(0, -1) }, cursor: archive };
-  }
-  return { location: null, cursor: location.rootId };
-}
-
-function cursorMove(
-  id: string,
-  titleKey: string,
-  move: (context: BrowseContext) => Parameters<typeof moveCursor>[2],
-): BrowseCommand {
-  return {
-    id,
-    titleKey,
-    run: (context) =>
-      moveTo(context, moveCursor(rows(context), activeTab(context.workspace).cursor, move(context))),
-  };
-}
-
-function extend(id: string, titleKey: string, by: 1 | -1): BrowseCommand {
-  return {
-    id,
-    titleKey,
-    // The roots overview has nothing to select.
-    isEnabled: (context) => activeTab(context.workspace).location !== null,
-    run: (context) => {
-      const view = rows(context);
-      const tab = activeTab(context.workspace);
-      const from = cursorRowOf(view, tab.cursor)?.name;
-      if (from === undefined) return;
-      const to = moveCursor(view, from, { by });
-      if (to === null) return;
-      context.dispatch({ type: "select", names: rangeNames(view, from, to), mode: "add" });
-      moveTo(context, to);
-    },
-  };
-}
+import { isFolder } from "../listing/listing-view.ts";
+import { activeTab, type PanelIndex } from "../workspace/workspace-state.ts";
+import { type BrowseCommand, cursorRow } from "./browse-context.ts";
+import { CURSOR_COMMANDS, SELECTION_COMMANDS } from "./cursor-commands.ts";
+import { go, goParent, navigateIn } from "./navigation.ts";
+import { TAB_STRIP_COMMANDS } from "./tab-strip-commands.ts";
 
 const otherPanel = (panel: PanelIndex): PanelIndex => (panel === 0 ? 1 : 0);
+
+const SORT_ICONS = { name: "sortName", ext: "sortExt", size: "sortSize", mtime: "sortDate" } as const;
 
 export const BROWSE_COMMANDS: readonly BrowseCommand[] = [
   {
     id: "panel.focusOther",
     titleKey: "commands.panel.focusOther",
+    icon: "focusOther",
     run: ({ workspace, dispatch }) =>
       dispatch({ type: "focusPanel", panel: otherPanel(workspace.activePanel) }),
   },
   {
     id: "panel.swap",
     titleKey: "commands.panel.swap",
+    icon: "swapPanels",
     run: ({ dispatch }) => dispatch({ type: "swapPanels" }),
   },
   {
     id: "entry.open",
     titleKey: "commands.entry.open",
+    icon: "open",
     isEnabled: (context) => cursorRow(context) !== undefined,
     run: (context) => {
       const row = cursorRow(context);
       if (row === undefined) return;
       // Links are opened as folders; a link to a file shows the error and the download action.
-      if (isFolder(row) || row.kind === "symlink") go(context, row.path);
+      if (row.kind === "parent") goParent(context);
+      else if (isFolder(row) || row.kind === "symlink") go(context, row.path);
       else if (row.kind === "file") context.openFile(row.path);
     },
   },
   {
+    id: "entry.openInNewTab",
+    titleKey: "commands.entry.openInNewTab",
+    icon: "openInNewTab",
+    // A middle click on a folder row, or the file menu: the folder opens behind the active tab.
+    isEnabled: (context) => {
+      const row = cursorRow(context);
+      return row !== undefined && isFolder(row);
+    },
+    run: (context) => {
+      const row = cursorRow(context);
+      if (row === undefined || !isFolder(row)) return;
+      context.dispatch({
+        type: "openTab",
+        panel: context.workspace.activePanel,
+        id: context.newTabId(),
+        location: row.path,
+        defaults: context.tabDefaults,
+        background: true,
+      });
+    },
+  },
+  {
+    id: "entry.contextMenu",
+    titleKey: "commands.entry.contextMenu",
+    icon: "contextMenu",
+    isEnabled: (context) => context.openContextMenu !== undefined,
+    run: (context) => context.openContextMenu?.(),
+  },
+  {
+    id: "view.sortMenu",
+    titleKey: "commands.view.sortMenu",
+    icon: "sort",
+    isEnabled: (context) => context.openSortMenu !== undefined,
+    run: (context) => context.openSortMenu?.(),
+  },
+  {
     id: "entry.download",
     titleKey: "commands.entry.download",
+    icon: "download",
     isEnabled: (context) => cursorRow(context)?.kind === "file",
     run: (context) => {
       const row = cursorRow(context);
@@ -171,15 +92,14 @@ export const BROWSE_COMMANDS: readonly BrowseCommand[] = [
   {
     id: "navigate.parent",
     titleKey: "commands.navigate.parent",
+    icon: "parent",
     isEnabled: ({ workspace }) => activeTab(workspace).location !== null,
-    run: (context) => {
-      const parent = parentOf(activeTab(context.workspace).location);
-      if (parent !== undefined) go(context, parent.location, parent.cursor);
-    },
+    run: goParent,
   },
   {
     id: "navigate.back",
     titleKey: "commands.navigate.back",
+    icon: "back",
     isEnabled: ({ workspace }) =>
       activeTab(workspace).history.back.length > 0 && !activeTab(workspace).locked,
     run: ({ dispatch }) => dispatch({ type: "back" }),
@@ -187,106 +107,19 @@ export const BROWSE_COMMANDS: readonly BrowseCommand[] = [
   {
     id: "navigate.forward",
     titleKey: "commands.navigate.forward",
+    icon: "forward",
     isEnabled: ({ workspace }) =>
       activeTab(workspace).history.forward.length > 0 && !activeTab(workspace).locked,
     run: ({ dispatch }) => dispatch({ type: "forward" }),
   },
-  cursorMove("cursor.up", "commands.cursor.up", () => ({ by: -1 })),
-  cursorMove("cursor.down", "commands.cursor.down", () => ({ by: 1 })),
-  cursorMove("cursor.pageUp", "commands.cursor.pageUp", (context) => ({
-    by: -Math.max(1, context.pageSize - 1),
-  })),
-  cursorMove("cursor.pageDown", "commands.cursor.pageDown", (context) => ({
-    by: Math.max(1, context.pageSize - 1),
-  })),
-  cursorMove("cursor.first", "commands.cursor.first", () => ({ to: "first" })),
-  cursorMove("cursor.last", "commands.cursor.last", () => ({ to: "last" })),
-  {
-    id: "selection.toggleAndDown",
-    titleKey: "commands.selection.toggleAndDown",
-    // The roots overview has nothing to select.
-    isEnabled: (context) =>
-      activeTab(context.workspace).location !== null && cursorRow(context) !== undefined,
-    run: (context) => {
-      const row = cursorRow(context);
-      if (row === undefined) return;
-      context.dispatch({ type: "select", names: [row.name], mode: "toggle" });
-      moveTo(context, moveCursor(rows(context), row.name, { by: 1 }));
-    },
-  },
-  extend("selection.extendUp", "commands.selection.extendUp", -1),
-  extend("selection.extendDown", "commands.selection.extendDown", 1),
-  {
-    id: "selection.all",
-    titleKey: "commands.selection.all",
-    isEnabled: ({ workspace }) => activeTab(workspace).location !== null,
-    run: (context) =>
-      context.dispatch({ type: "select", names: rows(context).map((row) => row.name), mode: "replace" }),
-  },
-  {
-    id: "selection.clear",
-    titleKey: "commands.selection.clear",
-    run: ({ dispatch }) => dispatch({ type: "select", names: [], mode: "replace" }),
-  },
-  {
-    id: "tab.new",
-    titleKey: "commands.tab.new",
-    run: ({ workspace, dispatch, newTabId, tabDefaults }) => {
-      const tab = activeTab(workspace);
-      dispatch({
-        type: "openTab",
-        panel: workspace.activePanel,
-        id: newTabId(),
-        location: tab.location,
-        defaults: tabDefaults,
-      });
-    },
-  },
-  {
-    id: "tab.close",
-    titleKey: "commands.tab.close",
-    isEnabled: ({ workspace }) =>
-      workspace.panels[workspace.activePanel].tabs.length > 1 && !activeTab(workspace).locked,
-    run: ({ workspace, dispatch }) => dispatch({ type: "closeTab", tabId: activeTab(workspace).id }),
-  },
-  ...(["previous", "next"] as const).map(
-    (direction): BrowseCommand => ({
-      id: `tab.${direction}`,
-      titleKey: `commands.tab.${direction}`,
-      isEnabled: ({ workspace }) => workspace.panels[workspace.activePanel].tabs.length > 1,
-      run: ({ workspace, dispatch }) => {
-        const panel = workspace.panels[workspace.activePanel];
-        const index = panel.tabs.findIndex((tab) => tab.id === panel.activeTabId);
-        const step = direction === "next" ? 1 : -1;
-        const target = panel.tabs[(index + step + panel.tabs.length) % panel.tabs.length];
-        if (target !== undefined) dispatch({ type: "activateTab", tabId: target.id });
-      },
-    }),
-  ),
-  ...Array.from(
-    { length: 9 },
-    (_, index): BrowseCommand => ({
-      id: `tab.goto${index + 1}`,
-      titleKey: "commands.tab.goto",
-      isEnabled: ({ workspace }) => workspace.panels[workspace.activePanel].tabs.length > index,
-      run: ({ workspace, dispatch }) => {
-        const target = workspace.panels[workspace.activePanel].tabs[index];
-        if (target !== undefined) dispatch({ type: "activateTab", tabId: target.id });
-      },
-    }),
-  ),
-  {
-    id: "tab.toggleLock",
-    titleKey: "commands.tab.toggleLock",
-    run: ({ workspace, dispatch }) => {
-      const tab = activeTab(workspace);
-      dispatch({ type: "setLocked", tabId: tab.id, locked: !tab.locked });
-    },
-  },
+  ...CURSOR_COMMANDS,
+  ...SELECTION_COMMANDS,
+  ...TAB_STRIP_COMMANDS,
   ...([0, 1] as const).map(
     (panel): BrowseCommand => ({
       id: panel === 0 ? "root.chooseLeft" : "root.chooseRight",
       titleKey: panel === 0 ? "commands.root.chooseLeft" : "commands.root.chooseRight",
+      icon: "roots",
       // Shows the roots overview in that panel, cursor on the root shown now.
       run: (context) => {
         const location = activeTab(context.workspace, panel).location;
@@ -298,16 +131,19 @@ export const BROWSE_COMMANDS: readonly BrowseCommand[] = [
   {
     id: "path.edit",
     titleKey: "commands.path.edit",
+    icon: "editPath",
     run: ({ workspace, editPath }) => editPath(workspace.activePanel),
   },
   {
     id: "view.refresh",
     titleKey: "commands.view.refresh",
+    icon: "refresh",
     run: ({ workspace, refresh }) => refresh(workspace.activePanel),
   },
   {
     id: "view.toggleHidden",
     titleKey: "commands.view.toggleHidden",
+    icon: "showHidden",
     run: ({ workspace, dispatch }) =>
       dispatch({ type: "setShowHidden", showHidden: !activeTab(workspace).showHidden }),
   },
@@ -315,6 +151,7 @@ export const BROWSE_COMMANDS: readonly BrowseCommand[] = [
     (key): BrowseCommand => ({
       id: `view.sortBy.${key}`,
       titleKey: `commands.view.sortBy.${key}`,
+      icon: SORT_ICONS[key],
       // Choosing the current key again reverses the direction.
       run: ({ workspace, dispatch }) => {
         const { sort } = activeTab(workspace);

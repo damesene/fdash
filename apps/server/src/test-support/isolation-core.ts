@@ -7,6 +7,8 @@ import {
   InProcessEventBus,
   killProcessGroup,
   LocalRootRegistry,
+  SYSTEM_POOL_TIMERS,
+  SystemClock,
   UuidV7IdGenerator,
   WORKER_JOB_ARG,
 } from "@fdash/adapters-node";
@@ -14,6 +16,8 @@ import { MemoryPlanStore, SqliteDatabase, SqliteJobRepository } from "@fdash/ada
 import {
   FakeIdentityProvider,
   FixedAccessPolicy,
+  InMemoryBookmarkRepository,
+  InMemoryTabSetRepository,
   InMemoryUserSettingsRepository,
   RecordingLogger,
 } from "@fdash/application/testing";
@@ -43,7 +47,7 @@ export async function createIsolationCore(
   const logger = new RecordingLogger();
   const roots = await LocalRootRegistry.open([{ id: "media", path: join(dir, "media"), writable: true }]);
   const database = SqliteDatabase.open(join(dir, "fdash.db"));
-  const clock = { now: () => Date.now() };
+  const clock = new SystemClock();
   const core = createCore({
     roots,
     identity: new FakeIdentityProvider(),
@@ -52,6 +56,8 @@ export async function createIsolationCore(
     clock,
     ids: new UuidV7IdGenerator(),
     settings: new InMemoryUserSettingsRepository(),
+    tabSets: new InMemoryTabSetRepository(),
+    bookmarks: new InMemoryBookmarkRepository(),
     jobs: new SqliteJobRepository(database),
     plans: new MemoryPlanStore({ clock, ttlMs: 60_000, maxPerUser: 10, maxTotalBytes: 1 << 20 }),
     pool: new ForkWorkerPool({
@@ -61,11 +67,7 @@ export async function createIsolationCore(
       describeRoot: (rootId) => roots.describeForWorker(rootId),
       roots,
       logger,
-      timers: {
-        setTimeout: (callback, ms) => setTimeout(callback, ms),
-        clearTimeout: (handle) => clearTimeout(handle as NodeJS.Timeout),
-        now: () => Date.now(),
-      },
+      timers: SYSTEM_POOL_TIMERS,
       heartbeatIntervalMs: 200,
       // Long by default: a finished worker must end by itself, never by the heartbeat timeout.
       heartbeatTimeoutMs: options.heartbeatTimeoutMs ?? 30_000,

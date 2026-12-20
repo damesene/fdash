@@ -1,3 +1,4 @@
+import { mkdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -7,12 +8,15 @@ import {
   findWorkerOrphans,
   heartbeatIntervalFor,
   InProcessEventBus,
+  JsonBookmarkRepository,
+  JsonTabSetRepository,
   JsonUserSettingsRepository,
   killProcessGroup,
   LocalRootRegistry,
   loadConfig,
   PinoLogger,
   SingleUserIdentityProvider,
+  SYSTEM_POOL_TIMERS,
   SystemClock,
   UuidV7IdGenerator,
   WORKER_JOB_ARG,
@@ -39,16 +43,31 @@ const logger = PinoLogger.create({ level: config.server.logLevel });
 
 // State files live next to the configuration (`/config/users/<userId>/settings.json`, brief 13).
 const settings = new JsonUserSettingsRepository(dirname(configFile));
-const stored = await settings.verifyAll();
-if (!stored.ok) {
-  // Brief 10.2: an invalid state file stops startup; it is never silently replaced.
-  console.error(`${stored.error.message}: ${JSON.stringify(stored.error.details)}`);
-  process.exit(1);
+const tabSets = new JsonTabSetRepository(dirname(configFile));
+const bookmarks = new JsonBookmarkRepository(dirname(configFile));
+for (const store of [settings, tabSets, bookmarks]) {
+  const stored = await store.verifyAll();
+  if (!stored.ok) {
+    // Brief 10.2: an invalid state file stops startup; it is never silently replaced.
+    console.error(`${stored.error.message}: ${JSON.stringify(stored.error.details)}`);
+    process.exit(1);
+  }
 }
 
 const clock = new SystemClock();
-// Brief 10.3: the job database lives next to the configuration, on a local disk.
-const database = SqliteDatabase.open(join(dirname(configFile), "fdash.db"));
+// Brief 10.3: the job database lives next to the configuration, on a local disk. The folder may not
+// exist yet on a first start without a configuration file; it cannot be written, say so clearly.
+const stateDir = dirname(configFile);
+let database: SqliteDatabase;
+try {
+  mkdirSync(stateDir, { recursive: true });
+  database = SqliteDatabase.open(join(stateDir, "fdash.db"));
+} catch (error) {
+  console.error(
+    `Cannot open the job database in ${stateDir} (it must be a writable folder): ${String(error)}`,
+  );
+  process.exit(1);
+}
 const roots = await LocalRootRegistry.open(config.roots);
 /** Heap limit of one worker process (P-14); copies stream, so a job needs far less. */
 const WORKER_MAX_HEAP_MEGABYTES = 1024;
@@ -65,11 +84,7 @@ const pool = new ForkWorkerPool({
   describeRoot: (rootId) => roots.describeForWorker(rootId),
   roots,
   logger,
-  timers: {
-    setTimeout: (callback, ms) => setTimeout(callback, ms),
-    clearTimeout: (handle) => clearTimeout(handle as NodeJS.Timeout),
-    now: () => Date.now(),
-  },
+  timers: SYSTEM_POOL_TIMERS,
   // Derived from the timeout, so a short configured timeout never kills a waiting worker (P-9).
   heartbeatIntervalMs: heartbeatIntervalFor(config.jobs.heartbeatTimeoutSeconds * 1000),
   heartbeatTimeoutMs: config.jobs.heartbeatTimeoutSeconds * 1000,
@@ -89,6 +104,8 @@ const core = createCore({
   clock,
   ids,
   settings,
+  tabSets,
+  bookmarks,
   jobs: new SqliteJobRepository(database),
   plans: new MemoryPlanStore({
     clock,

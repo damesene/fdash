@@ -64,7 +64,7 @@ describe("InMemoryJobRepository", () => {
     expect([...unwrap(await repo.completedStepRefs(a.id))]).toEqual(["0:"]);
   });
 
-  it("prunes old finished jobs and stale drafts only", async () => {
+  it("prunes old finished jobs only, never drafts", async () => {
     const repo = new InMemoryJobRepository();
     const finished = {
       ...createPlanJob({ id: "j1" as JobId, ownerId: alice, plan, now: 1 }),
@@ -73,13 +73,20 @@ describe("InMemoryJobRepository", () => {
     };
     const recent = { ...finished, id: "j2" as JobId, finishedAt: 100 };
     const queued = createPlanJob({ id: "j3" as JobId, ownerId: alice, plan, now: 1 });
-    for (const job of [finished, recent, queued]) await repo.save(job);
-    expect(unwrap(await repo.prune({ finishedBefore: 50, draftsCreatedBefore: 50 }))).toBe(1);
+    const { plan: _plan, ...noPlan } = queued;
+    const draft = {
+      ...noPlan,
+      id: "j4" as JobId,
+      status: "draft" as const,
+      draft: { mode: "copy" as const, sources: [] },
+    };
+    for (const job of [finished, recent, queued, draft]) await repo.save(job);
+    expect(unwrap(await repo.prune({ finishedBefore: 50 }))).toBe(1);
     expect(
       unwrap(await repo.list({ owner: "all" }))
         .map((j) => j.id)
         .sort(),
-    ).toEqual(["j2", "j3"]);
+    ).toEqual(["j2", "j3", "j4"]);
   });
 });
 
@@ -104,6 +111,16 @@ describe("InMemoryTabSetRepository", () => {
     expect((await repo.save(alice, set, undefined)).ok).toBe(false);
     expect((await repo.delete(alice, "t", 1)).ok).toBe(false);
     expect((await repo.delete(alice, "t", 2)).ok).toBe(true);
+  });
+
+  it("never repeats a revision when a set is deleted and created again", async () => {
+    const repo = new InMemoryTabSetRepository();
+    const set = { id: "t", ownerId: alice, name: "x", panels: [[], []] as const, updatedAt: 1 };
+    unwrap(await repo.save(alice, set, undefined));
+    unwrap(await repo.delete(alice, "t", 1));
+    expect(unwrap(await repo.save(alice, set, undefined)).revision).toBe(2);
+    const stale = await repo.save(alice, { ...set, name: "stale" }, 1);
+    expect(!stale.ok && stale.error.code).toBe("CONFLICT");
   });
 });
 

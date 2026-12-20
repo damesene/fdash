@@ -1,7 +1,9 @@
 import { type DomainError, domainError, err, ok, type Result, type UserId } from "@fdash/domain";
+import type { BookmarkRepository } from "../ports/bookmark-repository.ts";
 import type { TabSetRepository } from "../ports/tab-set-repository.ts";
 import type { UserSettingsRepository } from "../ports/user-settings-repository.ts";
 import {
+  type Bookmark,
   DEFAULT_USER_SETTINGS,
   type Revisioned,
   type TabSet,
@@ -39,6 +41,8 @@ export class InMemoryUserSettingsRepository implements UserSettingsRepository {
 
 export class InMemoryTabSetRepository implements TabSetRepository {
   readonly #sets = new Map<string, TabSet>();
+  /** Highest revision given per owner, so revisions never repeat after a delete. */
+  readonly #lastRevision = new Map<UserId, number>();
 
   async list(ownerId: UserId): Promise<Result<readonly TabSet[], DomainError>> {
     return ok([...this.#sets.values()].filter((set) => set.ownerId === ownerId));
@@ -61,7 +65,9 @@ export class InMemoryTabSetRepository implements TabSetRepository {
         ? err(domainError("NOT_FOUND", "Tab set not found", { id: tabSet.id }))
         : err(conflict(existing.revision));
     }
-    const stored: TabSet = { ...tabSet, revision: (existing?.revision ?? 0) + 1 };
+    const revision = (this.#lastRevision.get(ownerId) ?? 0) + 1;
+    this.#lastRevision.set(ownerId, revision);
+    const stored: TabSet = { ...tabSet, revision };
     this.#sets.set(tabSet.id, stored);
     return ok(stored);
   }
@@ -76,5 +82,27 @@ export class InMemoryTabSetRepository implements TabSetRepository {
     }
     this.#sets.delete(id);
     return ok();
+  }
+}
+
+export class InMemoryBookmarkRepository implements BookmarkRepository {
+  readonly #lists = new Map<UserId, Revisioned<readonly Bookmark[]>>();
+
+  async get(userId: UserId): Promise<Result<Revisioned<readonly Bookmark[]>, DomainError>> {
+    return ok(this.#lists.get(userId) ?? { value: [], revision: 0 });
+  }
+
+  async replace(
+    userId: UserId,
+    bookmarks: readonly Bookmark[],
+    baseRevision: number,
+  ): Promise<Result<Revisioned<readonly Bookmark[]>, DomainError>> {
+    const current = this.#lists.get(userId) ?? { value: [], revision: 0 };
+    if (current.revision !== baseRevision) {
+      return err(conflict(current.revision));
+    }
+    const next = { value: [...bookmarks], revision: current.revision + 1 };
+    this.#lists.set(userId, next);
+    return ok(next);
   }
 }

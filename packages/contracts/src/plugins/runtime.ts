@@ -2,7 +2,7 @@
  * DRAFT for M5: interfaces plugin server code programs against for archive-like plugins (brief
  * 8.5). Types only: `@fdash/plugin-sdk/server` re-exports them, the plugin host and the job worker
  * implement them without importing the SDK. Paths are strings: VfsPath wire format for core paths
- * (`media:/dir/a.txt`), and `/inner/path` inside a mounted archive. Plugins never see OS paths.
+ * (`/media/dir/a.txt`), and `/inner/path` inside a mounted archive. Plugins never see OS paths.
  * Failures are thrown (`Error` with a message); the core reports them as `PLUGIN_ERROR`.
  */
 

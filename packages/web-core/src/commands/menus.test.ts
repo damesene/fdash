@@ -1,0 +1,176 @@
+import { describe, expect, it } from "vitest";
+import { DEFAULT_ACTION_BAR_ORDER, reorderActionBar } from "./action-bar-order.ts";
+import {
+  actionBarItems,
+  FILE_MENU_COMMAND_IDS,
+  type MenuState,
+  menuCommandIds,
+  menuEntries,
+} from "./menus.ts";
+import { PATH_MENU_COMMAND_IDS } from "./tab-commands.ts";
+
+const state = (enabled: readonly string[], overrides: Partial<MenuState> = {}): MenuState => ({
+  selectionMode: false,
+  selectionCount: 0,
+  hasDraft: false,
+  actionBar: { order: DEFAULT_ACTION_BAR_ORDER, slots: { browsing: 7, selection: 6 } },
+  isEnabled: (id) => enabled.includes(id),
+  iconOf: (id) => (id === "entry.delete" ? "delete" : id === "clipboard.copy" ? "copy" : "command"),
+  ...overrides,
+});
+
+describe("the More menu", () => {
+  it("lists the rest of the mode's list after the bar's icons, those that cannot run too", () => {
+    expect(menuCommandIds("more", state([]))).toEqual(
+      DEFAULT_ACTION_BAR_ORDER.browsing
+        .slice(6)
+        .filter((id) => id !== "clipboard.paste")
+        .slice(1),
+    );
+    const entries = menuEntries("more", state(["entry.download"]), () => []);
+    expect(entries.find((entry) => entry.commandId === "entry.download")?.enabled).toBe(true);
+    expect(entries.find((entry) => entry.commandId === "entry.delete")?.enabled).toBe(false);
+  });
+
+  it("follows the bar's slots and the user's order, and never repeats a bar item", () => {
+    const narrow = state([], {
+      actionBar: { order: DEFAULT_ACTION_BAR_ORDER, slots: { browsing: 3, selection: 2 } },
+    });
+    expect(menuCommandIds("more", narrow).slice(0, 2)).toEqual(["view.sortMenu", "view.refresh"]);
+    const order = reorderActionBar(DEFAULT_ACTION_BAR_ORDER, "browsing", 4, 99);
+    const moved = state([], { actionBar: { order, slots: { browsing: 7, selection: 6 } } });
+    expect(menuCommandIds("more", moved).at(-1)).toBe("view.refresh");
+    for (const current of [narrow, moved, state([], { selectionMode: true, selectionCount: 2 })]) {
+      const icons = actionBarItems(current).flatMap((item) =>
+        item.kind === "command" ? [item.commandId] : [],
+      );
+      expect(menuCommandIds("more", current).filter((id) => icons.includes(id))).toEqual([]);
+    }
+  });
+
+  it("keeps the bar's own commands enabled", () => {
+    const items = actionBarItems(state(["selection.all", "view.refresh", "folder.create"]));
+    const enabled = items.flatMap((item) =>
+      item.kind === "command" && item.enabled ? [item.commandId] : [],
+    );
+    expect(enabled).toEqual(["folder.create", "selection.all", "view.refresh"]);
+  });
+
+  it("lists only actions on the entries or the folder, never navigation, tabs, path, bookmarks or jobs", () => {
+    const elsewhere = [
+      "navigate.parent",
+      "navigate.back",
+      "navigate.forward",
+      "tab.new",
+      "tab.close",
+      "tab.duplicate",
+      "tab.toggleLock",
+      "tabSet.save",
+      "bookmark.add",
+      "bookmark.remove",
+      "path.edit",
+      "path.copy",
+      "jobs.toggle",
+      "selection.clear",
+    ];
+    for (const selectionMode of [false, true]) {
+      const ids = menuCommandIds("more", state(elsewhere, { selectionMode, selectionCount: 1 }));
+      expect(ids.filter((id) => elsewhere.includes(id))).toEqual([]);
+    }
+  });
+
+  it("moves the selection menu's commands out of the lists in selection mode", () => {
+    const current = state([], { selectionMode: true, selectionCount: 2 });
+    const items = actionBarItems(current);
+    expect(items.map((item) => (item.kind === "command" ? item.commandId : `menu:${item.menu}`))).toEqual([
+      "entry.delete",
+      "clipboard.copy",
+      "clipboard.cut",
+      "entry.rename",
+      "selection.info",
+      "menu:more",
+    ]);
+    expect(menuCommandIds("more", current)).toEqual(["entry.download", "folder.create", "file.upload"]);
+    expect(menuCommandIds("selection", current)).toEqual(["selection.all", "selection.invert"]);
+  });
+});
+
+describe("Copy to and Move to", () => {
+  it("are gone from every menu: Copy or Cut, then Paste where the items go (owner decision 2026-12-20)", () => {
+    const all = (selectionMode: boolean) =>
+      (["file", "tab", "path", "sort", "selection", "more"] as const).flatMap((menu) =>
+        menuCommandIds(menu, state(["file.copyTo", "file.moveTo"], { selectionMode, selectionCount: 1 })),
+      );
+    const lists = [
+      all(false),
+      all(true),
+      DEFAULT_ACTION_BAR_ORDER.browsing,
+      DEFAULT_ACTION_BAR_ORDER.selection,
+    ];
+    for (const ids of [...lists, FILE_MENU_COMMAND_IDS]) {
+      expect(ids).not.toContain("file.copyTo");
+      expect(ids).not.toContain("file.moveTo");
+    }
+  });
+});
+
+describe("the tab menu", () => {
+  it("lists only the bookmark command that applies, and disabled commands too", () => {
+    expect(menuCommandIds("tab", state(["bookmark.add"]))).toEqual([
+      "tab.close",
+      "tab.closeOthers",
+      "tab.closeAll",
+      "tab.copyToOther",
+      "tab.duplicate",
+      "tab.toggleLock",
+      "tab.setHome",
+      "tabSet.save",
+      "bookmark.add",
+    ]);
+    expect(menuCommandIds("tab", state(["bookmark.remove"]))).toContain("bookmark.remove");
+    expect(menuCommandIds("tab", state(["bookmark.remove"]))).not.toContain("bookmark.add");
+  });
+});
+
+describe("other menus", () => {
+  it("lists the path menu and Sort as they are", () => {
+    expect(menuCommandIds("path", state([]))).toEqual(PATH_MENU_COMMAND_IDS);
+    expect(menuCommandIds("sort", state([]))).toContain("view.sortBy.mtime");
+  });
+});
+
+describe("the file context menu", () => {
+  it("lists what can be done with the items and in the folder, disabled ones too", () => {
+    expect(menuCommandIds("file", state([]))).toEqual(FILE_MENU_COMMAND_IDS);
+    expect(FILE_MENU_COMMAND_IDS).toEqual(
+      expect.arrayContaining([
+        "entry.open",
+        "entry.openInNewTab",
+        "clipboard.copy",
+        "entry.delete",
+        "selection.info",
+      ]),
+    );
+  });
+
+  it("gives each item its icon, whether it can run and the first chord bound to it as the hint", () => {
+    const chords: Readonly<Record<string, readonly string[]>> = {
+      "entry.delete": ["F8", "Delete"],
+      "clipboard.copy": ["Ctrl+C"],
+    };
+    const entries = menuEntries("file", state(["entry.delete"]), (id) => chords[id] ?? []);
+    expect(entries.find((entry) => entry.commandId === "entry.delete")).toEqual({
+      commandId: "entry.delete",
+      icon: "delete",
+      enabled: true,
+      shortcut: "F8",
+    });
+    expect(entries.find((entry) => entry.commandId === "clipboard.copy")).toEqual({
+      commandId: "clipboard.copy",
+      icon: "copy",
+      enabled: false,
+      shortcut: "Ctrl+C",
+    });
+    expect(entries.find((entry) => entry.commandId === "entry.openInNewTab")?.shortcut).toBeNull();
+  });
+});

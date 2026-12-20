@@ -4,7 +4,9 @@ import type { WebSocket } from "@fastify/websocket";
 import { AllowAllAccessPolicy, SingleUserIdentityProvider, SystemClock } from "@fdash/adapters-node";
 import type { CoreEvent } from "@fdash/application";
 import {
+  InMemoryBookmarkRepository,
   InMemoryRootRegistry,
+  InMemoryTabSetRepository,
   InMemoryUserSettingsRepository,
   RecordingLogger,
 } from "@fdash/application/testing";
@@ -127,7 +129,7 @@ function job(id: string, ownerId: UserId) {
     id: id as PlanId,
     title: "New folder",
     origin: { kind: "core" },
-    operations: [{ type: "mkdir", path: unwrap(VfsPath.parseText("media:/new")) }],
+    operations: [{ type: "mkdir", path: unwrap(VfsPath.parseText("/media/new")) }],
     conflictPolicy: "skip",
     requiresConfirmation: false,
   };
@@ -148,6 +150,8 @@ describe("WS /api/v1/events", () => {
       logger: new RecordingLogger(),
       clock,
       settings: new InMemoryUserSettingsRepository(),
+      tabSets: new InMemoryTabSetRepository(),
+      bookmarks: new InMemoryBookmarkRepository(),
       ...jobTestDeps(clock),
     });
     app = await createHttpServer(core, {
@@ -175,7 +179,7 @@ describe("WS /api/v1/events", () => {
       payload: { apiVersion: "1.0.0", build: "build-7", startId: "start-1", resumed: false },
     });
     source.publish({ type: "job.updated", job: job("someone-elses", "other" as UserId) });
-    source.publish({ type: "fs.changed", path: unwrap(VfsPath.parseText("media:/secret")) });
+    source.publish({ type: "fs.changed", path: unwrap(VfsPath.parseText("/media/secret")) });
     source.publish({ type: "settings.changed", userId: "other" as UserId, revision: 9 });
     source.publish({ type: "job.updated", job: job("mine", OWNER) });
     source.publish({ type: "settings.changed", userId: OWNER, revision: 3 });

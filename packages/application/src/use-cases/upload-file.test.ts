@@ -1,4 +1,4 @@
-import { domainError, err, OWNER_IDENTITY, ok, parseEntryName, unwrap, VfsPath } from "@fdash/domain";
+import { domainError, err, OWNER_IDENTITY, ok, parseEntryName, unwrap } from "@fdash/domain";
 import { describe, expect, it } from "vitest";
 import { RootResolver } from "../mounts/root-resolver.ts";
 import type { AccessPolicy } from "../ports/access-policy.ts";
@@ -6,14 +6,18 @@ import type { ByteSource } from "../ports/vfs-provider.ts";
 import { FakeClock } from "../testing/fake-clock.ts";
 import { FixedAccessPolicy } from "../testing/fixed-access-policy.ts";
 import { InMemoryRootRegistry } from "../testing/in-memory-root-registry.ts";
-import { InMemoryUserSettingsRepository } from "../testing/in-memory-settings-repositories.ts";
+import {
+  InMemoryBookmarkRepository,
+  InMemoryTabSetRepository,
+  InMemoryUserSettingsRepository,
+} from "../testing/in-memory-settings-repositories.ts";
 import { InMemoryVfs } from "../testing/in-memory-vfs.ts";
 import { jobTestDeps } from "../testing/job-test-deps.ts";
+import { testPath as p } from "../testing/test-path.ts";
 import { decodeUtf8, encodeUtf8 } from "../testing/utf8.ts";
 import { STALE_UPLOAD_MS } from "./upload-file.ts";
 import { createUseCases } from "./use-cases.ts";
 
-const p = (text: string) => unwrap(VfsPath.parseText(text));
 const name = (text: string) => unwrap(parseEntryName(text));
 
 async function* bytes(...parts: string[]): ByteSource {
@@ -32,6 +36,8 @@ function setup(access: AccessPolicy = new FixedAccessPolicy("allow")) {
     resolver: new RootResolver({ registry: roots, clock, idleGraceMs: 1000 }),
     access,
     settings: new InMemoryUserSettingsRepository(),
+    tabSets: new InMemoryTabSetRepository(),
+    bookmarks: new InMemoryBookmarkRepository(),
     limits: { maxWriteFileBytes: 1024, maxUploadBytes: 10 },
   };
   return { media, clock, upload: createUseCases(deps).uploadFile };
@@ -45,7 +51,7 @@ async function text(vfs: InMemoryVfs, path: string): Promise<string> {
 }
 
 const names = async (vfs: InMemoryVfs) =>
-  unwrap(await vfs.list(p("media:/up")))
+  unwrap(await vfs.list(p("/media/up")))
     .entries.map((entry) => entry.name)
     .sort();
 
@@ -54,21 +60,21 @@ describe("UploadFile", () => {
     const { media, upload } = setup();
     const entry = unwrap(
       await upload.execute(OWNER_IDENTITY, {
-        dir: p("media:/up"),
+        dir: p("/media/up"),
         name: name("b.txt"),
         data: bytes("he", "llo"),
         conflict: "fail",
       }),
     );
     expect(entry).toMatchObject({ name: "b.txt", size: 5 });
-    expect(await text(media, "media:/up/b.txt")).toBe("hello");
+    expect(await text(media, "/media/up/b.txt")).toBe("hello");
   });
 
   it("handles an existing name as asked: fail, rename or overwrite, never a folder", async () => {
     const { media, upload } = setup();
     const run = (conflict: "fail" | "overwrite" | "rename", target = "a.txt") =>
       upload.execute(OWNER_IDENTITY, {
-        dir: p("media:/up"),
+        dir: p("/media/up"),
         name: name(target),
         data: bytes("new"),
         conflict,
@@ -77,7 +83,7 @@ describe("UploadFile", () => {
     expect(!failed.ok && failed.error.code).toBe("ALREADY_EXISTS");
     expect(unwrap(await run("rename")).name).toBe("a (2).txt");
     unwrap(await run("overwrite"));
-    expect(await text(media, "media:/up/a.txt")).toBe("new");
+    expect(await text(media, "/media/up/a.txt")).toBe("new");
     const folder = await run("overwrite", "dir");
     expect(!folder.ok && folder.error.code).toBe("ALREADY_EXISTS");
   });
@@ -85,7 +91,7 @@ describe("UploadFile", () => {
   it("refuses a file over the limit and leaves nothing behind", async () => {
     const { media, upload } = setup();
     const result = await upload.execute(OWNER_IDENTITY, {
-      dir: p("media:/up"),
+      dir: p("/media/up"),
       name: name("big.bin"),
       data: bytes("123456", "789012"),
       conflict: "fail",
@@ -106,7 +112,7 @@ describe("UploadFile", () => {
     };
     const { media, upload } = setup(access);
     const result = await upload.execute(OWNER_IDENTITY, {
-      dir: p("media:/up"),
+      dir: p("/media/up"),
       name: name("a.txt"),
       data: bytes("x"),
       conflict: "rename",
@@ -124,15 +130,15 @@ describe("UploadFile", () => {
     }
     const entry = unwrap(
       await upload.execute(OWNER_IDENTITY, {
-        dir: p("media:/up"),
+        dir: p("/media/up"),
         name: name("a.txt"),
         data: racing(),
         conflict: "rename",
       }),
     );
     expect(entry.name).toBe("a (3).txt");
-    expect(await text(media, "media:/up/a (3).txt")).toBe("new");
-    expect(await text(media, "media:/up/a (2).txt")).toBe("other");
+    expect(await text(media, "/media/up/a (3).txt")).toBe("new");
+    expect(await text(media, "/media/up/a (2).txt")).toBe("other");
     expect(await names(media)).toEqual(["a (2).txt", "a (3).txt", "a.txt", "dir"]);
   });
 
@@ -146,7 +152,7 @@ describe("UploadFile", () => {
       .seedDir("/up/.fdash-upload-dir");
     unwrap(
       await upload.execute(OWNER_IDENTITY, {
-        dir: p("media:/up"),
+        dir: p("/media/up"),
         name: name("b.txt"),
         data: bytes("b"),
         conflict: "fail",

@@ -1,11 +1,14 @@
 import type { JobAnswer, WorkerEvent, WorkerHandle } from "@fdash/application";
-import type { DomainError, Result } from "@fdash/domain";
+import type { DomainError, JobProgress, Result } from "@fdash/domain";
+
+const WAITING_PROGRESS: JobProgress = { phase: "scanning", waiting: true, bytesDone: 0, itemsDone: 0 };
 
 /**
  * A job worker whose process starts only after `gate` (P-8): a job resumed while the cleanup worker
  * still removes its old partial files must not write partial files of the same names meanwhile.
  * Until the process exists, a cancel or a kill ends the job at once without starting it, with the
- * events a worker would send (`result` cancelled and `exited`, or `exited` alone).
+ * events a worker would send (`result` cancelled and `exited`, or `exited` alone). Meanwhile the job
+ * reports progress with `waiting` set, so a client shows it waits instead of a stalled scan (R-B1).
  */
 export class GatedWorker implements WorkerHandle {
   readonly #listener: (event: WorkerEvent) => void;
@@ -18,6 +21,11 @@ export class GatedWorker implements WorkerHandle {
     listener: (event: WorkerEvent) => void,
   ) {
     this.#listener = listener;
+    // Events never arrive inside the caller's own call, like a worker's.
+    void Promise.resolve().then(() => {
+      if (this.#ended || this.#inner !== undefined) return;
+      this.#listener({ type: "progress", progress: WAITING_PROGRESS });
+    });
     void gate.then(() => {
       if (this.#ended) return;
       const started = spawn();

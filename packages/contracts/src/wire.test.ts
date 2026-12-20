@@ -3,6 +3,7 @@ import { ApiErrorSchema, ERROR_CODES, VfsPathSchema } from "./common.ts";
 import { EntrySchema } from "./entries.ts";
 import { routes } from "./http/routes.ts";
 import {
+  announcedWorkerProtocolVersion,
   incompatibleWorkerProtocolDetails,
   SupervisorToWorkerSchema,
   WORKER_PROTOCOL_VERSION,
@@ -22,8 +23,8 @@ const plan = {
   title: "Copy",
   origin: { kind: "core" },
   operations: [
-    { type: "copy", from: pathDto("media:/a"), to: pathDto("backup:/a") },
-    { type: "writeFile", path: pathDto("media:/a.nfo"), contentBase64: "aGVsbG8=" },
+    { type: "copy", from: pathDto("/media/a"), to: pathDto("/backup/a") },
+    { type: "writeFile", path: pathDto("/media/a.nfo"), contentBase64: "aGVsbG8=" },
   ],
   conflictPolicy: "ask",
   requiresConfirmation: false,
@@ -43,16 +44,16 @@ const job = {
 
 describe("shared shapes", () => {
   it.each([
-    pathDto("media:/"),
-    pathDto("media:/a/b"),
+    pathDto("/media"),
+    pathDto("/media/a/b"),
     { rootId: "my_root-2", segments: ["x y", "a:b", "c/d", { bytes: "/w==" }] },
-    pathDto("media:/a.zip//acme-zip.zip:/x"),
+    pathDto("/media/a.zip//acme-zip.zip:/x"),
   ])("accepts path %j", (value) => {
     expect(VfsPathSchema.safeParse(value).success).toBe(true);
   });
 
   it.each([
-    "media:/a",
+    "/media/a",
     { rootId: "Media", segments: [] },
     { rootId: "media", segments: [""] },
     { rootId: "media", segments: [{ bytes: "not base64!" }] },
@@ -73,7 +74,7 @@ describe("shared shapes", () => {
 
   it("accepts file times before 1970 and rejects fractional ones", () => {
     const entry = {
-      path: pathDto("media:/old.txt"),
+      path: pathDto("/media/old.txt"),
       displayName: "old.txt",
       kind: "file",
       size: 1,
@@ -84,10 +85,25 @@ describe("shared shapes", () => {
     expect(EntrySchema.safeParse({ ...entry, mtimeMs: 1.5 }).success).toBe(false);
   });
 
+  it("accepts an optional non-negative whole child count", () => {
+    const folder = {
+      path: pathDto("/media/Movies"),
+      displayName: "Movies",
+      kind: "directory",
+      mtimeMs: 0,
+      isHidden: false,
+    };
+    expect(EntrySchema.safeParse(folder).success).toBe(true);
+    expect(EntrySchema.safeParse({ ...folder, childCount: 0 }).success).toBe(true);
+    expect(EntrySchema.safeParse({ ...folder, childCount: 12 }).success).toBe(true);
+    expect(EntrySchema.safeParse({ ...folder, childCount: -1 }).success).toBe(false);
+    expect(EntrySchema.safeParse({ ...folder, childCount: 1.5 }).success).toBe(false);
+  });
+
   it("rejects non-base64 writeFile content", () => {
     const bad = {
       ...plan,
-      operations: [{ type: "writeFile", path: pathDto("media:/a"), contentBase64: "%%%" }],
+      operations: [{ type: "writeFile", path: pathDto("/media/a"), contentBase64: "%%%" }],
     };
     expect(PlanSchema.safeParse(bad).success).toBe(false);
   });
@@ -127,19 +143,19 @@ describe("HTTP route table", () => {
   });
 
   it("takes the text form of a path and plain flags in query strings", () => {
-    expect(routes.listDirectory.query.parse({ path: "media:/" })).toEqual({ path: "media:/" });
-    expect(routes.listDirectory.query.parse({ path: "media:/", hidden: "true" }).hidden).toBe("true");
-    expect(routes.listDirectory.query.safeParse({ path: "media:/", hidden: "yes" }).success).toBe(false);
+    expect(routes.listDirectory.query.parse({ path: "/media" })).toEqual({ path: "/media" });
+    expect(routes.listDirectory.query.parse({ path: "/media", hidden: "true" }).hidden).toBe("true");
+    expect(routes.listDirectory.query.safeParse({ path: "/media", hidden: "yes" }).success).toBe(false);
   });
 });
 
 describe("WebSocket messages", () => {
   it("accepts watch requests and caps their size", () => {
-    expect(WsClientMessageSchema.safeParse({ type: "watch", paths: [pathDto("media:/a")] }).success).toBe(
+    expect(WsClientMessageSchema.safeParse({ type: "watch", paths: [pathDto("/media/a")] }).success).toBe(
       true,
     );
     expect(
-      WsClientMessageSchema.safeParse({ type: "watch", paths: Array(201).fill(pathDto("media:/a")) }).success,
+      WsClientMessageSchema.safeParse({ type: "watch", paths: Array(201).fill(pathDto("/media/a")) }).success,
     ).toBe(false);
     expect(WsClientMessageSchema.safeParse({ type: "subscribeAll" }).success).toBe(false);
   });
@@ -243,7 +259,7 @@ describe("worker IPC protocol", () => {
     expect(
       WorkerToSupervisorSchema.safeParse({
         ...started,
-        partial: pathDto("media:/dir/.fdash-partial-job-1-3"),
+        partial: pathDto("/media/dir/.fdash-partial-job-1-3"),
       }).success,
     ).toBe(true);
     expect(WorkerToSupervisorSchema.safeParse({ ...started, partial: "/config/fdash.db" }).success).toBe(
@@ -272,6 +288,17 @@ describe("worker IPC protocol", () => {
     expect(incompatibleWorkerProtocolDetails({ worker: undefined, server: 2 }).workerVersion).toBe(
       "undefined",
     );
+  });
+
+  it("reads the announced protocol version of a first message before validating it", () => {
+    expect(announcedWorkerProtocolVersion({ type: "ready", protocolVersion: "v9", junk: 1 }, "ready")).toBe(
+      "v9",
+    );
+    expect(announcedWorkerProtocolVersion({ type: "start", protocolVersion: 3 }, "start")).toBe(3);
+    expect(announcedWorkerProtocolVersion({ type: "start", protocolVersion: 3 }, "ready")).toBeUndefined();
+    expect(announcedWorkerProtocolVersion({ type: "heartbeat" }, "ready")).toBeUndefined();
+    expect(announcedWorkerProtocolVersion(null, "ready")).toBeUndefined();
+    expect(announcedWorkerProtocolVersion("ready", "ready")).toBeUndefined();
   });
 });
 
@@ -348,6 +375,13 @@ describe("revisions of user data", () => {
     expect(UserSettingsPatchSchema.safeParse({ theme: "dark" }).success).toBe(true);
     expect(UserSettingsPatchSchema.safeParse({ colour: "red" }).success).toBe(false);
     expect(SaveTabSetRequestSchema.safeParse({ name: "Work", panels: [[], []] }).success).toBe(true);
+    const { MAX_TABS_PER_PANEL } = await import("./settings.ts");
+    const tabs = (count: number) => Array.from({ length: count }, (_, index) => pathDto(`/media/t${index}`));
+    const save = (left: number, right: number) =>
+      SaveTabSetRequestSchema.safeParse({ name: "Many", panels: [tabs(left), tabs(right)] }).success;
+    expect(save(MAX_TABS_PER_PANEL, MAX_TABS_PER_PANEL)).toBe(true);
+    expect(save(MAX_TABS_PER_PANEL + 1, 0)).toBe(false);
+    expect(save(0, MAX_TABS_PER_PANEL + 1)).toBe(false);
     expect(parseRevisionTag(revisionTag(7))).toBe(7);
     for (const bad of ['W/"7"', "7", '"07"', '"7", "8"', "*"])
       expect(parseRevisionTag(bad), bad).toBeUndefined();
@@ -368,6 +402,7 @@ describe("response enums (decisions log, G34)", () => {
         defaultViewMode: "details",
         defaultSort: { key: "name", dir: "asc" },
         showHidden: false,
+        actionBar: { browsing: ["view.refresh"], selection: [] },
       },
     };
     expect(UserSettingsResponseSchema.safeParse({ ...stored, addedLater: 1 }).success).toBe(true);

@@ -1,6 +1,6 @@
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures/test.ts";
 import { FdashApp } from "./pages/fdash-app.ts";
 
 /**
@@ -75,7 +75,9 @@ test("switches panels with Tab and swaps them with Ctrl+U", async ({ page }) => 
 test("selects with Insert, Space, Shift+arrows and Ctrl+A, clears with Escape", async ({ page }) => {
   const app = new FdashApp(page);
   await openMedia(app);
-  await app.press("End", "Insert", "Home", "Space");
+  await app.press("End", "Insert");
+  await app.cursorToFirstEntry();
+  await app.press("Space");
   await expect(app.left.selectedRows).toHaveCount(2);
   await app.left.expectCursor("Movies");
   await expect(app.left.status).toContainText("2 of 9 selected");
@@ -152,12 +154,17 @@ test("keeps the browser's own function keys away (F3, F5, F7 do not reload or se
   await app.press("Alt+t");
   await expect(app.left.tabs).toHaveCount(2);
   // F7 opens the new folder dialog; F8 and F5 pressed in it still never reach the browser.
-  for (const key of ["F5", "F3", "F7", "F8", "F5"])
-    expect(await app.pressIsKeptFromBrowser(key), key).toBe(true);
+  for (const key of ["F3", "F7", "F8", "F5"]) expect(await app.pressIsKeptFromBrowser(key), key).toBe(true);
   await app.fileDialog.expectOpen("New folder");
+  await app.fileDialog.cancel("New folder");
   // A reload would have reset the workspace to one tab per panel.
   await expect(app.left.tabs).toHaveCount(2);
-  await expect(app.functionKey("Copy")).toBeDisabled();
+  // The other panel shows no folder, so F5 asks for the target in the folder picker (M4); keys
+  // pressed there stay away from the browser too.
+  for (const key of ["F5", "F3", "F7", "F5"]) expect(await app.pressIsKeptFromBrowser(key), key).toBe(true);
+  await app.picker.expectOpen("Copy to folder");
+  await app.picker.cancel("Copy to folder");
+  await expect(app.left.tabs).toHaveCount(2);
 });
 
 test("downloads the file under the cursor with Enter", async ({ page }) => {
@@ -199,7 +206,7 @@ test("sorts and types a path with the keyboard only", async ({ page }) => {
   await app.press("Alt+l");
   await expect(app.left.pathField).toBeFocused();
   await app.press("Control+a");
-  await app.type("media:/Movies");
+  await app.type("/media/Movies");
   await app.press("Enter");
   await app.left.expectFolder("Movies");
   await app.left.expectFocused();
@@ -231,34 +238,30 @@ test("the settings dialog is modal: keys stay inside, Escape closes it and focus
     await app.press("Tab");
     await app.settings.expectFocusInside();
   }
-  // The app keymap does not act behind the dialog.
+  // The app keymap does not act behind the dialog (a tab it opened would show once it closed).
   await app.press("Alt+t");
-  await expect(app.left.tabs).toHaveCount(1);
   await app.press("Escape");
   await expect(app.settings.dialog).toHaveCount(0);
+  await expect(app.left.tabs).toHaveCount(1);
   await app.expectSettingsButtonFocused();
   await app.press("Alt+t");
   await expect(app.left.tabs).toHaveCount(2);
 });
 
-test("open tabs and tabs after a reload follow the stored view defaults", async ({ page, request }) => {
+test("open tabs and tabs after a reload follow the stored view defaults", async ({ page }) => {
   const app = new FdashApp(page);
   await openMedia(app);
   await app.openSettings();
   await app.settings.setShowHidden(true);
   await app.settings.save();
-  try {
-    // The open tab follows the changed default at once.
-    await expect(app.left.row(".hidden")).toBeVisible();
-    await app.open();
-    await app.type("me");
-    await app.press("Enter");
-    await expect(app.left.row(".hidden")).toBeVisible();
-  } finally {
-    const current = await request.get("/api/v1/me/settings");
-    await request.patch("/api/v1/me/settings", {
-      headers: { "x-fdash": "1", "if-match": current.headers().etag ?? "" },
-      data: { showHidden: false },
-    });
-  }
+  // The open tab follows the changed default at once.
+  await expect(app.left.row(".hidden")).toBeVisible();
+  // After a reload the restored tab still follows it, and so does a new tab.
+  await app.reload();
+  await app.left.expectFolder("media");
+  await expect(app.left.row(".hidden")).toBeVisible();
+  await app.press("Alt+t");
+  await expect(app.left.tabs).toHaveCount(2);
+  await app.left.expectFolder("media");
+  await expect(app.left.row(".hidden")).toBeVisible();
 });

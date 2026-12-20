@@ -22,6 +22,16 @@ export interface UserSettings {
   readonly showHidden: boolean;
   /** Home folder; when absent the first root is used. */
   readonly homeFolder?: VfsPath;
+  /**
+   * The phone's action bar as the user ordered it: command ids for browsing and for selection
+   * mode; an empty list is the default order. The web app interprets the ids.
+   */
+  readonly actionBar: ActionBarOrder;
+}
+
+export interface ActionBarOrder {
+  readonly browsing: readonly string[];
+  readonly selection: readonly string[];
 }
 
 export type UserSettingsPatch = Partial<UserSettings>;
@@ -46,6 +56,7 @@ export const DEFAULT_USER_SETTINGS: UserSettings = {
   defaultViewMode: "details",
   defaultSort: { key: "name", dir: "asc" },
   showHidden: false,
+  actionBar: { browsing: [], selection: [] },
 };
 
 /** A named, saved set of tabs, shared across devices. */
@@ -59,4 +70,11 @@ export interface TabSet {
   readonly updatedAt: number;
   /** Grows by one on every save, starting at 1 (D2). */
   readonly revision: number;
+}
+
+/** A bookmarked folder (brief 11.7 item 2), shown on the "Bookmarks" page with roots and tab sets. */
+export interface Bookmark {
+  readonly path: VfsPath;
+  /** Shown instead of the folder name when set. */
+  readonly label?: string;
 }

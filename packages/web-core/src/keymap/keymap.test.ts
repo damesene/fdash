@@ -1,7 +1,7 @@
 import { KeyChordSchema } from "@fdash/contracts";
 import { describe, expect, it } from "vitest";
 import { canonicalChord, chordOf, isTypingKey, type KeyInput } from "./chord.ts";
-import { allowedInTextInput, buildKeymap, DEFAULT_DESKTOP_KEYMAP } from "./keymap.ts";
+import { allowedInTextInput, buildKeymap, DEFAULT_DESKTOP_KEYMAP, knownOverrides } from "./keymap.ts";
 
 const press = (code: string, mods: Partial<KeyInput> = {}): KeyInput => ({
   code,
@@ -58,6 +58,29 @@ describe("keymap", () => {
     expect(keymap.chordsOf("entry.delete")).toEqual(["F8", "Delete"]);
   });
 
+  it("opens the bookmark hotlist with Ctrl+D (Total Commander's directory hotlist)", () => {
+    expect(buildKeymap(DEFAULT_DESKTOP_KEYMAP).commandFor("Ctrl+D")).toBe("bookmarks.hotlist");
+  });
+
+  it("binds Ctrl+C, Ctrl+X and Ctrl+V to the clipboard commands", () => {
+    const keymap = buildKeymap(DEFAULT_DESKTOP_KEYMAP);
+    expect(keymap.commandFor(chordOf(press("KeyC", { key: "c", ctrlKey: true })) ?? "")).toBe(
+      "clipboard.copy",
+    );
+    expect(keymap.commandFor("Ctrl+X")).toBe("clipboard.cut");
+    expect(keymap.commandFor("Ctrl+V")).toBe("clipboard.paste");
+  });
+
+  it("opens the context menu with Shift+F10 and the ContextMenu key", () => {
+    const keymap = buildKeymap(DEFAULT_DESKTOP_KEYMAP);
+    expect(keymap.commandFor(chordOf(press("F10", { key: "F10", shiftKey: true })) ?? "")).toBe(
+      "entry.contextMenu",
+    );
+    expect(keymap.commandFor(chordOf(press("ContextMenu", { key: "ContextMenu" })) ?? "")).toBe(
+      "entry.contextMenu",
+    );
+  });
+
   it("avoids shortcuts browsers keep for themselves", () => {
     const keymap = buildKeymap(DEFAULT_DESKTOP_KEYMAP);
     for (const reserved of ["Ctrl+T", "Ctrl+W", "Ctrl+N", "Ctrl+Tab", "Meta+T", "Meta+W"]) {
@@ -82,5 +105,19 @@ describe("keymap", () => {
   it("lets only Escape through while typing in a text field", () => {
     expect(allowedInTextInput("Escape")).toBe(true);
     expect(allowedInTextInput("Enter")).toBe(false);
+  });
+
+  it("drops stored overrides of commands that no longer exist, keeping registered ones (M4-3)", () => {
+    const stored = { "file.copyTo": ["F5"], "entry.copy": ["Ctrl+F5"], "plugin.x.run": ["Ctrl+F6"] };
+    const known = knownOverrides(DEFAULT_DESKTOP_KEYMAP, stored, (id) => id === "plugin.x.run");
+    expect(known).toEqual({ "entry.copy": ["Ctrl+F5"], "plugin.x.run": ["Ctrl+F6"] });
+    const keymap = buildKeymap(DEFAULT_DESKTOP_KEYMAP, { "a.removed": ["F7"], ...known });
+    expect(keymap.commandFor("F7")).toBe("a.removed");
+    const live = buildKeymap(
+      DEFAULT_DESKTOP_KEYMAP,
+      knownOverrides(DEFAULT_DESKTOP_KEYMAP, { "a.removed": ["F7"] }, () => false),
+    );
+    expect(live.commandFor("F7")).toBe("folder.create");
+    expect(live.conflicts).toEqual([]);
   });
 });

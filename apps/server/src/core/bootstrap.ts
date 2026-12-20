@@ -1,5 +1,6 @@
 import {
   type AccessPolicy,
+  type BookmarkRepository,
   type Clock,
   createUseCases,
   type EventPublisher,
@@ -12,6 +13,7 @@ import {
   type PlanStore,
   type RootRegistry,
   RootResolver,
+  type TabSetRepository,
   type UseCases,
   type UserSettingsRepository,
   type WorkerPool,
@@ -42,6 +44,8 @@ export interface CoreDependencies {
   readonly clock: Clock;
   readonly ids: IdGenerator;
   readonly settings: UserSettingsRepository;
+  readonly tabSets: TabSetRepository;
+  readonly bookmarks: BookmarkRepository;
   readonly jobs: JobRepository;
   readonly plans: PlanStore;
   readonly pool: WorkerPool;
@@ -85,6 +89,7 @@ export function createCore(deps: CoreDependencies): Core {
     maintenance: new Maintenance({
       plans: deps.plans,
       jobs: deps.jobs,
+      scheduler: coordinator,
       clock: deps.clock,
       logger: deps.logger,
       jobRetentionMs,
@@ -99,6 +104,8 @@ export function createCore(deps: CoreDependencies): Core {
       }),
       access: deps.access,
       settings: deps.settings,
+      tabSets: deps.tabSets,
+      bookmarks: deps.bookmarks,
       events: deps.events,
       jobs: deps.jobs,
       plans: deps.plans,

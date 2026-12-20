@@ -17,7 +17,7 @@ export interface MountSpec {
 
 /**
  * Identity of the tree a path lives in: the configured root id for a configured root, a canonical
- * text for a mount (`media:/a.zip//acme-zip.zip`). Use it as a map key (providers, capabilities,
+ * text for a mount (`/media/a.zip//acme-zip.zip`). Use it as a map key (providers, capabilities,
  * mount lifetimes); never parse it.
  */
 export type RootKey = Brand<string, "RootKey">;
@@ -34,10 +34,12 @@ const MOUNT_SEPARATOR = "//";
  * - Wire and storage use the structured form `{ rootId, mount?, segments[] }` (mapped at the
  *   boundaries). `rootId` is always the configured root, also for a path inside a mount, so access
  *   rules per root apply to archives too.
- * - The text form (`toString`, `parseText`) is for display and URLs only:
- *   `media:/Movies/Alien (1979)`, inside a mount `media:/a.zip//acme-zip.zip:/dir/file`. In names,
- *   `%`, `/`, `:`, control characters and escaped bytes are percent-encoded, so the text is
- *   unambiguous for any name.
+ * - The text form (`toString`, `parseText`) is for display and URLs only, Unix-like with the root id
+ *   as the first segment: `/media` (a root), `/media/Movies/Alien (1979)`, inside a mount
+ *   `/media/a.zip//acme-zip.zip:/dir/file`. In names, `%`, `/`, `:`, control characters and
+ *   escaped bytes are percent-encoded, so the text is unambiguous for any name and each path has
+ *   exactly one text. Root ids cannot contain `/`, `%` or `:` (`parseRootId`). The roots overview
+ *   is not a path; clients show it as `/`.
  * - The domain never sees OS paths. Instances are immutable and created only through the factories.
  */
 export class VfsPath {
@@ -77,14 +79,15 @@ export class VfsPath {
   }
 
   /**
-   * Parses the part after `rootId:` of the text form in a configured root. Must start with `/`; `/`
-   * alone is the root. Empty segments, `.` and `..` are rejected rather than normalised.
+   * Parses a path relative to a configured root (`/Movies/a`, the text form without the root id).
+   * Must start with `/`; `/` alone is the root. Empty segments, `.` and `..` are rejected rather
+   * than normalised.
    */
   static parse(rootId: RootId, text: string): Result<VfsPath, DomainError> {
     return VfsPath.root(rootId).resolveText(text);
   }
 
-  /** Parses the full text form, mounts included (`media:/a.zip//acme-zip.zip:/x`). */
+  /** Parses the full text form, mounts included (`/media/a.zip//acme-zip.zip:/x`). */
   static parseText(text: string): Result<VfsPath, DomainError> {
     return parseTextAtDepth(text, 0);
   }
@@ -172,13 +175,16 @@ export class VfsPath {
     return this.contains(descendant) ? descendant.segments.slice(this.segments.length) : undefined;
   }
 
-  /** `/a/b` with escaped names (the part after `<root>:`). */
+  /** `/a/b` with escaped names, relative to the root or mount directory (`/` for that directory). */
   get pathText(): string {
     return `/${this.segments.map(encodeSegment).join("/")}`;
   }
 
-  /** Text form for display and URLs. */
+  /** Text form for display and URLs: `/media/a/b`, in a mount `/media/a.zip//acme-zip.zip:/x`. */
   toString(): string {
+    if (this.mount === undefined) {
+      return `/${this.rootId}${this.segments.map((segment) => `/${encodeSegment(segment)}`).join("")}`;
+    }
     return `${this.rootKey}:${this.pathText}`;
   }
 }
@@ -245,12 +251,7 @@ export function decodeSegment(text: string): Result<EntryName, DomainError> {
 function parseTextAtDepth(text: string, depth: number): Result<VfsPath, DomainError> {
   const separator = text.lastIndexOf(MOUNT_SEPARATOR);
   if (separator === -1) {
-    const colon = text.indexOf(":");
-    if (colon <= 0) {
-      return err(domainError("VALIDATION_ERROR", "Path must look like 'rootId:/path'", { path: text }));
-    }
-    const rootId = parseRootId(text.slice(0, colon));
-    return rootId.ok ? VfsPath.parse(rootId.value, text.slice(colon + 1)) : rootId;
+    return parseRootText(text);
   }
   if (depth >= MAX_MOUNT_DEPTH) {
     return err(domainError("VALIDATION_ERROR", `Mounts nest at most ${MAX_MOUNT_DEPTH} levels deep`));
@@ -269,4 +270,24 @@ function parseTextAtDepth(text: string, depth: number): Result<VfsPath, DomainEr
   }
   const root = VfsPath.mountRoot({ source: source.value, providerId: providerId.value });
   return root.ok ? root.value.resolveText(text.slice(colon + 1)) : root;
+}
+
+/** `/rootId` or `/rootId/a/b` (no trailing `/`, so a root has one text). */
+function parseRootText(text: string): Result<VfsPath, DomainError> {
+  if (!text.startsWith("/") || text === "/") {
+    return err(domainError("VALIDATION_ERROR", "Path must look like '/rootId/path'", { path: text }));
+  }
+  const slash = text.indexOf("/", 1);
+  const rootId = parseRootId(slash === -1 ? text.slice(1) : text.slice(1, slash));
+  if (!rootId.ok) {
+    return rootId;
+  }
+  if (slash === -1) {
+    return ok(VfsPath.root(rootId.value));
+  }
+  const rest = text.slice(slash);
+  if (rest === "/") {
+    return err(domainError("INVALID_NAME", "Path must not end with '/'", { path: text }));
+  }
+  return VfsPath.parse(rootId.value, rest);
 }

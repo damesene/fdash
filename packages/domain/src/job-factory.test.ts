@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { JobId, PlanId, UserId } from "./ids.ts";
-import { addToDraft, consumeCutDraft, createDraftJob, createPlanJob } from "./job-factory.ts";
+import {
+  addToDraft,
+  consumeCutDraft,
+  createDraftJob,
+  createPlanJob,
+  MAX_DRAFT_SOURCES,
+} from "./job-factory.ts";
 import { createPlan } from "./plan.ts";
 import { unwrap } from "./result.ts";
 import { VfsPath } from "./vfs-path.ts";
@@ -12,7 +18,7 @@ const plan = createPlan({
   id: "p1" as PlanId,
   title: "Move 1 item",
   origin: { kind: "core" },
-  operations: [{ type: "move", from: p("media:/a"), to: p("media:/b/a") }],
+  operations: [{ type: "move", from: p("/media/a"), to: p("/media/b/a") }],
   conflictPolicy: "ask",
 });
 
@@ -41,14 +47,14 @@ describe("job factories", () => {
         id: "j" as JobId,
         ownerId: owner,
         mode: "copy",
-        sources: [p("media:/a"), p("media:/a")],
+        sources: [p("/media/a"), p("/media/a")],
         now: 1,
         isCaseSensitive: sensitive,
       }),
     );
     expect(draft.draft?.sources).toHaveLength(1);
-    const more = unwrap(addToDraft(draft, [p("media:/a"), p("media:/b")], sensitive));
-    expect(more.draft?.sources.map(String)).toEqual(["media:/a", "media:/b"]);
+    const more = unwrap(addToDraft(draft, [p("/media/a"), p("/media/b")], sensitive));
+    expect(more.draft?.sources.map(String)).toEqual(["/media/a", "/media/b"]);
   });
 
   it("treats paths differing only in case as one item on case-onlyMediaIsCaseSensitive roots", () => {
@@ -58,19 +64,44 @@ describe("job factories", () => {
         id: "j" as JobId,
         ownerId: owner,
         mode: "cut",
-        sources: [p("mac:/Foo"), p("mac:/foo"), p("media:/Foo"), p("media:/foo")],
+        sources: [p("/mac/Foo"), p("/mac/foo"), p("/media/Foo"), p("/media/foo")],
         now: 1,
         isCaseSensitive: onlyMediaIsCaseSensitive,
       }),
     );
-    expect(draft.draft?.sources.map(String)).toEqual(["mac:/Foo", "media:/Foo", "media:/foo"]);
-    const more = unwrap(addToDraft(draft, [p("mac:/FOO")], onlyMediaIsCaseSensitive));
+    expect(draft.draft?.sources.map(String)).toEqual(["/mac/Foo", "/media/Foo", "/media/foo"]);
+    expect(draft.label).toBe("Cut 3 item(s)");
+    const more = unwrap(addToDraft(draft, [p("/mac/FOO")], onlyMediaIsCaseSensitive));
     expect(more.draft?.sources).toHaveLength(3);
+  });
+
+  it("caps a draft at MAX_DRAFT_SOURCES items after dropping duplicates, also when adding", () => {
+    const many = (count: number, prefix: string) =>
+      Array.from({ length: count }, (_, index) => p(`/media/${prefix}${index}`));
+    const create = (sources: readonly VfsPath[]) =>
+      createDraftJob({
+        id: "j" as JobId,
+        ownerId: owner,
+        mode: "copy",
+        sources,
+        now: 1,
+        isCaseSensitive: sensitive,
+      });
+    const tooMany = create(many(MAX_DRAFT_SOURCES + 1, "a"));
+    expect(!tooMany.ok && tooMany.error).toMatchObject({
+      code: "VALIDATION_ERROR",
+      details: { limit: MAX_DRAFT_SOURCES, count: MAX_DRAFT_SOURCES + 1 },
+    });
+    const full = unwrap(create([...many(MAX_DRAFT_SOURCES, "a"), p("/media/a0")]));
+    expect(full.draft?.sources).toHaveLength(MAX_DRAFT_SOURCES);
+    expect(addToDraft(full, [p("/media/a1")], sensitive).ok).toBe(true);
+    const added = addToDraft(full, [p("/media/b")], sensitive);
+    expect(!added.ok && added.error.code).toBe("VALIDATION_ERROR");
   });
 
   it("only a draft accepts more items", () => {
     const job = createPlanJob({ id: "j1" as JobId, ownerId: owner, plan, now: 10 });
-    expect(addToDraft(job, [p("media:/x")], sensitive).ok).toBe(false);
+    expect(addToDraft(job, [p("/media/x")], sensitive).ok).toBe(false);
   });
 
   it("a cut draft becomes the queued job; a copy draft cannot be consumed", () => {
@@ -79,7 +110,7 @@ describe("job factories", () => {
         id: "j" as JobId,
         ownerId: owner,
         mode: "cut",
-        sources: [p("media:/a")],
+        sources: [p("/media/a")],
         now: 1,
         isCaseSensitive: sensitive,
       }),
@@ -91,7 +122,7 @@ describe("job factories", () => {
         id: "k" as JobId,
         ownerId: owner,
         mode: "copy",
-        sources: [p("media:/a")],
+        sources: [p("/media/a")],
         now: 1,
         isCaseSensitive: sensitive,
       }),

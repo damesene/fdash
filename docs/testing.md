@@ -29,46 +29,163 @@ framework, as long as the UI stays a web UI. Owner decision of 2026-12-19 (brief
 6. When a test cannot find an element by role, that is most likely an accessibility bug: fix the
    accessibility (role, label, name), do not add a `data-testid` by reflex.
 
+## Test suites
+
+Vitest tests are split by what they need, defined once in `tooling/architecture/src/test-suites.ts`
+and run as Vitest projects (`pnpm test:<suite>`). CI runs each suite in its own parallel job.
+
+| Suite     | What it covers                                                           | Needs             |
+| --------- | ------------------------------------------------------------------------ | ----------------- |
+| `unit`    | domain, application, contracts, web-core, plugin-sdk, architecture rules | nothing           |
+| `web`     | apps/web and ui-kit in a simulated DOM                                   | happy-dom         |
+| `node`    | adapters-node, job-runtime, server, worker and plugins in one process    | temp dirs, SQLite |
+| `process` | files named `*.process.test.ts`: real worker and plugin host processes   | `tsc -b` first    |
+| `perf`    | files named `*.perf.test.ts`, serially (see "Timing tests")              | `tsc -b` first    |
+
+`test-suites.test.ts` fails when a test file (under `apps`, `packages`, `plugins`, `templates` or
+`tooling`) belongs to no suite or to two, when a perf file is outside the perf run's globs
+(`PERF_INCLUDE`), when a test that starts a long-lived process (a worker, a plugin host) is not named
+`*.process.test.ts`, when a test runs a short command that ends within the call (`execFileSync`,
+`spawnSync`) outside the node and process suites, or when a unit test of a pure package imports I/O. A
+new package adds its folder to the right suite. End-to-end tests are independent of each other, so
+CI shards them per test (`--shard`); locally they run with one worker because they share a server.
+
 ## Timing tests
 
 Tests that assert a time limit (for example the 10,000-entry listing under 500 ms) are named
 `*.perf.test.ts`. `pnpm test` runs them after all other tests, one file at a time
 (`vitest.perf.config.ts`), so they measure fdash and not the load of parallel test files. Never
-loosen a limit to make such a test pass.
+loosen a limit to make such a test pass. Large read-only fixtures (the 10,000 empty files) are built
+once under `.test-tmp/fixtures/` by `persistentEmptyFiles` and reused by later runs, so repeated
+runs do not write thousands of files each time; delete the folder to rebuild them.
 
 ## Page objects
 
-| Page object                          | File                           | Covers                                                                                                             |
-| ------------------------------------ | ------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
-| `FdashApp`                           | `e2e/pages/fdash-app.ts`       | Opening the app, keys, notices, function keys, downloads, upload, failed core requests, the others                 |
-| `LiveEvents`                         | `e2e/pages/fdash-app.ts`       | The live event WebSocket routed through a test: hold events, drop and restore the connection                       |
-| `HeldRequests`                       | `e2e/pages/fdash-app.ts`       | Core requests held without an answer (a stuck proxy or mount) until released                                       |
-| `FilePanel`                          | `e2e/pages/file-panel.ts`      | One panel: tabs, path bar (also typing a path), file list (rows, cursor, selection, sort), status, listing error   |
-| `SettingsDialog`                     | `e2e/pages/settings-dialog.ts` | The personal settings dialog                                                                                       |
-| `JobsDrawer`                         | `e2e/pages/jobs-drawer.ts`     | The jobs drawer: its toggle (count, `aria-controls`), jobs by label, their state and actions                       |
-| `FileActionDialog`, `ConflictDialog` | `e2e/pages/file-dialogs.ts`    | Dialogs of copy, move (target, policy), new folder, rename and delete (waiting, cancel); a job's conflict question |
-| `UploadConflictDialog`               | `e2e/pages/file-dialogs.ts`    | The question about uploaded files whose names exist                                                                |
+| Page object                          | File                                | Covers                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| ------------------------------------ | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `FdashApp`                           | `e2e/pages/fdash-app.ts`            | Opening and reloading the app, keys, notices, function keys, downloads, upload, history back, the others                                                                                                                                                                                                                                                                                                                                                                    |
+| `BrowserHistory`                     | `e2e/pages/browser-history.ts`      | The address, Back and Forward, loading an address directly (a shared link) and reloading                                                                                                                                                                                                                                                                                                                                                                                    |
+| `CoreTraffic`                        | `e2e/pages/core-traffic.ts`         | Traffic with the core routed through a test: failed or counted requests, a newer server build                                                                                                                                                                                                                                                                                                                                                                               |
+| `LiveEvents`                         | `e2e/pages/core-traffic.ts`         | The live event WebSocket routed through a test: hold events, drop and restore the connection                                                                                                                                                                                                                                                                                                                                                                                |
+| `HeldRequests`                       | `e2e/pages/core-traffic.ts`         | Core requests held without an answer (a stuck proxy or mount) until released                                                                                                                                                                                                                                                                                                                                                                                                |
+| `PageFit`                            | `e2e/pages/page-fit.ts`             | The rule that the page never scrolls (see below), with a self-test that breaks the shell                                                                                                                                                                                                                                                                                                                                                                                    |
+| `AnyLayout`                          | `e2e/pages/any-layout.ts`           | The same action in whichever layout is shown (mouse in the dual layout, touch in the single one)                                                                                                                                                                                                                                                                                                                                                                            |
+| `FilePanel`                          | `e2e/pages/file-panel.ts`           | One panel: tabs, path bar (also typing a path; its `hotlist`), file list (rows, cursor, selection, sort), status, listing error                                                                                                                                                                                                                                                                                                                                             |
+| `SettingsDialog`                     | `e2e/pages/settings-dialog.ts`      | The personal settings dialog                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `JobsDrawer`                         | `e2e/pages/jobs-drawer.ts`          | Jobs: the corner indicator or phone strip (count, `aria-controls`), the panel at the corner (pin), cards (corner, dismiss), the phone sheet, jobs by label, their state and actions                                                                                                                                                                                                                                                                                         |
+| `BookmarkHotlist`                    | `e2e/pages/hotlist.ts`              | The star of a path row (filled state) and its hotlist: items, choosing, a popup at the star or a sheet on a phone                                                                                                                                                                                                                                                                                                                                                           |
+| `ShortcutsDialog`                    | `e2e/pages/shortcuts-dialog.ts`     | The keyboard shortcuts page: rows by command title, their chords, recording a key, conflict and refusal messages, remove, reset, reset all, search                                                                                                                                                                                                                                                                                                                          |
+| `ActionBarSettings`                  | `e2e/pages/action-bar-settings.ts`  | The "Action bar" settings page: the two lists' rows by command title, the marker line between this screen's icons and More, Move down to the end, dragging a grip with a finger or the mouse, Reset to defaults, Save                                                                                                                                                                                                                                                       |
+| `FileActionDialog`, `ConflictDialog` | `e2e/pages/file-dialogs.ts`         | Dialogs of copy, move (target, policy), new folder, rename and delete (waiting, cancel); a job's conflict question                                                                                                                                                                                                                                                                                                                                                          |
+| `UploadConflictDialog`               | `e2e/pages/file-dialogs.ts`         | The question about uploaded files whose names exist                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `Pwa`                                | `e2e/pages/pwa.ts`                  | The manifest, the service worker, a newer build served, offline, shared files (their folder picker's title)                                                                                                                                                                                                                                                                                                                                                                 |
+| `ClipboardDrafts`                    | `e2e/pages/clipboard-drafts.ts`     | Clipboard drafts waiting with the jobs ("Not started"): cards or jobs list rows by what they hold, Paste here, X (Discard), the "waiting to paste" count; the "New clipboard" or "Add to existing" question                                                                                                                                                                                                                                                                 |
+| `FolderPicker`                       | `e2e/pages/folder-picker.ts`        | The folder picker: start groups (open tabs, roots, bookmarks, tab sets), folders, up, choose, cancel                                                                                                                                                                                                                                                                                                                                                                        |
+| `CommandMenus`, `TabSetDialog`       | `e2e/pages/menus.ts`                | Menus (`menu`, `menuitem`): file ("File actions"), tab, path, "More actions", "Sort", "Selection"; where a menu opened (at a point, below an element), shortcut hints; the tab set name dialog                                                                                                                                                                                                                                                                              |
+| `ListMouse`                          | `e2e/pages/mouse.ts`                | The mouse in lists and tab strips: right click, right drag across rows, right hold until a menu shows, middle click; counting browser context menus nobody kept away                                                                                                                                                                                                                                                                                                        |
+| `PanelSplitter`                      | `e2e/pages/panel-splitter.ts`       | The splitter between the dual layout's panels ("Panel width" `separator`): drag, ratio tip, double click, keys, panel widths                                                                                                                                                                                                                                                                                                                                                |
+| `BookmarksList`                      | `e2e/pages/menus.ts`                | Roots, bookmarks and saved tab sets: the dialog from "Manage bookmarks…" (dual layout) or the "Bookmarks" page (single layout)                                                                                                                                                                                                                                                                                                                                              |
+| `SingleLayout`                       | `e2e/pages/single-layout.ts`        | The single layout: one tab strip, shown list, phantom pages, action bar, drop targets, row gestures by real touch                                                                                                                                                                                                                                                                                                                                                           |
+| `SinglePager`                        | `e2e/pages/single-pager.ts`         | The single layout's pages (`SingleLayout` extends it): paging swipes, direction lock, pull to refresh                                                                                                                                                                                                                                                                                                                                                                       |
+| `FileRows`                           | `e2e/pages/file-rows.ts`            | Rows of a file list and its selection, shared by `FilePanel` and `SinglePager`; `rows` are the entries, `allRows` adds the parent row, `parentRow` (`PARENT_ROW`, "Parent folder")                                                                                                                                                                                                                                                                                          |
+| `SingleLayoutChecks`                 | `e2e/pages/single-layout-checks.ts` | Geometry on a phone: touch target hit areas, 44 px rows, order of the parts, one-row header, path alignment                                                                                                                                                                                                                                                                                                                                                                 |
+| `Touch`                              | `e2e/pages/touch.ts`                | Real touch input over CDP `Input.dispatchTouchEvent`: tap, hold, long-press, swipe, touch drag                                                                                                                                                                                                                                                                                                                                                                              |
+| `MouseDrag`                          | `e2e/pages/mouse-drag.ts`           | A mouse drag in progress (`FilePanel.startDrag`): over a target, Shift down or up, Escape, drop; the drag image by its name ("Copy 2 items", "Move 1 item", "Cannot drop here"). `FileRows.expectDropTargetRow` checks the framed row, `FilePanel.dropFiles` drops files from the computer (drag events with a `DataTransfer`), `FilePanel.dropFromDisk` drops real files and folders from the disk over CDP `Input.dispatchDragEvent`, so folders arrive as folder entries |
+
+Every folder listing starts with the parent row `..` (named "Parent folder"). `FileRows.rows`
+and `rowNames()` leave it out, so counts and "the first row" mean the folder's entries; a spec
+that needs it uses `parentRow` or `allRows`. Home puts the cursor on the parent row, so a spec
+that wants the first entry by keyboard uses `FdashApp.cursorToFirstEntry()`.
 
 The roots overview is a `FilePanel` showing roots. The cursor is exposed only through the
 listbox's `aria-activedescendant`, so `FilePanel.cursor()` follows that reference; row names in
 order are read from the options' `aria-label` (their accessible name). Both stay inside the page
 object.
 
-Planned with their features: `JobsDrawer` (M3), `ClipboardBar` (M4), `ActionDialog` (M4),
-`PluginSettings` (M5).
+### Row states
+
+How a row looks is read from computed styles of the row an accessible reference names, never from
+classes (`FileRows`): the cursor row is the listbox's `aria-activedescendant`, and
+`expectCursorDrawn("active" | "inactive" | "none")` reads its `outline-style` (solid in the active
+panel, dashed in the other one, none on touch) and expects the cursor fill in the active panel
+only. `expectSelectionColour(selected, unselected)` expects a selected row in another text colour
+than an unselected one, at normal weight and with no fill of its own (under the active cursor it
+has the cursor's fill). `expectNoListFrame()` expects no ring or outline on the
+list itself (the active panel shows in its cursor and its accent-tinted path row only). Colours are
+compared between rows, not with literal values, so the specs hold in both themes.
+
+The drop action dialog ("Copy or move", with "Copy here" and "Move here") is a `FileActionDialog`
+title. Mouse drags (`FilePanel.dragRowTo`, `ListMouse.rightDragAcross`, `PanelSplitter.dragBy`)
+move the pointer in steps like a hand does, so the drag sensors start as for a user. Menus are
+named by their items' accessible names (`aria-label`), so shortcut hints never count as text. The
+browser's own context menu cannot be seen by the page: `ListMouse.watchNativeMenus()` counts
+`contextmenu` events that reach the window without `defaultPrevented`, and
+`expectNoNativeMenu()` expects none (`desktop-mouse.spec.ts`). Touch helpers take their thresholds (long-press time, direction lock,
+edge exclusion, pull distance, 44 px targets) from `web-core/gestures`, so tests and app agree;
+`mobile-thresholds.spec.ts` touches just inside and just outside each of them. A swipe rests the
+finger before lifting it, so Chrome starts no fling (a tap during a fling only stops it, no click,
+as on a phone), then waits until the page had no scroll or pointer events for 150 ms.
+
+Touch targets are checked by their hit area, not their box (`SingleLayoutChecks.expectTouchTargets`):
+`elementFromPoint` 21 px above, below, left and right of a control's centre must hit the control,
+while the control looks at most 36 px tall; file rows are exactly 44 px. The check waits for at
+least one target, so a renamed role cannot make it pass empty.
+
+Every spec imports `test` and `expect` from `e2e/fixtures/test.ts`. Its automatic `cleanState`
+fixture runs before every test: it removes jobs and clipboard drafts, clears tab sets and bookmarks,
+gives the work root its known contents and sets the stored settings to the defaults. Specs keep no
+resets or restores of their own; a `beforeEach` only adds data a file needs (many files, long
+names). Device settings live in the browser context, which is new for every test.
+
+Specs named `desktop-*.spec.ts` run only on `desktop-chromium`, `mobile-*.spec.ts` only on
+`android-chromium` (Pixel 7 with real touch); the others run on both.
+
+Planned with their features: `PluginSettings` (M5).
+
+## The page never scrolls
+
+The app never scrolls or overflows as a whole, on desktop or phone, in either layout (owner
+requirement, M4): `html`, `body`, `#root` and the shell are exactly the viewport (`100dvh` with a
+`100vh` fallback) with `overflow: hidden` and `overscroll-behavior: none`; only inner areas scroll
+(the file list vertically, tab strips horizontally, dialogs and the jobs panel internally). Grid and
+flex children that hold a scroller have `min-width: 0` and `min-height: 0`, and long names, paths,
+tab titles and notices are cut with an ellipsis or wrap inside their box. Dialogs fit the viewport
+down to 320 px. `html`, `body`, `#root` and the shell clip their content, so their sizes alone prove
+nothing: `FdashApp.expectNoPageOverflow()` (`PageFit`) asks `main` and every ancestor of it to scroll
+as far as it can and expects none to move or to have more content than room, expects the window at
+0, 0 (also after a wheel), every open dialog and menu inside the viewport, and the header, the tab
+strips, `main` and the bottom toolbar ("Function keys" or "Actions") fully inside it. A resize waits
+until the layout followed it. A self-test in `page-overflow.spec.ts` puts a 3000 px block into the
+shell (and scrolls it) and expects the check to fail;
+`e2e/page-overflow.spec.ts` runs it on both projects at widths 320, 412, 860, 940 and 1400 in the
+roots overview, a folder with a 200-character name and a deep path, with the reload notice, the jobs
+drawer, a selection (the action bar in selection mode), a clipboard draft with the jobs, each dialog, the menus
+(tab, path, More actions, Sort, Selection), the tab set dialog, "Copy or move" and a conflict question
+open.
 
 ## `data-testid` registry
 
 Status `in use` means the value exists in the code; `planned` values are reserved names for upcoming
 features and may change until they are in use.
 
-| data-testid        | Element                            | Why no role or name is enough                                       | Status                                        |
-| ------------------ | ---------------------------------- | ------------------------------------------------------------------- | --------------------------------------------- |
-| `file-panel-left`  | Left file panel                    | Two panels share the same role and structure                        | dropped (M2): a region named "Left panel"     |
-| `file-panel-right` | Right file panel                   | Same as above                                                       | dropped (M2): a region named "Right panel"    |
-| `tab-strip`        | Tab strip of a panel               | A tablist exists per panel; identifies the panel's strip            | dropped (M2): a tablist named "<panel> tabs"  |
-| `file-row`         | One entry in a file list           | Rows have a role, but tests need the row container of a named entry | dropped (M2): an option named after the entry |
-| `jobs-drawer`      | Jobs drawer                        | A region whose title changes with its state                         | planned (M3)                                  |
-| `new-tab-page`     | "+ New tab" phantom page on mobile | Not interactive, no accessible name                                 | planned (M4)                                  |
+| data-testid        | Element                                    | Why no role or name is enough                                                              | Status                                          |
+| ------------------ | ------------------------------------------ | ------------------------------------------------------------------------------------------ | ----------------------------------------------- |
+| `file-panel-left`  | Left file panel                            | Two panels share the same role and structure                                               | dropped (M2): a region named "Left panel"       |
+| `file-panel-right` | Right file panel                           | Same as above                                                                              | dropped (M2): a region named "Right panel"      |
+| `tab-strip`        | Tab strip of a panel                       | A tablist exists per panel; identifies the panel's strip                                   | dropped (M2): a tablist named "<panel> tabs"    |
+| `file-row`         | One entry in a file list                   | Rows have a role, but tests need the row container of a named entry                        | dropped (M2): an option named after the entry   |
+| `jobs-drawer`      | Jobs drawer                                | A region whose title changes with its state                                                | dropped (M4): the jobs corner, by role and name |
+| `new-tab-page`     | "+ New tab" phantom page on mobile         | Not interactive, no accessible name                                                        | in use                                          |
+| `row-icon`         | Type icon of a row (tap target)            | Part of a listbox option; a control inside an option is not allowed                        | in use                                          |
+| `pull-spinner`     | Pull-to-refresh spinner                    | Decorative (`aria-hidden`); its state is announced by a status                             | in use                                          |
+| `file-type-icon`   | File type icon of a row                    | Decorative (`aria-hidden`); the option is named after the entry                            | in use                                          |
+| `menu-item-icon`   | Icon before a menu item's label            | Decorative (`aria-hidden`); the menu item is named by its label                            | in use                                          |
+| `leading-icon`     | Command icon before a text label           | Decorative (`aria-hidden`); the button is named by its text                                | in use                                          |
+| `reorder-grip`     | Drag grip of a `ReorderList` row           | Decorative (`aria-hidden`); Move up and Move down are its accessible way                   | in use                                          |
+| `ui-root`          | The UI root (`UiRoot`)                     | A plain container with no role; it carries the theme and input tokens                      | in use                                          |
+| `drop-target-row`  | Marker inside the row a drop would go into | The frame is a style only; drag states have no ARIA role (`aria-dropeffect` is deprecated) | in use                                          | in use |
+| `drag-icon`        | Icon of the drag image                     | Decorative (`aria-hidden`); the drag image is named by what a drop does                    | in use                                          | in use |
 
-No `data-testid` is in use yet.
+`new-tab-page`, `row-icon`, `pull-spinner`, `file-type-icon`, `menu-item-icon`, `leading-icon`, `reorder-grip`, `ui-root`, `drop-target-row`, `drag-icon` are the `data-testid` values in use (`ui-root` only to read the theme the page applies). The row icon toggles the row's
+selection when tapped (owner decision 2026-12-20); keyboard and screen reader users select through
+the listbox (Space, Shift+arrows) and the selection commands, so the icon needs no role of its own.

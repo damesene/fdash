@@ -2,26 +2,34 @@
  * What a panel shows of a listing (brief 11.6, G46): hidden entries filtered, folders first, then
  * sorted by the tab's sort key. Names are compared by `displayName` with an `Intl.Collator`, ties
  * by the exact name, so names that are not valid UTF-8 sort and search like any other name and the
- * order is total. Cursor moves, ranges and quick search work on this view.
+ * order is total. A folder's view starts with its parent row (`..`, owner decision 2026-12-20),
+ * whatever the sort. Cursor moves, ranges and quick search work on this view.
  */
 import type { EntryDto, RootDto, VfsPathDto } from "@fdash/contracts";
-import { type EntryNameDto, type SortSpec, sameName } from "../workspace/workspace.ts";
+import { type EntryNameDto, type SortSpec, sameName } from "../workspace/workspace-state.ts";
+import { PARENT_ROW_NAME } from "./parent-row-name.ts";
 
 /**
- * One row of a panel: an entry of a folder, or a root in the roots overview. `name` identifies the
- * row for the cursor and the selection (a root's id in the overview).
+ * One row of a panel: an entry of a folder, a root in the roots overview, or the parent row first
+ * in a folder (`kind: "parent"`). `name` identifies the row for the cursor and the selection (a
+ * root's id in the overview, `..` for the parent row, which is never selected).
  */
 export interface Row {
   readonly name: EntryNameDto;
   readonly displayName: string;
-  readonly kind: "root" | EntryDto["kind"];
+  readonly kind: "root" | "parent" | EntryDto["kind"];
   readonly size?: number | undefined;
   readonly mtimeMs: number;
   readonly isHidden: boolean;
-  /** Where the row leads: the entry's or the root's path. */
+  /**
+   * Where the row leads: the entry's or the root's path. The parent row holds the folder shown;
+   * opening it goes to that folder's parent (`navigate.parent`).
+   */
   readonly path: VfsPathDto;
   /** A root that cannot be written (entries: always false; their root decides). */
   readonly readOnly: boolean;
+  /** Direct children of a folder, when the listing counted them (absent: unknown). */
+  readonly childCount?: number | undefined;
 }
 
 export function entryRows(entries: readonly EntryDto[]): readonly Row[] {
@@ -34,6 +42,7 @@ export function entryRows(entries: readonly EntryDto[]): readonly Row[] {
     isHidden: entry.isHidden,
     path: entry.path,
     readOnly: false,
+    ...(entry.childCount === undefined ? {} : { childCount: entry.childCount }),
   }));
 }
 
@@ -47,6 +56,41 @@ export function rootRows(roots: readonly RootDto[]): readonly Row[] {
     path: root.path,
     readOnly: !root.capabilities.writable,
   }));
+}
+
+/**
+ * The parent row of a folder's view: shown as `..`, it opens the parent folder (the roots overview
+ * from a root, the folder holding the archive from a mount's root).
+ */
+function parentRow(location: VfsPathDto): Row {
+  return {
+    name: PARENT_ROW_NAME,
+    displayName: "..",
+    kind: "parent",
+    mtimeMs: 0,
+    isHidden: false,
+    path: location,
+    readOnly: false,
+  };
+}
+
+/** A view with the parent row first when it shows a folder (`null`: the roots overview has none). */
+export function withParentRow(view: readonly Row[], location: VfsPathDto | null): readonly Row[] {
+  return location === null ? view : [parentRow(location), ...view];
+}
+
+export function isParentRow(row: Row): boolean {
+  return row.kind === "parent";
+}
+
+/** Rows an action can apply to and a selection can hold: entries, never roots or the parent row. */
+export function isEntryRow(row: Row): boolean {
+  return row.kind !== "root" && row.kind !== "parent";
+}
+
+/** The rows a view counts (the status line's items): all but the parent row. */
+export function itemCount(view: readonly Row[]): number {
+  return view.filter((row) => !isParentRow(row)).length;
 }
 
 /** Rows that open as folders: roots and directories (links are resolved by opening them). */
@@ -78,6 +122,7 @@ export function nameCollator(locale: string): Intl.Collator {
   return new Intl.Collator(locale, { numeric: true, sensitivity: "variant" });
 }
 
+/** Entries in view order (hidden ones filtered); {@link withParentRow} adds the parent row. */
 export function viewEntries(entries: readonly Row[], options: ViewOptions): readonly Row[] {
   const visible = options.showHidden ? [...entries] : entries.filter((entry) => !entry.isHidden);
   const byName = (a: Row, b: Row) =>
@@ -124,9 +169,19 @@ export function indexOfName(view: readonly Row[], name: EntryNameDto | null): nu
 export type CursorMove = { readonly by: number } | { readonly to: "first" | "last" };
 
 /**
- * Where the cursor goes. A cursor not in the view (not set yet, or the entry vanished) counts as
- * being on the first row, which is where the panel shows it. Moves stop at the ends. `null` for an
- * empty view.
+ * The index of the cursor row: the named row, else (not set yet, or the entry vanished) the first
+ * row after the parent row, the parent row only when it is the only one. -1 for an empty view.
+ */
+export function cursorIndex(view: readonly Row[], cursor: EntryNameDto | null): number {
+  const index = indexOfName(view, cursor);
+  if (index !== -1 || view.length === 0) return index;
+  return view[0] !== undefined && isParentRow(view[0]) && view.length > 1 ? 1 : 0;
+}
+
+/**
+ * Where the cursor goes. A cursor not in the view counts as being where {@link cursorIndex} puts
+ * it, which is where the panel shows it. Moves stop at the ends: Home goes to the parent row.
+ * `null` for an empty view.
  */
 export function moveCursor(
   view: readonly Row[],
@@ -134,7 +189,7 @@ export function moveCursor(
   move: CursorMove,
 ): EntryNameDto | null {
   if (view.length === 0) return null;
-  const current = Math.max(0, indexOfName(view, cursor));
+  const current = cursorIndex(view, cursor);
   const target =
     "to" in move
       ? move.to === "first"
@@ -144,12 +199,12 @@ export function moveCursor(
   return view[target]?.name ?? null;
 }
 
-/** The row the cursor is on: the named row, or the first row when the name is not in the view. */
+/** The row the cursor is on ({@link cursorIndex}). */
 export function cursorRow(view: readonly Row[], cursor: EntryNameDto | null): Row | undefined {
-  return view[Math.max(0, indexOfName(view, cursor))];
+  return view[cursorIndex(view, cursor)];
 }
 
-/** Names from `from` to `to` inclusive, in view order (Shift selections). */
+/** Names from `from` to `to` inclusive, in view order, without the parent row (Shift selections). */
 export function rangeNames(
   view: readonly Row[],
   from: EntryNameDto | null,
@@ -159,12 +214,15 @@ export function rangeNames(
   if (end === -1) return [];
   const startIndex = indexOfName(view, from);
   const start = startIndex === -1 ? end : startIndex;
-  return view.slice(Math.min(start, end), Math.max(start, end) + 1).map((row) => row.name);
+  return view
+    .slice(Math.min(start, end), Math.max(start, end) + 1)
+    .filter((row) => !isParentRow(row))
+    .map((row) => row.name);
 }
 
 /**
  * Quick search: the first entry at or after `from` (wrapping around) whose display name starts with
- * `query`, ignoring case and accents. `null` when nothing matches.
+ * `query`, ignoring case and accents; never the parent row. `null` when nothing matches.
  */
 export function quickSearch(
   view: readonly Row[],
@@ -180,7 +238,7 @@ export function quickSearch(
   const start = Math.max(0, Math.min(from, view.length - 1));
   for (let offset = 0; offset < view.length; offset += 1) {
     const entry = view[(start + offset) % view.length];
-    if (entry === undefined) continue;
+    if (entry === undefined || isParentRow(entry)) continue;
     const prefix = [...entry.displayName].slice(0, [...query].length).join("");
     if (loose.compare(prefix, query) === 0) return entry.name;
   }
@@ -196,7 +254,7 @@ export function selectionSummary(
   let count = 0;
   let bytes = 0;
   for (const entry of view) {
-    if (!selected.has(nameKey(entry.name))) continue;
+    if (isParentRow(entry) || !selected.has(nameKey(entry.name))) continue;
     count += 1;
     bytes += entry.kind === "file" ? (entry.size ?? 0) : 0;
   }

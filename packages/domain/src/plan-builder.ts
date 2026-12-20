@@ -63,6 +63,44 @@ export function buildCreateFolderPlan(input: {
   });
 }
 
+/**
+ * A tree of folders below `parent` in one plan (folders dropped from the computer, brief 11.5):
+ * each folder given and every folder between it and `parent`, parents first, each once. A folder
+ * that exists already is kept as it is when the job runs (`mkdir` of a folder is done).
+ */
+export function buildCreateFoldersPlan(input: {
+  readonly id: PlanId;
+  readonly parent: VfsPath;
+  /** Folder paths relative to `parent`, as names from the top. */
+  readonly folders: readonly (readonly EntryName[])[];
+}): Result<Plan, DomainError> {
+  const paths = new Map<string, { readonly path: VfsPath; readonly depth: number }>();
+  for (const names of input.folders) {
+    let path = input.parent;
+    for (const [index, name] of names.entries()) {
+      path = path.child(name);
+      if (!paths.has(path.toString())) paths.set(path.toString(), { path, depth: index + 1 });
+    }
+  }
+  if (paths.size === 0) return err(domainError("VALIDATION_ERROR", "No folder to create"));
+  // A stable sort: parents first, otherwise in the order given.
+  const ordered = [...paths.values()].sort((a, b) => a.depth - b.depth).map(({ path }) => path);
+  const [first] = ordered;
+  const title =
+    ordered.length === 1 && first?.name !== undefined
+      ? `Create folder "${displayName(first.name)}"`
+      : `Create ${ordered.length} folders in ${input.parent.toString()}`;
+  return ok(
+    createPlan({
+      id: input.id,
+      title,
+      origin: { kind: "core" },
+      operations: ordered.map((path) => ({ type: "mkdir", path })),
+      conflictPolicy: "ask",
+    }),
+  );
+}
+
 export function buildRenamePlan(input: {
   readonly id: PlanId;
   readonly path: VfsPath;

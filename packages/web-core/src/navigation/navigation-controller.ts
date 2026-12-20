@@ -1,0 +1,239 @@
+/**
+ * Connects the navigation timeline (pure, `timeline.ts`) to the environment's history
+ * (`NavigationHistory` port) and to the workspace: records folder changes, keeps the address on
+ * the active tab's folder, replays Back and Forward, and opens the folder of the address the page
+ * was loaded with (a reload, a shared link). It is also the only source of back entries, so
+ * selection mode, dialogs and folders share one history (brief 11.12).
+ */
+import { ROOTS_TEXT } from "@fdash/contracts";
+import { navigateIn } from "../commands/navigation.ts";
+import type { NavigationHistory, NavigationHistoryEntry } from "../ports/navigation-history.ts";
+import {
+  activeTab,
+  sameLocation,
+  type TabLocation,
+  type WorkspaceAction,
+  type WorkspaceState,
+} from "../workspace/workspace-state.ts";
+import { addressNamesFolder, addressOf, pathTextOfAddress } from "./folder-address.ts";
+import { encodeHistoryEntry } from "./history-entry.ts";
+import { folderChanges, replayActions } from "./replay.ts";
+import {
+  popped,
+  pushBackEntry,
+  recordNavigation,
+  removeBackEntry,
+  showFolder,
+  startTimeline,
+  type TimelineEffect,
+  type TimelineState,
+  type TimelineStep,
+} from "./timeline.ts";
+
+/** The workspace store as the controller uses it. */
+export interface WorkspaceAccess {
+  getState(): WorkspaceState;
+  dispatch(action: WorkspaceAction): void;
+  subscribe(listener: () => void): () => void;
+  newTabId(): string;
+}
+
+/** Adds entries that let the environment's Back close something before it changes folders. */
+export interface BackEntries {
+  /**
+   * Back runs `onBack` once instead of changing folders. The returned function removes the entry
+   * when it is no longer needed, without running `onBack`; it does nothing once the entry was used.
+   */
+  pushBackEntry(onBack: () => void): () => void;
+}
+
+/** What the address the page was loaded with names: a folder, or why it cannot be shown. */
+export type AddressResolution =
+  { readonly ok: true; readonly location: TabLocation } | { readonly ok: false; readonly error: unknown };
+
+export interface NavigationControllerOptions {
+  readonly history: NavigationHistory;
+  readonly workspace: WorkspaceAccess;
+  /** Parses a path text (the core does) and tells whether it is a folder. */
+  readonly resolve: (text: string) => Promise<AddressResolution>;
+}
+
+export class NavigationController implements BackEntries {
+  readonly #history: NavigationHistory;
+  readonly #workspace: WorkspaceAccess;
+  readonly #resolve: NavigationControllerOptions["resolve"];
+  #timeline: TimelineState | undefined;
+  #previous: WorkspaceState;
+  #replaying = false;
+  #opened = false;
+  /** While the loaded address is being resolved, the address is left as it is. */
+  #resolving = false;
+  #moved = false;
+  #nextBackId = 1;
+  readonly #backHandlers = new Map<string, () => void>();
+
+  constructor(options: NavigationControllerOptions) {
+    this.#history = options.history;
+    this.#workspace = options.workspace;
+    this.#resolve = options.resolve;
+    this.#previous = options.workspace.getState();
+  }
+
+  /**
+   * Starts following the workspace and the history; the first start also opens the loaded
+   * address's folder in the active panel (`onUnresolved` hears why it could not). Returns a
+   * function that stops following.
+   */
+  start(onUnresolved: (error: unknown) => void): () => void {
+    this.#state();
+    if (!this.#opened) {
+      this.#opened = true;
+      this.#openLoadedAddress(onUnresolved);
+    }
+    this.#previous = this.#workspace.getState();
+    const stopWorkspace = this.#workspace.subscribe(this.#changed);
+    const stopHistory = this.#history.onPop(this.#popped);
+    this.#showActiveFolder();
+    return () => {
+      stopWorkspace();
+      stopHistory();
+    };
+  }
+
+  readonly pushBackEntry = (onBack: () => void): (() => void) => {
+    const id = `${this.#history.loadId}:${this.#nextBackId}`;
+    this.#nextBackId += 1;
+    this.#backHandlers.set(id, onBack);
+    this.#step(pushBackEntry(this.#state(), id));
+    return () => {
+      if (this.#backHandlers.delete(id)) this.#step(removeBackEntry(this.#state(), id));
+    };
+  };
+
+  #state(): TimelineState {
+    if (this.#timeline === undefined) {
+      const step = startTimeline(this.#history.current());
+      this.#timeline = step.state;
+      this.#run(step.effects);
+    }
+    return this.#timeline;
+  }
+
+  #openLoadedAddress(onUnresolved: (error: unknown) => void): void {
+    const { address } = this.#history.current();
+    const text = pathTextOfAddress(address);
+    // An address that names no folder (`/`) keeps the workspace as restored; one that is not valid
+    // too. `?path=/` names the roots overview explicitly.
+    if (text === undefined || !addressNamesFolder(address)) return;
+    if (text === ROOTS_TEXT) {
+      this.#open(null);
+      return;
+    }
+    const shown = this.#state().entry.shown;
+    if (shown !== undefined && addressOf(shown) === address) {
+      this.#open(shown);
+      return;
+    }
+    this.#resolving = true;
+    // Settled also when the request itself fails, so the address follows the folder again.
+    const settle = (result: AddressResolution) => {
+      this.#resolving = false;
+      // The user went somewhere else meanwhile: that wins.
+      if (!this.#moved) {
+        if (result.ok) this.#open(result.location);
+        else onUnresolved(result.error);
+      }
+      this.#showActiveFolder();
+    };
+    void this.#resolve(text).then(settle, (error: unknown) => settle({ ok: false, error }));
+  }
+
+  /**
+   * Shows `location` in the active panel without a new entry (the entry is already there). A
+   * workspace restored after a reload often shows it already: then nothing changes (a locked tab
+   * would otherwise open a copy of itself on every reload).
+   */
+  #open(location: TabLocation): void {
+    this.#replay(() => {
+      const workspace = this.#workspace;
+      const state = workspace.getState();
+      if (sameLocation(activeTab(state).location, location)) return;
+      navigateIn(
+        { workspace: state, dispatch: (action) => workspace.dispatch(action), newTabId: workspace.newTabId },
+        state.activePanel,
+        location,
+      );
+    });
+  }
+
+  readonly #changed = (): void => {
+    const next = this.#workspace.getState();
+    const before = this.#previous;
+    this.#previous = next;
+    if (this.#replaying) return;
+    for (const navigation of folderChanges(before, next, this.#history.loadId)) {
+      this.#moved = true;
+      this.#step(recordNavigation(this.#state(), navigation, activeTab(next).location));
+    }
+    this.#showActiveFolder();
+  };
+
+  readonly #popped = (entry: NavigationHistoryEntry): void => {
+    this.#step(popped(this.#state(), entry));
+    this.#showActiveFolder();
+  };
+
+  #showActiveFolder(): void {
+    if (this.#resolving) return;
+    this.#step(showFolder(this.#state(), activeTab(this.#workspace.getState()).location));
+  }
+
+  #step(step: TimelineStep): void {
+    this.#timeline = step.state;
+    this.#run(step.effects);
+  }
+
+  #run(effects: readonly TimelineEffect[]): void {
+    for (const effect of effects) {
+      switch (effect.kind) {
+        case "push":
+          this.#history.push(effect.address, encodeHistoryEntry(effect.entry));
+          break;
+        case "replace":
+          this.#history.replace(effect.address, encodeHistoryEntry(effect.entry));
+          break;
+        case "go":
+          this.#history.go(effect.delta);
+          break;
+        case "runBack": {
+          const handler = this.#backHandlers.get(effect.id);
+          this.#backHandlers.delete(effect.id);
+          if (handler !== undefined) this.#replay(handler);
+          break;
+        }
+        case "undo":
+        case "redo":
+          this.#replay(() => {
+            const context = { loadId: this.#history.loadId, newTabId: this.#workspace.newTabId };
+            const state = this.#workspace.getState();
+            for (const action of replayActions(state, effect.navigation, effect.kind, context)) {
+              this.#workspace.dispatch(action);
+            }
+          });
+          break;
+      }
+    }
+  }
+
+  /** Runs `change` without recording the folder changes it makes. */
+  #replay(change: () => void): void {
+    const outer = this.#replaying;
+    this.#replaying = true;
+    try {
+      change();
+    } finally {
+      this.#replaying = outer;
+      this.#previous = this.#workspace.getState();
+    }
+  }
+}

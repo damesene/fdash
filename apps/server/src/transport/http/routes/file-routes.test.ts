@@ -1,34 +1,37 @@
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import {
   AllowAllAccessPolicy,
   LocalRootRegistry,
   SingleUserIdentityProvider,
   SystemClock,
 } from "@fdash/adapters-node";
-import { InMemoryUserSettingsRepository, RecordingLogger } from "@fdash/application/testing";
+import {
+  InMemoryBookmarkRepository,
+  InMemoryTabSetRepository,
+  InMemoryUserSettingsRepository,
+  RecordingLogger,
+} from "@fdash/application/testing";
 import { CSRF_HEADER, DirectoryListingSchema, EntrySchema, encodeQuery, RootSchema } from "@fdash/contracts";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createCore } from "../../../core/bootstrap.ts";
 import { jobTestDeps } from "../../../test-support/job-test-deps.ts";
+import { createTempDir, type TempDir } from "../../../test-support/temp-dir.ts";
 import { createHttpServer } from "../create-http-server.ts";
 
 // Real directories on disk, under <repo>/.test-tmp (never the memory-backed /tmp).
-const BASE = fileURLToPath(new URL("../../../../../../.test-tmp/", import.meta.url));
 
 describe("file routes over a real root", () => {
-  let temp: string;
+  let temp: TempDir;
   let app: FastifyInstance;
 
   beforeAll(async () => {
-    mkdirSync(BASE, { recursive: true });
-    temp = mkdtempSync(join(BASE, "file-routes-"));
-    const media = join(temp, "media");
+    temp = createTempDir("file-routes");
+    const media = join(temp.path, "media");
     mkdirSync(join(media, "docs"), { recursive: true });
-    mkdirSync(join(temp, "outside"));
-    writeFileSync(join(temp, "outside", "secret.txt"), "secret");
+    mkdirSync(join(temp.path, "outside"));
+    writeFileSync(join(temp.path, "outside", "secret.txt"), "secret");
     writeFileSync(join(media, "docs", "a b.txt"), "0123456789");
     writeFileSync(join(media, "docs", "page.html"), "<script>alert(1)</script>");
     writeFileSync(join(media, "docs", ".hidden"), "");
@@ -38,7 +41,7 @@ describe("file routes over a real root", () => {
       Buffer.concat([Buffer.from(join(media, "docs", "/")), Buffer.from([0x62, 0xff, 0x2e, 0x74])]),
       "bytes",
     );
-    symlinkSync(join(temp, "outside"), join(media, "escape"));
+    symlinkSync(join(temp.path, "outside"), join(media, "escape"));
     const core = createCore({
       roots: new LocalRootRegistry([{ id: "media", path: media, writable: false }]),
       identity: new SingleUserIdentityProvider(),
@@ -46,6 +49,8 @@ describe("file routes over a real root", () => {
       logger: new RecordingLogger(),
       clock: new SystemClock(),
       settings: new InMemoryUserSettingsRepository(),
+      tabSets: new InMemoryTabSetRepository(),
+      bookmarks: new InMemoryBookmarkRepository(),
       ...jobTestDeps(new SystemClock()),
     });
     app = await createHttpServer(core, { publicUrl: null, version: "test", osPaths: [media] });
@@ -54,7 +59,7 @@ describe("file routes over a real root", () => {
 
   afterAll(async () => {
     await app.close();
-    rmSync(temp, { recursive: true, force: true });
+    temp.remove();
   });
 
   const get = (url: string, headers: Record<string, string> = {}) =>
@@ -62,7 +67,7 @@ describe("file routes over a real root", () => {
   const q = (path: string) => encodeQuery({ path }).slice("?path=".length);
 
   it("lists a directory, hiding dot files unless asked", async () => {
-    const response = await get(`/api/v1/fs/list?path=${q("media:/docs")}`);
+    const response = await get(`/api/v1/fs/list?path=${q("/media/docs")}`);
     expect(response.statusCode).toBe(200);
     const listing = DirectoryListingSchema.parse(response.json());
     expect(listing.entries.map((entry) => entry.displayName).sort()).toEqual([
@@ -73,75 +78,75 @@ describe("file routes over a real root", () => {
       "page.html",
     ]);
     const all = DirectoryListingSchema.parse(
-      (await get(`/api/v1/fs/list?path=${q("media:/docs")}&hidden=true`)).json(),
+      (await get(`/api/v1/fs/list?path=${q("/media/docs")}&hidden=true`)).json(),
     );
     expect(all.entries).toHaveLength(6);
   });
 
   it("answers stat and root lookups with contract-valid bodies", async () => {
-    const stat = await get(`/api/v1/fs/stat?path=${q("media:/docs/a b.txt")}`);
+    const stat = await get(`/api/v1/fs/stat?path=${q("/media/docs/a b.txt")}`);
     expect(EntrySchema.parse(stat.json())).toMatchObject({ kind: "file", size: 10, displayName: "a b.txt" });
-    const root = await get(`/api/v1/root?path=${q("media:/docs")}`);
+    const root = await get(`/api/v1/root?path=${q("/media/docs")}`);
     expect(RootSchema.parse(root.json()).label).toBe("media");
   });
 
   it("downloads whole files and ranges", async () => {
-    const whole = await get(`/api/v1/fs/content?path=${q("media:/docs/a b.txt")}`);
+    const whole = await get(`/api/v1/fs/content?path=${q("/media/docs/a b.txt")}`);
     expect(whole.statusCode).toBe(200);
     expect(whole.body).toBe("0123456789");
     expect(whole.headers["content-disposition"]).toBe(
       `attachment; filename="a b.txt"; filename*=UTF-8''a%20b.txt`,
     );
     expect(whole.headers["accept-ranges"]).toBe("bytes");
-    const part = await get(`/api/v1/fs/content?path=${q("media:/docs/a b.txt")}`, { range: "bytes=2-4" });
+    const part = await get(`/api/v1/fs/content?path=${q("/media/docs/a b.txt")}`, { range: "bytes=2-4" });
     expect(part.statusCode).toBe(206);
     expect(part.body).toBe("234");
     expect(part.headers["content-range"]).toBe("bytes 2-4/10");
-    const tail = await get(`/api/v1/fs/content?path=${q("media:/docs/a b.txt")}`, { range: "bytes=-3" });
+    const tail = await get(`/api/v1/fs/content?path=${q("/media/docs/a b.txt")}`, { range: "bytes=-3" });
     expect(tail.body).toBe("789");
-    const beyond = await get(`/api/v1/fs/content?path=${q("media:/docs/a b.txt")}`, { range: "bytes=20-" });
+    const beyond = await get(`/api/v1/fs/content?path=${q("/media/docs/a b.txt")}`, { range: "bytes=20-" });
     expect(beyond.statusCode).toBe(416);
     expect(beyond.headers["content-range"]).toBe("bytes */10");
   });
 
   it("never serves user HTML as active content in the app origin", async () => {
-    const page = await get(`/api/v1/fs/content?path=${q("media:/docs/page.html")}&disposition=inline`);
+    const page = await get(`/api/v1/fs/content?path=${q("/media/docs/page.html")}&disposition=inline`);
     expect(page.headers["content-type"]).toBe("application/octet-stream");
     expect(page.headers["content-security-policy"]).toMatch(/^sandbox;/);
     expect(page.headers["x-content-type-options"]).toBe("nosniff");
   });
 
   it("refuses traversal: dot segments, encoded separators and symlinks out of the root", async () => {
-    for (const path of ["media:/../outside", "media:/docs/..", "media:/./docs", "media:/docs/%2e%2e"]) {
+    for (const path of ["/media/../outside", "/media/docs/..", "/media/./docs", "/media/docs/%2e%2e"]) {
       const response = await get(`/api/v1/fs/list?path=${q(path)}`);
       expect(response.statusCode, path).toBe(400);
     }
     // An encoded slash is part of a name, which a POSIX filesystem cannot store.
-    const slash = await get(`/api/v1/fs/stat?path=${q("media:/docs%2Fa b.txt")}`);
+    const slash = await get(`/api/v1/fs/stat?path=${q("/media/docs%2Fa b.txt")}`);
     expect(slash.json()).toMatchObject({ error: { code: "INVALID_NAME" } });
     for (const url of [
-      `/api/v1/fs/list?path=${q("media:/escape")}`,
-      `/api/v1/fs/content?path=${q("media:/escape/secret.txt")}`,
-      `/api/v1/fs/stat?path=${q("media:/escape/secret.txt")}`,
+      `/api/v1/fs/list?path=${q("/media/escape")}`,
+      `/api/v1/fs/content?path=${q("/media/escape/secret.txt")}`,
+      `/api/v1/fs/stat?path=${q("/media/escape/secret.txt")}`,
     ]) {
       const response = await get(url);
       expect(response.json(), url).toMatchObject({ error: { code: "OUTSIDE_ROOT" } });
       expect(response.body).not.toContain("secret");
-      expect(response.body).not.toContain(temp);
+      expect(response.body).not.toContain(temp.path);
     }
     // A wrongly encoded query never silently names another file (G42).
-    for (const query of ["path=media:/docs/a%FFb", "path=media:/a&path=media:/b", "path=media:/docs/a:b"]) {
+    for (const query of ["path=/media/docs/a%FFb", "path=/media/a&path=/media/b", "path=/media/docs/a:b"]) {
       const response = await get(`/api/v1/fs/stat?${query}`);
       expect(response.statusCode, query).toBe(400);
     }
-    const plus = await get(`/api/v1/fs/stat?path=media:/docs/a+b.txt`);
+    const plus = await get(`/api/v1/fs/stat?path=/media/docs/a+b.txt`);
     expect(plus.json()).toMatchObject({ error: { code: "NOT_FOUND" } }); // "+" is a plus, not a space
-    const unknown = await get(`/api/v1/fs/list?path=${q("etc:/")}`);
+    const unknown = await get(`/api/v1/fs/list?path=${q("/etc")}`);
     expect(unknown.json()).toMatchObject({ error: { code: "NOT_FOUND" } });
   });
 
   it("rejects mutating requests without the CSRF header or from a foreign origin", async () => {
-    const url = `/api/v1/fs/upload?dir=${q("media:/docs")}&name=x.txt`;
+    const url = `/api/v1/fs/upload?dir=${q("/media/docs")}&name=x.txt`;
     const missing = await app.inject({ method: "PUT", url, payload: "x" });
     expect(missing.statusCode).toBe(403);
     const foreign = await app.inject({
@@ -154,18 +159,18 @@ describe("file routes over a real root", () => {
   });
 
   it("serves names with colons, percent signs and invalid UTF-8 through their text form", async () => {
-    const colon = await get(`/api/v1/fs/content?path=${q("media:/docs/colon%3A 100%25.txt")}`);
+    const colon = await get(`/api/v1/fs/content?path=${q("/media/docs/colon%3A 100%25.txt")}`);
     expect(colon.body).toBe("special");
     expect(colon.headers["content-disposition"]).toContain("filename*=UTF-8''colon%3A%20100%25.txt");
-    const bytes = await get(`/api/v1/fs/content?path=${q("media:/docs/b%FF.t")}`);
+    const bytes = await get(`/api/v1/fs/content?path=${q("/media/docs/b%FF.t")}`);
     expect(bytes.body).toBe("bytes");
     expect(bytes.headers["content-disposition"]).toBe(
       `attachment; filename="b_xFF.t"; filename*=UTF-8''b%5CxFF.t`,
     );
-    const stat = await get(`/api/v1/fs/stat?path=${q("media:/docs/b%FF.t")}`);
+    const stat = await get(`/api/v1/fs/stat?path=${q("/media/docs/b%FF.t")}`);
     expect(EntrySchema.parse(stat.json())).toMatchObject({ displayName: "b\\xFF.t", size: 5 });
     const listed = DirectoryListingSchema.parse(
-      (await get(`/api/v1/fs/list?path=${q("media:/docs")}`)).json(),
+      (await get(`/api/v1/fs/list?path=${q("/media/docs")}`)).json(),
     );
     expect(listed.entries.find((entry) => entry.displayName === "b\\xFF.t")?.path.segments).toEqual([
       "docs",
@@ -176,12 +181,12 @@ describe("file routes over a real root", () => {
   it("answers HEAD with the headers only, and empty files without a range", async () => {
     const head = await app.inject({
       method: "HEAD",
-      url: `/api/v1/fs/content?path=${q("media:/docs/a b.txt")}`,
+      url: `/api/v1/fs/content?path=${q("/media/docs/a b.txt")}`,
     });
     expect(head.statusCode).toBe(200);
     expect(head.headers["content-length"]).toBe("10");
     expect(head.body).toBe("");
-    const empty = await get(`/api/v1/fs/content?path=${q("media:/docs/empty")}`, { range: "bytes=-5" });
+    const empty = await get(`/api/v1/fs/content?path=${q("/media/docs/empty")}`, { range: "bytes=-5" });
     expect(empty.statusCode).toBe(416);
     expect(empty.headers["content-range"]).toBe("bytes */0");
     expect(empty.headers["accept-ranges"]).toBe("bytes");

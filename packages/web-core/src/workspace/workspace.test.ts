@@ -1,17 +1,16 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
+import { HISTORY_LIMIT, workspaceReducer } from "./workspace.ts";
 import {
   activeTab,
   createWorkspace,
   DEFAULT_TAB_DEFAULTS,
-  HISTORY_LIMIT,
   type PanelIndex,
   sameLocation,
   type TabLocation,
   type WorkspaceAction,
   type WorkspaceState,
-  workspaceReducer,
-} from "./workspace.ts";
+} from "./workspace-state.ts";
 
 const root = { rootId: "media", segments: [] };
 const movies = { rootId: "media", segments: ["Movies"] };
@@ -31,6 +30,20 @@ describe("tabs", () => {
     expect(state.panels[1].tabs.map((tab) => tab.id)).toEqual(["r1", "r2"]);
     expect(activeTab(state)).toMatchObject({ id: "r2", location: movies, sort: defaults.sort });
     expect(state.panels[0]).toBe(initial.panels[0]);
+  });
+
+  it("opens a background tab after the others without activating it or its panel", () => {
+    const state = apply(initial, {
+      type: "openTab",
+      panel: 1,
+      id: "r2",
+      location: movies,
+      defaults,
+      background: true,
+    });
+    expect(state.activePanel).toBe(0);
+    expect(state.panels[1].tabs.map((tab) => tab.id)).toEqual(["r1", "r2"]);
+    expect(state.panels[1].activeTabId).toBe("r1");
   });
 
   it("refuses a duplicate tab id anywhere in the workspace", () => {
@@ -157,6 +170,19 @@ describe("selection", () => {
     expect(activeTab(apply(state, { type: "select", names: ["x", "x"], mode: "replace" })).selection).toEqual(
       ["x"],
     );
+  });
+
+  it("changes the selection of the tab named, not the active one, and ignores a tab gone", () => {
+    const state = apply(
+      initial,
+      { type: "select", names: ["a"], mode: "add" },
+      { type: "focusPanel", panel: 1 },
+      { type: "select", names: ["b"], mode: "add" },
+    );
+    const cleared = apply(state, { type: "select", names: [], mode: "replace", tabId: "l1" });
+    expect(cleared.panels[0].tabs[0]?.selection).toEqual([]);
+    expect(activeTab(cleared).selection).toEqual(["b"]);
+    expect(apply(state, { type: "select", names: [], mode: "replace", tabId: "gone" })).toBe(state);
   });
 
   it("drops names that no longer exist", () => {

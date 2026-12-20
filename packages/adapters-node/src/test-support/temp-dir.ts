@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -14,13 +14,38 @@ export interface TempDir {
   remove(): void;
 }
 
-export function createTempDir(prefix: string): TempDir {
+function BASE_DIR(): string {
   // biome-ignore lint/style/noProcessEnv: test-only override of the scratch location.
   const base = process.env.FDASH_TEST_TMPDIR ?? DEFAULT_BASE;
   mkdirSync(base, { recursive: true });
+  return base;
+}
+
+export function createTempDir(prefix: string): TempDir {
+  const base = BASE_DIR();
   const path = mkdtempSync(join(base, `${prefix}-`));
   return {
     path,
     remove: () => rmSync(path, { recursive: true, force: true }),
   };
+}
+
+/**
+ * A folder of `count` empty files that is built once and then kept under `.test-tmp/fixtures/`, so
+ * repeated test runs read it instead of writing thousands of files every time (SSD wear). Tests
+ * must only read it. A marker file beside the folder records a complete build; an interrupted build is redone.
+ */
+export function persistentEmptyFiles(
+  name: string,
+  count: number,
+  fileName: (index: number) => string,
+): string {
+  const dir = join(BASE_DIR(), "fixtures", name);
+  const marker = `${dir}.complete`;
+  if (existsSync(marker) && readFileSync(marker, "utf8") === String(count)) return dir;
+  rmSync(dir, { recursive: true, force: true });
+  mkdirSync(dir, { recursive: true });
+  for (let index = 0; index < count; index += 1) writeFileSync(join(dir, fileName(index)), "");
+  writeFileSync(marker, String(count));
+  return dir;
 }

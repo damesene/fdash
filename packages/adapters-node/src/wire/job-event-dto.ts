@@ -1,10 +1,17 @@
 import type { JobQuestion } from "@fdash/application";
-import type { ErrorBody, JobProgressSchema, JobQuestionSchema, WorkerStep } from "@fdash/contracts";
+import type {
+  ErrorBody,
+  JobProgressSchema,
+  JobQuestionSchema,
+  JobResultSchema,
+  WorkerStep,
+} from "@fdash/contracts";
 import {
   type DomainError,
   domainError,
   isDomainErrorCode,
   type JobProgress,
+  type JobResult,
   type JobStep,
   ok,
   type Result,
@@ -15,9 +22,10 @@ import { fromPathDto, toPathDto } from "./path-dto.ts";
 
 type ProgressDto = z.infer<typeof JobProgressSchema>;
 type QuestionDto = z.infer<typeof JobQuestionSchema>;
+type ResultDto = z.infer<typeof JobResultSchema>;
 
 /**
- * Job progress, questions, steps and errors between domain and wire form: the worker sends them,
+ * Job progress, questions, steps, results and errors between domain and wire form: the worker sends them,
  * the WorkerPool reads them, the HTTP and WebSocket transports send them to the browser.
  */
 export function progressToDto(progress: JobProgress): ProgressDto {
@@ -102,4 +110,23 @@ export function errorToDto(error: DomainError): ErrorBody {
 
 export function errorFromDto(dto: ErrorBody): DomainError {
   return domainError(isDomainErrorCode(dto.code) ? dto.code : "IO_ERROR", dto.message, dto.details);
+}
+
+export function resultToDto(result: JobResult): ResultDto {
+  return {
+    ...(result.planId === undefined ? {} : { planId: result.planId }),
+    ...(result.itemsSkipped === undefined ? {} : { itemsSkipped: result.itemsSkipped }),
+    ...(result.warnings === undefined ? {} : { warnings: [...result.warnings] }),
+  };
+}
+
+/**
+ * The result a job worker reports. A `planId` is not taken: plans come from plugin tasks, never
+ * from a worker, so a worker cannot point a job at a plan.
+ */
+export function workerResultFromDto(dto: ResultDto): JobResult {
+  return {
+    ...(dto.itemsSkipped === undefined ? {} : { itemsSkipped: dto.itemsSkipped }),
+    ...(dto.warnings === undefined ? {} : { warnings: dto.warnings }),
+  };
 }

@@ -141,6 +141,14 @@ export function buildForbiddenRules(): IForbiddenRuleType[] {
       to: { path: "(^|/)node_modules/(react|react-dom)/" },
     },
     {
+      name: "radix-only-in-ui-kit",
+      comment:
+        'Radix primitives are wrapped once in ui-kit (Menu, Dialog, Sheet, Toolbar, ...); apps and other packages use those (AGENTS.md "Styling")',
+      severity: "error",
+      from: { path: "^(packages|apps|plugins|templates)/", pathNot: "^packages/ui-kit/" },
+      to: { path: "(^|/)node_modules/@radix-ui/" },
+    },
+    {
       name: "plugins-no-io-builtins",
       comment: "Plugin code reaches files, network and processes only through the SDK (brief 14.1)",
       severity: "error",
@@ -178,7 +186,10 @@ export function buildForbiddenRules(): IForbiddenRuleType[] {
           "^packages/[^/]+/src/index\\.tsx?$",
           "^packages/plugin-sdk/src/(server|web)\\.ts$",
           "^packages/adapters-node/src/server\\.ts$",
-          "^packages/application/src/testing/index\\.ts$",
+          // In-memory fakes for tests (AGENTS.md "Allowed imports").
+          "^packages/(application|web-core)/src/testing/index\\.ts$",
+          // The one style file (AGENTS.md "Styling"), a package export the web app imports once.
+          "^packages/ui-kit/src/theme\\.css$",
         ],
       },
     },

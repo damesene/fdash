@@ -10,9 +10,9 @@ import {
   stepRef,
   type VfsPath,
 } from "@fdash/domain";
-import { counted, sha256 } from "./byte-sources.ts";
 import type { ExecutionState } from "./execution-state.ts";
-import { scanTree } from "./scanner.ts";
+import { copyFile, verifyCopy } from "./file-copy.ts";
+import { tryRename } from "./move-by-rename.ts";
 
 type Mode = "copy" | "move";
 
@@ -73,68 +73,6 @@ async function transferItem(
       return ok("partly");
     }
   }
-}
-
-/**
- * A move on one device: one rename of the whole item when the target is free or may be replaced.
- * `notRenamed` when it must be walked instead (merging into an existing folder, or the rename
- * crossed a device inside a root).
- */
-async function tryRename(
-  state: ExecutionState,
-  index: number,
-  ref: StepRef,
-  entry: Entry,
-  to: VfsPath,
-): Promise<Result<"renamed" | "skipped" | "notRenamed", DomainError>> {
-  const decision = await state.conflicts.decide(entry, to);
-  if (!decision.ok) return decision;
-  if (decision.value.action === "skip") {
-    const { seq } = state.startStep(ref, entry.path);
-    state.finishStep(seq, index, ref, "skipped", { source: entry.path, target: to });
-    state.progress.addItems(1);
-    return ok("skipped");
-  }
-  if (decision.value.existing !== undefined && !decision.value.overwrite) {
-    // An existing folder to merge into: the walk below adds what it finds to the totals.
-    const totals = { items: 0, bytes: 0 };
-    const scanned = await scanTree(state, entry.path, totals, true);
-    if (!scanned.ok) return scanned;
-    state.progress.addTotals(totals.items - 1, totals.bytes);
-    return ok("notRenamed");
-  }
-  const target = decision.value.to;
-  const { seq } = state.startStep(ref, entry.path);
-  const renamed =
-    entry.path.rootKey === target.rootKey
-      ? await renameInRoot(state, entry.path, target, decision.value.overwrite)
-      : await state.input.roots.renameAcrossRoots(entry.path, target, {
-          overwrite: decision.value.overwrite,
-        });
-  if (!renamed.ok) {
-    if (renamed.error.code === "UNSUPPORTED") {
-      const totals = { items: 0, bytes: 0 };
-      const scanned = await scanTree(state, entry.path, totals, true);
-      if (!scanned.ok) return scanned;
-      state.progress.addTotals(totals.items - 1, totals.bytes);
-      return ok("notRenamed");
-    }
-    state.failStep(seq, index, ref, renamed.error, { source: entry.path, target });
-    return renamed;
-  }
-  state.finishStep(seq, index, ref, "done", { source: entry.path, target });
-  state.progress.addItems(1);
-  return ok("renamed");
-}
-
-async function renameInRoot(
-  state: ExecutionState,
-  from: VfsPath,
-  to: VfsPath,
-  overwrite: boolean,
-): Promise<Result<void, DomainError>> {
-  const provider = state.provider(from);
-  return provider.ok ? provider.value.rename(from, to, { overwrite }) : provider;
 }
 
 async function transferDirectory(
@@ -201,9 +139,12 @@ async function transferFile(
   }
   const target = decision.value.to;
   const { seq, partial } = state.startStep(ref, entry.path, target);
-  const copied = await copyFile(state, entry, partial, target, decision.value.overwrite);
+  const copied =
+    partial === undefined
+      ? err(invalidTarget(target))
+      : await copyFile(state, entry, partial, target, decision.value.overwrite);
   if (copied.ok && mode === "move") {
-    const verified = await verify(state, entry, target);
+    const verified = await verifyCopy(state, entry, target);
     if (!verified.ok) {
       state.failStep(seq, index, ref, verified.error, { source: entry.path, target });
       return verified;
@@ -222,71 +163,6 @@ async function transferFile(
   state.finishStep(seq, index, ref, "done", { source: entry.path, target }, size);
   state.progress.addItems(1);
   return ok("all");
-}
-
-/** Streams `entry` into `partial`, then renames it to `target`; on failure the partial is removed. */
-async function copyFile(
-  state: ExecutionState,
-  entry: Entry,
-  partial: VfsPath | undefined,
-  target: VfsPath,
-  overwrite: boolean,
-): Promise<Result<void, DomainError>> {
-  if (partial === undefined) return err(invalidTarget(target));
-  const source = state.provider(entry.path);
-  if (!source.ok) return source;
-  const destination = state.provider(target);
-  if (!destination.ok) return destination;
-  // A partial file of the same name may survive from a killed earlier attempt.
-  await destination.value.remove(partial, { recursive: false });
-  const data = await source.value.read(entry.path);
-  if (!data.ok) return data;
-  const written = await destination.value.write(
-    partial,
-    counted(data.value, state.input.signal, (bytes) => state.progress.addBytes(bytes)),
-    {
-      overwrite: false,
-      signal: state.input.signal,
-      mtimeMs: entry.mtimeMs,
-      ...(entry.mode === undefined ? {} : { mode: entry.mode }),
-    },
-  );
-  if (!written.ok) return written;
-  const renamed = await destination.value.rename(partial, target, { overwrite });
-  if (!renamed.ok) {
-    await destination.value.remove(partial, { recursive: false });
-    return renamed;
-  }
-  return ok();
-}
-
-/** Before a cross-device move deletes its source: same size, and same checksum when configured. */
-async function verify(
-  state: ExecutionState,
-  entry: Entry,
-  target: VfsPath,
-): Promise<Result<void, DomainError>> {
-  const copy = await state.stat(target);
-  if (!copy.ok) return copy;
-  const mismatch = err(
-    domainError("IO_ERROR", "The copy differs from the source; the source was kept", {
-      path: target.toString(),
-      reason: "verifyFailed",
-    }),
-  );
-  if (copy.value.size !== entry.size) return mismatch;
-  if (!state.input.verifyChecksum) return ok();
-  const hashes: string[] = [];
-  for (const path of [entry.path, target]) {
-    const provider = state.provider(path);
-    if (!provider.ok) return provider;
-    const data = await provider.value.read(path);
-    if (!data.ok) return data;
-    const hash = await sha256(data.value, state.input.signal);
-    if (!hash.ok) return hash;
-    hashes.push(hash.value);
-  }
-  return hashes[0] === hashes[1] ? ok() : mismatch;
 }
 
 /**

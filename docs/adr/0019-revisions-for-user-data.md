@@ -12,7 +12,9 @@ its copy is current.
 ## Decision
 
 - User data is `Revisioned<T> { value, revision }` (`application/src/settings.ts`). The revision
-  starts at 0 ("never stored", defaults) and grows by one on every change.
+  starts at 0 ("never stored", defaults) and grows by one on every change. Amendment (M4 review
+  K-9, STATUS C-53): a tab set's revision comes from a counter per user file, so it grows on every
+  change, may skip numbers and never repeats for an id after the set was deleted and created again.
 - Every change names the revision it is based on. The repository ports take a `baseRevision` and fail
   with `CONFLICT` and `details.currentRevision` when the stored revision differs. The in-memory fakes
   implement the same rule and are tested.

@@ -1,0 +1,182 @@
+import ts from "typescript";
+
+/**
+ * Styling rules (AGENTS.md "Styling", docs/architecture.md "Styling"): styles live in the
+ * components as Tailwind classes; the only style file is the Tailwind entry of ui-kit, which holds
+ * tokens and the page base but no class selectors; inline styles only set CSS custom properties;
+ * colours and pixel sizes come from tokens. Pure checks over file names and contents, so the tests
+ * can prove each one fails on a violation.
+ */
+
+/** The one allowed style file. */
+export const THEME_CSS = "packages/ui-kit/src/theme.css";
+
+/** `.css` files other than the theme (paths relative to the repo). */
+export function strayCssFiles(files: readonly string[]): string[] {
+  return files.filter((file) => file.endsWith(".css") && file !== THEME_CSS);
+}
+
+/** At-rules the theme may use, with the preludes they may carry when they open a block. */
+const STATEMENT_AT_RULES = new Set(["import", "source", "custom-variant"]);
+const BLOCK_AT_RULES: Readonly<Record<string, RegExp>> = {
+  theme: /^(inline)?$/,
+  layer: /^base$/,
+  supports: /^\(\s*height:\s*100dvh\s*\)$/,
+};
+/**
+ * Element and attribute selectors the theme may style: the page base, and the input, density and
+ * theme switches set by `UiRoot` (alone or combined, e.g. coarse input with comfortable density).
+ */
+const THEME_SELECTOR = /^(html|body|#root|:root|(\[data-(input|density|theme)(="[a-z]+")?\])+)$/;
+
+/** Violations of the theme rules in the text of `theme.css` (empty when it complies). */
+export function themeCssViolations(css: string): string[] {
+  const text = css.replace(/\/\*[\s\S]*?\*\//g, "");
+  const violations: string[] = [];
+  let buffer = "";
+  for (const char of text) {
+    if (char === "{" || char === ";") {
+      const prelude = buffer.trim();
+      buffer = "";
+      if (prelude.startsWith("@")) {
+        const [, name = "", rest = ""] = /^@([\w-]+)\s*([\s\S]*)$/.exec(prelude) ?? [];
+        const allowed =
+          char === "{" ? BLOCK_AT_RULES[name]?.test(rest.trim()) === true : STATEMENT_AT_RULES.has(name);
+        if (!allowed) violations.push(`at-rule not allowed: ${prelude}`);
+      } else if (char === "{") {
+        for (const selector of prelude.split(",").map((part) => part.trim())) {
+          if (/\.[A-Za-z_-]/.test(selector)) violations.push(`class selector: ${selector}`);
+          else if (!THEME_SELECTOR.test(selector)) violations.push(`selector not allowed: ${selector}`);
+        }
+      }
+    } else if (char === "}") {
+      buffer = "";
+    } else {
+      buffer += char;
+    }
+  }
+  return violations;
+}
+
+/** Files allowed to set CSS properties other than custom properties inline, and which ones. */
+export interface InlineStyleAllowance {
+  readonly properties: readonly string[];
+  readonly reason: string;
+}
+
+/**
+ * Empty: even the virtualised list's geometry goes through custom properties (`--row-top`,
+ * `--list-height`). A file that truly needs another inline property is listed here with a reason.
+ */
+const INLINE_STYLE_ALLOW_LIST: Readonly<Record<string, InlineStyleAllowance>> = {};
+
+function parse(fileName: string, source: string): ts.SourceFile {
+  return ts.createSourceFile(fileName, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+}
+
+function location(file: ts.SourceFile, node: ts.Node): string {
+  const { line } = file.getLineAndCharacterOfPosition(node.getStart(file));
+  return `${file.fileName}:${line + 1}`;
+}
+
+function propertyName(property: ts.ObjectLiteralElementLike): string | undefined {
+  if (ts.isPropertyAssignment(property) || ts.isShorthandPropertyAssignment(property)) {
+    const name = property.name;
+    if (ts.isIdentifier(name) || ts.isStringLiteral(name)) return name.text;
+  }
+  return undefined;
+}
+
+function visit(node: ts.Node, callback: (node: ts.Node) => void): void {
+  callback(node);
+  node.forEachChild((child) => visit(child, callback));
+}
+
+/**
+ * The CSS property a DOM style write sets: `x.style.prop = ...`, `x.style["prop"] = ...` or
+ * `x.style.setProperty("prop", ...)`; `null` for anything else, `"?"` when the name is not a
+ * literal.
+ */
+function styleWrite(node: ts.Node): string | null {
+  const isStyle = (expression: ts.Expression) =>
+    ts.isPropertyAccessExpression(expression) && expression.name.text === "style";
+  if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
+    const target = node.left;
+    if (ts.isPropertyAccessExpression(target) && isStyle(target.expression)) return target.name.text;
+    if (ts.isElementAccessExpression(target) && isStyle(target.expression)) {
+      return ts.isStringLiteral(target.argumentExpression) ? target.argumentExpression.text : "?";
+    }
+  }
+  if (
+    ts.isCallExpression(node) &&
+    ts.isPropertyAccessExpression(node.expression) &&
+    node.expression.name.text === "setProperty" &&
+    isStyle(node.expression.expression)
+  ) {
+    const [name] = node.arguments;
+    return name !== undefined && ts.isStringLiteral(name) ? name.text : "?";
+  }
+  return null;
+}
+
+/**
+ * `style={...}` attributes, and writes to an element's `style` in code (`element.style.x = ...`,
+ * `setProperty`), that set anything but CSS custom properties (`"--x"`), unless the file is on the
+ * allow-list for those properties. `fileName` is relative to the repository root.
+ */
+export function inlineStyleViolations(
+  fileName: string,
+  source: string,
+  allowList: Readonly<Record<string, InlineStyleAllowance>> = INLINE_STYLE_ALLOW_LIST,
+): string[] {
+  const file = parse(fileName, source);
+  const allowed = new Set(allowList[fileName]?.properties ?? []);
+  const violations: string[] = [];
+  visit(file, (node) => {
+    const written = styleWrite(node);
+    if (written !== null && !written.startsWith("--") && !allowed.has(written)) {
+      violations.push(`${location(file, node)}: inline style "${written}"`);
+    }
+    if (!ts.isJsxAttribute(node) || node.name.getText(file) !== "style") return;
+    const expression =
+      node.initializer !== undefined && ts.isJsxExpression(node.initializer)
+        ? node.initializer.expression
+        : undefined;
+    if (expression === undefined || !ts.isObjectLiteralExpression(expression)) {
+      violations.push(`${location(file, node)}: style must be an object literal of custom properties`);
+      return;
+    }
+    for (const property of expression.properties) {
+      const name = propertyName(property);
+      if (name === undefined || (!name.startsWith("--") && !allowed.has(name))) {
+        violations.push(`${location(file, property)}: inline style "${name ?? property.getText(file)}"`);
+      }
+    }
+  });
+  return violations;
+}
+
+/** A Tailwind arbitrary value (`[...]`) holding a pixel size or a colour literal. */
+const ARBITRARY = /\[[^\]\s]*\]/g;
+const HARD_CODED = /\d(\.\d+)?px\b|#[0-9a-fA-F]{3,8}\b|\b(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\(/;
+
+/** String literals in a source file whose Tailwind arbitrary values hard-code a colour or pixel size. */
+export function hardCodedStyleViolations(fileName: string, source: string): string[] {
+  const file = parse(fileName, source);
+  const violations: string[] = [];
+  visit(file, (node) => {
+    if (
+      !ts.isStringLiteral(node) &&
+      !ts.isNoSubstitutionTemplateLiteral(node) &&
+      !ts.isTemplateHead(node) &&
+      !ts.isTemplateMiddle(node) &&
+      !ts.isTemplateTail(node)
+    ) {
+      return;
+    }
+    for (const match of node.text.matchAll(ARBITRARY)) {
+      if (HARD_CODED.test(match[0])) violations.push(`${location(file, node)}: ${match[0]} (use a token)`);
+    }
+  });
+  return violations;
+}

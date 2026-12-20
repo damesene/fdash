@@ -11,7 +11,7 @@ import {
 } from "@fdash/domain";
 import type { WorkerEvent } from "../ports/worker-pool.ts";
 
-/** Pure rules of the `JobCoordinator`: lanes, roots, transitions and worker exit errors. */
+/** Pure rules of the `JobCoordinator`: lanes, room, roots, transitions and worker outcomes. */
 
 /** A plan with at most this many operations, all of them metadata only, takes the fast lane. */
 export const FAST_LANE_MAX_OPERATIONS = 20;
@@ -63,7 +63,7 @@ export function cannotRunReason(job: Job): string | undefined {
   return undefined;
 }
 
-export function exitError(exit: Extract<WorkerEvent, { type: "exited" }>): DomainError {
+function exitError(exit: Extract<WorkerEvent, { type: "exited" }>): DomainError {
   const details = { exitCode: exit.exitCode, signal: exit.signal };
   switch (exit.reason) {
     case "unresponsive":
@@ -74,5 +74,70 @@ export function exitError(exit: Extract<WorkerEvent, { type: "exited" }>): Domai
     case "crashed":
     case "completed":
       return domainError("WORKER_CRASHED", "The worker ended without a result", details);
+  }
+}
+
+/** Room a lane offers: the coordinator's limits, as far as the lanes need them. */
+export interface LaneLimits {
+  readonly maxConcurrent: number;
+  readonly maxConcurrentPerRoot: number;
+  readonly fastLaneSlots: number;
+}
+
+/** A job that holds a slot: its lane and the roots it touches. */
+export interface Slot {
+  readonly lane: Lane;
+  readonly roots: ReadonlySet<string>;
+}
+
+/**
+ * Whether a job of `lane` touching `roots` may start next to the `running` ones: the fast lane has
+ * its own slots; the normal lane has a global limit and a limit per root.
+ */
+export function hasRoom(
+  lane: Lane,
+  roots: ReadonlySet<string>,
+  running: Iterable<Slot>,
+  limits: LaneLimits,
+): boolean {
+  const inLane = [...running].filter((slot) => slot.lane === lane);
+  if (lane === "fast") return inLane.length < limits.fastLaneSlots;
+  return (
+    inLane.length < limits.maxConcurrent &&
+    [...roots].every(
+      (root) => inLane.filter((slot) => slot.roots.has(root)).length < limits.maxConcurrentPerRoot,
+    )
+  );
+}
+
+/**
+ * The status a job ends in when its worker exits, from its status (`cancelling` or not), the
+ * result the worker reported (if any) and how the process ended, with the error of a failure.
+ */
+export function outcomeOf(
+  job: Job,
+  result: Extract<WorkerEvent, { type: "result" }> | undefined,
+  exit: Extract<WorkerEvent, { type: "exited" }>,
+): { readonly to: JobStatus; readonly error?: DomainError } {
+  const cancelling = job.status === "cancelling";
+  if (result === undefined) {
+    return exit.reason === "killedAfterCancel" && cancelling
+      ? { to: "cancelled" }
+      : { to: "failed", error: exitError(exit) };
+  }
+  switch (result.status) {
+    case "succeeded":
+      // A job that finished before its cancel took effect counts as cancelled (decisions log).
+      return { to: cancelling ? "cancelled" : "succeeded" };
+    case "cancelled":
+      return cancelling
+        ? { to: "cancelled" }
+        : { to: "failed", error: domainError("CANCELLED", "The worker stopped without a cancel request") };
+    case "failed":
+      return {
+        to: "failed",
+        error:
+          result.error ?? domainError("WORKER_CRASHED", "The worker reported a failure without a reason"),
+      };
   }
 }

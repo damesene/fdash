@@ -61,43 +61,66 @@ export async function validateWithRoots(
 /** Stats run at once while checking a plan's paths (a large selection names thousands). */
 const PATH_CHECK_CONCURRENCY = 16;
 
+/** What is checked about a path: it exists, it is a folder, or it is a folder or nothing yet. */
+type PathCheck = "exists" | "folder" | "folderOrMissing";
+
 /**
  * Checks that need I/O, done once here and again by the worker before every step: sources exist and
- * the folders receiving new items exist and are folders. An existing target is not an error: the
- * plan's conflict policy decides about it while the job runs. Each path is looked at once (a copy
- * of many files into one folder stats that folder once), several at a time; the first problem in
- * plan order is reported.
+ * the folders receiving new items exist and are folders, unless an earlier `mkdir` of the plan
+ * creates them (a folder tree). An existing target is not an error: the plan's conflict policy
+ * decides about it while the job runs; but a folder to create where a file is cannot be decided
+ * (`ALREADY_EXISTS`). Each path is looked at once (a copy of many files into one folder stats that
+ * folder once), several at a time; the first problem in plan order is reported.
  */
 export async function checkPlanPaths(
   deps: Pick<JobDeps, "resolver">,
   plan: Plan,
 ): Promise<Result<void, DomainError>> {
-  const checks = new Map<string, { readonly path: VfsPath; readonly folder: boolean }>();
+  const checks = new Map<string, { readonly path: VfsPath; readonly check: PathCheck }>();
+  const created = new Set<string>();
+  const add = (path: VfsPath, check: PathCheck) => {
+    const key = `${check} ${path.toString()}`;
+    if (!checks.has(key)) checks.set(key, { path, check });
+  };
   for (const operation of plan.operations) {
-    for (const source of operationSources(operation)) {
-      const key = `source ${source.toString()}`;
-      if (!checks.has(key)) checks.set(key, { path: source, folder: false });
-    }
+    for (const source of operationSources(operation)) add(source, "exists");
     for (const target of operationTargets(operation)) {
       const parent = target.parent();
-      if (parent === undefined) continue;
-      const key = `folder ${parent.toString()}`;
-      if (!checks.has(key)) checks.set(key, { path: parent, folder: true });
+      if (parent !== undefined && !created.has(parent.toString())) add(parent, "folder");
+    }
+    if (operation.type === "mkdir") {
+      add(operation.path, "folderOrMissing");
+      created.add(operation.path.toString());
     }
   }
   const ordered = [...checks.values()];
   const kinds = await mapConcurrently(ordered, PATH_CHECK_CONCURRENCY, (check) => stat(deps, check.path));
-  for (const [index, check] of ordered.entries()) {
+  for (const [index, { path, check }] of ordered.entries()) {
     const kind = kinds[index];
     if (kind === undefined) continue;
-    if (!kind.ok) return kind;
-    if (check.folder && kind.value !== "directory") {
-      return err(
-        domainError("NOT_A_DIRECTORY", "The target folder is not a folder", { path: check.path.toString() }),
-      );
-    }
+    const problem = pathProblem(path, check, kind);
+    if (problem !== undefined) return err(problem);
   }
   return ok();
+}
+
+function pathProblem(
+  path: VfsPath,
+  check: PathCheck,
+  kind: Result<string, DomainError>,
+): DomainError | undefined {
+  if (check === "folderOrMissing") {
+    if (!kind.ok) return kind.error.code === "NOT_FOUND" ? undefined : kind.error;
+    return kind.value === "directory"
+      ? undefined
+      : domainError("ALREADY_EXISTS", "An item of that name exists and is not a folder", {
+          path: path.toString(),
+        });
+  }
+  if (!kind.ok) return kind.error;
+  return check === "folder" && kind.value !== "directory"
+    ? domainError("NOT_A_DIRECTORY", "The target folder is not a folder", { path: path.toString() })
+    : undefined;
 }
 
 /** `work` on every item, at most `limit` at a time; results in the order of `items`. */

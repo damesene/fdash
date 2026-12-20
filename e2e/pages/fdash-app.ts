@@ -1,30 +1,26 @@
-import {
-  type Download,
-  expect,
-  type Locator,
-  type Page,
-  type Route,
-  type WebSocketRoute,
-} from "@playwright/test";
+import { type Download, expect, type Locator, type Page } from "@playwright/test";
+import { ActionBarSettings } from "./action-bar-settings.ts";
+import { AnyLayout } from "./any-layout.ts";
+import { BrowserHistory } from "./browser-history.ts";
+import { ClipboardDrafts } from "./clipboard-drafts.ts";
+import { CoreTraffic } from "./core-traffic.ts";
 import { ConflictDialog, FileActionDialog, UploadConflictDialog } from "./file-dialogs.ts";
 import { FilePanel } from "./file-panel.ts";
+import { FolderPicker } from "./folder-picker.ts";
 import { JobsDrawer } from "./jobs-drawer.ts";
+import { BookmarksList, CommandMenus, TabSetDialog } from "./menus.ts";
+import { ListMouse } from "./mouse.ts";
+import { PageFit } from "./page-fit.ts";
+import { PanelSplitter } from "./panel-splitter.ts";
 import { SettingsDialog } from "./settings-dialog.ts";
+import { ShortcutsDialog } from "./shortcuts-dialog.ts";
+import { SingleLayout } from "./single-layout.ts";
 
-/** Control over the live event connection of a page (see `FdashApp.interceptLiveEvents`). */
-export interface LiveEvents {
-  readonly hold: () => void;
-  readonly drop: () => Promise<void>;
-  readonly restore: () => void;
-  readonly expectReconnectAttempt: () => Promise<void>;
-}
-
-/** Requests to the core held by a test (see `FdashApp.holdRequests`). */
-export interface HeldRequests {
-  /** Waits until the page sent at least one request that is now held. */
-  readonly expectHeld: () => Promise<void>;
-  /** Stops holding: held requests go on to the core (one the page gave up on is dropped). */
-  readonly release: () => Promise<void>;
+/** What `expectColours` reads from the UI root (the e2e code has no DOM types). */
+interface StyledElement {
+  readonly ownerDocument: {
+    readonly defaultView: { getComputedStyle(element: unknown): { readonly backgroundColor: string } } | null;
+  };
 }
 
 /**
@@ -36,25 +32,197 @@ export class FdashApp {
   readonly left: FilePanel;
   readonly right: FilePanel;
   readonly settings: SettingsDialog;
+  readonly shortcuts: ShortcutsDialog;
+  /** The "Action bar" settings page. */
+  readonly actionBarSettings: ActionBarSettings;
   readonly jobs: JobsDrawer;
   readonly fileDialog: FileActionDialog;
   readonly conflict: ConflictDialog;
   readonly uploadConflict: UploadConflictDialog;
+  /** Clipboard drafts waiting with the jobs (cards, the jobs panel or sheet). */
+  readonly clipboard: ClipboardDrafts;
+  readonly picker: FolderPicker;
+  readonly menus: CommandMenus;
+  readonly tabSetDialog: TabSetDialog;
+  /** The single layout (narrow windows, phones). */
+  readonly single: SingleLayout;
+  /** The rule that the page as a whole never scrolls or overflows. */
+  readonly fit: PageFit;
+  /** Actions done the same way in whichever layout is shown. */
+  readonly any: AnyLayout;
+  /** The page's traffic with the core, routed through the test. */
+  readonly traffic: CoreTraffic;
+  /** The browser's address, Back and Forward. */
+  readonly history: BrowserHistory;
+  /** The mouse's buttons in lists and tab strips. */
+  readonly mouse: ListMouse;
+  /** The splitter between the panels of the dual layout. */
+  readonly splitter: PanelSplitter;
 
   constructor(page: Page) {
     this.#page = page;
     this.left = new FilePanel(page, "Left");
     this.right = new FilePanel(page, "Right");
     this.settings = new SettingsDialog(page);
+    this.shortcuts = new ShortcutsDialog(page);
+    this.actionBarSettings = new ActionBarSettings(page);
     this.jobs = new JobsDrawer(page);
     this.fileDialog = new FileActionDialog(page);
     this.conflict = new ConflictDialog(page);
     this.uploadConflict = new UploadConflictDialog(page);
+    this.clipboard = new ClipboardDrafts(page, this.jobs);
+    this.picker = new FolderPicker(page);
+    this.menus = new CommandMenus(page);
+    this.tabSetDialog = new TabSetDialog(page);
+    this.single = new SingleLayout(page);
+    this.fit = new PageFit(page);
+    this.any = new AnyLayout(this.single, this.left, this.right, this.fileDialog);
+    this.traffic = new CoreTraffic(page);
+    this.history = new BrowserHistory(page);
+    this.mouse = new ListMouse(page);
+    this.splitter = new PanelSplitter(page);
+  }
+
+  /**
+   * Lets the test move the page's clock on (`passTime`) instead of waiting; time otherwise runs
+   * as usual. Call before {@link open}.
+   */
+  async controlTime(): Promise<void> {
+    await this.#page.clock.install();
+  }
+
+  /** Moves the page's clock on by `ms` milliseconds, firing the timers due (see `controlTime`). */
+  async passTime(ms: number): Promise<void> {
+    await this.#page.clock.fastForward(ms);
   }
 
   async open(path = "/"): Promise<void> {
     await this.#page.goto(path);
-    await this.left.list.waitFor();
+    // The list, or a question a job asks at once (a modal dialog hides the list from roles).
+    await expect(this.left.list.or(this.#page.getByRole("dialog"))).not.toHaveCount(0);
+  }
+
+  /** Loads the page again (as after closing and opening the app) and waits for its list. */
+  async reload(): Promise<void> {
+    await this.#page.reload();
+    await (await this.activeList()).waitFor();
+  }
+
+  /** Opens the app in the single layout (a phone, or a narrow window). */
+  async openSingle(path = "/"): Promise<void> {
+    await this.#page.goto(path);
+    await this.single.list.waitFor();
+  }
+
+  /** Lets the page write to and read from the system clipboard. */
+  async allowClipboard(): Promise<void> {
+    await this.#page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  }
+
+  /** The text on the system clipboard (after {@link allowClipboard}). */
+  async expectClipboardText(text: string): Promise<void> {
+    await expect.poll(() => this.#page.evaluate("navigator.clipboard.readText()")).toBe(text);
+  }
+
+  /** Goes back in the browser's history (the system back gesture of a phone). */
+  async goBack(): Promise<void> {
+    await this.#page.goBack({ waitUntil: "commit" });
+  }
+
+  /** The page left the app (history went back past it). */
+  async expectLeftApp(): Promise<void> {
+    await expect(this.#page).toHaveURL("about:blank");
+  }
+
+  /** The page still shows the app at its own address. */
+  async expectInApp(): Promise<void> {
+    await expect(this.#page).not.toHaveURL("about:blank");
+    await expect(this.shell).toBeVisible();
+  }
+
+  /** Records haptic feedback (`navigator.vibrate`) from the next page load on. */
+  async recordVibrations(): Promise<void> {
+    await this.#page.addInitScript(`
+      window.__fdashVibrations = 0;
+      navigator.vibrate = () => { window.__fdashVibrations += 1; return true; };
+    `);
+  }
+
+  /** Waits until the page gave haptic feedback `count` times so far. */
+  async expectVibrations(count: number): Promise<void> {
+    await expect.poll(() => this.#page.evaluate("window.__fdashVibrations")).toBe(count);
+  }
+
+  /** The window's width in CSS pixels. */
+  viewportWidth(): number {
+    return this.#page.viewportSize()?.width ?? 0;
+  }
+
+  /** Changes the window's width (the height stays). */
+  /**
+   * Stands in for the phone's on-screen keyboard: the page keeps only the part of its height above
+   * the keyboard, as `interactive-widget=resizes-content` makes the browser do.
+   */
+  async showKeyboard(keyboardHeight = 340): Promise<void> {
+    const size = this.#page.viewportSize() ?? { width: 412, height: 915 };
+    await this.#page.setViewportSize({ width: size.width, height: size.height - keyboardHeight });
+  }
+
+  async resizeTo(width: number): Promise<void> {
+    const height = this.#page.viewportSize()?.height ?? 800;
+    await this.#page.setViewportSize({ width, height });
+    // The layout follows the shell's size from a resize observer: let it run and render.
+    await this.#page.evaluate(
+      "new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done))))",
+    );
+  }
+
+  /** The app never scrolls or overflows as a whole (see {@link PageFit}). */
+  async expectNoPageOverflow(): Promise<void> {
+    await this.fit.expectNoPageOverflow();
+  }
+
+  /** Whether the single layout is shown (a phone, or a narrow window). */
+  async isSingle(): Promise<boolean> {
+    return this.single.strip.isVisible();
+  }
+
+  /** Shows `path` in the active tab of whichever layout is shown, and focuses its list. */
+  async showFolder(path: string, folder: string): Promise<void> {
+    if (await this.isSingle()) {
+      await this.single.goTo(path);
+      await this.single.expectFolder(folder);
+      await this.single.list.focus();
+    } else {
+      await this.left.goTo(path);
+      await this.left.expectFolder(folder);
+      await this.left.list.focus();
+    }
+  }
+
+  /** The list of the shown (single layout) or left (dual layout) panel. */
+  async activeList(): Promise<Locator> {
+    return (await this.isSingle()) ? this.single.list : this.left.list;
+  }
+
+  /** A dialog by its title, for checks that hold for every dialog. */
+  dialog(title: string): Locator {
+    return this.#page
+      .getByRole("dialog", { name: title, exact: true })
+      .or(this.#page.getByRole("alertdialog", { name: title, exact: true }));
+  }
+
+  /** Waits until the active list shows an entry `name`. */
+  async expectEntry(name: string): Promise<void> {
+    await expect((await this.activeList()).getByRole("option", { name, exact: true })).toBeVisible();
+  }
+
+  /** The roots, bookmarks and tab sets dialog: "Manage bookmarks…" of the shown path row's star. */
+  async openBookmarks(): Promise<BookmarksList> {
+    const hotlist = (await this.isSingle()) ? this.single.hotlist : this.left.hotlist;
+    await hotlist.open();
+    await hotlist.choose("Manage bookmarks…");
+    return new BookmarksList(this.#page.getByRole("dialog", { name: "Bookmarks" }));
   }
 
   /** The application shell, identified by its main heading. */
@@ -80,93 +248,19 @@ export class FdashApp {
     );
   }
 
-  /**
-   * Routes the live event WebSocket through the test (call before {@link open}). `hold` stops
-   * passing the core's events to the page (the page misses them, the connection stays up);
-   * `drop` closes the page's connection and refuses new ones until `restore`;
-   * `expectReconnectAttempt` waits until the page tried to connect again meanwhile.
-   */
-  async interceptLiveEvents(): Promise<LiveEvents> {
-    let held = false;
-    let dropped = false;
-    let refused = 0;
-    const open = new Set<WebSocketRoute>();
-    await this.#page.routeWebSocket(/\/api\/v1\/events$/, (socket) => {
-      if (dropped) {
-        refused += 1;
-        void socket.close({ code: 1011, reason: "dropped by test" });
-        return;
-      }
-      open.add(socket);
-      const server = socket.connectToServer();
-      socket.onMessage((message) => server.send(message));
-      server.onMessage((message) => {
-        if (!held) socket.send(message);
-      });
-      socket.onClose(() => {
-        open.delete(socket);
-        void server.close();
-      });
-      server.onClose(() => {
-        open.delete(socket);
-        void socket.close();
-      });
-    });
-    return {
-      hold: () => {
-        held = true;
-      },
-      drop: async () => {
-        dropped = true;
-        refused = 0;
-        for (const socket of [...open]) await socket.close({ code: 1011, reason: "dropped by test" });
-      },
-      restore: () => {
-        dropped = false;
-      },
-      expectReconnectAttempt: async () => {
-        await expect.poll(() => refused, { timeout: 10_000 }).toBeGreaterThan(0);
-      },
-    };
+  /** The button of the notice offering a reload to a newer build. */
+  get reloadButton(): Locator {
+    return this.#page.getByRole("button", { name: "Reload", exact: true });
   }
 
-  /**
-   * Holds the page's requests to the core API path `path` (for example `/plans/transfer`): they
-   * get no answer, like a stuck proxy or a hung mount, until `release`.
-   */
-  async holdRequests(path: string): Promise<HeldRequests> {
-    const held: Route[] = [];
-    const matches = (url: URL) => url.pathname === `/api/v1${path}`;
-    const hold = (route: Route) => {
-      held.push(route);
-    };
-    await this.#page.route(matches, hold);
+  /** Rendered heights in CSS pixels of the viewport, the left panel and the function-key bar. */
+  async layoutHeights(): Promise<{ viewport: number; panel: number; functionKeys: number }> {
+    const height = async (locator: Locator): Promise<number> => (await locator.boundingBox())?.height ?? 0;
     return {
-      expectHeld: async () => {
-        await expect.poll(() => held.length).toBeGreaterThan(0);
-      },
-      release: async () => {
-        await this.#page.unroute(matches, hold);
-        // A request the page aborted meanwhile cannot go on any more.
-        for (const route of held.splice(0)) await route.continue().catch(() => undefined);
-      },
+      viewport: this.#page.viewportSize()?.height ?? 0,
+      panel: await height(this.left.region),
+      functionKeys: await height(this.#page.getByRole("toolbar", { name: "Function keys" })),
     };
-  }
-
-  /**
-   * Answers the page's requests to the core API path `path` with an fdash error `code` whose
-   * server text the page must never show (call before {@link open}).
-   */
-  async failRequests(path: string, code: string): Promise<void> {
-    await this.#page.route(
-      (url) => url.pathname === `/api/v1${path}`,
-      (route) =>
-        route.fulfill({
-          status: 500,
-          contentType: "application/json",
-          body: JSON.stringify({ error: { code, message: "Server text that is never shown" } }),
-        }),
-    );
   }
 
   /** A button of the function-key bar, by its label ("Copy", "View", ...). */
@@ -181,18 +275,27 @@ export class FdashApp {
     for (const key of keys) await this.#page.keyboard.press(key);
   }
 
+  /**
+   * Puts the active list's cursor on its first entry with the keyboard: Home goes to the parent
+   * row, which is first in every folder, so one row down from there.
+   */
+  async cursorToFirstEntry(): Promise<void> {
+    await this.press("Home", "ArrowDown");
+  }
+
   async type(text: string): Promise<void> {
     await this.#page.keyboard.type(text);
   }
 
   /**
    * Presses `key` and reports whether the page kept it from the browser (`preventDefault`), so a
-   * spec can prove that F3, F5 and F7 never reach their browser defaults. The probe listens last,
-   * on `window` in the bubble phase, after the app's own listener.
+   * spec can prove that F3, F5, F7 and Ctrl+D never reach their browser defaults. The probe listens
+   * last, on `window` in the bubble phase, after the app's own listener; it skips the presses of
+   * the modifiers alone (`Control` before `d`).
    */
   async pressIsKeptFromBrowser(key: string): Promise<boolean> {
     await this.#page.evaluate(
-      `window.__fdashKept = null; window.addEventListener("keydown", (event) => { window.__fdashKept = event.defaultPrevented; }, { once: true });`,
+      `window.__fdashKept = null; window.addEventListener("keydown", function probe(event) { if (["Control", "Shift", "Alt", "Meta"].includes(event.key)) return; window.__fdashKept = event.defaultPrevented; window.removeEventListener("keydown", probe); });`,
     );
     await this.#page.keyboard.press(key);
     return (await this.#page.evaluate("window.__fdashKept")) === true;
@@ -205,9 +308,37 @@ export class FdashApp {
     return download;
   }
 
+  /** The UI root: it carries the theme and input attributes and has no role (docs/testing.md). */
+  get #uiRoot(): Locator {
+    return this.#page.getByTestId("ui-root");
+  }
+
   /** The theme the page applies (`system`, `light` or `dark`). */
   async expectTheme(theme: "system" | "light" | "dark"): Promise<void> {
-    await expect.poll(() => this.#page.evaluate("document.documentElement.dataset.theme")).toBe(theme);
+    // UiRoot sets `data-theme` unless the theme follows the system.
+    await expect.poll(async () => (await this.#uiRoot.getAttribute("data-theme")) ?? "system").toBe(theme);
+    if (theme !== "system") await this.expectColours(theme);
+  }
+
+  /**
+   * The app is drawn in the light or the dark colours: the root's background is light or dark
+   * (relative luminance of its computed colour), whatever the system's scheme is.
+   */
+  async expectColours(scheme: "light" | "dark"): Promise<void> {
+    await expect
+      .poll(() =>
+        this.#uiRoot.evaluate((element: StyledElement) => {
+          const view = element.ownerDocument.defaultView;
+          const colour = view === null ? "" : view.getComputedStyle(element).backgroundColor;
+          const [r = 0, g = 0, b = 0] = colour.match(/\d+(\.\d+)?/g)?.map(Number) ?? [];
+          const linear = (c: number) => {
+            const s = c / 255;
+            return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+          };
+          return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b) < 0.2 ? "dark" : "light";
+        }),
+      )
+      .toBe(scheme);
   }
 
   /** Focus is back on the Settings button (where it was before the dialog opened). */

@@ -40,10 +40,19 @@ describe("InMemoryVfs", () => {
     expect(listing.complete).toBe(true);
   });
 
+  it("counts the direct children of directories, hidden ones included", async () => {
+    vfs.seedFile("/Movies/.hidden", "x").seedDir("/Movies/Sub");
+    const entries = unwrap(await vfs.list(p("/"))).entries;
+    const count = (name: string) => entries.find((e) => e.name === name)?.childCount;
+    expect(count("Movies")).toBe(3);
+    expect(count("Empty")).toBe(0);
+    expect(unwrap(await vfs.stat(p("/Movies/a.mkv"))).childCount).toBeUndefined();
+  });
+
   it("reports NOT_FOUND, NOT_A_DIRECTORY and OUTSIDE_ROOT", async () => {
     expect(code(await vfs.list(p("/nope")))).toBe("NOT_FOUND");
     expect(code(await vfs.list(p("/Movies/a.mkv")))).toBe("NOT_A_DIRECTORY");
-    expect(code(await vfs.stat(unwrap(VfsPath.parseText("backup:/x"))))).toBe("OUTSIDE_ROOT");
+    expect(code(await vfs.stat(unwrap(VfsPath.parseText("/backup/x"))))).toBe("OUTSIDE_ROOT");
   });
 
   it("honours a cancelled signal", async () => {

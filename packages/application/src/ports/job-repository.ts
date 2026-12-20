@@ -48,11 +48,9 @@ export interface JobRepository {
   delete(id: JobId): Promise<Result<void, DomainError>>;
 
   /**
-   * Deletes finished jobs older than `finishedBefore` and drafts created before `draftsCreatedBefore`
-   * (milliseconds since the epoch). Returns how many jobs were removed.
+   * Deletes finished jobs that finished before `finishedBefore` (milliseconds since the epoch).
+   * Returns how many jobs were removed. Drafts are not touched: they expire through
+   * `JobScheduler.expireDrafts`, which announces each removal.
    */
-  prune(options: {
-    readonly finishedBefore: number;
-    readonly draftsCreatedBefore: number;
-  }): Promise<Result<number, DomainError>>;
+  prune(options: { readonly finishedBefore: number }): Promise<Result<number, DomainError>>;
 }

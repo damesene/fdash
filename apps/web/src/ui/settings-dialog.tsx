@@ -1,26 +1,57 @@
 import type { UserSettingsDto } from "@fdash/contracts";
+import { Button, Checkbox, Dialog, DialogActions, Field, FieldGroup, Select } from "@fdash/ui-kit";
+import type { DeviceSettings } from "@fdash/web-core";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import type { SettingsDraft } from "../features/settings/settings-draft.ts";
 import type { SettingsPatch } from "../features/settings/use-settings.ts";
-import { ModalDialog } from "./modal-dialog.tsx";
 
 export interface SettingsDialogProps {
   readonly settings: UserSettingsDto;
+  /** Settings of this device only (layout, input, where swiped tabs start; brief 11.3). */
+  readonly deviceSettings: DeviceSettings;
   readonly saving: boolean;
-  readonly onSave: (patch: SettingsPatch) => void;
+  /** Saves the personal settings changed (`patch`, maybe empty) and this device's settings. */
+  readonly onSave: (patch: SettingsPatch, device: DeviceSettings) => void;
   readonly onClose: () => void;
+  /** Leaves this dialog for the keyboard shortcuts page, handing over the unsaved edits. */
+  readonly onOpenShortcuts: (draft: SettingsDraft) => void;
+  /** Leaves this dialog for the action bar page, handing over the unsaved edits. */
+  readonly onOpenActionBar: (draft: SettingsDraft) => void;
+  /** Unsaved edits to show again (back from the keyboard shortcuts or action bar page). */
+  readonly draft?: SettingsDraft;
 }
 
-/** Personal settings stored on the server (brief 13): sent as a patch of the fields changed. */
-export function SettingsDialog({ settings: live, saving, onSave, onClose }: SettingsDialogProps) {
+/**
+ * Personal settings stored on the server (brief 13), sent as a patch of the fields changed, and
+ * this device's layout and input settings, stored in the browser.
+ */
+export function SettingsDialog({
+  settings: live,
+  deviceSettings,
+  saving,
+  onSave,
+  onClose,
+  onOpenShortcuts,
+  onOpenActionBar,
+  draft,
+}: SettingsDialogProps) {
   const { t } = useTranslation();
   // The patch holds what the user changed since opening the dialog, compared with what it showed
   // then: settings changed elsewhere meanwhile (they arrive live) must not be sent back as changes.
-  const [settings] = useState(live);
-  const [theme, setTheme] = useState(settings.theme);
-  const [dateFormat, setDateFormat] = useState(settings.dateFormat);
-  const [sizeFormat, setSizeFormat] = useState(settings.sizeFormat);
-  const [showHidden, setShowHidden] = useState(settings.showHidden);
+  const [settings] = useState(draft?.shown ?? live);
+  const [theme, setTheme] = useState(draft?.theme ?? settings.theme);
+  const [dateFormat, setDateFormat] = useState(draft?.dateFormat ?? settings.dateFormat);
+  const [sizeFormat, setSizeFormat] = useState(draft?.sizeFormat ?? settings.sizeFormat);
+  const [showHidden, setShowHidden] = useState(draft?.showHidden ?? settings.showHidden);
+  const [device, setDevice] = useState(draft?.device ?? deviceSettings);
+  const current: SettingsDraft = { shown: settings, theme, dateFormat, sizeFormat, showHidden, device };
+  const deviceChanged =
+    device.layout !== deviceSettings.layout ||
+    device.input !== deviceSettings.input ||
+    device.newTabStart !== deviceSettings.newTabStart ||
+    device.density !== deviceSettings.density ||
+    device.mouseSelection !== deviceSettings.mouseSelection;
   const patch: SettingsPatch = {
     ...(theme === settings.theme ? {} : { theme }),
     ...(dateFormat === settings.dateFormat ? {} : { dateFormat }),
@@ -29,17 +60,16 @@ export function SettingsDialog({ settings: live, saving, onSave, onClose }: Sett
   };
 
   return (
-    <ModalDialog title={t("settings.title")} onClose={onClose}>
+    <Dialog title={t("settings.title")} onClose={onClose}>
       <form
-        className="fd-dialog-form"
+        className="grid gap-3"
         onSubmit={(event) => {
           event.preventDefault();
-          onSave(patch);
+          onSave(patch, device);
         }}
       >
-        <label>
-          {t("settings.theme")}
-          <select
+        <Field label={t("settings.theme")}>
+          <Select
             data-autofocus
             value={theme}
             onChange={(event) => setTheme(event.target.value as typeof theme)}
@@ -47,45 +77,104 @@ export function SettingsDialog({ settings: live, saving, onSave, onClose }: Sett
             <option value="system">{t("settings.themeSystem")}</option>
             <option value="light">{t("settings.themeLight")}</option>
             <option value="dark">{t("settings.themeDark")}</option>
-          </select>
-        </label>
-        <label>
-          {t("settings.dateFormat")}
-          <select
+          </Select>
+        </Field>
+        <Field label={t("settings.dateFormat")}>
+          <Select
             value={dateFormat}
             onChange={(event) => setDateFormat(event.target.value as typeof dateFormat)}
           >
             <option value="locale">{t("settings.dateLocale")}</option>
             <option value="iso">{t("settings.dateIso")}</option>
-          </select>
-        </label>
-        <label>
-          {t("settings.sizeFormat")}
-          <select
+          </Select>
+        </Field>
+        <Field label={t("settings.sizeFormat")}>
+          <Select
             value={sizeFormat}
             onChange={(event) => setSizeFormat(event.target.value as typeof sizeFormat)}
           >
             <option value="binary">{t("settings.sizeBinary")}</option>
             <option value="decimal">{t("settings.sizeDecimal")}</option>
-          </select>
-        </label>
-        <label className="fd-checkbox">
-          <input
-            type="checkbox"
-            checked={showHidden}
-            onChange={(event) => setShowHidden(event.target.checked)}
-          />
-          {t("settings.showHidden")}
-        </label>
-        <div className="fd-dialog-actions">
-          <button type="button" onClick={onClose}>
-            {t("settings.cancel")}
-          </button>
-          <button type="submit" disabled={saving || Object.keys(patch).length === 0}>
-            {t("settings.save")}
-          </button>
+          </Select>
+        </Field>
+        <Checkbox label={t("settings.showHidden")} checked={showHidden} onCheckedChange={setShowHidden} />
+        <div className="flex flex-wrap gap-2">
+          <Button onClick={() => onOpenShortcuts(current)}>{t("shortcuts.open")}</Button>
+          <Button onClick={() => onOpenActionBar(current)}>{t("actionBarSettings.open")}</Button>
         </div>
+        <FieldGroup label={t("settings.device")} boxed>
+          <Field label={t("settings.layout")}>
+            <Select
+              value={device.layout}
+              onChange={(event) =>
+                setDevice({ ...device, layout: event.target.value as DeviceSettings["layout"] })
+              }
+            >
+              <option value="auto">{t("settings.layoutAuto")}</option>
+              <option value="single">{t("settings.layoutSingle")}</option>
+              <option value="dual">{t("settings.layoutDual")}</option>
+            </Select>
+          </Field>
+          <Field label={t("settings.input")}>
+            <Select
+              value={device.input}
+              onChange={(event) =>
+                setDevice({ ...device, input: event.target.value as DeviceSettings["input"] })
+              }
+            >
+              <option value="auto">{t("settings.inputAuto")}</option>
+              <option value="touch">{t("settings.inputTouch")}</option>
+              <option value="mouse">{t("settings.inputMouse")}</option>
+            </Select>
+          </Field>
+          <Field label={t("settings.density")}>
+            <Select
+              value={device.density}
+              onChange={(event) =>
+                setDevice({ ...device, density: event.target.value as DeviceSettings["density"] })
+              }
+            >
+              <option value="compact">{t("settings.densityCompact")}</option>
+              <option value="comfortable">{t("settings.densityComfortable")}</option>
+            </Select>
+          </Field>
+          <Field label={t("settings.mouseSelection")}>
+            <Select
+              value={device.mouseSelection}
+              onChange={(event) =>
+                setDevice({
+                  ...device,
+                  mouseSelection: event.target.value as DeviceSettings["mouseSelection"],
+                })
+              }
+            >
+              <option value="totalCommander">{t("settings.mouseTotalCommander")}</option>
+              <option value="standard">{t("settings.mouseStandard")}</option>
+            </Select>
+          </Field>
+          <Field label={t("settings.newTabStart")}>
+            <Select
+              value={device.newTabStart}
+              onChange={(event) =>
+                setDevice({ ...device, newTabStart: event.target.value as DeviceSettings["newTabStart"] })
+              }
+            >
+              <option value="currentFolder">{t("settings.newTabCurrent")}</option>
+              <option value="homeRoot">{t("settings.newTabHome")}</option>
+            </Select>
+          </Field>
+        </FieldGroup>
+        <DialogActions>
+          <Button onClick={onClose}>{t("settings.cancel")}</Button>
+          <Button
+            type="submit"
+            variant="primary"
+            disabled={saving || (Object.keys(patch).length === 0 && !deviceChanged)}
+          >
+            {t("settings.save")}
+          </Button>
+        </DialogActions>
       </form>
-    </ModalDialog>
+    </Dialog>
   );
 }

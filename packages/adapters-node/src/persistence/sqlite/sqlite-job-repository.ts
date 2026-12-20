@@ -3,81 +3,31 @@ import {
   type DomainError,
   domainError,
   err,
-  INITIAL_PROGRESS,
-  isDomainErrorCode,
   type Job,
   type JobId,
-  type JobKind,
   type JobStatus,
   type JobStep,
-  type JobStepStatus,
   ok,
   type Result,
   type StepRef,
-  type UserId,
-  VfsPath,
 } from "@fdash/domain";
 import {
-  DRAFT_FORMAT,
-  decodeColumn,
-  draftFromStored,
-  draftToStored,
-  ERROR_FORMAT,
-  encodeColumn,
-  errorFromStored,
-  errorToStored,
-  PLAN_FORMAT,
-  PROGRESS_FORMAT,
-  planFromStored,
-  planToStored,
-  progressFromStored,
-  progressToStored,
-  RESULT_FORMAT,
-  resultFromStored,
-  resultToStored,
-  TASK_FORMAT,
-  taskFromStored,
-  taskToStored,
-} from "./job-codec.ts";
+  decodeRow,
+  type JobRow,
+  jobFromRow,
+  jobRowValues,
+  type KeptColumns,
+  stepFromRow,
+} from "./job-row.ts";
 import { migrate } from "./migrations.ts";
 import type { SqliteDatabase } from "./sqlite-database.ts";
-
-/**
- * Version of the step ref text (`<operationIndex>:<segment>/<segment>`, canonical segment text) that
- * jobs record their steps in (G39). Stored with each job; a job written with another version cannot
- * be resumed, because its recorded steps would not match.
- */
-const STEP_REF_FORMAT = 1;
 
 /** Log lines kept per job; older lines are dropped. */
 export const MAX_LOG_LINES_PER_JOB = 1000;
 
-interface JobRow {
-  id: string;
-  kind: string;
-  status: string;
-  owner_id: string;
-  label: string;
-  plan_json: string | null;
-  draft_json: string | null;
-  task_json: string | null;
-  progress_json: string;
-  error_json: string | null;
-  result_json: string | null;
-  attempt: number;
-  created_at: number;
-  started_at: number | null;
-  finished_at: number | null;
-  step_ref_format: number;
-  not_resumable: string | null;
-}
-
 const FINISHED: readonly JobStatus[] = ["succeeded", "failed", "cancelled"];
 
-interface UnreadableColumns {
-  readonly plan?: string | null;
-  readonly draft?: string | null;
-  readonly task?: string | null;
+interface UnreadableColumns extends KeptColumns {
   readonly derivedReason?: string;
 }
 
@@ -121,27 +71,7 @@ export class SqliteJobRepository implements JobRepository {
              created_at = excluded.created_at, started_at = excluded.started_at,
              finished_at = excluded.finished_at, not_resumable = excluded.not_resumable`,
         )
-        .run(
-          job.id,
-          job.kind,
-          job.status,
-          job.ownerId,
-          job.label,
-          job.plan === undefined ? (kept?.plan ?? null) : encodeColumn(PLAN_FORMAT, planToStored(job.plan)),
-          job.draft === undefined
-            ? (kept?.draft ?? null)
-            : encodeColumn(DRAFT_FORMAT, draftToStored(job.draft)),
-          job.task === undefined ? (kept?.task ?? null) : encodeColumn(TASK_FORMAT, taskToStored(job.task)),
-          encodeColumn(PROGRESS_FORMAT, progressToStored(job.progress)),
-          job.error === undefined ? null : encodeColumn(ERROR_FORMAT, errorToStored(job.error)),
-          job.result === undefined ? null : encodeColumn(RESULT_FORMAT, resultToStored(job.result)),
-          job.attempt,
-          job.createdAt,
-          job.startedAt ?? null,
-          job.finishedAt ?? null,
-          STEP_REF_FORMAT,
-          notResumable,
-        );
+        .run(...jobRowValues(job, kept, notResumable));
     });
   }
 
@@ -279,17 +209,13 @@ export class SqliteJobRepository implements JobRepository {
       : ok();
   }
 
-  async prune(options: {
-    readonly finishedBefore: number;
-    readonly draftsCreatedBefore: number;
-  }): Promise<Result<number, DomainError>> {
+  async prune(options: { readonly finishedBefore: number }): Promise<Result<number, DomainError>> {
     const changes = this.#query(() =>
       this.#db.connection
         .prepare(
-          `DELETE FROM jobs WHERE (status IN (${FINISHED.map(() => "?").join(", ")}) AND finished_at < ?)
-             OR (status = 'draft' AND created_at < ?)`,
+          `DELETE FROM jobs WHERE status IN (${FINISHED.map(() => "?").join(", ")}) AND finished_at < ?`,
         )
-        .run(...FINISHED, options.finishedBefore, options.draftsCreatedBefore),
+        .run(...FINISHED, options.finishedBefore),
     );
     return changes.ok ? ok(Number(changes.value.changes)) : changes;
   }
@@ -311,112 +237,4 @@ export class SqliteJobRepository implements JobRepository {
       );
     }
   }
-}
-
-function jobFromRow(row: JobRow): Job {
-  return decodeRow(row).job;
-}
-
-/**
- * Decodes a row. `unreadable` names the plan, draft and task columns that hold text this build
- * cannot read; `derivedReason` explains them (and a different step ref format) for `notResumable`.
- */
-function decodeRow(row: JobRow): {
-  readonly job: Job;
-  readonly unreadable: { readonly plan: boolean; readonly draft: boolean; readonly task: boolean };
-  readonly derivedReason: string | undefined;
-} {
-  const problems: string[] = [];
-  const unreadable = { plan: false, draft: false, task: false };
-  const decodeOptional = <T>(
-    column: keyof typeof unreadable,
-    text: string | null,
-    decode: (text: string) => Result<T, string>,
-  ) => {
-    if (text === null) return undefined;
-    const decoded = decode(text);
-    if (decoded.ok) return decoded.value;
-    problems.push(decoded.error);
-    unreadable[column] = true;
-    return undefined;
-  };
-  const plan = decodeOptional("plan", row.plan_json, (text) => {
-    const stored = decodeColumn(PLAN_FORMAT, text);
-    return stored.ok ? planFromStored(stored.value) : stored;
-  });
-  const draft = decodeOptional("draft", row.draft_json, (text) => {
-    const stored = decodeColumn(DRAFT_FORMAT, text);
-    return stored.ok ? draftFromStored(stored.value) : stored;
-  });
-  const task = decodeOptional("task", row.task_json, (text) => {
-    const stored = decodeColumn(TASK_FORMAT, text);
-    return stored.ok ? ok(taskFromStored(stored.value)) : stored;
-  });
-  // Progress, error and result only describe the job; when unreadable they are replaced.
-  const progress = (() => {
-    const stored = decodeColumn(PROGRESS_FORMAT, row.progress_json);
-    if (!stored.ok) return INITIAL_PROGRESS;
-    const decoded = progressFromStored(stored.value);
-    return decoded.ok ? decoded.value : INITIAL_PROGRESS;
-  })();
-  const error = (() => {
-    if (row.error_json === null) return undefined;
-    const stored = decodeColumn(ERROR_FORMAT, row.error_json);
-    return stored.ok
-      ? errorFromStored(stored.value)
-      : domainError("IO_ERROR", "The stored error of this job is unreadable");
-  })();
-  const result = (() => {
-    if (row.result_json === null) return undefined;
-    const stored = decodeColumn(RESULT_FORMAT, row.result_json);
-    return stored.ok ? resultFromStored(stored.value) : undefined;
-  })();
-  if (row.step_ref_format !== STEP_REF_FORMAT) {
-    problems.push(
-      `its steps were recorded in format ${row.step_ref_format}, this build reads ${STEP_REF_FORMAT}`,
-    );
-  }
-  const derivedReason = problems.length === 0 ? undefined : problems.join("; ");
-  const reason = row.not_resumable ?? derivedReason;
-  const job: Job = {
-    id: row.id as JobId,
-    kind: row.kind as JobKind,
-    status: row.status as JobStatus,
-    ownerId: row.owner_id as UserId,
-    label: row.label,
-    progress,
-    createdAt: row.created_at,
-    attempt: row.attempt,
-    ...(plan === undefined ? {} : { plan }),
-    ...(draft === undefined ? {} : { draft }),
-    ...(task === undefined ? {} : { task }),
-    ...(error === undefined ? {} : { error }),
-    ...(result === undefined ? {} : { result }),
-    ...(row.started_at === null ? {} : { startedAt: row.started_at }),
-    ...(row.finished_at === null ? {} : { finishedAt: row.finished_at }),
-    ...(reason === undefined ? {} : { notResumable: { reason } }),
-  };
-  return { job, unreadable, derivedReason };
-}
-
-function stepFromRow(row: Record<string, unknown>): JobStep {
-  const path = (value: unknown) => {
-    if (typeof value !== "string") return undefined;
-    const parsed = VfsPath.parseText(value);
-    return parsed.ok ? parsed.value : undefined;
-  };
-  const source = path(row.source);
-  const target = path(row.target);
-  const code =
-    typeof row.error_code === "string" && isDomainErrorCode(row.error_code) ? row.error_code : undefined;
-  return {
-    seq: Number(row.seq),
-    operationIndex: Number(row.operation_index),
-    ref: String(row.ref) as StepRef,
-    status: String(row.status) as JobStepStatus,
-    bytes: Number(row.bytes),
-    ...(source === undefined ? {} : { source }),
-    ...(target === undefined ? {} : { target }),
-    ...(code === undefined ? {} : { errorCode: code }),
-  };
 }

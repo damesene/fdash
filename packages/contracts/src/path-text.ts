@@ -1,16 +1,21 @@
 import type { PathSegmentDto, VfsPathDto } from "./common.ts";
 
 /**
- * The text form of a path for URLs and display (`media:/Movies/Alien%3A%20...`), from its wire
- * form. It equals the domain's `VfsPath.toString()` for every valid path (a property test in
+ * The text form of a path for URLs and display (`/media/Movies/Alien%3A ...`, in a mount
+ * `/media/a.zip//acme-zip.zip:/x`), from its wire form. It equals the domain's `VfsPath.toString()` for every valid path (a property test in
  * `adapters-node` holds them together), so clients without the domain build the same URLs the
  * server parses. Names that are not valid UTF-8 keep their raw bytes as `%XX`.
  */
 export function formatPathText(path: VfsPathDto): string {
-  const rootKey =
-    path.mount === undefined ? path.rootId : `${formatPathText(path.mount.source)}//${path.mount.providerId}`;
-  return `${rootKey}:/${path.segments.map(formatSegmentText).join("/")}`;
+  if (path.mount === undefined) {
+    return `/${path.rootId}${path.segments.map((segment) => `/${formatSegmentText(segment)}`).join("")}`;
+  }
+  const mountRoot = `${formatPathText(path.mount.source)}//${path.mount.providerId}`;
+  return `${mountRoot}:/${path.segments.map(formatSegmentText).join("/")}`;
 }
+
+/** The text form of the roots overview, which is not a path: what the path bar shows there. */
+export const ROOTS_TEXT = "/";
 
 /** One name in the text form: `%`, `/`, `:`, control characters and invalid bytes are escaped. */
 export function formatSegmentText(segment: PathSegmentDto): string {

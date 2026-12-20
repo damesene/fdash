@@ -1,4 +1,8 @@
 import type { KeyEventLike, Platform } from "@fdash/web-core";
+import { BrowserNavigationHistory } from "./browser-navigation-history.ts";
+import { CacheStorageSharedFiles } from "./shared-files.ts";
+
+const COARSE_POINTER = "(pointer: coarse)";
 
 /** `Platform` in a browser tab. */
 export const browserPlatform: Platform = {
@@ -10,10 +14,6 @@ export const browserPlatform: Platform = {
     document.body.append(link);
     link.click();
     link.remove();
-  },
-
-  applyTheme(theme) {
-    document.documentElement.dataset.theme = theme;
   },
 
   onKeyDown(listener) {
@@ -31,6 +31,38 @@ export const browserPlatform: Platform = {
       input.addEventListener("cancel", () => resolve([]), { once: true });
       input.click();
     });
+  },
+
+  sharedFiles: new CacheStorageSharedFiles(),
+
+  vibrate(durationMs) {
+    // Not every browser has it (desktop Safari, Firefox on desktop): then there is no feedback.
+    if (typeof navigator.vibrate === "function") navigator.vibrate(durationMs);
+  },
+
+  coarsePointer() {
+    return window.matchMedia(COARSE_POINTER).matches;
+  },
+
+  onCoarsePointerChange(listener) {
+    const query = window.matchMedia(COARSE_POINTER);
+    const handle = (event: MediaQueryListEvent) => listener(event.matches);
+    query.addEventListener("change", handle);
+    return () => query.removeEventListener("change", handle);
+  },
+
+  history: new BrowserNavigationHistory(window),
+
+  now: () => Date.now(),
+
+  async copyText(text) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // No permission, an insecure context (plain HTTP on the LAN) or no clipboard at all.
+      return false;
+    }
   },
 };
 
@@ -51,7 +83,7 @@ function toKeyEvent(event: KeyboardEvent): KeyEventLike {
 
 function focusOf(target: EventTarget | null): KeyEventLike["focus"] {
   if (!(target instanceof Element) || target === document.body) return "page";
-  if (target.closest("dialog, [role=dialog]") !== null) return "dialog";
+  if (target.closest("dialog, [role=dialog], [role=alertdialog]") !== null) return "dialog";
   if (
     target instanceof HTMLInputElement ||
     target instanceof HTMLTextAreaElement ||

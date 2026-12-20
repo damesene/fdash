@@ -1,0 +1,109 @@
+import type { BookmarkDto, RootDto, TabSetDto, UserSettingsDto, VfsPathDto } from "@fdash/contracts";
+import type { JobCardItem, JobItem } from "@fdash/ui-kit";
+import type {
+  CommandRegistry,
+  DeviceSettings,
+  JobsSummary,
+  Keymap,
+  PanelIndex,
+  TabDefaults,
+  WorkspaceState,
+} from "@fdash/web-core";
+import type { Formatters } from "../../features/panel/format.ts";
+import type { PanelView } from "../../features/panel/use-panel-view.ts";
+import type { ActionBarState } from "../../features/shell/use-action-bar.ts";
+import type { PanelHandlers } from "../../features/shell/use-panel-handlers.ts";
+import type { usePanelSignals } from "../../features/shell/use-panel-signals.ts";
+import type { QuickSearch } from "../../features/shell/use-quick-search.ts";
+import type { RunExtra } from "../../features/shell/use-shell-context.ts";
+import type { WorkspaceStore } from "../../features/workspace/workspace-store.ts";
+import type { AppContext, ShellMenu } from "../app-shell-parts.ts";
+import type { ListEvents } from "../panel-parts.tsx";
+import type { HeaderAction } from "./header-actions.ts";
+import type { ShellFrameSlots } from "./shell-frame.tsx";
+
+/** Runs a command by id with the shell's latest context (`useShellContext`). */
+type RunCommand = (commandId: string, extra?: RunExtra) => void;
+
+/** What every header shows: the notices and the header's commands (`headerItems`, web-core). */
+export interface HeaderModel {
+  readonly notice: string | null;
+  /** Whether live events arrive; while not, the header says it reconnects. */
+  readonly connected: boolean;
+  readonly actions: readonly HeaderAction[];
+  readonly run: RunCommand;
+}
+
+/** What every bottom bar can show: the commands now, the clipboard and the shown selection. */
+export interface BarModel {
+  readonly keymap: Keymap;
+  readonly registry: CommandRegistry<AppContext>;
+  readonly context: AppContext;
+  readonly hasDraft: boolean;
+  /** The phone's action bar: the user's lists and the bar's slots per mode. */
+  readonly actionBar: ActionBarState;
+  /** What the shown tab has selected (items, and bytes of the selected files); `null`: nothing. */
+  readonly selection: { readonly count: number; readonly bytes: number } | null;
+  readonly formats: Formatters;
+  readonly run: RunCommand;
+  readonly onMenu: (menu: ShellMenu) => void;
+}
+
+/**
+ * The user's jobs as every layout can show them (owner decision 2026-12-20): the jobs list (the
+ * dual layout's corner panel, the phone's sheet), the cards in the corner, and what the indicator
+ * or the phone's progress strip says. Buttons run job commands by id (`targetJobId` for one job).
+ */
+export interface JobsModel {
+  readonly open: boolean;
+  /** The corner panel stays open when the user clicks elsewhere. */
+  readonly pinned: boolean;
+  /** Id of the jobs list (the indicator's `aria-controls`). */
+  readonly panelId: string;
+  readonly summary: JobsSummary;
+  readonly items: readonly JobItem[];
+  readonly cards: readonly JobCardItem[];
+  /** Cards that did not fit ("+N more"). */
+  readonly more: number;
+  readonly run: RunCommand;
+}
+
+/** The workspace model and the shell's services a layout shows the file panels with. */
+interface WorkspaceModel {
+  readonly store: WorkspaceStore;
+  readonly workspace: WorkspaceState;
+  readonly views: readonly [PanelView, PanelView];
+  readonly roots: readonly RootDto[];
+  readonly bookmarks: readonly BookmarkDto[];
+  readonly tabSets: readonly TabSetDto[];
+  readonly settings: UserSettingsDto;
+  readonly deviceSettings: DeviceSettings;
+  /** Keeps this device's settings (the dual layout's panel split). */
+  readonly saveDeviceSettings: (settings: DeviceSettings) => void;
+  readonly tabDefaults: TabDefaults;
+  readonly collator: Intl.Collator;
+  readonly quick: QuickSearch;
+  readonly signals: ReturnType<typeof usePanelSignals>;
+  readonly listEvents: (panel: PanelIndex) => ListEvents;
+  readonly onLongPress: () => void;
+  readonly handlers: (panel: PanelIndex) => PanelHandlers;
+  readonly dragging: boolean;
+  /** Width of the shell in CSS pixels, read when a gesture needs it. */
+  readonly viewportWidth: () => number;
+  readonly run: RunCommand;
+  readonly openFolder: (path: VfsPathDto) => void;
+  readonly onMenu: (menu: ShellMenu) => void;
+}
+
+/**
+ * What a layout composition gets from the app shell (`LAYOUTS`): the same for every layout. A
+ * composition decides how the header, the file panels and the bottom bar look; the shared parts
+ * between them come in `frame`.
+ */
+export interface LayoutProps {
+  readonly frame: ShellFrameSlots;
+  readonly header: HeaderModel;
+  readonly workspace: WorkspaceModel;
+  readonly bar: BarModel;
+  readonly jobs: JobsModel;
+}

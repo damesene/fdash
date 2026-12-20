@@ -12,8 +12,8 @@ const { core } = await createIsolationCore(dir);
 const stored = unwrap(
   await core.useCases.preparePlan.execute(OWNER_IDENTITY, {
     kind: "copy",
-    sources: [unwrap(VfsPath.parseText("media:/docs/a.txt"))],
-    targetDir: unwrap(VfsPath.parseText("media:/out")),
+    sources: [unwrap(VfsPath.parseText("/media/docs/a.txt"))],
+    targetDir: unwrap(VfsPath.parseText("/media/out")),
     conflictPolicy: "ask",
   }),
 );

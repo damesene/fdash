@@ -1,6 +1,14 @@
 import type { EntryDto, VfsPathDto } from "@fdash/contracts";
 import { describe, expect, it } from "vitest";
-import { entryRows, nameCollator, type Row, rootRows, viewEntries } from "../listing/listing-view.ts";
+import {
+  entryRows,
+  nameCollator,
+  type Row,
+  rootRows,
+  viewEntries,
+  withParentRow,
+} from "../listing/listing-view.ts";
+import { workspaceReducer } from "../workspace/workspace.ts";
 import {
   activeTab,
   createWorkspace,
@@ -8,10 +16,11 @@ import {
   type PanelIndex,
   type TabLocation,
   type WorkspaceState,
-  workspaceReducer,
-} from "../workspace/workspace.ts";
-import { BROWSE_COMMANDS, type BrowseContext, navigateIn, parentOf } from "./browse-commands.ts";
+} from "../workspace/workspace-state.ts";
+import { BROWSE_COMMANDS } from "./browse-commands.ts";
+import type { BrowseContext } from "./browse-context.ts";
 import { CommandRegistry } from "./command-registry.ts";
+import { navigateIn, parentOf } from "./navigation.ts";
 
 const movies: VfsPathDto = { rootId: "media", segments: ["Movies"] };
 
@@ -43,6 +52,7 @@ function setup() {
   const opened: VfsPathDto[] = [];
   const refreshed: PanelIndex[] = [];
   const edited: PanelIndex[] = [];
+  let infos = 0;
   const rowsFor = (location: TabLocation): readonly Row[] | undefined => {
     if (location === null) {
       return rootRows([
@@ -52,11 +62,14 @@ function setup() {
     const entries = listings.get(JSON.stringify(location));
     return entries === undefined
       ? undefined
-      : viewEntries(entryRows(entries), {
-          sort: { key: "name", dir: "asc" },
-          showHidden: false,
-          collator: nameCollator("en"),
-        });
+      : withParentRow(
+          viewEntries(entryRows(entries), {
+            sort: { key: "name", dir: "asc" },
+            showHidden: false,
+            collator: nameCollator("en"),
+          }),
+          location,
+        );
   };
   const context = (): BrowseContext => ({
     workspace,
@@ -70,11 +83,14 @@ function setup() {
     openFile: (path) => void opened.push(path),
     refresh: (panel) => void refreshed.push(panel),
     editPath: (panel) => void edited.push(panel),
+    showInfo: () => {
+      infos += 1;
+    },
   });
   const run = async (...ids: string[]) => {
     for (const id of ids) await registry.execute(id, context());
   };
-  return { registry, context, run, state: () => workspace, opened, refreshed, edited };
+  return { registry, context, run, state: () => workspace, opened, refreshed, edited, infos: () => infos };
 }
 
 describe("browse commands", () => {
@@ -104,18 +120,56 @@ describe("browse commands", () => {
     await run("cursor.pageDown");
     expect(activeTab(state()).cursor).toBe("c.mkv");
     await run("cursor.pageDown", "cursor.first");
-    expect(activeTab(state()).cursor).toBe("a.mkv");
+    // Home goes to the parent row, End to the last entry.
+    expect(activeTab(state()).cursor).toBe("..");
+    await run("cursor.last");
+    expect(activeTab(state()).cursor).toBe("d.mkv");
   });
 
   it("toggles selection moving down, extends with Shift and selects all", async () => {
     const { run, state, context } = setup();
     context().dispatch({ type: "navigate", location: movies });
-    await run("cursor.first", "selection.toggleAndDown", "selection.toggleAndDown");
+    // A folder opens with the cursor on its first entry, after the parent row.
+    await run("selection.toggleAndDown", "selection.toggleAndDown");
     expect(activeTab(state())).toMatchObject({ selection: ["a.mkv", "b.mkv"], cursor: "c.mkv" });
     await run("selection.clear", "selection.extendDown", "selection.extendDown");
     expect(activeTab(state())).toMatchObject({ selection: ["c.mkv", "d.mkv"], cursor: "d.mkv" });
     await run("selection.all");
     expect(activeTab(state()).selection).toHaveLength(4);
+  });
+
+  it("inverts the selection and shows the properties of the selection or the cursor item", async () => {
+    const { run, state, context, registry, infos } = setup();
+    expect(registry.isEnabled("selection.invert", context())).toBe(false);
+    expect(registry.isEnabled("selection.info", context())).toBe(false);
+    context().dispatch({ type: "navigate", location: movies });
+    await run("selection.toggleAndDown", "selection.invert");
+    expect(activeTab(state()).selection).toEqual(["b.mkv", "c.mkv", "d.mkv"]);
+    await run("selection.invert");
+    expect(activeTab(state()).selection).toEqual(["a.mkv"]);
+    await run("selection.info");
+    expect(infos()).toBe(1);
+  });
+
+  it("walks the one tab strip of both panels in the single layout", async () => {
+    const { registry, state, context } = setup();
+    const single = (): BrowseContext => ({ ...context(), layout: "single" });
+    await registry.execute("tab.new", single());
+    // Strip: l1, t1 | r1; the left panel's t1 is shown.
+    await registry.execute("tab.next", single());
+    expect(state()).toMatchObject({ activePanel: 1 });
+    expect(activeTab(state()).id).toBe("r1");
+    await registry.execute("tab.next", single());
+    expect(activeTab(state()).id).toBe("l1");
+    await registry.execute("tab.previous", single());
+    expect(activeTab(state()).id).toBe("r1");
+    await registry.execute("tab.goto2", single());
+    expect(activeTab(state()).id).toBe("t1");
+    expect(registry.isEnabled("tab.goto3", single())).toBe(true);
+    expect(registry.isEnabled("tab.goto3", context())).toBe(false);
+    // The dual layout still cycles inside the active panel.
+    await registry.execute("tab.next", context());
+    expect(activeTab(state()).id).toBe("l1");
   });
 
   it("selects nothing in the roots overview", async () => {
@@ -142,6 +196,40 @@ describe("browse commands", () => {
       location: { rootId: "media", segments: [] },
       cursor: "Movies",
     });
+  });
+
+  it("opens a folder row in a background tab and closes a target tab by id", async () => {
+    const { run, state, registry, context } = setup();
+    await run("cursor.first");
+    expect(registry.isEnabled("entry.openInNewTab", context())).toBe(true);
+    await run("entry.openInNewTab");
+    expect(state().panels[0].tabs.map((tab) => tab.location)).toEqual([
+      null,
+      { rootId: "media", segments: [] },
+    ]);
+    expect(activeTab(state()).id).toBe("l1");
+    // A middle click on the background tab closes it, not the active one.
+    await registry.execute("tab.close", { ...context(), targetTabId: "t1" });
+    expect(state().panels[0].tabs.map((tab) => tab.id)).toEqual(["l1"]);
+    expect(await registry.execute("tab.close", { ...context(), targetTabId: "l1" })).toMatchObject({
+      status: "disabled",
+    });
+    context().dispatch({ type: "navigate", location: movies });
+    await run("cursor.first");
+    expect(registry.isEnabled("entry.openInNewTab", context())).toBe(false);
+  });
+
+  it("opens the context menu through the shell", async () => {
+    const { registry, context } = setup();
+    expect(registry.isEnabled("entry.contextMenu", context())).toBe(false);
+    let opened = 0;
+    await registry.execute("entry.contextMenu", {
+      ...context(),
+      openContextMenu: () => {
+        opened += 1;
+      },
+    });
+    expect(opened).toBe(1);
   });
 
   it("switches and swaps panels and chooses a root for a panel", async () => {
@@ -181,6 +269,62 @@ describe("browse commands", () => {
     await run("tab.goto1", "root.chooseLeft");
     expect(state().panels[0].tabs[0]?.location).toEqual(movies);
     expect(activeTab(state())).toMatchObject({ location: null, cursor: "media" });
+  });
+});
+
+describe("the parent row", () => {
+  const media: VfsPathDto = { rootId: "media", segments: [] };
+
+  it("is first in a folder and in a root's own listing, and absent from the roots overview", () => {
+    const { context } = setup();
+    expect(
+      context()
+        .rowsOf(0)
+        ?.map((row) => row.kind),
+    ).toEqual(["root"]);
+    context().dispatch({ type: "navigate", location: media });
+    expect(
+      context()
+        .rowsOf(0)
+        ?.map((row) => row.displayName),
+    ).toEqual(["..", "Movies"]);
+  });
+
+  it("opens the parent with Enter: the folder we came from, and the roots overview from a root", async () => {
+    const { run, state, context } = setup();
+    context().dispatch({ type: "navigate", location: movies });
+    await run("cursor.first", "entry.open");
+    expect(activeTab(state())).toMatchObject({ location: media, cursor: "Movies" });
+    await run("cursor.first", "entry.open");
+    expect(activeTab(state())).toMatchObject({ location: null, cursor: "media" });
+  });
+
+  it("holds the cursor but never a mark: Insert, Shift ranges, Select all and Invert skip it", async () => {
+    const { run, state, context } = setup();
+    context().dispatch({ type: "navigate", location: movies });
+    await run("cursor.first", "selection.toggleAndDown");
+    expect(activeTab(state())).toMatchObject({ selection: [], cursor: "a.mkv" });
+    await run("cursor.first", "selection.extendDown", "selection.extendDown");
+    expect(activeTab(state())).toMatchObject({ selection: ["a.mkv", "b.mkv"], cursor: "b.mkv" });
+    await run("selection.extendUp", "selection.extendUp");
+    expect(activeTab(state()).cursor).toBe("..");
+    await run("selection.all");
+    expect(activeTab(state()).selection).toEqual(["a.mkv", "b.mkv", "c.mkv", "d.mkv"]);
+    await run("selection.clear", "selection.invert");
+    expect(activeTab(state()).selection).toEqual(["a.mkv", "b.mkv", "c.mkv", "d.mkv"]);
+  });
+
+  it("has no properties and does not open in a new tab or download", async () => {
+    const { run, registry, context } = setup();
+    context().dispatch({ type: "navigate", location: movies });
+    await run("cursor.first");
+    for (const id of ["selection.info", "entry.openInNewTab", "entry.download"]) {
+      expect(registry.isEnabled(id, context())).toBe(false);
+    }
+    expect(registry.isEnabled("entry.open", context())).toBe(true);
+    // Marked entries keep their properties with the cursor on the parent row.
+    await run("selection.all");
+    expect(registry.isEnabled("selection.info", context())).toBe(true);
   });
 });
 

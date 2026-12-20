@@ -69,8 +69,11 @@ export function transitionJob(job: Job, to: JobStatus, options: TransitionOption
   if (to === "failed" && options.error === undefined) {
     return err(domainError("VALIDATION_ERROR", "A failed job needs an error", { jobId: job.id }));
   }
+  // Waiting for a worker to start (R-B1) ends with any status change.
+  const { waiting: _ended, ...progress } = job.progress;
   const next: Job = {
     ...job,
+    progress,
     status: to,
     ...(to === "running" && job.startedAt === undefined ? { startedAt: options.now } : {}),
     ...(isTerminal(to) ? { finishedAt: options.now } : {}),

@@ -117,10 +117,16 @@ function checkOperation(
   switch (operation.type) {
     case "copy":
     case "move":
-      if (pathContains(operation.from, operation.to, caseSensitive(operation.from))) {
+      // Pasting into the folder the items come from: the target is the source itself.
+      if (
+        pathKey(operation.from, caseSensitive(operation.from)) ===
+        pathKey(operation.to, caseSensitive(operation.to))
+      ) {
+        add("CYCLE", `'${operation.from.toString()}' is already in this folder`);
+      } else if (pathContains(operation.from, operation.to, caseSensitive(operation.from))) {
         add("CYCLE", `'${operation.from.toString()}' cannot be ${operation.type}d into itself`);
       }
-      // Copying a.zip out of media:/x/a.zip into media:/x would overwrite the archive being read.
+      // Copying a.zip out of /media/x/a.zip into /media/x would overwrite the archive being read.
       else if (isInLineageOf(operation.to, operation.from, caseSensitive)) {
         add("CYCLE", `'${operation.to.toString()}' would overwrite the source it is read from`);
       }

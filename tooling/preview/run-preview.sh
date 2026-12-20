@@ -1,20 +1,32 @@
 #!/usr/bin/env sh
 # Builds the image and (re)starts the preview container on the internal network address.
-# Serves only the generated dummy data in <repo>/.preview-data. Usage: tooling/preview/run-preview.sh [address:port]
+# Serves only the generated dummy data in <repo>/.preview-data. Also serves HTTPS on the next port with
+# a development CA (needed for the service worker, PWA install and share target on a phone).
+# Usage: tooling/preview/run-preview.sh [address:port]
 set -eu
 cd "$(dirname "$0")/../.."
 BIND="${1:-10.102.0.10:8090}"
+HOST="${BIND%:*}"
+PORT="${BIND##*:}"
+TLS_BIND="$HOST:$((PORT + 1))"
 VERSION="$(git describe --tags --always --dirty)"
 node tooling/preview/make-dummy-data.mjs .preview-data
 docker build --build-arg FDASH_VERSION="$VERSION" -t fdash:preview .
-docker rm -f fdash-preview >/dev/null 2>&1 || true
+tooling/preview/make-dev-cert.sh .preview-data/tls "$HOST"
+docker rm -f fdash-preview-tls fdash-preview >/dev/null 2>&1 || true
 mkdir -p .preview-data/config
 docker run -d --name fdash-preview --restart unless-stopped --user "$(id -u):$(id -g)" \
-  -p "$BIND:8080" \
+  -p "$BIND:8080" -p "$TLS_BIND:8443" \
   -e FDASH_ROOTS="media=/data/media,backup=/data/backup:ro" \
   -e FDASH_LOG_LEVEL=info \
   -v "$PWD/.preview-data/media:/data/media" \
   -v "$PWD/.preview-data/backup:/data/backup:ro" \
   -v "$PWD/.preview-data/config:/config" \
   fdash:preview
-echo "fdash $VERSION preview on http://$BIND"
+# The HTTPS proxy shares the preview container's network (published port 8443 above).
+docker run -d --name fdash-preview-tls --restart unless-stopped --user "$(id -u):$(id -g)" \
+  --network container:fdash-preview \
+  -v "$PWD/.preview-data/tls:/tls:ro" \
+  -v "$PWD/tooling/preview/tls-proxy.mjs:/proxy/tls-proxy.mjs:ro" \
+  --entrypoint node fdash:preview /proxy/tls-proxy.mjs /tls 8443
+echo "fdash $VERSION preview on http://$BIND and https://$TLS_BIND (CA: https://$TLS_BIND/fdash-dev-ca.crt)"

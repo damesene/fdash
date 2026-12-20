@@ -1,3 +1,5 @@
+import type { CommandIcon } from "./command-icons.ts";
+
 /**
  * User actions are commands with ids (architecture principle 7). Keyboard shortcuts, menus, the
  * command palette and toolbar buttons all resolve to a command id and run it through the registry;
@@ -9,6 +11,8 @@ export interface Command<Context> {
   readonly id: string;
   /** i18next key of the title shown in menus, the palette and the function-key bar. */
   readonly titleKey: string;
+  /** The icon by meaning (`command-icons.ts`): on a bar alone, in a menu before the title. */
+  readonly icon?: CommandIcon;
   /** Whether the command can run in this context (disabled menu items, ignored shortcuts). */
   readonly isEnabled?: (context: Context) => boolean;
   readonly run: (context: Context) => void | Promise<void>;
@@ -38,6 +42,11 @@ export class CommandRegistry<Context> {
 
   get(id: string): Command<Context> | undefined {
     return this.#commands.get(id);
+  }
+
+  /** Every registered command by id, enabled or not (the keyboard shortcuts page). */
+  all(): readonly Command<Context>[] {
+    return [...this.#commands.values()].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   }
 
   /** Commands available in this context, by id (the palette sorts by translated title). */

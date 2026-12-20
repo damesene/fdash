@@ -134,7 +134,7 @@ docs/              See "Where things go"
 Additional rules:
 
 - No deep imports across packages. Each package exposes its public API through `src/index.ts`
-  (`plugin-sdk` through `server` and `web`; `application` also through `testing` for in-memory fakes).
+  (`plugin-sdk` through `server` and `web`; `application` and `web-core` also through `testing` for in-memory fakes).
 - `contracts` knows nothing about the domain. DTO to domain mapping lives in the code that crosses the
   boundary (HTTP transport in `apps/server`, IPC client in `job-runtime`, adapters in `adapters-node`).
 - Runtime interfaces that plugins program against are types in `contracts`; `plugin-sdk` re-exports
@@ -151,6 +151,9 @@ Additional rules:
 
 - `pnpm check`: `tsc -b`, Biome (format and lint), ESLint (type-aware rules), dependency-cruiser,
   Knip, Vitest. Must pass before every commit; keep it under 2 minutes.
+- `pnpm test:unit`, `test:web`, `test:node`, `test:process`, `test:perf`: one test suite
+  (`docs/testing.md` "Test suites"); CI runs them as parallel jobs. Name a test that starts a
+  process `*.process.test.ts`.
 - `pnpm test:e2e`: Playwright in Chromium (desktop and one Android profile).
 - `pnpm dev`: server, worker build watch and web dev server together.
 - `pnpm format`: apply Biome formatting.
@@ -160,12 +163,18 @@ Additional rules:
 - TypeScript `strict` plus `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`,
   `erasableSyntaxOnly` and `verbatimModuleSyntax`. No `any`. No non-null assertions outside tests.
 - Relative imports use the `.ts` extension (rewritten on emit).
-- Named exports only. One concept per file. A file over about 300 lines is a signal to split.
+- Named exports only. One concept per file. Production `.ts`/`.tsx` files and e2e page objects
+  stay within 300 lines (blank lines and comments not counted); split a longer file by meaning,
+  never mechanically. Enforced by ESLint `max-lines`; tests, test support, in-memory fakes and the
+  i18n dictionaries are exempt, each exemption with its reason in `eslint.config.mjs`.
 - Expected failures are `Result` values; exceptions only for bugs.
 - zod only at boundaries: transport, IPC, plugin RPC, configuration, reading stored JSON.
 - Port interfaces live in `packages/application/src/ports/`. Implementations are named after their
   technology (`LocalVfsProvider`, `SqliteJobRepository`, `ForkProcessLauncher`).
 - Time and ids are always injected (`Clock`, `IdGenerator`) so tests are deterministic.
+- No synchronous calls (`readFileSync`, `existsSync`, `execSync`, `gzipSync`, `scryptSync`, ...) in code that
+  serves requests or runs jobs (server, worker, plugin host, `adapters-node`, `job-runtime`); startup code in
+  `main.ts` and tests may use them. `node:sqlite` (`DatabaseSync`) is the documented exception. ESLint enforces it.
 - Structured logging with `jobId` and `pluginId` fields. Never log file contents or secrets.
 - Every `eslint-disable`, `biome-ignore` or `@ts-expect-error` carries a reason; `@ts-ignore` is banned.
 - Contract schemas avoid refinements, transforms and regex flags that do not convert to JSON Schema
@@ -173,6 +182,54 @@ Additional rules:
 - A change to a stored shape adds a migration and a test that decodes the previous version.
 - Tests that spawn processes write under `.test-tmp/` and keep Vitest at no more than 3 workers (the
   OS temp directory may be memory-backed).
+
+## Styling
+
+- Styles live in the components: Tailwind utility classes in JSX (`cn()`, `cva` variants). No
+  per-component or global style files; the only `.css` file is `packages/ui-kit/src/theme.css`,
+  holding the Tailwind imports, `@theme` tokens and the html/body/#root base, never class selectors.
+- Design tokens are CSS variables named `--fd-*` (colours, fonts, spacing, radius, density). Use
+  them through Tailwind utilities; never hard-code colours or pixel sizes (`[13px]`, `#fff`,
+  `rgb(...)`) in class names.
+- Colours come in two tiers in `theme.css`: the primitive palette (`--fd-palette-*`, the only
+  colour literals) is used by `theme.css` alone; components use semantic tokens named by role
+  (`--fd-header-bg`, `--fd-selected-fg`, `--fd-cursor-outline`), through utilities of the same
+  name (`bg-header-bg`). A new colour need is a new semantic token, never a palette reference.
+  Text tokens keep WCAG AA contrast on their surfaces in both themes
+  (`tooling/architecture/src/theme-tokens.test.ts`).
+- Density and theme switch with `data-input="fine"|"coarse"`, `data-density="compact"|"comfortable"`
+  and `data-theme` on `UiRoot`, not with JavaScript conditions on sizes. Touch targets come from
+  `--fd-hit-area` (44 px on coarse). Sizes JavaScript needs as numbers live in
+  `ui-kit/src/density.ts`, compared with the tokens by a test.
+- Runtime values are custom properties set inline (`style={{ "--offset": ... }}`); inline styles
+  set nothing else (also not in the virtualised list).
+- Apps build UI only from `ui-kit` primitives (`Button`, `IconButton`, `Dialog`, `Sheet`, `Menu`,
+  `Toolbar`, `Splitter`, ...), never from raw `<button>`, `<dialog>` or `role="menu"`; a new kind
+  of control is a new primitive. Radix is imported only in `packages/ui-kit`.
+- Enforced by `tooling/architecture/src/styling.test.ts`, `theme-tokens.test.ts`, ESLint (raw
+  `<button>`, `<dialog>`, `input type=button` and `role="menu"` are banned in apps/web) and
+  dependency-cruiser (`radix-only-in-ui-kit`, proven in `rules.test.ts`).
+
+## Layout and input
+
+- One place decides the layout: `AppShell` renders the composition that `LAYOUTS`
+  (`apps/web/src/ui/layouts/layouts.ts`) maps the layout to. Each layout is a complete composition
+  in its own folder under `ui/layouts/` with its own header, panels and bottom bar; a new layout is
+  a new composition plus one entry in `LAYOUTS`.
+- No other component branches on the layout or on the input type to render differently: no
+  `layout` props, no comparisons with `"single"`/`"dual"` or `"coarse"`/`"fine"`. Layout-dependent
+  behaviour is decided in web-core (commands get the layout in their context); input changes
+  styles through `fine:`/`coarse:` tokens, and where it changes the element or a number the choice
+  sits in one ui-kit primitive (`Modal`, `Menu`, `FileList`).
+- What headers, bars and menus offer is data from web-core (`headerItems`, `functionKeyItems`,
+  `actionBarItems`, `menuEntries` with shortcut hints from the keymap); components draw it and run
+  commands by id. Never pass a literal array as the `items` of `Menu`.
+- On fine input menus are popups at the pointer or their anchor element, never centred dialogs; on
+  coarse input a bottom sheet. The choice sits only in the ui-kit `Menu`.
+- Mouse behaviour in file lists is the web-core pointer policy (`listing/pointer-policy.ts`, device
+  setting "Mouse selection"), not conditions in components.
+- Enforced by `tooling/architecture/src/layout-selection.test.ts` (allow-lists with reasons) and
+  ESLint (literal `Menu` items in apps/web, proven in `menu-items.test.ts`).
 
 ## Testing
 

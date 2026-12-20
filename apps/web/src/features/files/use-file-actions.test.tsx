@@ -46,6 +46,8 @@ function events(): FileActionEvents & { readonly log: string[] } {
       void log.push(`uploaded ${outcome.uploaded}/${total}, ${outcome.errors.length} failed`),
     onSubmitted: (action) => void log.push(`submitted ${action.kind}`),
     onAbandoned: (action) => void log.push(`abandoned ${action.kind}`),
+    onFailed: (error) => void log.push(`failed ${error.message}`),
+    onUploadBusy: () => void log.push("upload busy"),
   };
 }
 
@@ -64,7 +66,7 @@ describe("useFileActions", () => {
     act(() => result.current.request(copy));
     let confirmed: Promise<void> = Promise.resolve();
     act(() => {
-      confirmed = result.current.confirm({ conflictPolicy: "ask", targetText: "work:/dst" });
+      confirmed = result.current.confirm({ conflictPolicy: "ask", targetText: "/work/dst" });
     });
     await waitFor(() => expect(result.current.dialog).toMatchObject({ kind: "action", busy: true }));
     await act(async () => {
@@ -93,9 +95,9 @@ describe("useFileActions", () => {
   it("resolves an edited target, refuses the items' own folder and submits to the typed one (W-6)", async () => {
     const out: VfsPathDto = { rootId: "work", segments: ["out"] };
     const stat = vi.fn(async (path: string) =>
-      path === "work:/src"
+      path === "/work/src"
         ? { ok: true as const, value: { kind: "directory", path: src } }
-        : path === "work:/out"
+        : path === "/work/out"
           ? { ok: true as const, value: { kind: "directory", path: out } }
           : { ok: true as const, value: { kind: "file", path: { ...src, segments: ["src", "a.txt"] } } },
     );
@@ -110,15 +112,15 @@ describe("useFileActions", () => {
     const { result } = renderHookWithApp(() => useFileActions(platform([]), log), client);
     act(() => result.current.request(copy));
 
-    await act(() => result.current.confirm({ conflictPolicy: "ask", targetText: "work:/src/a.txt" }));
+    await act(() => result.current.confirm({ conflictPolicy: "ask", targetText: "/work/src/a.txt" }));
     expect(result.current.dialog).toMatchObject({
-      error: { kind: "targetNotFolder", path: "work:/src/a.txt" },
+      error: { kind: "targetNotFolder", path: "/work/src/a.txt" },
     });
-    await act(() => result.current.confirm({ conflictPolicy: "ask", targetText: "work:/src" }));
+    await act(() => result.current.confirm({ conflictPolicy: "ask", targetText: "/work/src" }));
     expect(result.current.dialog).toMatchObject({ error: { kind: "sameFolder" } });
     expect(transferPlan).not.toHaveBeenCalled();
 
-    await act(() => result.current.confirm({ conflictPolicy: "overwrite", targetText: " work:/out " }));
+    await act(() => result.current.confirm({ conflictPolicy: "overwrite", targetText: " /work/out " }));
     expect(transferPlan).toHaveBeenCalledWith(
       {
         kind: "copy",
@@ -142,7 +144,7 @@ describe("useFileActions", () => {
     } as unknown as Partial<CoreClient>;
     const { result } = renderHookWithApp(() => useFileActions(platform([]), events()), client);
     act(() => result.current.request(copy));
-    await act(() => result.current.confirm({ conflictPolicy: "ask", targetText: "work:/dst" }));
+    await act(() => result.current.confirm({ conflictPolicy: "ask", targetText: "/work/dst" }));
     expect(stat).not.toHaveBeenCalled();
     expect(transferPlan).toHaveBeenCalledWith(expect.objectContaining({ targetDir: dst }), expect.anything());
   });
@@ -174,6 +176,72 @@ describe("useFileActions", () => {
     await waitFor(() => expect(result.current.uploading).toBeNull());
     expect(upload).toHaveBeenCalledTimes(3);
     expect(log.log).toEqual(["uploading 3", "uploaded 2/3, 1 failed"]);
+  });
+
+  it("uploads files that come from elsewhere (shared by another app) on the same one-at-a-time path", async () => {
+    const files = [{ name: "shared.jpg", size: 1 }];
+    const first = deferred<ClientResult<unknown>>();
+    const upload = vi.fn(() => first.promise);
+    const log = events();
+    const { result } = renderHookWithApp(() => useFileActions(platform([]), log), {
+      upload,
+    } as unknown as Partial<CoreClient>);
+    let running: Promise<boolean> = Promise.resolve(false);
+    act(() => {
+      running = result.current.upload(dst, files);
+    });
+    await waitFor(() => expect(result.current.uploading).toBe(1));
+    // While one upload runs, another cannot start.
+    let second = true;
+    await act(async () => {
+      second = await result.current.upload(dst, files);
+    });
+    expect(second).toBe(false);
+    await act(async () => first.resolve({ ok: true, value: {} }));
+    expect(await running).toBe(true);
+    expect(upload).toHaveBeenCalledExactlyOnceWith("/work/dst", files[0], "fail");
+    expect(log.log).toEqual(["uploading 1", "uploaded 1/1, 0 failed"]);
+  });
+
+  it("uploads groups into their folders and asks once about existing names in any of them", async () => {
+    const upload = vi.fn(async (_dir: string, file: UploadFile, conflict: string) =>
+      file.name === "c.txt" && conflict === "fail"
+        ? {
+            ok: false as const,
+            error: { kind: "api" as const, code: "ALREADY_EXISTS" as const, message: "exists" },
+          }
+        : { ok: true as const, value: {} },
+    );
+    const log = events();
+    const { result } = renderHookWithApp(() => useFileActions(platform([]), log), {
+      upload,
+    } as unknown as Partial<CoreClient>);
+    const sub = { ...src, segments: [...src.segments, "sub"] };
+    await act(async () => {
+      await result.current.uploadGroups([
+        { dir: src, files: [{ name: "c.txt", size: 1 }] },
+        {
+          dir: sub,
+          files: [
+            { name: "c.txt", size: 1 },
+            { name: "e.txt", size: 1 },
+          ],
+        },
+      ]);
+    });
+    await waitFor(() =>
+      expect(result.current.dialog).toMatchObject({
+        kind: "uploadConflict",
+        files: [{ name: "c.txt" }, { name: "c.txt" }],
+      }),
+    );
+    act(() => result.current.resolveUploads("overwrite"));
+    await waitFor(() => expect(upload).toHaveBeenCalledTimes(5));
+    expect(upload.mock.calls.slice(3).map((call) => `${call[0]} ${call[1].name} ${call[2]}`)).toEqual([
+      "/work/src c.txt overwrite",
+      "/work/src/sub c.txt overwrite",
+    ]);
+    expect(log.log.slice(0, 2)).toEqual(["uploading 3", "uploaded 1/3, 0 failed"]);
   });
 
   it("asks about existing names and uploads them as chosen", async () => {
@@ -233,7 +301,7 @@ describe("useFileActions", () => {
     act(() => result.current.request(copy));
     let confirmed: Promise<void> = Promise.resolve();
     act(() => {
-      confirmed = result.current.confirm({ conflictPolicy: "ask", targetText: "work:/dst" });
+      confirmed = result.current.confirm({ conflictPolicy: "ask", targetText: "/work/dst" });
     });
     await waitFor(() => expect(result.current.dialog).toMatchObject({ kind: "action", busy: true }));
     act(() => result.current.close());

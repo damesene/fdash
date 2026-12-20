@@ -1,6 +1,6 @@
 # ADR-0004: VfsPath model
 
-- **Status:** Accepted (revised 2026-12-19, owner decisions A1 and A2)
+- **Status:** Accepted (revised 2026-12-19, owner decisions A1 and A2; text form amended 2026-12-20, owner decision)
 - **Date:** 2026-12-19
 
 ## Context
@@ -25,8 +25,9 @@ virtual roots). The first version (a branded `RootId` that also encoded mounts, 
   `MountSchema`); a segment is a string, or `{ bytes: base64 }` for a name that is not valid UTF-8.
   Mapping lives at the boundaries (`adapters-node/src/wire/path-dto.ts`, server mappers), with a
   property test for the round trip.
-- **Text form for display and URLs only**: `media:/Movies/Alien (1979)`, the root `media:/`, inside a
-  mount `media:/a.zip//acme-zip.zip:/dir/file`, nested up to `MAX_MOUNT_DEPTH` = 8. `encodeSegment`
+- **Text form for display and URLs only**, Unix-like since 2026-12-20 (see "Amendment"):
+  `/media/Movies/Alien (1979)`, the root `/media`, inside a mount
+  `/media/a.zip//acme-zip.zip:/dir/file`, nested up to `MAX_MOUNT_DEPTH` = 8. `encodeSegment`
   percent-encodes `%`, `/`, `:`, control characters and escaped bytes; everything else stays literal.
   `decodeSegment` accepts only the canonical escape (an escape that spells valid UTF-8 must be
   literal), so every path has exactly one text and `parseText(toString(p))` equals `p`. HTTP query
@@ -39,7 +40,7 @@ virtual roots). The first version (a branded `RootId` that also encoded mounts, 
   reject names their platform cannot store with `INVALID_NAME`. `displayName` shows escaped bytes as
   `\xNN`. This replaces "unsupported entries" (decision C-3): such files are now ordinary entries.
 - **`RootKey`** (branded string): the configured root id, or a canonical text for a mount
-  (`media:/a.zip//acme-zip.zip`). Map key for providers, capabilities and mount lifetimes; never parsed.
+  (`/media/a.zip//acme-zip.zip`). Map key for providers, capabilities and mount lifetimes; never parsed.
   `parseRootId` accepts configured ids only.
 - Only `adapters-node` maps a `VfsPath` to an OS path, and checks containment against the real path
   of the root there. The domain and the wire format never contain OS paths.
@@ -109,3 +110,24 @@ that leaves the root are `OUTSIDE_ROOT`, whatever exists out there.
   (`encodeQuery`), so `a\xFF:b` travels as `a%25FF%253Ab`. The server decodes the query strictly
   (invalid UTF-8 escapes, repeated keys and non-canonical text are refused; `+` is a plus), so a
   wrongly encoded path is an error, never a different file (review G42).
+
+## Amendment 2026-12-20: Unix-like text form (owner decision)
+
+The text form starts with `/` and the root id is its first segment: `/` is the roots overview (not
+a path; the path bar shows it), `/media` a root, `/media/Deep/level 1` a folder,
+`/media/a.zip//acme-zip.zip:/dir` a path in a mount. Before, it was `rootId:/path` (`media:/`,
+`media:/Deep/level 1`, `media:/a.zip//acme-zip.zip:/dir`).
+
+- Unambiguous: root ids match `^[a-z0-9][a-z0-9_-]{0,31}$` (`parseRootId`, the same pattern in the
+  `fdash.yaml` schema), so they never contain `/`, `%` or `:` and need no escaping. A root has no
+  trailing `/` (`/media/` is refused), so each path still has exactly one text.
+- Unchanged: the escaping of names (`encodeSegment`, `decodeSegment`), the mount syntax
+  `<source>//<providerId>:/<path>` (only the prefix of the innermost source changed), the
+  structured form on the wire and in storage.
+- Implemented in `VfsPath.toString` and `parseText` (domain) and `formatPathText` (contracts),
+  held together by the property test in `adapters-node/src/wire/path-dto.test.ts`.
+- Stored data: only `job_steps.source` and `job_steps.target` in SQLite held the text form; schema
+  migration 2 rewrites them (`adapters-node/src/persistence/sqlite/migrations.ts`, tested with a
+  version 1 database). Job labels written before keep the old spelling (display text, never parsed).
+- The old form is not accepted anywhere (the app is unreleased): `?path=media:/x` is refused with
+  `VALIDATION_ERROR`, and the path bar does not convert it.

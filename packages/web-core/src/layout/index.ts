@@ -1,0 +1,33 @@
+/** Layout and input policies and the device settings. */
+export {
+  DEFAULT_DEVICE_SETTINGS,
+  DEVICE_SETTINGS_SCHEMA_VERSION,
+  type DensitySetting,
+  type DeviceSettings,
+  decodeDeviceSettings,
+  encodeDeviceSettings,
+  type NewTabStart,
+  type StoredDeviceSettings,
+} from "./device-settings.ts";
+export {
+  DUAL_LAYOUT_ABOVE_PX,
+  DUAL_LAYOUT_MIN_WIDTH_PX,
+  decideInput,
+  decideLayout,
+  type InputMode,
+  type InputOverride,
+  type InputPolicyInput,
+  type Layout,
+  type LayoutInput,
+  type LayoutOverride,
+  SINGLE_LAYOUT_BELOW_PX,
+} from "./layout-policy.ts";
+export {
+  clampSplit,
+  SPLIT_DEFAULT,
+  type SplitKey,
+  splitAfterKey,
+  splitBounds,
+  splitFromOffset,
+  splitLabel,
+} from "./split.ts";

@@ -1,8 +1,11 @@
 import type { RootResolver } from "../mounts/root-resolver.ts";
 import type { AccessPolicy } from "../ports/access-policy.ts";
+import type { BookmarkRepository } from "../ports/bookmark-repository.ts";
 import type { EventPublisher } from "../ports/event-publisher.ts";
 import type { RootRegistry } from "../ports/root-registry.ts";
+import type { TabSetRepository } from "../ports/tab-set-repository.ts";
 import type { UserSettingsRepository } from "../ports/user-settings-repository.ts";
+import { AddToDraft, CreateDraft, PasteDraft } from "./drafts.ts";
 import { GetRoot } from "./get-root.ts";
 import { GetSettings } from "./get-settings.ts";
 import { AnswerJob, CancelJob, DiscardJob, ResumeJob } from "./job-control.ts";
@@ -17,6 +20,7 @@ import { StatEntry } from "./stat-entry.ts";
 import { SubmitPlan } from "./submit-plan.ts";
 import { UpdateSettings } from "./update-settings.ts";
 import { UploadFile } from "./upload-file.ts";
+import { DeleteTabSet, GetBookmarks, ListTabSets, SaveBookmarks, SaveTabSet } from "./user-data.ts";
 
 export interface UseCaseDeps extends JobDeps {
   readonly roots: RootRegistry;
@@ -24,6 +28,8 @@ export interface UseCaseDeps extends JobDeps {
   readonly resolver: RootResolver;
   readonly access: AccessPolicy;
   readonly settings: UserSettingsRepository;
+  readonly tabSets: TabSetRepository;
+  readonly bookmarks: BookmarkRepository;
   readonly events: EventPublisher;
 }
 
@@ -41,6 +47,11 @@ export function createUseCases(deps: UseCaseDeps) {
     readContent: new ReadContent(deps),
     getSettings: new GetSettings(deps),
     updateSettings: new UpdateSettings(deps),
+    listTabSets: new ListTabSets(deps),
+    saveTabSet: new SaveTabSet(deps),
+    deleteTabSet: new DeleteTabSet(deps),
+    getBookmarks: new GetBookmarks(deps),
+    saveBookmarks: new SaveBookmarks(deps),
     preparePlan: new PreparePlan(deps),
     getPlan: new GetPlan(deps),
     discardPlan: new DiscardPlan(deps),
@@ -51,6 +62,9 @@ export function createUseCases(deps: UseCaseDeps) {
     answerJob: new AnswerJob(deps),
     resumeJob: new ResumeJob(deps),
     discardJob: new DiscardJob(deps),
+    createDraft: new CreateDraft(deps),
+    addToDraft: new AddToDraft(deps),
+    pasteDraft: new PasteDraft(deps),
     uploadFile: new UploadFile(deps),
   } as const;
 }

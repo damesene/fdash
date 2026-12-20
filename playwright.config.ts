@@ -1,7 +1,8 @@
 import { resolve } from "node:path";
 import { defineConfig, devices } from "@playwright/test";
 
-const PORT = 18081;
+/** The server's port; `FDASH_E2E_PORT` moves it when 18081 is taken (another checkout, a preview). */
+const PORT = Number(process.env.FDASH_E2E_PORT ?? 18081);
 const smokeRoot = resolve(".test-tmp/e2e-root");
 /** A writable root for the job flows; each spec of them resets its contents. */
 const workRoot = resolve(".test-tmp/e2e-work");
@@ -12,14 +13,17 @@ const configDir = resolve(".test-tmp/e2e-config");
 export default defineConfig({
   testDir: "e2e",
   outputDir: ".test-tmp/playwright",
-  fullyParallel: false,
+  // Specs share one server and its roots, so one worker per machine; tests are independent, so CI
+  // shards split them per test rather than per file.
+  fullyParallel: true,
   workers: 1,
   reporter: "list",
   // UI language fixed to English (docs/testing.md rule 4).
   use: { baseURL: `http://127.0.0.1:${PORT}`, trace: "retain-on-failure", locale: "en-US" },
   projects: [
-    { name: "desktop-chromium", use: { ...devices["Desktop Chrome"] } },
-    // The mobile layout arrives in M4; until then the phone profile runs only the smoke tests.
+    // Specs named `desktop-*` drive the dual layout with mouse and keys, `mobile-*` the single
+    // layout with real touch input; the others (smoke tests) run on both.
+    { name: "desktop-chromium", use: { ...devices["Desktop Chrome"] }, testIgnore: /mobile-.*\.spec\.ts/ },
     { name: "android-chromium", use: { ...devices["Pixel 7"] }, testIgnore: /desktop-.*\.spec\.ts/ },
   ],
   webServer: {

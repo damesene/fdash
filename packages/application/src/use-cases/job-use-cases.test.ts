@@ -7,7 +7,6 @@ import {
   parseEntryName,
   type UserIdentity,
   unwrap,
-  VfsPath,
 } from "@fdash/domain";
 import { describe, expect, it } from "vitest";
 import { JobCoordinator } from "../jobs/job-coordinator.ts";
@@ -16,13 +15,17 @@ import { FakeClock } from "../testing/fake-clock.ts";
 import { FakeWorkerPool } from "../testing/fake-job-control.ts";
 import { FixedAccessPolicy } from "../testing/fixed-access-policy.ts";
 import { InMemoryRootRegistry } from "../testing/in-memory-root-registry.ts";
-import { InMemoryUserSettingsRepository } from "../testing/in-memory-settings-repositories.ts";
+import {
+  InMemoryBookmarkRepository,
+  InMemoryTabSetRepository,
+  InMemoryUserSettingsRepository,
+} from "../testing/in-memory-settings-repositories.ts";
 import { InMemoryVfs } from "../testing/in-memory-vfs.ts";
 import { jobTestDeps } from "../testing/job-test-deps.ts";
 import { RecordingLogger } from "../testing/recording-logger.ts";
+import { testPath as p } from "../testing/test-path.ts";
 import { createUseCases } from "./use-cases.ts";
 
-const p = (text: string) => unwrap(VfsPath.parseText(text));
 const name = (text: string) => unwrap(parseEntryName(text));
 const guest: UserIdentity = { id: "guest" as never, displayName: "Guest" };
 
@@ -51,14 +54,16 @@ function setup(options: { readonly coordinator?: boolean } = {}) {
     resolver: new RootResolver({ registry: roots, clock, idleGraceMs: 1000 }),
     access: new FixedAccessPolicy("allow"),
     settings: new InMemoryUserSettingsRepository(),
+    tabSets: new InMemoryTabSetRepository(),
+    bookmarks: new InMemoryBookmarkRepository(),
   };
   return { deps, fakes, pool, useCases: createUseCases(deps), clock };
 }
 
 const copyRequest = {
   kind: "copy",
-  sources: [p("media:/docs/a.txt"), p("media:/docs/b.txt")],
-  targetDir: p("media:/backup"),
+  sources: [p("/media/docs/a.txt"), p("/media/docs/b.txt")],
+  targetDir: p("/media/backup"),
   conflictPolicy: "ask",
 } as const;
 
@@ -67,7 +72,7 @@ describe("preparing plans", () => {
     const { useCases, clock } = setup();
     const stored = unwrap(await useCases.preparePlan.execute(OWNER_IDENTITY, copyRequest));
     expect(stored.plan.operations).toHaveLength(2);
-    expect(stored.plan.operations[0]).toMatchObject({ type: "copy", to: p("media:/backup/a.txt") });
+    expect(stored.plan.operations[0]).toMatchObject({ type: "copy", to: p("/media/backup/a.txt") });
     expect(stored.expiresAt).toBe(clock.now() + 30 * 60 * 1000);
     const again = unwrap(await useCases.getPlan.execute(OWNER_IDENTITY, stored.plan.id));
     expect(again.plan).toEqual(stored.plan);
@@ -80,16 +85,52 @@ describe("preparing plans", () => {
       const result = await useCases.preparePlan.execute(OWNER_IDENTITY, request);
       return result.ok ? "ok" : result.error.code;
     };
-    expect(await code({ ...copyRequest, sources: [p("media:/docs/missing.txt")] })).toBe("NOT_FOUND");
+    expect(await code({ ...copyRequest, sources: [p("/media/docs/missing.txt")] })).toBe("NOT_FOUND");
     expect(
-      await code({ ...copyRequest, sources: [p("media:/docs/a.txt")], targetDir: p("media:/docs/b.txt") }),
+      await code({ ...copyRequest, sources: [p("/media/docs/a.txt")], targetDir: p("/media/docs/b.txt") }),
     ).toBe("NOT_A_DIRECTORY");
-    expect(await code({ ...copyRequest, targetDir: p("archive:/") })).toBe("VALIDATION_ERROR");
-    expect(await code({ ...copyRequest, sources: [p("media:/docs")], targetDir: p("media:/docs") })).toBe(
+    expect(await code({ ...copyRequest, targetDir: p("/archive") })).toBe("VALIDATION_ERROR");
+    expect(await code({ ...copyRequest, sources: [p("/media/docs")], targetDir: p("/media/docs") })).toBe(
       "VALIDATION_ERROR",
     );
-    expect(await code({ kind: "mkdir", parent: p("media:/docs"), name: name("new") })).toBe("ok");
-    expect(await code({ kind: "rename", path: p("media:/docs/a.txt"), newName: name("c.txt") })).toBe("ok");
+    expect(await code({ kind: "mkdir", parent: p("/media/docs"), name: name("new") })).toBe("ok");
+    expect(await code({ kind: "rename", path: p("/media/docs/a.txt"), newName: name("c.txt") })).toBe("ok");
+  });
+});
+
+describe("preparing a folder tree", () => {
+  const folders = (...paths: string[][]) => ({
+    kind: "folders" as const,
+    parent: p("/media/backup"),
+    folders: paths.map((names) => names.map(name)),
+  });
+
+  it("creates nested folders in one plan, though their parents do not exist yet", async () => {
+    const { useCases } = setup();
+    const stored = unwrap(await useCases.preparePlan.execute(OWNER_IDENTITY, folders(["x", "y"], ["z"])));
+    expect(stored.plan.operations).toEqual([
+      { type: "mkdir", path: p("/media/backup/x") },
+      { type: "mkdir", path: p("/media/backup/z") },
+      { type: "mkdir", path: p("/media/backup/x/y") },
+    ]);
+    // A folder that exists already is kept: its mkdir is part of the plan and done when it runs.
+    expect((await useCases.preparePlan.execute(OWNER_IDENTITY, folders(["x"]))).ok).toBe(true);
+  });
+
+  it("refuses a folder where a file of that name is, a missing parent and a denied write", async () => {
+    const { useCases, deps } = setup();
+    const onFile = await useCases.preparePlan.execute(OWNER_IDENTITY, {
+      ...folders(["a.txt", "sub"]),
+      parent: p("/media/docs"),
+    });
+    expect(onFile.ok ? "ok" : onFile.error.code).toBe("ALREADY_EXISTS");
+    const missing = await useCases.preparePlan.execute(OWNER_IDENTITY, {
+      ...folders(["x"]),
+      parent: p("/media/missing"),
+    });
+    expect(missing.ok ? "ok" : missing.error.code).toBe("NOT_FOUND");
+    const denied = createUseCases({ ...deps, access: new FixedAccessPolicy("deny") });
+    expect((await denied.preparePlan.execute(OWNER_IDENTITY, folders(["x"]))).ok).toBe(false);
   });
 });
 
@@ -132,8 +173,8 @@ describe("submitting plans", () => {
   it("checks the paths again at submission", async () => {
     const { useCases, deps } = setup();
     const stored = unwrap(await useCases.preparePlan.execute(OWNER_IDENTITY, copyRequest));
-    const media = unwrap(await deps.resolver.provider(p("media:/")));
-    unwrap(await media.remove(p("media:/docs/a.txt"), { recursive: false }));
+    const media = unwrap(await deps.resolver.provider(p("/media")));
+    unwrap(await media.remove(p("/media/docs/a.txt"), { recursive: false }));
     const result = await useCases.submitPlan.execute(OWNER_IDENTITY, stored.plan.id);
     expect(!result.ok && result.error.code).toBe("NOT_FOUND");
   });
@@ -150,7 +191,7 @@ describe("jobs", () => {
       id: "plan-1" as PlanId,
       title: "Copy",
       origin: { kind: "core" },
-      operations: [{ type: "copy", from: p("media:/docs/a.txt"), to: p("media:/backup/a.txt") }],
+      operations: [{ type: "copy", from: p("/media/docs/a.txt"), to: p("/media/backup/a.txt") }],
       conflictPolicy: "ask",
     });
     const job = { ...createPlanJob({ id: "job-1" as JobId, ownerId, plan, now: 1 }), status };
@@ -163,8 +204,8 @@ describe("jobs", () => {
     const question = {
       questionId: "q1",
       kind: "conflict",
-      source: p("media:/docs/a.txt"),
-      target: p("media:/backup/a.txt"),
+      source: p("/media/docs/a.txt"),
+      target: p("/media/backup/a.txt"),
     } as const;
     const live = { ...job, progress: { phase: "working", bytesDone: 7, itemsDone: 1 } } as const;
     fakes.scheduler.liveJobs.set(job.id, { job: live, question });
@@ -242,7 +283,7 @@ describe("jobs", () => {
       id: "plan-x" as PlanId,
       title: "Copy",
       origin: { kind: "core" },
-      operations: [{ type: "copy", from: p("media:/docs/a.txt"), to: p("media:/backup/a.txt") }],
+      operations: [{ type: "copy", from: p("/media/docs/a.txt"), to: p("/media/backup/a.txt") }],
       conflictPolicy: "ask",
     });
     const make = (id: string, now: number) =>

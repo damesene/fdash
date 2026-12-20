@@ -15,6 +15,7 @@ import { callValue } from "../core-call.ts";
 import { useCoreClient } from "../core-client-context.tsx";
 import { rootsQueryKey } from "../panel/use-panel-view.ts";
 import { type StoredSettings, settingsQueryKey } from "../settings/use-settings.ts";
+import { bookmarksQueryKey, type StoredBookmarks, tabSetsQueryKey } from "../user-data/use-user-data.ts";
 
 export const jobsQueryKey = ["jobs"] as const;
 const listingsKey = ["listing"] as const;
@@ -36,12 +37,19 @@ export function useJobs(): {
 
 /**
  * Applies a live signal to the query cache: job events patch the job list, a finished job and a
- * resync refresh listings (file watching arrives in M4), `settings.changed` reloads newer settings.
- * Exported for tests.
+ * resync refresh listings (file watching arrives in M4), `settings.changed` and `bookmarks.changed`
+ * reload newer data, `tabSets.changed` reloads the tab sets. Exported for tests.
  */
 export function applySignal(queryClient: QueryClient, signal: CoreSignal): void {
   if (signal.type === "resync") {
-    for (const key of [jobsQueryKey, settingsQueryKey, listingsKey, rootsQueryKey]) {
+    for (const key of [
+      jobsQueryKey,
+      settingsQueryKey,
+      listingsKey,
+      rootsQueryKey,
+      tabSetsQueryKey,
+      bookmarksQueryKey,
+    ]) {
       void queryClient.invalidateQueries({ queryKey: key });
     }
     return;
@@ -53,6 +61,17 @@ export function applySignal(queryClient: QueryClient, signal: CoreSignal): void 
     if (known === undefined || known.revision < message.payload.revision) {
       void queryClient.invalidateQueries({ queryKey: settingsQueryKey });
     }
+    return;
+  }
+  if (message.type === "bookmarks.changed") {
+    const known = queryClient.getQueryData<StoredBookmarks>(bookmarksQueryKey);
+    if (known === undefined || known.revision < message.payload.revision) {
+      void queryClient.invalidateQueries({ queryKey: bookmarksQueryKey });
+    }
+    return;
+  }
+  if (message.type === "tabSets.changed") {
+    void queryClient.invalidateQueries({ queryKey: tabSetsQueryKey });
     return;
   }
   const jobs = queryClient.getQueryData<readonly JobDto[]>(jobsQueryKey);

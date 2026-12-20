@@ -1,3 +1,7 @@
+import type { ReactNode } from "react";
+import { cn } from "./cn.ts";
+import { type JobAction, JobActionButton } from "./job-action.tsx";
+
 export interface JobItem {
   readonly id: string;
   readonly label: string;
@@ -9,8 +13,8 @@ export interface JobItem {
   readonly showProgress: boolean;
   /** Translated detail, e.g. the item being copied. */
   readonly detail?: string;
-  /** `label` is the button text; `name`, when given, its accessible name naming the job too. */
-  readonly actions: readonly { readonly id: string; readonly label: string; readonly name?: string }[];
+  /** Its buttons, in order; a name, when given, names the job too. */
+  readonly actions: readonly JobAction[];
 }
 
 export interface JobsDrawerProps {
@@ -22,21 +26,48 @@ export interface JobsDrawerProps {
   readonly progressLabel: (label: string) => string;
   readonly items: readonly JobItem[];
   readonly onAction: (jobId: string, actionId: string) => void;
+  /** Shown at the end of the heading row (the corner panel's pin). */
+  readonly headerAction?: ReactNode;
+  /** Whether the heading shows; a sheet around the list names it already. */
+  readonly showHeading?: boolean;
+  readonly className?: string;
 }
 
-/** The jobs drawer (brief 11.8): every job of the user with its state, progress and actions. */
-export function JobsDrawer({ id, title, emptyText, progressLabel, items, onAction }: JobsDrawerProps) {
+/**
+ * The jobs list (brief 11.8): every job of the user with its state, progress and actions; the
+ * clipboard drafts waiting to be pasted come first (owner decision 2026-12-20).
+ */
+export function JobsDrawer({
+  id,
+  title,
+  emptyText,
+  progressLabel,
+  items,
+  onAction,
+  headerAction,
+  showHeading = true,
+  className,
+}: JobsDrawerProps) {
   return (
-    <section id={id} aria-label={title} className="fd-jobs">
-      <h2>{title}</h2>
+    <section id={id} aria-label={title} className={cn("overflow-auto px-4 py-2 wrap-anywhere", className)}>
+      {showHeading ? (
+        <div className="mb-2 flex items-center gap-2">
+          <h2 className="m-0 flex-1 text-base font-semibold">{title}</h2>
+          {headerAction}
+        </div>
+      ) : null}
       {items.length === 0 ? (
-        <p>{emptyText}</p>
+        <p className="m-0">{emptyText}</p>
       ) : (
-        <ul>
+        <ul className="m-0 grid list-none gap-[0.4rem] p-0">
           {items.map((item) => (
-            <li key={item.id} aria-label={item.label} className="fd-job">
-              <span className="fd-job-label">{item.label}</span>
-              <span className="fd-job-status">{item.status}</span>
+            <li
+              key={item.id}
+              aria-label={item.label}
+              className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto] items-center gap-3"
+            >
+              <span>{item.label}</span>
+              <span>{item.status}</span>
               {item.showProgress ? (
                 <progress
                   aria-label={progressLabel(item.label)}
@@ -44,17 +75,16 @@ export function JobsDrawer({ id, title, emptyText, progressLabel, items, onActio
                   {...(item.fraction === undefined ? {} : { value: item.fraction })}
                 />
               ) : null}
-              {item.detail === undefined ? null : <span className="fd-job-detail">{item.detail}</span>}
-              <span className="fd-job-actions">
+              {item.detail === undefined ? null : (
+                <span className="col-[1/-2] text-sm opacity-80">{item.detail}</span>
+              )}
+              <span className="col-end-[-1] flex items-center justify-end gap-(--fd-control-gap)">
                 {item.actions.map((action) => (
-                  <button
+                  <JobActionButton
                     key={action.id}
-                    type="button"
-                    aria-label={action.name}
+                    action={action}
                     onClick={() => onAction(item.id, action.id)}
-                  >
-                    {action.label}
-                  </button>
+                  />
                 ))}
               </span>
             </li>
