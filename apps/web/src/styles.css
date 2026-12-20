@@ -208,11 +208,13 @@ body,
   color: var(--fd-muted);
   padding: 0 0.15rem;
 }
+/* Crumbs keep their width, so a long path is cut at its start; none is wider than the bar. */
 .fd-crumbs li {
   display: flex;
   align-items: center;
   min-width: 0;
-  flex: 0 1 auto;
+  max-width: 100%;
+  flex: none;
 }
 .fd-crumbs button {
   min-width: 0;
@@ -654,23 +656,35 @@ body,
 /*
  * Touch targets of at least 44 px (brief 11.7 item 11) in the single layout and for a coarse
  * pointer: controls look compact (34 px tall, at least 44 px wide) and a transparent ::after extends
- * their hit area 5 px up and down, to 44 px. Controls side by side are at least 44 px wide, so no
- * extension covers a neighbour; rows of controls keep 5 px to the next row (padding or gaps), and
- * containers that clip or scroll get 5 px of vertical padding so the extension is not cut off. File
- * list rows are the target themselves (44 px). Inputs keep a 44 px box.
+ * their hit area 5 or 6 px up and down, to 44 px or more. Controls side by side are at least 44 px
+ * wide, so no extension covers a neighbour; stacked controls keep a 10 px gap, so an extension never reaches the
+ * next one's visible box; containers that clip or scroll get 5 px of vertical padding so the
+ * extension is not cut off within 44 px. File list rows are the target themselves (44 px). Inputs
+ * keep a 44 px box.
  */
 .fd-shell:is([data-layout="single"], [data-input="coarse"]) button {
   position: relative;
   min-height: 34px;
   min-width: 44px;
+  /* A border is at most 1 px (none stays none), so the extension below ends 5 px out. */
+  border-width: 1px;
 }
 .fd-shell:is([data-layout="single"], [data-input="coarse"]) button::after {
   content: "";
   position: absolute;
-  inset: -5px 0;
+  /* From the padding box: 5 px beyond the border. */
+  inset: -6px 0;
 }
-.fd-shell:is([data-layout="single"], [data-input="coarse"]) :is(.fd-tab-strip, .fd-crumbs, .fd-action-bar) {
+.fd-shell:is([data-layout="single"], [data-input="coarse"])
+  :is(.fd-tab-strip, .fd-crumbs, .fd-clipboard-bar, .fd-menu) {
   padding-block: 5px;
+}
+.fd-shell:is([data-layout="single"], [data-input="coarse"]) :is(.fd-picker, .fd-bookmarks) ul {
+  padding-block: 5px;
+}
+/* The bars at the bottom of the screen also hold the 6 px extension of borderless buttons. */
+.fd-shell:is([data-layout="single"], [data-input="coarse"]) :is(.fd-action-bar, .fd-function-keys) {
+  padding-block: 5px 6px;
 }
 .fd-shell:is([data-layout="single"], [data-input="coarse"]) .fd-path-bar {
   padding-block: 0;
@@ -689,7 +703,7 @@ body,
  */
 .fd-shell[data-layout="single"] .fd-header {
   gap: 0.25rem 0.5rem;
-  padding: 0.25rem 0.5rem;
+  padding: 5px 0.5rem;
 }
 .fd-shell[data-layout="single"] .fd-header-actions {
   flex: 1 1 0;
