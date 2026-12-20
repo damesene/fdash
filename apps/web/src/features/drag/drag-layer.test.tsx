@@ -1,0 +1,200 @@
+// @vitest-environment happy-dom
+import type { EntryDto, VfsPathDto } from "@fdash/contracts";
+import {
+  createWorkspace,
+  entryRows,
+  type PanelIndex,
+  type WorkspaceState,
+  withParentRow,
+  workspaceReducer,
+} from "@fdash/web-core";
+import { act, cleanup, fireEvent, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { renderWithApp } from "../../test-support/render.tsx";
+import type { PanelView } from "../panel/use-panel-view.ts";
+import type { DragEnvironment, DragKeyListener } from "./drag-environment.ts";
+import { DragLayer, type DragLayerProps, type PressedRow } from "./drag-layer.tsx";
+import { useListDraggable } from "./drop-targets.tsx";
+import { useDropState } from "./drop-zones.ts";
+
+afterEach(cleanup);
+
+const src: VfsPathDto = { rootId: "work", segments: ["src"] };
+const dst: VfsPathDto = { rootId: "work", segments: ["dst"] };
+const zip: VfsPathDto = { rootId: "ro", segments: [] };
+
+const entry = (parent: VfsPathDto, name: string, kind: EntryDto["kind"] = "file"): EntryDto => ({
+  path: { ...parent, segments: [...parent.segments, name] },
+  displayName: name,
+  kind,
+  mtimeMs: 0,
+  isHidden: false,
+});
+
+const view = (location: VfsPathDto, entries: readonly EntryDto[]): PanelView => ({
+  status: "ready",
+  error: undefined,
+  rows: withParentRow(entryRows(entries), location),
+  total: entries.length,
+  fetching: false,
+});
+
+function workspaceAt(left: VfsPathDto, right: VfsPathDto): WorkspaceState {
+  let state = createWorkspace({ panels: ["left", "right"], tabs: ["l1", "r1"] });
+  state = workspaceReducer(state, { type: "navigate", location: left });
+  state = workspaceReducer(state, { type: "focusPanel", panel: 1 });
+  state = workspaceReducer(state, { type: "navigate", location: right });
+  return workspaceReducer(state, { type: "focusPanel", panel: 0 });
+}
+
+/** Two panels whose lists draw their rows as options; the left list is where drags start. */
+function Panels({ views }: { readonly views: readonly [PanelView, PanelView] }) {
+  const { zones } = useDropState();
+  const drag = useListDraggable("list-0");
+  const list = (panel: PanelIndex) => (
+    <section aria-label={`Panel ${panel}`} ref={(element) => zones.panel(panel, element)}>
+      <div
+        role="listbox"
+        aria-label={`List ${panel}`}
+        ref={(element) => {
+          if (panel === 0) drag.setNodeRef(element);
+          zones.list(panel, element);
+        }}
+        {...(panel === 0 ? drag.listeners : {})}
+      >
+        {views[panel].rows.map((row, index) => (
+          <div
+            key={row.displayName}
+            role="option"
+            tabIndex={-1}
+            aria-selected={false}
+            aria-posinset={index + 1}
+            aria-label={row.displayName}
+          />
+        ))}
+      </div>
+    </section>
+  );
+  return (
+    <>
+      {list(0)}
+      {list(1)}
+    </>
+  );
+}
+
+/** A fake browser: the element under the pointer is whatever the test points at; keys are sent by the test. */
+function fakeEnvironment() {
+  let under: Element | null = null;
+  let keys: DragKeyListener | null = null;
+  const environment: DragEnvironment = {
+    elementAt: () => under,
+    watchKeys: (listener) => {
+      keys = listener;
+      return () => {
+        keys = null;
+      };
+    },
+    watchFileDrags: () => () => undefined,
+  };
+  return {
+    environment,
+    point: (element: Element) => {
+      under = element;
+    },
+    keys: () => {
+      if (keys === null) throw new Error("No drag listens to keys");
+      return keys;
+    },
+  };
+}
+
+function setup(left: VfsPathDto = src) {
+  const fake = fakeEnvironment();
+  const views = [
+    view(left, [entry(left, "a.txt"), entry(left, "b.txt")]),
+    view(dst, [entry(dst, "inbox", "directory"), entry(dst, "c.txt")]),
+  ] as const;
+  const pressed = { current: null as PressedRow | null };
+  const props: Omit<DragLayerProps, "children"> = {
+    pressed,
+    workspace: workspaceAt(left, dst),
+    views,
+    isWritable: (path) => path.rootId === "work",
+    environment: fake.environment,
+    onDragging: vi.fn(),
+    onTransfer: vi.fn(),
+    onDrop: vi.fn(),
+    onUpload: vi.fn(),
+    onDragFrom: vi.fn(),
+  };
+  renderWithApp(
+    <DragLayer {...props}>
+      <Panels views={views} />
+    </DragLayer>,
+  );
+  /** Presses the mouse on row `index` of the left list and moves far enough to start a drag. */
+  const startDrag = (index: number) => {
+    pressed.current = { panel: 0, index };
+    const row = screen.getAllByRole("option")[index];
+    if (row === undefined) throw new Error("No such row");
+    const at = { clientX: 10, clientY: 10, isPrimary: true, button: 0, pointerType: "mouse" };
+    fireEvent.pointerDown(row, at);
+    fireEvent.pointerMove(row, { ...at, clientX: 30, clientY: 30 });
+  };
+  /** Moves the pointer onto `target` (the fake hit test answers it). */
+  const moveOver = (target: Element) => {
+    fake.point(target);
+    fireEvent.pointerMove(target, { clientX: 50, clientY: 50, isPrimary: true, pointerType: "mouse" });
+  };
+  const drop = (target: Element) =>
+    fireEvent.pointerUp(target, { clientX: 50, clientY: 50, isPrimary: true });
+  const inbox = () => screen.getByRole("option", { name: "inbox" });
+  return { props, fake, startDrag, moveOver, drop, inbox };
+}
+
+describe("DragLayer", () => {
+  it("copies on a mouse drop, and moves while Shift is held, toggled during the drag", () => {
+    const { props, fake, startDrag, moveOver, drop, inbox } = setup();
+    startDrag(1);
+    moveOver(inbox());
+    expect(screen.getByRole("img", { name: "Copy 1 item" })).toBeDefined();
+    act(() => fake.keys().shift(true));
+    expect(screen.getByRole("img", { name: "Move 1 item" })).toBeDefined();
+    act(() => fake.keys().shift(false));
+    act(() => fake.keys().shift(true));
+    drop(inbox());
+    expect(props.onTransfer).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ targetDir: { ...dst, segments: ["dst", "inbox"] }, mode: "move" }),
+    );
+    expect(props.onDrop).not.toHaveBeenCalled();
+  });
+
+  it("does nothing on a drop after Escape cancelled the drag", () => {
+    const { props, fake, startDrag, moveOver, drop, inbox } = setup();
+    startDrag(1);
+    moveOver(inbox());
+    act(() => fake.keys().escape());
+    expect(screen.queryByRole("img")).toBeNull();
+    drop(inbox());
+    expect(props.onTransfer).not.toHaveBeenCalled();
+    expect(props.onDrop).not.toHaveBeenCalled();
+  });
+
+  it("calls neither onTransfer nor onDrop when the verdict refuses the drop", () => {
+    // From a read-only folder, a move (Shift) is refused; so is the items' own folder.
+    const { props, fake, startDrag, moveOver, drop, inbox } = setup(zip);
+    startDrag(1);
+    moveOver(inbox());
+    act(() => fake.keys().shift(true));
+    expect(screen.getByRole("img", { name: "Cannot drop here" })).toBeDefined();
+    drop(inbox());
+    startDrag(1);
+    const own = screen.getByRole("listbox", { name: "List 0" });
+    moveOver(own);
+    expect(screen.getByRole("img", { name: "Cannot drop here" })).toBeDefined();
+    drop(own);
+    expect(props.onTransfer).not.toHaveBeenCalled();
+    expect(props.onDrop).not.toHaveBeenCalled();
+  });
+});
