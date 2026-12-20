@@ -9,10 +9,13 @@ export interface JobItem {
   readonly showProgress: boolean;
   /** Translated detail, e.g. the item being copied. */
   readonly detail?: string;
-  readonly actions: readonly { readonly id: string; readonly label: string }[];
+  /** `label` is the button text; `name`, when given, its accessible name naming the job too. */
+  readonly actions: readonly { readonly id: string; readonly label: string; readonly name?: string }[];
 }
 
 export interface JobsDrawerProps {
+  /** Element id, for the toggle's `aria-controls`. */
+  readonly id?: string;
   readonly title: string;
   readonly emptyText: string;
   /** Accessible name of each progress bar: receives the job's label. */
@@ -22,9 +25,9 @@ export interface JobsDrawerProps {
 }
 
 /** The jobs drawer (brief 11.8): every job of the user with its state, progress and actions. */
-export function JobsDrawer({ title, emptyText, progressLabel, items, onAction }: JobsDrawerProps) {
+export function JobsDrawer({ id, title, emptyText, progressLabel, items, onAction }: JobsDrawerProps) {
   return (
-    <section aria-label={title} className="fd-jobs">
+    <section id={id} aria-label={title} className="fd-jobs">
       <h2>{title}</h2>
       {items.length === 0 ? (
         <p>{emptyText}</p>
@@ -44,7 +47,12 @@ export function JobsDrawer({ title, emptyText, progressLabel, items, onAction }:
               {item.detail === undefined ? null : <span className="fd-job-detail">{item.detail}</span>}
               <span className="fd-job-actions">
                 {item.actions.map((action) => (
-                  <button key={action.id} type="button" onClick={() => onAction(item.id, action.id)}>
+                  <button
+                    key={action.id}
+                    type="button"
+                    aria-label={action.name}
+                    onClick={() => onAction(item.id, action.id)}
+                  >
                     {action.label}
                   </button>
                 ))}

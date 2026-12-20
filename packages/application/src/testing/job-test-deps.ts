@@ -11,11 +11,12 @@ import { SequentialIdGenerator } from "./sequential-id-generator.ts";
  * `events` records what the use cases publish.
  */
 export function jobTestDeps(clock: Clock) {
+  const jobs = new InMemoryJobRepository();
   return {
     clock,
     plans: new InMemoryPlanStore(clock),
-    jobs: new InMemoryJobRepository(),
-    scheduler: new FakeJobScheduler(),
+    jobs,
+    scheduler: new FakeJobScheduler(jobs),
     ids: new SequentialIdGenerator("plan"),
     events: new RecordingEventPublisher(),
     limits: { maxWriteFileBytes: 1024 * 1024, maxUploadBytes: 1024 * 1024 },

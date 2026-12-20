@@ -7,6 +7,13 @@ export {
   type FileAction,
   type FileContext,
 } from "./commands/file-commands.ts";
+export { type ErrorReason, errorReason } from "./errors/error-reason.ts";
+export {
+  JOB_ACTION_COMMAND_IDS,
+  JOB_COMMANDS,
+  type JobActionKind,
+  type JobsContext,
+} from "./jobs/job-commands.ts";
 export {
   applyJobEvent,
   canCancel,
@@ -18,6 +25,15 @@ export {
   progressFraction,
   sortJobs,
 } from "./jobs/job-list.ts";
+export {
+  chooseQuestion,
+  dismissQuestion,
+  INITIAL_QUESTION_STATE,
+  jobEndings,
+  jobStatuses,
+  type QuestionState,
+  questionToAsk,
+} from "./jobs/job-questions.ts";
 export { canonicalChord, chordOf, isTypingKey, type KeyInput, keyName } from "./keymap/chord.ts";
 export {
   allowedInTextInput,
@@ -45,6 +61,7 @@ export {
   type ViewOptions,
   viewEntries,
 } from "./listing/listing-view.ts";
+export { type EditableName, editableName, parseEditedName, sameSegment } from "./names/edited-name.ts";
 export type {
   ClientResult,
   CoreClient,

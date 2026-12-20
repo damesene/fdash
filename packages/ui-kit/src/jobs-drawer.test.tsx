@@ -12,7 +12,7 @@ const running: JobItem = {
   fraction: 0.25,
   showProgress: true,
   detail: "a.mkv",
-  actions: [{ id: "cancel", label: "Cancel" }],
+  actions: [{ id: "cancel", label: "Cancel", name: "Cancel Copy 2 items" }],
 };
 
 describe("JobsDrawer", () => {
@@ -20,6 +20,7 @@ describe("JobsDrawer", () => {
     const actions: string[] = [];
     render(
       <JobsDrawer
+        id="drawer"
         title="Jobs"
         emptyText="No jobs"
         progressLabel={(label) => `Progress of ${label}`}
@@ -38,13 +39,17 @@ describe("JobsDrawer", () => {
       />,
     );
     const drawer = screen.getByRole("region", { name: "Jobs" });
+    expect(drawer.id).toBe("drawer");
     const job = within(drawer).getByRole("listitem", { name: "Copy 2 items" });
     expect(within(job).getByRole("progressbar", { name: "Progress of Copy 2 items" })).toHaveProperty(
       "value",
       0.25,
     );
     expect(job.textContent).toContain("Running");
-    fireEvent.click(within(job).getByRole("button", { name: "Cancel" }));
+    // The button reads "Cancel"; its accessible name says which job it cancels.
+    const cancel = within(job).getByRole("button", { name: "Cancel Copy 2 items" });
+    expect(cancel.textContent).toBe("Cancel");
+    fireEvent.click(cancel);
     expect(actions).toEqual(["j1 cancel"]);
     const failed = within(drawer).getByRole("listitem", { name: "Delete 1 item" });
     expect(within(failed).queryByRole("progressbar")).toBeNull();

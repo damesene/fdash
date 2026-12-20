@@ -10,6 +10,8 @@ import type { RestartState } from "./restart.ts";
  */
 export type CoreEvent =
   | { readonly type: "job.updated"; readonly job: Job }
+  /** The job was removed from the list (discarded); clients drop it. */
+  | { readonly type: "job.removed"; readonly jobId: JobId; readonly ownerId: UserId }
   | {
       readonly type: "job.progress";
       readonly jobId: JobId;

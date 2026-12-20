@@ -1,6 +1,6 @@
 import type { CoreSignal } from "@fdash/web-core";
 import { describe, expect, it } from "vitest";
-import { BrowserEventStream, type SocketLike } from "./ws-event-stream.ts";
+import { BrowserEventStream, eventsUrl, type SocketLike } from "./ws-event-stream.ts";
 
 class FakeSocket implements SocketLike {
   onopen: (() => void) | null = null;
@@ -91,5 +91,14 @@ describe("BrowserEventStream", () => {
     stop();
     timers[1]?.run();
     expect(sockets).toHaveLength(2);
+  });
+});
+
+describe("eventsUrl", () => {
+  it("follows the page's scheme and the API base of the HTTP client", () => {
+    expect(eventsUrl("http://host:8080/app?x=1#y")).toBe("ws://host:8080/api/v1/events");
+    expect(eventsUrl("https://host/")).toBe("wss://host/api/v1/events");
+    expect(eventsUrl("https://host/", "/fdash")).toBe("wss://host/fdash/api/v1/events");
+    expect(eventsUrl("http://page/", "https://api.example")).toBe("wss://api.example/api/v1/events");
   });
 });

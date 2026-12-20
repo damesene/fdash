@@ -1,3 +1,5 @@
+import { randomBytes } from "node:crypto";
+import { connect } from "node:net";
 import type { WebSocket } from "@fastify/websocket";
 import { AllowAllAccessPolicy, SingleUserIdentityProvider, SystemClock } from "@fdash/adapters-node";
 import type { CoreEvent } from "@fdash/application";
@@ -62,6 +64,63 @@ function inbox(socket: WebSocket) {
 }
 
 const OWNER = "owner" as UserId;
+
+/** Polls `condition` every 10 ms; fails after 5 s. */
+async function until(condition: () => boolean): Promise<void> {
+  const deadline = Date.now() + 5_000;
+  while (!condition()) {
+    if (Date.now() > deadline) throw new Error("Condition not reached in time");
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+}
+
+/** An unmasked server close frame with a short reason, as it appears on the wire. */
+function closeFrame(code: number, reason: string): Buffer {
+  const payload = Buffer.concat([Buffer.from([code >> 8, code & 0xff]), Buffer.from(reason)]);
+  return Buffer.concat([Buffer.from([0x88, payload.length]), payload]);
+}
+
+/**
+ * A WebSocket client on a plain TCP socket, so a test can stop reading (a browser tab that hangs)
+ * and see the raw frames the server sends.
+ */
+async function rawClient(port: number) {
+  const socket = connect({ host: "127.0.0.1", port });
+  const chunks: Buffer[] = [];
+  await new Promise<void>((resolve, reject) => {
+    socket.once("error", reject);
+    socket.once("connect", () => {
+      socket.write(
+        [
+          "GET /api/v1/events HTTP/1.1",
+          `Host: 127.0.0.1:${port}`,
+          "Upgrade: websocket",
+          "Connection: Upgrade",
+          `Sec-WebSocket-Key: ${randomBytes(16).toString("base64")}`,
+          "Sec-WebSocket-Version: 13",
+          "Origin: https://files.example",
+          "",
+          "",
+        ].join("\r\n"),
+      );
+    });
+    socket.on("data", (chunk: Buffer) => {
+      chunks.push(chunk);
+      if (Buffer.concat(chunks).includes("\r\n\r\n")) resolve();
+    });
+  });
+  return {
+    socket,
+    received: () => Buffer.concat(chunks),
+    /** A masked text frame (clients must mask), for payloads under 126 bytes. */
+    sendText: (text: string) => {
+      const payload = Buffer.from(text);
+      const mask = randomBytes(4);
+      const masked = payload.map((byte, index) => byte ^ (mask[index % 4] ?? 0));
+      socket.write(Buffer.concat([Buffer.from([0x81, 0x80 | payload.length]), mask, masked]));
+    },
+  };
+}
 
 function job(id: string, ownerId: UserId) {
   const plan: Plan = {
@@ -160,6 +219,25 @@ describe("WS /api/v1/events", () => {
     twice.send(JSON.stringify({ type: "hello", apiVersion: "1.0.0" }));
     expect(await twiceInbox.closed).toBe(1008);
     expect(source.listeners.size).toBe(0);
+  });
+
+  it("closes a connection that stops reading with 1013 instead of buffering without bound", async () => {
+    await app.listen({ host: "127.0.0.1", port: 0 });
+    const address = app.server.address();
+    if (address === null || typeof address === "string") throw new Error("No port");
+    const client = await rawClient(address.port);
+    client.sendText(JSON.stringify({ type: "hello", apiVersion: "1.0.0" }));
+    await until(() => source.listeners.size === 1);
+    // The client stops reading: the kernel buffers fill, then the server's own buffer grows.
+    client.socket.pause();
+    for (let index = 0; index < 50_000 && source.listeners.size > 0; index += 1) {
+      source.publish({ type: "job.updated", job: job(`mine-${index}`, OWNER) });
+    }
+    expect(source.listeners.size).toBe(0);
+    client.socket.resume();
+    // The close frame follows what was buffered: code 1013, "Too far behind".
+    await until(() => client.received().includes(closeFrame(1013, "Too far behind")));
+    client.socket.destroy();
   });
 
   it("refuses an upgrade from another origin", async () => {

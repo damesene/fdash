@@ -1,5 +1,13 @@
 import type { JobAnswerDto, JobDto } from "@fdash/contracts";
-import { applyJobEvent, type CoreClient, type CoreSignal, isFinished, sortJobs } from "@fdash/web-core";
+import {
+  applyJobEvent,
+  type CoreClient,
+  type CoreClientError,
+  type CoreSignal,
+  isFinished,
+  type JobActionKind,
+  sortJobs,
+} from "@fdash/web-core";
 import { type QueryClient, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useState } from "react";
 import { callValue } from "../core-call.ts";
@@ -11,14 +19,18 @@ export const jobsQueryKey = ["jobs"] as const;
 const listingsKey = ["listing"] as const;
 
 /** The user's jobs, newest and active first; kept current by {@link useCoreEvents}. */
-export function useJobs(): { readonly jobs: readonly JobDto[]; readonly error: Error | null } {
+export function useJobs(): {
+  readonly jobs: readonly JobDto[];
+  readonly loaded: boolean;
+  readonly error: Error | null;
+} {
   const client = useCoreClient();
   const query = useQuery({
     queryKey: jobsQueryKey,
     queryFn: async () => (await callValue(client.listJobs())).jobs as readonly JobDto[],
     select: sortJobs,
   });
-  return { jobs: query.data ?? [], error: query.error };
+  return { jobs: query.data ?? [], loaded: query.isSuccess, error: query.error };
 }
 
 /**
@@ -81,9 +93,9 @@ export function rememberJob(queryClient: QueryClient, job: JobDto): void {
   queryClient.setQueryData(jobsQueryKey, [...jobs, job]);
 }
 
-export type JobAction = "cancel" | "resume" | "discard";
+export type JobAction = JobActionKind;
 
-/** Runs a job action and the answer to a question; resolves to an error message or `null`. */
+/** Runs a job action and the answer to a question; resolves to the error or `null`. */
 export function useJobActions() {
   const client = useCoreClient();
   const queryClient = useQueryClient();
@@ -92,9 +104,9 @@ export function useJobActions() {
     [client, queryClient],
   );
   const answer = useCallback(
-    async (jobId: string, reply: JobAnswerDto): Promise<string | null> => {
+    async (jobId: string, reply: JobAnswerDto): Promise<CoreClientError | null> => {
       const result = await client.answerJob(jobId, reply);
-      if (!result.ok) return result.error.message;
+      if (!result.ok) return result.error;
       rememberJob(queryClient, result.value);
       return null;
     },
@@ -108,10 +120,10 @@ async function runJobAction(
   queryClient: QueryClient,
   jobId: string,
   action: JobAction,
-): Promise<string | null> {
+): Promise<CoreClientError | null> {
   if (action === "discard") {
     const result = await client.discardJob(jobId);
-    if (!result.ok) return result.error.message;
+    if (!result.ok) return result.error;
     const jobs = queryClient.getQueryData<readonly JobDto[]>(jobsQueryKey);
     if (jobs !== undefined)
       queryClient.setQueryData(
@@ -121,7 +133,7 @@ async function runJobAction(
     return null;
   }
   const result = action === "cancel" ? await client.cancelJob(jobId) : await client.resumeJob(jobId);
-  if (!result.ok) return result.error.message;
+  if (!result.ok) return result.error;
   rememberJob(queryClient, result.value);
   return null;
 }

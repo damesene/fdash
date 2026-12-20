@@ -1,8 +1,11 @@
 import {
   errorToDto,
+  fromPathDto,
+  type PartialFilePlace,
   planFromDto,
   progressToDto,
   questionToDto,
+  removePartialFiles,
   stepToDto,
   toPathDto,
 } from "@fdash/adapters-node";
@@ -59,6 +62,8 @@ export class WorkerRuntime {
   #timers: unknown[] = [];
   #questions = 0;
   #started = false;
+  /** A plan job waiting for further pages of completed step refs before it runs (F-07). */
+  #awaitingSteps: { readonly job: WorkerJob; readonly refs: Set<StepRef> } | undefined;
   #finished = false;
 
   constructor(options: WorkerRuntimeOptions) {
@@ -75,6 +80,23 @@ export class WorkerRuntime {
   }
 
   #handle(raw: unknown): void {
+    const version = startProtocolVersion(raw);
+    if (version !== undefined && version !== WORKER_PROTOCOL_VERSION) {
+      // G19: say why, so the job fails as incompatible and not as a crash.
+      this.#send({
+        type: "result",
+        status: "failed",
+        error: errorToDto(
+          domainError("UNSUPPORTED", "Incompatible worker protocol", {
+            reason: "incompatibleWorkerProtocol",
+            workerVersion: WORKER_PROTOCOL_VERSION,
+            serverVersion: JSON.stringify(version),
+          }),
+        ),
+      });
+      this.#finish(WORKER_EXIT_CODES.protocolError);
+      return;
+    }
     const parsed = SupervisorToWorkerSchema.safeParse(raw);
     if (!parsed.success) {
       this.#send({ type: "log", level: "error", message: "Invalid message from supervisor" });
@@ -97,13 +119,36 @@ export class WorkerRuntime {
           this.#send({ type: "heartbeat", ts: this.#options.timers.now() }),
         );
         this.#every(STEP_FLUSH_INTERVAL_MS, () => this.#flushSteps());
-        void this.#run(message.job);
+        if (message.job.kind === "plan" && message.job.moreCompletedSteps === true) {
+          this.#awaitingSteps = { job: message.job, refs: new Set(message.job.completedSteps as StepRef[]) };
+          this.#send({ type: "nextCompletedSteps" });
+          return;
+        }
+        void this.#run(message.job, completedOf(message.job));
         return;
+      case "completedSteps": {
+        const awaiting = this.#awaitingSteps;
+        if (awaiting === undefined) {
+          this.#send({ type: "log", level: "error", message: "Completed steps that were not asked for" });
+          this.#finish(WORKER_EXIT_CODES.protocolError);
+          return;
+        }
+        for (const ref of message.refs) awaiting.refs.add(ref as StepRef);
+        if (message.more) {
+          this.#send({ type: "nextCompletedSteps" });
+          return;
+        }
+        this.#awaitingSteps = undefined;
+        void this.#run(awaiting.job, awaiting.refs);
+        return;
+      }
       case "cancel":
         this.#abort.abort();
         for (const resolve of this.#pending.values()) resolve(undefined);
         this.#pending.clear();
-        if (!this.#started) {
+        if (!this.#started || this.#awaitingSteps !== undefined) {
+          // Not executing yet (no job, or still receiving completed steps): nothing to undo.
+          this.#awaitingSteps = undefined;
           this.#send({ type: "result", status: "cancelled" });
           this.#finish(WORKER_EXIT_CODES.completed);
         }
@@ -123,8 +168,8 @@ export class WorkerRuntime {
     }
   }
 
-  async #run(job: WorkerJob): Promise<void> {
-    const outcome = await this.#execute(job);
+  async #run(job: WorkerJob, completed: ReadonlySet<StepRef>): Promise<void> {
+    const outcome = await this.#execute(job, completed);
     this.#flushSteps();
     this.#send({
       type: "result",
@@ -135,7 +180,8 @@ export class WorkerRuntime {
     this.#finish(WORKER_EXIT_CODES.completed);
   }
 
-  async #execute(job: WorkerJob): Promise<ExecutionOutcome> {
+  async #execute(job: WorkerJob, completed: ReadonlySet<StepRef>): Promise<ExecutionOutcome> {
+    if (job.kind === "cleanup") return this.#cleanup(job);
     if (job.kind === "pluginTask") {
       return {
         status: "failed",
@@ -150,7 +196,7 @@ export class WorkerRuntime {
         jobId: job.id as JobId,
         plan: plan.value,
         roots: this.#options.roots(job.roots),
-        completedSteps: new Set(job.completedSteps as StepRef[]),
+        completedSteps: completed,
         signal: this.#abort.signal,
         reporter: this.#reporter(),
         clock: { now: () => this.#options.timers.now() },
@@ -164,6 +210,29 @@ export class WorkerRuntime {
         error: domainError("IO_ERROR", "The worker failed unexpectedly", { reason: String(error) }),
       };
     }
+  }
+
+  /** Removes partial files of interrupted jobs (P-8); stops between jobs when cancelled. */
+  async #cleanup(job: Extract<WorkerJob, { kind: "cleanup" }>): Promise<ExecutionOutcome> {
+    const roots = this.#options.roots(job.roots);
+    for (const entry of job.jobs) {
+      if (this.#abort.signal.aborted) return { status: "cancelled", result: {} };
+      const places: PartialFilePlace[] = [];
+      for (const place of entry.places) {
+        const dir = fromPathDto(place.dir);
+        if (dir.ok) places.push({ dir: dir.value, deep: place.deep });
+      }
+      const removed = await removePartialFiles(roots, entry.jobId as JobId, places);
+      if (removed > 0) {
+        this.#send({
+          type: "log",
+          level: "info",
+          message: "Removed partial files of an interrupted job",
+          fields: { interruptedJobId: entry.jobId, removed },
+        });
+      }
+    }
+    return { status: "succeeded", result: {} };
   }
 
   #reporter(): ExecutionReporter {
@@ -222,6 +291,17 @@ export class WorkerRuntime {
     for (const handle of this.#timers) this.#options.timers.clearInterval(handle);
     this.#options.exit(code);
   }
+}
+
+function completedOf(job: WorkerJob): ReadonlySet<StepRef> {
+  return new Set(job.kind === "plan" ? (job.completedSteps as StepRef[]) : []);
+}
+
+/** The `protocolVersion` of a `start` message, read before full validation (G19). */
+function startProtocolVersion(raw: unknown): unknown {
+  if (typeof raw !== "object" || raw === null) return undefined;
+  const message = raw as { readonly type?: unknown; readonly protocolVersion?: unknown };
+  return message.type === "start" ? message.protocolVersion : undefined;
 }
 
 /** The summary for the `result` message; nothing when there is nothing to say. */

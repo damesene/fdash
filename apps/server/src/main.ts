@@ -5,6 +5,7 @@ import {
   ForkProcessLauncher,
   ForkWorkerPool,
   findWorkerOrphans,
+  heartbeatIntervalFor,
   InProcessEventBus,
   JsonUserSettingsRepository,
   killProcessGroup,
@@ -18,6 +19,7 @@ import {
 } from "@fdash/adapters-node";
 import { MemoryPlanStore, SqliteDatabase, SqliteJobRepository } from "@fdash/adapters-node/server";
 import { createCore } from "./core/bootstrap.ts";
+import { MAINTENANCE_INTERVAL_MS, scheduleMaintenance } from "./core/maintenance-schedule.ts";
 import { createHttpServer } from "./transport/http/create-http-server.ts";
 
 /**
@@ -48,6 +50,8 @@ const clock = new SystemClock();
 // Brief 10.3: the job database lives next to the configuration, on a local disk.
 const database = SqliteDatabase.open(join(dirname(configFile), "fdash.db"));
 const roots = await LocalRootRegistry.open(config.roots);
+/** Heap limit of one worker process (P-14); copies stream, so a job needs far less. */
+const WORKER_MAX_HEAP_MEGABYTES = 1024;
 // The built worker entry next to this app (`apps/worker/dist/main.js`, brief 7.1).
 const workerEntry = resolve(
   env.FDASH_WORKER_ENTRY ?? fileURLToPath(new URL("../../worker/dist/main.js", import.meta.url)),
@@ -55,6 +59,9 @@ const workerEntry = resolve(
 const pool = new ForkWorkerPool({
   launcher: new ForkProcessLauncher(),
   workerEntry,
+  // A runaway worker hits its own heap limit and is reported as crashed before it can push the host
+  // into swap (P-14); Node's default would scale with the host's memory, per worker.
+  runtimeArgs: [`--max-old-space-size=${WORKER_MAX_HEAP_MEGABYTES}`],
   describeRoot: (rootId) => roots.describeForWorker(rootId),
   roots,
   logger,
@@ -63,7 +70,8 @@ const pool = new ForkWorkerPool({
     clearTimeout: (handle) => clearTimeout(handle as NodeJS.Timeout),
     now: () => Date.now(),
   },
-  heartbeatIntervalMs: 2_000,
+  // Derived from the timeout, so a short configured timeout never kills a waiting worker (P-9).
+  heartbeatIntervalMs: heartbeatIntervalFor(config.jobs.heartbeatTimeoutSeconds * 1000),
   heartbeatTimeoutMs: config.jobs.heartbeatTimeoutSeconds * 1000,
   cancelGraceMs: config.jobs.cancelGraceSeconds * 1000,
   killGraceMs: 3_000,
@@ -96,9 +104,20 @@ const core = createCore({
     fastLaneSlots: config.jobs.fastLaneSlots,
     maxWriteFileBytes: config.plans.maxWriteFileKilobytes * 1024,
     maxUploadBytes: config.uploads.maxFileMegabytes * 1024 * 1024,
+    jobRetentionMs: config.jobs.retentionDays * 24 * 60 * 60 * 1000,
+    draftExpiryMs: config.jobs.draftExpiryHours * 60 * 60 * 1000,
   },
 });
 await core.coordinator.start();
+// Plan sweep and job pruning at startup and every few minutes (brief 10.3, 10.4).
+scheduleMaintenance(core.maintenance, {
+  timers: {
+    setInterval: (callback, ms) => setInterval(callback, ms).unref(),
+    clearInterval: (handle) => clearInterval(handle as NodeJS.Timeout),
+  },
+  intervalMs: MAINTENANCE_INTERVAL_MS,
+  logger,
+});
 
 const app = await createHttpServer(core, {
   publicUrl: config.server.publicUrl,

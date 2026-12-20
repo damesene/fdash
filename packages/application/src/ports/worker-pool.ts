@@ -73,15 +73,21 @@ export interface WorkerHandle {
  *   (`exited` with `protocolError`).
  * - Heartbeat timeout and cancel grace period are enforced here, with values from configuration.
  * - `listener` receives events in order and `exited` exactly once, last.
- * - A plan that reads from mounted roots gets every root of each mount chain (the archive's own
- *   root first). The worker runs the plugin's provider code itself, with read access to the
- *   plugin's directory and to the outermost source file only (brief 7.1, 8.1). A plan with
- *   `pluginOperation` steps also gets the code of those plugins; their reads are limited to the
- *   step's inputs and their writes to partial files of its declared outputs.
- * - Temporary files announced by `stepStarted` or `partialFile` are removed when the worker is killed, through the
- *   root's `VfsProvider`, and only when `isPartialFileFor(path, jobId)` holds and the file lies in the
- *   directory of the step's target (or below a declared output of a `pluginOperation` step). Any
- *   other announced path is a protocol error (`protocolError`).
+ * - A plan job gets the roots it touches; a plan that reads from mounted roots gets every root of
+ *   each mount chain (the archive's own root first). Plugin code (mount providers, `pluginOperation`
+ *   steps) never runs in the worker: the worker starts a plugin sandbox process for it (ADR-0013),
+ *   which reads only what the worker serves it and writes only through the worker. Mounts and plugin
+ *   operations in jobs arrive in M5; until then `partialFile` and `outputDone` are protocol errors.
+ * - Steps completed in earlier attempts reach the worker page by page, as it asks (F-07).
+ * - Temporary files announced by `stepStarted` (and from M5 by `partialFile`) are removed through
+ *   the root's `VfsProvider` when the worker is killed or crashes, every one whose step was not
+ *   reported done. The pool accepts an announced file only when `isPartialFileFor(path, jobId)`
+ *   holds, the path is not inside a mount and it lies in a root the plan writes to; any other
+ *   announced path is a protocol error (`protocolError`). From M5 the location is also checked
+ *   with `isPartialLocationAllowed` against the step's outputs. `partialFile`, `outputDone` and
+ *   created directories are handled inside the pool; they are not `WorkerEvent`s.
+ * - A worker of another protocol version fails its job with `UNSUPPORTED` (reason
+ *   `incompatibleWorkerProtocol`, G19), reported as a `result` before `exited`.
  */
 export interface WorkerPool {
   start(
@@ -91,7 +97,9 @@ export interface WorkerPool {
 
   /**
    * Kills worker processes left over from a previous server run (identified safely, never by PID
-   * alone) and removes their temporary files. Called once at startup.
+   * alone) and removes their temporary files. Called once at startup. Resolves once the leftover
+   * workers are killed; the temporary files are removed by a worker process in the background
+   * (principle 3, brief 14 item 9), and a job of `jobs` started meanwhile waits for it.
    */
   cleanupOrphans(jobs: readonly Job[]): Promise<void>;
 }

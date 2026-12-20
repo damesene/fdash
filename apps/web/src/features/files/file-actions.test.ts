@@ -59,6 +59,14 @@ describe("file actions", () => {
     );
     await executeFileAction(client, { kind: "mkdir", parent: docs }, { name: "New" });
     await executeFileAction(client, { kind: "rename", item: a }, { name: "b" });
+    // A name that is not UTF-8 travels as its bytes (ADR-0004).
+    await executeFileAction(client, { kind: "rename", item: a }, { name: { bytes: "YmFk/y5sb2c=" } });
+    // A target the user typed replaces the other panel's folder.
+    await executeFileAction(
+      client,
+      { kind: "transfer", mode: "copy", items: [a], targetDir: docs },
+      { conflictPolicy: "ask", targetDir: { rootId: "media", segments: ["out"] } },
+    );
     expect(await executeFileAction(client, { kind: "delete", items: [a] }, {})).toEqual({
       ok: true,
       value: job,
@@ -69,6 +77,15 @@ describe("file actions", () => {
       `mkdir ${JSON.stringify({ parent: docs, name: "New" })}`,
       "submit p1",
       `rename ${JSON.stringify({ path: a.path, newName: "b" })}`,
+      "submit p1",
+      `rename ${JSON.stringify({ path: a.path, newName: { bytes: "YmFk/y5sb2c=" } })}`,
+      "submit p1",
+      `transfer ${JSON.stringify({
+        kind: "copy",
+        sources: [a.path],
+        targetDir: { rootId: "media", segments: ["out"] },
+        conflictPolicy: "ask",
+      })}`,
       "submit p1",
       `delete ${JSON.stringify({ paths: [a.path] })}`,
       "submit p1",
@@ -89,7 +106,7 @@ describe("file actions", () => {
     expect(outcome).toEqual({
       uploaded: 1,
       conflicts: [{ name: "taken", size: 1 }],
-      errors: [{ name: "broken", message: "offline" }],
+      errors: [{ name: "broken", error: { kind: "network", message: "offline" } }],
     });
     expect(await uploadFiles(client, docs, outcome.conflicts, "rename")).toEqual({
       uploaded: 1,

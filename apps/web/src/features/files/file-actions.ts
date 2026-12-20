@@ -1,11 +1,19 @@
-import { type ConflictPolicyDto, formatPathText, type JobDto, type VfsPathDto } from "@fdash/contracts";
-import type { ClientResult, CoreClient, FileAction, UploadFile } from "@fdash/web-core";
+import {
+  type ConflictPolicyDto,
+  formatPathText,
+  type JobDto,
+  type PathSegmentDto,
+  type VfsPathDto,
+} from "@fdash/contracts";
+import type { ClientResult, CoreClient, CoreClientError, FileAction, UploadFile } from "@fdash/web-core";
 
 /** What the user filled in the dialog of an action. */
 export interface ActionInput {
   readonly conflictPolicy?: ConflictPolicyDto;
-  /** A new folder's or a renamed entry's name, as typed. */
-  readonly name?: string;
+  /** A new folder's or a renamed entry's name, decoded from the field (`parseEditedName`). */
+  readonly name?: PathSegmentDto;
+  /** Where a transfer goes when the user changed the target (already resolved to a folder). */
+  readonly targetDir?: VfsPathDto;
 }
 
 export type DialogAction = Exclude<FileAction, { readonly kind: "upload" }>;
@@ -32,7 +40,7 @@ function preparePlan(client: CoreClient, action: DialogAction, input: ActionInpu
       return client.transferPlan({
         kind: action.mode,
         sources: action.items.map((item) => item.path),
-        targetDir: action.targetDir,
+        targetDir: input.targetDir ?? action.targetDir,
         conflictPolicy: input.conflictPolicy ?? "ask",
       });
     case "mkdir":
@@ -48,7 +56,7 @@ export interface UploadOutcome {
   readonly uploaded: number;
   /** Files whose name exists already (asked about with `fail`). */
   readonly conflicts: readonly UploadFile[];
-  readonly errors: readonly { readonly name: string; readonly message: string }[];
+  readonly errors: readonly { readonly name: string; readonly error: CoreClientError }[];
 }
 
 /** Uploads files one after another; existing names are collected for the user to decide. */
@@ -60,14 +68,14 @@ export async function uploadFiles(
 ): Promise<UploadOutcome> {
   let uploaded = 0;
   const conflicts: UploadFile[] = [];
-  const errors: { name: string; message: string }[] = [];
+  const errors: { name: string; error: CoreClientError }[] = [];
   if (conflict === "skip") return { uploaded, conflicts, errors };
   for (const file of files) {
     const result = await client.upload(formatPathText(dir), file, conflict);
     if (result.ok) uploaded += 1;
     else if (result.error.kind === "api" && result.error.code === "ALREADY_EXISTS" && conflict === "fail") {
       conflicts.push(file);
-    } else errors.push({ name: file.name, message: result.error.message });
+    } else errors.push({ name: file.name, error: result.error });
   }
   return { uploaded, conflicts, errors };
 }

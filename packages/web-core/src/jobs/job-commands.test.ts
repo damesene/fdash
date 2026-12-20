@@ -1,0 +1,65 @@
+import type { JobDto } from "@fdash/contracts";
+import { describe, expect, it } from "vitest";
+import { CommandRegistry } from "../commands/command-registry.ts";
+import { JOB_ACTION_COMMAND_IDS, JOB_COMMANDS, type JobsContext } from "./job-commands.ts";
+
+const question = {
+  questionId: "q1",
+  kind: "conflict" as const,
+  source: { rootId: "w", segments: ["a"] },
+  target: { rootId: "w", segments: ["b"] },
+};
+
+function job(id: string, status: JobDto["status"], extra: Partial<JobDto> = {}): JobDto {
+  return {
+    id,
+    kind: "plan",
+    status,
+    label: `Job ${id}`,
+    progress: { phase: "working", bytesDone: 0, itemsDone: 0 },
+    createdAt: 1,
+    attempt: 1,
+    ...extra,
+  };
+}
+
+function setup(jobs: readonly JobDto[]) {
+  const registry = new CommandRegistry<JobsContext>();
+  for (const command of JOB_COMMANDS) registry.register(command);
+  const calls: string[] = [];
+  const context = (targetJobId?: string): JobsContext => ({
+    jobs,
+    ...(targetJobId === undefined ? {} : { targetJobId }),
+    toggleJobs: () => void calls.push("toggle"),
+    answerJob: (id) => void calls.push(`answer ${id}`),
+    runJobAction: (id, action) => void calls.push(`${action} ${id}`),
+  });
+  return { registry, calls, context };
+}
+
+describe("job commands", () => {
+  it("toggles the drawer without a target", async () => {
+    const { registry, calls, context } = setup([]);
+    expect(await registry.execute("jobs.toggle", context())).toEqual({ status: "ran" });
+    expect(calls).toEqual(["toggle"]);
+  });
+
+  it("acts on the target job only when the action applies to it", async () => {
+    const jobs = [job("w", "waitingInput", { question }), job("i", "interrupted"), job("d", "succeeded")];
+    const { registry, calls, context } = setup(jobs);
+    const enabled = (id: string) =>
+      JOB_ACTION_COMMAND_IDS.filter((command) => registry.isEnabled(command, context(id)));
+    expect(enabled("w")).toEqual(["job.answer", "job.cancel"]);
+    expect(enabled("i")).toEqual(["job.resume", "job.remove"]);
+    expect(enabled("d")).toEqual(["job.remove"]);
+    expect(enabled("missing")).toEqual([]);
+    // From the keyboard there is no target: job commands do nothing.
+    expect(JOB_ACTION_COMMAND_IDS.filter((command) => registry.isEnabled(command, context()))).toEqual([]);
+
+    await registry.execute("job.answer", context("w"));
+    await registry.execute("job.cancel", context("w"));
+    await registry.execute("job.resume", context("i"));
+    await registry.execute("job.remove", context("d"));
+    expect(calls).toEqual(["answer w", "cancel w", "resume i", "discard d"]);
+  });
+});

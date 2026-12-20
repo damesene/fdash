@@ -50,16 +50,62 @@ export function registerUploadRoute(app: FastifyInstance, context: HttpContext):
           return sendError(reply, domainError("VALIDATION_ERROR", "Invalid idempotency key"), context);
         } else {
           const scopeKey = `${identity.id} ${routes.upload.method} ${routes.upload.path}`;
-          const outcome = await context.idempotency.run(scopeKey, key, JSON.stringify(query), upload);
-          result = (outcome.ok ? outcome.value : outcome) as Result<Entry, DomainError>;
+          const remembered = await runRemembered((attempt) =>
+            context.idempotency.run(scopeKey, key, JSON.stringify(query), async () => {
+              attempt.ran = true;
+              const written = await upload();
+              // Only a finished upload is remembered (P-7). A failed one changed nothing (its
+              // temporary file is gone), and its cause may be this attempt's own (a dropped body, a
+              // full disk), so a retry with the same key must write again instead of replaying it.
+              if (!written.ok) throw new FailedUpload(written.error);
+              return written;
+            }),
+          );
+          result = remembered.result;
           // A replayed answer leaves the repeated body unread; drain it so the connection is reusable.
-          body?.resume();
+          if (!remembered.ran) body?.resume();
         }
         if (!result.ok) return sendError(reply, result.error, context);
         return reply.code(200).send(routes.upload.response.parse(toEntryDto(result.value)));
       },
     });
   });
+}
+
+/** A failed upload, thrown through the idempotency cache so it is not remembered. */
+class FailedUpload extends Error {
+  readonly error: DomainError;
+  constructor(error: DomainError) {
+    super(error.message);
+    this.error = error;
+  }
+}
+
+/** Attempts before a request that keeps meeting other requests' failures gives up. */
+const MAX_UPLOAD_ATTEMPTS = 3;
+
+/**
+ * Runs `attempt` through the idempotency cache until this request has an outcome: a remembered
+ * success (its own or an earlier request's) or a failure of its own. A request that waited for an
+ * earlier one with the same key and saw it fail tries again with its own body. `ran` tells whether
+ * this request's body was consumed.
+ */
+async function runRemembered(
+  attempt: (state: { ran: boolean }) => Promise<Result<unknown, DomainError>>,
+): Promise<{ readonly result: Result<Entry, DomainError>; readonly ran: boolean }> {
+  let failure = domainError("CONFLICT", "The upload was retried too often at the same time");
+  for (let index = 0; index < MAX_UPLOAD_ATTEMPTS; index += 1) {
+    const state = { ran: false };
+    try {
+      const outcome = await attempt(state);
+      return { result: (outcome.ok ? outcome.value : outcome) as Result<Entry, DomainError>, ran: state.ran };
+    } catch (error) {
+      if (!(error instanceof FailedUpload)) throw error;
+      if (state.ran) return { result: { ok: false, error: error.error }, ran: true };
+      failure = error.error;
+    }
+  }
+  return { result: { ok: false, error: failure }, ran: false };
 }
 
 /** The body of an upload without content: an empty file. */

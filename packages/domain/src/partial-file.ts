@@ -2,6 +2,8 @@ import type { JobId } from "./ids.ts";
 import type { VfsPath } from "./vfs-path.ts";
 
 const PREFIX = ".fdash-partial-";
+const UPLOAD_PREFIX = ".fdash-upload-";
+const UPLOAD_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
 /**
  * Name of the temporary file a step writes before renaming it into place (brief 7.5). A plugin
@@ -42,4 +44,18 @@ export function isPartialLocationAllowed(
   }
   const targetDirectory = target.parent();
   return targetDirectory?.equals(directory) === true;
+}
+
+/** Name of the temporary file an upload writes before renaming it into place (`id` from `IdGenerator`). */
+export function uploadTempFileName(id: string): string {
+  return `${UPLOAD_PREFIX}${id}`;
+}
+
+/**
+ * True when `name` is exactly an upload's temporary file name (`.fdash-upload-<id>`, the id made of
+ * letters, digits, `-` and `_`). Leftovers of uploads cut off by a crash are removed only when this
+ * holds, so no other file is ever touched.
+ */
+export function isUploadTempFileName(name: string): boolean {
+  return name.startsWith(UPLOAD_PREFIX) && UPLOAD_ID.test(name.slice(UPLOAD_PREFIX.length));
 }

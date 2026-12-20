@@ -5,27 +5,33 @@ import {
   BROWSE_COMMANDS,
   buildKeymap,
   CommandRegistry,
+  chooseQuestion,
   clickRow,
   DEFAULT_DESKTOP_KEYMAP,
   DEFAULT_TAB_DEFAULTS,
   FILE_COMMANDS,
   type FileContext,
+  INITIAL_QUESTION_STATE,
   isActiveJob,
+  JOB_COMMANDS,
+  type JobsContext,
   nameCollator,
   navigateIn,
   type PanelIndex,
   type Platform,
+  type QuestionState,
   type QuickSearchState,
   type TabDefaults,
   type TabLocation,
   typeInQuickSearch,
 } from "@fdash/web-core";
 import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useCoreClient } from "../features/core-client-context.tsx";
-import { useFileActions } from "../features/files/use-file-actions.ts";
-import { useCoreEvents, useJobs } from "../features/jobs/use-jobs.ts";
+import { errorText } from "../features/errors/error-text.ts";
+import { type FileActionEvents, useFileActions } from "../features/files/use-file-actions.ts";
+import { useCoreEvents, useJobActions, useJobs } from "../features/jobs/use-jobs.ts";
 import { useKeyboard } from "../features/keyboard/use-keyboard.ts";
 import { createFormatters } from "../features/panel/format.ts";
 import { resolveTypedPath } from "../features/panel/open-path.ts";
@@ -55,6 +61,9 @@ const FUNCTION_KEYS = [
   { commandId: "entry.delete", labelKey: "functionKeys.delete" },
 ] as const;
 
+/** What commands see: the file panels and the jobs (one registry for keys, buttons and the drawer). */
+type AppContext = FileContext & JobsContext;
+
 /** How long quick search keeps collecting typed letters. */
 const QUICK_SEARCH_IDLE_MS = 1500;
 
@@ -80,8 +89,8 @@ export function AppShell({ store, platform, reloadSuggested, onReload }: AppShel
   viewsRef.current = views;
   const keymap = useMemo(() => buildKeymap(DEFAULT_DESKTOP_KEYMAP, settings.keymap), [settings.keymap]);
   const registry = useMemo(() => {
-    const commands = new CommandRegistry<FileContext>();
-    for (const command of [...BROWSE_COMMANDS, ...FILE_COMMANDS]) commands.register(command);
+    const commands = new CommandRegistry<AppContext>();
+    for (const command of [...BROWSE_COMMANDS, ...FILE_COMMANDS, ...JOB_COMMANDS]) commands.register(command);
     return commands;
   }, []);
   const pageSizes = useRef<[number, number]>([20, 20]);
@@ -93,23 +102,38 @@ export function AppShell({ store, platform, reloadSuggested, onReload }: AppShel
   const [notice, setNotice] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [jobsOpen, setJobsOpen] = useState(false);
+  const jobsDrawerId = useId();
+  const [questions, setQuestions] = useState<QuestionState>(INITIAL_QUESTION_STATE);
   const connected = useCoreEvents();
-  const { jobs } = useJobs();
+  const { jobs, loaded: jobsLoaded } = useJobs();
+  const jobActions = useJobActions();
   const activeJobs = jobs.filter(isActiveJob).length;
   const formatters = useMemo(() => createFormatters(settings), [settings]);
-  const files = useFileActions(platform, {
-    onStarted: (label) => setNotice(t("jobs.started", { label })),
-    onUploaded: ({ uploaded, errors }) =>
-      setNotice(
-        errors.length === 0
-          ? t("upload.done", { count: uploaded })
-          : t("upload.failed", { count: errors.length, message: errors[0]?.message ?? "" }),
-      ),
-    onSubmitted: (action) => {
-      if (action.kind === "transfer" || action.kind === "delete")
-        store.dispatch({ type: "select", names: [], mode: "replace" });
-    },
-  });
+  const fileEvents = useMemo(
+    (): FileActionEvents => ({
+      onStarted: (label) => setNotice(t("jobs.started", { label })),
+      onUploading: (count) => setNotice(t("upload.running", { count })),
+      onUploaded: ({ uploaded, errors }, total) => {
+        const first = errors[0];
+        setNotice(
+          first === undefined
+            ? t("upload.done", { count: uploaded })
+            : t("upload.failed", {
+                count: total,
+                uploaded,
+                failed: errors.length,
+                message: errorText(t, first.error),
+              }),
+        );
+      },
+      onSubmitted: (action) => {
+        if (action.kind === "transfer" || action.kind === "delete")
+          store.dispatch({ type: "select", names: [], mode: "replace" });
+      },
+    }),
+    [t, store],
+  );
+  const files = useFileActions(platform, fileEvents);
 
   // The active panel's list takes keyboard focus.
   useEffect(() => {
@@ -148,7 +172,7 @@ export function AppShell({ store, platform, reloadSuggested, onReload }: AppShel
     [platform, client],
   );
 
-  const context = (): FileContext => ({
+  const context = (): AppContext => ({
     workspace: store.getState(),
     dispatch: store.dispatch,
     newTabId: store.newTabId,
@@ -168,6 +192,18 @@ export function AppShell({ store, platform, reloadSuggested, onReload }: AppShel
       path.mount === undefined &&
       roots.some((root) => root.path.rootId === path.rootId && root.capabilities.writable),
     requestAction: files.request,
+    uploading: files.uploading !== null,
+    jobs,
+    toggleJobs: () => setJobsOpen((open) => !open),
+    answerJob: (jobId) => {
+      const job = jobs.find((known) => known.id === jobId);
+      if (job !== undefined) setQuestions((state) => chooseQuestion(state, job));
+    },
+    runJobAction: (jobId, action) => {
+      void jobActions.run(jobId, action).then((error) => {
+        if (error !== null) setNotice(t("jobs.actionFailed", { message: errorText(t, error) }));
+      });
+    },
   });
   const navigation = () => ({
     workspace: store.getState(),
@@ -271,7 +307,8 @@ export function AppShell({ store, platform, reloadSuggested, onReload }: AppShel
         onUpload={() => run("file.upload")}
         activeJobs={activeJobs}
         jobsOpen={jobsOpen}
-        onToggleJobs={() => setJobsOpen((open) => !open)}
+        jobsDrawerId={jobsDrawerId}
+        onToggleJobs={() => run("jobs.toggle")}
         settingsDisabled={settingsQuery.isError}
         onSettings={() => setSettingsOpen(true)}
       />
@@ -296,7 +333,23 @@ export function AppShell({ store, platform, reloadSuggested, onReload }: AppShel
           />
         ))}
       </main>
-      <JobsPanel jobs={jobs} open={jobsOpen} roots={roots} formats={formatters} onNotice={setNotice} />
+      <JobsPanel
+        jobs={jobs}
+        loaded={jobsLoaded}
+        open={jobsOpen}
+        drawerId={jobsDrawerId}
+        roots={roots}
+        formats={formatters}
+        questions={questions}
+        onQuestions={setQuestions}
+        isEnabled={(commandId, jobId) =>
+          registry.isEnabled(commandId, { ...commandContext, targetJobId: jobId })
+        }
+        onCommand={(commandId, jobId) =>
+          void registry.execute(commandId, { ...contextRef.current(), targetJobId: jobId })
+        }
+        onNotice={setNotice}
+      />
       <FunctionKeyBar
         label={t("functionKeys.label")}
         keys={FUNCTION_KEYS.map(({ commandId, labelKey }) => ({
@@ -307,7 +360,7 @@ export function AppShell({ store, platform, reloadSuggested, onReload }: AppShel
         }))}
         onRun={run}
       />
-      <FileDialogs files={files} roots={roots} />
+      <FileDialogs files={files} defaultPolicy={settings.defaultConflictPolicy} />
       {settingsOpen ? (
         <SettingsDialog
           settings={settings}

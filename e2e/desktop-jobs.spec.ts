@@ -1,7 +1,14 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
-import { clearJobs, resetWorkRoot, WORK_ROOT } from "./fixtures/work-root.ts";
+import {
+  clearJobs,
+  patchSettings,
+  rawNames,
+  resetWorkRoot,
+  WORK_ROOT,
+  writeRawName,
+} from "./fixtures/work-root.ts";
 import { FdashApp } from "./pages/fdash-app.ts";
 
 /**
@@ -54,6 +61,8 @@ test("copies with F5, moves with F6 and deletes with F8, each as a job", async (
   await expect(app.left.row("a.txt")).toBeHidden();
   expect(existsSync(join(WORK_ROOT, "src", "a.txt"))).toBe(false);
 
+  // A job that ends is announced in the status line.
+  await expect(app.notice).toHaveText('Done: Delete "a.txt"');
   await app.jobs.open();
   await app.jobs.expectStatus('Copy "a.txt" to work:/dst', "Done");
   await app.jobs.expectStatus('Move "b.txt" to work:/dst', "Done");
@@ -114,4 +123,107 @@ test("shows the right job state after the browser is closed and opened again", a
   await after.jobs.expectStatus('Copy "c.txt" to work:/dst', "Done");
   expect(read("dst/c.txt")).toBe("old C");
   await second.close();
+});
+
+test("renames a name that is not UTF-8 and keeps its bytes", async ({ page }) => {
+  // `bad<0xFF>.txt`: shown as `bad\xFF.txt`, edited as `bad%FF.txt` (ADR-0004).
+  writeRawName("src", [0x62, 0x61, 0x64, 0xff, 0x2e, 0x74, 0x78, 0x74], "bytes");
+  const app = new FdashApp(page);
+  await openWork(app);
+  await app.left.click("bad\\xFF.txt");
+  await app.press("Shift+F6");
+  await expect(app.fileDialog.nameField("Rename")).toHaveValue("bad%FF.txt");
+  await app.fileDialog.fillName("Rename", "bad%FF.log");
+  await app.fileDialog.confirm("Rename");
+  await expect(app.left.row("bad\\xFF.log")).toBeVisible();
+  await expect(app.left.row("bad\\xFF.txt")).toBeHidden();
+  // On disk: the byte 0xFF, never the text `\xFF` or `%FF`.
+  expect(rawNames("src")).toEqual(
+    [
+      Buffer.from("a.txt"),
+      Buffer.from("b.txt"),
+      Buffer.from([0x62, 0x61, 0x64, 0xff, 0x2e, 0x6c, 0x6f, 0x67]),
+      Buffer.from("c.txt"),
+    ]
+      .map((name) => name.toString("hex"))
+      .sort(),
+  );
+});
+
+test("copies to a typed target with the default policy, never into the items' own folder", async ({
+  page,
+  request,
+}) => {
+  await patchSettings(request, { defaultConflictPolicy: "overwrite" });
+  try {
+    const app = new FdashApp(page);
+    await openWork(app);
+    await app.left.click("c.txt");
+    await app.press("F5");
+    await app.fileDialog.expectConflictPolicy("Copy", "Overwrite");
+    await expect(app.fileDialog.targetField("Copy")).toHaveValue("work:/dst");
+    await app.fileDialog.fillTarget("Copy", "work:/src");
+    await app.fileDialog.confirm("Copy");
+    await app.fileDialog.expectError(
+      "Copy",
+      "The items are in this folder already; choose another target folder.",
+    );
+    await app.fileDialog.fillTarget("Copy", "work:/src/a.txt");
+    await app.fileDialog.confirm("Copy");
+    await app.fileDialog.expectError("Copy", "“work:/src/a.txt” is not a folder.");
+    await app.fileDialog.fillTarget("Copy", "work:/dst");
+    await app.fileDialog.confirm("Copy");
+    await app.fileDialog.expectClosed("Copy");
+    // Overwritten without a question, as the default policy says.
+    await expect.poll(() => read("dst/c.txt")).toBe("C");
+
+    // With both panels in the same folder, copy and move are off.
+    await app.right.goTo("work:/src");
+    await app.right.expectFolder("src");
+    await app.right.click("a.txt");
+    await expect(app.functionKey("Copy")).toBeDisabled();
+    await expect(app.functionKey("Move")).toBeDisabled();
+    await app.press("F5");
+    await app.fileDialog.expectClosed("Copy");
+  } finally {
+    await patchSettings(request, { defaultConflictPolicy: "ask" });
+  }
+});
+
+test("cancels a waiting job from the drawer and removes it", async ({ page }) => {
+  const app = new FdashApp(page);
+  await openWork(app);
+  await app.left.click("c.txt");
+  await app.press("F5");
+  await app.fileDialog.confirm("Copy");
+  await expect(app.conflict.dialog).toBeVisible();
+  await app.press("Escape");
+  await app.jobs.expectActiveCount(1);
+  await app.jobs.open();
+  await app.jobs.expectToggleControlsDrawer();
+  const label = 'Copy "c.txt" to work:/dst';
+  await app.jobs.expectStatus(label, "Waiting for your answer");
+  await app.jobs.run(label, "Cancel");
+  await app.jobs.expectStatus(label, "Cancelled");
+  await expect(app.notice).toHaveText(`Cancelled: ${label}`);
+  await app.jobs.expectActiveCount(0);
+  await app.jobs.run(label, "Remove");
+  await app.jobs.expectGone(label);
+  expect(read("dst/c.txt")).toBe("old C");
+});
+
+test("uploads files and asks about names that exist", async ({ page }) => {
+  const app = new FdashApp(page);
+  await openWork(app);
+  await app.upload([
+    { name: "c.txt", content: "new C" },
+    { name: "d.txt", content: "D" },
+  ]);
+  await expect(app.uploadConflict.dialog).toBeVisible();
+  await app.uploadConflict.choose("Overwrite");
+  await expect(app.uploadConflict.dialog).toBeHidden();
+  await expect(app.notice).toHaveText("Uploaded 1 file.");
+  await expect(app.left.row("d.txt")).toBeVisible();
+  expect(read("src/c.txt")).toBe("new C");
+  expect(read("src/d.txt")).toBe("D");
 });

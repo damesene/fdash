@@ -1,55 +1,88 @@
-import type { ConflictPolicyDto, RootDto } from "@fdash/contracts";
-import { useState } from "react";
+import { type ConflictPolicyDto, formatPathText } from "@fdash/contracts";
+import { editableName, parseEditedName, sameSegment } from "@fdash/web-core";
+import type { TFunction } from "i18next";
+import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { ActionInput, DialogAction } from "../features/files/file-actions.ts";
-import type { useFileActions } from "../features/files/use-file-actions.ts";
-import { pathLabel } from "../features/panel/crumbs.ts";
+import { errorText } from "../features/errors/error-text.ts";
+import type { DialogAction } from "../features/files/file-actions.ts";
+import type { ActionError, DialogInput, useFileActions } from "../features/files/use-file-actions.ts";
 import { ModalDialog } from "./modal-dialog.tsx";
 
-interface FileActionDialogProps {
+export interface FileActionDialogProps {
   readonly action: DialogAction;
-  /** Where a transfer goes, as the user reads it. */
-  readonly targetLabel: string;
+  /** Where the conflict policy starts: the user's `defaultConflictPolicy` setting. */
+  readonly defaultPolicy: ConflictPolicyDto;
   readonly busy: boolean;
-  readonly error: string | null;
-  readonly onConfirm: (input: ActionInput) => void;
+  readonly error: ActionError | null;
+  readonly onConfirm: (input: DialogInput) => void;
   readonly onClose: () => void;
 }
 
 /** Names listed in a dialog before "and N more". */
 const LISTED = 8;
 
-/** Asks for what a file command needs: confirmation, a conflict policy or a name (brief 11.7). */
-function FileActionDialog({ action, targetLabel, busy, error, onConfirm, onClose }: FileActionDialogProps) {
+function actionErrorText(t: TFunction, error: ActionError): string {
+  if (error.kind === "core") return errorText(t, error.error);
+  if (error.kind === "targetNotFolder") return t("fileActions.targetNotFolder", { path: error.path });
+  return t("fileActions.sameFolder");
+}
+
+/**
+ * Asks for what a file command needs: confirmation, a conflict policy, the target folder or a name
+ * (brief 11.5, 11.7). The target is editable in the text form the path bar uses. A name that is not
+ * valid UTF-8 is edited in its canonical text form (`%XX` for a byte) and decoded back on confirm,
+ * so its bytes survive (ADR-0004). While the request runs the dialog cannot be closed.
+ */
+export function FileActionDialog({
+  action,
+  defaultPolicy,
+  busy,
+  error,
+  onConfirm,
+  onClose,
+}: FileActionDialogProps) {
   const { t } = useTranslation();
-  const [policy, setPolicy] = useState<ConflictPolicyDto>("ask");
-  const [name, setName] = useState(action.kind === "rename" ? action.item.displayName : "");
+  const hintId = useId();
+  const [policy, setPolicy] = useState<ConflictPolicyDto>(defaultPolicy);
+  const [initialName] = useState(() =>
+    action.kind === "rename"
+      ? editableName(action.item.path.segments.at(-1) ?? action.item.displayName)
+      : { text: "", escaped: false },
+  );
+  const [name, setName] = useState(initialName.text);
+  const [target, setTarget] = useState(action.kind === "transfer" ? formatPathText(action.targetDir) : "");
   const items = action.kind === "transfer" || action.kind === "delete" ? action.items : [];
   const needsName = action.kind === "mkdir" || action.kind === "rename";
-  const nameUsable =
-    name.trim() !== "" &&
-    name !== "." &&
-    name !== ".." &&
-    !name.includes("/") &&
-    !(action.kind === "rename" && name === action.item.displayName);
+  const parsedName = needsName ? parseEditedName(name, initialName.escaped) : null;
+  const original = action.kind === "rename" ? action.item.path.segments.at(-1) : undefined;
+  const nameUsable = parsedName !== null && !(original !== undefined && sameSegment(parsedName, original));
+  const targetUsable = action.kind !== "transfer" || target.trim() !== "";
   const title = t(`fileActions.${action.kind === "transfer" ? action.mode : action.kind}.title`);
+  const close = () => {
+    if (!busy) onClose();
+  };
 
   return (
     <ModalDialog
       title={title}
-      onClose={onClose}
+      onClose={close}
       {...(action.kind === "delete" ? { role: "alertdialog" as const } : {})}
     >
       <form
         className="fd-dialog-form"
+        aria-busy={busy}
         onSubmit={(event) => {
           event.preventDefault();
-          if (needsName && !nameUsable) return;
-          onConfirm(needsName ? { name } : action.kind === "transfer" ? { conflictPolicy: policy } : {});
+          if (busy || !targetUsable) return;
+          if (needsName) {
+            if (parsedName !== null && nameUsable) onConfirm({ name: parsedName });
+            return;
+          }
+          onConfirm(action.kind === "transfer" ? { conflictPolicy: policy, targetText: target } : {});
         }}
       >
         {action.kind === "transfer" ? (
-          <p>{t(`fileActions.${action.mode}.question`, { count: items.length, target: targetLabel })}</p>
+          <p>{t(`fileActions.${action.mode}.question`, { count: items.length })}</p>
         ) : null}
         {action.kind === "delete" ? <p>{t("fileActions.delete.question", { count: items.length })}</p> : null}
         {items.length > 0 ? (
@@ -63,16 +96,33 @@ function FileActionDialog({ action, targetLabel, busy, error, onConfirm, onClose
           </ul>
         ) : null}
         {action.kind === "transfer" ? (
-          <label>
-            {t("fileActions.policy")}
-            <select value={policy} onChange={(event) => setPolicy(event.target.value as ConflictPolicyDto)}>
-              {(["ask", "overwrite", "overwriteIfNewer", "skip", "rename"] as const).map((value) => (
-                <option key={value} value={value}>
-                  {t(`fileActions.policies.${value}`)}
-                </option>
-              ))}
-            </select>
-          </label>
+          <>
+            <label>
+              {t("fileActions.target")}
+              <input
+                value={target}
+                readOnly={busy}
+                spellCheck={false}
+                autoComplete="off"
+                onChange={(event) => setTarget(event.target.value)}
+                aria-invalid={!targetUsable}
+              />
+            </label>
+            <label>
+              {t("fileActions.policy")}
+              <select
+                value={policy}
+                disabled={busy}
+                onChange={(event) => setPolicy(event.target.value as ConflictPolicyDto)}
+              >
+                {(["ask", "overwrite", "overwriteIfNewer", "skip", "rename"] as const).map((value) => (
+                  <option key={value} value={value}>
+                    {t(`fileActions.policies.${value}`)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </>
         ) : null}
         {needsName ? (
           <label>
@@ -80,20 +130,26 @@ function FileActionDialog({ action, targetLabel, busy, error, onConfirm, onClose
             <input
               data-autofocus
               value={name}
+              readOnly={busy}
+              spellCheck={false}
+              autoComplete="off"
               onChange={(event) => setName(event.target.value)}
-              aria-invalid={name !== "" && !nameUsable}
+              aria-invalid={name !== "" && parsedName === null}
+              {...(initialName.escaped ? { "aria-describedby": hintId } : {})}
             />
           </label>
         ) : null}
+        {initialName.escaped ? <p id={hintId}>{t("fileActions.escapedName")}</p> : null}
         {error === null ? null : (
           <p role="alert" className="fd-dialog-error">
-            {error}
+            {actionErrorText(t, error)}
           </p>
         )}
         <div className="fd-dialog-actions">
           <button
             type="button"
-            onClick={onClose}
+            onClick={close}
+            disabled={busy}
             // Deleting starts on Cancel, so Enter alone deletes nothing.
             data-autofocus={action.kind === "delete" ? "" : undefined}
           >
@@ -101,7 +157,7 @@ function FileActionDialog({ action, targetLabel, busy, error, onConfirm, onClose
           </button>
           <button
             type="submit"
-            disabled={busy || (needsName && !nameUsable)}
+            disabled={busy || (needsName && !nameUsable) || !targetUsable}
             // Without a field, the confirming button takes focus.
             data-autofocus={action.kind === "transfer" ? "" : undefined}
           >
@@ -123,7 +179,12 @@ interface UploadConflictDialogProps {
 function UploadConflictDialog({ names, busy, onChoose }: UploadConflictDialogProps) {
   const { t } = useTranslation();
   return (
-    <ModalDialog title={t("upload.conflictTitle")} onClose={() => onChoose("skip")}>
+    <ModalDialog
+      title={t("upload.conflictTitle")}
+      onClose={() => {
+        if (!busy) onChoose("skip");
+      }}
+    >
       <div className="fd-dialog-form">
         <p>{t("upload.conflictQuestion", { count: names.length })}</p>
         <ul className="fd-dialog-items" aria-label={t("fileActions.items")}>
@@ -147,20 +208,17 @@ function UploadConflictDialog({ names, busy, onChoose }: UploadConflictDialogPro
 /** The dialog the file commands have open, if any. */
 export function FileDialogs({
   files,
-  roots,
+  defaultPolicy,
 }: {
   readonly files: ReturnType<typeof useFileActions>;
-  readonly roots: readonly RootDto[];
+  readonly defaultPolicy: ConflictPolicyDto;
 }) {
-  const { t } = useTranslation();
   const { dialog } = files;
   if (dialog?.kind === "action") {
     return (
       <FileActionDialog
         action={dialog.action}
-        targetLabel={
-          dialog.action.kind === "transfer" ? pathLabel(dialog.action.targetDir, roots, t("panel.roots")) : ""
-        }
+        defaultPolicy={defaultPolicy}
         busy={dialog.busy}
         error={dialog.error}
         onConfirm={(input) => void files.confirm(input)}

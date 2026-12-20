@@ -10,6 +10,7 @@ import { InMemoryUserSettingsRepository } from "../testing/in-memory-settings-re
 import { InMemoryVfs } from "../testing/in-memory-vfs.ts";
 import { jobTestDeps } from "../testing/job-test-deps.ts";
 import { decodeUtf8, encodeUtf8 } from "../testing/utf8.ts";
+import { STALE_UPLOAD_MS } from "./upload-file.ts";
 import { createUseCases } from "./use-cases.ts";
 
 const p = (text: string) => unwrap(VfsPath.parseText(text));
@@ -33,7 +34,7 @@ function setup(access: AccessPolicy = new FixedAccessPolicy("allow")) {
     settings: new InMemoryUserSettingsRepository(),
     limits: { maxWriteFileBytes: 1024, maxUploadBytes: 10 },
   };
-  return { media, upload: createUseCases(deps).uploadFile };
+  return { media, clock, upload: createUseCases(deps).uploadFile };
 }
 
 async function text(vfs: InMemoryVfs, path: string): Promise<string> {
@@ -112,5 +113,52 @@ describe("UploadFile", () => {
     });
     expect(!result.ok && result.error.code).toBe("PERMISSION_DENIED");
     expect(await names(media)).toEqual(["a.txt", "dir"]);
+  });
+
+  it("moves a renamed upload to the next free number when its name is taken meanwhile", async () => {
+    const { media, upload } = setup();
+    async function* racing(): ByteSource {
+      yield encodeUtf8("new");
+      // Another client creates the numbered name while these bytes are still streaming.
+      media.seedFile("/up/a (2).txt", "other");
+    }
+    const entry = unwrap(
+      await upload.execute(OWNER_IDENTITY, {
+        dir: p("media:/up"),
+        name: name("a.txt"),
+        data: racing(),
+        conflict: "rename",
+      }),
+    );
+    expect(entry.name).toBe("a (3).txt");
+    expect(await text(media, "media:/up/a (3).txt")).toBe("new");
+    expect(await text(media, "media:/up/a (2).txt")).toBe("other");
+    expect(await names(media)).toEqual(["a (2).txt", "a (3).txt", "a.txt", "dir"]);
+  });
+
+  it("removes stale temporary files of cut-off uploads from the folder, nothing else", async () => {
+    const { media, upload, clock } = setup();
+    const old = clock.now() - STALE_UPLOAD_MS - 1;
+    media
+      .seedFile("/up/.fdash-upload-crashed", "half", old)
+      .seedFile("/up/.fdash-upload-recent", "half")
+      .seedFile("/up/.fdash-upload-a.txt", "mine", old)
+      .seedDir("/up/.fdash-upload-dir");
+    unwrap(
+      await upload.execute(OWNER_IDENTITY, {
+        dir: p("media:/up"),
+        name: name("b.txt"),
+        data: bytes("b"),
+        conflict: "fail",
+      }),
+    );
+    expect(await names(media)).toEqual([
+      ".fdash-upload-a.txt",
+      ".fdash-upload-dir",
+      ".fdash-upload-recent",
+      "a.txt",
+      "b.txt",
+      "dir",
+    ]);
   });
 });

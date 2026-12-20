@@ -8,6 +8,7 @@ import {
   JobCoordinator,
   type JobRepository,
   type Logger,
+  Maintenance,
   type PlanStore,
   type RootRegistry,
   RootResolver,
@@ -23,6 +24,10 @@ interface CoreLimits {
   readonly fastLaneSlots: number;
   readonly maxWriteFileBytes: number;
   readonly maxUploadBytes: number;
+  /** Finished jobs are pruned this long after they finished (`jobs.retentionDays`). */
+  readonly jobRetentionMs: number;
+  /** Drafts are pruned this long after they were created (`jobs.draftExpiryHours`). */
+  readonly draftExpiryMs: number;
 }
 
 /**
@@ -54,6 +59,8 @@ export interface Core {
   readonly useCases: UseCases;
   /** Started by the composition root after wiring (recovery of interrupted jobs, brief 7.4). */
   readonly coordinator: JobCoordinator;
+  /** Plan sweep and job pruning; the composition root runs it at startup and periodically. */
+  readonly maintenance: Maintenance;
 }
 
 /**
@@ -62,7 +69,7 @@ export interface Core {
  * `core.coordinator.start()`.
  */
 export function createCore(deps: CoreDependencies): Core {
-  const { maxWriteFileBytes, maxUploadBytes, ...jobLimits } = deps.limits;
+  const { maxWriteFileBytes, maxUploadBytes, jobRetentionMs, draftExpiryMs, ...jobLimits } = deps.limits;
   const coordinator = new JobCoordinator({
     jobs: deps.jobs,
     pool: deps.pool,
@@ -75,6 +82,14 @@ export function createCore(deps: CoreDependencies): Core {
     identity: deps.identity,
     logger: deps.logger,
     coordinator,
+    maintenance: new Maintenance({
+      plans: deps.plans,
+      jobs: deps.jobs,
+      clock: deps.clock,
+      logger: deps.logger,
+      jobRetentionMs,
+      draftExpiryMs,
+    }),
     useCases: createUseCases({
       roots: deps.roots,
       resolver: new RootResolver({

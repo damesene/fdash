@@ -2,6 +2,8 @@ import {
   type DomainError,
   domainError,
   err,
+  isTerminal,
+  JOB_STATUSES,
   type Job,
   type JobId,
   type JobStatus,
@@ -12,8 +14,12 @@ import {
 import type { AccessAction } from "../ports/access-policy.ts";
 import type { JobDeps, JobView } from "./job-deps.ts";
 
-/** At most this many jobs per list (newest first); older finished jobs are pruned by retention. */
-const JOB_LIST_LIMIT = 500;
+/**
+ * At most this many finished jobs per list (newest first); older ones are pruned by retention.
+ * Unfinished jobs (queued, active, interrupted, drafts) are always listed, so an old interrupted
+ * job can still be resumed or removed.
+ */
+const FINISHED_LIST_LIMIT = 500;
 
 /**
  * A job of the user with the access policy's consent; someone else's job looks missing. The view
@@ -53,14 +59,24 @@ export class ListJobs {
     identity: UserIdentity,
     statuses?: readonly JobStatus[],
   ): Promise<Result<readonly JobView[], DomainError>> {
-    const listed = await this.#deps.jobs.list({
-      owner: { id: identity.id },
-      limit: JOB_LIST_LIMIT,
-      ...(statuses === undefined ? {} : { statuses }),
+    const wanted = statuses ?? JOB_STATUSES;
+    const owner = { id: identity.id };
+    const unfinished = await this.#deps.jobs.list({
+      owner,
+      statuses: wanted.filter((status) => !isTerminal(status)),
     });
-    if (!listed.ok) return listed;
+    if (!unfinished.ok) return unfinished;
+    const finished = await this.#deps.jobs.list({
+      owner,
+      statuses: wanted.filter(isTerminal),
+      limit: FINISHED_LIST_LIMIT,
+    });
+    if (!finished.ok) return finished;
+    const listed = [...unfinished.value, ...finished.value].sort(
+      (a, b) => b.createdAt - a.createdAt || (a.id < b.id ? 1 : -1),
+    );
     const visible: JobView[] = [];
-    for (const job of listed.value) {
+    for (const job of listed) {
       const allowed = await this.#deps.access.check(identity, "read", {
         kind: "job",
         jobId: job.id,

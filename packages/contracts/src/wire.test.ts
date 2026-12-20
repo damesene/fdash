@@ -143,6 +143,12 @@ describe("WebSocket messages", () => {
     expect(WsClientMessageSchema.safeParse({ type: "subscribeAll" }).success).toBe(false);
   });
 
+  it("reads a job.removed event with the removed job's id", () => {
+    const removed = { seq: 4, type: "job.removed", version: 1, payload: { id: "job-1" } };
+    expect(readWsServerFrame(removed)).toEqual({ kind: "event", seq: 4, message: removed });
+    expect(readWsServerFrame({ ...removed, payload: {} })).toEqual({ kind: "invalid" });
+  });
+
   it("wraps every server event in the envelope { seq, type, version, payload }", () => {
     const message = { seq: 7, type: "job.updated", version: 1, payload: { job } };
     expect(WsServerMessageSchema.parse(message)).toEqual(message);

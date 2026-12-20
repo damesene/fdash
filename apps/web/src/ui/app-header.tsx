@@ -6,8 +6,11 @@ export interface AppHeaderProps {
   readonly connected: boolean;
   readonly canUpload: boolean;
   readonly onUpload: () => void;
+  /** Jobs queued, running or waiting for an answer. */
   readonly activeJobs: number;
   readonly jobsOpen: boolean;
+  /** Id of the jobs drawer (`aria-controls`). */
+  readonly jobsDrawerId: string;
   readonly onToggleJobs: () => void;
   readonly settingsDisabled: boolean;
   readonly onSettings: () => void;
@@ -26,7 +29,12 @@ export function AppHeader(props: AppHeaderProps) {
       <button type="button" disabled={!props.canUpload} onClick={props.onUpload}>
         {t("app.upload")}
       </button>
-      <button type="button" aria-expanded={props.jobsOpen} onClick={props.onToggleJobs}>
+      <button
+        type="button"
+        aria-expanded={props.jobsOpen}
+        aria-controls={props.jobsDrawerId}
+        onClick={props.onToggleJobs}
+      >
         {props.activeJobs > 0 ? t("app.jobsActive", { count: props.activeJobs }) : t("app.jobs")}
       </button>
       <button type="button" disabled={props.settingsDisabled} onClick={props.onSettings}>

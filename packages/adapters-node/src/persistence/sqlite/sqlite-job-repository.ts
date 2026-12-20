@@ -74,6 +74,13 @@ interface JobRow {
 
 const FINISHED: readonly JobStatus[] = ["succeeded", "failed", "cancelled"];
 
+interface UnreadableColumns {
+  readonly plan?: string | null;
+  readonly draft?: string | null;
+  readonly task?: string | null;
+  readonly derivedReason?: string;
+}
+
 /**
  * Jobs, their steps and logs in SQLite (brief 10.3). JSON columns are versioned formats
  * (ADR-0018): a job whose plan, draft or task cannot be decoded is still listed, marked
@@ -87,8 +94,19 @@ export class SqliteJobRepository implements JobRepository {
     migrate(db);
   }
 
+  /**
+   * Inserts or replaces the job. A job read with an unreadable plan, draft or task column (C-10)
+   * has no value for it: the stored text is kept instead of being overwritten with NULL, and the
+   * `notResumable` reason derived from it is not stored, so a later build that can read the
+   * column can still resume the job.
+   */
   async save(job: Job): Promise<Result<void, DomainError>> {
     return this.#run(() => {
+      const kept = job.notResumable === undefined ? undefined : this.#unreadableColumns(job.id);
+      const notResumable =
+        job.notResumable === undefined || job.notResumable.reason === kept?.derivedReason
+          ? null
+          : job.notResumable.reason;
       this.#db.connection
         .prepare(
           `INSERT INTO jobs (id, kind, status, owner_id, label, plan_json, draft_json, task_json,
@@ -109,9 +127,11 @@ export class SqliteJobRepository implements JobRepository {
           job.status,
           job.ownerId,
           job.label,
-          job.plan === undefined ? null : encodeColumn(PLAN_FORMAT, planToStored(job.plan)),
-          job.draft === undefined ? null : encodeColumn(DRAFT_FORMAT, draftToStored(job.draft)),
-          job.task === undefined ? null : encodeColumn(TASK_FORMAT, taskToStored(job.task)),
+          job.plan === undefined ? (kept?.plan ?? null) : encodeColumn(PLAN_FORMAT, planToStored(job.plan)),
+          job.draft === undefined
+            ? (kept?.draft ?? null)
+            : encodeColumn(DRAFT_FORMAT, draftToStored(job.draft)),
+          job.task === undefined ? (kept?.task ?? null) : encodeColumn(TASK_FORMAT, taskToStored(job.task)),
           encodeColumn(PROGRESS_FORMAT, progressToStored(job.progress)),
           job.error === undefined ? null : encodeColumn(ERROR_FORMAT, errorToStored(job.error)),
           job.result === undefined ? null : encodeColumn(RESULT_FORMAT, resultToStored(job.result)),
@@ -120,9 +140,29 @@ export class SqliteJobRepository implements JobRepository {
           job.startedAt ?? null,
           job.finishedAt ?? null,
           STEP_REF_FORMAT,
-          job.notResumable?.reason ?? null,
+          notResumable,
         );
     });
+  }
+
+  /**
+   * The stored text of the job's columns that cannot be decoded, and the `notResumable` reason
+   * derived from the row (absent when the row stores an explicit reason).
+   */
+  #unreadableColumns(id: JobId): UnreadableColumns | undefined {
+    const row = this.#db.connection.prepare("SELECT * FROM jobs WHERE id = ?").get(id) as unknown as
+      | JobRow
+      | undefined;
+    if (row === undefined) return undefined;
+    const decoded = decodeRow(row);
+    return {
+      ...(decoded.unreadable.plan ? { plan: row.plan_json } : {}),
+      ...(decoded.unreadable.draft ? { draft: row.draft_json } : {}),
+      ...(decoded.unreadable.task ? { task: row.task_json } : {}),
+      ...(row.not_resumable === null && decoded.derivedReason !== undefined
+        ? { derivedReason: decoded.derivedReason }
+        : {}),
+    };
   }
 
   async get(id: JobId): Promise<Result<Job, DomainError>> {
@@ -274,23 +314,41 @@ export class SqliteJobRepository implements JobRepository {
 }
 
 function jobFromRow(row: JobRow): Job {
+  return decodeRow(row).job;
+}
+
+/**
+ * Decodes a row. `unreadable` names the plan, draft and task columns that hold text this build
+ * cannot read; `derivedReason` explains them (and a different step ref format) for `notResumable`.
+ */
+function decodeRow(row: JobRow): {
+  readonly job: Job;
+  readonly unreadable: { readonly plan: boolean; readonly draft: boolean; readonly task: boolean };
+  readonly derivedReason: string | undefined;
+} {
   const problems: string[] = [];
-  const decodeOptional = <T>(text: string | null, decode: (text: string) => Result<T, string>) => {
+  const unreadable = { plan: false, draft: false, task: false };
+  const decodeOptional = <T>(
+    column: keyof typeof unreadable,
+    text: string | null,
+    decode: (text: string) => Result<T, string>,
+  ) => {
     if (text === null) return undefined;
     const decoded = decode(text);
     if (decoded.ok) return decoded.value;
     problems.push(decoded.error);
+    unreadable[column] = true;
     return undefined;
   };
-  const plan = decodeOptional(row.plan_json, (text) => {
+  const plan = decodeOptional("plan", row.plan_json, (text) => {
     const stored = decodeColumn(PLAN_FORMAT, text);
     return stored.ok ? planFromStored(stored.value) : stored;
   });
-  const draft = decodeOptional(row.draft_json, (text) => {
+  const draft = decodeOptional("draft", row.draft_json, (text) => {
     const stored = decodeColumn(DRAFT_FORMAT, text);
     return stored.ok ? draftFromStored(stored.value) : stored;
   });
-  const task = decodeOptional(row.task_json, (text) => {
+  const task = decodeOptional("task", row.task_json, (text) => {
     const stored = decodeColumn(TASK_FORMAT, text);
     return stored.ok ? ok(taskFromStored(stored.value)) : stored;
   });
@@ -318,8 +376,9 @@ function jobFromRow(row: JobRow): Job {
       `its steps were recorded in format ${row.step_ref_format}, this build reads ${STEP_REF_FORMAT}`,
     );
   }
-  const reason = row.not_resumable ?? (problems.length === 0 ? undefined : problems.join("; "));
-  return {
+  const derivedReason = problems.length === 0 ? undefined : problems.join("; ");
+  const reason = row.not_resumable ?? derivedReason;
+  const job: Job = {
     id: row.id as JobId,
     kind: row.kind as JobKind,
     status: row.status as JobStatus,
@@ -337,6 +396,7 @@ function jobFromRow(row: JobRow): Job {
     ...(row.finished_at === null ? {} : { finishedAt: row.finished_at }),
     ...(reason === undefined ? {} : { notResumable: { reason } }),
   };
+  return { job, unreadable, derivedReason };
 }
 
 function stepFromRow(row: Record<string, unknown>): JobStep {

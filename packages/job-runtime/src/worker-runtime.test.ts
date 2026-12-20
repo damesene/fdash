@@ -117,10 +117,21 @@ describe("WorkerRuntime", () => {
 
   it("exits with the protocol error code on an invalid message", async () => {
     const { channel, exits, settle } = setup();
-    await channel.deliver({ type: "start", protocolVersion: 999 });
+    await channel.deliver({ type: "start", protocolVersion: WORKER_PROTOCOL_VERSION });
     expect(exits).toEqual([WORKER_EXIT_CODES.protocolError]);
     await settle();
     expect(channel.sent.at(-1)).toMatchObject({ type: "log", level: "error" });
+  });
+
+  it("fails a job from a supervisor of another protocol version as incompatible", async () => {
+    const { channel, exits } = setup();
+    await channel.deliver({ ...startPlan([]), protocolVersion: WORKER_PROTOCOL_VERSION + 1 });
+    expect(exits).toEqual([WORKER_EXIT_CODES.protocolError]);
+    expect(channel.sent.at(-1)).toMatchObject({
+      type: "result",
+      status: "failed",
+      error: { code: "UNSUPPORTED", details: { reason: "incompatibleWorkerProtocol" } },
+    });
   });
 
   it("runs a plan: progress, the step started with its partial file, steps, result, timers stopped", async () => {
@@ -183,6 +194,54 @@ describe("WorkerRuntime", () => {
       result: { itemsSkipped: 1 },
       error: { code: "NOT_FOUND" },
     });
+  });
+
+  it("asks for further pages of completed steps and runs only after the last one", async () => {
+    const { channel, media } = setup();
+    const plan = startPlan([
+      copy("media:/a.txt", "media:/out/a.txt"),
+      copy("media:/b.txt", "media:/out/b.txt"),
+    ]);
+    await channel.deliver({
+      ...plan,
+      job: { ...plan.job, completedSteps: ["0:"], moreCompletedSteps: true },
+    });
+    expect(channel.sent.map((message) => message.type)).toEqual(["ready", "nextCompletedSteps"]);
+    await channel.deliver({ type: "completedSteps", refs: ["1:"], more: false });
+    expect(channel.sent.at(-1)).toEqual({ type: "result", status: "succeeded" });
+    expect(channel.sent.some((message) => message.type === "stepStarted")).toBe(false);
+    expect(unwrap(await media.list(p("media:/out"))).entries).toEqual([]);
+  });
+
+  it("removes partial files of interrupted jobs in a cleanup job", async () => {
+    const { channel, media, exits } = setup();
+    media.seedFile("/out/.fdash-partial-old-3", "half").seedFile("/out/.fdash-partial-other-3", "keep");
+    const plan = startPlan([]);
+    await channel.deliver({
+      ...plan,
+      job: {
+        kind: "cleanup",
+        id: "cleanup-1",
+        attempt: 1,
+        roots: plan.job.roots,
+        jobs: [{ jobId: "old", places: [{ dir: toPathDto(p("media:/out")), deep: false }] }],
+      },
+    });
+    expect(channel.sent.at(-2)).toMatchObject({
+      type: "log",
+      fields: { interruptedJobId: "old", removed: 1 },
+    });
+    expect(channel.sent.at(-1)).toEqual({ type: "result", status: "succeeded" });
+    expect(unwrap(await media.list(p("media:/out"))).entries.map((entry) => entry.name)).toEqual([
+      ".fdash-partial-other-3",
+    ]);
+    expect(exits).toEqual([WORKER_EXIT_CODES.completed]);
+  });
+
+  it("refuses completed steps it did not ask for", async () => {
+    const { channel, exits } = setup();
+    await channel.deliver({ type: "completedSteps", refs: [], more: false });
+    expect(exits).toEqual([WORKER_EXIT_CODES.protocolError]);
   });
 
   it("confirms a cancel that arrives before the job starts", async () => {

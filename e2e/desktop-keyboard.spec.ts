@@ -187,32 +187,6 @@ test("works with the mouse too: click, Ctrl+click, Shift+click, double-click, so
   await expect.poll(async () => (await app.left.rowNames())[0]).toBe("Alien (1979).mkv");
 });
 
-test("saves settings on top of a change made elsewhere meanwhile, learned live or from a conflict", async ({
-  page,
-  request,
-}) => {
-  const app = new FdashApp(page);
-  await openMedia(app);
-  await app.openSettings();
-  await app.settings.chooseTheme("Dark");
-  // Another device changes the settings while the dialog is open.
-  const before = await request.get("/api/v1/me/settings");
-  const other = await request.patch("/api/v1/me/settings", {
-    headers: { "x-fdash": "1", "if-match": before.headers().etag ?? "" },
-    data: { dateFormat: "iso" },
-  });
-  expect(other.status()).toBe(200);
-  await app.settings.save();
-  // The other change usually arrives live (settings.changed) before saving; if not, the save meets a
-  // conflict and is applied on top (unit-tested in use-settings.test.ts). Both keep both changes.
-  await expect(app.notice).toHaveText(
-    /^(Settings saved\.|The settings were changed elsewhere; your change was applied on top\.)$/,
-  );
-  await app.expectTheme("dark");
-  const stored: unknown = await (await request.get("/api/v1/me/settings")).json();
-  expect(stored).toMatchObject({ settings: { theme: "dark", dateFormat: "iso" } });
-});
-
 test("sorts and types a path with the keyboard only", async ({ page }) => {
   const app = new FdashApp(page);
   await openMedia(app);

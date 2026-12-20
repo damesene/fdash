@@ -58,33 +58,65 @@ export async function validateWithRoots(
   return validatePlan(plan, { roots, maxWriteFileBytes: deps.limits.maxWriteFileBytes });
 }
 
+/** Stats run at once while checking a plan's paths (a large selection names thousands). */
+const PATH_CHECK_CONCURRENCY = 16;
+
 /**
  * Checks that need I/O, done once here and again by the worker before every step: sources exist and
  * the folders receiving new items exist and are folders. An existing target is not an error: the
- * plan's conflict policy decides about it while the job runs.
+ * plan's conflict policy decides about it while the job runs. Each path is looked at once (a copy
+ * of many files into one folder stats that folder once), several at a time; the first problem in
+ * plan order is reported.
  */
 export async function checkPlanPaths(
   deps: Pick<JobDeps, "resolver">,
   plan: Plan,
 ): Promise<Result<void, DomainError>> {
+  const checks = new Map<string, { readonly path: VfsPath; readonly folder: boolean }>();
   for (const operation of plan.operations) {
     for (const source of operationSources(operation)) {
-      const exists = await stat(deps, source);
-      if (!exists.ok) return exists;
+      const key = `source ${source.toString()}`;
+      if (!checks.has(key)) checks.set(key, { path: source, folder: false });
     }
     for (const target of operationTargets(operation)) {
       const parent = target.parent();
       if (parent === undefined) continue;
-      const folder = await stat(deps, parent);
-      if (!folder.ok) return folder;
-      if (folder.value !== "directory") {
-        return err(
-          domainError("NOT_A_DIRECTORY", "The target folder is not a folder", { path: parent.toString() }),
-        );
-      }
+      const key = `folder ${parent.toString()}`;
+      if (!checks.has(key)) checks.set(key, { path: parent, folder: true });
+    }
+  }
+  const ordered = [...checks.values()];
+  const kinds = await mapConcurrently(ordered, PATH_CHECK_CONCURRENCY, (check) => stat(deps, check.path));
+  for (const [index, check] of ordered.entries()) {
+    const kind = kinds[index];
+    if (kind === undefined) continue;
+    if (!kind.ok) return kind;
+    if (check.folder && kind.value !== "directory") {
+      return err(
+        domainError("NOT_A_DIRECTORY", "The target folder is not a folder", { path: check.path.toString() }),
+      );
     }
   }
   return ok();
+}
+
+/** `work` on every item, at most `limit` at a time; results in the order of `items`. */
+async function mapConcurrently<T, R>(
+  items: readonly T[],
+  limit: number,
+  work: (item: T) => Promise<R>,
+): Promise<R[]> {
+  const results: R[] = [];
+  let next = 0;
+  const lane = async () => {
+    while (next < items.length) {
+      const index = next;
+      next += 1;
+      results[index] = await work(items[index] as T);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, lane));
+  return results;
 }
 
 async function stat(deps: Pick<JobDeps, "resolver">, path: VfsPath): Promise<Result<string, DomainError>> {

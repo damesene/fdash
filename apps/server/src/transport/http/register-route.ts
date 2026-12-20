@@ -61,6 +61,7 @@ export function registerRoute<C extends RouteContract>(
   app.route({
     method: contract.method,
     url: `${API_PREFIX}${contract.path}`,
+    ...(contract.bodyLimitBytes === undefined ? {} : { bodyLimit: contract.bodyLimitBytes }),
     handler: async (request, reply) => {
       const prepared = await prepareRequest(request, context, contract);
       if (!prepared.ok) {

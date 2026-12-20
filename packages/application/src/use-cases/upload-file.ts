@@ -4,11 +4,13 @@ import {
   type Entry,
   type EntryName,
   err,
+  isUploadTempFileName,
   numberedName,
   ok,
   parseEntryName,
   type Result,
   type UserIdentity,
+  uploadTempFileName,
   type VfsPath,
 } from "@fdash/domain";
 import type { CancellationSignal } from "../ports/cancellation-signal.ts";
@@ -24,19 +26,37 @@ export interface UploadRequest {
   readonly signal?: CancellationSignal;
 }
 
-type UploadDeps = Pick<JobDeps, "resolver" | "access" | "ids" | "limits">;
+type UploadDeps = Pick<JobDeps, "resolver" | "access" | "ids" | "limits" | "clock">;
 
 /** Numbered names tried for `rename` before giving up. */
 const MAX_NUMBERED_NAMES = 10_000;
+
+/** Times the final rename is tried again with the next free number when another file took the name. */
+const MAX_RENAME_RETRIES = 20;
+
+/** A leftover temporary upload file this old (by mtime) is removed (C-7). */
+export const STALE_UPLOAD_MS = 60 * 60 * 1000;
+
+/** Folders checked for leftover temporary files are remembered up to this many, then forgotten. */
+const MAX_SWEPT_FOLDERS = 10_000;
 
 /**
  * Writes an uploaded file (brief 7.1: uploads are streamed by the server, not a job). The bytes go
  * to a temporary `.fdash-upload-<id>` file in the folder, renamed to the final name only when
  * complete, so a broken upload never leaves a half file under the real name. Larger than the
  * configured limit is `VALIDATION_ERROR` with reason `tooLarge`.
+ *
+ * With `rename`, a name taken by another file while the bytes were streamed moves the upload to
+ * the next free number instead of losing it. Temporary files left by uploads cut off by a crash are
+ * removed from a folder the first time this process uploads into it, when older than
+ * {@link STALE_UPLOAD_MS} and not in use.
  */
 export class UploadFile {
   readonly #deps: UploadDeps;
+  /** Temporary file names of uploads in progress in this process. */
+  readonly #inFlight = new Set<string>();
+  /** Folders already checked for leftover temporary files since this process started. */
+  readonly #swept = new Set<string>();
 
   constructor(deps: UploadDeps) {
     this.#deps = deps;
@@ -60,25 +80,75 @@ export class UploadFile {
       const renamed = await this.#deps.access.check(identity, "write", { kind: "path", path: target.value });
       if (!renamed.ok) return renamed;
     }
-    const temporary = parseEntryName(`.fdash-upload-${this.#deps.ids.next()}`);
+    const temporary = parseEntryName(uploadTempFileName(this.#deps.ids.next()));
     if (!temporary.ok) return temporary;
     const partial = dir.child(temporary.value);
-    const written = await provider.value.write(
-      partial,
-      limited(request.data, this.#deps.limits.maxUploadBytes),
-      {
-        overwrite: false,
-        ...(request.signal === undefined ? {} : { signal: request.signal }),
-      },
-    );
-    const placed = written.ok
-      ? await provider.value.rename(partial, target.value, { overwrite: request.conflict === "overwrite" })
-      : written;
-    if (!placed.ok) {
-      await provider.value.remove(partial, { recursive: false });
-      return placed;
+    this.#inFlight.add(temporary.value);
+    try {
+      const placed = await this.#writeAndPlace(identity, provider.value, partial, target.value, request);
+      if (!placed.ok) {
+        await provider.value.remove(partial, { recursive: false });
+        return placed;
+      }
+      return await provider.value.stat(placed.value);
+    } finally {
+      this.#inFlight.delete(temporary.value);
+      await this.#sweepLeftovers(provider.value, dir);
     }
-    return provider.value.stat(target.value);
+  }
+
+  /** Streams the bytes to `partial` and renames it into place; answers the final path. */
+  async #writeAndPlace(
+    identity: UserIdentity,
+    provider: VfsProvider,
+    partial: VfsPath,
+    target: VfsPath,
+    request: UploadRequest,
+  ): Promise<Result<VfsPath, DomainError>> {
+    const written = await provider.write(partial, limited(request.data, this.#deps.limits.maxUploadBytes), {
+      overwrite: false,
+      ...(request.signal === undefined ? {} : { signal: request.signal }),
+    });
+    if (!written.ok) return written;
+    let current = target;
+    for (let attempt = 0; ; attempt += 1) {
+      const placed = await provider.rename(partial, current, { overwrite: request.conflict === "overwrite" });
+      if (placed.ok) return ok(current);
+      if (request.conflict !== "rename" || placed.error.code !== "ALREADY_EXISTS") return placed;
+      if (attempt >= MAX_RENAME_RETRIES) return placed;
+      // Another file took the name during the upload: take the next free number.
+      const next = await this.#target(provider, request.dir, request.name, "rename");
+      if (!next.ok) return next;
+      const allowed = await this.#deps.access.check(identity, "write", { kind: "path", path: next.value });
+      if (!allowed.ok) return allowed;
+      current = next.value;
+    }
+  }
+
+  /**
+   * Removes temporary files of uploads that ended without cleaning up (a crash or a kill), once per
+   * folder per process. Only files named exactly `.fdash-upload-<id>`, older than
+   * {@link STALE_UPLOAD_MS} and not written by an upload in progress are removed; failures are
+   * ignored, the upload itself is already done.
+   */
+  async #sweepLeftovers(provider: VfsProvider, dir: VfsPath): Promise<void> {
+    const key = dir.toString();
+    if (this.#swept.has(key)) return;
+    if (this.#swept.size >= MAX_SWEPT_FOLDERS) this.#swept.clear();
+    this.#swept.add(key);
+    const listed = await provider.list(dir);
+    if (!listed.ok) return;
+    const now = this.#deps.clock.now();
+    for (const entry of listed.value.entries) {
+      if (
+        entry.kind === "file" &&
+        isUploadTempFileName(entry.name) &&
+        !this.#inFlight.has(entry.name) &&
+        now - entry.mtimeMs > STALE_UPLOAD_MS
+      ) {
+        await provider.remove(entry.path, { recursive: false });
+      }
+    }
   }
 
   async #target(

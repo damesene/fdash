@@ -118,4 +118,18 @@ describe("file commands", () => {
       { kind: "upload", dir: docs },
     ]);
   });
+
+  it("does not copy or move into the folder the items are in", () => {
+    const same = setup(docs, docs);
+    same.dispatch({ type: "setCursor", name: "a.txt" });
+    expect(same.registry.isEnabled("entry.copy", same.context())).toBe(false);
+    expect(same.registry.isEnabled("entry.move", same.context())).toBe(false);
+    expect(same.registry.isEnabled("entry.rename", same.context())).toBe(true);
+  });
+
+  it("starts no second upload while one runs", () => {
+    const { registry, context } = setup(docs, out);
+    expect(registry.isEnabled("file.upload", { ...context(), uploading: true })).toBe(false);
+    expect(registry.isEnabled("file.upload", { ...context(), uploading: false })).toBe(true);
+  });
 });

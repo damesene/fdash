@@ -24,6 +24,8 @@ export function jobTestDeps(clock: Clock) {
       fastLaneSlots: 2,
       maxWriteFileBytes: 1024 * 1024,
       maxUploadBytes: 1024 * 1024,
+      jobRetentionMs: 30 * 24 * 60 * 60 * 1000,
+      draftExpiryMs: 24 * 60 * 60 * 1000,
     },
   };
 }

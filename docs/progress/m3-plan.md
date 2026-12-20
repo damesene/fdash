@@ -48,6 +48,12 @@ the list.
 | G35, G37, G38      | Items 1 and 3: partial-file cleanup after a crash, `notResumable` on the wire, ADR-0017 |
 | G45                | Item 5: names a target root cannot store                                                |
 
+### Outcome (M3 review, 2026-12-20)
+
+- Fixed: F-10, F-19, F-21 (task in job DTOs, review C-9), G15, G19 (P-4), G18 (P-5, port comments), G23, G24, G30 (C-6), G34, G35 (P-1, P-8), G36, G37, G38, G39 (with C-3).
+- Partly fixed: F-07 (completed steps paged over IPC; repository paging deferred to M6), G45 (`EINVAL` maps to `INVALID_NAME`; scan-phase check and `invalidName` question deferred to M6: they need a probed name-rule capability per root and a dialog).
+- Deferred with reason (decisions log 2026-12-20): G16 and G21 to M5 (plan workers use no binary streams and no plugin outputs in M3); G28 to the multi-user backlog (v1 has only the allow-all policy).
+
 ## Risks
 
 | Risk                                                       | Mitigation                                                                                    |

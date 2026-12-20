@@ -1,0 +1,33 @@
+import type { Logger, ProcessLauncher, RootRegistry } from "@fdash/application";
+import type { WorkerRoot } from "@fdash/contracts";
+
+export interface PoolTimers {
+  setTimeout(callback: () => void, ms: number): unknown;
+  clearTimeout(handle: unknown): void;
+  now(): number;
+}
+
+export interface ForkWorkerPoolOptions {
+  readonly launcher: ProcessLauncher;
+  /** The built worker entry (`apps/worker/dist/main.js`), injected by the composition root. */
+  readonly workerEntry: string;
+  /** Extra runtime flags, for example a resolution condition when running from sources. */
+  readonly runtimeArgs?: readonly string[];
+  /** Environment the worker gets; the server's environment is not inherited. */
+  readonly env?: Readonly<Record<string, string>>;
+  /** How a worker reaches a configured root (OS path and probed capabilities). */
+  readonly describeRoot: (rootId: string) => WorkerRoot | undefined;
+  /** Used to delete announced partial files of killed workers. */
+  readonly roots: RootRegistry;
+  readonly logger: Logger;
+  readonly timers: PoolTimers;
+  readonly heartbeatIntervalMs: number;
+  readonly heartbeatTimeoutMs: number;
+  readonly cancelGraceMs: number;
+  /** After SIGTERM, how long until SIGKILL (brief 7.4: 3 s). */
+  readonly killGraceMs: number;
+  readonly verifyCrossDeviceMoveWithChecksum: boolean;
+  /** Finds leftover workers of a previous server run; empty where the platform cannot tell. */
+  readonly findOrphans?: (jobIds: ReadonlySet<string>) => Promise<readonly number[]>;
+  readonly killPid?: (pid: number) => void;
+}

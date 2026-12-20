@@ -24,7 +24,7 @@ import {
   type RootCapabilities,
   type VfsPath,
 } from "@fdash/domain";
-import { fsError } from "./fs-error.ts";
+import { createError, fsError } from "./fs-error.ts";
 import { joinOs, splitOs } from "./os-path.ts";
 
 /** Where an item lives on disk: its real (resolved, checked) parent directory and its own name. */
@@ -69,7 +69,7 @@ export class LocalMutations {
     try {
       await mkdir(target.value.full);
     } catch (error) {
-      return err(fsError(error, path.toString()));
+      return err(createError(error, path.toString()));
     }
     return this.#unchanged(path, target.value);
   }
@@ -95,7 +95,7 @@ export class LocalMutations {
         await rename(into, full);
       } catch (error) {
         await unlink(into).catch(() => undefined);
-        return err(fsError(error, path.toString()));
+        return err(createError(error, path.toString()));
       }
     }
     return this.#unchanged(path, target.value);
@@ -137,7 +137,7 @@ export class LocalMutations {
     try {
       await symlink(text, located.value.full);
     } catch (error) {
-      return err(fsError(error, path.toString()));
+      return err(createError(error, path.toString()));
     }
     return this.#unchanged(path, located.value);
   }
@@ -261,7 +261,7 @@ export class LocalMutations {
     try {
       handle = await open(into, CREATE_EXCLUSIVE, 0o666);
     } catch (error) {
-      return err(fsError(error, path.toString()));
+      return err(createError(error, path.toString()));
     }
     let failure: DomainError | undefined;
     try {
@@ -306,14 +306,22 @@ export async function renameLocated(
   const sourceStats = await lstatOrUndefined(source.full);
   if (sourceStats === undefined) return err(domainError("NOT_FOUND", "Not found", { path: from.toString() }));
   const existing = await lstatOrUndefined(target.full);
-  const sameItem =
+  const sameFile =
     existing !== undefined && existing.ino === sourceStats.ino && existing.dev === sourceStats.dev;
+  if (sameFile && source.full.equals(target.full)) return ok();
+  // The same file under the target name is either the source's own entry seen through a name that
+  // differs in case (a case-insensitive volume) or a second hard link. Only the target directory's
+  // listing tells them apart: a hard link is an entry of its own with exactly the target's name.
+  const sameItem = sameFile && !(await hasExactEntry(target.dir, target.name));
   if (existing !== undefined && !sameItem && (!overwrite || existing.isDirectory())) {
     return err(domainError("ALREADY_EXISTS", "Already exists", { path: to.toString() }));
   }
-  if (sameItem && source.full.equals(target.full)) return ok();
   try {
-    if (sameItem) {
+    if (sameFile && !sameItem) {
+      // Two hard links of one file: rename(2) would do nothing and keep both names. Replacing the
+      // target with the source leaves the file under the target name only.
+      await unlink(source.full);
+    } else if (sameItem) {
       // A case-only rename on a case-insensitive volume: rename(2) treats both names as one file
       // and does nothing, so the item goes through a temporary name.
       const temporary = joinOs(source.dir, Buffer.from(`.fdash-tmp-${randomBytes(8).toString("hex")}`));
@@ -337,7 +345,7 @@ export async function renameLocated(
         }),
       );
     }
-    return err(fsError(error, to.toString()));
+    return err(createError(error, to.toString()));
   }
   return ok();
 }
@@ -347,6 +355,15 @@ async function writeAll(handle: FileHandle, chunk: Uint8Array): Promise<void> {
   while (offset < chunk.byteLength) {
     const { bytesWritten } = await handle.write(chunk, offset, chunk.byteLength - offset);
     offset += bytesWritten;
+  }
+}
+
+/** True when `dir` lists an entry named exactly `name` (bytes compared, no case folding). */
+async function hasExactEntry(dir: Buffer, name: Buffer): Promise<boolean> {
+  try {
+    return (await readdir(dir, { encoding: "buffer" })).some((entry) => entry.equals(name));
+  } catch {
+    return false;
   }
 }
 

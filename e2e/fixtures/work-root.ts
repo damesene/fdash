@@ -16,6 +16,31 @@ export function resetWorkRoot(): void {
   writeFileSync(join(WORK_ROOT, "dst", "c.txt"), "old C");
 }
 
+/** Creates `src/<name>` whose name is raw bytes (for names that are not valid UTF-8). */
+export function writeRawName(folder: string, name: readonly number[], content: string): void {
+  writeFileSync(Buffer.concat([Buffer.from(`${join(WORK_ROOT, folder)}/`), Buffer.from(name)]), content);
+}
+
+/** The names in a folder of the work root as raw bytes, in hex (`626164ff2e747874`). */
+export function rawNames(folder: string): string[] {
+  return readdirSync(join(WORK_ROOT, folder), { encoding: "buffer" })
+    .map((name) => name.toString("hex"))
+    .sort();
+}
+
+/** Changes the stored settings over the API, as another device would. */
+export async function patchSettings(
+  request: APIRequestContext,
+  patch: Record<string, unknown>,
+): Promise<void> {
+  const current = await request.get("/api/v1/me/settings");
+  const response = await request.patch("/api/v1/me/settings", {
+    headers: { "x-fdash": "1", "if-match": current.headers().etag ?? "" },
+    data: patch,
+  });
+  if (response.status() !== 200) throw new Error(`Settings not changed: ${response.status()}`);
+}
+
 /** Removes every job of earlier tests through the API, cancelling those still running. */
 export async function clearJobs(request: APIRequestContext): Promise<void> {
   const headers = { "x-fdash": "1" };

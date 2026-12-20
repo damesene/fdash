@@ -45,9 +45,13 @@ export function progressFraction(job: JobDto): number | undefined {
 /**
  * Applies a job event to the list; other events leave it unchanged (the same array). A
  * `job.updated` without a question keeps the one already known while the job still waits: the
- * question may arrive first.
+ * question may arrive first. `job.removed` drops the job (removed here or in another browser).
  */
 export function applyJobEvent(jobs: readonly JobDto[], message: WsServerMessage): readonly JobDto[] {
+  if (message.type === "job.removed") {
+    const { id } = message.payload;
+    return jobs.some((job) => job.id === id) ? jobs.filter((job) => job.id !== id) : jobs;
+  }
   if (message.type === "job.updated") {
     const incoming = message.payload.job;
     const known = jobs.find((job) => job.id === incoming.id);

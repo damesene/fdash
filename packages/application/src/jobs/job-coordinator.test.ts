@@ -1,7 +1,9 @@
 import {
   createPlan,
   createPlanJob,
+  type DomainError,
   domainError,
+  err,
   type Job,
   type JobId,
   type Operation,
@@ -9,6 +11,7 @@ import {
   type PlanId,
   parseEntryName,
   parseRootId,
+  type Result,
   stepRef,
   unwrap,
   VfsPath,
@@ -19,7 +22,8 @@ import { FakeWorkerPool } from "../testing/fake-job-control.ts";
 import { InMemoryJobRepository } from "../testing/in-memory-job-repository.ts";
 import { RecordingEventPublisher } from "../testing/recording-event-publisher.ts";
 import { RecordingLogger } from "../testing/recording-logger.ts";
-import { JobCoordinator, laneOf } from "./job-coordinator.ts";
+import { JobCoordinator } from "./job-coordinator.ts";
+import { laneOf } from "./job-rules.ts";
 
 const path = (root: string, ...names: string[]) =>
   VfsPath.fromSegments(
@@ -51,8 +55,20 @@ const copy = (root = "media", target = root): Operation => ({
 });
 const mkdir = (root = "media"): Operation => ({ type: "mkdir", path: path(root, "new") });
 
+/** A repository whose `save` fails while `failSaves` is set (a full disk, a locked database). */
+class FlakyJobRepository extends InMemoryJobRepository {
+  failSaves = false;
+  saves = 0;
+
+  override async save(job: Job): Promise<Result<void, DomainError>> {
+    if (this.failSaves) return err(domainError("IO_ERROR", "Simulated save failure"));
+    this.saves += 1;
+    return super.save(job);
+  }
+}
+
 function setup(limits = { maxConcurrent: 4, maxConcurrentPerRoot: 2, fastLaneSlots: 2 }) {
-  const jobs = new InMemoryJobRepository();
+  const jobs = new FlakyJobRepository();
   const pool = new FakeWorkerPool();
   const events = new RecordingEventPublisher();
   const clock = new FakeClock();
@@ -66,15 +82,18 @@ function setup(limits = { maxConcurrent: 4, maxConcurrentPerRoot: 2, fastLaneSlo
   });
   const status = async (id: JobId) => unwrap(await jobs.get(id)).status;
   const submit = async (...queued: Job[]) => {
-    for (const item of queued) {
-      unwrap(await jobs.save(item));
-      unwrap(await coordinator.submit(item));
-    }
+    for (const item of queued) unwrap(await coordinator.submit(item));
   };
   return { jobs, pool, events, clock, coordinator, status, submit };
 }
 
 const succeed = { type: "result", status: "succeeded" } as const;
+const conflictQuestion = {
+  questionId: "q1",
+  kind: "conflict",
+  source: path("media", "a"),
+  target: path("media", "b"),
+} as const;
 const exit = { type: "exited", reason: "completed", exitCode: 0, signal: null } as const;
 
 describe("JobCoordinator", () => {
@@ -95,7 +114,11 @@ describe("JobCoordinator", () => {
     expect(await status(copying.id)).toBe("succeeded");
     expect(unwrap(await jobs.completedStepRefs(copying.id)).size).toBe(1);
     expect(events.ofType("job.progress")).toHaveLength(1);
-    expect(events.ofType("job.updated").map((event) => event.job.status)).toEqual(["running", "succeeded"]);
+    expect(events.ofType("job.updated").map((event) => event.job.status)).toEqual([
+      "queued",
+      "running",
+      "succeeded",
+    ]);
   });
 
   it("limits normal jobs globally and per root, FIFO, letting a job for a free root pass", async () => {
@@ -272,18 +295,252 @@ describe("JobCoordinator", () => {
   });
 
   it("passes completed steps to a resumed job and discards an interrupted one on cancel", async () => {
-    const { jobs, pool, coordinator, submit, status } = setup();
+    const { jobs, pool, coordinator, status } = setup();
     const interrupted = { ...job([copy()]), status: "interrupted" as const };
     unwrap(await jobs.save(interrupted));
     unwrap(
       await jobs.saveSteps(interrupted.id, [{ ref: "0:a" as never, status: "done", bytes: 1 } as never]),
     );
-    await submit({ ...interrupted, status: "queued", attempt: 2 });
+    const resumed = unwrap(await coordinator.resume(interrupted.id));
+    expect(resumed).toMatchObject({ status: "running", attempt: 2 });
     expect(pool.workerFor(interrupted.id)?.request.completedSteps.size).toBe(1);
+    const again = await coordinator.resume(interrupted.id);
+    expect(!again.ok && again.error.code).toBe("INVALID_TRANSITION");
     const discarded = { ...job([copy()]), status: "interrupted" as const };
     unwrap(await jobs.save(discarded));
     unwrap(await coordinator.cancel(discarded.id));
     expect(await status(discarded.id)).toBe("cancelled");
+  });
+
+  it("refuses to resume a job that is not resumable", async () => {
+    const { jobs, coordinator, pool } = setup();
+    const broken = {
+      ...job([copy()]),
+      status: "interrupted" as const,
+      notResumable: { reason: "stored in an unknown format" },
+    };
+    unwrap(await jobs.save(broken));
+    const refused = await coordinator.resume(broken.id);
+    expect(!refused.ok && refused.error.code).toBe("INVALID_TRANSITION");
+    expect(pool.workers).toHaveLength(0);
+  });
+
+  it("publishes the queued status of a resumed job that waits for a slot", async () => {
+    const { jobs, coordinator, events, status, submit } = setup({
+      maxConcurrent: 1,
+      maxConcurrentPerRoot: 1,
+      fastLaneSlots: 1,
+    });
+    await submit(job([copy()]));
+    const interrupted = { ...job([copy()]), status: "interrupted" as const };
+    unwrap(await jobs.save(interrupted));
+    unwrap(await coordinator.resume(interrupted.id));
+    expect(await status(interrupted.id)).toBe("queued");
+    const published = events.ofType("job.updated").filter((event) => event.job.id === interrupted.id);
+    expect(published.map((event) => [event.job.status, event.job.attempt])).toEqual([["queued", 2]]);
+  });
+
+  it("serialises resume and discard of one interrupted job: never both", async () => {
+    for (const order of ["resumeFirst", "discardFirst"] as const) {
+      const { jobs, coordinator, pool, events } = setup();
+      const interrupted = { ...job([copy()]), status: "interrupted" as const };
+      unwrap(await jobs.save(interrupted));
+      const [resumed, discarded] =
+        order === "resumeFirst"
+          ? await Promise.all([coordinator.resume(interrupted.id), coordinator.discard(interrupted.id)])
+          : await Promise.all([coordinator.discard(interrupted.id), coordinator.resume(interrupted.id)]).then(
+              ([d, r]) => [r, d] as const,
+            );
+      await coordinator.idle();
+      const stored = await jobs.get(interrupted.id);
+      if (order === "resumeFirst") {
+        expect(resumed.ok).toBe(true);
+        expect(!discarded.ok && discarded.error.code).toBe("INVALID_TRANSITION");
+        expect(unwrap(stored).status).toBe("running");
+        expect(pool.workers).toHaveLength(1);
+      } else {
+        expect(discarded.ok).toBe(true);
+        expect(!resumed.ok && resumed.error.code).toBe("NOT_FOUND");
+        expect(stored.ok).toBe(false);
+        expect(pool.workers).toHaveLength(0);
+        expect(events.ofType("job.removed")).toEqual([
+          { type: "job.removed", jobId: interrupted.id, ownerId: OWNER_USER_ID },
+        ]);
+      }
+    }
+  });
+
+  it("removes finished jobs with an event and refuses queued and active ones", async () => {
+    const { pool, coordinator, events, jobs, submit } = setup({
+      maxConcurrent: 1,
+      maxConcurrentPerRoot: 1,
+      fastLaneSlots: 1,
+    });
+    const running = job([copy()]);
+    const queued = job([copy()]);
+    await submit(running, queued);
+    for (const id of [running.id, queued.id]) {
+      const refused = await coordinator.discard(id);
+      expect(!refused.ok && refused.error.code).toBe("INVALID_TRANSITION");
+    }
+    pool.workerFor(running.id)?.emit(succeed);
+    pool.workerFor(running.id)?.emit(exit);
+    await coordinator.idle();
+    unwrap(await coordinator.discard(running.id));
+    expect((await jobs.get(running.id)).ok).toBe(false);
+    expect(events.ofType("job.removed").map((event) => event.jobId)).toEqual([running.id]);
+    const missing = await coordinator.discard(running.id);
+    expect(!missing.ok && missing.error.code).toBe("NOT_FOUND");
+  });
+
+  it("saves a plan's job once when it is submitted twice at the same time", async () => {
+    const { jobs, coordinator, pool, events } = setup();
+    const copying = job([copy()]);
+    const [first, second] = await Promise.all([coordinator.submit(copying), coordinator.submit(copying)]);
+    expect(unwrap(first).status).toBe("running");
+    expect(unwrap(second).status).toBe("running");
+    expect(pool.workers).toHaveLength(1);
+    expect(unwrap(await jobs.get(copying.id)).status).toBe("running");
+    expect(events.ofType("job.updated").map((event) => event.job.status)).toEqual(["queued", "running"]);
+    // After it finished, a late repeat answers the stored job and runs nothing.
+    pool.workerFor(copying.id)?.emit(succeed);
+    pool.workerFor(copying.id)?.emit(exit);
+    await coordinator.idle();
+    expect(unwrap(await coordinator.submit(copying)).status).toBe("succeeded");
+    expect(pool.workers).toHaveLength(1);
+  });
+
+  it("runs small plans in the normal lane when the fast lane has no slots", async () => {
+    const { submit, status, pool, coordinator } = setup({
+      maxConcurrent: 1,
+      maxConcurrentPerRoot: 1,
+      fastLaneSlots: 0,
+    });
+    const small = job([mkdir()]);
+    const next = job([mkdir()]);
+    await submit(small, next);
+    expect(await status(small.id)).toBe("running");
+    expect(await status(next.id)).toBe("queued");
+    pool.workerFor(small.id)?.emit(succeed);
+    pool.workerFor(small.id)?.emit(exit);
+    await coordinator.idle();
+    expect(await status(next.id)).toBe("running");
+  });
+
+  it("fails queued jobs that cannot run after a restart instead of starting them", async () => {
+    const { jobs, pool, coordinator, status } = setup();
+    const unreadable = {
+      ...job([copy("a")], 1),
+      attempt: 2,
+      notResumable: { reason: "its steps were recorded in format 0, this build reads 1" },
+    };
+    const { plan: _plan, ...withoutPlan } = job([copy("b")], 2);
+    const fine = job([copy("c")], 3);
+    for (const item of [unreadable, withoutPlan, fine]) unwrap(await jobs.save(item));
+    unwrap(await coordinator.start());
+    expect(unwrap(await jobs.get(unreadable.id))).toMatchObject({
+      status: "failed",
+      error: { code: "UNSUPPORTED", details: { reason: "notResumable" } },
+    });
+    expect(unwrap(await jobs.get(unreadable.id)).error?.message).toContain("format 0");
+    expect(await status(withoutPlan.id)).toBe("failed");
+    expect(await status(fine.id)).toBe("running");
+    expect(pool.workers.map((worker) => worker.request.job.id)).toEqual([fine.id]);
+  });
+
+  it("keeps a job queued when its running status cannot be saved, and starts it later", async () => {
+    const { jobs, pool, coordinator, status, submit } = setup();
+    jobs.failSaves = true;
+    const refused = await coordinator.submit(job([copy("a")]));
+    expect(!refused.ok && refused.error.code).toBe("IO_ERROR");
+    jobs.failSaves = false;
+    const later = job([copy("b")]);
+    const save = jobs.save.bind(jobs);
+    let failRunning = true;
+    jobs.save = async (item: Job) =>
+      failRunning && item.status === "running" ? err(domainError("IO_ERROR", "Simulated")) : save(item);
+    unwrap(await coordinator.submit(later));
+    expect(await status(later.id)).toBe("queued");
+    expect(pool.workers).toHaveLength(0);
+    failRunning = false;
+    await submit(job([copy("c")]));
+    expect(await status(later.id)).toBe("running");
+    expect(pool.workerFor(later.id)).toBeDefined();
+  });
+
+  it("keeps an unsaved status in memory, so the job can still be cancelled or resumed", async () => {
+    const { jobs, coordinator, pool, events } = setup();
+    const wasRunning = { ...job([copy()], 1), status: "running" as const, startedAt: 1 };
+    unwrap(await jobs.save(wasRunning));
+    jobs.failSaves = true;
+    unwrap(await coordinator.start());
+    expect(unwrap(await jobs.get(wasRunning.id)).status).toBe("running");
+    expect(coordinator.live(wasRunning.id)?.job.status).toBe("interrupted");
+    expect(events.ofType("job.updated").map((event) => event.job.status)).toEqual(["interrupted"]);
+    expect(pool.orphanCleanups[0]?.map((item) => item.id)).toEqual([wasRunning.id]);
+    jobs.failSaves = false;
+    const resumed = unwrap(await coordinator.resume(wasRunning.id));
+    expect(resumed).toMatchObject({ status: "running", attempt: 2 });
+    expect(coordinator.live(wasRunning.id)?.job.status).toBe("running");
+    expect(unwrap(await jobs.get(wasRunning.id)).status).toBe("running");
+  });
+
+  it("keeps the final status of a job whose save fails when its worker ends", async () => {
+    const { jobs, coordinator, pool, submit } = setup();
+    const copying = job([copy()]);
+    await submit(copying);
+    jobs.failSaves = true;
+    pool.workerFor(copying.id)?.emit(succeed);
+    pool.workerFor(copying.id)?.emit(exit);
+    await coordinator.idle();
+    expect(coordinator.live(copying.id)?.job.status).toBe("succeeded");
+    jobs.failSaves = false;
+    unwrap(await coordinator.discard(copying.id));
+    expect(coordinator.live(copying.id)).toBeUndefined();
+  });
+
+  it("cancels a job waiting for input through its worker", async () => {
+    const { pool, coordinator, status, submit, events } = setup();
+    const copying = job([copy()]);
+    await submit(copying);
+    const worker = pool.workerFor(copying.id);
+    worker?.emit({ type: "question", question: conflictQuestion });
+    await coordinator.idle();
+    unwrap(await coordinator.cancel(copying.id));
+    expect(await status(copying.id)).toBe("cancelling");
+    expect(worker?.cancelReasons).toEqual(["user"]);
+    expect(coordinator.live(copying.id)?.question).toBeUndefined();
+    worker?.emit({ type: "exited", reason: "killedAfterCancel", exitCode: null, signal: "SIGKILL" });
+    await coordinator.idle();
+    expect(await status(copying.id)).toBe("cancelled");
+    expect(events.ofType("job.updated").map((event) => event.job.status)).toEqual([
+      "queued",
+      "running",
+      "waitingInput",
+      "cancelling",
+      "cancelled",
+    ]);
+  });
+
+  it("fails a job whose worker ends while it waits for input, passing through running", async () => {
+    const { pool, coordinator, jobs, submit, events } = setup();
+    const copying = job([copy()]);
+    await submit(copying);
+    const worker = pool.workerFor(copying.id);
+    worker?.emit({ type: "question", question: conflictQuestion });
+    worker?.emit({ type: "exited", reason: "crashed", exitCode: 1, signal: null });
+    await coordinator.idle();
+    expect(unwrap(await jobs.get(copying.id))).toMatchObject({
+      status: "failed",
+      error: { code: "WORKER_CRASHED", details: { exitCode: 1 } },
+    });
+    expect(coordinator.live(copying.id)).toBeUndefined();
+    expect(events.ofType("job.updated").map((event) => event.job.status)).toEqual([
+      "queued",
+      "running",
+      "waitingInput",
+      "failed",
+    ]);
   });
 
   it("refuses to submit a job that is not queued", async () => {

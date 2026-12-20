@@ -1,17 +1,22 @@
 import { readdir, readFile } from "node:fs/promises";
 import type { RootRegistry } from "@fdash/application";
-import { isPartialFileFor, type Job, type VfsPath } from "@fdash/domain";
+import { isPartialFileFor, type Job, type JobId, type VfsPath } from "@fdash/domain";
 
 /** Entries looked at per job while searching for partial files; a bound for huge target trees. */
 const MAX_VISITED = 100_000;
 
+/** A directory to search for partial files: only its own entries, or its whole tree (`deep`). */
+export interface PartialFilePlace {
+  readonly dir: VfsPath;
+  readonly deep: boolean;
+}
+
 /**
- * Removes `.fdash-partial-<jobId>-*` files an interrupted job may have left (brief 7.4): next to
- * each target and anywhere below a copied or moved folder. Only names of this job are removed.
- * Returns how many were removed.
+ * Where an interrupted job may have left `.fdash-partial-<jobId>-*` files (brief 7.4): next to each
+ * target and anywhere below a copied or moved folder. Paths inside mounts are left out.
  */
-export async function removePartialFiles(roots: RootRegistry, job: Job): Promise<number> {
-  const places: { dir: VfsPath; deep: boolean }[] = [];
+export function partialFilePlaces(job: Job): PartialFilePlace[] {
+  const places: PartialFilePlace[] = [];
   for (const operation of job.plan?.operations ?? []) {
     const target =
       operation.type === "copy" || operation.type === "move"
@@ -24,9 +29,23 @@ export async function removePartialFiles(roots: RootRegistry, job: Job): Promise
     if (parent !== undefined) places.push({ dir: parent, deep: false });
     if (operation.type !== "writeFile") places.push({ dir: target, deep: true });
   }
+  return places;
+}
+
+/**
+ * Removes the partial files of job `jobId` found in `places`; only names of this job are removed and
+ * links are never followed. Runs in a cleanup worker, never in the server (P-8). Returns how many
+ * were removed.
+ */
+export async function removePartialFiles(
+  roots: RootRegistry,
+  jobId: JobId,
+  places: readonly PartialFilePlace[],
+): Promise<number> {
   let removed = 0;
   let visited = 0;
   const visit = async (dir: VfsPath, deep: boolean): Promise<void> => {
+    if (dir.mount !== undefined) return;
     const provider = roots.provider(dir.rootId);
     if (!provider.ok) return;
     const listing = await provider.value.list(dir);
@@ -34,7 +53,7 @@ export async function removePartialFiles(roots: RootRegistry, job: Job): Promise
     for (const entry of listing.value.entries) {
       visited += 1;
       if (visited > MAX_VISITED) return;
-      if (entry.kind === "file" && isPartialFileFor(entry.path, job.id)) {
+      if (entry.kind === "file" && isPartialFileFor(entry.path, jobId)) {
         const result = await provider.value.remove(entry.path, { recursive: false });
         if (result.ok) removed += 1;
       } else if (deep && entry.kind === "directory") {

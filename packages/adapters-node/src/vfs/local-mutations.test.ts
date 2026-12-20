@@ -1,5 +1,6 @@
 import {
   existsSync,
+  linkSync,
   lstatSync,
   mkdirSync,
   readdirSync,
@@ -180,6 +181,28 @@ describe("LocalVfsProvider mutations", () => {
       "CYCLE",
     );
     expect(code(await provider.rename(path("missing"), path("x"), { overwrite: false }))).toBe("NOT_FOUND");
+  });
+
+  it("renames onto a hard link of the same file only with overwrite, leaving no temporary name", async () => {
+    linkSync(join(dir, "docs", "a.txt"), join(dir, "docs", "hard.txt"));
+    expect(
+      code(await provider.rename(path("docs", "a.txt"), path("docs", "hard.txt"), { overwrite: false })),
+    ).toBe("ALREADY_EXISTS");
+    expect(readdirSync(join(dir, "docs")).sort()).toEqual(["a.txt", "hard.txt"]);
+    // On a case-sensitive volume, a hard link whose name differs only in case is a second entry,
+    // not a case-only rename (this test directory may live on a case-insensitive volume).
+    const caseSensitive = !existsSync(join(dir, "docs", "A.TXT"));
+    if (caseSensitive) {
+      linkSync(join(dir, "docs", "a.txt"), join(dir, "docs", "A.txt"));
+      expect(
+        code(await provider.rename(path("docs", "a.txt"), path("docs", "A.txt"), { overwrite: false })),
+      ).toBe("ALREADY_EXISTS");
+    }
+    unwrap(await provider.rename(path("docs", "a.txt"), path("docs", "hard.txt"), { overwrite: true }));
+    expect(readdirSync(join(dir, "docs")).sort()).toEqual(
+      caseSensitive ? ["A.txt", "hard.txt"] : ["hard.txt"],
+    );
+    expect(readFileSync(join(dir, "docs", "hard.txt"), "utf8")).toBe("a");
   });
 
   it("removes files, links (not their targets) and trees, and refuses a non-empty folder without recursive", async () => {

@@ -1,4 +1,6 @@
 import { spawn } from "node:child_process";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import type {
   ExitListener,
   IncomingBinaryStream,
@@ -16,22 +18,26 @@ import {
   InMemoryVfs,
   RecordingLogger,
 } from "@fdash/application/testing";
-import { WORKER_PROTOCOL_VERSION } from "@fdash/contracts";
+import { COMPLETED_STEPS_PAGE_SIZE, WORKER_PROTOCOL_VERSION } from "@fdash/contracts";
 import {
   createPlan,
   createPlanJob,
   type JobId,
   type PlanId,
+  type StepRef,
   type UserId,
   unwrap,
   VfsPath,
 } from "@fdash/domain";
 import { afterEach, describe, expect, it } from "vitest";
 import { toPathDto } from "../wire/path-dto.ts";
-import { ForkWorkerPool, type PoolTimers, WORKER_JOB_ARG } from "./fork-worker-pool.ts";
-import { findWorkerOrphans } from "./orphan-cleanup.ts";
+import { ForkProcessLauncher } from "./fork-process-launcher.ts";
+import { ForkWorkerPool, heartbeatIntervalFor, WORKER_JOB_ARG } from "./fork-worker-pool.ts";
+import { findWorkerOrphans, removePartialFiles } from "./orphan-cleanup.ts";
+import type { PoolTimers } from "./worker-pool-options.ts";
 
 const p = (text: string) => unwrap(VfsPath.parseText(text));
+const fixtures = fileURLToPath(new URL("../../test-fixtures/", import.meta.url));
 
 class ManualTimers implements PoolTimers {
   readonly pending = new Map<number, { at: number; callback: () => void }>();
@@ -111,7 +117,7 @@ const settle = async () => {
   for (let index = 0; index < 10; index += 1) await new Promise((resolve) => setTimeout(resolve, 0));
 };
 
-function setup() {
+function setup(overrides: { readonly logger?: RecordingLogger } = {}) {
   const clock = new FakeClock(1);
   const media = new InMemoryVfs({ rootId: "media" as never, clock }).seedFile("/a.txt", "a").seedDir("/out");
   const roots = new InMemoryRootRegistry([media]);
@@ -124,6 +130,7 @@ function setup() {
       specs.push(spec);
       const process = new FakeProcess();
       processes.push(process);
+      spawned.set(spec, process);
       return process;
     },
   };
@@ -144,7 +151,7 @@ function setup() {
           }
         : undefined,
     roots,
-    logger: new RecordingLogger(),
+    logger: overrides.logger ?? new RecordingLogger(),
     timers,
     heartbeatIntervalMs: 2_000,
     heartbeatTimeoutMs: 15_000,
@@ -163,8 +170,8 @@ function setup() {
   });
   const job = createPlanJob({ id: "job-1" as JobId, ownerId: "owner" as UserId, plan, now: 1 });
   const events: WorkerEvent[] = [];
-  const started = () => {
-    const handle = unwrap(pool.start({ job, completedSteps: new Set() }, (event) => events.push(event)));
+  const started = (completedSteps: ReadonlySet<StepRef> = new Set()) => {
+    const handle = unwrap(pool.start({ job, completedSteps }, (event) => events.push(event)));
     const process = processes.at(-1);
     if (process === undefined) throw new Error("no process");
     const received: unknown[] = [];
@@ -175,6 +182,17 @@ function setup() {
 }
 
 const partial = toPathDto(p("media:/out/.fdash-partial-job-1-1"));
+
+/** Fake processes by the spec they were started with. */
+const spawned = new WeakMap<ProcessSpec, FakeProcess>();
+
+/** The fake process of the startup cleanup worker (always the first one started in these tests). */
+function cleanupProcess(specs: readonly ProcessSpec[]): FakeProcess {
+  const spec = specs[0];
+  const process = spec === undefined ? undefined : spawned.get(spec);
+  if (process === undefined) throw new Error("No cleanup worker was started");
+  return process;
+}
 
 describe("ForkWorkerPool", () => {
   it("starts the worker with its job marker and sends the job after ready", async () => {
@@ -193,6 +211,30 @@ describe("ForkWorkerPool", () => {
         completedSteps: [],
       },
     });
+  });
+
+  it("sends completed steps of a resumed job page by page, as the worker asks", async () => {
+    const { started, events } = setup();
+    const refs = Array.from(
+      { length: COMPLETED_STEPS_PAGE_SIZE + 5 },
+      (_, index) => `0:f${index}` as StepRef,
+    );
+    const { process, received } = started(new Set(refs));
+    process.worker.send({ type: "ready", protocolVersion: WORKER_PROTOCOL_VERSION });
+    await settle();
+    const start = received[0] as { job: { completedSteps: string[]; moreCompletedSteps?: boolean } };
+    expect(start.job.completedSteps).toEqual(refs.slice(0, COMPLETED_STEPS_PAGE_SIZE));
+    expect(start.job.moreCompletedSteps).toBe(true);
+    process.worker.send({ type: "nextCompletedSteps" });
+    await settle();
+    expect(received[1]).toEqual({
+      type: "completedSteps",
+      refs: refs.slice(COMPLETED_STEPS_PAGE_SIZE),
+      more: false,
+    });
+    process.worker.send({ type: "nextCompletedSteps" });
+    await settle();
+    expect(events.at(-1)).toMatchObject({ type: "exited", reason: "protocolError" });
   });
 
   it("passes validated events on and ends with exited after the result", async () => {
@@ -253,6 +295,85 @@ describe("ForkWorkerPool", () => {
     expect((await media.stat(p("media:/out/.fdash-partial-job-1-1"))).ok).toBe(false);
   });
 
+  it("keeps a running step's partial file when a batch reports earlier steps, and removes it on kill", async () => {
+    const { started, timers, events, media } = setup();
+    const { process } = started();
+    media.seedFile("/out/.fdash-partial-job-1-2", "half");
+    process.worker.send({ type: "stepStarted", ref: "0:a", partial });
+    process.worker.send({
+      type: "stepStarted",
+      ref: "0:b",
+      partial: toPathDto(p("media:/out/.fdash-partial-job-1-2")),
+    });
+    // The flush timer sends step a's batch while step b still writes.
+    process.worker.send({
+      type: "stepsDone",
+      steps: [{ seq: 1, operationIndex: 0, ref: "0:a", status: "done", bytes: 1 }],
+    });
+    await settle();
+    timers.advance(15_000);
+    await settle();
+    expect(events.at(-1)).toMatchObject({ type: "exited", reason: "unresponsive" });
+    expect((await media.stat(p("media:/out/.fdash-partial-job-1-2"))).ok).toBe(false);
+  });
+
+  it("removes every announced partial file whose step was not reported done", async () => {
+    const { started, events, media } = setup();
+    const { process } = started();
+    media.seedFile("/out/.fdash-partial-job-1-1", "one").seedFile("/out/.fdash-partial-job-1-2", "two");
+    process.worker.send({ type: "stepStarted", ref: "0:a", partial });
+    process.worker.send({
+      type: "stepStarted",
+      ref: "0:b",
+      partial: toPathDto(p("media:/out/.fdash-partial-job-1-2")),
+    });
+    await settle();
+    process.exit(null, "SIGKILL");
+    await settle();
+    expect(events.at(-1)).toMatchObject({ type: "exited", reason: "crashed" });
+    const names = unwrap(await media.list(p("media:/out"))).entries.map((entry) => entry.name);
+    expect(names).toEqual([]);
+  });
+
+  it("fails the job as incompatible when the worker speaks another protocol version", async () => {
+    const { started, events } = setup();
+    const { process, received } = started();
+    process.worker.send({ type: "ready", protocolVersion: WORKER_PROTOCOL_VERSION + 1 });
+    await settle();
+    expect(received).toEqual([]);
+    expect(process.signals).toEqual(["SIGKILL"]);
+    expect(events[0]).toMatchObject({
+      type: "result",
+      status: "failed",
+      error: { code: "UNSUPPORTED", details: { reason: "incompatibleWorkerProtocol" } },
+    });
+    expect(events.at(-1)).toMatchObject({ type: "exited", reason: "protocolError" });
+  });
+
+  it("treats a second ready as a protocol error", async () => {
+    const { started, events } = setup();
+    const { process, received } = started();
+    process.worker.send({ type: "ready", protocolVersion: WORKER_PROTOCOL_VERSION });
+    process.worker.send({ type: "ready", protocolVersion: WORKER_PROTOCOL_VERSION });
+    await settle();
+    expect(received.filter((message) => (message as { type: string }).type === "start")).toHaveLength(1);
+    expect(events.at(-1)).toMatchObject({ type: "exited", reason: "protocolError" });
+  });
+
+  it("never lets a worker's log fields replace the job id", async () => {
+    const logger = new RecordingLogger();
+    const { started } = setup({ logger });
+    const { process } = started();
+    process.worker.send({
+      type: "log",
+      level: "warn",
+      message: "careful",
+      fields: { jobId: "forged", n: 1 },
+    });
+    await settle();
+    expect(logger.records.at(-1)).toMatchObject({ message: "careful", fields: { jobId: "job-1", n: 1 } });
+  });
+
   it("escalates a cancel: message, SIGTERM after the grace period, SIGKILL after another", async () => {
     const { started, timers, events } = setup();
     const { process, handle, received } = started();
@@ -289,18 +410,163 @@ describe("ForkWorkerPool", () => {
     expect(!result.ok && result.error.code).toBe("NOT_FOUND");
   });
 
-  it("kills orphans of interrupted jobs and removes only their partial files", async () => {
-    const { pool, media, job, killed } = setup();
-    media
-      .seedFile("/out/.fdash-partial-job-1-7", "x")
-      .seedFile("/out/.fdash-partial-job-2-7", "other job")
-      .seedFile("/out/keep.txt", "k");
+  it("kills orphans at once and removes partial files in a cleanup worker, not in the server", async () => {
+    const { pool, media, job, killed, specs, events } = setup();
+    media.seedFile("/out/.fdash-partial-job-1-7", "x");
     await pool.cleanupOrphans([job]);
     expect(killed).toEqual([111]);
+    // Nothing was removed by the pool itself: the cleanup worker does it.
+    expect((await media.stat(p("media:/out/.fdash-partial-job-1-7"))).ok).toBe(true);
+    expect(specs).toHaveLength(1);
+    expect(specs[0]?.args?.[0]).toMatch(/^--fdash-job=cleanup-/);
+    // A resumed job waits for the cleanup worker before its own worker starts.
+    const handle = unwrap(pool.start({ job, completedSteps: new Set() }, (event) => events.push(event)));
+    expect(specs).toHaveLength(1);
+    const cleaner = cleanupProcess(specs);
+    const received: unknown[] = [];
+    cleaner.worker.onMessage((message) => received.push(message));
+    cleaner.worker.send({ type: "ready", protocolVersion: WORKER_PROTOCOL_VERSION });
+    await settle();
+    expect(received[0]).toMatchObject({
+      type: "start",
+      job: {
+        kind: "cleanup",
+        roots: [{ id: "media" }],
+        jobs: [
+          {
+            jobId: "job-1",
+            places: [
+              { dir: toPathDto(p("media:/out")), deep: false },
+              { dir: toPathDto(p("media:/out/a.txt")), deep: true },
+            ],
+          },
+        ],
+      },
+    });
+    cleaner.worker.send({ type: "result", status: "succeeded" });
+    cleaner.exit(0);
+    await settle();
+    expect(specs).toHaveLength(2);
+    expect(specs[1]?.args).toEqual([`${WORKER_JOB_ARG}job-1`]);
+    await handle.kill();
+    await pool.cleanupDone();
+  });
+
+  it("ends a job cancelled while it waits for the cleanup worker without starting it", async () => {
+    const { pool, job, specs, events } = setup();
+    await pool.cleanupOrphans([job]);
+    const handle = unwrap(pool.start({ job, completedSteps: new Set() }, (event) => events.push(event)));
+    handle.cancel("user");
+    await settle();
+    expect(events).toEqual([
+      { type: "result", status: "cancelled" },
+      { type: "exited", reason: "completed", exitCode: null, signal: null },
+    ]);
+    cleanupProcess(specs).exit(0);
+    await settle();
+    expect(specs).toHaveLength(1);
+  });
+
+  it("ends a job killed while it waits for the cleanup worker, once and without starting it", async () => {
+    const { pool, job, specs, events } = setup();
+    await pool.cleanupOrphans([job]);
+    const handle = unwrap(pool.start({ job, completedSteps: new Set() }, (event) => events.push(event)));
+    await handle.kill();
+    handle.cancel("user");
+    cleanupProcess(specs).exit(0);
+    await settle();
+    expect(events).toEqual([{ type: "exited", reason: "crashed", exitCode: null, signal: null }]);
+    expect(specs).toHaveLength(1);
+  });
+
+  it("kills a cleanup worker that stops responding", async () => {
+    const { pool, job, specs, timers } = setup();
+    await pool.cleanupOrphans([job]);
+    timers.advance(15_000);
+    await settle();
+    expect(cleanupProcess(specs).signals).toEqual(["SIGKILL"]);
+    await pool.cleanupDone();
+  });
+});
+
+describe("ForkWorkerPool with a real process", () => {
+  it("reports a worker that runs out of memory as crashed, without harm to the server process", async () => {
+    const { job } = setup();
+    const media = new InMemoryVfs({ rootId: "media" as never, clock: new FakeClock(1) }).seedDir("/out");
+    const pool = new ForkWorkerPool({
+      launcher: new ForkProcessLauncher(),
+      workerEntry: join(fixtures, "oom-worker.mjs"),
+      // A small heap: the blow-up ends in V8's out-of-memory abort within a second.
+      runtimeArgs: ["--max-old-space-size=48"],
+      env: { FDASH_PROTOCOL_VERSION: String(WORKER_PROTOCOL_VERSION) },
+      describeRoot: (rootId) => ({
+        id: rootId,
+        capabilities: {
+          writable: true,
+          caseSensitive: true,
+          supportsSymlinks: true,
+          supportsPosixPermissions: true,
+        },
+        provider: { type: "local", osPath: "/unused" },
+      }),
+      roots: new InMemoryRootRegistry([media]),
+      logger: new RecordingLogger(),
+      timers: {
+        setTimeout: (callback, ms) => setTimeout(callback, ms),
+        clearTimeout: (handle) => clearTimeout(handle as NodeJS.Timeout),
+        now: () => Date.now(),
+      },
+      heartbeatIntervalMs: 2_000,
+      heartbeatTimeoutMs: 20_000,
+      cancelGraceMs: 5_000,
+      killGraceMs: 3_000,
+      verifyCrossDeviceMoveWithChecksum: false,
+    });
+    const before = process.memoryUsage().rss;
+    const exited = await new Promise<WorkerEvent>((resolve) => {
+      unwrap(
+        pool.start({ job, completedSteps: new Set() }, (event) => {
+          if (event.type === "exited") resolve(event);
+        }),
+      );
+    });
+    expect(exited).toMatchObject({ type: "exited", reason: "crashed" });
+    // The worker's memory was its own: this process did not grow with it.
+    expect(process.memoryUsage().rss - before).toBeLessThan(32 * 1024 * 1024);
+  }, 25_000);
+});
+
+describe("heartbeatIntervalFor", () => {
+  it("fits at least three heartbeats into the timeout and sends one at least every 2 s", () => {
+    expect(heartbeatIntervalFor(1_000)).toBe(333);
+    expect(heartbeatIntervalFor(3_000)).toBe(1_000);
+    expect(heartbeatIntervalFor(15_000)).toBe(2_000);
+    for (const seconds of [1, 2, 5, 60]) {
+      expect(heartbeatIntervalFor(seconds * 1000) * 3).toBeLessThanOrEqual(seconds * 1000);
+    }
+  });
+});
+
+describe("removePartialFiles", () => {
+  it("removes only partial files of the job, next to targets and below copied folders", async () => {
+    const clock = new FakeClock(1);
+    const media = new InMemoryVfs({ rootId: "media" as never, clock })
+      .seedFile("/out/.fdash-partial-job-1-7", "x")
+      .seedFile("/out/.fdash-partial-job-2-7", "other job")
+      .seedFile("/out/keep.txt", "k")
+      .seedFile("/out/tree/deep/.fdash-partial-job-1-9", "y")
+      .seedFile("/elsewhere/.fdash-partial-job-1-3", "not searched");
+    const roots = new InMemoryRootRegistry([media]);
+    const removed = await removePartialFiles(roots, "job-1" as JobId, [
+      { dir: p("media:/out"), deep: false },
+      { dir: p("media:/out/tree"), deep: true },
+    ]);
+    expect(removed).toBe(2);
     const names = unwrap(await media.list(p("media:/out")))
       .entries.map((entry) => entry.name)
       .sort();
-    expect(names).toEqual([".fdash-partial-job-2-7", "keep.txt"]);
+    expect(names).toEqual([".fdash-partial-job-2-7", "keep.txt", "tree"]);
+    expect((await media.stat(p("media:/elsewhere/.fdash-partial-job-1-3"))).ok).toBe(true);
   });
 });
 

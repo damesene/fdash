@@ -52,6 +52,13 @@ describe("job list", () => {
     expect(applyJobEvent(jobs, event({ type: "job.progress", payload: { id: "zzz", progress } }))).toBe(jobs);
   });
 
+  it("drops a removed job and leaves the list unchanged for an unknown one", () => {
+    const jobs: readonly JobDto[] = [job("a", "succeeded"), job("b", "interrupted")];
+    const removed = applyJobEvent(jobs, event({ type: "job.removed", payload: { id: "b" } }));
+    expect(removed.map((j) => j.id)).toEqual(["a"]);
+    expect(applyJobEvent(removed, event({ type: "job.removed", payload: { id: "b" } }))).toBe(removed);
+  });
+
   it("orders active jobs first, then the newest, and offers the right actions", () => {
     const jobs = [job("old", "succeeded", 1), job("new", "failed", 5), job("busy", "running", 2)];
     expect(sortJobs(jobs).map((j) => j.id)).toEqual(["busy", "new", "old"]);

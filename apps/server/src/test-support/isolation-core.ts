@@ -82,6 +82,8 @@ export async function createIsolationCore(
       fastLaneSlots: 2,
       maxWriteFileBytes: 1 << 20,
       maxUploadBytes: 1 << 20,
+      jobRetentionMs: 30 * 24 * 60 * 60 * 1000,
+      draftExpiryMs: 24 * 60 * 60 * 1000,
     },
   });
   await core.coordinator.start();

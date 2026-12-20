@@ -1,4 +1,4 @@
-import { API_VERSION } from "@fdash/contracts";
+import { API_PREFIX, API_VERSION } from "@fdash/contracts";
 import {
   type CoreSignal,
   type EventSequence,
@@ -9,6 +9,18 @@ import {
   type ServerVersions,
 } from "@fdash/web-core";
 import type { EventStream } from "./http-core-client.ts";
+
+/**
+ * The URL of `WS /api/v1/events` for a page at `pageUrl`, from the same base URL and API prefix the
+ * HTTP client uses (`HttpCoreClientOptions.baseUrl`; `""` is the page's origin): `http` becomes
+ * `ws`, `https` becomes `wss`.
+ */
+export function eventsUrl(pageUrl: string, baseUrl = ""): string {
+  const url = new URL(`${baseUrl}${API_PREFIX}/events`, pageUrl);
+  url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
+  url.hash = "";
+  return url.href;
+}
 
 /** The parts of a browser `WebSocket` the stream uses (a fake in tests). */
 export interface SocketLike {

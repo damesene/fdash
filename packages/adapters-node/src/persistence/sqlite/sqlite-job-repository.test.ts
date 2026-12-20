@@ -158,6 +158,9 @@ describe("SqliteJobRepository", () => {
       }),
     );
     unwrap(await repository.save({ ...planJob("queued"), status: "queued" }));
+    for (const status of ["running", "waitingInput", "cancelling", "interrupted"] as const) {
+      unwrap(await repository.save({ ...planJob(status, alice, 1), status, startedAt: 1 }));
+    }
     const { plan: _plan, ...noPlan } = planJob("draft", alice, 5);
     unwrap(
       await repository.save({
@@ -171,7 +174,7 @@ describe("SqliteJobRepository", () => {
       unwrap(await repository.list({ owner: "all" }))
         .map((job) => job.id)
         .sort(),
-    ).toEqual(["new", "queued"]);
+    ).toEqual(["cancelling", "interrupted", "new", "queued", "running", "waitingInput"]);
   });
 
   it("marks a job whose stored plan cannot be read, or whose steps use another format, as not resumable", async () => {
@@ -186,6 +189,33 @@ describe("SqliteJobRepository", () => {
     expect(corrupt.notResumable?.reason).toMatch(/job-plan/);
     expect(unwrap(await repository.get("newer" as JobId)).notResumable?.reason).toMatch(/newer/);
     expect(unwrap(await repository.get("steps" as JobId)).notResumable?.reason).toMatch(/format 0/);
+  });
+
+  it("keeps an unreadable plan and does not store the derived reason when the job is saved again", async () => {
+    const original = { ...planJob("corrupt"), status: "running" as const, startedAt: 1 };
+    unwrap(await repository.save(original));
+    const good = db.connection.prepare("SELECT plan_json FROM jobs WHERE id = 'corrupt'").get() as {
+      plan_json: string;
+    };
+    db.connection.prepare(`UPDATE jobs SET plan_json = '{"schemaVersion": 9}' WHERE id = 'corrupt'`).run();
+    const read = unwrap(await repository.get("corrupt" as JobId));
+    expect(read.notResumable).toBeDefined();
+    // Startup marks it interrupted; the save must not drop the stored plan text.
+    unwrap(await repository.save({ ...read, status: "interrupted" }));
+    expect(
+      db.connection.prepare("SELECT plan_json, not_resumable FROM jobs WHERE id = 'corrupt'").get(),
+    ).toEqual({
+      plan_json: '{"schemaVersion": 9}',
+      not_resumable: null,
+    });
+    // A build that reads the plan again (simulated by restoring readable text) can resume the job.
+    db.connection.prepare("UPDATE jobs SET plan_json = ? WHERE id = 'corrupt'").run(good.plan_json);
+    const repaired = unwrap(await repository.get("corrupt" as JobId));
+    expect(repaired).toMatchObject({ status: "interrupted", plan: original.plan });
+    expect(repaired.notResumable).toBeUndefined();
+    // An explicit reason (not derived from the row) is stored.
+    unwrap(await repository.save({ ...repaired, notResumable: { reason: "its plugin is gone" } }));
+    expect(unwrap(await repository.get("corrupt" as JobId)).notResumable?.reason).toBe("its plugin is gone");
   });
 
   it("migrates once and refuses a database newer than this build", () => {

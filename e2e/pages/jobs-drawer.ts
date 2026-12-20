@@ -28,7 +28,28 @@ export class JobsDrawer {
     await expect(this.job(label)).toContainText(status);
   }
 
-  async run(label: string | RegExp, action: "Cancel" | "Resume" | "Remove" | "Answer"): Promise<void> {
-    await this.job(label).getByRole("button", { name: action }).click();
+  /** A job's action button; its accessible name names the job (`Cancel Copy "a.txt" to work:/dst`). */
+  action(label: string, action: "Cancel" | "Resume" | "Remove" | "Answer"): Locator {
+    return this.job(label).getByRole("button", { name: `${action} ${label}`, exact: true });
+  }
+
+  async run(label: string, action: "Cancel" | "Resume" | "Remove" | "Answer"): Promise<void> {
+    await this.action(label, action).click();
+  }
+
+  async expectGone(label: string): Promise<void> {
+    await expect(this.job(label)).toBeHidden();
+  }
+
+  /** The toggle says how many jobs are active (queued, running or waiting), e.g. "Jobs (1 active)". */
+  async expectActiveCount(count: number): Promise<void> {
+    await expect(this.toggle).toHaveAccessibleName(count === 0 ? "Jobs" : `Jobs (${count} active)`);
+  }
+
+  /** The toggle names the drawer it opens (`aria-controls`) while the drawer is shown. */
+  async expectToggleControlsDrawer(): Promise<void> {
+    const id = await this.region.getAttribute("id");
+    expect(id).not.toBeNull();
+    await expect(this.toggle).toHaveAttribute("aria-controls", id ?? "");
   }
 }

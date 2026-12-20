@@ -6,7 +6,7 @@
  */
 import type { VfsPathDto } from "@fdash/contracts";
 import { cursorRow, type Row } from "../listing/listing-view.ts";
-import { activeTab, type PanelIndex, sameName } from "../workspace/workspace.ts";
+import { activeTab, type PanelIndex, sameLocation, sameName } from "../workspace/workspace.ts";
 import type { BrowseContext } from "./browse-commands.ts";
 import type { Command } from "./command-registry.ts";
 
@@ -33,6 +33,8 @@ export interface FileContext extends BrowseContext {
   readonly isWritable: (path: VfsPathDto) => boolean;
   /** Asks the user to confirm or complete the action, then runs it. */
   readonly requestAction: (action: FileAction) => void;
+  /** Whether an upload is running; another one waits until it ends (no parallel uploads). */
+  readonly uploading?: boolean;
 }
 
 type FileCommand = Command<FileContext>;
@@ -76,6 +78,8 @@ function transfer(mode: "copy" | "move", id: string, titleKey: string): FileComm
       return (
         actionItems(context).length > 0 &&
         targetDir !== null &&
+        // Into the folder the items are in is a cycle (the core refuses it): both panels show it.
+        !sameLocation(targetDir, here(context)) &&
         context.isWritable(targetDir) &&
         (mode === "copy" || writableHere(context))
       );
@@ -118,7 +122,7 @@ export const FILE_COMMANDS: readonly FileCommand[] = [
   {
     id: "file.upload",
     titleKey: "commands.file.upload",
-    isEnabled: writableHere,
+    isEnabled: (context) => writableHere(context) && context.uploading !== true,
     run: (context) => {
       const dir = here(context);
       if (dir !== null) context.requestAction({ kind: "upload", dir });

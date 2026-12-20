@@ -63,6 +63,8 @@ export const WsServerMessageSchema = z.discriminatedUnion("type", [
   /** Events since `lastSeq` are not available: reload state over HTTP, then continue from `seq`. */
   envelope("resync", z.object({})),
   envelope("job.updated", z.object({ job: JobSchema })),
+  /** The job was removed (discarded); clients drop it from their list. */
+  envelope("job.removed", z.object({ id: IdSchema })),
   envelope("job.progress", z.object({ id: IdSchema, progress: JobProgressSchema })),
   envelope("job.question", z.object({ id: IdSchema, question: JobQuestionSchema })),
   envelope("fs.changed", z.object({ path: VfsPathSchema })),

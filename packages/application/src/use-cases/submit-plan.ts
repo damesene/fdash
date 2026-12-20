@@ -59,11 +59,13 @@ export class SubmitPlan {
       plan: valid.value,
       now: this.#deps.clock.now(),
     });
-    const saved = await this.#deps.jobs.save(job);
-    if (!saved.ok) return saved;
+    // The scheduler saves the job, or answers the one a concurrent submission of this plan saved.
     const submitted = await this.#deps.scheduler.submit(job);
     if (!submitted.ok) return submitted;
+    if (submitted.value.ownerId !== identity.id) {
+      return err(domainError("PLAN_EXPIRED", "The plan expired or does not exist", { planId }));
+    }
     await this.#deps.plans.delete(planId, identity.id);
-    return ok({ job });
+    return ok({ job: submitted.value });
   }
 }

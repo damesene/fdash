@@ -22,6 +22,10 @@ export function routeEvent(event: CoreEvent, viewer: UserId): OutgoingEvent | un
       return event.job.ownerId === viewer
         ? { type: "job.updated", version: 1, payload: { job: toJobDto({ job: event.job }) } }
         : undefined;
+    case "job.removed":
+      return event.ownerId === viewer
+        ? { type: "job.removed", version: 1, payload: { id: event.jobId } }
+        : undefined;
     case "job.progress":
       return event.ownerId === viewer
         ? {

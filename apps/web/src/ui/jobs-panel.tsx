@@ -1,56 +1,104 @@
-import { formatSegmentDisplay, type JobDto, type RootDto, type VfsPathDto } from "@fdash/contracts";
+import {
+  formatSegmentDisplay,
+  type JobDto,
+  type JobStatusDto,
+  type RootDto,
+  type VfsPathDto,
+} from "@fdash/contracts";
 import { type JobItem, JobsDrawer } from "@fdash/ui-kit";
 import {
-  canCancel,
-  canDiscard,
-  canResume,
+  dismissQuestion,
   isActiveJob,
-  nextQuestion,
+  JOB_ACTION_COMMAND_IDS,
+  jobEndings,
+  jobStatuses,
   progressFraction,
+  type QuestionState,
+  questionToAsk,
 } from "@fdash/web-core";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { type JobAction, useJobActions } from "../features/jobs/use-jobs.ts";
+import { errorText } from "../features/errors/error-text.ts";
+import { useJobActions } from "../features/jobs/use-jobs.ts";
 import { pathLabel } from "../features/panel/crumbs.ts";
 import type { Formatters } from "../features/panel/format.ts";
 import { ConflictDialog } from "./conflict-dialog.tsx";
 
 export interface JobsPanelProps {
   readonly jobs: readonly JobDto[];
+  /** Whether the job list has loaded (endings are announced only from then on). */
+  readonly loaded: boolean;
   readonly open: boolean;
+  /** Id of the drawer element, named by the toggle's `aria-controls`. */
+  readonly drawerId: string;
   readonly roots: readonly RootDto[];
   readonly formats: Formatters;
+  readonly questions: QuestionState;
+  readonly onQuestions: (change: (state: QuestionState) => QuestionState) => void;
+  /** Whether a job command applies to a job, and running it (commands in web-core, W-13). */
+  readonly isEnabled: (commandId: string, jobId: string) => boolean;
+  readonly onCommand: (commandId: string, jobId: string) => void;
   readonly onNotice: (message: string) => void;
 }
 
+/** Drawer button text and accessible name of each job command. */
+const ACTIONS: Readonly<Record<(typeof JOB_ACTION_COMMAND_IDS)[number], { label: string; name: string }>> = {
+  "job.answer": { label: "jobs.answer", name: "jobs.answerJob" },
+  "job.cancel": { label: "jobs.cancel", name: "jobs.cancelJob" },
+  "job.resume": { label: "jobs.resume", name: "jobs.resumeJob" },
+  "job.remove": { label: "jobs.remove", name: "jobs.removeJob" },
+};
+
 /**
- * The jobs drawer with its actions, and the conflict question of the oldest waiting job. Closing
- * the question leaves the job waiting; the drawer then offers to answer it.
+ * The jobs drawer with its actions, the conflict question to answer and the announcement of jobs
+ * that ended. The question shown is the job's the user chose with "Answer", else the oldest one
+ * not closed; closing it leaves the job waiting, and the drawer offers to answer it later.
  */
-export function JobsPanel({ jobs, open, roots, formats, onNotice }: JobsPanelProps) {
+export function JobsPanel(props: JobsPanelProps) {
+  const { jobs, roots, questions, onQuestions, onNotice } = props;
   const { t } = useTranslation();
-  const { run, answer } = useJobActions();
-  const [dismissed, setDismissed] = useState<string | null>(null);
-  const [answering, setAnswering] = useState<{ readonly busy: boolean; readonly error: string | null }>({
-    busy: false,
-    error: null,
-  });
-  const waiting = nextQuestion(jobs);
+  const { answer } = useJobActions();
+  // The state of an answer belongs to its question: a new question starts without an error (W-8).
+  const [answering, setAnswering] = useState<{
+    readonly questionId: string;
+    readonly busy: boolean;
+    readonly error: string | null;
+  } | null>(null);
+  const waiting = questionToAsk(jobs, questions);
   const question = waiting?.question;
+  const answerState = answering !== null && answering.questionId === question?.questionId ? answering : null;
   const label = (path: VfsPathDto) => pathLabel(path, roots, t("panel.roots"));
 
+  // Jobs that ended are announced in the status line (a polite live region), W-10.
+  const statuses = useRef<ReadonlyMap<string, JobStatusDto> | undefined>(undefined);
+  useEffect(() => {
+    if (!props.loaded) return;
+    const ended = jobEndings(statuses.current, jobs);
+    statuses.current = jobStatuses(jobs);
+    if (ended.length === 0) return;
+    onNotice(
+      ended
+        .map((job) =>
+          t(`jobs.ended.${job.status}`, {
+            label: job.label,
+            message: job.error === undefined ? "" : t(`errors.${job.error.code}`),
+          }),
+        )
+        .join(" "),
+    );
+  }, [jobs, props.loaded, onNotice, t]);
+
   const item = (job: JobDto): JobItem => {
-    const actions: { id: string; label: string }[] = [];
-    if (job.status === "waitingInput" && job.question !== undefined)
-      actions.push({ id: "answer", label: t("jobs.answer") });
-    if (canCancel(job)) actions.push({ id: "cancel", label: t("jobs.cancel") });
-    if (canResume(job)) actions.push({ id: "resume", label: t("jobs.resume") });
-    if (canDiscard(job)) actions.push({ id: "discard", label: t("jobs.remove") });
+    const actions = JOB_ACTION_COMMAND_IDS.filter((id) => props.isEnabled(id, job.id)).map((id) => ({
+      id,
+      label: t(ACTIONS[id].label),
+      name: t(ACTIONS[id].name, { label: job.label }),
+    }));
     const fraction = progressFraction(job);
     const current = job.progress.currentItem;
     const status =
       job.status === "failed" && job.error !== undefined
-        ? t("jobs.failedWith", { message: job.error.message })
+        ? t("jobs.failedWith", { message: t(`errors.${job.error.code}`) })
         : job.status === "interrupted" && job.notResumable !== undefined
           ? t("jobs.notResumable")
           : t(`jobs.status.${job.status}`);
@@ -67,47 +115,40 @@ export function JobsPanel({ jobs, open, roots, formats, onNotice }: JobsPanelPro
     };
   };
 
-  const onAction = (jobId: string, action: string) => {
-    if (action === "answer") {
-      setDismissed(null);
-      return;
-    }
-    void run(jobId, action as JobAction).then((error) => {
-      if (error !== null) onNotice(t("jobs.actionFailed", { message: error }));
-    });
-  };
-
   return (
     <>
-      {open ? (
+      {props.open ? (
         <JobsDrawer
+          id={props.drawerId}
           title={t("jobs.title")}
           emptyText={t("jobs.empty")}
           progressLabel={(name) => t("jobs.progress", { label: name })}
           items={jobs.map(item)}
-          onAction={onAction}
+          onAction={(jobId, commandId) => props.onCommand(commandId, jobId)}
         />
       ) : null}
-      {waiting !== undefined && question !== undefined && question.questionId !== dismissed ? (
+      {waiting !== undefined && question !== undefined ? (
         <ConflictDialog
           key={question.questionId}
           jobLabel={waiting.label}
           question={question}
           sourceLabel={label(question.source)}
           targetLabel={label(question.target)}
-          formats={formats}
-          busy={answering.busy}
-          error={answering.error}
-          onClose={() => setDismissed(question.questionId)}
+          formats={props.formats}
+          busy={answerState?.busy ?? false}
+          error={answerState?.error ?? null}
+          onClose={() => {
+            if (answerState?.busy !== true)
+              onQuestions((state) => dismissQuestion(state, question.questionId));
+          }}
           onAnswer={(resolution, applyToAll) => {
-            setAnswering({ busy: true, error: null });
-            void answer(waiting.id, { questionId: question.questionId, resolution, applyToAll }).then(
-              (error) => {
-                setAnswering({ busy: false, error });
-                // Answered: the question stays hidden until the job's events replace it.
-                if (error === null) setDismissed(question.questionId);
-              },
-            );
+            const { questionId } = question;
+            setAnswering({ questionId, busy: true, error: null });
+            void answer(waiting.id, { questionId, resolution, applyToAll }).then((error) => {
+              setAnswering({ questionId, busy: false, error: error === null ? null : errorText(t, error) });
+              // Answered: the question stays hidden until the job's events replace it.
+              if (error === null) onQuestions((state) => dismissQuestion(state, questionId));
+            });
           }}
         />
       ) : null}

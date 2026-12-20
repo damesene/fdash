@@ -1,11 +1,15 @@
 import { spawn } from "node:child_process";
 import {
+  closeSync,
   existsSync,
+  ftruncateSync,
   mkdirSync,
   mkdtempSync,
+  openSync,
   readdirSync,
   readFileSync,
   rmSync,
+  watch,
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
@@ -166,6 +170,46 @@ describe("jobs in real worker processes", () => {
     await stillWorks(core);
   }, 40_000);
 
+  it("removes the partial file of a worker killed in the middle of a write and leaves the target alone", async () => {
+    const core = await start();
+    // A large sparse source: reading it costs nothing, writing it takes long enough to be cut off.
+    const big = join(dir, "media", "docs", "big.bin");
+    const handle = openSync(big, "w");
+    ftruncateSync(handle, 512 * 1024 * 1024);
+    closeSync(handle);
+    writeFileSync(join(dir, "media", "out", "big.bin"), "old");
+    const id = await copy(core, "media:/docs/big.bin");
+    const asked = await untilStatus(core, id, ["waitingInput"]);
+    const pid = await workerOf(id);
+    if (pid === undefined) throw new Error("No worker process found for a waiting job");
+    const out = join(dir, "media", "out");
+    const partialSeen = new Promise<string>((resolve) => {
+      const watcher = watch(out, (_event, name) => {
+        if (name?.startsWith(".fdash-partial-") === true) {
+          // Killed as soon as the partial file exists: the worker is in the middle of writing it.
+          process.kill(-pid, "SIGKILL");
+          watcher.close();
+          resolve(name);
+        }
+      });
+    });
+    unwrap(
+      await core.useCases.answerJob.execute(OWNER_IDENTITY, id, {
+        questionId: asked.question?.questionId ?? "",
+        resolution: "overwrite",
+        applyToAll: false,
+      }),
+    );
+    expect(await partialSeen).toMatch(new RegExp(`^\\.fdash-partial-${id}-`));
+    const failed = await untilStatus(core, id, ["failed", "succeeded"]);
+    expect(failed.job.status).toBe("failed");
+    expect(failed.job.error?.code).toBe("WORKER_CRASHED");
+    expect(readdirSync(out).sort()).toEqual(["big.bin"]);
+    expect(readFileSync(join(out, "big.bin"), "utf8")).toBe("old");
+    await untilNoWorker(id);
+    await stillWorks(core);
+  }, 40_000);
+
   it("makes a job interrupted when the server dies, and resumes it after the restart", async () => {
     writeFileSync(join(dir, "media", "out", "a.txt"), "old");
     const server = spawn(process.execPath, ["--conditions=@fdash/source", SERVER_FIXTURE, dir], {
@@ -182,9 +226,18 @@ describe("jobs in real worker processes", () => {
     await exited;
     // A worker never outlives its server: it exits when its link disconnects.
     await untilNoWorker(jobId);
+    // What a worker killed in the middle of a write would leave; the restart removes it.
+    const leftover = join(dir, "media", "out", `.fdash-partial-${jobId}-5`);
+    writeFileSync(leftover, "half");
 
     const core = await start();
     const interrupted = await untilStatus(core, jobId, ["interrupted"]);
+    // Removed by the cleanup worker, while the core is already up (P-8).
+    const until = Date.now() + 10_000;
+    while (existsSync(leftover)) {
+      if (Date.now() > until) throw new Error("The partial file of the interrupted job is still there");
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
     expect(interrupted.job.notResumable).toBeUndefined();
     unwrap(await core.useCases.resumeJob.execute(OWNER_IDENTITY, jobId));
     const asked = await untilStatus(core, jobId, ["waitingInput"]);

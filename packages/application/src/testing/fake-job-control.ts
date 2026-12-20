@@ -10,18 +10,39 @@ import {
 } from "@fdash/domain";
 import type { JobAnswer } from "../jobs.ts";
 import type { FileWatcher, Unsubscribe } from "../ports/file-watcher.ts";
+import type { JobRepository } from "../ports/job-repository.ts";
 import type { JobScheduler, LiveJob } from "../ports/job-scheduler.ts";
 import type { WorkerEvent, WorkerHandle, WorkerPool, WorkerStartRequest } from "../ports/worker-pool.ts";
 
-/** Records what use cases ask the scheduler to do. */
+/**
+ * Records what use cases ask the scheduler to do. Like the real scheduler it saves submitted jobs
+ * (once per id) and deletes discarded ones in the given repository, but it never changes a status.
+ */
 export class FakeJobScheduler implements JobScheduler {
   readonly submitted: Job[] = [];
   readonly cancelled: JobId[] = [];
   readonly answers: { id: JobId; answer: JobAnswer }[] = [];
+  readonly #jobs: JobRepository;
 
-  async submit(job: Job): Promise<Result<void, DomainError>> {
+  constructor(jobs: JobRepository) {
+    this.#jobs = jobs;
+  }
+
+  async submit(job: Job): Promise<Result<Job, DomainError>> {
+    const known = await this.#jobs.get(job.id);
+    if (known.ok) return known;
+    const saved = await this.#jobs.save(job);
+    if (!saved.ok) return saved;
     this.submitted.push(job);
-    return ok();
+    return ok(job);
+  }
+
+  async resume(id: JobId): Promise<Result<Job, DomainError>> {
+    return this.#jobs.get(id);
+  }
+
+  async discard(id: JobId): Promise<Result<void, DomainError>> {
+    return this.#jobs.delete(id);
   }
 
   async cancel(id: JobId): Promise<Result<void, DomainError>> {
