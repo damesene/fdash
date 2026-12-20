@@ -1,4 +1,4 @@
-import type { Platform, SharedFilesSource } from "@fdash/web-core";
+import { MemoryNavigationHistory, type Platform, type SharedFilesSource } from "@fdash/web-core";
 
 const noShares: SharedFilesSource = {
   pendingShare: () => null,
@@ -9,7 +9,6 @@ const noShares: SharedFilesSource = {
 /** A `Platform` for component tests: records what the app asks of it, with controls for the test. */
 export function fakePlatform(overrides: Partial<Platform> = {}) {
   const pointerListeners = new Set<(coarse: boolean) => void>();
-  const backEntries: { onBack: () => void; removed: boolean }[] = [];
   let coarse = false;
   const platform: Platform = {
     download: () => undefined,
@@ -22,13 +21,7 @@ export function fakePlatform(overrides: Partial<Platform> = {}) {
       pointerListeners.add(listener);
       return () => pointerListeners.delete(listener);
     },
-    pushBackEntry: (onBack) => {
-      const entry = { onBack, removed: false };
-      backEntries.push(entry);
-      return () => {
-        entry.removed = true;
-      };
-    },
+    history: new MemoryNavigationHistory(),
     copyText: () => Promise.resolve(true),
     ...overrides,
   };
@@ -38,15 +31,6 @@ export function fakePlatform(overrides: Partial<Platform> = {}) {
     setCoarse(next: boolean) {
       coarse = next;
       for (const listener of pointerListeners) listener(next);
-    },
-    /** Back entries still in place. */
-    liveBackEntries: () => backEntries.filter((entry) => !entry.removed),
-    /** The user goes back: the newest entry is used. */
-    goBack() {
-      const entry = backEntries.filter((candidate) => !candidate.removed).at(-1);
-      if (entry === undefined) return;
-      entry.removed = true;
-      entry.onBack();
     },
   };
 }

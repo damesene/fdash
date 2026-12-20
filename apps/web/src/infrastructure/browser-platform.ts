@@ -1,9 +1,8 @@
 import type { KeyEventLike, Platform } from "@fdash/web-core";
-import { HistoryBackEntries } from "./history-back-entries.ts";
+import { BrowserNavigationHistory } from "./browser-navigation-history.ts";
 import { CacheStorageSharedFiles } from "./shared-files.ts";
 
 const COARSE_POINTER = "(pointer: coarse)";
-const backEntries = new HistoryBackEntries(window);
 
 /** `Platform` in a browser tab. */
 export const browserPlatform: Platform = {
@@ -52,9 +51,7 @@ export const browserPlatform: Platform = {
     return () => query.removeEventListener("change", handle);
   },
 
-  pushBackEntry(onBack) {
-    return backEntries.push(onBack);
-  },
+  history: new BrowserNavigationHistory(window),
 
   async copyText(text) {
     try {

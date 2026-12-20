@@ -1,4 +1,5 @@
 import type { UploadFile } from "./core-client.ts";
+import type { NavigationHistory } from "./navigation-history.ts";
 import type { SharedFilesSource } from "./shared-files.ts";
 
 /**
@@ -30,12 +31,11 @@ export interface Platform {
    */
   onCoarsePointerChange(listener: (coarse: boolean) => void): () => void;
   /**
-   * Adds an entry to the environment's back navigation (the system back gesture or button): going
-   * back then runs `onBack` once instead of leaving the app. The returned function removes the
-   * entry when it is no longer needed, without running `onBack`; it does nothing once the entry
-   * was used. Dialogs keep their own handling of back (they close first).
+   * The environment's back and forward navigation and its address (brief 11.12). Only the
+   * navigation controller uses it; back entries for selection mode and dialogs go through the
+   * controller, so folders, selection and dialogs share one history.
    */
-  pushBackEntry(onBack: () => void): () => void;
+  readonly history: NavigationHistory;
   /** Puts text on the system clipboard; resolves to `false` when the environment refuses. */
   copyText(text: string): Promise<boolean>;
 }

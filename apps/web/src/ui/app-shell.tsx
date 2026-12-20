@@ -9,6 +9,7 @@ import {
   headerItems,
   INITIAL_QUESTION_STATE,
   isActiveJob,
+  type NavigationController,
   nameCollator,
   type Platform,
   type QuestionState,
@@ -28,10 +29,10 @@ import { createFormatters } from "../features/panel/format.ts";
 import { usePanelViews } from "../features/panel/use-panel-view.ts";
 import { useTabDefaultsSync } from "../features/settings/use-tab-defaults-sync.ts";
 import { useSharedFilesPicker } from "../features/share/use-share-target.ts";
+import { useNavigation } from "../features/shell/use-navigation.ts";
 import { usePanelHandlers } from "../features/shell/use-panel-handlers.ts";
 import { usePanelSignals } from "../features/shell/use-panel-signals.ts";
 import { useQuickSearch } from "../features/shell/use-quick-search.ts";
-import { useSelectionBack } from "../features/shell/use-selection-back.ts";
 import { useShellContext } from "../features/shell/use-shell-context.ts";
 import { useShellData } from "../features/shell/use-shell-data.ts";
 import { useShellDialogActions } from "../features/shell/use-shell-dialog-actions.ts";
@@ -47,6 +48,8 @@ import { HAPTIC_MS, useListEvents } from "./use-list-events.ts";
 
 export interface AppShellProps {
   readonly store: WorkspaceStore;
+  /** The address and Back and Forward (brief 11.12). */
+  readonly navigation: NavigationController;
   readonly platform: Platform;
   readonly deviceSettings: DeviceSettingsStore;
   readonly reloadSuggested: boolean;
@@ -60,7 +63,14 @@ export interface AppShellProps {
  * the only component that knows which layout is shown; behaviour lives in web-core commands, and
  * switching layouts keeps the workspace model as it is.
  */
-export function AppShell({ store, platform, deviceSettings, reloadSuggested, onReload }: AppShellProps) {
+export function AppShell({
+  store,
+  navigation,
+  platform,
+  deviceSettings,
+  reloadSuggested,
+  onReload,
+}: AppShellProps) {
   const { t, i18n } = useTranslation();
   const workspace = useWorkspace(store);
   const shape = useLayout(deviceSettings, platform);
@@ -143,7 +153,8 @@ export function AppShell({ store, platform, deviceSettings, reloadSuggested, onR
 
   useSharedFilesPicker({ platform, upload: files.upload, picker, isWritable: shell.isWritable });
   useKeyboard({ platform, keymap, run, onType: quickSearch.type });
-  useSelectionBack(platform, layout !== undefined && backEndsSelection(layout, activeTab(workspace)), run);
+  const backEnds = layout !== undefined && backEndsSelection(layout, activeTab(workspace));
+  useNavigation(navigation, { t, run, store, setMessage: signals.setMessage, backEndsSelection: backEnds });
   const { pressed, longPress, listEvents } = useListEvents({
     store,
     platform,
