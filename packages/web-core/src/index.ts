@@ -20,6 +20,7 @@ export {
   MENU_OPENING_COMMANDS,
   SELECTION_MENU_COMMAND_IDS,
   SORT_COMMAND_IDS,
+  shownOnBar,
 } from "./commands/action-bar.ts";
 export * from "./commands/action-bar-order.ts";
 export { type BarItem, functionKeyItems, headerItems } from "./commands/bar-items.ts";

@@ -26,7 +26,7 @@ const BAR_ICONS: Readonly<Record<string, IconName>> = {
 };
 
 /** The icon of an action bar command ("More" for one without its own, such as a plugin's). */
-function actionBarIcon(commandId: string): IconName {
+export function actionBarIcon(commandId: string): IconName {
   return BAR_ICONS[commandId] ?? "more";
 }
 

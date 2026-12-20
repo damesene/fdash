@@ -53,6 +53,19 @@ export class CommandMenus {
     await expect(this.named(title).getByRole("menuitem", { name: item, exact: true })).toBeDisabled();
   }
 
+  /** The open menu's last command. */
+  async expectLastItem(title: string, item: string): Promise<void> {
+    await expect
+      .poll(async () =>
+        (
+          await this.items(title).evaluateAll((elements: { getAttribute(name: string): string | null }[]) =>
+            elements.map((element) => element.getAttribute("aria-label")),
+          )
+        ).at(-1),
+      )
+      .toBe(item);
+  }
+
   /** A command the open menu does not list. */
   async expectNoItem(title: string, item: string): Promise<void> {
     await expect(this.named(title)).toBeVisible();

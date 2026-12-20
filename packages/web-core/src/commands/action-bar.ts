@@ -54,13 +54,18 @@ export interface ActionBarInput {
   readonly isEnabled: (commandId: string) => boolean;
 }
 
-/** The list the bar shows in a mode: the user's order, Paste only while a draft exists. */
+/** Whether an item of a list shows on the bar or in More now: Paste only while a draft exists. */
+export function shownOnBar(commandId: string, hasDraft: boolean): boolean {
+  return commandId !== "clipboard.paste" || hasDraft;
+}
+
+/** The list the bar shows in a mode: the user's order without what does not show now. */
 function actionBarList(input: Pick<ActionBarInput, "selectionMode" | "hasDraft" | "order">): {
   readonly mode: ActionBarMode;
   readonly ids: readonly string[];
 } {
   const mode: ActionBarMode = input.selectionMode ? "selection" : "browsing";
-  return { mode, ids: input.order[mode].filter((id) => id !== "clipboard.paste" || input.hasDraft) };
+  return { mode, ids: input.order[mode].filter((id) => shownOnBar(id, input.hasDraft)) };
 }
 
 /**

@@ -24,6 +24,7 @@ import type { Formatters } from "../features/panel/format.ts";
 import type { ActionBarState } from "../features/shell/use-action-bar.ts";
 import type { RunExtra } from "../features/shell/use-shell-context.ts";
 import type { useShellDialogActions } from "../features/shell/use-shell-dialog-actions.ts";
+import { ActionBarDialog } from "./action-bar-dialog.tsx";
 import { type AppContext, draftTitle, menuItems, type ShellMenu } from "./app-shell-parts.ts";
 import { BookmarksView } from "./bookmarks-view.tsx";
 import { DraftChoiceDialog } from "./draft-choice-dialog.tsx";
@@ -76,6 +77,7 @@ export function shellDialogOpen(
     open.clipboard.choice !== null ||
     open.dialogs.settingsOpen ||
     open.dialogs.shortcutsOpen ||
+    open.dialogs.actionBarOpen ||
     open.dialogs.savingTabSet !== null ||
     open.info !== null
   );
@@ -179,6 +181,7 @@ export function ShellDialogs(props: ShellDialogsProps) {
           onClose={dialogs.closeSettings}
           onSave={dialogs.saveSettings}
           onOpenShortcuts={dialogs.openShortcuts}
+          onOpenActionBar={dialogs.openActionBar}
         />
       ) : null}
       {dialogs.shortcutsOpen ? (
@@ -188,6 +191,17 @@ export function ShellDialogs(props: ShellDialogsProps) {
           saving={props.saving}
           onClose={dialogs.closeShortcuts}
           onSave={dialogs.saveShortcuts}
+        />
+      ) : null}
+      {dialogs.actionBarOpen ? (
+        <ActionBarDialog
+          order={props.actionBar.order}
+          slots={props.actionBar.slots}
+          hasDraft={hasDraft}
+          titleOf={(commandId) => t(props.registry.get(commandId)?.titleKey ?? commandId)}
+          saving={props.saving}
+          onClose={dialogs.closeActionBar}
+          onSave={dialogs.saveActionBar}
         />
       ) : null}
       {props.info === null ? null : (

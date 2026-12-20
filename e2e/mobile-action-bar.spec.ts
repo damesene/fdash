@@ -1,0 +1,81 @@
+import { expect, test } from "./fixtures/test.ts";
+import { FdashApp } from "./pages/fdash-app.ts";
+
+/**
+ * The phone's action bar is one user-ordered list per mode (owner decision 2026-12-20): the first
+ * items that fit are icons, the rest are in More; Settings > "Action bar" reorders the lists, which
+ * are stored per user on the server, and resets them.
+ */
+
+async function openActionBarPage(app: FdashApp): Promise<void> {
+  await app.openSettings();
+  await app.settings.openActionBar();
+  await expect(app.actionBarSettings.dialog).toBeVisible();
+}
+
+test("moving Refresh to the end puts it into More, survives a reload, and Reset brings it back", async ({
+  page,
+}) => {
+  const app = new FdashApp(page);
+  await app.openSingle();
+  await app.single.goTo("/work/src");
+  await app.single.expectFolder("src");
+  await app.single.expectActionShown("Refresh", true);
+
+  await openActionBarPage(app);
+  // This screen shows eight icons and More: the marker follows the eighth item that shows.
+  await app.actionBarSettings.expectMarkerAfter("While browsing", "Rename");
+  await app.actionBarSettings.moveToEnd("While browsing", "Refresh");
+  await app.actionBarSettings.expectMarkerAfter("While browsing", "Delete");
+  await app.actionBarSettings.save();
+
+  await app.single.expectActionShown("Refresh", false);
+  await app.single.action("More actions");
+  await app.menus.expectOpen("More actions");
+  await app.menus.expectLastItem("More actions", "Refresh");
+  await app.menus.choose("More actions", "Refresh");
+
+  await app.reload();
+  await app.single.expectActionShown("Refresh", false);
+  await app.single.expectActionShown("Delete", true);
+
+  await openActionBarPage(app);
+  expect((await app.actionBarSettings.items("While browsing")).at(-1)).toBe("Refresh");
+  await app.actionBarSettings.reset();
+  expect((await app.actionBarSettings.items("While browsing"))[2]).toBe("Refresh");
+  await app.actionBarSettings.save();
+  await app.single.expectActionShown("Refresh", true);
+});
+
+test("a finger drags an item by its grip to another place", async ({ page }) => {
+  const app = new FdashApp(page);
+  await app.openSingle();
+  await openActionBarPage(app);
+  const before = await app.actionBarSettings.items("In selection mode");
+  expect(before.slice(0, 2)).toEqual(["Delete", "Copy to clipboard"]);
+  await app.actionBarSettings.dragWithFinger(
+    app.single.touch,
+    "In selection mode",
+    "Delete",
+    "Cut to clipboard",
+  );
+  await expect
+    .poll(() => app.actionBarSettings.items("In selection mode"))
+    .toEqual(["Copy to clipboard", "Cut to clipboard", "Delete", ...before.slice(3)]);
+  await app.actionBarSettings.save();
+
+  // In selection mode the bar follows the new order.
+  await app.single.goTo("/work/src");
+  await app.single.expectFolder("src");
+  await app.single.longPressRow("a.txt");
+  await app.single.expectActions([
+    "Done",
+    /^1 selected/,
+    "Copy to clipboard",
+    "Cut to clipboard",
+    "Delete",
+    "Rename",
+    "Properties",
+    "More actions",
+  ]);
+});

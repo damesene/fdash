@@ -8,8 +8,10 @@ import {
   encodeActionBarOrder,
   estimateActionBarSlots,
   iconCount,
+  moreStartsAt,
   moveActionBarItem,
   reorderActionBar,
+  sameActionBarOrder,
   splitActionBar,
 } from "./action-bar-order.ts";
 
@@ -122,6 +124,20 @@ describe("the bar's slots", () => {
         expect([...bar, ...more]).toEqual(ids);
       }),
     );
+  });
+
+  it("marks where More starts in the whole list, skipping items that do not show now", () => {
+    const ids = ["a", "paste", "b", "c", "d"];
+    expect(moreStartsAt(ids, 3, () => false)).toBe(2);
+    // Without a draft Paste takes no slot: More starts after a, b.
+    expect(moreStartsAt(ids, 3, (id) => id === "paste")).toBe(3);
+    expect(moreStartsAt(ids, 20, () => false)).toBe(5);
+    expect(moreStartsAt(ids, 1, () => false)).toBe(0);
+  });
+
+  it("tells whether two orders are the same", () => {
+    expect(sameActionBarOrder(defaults, DEFAULT_ACTION_BAR_ORDER)).toBe(true);
+    expect(sameActionBarOrder(defaults, reorderActionBar(defaults, "selection", 0, 1))).toBe(false);
   });
 
   it("estimates the slots of a bar from its width", () => {

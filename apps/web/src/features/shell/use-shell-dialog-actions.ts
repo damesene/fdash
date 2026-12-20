@@ -13,7 +13,7 @@ export interface SavingTabSet {
 }
 
 /**
- * The settings dialog, the keyboard shortcuts page and the tab set name dialog: whether they are
+ * The settings dialog, the keyboard shortcuts and action bar pages and the tab set name dialog: whether they are
  * open, and what saving them does (device settings stay on the device; user settings and tab sets go to the core).
  */
 export function useShellDialogActions(options: {
@@ -27,6 +27,7 @@ export function useShellDialogActions(options: {
   const { t, store, save, userData, setNotice } = options;
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [actionBarOpen, setActionBarOpen] = useState(false);
   const [savingTabSet, setSavingTabSet] = useState<SavingTabSet | null>(null);
 
   const saveTabSet = (name: string) => {
@@ -55,19 +56,24 @@ export function useShellDialogActions(options: {
     });
   };
 
-  /** Stores the keyboard shortcuts page's overrides; the keymap follows the saved settings. */
-  const saveShortcuts = (keymap: Record<string, string[]>) => {
-    save.mutate(
-      { keymap },
-      {
-        onSuccess: ({ outcome }) => {
-          setShortcutsOpen(false);
-          setNotice(outcome === "saved" ? t("shortcuts.saved") : t("settings.conflictRetried"));
-        },
-        onError: (error) => setNotice(t("settings.failed", { message: failureText(t, error) })),
+  /** Stores a page's settings, then closes it with its notice (or says why it could not). */
+  const savePage = (patch: SettingsPatch, close: () => void, saved: string) => {
+    save.mutate(patch, {
+      onSuccess: ({ outcome }) => {
+        close();
+        setNotice(outcome === "saved" ? saved : t("settings.conflictRetried"));
       },
-    );
+      onError: (error) => setNotice(t("settings.failed", { message: failureText(t, error) })),
+    });
   };
+
+  /** Stores the keyboard shortcuts page's overrides; the keymap follows the saved settings. */
+  const saveShortcuts = (keymap: Record<string, string[]>) =>
+    savePage({ keymap }, () => setShortcutsOpen(false), t("shortcuts.saved"));
+
+  /** Stores the action bar page's lists; the bar follows the saved settings. */
+  const saveActionBar = (actionBar: { browsing: string[]; selection: string[] }) =>
+    savePage({ actionBar }, () => setActionBarOpen(false), t("actionBarSettings.saved"));
 
   return {
     settingsOpen,
@@ -79,6 +85,14 @@ export function useShellDialogActions(options: {
     },
     closeShortcuts: () => setShortcutsOpen(false),
     saveShortcuts,
+    actionBarOpen,
+    /** The settings dialog gives way to the action bar page. */
+    openActionBar: () => {
+      setSettingsOpen(false);
+      setActionBarOpen(true);
+    },
+    closeActionBar: () => setActionBarOpen(false),
+    saveActionBar,
     openSettings: () => setSettingsOpen(true),
     closeSettings: () => setSettingsOpen(false),
     saveSettings,

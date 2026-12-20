@@ -70,6 +70,7 @@ export { ProgressBar, type ProgressBarProps } from "./progress-bar.tsx";
 export { ProgressRing, type ProgressRingProps } from "./progress-ring.tsx";
 export { ProgressStrip, type ProgressStripProps } from "./progress-strip.tsx";
 export { PullIndicator, type PullIndicatorProps, type PullPhase } from "./pull-indicator.tsx";
+export { ReorderList, type ReorderListItem, type ReorderListProps } from "./reorder-list.tsx";
 export { Sheet, type SheetProps } from "./sheet.tsx";
 export { Splitter, type SplitterKey, type SplitterProps } from "./splitter.tsx";
 export { StatusMessage, type StatusMessageProps } from "./status-message.tsx";

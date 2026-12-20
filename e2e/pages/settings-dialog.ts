@@ -52,6 +52,11 @@ export class SettingsDialog {
     await this.dialog.getByRole("button", { name: "Keyboard shortcuts…" }).click();
   }
 
+  /** Leaves the settings for the action bar page (`ActionBarSettings`). */
+  async openActionBar(): Promise<void> {
+    await this.dialog.getByRole("button", { name: "Action bar…" }).click();
+  }
+
   async save(): Promise<void> {
     await this.dialog.getByRole("button", { name: "Save" }).click();
   }

@@ -1,4 +1,5 @@
 import { type Download, expect, type Locator, type Page } from "@playwright/test";
+import { ActionBarSettings } from "./action-bar-settings.ts";
 import { AnyLayout } from "./any-layout.ts";
 import { BrowserHistory } from "./browser-history.ts";
 import { ClipboardDrafts } from "./clipboard-drafts.ts";
@@ -25,6 +26,8 @@ export class FdashApp {
   readonly right: FilePanel;
   readonly settings: SettingsDialog;
   readonly shortcuts: ShortcutsDialog;
+  /** The "Action bar" settings page. */
+  readonly actionBarSettings: ActionBarSettings;
   readonly jobs: JobsDrawer;
   readonly fileDialog: FileActionDialog;
   readonly conflict: ConflictDialog;
@@ -55,6 +58,7 @@ export class FdashApp {
     this.right = new FilePanel(page, "Right");
     this.settings = new SettingsDialog(page);
     this.shortcuts = new ShortcutsDialog(page);
+    this.actionBarSettings = new ActionBarSettings(page);
     this.jobs = new JobsDrawer(page);
     this.fileDialog = new FileActionDialog(page);
     this.conflict = new ConflictDialog(page);

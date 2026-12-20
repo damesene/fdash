@@ -134,3 +134,23 @@ export function estimateActionBarSlots(widthPx: number, slotPx: number, reserved
   if (slotPx <= 0) return 1;
   return Math.max(1, Math.floor((widthPx - reservedPx) / slotPx));
 }
+
+/**
+ * Where More starts in a whole list (the settings page's marker line): after the first
+ * `iconCount(slots)` items that show on the bar now; an item that does not show (`hidden`: Paste
+ * without a draft) takes no slot. Equals the list's length when everything fits.
+ */
+export function moreStartsAt(ids: readonly string[], slots: number, hidden: (id: string) => boolean): number {
+  let icons = iconCount(slots);
+  for (const [index, id] of ids.entries()) {
+    if (hidden(id)) continue;
+    if (icons === 0) return index;
+    icons -= 1;
+  }
+  return ids.length;
+}
+
+/** Whether two orders are the same (the settings page saves only a change). */
+export function sameActionBarOrder(a: ActionBarOrder, b: ActionBarOrder): boolean {
+  return ACTION_BAR_MODES.every((mode) => sameList(a[mode], b[mode]));
+}

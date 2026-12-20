@@ -163,6 +163,28 @@ export class SingleLayout extends SinglePager {
     }
   }
 
+  /** Whether the action bar shows a command as an icon (else it is in More, or not offered now). */
+  async expectActionShown(label: string, shown: boolean): Promise<void> {
+    const button = this.actionBar.getByRole("button", { name: label, exact: true });
+    if (shown) await expect(button).toBeVisible();
+    else await expect(button).toHaveCount(0);
+  }
+
+  /** The action bar's first button (outside selection mode; in it, Done comes first). */
+  async expectFirstAction(label: string): Promise<void> {
+    await expect
+      .poll(async () =>
+        (
+          await this.actionBar
+            .getByRole("button")
+            .evaluateAll((elements: { getAttribute(name: string): string | null }[]) =>
+              elements.map((element) => element.getAttribute("aria-label")),
+            )
+        ).at(0),
+      )
+      .toBe(label);
+  }
+
   /** Whether an action bar button can be used now. */
   async expectActionEnabled(label: string, enabled: boolean): Promise<void> {
     const button = this.actionBar.getByRole("button", { name: label, exact: true });

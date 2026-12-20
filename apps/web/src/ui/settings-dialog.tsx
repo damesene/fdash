@@ -15,6 +15,8 @@ export interface SettingsDialogProps {
   readonly onClose: () => void;
   /** Leaves this dialog for the keyboard shortcuts page. */
   readonly onOpenShortcuts: () => void;
+  /** Leaves this dialog for the action bar page. */
+  readonly onOpenActionBar: () => void;
 }
 
 /**
@@ -28,6 +30,7 @@ export function SettingsDialog({
   onSave,
   onClose,
   onOpenShortcuts,
+  onOpenActionBar,
 }: SettingsDialogProps) {
   const { t } = useTranslation();
   // The patch holds what the user changed since opening the dialog, compared with what it showed
@@ -90,9 +93,10 @@ export function SettingsDialog({
           </Select>
         </Field>
         <Checkbox label={t("settings.showHidden")} checked={showHidden} onCheckedChange={setShowHidden} />
-        <Button className="justify-self-start" onClick={onOpenShortcuts}>
-          {t("shortcuts.open")}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button onClick={onOpenShortcuts}>{t("shortcuts.open")}</Button>
+          <Button onClick={onOpenActionBar}>{t("actionBarSettings.open")}</Button>
+        </div>
         <FieldGroup label={t("settings.device")} boxed>
           <Field label={t("settings.layout")}>
             <Select
