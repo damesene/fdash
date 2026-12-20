@@ -132,11 +132,8 @@ test("menus and the tab set, copy or move and conflict dialogs fit the window", 
   await app.press("Escape");
   await expect(app.tabSetDialog.dialog).toBeHidden();
 
-  // c.txt exists in dst: copying it there asks about the conflict.
-  await app.any.dragRowToTab("c.txt", "dst");
-  await app.fileDialog.expectOpen("Copy or move");
-  await sweep();
-  await app.fileDialog.confirm("Copy or move", "Copy here");
+  // c.txt exists in dst: copying it there asks about the conflict (a finger's drop asks "Copy or move" first).
+  await app.any.copyByDragToTab("c.txt", "dst", sweep);
   await expect(app.conflict.dialog).toBeVisible();
   await sweep();
   await app.conflict.answer("Skip");

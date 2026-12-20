@@ -69,7 +69,7 @@ export class FdashApp {
     this.tabSetDialog = new TabSetDialog(page);
     this.single = new SingleLayout(page);
     this.fit = new PageFit(page);
-    this.any = new AnyLayout(this.single, this.left, this.right);
+    this.any = new AnyLayout(this.single, this.left, this.right, this.fileDialog);
     this.traffic = new CoreTraffic(page);
     this.history = new BrowserHistory(page);
     this.mouse = new ListMouse(page);
