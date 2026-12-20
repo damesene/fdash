@@ -40,6 +40,11 @@ export class CommandRegistry<Context> {
     return this.#commands.get(id);
   }
 
+  /** Every registered command by id, enabled or not (the keyboard shortcuts page). */
+  all(): readonly Command<Context>[] {
+    return [...this.#commands.values()].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  }
+
   /** Commands available in this context, by id (the palette sorts by translated title). */
   available(context: Context): readonly Command<Context>[] {
     return [...this.#commands.values()]
