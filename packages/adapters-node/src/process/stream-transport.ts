@@ -202,6 +202,10 @@ export class StreamTransport implements MessageTransport {
       return;
     }
     this.#disconnected = true;
+    // Release the outgoing pipe too: the peer may read it with a blocking read in Node's thread pool
+    // (a child's file stream on its descriptor), which only an end of file ends, and a process
+    // with such a read pending cannot exit.
+    this.#out.end();
     for (const queue of this.#incoming.values()) {
       queue.finish(new Error("Transport disconnected"));
     }

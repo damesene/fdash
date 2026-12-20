@@ -1,114 +1,203 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { spawn } from "node:child_process";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
+import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
-import {
-  ForkProcessLauncher,
-  ForkWorkerPool,
-  InProcessEventBus,
-  LocalRootRegistry,
-  UuidV7IdGenerator,
-} from "@fdash/adapters-node";
-import { MemoryPlanStore, SqliteDatabase, SqliteJobRepository } from "@fdash/adapters-node/server";
-import {
-  FakeIdentityProvider,
-  FixedAccessPolicy,
-  InMemoryUserSettingsRepository,
-  RecordingLogger,
-} from "@fdash/application/testing";
+import { findWorkerOrphans, WORKER_JOB_ARG } from "@fdash/adapters-node";
 import { type JobId, OWNER_IDENTITY, unwrap, VfsPath } from "@fdash/domain";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { type Core, createCore } from "../core/bootstrap.ts";
+import type { Core } from "../core/bootstrap.ts";
+import {
+  createIsolationCore,
+  type IsolationCore,
+  untilStatus,
+  WORKER_ENTRY,
+} from "../test-support/isolation-core.ts";
 
 /**
- * Jobs with real worker processes (brief 15.2, M3 isolation suite): the coordinator, the forked
- * worker pool and the real worker entry run from source on a real temporary directory.
+ * The M3 isolation suite (brief 15.2, 16): jobs in real worker processes, started by the forked
+ * worker pool from the real worker entry, on a real temporary directory and SQLite file. A worker
+ * that crashes, hangs or is cancelled must not affect the server or other jobs, and a job running
+ * when the server dies is resumable after its restart.
  */
-const WORKER_ENTRY = fileURLToPath(new URL("../../../worker/src/main.ts", import.meta.url));
 const TEST_TMP = fileURLToPath(new URL("../../../../.test-tmp/", import.meta.url));
+const SERVER_FIXTURE = fileURLToPath(new URL("../test-support/isolation-server.ts", import.meta.url));
 const p = (text: string) => unwrap(VfsPath.parseText(text));
+
+/** The worker process of a job, found by its command line (never by PID alone). */
+async function workerOf(id: JobId): Promise<number | undefined> {
+  return (await findWorkerOrphans(WORKER_ENTRY, WORKER_JOB_ARG, new Set([id])))[0];
+}
+
+async function untilNoWorker(id: JobId, timeoutMs = 10_000): Promise<void> {
+  const until = Date.now() + timeoutMs;
+  while ((await workerOf(id)) !== undefined) {
+    if (Date.now() > until) throw new Error(`The worker of ${id} is still alive`);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+}
 
 describe("jobs in real worker processes", () => {
   let dir: string;
-  let database: SqliteDatabase;
-  let core: Core;
+  let isolated: IsolationCore | undefined;
 
-  beforeEach(async () => {
+  beforeEach(() => {
     mkdirSync(TEST_TMP, { recursive: true });
     dir = mkdtempSync(join(TEST_TMP, "job-isolation-"));
     mkdirSync(join(dir, "media", "docs"), { recursive: true });
     mkdirSync(join(dir, "media", "out"));
     writeFileSync(join(dir, "media", "docs", "a.txt"), "hello");
-    const logger = new RecordingLogger();
-    const roots = await LocalRootRegistry.open([{ id: "media", path: join(dir, "media"), writable: true }]);
-    database = SqliteDatabase.open(join(dir, "fdash.db"));
-    const clock = { now: () => Date.now() };
-    core = createCore({
-      roots,
-      identity: new FakeIdentityProvider(),
-      access: new FixedAccessPolicy("allow"),
-      logger,
-      clock,
-      ids: new UuidV7IdGenerator(),
-      settings: new InMemoryUserSettingsRepository(),
-      jobs: new SqliteJobRepository(database),
-      plans: new MemoryPlanStore({ clock, ttlMs: 60_000, maxPerUser: 10, maxTotalBytes: 1 << 20 }),
-      pool: new ForkWorkerPool({
-        launcher: new ForkProcessLauncher(),
-        workerEntry: WORKER_ENTRY,
-        runtimeArgs: ["--conditions=@fdash/source"],
-        describeRoot: (rootId) => roots.describeForWorker(rootId),
-        roots,
-        logger,
-        timers: {
-          setTimeout: (callback, ms) => setTimeout(callback, ms),
-          clearTimeout: (handle) => clearTimeout(handle as NodeJS.Timeout),
-          now: () => Date.now(),
-        },
-        heartbeatIntervalMs: 200,
-        heartbeatTimeoutMs: 3_000,
-        cancelGraceMs: 1_000,
-        killGraceMs: 500,
-        verifyCrossDeviceMoveWithChecksum: false,
-      }),
-      events: new InProcessEventBus(logger),
-      limits: {
-        maxConcurrent: 4,
-        maxConcurrentPerRoot: 2,
-        fastLaneSlots: 2,
-        maxWriteFileBytes: 1 << 20,
-        maxUploadBytes: 1 << 20,
-      },
-    });
-    await core.coordinator.start();
+    writeFileSync(join(dir, "media", "docs", "b.txt"), "bbb");
   });
 
-  afterEach(() => {
-    database.close();
+  afterEach((context) => {
+    if (context.task.result?.state === "fail" && isolated !== undefined) {
+      // What the core and the pool logged, kept for diagnosis next to the other test files.
+      writeFileSync(
+        join(TEST_TMP, "job-isolation-failure.log"),
+        JSON.stringify(isolated.logger.records, null, 1),
+      );
+    }
+    isolated?.close();
+    isolated = undefined;
     rmSync(dir, { recursive: true, force: true });
   });
 
-  async function finished(id: JobId, timeoutMs = 10_000) {
-    const until = Date.now() + timeoutMs;
-    for (;;) {
-      const view = unwrap(await core.useCases.getJob.execute(OWNER_IDENTITY, id));
-      if (["succeeded", "failed", "cancelled"].includes(view.job.status)) return view.job;
-      if (Date.now() > until) throw new Error(`Job still ${view.job.status}`);
-      await new Promise((resolve) => setTimeout(resolve, 50));
-    }
+  async function start(options: { readonly heartbeatTimeoutMs?: number } = {}): Promise<Core> {
+    isolated = await createIsolationCore(dir, options);
+    return isolated.core;
   }
 
-  it("copies a file in a worker process and records the job as succeeded", async () => {
+  async function copy(core: Core, source: string): Promise<JobId> {
     const stored = unwrap(
       await core.useCases.preparePlan.execute(OWNER_IDENTITY, {
         kind: "copy",
-        sources: [p("media:/docs/a.txt")],
+        sources: [p(source)],
         targetDir: p("media:/out"),
         conflictPolicy: "ask",
       }),
     );
-    const submitted = unwrap(await core.useCases.submitPlan.execute(OWNER_IDENTITY, stored.plan.id));
-    const job = await finished(submitted.job.id);
-    expect(job.status).toBe("succeeded");
+    return unwrap(await core.useCases.submitPlan.execute(OWNER_IDENTITY, stored.plan.id)).job.id;
+  }
+
+  /** A job whose worker waits for an answer: alive, idle and deterministic. */
+  async function waitingJob(core: Core): Promise<{ readonly id: JobId; readonly pid: number }> {
+    writeFileSync(join(dir, "media", "out", "a.txt"), "old");
+    const id = await copy(core, "media:/docs/a.txt");
+    await untilStatus(core, id, ["waitingInput"]);
+    const pid = await workerOf(id);
+    if (pid === undefined) throw new Error("No worker process found for a waiting job");
+    return { id, pid };
+  }
+
+  /** Another job runs to the end: the server and the pool still work. */
+  async function stillWorks(core: Core): Promise<void> {
+    const id = await copy(core, "media:/docs/b.txt");
+    expect((await untilStatus(core, id, ["succeeded", "failed"])).job.status).toBe("succeeded");
+    expect(readFileSync(join(dir, "media", "out", "b.txt"), "utf8")).toBe("bbb");
+  }
+
+  it("copies a file in a worker process and records the job as succeeded", async () => {
+    const core = await start();
+    const id = await copy(core, "media:/docs/a.txt");
+    expect((await untilStatus(core, id, ["succeeded", "failed"])).job.status).toBe("succeeded");
     expect(readFileSync(join(dir, "media", "out", "a.txt"), "utf8")).toBe("hello");
-  }, 20_000);
+    await untilNoWorker(id);
+  }, 30_000);
+
+  it("asks about an existing file and follows the answer", async () => {
+    const core = await start();
+    const { id } = await waitingJob(core);
+    const view = await untilStatus(core, id, ["waitingInput"]);
+    expect(view.question).toMatchObject({ kind: "conflict", target: p("media:/out/a.txt") });
+    const questionId = view.question?.questionId ?? "";
+    unwrap(
+      await core.useCases.answerJob.execute(OWNER_IDENTITY, id, {
+        questionId,
+        resolution: "overwrite",
+        applyToAll: false,
+      }),
+    );
+    expect((await untilStatus(core, id, ["succeeded", "failed"])).job.status).toBe("succeeded");
+    expect(readFileSync(join(dir, "media", "out", "a.txt"), "utf8")).toBe("hello");
+  }, 30_000);
+
+  it("fails only the job whose worker crashes", async () => {
+    const core = await start();
+    const { id, pid } = await waitingJob(core);
+    process.kill(pid, "SIGKILL");
+    const failed = await untilStatus(core, id, ["failed"]);
+    expect(failed.job.error?.code).toBe("WORKER_CRASHED");
+    await stillWorks(core);
+  }, 30_000);
+
+  it("kills a worker that stops sending heartbeats", async () => {
+    const core = await start({ heartbeatTimeoutMs: 1_500 });
+    const { id, pid } = await waitingJob(core);
+    process.kill(pid, "SIGSTOP");
+    const failed = await untilStatus(core, id, ["failed"]);
+    expect(failed.job.error?.code).toBe("WORKER_UNRESPONSIVE");
+    await untilNoWorker(id);
+    await stillWorks(core);
+  }, 30_000);
+
+  it("cancels a job, also when its worker does not react, and keeps the target untouched", async () => {
+    const core = await start();
+    const polite = await waitingJob(core);
+    unwrap(await core.useCases.cancelJob.execute(OWNER_IDENTITY, polite.id));
+    expect((await untilStatus(core, polite.id, ["cancelled", "failed"])).job.status).toBe("cancelled");
+    await untilNoWorker(polite.id);
+
+    const stuck = await waitingJob(core);
+    process.kill(stuck.pid, "SIGSTOP");
+    unwrap(await core.useCases.cancelJob.execute(OWNER_IDENTITY, stuck.id));
+    expect((await untilStatus(core, stuck.id, ["cancelled", "failed"])).job.status).toBe("cancelled");
+    await untilNoWorker(stuck.id);
+    expect(readFileSync(join(dir, "media", "out", "a.txt"), "utf8")).toBe("old");
+    expect(readdirSync(join(dir, "media", "out")).sort()).toEqual(["a.txt"]);
+    await stillWorks(core);
+  }, 40_000);
+
+  it("makes a job interrupted when the server dies, and resumes it after the restart", async () => {
+    writeFileSync(join(dir, "media", "out", "a.txt"), "old");
+    const server = spawn(process.execPath, ["--conditions=@fdash/source", SERVER_FIXTURE, dir], {
+      stdio: ["ignore", "pipe", "inherit"],
+    });
+    const exited = new Promise((resolve) => server.once("exit", resolve));
+    const line = await new Promise<string>((resolve, reject) => {
+      createInterface({ input: server.stdout }).once("line", resolve);
+      server.once("exit", (code) => reject(new Error(`The server fixture exited with ${String(code)}`)));
+    });
+    const { jobId } = JSON.parse(line) as { jobId: JobId };
+    expect(await workerOf(jobId)).toBeDefined();
+    server.kill("SIGKILL");
+    await exited;
+    // A worker never outlives its server: it exits when its link disconnects.
+    await untilNoWorker(jobId);
+
+    const core = await start();
+    const interrupted = await untilStatus(core, jobId, ["interrupted"]);
+    expect(interrupted.job.notResumable).toBeUndefined();
+    unwrap(await core.useCases.resumeJob.execute(OWNER_IDENTITY, jobId));
+    const asked = await untilStatus(core, jobId, ["waitingInput"]);
+    const questionId = asked.question?.questionId ?? "";
+    unwrap(
+      await core.useCases.answerJob.execute(OWNER_IDENTITY, jobId, {
+        questionId,
+        resolution: "overwrite",
+        applyToAll: false,
+      }),
+    );
+    expect((await untilStatus(core, jobId, ["succeeded", "failed"])).job.status).toBe("succeeded");
+    expect(readFileSync(join(dir, "media", "out", "a.txt"), "utf8")).toBe("hello");
+    expect(existsSync(join(dir, "fdash.db"))).toBe(true);
+  }, 40_000);
 });

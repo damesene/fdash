@@ -79,6 +79,17 @@ describe("ForkProcessLauncher (probe)", () => {
     expect(child.send({ late: true })).toBe(false);
   });
 
+  it("a child that closes its transport ends by itself, binary pipes included", async () => {
+    const child = spawn("closing-peer.mjs");
+    await nextMessage(child, "ready");
+    const last = nextMessage(child, "last");
+    const exit = exited(child);
+    child.send({ type: "finish" });
+    await last;
+    // The child's pending read on its binary input pipe ends only when the parent's end closes.
+    expect(await exit).toEqual({ code: 0, signal: null });
+  });
+
   it("gives the child only the environment in the spec, nothing inherited", async () => {
     const child = launcher.spawn({ entry: join(fixtures, "echo-child.mjs"), env: { FDASH_PROBE: "1" } });
     started.push(child);

@@ -139,3 +139,4 @@ Significant decisions get an ADR in `adr/` instead.
 - 2026-12-20: M3 web: until file watching (M4), a finished job and every `resync` refresh all open listings; an upload refreshes its folder.
 - 2026-12-20: M3 web: uploads first try `conflict=fail`; the names that exist are then asked about once (skip, keep both, overwrite) for all of them.
 - 2026-12-20: M3 web: closing the conflict dialog leaves the job waiting; the jobs drawer offers "Answer" to reopen it.
+- 2026-12-20: M3 (fix found by the isolation suite): `StreamTransport` ends its outgoing binary pipe when it disconnects. A worker reads its input pipe with a blocking read in Node's thread pool; while the server kept its end open, a finished worker could not exit and every job was recorded only when the heartbeat timeout killed it. The isolation suite now uses a 30 s heartbeat timeout so a finished worker must end by itself.
