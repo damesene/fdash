@@ -1,13 +1,18 @@
-import { dirname, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import {
   AllowAllAccessPolicy,
+  InProcessEventBus,
   JsonUserSettingsRepository,
   LocalRootRegistry,
   loadConfig,
   PinoLogger,
   SingleUserIdentityProvider,
   SystemClock,
+  UuidV7IdGenerator,
 } from "@fdash/adapters-node";
+import { MemoryPlanStore, SqliteDatabase, SqliteJobRepository } from "@fdash/adapters-node/server";
+import type { WorkerPool } from "@fdash/application";
+import { domainError, err } from "@fdash/domain";
 import { createCore } from "./core/bootstrap.ts";
 import { createHttpServer } from "./transport/http/create-http-server.ts";
 
@@ -35,14 +40,39 @@ if (!stored.ok) {
   process.exit(1);
 }
 
+const clock = new SystemClock();
+// Brief 10.3: the job database lives next to the configuration, on a local disk.
+const database = SqliteDatabase.open(join(dirname(configFile), "fdash.db"));
+// Replaced by the forked worker pool in M3 item 6; until then jobs fail to start with this error.
+const pool: WorkerPool = {
+  start: () => err(domainError("IO_ERROR", "Job workers are not available in this build yet")),
+  cleanupOrphans: async () => undefined,
+};
 const core = createCore({
   roots: await LocalRootRegistry.open(config.roots),
   identity: new SingleUserIdentityProvider(),
   access: new AllowAllAccessPolicy(),
   logger,
-  clock: new SystemClock(),
+  clock,
+  ids: new UuidV7IdGenerator(),
   settings,
+  jobs: new SqliteJobRepository(database),
+  plans: new MemoryPlanStore({
+    clock,
+    ttlMs: config.plans.ttlMinutes * 60_000,
+    maxPerUser: config.plans.maxPerUser,
+    maxTotalBytes: config.plans.maxTotalMegabytes * 1024 * 1024,
+  }),
+  pool,
+  events: new InProcessEventBus(logger),
+  limits: {
+    maxConcurrent: config.jobs.maxConcurrent,
+    maxConcurrentPerRoot: config.jobs.maxConcurrentPerRoot,
+    fastLaneSlots: config.jobs.fastLaneSlots,
+    maxWriteFileBytes: config.plans.maxWriteFileKilobytes * 1024,
+  },
 });
+await core.coordinator.start();
 
 const app = await createHttpServer(core, {
   publicUrl: config.server.publicUrl,

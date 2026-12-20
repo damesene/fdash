@@ -179,7 +179,7 @@ describe("JobCoordinator", () => {
     worker?.emit({ type: "question", question });
     await coordinator.idle();
     expect(await status(copying.id)).toBe("waitingInput");
-    expect(coordinator.pendingQuestion(copying.id)).toEqual(question);
+    expect(coordinator.live(copying.id)?.question).toEqual(question);
     expect(events.ofType("job.question")).toHaveLength(1);
     const wrong = await coordinator.answer(copying.id, {
       questionId: "q2",
@@ -190,7 +190,7 @@ describe("JobCoordinator", () => {
     unwrap(await coordinator.answer(copying.id, { questionId: "q1", resolution: "skip", applyToAll: true }));
     expect(await status(copying.id)).toBe("running");
     expect(worker?.answers).toEqual([{ questionId: "q1", resolution: "skip", applyToAll: true }]);
-    expect(coordinator.pendingQuestion(copying.id)).toBeUndefined();
+    expect(coordinator.live(copying.id)?.question).toBeUndefined();
   });
 
   it("fails a job whose worker crashes, hangs or breaks the protocol, and keeps the others running", async () => {

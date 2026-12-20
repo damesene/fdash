@@ -10,7 +10,7 @@ import {
 } from "@fdash/domain";
 import type { JobAnswer } from "../jobs.ts";
 import type { FileWatcher, Unsubscribe } from "../ports/file-watcher.ts";
-import type { JobScheduler } from "../ports/job-scheduler.ts";
+import type { JobScheduler, LiveJob } from "../ports/job-scheduler.ts";
 import type { WorkerEvent, WorkerHandle, WorkerPool, WorkerStartRequest } from "../ports/worker-pool.ts";
 
 /** Records what use cases ask the scheduler to do. */
@@ -32,6 +32,13 @@ export class FakeJobScheduler implements JobScheduler {
   async answer(id: JobId, answer: JobAnswer): Promise<Result<void, DomainError>> {
     this.answers.push({ id, answer });
     return ok();
+  }
+
+  /** Live states a test sets up (`liveJobs.set(id, ...)`). */
+  readonly liveJobs = new Map<JobId, LiveJob>();
+
+  live(id: JobId): LiveJob | undefined {
+    return this.liveJobs.get(id);
   }
 }
 

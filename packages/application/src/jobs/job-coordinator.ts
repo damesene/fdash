@@ -16,7 +16,7 @@ import type { JobAnswer, JobQuestion } from "../jobs.ts";
 import type { Clock } from "../ports/clock.ts";
 import type { EventPublisher } from "../ports/event-publisher.ts";
 import type { JobRepository } from "../ports/job-repository.ts";
-import type { JobScheduler } from "../ports/job-scheduler.ts";
+import type { JobScheduler, LiveJob } from "../ports/job-scheduler.ts";
 import type { Logger } from "../ports/logger.ts";
 import type { WorkerEvent, WorkerHandle, WorkerPool } from "../ports/worker-pool.ts";
 
@@ -174,14 +174,12 @@ export class JobCoordinator implements JobScheduler {
     });
   }
 
-  /** The question a job waits on, for clients that connect while it waits. */
-  pendingQuestion(id: JobId): JobQuestion | undefined {
-    return this.#running.get(id)?.question;
-  }
-
-  /** The live state of a running job (progress is kept in memory between saves). */
-  liveJob(id: JobId): Job | undefined {
-    return this.#running.get(id)?.job;
+  live(id: JobId): LiveJob | undefined {
+    const running = this.#running.get(id);
+    if (running === undefined) return undefined;
+    return running.question === undefined
+      ? { job: running.job }
+      : { job: running.job, question: running.question };
   }
 
   /** Resolves once every request and worker event received so far is handled (for tests). */

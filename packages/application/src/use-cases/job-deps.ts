@@ -1,0 +1,27 @@
+import type { Job } from "@fdash/domain";
+import type { JobQuestion } from "../jobs.ts";
+import type { RootResolver } from "../mounts/root-resolver.ts";
+import type { AccessPolicy } from "../ports/access-policy.ts";
+import type { Clock } from "../ports/clock.ts";
+import type { IdGenerator } from "../ports/id-generator.ts";
+import type { JobRepository } from "../ports/job-repository.ts";
+import type { JobScheduler } from "../ports/job-scheduler.ts";
+import type { PlanStore } from "../ports/plan-store.ts";
+
+/** Dependencies of the plan and job use cases. */
+export interface JobDeps {
+  readonly resolver: RootResolver;
+  readonly access: AccessPolicy;
+  readonly plans: PlanStore;
+  readonly jobs: JobRepository;
+  readonly scheduler: JobScheduler;
+  readonly ids: IdGenerator;
+  readonly clock: Clock;
+  readonly limits: { readonly maxWriteFileBytes: number };
+}
+
+/** A job as clients see it: the stored record with live progress and the pending question. */
+export interface JobView {
+  readonly job: Job;
+  readonly question?: JobQuestion;
+}

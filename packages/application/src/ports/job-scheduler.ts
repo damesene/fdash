@@ -1,5 +1,5 @@
 import type { DomainError, Job, JobId, Result } from "@fdash/domain";
-import type { JobAnswer } from "../jobs.ts";
+import type { JobAnswer, JobQuestion } from "../jobs.ts";
 
 /**
  * Accepts jobs for execution and controls running ones. Implemented by `JobCoordinator` in the
@@ -18,4 +18,15 @@ export interface JobScheduler {
 
   /** Delivers the answer to the job's pending question. */
   answer(id: JobId, answer: JobAnswer): Promise<Result<void, DomainError>>;
+
+  /**
+   * What only the scheduler knows about an active job: its live state (progress is kept in memory
+   * between saves) and the question it waits on. `undefined` when the job is not active.
+   */
+  live(id: JobId): LiveJob | undefined;
+}
+
+export interface LiveJob {
+  readonly job: Job;
+  readonly question?: JobQuestion;
 }

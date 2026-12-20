@@ -12,6 +12,7 @@ export {
 } from "./in-memory-settings-repositories.ts";
 export { createTransportPair, InMemoryTransport } from "./in-memory-transport.ts";
 export { InMemoryVfs, type InMemoryVfsOptions } from "./in-memory-vfs.ts";
+export { jobTestDeps } from "./job-test-deps.ts";
 export { RecordingEventPublisher } from "./recording-event-publisher.ts";
 export { type LogRecord, RecordingLogger } from "./recording-logger.ts";
 export { SequentialIdGenerator } from "./sequential-id-generator.ts";

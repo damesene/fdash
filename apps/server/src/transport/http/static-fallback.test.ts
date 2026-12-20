@@ -10,6 +10,7 @@ import {
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createCore } from "../../core/bootstrap.ts";
+import { jobTestDeps } from "../../test-support/job-test-deps.ts";
 import { createHttpServer } from "./create-http-server.ts";
 
 const BASE = fileURLToPath(new URL("../../../../../.test-tmp/", import.meta.url));
@@ -31,6 +32,7 @@ describe("serving the web app", () => {
       logger: new RecordingLogger(),
       clock: new SystemClock(),
       settings: new InMemoryUserSettingsRepository(),
+      ...jobTestDeps(new SystemClock()),
     });
     app = await createHttpServer(core, { publicUrl: null, version: "test", osPaths: [], staticDir: web });
     await app.ready();

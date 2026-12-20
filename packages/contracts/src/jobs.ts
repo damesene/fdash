@@ -72,6 +72,8 @@ export const JobSchema = z.object({
   startedAt: TimestampSchema.optional(),
   finishedAt: TimestampSchema.optional(),
   attempt: z.int().positive(),
+  /** An interrupted job that cannot be resumed, only discarded, and why (ADR-0018, G37). */
+  notResumable: z.object({ reason: z.string() }).optional(),
 });
 
 export const SubmitJobRequestSchema = z.object({

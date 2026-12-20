@@ -21,6 +21,7 @@ import type { FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { createCore } from "../../core/bootstrap.ts";
+import { jobTestDeps } from "../../test-support/job-test-deps.ts";
 import { createHttpServer } from "./create-http-server.ts";
 import { HTTP_STATUS_BY_CODE } from "./error-mapping.ts";
 import { registerRoute } from "./register-route.ts";
@@ -64,6 +65,7 @@ describe("HTTP transport", () => {
       logger,
       clock,
       settings: new InMemoryUserSettingsRepository(),
+      ...jobTestDeps(clock),
     });
     app = await createHttpServer(core, { publicUrl, version: "1.2.3" });
     const idempotency = new IdempotencyCache<unknown>({ clock, ttlMs: 60_000, maxEntries: 100 });

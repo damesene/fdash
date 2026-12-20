@@ -8,6 +8,7 @@ import { CSRF_HEADER, UserSettingsResponseSchema } from "@fdash/contracts";
 import type { FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createCore } from "../../../core/bootstrap.ts";
+import { jobTestDeps } from "../../../test-support/job-test-deps.ts";
 import { createHttpServer } from "../create-http-server.ts";
 
 describe("settings routes", () => {
@@ -21,6 +22,7 @@ describe("settings routes", () => {
       logger: new RecordingLogger(),
       clock: new SystemClock(),
       settings: new InMemoryUserSettingsRepository(),
+      ...jobTestDeps(new SystemClock()),
     });
     app = await createHttpServer(core, { publicUrl: null, version: "test", osPaths: [] });
     await app.ready();

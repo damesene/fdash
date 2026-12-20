@@ -8,6 +8,7 @@ import { FixedAccessPolicy } from "../testing/fixed-access-policy.ts";
 import { InMemoryRootRegistry } from "../testing/in-memory-root-registry.ts";
 import { InMemoryUserSettingsRepository } from "../testing/in-memory-settings-repositories.ts";
 import { InMemoryVfs } from "../testing/in-memory-vfs.ts";
+import { jobTestDeps } from "../testing/job-test-deps.ts";
 import { decodeUtf8 } from "../testing/utf8.ts";
 import { createUseCases } from "./use-cases.ts";
 
@@ -34,6 +35,7 @@ function setup() {
       resolver,
       access: new FixedAccessPolicy("allow"),
       settings: new InMemoryUserSettingsRepository(),
+      ...jobTestDeps(clock),
     }),
   };
 }
@@ -108,6 +110,7 @@ describe("read use cases", () => {
       resolver,
       access: new FixedAccessPolicy("allow"),
       settings: new InMemoryUserSettingsRepository(),
+      ...jobTestDeps(clock),
     });
     const root = await useCases.getRoot.execute(OWNER_IDENTITY, p("media:/b.zip//acme-zip.zip:/"));
     expect(root.ok && root.value.label).toBe("b.zip");
@@ -133,6 +136,7 @@ describe("read use cases", () => {
       resolver: new RootResolver({ registry: roots, clock, idleGraceMs: 1 }),
       access,
       settings: new InMemoryUserSettingsRepository(),
+      ...jobTestDeps(clock),
     });
     const result = await useCases.readContent.execute(OWNER_IDENTITY, p("media:/open-link"));
     expect(!result.ok && result.error.code).toBe("PERMISSION_DENIED");

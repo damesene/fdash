@@ -110,3 +110,10 @@ Significant decisions get an ADR in `adr/` instead.
 - 2026-12-20: M3: within a lane, a queued job whose root is at its limit does not block later jobs for other roots; among jobs that can start, the order stays FIFO.
 - 2026-12-20: M3: a job whose worker reports success after the user asked to cancel ends as `cancelled` (the brief 5.4 table has no `cancelling -> succeeded`); its result is kept. A job waiting for input whose worker ends passes through `running` to `failed`.
 - 2026-12-20: M3: `JobCoordinator` handles requests and worker events one after another on one internal chain, so saves and status changes never interleave.
+- 2026-12-20: M3: a submitted job takes its plan's id, so submitting the same plan twice returns the first job (idempotent by plan id, ADR-0017 and G38) even after the pending plan is gone.
+- 2026-12-20: M3: `AccessPolicy` gets a `plan` resource (`planId`, `ownerId`) for reading, discarding and submitting pending plans; the paths in the plan are checked as `path` resources as before.
+- 2026-12-20: M3: someone else's job or plan looks missing (`NOT_FOUND`, `PLAN_EXPIRED`), never forbidden, so ids reveal nothing.
+- 2026-12-20: M3: removing a job refuses queued and active jobs (`INVALID_TRANSITION`, cancel first); an interrupted job or a draft is cancelled, then removed.
+- 2026-12-20: M3: SQLite schema migrations are SQL strings in `migrations.ts` instead of separate `.sql` files (brief 10.3 says files), so the built package needs no asset copying; numbering and `schema_meta` are as in the brief.
+- 2026-12-20: M3: `jobs` stores `result_json`, `step_ref_format` and `not_resumable` besides the brief's columns; a job whose step format differs from this build is not resumable.
+- 2026-12-20: M3: `MemoryPlanStore` estimates plan size from path text and `writeFile` content; eviction removes the owner's least recently used plans beyond `maxPerUser`, then anyone's beyond `maxTotalMegabytes`, never the plan just stored.

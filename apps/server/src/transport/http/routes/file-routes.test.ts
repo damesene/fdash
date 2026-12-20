@@ -12,6 +12,7 @@ import { CSRF_HEADER, DirectoryListingSchema, EntrySchema, encodeQuery, RootSche
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createCore } from "../../../core/bootstrap.ts";
+import { jobTestDeps } from "../../../test-support/job-test-deps.ts";
 import { createHttpServer } from "../create-http-server.ts";
 
 // Real directories on disk, under <repo>/.test-tmp (never the memory-backed /tmp).
@@ -45,6 +46,7 @@ describe("file routes over a real root", () => {
       logger: new RecordingLogger(),
       clock: new SystemClock(),
       settings: new InMemoryUserSettingsRepository(),
+      ...jobTestDeps(new SystemClock()),
     });
     app = await createHttpServer(core, { publicUrl: null, version: "test", osPaths: [media] });
     await app.ready();

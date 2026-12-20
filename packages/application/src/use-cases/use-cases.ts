@@ -4,13 +4,19 @@ import type { RootRegistry } from "../ports/root-registry.ts";
 import type { UserSettingsRepository } from "../ports/user-settings-repository.ts";
 import { GetRoot } from "./get-root.ts";
 import { GetSettings } from "./get-settings.ts";
+import { AnswerJob, CancelJob, DiscardJob, ResumeJob } from "./job-control.ts";
+import type { JobDeps } from "./job-deps.ts";
+import { GetJob, ListJobs } from "./job-queries.ts";
 import { ListDirectory } from "./list-directory.ts";
 import { ListRoots } from "./list-roots.ts";
+import { DiscardPlan, GetPlan } from "./pending-plans.ts";
+import { PreparePlan } from "./prepare-plan.ts";
 import { ReadContent } from "./read-content.ts";
 import { StatEntry } from "./stat-entry.ts";
+import { SubmitPlan } from "./submit-plan.ts";
 import { UpdateSettings } from "./update-settings.ts";
 
-export interface UseCaseDeps {
+export interface UseCaseDeps extends JobDeps {
   readonly roots: RootRegistry;
   /** Resolves any path, mounts included, to its provider. */
   readonly resolver: RootResolver;
@@ -32,6 +38,16 @@ export function createUseCases(deps: UseCaseDeps) {
     readContent: new ReadContent(deps),
     getSettings: new GetSettings(deps),
     updateSettings: new UpdateSettings(deps),
+    preparePlan: new PreparePlan(deps),
+    getPlan: new GetPlan(deps),
+    discardPlan: new DiscardPlan(deps),
+    submitPlan: new SubmitPlan(deps),
+    listJobs: new ListJobs(deps),
+    getJob: new GetJob(deps),
+    cancelJob: new CancelJob(deps),
+    answerJob: new AnswerJob(deps),
+    resumeJob: new ResumeJob(deps),
+    discardJob: new DiscardJob(deps),
   } as const;
 }
 
