@@ -22,6 +22,9 @@ const SYNC_MODULE_REGEX = "/^(node:)?(fs|child_process|zlib|crypto)$/";
 const SYNC_MESSAGE =
   "Synchronous calls block every request and job: use the asynchronous API (startup code goes in main.ts).";
 
+/** Lines of code per file (blank lines and comments not counted). */
+const MAX_LINES = { max: 300, skipBlankLines: true, skipComments: true };
+
 const literalTestIds = [
   {
     selector:
@@ -88,6 +91,23 @@ export default tseslint.config(
     },
   },
 
+  {
+    // One concept per file (AGENTS.md "Coding conventions"): a production file or page object over
+    // 300 lines of code is split by meaning. Proven by tooling/architecture/src/max-lines.test.ts.
+    files: ["**/*.ts", "**/*.tsx"],
+    ignores: [
+      // Tests read best as one file per unit under test, with every case next to its fixtures.
+      "**/*.test.ts",
+      "**/*.test.tsx",
+      "e2e/**/*.spec.ts",
+      // Test support and in-memory fakes mirror whole ports for tests; they are not shipped.
+      "**/test-support/**",
+      "**/src/testing/**",
+      // The i18n dictionaries are data (every UI string of a locale), not code to split.
+      "apps/web/src/i18n/*.ts",
+    ],
+    rules: { "max-lines": ["error", MAX_LINES] },
+  },
   {
     // data-testid values must be literals so tooling/architecture/src/testids.test.ts can check them against the registry.
     files: ["**/*.ts", "**/*.tsx"],
