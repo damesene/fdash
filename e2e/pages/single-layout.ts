@@ -209,19 +209,24 @@ export class SingleLayout {
   }
 
   /**
-   * Drags the shown page halfway to the left, holds, lets go and returns its left edge on every
-   * frame after the release (it should glide to the next page, not jump).
+   * Drags the shown page halfway to the left, holds and lets go. Returns its left edge on every
+   * frame after the release, how many distinct positions lay between the start and the end (a
+   * glide has several, a jump none) and whether it only ever moved left.
    */
-  async releaseHalfwayLeft(): Promise<number[]> {
+  async releaseHalfwayLeft(): Promise<{ positions: number[]; between: number; onlyForward: boolean }> {
     await this.expectSettled();
     const page = this.#shownPage;
     const from = await this.touch.pointOf(page, 0.8, 0.5);
     const to = await this.touch.pointOf(page, 0.3, 0.5);
     await this.touch.press(from);
     await this.touch.moveTo(from, to, 300, 12);
-    const frames = await this.touch.releaseWatching(to, page);
+    const positions = await this.touch.releaseWatching(to, page);
     await this.expectSettled();
-    return frames;
+    const first = positions[0] ?? 0;
+    const last = positions[positions.length - 1] ?? 0;
+    const between = new Set(positions.filter((x) => x < first - 1 && x > last + 1).map(Math.round)).size;
+    const onlyForward = positions.every((x, i) => i === 0 || x <= (positions[i - 1] ?? x) + 0.5);
+    return { positions, between, onlyForward };
   }
 
   /** Swipes the shown page to the left (towards the next tab). */

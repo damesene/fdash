@@ -109,15 +109,10 @@ test("a page let go halfway glides on to the next tab instead of jumping", async
   await single.swipeRight();
   await expect(single.activeTab).toHaveAccessibleName("src");
 
-  const frames = await single.releaseHalfwayLeft();
+  const glide = await single.releaseHalfwayLeft();
   await expect(single.activeTab).toHaveAccessibleName("dst");
-  // The released page keeps moving left over several frames, never back, and ends off screen.
-  const first = frames[0] ?? 0;
-  const last = frames[frames.length - 1] ?? 0;
-  const between = new Set(frames.filter((x) => x < first - 1 && x > last + 1).map(Math.round));
-  expect(
-    between.size,
-    `positions after the release: ${frames.map(Math.round).join(", ")}`,
-  ).toBeGreaterThanOrEqual(3);
-  expect(frames.every((x, i) => i === 0 || x <= (frames[i - 1] ?? x) + 0.5)).toBe(true);
+  // The released page keeps moving left over several frames and never back.
+  const shown = `positions after the release: ${glide.positions.map(Math.round).join(", ")}`;
+  expect(glide.between, shown).toBeGreaterThanOrEqual(3);
+  expect(glide.onlyForward, shown).toBe(true);
 });

@@ -10,6 +10,15 @@ export interface Point {
  * Waits until the page had neither scrolling nor pointer events for 150 ms (at most 3 s): the list
  * and the pages came to rest after a gesture, so the next touch starts a new one.
  */
+/** What `releaseWatching` reads from the watched element (the e2e code has no DOM types). */
+interface FrameElement {
+  readonly isConnected: boolean;
+  getBoundingClientRect(): { readonly x: number };
+  readonly ownerDocument: {
+    readonly defaultView: { requestAnimationFrame(callback: () => void): number } | null;
+  };
+}
+
 const QUIET = `new Promise((done) => {
   let timer;
   const events = ["scroll", "pointermove", "pointerdown", "pointerup"];
@@ -118,7 +127,7 @@ export class Touch {
       await pause(40);
       await this.#send("touchMove", point);
     }
-    const frames = await watched.evaluateHandle((element) => {
+    const frames = await watched.evaluateHandle((element: FrameElement) => {
       const positions: number[] = [];
       const view = element.ownerDocument.defaultView;
       // Until the element leaves the page (a page that turned away may be replaced).
@@ -132,7 +141,7 @@ export class Touch {
     });
     await this.#send("touchEnd");
     await this.#page.evaluate(QUIET);
-    return await frames.jsonValue();
+    return frames.jsonValue();
   }
 
   /** Long-presses `source`, then drags it onto the element `target` resolves to once it shows. */
