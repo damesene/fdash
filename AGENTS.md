@@ -191,6 +191,12 @@ Additional rules:
 - Design tokens are CSS variables named `--fd-*` (colours, fonts, spacing, radius, density). Use
   them through Tailwind utilities; never hard-code colours or pixel sizes (`[13px]`, `#fff`,
   `rgb(...)`) in class names.
+- Colours come in two tiers in `theme.css`: the primitive palette (`--fd-palette-*`, the only
+  colour literals) is used by `theme.css` alone; components use semantic tokens named by role
+  (`--fd-header-bg`, `--fd-selected-fg`, `--fd-cursor-outline`), through utilities of the same
+  name (`bg-header-bg`). A new colour need is a new semantic token, never a palette reference.
+  Text tokens keep WCAG AA contrast on their surfaces in both themes
+  (`tooling/architecture/src/theme-tokens.test.ts`).
 - Density and theme switch with `data-input="fine"|"coarse"`, `data-density="compact"|"comfortable"`
   and `data-theme` on `UiRoot`, not with JavaScript conditions on sizes. Touch targets come from
   `--fd-hit-area` (44 px on coarse). Sizes JavaScript needs as numbers live in
@@ -200,8 +206,8 @@ Additional rules:
 - Apps build UI only from `ui-kit` primitives (`Button`, `IconButton`, `Dialog`, `Sheet`, `Menu`,
   `Toolbar`, ...), never from raw `<button>`, `<dialog>` or `role="menu"`; a new kind of control is
   a new primitive.
-- Enforced by `tooling/architecture/src/styling.test.ts` and ESLint (raw `<button>`, `<dialog>`,
-  `input type=button` and `role="menu"` are banned in apps/web).
+- Enforced by `tooling/architecture/src/styling.test.ts`, `theme-tokens.test.ts` and ESLint (raw
+  `<button>`, `<dialog>`, `input type=button` and `role="menu"` are banned in apps/web).
 
 ## Layout and input
 

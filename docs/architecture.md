@@ -190,7 +190,8 @@ apps/web/src/ui/
     layout-props.ts          LayoutProps: header, workspace and bar models, the frame's slots
     shell-frame.tsx          ShellFrame: header, notices, drag layer, jobs drawer, bar, in order
     header-actions.ts        headerItems (web-core) with labels, icons, the jobs count
-    header-notices.tsx       title, notice and reconnecting, shared by the headers
+    header-notices.tsx       notice and reconnecting, shared by the headers
+    app-icon.ts              the app icon the headers show (the generated favicon)
     dual/                    DualLayout = DesktopHeader + two Panels + FunctionKeys
     single/                  SingleLayout = PhoneHeader + SingleWorkspace (tab strip, path bar,
                              Pager with single-pages.tsx) + PhoneActionBar (action-bar-buttons.ts:
@@ -235,20 +236,42 @@ shadcn/ui style, all in `ui-kit`.
   `--fd-*` tokens, the density and theme switches and the html/body/#root base (exactly the
   viewport, `100dvh` with a `100vh` fallback, `overflow: hidden`, `overscroll-behavior: none`).
   No class selectors.
-- **Tokens** (CSS variables, the names plugins receive in M5): colours `--fd-surface`, `--fd-fg`,
-  `--fd-muted`, `--fd-border`, `--fd-accent`, `--fd-accent-fg`, `--fd-accent-subtle`, `--fd-info`,
-  `--fd-hover`, `--fd-cursor`, `--fd-cursor-active`, `--fd-cursor-active-fg`, `--fd-selected`,
-  `--fd-danger`, `--fd-danger-fg`, `--fd-backdrop`; type `--fd-font-sans`, `--fd-font-mono`,
-  `--fd-font-size`; spacing unit `--fd-space`; radii `--fd-radius-sm|md|lg`; density
-  `--fd-control-height`, `--fd-row-height`, `--fd-row2-height`, `--fd-row-icon-size`,
-  `--fd-row-icon-hit`, `--fd-name-size`, `--fd-meta-size`, `--fd-icon-size`, `--fd-bar-height`,
-  `--fd-strip-height`, `--fd-hit-area`, `--fd-control-gap`; `--fd-selected-bg` for selected
-  two-line rows. Tailwind maps them to utilities (`bg-surface`, `text-muted`, `border-border`,
-  `h-control`, `h-row`, `h-bar`, `text-name`, `rounded-md`, `p-2` = 2 x `--fd-space`); its default
-  palette is removed.
-- **Themes**: colours are system colours or `light-dark()`, so `color-scheme` switches them.
-  `data-theme="light"|"dark"` overrides; without it the OS preference (`prefers-color-scheme`)
-  applies.
+- **Tokens** (CSS variables, the names plugins receive in M5). Colours have two tiers:
+  - the **primitive palette** `--fd-palette-*` (`white`, `black`, `gray-50` to `gray-950`,
+    `blue-50` to `blue-950`, `red-200` to `red-950`; the numbers are lightness steps): the only
+    colour literals (hex), used by `theme.css` alone and not mapped to utilities;
+  - **semantic tokens** by role, each mapped to a utility of the same name without `--fd-`
+    (`--fd-header-bg` -> `bg-header-bg`): text `--fd-fg`, `--fd-muted-fg`; lines `--fd-border`;
+    controls and overlays `--fd-surface`, `--fd-hover-bg`, `--fd-backdrop`; `--fd-accent`,
+    `--fd-accent-fg`, `--fd-danger`, `--fd-danger-fg`; `--fd-notice-bg`, `--fd-clipboard-bg`,
+    `--fd-folder-icon-fill`; screen areas top to bottom `--fd-header-bg`, `--fd-tabs-bg`,
+    `--fd-tab-active-bg` (= `--fd-list-bg`, the active tab joins its panel), `--fd-pathbar-bg`,
+    `--fd-pathbar-active-bg` (accent tint in the active panel), `--fd-columns-bg`,
+    `--fd-columns-hover-bg`, `--fd-columns-sort-fg` (the sorted column), `--fd-list-bg`,
+    `--fd-statusbar-bg` (= `--fd-header-bg`, status lines and the function-key or action bar); row
+    states `--fd-selected-fg`, `--fd-selected-bg`, `--fd-cursor-outline`,
+    `--fd-cursor-inactive-outline`, `--fd-drop-outline`.
+
+  Type `--fd-font-sans`, `--fd-font-mono`, `--fd-font-size`; spacing unit `--fd-space`; radii
+  `--fd-radius-sm|md|lg`; density `--fd-control-height`, `--fd-row-height`, `--fd-row2-height`,
+  `--fd-row-icon-size`, `--fd-row-icon-hit`, `--fd-name-size`, `--fd-meta-size`, `--fd-icon-size`,
+  `--fd-app-icon-size`, `--fd-bar-height`, `--fd-strip-height`, `--fd-hit-area`,
+  `--fd-control-gap`. Tailwind maps them to utilities (`bg-list-bg`, `text-muted-fg`,
+  `border-border`, `h-control`, `h-row`, `h-bar`, `size-app-icon`, `text-name`, `rounded-md`,
+  `p-2` = 2 x `--fd-space`); its default palette is removed.
+- **Row states** (Total Commander style, owner 2026-12-20): a selected details row is drawn in
+  `--fd-selected-fg`, never bold and with no fill; a selected two-line (phone) row gets
+  `--fd-selected-bg`. The cursor is a 1 px outline inside the row with no fill, so the selection
+  stays visible under it: solid `--fd-cursor-outline` (accent) in the active panel, dashed
+  `--fd-cursor-inactive-outline` (muted) in the other one; it follows the panel's activity, not
+  the list's focus, and is drawn with a fine pointer only. Lists draw no frame: the active panel
+  shows in its cursor and its accent-tinted path row. Moving the cursor never changes the
+  selection; it is cleared when the tab leaves the folder.
+- **Themes**: semantic colours are `light-dark()` pairs of palette entries, so `color-scheme`
+  switches them. `data-theme="light"|"dark"` overrides; without it the OS preference
+  (`prefers-color-scheme`) applies. Text tokens meet WCAG AA (4.5:1) on every surface they are
+  drawn on and outlines 3:1 on the list, in both themes, and neighbouring areas differ;
+  `tooling/architecture/src/theme-tokens.test.ts` computes this from `theme.css`.
 - **Density**: `data-input="fine"` (compact desktop: 24 px controls, 28 px rows, no hit-area
   extension) or `"coarse"` (36 px controls, 44 px hit area), and on coarse input
   `data-density="compact"` (default: 36 px rows, 48 px action bar) or `"comfortable"` (44 px rows,
@@ -263,16 +286,17 @@ shadcn/ui style, all in `ui-kit`.
   and `data-theme`, hosts overlay portals; `useInputDensity` and `useDensity` stay inside ui-kit), `Button` (`default`,
   `primary`, `danger`, `ghost`; sizes `md`, `sm`, `icon`, `bar`, `item`; `asChild`), `IconButton`
   (label required; tooltip on hover or a held touch), `Icon` (the lucide icons by name),
-  `Dialog` with `DialogActions` (modal, title required), `Sheet` (bottom sheet), `Modal` (`Sheet`
-  on coarse input, `Dialog` on fine), `Menu` (sheet on
-  coarse, dropdown or dialog on fine), `Toolbar` with `ToolbarButton`, `ToolbarItem` and
+  `AppIcon` (the app icon in the headers), `Dialog` with `DialogActions` (modal, title
+  required), `Sheet` (bottom sheet), `Modal` (`Sheet` on coarse input, `Dialog` on fine), `Menu`
+  (sheet on coarse, dropdown or dialog on fine), `Toolbar` with `ToolbarButton`, `ToolbarItem` and
   `ToolbarSeparator` (roving focus), form controls `Input`, `Select`, `Checkbox`, `Field`,
   `FieldGroup`, `FormError`, `ChoiceList`, and `PullIndicator`. The app's components
   (`FileList` with `FileRow`, `ActionBar`, `FunctionKeyBar`, `TabStrip`, `PathBar`, ...) are built
   from them. Apps build their UI from these, so a change is made once.
 - **Enforced** by `tooling/architecture/src/styling.test.ts` (one style file, no class selectors
   in it, inline styles only for custom properties, no hard-coded colours or pixel sizes in
-  arbitrary values) and an ESLint rule banning raw `<button>`, `<dialog>`, `input type=button`
+  arbitrary values), `theme-tokens.test.ts` (no palette use outside `theme.css`, utilities named
+  like their semantic token, literals only in the palette, contrast) and an ESLint rule banning raw `<button>`, `<dialog>`, `input type=button`
   and `role="menu"` in apps/web. `theme.css` imports Tailwind with its preflight.
 
 ## UI tests
