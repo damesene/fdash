@@ -190,3 +190,22 @@ another dialog, R-W3 server text still shown in four places) and 3 nits.
 All eleven are fixed with tests (decisions log 2026-12-20, "M3 recheck" lines; STATUS C-47), except
 two small parts recorded there: a job waiting for the startup cleanup shows `running`, and the
 test of three failed upload attempts under one key is missing.
+
+## Final recheck (after 82b4253)
+
+**Clean.** R-B1 to R-B5 and R-W1 to R-W6 are fixed; R-B1 and R-B4 in part, the rest recorded in the
+decisions log. `pnpm check` green (940 tests plus the perf run), `pnpm test:e2e` 33 of 33. Four
+nits, accepted:
+
+- R-F1: the hard-link rename branches that depend on the volume's case rule are tested only on the
+  volume the tests run on (the reviewers' probes disagreed on whether `.test-tmp` is case-insensitive
+  here); the other branch was checked by reading.
+- R-F2 (unverified, case-insensitive volumes only, older than this commit): moving `Docs/a.txt` to
+  `docs/a.txt` with overwrite, while the file has another hard link elsewhere, removes the name from
+  that folder; the data stays under the other link. Carried to M6 with the G45 name-rule capability.
+- R-F3: a plan whose request was aborted before its answer arrived waits for its expiry instead of
+  being discarded; the decisions log line now says so.
+- R-F4: if moving a file back from its `.fdash-tmp-*` name fails, the error does not name that
+  location; nothing is lost (the file has another link). Carried to M6 with R-F2.
+
+M3 meets its acceptance criteria and is tagged `m3-done`.

@@ -1,12 +1,12 @@
 # Status
 
-**Current:** M3 (jobs, workers, SQLite, WebSocket). The owner waived the step 3 stop (2026-12-19); work
-continues to M3 without waiting. Preview: `tooling/preview/run-preview.sh` on 10.102.0.10:8090 with
+**Current:** M3 done; waiting for the owner before M4 (the waiver of 2026-12-19 ran up to M3). Preview: `tooling/preview/run-preview.sh` on 10.102.0.10:8090 with
 generated dummy data only.
 **Done milestones:** M0 (`m0-done`, [m0-plan.md](m0-plan.md), reviews a to p in
 [architecture-review.md](architecture-review.md)); M1 (`m1-done`, [m1-plan.md](m1-plan.md),
 [m1-review.md](m1-review.md)); M2 (`m2-done`, [m2-plan.md](m2-plan.md),
-[m2-review.md](m2-review.md)).
+[m2-review.md](m2-review.md)); M3 (`m3-done`, [m3-plan.md](m3-plan.md),
+[m3-review.md](m3-review.md)).
 
 ## To confirm afterwards
 
@@ -66,9 +66,15 @@ Superseded by the owner's additions of 2026-12-19: C-3 (unsupported entries; nam
 
 ## Carried over to later milestones
 
-| ID    | Item                                                                        | Milestone |
-| ----- | --------------------------------------------------------------------------- | --------- |
-| M1-17 | Inline PDF under the sandbox CSP (M2 downloads files; viewers arrive in M5) | M5        |
+| ID         | Item                                                                                                      | Milestone  |
+| ---------- | --------------------------------------------------------------------------------------------------------- | ---------- |
+| M1-17      | Inline PDF under the sandbox CSP (M2 downloads files; viewers arrive in M5)                               | M5         |
+| F-07       | Paged completed-step refs in the job repository (IPC is paged since M3)                                   | M6         |
+| G45        | Scan-phase check of names a target root cannot store, `invalidName` question; M3 review R-F2 and R-F4     | M6         |
+| G16, G21   | Binary framing for workers; plugin operation outputs                                                      | M5         |
+| P-13       | `writeFile` content out of plan and job DTOs and messages                                                 | M5         |
+| G28        | Batch access checks for plans with many sources                                                           | multi-user |
+| R-B1, R-B4 | A job waiting for the startup cleanup shows `running`; test of three failed upload attempts under one key | M4         |
 
 ## Open questions
 
