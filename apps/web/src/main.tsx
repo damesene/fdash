@@ -5,6 +5,7 @@ import { createI18n } from "./i18n/i18n.ts";
 import { browserPlatform } from "./infrastructure/browser-platform.ts";
 import { reloadOnMissingChunks } from "./infrastructure/chunk-reload.ts";
 import { HttpCoreClient } from "./infrastructure/http-core-client.ts";
+import { registerServiceWorker } from "./infrastructure/service-worker-registration.ts";
 import { sessionStore } from "./infrastructure/session-storage.ts";
 import { watchServerVersions } from "./infrastructure/version-watcher.ts";
 import { BrowserEventStream, eventsUrl } from "./infrastructure/ws-event-stream.ts";
@@ -22,6 +23,7 @@ const reload = () => window.location.reload();
 
 const storage = sessionStore();
 reloadOnMissingChunks(storage);
+registerServiceWorker();
 
 /** Where the core's API lives: the page's own origin (HTTP and WebSocket alike). */
 const baseUrl = "";

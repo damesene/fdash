@@ -9,6 +9,9 @@
     },
     "apps/server": {
       "entry": ["src/test-support/isolation-server.ts"]
+    },
+    "apps/web": {
+      "entry": ["src/infrastructure/service-worker/service-worker.ts"]
     }
   }
 }
