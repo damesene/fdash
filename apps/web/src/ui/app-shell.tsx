@@ -44,6 +44,7 @@ import { FileDialogs } from "./file-action-dialog.tsx";
 import { JobsPanel } from "./jobs-panel.tsx";
 import { Panel } from "./panel.tsx";
 import { SettingsDialog } from "./settings-dialog.tsx";
+import { ShareTargetPrompt } from "./share-target-prompt.tsx";
 
 export interface AppShellProps {
   readonly store: WorkspaceStore;
@@ -365,6 +366,13 @@ export function AppShell({ store, platform, reloadSuggested, onReload }: AppShel
         onRun={run}
       />
       <FileDialogs files={files} defaultPolicy={settings.defaultConflictPolicy} />
+      {/* Files shared by another app (PWA); the folder picker replaces the temporary prompt (M4). */}
+      <ShareTargetPrompt
+        source={platform.sharedFiles}
+        upload={files.upload}
+        folder={activeTab(workspace).location}
+        isWritable={commandContext.isWritable}
+      />
       {settingsOpen ? (
         <SettingsDialog
           settings={settings}

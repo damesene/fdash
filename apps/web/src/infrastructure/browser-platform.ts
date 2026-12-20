@@ -1,4 +1,5 @@
 import type { KeyEventLike, Platform } from "@fdash/web-core";
+import { CacheStorageSharedFiles } from "./shared-files.ts";
 
 /** `Platform` in a browser tab. */
 export const browserPlatform: Platform = {
@@ -32,6 +33,8 @@ export const browserPlatform: Platform = {
       input.click();
     });
   },
+
+  sharedFiles: new CacheStorageSharedFiles(),
 };
 
 function toKeyEvent(event: KeyboardEvent): KeyEventLike {

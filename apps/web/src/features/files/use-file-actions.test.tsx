@@ -176,6 +176,31 @@ describe("useFileActions", () => {
     expect(log.log).toEqual(["uploading 3", "uploaded 2/3, 1 failed"]);
   });
 
+  it("uploads files that come from elsewhere (shared by another app) on the same one-at-a-time path", async () => {
+    const files = [{ name: "shared.jpg", size: 1 }];
+    const first = deferred<ClientResult<unknown>>();
+    const upload = vi.fn(() => first.promise);
+    const log = events();
+    const { result } = renderHookWithApp(() => useFileActions(platform([]), log), {
+      upload,
+    } as unknown as Partial<CoreClient>);
+    let running: Promise<boolean> = Promise.resolve(false);
+    act(() => {
+      running = result.current.upload(dst, files);
+    });
+    await waitFor(() => expect(result.current.uploading).toBe(1));
+    // While one upload runs, another cannot start.
+    let second = true;
+    await act(async () => {
+      second = await result.current.upload(dst, files);
+    });
+    expect(second).toBe(false);
+    await act(async () => first.resolve({ ok: true, value: {} }));
+    expect(await running).toBe(true);
+    expect(upload).toHaveBeenCalledExactlyOnceWith("work:/dst", files[0], "fail");
+    expect(log.log).toEqual(["uploading 1", "uploaded 1/1, 0 failed"]);
+  });
+
   it("asks about existing names and uploads them as chosen", async () => {
     const upload = vi.fn(async (_dir: string, file: UploadFile, conflict: string) =>
       file.name === "c.txt" && conflict === "fail"

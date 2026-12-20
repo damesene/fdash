@@ -138,6 +138,16 @@ export function useFileActions(platform: Platform, events: FileActionEvents, oth
     [platform, runUpload, setDialog],
   );
 
+  /** Uploads files that did not come from the file chooser (shared by another app, M4); `false` while busy. */
+  const upload = useCallback(
+    async (dir: VfsPathDto, files: readonly UploadFile[]): Promise<boolean> => {
+      if (uploadRunning.current || questionRef.current !== null) return false;
+      if (files.length > 0) await runUpload(dir, files, "fail");
+      return true;
+    },
+    [runUpload],
+  );
+
   const confirm = useCallback(
     async (input: DialogInput) => {
       const open = current.current;
@@ -217,5 +227,14 @@ export function useFileActions(platform: Platform, events: FileActionEvents, oth
     setDialog(null);
   }, [events, setDialog, setQuestion]);
 
-  return { dialog, uploading, uploadAsked: question !== null, request, confirm, resolveUploads, close };
+  return {
+    dialog,
+    uploading,
+    uploadAsked: question !== null,
+    request,
+    upload,
+    confirm,
+    resolveUploads,
+    close,
+  };
 }

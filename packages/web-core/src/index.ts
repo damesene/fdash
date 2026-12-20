@@ -138,6 +138,7 @@ export type {
   UploadFile,
 } from "./ports/core-client.ts";
 export type { KeyEventLike, Platform } from "./ports/platform.ts";
+export type { SharedFilesSource } from "./ports/shared-files.ts";
 export {
   decideEvent,
   type EventDecision,

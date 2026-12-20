@@ -1,4 +1,5 @@
 import type { UploadFile } from "./core-client.ts";
+import type { SharedFilesSource } from "./shared-files.ts";
 
 /**
  * Services of the environment the UI runs in (brief 11.1): the browser implements them in
@@ -16,6 +17,8 @@ export interface Platform {
   onKeyDown(listener: (event: KeyEventLike) => void): () => void;
   /** Lets the user choose files to upload; an empty list when they cancel. */
   pickFiles(): Promise<readonly UploadFile[]>;
+  /** Files shared with fdash by other apps (the PWA share target). */
+  readonly sharedFiles: SharedFilesSource;
 }
 
 /** The parts of a key event the keymap reads, plus what it needs to decide and to stop the default. */
