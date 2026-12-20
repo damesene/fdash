@@ -75,7 +75,10 @@ export function useTouchGestures(element: HTMLElement | null, handlers: TouchGes
     const start = (event: TouchEvent) => {
       const touch = event.touches[0];
       if (event.touches.length !== 1 || touch === undefined) {
-        reset();
+        // A second finger (a pinch, a stray touch) ends the running gesture the way a cancelled
+        // touch does, so a swipe snaps back instead of leaving the pages between two.
+        if (state !== null) cancel();
+        else reset();
         return;
       }
       inSidewaysScroller = scrollsSideways(event.target, element);

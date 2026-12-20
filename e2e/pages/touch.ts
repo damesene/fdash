@@ -52,11 +52,33 @@ export class Touch {
   }
 
   async #send(type: "touchStart" | "touchMove" | "touchEnd", point?: Point): Promise<void> {
+    await this.#sendAll(type, point === undefined ? [] : [point]);
+  }
+
+  /** A touch event with every finger on the screen (finger ids 1, 2, ... in order). */
+  async #sendAll(type: "touchStart" | "touchMove" | "touchEnd", points: readonly Point[]): Promise<void> {
     this.#session ??= await this.#page.context().newCDPSession(this.#page);
     await this.#session.send("Input.dispatchTouchEvent", {
       type,
-      touchPoints: point === undefined ? [] : [{ x: point.x, y: point.y, id: 1, radiusX: 4, radiusY: 4 }],
+      touchPoints: points.map((point, index) => ({
+        x: point.x,
+        y: point.y,
+        id: index + 1,
+        radiusX: 4,
+        radiusY: 4,
+      })),
     });
+  }
+
+  /**
+   * While a finger rests at `first`, puts a second finger down at `second`, then lifts both (a
+   * pinch or a stray touch) and waits until the page is quiet.
+   */
+  async secondFingerThenLift(first: Point, second: Point): Promise<void> {
+    await this.#sendAll("touchStart", [first, second]);
+    await pause(60);
+    await this.#sendAll("touchEnd", []);
+    await this.#page.evaluate(QUIET);
   }
 
   /** The centre of an element, or a point at fractions of its box. */
