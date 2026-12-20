@@ -31,6 +31,8 @@ export default tseslint.config(
       "**/coverage/**",
       ".test-tmp/**",
       ".preview-data/**",
+      // Agent worktrees are full copies of the repository.
+      ".claude/**",
       "**/*.mjs",
       "**/*.cjs",
       "**/*.js",
