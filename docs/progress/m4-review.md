@@ -316,3 +316,19 @@ query parameter.**
 16. No component branches on layout or input outside the allow-lists; one stale entry (M4-9).
 
 No em dashes in any file changed in M4. Every production file is within 300 counted lines.
+
+## Recheck of late M4 work (2026-12-20)
+
+A recheck of the drag and drop and dropped-upload work (`6677e54` and the commits after it).
+
+| ID   | Severity | Finding                                                                                                                                                                           | Status                                              |
+| ---- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| R4-1 | major    | Reading a dropped folder could reject (unreadable file or subfolder, errors in `entry.file` or `readEntries`); the drop's promise was left unhandled, nothing uploaded, no notice | Fixed in `f4f184f`                                  |
+| R4-2 | major    | `uploadBusy()` was checked once before the slow read and the folder jobs: a second drop meanwhile passed and its files were silently not uploaded; the busy return was silent too | Fixed in `f4f184f`                                  |
+| R4-3 | minor    | A root row of the roots overview resolved to the root's folder, though brief 11.5 refuses every drop on the overview                                                              | Fixed in `ae4ed9b`                                  |
+| R4-4 | minor    | A row drop target was an index resolved at drop time: a listing refresh during the hover sent the drop to a neighbouring folder                                                   | Fixed in `d3dbc3d`                                  |
+| R4-5 | minor    | Dragging a single unmarked row cleared the whole selection after submit, in whatever tab was active by then                                                                       | Fixed in `1651556`                                  |
+| R4-6 | minor    | Decisions in `DragLayer`: Shift only for the mouse, transfer at once or ask, `canMove` recomputed as `isWritable(from)`                                                           | Fixed in `f93d973`                                  |
+| R4-7 | minor    | Each missing dropped folder was its own new-folder job, polled every 100 ms; empty dropped folders were never created; an existing file of a folder's name was used as the folder | Fixed in `a6e7606`, `f9bfc3c`                       |
+| R4-8 | minor    | Missing tests: `DragLayer` with a fake `DragEnvironment`, `useFileDrop`, `useDropActions`, the browser reader, an e2e drop of a nested folder                                     | Fixed in `89fa933`, `f4f184f`, `59ffe5e`, `324d9e7` |
+| R4-9 | minor    | `density-tokens.test.ts` asserted the path row height for the compact density only                                                                                                | Fixed in `23c02b5`                                  |
