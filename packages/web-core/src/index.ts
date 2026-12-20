@@ -27,6 +27,7 @@ export {
   viewEntries,
 } from "./listing/listing-view.ts";
 export type { ClientResult, CoreClient, CoreClientError } from "./ports/core-client.ts";
+export type { KeyEventLike, Platform } from "./ports/platform.ts";
 export {
   decideEvent,
   type EventDecision,

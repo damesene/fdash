@@ -85,6 +85,8 @@ export default tseslint.config(
       "playwright/no-raw-locators": "error",
       "playwright/no-nth-methods": "error",
       "playwright/no-restricted-locators": ["error", restrictedLocators],
+      // Page objects assert through `expect...` methods (expectCursor, expectFolder, ...).
+      "playwright/expect-expect": ["warn", { assertFunctionPatterns: ["^expect", "\\.expect[A-Z]\\w*$"] }],
       "no-restricted-syntax": [
         "error",
         ...literalTestIds,

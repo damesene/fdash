@@ -3,6 +3,8 @@ import { defineConfig, devices } from "@playwright/test";
 
 const PORT = 18081;
 const smokeRoot = resolve(".test-tmp/e2e-root");
+/** Configuration folder: user settings are stored here and wiped before every run. */
+const configDir = resolve(".test-tmp/e2e-config");
 
 /** End-to-end tests in Chromium only: desktop and one Android profile (decisions-log, Q6). */
 export default defineConfig({
@@ -15,15 +17,16 @@ export default defineConfig({
   use: { baseURL: `http://127.0.0.1:${PORT}`, trace: "retain-on-failure", locale: "en-US" },
   projects: [
     { name: "desktop-chromium", use: { ...devices["Desktop Chrome"] } },
-    { name: "android-chromium", use: { ...devices["Pixel 7"] } },
+    // The mobile layout arrives in M4; until then the phone profile runs only the smoke tests.
+    { name: "android-chromium", use: { ...devices["Pixel 7"] }, testIgnore: /desktop-.*\.spec\.ts/ },
   ],
   webServer: {
-    command: `mkdir -p ${smokeRoot} && pnpm --filter @fdash/web build && node --conditions=@fdash/source apps/server/src/main.ts`,
+    command: `node e2e/fixtures/make-e2e-root.mjs ${smokeRoot} ${configDir} && pnpm --filter @fdash/web build && node --conditions=@fdash/source apps/server/src/main.ts`,
     url: `http://127.0.0.1:${PORT}/api/v1/health`,
     reuseExistingServer: false,
     timeout: 60_000,
     env: {
-      FDASH_CONFIG: ".test-tmp/e2e-none.yaml",
+      FDASH_CONFIG: `${configDir}/fdash.yaml`,
       FDASH_PORT: String(PORT),
       FDASH_ROOTS: `media=${smokeRoot},archive=${smokeRoot}:ro`,
       FDASH_WEB_DIR: "apps/web/dist",

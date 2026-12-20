@@ -44,13 +44,13 @@ Planned with their features: `FilePanel` (M2), `TabStrip` (M2), `JobsDrawer` (M3
 Status `in use` means the value exists in the code; `planned` values are reserved names for upcoming
 features and may change until they are in use.
 
-| data-testid        | Element                            | Why no role or name is enough                                       | Status       |
-| ------------------ | ---------------------------------- | ------------------------------------------------------------------- | ------------ |
-| `file-panel-left`  | Left file panel                    | Two panels share the same role and structure                        | planned (M2) |
-| `file-panel-right` | Right file panel                   | Same as above                                                       | planned (M2) |
-| `tab-strip`        | Tab strip of a panel               | A tablist exists per panel; identifies the panel's strip            | planned (M2) |
-| `file-row`         | One entry in a file list           | Rows have a role, but tests need the row container of a named entry | planned (M2) |
-| `jobs-drawer`      | Jobs drawer                        | A region whose title changes with its state                         | planned (M3) |
-| `new-tab-page`     | "+ New tab" phantom page on mobile | Not interactive, no accessible name                                 | planned (M4) |
+| data-testid        | Element                            | Why no role or name is enough                                       | Status                                        |
+| ------------------ | ---------------------------------- | ------------------------------------------------------------------- | --------------------------------------------- |
+| `file-panel-left`  | Left file panel                    | Two panels share the same role and structure                        | dropped (M2): a region named "Left panel"     |
+| `file-panel-right` | Right file panel                   | Same as above                                                       | dropped (M2): a region named "Right panel"    |
+| `tab-strip`        | Tab strip of a panel               | A tablist exists per panel; identifies the panel's strip            | dropped (M2): a tablist named "<panel> tabs"  |
+| `file-row`         | One entry in a file list           | Rows have a role, but tests need the row container of a named entry | dropped (M2): an option named after the entry |
+| `jobs-drawer`      | Jobs drawer                        | A region whose title changes with its state                         | planned (M3)                                  |
+| `new-tab-page`     | "+ New tab" phantom page on mobile | Not interactive, no accessible name                                 | planned (M4)                                  |
 
 No `data-testid` is in use yet.

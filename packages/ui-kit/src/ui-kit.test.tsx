@@ -1,38 +1,160 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { RootList } from "./root-list.tsx";
+import { Banner } from "./banner.tsx";
+import { FileList, type FileListProps, type FileListRow } from "./file-list.tsx";
+import { FunctionKeyBar } from "./function-key-bar.tsx";
+import { PathBar } from "./path-bar.tsx";
 import { StatusMessage } from "./status-message.tsx";
+import { TabStrip } from "./tab-strip.tsx";
 
 // Component tests find elements by role and accessible name only (docs/testing.md).
 
 afterEach(cleanup);
 
-describe("RootList", () => {
-  const roots = [
-    { id: "media", label: "Media", writable: true },
-    { id: "backup", label: "Backup", writable: false },
-  ];
+function row(name: string, overrides: Partial<FileListRow> = {}): FileListRow {
+  return {
+    key: name,
+    name,
+    ext: "",
+    size: "1 B",
+    modified: "",
+    kind: "file",
+    selected: false,
+    hidden: false,
+    ...overrides,
+  };
+}
 
-  it("offers one button per root, with read-only roots named as such", () => {
-    render(<RootList roots={roots} onOpen={() => undefined} />);
-    const list = screen.getByRole("list", { name: "Roots" });
-    expect(within(list).getAllByRole("button")).toHaveLength(2);
-    expect(within(list).getByRole("button", { name: "Media" })).toBeDefined();
-    expect(within(list).getByRole("button", { name: /^Backup.*read-only$/ })).toBeDefined();
+function fileList(overrides: Partial<FileListProps> = {}) {
+  const events: string[] = [];
+  const props: FileListProps = {
+    label: "Files in Movies",
+    rows: [row("a.mkv"), row("b.mkv", { selected: true }), row("c.mkv")],
+    cursorIndex: 0,
+    active: true,
+    columns: { name: "Name", ext: "Ext", size: "Size", mtime: "Modified" },
+    sort: { key: "name", dir: "asc" },
+    focusToken: 0,
+    onRowClick: (index, { toggle, range }) =>
+      events.push(`click ${index}${toggle ? " toggle" : ""}${range ? " range" : ""}`),
+    onRowOpen: (index) => events.push(`open ${index}`),
+    onSortClick: (column) => events.push(`sort ${column}`),
+    onFocus: () => events.push("focus"),
+    onPageSize: () => undefined,
+    ...overrides,
+  };
+  render(<FileList {...props} />);
+  return events;
+}
+
+describe("FileList", () => {
+  it("is a listbox of options with selection and the cursor as active descendant", () => {
+    fileList({ cursorIndex: 2 });
+    const list = screen.getByRole("listbox", { name: "Files in Movies" });
+    const options = within(list).getAllByRole("option");
+    expect(options.map((option) => option.getAttribute("aria-label"))).toEqual(["a.mkv", "b.mkv", "c.mkv"]);
+    expect(within(list).getByRole("option", { name: "b.mkv" }).getAttribute("aria-selected")).toBe("true");
+    expect(list.getAttribute("aria-activedescendant")).toBe(
+      within(list).getByRole("option", { name: "c.mkv" }).id,
+    );
   });
 
-  it("reports the chosen root through onOpen", () => {
-    const opened: string[] = [];
-    render(<RootList roots={roots} onOpen={(id) => opened.push(id)} />);
-    fireEvent.click(screen.getByRole("button", { name: /^Backup/ }));
-    expect(opened).toEqual(["backup"]);
+  it("reports clicks with modifiers, double clicks and sorting", () => {
+    const events = fileList();
+    fireEvent.click(screen.getByRole("option", { name: "b.mkv" }), { ctrlKey: true });
+    fireEvent.click(screen.getByRole("option", { name: "c.mkv" }), { shiftKey: true });
+    fireEvent.doubleClick(screen.getByRole("option", { name: "a.mkv" }));
+    fireEvent.click(screen.getByRole("button", { name: "Size" }));
+    expect(events).toEqual(["click 1 toggle", "click 2 range", "open 0", "sort size"]);
   });
 
-  it("explains an empty configuration", () => {
-    render(<RootList roots={[]} onOpen={() => undefined} />);
-    expect(screen.queryByRole("list", { name: "Roots" })).toBeNull();
-    expect(screen.getByRole("status").textContent).toContain("No roots are configured");
+  it("renders only a window of a huge listing", () => {
+    fileList({ rows: Array.from({ length: 10_000 }, (_, index) => row(`f${index}`)) });
+    const rendered = screen.getAllByRole("option").length;
+    expect(rendered).toBeGreaterThan(10);
+    expect(rendered).toBeLessThan(200);
+  });
+});
+
+describe("TabStrip", () => {
+  it("shows tabs with the active one selected and locked tabs named as such", () => {
+    const activated: string[] = [];
+    render(
+      <TabStrip
+        label="Left panel tabs"
+        tabs={[
+          { id: "t1", title: "Movies", locked: false },
+          { id: "t2", title: "Music", locked: true },
+        ]}
+        activeTabId="t1"
+        lockedLabel="locked"
+        newTabLabel="New tab"
+        onActivate={(id) => activated.push(id)}
+        onNewTab={() => activated.push("new")}
+      />,
+    );
+    const strip = screen.getByRole("tablist", { name: "Left panel tabs" });
+    expect(within(strip).getByRole("tab", { name: "Movies" }).getAttribute("aria-selected")).toBe("true");
+    fireEvent.click(within(strip).getByRole("tab", { name: "Music, locked" }));
+    fireEvent.click(screen.getByRole("button", { name: "New tab" }));
+    expect(activated).toEqual(["t2", "new"]);
+  });
+});
+
+describe("PathBar", () => {
+  it("shows breadcrumbs and submits an edited path", () => {
+    const events: string[] = [];
+    render(
+      <PathBar
+        label="Left panel path"
+        crumbs={[
+          { key: "r", label: "Media" },
+          { key: "m", label: "Movies" },
+        ]}
+        text="media:/Movies"
+        editLabel="Edit path"
+        inputLabel="Path"
+        onCrumb={(index) => events.push(`crumb ${index}`)}
+        onSubmit={(text) => events.push(`go ${text}`)}
+      />,
+    );
+    const nav = screen.getByRole("navigation", { name: "Left panel path" });
+    expect(within(nav).getByRole("button", { name: "Movies" }).getAttribute("aria-current")).toBe("location");
+    fireEvent.click(within(nav).getByRole("button", { name: "Media" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit path" }));
+    const input = screen.getByRole("textbox", { name: "Path" });
+    fireEvent.change(input, { target: { value: "media:/Music" } });
+    fireEvent.submit(input);
+    expect(events).toEqual(["crumb 0", "go media:/Music"]);
+  });
+});
+
+describe("FunctionKeyBar and Banner", () => {
+  it("runs enabled function keys and offers the banner action", () => {
+    const ran: string[] = [];
+    render(
+      <>
+        <FunctionKeyBar
+          label="Function keys"
+          keys={[
+            { key: "F3", label: "View", enabled: false, commandId: "entry.view" },
+            { key: "F5", label: "Copy", enabled: true, commandId: "entry.copy" },
+          ]}
+          onRun={(id) => ran.push(id)}
+        />
+        <Banner
+          message="A new version is available."
+          actionLabel="Reload"
+          onAction={() => ran.push("reload")}
+        />
+      </>,
+    );
+    const bar = screen.getByRole("toolbar", { name: "Function keys" });
+    expect(within(bar).getByRole("button", { name: /View/ })).toHaveProperty("disabled", true);
+    fireEvent.click(within(bar).getByRole("button", { name: /Copy/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Reload" }));
+    expect(ran).toEqual(["entry.copy", "reload"]);
   });
 });
 

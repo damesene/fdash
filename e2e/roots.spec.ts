@@ -4,9 +4,9 @@ import { FdashApp } from "./pages/fdash-app.ts";
 test("the roots overview lists configured roots through the whole stack", async ({ page }) => {
   const app = new FdashApp(page);
   await app.open();
-  await expect(app.roots.entries).toHaveCount(2);
-  await expect(app.roots.root("media")).toBeVisible();
-  await expect(app.roots.readOnlyRoot("archive")).toBeVisible();
+  await expect(app.left.rows).toHaveCount(2);
+  await expect(app.left.row("media")).toBeVisible();
+  await expect(app.left.row("archive")).toHaveAccessibleDescription("read-only");
 });
 
 test("deep links fall back to the SPA while unknown API routes answer the error envelope", async ({

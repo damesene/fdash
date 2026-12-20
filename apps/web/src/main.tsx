@@ -1,6 +1,9 @@
-import { StrictMode } from "react";
+import { StrictMode, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./app/app.tsx";
+import { createI18n } from "./i18n/i18n.ts";
+import { browserPlatform } from "./infrastructure/browser-platform.ts";
+import { reloadOnMissingChunks } from "./infrastructure/chunk-reload.ts";
 import { HttpCoreClient } from "./infrastructure/http-core-client.ts";
 import { watchServerVersions } from "./infrastructure/version-watcher.ts";
 import "./styles.css";
@@ -9,15 +12,46 @@ const container = document.getElementById("root");
 if (container === null) {
   throw new Error("Missing #root element");
 }
+
+/** Whether a newer build is running on the server (the UI offers a reload). */
+let reloadSuggested = false;
+const reloadListeners = new Set<() => void>();
+const reload = () => window.location.reload();
+
+reloadOnMissingChunks(window.sessionStorage);
+
 const client = new HttpCoreClient();
 watchServerVersions(client, {
-  reload: () => window.location.reload(),
+  reload,
   storage: window.sessionStorage,
-  // The reload banner arrives with the desktop UI (M2).
-  onReloadSuggested: () => undefined,
+  onReloadSuggested: () => {
+    reloadSuggested = true;
+    for (const listener of reloadListeners) listener();
+  },
 });
+
+function Root() {
+  const suggested = useSyncExternalStore(
+    (listener) => {
+      reloadListeners.add(listener);
+      return () => reloadListeners.delete(listener);
+    },
+    () => reloadSuggested,
+  );
+  return (
+    <App
+      client={client}
+      platform={browserPlatform}
+      i18n={i18n}
+      reloadSuggested={suggested}
+      onReload={reload}
+    />
+  );
+}
+
+const i18n = createI18n();
 createRoot(container).render(
   <StrictMode>
-    <App client={client} />
+    <Root />
   </StrictMode>,
 );

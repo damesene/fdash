@@ -20,6 +20,8 @@ export interface Row {
   readonly isHidden: boolean;
   /** Where the row leads: the entry's or the root's path. */
   readonly path: VfsPathDto;
+  /** A root that cannot be written (entries: always false; their root decides). */
+  readonly readOnly: boolean;
 }
 
 export function entryRows(entries: readonly EntryDto[]): readonly Row[] {
@@ -31,6 +33,7 @@ export function entryRows(entries: readonly EntryDto[]): readonly Row[] {
     mtimeMs: entry.mtimeMs,
     isHidden: entry.isHidden,
     path: entry.path,
+    readOnly: false,
   }));
 }
 
@@ -42,6 +45,7 @@ export function rootRows(roots: readonly RootDto[]): readonly Row[] {
     mtimeMs: 0,
     isHidden: false,
     path: root.path,
+    readOnly: !root.capabilities.writable,
   }));
 }
 

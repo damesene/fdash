@@ -87,3 +87,12 @@ Significant decisions get an ADR in `adr/` instead.
 - 2026-12-20: M1: a file that changed while it was read stays `IO_ERROR` (HTTP 500) with `reason: changed`; a dedicated status waits until clients act on it differently (second M1 recheck nit).
 - 2026-12-20: M2: a link in a listing opens as a folder; when it leads to a file the panel shows the error with a download action (listings do not report link target kinds yet).
 - 2026-12-20: M2: commands carry `titleKey` (i18next) instead of a title; the registry lists by id and the palette sorts by translated title.
+- 2026-12-20: M2: the file list is a listbox with `aria-activedescendant` (focus stays on the list) instead of a roving tabindex, because virtualised rows are created and removed while scrolling; brief 11.10 asks for listbox semantics with a visible focus, which this keeps.
+- 2026-12-20: M2: the workspace (tabs, history) lives in memory only; a reload starts with one tab per panel. Persisting it belongs with saved tab sets (M4).
+- 2026-12-20: M2: `formatPathText` and `formatSegmentDisplay` in contracts produce the text and display forms from wire paths for clients without the domain; a property test in adapters-node holds them equal to `VfsPath.toString` and `displayName`.
+- 2026-12-20: M2: plain keys (Tab, Enter, Space, letters) are taken by the keymap only when focus is in a file list or on the page; on buttons and fields they keep their usual meaning, so the controls stay keyboard accessible. Ctrl, Alt and Meta chords, function keys and Escape work everywhere except in dialogs.
+- 2026-12-20: M2: a settings change that meets `CONFLICT` is applied once more on top of the current settings (the patch only names changed fields); a second conflict is reported to the user.
+- 2026-12-20: M2: a typed path is resolved by the core (`stat`, or `getRoot` for a root), so the web app needs no path parser.
+- 2026-12-20: M2: the SPA fallback answers only page navigations (`Sec-Fetch-Dest: document`, or `Accept: text/html`); missing assets are 404, and the client reloads once per build on `vite:preloadError` (G40).
+- 2026-12-20: M2: plain CSS with system colours for now; Tailwind stays allowed for ui-kit when the mobile layout (M4) needs more.
+- 2026-12-20: M2: the e2e suite builds its fixture tree and wipes stored settings before the server starts (`e2e/fixtures/make-e2e-root.mjs`); desktop-only specs are named `desktop-*.spec.ts` and skipped by the Android profile until M4.

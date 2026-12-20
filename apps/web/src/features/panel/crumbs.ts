@@ -1,0 +1,40 @@
+import { formatSegmentDisplay, type RootDto } from "@fdash/contracts";
+import type { TabLocation } from "@fdash/web-core";
+
+export interface Crumb {
+  readonly label: string;
+  readonly location: TabLocation;
+}
+
+/**
+ * Breadcrumbs of a location: the roots overview, the root, then each folder. Inside a mounted
+ * archive the chain continues from the archive's own crumbs (brief 11.2: the path bar shows the
+ * chain of sources).
+ */
+export function crumbsOf(
+  location: TabLocation,
+  roots: readonly RootDto[],
+  rootsLabel: string,
+): readonly Crumb[] {
+  if (location === null) return [{ label: rootsLabel, location: null }];
+  const base: readonly Crumb[] =
+    location.mount === undefined
+      ? [
+          { label: rootsLabel, location: null },
+          {
+            label: roots.find((root) => root.path.rootId === location.rootId)?.label ?? location.rootId,
+            location: { rootId: location.rootId, segments: [] },
+          },
+        ]
+      : crumbsOf(location.mount.source, roots, rootsLabel).map((crumb, index, all) =>
+          // The archive itself leads into the mount.
+          index === all.length - 1 ? { ...crumb, location: { ...location, segments: [] } } : crumb,
+        );
+  return [
+    ...base,
+    ...location.segments.map((segment, index) => ({
+      label: formatSegmentDisplay(segment),
+      location: { ...location, segments: location.segments.slice(0, index + 1) },
+    })),
+  ];
+}

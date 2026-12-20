@@ -36,8 +36,14 @@ function usedInCode(): Set<string> {
 function documented(): Map<string, string> {
   const doc = readFileSync(join(repo, "docs/testing.md"), "utf8");
   const rows = new Map<string, string>();
-  for (const match of doc.matchAll(/^\|\s*`([a-z0-9-]+)`\s*\|.*\|\s*(in use|planned[^|]*?)\s*\|$/gm)) {
-    rows.set(match[1] ?? "", (match[2] ?? "").startsWith("in use") ? "in use" : "planned");
+  for (const match of doc.matchAll(
+    /^\|\s*`([a-z0-9-]+)`\s*\|.*\|\s*(in use|planned[^|]*?|dropped[^|]*?)\s*\|$/gm,
+  )) {
+    const status = match[2] ?? "";
+    rows.set(
+      match[1] ?? "",
+      status.startsWith("in use") ? "in use" : status.startsWith("dropped") ? "dropped" : "planned",
+    );
   }
   return rows;
 }
@@ -66,6 +72,15 @@ describe("data-testid registry", () => {
   });
 
   it("reads the registry table", () => {
-    expect(documented().get("file-row")).toBe("planned");
+    expect(documented().get("jobs-drawer")).toBe("planned");
+    expect(documented().get("file-row")).toBe("dropped");
+  });
+
+  it("never uses a dropped data-testid in code", () => {
+    const used = usedInCode();
+    for (const [id, status] of documented()) {
+      if (status === "dropped")
+        expect(used.has(id), `"${id}" is documented as dropped but used in code`).toBe(false);
+    }
   });
 });
