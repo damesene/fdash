@@ -142,15 +142,24 @@ describe("FileList", () => {
     expect(events).toEqual(["click 0 icon", "click 1"]);
   });
 
-  it("draws the cursor strongly only while the active list has focus", () => {
+  it("draws the active cursor in the active panel's list, with or without focus", () => {
     fileList({ cursorIndex: 0 });
     const list = screen.getByRole("listbox", { name: "Files in Movies" });
     const cursor = () => screen.getByRole("option", { name: "a.mkv" }).getAttribute("data-cursor");
-    expect(cursor()).toBe("subtle");
+    expect(cursor()).toBe("active");
     fireEvent.focus(list);
-    expect(cursor()).toBe("strong");
+    expect(cursor()).toBe("active");
     fireEvent.blur(list);
-    expect(cursor()).toBe("subtle");
+    expect(cursor()).toBe("active");
+  });
+
+  it("draws the inactive cursor in another panel's list, also while it has focus", () => {
+    fileList({ cursorIndex: 0, active: false });
+    const list = screen.getByRole("listbox", { name: "Files in Movies" });
+    const cursor = () => screen.getByRole("option", { name: "a.mkv" }).getAttribute("data-cursor");
+    expect(cursor()).toBe("inactive");
+    fireEvent.focus(list);
+    expect(cursor()).toBe("inactive");
   });
 
   it("hands its scrolling element to the app", () => {

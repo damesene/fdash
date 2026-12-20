@@ -54,8 +54,6 @@ export interface TabListProps extends ListEvents {
   readonly roots: readonly RootDto[];
   readonly formats: Formats;
   readonly active: boolean;
-  /** Frame the active list (layouts with lists side by side; see `FileList`). */
-  readonly markActive?: boolean;
   readonly focusToken: number;
   readonly variant: FileListVariant;
   /** Receives the list's scrolling element. */
@@ -101,7 +99,6 @@ export function TabList(props: TabListProps) {
       rows={rows}
       cursorIndex={view.rows.length === 0 ? -1 : cursorIndex}
       active={props.active}
-      markActive={props.markActive === true}
       columns={{
         name: t("columns.name"),
         ext: t("columns.ext"),

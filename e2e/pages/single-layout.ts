@@ -38,14 +38,14 @@ export class SingleLayout extends SinglePager {
   }
 
   /**
-   * Neither the shown list nor any of its rows draws a frame (the keyboard's active-list frame and
-   * cursor ring belong to a fine pointer only).
+   * Neither the shown list nor any of its rows draws a frame or a cursor outline (the keyboard's
+   * cursor belongs to a fine pointer only).
    */
   async expectNoKeyboardFrames(): Promise<void> {
-    await expect(this.list).toHaveCSS("box-shadow", "none");
+    await this.expectNoListFrame();
     const rows = await this.rows.all();
     expect(rows.length).toBeGreaterThan(0);
-    for (const row of rows) await expect(row).toHaveCSS("box-shadow", "none");
+    for (const row of rows) await expect(row).toHaveCSS("outline-style", "none");
   }
 
   /** Every list rendered, hidden neighbours included. */

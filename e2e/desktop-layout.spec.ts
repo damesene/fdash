@@ -27,14 +27,56 @@ test("the panels fill the window with the reload notice", async ({ page }) => {
   await expectPanelsFillTheWindow(app);
 });
 
-test("the keyboard's panel is framed, the other one is not", async ({ page }) => {
+/** The left or the right panel shows the active cursor, the other one the inactive cursor, no frames. */
+async function expectActivePanel(app: FdashApp, side: "left" | "right"): Promise<void> {
+  const [active, inactive] = side === "left" ? [app.left, app.right] : [app.right, app.left];
+  await active.expectCursorDrawn("active");
+  await inactive.expectCursorDrawn("inactive");
+  await active.expectNoListFrame();
+  await inactive.expectNoListFrame();
+}
+
+test("the active panel shows the active cursor after Tab, a reload and a click, and no frame", async ({
+  page,
+}) => {
   const app = new FdashApp(page);
   await app.open();
   await app.left.list.focus();
+  await expectActivePanel(app, "left");
   await app.press("Tab");
-  await app.right.expectFramed(true);
-  await app.left.expectFramed(false);
+  await app.right.expectFocused();
+  await expectActivePanel(app, "right");
+  // After a reload the panel the app focuses draws the active cursor, the other one the inactive.
+  await app.reload();
+  await expect.poll(async () => (await app.left.hasFocus()) || (await app.right.hasFocus())).toBe(true);
+  await expectActivePanel(app, (await app.left.hasFocus()) ? "left" : "right");
+  // A click makes the other panel active the same way the keyboard does.
+  await app.left.click("media");
+  await app.left.expectFocused();
+  await expectActivePanel(app, "left");
   await app.press("Tab");
-  await app.left.expectFramed(true);
-  await app.right.expectFramed(false);
+  await expectActivePanel(app, "right");
+});
+
+test("a selected row keeps its selection colour under the cursor, and the cursor never deselects", async ({
+  page,
+}) => {
+  const app = new FdashApp(page);
+  await app.open();
+  await app.left.list.focus();
+  await app.type("me");
+  await app.press("Enter");
+  await app.left.expectFolder("media");
+  await app.left.expectCursor("Documents");
+  await app.press("Insert", "Insert");
+  await app.left.expectSelected(["Documents", "Movies"]);
+  await app.left.expectCursor("Music");
+  await app.press("ArrowUp");
+  await app.left.expectCursor("Movies");
+  await app.left.expectCursorDrawn("active");
+  await app.left.expectSelectionColour("Movies", "Music");
+  await app.press("ArrowDown", "ArrowDown", "End", "Home", "ArrowDown");
+  await app.left.expectCursor("Movies");
+  await app.left.expectSelected(["Documents", "Movies"]);
+  await app.left.expectSelectionColour("Movies", "Music");
 });

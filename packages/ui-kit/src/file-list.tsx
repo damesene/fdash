@@ -23,13 +23,11 @@ export interface FileListProps {
   readonly rows: readonly FileListRow[];
   /** Index of the row under the cursor; -1 when there is none. */
   readonly cursorIndex: number;
-  /** Whether the list belongs to the active panel (the cursor is drawn strongly). */
-  readonly active: boolean;
   /**
-   * Frame the list while it is the active one and has keyboard focus: set by layouts that show
-   * several lists side by side, where the frame tells which one the keyboard steers.
+   * Whether the list belongs to the active panel: its cursor is drawn as the active one, whether
+   * or not the list has keyboard focus at the moment (Total Commander style; no frame).
    */
-  readonly markActive?: boolean;
+  readonly active: boolean;
   readonly columns: Readonly<Record<FileListColumn, string>>;
   readonly sort: { readonly key: FileListColumn; readonly dir: "asc" | "desc" };
   /** Changes whenever the list should take keyboard focus. */
@@ -81,7 +79,6 @@ export function FileList(props: FileListProps) {
   const pressedRow = useRef<number | null>(null);
   const [scrollTop, setScrollTop] = useState(0);
   const [height, setHeight] = useState(0);
-  const [focused, setFocused] = useState(false);
 
   useLayoutEffect(() => {
     const element = viewport.current;
@@ -121,7 +118,7 @@ export function FileList(props: FileListProps) {
   if (cursorRow !== undefined && cursorIndex < first) rendered.push(cursorIndex);
   for (let index = first; index < last; index += 1) rendered.push(index);
   if (cursorRow !== undefined && cursorIndex >= last) rendered.push(cursorIndex);
-  const strongCursor = props.active && focused;
+  const cursor = props.active ? "active" : "inactive";
 
   return (
     <div
@@ -139,18 +136,9 @@ export function FileList(props: FileListProps) {
         aria-multiselectable="true"
         aria-activedescendant={cursorRow === undefined ? undefined : rowId(cursorIndex)}
         tabIndex={0}
-        className={cn(
-          "min-h-0 touch-pan-y overflow-x-hidden overflow-y-auto overscroll-y-contain bg-list-bg outline-none",
-          props.active &&
-            props.markActive === true &&
-            "focus-visible:ring-2 focus-visible:ring-cursor-outline focus-visible:ring-inset",
-        )}
+        className="min-h-0 touch-pan-y overflow-x-hidden overflow-y-auto overscroll-y-contain bg-list-bg outline-none"
         style={{ "--row-height": `${rowHeight}px`, "--list-height": `${rows.length * rowHeight}px` }}
-        onFocus={() => {
-          setFocused(true);
-          props.onFocus();
-        }}
-        onBlur={() => setFocused(false)}
+        onFocus={props.onFocus}
         onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
       >
         <div className="relative h-(--list-height)">
@@ -166,7 +154,7 @@ export function FileList(props: FileListProps) {
                 top={index * rowHeight}
                 count={rows.length}
                 twoLine={twoLine}
-                cursor={index !== cursorIndex ? "none" : strongCursor ? "strong" : "subtle"}
+                cursor={index === cursorIndex ? cursor : "none"}
                 onClick={props.onRowClick}
                 onOpen={props.onRowOpen}
                 onPress={(pressed) => {

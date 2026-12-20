@@ -90,6 +90,17 @@ listbox's `aria-activedescendant`, so `FilePanel.cursor()` follows that referenc
 order are read from the options' `aria-label` (their accessible name). Both stay inside the page
 object.
 
+### Row states
+
+How a row looks is read from computed styles of the row an accessible reference names, never from
+classes (`FileRows`): the cursor row is the listbox's `aria-activedescendant`, and
+`expectCursorDrawn("active" | "inactive" | "none")` reads its `outline-style` (solid in the active
+panel, dashed in the other one, none on touch) and expects no fill. `expectSelectionColour(selected,
+unselected)` expects a selected row in another text colour than an unselected one, at normal weight
+and with no fill, also under the cursor. `expectNoListFrame()` expects no ring or outline on the
+list itself (the active panel shows in its cursor and its accent-tinted path row only). Colours are
+compared between rows, not with literal values, so the specs hold in both themes.
+
 The drop action dialog ("Copy or move", with "Copy here" and "Move here") is a `FileActionDialog`
 title. Mouse drags (`FilePanel.dragRowTo`) move the pointer in steps like a hand does, so the drag
 sensors start as for a user. Touch helpers take their thresholds (long-press time, direction lock,

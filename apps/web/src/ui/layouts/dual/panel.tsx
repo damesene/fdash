@@ -126,8 +126,6 @@ export function Panel(props: PanelProps) {
           roots={props.roots}
           formats={props.formats}
           active={props.active}
-          // Two panels side by side: the frame tells which one the keyboard steers.
-          markActive
           focusToken={props.focusToken}
           variant="details"
           onRowClick={props.onRowClick}

@@ -17,12 +17,6 @@ export class FilePanel extends FileRows {
     return this.region.getByRole("listbox");
   }
 
-  /** Whether the list draws the active-panel frame (it does while it is active and focused). */
-  async expectFramed(framed: boolean): Promise<void> {
-    if (framed) await expect(this.list).not.toHaveCSS("box-shadow", "none");
-    else await expect(this.list).toHaveCSS("box-shadow", "none");
-  }
-
   get tabs(): Locator {
     return this.region.getByRole("tablist").getByRole("tab");
   }
@@ -116,6 +110,14 @@ export class FilePanel extends FileRows {
 
   async expectCursor(name: string): Promise<void> {
     await expect.poll(() => this.cursor()).toBe(name);
+  }
+
+  /** Whether the list has keyboard focus now (no waiting). */
+  async hasFocus(): Promise<boolean> {
+    return this.list.evaluate(
+      (list: unknown) =>
+        (globalThis as unknown as { document: { activeElement: unknown } }).document.activeElement === list,
+    );
   }
 
   /** Whether the list has keyboard focus (the active panel). */
