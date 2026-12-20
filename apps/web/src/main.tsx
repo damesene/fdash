@@ -7,6 +7,7 @@ import { reloadOnMissingChunks } from "./infrastructure/chunk-reload.ts";
 import { HttpCoreClient } from "./infrastructure/http-core-client.ts";
 import { sessionStore } from "./infrastructure/session-storage.ts";
 import { watchServerVersions } from "./infrastructure/version-watcher.ts";
+import { BrowserEventStream } from "./infrastructure/ws-event-stream.ts";
 import "./styles.css";
 
 const container = document.getElementById("root");
@@ -22,7 +23,10 @@ const reload = () => window.location.reload();
 const storage = sessionStore();
 reloadOnMissingChunks(storage);
 
-const client = new HttpCoreClient();
+const events = new BrowserEventStream({
+  url: `${window.location.protocol === "https:" ? "wss" : "ws"}://${window.location.host}/api/v1/events`,
+});
+const client = new HttpCoreClient({ events });
 watchServerVersions(client, {
   reload,
   storage,

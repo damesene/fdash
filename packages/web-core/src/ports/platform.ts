@@ -1,3 +1,5 @@
+import type { UploadFile } from "./core-client.ts";
+
 /**
  * Services of the environment the UI runs in (brief 11.1): the browser implements them in
  * `apps/web/src/infrastructure`, a desktop shell can implement them natively.
@@ -12,6 +14,8 @@ export interface Platform {
    * stops it. Kept abstract here: the listener receives the environment's key event.
    */
   onKeyDown(listener: (event: KeyEventLike) => void): () => void;
+  /** Lets the user choose files to upload; an empty list when they cancel. */
+  pickFiles(): Promise<readonly UploadFile[]>;
 }
 
 /** The parts of a key event the keymap reads, plus what it needs to decide and to stop the default. */

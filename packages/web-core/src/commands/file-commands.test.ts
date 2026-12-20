@@ -1,0 +1,121 @@
+import type { EntryDto, VfsPathDto } from "@fdash/contracts";
+import { describe, expect, it } from "vitest";
+import { entryRows, nameCollator, rootRows, viewEntries } from "../listing/listing-view.ts";
+import {
+  createWorkspace,
+  DEFAULT_TAB_DEFAULTS,
+  type TabLocation,
+  type WorkspaceState,
+  workspaceReducer,
+} from "../workspace/workspace.ts";
+import { CommandRegistry } from "./command-registry.ts";
+import { FILE_COMMANDS, type FileAction, type FileContext } from "./file-commands.ts";
+
+const docs: VfsPathDto = { rootId: "media", segments: ["docs"] };
+const out: VfsPathDto = { rootId: "media", segments: ["out"] };
+const backup: VfsPathDto = { rootId: "backup", segments: [] };
+
+function entry(name: string): EntryDto {
+  return {
+    path: { ...docs, segments: [...docs.segments, name] },
+    displayName: name,
+    kind: "file",
+    size: 1,
+    mtimeMs: 0,
+    isHidden: false,
+  };
+}
+
+function setup(left: TabLocation, right: TabLocation) {
+  const registry = new CommandRegistry<FileContext>();
+  for (const command of FILE_COMMANDS) registry.register(command);
+  let workspace: WorkspaceState = createWorkspace({ panels: ["left", "right"], tabs: ["l1", "r1"] });
+  const dispatch = (action: Parameters<typeof workspaceReducer>[1]) => {
+    workspace = workspaceReducer(workspace, action);
+  };
+  dispatch({ type: "navigate", location: left });
+  dispatch({ type: "focusPanel", panel: 1 });
+  dispatch({ type: "navigate", location: right });
+  dispatch({ type: "focusPanel", panel: 0 });
+  const requested: FileAction[] = [];
+  const context = (): FileContext => ({
+    workspace,
+    dispatch,
+    newTabId: () => "t",
+    tabDefaults: DEFAULT_TAB_DEFAULTS,
+    rowsOf: (panel) => {
+      const location = workspace.panels[panel].tabs[0]?.location ?? null;
+      if (location === null) return rootRows([]);
+      return viewEntries(entryRows(["a.txt", "b.txt", "c.txt"].map(entry)), {
+        sort: { key: "name", dir: "asc" },
+        showHidden: false,
+        collator: nameCollator("en"),
+      });
+    },
+    pageSize: 10,
+    openFile: () => undefined,
+    refresh: () => undefined,
+    editPath: () => undefined,
+    isWritable: (path) => path.rootId === "media" && path.mount === undefined,
+    requestAction: (action) => void requested.push(action),
+  });
+  return { registry, context, dispatch, requested };
+}
+
+const item = (name: string) => ({ path: { ...docs, segments: ["docs", name] }, displayName: name });
+
+describe("file commands", () => {
+  it("copies the selection, in view order, into the other panel's folder", async () => {
+    const { registry, context, dispatch, requested } = setup(docs, out);
+    dispatch({ type: "select", names: ["c.txt", "a.txt"], mode: "replace" });
+    await registry.execute("entry.copy", context());
+    expect(requested).toEqual([
+      { kind: "transfer", mode: "copy", items: [item("a.txt"), item("c.txt")], targetDir: out },
+    ]);
+  });
+
+  it("works on the entry under the cursor without a selection", async () => {
+    const { registry, context, dispatch, requested } = setup(docs, out);
+    dispatch({ type: "setCursor", name: "b.txt" });
+    await registry.execute("entry.move", context());
+    await registry.execute("entry.rename", context());
+    await registry.execute("entry.delete", context());
+    expect(requested).toEqual([
+      { kind: "transfer", mode: "move", items: [item("b.txt")], targetDir: out },
+      { kind: "rename", item: item("b.txt") },
+      { kind: "delete", items: [item("b.txt")] },
+    ]);
+  });
+
+  it("is disabled where nothing can be written or nothing is chosen", () => {
+    const toReadOnly = setup(docs, backup);
+    toReadOnly.dispatch({ type: "setCursor", name: "a.txt" });
+    expect(toReadOnly.registry.isEnabled("entry.copy", toReadOnly.context())).toBe(false);
+    expect(toReadOnly.registry.isEnabled("entry.delete", toReadOnly.context())).toBe(true);
+
+    const fromReadOnly = setup(backup, docs);
+    fromReadOnly.dispatch({ type: "setCursor", name: "a.txt" });
+    expect(fromReadOnly.registry.isEnabled("entry.copy", fromReadOnly.context())).toBe(true);
+    for (const id of ["entry.move", "entry.rename", "entry.delete", "folder.create", "file.upload"]) {
+      expect(fromReadOnly.registry.isEnabled(id, fromReadOnly.context())).toBe(false);
+    }
+
+    const overview = setup(null, docs);
+    for (const id of ["entry.copy", "entry.delete", "folder.create", "file.upload"]) {
+      expect(overview.registry.isEnabled(id, overview.context())).toBe(false);
+    }
+    const selectedTwo = setup(docs, out);
+    selectedTwo.dispatch({ type: "select", names: ["a.txt", "b.txt"], mode: "replace" });
+    expect(selectedTwo.registry.isEnabled("entry.rename", selectedTwo.context())).toBe(false);
+  });
+
+  it("creates folders and uploads into the active panel's folder", async () => {
+    const { registry, context, requested } = setup(docs, out);
+    await registry.execute("folder.create", context());
+    await registry.execute("file.upload", context());
+    expect(requested).toEqual([
+      { kind: "mkdir", parent: docs },
+      { kind: "upload", dir: docs },
+    ]);
+  });
+});

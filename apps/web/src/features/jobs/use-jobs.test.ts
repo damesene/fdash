@@ -1,0 +1,66 @@
+import type { JobDto } from "@fdash/contracts";
+import { QueryClient } from "@tanstack/react-query";
+import { describe, expect, it } from "vitest";
+import { applySignal, jobsQueryKey, rememberJob } from "./use-jobs.ts";
+
+const job = (id: string, status: JobDto["status"]): JobDto => ({
+  id,
+  kind: "plan",
+  status,
+  label: id,
+  progress: { phase: "working", bytesDone: 0, itemsDone: 0 },
+  createdAt: 1,
+  attempt: 1,
+});
+
+function setup() {
+  const queryClient = new QueryClient();
+  queryClient.setQueryData(jobsQueryKey, [job("a", "running")]);
+  queryClient.setQueryData(["listing", "media:/"], { entries: [] });
+  queryClient.setQueryData(["settings"], { revision: 3, settings: {} });
+  const stale = (key: readonly unknown[]) => queryClient.getQueryState(key)?.isInvalidated === true;
+  return { queryClient, stale };
+}
+
+describe("live job state", () => {
+  it("patches the job list from events and refreshes listings when a job ends", () => {
+    const { queryClient, stale } = setup();
+    applySignal(queryClient, {
+      type: "event",
+      message: { seq: 1, type: "job.updated", version: 1, payload: { job: job("b", "queued") } },
+    });
+    expect(queryClient.getQueryData<JobDto[]>(jobsQueryKey)?.map((j) => j.id)).toEqual(["a", "b"]);
+    expect(stale(["listing", "media:/"])).toBe(false);
+    applySignal(queryClient, {
+      type: "event",
+      message: { seq: 2, type: "job.updated", version: 1, payload: { job: job("a", "succeeded") } },
+    });
+    expect(stale(["listing", "media:/"])).toBe(true);
+  });
+
+  it("reloads settings only when a newer revision is announced, and everything on resync", () => {
+    const { queryClient, stale } = setup();
+    applySignal(queryClient, {
+      type: "event",
+      message: { seq: 1, type: "settings.changed", version: 1, payload: { revision: 3 } },
+    });
+    expect(stale(["settings"])).toBe(false);
+    applySignal(queryClient, {
+      type: "event",
+      message: { seq: 2, type: "settings.changed", version: 1, payload: { revision: 4 } },
+    });
+    expect(stale(["settings"])).toBe(true);
+    applySignal(queryClient, { type: "resync" });
+    expect(stale(jobsQueryKey)).toBe(true);
+  });
+
+  it("remembers a job returned by a request, once", () => {
+    const { queryClient } = setup();
+    rememberJob(queryClient, job("c", "queued"));
+    rememberJob(queryClient, job("c", "running"));
+    expect(queryClient.getQueryData<JobDto[]>(jobsQueryKey)?.map((j) => [j.id, j.status])).toEqual([
+      ["a", "running"],
+      ["c", "running"],
+    ]);
+  });
+});

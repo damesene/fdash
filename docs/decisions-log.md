@@ -135,3 +135,7 @@ Significant decisions get an ADR in `adr/` instead.
 - 2026-12-20: M3: the draft routes (`/jobs/drafts*`) stay unregistered until M4.
 - 2026-12-20: M3 (G23, G24, G34, G36): WebSocket events are numbered per connection and routed per user; `fs.changed`, `mounts.closed` and `system.restart` are not forwarded until their producers exist (M4, M5); `mounts.closed` names root paths; a new server start makes the client reload state, not the page (brief 9 says page; the version rules of ADR-0015 already reload when the build changes). See the ADR-0015 amendment.
 - 2026-12-20: M3: `UpdateSettings` publishes `settings.changed { revision }`, so a user's other clients refresh their settings.
+- 2026-12-20: M3 web: a mutating request is sent once more with the same idempotency key only when it never reached the server (a network error before any answer); an answer, even an error, is final.
+- 2026-12-20: M3 web: until file watching (M4), a finished job and every `resync` refresh all open listings; an upload refreshes its folder.
+- 2026-12-20: M3 web: uploads first try `conflict=fail`; the names that exist are then asked about once (skip, keep both, overwrite) for all of them.
+- 2026-12-20: M3 web: closing the conflict dialog leaves the job waiting; the jobs drawer offers "Answer" to reopen it.

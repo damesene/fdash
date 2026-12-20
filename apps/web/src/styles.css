@@ -249,3 +249,55 @@ body,
   justify-content: flex-end;
   gap: 0.5rem;
 }
+.fd-dialog-items {
+  margin: 0;
+  padding-left: 1.25rem;
+  max-height: 12rem;
+  overflow: auto;
+}
+.fd-dialog-error {
+  margin: 0;
+  color: var(--fd-danger, #b3261e);
+}
+.fd-conflict {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.25rem 1rem;
+  margin: 0;
+}
+.fd-conflict dd {
+  margin: 0;
+}
+.fd-jobs {
+  border-top: 1px solid var(--fd-border);
+  max-height: 30vh;
+  overflow: auto;
+  padding: 0.5rem 1rem;
+}
+.fd-jobs h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+}
+.fd-jobs ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.4rem;
+}
+.fd-job {
+  display: grid;
+  grid-template-columns: minmax(10rem, 2fr) minmax(8rem, 1fr) minmax(6rem, 1fr) auto;
+  gap: 0.75rem;
+  align-items: center;
+}
+.fd-job-detail {
+  grid-column: 1 / -2;
+  font-size: 0.85em;
+  opacity: 0.8;
+}
+.fd-job-actions {
+  display: flex;
+  gap: 0.4rem;
+  justify-content: flex-end;
+}

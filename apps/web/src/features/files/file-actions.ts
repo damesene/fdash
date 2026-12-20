@@ -1,0 +1,73 @@
+import { type ConflictPolicyDto, formatPathText, type JobDto, type VfsPathDto } from "@fdash/contracts";
+import type { ClientResult, CoreClient, FileAction, UploadFile } from "@fdash/web-core";
+
+/** What the user filled in the dialog of an action. */
+export interface ActionInput {
+  readonly conflictPolicy?: ConflictPolicyDto;
+  /** A new folder's or a renamed entry's name, as typed. */
+  readonly name?: string;
+}
+
+export type DialogAction = Exclude<FileAction, { readonly kind: "upload" }>;
+
+/**
+ * Prepares the plan of an action on the core and submits it as a job (brief 9: plan, then execute).
+ * A plan whose submission fails is discarded, so it does not wait for its expiry.
+ */
+export async function executeFileAction(
+  client: CoreClient,
+  action: DialogAction,
+  input: ActionInput,
+): Promise<ClientResult<JobDto>> {
+  const plan = await preparePlan(client, action, input);
+  if (!plan.ok) return plan;
+  const job = await client.submitJob({ planId: plan.value.id });
+  if (!job.ok) await client.discardPlan(plan.value.id);
+  return job;
+}
+
+function preparePlan(client: CoreClient, action: DialogAction, input: ActionInput) {
+  switch (action.kind) {
+    case "transfer":
+      return client.transferPlan({
+        kind: action.mode,
+        sources: action.items.map((item) => item.path),
+        targetDir: action.targetDir,
+        conflictPolicy: input.conflictPolicy ?? "ask",
+      });
+    case "mkdir":
+      return client.mkdirPlan({ parent: action.parent, name: input.name ?? "" });
+    case "rename":
+      return client.renamePlan({ path: action.item.path, newName: input.name ?? "" });
+    case "delete":
+      return client.deletePlan({ paths: action.items.map((item) => item.path) });
+  }
+}
+
+export interface UploadOutcome {
+  readonly uploaded: number;
+  /** Files whose name exists already (asked about with `fail`). */
+  readonly conflicts: readonly UploadFile[];
+  readonly errors: readonly { readonly name: string; readonly message: string }[];
+}
+
+/** Uploads files one after another; existing names are collected for the user to decide. */
+export async function uploadFiles(
+  client: CoreClient,
+  dir: VfsPathDto,
+  files: readonly UploadFile[],
+  conflict: "fail" | "overwrite" | "rename" | "skip",
+): Promise<UploadOutcome> {
+  let uploaded = 0;
+  const conflicts: UploadFile[] = [];
+  const errors: { name: string; message: string }[] = [];
+  if (conflict === "skip") return { uploaded, conflicts, errors };
+  for (const file of files) {
+    const result = await client.upload(formatPathText(dir), file, conflict);
+    if (result.ok) uploaded += 1;
+    else if (result.error.kind === "api" && result.error.code === "ALREADY_EXISTS" && conflict === "fail") {
+      conflicts.push(file);
+    } else errors.push({ name: file.name, message: result.error.message });
+  }
+  return { uploaded, conflicts, errors };
+}

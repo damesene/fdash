@@ -1,0 +1,95 @@
+import { describe, expect, it } from "vitest";
+import { type FetchFunction, HttpCoreClient } from "./http-core-client.ts";
+
+const job = {
+  id: "j1",
+  kind: "plan",
+  status: "queued",
+  label: "Copy",
+  progress: { phase: "scanning", bytesDone: 0, itemsDone: 0 },
+  createdAt: 1,
+  attempt: 1,
+};
+
+/** Answers from a list in order; `"down"` simulates a network failure. */
+function server(answers: ({ status: number; body?: unknown } | "down")[]) {
+  const calls: { url: string; init: RequestInit }[] = [];
+  const fetch: FetchFunction = (url, init) => {
+    calls.push({ url, init });
+    const answer = answers.shift();
+    if (answer === undefined || answer === "down") return Promise.reject(new TypeError("Failed to fetch"));
+    return Promise.resolve(
+      new Response(answer.body === undefined ? null : JSON.stringify(answer.body), { status: answer.status }),
+    );
+  };
+  const header = (index: number, name: string) => new Headers(calls[index]?.init.headers).get(name);
+  return { calls, fetch, header };
+}
+
+let keys = 0;
+const newKey = () => `key-${String(++keys).padStart(8, "0")}`;
+
+describe("HttpCoreClient jobs and plans", () => {
+  it("fills path parameters and sends an idempotency key with every change", async () => {
+    const fake = server([
+      { status: 200, body: job },
+      { status: 200, body: { jobs: [job] } },
+    ]);
+    const client = new HttpCoreClient({ fetch: fake.fetch, newKey });
+    expect((await client.cancelJob("a/b")).ok).toBe(true);
+    expect(fake.calls[0]?.url).toBe("/api/v1/jobs/a%2Fb/cancel");
+    expect(fake.header(0, "idempotency-key")).toMatch(/^key-/);
+    expect(fake.header(0, "x-fdash")).toBe("1");
+    await client.listJobs(["queued", "running"]);
+    expect(fake.calls[1]?.url).toBe("/api/v1/jobs?status=queued%2Crunning");
+    expect(fake.header(1, "idempotency-key")).toBeNull();
+  });
+
+  it("sends a change once more with the same key when the network failed, never twice after an answer", async () => {
+    const fake = server(["down", { status: 200, body: job }]);
+    const client = new HttpCoreClient({ fetch: fake.fetch, newKey });
+    const submitted = await client.submitJob({ planId: "p1" });
+    expect(submitted).toMatchObject({ ok: true, value: { id: "j1" } });
+    expect(fake.calls).toHaveLength(2);
+    expect(fake.header(1, "idempotency-key")).toBe(fake.header(0, "idempotency-key"));
+
+    const refused = server([
+      { status: 410, body: { error: { code: "PLAN_EXPIRED", message: "Expired" } } },
+      { status: 200, body: job },
+    ]);
+    const again = new HttpCoreClient({ fetch: refused.fetch, newKey });
+    expect(await again.submitJob({ planId: "p1" })).toMatchObject({
+      ok: false,
+      error: { code: "PLAN_EXPIRED" },
+    });
+    expect(refused.calls).toHaveLength(1);
+
+    const reads = server(["down", { status: 200, body: job }]);
+    const reader = new HttpCoreClient({ fetch: reads.fetch, newKey });
+    expect(await reader.getJob("j1")).toMatchObject({ ok: false, error: { kind: "network" } });
+    expect(reads.calls).toHaveLength(1);
+  });
+
+  it("reads an empty answer as null and uploads a file as raw bytes", async () => {
+    const entry = {
+      path: { rootId: "media", segments: ["up", "a b.txt"] },
+      displayName: "a b.txt",
+      kind: "file",
+      size: 3,
+      mtimeMs: 1,
+      isHidden: false,
+    };
+    const fake = server([{ status: 204 }, { status: 200, body: entry }]);
+    const client = new HttpCoreClient({ fetch: fake.fetch, newKey });
+    expect(await client.discardJob("j1")).toEqual({ ok: true, value: null });
+    const file = new File(["abc"], "a b.txt");
+    expect(await client.upload("media:/up", file, "rename")).toMatchObject({ ok: true, value: { size: 3 } });
+    expect(fake.calls[1]?.init.method).toBe("PUT");
+    expect(fake.calls[1]?.url).toBe("/api/v1/fs/upload?dir=media%3A%2Fup&name=a%20b.txt&conflict=rename");
+    expect(fake.calls[1]?.init.body).toBe(file);
+    expect(await client.upload("media:/up", { name: "x", size: 1 }, "fail")).toMatchObject({
+      ok: false,
+      error: { kind: "protocol" },
+    });
+  });
+});

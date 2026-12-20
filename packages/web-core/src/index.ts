@@ -1,5 +1,23 @@
 export { BROWSE_COMMANDS, type BrowseContext, navigateIn, parentOf } from "./commands/browse-commands.ts";
 export { type Command, type CommandOutcome, CommandRegistry } from "./commands/command-registry.ts";
+export {
+  type ActionItem,
+  actionItems,
+  FILE_COMMANDS,
+  type FileAction,
+  type FileContext,
+} from "./commands/file-commands.ts";
+export {
+  applyJobEvent,
+  canCancel,
+  canDiscard,
+  canResume,
+  isActiveJob,
+  isFinished,
+  nextQuestion,
+  progressFraction,
+  sortJobs,
+} from "./jobs/job-list.ts";
 export { canonicalChord, chordOf, isTypingKey, type KeyInput, keyName } from "./keymap/chord.ts";
 export {
   allowedInTextInput,
@@ -27,7 +45,13 @@ export {
   type ViewOptions,
   viewEntries,
 } from "./listing/listing-view.ts";
-export type { ClientResult, CoreClient, CoreClientError } from "./ports/core-client.ts";
+export type {
+  ClientResult,
+  CoreClient,
+  CoreClientError,
+  CoreSignal,
+  UploadFile,
+} from "./ports/core-client.ts";
 export type { KeyEventLike, Platform } from "./ports/platform.ts";
 export {
   decideEvent,
@@ -37,6 +61,7 @@ export {
   onWelcome,
   resumeFrom,
 } from "./sync/event-sequence.ts";
+export { type FrameOutcome, readFrame, reconnectDelayMs } from "./sync/event-stream.ts";
 export { checkServerVersions, type ServerVersions, type VersionVerdict } from "./sync/version-check.ts";
 export {
   activeTab,

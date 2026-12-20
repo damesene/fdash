@@ -3,12 +3,14 @@ import { Banner, type FileListColumn, FunctionKeyBar } from "@fdash/ui-kit";
 import {
   activeTab,
   BROWSE_COMMANDS,
-  type BrowseContext,
   buildKeymap,
   CommandRegistry,
   clickRow,
   DEFAULT_DESKTOP_KEYMAP,
   DEFAULT_TAB_DEFAULTS,
+  FILE_COMMANDS,
+  type FileContext,
+  isActiveJob,
   nameCollator,
   navigateIn,
   type PanelIndex,
@@ -22,11 +24,17 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useCoreClient } from "../features/core-client-context.tsx";
+import { useFileActions } from "../features/files/use-file-actions.ts";
+import { useCoreEvents, useJobs } from "../features/jobs/use-jobs.ts";
 import { useKeyboard } from "../features/keyboard/use-keyboard.ts";
+import { createFormatters } from "../features/panel/format.ts";
 import { resolveTypedPath } from "../features/panel/open-path.ts";
 import { listingQueryKey, rootsQueryKey, usePanelView, useRoots } from "../features/panel/use-panel-view.ts";
 import { DEFAULT_SETTINGS, useSaveSettings, useSettings } from "../features/settings/use-settings.ts";
 import { useWorkspace, type WorkspaceStore } from "../features/workspace/workspace-store.ts";
+import { AppHeader } from "./app-header.tsx";
+import { FileDialogs } from "./file-action-dialog.tsx";
+import { JobsPanel } from "./jobs-panel.tsx";
 import { Panel } from "./panel.tsx";
 import { SettingsDialog } from "./settings-dialog.tsx";
 
@@ -37,7 +45,7 @@ export interface AppShellProps {
   readonly onReload: () => void;
 }
 
-/** Function keys shown in the bar; the commands arrive with jobs (M3) and plugins (M5). */
+/** Function keys shown in the bar; viewing arrives with plugins (M5). */
 const FUNCTION_KEYS = [
   { commandId: "entry.rename", labelKey: "functionKeys.rename" },
   { commandId: "entry.view", labelKey: "functionKeys.view" },
@@ -72,8 +80,8 @@ export function AppShell({ store, platform, reloadSuggested, onReload }: AppShel
   viewsRef.current = views;
   const keymap = useMemo(() => buildKeymap(DEFAULT_DESKTOP_KEYMAP, settings.keymap), [settings.keymap]);
   const registry = useMemo(() => {
-    const commands = new CommandRegistry<BrowseContext>();
-    for (const command of BROWSE_COMMANDS) commands.register(command);
+    const commands = new CommandRegistry<FileContext>();
+    for (const command of [...BROWSE_COMMANDS, ...FILE_COMMANDS]) commands.register(command);
     return commands;
   }, []);
   const pageSizes = useRef<[number, number]>([20, 20]);
@@ -84,6 +92,24 @@ export function AppShell({ store, platform, reloadSuggested, onReload }: AppShel
   const [messages, setMessages] = useState<readonly [string | null, string | null]>([null, null]);
   const [notice, setNotice] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [jobsOpen, setJobsOpen] = useState(false);
+  const connected = useCoreEvents();
+  const { jobs } = useJobs();
+  const activeJobs = jobs.filter(isActiveJob).length;
+  const formatters = useMemo(() => createFormatters(settings), [settings]);
+  const files = useFileActions(platform, {
+    onStarted: (label) => setNotice(t("jobs.started", { label })),
+    onUploaded: ({ uploaded, errors }) =>
+      setNotice(
+        errors.length === 0
+          ? t("upload.done", { count: uploaded })
+          : t("upload.failed", { count: errors.length, message: errors[0]?.message ?? "" }),
+      ),
+    onSubmitted: (action) => {
+      if (action.kind === "transfer" || action.kind === "delete")
+        store.dispatch({ type: "select", names: [], mode: "replace" });
+    },
+  });
 
   // The active panel's list takes keyboard focus.
   useEffect(() => {
@@ -122,7 +148,7 @@ export function AppShell({ store, platform, reloadSuggested, onReload }: AppShel
     [platform, client],
   );
 
-  const context = (): BrowseContext => ({
+  const context = (): FileContext => ({
     workspace: store.getState(),
     dispatch: store.dispatch,
     newTabId: store.newTabId,
@@ -138,6 +164,10 @@ export function AppShell({ store, platform, reloadSuggested, onReload }: AppShel
     },
     editPath: (panel) =>
       setEditTokens((tokens) => (panel === 0 ? [tokens[0] + 1, tokens[1]] : [tokens[0], tokens[1] + 1])),
+    isWritable: (path) =>
+      path.mount === undefined &&
+      roots.some((root) => root.path.rootId === path.rootId && root.capabilities.writable),
+    requestAction: files.request,
   });
   const navigation = () => ({
     workspace: store.getState(),
@@ -225,22 +255,26 @@ export function AppShell({ store, platform, reloadSuggested, onReload }: AppShel
   const commandContext = context();
   return (
     <div className="fd-shell">
-      <header className="fd-header">
-        <h1>{t("app.title")}</h1>
-        <p className="fd-notice" role="status">
-          {notice ??
-            (settingsQuery.isError
-              ? t("settings.loadFailed", { message: settingsQuery.error.message })
-              : keymap.invalid.length > 0
-                ? t("settings.invalidKeys", {
-                    keys: keymap.invalid.map(({ commandId, chord }) => `${chord} (${commandId})`).join(", "),
-                  })
-                : null)}
-        </p>
-        <button type="button" disabled={settingsQuery.isError} onClick={() => setSettingsOpen(true)}>
-          {t("app.settings")}
-        </button>
-      </header>
+      <AppHeader
+        notice={
+          notice ??
+          (settingsQuery.isError
+            ? t("settings.loadFailed", { message: settingsQuery.error.message })
+            : keymap.invalid.length > 0
+              ? t("settings.invalidKeys", {
+                  keys: keymap.invalid.map(({ commandId, chord }) => `${chord} (${commandId})`).join(", "),
+                })
+              : null)
+        }
+        connected={connected}
+        canUpload={registry.isEnabled("file.upload", commandContext)}
+        onUpload={() => run("file.upload")}
+        activeJobs={activeJobs}
+        jobsOpen={jobsOpen}
+        onToggleJobs={() => setJobsOpen((open) => !open)}
+        settingsDisabled={settingsQuery.isError}
+        onSettings={() => setSettingsOpen(true)}
+      />
       {reloadSuggested ? (
         <Banner message={t("app.reloadMessage")} actionLabel={t("app.reload")} onAction={onReload} />
       ) : null}
@@ -262,6 +296,7 @@ export function AppShell({ store, platform, reloadSuggested, onReload }: AppShel
           />
         ))}
       </main>
+      <JobsPanel jobs={jobs} open={jobsOpen} roots={roots} formats={formatters} onNotice={setNotice} />
       <FunctionKeyBar
         label={t("functionKeys.label")}
         keys={FUNCTION_KEYS.map(({ commandId, labelKey }) => ({
@@ -272,6 +307,7 @@ export function AppShell({ store, platform, reloadSuggested, onReload }: AppShel
         }))}
         onRun={run}
       />
+      <FileDialogs files={files} roots={roots} />
       {settingsOpen ? (
         <SettingsDialog
           settings={settings}
