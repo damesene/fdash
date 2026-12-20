@@ -259,9 +259,7 @@ test("open tabs and tabs after a reload follow the stored view defaults", async 
   await app.left.expectFolder("media");
   await expect(app.left.row(".hidden")).toBeVisible();
   await app.press("Alt+t");
-  await app.left.expectFolder("Roots");
-  await app.type("me");
-  await app.press("Enter");
+  await expect(app.left.tabs).toHaveCount(2);
   await app.left.expectFolder("media");
   await expect(app.left.row(".hidden")).toBeVisible();
 });
