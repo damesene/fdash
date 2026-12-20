@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { JobId, PlanId, UserId } from "./ids.ts";
-import { addToDraft, consumeCutDraft, createDraftJob, createPlanJob } from "./job-factory.ts";
+import {
+  addToDraft,
+  consumeCutDraft,
+  createDraftJob,
+  createPlanJob,
+  MAX_DRAFT_SOURCES,
+} from "./job-factory.ts";
 import { createPlan } from "./plan.ts";
 import { unwrap } from "./result.ts";
 import { VfsPath } from "./vfs-path.ts";
@@ -64,8 +70,33 @@ describe("job factories", () => {
       }),
     );
     expect(draft.draft?.sources.map(String)).toEqual(["mac:/Foo", "media:/Foo", "media:/foo"]);
+    expect(draft.label).toBe("Cut 3 item(s)");
     const more = unwrap(addToDraft(draft, [p("mac:/FOO")], onlyMediaIsCaseSensitive));
     expect(more.draft?.sources).toHaveLength(3);
+  });
+
+  it("caps a draft at MAX_DRAFT_SOURCES items after dropping duplicates, also when adding", () => {
+    const many = (count: number, prefix: string) =>
+      Array.from({ length: count }, (_, index) => p(`media:/${prefix}${index}`));
+    const create = (sources: readonly VfsPath[]) =>
+      createDraftJob({
+        id: "j" as JobId,
+        ownerId: owner,
+        mode: "copy",
+        sources,
+        now: 1,
+        isCaseSensitive: sensitive,
+      });
+    const tooMany = create(many(MAX_DRAFT_SOURCES + 1, "a"));
+    expect(!tooMany.ok && tooMany.error).toMatchObject({
+      code: "VALIDATION_ERROR",
+      details: { limit: MAX_DRAFT_SOURCES, count: MAX_DRAFT_SOURCES + 1 },
+    });
+    const full = unwrap(create([...many(MAX_DRAFT_SOURCES, "a"), p("media:/a0")]));
+    expect(full.draft?.sources).toHaveLength(MAX_DRAFT_SOURCES);
+    expect(addToDraft(full, [p("media:/a1")], sensitive).ok).toBe(true);
+    const added = addToDraft(full, [p("media:/b")], sensitive);
+    expect(!added.ok && added.error.code).toBe("VALIDATION_ERROR");
   });
 
   it("only a draft accepts more items", () => {

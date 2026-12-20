@@ -14,7 +14,10 @@ export interface TabSetRepository {
    * Stores a tab set; `tabSet.ownerId` must equal `ownerId` (`VALIDATION_ERROR`). `baseRevision` is
    * the revision the change was based on, `undefined` to create one; a mismatch (or an existing set
    * on create) is `CONFLICT`, a missing set on replace is `NOT_FOUND`. Returns the stored set with
-   * its new revision.
+   * its new revision, which is higher than any revision this user's sets had before, so a set
+   * deleted and created again never repeats one (a stale client cannot overwrite the new set). A
+   * store may cap the sets per user: a create past the cap is `VALIDATION_ERROR` with
+   * `details.limit`.
    */
   save(
     ownerId: UserId,

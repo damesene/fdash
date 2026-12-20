@@ -83,6 +83,14 @@ export class FakeJobScheduler implements JobScheduler {
     return this.#jobs.delete(id);
   }
 
+  async expireDrafts(createdBefore: number): Promise<Result<number, DomainError>> {
+    const drafts = await this.#jobs.list({ owner: "all", statuses: ["draft"] });
+    if (!drafts.ok) return drafts;
+    const old = drafts.value.filter((job) => job.createdAt < createdBefore);
+    for (const job of old) await this.#jobs.delete(job.id);
+    return ok(old.length);
+  }
+
   async cancel(id: JobId): Promise<Result<void, DomainError>> {
     this.cancelled.push(id);
     return ok();

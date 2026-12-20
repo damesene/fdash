@@ -87,6 +87,21 @@ describe("SqliteJobRepository", () => {
     expect(String(raw?.plan_json)).not.toMatch(/[\uDC80-\uDCFF]/);
   });
 
+  it("never stores that a job waits for the startup cleanup (live state of one run)", async () => {
+    const job: Job = {
+      ...planJob("j1"),
+      status: "running",
+      startedAt: 2,
+      progress: { phase: "scanning", waiting: true, bytesDone: 0, itemsDone: 0 },
+    };
+    unwrap(await repository.save(job));
+    expect(unwrap(await repository.get(job.id)).progress).toEqual({
+      phase: "scanning",
+      bytesDone: 0,
+      itemsDone: 0,
+    });
+  });
+
   it("updates a job in place and filters lists by owner and status, newest first", async () => {
     unwrap(await repository.save(planJob("j1", alice, 1)));
     unwrap(await repository.save(planJob("j2", bob, 2)));
@@ -147,7 +162,7 @@ describe("SqliteJobRepository", () => {
     expect((await repository.delete(job.id)).ok).toBe(false);
   });
 
-  it("prunes old finished jobs and expired drafts only", async () => {
+  it("prunes old finished jobs only, never drafts (they expire through the scheduler)", async () => {
     unwrap(await repository.save({ ...planJob("old"), status: "succeeded", finishedAt: 10 }));
     unwrap(
       await repository.save({
@@ -169,12 +184,12 @@ describe("SqliteJobRepository", () => {
         draft: { mode: "copy", sources: [p("media:/a.txt")] },
       }),
     );
-    expect(unwrap(await repository.prune({ finishedBefore: 50, draftsCreatedBefore: 50 }))).toBe(2);
+    expect(unwrap(await repository.prune({ finishedBefore: 50 }))).toBe(1);
     expect(
       unwrap(await repository.list({ owner: "all" }))
         .map((job) => job.id)
         .sort(),
-    ).toEqual(["cancelling", "interrupted", "new", "queued", "running", "waitingInput"]);
+    ).toEqual(["cancelling", "draft", "interrupted", "new", "queued", "running", "waitingInput"]);
   });
 
   it("marks a job whose stored plan cannot be read, or whose steps use another format, as not resumable", async () => {

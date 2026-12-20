@@ -167,7 +167,8 @@ export function planFromStored(stored: StoredPlan): Result<Plan, string> {
 }
 
 export function progressToStored(progress: JobProgress): z.output<typeof StoredProgressSchema> {
-  const { currentItem, ...rest } = progress;
+  // `waiting` is live only (R-B1): a stored job is never waiting for this run's cleanup.
+  const { currentItem, waiting: _live, ...rest } = progress;
   return currentItem === undefined ? rest : { ...rest, currentItem: toPathDto(currentItem) };
 }
 

@@ -99,7 +99,8 @@ export interface WorkerPool {
    * Kills worker processes left over from a previous server run (identified safely, never by PID
    * alone) and removes their temporary files. Called once at startup. Resolves once the leftover
    * workers are killed; the temporary files are removed by a worker process in the background
-   * (principle 3, brief 14 item 9), and a job of `jobs` started meanwhile waits for it.
+   * (principle 3, brief 14 item 9), and a job of `jobs` started meanwhile waits for it, reporting
+   * a `progress` event with `waiting: true` until its worker starts (R-B1).
    */
   cleanupOrphans(jobs: readonly Job[]): Promise<void>;
 }

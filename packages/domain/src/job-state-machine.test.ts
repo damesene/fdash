@@ -91,6 +91,14 @@ describe("job state machine", () => {
     expect(again.ok && again.value.startedAt).toBe(2000);
   });
 
+  it("ends waiting for the worker start with any status change (R-B1)", () => {
+    const waiting: Job = { ...withStatus("running"), progress: { ...queued.progress, waiting: true } };
+    for (const to of ["cancelling", "succeeded", "interrupted"] as const) {
+      const next = transitionJob(waiting, to, { now: 2000 });
+      expect(next.ok && next.value.progress).toEqual({ phase: "scanning", bytesDone: 0, itemsDone: 0 });
+    }
+  });
+
   it("increments attempt when an interrupted job is resumed", () => {
     const resumed = transitionJob(withStatus("interrupted"), "queued", { now: 5000 });
     expect(resumed.ok && resumed.value.attempt).toBe(2);

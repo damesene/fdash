@@ -438,6 +438,11 @@ describe("ForkWorkerPool", () => {
     // A resumed job waits for the cleanup worker before its own worker starts.
     const handle = unwrap(pool.start({ job, completedSteps: new Set() }, (event) => events.push(event)));
     expect(specs).toHaveLength(1);
+    // Meanwhile the job says it waits instead of showing a scan that does not move (R-B1).
+    await settle();
+    expect(events).toEqual([
+      { type: "progress", progress: { phase: "scanning", waiting: true, bytesDone: 0, itemsDone: 0 } },
+    ]);
     const cleaner = cleanupProcess(specs);
     const received: unknown[] = [];
     cleaner.worker.onMessage((message) => received.push(message));

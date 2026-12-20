@@ -50,6 +50,14 @@ export interface JobScheduler {
    */
   discard(id: JobId): Promise<Result<void, DomainError>>;
 
+  /**
+   * Removes every draft created before `createdBefore` (milliseconds since the epoch; drafts expire,
+   * `jobs.draftExpiryHours`) and publishes `job.removed` with its owner for each, like `discard`.
+   * Runs in order with the other requests, so an `updateDraft` or `consumeDraft` that arrives
+   * later finds the draft gone (`NOT_FOUND`) and never saves it again. Returns how many were removed.
+   */
+  expireDrafts(createdBefore: number): Promise<Result<number, DomainError>>;
+
   /** Requests cancellation. Completes when the request is recorded, not when the job stops. */
   cancel(id: JobId): Promise<Result<void, DomainError>>;
 

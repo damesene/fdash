@@ -348,6 +348,13 @@ describe("revisions of user data", () => {
     expect(UserSettingsPatchSchema.safeParse({ theme: "dark" }).success).toBe(true);
     expect(UserSettingsPatchSchema.safeParse({ colour: "red" }).success).toBe(false);
     expect(SaveTabSetRequestSchema.safeParse({ name: "Work", panels: [[], []] }).success).toBe(true);
+    const { MAX_TABS_PER_PANEL } = await import("./settings.ts");
+    const tabs = (count: number) => Array.from({ length: count }, (_, index) => pathDto(`media:/t${index}`));
+    const save = (left: number, right: number) =>
+      SaveTabSetRequestSchema.safeParse({ name: "Many", panels: [tabs(left), tabs(right)] }).success;
+    expect(save(MAX_TABS_PER_PANEL, MAX_TABS_PER_PANEL)).toBe(true);
+    expect(save(MAX_TABS_PER_PANEL + 1, 0)).toBe(false);
+    expect(save(0, MAX_TABS_PER_PANEL + 1)).toBe(false);
     expect(parseRevisionTag(revisionTag(7))).toBe(7);
     for (const bad of ['W/"7"', "7", '"07"', '"7", "8"', "*"])
       expect(parseRevisionTag(bad), bad).toBeUndefined();

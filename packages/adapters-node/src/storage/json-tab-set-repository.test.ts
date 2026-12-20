@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { TabSet } from "@fdash/application";
+import { MAX_TAB_SETS } from "@fdash/contracts";
 import { OWNER_IDENTITY, type UserId, unwrap, VfsPath } from "@fdash/domain";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createTempDir, type TempDir } from "../test-support/temp-dir.ts";
@@ -30,21 +31,77 @@ describe("JsonTabSetRepository", () => {
   it("stores tab sets with revisions in a versioned file and reads them back after a restart", async () => {
     expect(unwrap(await repository.list(owner))).toEqual([]);
     expect(unwrap(await repository.save(owner, work, undefined)).revision).toBe(1);
-    unwrap(await repository.save(owner, { ...work, id: "home", name: "Home" }, undefined));
-    expect(unwrap(await repository.save(owner, { ...work, name: "Job" }, 1)).revision).toBe(2);
+    expect(
+      unwrap(await repository.save(owner, { ...work, id: "home", name: "Home" }, undefined)).revision,
+    ).toBe(2);
+    expect(unwrap(await repository.save(owner, { ...work, name: "Job" }, 1)).revision).toBe(3);
     const reread = unwrap(await new JsonTabSetRepository(temp.path).list(owner));
     expect(reread.map((set) => [set.id, set.name, set.revision, set.ownerId])).toEqual([
-      ["work", "Job", 2, owner],
-      ["home", "Home", 1, owner],
+      ["work", "Job", 3, owner],
+      ["home", "Home", 2, owner],
     ]);
     expect(reread[0]?.panels[0][1]?.equals(work.panels[0][1] as VfsPath)).toBe(true);
     const stored = JSON.parse(
       readFileSync(join(temp.path, "users", owner, "tab-sets.json"), "utf8"),
     ) as unknown;
     expect(stored).toMatchObject({
-      schemaVersion: 1,
-      tabSets: [{ id: "work", revision: 2 }, { id: "home" }],
+      schemaVersion: 2,
+      lastRevision: 3,
+      tabSets: [{ id: "work", revision: 3 }, { id: "home" }],
     });
+  });
+
+  it("never repeats a revision when a set is deleted and created again, also after a restart", async () => {
+    unwrap(await repository.save(owner, work, undefined));
+    unwrap(await repository.save(owner, { ...work, name: "Job" }, 1));
+    unwrap(await repository.delete(owner, "work", 2));
+    const again = unwrap(await new JsonTabSetRepository(temp.path).save(owner, work, undefined));
+    expect(again.revision).toBe(3);
+    // A client that still holds revision 1 or 2 of the deleted set cannot overwrite the new one.
+    for (const stale of [1, 2]) {
+      const result = await repository.save(owner, { ...work, name: "stale" }, stale);
+      expect(!result.ok && result.error).toMatchObject({ code: "CONFLICT", details: { currentRevision: 3 } });
+    }
+  });
+
+  it("reads a version 1 file and continues after its highest revision", async () => {
+    mkdirSync(join(temp.path, "users", owner), { recursive: true });
+    const file = join(temp.path, "users", owner, "tab-sets.json");
+    const panel = [{ rootId: "media", segments: ["Movies"] }];
+    writeFileSync(
+      file,
+      JSON.stringify({
+        schemaVersion: 1,
+        tabSets: [
+          { id: "a", name: "A", panels: [panel, []], updatedAt: 1, revision: 4 },
+          { id: "b", name: "B", panels: [[], panel], updatedAt: 2, revision: 7 },
+        ],
+      }),
+    );
+    expect(unwrap(await repository.verifyAll())).toBeUndefined();
+    const sets = unwrap(await repository.list(owner));
+    expect(sets.map((set) => [set.id, set.revision, set.panels[0].map(String)])).toEqual([
+      ["a", 4, ["media:/Movies"]],
+      ["b", 7, []],
+    ]);
+    expect(unwrap(await repository.save(owner, { ...work, id: "c" }, undefined)).revision).toBe(8);
+    expect(JSON.parse(readFileSync(file, "utf8"))).toMatchObject({ schemaVersion: 2, lastRevision: 8 });
+  });
+
+  it(`refuses to create more than ${MAX_TAB_SETS} sets, but still changes existing ones`, async () => {
+    for (let index = 0; index < MAX_TAB_SETS; index += 1) {
+      unwrap(await repository.save(owner, { ...work, id: `set-${index}` }, undefined));
+    }
+    const tooMany = await repository.save(owner, { ...work, id: "one-more" }, undefined);
+    expect(!tooMany.ok && tooMany.error).toMatchObject({
+      code: "VALIDATION_ERROR",
+      details: { limit: MAX_TAB_SETS },
+    });
+    const first = unwrap(await repository.list(owner))[0];
+    expect(
+      (await repository.save(owner, { ...work, id: "set-0", name: "Renamed" }, first?.revision)).ok,
+    ).toBe(true);
+    expect(unwrap(await repository.list(owner))).toHaveLength(MAX_TAB_SETS);
   });
 
   it("refuses stale revisions, creating an existing set and changing a missing one", async () => {

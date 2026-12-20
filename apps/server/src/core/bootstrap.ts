@@ -89,6 +89,7 @@ export function createCore(deps: CoreDependencies): Core {
     maintenance: new Maintenance({
       plans: deps.plans,
       jobs: deps.jobs,
+      scheduler: coordinator,
       clock: deps.clock,
       logger: deps.logger,
       jobRetentionMs,

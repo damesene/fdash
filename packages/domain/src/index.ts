@@ -43,7 +43,13 @@ export {
   type JobStatus,
   type JobTask,
 } from "./job.ts";
-export { addToDraft, consumeCutDraft, createDraftJob, createPlanJob } from "./job-factory.ts";
+export {
+  addToDraft,
+  consumeCutDraft,
+  createDraftJob,
+  createPlanJob,
+  MAX_DRAFT_SOURCES,
+} from "./job-factory.ts";
 export {
   canTransition,
   isActive,

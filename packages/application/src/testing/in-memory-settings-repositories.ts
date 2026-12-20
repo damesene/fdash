@@ -41,6 +41,8 @@ export class InMemoryUserSettingsRepository implements UserSettingsRepository {
 
 export class InMemoryTabSetRepository implements TabSetRepository {
   readonly #sets = new Map<string, TabSet>();
+  /** Highest revision given per owner, so revisions never repeat after a delete. */
+  readonly #lastRevision = new Map<UserId, number>();
 
   async list(ownerId: UserId): Promise<Result<readonly TabSet[], DomainError>> {
     return ok([...this.#sets.values()].filter((set) => set.ownerId === ownerId));
@@ -63,7 +65,9 @@ export class InMemoryTabSetRepository implements TabSetRepository {
         ? err(domainError("NOT_FOUND", "Tab set not found", { id: tabSet.id }))
         : err(conflict(existing.revision));
     }
-    const stored: TabSet = { ...tabSet, revision: (existing?.revision ?? 0) + 1 };
+    const revision = (this.#lastRevision.get(ownerId) ?? 0) + 1;
+    this.#lastRevision.set(ownerId, revision);
+    const stored: TabSet = { ...tabSet, revision };
     this.#sets.set(tabSet.id, stored);
     return ok(stored);
   }

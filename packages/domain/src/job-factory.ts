@@ -27,6 +27,13 @@ export function createPlanJob(input: {
   };
 }
 
+/**
+ * Most sources a clipboard draft holds, after duplicates are dropped. Equal to the contract's
+ * `MAX_PLAN_SOURCES` (a test in `apps/server` checks it), so a paste never builds a plan larger
+ * than `POST /plans/transfer` accepts, and a draft stays small enough for job events.
+ */
+export const MAX_DRAFT_SOURCES = 50_000;
+
 /** A clipboard draft: sources known, no target yet. */
 export function createDraftJob(input: {
   readonly id: JobId;
@@ -40,13 +47,15 @@ export function createDraftJob(input: {
   if (input.sources.length === 0) {
     return err(domainError("VALIDATION_ERROR", "A clipboard draft needs at least one item"));
   }
+  const sources = dedupe(input.sources, input.isCaseSensitive);
+  if (sources.length > MAX_DRAFT_SOURCES) return tooManySources(sources.length);
   return ok({
     id: input.id,
     kind: "plan",
     status: "draft",
     ownerId: input.ownerId,
-    label: `${input.mode === "copy" ? "Copy" : "Cut"} ${input.sources.length} item(s)`,
-    draft: { mode: input.mode, sources: dedupe(input.sources, input.isCaseSensitive) },
+    label: draftLabel(input.mode, sources.length),
+    draft: { mode: input.mode, sources },
     progress: INITIAL_PROGRESS,
     createdAt: input.now,
     attempt: 1,
@@ -63,10 +72,11 @@ export function addToDraft(
     return err(domainError("INVALID_TRANSITION", "Only a draft accepts more items", { jobId: job.id }));
   }
   const merged = dedupe([...job.draft.sources, ...sources], isCaseSensitive);
+  if (merged.length > MAX_DRAFT_SOURCES) return tooManySources(merged.length);
   return ok({
     ...job,
     draft: { mode: job.draft.mode, sources: merged },
-    label: `${job.draft.mode === "copy" ? "Copy" : "Cut"} ${merged.length} item(s)`,
+    label: draftLabel(job.draft.mode, merged.length),
   });
 }
 
@@ -80,6 +90,19 @@ export function consumeCutDraft(job: Job, plan: Plan, now: number): Result<Job, 
     return queued;
   }
   return ok({ ...queued.value, plan, label: plan.title });
+}
+
+function draftLabel(mode: "copy" | "cut", count: number): string {
+  return `${mode === "copy" ? "Copy" : "Cut"} ${count} item(s)`;
+}
+
+function tooManySources(count: number): Result<never, DomainError> {
+  return err(
+    domainError("VALIDATION_ERROR", `A clipboard draft holds at most ${MAX_DRAFT_SOURCES} items`, {
+      limit: MAX_DRAFT_SOURCES,
+      count,
+    }),
+  );
 }
 
 function dedupe(

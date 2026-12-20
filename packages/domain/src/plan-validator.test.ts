@@ -65,6 +65,20 @@ describe("validatePlan", () => {
     expect(codes([{ type: "move", from: p("media:/a"), to: p("media:/a") }])).toEqual(["CYCLE"]);
   });
 
+  it("says so when the items are pasted into the folder they are in", () => {
+    for (const type of ["copy", "move"] as const) {
+      expect(issues([{ type, from: p("media:/docs/a.txt"), to: p("media:/docs/a.txt") }])).toEqual([
+        { operationIndex: 0, code: "CYCLE", message: "'media:/docs/a.txt' is already in this folder" },
+      ]);
+    }
+    expect(issues([{ type: "copy", from: p("mac:/Docs/A.txt"), to: p("mac:/docs/a.txt") }])).toMatchObject([
+      { code: "CYCLE", message: "'mac:/Docs/A.txt' is already in this folder" },
+    ]);
+    expect(issues([{ type: "move", from: p("media:/a"), to: p("media:/a/b/a") }])).toMatchObject([
+      { code: "CYCLE", message: "'media:/a' cannot be moved into itself" },
+    ]);
+  });
+
   it("allows siblings with a common prefix", () => {
     expect(codes([{ type: "copy", from: p("media:/a"), to: p("media:/ab") }])).toEqual([]);
   });

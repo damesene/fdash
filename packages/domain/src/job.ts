@@ -33,6 +33,12 @@ export const JOB_STATUSES: readonly JobStatus[] = [
 
 export interface JobProgress {
   readonly phase: "scanning" | "working";
+  /**
+   * Set while a running job holds its slot but its worker has not started yet, because the startup
+   * cleanup still removes partial files of an earlier run (R-B1). Live only: never stored, and
+   * dropped by every status change.
+   */
+  readonly waiting?: true;
   readonly bytesDone: number;
   readonly bytesTotal?: number;
   readonly itemsDone: number;

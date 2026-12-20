@@ -14,6 +14,7 @@ import {
   RecordingLogger,
 } from "@fdash/application/testing";
 import { CSRF_HEADER, MAX_PLAN_SOURCES, PlanSchema } from "@fdash/contracts";
+import { MAX_DRAFT_SOURCES } from "@fdash/domain";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createCore } from "../../../core/bootstrap.ts";
@@ -76,6 +77,11 @@ describe("plan request limits (G30)", () => {
     expect(response.statusCode).toBe(200);
     expect(PlanSchema.parse(response.json()).operations).toHaveLength(SELECTED);
   }, 60_000);
+
+  it("caps clipboard drafts at the sources a transfer plan may name", () => {
+    // A paste turns the draft into a transfer plan; a larger draft could never be pasted.
+    expect(MAX_DRAFT_SOURCES).toBe(MAX_PLAN_SOURCES);
+  });
 
   it("refuses more sources than a plan may name, and large bodies on other routes", async () => {
     const tooMany = await post("/plans/delete", { paths: sources(MAX_PLAN_SOURCES + 1) });

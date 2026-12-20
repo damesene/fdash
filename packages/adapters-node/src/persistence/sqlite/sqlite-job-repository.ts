@@ -279,17 +279,13 @@ export class SqliteJobRepository implements JobRepository {
       : ok();
   }
 
-  async prune(options: {
-    readonly finishedBefore: number;
-    readonly draftsCreatedBefore: number;
-  }): Promise<Result<number, DomainError>> {
+  async prune(options: { readonly finishedBefore: number }): Promise<Result<number, DomainError>> {
     const changes = this.#query(() =>
       this.#db.connection
         .prepare(
-          `DELETE FROM jobs WHERE (status IN (${FINISHED.map(() => "?").join(", ")}) AND finished_at < ?)
-             OR (status = 'draft' AND created_at < ?)`,
+          `DELETE FROM jobs WHERE status IN (${FINISHED.map(() => "?").join(", ")}) AND finished_at < ?`,
         )
-        .run(...FINISHED, options.finishedBefore, options.draftsCreatedBefore),
+        .run(...FINISHED, options.finishedBefore),
     );
     return changes.ok ? ok(Number(changes.value.changes)) : changes;
   }

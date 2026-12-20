@@ -33,10 +33,22 @@ export const UserSettingsResponseSchema = z.object({
 /** `PATCH /me/settings` with `If-Match`: any subset of settings; unknown keys are rejected. */
 export const UserSettingsPatchSchema = UserSettingsSchema.partial().strict();
 
+/** Most tab sets a user keeps; the server refuses to create one more (`VALIDATION_ERROR`). */
+export const MAX_TAB_SETS = 200;
+
+/** Most tabs per panel in a saved tab set. */
+export const MAX_TABS_PER_PANEL = 50;
+
+const TabSetPanelSchema = z.array(VfsPathSchema).max(MAX_TABS_PER_PANEL);
+
+/**
+ * A saved tab set. Its revision grows on every change and never repeats for an id, also after the
+ * set was deleted and created again (it comes from a counter per user, so it may skip numbers).
+ */
 export const TabSetSchema = z.object({
   id: IdSchema,
   name: z.string().min(1).max(200),
-  panels: z.tuple([z.array(VfsPathSchema), z.array(VfsPathSchema)]),
+  panels: z.tuple([TabSetPanelSchema, TabSetPanelSchema]),
   updatedAt: TimestampSchema,
   revision: RevisionSchema,
 });

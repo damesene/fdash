@@ -1,4 +1,4 @@
-import { OWNER_IDENTITY, type UserIdentity, unwrap, VfsPath } from "@fdash/domain";
+import { MAX_DRAFT_SOURCES, OWNER_IDENTITY, type UserIdentity, unwrap, VfsPath } from "@fdash/domain";
 import { describe, expect, it } from "vitest";
 import { JobCoordinator } from "../jobs/job-coordinator.ts";
 import { RootResolver } from "../mounts/root-resolver.ts";
@@ -25,7 +25,7 @@ function setup() {
   const media = new InMemoryVfs({ rootId: "media" as never, clock })
     .seedFile("/docs/a.txt", "a")
     .seedFile("/docs/b.txt", "b")
-    .seedDir("/one")
+    .seedDir("/one/sub")
     .seedDir("/two");
   const windows = new InMemoryVfs({
     rootId: "windows" as never,
@@ -56,7 +56,7 @@ function setup() {
     tabSets: new InMemoryTabSetRepository(),
     bookmarks: new InMemoryBookmarkRepository(),
   });
-  return { useCases, fakes, pool, coordinator };
+  return { useCases, fakes, pool, coordinator, clock };
 }
 
 const sources = [p("media:/docs/a.txt"), p("media:/docs/b.txt")];
@@ -173,13 +173,17 @@ describe("clipboard drafts", () => {
   it("leaves the draft as it was when a paste fails its checks", async () => {
     const { useCases, fakes, pool } = setup();
     const { job: cut } = unwrap(
-      await useCases.createDraft.execute(OWNER_IDENTITY, { mode: "cut", sources: [p("archive:/r.txt")] }),
+      await useCases.createDraft.execute(OWNER_IDENTITY, { mode: "cut", sources: [p("media:/docs/a.txt")] }),
     );
+    // The plan validator refuses the move: its target root is read-only.
     const readOnly = await useCases.pasteDraft.execute(OWNER_IDENTITY, cut.id, {
-      targetDir: p("media:/one"),
+      targetDir: p("archive:/in"),
       conflictPolicy: "skip",
     });
-    expect(!readOnly.ok && readOnly.error.code).toBe("VALIDATION_ERROR");
+    expect(!readOnly.ok && readOnly.error).toMatchObject({
+      code: "VALIDATION_ERROR",
+      details: { issues: [{ code: "ROOT_READ_ONLY" }] },
+    });
     const { job: copy } = unwrap(
       await useCases.createDraft.execute(OWNER_IDENTITY, { mode: "copy", sources: [p("media:/docs/a.txt")] }),
     );
@@ -235,5 +239,161 @@ describe("clipboard drafts", () => {
     );
     expect(!stale.ok && stale.error.code).toBe("CONFLICT");
     expect(unwrap(await fakes.jobs.get(other.id)).status).toBe("draft");
+  });
+
+  it("refuses a cut on a read-only root at once, in create and add; a copy is fine", async () => {
+    const { useCases, fakes } = setup();
+    const created = await useCases.createDraft.execute(OWNER_IDENTITY, {
+      mode: "cut",
+      sources: [p("media:/docs/a.txt"), p("archive:/r.txt")],
+    });
+    expect(!created.ok && created.error).toMatchObject({
+      code: "ROOT_READ_ONLY",
+      details: { path: "archive:/r.txt" },
+    });
+    expect(unwrap(await fakes.jobs.list({ owner: "all" }))).toEqual([]);
+    const { job: cut } = unwrap(
+      await useCases.createDraft.execute(OWNER_IDENTITY, { mode: "cut", sources: [p("media:/docs/a.txt")] }),
+    );
+    const added = await useCases.addToDraft.execute(OWNER_IDENTITY, cut.id, [p("archive:/r.txt")]);
+    expect(!added.ok && added.error.code).toBe("ROOT_READ_ONLY");
+    expect(unwrap(await fakes.jobs.get(cut.id)).draft?.sources.map(String)).toEqual(["media:/docs/a.txt"]);
+    const { job: copy } = unwrap(
+      await useCases.createDraft.execute(OWNER_IDENTITY, { mode: "copy", sources: [p("archive:/r.txt")] }),
+    );
+    expect(copy.draft?.sources.map(String)).toEqual(["archive:/r.txt"]);
+  });
+
+  it("caps the merged draft at MAX_DRAFT_SOURCES items", async () => {
+    const { useCases, fakes } = setup();
+    const many = (count: number, prefix: string) =>
+      Array.from({ length: count }, (_, index) => p(`media:/docs/${prefix}${index}`));
+    const { job } = unwrap(
+      await useCases.createDraft.execute(OWNER_IDENTITY, {
+        mode: "copy",
+        sources: many(MAX_DRAFT_SOURCES - 1, "a"),
+      }),
+    );
+    const tooMany = await useCases.addToDraft.execute(OWNER_IDENTITY, job.id, many(2, "b"));
+    expect(!tooMany.ok && tooMany.error).toMatchObject({
+      code: "VALIDATION_ERROR",
+      details: { limit: MAX_DRAFT_SOURCES },
+    });
+    expect(unwrap(await fakes.jobs.get(job.id)).draft?.sources).toHaveLength(MAX_DRAFT_SOURCES - 1);
+    const full = unwrap(await useCases.addToDraft.execute(OWNER_IDENTITY, job.id, many(1, "b")));
+    expect(full.job.draft?.sources).toHaveLength(MAX_DRAFT_SOURCES);
+  });
+
+  it("refuses a paste into the folder the items are in, and a cut folder into its own subfolder", async () => {
+    const { useCases, fakes, pool } = setup();
+    const { job: copy } = unwrap(
+      await useCases.createDraft.execute(OWNER_IDENTITY, { mode: "copy", sources: [p("media:/docs/a.txt")] }),
+    );
+    const sameFolder = await useCases.pasteDraft.execute(OWNER_IDENTITY, copy.id, {
+      targetDir: p("media:/docs"),
+      conflictPolicy: "rename",
+    });
+    expect(!sameFolder.ok && sameFolder.error).toMatchObject({
+      code: "VALIDATION_ERROR",
+      details: { issues: [{ code: "CYCLE", message: "'media:/docs/a.txt' is already in this folder" }] },
+    });
+    const { job: cut } = unwrap(
+      await useCases.createDraft.execute(OWNER_IDENTITY, { mode: "cut", sources: [p("media:/one")] }),
+    );
+    const intoItself = await useCases.pasteDraft.execute(OWNER_IDENTITY, cut.id, {
+      targetDir: p("media:/one/sub"),
+      conflictPolicy: "skip",
+    });
+    expect(!intoItself.ok && intoItself.error).toMatchObject({
+      code: "VALIDATION_ERROR",
+      details: { issues: [{ code: "CYCLE", message: "'media:/one' cannot be moved into itself" }] },
+    });
+    const cutSameFolder = await useCases.pasteDraft.execute(OWNER_IDENTITY, cut.id, {
+      targetDir: p("media:/"),
+      conflictPolicy: "skip",
+    });
+    expect(!cutSameFolder.ok && cutSameFolder.error).toMatchObject({
+      details: { issues: [{ code: "CYCLE", message: "'media:/one' is already in this folder" }] },
+    });
+    expect(unwrap(await fakes.jobs.get(cut.id)).status).toBe("draft");
+    expect(pool.workers).toHaveLength(0);
+  });
+
+  it("expires old drafts with a job.removed event; a change already on its way never brings one back", async () => {
+    const { useCases, fakes, coordinator, clock } = setup();
+    const { job: copy } = unwrap(
+      await useCases.createDraft.execute(OWNER_IDENTITY, { mode: "copy", sources: [p("media:/docs/a.txt")] }),
+    );
+    const { job: cut } = unwrap(
+      await useCases.createDraft.execute(OWNER_IDENTITY, { mode: "cut", sources: [p("media:/docs/b.txt")] }),
+    );
+    clock.advance(10);
+    const { job: fresh } = unwrap(
+      await useCases.createDraft.execute(OWNER_IDENTITY, { mode: "copy", sources: [p("media:/one")] }),
+    );
+    // Both requests have loaded and checked their draft when the expiry runs; their change reaches
+    // the scheduler right after it.
+    const expiries: number[] = [];
+    const expireFirst = async () => {
+      expiries.push(unwrap(await coordinator.expireDrafts(clock.now() - 5)));
+    };
+    const updateDraft = coordinator.updateDraft.bind(coordinator);
+    const consumeDraft = coordinator.consumeDraft.bind(coordinator);
+    coordinator.updateDraft = async (id, change) => {
+      await expireFirst();
+      return updateDraft(id, change);
+    };
+    coordinator.consumeDraft = async (basedOn, plan) => {
+      await expireFirst();
+      return consumeDraft(basedOn, plan);
+    };
+    const [added, pasted] = await Promise.all([
+      useCases.addToDraft.execute(OWNER_IDENTITY, copy.id, [p("media:/two")]),
+      useCases.pasteDraft.execute(OWNER_IDENTITY, cut.id, {
+        targetDir: p("media:/two"),
+        conflictPolicy: "skip",
+      }),
+    ]);
+    expect(expiries.reduce((sum, count) => sum + count, 0)).toBe(2);
+    expect(!added.ok && added.error.code).toBe("NOT_FOUND");
+    expect(!pasted.ok && pasted.error.code).toBe("NOT_FOUND");
+    expect(unwrap(await fakes.jobs.list({ owner: "all" })).map((job) => job.id)).toEqual([fresh.id]);
+    const removed = fakes.events.ofType("job.removed");
+    expect(removed.map((event) => event.jobId).sort()).toEqual([copy.id, cut.id].sort());
+    expect(removed.every((event) => event.ownerId === OWNER_IDENTITY.id)).toBe(true);
+  });
+
+  it("dedupes with the case rule of roots another addition brought in meanwhile", async () => {
+    const { useCases, fakes, coordinator } = setup();
+    const { job } = unwrap(
+      await useCases.createDraft.execute(OWNER_IDENTITY, { mode: "copy", sources: [p("media:/docs/a.txt")] }),
+    );
+    // Another addition lands between this request's read of the draft and its change: it brings
+    // sources on a root this request has not resolved (stored as two spellings, as if that root
+    // had been case-sensitive when they were added).
+    const updateDraft = coordinator.updateDraft.bind(coordinator);
+    let raced = false;
+    coordinator.updateDraft = async (id, change) => {
+      if (!raced) {
+        raced = true;
+        const current = unwrap(await fakes.jobs.get(id));
+        unwrap(
+          await fakes.jobs.save({
+            ...current,
+            draft: {
+              mode: "copy",
+              sources: [...(current.draft?.sources ?? []), p("windows:/A.txt"), p("windows:/a.txt")],
+            },
+          }),
+        );
+      }
+      return updateDraft(id, change);
+    };
+    const added = unwrap(await useCases.addToDraft.execute(OWNER_IDENTITY, job.id, [p("media:/docs/b.txt")]));
+    expect(added.job.draft?.sources.map(String)).toEqual([
+      "media:/docs/a.txt",
+      "windows:/A.txt",
+      "media:/docs/b.txt",
+    ]);
   });
 });

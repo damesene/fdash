@@ -45,15 +45,25 @@ async function checkSourceAccess(
   return results.find((result) => !result.ok) ?? ok();
 }
 
+/** What a draft needs to know about the root of each of its sources. */
+interface SourceRoot {
+  readonly caseSensitive: boolean;
+  readonly writable: boolean;
+}
+
+type SourceRoots = ReadonlyMap<RootKey, SourceRoot>;
+
 /**
- * Case sensitivity of every root the sources are in, so a draft lists `A` and `a` once on a
- * case-insensitive root. An unknown root fails here, not at paste time.
+ * Resolves the roots of `sources` not in `known` yet: their case sensitivity, so a draft lists `A`
+ * and `a` once on a case-insensitive root, and whether they are writable, so a cut is refused on a
+ * read-only root. An unknown root fails here, not at paste time. Nothing is read from disk.
  */
-async function caseSensitivity(
+async function resolveSourceRoots(
   deps: Pick<JobDeps, "resolver">,
   sources: readonly VfsPath[],
-): Promise<Result<(rootKey: RootKey) => boolean, DomainError>> {
-  const roots = new Map<RootKey, boolean>();
+  known: SourceRoots = new Map(),
+): Promise<Result<SourceRoots, DomainError>> {
+  const roots = new Map(known);
   for (const path of sources) {
     if (path.name === undefined) {
       return err(
@@ -65,10 +75,37 @@ async function caseSensitivity(
     if (roots.has(path.rootKey)) continue;
     const root = await deps.resolver.root(path);
     if (!root.ok) return root;
-    roots.set(path.rootKey, root.value.capabilities.caseSensitive);
+    const { caseSensitive, writable } = root.value.capabilities;
+    roots.set(path.rootKey, { caseSensitive, writable });
   }
-  return ok((rootKey) => roots.get(rootKey) ?? true);
+  return ok(roots);
 }
+
+/** A cut removes its sources, so every one must be on a writable root (checked at Cut, not Paste). */
+function checkCutWritable(
+  mode: DraftMode,
+  sources: readonly VfsPath[],
+  roots: SourceRoots,
+): Result<void, DomainError> {
+  if (mode !== "cut") return ok();
+  const readOnly = sources.find((path) => roots.get(path.rootKey)?.writable !== true);
+  return readOnly === undefined
+    ? ok()
+    : err(
+        domainError("ROOT_READ_ONLY", "Items on a read-only root cannot be cut; copy them instead", {
+          path: readOnly.toString(),
+        }),
+      );
+}
+
+/** Case sensitivity per root for the domain's dedupe; every root asked for is in `roots`. */
+const caseRule =
+  (roots: SourceRoots) =>
+  (rootKey: RootKey): boolean =>
+    roots.get(rootKey)?.caseSensitive ?? true;
+
+/** Rounds of `AddToDraft` that find roots another addition brought in meanwhile, before giving up. */
+const MAX_ADD_ROUNDS = 3;
 
 /** The caller's draft, or `INVALID_TRANSITION` for a job that is not (or no longer) a draft. */
 async function ownDraft(
@@ -104,15 +141,17 @@ export class CreateDraft {
   ): Promise<Result<JobView, DomainError>> {
     const allowed = await checkSourceAccess(this.#deps, identity, request.mode, request.sources);
     if (!allowed.ok) return allowed;
-    const isCaseSensitive = await caseSensitivity(this.#deps, request.sources);
-    if (!isCaseSensitive.ok) return isCaseSensitive;
+    const roots = await resolveSourceRoots(this.#deps, request.sources);
+    if (!roots.ok) return roots;
+    const writable = checkCutWritable(request.mode, request.sources, roots.value);
+    if (!writable.ok) return writable;
     const draft = createDraftJob({
       id: this.#deps.ids.next() as JobId,
       ownerId: identity.id,
       mode: request.mode,
       sources: request.sources,
       now: this.#deps.clock.now(),
-      isCaseSensitive: isCaseSensitive.value,
+      isCaseSensitive: caseRule(roots.value),
     });
     if (!draft.ok) return draft;
     const created = await this.#deps.scheduler.createDraft(draft.value);
@@ -135,14 +174,31 @@ export class AddToDraft {
   ): Promise<Result<JobView, DomainError>> {
     const draft = await ownDraft(this.#deps, identity, id);
     if (!draft.ok) return draft;
-    const allowed = await checkSourceAccess(this.#deps, identity, draft.value.draft.mode, sources);
+    const { mode } = draft.value.draft;
+    const allowed = await checkSourceAccess(this.#deps, identity, mode, sources);
     if (!allowed.ok) return allowed;
-    const isCaseSensitive = await caseSensitivity(this.#deps, [...draft.value.draft.sources, ...sources]);
-    if (!isCaseSensitive.ok) return isCaseSensitive;
-    const updated = await this.#deps.scheduler.updateDraft(id, (current) =>
-      addToDraft(current, sources, isCaseSensitive.value),
-    );
-    return updated.ok ? ok({ job: updated.value }) : updated;
+    let roots = await resolveSourceRoots(this.#deps, [...draft.value.draft.sources, ...sources]);
+    if (!roots.ok) return roots;
+    const writable = checkCutWritable(mode, sources, roots.value);
+    if (!writable.ok) return writable;
+    // The change runs on the draft as it is then, which another addition may have given sources on
+    // roots resolved by nobody here. Resolving takes I/O, which must not run inside the scheduler's
+    // chain, so such a change gives up, the new roots are resolved and the change is tried again.
+    for (let round = 1; ; round += 1) {
+      const known = roots.value;
+      let unknown: readonly VfsPath[] = [];
+      const updated = await this.#deps.scheduler.updateDraft(id, (current) => {
+        unknown = (current.draft?.sources ?? []).filter((path) => !known.has(path.rootKey));
+        if (unknown.length > 0) {
+          return err(domainError("CONFLICT", "The clipboard changed meanwhile; add the items again"));
+        }
+        return addToDraft(current, sources, caseRule(known));
+      });
+      if (updated.ok) return ok({ job: updated.value });
+      if (unknown.length === 0 || round === MAX_ADD_ROUNDS) return updated;
+      roots = await resolveSourceRoots(this.#deps, unknown, known);
+      if (!roots.ok) return roots;
+    }
   }
 }
 

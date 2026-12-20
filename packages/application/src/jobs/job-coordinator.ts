@@ -232,6 +232,26 @@ export class JobCoordinator implements JobScheduler {
     });
   }
 
+  expireDrafts(createdBefore: number): Promise<Result<number, DomainError>> {
+    return this.#serial(async () => {
+      const drafts = await this.#deps.jobs.list({ owner: "all", statuses: ["draft"] });
+      if (!drafts.ok) return drafts;
+      let removed = 0;
+      for (const { id, ownerId, createdAt } of drafts.value) {
+        if (createdAt >= createdBefore) continue;
+        const deleted = await this.#deps.jobs.delete(id);
+        if (!deleted.ok) {
+          // Gone already is fine; anything else is reported and tried again on the next run.
+          if (deleted.error.code !== "NOT_FOUND") return deleted;
+          continue;
+        }
+        removed += 1;
+        this.#deps.events.publish({ type: "job.removed", jobId: id, ownerId });
+      }
+      return ok(removed);
+    });
+  }
+
   cancel(id: JobId): Promise<Result<void, DomainError>> {
     return this.#serial(async () => {
       const at = this.#queued.findIndex((job) => job.id === id);
