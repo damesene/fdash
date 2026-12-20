@@ -2,6 +2,9 @@
 
 # ---- build: install everything, compile, then keep production dependencies only ----
 FROM node:26-slim AS build
+# One build id for the web bundle and the server, so clients can tell a new version (ADR-0015).
+ARG FDASH_VERSION=dev
+ENV VITE_FDASH_BUILD=$FDASH_VERSION
 WORKDIR /app
 RUN npm install --global pnpm@12.29.0
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json .npmrc ./
@@ -19,7 +22,9 @@ RUN chmod -R u=rwX,go=rX /app
 
 # ---- runtime: compiled code and production dependencies, no build tools ----
 FROM node:26-slim AS runtime
-ENV NODE_ENV=production \
+ARG FDASH_VERSION=dev
+ENV FDASH_VERSION=$FDASH_VERSION \
+    NODE_ENV=production \
     FDASH_HOST=0.0.0.0 \
     FDASH_PORT=8080 \
     FDASH_CONFIG=/config/fdash.yaml \

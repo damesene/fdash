@@ -1,8 +1,24 @@
 import type { DirectoryListing, DomainError, Entry, Result, RootCapabilities, VfsPath } from "@fdash/domain";
 import type { CancellationSignal } from "./cancellation-signal.ts";
 
-/** A stream of bytes. Consumers may stop early; providers must release resources when they do. */
+/**
+ * A stream of bytes. Consumers may stop early; providers must release resources when they do. A
+ * failure after the source was handed out (the file was replaced, shrank, or became unreadable)
+ * can only be thrown: it is a {@link ByteSourceError} carrying the `DomainError`, so a transport
+ * that has not sent anything yet can still answer with a proper error.
+ */
 export type ByteSource = AsyncIterable<Uint8Array>;
+
+/** The failure of a {@link ByteSource} while it is read. */
+export class ByteSourceError extends Error {
+  readonly error: DomainError;
+
+  constructor(error: DomainError) {
+    super(error.message);
+    this.name = "ByteSourceError";
+    this.error = error;
+  }
+}
 
 /** Inclusive start, exclusive end, in bytes. `end` absent means "to the end of the file". */
 export interface ByteRange {

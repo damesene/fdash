@@ -5,6 +5,7 @@ import {
   loadConfig,
   PinoLogger,
   SingleUserIdentityProvider,
+  SystemClock,
 } from "@fdash/adapters-node";
 import { createCore } from "./core/bootstrap.ts";
 import { createHttpServer } from "./transport/http/create-http-server.ts";
@@ -24,10 +25,11 @@ const config = loaded.config;
 const logger = PinoLogger.create({ level: config.server.logLevel });
 
 const core = createCore({
-  roots: new LocalRootRegistry(config.roots),
+  roots: await LocalRootRegistry.open(config.roots),
   identity: new SingleUserIdentityProvider(),
   access: new AllowAllAccessPolicy(),
   logger,
+  clock: new SystemClock(),
 });
 
 const app = await createHttpServer(core, {

@@ -5,6 +5,7 @@ import {
   BUILD_VERSION_HEADER,
   CSRF_HEADER,
   CSRF_HEADER_VALUE,
+  encodeQuery,
   type RouteContract,
   routes,
 } from "@fdash/contracts";
@@ -42,16 +43,40 @@ export class HttpCoreClient implements CoreClient {
     return this.#call(routes.listRoots);
   }
 
+  getRoot(path: string) {
+    return this.#call(routes.getRoot, { query: { path } });
+  }
+
+  listDirectory(path: string, options: { readonly showHidden?: boolean; readonly cursor?: string } = {}) {
+    return this.#call(routes.listDirectory, {
+      query: {
+        path,
+        hidden: options.showHidden === true ? "true" : undefined,
+        cursor: options.cursor,
+      },
+    });
+  }
+
+  stat(path: string) {
+    return this.#call(routes.stat, { query: { path } });
+  }
+
+  contentUrl(path: string, disposition: "inline" | "attachment"): string {
+    return `${this.#baseUrl}${API_PREFIX}${routes.content.path}${encodeQuery({ path, disposition })}`;
+  }
+
   async #call<C extends RouteContract & { response: NonNullable<RouteContract["response"]> }>(
     contract: C,
-    body?: unknown,
+    request: { readonly query?: Readonly<Record<string, string | undefined>>; readonly body?: unknown } = {},
   ): Promise<ClientResult<ReturnType<C["response"]["parse"]>>> {
+    const body = request.body;
     const headers: Record<string, string> = { accept: "application/json" };
     if (contract.mutating) headers[CSRF_HEADER] = CSRF_HEADER_VALUE;
     if (body !== undefined) headers["content-type"] = "application/json";
     let response: Response;
     try {
-      response = await this.#fetch(`${this.#baseUrl}${API_PREFIX}${contract.path}`, {
+      const query = request.query === undefined ? "" : encodeQuery(request.query);
+      response = await this.#fetch(`${this.#baseUrl}${API_PREFIX}${contract.path}${query}`, {
         method: contract.method,
         headers,
         credentials: "same-origin",

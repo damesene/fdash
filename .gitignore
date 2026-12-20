@@ -43,3 +43,6 @@ Thumbs.db
 
 # Test scratch space on disk (/tmp may be memory-backed)
 .test-tmp/
+
+# Generated dummy data of the preview container (tooling/preview)
+.preview-data/

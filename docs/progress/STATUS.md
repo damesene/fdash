@@ -1,9 +1,11 @@
 # Status
 
-**Current:** M0, phase B step 2 (architecture review) done: review, fixes, recheck and fixes after the
-recheck; next is step 3 (stop for the owner). See [m0-plan.md](m0-plan.md) and
-[architecture-review.md](architecture-review.md).
-**Done milestones:** none.
+**Current:** M2 (desktop UI, read-only). The owner waived the step 3 stop (2026-12-19); work
+continues to M3 without waiting. Preview: `tooling/preview/run-preview.sh` on 10.102.0.10:8090 with
+generated dummy data only.
+**Done milestones:** M0 (`m0-done`, [m0-plan.md](m0-plan.md), reviews a to p in
+[architecture-review.md](architecture-review.md)); M1 (`m1-done`, [m1-plan.md](m1-plan.md),
+[m1-review.md](m1-review.md)).
 
 ## To confirm afterwards
 

@@ -31,6 +31,15 @@ use case and hoping none is missed.
 - Roles and ACLs now: no requirement yet; the coarse action and resource types can carry them later.
 - Checks only in the domain: the domain has no identity or I/O and should not.
 
+## Granularity and links (M1)
+
+Use cases ask with the path the user named. Rights are meant per root in the first multi-user
+version: a symlink can only lead to another place in the same root (`LocalVfsProvider` refuses
+anything outside), so per-root rules hold whatever links exist. `ReadContent` also asks for a
+final link's target. A policy with rules per path inside a root would also have to judge the real
+location of links in intermediate components; that needs the provider to report the resolved path
+and is part of the multi-user backlog, not of v1.
+
 ## Consequences
 
 - A per-user rights model is an adapter (and a settings UI), not a change to use cases.
