@@ -97,6 +97,13 @@ export class FilePanel {
     await this.row(name).dblclick();
   }
 
+  /** Shows `path` (text form, e.g. `work:/src`) by typing it into the path bar. */
+  async goTo(path: string): Promise<void> {
+    await this.region.getByRole("button", { name: "Edit path" }).click();
+    await this.pathField.fill(path);
+    await this.pathField.press("Enter");
+  }
+
   async sortBy(column: "Name" | "Ext" | "Size" | "Modified"): Promise<void> {
     await this.region.getByRole("button", { name: new RegExp(`^${column}`) }).click();
   }

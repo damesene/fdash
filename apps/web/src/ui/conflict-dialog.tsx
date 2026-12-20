@@ -56,8 +56,8 @@ export function ConflictDialog(props: ConflictDialogProps) {
               key={resolution}
               type="button"
               disabled={props.busy}
-              // biome-ignore lint/a11y/noAutofocus: the safest answer (skip) takes focus in a modal dialog.
-              autoFocus={index === 0}
+              // The safest answer (skip) takes focus.
+              data-autofocus={index === 0 ? "" : undefined}
               onClick={() => props.onAnswer(resolution, applyToAll)}
             >
               {t(`conflict.${resolution}`)}

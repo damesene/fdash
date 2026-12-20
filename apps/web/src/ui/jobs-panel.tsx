@@ -102,7 +102,11 @@ export function JobsPanel({ jobs, open, roots, formats, onNotice }: JobsPanelPro
           onAnswer={(resolution, applyToAll) => {
             setAnswering({ busy: true, error: null });
             void answer(waiting.id, { questionId: question.questionId, resolution, applyToAll }).then(
-              (error) => setAnswering({ busy: false, error }),
+              (error) => {
+                setAnswering({ busy: false, error });
+                // Answered: the question stays hidden until the job's events replace it.
+                if (error === null) setDismissed(question.questionId);
+              },
             );
           }}
         />

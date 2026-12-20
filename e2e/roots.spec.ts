@@ -4,8 +4,9 @@ import { FdashApp } from "./pages/fdash-app.ts";
 test("the roots overview lists configured roots through the whole stack", async ({ page }) => {
   const app = new FdashApp(page);
   await app.open();
-  await expect(app.left.rows).toHaveCount(2);
+  await expect(app.left.rows).toHaveCount(3);
   await expect(app.left.row("media")).toBeVisible();
+  await expect(app.left.row("work")).toBeVisible();
   await expect(app.left.row("archive")).toHaveAccessibleDescription("read-only");
 });
 

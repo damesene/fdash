@@ -44,6 +44,11 @@ export function applySignal(queryClient: QueryClient, signal: CoreSignal): void 
   }
   const jobs = queryClient.getQueryData<readonly JobDto[]>(jobsQueryKey);
   if (jobs !== undefined) queryClient.setQueryData(jobsQueryKey, applyJobEvent(jobs, message));
+  // A list request on its way may answer with a state older than this event: ask again (the core
+  // saves a job before announcing it, so the new answer includes the event).
+  if (message.type.startsWith("job.") && queryClient.isFetching({ queryKey: jobsQueryKey }) > 0) {
+    void queryClient.invalidateQueries({ queryKey: jobsQueryKey });
+  }
   if (message.type === "job.updated" && isFinished(message.payload.job)) {
     void queryClient.invalidateQueries({ queryKey: listingsKey });
   }
@@ -65,16 +70,15 @@ export function useCoreEvents(): boolean {
   return connected;
 }
 
-/** Puts a job the core returned into the list (before or after its event arrives). */
+/**
+ * Adds a job the core returned to the list when its event has not arrived yet. A job already listed
+ * stays as its events left it: a reply can arrive after a newer event (the job finished between
+ * the core's reply and its arrival), and events are ordered while replies are not.
+ */
 export function rememberJob(queryClient: QueryClient, job: JobDto): void {
   const jobs = queryClient.getQueryData<readonly JobDto[]>(jobsQueryKey);
-  if (jobs === undefined) return;
-  queryClient.setQueryData(
-    jobsQueryKey,
-    jobs.some((known) => known.id === job.id)
-      ? jobs.map((known) => (known.id === job.id ? job : known))
-      : [...jobs, job],
-  );
+  if (jobs === undefined || jobs.some((known) => known.id === job.id)) return;
+  queryClient.setQueryData(jobsQueryKey, [...jobs, job]);
 }
 
 export type JobAction = "cancel" | "resume" | "discard";

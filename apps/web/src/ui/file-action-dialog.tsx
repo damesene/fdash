@@ -78,8 +78,7 @@ function FileActionDialog({ action, targetLabel, busy, error, onConfirm, onClose
           <label>
             {t("fileActions.name")}
             <input
-              // biome-ignore lint/a11y/noAutofocus: a modal dialog focuses its first control (WAI-ARIA dialog pattern).
-              autoFocus
+              data-autofocus
               value={name}
               onChange={(event) => setName(event.target.value)}
               aria-invalid={name !== "" && !nameUsable}
@@ -95,16 +94,16 @@ function FileActionDialog({ action, targetLabel, busy, error, onConfirm, onClose
           <button
             type="button"
             onClick={onClose}
-            // biome-ignore lint/a11y/noAutofocus: deleting starts on Cancel, so Enter alone deletes nothing.
-            autoFocus={action.kind === "delete"}
+            // Deleting starts on Cancel, so Enter alone deletes nothing.
+            data-autofocus={action.kind === "delete" ? "" : undefined}
           >
             {t("fileActions.cancel")}
           </button>
           <button
             type="submit"
             disabled={busy || (needsName && !nameUsable)}
-            // biome-ignore lint/a11y/noAutofocus: without a field, the confirming button takes focus.
-            autoFocus={action.kind === "transfer"}
+            // Without a field, the confirming button takes focus.
+            data-autofocus={action.kind === "transfer" ? "" : undefined}
           >
             {t(`fileActions.${action.kind === "transfer" ? action.mode : action.kind}.confirm`)}
           </button>

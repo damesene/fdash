@@ -11,6 +11,7 @@ export interface ModalDialogProps {
 /**
  * A modal `<dialog>` (brief 11.10): the rest of the page is inert (Tab stays inside, the app keymap
  * sees a dialog), Escape asks the owner to close it, and closing returns focus to where it was.
+ * Focus starts on the element marked `data-autofocus`, else on the first control.
  */
 export function ModalDialog({ title, onClose, children, role }: ModalDialogProps) {
   const titleId = useId();
@@ -23,6 +24,9 @@ export function ModalDialog({ title, onClose, children, role }: ModalDialogProps
     // React removes it first, so the element focused before opening is focused again here (M2-25).
     const previous = element.ownerDocument.activeElement;
     if (!element.open) element.showModal();
+    // `showModal` focuses the first control; a dialog names a better start with `data-autofocus`
+    // (React's `autoFocus` runs before the dialog is modal, so it would be overridden).
+    element.querySelector<HTMLElement>("[data-autofocus]")?.focus();
     return () => {
       element.close();
       if (previous instanceof HTMLElement && previous.isConnected) previous.focus({ preventScroll: true });

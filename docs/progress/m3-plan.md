@@ -4,9 +4,10 @@ Status: in progress.
 
 ## Acceptance criteria (brief section 16)
 
-- [ ] The job isolation suite (crash, hang, cancel, restart, conflict) passes 10 times in a row with
-      real processes.
-- [ ] Closing and reopening the browser shows the correct job state.
+- [x] The job isolation suite (crash, hang, cancel, restart, conflict) passes 10 times in a row with
+      real processes (`apps/server/src/jobs/job-isolation.test.ts`, 10 of 10 on 2026-12-20).
+- [x] Closing and reopening the browser shows the correct job state (`e2e/desktop-jobs.spec.ts`; the
+      job flows passed 10 runs in a row on 2026-12-20).
 
 ## Work items
 
@@ -21,7 +22,7 @@ Status: in progress.
 | 7   | HTTP: plan and job routes, idempotency keys, streaming upload (F-19), rename                                                                                                                                                                                                            | done    |
 | 8   | WebSocket: `hello`, `welcome` (with the server start id, G36), `resync`, the envelope with `seq`, job events per owner (G23), `settings.changed`, tolerant event parsing (G34 WebSocket part)                                                                                           | done    |
 | 9   | Web: jobs drawer, F5 copy, F6 move, Shift+F6 rename, F7 new folder, F8 delete with confirmation, conflict dialog, upload, idempotency keys, resync after reconnect                                                                                                                      | done    |
-| 10  | Isolation suite with real processes (crash, hang, cancel, restart, conflict), 10 runs in a row; Playwright flows for copy, move, delete, conflicts and job state after reopening the browser                                                                                            | planned |
+| 10  | Isolation suite with real processes (crash, hang, cancel, restart, conflict), 10 runs in a row; Playwright flows for copy, move, delete, conflicts and job state after reopening the browser                                                                                            | done    |
 | 11  | Review per `review-checklist.md`, fixes, tag `m3-done`, push, refresh the preview                                                                                                                                                                                                       | planned |
 
 Plugin operations, mounted roots in jobs and the plugin sandbox process stay in M5: the worker side

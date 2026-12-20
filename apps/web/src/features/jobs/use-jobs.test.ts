@@ -1,6 +1,6 @@
 import type { JobDto } from "@fdash/contracts";
-import { QueryClient } from "@tanstack/react-query";
-import { describe, expect, it } from "vitest";
+import { QueryClient, QueryObserver } from "@tanstack/react-query";
+import { describe, expect, it, vi } from "vitest";
 import { applySignal, jobsQueryKey, rememberJob } from "./use-jobs.ts";
 
 const job = (id: string, status: JobDto["status"]): JobDto => ({
@@ -54,13 +54,50 @@ describe("live job state", () => {
     expect(stale(jobsQueryKey)).toBe(true);
   });
 
-  it("remembers a job returned by a request, once", () => {
+  it("adds a job returned by a request, but never replaces the state its events set", () => {
     const { queryClient } = setup();
     rememberJob(queryClient, job("c", "queued"));
+    applySignal(queryClient, {
+      type: "event",
+      message: { seq: 1, type: "job.updated", version: 1, payload: { job: job("c", "succeeded") } },
+    });
+    // The reply to an earlier request arrives after the job finished.
     rememberJob(queryClient, job("c", "running"));
     expect(queryClient.getQueryData<JobDto[]>(jobsQueryKey)?.map((j) => [j.id, j.status])).toEqual([
       ["a", "running"],
-      ["c", "running"],
+      ["c", "succeeded"],
     ]);
+  });
+
+  it("asks for the list again when an event arrives while it is being loaded", async () => {
+    const { queryClient } = setup();
+    // The server's state: what each list request answers.
+    let serverJobs = [job("a", "running")];
+    const answers: (() => void)[] = [];
+    const observer = new QueryObserver(queryClient, {
+      queryKey: jobsQueryKey,
+      queryFn: () =>
+        new Promise<JobDto[]>((resolve) => {
+          const snapshot = serverJobs;
+          answers.push(() => resolve(snapshot));
+        }),
+      staleTime: Number.POSITIVE_INFINITY,
+    });
+    const stop = observer.subscribe(() => undefined);
+    void observer.refetch();
+    await vi.waitFor(() => expect(answers).toHaveLength(1));
+    // The job finishes while the first request is on its way with the older state.
+    serverJobs = [job("a", "succeeded")];
+    applySignal(queryClient, {
+      type: "event",
+      message: { seq: 1, type: "job.updated", version: 1, payload: { job: job("a", "succeeded") } },
+    });
+    answers[0]?.();
+    await vi.waitFor(() => expect(answers).toHaveLength(2));
+    answers[1]?.();
+    await vi.waitFor(() =>
+      expect(queryClient.getQueryData<JobDto[]>(jobsQueryKey)?.map((j) => j.status)).toEqual(["succeeded"]),
+    );
+    stop();
   });
 });

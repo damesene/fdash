@@ -1,0 +1,54 @@
+import { expect, type Locator, type Page } from "@playwright/test";
+
+/** The dialogs of the file commands: copy, move, new folder, rename, delete. */
+export class FileActionDialog {
+  readonly #page: Page;
+
+  constructor(page: Page) {
+    this.#page = page;
+  }
+
+  /** The open dialog with this title ("Copy", "Move", "New folder", "Rename", "Delete"). */
+  named(title: string): Locator {
+    return this.#page.getByRole(title === "Delete" ? "alertdialog" : "dialog", { name: title });
+  }
+
+  async expectOpen(title: string): Promise<void> {
+    await expect(this.named(title)).toBeVisible();
+  }
+
+  async expectClosed(title: string): Promise<void> {
+    await expect(this.named(title)).toBeHidden();
+  }
+
+  async chooseConflictPolicy(title: "Copy" | "Move", policy: string): Promise<void> {
+    await this.named(title).getByLabel("If a name exists").selectOption({ label: policy });
+  }
+
+  async fillName(title: "New folder" | "Rename", name: string): Promise<void> {
+    await this.named(title).getByRole("textbox", { name: "Name" }).fill(name);
+  }
+
+  async confirm(title: string, button = title === "New folder" ? "Create" : title): Promise<void> {
+    await this.named(title).getByRole("button", { name: button, exact: true }).click();
+  }
+
+  /** The button that has keyboard focus in the dialog. */
+  async expectFocusedButton(title: string, button: string): Promise<void> {
+    await expect(this.named(title).getByRole("button", { name: button, exact: true })).toBeFocused();
+  }
+}
+
+/** A running job asks what to do with an existing item. */
+export class ConflictDialog {
+  readonly dialog: Locator;
+
+  constructor(page: Page) {
+    this.dialog = page.getByRole("dialog", { name: "Item exists" });
+  }
+
+  async answer(choice: "Skip" | "Keep both" | "Overwrite", applyToAll = false): Promise<void> {
+    if (applyToAll) await this.dialog.getByRole("checkbox", { name: /all conflicts/ }).check();
+    await this.dialog.getByRole("button", { name: choice, exact: true }).click();
+  }
+}

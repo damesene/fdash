@@ -12,8 +12,11 @@ export interface SettingsDialogProps {
 }
 
 /** Personal settings stored on the server (brief 13): sent as a patch of the fields changed. */
-export function SettingsDialog({ settings, saving, onSave, onClose }: SettingsDialogProps) {
+export function SettingsDialog({ settings: live, saving, onSave, onClose }: SettingsDialogProps) {
   const { t } = useTranslation();
+  // The patch holds what the user changed since opening the dialog, compared with what it showed
+  // then: settings changed elsewhere meanwhile (they arrive live) must not be sent back as changes.
+  const [settings] = useState(live);
   const [theme, setTheme] = useState(settings.theme);
   const [dateFormat, setDateFormat] = useState(settings.dateFormat);
   const [sizeFormat, setSizeFormat] = useState(settings.sizeFormat);
@@ -37,8 +40,7 @@ export function SettingsDialog({ settings, saving, onSave, onClose }: SettingsDi
         <label>
           {t("settings.theme")}
           <select
-            // biome-ignore lint/a11y/noAutofocus: a modal dialog focuses its first control (WAI-ARIA dialog pattern).
-            autoFocus
+            data-autofocus
             value={theme}
             onChange={(event) => setTheme(event.target.value as typeof theme)}
           >

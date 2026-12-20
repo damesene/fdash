@@ -1,5 +1,7 @@
 import { type Download, expect, type Locator, type Page } from "@playwright/test";
+import { ConflictDialog, FileActionDialog } from "./file-dialogs.ts";
 import { FilePanel } from "./file-panel.ts";
+import { JobsDrawer } from "./jobs-drawer.ts";
 import { SettingsDialog } from "./settings-dialog.ts";
 
 /**
@@ -11,12 +13,18 @@ export class FdashApp {
   readonly left: FilePanel;
   readonly right: FilePanel;
   readonly settings: SettingsDialog;
+  readonly jobs: JobsDrawer;
+  readonly fileDialog: FileActionDialog;
+  readonly conflict: ConflictDialog;
 
   constructor(page: Page) {
     this.#page = page;
     this.left = new FilePanel(page, "Left");
     this.right = new FilePanel(page, "Right");
     this.settings = new SettingsDialog(page);
+    this.jobs = new JobsDrawer(page);
+    this.fileDialog = new FileActionDialog(page);
+    this.conflict = new ConflictDialog(page);
   }
 
   async open(path = "/"): Promise<void> {

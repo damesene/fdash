@@ -151,7 +151,10 @@ test("keeps the browser's own function keys away (F3, F5, F7 do not reload or se
   await openMedia(app);
   await app.press("Alt+t");
   await expect(app.left.tabs).toHaveCount(2);
-  for (const key of ["F5", "F3", "F7", "F8"]) expect(await app.pressIsKeptFromBrowser(key), key).toBe(true);
+  // F7 opens the new folder dialog; F8 and F5 pressed in it still never reach the browser.
+  for (const key of ["F5", "F3", "F7", "F8", "F5"])
+    expect(await app.pressIsKeptFromBrowser(key), key).toBe(true);
+  await app.fileDialog.expectOpen("New folder");
   // A reload would have reset the workspace to one tab per panel.
   await expect(app.left.tabs).toHaveCount(2);
   await expect(app.functionKey("Copy")).toBeDisabled();
@@ -184,7 +187,7 @@ test("works with the mouse too: click, Ctrl+click, Shift+click, double-click, so
   await expect.poll(async () => (await app.left.rowNames())[0]).toBe("Alien (1979).mkv");
 });
 
-test("saves settings, applying the change on top of one made elsewhere meanwhile", async ({
+test("saves settings on top of a change made elsewhere meanwhile, learned live or from a conflict", async ({
   page,
   request,
 }) => {
@@ -200,7 +203,11 @@ test("saves settings, applying the change on top of one made elsewhere meanwhile
   });
   expect(other.status()).toBe(200);
   await app.settings.save();
-  await expect(app.notice).toHaveText("The settings were changed elsewhere; your change was applied on top.");
+  // The other change usually arrives live (settings.changed) before saving; if not, the save meets a
+  // conflict and is applied on top (unit-tested in use-settings.test.ts). Both keep both changes.
+  await expect(app.notice).toHaveText(
+    /^(Settings saved\.|The settings were changed elsewhere; your change was applied on top\.)$/,
+  );
   await app.expectTheme("dark");
   const stored: unknown = await (await request.get("/api/v1/me/settings")).json();
   expect(stored).toMatchObject({ settings: { theme: "dark", dateFormat: "iso" } });
