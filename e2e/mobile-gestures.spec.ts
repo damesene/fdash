@@ -22,10 +22,10 @@ test.beforeEach(() => {
 
 async function openTwoTabs(app: FdashApp): Promise<void> {
   await app.openSingle();
-  await app.single.goTo("work:/many");
+  await app.single.goTo("/work/many");
   await app.single.expectFolder("many");
   await app.single.newTab();
-  await app.single.goTo("work:/src");
+  await app.single.goTo("/work/src");
   await app.single.expectFolder("src");
   await app.single.tapTab("many");
   await app.single.expectFolder("many");
@@ -57,7 +57,7 @@ test("a gesture from the screen edge is left to the system", async ({ page }) =>
 test("pulling down at the top of the list refreshes it", async ({ page }) => {
   const app = new FdashApp(page);
   await app.openSingle();
-  await app.single.goTo("work:/src");
+  await app.single.goTo("/work/src");
   await app.single.expectFolder("src");
   await expect(app.single.rows).toHaveCount(3);
   writeFileSync(join(WORK_ROOT, "src", "new.txt"), "new");
@@ -113,7 +113,7 @@ test("a long-press on empty list space or on the New tab button acts on nothing 
 }) => {
   const app = new FdashApp(page);
   await app.openSingle();
-  await app.single.goTo("work:/src");
+  await app.single.goTo("/work/src");
   await app.single.expectFolder("src");
   await app.single.longPressRow("a.txt");
   await app.single.expectSelected(["a.txt"]);
@@ -140,7 +140,7 @@ test("the parts sit in order, the header is one row and the path starts at the l
   const app = new FdashApp(page);
   writeLongNames();
   await app.openSingle();
-  await app.single.goTo("work:/src");
+  await app.single.goTo("/work/src");
   await app.single.expectFolder("src");
   for (const width of [app.viewportWidth(), 320]) {
     await app.resizeTo(width);

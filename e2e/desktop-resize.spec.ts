@@ -11,12 +11,12 @@ test("resizing across the breakpoint keeps every tab and the selection", async (
   const app = new FdashApp(page);
   await app.resizeTo(1200);
   await app.open();
-  await app.left.goTo("work:/src");
+  await app.left.goTo("/work/src");
   await app.left.expectFolder("src");
   await app.press("Alt+t");
-  await app.left.goTo("work:/dst");
+  await app.left.goTo("/work/dst");
   await app.left.expectFolder("dst");
-  await app.right.goTo("media:/Movies");
+  await app.right.goTo("/media/Movies");
   await app.right.expectFolder("Movies");
   await app.left.tab("src").click();
   await app.left.expectFolder("src");

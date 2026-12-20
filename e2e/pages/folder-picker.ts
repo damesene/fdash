@@ -48,7 +48,7 @@ export class FolderPicker {
     await this.named(title).getByRole("button", { name: "Up one folder" }).click();
   }
 
-  /** Waits until the picker shows `path` (text form, e.g. `work:/dst`). */
+  /** Waits until the picker shows `path` (text form, e.g. `/work/dst`). */
   async expectFolder(title: string, path: string): Promise<void> {
     await expect(this.named(title).getByRole("status", { name: "Folder" })).toHaveText(path);
   }

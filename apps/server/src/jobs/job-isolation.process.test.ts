@@ -85,7 +85,7 @@ describe("jobs in real worker processes", () => {
       await core.useCases.preparePlan.execute(OWNER_IDENTITY, {
         kind: "copy",
         sources: [p(source)],
-        targetDir: p("media:/out"),
+        targetDir: p("/media/out"),
         conflictPolicy: "ask",
       }),
     );
@@ -95,7 +95,7 @@ describe("jobs in real worker processes", () => {
   /** A job whose worker waits for an answer: alive, idle and deterministic. */
   async function waitingJob(core: Core): Promise<{ readonly id: JobId; readonly pid: number }> {
     writeFileSync(join(dir, "media", "out", "a.txt"), "old");
-    const id = await copy(core, "media:/docs/a.txt");
+    const id = await copy(core, "/media/docs/a.txt");
     await untilStatus(core, id, ["waitingInput"]);
     const pid = await workerOf(id);
     if (pid === undefined) throw new Error("No worker process found for a waiting job");
@@ -104,14 +104,14 @@ describe("jobs in real worker processes", () => {
 
   /** Another job runs to the end: the server and the pool still work. */
   async function stillWorks(core: Core): Promise<void> {
-    const id = await copy(core, "media:/docs/b.txt");
+    const id = await copy(core, "/media/docs/b.txt");
     expect((await untilStatus(core, id, ["succeeded", "failed"])).job.status).toBe("succeeded");
     expect(readFileSync(join(dir, "media", "out", "b.txt"), "utf8")).toBe("bbb");
   }
 
   it("copies a file in a worker process and records the job as succeeded", async () => {
     const core = await start();
-    const id = await copy(core, "media:/docs/a.txt");
+    const id = await copy(core, "/media/docs/a.txt");
     expect((await untilStatus(core, id, ["succeeded", "failed"])).job.status).toBe("succeeded");
     expect(readFileSync(join(dir, "media", "out", "a.txt"), "utf8")).toBe("hello");
     await untilNoWorker(id);
@@ -121,7 +121,7 @@ describe("jobs in real worker processes", () => {
     const core = await start();
     const { id } = await waitingJob(core);
     const view = await untilStatus(core, id, ["waitingInput"]);
-    expect(view.question).toMatchObject({ kind: "conflict", target: p("media:/out/a.txt") });
+    expect(view.question).toMatchObject({ kind: "conflict", target: p("/media/out/a.txt") });
     const questionId = view.question?.questionId ?? "";
     unwrap(
       await core.useCases.answerJob.execute(OWNER_IDENTITY, id, {
@@ -178,7 +178,7 @@ describe("jobs in real worker processes", () => {
     ftruncateSync(handle, 512 * 1024 * 1024);
     closeSync(handle);
     writeFileSync(join(dir, "media", "out", "big.bin"), "old");
-    const id = await copy(core, "media:/docs/big.bin");
+    const id = await copy(core, "/media/docs/big.bin");
     const asked = await untilStatus(core, id, ["waitingInput"]);
     const pid = await workerOf(id);
     if (pid === undefined) throw new Error("No worker process found for a waiting job");

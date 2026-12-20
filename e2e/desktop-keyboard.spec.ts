@@ -204,7 +204,7 @@ test("sorts and types a path with the keyboard only", async ({ page }) => {
   await app.press("Alt+l");
   await expect(app.left.pathField).toBeFocused();
   await app.press("Control+a");
-  await app.type("media:/Movies");
+  await app.type("/media/Movies");
   await app.press("Enter");
   await app.left.expectFolder("Movies");
   await app.left.expectFocused();

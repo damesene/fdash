@@ -115,14 +115,14 @@ export function writeManyFiles(folder: string, count: number): void {
 export const LONG_FILE_NAME = `${"very-long-file-name-".repeat(10).slice(0, 196)}.txt`;
 
 /** The deep folder of {@link writeLongNames} as text, e.g. for the path bar. */
-export const DEEP_PATH = `work:/${["a-rather-long-folder-name-for-the-breadcrumbs", "second-level", "third-level-with-a-long-name", "fourth", "fifth-level-folder"].join("/")}`;
+export const DEEP_PATH = `/work/${["a-rather-long-folder-name-for-the-breadcrumbs", "second-level", "third-level-with-a-long-name", "fourth", "fifth-level-folder"].join("/")}`;
 
 /**
  * Creates a folder with a 200-character file name, and a deep path of long folder names whose
  * breadcrumbs are wider than any window.
  */
 export function writeLongNames(): void {
-  const deep = DEEP_PATH.slice("work:/".length).split("/");
+  const deep = DEEP_PATH.slice("/work/".length).split("/");
   mkdirSync(join(WORK_ROOT, ...deep), { recursive: true });
   writeFileSync(join(WORK_ROOT, ...deep, LONG_FILE_NAME), "long");
   writeFileSync(join(WORK_ROOT, ...deep, "short.txt"), "short");

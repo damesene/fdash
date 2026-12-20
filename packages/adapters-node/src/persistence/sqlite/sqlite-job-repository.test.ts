@@ -32,10 +32,10 @@ function planJob(id: string, ownerId = alice, now = 1): Job {
     title: "Mixed",
     origin: { kind: "core" },
     operations: [
-      { type: "copy", from: p("media:/a.txt"), to: p("backup:/a.txt") },
-      { type: "rename", path: p("media:/b"), newName: byteName },
-      { type: "writeFile", path: p("media:/x.nfo"), content: new Uint8Array([1, 2, 3]) },
-      { type: "delete", path: p("media:/old").child(byteName) },
+      { type: "copy", from: p("/media/a.txt"), to: p("/backup/a.txt") },
+      { type: "rename", path: p("/media/b"), newName: byteName },
+      { type: "writeFile", path: p("/media/x.nfo"), content: new Uint8Array([1, 2, 3]) },
+      { type: "delete", path: p("/media/old").child(byteName) },
     ],
     conflictPolicy: "rename",
   });
@@ -70,7 +70,7 @@ describe("SqliteJobRepository", () => {
         bytesDone: 5,
         bytesTotal: 9,
         itemsDone: 1,
-        currentItem: p("media:/a.txt"),
+        currentItem: p("/media/a.txt"),
       },
       error: domainError("NO_SPACE", "The target is full", { needed: 10 }),
       result: { itemsSkipped: 2, warnings: ["a link was skipped"] },
@@ -127,8 +127,8 @@ describe("SqliteJobRepository", () => {
       ref: stepRef(0, [unwrap(parseEntryName(name))]),
       status,
       bytes: 10,
-      source: p(`media:/${name}`),
-      target: p("backup:/").child(byteName),
+      source: p(`/media/${name}`),
+      target: p("/backup").child(byteName),
     });
     unwrap(await repository.saveSteps(job.id, [step(1, "a", "failed"), step(2, "b", "done")]));
     unwrap(await repository.saveSteps(job.id, [step(3, "a", "done"), step(4, "c", "skipped")]));
@@ -136,7 +136,7 @@ describe("SqliteJobRepository", () => {
     const steps = unwrap(await repository.steps(job.id));
     expect(steps).toHaveLength(3);
     expect(steps.find((item) => item.ref === "0:a")).toMatchObject({ seq: 3, status: "done" });
-    expect(steps[0]?.target?.equals(p("backup:/").child(byteName))).toBe(true);
+    expect(steps[0]?.target?.equals(p("/backup").child(byteName))).toBe(true);
   });
 
   it("keeps the newest log lines per job and removes steps and logs with the job", async () => {
@@ -181,7 +181,7 @@ describe("SqliteJobRepository", () => {
       await repository.save({
         ...noPlan,
         status: "draft",
-        draft: { mode: "copy", sources: [p("media:/a.txt")] },
+        draft: { mode: "copy", sources: [p("/media/a.txt")] },
       }),
     );
     expect(unwrap(await repository.prune({ finishedBefore: 50 }))).toBe(1);

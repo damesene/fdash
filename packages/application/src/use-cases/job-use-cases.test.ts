@@ -63,8 +63,8 @@ function setup(options: { readonly coordinator?: boolean } = {}) {
 
 const copyRequest = {
   kind: "copy",
-  sources: [p("media:/docs/a.txt"), p("media:/docs/b.txt")],
-  targetDir: p("media:/backup"),
+  sources: [p("/media/docs/a.txt"), p("/media/docs/b.txt")],
+  targetDir: p("/media/backup"),
   conflictPolicy: "ask",
 } as const;
 
@@ -73,7 +73,7 @@ describe("preparing plans", () => {
     const { useCases, clock } = setup();
     const stored = unwrap(await useCases.preparePlan.execute(OWNER_IDENTITY, copyRequest));
     expect(stored.plan.operations).toHaveLength(2);
-    expect(stored.plan.operations[0]).toMatchObject({ type: "copy", to: p("media:/backup/a.txt") });
+    expect(stored.plan.operations[0]).toMatchObject({ type: "copy", to: p("/media/backup/a.txt") });
     expect(stored.expiresAt).toBe(clock.now() + 30 * 60 * 1000);
     const again = unwrap(await useCases.getPlan.execute(OWNER_IDENTITY, stored.plan.id));
     expect(again.plan).toEqual(stored.plan);
@@ -86,16 +86,16 @@ describe("preparing plans", () => {
       const result = await useCases.preparePlan.execute(OWNER_IDENTITY, request);
       return result.ok ? "ok" : result.error.code;
     };
-    expect(await code({ ...copyRequest, sources: [p("media:/docs/missing.txt")] })).toBe("NOT_FOUND");
+    expect(await code({ ...copyRequest, sources: [p("/media/docs/missing.txt")] })).toBe("NOT_FOUND");
     expect(
-      await code({ ...copyRequest, sources: [p("media:/docs/a.txt")], targetDir: p("media:/docs/b.txt") }),
+      await code({ ...copyRequest, sources: [p("/media/docs/a.txt")], targetDir: p("/media/docs/b.txt") }),
     ).toBe("NOT_A_DIRECTORY");
-    expect(await code({ ...copyRequest, targetDir: p("archive:/") })).toBe("VALIDATION_ERROR");
-    expect(await code({ ...copyRequest, sources: [p("media:/docs")], targetDir: p("media:/docs") })).toBe(
+    expect(await code({ ...copyRequest, targetDir: p("/archive") })).toBe("VALIDATION_ERROR");
+    expect(await code({ ...copyRequest, sources: [p("/media/docs")], targetDir: p("/media/docs") })).toBe(
       "VALIDATION_ERROR",
     );
-    expect(await code({ kind: "mkdir", parent: p("media:/docs"), name: name("new") })).toBe("ok");
-    expect(await code({ kind: "rename", path: p("media:/docs/a.txt"), newName: name("c.txt") })).toBe("ok");
+    expect(await code({ kind: "mkdir", parent: p("/media/docs"), name: name("new") })).toBe("ok");
+    expect(await code({ kind: "rename", path: p("/media/docs/a.txt"), newName: name("c.txt") })).toBe("ok");
   });
 });
 
@@ -138,8 +138,8 @@ describe("submitting plans", () => {
   it("checks the paths again at submission", async () => {
     const { useCases, deps } = setup();
     const stored = unwrap(await useCases.preparePlan.execute(OWNER_IDENTITY, copyRequest));
-    const media = unwrap(await deps.resolver.provider(p("media:/")));
-    unwrap(await media.remove(p("media:/docs/a.txt"), { recursive: false }));
+    const media = unwrap(await deps.resolver.provider(p("/media")));
+    unwrap(await media.remove(p("/media/docs/a.txt"), { recursive: false }));
     const result = await useCases.submitPlan.execute(OWNER_IDENTITY, stored.plan.id);
     expect(!result.ok && result.error.code).toBe("NOT_FOUND");
   });
@@ -156,7 +156,7 @@ describe("jobs", () => {
       id: "plan-1" as PlanId,
       title: "Copy",
       origin: { kind: "core" },
-      operations: [{ type: "copy", from: p("media:/docs/a.txt"), to: p("media:/backup/a.txt") }],
+      operations: [{ type: "copy", from: p("/media/docs/a.txt"), to: p("/media/backup/a.txt") }],
       conflictPolicy: "ask",
     });
     const job = { ...createPlanJob({ id: "job-1" as JobId, ownerId, plan, now: 1 }), status };
@@ -169,8 +169,8 @@ describe("jobs", () => {
     const question = {
       questionId: "q1",
       kind: "conflict",
-      source: p("media:/docs/a.txt"),
-      target: p("media:/backup/a.txt"),
+      source: p("/media/docs/a.txt"),
+      target: p("/media/backup/a.txt"),
     } as const;
     const live = { ...job, progress: { phase: "working", bytesDone: 7, itemsDone: 1 } } as const;
     fakes.scheduler.liveJobs.set(job.id, { job: live, question });
@@ -248,7 +248,7 @@ describe("jobs", () => {
       id: "plan-x" as PlanId,
       title: "Copy",
       origin: { kind: "core" },
-      operations: [{ type: "copy", from: p("media:/docs/a.txt"), to: p("media:/backup/a.txt") }],
+      operations: [{ type: "copy", from: p("/media/docs/a.txt"), to: p("/media/backup/a.txt") }],
       conflictPolicy: "ask",
     });
     const make = (id: string, now: number) =>

@@ -21,7 +21,7 @@ test.beforeEach(() => {
 
 async function openSrc(app: FdashApp): Promise<void> {
   await app.openSingle();
-  await app.single.goTo("work:/src");
+  await app.single.goTo("/work/src");
   await app.single.expectFolder("src");
 }
 
@@ -36,7 +36,7 @@ test("folders and files selected by icon taps are copied and pasted into another
   // Folders count but add no size.
   await app.single.expectSelectionSummary(2, "1 B");
   await app.single.action("Copy to clipboard");
-  await app.single.goTo("work:/dst");
+  await app.single.goTo("/work/dst");
   await app.single.expectFolder("dst");
   await app.single.action("Paste");
   await expect(app.single.row("inner")).toBeVisible();
@@ -51,7 +51,7 @@ test("cut and paste moves the selection", async ({ page }) => {
   await app.single.tapRowIcon("b.txt");
   await app.single.tapRowIcon("inner");
   await app.single.action("Cut to clipboard");
-  await app.single.goTo("work:/dst");
+  await app.single.goTo("/work/dst");
   await app.single.expectFolder("dst");
   await app.single.action("Paste");
   await expect.poll(() => exists("dst", "inner", "deep.txt") && exists("dst", "b.txt")).toBe(true);
@@ -126,10 +126,10 @@ test("a tap on a name opens a folder during selection and ends the old folder's 
 test("a selection dragged onto a tab is copied or moved there", async ({ page }) => {
   const app = new FdashApp(page);
   await app.openSingle();
-  await app.single.goTo("work:/dst");
+  await app.single.goTo("/work/dst");
   await app.single.expectFolder("dst");
   await app.single.newTab();
-  await app.single.goTo("work:/src");
+  await app.single.goTo("/work/src");
   await app.single.expectFolder("src");
 
   await app.single.tapRowIcon("a.txt");
@@ -156,7 +156,7 @@ test.describe("a folder of 5000 entries", () => {
   test("keeps the selection across scrolling, extends ranges, selects all and inverts", async ({ page }) => {
     const app = new FdashApp(page);
     await app.openSingle();
-    await app.single.goTo("work:/huge");
+    await app.single.goTo("/work/huge");
     await app.single.expectFolder("huge");
 
     const first = await app.single.shownRow(1);

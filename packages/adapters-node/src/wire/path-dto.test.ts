@@ -9,7 +9,7 @@ describe("path DTO mapping", () => {
     const odd = unwrap(entryNameFromBytes(Uint8Array.from([0x61, 0xff])));
     const path = VfsPath.root("media" as RootId).child(odd);
     expect(toPathDto(path)).toEqual({ rootId: "media", segments: [{ bytes: "Yf8=" }] });
-    expect(toPathDto(unwrap(VfsPath.parseText("media:/a%3Ab")))).toEqual({
+    expect(toPathDto(unwrap(VfsPath.parseText("/media/a%3Ab")))).toEqual({
       rootId: "media",
       segments: ["a:b"],
     });
@@ -99,6 +99,6 @@ describe("path DTO mapping", () => {
         },
       ),
     );
-    expect(formatPathText({ rootId: "media", segments: [] })).toBe("media:/");
+    expect(formatPathText({ rootId: "media", segments: [] })).toBe("/media");
   });
 });

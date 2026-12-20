@@ -173,7 +173,7 @@ function setup(overrides: { readonly logger?: RecordingLogger } = {}) {
     id: "job-1" as PlanId,
     title: "Copy",
     origin: { kind: "core" },
-    operations: [{ type: "copy", from: p("media:/a.txt"), to: p("media:/out/a.txt") }],
+    operations: [{ type: "copy", from: p("/media/a.txt"), to: p("/media/out/a.txt") }],
     conflictPolicy: "ask",
   });
   const job = createPlanJob({ id: "job-1" as JobId, ownerId: "owner" as UserId, plan, now: 1 });
@@ -189,7 +189,7 @@ function setup(overrides: { readonly logger?: RecordingLogger } = {}) {
   return { pool, timers, specs, events, started, media, job, killed, logger };
 }
 
-const partial = toPathDto(p("media:/out/.fdash-partial-job-1-1"));
+const partial = toPathDto(p("/media/out/.fdash-partial-job-1-1"));
 
 /** Fake processes by the spec they were started with. */
 const spawned = new WeakMap<ProcessSpec, FakeProcess>();
@@ -249,7 +249,7 @@ describe("ForkWorkerPool", () => {
     const { started, events } = setup();
     const { process } = started();
     process.worker.send({ type: "progress", progress: { phase: "working", bytesDone: 1, itemsDone: 0 } });
-    process.worker.send({ type: "stepStarted", ref: "0:", current: toPathDto(p("media:/a.txt")), partial });
+    process.worker.send({ type: "stepStarted", ref: "0:", current: toPathDto(p("/media/a.txt")), partial });
     process.worker.send({
       type: "stepsDone",
       steps: [{ seq: 1, operationIndex: 0, ref: "0:", status: "done", bytes: 1 }],
@@ -280,7 +280,7 @@ describe("ForkWorkerPool", () => {
     expect(invalid.events.at(-1)).toMatchObject({ type: "exited", reason: "protocolError" });
     const foreign = setup();
     const second = foreign.started();
-    second.process.worker.send({ type: "stepStarted", ref: "0:", partial: toPathDto(p("media:/a.txt")) });
+    second.process.worker.send({ type: "stepStarted", ref: "0:", partial: toPathDto(p("/media/a.txt")) });
     await settle();
     expect(foreign.events.at(-1)).toMatchObject({ type: "exited", reason: "protocolError" });
   });
@@ -300,7 +300,7 @@ describe("ForkWorkerPool", () => {
     await settle();
     expect(process.signals).toEqual(["SIGKILL"]);
     expect(events.at(-1)).toMatchObject({ type: "exited", reason: "unresponsive", signal: "SIGKILL" });
-    expect((await media.stat(p("media:/out/.fdash-partial-job-1-1"))).ok).toBe(false);
+    expect((await media.stat(p("/media/out/.fdash-partial-job-1-1"))).ok).toBe(false);
   });
 
   it("keeps a running step's partial file when a batch reports earlier steps, and removes it on kill", async () => {
@@ -311,7 +311,7 @@ describe("ForkWorkerPool", () => {
     process.worker.send({
       type: "stepStarted",
       ref: "0:b",
-      partial: toPathDto(p("media:/out/.fdash-partial-job-1-2")),
+      partial: toPathDto(p("/media/out/.fdash-partial-job-1-2")),
     });
     // The flush timer sends step a's batch while step b still writes.
     process.worker.send({
@@ -322,7 +322,7 @@ describe("ForkWorkerPool", () => {
     timers.advance(15_000);
     await settle();
     expect(events.at(-1)).toMatchObject({ type: "exited", reason: "unresponsive" });
-    expect((await media.stat(p("media:/out/.fdash-partial-job-1-2"))).ok).toBe(false);
+    expect((await media.stat(p("/media/out/.fdash-partial-job-1-2"))).ok).toBe(false);
   });
 
   it("removes every announced partial file whose step was not reported done", async () => {
@@ -333,13 +333,13 @@ describe("ForkWorkerPool", () => {
     process.worker.send({
       type: "stepStarted",
       ref: "0:b",
-      partial: toPathDto(p("media:/out/.fdash-partial-job-1-2")),
+      partial: toPathDto(p("/media/out/.fdash-partial-job-1-2")),
     });
     await settle();
     process.exit(null, "SIGKILL");
     await settle();
     expect(events.at(-1)).toMatchObject({ type: "exited", reason: "crashed" });
-    const names = unwrap(await media.list(p("media:/out"))).entries.map((entry) => entry.name);
+    const names = unwrap(await media.list(p("/media/out"))).entries.map((entry) => entry.name);
     expect(names).toEqual([]);
   });
 
@@ -418,7 +418,7 @@ describe("ForkWorkerPool", () => {
       id: "job-2" as PlanId,
       title: "Delete",
       origin: { kind: "core" },
-      operations: [{ type: "delete", path: p("other:/x") }],
+      operations: [{ type: "delete", path: p("/other/x") }],
       conflictPolicy: "ask",
     });
     const other = createPlanJob({ id: "job-2" as JobId, ownerId: job.ownerId, plan, now: 1 });
@@ -432,7 +432,7 @@ describe("ForkWorkerPool", () => {
     await pool.cleanupOrphans([job]);
     expect(killed).toEqual([111]);
     // Nothing was removed by the pool itself: the cleanup worker does it.
-    expect((await media.stat(p("media:/out/.fdash-partial-job-1-7"))).ok).toBe(true);
+    expect((await media.stat(p("/media/out/.fdash-partial-job-1-7"))).ok).toBe(true);
     expect(specs).toHaveLength(1);
     expect(specs[0]?.args?.[0]).toMatch(/^--fdash-job=cleanup-/);
     // A resumed job waits for the cleanup worker before its own worker starts.
@@ -457,8 +457,8 @@ describe("ForkWorkerPool", () => {
           {
             jobId: "job-1",
             places: [
-              { dir: toPathDto(p("media:/out")), deep: false },
-              { dir: toPathDto(p("media:/out/a.txt")), deep: true },
+              { dir: toPathDto(p("/media/out")), deep: false },
+              { dir: toPathDto(p("/media/out/a.txt")), deep: true },
             ],
           },
         ],
@@ -620,15 +620,15 @@ describe("removePartialFiles", () => {
       .seedFile("/elsewhere/.fdash-partial-job-1-3", "not searched");
     const roots = new InMemoryRootRegistry([media]);
     const removed = await removePartialFiles(roots, "job-1" as JobId, [
-      { dir: p("media:/out"), deep: false },
-      { dir: p("media:/out/tree"), deep: true },
+      { dir: p("/media/out"), deep: false },
+      { dir: p("/media/out/tree"), deep: true },
     ]);
     expect(removed).toBe(2);
-    const names = unwrap(await media.list(p("media:/out")))
+    const names = unwrap(await media.list(p("/media/out")))
       .entries.map((entry) => entry.name)
       .sort();
     expect(names).toEqual([".fdash-partial-job-2-7", "keep.txt", "tree"]);
-    expect((await media.stat(p("media:/elsewhere/.fdash-partial-job-1-3"))).ok).toBe(true);
+    expect((await media.stat(p("/media/elsewhere/.fdash-partial-job-1-3"))).ok).toBe(true);
   });
 });
 

@@ -126,7 +126,7 @@ function checkOperation(
       } else if (pathContains(operation.from, operation.to, caseSensitive(operation.from))) {
         add("CYCLE", `'${operation.from.toString()}' cannot be ${operation.type}d into itself`);
       }
-      // Copying a.zip out of media:/x/a.zip into media:/x would overwrite the archive being read.
+      // Copying a.zip out of /media/x/a.zip into /media/x would overwrite the archive being read.
       else if (isInLineageOf(operation.to, operation.from, caseSensitive)) {
         add("CYCLE", `'${operation.to.toString()}' would overwrite the source it is read from`);
       }

@@ -26,9 +26,9 @@ const dir = (rootId: string, segments: string[]): EntryDto => ({
 });
 /** Folders of the fake core, by path text. */
 const folders: Record<string, EntryDto[]> = {
-  "work:/": [dir("work", ["src"]), dir("work", ["dst"]), { ...dir("work", ["notes.txt"]), kind: "file" }],
-  "work:/src": [],
-  "archive:/": [dir("archive", ["old"])],
+  "/work": [dir("work", ["src"]), dir("work", ["dst"]), { ...dir("work", ["notes.txt"]), kind: "file" }],
+  "/work/src": [],
+  "/archive": [dir("archive", ["old"])],
 };
 const client = {
   listDirectory: (text: string) =>
@@ -67,7 +67,7 @@ const group = (dialog: HTMLElement, name: string) =>
 describe("FolderPicker", () => {
   it("starts with open tabs (once each), roots and bookmarks", () => {
     const { dialog } = open();
-    expect(group(dialog, "Open tabs")).toEqual(["work:/src"]);
+    expect(group(dialog, "Open tabs")).toEqual(["/work/src"]);
     expect(group(dialog, "Roots")).toEqual(["work", "archive"]);
     expect(group(dialog, "Bookmarks")).toEqual(["Drop zone"]);
     expect(within(dialog).queryByRole("button", { name: "Choose this folder" })).toBeNull();
@@ -79,9 +79,9 @@ describe("FolderPicker", () => {
     expect(await within(dialog).findByRole("button", { name: "src" })).toBeTruthy();
     expect(group(dialog, "Folders")).toEqual(["src", "dst"]);
     fireEvent.click(within(dialog).getByRole("button", { name: "src" }));
-    expect(within(dialog).getByRole("status", { name: "Folder" }).textContent).toBe("work:/src");
+    expect(within(dialog).getByRole("status", { name: "Folder" }).textContent).toBe("/work/src");
     fireEvent.click(within(dialog).getByRole("button", { name: "Up one folder" }));
-    expect(within(dialog).getByRole("status", { name: "Folder" }).textContent).toBe("work:/");
+    expect(within(dialog).getByRole("status", { name: "Folder" }).textContent).toBe("/work");
     fireEvent.click(within(dialog).getByRole("button", { name: "Choose this folder" }));
     expect(chosen).toEqual([{ rootId: "work", segments: [] }]);
   });

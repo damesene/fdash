@@ -85,7 +85,7 @@ test("the folder picker asking where files shared by another app go", async ({ p
   await app.picker.expectOpen(title);
   await atEveryWidth(app, () => app.expectNoPageOverflow());
   await app.picker.open(title, "Roots", "work");
-  await app.picker.expectFolder(title, "work:/");
+  await app.picker.expectFolder(title, "/work");
   await atEveryWidth(app, () => app.expectNoPageOverflow());
   await app.picker.cancel(title);
   await app.picker.expectClosed(title);
@@ -107,7 +107,7 @@ test("menus and the tab set, copy or move and conflict dialogs fit the window", 
   const app = new FdashApp(page);
   const start = app.viewportWidth();
   await app.open();
-  await app.any.showTwoFolders(["work:/src", "src"], ["work:/dst", "dst"]);
+  await app.any.showTwoFolders(["/work/src", "src"], ["/work/dst", "dst"]);
   /** Checks every width, then goes back to the layout the test started in. */
   const sweep = async () => {
     await atEveryWidth(app, () => app.expectNoPageOverflow());

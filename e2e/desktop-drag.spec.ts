@@ -13,9 +13,9 @@ const read = (path: string) => readFileSync(join(WORK_ROOT, path), "utf8");
 
 async function openWork(app: FdashApp): Promise<void> {
   await app.open();
-  await app.right.goTo("work:/dst");
+  await app.right.goTo("/work/dst");
   await app.right.expectFolder("dst");
-  await app.left.goTo("work:/src");
+  await app.left.goTo("/work/src");
   await app.left.expectFolder("src");
 }
 
@@ -43,7 +43,7 @@ test("drags a row onto a tab header of the other panel and moves it into that ta
   // A second tab on the right shows the work root; the first one keeps dst.
   await app.right.tab("dst").click();
   await app.press("Alt+t");
-  await app.right.goTo("work:/");
+  await app.right.goTo("/work");
   await app.right.expectFolder("work");
   await expect(app.right.tabs).toHaveCount(2);
 

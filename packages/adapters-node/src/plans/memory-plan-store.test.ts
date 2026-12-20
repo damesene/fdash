@@ -13,10 +13,10 @@ function plan(id: string, contentBytes = 0): Plan {
     origin: { kind: "core" },
     operations: [
       contentBytes === 0
-        ? { type: "delete", path: unwrap(VfsPath.parseText("media:/a")) }
+        ? { type: "delete", path: unwrap(VfsPath.parseText("/media/a")) }
         : {
             type: "writeFile",
-            path: unwrap(VfsPath.parseText("media:/a.nfo")),
+            path: unwrap(VfsPath.parseText("/media/a.nfo")),
             content: new Uint8Array(contentBytes),
           },
     ],

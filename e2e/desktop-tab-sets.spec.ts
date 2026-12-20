@@ -9,12 +9,12 @@ import { FdashApp } from "./pages/fdash-app.ts";
 test("saves the open tabs as a set and opens the set again", async ({ page }) => {
   const app = new FdashApp(page);
   await app.open();
-  await app.left.goTo("work:/src");
+  await app.left.goTo("/work/src");
   await app.left.expectFolder("src");
   await app.press("Alt+t");
-  await app.left.goTo("work:/dst");
+  await app.left.goTo("/work/dst");
   await app.left.expectFolder("dst");
-  await app.right.goTo("media:/Movies");
+  await app.right.goTo("/media/Movies");
   await app.right.expectFolder("Movies");
 
   await app.right.openTabMenu("Movies");
@@ -40,7 +40,7 @@ test("bookmarks a tab's folder from the tab menu and opens it from the Bookmarks
 }) => {
   const app = new FdashApp(page);
   await app.open();
-  await app.left.goTo("media:/Movies");
+  await app.left.goTo("/media/Movies");
   await app.left.expectFolder("Movies");
   await app.left.openTabMenu("Movies");
   await app.menus.expectItems("Tab Movies", [
@@ -55,11 +55,11 @@ test("bookmarks a tab's folder from the tab menu and opens it from the Bookmarks
   await app.menus.choose("Tab Movies", "Bookmark this folder");
   await expect(app.notice).toHaveText("Bookmark added.");
 
-  await app.left.goTo("work:/");
+  await app.left.goTo("/work");
   await app.left.expectFolder("work");
   const bookmarks = await app.openBookmarks();
-  await bookmarks.expectGroup("Bookmarks", ["media:/Movies"]);
-  await bookmarks.open("Bookmarks", "media:/Movies");
+  await bookmarks.expectGroup("Bookmarks", ["/media/Movies"]);
+  await bookmarks.open("Bookmarks", "/media/Movies");
   await app.left.expectFolder("Movies");
 
   // The menu now offers to remove it.

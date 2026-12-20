@@ -30,7 +30,7 @@ function setup() {
   return { events: deps.events, clock, useCases: createUseCases(deps) };
 }
 
-const work = { id: "work", name: "Work", panels: [[p("media:/a"), p("media:/b")], [p("backup:/")]] } as const;
+const work = { id: "work", name: "Work", panels: [[p("/media/a"), p("/media/b")], [p("/backup")]] } as const;
 
 describe("saved tab sets", () => {
   it("creates, replaces and deletes a tab set by revision, announcing each change", async () => {
@@ -70,7 +70,7 @@ describe("bookmarks", () => {
   it("starts empty at revision 0 and replaces the list by revision, announcing each change", async () => {
     const { useCases, events } = setup();
     expect(unwrap(await useCases.getBookmarks.execute(OWNER_IDENTITY))).toEqual({ value: [], revision: 0 });
-    const list = [{ path: p("media:/Movies"), label: "Films" }, { path: p("backup:/") }];
+    const list = [{ path: p("/media/Movies"), label: "Films" }, { path: p("/backup") }];
     const saved = unwrap(await useCases.saveBookmarks.execute(OWNER_IDENTITY, list, 0));
     expect(saved).toEqual({ value: list, revision: 1 });
     const stale = await useCases.saveBookmarks.execute(OWNER_IDENTITY, [], 0);

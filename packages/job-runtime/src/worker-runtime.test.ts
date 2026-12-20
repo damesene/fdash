@@ -144,7 +144,7 @@ describe("WorkerRuntime", () => {
 
   it("runs a plan: progress, the step started with its partial file, steps, result, timers stopped", async () => {
     const { channel, timers, exits, media } = setup();
-    await channel.deliver(startPlan([copy("media:/a.txt", "media:/out/a.txt")]));
+    await channel.deliver(startPlan([copy("/media/a.txt", "/media/out/a.txt")]));
     const types = channel.sent.map((message) => message.type);
     expect(types[0]).toBe("ready");
     expect(types).toContain("progress");
@@ -154,7 +154,7 @@ describe("WorkerRuntime", () => {
       partial: { rootId: "media", segments: ["out", ".fdash-partial-j1-1"] },
     });
     expect(channel.sent.at(-1)).toEqual({ type: "result", status: "succeeded" });
-    expect(unwrap(await media.stat(p("media:/out/a.txt"))).size).toBe(4);
+    expect(unwrap(await media.stat(p("/media/out/a.txt"))).size).toBe(4);
     expect(timers.active.size).toBe(0);
     expect(exits).toEqual([WORKER_EXIT_CODES.completed]);
   });
@@ -162,7 +162,7 @@ describe("WorkerRuntime", () => {
   it("asks about a conflict and continues with the answer", async () => {
     const { channel, media } = setup();
     media.seedFile("/out/a.txt", "old");
-    await channel.deliver(startPlan([copy("media:/a.txt", "media:/out/a.txt")]));
+    await channel.deliver(startPlan([copy("/media/a.txt", "/media/out/a.txt")]));
     const question = channel.sent.find((message) => message.type === "question") as
       | { question: { questionId: string } }
       | undefined;
@@ -176,12 +176,12 @@ describe("WorkerRuntime", () => {
       applyToAll: false,
     });
     expect(channel.sent.at(-1)).toEqual({ type: "result", status: "succeeded" });
-    expect(unwrap(await media.stat(p("media:/out/a.txt"))).size).toBe(4);
+    expect(unwrap(await media.stat(p("/media/out/a.txt"))).size).toBe(4);
   });
 
   it("is cancelled while it waits for an answer", async () => {
     const { channel, exits } = setup();
-    await channel.deliver(startPlan([copy("media:/a.txt", "media:/b.txt")]));
+    await channel.deliver(startPlan([copy("/media/a.txt", "/media/b.txt")]));
     expect(channel.sent.at(-1)?.type).toBe("question");
     await channel.deliver({ type: "cancel", reason: "user" });
     expect(channel.sent.at(-1)).toEqual({ type: "result", status: "cancelled" });
@@ -192,7 +192,7 @@ describe("WorkerRuntime", () => {
     const { channel } = setup();
     await channel.deliver(
       startPlan(
-        [copy("media:/a.txt", "media:/b.txt"), copy("media:/missing.txt", "media:/out/m.txt")],
+        [copy("/media/a.txt", "/media/b.txt"), copy("/media/missing.txt", "/media/out/m.txt")],
         "skip",
       ),
     );
@@ -207,8 +207,8 @@ describe("WorkerRuntime", () => {
   it("asks for further pages of completed steps and runs only after the last one", async () => {
     const { channel, media } = setup();
     const plan = startPlan([
-      copy("media:/a.txt", "media:/out/a.txt"),
-      copy("media:/b.txt", "media:/out/b.txt"),
+      copy("/media/a.txt", "/media/out/a.txt"),
+      copy("/media/b.txt", "/media/out/b.txt"),
     ]);
     await channel.deliver({
       ...plan,
@@ -218,7 +218,7 @@ describe("WorkerRuntime", () => {
     await channel.deliver({ type: "completedSteps", refs: ["1:"], more: false });
     expect(channel.sent.at(-1)).toEqual({ type: "result", status: "succeeded" });
     expect(channel.sent.some((message) => message.type === "stepStarted")).toBe(false);
-    expect(unwrap(await media.list(p("media:/out"))).entries).toEqual([]);
+    expect(unwrap(await media.list(p("/media/out"))).entries).toEqual([]);
   });
 
   it("removes partial files of interrupted jobs in a cleanup job", async () => {
@@ -232,7 +232,7 @@ describe("WorkerRuntime", () => {
         id: "cleanup-1",
         attempt: 1,
         roots: plan.job.roots,
-        jobs: [{ jobId: "old", places: [{ dir: toPathDto(p("media:/out")), deep: false }] }],
+        jobs: [{ jobId: "old", places: [{ dir: toPathDto(p("/media/out")), deep: false }] }],
       },
     });
     expect(channel.sent.at(-2)).toMatchObject({
@@ -240,7 +240,7 @@ describe("WorkerRuntime", () => {
       fields: { interruptedJobId: "old", removed: 1 },
     });
     expect(channel.sent.at(-1)).toEqual({ type: "result", status: "succeeded" });
-    expect(unwrap(await media.list(p("media:/out"))).entries.map((entry) => entry.name)).toEqual([
+    expect(unwrap(await media.list(p("/media/out"))).entries.map((entry) => entry.name)).toEqual([
       ".fdash-partial-other-3",
     ]);
     expect(exits).toEqual([WORKER_EXIT_CODES.completed]);

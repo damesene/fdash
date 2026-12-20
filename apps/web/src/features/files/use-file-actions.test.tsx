@@ -64,7 +64,7 @@ describe("useFileActions", () => {
     act(() => result.current.request(copy));
     let confirmed: Promise<void> = Promise.resolve();
     act(() => {
-      confirmed = result.current.confirm({ conflictPolicy: "ask", targetText: "work:/dst" });
+      confirmed = result.current.confirm({ conflictPolicy: "ask", targetText: "/work/dst" });
     });
     await waitFor(() => expect(result.current.dialog).toMatchObject({ kind: "action", busy: true }));
     await act(async () => {
@@ -93,9 +93,9 @@ describe("useFileActions", () => {
   it("resolves an edited target, refuses the items' own folder and submits to the typed one (W-6)", async () => {
     const out: VfsPathDto = { rootId: "work", segments: ["out"] };
     const stat = vi.fn(async (path: string) =>
-      path === "work:/src"
+      path === "/work/src"
         ? { ok: true as const, value: { kind: "directory", path: src } }
-        : path === "work:/out"
+        : path === "/work/out"
           ? { ok: true as const, value: { kind: "directory", path: out } }
           : { ok: true as const, value: { kind: "file", path: { ...src, segments: ["src", "a.txt"] } } },
     );
@@ -110,15 +110,15 @@ describe("useFileActions", () => {
     const { result } = renderHookWithApp(() => useFileActions(platform([]), log), client);
     act(() => result.current.request(copy));
 
-    await act(() => result.current.confirm({ conflictPolicy: "ask", targetText: "work:/src/a.txt" }));
+    await act(() => result.current.confirm({ conflictPolicy: "ask", targetText: "/work/src/a.txt" }));
     expect(result.current.dialog).toMatchObject({
-      error: { kind: "targetNotFolder", path: "work:/src/a.txt" },
+      error: { kind: "targetNotFolder", path: "/work/src/a.txt" },
     });
-    await act(() => result.current.confirm({ conflictPolicy: "ask", targetText: "work:/src" }));
+    await act(() => result.current.confirm({ conflictPolicy: "ask", targetText: "/work/src" }));
     expect(result.current.dialog).toMatchObject({ error: { kind: "sameFolder" } });
     expect(transferPlan).not.toHaveBeenCalled();
 
-    await act(() => result.current.confirm({ conflictPolicy: "overwrite", targetText: " work:/out " }));
+    await act(() => result.current.confirm({ conflictPolicy: "overwrite", targetText: " /work/out " }));
     expect(transferPlan).toHaveBeenCalledWith(
       {
         kind: "copy",
@@ -142,7 +142,7 @@ describe("useFileActions", () => {
     } as unknown as Partial<CoreClient>;
     const { result } = renderHookWithApp(() => useFileActions(platform([]), events()), client);
     act(() => result.current.request(copy));
-    await act(() => result.current.confirm({ conflictPolicy: "ask", targetText: "work:/dst" }));
+    await act(() => result.current.confirm({ conflictPolicy: "ask", targetText: "/work/dst" }));
     expect(stat).not.toHaveBeenCalled();
     expect(transferPlan).toHaveBeenCalledWith(expect.objectContaining({ targetDir: dst }), expect.anything());
   });
@@ -197,7 +197,7 @@ describe("useFileActions", () => {
     expect(second).toBe(false);
     await act(async () => first.resolve({ ok: true, value: {} }));
     expect(await running).toBe(true);
-    expect(upload).toHaveBeenCalledExactlyOnceWith("work:/dst", files[0], "fail");
+    expect(upload).toHaveBeenCalledExactlyOnceWith("/work/dst", files[0], "fail");
     expect(log.log).toEqual(["uploading 1", "uploaded 1/1, 0 failed"]);
   });
 
@@ -258,7 +258,7 @@ describe("useFileActions", () => {
     act(() => result.current.request(copy));
     let confirmed: Promise<void> = Promise.resolve();
     act(() => {
-      confirmed = result.current.confirm({ conflictPolicy: "ask", targetText: "work:/dst" });
+      confirmed = result.current.confirm({ conflictPolicy: "ask", targetText: "/work/dst" });
     });
     await waitFor(() => expect(result.current.dialog).toMatchObject({ kind: "action", busy: true }));
     act(() => result.current.close());

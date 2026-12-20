@@ -81,18 +81,18 @@ test("files shared by another app are uploaded into the folder chosen in the pic
   const title = await shareTwoFiles(app, pwa);
   // A read-only root cannot take the files.
   await app.picker.open(title, "Roots", "archive");
-  await app.picker.expectFolder(title, "archive:/");
+  await app.picker.expectFolder(title, "/archive");
   await app.picker.expectChooseDisabled(title);
   await app.picker.up(title);
   await app.picker.open(title, "Roots", "work");
   await app.picker.openFolder(title, "dst");
-  await app.picker.expectFolder(title, "work:/dst");
+  await app.picker.expectFolder(title, "/work/dst");
   await app.picker.choose(title);
   await app.picker.expectClosed(title);
   await expect(app.notice).toHaveText("Uploaded 2 files.");
   expect(readFileSync(join(WORK_ROOT, "dst", "shared one.txt"), "utf8")).toBe("first");
   expect(readFileSync(join(WORK_ROOT, "dst", "shared two.txt"), "utf8")).toBe("second");
-  await app.showFolder("work:/dst", "dst");
+  await app.showFolder("/work/dst", "dst");
   await app.expectEntry("shared one.txt");
   await app.expectEntry("shared two.txt");
   // Handled shares are gone: opening the app again asks nothing.

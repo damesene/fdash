@@ -74,10 +74,10 @@ describe("FileActionDialog", () => {
     const policy = screen.getByRole("combobox", { name: "If a name exists" });
     expect(policy).toHaveProperty("value", "skip");
     const target = screen.getByRole("textbox", { name: "Target folder" });
-    expect(target).toHaveProperty("value", "work:/dst");
-    fireEvent.change(target, { target: { value: "work:/other" } });
+    expect(target).toHaveProperty("value", "/work/dst");
+    fireEvent.change(target, { target: { value: "/work/other" } });
     fireEvent.click(screen.getByRole("button", { name: "Copy" }));
-    expect(onConfirm).toHaveBeenCalledWith({ conflictPolicy: "skip", targetText: "work:/other" });
+    expect(onConfirm).toHaveBeenCalledWith({ conflictPolicy: "skip", targetText: "/work/other" });
   });
 
   it("locks its fields while its request runs, but Cancel and Escape still close it (W-3, R-W1)", () => {
@@ -121,15 +121,15 @@ describe("FileActionDialog", () => {
     show({ action: copy, error: { kind: "sameFolder" } });
     expect(screen.getByRole("alert").textContent).toMatch(/in this folder already/);
     cleanup();
-    show({ action: copy, error: { kind: "targetNotFolder", path: "work:/a.txt" } });
-    expect(screen.getByRole("alert").textContent).toBe("“work:/a.txt” is not a folder.");
+    show({ action: copy, error: { kind: "targetNotFolder", path: "/work/a.txt" } });
+    expect(screen.getByRole("alert").textContent).toBe("“/work/a.txt” is not a folder.");
   });
 
   it("asks whether a dropped selection is copied or moved, with the conflict policy (M4)", () => {
     const drop: DialogAction = { kind: "drop", items: copy.items, targetDir: dst, canMove: true };
     const { onConfirm } = show({ action: drop });
     const dialog = dialogOf("Copy or move");
-    expect(dialog.textContent).toContain("work:/dst");
+    expect(dialog.textContent).toContain("/work/dst");
     fireEvent.click(screen.getByRole("button", { name: "Move here" }));
     expect(onConfirm).toHaveBeenLastCalledWith({ conflictPolicy: "ask", mode: "move" });
     fireEvent.click(screen.getByRole("button", { name: "Copy here" }));

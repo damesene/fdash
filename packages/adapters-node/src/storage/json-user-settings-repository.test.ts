@@ -25,7 +25,7 @@ describe("JsonUserSettingsRepository", () => {
   });
 
   it("stores a change atomically with the next revision and reads it back after a restart", async () => {
-    const home = unwrap(VfsPath.parseText("media:/Movies"));
+    const home = unwrap(VfsPath.parseText("/media/Movies"));
     const saved = unwrap(await repository.update(owner, { showHidden: true, homeFolder: home }, 0));
     expect(saved.revision).toBe(1);
     const reread = unwrap(await new JsonUserSettingsRepository(dir).get(owner));

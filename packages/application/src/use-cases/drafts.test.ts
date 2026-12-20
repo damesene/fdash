@@ -59,7 +59,7 @@ function setup() {
   return { useCases, fakes, pool, coordinator, clock };
 }
 
-const sources = [p("media:/docs/a.txt"), p("media:/docs/b.txt")];
+const sources = [p("/media/docs/a.txt"), p("/media/docs/b.txt")];
 
 describe("clipboard drafts", () => {
   it("stores a copy or cut as a draft job and announces it to the user's clients", async () => {
@@ -78,41 +78,41 @@ describe("clipboard drafts", () => {
     const { job } = unwrap(
       await useCases.createDraft.execute(OWNER_IDENTITY, {
         mode: "copy",
-        sources: [p("windows:/A.txt"), p("windows:/a.txt"), p("media:/docs/a.txt"), p("media:/docs/A.txt")],
+        sources: [p("/windows/A.txt"), p("/windows/a.txt"), p("/media/docs/a.txt"), p("/media/docs/A.txt")],
       }),
     );
     expect(job.draft?.sources.map(String)).toEqual([
-      "windows:/A.txt",
-      "media:/docs/a.txt",
-      "media:/docs/A.txt",
+      "/windows/A.txt",
+      "/media/docs/a.txt",
+      "/media/docs/A.txt",
     ]);
     const code = async (paths: readonly VfsPath[]) => {
       const result = await useCases.createDraft.execute(OWNER_IDENTITY, { mode: "copy", sources: paths });
       return result.ok ? "ok" : result.error.code;
     };
-    expect(await code([p("media:/")])).toBe("VALIDATION_ERROR");
-    expect(await code([p("nowhere:/x")])).toBe("NOT_FOUND");
+    expect(await code([p("/media")])).toBe("VALIDATION_ERROR");
+    expect(await code([p("/nowhere/x")])).toBe("NOT_FOUND");
     expect(await code([])).toBe("VALIDATION_ERROR");
   });
 
   it("adds sources to a draft, also two additions at once, but not to someone else's", async () => {
     const { useCases, fakes } = setup();
     const { job } = unwrap(
-      await useCases.createDraft.execute(OWNER_IDENTITY, { mode: "copy", sources: [p("media:/docs/a.txt")] }),
+      await useCases.createDraft.execute(OWNER_IDENTITY, { mode: "copy", sources: [p("/media/docs/a.txt")] }),
     );
     const [first, second] = await Promise.all([
-      useCases.addToDraft.execute(OWNER_IDENTITY, job.id, [p("media:/docs/b.txt")]),
-      useCases.addToDraft.execute(OWNER_IDENTITY, job.id, [p("media:/one"), p("media:/docs/a.txt")]),
+      useCases.addToDraft.execute(OWNER_IDENTITY, job.id, [p("/media/docs/b.txt")]),
+      useCases.addToDraft.execute(OWNER_IDENTITY, job.id, [p("/media/one"), p("/media/docs/a.txt")]),
     ]);
     expect(first.ok && second.ok).toBe(true);
     const stored = unwrap(await fakes.jobs.get(job.id));
     expect(stored.draft?.sources.map(String)).toEqual([
-      "media:/docs/a.txt",
-      "media:/docs/b.txt",
-      "media:/one",
+      "/media/docs/a.txt",
+      "/media/docs/b.txt",
+      "/media/one",
     ]);
     expect(stored.label).toBe("Copy 3 item(s)");
-    const foreign = await useCases.addToDraft.execute(guest, job.id, [p("media:/two")]);
+    const foreign = await useCases.addToDraft.execute(guest, job.id, [p("/media/two")]);
     expect(!foreign.ok && foreign.error.code).toBe("NOT_FOUND");
   });
 
@@ -123,21 +123,21 @@ describe("clipboard drafts", () => {
     );
     const first = unwrap(
       await useCases.pasteDraft.execute(OWNER_IDENTITY, draft.id, {
-        targetDir: p("media:/one"),
+        targetDir: p("/media/one"),
         conflictPolicy: "skip",
       }),
     );
     const second = unwrap(
       await useCases.pasteDraft.execute(OWNER_IDENTITY, draft.id, {
-        targetDir: p("media:/two"),
+        targetDir: p("/media/two"),
         conflictPolicy: "rename",
       }),
     );
     expect(first.job.id).not.toBe(draft.id);
     expect(second.job.id).not.toBe(first.job.id);
     expect(first.job.plan?.operations).toEqual([
-      { type: "copy", from: sources[0], to: p("media:/one/a.txt") },
-      { type: "copy", from: sources[1], to: p("media:/one/b.txt") },
+      { type: "copy", from: sources[0], to: p("/media/one/a.txt") },
+      { type: "copy", from: sources[1], to: p("/media/one/b.txt") },
     ]);
     expect(second.job.plan?.conflictPolicy).toBe("rename");
     expect(pool.workers.map((worker) => worker.request.job.id)).toEqual([first.job.id, second.job.id]);
@@ -151,7 +151,7 @@ describe("clipboard drafts", () => {
     );
     const pasted = unwrap(
       await useCases.pasteDraft.execute(OWNER_IDENTITY, draft.id, {
-        targetDir: p("media:/one"),
+        targetDir: p("/media/one"),
         conflictPolicy: "skip",
       }),
     );
@@ -161,11 +161,11 @@ describe("clipboard drafts", () => {
     expect(pasted.job.plan?.id).toBe(draft.id);
     expect(pool.workers).toHaveLength(1);
     const again = await useCases.pasteDraft.execute(OWNER_IDENTITY, draft.id, {
-      targetDir: p("media:/two"),
+      targetDir: p("/media/two"),
       conflictPolicy: "skip",
     });
     expect(!again.ok && again.error.code).toBe("INVALID_TRANSITION");
-    const added = await useCases.addToDraft.execute(OWNER_IDENTITY, draft.id, [p("media:/one")]);
+    const added = await useCases.addToDraft.execute(OWNER_IDENTITY, draft.id, [p("/media/one")]);
     expect(!added.ok && added.error.code).toBe("INVALID_TRANSITION");
     expect(unwrap(await fakes.jobs.get(draft.id)).status).toBe("running");
   });
@@ -173,11 +173,11 @@ describe("clipboard drafts", () => {
   it("leaves the draft as it was when a paste fails its checks", async () => {
     const { useCases, fakes, pool } = setup();
     const { job: cut } = unwrap(
-      await useCases.createDraft.execute(OWNER_IDENTITY, { mode: "cut", sources: [p("media:/docs/a.txt")] }),
+      await useCases.createDraft.execute(OWNER_IDENTITY, { mode: "cut", sources: [p("/media/docs/a.txt")] }),
     );
     // The plan validator refuses the move: its target root is read-only.
     const readOnly = await useCases.pasteDraft.execute(OWNER_IDENTITY, cut.id, {
-      targetDir: p("archive:/in"),
+      targetDir: p("/archive/in"),
       conflictPolicy: "skip",
     });
     expect(!readOnly.ok && readOnly.error).toMatchObject({
@@ -185,15 +185,15 @@ describe("clipboard drafts", () => {
       details: { issues: [{ code: "ROOT_READ_ONLY" }] },
     });
     const { job: copy } = unwrap(
-      await useCases.createDraft.execute(OWNER_IDENTITY, { mode: "copy", sources: [p("media:/docs/a.txt")] }),
+      await useCases.createDraft.execute(OWNER_IDENTITY, { mode: "copy", sources: [p("/media/docs/a.txt")] }),
     );
     const notAFolder = await useCases.pasteDraft.execute(OWNER_IDENTITY, copy.id, {
-      targetDir: p("media:/docs/b.txt"),
+      targetDir: p("/media/docs/b.txt"),
       conflictPolicy: "skip",
     });
     expect(!notAFolder.ok && notAFolder.error.code).toBe("NOT_A_DIRECTORY");
     const missing = await useCases.pasteDraft.execute(OWNER_IDENTITY, copy.id, {
-      targetDir: p("media:/none"),
+      targetDir: p("/media/none"),
       conflictPolicy: "skip",
     });
     expect(!missing.ok && missing.error.code).toBe("NOT_FOUND");
@@ -210,7 +210,7 @@ describe("clipboard drafts", () => {
       { type: "job.removed", jobId: job.id, ownerId: OWNER_IDENTITY.id },
     ]);
     const paste = await useCases.pasteDraft.execute(OWNER_IDENTITY, job.id, {
-      targetDir: p("media:/one"),
+      targetDir: p("/media/one"),
       conflictPolicy: "skip",
     });
     expect(!paste.ok && paste.error.code).toBe("NOT_FOUND");
@@ -219,19 +219,19 @@ describe("clipboard drafts", () => {
   it("refuses a cut paste built from sources that changed meanwhile", async () => {
     const { useCases, coordinator, fakes } = setup();
     const { job: draft } = unwrap(
-      await useCases.createDraft.execute(OWNER_IDENTITY, { mode: "cut", sources: [p("media:/docs/a.txt")] }),
+      await useCases.createDraft.execute(OWNER_IDENTITY, { mode: "cut", sources: [p("/media/docs/a.txt")] }),
     );
-    unwrap(await useCases.addToDraft.execute(OWNER_IDENTITY, draft.id, [p("media:/docs/b.txt")]));
+    unwrap(await useCases.addToDraft.execute(OWNER_IDENTITY, draft.id, [p("/media/docs/b.txt")]));
     const { plan } = unwrap(
       await useCases.pasteDraft.execute(OWNER_IDENTITY, draft.id, {
-        targetDir: p("media:/one"),
+        targetDir: p("/media/one"),
         conflictPolicy: "skip",
       }),
     ).job;
     expect(plan?.operations).toHaveLength(2);
     // The coordinator itself refuses a plan built from an older state of the draft.
     const { job: other } = unwrap(
-      await useCases.createDraft.execute(OWNER_IDENTITY, { mode: "cut", sources: [p("media:/one")] }),
+      await useCases.createDraft.execute(OWNER_IDENTITY, { mode: "cut", sources: [p("/media/one")] }),
     );
     const stale = await coordinator.consumeDraft(
       { ...other, draft: { mode: "cut", sources: [] } },
@@ -245,29 +245,29 @@ describe("clipboard drafts", () => {
     const { useCases, fakes } = setup();
     const created = await useCases.createDraft.execute(OWNER_IDENTITY, {
       mode: "cut",
-      sources: [p("media:/docs/a.txt"), p("archive:/r.txt")],
+      sources: [p("/media/docs/a.txt"), p("/archive/r.txt")],
     });
     expect(!created.ok && created.error).toMatchObject({
       code: "ROOT_READ_ONLY",
-      details: { path: "archive:/r.txt" },
+      details: { path: "/archive/r.txt" },
     });
     expect(unwrap(await fakes.jobs.list({ owner: "all" }))).toEqual([]);
     const { job: cut } = unwrap(
-      await useCases.createDraft.execute(OWNER_IDENTITY, { mode: "cut", sources: [p("media:/docs/a.txt")] }),
+      await useCases.createDraft.execute(OWNER_IDENTITY, { mode: "cut", sources: [p("/media/docs/a.txt")] }),
     );
-    const added = await useCases.addToDraft.execute(OWNER_IDENTITY, cut.id, [p("archive:/r.txt")]);
+    const added = await useCases.addToDraft.execute(OWNER_IDENTITY, cut.id, [p("/archive/r.txt")]);
     expect(!added.ok && added.error.code).toBe("ROOT_READ_ONLY");
-    expect(unwrap(await fakes.jobs.get(cut.id)).draft?.sources.map(String)).toEqual(["media:/docs/a.txt"]);
+    expect(unwrap(await fakes.jobs.get(cut.id)).draft?.sources.map(String)).toEqual(["/media/docs/a.txt"]);
     const { job: copy } = unwrap(
-      await useCases.createDraft.execute(OWNER_IDENTITY, { mode: "copy", sources: [p("archive:/r.txt")] }),
+      await useCases.createDraft.execute(OWNER_IDENTITY, { mode: "copy", sources: [p("/archive/r.txt")] }),
     );
-    expect(copy.draft?.sources.map(String)).toEqual(["archive:/r.txt"]);
+    expect(copy.draft?.sources.map(String)).toEqual(["/archive/r.txt"]);
   });
 
   it("caps the merged draft at MAX_DRAFT_SOURCES items", async () => {
     const { useCases, fakes } = setup();
     const many = (count: number, prefix: string) =>
-      Array.from({ length: count }, (_, index) => p(`media:/docs/${prefix}${index}`));
+      Array.from({ length: count }, (_, index) => p(`/media/docs/${prefix}${index}`));
     const { job } = unwrap(
       await useCases.createDraft.execute(OWNER_IDENTITY, {
         mode: "copy",
@@ -287,33 +287,33 @@ describe("clipboard drafts", () => {
   it("refuses a paste into the folder the items are in, and a cut folder into its own subfolder", async () => {
     const { useCases, fakes, pool } = setup();
     const { job: copy } = unwrap(
-      await useCases.createDraft.execute(OWNER_IDENTITY, { mode: "copy", sources: [p("media:/docs/a.txt")] }),
+      await useCases.createDraft.execute(OWNER_IDENTITY, { mode: "copy", sources: [p("/media/docs/a.txt")] }),
     );
     const sameFolder = await useCases.pasteDraft.execute(OWNER_IDENTITY, copy.id, {
-      targetDir: p("media:/docs"),
+      targetDir: p("/media/docs"),
       conflictPolicy: "rename",
     });
     expect(!sameFolder.ok && sameFolder.error).toMatchObject({
       code: "VALIDATION_ERROR",
-      details: { issues: [{ code: "CYCLE", message: "'media:/docs/a.txt' is already in this folder" }] },
+      details: { issues: [{ code: "CYCLE", message: "'/media/docs/a.txt' is already in this folder" }] },
     });
     const { job: cut } = unwrap(
-      await useCases.createDraft.execute(OWNER_IDENTITY, { mode: "cut", sources: [p("media:/one")] }),
+      await useCases.createDraft.execute(OWNER_IDENTITY, { mode: "cut", sources: [p("/media/one")] }),
     );
     const intoItself = await useCases.pasteDraft.execute(OWNER_IDENTITY, cut.id, {
-      targetDir: p("media:/one/sub"),
+      targetDir: p("/media/one/sub"),
       conflictPolicy: "skip",
     });
     expect(!intoItself.ok && intoItself.error).toMatchObject({
       code: "VALIDATION_ERROR",
-      details: { issues: [{ code: "CYCLE", message: "'media:/one' cannot be moved into itself" }] },
+      details: { issues: [{ code: "CYCLE", message: "'/media/one' cannot be moved into itself" }] },
     });
     const cutSameFolder = await useCases.pasteDraft.execute(OWNER_IDENTITY, cut.id, {
-      targetDir: p("media:/"),
+      targetDir: p("/media"),
       conflictPolicy: "skip",
     });
     expect(!cutSameFolder.ok && cutSameFolder.error).toMatchObject({
-      details: { issues: [{ code: "CYCLE", message: "'media:/one' is already in this folder" }] },
+      details: { issues: [{ code: "CYCLE", message: "'/media/one' is already in this folder" }] },
     });
     expect(unwrap(await fakes.jobs.get(cut.id)).status).toBe("draft");
     expect(pool.workers).toHaveLength(0);
@@ -322,14 +322,14 @@ describe("clipboard drafts", () => {
   it("expires old drafts with a job.removed event; a change already on its way never brings one back", async () => {
     const { useCases, fakes, coordinator, clock } = setup();
     const { job: copy } = unwrap(
-      await useCases.createDraft.execute(OWNER_IDENTITY, { mode: "copy", sources: [p("media:/docs/a.txt")] }),
+      await useCases.createDraft.execute(OWNER_IDENTITY, { mode: "copy", sources: [p("/media/docs/a.txt")] }),
     );
     const { job: cut } = unwrap(
-      await useCases.createDraft.execute(OWNER_IDENTITY, { mode: "cut", sources: [p("media:/docs/b.txt")] }),
+      await useCases.createDraft.execute(OWNER_IDENTITY, { mode: "cut", sources: [p("/media/docs/b.txt")] }),
     );
     clock.advance(10);
     const { job: fresh } = unwrap(
-      await useCases.createDraft.execute(OWNER_IDENTITY, { mode: "copy", sources: [p("media:/one")] }),
+      await useCases.createDraft.execute(OWNER_IDENTITY, { mode: "copy", sources: [p("/media/one")] }),
     );
     // Both requests have loaded and checked their draft when the expiry runs; their change reaches
     // the scheduler right after it.
@@ -348,9 +348,9 @@ describe("clipboard drafts", () => {
       return consumeDraft(basedOn, plan);
     };
     const [added, pasted] = await Promise.all([
-      useCases.addToDraft.execute(OWNER_IDENTITY, copy.id, [p("media:/two")]),
+      useCases.addToDraft.execute(OWNER_IDENTITY, copy.id, [p("/media/two")]),
       useCases.pasteDraft.execute(OWNER_IDENTITY, cut.id, {
-        targetDir: p("media:/two"),
+        targetDir: p("/media/two"),
         conflictPolicy: "skip",
       }),
     ]);
@@ -366,7 +366,7 @@ describe("clipboard drafts", () => {
   it("dedupes with the case rule of roots another addition brought in meanwhile", async () => {
     const { useCases, fakes, coordinator } = setup();
     const { job } = unwrap(
-      await useCases.createDraft.execute(OWNER_IDENTITY, { mode: "copy", sources: [p("media:/docs/a.txt")] }),
+      await useCases.createDraft.execute(OWNER_IDENTITY, { mode: "copy", sources: [p("/media/docs/a.txt")] }),
     );
     // Another addition lands between this request's read of the draft and its change: it brings
     // sources on a root this request has not resolved (stored as two spellings, as if that root
@@ -382,18 +382,18 @@ describe("clipboard drafts", () => {
             ...current,
             draft: {
               mode: "copy",
-              sources: [...(current.draft?.sources ?? []), p("windows:/A.txt"), p("windows:/a.txt")],
+              sources: [...(current.draft?.sources ?? []), p("/windows/A.txt"), p("/windows/a.txt")],
             },
           }),
         );
       }
       return updateDraft(id, change);
     };
-    const added = unwrap(await useCases.addToDraft.execute(OWNER_IDENTITY, job.id, [p("media:/docs/b.txt")]));
+    const added = unwrap(await useCases.addToDraft.execute(OWNER_IDENTITY, job.id, [p("/media/docs/b.txt")]));
     expect(added.job.draft?.sources.map(String)).toEqual([
-      "media:/docs/a.txt",
-      "windows:/A.txt",
-      "media:/docs/b.txt",
+      "/media/docs/a.txt",
+      "/windows/A.txt",
+      "/media/docs/b.txt",
     ]);
   });
 });

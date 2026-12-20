@@ -175,8 +175,10 @@ export function useFileActions(platform: Platform, events: FileActionEvents, oth
           if (typed !== formatPathText(action.targetDir)) {
             const resolved = await resolveTypedPath(client, typed, options);
             if (!resolved.ok) return fail({ kind: "core", error: resolved.error });
-            if (resolved.value === null) return fail({ kind: "targetNotFolder", path: typed });
-            targetDir = resolved.value;
+            // The roots overview is not a folder either: nothing can be copied into it.
+            const location = resolved.value?.location ?? null;
+            if (location === null) return fail({ kind: "targetNotFolder", path: typed });
+            targetDir = location;
           }
           const source = action.items[0] === undefined ? undefined : parentOf(action.items[0].path)?.location;
           if (source !== undefined && sameLocation(source, targetDir ?? action.targetDir))

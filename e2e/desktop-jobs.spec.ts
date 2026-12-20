@@ -7,16 +7,16 @@ import { FdashApp } from "./pages/fdash-app.ts";
 /**
  * The M3 acceptance flows (brief 16): file commands run as background jobs in worker processes,
  * conflicts are asked about, and the job state survives closing the browser. Each test starts with
- * a known work root (`work:/src` on the left, `work:/dst` on the right) and no jobs.
+ * a known work root (`/work/src` on the left, `/work/dst` on the right) and no jobs.
  */
 
 const read = (path: string) => readFileSync(join(WORK_ROOT, path), "utf8");
 
 async function openWork(app: FdashApp): Promise<void> {
   await app.open();
-  await app.right.goTo("work:/dst");
+  await app.right.goTo("/work/dst");
   await app.right.expectFolder("dst");
-  await app.left.goTo("work:/src");
+  await app.left.goTo("/work/src");
   await app.left.expectFolder("src");
 }
 
@@ -53,8 +53,8 @@ test("copies with F5, moves with F6 and deletes with F8, each as a job", async (
   // A job that ends is announced in the status line.
   await expect(app.notice).toHaveText('Done: Delete "a.txt"');
   await app.jobs.open();
-  await app.jobs.expectStatus('Copy "a.txt" to work:/dst', "Done");
-  await app.jobs.expectStatus('Move "b.txt" to work:/dst', "Done");
+  await app.jobs.expectStatus('Copy "a.txt" to /work/dst', "Done");
+  await app.jobs.expectStatus('Move "b.txt" to /work/dst', "Done");
   await app.jobs.expectStatus('Delete "a.txt"', "Done");
 });
 
@@ -84,7 +84,7 @@ test("asks about an existing file and follows the answer", async ({ page }) => {
   await app.fileDialog.confirm("Copy");
   await app.conflict.answer("Overwrite");
   await app.jobs.open();
-  await app.jobs.expectStatus('Copy "c.txt" to work:/dst', "Done");
+  await app.jobs.expectStatus('Copy "c.txt" to /work/dst', "Done");
   expect(read("dst/c.txt")).toBe("C");
 });
 
@@ -106,10 +106,10 @@ test("shows the right job state after the browser is closed and opened again", a
   await expect(after.conflict.dialog).toBeVisible();
   await after.press("Escape");
   await after.jobs.open();
-  await after.jobs.expectStatus('Copy "c.txt" to work:/dst', "Waiting for your answer");
-  await after.jobs.run('Copy "c.txt" to work:/dst', "Answer");
+  await after.jobs.expectStatus('Copy "c.txt" to /work/dst', "Waiting for your answer");
+  await after.jobs.run('Copy "c.txt" to /work/dst', "Answer");
   await after.conflict.answer("Skip");
-  await after.jobs.expectStatus('Copy "c.txt" to work:/dst', "Done");
+  await after.jobs.expectStatus('Copy "c.txt" to /work/dst', "Done");
   expect(read("dst/c.txt")).toBe("old C");
   await second.close();
 });
@@ -150,24 +150,24 @@ test("copies to a typed target with the default policy, never into the items' ow
   await app.left.click("c.txt");
   await app.press("F5");
   await app.fileDialog.expectConflictPolicy("Copy", "Overwrite");
-  await expect(app.fileDialog.targetField("Copy")).toHaveValue("work:/dst");
-  await app.fileDialog.fillTarget("Copy", "work:/src");
+  await expect(app.fileDialog.targetField("Copy")).toHaveValue("/work/dst");
+  await app.fileDialog.fillTarget("Copy", "/work/src");
   await app.fileDialog.confirm("Copy");
   await app.fileDialog.expectError(
     "Copy",
     "The items are in this folder already; choose another target folder.",
   );
-  await app.fileDialog.fillTarget("Copy", "work:/src/a.txt");
+  await app.fileDialog.fillTarget("Copy", "/work/src/a.txt");
   await app.fileDialog.confirm("Copy");
-  await app.fileDialog.expectError("Copy", "“work:/src/a.txt” is not a folder.");
-  await app.fileDialog.fillTarget("Copy", "work:/dst");
+  await app.fileDialog.expectError("Copy", "“/work/src/a.txt” is not a folder.");
+  await app.fileDialog.fillTarget("Copy", "/work/dst");
   await app.fileDialog.confirm("Copy");
   await app.fileDialog.expectClosed("Copy");
   // Overwritten without a question, as the default policy says.
   await expect.poll(() => read("dst/c.txt")).toBe("C");
 
   // With both panels in the same folder, copy and move are off.
-  await app.right.goTo("work:/src");
+  await app.right.goTo("/work/src");
   await app.right.expectFolder("src");
   await app.right.click("a.txt");
   await expect(app.functionKey("Copy")).toBeDisabled();
@@ -187,7 +187,7 @@ test("cancels a waiting job from the drawer and removes it", async ({ page }) =>
   await app.jobs.expectActiveCount(1);
   await app.jobs.open();
   await app.jobs.expectToggleControlsDrawer();
-  const label = 'Copy "c.txt" to work:/dst';
+  const label = 'Copy "c.txt" to /work/dst';
   await app.jobs.expectStatus(label, "Waiting for your answer");
   await app.jobs.run(label, "Cancel");
   await app.jobs.expectStatus(label, "Cancelled");
@@ -246,7 +246,7 @@ test("shows why a path or a folder cannot be shown in the user's words, not the 
 }) => {
   const app = new FdashApp(page);
   await openWork(app);
-  await app.left.goTo("work:/nope");
+  await app.left.goTo("/work/nope");
   await expect(app.left.status).toHaveText("The item does not exist (any more).");
   // The folder shown disappears: the listing error says why in the same words.
   await app.left.click("a.txt");

@@ -23,10 +23,10 @@ test.beforeEach(() => {
 /** Tabs "many" (shown) and "src" after it. */
 async function openTwoTabs(app: FdashApp): Promise<void> {
   await app.openSingle();
-  await app.single.goTo("work:/many");
+  await app.single.goTo("/work/many");
   await app.single.expectFolder("many");
   await app.single.newTab();
-  await app.single.goTo("work:/src");
+  await app.single.goTo("/work/src");
   await app.single.expectFolder("src");
   await app.single.tapTab("many");
   await app.single.expectFolder("many");
@@ -72,7 +72,7 @@ test("a pull 8 px short of the threshold does not arm or refresh; a full pull ar
 }) => {
   const app = new FdashApp(page);
   await app.openSingle();
-  await app.single.goTo("work:/src");
+  await app.single.goTo("/work/src");
   await app.single.expectFolder("src");
   await expect(app.single.rows).toHaveCount(3);
   await app.single.expectPull("idle");
@@ -103,13 +103,13 @@ test("a pull 8 px short of the threshold does not arm or refresh; a full pull ar
 test("a hold 150 ms short of a long-press is a tap, not a selection", async ({ page }) => {
   const app = new FdashApp(page);
   await app.openSingle();
-  await app.single.goTo("work:/");
+  await app.single.goTo("/work");
   await app.single.expectFolder("work");
   await app.single.holdRow("src", LONG_PRESS_MS - 150);
   // A tap opens the folder; a long-press would have selected it.
   await app.single.expectFolder("src");
   await app.single.expectSelected([]);
-  await app.single.goTo("work:/");
+  await app.single.goTo("/work");
   await app.single.expectFolder("work");
   await app.single.holdRow("src", LONG_PRESS_MS + 150);
   await app.single.expectSelected(["src"]);

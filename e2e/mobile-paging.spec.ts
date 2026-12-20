@@ -11,13 +11,13 @@ test("pages between tabs by swiping and renders only the shown tab and its neigh
   const app = new FdashApp(page);
   await app.openSingle();
   const single = app.single;
-  await single.goTo("work:/src");
+  await single.goTo("/work/src");
   await single.expectFolder("src");
   await single.newTab();
-  await single.goTo("work:/dst");
+  await single.goTo("/work/dst");
   await single.expectFolder("dst");
   await single.newTab();
-  await single.goTo("media:/Movies");
+  await single.goTo("/media/Movies");
   await single.expectFolder("Movies");
   // The first panel's tabs, then the second panel's (its roots overview).
   await expect(single.tabs).toHaveText(["src", "dst", "Movies", "Roots"]);
@@ -56,7 +56,7 @@ test("swiping past the last tab opens a new tab in the current folder; before th
   await single.swipeLeft();
   await expect(single.tabs).toHaveCount(2);
   // The last tab shows src.
-  await single.goTo("work:/src");
+  await single.goTo("/work/src");
   await single.expectFolder("src");
   await single.swipeLeft();
   // The "New tab" page snapped into view: a tab was created there, in the current folder.
@@ -90,7 +90,7 @@ test("with the device setting for the home folder, a tab opened by swiping start
   await expect(app.settings.dialog).toBeHidden();
   const single = app.single;
   await single.swipeLeft();
-  await single.goTo("work:/src");
+  await single.goTo("/work/src");
   await single.expectFolder("src");
   await single.swipeLeft();
   await expect(single.tabs).toHaveCount(3);
@@ -103,9 +103,9 @@ test("a page let go halfway glides on to the next tab instead of jumping", async
   const app = new FdashApp(page);
   await app.openSingle();
   const single = app.single;
-  await single.goTo("work:/src");
+  await single.goTo("/work/src");
   await single.newTab();
-  await single.goTo("work:/dst");
+  await single.goTo("/work/dst");
   await single.swipeRight();
   await expect(single.activeTab).toHaveAccessibleName("src");
 

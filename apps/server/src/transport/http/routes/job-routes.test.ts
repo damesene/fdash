@@ -168,19 +168,19 @@ describe("plan, job and upload routes", () => {
       });
 
     it("streams a file into a folder and answers its entry", async () => {
-      const response = await put("media:/out", "new file.txt", "hello");
+      const response = await put("/media/out", "new file.txt", "hello");
       expect(response.statusCode).toBe(200);
       expect(EntrySchema.parse(response.json())).toMatchObject({ displayName: "new file.txt", size: 5 });
       expect(readFileSync(join(media, "out", "new file.txt"), "utf8")).toBe("hello");
     });
 
     it("refuses a file over the limit and an existing name, leaving no temporary file", async () => {
-      const big = await put("media:/out", "big.bin", "x".repeat(17));
+      const big = await put("/media/out", "big.bin", "x".repeat(17));
       expect(big.statusCode).toBe(400);
       expect(big.json()).toMatchObject({ error: { details: { reason: "tooLarge" } } });
-      const taken = await put("media:/docs", "a.txt", "x");
+      const taken = await put("/media/docs", "a.txt", "x");
       expect(taken.statusCode).toBe(409);
-      const renamed = await put("media:/docs", "a.txt", "x", { conflict: "rename" });
+      const renamed = await put("/media/docs", "a.txt", "x", { conflict: "rename" });
       expect(EntrySchema.parse(renamed.json()).displayName).toBe("a (2).txt");
       expect(readdirSync(join(media, "out"))).toEqual([]);
     });
@@ -188,7 +188,7 @@ describe("plan, job and upload routes", () => {
     const putWithKey = (key: string, body: string) =>
       app.inject({
         method: "PUT",
-        url: `/api/v1/fs/upload${encodeQuery({ dir: "media:/out", name: "x.txt" })}`,
+        url: `/api/v1/fs/upload${encodeQuery({ dir: "/media/out", name: "x.txt" })}`,
         headers: {
           [CSRF_HEADER]: "1",
           "content-type": "application/octet-stream",
@@ -214,7 +214,7 @@ describe("plan, job and upload routes", () => {
       await app.listen({ host: "127.0.0.1", port: 0 });
       const address = app.server.address();
       if (address === null || typeof address === "string") throw new Error("No port");
-      const url = `/api/v1/fs/upload${encodeQuery({ dir: "media:/out", name: "x.txt" })}`;
+      const url = `/api/v1/fs/upload${encodeQuery({ dir: "/media/out", name: "x.txt" })}`;
       const headers = {
         [CSRF_HEADER]: "1",
         "content-type": "application/octet-stream",
@@ -247,7 +247,7 @@ describe("plan, job and upload routes", () => {
         host: "127.0.0.1",
         port: address.port,
         method: "PUT",
-        path: `/api/v1/fs/upload${encodeQuery({ dir: "media:/out", name: "x.txt" })}`,
+        path: `/api/v1/fs/upload${encodeQuery({ dir: "/media/out", name: "x.txt" })}`,
         headers: {
           [CSRF_HEADER]: "1",
           "content-type": "application/octet-stream",
@@ -282,7 +282,7 @@ describe("plan, job and upload routes", () => {
     it("needs the CSRF header", async () => {
       const response = await app.inject({
         method: "PUT",
-        url: `/api/v1/fs/upload${encodeQuery({ dir: "media:/out", name: "x.txt" })}`,
+        url: `/api/v1/fs/upload${encodeQuery({ dir: "/media/out", name: "x.txt" })}`,
         headers: { "content-type": "application/octet-stream" },
         payload: Buffer.from("x"),
       });

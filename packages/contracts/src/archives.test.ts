@@ -19,15 +19,15 @@ import { KeyChordSchema, PluginManifestSchema } from "./plugins/manifest.ts";
 import { pathDto } from "./test-paths.ts";
 import { WsClientMessageSchema, WsServerMessageSchema } from "./ws.ts";
 
-const mountRoot = pathDto("media:/a.zip//acme-zip.zip:/");
+const mountRoot = pathDto("/media/a.zip//acme-zip.zip:/");
 
 describe("mounted roots on the wire", () => {
   it("carries paths inside nested mounts as structure", () => {
-    const nested = pathDto("media:/a.zip//acme-zip.zip:/b.tar//acme-tar.tar:/dir/file");
+    const nested = pathDto("/media/a.zip//acme-zip.zip:/b.tar//acme-tar.tar:/dir/file");
     expect(nested.rootId).toBe("media");
     expect(nested.mount?.source.mount?.source.segments).toEqual(["a.zip"]);
     expect(VfsPathSchema.parse(nested)).toEqual(nested);
-    expect(RootIdSchema.safeParse("media:/a.zip//acme-zip.zip").success).toBe(false);
+    expect(RootIdSchema.safeParse("/media/a.zip//acme-zip.zip").success).toBe(false);
   });
 
   it("describes a mounted root by its root directory, which names source and provider", () => {
@@ -73,8 +73,8 @@ describe("plugin operations on the wire", () => {
     pluginId: "acme-zip",
     operationId: "pack",
     input: { level: 6, comment: null },
-    inputs: [pathDto("media:/dir")],
-    declaredOutputs: [pathDto("media:/dir.zip")],
+    inputs: [pathDto("/media/dir")],
+    declaredOutputs: [pathDto("/media/dir.zip")],
   };
 
   it("carries JSON input, inputs and at least one declared output", () => {
@@ -97,7 +97,7 @@ describe("plugin operations on the wire", () => {
           title: "Copy from archive",
           origin: { kind: "core" },
           operations: [
-            { type: "copy", from: pathDto("media:/a.zip//acme-zip.zip:/x"), to: pathDto("media:/x") },
+            { type: "copy", from: pathDto("/media/a.zip//acme-zip.zip:/x"), to: pathDto("/media/x") },
           ],
           conflictPolicy: "ask",
           requiresConfirmation: false,
@@ -122,7 +122,7 @@ describe("plugin operations on the wire", () => {
       WorkerToSupervisorSchema.safeParse({
         type: "partialFile",
         ref: "0:a",
-        path: pathDto("media:/out/.fdash-partial-job-1-0-2"),
+        path: pathDto("/media/out/.fdash-partial-job-1-0-2"),
       }).success,
     ).toBe(true);
   });
@@ -225,7 +225,7 @@ describe("plugin iframe protocol", () => {
       theme: { "--fd-color-bg": "#fff" },
       locale: "en",
       appKeys: ["Escape", "F3", "Alt+1"],
-      file: { path: pathDto("media:/a.zip"), displayName: "a.zip", size: 10 },
+      file: { path: pathDto("/media/a.zip"), displayName: "a.zip", size: 10 },
     };
     expect(HostToFrameSchema.safeParse(init).success).toBe(true);
     expect(HostToFrameSchema.safeParse({ ...init, theme: { color: "red" } }).success).toBe(false);
@@ -234,13 +234,13 @@ describe("plugin iframe protocol", () => {
         type: "rpc.call",
         id: 1,
         method: "file.url",
-        params: { path: pathDto("media:/a.zip") },
+        params: { path: pathDto("/media/a.zip") },
       }).success,
     ).toBe(true);
-    expect(parseFrameRpcParams("file.url", { path: pathDto("media:/a.zip") })).toEqual({
-      path: pathDto("media:/a.zip"),
+    expect(parseFrameRpcParams("file.url", { path: pathDto("/media/a.zip") })).toEqual({
+      path: pathDto("/media/a.zip"),
     });
-    expect(parseFrameRpcParams("file.url", { path: pathDto("media:/a.zip"), offset: 0 })).toBeUndefined();
+    expect(parseFrameRpcParams("file.url", { path: pathDto("/media/a.zip"), offset: 0 })).toBeUndefined();
     expect(parseFrameRpcParams("showMessage", { level: "info", text: "" })).toBeUndefined();
     expect(FRAME_RPC["file.url"].result.safeParse({ url: "/p/x", expiresInSeconds: 7200 }).success).toBe(
       false,

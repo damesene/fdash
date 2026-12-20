@@ -31,7 +31,7 @@ import { createUseCases, type UseCases } from "./use-cases.ts";
 
 type Probe = (useCases: UseCases) => Promise<"denied" | "nothingVisible" | "allowed">;
 
-const file = unwrap(VfsPath.parseText("media:/docs/a.txt"));
+const file = unwrap(VfsPath.parseText("/media/docs/a.txt"));
 const denied = (result: { readonly ok: boolean }) => (result.ok ? "allowed" : "denied");
 const SEEDED_PLAN = "plan-seeded" as PlanId;
 const RUNNING_JOB = "job-running";
@@ -107,7 +107,7 @@ const PROBES: Record<keyof UseCases, Probe> = {
   pasteDraft: async (useCases) =>
     denied(
       await useCases.pasteDraft.execute(OWNER_IDENTITY, DRAFT_JOB as JobId, {
-        targetDir: unwrap(VfsPath.parseText("media:/out")),
+        targetDir: unwrap(VfsPath.parseText("/media/out")),
         conflictPolicy: "skip",
       }),
     ),

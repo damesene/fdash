@@ -57,11 +57,11 @@ describe("HttpCoreClient", () => {
     const listing = { path: { rootId: "media", segments: ["a+b"] }, entries: [], complete: true };
     const server = respond(200, listing);
     const client = new HttpCoreClient({ fetch: server.fetch });
-    const result = await client.listDirectory("media:/a+b%3Ac", { showHidden: true });
+    const result = await client.listDirectory("/media/a+b%3Ac", { showHidden: true });
     expect(result).toEqual({ ok: true, value: listing });
-    expect(server.calls[0]?.url).toBe("/api/v1/fs/list?path=media%3A%2Fa%2Bb%253Ac&hidden=true");
-    expect(client.contentUrl("media:/x y", "inline")).toBe(
-      "/api/v1/fs/content?path=media%3A%2Fx%20y&disposition=inline",
+    expect(server.calls[0]?.url).toBe("/api/v1/fs/list?path=%2Fmedia%2Fa%2Bb%253Ac&hidden=true");
+    expect(client.contentUrl("/media/x y", "inline")).toBe(
+      "/api/v1/fs/content?path=%2Fmedia%2Fx%20y&disposition=inline",
     );
   });
 

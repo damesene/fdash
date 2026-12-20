@@ -55,7 +55,7 @@ describe("listing performance (brief section 16, M1 acceptance)", () => {
   });
 
   it("lists 10,000 entries through HTTP in under 500 ms (median of 5 runs)", async () => {
-    const path = encodeQuery({ path: "media:/big" }).slice("?path=".length);
+    const path = encodeQuery({ path: "/media/big" }).slice("?path=".length);
     const timings: number[] = [];
     for (let run = 0; run < 5; run += 1) {
       const started = performance.now();

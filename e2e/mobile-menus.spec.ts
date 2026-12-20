@@ -13,10 +13,10 @@ test("drags the selection onto a tab and copies it there", async ({ page }) => {
   const app = new FdashApp(page);
   await app.recordVibrations();
   await app.openSingle();
-  await app.single.goTo("work:/dst");
+  await app.single.goTo("/work/dst");
   await app.single.expectFolder("dst");
   await app.single.newTab();
-  await app.single.goTo("work:/src");
+  await app.single.goTo("/work/src");
   await app.single.expectFolder("src");
 
   await app.single.longPressRow("a.txt");
@@ -36,7 +36,7 @@ test("drags the selection onto a tab and copies it there", async ({ page }) => {
 test("a long-press on a tab header opens the tab menu", async ({ page }) => {
   const app = new FdashApp(page);
   await app.openSingle();
-  await app.single.goTo("work:/src");
+  await app.single.goTo("/work/src");
   await app.single.expectFolder("src");
   await app.single.longPressTab("src");
   await app.menus.expectItems("Tab src", [
@@ -63,7 +63,7 @@ test("a long-press on a tab header opens the tab menu", async ({ page }) => {
   // Bookmarks and tab sets show on the "Bookmarks" page before the first tab.
   await app.single.tapTab("src");
   await app.single.swipeRight();
-  await app.single.bookmarksPage.expectGroup("Bookmarks", ["work:/src"]);
+  await app.single.bookmarksPage.expectGroup("Bookmarks", ["/work/src"]);
   await app.single.bookmarksPage.expectGroup("Saved tab sets", ["Phone"]);
   await app.single.swipeLeft();
 
@@ -76,18 +76,18 @@ test("a long-press on the path bar offers to edit or copy the path", async ({ pa
   const app = new FdashApp(page);
   await app.allowClipboard();
   await app.openSingle();
-  await app.single.goTo("work:/src");
+  await app.single.goTo("/work/src");
   await app.single.expectFolder("src");
   await app.single.longPressPathBar();
   await app.menus.expectItems("Path", ["Edit path", "Copy path"]);
   await app.single.checks.expectTouchTargets(app.menus.items("Path"));
   await app.menus.choose("Path", "Edit path");
-  await expect(app.single.pathField).toHaveValue("work:/src");
+  await expect(app.single.pathField).toHaveValue("/work/src");
   await app.press("Escape");
   await app.single.longPressPathBar();
   await app.menus.choose("Path", "Copy path");
   await expect(app.notice).toHaveText("Path copied.");
-  await app.expectClipboardText("work:/src");
+  await app.expectClipboardText("/work/src");
   // The ⋮ button at the end of the breadcrumb row opens the same menu.
   await app.single.openPathMenu();
   await app.menus.expectItems("Path", ["Edit path", "Copy path"]);

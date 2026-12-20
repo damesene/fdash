@@ -19,7 +19,7 @@ export class JobsDrawer {
     await expect(this.region).toBeVisible();
   }
 
-  /** A job by its label, e.g. `Copy "a.txt" to work:/dst`. */
+  /** A job by its label, e.g. `Copy "a.txt" to /work/dst`. */
   job(label: string | RegExp): Locator {
     return this.region.getByRole("listitem", { name: label });
   }
@@ -28,7 +28,7 @@ export class JobsDrawer {
     await expect(this.job(label)).toContainText(status);
   }
 
-  /** A job's action button; its accessible name names the job (`Cancel Copy "a.txt" to work:/dst`). */
+  /** A job's action button; its accessible name names the job (`Cancel Copy "a.txt" to /work/dst`). */
   action(label: string, action: "Cancel" | "Resume" | "Remove" | "Answer"): Locator {
     return this.job(label).getByRole("button", { name: `${action} ${label}`, exact: true });
   }

@@ -29,7 +29,7 @@ describe("toRootDto", () => {
   });
 
   it("maps a mounted root with its source path and provider, valid against the contract", () => {
-    const source = unwrap(VfsPath.parseText("media:/a.zip"));
+    const source = unwrap(VfsPath.parseText("/media/a.zip"));
     const root = unwrap(VfsPath.mountRoot({ source, providerId: "acme-zip.zip" as ProviderId }));
     const dto = toRootDto({ path: root, label: "a.zip", capabilities });
     expect(dto.path).toEqual({
@@ -43,7 +43,7 @@ describe("toRootDto", () => {
 
 describe("toEntryDto", () => {
   it("passes the child count of a folder through and leaves it out when unknown", () => {
-    const path = unwrap(VfsPath.parseText("media:/Movies"));
+    const path = unwrap(VfsPath.parseText("/media/Movies"));
     const name = path.name;
     if (name === undefined) throw new Error("A child path has a name");
     const folder: Entry = { path, name, kind: "directory", mtimeMs: 0, isHidden: false };

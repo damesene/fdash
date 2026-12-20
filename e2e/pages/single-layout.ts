@@ -78,7 +78,7 @@ export class SingleLayout {
     return this.list.getByRole("option", { selected: true });
   }
 
-  /** Shows `path` (text form, e.g. `work:/src`) in the shown tab by typing it into the path bar. */
+  /** Shows `path` (text form, e.g. `/work/src`) in the shown tab by typing it into the path bar. */
   async goTo(path: string): Promise<void> {
     await this.touch.tap(this.main.getByRole("button", { name: "Edit path" }));
     await this.pathField.fill(path);

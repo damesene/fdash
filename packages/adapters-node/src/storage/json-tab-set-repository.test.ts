@@ -14,7 +14,7 @@ const work: Omit<TabSet, "revision"> = {
   id: "work",
   ownerId: owner,
   name: "Work",
-  panels: [[p("media:/Movies"), p("media:/a.zip//acme-zip.zip:/dir")], [p("backup:/")]],
+  panels: [[p("/media/Movies"), p("/media/a.zip//acme-zip.zip:/dir")], [p("/backup")]],
   updatedAt: 42,
 };
 
@@ -81,7 +81,7 @@ describe("JsonTabSetRepository", () => {
     expect(unwrap(await repository.verifyAll())).toBeUndefined();
     const sets = unwrap(await repository.list(owner));
     expect(sets.map((set) => [set.id, set.revision, set.panels[0].map(String)])).toEqual([
-      ["a", 4, ["media:/Movies"]],
+      ["a", 4, ["/media/Movies"]],
       ["b", 7, []],
     ]);
     expect(unwrap(await repository.save(owner, { ...work, id: "c" }, undefined)).revision).toBe(8);

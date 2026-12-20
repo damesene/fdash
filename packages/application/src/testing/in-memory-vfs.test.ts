@@ -52,7 +52,7 @@ describe("InMemoryVfs", () => {
   it("reports NOT_FOUND, NOT_A_DIRECTORY and OUTSIDE_ROOT", async () => {
     expect(code(await vfs.list(p("/nope")))).toBe("NOT_FOUND");
     expect(code(await vfs.list(p("/Movies/a.mkv")))).toBe("NOT_A_DIRECTORY");
-    expect(code(await vfs.stat(unwrap(VfsPath.parseText("backup:/x"))))).toBe("OUTSIDE_ROOT");
+    expect(code(await vfs.stat(unwrap(VfsPath.parseText("/backup/x"))))).toBe("OUTSIDE_ROOT");
   });
 
   it("honours a cancelled signal", async () => {

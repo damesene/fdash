@@ -23,7 +23,7 @@ describe("JsonBookmarkRepository", () => {
     const saved = unwrap(
       await repository.replace(
         owner,
-        [{ path: p("media:/Movies"), label: "Films" }, { path: p("backup:/") }],
+        [{ path: p("/media/Movies"), label: "Films" }, { path: p("/backup") }],
         0,
       ),
     );
@@ -31,8 +31,8 @@ describe("JsonBookmarkRepository", () => {
     const reread = unwrap(await new JsonBookmarkRepository(temp.path).get(owner));
     expect(reread.revision).toBe(1);
     expect(reread.value.map((bookmark) => [bookmark.path.toString(), bookmark.label])).toEqual([
-      ["media:/Movies", "Films"],
-      ["backup:/", undefined],
+      ["/media/Movies", "Films"],
+      ["/backup", undefined],
     ]);
     const stored = JSON.parse(
       readFileSync(join(temp.path, "users", owner, "bookmarks.json"), "utf8"),
@@ -48,7 +48,7 @@ describe("JsonBookmarkRepository", () => {
   });
 
   it("refuses a stale revision and writes nothing; users are kept apart", async () => {
-    unwrap(await repository.replace(owner, [{ path: p("media:/a") }], 0));
+    unwrap(await repository.replace(owner, [{ path: p("/media/a") }], 0));
     const stale = await repository.replace(owner, [], 0);
     expect(!stale.ok && stale.error).toMatchObject({ code: "CONFLICT", details: { currentRevision: 1 } });
     expect(unwrap(await repository.get(owner)).value).toHaveLength(1);

@@ -30,7 +30,7 @@ function selecting(count: number, size: string): string[] {
 async function openSrc(app: FdashApp): Promise<void> {
   await app.recordVibrations();
   await app.openSingle();
-  await app.single.goTo("work:/src");
+  await app.single.goTo("/work/src");
   await app.single.expectFolder("src");
 }
 
@@ -85,10 +85,10 @@ test("a tap on the icon selects with nothing selected; Done ends selection mode"
 test("in selection mode swiping does not change tabs; a tap on a name opens a folder", async ({ page }) => {
   const app = new FdashApp(page);
   await app.openSingle();
-  await app.single.goTo("media:/");
+  await app.single.goTo("/media");
   await app.single.expectFolder("media");
   await app.single.newTab();
-  await app.single.goTo("work:/");
+  await app.single.goTo("/work");
   await app.single.expectFolder("work");
   await app.single.longPressRow("src");
   await app.single.expectSelected(["src"]);
@@ -135,7 +135,7 @@ test("copies with the action bar and pastes into another folder", async ({ page 
   await app.single.checks.expectTouchTargets(app.clipboard.buttons);
   // Copying ends selection mode; Paste shows while a draft exists.
   await app.single.expectSelected([]);
-  await app.single.goTo("work:/dst");
+  await app.single.goTo("/work/dst");
   await app.single.expectFolder("dst");
   await app.single.expectActions([...BROWSING.slice(0, -1), "Paste", "More actions"]);
   await app.single.action("Paste");

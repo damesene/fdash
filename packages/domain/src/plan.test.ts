@@ -12,7 +12,7 @@ describe("createPlan", () => {
     const plan = createPlan({
       ...base,
       origin: { kind: "plugin", pluginId: "x" },
-      operations: [{ type: "mkdir", path: p("media:/a") }],
+      operations: [{ type: "mkdir", path: p("/media/a") }],
     });
     expect(plan.requiresConfirmation).toBe(true);
   });
@@ -21,12 +21,12 @@ describe("createPlan", () => {
     const mkdir = createPlan({
       ...base,
       origin: { kind: "core" },
-      operations: [{ type: "mkdir", path: p("media:/a") }],
+      operations: [{ type: "mkdir", path: p("/media/a") }],
     });
     const del = createPlan({
       ...base,
       origin: { kind: "core" },
-      operations: [{ type: "delete", path: p("media:/a") }],
+      operations: [{ type: "delete", path: p("/media/a") }],
     });
     expect(mkdir.requiresConfirmation).toBe(false);
     expect(del.requiresConfirmation).toBe(true);
@@ -37,8 +37,8 @@ describe("createPlan", () => {
       ...base,
       origin: { kind: "core" },
       operations: [
-        { type: "delete", path: p("media:/a") },
-        { type: "mkdir", path: p("media:/b") },
+        { type: "delete", path: p("/media/a") },
+        { type: "mkdir", path: p("/media/b") },
       ],
     });
     const trimmed = excludeOperations(plan, new Set([0]));

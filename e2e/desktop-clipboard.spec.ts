@@ -14,9 +14,9 @@ const read = (path: string) => readFileSync(join(WORK_ROOT, path), "utf8");
 
 async function openWork(app: FdashApp): Promise<void> {
   await app.open();
-  await app.right.goTo("work:/dst");
+  await app.right.goTo("/work/dst");
   await app.right.expectFolder("dst");
-  await app.left.goTo("work:/src");
+  await app.left.goTo("/work/src");
   await app.left.expectFolder("src");
 }
 
@@ -44,7 +44,7 @@ test("copies with Ctrl+C, adds to the clipboard, pastes with Ctrl+V and from the
 
   // A copy draft stays and pastes again elsewhere.
   await app.clipboard.expectDrafts(["Copy: a.txt, b.txt"]);
-  await app.right.goTo("work:/");
+  await app.right.goTo("/work");
   await app.right.expectFolder("work");
   await app.clipboard.paste("Copy: a.txt, b.txt");
   await expect(app.right.row("a.txt")).toBeVisible();

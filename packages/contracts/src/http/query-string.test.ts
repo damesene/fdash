@@ -3,7 +3,7 @@ import { decodeQuery, encodeQuery } from "./query-string.ts";
 
 describe("query strings", () => {
   it("round-trips any text, plus signs, percent escapes and colons included", () => {
-    const params = { path: "media:/a%FFb+c d%3A", hidden: "true" };
+    const params = { path: "/media/a%FFb+c d%3A", hidden: "true" };
     expect(decodeQuery(encodeQuery(params).slice(1))).toEqual(params);
     expect(encodeQuery({ a: undefined })).toBe("");
   });
