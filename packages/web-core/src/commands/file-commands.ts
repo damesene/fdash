@@ -1,12 +1,14 @@
 /**
- * Commands that change files (M3): copy, move, rename, new folder, delete and upload. They decide
- * what the action applies to (the selection, else the entry under the cursor) and where it goes
- * (the other panel's folder); the app then asks the user in a dialog and prepares and submits the
+ * Commands that change files (M3): copy, move, rename, new folder, delete and upload, plus Copy to
+ * and Move to (M4). They decide what the action applies to (the selection, else the entry under
+ * the cursor) and where it goes (`TargetResolver`: the other panel's folder in the dual layout, the
+ * folder picker otherwise); the app then asks the user in a dialog and prepares and submits the
  * plan. Nothing here talks to the core.
  */
 import type { VfsPathDto } from "@fdash/contracts";
 import { cursorRow, type Row } from "../listing/listing-view.ts";
-import { activeTab, type PanelIndex, sameLocation, sameName } from "../workspace/workspace.ts";
+import { resolveTransferTarget } from "../targets/target-resolver.ts";
+import { activeTab, sameLocation, sameName } from "../workspace/workspace.ts";
 import type { BrowseContext } from "./browse-commands.ts";
 import type { Command } from "./command-registry.ts";
 
@@ -28,7 +30,18 @@ export type FileAction =
   | { readonly kind: "delete"; readonly items: readonly ActionItem[] }
   | { readonly kind: "upload"; readonly dir: VfsPathDto };
 
+/** A copy or move whose target folder the user picks (folder picker, brief 11.5). */
+export interface TargetRequest {
+  readonly mode: "copy" | "move";
+  readonly items: readonly ActionItem[];
+}
+
 export interface FileContext extends BrowseContext {
+  /**
+   * Opens the folder picker (open tabs first, then roots and saved tab sets) for a transfer whose
+   * target must be chosen. Without it, such transfers are disabled.
+   */
+  readonly askTarget?: (request: TargetRequest) => void;
   /** Whether files can be written at `path` (a writable configured root, not inside a mount). */
   readonly isWritable: (path: VfsPathDto) => boolean;
   /** Asks the user to confirm or complete the action, then runs it. */
@@ -41,8 +54,6 @@ export interface FileContext extends BrowseContext {
 }
 
 type FileCommand = Command<FileContext>;
-
-const other = (panel: PanelIndex): PanelIndex => (panel === 0 ? 1 : 0);
 
 /** The folder shown in the active panel; `null` in the roots overview. */
 function here(context: FileContext): VfsPathDto | null {
@@ -70,34 +81,48 @@ function writableHere(context: FileContext): boolean {
   return location !== null && context.isWritable(location);
 }
 
+/** Whether the items may leave the folder they are in: copying always, moving where writable. */
+function sourceAllows(mode: "copy" | "move", context: FileContext): boolean {
+  return actionItems(context).length > 0 && (mode === "copy" || writableHere(context));
+}
+
+/** F5 and F6: to the resolved target, or through the folder picker when the target is "ask". */
 function transfer(mode: "copy" | "move", id: string, titleKey: string): FileCommand {
-  const target = (context: FileContext) =>
-    activeTab(context.workspace, other(context.workspace.activePanel)).location;
+  const target = (context: FileContext) => resolveTransferTarget(context.workspace, context.layout ?? "dual");
   return {
     id,
     titleKey,
     isEnabled: (context) => {
-      const targetDir = target(context);
-      return (
-        actionItems(context).length > 0 &&
-        targetDir !== null &&
-        // Into the folder the items are in is a cycle (the core refuses it): both panels show it.
-        !sameLocation(targetDir, here(context)) &&
-        context.isWritable(targetDir) &&
-        (mode === "copy" || writableHere(context))
-      );
+      if (!sourceAllows(mode, context)) return false;
+      const resolved = target(context);
+      if (resolved.kind === "ask") return context.askTarget !== undefined;
+      // Into the folder the items are in is a cycle (the core refuses it): both panels show it.
+      return !sameLocation(resolved.dir, here(context)) && context.isWritable(resolved.dir);
     },
     run: (context) => {
-      const targetDir = target(context);
-      if (targetDir === null) return;
-      context.requestAction({ kind: "transfer", mode, items: actionItems(context), targetDir });
+      const resolved = target(context);
+      const items = actionItems(context);
+      if (resolved.kind === "ask") context.askTarget?.({ mode, items });
+      else context.requestAction({ kind: "transfer", mode, items, targetDir: resolved.dir });
     },
+  };
+}
+
+/** Copy to and Move to: always through the folder picker. */
+function transferTo(mode: "copy" | "move", id: string, titleKey: string): FileCommand {
+  return {
+    id,
+    titleKey,
+    isEnabled: (context) => context.askTarget !== undefined && sourceAllows(mode, context),
+    run: (context) => context.askTarget?.({ mode, items: actionItems(context) }),
   };
 }
 
 export const FILE_COMMANDS: readonly FileCommand[] = [
   transfer("copy", "entry.copy", "commands.entry.copy"),
   transfer("move", "entry.move", "commands.entry.move"),
+  transferTo("copy", "file.copyTo", "commands.file.copyTo"),
+  transferTo("move", "file.moveTo", "commands.file.moveTo"),
   {
     id: "entry.rename",
     titleKey: "commands.entry.rename",

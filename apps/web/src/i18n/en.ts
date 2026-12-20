@@ -199,7 +199,13 @@ export const EN = {
       delete: "Delete",
     },
     folder: { create: "New folder" },
-    file: { upload: "Upload files" },
+    file: { upload: "Upload files", copyTo: "Copy to folder", moveTo: "Move to folder" },
+    clipboard: {
+      copy: "Copy to clipboard",
+      cut: "Cut to clipboard",
+      paste: "Paste",
+      clear: "Clear clipboard",
+    },
     jobs: { toggle: "Show or hide jobs" },
     job: {
       answer: "Answer the job's question",

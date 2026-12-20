@@ -1,0 +1,31 @@
+import { describe, expect, it } from "vitest";
+import {
+  DEFAULT_DEVICE_SETTINGS,
+  type DeviceSettings,
+  decodeDeviceSettings,
+  encodeDeviceSettings,
+} from "./device-settings.ts";
+
+describe("device settings", () => {
+  it("start in the current folder with automatic layout and input", () => {
+    expect(DEFAULT_DEVICE_SETTINGS).toEqual({ layout: "auto", input: "auto", newTabStart: "currentFolder" });
+  });
+
+  it("read back what was stored", () => {
+    const settings: DeviceSettings = { layout: "single", input: "touch", newTabStart: "homeRoot" };
+    const stored = JSON.parse(JSON.stringify(encodeDeviceSettings(settings))) as unknown;
+    expect(stored).toEqual({ schemaVersion: 1, ...settings });
+    expect(decodeDeviceSettings(stored)).toEqual(settings);
+  });
+
+  it("fall back to defaults field by field for missing, unknown or foreign values", () => {
+    expect(decodeDeviceSettings(undefined)).toEqual(DEFAULT_DEVICE_SETTINGS);
+    expect(decodeDeviceSettings("dual")).toEqual(DEFAULT_DEVICE_SETTINGS);
+    expect(decodeDeviceSettings({ layout: "dual" })).toEqual(DEFAULT_DEVICE_SETTINGS);
+    expect(decodeDeviceSettings({ schemaVersion: 2, layout: "dual" })).toEqual(DEFAULT_DEVICE_SETTINGS);
+    expect(decodeDeviceSettings({ schemaVersion: 1, layout: "dual", input: "stylus" })).toEqual({
+      ...DEFAULT_DEVICE_SETTINGS,
+      layout: "dual",
+    });
+  });
+});

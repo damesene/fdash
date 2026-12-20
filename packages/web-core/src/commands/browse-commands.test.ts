@@ -118,6 +118,27 @@ describe("browse commands", () => {
     expect(activeTab(state()).selection).toHaveLength(4);
   });
 
+  it("walks the one tab strip of both panels in the single layout", async () => {
+    const { registry, state, context } = setup();
+    const single = (): BrowseContext => ({ ...context(), layout: "single" });
+    await registry.execute("tab.new", single());
+    // Strip: l1, t1 | r1; the left panel's t1 is shown.
+    await registry.execute("tab.next", single());
+    expect(state()).toMatchObject({ activePanel: 1 });
+    expect(activeTab(state()).id).toBe("r1");
+    await registry.execute("tab.next", single());
+    expect(activeTab(state()).id).toBe("l1");
+    await registry.execute("tab.previous", single());
+    expect(activeTab(state()).id).toBe("r1");
+    await registry.execute("tab.goto2", single());
+    expect(activeTab(state()).id).toBe("t1");
+    expect(registry.isEnabled("tab.goto3", single())).toBe(true);
+    expect(registry.isEnabled("tab.goto3", context())).toBe(false);
+    // The dual layout still cycles inside the active panel.
+    await registry.execute("tab.next", context());
+    expect(activeTab(state()).id).toBe("l1");
+  });
+
   it("selects nothing in the roots overview", async () => {
     const { registry, context } = setup();
     expect(await registry.execute("selection.toggleAndDown", context())).toMatchObject({

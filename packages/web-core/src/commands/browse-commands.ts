@@ -4,6 +4,7 @@
  * decided here and tested without React.
  */
 import type { VfsPathDto } from "@fdash/contracts";
+import type { Layout } from "../layout/layout-policy.ts";
 import {
   cursorRow as cursorRowOf,
   isFolder,
@@ -11,6 +12,7 @@ import {
   type Row,
   rangeNames,
 } from "../listing/listing-view.ts";
+import { stripNeighbour, stripTabIds } from "../workspace/single-layout.ts";
 import {
   activeTab,
   type EntryNameDto,
@@ -23,6 +25,11 @@ import {
 import type { Command } from "./command-registry.ts";
 
 export interface BrowseContext {
+  /**
+   * The layout shown; `dual` when not given. In the single layout tab commands walk the one strip
+   * holding both panels' tabs.
+   */
+  readonly layout?: Layout;
   readonly workspace: WorkspaceState;
   readonly dispatch: (action: WorkspaceAction) => void;
   readonly newTabId: () => string;
@@ -134,6 +141,13 @@ function extend(id: string, titleKey: string, by: 1 | -1): BrowseCommand {
 }
 
 const otherPanel = (panel: PanelIndex): PanelIndex => (panel === 0 ? 1 : 0);
+
+/** Tab ids the tab commands walk: the active panel's, or the whole strip in the single layout. */
+function tabsInReach({ workspace, layout }: BrowseContext): readonly string[] {
+  return layout === "single"
+    ? stripTabIds(workspace)
+    : workspace.panels[workspace.activePanel].tabs.map((tab) => tab.id);
+}
 
 export const BROWSE_COMMANDS: readonly BrowseCommand[] = [
   {
@@ -253,13 +267,18 @@ export const BROWSE_COMMANDS: readonly BrowseCommand[] = [
     (direction): BrowseCommand => ({
       id: `tab.${direction}`,
       titleKey: `commands.tab.${direction}`,
-      isEnabled: ({ workspace }) => workspace.panels[workspace.activePanel].tabs.length > 1,
-      run: ({ workspace, dispatch }) => {
+      isEnabled: (context) => tabsInReach(context).length > 1,
+      run: (context) => {
+        const step = direction === "next" ? 1 : -1;
+        if (context.layout === "single") {
+          context.dispatch({ type: "activateTab", tabId: stripNeighbour(context.workspace, step) });
+          return;
+        }
+        const { workspace } = context;
         const panel = workspace.panels[workspace.activePanel];
         const index = panel.tabs.findIndex((tab) => tab.id === panel.activeTabId);
-        const step = direction === "next" ? 1 : -1;
         const target = panel.tabs[(index + step + panel.tabs.length) % panel.tabs.length];
-        if (target !== undefined) dispatch({ type: "activateTab", tabId: target.id });
+        if (target !== undefined) context.dispatch({ type: "activateTab", tabId: target.id });
       },
     }),
   ),
@@ -268,10 +287,10 @@ export const BROWSE_COMMANDS: readonly BrowseCommand[] = [
     (_, index): BrowseCommand => ({
       id: `tab.goto${index + 1}`,
       titleKey: "commands.tab.goto",
-      isEnabled: ({ workspace }) => workspace.panels[workspace.activePanel].tabs.length > index,
-      run: ({ workspace, dispatch }) => {
-        const target = workspace.panels[workspace.activePanel].tabs[index];
-        if (target !== undefined) dispatch({ type: "activateTab", tabId: target.id });
+      isEnabled: (context) => tabsInReach(context).length > index,
+      run: (context) => {
+        const target = tabsInReach(context)[index];
+        if (target !== undefined) context.dispatch({ type: "activateTab", tabId: target });
       },
     }),
   ),

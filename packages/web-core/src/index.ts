@@ -1,3 +1,22 @@
+export {
+  type ClipboardDraft,
+  clipboardDrafts,
+  type DraftChoice,
+  type DraftMode,
+  draftChoice,
+  draftToUse,
+} from "./clipboard/clipboard.ts";
+export {
+  CLIPBOARD_COMMANDS,
+  type ClipboardActions,
+  type ClipboardContext,
+} from "./clipboard/clipboard-commands.ts";
+export {
+  type ActionBarInput,
+  type ActionBarItem,
+  actionBar,
+  SORT_AND_VIEW_COMMAND_IDS,
+} from "./commands/action-bar.ts";
 export { BROWSE_COMMANDS, type BrowseContext, navigateIn, parentOf } from "./commands/browse-commands.ts";
 export { type Command, type CommandOutcome, CommandRegistry } from "./commands/command-registry.ts";
 export {
@@ -6,8 +25,32 @@ export {
   FILE_COMMANDS,
   type FileAction,
   type FileContext,
+  type TargetRequest,
 } from "./commands/file-commands.ts";
 export { type ErrorReason, errorReason } from "./errors/error-reason.ts";
+export {
+  DIRECTION_LOCK_DISTANCE_PX,
+  EDGE_EXCLUSION_PX,
+  LONG_PRESS_MS,
+  LONG_PRESS_SLOP_PX,
+  MIN_TOUCH_TARGET_PX,
+  PULL_TO_REFRESH_PX,
+  VERTICAL_ANGLE_DEG,
+} from "./gestures/gesture-constants.ts";
+export {
+  canSwipeTabs,
+  endGesture,
+  type GestureEnd,
+  type GesturePhase,
+  type GestureState,
+  isVertical,
+  moveGesture,
+  type PointerKind,
+  type PointerSample,
+  pullState,
+  startGesture,
+  tickGesture,
+} from "./gestures/gesture-tracker.ts";
 export {
   JOB_ACTION_COMMAND_IDS,
   JOB_COMMANDS,
@@ -41,6 +84,29 @@ export {
   type Keymap,
   type KeymapBindings,
 } from "./keymap/keymap.ts";
+export {
+  DEFAULT_DEVICE_SETTINGS,
+  DEVICE_SETTINGS_SCHEMA_VERSION,
+  type DeviceSettings,
+  type DeviceSettingsStore,
+  decodeDeviceSettings,
+  encodeDeviceSettings,
+  type NewTabStart,
+  type StoredDeviceSettings,
+} from "./layout/device-settings.ts";
+export {
+  DUAL_LAYOUT_ABOVE_PX,
+  DUAL_LAYOUT_MIN_WIDTH_PX,
+  decideInput,
+  decideLayout,
+  type InputMode,
+  type InputOverride,
+  type InputPolicyInput,
+  type Layout,
+  type LayoutInput,
+  type LayoutOverride,
+  SINGLE_LAYOUT_BELOW_PX,
+} from "./layout/layout-policy.ts";
 export { clickRow, type QuickSearchState, typeInQuickSearch } from "./listing/interaction.ts";
 export {
   type CursorMove,
@@ -60,6 +126,7 @@ export {
   type ViewOptions,
   viewEntries,
 } from "./listing/listing-view.ts";
+export { inSelectionMode, longPressRow, type TouchOutcome, tapRow } from "./listing/touch-interaction.ts";
 export { type EditableName, editableName, parseEditedName, sameSegment } from "./names/edited-name.ts";
 export type {
   CallOptions,
@@ -81,6 +148,22 @@ export {
 } from "./sync/event-sequence.ts";
 export { type FrameOutcome, readFrame, reconnectDelayMs } from "./sync/event-stream.ts";
 export { checkServerVersions, type ServerVersions, type VersionVerdict } from "./sync/version-check.ts";
+export { resolveTransferTarget, type TransferTarget } from "./targets/target-resolver.ts";
+export {
+  currentPageIndex,
+  INITIAL_PAGER_VIEW,
+  type NewTabOptions,
+  type Page,
+  type PagerView,
+  pages,
+  pagesToRender,
+  type StripItem,
+  shownTabId,
+  singleTabStrip,
+  snapToPage,
+  stripNeighbour,
+  stripTabIds,
+} from "./workspace/single-layout.ts";
 export {
   activeTab,
   createTab,

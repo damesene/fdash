@@ -9,7 +9,7 @@ import {
   workspaceReducer,
 } from "../workspace/workspace.ts";
 import { CommandRegistry } from "./command-registry.ts";
-import { FILE_COMMANDS, type FileAction, type FileContext } from "./file-commands.ts";
+import { FILE_COMMANDS, type FileAction, type FileContext, type TargetRequest } from "./file-commands.ts";
 
 const docs: VfsPathDto = { rootId: "media", segments: ["docs"] };
 const out: VfsPathDto = { rootId: "media", segments: ["out"] };
@@ -131,5 +131,55 @@ describe("file commands", () => {
     const { registry, context } = setup(docs, out);
     expect(registry.isEnabled("file.upload", { ...context(), uploading: true })).toBe(false);
     expect(registry.isEnabled("file.upload", { ...context(), uploading: false })).toBe(true);
+  });
+
+  it("asks for the target in the single layout instead of guessing the hidden panel", async () => {
+    const { registry, context, dispatch, requested } = setup(docs, out);
+    dispatch({ type: "setCursor", name: "a.txt" });
+    const asked: TargetRequest[] = [];
+    const single = (): FileContext => ({
+      ...context(),
+      layout: "single",
+      askTarget: (r) => void asked.push(r),
+    });
+    await registry.execute("entry.copy", single());
+    await registry.execute("entry.move", single());
+    expect(requested).toEqual([]);
+    expect(asked).toEqual([
+      { mode: "copy", items: [item("a.txt")] },
+      { mode: "move", items: [item("a.txt")] },
+    ]);
+    // Without a folder picker, a target that must be asked for disables the command.
+    expect(registry.isEnabled("entry.copy", { ...context(), layout: "single" })).toBe(false);
+    expect(registry.isEnabled("entry.copy", { ...context(), layout: "dual" })).toBe(true);
+  });
+
+  it("asks when the other panel shows the roots overview", async () => {
+    const { registry, context, dispatch } = setup(docs, null);
+    dispatch({ type: "setCursor", name: "a.txt" });
+    expect(registry.isEnabled("entry.copy", context())).toBe(false);
+    const asked: TargetRequest[] = [];
+    await registry.execute("entry.copy", { ...context(), askTarget: (r) => void asked.push(r) });
+    expect(asked).toEqual([{ mode: "copy", items: [item("a.txt")] }]);
+  });
+
+  it("opens the folder picker for Copy to and Move to in both layouts", async () => {
+    const asked: TargetRequest[] = [];
+    const writable = setup(docs, out);
+    writable.dispatch({ type: "select", names: ["b.txt"], mode: "replace" });
+    const ask = { askTarget: (request: TargetRequest) => void asked.push(request) };
+    await writable.registry.execute("file.copyTo", { ...writable.context(), ...ask });
+    await writable.registry.execute("file.moveTo", { ...writable.context(), ...ask, layout: "single" });
+    expect(asked).toEqual([
+      { mode: "copy", items: [item("b.txt")] },
+      { mode: "move", items: [item("b.txt")] },
+    ]);
+    expect(writable.requested).toEqual([]);
+    expect(writable.registry.isEnabled("file.copyTo", writable.context())).toBe(false);
+
+    const readOnly = setup(backup, docs);
+    readOnly.dispatch({ type: "setCursor", name: "a.txt" });
+    expect(readOnly.registry.isEnabled("file.copyTo", { ...readOnly.context(), ...ask })).toBe(true);
+    expect(readOnly.registry.isEnabled("file.moveTo", { ...readOnly.context(), ...ask })).toBe(false);
   });
 });
