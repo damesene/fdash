@@ -108,7 +108,8 @@ export function TabStrip(props: TabStripProps) {
               }}
               className={cn(
                 "max-w-56 min-w-0 rounded-none border-0 border-r border-border px-3 py-[0.3rem] [-webkit-touch-callout:none]",
-                "fine:h-auto coarse:max-w-44 coarse:border-r-0 coarse:px-2",
+                // On touch a tab is at least a finger wide, also when it shows only an icon.
+                "fine:h-auto coarse:max-w-44 coarse:min-w-(--fd-hit-area) coarse:border-r-0 coarse:px-2",
                 // The phone's underline is drawn, not a border, so the hit area stays centred.
                 selected &&
                   "font-semibold fine:bg-tab-active-bg coarse:text-accent coarse:before:absolute coarse:before:inset-x-0 coarse:before:bottom-0 coarse:before:h-0.5 coarse:before:bg-accent",
@@ -120,7 +121,9 @@ export function TabStrip(props: TabStripProps) {
                 {tab.icon === undefined ? (
                   tab.title
                 ) : (
-                  <FileTypeIcon type={tab.icon} className="size-(--fd-icon-size)" />
+                  // One line of the tab's text tall, so a tab never changes height between the
+                  // icon (roots overview) and a folder's name.
+                  <FileTypeIcon type={tab.icon} className="block size-[1lh]" />
                 )}
               </span>
             </Button>,

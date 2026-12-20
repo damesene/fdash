@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test";
-import { type Density, listMetrics } from "../../packages/ui-kit/src/density.ts";
+import { type Density, listMetrics, PATH_ROW_HEIGHT_PX } from "../../packages/ui-kit/src/density.ts";
 import { MIN_TOUCH_TARGET_PX } from "../../packages/web-core/src/gestures/gesture-constants.ts";
 
 /**
@@ -21,19 +21,20 @@ interface HitElement {
 }
 
 /**
- * What a touch at the centre and `reach` px above, below, left and right of it hits: `true` for
- * the element itself, otherwise what was hit instead (so a failure says what is in the way).
+ * What a touch at the centre and `reach.y` px above and below, `reach.x` px left and right of it
+ * hits: `true` for the element itself, otherwise what was hit instead (so a failure says what is
+ * in the way).
  */
-function hits(element: HitElement, reach: number): (true | string)[] {
+function hits(element: HitElement, reach: { readonly x: number; readonly y: number }): (true | string)[] {
   const box = element.getBoundingClientRect();
   const x = box.left + box.width / 2;
   const y = box.top + box.height / 2;
   const points = [
     [x, y],
-    [x, y - reach],
-    [x, y + reach],
-    [x - reach, y],
-    [x + reach, y],
+    [x, y - reach.y],
+    [x, y + reach.y],
+    [x - reach.x, y],
+    [x + reach.x, y],
   ] as const;
   return points.map(([px, py]) => {
     const hit = element.ownerDocument.elementFromPoint(px, py);
@@ -59,11 +60,12 @@ export class SingleLayoutChecks {
    * 11.7 item 11), while it looks at most 36 px tall. Rows are exactly as tall as `density.ts`
    * says for touch (36 px compact, 44 px comfortable) and can be hit over their whole height; a
    * row's type icon is a target of its own, the row's height and at least 48 px wide (owner
-   * decision 2026-12-20).
+   * decision 2026-12-20). Controls of the path row (`pathRow`) are hit 44 px wide but only over the
+   * row's height, `PATH_ROW_HEIGHT_PX` (owner decision 2026-12-20: the row is mostly read).
    */
   async expectTouchTargets(
     targets: Locator,
-    kind: "control" | "row" | "rowIcon" = "control",
+    kind: "control" | "pathRow" | "row" | "rowIcon" = "control",
     density: Density = "compact",
   ): Promise<void> {
     // A check over no targets proves nothing: wait for them.
@@ -72,7 +74,7 @@ export class SingleLayoutChecks {
     for (const target of await targets.all()) {
       // Rows are measured where they are (scrolling a virtual list replaces them); controls are
       // brought into view first.
-      if (kind === "control") {
+      if (kind === "control" || kind === "pathRow") {
         // Centred in whatever scrolls it (a sheet, the tab strip), so a control at the edge of a
         // scrolled area is not measured half cut off. The page itself never scrolls (PageFit).
         await target.evaluate(
@@ -86,7 +88,7 @@ export class SingleLayoutChecks {
       checked += 1;
       const name = (await target.getAttribute("aria-label")) ?? (await target.textContent()) ?? "";
       const rowHeight = listMetrics("coarse", density).twoLineRowHeight;
-      if (kind === "control") {
+      if (kind === "control" || kind === "pathRow") {
         expect(box.height, `${name} visual height`).toBeLessThanOrEqual(MAX_CONTROL_HEIGHT_PX);
       } else {
         expect(Math.round(box.height), `${kind} ${name} height`).toBe(rowHeight);
@@ -95,7 +97,13 @@ export class SingleLayoutChecks {
         expect(box.width, `row icon ${name} width`).toBeGreaterThanOrEqual(MIN_ROW_ICON_TARGET_PX);
       }
       // A row (and its icon) is hit over its whole height, and never through a neighbour.
-      const reach = kind === "control" ? MIN_TOUCH_TARGET_PX / 2 - 1 : rowHeight / 2 - 1;
+      const control = MIN_TOUCH_TARGET_PX / 2 - 1;
+      const reach =
+        kind === "control"
+          ? { x: control, y: control }
+          : kind === "pathRow"
+            ? { x: control, y: PATH_ROW_HEIGHT_PX / 2 - 1 }
+            : { x: rowHeight / 2 - 1, y: rowHeight / 2 - 1 };
       const hit = await target.evaluate(hits, reach);
       expect(hit, `${name} hit at its centre, above, below, left and right`).toEqual([
         true,
@@ -219,6 +227,19 @@ export class SingleLayoutChecks {
     expect(Math.max(...tops) - Math.min(...tops), "title and buttons on one line").toBeLessThanOrEqual(2);
     const notice = await banner.getByRole("status").boundingBox();
     expect((notice?.width ?? 0) * (notice?.height ?? 0), "empty notice area").toBeLessThanOrEqual(1);
+  }
+
+  /** The path row is as tall as `PATH_ROW_HEIGHT_PX` (36 px, a list row; owner decision 2026-12-20). */
+  async expectPathRowHeight(): Promise<void> {
+    const crumbs = this.#main.getByRole("navigation");
+    await expect
+      .poll(() =>
+        crumbs.evaluate(
+          (element: { parentElement: { getBoundingClientRect(): { height: number } } | null }) =>
+            Math.round(element.parentElement?.getBoundingClientRect().height ?? 0),
+        ),
+      )
+      .toBe(PATH_ROW_HEIGHT_PX);
   }
 
   /**

@@ -216,3 +216,13 @@ test("the rows of the desktop list show the icons of folders and files", async (
   await app.left.expectFolder("media");
   await app.left.expectRowIcons(["Movies", "readme.txt", "Documents"]);
 });
+
+test("a tab keeps its height between the roots overview's icon and a folder's name", async ({ page }) => {
+  const app = new FdashApp(page);
+  await app.open();
+  await app.left.expectFolder("Roots");
+  const withIcon = await app.left.activeTabHeight();
+  await app.left.goTo("/media");
+  await app.left.expectFolder("media");
+  expect(await app.left.activeTabHeight()).toBeCloseTo(withIcon, 0);
+});

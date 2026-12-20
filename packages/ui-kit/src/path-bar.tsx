@@ -62,7 +62,9 @@ export interface PathBarProps {
 }
 
 const BAR =
-  "flex min-w-0 items-center gap-1 border-b border-border px-2 py-[0.2rem] coarse:h-strip coarse:gap-(--fd-control-gap) coarse:py-0";
+  // The row clips what sticks out of it (the controls' 44 px hit areas), so a tap above or below
+  // reaches the tab strip or the list, never a crumb through them.
+  "flex min-w-0 items-center gap-1 overflow-hidden border-b border-border px-2 coarse:h-pathbar coarse:gap-(--fd-control-gap)";
 
 function barClass(active: boolean | undefined): string {
   return cn(BAR, active === true ? "bg-pathbar-active-bg" : "bg-pathbar-bg");

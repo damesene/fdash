@@ -36,6 +36,13 @@ export const COARSE_METRICS: Readonly<Record<Density, ListMetrics>> = {
 export const PANEL_MIN_WIDTH_PX = 280;
 
 /**
+ * Height of the path row (breadcrumbs) on coarse input (`--fd-pathbar-height`), both densities:
+ * a row of the list, not a 44 px hit area (owner decision 2026-12-20). Its crumbs stay at least
+ * 44 px wide; the touch checks of the e2e suite reach this high, not 44 px.
+ */
+export const PATH_ROW_HEIGHT_PX = 36;
+
+/**
  * One button slot of the phone's action bar on coarse input (both densities): the touch hit area
  * (`--fd-hit-area`), which is a 36 px button (`--fd-control-height`) and the 8 px gap after it
  * (`--fd-control-gap`). The bar measures its real slots; this estimates them where it is not shown.

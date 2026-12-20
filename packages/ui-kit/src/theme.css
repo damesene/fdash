@@ -67,6 +67,7 @@
   --spacing-row-icon-hit: var(--fd-row-icon-hit);
   --spacing-bar: var(--fd-bar-height);
   --spacing-strip: var(--fd-strip-height);
+  --spacing-pathbar: var(--fd-pathbar-height);
   --spacing-app-icon: var(--fd-app-icon-size);
 
   --text-name: var(--fd-name-size);
@@ -200,6 +201,8 @@
     --fd-app-icon-size: 18px;
     --fd-bar-height: auto;
     --fd-strip-height: auto;
+    /* The path row (breadcrumbs): only as tall as its controls on fine input. */
+    --fd-pathbar-height: auto;
     --fd-hit-area: 0px;
     --fd-control-gap: 0.25rem;
     /* The smallest width of a panel of the dual layout: `PANEL_MIN_WIDTH_PX` (density.ts). */
@@ -223,6 +226,12 @@
     --fd-app-icon-size: 24px;
     --fd-bar-height: 48px;
     --fd-strip-height: 44px;
+    /*
+     * The path row is a row of the list's height, not 44 px (owner decision 2026-12-20: it is
+     * mostly read, not tapped): its crumbs are 36 px tall and at least 44 px wide to tap.
+     * `PATH_ROW_HEIGHT_PX` (density.ts).
+     */
+    --fd-pathbar-height: 36px;
     --fd-hit-area: 44px;
     --fd-control-gap: 8px;
   }

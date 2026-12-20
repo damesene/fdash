@@ -75,7 +75,9 @@ test("rows are compact (36 px) with 44 px touch targets, and the list never scro
   await app.single.checks.expectTouchTargets(app.single.actionTargets);
   await app.single.checks.expectTouchTargets(app.single.tabTargets);
   await app.single.checks.expectTouchTargets(app.single.headerTargets);
-  await app.single.checks.expectTouchTargets(app.single.pathAndStripTargets);
+  await app.single.checks.expectPathRowHeight();
+  await app.single.checks.expectTouchTargets(app.single.pathRowTargets, "pathRow");
+  await app.single.checks.expectTouchTargets(app.single.newTabTarget);
   await app.single.action("More actions");
   await app.single.checks.expectTouchTargets(app.menus.items("More actions"));
   await app.menus.close("More actions");

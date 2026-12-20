@@ -353,13 +353,18 @@ export class SingleLayout extends SinglePager {
    * The breadcrumbs (the first is the leading `/`, named "Roots"), "Edit path", the bookmarks star,
    * the path menu and "New tab".
    */
-  get pathAndStripTargets(): Locator {
+  /** The controls of the path row: the crumbs, Edit path, the bookmarks star and Path actions. */
+  get pathRowTargets(): Locator {
     return this.pathBar
       .getByRole("button")
       .or(this.main.getByRole("button", { name: "Edit path" }))
       .or(this.main.getByRole("button", { name: "Bookmarks", exact: true }))
-      .or(this.main.getByRole("button", { name: "Path actions" }))
-      .or(this.main.getByRole("button", { name: "New tab", exact: true }));
+      .or(this.main.getByRole("button", { name: "Path actions" }));
+  }
+
+  /** The tab strip's "New tab" button. */
+  get newTabTarget(): Locator {
+    return this.main.getByRole("button", { name: "New tab", exact: true });
   }
 
   /** Opens the path menu with the ⋮ button at the end of the breadcrumb row. */

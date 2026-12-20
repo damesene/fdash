@@ -91,6 +91,21 @@ describe("density tokens", () => {
     expect(compact["--fd-control-height"]).toBeLessThanOrEqual(36);
   });
 
+  it("are all known to the class merge of cn() (THEME_SPACING, THEME_TEXT in cn.ts)", () => {
+    const listed = (name: string) =>
+      [
+        ...(read("cn.ts").match(new RegExp(`${name} = \\[([^\\]]*)\\]`))?.[1] ?? "").matchAll(/"([\w-]+)"/g),
+      ].map((match) => match[1]);
+    const declared = (prefix: string) =>
+      [...theme.matchAll(new RegExp(`--${prefix}-([\\w-]+):`, "g"))].map((match) => match[1]);
+    expect(new Set(listed("THEME_SPACING"))).toEqual(new Set(declared("spacing")));
+    expect(new Set(listed("THEME_TEXT"))).toEqual(new Set(declared("text")));
+  });
+
+  it("give the phone's path row the height of density.ts", () => {
+    expect(compact["--fd-pathbar-height"]).toBe(constants.PATH_ROW_HEIGHT_PX);
+  });
+
   it("give a dual-layout panel the same smallest width in both", () => {
     expect(fine["--fd-panel-min-width"]).toBe(constants.PANEL_MIN_WIDTH_PX);
   });

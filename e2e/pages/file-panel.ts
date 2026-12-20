@@ -94,6 +94,13 @@ export class FilePanel extends FileRows {
     for (const name of names) await expect(this.row(name).getByTestId("file-type-icon")).toBeVisible();
   }
 
+  /** The height of the panel's active tab, in CSS pixels. */
+  async activeTabHeight(): Promise<number> {
+    const box = await this.activeTab.boundingBox();
+    if (box === null) throw new Error("No active tab is shown");
+    return box.height;
+  }
+
   /** Opens a folder of the breadcrumb trail by clicking its crumb. */
   async clickCrumb(name: string): Promise<void> {
     await this.crumbs.getByRole("button", { name, exact: true }).click();
