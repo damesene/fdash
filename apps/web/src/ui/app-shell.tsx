@@ -89,7 +89,7 @@ export function AppShell({
   const menus = useShellMenus(store, rowsRef);
   const [dragging, setDragging] = useState(false);
   const [questions, setQuestions] = useState<QuestionState>(INITIAL_QUESTION_STATE);
-  const drafts = clipboardDrafts(jobs);
+  const hasDraft = clipboardDrafts(jobs).length > 0;
   const formatters = useMemo(() => createFormatters(settings), [settings]);
   const actionBar = useActionBar(settings.actionBar, shape.width);
   const picker = useFolderPicker();
@@ -265,7 +265,7 @@ export function AppShell({
             keymap,
             registry,
             context: commandContext,
-            hasDraft: drafts.length > 0,
+            hasDraft,
             actionBar,
             selection: shownSelection,
             formats: formatters,
@@ -289,6 +289,7 @@ export function AppShell({
         keymap={keymap}
         actionBar={actionBar}
         commandContext={commandContext}
+        hasDraft={hasDraft}
         run={run}
         menu={menus.menu}
         onMenuClose={() => menus.setMenu(null)}
