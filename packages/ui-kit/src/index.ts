@@ -17,7 +17,6 @@ export {
   buttonVariants,
 } from "./button.tsx";
 export { type Choice, ChoiceList, type ChoiceListProps } from "./choice-list.tsx";
-export { ClipboardBar, type ClipboardBarDraft, type ClipboardBarProps } from "./clipboard-bar.tsx";
 export { cn } from "./cn.ts";
 export { CornerPanel, type CornerPanelProps } from "./corner-panel.tsx";
 export {
@@ -56,6 +55,7 @@ export {
 export { type FunctionKey, FunctionKeyBar, type FunctionKeyBarProps } from "./function-key-bar.tsx";
 export { IconButton, type IconButtonProps, TipBubble } from "./icon-button.tsx";
 export { Icon, type IconName } from "./icons.tsx";
+export type { JobAction } from "./job-action.tsx";
 export { type JobCardItem, JobCards, type JobCardsProps } from "./job-cards.tsx";
 export { type JobItem, JobsDrawer, type JobsDrawerProps } from "./jobs-drawer.tsx";
 export { JobsIndicator, type JobsIndicatorProps } from "./jobs-indicator.tsx";

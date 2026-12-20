@@ -111,6 +111,54 @@ describe("JobCards", () => {
     expect(within(b).queryByRole("progressbar")).toBeNull();
   });
 
+  it('draws a draft\'s "Paste here" as the primary button and its X as an icon button', () => {
+    const ran: string[] = [];
+    const draft = (canPaste: boolean): JobCardItem => ({
+      id: "d",
+      label: "Copy · a.txt",
+      status: "Not started",
+      failed: false,
+      showProgress: false,
+      actions: [
+        {
+          id: "clipboard.paste",
+          label: "Paste here",
+          name: "Paste Copy · a.txt here",
+          primary: true,
+          disabled: !canPaste,
+        },
+        { id: "clipboard.clear", label: "Discard", name: "Discard Copy · a.txt", icon: "remove" },
+      ],
+    });
+    const { rerender } = render(
+      <JobCards
+        label="Job progress"
+        progressLabel={(label) => label}
+        cards={[draft(true)]}
+        onAction={(jobId, actionId) => ran.push(`${jobId} ${actionId}`)}
+      />,
+    );
+    const item = screen.getByRole("listitem", { name: "Copy · a.txt" });
+    expect(item.textContent).toContain("Not started");
+    const paste = within(item).getByRole("button", { name: "Paste Copy · a.txt here" });
+    expect(paste.textContent).toBe("Paste here");
+    const discard = within(item).getByRole("button", { name: "Discard Copy · a.txt" });
+    expect(discard.textContent).toBe("");
+    expect(discard.getAttribute("title")).toBe("Discard Copy · a.txt");
+    fireEvent.click(paste);
+    fireEvent.click(discard);
+    expect(ran).toEqual(["d clipboard.paste", "d clipboard.clear"]);
+    rerender(
+      <JobCards
+        label="Job progress"
+        progressLabel={(label) => label}
+        cards={[draft(false)]}
+        onAction={() => undefined}
+      />,
+    );
+    expect(screen.getByRole("button", { name: "Paste Copy · a.txt here" })).toHaveProperty("disabled", true);
+  });
+
   it('offers "+N more", and shows nothing without cards', () => {
     const opened: string[] = [];
     const { rerender, container } = render(
@@ -152,6 +200,20 @@ describe("ProgressStrip", () => {
     expect(within(strip).queryByRole("progressbar")).toBeNull();
     fireEvent.click(strip);
     expect(opened).toEqual(["sheet"]);
+  });
+
+  it("draws no bar while only drafts wait to be pasted", () => {
+    render(
+      <ProgressStrip
+        label="Jobs, 1 waiting to paste"
+        text="1 waiting to paste"
+        showProgress={false}
+        onOpen={() => undefined}
+      />,
+    );
+    const strip = screen.getByRole("button", { name: "Jobs, 1 waiting to paste" });
+    expect(within(strip).queryByRole("progressbar", { hidden: true })).toBeNull();
+    expect(strip.textContent).toBe("1 waiting to paste");
   });
 });
 

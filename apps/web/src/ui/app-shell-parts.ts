@@ -48,19 +48,17 @@ export function headerNotice(
   });
 }
 
-/** Names of the items listed in a clipboard draft's title. */
-const LISTED = 2;
-
-/** What a draft holds, e.g. "Copy: a.txt, b.txt" or "Cut: a.txt, b.txt and 3 more". */
+/**
+ * What a draft holds, as its card and row with the jobs name it: "Copy · a.txt", "Copy · 3 items"
+ * or, for a cut, "Move · Alien.mkv" (owner decision 2026-12-20, MiXplorer).
+ */
 export function draftTitle(t: TFunction, draft: ClipboardDraft): string {
-  const names = draft.sources.map((path) => {
-    const last = path.segments.at(-1);
-    return last === undefined ? path.rootId : formatSegmentDisplay(last);
-  });
-  const shown = names.slice(0, LISTED).join(", ");
-  const listed =
-    names.length > LISTED ? t("clipboard.andMore", { names: shown, count: names.length - LISTED }) : shown;
-  return t(draft.mode === "copy" ? "clipboard.copyDraft" : "clipboard.cutDraft", { names: listed });
+  const [only] = draft.sources;
+  const what =
+    draft.sources.length === 1 && only !== undefined
+      ? formatSegmentDisplay(only.segments.at(-1) ?? only.rootId)
+      : t("clipboard.items", { count: draft.sources.length });
+  return t(draft.mode === "copy" ? "clipboard.copyDraft" : "clipboard.cutDraft", { what });
 }
 
 /** What the menus need to know about the shell's state now. */

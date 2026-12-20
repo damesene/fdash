@@ -1,7 +1,7 @@
 import { type Download, expect, type Locator, type Page } from "@playwright/test";
 import { AnyLayout } from "./any-layout.ts";
 import { BrowserHistory } from "./browser-history.ts";
-import { ClipboardBar } from "./clipboard-bar.ts";
+import { ClipboardDrafts } from "./clipboard-drafts.ts";
 import { CoreTraffic } from "./core-traffic.ts";
 import { ConflictDialog, FileActionDialog, UploadConflictDialog } from "./file-dialogs.ts";
 import { FilePanel } from "./file-panel.ts";
@@ -29,7 +29,8 @@ export class FdashApp {
   readonly fileDialog: FileActionDialog;
   readonly conflict: ConflictDialog;
   readonly uploadConflict: UploadConflictDialog;
-  readonly clipboard: ClipboardBar;
+  /** Clipboard drafts waiting with the jobs (cards, the jobs panel or sheet). */
+  readonly clipboard: ClipboardDrafts;
   readonly picker: FolderPicker;
   readonly menus: CommandMenus;
   readonly tabSetDialog: TabSetDialog;
@@ -58,7 +59,7 @@ export class FdashApp {
     this.fileDialog = new FileActionDialog(page);
     this.conflict = new ConflictDialog(page);
     this.uploadConflict = new UploadConflictDialog(page);
-    this.clipboard = new ClipboardBar(page);
+    this.clipboard = new ClipboardDrafts(page, this.jobs);
     this.picker = new FolderPicker(page);
     this.menus = new CommandMenus(page);
     this.tabSetDialog = new TabSetDialog(page);

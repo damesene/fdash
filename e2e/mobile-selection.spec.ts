@@ -7,7 +7,8 @@ import { FdashApp } from "./pages/fdash-app.ts";
 /**
  * Brief 11.7 items 5, 6, 7 and 12 on a phone: long-press selection and ranges, taps on the type
  * icon that toggle (owner decision 2026-12-20), taps elsewhere that open, no tab swiping in
- * selection mode, the bottom action bar, haptic feedback, and the clipboard from the action bar.
+ * selection mode, the bottom action bar, haptic feedback, and the clipboard from the action bar
+ * (drafts wait with the jobs: the strip above the action bar and the jobs sheet).
  */
 
 /** The action bar outside selection mode (icons, named by their commands). */
@@ -134,8 +135,13 @@ test("copies with the action bar and pastes into another folder", async ({ page 
   await openSrc(app);
   await app.single.longPressRow("a.txt");
   await app.single.action("Copy to clipboard");
-  await app.clipboard.expectDrafts(["Copy: a.txt"]);
+  // The draft waits with the jobs: the strip says so, the sheet lists it with Paste here and X.
+  await expect(app.clipboard.waiting).toHaveAccessibleName("Jobs, 1 waiting to paste");
+  await app.single.checks.expectAboveActionBar(app.clipboard.waiting);
+  await app.clipboard.expectDrafts(["Copy · a.txt"]);
+  await app.clipboard.openList();
   await app.single.checks.expectTouchTargets(app.clipboard.buttons);
+  await app.jobs.close();
   // Copying ends selection mode; Paste shows while a draft exists.
   await app.single.expectSelected([]);
   await app.single.goTo("/work/dst");
@@ -144,4 +150,34 @@ test("copies with the action bar and pastes into another folder", async ({ page 
   await app.single.action("Paste");
   await expect(app.single.row("a.txt")).toBeVisible();
   expect(existsSync(join(WORK_ROOT, "src", "a.txt"))).toBe(true);
+});
+
+test("Paste here in the jobs sheet copies into the folder shown; Cut and Paste here moves; X discards", async ({
+  page,
+}) => {
+  const app = new FdashApp(page);
+  await openSrc(app);
+  await app.single.longPressRow("a.txt");
+  await app.single.action("Copy to clipboard");
+  await app.single.goTo("/work/dst");
+  await app.single.expectFolder("dst");
+  await app.clipboard.pasteHere("Copy · a.txt");
+  await expect(app.single.row("a.txt")).toBeVisible();
+  expect(existsSync(join(WORK_ROOT, "src", "a.txt"))).toBe(true);
+
+  await app.clipboard.discard("Copy · a.txt");
+  await app.clipboard.expectDrafts([]);
+  await expect(app.jobs.strip).toBeHidden();
+
+  await app.single.goTo("/work/src");
+  await app.single.expectFolder("src");
+  await app.single.longPressRow("b.txt");
+  await app.single.action("Cut to clipboard");
+  await app.clipboard.expectDrafts(["Move · b.txt"]);
+  await app.single.goTo("/work/dst");
+  await app.single.expectFolder("dst");
+  await app.clipboard.pasteHere("Move · b.txt");
+  await expect(app.single.row("b.txt")).toBeVisible();
+  await expect.poll(() => existsSync(join(WORK_ROOT, "src", "b.txt"))).toBe(false);
+  await app.clipboard.expectDrafts([]);
 });

@@ -39,10 +39,7 @@ type Rows = readonly [readonly Row[], readonly Row[]];
  * menu's scope.
  */
 export type RunExtra = Partial<
-  Pick<
-    AppContext,
-    "targetDraftId" | "targetTabSetId" | "targetTabId" | "targetJobId" | "targetBookmark" | "menuScope"
-  >
+  Pick<AppContext, "targetTabSetId" | "targetTabId" | "targetJobId" | "targetBookmark" | "menuScope">
 >;
 
 /** What the command context is built from: the shell's features and state. */

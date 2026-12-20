@@ -4,9 +4,9 @@ import { jobsLabels } from "../../job-items.ts";
 import type { JobsModel } from "../layout-props.ts";
 
 /**
- * The jobs of the single layout (owner decision 2026-12-20): a thin progress strip above the
- * action bar while jobs run, and the jobs as a bottom sheet, opened by tapping the strip (or with
- * "Jobs" in the More menu when nothing runs).
+ * The jobs of the single layout (owner decision 2026-12-20): a thin strip above the action bar
+ * while jobs run or clipboard drafts wait to be pasted ("1 waiting to paste"), and the jobs as a
+ * bottom sheet, opened by tapping the strip, with the drafts at the top ("Paste here", X).
  */
 export function JobsStrip({ jobs }: { readonly jobs: JobsModel }) {
   const { t } = useTranslation();
@@ -14,11 +14,12 @@ export function JobsStrip({ jobs }: { readonly jobs: JobsModel }) {
   const { percent } = jobs.summary;
   return (
     <>
-      {jobs.summary.active > 0 ? (
+      {jobs.summary.active > 0 || jobs.summary.waiting > 0 ? (
         <ProgressStrip
           label={labels.label}
           text={labels.stripText}
           {...(percent === undefined ? {} : { fraction: percent / 100 })}
+          showProgress={jobs.summary.active > 0}
           onOpen={() => jobs.run("jobs.toggle")}
         />
       ) : null}

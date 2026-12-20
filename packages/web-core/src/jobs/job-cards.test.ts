@@ -6,6 +6,7 @@ import {
   JOB_CARD_HIDE_MS,
   type JobCardState,
   jobCards,
+  jobsPanelList,
   jobsSummary,
   MAX_JOB_CARDS,
   nextJobCardChange,
@@ -23,6 +24,14 @@ function job(id: string, status: JobDto["status"], extra: Partial<JobDto> = {}):
     attempt: 1,
     ...extra,
   };
+}
+
+/** A clipboard draft (a job that waits to be pasted). */
+function draft(id: string, createdAt: number): JobDto {
+  return job(id, "draft", {
+    createdAt,
+    draft: { mode: "copy", sources: [{ rootId: "work", segments: [id] }] },
+  });
 }
 
 const ids = (cards: { readonly cards: readonly JobDto[] }) => cards.cards.map((card) => card.id);
@@ -76,11 +85,40 @@ describe("job cards", () => {
     expect(ids(jobCards(state, resumed, 2, false))).toEqual(["i"]);
   });
 
-  it("never shows clipboard drafts and drops removed jobs", () => {
-    const state = track([[], 0], [[job("draft", "draft"), job("a", "running")], 1], [[], 2]);
+  it("never tracks clipboard drafts as jobs and drops removed jobs", () => {
+    const state = track([[], 0], [[draft("draft", 1), job("a", "running")], 1], [[], 2]);
     expect(state.entries.size).toBe(0);
-    const drafts = [job("draft", "draft")];
+    const drafts = [draft("draft", 1)];
     expect(ids(jobCards(trackJobCards(INITIAL_JOB_CARD_STATE, [], 0), drafts, 0, false))).toEqual([]);
+  });
+
+  it("shows a card per draft waiting to be pasted, newest first and before the jobs, that never hides", () => {
+    const jobs = [draft("d1", 1), job("a", "running", { createdAt: 2 }), draft("d2", 3)];
+    const state = track([[], 0], [jobs, 1]);
+    const later = jobCards(state, jobs, 1 + 100 * JOB_CARD_HIDE_MS, false);
+    expect(later.drafts.map((shown) => shown.jobId)).toEqual(["d2", "d1"]);
+    expect(ids(later)).toEqual(["a"]);
+    expect(later.more).toBe(0);
+    // Also drafts that existed before the app loaded (no job card would show for them).
+    expect(jobCards(track([jobs, 0]), jobs, 0, false).drafts).toHaveLength(2);
+    expect(nextJobCardChange(state, jobs, 1)).toBeUndefined();
+  });
+
+  it(`counts drafts within the ${MAX_JOB_CARDS} cards, drafts first`, () => {
+    const jobs = [
+      draft("d1", 1),
+      draft("d2", 2),
+      job("a", "running", { createdAt: 3 }),
+      job("b", "running", { createdAt: 4 }),
+    ];
+    const cards = jobCards(track([[], 0], [jobs, 1]), jobs, 1, false);
+    expect(cards.drafts.map((shown) => shown.jobId)).toEqual(["d2", "d1"]);
+    expect(ids(cards)).toEqual(["b"]);
+    expect(cards.more).toBe(1);
+    const many = [1, 2, 3, 4, 5].map((n) => draft(`d${n}`, n));
+    const all = jobCards(track([[], 0], [many, 1]), many, 1, false);
+    expect(all.drafts).toHaveLength(MAX_JOB_CARDS);
+    expect(all.more).toBe(2);
   });
 
   it("keeps the same state while nothing changes", () => {
@@ -106,7 +144,16 @@ describe("job cards", () => {
   it("shows no card while the jobs panel is open", () => {
     const jobs = [job("a", "running")];
     const state = track([[], 0], [jobs, 1]);
-    expect(jobCards(state, jobs, 1, true)).toEqual({ cards: [], more: 0 });
+    expect(jobCards(state, [...jobs, draft("d", 2)], 1, true)).toEqual({ drafts: [], cards: [], more: 0 });
+  });
+});
+
+describe("the jobs list", () => {
+  it("lists the drafts waiting to be pasted at the top, newest first, then the other jobs", () => {
+    const jobs = [job("a", "running"), draft("d1", 1), job("b", "succeeded"), draft("d2", 2)];
+    const list = jobsPanelList(jobs);
+    expect(list.drafts.map((shown) => shown.jobId)).toEqual(["d2", "d1"]);
+    expect(list.jobs.map((shown) => shown.id)).toEqual(["a", "b"]);
   });
 });
 
@@ -118,11 +165,18 @@ describe("the jobs summary", () => {
       job("c", "queued"),
       job("d", "succeeded"),
     ];
-    expect(jobsSummary(jobs)).toEqual({ active: 3, percent: 40 });
+    expect(jobsSummary(jobs)).toEqual({ active: 3, waiting: 0, percent: 40 });
   });
 
   it("has no percentage without known totals, and nothing active without active jobs", () => {
-    expect(jobsSummary([job("q", "queued")])).toEqual({ active: 1 });
-    expect(jobsSummary([job("d", "succeeded")])).toEqual({ active: 0 });
+    expect(jobsSummary([job("q", "queued")])).toEqual({ active: 1, waiting: 0 });
+    expect(jobsSummary([job("d", "succeeded")])).toEqual({ active: 0, waiting: 0 });
+  });
+
+  it("counts drafts waiting to be pasted apart from the active jobs", () => {
+    expect(jobsSummary([draft("d1", 1), draft("d2", 2), job("q", "queued")])).toEqual({
+      active: 1,
+      waiting: 2,
+    });
   });
 });

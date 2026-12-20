@@ -1,15 +1,18 @@
 import { formatSegmentDisplay, type JobDto } from "@fdash/contracts";
-import type { JobCardItem, JobItem } from "@fdash/ui-kit";
+import type { JobAction, JobCardItem, JobItem } from "@fdash/ui-kit";
 import {
+  type ClipboardDraft,
   isActiveJob,
   JOB_ACTION_COMMAND_IDS,
   JOB_CARD_COMMAND_IDS,
   type JobsSummary,
+  jobsPanelList,
   progressFraction,
 } from "@fdash/web-core";
 import type { TFunction } from "i18next";
 import { reasonText } from "../features/errors/error-text.ts";
 import type { JobCorner } from "../features/jobs/use-job-corner.ts";
+import { draftTitle } from "./app-shell-parts.ts";
 import type { JobsModel } from "./layouts/layout-props.ts";
 
 /** Whether a job command applies to a job now (the command registry, with `targetJobId`). */
@@ -80,28 +83,88 @@ export function jobCardItem(t: TFunction, job: JobDto, isEnabled: JobCommandEnab
   };
 }
 
-/** What the jobs indicator and the phone's strip say: their accessible name and their text. */
+/**
+ * A clipboard draft as a job that has not started (owner decision 2026-12-20, MiXplorer): "Copy ·
+ * a.txt", "Not started", the primary "Paste here" (disabled where it cannot go) and an X that
+ * discards it. Both run clipboard commands on this draft (`targetJobId`).
+ */
+function draftActions(t: TFunction, draft: ClipboardDraft, isEnabled: JobCommandEnabled): JobAction[] {
+  const label = draftTitle(t, draft);
+  return [
+    {
+      id: "clipboard.paste",
+      label: t("jobs.pasteHere"),
+      name: t("jobs.pasteHereJob", { label }),
+      primary: true,
+      disabled: !isEnabled("clipboard.paste", draft.jobId),
+    },
+    {
+      id: "clipboard.clear",
+      label: t("jobs.discard"),
+      name: t("jobs.discardJob", { label }),
+      icon: "remove",
+    },
+  ];
+}
+
+function draftListItem(t: TFunction, draft: ClipboardDraft, isEnabled: JobCommandEnabled): JobItem {
+  return {
+    id: draft.jobId,
+    label: draftTitle(t, draft),
+    status: t("jobs.notStarted"),
+    showProgress: false,
+    actions: draftActions(t, draft, isEnabled),
+  };
+}
+
+function draftCardItem(t: TFunction, draft: ClipboardDraft, isEnabled: JobCommandEnabled): JobCardItem {
+  return { ...draftListItem(t, draft, isEnabled), failed: false };
+}
+
+/** The parts of the indicator's and the strip's words: jobs running (and how far), drafts waiting. */
+function summaryParts(t: TFunction, summary: JobsSummary) {
+  const { active: count, waiting, percent } = summary;
+  const waitingText = waiting === 0 ? [] : [t("jobs.waiting", { count: waiting })];
+  if (count === 0) return { running: [], runningText: [], strip: [], waitingText };
+  if (percent === undefined) {
+    return {
+      running: [t("jobs.running", { count })],
+      runningText: [t("jobs.indicatorText", { count })],
+      strip: [t("jobs.stripText", { count })],
+      waitingText,
+    };
+  }
+  return {
+    running: [t("jobs.runningProgress", { count, percent })],
+    runningText: [t("jobs.indicatorTextProgress", { count, percent })],
+    strip: [t("jobs.stripTextProgress", { count, percent })],
+    waitingText,
+  };
+}
+
+/**
+ * What the jobs indicator and the phone's strip say: their accessible name ("Jobs, 2 running, 40
+ * %, 1 waiting to paste") and their text. Drafts are counted apart from running jobs.
+ */
 export function jobsLabels(
   t: TFunction,
   summary: JobsSummary,
 ): { readonly label: string; readonly text: string; readonly stripText: string } {
-  const { active: count, percent } = summary;
-  if (count === 0) return { label: t("jobs.indicator"), text: t("jobs.indicator"), stripText: "" };
-  if (percent === undefined) {
-    return {
-      label: t("jobs.indicatorRunning", { count }),
-      text: t("jobs.indicatorText", { count }),
-      stripText: t("jobs.stripText", { count }),
-    };
-  }
+  const parts = summaryParts(t, summary);
+  const said = [...parts.running, ...parts.waitingText];
+  if (said.length === 0) return { label: t("jobs.indicator"), text: t("jobs.indicator"), stripText: "" };
+  const separator = t("jobs.separator");
   return {
-    label: t("jobs.indicatorProgress", { count, percent }),
-    text: t("jobs.indicatorTextProgress", { count, percent }),
-    stripText: t("jobs.stripTextProgress", { count, percent }),
+    label: [t("jobs.indicator"), ...said].join(", "),
+    text: [...parts.runningText, ...parts.waitingText].join(separator),
+    stripText: [...parts.strip, ...parts.waitingText].join(separator),
   };
 }
 
-/** The jobs as every layout gets them (`LayoutProps.jobs`): the corner's state, the list and the cards. */
+/**
+ * The jobs as every layout gets them (`LayoutProps.jobs`): the corner's state, the list and the
+ * cards, the clipboard drafts waiting to be pasted first in both.
+ */
 export function jobsModel(
   t: TFunction,
   corner: JobCorner,
@@ -109,13 +172,20 @@ export function jobsModel(
   run: JobsModel["run"],
   isEnabled: JobCommandEnabled,
 ): JobsModel {
+  const list = jobsPanelList(jobs);
   return {
     open: corner.open,
     pinned: corner.pinned,
     panelId: corner.panelId,
     summary: corner.summary,
-    items: jobs.map((job) => jobListItem(t, job, isEnabled)),
-    cards: corner.cards.cards.map((job) => jobCardItem(t, job, isEnabled)),
+    items: [
+      ...list.drafts.map((draft) => draftListItem(t, draft, isEnabled)),
+      ...list.jobs.map((job) => jobListItem(t, job, isEnabled)),
+    ],
+    cards: [
+      ...corner.cards.drafts.map((draft) => draftCardItem(t, draft, isEnabled)),
+      ...corner.cards.cards.map((job) => jobCardItem(t, job, isEnabled)),
+    ],
     more: corner.cards.more,
     run,
   };

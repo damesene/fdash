@@ -38,7 +38,6 @@ import { useShellMenus } from "../features/shell/use-shell-menus.ts";
 import { useShellNotices } from "../features/shell/use-shell-notices.ts";
 import { useWorkspace, type WorkspaceStore } from "../features/workspace/workspace-store.ts";
 import { headerNotice } from "./app-shell-parts.ts";
-import { DraftsBar } from "./drafts-bar.tsx";
 import { jobsModel } from "./job-items.ts";
 import { JobQuestions } from "./job-questions.tsx";
 import { headerActions } from "./layouts/header-actions.ts";
@@ -205,18 +204,9 @@ export function AppShell({
             run,
           }}
           frame={{
-            top: (
-              <>
-                {reloadSuggested ? (
-                  <Banner
-                    message={t("app.reloadMessage")}
-                    actionLabel={t("app.reload")}
-                    onAction={onReload}
-                  />
-                ) : null}
-                <DraftsBar drafts={drafts} registry={registry} context={commandContext} run={run} />
-              </>
-            ),
+            top: reloadSuggested ? (
+              <Banner message={t("app.reloadMessage")} actionLabel={t("app.reload")} onAction={onReload} />
+            ) : null,
             drag: {
               pressed,
               workspace,

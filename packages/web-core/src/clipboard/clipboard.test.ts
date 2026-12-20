@@ -148,7 +148,7 @@ describe("clipboard commands", () => {
   it("pastes the newest or the named draft into the shown folder, only with a draft and where writable", async () => {
     const { registry, context, calls } = setup(out, [copyDraft, cutDraft]);
     await registry.execute("clipboard.paste", context());
-    await registry.execute("clipboard.paste", context({ targetDraftId: "c1" }));
+    await registry.execute("clipboard.paste", context({ targetJobId: "c1" }));
     expect(calls).toEqual([
       ["paste", "x1", out],
       ["paste", "c1", out],
@@ -163,7 +163,7 @@ describe("clipboard commands", () => {
   it("clears the named draft, or the only one", async () => {
     const two = setup(out, [copyDraft, cutDraft]);
     expect(two.registry.isEnabled("clipboard.clear", two.context())).toBe(false);
-    await two.registry.execute("clipboard.clear", two.context({ targetDraftId: "x1" }));
+    await two.registry.execute("clipboard.clear", two.context({ targetJobId: "x1" }));
     expect(two.calls).toEqual([["clear", "x1"]]);
     const one = setup(out, [copyDraft]);
     await one.registry.execute("clipboard.clear", one.context());
