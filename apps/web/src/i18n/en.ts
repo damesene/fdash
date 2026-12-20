@@ -210,8 +210,12 @@ export const EN = {
     dropTargets: "Drop targets",
   },
   drag: {
-    items_one: "{{count}} item",
-    items_other: "{{count}} items",
+    copy_one: "Copy {{count}} item",
+    copy_other: "Copy {{count}} items",
+    move_one: "Move {{count}} item",
+    move_other: "Move {{count}} items",
+    refused: "Cannot drop here",
+    failed: "Cannot drop there: {{message}}",
   },
   upload: {
     conflictTitle: "Files exist",

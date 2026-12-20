@@ -6,25 +6,27 @@ import type { VfsPathDto } from "@fdash/contracts";
 import type { ActionItem } from "../commands/file-commands.ts";
 import { isEntryRow, type Row } from "../listing/listing-view.ts";
 import { inSelectionMode } from "../listing/touch-interaction.ts";
-import {
-  activeTab,
-  type EntryNameDto,
-  findTab,
-  type PanelIndex,
-  sameLocation,
-  sameName,
-  type TabState,
-  type WorkspaceState,
-} from "../workspace/workspace-state.ts";
+import { type EntryNameDto, type PanelIndex, sameName, type TabState } from "../workspace/workspace-state.ts";
 
-/** Where dragged items can be dropped: a tab (its folder) or a panel (its active tab's folder). */
+/**
+ * What is under the pointer during a drag: a tab (its folder), a panel's list outside its rows
+ * (the folder it shows), or row `index` of a panel's list (a folder row or the parent row: that
+ * folder; another row: the panel's folder). `dropVerdict` decides what a drop there does.
+ */
 export type DropTarget =
-  { readonly kind: "tab"; readonly tabId: string } | { readonly kind: "panel"; readonly panel: PanelIndex };
+  | { readonly kind: "tab"; readonly tabId: string }
+  | { readonly kind: "panel"; readonly panel: PanelIndex }
+  | { readonly kind: "row"; readonly panel: PanelIndex; readonly index: number };
+
+const isPanel = (value: unknown): value is PanelIndex => value === 0 || value === 1;
 
 export function isDropTarget(value: unknown): value is DropTarget {
   if (typeof value !== "object" || value === null || !("kind" in value)) return false;
   if (value.kind === "tab") return "tabId" in value && typeof value.tabId === "string";
-  return value.kind === "panel" && "panel" in value && (value.panel === 0 || value.panel === 1);
+  if (value.kind === "row") {
+    return "panel" in value && isPanel(value.panel) && "index" in value && Number.isInteger(value.index);
+  }
+  return value.kind === "panel" && "panel" in value && isPanel(value.panel);
 }
 
 export interface DragPayload {
@@ -75,21 +77,4 @@ export function dragPayload(tab: TabState, rows: readonly Row[], index: number |
     items: chosen.map((item) => ({ path: item.path, displayName: item.displayName })),
     single: inSelection ? null : row.name,
   };
-}
-
-/**
- * The folder a drop on `target` goes to, or `null` when there is nothing to do: the target shows
- * no folder (the roots overview, a tab closed meanwhile) or it is the folder the items came from.
- */
-export function dropTargetLocation(
-  workspace: WorkspaceState,
-  target: DropTarget,
-  from: VfsPathDto,
-): VfsPathDto | null {
-  const location =
-    target.kind === "panel"
-      ? activeTab(workspace, target.panel).location
-      : findTab(workspace, target.tabId)?.location;
-  if (location === null || location === undefined || sameLocation(location, from)) return null;
-  return location;
 }

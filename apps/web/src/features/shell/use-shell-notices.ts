@@ -40,6 +40,7 @@ export function useShellNotices(options: {
           clearSelection();
       },
       onAbandoned: () => setNotice(t("fileActions.abandoned")),
+      onFailed: (error) => setNotice(t("drag.failed", { message: errorText(t, error) })),
     }),
     [t, clearSelection],
   );

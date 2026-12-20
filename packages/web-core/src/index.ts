@@ -243,14 +243,8 @@ export {
 } from "./sync/event-sequence.ts";
 export { type FrameOutcome, readFrame, reconnectDelayMs } from "./sync/event-stream.ts";
 export { checkServerVersions, type ServerVersions, type VersionVerdict } from "./sync/version-check.ts";
-export {
-  canStartDrag,
-  type DragPayload,
-  type DropTarget,
-  dragPayload,
-  dropTargetLocation,
-  isDropTarget,
-} from "./targets/drag-drop.ts";
+export { canStartDrag, type DropTarget, dragPayload, isDropTarget } from "./targets/drag-drop.ts";
+export { type DropContext, dropVerdict, uploadDropVerdict } from "./targets/drop-verdict.ts";
 export { resolveTransferTarget, type TransferTarget } from "./targets/target-resolver.ts";
 export { isWritableLocation } from "./targets/writable-location.ts";
 export { isBookmarked, withBookmark, withoutBookmark } from "./user-data/bookmarks.ts";

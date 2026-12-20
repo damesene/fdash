@@ -73,6 +73,8 @@ export interface TabListProps extends ListEvents {
   readonly active: boolean;
   readonly focusToken: number;
   readonly variant: FileListVariant;
+  /** The row a drop would go into (framed); -1 or absent: none. */
+  readonly dropIndex?: number;
   /** Receives the list's scrolling element. */
   readonly viewportRef?: Ref<HTMLDivElement>;
 }
@@ -138,6 +140,7 @@ export function TabList(props: TabListProps) {
       sort={tab.sort}
       focusToken={props.focusToken}
       variant={props.variant}
+      dropIndex={props.dropIndex ?? -1}
       onRowClick={props.onRowClick}
       onRowOpen={props.onRowOpen}
       onSortClick={props.onSort}

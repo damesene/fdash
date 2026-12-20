@@ -31,7 +31,6 @@ export function DualLayout({ frame, header, workspace: model, bar, jobs }: Layou
       message={signals.messages[panel]}
       editToken={signals.editTokens[panel]}
       onLongPress={model.onLongPress}
-      dropTabId={null}
       viewportWidth={model.viewportWidth}
       {...model.listEvents(panel)}
       {...model.handlers(panel)}

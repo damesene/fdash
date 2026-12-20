@@ -34,6 +34,8 @@ import {
   EllipsisVertical,
   ExternalLink,
   Eye,
+  FileMinus,
+  FilePlus,
   FileSearch,
   Files,
   FileType,
@@ -164,6 +166,10 @@ const ICONS = {
   moveUp: ArrowUp,
   moveDown: ArrowDown,
   grip: GripVertical,
+  // The drag image: copy (a document with a plus), move (with a minus), not allowed here
+  dragCopy: FilePlus,
+  dragMove: FileMinus,
+  dragRefused: Ban,
 } as const satisfies Readonly<Record<string, LucideIcon>>;
 
 export type IconName = keyof typeof ICONS;

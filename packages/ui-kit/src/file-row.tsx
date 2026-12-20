@@ -54,6 +54,8 @@ export interface FileRowProps {
   readonly twoLine: boolean;
   /** Whether the cursor is on this row, in the active panel's list or in another one. */
   readonly cursor: RowCursor;
+  /** A drop would go into this row's folder (it is under dragged items). */
+  readonly dropTarget?: boolean;
   readonly onClick: (index: number, click: RowClick) => void;
   readonly onOpen: (index: number) => void;
   readonly onPress: (index: number) => void;
@@ -76,6 +78,7 @@ export function FileRow({
   count,
   twoLine,
   cursor,
+  dropTarget = false,
   onClick,
   onOpen,
   onPress,
@@ -107,6 +110,7 @@ export function FileRow({
         row.hidden && "opacity-60",
         twoLine ? row.selected && "bg-selected-bg" : row.selected && "text-selected-fg",
         cursorState(cursor),
+        dropTarget && "bg-drop-bg outline-2 -outline-offset-2 outline-drop-outline",
       )}
       style={{ "--row-top": `${top}px` }}
       onClick={click(false)}
@@ -114,6 +118,8 @@ export function FileRow({
       onPointerDown={() => onPress(index)}
     >
       {twoLine ? <TwoLineContent row={row} onIconClick={click(true)} /> : <DetailsContent row={row} />}
+      {/* Marks the row a drop would go into, for tests: the frame itself is only a style. */}
+      {dropTarget ? <span data-testid="drop-target-row" className="hidden" /> : null}
     </div>
   );
 }
@@ -195,6 +201,16 @@ function IconTarget({
       {children}
     </span>
   );
+}
+
+/**
+ * The index of the file list row holding `element` (a hit test during a drag), or `null` outside
+ * every row. Rows know their place in the whole list (`aria-posinset`), virtualised or not.
+ */
+export function fileListRowAt(element: Element | null): number | null {
+  const option = element?.closest('[role="option"]');
+  const position = Number(option?.getAttribute("aria-posinset"));
+  return Number.isInteger(position) && position > 0 ? position - 1 : null;
 }
 
 /** A click's pointer: browsers send clicks as `PointerEvent`s with `pointerType`; others are a mouse. */

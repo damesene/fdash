@@ -9,7 +9,7 @@ import {
   type TabState,
   type WorkspaceState,
 } from "../workspace/workspace-state.ts";
-import { canStartDrag, dragPayload, dropTargetLocation, isDropTarget } from "./drag-drop.ts";
+import { canStartDrag, dragPayload, isDropTarget } from "./drag-drop.ts";
 
 const src: VfsPathDto = { rootId: "work", segments: ["src"] };
 const dst: VfsPathDto = { rootId: "work", segments: ["dst"] };
@@ -85,25 +85,14 @@ describe("dragPayload", () => {
   });
 });
 
-describe("dropTargetLocation", () => {
-  it("drops into a tab's folder or a panel's active tab", () => {
-    expect(dropTargetLocation(workspace(), { kind: "tab", tabId: "r2" }, src)).toEqual(dst);
-    expect(dropTargetLocation(workspace(), { kind: "panel", panel: 1 }, src)).toEqual(dst);
-  });
-
-  it("does nothing where the items came from, on the roots overview or a closed tab", () => {
-    expect(dropTargetLocation(workspace(), { kind: "panel", panel: 0 }, src)).toBeNull();
-    expect(dropTargetLocation(workspace(), { kind: "tab", tabId: "l1" }, src)).toBeNull();
-    expect(dropTargetLocation(workspace(), { kind: "tab", tabId: "r1" }, src)).toBeNull();
-    expect(dropTargetLocation(workspace(), { kind: "tab", tabId: "gone" }, src)).toBeNull();
-  });
-});
-
 describe("isDropTarget", () => {
   it("accepts tab and panel targets only", () => {
     expect(isDropTarget({ kind: "tab", tabId: "x" })).toBe(true);
     expect(isDropTarget({ kind: "panel", panel: 1 })).toBe(true);
     expect(isDropTarget({ kind: "panel", panel: 2 })).toBe(false);
+    expect(isDropTarget({ kind: "row", panel: 0, index: 3 })).toBe(true);
+    expect(isDropTarget({ kind: "row", panel: 0, index: 0.5 })).toBe(false);
+    expect(isDropTarget({ kind: "row", panel: 1 })).toBe(false);
     expect(isDropTarget({ kind: "tab" })).toBe(false);
     expect(isDropTarget(null)).toBe(false);
     expect(isDropTarget("tab")).toBe(false);

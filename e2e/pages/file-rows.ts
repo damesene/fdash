@@ -38,6 +38,17 @@ export abstract class FileRows {
     return this.list.getByRole("option");
   }
 
+  /** The row named `name` is where a drop would go (framed): it alone carries the marker. */
+  async expectDropTargetRow(name: string): Promise<void> {
+    await expect(this.list.getByTestId("drop-target-row")).toHaveCount(1);
+    await expect(this.row(name).getByTestId("drop-target-row")).toHaveCount(1);
+  }
+
+  /** No row of the list is a drop target. */
+  async expectNoDropTargetRow(): Promise<void> {
+    await expect(this.list.getByTestId("drop-target-row")).toHaveCount(0);
+  }
+
   /** The first row of the list is the parent row. */
   async expectParentRowFirst(): Promise<void> {
     const [first] = await this.allRows.all();

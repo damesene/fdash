@@ -3,12 +3,8 @@ import { cn, type MenuAnchor, TabStrip } from "@fdash/ui-kit";
 import type { PanelIndex, PanelState, TabLocation } from "@fdash/web-core";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  TabDropTarget,
-  useDropTarget,
-  useListDraggable,
-  useTabDropRefs,
-} from "../../../features/drag/drop-targets.tsx";
+import { useListDraggable } from "../../../features/drag/drop-targets.tsx";
+import { useDropState } from "../../../features/drag/drop-zones.ts";
 import { useTouchGestures } from "../../../features/gestures/use-touch-gestures.ts";
 import type { PanelView } from "../../../features/panel/use-panel-view.ts";
 import {
@@ -51,23 +47,27 @@ export interface PanelProps extends ListEvents {
   readonly onTabClose: (tabId: string) => void;
   /** A finger was held on the list (the pressed row was reported through `onRowPress`). */
   readonly onLongPress: () => void;
-  /** The tab a dragged selection is over. */
-  readonly dropTabId: string | null;
   readonly viewportWidth: () => number;
 }
 
 /**
  * One file panel of the dual layout: tab strip, path bar, file list and status line (brief 11.6).
- * The panel and its tab headers are drop targets of a drag; its list is where a drag starts.
+ * The panel, its rows and its tab headers are drop zones of a drag (`DropZones`); the drag layer
+ * says which one is the target now, and it is drawn here. Its list is where a drag starts.
  */
 export function Panel(props: PanelProps) {
   const { t } = useTranslation();
   const tab = props.panel.tabs.find((candidate) => candidate.id === props.panel.activeTabId);
   if (tab === undefined) throw new Error("Workspace invariant broken: the active tab is not in its panel");
   const panelName = props.index === 0 ? t("panel.left") : t("panel.right");
-  const drop = useDropTarget(`panel-${props.index}`, { kind: "panel", panel: props.index });
+  const { zones, highlight } = useDropState();
   const drag = useListDraggable(`list-${props.index}`);
-  const tabDrops = useTabDropRefs();
+  const here = (target: typeof highlight) =>
+    target !== null && "panel" in target && target.panel === props.index;
+  const dropTabId =
+    highlight?.kind === "tab" && props.panel.tabs.some((candidate) => candidate.id === highlight.tabId)
+      ? highlight.tabId
+      : null;
   const [listArea, setListArea] = useState<HTMLElement | null>(null);
   const [strip, setStrip] = useState<HTMLElement | null>(null);
   const [pressedTab, setPressedTab] = useState<string | null>(null);
@@ -81,10 +81,10 @@ export function Panel(props: PanelProps) {
 
   return (
     <section
-      ref={drop.setNodeRef}
+      ref={(element) => zones.panel(props.index, element)}
       className={cn(
         "grid min-h-0 min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_minmax(0,1fr)_auto]",
-        drop.isOver && DROP_OVER,
+        highlight?.kind === "panel" && here(highlight) && DROP_OVER,
       )}
       aria-label={panelName}
     >
@@ -105,13 +105,10 @@ export function Panel(props: PanelProps) {
           onTabPress={setPressedTab}
           onTabMenu={props.onTabMenu}
           onTabClose={props.onTabClose}
-          tabRef={tabDrops.tabRef}
-          dropTabId={props.dropTabId}
+          tabRef={(tabId, element) => zones.tab(tabId, element)}
+          dropTabId={dropTabId}
         />
       </div>
-      {props.panel.tabs.map((candidate) => (
-        <TabDropTarget key={candidate.id} tabId={candidate.id} refs={tabDrops} />
-      ))}
       <TabPathBar
         tab={tab}
         roots={props.roots}
@@ -131,6 +128,7 @@ export function Panel(props: PanelProps) {
         ref={(element) => {
           drag.setNodeRef(element);
           setListArea(element);
+          zones.list(props.index, element);
         }}
         {...drag.listeners}
       >
@@ -142,6 +140,7 @@ export function Panel(props: PanelProps) {
           active={props.active}
           focusToken={props.focusToken}
           variant="details"
+          dropIndex={highlight?.kind === "row" && here(highlight) ? highlight.index : -1}
           onRowClick={props.onRowClick}
           onRowOpen={props.onRowOpen}
           onSort={props.onSort}
