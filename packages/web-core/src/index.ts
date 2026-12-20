@@ -27,6 +27,12 @@ export {
   type FileContext,
   type TargetRequest,
 } from "./commands/file-commands.ts";
+export {
+  PATH_MENU_COMMAND_IDS,
+  TAB_MENU_COMMAND_IDS,
+  TAB_MENU_COMMANDS,
+  type TabMenuContext,
+} from "./commands/tab-commands.ts";
 export { type ErrorReason, errorReason } from "./errors/error-reason.ts";
 export {
   DIRECTION_LOCK_DISTANCE_PX,
@@ -150,6 +156,8 @@ export {
 export { type FrameOutcome, readFrame, reconnectDelayMs } from "./sync/event-stream.ts";
 export { checkServerVersions, type ServerVersions, type VersionVerdict } from "./sync/version-check.ts";
 export { resolveTransferTarget, type TransferTarget } from "./targets/target-resolver.ts";
+export { isBookmarked, withBookmark, withoutBookmark } from "./user-data/bookmarks.ts";
+export { openTabSet, type TabSetContent, tabSetOf } from "./user-data/tab-sets.ts";
 export {
   currentPageIndex,
   INITIAL_PAGER_VIEW,
@@ -172,6 +180,7 @@ export {
   DEFAULT_TAB_DEFAULTS,
   type EntryNameDto,
   HISTORY_LIMIT,
+  type NewTab,
   type PanelIndex,
   type PanelState,
   panelOf,

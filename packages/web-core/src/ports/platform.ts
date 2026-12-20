@@ -19,6 +19,15 @@ export interface Platform {
   pickFiles(): Promise<readonly UploadFile[]>;
   /** Files shared with fdash by other apps (the PWA share target). */
   readonly sharedFiles: SharedFilesSource;
+  /**
+   * Short haptic feedback (brief 11.7 item 12: entering selection mode, a drop); does nothing
+   * where the environment has none.
+   */
+  vibrate(durationMs: number): void;
+  /** Whether the primary pointer is coarse (a finger), for the input policy (brief 11.3). */
+  coarsePointer(): boolean;
+  /** Puts text on the system clipboard; resolves to `false` when the environment refuses. */
+  copyText(text: string): Promise<boolean>;
 }
 
 /** The parts of a key event the keymap reads, plus what it needs to decide and to stop the default. */

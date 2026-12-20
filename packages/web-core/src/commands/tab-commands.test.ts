@@ -1,0 +1,100 @@
+import type { BookmarkDto, TabSetDto, VfsPathDto } from "@fdash/contracts";
+import { describe, expect, it } from "vitest";
+import {
+  createWorkspace,
+  DEFAULT_TAB_DEFAULTS,
+  type WorkspaceAction,
+  type WorkspaceState,
+  workspaceReducer,
+} from "../workspace/workspace.ts";
+import { CommandRegistry } from "./command-registry.ts";
+import { TAB_MENU_COMMANDS, type TabMenuContext } from "./tab-commands.ts";
+
+const movies: VfsPathDto = { rootId: "media", segments: ["Movies"] };
+const music: VfsPathDto = { rootId: "media", segments: ["Music"] };
+const set: TabSetDto = { id: "s1", name: "Work", panels: [[music], [movies]], updatedAt: 1, revision: 1 };
+
+/** The last segment of a test path (all are text). */
+const name = (path: VfsPathDto): string => {
+  const last = path.segments.at(-1);
+  return typeof last === "string" ? last : "";
+};
+
+function setup(options: { bookmarks?: readonly BookmarkDto[]; location?: VfsPathDto | null } = {}) {
+  const registry = new CommandRegistry<TabMenuContext>();
+  for (const command of TAB_MENU_COMMANDS) registry.register(command);
+  let workspace: WorkspaceState = createWorkspace({ panels: ["left", "right"], tabs: ["l1", "r1"] });
+  const location = options.location === undefined ? movies : options.location;
+  if (location !== null) workspace = workspaceReducer(workspace, { type: "navigate", location });
+  let next = 0;
+  const calls: string[] = [];
+  const context = (extra: Partial<TabMenuContext> = {}): TabMenuContext => ({
+    workspace,
+    dispatch: (action: WorkspaceAction) => {
+      workspace = workspaceReducer(workspace, action);
+    },
+    newTabId: () => `n${++next}`,
+    tabDefaults: DEFAULT_TAB_DEFAULTS,
+    rowsOf: () => [],
+    pageSize: 10,
+    openFile: () => undefined,
+    refresh: () => undefined,
+    editPath: () => undefined,
+    bookmarks: options.bookmarks ?? [],
+    tabSets: [set],
+    setHome: (path) => void calls.push(`home ${name(path)}`),
+    saveTabSet: () => void calls.push("save set"),
+    addBookmark: (path) => void calls.push(`add ${name(path)}`),
+    removeBookmark: (path) => void calls.push(`remove ${name(path)}`),
+    copyPath: (path) => void calls.push(`copy ${name(path)}`),
+    ...extra,
+  });
+  return { registry, context, calls, workspace: () => workspace };
+}
+
+describe("tab menu commands", () => {
+  it("bookmarks the tab's folder, then offers only to remove it", async () => {
+    const fresh = setup();
+    expect(fresh.registry.isEnabled("bookmark.add", fresh.context())).toBe(true);
+    expect(fresh.registry.isEnabled("bookmark.remove", fresh.context())).toBe(false);
+    await fresh.registry.execute("bookmark.add", fresh.context());
+    expect(fresh.calls).toEqual(["add Movies"]);
+
+    const marked = setup({ bookmarks: [{ path: movies }] });
+    expect(marked.registry.isEnabled("bookmark.add", marked.context())).toBe(false);
+    await marked.registry.execute("bookmark.remove", marked.context());
+    expect(marked.calls).toEqual(["remove Movies"]);
+  });
+
+  it("needs a folder for home, bookmarks, copying the path and saving a set", async () => {
+    const roots = setup({ location: null });
+    for (const id of ["tab.setHome", "bookmark.add", "path.copy", "tabSet.save"])
+      expect(roots.registry.isEnabled(id, roots.context()), id).toBe(false);
+    const folder = setup();
+    await folder.registry.execute("tab.setHome", folder.context());
+    await folder.registry.execute("path.copy", folder.context());
+    await folder.registry.execute("tabSet.save", folder.context());
+    expect(folder.calls).toEqual(["home Movies", "copy Movies", "save set"]);
+  });
+
+  it("duplicates the active tab and closes the others", async () => {
+    const { registry, context, workspace } = setup();
+    expect(registry.isEnabled("tab.closeOthers", context())).toBe(false);
+    await registry.execute("tab.duplicate", context());
+    expect(workspace().panels[0].tabs.map((tab) => tab.id)).toEqual(["l1", "n1"]);
+    expect(registry.isEnabled("tab.closeOthers", context())).toBe(true);
+    await registry.execute("tab.closeOthers", context());
+    expect(workspace().panels[0].tabs.map((tab) => tab.id)).toEqual(["n1"]);
+  });
+
+  it("opens the saved set the command names", async () => {
+    const { registry, context, workspace } = setup();
+    expect(registry.isEnabled("tabSet.open", context())).toBe(false);
+    expect(registry.isEnabled("tabSet.open", context({ targetTabSetId: "s1" }))).toBe(true);
+    await registry.execute("tabSet.open", context({ targetTabSetId: "s1" }));
+    expect(workspace().panels.map((panel) => panel.tabs.map((tab) => tab.location))).toEqual([
+      [music],
+      [movies],
+    ]);
+  });
+});

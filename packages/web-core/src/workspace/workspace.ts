@@ -53,6 +53,12 @@ export interface WorkspaceState {
   readonly activePanel: PanelIndex;
 }
 
+/** A tab to create: its id and where it starts. */
+export interface NewTab {
+  readonly id: string;
+  readonly location: TabLocation;
+}
+
 /** How a selection changes: replace it, add or remove names, or toggle each name. */
 export type SelectMode = "replace" | "add" | "remove" | "toggle";
 
@@ -67,6 +73,20 @@ export type WorkspaceAction =
       readonly cursor?: EntryNameDto | null;
     }
   | { readonly type: "closeTab"; readonly tabId: string }
+  /** Closes every other unlocked tab of the panel holding `tabId`, which becomes active. */
+  | { readonly type: "closeOtherTabs"; readonly tabId: string }
+  /** Opens a copy of `tabId` (folder, history, view options; not the lock) right after it. */
+  | { readonly type: "duplicateTab"; readonly tabId: string; readonly id: string }
+  /**
+   * Replaces the tabs of both panels (opening a saved tab set). Each panel gets the tabs given, or
+   * one roots overview tab when none; the first tab of each panel becomes its active tab.
+   */
+  | {
+      readonly type: "replaceTabs";
+      readonly panels: readonly [readonly NewTab[], readonly NewTab[]];
+      readonly emptyIds: readonly [string, string];
+      readonly defaults: TabDefaults;
+    }
   | { readonly type: "activateTab"; readonly tabId: string }
   /** Shows `location` in the active tab; `cursor` places the cursor (for example on the folder left). */
   | { readonly type: "navigate"; readonly location: TabLocation; readonly cursor?: EntryNameDto | null }
@@ -193,6 +213,42 @@ export function workspaceReducer(state: WorkspaceState, action: WorkspaceAction)
         const next = tabs[Math.min(index, tabs.length - 1)];
         return next === undefined ? panel : { ...panel, tabs, activeTabId: next.id };
       });
+    }
+    case "closeOtherTabs": {
+      const panelIndex = panelOf(state, action.tabId);
+      if (panelIndex === undefined) return state;
+      const focused = state.activePanel === panelIndex ? state : { ...state, activePanel: panelIndex };
+      return updatePanel(focused, panelIndex, (panel) => {
+        const tabs = panel.tabs.filter((tab) => tab.id === action.tabId || tab.locked);
+        if (tabs.length === panel.tabs.length && panel.activeTabId === action.tabId) return panel;
+        return { ...panel, tabs, activeTabId: action.tabId };
+      });
+    }
+    case "duplicateTab": {
+      const panelIndex = panelOf(state, action.tabId);
+      if (panelIndex === undefined || panelOf(state, action.id) !== undefined) return state;
+      return updatePanel({ ...state, activePanel: panelIndex }, panelIndex, (panel) => {
+        const index = panel.tabs.findIndex((tab) => tab.id === action.tabId);
+        const original = panel.tabs[index];
+        if (original === undefined) return panel;
+        const copy: TabState = { ...original, id: action.id, locked: false };
+        const tabs = [...panel.tabs.slice(0, index + 1), copy, ...panel.tabs.slice(index + 1)];
+        return { ...panel, tabs, activeTabId: copy.id };
+      });
+    }
+    case "replaceTabs": {
+      const ids = [...action.panels[0], ...action.panels[1]].map((tab) => tab.id);
+      if (new Set([...ids, ...action.emptyIds]).size !== ids.length + 2) return state;
+      const fill = (index: PanelIndex): PanelState => {
+        const wanted = action.panels[index];
+        const tabs =
+          wanted.length > 0
+            ? wanted.map((tab) => createTab(tab.id, tab.location, action.defaults))
+            : [createTab(action.emptyIds[index], null, action.defaults)];
+        const first = tabs[0] ?? createTab(action.emptyIds[index], null, action.defaults);
+        return { ...state.panels[index], tabs, activeTabId: first.id };
+      };
+      return { panels: [fill(0), fill(1)], activePanel: 0 };
     }
     case "activateTab": {
       const panelIndex = panelOf(state, action.tabId);
