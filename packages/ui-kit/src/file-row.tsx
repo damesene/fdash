@@ -109,8 +109,10 @@ export function FileRow({
         twoLine ? "flex items-center pr-3" : cn(DETAILS_COLUMNS, "px-2"),
         row.hidden && "opacity-60",
         twoLine ? row.selected && "bg-selected-bg" : row.selected && "text-selected-fg",
-        cursorState(cursor),
-        dropTarget && "bg-drop-bg outline-2 -outline-offset-2 outline-drop-outline",
+        // The drop frame replaces the cursor's look while it lasts (the cursor's `fine:` utilities would win).
+        dropTarget
+          ? "bg-drop-bg outline-2 -outline-offset-2 outline-solid outline-drop-outline"
+          : cursorState(cursor),
       )}
       style={{ "--row-top": `${top}px` }}
       onClick={click(false)}
