@@ -195,7 +195,7 @@ describe("PathBar", () => {
       <PathBar
         label="Left panel path"
         crumbs={[{ key: "r", label: "Media" }]}
-        text="media:/"
+        text="/media"
         editLabel="Edit path"
         inputLabel="Path"
         onCrumb={() => undefined}
@@ -224,10 +224,11 @@ describe("PathBar", () => {
       <PathBar
         label="Left panel path"
         crumbs={[
-          { key: "r", label: "Media" },
+          { key: "r", label: "Roots" },
+          { key: "d", label: "Media" },
           { key: "m", label: "Movies" },
         ]}
-        text="media:/Movies"
+        text="/media/Movies"
         editLabel="Edit path"
         inputLabel="Path"
         onCrumb={(index) => events.push(`crumb ${index}`)}
@@ -238,12 +239,16 @@ describe("PathBar", () => {
     );
     const nav = screen.getByRole("navigation", { name: "Left panel path" });
     expect(within(nav).getByRole("button", { name: "Movies" }).getAttribute("aria-current")).toBe("location");
+    // The top crumb is a home icon, named by its label; the others show their names.
+    expect(within(nav).getByRole("button", { name: "Roots" }).textContent).toBe("");
+    expect(within(nav).getByRole("button", { name: "Media" }).textContent).toBe("Media");
+    fireEvent.click(within(nav).getByRole("button", { name: "Roots" }));
     fireEvent.click(within(nav).getByRole("button", { name: "Media" }));
     fireEvent.click(screen.getByRole("button", { name: "Edit path" }));
     const input = screen.getByRole("textbox", { name: "Path" });
-    fireEvent.change(input, { target: { value: "media:/Music" } });
+    fireEvent.change(input, { target: { value: "/media/Music" } });
     fireEvent.submit(input);
-    expect(events).toEqual(["crumb 0", "done", "go media:/Music"]);
+    expect(events).toEqual(["crumb 0", "crumb 1", "done", "go /media/Music"]);
   });
 });
 
@@ -285,7 +290,7 @@ describe("StatusMessage", () => {
   });
 });
 
-describe("PathBar on a phone", () => {
+describe("PathBar with a menu", () => {
   it("shows the roots crumb as a home icon and offers the path menu", () => {
     const events: string[] = [];
     render(
@@ -295,14 +300,13 @@ describe("PathBar on a phone", () => {
           { key: "r", label: "Roots" },
           { key: "m", label: "media" },
         ]}
-        text="media:/"
+        text="/media"
         editLabel="Edit path"
         inputLabel="Path text"
         onCrumb={(index) => events.push(`crumb ${index}`)}
         onSubmit={() => undefined}
         editToken={0}
         onDone={() => undefined}
-        homeIcon
         menu={{ label: "Path menu", onOpen: () => events.push("menu") }}
       />,
     );

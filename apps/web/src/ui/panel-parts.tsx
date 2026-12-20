@@ -1,4 +1,4 @@
-import { formatPathText, type RootDto, type UserSettingsDto } from "@fdash/contracts";
+import { formatPathText, ROOTS_TEXT, type RootDto, type UserSettingsDto } from "@fdash/contracts";
 import {
   Button,
   FileList,
@@ -130,7 +130,7 @@ export interface TabPathBarProps {
   readonly onNavigate: (location: TabLocation) => void;
   readonly onSubmitPath: (text: string) => void;
   readonly onPathDone: () => void;
-  /** The phone's path bar: a home icon for the roots crumb and the path menu (⋮). */
+  /** The phone's path bar: the path menu (⋮). */
   readonly onPathMenu?: (anchor: HTMLElement) => void;
 }
 
@@ -143,7 +143,7 @@ export function TabPathBar(props: TabPathBarProps) {
       key={props.tab.id}
       label={props.label}
       crumbs={crumbs.map((crumb, index) => ({ key: String(index), label: crumb.label }))}
-      text={props.tab.location === null ? "" : formatPathText(props.tab.location)}
+      text={props.tab.location === null ? ROOTS_TEXT : formatPathText(props.tab.location)}
       editLabel={t("panel.editPath")}
       inputLabel={t("panel.pathInput")}
       onCrumb={(index) => {
@@ -155,7 +155,7 @@ export function TabPathBar(props: TabPathBarProps) {
       onDone={props.onPathDone}
       {...(props.onPathMenu === undefined
         ? {}
-        : { homeIcon: true, menu: { label: t("pathBar.menu"), onOpen: props.onPathMenu } })}
+        : { menu: { label: t("pathBar.menu"), onOpen: props.onPathMenu } })}
     />
   );
 }

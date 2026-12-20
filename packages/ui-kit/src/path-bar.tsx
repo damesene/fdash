@@ -13,6 +13,7 @@ export interface PathCrumb {
 export interface PathBarProps {
   /** Accessible name of the breadcrumb navigation, e.g. "Left panel path". */
   readonly label: string;
+  /** The first crumb is the top of the hierarchy (the roots overview, `/`): a home icon named by its label. */
   readonly crumbs: readonly PathCrumb[];
   /** The text form shown when editing. */
   readonly text: string;
@@ -25,8 +26,6 @@ export interface PathBarProps {
   readonly editToken: number;
   /** Editing ended with Enter or Escape; the app returns focus to the list. */
   readonly onDone: () => void;
-  /** Shows the first crumb (the roots overview) as a home icon named by its label (the phone). */
-  readonly homeIcon?: boolean;
   /** An overflow (⋮) button at the end that opens the path's menu, named `menu.label`. */
   readonly menu?: { readonly label: string; readonly onOpen: (anchor: HTMLElement) => void };
 }
@@ -104,7 +103,7 @@ export function PathBar(props: PathBarProps) {
                   ›
                 </span>
               ) : null}
-              {index === 0 && props.homeIcon === true ? (
+              {index === 0 ? (
                 <IconButton
                   label={crumb.label}
                   variant="ghost"
