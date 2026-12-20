@@ -24,8 +24,10 @@ export function useTabDefaultsSync(
   );
   useEffect(() => {
     if (!loaded || store.tabDefaults === tabDefaults) return;
-    store.dispatch({ type: "applyTabDefaults", previous: store.tabDefaults, next: tabDefaults });
+    const previous = store.tabDefaults;
+    // Set first: the workspace stored on this change names the defaults the tabs now follow.
     store.tabDefaults = tabDefaults;
+    store.dispatch({ type: "applyTabDefaults", previous, next: tabDefaults });
   }, [loaded, store, tabDefaults]);
   return tabDefaults;
 }

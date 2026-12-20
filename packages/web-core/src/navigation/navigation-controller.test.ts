@@ -322,6 +322,25 @@ describe("loading an address", () => {
     expect(app.addresses()).toEqual(["/", "/?path=/work", "*/?path=/work/src"]);
   });
 
+  it("keeps the restored folder at the bare address and opens the roots overview for ?path=/", () => {
+    const restored = workspaceReducer(createWorkspace({ panels: ["l", "r"], tabs: ["x", "y"] }), {
+      type: "navigate",
+      location: src,
+    });
+    const bare = setup({
+      history: new MemoryNavigationHistory({ entries: [{ address: "/", state: null }] }),
+      workspace: store(restored),
+    });
+    expect(bare.shown().location).toEqual(src);
+    expect(bare.addresses()).toEqual(["*/?path=/work/src"]);
+    const roots = setup({
+      history: new MemoryNavigationHistory({ entries: [{ address: "/?path=/", state: null }] }),
+      workspace: store(restored),
+    });
+    expect(roots.shown().location).toBeNull();
+    expect(roots.addresses()).toEqual(["*/"]);
+  });
+
   it("shows the roots overview and reports why when the folder cannot be opened", async () => {
     const history = new MemoryNavigationHistory({ entries: [{ address: "/?path=/work/gone", state: null }] });
     const app = setup({ history, resolve: () => Promise.resolve({ ok: false, error: "NOT_FOUND" }) });

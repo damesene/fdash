@@ -15,7 +15,7 @@ import {
   type WorkspaceAction,
   type WorkspaceState,
 } from "../workspace/workspace-state.ts";
-import { addressOf, pathTextOfAddress } from "./folder-address.ts";
+import { addressNamesFolder, addressOf, pathTextOfAddress } from "./folder-address.ts";
 import { encodeHistoryEntry } from "./history-entry.ts";
 import { folderChanges, replayActions } from "./replay.ts";
 import {
@@ -122,8 +122,13 @@ export class NavigationController implements BackEntries {
   #openLoadedAddress(onUnresolved: (error: unknown) => void): void {
     const { address } = this.#history.current();
     const text = pathTextOfAddress(address);
-    // An address without a folder (`/`) or one that is not valid: the roots overview.
-    if (text === undefined || text === ROOTS_TEXT) return;
+    // An address that names no folder (`/`) keeps the workspace as restored; one that is not valid
+    // too. `?path=/` names the roots overview explicitly.
+    if (text === undefined || !addressNamesFolder(address)) return;
+    if (text === ROOTS_TEXT) {
+      this.#open(null);
+      return;
+    }
     const shown = this.#state().entry.shown;
     if (shown !== undefined && addressOf(shown) === address) {
       this.#open(shown);
