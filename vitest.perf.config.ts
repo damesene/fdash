@@ -1,4 +1,5 @@
 import { defineConfig } from "vitest/config";
+import { PERF_INCLUDE } from "./tooling/architecture/src/test-suites.ts";
 import base from "./vitest.config.ts";
 
 /**
@@ -13,7 +14,7 @@ export default defineConfig({
   ...base,
   test: {
     ...baseTest,
-    include: ["{apps,packages,plugins}/*/src/**/*.perf.test.{ts,tsx}", "tooling/*/src/**/*.perf.test.ts"],
+    include: [...PERF_INCLUDE],
     exclude: ["**/node_modules/**", "**/dist/**"],
     maxWorkers: 1,
     fileParallelism: false,
