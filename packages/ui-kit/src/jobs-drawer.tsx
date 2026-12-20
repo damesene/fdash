@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
-import { Button } from "./button.tsx";
 import { cn } from "./cn.ts";
+import { type JobAction, JobActionButton } from "./job-action.tsx";
 
 export interface JobItem {
   readonly id: string;
@@ -13,8 +13,8 @@ export interface JobItem {
   readonly showProgress: boolean;
   /** Translated detail, e.g. the item being copied. */
   readonly detail?: string;
-  /** `label` is the button text; `name`, when given, its accessible name naming the job too. */
-  readonly actions: readonly { readonly id: string; readonly label: string; readonly name?: string }[];
+  /** Its buttons, in order; a name, when given, names the job too. */
+  readonly actions: readonly JobAction[];
 }
 
 export interface JobsDrawerProps {
@@ -33,7 +33,10 @@ export interface JobsDrawerProps {
   readonly className?: string;
 }
 
-/** The jobs list (brief 11.8): every job of the user with its state, progress and actions. */
+/**
+ * The jobs list (brief 11.8): every job of the user with its state, progress and actions; the
+ * clipboard drafts waiting to be pasted come first (owner decision 2026-12-20).
+ */
 export function JobsDrawer({
   id,
   title,
@@ -75,15 +78,13 @@ export function JobsDrawer({
               {item.detail === undefined ? null : (
                 <span className="col-[1/-2] text-sm opacity-80">{item.detail}</span>
               )}
-              <span className="col-end-[-1] flex justify-end gap-(--fd-control-gap)">
+              <span className="col-end-[-1] flex items-center justify-end gap-(--fd-control-gap)">
                 {item.actions.map((action) => (
-                  <Button
+                  <JobActionButton
                     key={action.id}
-                    aria-label={action.name}
+                    action={action}
                     onClick={() => onAction(item.id, action.id)}
-                  >
-                    {action.label}
-                  </Button>
+                  />
                 ))}
               </span>
             </li>

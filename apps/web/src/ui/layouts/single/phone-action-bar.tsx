@@ -1,26 +1,31 @@
 import { ActionBar, type MenuAnchor } from "@fdash/ui-kit";
+import { MENU_OPENING_COMMANDS } from "@fdash/web-core";
 import { useTranslation } from "react-i18next";
-
+import { actionBarButtons } from "../../action-bar-buttons.ts";
 import type { BarModel } from "../layout-props.ts";
-import { actionBarButtons } from "./action-bar-buttons.ts";
 
 /**
- * The action bar under the shown tab (brief 11.7 item 7): `actionBarItems` (web-core) as icon
- * buttons, or Done, the selected count and the selection's actions in selection mode. Buttons run
- * commands by id; menus open the shell's menus.
+ * The action bar under the shown tab (brief 11.7 item 7): the user's list of the mode (web-core
+ * `actionBarItems`) as icon buttons, as many as the bar measures room for, the rest in More; in
+ * selection mode Done and the selected count come first. Buttons run commands by id; menus open
+ * the shell's menus at their button.
  */
-export function PhoneActionBar({ registry, context, hasDraft, selection, formats, run, onMenu }: BarModel) {
+export function PhoneActionBar(props: BarModel) {
+  const { registry, context, hasDraft, actionBar, selection, formats, run, onMenu } = props;
   const { t } = useTranslation();
   const menu = (kind: "sort" | "more" | "selection", anchor: MenuAnchor) => onMenu({ kind, anchor });
+  const mode = selection === null ? "browsing" : "selection";
   return (
     <ActionBar
       label={t("actionBar.label")}
-      buttons={actionBarButtons(t, registry, context, hasDraft)}
+      buttons={actionBarButtons(t, registry, context, hasDraft, actionBar)}
       onSelect={(key, anchor) => {
-        if (key === "menu:sort") menu("sort", anchor);
-        else if (key === "menu:more") menu("more", anchor);
+        const opens = MENU_OPENING_COMMANDS[key];
+        if (key === "menu:more") menu("more", anchor);
+        else if (opens !== undefined) menu(opens, anchor);
         else run(key);
       }}
+      onSlotsChange={(slots) => actionBar.report(mode, slots)}
       {...(selection === null
         ? {}
         : {

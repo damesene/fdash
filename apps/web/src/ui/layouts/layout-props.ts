@@ -11,6 +11,7 @@ import type {
 } from "@fdash/web-core";
 import type { Formatters } from "../../features/panel/format.ts";
 import type { PanelView } from "../../features/panel/use-panel-view.ts";
+import type { ActionBarState } from "../../features/shell/use-action-bar.ts";
 import type { PanelHandlers } from "../../features/shell/use-panel-handlers.ts";
 import type { usePanelSignals } from "../../features/shell/use-panel-signals.ts";
 import type { QuickSearch } from "../../features/shell/use-quick-search.ts";
@@ -39,6 +40,8 @@ export interface BarModel {
   readonly registry: CommandRegistry<AppContext>;
   readonly context: AppContext;
   readonly hasDraft: boolean;
+  /** The phone's action bar: the user's lists and the bar's slots per mode. */
+  readonly actionBar: ActionBarState;
   /** What the shown tab has selected (items, and bytes of the selected files); `null`: nothing. */
   readonly selection: { readonly count: number; readonly bytes: number } | null;
   readonly formats: Formatters;

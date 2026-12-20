@@ -47,6 +47,8 @@ export interface BrowseContext {
   readonly targetTabId?: string;
   /** Opens the file context menu at the cursor row (Shift+F10, the ContextMenu key). */
   readonly openContextMenu?: () => void;
+  /** Opens the Sort menu (`view.sortMenu`, from More when Sort is not one of the bar's icons). */
+  readonly openSortMenu?: () => void;
 }
 
 export type BrowseCommand = Command<BrowseContext>;

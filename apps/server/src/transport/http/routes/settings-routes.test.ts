@@ -57,6 +57,7 @@ describe("settings routes", () => {
         showHidden: true,
         keymap: { "view.refresh": ["F9"] },
         homeFolder: { rootId: "media", segments: ["Movies"] },
+        actionBar: { browsing: ["view.refresh", "folder.create"], selection: [] },
       },
       '"0"',
     );
@@ -68,6 +69,7 @@ describe("settings routes", () => {
         showHidden: true,
         keymap: { "view.refresh": ["F9"] },
         homeFolder: { rootId: "media", segments: ["Movies"] },
+        actionBar: { browsing: ["view.refresh", "folder.create"], selection: [] },
       },
     });
   });

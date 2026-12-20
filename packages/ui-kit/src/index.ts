@@ -17,10 +17,11 @@ export {
   buttonVariants,
 } from "./button.tsx";
 export { type Choice, ChoiceList, type ChoiceListProps } from "./choice-list.tsx";
-export { ClipboardBar, type ClipboardBarDraft, type ClipboardBarProps } from "./clipboard-bar.tsx";
 export { cn } from "./cn.ts";
 export { CornerPanel, type CornerPanelProps } from "./corner-panel.tsx";
 export {
+  ACTION_BAR_RESERVED_PX,
+  ACTION_BAR_SLOT_PX,
   COARSE_METRICS,
   type Density,
   FINE_METRICS,
@@ -55,7 +56,8 @@ export {
 } from "./form.tsx";
 export { type FunctionKey, FunctionKeyBar, type FunctionKeyBarProps } from "./function-key-bar.tsx";
 export { IconButton, type IconButtonProps, TipBubble } from "./icon-button.tsx";
-export { Icon, type IconName } from "./icons.tsx";
+export { ICON_NAMES, Icon, type IconName } from "./icons.tsx";
+export type { JobAction } from "./job-action.tsx";
 export { type JobCardItem, JobCards, type JobCardsProps } from "./job-cards.tsx";
 export { type JobItem, JobsDrawer, type JobsDrawerProps } from "./jobs-drawer.tsx";
 export { JobsIndicator, type JobsIndicatorProps } from "./jobs-indicator.tsx";
@@ -68,6 +70,7 @@ export { ProgressBar, type ProgressBarProps } from "./progress-bar.tsx";
 export { ProgressRing, type ProgressRingProps } from "./progress-ring.tsx";
 export { ProgressStrip, type ProgressStripProps } from "./progress-strip.tsx";
 export { PullIndicator, type PullIndicatorProps, type PullPhase } from "./pull-indicator.tsx";
+export { ReorderList, type ReorderListItem, type ReorderListProps } from "./reorder-list.tsx";
 export { Sheet, type SheetProps } from "./sheet.tsx";
 export { Splitter, type SplitterKey, type SplitterProps } from "./splitter.tsx";
 export { StatusMessage, type StatusMessageProps } from "./status-message.tsx";

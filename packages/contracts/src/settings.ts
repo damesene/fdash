@@ -3,6 +3,22 @@ import { ConflictPolicySchema, IdSchema, TimestampSchema, VfsPathSchema } from "
 
 export const UserSchema = z.object({ id: IdSchema, displayName: z.string() });
 
+/** Most commands one action bar list holds. */
+export const MAX_ACTION_BAR_ITEMS = 200;
+
+const ActionBarListSchema = z.array(z.string().min(1).max(200)).max(MAX_ACTION_BAR_ITEMS);
+
+/**
+ * The phone's action bar as the user ordered it (owner decision 2026-12-20): command ids for
+ * browsing and for selection mode, the first ones shown as icons and the rest in More. An empty
+ * list is the default order; the web app drops ids it does not know and appends commands missing
+ * from a list, so the server stores the lists as they are.
+ */
+export const ActionBarOrderSchema = z.object({
+  browsing: ActionBarListSchema,
+  selection: ActionBarListSchema,
+});
+
 export const UserSettingsSchema = z.object({
   theme: z.enum(["system", "light", "dark"]),
   dateFormat: z.enum(["locale", "iso"]),
@@ -14,6 +30,7 @@ export const UserSettingsSchema = z.object({
   defaultSort: z.object({ key: z.enum(["name", "ext", "size", "mtime"]), dir: z.enum(["asc", "desc"]) }),
   showHidden: z.boolean(),
   homeFolder: VfsPathSchema.optional(),
+  actionBar: ActionBarOrderSchema,
 });
 
 /**
@@ -84,5 +101,6 @@ export const SaveBookmarksRequestSchema = z.strictObject({
 
 export type UserDto = z.infer<typeof UserSchema>;
 export type UserSettingsDto = z.infer<typeof UserSettingsSchema>;
+export type ActionBarOrderDto = z.infer<typeof ActionBarOrderSchema>;
 export type TabSetDto = z.infer<typeof TabSetSchema>;
 export type BookmarkDto = z.infer<typeof BookmarkSchema>;

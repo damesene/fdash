@@ -4,11 +4,13 @@
  * its path. The tab menu acts on the active tab (a long-press or right-click on a tab header
  * activates it first). Calls that leave the model go through the context.
  */
+
 import type { BookmarkDto, TabSetDto, VfsPathDto } from "@fdash/contracts";
 import { isBookmarked } from "../user-data/bookmarks.ts";
 import { openTabSet } from "../user-data/tab-sets.ts";
 import { activeTab, type PanelIndex } from "../workspace/workspace-state.ts";
 import type { BrowseContext } from "./browse-context.ts";
+import type { CommandIcon } from "./command-icons.ts";
 import type { Command } from "./command-registry.ts";
 import { go } from "./navigation.ts";
 
@@ -35,10 +37,16 @@ const otherPanel = (panel: PanelIndex): PanelIndex => (panel === 0 ? 1 : 0);
 
 const folder = (context: TabMenuContext): VfsPathDto | null => activeTab(context.workspace).location;
 
-function onFolder(id: string, titleKey: string, run: (context: TabMenuContext, path: VfsPathDto) => void) {
+function onFolder(
+  id: string,
+  titleKey: string,
+  icon: CommandIcon,
+  run: (context: TabMenuContext, path: VfsPathDto) => void,
+) {
   return {
     id,
     titleKey,
+    icon,
     isEnabled: (context: TabMenuContext) => folder(context) !== null,
     run: (context: TabMenuContext) => {
       const path = folder(context);
@@ -51,6 +59,7 @@ export const TAB_MENU_COMMANDS: readonly TabCommand[] = [
   {
     id: "tab.closeOthers",
     titleKey: "commands.tab.closeOthers",
+    icon: "closeOthers",
     isEnabled: ({ workspace }) => {
       const { tabs, activeTabId } = workspace.panels[workspace.activePanel];
       return tabs.some((tab) => tab.id !== activeTabId && !tab.locked);
@@ -60,6 +69,7 @@ export const TAB_MENU_COMMANDS: readonly TabCommand[] = [
   {
     id: "tab.closeAll",
     titleKey: "commands.tab.closeAll",
+    icon: "closeAll",
     // Every unlocked tab of both panels but each panel's active one (a panel keeps a tab).
     isEnabled: ({ workspace }) =>
       workspace.panels.some((panel) => panel.tabs.some((tab) => tab.id !== panel.activeTabId && !tab.locked)),
@@ -73,6 +83,7 @@ export const TAB_MENU_COMMANDS: readonly TabCommand[] = [
   {
     id: "tab.copyToOther",
     titleKey: "commands.tab.copyToOther",
+    icon: "tabToOther",
     // A new tab in the other panel on the same folder, shown there; the keyboard stays here.
     run: ({ workspace, dispatch, newTabId, tabDefaults }) => {
       const tab = activeTab(workspace);
@@ -91,13 +102,15 @@ export const TAB_MENU_COMMANDS: readonly TabCommand[] = [
   {
     id: "tab.duplicate",
     titleKey: "commands.tab.duplicate",
+    icon: "duplicateTab",
     run: ({ workspace, dispatch, newTabId }) =>
       dispatch({ type: "duplicateTab", tabId: activeTab(workspace).id, id: newTabId() }),
   },
-  onFolder("tab.setHome", "commands.tab.setHome", (context, path) => context.setHome(path)),
+  onFolder("tab.setHome", "commands.tab.setHome", "home", (context, path) => context.setHome(path)),
   {
     id: "tabSet.save",
     titleKey: "commands.tabSet.save",
+    icon: "saveTabSet",
     isEnabled: ({ workspace }) =>
       workspace.panels.some((panel) => panel.tabs.some((tab) => tab.location !== null)),
     run: (context) => context.saveTabSet(),
@@ -105,6 +118,7 @@ export const TAB_MENU_COMMANDS: readonly TabCommand[] = [
   {
     id: "tabSet.open",
     titleKey: "commands.tabSet.open",
+    icon: "openTabSet",
     isEnabled: (context) => context.tabSets.some((set) => set.id === context.targetTabSetId),
     run: (context) => {
       const set = context.tabSets.find((candidate) => candidate.id === context.targetTabSetId);
@@ -112,14 +126,16 @@ export const TAB_MENU_COMMANDS: readonly TabCommand[] = [
     },
   },
   {
-    ...onFolder("bookmark.add", "commands.bookmark.add", (context, path) => context.addBookmark(path)),
+    ...onFolder("bookmark.add", "commands.bookmark.add", "bookmarkAdd", (context, path) =>
+      context.addBookmark(path),
+    ),
     isEnabled: (context) => {
       const path = folder(context);
       return path !== null && !isBookmarked(context.bookmarks, path);
     },
   },
   {
-    ...onFolder("bookmark.remove", "commands.bookmark.remove", (context, path) =>
+    ...onFolder("bookmark.remove", "commands.bookmark.remove", "bookmarkRemove", (context, path) =>
       context.removeBookmark(path),
     ),
     isEnabled: (context) => {
@@ -127,11 +143,12 @@ export const TAB_MENU_COMMANDS: readonly TabCommand[] = [
       return path !== null && isBookmarked(context.bookmarks, path);
     },
   },
-  onFolder("path.copy", "commands.path.copy", (context, path) => context.copyPath(path)),
+  onFolder("path.copy", "commands.path.copy", "copyPath", (context, path) => context.copyPath(path)),
   {
     // A hotlist item: the bookmark opens in the active panel's tab (a new tab when it is locked).
     id: "bookmark.open",
     titleKey: "commands.bookmark.open",
+    icon: "bookmark",
     isEnabled: (context) => context.targetBookmark !== undefined,
     run: (context) => {
       if (context.targetBookmark !== undefined) go(context, context.targetBookmark);

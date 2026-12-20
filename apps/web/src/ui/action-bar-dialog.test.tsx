@@ -1,0 +1,103 @@
+// @vitest-environment happy-dom
+import { DEFAULT_ACTION_BAR_ORDER, reorderActionBar } from "@fdash/web-core";
+import { cleanup, fireEvent, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { renderWithApp } from "../test-support/render.tsx";
+import { ActionBarDialog } from "./action-bar-dialog.tsx";
+
+afterEach(cleanup);
+
+const TITLES: Readonly<Record<string, string>> = {
+  "view.toggleHidden": "Show hidden files",
+  "folder.create": "New folder",
+  "view.refresh": "Refresh",
+  "view.sortMenu": "Sort",
+  "selection.all": "Select all",
+  "clipboard.paste": "Paste",
+  "clipboard.copy": "Copy to clipboard",
+};
+
+/** The rows' names in order, with "---" where the marker line is (before the first row it precedes). */
+function withMarker(list: HTMLElement): (string | null)[] {
+  const separator = within(list).getByRole("separator");
+  const names: (string | null)[] = [];
+  let marked = false;
+  for (const row of within(list).getAllByRole("listitem")) {
+    if (!marked && row.compareDocumentPosition(separator) & Node.DOCUMENT_POSITION_PRECEDING) {
+      names.push("---");
+      marked = true;
+    }
+    names.push(row.getAttribute("aria-label"));
+  }
+  return marked ? names : [...names, "---"];
+}
+
+function open(order = DEFAULT_ACTION_BAR_ORDER, hasDraft = false) {
+  const onSave = vi.fn();
+  renderWithApp(
+    <ActionBarDialog
+      order={order}
+      slots={{ browsing: 6, selection: 4 }}
+      hasDraft={hasDraft}
+      titleOf={(id) => TITLES[id] ?? id}
+      iconOf={() => "command"}
+      saving={false}
+      onSave={onSave}
+      onClose={() => undefined}
+    />,
+  );
+  const dialog = screen.getByRole("dialog", { name: "Action bar" });
+  const list = (name: string) => within(dialog).getByRole("list", { name });
+  /** The list's rows and its marker line, in order. */
+  const parts = (name: string) => withMarker(list(name));
+  return { dialog, list, parts, onSave };
+}
+
+describe("ActionBarDialog", () => {
+  it("lists both modes with the marker after the icons this screen shows; Paste takes no slot without a draft", () => {
+    const { parts } = open();
+    expect(parts("While browsing").slice(0, 8)).toEqual([
+      "Show hidden files",
+      "New folder",
+      "Refresh",
+      "Sort",
+      "Select all",
+      "Paste",
+      "---",
+      "Copy to clipboard",
+    ]);
+    cleanup();
+    const withDraft = open(DEFAULT_ACTION_BAR_ORDER, true);
+    expect(withDraft.parts("While browsing").indexOf("---")).toBe(5);
+    expect(withDraft.parts("In selection mode").indexOf("---")).toBe(3);
+  });
+
+  it("moves Refresh to the end, saves the whole list, and resets to the defaults", () => {
+    const { dialog, list, parts, onSave } = open();
+    const save = within(dialog).getByRole("button", { name: "Save" });
+    expect(save).toHaveProperty("disabled", true);
+    const steps = DEFAULT_ACTION_BAR_ORDER.browsing.length - 3;
+    for (let step = 0; step < steps; step += 1)
+      fireEvent.click(within(list("While browsing")).getByRole("button", { name: "Move Refresh down" }));
+    expect(parts("While browsing").at(-1)).toBe("Refresh");
+    fireEvent.click(save);
+    expect(onSave).toHaveBeenCalledWith({
+      browsing: reorderActionBar(DEFAULT_ACTION_BAR_ORDER, "browsing", 2, 99).browsing,
+      selection: [],
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Reset to defaults" }));
+    expect(parts("While browsing")[2]).toBe("Refresh");
+    expect(within(dialog).getByRole("button", { name: "Reset to defaults" })).toHaveProperty(
+      "disabled",
+      true,
+    );
+  });
+
+  it("stores a list put back in the default order as empty", () => {
+    const moved = reorderActionBar(DEFAULT_ACTION_BAR_ORDER, "selection", 0, 1);
+    const { dialog, onSave } = open(moved);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Reset to defaults" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    expect(onSave).toHaveBeenCalledWith({ browsing: [], selection: [] });
+  });
+});

@@ -1,11 +1,13 @@
 /**
  * Jobs in the bottom-right corner (owner decision 2026-12-20): a small card per job the user
- * started, above the jobs indicator. Which cards show, when a card of a successful job hides and
- * how many fit before "+N more" is decided here; time is passed in (`now`, milliseconds), so the
+ * started, above the jobs indicator, and a card per clipboard draft waiting to be pasted ("Not
+ * started", MiXplorer style). Which cards show, when a card of a successful job hides and how many
+ * fit before "+N more" is decided here; time is passed in (`now`, milliseconds), so the
  * rules are tested without waiting. The app keeps the state, feeds it the job list and draws the
  * cards.
  */
 import type { JobDto } from "@fdash/contracts";
+import { type ClipboardDraft, clipboardDrafts } from "../clipboard/clipboard.ts";
 import { isActiveJob, progressFraction, sortJobs } from "./job-list.ts";
 
 /** How long the card of a job that ended well (done or cancelled) stays before it hides. */
@@ -37,7 +39,8 @@ function hidesByItself(job: JobDto): boolean {
  * Follows the job list. The first list (the app loaded) gives cards to active jobs only; any job
  * that appears later gets one, even when it already ended (a quick copy may finish before its first
  * event arrives). A job that ends is stamped with `now`; one that runs again (resumed) shows again.
- * Clipboard drafts never get a card. Returns the same state when nothing changed.
+ * Clipboard drafts are not tracked: their cards show while they exist ({@link jobCards}). Returns
+ * the same state when nothing changed.
  */
 export function trackJobCards(state: JobCardState, jobs: readonly JobDto[], now: number): JobCardState {
   const entries = new Map<string, CardEntry | null>();
@@ -74,8 +77,12 @@ export function dismissJobCard(state: JobCardState, jobId: string): JobCardState
   return { ...state, entries: new Map(state.entries).set(jobId, { ...known, dismissed: true }) };
 }
 
-/** The cards to draw (active jobs first, then the newest) and how many more there are. */
+/**
+ * The cards to draw: the drafts waiting to be pasted (newest first), then the jobs (active first,
+ * then the newest), and how many more there are.
+ */
 export interface JobCards {
+  readonly drafts: readonly ClipboardDraft[];
   readonly cards: readonly JobDto[];
   readonly more: number;
 }
@@ -87,8 +94,9 @@ function shown(state: JobCardState, job: JobDto, now: number): boolean {
 }
 
 /**
- * The cards in the corner now. None while the jobs panel is open (it lists every job); beyond
- * {@link MAX_JOB_CARDS} the rest is counted in `more`.
+ * The cards in the corner now. None while the jobs panel is open (it lists every job and draft).
+ * A draft's card never hides by itself: it stays until the draft is pasted (a cut) or discarded.
+ * Drafts come first; beyond {@link MAX_JOB_CARDS} cards together the rest is counted in `more`.
  */
 export function jobCards(
   state: JobCardState,
@@ -96,9 +104,27 @@ export function jobCards(
   now: number,
   panelOpen: boolean,
 ): JobCards {
-  if (panelOpen) return { cards: [], more: 0 };
+  if (panelOpen) return { drafts: [], cards: [], more: 0 };
+  const drafts = clipboardDrafts(jobs);
   const visible = sortJobs(jobs.filter((job) => shown(state, job, now)));
-  return { cards: visible.slice(0, MAX_JOB_CARDS), more: Math.max(0, visible.length - MAX_JOB_CARDS) };
+  const shownDrafts = drafts.slice(0, MAX_JOB_CARDS);
+  const room = MAX_JOB_CARDS - shownDrafts.length;
+  return {
+    drafts: shownDrafts,
+    cards: visible.slice(0, room),
+    more: drafts.length - shownDrafts.length + Math.max(0, visible.length - room),
+  };
+}
+
+/**
+ * The jobs list (the corner panel, the phone's sheet): the drafts waiting to be pasted at the top,
+ * newest first, then the other jobs in the order they came.
+ */
+export function jobsPanelList(jobs: readonly JobDto[]): {
+  readonly drafts: readonly ClipboardDraft[];
+  readonly jobs: readonly JobDto[];
+} {
+  return { drafts: clipboardDrafts(jobs), jobs: jobs.filter((job) => job.status !== "draft") };
 }
 
 /** Milliseconds until the next card hides by itself (the app re-renders then); `undefined`: none will. */
@@ -117,21 +143,24 @@ export function nextJobCardChange(
   return next;
 }
 
-/** What the jobs indicator says: active jobs and their progress together. */
+/** What the jobs indicator says: active jobs and their progress together, and drafts waiting. */
 export interface JobsSummary {
   /** Jobs queued, running, waiting for an answer or cancelling. */
   readonly active: number;
+  /** Clipboard drafts waiting to be pasted ("Not started"). */
+  readonly waiting: number;
   /** Done percentage of the active jobs whose totals are known (their mean), rounded; else absent. */
   readonly percent?: number;
 }
 
 export function jobsSummary(jobs: readonly JobDto[]): JobsSummary {
   const active = jobs.filter(isActiveJob);
+  const waiting = clipboardDrafts(jobs).length;
   const fractions = active.flatMap((job) => {
     const fraction = progressFraction(job);
     return fraction === undefined ? [] : [fraction];
   });
-  if (fractions.length === 0) return { active: active.length };
+  if (fractions.length === 0) return { active: active.length, waiting };
   const mean = fractions.reduce((sum, fraction) => sum + fraction, 0) / fractions.length;
-  return { active: active.length, percent: Math.round(mean * 100) };
+  return { active: active.length, waiting, percent: Math.round(mean * 100) };
 }

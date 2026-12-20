@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { DEFAULT_ACTION_BAR_ORDER, reorderActionBar } from "./action-bar-order.ts";
 import {
   actionBarItems,
   FILE_MENU_COMMAND_IDS,
   type MenuState,
-  MORE_MENU_COMMAND_IDS,
   menuCommandIds,
   menuEntries,
 } from "./menus.ts";
@@ -13,27 +13,42 @@ const state = (enabled: readonly string[], overrides: Partial<MenuState> = {}): 
   selectionMode: false,
   selectionCount: 0,
   hasDraft: false,
+  actionBar: { order: DEFAULT_ACTION_BAR_ORDER, slots: { browsing: 7, selection: 6 } },
   isEnabled: (id) => enabled.includes(id),
+  iconOf: (id) => (id === "entry.delete" ? "delete" : id === "clipboard.copy" ? "copy" : "command"),
   ...overrides,
 });
 
 describe("the More menu", () => {
-  it("lists only enabled commands of the allow-list that are not on the bar", () => {
-    const ids = menuCommandIds(
-      "more",
-      state(["file.copyTo", "cursor.down", "tab.goto.1", "folder.create", "entry.download", "job.cancel"]),
+  it("lists the rest of the mode's list after the bar's icons, those that cannot run too", () => {
+    expect(menuCommandIds("more", state([]))).toEqual(
+      DEFAULT_ACTION_BAR_ORDER.browsing
+        .slice(6)
+        .filter((id) => id !== "clipboard.paste")
+        .slice(1),
     );
-    // folder.create is on the bar; cursor moves, tab jumps and job commands are never listed.
-    expect(ids).toEqual(["file.copyTo", "entry.download"]);
+    const entries = menuEntries("more", state(["entry.download"]), () => []);
+    expect(entries.find((entry) => entry.commandId === "entry.download")?.enabled).toBe(true);
+    expect(entries.find((entry) => entry.commandId === "entry.delete")?.enabled).toBe(false);
   });
 
-  it("keeps the allow-list's order and has no duplicates", () => {
-    expect(new Set(MORE_MENU_COMMAND_IDS).size).toBe(MORE_MENU_COMMAND_IDS.length);
-    const ids = menuCommandIds("more", state(["selection.info", "file.upload", "file.moveTo"]));
-    expect(ids).toEqual(["file.moveTo", "file.upload", "selection.info"]);
+  it("follows the bar's slots and the user's order, and never repeats a bar item", () => {
+    const narrow = state([], {
+      actionBar: { order: DEFAULT_ACTION_BAR_ORDER, slots: { browsing: 3, selection: 2 } },
+    });
+    expect(menuCommandIds("more", narrow).slice(0, 2)).toEqual(["view.refresh", "view.sortMenu"]);
+    const order = reorderActionBar(DEFAULT_ACTION_BAR_ORDER, "browsing", 2, 99);
+    const moved = state([], { actionBar: { order, slots: { browsing: 7, selection: 6 } } });
+    expect(menuCommandIds("more", moved).at(-1)).toBe("view.refresh");
+    for (const current of [narrow, moved, state([], { selectionMode: true, selectionCount: 2 })]) {
+      const icons = actionBarItems(current).flatMap((item) =>
+        item.kind === "command" ? [item.commandId] : [],
+      );
+      expect(menuCommandIds("more", current).filter((id) => icons.includes(id))).toEqual([]);
+    }
   });
 
-  it("keeps the bar's own commands enabled although More never lists them", () => {
+  it("keeps the bar's own commands enabled", () => {
     const items = actionBarItems(state(["view.toggleHidden", "view.refresh", "folder.create"]));
     const enabled = items.flatMap((item) =>
       item.kind === "command" && item.enabled ? [item.commandId] : [],
@@ -46,8 +61,6 @@ describe("the More menu", () => {
       "navigate.parent",
       "navigate.back",
       "navigate.forward",
-      "view.refresh",
-      "view.toggleHidden",
       "tab.new",
       "tab.close",
       "tab.duplicate",
@@ -60,26 +73,15 @@ describe("the More menu", () => {
       "jobs.toggle",
       "selection.clear",
     ];
-    expect(menuCommandIds("more", state([...elsewhere, "file.copyTo"]))).toEqual(["file.copyTo"]);
-    expect(
-      menuCommandIds(
-        "more",
-        state([...elsewhere, "file.copyTo"], { selectionMode: true, selectionCount: 1 }),
-      ),
-    ).toEqual(["file.copyTo"]);
+    for (const selectionMode of [false, true]) {
+      const ids = menuCommandIds("more", state(elsewhere, { selectionMode, selectionCount: 1 }));
+      expect(ids.filter((id) => elsewhere.includes(id))).toEqual([]);
+    }
   });
 
-  it("moves the bar's selection commands out of More in selection mode", () => {
-    const enabled = [
-      "clipboard.copy",
-      "clipboard.cut",
-      "entry.delete",
-      "entry.rename",
-      "file.copyTo",
-      "selection.all",
-      "selection.invert",
-    ];
-    const items = actionBarItems(state(enabled, { selectionMode: true, selectionCount: 2 }));
+  it("moves the selection menu's commands out of the lists in selection mode", () => {
+    const current = state([], { selectionMode: true, selectionCount: 2 });
+    const items = actionBarItems(current);
     expect(items.map((item) => (item.kind === "command" ? item.commandId : `menu:${item.menu}`))).toEqual([
       "entry.delete",
       "clipboard.copy",
@@ -88,11 +90,27 @@ describe("the More menu", () => {
       "selection.info",
       "menu:more",
     ]);
-    // The selection menu holds Select all and Invert; More holds what is left.
-    expect(menuCommandIds("more", state(enabled, { selectionMode: true, selectionCount: 2 }))).toEqual([
-      "file.copyTo",
-    ]);
-    expect(menuCommandIds("selection", state(enabled))).toEqual(["selection.all", "selection.invert"]);
+    expect(menuCommandIds("more", current)).toEqual(["entry.download", "folder.create", "file.upload"]);
+    expect(menuCommandIds("selection", current)).toEqual(["selection.all", "selection.invert"]);
+  });
+});
+
+describe("Copy to and Move to", () => {
+  it("are gone from every menu: Copy or Cut, then Paste where the items go (owner decision 2026-12-20)", () => {
+    const all = (selectionMode: boolean) =>
+      (["file", "tab", "path", "sort", "selection", "more"] as const).flatMap((menu) =>
+        menuCommandIds(menu, state(["file.copyTo", "file.moveTo"], { selectionMode, selectionCount: 1 })),
+      );
+    const lists = [
+      all(false),
+      all(true),
+      DEFAULT_ACTION_BAR_ORDER.browsing,
+      DEFAULT_ACTION_BAR_ORDER.selection,
+    ];
+    for (const ids of [...lists, FILE_MENU_COMMAND_IDS]) {
+      expect(ids).not.toContain("file.copyTo");
+      expect(ids).not.toContain("file.moveTo");
+    }
   });
 });
 
@@ -135,7 +153,7 @@ describe("the file context menu", () => {
     );
   });
 
-  it("gives each item whether it can run and the first chord bound to it as the hint", () => {
+  it("gives each item its icon, whether it can run and the first chord bound to it as the hint", () => {
     const chords: Readonly<Record<string, readonly string[]>> = {
       "entry.delete": ["F8", "Delete"],
       "clipboard.copy": ["Ctrl+C"],
@@ -143,11 +161,13 @@ describe("the file context menu", () => {
     const entries = menuEntries("file", state(["entry.delete"]), (id) => chords[id] ?? []);
     expect(entries.find((entry) => entry.commandId === "entry.delete")).toEqual({
       commandId: "entry.delete",
+      icon: "delete",
       enabled: true,
       shortcut: "F8",
     });
     expect(entries.find((entry) => entry.commandId === "clipboard.copy")).toEqual({
       commandId: "clipboard.copy",
+      icon: "copy",
       enabled: false,
       shortcut: "Ctrl+C",
     });

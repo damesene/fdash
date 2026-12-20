@@ -1,8 +1,8 @@
 /**
  * The clipboard (brief 11.5, MiXplorer style): Copy and Cut create a draft job on the server, so a
- * clipboard survives reloads and shows on every device. The clipboard bar lists the drafts; this
- * module reads them from the user's job list (kept current by events) and decides what the bar and
- * the commands offer.
+ * clipboard survives reloads and shows on every device. The drafts wait with the jobs ("Not
+ * started", with "Paste here" and "Discard"; owner decision 2026-12-20); this module reads them from
+ * the user's job list (kept current by events) and decides what the commands offer.
  */
 import type { JobDto, VfsPathDto } from "@fdash/contracts";
 
@@ -16,7 +16,7 @@ export interface ClipboardDraft {
   readonly createdAt: number;
 }
 
-/** The pending drafts, newest first (the clipboard bar; Paste takes the first). */
+/** The pending drafts, newest first (the jobs list shows them first; Paste takes the first). */
 export function clipboardDrafts(jobs: readonly JobDto[]): readonly ClipboardDraft[] {
   const drafts: ClipboardDraft[] = [];
   for (const job of jobs) {
@@ -46,15 +46,15 @@ export function draftChoice(drafts: readonly ClipboardDraft[], mode: DraftMode):
 }
 
 /**
- * The draft a paste or clear acts on: the one named (a clipboard bar button), else for a paste the
+ * The draft a paste or clear acts on: the one named (a draft card's button), else for a paste the
  * newest (Ctrl+V), and for a clear only when there is a single draft (clearing is not guessed).
  */
 export function draftToUse(
   drafts: readonly ClipboardDraft[],
   purpose: "paste" | "clear",
-  targetDraftId?: string,
+  targetJobId?: string,
 ): ClipboardDraft | undefined {
-  if (targetDraftId !== undefined) return drafts.find((draft) => draft.jobId === targetDraftId);
+  if (targetJobId !== undefined) return drafts.find((draft) => draft.jobId === targetJobId);
   if (purpose === "paste") return drafts[0];
   return drafts.length === 1 ? drafts[0] : undefined;
 }

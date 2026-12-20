@@ -33,21 +33,21 @@ test("the roots overview and a folder with long names and a deep path", async ({
   await atEveryWidth(app, () => app.expectNoPageOverflow());
 });
 
-test("the reload notice, the jobs and the clipboard bar", async ({ page }) => {
+test("the reload notice, the jobs and a clipboard draft", async ({ page }) => {
   const app = new FdashApp(page);
   await app.traffic.reportNewerServerBuild();
   await app.open();
   await expect(app.reloadButton).toBeVisible();
   await app.showFolder(DEEP_PATH, DEEP_FOLDER);
   // Selecting the long name (selection mode with the action bar in the single layout), then
-  // copying it shows the clipboard bar. The jobs (the corner panel, the phone's sheet) are open
+  // copying it shows a draft with the jobs. The jobs (the corner panel, the phone's sheet) are open
   // while the window changes its width.
   await app.press("End", "Insert");
   await app.jobs.open();
   await atEveryWidth(app, () => app.expectNoPageOverflow());
   await app.jobs.close();
   await app.press("Control+c");
-  await app.clipboard.expectDrafts([`Copy: ${LONG_FILE_NAME}`]);
+  await app.clipboard.expectDrafts([`Copy · ${LONG_FILE_NAME}`]);
   await atEveryWidth(app, () => app.expectNoPageOverflow());
 });
 

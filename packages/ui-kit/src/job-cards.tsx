@@ -1,19 +1,20 @@
 import { Button } from "./button.tsx";
 import { cn } from "./cn.ts";
+import { type JobAction, JobActionButton } from "./job-action.tsx";
 import { ProgressBar } from "./progress-bar.tsx";
 
 export interface JobCardItem {
   readonly id: string;
   readonly label: string;
-  /** Translated state, e.g. "Running" or "Failed: disk full". */
+  /** Translated state, e.g. "Running", "Failed: disk full" or a draft's "Not started". */
   readonly status: string;
   /** A failed or interrupted job: drawn as an error. */
   readonly failed: boolean;
   readonly showProgress: boolean;
   /** Done fraction from 0 to 1; absent while unknown. */
   readonly fraction?: number;
-  /** `label` is the button text; `name` its accessible name, naming the job too. */
-  readonly actions: readonly { readonly id: string; readonly label: string; readonly name: string }[];
+  /** Its buttons, in order; a name names the job too. */
+  readonly actions: readonly JobAction[];
 }
 
 export interface JobCardsProps {
@@ -28,7 +29,8 @@ export interface JobCardsProps {
 
 /**
  * Small cards of the user's jobs stacked above the jobs indicator (owner decision 2026-12-20): the
- * name, the state, a progress bar while the job runs and its actions. Their container sits in the
+ * name, the state, a progress bar while the job runs and its actions; a clipboard draft's card says
+ * "Not started" and offers "Paste here" and an X. Their container sits in the
  * bottom-right corner of the positioned element around it; clicks pass through the gaps.
  */
 export function JobCards({ label, progressLabel, cards, more, onAction }: JobCardsProps) {
@@ -59,16 +61,14 @@ export function JobCards({ label, progressLabel, cards, more, onAction }: JobCar
               />
             ) : null}
             {card.actions.length === 0 ? null : (
-              <span className="flex justify-end gap-(--fd-control-gap)">
+              <span className="flex items-center justify-end gap-(--fd-control-gap)">
                 {card.actions.map((action) => (
-                  <Button
+                  <JobActionButton
                     key={action.id}
+                    action={action}
                     size="sm"
-                    aria-label={action.name}
                     onClick={() => onAction(card.id, action.id)}
-                  >
-                    {action.label}
-                  </Button>
+                  />
                 ))}
               </span>
             )}

@@ -27,6 +27,7 @@ import { createFormatters } from "../features/panel/format.ts";
 import { usePanelViews } from "../features/panel/use-panel-view.ts";
 import { useTabDefaultsSync } from "../features/settings/use-tab-defaults-sync.ts";
 import { useSharedFilesPicker } from "../features/share/use-share-target.ts";
+import { useActionBar } from "../features/shell/use-action-bar.ts";
 import { useNavigation } from "../features/shell/use-navigation.ts";
 import { usePanelHandlers } from "../features/shell/use-panel-handlers.ts";
 import { usePanelSignals } from "../features/shell/use-panel-signals.ts";
@@ -38,7 +39,6 @@ import { useShellMenus } from "../features/shell/use-shell-menus.ts";
 import { useShellNotices } from "../features/shell/use-shell-notices.ts";
 import { useWorkspace, type WorkspaceStore } from "../features/workspace/workspace-store.ts";
 import { headerNotice } from "./app-shell-parts.ts";
-import { DraftsBar } from "./drafts-bar.tsx";
 import { jobsModel } from "./job-items.ts";
 import { JobQuestions } from "./job-questions.tsx";
 import { headerActions } from "./layouts/header-actions.ts";
@@ -91,6 +91,7 @@ export function AppShell({
   const [questions, setQuestions] = useState<QuestionState>(INITIAL_QUESTION_STATE);
   const drafts = clipboardDrafts(jobs);
   const formatters = useMemo(() => createFormatters(settings), [settings]);
+  const actionBar = useActionBar(settings.actionBar, shape.width);
   const picker = useFolderPicker();
   const clearSelection = useCallback(
     () => store.dispatch({ type: "select", names: [], mode: "replace" }),
@@ -143,6 +144,7 @@ export function AppShell({
     editPath: signals.editPath,
     showInfo: menus.showInfo,
     openContextMenu: menus.openContextMenu,
+    openSortMenu: () => menus.setMenu({ kind: "sort" }),
     beforeRun: () => {
       quickSearch.end();
       signals.clearMessages();
@@ -201,22 +203,14 @@ export function AppShell({
             actions: headerActions(
               t,
               headerItems((commandId) => registry.isEnabled(commandId, commandContext)),
+              (commandId) => registry.get(commandId),
             ),
             run,
           }}
           frame={{
-            top: (
-              <>
-                {reloadSuggested ? (
-                  <Banner
-                    message={t("app.reloadMessage")}
-                    actionLabel={t("app.reload")}
-                    onAction={onReload}
-                  />
-                ) : null}
-                <DraftsBar drafts={drafts} registry={registry} context={commandContext} run={run} />
-              </>
-            ),
+            top: reloadSuggested ? (
+              <Banner message={t("app.reloadMessage")} actionLabel={t("app.reload")} onAction={onReload} />
+            ) : null,
             drag: {
               pressed,
               workspace,
@@ -264,6 +258,7 @@ export function AppShell({
             registry,
             context: commandContext,
             hasDraft: drafts.length > 0,
+            actionBar,
             selection: shownSelection,
             formats: formatters,
             run,
@@ -284,6 +279,7 @@ export function AppShell({
         t={t}
         registry={registry}
         keymap={keymap}
+        actionBar={actionBar}
         commandContext={commandContext}
         run={run}
         menu={menus.menu}

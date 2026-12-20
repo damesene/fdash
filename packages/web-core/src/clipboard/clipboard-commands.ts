@@ -1,11 +1,12 @@
 /**
- * Clipboard commands (brief 11.4 and 11.5): Ctrl+C, Ctrl+X and Ctrl+V, plus Clear from the
- * clipboard bar. They decide what is copied and where it is pasted; the calls to the core go
+ * Clipboard commands (brief 11.4 and 11.5): Ctrl+C, Ctrl+X and Ctrl+V, plus "Paste here" and
+ * "Discard" on a draft's card with the jobs (owner decision 2026-12-20). They decide what is copied and where it is pasted; the calls to the core go
  * through {@link ClipboardActions}, which the app implements with the `CoreClient`.
  */
-import type { JobDto, VfsPathDto } from "@fdash/contracts";
+import type { VfsPathDto } from "@fdash/contracts";
 import type { Command } from "../commands/command-registry.ts";
 import { actionItems, type FileContext } from "../commands/file-commands.ts";
+import type { JobsContext } from "../jobs/job-commands.ts";
 import { activeTab } from "../workspace/workspace-state.ts";
 import {
   type ClipboardDraft,
@@ -36,12 +37,12 @@ export interface ClipboardActions {
   }) => void;
 }
 
-export interface ClipboardContext extends FileContext {
-  /** The user's jobs; drafts among them are the clipboard. */
-  readonly jobs: readonly JobDto[];
+/**
+ * The user's jobs (drafts among them are the clipboard) and the job a draft card's button acts on
+ * (`targetJobId`; from the keyboard none).
+ */
+export interface ClipboardContext extends FileContext, Pick<JobsContext, "jobs" | "targetJobId"> {
   readonly clipboard: ClipboardActions;
-  /** The draft a clipboard bar button acts on; from the keyboard none. */
-  readonly targetDraftId?: string;
 }
 
 type ClipboardCommand = Command<ClipboardContext>;
@@ -55,6 +56,7 @@ function toClipboard(mode: DraftMode, id: string, titleKey: string): ClipboardCo
   return {
     id,
     titleKey,
+    icon: mode,
     isEnabled: (context) =>
       actionItems(context).length > 0 && (mode === "copy" || writableHere(context) !== null),
     run: async (context) => {
@@ -73,11 +75,12 @@ export const CLIPBOARD_COMMANDS: readonly ClipboardCommand[] = [
   {
     id: "clipboard.paste",
     titleKey: "commands.clipboard.paste",
+    icon: "paste",
     isEnabled: (context) =>
       writableHere(context) !== null &&
-      draftToUse(clipboardDrafts(context.jobs), "paste", context.targetDraftId) !== undefined,
+      draftToUse(clipboardDrafts(context.jobs), "paste", context.targetJobId) !== undefined,
     run: async (context) => {
-      const draft = draftToUse(clipboardDrafts(context.jobs), "paste", context.targetDraftId);
+      const draft = draftToUse(clipboardDrafts(context.jobs), "paste", context.targetJobId);
       const targetDir = writableHere(context);
       if (draft !== undefined && targetDir !== null)
         await context.clipboard.pasteDraft(draft.jobId, targetDir);
@@ -86,11 +89,15 @@ export const CLIPBOARD_COMMANDS: readonly ClipboardCommand[] = [
   {
     id: "clipboard.clear",
     titleKey: "commands.clipboard.clear",
+    icon: "discard",
     isEnabled: (context) =>
-      draftToUse(clipboardDrafts(context.jobs), "clear", context.targetDraftId) !== undefined,
+      draftToUse(clipboardDrafts(context.jobs), "clear", context.targetJobId) !== undefined,
     run: async (context) => {
-      const draft = draftToUse(clipboardDrafts(context.jobs), "clear", context.targetDraftId);
+      const draft = draftToUse(clipboardDrafts(context.jobs), "clear", context.targetJobId);
       if (draft !== undefined) await context.clipboard.clearDraft(draft.jobId);
     },
   },
 ];
+
+/** The buttons of a draft's card and row in the jobs list, in order: "Paste here", then "Discard" (X). */
+export const DRAFT_CARD_COMMAND_IDS = ["clipboard.paste", "clipboard.clear"] as const;

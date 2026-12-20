@@ -35,7 +35,6 @@
   --color-danger-fg: var(--fd-danger-fg);
   --color-backdrop: var(--fd-backdrop);
   --color-notice-bg: var(--fd-notice-bg);
-  --color-clipboard-bg: var(--fd-clipboard-bg);
   --color-folder-icon-fill: var(--fd-folder-icon-fill);
   --color-header-bg: var(--fd-header-bg);
   --color-tabs-bg: var(--fd-tabs-bg);
@@ -139,7 +138,6 @@
     /* Hovered buttons and menu items: a veil over whatever surface they sit on. */
     --fd-hover-bg: color-mix(in srgb, var(--fd-fg) 9%, transparent);
     --fd-notice-bg: light-dark(var(--fd-palette-blue-100), var(--fd-palette-blue-900));
-    --fd-clipboard-bg: light-dark(var(--fd-palette-blue-50), var(--fd-palette-blue-950));
     --fd-folder-icon-fill: light-dark(var(--fd-palette-blue-100), var(--fd-palette-blue-900));
 
     /*

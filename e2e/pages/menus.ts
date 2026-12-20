@@ -53,6 +53,41 @@ export class CommandMenus {
     await expect(this.named(title).getByRole("menuitem", { name: item, exact: true })).toBeDisabled();
   }
 
+  /** Every item of the menu draws an icon before its label (the icon is decorative, `aria-hidden`). */
+  async expectIcons(title: string): Promise<void> {
+    const items = this.items(title);
+    await expect(items).not.toHaveCount(0);
+    const count = await items.count();
+    await expect(this.named(title).getByTestId("menu-item-icon")).toHaveCount(count);
+    for (const item of await items.all()) {
+      const icon = item.getByTestId("menu-item-icon");
+      await expect(icon).toBeVisible();
+      await expect(icon).toHaveAttribute("aria-hidden", "true");
+      const [iconBox, itemBox] = await Promise.all([icon.boundingBox(), item.boundingBox()]);
+      // Before the label: in the item's first third.
+      expect((iconBox?.x ?? 0) - (itemBox?.x ?? 0)).toBeLessThan((itemBox?.width ?? 0) / 3);
+    }
+  }
+
+  /** The open menu's last command. */
+  async expectLastItem(title: string, item: string): Promise<void> {
+    await expect
+      .poll(async () =>
+        (
+          await this.items(title).evaluateAll((elements: { getAttribute(name: string): string | null }[]) =>
+            elements.map((element) => element.getAttribute("aria-label")),
+          )
+        ).at(-1),
+      )
+      .toBe(item);
+  }
+
+  /** A command the open menu does not list. */
+  async expectNoItem(title: string, item: string): Promise<void> {
+    await expect(this.named(title)).toBeVisible();
+    await expect(this.named(title).getByRole("menuitem", { name: item, exact: true })).toHaveCount(0);
+  }
+
   async choose(title: string, item: string): Promise<void> {
     await this.named(title).getByRole("menuitem", { name: item, exact: true }).click();
   }

@@ -8,14 +8,17 @@ export interface ProgressStripProps {
   readonly text: string;
   /** Done fraction of the running jobs together; absent while unknown. */
   readonly fraction?: number;
+  /** Whether jobs run (the bar shows); only drafts waiting to be pasted: text only. */
+  readonly showProgress?: boolean;
   readonly onOpen: () => void;
 }
 
 /**
- * A thin full-width strip above the phone's action bar while jobs run (owner decision
- * 2026-12-20): their count and progress together; a tap opens the jobs sheet.
+ * A thin full-width strip above the phone's action bar while jobs run or clipboard drafts wait to
+ * be pasted (owner decision 2026-12-20): their count and progress together; a tap opens the jobs
+ * sheet.
  */
-export function ProgressStrip({ label, text, fraction, onOpen }: ProgressStripProps) {
+export function ProgressStrip({ label, text, fraction, showProgress = true, onOpen }: ProgressStripProps) {
   return (
     <Button
       variant="ghost"
@@ -26,9 +29,11 @@ export function ProgressStrip({ label, text, fraction, onOpen }: ProgressStripPr
     >
       <span className="truncate text-left text-muted-fg">{text}</span>
       {/* The strip's name says the progress; the bar is its picture. */}
-      <span aria-hidden="true" className="contents">
-        <ProgressBar label={label} {...(fraction === undefined ? {} : { fraction })} />
-      </span>
+      {showProgress ? (
+        <span aria-hidden="true" className="contents">
+          <ProgressBar label={label} {...(fraction === undefined ? {} : { fraction })} />
+        </span>
+      ) : null}
     </Button>
   );
 }

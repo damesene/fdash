@@ -39,10 +39,7 @@ type Rows = readonly [readonly Row[], readonly Row[]];
  * menu's scope.
  */
 export type RunExtra = Partial<
-  Pick<
-    AppContext,
-    "targetDraftId" | "targetTabSetId" | "targetTabId" | "targetJobId" | "targetBookmark" | "menuScope"
-  >
+  Pick<AppContext, "targetTabSetId" | "targetTabId" | "targetJobId" | "targetBookmark" | "menuScope">
 >;
 
 /** What the command context is built from: the shell's features and state. */
@@ -80,6 +77,8 @@ export interface ShellContextDeps {
   readonly showInfo: (scope: MenuScope) => void;
   /** Opens the file context menu at the active panel's cursor row (Shift+F10). */
   readonly openContextMenu: () => void;
+  /** Opens the Sort menu (`view.sortMenu` from More). */
+  readonly openSortMenu: () => void;
   /** Runs before every command: quick search and panel messages end. */
   readonly beforeRun: () => void;
 }
@@ -131,6 +130,7 @@ export function useShellContext(deps: ShellContextDeps) {
     editPath: deps.editPath,
     showInfo: deps.showInfo,
     openContextMenu: deps.openContextMenu,
+    openSortMenu: deps.openSortMenu,
     isWritable,
     requestAction: files.request,
     askTarget: ({ mode, items }) =>

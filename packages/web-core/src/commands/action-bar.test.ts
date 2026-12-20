@@ -1,34 +1,47 @@
 import { describe, expect, it } from "vitest";
-import { type ActionBarItem, actionBar, SORT_COMMAND_IDS } from "./action-bar.ts";
-
-const ENABLED = [
-  "clipboard.copy",
-  "clipboard.cut",
-  "clipboard.paste",
-  "entry.delete",
-  "entry.rename",
-  "file.copyTo",
-  "file.moveTo",
-  "folder.create",
-  "plugin.archive.pack",
-  "selection.all",
-  "selection.invert",
-  "selection.info",
-  "view.refresh",
-  "view.toggleHidden",
-];
+import { type ActionBarItem, actionBar } from "./action-bar.ts";
+import { DEFAULT_ACTION_BAR_ORDER, reorderActionBar } from "./action-bar-order.ts";
 
 const label = (item: ActionBarItem) => (item.kind === "command" ? item.commandId : `menu:${item.menu}`);
+const more = (bar: readonly ActionBarItem[]) => {
+  const last = bar.at(-1);
+  return last?.kind === "menu" ? last.commandIds : [];
+};
+
+const input = (overrides: Partial<Parameters<typeof actionBar>[0]> = {}) => ({
+  selectionMode: false,
+  hasDraft: false,
+  order: DEFAULT_ACTION_BAR_ORDER,
+  slots: 7,
+  isEnabled: () => true,
+  ...overrides,
+});
 
 describe("action bar", () => {
+  it("shows View, New folder, Refresh, Sort, Select all, Paste with a draft and More by default on a wide bar", () => {
+    const bar = actionBar(input({ hasDraft: true }));
+    expect(bar.map(label)).toEqual([
+      "view.toggleHidden",
+      "folder.create",
+      "view.refresh",
+      "view.sortMenu",
+      "selection.all",
+      "clipboard.paste",
+      "menu:more",
+    ]);
+    expect(bar[3]).toEqual({ kind: "command", commandId: "view.sortMenu", enabled: true, menu: "sort" });
+    expect(more(bar)).toEqual(DEFAULT_ACTION_BAR_ORDER.browsing.slice(6));
+  });
+
+  it("leaves Paste out without a draft, so the next item takes its slot", () => {
+    const bar = actionBar(input());
+    expect(bar.map(label)).not.toContain("clipboard.paste");
+    expect(more(bar)).not.toContain("clipboard.paste");
+    expect(bar.map(label).at(-2)).toBe("clipboard.copy");
+  });
+
   it("shows Delete, Copy, Cut, Rename, Info and More in selection mode; More holds the rest", () => {
-    const bar = actionBar({
-      selectionMode: true,
-      selectionCount: 1,
-      hasDraft: true,
-      enabledCommandIds: ENABLED,
-      isEnabled: (id: string) => (ENABLED as readonly string[]).includes(id),
-    });
+    const bar = actionBar(input({ selectionMode: true, slots: 6, hasDraft: true }));
     expect(bar.map(label)).toEqual([
       "entry.delete",
       "clipboard.copy",
@@ -37,90 +50,42 @@ describe("action bar", () => {
       "selection.info",
       "menu:more",
     ]);
-    expect(bar.at(-1)).toEqual({
-      kind: "menu",
-      menu: "more",
-      commandIds: [
-        "clipboard.paste",
-        "file.copyTo",
-        "file.moveTo",
-        "folder.create",
-        "plugin.archive.pack",
-        "view.refresh",
-        "view.toggleHidden",
-      ],
-    });
+    expect(more(bar)).toEqual(["clipboard.paste", "entry.download", "folder.create", "file.upload"]);
   });
 
-  it("keeps Rename on the bar but disabled for several items, and out of More", () => {
-    const bar = actionBar({
-      selectionMode: true,
-      selectionCount: 3,
-      hasDraft: false,
-      enabledCommandIds: ENABLED,
-      isEnabled: (id: string) => (ENABLED as readonly string[]).includes(id),
-    });
-    expect(bar.find((item) => label(item) === "entry.rename")).toEqual({
-      kind: "command",
-      commandId: "entry.rename",
-      enabled: false,
-    });
-    const more = bar.at(-1);
-    expect(more?.kind === "menu" ? more.commandIds : []).not.toContain("entry.rename");
+  it("splits the list by the slots: a narrow bar moves the last icons into More, More stays", () => {
+    const narrow = actionBar(input({ slots: 3 }));
+    expect(narrow.map(label)).toEqual(["view.toggleHidden", "folder.create", "menu:more"]);
+    expect(more(narrow)[0]).toBe("view.refresh");
+    expect(actionBar(input({ slots: 1 })).map(label)).toEqual(["menu:more"]);
   });
 
-  it("shows View, New folder, Refresh, Sort, Select all, Paste with a draft and More outside selection mode", () => {
-    const withDraft = actionBar({
-      selectionMode: false,
-      selectionCount: 0,
-      hasDraft: true,
-      enabledCommandIds: ENABLED,
-      isEnabled: (id: string) => (ENABLED as readonly string[]).includes(id),
-    });
-    expect(withDraft.map(label)).toEqual([
-      "view.toggleHidden",
-      "folder.create",
-      "view.refresh",
-      "menu:sort",
-      "selection.all",
-      "clipboard.paste",
-      "menu:more",
-    ]);
-    expect(withDraft[3]).toEqual({ kind: "menu", menu: "sort", commandIds: SORT_COMMAND_IDS });
-    const more = withDraft.at(-1);
-    expect(more?.kind === "menu" ? more.commandIds : []).toEqual([
-      "clipboard.copy",
-      "clipboard.cut",
-      "entry.delete",
-      "entry.rename",
-      "file.copyTo",
-      "file.moveTo",
-      "plugin.archive.pack",
-      "selection.invert",
-      "selection.info",
-    ]);
-    const noDraft = actionBar({
-      selectionMode: false,
-      selectionCount: 0,
-      hasDraft: false,
-      enabledCommandIds: ENABLED,
-      isEnabled: (id: string) => (ENABLED as readonly string[]).includes(id),
-    });
-    expect(noDraft.map(label)).not.toContain("clipboard.paste");
+  it("never lists an item of the bar in More, whatever the order and the slots", () => {
+    for (let slots = 1; slots < 20; slots += 1) {
+      for (const selectionMode of [false, true]) {
+        const bar = actionBar(input({ slots, selectionMode, hasDraft: true }));
+        const icons = bar.flatMap((item) => (item.kind === "command" ? [item.commandId] : []));
+        expect(more(bar).filter((id) => icons.includes(id))).toEqual([]);
+      }
+    }
   });
 
-  it("marks commands that cannot run now as disabled", () => {
-    const bar = actionBar({
-      selectionMode: true,
-      selectionCount: 1,
-      hasDraft: false,
-      enabledCommandIds: ["clipboard.copy"],
-      isEnabled: (id: string) => (["clipboard.copy"] as readonly string[]).includes(id),
-    });
+  it("follows the user's order: Refresh moved to the end goes into More", () => {
+    const order = reorderActionBar(DEFAULT_ACTION_BAR_ORDER, "browsing", 2, 99);
+    const bar = actionBar(input({ order }));
+    expect(bar.map(label)).not.toContain("view.refresh");
+    expect(more(bar).at(-1)).toBe("view.refresh");
+  });
+
+  it("keeps items that cannot run in place, disabled", () => {
+    const bar = actionBar(
+      input({ selectionMode: true, slots: 6, isEnabled: (id) => id === "clipboard.copy" }),
+    );
     expect(bar.slice(0, 3)).toEqual([
       { kind: "command", commandId: "entry.delete", enabled: false },
       { kind: "command", commandId: "clipboard.copy", enabled: true },
       { kind: "command", commandId: "clipboard.cut", enabled: false },
     ]);
+    expect(more(bar)).toEqual(["entry.download", "folder.create", "file.upload"]);
   });
 });

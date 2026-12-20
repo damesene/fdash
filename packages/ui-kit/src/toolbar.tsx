@@ -9,15 +9,17 @@ export interface ToolbarProps {
   readonly orientation?: "horizontal" | "vertical";
   readonly className?: string;
   readonly children: ReactNode;
+  readonly ref?: Ref<HTMLDivElement>;
 }
 
 /**
  * A toolbar (Radix): one Tab stop, arrow keys move between its buttons (wrapping), Home and End
  * jump to the ends. Items keep `--fd-control-gap` apart, so their hit areas never cover each other.
  */
-export function Toolbar({ label, orientation = "horizontal", className, children }: ToolbarProps) {
+export function Toolbar({ label, orientation = "horizontal", className, children, ref }: ToolbarProps) {
   return (
     <RadixToolbar.Root
+      ref={ref}
       aria-label={label}
       orientation={orientation}
       loop

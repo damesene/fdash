@@ -48,6 +48,7 @@ export {
   requestRestart,
 } from "./restart.ts";
 export {
+  type ActionBarOrder,
   type Bookmark,
   DEFAULT_USER_SETTINGS,
   type Revisioned,

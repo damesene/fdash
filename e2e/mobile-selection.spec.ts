@@ -7,11 +7,25 @@ import { FdashApp } from "./pages/fdash-app.ts";
 /**
  * Brief 11.7 items 5, 6, 7 and 12 on a phone: long-press selection and ranges, taps on the type
  * icon that toggle (owner decision 2026-12-20), taps elsewhere that open, no tab swiping in
- * selection mode, the bottom action bar, haptic feedback, and the clipboard from the action bar.
+ * selection mode, the bottom action bar, haptic feedback, and the clipboard from the action bar
+ * (drafts wait with the jobs: the strip above the action bar and the jobs sheet).
  */
 
-/** The action bar outside selection mode (icons, named by their commands). */
-const BROWSING = ["Show hidden files", "New folder", "Refresh", "Sort", "Select all", "More actions"];
+/**
+ * The action bar outside selection mode on the phone profile (412 px: eight icons and More), the
+ * default list's first items, named by their commands; the rest of the list is in More.
+ */
+const BROWSING = [
+  "Show hidden files",
+  "New folder",
+  "Refresh",
+  "Sort",
+  "Select all",
+  "Copy to clipboard",
+  "Cut to clipboard",
+  "Rename",
+  "More actions",
+];
 
 /** The action bar in selection mode with `count` items of `size` selected. */
 function selecting(count: number, size: string): string[] {
@@ -134,28 +148,50 @@ test("copies with the action bar and pastes into another folder", async ({ page 
   await openSrc(app);
   await app.single.longPressRow("a.txt");
   await app.single.action("Copy to clipboard");
-  await app.clipboard.expectDrafts(["Copy: a.txt"]);
+  // The draft waits with the jobs: the strip says so, the sheet lists it with Paste here and X.
+  await expect(app.clipboard.waiting).toHaveAccessibleName("Jobs, 1 waiting to paste");
+  await app.single.checks.expectAboveActionBar(app.clipboard.waiting);
+  await app.clipboard.expectDrafts(["Copy · a.txt"]);
+  await app.clipboard.openList();
   await app.single.checks.expectTouchTargets(app.clipboard.buttons);
+  await app.jobs.close();
   // Copying ends selection mode; Paste shows while a draft exists.
   await app.single.expectSelected([]);
   await app.single.goTo("/work/dst");
   await app.single.expectFolder("dst");
-  await app.single.expectActions([...BROWSING.slice(0, -1), "Paste", "More actions"]);
+  // Paste takes its place in the list (after Select all) while a draft exists; Rename moves to More.
+  await app.single.expectActions([...BROWSING.slice(0, 5), "Paste", ...BROWSING.slice(5, 7), "More actions"]);
   await app.single.action("Paste");
   await expect(app.single.row("a.txt")).toBeVisible();
   expect(existsSync(join(WORK_ROOT, "src", "a.txt"))).toBe(true);
 });
 
-test("Copy to from the More menu picks the target in the folder picker", async ({ page }) => {
+test("Paste here in the jobs sheet copies into the folder shown; Cut and Paste here moves; X discards", async ({
+  page,
+}) => {
   const app = new FdashApp(page);
   await openSrc(app);
+  await app.single.longPressRow("a.txt");
+  await app.single.action("Copy to clipboard");
+  await app.single.goTo("/work/dst");
+  await app.single.expectFolder("dst");
+  await app.clipboard.pasteHere("Copy · a.txt");
+  await expect(app.single.row("a.txt")).toBeVisible();
+  expect(existsSync(join(WORK_ROOT, "src", "a.txt"))).toBe(true);
+
+  await app.clipboard.discard("Copy · a.txt");
+  await app.clipboard.expectDrafts([]);
+  await expect(app.jobs.strip).toBeHidden();
+
+  await app.single.goTo("/work/src");
+  await app.single.expectFolder("src");
   await app.single.longPressRow("b.txt");
-  await app.single.action("More actions");
-  await app.menus.choose("More actions", "Copy to folder");
-  await app.picker.open("Copy to folder", "Roots", "work");
-  await app.picker.openFolder("Copy to folder", "dst");
-  await app.picker.choose("Copy to folder");
-  await app.fileDialog.confirm("Copy");
-  await app.fileDialog.expectClosed("Copy");
-  await expect.poll(() => existsSync(join(WORK_ROOT, "dst", "b.txt"))).toBe(true);
+  await app.single.action("Cut to clipboard");
+  await app.clipboard.expectDrafts(["Move · b.txt"]);
+  await app.single.goTo("/work/dst");
+  await app.single.expectFolder("dst");
+  await app.clipboard.pasteHere("Move · b.txt");
+  await expect(app.single.row("b.txt")).toBeVisible();
+  await expect.poll(() => existsSync(join(WORK_ROOT, "src", "b.txt"))).toBe(false);
+  await app.clipboard.expectDrafts([]);
 });

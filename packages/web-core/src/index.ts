@@ -10,18 +10,23 @@ export {
   CLIPBOARD_COMMANDS,
   type ClipboardActions,
   type ClipboardContext,
+  DRAFT_CARD_COMMAND_IDS,
 } from "./clipboard/clipboard-commands.ts";
 export {
   type ActionBarInput,
   type ActionBarItem,
   type ActionBarMenu,
   actionBar,
+  MENU_OPENING_COMMANDS,
   SELECTION_MENU_COMMAND_IDS,
   SORT_COMMAND_IDS,
+  shownOnBar,
 } from "./commands/action-bar.ts";
+export * from "./commands/action-bar-order.ts";
 export { type BarItem, functionKeyItems, headerItems } from "./commands/bar-items.ts";
 export { BROWSE_COMMANDS } from "./commands/browse-commands.ts";
 export type { BrowseContext } from "./commands/browse-context.ts";
+export * from "./commands/command-icons.ts";
 export { type Command, type CommandOutcome, CommandRegistry } from "./commands/command-registry.ts";
 export {
   type ActionItem,
@@ -37,7 +42,6 @@ export {
   FILE_MENU_COMMAND_IDS,
   type MenuEntry,
   type MenuState,
-  MORE_MENU_COMMAND_IDS,
   menuCommandIds,
   menuEntries,
 } from "./commands/menus.ts";
@@ -96,6 +100,7 @@ export {
   type JobCards,
   type JobsSummary,
   jobCards,
+  jobsPanelList,
   jobsSummary,
   nextJobCardChange,
   trackJobCards,

@@ -18,6 +18,7 @@ const settings: UserSettingsDto = {
   defaultViewMode: "details",
   defaultSort: { key: "name", dir: "asc" },
   showHidden: false,
+  actionBar: { browsing: [], selection: [] },
 };
 
 describe("SettingsDialog, this device (M4)", () => {
@@ -31,6 +32,7 @@ describe("SettingsDialog, this device (M4)", () => {
         onSave={onSave}
         onClose={() => undefined}
         onOpenShortcuts={() => undefined}
+        onOpenActionBar={() => undefined}
       />,
     );
     const save = screen.getByRole("button", { name: "Save" });

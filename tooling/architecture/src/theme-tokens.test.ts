@@ -83,7 +83,6 @@ describe("theme.css colour tiers", () => {
 const TEXT_SURFACES = [
   "--fd-surface",
   "--fd-notice-bg",
-  "--fd-clipboard-bg",
   "--fd-header-bg",
   "--fd-tabs-bg",
   "--fd-tab-active-bg",
