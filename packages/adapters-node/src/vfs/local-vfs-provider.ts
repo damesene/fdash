@@ -7,6 +7,7 @@ import {
   type ByteSource,
   ByteSourceError,
   type CancellationSignal,
+  type Clock,
   type Confinement,
   type ListOptions,
   type VfsProvider,
@@ -28,6 +29,8 @@ import {
   type RootCapabilities,
   VfsPath,
 } from "@fdash/domain";
+import { SystemClock } from "../system/system-clock.ts";
+import { type ChildCountLimits, countDirectChildren, DEFAULT_CHILD_COUNT_LIMITS } from "./child-counts.ts";
 import { fsError } from "./fs-error.ts";
 import { LocalMutations, type Location, type MutationHost } from "./local-mutations.ts";
 import { isInside, joinOs as join, SEPARATOR, splitOs as splitBuffer } from "./os-path.ts";
@@ -46,6 +49,10 @@ export interface LocalVfsProviderOptions {
   readonly osPath: string;
   readonly capabilities: RootCapabilities;
   readonly platform?: NodeJS.Platform;
+  /** Time source for the child count budget; the system clock by default. */
+  readonly clock?: Clock;
+  /** Limits of counting the children of listed folders ({@link countDirectChildren}). */
+  readonly childCounts?: ChildCountLimits;
 }
 
 /**
@@ -67,6 +74,8 @@ export class LocalVfsProvider implements VfsProvider, MutationHost {
   readonly #capabilities: RootCapabilities;
   readonly #platform: NodeJS.Platform;
   readonly #mutations: LocalMutations;
+  readonly #clock: Clock;
+  readonly #childCountLimits: ChildCountLimits;
 
   constructor(options: LocalVfsProviderOptions) {
     this.root = options.root;
@@ -74,6 +83,8 @@ export class LocalVfsProvider implements VfsProvider, MutationHost {
     this.#capabilities = options.capabilities;
     this.#platform = options.platform ?? process.platform;
     this.#mutations = new LocalMutations(this);
+    this.#clock = options.clock ?? new SystemClock();
+    this.#childCountLimits = options.childCounts ?? DEFAULT_CHILD_COUNT_LIMITS;
   }
 
   capabilities(): RootCapabilities {
@@ -118,6 +129,10 @@ export class LocalVfsProvider implements VfsProvider, MutationHost {
     };
     await Promise.all(Array.from({ length: Math.min(LIST_CONCURRENCY, names.length) }, worker));
     if (failure !== undefined) return err(failure);
+    const counted = await this.#withChildCounts(entries, realDir, options?.signal);
+    if (cancelled(options?.signal)) {
+      return err(domainError("CANCELLED", "Listing cancelled", { path: dir.toString() }));
+    }
     // The directory may have been swapped for a link out of the root while it was read (M1-04).
     const again = await this.#resolve(dir);
     if (!again.ok) return again;
@@ -130,8 +145,30 @@ export class LocalVfsProvider implements VfsProvider, MutationHost {
       );
     }
     // Stable order between calls (by name, code unit order); clients sort as the user chooses.
-    entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
-    return ok({ entries, complete: true });
+    counted.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+    return ok({ entries: counted, complete: true });
+  }
+
+  /** `entries` with `childCount` on the folders that could be counted in time (best effort). */
+  async #withChildCounts(
+    entries: readonly Entry[],
+    realDir: Buffer,
+    signal: CancellationSignal | undefined,
+  ): Promise<Entry[]> {
+    const dirs = entries.filter((entry) => entry.kind === "directory");
+    const counts = await countDirectChildren(
+      dirs.map((entry) => join(realDir, Buffer.from(entryNameToBytes(entry.name)))),
+      { clock: this.#clock, limits: this.#childCountLimits, signal },
+    );
+    const byEntry = new Map<Entry, number>();
+    dirs.forEach((entry, index) => {
+      const count = counts[index];
+      if (count !== undefined) byEntry.set(entry, count);
+    });
+    return entries.map((entry) => {
+      const childCount = byEntry.get(entry);
+      return childCount === undefined ? entry : { ...entry, childCount };
+    });
   }
 
   async stat(path: VfsPath): Promise<Result<Entry, DomainError>> {

@@ -470,7 +470,7 @@ export class InMemoryVfs implements VfsProvider {
           ...(node.mode === undefined ? {} : { mode: node.mode }),
         };
       case "directory":
-        return { ...base, kind: "directory" };
+        return { ...base, kind: "directory", childCount: node.children.size };
       case "symlink":
         return { ...base, kind: "symlink", symlink: { target: node.target } };
     }

@@ -32,6 +32,7 @@ export function toEntryDto(entry: Entry): EntryDto {
     ...(entry.symlink === undefined
       ? {}
       : { symlink: entry.symlink.target === undefined ? {} : { target: toPathDto(entry.symlink.target) } }),
+    ...(entry.childCount === undefined ? {} : { childCount: entry.childCount }),
   };
 }
 

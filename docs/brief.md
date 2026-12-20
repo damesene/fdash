@@ -189,7 +189,8 @@ Additional rules:
 
 ### 5.2 Entries
 
-`Entry { path: VfsPath, name, displayName, kind: "file" | "directory" | "symlink" | "other", size?, mtime, mode?, isHidden, symlinkTarget? }`.
+`Entry { path: VfsPath, name, displayName, kind: "file" | "directory" | "symlink" | "other", size?, mtime, mode?, isHidden, symlinkTarget?, childCount? }`.
+`childCount` is the number of direct children of a directory, present only when the provider counted it.
 Hidden means "name starts with a dot" in v1. `displayName` is the readable rendering of `name` (escaped bytes as `\xNN`); the structured `name` is what commands use.
 
 A listing is an envelope `DirectoryListing { entries, complete, cursor? }` (owner decision C5). v1 returns everything with `complete: true`; clients already request the next page with `cursor` while `complete` is false, so paginated listings of huge folders need no contract change.

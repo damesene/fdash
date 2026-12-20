@@ -32,6 +32,8 @@ export const EntrySchema = z.object({
   mode: z.int().nonnegative().optional(),
   isHidden: z.boolean(),
   symlink: z.object({ target: VfsPathSchema.optional() }).optional(),
+  /** Direct children of a directory (hidden ones included); absent when the server did not count. */
+  childCount: z.int().nonnegative().optional(),
 });
 
 /**

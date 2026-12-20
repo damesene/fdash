@@ -20,6 +20,12 @@ export interface Entry {
    * pointing outside every root or a broken link has no target.
    */
   readonly symlink?: { readonly target?: VfsPath };
+  /**
+   * Number of direct children of a directory, hidden ones included. Present only for directories
+   * whose provider counted them; absent when not computed (too many folders, time budget spent,
+   * no permission, a symlink, or a provider that does not count).
+   */
+  readonly childCount?: number;
 }
 
 /**

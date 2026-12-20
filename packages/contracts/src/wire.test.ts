@@ -84,6 +84,21 @@ describe("shared shapes", () => {
     expect(EntrySchema.safeParse({ ...entry, mtimeMs: 1.5 }).success).toBe(false);
   });
 
+  it("accepts an optional non-negative whole child count", () => {
+    const folder = {
+      path: pathDto("media:/Movies"),
+      displayName: "Movies",
+      kind: "directory",
+      mtimeMs: 0,
+      isHidden: false,
+    };
+    expect(EntrySchema.safeParse(folder).success).toBe(true);
+    expect(EntrySchema.safeParse({ ...folder, childCount: 0 }).success).toBe(true);
+    expect(EntrySchema.safeParse({ ...folder, childCount: 12 }).success).toBe(true);
+    expect(EntrySchema.safeParse({ ...folder, childCount: -1 }).success).toBe(false);
+    expect(EntrySchema.safeParse({ ...folder, childCount: 1.5 }).success).toBe(false);
+  });
+
   it("rejects non-base64 writeFile content", () => {
     const bad = {
       ...plan,
