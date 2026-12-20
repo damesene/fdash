@@ -1,5 +1,13 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
+/** A box on the page in CSS pixels. */
+interface Box {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
 /**
  * Menus of commands (ui-kit `Menu`): a bottom sheet on a phone, a dropdown at the pressed button with
  * a mouse. Each holds a `menu` named by its title with `menuitem`s: the tab menu ("Tab <folder>"),
@@ -29,9 +37,15 @@ export class CommandMenus {
     return this.named(title).getByRole("menuitem");
   }
 
-  /** The labels of the menu's commands, in order. */
+  /** The names of the menu's commands, in order (shortcut hints are not part of a name). */
   async expectItems(title: string, items: readonly string[]): Promise<void> {
-    await expect(this.items(title)).toHaveText([...items]);
+    await expect
+      .poll(() =>
+        this.items(title).evaluateAll((elements: { getAttribute(name: string): string | null }[]) =>
+          elements.map((element) => element.getAttribute("aria-label")),
+        ),
+      )
+      .toEqual([...items]);
   }
 
   /** A command the menu lists but that cannot run now. */
@@ -41,6 +55,36 @@ export class CommandMenus {
 
   async choose(title: string, item: string): Promise<void> {
     await this.named(title).getByRole("menuitem", { name: item, exact: true }).click();
+  }
+
+  /**
+   * The menu is a popup whose top left corner is at `point` (the pointer), not a centred dialog
+   * (within a few pixels of the popup's border and padding, or moved in from a window edge).
+   */
+  async expectAt(title: string, point: { readonly x: number; readonly y: number }): Promise<void> {
+    const box = await this.named(title).boundingBox();
+    expect(box).not.toBeNull();
+    expect(Math.abs((box?.x ?? 0) - point.x)).toBeLessThan(16);
+    expect(Math.abs((box?.y ?? 0) - point.y)).toBeLessThan(16);
+  }
+
+  /**
+   * The menu opened just below the box `at` (of a row or a button, measured before the menu
+   * opened: a modal menu hides the page behind it from role queries), at its left edge.
+   */
+  async expectBelow(title: string, at: Box): Promise<void> {
+    const menu = await this.named(title).boundingBox();
+    expect(menu).not.toBeNull();
+    expect(Math.abs((menu?.y ?? 0) - (at.y + at.height))).toBeLessThan(16);
+    expect(Math.abs((menu?.x ?? 0) - at.x)).toBeLessThan(16);
+  }
+
+  /** The menu lists `item` with the key chord `shortcut` as its hint. */
+  async expectShortcut(title: string, item: string, shortcut: string): Promise<void> {
+    await expect(this.named(title).getByRole("menuitem", { name: item, exact: true })).toHaveAttribute(
+      "aria-keyshortcuts",
+      shortcut,
+    );
   }
 
   /** Closes the menu without choosing (Escape). */

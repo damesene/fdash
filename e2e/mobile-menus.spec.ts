@@ -42,6 +42,8 @@ test("a long-press on a tab header opens the tab menu", async ({ page }) => {
   await app.menus.expectItems("Tab src", [
     "Close tab",
     "Close other tabs",
+    "Close all tabs",
+    "Copy tab to other panel",
     "Duplicate tab",
     "Lock tab",
     "Set as home",

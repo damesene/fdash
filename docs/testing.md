@@ -61,30 +61,32 @@ runs do not write thousands of files each time; delete the folder to rebuild the
 
 ## Page objects
 
-| Page object                          | File                                | Covers                                                                                                             |
-| ------------------------------------ | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `FdashApp`                           | `e2e/pages/fdash-app.ts`            | Opening and reloading the app, keys, notices, function keys, downloads, upload, history back, the others           |
-| `BrowserHistory`                     | `e2e/pages/browser-history.ts`      | The address, Back and Forward, loading an address directly (a shared link) and reloading                           |
-| `CoreTraffic`                        | `e2e/pages/core-traffic.ts`         | Traffic with the core routed through a test: failed or counted requests, a newer server build                      |
-| `LiveEvents`                         | `e2e/pages/core-traffic.ts`         | The live event WebSocket routed through a test: hold events, drop and restore the connection                       |
-| `HeldRequests`                       | `e2e/pages/core-traffic.ts`         | Core requests held without an answer (a stuck proxy or mount) until released                                       |
-| `PageFit`                            | `e2e/pages/page-fit.ts`             | The rule that the page never scrolls (see below), with a self-test that breaks the shell                           |
-| `AnyLayout`                          | `e2e/pages/any-layout.ts`           | The same action in whichever layout is shown (mouse in the dual layout, touch in the single one)                   |
-| `FilePanel`                          | `e2e/pages/file-panel.ts`           | One panel: tabs, path bar (also typing a path), file list (rows, cursor, selection, sort), status, listing error   |
-| `SettingsDialog`                     | `e2e/pages/settings-dialog.ts`      | The personal settings dialog                                                                                       |
-| `JobsDrawer`                         | `e2e/pages/jobs-drawer.ts`          | The jobs drawer: its toggle (count, `aria-controls`), jobs by label, their state and actions                       |
-| `FileActionDialog`, `ConflictDialog` | `e2e/pages/file-dialogs.ts`         | Dialogs of copy, move (target, policy), new folder, rename and delete (waiting, cancel); a job's conflict question |
-| `UploadConflictDialog`               | `e2e/pages/file-dialogs.ts`         | The question about uploaded files whose names exist                                                                |
-| `Pwa`                                | `e2e/pages/pwa.ts`                  | The manifest, the service worker, a newer build served, offline, shared files (their folder picker's title)        |
-| `ClipboardBar`                       | `e2e/pages/clipboard-bar.ts`        | Clipboard drafts (by what they hold) with Paste and Clear; the "New clipboard" or "Add to existing" question       |
-| `FolderPicker`                       | `e2e/pages/folder-picker.ts`        | The folder picker: start groups (open tabs, roots, bookmarks, tab sets), folders, up, choose, cancel               |
-| `CommandMenus`, `TabSetDialog`       | `e2e/pages/menus.ts`                | Menus (`menu`, `menuitem`): tab, path, "More actions", "Sort", "Selection"; the tab set name dialog                |
-| `BookmarksList`                      | `e2e/pages/menus.ts`                | Roots, bookmarks and saved tab sets: the header's dialog (dual layout) or the "Bookmarks" page (single layout)     |
-| `SingleLayout`                       | `e2e/pages/single-layout.ts`        | The single layout: one tab strip, shown list, phantom pages, action bar, drop targets, row gestures by real touch  |
-| `SinglePager`                        | `e2e/pages/single-pager.ts`         | The single layout's pages (`SingleLayout` extends it): paging swipes, direction lock, pull to refresh              |
-| `FileRows`                           | `e2e/pages/file-rows.ts`            | Rows of a file list and its selection, shared by `FilePanel` and `SinglePager`                                     |
-| `SingleLayoutChecks`                 | `e2e/pages/single-layout-checks.ts` | Geometry on a phone: touch target hit areas, 44 px rows, order of the parts, one-row header, path alignment        |
-| `Touch`                              | `e2e/pages/touch.ts`                | Real touch input over CDP `Input.dispatchTouchEvent`: tap, hold, long-press, swipe, touch drag                     |
+| Page object                          | File                                | Covers                                                                                                                                                                                         |
+| ------------------------------------ | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `FdashApp`                           | `e2e/pages/fdash-app.ts`            | Opening and reloading the app, keys, notices, function keys, downloads, upload, history back, the others                                                                                       |
+| `BrowserHistory`                     | `e2e/pages/browser-history.ts`      | The address, Back and Forward, loading an address directly (a shared link) and reloading                                                                                                       |
+| `CoreTraffic`                        | `e2e/pages/core-traffic.ts`         | Traffic with the core routed through a test: failed or counted requests, a newer server build                                                                                                  |
+| `LiveEvents`                         | `e2e/pages/core-traffic.ts`         | The live event WebSocket routed through a test: hold events, drop and restore the connection                                                                                                   |
+| `HeldRequests`                       | `e2e/pages/core-traffic.ts`         | Core requests held without an answer (a stuck proxy or mount) until released                                                                                                                   |
+| `PageFit`                            | `e2e/pages/page-fit.ts`             | The rule that the page never scrolls (see below), with a self-test that breaks the shell                                                                                                       |
+| `AnyLayout`                          | `e2e/pages/any-layout.ts`           | The same action in whichever layout is shown (mouse in the dual layout, touch in the single one)                                                                                               |
+| `FilePanel`                          | `e2e/pages/file-panel.ts`           | One panel: tabs, path bar (also typing a path), file list (rows, cursor, selection, sort), status, listing error                                                                               |
+| `SettingsDialog`                     | `e2e/pages/settings-dialog.ts`      | The personal settings dialog                                                                                                                                                                   |
+| `JobsDrawer`                         | `e2e/pages/jobs-drawer.ts`          | The jobs drawer: its toggle (count, `aria-controls`), jobs by label, their state and actions                                                                                                   |
+| `FileActionDialog`, `ConflictDialog` | `e2e/pages/file-dialogs.ts`         | Dialogs of copy, move (target, policy), new folder, rename and delete (waiting, cancel); a job's conflict question                                                                             |
+| `UploadConflictDialog`               | `e2e/pages/file-dialogs.ts`         | The question about uploaded files whose names exist                                                                                                                                            |
+| `Pwa`                                | `e2e/pages/pwa.ts`                  | The manifest, the service worker, a newer build served, offline, shared files (their folder picker's title)                                                                                    |
+| `ClipboardBar`                       | `e2e/pages/clipboard-bar.ts`        | Clipboard drafts (by what they hold) with Paste and Clear; the "New clipboard" or "Add to existing" question                                                                                   |
+| `FolderPicker`                       | `e2e/pages/folder-picker.ts`        | The folder picker: start groups (open tabs, roots, bookmarks, tab sets), folders, up, choose, cancel                                                                                           |
+| `CommandMenus`, `TabSetDialog`       | `e2e/pages/menus.ts`                | Menus (`menu`, `menuitem`): file ("File actions"), tab, path, "More actions", "Sort", "Selection"; where a menu opened (at a point, below an element), shortcut hints; the tab set name dialog |
+| `ListMouse`                          | `e2e/pages/mouse.ts`                | The mouse in lists and tab strips: right click, right drag across rows, right hold until a menu shows, middle click; counting browser context menus nobody kept away                           |
+| `PanelSplitter`                      | `e2e/pages/panel-splitter.ts`       | The splitter between the dual layout's panels ("Panel width" `separator`): drag, ratio tip, double click, keys, panel widths                                                                   |
+| `BookmarksList`                      | `e2e/pages/menus.ts`                | Roots, bookmarks and saved tab sets: the header's dialog (dual layout) or the "Bookmarks" page (single layout)                                                                                 |
+| `SingleLayout`                       | `e2e/pages/single-layout.ts`        | The single layout: one tab strip, shown list, phantom pages, action bar, drop targets, row gestures by real touch                                                                              |
+| `SinglePager`                        | `e2e/pages/single-pager.ts`         | The single layout's pages (`SingleLayout` extends it): paging swipes, direction lock, pull to refresh                                                                                          |
+| `FileRows`                           | `e2e/pages/file-rows.ts`            | Rows of a file list and its selection, shared by `FilePanel` and `SinglePager`                                                                                                                 |
+| `SingleLayoutChecks`                 | `e2e/pages/single-layout-checks.ts` | Geometry on a phone: touch target hit areas, 44 px rows, order of the parts, one-row header, path alignment                                                                                    |
+| `Touch`                              | `e2e/pages/touch.ts`                | Real touch input over CDP `Input.dispatchTouchEvent`: tap, hold, long-press, swipe, touch drag                                                                                                 |
 
 The roots overview is a `FilePanel` showing roots. The cursor is exposed only through the
 listbox's `aria-activedescendant`, so `FilePanel.cursor()` follows that reference; row names in
@@ -96,15 +98,20 @@ object.
 How a row looks is read from computed styles of the row an accessible reference names, never from
 classes (`FileRows`): the cursor row is the listbox's `aria-activedescendant`, and
 `expectCursorDrawn("active" | "inactive" | "none")` reads its `outline-style` (solid in the active
-panel, dashed in the other one, none on touch) and expects no fill. `expectSelectionColour(selected,
-unselected)` expects a selected row in another text colour than an unselected one, at normal weight
-and with no fill, also under the cursor. `expectNoListFrame()` expects no ring or outline on the
+panel, dashed in the other one, none on touch) and expects the cursor fill in the active panel
+only. `expectSelectionColour(selected, unselected)` expects a selected row in another text colour
+than an unselected one, at normal weight and with no fill of its own (under the active cursor it
+has the cursor's fill). `expectNoListFrame()` expects no ring or outline on the
 list itself (the active panel shows in its cursor and its accent-tinted path row only). Colours are
 compared between rows, not with literal values, so the specs hold in both themes.
 
 The drop action dialog ("Copy or move", with "Copy here" and "Move here") is a `FileActionDialog`
-title. Mouse drags (`FilePanel.dragRowTo`) move the pointer in steps like a hand does, so the drag
-sensors start as for a user. Touch helpers take their thresholds (long-press time, direction lock,
+title. Mouse drags (`FilePanel.dragRowTo`, `ListMouse.rightDragAcross`, `PanelSplitter.dragBy`)
+move the pointer in steps like a hand does, so the drag sensors start as for a user. Menus are
+named by their items' accessible names (`aria-label`), so shortcut hints never count as text. The
+browser's own context menu cannot be seen by the page: `ListMouse.watchNativeMenus()` counts
+`contextmenu` events that reach the window without `defaultPrevented`, and
+`expectNoNativeMenu()` expects none (`desktop-mouse.spec.ts`). Touch helpers take their thresholds (long-press time, direction lock,
 edge exclusion, pull distance, 44 px targets) from `web-core/gestures`, so tests and app agree;
 `mobile-thresholds.spec.ts` touches just inside and just outside each of them. A swipe rests the
 finger before lifting it, so Chrome starts no fling (a tap during a fling only stops it, no click,

@@ -20,7 +20,7 @@ test("resizing across the breakpoint keeps every tab and the selection", async (
   await app.right.expectFolder("Movies");
   await app.left.tab("src").click();
   await app.left.expectFolder("src");
-  await app.left.click("a.txt");
+  await app.left.click("a.txt", ["Control"]);
   await app.left.click("c.txt", ["Control"]);
   await app.left.expectSelected(["a.txt", "c.txt"]);
   await app.left.expectCursor("c.txt");

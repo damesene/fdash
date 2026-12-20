@@ -836,6 +836,7 @@ Default desktop keymap (all remappable, conflicts detected):
 | Enter | Open entry (a file a VFS provider can open is mounted as a folder) |
 | Backspace | Parent directory (at a mount's root: the folder holding the archive) |
 | Insert, Space | Toggle selection and move cursor down |
+| Shift+F10, ContextMenu | Context menu of the cursor row (or the selection) |
 | Shift+Up / Shift+Down | Extend selection |
 | Ctrl+A | Select all |
 | Numpad + / Numpad − | Select or deselect by pattern |
@@ -869,7 +870,11 @@ Plugin commands may recommend default keys in their manifest (for example Alt+F5
 
 - Two panels, each with a tab strip, an editable path bar with breadcrumbs that read like the path (`/` for the roots overview, then the root and each folder separated by `/`; copying all of them gives the exact text form, which the edit field opens; a roots-overview tab is titled `/`; the edit field shows the text form, `/` on the roots overview), a details list (name, extension, size, modified, plugin columns) and a status line (selection count and size, free space).
 - Function-key bar at the bottom; jobs indicator with a badge, opening a jobs drawer with progress, cancel and pending questions.
-- Mouse: click selects, Ctrl+click toggles, Shift+click selects a range, double-click opens, right-click opens the context menu, drag and drop works between panels and onto tab headers.
+- Mouse (owner decision 2026-12-20, Total Commander style; fine pointer, touch unchanged), decided by a pure pointer policy in `web-core` (`listing/pointer-policy.ts`): a left click moves the cursor only; Ctrl+click toggles the mark; Shift+click marks the range from the cursor, as in Windows Explorer; double-click opens. A right click toggles the mark of the row under the pointer and moves the cursor there; the right button held and dragged over rows paints marks (the first row's state decides mark or unmark for the whole drag); the right button held about 500 ms without moving opens the context menu at the pointer for that row (the row gets the cursor; on the selection when the row is marked, else on the row alone). Shift+F10 and the ContextMenu key open the context menu at the cursor row. A middle click on a folder row opens it in a new background tab of the same panel; a middle click on a tab closes it (the last tab of a panel and locked tabs stay). The browser's own context menu never opens in file lists, tab strips and path rows (text fields keep it). Drag and drop with the left button works between panels and onto tab headers.
+- The cursor row is drawn like Total Commander's (owner decision 2026-12-20): a pale accent fill with a thin accent outline in the active panel, a dashed outline without a fill in the other one; selected rows keep their selection text colour on the fill.
+- Device setting "Mouse selection": "Total Commander" (default) or "Standard" (a click selects the row alone, Ctrl and Shift extend; a right click selects an unmarked row alone and opens the context menu at once).
+- Menus opened with the mouse or the keyboard are popups at the pointer or at the element they belong to, never centred dialogs; on coarse input they stay bottom sheets. Their items (file context menu, tab menu: close, close others, close all tabs keeping one tab per panel, copy tab to other panel, duplicate, lock, set as home, save tab set, bookmark) are data from `web-core` with the keymap's shortcut hints.
+- A splitter between the two panels (owner decision 2026-12-20): a 1 px line with an 8 px grab zone, accent colour on hover and while dragging, a tip with the ratio ("60 : 40") while dragging, double-click back to exactly 50 : 50, a minimum panel width, keyboard focusable (`role="separator"`: Left and Right by 5 %, Home and End to the limits, Enter to 50 : 50). The ratio is stored per device.
 
 ### 11.7 Mobile interaction (MiXplorer-inspired)
 

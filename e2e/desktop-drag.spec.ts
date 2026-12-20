@@ -22,7 +22,8 @@ async function openWork(app: FdashApp): Promise<void> {
 test("drags the selection onto the other panel and copies it there", async ({ page }) => {
   const app = new FdashApp(page);
   await openWork(app);
-  await app.left.click("a.txt");
+  // A plain click only moves the cursor (Total Commander mouse); Ctrl+click marks.
+  await app.left.click("a.txt", ["Control"]);
   await app.left.click("b.txt", ["Control"]);
   await expect(app.left.selectedRows).toHaveCount(2);
   await app.left.dragRowTo("b.txt", app.right.list);

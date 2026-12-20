@@ -46,6 +46,8 @@ test("bookmarks a tab's folder from the tab menu and opens it from the Bookmarks
   await app.menus.expectItems("Tab Movies", [
     "Close tab",
     "Close other tabs",
+    "Close all tabs",
+    "Copy tab to other panel",
     "Duplicate tab",
     "Lock tab",
     "Set as home",

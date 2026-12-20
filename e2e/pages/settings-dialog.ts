@@ -22,6 +22,15 @@ export class SettingsDialog {
     await this.dialog.getByLabel("Touch sizes").selectOption({ label: density });
   }
 
+  /** How the mouse selects in file lists on this device. */
+  async chooseMouseSelection(mode: "Total Commander" | "Standard"): Promise<void> {
+    const option =
+      mode === "Total Commander"
+        ? "Total Commander (right button marks, hold for the menu)"
+        : "Standard (click selects, right button opens the menu)";
+    await this.dialog.getByLabel("Mouse selection").selectOption({ label: option });
+  }
+
   async setShowHidden(show: boolean): Promise<void> {
     await this.dialog.getByRole("checkbox", { name: "Show hidden files" }).setChecked(show);
   }
