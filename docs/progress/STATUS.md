@@ -10,7 +10,11 @@ generated dummy data only.
 
 ## To confirm afterwards
 
-Decisions taken without the owner that the owner should confirm or change.
+None open. New rows start at C-48.
+
+## Confirmed decisions
+
+Decisions taken without the owner. On 2026-12-20 the owner delegated the decisions with a clear answer; C-1 to C-47 are accepted as listed (rows marked superseded below stay superseded).
 
 | ID   | Decision                                                                                                                                                                      | Reason                                                                                                                                  | Alternatives considered                                                                                   | Recommendation                                                            | Confidence  | Cost to change                        |
 | ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- | ----------- | ------------------------------------- |
@@ -80,7 +84,7 @@ Superseded by the owner's additions of 2026-12-19: C-3 (unsupported entries; nam
 
 See [open-questions.md](open-questions.md): OQ-1 (route layer), OQ-2 (tsc or tsup), OQ-3 (where
 the transport-neutral core API lives, review F-01), OQ-4 (plugin install confirmation in the API),
-OQ-5 (interrupted plugin tasks across a plugin upgrade). None blocks work; defaults are in place.
+OQ-5 (interrupted plugin tasks across a plugin upgrade). OQ-1, OQ-2, OQ-4 and OQ-5 were decided on 2026-12-20 (recommended options); OQ-3 is open, its default is in place.
 
 ## Manual verification
 

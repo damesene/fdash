@@ -1,6 +1,6 @@
 # ADR-0013: Plugin code in a job runs in a sandbox process
 
-- **Status:** Proposed
+- **Status:** Accepted (owner delegation, 2026-12-20)
 - **Date:** 2026-12-19
 
 ## Context

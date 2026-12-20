@@ -16,6 +16,7 @@ recommendation with confidence, the default used if unanswered, and how hard it 
 - **Recommendation:** A, confidence medium-high.
 - **Default without an answer:** A stays; the brief's stack table is updated when the owner confirms.
 - **Cost of change later:** low, one file (`apps/server/src/transport/http/register-route.ts`).
+- **Decided 2026-12-20 (owner delegation):** A (own route layer, ADR-0008).
 
 ## OQ-2: Build Node packages with `tsc -b` or tsup?
 
@@ -30,6 +31,7 @@ recommendation with confidence, the default used if unanswered, and how hard it 
 - **Recommendation:** A for packages and apps; decide plugin bundling in M5. Confidence medium-high.
 - **Default without an answer:** A stays.
 - **Cost of change later:** low, only build scripts change.
+- **Decided 2026-12-20 (owner delegation):** A (`tsc -b`, ADR-0009); plugin bundling is decided in M5.
 
 ## OQ-3: Where does the transport-neutral core API live (review finding F-01)?
 
@@ -74,6 +76,7 @@ recommendation with confidence, the default used if unanswered, and how hard it 
 - **Recommendation:** A, confidence high.
 - **Default without an answer:** A is drafted in contracts in M5; nothing before M5 depends on it.
 - **Cost of change later:** low until M5.
+- **Decided 2026-12-20 (owner delegation):** A (two calls: stage, then confirm), drafted in M5.
 
 ## OQ-5: Interrupted plugin tasks across a plugin upgrade or removal (recheck finding N-04)
 
@@ -90,3 +93,4 @@ recommendation with confidence, the default used if unanswered, and how hard it 
 - **Default without an answer:** A, implemented with plugin tasks in M5 (`pluginVersion` is added to
   the job model then).
 - **Cost of change later:** low until M5.
+- **Decided 2026-12-20 (owner delegation):** A (store `pluginVersion`; removed plugin fails the task, changed version restarts it), implemented in M5.

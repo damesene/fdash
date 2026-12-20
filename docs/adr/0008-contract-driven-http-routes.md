@@ -1,6 +1,6 @@
 # ADR-0008: Contract-driven HTTP routes without fastify-type-provider-zod
 
-- **Status:** Proposed
+- **Status:** Accepted (owner delegation, 2026-12-20)
 - **Date:** 2026-12-19
 
 ## Context
