@@ -5,6 +5,7 @@ import { createI18n } from "./i18n/i18n.ts";
 import { browserPlatform } from "./infrastructure/browser-platform.ts";
 import { reloadOnMissingChunks } from "./infrastructure/chunk-reload.ts";
 import { HttpCoreClient } from "./infrastructure/http-core-client.ts";
+import { sessionStore } from "./infrastructure/session-storage.ts";
 import { watchServerVersions } from "./infrastructure/version-watcher.ts";
 import "./styles.css";
 
@@ -18,12 +19,13 @@ let reloadSuggested = false;
 const reloadListeners = new Set<() => void>();
 const reload = () => window.location.reload();
 
-reloadOnMissingChunks(window.sessionStorage);
+const storage = sessionStore();
+reloadOnMissingChunks(storage);
 
 const client = new HttpCoreClient();
 watchServerVersions(client, {
   reload,
-  storage: window.sessionStorage,
+  storage,
   onReloadSuggested: () => {
     reloadSuggested = true;
     for (const listener of reloadListeners) listener();

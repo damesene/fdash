@@ -18,9 +18,16 @@ export function SettingsDialog({ settings, saving, onSave, onClose }: SettingsDi
   const [dateFormat, setDateFormat] = useState(settings.dateFormat);
   const [sizeFormat, setSizeFormat] = useState(settings.sizeFormat);
   const [showHidden, setShowHidden] = useState(settings.showHidden);
-  const first = useRef<HTMLSelectElement>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
 
-  useEffect(() => first.current?.focus(), []);
+  // A modal <dialog>: the rest of the page is inert (Tab stays inside, the app keymap sees a
+  // dialog), and closing returns focus to where it was (brief 11.10).
+  useEffect(() => {
+    const element = dialog.current;
+    if (element === null) return undefined;
+    if (!element.open) element.showModal();
+    return () => element.close();
+  }, []);
 
   const patch: SettingsPatch = {
     ...(theme === settings.theme ? {} : { theme }),
@@ -30,15 +37,18 @@ export function SettingsDialog({ settings, saving, onSave, onClose }: SettingsDi
   };
 
   return (
-    <div className="fd-dialog-backdrop">
+    <dialog
+      ref={dialog}
+      aria-labelledby={titleId}
+      className="fd-dialog"
+      onCancel={(event) => {
+        // Escape: the app closes the dialog itself, so its state stays the source of truth.
+        event.preventDefault();
+        onClose();
+      }}
+    >
       <form
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        className="fd-dialog"
-        onKeyDown={(event) => {
-          if (event.key === "Escape") onClose();
-        }}
+        className="fd-dialog-form"
         onSubmit={(event) => {
           event.preventDefault();
           onSave(patch);
@@ -48,7 +58,8 @@ export function SettingsDialog({ settings, saving, onSave, onClose }: SettingsDi
         <label>
           {t("settings.theme")}
           <select
-            ref={first}
+            // biome-ignore lint/a11y/noAutofocus: a modal dialog focuses its first control (WAI-ARIA dialog pattern).
+            autoFocus
             value={theme}
             onChange={(event) => setTheme(event.target.value as typeof theme)}
           >
@@ -94,6 +105,6 @@ export function SettingsDialog({ settings, saving, onSave, onClose }: SettingsDi
           </button>
         </div>
       </form>
-    </div>
+    </dialog>
   );
 }

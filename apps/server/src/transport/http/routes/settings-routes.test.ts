@@ -66,6 +66,23 @@ describe("settings routes", () => {
     });
   });
 
+  it("answers a repeated Idempotency-Key with the first result instead of a CONFLICT", async () => {
+    const send = () =>
+      app.inject({
+        method: "PATCH",
+        url: "/api/v1/me/settings",
+        headers: { [CSRF_HEADER]: "1", "if-match": '"0"', "idempotency-key": "settings-0001" },
+        payload: { theme: "dark" },
+      });
+    const first = await send();
+    const retried = await send();
+    expect(first.statusCode).toBe(200);
+    expect(retried.statusCode).toBe(200);
+    expect(retried.json()).toEqual(first.json());
+    const stored = await app.inject({ method: "GET", url: "/api/v1/me/settings" });
+    expect(stored.json()).toMatchObject({ revision: 1 });
+  });
+
   it("answers CONFLICT with the current revision when the settings changed meanwhile", async () => {
     expect((await patch({ theme: "dark" }, '"0"')).statusCode).toBe(200);
     const stale = await patch({ theme: "light" }, '"0"');

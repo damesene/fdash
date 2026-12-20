@@ -1,4 +1,4 @@
-export { BROWSE_COMMANDS, type BrowseContext, parentOf } from "./commands/browse-commands.ts";
+export { BROWSE_COMMANDS, type BrowseContext, navigateIn, parentOf } from "./commands/browse-commands.ts";
 export { type Command, type CommandOutcome, CommandRegistry } from "./commands/command-registry.ts";
 export { canonicalChord, chordOf, isTypingKey, type KeyInput, keyName } from "./keymap/chord.ts";
 export {
@@ -8,6 +8,7 @@ export {
   type Keymap,
   type KeymapBindings,
 } from "./keymap/keymap.ts";
+export { clickRow, type QuickSearchState, typeInQuickSearch } from "./listing/interaction.ts";
 export {
   type CursorMove,
   cursorRow,

@@ -35,6 +35,8 @@ export interface BrowseContext {
   readonly openFile: (path: VfsPathDto) => void;
   /** Loads a panel's listing again. */
   readonly refresh: (panel: PanelIndex) => void;
+  /** Turns a panel's path bar into a text field (the user types a path). */
+  readonly editPath: (panel: PanelIndex) => void;
 }
 
 type BrowseCommand = Command<BrowseContext>;
@@ -51,13 +53,23 @@ function moveTo(context: BrowseContext, name: EntryNameDto | null): void {
   context.dispatch({ type: "setCursor", name });
 }
 
-/** Navigates the active tab, or opens a new tab when the active one is locked. */
-function go(context: BrowseContext, location: TabLocation, cursor: EntryNameDto | null = null): void {
-  const tab = activeTab(context.workspace);
+/**
+ * Shows `location` in a panel's active tab, or in a new tab of that panel when the active one is
+ * locked; the panel becomes the active one. Every navigation (keys, breadcrumbs, a typed path) goes
+ * through here, so locks behave the same everywhere.
+ */
+export function navigateIn(
+  context: Pick<BrowseContext, "workspace" | "dispatch" | "newTabId">,
+  panel: PanelIndex,
+  location: TabLocation,
+  cursor: EntryNameDto | null = null,
+): void {
+  const tab = activeTab(context.workspace, panel);
+  context.dispatch({ type: "focusPanel", panel });
   if (tab.locked) {
     context.dispatch({
       type: "openTab",
-      panel: context.workspace.activePanel,
+      panel,
       id: context.newTabId(),
       location,
       defaults: { sort: tab.sort, viewMode: tab.viewMode, showHidden: tab.showHidden },
@@ -66,6 +78,10 @@ function go(context: BrowseContext, location: TabLocation, cursor: EntryNameDto 
     return;
   }
   context.dispatch({ type: "navigate", location, cursor });
+}
+
+function go(context: BrowseContext, location: TabLocation, cursor: EntryNameDto | null = null): void {
+  navigateIn(context, context.workspace.activePanel, location, cursor);
 }
 
 /** The parent of a location and the name to put the cursor on. `undefined` in the roots overview. */
@@ -102,6 +118,8 @@ function extend(id: string, titleKey: string, by: 1 | -1): BrowseCommand {
   return {
     id,
     titleKey,
+    // The roots overview has nothing to select.
+    isEnabled: (context) => activeTab(context.workspace).location !== null,
     run: (context) => {
       const view = rows(context);
       const tab = activeTab(context.workspace);
@@ -270,13 +288,18 @@ export const BROWSE_COMMANDS: readonly BrowseCommand[] = [
       id: panel === 0 ? "root.chooseLeft" : "root.chooseRight",
       titleKey: panel === 0 ? "commands.root.chooseLeft" : "commands.root.chooseRight",
       // Shows the roots overview in that panel, cursor on the root shown now.
-      run: ({ workspace, dispatch }) => {
-        const location = activeTab(workspace, panel).location;
-        dispatch({ type: "focusPanel", panel });
-        if (location !== null) dispatch({ type: "navigate", location: null, cursor: location.rootId });
+      run: (context) => {
+        const location = activeTab(context.workspace, panel).location;
+        if (location === null) context.dispatch({ type: "focusPanel", panel });
+        else navigateIn(context, panel, null, location.rootId);
       },
     }),
   ),
+  {
+    id: "path.edit",
+    titleKey: "commands.path.edit",
+    run: ({ workspace, editPath }) => editPath(workspace.activePanel),
+  },
   {
     id: "view.refresh",
     titleKey: "commands.view.refresh",

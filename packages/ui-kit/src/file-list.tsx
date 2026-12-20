@@ -101,6 +101,12 @@ export function FileList(props: FileListProps) {
   const last = Math.min(rows.length, first + pageRows + 2 * OVERSCAN);
   const rowId = (index: number) => `${id}-row-${index}`;
   const cursorRow = rows[cursorIndex];
+  // The cursor row is always rendered, so `aria-activedescendant` never names a missing element
+  // (the viewport may not have scrolled to it yet).
+  const rendered: number[] = [];
+  if (cursorRow !== undefined && cursorIndex < first) rendered.push(cursorIndex);
+  for (let index = first; index < last; index += 1) rendered.push(index);
+  if (cursorRow !== undefined && cursorIndex >= last) rendered.push(cursorIndex);
 
   const click = (index: number) => (event: MouseEvent) => {
     props.onRowClick(index, { toggle: event.ctrlKey || event.metaKey, range: event.shiftKey });
@@ -135,8 +141,9 @@ export function FileList(props: FileListProps) {
         onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
       >
         <div style={{ height: rows.length * FILE_ROW_HEIGHT, position: "relative" }}>
-          {rows.slice(first, last).map((row, offset) => {
-            const index = first + offset;
+          {rendered.map((index) => {
+            const row = rows[index];
+            if (row === undefined) return null;
             return (
               // biome-ignore lint/a11y/useFocusableInteractive: options of an aria-activedescendant listbox are not focusable themselves; the listbox holds focus.
               // biome-ignore lint/a11y/useKeyWithClickEvents: keys reach the list through the app keymap on the focused listbox.
@@ -145,6 +152,8 @@ export function FileList(props: FileListProps) {
                 id={rowId(index)}
                 role="option"
                 aria-selected={row.selected}
+                aria-setsize={rows.length}
+                aria-posinset={index + 1}
                 aria-label={row.name}
                 aria-description={row.description}
                 className={[

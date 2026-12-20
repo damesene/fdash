@@ -32,6 +32,9 @@ describe("chords", () => {
     expect(canonicalChord("shift+ctrl+a")).toBe("Ctrl+Shift+A");
     expect(canonicalChord("Alt+Alt+X")).toBeNull();
     expect(canonicalChord("Ctrl+")).toBeNull();
+    expect(canonicalChord("Ctrl+Kye")).toBeNull();
+    expect(canonicalChord("alt+arrowup")).toBeNull();
+    expect(canonicalChord("Alt+ArrowUp")).toBe("Alt+ArrowUp");
   });
 
   it("tell typing for quick search apart from shortcuts", () => {

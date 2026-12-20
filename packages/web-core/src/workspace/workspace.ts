@@ -79,6 +79,11 @@ export type WorkspaceAction =
   | { readonly type: "setSort"; readonly sort: SortSpec }
   | { readonly type: "setViewMode"; readonly viewMode: ViewMode }
   | { readonly type: "setShowHidden"; readonly showHidden: boolean }
+  /**
+   * The user's view defaults arrived (settings load after the first tabs exist): every tab takes
+   * them. Sent once at startup, before the user can have changed a tab's view.
+   */
+  | { readonly type: "applyTabDefaults"; readonly defaults: TabDefaults }
   | { readonly type: "setLocked"; readonly tabId: string; readonly locked: boolean }
   | { readonly type: "swapPanels" };
 
@@ -270,6 +275,23 @@ export function workspaceReducer(state: WorkspaceState, action: WorkspaceAction)
       return updateActiveTab(state, (tab) =>
         tab.showHidden === action.showHidden ? tab : { ...tab, showHidden: action.showHidden },
       );
+    case "applyTabDefaults": {
+      const { sort, viewMode, showHidden } = action.defaults;
+      const apply = (tab: TabState): TabState =>
+        tab.sort.key === sort.key &&
+        tab.sort.dir === sort.dir &&
+        tab.viewMode === viewMode &&
+        tab.showHidden === showHidden
+          ? tab
+          : { ...tab, sort, viewMode, showHidden };
+      const update = (panel: PanelState): PanelState => {
+        const tabs = panel.tabs.map(apply);
+        return tabs.every((tab, index) => tab === panel.tabs[index]) ? panel : { ...panel, tabs };
+      };
+      const [left, right] = state.panels;
+      const panels = [update(left), update(right)] as const;
+      return panels[0] === left && panels[1] === right ? state : { ...state, panels };
+    }
     case "setLocked": {
       const panelIndex = panelOf(state, action.tabId);
       if (panelIndex === undefined) return state;

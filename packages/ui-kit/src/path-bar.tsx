@@ -16,6 +16,10 @@ export interface PathBarProps {
   readonly onCrumb: (index: number) => void;
   /** A path typed by the user; the app parses and opens it. */
   readonly onSubmit: (text: string) => void;
+  /** Changes whenever the app asks for the text field (the "edit path" command). */
+  readonly editToken: number;
+  /** Editing ended with Enter or Escape; the app returns focus to the list. */
+  readonly onDone: () => void;
 }
 
 /**
@@ -31,6 +35,16 @@ export function PathBar(props: PathBarProps) {
     if (editing) input.current?.select();
   }, [editing]);
 
+  // Only a new token opens the field; the text changing on navigation must not.
+  const handledToken = useRef(props.editToken);
+  if (handledToken.current !== props.editToken) {
+    handledToken.current = props.editToken;
+    if (!editing) {
+      setDraft(props.text);
+      setEditing(true);
+    }
+  }
+
   if (editing) {
     return (
       <form
@@ -38,6 +52,7 @@ export function PathBar(props: PathBarProps) {
         onSubmit={(event) => {
           event.preventDefault();
           setEditing(false);
+          props.onDone();
           props.onSubmit(draft);
         }}
       >
@@ -47,7 +62,11 @@ export function PathBar(props: PathBarProps) {
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
           onKeyDown={(event) => {
-            if (event.key === "Escape") setEditing(false);
+            // Escape belongs to the field here: it must not also clear the selection.
+            if (event.key !== "Escape") return;
+            event.preventDefault();
+            setEditing(false);
+            props.onDone();
           }}
           onBlur={() => setEditing(false)}
         />

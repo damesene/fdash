@@ -20,7 +20,7 @@ import {
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { crumbsOf } from "../features/panel/crumbs.ts";
-import { formatDate, formatSize } from "../features/panel/format.ts";
+import { createFormatters, type Formatters } from "../features/panel/format.ts";
 import type { PanelView } from "../features/panel/use-panel-view.ts";
 
 export interface PanelProps {
@@ -46,31 +46,32 @@ export interface PanelProps {
   readonly onNavigate: (location: TabLocation) => void;
   readonly onSubmitPath: (text: string) => void;
   readonly onDownloadCurrent: () => void;
+  /** Changes whenever the path bar should open its text field. */
+  readonly editToken: number;
+  /** Editing the path ended (Enter or Escape). */
+  readonly onPathDone: () => void;
 }
 
 /** One file panel: tab strip, path bar, file list and status line (brief 11.6). */
 export function Panel(props: PanelProps) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const tab = props.panel.tabs.find((candidate) => candidate.id === props.panel.activeTabId);
   if (tab === undefined) throw new Error("Workspace invariant broken: the active tab is not in its panel");
   const panelName = props.index === 0 ? t("panel.left") : t("panel.right");
-  const locale = i18n.language;
   const { dateFormat, sizeFormat } = props.formats;
+  const formats = useMemo(() => createFormatters({ dateFormat, sizeFormat }), [dateFormat, sizeFormat]);
 
-  const selected = useMemo(() => new Set(tab.selection.map(nameKey)), [tab.selection]);
-  const rows = useMemo(
-    () =>
-      props.view.rows.map(
-        (row): FileListRow =>
-          toFileListRow(row, selected.has(nameKey(row.name)), {
-            dateFormat,
-            sizeFormat,
-            locale,
-            readOnly: t("panel.readOnly"),
-          }),
-      ),
-    [props.view.rows, selected, dateFormat, sizeFormat, locale, t],
+  // Formatting every row is the costly part; it does not depend on the selection, which changes
+  // with every Space or Insert. Marking selected rows afterwards is a cheap pass.
+  const cells = useMemo(
+    () => props.view.rows.map((row): FileListRow => toFileListRow(row, formats, t("panel.readOnly"))),
+    [props.view.rows, formats, t],
   );
+  const rows = useMemo(() => {
+    if (tab.selection.length === 0) return cells;
+    const selected = new Set(tab.selection.map(nameKey));
+    return cells.map((cell) => (selected.has(cell.key) ? { ...cell, selected: true } : cell));
+  }, [cells, tab.selection]);
   const cursorIndex = Math.max(0, indexOfName(props.view.rows, tab.cursor));
   const crumbs = crumbsOf(tab.location, props.roots, t("panel.roots"));
   const folder = crumbs.at(-1)?.label ?? "";
@@ -103,6 +104,8 @@ export function Panel(props: PanelProps) {
           if (crumb !== undefined) props.onNavigate(crumb.location);
         }}
         onSubmit={props.onSubmitPath}
+        editToken={props.editToken}
+        onDone={props.onPathDone}
       />
       {props.view.status === "error" ? (
         <div className="fd-panel-error">
@@ -152,37 +155,29 @@ export function Panel(props: PanelProps) {
                 : summary.count > 0
                   ? t("panel.selection", {
                       count: summary.count,
-                      total: props.view.rows.length,
-                      size: formatSize(summary.bytes, sizeFormat, locale),
+                      selected: formats.count(summary.count),
+                      total: formats.count(props.view.rows.length),
+                      size: formats.size(summary.bytes),
                     })
-                  : t("panel.items", { count: props.view.rows.length })}
+                  : t("panel.items", {
+                      count: props.view.rows.length,
+                      formatted: formats.count(props.view.rows.length),
+                    })}
       </p>
     </section>
   );
 }
 
-function toFileListRow(
-  row: Row,
-  selected: boolean,
-  options: {
-    dateFormat: "locale" | "iso";
-    sizeFormat: "binary" | "decimal";
-    locale: string;
-    readOnly: string;
-  },
-): FileListRow {
+function toFileListRow(row: Row, formats: Formatters, readOnly: string): FileListRow {
   return {
     key: nameKey(row.name),
     name: row.displayName,
     ext: extensionOf(row),
-    size:
-      row.kind === "file" && row.size !== undefined
-        ? formatSize(row.size, options.sizeFormat, options.locale)
-        : "",
-    modified: row.kind === "root" ? "" : formatDate(row.mtimeMs, options.dateFormat, options.locale),
+    size: row.kind === "file" && row.size !== undefined ? formats.size(row.size) : "",
+    modified: row.kind === "root" ? "" : formats.date(row.mtimeMs),
     kind: row.kind,
-    selected,
+    selected: false,
     hidden: row.isHidden,
-    ...(row.readOnly ? { description: options.readOnly } : {}),
+    ...(row.readOnly ? { description: readOnly } : {}),
   };
 }

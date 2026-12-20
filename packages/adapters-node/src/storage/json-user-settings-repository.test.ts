@@ -69,6 +69,36 @@ describe("JsonUserSettingsRepository", () => {
     expect(readFileSync(join(dir, "users", owner, "settings.json"), "utf8")).toBe("{ not json");
   });
 
+  it("checks every stored file at startup and names the invalid one", async () => {
+    expect((await repository.verifyAll()).ok).toBe(true);
+    unwrap(await repository.update(owner, { theme: "dark" }, 0));
+    expect((await repository.verifyAll()).ok).toBe(true);
+    mkdirSync(join(dir, "users", "guest"), { recursive: true });
+    writeFileSync(join(dir, "users", "guest", "settings.json"), "{ not json");
+    const verified = await repository.verifyAll();
+    expect(!verified.ok && verified.error).toMatchObject({
+      code: "IO_ERROR",
+      details: { file: "users/guest/settings.json" },
+    });
+  });
+
+  it("reports a failed write without the OS path", async () => {
+    // The temporary file of the first write already exists, so creating it fails.
+    mkdirSync(join(dir, "users", owner), { recursive: true });
+    writeFileSync(join(dir, "users", owner, `.settings.json.${process.pid}-1.tmp`), "");
+    const update = await new JsonUserSettingsRepository(dir).update(owner, { theme: "dark" }, 0);
+    expect(!update.ok && update.error).toMatchObject({ code: "IO_ERROR", details: { reason: "EEXIST" } });
+    expect(JSON.stringify(!update.ok && update.error)).not.toContain(dir);
+  });
+
+  it("reports a settings file that cannot be read at all, and keeps serving later calls", async () => {
+    mkdirSync(join(dir, "users", owner, "settings.json"), { recursive: true });
+    const update = await repository.update(owner, { theme: "dark" }, 0);
+    expect(!update.ok && update.error).toMatchObject({ code: "IO_ERROR", details: { reason: "EISDIR" } });
+    expect(JSON.stringify(!update.ok && update.error)).not.toContain(dir);
+    expect((await repository.get(owner)).ok).toBe(false);
+  });
+
   it("refuses a file written by a newer fdash", async () => {
     mkdirSync(join(dir, "users", owner), { recursive: true });
     writeFileSync(

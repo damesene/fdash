@@ -26,14 +26,22 @@ if (!loaded.ok) {
 const config = loaded.config;
 const logger = PinoLogger.create({ level: config.server.logLevel });
 
+// State files live next to the configuration (`/config/users/<userId>/settings.json`, brief 13).
+const settings = new JsonUserSettingsRepository(dirname(configFile));
+const stored = await settings.verifyAll();
+if (!stored.ok) {
+  // Brief 10.2: an invalid state file stops startup; it is never silently replaced.
+  console.error(`${stored.error.message}: ${JSON.stringify(stored.error.details)}`);
+  process.exit(1);
+}
+
 const core = createCore({
   roots: await LocalRootRegistry.open(config.roots),
   identity: new SingleUserIdentityProvider(),
   access: new AllowAllAccessPolicy(),
   logger,
   clock: new SystemClock(),
-  // State files live next to the configuration (`/config/users/<userId>/settings.json`, brief 13).
-  settings: new JsonUserSettingsRepository(dirname(configFile)),
+  settings,
 });
 
 const app = await createHttpServer(core, {

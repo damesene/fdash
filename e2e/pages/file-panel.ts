@@ -36,6 +36,22 @@ export class FilePanel {
     return this.region.getByRole("tablist").getByRole("tab", { selected: true });
   }
 
+  /** Waits until the list is sorted by `column` (the pressed column header shows the direction). */
+  async expectSortedBy(column: "Name" | "Ext" | "Size" | "Modified", dir: "asc" | "desc"): Promise<void> {
+    await expect(
+      this.region.getByRole("button", {
+        name: `${column} ${dir === "asc" ? "▲" : "▼"}`,
+        exact: true,
+        pressed: true,
+      }),
+    ).toBeVisible();
+  }
+
+  /** The text field of the path bar (shown after Alt+L or the edit button). */
+  get pathField(): Locator {
+    return this.region.getByRole("textbox", { name: "Path" });
+  }
+
   get status(): Locator {
     return this.region.getByRole("status");
   }

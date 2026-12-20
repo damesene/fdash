@@ -216,21 +216,20 @@ body,
 .fd-function-keys kbd {
   font-weight: 700;
 }
-.fd-dialog-backdrop {
-  position: fixed;
-  inset: 0;
-  display: grid;
-  place-items: center;
+.fd-dialog::backdrop {
   background: color-mix(in srgb, CanvasText 30%, transparent);
 }
 .fd-dialog {
   background: var(--fd-bg);
   color: var(--fd-fg);
   padding: 1rem 1.25rem;
+  border: 1px solid var(--fd-border);
   border-radius: 0.5rem;
+  min-width: 22rem;
+}
+.fd-dialog-form {
   display: grid;
   gap: 0.75rem;
-  min-width: 22rem;
 }
 .fd-dialog h2 {
   margin: 0;

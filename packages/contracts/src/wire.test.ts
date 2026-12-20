@@ -11,6 +11,7 @@ import { JobSchema } from "./jobs.ts";
 import { PlanSchema } from "./plans.ts";
 import { parsePluginManifest } from "./plugins/manifest.ts";
 import { ListPluginsResponseSchema, PluginSchema } from "./plugins/plugin-dto.ts";
+import { UserSettingsResponseSchema } from "./settings.ts";
 import { RestartRequestSchema, RestartStateSchema } from "./system.ts";
 import { pathDto } from "./test-paths.ts";
 import { WsClientMessageSchema, WsServerMessageSchema } from "./ws.ts";
@@ -312,5 +313,29 @@ describe("revisions of user data", () => {
     expect(parseRevisionTag(revisionTag(7))).toBe(7);
     for (const bad of ['W/"7"', "7", '"07"', '"7", "8"', "*"])
       expect(parseRevisionTag(bad), bad).toBeUndefined();
+  });
+});
+
+describe("response enums (decisions log, G34)", () => {
+  it("tolerate added fields but refuse an unknown enum value, which needs a new API major version", () => {
+    const stored = {
+      revision: 1,
+      settings: {
+        theme: "dark",
+        dateFormat: "iso",
+        sizeFormat: "binary",
+        keymap: {},
+        defaultConflictPolicy: "ask",
+        newTabLocation: "home",
+        defaultViewMode: "details",
+        defaultSort: { key: "name", dir: "asc" },
+        showHidden: false,
+      },
+    };
+    expect(UserSettingsResponseSchema.safeParse({ ...stored, addedLater: 1 }).success).toBe(true);
+    expect(
+      UserSettingsResponseSchema.safeParse({ ...stored, settings: { ...stored.settings, theme: "sepia" } })
+        .success,
+    ).toBe(false);
   });
 });

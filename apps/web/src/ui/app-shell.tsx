@@ -6,14 +6,16 @@ import {
   type BrowseContext,
   buildKeymap,
   CommandRegistry,
+  clickRow,
   DEFAULT_DESKTOP_KEYMAP,
-  indexOfName,
   nameCollator,
+  navigateIn,
   type PanelIndex,
   type Platform,
-  quickSearch,
-  rangeNames,
+  type QuickSearchState,
+  type TabDefaults,
   type TabLocation,
+  typeInQuickSearch,
 } from "@fdash/web-core";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -56,7 +58,8 @@ export function AppShell({ store, platform, reloadSuggested, onReload }: AppShel
   const client = useCoreClient();
   const queryClient = useQueryClient();
   const workspace = useWorkspace(store);
-  const settings: UserSettingsDto = useSettings().data?.settings ?? DEFAULT_SETTINGS;
+  const settingsQuery = useSettings();
+  const settings: UserSettingsDto = settingsQuery.data?.settings ?? DEFAULT_SETTINGS;
   const save = useSaveSettings();
   const roots = useRoots().data ?? [];
   const collator = useMemo(() => nameCollator(i18n.language), [i18n.language]);
@@ -74,7 +77,8 @@ export function AppShell({ store, platform, reloadSuggested, onReload }: AppShel
   }, []);
   const pageSizes = useRef<[number, number]>([20, 20]);
   const [focusTokens, setFocusTokens] = useState<readonly [number, number]>([0, 0]);
-  const [quick, setQuick] = useState<{ readonly panel: PanelIndex; readonly query: string } | null>(null);
+  const [quick, setQuick] = useState<(QuickSearchState & { readonly panel: PanelIndex }) | null>(null);
+  const [editTokens, setEditTokens] = useState<readonly [number, number]>([0, 0]);
   const quickTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [messages, setMessages] = useState<readonly [string | null, string | null]>([null, null]);
   const [notice, setNotice] = useState<string | null>(null);
@@ -89,6 +93,28 @@ export function AppShell({ store, platform, reloadSuggested, onReload }: AppShel
 
   useEffect(() => platform.applyTheme(settings.theme), [platform, settings.theme]);
 
+  const tabDefaults: TabDefaults = useMemo(
+    () => ({
+      sort: settings.defaultSort,
+      viewMode: settings.defaultViewMode,
+      showHidden: settings.showHidden,
+    }),
+    [settings.defaultSort, settings.defaultViewMode, settings.showHidden],
+  );
+  // The first tabs exist before the settings load; they take the user's view defaults once (M2-01).
+  const defaultsApplied = useRef(false);
+  useEffect(() => {
+    if (settingsQuery.data === undefined || defaultsApplied.current) return;
+    defaultsApplied.current = true;
+    store.dispatch({ type: "applyTabDefaults", defaults: tabDefaults });
+  }, [settingsQuery.data, store, tabDefaults]);
+
+  const focusList = useCallback(
+    (panel: PanelIndex) =>
+      setFocusTokens((tokens) => (panel === 0 ? [tokens[0] + 1, tokens[1]] : [tokens[0], tokens[1] + 1])),
+    [],
+  );
+
   const openFile = useCallback(
     (path: VfsPathDto) => platform.download(client.contentUrl(formatPathText(path), "attachment")),
     [platform, client],
@@ -98,11 +124,7 @@ export function AppShell({ store, platform, reloadSuggested, onReload }: AppShel
     workspace: store.getState(),
     dispatch: store.dispatch,
     newTabId: store.newTabId,
-    tabDefaults: {
-      sort: settings.defaultSort,
-      viewMode: settings.defaultViewMode,
-      showHidden: settings.showHidden,
-    },
+    tabDefaults,
     rowsOf: (panel) => viewsRef.current[panel].rows,
     pageSize: pageSizes.current[store.getState().activePanel],
     openFile,
@@ -112,6 +134,13 @@ export function AppShell({ store, platform, reloadSuggested, onReload }: AppShel
         queryKey: location === null ? rootsQueryKey : listingQueryKey(formatPathText(location)),
       });
     },
+    editPath: (panel) =>
+      setEditTokens((tokens) => (panel === 0 ? [tokens[0] + 1, tokens[1]] : [tokens[0], tokens[1] + 1])),
+  });
+  const navigation = () => ({
+    workspace: store.getState(),
+    dispatch: store.dispatch,
+    newTabId: store.newTabId,
   });
   const contextRef = useRef(context);
   contextRef.current = context;
@@ -130,13 +159,10 @@ export function AppShell({ store, platform, reloadSuggested, onReload }: AppShel
       const state = store.getState();
       const panel = state.activePanel;
       const rows = viewsRef.current[panel].rows;
-      const cursor = indexOfName(rows, activeTab(state).cursor);
-      const continuing = quick !== null && quick.panel === panel;
-      const query = (continuing ? quick.query : "") + text;
-      // A new search starts after the cursor; a longer query may stay on the current row.
-      const found = quickSearch(rows, query, continuing ? Math.max(0, cursor) : cursor + 1, collator);
-      if (found !== null) store.dispatch({ type: "setCursor", name: found });
-      setQuick({ panel, query });
+      const previous = quick !== null && quick.panel === panel ? quick : null;
+      const next = typeInQuickSearch(previous, text, rows, activeTab(state).cursor, collator);
+      if (next.cursor !== null) store.dispatch({ type: "setCursor", name: next.cursor });
+      setQuick({ ...next.state, panel });
       clearTimeout(quickTimer.current);
       quickTimer.current = setTimeout(() => setQuick(null), QUICK_SEARCH_IDLE_MS);
     },
@@ -155,22 +181,9 @@ export function AppShell({ store, platform, reloadSuggested, onReload }: AppShel
     },
     onRowClick: (index: number, modifiers: { readonly toggle: boolean; readonly range: boolean }) => {
       store.dispatch({ type: "focusPanel", panel });
-      const rows = viewsRef.current[panel].rows;
-      const row = rows[index];
-      if (row === undefined) return;
       const tab = activeTab(store.getState(), panel);
-      if (tab.location !== null) {
-        if (modifiers.range) {
-          store.dispatch({ type: "select", names: rangeNames(rows, tab.cursor, row.name), mode: "replace" });
-        } else {
-          store.dispatch({
-            type: "select",
-            names: [row.name],
-            mode: modifiers.toggle ? "toggle" : "replace",
-          });
-        }
-      }
-      store.dispatch({ type: "setCursor", name: row.name });
+      for (const action of clickRow(tab, viewsRef.current[panel].rows, index, modifiers))
+        store.dispatch(action);
     },
     onRowOpen: (index: number) => {
       const row = viewsRef.current[panel].rows[index];
@@ -189,17 +202,18 @@ export function AppShell({ store, platform, reloadSuggested, onReload }: AppShel
       run("tab.new");
     },
     onNavigate: (location: TabLocation) => {
-      store.dispatch({ type: "focusPanel", panel });
-      store.dispatch({ type: "navigate", location });
+      navigateIn(navigation(), panel, location);
+      focusList(panel);
     },
     onSubmitPath: (text: string) => {
       void resolveTypedPath(client, text).then((result) => {
         if (!result.ok) return setMessage(panel, result.error.message);
         if (result.value === null) return setMessage(panel, t("panel.pathNotFolder", { path: text }));
-        store.dispatch({ type: "focusPanel", panel });
-        store.dispatch({ type: "navigate", location: result.value });
+        navigateIn(navigation(), panel, result.value);
+        focusList(panel);
       });
     },
+    onPathDone: () => focusList(panel),
     onDownloadCurrent: () => {
       const location = activeTab(store.getState(), panel).location;
       if (location !== null) openFile(location);
@@ -212,9 +226,12 @@ export function AppShell({ store, platform, reloadSuggested, onReload }: AppShel
       <header className="fd-header">
         <h1>{t("app.title")}</h1>
         <p className="fd-notice" role="status">
-          {notice}
+          {notice ??
+            (settingsQuery.isError
+              ? t("settings.loadFailed", { message: settingsQuery.error.message })
+              : null)}
         </p>
-        <button type="button" onClick={() => setSettingsOpen(true)}>
+        <button type="button" disabled={settingsQuery.isError} onClick={() => setSettingsOpen(true)}>
           {t("app.settings")}
         </button>
       </header>
@@ -234,6 +251,7 @@ export function AppShell({ store, platform, reloadSuggested, onReload }: AppShel
             quickSearch={quick?.panel === panel ? quick.query : null}
             focusToken={focusTokens[panel]}
             message={messages[panel]}
+            editToken={editTokens[panel]}
             {...panelHandlers(panel)}
           />
         ))}

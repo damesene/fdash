@@ -43,10 +43,10 @@ export const API_PREFIX = "/api/v1";
 export const CSRF_HEADER = "x-fdash";
 export const CSRF_HEADER_VALUE = "1";
 
-/** Body type of a successful response of a route, as the client receives it after validation. */
 /** The request body a client sends (the schema's input). */
 export type RouteBody<C extends RouteContract> = C["body"] extends z.ZodType ? z.input<C["body"]> : never;
 
+/** Body type of a successful response of a route, as the client receives it after validation. */
 export type RouteResponse<C extends RouteContract> = C["response"] extends z.ZodType
   ? z.output<C["response"]>
   : null;

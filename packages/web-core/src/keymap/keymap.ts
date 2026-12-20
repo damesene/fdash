@@ -43,6 +43,11 @@ export const DEFAULT_DESKTOP_KEYMAP: KeymapBindings = {
   "root.chooseRight": ["Alt+F2"],
   "view.refresh": ["Alt+R"],
   "view.toggleHidden": ["Alt+H"],
+  "view.sortBy.name": ["Ctrl+Alt+N"],
+  "view.sortBy.ext": ["Ctrl+Alt+E"],
+  "view.sortBy.size": ["Ctrl+Alt+S"],
+  "view.sortBy.mtime": ["Ctrl+Alt+D"],
+  "path.edit": ["Alt+L"],
   "panel.swap": ["Ctrl+U"],
 };
 

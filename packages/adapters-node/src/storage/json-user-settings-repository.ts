@@ -1,3 +1,4 @@
+import { readdir } from "node:fs/promises";
 import { join } from "node:path";
 import {
   DEFAULT_USER_SETTINGS,
@@ -85,17 +86,40 @@ export class JsonUserSettingsRepository implements UserSettingsRepository {
           `${process.pid}-${this.#writes}`,
         );
       } catch (error) {
-        return err(domainError("IO_ERROR", "The settings could not be saved", { reason: String(error) }));
+        // Only the error code: the message names OS paths, which never leave the server.
+        return err(domainError("IO_ERROR", "The settings could not be saved", { reason: errorCode(error) }));
       }
       return ok(next);
     };
     const previous = this.#queues.get(userId) ?? Promise.resolve();
     const result = previous.then(run, run);
     this.#queues.set(userId, result);
-    void result.finally(() => {
+    const forget = () => {
       if (this.#queues.get(userId) === result) this.#queues.delete(userId);
-    });
+    };
+    // Handles both outcomes, so a failed run never becomes an unhandled rejection here.
+    result.then(forget, forget);
     return result;
+  }
+
+  /**
+   * Reads every stored settings file once, at startup: an invalid file stops startup with a
+   * message naming the file and the problem (brief 10.2), instead of failing later on first use.
+   */
+  async verifyAll(): Promise<Result<void, DomainError>> {
+    let users: string[];
+    try {
+      users = await readdir(join(this.#folder, "users"));
+    } catch (error) {
+      if (errorCode(error) === "ENOENT") return ok(undefined);
+      throw error;
+    }
+    for (const user of users.sort()) {
+      if (!SAFE_USER_ID.test(user)) continue;
+      const read = await this.#read(user as UserId);
+      if (!read.ok) return read;
+    }
+    return ok(undefined);
   }
 
   /** The file of a user; user ids that are not safe as a folder name are refused. */
@@ -107,8 +131,6 @@ export class JsonUserSettingsRepository implements UserSettingsRepository {
 
   async #read(userId: UserId): Promise<Result<Revisioned<UserSettings>, DomainError>> {
     const file = this.#file(userId);
-    const read = await readJsonFile(file);
-    if (read.status === "missing") return ok({ value: DEFAULT_USER_SETTINGS, revision: 0 });
     const invalid = (message: string) =>
       err(
         domainError("IO_ERROR", "Stored settings are unreadable", {
@@ -116,6 +138,13 @@ export class JsonUserSettingsRepository implements UserSettingsRepository {
           reason: message,
         }),
       );
+    let read: Awaited<ReturnType<typeof readJsonFile>>;
+    try {
+      read = await readJsonFile(file);
+    } catch (error) {
+      return invalid(errorCode(error));
+    }
+    if (read.status === "missing") return ok({ value: DEFAULT_USER_SETTINGS, revision: 0 });
     if (read.status === "invalid") return invalid(read.message);
     const decoded = USER_SETTINGS_FORMAT.decode(read.value);
     if (!decoded.ok) return invalid(decoded.error.message);
@@ -138,4 +167,9 @@ function toStored(settings: Revisioned<UserSettings>): z.output<typeof StoredSet
       ...(homeFolder === undefined ? {} : { homeFolder: toPathDto(homeFolder) }),
     },
   };
+}
+
+function errorCode(error: unknown): string {
+  const code = error instanceof Error && "code" in error ? error.code : undefined;
+  return typeof code === "string" ? code : "unknown";
 }

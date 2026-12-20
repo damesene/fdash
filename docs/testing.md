@@ -31,13 +31,19 @@ framework, as long as the UI stays a web UI. Owner decision of 2026-12-19 (brief
 
 ## Page objects
 
-| Page object     | File                          | Covers                                                       |
-| --------------- | ----------------------------- | ------------------------------------------------------------ |
-| `FdashApp`      | `e2e/pages/fdash-app.ts`      | Opening the app, the shell, access to the other page objects |
-| `RootsOverview` | `e2e/pages/roots-overview.ts` | The list of configured roots                                 |
+| Page object      | File                           | Covers                                                                         |
+| ---------------- | ------------------------------ | ------------------------------------------------------------------------------ |
+| `FdashApp`       | `e2e/pages/fdash-app.ts`       | Opening the app, keys, notices, function keys, downloads, access to the others |
+| `FilePanel`      | `e2e/pages/file-panel.ts`      | One panel: tabs, path bar, file list (rows, cursor, selection, sort), status   |
+| `SettingsDialog` | `e2e/pages/settings-dialog.ts` | The personal settings dialog                                                   |
 
-Planned with their features: `FilePanel` (M2), `TabStrip` (M2), `JobsDrawer` (M3), `ClipboardBar`
-(M4), `ActionDialog` (M4), `PluginSettings` (M5).
+The roots overview is a `FilePanel` showing roots. The cursor is exposed only through the
+listbox's `aria-activedescendant`, so `FilePanel.cursor()` follows that reference; row names in
+order are read from the options' `aria-label` (their accessible name). Both stay inside the page
+object.
+
+Planned with their features: `JobsDrawer` (M3), `ClipboardBar` (M4), `ActionDialog` (M4),
+`PluginSettings` (M5).
 
 ## `data-testid` registry
 

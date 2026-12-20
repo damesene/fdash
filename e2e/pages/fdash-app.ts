@@ -50,6 +50,19 @@ export class FdashApp {
     await this.#page.keyboard.type(text);
   }
 
+  /**
+   * Presses `key` and reports whether the page kept it from the browser (`preventDefault`), so a
+   * spec can prove that F3, F5 and F7 never reach their browser defaults. The probe listens last,
+   * on `window` in the bubble phase, after the app's own listener.
+   */
+  async pressIsKeptFromBrowser(key: string): Promise<boolean> {
+    await this.#page.evaluate(
+      `window.__fdashKept = null; window.addEventListener("keydown", (event) => { window.__fdashKept = event.defaultPrevented; }, { once: true });`,
+    );
+    await this.#page.keyboard.press(key);
+    return (await this.#page.evaluate("window.__fdashKept")) === true;
+  }
+
   /** Runs `action` and returns the download it starts. */
   async download(action: () => Promise<void>): Promise<Download> {
     const download = this.#page.waitForEvent("download");

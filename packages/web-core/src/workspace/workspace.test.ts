@@ -177,6 +177,15 @@ describe("selection", () => {
     expect(activeTab(state).selection).toEqual(["a"]);
   });
 
+  it("gives every tab the user's view defaults once they arrive", () => {
+    const defaults = { sort: { key: "size", dir: "desc" }, viewMode: "compact", showHidden: true } as const;
+    const applied = apply(initial, { type: "applyTabDefaults", defaults });
+    for (const panel of applied.panels) {
+      for (const tab of panel.tabs) expect(tab).toMatchObject(defaults);
+    }
+    expect(apply(applied, { type: "applyTabDefaults", defaults })).toBe(applied);
+  });
+
   it("returns the same object for no-op actions", () => {
     expect(apply(initial, { type: "focusPanel", panel: 0 })).toBe(initial);
     expect(apply(initial, { type: "select", names: [], mode: "replace" })).toBe(initial);

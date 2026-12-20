@@ -75,6 +75,15 @@ describe("FileList", () => {
     expect(rendered).toBeGreaterThan(10);
     expect(rendered).toBeLessThan(200);
   });
+
+  it("renders the cursor row even outside the window, with its position in the whole list", () => {
+    fileList({ rows: Array.from({ length: 10_000 }, (_, index) => row(`f${index}`)), cursorIndex: 9_999 });
+    const list = screen.getByRole("listbox", { name: "Files in Movies" });
+    const last = within(list).getByRole("option", { name: "f9999" });
+    expect(list.getAttribute("aria-activedescendant")).toBe(last.id);
+    expect(last.getAttribute("aria-posinset")).toBe("10000");
+    expect(last.getAttribute("aria-setsize")).toBe("10000");
+  });
 });
 
 describe("TabStrip", () => {
@@ -103,6 +112,34 @@ describe("TabStrip", () => {
 });
 
 describe("PathBar", () => {
+  function pathBar(events: string[], editToken = 0) {
+    return (
+      <PathBar
+        label="Left panel path"
+        crumbs={[{ key: "r", label: "Media" }]}
+        text="media:/"
+        editLabel="Edit path"
+        inputLabel="Path"
+        onCrumb={() => undefined}
+        onSubmit={(text) => events.push(`go ${text}`)}
+        editToken={editToken}
+        onDone={() => events.push("done")}
+      />
+    );
+  }
+
+  it("opens the text field on a new edit token and keeps Escape to itself", () => {
+    const events: string[] = [];
+    const { rerender } = render(pathBar(events));
+    expect(screen.queryByRole("textbox", { name: "Path" })).toBeNull();
+    rerender(pathBar(events, 1));
+    const input = screen.getByRole("textbox", { name: "Path" });
+    const notCancelled = fireEvent.keyDown(input, { key: "Escape" });
+    expect(notCancelled).toBe(false);
+    expect(screen.queryByRole("textbox", { name: "Path" })).toBeNull();
+    expect(events).toEqual(["done"]);
+  });
+
   it("shows breadcrumbs and submits an edited path", () => {
     const events: string[] = [];
     render(
@@ -117,6 +154,8 @@ describe("PathBar", () => {
         inputLabel="Path"
         onCrumb={(index) => events.push(`crumb ${index}`)}
         onSubmit={(text) => events.push(`go ${text}`)}
+        editToken={0}
+        onDone={() => events.push("done")}
       />,
     );
     const nav = screen.getByRole("navigation", { name: "Left panel path" });
@@ -126,7 +165,7 @@ describe("PathBar", () => {
     const input = screen.getByRole("textbox", { name: "Path" });
     fireEvent.change(input, { target: { value: "media:/Music" } });
     fireEvent.submit(input);
-    expect(events).toEqual(["crumb 0", "go media:/Music"]);
+    expect(events).toEqual(["crumb 0", "done", "go media:/Music"]);
   });
 });
 

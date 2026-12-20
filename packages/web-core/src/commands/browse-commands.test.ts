@@ -10,7 +10,7 @@ import {
   type WorkspaceState,
   workspaceReducer,
 } from "../workspace/workspace.ts";
-import { BROWSE_COMMANDS, type BrowseContext, parentOf } from "./browse-commands.ts";
+import { BROWSE_COMMANDS, type BrowseContext, navigateIn, parentOf } from "./browse-commands.ts";
 import { CommandRegistry } from "./command-registry.ts";
 
 const movies: VfsPathDto = { rootId: "media", segments: ["Movies"] };
@@ -42,6 +42,7 @@ function setup() {
   let next = 0;
   const opened: VfsPathDto[] = [];
   const refreshed: PanelIndex[] = [];
+  const edited: PanelIndex[] = [];
   const rowsFor = (location: TabLocation): readonly Row[] | undefined => {
     if (location === null) {
       return rootRows([
@@ -68,11 +69,12 @@ function setup() {
     pageSize: 3,
     openFile: (path) => void opened.push(path),
     refresh: (panel) => void refreshed.push(panel),
+    editPath: (panel) => void edited.push(panel),
   });
   const run = async (...ids: string[]) => {
     for (const id of ids) await registry.execute(id, context());
   };
-  return { registry, context, run, state: () => workspace, opened, refreshed };
+  return { registry, context, run, state: () => workspace, opened, refreshed, edited };
 }
 
 describe("browse commands", () => {
@@ -153,11 +155,32 @@ describe("browse commands", () => {
     expect(activeTab(state(), 1)).toMatchObject({ location: null, cursor: "media" });
   });
 
-  it("toggles hidden files, sorts and refreshes", async () => {
-    const { run, state, refreshed } = setup();
-    await run("view.toggleHidden", "view.sortBy.size", "view.sortBy.size", "view.refresh");
+  it("toggles hidden files, sorts, refreshes and asks for the path field", async () => {
+    const { run, state, refreshed, edited } = setup();
+    await run("view.toggleHidden", "view.sortBy.size", "view.sortBy.size", "view.refresh", "path.edit");
     expect(activeTab(state())).toMatchObject({ showHidden: true, sort: { key: "size", dir: "desc" } });
     expect(refreshed).toEqual([0]);
+    expect(edited).toEqual([0]);
+  });
+
+  it("does not extend a selection in the roots overview", async () => {
+    const { registry, context } = setup();
+    expect(await registry.execute("selection.extendDown", context())).toMatchObject({ status: "disabled" });
+  });
+
+  it("keeps a locked tab where it is for every way of navigating", async () => {
+    const { run, state, context } = setup();
+    context().dispatch({ type: "navigate", location: movies });
+    await run("tab.toggleLock");
+    // A breadcrumb or a typed path in the other panel's locked tab.
+    navigateIn(context(), 0, { rootId: "media", segments: [] });
+    expect(state().panels[0].tabs.map((tab) => tab.location)).toEqual([
+      movies,
+      { rootId: "media", segments: [] },
+    ]);
+    await run("tab.goto1", "root.chooseLeft");
+    expect(state().panels[0].tabs[0]?.location).toEqual(movies);
+    expect(activeTab(state())).toMatchObject({ location: null, cursor: "media" });
   });
 });
 

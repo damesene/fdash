@@ -40,7 +40,7 @@ function toKeyEvent(event: KeyboardEvent): KeyEventLike {
 
 function focusOf(target: EventTarget | null): KeyEventLike["focus"] {
   if (!(target instanceof Element) || target === document.body) return "page";
-  if (target.closest("[role=dialog]") !== null) return "dialog";
+  if (target.closest("dialog, [role=dialog]") !== null) return "dialog";
   if (
     target instanceof HTMLInputElement ||
     target instanceof HTMLTextAreaElement ||

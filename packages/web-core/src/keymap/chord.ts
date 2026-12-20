@@ -48,6 +48,30 @@ export function chordOf(input: KeyInput): string | null {
 
 const ORDER = ["Ctrl", "Alt", "Shift", "Meta"] as const;
 
+/** Key names a chord may end with: `keyName` of the `KeyboardEvent.code` values of a keyboard. */
+const NAMED_KEYS = new Set([
+  ..."ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789",
+  ...Array.from({ length: 24 }, (_, index) => `F${index + 1}`),
+  ...[
+    "Escape",
+    "Tab",
+    "Enter",
+    "Space",
+    "Backspace",
+    "Delete",
+    "Insert",
+    "Home",
+    "End",
+    "PageUp",
+    "PageDown",
+  ],
+  ...["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "ContextMenu", "Pause", "PrintScreen", "ScrollLock"],
+  ...["Minus", "Equal", "BracketLeft", "BracketRight", "Backslash", "Semicolon", "Quote", "Backquote"],
+  ...["Comma", "Period", "Slash", "IntlBackslash", "IntlRo", "IntlYen"],
+  ...["NumpadAdd", "NumpadSubtract", "NumpadMultiply", "NumpadDivide", "NumpadDecimal", "NumpadEnter"],
+  ...Array.from({ length: 10 }, (_, index) => `Numpad${index}`),
+]);
+
 /**
  * Brings a chord written by a person (`shift+ctrl+a`) into canonical form (`Ctrl+Shift+A`); `null`
  * when it is not a chord (no key, a repeated modifier).
@@ -63,6 +87,8 @@ export function canonicalChord(text: string): string | null {
     modifiers.add(modifier);
   }
   const normalisedKey = key.length === 1 ? key.toUpperCase() : key;
+  // An unknown key name would never match a key press; refusing it lets settings report it.
+  if (!NAMED_KEYS.has(normalisedKey)) return null;
   return [...ORDER.filter((name) => modifiers.has(name)), normalisedKey].join("+");
 }
 
