@@ -1,0 +1,91 @@
+/**
+ * The keymap (brief 11.4): command ids to chords. Defaults below; a user's settings override the
+ * chords of single commands (an empty list unbinds). Conflicts (one chord for several commands) are
+ * reported for the settings page; the first command in id order wins meanwhile so behaviour stays
+ * predictable.
+ */
+import { canonicalChord } from "./chord.ts";
+
+export type KeymapBindings = Readonly<Record<string, readonly string[]>>;
+
+/** The default desktop keymap. Commands of later milestones keep their keys reserved already. */
+export const DEFAULT_DESKTOP_KEYMAP: KeymapBindings = {
+  "panel.focusOther": ["Tab"],
+  "entry.open": ["Enter"],
+  "navigate.parent": ["Backspace"],
+  "navigate.back": ["Alt+ArrowLeft"],
+  "navigate.forward": ["Alt+ArrowRight"],
+  "cursor.up": ["ArrowUp"],
+  "cursor.down": ["ArrowDown"],
+  "cursor.pageUp": ["PageUp"],
+  "cursor.pageDown": ["PageDown"],
+  "cursor.first": ["Home"],
+  "cursor.last": ["End"],
+  "selection.toggleAndDown": ["Insert", "Space"],
+  "selection.extendUp": ["Shift+ArrowUp"],
+  "selection.extendDown": ["Shift+ArrowDown"],
+  "selection.all": ["Ctrl+A"],
+  "selection.clear": ["Escape"],
+  "entry.rename": ["F2", "Shift+F6"],
+  "entry.view": ["F3"],
+  "entry.copy": ["F5"],
+  "entry.move": ["F6"],
+  "folder.create": ["F7"],
+  "entry.delete": ["F8", "Delete"],
+  "tab.new": ["Alt+T"],
+  "tab.close": ["Alt+W"],
+  "tab.previous": ["Alt+Comma"],
+  "tab.next": ["Alt+Period"],
+  ...Object.fromEntries(
+    Array.from({ length: 9 }, (_, index) => [`tab.goto${index + 1}`, [`Alt+${index + 1}`]]),
+  ),
+  "root.chooseLeft": ["Alt+F1"],
+  "root.chooseRight": ["Alt+F2"],
+  "view.refresh": ["Alt+R"],
+  "view.toggleHidden": ["Alt+H"],
+  "panel.swap": ["Ctrl+U"],
+};
+
+export interface Keymap {
+  /** The command bound to a canonical chord. */
+  readonly commandFor: (chord: string) => string | undefined;
+  /** Chords of a command, for menus and the function-key bar. */
+  readonly chordsOf: (commandId: string) => readonly string[];
+  readonly conflicts: readonly { readonly chord: string; readonly commandIds: readonly string[] }[];
+  /** Chords in user settings that are not chords; they are ignored. */
+  readonly invalid: readonly { readonly commandId: string; readonly chord: string }[];
+}
+
+export function buildKeymap(defaults: KeymapBindings, overrides: KeymapBindings = {}): Keymap {
+  const bindings = new Map<string, readonly string[]>();
+  const invalid: { commandId: string; chord: string }[] = [];
+  for (const [commandId, chords] of Object.entries({ ...defaults, ...overrides })) {
+    const canonical: string[] = [];
+    for (const chord of chords) {
+      const parsed = canonicalChord(chord);
+      if (parsed === null) invalid.push({ commandId, chord });
+      else if (!canonical.includes(parsed)) canonical.push(parsed);
+    }
+    bindings.set(commandId, canonical);
+  }
+  const byChord = new Map<string, string[]>();
+  for (const commandId of [...bindings.keys()].sort()) {
+    for (const chord of bindings.get(commandId) ?? []) {
+      byChord.set(chord, [...(byChord.get(chord) ?? []), commandId]);
+    }
+  }
+  const conflicts = [...byChord.entries()]
+    .filter(([, commandIds]) => commandIds.length > 1)
+    .map(([chord, commandIds]) => ({ chord, commandIds }));
+  return {
+    commandFor: (chord) => byChord.get(chord)?.[0],
+    chordsOf: (commandId) => bindings.get(commandId) ?? [],
+    conflicts,
+    invalid,
+  };
+}
+
+/** Whether a chord may run while focus is in a text input: only Escape (brief 11.4). */
+export function allowedInTextInput(chord: string): boolean {
+  return chord === "Escape";
+}

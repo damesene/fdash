@@ -1,0 +1,200 @@
+/**
+ * What a panel shows of a listing (brief 11.6, G46): hidden entries filtered, folders first, then
+ * sorted by the tab's sort key. Names are compared by `displayName` with an `Intl.Collator`, ties
+ * by the exact name, so names that are not valid UTF-8 sort and search like any other name and the
+ * order is total. Cursor moves, ranges and quick search work on this view.
+ */
+import type { EntryDto, RootDto, VfsPathDto } from "@fdash/contracts";
+import { type EntryNameDto, type SortSpec, sameName } from "../workspace/workspace.ts";
+
+/**
+ * One row of a panel: an entry of a folder, or a root in the roots overview. `name` identifies the
+ * row for the cursor and the selection (a root's id in the overview).
+ */
+export interface Row {
+  readonly name: EntryNameDto;
+  readonly displayName: string;
+  readonly kind: "root" | EntryDto["kind"];
+  readonly size?: number | undefined;
+  readonly mtimeMs: number;
+  readonly isHidden: boolean;
+  /** Where the row leads: the entry's or the root's path. */
+  readonly path: VfsPathDto;
+}
+
+export function entryRows(entries: readonly EntryDto[]): readonly Row[] {
+  return entries.map((entry) => ({
+    name: lastSegment(entry.path),
+    displayName: entry.displayName,
+    kind: entry.kind,
+    size: entry.size,
+    mtimeMs: entry.mtimeMs,
+    isHidden: entry.isHidden,
+    path: entry.path,
+  }));
+}
+
+export function rootRows(roots: readonly RootDto[]): readonly Row[] {
+  return roots.map((root) => ({
+    name: root.path.rootId,
+    displayName: root.label,
+    kind: "root",
+    mtimeMs: 0,
+    isHidden: false,
+    path: root.path,
+  }));
+}
+
+/** Rows that open as folders: roots and directories (links are resolved by opening them). */
+export function isFolder(row: Row): boolean {
+  return row.kind === "root" || row.kind === "directory";
+}
+
+export interface ViewOptions {
+  readonly sort: SortSpec;
+  readonly showHidden: boolean;
+  readonly collator: Intl.Collator;
+}
+
+function lastSegment(path: VfsPathDto): EntryNameDto {
+  const name = path.segments.at(-1);
+  if (name === undefined) throw new Error("An entry path has at least one segment");
+  return name;
+}
+
+/** The extension shown and sorted on: after the last dot, not for folders or names like `.bashrc`. */
+export function extensionOf(entry: Row): string {
+  if (isFolder(entry)) return "";
+  const dot = entry.displayName.lastIndexOf(".");
+  return dot <= 0 ? "" : entry.displayName.slice(dot + 1);
+}
+
+/** A collator for names: numeric (`file2` before `file10`), case and accents as minor differences. */
+export function nameCollator(locale: string): Intl.Collator {
+  return new Intl.Collator(locale, { numeric: true, sensitivity: "variant" });
+}
+
+export function viewEntries(entries: readonly Row[], options: ViewOptions): readonly Row[] {
+  const visible = options.showHidden ? [...entries] : entries.filter((entry) => !entry.isHidden);
+  const byName = (a: Row, b: Row) =>
+    options.collator.compare(a.displayName, b.displayName) || exactOrder(a.name, b.name);
+  const byKey = keyComparator(options.sort.key, options.collator);
+  const direction = options.sort.dir === "asc" ? 1 : -1;
+  return visible.sort((a, b) => {
+    const folders = Number(isFolder(b)) - Number(isFolder(a));
+    if (folders !== 0) return folders;
+    return direction * (byKey(a, b) || byName(a, b));
+  });
+}
+
+function keyComparator(key: SortSpec["key"], collator: Intl.Collator): (a: Row, b: Row) => number {
+  switch (key) {
+    case "name":
+      return () => 0;
+    case "ext":
+      return (a, b) => collator.compare(extensionOf(a), extensionOf(b));
+    case "size":
+      return (a, b) => (a.size ?? -1) - (b.size ?? -1);
+    case "mtime":
+      return (a, b) => a.mtimeMs - b.mtimeMs;
+  }
+}
+
+/** A string equal for equal names only (text and bytes never collide): for sets and maps. */
+export function nameKey(name: EntryNameDto): string {
+  return typeof name === "string" ? `t${name}` : `b${name.bytes}`;
+}
+
+/** A total order on names: text before bytes, then code units or base64 text. */
+function exactOrder(a: EntryNameDto, b: EntryNameDto): number {
+  const keyA = nameKey(a);
+  const keyB = nameKey(b);
+  return keyA < keyB ? -1 : keyA > keyB ? 1 : 0;
+}
+
+/** Index of the entry named `name`, or -1. */
+export function indexOfName(view: readonly Row[], name: EntryNameDto | null): number {
+  return name === null ? -1 : view.findIndex((entry) => sameName(entry.name, name));
+}
+
+export type CursorMove = { readonly by: number } | { readonly to: "first" | "last" };
+
+/**
+ * Where the cursor goes. A cursor not in the view (not set yet, or the entry vanished) counts as
+ * being on the first row, which is where the panel shows it. Moves stop at the ends. `null` for an
+ * empty view.
+ */
+export function moveCursor(
+  view: readonly Row[],
+  cursor: EntryNameDto | null,
+  move: CursorMove,
+): EntryNameDto | null {
+  if (view.length === 0) return null;
+  const current = Math.max(0, indexOfName(view, cursor));
+  const target =
+    "to" in move
+      ? move.to === "first"
+        ? 0
+        : view.length - 1
+      : Math.min(view.length - 1, Math.max(0, current + move.by));
+  return view[target]?.name ?? null;
+}
+
+/** The row the cursor is on: the named row, or the first row when the name is not in the view. */
+export function cursorRow(view: readonly Row[], cursor: EntryNameDto | null): Row | undefined {
+  return view[Math.max(0, indexOfName(view, cursor))];
+}
+
+/** Names from `from` to `to` inclusive, in view order (Shift selections). */
+export function rangeNames(
+  view: readonly Row[],
+  from: EntryNameDto | null,
+  to: EntryNameDto,
+): EntryNameDto[] {
+  const end = indexOfName(view, to);
+  if (end === -1) return [];
+  const startIndex = indexOfName(view, from);
+  const start = startIndex === -1 ? end : startIndex;
+  return view.slice(Math.min(start, end), Math.max(start, end) + 1).map((row) => row.name);
+}
+
+/**
+ * Quick search: the first entry at or after `from` (wrapping around) whose display name starts with
+ * `query`, ignoring case and accents. `null` when nothing matches.
+ */
+export function quickSearch(
+  view: readonly Row[],
+  query: string,
+  from: number,
+  collator: Intl.Collator,
+): EntryNameDto | null {
+  if (query === "" || view.length === 0) return null;
+  const loose = new Intl.Collator(collator.resolvedOptions().locale, {
+    sensitivity: "base",
+    usage: "search",
+  });
+  const start = Math.max(0, Math.min(from, view.length - 1));
+  for (let offset = 0; offset < view.length; offset += 1) {
+    const entry = view[(start + offset) % view.length];
+    if (entry === undefined) continue;
+    const prefix = [...entry.displayName].slice(0, [...query].length).join("");
+    if (loose.compare(prefix, query) === 0) return entry.name;
+  }
+  return null;
+}
+
+/** Selected entries in view order with their total size (folders count as 0). */
+export function selectionSummary(
+  view: readonly Row[],
+  selection: readonly EntryNameDto[],
+): { readonly count: number; readonly bytes: number } {
+  const selected = new Set(selection.map(nameKey));
+  let count = 0;
+  let bytes = 0;
+  for (const entry of view) {
+    if (!selected.has(nameKey(entry.name))) continue;
+    count += 1;
+    bytes += entry.kind === "file" ? (entry.size ?? 0) : 0;
+  }
+  return { count, bytes };
+}

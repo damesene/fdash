@@ -7,7 +7,8 @@
 export interface Command<Context> {
   /** Stable, namespaced id, e.g. `panel.focusOther` or `plugin.<pluginId>.<name>`. */
   readonly id: string;
-  readonly title: string;
+  /** i18next key of the title shown in menus, the palette and the function-key bar. */
+  readonly titleKey: string;
   /** Whether the command can run in this context (disabled menu items, ignored shortcuts). */
   readonly isEnabled?: (context: Context) => boolean;
   readonly run: (context: Context) => void | Promise<void>;
@@ -39,11 +40,17 @@ export class CommandRegistry<Context> {
     return this.#commands.get(id);
   }
 
-  /** Commands available in this context, sorted by title (for the command palette). */
+  /** Commands available in this context, by id (the palette sorts by translated title). */
   available(context: Context): readonly Command<Context>[] {
     return [...this.#commands.values()]
       .filter((command) => command.isEnabled?.(context) ?? true)
-      .sort((a, b) => a.title.localeCompare(b.title));
+      .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  }
+
+  /** Whether `id` is registered and enabled in this context (menus, the function-key bar). */
+  isEnabled(id: string, context: Context): boolean {
+    const command = this.#commands.get(id);
+    return command !== undefined && (command.isEnabled?.(context) ?? true);
   }
 
   /** Runs a command. Never throws: a failing command is reported as an outcome. */

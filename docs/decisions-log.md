@@ -85,3 +85,5 @@ Significant decisions get an ADR in `adr/` instead.
 - 2026-12-20: M1: `CoreClient.contentUrl` stays in the port: a browser needs a URL for downloads and media elements; a desktop shell can answer with a custom protocol URL (review nit M1-21).
 - 2026-12-20: Preview container: `tooling/preview/run-preview.sh` builds the image with `FDASH_VERSION` from `git describe`, runs as the host user that owns the generated dummy data, binds only 10.102.0.10:8090 (owner decision for an internal network) and mounts only `.preview-data`.
 - 2026-12-20: M1: a file that changed while it was read stays `IO_ERROR` (HTTP 500) with `reason: changed`; a dedicated status waits until clients act on it differently (second M1 recheck nit).
+- 2026-12-20: M2: a link in a listing opens as a folder; when it leads to a file the panel shows the error with a download action (listings do not report link target kinds yet).
+- 2026-12-20: M2: commands carry `titleKey` (i18next) instead of a title; the registry lists by id and the palette sorts by translated title.
