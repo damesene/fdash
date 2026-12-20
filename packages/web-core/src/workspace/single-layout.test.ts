@@ -1,4 +1,4 @@
-import type { VfsPathDto } from "@fdash/contracts";
+import { MAX_TABS_PER_PANEL, type VfsPathDto } from "@fdash/contracts";
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
@@ -100,6 +100,23 @@ describe("paging", () => {
       "r2",
       "newTab",
     ]);
+  });
+
+  it("leaves out New tab while the active panel holds the most tabs it may (M4-4)", () => {
+    let state = workspace();
+    for (let index = 3; index <= MAX_TABS_PER_PANEL + 2; index += 1) {
+      state = workspaceReducer(state, {
+        type: "openTab",
+        panel: 0,
+        id: `l${index}`,
+        location: null,
+        defaults: DEFAULT_TAB_DEFAULTS,
+      });
+    }
+    expect(state.panels[0].tabs).toHaveLength(MAX_TABS_PER_PANEL);
+    expect(pages(state).at(-1)).toEqual({ kind: "tab", tabId: "r2", panel: 1 });
+    const right = workspaceReducer(state, { type: "activateTab", tabId: "r1" });
+    expect(pages(right).at(-1)).toEqual({ kind: "newTab" });
   });
 
   it("renders only the page in view and its direct neighbours", () => {

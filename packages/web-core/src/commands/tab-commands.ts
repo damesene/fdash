@@ -8,7 +8,7 @@
 import type { BookmarkDto, TabSetDto, VfsPathDto } from "@fdash/contracts";
 import { isBookmarked } from "../user-data/bookmarks.ts";
 import { openTabSet } from "../user-data/tab-sets.ts";
-import { activeTab, type PanelIndex } from "../workspace/workspace-state.ts";
+import { activeTab, canOpenTab, type PanelIndex } from "../workspace/workspace-state.ts";
 import type { BrowseContext } from "./browse-context.ts";
 import type { CommandIcon } from "./command-icons.ts";
 import type { Command } from "./command-registry.ts";
@@ -103,6 +103,7 @@ export const TAB_MENU_COMMANDS: readonly TabCommand[] = [
     id: "tab.duplicate",
     titleKey: "commands.tab.duplicate",
     icon: "duplicateTab",
+    isEnabled: ({ workspace }) => canOpenTab(workspace, workspace.activePanel),
     run: ({ workspace, dispatch, newTabId }) =>
       dispatch({ type: "duplicateTab", tabId: activeTab(workspace).id, id: newTabId() }),
   },

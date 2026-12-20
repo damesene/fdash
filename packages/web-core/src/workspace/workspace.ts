@@ -5,6 +5,7 @@
 
 import { trailAfter } from "./trail.ts";
 import {
+  canOpenTab,
   createTab,
   type EntryNameDto,
   type PanelIndex,
@@ -24,8 +25,8 @@ import {
 export const HISTORY_LIMIT = 100;
 
 /**
- * Applies an action. Invariants kept for every reachable state: each panel has at least one tab,
- * `activeTabId` names a tab of its panel, tab ids are unique across the workspace, a selection has
+ * Applies an action. Invariants kept for every reachable state: each panel has at least one tab
+ * and at most `MAX_TABS_PER_PANEL` ({@link canOpenTab}), `activeTabId` names a tab of its panel, tab ids are unique across the workspace, a selection has
  * no duplicates and each history direction holds at most {@link HISTORY_LIMIT} entries. An action
  * that would break one (closing the last or a locked tab, a duplicate id, an unknown tab) leaves the
  * state unchanged, and a no-op returns the same object.
@@ -60,7 +61,7 @@ function reduce(state: WorkspaceState, action: WorkspaceAction): WorkspaceState 
     case "focusPanel":
       return state.activePanel === action.panel ? state : { ...state, activePanel: action.panel };
     case "openTab": {
-      if (panelOf(state, action.id) !== undefined) return state;
+      if (panelOf(state, action.id) !== undefined || !canOpenTab(state, action.panel)) return state;
       const tab = {
         ...createTab(action.id, action.location, action.defaults),
         cursor: action.cursor ?? null,
@@ -100,6 +101,7 @@ function reduce(state: WorkspaceState, action: WorkspaceAction): WorkspaceState 
     case "duplicateTab": {
       const panelIndex = panelOf(state, action.tabId);
       if (panelIndex === undefined || panelOf(state, action.id) !== undefined) return state;
+      if (!canOpenTab(state, panelIndex)) return state;
       return updatePanel({ ...state, activePanel: panelIndex }, panelIndex, (panel) => {
         const index = panel.tabs.findIndex((tab) => tab.id === action.tabId);
         const original = panel.tabs[index];

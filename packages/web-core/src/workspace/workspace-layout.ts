@@ -75,11 +75,11 @@ export function encodeWorkspaceLayout(
   tabDefaults: TabDefaults,
 ): StoredWorkspaceLayout {
   const panel = (index: PanelIndex): StoredPanel => {
+    // Every tab: the reducer keeps a panel within `MAX_TABS_PER_PANEL` (`canOpenTab`).
     const { tabs, activeTabId } = state.panels[index];
-    const kept = tabs.slice(0, MAX_TABS_PER_PANEL);
-    const active = kept.findIndex((tab) => tab.id === activeTabId);
+    const active = tabs.findIndex((tab) => tab.id === activeTabId);
     return {
-      tabs: kept.map((tab) => ({
+      tabs: tabs.map((tab) => ({
         location: tab.location,
         cursor: tab.cursor,
         locked: tab.locked,

@@ -3,7 +3,7 @@
  * the single layout they walk the one strip holding both panels' tabs.
  */
 import { stripNeighbour, stripTabIds } from "../workspace/single-layout.ts";
-import { activeTab, findTab, panelOf, type TabState } from "../workspace/workspace-state.ts";
+import { activeTab, canOpenTab, findTab, panelOf, type TabState } from "../workspace/workspace-state.ts";
 import type { BrowseCommand, BrowseContext } from "./browse-context.ts";
 
 /** Tab ids the tab commands walk: the active panel's, or the whole strip in the single layout. */
@@ -23,6 +23,7 @@ export const TAB_STRIP_COMMANDS: readonly BrowseCommand[] = [
     id: "tab.new",
     titleKey: "commands.tab.new",
     icon: "newTab",
+    isEnabled: ({ workspace }) => canOpenTab(workspace, workspace.activePanel),
     run: ({ workspace, dispatch, newTabId, tabDefaults }) => {
       const tab = activeTab(workspace);
       dispatch({

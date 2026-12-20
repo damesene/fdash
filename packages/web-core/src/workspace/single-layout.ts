@@ -8,6 +8,7 @@
 import type { NewTabStart } from "../layout/device-settings.ts";
 import {
   activeTab,
+  canOpenTab,
   type PanelIndex,
   type TabDefaults,
   type TabLocation,
@@ -62,10 +63,14 @@ export interface PagerView {
 
 export const INITIAL_PAGER_VIEW: PagerView = { bookmarksShown: false };
 
-/** The pages in order: "Bookmarks", every tab as in the strip, "New tab". */
+/**
+ * The pages in order: "Bookmarks", every tab as in the strip, "New tab" (left out while the active
+ * panel holds the most tabs it may, {@link canOpenTab}).
+ */
 export function pages(workspace: WorkspaceState): readonly Page[] {
   const tabs = singleTabStrip(workspace).flatMap((item): Page[] => (item.kind === "tab" ? [item] : []));
-  return [{ kind: "bookmarks" }, ...tabs, { kind: "newTab" }];
+  const newTab: Page[] = canOpenTab(workspace, workspace.activePanel) ? [{ kind: "newTab" }] : [];
+  return [{ kind: "bookmarks" }, ...tabs, ...newTab];
 }
 
 /** Index of the page in view: "Bookmarks" while shown, else the shown tab. */
