@@ -46,6 +46,11 @@ export interface DirectDrop {
   readonly items: readonly ActionItem[];
   readonly targetDir: VfsPathDto;
   readonly mode: "copy" | "move";
+  /**
+   * The tab whose selection was dragged, to clear once the job started (wherever focus is then);
+   * `null` when a row outside the selection was dragged alone: the selection stays.
+   */
+  readonly selectionOf: string | null;
 }
 
 export interface DragLayerProps {
@@ -70,6 +75,8 @@ export interface DragLayerProps {
 interface Dragged {
   readonly from: VfsPathDto;
   readonly items: readonly ActionItem[];
+  /** The source tab when its selection is dragged, `null` for a single row outside it. */
+  readonly selectionOf: string | null;
   readonly pointer: "mouse" | "touch";
   /** Where the pointer was when the drag started. */
   readonly start: { readonly x: number; readonly y: number };
@@ -170,7 +177,8 @@ export function DragLayer(props: DragLayerProps) {
     if (at === null || payload === null) return;
     if (payload.single !== null) latest.current.onDragFrom({ panel: at.panel, name: payload.single });
     const activator = startOf(event.activatorEvent);
-    const next = { from: payload.from, items: payload.items, ...activator };
+    const selectionOf = payload.single === null ? at.tab.id : null;
+    const next = { from: payload.from, items: payload.items, selectionOf, ...activator };
     live.current = { dragged: next, over: null, shift: activator.shift, cancelled: false };
     setDragged(next);
     setShift(activator.shift);
@@ -202,7 +210,8 @@ export function DragLayer(props: DragLayerProps) {
     if (current === null || result === null) return;
     const { items } = current;
     if (result.kind === "transfer") {
-      latest.current.onTransfer({ items, targetDir: result.targetDir, mode: result.mode });
+      const { targetDir, mode } = result;
+      latest.current.onTransfer({ items, targetDir, mode, selectionOf: current.selectionOf });
     } else if (result.kind === "ask") {
       latest.current.onDrop({ kind: "drop", items, targetDir: result.targetDir, canMove: result.canMove });
     }

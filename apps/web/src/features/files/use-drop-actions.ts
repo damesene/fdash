@@ -19,6 +19,8 @@ import type { FileActionEvents, UploadGroup } from "./use-file-actions.ts";
 export function useDropActions(
   platform: Pick<Platform, "vibrate">,
   events: FileActionEvents,
+  /** Clears the selection of a tab (by id: focus may have moved since the drag started). */
+  clearSelection: (tabId: string) => void,
   uploads: {
     readonly uploadGroups: (groups: readonly UploadGroup[]) => Promise<boolean>;
     readonly uploadBusy: () => boolean;
@@ -28,16 +30,17 @@ export function useDropActions(
   const queryClient = useQueryClient();
 
   const transferNow = useCallback(
-    async ({ items, targetDir, mode }: DirectDrop) => {
+    async ({ items, targetDir, mode, selectionOf }: DirectDrop) => {
       platform.vibrate(HAPTIC_MS);
       const action = { kind: "transfer", mode, items, targetDir } as const;
       const job = await executeFileAction(client, action, { conflictPolicy: "ask" });
       if (!job.ok) return events.onFailed(job.error);
       rememberJob(queryClient, job.value);
-      events.onSubmitted(action);
+      // The dragged selection is done with; a row dragged alone left the selection as it was.
+      if (selectionOf !== null) clearSelection(selectionOf);
       events.onStarted(job.value.label);
     },
-    [client, queryClient, events, platform],
+    [client, queryClient, events, platform, clearSelection],
   );
 
   const uploadDropped = useCallback(

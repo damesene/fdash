@@ -172,6 +172,19 @@ describe("selection", () => {
     );
   });
 
+  it("changes the selection of the tab named, not the active one, and ignores a tab gone", () => {
+    const state = apply(
+      initial,
+      { type: "select", names: ["a"], mode: "add" },
+      { type: "focusPanel", panel: 1 },
+      { type: "select", names: ["b"], mode: "add" },
+    );
+    const cleared = apply(state, { type: "select", names: [], mode: "replace", tabId: "l1" });
+    expect(cleared.panels[0].tabs[0]?.selection).toEqual([]);
+    expect(activeTab(cleared).selection).toEqual(["b"]);
+    expect(apply(state, { type: "select", names: [], mode: "replace", tabId: "gone" })).toBe(state);
+  });
+
   it("drops names that no longer exist", () => {
     const state = apply(
       initial,

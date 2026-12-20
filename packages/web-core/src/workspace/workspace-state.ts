@@ -101,7 +101,13 @@ export type WorkspaceAction =
   | { readonly type: "back" }
   | { readonly type: "forward" }
   | { readonly type: "setCursor"; readonly name: EntryNameDto | null }
-  | { readonly type: "select"; readonly names: readonly EntryNameDto[]; readonly mode: SelectMode }
+  /** Changes the selection of the active tab, or of tab `tabId` (a drag's source, wherever focus went). */
+  | {
+      readonly type: "select";
+      readonly names: readonly EntryNameDto[];
+      readonly mode: SelectMode;
+      readonly tabId?: string;
+    }
   /** Drops selected names that no longer exist (after a listing changed). */
   | { readonly type: "retainSelection"; readonly existing: readonly EntryNameDto[] }
   | { readonly type: "setSort"; readonly sort: SortSpec }

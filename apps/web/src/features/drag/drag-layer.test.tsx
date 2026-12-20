@@ -44,7 +44,9 @@ function workspaceAt(left: VfsPathDto, right: VfsPathDto): WorkspaceState {
   state = workspaceReducer(state, { type: "navigate", location: left });
   state = workspaceReducer(state, { type: "focusPanel", panel: 1 });
   state = workspaceReducer(state, { type: "navigate", location: right });
-  return workspaceReducer(state, { type: "focusPanel", panel: 0 });
+  state = workspaceReducer(state, { type: "focusPanel", panel: 0 });
+  // `a.txt` is marked on the left.
+  return workspaceReducer(state, { type: "select", names: ["a.txt"], mode: "add" });
 }
 
 /** Two panels whose lists draw their rows as options; the left list is where drags start. */
@@ -168,6 +170,25 @@ describe("DragLayer", () => {
       expect.objectContaining({ targetDir: { ...dst, segments: ["dst", "inbox"] }, mode: "move" }),
     );
     expect(props.onDrop).not.toHaveBeenCalled();
+  });
+
+  it("names the source tab when its selection is dragged, none for a row dragged alone", () => {
+    const { props, startDrag, moveOver, drop, inbox } = setup();
+    // Row 1 is `a.txt`, marked: the selection moves and is cleared afterwards.
+    startDrag(1);
+    moveOver(inbox());
+    drop(inbox());
+    expect(props.onTransfer).toHaveBeenLastCalledWith(expect.objectContaining({ selectionOf: "l1" }));
+    // Row 2 is `b.txt`, not marked: it goes alone and the selection stays.
+    startDrag(2);
+    moveOver(inbox());
+    drop(inbox());
+    expect(props.onTransfer).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        selectionOf: null,
+        items: [expect.objectContaining({ displayName: "b.txt" })],
+      }),
+    );
   });
 
   it("does nothing on a drop after Escape cancelled the drag", () => {

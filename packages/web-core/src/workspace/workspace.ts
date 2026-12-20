@@ -182,11 +182,17 @@ function reduce(state: WorkspaceState, action: WorkspaceAction): WorkspaceState 
           ? tab
           : { ...tab, cursor: action.name },
       );
-    case "select":
-      return updateActiveTab(state, (tab) => {
+    case "select": {
+      const select = (tab: TabState): TabState => {
         const selection = applySelection(tab.selection, action.names, action.mode);
         return sameNames(selection, tab.selection) ? tab : { ...tab, selection };
-      });
+      };
+      const { tabId } = action;
+      if (tabId === undefined) return updateActiveTab(state, select);
+      const panelIndex = panelOf(state, tabId);
+      if (panelIndex === undefined) return state;
+      return updatePanel(state, panelIndex, (panel) => updateTab(panel, tabId, select));
+    }
     case "retainSelection":
       return updateActiveTab(state, (tab) => {
         const selection = tab.selection.filter((name) =>

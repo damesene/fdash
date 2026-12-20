@@ -29,7 +29,12 @@ export function useShellDrag(input: ShellDragInput): {
   readonly dragging: boolean;
 } {
   const { store, platform, files } = input;
-  const drops = useDropActions(platform, input.events, files);
+  const drops = useDropActions(
+    platform,
+    input.events,
+    (tabId) => store.dispatch({ type: "select", names: [], mode: "replace", tabId }),
+    files,
+  );
   const [dragging, setDragging] = useState(false);
   const drag: Omit<DragLayerProps, "children"> = {
     pressed: input.pressed,
