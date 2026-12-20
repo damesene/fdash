@@ -21,6 +21,7 @@ import {
   SquarePen,
   Trash2,
   Upload,
+  X,
 } from "lucide-react";
 
 /**
@@ -49,6 +50,7 @@ const ICONS = {
   jobs: ListTodo,
   bookmarks: Bookmark,
   settings: Settings,
+  remove: X,
 } as const satisfies Readonly<Record<string, LucideIcon>>;
 
 export type IconName = keyof typeof ICONS;

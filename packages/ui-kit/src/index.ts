@@ -56,6 +56,8 @@ export { type FunctionKey, FunctionKeyBar, type FunctionKeyBarProps } from "./fu
 export { IconButton, type IconButtonProps, TipBubble } from "./icon-button.tsx";
 export { Icon, type IconName } from "./icons.tsx";
 export { type JobItem, JobsDrawer, type JobsDrawerProps } from "./jobs-drawer.tsx";
+export { KeyRecorder, type KeyRecorderProps, type RecordedKey } from "./key-recorder.tsx";
+export { Keycap, type KeycapProps } from "./keycap.tsx";
 export { Menu, type MenuAnchor, type MenuItem, type MenuProps, pointAnchor } from "./menu.tsx";
 export { Modal, type ModalProps } from "./modal.tsx";
 export { PathBar, type PathBarProps, type PathCrumb } from "./path-bar.tsx";
