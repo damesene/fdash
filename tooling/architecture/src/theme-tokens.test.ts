@@ -7,6 +7,7 @@ import {
   contrastRatio,
   paletteUseViolations,
   resolveColours,
+  rootTokens,
   type Scheme,
   themeMappingViolations,
   tierViolations,
@@ -93,19 +94,20 @@ const TEXT_SURFACES = [
   "--fd-list-bg",
   "--fd-statusbar-bg",
   "--fd-selected-bg",
+  "--fd-cursor-bg",
 ];
 
 /** Text (4.5:1) and outline (3:1) colours with the surfaces they are drawn on. */
 const PAIRS: ReadonlyArray<readonly [string, readonly string[], number]> = [
   ["--fd-fg", TEXT_SURFACES, 4.5],
   ["--fd-muted-fg", TEXT_SURFACES, 4.5],
-  ["--fd-selected-fg", ["--fd-list-bg", "--fd-surface"], 4.5],
+  ["--fd-selected-fg", ["--fd-list-bg", "--fd-surface", "--fd-cursor-bg"], 4.5],
   ["--fd-columns-sort-fg", ["--fd-columns-bg", "--fd-columns-hover-bg"], 4.5],
   ["--fd-accent", ["--fd-tabs-bg", "--fd-list-bg", "--fd-surface"], 4.5],
   ["--fd-accent-fg", ["--fd-accent"], 4.5],
   ["--fd-danger", ["--fd-surface"], 4.5],
   ["--fd-danger-fg", ["--fd-danger"], 4.5],
-  ["--fd-cursor-outline", ["--fd-list-bg", "--fd-selected-bg"], 3],
+  ["--fd-cursor-outline", ["--fd-list-bg", "--fd-selected-bg", "--fd-cursor-bg"], 3],
   ["--fd-cursor-inactive-outline", ["--fd-list-bg"], 3],
   ["--fd-drop-outline", ["--fd-list-bg", "--fd-tabs-bg"], 3],
 ];
@@ -144,6 +146,28 @@ describe.each<Scheme>(["light", "dark"])("%s theme", (scheme) => {
 
   it("gives neighbouring areas different shades", () => {
     for (const [a, b] of NEIGHBOURS) expect(colour(a), `${a} vs ${b}`).not.toBe(colour(b));
+  });
+});
+
+/** Every part of both cursors is a theme token (owner 2026-12-20). */
+const CURSOR_COLOURS = ["--fd-cursor-bg", "--fd-cursor-outline", "--fd-cursor-inactive-outline"];
+const CURSOR_STYLES = ["--fd-cursor-outline-style", "--fd-cursor-inactive-outline-style"];
+
+describe("cursor tokens", () => {
+  const tokens = rootTokens(theme);
+
+  it.each<Scheme>(["light", "dark"])("give both cursors their colours in the %s theme", (scheme) => {
+    const colours = resolveColours(theme, scheme);
+    for (const token of CURSOR_COLOURS) expect(colours[token], token).toMatch(/^#[0-9a-f]{6}$/i);
+    // The inactive panel's fill may be none (outline only, as chosen) or a colour.
+    const inactiveFill = colours["--fd-cursor-inactive-bg"] ?? tokens["--fd-cursor-inactive-bg"];
+    expect(inactiveFill).toMatch(/^(#[0-9a-f]{6}|transparent)$/i);
+  });
+
+  it("give both cursors an outline style", () => {
+    for (const token of CURSOR_STYLES) {
+      expect(tokens[token], token).toMatch(/^(solid|dashed|dotted|double|none)$/);
+    }
   });
 });
 

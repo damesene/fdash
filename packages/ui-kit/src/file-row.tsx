@@ -68,8 +68,9 @@ export interface FileRowProps {
  * selection colour (text colour only, never bold, Total Commander style). Two-line rows (phone)
  * show the type icon, the name, the date and size below it and a folder's child count on the
  * right; selected rows get a background. The type icon of a two-line row is a target of its own,
- * as tall as the row and wider than the icon. In both, the cursor is a thin outline with no fill,
- * so a selected row keeps its look under it (`cursorState`).
+ * as tall as the row and wider than the icon. In both, the cursor is a pale fill with a thin
+ * outline in the active panel and a dashed outline in the other one; a selected row keeps its
+ * text colour under it (`cursorState`).
  */
 export function FileRow({
   id,
@@ -122,8 +123,9 @@ export function FileRow({
 }
 
 /**
- * The cursor: an outline inside the row, accent and solid in the active panel, muted and dashed in
- * the other one. Drawn with a fine pointer only: on touch there is no keyboard to steer it.
+ * The cursor, as in Total Commander: in the active panel a pale accent fill with a solid accent
+ * outline inside the row, in the other one a dashed muted outline and no fill. Fill, outline
+ * colour and outline style are theme tokens (`--fd-cursor-*`, `--fd-cursor-inactive-*`). Drawn with a fine pointer only: on touch there is no keyboard to steer it.
  */
 function cursorState(cursor: RowCursor): string | false {
   return (
@@ -131,8 +133,8 @@ function cursorState(cursor: RowCursor): string | false {
     cn(
       "fine:outline-1 fine:-outline-offset-1",
       cursor === "active"
-        ? "fine:outline-cursor-outline"
-        : "fine:outline-cursor-inactive-outline fine:outline-dashed",
+        ? "fine:bg-cursor-bg fine:outline-cursor-outline fine:[outline-style:var(--fd-cursor-outline-style)]"
+        : "fine:bg-cursor-inactive-bg fine:outline-cursor-inactive-outline fine:[outline-style:var(--fd-cursor-inactive-outline-style)]",
     )
   );
 }

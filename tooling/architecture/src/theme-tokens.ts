@@ -39,6 +39,11 @@ function block(css: string, prelude: string): ReadonlyArray<readonly [string, st
     });
 }
 
+/** The custom properties `:root` declares in theme.css, by name. */
+export function rootTokens(css: string): Readonly<Record<string, string>> {
+  return Object.fromEntries(block(css, ":root"));
+}
+
 /**
  * Violations of the `@theme` colour mapping: every `--color-<name>` maps to `var(--fd-<name>)`,
  * a semantic token of the same name; none maps the palette.

@@ -49,7 +49,9 @@
   --color-statusbar-bg: var(--fd-statusbar-bg);
   --color-selected-fg: var(--fd-selected-fg);
   --color-selected-bg: var(--fd-selected-bg);
+  --color-cursor-bg: var(--fd-cursor-bg);
   --color-cursor-outline: var(--fd-cursor-outline);
+  --color-cursor-inactive-bg: var(--fd-cursor-inactive-bg);
   --color-cursor-inactive-outline: var(--fd-cursor-inactive-outline);
   --color-drop-outline: var(--fd-drop-outline);
   --color-transparent: transparent;
@@ -153,13 +155,20 @@
 
     /*
      * Row states. Selected rows: the selection colour on the text (desktop rows) or a background
-     * (two-line phone rows). The cursor is an outline only, so a selected row keeps its colour
-     * under it: accent in the active panel, a dashed muted line in the other one.
+     * (two-line phone rows). The cursor, as in Total Commander: a pale accent fill with an accent
+     * outline in the active panel, a dashed muted outline and no fill in the other one. Text and
+     * the selection colour stay readable on the fill (contrast test), so a selected row keeps its
+     * colour under the cursor. Every part of both cursors (fill, outline colour, outline style) is
+     * a token here, so a theme changes them without touching components.
      */
     --fd-selected-fg: light-dark(var(--fd-palette-red-700), var(--fd-palette-red-400));
     --fd-selected-bg: light-dark(var(--fd-palette-blue-200), var(--fd-palette-blue-800));
+    --fd-cursor-bg: light-dark(var(--fd-palette-blue-100), var(--fd-palette-blue-900));
     --fd-cursor-outline: var(--fd-accent);
+    --fd-cursor-outline-style: solid;
+    --fd-cursor-inactive-bg: transparent;
     --fd-cursor-inactive-outline: var(--fd-muted-fg);
+    --fd-cursor-inactive-outline-style: dashed;
     --fd-drop-outline: var(--fd-accent);
 
     /* Type, spacing and shape. */
