@@ -1,7 +1,7 @@
 import { KeyChordSchema } from "@fdash/contracts";
 import { describe, expect, it } from "vitest";
 import { canonicalChord, chordOf, isTypingKey, type KeyInput } from "./chord.ts";
-import { allowedInTextInput, buildKeymap, DEFAULT_DESKTOP_KEYMAP } from "./keymap.ts";
+import { allowedInTextInput, buildKeymap, DEFAULT_DESKTOP_KEYMAP, knownOverrides } from "./keymap.ts";
 
 const press = (code: string, mods: Partial<KeyInput> = {}): KeyInput => ({
   code,
@@ -105,5 +105,19 @@ describe("keymap", () => {
   it("lets only Escape through while typing in a text field", () => {
     expect(allowedInTextInput("Escape")).toBe(true);
     expect(allowedInTextInput("Enter")).toBe(false);
+  });
+
+  it("drops stored overrides of commands that no longer exist, keeping registered ones (M4-3)", () => {
+    const stored = { "file.copyTo": ["F5"], "entry.copy": ["Ctrl+F5"], "plugin.x.run": ["Ctrl+F6"] };
+    const known = knownOverrides(DEFAULT_DESKTOP_KEYMAP, stored, (id) => id === "plugin.x.run");
+    expect(known).toEqual({ "entry.copy": ["Ctrl+F5"], "plugin.x.run": ["Ctrl+F6"] });
+    const keymap = buildKeymap(DEFAULT_DESKTOP_KEYMAP, { "a.removed": ["F7"], ...known });
+    expect(keymap.commandFor("F7")).toBe("a.removed");
+    const live = buildKeymap(
+      DEFAULT_DESKTOP_KEYMAP,
+      knownOverrides(DEFAULT_DESKTOP_KEYMAP, { "a.removed": ["F7"] }, () => false),
+    );
+    expect(live.commandFor("F7")).toBe("folder.create");
+    expect(live.conflicts).toEqual([]);
   });
 });

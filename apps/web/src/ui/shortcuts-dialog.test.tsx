@@ -77,4 +77,20 @@ describe("ShortcutsDialog", () => {
     expect(within(dialog).queryByRole("group", { name: "Copy" })).toBeNull();
     expect(within(dialog).queryByRole("group", { name: "Clipboard" })).toBeNull();
   });
+
+  it("ignores and drops stored chords of commands that no longer exist (M4-3)", () => {
+    const { dialog, row, press, onSave, chords } = open({
+      "file.copyTo": ["F9"],
+      "entry.copy": ["Ctrl+Shift+C"],
+    });
+    fireEvent.click(within(row("Rename")).getByRole("button", { name: "Add shortcut" }));
+    press("F9");
+    expect(within(row("Rename")).queryByRole("alert")).toBeNull();
+    expect(chords("Rename")).toEqual(["F2", "Shift+F6", "F9"]);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    expect(onSave).toHaveBeenCalledWith({
+      "entry.copy": ["Ctrl+Shift+C"],
+      "entry.rename": ["F2", "Shift+F6", "F9"],
+    });
+  });
 });

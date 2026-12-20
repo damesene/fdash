@@ -6,6 +6,7 @@ export {
   DEFAULT_DESKTOP_KEYMAP,
   type Keymap,
   type KeymapBindings,
+  knownOverrides,
 } from "./keymap.ts";
 export * from "./reserved-chords.ts";
 export * from "./shortcut-editor.ts";

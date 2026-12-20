@@ -8,6 +8,7 @@ import {
   type DeviceSettingsStore,
   headerItems,
   INITIAL_QUESTION_STATE,
+  knownOverrides,
   type NavigationController,
   nameCollator,
   type Platform,
@@ -81,7 +82,6 @@ export function AppShell({
   const collator = useMemo(() => nameCollator(i18n.language), [i18n.language]);
   const { views, rowsRef } = usePanelViews(workspace, collator);
   const pageSizes = useRef<[number, number]>([20, 20]);
-  const keymap = useMemo(() => buildKeymap(DEFAULT_DESKTOP_KEYMAP, settings.keymap), [settings.keymap]);
   const tabDefaults = useTabDefaultsSync(store, settings, settingsQuery.data !== undefined);
   const signals = usePanelSignals(workspace.activePanel);
   const quickSearch = useQuickSearch(store, rowsRef, collator);
@@ -151,6 +151,14 @@ export function AppShell({
     },
   });
   const { registry, run } = shell;
+  const keymap = useMemo(
+    () =>
+      buildKeymap(
+        DEFAULT_DESKTOP_KEYMAP,
+        knownOverrides(DEFAULT_DESKTOP_KEYMAP, settings.keymap, (id) => registry.get(id) !== undefined),
+      ),
+    [settings.keymap, registry],
+  );
 
   useSharedFilesPicker({ platform, upload: files.upload, picker, isWritable: shell.isWritable });
   useKeyboard({ platform, keymap, run, onType: quickSearch.type });
