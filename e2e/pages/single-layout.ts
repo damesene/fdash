@@ -208,6 +208,22 @@ export class SingleLayout {
     await this.expectSettled();
   }
 
+  /**
+   * Drags the shown page halfway to the left, holds, lets go and returns its left edge on every
+   * frame after the release (it should glide to the next page, not jump).
+   */
+  async releaseHalfwayLeft(): Promise<number[]> {
+    await this.expectSettled();
+    const page = this.#shownPage;
+    const from = await this.touch.pointOf(page, 0.8, 0.5);
+    const to = await this.touch.pointOf(page, 0.3, 0.5);
+    await this.touch.press(from);
+    await this.touch.moveTo(from, to, 300, 12);
+    const frames = await this.touch.releaseWatching(to, page);
+    await this.expectSettled();
+    return frames;
+  }
+
   /** Swipes the shown page to the left (towards the next tab). */
   async swipeLeft(): Promise<void> {
     await this.#swipe("left");

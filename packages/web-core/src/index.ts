@@ -50,7 +50,8 @@ export {
   LONG_PRESS_SLOP_PX,
   MIN_TOUCH_TARGET_PX,
   PAGE_FLICK_PX_PER_MS,
-  PAGE_SETTLE_MS,
+  PAGE_SETTLE_MAX_MS,
+  PAGE_SETTLE_MIN_MS,
   PAGE_TURN_FRACTION,
   PULL_TO_REFRESH_PX,
   VERTICAL_ANGLE_DEG,
@@ -68,6 +69,7 @@ export {
   startGesture,
   tickGesture,
 } from "./gestures/gesture-tracker.ts";
+export { type PageSettle, pageSettleOffset, planPageSettle } from "./gestures/page-settle.ts";
 export { pageAfterSwipe, type SwipeEnd } from "./gestures/page-turn.ts";
 export {
   PULL_MAX_OFFSET_PX,

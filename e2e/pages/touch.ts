@@ -109,6 +109,32 @@ export class Touch {
     await this.#page.evaluate(QUIET);
   }
 
+  /**
+   * Lifts a finger that rests at `point` and returns the left edge of `watched` on every frame
+   * until the page is quiet, to see how it moves after the release.
+   */
+  async releaseWatching(point: Point, watched: Locator): Promise<number[]> {
+    for (let rest = 0; rest < 3; rest += 1) {
+      await pause(40);
+      await this.#send("touchMove", point);
+    }
+    const frames = await watched.evaluateHandle((element) => {
+      const positions: number[] = [];
+      const view = element.ownerDocument.defaultView;
+      // Until the element leaves the page (a page that turned away may be replaced).
+      const record = () => {
+        if (!element.isConnected) return;
+        positions.push(element.getBoundingClientRect().x);
+        if (positions.length < 60) view?.requestAnimationFrame(record);
+      };
+      view?.requestAnimationFrame(record);
+      return positions;
+    });
+    await this.#send("touchEnd");
+    await this.#page.evaluate(QUIET);
+    return await frames.jsonValue();
+  }
+
   /** Long-presses `source`, then drags it onto the element `target` resolves to once it shows. */
   async drag(source: Locator, target: () => Locator): Promise<void> {
     const from = await this.pointOf(source);

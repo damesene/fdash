@@ -1,4 +1,4 @@
-import { PAGE_SETTLE_MS, pageAfterSwipe } from "@fdash/web-core";
+import { pageAfterSwipe, pageSettleOffset, planPageSettle } from "@fdash/web-core";
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { type TouchGestureHandlers, useTouchGestures } from "../features/gestures/use-touch-gestures.ts";
 
@@ -18,8 +18,10 @@ export interface PagerProps {
  * Horizontally paged views with CSS scroll-snap (`scroll-snap-type: x mandatory`, brief 11.7 item
  * 1). The browser pans only vertically here (`touch-action: pan-y`), so the gesture tracker decides
  * every horizontal movement: the direction lock, edge exclusion and selection mode keep a gesture
- * from paging. A swipe drags the pages with the finger, then a smooth scroll snaps to the page
- * `pageAfterSwipe` (web-core) chose.
+ * from paging. A swipe drags the pages with the finger; when it lifts, the pages glide on at the
+ * finger's speed and slow down onto the page `pageAfterSwipe` (web-core) chose (`planPageSettle`),
+ * so a release halfway never jumps. Snapping stays off until the glide ends, because turning it
+ * back on mid-way makes the browser jump to the nearest page.
  * Pages away from the current one are empty placeholders, and the neighbours are inert.
  */
 export function Pager(props: PagerProps) {
@@ -31,25 +33,59 @@ export function Pager(props: PagerProps) {
 
   const width = () => element?.clientWidth ?? 0;
 
-  const settleOn = (index: number) => {
+  const glide = useRef<number | null>(null);
+
+  const stopGlide = () => {
+    if (glide.current !== null) cancelAnimationFrame(glide.current);
+    glide.current = null;
+  };
+
+  const settleOn = (index: number, velocity: number) => {
     if (element === null) return;
+    stopGlide();
     settling.current = true;
-    const done = () => {
-      if (!settling.current) return;
+    const plan = planPageSettle(element.scrollLeft, index * width(), velocity);
+    const finish = () => {
+      glide.current = null;
+      element.scrollLeft = plan.to;
+      element.style.scrollSnapType = "";
       settling.current = false;
-      element.removeEventListener("scrollend", done);
       if (index !== latest.current.current) latest.current.onSnap(index);
     };
-    element.addEventListener("scrollend", done);
-    setTimeout(done, PAGE_SETTLE_MS);
-    element.scrollTo({ left: index * width(), behavior: "smooth" });
+    if (plan.duration === 0) {
+      finish();
+      return;
+    }
+    let start: number | null = null;
+    const frame = (now: number) => {
+      start ??= now;
+      const elapsed = now - start;
+      if (elapsed >= plan.duration) {
+        finish();
+        return;
+      }
+      element.scrollLeft = pageSettleOffset(plan, elapsed);
+      glide.current = requestAnimationFrame(frame);
+    };
+    glide.current = requestAnimationFrame(frame);
   };
+
+  // A glide never outlives the pager.
+  useLayoutEffect(
+    () => () => {
+      if (glide.current !== null) cancelAnimationFrame(glide.current);
+    },
+    [],
+  );
 
   useTouchGestures(element, {
     ...props.gestures,
     onSwipeMove: (dx) => {
       if (element === null) return;
       if (swipeBase.current === null) {
+        // A new swipe catches the pages wherever a glide left them.
+        stopGlide();
+        settling.current = false;
         swipeBase.current = element.scrollLeft;
         // The pages follow the finger; snapping resumes when it lifts.
         element.style.scrollSnapType = "none";
@@ -59,9 +95,8 @@ export function Pager(props: PagerProps) {
     onSwipeEnd: (dx, velocity) => {
       if (element === null || swipeBase.current === null) return;
       swipeBase.current = null;
-      element.style.scrollSnapType = "";
       const { current, count } = latest.current;
-      settleOn(pageAfterSwipe({ current, count, dx, velocity, width: width() }));
+      settleOn(pageAfterSwipe({ current, count, dx, velocity, width: width() }), velocity);
     },
   });
 

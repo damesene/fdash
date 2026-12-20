@@ -98,3 +98,26 @@ test("with the device setting for the home folder, a tab opened by swiping start
   await expect(single.tabs).toHaveText(["Roots", "src", "Roots"]);
   await single.expectFolder("Roots");
 });
+
+test("a page let go halfway glides on to the next tab instead of jumping", async ({ page }) => {
+  const app = new FdashApp(page);
+  await app.openSingle();
+  const single = app.single;
+  await single.goTo("work:/src");
+  await single.newTab();
+  await single.goTo("work:/dst");
+  await single.swipeRight();
+  await expect(single.activeTab).toHaveAccessibleName("src");
+
+  const frames = await single.releaseHalfwayLeft();
+  await expect(single.activeTab).toHaveAccessibleName("dst");
+  // The released page keeps moving left over several frames, never back, and ends off screen.
+  const first = frames[0] ?? 0;
+  const last = frames[frames.length - 1] ?? 0;
+  const between = new Set(frames.filter((x) => x < first - 1 && x > last + 1).map(Math.round));
+  expect(
+    between.size,
+    `positions after the release: ${frames.map(Math.round).join(", ")}`,
+  ).toBeGreaterThanOrEqual(3);
+  expect(frames.every((x, i) => i === 0 || x <= (frames[i - 1] ?? x) + 0.5)).toBe(true);
+});

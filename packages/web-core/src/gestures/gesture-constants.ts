@@ -24,5 +24,6 @@ export const MIN_TOUCH_TARGET_PX = 44;
 export const PAGE_TURN_FRACTION = 0.25;
 /** A swipe faster than this (pixels per millisecond) turns the page however short it is (a flick). */
 export const PAGE_FLICK_PX_PER_MS = 0.4;
-/** Longest wait for the pager's smooth scroll to come to rest on a page. */
-export const PAGE_SETTLE_MS = 600;
+/** Shortest and longest glide of the pager to its page after the finger lifts. */
+export const PAGE_SETTLE_MIN_MS = 120;
+export const PAGE_SETTLE_MAX_MS = 280;
