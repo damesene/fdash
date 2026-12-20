@@ -75,6 +75,20 @@ describe("file commands", () => {
     ]);
   });
 
+  it("acts on the marked entries only, never on the cursor's entry outside them (Total Commander)", async () => {
+    const { registry, context, dispatch, requested } = setup(docs, out);
+    dispatch({ type: "select", names: ["a.txt"], mode: "replace" });
+    dispatch({ type: "setCursor", name: "b.txt" });
+    await registry.execute("entry.copy", context());
+    await registry.execute("entry.rename", context());
+    await registry.execute("entry.delete", context());
+    expect(requested).toEqual([
+      { kind: "transfer", mode: "copy", items: [item("a.txt")], targetDir: out },
+      { kind: "rename", item: item("a.txt") },
+      { kind: "delete", items: [item("a.txt")] },
+    ]);
+  });
+
   it("works on the entry under the cursor without a selection", async () => {
     const { registry, context, dispatch, requested } = setup(docs, out);
     dispatch({ type: "setCursor", name: "b.txt" });
