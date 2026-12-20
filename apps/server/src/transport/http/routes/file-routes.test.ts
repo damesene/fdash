@@ -31,6 +31,12 @@ describe("file routes over a real root", () => {
     writeFileSync(join(media, "docs", "a b.txt"), "0123456789");
     writeFileSync(join(media, "docs", "page.html"), "<script>alert(1)</script>");
     writeFileSync(join(media, "docs", ".hidden"), "");
+    writeFileSync(join(media, "docs", "empty"), "");
+    writeFileSync(join(media, "docs", "colon: 100%.txt"), "special");
+    writeFileSync(
+      Buffer.concat([Buffer.from(join(media, "docs", "/")), Buffer.from([0x62, 0xff, 0x2e, 0x74])]),
+      "bytes",
+    );
     symlinkSync(join(temp, "outside"), join(media, "escape"));
     mkdirSync(join(media, "big"));
     for (let index = 0; index < 10_000; index += 1) writeFileSync(join(media, "big", `f${index}`), "");
@@ -58,20 +64,29 @@ describe("file routes over a real root", () => {
     const response = await get(`/api/v1/fs/list?path=${q("media:/docs")}`);
     expect(response.statusCode).toBe(200);
     const listing = DirectoryListingSchema.parse(response.json());
-    expect(listing.entries.map((entry) => entry.displayName).sort()).toEqual(["a b.txt", "page.html"]);
+    expect(listing.entries.map((entry) => entry.displayName).sort()).toEqual([
+      "a b.txt",
+      "b\\xFF.t",
+      "colon: 100%.txt",
+      "empty",
+      "page.html",
+    ]);
     const all = DirectoryListingSchema.parse(
       (await get(`/api/v1/fs/list?path=${q("media:/docs")}&hidden=true`)).json(),
     );
-    expect(all.entries).toHaveLength(3);
+    expect(all.entries).toHaveLength(6);
   });
 
-  it("lists 10,000 entries through HTTP in under 500 ms", async () => {
-    await get(`/api/v1/fs/list?path=${q("media:/big")}`); // warm up the route and the caches
-    const started = performance.now();
-    const response = await get(`/api/v1/fs/list?path=${q("media:/big")}`);
-    const elapsed = performance.now() - started;
-    expect(DirectoryListingSchema.parse(response.json()).entries).toHaveLength(10_000);
-    expect(elapsed).toBeLessThan(500);
+  it("lists 10,000 entries through HTTP in under 500 ms (median of 5 runs)", async () => {
+    const timings: number[] = [];
+    for (let run = 0; run < 5; run += 1) {
+      const started = performance.now();
+      const response = await get(`/api/v1/fs/list?path=${q("media:/big")}`);
+      timings.push(performance.now() - started);
+      expect(DirectoryListingSchema.parse(response.json()).entries).toHaveLength(10_000);
+    }
+    const median = [...timings].sort((a, b) => a - b)[2] ?? Number.POSITIVE_INFINITY;
+    expect(median).toBeLessThan(500);
   });
 
   it("answers stat and root lookups with contract-valid bodies", async () => {
@@ -147,5 +162,39 @@ describe("file routes over a real root", () => {
       headers: { [CSRF_HEADER]: "1", origin: "https://evil.example", host: "fdash.local" },
     });
     expect(foreign.statusCode).toBe(403);
+  });
+
+  it("serves names with colons, percent signs and invalid UTF-8 through their text form", async () => {
+    const colon = await get(`/api/v1/fs/content?path=${q("media:/docs/colon%3A 100%25.txt")}`);
+    expect(colon.body).toBe("special");
+    expect(colon.headers["content-disposition"]).toContain("filename*=UTF-8''colon%3A%20100%25.txt");
+    const bytes = await get(`/api/v1/fs/content?path=${q("media:/docs/b%FF.t")}`);
+    expect(bytes.body).toBe("bytes");
+    const listed = DirectoryListingSchema.parse(
+      (await get(`/api/v1/fs/list?path=${q("media:/docs")}`)).json(),
+    );
+    expect(listed.entries.find((entry) => entry.displayName === "b\\xFF.t")?.path.segments).toEqual([
+      "docs",
+      { bytes: Buffer.from([0x62, 0xff, 0x2e, 0x74]).toString("base64") },
+    ]);
+  });
+
+  it("answers HEAD with the headers only, and empty files without a range", async () => {
+    const head = await app.inject({
+      method: "HEAD",
+      url: `/api/v1/fs/content?path=${q("media:/docs/a b.txt")}`,
+    });
+    expect(head.statusCode).toBe(200);
+    expect(head.headers["content-length"]).toBe("10");
+    expect(head.body).toBe("");
+    const empty = await get(`/api/v1/fs/content?path=${q("media:/docs/empty")}`, { range: "bytes=-5" });
+    expect(empty.statusCode).toBe(416);
+    expect(empty.headers["content-range"]).toBe("bytes */0");
+    expect(empty.headers["accept-ranges"]).toBe("bytes");
+  });
+
+  it("checks CSRF on percent-encoded API paths too", async () => {
+    const response = await app.inject({ method: "PUT", url: "/%61pi/v1/fs/upload", payload: "x" });
+    expect(response.statusCode).toBe(403);
   });
 });

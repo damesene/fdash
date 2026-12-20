@@ -22,7 +22,7 @@ export function parseRange(
   if (first === "" && last === "") return undefined;
   if (first === "") {
     const suffix = Number(last);
-    if (suffix === 0) return "unsatisfiable";
+    if (suffix === 0 || size === 0) return "unsatisfiable";
     return { start: Math.max(0, size - suffix), end: size };
   }
   const start = Number(first);

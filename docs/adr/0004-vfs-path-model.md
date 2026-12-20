@@ -79,6 +79,19 @@ virtual roots). The first version (a branded `RootId` that also encoded mounts, 
 - `!` as separator (`a.zip!/dir`, Total Commander style): `!` is a valid file name character, so it
   would be ambiguous.
 
+## Local containment (M1)
+
+`LocalVfsProvider` builds OS paths as bytes from the root's real path and the names' original
+bytes, resolves the real path on every call and refuses anything outside the root's real path.
+Node has no `openat` or per-component `O_NOFOLLOW`, so a symlink swapped in between the check and
+the use cannot be excluded entirely. The residual race is narrowed: listings and lookups resolve
+their folder again afterwards, reads open the file non-blocking, verify that the path still leads to
+the opened inode, and reopen and verify again when the body is read. Hard links cannot be told
+apart from ordinary files: a hard link inside a root to a file elsewhere on the same filesystem is
+served like any file of the root. That is the same trust as the root's own contents (whoever can
+create the link could copy the file), and it is documented for administrators. Errors behind a link
+that leaves the root are `OUTSIDE_ROOT`, whatever exists out there.
+
 ## Consequences
 
 - An SFTP or cloud `VfsProvider` gets the same path model without domain changes.

@@ -44,44 +44,58 @@ export function registerFileRoutes(app: FastifyInstance, context: HttpContext): 
 
   // File content is streamed, so this route is registered by hand; request validation and the
   // identity come from the same contract as every other route.
-  app.get(`${API_PREFIX}${routes.content.path}`, async (request, reply) => {
-    const prepared = await prepareRequest(request, context, routes.content);
-    if (!prepared.ok) return sendError(reply, prepared.error, context);
-    const { identity, query } = prepared.value;
-    const path = pathFromQuery(query.path);
-    if (!path.ok) return sendError(reply, path.error, context);
-    const rangeHeader = request.headers.range;
-    let unsatisfiableSize: number | undefined;
-    const content = await useCases.readContent.execute(identity, path.value, (size) => {
-      const range = parseRange(rangeHeader, size);
-      if (range === "unsatisfiable") {
-        unsatisfiableSize = size;
-        return err(domainError("VALIDATION_ERROR", "Range not satisfiable"));
+  // HEAD is its own route: Fastify's automatic HEAD would read the whole file and discard it (M1-08).
+  app.route({
+    method: ["GET", "HEAD"],
+    url: `${API_PREFIX}${routes.content.path}`,
+    exposeHeadRoute: false,
+    handler: async (request, reply) => {
+      const prepared = await prepareRequest(request, context, routes.content);
+      if (!prepared.ok) return sendError(reply, prepared.error, context);
+      const { identity, query } = prepared.value;
+      const path = pathFromQuery(query.path);
+      if (!path.ok) return sendError(reply, path.error, context);
+      const rangeHeader = request.headers.range;
+      let unsatisfiableSize: number | undefined;
+      const content = await useCases.readContent.execute(identity, path.value, (size) => {
+        const range = parseRange(rangeHeader, size);
+        if (range === "unsatisfiable") {
+          unsatisfiableSize = size;
+          return err(domainError("VALIDATION_ERROR", "Range not satisfiable"));
+        }
+        return ok(range);
+      });
+      if (unsatisfiableSize !== undefined) {
+        return reply
+          .code(416)
+          .headers({
+            ...CONTENT_SECURITY_HEADERS,
+            "accept-ranges": "bytes",
+            "content-range": `bytes */${unsatisfiableSize}`,
+          })
+          .send();
       }
-      return ok(range);
-    });
-    if (unsatisfiableSize !== undefined) {
-      return reply
-        .code(416)
-        .headers({ ...CONTENT_SECURITY_HEADERS, "content-range": `bytes */${unsatisfiableSize}` })
-        .send();
-    }
-    if (!content.ok) return sendError(reply, content.error, context);
-    const { entry, data, range } = content.value;
-    const name = displayName(entry.name);
-    const disposition = query.disposition ?? "attachment";
-    reply.headers({
-      ...CONTENT_SECURITY_HEADERS,
-      "content-type": disposition === "inline" ? inlineContentType(name) : "application/octet-stream",
-      "content-disposition": contentDisposition(disposition, name),
-      "accept-ranges": "bytes",
-      "last-modified": new Date(entry.mtimeMs).toUTCString(),
-      "cache-control": "private, no-cache",
-      "content-length": String(range === undefined ? entry.size : range.end - range.start),
-    });
-    if (range !== undefined) {
-      reply.code(206).header("content-range", `bytes ${range.start}-${range.end - 1}/${entry.size}`);
-    }
-    return reply.send(Readable.from(data, { objectMode: false }));
+      if (!content.ok) return sendError(reply, content.error, context);
+      const { entry, data, range, requestedName } = content.value;
+      // The name the user asked for: a link downloads under its own name.
+      const name = displayName(requestedName);
+      const disposition = query.disposition ?? "attachment";
+      reply.headers({
+        ...CONTENT_SECURITY_HEADERS,
+        "content-type": disposition === "inline" ? inlineContentType(name) : "application/octet-stream",
+        "content-disposition": contentDisposition(disposition, name),
+        "accept-ranges": "bytes",
+        "last-modified": new Date(entry.mtimeMs).toUTCString(),
+        "cache-control": "private, no-cache",
+        "content-length": String(range === undefined ? entry.size : range.end - range.start),
+      });
+      if (range !== undefined) {
+        reply.code(206).header("content-range", `bytes ${range.start}-${range.end - 1}/${entry.size}`);
+      }
+      // The source opens the file only when read, so a HEAD request touches no content.
+      return request.method === "HEAD"
+        ? reply.send()
+        : reply.send(Readable.from(data, { objectMode: false }));
+    },
   });
 }

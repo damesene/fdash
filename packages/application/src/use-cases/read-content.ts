@@ -20,6 +20,8 @@ export interface ContentRange {
 export interface FileContent {
   /** The file itself; for a symlink, the file it points to (inside the same root). */
   readonly entry: Entry & { readonly size: number };
+  /** The name the user asked for: the link's own name when `path` is a symlink. */
+  readonly requestedName: Entry["name"];
   /** The bytes of `range`, or of the whole file. */
   readonly data: ByteSource;
   readonly range?: ContentRange;
@@ -53,6 +55,9 @@ export class ReadContent {
           domainError("OUTSIDE_ROOT", "The link points outside its root", { path: path.toString() }),
         );
       }
+      // The target is read too, so the user must be allowed to read it (M1-11).
+      const allowed = await this.#deps.access.check(identity, "read", { kind: "path", path: target });
+      if (!allowed.ok) return allowed;
       entry = await provider.value.stat(target);
       if (!entry.ok) return entry;
     }
@@ -63,13 +68,18 @@ export class ReadContent {
     const size = file.size;
     const wanted = range === undefined ? ok(undefined) : range(size);
     if (!wanted.ok) return wanted;
+    // Always bounded by the size announced to the client: a file growing during the download
+    // must not send more bytes than Content-Length says (M1-01).
     const data = await provider.value.read(
       file.path,
-      wanted.value === undefined ? undefined : { start: wanted.value.start, end: wanted.value.end },
+      wanted.value === undefined
+        ? { start: 0, end: size }
+        : { start: wanted.value.start, end: wanted.value.end },
     );
     if (!data.ok) return data;
     return ok({
       entry: { ...file, size },
+      requestedName: path.name ?? file.name,
       data: data.value,
       ...(wanted.value === undefined ? {} : { range: wanted.value }),
     });

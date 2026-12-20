@@ -1,4 +1,5 @@
-import { mkdirSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, renameSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   displayName,
@@ -24,6 +25,10 @@ const capabilities = {
   supportsSymlinks: true,
   supportsPosixPermissions: true,
 };
+
+function openHandles(): number {
+  return process.getActiveResourcesInfo().filter((name) => name === "FileHandle").length;
+}
 
 async function collect(source: AsyncIterable<Uint8Array>): Promise<string> {
   const chunks: Uint8Array[] = [];
@@ -155,17 +160,52 @@ describe("LocalVfsProvider", () => {
     expect(elapsed).toBeLessThan(500);
   });
 
-  it("probes case sensitivity of the root's filesystem", async () => {
-    const sensitive = await probeCaseSensitivity(dir); // "root" on the test machine's disk
-    const upper = join(temp.path, "ROOT");
-    const exists = (() => {
+  it("probes case sensitivity inside the root, never on the filesystem it is mounted on", async () => {
+    const swappedExists = (() => {
       try {
-        return statSync(upper).ino === statSync(dir).ino;
+        return statSync(join(dir, "mOVIES")).ino === statSync(join(dir, "Movies")).ino;
       } catch {
         return false;
       }
     })();
-    expect(sensitive).toBe(!exists);
+    expect(await probeCaseSensitivity(dir)).toBe(!swappedExists);
     expect(await probeCaseSensitivity(join(temp.path, "missing"))).toBeUndefined();
+    const noLetters = join(temp.path, "digits");
+    mkdirSync(join(noLetters, "123"), { recursive: true });
+    expect(await probeCaseSensitivity(noLetters)).toBeUndefined();
+  });
+
+  it("opens nothing until a source is read, and refuses a file replaced in between", async () => {
+    const file = path("Movies", "Alien (1979).mkv");
+    const before = openHandles();
+    const unread = unwrap(await provider.read(file));
+    expect(openHandles()).toBe(before);
+    void unread; // dropped unread: nothing to close
+    const source = unwrap(await provider.read(file));
+    writeFileSync(join(dir, "Movies", "new"), "other");
+    renameSync(join(dir, "Movies", "new"), join(dir, "Movies", "Alien (1979).mkv"));
+    await expect(collect(source)).rejects.toThrow(/replaced/);
+  });
+
+  it("does not tell what exists behind a link out of the root", async () => {
+    symlinkSync(outside, join(dir, "escape"));
+    for (const name of ["secret.txt", "missing.txt"]) {
+      const result = await provider.read(path("escape", name));
+      expect(!result.ok && result.error.code, name).toBe("OUTSIDE_ROOT");
+      const listed = await provider.list(path("escape", "missing-dir"));
+      expect(!listed.ok && listed.error.code).toBe("OUTSIDE_ROOT");
+    }
+  });
+
+  it("refuses a FIFO without blocking", async () => {
+    execFileSync("mkfifo", [join(dir, "pipe")]);
+    const result = await provider.read(path("pipe"));
+    expect(!result.ok && result.error.code).toBe("VALIDATION_ERROR");
+  });
+
+  it("lists in a stable order", async () => {
+    const names = async () => unwrap(await provider.list(root)).entries.map((entry) => entry.name);
+    expect(await names()).toEqual(await names());
+    expect(await names()).toEqual([...(await names())].sort());
   });
 });

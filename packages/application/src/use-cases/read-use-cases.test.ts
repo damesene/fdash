@@ -1,6 +1,7 @@
 import { domainError, err, OWNER_IDENTITY, ok, unwrap, VfsPath } from "@fdash/domain";
 import { describe, expect, it } from "vitest";
 import { RootResolver } from "../mounts/root-resolver.ts";
+import type { AccessPolicy } from "../ports/access-policy.ts";
 import { FakeArchiveProviderFactory } from "../testing/fake-archive-provider-factory.ts";
 import { FakeClock } from "../testing/fake-clock.ts";
 import { FixedAccessPolicy } from "../testing/fixed-access-policy.ts";
@@ -63,6 +64,7 @@ describe("read use cases", () => {
     unwrap(await media.symlink(p("media:/link"), p("media:/docs/a.txt")));
     const linked = unwrap(await useCases.readContent.execute(OWNER_IDENTITY, p("media:/link")));
     expect(linked.entry.path.equals(p("media:/docs/a.txt"))).toBe(true);
+    expect(linked.requestedName).toBe("link");
     const directory = await useCases.readContent.execute(OWNER_IDENTITY, p("media:/docs"));
     expect(!directory.ok && directory.error.code).toBe("VALIDATION_ERROR");
   });
@@ -95,5 +97,29 @@ describe("read use cases", () => {
     const useCases = createUseCases({ roots, resolver, access: new FixedAccessPolicy("allow") });
     const root = await useCases.getRoot.execute(OWNER_IDENTITY, p("media:/b.zip//acme-zip.zip:/"));
     expect(root.ok && root.value.label).toBe("b.zip");
+  });
+
+  it("checks read access on a symlink's target too", async () => {
+    const clock = new FakeClock();
+    const media = new InMemoryVfs({
+      rootId: "media" as never,
+      clock,
+      capabilities: { supportsSymlinks: true },
+    }).seedFile("/secret/a.txt", "s");
+    unwrap(await media.symlink(p("media:/open-link"), p("media:/secret/a.txt")));
+    const roots = new InMemoryRootRegistry([media]);
+    const access: AccessPolicy = {
+      check: async (_identity, _action, resource) =>
+        resource.kind === "path" && resource.path.toString().startsWith("media:/secret")
+          ? err(domainError("PERMISSION_DENIED", "No"))
+          : ok(undefined),
+    };
+    const useCases = createUseCases({
+      roots,
+      resolver: new RootResolver({ registry: roots, clock, idleGraceMs: 1 }),
+      access,
+    });
+    const result = await useCases.readContent.execute(OWNER_IDENTITY, p("media:/open-link"));
+    expect(!result.ok && result.error.code).toBe("PERMISSION_DENIED");
   });
 });

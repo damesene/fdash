@@ -1,5 +1,5 @@
-import { realpath, stat } from "node:fs/promises";
-import { basename, dirname, join } from "node:path";
+import { lstat, readdir, realpath, stat } from "node:fs/promises";
+import { join } from "node:path";
 import type { RootRegistry, VfsProvider } from "@fdash/application";
 import type { RootConfig } from "@fdash/contracts";
 import {
@@ -121,25 +121,30 @@ export class LocalRootRegistry implements RootRegistry {
 }
 
 /**
- * Whether the filesystem holding `osPath` distinguishes case: looks the root directory up under its
- * own name with the case of its letters swapped. Same file: case-insensitive; not found:
- * case-sensitive; `undefined` when the name has no letters or the root cannot be read.
+ * Whether the filesystem of the root distinguishes case. Looks up an entry inside the root (so the
+ * root's own filesystem answers, not the one it is mounted on, M1-02) under its name with the case
+ * of its letters swapped: the same file means case-insensitive, not found means case-sensitive.
+ * `undefined` when no entry has letters or the root cannot be read; the caller then keeps the
+ * platform default. A probe file is never created, so read-only roots work alike.
  */
 export async function probeCaseSensitivity(osPath: string): Promise<boolean | undefined> {
   try {
     const real = await realpath(osPath);
-    const name = basename(real);
-    const swapped = [...name]
-      .map((c) => (c === c.toLowerCase() ? c.toUpperCase() : c.toLowerCase()))
-      .join("");
-    if (swapped === name) return undefined;
-    const original = await stat(real);
-    try {
-      const other = await stat(join(dirname(real), swapped));
-      return !(other.ino === original.ino && other.dev === original.dev);
-    } catch (error) {
-      return (error as { code?: unknown }).code === "ENOENT" ? true : undefined;
+    const names = await readdir(real);
+    for (const name of names.slice(0, 1000)) {
+      const swapped = [...name]
+        .map((c) => (c === c.toLowerCase() ? c.toUpperCase() : c.toLowerCase()))
+        .join("");
+      if (swapped === name || names.includes(swapped)) continue;
+      const original = await lstat(join(real, name));
+      try {
+        const other = await lstat(join(real, swapped));
+        return !(other.ino === original.ino && other.dev === original.dev);
+      } catch (error) {
+        if ((error as { code?: unknown }).code === "ENOENT") return true;
+      }
     }
+    return undefined;
   } catch {
     return undefined;
   }

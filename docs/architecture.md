@@ -3,7 +3,7 @@
 Living overview of fdash, kept in sync with the code. Update it in the same change that alters the
 architecture. The target design is `brief.md`; this file describes what exists.
 
-## Current state (M0, owner additions A to F implemented)
+## Current state (M1 done: read path over local roots)
 
 All packages of brief section 4 exist with a public API. Working end to end: configuration, the roots
 overview through every layer (web UI, `CoreClient`, HTTP, `ListRoots`, `RootRegistry`), the worker
@@ -11,8 +11,14 @@ protocol skeleton, and probes for processes, `node:sqlite` and the permission mo
 additions of 2026-12-19 are in place as contracts, ports and tested core logic: structured paths
 (ADR-0004), `MessageTransport` with binary streams (ADR-0014), versions and the event envelope
 (ADR-0015), `AccessPolicy` (ADR-0016), idempotency (ADR-0017), versioned stored formats (ADR-0018),
-revisions (ADR-0019) and the plugin handshake (ADR-0020). File access
-(`LocalVfsProvider`), plans, jobs, the WebSocket and plugins arrive in M1 to M5.
+revisions (ADR-0019) and the plugin handshake (ADR-0020).
+
+M1 adds the read path: `LocalVfsProvider` (byte-exact names, real-path containment on every call,
+lazy reads that reopen and verify the checked file), case sensitivity probed inside each root,
+read use cases (`GetRoot`, `ListDirectory`, `StatEntry`, `ReadContent`) on `RootResolver` with
+access checks, HTTP routes for listings, metadata and streamed content (`Range`, `HEAD`, sandbox
+CSP), a global CSRF and `Origin` check before routing, and strict query decoding. Plans, jobs, the
+WebSocket, the desktop UI and plugins arrive in M2 to M5.
 
 ## Processes
 
@@ -56,7 +62,7 @@ generated violation test per forbidden pair or category.
 | `apps/worker`, `apps/plugin-host` | Process entry points                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `apps/web`                        | React SPA; `infrastructure/HttpCoreClient` (the only place with `fetch`, reads version headers), `infrastructure/version-watcher.ts`; TanStack Query                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 
-## Request path (example: list roots)
+## Request path (example: list roots; a listing goes the same way)
 
 1. `RootsView` (React) asks `CoreClient.listRoots()` through TanStack Query.
 2. `HttpCoreClient` calls `GET /api/v1/roots` and validates the body with `routes.listRoots.response`.
@@ -64,6 +70,11 @@ generated violation test per forbidden pair or category.
    maps domain `Root` to `RootDto` and validates the response against the same schema.
 4. `ListRoots` reads `RootRegistry`; `LocalRootRegistry` holds roots from configuration. OS paths
    never leave the adapter.
+5. A listing (`GET /fs/list?path=<encodeQuery of the text form>`) is parsed strictly
+   (`decodeQuery`, canonical `VfsPath.parseText`), then `ListDirectory` asks the `AccessPolicy`,
+   resolves the provider through `RootResolver` and `LocalVfsProvider` lists by real path. File
+   content is the only response that is not JSON: it streams from the provider straight into the
+   HTTP response, opened only when the body is read.
 
 ## Boundaries and conventions
 

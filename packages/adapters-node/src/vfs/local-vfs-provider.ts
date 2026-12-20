@@ -1,5 +1,6 @@
 import type { Stats } from "node:fs";
-import { lstat, open, readdir, realpath, statfs } from "node:fs/promises";
+import { constants } from "node:fs";
+import { type FileHandle, lstat, open, readdir, realpath, statfs } from "node:fs/promises";
 import { sep } from "node:path";
 import type { ByteRange, ByteSource, CancellationSignal, ListOptions, VfsProvider } from "@fdash/application";
 import {
@@ -25,6 +26,8 @@ const SEPARATOR = Buffer.from(sep);
 /** `lstat` calls in flight while listing; enough to hide latency, few enough for slow disks. */
 const LIST_CONCURRENCY = 64;
 const READ_CHUNK = 256 * 1024;
+/** Read-only; `O_NONBLOCK` so a FIFO swapped in never blocks a thread (refused as "not a file"). */
+const OPEN_FLAGS = constants.O_RDONLY | (constants.O_NONBLOCK ?? 0);
 
 export interface LocalVfsProviderOptions {
   /** The VfsPath of the root directory (a configured root). */
@@ -52,7 +55,6 @@ export class LocalVfsProvider implements VfsProvider {
   readonly #osRoot: string;
   readonly #capabilities: RootCapabilities;
   readonly #platform: NodeJS.Platform;
-  #realRoot: Buffer | undefined;
 
   constructor(options: LocalVfsProviderOptions) {
     this.root = options.root;
@@ -103,6 +105,19 @@ export class LocalVfsProvider implements VfsProvider {
     };
     await Promise.all(Array.from({ length: Math.min(LIST_CONCURRENCY, names.length) }, worker));
     if (failure !== undefined) return err(failure);
+    // The directory may have been swapped for a link out of the root while it was read (M1-04).
+    const again = await this.#resolve(dir);
+    if (!again.ok) return again;
+    if (!again.value.equals(realDir)) {
+      return err(
+        domainError("IO_ERROR", "The folder changed while it was listed", {
+          path: dir.toString(),
+          reason: "changed",
+        }),
+      );
+    }
+    // Stable order between calls (by name, code unit order); clients sort as the user chooses.
+    entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
     return ok({ entries, complete: true });
   }
 
@@ -123,7 +138,18 @@ export class LocalVfsProvider implements VfsProvider {
     if (!realParent.ok) return realParent;
     const bytes = this.#nameBytes(name, path);
     if (!bytes.ok) return bytes;
-    return this.#entry(path, name, join(realParent.value, bytes.value));
+    const entry = await this.#entry(path, name, join(realParent.value, bytes.value));
+    const again = await this.#resolve(parent);
+    if (!again.ok) return again;
+    if (!again.value.equals(realParent.value)) {
+      return err(
+        domainError("IO_ERROR", "The folder changed during the lookup", {
+          path: path.toString(),
+          reason: "changed",
+        }),
+      );
+    }
+    return entry;
   }
 
   async read(path: VfsPath, range?: ByteRange): Promise<Result<ByteSource, DomainError>> {
@@ -136,11 +162,45 @@ export class LocalVfsProvider implements VfsProvider {
     ) {
       return err(domainError("VALIDATION_ERROR", "Invalid byte range", { path: path.toString() }));
     }
+    const checked = await this.#openChecked(path);
+    if (!checked.ok) return checked;
+    const identity = checked.value;
+    await identity.handle.close();
+    // Nothing stays open until the consumer starts reading, so a source that is dropped unread
+    // leaks no handle (M1-07); the reopened file must be the one checked here.
+    return ok(
+      readChunks(
+        async () => {
+          const reopened = await this.#openChecked(path);
+          if (!reopened.ok) throw new StoredError(reopened.error);
+          if (reopened.value.ino !== identity.ino || reopened.value.dev !== identity.dev) {
+            await reopened.value.handle.close();
+            throw new StoredError(
+              domainError("IO_ERROR", "The file was replaced before it was read", {
+                path: path.toString(),
+                reason: "changed",
+              }),
+            );
+          }
+          return reopened.value.handle;
+        },
+        start,
+        end,
+      ),
+    );
+  }
+
+  /** Opens a regular file inside the root without blocking on FIFOs, checked after opening. */
+  async #openChecked(
+    path: VfsPath,
+  ): Promise<
+    Result<{ readonly handle: FileHandle; readonly ino: number; readonly dev: number }, DomainError>
+  > {
     const real = await this.#resolve(path);
     if (!real.ok) return real;
-    let handle: Awaited<ReturnType<typeof open>>;
+    let handle: FileHandle;
     try {
-      handle = await open(real.value, "r");
+      handle = await open(real.value, OPEN_FLAGS);
     } catch (error) {
       return err(fsError(error, path.toString()));
     }
@@ -150,20 +210,26 @@ export class LocalVfsProvider implements VfsProvider {
         await handle.close();
         return err(domainError("VALIDATION_ERROR", "Not a file", { path: path.toString() }));
       }
-      // The opened file must still be the checked one: a swap after the check is refused.
+      // A link swapped in between the check and the open is refused: the path must still lead to
+      // the opened file inside the root.
       const again = await this.#resolve(path);
       const recheck = again.ok ? await lstat(again.value) : undefined;
       if (recheck === undefined || recheck.ino !== stats.ino || recheck.dev !== stats.dev) {
         await handle.close();
-        return err(
-          domainError("OUTSIDE_ROOT", "The file changed while it was opened", { path: path.toString() }),
-        );
+        return again.ok
+          ? err(
+              domainError("IO_ERROR", "The file changed while it was opened", {
+                path: path.toString(),
+                reason: "changed",
+              }),
+            )
+          : again;
       }
+      return ok({ handle, ino: stats.ino, dev: stats.dev });
     } catch (error) {
       await handle.close();
       return err(fsError(error, path.toString()));
     }
-    return ok(readChunks(handle, start, end));
   }
 
   async freeSpace(): Promise<Result<number | undefined, DomainError>> {
@@ -201,16 +267,13 @@ export class LocalVfsProvider implements VfsProvider {
     // Local access holds no long-lived handles.
   }
 
-  /** Real path of the root directory, computed once. */
+  /** Real path of the root directory, resolved on every call so a retargeted root is followed. */
   async #realRootPath(): Promise<Result<Buffer, DomainError>> {
-    if (this.#realRoot === undefined) {
-      try {
-        this.#realRoot = await realpath(this.#osRoot, { encoding: "buffer" });
-      } catch (error) {
-        return err(fsError(error, this.root.toString()));
-      }
+    try {
+      return ok(await realpath(this.#osRoot, { encoding: "buffer" }));
+    } catch (error) {
+      return err(fsError(error, this.root.toString()));
     }
-    return ok(this.#realRoot);
   }
 
   /** Bytes of `name`, or `INVALID_NAME` when this platform cannot store it. */
@@ -243,11 +306,33 @@ export class LocalVfsProvider implements VfsProvider {
     try {
       real = await realpath(joined, { encoding: "buffer" });
     } catch (error) {
-      return err(fsError(error, path.toString()));
+      // Behind a link out of the root, "not found" or "denied" would tell what exists outside
+      // (M1-05): find the deepest ancestor that resolves, and report OUTSIDE_ROOT when it is out.
+      const outside = await this.#leadsOutside(realRoot.value, path);
+      return err(
+        outside
+          ? domainError("OUTSIDE_ROOT", "The path leads outside its root", { path: path.toString() })
+          : fsError(error, path.toString()),
+      );
     }
     return isInside(real, realRoot.value)
       ? ok(real)
       : err(domainError("OUTSIDE_ROOT", "The path leads outside its root", { path: path.toString() }));
+  }
+
+  async #leadsOutside(realRoot: Buffer, path: VfsPath): Promise<boolean> {
+    for (let length = path.segments.length - 1; length >= 0; length -= 1) {
+      let joined = realRoot;
+      for (const segment of path.segments.slice(0, length)) {
+        joined = join(joined, Buffer.from(entryNameToBytes(segment)));
+      }
+      try {
+        return !isInside(await realpath(joined, { encoding: "buffer" }), realRoot);
+      } catch {
+        // Keep walking up.
+      }
+    }
+    return false;
   }
 
   /** `lstat` of one item whose parent is already checked; a symlink gets its target when inside. */
@@ -266,8 +351,9 @@ export class LocalVfsProvider implements VfsProvider {
   }
 
   async #symlinkTarget(osPath: Buffer): Promise<VfsPath | undefined> {
-    const realRoot = this.#realRoot;
-    if (realRoot === undefined) return undefined;
+    const root = await this.#realRootPath();
+    if (!root.ok) return undefined;
+    const realRoot = root.value;
     try {
       const real = await realpath(osPath, { encoding: "buffer" });
       if (!isInside(real, realRoot)) return undefined;
@@ -352,11 +438,22 @@ function rootName(path: VfsPath): EntryName {
   return name.value;
 }
 
+/** A DomainError carried through an async iterator, which can only throw. */
+class StoredError extends Error {
+  readonly error: DomainError;
+
+  constructor(error: DomainError) {
+    super(error.message);
+    this.error = error;
+  }
+}
+
 async function* readChunks(
-  handle: Awaited<ReturnType<typeof open>>,
+  openFile: () => Promise<FileHandle>,
   start: number,
   end: number | undefined,
 ): AsyncGenerator<Uint8Array> {
+  const handle = await openFile();
   try {
     let position = start;
     for (;;) {
