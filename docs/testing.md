@@ -162,19 +162,19 @@ open.
 Status `in use` means the value exists in the code; `planned` values are reserved names for upcoming
 features and may change until they are in use.
 
-| data-testid        | Element                            | Why no role or name is enough                                            | Status                                        |
-| ------------------ | ---------------------------------- | ------------------------------------------------------------------------ | --------------------------------------------- |
-| `file-panel-left`  | Left file panel                    | Two panels share the same role and structure                             | dropped (M2): a region named "Left panel"     |
-| `file-panel-right` | Right file panel                   | Same as above                                                            | dropped (M2): a region named "Right panel"    |
-| `tab-strip`        | Tab strip of a panel               | A tablist exists per panel; identifies the panel's strip                 | dropped (M2): a tablist named "<panel> tabs"  |
-| `file-row`         | One entry in a file list           | Rows have a role, but tests need the row container of a named entry      | dropped (M2): an option named after the entry |
-| `jobs-drawer`      | Jobs drawer                        | A region whose title changes with its state                              | planned (M3)                                  |
-| `new-tab-page`     | "+ New tab" phantom page on mobile | Not interactive, no accessible name                                      | in use                                        |
-| `row-icon`         | Type icon of a row (tap target)    | Part of a listbox option; a control inside an option is not allowed      | in use                                        |
-| `pull-spinner`     | Pull-to-refresh spinner            | Decorative (`aria-hidden`); its state is announced by a status           | in use                                        |
-| `file-type-icon`   | File type icon of a row            | Decorative (`aria-hidden`); the option is named after the entry          | in use                                        |
-| `menu-item-icon`   | Icon before a menu item's label    | Decorative (`aria-hidden`); the menu item is named by its label          | in use                                        |
-| `reorder-grip`     | Drag grip of a `ReorderList` row   | Decorative (`aria-hidden`); Move up and Move down are its accessible way | in use                                        |
+| data-testid        | Element                            | Why no role or name is enough                                            | Status                                          |
+| ------------------ | ---------------------------------- | ------------------------------------------------------------------------ | ----------------------------------------------- |
+| `file-panel-left`  | Left file panel                    | Two panels share the same role and structure                             | dropped (M2): a region named "Left panel"       |
+| `file-panel-right` | Right file panel                   | Same as above                                                            | dropped (M2): a region named "Right panel"      |
+| `tab-strip`        | Tab strip of a panel               | A tablist exists per panel; identifies the panel's strip                 | dropped (M2): a tablist named "<panel> tabs"    |
+| `file-row`         | One entry in a file list           | Rows have a role, but tests need the row container of a named entry      | dropped (M2): an option named after the entry   |
+| `jobs-drawer`      | Jobs drawer                        | A region whose title changes with its state                              | dropped (M4): the jobs corner, by role and name |
+| `new-tab-page`     | "+ New tab" phantom page on mobile | Not interactive, no accessible name                                      | in use                                          |
+| `row-icon`         | Type icon of a row (tap target)    | Part of a listbox option; a control inside an option is not allowed      | in use                                          |
+| `pull-spinner`     | Pull-to-refresh spinner            | Decorative (`aria-hidden`); its state is announced by a status           | in use                                          |
+| `file-type-icon`   | File type icon of a row            | Decorative (`aria-hidden`); the option is named after the entry          | in use                                          |
+| `menu-item-icon`   | Icon before a menu item's label    | Decorative (`aria-hidden`); the menu item is named by its label          | in use                                          |
+| `reorder-grip`     | Drag grip of a `ReorderList` row   | Decorative (`aria-hidden`); Move up and Move down are its accessible way | in use                                          |
 
 `new-tab-page`, `row-icon`, `pull-spinner`, `file-type-icon`, `menu-item-icon` and `reorder-grip` are the `data-testid` values in use. The row icon toggles the row's
 selection when tapped (owner decision 2026-12-20); keyboard and screen reader users select through

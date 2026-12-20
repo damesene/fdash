@@ -14,8 +14,9 @@ Status: in progress.
 - [x] Owner requirement (added during M4, item 11): multi-select and its actions on a phone are
       reliable: `e2e/mobile-multiselect.spec.ts` passes `--repeat-each=10` on the Android profile
       without a failure (icon-tap selection of folders and files, copy and paste, cut and paste,
-      Copy to and Move to, delete, rename, a 5000-entry folder, opening during selection, drag to a
-      tab with copy and move; results checked on disk).
+      no Copy to or Move to in More (removed by the owner, item 20: Copy or Cut, then Paste here),
+      delete, rename, a 5000-entry folder, opening during selection, drag to a tab with copy and
+      move; results checked on disk). Reworded after the M4 review (M4-15).
 
 ## Work items
 

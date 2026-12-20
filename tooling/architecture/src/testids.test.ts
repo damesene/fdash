@@ -33,8 +33,7 @@ function usedInCode(): Set<string> {
   return used;
 }
 
-function documented(): Map<string, string> {
-  const doc = readFileSync(join(repo, "docs/testing.md"), "utf8");
+function documented(doc = readFileSync(join(repo, "docs/testing.md"), "utf8")): Map<string, string> {
   const rows = new Map<string, string>();
   for (const match of doc.matchAll(
     /^\|\s*`([a-z0-9-]+)`\s*\|.*\|\s*(in use|planned[^|]*?|dropped[^|]*?)\s*\|$/gm,
@@ -72,8 +71,15 @@ describe("data-testid registry", () => {
   });
 
   it("reads the registry table", () => {
-    expect(documented().get("jobs-drawer")).toBe("planned");
+    expect(documented().get("jobs-drawer")).toBe("dropped");
     expect(documented().get("file-row")).toBe("dropped");
+    expect(documented().get("row-icon")).toBe("in use");
+    const sample =
+      "| `some-part` | A part | No name | planned (M9) |\n| `old-part` | Gone | - | dropped (M1) |";
+    expect([...documented(sample)]).toEqual([
+      ["some-part", "planned"],
+      ["old-part", "dropped"],
+    ]);
   });
 
   it("never uses a dropped data-testid in code", () => {
