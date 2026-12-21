@@ -58,6 +58,7 @@ import {
   Info,
   Layers,
   ListChecks,
+  ListFilter,
   ListTodo,
   ListX,
   Lock,
@@ -132,6 +133,7 @@ const ICONS = {
   sortExt: FileType,
   sortSize: ArrowDown10,
   sortDate: CalendarClock,
+  filter: ListFilter,
   // Navigation and the path
   parent: CornerLeftUp,
   back: ArrowLeft,

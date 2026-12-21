@@ -83,6 +83,33 @@ describe("file routes over a real root", () => {
     expect(all.entries).toHaveLength(6);
   });
 
+  it("filters a listing by name before paging (type to filter, API 2.3.0)", async () => {
+    const list = async (query: string) => {
+      const response = await get(`/api/v1/fs/list?path=${q("/media/docs")}${query}`);
+      expect(response.statusCode, query).toBe(200);
+      return DirectoryListingSchema.parse(response.json());
+    };
+    const names = (listing: { readonly entries: readonly { readonly displayName: string }[] }) =>
+      listing.entries.map((entry) => entry.displayName).sort();
+    // A substring, case and diacritics ignored; with spaces, word starts in order.
+    expect(names(await list("&filter=AGE"))).toEqual(["page.html"]);
+    expect(names(await list(`&filter=${encodeURIComponent("c 1")}`))).toEqual(["colon: 100%.txt"]);
+    expect(names(await list(`&filter=${encodeURIComponent("t h")}`))).toEqual([]);
+    // Names that are not valid UTF-8 match on their display name.
+    expect(names(await list("&filter=xff"))).toEqual(["b\\xFF.t"]);
+    // Hidden entries only with hidden=true; the filter comes with paging options.
+    expect(names(await list("&filter=hid"))).toEqual([]);
+    expect(names(await list("&filter=hid&hidden=true&limit=1"))).toEqual([".hidden"]);
+    const page = await list("&filter=t&limit=2");
+    expect(page.complete).toBe(true);
+    expect(names(page)).toEqual(["a b.txt", "b\\xFF.t", "colon: 100%.txt", "empty", "page.html"]);
+    // An empty or too long filter is refused at the boundary.
+    for (const bad of ["&filter=", `&filter=${"x".repeat(257)}`]) {
+      const response = await get(`/api/v1/fs/list?path=${q("/media/docs")}${bad}`);
+      expect(response.statusCode, bad).toBe(400);
+    }
+  });
+
   it("answers stat and root lookups with contract-valid bodies", async () => {
     const stat = await get(`/api/v1/fs/stat?path=${q("/media/docs/a b.txt")}`);
     expect(EntrySchema.parse(stat.json())).toMatchObject({ kind: "file", size: 10, displayName: "a b.txt" });

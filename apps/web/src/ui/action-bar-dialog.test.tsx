@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { DEFAULT_ACTION_BAR_ORDER, reorderActionBar } from "@fdash/web-core";
+import { DEFAULT_ACTION_BAR_ORDER, ENABLED_MODULES, reorderActionBar } from "@fdash/web-core";
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderWithApp } from "../test-support/render.tsx";
@@ -70,16 +70,12 @@ function open(
 describe("ActionBarDialog", () => {
   it("lists both modes with the marker after the icons this screen shows; Paste takes no slot without a draft", () => {
     const { parts } = open();
-    expect(parts("While browsing").slice(0, 8)).toEqual([
-      "Paste",
-      "New folder",
-      "Select all",
-      "Sort",
-      "Refresh",
-      "Copy to clipboard",
-      "---",
-      "clipboard.cut",
-    ]);
+    // Feature modules' entries (each module tests its own place) are left out.
+    const core = parts("While browsing").filter(
+      (part) => !ENABLED_MODULES.actionBar.some((entry) => entry.commandId === part),
+    );
+    expect(core.slice(0, 5)).toEqual(["Paste", "New folder", "Select all", "Sort", "Refresh"]);
+    expect(parts("While browsing").indexOf("---")).toBe(6);
     // Show hidden files is only in More by default (owner decision 2026-12-20, M4-31).
     expect(parts("While browsing").at(-1)).toBe("Show hidden files");
     cleanup();
@@ -92,17 +88,18 @@ describe("ActionBarDialog", () => {
     const { dialog, list, parts, onSave } = open();
     const save = within(dialog).getByRole("button", { name: "Save" });
     expect(save).toHaveProperty("disabled", true);
-    const steps = DEFAULT_ACTION_BAR_ORDER.browsing.length - 5;
+    const refresh = DEFAULT_ACTION_BAR_ORDER.browsing.indexOf("view.refresh");
+    const steps = DEFAULT_ACTION_BAR_ORDER.browsing.length - 1 - refresh;
     for (let step = 0; step < steps; step += 1)
       fireEvent.click(within(list("While browsing")).getByRole("button", { name: "Move Refresh down" }));
     expect(parts("While browsing").at(-1)).toBe("Refresh");
     fireEvent.click(save);
     expect(onSave).toHaveBeenCalledWith({
-      browsing: reorderActionBar(DEFAULT_ACTION_BAR_ORDER, "browsing", 4, 99).browsing,
+      browsing: reorderActionBar(DEFAULT_ACTION_BAR_ORDER, "browsing", refresh, 99).browsing,
       selection: [],
     });
     fireEvent.click(within(dialog).getByRole("button", { name: "Reset to defaults" }));
-    expect(parts("While browsing")[4]).toBe("Refresh");
+    expect(parts("While browsing")[refresh]).toBe("Refresh");
     expect(within(dialog).getByRole("button", { name: "Reset to defaults" })).toHaveProperty(
       "disabled",
       true,

@@ -1,0 +1,66 @@
+import { describe, expect, it } from "vitest";
+import type { KeyEventLike } from "../ports/platform.ts";
+import { keyPressAction } from "./key-press.ts";
+import { buildKeymap, DEFAULT_DESKTOP_KEYMAP } from "./keymap.ts";
+
+const keymap = buildKeymap(DEFAULT_DESKTOP_KEYMAP);
+
+const press = (
+  code: string,
+  key: string,
+  focus: KeyEventLike["focus"] = "list",
+  mods: Partial<Pick<KeyEventLike, "ctrlKey" | "altKey" | "shiftKey" | "metaKey">> = {},
+) =>
+  keyPressAction(
+    {
+      code,
+      key,
+      ctrlKey: false,
+      altKey: false,
+      shiftKey: false,
+      metaKey: false,
+      isComposing: false,
+      defaultPrevented: false,
+      focus,
+      ...mods,
+    },
+    keymap,
+  );
+
+describe("what a key press does", () => {
+  it("inverts the selection with * in a file list, from Shift+8 or the numpad", () => {
+    expect(press("Digit8", "*", "list", { shiftKey: true })).toEqual({
+      kind: "command",
+      commandId: "selection.invert",
+    });
+    expect(press("NumpadMultiply", "*")).toEqual({ kind: "command", commandId: "selection.invert" });
+    expect(press("NumpadMultiply", "*", "page")).toEqual({ kind: "command", commandId: "selection.invert" });
+  });
+
+  it("types * and every other character in a text field (the filter input), taking only Escape", () => {
+    expect(press("NumpadMultiply", "*", "text")).toEqual({ kind: "ignore" });
+    expect(press("KeyA", "a", "text")).toEqual({ kind: "ignore" });
+    expect(press("Escape", "Escape", "text")).toEqual({ kind: "command", commandId: "selection.clear" });
+  });
+
+  it("makes other printable characters in a file list typed text (type to filter)", () => {
+    expect(press("KeyM", "m")).toEqual({ kind: "type", text: "m" });
+    expect(press("KeyM", "M", "list", { shiftKey: true })).toEqual({ kind: "type", text: "M" });
+    expect(press("Digit7", "ý")).toEqual({ kind: "type", text: "ý" });
+    // Space selects; Ctrl+A selects all; keys with Ctrl are never text.
+    expect(press("Space", " ")).toEqual({ kind: "command", commandId: "selection.toggleAndDown" });
+    expect(press("KeyA", "a", "list", { ctrlKey: true })).toEqual({
+      kind: "command",
+      commandId: "selection.all",
+    });
+    expect(press("KeyQ", "q", "list", { ctrlKey: true })).toEqual({ kind: "ignore" });
+  });
+
+  it("leaves plain keys to other controls and keeps bound function keys from the browser in dialogs", () => {
+    expect(press("KeyM", "m", "control")).toEqual({ kind: "ignore" });
+    expect(press("NumpadMultiply", "*", "control")).toEqual({ kind: "ignore" });
+    expect(press("F5", "F5", "dialog")).toEqual({ kind: "block" });
+    expect(press("KeyM", "m", "dialog")).toEqual({ kind: "ignore" });
+    expect(press("F5", "F5", "control")).toEqual({ kind: "command", commandId: "entry.copy" });
+  });
+});

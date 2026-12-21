@@ -242,11 +242,11 @@ test("a long-press on empty list space or on the New tab button acts on nothing 
     "New folder",
     "Select all",
     "Sort",
+    "Filter",
     "Refresh",
     "Copy to clipboard",
     "Cut to clipboard",
     "Rename",
-    "Delete",
     "More actions",
   ]);
   // W-6: the last tab pressed was src; "+" is no tab.

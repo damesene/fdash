@@ -21,7 +21,7 @@ import { SingleWorkspace } from "./single-workspace.tsx";
  */
 export function SingleLayout({ frame, header, workspace: model, bar, status, jobs }: LayoutProps) {
   const { t } = useTranslation();
-  const { store, workspace, views, signals, quick } = model;
+  const { store, workspace, views, signals } = model;
   const { view: pagerView, setView: setPagerView } = model.pager;
   // The layout starts on the shown tab, never on a "Bookmarks" page left from before a switch.
   useEffect(() => setPagerView(INITIAL_PAGER_VIEW), [setPagerView]);
@@ -60,12 +60,12 @@ export function SingleLayout({ frame, header, workspace: model, bar, status, job
               view={views[active]}
               formats={model.settings}
               label={t("panel.status", { panel: active === 0 ? t("panel.left") : t("panel.right") })}
-              quickSearch={quick?.panel === active ? quick.query : null}
               message={signals.messages[active]}
               messages={statusLineMessages(t, status, { replacesCount: true, dismiss: false })}
               end={<JobsLineButton jobs={jobs} label={jobs.all.short} />}
             />
           </JobsPanel>
+          {model.panelFooter(active, activeTab(workspace).id)}
           <PhoneActionBar {...bar} />
         </>
       }
@@ -80,6 +80,7 @@ export function SingleLayout({ frame, header, workspace: model, bar, status, job
           tabSets={model.tabSets}
           formats={model.settings}
           collator={model.collator}
+          narrowing={model.narrowing}
           focusToken={signals.focusTokens[active]}
           editToken={signals.editTokens[active]}
           list={model.listEvents(active)}

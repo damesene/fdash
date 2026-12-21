@@ -6,7 +6,6 @@ import {
   extensionOf,
   moveCursor,
   nameCollator,
-  quickSearch,
   rangeNames,
   selectionSummary,
   viewEntries,
@@ -90,7 +89,7 @@ describe("extensions", () => {
   });
 });
 
-describe("cursor, ranges and quick search", () => {
+describe("cursor and ranges", () => {
   const list = view([entry("a"), entry("b"), entry("c"), entry("ča"), entry({ bytes: "Yf8=" })]);
 
   it("moves within the ends and starts at the first entry without a cursor", () => {
@@ -105,14 +104,6 @@ describe("cursor, ranges and quick search", () => {
   it("selects a range in view order in both directions", () => {
     expect(rangeNames(list, "c", "a")).toEqual(["a", "b", { bytes: "Yf8=" }, "c"]);
     expect(rangeNames(list, null, "b")).toEqual(["b"]);
-  });
-
-  it("finds the next name by prefix, ignoring case and accents, wrapping around", () => {
-    expect(quickSearch(list, "C", 0, collator)).toBe("c");
-    expect(quickSearch(list, "ca", 0, collator)).toBe("ča");
-    expect(quickSearch(list, "a", 2, collator)).toBe("a");
-    expect(quickSearch(list, "bad\\x", 0, collator)).toEqual({ bytes: "Yf8=" });
-    expect(quickSearch(list, "zz", 0, collator)).toBeNull();
   });
 
   it("sums selected files", () => {

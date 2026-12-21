@@ -1,8 +1,8 @@
 import type { EntryDto } from "@fdash/contracts";
 import { describe, expect, it } from "vitest";
 import { createTab, DEFAULT_TAB_DEFAULTS } from "../workspace/workspace-state.ts";
-import { clickRow, typeInQuickSearch } from "./interaction.ts";
-import { entryRows, nameCollator } from "./listing-view.ts";
+import { clickRow } from "./interaction.ts";
+import { entryRows } from "./listing-view.ts";
 
 const folder = { rootId: "media", segments: ["Movies"] };
 const rows = entryRows(
@@ -17,18 +17,7 @@ const rows = entryRows(
     }),
   ),
 );
-const collator = nameCollator("en");
 const tab = { ...createTab("t", folder, DEFAULT_TAB_DEFAULTS), cursor: "beta" };
-
-describe("quick search", () => {
-  it("starts after the cursor and keeps a longer query on the current row", () => {
-    const first = typeInQuickSearch(null, "b", rows, "beta", collator);
-    expect(first).toEqual({ state: { query: "b" }, cursor: "bravo" });
-    const longer = typeInQuickSearch(first.state, "r", rows, "bravo", collator);
-    expect(longer).toEqual({ state: { query: "br" }, cursor: "bravo" });
-    expect(typeInQuickSearch(longer.state, "x", rows, "bravo", collator).cursor).toBeNull();
-  });
-});
 
 describe("clicks", () => {
   it("selects the clicked row, toggles with Ctrl and selects a range with Shift", () => {

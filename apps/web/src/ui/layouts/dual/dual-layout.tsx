@@ -21,7 +21,7 @@ import { useSplit } from "./use-split.ts";
  */
 export function DualLayout({ frame, header, workspace: model, bar, status, jobs }: LayoutProps) {
   const { t } = useTranslation();
-  const { workspace, views, signals, quick } = model;
+  const { workspace, views, signals } = model;
   const split = useSplit(model.deviceSettings, model.saveDeviceSettings, model.viewportWidth);
   const panelName = (panel: 0 | 1) => (panel === 0 ? t("panel.left") : t("panel.right"));
   const statusAt = (panel: 0 | 1) => {
@@ -35,7 +35,6 @@ export function DualLayout({ frame, header, workspace: model, bar, status, jobs 
         view={views[panel]}
         formats={model.settings}
         label={t("panel.status", { panel: panelName(panel) })}
-        quickSearch={quick?.panel === panel ? quick.query : null}
         message={signals.messages[panel]}
       />
     );
@@ -70,6 +69,7 @@ export function DualLayout({ frame, header, workspace: model, bar, status, jobs 
       editToken={signals.editTokens[panel]}
       onLongPress={model.onLongPress}
       viewportWidth={model.viewportWidth}
+      footer={model.panelFooter(panel, workspace.panels[panel].activeTabId)}
       {...model.listEvents(panel)}
       {...model.handlers(panel)}
     />

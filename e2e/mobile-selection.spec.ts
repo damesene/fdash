@@ -19,11 +19,11 @@ const BROWSING = [
   "New folder",
   "Select all",
   "Sort",
+  "Filter",
   "Refresh",
   "Copy to clipboard",
   "Cut to clipboard",
   "Rename",
-  "Delete",
   "More actions",
 ];
 

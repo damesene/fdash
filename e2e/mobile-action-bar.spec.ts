@@ -25,9 +25,9 @@ test("moving Refresh to the end puts it into More, survives a reload, and Reset 
 
   await openActionBarPage(app);
   // This screen shows eight icons and More: the marker follows the eighth item that shows.
-  await app.actionBarSettings.expectMarkerAfter("While browsing", "Delete");
+  await app.actionBarSettings.expectMarkerAfter("While browsing", "Rename");
   await app.actionBarSettings.moveToEnd("While browsing", "Refresh");
-  await app.actionBarSettings.expectMarkerAfter("While browsing", "Download");
+  await app.actionBarSettings.expectMarkerAfter("While browsing", "Delete");
   await app.actionBarSettings.save();
   await app.settings.cancel();
 
@@ -54,10 +54,10 @@ test("moving Refresh to the end puts it into More, survives a reload, and Reset 
   await openActionBarPage(app);
   expect((await app.actionBarSettings.items("While browsing")).at(-1)).toBe("Refresh");
   await app.actionBarSettings.reset();
-  // The default order (owner decision 2026-12-20): Paste, New folder, Select all, Sort, Refresh
-  // first, Show hidden files last.
+  // The default order (owner decisions 2026-12-20 and 2026-12-21): Paste, New folder, Select all,
+  // Sort, Filter, Refresh first, Show hidden files last.
   const reset = await app.actionBarSettings.items("While browsing");
-  expect(reset[4]).toBe("Refresh");
+  expect(reset[5]).toBe("Refresh");
   expect(reset.at(-1)).toBe("Show hidden files");
   await app.actionBarSettings.save();
   await app.settings.cancel();

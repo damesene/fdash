@@ -61,6 +61,9 @@ describe("HttpCoreClient", () => {
     const result = await client.listDirectory("/media/a+b%3Ac", { showHidden: true });
     expect(result).toEqual({ ok: true, value: listing });
     expect(server.calls[0]?.url).toBe("/api/v1/fs/list?path=%2Fmedia%2Fa%2Bb%253Ac&hidden=true");
+    // The name filter of type to filter (API 2.3.0) travels encoded like the path.
+    await client.listDirectory("/media", { filter: "m f&x", cursor: "c1" });
+    expect(server.calls[1]?.url).toBe("/api/v1/fs/list?path=%2Fmedia&cursor=c1&filter=m%20f%26x");
     expect(client.contentUrl("/media/x y", "inline")).toBe(
       "/api/v1/fs/content?path=%2Fmedia%2Fx%20y&disposition=inline",
     );

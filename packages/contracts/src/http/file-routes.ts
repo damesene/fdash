@@ -3,6 +3,9 @@ import { ProviderIdSchema, VfsPathSchema, VfsPathTextSchema } from "../common.ts
 import { DirectoryListingSchema, EntrySchema, ListingCursorSchema, RootSchema } from "../entries.ts";
 import type { RouteContract } from "./route.ts";
 
+/** The name filter of a listing: what the user typed, at most 256 characters. */
+const ListingFilterSchema = z.string().min(1).max(256);
+
 /** `true` or `false` in a query string (the server maps it to a boolean). */
 const BooleanQuerySchema = z.enum(["true", "false"]);
 
@@ -52,6 +55,11 @@ export const fileRoutes = {
     response: RootSchema,
     mutating: false,
   },
+  /**
+   * One page of a folder. `filter` (API 2.3.0, type to filter) keeps only entries whose display
+   * name matches it (domain `matchesNameFilter`: case and diacritics ignored, a substring, or with
+   * spaces word starts in order), applied before paging.
+   */
   listDirectory: {
     method: "GET",
     path: "/fs/list",
@@ -63,6 +71,7 @@ export const fileRoutes = {
         .string()
         .regex(/^[1-9][0-9]{0,5}$/)
         .optional(),
+      filter: ListingFilterSchema.optional(),
     }),
     response: DirectoryListingSchema,
     mutating: false,

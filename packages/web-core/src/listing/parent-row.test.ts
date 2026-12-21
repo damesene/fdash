@@ -11,7 +11,7 @@ import {
   type WorkspaceState,
 } from "../workspace/workspace-state.ts";
 import { entryIcon } from "./file-type.ts";
-import { clickRow, typeInQuickSearch } from "./interaction.ts";
+import { clickRow } from "./interaction.ts";
 import {
   cursorIndex,
   cursorRow,
@@ -19,12 +19,12 @@ import {
   itemCount,
   moveCursor,
   nameCollator,
-  quickSearch,
   rangeNames,
   selectionSummary,
   viewEntries,
   withParentRow,
 } from "./listing-view.ts";
+import { narrowView } from "./narrowing.ts";
 import { leftClick, MOUSE_BUTTON, pointerDown, pointerMove, pointerUp } from "./pointer-policy.ts";
 import { selectionInfo } from "./selection-info.ts";
 import { longPressRow, tapRowIcon } from "./touch-interaction.ts";
@@ -123,12 +123,12 @@ describe("the parent row", () => {
     expect(moveCursor(rows, "..", { by: 1 })).toBe("Zeta");
   });
 
-  it("is left out of ranges, quick search and the properties", () => {
+  it("is left out of ranges and the properties, and a narrowed view keeps it", () => {
     const rows = view();
     expect(rangeNames(rows, "..", "a.txt")).toEqual(["Zeta", "a.txt"]);
     expect(rangeNames(rows, "..", "..")).toEqual([]);
-    expect(quickSearch(rows, ".", 0, collator)).toBeNull();
-    expect(typeInQuickSearch(null, ".", rows, "..", collator).cursor).toBeNull();
+    const nothing = narrowView(rows, { keeps: () => false, serverFilter: "x" });
+    expect(nothing.map((row) => row.name)).toEqual([".."]);
     const tab = tabOf(apply(start(), [{ type: "setCursor", name: ".." }]));
     expect(selectionInfo(tab, rows)).toEqual({ kind: "none" });
   });

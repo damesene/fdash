@@ -31,12 +31,17 @@ export const EN = {
     noRoots: "No roots are configured.",
     readOnly: "read-only",
     parentRow: "Parent folder",
-    quickSearch: "Quick search: {{query}}",
     notFound: "Nothing matches “{{query}}”",
     selection_one: "{{selected}} of {{total}} selected, {{size}}",
     selection_other: "{{selected}} of {{total}} selected, {{size}}",
     items_one: "{{formatted}} item",
     items_other: "{{formatted}} items",
+    /** A narrowed view (type to filter): what it shows of all items. */
+    itemsOf_one: "{{shown}} of {{formatted}} item",
+    itemsOf_other: "{{shown}} of {{formatted}} items",
+    /** A narrowed view whose whole listing has not arrived: the core filtered it. */
+    matching_one: "{{formatted}} matching item",
+    matching_other: "{{formatted}} matching items",
     pathNotFolder: "“{{path}}” is not a folder",
     download: "Download",
     /** The status line's info after an explicit reload (owner decision 2026-12-21). */

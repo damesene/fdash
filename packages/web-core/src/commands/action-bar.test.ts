@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ENABLED_MODULES } from "../modules/registry.ts";
 import { type ActionBarItem, actionBar } from "./action-bar.ts";
 import { DEFAULT_ACTION_BAR_ORDER, reorderActionBar } from "./action-bar-order.ts";
 
@@ -7,6 +8,10 @@ const more = (bar: readonly ActionBarItem[]) => {
   const last = bar.at(-1);
   return last?.kind === "menu" ? last.commandIds : [];
 };
+
+/** Ids without the entries feature modules add (each module tests its own place). */
+const withoutModules = (ids: readonly string[]): string[] =>
+  ids.filter((id) => !ENABLED_MODULES.actionBar.some((entry) => entry.commandId === id));
 
 const input = (overrides: Partial<Parameters<typeof actionBar>[0]> = {}) => ({
   selectionMode: false,
@@ -18,16 +23,15 @@ const input = (overrides: Partial<Parameters<typeof actionBar>[0]> = {}) => ({
 });
 
 describe("action bar", () => {
-  it("shows Paste with a draft, New folder, Select all, Sort, Refresh, Copy and More by default on a wide bar", () => {
+  it("shows Paste with a draft, New folder, Select all, Sort, Refresh and More by default on a wide bar", () => {
     const bar = actionBar(input({ hasDraft: true }));
-    expect(bar.map(label)).toEqual([
+    expect(bar.map(label)).toEqual([...DEFAULT_ACTION_BAR_ORDER.browsing.slice(0, 6), "menu:more"]);
+    expect(withoutModules(bar.map(label)).slice(0, 5)).toEqual([
       "clipboard.paste",
       "folder.create",
       "selection.all",
       "view.sortMenu",
       "view.refresh",
-      "clipboard.copy",
-      "menu:more",
     ]);
     expect(bar[3]).toEqual({ kind: "command", commandId: "view.sortMenu", enabled: true, menu: "sort" });
     expect(more(bar)).toEqual(DEFAULT_ACTION_BAR_ORDER.browsing.slice(6));
@@ -40,7 +44,8 @@ describe("action bar", () => {
     expect(bar.map(label)).not.toContain("clipboard.paste");
     expect(more(bar)).not.toContain("clipboard.paste");
     expect(bar.map(label)[0]).toBe("folder.create");
-    expect(bar.map(label).at(-2)).toBe("clipboard.cut");
+    // The slot Paste leaves goes to the next item of the list.
+    expect(bar.map(label).at(-2)).toBe(DEFAULT_ACTION_BAR_ORDER.browsing[6]);
   });
 
   it("shows Delete, Copy, Cut, Rename, Info and More in selection mode; More holds the rest", () => {
@@ -74,7 +79,8 @@ describe("action bar", () => {
   });
 
   it("follows the user's order: Refresh moved to the end goes into More", () => {
-    const order = reorderActionBar(DEFAULT_ACTION_BAR_ORDER, "browsing", 4, 99);
+    const refresh = DEFAULT_ACTION_BAR_ORDER.browsing.indexOf("view.refresh");
+    const order = reorderActionBar(DEFAULT_ACTION_BAR_ORDER, "browsing", refresh, 99);
     const bar = actionBar(input({ order }));
     expect(bar.map(label)).not.toContain("view.refresh");
     expect(more(bar).at(-1)).toBe("view.refresh");

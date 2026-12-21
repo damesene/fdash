@@ -12,7 +12,7 @@ test("a function key shows the press while the mouse button is held", async ({ p
   await app.open();
   await app.left.expectFocused();
   // In a folder, where New folder is enabled (a disabled key takes no press).
-  await app.type("me");
+  await app.left.cursorTo("media");
   await app.press("Enter");
   await app.left.expectFolder("media");
   await expectMousePressShows(page, app.functionKey("New folder"));

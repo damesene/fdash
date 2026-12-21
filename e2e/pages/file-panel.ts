@@ -237,6 +237,20 @@ export class FilePanel extends FileRows {
     await expect.poll(() => this.cursor()).toBe(name);
   }
 
+  /**
+   * Moves the cursor to the row `name` with the keyboard only (Home, then Down until it is there),
+   * in the list that has the focus; fails when the row is not in the list.
+   */
+  async cursorTo(name: string): Promise<void> {
+    await expect(this.row(name)).toHaveCount(1);
+    await this.#page.keyboard.press("Home");
+    const count = await this.allRows.count();
+    for (let step = 0; step <= count && (await this.cursor()) !== name; step += 1) {
+      await this.#page.keyboard.press("ArrowDown");
+    }
+    await this.expectCursor(name);
+  }
+
   /** Whether the list has keyboard focus now (no waiting). */
   async hasFocus(): Promise<boolean> {
     return this.list.evaluate(

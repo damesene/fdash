@@ -1,5 +1,6 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
+import { ENABLED_MODULES } from "../modules/registry.ts";
 import {
   ACTION_BAR_MODES,
   DEFAULT_ACTION_BAR_ORDER,
@@ -17,10 +18,14 @@ import {
 
 const defaults = decodeActionBarOrder({ browsing: [], selection: [] });
 
+/** The order without the entries feature modules add (each module tests its own place). */
+const withoutModules = (ids: readonly string[]): string[] =>
+  ids.filter((id) => !ENABLED_MODULES.actionBar.some((entry) => entry.commandId === id));
+
 describe("the action bar order", () => {
   it("decodes empty lists as the default order: Paste, New folder, Select all, Sort, Refresh first, Show hidden files last (M4-31)", () => {
     expect(defaults).toEqual(DEFAULT_ACTION_BAR_ORDER);
-    expect(defaults.browsing.slice(0, 5)).toEqual([
+    expect(withoutModules(defaults.browsing).slice(0, 5)).toEqual([
       "clipboard.paste",
       "folder.create",
       "selection.all",
@@ -86,7 +91,12 @@ describe("the action bar order", () => {
 
   it("stores a list in the default order empty, another one complete", () => {
     expect(encodeActionBarOrder(defaults)).toEqual({ browsing: [], selection: [] });
-    const moved = reorderActionBar(defaults, "browsing", 4, defaults.browsing.length - 1);
+    const moved = reorderActionBar(
+      defaults,
+      "browsing",
+      defaults.browsing.indexOf("view.refresh"),
+      defaults.browsing.length - 1,
+    );
     const stored = encodeActionBarOrder(moved);
     expect(stored.selection).toEqual([]);
     expect(stored.browsing.at(-1)).toBe("view.refresh");

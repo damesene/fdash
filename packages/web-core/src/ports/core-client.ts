@@ -78,9 +78,13 @@ export interface CoreClient {
   reportMountsInUse(paths: readonly VfsPathDto[]): void;
   getRoot(path: string, options?: CallOptions): Promise<ClientResult<RouteResponse<typeof routes.getRoot>>>;
   /** One page of a directory listing; pass the previous page's `cursor` while `complete` is false. */
+  /**
+   * One page of a folder; `filter` keeps only names that match it (API 2.3.0, type to filter),
+   * applied by the core before paging.
+   */
   listDirectory(
     path: string,
-    options?: { readonly showHidden?: boolean; readonly cursor?: string },
+    options?: { readonly showHidden?: boolean; readonly cursor?: string; readonly filter?: string },
   ): Promise<ClientResult<RouteResponse<typeof routes.listDirectory>>>;
   stat(path: string, options?: CallOptions): Promise<ClientResult<RouteResponse<typeof routes.stat>>>;
   /** The structured form of a path text; the core parses it without looking at the filesystem. */

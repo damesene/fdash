@@ -1,7 +1,7 @@
 import type { BookmarkDto, RootDto } from "@fdash/contracts";
 import { cn, type MenuAnchor } from "@fdash/ui-kit";
 import type { PanelIndex, PanelState, TabLocation } from "@fdash/web-core";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useListDraggable } from "../../../features/drag/drop-targets.tsx";
 import { useDropState } from "../../../features/drag/drop-zones.ts";
@@ -32,6 +32,8 @@ export interface PanelProps extends ListEvents {
   /** A finger was held on the list (the pressed row was reported through `onRowPress`). */
   readonly onLongPress: () => void;
   readonly viewportWidth: () => number;
+  /** What feature modules show at the bottom of the panel (the filter input), under the list. */
+  readonly footer: ReactNode;
 }
 
 /**
@@ -58,7 +60,7 @@ export function Panel(props: PanelProps) {
       id={panelElementId(props.index)}
       ref={(element) => zones.panel(props.index, element)}
       className={cn(
-        "grid min-h-0 min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)]",
+        "grid min-h-0 min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto]",
         highlight?.kind === "panel" && here(highlight) && DROP_OVER,
       )}
       aria-label={panelName}
@@ -106,6 +108,7 @@ export function Panel(props: PanelProps) {
           {...(props.onListElement === undefined ? {} : { onListElement: props.onListElement })}
         />
       </div>
+      <div className="min-w-0">{props.footer}</div>
     </section>
   );
 }

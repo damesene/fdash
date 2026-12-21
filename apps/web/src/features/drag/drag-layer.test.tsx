@@ -42,6 +42,7 @@ const view = (location: VfsPathDto, entries: readonly EntryDto[]): PanelView => 
   rows: withParentRow(entryRows(entries), location),
   total: entries.length,
   fetching: false,
+  narrowed: null,
 });
 
 function workspaceAt(left: VfsPathDto, right: VfsPathDto): WorkspaceState {

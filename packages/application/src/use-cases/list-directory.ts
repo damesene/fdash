@@ -1,5 +1,15 @@
-import type { DirectoryListing, DomainError, Result, UserIdentity, VfsPath } from "@fdash/domain";
+import {
+  type DirectoryListing,
+  type DomainError,
+  displayName,
+  type Entry,
+  matchesNameFilter,
+  type Result,
+  type UserIdentity,
+  type VfsPath,
+} from "@fdash/domain";
 import type { CancellationSignal } from "../ports/cancellation-signal.ts";
+import type { VfsProvider } from "../ports/vfs-provider.ts";
 import { type ReadDeps, readableProvider } from "./read-access.ts";
 
 export interface ListDirectoryOptions {
@@ -7,6 +17,11 @@ export interface ListDirectoryOptions {
   readonly showHidden: boolean;
   readonly cursor?: string;
   readonly limit?: number;
+  /**
+   * Only entries whose display name matches this query (`matchesNameFilter`, the client's "type to
+   * filter"), applied before paging: a page holds at least `limit` matches unless it is the last.
+   */
+  readonly filter?: string;
   readonly signal?: CancellationSignal;
 }
 
@@ -25,15 +40,57 @@ export class ListDirectory {
   ): Promise<Result<DirectoryListing, DomainError>> {
     const provider = await readableProvider(this.#deps, identity, dir);
     if (!provider.ok) return provider;
-    const listing = await provider.value.list(dir, {
-      ...(options.cursor === undefined ? {} : { cursor: options.cursor }),
-      ...(options.limit === undefined ? {} : { limit: options.limit }),
-      ...(options.signal === undefined ? {} : { signal: options.signal }),
-    });
-    if (!listing.ok || options.showHidden) return listing;
-    return {
-      ok: true,
-      value: { ...listing.value, entries: listing.value.entries.filter((entry) => !entry.isHidden) },
-    };
+    const { filter } = options;
+    const keep = (entry: Entry) =>
+      (options.showHidden || !entry.isHidden) &&
+      (filter === undefined || matchesNameFilter(displayName(entry.name), filter));
+    if (filter === undefined) {
+      const listing = await listPage(provider.value, dir, options, options.cursor);
+      if (!listing.ok || options.showHidden) return listing;
+      return { ok: true, value: { ...listing.value, entries: listing.value.entries.filter(keep) } };
+    }
+    return filteredPage(provider.value, dir, options, keep);
+  }
+}
+
+function listPage(
+  provider: VfsProvider,
+  dir: VfsPath,
+  options: Pick<ListDirectoryOptions, "limit" | "signal">,
+  cursor: string | undefined,
+): Promise<Result<DirectoryListing, DomainError>> {
+  return provider.list(dir, {
+    ...(cursor === undefined ? {} : { cursor }),
+    ...(options.limit === undefined ? {} : { limit: options.limit }),
+    ...(options.signal === undefined ? {} : { signal: options.signal }),
+  });
+}
+
+/**
+ * Reads the provider's pages (of the provider's own size: `limit` counts matches here) until
+ * `limit` entries matched or the listing ended.
+ */
+async function filteredPage(
+  provider: VfsProvider,
+  dir: VfsPath,
+  options: ListDirectoryOptions,
+  keep: (entry: Entry) => boolean,
+): Promise<Result<DirectoryListing, DomainError>> {
+  const entries: Entry[] = [];
+  let cursor = options.cursor;
+  for (;;) {
+    const page = await listPage(
+      provider,
+      dir,
+      options.signal === undefined ? {} : { signal: options.signal },
+      cursor,
+    );
+    if (!page.ok) return page;
+    entries.push(...page.value.entries.filter(keep));
+    const enough = options.limit !== undefined && entries.length >= options.limit;
+    if (page.value.complete || page.value.cursor === undefined || enough) {
+      return { ok: true, value: { ...page.value, entries } };
+    }
+    cursor = page.value.cursor;
   }
 }

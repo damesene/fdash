@@ -24,6 +24,7 @@ import { useKeyboard } from "../features/keyboard/use-keyboard.ts";
 import { useKeymap } from "../features/keyboard/use-keymap.ts";
 import { useLayout } from "../features/layout/use-layout.ts";
 import { createFormatters } from "../features/panel/format.ts";
+import { useNarrowedSelection } from "../features/panel/use-narrowed-selection.ts";
 import { usePanelViews } from "../features/panel/use-panel-view.ts";
 import { useTabDefaultsSync } from "../features/settings/use-tab-defaults-sync.ts";
 import { useSharedFilesPicker } from "../features/share/use-share-target.ts";
@@ -32,13 +33,13 @@ import { useNavigation } from "../features/shell/use-navigation.ts";
 import { usePagerView } from "../features/shell/use-pager-view.ts";
 import { usePanelHandlers } from "../features/shell/use-panel-handlers.ts";
 import { usePanelSignals } from "../features/shell/use-panel-signals.ts";
-import { useQuickSearch } from "../features/shell/use-quick-search.ts";
 import { useShellContext } from "../features/shell/use-shell-context.ts";
 import { useShellData } from "../features/shell/use-shell-data.ts";
 import { useShellDialogActions } from "../features/shell/use-shell-dialog-actions.ts";
 import { useShellMenus } from "../features/shell/use-shell-menus.ts";
 import { useShellNotices } from "../features/shell/use-shell-notices.ts";
 import { useWorkspace, type WorkspaceStore } from "../features/workspace/workspace-store.ts";
+import { useModuleShell, useModules } from "../modules/index.ts";
 import { shownSelectionSummary, standingMessages } from "./app-shell-parts.ts";
 import { jobsModel } from "./job-items.ts";
 import { JobQuestions } from "./job-questions.tsx";
@@ -84,12 +85,14 @@ export function AppShell({
   const data = useShellData(platform.newId);
   const { settingsQuery, settings, save, roots, tabSets, bookmarks, userData, jobs, jobActions } = data;
   const collator = useMemo(() => nameCollator(i18n.language), [i18n.language]);
-  const { views, rowsRef } = usePanelViews(workspace, collator);
+  const signals = usePanelSignals(workspace.activePanel);
+  // Feature modules (type to filter) reach the shell only through `useModules` and `useModuleShell`.
+  const modules = useModules(store);
+  const { views, rowsRef } = usePanelViews(workspace, collator, modules.narrowing);
+  useNarrowedSelection(store, views);
   const pageSizes = useRef<[number, number]>([20, 20]);
   const tabDefaults = useTabDefaultsSync(store, settings, settingsQuery.data !== undefined);
-  const signals = usePanelSignals(workspace.activePanel);
   const pager = usePagerView(shownTabId(workspace));
-  const quickSearch = useQuickSearch(store, rowsRef, collator);
   const corner = useJobCorner(jobs, data.jobsLoaded, platform.now);
   const menus = useShellMenus(store, rowsRef);
   const [questions, setQuestions] = useState<QuestionState>(INITIAL_QUESTION_STATE);
@@ -153,17 +156,15 @@ export function AppShell({
     showInfo: menus.showInfo,
     openContextMenu: menus.openContextMenu,
     openSortMenu: () => menus.setMenu({ kind: "sort" }),
-    beforeRun: () => {
-      quickSearch.end();
-      signals.clearMessages();
-    },
+    beforeRun: signals.clearMessages,
     pointer: shape.input,
   });
   const { registry, run } = shell;
   const keymap = useKeymap(settings.keymap, registry);
+  useModuleShell(modules, { store, registry, run, rowsRef, focusList: signals.focusList });
 
   useSharedFilesPicker({ platform, upload: files.upload, picker, isWritable: shell.isWritable });
-  useKeyboard({ platform, keymap, run, onType: quickSearch.type });
+  useKeyboard({ platform, keymap, run, onType: modules.type });
   const backEnds = layout !== undefined && backEndsSelection(layout, activeTab(workspace));
   useNavigation(navigation, { t, run, store, setMessage: signals.setMessage, backEndsSelection: backEnds });
   const { pressed, longPress, listEvents, hold } = useListEvents({
@@ -245,7 +246,8 @@ export function AppShell({
             saveDeviceSettings: shape.saveDeviceSettings,
             tabDefaults,
             collator,
-            quick: quickSearch.quick,
+            narrowing: modules.narrowing,
+            panelFooter: modules.panelFooter,
             signals,
             pager,
             listEvents,

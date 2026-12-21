@@ -73,10 +73,27 @@ const NAMED_KEYS = new Set([
 ]);
 
 /**
+ * Whether a binding is a character rather than a key chord (owner decision 2026-12-21, `*` inverts
+ * the selection): one printable character that is not a letter, digit or space, matched on the
+ * character a key press types (`KeyboardEvent.key`) without Ctrl, Alt or Meta, so `*` works from
+ * Shift+8 on a US keyboard, from the numpad and from any layout that has it somewhere else.
+ */
+export function isCharacterChord(text: string): boolean {
+  return [...text].length === 1 && /^[^\p{L}\p{N}\p{M}\s]$/u.test(text);
+}
+
+/** The character binding a key press types (`isCharacterChord`), or `null`. */
+export function characterOf(input: KeyInput): string | null {
+  if (input.ctrlKey || input.altKey || input.metaKey) return null;
+  return isCharacterChord(input.key) ? input.key : null;
+}
+
+/**
  * Brings a chord written by a person (`shift+ctrl+a`) into canonical form (`Ctrl+Shift+A`); `null`
- * when it is not a chord (no key, a repeated modifier).
+ * when it is not a chord (no key, a repeated modifier). A character binding (`*`) stays as it is.
  */
 export function canonicalChord(text: string): string | null {
+  if (isCharacterChord(text)) return text;
   const parts = text.split("+").map((part) => part.trim());
   const key = parts.pop();
   if (key === undefined || key === "") return null;
@@ -93,8 +110,8 @@ export function canonicalChord(text: string): string | null {
 }
 
 /**
- * Whether a press types text for quick search: a printable character without Ctrl, Alt or Meta.
- * Shift is allowed (capitals).
+ * Whether a press types text (type to filter in a file list): a printable character without Ctrl,
+ * Alt or Meta. Shift is allowed (capitals).
  */
 export function isTypingKey(input: KeyInput): boolean {
   return (
