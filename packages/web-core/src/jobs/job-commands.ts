@@ -19,6 +19,8 @@ export interface JobsContext {
   readonly toggleJobs: () => void;
   /** Keeps the jobs panel open when the user clicks elsewhere, or lets it close again. */
   readonly toggleJobsPin: () => void;
+  /** Opens the jobs list with this job scrolled into view (a jobs bar chip's text). */
+  readonly showJob: (jobId: string) => void;
   /** Hides a job's card in the corner (the job stays in the panel). */
   readonly dismissJobCard: (jobId: string) => void;
   /** Shows the job's conflict question. */
@@ -98,6 +100,18 @@ export const JOB_COMMANDS: readonly JobCommand[] = [
   ),
   onJob("job.remove", "commands.job.remove", "remove", canDiscard, (context, job) =>
     context.runJobAction(job.id, "discard"),
+  ),
+  // A failed chip's Retry on the jobs bar (owner decision 2026-12-21): runs the job again where
+  // the core can, which today is an interrupted job it can resume.
+  onJob("job.retry", "commands.job.retry", "retry", canResume, (context, job) =>
+    context.runJobAction(job.id, "resume"),
+  ),
+  onJob(
+    "job.showDetails",
+    "commands.job.showDetails",
+    "jobs",
+    () => true,
+    (context, job) => context.showJob(job.id),
   ),
   {
     ...onJob("job.showReport", "commands.job.showReport", "viewFile", hasReport, (context, job) =>

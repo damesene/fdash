@@ -38,4 +38,5 @@ export {
   type QuestionState,
   questionToAsk,
 } from "./job-questions.ts";
+export { type JobsBarItem, type JobsBarKind, jobsBarAllItem, jobsBarItems } from "./jobs-bar.ts";
 export { START_JOB_COMMAND } from "./start-job.ts";

@@ -1,0 +1,148 @@
+import type { JobDto } from "@fdash/contracts";
+import { describe, expect, it } from "vitest";
+import { jobsSummary } from "./job-cards.ts";
+import { jobsBarAllItem, jobsBarItems } from "./jobs-bar.ts";
+
+const source = { rootId: "w", segments: ["a.txt"] };
+
+function job(id: string, status: JobDto["status"], createdAt: number, extra: Partial<JobDto> = {}): JobDto {
+  return {
+    id,
+    kind: "plan",
+    status,
+    label: `Job ${id}`,
+    progress: { phase: "working", bytesDone: 0, itemsDone: 0 },
+    createdAt,
+    attempt: 1,
+    ...extra,
+  };
+}
+
+const draft = (id: string, createdAt: number) =>
+  job(id, "draft", createdAt, { label: "Copy 1 item", draft: { mode: "copy", sources: [source] } });
+
+describe("jobsBarItems", () => {
+  it("lists what is not finished, newest first, and leaves finished jobs out", () => {
+    const jobs = [
+      job("old", "running", 1),
+      job("done", "succeeded", 9),
+      job("gone", "cancelled", 8),
+      draft("d", 5),
+      job("q", "queued", 3),
+      job("f", "failed", 4),
+    ];
+    expect(jobsBarItems(jobs).map((item) => item.jobId)).toEqual(["d", "f", "q", "old"]);
+    expect(jobsBarItems([job("done", "succeeded", 1)])).toEqual([]);
+  });
+
+  it("gives each kind its glyph commands", () => {
+    const question = {
+      questionId: "q1",
+      kind: "conflict" as const,
+      source,
+      target: { rootId: "w", segments: ["b.txt"] },
+    };
+    const jobs = [
+      draft("d", 7),
+      job("q", "queued", 6),
+      job("r", "running", 5),
+      job("c", "cancelling", 4),
+      job("w", "waitingInput", 3, { question }),
+      job("i", "interrupted", 2),
+      job("f", "failed", 1),
+    ];
+    const shape = jobsBarItems(jobs).map(
+      ({ jobId, kind, leadCommandId, endCommandId, detailsCommandId }) => ({
+        jobId,
+        kind,
+        leadCommandId,
+        endCommandId,
+        detailsCommandId,
+      }),
+    );
+    expect(shape).toEqual([
+      {
+        jobId: "d",
+        kind: "notStarted",
+        leadCommandId: "job.start",
+        endCommandId: "clipboard.clear",
+        detailsCommandId: "job.showDetails",
+      },
+      {
+        jobId: "q",
+        kind: "queued",
+        leadCommandId: undefined,
+        endCommandId: "job.cancel",
+        detailsCommandId: "job.showDetails",
+      },
+      {
+        jobId: "r",
+        kind: "running",
+        leadCommandId: undefined,
+        endCommandId: "job.cancel",
+        detailsCommandId: "job.showDetails",
+      },
+      {
+        jobId: "c",
+        kind: "running",
+        leadCommandId: undefined,
+        endCommandId: undefined,
+        detailsCommandId: "job.showDetails",
+      },
+      {
+        jobId: "w",
+        kind: "asking",
+        leadCommandId: "job.answer",
+        endCommandId: "job.cancel",
+        detailsCommandId: "job.showDetails",
+      },
+      {
+        jobId: "i",
+        kind: "failed",
+        leadCommandId: "job.retry",
+        endCommandId: "job.remove",
+        detailsCommandId: "job.showDetails",
+      },
+      {
+        jobId: "f",
+        kind: "failed",
+        leadCommandId: undefined,
+        endCommandId: "job.remove",
+        detailsCommandId: "job.showDetails",
+      },
+    ]);
+  });
+
+  it("carries a running job's progress and a draft's sources", () => {
+    const running = job("r", "running", 2, {
+      progress: { phase: "working", bytesDone: 25, bytesTotal: 100, itemsDone: 0 },
+    });
+    const [first, second] = jobsBarItems([running, draft("d", 1)]);
+    expect(first?.fraction).toBe(0.25);
+    expect(first?.label).toBe("Job r");
+    expect(second?.draft?.sources).toEqual([source]);
+    expect(second?.label).toBe("Copy 1 item");
+    expect(jobsBarItems([job("u", "running", 1)])[0]?.fraction).toBeUndefined();
+  });
+});
+
+describe("jobsBarAllItem", () => {
+  it("counts what is pending and what failed apart, and names them", () => {
+    const jobs = [job("r", "running", 1), job("q", "queued", 2), draft("d", 3), job("f", "failed", 4)];
+    expect(jobsBarAllItem(jobsSummary(jobs), true)).toEqual({
+      commandId: "jobs.toggle",
+      labelKey: "jobs.all",
+      enabled: true,
+      badges: [
+        { count: 3, tone: "default" },
+        { count: 1, tone: "danger" },
+      ],
+      nameParts: [
+        { labelKey: "jobs.running", count: 1 },
+        { labelKey: "jobs.queued", count: 1 },
+        { labelKey: "jobs.waiting", count: 1 },
+        { labelKey: "jobs.failed", count: 1 },
+      ],
+    });
+  });
+});

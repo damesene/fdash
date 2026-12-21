@@ -37,6 +37,7 @@ function setup(jobs: readonly JobDto[]) {
     ...(targetJobId === undefined ? {} : { targetJobId }),
     toggleJobs: () => void calls.push("toggle"),
     toggleJobsPin: () => void calls.push("pin"),
+    showJob: (id) => void calls.push(`show ${id}`),
     dismissJobCard: (id) => void calls.push(`dismiss ${id}`),
     answerJob: (id) => void calls.push(`answer ${id}`),
     runJobAction: (id, action) => void calls.push(`${action} ${id}`),
@@ -109,5 +110,23 @@ describe("job commands", () => {
     await registry.execute("job.showReport", context("r"));
     await registry.execute("job.reviewPlan", context("p"));
     expect(calls).toEqual(["report r", "review p plan-1"]);
+  });
+
+  it("retries an interrupted job the core can resume and shows any job's details (the jobs bar)", async () => {
+    const jobs = [
+      job("i", "interrupted"),
+      job("n", "interrupted", { notResumable: { reason: "plugin removed" } }),
+      job("f", "failed"),
+    ];
+    const { registry, calls, context } = setup(jobs);
+    expect(registry.isEnabled("job.retry", context("i"))).toBe(true);
+    expect(registry.isEnabled("job.retry", context("n"))).toBe(false);
+    expect(registry.isEnabled("job.retry", context("f"))).toBe(false);
+    expect(registry.isEnabled("job.retry", context())).toBe(false);
+    expect(registry.isEnabled("job.showDetails", context("f"))).toBe(true);
+    expect(registry.isEnabled("job.showDetails", context())).toBe(false);
+    await registry.execute("job.retry", context("i"));
+    await registry.execute("job.showDetails", context("f"));
+    expect(calls).toEqual(["resume i", "show f"]);
   });
 });

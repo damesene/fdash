@@ -130,7 +130,7 @@ export function AppShell({
     clipboard: clipboard.actions,
     jobs,
     runJobAction: jobActions.run,
-    toggleJobs: corner.toggle,
+    ...{ toggleJobs: corner.toggle, showJob: corner.show },
     toggleJobsPin: corner.togglePin,
     dismissJobCard: corner.dismiss,
     setQuestions,

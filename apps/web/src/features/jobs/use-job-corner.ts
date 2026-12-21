@@ -20,7 +20,11 @@ export interface JobCorner {
   readonly panelId: string;
   readonly summary: JobsSummary;
   readonly cards: JobCards;
+  /** The job the list scrolls to (a jobs bar chip's details); `undefined`: none. */
+  readonly focusJobId: string | undefined;
   readonly toggle: () => void;
+  /** Opens the jobs list with this job in view. */
+  readonly show: (jobId: string) => void;
   readonly togglePin: () => void;
   readonly dismiss: (jobId: string) => void;
 }
@@ -33,6 +37,7 @@ export interface JobCorner {
 export function useJobCorner(jobs: readonly JobDto[], loaded: boolean, now: () => number): JobCorner {
   const [open, setOpen] = useState(false);
   const [pinned, setPinned] = useState(false);
+  const [focusJobId, setFocusJobId] = useState<string | undefined>(undefined);
   const [state, setState] = useState<JobCardState>(INITIAL_JOB_CARD_STATE);
   const [time, setTime] = useState(now);
   const clock = useRef(now);
@@ -59,7 +64,15 @@ export function useJobCorner(jobs: readonly JobDto[], loaded: boolean, now: () =
     panelId,
     summary: jobsSummary(jobs),
     cards: jobCards(state, jobs, time, open),
-    toggle: useCallback(() => setOpen((shown) => !shown), []),
+    focusJobId,
+    toggle: useCallback(() => {
+      setFocusJobId(undefined);
+      setOpen((shown) => !shown);
+    }, []),
+    show: useCallback((jobId: string) => {
+      setFocusJobId(jobId);
+      setOpen(true);
+    }, []),
     togglePin: useCallback(() => setPinned((kept) => !kept), []),
     dismiss: useCallback((jobId: string) => setState((current) => dismissJobCard(current, jobId)), []),
   };

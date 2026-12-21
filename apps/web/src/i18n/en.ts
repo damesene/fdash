@@ -489,6 +489,8 @@ export const EN = {
       reviewPlan: "Review the job's plan",
       cancel: "Cancel job",
       resume: "Resume job",
+      retry: "Retry job",
+      showDetails: "Show the job's details",
       remove: "Remove job",
       dismissCard: "Dismiss the job's card",
     },

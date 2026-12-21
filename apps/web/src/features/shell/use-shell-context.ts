@@ -63,6 +63,7 @@ export interface ShellContextDeps {
   readonly runJobAction: (jobId: string, action: JobActionKind) => Promise<CoreClientError | null>;
   readonly toggleJobs: () => void;
   readonly toggleJobsPin: () => void;
+  readonly showJob: (jobId: string) => void;
   readonly dismissJobCard: (jobId: string) => void;
   readonly setQuestions: (update: (state: QuestionState) => QuestionState) => void;
   readonly setNotice: (notice: string) => void;
@@ -177,6 +178,7 @@ export function useShellContext(deps: ShellContextDeps) {
     clipboard: deps.clipboard,
     toggleJobs: deps.toggleJobs,
     toggleJobsPin: deps.toggleJobsPin,
+    showJob: deps.showJob,
     dismissJobCard: deps.dismissJobCard,
     answerJob: (jobId) => {
       const job = deps.jobs.find((known) => known.id === jobId);

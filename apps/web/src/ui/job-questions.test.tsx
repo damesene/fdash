@@ -64,6 +64,7 @@ function Harness({
     targetJobId,
     toggleJobs: () => undefined,
     toggleJobsPin: () => undefined,
+    showJob: () => undefined,
     dismissJobCard: () => undefined,
     answerJob: (id) => {
       const chosen = jobs.find((known) => known.id === id);

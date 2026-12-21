@@ -88,7 +88,9 @@ describe("job items", () => {
       panelId: "p",
       summary: { active: 1, queued: 0, waiting: 2, failed: 0 },
       cards: { drafts: [], cards: [], more: 0 },
+      focusJobId: undefined,
       toggle: () => undefined,
+      show: () => undefined,
       togglePin: () => undefined,
       dismiss: () => undefined,
     };
