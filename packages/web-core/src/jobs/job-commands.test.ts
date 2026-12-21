@@ -60,12 +60,12 @@ describe("job commands", () => {
     expect(calls).toEqual(["pin"]);
   });
 
-  it("offers on a card Retry, Answer or Cancel while they apply, and Dismiss once the job ended", async () => {
+  it("offers on an outcome card Retry on a failure and Dismiss once the job ended", async () => {
     const jobs = [job("r", "running"), job("f", "failed"), job("i", "interrupted"), job("d", "succeeded")];
     const { registry, calls, context } = setup(jobs);
     const enabled = (id: string) =>
       JOB_CARD_COMMAND_IDS.filter((command) => registry.isEnabled(command, context(id)));
-    expect(enabled("r")).toEqual(["job.cancel"]);
+    expect(enabled("r")).toEqual([]);
     expect(enabled("f")).toEqual(["job.retry", "job.dismissCard"]);
     expect(enabled("i")).toEqual(["job.retry", "job.dismissCard"]);
     expect(enabled("d")).toEqual(["job.dismissCard"]);

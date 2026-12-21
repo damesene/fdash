@@ -1,10 +1,12 @@
 /**
- * Jobs in the bottom-right corner (owner decision 2026-12-20): a small card per job the user
- * started, above the jobs indicator, and a card per clipboard draft waiting to be pasted ("Not
- * started", MiXplorer style). Which cards show, when a card of a successful job hides and how many
- * fit before "+N more" is decided here; time is passed in (`now`, milliseconds), so the
- * rules are tested without waiting. The app keeps the state, feeds it the job list and draws the
- * cards.
+ * Outcomes in the desktop's bottom-right corner (owner decisions 2026-12-20 and 2026-12-21): the
+ * jobs bar shows what is pending (drafts, queued, running, asking), so the corner shows only how
+ * jobs ended: a short card when a job finishes while the app watches. A card of a job that ended
+ * well (done, cancelled) hides by itself after {@link JOB_CARD_HIDE_MS}; a failed job's card, and
+ * a plugin task's card with a report or a plan to review, stay until dismissed. Which cards show,
+ * when they hide and how many fit before "+N more" is decided here; time is passed in (`now`,
+ * milliseconds), so the rules are tested without waiting. The app keeps the state, feeds it the
+ * job list and draws the cards.
  */
 import type { JobDto } from "@fdash/contracts";
 import { type ClipboardDraft, clipboardDrafts } from "../clipboard/clipboard.ts";
@@ -17,7 +19,7 @@ export const JOB_CARD_HIDE_MS = 4000;
 export const MAX_JOB_CARDS = 3;
 
 interface CardEntry {
-  /** When the job was first seen ended (client time); absent while it runs. */
+  /** When the job was first seen ended (client time); absent while it is not finished. */
   readonly endedAt?: number;
   readonly dismissed: boolean;
 }
@@ -30,17 +32,22 @@ export interface JobCardState {
 
 export const INITIAL_JOB_CARD_STATE: JobCardState = { started: false, entries: new Map() };
 
-/** A job that ended well: its card hides by itself. A failed or interrupted one stays until dismissed. */
-function hidesByItself(job: JobDto): boolean {
-  return job.status === "succeeded" || job.status === "cancelled";
+/** A job whose outcome waits for the user: a failure, a plugin task's report or proposed plan. */
+function staysUntilDismissed(job: JobDto): boolean {
+  if (job.status === "failed" || job.status === "interrupted") return true;
+  return job.kind === "pluginTask" && (job.result?.report !== undefined || job.result?.planId !== undefined);
+}
+
+/** An outcome: the job ended, or was interrupted while the app watched. */
+function ended(job: JobDto): boolean {
+  return !isActiveJob(job) && job.status !== "draft";
 }
 
 /**
- * Follows the job list. The first list (the app loaded) gives cards to active jobs only; any job
- * that appears later gets one, even when it already ended (a quick copy may finish before its first
- * event arrives). A job that ends is stamped with `now`; one that runs again (resumed) shows again.
- * Clipboard drafts are not tracked: their cards show while they exist ({@link jobCards}). Returns
- * the same state when nothing changed.
+ * Follows the job list. The first list (the app loaded) gives no card to jobs that ended already;
+ * any job seen pending, or appearing later, gets one when it ends (a quick copy may finish before
+ * its first event arrives). A job that ends is stamped with `now`; one that runs again (resumed)
+ * loses its card until it ends again. Returns the same state when nothing changed.
  */
 export function trackJobCards(state: JobCardState, jobs: readonly JobDto[], now: number): JobCardState {
   const entries = new Map<string, CardEntry | null>();
@@ -60,13 +67,13 @@ function nextEntry(
   job: JobDto,
   now: number,
 ): CardEntry | null {
-  const active = isActiveJob(job);
   if (known === undefined) {
-    if (job.status === "draft" || (!started && !active)) return null;
-    return active ? { dismissed: false } : { dismissed: false, endedAt: now };
+    if (!started && ended(job)) return null;
+    return ended(job) ? { dismissed: false, endedAt: now } : { dismissed: false };
   }
-  if (known === null) return active ? { dismissed: false } : null;
-  if (active) return known.endedAt === undefined && !known.dismissed ? known : { dismissed: false };
+  if (!ended(job))
+    return known !== null && known.endedAt === undefined && !known.dismissed ? known : { dismissed: false };
+  if (known === null) return null;
   return known.endedAt === undefined ? { ...known, endedAt: now } : known;
 }
 
@@ -77,26 +84,23 @@ export function dismissJobCard(state: JobCardState, jobId: string): JobCardState
   return { ...state, entries: new Map(state.entries).set(jobId, { ...known, dismissed: true }) };
 }
 
-/**
- * The cards to draw: the drafts waiting to be pasted (newest first), then the jobs (active first,
- * then the newest), and how many more there are.
- */
+/** The outcome cards to draw, newest first, and how many more there are. */
 export interface JobCards {
-  readonly drafts: readonly ClipboardDraft[];
   readonly cards: readonly JobDto[];
   readonly more: number;
 }
 
 function shown(state: JobCardState, job: JobDto, now: number): boolean {
   const entry = state.entries.get(job.id);
-  if (entry === undefined || entry === null || entry.dismissed) return false;
-  return !(hidesByItself(job) && entry.endedAt !== undefined && now - entry.endedAt >= JOB_CARD_HIDE_MS);
+  if (entry === undefined || entry === null || entry.dismissed || entry.endedAt === undefined) return false;
+  // A retried failure gives way to its retry, whose own outcome gets a card.
+  if (!ended(job) || job.retriedAs !== undefined) return false;
+  return staysUntilDismissed(job) || now - entry.endedAt < JOB_CARD_HIDE_MS;
 }
 
 /**
- * The cards in the corner now. None while the jobs panel is open (it lists every job and draft).
- * A draft's card never hides by itself: it stays until the draft is pasted (a cut) or discarded.
- * Drafts come first; beyond {@link MAX_JOB_CARDS} cards together the rest is counted in `more`.
+ * The outcome cards in the corner now, newest first; none while the jobs panel is open (it lists
+ * every job). Beyond {@link MAX_JOB_CARDS} the rest is counted in `more`.
  */
 export function jobCards(
   state: JobCardState,
@@ -104,16 +108,9 @@ export function jobCards(
   now: number,
   panelOpen: boolean,
 ): JobCards {
-  if (panelOpen) return { drafts: [], cards: [], more: 0 };
-  const drafts = clipboardDrafts(jobs);
+  if (panelOpen) return { cards: [], more: 0 };
   const visible = sortJobs(jobs.filter((job) => shown(state, job, now)));
-  const shownDrafts = drafts.slice(0, MAX_JOB_CARDS);
-  const room = MAX_JOB_CARDS - shownDrafts.length;
-  return {
-    drafts: shownDrafts,
-    cards: visible.slice(0, room),
-    more: drafts.length - shownDrafts.length + Math.max(0, visible.length - room),
-  };
+  return { cards: visible.slice(0, MAX_JOB_CARDS), more: Math.max(0, visible.length - MAX_JOB_CARDS) };
 }
 
 /**
@@ -136,7 +133,7 @@ export function nextJobCardChange(
   let next: number | undefined;
   for (const job of jobs) {
     const entry = state.entries.get(job.id);
-    if (!shown(state, job, now) || !hidesByItself(job) || entry?.endedAt === undefined) continue;
+    if (!shown(state, job, now) || staysUntilDismissed(job) || entry?.endedAt === undefined) continue;
     const wait = entry.endedAt + JOB_CARD_HIDE_MS - now;
     next = next === undefined ? wait : Math.min(next, wait);
   }

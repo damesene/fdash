@@ -3,7 +3,7 @@ import { expect, type Locator, type Page } from "@playwright/test";
 /**
  * The user's jobs list (brief 11.8): with a mouse the jobs panel rising from the jobs bar above the
  * function keys (a region "Jobs", pinnable with "Keep open") and the cards of the user's jobs above
- * it ("Job progress"); on a phone the jobs as a sheet. Both open from the jobs bar's "All jobs"
+ * it ("Finished jobs": outcomes only); on a phone the jobs as a sheet. Both open from the jobs bar's "All jobs"
  * button while something is pending (`JobsBar`, owner decision 2026-12-21, which replaced the
  * corner indicator, the phone's progress strip and the header's jobs button), or with Alt+J. The
  * drafts themselves are `ClipboardDrafts`.
@@ -55,6 +55,17 @@ export class JobsDrawer {
   /** Hides the jobs again: Escape closes the phone's sheet, Alt+J the corner panel. */
   async close(): Promise<void> {
     await this.#page.keyboard.press((await this.sheet.isVisible()) ? "Escape" : "Alt+j");
+    await expect(this.region).toBeHidden();
+  }
+
+  /**
+   * Hides the jobs again after a button in the list took the focus: Escape closes the phone's
+   * sheet, All jobs the desktop's panel (Alt+J while the bar is gone).
+   */
+  async closeFromBar(): Promise<void> {
+    if (await this.sheet.isVisible()) await this.#page.keyboard.press("Escape");
+    else if (await this.toggle.isVisible()) await this.toggle.click();
+    else await this.#page.keyboard.press("Alt+j");
     await expect(this.region).toBeHidden();
   }
 
@@ -140,9 +151,9 @@ export class JobsDrawer {
     return (await bar.isVisible()) ? bar : this.#page.getByRole("toolbar", { name: "Function keys" });
   }
 
-  /** The cards of the user's jobs above the jobs bar. */
+  /** The outcome cards of finished jobs above the jobs bar (desktop). */
   get cards(): Locator {
-    return this.#page.getByRole("region", { name: "Job progress", exact: true });
+    return this.#page.getByRole("region", { name: "Finished jobs", exact: true });
   }
 
   card(label: string): Locator {

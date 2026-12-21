@@ -59,7 +59,7 @@ export function jobListItem(t: TFunction, job: JobDto, isEnabled: JobCommandEnab
   };
 }
 
-/** A job as its card in the corner shows it. */
+/** A job's outcome as its card in the corner shows it (done, failed, a plugin task's report). */
 export function jobCardItem(t: TFunction, job: JobDto, isEnabled: JobCommandEnabled): JobCardItem {
   const fraction = progressFraction(job);
   return {
@@ -74,10 +74,10 @@ export function jobCardItem(t: TFunction, job: JobDto, isEnabled: JobCommandEnab
 }
 
 /**
- * A clipboard draft as a job that has not started (owner decisions 2026-12-20, MiXplorer, and
- * 2026-12-21): "Copy · a.txt", "Not started", the primary "Start" as an icon button named "Start
- * Copy · a.txt here" (`job.start`, which pastes it into the active tab's folder; disabled where it
- * cannot go) and an X that discards it. Both run on this draft (`targetJobId`).
+ * A clipboard draft as a job that has not started in the jobs list (owner decisions 2026-12-20,
+ * MiXplorer, and 2026-12-21): "Copy · a.txt", "Not started", the primary "Start" as an icon button
+ * named "Start Copy · a.txt here" (`job.start`, which pastes it into the active tab's folder;
+ * disabled where it cannot go) and an X that discards it. Both run on this draft (`targetJobId`).
  */
 function draftActions(t: TFunction, draft: ClipboardDraft, isEnabled: JobCommandEnabled): JobAction[] {
   const label = draftTitle(t, draft);
@@ -109,13 +109,9 @@ function draftListItem(t: TFunction, draft: ClipboardDraft, isEnabled: JobComman
   };
 }
 
-function draftCardItem(t: TFunction, draft: ClipboardDraft, isEnabled: JobCommandEnabled): JobCardItem {
-  return { ...draftListItem(t, draft, isEnabled), failed: false };
-}
-
 /**
  * The jobs as every layout gets them (`LayoutProps.jobs`): the jobs bar, the list's state, the list
- * and the cards, the clipboard drafts waiting to be pasted first in the list and the cards.
+ * (the clipboard drafts waiting to be pasted first) and the outcome cards of the desktop's corner.
  */
 export function jobsModel(
   t: TFunction,
@@ -135,10 +131,7 @@ export function jobsModel(
       ...list.drafts.map((draft) => draftListItem(t, draft, isEnabled)),
       ...list.jobs.map((job) => jobListItem(t, job, isEnabled)),
     ],
-    cards: [
-      ...corner.cards.drafts.map((draft) => draftCardItem(t, draft, isEnabled)),
-      ...corner.cards.cards.map((job) => jobCardItem(t, job, isEnabled)),
-    ],
+    cards: corner.cards.cards.map((job) => jobCardItem(t, job, isEnabled)),
     more: corner.cards.more,
     run,
   };

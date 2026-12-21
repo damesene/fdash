@@ -291,7 +291,7 @@ export const EN = {
     queued_other: "{{count}} queued",
     failed_one: "{{count}} failed",
     failed_other: "{{count}} failed",
-    cards: "Job progress",
+    cards: "Finished jobs",
     panel: "Jobs panel",
     more: "+{{count}} more",
     pin: "Keep open",

@@ -156,14 +156,12 @@ export const JOB_ACTION_COMMAND_IDS = [
 ] as const;
 
 /**
- * Ids of the commands a job card offers, in order (no Pause: no job can pause yet). A card of a
- * job that ended offers Dismiss instead; removing the job stays in the panel.
+ * Ids of the commands an outcome card in the corner offers, in order: Retry on a failure, the
+ * report or plan of a plugin task, and Dismiss; removing the job stays in the panel.
  */
 export const JOB_CARD_COMMAND_IDS = [
   "job.retry",
-  "job.answer",
   "job.showReport",
   "job.reviewPlan",
-  "job.cancel",
   "job.dismissCard",
 ] as const;

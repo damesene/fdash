@@ -19,23 +19,26 @@ function job(status: JobDto["status"], extra: Partial<JobDto> = {}): JobDto {
 }
 
 describe("job items", () => {
-  it("make a card with progress and the actions that apply, named after the job", () => {
-    const card = jobCardItem(t, job("running"), (commandId) => commandId === "job.cancel");
-    expect(card).toMatchObject({ status: "Running", failed: false, showProgress: true, fraction: 0.25 });
+  it("make an outcome card: Done with the actions that apply, named after the job", () => {
+    const card = jobCardItem(t, job("succeeded"), (commandId) => commandId === "job.dismissCard");
+    expect(card).toMatchObject({ status: "Done", failed: false, showProgress: false });
     expect(card.actions).toEqual([
-      { id: "job.cancel", label: "Cancel", name: 'Cancel Copy "a.txt" to /work/dst' },
+      { id: "job.dismissCard", label: "Dismiss", name: 'Dismiss Copy "a.txt" to /work/dst' },
     ]);
   });
 
-  it("draw a failed job's card as an error with its reason and Dismiss", () => {
+  it("draw a failed job's card as an error with its reason, Retry and Dismiss", () => {
     const failed = job("failed", { error: { code: "NO_SPACE", message: "x" } });
-    const card = jobCardItem(t, failed, (commandId) => commandId === "job.dismissCard");
+    const card = jobCardItem(t, failed, (commandId) => ["job.retry", "job.dismissCard"].includes(commandId));
     expect(card).toMatchObject({
       status: "Failed: There is not enough space.",
       failed: true,
       showProgress: false,
     });
-    expect(card.actions.map((action) => action.name)).toEqual(['Dismiss Copy "a.txt" to /work/dst']);
+    expect(card.actions.map((action) => action.name)).toEqual([
+      'Retry Copy "a.txt" to /work/dst',
+      'Dismiss Copy "a.txt" to /work/dst',
+    ]);
   });
 
   it("list the drafts first as not started, with a Start icon button (disabled where it cannot go) and an X", () => {

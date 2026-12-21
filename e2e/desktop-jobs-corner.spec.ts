@@ -5,9 +5,10 @@ import { WORK_ROOT } from "./fixtures/work-root.ts";
 import { FdashApp } from "./pages/fdash-app.ts";
 
 /**
- * Jobs at the bottom right of the desktop: every job the user starts shows a card in the corner
- * (owner decision 2026-12-20); a card of a job that succeeded hides after a few seconds, one of a
- * failed job stays until dismissed. While something is pending, the jobs bar above the function
+ * Outcomes at the bottom right of the desktop (owner decisions 2026-12-20 and 2026-12-21): a job
+ * that finishes shows a short card in the corner; a card of a job that succeeded hides after a few
+ * seconds, one of a failed job stays until dismissed. Running and not started jobs have no card
+ * (the jobs bar shows them). While something is pending, the jobs bar above the function
  * keys has a chip per job and All jobs with its counts, which opens the jobs panel rising from the
  * bar, pinnable (owner decision 2026-12-21, replacing the corner indicator and the header's jobs
  * button).
@@ -28,13 +29,14 @@ async function copy(app: FdashApp, name: string): Promise<void> {
   await app.fileDialog.expectClosed("Copy");
 }
 
-test("a copy shows a card in the corner that hides by itself once it succeeded", async ({ page }) => {
+test("a finished copy shows Done in the corner briefly", async ({ page }) => {
   const app = new FdashApp(page);
   await openWork(app);
   await app.jobs.expectNothingPending();
   await copy(app, "a.txt");
   const label = 'Copy "a.txt" to /work/dst';
   await app.jobs.expectCardAtCorner(label);
+  await expect(app.jobs.card(label)).toContainText("Done");
   await expect(app.right.row("a.txt")).toBeVisible();
   await expect(app.jobs.card(label)).toBeHidden({ timeout: 10_000 });
   // The job stays listed in the panel.
@@ -74,6 +76,9 @@ test("All jobs counts the pending jobs; the panel rises from the jobs bar and ca
   await expect(app.conflict.dialog).toBeVisible();
   await app.press("Escape");
   await app.jobsBar.expectAll("1 running", ["1"]);
+  // A job that has not finished has no card in the corner, only its chip.
+  await expect(app.jobs.card('Copy "c.txt" to /work/dst')).toBeHidden();
+  await expect(app.jobs.cards).toBeHidden();
 
   await app.jobs.toggle.click();
   await expect(app.jobs.region).toBeVisible();
