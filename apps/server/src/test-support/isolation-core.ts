@@ -12,8 +12,14 @@ import {
   UuidV7IdGenerator,
   WORKER_JOB_ARG,
 } from "@fdash/adapters-node";
-import { MemoryPlanStore, SqliteDatabase, SqliteJobRepository } from "@fdash/adapters-node/server";
-import type { CrashPolicy } from "@fdash/application";
+import {
+  JsonPluginSettingsRepository,
+  MemoryPlanStore,
+  SqliteDatabase,
+  SqliteJobRepository,
+  SqlitePluginKvStore,
+} from "@fdash/adapters-node/server";
+import { type AccessPolicy, type CrashPolicy, PluginStore } from "@fdash/application";
 import {
   FakeIdentityProvider,
   FixedAccessPolicy,
@@ -24,7 +30,11 @@ import {
 } from "@fdash/application/testing";
 import { type JobId, type JobStatus, OWNER_IDENTITY, unwrap } from "@fdash/domain";
 import { type Core, createCore, type PluginDependencies } from "../core/bootstrap.ts";
-import { nodePluginDependencies } from "../plugins/plugin-dependencies.ts";
+import {
+  nodePluginDependencies,
+  type PluginWiringOptions,
+  pluginTaskOptions,
+} from "../plugins/plugin-dependencies.ts";
 
 /** The real worker entry, run from TypeScript source like the server under test. */
 export const WORKER_ENTRY = fileURLToPath(new URL("../../../worker/src/main.ts", import.meta.url));
@@ -54,16 +64,37 @@ export async function createIsolationCore(
     readonly builtinPluginsDir?: string;
     readonly pluginCallTimeoutMs?: number;
     readonly pluginCrashPolicy?: CrashPolicy;
+    /** Extra roots (`<dir>/<id>`), for tests of what a plugin task may read. */
+    readonly extraRoots?: readonly string[];
+    readonly access?: AccessPolicy;
   } = {},
 ): Promise<IsolationCore> {
   const logger = new RecordingLogger();
-  const roots = await LocalRootRegistry.open([{ id: "media", path: join(dir, "media"), writable: true }]);
+  const roots = await LocalRootRegistry.open([
+    { id: "media", path: join(dir, "media"), writable: true },
+    ...(options.extraRoots ?? []).map((id) => ({ id, path: join(dir, id), writable: true })),
+  ]);
   const database = SqliteDatabase.open(join(dir, "fdash.db"));
   const clock = new SystemClock();
+  const pluginWiring: PluginWiringOptions = {
+    configDir: dir,
+    builtinDir: options.builtinPluginsDir ?? join(dir, "builtin-plugins"),
+    hostEntry: PLUGIN_HOST_ENTRY,
+    runtimeArgs: ["--conditions=@fdash/source"],
+    hostReadPaths: [REPOSITORY],
+    version: "test",
+    logger,
+    callTimeoutMs: options.pluginCallTimeoutMs ?? 5_000,
+    idleMs: 60_000,
+    store: new PluginStore({
+      kv: new SqlitePluginKvStore(database),
+      settings: new JsonPluginSettingsRepository(dir),
+    }),
+  };
   const core = createCore({
     roots,
     identity: new FakeIdentityProvider(),
-    access: new FixedAccessPolicy("allow"),
+    access: options.access ?? new FixedAccessPolicy("allow"),
     logger,
     clock,
     ids: new UuidV7IdGenerator(),
@@ -88,6 +119,7 @@ export async function createIsolationCore(
       verifyCrossDeviceMoveWithChecksum: false,
       findOrphans: (jobIds) => findWorkerOrphans(WORKER_ENTRY, WORKER_JOB_ARG, jobIds),
       killPid: killProcessGroup,
+      pluginTasks: pluginTaskOptions(pluginWiring),
     }),
     events: new InProcessEventBus(logger),
     limits: {
@@ -99,20 +131,7 @@ export async function createIsolationCore(
       jobRetentionMs: 30 * 24 * 60 * 60 * 1000,
       draftExpiryMs: 24 * 60 * 60 * 1000,
     },
-    plugins: withCrashPolicy(
-      nodePluginDependencies({
-        configDir: dir,
-        builtinDir: options.builtinPluginsDir ?? join(dir, "builtin-plugins"),
-        hostEntry: PLUGIN_HOST_ENTRY,
-        runtimeArgs: ["--conditions=@fdash/source"],
-        hostReadPaths: [REPOSITORY],
-        version: "test",
-        logger,
-        callTimeoutMs: options.pluginCallTimeoutMs ?? 5_000,
-        idleMs: 60_000,
-      }),
-      options.pluginCrashPolicy,
-    ),
+    plugins: withCrashPolicy(nodePluginDependencies(pluginWiring), options.pluginCrashPolicy),
   });
   unwrap(await core.plugins.load());
   await core.coordinator.start();

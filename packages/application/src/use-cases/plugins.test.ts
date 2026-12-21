@@ -1,7 +1,9 @@
-import { OWNER_IDENTITY, unwrap } from "@fdash/domain";
+import { createPluginTaskJob, type JobId, OWNER_IDENTITY, unwrap } from "@fdash/domain";
 import { describe, expect, it } from "vitest";
 import { PluginManager } from "../plugins/plugin-manager.ts";
+import { FakeJobScheduler } from "../testing/fake-job-control.ts";
 import { FixedAccessPolicy } from "../testing/fixed-access-policy.ts";
+import { InMemoryJobRepository } from "../testing/in-memory-job-repository.ts";
 import {
   discovered,
   InMemoryPluginDiscovery,
@@ -22,12 +24,15 @@ async function setup() {
   });
   unwrap(await plugins.load());
   const stopped: string[] = [];
+  const jobs = new InMemoryJobRepository();
   const deps = {
     plugins,
     pluginHosts: { stop: async (id: string) => void stopped.push(id) },
     access: new FixedAccessPolicy("allow"),
+    jobs,
+    scheduler: new FakeJobScheduler(jobs),
   };
-  return { deps, stopped };
+  return { deps, stopped, jobs };
 }
 
 describe("plugin use cases", () => {
@@ -44,6 +49,27 @@ describe("plugin use cases", () => {
     expect(stopped).toEqual(["checksum"]);
     expect(unwrap(await new EnablePlugin(deps).execute(OWNER_IDENTITY, "checksum")).status).toBe("enabled");
     expect(stopped).toEqual(["checksum"]);
+  });
+
+  it("disabling cancels the plugin's queued and running tasks, not those of other plugins", async () => {
+    const { deps, jobs } = await setup();
+    const task = (id: string, pluginId: string, status: "queued" | "running" | "succeeded") =>
+      jobs.save({
+        ...createPluginTaskJob({
+          id: id as JobId,
+          ownerId: OWNER_IDENTITY.id,
+          task: { pluginId, taskName: "hash", input: null, pluginVersion: "1.0.0" },
+          label: id,
+          now: 0,
+        }),
+        status,
+      });
+    await task("queued", "checksum", "queued");
+    await task("running", "checksum", "running");
+    await task("done", "checksum", "succeeded");
+    await task("other", "other", "running");
+    unwrap(await new DisablePlugin(deps).execute(OWNER_IDENTITY, "checksum"));
+    expect([...deps.scheduler.cancelled].sort()).toEqual(["queued", "running"]);
   });
 
   it("asks for `manage` on the plugin before changing it, and stops nothing for an unknown one", async () => {

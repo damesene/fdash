@@ -67,6 +67,7 @@ export class ForkWorkerPool implements WorkerPool {
     listener: (event: WorkerEvent) => void,
   ): Result<WorkerHandle, DomainError> {
     const { job } = request;
+    if (job.kind === "pluginTask") return this.#startPluginTask(request, listener);
     if (job.plan === undefined) {
       return err(domainError("UNSUPPORTED", "Only plan jobs run in workers yet", { jobId: job.id }));
     }
@@ -81,6 +82,27 @@ export class ForkWorkerPool implements WorkerPool {
     const gate = this.#cleanup?.jobIds.has(job.id) === true ? this.#cleanup.done : undefined;
     if (gate !== undefined) {
       return ok(new GatedWorker(gate, () => this.#spawn(request, roots, listener), listener));
+    }
+    return this.#spawn(request, roots, listener);
+  }
+
+  /**
+   * A plugin task (ADR-0024): the worker gets the roots the task may read, never as writable, and
+   * starts the plugin's code in a sandbox process of its own.
+   */
+  #startPluginTask(
+    request: WorkerStartRequest,
+    listener: (event: WorkerEvent) => void,
+  ): Result<WorkerHandle, DomainError> {
+    const { job, pluginTask } = request;
+    if (pluginTask === undefined || this.#options.pluginTasks === undefined || job.task === undefined) {
+      return err(domainError("UNSUPPORTED", "This fdash does not run plugin tasks", { jobId: job.id }));
+    }
+    const roots: WorkerRoot[] = [];
+    for (const rootId of pluginTask.readableRoots) {
+      const root = this.#options.describeRoot(rootId);
+      if (root !== undefined)
+        roots.push({ ...root, capabilities: { ...root.capabilities, writable: false } });
     }
     return this.#spawn(request, roots, listener);
   }

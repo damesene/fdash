@@ -47,10 +47,22 @@ export function progressFromDto(dto: ProgressDto): Result<JobProgress, DomainErr
 }
 
 export function questionToDto(question: JobQuestion): QuestionDto {
+  if (question.kind === "choice")
+    return { ...question, choices: question.choices.map((choice) => ({ ...choice })) };
   return { ...question, source: toPathDto(question.source), target: toPathDto(question.target) };
 }
 
 export function questionFromDto(dto: QuestionDto): Result<JobQuestion, DomainError> {
+  if (dto.kind === "choice") {
+    return ok({
+      questionId: dto.questionId,
+      kind: "choice",
+      title: dto.title,
+      message: dto.message,
+      choices: dto.choices.map((choice) => ({ id: choice.id, label: choice.label })),
+      ...(dto.defaultChoice === undefined ? {} : { defaultChoice: dto.defaultChoice }),
+    });
+  }
   const source = fromPathDto(dto.source);
   if (!source.ok) return source;
   const target = fromPathDto(dto.target);
@@ -117,12 +129,13 @@ export function resultToDto(result: JobResult): ResultDto {
     ...(result.planId === undefined ? {} : { planId: result.planId }),
     ...(result.itemsSkipped === undefined ? {} : { itemsSkipped: result.itemsSkipped }),
     ...(result.warnings === undefined ? {} : { warnings: [...result.warnings] }),
+    ...(result.report === undefined ? {} : { report: { ...result.report } }),
   };
 }
 
 /**
- * The result a job worker reports. A `planId` is not taken: plans come from plugin tasks, never
- * from a worker, so a worker cannot point a job at a plan.
+ * The result a job worker reports. A `planId` and a report are not taken: the server stores what a
+ * plugin task returned itself, so a worker cannot point a job at a plan.
  */
 export function workerResultFromDto(dto: ResultDto): JobResult {
   return {

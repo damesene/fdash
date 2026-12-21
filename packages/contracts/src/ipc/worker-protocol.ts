@@ -8,6 +8,12 @@ import {
   VfsPathSchema,
 } from "../common.ts";
 import { RootCapabilitiesSchema } from "../entries.ts";
+import {
+  KvScopeSchema,
+  CallerSchema as RuntimeCallerSchema,
+  PlanSchema as RuntimePlanSchema,
+  ReportSchema as RuntimeReportSchema,
+} from "../generated/plugin-runtime-schemas.ts";
 import { JobProgressSchema, JobQuestionSchema, JobResultSchema } from "../jobs.ts";
 import { PlanSchema } from "../plans.ts";
 
@@ -15,7 +21,7 @@ import { PlanSchema } from "../plans.ts";
  * Messages between the server (supervisor side) and a job worker process over the IPC channel.
  * Both sides validate every message; an invalid message is a protocol error and the worker is killed.
  */
-export const WORKER_PROTOCOL_VERSION = 2;
+export const WORKER_PROTOCOL_VERSION = 3;
 
 /**
  * The `protocolVersion` a peer announces in its first message (`ready` from the worker, `start`
@@ -84,6 +90,31 @@ export const WorkerPluginCodeSchema = z.object({
   serverEntry: z.string().min(1),
 });
 
+/**
+ * How a worker starts a plugin sandbox process (ADR-0013): the plugin process entry
+ * (`apps/plugin-host`), runtime flags and the folders its own code needs to read. Server side only.
+ */
+export const WorkerPluginSandboxSchema = z.object({
+  entry: z.string().min(1),
+  runtimeArgs: z.array(z.string()),
+  readPaths: z.array(z.string().min(1)),
+});
+
+/** A request of plugin code for stored plugin data, which only the server writes (principle 5). */
+export const PluginStoreRequestSchema = z.discriminatedUnion("method", [
+  z.object({ method: z.literal("kv.get"), scope: KvScopeSchema, key: z.string() }),
+  z.object({ method: z.literal("kv.set"), scope: KvScopeSchema, key: z.string(), value: z.json() }),
+  z.object({ method: z.literal("kv.delete"), scope: KvScopeSchema, key: z.string() }),
+  z.object({ method: z.literal("kv.list"), scope: KvScopeSchema, prefix: z.string().optional() }),
+  z.object({ method: z.literal("settings.get") }),
+]);
+
+/** The plan and report a plugin task returned, in the runtime interface's form (ADR-0023). */
+export const PluginTaskOutputSchema = z.object({
+  plan: RuntimePlanSchema.optional(),
+  report: RuntimeReportSchema.optional(),
+});
+
 /** A configured root as a plan worker needs it. Mounts are derived from the plan's paths. */
 export const WorkerRootSchema = z.object({
   id: RootIdSchema,
@@ -95,9 +126,9 @@ export const WorkerRootSchema = z.object({
  * The job a worker runs.
  * - `plan`: executes a validated plan; receives the roots it touches and the steps completed in
  *   earlier attempts.
- * - `pluginTask`: runs plugin code. It receives no roots and no provider details: plugin code must
- *   not learn OS locations or credentials, and reads files only through the supervisor (read-only
- *   request messages, defined with the plugin task runtime in M5, ADR-0010).
+ * - `pluginTask`: runs plugin code in a sandbox process the worker starts (ADR-0013, ADR-0024). The
+ *   worker gets the roots the task may read; plugin code never learns OS locations or credentials
+ *   and reads files only through the worker, read-only.
  */
 export const WorkerJobSchema = z.discriminatedUnion("kind", [
   z.object({
@@ -135,12 +166,27 @@ export const WorkerJobSchema = z.discriminatedUnion("kind", [
       }),
     ),
   }),
-  // Strict: a stray `roots` field is a protocol error, never silently dropped.
+  /**
+   * A plugin task (brief 8.1, ADR-0024): the worker starts a plugin sandbox process (ADR-0013) with
+   * `sandbox` and `plugin`, says `hello`, runs `tasks.run` and serves the plugin's host imports.
+   * `roots` are the roots the task may read (the manifest grants `fs: "read"` and the owner may
+   * read them); the worker serves them read-only and the plugin never learns their locations.
+   */
   z.strictObject({
     kind: z.literal("pluginTask"),
     id: IdSchema,
     attempt: z.int().positive(),
-    task: z.object({ pluginId: z.string().min(1), taskName: z.string().min(1), input: z.unknown() }),
+    task: z.object({ pluginId: z.string().min(1), taskName: z.string().min(1), input: z.json() }),
+    plugin: WorkerPluginCodeSchema,
+    /** Who the task acts for (ADR-0020); `user`-scoped storage belongs to this user. */
+    caller: RuntimeCallerSchema,
+    roots: z.array(WorkerRootSchema),
+    sandbox: WorkerPluginSandboxSchema,
+    hello: z.object({
+      hostVersion: z.string().min(1),
+      sdkVersions: z.array(z.string().min(1)).min(1),
+      capabilities: z.array(z.string().min(1)),
+    }),
   }),
 ]);
 
@@ -163,6 +209,15 @@ export const SupervisorToWorkerSchema = z.discriminatedUnion("type", [
     questionId: z.string().min(1),
     resolution: ConflictResolutionSchema,
     applyToAll: z.boolean(),
+  }),
+  /** The answer to a `choice` question of a plugin task. */
+  z.object({ type: z.literal("choice"), questionId: z.string().min(1), choice: z.string().min(1) }),
+  /** The answer to `storeRequest`: a JSON result, or the plugin error it failed with. */
+  z.object({
+    type: z.literal("storeResult"),
+    requestId: z.int().nonnegative(),
+    result: z.json().optional(),
+    error: z.object({ code: z.string(), message: z.string() }).optional(),
   }),
 ]);
 
@@ -223,11 +278,19 @@ export const WorkerToSupervisorSchema = z.discriminatedUnion("type", [
     message: z.string(),
     fields: z.record(z.string(), z.unknown()).optional(),
   }),
+  /** Plugin key-value data or settings for the running plugin task; answered by `storeResult`. */
+  z.object({
+    type: z.literal("storeRequest"),
+    requestId: z.int().nonnegative(),
+    request: PluginStoreRequestSchema,
+  }),
   z.object({
     type: z.literal("result"),
     status: z.enum(["succeeded", "failed", "cancelled"]),
     result: JobResultSchema.optional(),
     error: ErrorBodySchema.optional(),
+    /** What a succeeded plugin task returned; the server validates and stores it. */
+    pluginOutput: PluginTaskOutputSchema.optional(),
   }),
 ]);
 
@@ -237,3 +300,5 @@ export type WorkerJob = z.infer<typeof WorkerJobSchema>;
 export type SupervisorToWorker = z.infer<typeof SupervisorToWorkerSchema>;
 export type WorkerToSupervisor = z.infer<typeof WorkerToSupervisorSchema>;
 export type WorkerStep = z.infer<typeof WorkerStepSchema>;
+export type PluginStoreRequest = z.infer<typeof PluginStoreRequestSchema>;
+export type PluginTaskOutput = z.infer<typeof PluginTaskOutputSchema>;

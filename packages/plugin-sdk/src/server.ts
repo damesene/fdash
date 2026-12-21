@@ -5,11 +5,28 @@
  * in it is Node-specific (`tooling/architecture/src/plugin-sdk-neutral.test.ts`).
  */
 
-export type { PluginManifest } from "@fdash/contracts";
+export type {
+  PluginAbortSignal,
+  PluginManifest,
+  PluginModule,
+  PluginRuntimeServices,
+} from "@fdash/contracts";
 export {
   missingCapabilities,
   PLUGIN_CAPABILITIES,
   type PluginCapability,
 } from "@fdash/contracts";
+export {
+  actions,
+  type CallContext,
+  type CallKv,
+  type CommandHandler,
+  definePlugin,
+  type PluginDefinition,
+  pluginError,
+  type TaskContext,
+  type TaskFiles,
+  type TaskHandler,
+} from "./define-plugin.ts";
 export type * from "./generated/runtime-types.ts";
 export { PLUGIN_API_STABILITY, PLUGIN_API_VERSION } from "./version.ts";

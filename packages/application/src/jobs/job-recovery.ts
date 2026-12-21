@@ -1,4 +1,5 @@
 import { type DomainError, domainError, type Job, ok, type Result, transitionJob } from "@fdash/domain";
+import type { PluginTaskSupport } from "../plugins/plugin-tasks.ts";
 import type { Clock } from "../ports/clock.ts";
 import type { JobRepository } from "../ports/job-repository.ts";
 import type { WorkerPool } from "../ports/worker-pool.ts";
@@ -9,10 +10,12 @@ export interface JobRecoveryDeps {
   readonly jobs: JobRepository;
   readonly pool: WorkerPool;
   readonly clock: Clock;
+  readonly pluginTasks?: PluginTaskSupport;
 }
 
 /**
- * Startup recovery (brief 7.4): jobs left active by a previous run become `interrupted`, their
+ * Startup recovery (brief 7.4): jobs left active by a previous run become `interrupted` (a plugin
+ * task whose plugin was removed also `notResumable`, OQ-5), their
  * leftover workers and partial files are cleaned up, and the stored queued jobs that can run are
  * returned in the order they were created. A queued job that cannot run (its stored plan is
  * unreadable or in an older step format) fails with the reason instead.
@@ -29,7 +32,16 @@ export async function recoverJobs(
   const interrupted: Job[] = [];
   for (const job of active.value) {
     const next = await saver.settleAndRemember(job, "interrupted");
-    if (next !== undefined) interrupted.push(next);
+    if (next === undefined) continue;
+    // OQ-5: a task whose plugin was removed cannot be resumed, only discarded.
+    const reason = deps.pluginTasks?.interruptedReason(next);
+    if (reason === undefined) {
+      interrupted.push(next);
+      continue;
+    }
+    const marked = { ...next, notResumable: { reason } };
+    await saver.save(marked);
+    interrupted.push(marked);
   }
   await deps.pool.cleanupOrphans(interrupted);
   const queued = await deps.jobs.list({ owner: "all", statuses: ["queued"] });

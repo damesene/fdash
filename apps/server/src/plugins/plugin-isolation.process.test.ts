@@ -69,8 +69,17 @@ describe("plugins in real host processes", () => {
     return ListPluginsResponseSchema.parse(response?.json()).plugins;
   }
 
-  const call = (core: Core, pluginId: string, method: string) =>
-    core.pluginHosts.call(pluginId, method, {}, OWNER_IDENTITY);
+  const call = (core: Core, pluginId: string, command: string) =>
+    core.pluginHosts.call(
+      pluginId,
+      {
+        method: "commands.invoke",
+        commandId: `${pluginId}.${command}`,
+        context: { selection: [], layout: "dual", pointer: "fine" },
+      },
+      OWNER_IDENTITY,
+    );
+  const echoed = { type: "showMessage", level: "info", text: "selected 0" };
   const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
   it("keeps the server, the API and a running job working while a plugin hangs", async () => {
@@ -86,7 +95,7 @@ describe("plugins in real host processes", () => {
     expect(listed.map((plugin) => plugin.status)).toEqual(["enabled", "enabled", "enabled"]);
     expect(core.pluginHosts.isActive("hung")).toBe(false);
 
-    expect(unwrap(await call(core, "steady", "echo"))).toEqual({ echoed: {} });
+    expect(unwrap(await call(core, "steady", "echo"))).toEqual(echoed);
     expect((await untilStatus(core, waiting, ["waitingInput"])).job.status).toBe("waitingInput");
     const other = await copy(core, "/media/docs/b.txt");
     expect((await untilStatus(core, other, ["succeeded", "failed"])).job.status).toBe("succeeded");
@@ -101,14 +110,14 @@ describe("plugins in real host processes", () => {
       const crashed = await call(core, "crashy", "crash");
       expect(crashed.ok).toBe(false);
       await sleep(200);
-      if (crash < 3) expect(unwrap(await call(core, "crashy", "echo"))).toEqual({ echoed: {} });
+      if (crash < 3) expect(unwrap(await call(core, "crashy", "echo"))).toEqual(echoed);
     }
     const [crashy] = (await plugins()).filter((plugin) => plugin.id === "crashy");
     expect(crashy).toMatchObject({ status: "autoDisabled" });
     expect(crashy?.reason).toMatch(/^Disabled after 3 failures within 10 minutes/);
     const refused = await call(core, "crashy", "echo");
     expect(refused.ok ? undefined : refused.error.code).toBe("PLUGIN_ERROR");
-    expect(unwrap(await call(core, "steady", "echo"))).toEqual({ echoed: {} });
+    expect(unwrap(await call(core, "steady", "echo"))).toEqual(echoed);
 
     // The owner enables it again without a restart.
     const enabled = await app?.inject({
@@ -117,6 +126,6 @@ describe("plugins in real host processes", () => {
       headers: { [CSRF_HEADER]: "1" },
     });
     expect(enabled?.statusCode).toBe(200);
-    expect(unwrap(await call(core, "crashy", "echo"))).toEqual({ echoed: {} });
+    expect(unwrap(await call(core, "crashy", "echo"))).toEqual(echoed);
   }, 60_000);
 });

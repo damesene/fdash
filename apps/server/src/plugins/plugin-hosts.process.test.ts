@@ -1,7 +1,11 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import type { PluginHostEvent, PluginHostSpec } from "@fdash/application";
-import { RecordingLogger } from "@fdash/application/testing";
+import { type PluginHostEvent, type PluginHostSpec, PluginStore } from "@fdash/application";
+import {
+  InMemoryPluginKvStore,
+  InMemoryPluginSettingsRepository,
+  RecordingLogger,
+} from "@fdash/application/testing";
 import { unwrap } from "@fdash/domain";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { PLUGIN_HOST_ENTRY } from "../test-support/isolation-core.ts";
@@ -29,8 +33,18 @@ describe("plugin host processes", () => {
     runtime: "js",
     network: false,
   });
-  const call = (pluginId: string, method: string, params: unknown = {}, timeoutMs = 5_000) =>
-    pool.call({ pluginId, method, params, caller, timeoutMs });
+  const call = (pluginId: string, command: string, timeoutMs = 5_000) =>
+    pool.call({
+      pluginId,
+      call: {
+        method: "commands.invoke",
+        commandId: `${pluginId}.${command}`,
+        context: { selection: [], layout: "dual", pointer: "fine" },
+      },
+      caller,
+      timeoutMs,
+    });
+  const message = (text: string) => ({ type: "showMessage", level: "info", text });
   const exitOf = (pluginId: string) =>
     new Promise<PluginHostEvent>((resolve) => {
       const check = setInterval(() => {
@@ -57,6 +71,10 @@ describe("plugin host processes", () => {
       logger: new RecordingLogger(),
       callTimeoutMs: 5_000,
       idleMs: 60_000,
+      store: new PluginStore({
+        kv: new InMemoryPluginKvStore(),
+        settings: new InMemoryPluginSettingsRepository(),
+      }),
     }).hosts;
     pool.onEvent((event) => events.push(event));
   });
@@ -72,11 +90,23 @@ describe("plugin host processes", () => {
       requires: ["commands"],
       uses: [],
     });
-    expect(unwrap(await call("echo", "activate"))).toBeNull();
-    expect(unwrap(await call("echo", "echo", { a: [1, "x"] }))).toEqual({ echoed: { a: [1, "x"] } });
-    expect(unwrap(await call("echo", "pid"))).not.toBe(process.pid);
+    expect(
+      unwrap(
+        await pool.call({
+          pluginId: "echo",
+          call: { method: "lifecycle.activate", event: "onStartup" },
+          caller,
+          timeoutMs: 5_000,
+        }),
+      ),
+    ).toBeUndefined();
+    expect(unwrap(await call("echo", "echo"))).toEqual(message("selected 0"));
+    expect(unwrap(await call("echo", "pid"))).not.toEqual(message(String(process.pid)));
     const unknown = await call("echo", "nope");
-    expect(unknown.ok ? undefined : unknown.error.code).toBe("PLUGIN_ERROR");
+    expect(unknown.ok ? undefined : unknown.error).toMatchObject({
+      code: "PLUGIN_ERROR",
+      details: { reason: "notFound" },
+    });
   });
 
   it("reports a crash once, fails the call in flight and keeps other hosts running", async () => {
@@ -87,14 +117,14 @@ describe("plugin host processes", () => {
     const crashed = await call("crashy", "crash");
     expect(crashed.ok ? undefined : crashed.error.code).toBe("PLUGIN_ERROR");
     expect(await exitOf("crashy")).toEqual({ type: "exited", pluginIds: ["crashy"], reason: "crashed" });
-    expect(unwrap(await call("steady", "echo", 1))).toEqual({ echoed: 1 });
+    expect(unwrap(await call("steady", "echo"))).toEqual(message("selected 0"));
     expect(events.filter((event) => event.type === "exited")).toHaveLength(1);
   });
 
   it("times out a hung call without stopping the host, and kills it on request", async () => {
     writeTestPlugin(dir.path, "hung");
     unwrap(await pool.activate(spec("hung")));
-    const hung = await call("hung", "hang", {}, 300);
+    const hung = await call("hung", "hang", 300);
     expect(hung.ok ? undefined : hung.error.details).toMatchObject({ reason: "timeout" });
     await pool.kill("hung");
     expect(await exitOf("hung")).toMatchObject({ reason: "stopped" });
@@ -106,7 +136,7 @@ describe("plugin host processes", () => {
     writeTestPlugin(dir.path, "writer");
     unwrap(await pool.activate(spec("writer")));
     const target = join(dir.path, "writer", "out.txt");
-    const written = await call("writer", "write", { path: target });
+    const written = await call("writer", "write");
     expect(written.ok ? undefined : written.error.message).toMatch(
       /ERR_ACCESS_DENIED|Access to this API has been restricted/,
     );

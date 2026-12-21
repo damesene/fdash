@@ -16,6 +16,11 @@ import { PluginManager } from "./plugin-manager.ts";
 
 const offer = { sdkVersions: ["0.1.0"], capabilities: ["commands"] };
 const IDLE_MS = 5 * 60_000;
+const PING = {
+  method: "commands.invoke",
+  commandId: "echo.ping",
+  context: { selection: [], layout: "dual", pointer: "fine" },
+} as const;
 
 async function setup() {
   const clock = new FakeClock(0);
@@ -41,7 +46,7 @@ async function setup() {
     offer,
     limits: { callTimeoutMs: 5_000, idleMs: IDLE_MS, crashPolicy: DEFAULT_CRASH_POLICY },
   });
-  const call = (pluginId = "echo") => coordinator.call(pluginId, "ping", { n: 1 }, OWNER_IDENTITY);
+  const call = (pluginId = "echo") => coordinator.call(pluginId, PING, OWNER_IDENTITY);
   return { clock, pool, state, manager, coordinator, call };
 }
 
@@ -53,11 +58,15 @@ const settle = async () => {
 describe("plugin host coordinator", () => {
   it("activates a plugin on its first call: handshake, then the plugin's activate, then the call", async () => {
     const { pool, call, coordinator } = await setup();
-    pool.behaviour = (request) => ok({ echoed: request.method });
+    pool.behaviour = (request) => ok({ type: "showMessage", level: "info", text: request.call.method });
     expect(coordinator.isActive("echo")).toBe(false);
-    expect(unwrap(await call())).toEqual({ echoed: "ping" });
+    expect(unwrap(await call())).toEqual({ type: "showMessage", level: "info", text: "commands.invoke" });
     expect(pool.activated).toEqual(["echo"]);
-    expect(pool.calls.map((request) => request.method)).toEqual(["activate", "ping"]);
+    expect(pool.calls.map((request) => request.call.method)).toEqual([
+      "lifecycle.activate",
+      "commands.invoke",
+    ]);
+    expect(pool.calls[0]?.call).toEqual({ method: "lifecycle.activate", event: "onCommand:echo.ping" });
     expect(pool.calls[1]).toMatchObject({
       caller: { userId: "owner", displayName: "Owner" },
       timeoutMs: 5_000,
@@ -69,7 +78,7 @@ describe("plugin host coordinator", () => {
     const { pool, call } = await setup();
     await Promise.all([call(), call(), call()]);
     expect(pool.activated).toEqual(["echo"]);
-    expect(pool.calls.filter((request) => request.method === "activate")).toHaveLength(1);
+    expect(pool.calls.filter((request) => request.call.method === "lifecycle.activate")).toHaveLength(1);
   });
 
   it("fails a plugin whose handshake needs a capability this fdash lacks, without counting a crash", async () => {
@@ -144,7 +153,7 @@ describe("plugin host coordinator", () => {
 
   it("kills a host whose call hung until the timeout and counts it as a failure", async () => {
     const { pool, call, coordinator } = await setup();
-    pool.behaviour = (request) => (request.method === "ping" ? "timeout" : ok(null));
+    pool.behaviour = (request) => (request.call.method === "commands.invoke" ? "timeout" : ok(undefined));
     const timedOut = await call();
     expect(timedOut.ok ? undefined : timedOut.error.details).toMatchObject({ reason: "timeout" });
     expect(pool.killed).toEqual(["echo"]);
@@ -175,7 +184,9 @@ describe("plugin host coordinator", () => {
   it("kills a host whose plugin activate fails", async () => {
     const { pool, call, coordinator } = await setup();
     pool.behaviour = (request) =>
-      request.method === "activate" ? err(domainError("PLUGIN_ERROR", "activate threw")) : ok(null);
+      request.call.method === "lifecycle.activate"
+        ? err(domainError("PLUGIN_ERROR", "activate threw"))
+        : ok(undefined);
     expect((await call()).ok).toBe(false);
     expect(pool.killed).toEqual(["echo"]);
     expect(coordinator.isActive("echo")).toBe(false);

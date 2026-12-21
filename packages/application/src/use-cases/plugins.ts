@@ -1,10 +1,13 @@
 import { type DomainError, ok, type Result, type UserIdentity } from "@fdash/domain";
 import type { PluginView } from "../plugins.ts";
 import type { AccessPolicy } from "../ports/access-policy.ts";
+import type { JobRepository } from "../ports/job-repository.ts";
+import type { JobScheduler } from "../ports/job-scheduler.ts";
 
 /** What the plugin use cases need from the plugin manager. */
 export interface PluginAdmin {
   list(): Promise<Result<readonly PluginView[], DomainError>>;
+  get(id: string): Promise<Result<PluginView, DomainError>>;
   enable(id: string): Promise<Result<PluginView, DomainError>>;
   disable(id: string): Promise<Result<PluginView, DomainError>>;
 }
@@ -15,6 +18,8 @@ export interface PluginUseCaseDeps {
   /** Stops a plugin's host process (`PluginHostCoordinator`). */
   readonly pluginHosts: { stop(pluginId: string): Promise<void> };
   readonly access: AccessPolicy;
+  readonly jobs: JobRepository;
+  readonly scheduler: JobScheduler;
 }
 
 export interface PluginList {
@@ -65,8 +70,8 @@ export class EnablePlugin {
 }
 
 /**
- * Disables a plugin without a restart (brief 8.4): stored, announced, and its host stopped. Running
- * plugin tasks are cancelled once tasks exist (M5 L3).
+ * Disables a plugin without a restart (brief 8.4): stored, announced, its queued and running tasks
+ * cancelled and its host stopped.
  */
 export class DisablePlugin {
   readonly #deps: PluginUseCaseDeps;
@@ -79,7 +84,16 @@ export class DisablePlugin {
     const allowed = await this.#deps.access.check(identity, "manage", { kind: "plugin", pluginId });
     if (!allowed.ok) return allowed;
     const disabled = await this.#deps.plugins.disable(pluginId);
-    if (disabled.ok) await this.#deps.pluginHosts.stop(pluginId);
+    if (!disabled.ok) return disabled;
+    const active = await this.#deps.jobs.list({
+      owner: "all",
+      statuses: ["queued", "running", "waitingInput"],
+    });
+    for (const job of active.ok ? active.value : []) {
+      if (job.kind === "pluginTask" && job.task?.pluginId === pluginId)
+        await this.#deps.scheduler.cancel(job.id);
+    }
+    await this.#deps.pluginHosts.stop(pluginId);
     return disabled;
   }
 }

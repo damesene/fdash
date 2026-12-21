@@ -258,14 +258,25 @@ describe("WorkerRuntime", () => {
     expect(exits).toEqual([0]);
   });
 
-  it("fails plugin tasks as unsupported for now", async () => {
+  it("fails a plugin task as unsupported when the worker cannot start sandboxes", async () => {
     const { channel } = setup();
     await channel.deliver({
       type: "start",
       protocolVersion: WORKER_PROTOCOL_VERSION,
-      job: { id: "j1", kind: "pluginTask", attempt: 1, task: { pluginId: "p", taskName: "t", input: null } },
+      job: {
+        id: "j1",
+        kind: "pluginTask",
+        attempt: 1,
+        task: { pluginId: "p", taskName: "t", input: null },
+        plugin: { id: "p", version: "1.0.0", directory: "/plugins/p", serverEntry: "server.js" },
+        caller: { userId: "owner", displayName: "Owner" },
+        roots: [],
+        sandbox: { entry: "/app/plugin-host.js", runtimeArgs: [], readPaths: ["/app"] },
+        hello: { hostVersion: "test", sdkVersions: ["0.1.0"], capabilities: ["tasks"] },
+      },
       heartbeatIntervalMs: 2000,
     });
+    await new Promise((resolve) => setTimeout(resolve, 0));
     expect(channel.sent.at(-1)).toMatchObject({
       type: "result",
       status: "failed",

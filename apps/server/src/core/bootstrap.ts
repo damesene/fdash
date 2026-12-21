@@ -18,6 +18,7 @@ import {
   type PluginHostPool,
   PluginManager,
   type PluginStateRepository,
+  PluginTasks,
   type RootRegistry,
   RootResolver,
   type TabSetRepository,
@@ -95,14 +96,6 @@ export interface Core {
  */
 export function createCore(deps: CoreDependencies): Core {
   const { maxWriteFileBytes, maxUploadBytes, jobRetentionMs, draftExpiryMs, ...jobLimits } = deps.limits;
-  const coordinator = new JobCoordinator({
-    jobs: deps.jobs,
-    pool: deps.pool,
-    events: deps.events,
-    clock: deps.clock,
-    logger: deps.logger,
-    limits: jobLimits,
-  });
   const plugins = new PluginManager({
     discovery: deps.plugins.discovery,
     state: deps.plugins.state,
@@ -117,6 +110,29 @@ export function createCore(deps: CoreDependencies): Core {
     logger: deps.logger,
     offer: deps.plugins.offer,
     limits: deps.plugins.limits,
+  });
+  const resolver = new RootResolver({
+    registry: deps.roots,
+    clock: deps.clock,
+    idleGraceMs: MOUNT_IDLE_GRACE_MS,
+  });
+  const coordinator = new JobCoordinator({
+    jobs: deps.jobs,
+    pool: deps.pool,
+    events: deps.events,
+    clock: deps.clock,
+    logger: deps.logger,
+    limits: jobLimits,
+    pluginTasks: new PluginTasks({
+      plugins,
+      roots: deps.roots,
+      jobs: deps.jobs,
+      resolver,
+      access: deps.access,
+      plans: deps.plans,
+      ids: deps.ids,
+      limits: { maxWriteFileBytes, maxUploadBytes },
+    }),
   });
   return {
     plugins,
@@ -135,11 +151,7 @@ export function createCore(deps: CoreDependencies): Core {
     }),
     useCases: createUseCases({
       roots: deps.roots,
-      resolver: new RootResolver({
-        registry: deps.roots,
-        clock: deps.clock,
-        idleGraceMs: MOUNT_IDLE_GRACE_MS,
-      }),
+      resolver,
       access: deps.access,
       settings: deps.settings,
       tabSets: deps.tabSets,

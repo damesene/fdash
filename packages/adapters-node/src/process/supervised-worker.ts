@@ -10,6 +10,7 @@ import {
   announcedWorkerProtocolVersion,
   incompatibleWorkerProtocolDetails,
   WORKER_PROTOCOL_VERSION,
+  type WorkerJob,
   type WorkerRoot,
   type WorkerToSupervisor,
   WorkerToSupervisorSchema,
@@ -26,6 +27,7 @@ import { fromPathDto } from "../wire/path-dto.ts";
 import { planToDto } from "../wire/plan-dto.ts";
 import { AnnouncedPartials } from "./announced-partials.ts";
 import { CompletedStepPager } from "./completed-step-pager.ts";
+import { pluginOutputOf, pluginTaskWorkerJob, serveStoreRequest } from "./plugin-task-wire.ts";
 import type { ForkWorkerPoolOptions } from "./worker-pool-options.ts";
 
 /**
@@ -97,12 +99,16 @@ export class SupervisedWorker implements WorkerHandle {
 
   answer(answer: JobAnswer): void {
     if (this.#ended) return;
-    this.#child.send({
-      type: "answer",
-      questionId: answer.questionId,
-      resolution: answer.resolution,
-      applyToAll: answer.applyToAll,
-    });
+    this.#child.send(
+      "choice" in answer
+        ? { type: "choice", questionId: answer.questionId, choice: answer.choice }
+        : {
+            type: "answer",
+            questionId: answer.questionId,
+            resolution: answer.resolution,
+            applyToAll: answer.applyToAll,
+          },
+    );
   }
 
   async kill(): Promise<void> {
@@ -200,17 +206,31 @@ export class SupervisedWorker implements WorkerHandle {
           entry: { ts: this.#options.timers.now(), level: message.level, message: message.message },
         });
         return ok();
-      case "result":
+      case "storeRequest":
+        return serveStoreRequest(this.#request.job, message, this.#options.pluginTasks?.store, (reply) => {
+          if (!this.#ended) this.#child.send(reply);
+        });
+      case "result": {
         this.#result = true;
         // The worker reports its result after every step ended and removed its own partial file.
         this.#partials.clear();
+        const output =
+          message.pluginOutput === undefined
+            ? undefined
+            : pluginOutputOf(this.#request.job, message.pluginOutput);
+        if (output !== undefined && !output.ok) {
+          this.#listener({ type: "result", status: "failed", error: output.error });
+          return ok();
+        }
         this.#listener({
           type: "result",
           status: message.status,
           ...(message.result === undefined ? {} : { result: workerResultFromDto(message.result) }),
           ...(message.error === undefined ? {} : { error: errorFromDto(message.error) }),
+          ...(output === undefined ? {} : { pluginOutput: output.value }),
         });
         return ok();
+      }
       case "partialFile":
       case "outputDone":
         return err(
@@ -219,13 +239,15 @@ export class SupervisedWorker implements WorkerHandle {
     }
   }
 
-  #workerJob() {
+  #workerJob(): WorkerJob {
     const { job } = this.#request;
+    const task = pluginTaskWorkerJob(this.#request, this.#roots, this.#options.pluginTasks);
+    if (task !== undefined) return task;
     const plan = job.plan;
     if (plan === undefined) throw new Error("start() refuses jobs without a plan");
     const first = this.#completed.nextPage();
     return {
-      kind: "plan" as const,
+      kind: "plan",
       id: job.id,
       attempt: job.attempt,
       plan: planToDto(plan),

@@ -7,7 +7,15 @@ import type {
   PluginHostSpec,
   ProcessSpec,
 } from "@fdash/application";
-import { createTransportPair, type InMemoryTransport, RecordingLogger } from "@fdash/application/testing";
+import { PluginStore } from "@fdash/application";
+import {
+  createTransportPair,
+  InMemoryPluginKvStore,
+  InMemoryPluginSettingsRepository,
+  type InMemoryTransport,
+  RecordingLogger,
+} from "@fdash/application/testing";
+import { OWNER_USER_ID } from "@fdash/domain";
 import { describe, expect, it } from "vitest";
 import { SYSTEM_POOL_TIMERS } from "../process/system-pool-timers.ts";
 import { ForkPluginHostPool } from "./fork-plugin-host-pool.ts";
@@ -73,17 +81,34 @@ const spec = (overrides: Partial<PluginHostSpec> = {}): PluginHostSpec => ({
   network: false,
   ...overrides,
 });
+const command = (commandId: string) =>
+  ({
+    method: "commands.invoke",
+    commandId,
+    context: { selection: [], layout: "dual", pointer: "fine" },
+  }) as const;
 
-function setup(answer: (host: FakeHost, message: unknown) => void = replyToHello) {
+interface RpcMessage {
+  readonly id?: number;
+  readonly method?: string;
+  readonly params?: {
+    readonly call?: { readonly id: number };
+    readonly request?: { readonly commandId: string };
+  };
+  readonly result?: unknown;
+}
+
+function setup(answer: (host: FakeHost, message: RpcMessage) => void = replyAsPlugin) {
   const hosts: FakeHost[] = [];
   const specs: ProcessSpec[] = [];
   const events: PluginHostEvent[] = [];
+  const kv = new InMemoryPluginKvStore();
   const pool = new ForkPluginHostPool({
     launcher: {
       spawn: (processSpec) => {
         specs.push(processSpec);
         const host = new FakeHost();
-        host.host.onMessage((message) => answer(host, message));
+        host.host.onMessage((message) => answer(host, message as RpcMessage));
         hosts.push(host);
         return host;
       },
@@ -95,19 +120,48 @@ function setup(answer: (host: FakeHost, message: unknown) => void = replyToHello
     timers: SYSTEM_POOL_TIMERS,
     handshakeTimeoutMs: 100,
     stopGraceMs: 20,
+    store: new PluginStore({ kv, settings: new InMemoryPluginSettingsRepository() }),
   });
   pool.onEvent((event) => events.push(event));
-  return { pool, hosts, specs, events };
+  return { pool, hosts, specs, events, kv };
 }
 
-function replyToHello(host: FakeHost, message: unknown): void {
-  const request = message as { type?: string; id?: number; method?: string; params?: { args?: unknown } };
-  if (request.type === "hello") {
-    host.host.send({ type: "helloReply", sdkVersion: "0.1.0", requires: [], uses: [] });
-  } else if (request.method === "echo") {
-    host.host.send({ jsonrpc: "2.0", id: request.id, result: request.params?.args ?? null });
-  } else if (request.method === "deactivate") {
-    host.host.send({ jsonrpc: "2.0", id: request.id, result: null });
+/**
+ * A well-behaved plugin: answers the handshake and lifecycle calls, shows the command id as a
+ * message, never answers the command `silent`, and for `remember` stores a value through the
+ * `kv` host import before it answers.
+ */
+function replyAsPlugin(host: FakeHost, message: RpcMessage): void {
+  const reply = (result: unknown) => host.host.send({ jsonrpc: "2.0", id: message.id, result });
+  switch (message.method ?? "") {
+    case "lifecycle.hello":
+      reply({ sdkVersion: "0.1.0", requires: [], uses: [] });
+      return;
+    case "lifecycle.activate":
+    case "lifecycle.deactivate":
+      reply(null);
+      return;
+    case "commands.invoke": {
+      const commandId = message.params?.request?.commandId ?? "";
+      if (commandId === "silent") return;
+      if (commandId === "remember") {
+        const kvId = 9_000 + (message.id ?? 0);
+        host.host.onMessage((answer) => {
+          if ((answer as RpcMessage).id === kvId) reply({ tag: "none" });
+        });
+        host.host.send({
+          jsonrpc: "2.0",
+          id: kvId,
+          method: "kv.set",
+          params: { call: message.params?.call?.id, scope: "user", key: "last", value: { n: 1 } },
+        });
+        return;
+      }
+      reply({ tag: "showMessage", val: { level: "info", text: commandId } });
+      return;
+    }
+    default:
+      return;
   }
 }
 
@@ -135,30 +189,83 @@ describe("ForkPluginHostPool", () => {
     expect(specs[1]?.permissions?.allowNetwork).toBe(true);
   });
 
-  it("sends calls with the caller and answers them; an unknown plugin is not active", async () => {
+  it("sends the hello with context host and the plugin id", async () => {
+    const seen: RpcMessage[] = [];
+    const { pool } = setup((host, message) => {
+      seen.push(message);
+      replyAsPlugin(host, message);
+    });
+    await pool.activate(spec());
+    expect(seen[0]).toMatchObject({
+      method: "lifecycle.hello",
+      params: {
+        hello: {
+          hostVersion: "1.2.3",
+          sdkVersions: ["0.1.0"],
+          capabilities: ["commands"],
+          context: "host",
+          pluginId: "echo",
+        },
+      },
+    });
+  });
+
+  it("invokes a command with the caller and maps its action; an unknown plugin is not active", async () => {
     const { pool } = setup();
     await pool.activate(spec());
+    expect(await pool.call({ pluginId: "echo", call: command("echo.hi"), caller, timeoutMs: 100 })).toEqual({
+      ok: true,
+      value: { type: "showMessage", level: "info", text: "echo.hi" },
+    });
     expect(
-      await pool.call({ pluginId: "echo", method: "echo", params: [1], caller, timeoutMs: 100 }),
+      await pool.call({
+        pluginId: "echo",
+        call: { method: "lifecycle.activate", event: "onStartup" },
+        caller,
+        timeoutMs: 100,
+      }),
+    ).toEqual({ ok: true, value: undefined });
+    const missing = await pool.call({ pluginId: "other", call: command("x"), caller, timeoutMs: 100 });
+    expect(missing.ok ? undefined : missing.error.details).toMatchObject({ reason: "stopped" });
+  });
+
+  it("serves the plugin's kv for the caller of the running call", async () => {
+    const { pool, kv } = setup();
+    await pool.activate(spec());
+    expect(
+      await pool.call({ pluginId: "echo", call: command("remember"), caller, timeoutMs: 1_000 }),
     ).toEqual({
       ok: true,
-      value: [1],
+      value: { type: "none" },
     });
-    const missing = await pool.call({ pluginId: "other", method: "echo", params: 1, caller, timeoutMs: 100 });
-    expect(missing.ok ? undefined : missing.error.details).toMatchObject({ reason: "stopped" });
+    expect(await kv.get("echo", { kind: "user", ownerId: OWNER_USER_ID }, "last")).toEqual({
+      ok: true,
+      value: { n: 1 },
+    });
+  });
+
+  it("fails a call whose answer does not match the interface", async () => {
+    const { pool } = setup((host, message) => {
+      if (message.method === "commands.invoke")
+        host.host.send({ jsonrpc: "2.0", id: message.id, result: { tag: "explode" } });
+      else replyAsPlugin(host, message);
+    });
+    await pool.activate(spec());
+    const bad = await pool.call({ pluginId: "echo", call: command("x"), caller, timeoutMs: 100 });
+    expect(bad.ok ? undefined : bad.error.code).toBe("PLUGIN_ERROR");
   });
 
   it("times out an unanswered call with reason timeout and keeps the host", async () => {
     const { pool, hosts } = setup();
     await pool.activate(spec());
-    const late = await pool.call({ pluginId: "echo", method: "silent", params: null, caller, timeoutMs: 20 });
+    const late = await pool.call({ pluginId: "echo", call: command("silent"), caller, timeoutMs: 20 });
     expect(late.ok ? undefined : late.error.details).toMatchObject({ pluginId: "echo", reason: "timeout" });
     expect(hosts[0]?.signals).toEqual([]);
   });
 
-  it("kills a host that sends an invalid message and reports a protocol error", async () => {
+  it("kills a host that sends something that is not the protocol and reports a protocol error", async () => {
     const { pool, hosts, events } = setup((host, message) => {
-      if ((message as { type?: string }).type === "hello") host.host.send({ type: "helloReply" });
+      if (message.method === "lifecycle.hello") host.host.send({ type: "helloReply" });
     });
     const answer = await pool.activate(spec());
     expect(answer.ok ? undefined : answer.error.code).toBe("PLUGIN_ERROR");
@@ -170,7 +277,7 @@ describe("ForkPluginHostPool", () => {
   it("fails the call in flight when the host crashes and reports the crash once", async () => {
     const { pool, hosts, events } = setup();
     await pool.activate(spec());
-    const pending = pool.call({ pluginId: "echo", method: "silent", params: null, caller, timeoutMs: 1_000 });
+    const pending = pool.call({ pluginId: "echo", call: command("silent"), caller, timeoutMs: 1_000 });
     hosts[0]?.exit(3);
     const crashed = await pending;
     expect(crashed.ok ? undefined : crashed.error.details).toMatchObject({ reason: "crashed" });
@@ -189,7 +296,17 @@ describe("ForkPluginHostPool", () => {
   });
 
   it("reports loadFailed with the plugin's message", async () => {
-    const { pool } = setup((host) => host.host.send({ type: "loadFailed", message: "SyntaxError" }));
+    const { pool } = setup((host, message) =>
+      host.host.send({
+        jsonrpc: "2.0",
+        id: message.id,
+        error: {
+          code: -32000,
+          message: "SyntaxError",
+          data: { code: "pluginError", message: "SyntaxError" },
+        },
+      }),
+    );
     const failed = await pool.activate(spec());
     expect(failed.ok ? undefined : failed.error).toMatchObject({
       message: "SyntaxError",
@@ -200,7 +317,11 @@ describe("ForkPluginHostPool", () => {
   it("forwards log lines as events", async () => {
     const { pool, hosts, events } = setup();
     await pool.activate(spec());
-    hosts[0]?.host.send({ type: "log", level: "warn", message: "slow disk" });
+    hosts[0]?.host.send({
+      jsonrpc: "2.0",
+      method: "log.write",
+      params: { level: "warn", message: "slow disk" },
+    });
     await settle();
     expect(events).toEqual([{ type: "log", pluginId: "echo", level: "warn", message: "slow disk" }]);
   });

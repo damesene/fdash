@@ -1,16 +1,20 @@
 import type {
   Logger,
+  PluginGuestCall,
+  PluginGuestResults,
   PluginHelloAnswer,
   PluginHostCall,
   PluginHostEvent,
   PluginHostPool,
   PluginHostSpec,
+  PluginStoreAccess,
   ProcessLauncher,
 } from "@fdash/application";
-import { pluginHostArgs } from "@fdash/contracts";
-import { type DomainError, domainError, err, type Result } from "@fdash/domain";
+import { pluginHostArgs, type pluginRuntime } from "@fdash/contracts";
+import { type DomainError, domainError, err, ok, type Result } from "@fdash/domain";
 import type { PoolTimers } from "../process/worker-pool-options.ts";
 import { PluginHostProcess } from "./plugin-host-process.ts";
+import { fromRuntimeAction, toRuntimeCommandRequest } from "./runtime-mapping.ts";
 
 export interface ForkPluginHostPoolOptions {
   readonly launcher: ProcessLauncher;
@@ -28,6 +32,8 @@ export interface ForkPluginHostPoolOptions {
   };
   readonly logger: Logger;
   readonly timers: PoolTimers;
+  /** Serves the plugins' `kv` and `settings` host imports. */
+  readonly store: PluginStoreAccess;
   /** Longest wait for the plugin's `helloReply`, loading included. */
   readonly handshakeTimeoutMs: number;
   /** After `deactivate` and closing the link, how long until SIGTERM, and again until SIGKILL. */
@@ -77,7 +83,7 @@ export class ForkPluginHostPool implements PluginHostPool {
           allowWorkers: false,
         },
       });
-      host = new PluginHostProcess(spec.pluginId, child, this.#options.timers);
+      host = new PluginHostProcess(spec.pluginId, child, this.#options.timers, this.#options.store);
     } catch (error) {
       return err(
         domainError("PLUGIN_ERROR", "The plugin host could not be started", {
@@ -103,31 +109,50 @@ export class ForkPluginHostPool implements PluginHostPool {
     return answer;
   }
 
-  call(request: PluginHostCall): Promise<Result<unknown, DomainError>> {
+  async call<C extends PluginGuestCall>(
+    request: PluginHostCall<C>,
+  ): Promise<Result<PluginGuestResults[C["method"]], DomainError>> {
     const host = this.#hosts.get(request.pluginId);
     if (host === undefined) {
-      return Promise.resolve(
-        err(
-          domainError("PLUGIN_ERROR", "The plugin is not active", {
-            pluginId: request.pluginId,
-            reason: "stopped",
-          }),
-        ),
+      return err(
+        domainError("PLUGIN_ERROR", "The plugin is not active", {
+          pluginId: request.pluginId,
+          reason: "stopped",
+        }),
       );
     }
-    return host.call(
-      request.method,
-      { pluginId: request.pluginId, caller: request.caller, args: request.params },
+    const call: PluginGuestCall = request.call;
+    if (call.method === "lifecycle.activate") {
+      const done = await host.call(
+        "lifecycle.activate",
+        () => ({ activation: { event: call.event } }),
+        undefined,
+        request.timeoutMs,
+      );
+      return (done.ok ? ok(undefined) : done) as Result<PluginGuestResults[C["method"]], DomainError>;
+    }
+    const answer = await host.call(
+      "commands.invoke",
+      (id) => ({
+        call: { id, caller: request.caller },
+        request: toRuntimeCommandRequest(call.commandId, call.context),
+      }),
+      request.caller,
       request.timeoutMs,
     );
+    if (!answer.ok) return answer;
+    // The peer validated the answer against the generated `commands.invoke` result schema.
+    return fromRuntimeAction(answer.value as pluginRuntime.Action, request.pluginId) as Result<
+      PluginGuestResults[C["method"]],
+      DomainError
+    >;
   }
 
   async release(pluginId: string): Promise<void> {
     const host = this.#hosts.get(pluginId);
     if (host === undefined) return;
     this.#hosts.delete(pluginId);
-    const caller = { userId: "owner", displayName: "Owner" };
-    await host.call("deactivate", { pluginId, caller }, this.#options.stopGraceMs);
+    await host.call("lifecycle.deactivate", () => ({}), undefined, this.#options.stopGraceMs);
     host.requestStop();
     await this.#escalate(host);
   }

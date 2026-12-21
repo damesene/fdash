@@ -7,7 +7,13 @@ import {
   stepToDto,
   toPathDto,
 } from "@fdash/adapters-node";
-import type { JobAnswer, MessageTransport, RootRegistry } from "@fdash/application";
+import type {
+  JobAnswer,
+  ManagedProcess,
+  MessageTransport,
+  ProcessSpec,
+  RootRegistry,
+} from "@fdash/application";
 import {
   announcedWorkerProtocolVersion,
   incompatibleWorkerProtocolDetails,
@@ -23,6 +29,9 @@ import { domainError, type JobId, type JobResult, type StepRef } from "@fdash/do
 import { runCleanupJob } from "./cleanup-job.ts";
 import { executePlan } from "./executor/plan-executor.ts";
 import type { ExecutionOutcome, ExecutionReporter } from "./executor/types.ts";
+import { type NewQuestion, PendingQuestions } from "./pending-questions.ts";
+import { pluginTaskResult } from "./plugin-task/plugin-task-result.ts";
+import { StoreRequests } from "./plugin-task/store-requests.ts";
 
 /** How the worker process ends; the entry point maps this to the process exit. */
 export type WorkerExit = (code: number) => void;
@@ -42,6 +51,10 @@ export interface WorkerRuntimeOptions {
   readonly timers: WorkerTimers;
   /** Builds the roots a plan job touches from the supervisor's description (local disks in v1). */
   readonly roots: (roots: readonly WorkerRoot[]) => RootRegistry;
+  /** Starts a plugin sandbox process for a plugin task (ADR-0013, ADR-0024). */
+  readonly spawn?: (spec: ProcessSpec) => ManagedProcess;
+  readonly setTimeout?: (callback: () => void, ms: number) => unknown;
+  readonly clearTimeout?: (handle: unknown) => void;
 }
 
 /** Completed steps are sent in batches: when this many are waiting, or every flush interval. */
@@ -58,10 +71,12 @@ const STEP_FLUSH_INTERVAL_MS = 500;
 export class WorkerRuntime {
   readonly #options: WorkerRuntimeOptions;
   readonly #abort = new AbortController();
-  readonly #pending = new Map<string, (answer: JobAnswer | undefined) => void>();
+  readonly #questions = new PendingQuestions((question) =>
+    this.#send({ type: "question", question: questionToDto(question) }),
+  );
+  readonly #store = new StoreRequests((message) => this.#send(message));
   #steps: WorkerStep[] = [];
   #timers: unknown[] = [];
-  #questions = 0;
   #started = false;
   /** A plan job waiting for further pages of completed step refs before it runs (F-07). */
   #awaitingSteps: { readonly job: WorkerJob; readonly refs: Set<StepRef> } | undefined;
@@ -145,8 +160,7 @@ export class WorkerRuntime {
       }
       case "cancel":
         this.#abort.abort();
-        for (const resolve of this.#pending.values()) resolve(undefined);
-        this.#pending.clear();
+        this.#questions.cancelAll();
         if (!this.#started || this.#awaitingSteps !== undefined) {
           // Not executing yet (no job, or still receiving completed steps): nothing to undo.
           this.#awaitingSteps = undefined;
@@ -154,22 +168,35 @@ export class WorkerRuntime {
           this.#finish(WORKER_EXIT_CODES.completed);
         }
         return;
-      case "answer": {
-        const resolve = this.#pending.get(message.questionId);
-        // An answer to a question no longer asked (it raced a cancel) is ignored.
-        if (resolve === undefined) return;
-        this.#pending.delete(message.questionId);
-        resolve({
+      case "answer":
+        this.#questions.answered({
           questionId: message.questionId,
           resolution: message.resolution,
           applyToAll: message.applyToAll,
         });
         return;
-      }
+      case "choice":
+        this.#questions.answered({ questionId: message.questionId, choice: message.choice });
+        return;
+      case "storeResult":
+        this.#store.settle(message);
+        return;
     }
   }
 
+  /** Sends a question and waits for its answer; `undefined` when the job is cancelled. */
+  #ask(question: NewQuestion): Promise<JobAnswer | undefined> {
+    if (this.#abort.signal.aborted) return Promise.resolve(undefined);
+    // Steps done so far are saved before the job waits for the user.
+    this.#flushSteps();
+    return this.#questions.ask(question);
+  }
+
   async #run(job: WorkerJob, completed: ReadonlySet<StepRef>): Promise<void> {
+    if (job.kind === "pluginTask") {
+      await this.#runPluginTask(job);
+      return;
+    }
     const outcome = await this.#execute(job, completed);
     this.#flushSteps();
     this.#send({
@@ -196,13 +223,7 @@ export class WorkerRuntime {
           }),
       );
     }
-    if (job.kind === "pluginTask") {
-      return {
-        status: "failed",
-        result: {},
-        error: domainError("UNSUPPORTED", "Plugin tasks need plugins, which this build does not run yet"),
-      };
-    }
+    if (job.kind === "pluginTask") throw new Error("plugin tasks run in #runPluginTask");
     const plan = planFromDto(job.plan);
     if (!plan.ok) return { status: "failed", result: {}, error: plan.error };
     try {
@@ -226,6 +247,34 @@ export class WorkerRuntime {
     }
   }
 
+  async #runPluginTask(job: Extract<WorkerJob, { kind: "pluginTask" }>): Promise<void> {
+    const { spawn, setTimeout, clearTimeout } = this.#options;
+    const result = await pluginTaskResult(
+      job,
+      spawn === undefined || setTimeout === undefined || clearTimeout === undefined
+        ? undefined
+        : {
+            spawn,
+            roots: this.#options.roots(job.roots),
+            signal: this.#abort.signal,
+            now: () => this.#options.timers.now(),
+            setTimeout,
+            clearTimeout,
+            progress: (progress) => this.#send({ type: "progress", progress: progressToDto(progress) }),
+            ask: async (question) => {
+              const answer = await this.#ask(question);
+              return answer !== undefined && "choice" in answer ? answer : undefined;
+            },
+            store: (request) => this.#store.request(request),
+            log: (level, message) =>
+              this.#send({ type: "log", level, message, fields: { pluginId: job.task.pluginId } }),
+          },
+    );
+    this.#store.close();
+    this.#send(result);
+    this.#finish(WORKER_EXIT_CODES.completed);
+  }
+
   #reporter(): ExecutionReporter {
     return {
       progress: (progress) => this.#send({ type: "progress", progress: progressToDto(progress) }),
@@ -240,16 +289,9 @@ export class WorkerRuntime {
         this.#steps.push(stepToDto(step));
         if (this.#steps.length >= STEP_BATCH_SIZE) this.#flushSteps();
       },
-      ask: (question) => {
-        if (this.#abort.signal.aborted) return Promise.resolve(undefined);
-        this.#questions += 1;
-        const questionId = `q${this.#questions}`;
-        // Steps done so far are saved before the job waits for the user.
-        this.#flushSteps();
-        return new Promise((resolve) => {
-          this.#pending.set(questionId, resolve);
-          this.#send({ type: "question", question: questionToDto({ ...question, questionId }) });
-        });
+      ask: async (question) => {
+        const answer = await this.#ask(question);
+        return answer !== undefined && "resolution" in answer ? answer : undefined;
       },
       warn: (message, fields) =>
         this.#send({

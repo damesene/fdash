@@ -9,7 +9,8 @@ import {
   type Plan,
   type Result,
 } from "@fdash/domain";
-import type { JobAnswer } from "../jobs.ts";
+import { answerFits, type JobAnswer } from "../jobs.ts";
+import type { PluginTaskSupport } from "../plugins/plugin-tasks.ts";
 import type { Clock } from "../ports/clock.ts";
 import type { EventPublisher } from "../ports/event-publisher.ts";
 import type { JobRepository } from "../ports/job-repository.ts";
@@ -20,6 +21,7 @@ import { JobDrafts } from "./job-drafts.ts";
 import { recoverJobs } from "./job-recovery.ts";
 import { hasRoom, type Lane, laneOf, outcomeOf, rootsOf } from "./job-rules.ts";
 import { JobSaver } from "./job-saver.ts";
+import { completePluginTask, preparePluginTask } from "./plugin-task-steps.ts";
 import { applyWorkerEvent, type RunningJob } from "./running-job.ts";
 
 export interface JobCoordinatorLimits {
@@ -41,6 +43,8 @@ export interface JobCoordinatorDeps {
   readonly clock: Clock;
   readonly logger: Logger;
   readonly limits: JobCoordinatorLimits;
+  /** Runs `pluginTask` jobs (M5); without it they fail as unsupported. */
+  readonly pluginTasks?: PluginTaskSupport;
 }
 
 /**
@@ -213,6 +217,14 @@ export class JobCoordinator implements JobScheduler {
           }),
         );
       }
+      if (!answerFits(running.question, answer)) {
+        return err(
+          domainError("VALIDATION_ERROR", "The answer does not fit the question", {
+            jobId: id,
+            questionId: answer.questionId,
+          }),
+        );
+      }
       const moved = await this.#saver.transitionAndSave(running.job, "running");
       if (!moved.ok) return moved;
       running.job = moved.value;
@@ -278,7 +290,6 @@ export class JobCoordinator implements JobScheduler {
   async #launch(job: Job, lane: Lane, roots: ReadonlySet<string>): Promise<boolean> {
     const moved = await this.#saver.transitionAndSave(job, "running");
     if (!moved.ok) return false;
-    const completed = await this.#deps.jobs.completedStepRefs(job.id);
     const entry: RunningJob = {
       job: moved.value,
       lane,
@@ -288,10 +299,19 @@ export class JobCoordinator implements JobScheduler {
       result: undefined,
     };
     this.#running.set(job.id, entry);
+    const launch = await preparePluginTask(entry, this.#deps, (next) => this.#saver.save(next));
+    const completed = launch.ok ? await this.#deps.jobs.completedStepRefs(job.id) : launch;
     const started = completed.ok
-      ? this.#deps.pool.start({ job: moved.value, completedSteps: completed.value }, (event) => {
-          void this.#serial(() => this.#onWorkerEvent(job.id, event));
-        })
+      ? this.#deps.pool.start(
+          {
+            job: entry.job,
+            completedSteps: completed.value,
+            ...(launch.ok && launch.value !== undefined ? { pluginTask: launch.value } : {}),
+          },
+          (event) => {
+            void this.#serial(() => this.#onWorkerEvent(job.id, event));
+          },
+        )
       : completed;
     if (!started.ok) {
       this.#running.delete(job.id);
@@ -316,8 +336,14 @@ export class JobCoordinator implements JobScheduler {
 
   async #finish(running: RunningJob, exit: Extract<WorkerEvent, { type: "exited" }>): Promise<void> {
     const { job, result } = running;
+    const outcome = outcomeOf(job, result, exit);
+    const output = result?.pluginOutput;
+    if (outcome.to === "succeeded" && output !== undefined && this.#deps.pluginTasks !== undefined) {
+      const done = await completePluginTask(job, result?.result, output, this.#deps.pluginTasks);
+      await this.#saver.settleAndRemember(done.job, done.to, done.error);
+      return;
+    }
     const finished: Job = result?.result === undefined ? job : { ...job, result: result.result };
-    const { to, error } = outcomeOf(job, result, exit);
-    await this.#saver.settleAndRemember(finished, to, error);
+    await this.#saver.settleAndRemember(finished, outcome.to, outcome.error);
   }
 }

@@ -1,4 +1,4 @@
-import type { JobListFilter, JobLogEntry, JobRepository } from "@fdash/application";
+import type { JobListFilter, JobLogEntry, JobReport, JobRepository } from "@fdash/application";
 import {
   type DomainError,
   domainError,
@@ -11,6 +11,7 @@ import {
   type Result,
   type StepRef,
 } from "@fdash/domain";
+import { decodeColumn, encodeColumn, REPORT_FORMAT } from "./job-codec.ts";
 import {
   decodeRow,
   type JobRow,
@@ -199,6 +200,33 @@ export class SqliteJobRepository implements JobRepository {
         message: String(row.message),
       })),
     );
+  }
+
+  async saveReport(jobId: JobId, report: JobReport): Promise<Result<void, DomainError>> {
+    return this.#run(() => {
+      this.#db.connection
+        .prepare(
+          `INSERT INTO job_reports (job_id, report_json) VALUES (?, ?)
+           ON CONFLICT (job_id) DO UPDATE SET report_json = excluded.report_json`,
+        )
+        .run(
+          jobId,
+          encodeColumn(REPORT_FORMAT, { ...report, columns: [...report.columns], rows: [...report.rows] }),
+        );
+    });
+  }
+
+  async report(jobId: JobId): Promise<Result<JobReport, DomainError>> {
+    const row = this.#query(() =>
+      this.#db.connection.prepare("SELECT report_json FROM job_reports WHERE job_id = ?").get(jobId),
+    );
+    if (!row.ok) return row;
+    if (row.value === undefined) return err(domainError("NOT_FOUND", "The job has no report", { jobId }));
+    const decoded = decodeColumn(REPORT_FORMAT, String(row.value.report_json));
+    if (!decoded.ok)
+      return err(domainError("IO_ERROR", "The job's report cannot be read", { reason: decoded.error }));
+    const { title, columns, rows } = decoded.value;
+    return ok(title === undefined ? { columns, rows } : { title, columns, rows });
   }
 
   async delete(id: JobId): Promise<Result<void, DomainError>> {

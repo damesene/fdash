@@ -28,7 +28,7 @@ export class ForkProcessLauncher implements ProcessLauncher {
   }
 
   spawn(spec: ProcessSpec): ManagedProcess {
-    const ownGroup = this.#platform !== "win32";
+    const ownGroup = this.#platform !== "win32" && spec.sameGroup !== true;
     const child = fork(spec.entry, [...(spec.args ?? [])], {
       detached: ownGroup,
       execArgv: [...(spec.runtimeArgs ?? []), ...permissionArgs(spec.permissions)],

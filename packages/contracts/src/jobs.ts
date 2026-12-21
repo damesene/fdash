@@ -10,6 +10,9 @@ import {
 } from "./common.ts";
 import { MAX_PLAN_SOURCES, PlanSchema } from "./plans.ts";
 
+/** Most rows of a plugin report (brief 8.6); a task returning more fails with a clear message. */
+export const MAX_REPORT_ROWS = 10_000;
+
 export const JobStatusSchema = z.enum([
   "draft",
   "queued",
@@ -33,7 +36,8 @@ export const JobProgressSchema = z.object({
   currentItem: VfsPathSchema.optional(),
 });
 
-export const JobQuestionSchema = z.object({
+/** A conflict while copying or moving: which item exists and what both sides look like. */
+export const ConflictQuestionSchema = z.object({
   questionId: z.string().min(1),
   kind: z.literal("conflict"),
   source: VfsPathSchema,
@@ -44,14 +48,58 @@ export const JobQuestionSchema = z.object({
   targetMtimeMs: FileTimeSchema.optional(),
 });
 
-export const JobAnswerSchema = z.object({
+/** A question a plugin task asks (`job.ask`, M5): one of the offered choices. */
+export const ChoiceQuestionSchema = z.object({
+  questionId: z.string().min(1),
+  kind: z.literal("choice"),
+  title: z.string().max(200),
+  message: z.string().max(4_000),
+  choices: z
+    .array(z.object({ id: z.string().min(1).max(64), label: z.string().min(1).max(200) }))
+    .min(1)
+    .max(10),
+  defaultChoice: z.string().optional(),
+});
+
+export const JobQuestionSchema = z.discriminatedUnion("kind", [ConflictQuestionSchema, ChoiceQuestionSchema]);
+
+/** The answer to a conflict question. */
+export const ConflictAnswerSchema = z.object({
   questionId: z.string().min(1),
   resolution: ConflictResolutionSchema,
   applyToAll: z.boolean(),
 });
 
+/** The answer to a choice question: the id of the chosen choice. */
+export const ChoiceAnswerSchema = z.object({
+  questionId: z.string().min(1),
+  choice: z.string().min(1).max(64),
+});
+
+export const JobAnswerSchema = z.union([ConflictAnswerSchema, ChoiceAnswerSchema]);
+
+/**
+ * A report a plugin task produced (brief 8.5, 8.6): a table the core renders. `rows` are objects
+ * keyed by column id; values are text, numbers or null. Fetched with `GET /jobs/:id/report`.
+ */
+export const ReportColumnSchema = z.object({
+  id: z.string().min(1).max(64),
+  title: z.string().max(200),
+  kind: z.enum(["text", "number", "date", "badge"]),
+});
+
+export const ReportCellSchema = z.union([z.string(), z.number(), z.boolean(), z.null()]);
+
+export const JobReportSchema = z.object({
+  title: z.string().max(200).optional(),
+  columns: z.array(ReportColumnSchema).min(1).max(32),
+  rows: z.array(z.record(z.string(), ReportCellSchema)).max(MAX_REPORT_ROWS),
+});
+
 export const JobResultSchema = z.object({
   planId: IdSchema.optional(),
+  /** A plugin task produced a report; its rows come from `GET /jobs/:id/report`. */
+  report: z.object({ title: z.string().optional(), rows: z.int().nonnegative() }).optional(),
   itemsSkipped: z.int().nonnegative().optional(),
   warnings: z.array(z.string()).optional(),
 });
@@ -64,7 +112,9 @@ export const JobSchema = z.object({
   plan: PlanSchema.optional(),
   draft: z.object({ mode: z.enum(["copy", "cut"]), sources: z.array(VfsPathSchema) }).optional(),
   /** The plugin task a `pluginTask` job runs (F-21); its input stays on the server. */
-  task: z.object({ pluginId: z.string().min(1), taskName: z.string().min(1) }).optional(),
+  task: z
+    .object({ pluginId: z.string().min(1), taskName: z.string().min(1), pluginVersion: z.string() })
+    .optional(),
   progress: JobProgressSchema,
   result: JobResultSchema.optional(),
   error: ErrorBodySchema.optional(),
@@ -105,3 +155,4 @@ export type JobStatusDto = z.infer<typeof JobStatusSchema>;
 export type JobProgressDto = z.infer<typeof JobProgressSchema>;
 export type JobQuestionDto = z.infer<typeof JobQuestionSchema>;
 export type JobAnswerDto = z.infer<typeof JobAnswerSchema>;
+export type JobReportDto = z.infer<typeof JobReportSchema>;

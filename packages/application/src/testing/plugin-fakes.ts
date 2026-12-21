@@ -2,12 +2,16 @@ import { type DomainError, domainError, err, ok, type PluginId, type Result } fr
 import type { PluginManifestInfo } from "../plugins/plugin-manifest.ts";
 import type { DiscoveredPlugin, PluginDiscovery } from "../ports/plugin-discovery.ts";
 import type {
+  PluginGuestCall,
+  PluginGuestResults,
   PluginHelloAnswer,
   PluginHostCall,
   PluginHostEvent,
   PluginHostPool,
   PluginHostSpec,
 } from "../ports/plugin-host-pool.ts";
+import type { PluginKvScope, PluginKvStore } from "../ports/plugin-kv-store.ts";
+import type { PluginSettingsRepository } from "../ports/plugin-settings-repository.ts";
 import type { PluginStateRecord, PluginStateRepository } from "../ports/plugin-state-repository.ts";
 import type { Revisioned } from "../settings.ts";
 
@@ -106,7 +110,7 @@ export class FakePluginHostPool implements PluginHostPool {
   readonly killed: string[] = [];
   readonly calls: PluginHostCall[] = [];
   readonly hello = new Map<string, Result<PluginHelloAnswer, DomainError>>();
-  behaviour: FakeCallBehaviour = () => ok(null);
+  behaviour: FakeCallBehaviour = () => ok(undefined);
   readonly #running = new Set<string>();
   #listener: (event: PluginHostEvent) => void = () => undefined;
 
@@ -121,15 +125,19 @@ export class FakePluginHostPool implements PluginHostPool {
     return answer;
   }
 
-  async call(request: PluginHostCall): Promise<Result<unknown, DomainError>> {
+  async call<C extends PluginGuestCall>(
+    request: PluginHostCall<C>,
+  ): Promise<Result<PluginGuestResults[C["method"]], DomainError>> {
     this.calls.push(request);
     if (!this.#running.has(request.pluginId)) {
       return err(domainError("PLUGIN_ERROR", "No host", { pluginId: request.pluginId }));
     }
     const outcome = this.behaviour(request);
-    return outcome === "timeout"
-      ? err(domainError("PLUGIN_ERROR", "Timed out", { pluginId: request.pluginId, reason: "timeout" }))
-      : outcome;
+    if (outcome === "timeout") {
+      return err(domainError("PLUGIN_ERROR", "Timed out", { pluginId: request.pluginId, reason: "timeout" }));
+    }
+    // The test answers with the value the call's method returns.
+    return outcome as Result<PluginGuestResults[C["method"]], DomainError>;
   }
 
   async release(pluginId: string): Promise<void> {
@@ -158,5 +166,66 @@ export class FakePluginHostPool implements PluginHostPool {
   #end(pluginId: string, reason: "stopped" | "crashed" | "protocolError"): void {
     if (!this.#running.delete(pluginId)) return;
     this.#listener({ type: "exited", pluginIds: [pluginId], reason });
+  }
+}
+
+/** Plugin key-value data in memory, keyed like the `plugin_kv` table. */
+export class InMemoryPluginKvStore implements PluginKvStore {
+  readonly #values = new Map<string, unknown>();
+
+  async get(pluginId: string, scope: PluginKvScope, key: string): Promise<Result<unknown, DomainError>> {
+    return ok(this.#values.get(kvKey(pluginId, scope, key)));
+  }
+
+  async set(
+    pluginId: string,
+    scope: PluginKvScope,
+    key: string,
+    value: unknown,
+  ): Promise<Result<void, DomainError>> {
+    this.#values.set(kvKey(pluginId, scope, key), JSON.parse(JSON.stringify(value)) as unknown);
+    return ok();
+  }
+
+  async delete(pluginId: string, scope: PluginKvScope, key: string): Promise<Result<void, DomainError>> {
+    this.#values.delete(kvKey(pluginId, scope, key));
+    return ok();
+  }
+
+  async list(
+    pluginId: string,
+    scope: PluginKvScope,
+    prefix = "",
+  ): Promise<Result<readonly string[], DomainError>> {
+    const start = kvKey(pluginId, scope, "");
+    return ok(
+      [...this.#values.keys()]
+        .filter((stored) => stored.startsWith(start))
+        .map((stored) => stored.slice(start.length))
+        .filter((key) => key.startsWith(prefix))
+        .sort(),
+    );
+  }
+}
+
+function kvKey(pluginId: string, scope: PluginKvScope, key: string): string {
+  return JSON.stringify([pluginId, scope.kind, scope.kind === "user" ? scope.ownerId : ""]).concat(key);
+}
+
+/** Plugin settings in memory. */
+export class InMemoryPluginSettingsRepository implements PluginSettingsRepository {
+  readonly #settings = new Map<string, Readonly<Record<string, unknown>>>();
+
+  async get(pluginId: string): Promise<Result<Readonly<Record<string, unknown>>, DomainError>> {
+    return ok(this.#settings.get(pluginId) ?? {});
+  }
+
+  async update(
+    pluginId: string,
+    patch: Readonly<Record<string, unknown>>,
+  ): Promise<Result<Readonly<Record<string, unknown>>, DomainError>> {
+    const next = { ...(this.#settings.get(pluginId) ?? {}), ...patch };
+    this.#settings.set(pluginId, next);
+    return ok(next);
   }
 }

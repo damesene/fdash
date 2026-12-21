@@ -73,11 +73,35 @@ const StoredErrorSchema = z.object({
 });
 
 const StoredDraftSchema = z.object({ mode: z.enum(["copy", "cut"]), sources: z.array(VfsPathSchema) });
-const StoredTaskSchema = z.object({ pluginId: z.string(), taskName: z.string(), input: z.json() });
+const StoredTaskSchema = z.object({
+  pluginId: z.string(),
+  taskName: z.string(),
+  input: z.json(),
+  /** Version 2 (OQ-5); `""` for tasks stored before, so they restart with the installed version. */
+  pluginVersion: z.string(),
+});
 const StoredResultSchema = z.object({
   planId: z.string().optional(),
   itemsSkipped: z.int().nonnegative().optional(),
   warnings: z.array(z.string()).optional(),
+  /** Version 2: the summary of a plugin task's report (the rows are in `job_reports`). */
+  report: z.object({ title: z.string().optional(), rows: z.int().nonnegative() }).optional(),
+});
+
+const StoredReportSchema = z.object({
+  title: z.string().optional(),
+  columns: z.array(
+    z.object({ id: z.string(), title: z.string(), kind: z.enum(["text", "number", "date", "badge"]) }),
+  ),
+  rows: z.array(z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()]))),
+});
+
+/** The `report_json` column of `job_reports`. */
+export const REPORT_FORMAT = defineVersionedFormat({
+  name: "job-report",
+  schema: StoredReportSchema,
+  currentVersion: 1,
+  migrations: {},
 });
 
 export const PLAN_FORMAT = defineVersionedFormat({
@@ -107,14 +131,20 @@ export const DRAFT_FORMAT = defineVersionedFormat({
 export const TASK_FORMAT = defineVersionedFormat({
   name: "job-task",
   schema: StoredTaskSchema,
-  currentVersion: 1,
-  migrations: {},
+  currentVersion: 2,
+  migrations: {
+    // 1 -> 2: the plugin version a task was started with is unknown for older tasks.
+    1: (document) => ({ ...document, pluginVersion: "" }),
+  },
 });
 export const RESULT_FORMAT = defineVersionedFormat({
   name: "job-result",
   schema: StoredResultSchema,
-  currentVersion: 1,
-  migrations: {},
+  currentVersion: 2,
+  migrations: {
+    // 1 -> 2: `report` is new and optional; older results have none.
+    1: (document) => document,
+  },
 });
 
 /** Encodes a value of a format as JSON text for its column. */
@@ -215,7 +245,12 @@ export function draftFromStored(stored: z.output<typeof StoredDraftSchema>): Res
 }
 
 export function taskToStored(task: JobTask): z.output<typeof StoredTaskSchema> {
-  return { pluginId: task.pluginId, taskName: task.taskName, input: task.input as z.core.util.JSONType };
+  return {
+    pluginId: task.pluginId,
+    taskName: task.taskName,
+    input: task.input as z.core.util.JSONType,
+    pluginVersion: task.pluginVersion,
+  };
 }
 
 export function taskFromStored(stored: z.output<typeof StoredTaskSchema>): JobTask {
@@ -227,6 +262,7 @@ export function resultToStored(result: JobResult): z.output<typeof StoredResultS
     ...(result.planId === undefined ? {} : { planId: result.planId }),
     ...(result.itemsSkipped === undefined ? {} : { itemsSkipped: result.itemsSkipped }),
     ...(result.warnings === undefined ? {} : { warnings: [...result.warnings] }),
+    ...(result.report === undefined ? {} : { report: { ...result.report } }),
   };
 }
 
@@ -235,5 +271,10 @@ export function resultFromStored(stored: z.output<typeof StoredResultSchema>): J
     ...(stored.planId === undefined ? {} : { planId: stored.planId as PlanId }),
     ...(stored.itemsSkipped === undefined ? {} : { itemsSkipped: stored.itemsSkipped }),
     ...(stored.warnings === undefined ? {} : { warnings: stored.warnings }),
+    ...(stored.report === undefined ? {} : { report: reportSummary(stored.report) }),
   };
+}
+
+function reportSummary(report: { readonly title?: string | undefined; readonly rows: number }) {
+  return report.title === undefined ? { rows: report.rows } : { title: report.title, rows: report.rows };
 }

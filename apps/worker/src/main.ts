@@ -1,4 +1,4 @@
-import { connectToParent, LocalRootRegistry } from "@fdash/adapters-node";
+import { connectToParent, ForkProcessLauncher, LocalRootRegistry } from "@fdash/adapters-node";
 import { WorkerRuntime } from "@fdash/job-runtime";
 
 /**
@@ -16,6 +16,8 @@ if (transport === undefined) {
   process.exit(64);
 }
 
+const launcher = new ForkProcessLauncher();
+
 new WorkerRuntime({
   channel: transport,
   // The result must reach the supervisor: close the link (it flushes pending messages) and let the
@@ -30,6 +32,10 @@ new WorkerRuntime({
     clearInterval: (handle) => clearInterval(handle as NodeJS.Timeout),
     now: () => Date.now(),
   },
+  // Plugin tasks run their plugin in a sandbox process in this worker's process group (ADR-0024).
+  spawn: (spec) => launcher.spawn(spec),
+  setTimeout: (callback, ms) => setTimeout(callback, ms),
+  clearTimeout: (handle) => clearTimeout(handle as NodeJS.Timeout),
   // Capabilities were probed by the server; the worker uses them as they are.
   roots: (roots) =>
     new LocalRootRegistry(

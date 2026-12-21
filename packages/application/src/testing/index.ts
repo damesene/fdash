@@ -19,6 +19,8 @@ export {
   type FakeCallBehaviour,
   FakePluginHostPool,
   InMemoryPluginDiscovery,
+  InMemoryPluginKvStore,
+  InMemoryPluginSettingsRepository,
   InMemoryPluginStateRepository,
   testPluginManifest,
 } from "./plugin-fakes.ts";

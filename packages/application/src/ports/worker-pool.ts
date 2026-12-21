@@ -5,11 +5,14 @@ import type {
   JobResult,
   JobStep,
   Result,
+  RootId,
   StepRef,
   VfsPath,
 } from "@fdash/domain";
 import type { JobAnswer, JobQuestion } from "../jobs.ts";
+import type { PluginTaskOutput } from "../plugins.ts";
 import type { JobLogEntry } from "./job-repository.ts";
+import type { PluginHostSpec } from "./plugin-host-pool.ts";
 
 /** Why a worker process ended. */
 export type WorkerExitReason =
@@ -36,6 +39,8 @@ export type WorkerEvent =
       readonly status: "succeeded" | "failed" | "cancelled";
       readonly result?: JobResult;
       readonly error?: DomainError;
+      /** What a succeeded plugin task returned, read and mapped by the adapter (not yet validated). */
+      readonly pluginOutput?: PluginTaskOutput;
     }
   /** Always the last event of a worker. */
   | {
@@ -49,6 +54,16 @@ export interface WorkerStartRequest {
   readonly job: Job;
   /** Steps completed in earlier attempts, skipped on resume. Empty for a first run. */
   readonly completedSteps: ReadonlySet<StepRef>;
+  /** What a `pluginTask` job needs to run its plugin (required for that kind). */
+  readonly pluginTask?: PluginTaskLaunch;
+}
+
+/** How a plugin task runs (ADR-0013, ADR-0024): the plugin, what it may read, whom it acts for. */
+export interface PluginTaskLaunch {
+  readonly plugin: PluginHostSpec;
+  /** Roots the task may read: its manifest grants `fs: "read"` and the job's owner may read them. */
+  readonly readableRoots: readonly RootId[];
+  readonly caller: { readonly userId: string; readonly displayName: string };
 }
 
 /** Control of one running worker. */

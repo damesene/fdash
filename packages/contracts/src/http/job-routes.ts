@@ -3,6 +3,7 @@ import {
   AddToDraftRequestSchema,
   CreateDraftRequestSchema,
   JobAnswerSchema,
+  JobReportSchema,
   JobSchema,
   JobStatusSchema,
   PasteDraftRequestSchema,
@@ -111,6 +112,14 @@ export const jobRoutes = {
     mutating: false,
   },
   getJob: { method: "GET", path: "/jobs/:id", params: IdParams, response: JobSchema, mutating: false },
+  /** The report a plugin task produced (`result.report`); `NOT_FOUND` when it has none. */
+  getJobReport: {
+    method: "GET",
+    path: "/jobs/:id/report",
+    params: IdParams,
+    response: JobReportSchema,
+    mutating: false,
+  },
   cancelJob: {
     method: "POST",
     path: "/jobs/:id/cancel",

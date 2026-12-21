@@ -1,6 +1,6 @@
 import { type DomainError, domainError } from "./errors.ts";
 import type { JobId, UserId } from "./ids.ts";
-import { INITIAL_PROGRESS, type Job } from "./job.ts";
+import { INITIAL_PROGRESS, type Job, type JobTask } from "./job.ts";
 import { transitionJob } from "./job-state-machine.ts";
 import { pathKey } from "./path-key.ts";
 import type { Plan } from "./plan.ts";
@@ -35,6 +35,27 @@ export function createPlanJob(input: {
 export const MAX_DRAFT_SOURCES = 50_000;
 
 /** A clipboard draft: sources known, no target yet. */
+/** A new `queued` plugin task job (brief 8.1): it runs the plugin's task in a sandbox process. */
+export function createPluginTaskJob(input: {
+  readonly id: JobId;
+  readonly ownerId: UserId;
+  readonly task: JobTask;
+  readonly label: string;
+  readonly now: number;
+}): Job {
+  return {
+    id: input.id,
+    kind: "pluginTask",
+    status: "queued",
+    ownerId: input.ownerId,
+    label: input.label,
+    task: input.task,
+    progress: INITIAL_PROGRESS,
+    createdAt: input.now,
+    attempt: 1,
+  };
+}
+
 export function createDraftJob(input: {
   readonly id: JobId;
   readonly ownerId: UserId;

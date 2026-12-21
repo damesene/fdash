@@ -6,16 +6,34 @@ import {
   SYSTEM_POOL_TIMERS,
 } from "@fdash/adapters-node";
 import { JsonPluginStateRepository } from "@fdash/adapters-node/server";
-import { DEFAULT_CRASH_POLICY, type Logger, type PluginHostOffer } from "@fdash/application";
+import {
+  DEFAULT_CRASH_POLICY,
+  type Logger,
+  type PluginHostOffer,
+  type PluginStoreAccess,
+} from "@fdash/application";
 import { PLUGIN_SDK_VERSIONS } from "@fdash/contracts";
 import type { PluginDependencies } from "../core/bootstrap.ts";
 
 /**
  * Host capabilities this build offers plugins (ADR-0020). Each M5 layer adds the names it
  * implements (m5-plan): a plugin requiring one that is not here is refused with a clear reason
- * instead of failing on its first call. Append only.
+ * instead of failing on its first call. One list for every run context: a host import that a
+ * context lacks (`files` in the plugin host, `kv` nowhere missing) answers `unsupported` there.
+ * Append only.
  */
-const OFFERED_CAPABILITIES: readonly string[] = [];
+const OFFERED_CAPABILITIES: readonly string[] = [
+  // M5 layer 3: commands, tasks as jobs and their host imports.
+  "commands",
+  "tasks",
+  "kv.global",
+  "kv.user",
+  "log",
+  "settings.read",
+  "files.read",
+  "job.progress",
+  "job.ask",
+];
 
 const PLUGIN_OFFER: PluginHostOffer = {
   sdkVersions: PLUGIN_SDK_VERSIONS,
@@ -37,6 +55,8 @@ export interface PluginWiringOptions {
   readonly logger: Logger;
   readonly callTimeoutMs: number;
   readonly idleMs: number;
+  /** Serves the plugins' `kv` and `settings` host imports. */
+  readonly store: PluginStoreAccess;
 }
 
 /** The Node adapters of the plugin ports, as the server and its process tests wire them. */
@@ -51,13 +71,14 @@ export function nodePluginDependencies(options: PluginWiringOptions): PluginDepe
     hosts: new ForkPluginHostPool({
       launcher: new ForkProcessLauncher(),
       hostEntry: options.hostEntry,
-      ...(options.runtimeArgs === undefined ? {} : { runtimeArgs: options.runtimeArgs }),
+      runtimeArgs: options.runtimeArgs ?? [],
       hostReadPaths: options.hostReadPaths,
       hello: { hostVersion: options.version, ...PLUGIN_OFFER },
       logger: options.logger,
       timers: SYSTEM_POOL_TIMERS,
       handshakeTimeoutMs: Math.max(options.callTimeoutMs, 10_000),
       stopGraceMs: 2_000,
+      store: options.store,
     }),
     offer: PLUGIN_OFFER,
     limits: {
@@ -65,5 +86,16 @@ export function nodePluginDependencies(options: PluginWiringOptions): PluginDepe
       idleMs: options.idleMs,
       crashPolicy: DEFAULT_CRASH_POLICY,
     },
+  };
+}
+
+/** How job workers run plugin tasks: the same plugin process entry as hosts, context `task`. */
+export function pluginTaskOptions(options: PluginWiringOptions) {
+  return {
+    sandboxEntry: options.hostEntry,
+    runtimeArgs: options.runtimeArgs ?? [],
+    readPaths: options.hostReadPaths,
+    hello: { hostVersion: options.version, ...PLUGIN_OFFER },
+    store: options.store,
   };
 }

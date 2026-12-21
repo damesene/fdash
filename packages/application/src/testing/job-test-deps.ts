@@ -1,3 +1,4 @@
+import { domainError, err } from "@fdash/domain";
 import { PluginManager } from "../plugins/plugin-manager.ts";
 import type { Clock } from "../ports/clock.ts";
 import { FakeJobScheduler } from "./fake-job-control.ts";
@@ -31,7 +32,11 @@ export function jobTestDeps(clock: Clock) {
       logger: new RecordingLogger(),
       offer: { sdkVersions: ["0.1.0"], capabilities: [] },
     }),
-    pluginHosts: { stop: async () => undefined },
+    pluginHosts: {
+      stop: async () => undefined,
+      call: async (pluginId: string) =>
+        err(domainError("PLUGIN_ERROR", "No plugin hosts in this test", { pluginId })),
+    },
     limits: { maxWriteFileBytes: 1024 * 1024, maxUploadBytes: 1024 * 1024 },
   };
 }

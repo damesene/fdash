@@ -11,6 +11,28 @@ export { AllowAllAccessPolicy } from "./identity/allow-all-access-policy.ts";
 export { SingleUserIdentityProvider } from "./identity/single-user-identity-provider.ts";
 export { ForkPluginHostPool, type ForkPluginHostPoolOptions } from "./plugins/fork-plugin-host-pool.ts";
 export { FsPluginDiscovery, type FsPluginDiscoveryOptions } from "./plugins/fs-plugin-discovery.ts";
+export { storeRequestOf } from "./plugins/plugin-host-process.ts";
+export {
+  fromRuntimeError,
+  fromRuntimePath,
+  fromRuntimePlan,
+  fromRuntimeReport,
+  toRuntimeError,
+  toRuntimePath,
+} from "./plugins/runtime-mapping.ts";
+export {
+  CallSignal,
+  type IncomingCall,
+  namedParams,
+  type PeerLink,
+  type PeerTimers,
+  positionalArgs,
+  type RuntimeError,
+  RuntimeFailure,
+  type RuntimeOutcome,
+  RuntimePeer,
+  runtimeError,
+} from "./plugins/runtime-peer.ts";
 export { ForkProcessLauncher, permissionArgs } from "./process/fork-process-launcher.ts";
 export { ForkWorkerPool, heartbeatIntervalFor, WORKER_JOB_ARG } from "./process/fork-worker-pool.ts";
 export {
@@ -21,7 +43,11 @@ export {
 } from "./process/orphan-cleanup.ts";
 export { connectToParent } from "./process/parent-transport.ts";
 export { SYSTEM_POOL_TIMERS } from "./process/system-pool-timers.ts";
-export type { ForkWorkerPoolOptions, PoolTimers } from "./process/worker-pool-options.ts";
+export type {
+  ForkWorkerPoolOptions,
+  PoolTimers,
+  WorkerPluginTaskOptions,
+} from "./process/worker-pool-options.ts";
 export { JsonBookmarkRepository } from "./storage/json-bookmark-repository.ts";
 export { JsonTabSetRepository } from "./storage/json-tab-set-repository.ts";
 export { JsonUserSettingsRepository } from "./storage/json-user-settings-repository.ts";

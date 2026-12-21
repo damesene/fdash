@@ -21,10 +21,21 @@ import {
   UuidV7IdGenerator,
   WORKER_JOB_ARG,
 } from "@fdash/adapters-node";
-import { MemoryPlanStore, SqliteDatabase, SqliteJobRepository } from "@fdash/adapters-node/server";
+import {
+  JsonPluginSettingsRepository,
+  MemoryPlanStore,
+  SqliteDatabase,
+  SqliteJobRepository,
+  SqlitePluginKvStore,
+} from "@fdash/adapters-node/server";
+import { PluginStore } from "@fdash/application";
 import { createCore } from "./core/bootstrap.ts";
 import { MAINTENANCE_INTERVAL_MS, scheduleMaintenance } from "./core/maintenance-schedule.ts";
-import { nodePluginDependencies } from "./plugins/plugin-dependencies.ts";
+import {
+  nodePluginDependencies,
+  type PluginWiringOptions,
+  pluginTaskOptions,
+} from "./plugins/plugin-dependencies.ts";
 import { createHttpServer } from "./transport/http/create-http-server.ts";
 
 /**
@@ -70,6 +81,24 @@ try {
   process.exit(1);
 }
 const roots = await LocalRootRegistry.open(config.roots);
+/** The application folder (`<app>`, holding `apps/`, `plugins/` and the dependencies). */
+const appDir = fileURLToPath(new URL("../../../", import.meta.url));
+const version = env.FDASH_VERSION ?? "dev";
+const pluginWiring: PluginWiringOptions = {
+  configDir: stateDir,
+  builtinDir: resolve(env.FDASH_BUILTIN_PLUGINS_DIR ?? join(appDir, "plugins")),
+  hostEntry: resolve(env.FDASH_PLUGIN_HOST_ENTRY ?? join(appDir, "apps", "plugin-host", "dist", "main.js")),
+  hostReadPaths: [appDir],
+  version,
+  logger,
+  callTimeoutMs: config.plugins.callTimeoutSeconds * 1000,
+  idleMs: config.plugins.idleShutdownMinutes * 60_000,
+  // Plugin key-value data and settings; only the server writes them (principle 5).
+  store: new PluginStore({
+    kv: new SqlitePluginKvStore(database),
+    settings: new JsonPluginSettingsRepository(stateDir),
+  }),
+};
 /** Heap limit of one worker process (P-14); copies stream, so a job needs far less. */
 const WORKER_MAX_HEAP_MEGABYTES = 1024;
 // The built worker entry next to this app (`apps/worker/dist/main.js`, brief 7.1).
@@ -94,10 +123,8 @@ const pool = new ForkWorkerPool({
   verifyCrossDeviceMoveWithChecksum: config.jobs.verifyCrossDeviceMoveWithChecksum,
   findOrphans: (jobIds) => findWorkerOrphans(workerEntry, WORKER_JOB_ARG, jobIds),
   killPid: killProcessGroup,
+  pluginTasks: pluginTaskOptions(pluginWiring),
 });
-/** The application folder (`<app>`, holding `apps/`, `plugins/` and the dependencies). */
-const appDir = fileURLToPath(new URL("../../../", import.meta.url));
-const version = env.FDASH_VERSION ?? "dev";
 const ids = new UuidV7IdGenerator();
 const events = new InProcessEventBus(logger);
 const core = createCore({
@@ -128,16 +155,7 @@ const core = createCore({
     jobRetentionMs: config.jobs.retentionDays * 24 * 60 * 60 * 1000,
     draftExpiryMs: config.jobs.draftExpiryHours * 60 * 60 * 1000,
   },
-  plugins: nodePluginDependencies({
-    configDir: stateDir,
-    builtinDir: resolve(env.FDASH_BUILTIN_PLUGINS_DIR ?? join(appDir, "plugins")),
-    hostEntry: resolve(env.FDASH_PLUGIN_HOST_ENTRY ?? join(appDir, "apps", "plugin-host", "dist", "main.js")),
-    hostReadPaths: [appDir],
-    version,
-    logger,
-    callTimeoutMs: config.plugins.callTimeoutSeconds * 1000,
-    idleMs: config.plugins.idleShutdownMinutes * 60_000,
-  }),
+  plugins: nodePluginDependencies(pluginWiring),
 });
 // Brief 10.2: an unreadable plugin state file stops startup like the other state files. Discovery
 // reads manifests only; no plugin code runs before its first use.

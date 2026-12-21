@@ -5,6 +5,7 @@ import {
   type JobId,
   type JobStatus,
   OWNER_IDENTITY,
+  ok,
   type PlanId,
   unwrap,
   VfsPath,
@@ -48,6 +49,7 @@ const FINISHED_JOB = "job-finished";
 const DRAFT_JOB = "job-draft";
 const TAB_SET = "tab-set";
 const PLUGIN = "checksum";
+const COMMAND = "checksum.sha256";
 
 const PROBES: Record<keyof UseCases, Probe> = {
   listRoots: async (useCases) =>
@@ -127,6 +129,16 @@ const PROBES: Record<keyof UseCases, Probe> = {
   },
   enablePlugin: async (useCases) => denied(await useCases.enablePlugin.execute(OWNER_IDENTITY, PLUGIN)),
   disablePlugin: async (useCases) => denied(await useCases.disablePlugin.execute(OWNER_IDENTITY, PLUGIN)),
+  invokePluginCommand: async (useCases) =>
+    denied(
+      await useCases.invokePluginCommand.execute(OWNER_IDENTITY, PLUGIN, COMMAND, {
+        selection: [file],
+        layout: "dual",
+        pointer: "fine",
+      }),
+    ),
+  getJobReport: async (useCases) =>
+    denied(await useCases.getJobReport.execute(OWNER_IDENTITY, FINISHED_JOB as JobId)),
 };
 
 async function build(decision: "allow" | "deny") {
@@ -154,6 +166,10 @@ async function build(decision: "allow" | "deny") {
   seeded(RUNNING_JOB, "running");
   seeded(INTERRUPTED_JOB, "interrupted");
   seeded(FINISHED_JOB, "succeeded");
+  void jobDeps.jobs.saveReport(FINISHED_JOB as JobId, {
+    columns: [{ id: "name", title: "Name", kind: "text" }],
+    rows: [{ name: "a.txt" }],
+  });
   void jobDeps.jobs.save(
     unwrap(
       createDraftJob({
@@ -173,7 +189,16 @@ async function build(decision: "allow" | "deny") {
     undefined,
   );
   const plugins = new PluginManager({
-    discovery: new InMemoryPluginDiscovery([discovered(testPluginManifest(PLUGIN))]),
+    discovery: new InMemoryPluginDiscovery([
+      discovered(
+        testPluginManifest(PLUGIN, {
+          contributes: {
+            ...testPluginManifest(PLUGIN).contributes,
+            commands: [{ id: COMMAND, title: "SHA-256", placements: ["contextMenu"], keys: [] }],
+          },
+        }),
+      ),
+    ]),
     state: new InMemoryPluginStateRepository(),
     events: jobDeps.events,
     logger: new RecordingLogger(),
@@ -191,6 +216,7 @@ async function build(decision: "allow" | "deny") {
       bookmarks: new InMemoryBookmarkRepository(),
       ...jobDeps,
       plugins,
+      pluginHosts: { stop: async () => undefined, call: async () => ok({ type: "none" }) as never },
     }),
   };
 }

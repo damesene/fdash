@@ -1,4 +1,4 @@
-import type { JobAnswer, JobQuestion } from "@fdash/application";
+import type { ConflictAnswer, JobQuestion } from "@fdash/application";
 import { FakeClock, InMemoryRootRegistry, InMemoryVfs, testPath as p } from "@fdash/application/testing";
 import {
   type ConflictPolicy,
@@ -50,7 +50,7 @@ async function run(
   operations: Operation[],
   options: {
     policy?: ConflictPolicy;
-    answers?: (JobAnswer | undefined)[];
+    answers?: (ConflictAnswer | undefined)[];
     completed?: StepRef[];
     signal?: { aborted: boolean };
     verifyChecksum?: boolean;

@@ -239,19 +239,37 @@ describe("worker IPC protocol", () => {
     expect(WorkerToSupervisorSchema.safeParse({ type: "ready", protocolVersion: 99 }).success).toBe(false);
   });
 
-  it("never gives plugin tasks roots or provider details", () => {
+  it("starts a plugin task with its plugin, sandbox, caller and readable roots", () => {
     const task = {
       type: "start",
       protocolVersion: WORKER_PROTOCOL_VERSION,
-      job: { id: "job-2", kind: "pluginTask", attempt: 1, task: { pluginId: "p", taskName: "t", input: {} } },
+      job: {
+        id: "job-2",
+        kind: "pluginTask",
+        attempt: 1,
+        task: { pluginId: "p", taskName: "t", input: {} },
+        plugin: { id: "p", version: "1.0.0", directory: "/plugins/p", serverEntry: "dist/server.js" },
+        caller: { userId: "owner", displayName: "Owner" },
+        roots: [
+          {
+            id: "media",
+            capabilities: {
+              writable: false,
+              caseSensitive: true,
+              supportsSymlinks: true,
+              supportsPosixPermissions: true,
+            },
+            provider: { type: "local", osPath: "/data" },
+          },
+        ],
+        sandbox: { entry: "/app/plugin-host.js", runtimeArgs: [], readPaths: ["/plugins/p"] },
+        hello: { hostVersion: "1.0.0", sdkVersions: ["0.1.0"], capabilities: ["tasks"] },
+      },
       heartbeatIntervalMs: 2000,
     };
     expect(SupervisorToWorkerSchema.safeParse(task).success).toBe(true);
-    const withRoots = SupervisorToWorkerSchema.safeParse({
-      ...task,
-      job: { ...task.job, roots: [{ id: "media", provider: { type: "local", osPath: "/data" } }] },
-    });
-    expect(withRoots.success).toBe(false);
+    const { sandbox: _sandbox, ...withoutSandbox } = task.job;
+    expect(SupervisorToWorkerSchema.safeParse({ ...task, job: withoutSandbox }).success).toBe(false);
   });
 
   it("announces temporary files as VfsPaths, never as OS paths", () => {
@@ -355,6 +373,7 @@ describe("restart and plugin lifecycle", () => {
       source: "installed",
       status: "enabled",
       permissions: { fs: "read", network: [] },
+      commands: [],
       pending: { kind: "upgrade", version: "1.1.0" },
     };
     expect(

@@ -1,36 +1,64 @@
-import type { ManagedProcess, PluginHelloAnswer, PluginHostExitReason } from "@fdash/application";
-import { type PluginHostToCore, PluginHostToCoreSchema } from "@fdash/contracts";
-import { type DomainError, domainError, err, ok, type Result } from "@fdash/domain";
+import type {
+  ManagedProcess,
+  PluginHelloAnswer,
+  PluginHostExitReason,
+  PluginStoreAccess,
+  PluginStoreRequest,
+} from "@fdash/application";
+import { pluginRuntime } from "@fdash/contracts";
+import { type DomainError, domainError, err, ok, type Result, type UserId } from "@fdash/domain";
 import type { PoolTimers } from "../process/worker-pool-options.ts";
+import { fromRuntimeError, toRuntimeError } from "./runtime-mapping.ts";
+import { RuntimeFailure, type RuntimeOutcome, RuntimePeer, runtimeError } from "./runtime-peer.ts";
 
-interface PendingCall {
-  readonly resolve: (result: Result<unknown, DomainError>) => void;
-  readonly timer: unknown;
+export type PluginLogLevel = "debug" | "info" | "warn" | "error";
+
+/** What the host announces in `lifecycle.hello` (ADR-0020). */
+export interface PluginHostHello {
+  readonly hostVersion: string;
+  readonly sdkVersions: readonly string[];
+  readonly capabilities: readonly string[];
 }
 
 /**
- * The core's side of one plugin host process: the handshake, JSON-RPC calls with timeouts, log
- * lines, validation of every message (an invalid one kills the host) and the exit. Process
- * mechanics only; `ForkPluginHostPool` owns the hosts.
+ * The core's side of one plugin host process: the runtime interface (ADR-0023) over the process
+ * link through a {@link RuntimePeer}, the handshake, guest calls with timeouts, and the host
+ * imports a plugin host serves: `log`, and `kv` and `settings` through the plugin store for the
+ * caller of the guest call they act for. The rest (`files`, `job`, ...) answer `unsupported`: they
+ * exist only in jobs. A message that is not the protocol kills the host. Process mechanics only;
+ * `ForkPluginHostPool` owns the hosts.
  */
 export class PluginHostProcess {
   readonly pluginId: string;
   readonly #child: ManagedProcess;
-  readonly #timers: PoolTimers;
-  readonly #pending = new Map<number, PendingCall>();
+  readonly #peer: RuntimePeer;
+  readonly #store: PluginStoreAccess;
+  /** Callers of the guest calls still running, by call id; host imports act for them. */
+  readonly #callers = new Map<number, UserId>();
   readonly exited: Promise<PluginHostExitReason>;
-  #nextId = 1;
   #protocolError = false;
   #stopRequested = false;
   #done = false;
-  #hello: ((result: Result<PluginHelloAnswer, DomainError>) => void) | undefined;
-  #onLog: (level: "debug" | "info" | "warn" | "error", message: string) => void = () => undefined;
+  #exitReason: PluginHostExitReason = "stopped";
+  #onLog: (level: PluginLogLevel, message: string) => void = () => undefined;
 
-  constructor(pluginId: string, child: ManagedProcess, timers: PoolTimers) {
+  constructor(pluginId: string, child: ManagedProcess, timers: PoolTimers, store: PluginStoreAccess) {
     this.pluginId = pluginId;
     this.#child = child;
-    this.#timers = timers;
-    child.onMessage((message) => this.#receive(message));
+    this.#store = store;
+    this.#peer = new RuntimePeer({
+      link: child,
+      serves: pluginRuntime.HOST_METHODS,
+      calls: pluginRuntime.GUEST_METHODS,
+      timers,
+      handle: (method, params) => this.#serve(method, params),
+      unexpected: (error) => runtimeError("ioError", error instanceof Error ? error.message : "Host failure"),
+      onProtocolError: () => {
+        this.#protocolError = true;
+        this.#child.kill("SIGKILL");
+      },
+    });
+    child.onMessage((message) => this.#peer.receive(message));
     this.exited = new Promise((resolve) => {
       child.onExit(() => {
         this.#done = true;
@@ -39,12 +67,8 @@ export class PluginHostProcess {
           : this.#stopRequested
             ? "stopped"
             : "crashed";
-        this.#hello?.(err(failure(this.pluginId, "The plugin host ended during the handshake", reason)));
-        for (const [id, call] of this.#pending) {
-          this.#timers.clearTimeout(call.timer);
-          call.resolve(err(failure(this.pluginId, "The plugin host ended during the call", reason)));
-          this.#pending.delete(id);
-        }
+        this.#exitReason = reason;
+        this.#peer.close(runtimeError("ioError", `The plugin host ended (${reason})`));
         resolve(reason);
       });
     });
@@ -54,56 +78,60 @@ export class PluginHostProcess {
     return !this.#done;
   }
 
-  onLog(listener: (level: "debug" | "info" | "warn" | "error", message: string) => void): void {
+  onLog(listener: (level: PluginLogLevel, message: string) => void): void {
     this.#onLog = listener;
   }
 
-  /** Sends `hello` and waits for the plugin's answer, at most `timeoutMs`. */
-  handshake(
-    hello: {
-      readonly hostVersion: string;
-      readonly sdkVersions: readonly string[];
-      readonly capabilities: readonly string[];
-    },
+  /** `lifecycle.hello` (loading the plugin included), at most `timeoutMs`. */
+  async handshake(
+    hello: PluginHostHello,
     timeoutMs: number,
   ): Promise<Result<PluginHelloAnswer, DomainError>> {
-    return new Promise((resolve) => {
-      const timer = this.#timers.setTimeout(() => {
-        this.#hello = undefined;
-        resolve(err(failure(this.pluginId, "The plugin did not answer the handshake in time", "timeout")));
-      }, timeoutMs);
-      this.#hello = (result) => {
-        this.#timers.clearTimeout(timer);
-        this.#hello = undefined;
-        resolve(result);
-      };
-      this.#child.send({
-        type: "hello",
-        hostVersion: hello.hostVersion,
-        sdkVersions: [...hello.sdkVersions],
-        capabilities: [...hello.capabilities],
-      });
-    });
+    const outcome = await this.#peer.request(
+      "lifecycle.hello",
+      {
+        hello: {
+          hostVersion: hello.hostVersion,
+          sdkVersions: [...hello.sdkVersions],
+          capabilities: [...hello.capabilities],
+          context: "host",
+          pluginId: this.pluginId,
+        },
+      },
+      timeoutMs,
+    );
+    if (outcome.ok) {
+      const reply = outcome.value as pluginRuntime.HelloReply;
+      return ok({ sdkVersion: reply.sdkVersion, requires: reply.requires, uses: reply.uses });
+    }
+    return err(this.#failure(outcome, outcome.error.code === "timeout" ? "timeout" : "loadFailed"));
   }
 
-  /** A JSON-RPC call; `PLUGIN_ERROR` with `details.reason: "timeout"` when no answer comes in time. */
-  call(method: string, params: unknown, timeoutMs: number): Promise<Result<unknown, DomainError>> {
-    if (this.#done)
-      return Promise.resolve(err(failure(this.pluginId, "The plugin host is not running", "stopped")));
-    const id = this.#nextId;
-    this.#nextId += 1;
-    return new Promise((resolve) => {
-      const timer = this.#timers.setTimeout(() => {
-        this.#pending.delete(id);
-        resolve(err(failure(this.pluginId, `The plugin did not answer '${method}' in time`, "timeout")));
-      }, timeoutMs);
-      this.#pending.set(id, { resolve, timer });
-      if (!this.#child.send({ jsonrpc: "2.0", id, method, params })) {
-        this.#timers.clearTimeout(timer);
-        this.#pending.delete(id);
-        resolve(err(failure(this.pluginId, "The plugin host is not reachable", "stopped")));
-      }
-    });
+  /**
+   * A guest call that acts for `caller` (`call-info` first) or not (`lifecycle.*`). Fails with
+   * `PLUGIN_ERROR`, `details.reason` the runtime error code (`timeout` when no answer came in time).
+   */
+  async call(
+    method: keyof typeof pluginRuntime.GUEST_METHODS,
+    params: (id: number) => Readonly<Record<string, unknown>>,
+    caller: { readonly userId: string; readonly displayName: string } | undefined,
+    timeoutMs: number,
+  ): Promise<Result<unknown, DomainError>> {
+    if (this.#done) return err(failure(this.pluginId, "The plugin host is not running", "stopped"));
+    let callId = 0;
+    const started = this.#peer.start(
+      method,
+      (id) => {
+        callId = id;
+        if (caller !== undefined) this.#callers.set(id, caller.userId as UserId);
+        return params(id);
+      },
+      timeoutMs,
+    );
+    const outcome = await started.done;
+    this.#callers.delete(callId);
+    if (!outcome.ok && outcome.error.code === "timeout") this.#peer.cancel(started.id);
+    return outcome.ok ? ok(outcome.value) : err(this.#failure(outcome));
   }
 
   /** Asks the host to end by closing the link; the caller escalates with `kill` if needed. */
@@ -117,42 +145,53 @@ export class PluginHostProcess {
     this.#child.kill(signal);
   }
 
-  #receive(raw: unknown): void {
-    const parsed = PluginHostToCoreSchema.safeParse(raw);
-    if (!parsed.success) {
-      this.#protocolError = true;
-      this.#child.kill("SIGKILL");
-      return;
+  #failure(outcome: Extract<RuntimeOutcome, { ok: false }>, reason?: string): DomainError {
+    if (this.#done) return failure(this.pluginId, "The plugin host ended during the call", this.#exitReason);
+    const mapped = fromRuntimeError(outcome.error, this.pluginId);
+    return reason === undefined ? mapped : { ...mapped, details: { pluginId: this.pluginId, reason } };
+  }
+
+  async #serve(method: string, params: Readonly<Record<string, unknown>>): Promise<unknown> {
+    if (method === "log.write") {
+      this.#onLog(params.level as PluginLogLevel, String(params.message).slice(0, 4_000));
+      return undefined;
     }
-    const message: PluginHostToCore = parsed.data;
-    if ("jsonrpc" in message) {
-      const pending = typeof message.id === "number" ? this.#pending.get(message.id) : undefined;
-      if (pending === undefined) return;
-      this.#pending.delete(message.id as number);
-      this.#timers.clearTimeout(pending.timer);
-      pending.resolve(
-        "error" in message
-          ? err(
-              domainError("PLUGIN_ERROR", message.error.message, {
-                pluginId: this.pluginId,
-                reason: "failed",
-              }),
-            )
-          : ok(message.result),
-      );
-      return;
+    const request = storeRequestOf(method, params);
+    if (request === undefined) {
+      throw new RuntimeFailure(runtimeError("unsupported", `'${method}' is not available in a plugin host`));
     }
-    switch (message.type) {
-      case "helloReply":
-        this.#hello?.(ok({ sdkVersion: message.sdkVersion, requires: message.requires, uses: message.uses }));
-        return;
-      case "loadFailed":
-        this.#hello?.(err(failure(this.pluginId, message.message, "loadFailed")));
-        return;
-      case "log":
-        this.#onLog(message.level, message.message);
-        return;
+    const userId = this.#callers.get(Number(params.call));
+    if (userId === undefined) {
+      throw new RuntimeFailure(runtimeError("invalidInput", "The call this request acts for is not running"));
     }
+    const result = await this.#store.handle({ pluginId: this.pluginId, userId }, request);
+    if (!result.ok) throw new RuntimeFailure(toRuntimeError(result.error));
+    return method === "kv.get" ? (result.value ?? null) : result.value;
+  }
+}
+
+/** The `kv` and `settings` host imports as plugin store requests; `undefined` for other methods. */
+export function storeRequestOf(
+  method: string,
+  params: Readonly<Record<string, unknown>>,
+): PluginStoreRequest | undefined {
+  const scope = params.scope as "global" | "user";
+  const key = params.key as string;
+  switch (method) {
+    case "kv.get":
+      return { method, scope, key };
+    case "kv.set":
+      return { method, scope, key, value: params.value };
+    case "kv.delete":
+      return { method, scope, key };
+    case "kv.list":
+      return params.prefix === undefined
+        ? { method, scope }
+        : { method, scope, prefix: params.prefix as string };
+    case "settings.get":
+      return { method };
+    default:
+      return undefined;
   }
 }
 

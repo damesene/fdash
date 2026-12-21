@@ -234,6 +234,9 @@ export const EN = {
     pickerTitle_one: "Upload {{count}} shared file to",
     pickerTitle_other: "Upload {{count}} shared files to",
   },
+  choice: {
+    asks: "{{job}} asks:",
+  },
   conflict: {
     title: "Item exists",
     question: "{{job}}: {{target}} exists already.",

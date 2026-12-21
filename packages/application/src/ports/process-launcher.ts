@@ -21,12 +21,18 @@ export interface ProcessSpec {
   /** Environment of the child. The parent's environment is not inherited unless passed. */
   readonly env?: Readonly<Record<string, string>>;
   readonly permissions?: ProcessPermissions;
+  /**
+   * Keeps the child in the parent's process group instead of a new one, so signalling the
+   * parent's group ends it too: a plugin sandbox of a job worker dies with its worker (ADR-0024).
+   * `kill` then signals the child alone.
+   */
+  readonly sameGroup?: boolean;
 }
 
 export type ExitListener = (exitCode: number | null, signal: string | null) => void;
 
 /**
- * A child process in its own process group, connected through a {@link MessageTransport}. `close`
+ * A child process in its own process group (unless `sameGroup`), connected through a {@link MessageTransport}. `close`
  * ends the link; a well-behaved child exits when that happens.
  */
 export interface ManagedProcess extends MessageTransport {

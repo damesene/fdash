@@ -139,6 +139,17 @@ export function registerJobRoutes(app: FastifyInstance, context: HttpContext): v
     return job.ok ? ok(toJobDto(job.value)) : job;
   });
 
+  registerRoute(app, context, routes.getJobReport, async ({ identity, params }) => {
+    const report = await useCases.getJobReport.execute(identity, params.id as JobId);
+    if (!report.ok) return report;
+    const { title, columns, rows } = report.value;
+    return ok({
+      ...(title === undefined ? {} : { title }),
+      columns: columns.map((column) => ({ ...column })),
+      rows: rows.map((row) => ({ ...row })),
+    });
+  });
+
   registerRoute(app, context, routes.cancelJob, async ({ identity, params }) => {
     const job = await useCases.cancelJob.execute(identity, params.id as JobId);
     return job.ok ? ok(toJobDto(job.value)) : job;

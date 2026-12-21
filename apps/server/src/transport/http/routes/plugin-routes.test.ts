@@ -13,17 +13,25 @@ import {
 } from "@fdash/application/testing";
 import {
   CSRF_HEADER,
+  JobReportSchema,
   ListPluginsResponseSchema,
+  PluginCommandResultSchema,
   PluginSchema,
   WsServerMessageSchema,
 } from "@fdash/contracts";
-import { domainError, OWNER_IDENTITY, unwrap } from "@fdash/domain";
+import { createPluginTaskJob, domainError, type JobId, OWNER_IDENTITY, ok, unwrap } from "@fdash/domain";
 import type { FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { type Core, createCore } from "../../../core/bootstrap.ts";
 import { jobTestDeps } from "../../../test-support/job-test-deps.ts";
 import { routeEvent } from "../../ws/event-routing.ts";
 import { createHttpServer } from "../create-http-server.ts";
+
+const SHA256 = {
+  method: "commands.invoke",
+  commandId: "checksum.sha256",
+  context: { selection: [], layout: "dual", pointer: "fine" },
+} as const;
 
 describe("plugin routes", () => {
   let app: FastifyInstance;
@@ -56,6 +64,17 @@ describe("plugin routes", () => {
               name: "Checksum",
               description: "Hashes files",
               permissions: { fs: "read", network: [] },
+              contributes: {
+                ...testPluginManifest("checksum").contributes,
+                commands: [
+                  {
+                    id: "checksum.sha256",
+                    title: "SHA-256",
+                    placements: ["contextMenu", "palette"],
+                    keys: [],
+                  },
+                ],
+              },
             }),
           ),
           discovered(testPluginManifest("future", { sdk: "^9.0.0" }), "installed"),
@@ -85,6 +104,9 @@ describe("plugin routes", () => {
           source: "builtin",
           status: "enabled",
           permissions: { fs: "read", network: [] },
+          commands: [
+            { id: "checksum.sha256", title: "SHA-256", placements: ["contextMenu", "palette"], keys: [] },
+          ],
         },
         {
           id: "future",
@@ -94,13 +116,14 @@ describe("plugin routes", () => {
           status: "failed",
           reason: "requires SDK ^9.0.0; this fdash implements 0.1.0",
           permissions: { fs: "none", network: [] },
+          commands: [],
         },
       ],
     });
   });
 
   it("disables without a restart (stopping the host), enables again, and announces each change", async () => {
-    unwrap(await core.pluginHosts.call("checksum", "ping", {}, OWNER_IDENTITY));
+    unwrap(await core.pluginHosts.call("checksum", SHA256, OWNER_IDENTITY));
     expect(hosts.isRunning("checksum")).toBe(true);
     const disabled = await post("/plugins/checksum/disable");
     expect(disabled.statusCode, disabled.body).toBe(200);
@@ -136,9 +159,90 @@ describe("plugin routes", () => {
     expect(unwrap(await core.plugins.get("checksum")).status).toBe("enabled");
   });
 
+  const invoke = (body: unknown, command = "checksum.sha256", headers: Record<string, string> = {}) =>
+    app.inject({
+      method: "POST",
+      url: `/api/v1/plugins/checksum/commands/${command}`,
+      headers: { [CSRF_HEADER]: "1", ...headers },
+      payload: body as object,
+    });
+  const selection = {
+    selection: [{ rootId: "media", segments: ["a.txt"] }],
+    layout: "dual",
+    pointer: "fine",
+  };
+
+  it("runs a declared command: a task becomes a plugin task job with the plugin version", async () => {
+    hosts.behaviour = (request) =>
+      ok(
+        request.call.method === "commands.invoke"
+          ? { type: "startTask", taskId: "hash", input: { n: 1 }, label: "Hash 1 file" }
+          : undefined,
+      );
+    const response = await invoke(selection);
+    expect(response.statusCode, response.body).toBe(200);
+    const result = PluginCommandResultSchema.parse(response.json());
+    expect(result).toMatchObject({
+      type: "task",
+      job: {
+        kind: "pluginTask",
+        label: "Hash 1 file",
+        task: { pluginId: "checksum", taskName: "hash", pluginVersion: "1.0.0" },
+      },
+    });
+    const call = hosts.calls.find((request) => request.call.method === "commands.invoke")?.call;
+    expect(call).toMatchObject({
+      commandId: "checksum.sha256",
+      context: { layout: "dual", pointer: "fine" },
+    });
+  });
+
+  it("answers a message, refuses undeclared commands, forms and invalid selections", async () => {
+    hosts.behaviour = () => ok({ type: "showMessage", level: "warning", text: "Nothing to do" });
+    expect((await invoke(selection)).json()).toEqual({
+      type: "message",
+      level: "warning",
+      text: "Nothing to do",
+    });
+    expect((await invoke(selection, "checksum.other")).statusCode).toBe(404);
+    hosts.behaviour = () => ok({ type: "openForm", title: "Settings" });
+    expect((await invoke(selection)).json()).toMatchObject({ error: { code: "UNSUPPORTED" } });
+    expect(
+      (await invoke({ ...selection, selection: [{ rootId: "media", segments: [".."] }] })).statusCode,
+    ).toBe(400);
+    expect((await invoke(selection, "checksum.sha256", { [CSRF_HEADER]: "" })).statusCode).toBe(403);
+  });
+
+  it("fetches a plugin task's report; a job without one is not found", async () => {
+    const job = createPluginTaskJob({
+      id: "job-report" as JobId,
+      ownerId: OWNER_IDENTITY.id,
+      task: { pluginId: "checksum", taskName: "hash", input: null, pluginVersion: "1.0.0" },
+      label: "Hash",
+      now: 1,
+    });
+    unwrap(await deps.jobs.save(job));
+    const missing = await app.inject({ method: "GET", url: "/api/v1/jobs/job-report/report" });
+    expect(missing.statusCode).toBe(404);
+    unwrap(
+      await deps.jobs.saveReport(job.id, {
+        title: "SHA-256",
+        columns: [{ id: "name", title: "Name", kind: "text" }],
+        rows: [{ name: "a.txt" }],
+      }),
+    );
+    const found = await app.inject({ method: "GET", url: "/api/v1/jobs/job-report/report" });
+    expect(found.statusCode).toBe(200);
+    expect(JobReportSchema.parse(found.json())).toEqual({
+      title: "SHA-256",
+      columns: [{ id: "name", title: "Name", kind: "text" }],
+      rows: [{ name: "a.txt" }],
+    });
+  });
+
   it("answers a plugin call that failed as PLUGIN_ERROR without affecting the routes", async () => {
     hosts.behaviour = () => ({ ok: false, error: domainError("PLUGIN_ERROR", "boom") });
-    expect((await core.pluginHosts.call("checksum", "ping", {}, OWNER_IDENTITY)).ok).toBe(false);
+    expect((await core.pluginHosts.call("checksum", SHA256, OWNER_IDENTITY)).ok).toBe(false);
     expect((await app.inject({ method: "GET", url: "/api/v1/plugins" })).statusCode).toBe(200);
   });
 });

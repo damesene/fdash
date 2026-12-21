@@ -48,6 +48,7 @@ export {
   consumeCutDraft,
   createDraftJob,
   createPlanJob,
+  createPluginTaskJob,
   MAX_DRAFT_SOURCES,
 } from "./job-factory.ts";
 export {

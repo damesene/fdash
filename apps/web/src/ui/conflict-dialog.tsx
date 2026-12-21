@@ -6,7 +6,7 @@ import type { Formatters } from "../features/panel/format.ts";
 
 export interface ConflictDialogProps {
   readonly jobLabel: string;
-  readonly question: JobQuestionDto;
+  readonly question: Extract<JobQuestionDto, { kind: "conflict" }>;
   /** The paths of the question as the user reads them. */
   readonly sourceLabel: string;
   readonly targetLabel: string;

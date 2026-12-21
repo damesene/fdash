@@ -3,40 +3,185 @@ import { join } from "node:path";
 
 /**
  * Plugin packages for the plugin process tests, written as built-in plugins into `dir/<id>/`. The
- * server code uses the layer-1 host seam (`sdkVersion`, `requires`, `methods`); layer 2 replaces it
- * with `definePlugin` from the generated runtime interface.
+ * server code is plain JavaScript in the module shape `definePlugin` produces
+ * (`{ create(host, runtime) }` returning the guest exports of the runtime interface, ADR-0023), so
+ * the tests need no build step and exercise exactly what the plugin process sees.
+ *
+ * Commands (`<id>.<name>`): `echo` (a message with the size of the selection), `pid` (the
+ * process id), `crash`, `hang`, `write` (tries to write next to its code), `plan` (proposes a
+ * plan creating a folder `from-plugin` in the folder shown), `task-<name>` (starts task `<name>`
+ * with the selection as input).
+ *
+ * Tasks: `hash` (reads every selected file, reports name and size, with progress), `plan`
+ * (returns a plan creating `from-task` in the first selected path's root), `ask` (asks a
+ * question, reports the choice), `kv` (counts its runs in the user's kv), `crash`, `hang`, `pid`
+ * (reports its process id), `escape` (tries to read a root the job's owner cannot see).
  */
 const SERVER_CODE = `
+const text = (val) => ({ tag: "text", val });
+const nameOf = (path) => path.segments.at(-1)?.val ?? path.rootId;
+
 export default {
-  sdkVersion: "0.1.0",
-  requires: REQUIRES,
-  activate() {},
-  methods: {
-    echo: (args) => ({ echoed: args ?? null }),
-    pid: () => process.pid,
-    crash: () => process.exit(3),
-    hang: () => {
-      for (;;) {}
-    },
-    write: async (args) => {
-      const fs = await import("node:fs");
-      fs.writeFileSync(args.path, "written by a plugin");
-      return "written";
-    },
+  create(host) {
+    const readAll = async (call, path) => {
+      const stream = await host.files.read(call.id, path);
+      let size = 0;
+      for (;;) {
+        const chunk = await host.bytes.read(stream, 65536);
+        if (chunk.length === 0) return size;
+        size += chunk.length;
+      }
+    };
+    const tasks = {
+      async hash(call, input) {
+        const rows = [];
+        let done = 0;
+        for (const path of input.selection) {
+          host.job.progress(call.id, { itemsDone: done, itemsTotal: input.selection.length, current: nameOf(path) });
+          rows.push({ name: nameOf(path), size: await readAll(call, path) });
+          done += 1;
+        }
+        host.job.progress(call.id, { itemsDone: done, itemsTotal: input.selection.length });
+        return {
+          report: {
+            title: "Sizes",
+            columns: [
+              { id: "name", title: "Name", kind: "text" },
+              { id: "size", title: "Size", kind: "number" },
+            ],
+            rows,
+          },
+        };
+      },
+      plan(call, input) {
+        const at = input.selection[0];
+        return {
+          plan: {
+            title: "Create from-task",
+            operations: [{ tag: "mkdir", val: { path: { rootId: at.rootId, mounts: [], segments: [text("from-task")] } } }],
+            conflictPolicy: "skip",
+          },
+        };
+      },
+      async ask(call) {
+        const answer = await host.job.ask(call.id, {
+          title: "Pick",
+          message: "Which one?",
+          choices: [{ id: "a", label: "A" }, { id: "b", label: "B" }],
+        });
+        return { report: { columns: [{ id: "choice", title: "Choice", kind: "text" }], rows: [{ choice: answer.choice }] } };
+      },
+      async kv(call) {
+        const runs = ((await host.kv.get(call.id, "user", "runs")) ?? 0) + 1;
+        await host.kv.set(call.id, "user", "runs", runs);
+        return { report: { columns: [{ id: "runs", title: "Runs", kind: "number" }], rows: [{ runs }] } };
+      },
+      crash: () => process.exit(3),
+      hang: () => {
+        for (;;) {}
+      },
+      pid: () => ({ report: { columns: [{ id: "pid", title: "Pid", kind: "number" }], rows: [{ pid: process.pid }] } }),
+      async escape(call) {
+        await host.files.stat(call.id, { rootId: "secret", mounts: [], segments: [] });
+        return {};
+      },
+    };
+    return {
+      lifecycle: {
+        hello: () => ({ sdkVersion: "0.1.0", requires: REQUIRES, uses: [] }),
+        activate() {},
+        deactivate() {},
+      },
+      commands: {
+        async invoke(call, request) {
+          const name = request.commandId.slice(request.commandId.indexOf(".") + 1);
+          switch (name) {
+            case "echo":
+              return { tag: "showMessage", val: { level: "info", text: "selected " + request.selection.length } };
+            case "pid":
+              return { tag: "showMessage", val: { level: "info", text: String(process.pid) } };
+            case "crash":
+              process.exit(3);
+              return { tag: "none" };
+            case "hang":
+              for (;;) {}
+            case "write": {
+              const fs = await import("node:fs");
+              fs.writeFileSync(new URL("./out.txt", import.meta.url), "written by a plugin");
+              return { tag: "none" };
+            }
+            case "plan":
+              return {
+                tag: "submitPlan",
+                val: {
+                  title: "Create from-plugin",
+                  operations: [{ tag: "mkdir", val: { path: { ...request.cwd, segments: [...request.cwd.segments, text("from-plugin")] } } }],
+                  conflictPolicy: "skip",
+                },
+              };
+            default:
+              if (name.startsWith("task-")) {
+                return { tag: "startTask", val: { taskId: name.slice(5), input: { selection: request.selection }, label: "Test " + name.slice(5) } };
+              }
+              throw Object.assign(new Error("unknown command " + name), { code: "notFound" });
+          }
+        },
+      },
+      tasks: {
+        run(call, request) {
+          const task = tasks[request.taskId];
+          if (task === undefined) throw Object.assign(new Error("unknown task"), { code: "notFound" });
+          return task(call, request.input);
+        },
+      },
+    };
   },
 };
 `;
 
+/** Commands every test plugin declares (the core runs only declared commands). */
+const COMMANDS = [
+  "echo",
+  "pid",
+  "crash",
+  "hang",
+  "write",
+  "plan",
+  "task-hash",
+  "task-plan",
+  "task-ask",
+  "task-kv",
+  "task-crash",
+  "task-hang",
+  "task-pid",
+  "task-escape",
+];
+
 export function writeTestPlugin(
   dir: string,
   id: string,
-  options: { readonly requires?: readonly string[]; readonly serverCode?: string } = {},
+  options: {
+    readonly requires?: readonly string[];
+    readonly serverCode?: string;
+    readonly fs?: "none" | "read";
+    readonly version?: string;
+  } = {},
 ): string {
   const folder = join(dir, id);
   mkdirSync(folder, { recursive: true });
   writeFileSync(
     join(folder, "manifest.json"),
-    JSON.stringify({ id, name: id, version: "1.0.0", sdk: "^0.1.0", entry: { server: "server.js" } }),
+    JSON.stringify({
+      id,
+      name: id,
+      version: options.version ?? "1.0.0",
+      sdk: "^0.1.0",
+      entry: { server: "server.js" },
+      permissions: { fs: options.fs ?? "read", network: [] },
+      contributes: {
+        commands: COMMANDS.map((name) => ({ id: `${id}.${name}`, title: name, placements: ["palette"] })),
+      },
+    }),
   );
   writeFileSync(
     join(folder, "server.js"),

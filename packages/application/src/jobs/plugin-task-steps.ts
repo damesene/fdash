@@ -1,0 +1,60 @@
+import {
+  type DomainError,
+  domainError,
+  err,
+  type Job,
+  type JobResult,
+  type JobStatus,
+  ok,
+  type Result,
+} from "@fdash/domain";
+import type { PluginTaskSupport } from "../plugins/plugin-tasks.ts";
+import type { PluginTaskOutput } from "../plugins.ts";
+import type { Logger } from "../ports/logger.ts";
+import type { PluginTaskLaunch } from "../ports/worker-pool.ts";
+
+/**
+ * What a plugin task's worker needs before it starts (OQ-5): its plugin, readable roots and caller.
+ * A task whose plugin changed version since it was started runs from the start with the new
+ * version, saved on the job (`entry.job`). Other jobs need nothing.
+ */
+export async function preparePluginTask(
+  entry: { job: Job },
+  deps: { readonly pluginTasks?: PluginTaskSupport | undefined; readonly logger: Logger },
+  save: (job: Job) => Promise<Result<void, DomainError>>,
+): Promise<Result<PluginTaskLaunch | undefined, DomainError>> {
+  const { job } = entry;
+  if (job.kind !== "pluginTask") return ok(undefined);
+  const support = deps.pluginTasks;
+  if (support === undefined || job.task === undefined) {
+    return err(domainError("UNSUPPORTED", "This fdash does not run plugin tasks", { jobId: job.id }));
+  }
+  const launch = await support.prepare(job);
+  if (!launch.ok) return launch;
+  const version = launch.value.plugin.version;
+  if (version === job.task.pluginVersion) return ok(launch.value);
+  deps.logger.info("A plugin task runs with another plugin version", {
+    jobId: job.id,
+    pluginId: job.task.pluginId,
+    from: job.task.pluginVersion,
+    to: version,
+  });
+  entry.job = { ...job, task: { ...job.task, pluginVersion: version } };
+  const saved = await save(entry.job);
+  return saved.ok ? ok(launch.value) : saved;
+}
+
+/**
+ * A succeeded plugin task's plan and report, checked and stored before the job counts as
+ * succeeded; a failed check fails the job.
+ */
+export async function completePluginTask(
+  job: Job,
+  result: JobResult | undefined,
+  output: PluginTaskOutput,
+  pluginTasks: PluginTaskSupport,
+): Promise<{ readonly job: Job; readonly to: JobStatus; readonly error?: DomainError }> {
+  const completed = await pluginTasks.complete(job, output);
+  if (!completed.ok) return { job, to: "failed", error: completed.error };
+  return { job: { ...job, result: { ...result, ...completed.value } }, to: "succeeded" };
+}

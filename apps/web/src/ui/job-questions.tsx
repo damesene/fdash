@@ -1,4 +1,4 @@
-import type { JobDto, JobStatusDto, RootDto, VfsPathDto } from "@fdash/contracts";
+import type { JobAnswerDto, JobDto, JobStatusDto, RootDto, VfsPathDto } from "@fdash/contracts";
 import { dismissQuestion, jobEndings, jobStatuses, type QuestionState, questionToAsk } from "@fdash/web-core";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -6,6 +6,7 @@ import { errorText, reasonText } from "../features/errors/error-text.ts";
 import { useJobActions } from "../features/jobs/use-jobs.ts";
 import { pathLabel } from "../features/panel/crumbs.ts";
 import type { Formatters } from "../features/panel/format.ts";
+import { ChoiceDialog } from "./choice-dialog.tsx";
 import { ConflictDialog } from "./conflict-dialog.tsx";
 
 export interface JobQuestionsProps {
@@ -20,7 +21,7 @@ export interface JobQuestionsProps {
 }
 
 /**
- * The conflict question a job asks and the announcement of jobs that ended, in every layout (the
+ * The question a job asks (a conflict, or a plugin task's choice) and the announcement of jobs that ended, in every layout (the
  * jobs list itself belongs to each layout: the corner panel or the phone's sheet). The question
  * shown is the job's the user chose with "Answer", else the oldest one not closed; closing it
  * leaves the job waiting, and the jobs list offers to answer it later. Closing it while an answer
@@ -64,44 +65,59 @@ export function JobQuestions(props: JobQuestionsProps) {
     );
   }, [jobs, props.loaded, onNotice, t]);
 
+  if (waiting === undefined || question === undefined) return null;
+  const close = () => {
+    answerRequest.current?.abort();
+    answerRequest.current = null;
+    if (answerState?.busy === true) setAnswering(null);
+    onQuestions((state) => dismissQuestion(state, question.questionId));
+  };
+  const reply = (body: JobAnswerDto) => {
+    const { questionId } = question;
+    const controller = new AbortController();
+    answerRequest.current = controller;
+    setAnswering({ questionId, busy: true, error: null });
+    void answer(waiting.id, body, { signal: controller.signal }).then((error) => {
+      // Closed meanwhile: the result belongs to no dialog any more.
+      if (controller.signal.aborted) return;
+      answerRequest.current = null;
+      setAnswering({ questionId, busy: false, error: error === null ? null : errorText(t, error) });
+      // Answered: the question stays hidden until the job's events replace it.
+      if (error === null) onQuestions((state) => dismissQuestion(state, questionId));
+    });
+  };
+  const busy = answerState?.busy ?? false;
+  const error = answerState?.error ?? null;
+  if (question.kind === "choice") {
+    return (
+      <ChoiceDialog
+        key={question.questionId}
+        jobLabel={waiting.label}
+        title={question.title}
+        message={question.message}
+        choices={question.choices}
+        defaultChoice={question.defaultChoice}
+        busy={busy}
+        error={error}
+        onClose={close}
+        onChoose={(choice) => reply({ questionId: question.questionId, choice })}
+      />
+    );
+  }
   return (
-    <>
-      {waiting !== undefined && question !== undefined ? (
-        <ConflictDialog
-          key={question.questionId}
-          jobLabel={waiting.label}
-          question={question}
-          sourceLabel={label(question.source)}
-          targetLabel={label(question.target)}
-          formats={props.formats}
-          busy={answerState?.busy ?? false}
-          error={answerState?.error ?? null}
-          onClose={() => {
-            answerRequest.current?.abort();
-            answerRequest.current = null;
-            if (answerState?.busy === true) setAnswering(null);
-            onQuestions((state) => dismissQuestion(state, question.questionId));
-          }}
-          onAnswer={(resolution, applyToAll) => {
-            const { questionId } = question;
-            const controller = new AbortController();
-            answerRequest.current = controller;
-            setAnswering({ questionId, busy: true, error: null });
-            void answer(
-              waiting.id,
-              { questionId, resolution, applyToAll },
-              { signal: controller.signal },
-            ).then((error) => {
-              // Closed meanwhile: the result belongs to no dialog any more.
-              if (controller.signal.aborted) return;
-              answerRequest.current = null;
-              setAnswering({ questionId, busy: false, error: error === null ? null : errorText(t, error) });
-              // Answered: the question stays hidden until the job's events replace it.
-              if (error === null) onQuestions((state) => dismissQuestion(state, questionId));
-            });
-          }}
-        />
-      ) : null}
-    </>
+    <ConflictDialog
+      key={question.questionId}
+      jobLabel={waiting.label}
+      question={question}
+      sourceLabel={label(question.source)}
+      targetLabel={label(question.target)}
+      formats={props.formats}
+      busy={busy}
+      error={error}
+      onClose={close}
+      onAnswer={(resolution, applyToAll) =>
+        reply({ questionId: question.questionId, resolution, applyToAll })
+      }
+    />
   );
 }

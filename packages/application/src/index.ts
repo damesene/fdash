@@ -8,7 +8,15 @@ export {
 } from "./jobs/job-coordinator.ts";
 export { FAST_LANE_MAX_OPERATIONS, laneOf } from "./jobs/job-rules.ts";
 export { Maintenance, type MaintenanceDeps, type MaintenanceReport } from "./jobs/maintenance.ts";
-export type { JobAnswer, JobQuestion } from "./jobs.ts";
+export {
+  answerFits,
+  type ChoiceAnswer,
+  type ChoiceQuestion,
+  type ConflictAnswer,
+  type ConflictQuestion,
+  type JobAnswer,
+  type JobQuestion,
+} from "./jobs.ts";
 export { detectVfsProviders, signatureLength } from "./mounts/detect-vfs-providers.ts";
 export {
   acquireMount,
@@ -38,14 +46,30 @@ export type {
   PluginManifestInfo,
   PluginPermissions,
 } from "./plugins/plugin-manifest.ts";
+export {
+  PLUGIN_KV_LIMITS,
+  PluginStore,
+  type PluginStoreAccess,
+  type PluginStoreCaller,
+  type PluginStoreRequest,
+} from "./plugins/plugin-store.ts";
+export {
+  MAX_REPORT_ROWS,
+  type PluginTaskDirectory,
+  type PluginTaskSupport,
+  PluginTasks,
+  type PluginTasksDeps,
+} from "./plugins/plugin-tasks.ts";
 export type {
   FileSignature,
+  JobReport,
   PluginAction,
-  PluginColumnValue,
   PluginCommandContext,
-  PluginError,
+  PluginCommandDeclaration,
   PluginOperationDeclaration,
   PluginPendingChange,
+  PluginPlanDraft,
+  PluginTaskOutput,
   PluginView,
   VfsProviderDeclaration,
 } from "./plugins.ts";
@@ -75,6 +99,7 @@ export {
 export type { DraftMode } from "./use-cases/drafts.ts";
 export type { JobView } from "./use-cases/job-deps.ts";
 export { ListRoots } from "./use-cases/list-roots.ts";
+export type { PluginCommandOutcome } from "./use-cases/plugin-commands.ts";
 export type { PluginAdmin, PluginList } from "./use-cases/plugins.ts";
 export type { PlanRequest } from "./use-cases/prepare-plan.ts";
 export type { UploadRequest } from "./use-cases/upload-file.ts";

@@ -63,13 +63,14 @@ describe("toJobDto", () => {
         status: "queued",
         ownerId: "owner" as UserId,
         label: "Checksums",
-        task: { pluginId: "checksums", taskName: "verify", input: { secret: "x" } },
+        task: { pluginId: "checksums", taskName: "verify", input: { secret: "x" }, pluginVersion: "2.0.0" },
         progress: INITIAL_PROGRESS,
         createdAt: 1,
         attempt: 1,
       },
     });
-    expect(dto.task).toEqual({ pluginId: "checksums", taskName: "verify" });
-    expect(JobSchema.parse(dto).task).toEqual({ pluginId: "checksums", taskName: "verify" });
+    const task = { pluginId: "checksums", taskName: "verify", pluginVersion: "2.0.0" };
+    expect(dto.task).toEqual(task);
+    expect(JobSchema.parse(dto).task).toEqual(task);
   });
 });

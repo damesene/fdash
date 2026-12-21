@@ -18,8 +18,9 @@ export type {
 export type { PlanStore, StoredPlan } from "./plan-store.ts";
 export type { Platform, PlatformCapabilities } from "./platform.ts";
 export type { DiscoveredPlugin, PluginDiscovery } from "./plugin-discovery.ts";
-export type { PluginGateway } from "./plugin-gateway.ts";
 export type {
+  PluginGuestCall,
+  PluginGuestResults,
   PluginHelloAnswer,
   PluginHostCall,
   PluginHostEvent,
@@ -27,7 +28,7 @@ export type {
   PluginHostPool,
   PluginHostSpec,
 } from "./plugin-host-pool.ts";
-export type { PluginKvStore } from "./plugin-kv-store.ts";
+export type { PluginKvScope, PluginKvStore } from "./plugin-kv-store.ts";
 export type {
   PendingPluginChange,
   PluginChangeEffect,
@@ -57,6 +58,7 @@ export type {
   WriteOptions,
 } from "./vfs-provider.ts";
 export type {
+  PluginTaskLaunch,
   WorkerEvent,
   WorkerExitReason,
   WorkerHandle,

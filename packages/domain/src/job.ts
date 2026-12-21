@@ -56,12 +56,19 @@ export interface JobTask {
   readonly pluginId: string;
   readonly taskName: string;
   readonly input: unknown;
+  /**
+   * The plugin version the task was started with (OQ-5). After a restart a task of a removed plugin
+   * cannot be resumed; one whose plugin changed version starts again from the beginning.
+   */
+  readonly pluginVersion: string;
 }
 
 /** What a finished job produced. */
 export interface JobResult {
   /** A plan produced by a plugin task, kept in the plan store until it expires. */
   readonly planId?: PlanId;
+  /** A report produced by a plugin task (stored with the job): its title and number of rows. */
+  readonly report?: { readonly title?: string; readonly rows: number };
   readonly itemsSkipped?: number;
   readonly warnings?: readonly string[];
 }

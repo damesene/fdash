@@ -1,11 +1,13 @@
-import type { PluginView } from "@fdash/application";
-import { type PluginDto, routes } from "@fdash/contracts";
+import { fromPathDto, pathsFromDto, planToDto, toPathDto } from "@fdash/adapters-node";
+import type { PluginCommandOutcome, PluginView } from "@fdash/application";
+import { type PluginCommandResultDto, type PluginDto, routes } from "@fdash/contracts";
 import { ok } from "@fdash/domain";
 import type { FastifyInstance } from "fastify";
 import { toApiError } from "../error-mapping.ts";
+import { toJobDto } from "../mappers.ts";
 import { type HttpContext, registerRoute } from "../register-route.ts";
 
-/** Plugin management (brief 9): list, enable and disable without a restart. */
+/** Plugin management (brief 9): list, enable and disable without a restart; plugin commands. */
 export function registerPluginRoutes(app: FastifyInstance, context: HttpContext): void {
   const { useCases } = context.core;
   const toDto = (plugin: PluginView) => pluginToDto(plugin, context);
@@ -26,6 +28,35 @@ export function registerPluginRoutes(app: FastifyInstance, context: HttpContext)
     const disabled = await useCases.disablePlugin.execute(identity, params.id);
     return disabled.ok ? ok(toDto(disabled.value)) : disabled;
   });
+
+  registerRoute(app, context, routes.invokePluginCommand, async ({ identity, params, body }) => {
+    const selection = pathsFromDto(body.selection);
+    if (!selection.ok) return selection;
+    const cwd = body.cwd === undefined ? undefined : fromPathDto(body.cwd);
+    if (cwd !== undefined && !cwd.ok) return cwd;
+    const outcome = await useCases.invokePluginCommand.execute(identity, params.id, params.commandId, {
+      selection: selection.value,
+      ...(cwd === undefined ? {} : { cwd: cwd.value }),
+      layout: body.layout,
+      pointer: body.pointer,
+    });
+    return outcome.ok ? ok(commandResultToDto(outcome.value)) : outcome;
+  });
+}
+
+function commandResultToDto(outcome: PluginCommandOutcome): PluginCommandResultDto {
+  switch (outcome.type) {
+    case "none":
+      return { type: "none" };
+    case "message":
+      return { type: "message", level: outcome.level, text: outcome.text };
+    case "task":
+      return { type: "task", job: toJobDto(outcome.job) };
+    case "plan":
+      return { type: "plan", plan: planToDto(outcome.plan.plan, outcome.plan.expiresAt) };
+    case "openPath":
+      return { type: "openPath", path: toPathDto(outcome.path) };
+  }
 }
 
 function pluginToDto(plugin: PluginView, context: HttpContext): PluginDto {
@@ -38,6 +69,13 @@ function pluginToDto(plugin: PluginView, context: HttpContext): PluginDto {
     status: plugin.status,
     ...(plugin.reason === undefined ? {} : { reason: plugin.reason }),
     permissions: { fs: plugin.permissions.fs, network: [...plugin.permissions.network] },
+    commands: plugin.commands.map((command) => ({
+      id: command.id,
+      title: command.title,
+      placements: [...command.placements],
+      ...(command.when === undefined ? {} : { when: command.when }),
+      keys: [...command.keys],
+    })),
     ...(plugin.pending === undefined ? {} : { pending: plugin.pending }),
     ...(plugin.pendingError === undefined
       ? {}

@@ -1,5 +1,5 @@
 import { failPlugin, type Plugin, type PluginId, type PluginStatus } from "@fdash/domain";
-import type { PluginView } from "../plugins.ts";
+import { PLUGIN_COMMAND_PLACEMENTS, type PluginView } from "../plugins.ts";
 import type { DiscoveredPlugin } from "../ports/plugin-discovery.ts";
 import type { PluginStateRecord } from "../ports/plugin-state-repository.ts";
 import { checkManifest, type PluginHostOffer } from "./check-manifest.ts";
@@ -46,6 +46,7 @@ export function buildCatalog(
           status: "failed",
           reason: found.problem.message,
           permissions: NO_PERMISSIONS,
+          commands: [],
         },
       });
       continue;
@@ -70,6 +71,13 @@ export function buildCatalog(
         name: manifest.name,
         ...(manifest.description === undefined ? {} : { description: manifest.description }),
         permissions: manifest.permissions,
+        commands: manifest.contributes.commands.map((command) => ({
+          id: command.id,
+          title: command.title,
+          placements: PLUGIN_COMMAND_PLACEMENTS.filter((placement) => command.placements.includes(placement)),
+          keys: command.keys,
+          ...(command.when === undefined ? {} : { when: command.when }),
+        })),
       },
     });
   }

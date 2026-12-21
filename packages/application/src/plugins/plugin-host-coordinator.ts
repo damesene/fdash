@@ -10,6 +10,8 @@ import {
 import type { Clock } from "../ports/clock.ts";
 import type { Logger } from "../ports/logger.ts";
 import type {
+  PluginGuestCall,
+  PluginGuestResults,
   PluginHelloAnswer,
   PluginHostEvent,
   PluginHostPool,
@@ -76,28 +78,26 @@ export class PluginHostCoordinator {
    * throws; plugin failures are `PLUGIN_ERROR` (`details.reason`: `timeout`, `restarting` with
    * `retryAfterMs`, `handshake`, ...), a plugin that is not enabled is `PLUGIN_ERROR` with its status.
    */
-  async call(
+  async call<C extends PluginGuestCall>(
     pluginId: string,
-    method: string,
-    params: unknown,
+    call: C,
     caller: UserIdentity,
-  ): Promise<Result<unknown, DomainError>> {
-    const active = await this.#ensureActive(pluginId, caller);
+  ): Promise<Result<PluginGuestResults[C["method"]], DomainError>> {
+    const active = await this.#ensureActive(pluginId, caller, call);
     if (!active.ok) return active;
     const slot = this.#slots.get(pluginId);
     if (slot?.phase !== "active") return err(pluginError(pluginId, "The plugin stopped", "stopped"));
     slot.inFlight += 1;
     const result = await this.#deps.pool.call({
       pluginId,
-      method,
-      params,
+      call,
       caller: { userId: caller.id, displayName: caller.displayName },
       timeoutMs: this.#deps.limits.callTimeoutMs,
     });
     slot.inFlight -= 1;
     slot.lastUsed = this.#deps.clock.now();
     if (!result.ok && result.error.details?.reason === "timeout") {
-      this.#deps.logger.warn("Plugin call timed out; stopping its host", { pluginId, method });
+      this.#deps.logger.warn("Plugin call timed out; stopping its host", { pluginId, method: call.method });
       await this.#stop(pluginId, "kill");
       await this.#failure(pluginId, "timed out");
     }
@@ -135,7 +135,11 @@ export class PluginHostCoordinator {
     await this.#deps.pool.stopAll();
   }
 
-  async #ensureActive(pluginId: string, caller: UserIdentity): Promise<Result<void, DomainError>> {
+  async #ensureActive(
+    pluginId: string,
+    caller: UserIdentity,
+    call: PluginGuestCall,
+  ): Promise<Result<void, DomainError>> {
     const slot = this.#slots.get(pluginId);
     if (slot?.phase === "active") return ok(undefined);
     if (slot?.phase === "activating") return slot.ready;
@@ -151,12 +155,16 @@ export class PluginHostCoordinator {
         }),
       );
     }
-    const ready = this.#activate(spec.value, caller);
+    const ready = this.#activate(spec.value, caller, activationEvent(call));
     this.#slots.set(pluginId, { phase: "activating", ready });
     return ready;
   }
 
-  async #activate(spec: PluginHostSpec, caller: UserIdentity): Promise<Result<void, DomainError>> {
+  async #activate(
+    spec: PluginHostSpec,
+    caller: UserIdentity,
+    event: string,
+  ): Promise<Result<void, DomainError>> {
     const { pluginId } = spec;
     const settle = (result: Result<void, DomainError>) => {
       if (this.#slots.get(pluginId)?.phase === "activating") {
@@ -183,8 +191,7 @@ export class PluginHostCoordinator {
     }
     const activated = await this.#deps.pool.call({
       pluginId,
-      method: "activate",
-      params: {},
+      call: { method: "lifecycle.activate", event },
       caller: { userId: caller.id, displayName: caller.displayName },
       timeoutMs: this.#deps.limits.callTimeoutMs,
     });
@@ -242,6 +249,11 @@ export class PluginHostCoordinator {
       });
     }
   }
+}
+
+/** The activation event (brief 8.4) a call starts its plugin with: `onCommand:<id>`, ... */
+function activationEvent(call: PluginGuestCall): string {
+  return call.method === "commands.invoke" ? `onCommand:${call.commandId}` : "onStartup";
 }
 
 function pluginError(pluginId: string, message: string, reason: string): DomainError {

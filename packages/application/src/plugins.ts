@@ -1,9 +1,9 @@
-import type { DomainError, PlanId, Plugin, ProviderId, VfsPath } from "@fdash/domain";
+import type { ConflictPolicy, DomainError, Operation, Plugin, ProviderId, VfsPath } from "@fdash/domain";
 import type { PluginPermissions } from "./plugins/plugin-manifest.ts";
 
 /**
- * Plugin types as the core sees them. The runtime shapes (actions, command context, column values)
- * are drafts until the generated runtime interface (M5 L2, WIT) replaces them.
+ * Plugin types as the core sees them. The plugin runtime interface (`pluginRuntime` in
+ * `@fdash/contracts`, ADR-0023) is mapped to these by the adapters that cross the process boundary.
  */
 
 /** A change staged for the next start (brief 8.4). */
@@ -20,31 +20,76 @@ export interface PluginView extends Plugin {
   readonly pending?: PluginPendingChange;
   /** Set when applying the pending change at the last start failed. */
   readonly pendingError?: DomainError;
+  readonly commands: readonly PluginCommandDeclaration[];
 }
 
-/** Context passed to a plugin command handler. */
+/** Where a plugin command shows up (brief 8.6). */
+export const PLUGIN_COMMAND_PLACEMENTS = ["contextMenu", "toolbar", "actionDialog", "palette"] as const;
+type PluginCommandPlacement = (typeof PLUGIN_COMMAND_PLACEMENTS)[number];
+
+/** A command a plugin contributes (manifest `contributes.commands`, brief 8.6). */
+export interface PluginCommandDeclaration {
+  readonly id: string;
+  readonly title: string;
+  readonly placements: readonly PluginCommandPlacement[];
+  readonly when?: string;
+  /** Recommended keys; the keymap applies them only when free. */
+  readonly keys: readonly string[];
+}
+
+/** Where a plugin command was invoked (brief 8.5). */
 export interface PluginCommandContext {
   readonly selection: readonly VfsPath[];
-  readonly cwd: VfsPath;
-  readonly layout: "single" | "dual";
-  readonly pointer: "fine" | "coarse";
+  /** The folder of the active panel; absent in the roots overview. */
+  readonly cwd?: VfsPath;
+  /** `single` or `dual` today; open, so a new layout needs no new plugin API. */
+  readonly layout: string;
+  /** `fine` or `coarse`. */
+  readonly pointer: string;
 }
 
-/** Declarative result of a plugin command. */
+/**
+ * A plan a plugin proposes (a command's `submitPlan`, a task's result), before the core gives it an
+ * id and validates it. Paths and names are already core values; the plugin's operations run as
+ * this plugin's (`pluginOperation.pluginId` is always the proposing plugin).
+ */
+export interface PluginPlanDraft {
+  readonly title: string;
+  readonly operations: readonly Operation[];
+  readonly conflictPolicy: ConflictPolicy;
+}
+
+/** What a plugin command answers (brief 8.5), as the plugin host adapter read it. */
 export type PluginAction =
   | { readonly type: "none" }
   | { readonly type: "showMessage"; readonly level: "info" | "warning" | "error"; readonly text: string }
-  | { readonly type: "openForm"; readonly formId: string; readonly schema: unknown }
-  | { readonly type: "startTask"; readonly taskName: string; readonly input: unknown }
-  | { readonly type: "submitPlan"; readonly planId: PlanId }
+  /** A JSON Schema form; the core does not render plugin forms yet (M5 later layer). */
+  | { readonly type: "openForm"; readonly title: string }
+  | {
+      readonly type: "startTask";
+      readonly taskId: string;
+      readonly input: unknown;
+      readonly label?: string;
+    }
+  | { readonly type: "submitPlan"; readonly plan: PluginPlanDraft }
   | { readonly type: "openPath"; readonly path: VfsPath };
 
-export interface PluginColumnValue {
-  readonly path: VfsPath;
-  readonly value: string | number | null;
+/** A table a plugin task produced (brief 8.6 reports); cells are text, numbers, booleans or null. */
+export interface JobReport {
+  readonly title?: string;
+  readonly columns: readonly {
+    readonly id: string;
+    readonly title: string;
+    readonly kind: "text" | "number" | "date" | "badge";
+  }[];
+  readonly rows: readonly Readonly<Record<string, string | number | boolean | null>>[];
 }
 
-export type PluginError = DomainError;
+/** What a succeeded plugin task returned (brief 8.5: `{ plan?, report? }`). */
+export interface PluginTaskOutput {
+  readonly plan?: PluginPlanDraft;
+  readonly report?: JobReport;
+}
 
 /** A byte pattern at a fixed offset that identifies a file format (`PK\x03\x04` at 0 for zip). */
 export interface FileSignature {

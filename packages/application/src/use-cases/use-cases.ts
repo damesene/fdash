@@ -14,6 +14,7 @@ import { GetJob, ListJobs } from "./job-queries.ts";
 import { ListDirectory } from "./list-directory.ts";
 import { ListRoots } from "./list-roots.ts";
 import { DiscardPlan, GetPlan } from "./pending-plans.ts";
+import { GetJobReport, InvokePluginCommand, type PluginCaller } from "./plugin-commands.ts";
 import { DisablePlugin, EnablePlugin, ListPlugins, type PluginUseCaseDeps } from "./plugins.ts";
 import { PreparePlan } from "./prepare-plan.ts";
 import { ReadContent } from "./read-content.ts";
@@ -24,6 +25,8 @@ import { UploadFile } from "./upload-file.ts";
 import { DeleteTabSet, GetBookmarks, ListTabSets, SaveBookmarks, SaveTabSet } from "./user-data.ts";
 
 export interface UseCaseDeps extends JobDeps, PluginUseCaseDeps {
+  /** Plugin hosts: stopped on disable, called for plugin commands. */
+  readonly pluginHosts: PluginCaller & PluginUseCaseDeps["pluginHosts"];
   readonly roots: RootRegistry;
   /** Resolves any path, mounts included, to its provider. */
   readonly resolver: RootResolver;
@@ -70,6 +73,8 @@ export function createUseCases(deps: UseCaseDeps) {
     listPlugins: new ListPlugins(deps),
     enablePlugin: new EnablePlugin(deps),
     disablePlugin: new DisablePlugin(deps),
+    invokePluginCommand: new InvokePluginCommand(deps),
+    getJobReport: new GetJobReport(deps),
   } as const;
 }
 

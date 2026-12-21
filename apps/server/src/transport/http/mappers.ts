@@ -64,7 +64,15 @@ export function toJobDto(view: JobView): JobDto {
     ...(job.draft === undefined
       ? {}
       : { draft: { mode: job.draft.mode, sources: job.draft.sources.map(toPathDto) } }),
-    ...(job.task === undefined ? {} : { task: { pluginId: job.task.pluginId, taskName: job.task.taskName } }),
+    ...(job.task === undefined
+      ? {}
+      : {
+          task: {
+            pluginId: job.task.pluginId,
+            taskName: job.task.taskName,
+            pluginVersion: job.task.pluginVersion,
+          },
+        }),
     progress: progressToDto(job.progress),
     ...(job.result === undefined ? {} : { result: resultToDto(job.result) }),
     ...(job.error === undefined ? {} : { error: errorToDto(job.error) }),

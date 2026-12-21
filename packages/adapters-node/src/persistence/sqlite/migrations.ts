@@ -53,6 +53,20 @@ export const MIGRATIONS: readonly string[] = [
   // `/media/a`, `media:/` becomes `/media`. Only the root prefix changes; a root id has no `:`, so
   // the first `:` ends it, and a mount part (`//provider:/x`) stays as it is.
   `UPDATE job_steps SET source = ${unixPathSql("source")}, target = ${unixPathSql("target")};`,
+  // 2 -> 3 (M5): reports of plugin tasks, removed with their job, and plugin key-value data
+  // (ADR-0020: `scope` is `global` with an empty owner, or `user` with the owner's id).
+  `CREATE TABLE job_reports (
+     job_id TEXT PRIMARY KEY REFERENCES jobs (id) ON DELETE CASCADE,
+     report_json TEXT NOT NULL
+   );
+   CREATE TABLE plugin_kv (
+     plugin_id TEXT NOT NULL,
+     scope TEXT NOT NULL,
+     owner_id TEXT NOT NULL,
+     key TEXT NOT NULL,
+     value_json TEXT NOT NULL,
+     PRIMARY KEY (plugin_id, scope, owner_id, key)
+   );`,
 ];
 
 /** SQL rewriting a step path column from `rootId:/rest` to `/rootId/rest`; other values stay. */

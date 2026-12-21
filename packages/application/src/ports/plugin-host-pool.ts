@@ -1,4 +1,5 @@
 import type { DomainError, Result } from "@fdash/domain";
+import type { PluginAction, PluginCommandContext } from "../plugins.ts";
 
 /** Why a plugin host process ended. */
 export type PluginHostExitReason =
@@ -29,11 +30,27 @@ export interface PluginHelloAnswer {
   readonly uses: readonly string[];
 }
 
-/** A method call into plugin code. `method` is one of the host methods of the plugin RPC contract. */
-export interface PluginHostCall {
+/**
+ * A call into plugin code (a guest export of the plugin runtime interface, ADR-0023). Only the
+ * exports the core uses so far are listed; the adapter maps them to and from the runtime messages.
+ */
+export type PluginGuestCall =
+  | { readonly method: "lifecycle.activate"; readonly event: string }
+  | {
+      readonly method: "commands.invoke";
+      readonly commandId: string;
+      readonly context: PluginCommandContext;
+    };
+
+/** What each guest call answers. */
+export interface PluginGuestResults {
+  readonly "lifecycle.activate": undefined;
+  readonly "commands.invoke": PluginAction;
+}
+
+export interface PluginHostCall<C extends PluginGuestCall = PluginGuestCall> {
   readonly pluginId: string;
-  readonly method: string;
-  readonly params: unknown;
+  readonly call: C;
   /** Who the call acts for (ADR-0020); always the owner in v1. */
   readonly caller: { readonly userId: string; readonly displayName: string };
   readonly timeoutMs: number;
@@ -82,8 +99,14 @@ export interface PluginHostPool {
    */
   activate(spec: PluginHostSpec): Promise<Result<PluginHelloAnswer, DomainError>>;
 
-  /** Calls a method of an active plugin. Returns the raw result for the caller to validate. */
-  call(request: PluginHostCall): Promise<Result<unknown, DomainError>>;
+  /**
+   * Calls a guest export of an active plugin; the answer is validated and mapped to core types
+   * (an invalid one fails with `PLUGIN_ERROR`). While a call runs, the plugin's host imports `log`,
+   * `kv` and `settings` are served for it; the others answer `unsupported` in a plugin host.
+   */
+  call<C extends PluginGuestCall>(
+    request: PluginHostCall<C>,
+  ): Promise<Result<PluginGuestResults[C["method"]], DomainError>>;
 
   /**
    * Deactivates one plugin (disable, idle shutdown). A host that serves no plugin any more is asked

@@ -1,4 +1,10 @@
-import type { CancellationSignal, Clock, JobAnswer, JobQuestion, RootRegistry } from "@fdash/application";
+import type {
+  CancellationSignal,
+  Clock,
+  ConflictAnswer,
+  ConflictQuestion,
+  RootRegistry,
+} from "@fdash/application";
 import type {
   DomainError,
   JobId,
@@ -18,7 +24,7 @@ export interface ExecutionReporter {
   stepStarted(ref: StepRef, current: VfsPath | undefined, partial: VfsPath | undefined): void;
   stepDone(step: JobStep): void;
   /** Asks the user; resolves `undefined` when the job is cancelled while it waits. */
-  ask(question: Omit<JobQuestion, "questionId">): Promise<JobAnswer | undefined>;
+  ask(question: Omit<ConflictQuestion, "questionId">): Promise<ConflictAnswer | undefined>;
   warn(message: string, fields?: Readonly<Record<string, unknown>>): void;
 }
 

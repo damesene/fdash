@@ -1,4 +1,5 @@
 import type { DomainError, Job, JobId, JobStatus, JobStep, Result, StepRef, UserId } from "@fdash/domain";
+import type { JobReport } from "../plugins.ts";
 
 export interface JobListFilter {
   /**
@@ -45,6 +46,15 @@ export interface JobRepository {
   appendLogs(jobId: JobId, entries: readonly JobLogEntry[]): Promise<Result<void, DomainError>>;
 
   /** Removes a job with its steps and logs. Missing job: `NOT_FOUND`. */
+  /**
+   * Stores the report a plugin task produced, once, before the job is saved as finished. It is
+   * removed with the job.
+   */
+  saveReport(jobId: JobId, report: JobReport): Promise<Result<void, DomainError>>;
+
+  /** The report of a job; `NOT_FOUND` when it has none. */
+  report(jobId: JobId): Promise<Result<JobReport, DomainError>>;
+
   delete(id: JobId): Promise<Result<void, DomainError>>;
 
   /**
