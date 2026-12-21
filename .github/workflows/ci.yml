@@ -64,6 +64,18 @@ jobs:
       - run: pnpm run typecheck
       - run: pnpm run test:perf
 
+  startup:
+    name: Startup time
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/setup
+      - run: pnpm run typecheck
+      # Median of 5 cold starts to health and to the first 10,000-entry listing, against budgets
+      # (docs/testing.md "Startup measurement"); the numbers go to the job summary.
+      - run: pnpm run measure:startup
+
   e2e:
     name: End-to-end (${{ matrix.project }} ${{ matrix.shard }})
     runs-on: ubuntu-latest
@@ -136,11 +148,14 @@ jobs:
           bundle=$(curl -fsS http://127.0.0.1:8080/ | grep -oE '/assets/[^"]+\.js' | head -1)
           curl -fsS "http://127.0.0.1:8080$bundle" | grep -q '${{ github.sha }}' \
             || { echo "The web bundle does not carry build ${{ github.sha }}"; exit 1; }
+      # Size budget, healthy start with a read-only root and PUID/PGID, --user, clean docker stop.
+      - name: Image size, hardening and stop
+        run: tooling/docker/check-image.sh fdash:ci "$GITHUB_STEP_SUMMARY"
 
   ci:
     name: CI
     if: always()
-    needs: [static, types, test, perf, e2e, docker]
+    needs: [static, types, test, perf, startup, e2e, docker]
     runs-on: ubuntu-latest
     steps:
       - name: Every job passed
