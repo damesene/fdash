@@ -144,8 +144,8 @@ export function nextJobCardChange(
 }
 
 /**
- * What the jobs indicator, the phone's strip and the header's jobs button say: active jobs and
- * their progress together, drafts waiting, and failed jobs still listed.
+ * What the jobs bar's All jobs button counts: active jobs and their progress together, drafts
+ * waiting, and failed jobs still listed.
  */
 export interface JobsSummary {
   /** Jobs queued, running, waiting for an answer or cancelling. */

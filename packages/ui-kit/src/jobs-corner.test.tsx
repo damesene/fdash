@@ -5,31 +5,10 @@ import { afterEach, describe, expect, it } from "vitest";
 import { Button } from "./button.tsx";
 import { CornerPanel } from "./corner-panel.tsx";
 import { type JobCardItem, JobCards } from "./job-cards.tsx";
-import { JobsIndicator } from "./jobs-indicator.tsx";
 import { ProgressBar } from "./progress-bar.tsx";
-import { ProgressRing } from "./progress-ring.tsx";
-import { ProgressStrip } from "./progress-strip.tsx";
 import { UiRoot } from "./ui-root.tsx";
 
 afterEach(cleanup);
-
-describe("ProgressRing", () => {
-  it("fills by the fraction and turns while the progress is unknown", () => {
-    const { rerender } = render(<ProgressRing fraction={0.4} label="40 %" />);
-    const ring = () => screen.getByRole("img", { name: "40 %" });
-    expect(ring().innerHTML).toContain('stroke-dasharray="40 100"');
-    expect(ring().getAttribute("class")).not.toContain("animate-spin");
-    rerender(<ProgressRing label="40 %" />);
-    expect(ring().getAttribute("class")).toContain("animate-spin");
-    rerender(<ProgressRing fraction={3} label="40 %" />);
-    expect(ring().innerHTML).toContain('stroke-dasharray="100 100"');
-  });
-
-  it("is hidden from assistive technology without a label", () => {
-    render(<ProgressRing fraction={0.4} />);
-    expect(screen.queryByRole("img")).toBeNull();
-  });
-});
 
 describe("ProgressBar", () => {
   it("is a named progress bar with its value in percent, or without one while unknown", () => {
@@ -38,41 +17,6 @@ describe("ProgressBar", () => {
     expect(bar.getAttribute("aria-valuenow")).toBe("25");
     rerender(<ProgressBar label="Progress of Copy" />);
     expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBeNull();
-  });
-});
-
-describe("JobsIndicator", () => {
-  it("is named by its label, says what it controls while open and toggles on click", () => {
-    const clicks: string[] = [];
-    const { rerender } = render(
-      <JobsIndicator
-        label="Jobs"
-        text="Jobs"
-        running={false}
-        expanded={false}
-        controls="panel"
-        onClick={() => clicks.push("x")}
-      />,
-    );
-    const button = screen.getByRole("button", { name: "Jobs" });
-    expect(button.getAttribute("aria-expanded")).toBe("false");
-    expect(button.getAttribute("aria-controls")).toBeNull();
-    fireEvent.click(button);
-    expect(clicks).toEqual(["x"]);
-    rerender(
-      <JobsIndicator
-        label="Jobs, 2 running, 40 %"
-        text="2"
-        running
-        fraction={0.4}
-        expanded
-        controls="panel"
-        onClick={() => undefined}
-      />,
-    );
-    const open = screen.getByRole("button", { name: "Jobs, 2 running, 40 %" });
-    expect(open.getAttribute("aria-controls")).toBe("panel");
-    expect(open.textContent).toBe("2");
   });
 });
 
@@ -184,39 +128,6 @@ describe("JobCards", () => {
       />,
     );
     expect(container.innerHTML).toBe("");
-  });
-});
-
-describe("ProgressStrip", () => {
-  it("is one button named by the progress, with the bar as its picture, that opens the jobs", () => {
-    const opened: string[] = [];
-    render(
-      <ProgressStrip
-        label="Jobs, 1 running, 10 %"
-        text="1 job running · 10 %"
-        fraction={0.1}
-        onOpen={() => opened.push("sheet")}
-      />,
-    );
-    const strip = screen.getByRole("button", { name: "Jobs, 1 running, 10 %" });
-    expect(strip.getAttribute("aria-haspopup")).toBe("dialog");
-    expect(within(strip).queryByRole("progressbar")).toBeNull();
-    fireEvent.click(strip);
-    expect(opened).toEqual(["sheet"]);
-  });
-
-  it("draws no bar while only drafts wait to be pasted", () => {
-    render(
-      <ProgressStrip
-        label="Jobs, 1 waiting to paste"
-        text="1 waiting to paste"
-        showProgress={false}
-        onOpen={() => undefined}
-      />,
-    );
-    const strip = screen.getByRole("button", { name: "Jobs, 1 waiting to paste" });
-    expect(within(strip).queryByRole("progressbar", { hidden: true })).toBeNull();
-    expect(strip.textContent).toBe("1 waiting to paste");
   });
 });
 

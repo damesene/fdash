@@ -5,7 +5,7 @@ import { START_JOB_COMMAND } from "../jobs/start-job.ts";
 import { hotlistItems } from "../user-data/hotlist.ts";
 import { MENU_OPENING_COMMANDS, SELECTION_MENU_COMMAND_IDS, SORT_COMMAND_IDS } from "./action-bar.ts";
 import { ACTION_BAR_MODES, DEFAULT_ACTION_BAR_ORDER } from "./action-bar-order.ts";
-import { FUNCTION_KEY_ENTRIES, headerItems } from "./bar-items.ts";
+import { FUNCTION_KEY_ENTRIES, HEADER_ENTRIES } from "./bar-items.ts";
 import { BROWSE_COMMANDS } from "./browse-commands.ts";
 import { COMMAND_ICONS, commandIcon, GENERIC_COMMAND_ICON } from "./command-icons.ts";
 import type { Command } from "./command-registry.ts";
@@ -38,10 +38,18 @@ const LISTS: Readonly<Record<string, readonly string[]>> = {
   "selection menu": SELECTION_MENU_COMMAND_IDS,
   "action bar (browsing)": DEFAULT_ACTION_BAR_ORDER.browsing,
   "action bar (selection)": DEFAULT_ACTION_BAR_ORDER.selection,
-  // The header with its jobs button (shown while jobs are there).
-  header: headerItems(() => true, { active: 1, queued: 0, waiting: 0, failed: 0 }).map(
-    (item) => item.commandId,
-  ),
+  header: HEADER_ENTRIES.map((entry) => entry.commandId),
+  // Every command a jobs bar chip or its All jobs button runs (owner decision 2026-12-21).
+  "jobs bar": [
+    "job.start",
+    "job.retry",
+    "job.answer",
+    "clipboard.clear",
+    "job.cancel",
+    "job.remove",
+    "job.showDetails",
+    "jobs.toggle",
+  ],
   "function keys": FUNCTION_KEY_ENTRIES.map((entry) => entry.commandId),
   "draft card": DRAFT_CARD_COMMAND_IDS,
   "job card": JOB_CARD_COMMAND_IDS,

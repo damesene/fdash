@@ -5,18 +5,15 @@ import {
   isActiveJob,
   JOB_ACTION_COMMAND_IDS,
   JOB_CARD_COMMAND_IDS,
-  type JobsSummary,
   jobsPanelList,
   progressFraction,
 } from "@fdash/web-core";
 import type { TFunction } from "i18next";
-import { reasonText } from "../features/errors/error-text.ts";
 import type { JobCorner } from "../features/jobs/use-job-corner.ts";
 import { draftTitle } from "./app-shell-parts.ts";
+import { type JobCommandEnabled, statusText } from "./job-status.ts";
+import { jobsBarModel } from "./jobs-bar-model.ts";
 import type { JobsModel } from "./layouts/layout-props.ts";
-
-/** Whether a job command applies to a job now (the command registry, with `targetJobId`). */
-export type JobCommandEnabled = (commandId: string, jobId: string) => boolean;
 
 /** Button text and accessible name of each job command. */
 const ACTIONS: Readonly<
@@ -43,15 +40,6 @@ function actions(
   return ids
     .filter((id) => isEnabled(id, job.id))
     .map((id) => ({ id, label: t(ACTIONS[id].label), name: t(ACTIONS[id].name, { label: job.label }) }));
-}
-
-/** A job's state in words, e.g. "Running" or "Failed: disk full". */
-function statusText(t: TFunction, job: JobDto): string {
-  if (job.status === "failed" && job.error !== undefined) {
-    return t("jobs.failedWith", { message: reasonText(t, job.error.code) });
-  }
-  if (job.status === "interrupted" && job.notResumable !== undefined) return t("jobs.notResumable");
-  return t(`jobs.status.${job.status}`);
 }
 
 /** A job as the jobs panel and sheet list it: state, progress, the item being worked on, actions. */
@@ -125,49 +113,9 @@ function draftCardItem(t: TFunction, draft: ClipboardDraft, isEnabled: JobComman
   return { ...draftListItem(t, draft, isEnabled), failed: false };
 }
 
-/** The parts of the indicator's and the strip's words: jobs running (and how far), drafts waiting. */
-function summaryParts(t: TFunction, summary: JobsSummary) {
-  const { active: count, waiting, percent } = summary;
-  const waitingText = waiting === 0 ? [] : [t("jobs.waiting", { count: waiting })];
-  if (count === 0) return { running: [], runningText: [], strip: [], waitingText };
-  if (percent === undefined) {
-    return {
-      running: [t("jobs.running", { count })],
-      runningText: [t("jobs.indicatorText", { count })],
-      strip: [t("jobs.stripText", { count })],
-      waitingText,
-    };
-  }
-  return {
-    running: [t("jobs.runningProgress", { count, percent })],
-    runningText: [t("jobs.indicatorTextProgress", { count, percent })],
-    strip: [t("jobs.stripTextProgress", { count, percent })],
-    waitingText,
-  };
-}
-
 /**
- * What the jobs indicator and the phone's strip say: their accessible name ("Jobs, 2 running, 40
- * %, 1 waiting to paste") and their text. Drafts are counted apart from running jobs.
- */
-export function jobsLabels(
-  t: TFunction,
-  summary: JobsSummary,
-): { readonly label: string; readonly text: string; readonly stripText: string } {
-  const parts = summaryParts(t, summary);
-  const said = [...parts.running, ...parts.waitingText];
-  if (said.length === 0) return { label: t("jobs.indicator"), text: t("jobs.indicator"), stripText: "" };
-  const separator = t("jobs.separator");
-  return {
-    label: [t("jobs.indicator"), ...said].join(", "),
-    text: [...parts.runningText, ...parts.waitingText].join(separator),
-    stripText: [...parts.strip, ...parts.waitingText].join(separator),
-  };
-}
-
-/**
- * The jobs as every layout gets them (`LayoutProps.jobs`): the corner's state, the list and the
- * cards, the clipboard drafts waiting to be pasted first in both.
+ * The jobs as every layout gets them (`LayoutProps.jobs`): the jobs bar, the list's state, the list
+ * and the cards, the clipboard drafts waiting to be pasted first in the list and the cards.
  */
 export function jobsModel(
   t: TFunction,
@@ -181,7 +129,8 @@ export function jobsModel(
     open: corner.open,
     pinned: corner.pinned,
     panelId: corner.panelId,
-    summary: corner.summary,
+    ...(corner.focusJobId === undefined ? {} : { focusJobId: corner.focusJobId }),
+    bar: jobsBarModel(t, jobs, corner.summary, corner, isEnabled),
     items: [
       ...list.drafts.map((draft) => draftListItem(t, draft, isEnabled)),
       ...list.jobs.map((job) => jobListItem(t, job, isEnabled)),

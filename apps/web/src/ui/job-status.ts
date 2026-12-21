@@ -1,0 +1,15 @@
+import type { JobDto } from "@fdash/contracts";
+import type { TFunction } from "i18next";
+import { reasonText } from "../features/errors/error-text.ts";
+
+/** Whether a job command applies to a job now (the command registry, with `targetJobId`). */
+export type JobCommandEnabled = (commandId: string, jobId: string) => boolean;
+
+/** A job's state in words, e.g. "Running" or "Failed: disk full". */
+export function statusText(t: TFunction, job: JobDto): string {
+  if (job.status === "failed" && job.error !== undefined) {
+    return t("jobs.failedWith", { message: reasonText(t, job.error.code) });
+  }
+  if (job.status === "interrupted" && job.notResumable !== undefined) return t("jobs.notResumable");
+  return t(`jobs.status.${job.status}`);
+}

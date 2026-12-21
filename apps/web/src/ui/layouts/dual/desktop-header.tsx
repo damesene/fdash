@@ -1,4 +1,4 @@
-import { AppIcon, Button, CountBadges, LeadingIcon } from "@fdash/ui-kit";
+import { AppIcon, Button, LeadingIcon } from "@fdash/ui-kit";
 import { useTranslation } from "react-i18next";
 import { APP_ICON_SRC } from "../app-icon.ts";
 import { HeaderNotices } from "../header-notices.tsx";
@@ -23,14 +23,11 @@ export function DesktopHeader({ notice, connected, actions, run }: HeaderModel) 
             key={action.commandId}
             className="min-w-0"
             aria-label={action.name === action.label ? undefined : action.name}
-            aria-expanded={action.disclosure?.expanded}
-            aria-controls={action.disclosure?.expanded === true ? action.disclosure.controls : undefined}
             disabled={!action.enabled}
             onClick={() => run(action.commandId)}
           >
             <LeadingIcon name={action.icon} />
             <span className="block min-w-0 truncate">{action.label}</span>
-            <CountBadges badges={action.badges} placement="inline" />
           </Button>
         ))}
       </div>

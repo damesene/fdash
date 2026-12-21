@@ -10,7 +10,7 @@ export interface CornerPanelProps {
   readonly pinned: boolean;
   /** A click elsewhere, or Escape, while not pinned: the owner closes the panel. */
   readonly onClose: () => void;
-  /** The control the panel rises from (its toggle), at the bottom-right corner. */
+  /** What the panel rises from at the bottom (the jobs bar, or an empty strip while it is hidden). */
   readonly anchor: ReactNode;
   readonly children: ReactNode;
 }
@@ -20,15 +20,15 @@ export interface CornerPanelProps {
  * 2026-12-20): docked above it and aligned to its right edge, never a centred dialog. It is not
  * modal and does not take focus, so the file panels keep the keyboard, and focus moving elsewhere
  * (a dialog a job asks with) does not close it; clicking the control again toggles it through the
- * owner. The control's hit area is clipped to the panel's corner (it would reach past the window).
+ * owner. The anchor's hit areas are clipped to it (they would reach past the window).
  */
 export function CornerPanel({ title, open, pinned, onClose, anchor, children }: CornerPanelProps) {
   const container = usePortalContainer();
   const anchorRef = useRef<HTMLSpanElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const keep = (event: { readonly target: EventTarget | null; preventDefault: () => void }) => {
-    // The toggle, and any other control of the panel (the header's jobs button, `aria-controls`
-    // naming an element in it), handles its own clicks; a pinned panel ignores the rest.
+    // The anchor (the jobs bar), and any other control of the panel (`aria-controls` naming an
+    // element in it), handles its own clicks; a pinned panel ignores the rest.
     if (pinned || isToggle(event.target, anchorRef.current, contentRef.current)) event.preventDefault();
   };
   return (

@@ -1,7 +1,7 @@
 import type { JobDto } from "@fdash/contracts";
 import { describe, expect, it } from "vitest";
 import { createI18n } from "../i18n/i18n.ts";
-import { jobCardItem, jobsLabels, jobsModel } from "./job-items.ts";
+import { jobCardItem, jobsModel } from "./job-items.ts";
 
 const { t } = createI18n();
 
@@ -36,37 +36,6 @@ describe("job items", () => {
       showProgress: false,
     });
     expect(card.actions.map((action) => action.name)).toEqual(['Dismiss Copy "a.txt" to /work/dst']);
-  });
-
-  it("name the jobs indicator and the phone's strip by the running jobs and their progress", () => {
-    expect(jobsLabels(t, { active: 0, queued: 0, waiting: 0, failed: 0 })).toEqual({
-      label: "Jobs",
-      text: "Jobs",
-      stripText: "",
-    });
-    expect(jobsLabels(t, { active: 1, queued: 0, waiting: 0, failed: 0 })).toEqual({
-      label: "Jobs, 1 running",
-      text: "1",
-      stripText: "1 job running",
-    });
-    expect(jobsLabels(t, { active: 2, queued: 0, waiting: 0, failed: 0, percent: 40 })).toEqual({
-      label: "Jobs, 2 running, 40 %",
-      text: "2 · 40 %",
-      stripText: "2 jobs running · 40 %",
-    });
-  });
-
-  it("count the drafts waiting to be pasted apart from the running jobs", () => {
-    expect(jobsLabels(t, { active: 0, queued: 0, waiting: 1, failed: 0 })).toEqual({
-      label: "Jobs, 1 waiting to paste",
-      text: "1 waiting to paste",
-      stripText: "1 waiting to paste",
-    });
-    expect(jobsLabels(t, { active: 1, queued: 0, waiting: 2, failed: 0, percent: 10 })).toEqual({
-      label: "Jobs, 1 running, 10 %, 2 waiting to paste",
-      text: "1 · 10 % · 2 waiting to paste",
-      stripText: "1 job running · 10 % · 2 waiting to paste",
-    });
   });
 
   it("list the drafts first as not started, with a Start icon button (disabled where it cannot go) and an X", () => {
@@ -118,5 +87,79 @@ describe("job items", () => {
       { id: "clipboard.clear", label: "Discard", name: "Discard Move · Alien.mkv", icon: "discard" },
     ]);
     expect(model.items[1]?.actions[0]?.disabled).toBe(true);
+  });
+
+  it("draw the jobs bar's chips newest first, with their glyph buttons named after the job", () => {
+    const draft = job("draft", {
+      id: "d",
+      createdAt: 3,
+      draft: { mode: "copy", sources: [{ rootId: "work", segments: ["a.txt"] }] },
+    });
+    const failed = job("interrupted", { id: "f", createdAt: 2, label: "Pack c" });
+    const running = job("running", { id: "r", createdAt: 1 });
+    const corner = {
+      open: true,
+      pinned: false,
+      panelId: "list",
+      summary: { active: 1, queued: 0, waiting: 1, failed: 1, percent: 25 },
+      cards: { drafts: [], cards: [], more: 0 },
+      focusJobId: "f",
+      toggle: () => undefined,
+      show: () => undefined,
+      togglePin: () => undefined,
+      dismiss: () => undefined,
+    };
+    const model = jobsModel(
+      t,
+      corner,
+      [running, failed, draft],
+      () => undefined,
+      (id) => id !== "job.start",
+    );
+    expect(model.focusJobId).toBe("f");
+    expect(model.bar?.label).toBe("Pending jobs");
+    expect(model.bar?.all).toEqual({
+      name: "All jobs (1 running, 1 waiting to paste, 1 failed)",
+      badges: [
+        { count: 2, tone: "default" },
+        { count: 1, tone: "danger" },
+      ],
+      expanded: true,
+      controls: "list",
+    });
+    expect(model.bar?.items).toEqual([
+      {
+        id: "d",
+        label: "Copy · a.txt",
+        tone: "waiting",
+        lead: { commandId: "job.start", name: "Start Copy · a.txt here", disabled: true, icon: "start" },
+        end: { commandId: "clipboard.clear", name: "Discard Copy · a.txt" },
+        details: { commandId: "job.showDetails", name: "Copy · a.txt: Not started" },
+      },
+      {
+        id: "f",
+        label: "Pack c",
+        tone: "failed",
+        lead: { commandId: "job.retry", name: "Retry Pack c", icon: "retry" },
+        end: { commandId: "job.remove", name: "Remove Pack c" },
+        details: { commandId: "job.showDetails", name: "Pack c: Interrupted" },
+      },
+      {
+        id: "r",
+        label: 'Copy "a.txt" to /work/dst',
+        tone: "plain",
+        end: { commandId: "job.cancel", name: 'Cancel Copy "a.txt" to /work/dst' },
+        details: { commandId: "job.showDetails", name: 'Copy "a.txt" to /work/dst: Running, 25 %' },
+        progress: { label: 'Progress of Copy "a.txt" to /work/dst', fraction: 0.25 },
+      },
+    ]);
+    const idle = jobsModel(
+      t,
+      corner,
+      [job("succeeded")],
+      () => undefined,
+      () => true,
+    );
+    expect(idle.bar).toBeNull();
   });
 });

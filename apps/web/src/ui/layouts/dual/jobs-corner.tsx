@@ -1,17 +1,17 @@
-import { CornerPanel, cn, Icon, IconButton, JobCards, JobsDrawer, JobsIndicator } from "@fdash/ui-kit";
+import { CornerPanel, cn, Icon, IconButton, JobCards, JobsDrawer } from "@fdash/ui-kit";
 import { useTranslation } from "react-i18next";
-import { jobsLabels } from "../../job-items.ts";
+import { JobsBarSlot } from "../jobs-bar-slot.tsx";
 import type { JobsModel } from "../layout-props.ts";
 
 /**
- * The jobs in the bottom-right corner of the dual layout (owner decision 2026-12-20): the
- * indicator (count and progress ring), the jobs panel rising from it (pinnable) and the cards of
- * the user's jobs above it. Its parent is positioned, so the cards sit over the panels' corner.
+ * The jobs of the dual layout: the jobs bar above the function keys while something is pending
+ * (owner decision 2026-12-21, replacing the corner indicator of 2026-12-20), the jobs panel rising
+ * from its right end (pinnable; opened by All jobs, a chip's label or the jobs key also while the
+ * bar is hidden) and the cards of the user's jobs above it. Its parent is positioned, so the
+ * cards sit over the panels' corner.
  */
 export function JobsCorner({ jobs }: { readonly jobs: JobsModel }) {
   const { t } = useTranslation();
-  const labels = jobsLabels(t, jobs.summary);
-  const { percent } = jobs.summary;
   const runOn = (jobId: string, commandId: string) => jobs.run(commandId, { targetJobId: jobId });
   return (
     <>
@@ -30,15 +30,9 @@ export function JobsCorner({ jobs }: { readonly jobs: JobsModel }) {
         pinned={jobs.pinned}
         onClose={() => jobs.run("jobs.toggle")}
         anchor={
-          <JobsIndicator
-            label={labels.label}
-            text={labels.text}
-            running={jobs.summary.active > 0}
-            {...(percent === undefined ? {} : { fraction: percent / 100 })}
-            expanded={jobs.open}
-            controls={jobs.panelId}
-            onClick={() => jobs.run("jobs.toggle")}
-          />
+          <div className="min-w-0 flex-1">
+            <JobsBarSlot jobs={jobs} />
+          </div>
         }
       >
         <JobsDrawer
@@ -48,6 +42,7 @@ export function JobsCorner({ jobs }: { readonly jobs: JobsModel }) {
           progressLabel={(label) => t("jobs.progress", { label })}
           items={jobs.items}
           onAction={runOn}
+          {...(jobs.focusJobId === undefined ? {} : { focusId: jobs.focusJobId })}
           headerAction={
             <IconButton
               label={t("jobs.pin")}

@@ -10,14 +10,14 @@ import {
 import { useEffect, useState } from "react";
 import type { LayoutProps } from "../layout-props.ts";
 import { ShellFrame } from "../shell-frame.tsx";
-import { JobsStrip } from "./jobs-strip.tsx";
+import { JobsSheet } from "./jobs-sheet.tsx";
 import { PhoneActionBar } from "./phone-action-bar.tsx";
 import { PhoneHeader } from "./phone-header.tsx";
 import { SingleWorkspace } from "./single-workspace.tsx";
 
 /**
  * The single layout (brief 11.2, 11.7): the phone header, the shown tab with its tab strip, path
- * bar and paged tabs, the jobs' progress strip and the action bar. Which page the pager shows (the
+ * bar and paged tabs, the jobs bar and the action bar. Which page the pager shows (the
  * phantom "Bookmarks" page) is this layout's own state.
  */
 export function SingleLayout({ frame, header, workspace: model, bar, jobs }: LayoutProps) {
@@ -38,7 +38,7 @@ export function SingleLayout({ frame, header, workspace: model, bar, jobs }: Lay
       header={<PhoneHeader {...header} />}
       bar={
         <>
-          <JobsStrip jobs={jobs} />
+          <JobsSheet jobs={jobs} />
           <PhoneActionBar {...bar} />
         </>
       }

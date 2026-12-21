@@ -145,4 +145,12 @@ describe("jobsBarAllItem", () => {
       ],
     });
   });
+
+  it("shows only the danger count when only failed jobs are left, and a draft alone in the default one", () => {
+    const failedOnly = jobsBarAllItem(jobsSummary([job("f", "failed", 1)]), true);
+    expect(failedOnly.badges).toEqual([{ count: 1, tone: "danger" }]);
+    expect(failedOnly.nameParts).toEqual([{ labelKey: "jobs.failed", count: 1 }]);
+    const draftOnly = jobsBarAllItem(jobsSummary([draft("d", 1)]), false);
+    expect(draftOnly).toMatchObject({ enabled: false, badges: [{ count: 1, tone: "default" }] });
+  });
 });

@@ -42,7 +42,7 @@ import { headerNotice } from "./app-shell-parts.ts";
 import { commandView } from "./command-icon.ts";
 import { jobsModel } from "./job-items.ts";
 import { JobQuestions } from "./job-questions.tsx";
-import { headerActions, jobsDisclosure } from "./layouts/header-actions.ts";
+import { headerActions } from "./layouts/header-actions.ts";
 import { LAYOUTS } from "./layouts/layouts.ts";
 import { PluginDialogs } from "./plugin-dialogs.tsx";
 import { ShellDialogs, shellDialogOpen } from "./shell-dialogs.tsx";
@@ -130,7 +130,8 @@ export function AppShell({
     clipboard: clipboard.actions,
     jobs,
     runJobAction: jobActions.run,
-    ...{ toggleJobs: corner.toggle, showJob: corner.show },
+    toggleJobs: corner.toggle,
+    showJob: corner.show,
     toggleJobsPin: corner.togglePin,
     dismissJobCard: corner.dismiss,
     setQuestions,
@@ -220,9 +221,8 @@ export function AppShell({
             connected: data.connected,
             actions: headerActions(
               t,
-              headerItems((commandId) => registry.isEnabled(commandId, commandContext), corner.summary),
+              headerItems((commandId) => registry.isEnabled(commandId, commandContext)),
               (commandId) => commandView(t, registry, commandId, commandContext),
-              jobsDisclosure(corner),
             ),
             run,
           }}

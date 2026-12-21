@@ -69,7 +69,6 @@ export { type JobCardItem, JobCards, type JobCardsProps } from "./job-cards.tsx"
 export type { JobChipButton, JobChipItem } from "./job-chip.tsx";
 export { JobsBar, type JobsBarProps } from "./jobs-bar.tsx";
 export { type JobItem, JobsDrawer, type JobsDrawerProps } from "./jobs-drawer.tsx";
-export { JobsIndicator, type JobsIndicatorProps } from "./jobs-indicator.tsx";
 export { KeyRecorder, type KeyRecorderProps, type RecordedKey } from "./key-recorder.tsx";
 export { Keycap, type KeycapProps } from "./keycap.tsx";
 export { LeadingIcon } from "./leading-icon.tsx";
@@ -77,8 +76,6 @@ export { Menu, type MenuAnchor, type MenuItem, type MenuProps, pointAnchor } fro
 export { Modal, type ModalProps } from "./modal.tsx";
 export { PathBar, type PathBarProps, type PathCrumb } from "./path-bar.tsx";
 export { ProgressBar, type ProgressBarProps } from "./progress-bar.tsx";
-export { ProgressRing, type ProgressRingProps } from "./progress-ring.tsx";
-export { ProgressStrip, type ProgressStripProps } from "./progress-strip.tsx";
 export { PullIndicator, type PullIndicatorProps, type PullPhase } from "./pull-indicator.tsx";
 export { ReorderList, type ReorderListItem, type ReorderListProps } from "./reorder-list.tsx";
 export { Sheet, type SheetProps } from "./sheet.tsx";

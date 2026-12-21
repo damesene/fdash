@@ -109,7 +109,7 @@ export const JOB_COMMANDS: readonly JobCommand[] = [
   onJob(
     "job.showDetails",
     "commands.job.showDetails",
-    "jobs",
+    "info",
     () => true,
     (context, job) => context.showJob(job.id),
   ),

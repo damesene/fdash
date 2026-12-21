@@ -10,8 +10,8 @@ import { useSplit } from "./use-split.ts";
 
 /**
  * The dual layout (brief 11.2, 11.6): the desktop header, two panels side by side with a splitter
- * between them (the ratio per device, owner decision 2026-12-20) and the function-key bar with the
- * jobs in its bottom-right corner.
+ * between them (the ratio per device, owner decision 2026-12-20), the jobs bar while something is
+ * pending (owner decision 2026-12-21) with the jobs panel rising from it, and the function-key bar.
  */
 export function DualLayout({ frame, header, workspace: model, bar, jobs }: LayoutProps) {
   const { t } = useTranslation();
@@ -41,11 +41,11 @@ export function DualLayout({ frame, header, workspace: model, bar, jobs }: Layou
       slots={frame}
       header={<DesktopHeader {...header} />}
       bar={
-        <div className="relative flex min-w-0 border-t border-border bg-statusbar-bg">
-          <div className="min-w-0 flex-1">
+        <div className="relative flex min-w-0 flex-col">
+          <JobsCorner jobs={jobs} />
+          <div className="min-w-0 border-t border-border bg-statusbar-bg">
             <FunctionKeys {...bar} />
           </div>
-          <JobsCorner jobs={jobs} />
         </div>
       }
     >
