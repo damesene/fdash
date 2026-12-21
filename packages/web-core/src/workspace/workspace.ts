@@ -49,6 +49,8 @@ function withTrails(before: WorkspaceState, after: WorkspaceState): WorkspaceSta
     const tabs = panel.tabs.map((tab) => {
       const old = previous.get(tab.id);
       if (old === undefined || old === tab || sameLocation(old.location, tab.location)) return tab;
+      // The action set the trail itself (`navigate` with `freshTrail`).
+      if (tab.trail !== old.trail) return tab;
       changed = true;
       return { ...tab, trail: trailAfter(old.trail, tab.location) };
     });
@@ -144,6 +146,7 @@ function reduce(state: WorkspaceState, action: WorkspaceAction): WorkspaceState 
           history: { back: pushLimited(tab.history.back, tab.location), forward: [] },
           selection: [],
           cursor: action.cursor ?? null,
+          ...(action.freshTrail === true ? { trail: action.location } : {}),
         };
       });
     case "back":

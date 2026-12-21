@@ -66,7 +66,8 @@ export function usePanelHandlers(options: {
       void resolveTypedPath(client, text).then((result) => {
         if (!result.ok) return setMessage(panel, errorText(t, result.error));
         if (result.value === null) return setMessage(panel, t("panel.pathNotFolder", { path: text }));
-        navigateIn(navigation(), panel, result.value.location);
+        // A path other than the shown folder starts a new breadcrumb trail; the same one keeps it.
+        navigateIn(navigation(), panel, result.value.location, null, { freshTrail: true });
         focusList(panel);
       });
     },

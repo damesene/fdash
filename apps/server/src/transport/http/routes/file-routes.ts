@@ -1,5 +1,5 @@
 import { Readable } from "node:stream";
-import { fromPathDto } from "@fdash/adapters-node";
+import { fromPathDto, toPathDto } from "@fdash/adapters-node";
 import { ByteSourceError } from "@fdash/application";
 import { API_PREFIX, routes } from "@fdash/contracts";
 import {
@@ -72,6 +72,12 @@ export function registerFileRoutes(app: FastifyInstance, context: HttpContext): 
     if (!path.ok) return path;
     const entry = await useCases.statEntry.execute(identity, path.value);
     return entry.ok ? ok(toEntryDto(entry.value)) : entry;
+  });
+
+  // Syntax only: nothing is read, so there is no use case and no access check to make.
+  registerRoute(app, context, routes.parsePath, ({ query }) => {
+    const path = pathFromQuery(query.path);
+    return path.ok ? ok({ path: toPathDto(path.value) }) : path;
   });
 
   // File content is streamed, so this route is registered by hand; request validation and the

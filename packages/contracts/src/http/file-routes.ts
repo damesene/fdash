@@ -74,6 +74,18 @@ export const fileRoutes = {
     response: EntrySchema,
     mutating: false,
   },
+  /**
+   * The structured form of a path text, without looking at the filesystem: the app opens a typed
+   * path or a loaded address that does not exist (it then shows the folder's "does not exist"
+   * error). `VALIDATION_ERROR` or `INVALID_NAME` when the text is not a valid path.
+   */
+  parsePath: {
+    method: "GET",
+    path: "/fs/parse",
+    query: z.object({ path: VfsPathTextSchema }),
+    response: z.object({ path: VfsPathSchema }),
+    mutating: false,
+  },
   /** Streams file content; the response is raw bytes, not JSON. Supports `Range`. */
   content: {
     method: "GET",

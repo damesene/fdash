@@ -10,13 +10,16 @@ import type { BrowseContext } from "./browse-context.ts";
 /**
  * Shows `location` in a panel's active tab, or in a new tab of that panel when the active one is
  * locked; the panel becomes the active one. Every navigation (keys, breadcrumbs, a typed path) goes
- * through here, so locks behave the same everywhere.
+ * through here, so locks behave the same everywhere. `freshTrail` drops the deeper folders of the
+ * breadcrumb trail when the folder changes (a typed path or a loaded address, owner decision
+ * 2026-12-21).
  */
 export function navigateIn(
   context: Pick<BrowseContext, "workspace" | "dispatch" | "newTabId">,
   panel: PanelIndex,
   location: TabLocation,
   cursor: EntryNameDto | null = null,
+  options: { readonly freshTrail?: boolean } = {},
 ): void {
   const tab = activeTab(context.workspace, panel);
   context.dispatch({ type: "focusPanel", panel });
@@ -31,7 +34,12 @@ export function navigateIn(
     });
     return;
   }
-  context.dispatch({ type: "navigate", location, cursor });
+  context.dispatch({
+    type: "navigate",
+    location,
+    cursor,
+    ...(options.freshTrail === true ? { freshTrail: true } : {}),
+  });
 }
 
 /** Shows `location` in the active panel ({@link navigateIn}). */

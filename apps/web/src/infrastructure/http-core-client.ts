@@ -105,6 +105,10 @@ export class HttpCoreClient implements CoreClient {
     return this.#caller.call(routes.stat, { query: { path }, signal: options.signal });
   }
 
+  parsePath(path: string, options: CallOptions = {}) {
+    return this.#caller.call(routes.parsePath, { query: { path }, signal: options.signal });
+  }
+
   getSettings() {
     return this.#caller.call(routes.getSettings);
   }

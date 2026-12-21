@@ -286,6 +286,26 @@ describe("loading an address", () => {
     expect(decodeHistoryEntry(history.current().state)).toEqual({ index: 0, shown: src });
   });
 
+  it("drops the deeper crumbs of the restored trail when a loaded address opens a folder on it", async () => {
+    // The device restored a tab in `src` that came back up from `lib`: `lib` is still on the trail.
+    const restored = [
+      { type: "navigate", location: lib },
+      { type: "navigate", location: src },
+    ].reduce<WorkspaceState>(
+      (state, action) => workspaceReducer(state, action as WorkspaceAction),
+      createWorkspace({ panels: ["l", "r"], tabs: ["x", "y"] }),
+    );
+    expect(activeTab(restored).trail).toEqual(lib);
+    const history = new MemoryNavigationHistory({ entries: [{ address: "/?path=/work", state: null }] });
+    const app = setup({
+      history,
+      workspace: store(restored),
+      resolve: () => Promise.resolve({ ok: true, location: work }),
+    });
+    await Promise.resolve();
+    expect(app.shown()).toMatchObject({ location: work, trail: work });
+  });
+
   it("reopens the folder after a reload without asking the core, and Back still works", () => {
     const first = setup();
     first.go(work);

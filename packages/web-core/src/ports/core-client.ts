@@ -83,6 +83,11 @@ export interface CoreClient {
     options?: { readonly showHidden?: boolean; readonly cursor?: string },
   ): Promise<ClientResult<RouteResponse<typeof routes.listDirectory>>>;
   stat(path: string, options?: CallOptions): Promise<ClientResult<RouteResponse<typeof routes.stat>>>;
+  /** The structured form of a path text; the core parses it without looking at the filesystem. */
+  parsePath(
+    path: string,
+    options?: CallOptions,
+  ): Promise<ClientResult<RouteResponse<typeof routes.parsePath>>>;
   /** The caller's settings with their revision. */
   getSettings(): Promise<ClientResult<RouteResponse<typeof routes.getSettings>>>;
   /**

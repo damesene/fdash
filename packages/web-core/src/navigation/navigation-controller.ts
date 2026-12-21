@@ -162,6 +162,8 @@ export class NavigationController implements BackEntries {
         { workspace: state, dispatch: (action) => workspace.dispatch(action), newTabId: workspace.newTabId },
         state.activePanel,
         location,
+        null,
+        { freshTrail: true },
       );
     });
   }

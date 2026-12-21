@@ -64,9 +64,16 @@ test("a name with spaces, %, #, ? and accents round-trips through the address", 
   await app.history.expectAddress(address);
 });
 
-test("an address whose folder is gone shows the roots overview at /", async ({ page }) => {
+test("an address whose folder is gone opens it and shows that it does not exist", async ({ page }) => {
   const app = new FdashApp(page);
   await app.history.open("/?path=/work/gone");
+  await app.any.expectListError("does not exist");
+  await app.history.expectAddress("/?path=/work/gone");
+});
+
+test("an address naming a file shows the roots overview at /", async ({ page }) => {
+  const app = new FdashApp(page);
+  await app.history.open("/?path=/work/src/a.txt");
   await app.any.expectFolder("Roots");
   await app.history.expectAddress("/");
 });
