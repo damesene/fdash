@@ -1,5 +1,7 @@
 import type { PluginManifestInfo } from "@fdash/application";
 import {
+  checkWhen,
+  formatWhenError,
   newerManifestVersion,
   PLUGIN_MANIFEST_VERSION,
   type PluginManifest,
@@ -37,7 +39,42 @@ export function manifestFromJson(raw: unknown): Result<PluginManifestInfo, Domai
       }),
     );
   }
+  const problem = whenClauses(parsed.data)
+    .map(({ field, source }) => {
+      const checked = checkWhen(source);
+      return checked.ok ? undefined : `${field}: ${formatWhenError(source, checked.error)}`;
+    })
+    .find((found) => found !== undefined);
+  if (problem !== undefined) {
+    return err(
+      domainError("VALIDATION_ERROR", `manifest.json is invalid: ${problem}`, {
+        issues: [problem],
+        issueCount: 1,
+      }),
+    );
+  }
   return ok(toInfo(parsed.data));
+}
+
+/** Every when clause of a manifest with the field it is in (`contributes.commands.0.when`). */
+function whenClauses(manifest: {
+  readonly contributes: { readonly commands: readonly { readonly when?: string | undefined }[] };
+}): readonly { readonly field: string; readonly source: string }[] {
+  return manifest.contributes.commands.flatMap((command, index) =>
+    command.when === undefined ? [] : [{ field: `contributes.commands.${index}.when`, source: command.when }],
+  );
+}
+
+/**
+ * Context keys the manifest's when clauses read that this fdash does not know (ADR-0025): they
+ * evaluate to `undefined`, so the commands stay hidden; the discovery logs them once per plugin.
+ */
+export function unknownWhenKeys(manifest: PluginManifestInfo): readonly string[] {
+  const keys = whenClauses(manifest).flatMap(({ source }) => {
+    const checked = checkWhen(source);
+    return checked.ok ? checked.unknownKeys : [];
+  });
+  return [...new Set(keys)];
 }
 
 function toInfo(manifest: PluginManifest): PluginManifestInfo {

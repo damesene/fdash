@@ -3,7 +3,7 @@ import { join } from "node:path";
 import type { DiscoveredPlugin, Logger, PluginDiscovery } from "@fdash/application";
 import { compareVersions, domainError, type PluginSource, parseVersion } from "@fdash/domain";
 import { readJsonFile } from "../storage/atomic-json-file.ts";
-import { manifestFromJson } from "./manifest-mapping.ts";
+import { manifestFromJson, unknownWhenKeys } from "./manifest-mapping.ts";
 
 export interface FsPluginDiscoveryOptions {
   /** Built-in plugins, `<builtinDir>/<id>/manifest.json` (brief 8.3). */
@@ -28,7 +28,7 @@ export class FsPluginDiscovery implements PluginDiscovery {
   async discover(): Promise<readonly DiscoveredPlugin[]> {
     const found: DiscoveredPlugin[] = [];
     for (const id of await this.#folders(this.#options.builtinDir)) {
-      found.push(await readPackage("builtin", join(this.#options.builtinDir, id), id, undefined));
+      found.push(this.#warn(await readPackage("builtin", join(this.#options.builtinDir, id), id, undefined)));
     }
     for (const id of await this.#folders(this.#options.installedDir)) {
       const versions = (await this.#folders(join(this.#options.installedDir, id))).sort(newestFirst);
@@ -41,9 +41,25 @@ export class FsPluginDiscovery implements PluginDiscovery {
           ignored,
         });
       }
-      found.push(await readPackage("installed", join(this.#options.installedDir, id, newest), id, newest));
+      found.push(
+        this.#warn(await readPackage("installed", join(this.#options.installedDir, id, newest), id, newest)),
+      );
     }
     return found;
+  }
+
+  /** Logs, once per plugin, the when-clause keys this fdash does not know (ADR-0025). */
+  #warn(plugin: DiscoveredPlugin): DiscoveredPlugin {
+    if (plugin.kind === "valid") {
+      const keys = unknownWhenKeys(plugin.manifest);
+      if (keys.length > 0) {
+        this.#options.logger.warn("Plugin when clauses read unknown context keys; they count as unset", {
+          pluginId: plugin.manifest.id,
+          keys,
+        });
+      }
+    }
+    return plugin;
   }
 
   /** Sub-folders of `dir` by name, without hidden ones; none when `dir` is missing or unreadable. */

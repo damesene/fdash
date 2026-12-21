@@ -97,6 +97,30 @@ describe("FsPluginDiscovery", () => {
     });
   });
 
+  it("fails a plugin whose when clause has a syntax error and warns once about unknown keys", async () => {
+    const commands = (when: string, other: string) => ({
+      contributes: {
+        commands: [
+          { id: "x.a", title: "A", placements: ["palette"], when },
+          { id: "x.b", title: "B", placements: ["palette"], when: other },
+        ],
+      },
+    });
+    write(join(temp.path, "app-plugins", "broken"), manifest("broken", "1.0.0", commands("ok", "a &&")));
+    write(
+      join(temp.path, "app-plugins", "future"),
+      manifest("future", "1.0.0", commands("fancy && selectionCount > 0", "fancy || newer")),
+    );
+    const [broken, future] = await discovery.discover();
+    expect(broken?.kind === "invalid" ? broken.problem.message : "valid").toBe(
+      "manifest.json is invalid: contributes.commands.1.when: when 'a &&': Unexpected end of the clause at position 4",
+    );
+    expect(future?.kind).toBe("valid");
+    expect(logger.records.filter((record) => record.message.includes("unknown context keys"))).toEqual([
+      expect.objectContaining({ fields: { pluginId: "future", keys: ["fancy", "newer"] } }),
+    ]);
+  });
+
   it("finds nothing when the folders do not exist", async () => {
     expect(await discovery.discover()).toEqual([]);
     expect(logger.records).toEqual([]);
