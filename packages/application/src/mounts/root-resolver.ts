@@ -25,6 +25,11 @@ import {
   setClientMounts,
 } from "./mount-table.ts";
 
+/** The mounts `root` lies in, innermost first. */
+function* mountChainOf(root: VfsPath): Generator<MountSpec> {
+  for (let mount = root.mount; mount !== undefined; mount = mount.source.mount) yield mount;
+}
+
 export interface RootResolverOptions {
   readonly registry: RootRegistry;
   /** Absent until plugins exist (M5): mounted roots then fail with `UNSUPPORTED`. */
@@ -152,6 +157,23 @@ export class RootResolver {
       }
     }
     return roots;
+  }
+
+  /**
+   * Closes every open mount whose provider belongs to `pluginId` (the plugin was disabled or
+   * removed), with the mounts nested in them. Returns the closed root directories.
+   */
+  async closeMountsOf(pluginId: string): Promise<readonly VfsPath[]> {
+    const prefix = `${pluginId}.`;
+    const closed: VfsPath[] = [];
+    const ofPlugin = (root: VfsPath) =>
+      [...mountChainOf(root)].some((spec) => spec.providerId.startsWith(prefix));
+    for (;;) {
+      const roots = [...this.#table.entries.values()].map((entry) => entry.root);
+      const next = roots.filter((root) => ofPlugin(root)).sort((a, b) => a.mountDepth - b.mountDepth)[0];
+      if (next === undefined) return closed;
+      closed.push(...(await this.close(next)));
+    }
   }
 
   /** Mounts currently tracked (for diagnostics and tests). */

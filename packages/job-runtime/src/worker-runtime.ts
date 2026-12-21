@@ -1,6 +1,5 @@
 import {
   errorToDto,
-  planFromDto,
   progressToDto,
   questionToDto,
   resultToDto,
@@ -25,11 +24,11 @@ import {
   type WorkerStep,
   type WorkerToSupervisor,
 } from "@fdash/contracts";
-import { domainError, type JobId, type JobResult, type StepRef } from "@fdash/domain";
+import { domainError, type JobResult, type StepRef } from "@fdash/domain";
 import { runCleanupJob } from "./cleanup-job.ts";
-import { executePlan } from "./executor/plan-executor.ts";
 import type { ExecutionOutcome, ExecutionReporter } from "./executor/types.ts";
 import { type NewQuestion, PendingQuestions } from "./pending-questions.ts";
+import { runPlanJob } from "./plan-job.ts";
 import { pluginTaskResult } from "./plugin-task/plugin-task-result.ts";
 import { StoreRequests } from "./plugin-task/store-requests.ts";
 
@@ -224,27 +223,24 @@ export class WorkerRuntime {
       );
     }
     if (job.kind === "pluginTask") throw new Error("plugin tasks run in #runPluginTask");
-    const plan = planFromDto(job.plan);
-    if (!plan.ok) return { status: "failed", result: {}, error: plan.error };
-    try {
-      return await executePlan({
-        jobId: job.id as JobId,
-        plan: plan.value,
-        roots: this.#options.roots(job.roots),
-        completedSteps: completed,
-        signal: this.#abort.signal,
-        reporter: this.#reporter(),
-        clock: { now: () => this.#options.timers.now() },
-        verifyChecksum: job.verifyCrossDeviceMoveWithChecksum,
-      });
-    } catch (error) {
-      // A bug: report it as a failure instead of dying silently, so the job shows why.
-      return {
-        status: "failed",
-        result: {},
-        error: domainError("IO_ERROR", "The worker failed unexpectedly", { reason: String(error) }),
-      };
-    }
+    const { spawn, setTimeout, clearTimeout } = this.#options;
+    return runPlanJob(job, {
+      roots: this.#options.roots(job.roots),
+      completed,
+      signal: this.#abort.signal,
+      reporter: this.#reporter(),
+      clock: { now: () => this.#options.timers.now() },
+      sandboxes:
+        spawn === undefined || setTimeout === undefined || clearTimeout === undefined
+          ? undefined
+          : {
+              spawn,
+              setTimeout,
+              clearTimeout,
+              log: (pluginId, level, message) =>
+                this.#send({ type: "log", level, message, fields: { pluginId } }),
+            },
+    });
   }
 
   async #runPluginTask(job: Extract<WorkerJob, { kind: "pluginTask" }>): Promise<void> {

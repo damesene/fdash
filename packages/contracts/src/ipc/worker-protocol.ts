@@ -21,7 +21,7 @@ import { PlanSchema } from "../plans.ts";
  * Messages between the server (supervisor side) and a job worker process over the IPC channel.
  * Both sides validate every message; an invalid message is a protocol error and the worker is killed.
  */
-export const WORKER_PROTOCOL_VERSION = 3;
+export const WORKER_PROTOCOL_VERSION = 4;
 
 /**
  * The `protocolVersion` a peer announces in its first message (`ready` from the worker, `start`
@@ -88,6 +88,10 @@ export const WorkerPluginCodeSchema = z.object({
   directory: z.string().min(1),
   /** Server entry module, relative to `directory`. */
   serverEntry: z.string().min(1),
+  /** What each of the plugin's operations writes (manifest `output`), by operation id. */
+  operationOutputs: z.record(z.string(), z.enum(["file", "directory"])).optional(),
+  /** Full ids of the plugin's VFS providers (`<pluginId>.<id>`). */
+  providers: z.array(z.string().min(1)).optional(),
 });
 
 /**
@@ -115,6 +119,13 @@ export const PluginTaskOutputSchema = z.object({
   report: RuntimeReportSchema.optional(),
 });
 
+/** What a sandbox announces in `lifecycle.hello` (ADR-0020). */
+const WorkerHelloSchema = z.object({
+  hostVersion: z.string().min(1),
+  sdkVersions: z.array(z.string().min(1)).min(1),
+  capabilities: z.array(z.string().min(1)),
+});
+
 /** A configured root as a plan worker needs it. Mounts are derived from the plan's paths. */
 export const WorkerRootSchema = z.object({
   id: RootIdSchema,
@@ -139,6 +150,11 @@ export const WorkerJobSchema = z.discriminatedUnion("kind", [
     roots: z.array(WorkerRootSchema).min(1),
     /** Code of the plugins whose providers or operations the plan uses. */
     plugins: z.array(WorkerPluginCodeSchema),
+    /** How the worker starts their sandboxes (ADR-0013); present when `plugins` is not empty. */
+    sandbox: WorkerPluginSandboxSchema.optional(),
+    hello: WorkerHelloSchema.optional(),
+    /** Whom the plugin calls act for (ADR-0020). */
+    caller: RuntimeCallerSchema.optional(),
     /** First page of the refs of steps completed in earlier attempts. */
     completedSteps: z.array(z.string()).max(COMPLETED_STEPS_PAGE_SIZE),
     /**
@@ -182,11 +198,7 @@ export const WorkerJobSchema = z.discriminatedUnion("kind", [
     caller: RuntimeCallerSchema,
     roots: z.array(WorkerRootSchema),
     sandbox: WorkerPluginSandboxSchema,
-    hello: z.object({
-      hostVersion: z.string().min(1),
-      sdkVersions: z.array(z.string().min(1)).min(1),
-      capabilities: z.array(z.string().min(1)),
-    }),
+    hello: WorkerHelloSchema,
   }),
 ]);
 

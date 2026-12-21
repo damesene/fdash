@@ -56,6 +56,25 @@ export interface WorkerStartRequest {
   readonly completedSteps: ReadonlySet<StepRef>;
   /** What a `pluginTask` job needs to run its plugin (required for that kind). */
   readonly pluginTask?: PluginTaskLaunch;
+  /** The plugins a plan job's mounts and plugin operations need (absent when it needs none). */
+  readonly planPlugins?: PlanPluginsLaunch;
+}
+
+/**
+ * The plugin code a plan job runs in sandboxes of its worker (ADR-0013): VFS providers of the
+ * mounts it reads from, plugin operations it executes.
+ */
+export interface PlanPluginsLaunch {
+  readonly plugins: readonly PlanPlugin[];
+  readonly caller: { readonly userId: string; readonly displayName: string };
+}
+
+export interface PlanPlugin {
+  readonly plugin: PluginHostSpec;
+  /** Full ids of the plugin's VFS providers (`<pluginId>.<id>`). */
+  readonly providers: readonly string[];
+  /** Output kind of each of its operations, by operation id. */
+  readonly operationOutputs: Readonly<Record<string, "file" | "directory">>;
 }
 
 /** How a plugin task runs (ADR-0013, ADR-0024): the plugin, what it may read, whom it acts for. */

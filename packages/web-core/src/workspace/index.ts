@@ -1,4 +1,6 @@
 /** The workspace model: state, reducer, single layout, trail and stored workspace. */
+
+export { mountsInUse } from "./mounts.ts";
 export {
   currentPageIndex,
   INITIAL_PAGER_VIEW,

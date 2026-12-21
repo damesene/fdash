@@ -30,6 +30,11 @@ export interface PluginDirectory {
 export interface PluginHostLimits {
   /** Per-call timeout (brief 8.1: default 5 s). */
   readonly callTimeoutMs: number;
+  /**
+   * Timeout of `vfs.open`, which reads an archive's index (a large central directory takes longer
+   * than an ordinary call); `callTimeoutMs` when absent.
+   */
+  readonly openTimeoutMs?: number;
   /** A host without calls for this long is stopped (brief 8.4: default 5 minutes). */
   readonly idleMs: number;
   readonly crashPolicy: CrashPolicy;
@@ -92,7 +97,10 @@ export class PluginHostCoordinator {
       pluginId,
       call,
       caller: { userId: caller.id, displayName: caller.displayName },
-      timeoutMs: this.#deps.limits.callTimeoutMs,
+      timeoutMs:
+        call.method === "vfs.open"
+          ? (this.#deps.limits.openTimeoutMs ?? this.#deps.limits.callTimeoutMs)
+          : this.#deps.limits.callTimeoutMs,
     });
     slot.inFlight -= 1;
     slot.lastUsed = this.#deps.clock.now();
@@ -102,6 +110,23 @@ export class PluginHostCoordinator {
       await this.#failure(pluginId, "timed out");
     }
     return result;
+  }
+
+  /**
+   * Keeps an active plugin's host from idle shutdown while work started by a call goes on after it
+   * returned (a file streaming out of a mount). Returns the release; idempotent.
+   */
+  lease(pluginId: string): () => void {
+    const slot = this.#slots.get(pluginId);
+    if (slot?.phase !== "active") return () => undefined;
+    slot.inFlight += 1;
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      slot.inFlight -= 1;
+      slot.lastUsed = this.#deps.clock.now();
+    };
   }
 
   /** Whether the plugin's host is running (activated). */
@@ -253,7 +278,9 @@ export class PluginHostCoordinator {
 
 /** The activation event (brief 8.4) a call starts its plugin with: `onCommand:<id>`, ... */
 function activationEvent(call: PluginGuestCall): string {
-  return call.method === "commands.invoke" ? `onCommand:${call.commandId}` : "onStartup";
+  if (call.method === "commands.invoke") return `onCommand:${call.commandId}`;
+  if (call.method === "vfs.open") return `onVfsProvider:${call.providerId}`;
+  return "onStartup";
 }
 
 function pluginError(pluginId: string, message: string, reason: string): DomainError {

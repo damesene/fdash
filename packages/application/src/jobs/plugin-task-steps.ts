@@ -11,7 +11,7 @@ import {
 import type { PluginTaskSupport } from "../plugins/plugin-tasks.ts";
 import type { PluginTaskOutput } from "../plugins.ts";
 import type { Logger } from "../ports/logger.ts";
-import type { PluginTaskLaunch } from "../ports/worker-pool.ts";
+import type { PlanPluginsLaunch, PluginTaskLaunch } from "../ports/worker-pool.ts";
 
 /**
  * What a plugin task's worker needs before it starts (OQ-5): its plugin, readable roots and caller.
@@ -42,6 +42,18 @@ export async function preparePluginTask(
   entry.job = { ...job, task: { ...job.task, pluginVersion: version } };
   const saved = await save(entry.job);
   return saved.ok ? ok(launch.value) : saved;
+}
+
+/**
+ * The plugins a plan job needs in its worker (mounts it reads, plugin operations); without plugin
+ * support the worker refuses such steps itself.
+ */
+export async function preparePlanPlugins(
+  job: Job,
+  deps: { readonly pluginTasks?: PluginTaskSupport | undefined },
+): Promise<Result<PlanPluginsLaunch | undefined, DomainError>> {
+  if (job.kind !== "plan" || deps.pluginTasks === undefined) return ok(undefined);
+  return deps.pluginTasks.preparePlan(job);
 }
 
 /**

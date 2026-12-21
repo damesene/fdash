@@ -21,7 +21,7 @@ import { JobDrafts } from "./job-drafts.ts";
 import { recoverJobs } from "./job-recovery.ts";
 import { hasRoom, type Lane, laneOf, outcomeOf, rootsOf } from "./job-rules.ts";
 import { JobSaver } from "./job-saver.ts";
-import { completePluginTask, preparePluginTask } from "./plugin-task-steps.ts";
+import { completePluginTask, preparePlanPlugins, preparePluginTask } from "./plugin-task-steps.ts";
 import { applyWorkerEvent, type RunningJob } from "./running-job.ts";
 
 export interface JobCoordinatorLimits {
@@ -300,13 +300,15 @@ export class JobCoordinator implements JobScheduler {
     };
     this.#running.set(job.id, entry);
     const launch = await preparePluginTask(entry, this.#deps, (next) => this.#saver.save(next));
-    const completed = launch.ok ? await this.#deps.jobs.completedStepRefs(job.id) : launch;
+    const planPlugins = launch.ok ? await preparePlanPlugins(entry.job, this.#deps) : launch;
+    const completed = planPlugins.ok ? await this.#deps.jobs.completedStepRefs(job.id) : planPlugins;
     const started = completed.ok
       ? this.#deps.pool.start(
           {
             job: entry.job,
             completedSteps: completed.value,
             ...(launch.ok && launch.value !== undefined ? { pluginTask: launch.value } : {}),
+            ...(planPlugins.ok && planPlugins.value !== undefined ? { planPlugins: planPlugins.value } : {}),
           },
           (event) => {
             void this.#serial(() => this.#onWorkerEvent(job.id, event));

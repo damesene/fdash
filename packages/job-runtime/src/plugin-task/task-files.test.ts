@@ -3,7 +3,7 @@ import type { OutgoingBinaryStream } from "@fdash/application";
 import { FakeClock, InMemoryRootRegistry, InMemoryVfs } from "@fdash/application/testing";
 import type { RootId } from "@fdash/domain";
 import { describe, expect, it } from "vitest";
-import { TaskFiles } from "./task-files.ts";
+import { registryScope, TaskFiles } from "./task-files.ts";
 
 const path = (rootId: string, ...names: string[]) => ({
   rootId,
@@ -27,7 +27,7 @@ function setup(files = 3) {
     abort: () => undefined,
   };
   const taskFiles = new TaskFiles(
-    new InMemoryRootRegistry([vfs]),
+    registryScope(new InMemoryRootRegistry([vfs])),
     () => stream,
     new AbortController().signal,
   );

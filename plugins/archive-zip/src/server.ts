@@ -1,0 +1,21 @@
+import { definePlugin } from "@fdash/plugin-sdk/server";
+import { packCommand, unpackCommand } from "./commands.ts";
+import { pack } from "./pack.ts";
+import { unpack } from "./unpack.ts";
+import { openZipFolder } from "./zip-folder.ts";
+
+/**
+ * Built-in zip plugin (M5): browse `.zip` archives as read-only folders, copy files out of them,
+ * unpack them and pack files and folders into new archives. Only `@fdash/plugin-sdk` is used; the
+ * format code is in `zip/`.
+ */
+export default definePlugin({
+  requires: ["commands", "vfs.provider", "operation.streams", "files.read", "job.progress"],
+  commands: {
+    "archive-zip.unpack-here": unpackCommand("here"),
+    "archive-zip.unpack-to-folder": unpackCommand("folder"),
+    "archive-zip.pack": packCommand,
+  },
+  vfsProviders: { zip: { open: (source) => openZipFolder(source) } },
+  operations: { unpack, pack },
+});

@@ -1,0 +1,13 @@
+{
+  "name": "@fdash/plugin-archive-zip",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Built-in plugin: browse zip archives as folders, unpack and pack them.",
+  "type": "module",
+  "scripts": {
+    "build": "vite build"
+  },
+  "dependencies": {
+    "@fdash/plugin-sdk": "workspace:*"
+  }
+}

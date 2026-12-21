@@ -22,7 +22,7 @@ import {
   type WorkerJob,
 } from "@fdash/contracts";
 import { type DomainError, domainError, type JobProgress } from "@fdash/domain";
-import { TaskFiles } from "./task-files.ts";
+import { registryScope, TaskFiles } from "./task-files.ts";
 
 type PluginTaskJob = Extract<WorkerJob, { kind: "pluginTask" }>;
 
@@ -78,7 +78,7 @@ export async function runPluginTask(
     },
     sameGroup: true,
   });
-  const files = new TaskFiles(env.roots, () => child.openStream(), env.signal);
+  const files = new TaskFiles(registryScope(env.roots), () => child.openStream(), env.signal);
   const progress = new ThrottledProgress(env);
   let protocolError: string | undefined;
   let ended = false;

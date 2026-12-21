@@ -10,7 +10,7 @@ import {
   type VfsPath,
 } from "@fdash/domain";
 import { storePluginPlan } from "../plugins/plugin-tasks.ts";
-import type { PluginCommandContext, PluginView } from "../plugins.ts";
+import type { PluginCommandContext, PluginOperationDeclaration, PluginView } from "../plugins.ts";
 import type { StoredPlan } from "../ports/plan-store.ts";
 import type { PluginGuestCall, PluginGuestResults } from "../ports/plugin-host-pool.ts";
 import type { JobDeps, JobView } from "./job-deps.ts";
@@ -35,7 +35,10 @@ export interface PluginCaller {
 }
 
 export interface PluginCommandDeps extends JobDeps {
-  readonly plugins: { get(id: string): Promise<Result<PluginView, DomainError>> };
+  readonly plugins: {
+    get(id: string): Promise<Result<PluginView, DomainError>>;
+    operations(): Promise<Result<readonly PluginOperationDeclaration[], DomainError>>;
+  };
   readonly pluginHosts: PluginCaller;
 }
 

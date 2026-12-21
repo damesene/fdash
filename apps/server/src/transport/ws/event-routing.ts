@@ -1,4 +1,4 @@
-import { progressToDto, questionToDto } from "@fdash/adapters-node";
+import { progressToDto, questionToDto, toPathDto } from "@fdash/adapters-node";
 import type { CoreEvent } from "@fdash/application";
 import type { WsServerMessage } from "@fdash/contracts";
 import type { UserId } from "@fdash/domain";
@@ -11,12 +11,17 @@ export type OutgoingEvent = Omit<WsServerMessage, "seq">;
  * The wire form of a core event for one connection's user, or `undefined` when that user must not
  * see it (G23): job, settings, tab set and bookmark events go only to their owner.
  *
- * Not forwarded yet, because nothing produces them before their milestone: `fs.changed` (needs the
- * per-connection `watch` set with a read check, M4), `mounts.closed` (needs `mounts.inUse`, M5) and
- * `system.restart` (the restart route, with its pending-changes and job counts, M5). Sending them to
- * everyone would reveal paths in roots a user cannot read.
+ * `mounts.closed` goes to a connection only with the closed mounts its tabs show (`mountsInUse`,
+ * root keys from `mounts.inUse`). Not forwarded yet, because nothing produces them before their
+ * milestone: `fs.changed` (needs the per-connection `watch` set with a read check) and
+ * `system.restart` (the restart route, M5 L4). Sending them to everyone would reveal paths in roots
+ * a user cannot read.
  */
-export function routeEvent(event: CoreEvent, viewer: UserId): OutgoingEvent | undefined {
+export function routeEvent(
+  event: CoreEvent,
+  viewer: UserId,
+  mountsInUse: ReadonlySet<string> = new Set(),
+): OutgoingEvent | undefined {
   switch (event.type) {
     case "job.updated":
       return event.job.ownerId === viewer
@@ -61,8 +66,17 @@ export function routeEvent(event: CoreEvent, viewer: UserId): OutgoingEvent | un
         : undefined;
     case "plugins.changed":
       return { type: "plugins.changed", version: 1, payload: {} };
+    case "mounts.closed": {
+      const roots = event.roots.filter((root) => mountsInUse.has(root.rootKey));
+      return roots.length === 0
+        ? undefined
+        : {
+            type: "mounts.closed",
+            version: 1,
+            payload: { roots: roots.map(toPathDto), reason: event.reason },
+          };
+    }
     case "fs.changed":
-    case "mounts.closed":
     case "system.restart":
       return undefined;
   }

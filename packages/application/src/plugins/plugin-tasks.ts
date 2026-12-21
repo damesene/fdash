@@ -11,14 +11,21 @@ import {
   type RootId,
   type UserIdentity,
 } from "@fdash/domain";
-import type { JobReport, PluginPlanDraft, PluginTaskOutput, PluginView } from "../plugins.ts";
+import type {
+  JobReport,
+  PluginOperationDeclaration,
+  PluginPlanDraft,
+  PluginTaskOutput,
+  PluginView,
+} from "../plugins.ts";
 import type { JobRepository } from "../ports/job-repository.ts";
 import type { StoredPlan } from "../ports/plan-store.ts";
 import type { PluginHostSpec } from "../ports/plugin-host-pool.ts";
 import type { RootRegistry } from "../ports/root-registry.ts";
-import type { PluginTaskLaunch } from "../ports/worker-pool.ts";
+import type { PlanPluginsLaunch, PluginTaskLaunch } from "../ports/worker-pool.ts";
 import type { JobDeps } from "../use-cases/job-deps.ts";
 import { checkPlanAccess, checkPlanPaths, validateWithRoots } from "../use-cases/plan-checks.ts";
+import { type PlanPluginDirectory, planPluginsLaunch } from "./plan-plugins.ts";
 
 /** Most rows and columns of a plugin report (brief 8.6; the contract enforces the same). */
 export const MAX_REPORT_ROWS = 10_000;
@@ -39,12 +46,15 @@ export interface PluginTaskSupport {
   complete(job: Job, output: PluginTaskOutput): Promise<Result<JobResult, DomainError>>;
   /** Why an interrupted task cannot be resumed after a restart (its plugin is gone, OQ-5). */
   interruptedReason(job: Job): string | undefined;
+  /** The plugins a plan job's mounts and plugin operations need; `undefined` when none. */
+  preparePlan(job: Job): Promise<Result<PlanPluginsLaunch | undefined, DomainError>>;
 }
 
 /** The plugin manager as far as plugin tasks need it. */
-export interface PluginTaskDirectory {
+export interface PluginTaskDirectory extends PlanPluginDirectory {
   hostSpec(id: string): Result<PluginHostSpec, DomainError>;
   get(id: string): Promise<Result<PluginView, DomainError>>;
+  operations(): Promise<Result<readonly PluginOperationDeclaration[], DomainError>>;
 }
 
 export interface PluginTasksDeps extends Pick<JobDeps, "resolver" | "limits" | "access" | "plans" | "ids"> {
@@ -127,6 +137,10 @@ export class PluginTasks implements PluginTaskSupport {
     return ok(result);
   }
 
+  preparePlan(job: Job): Promise<Result<PlanPluginsLaunch | undefined, DomainError>> {
+    return planPluginsLaunch(this.#deps.plugins, job);
+  }
+
   interruptedReason(job: Job): string | undefined {
     if (job.kind !== "pluginTask" || job.task === undefined) return undefined;
     const spec = this.#deps.plugins.hostSpec(job.task.pluginId);
@@ -142,7 +156,9 @@ export class PluginTasks implements PluginTaskSupport {
  * core plan.
  */
 export async function storePluginPlan(
-  deps: Pick<JobDeps, "resolver" | "limits" | "access" | "plans" | "ids">,
+  deps: Pick<JobDeps, "resolver" | "limits" | "access" | "plans" | "ids"> & {
+    readonly plugins?: Pick<PluginTaskDirectory, "operations">;
+  },
   identity: UserIdentity,
   pluginId: string,
   draft: PluginPlanDraft,

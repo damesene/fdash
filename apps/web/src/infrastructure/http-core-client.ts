@@ -6,6 +6,7 @@ import {
   type JobStatusDto,
   type RouteBody,
   routes,
+  type VfsPathDto,
 } from "@fdash/contracts";
 import type { CallOptions, CoreClient, CoreSignal, ServerVersions, UploadFile } from "@fdash/web-core";
 import { type FetchFunction, RouteCaller } from "./route-caller.ts";
@@ -14,6 +15,8 @@ import { type FetchFunction, RouteCaller } from "./route-caller.ts";
 export interface EventStream {
   subscribe(listener: (signal: CoreSignal) => void): () => void;
   onVersions(listener: (versions: ServerVersions) => void): void;
+  /** Sends `mounts.inUse` now and after every reconnect. */
+  reportMountsInUse(paths: readonly VfsPathDto[]): void;
 }
 
 export interface HttpCoreClientOptions {
@@ -67,6 +70,20 @@ export class HttpCoreClient implements CoreClient {
 
   listRoots() {
     return this.#caller.call(routes.listRoots);
+  }
+
+  listMountProviders(source: string) {
+    return this.#caller.call(routes.listMountProviders, { query: { source } });
+  }
+
+  openMount(source: VfsPathDto, providerId?: string) {
+    return this.#caller.call(routes.openMount, {
+      body: providerId === undefined ? { source } : { source, providerId },
+    });
+  }
+
+  reportMountsInUse(paths: readonly VfsPathDto[]): void {
+    this.#events?.reportMountsInUse(paths);
   }
 
   getRoot(path: string, options: CallOptions = {}) {

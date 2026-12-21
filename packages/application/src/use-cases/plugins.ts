@@ -1,6 +1,7 @@
-import { type DomainError, ok, type Result, type UserIdentity } from "@fdash/domain";
-import type { PluginView } from "../plugins.ts";
+import { type DomainError, ok, type Result, type UserIdentity, type VfsPath } from "@fdash/domain";
+import type { PluginOperationDeclaration, PluginView, VfsProviderDeclaration } from "../plugins.ts";
 import type { AccessPolicy } from "../ports/access-policy.ts";
+import type { EventPublisher } from "../ports/event-publisher.ts";
 import type { JobRepository } from "../ports/job-repository.ts";
 import type { JobScheduler } from "../ports/job-scheduler.ts";
 
@@ -10,6 +11,8 @@ export interface PluginAdmin {
   get(id: string): Promise<Result<PluginView, DomainError>>;
   enable(id: string): Promise<Result<PluginView, DomainError>>;
   disable(id: string): Promise<Result<PluginView, DomainError>>;
+  vfsProviders(): Promise<Result<readonly VfsProviderDeclaration[], DomainError>>;
+  operations(): Promise<Result<readonly PluginOperationDeclaration[], DomainError>>;
 }
 
 /** Dependencies of the plugin management use cases. */
@@ -20,6 +23,9 @@ export interface PluginUseCaseDeps {
   readonly access: AccessPolicy;
   readonly jobs: JobRepository;
   readonly scheduler: JobScheduler;
+  /** Open mounts; a disabled plugin's mounts close (`RootResolver`). */
+  readonly resolver?: { closeMountsOf(pluginId: string): Promise<readonly VfsPath[]> };
+  readonly events?: EventPublisher;
 }
 
 export interface PluginList {
@@ -71,7 +77,7 @@ export class EnablePlugin {
 
 /**
  * Disables a plugin without a restart (brief 8.4): stored, announced, its queued and running tasks
- * cancelled and its host stopped.
+ * cancelled, its mounts closed (tabs showing them leave, `mounts.closed`) and its host stopped.
  */
 export class DisablePlugin {
   readonly #deps: PluginUseCaseDeps;
@@ -92,6 +98,10 @@ export class DisablePlugin {
     for (const job of active.ok ? active.value : []) {
       if (job.kind === "pluginTask" && job.task?.pluginId === pluginId)
         await this.#deps.scheduler.cancel(job.id);
+    }
+    const closed = (await this.#deps.resolver?.closeMountsOf(pluginId)) ?? [];
+    if (closed.length > 0) {
+      this.#deps.events?.publish({ type: "mounts.closed", roots: closed, reason: "pluginUnavailable" });
     }
     await this.#deps.pluginHosts.stop(pluginId);
     return disabled;

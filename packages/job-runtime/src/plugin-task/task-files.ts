@@ -1,5 +1,6 @@
 import {
   fromRuntimePath,
+  pumpToStream,
   RuntimeFailure,
   runtimeError,
   toRuntimeError,
@@ -7,7 +8,7 @@ import {
 } from "@fdash/adapters-node";
 import type { OutgoingBinaryStream, RootRegistry, VfsProvider } from "@fdash/application";
 import type { pluginRuntime } from "@fdash/contracts";
-import type { Entry, VfsPath } from "@fdash/domain";
+import { type DomainError, domainError, type Entry, err, type Result, type VfsPath } from "@fdash/domain";
 
 /** Entries per `files.list-dir` page, so a page stays a small message. */
 const LIST_PAGE_SIZE = 1_000;
@@ -16,30 +17,50 @@ const LIST_PAGE_SIZE = 1_000;
 export type OpenStream = () => OutgoingBinaryStream;
 
 /**
- * The `files` host import of a plugin task (ADR-0024): read-only access to the roots the task may
- * read (the registry holds only those, built from the job's `roots`). Paths inside mounts are not
- * offered to tasks yet. Bytes go over a binary stream the worker fills while the plugin reads.
+ * Which provider serves a path, or why the plugin may not read it. A plugin task gets the roots
+ * its registry holds; a plugin operation only its inputs, mounted ones included.
+ */
+export type FileScope = (
+  path: VfsPath,
+) => Result<VfsProvider, DomainError> | Promise<Result<VfsProvider, DomainError>>;
+
+/** The roots of a registry (built from the job's readable `roots`); no mounts. */
+export function registryScope(roots: RootRegistry): FileScope {
+  return (path) => {
+    if (path.mount !== undefined) {
+      return err(domainError("UNSUPPORTED", "Plugin tasks cannot read inside archives yet"));
+    }
+    const provider = roots.provider(path.rootId);
+    return provider.ok
+      ? provider
+      : err(domainError("PERMISSION_DENIED", "The plugin may not read this root"));
+  };
+}
+
+/**
+ * The `files` host import (ADR-0024): read-only access to what the scope allows. Bytes go over a
+ * binary stream the worker fills while the plugin reads.
  */
 export class TaskFiles {
-  readonly #roots: RootRegistry;
+  readonly #scope: FileScope;
   readonly #openStream: OpenStream;
   readonly #signal: AbortSignal;
 
-  constructor(roots: RootRegistry, openStream: OpenStream, signal: AbortSignal) {
-    this.#roots = roots;
+  constructor(scope: FileScope, openStream: OpenStream, signal: AbortSignal) {
+    this.#scope = scope;
     this.#openStream = openStream;
     this.#signal = signal;
   }
 
   async stat(path: pluginRuntime.VfsPath): Promise<pluginRuntime.Entry> {
-    const { provider, at } = this.#resolve(path);
+    const { provider, at } = await this.#resolve(path);
     const entry = await provider.stat(at);
     if (!entry.ok) throw new RuntimeFailure(toRuntimeError(entry.error));
     return toRuntimeEntry(entry.value);
   }
 
   async listDir(path: pluginRuntime.VfsPath, cursor?: string): Promise<pluginRuntime.Listing> {
-    const { provider, at } = this.#resolve(path);
+    const { provider, at } = await this.#resolve(path);
     const start = cursor === undefined ? 0 : Number.parseInt(cursor, 10);
     if (!Number.isSafeInteger(start) || start < 0) {
       throw new RuntimeFailure(runtimeError("invalidInput", "Unknown listing cursor"));
@@ -52,7 +73,7 @@ export class TaskFiles {
   }
 
   async read(path: pluginRuntime.VfsPath, offset?: number, length?: number): Promise<number> {
-    const { provider, at } = this.#resolve(path);
+    const { provider, at } = await this.#resolve(path);
     const startAt = offset ?? 0;
     const source = await provider.read(
       at,
@@ -60,37 +81,16 @@ export class TaskFiles {
     );
     if (!source.ok) throw new RuntimeFailure(toRuntimeError(source.error));
     const stream = this.#openStream();
-    void pump(source.value, stream, this.#signal);
+    void pumpToStream(source.value, stream, () => this.#signal.aborted);
     return stream.id;
   }
 
-  #resolve(path: pluginRuntime.VfsPath): { provider: VfsProvider; at: VfsPath } {
+  async #resolve(path: pluginRuntime.VfsPath): Promise<{ provider: VfsProvider; at: VfsPath }> {
     const at = fromRuntimePath(path);
     if (!at.ok) throw new RuntimeFailure(toRuntimeError(at.error));
-    if (at.value.mount !== undefined) {
-      throw new RuntimeFailure(runtimeError("unsupported", "Plugin tasks cannot read inside mounts yet"));
-    }
-    const provider = this.#roots.provider(at.value.rootId);
-    if (!provider.ok) {
-      throw new RuntimeFailure(runtimeError("permissionDenied", "The plugin may not read this root"));
-    }
+    const provider = await this.#scope(at.value);
+    if (!provider.ok) throw new RuntimeFailure(toRuntimeError(provider.error));
     return { provider: provider.value, at: at.value };
-  }
-}
-
-/** Copies a file's bytes into the stream with backpressure; a failure aborts the stream. */
-async function pump(source: AsyncIterable<Uint8Array>, stream: OutgoingBinaryStream, signal: AbortSignal) {
-  try {
-    for await (const chunk of source) {
-      if (signal.aborted) {
-        stream.abort();
-        return;
-      }
-      await stream.write(chunk);
-    }
-    await stream.end();
-  } catch {
-    stream.abort();
   }
 }
 

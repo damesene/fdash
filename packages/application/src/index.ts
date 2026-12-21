@@ -19,6 +19,14 @@ export {
 } from "./jobs.ts";
 export { detectVfsProviders, signatureLength } from "./mounts/detect-vfs-providers.ts";
 export {
+  MOUNT_CLOSED_REASON,
+  type MountCalls,
+  type MountEntryInfo,
+  type MountHandle,
+  type MountPage,
+  type MountSource,
+} from "./mounts/mount-calls.ts";
+export {
   acquireMount,
   EMPTY_MOUNT_TABLE,
   ensureMount,
@@ -31,9 +39,16 @@ export {
   removeMount,
   setClientMounts,
 } from "./mounts/mount-table.ts";
+export {
+  type MountHostCalls,
+  PluginMountFactory,
+  type PluginMountFactoryDeps,
+} from "./mounts/plugin-mount-factory.ts";
+export { PluginMountProvider } from "./mounts/plugin-mount-provider.ts";
 export { RootResolver, type RootResolverOptions } from "./mounts/root-resolver.ts";
 export type { PluginHostOffer } from "./plugins/check-manifest.ts";
 export { type CrashPolicy, DEFAULT_CRASH_POLICY } from "./plugins/crash-policy.ts";
+export { type PlanPluginDirectory, planPluginsLaunch } from "./plugins/plan-plugins.ts";
 export {
   type PluginDirectory,
   PluginHostCoordinator,
@@ -99,6 +114,7 @@ export {
 export type { DraftMode } from "./use-cases/drafts.ts";
 export type { JobView } from "./use-cases/job-deps.ts";
 export { ListRoots } from "./use-cases/list-roots.ts";
+export type { MountProviderChoice, MountProviderChoices } from "./use-cases/mounts.ts";
 export type { PluginCommandOutcome } from "./use-cases/plugin-commands.ts";
 export type { PluginAdmin, PluginList } from "./use-cases/plugins.ts";
 export type { PlanRequest } from "./use-cases/prepare-plan.ts";

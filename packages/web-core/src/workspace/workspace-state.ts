@@ -120,7 +120,9 @@ export type WorkspaceAction =
    */
   | { readonly type: "applyTabDefaults"; readonly previous: TabDefaults; readonly next: TabDefaults }
   | { readonly type: "setLocked"; readonly tabId: string; readonly locked: boolean }
-  | { readonly type: "swapPanels" };
+  | { readonly type: "swapPanels" }
+  /** Tabs inside these closed mounts move to the folder of the outermost archive (`mounts.closed`). */
+  | { readonly type: "leaveMounts"; readonly roots: readonly VfsPathDto[] };
 
 /** Exact comparison of two names (no normalisation; bytes and text never equal). */
 export function sameName(a: EntryNameDto, b: EntryNameDto): boolean {

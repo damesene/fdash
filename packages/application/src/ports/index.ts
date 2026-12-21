@@ -58,6 +58,8 @@ export type {
   WriteOptions,
 } from "./vfs-provider.ts";
 export type {
+  PlanPlugin,
+  PlanPluginsLaunch,
   PluginTaskLaunch,
   WorkerEvent,
   WorkerExitReason,

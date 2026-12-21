@@ -23,10 +23,12 @@ export {
   type CommandHandler,
   definePlugin,
   type PluginDefinition,
-  pluginError,
   type TaskContext,
   type TaskFiles,
   type TaskHandler,
 } from "./define-plugin.ts";
 export type * from "./generated/runtime-types.ts";
+export type { OperationContext, OperationHandler, OperationOutputs } from "./operation-support.ts";
+export { pluginError } from "./plugin-error.ts";
 export { PLUGIN_API_STABILITY, PLUGIN_API_VERSION } from "./version.ts";
+export type { MountedFolder, VfsProviderDefinition, VfsSource } from "./vfs-support.ts";

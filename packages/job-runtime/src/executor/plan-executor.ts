@@ -1,5 +1,6 @@
 import { type DomainError, domainError, err, type Operation, ok, type Result, stepRef } from "@fdash/domain";
 import { ExecutionState } from "./execution-state.ts";
+import { runPluginOperation } from "./plugin-operation.ts";
 import { type PlanTotals, scanPlan } from "./scanner.ts";
 import { deleteItem, makeDirectory, renameItem, writeSmallFile } from "./simple-operations.ts";
 import { transfer } from "./transfer.ts";
@@ -29,10 +30,8 @@ export async function executePlan(input: ExecutionInput): Promise<ExecutionOutco
 
 async function runAll(state: ExecutionState): Promise<Result<void, DomainError>> {
   const unsupported = state.input.plan.operations.find((operation) => operation.type === "pluginOperation");
-  if (unsupported !== undefined) {
-    return err(
-      domainError("UNSUPPORTED", "Plugin operations need plugins, which this build does not run yet"),
-    );
+  if (unsupported !== undefined && state.input.plugins === undefined) {
+    return err(domainError("UNSUPPORTED", "This worker cannot run plugin operations"));
   }
   const totals = await scanPlan(state);
   if (!totals.ok) return totals;
@@ -67,7 +66,7 @@ function runOperation(
     case "writeFile":
       return writeSmallFile(state, index, operation.path, operation.content);
     case "pluginOperation":
-      return Promise.resolve(err(domainError("UNSUPPORTED", "Plugin operations are not supported yet")));
+      return runPluginOperation(state, index, operation);
   }
 }
 

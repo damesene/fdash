@@ -1,7 +1,8 @@
 import websocket, { type WebSocket } from "@fastify/websocket";
+import { fromPathDto } from "@fdash/adapters-node";
 import type { CoreEvent, Unsubscribe } from "@fdash/application";
 import { API_PREFIX, API_VERSION, WsClientMessageSchema, WsServerMessageSchema } from "@fdash/contracts";
-import { domainError, type UserIdentity } from "@fdash/domain";
+import { domainError, type UserIdentity, type VfsPath } from "@fdash/domain";
 import type { FastifyInstance } from "fastify";
 import { type HttpContext, headerLists, sendError } from "../http/register-route.ts";
 import { checkOrigin } from "../http/request-guard.ts";
@@ -72,6 +73,14 @@ export async function registerEventSocket(
   });
 }
 
+/** Numbers connections for their mount holder ids. */
+let connections = 0;
+
+function nextClientId(): string {
+  connections += 1;
+  return `ws-${connections}`;
+}
+
 /** Identities resolved before the upgrade, handed to the socket handler. */
 const identities = new WeakMap<object, UserIdentity>();
 
@@ -81,6 +90,10 @@ class EventConnection {
   readonly #context: HttpContext;
   readonly #options: EventSocketOptions;
   #seq = 0;
+  /** Identifies this connection as a mount holder (`mounts.inUse`). */
+  readonly #clientId = nextClientId();
+  /** Root keys of the mounts this connection's tabs show. */
+  #mountsInUse: ReadonlySet<string> = new Set();
   #unsubscribe: Unsubscribe | undefined;
   #alive = true;
   #helloTimer: ReturnType<typeof setTimeout> | undefined;
@@ -127,8 +140,10 @@ class EventConnection {
       }
       if (this.#unsubscribe === undefined) {
         this.#close(POLICY_VIOLATION, "Expected hello");
+        return;
       }
-      // `watch`, `unwatch` and `mounts.inUse` take effect with file watching (M4) and mounts (M5).
+      if (parsed.data.type === "mounts.inUse") this.#useMounts(parsed.data.paths);
+      // `watch` and `unwatch` take effect with file watching.
     });
     this.#socket.on("close", () => this.#dispose());
     this.#socket.on("error", () => this.#dispose());
@@ -143,7 +158,7 @@ class EventConnection {
     });
     if (hadState) this.#send({ type: "resync", version: 1, payload: {} });
     this.#unsubscribe = this.#options.events.subscribe((event) => {
-      const outgoing = routeEvent(event, this.#identity.id);
+      const outgoing = routeEvent(event, this.#identity.id, this.#mountsInUse);
       if (outgoing === undefined) return;
       // Counted even if it then fails its contract and is dropped: the client sees the gap and
       // reloads its state, instead of silently missing an event.
@@ -175,7 +190,20 @@ class EventConnection {
     this.#socket.close(code, reason);
   }
 
+  /** The paths the client's tabs show: their mounts stay open while this connection lasts. */
+  #useMounts(dtos: readonly Parameters<typeof fromPathDto>[0][]): void {
+    const paths: VfsPath[] = [];
+    for (const dto of dtos) {
+      const path = fromPathDto(dto);
+      if (path.ok && path.value.mount !== undefined) paths.push(path.value);
+    }
+    this.#mountsInUse = new Set(paths.map((path) => path.rootKey));
+    this.#context.core.mounts.setClientMounts(this.#clientId, paths);
+  }
+
   #dispose(): void {
+    if (this.#mountsInUse.size > 0) this.#context.core.mounts.setClientMounts(this.#clientId, []);
+    this.#mountsInUse = new Set();
     this.#unsubscribe?.();
     clearTimeout(this.#helloTimer);
     clearInterval(this.#pingTimer);

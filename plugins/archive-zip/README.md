@@ -1,0 +1,42 @@
+# Zip archives (built-in plugin `archive-zip`)
+
+Opens `.zip` files as read-only folders and packs and unpacks them. It uses only the plugin SDK
+(`@fdash/plugin-sdk/server`) and runs in a plugin process like any external plugin.
+
+## What it does
+
+- **Browse.** Enter on a `.zip` file opens it as a folder (VFS provider `zip`; files without the
+  extension but with a zip signature are offered under "Open as"). Archives inside archives open
+  the same way. Reading a file decompresses only that entry; a range read skips to the offset.
+- **Copy out.** Copy or move a file or folder out of an open archive with F5 or drag and drop.
+  It runs as a job; the plugin code runs in a sandbox process of that job.
+- **Unpack here** (Alt+F9) and **Unpack to folder** (Alt+Shift+F9): unpacks the selected archives
+  into the folder shown, or into a folder named after each archive. Runs as a previewed plan
+  (`pluginOperation` `unpack`) with the plan's conflict policy, progress and resume.
+- **Pack into zip** (Alt+F5): packs the selected files and folders into `<item>.zip` (one item) or
+  `<folder>.zip` in the folder shown (`pluginOperation` `pack`). Not offered inside an archive.
+
+## Format support
+
+- Stored and deflate entries; ZIP64 sizes, offsets and entry counts (read and write).
+- Names in UTF-8 (flag or Info-ZIP Unicode path field) or CP437.
+- CRC-32 is checked on every full read.
+- Encrypted archives (ZipCrypto or AES) are refused before anything is written. Entries with
+  unsafe names (`..`, absolute paths) are skipped with a warning. Other compression methods
+  (bzip2, LZMA, zstd) fail the read or the unpack step with an error.
+- Not supported yet: multi-volume archives, adding to an existing archive, symbolic links
+  (skipped with a warning when packing), Unix permissions.
+
+## Code
+
+| File                 | Role                                                              |
+| -------------------- | ----------------------------------------------------------------- |
+| `src/server.ts`      | `definePlugin`: provider, operations and commands                 |
+| `src/zip/`           | Zip reader and writer (no Node built-ins, Web streams only)       |
+| `src/zip-folder.ts`  | An archive as a `MountedFolder`                                   |
+| `src/unpack.ts`      | Operation `unpack`                                                |
+| `src/pack.ts`        | Operation `pack`                                                  |
+| `src/commands.ts`    | Commands that build the plans                                     |
+| `src/server.test.ts` | The plugin against a fake host: browse, copy out, unpack and pack |
+
+Build: `pnpm --filter @fdash/plugin-archive-zip build` (Vite bundle `dist/server.js`).

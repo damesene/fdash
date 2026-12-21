@@ -1,7 +1,17 @@
 import { Readable } from "node:stream";
+import { fromPathDto } from "@fdash/adapters-node";
 import { ByteSourceError } from "@fdash/application";
 import { API_PREFIX, routes } from "@fdash/contracts";
-import { type DomainError, displayName, domainError, err, ok, type Result, VfsPath } from "@fdash/domain";
+import {
+  type DomainError,
+  displayName,
+  domainError,
+  err,
+  ok,
+  parseProviderId,
+  type Result,
+  VfsPath,
+} from "@fdash/domain";
 import type { FastifyInstance } from "fastify";
 import { CONTENT_SECURITY_HEADERS, contentDisposition, inlineContentType } from "../content-headers.ts";
 import { parseRange } from "../http-range.ts";
@@ -23,6 +33,27 @@ export function registerFileRoutes(app: FastifyInstance, context: HttpContext): 
     if (!path.ok) return path;
     const root = await useCases.getRoot.execute(identity, path.value);
     return root.ok ? ok(toRootDto(root.value)) : root;
+  });
+
+  registerRoute(app, context, routes.listMountProviders, async ({ identity, query }) => {
+    const source = pathFromQuery(query.source);
+    if (!source.ok) return source;
+    const found = await useCases.listMountProviders.execute(identity, source.value);
+    return found.ok
+      ? ok({
+          onEnter: found.value.onEnter.map((choice) => ({ id: choice.id, label: choice.label })),
+          openAs: found.value.openAs.map((choice) => ({ id: choice.id, label: choice.label })),
+        })
+      : found;
+  });
+
+  registerRoute(app, context, routes.openMount, async ({ identity, body }) => {
+    const source = fromPathDto(body.source);
+    if (!source.ok) return source;
+    const providerId = body.providerId === undefined ? undefined : parseProviderId(body.providerId);
+    if (providerId !== undefined && !providerId.ok) return providerId;
+    const root = await useCases.openMount.execute(identity, source.value, providerId?.value);
+    return root.ok ? ok({ root: toRootDto(root.value) }) : root;
   });
 
   registerRoute(app, context, routes.listDirectory, async ({ identity, query }) => {

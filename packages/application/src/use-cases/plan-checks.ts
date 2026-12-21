@@ -14,6 +14,7 @@ import {
   type VfsPath,
   validatePlan,
 } from "@fdash/domain";
+import type { PluginRegistry } from "../ports/plugin-registry.ts";
 import type { JobDeps } from "./job-deps.ts";
 
 /**
@@ -41,9 +42,12 @@ export async function checkPlanAccess(
   return results.find((result) => !result.ok) ?? ok();
 }
 
-/** Pure validation (domain `validatePlan`) with the capabilities of every root the plan touches. */
+/**
+ * Pure validation (domain `validatePlan`) with the capabilities of every root the plan touches and,
+ * for `pluginOperation` steps, the output kinds the enabled plugins declare.
+ */
 export async function validateWithRoots(
-  deps: Pick<JobDeps, "resolver" | "limits">,
+  deps: Pick<JobDeps, "resolver" | "limits"> & { readonly plugins?: Pick<PluginRegistry, "operations"> },
   plan: Plan,
 ): Promise<Result<Plan, DomainError>> {
   const roots = new Map<RootKey, RootCapabilities>();
@@ -55,7 +59,21 @@ export async function validateWithRoots(
       roots.set(path.rootKey, root.value.capabilities);
     }
   }
-  return validatePlan(plan, { roots, maxWriteFileBytes: deps.limits.maxWriteFileBytes });
+  const kinds = new Map<string, "file" | "directory">();
+  if (
+    deps.plugins !== undefined &&
+    plan.operations.some((operation) => operation.type === "pluginOperation")
+  ) {
+    const operations = await deps.plugins.operations();
+    if (!operations.ok) return operations;
+    for (const declared of operations.value)
+      kinds.set(`${declared.pluginId}/${declared.operationId}`, declared.output);
+  }
+  return validatePlan(plan, {
+    roots,
+    maxWriteFileBytes: deps.limits.maxWriteFileBytes,
+    pluginOutputKind: (pluginId, operationId) => kinds.get(`${pluginId}/${operationId}`),
+  });
 }
 
 /** Stats run at once while checking a plan's paths (a large selection names thousands). */
