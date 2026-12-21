@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { FILE_COMMANDS, headerItems, SHELL_COMMANDS } from "@fdash/web-core";
+import { FILE_COMMANDS, headerItems, JOB_COMMANDS, type JobsSummary, SHELL_COMMANDS } from "@fdash/web-core";
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import type { ComponentType } from "react";
 import { afterEach, describe, expect, it } from "vitest";
@@ -13,15 +13,23 @@ import { PhoneHeader } from "./single/phone-header.tsx";
 afterEach(cleanup);
 
 const { t } = createI18n();
-function model(overrides: { readonly disabled?: readonly string[] } = {}) {
+function model(
+  overrides: {
+    readonly disabled?: readonly string[];
+    readonly jobs?: JobsSummary;
+    readonly jobsOpen?: boolean;
+  } = {},
+) {
   const ran: string[] = [];
   const header: HeaderModel = {
     notice: null,
     connected: true,
     actions: headerActions(
       t,
-      headerItems((id) => !(overrides.disabled ?? []).includes(id)),
-      (id) => [...SHELL_COMMANDS, ...FILE_COMMANDS].find((command) => command.id === id),
+      headerItems((id) => !(overrides.disabled ?? []).includes(id), overrides.jobs),
+      (id) => [...SHELL_COMMANDS, ...FILE_COMMANDS, ...JOB_COMMANDS].find((command) => command.id === id),
+      (id) =>
+        id === "jobs.toggle" ? { expanded: overrides.jobsOpen === true, controls: "jobs-list" } : undefined,
     ),
     run: (id) => void ran.push(id),
   };
@@ -54,10 +62,36 @@ describe.each(HEADERS)("%s", (_name, Header) => {
     expect(ran).toEqual(["file.upload", "settings.open"]);
   });
 
-  it("has no Bookmarks or Jobs button: the path rows' stars and the jobs corner offer them", () => {
-    renderWithApp(<Header {...model().header} />);
+  it("has no Bookmarks button, and no Jobs button while the jobs list holds nothing", () => {
+    renderWithApp(<Header {...model({ jobs: { active: 0, queued: 0, waiting: 0, failed: 0 } }).header} />);
     expect(screen.queryByRole("button", { name: "Bookmarks" })).toBeNull();
     expect(screen.queryByRole("button", { name: /^Jobs/ })).toBeNull();
+  });
+
+  it("shows a Jobs button with its counts while jobs run, wait or failed, and opens the jobs", () => {
+    const { header, ran } = model({ jobs: { active: 2, queued: 1, waiting: 1, failed: 1 } });
+    renderWithApp(<Header {...header} />);
+    const jobs = screen.getByRole("button", {
+      name: "Jobs (1 running, 1 queued, 1 waiting to paste, 1 failed)",
+    });
+    expect(jobs.getAttribute("aria-expanded")).toBe("false");
+    // One count of what runs, is queued or waits; failed jobs apart, in the danger colour.
+    const badges = within(jobs).getAllByTestId("count-badge");
+    expect(badges.map((badge) => [badge.textContent, badge.getAttribute("data-tone")])).toEqual([
+      ["3", "default"],
+      ["1", "danger"],
+    ]);
+    fireEvent.click(jobs);
+    expect(ran).toEqual(["jobs.toggle"]);
+  });
+
+  it("names the jobs list its Jobs button opens while it is open", () => {
+    renderWithApp(
+      <Header {...model({ jobs: { active: 1, queued: 1, waiting: 0, failed: 0 }, jobsOpen: true }).header} />,
+    );
+    const jobs = screen.getByRole("button", { name: "Jobs (1 queued)" });
+    expect(jobs.getAttribute("aria-expanded")).toBe("true");
+    expect(jobs.getAttribute("aria-controls")).toBe("jobs-list");
   });
 
   it("says it reconnects while live events do not arrive", () => {

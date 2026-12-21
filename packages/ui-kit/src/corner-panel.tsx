@@ -25,12 +25,11 @@ export interface CornerPanelProps {
 export function CornerPanel({ title, open, pinned, onClose, anchor, children }: CornerPanelProps) {
   const container = usePortalContainer();
   const anchorRef = useRef<HTMLSpanElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
   const keep = (event: { readonly target: EventTarget | null; preventDefault: () => void }) => {
-    const target = event.target;
-    // The toggle handles its own clicks; a pinned panel ignores the rest.
-    if (pinned || (target instanceof Node && anchorRef.current?.contains(target) === true)) {
-      event.preventDefault();
-    }
+    // The toggle, and any other control of the panel (the header's jobs button, `aria-controls`
+    // naming an element in it), handles its own clicks; a pinned panel ignores the rest.
+    if (pinned || isToggle(event.target, anchorRef.current, contentRef.current)) event.preventDefault();
   };
   return (
     <Popover.Root
@@ -46,6 +45,7 @@ export function CornerPanel({ title, open, pinned, onClose, anchor, children }: 
       </Popover.Anchor>
       <Popover.Portal container={container}>
         <Popover.Content
+          ref={contentRef}
           aria-label={title}
           side="top"
           align="end"
@@ -64,4 +64,18 @@ export function CornerPanel({ title, open, pinned, onClose, anchor, children }: 
       </Popover.Portal>
     </Popover.Root>
   );
+}
+
+/** Whether a press lands on the panel's anchor or on a control naming an element inside it. */
+function isToggle(
+  target: EventTarget | null,
+  anchor: HTMLElement | null,
+  content: HTMLElement | null,
+): boolean {
+  if (!(target instanceof Element)) return false;
+  if (anchor?.contains(target) === true) return true;
+  const controls = target.closest("[aria-controls]")?.getAttribute("aria-controls");
+  if (controls === null || controls === undefined || content === null) return false;
+  const controlled = content.ownerDocument.getElementById(controls);
+  return controlled !== null && content.contains(controlled);
 }

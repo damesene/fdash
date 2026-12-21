@@ -19,6 +19,7 @@ export {
 export { type Choice, ChoiceList, type ChoiceListProps } from "./choice-list.tsx";
 export { cn } from "./cn.ts";
 export { CornerPanel, type CornerPanelProps } from "./corner-panel.tsx";
+export { type CountBadge, CountBadges } from "./count-badges.tsx";
 export { DataTable, type DataTableColumn, type DataTableProps } from "./data-table.tsx";
 export {
   ACTION_BAR_RESERVED_PX,

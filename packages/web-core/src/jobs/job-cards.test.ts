@@ -165,18 +165,31 @@ describe("the jobs summary", () => {
       job("c", "queued"),
       job("d", "succeeded"),
     ];
-    expect(jobsSummary(jobs)).toEqual({ active: 3, waiting: 0, percent: 40 });
+    expect(jobsSummary(jobs)).toEqual({ active: 3, queued: 1, waiting: 0, failed: 0, percent: 40 });
   });
 
   it("has no percentage without known totals, and nothing active without active jobs", () => {
-    expect(jobsSummary([job("q", "queued")])).toEqual({ active: 1, waiting: 0 });
-    expect(jobsSummary([job("d", "succeeded")])).toEqual({ active: 0, waiting: 0 });
+    expect(jobsSummary([job("q", "queued")])).toEqual({ active: 1, queued: 1, waiting: 0, failed: 0 });
+    expect(jobsSummary([job("d", "succeeded")])).toEqual({ active: 0, queued: 0, waiting: 0, failed: 0 });
   });
 
   it("counts drafts waiting to be pasted apart from the active jobs", () => {
     expect(jobsSummary([draft("d1", 1), draft("d2", 2), job("q", "queued")])).toEqual({
       active: 1,
+      queued: 1,
       waiting: 2,
+      failed: 0,
     });
+  });
+
+  it("counts failed and interrupted jobs still listed, but not jobs that ended well", () => {
+    const jobs = [
+      job("f", "failed"),
+      job("i", "interrupted"),
+      job("c", "cancelled"),
+      job("s", "succeeded"),
+      job("r", "running"),
+    ];
+    expect(jobsSummary(jobs)).toEqual({ active: 1, queued: 0, waiting: 0, failed: 2 });
   });
 });

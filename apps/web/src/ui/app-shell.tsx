@@ -219,8 +219,10 @@ export function AppShell({
             connected: data.connected,
             actions: headerActions(
               t,
-              headerItems((commandId) => registry.isEnabled(commandId, commandContext)),
+              headerItems((commandId) => registry.isEnabled(commandId, commandContext), corner.summary),
               (commandId) => registry.get(commandId),
+              (commandId) =>
+                commandId === "jobs.toggle" ? { expanded: corner.open, controls: corner.panelId } : undefined,
             ),
             run,
           }}

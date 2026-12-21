@@ -39,13 +39,17 @@ describe("job items", () => {
   });
 
   it("name the jobs indicator and the phone's strip by the running jobs and their progress", () => {
-    expect(jobsLabels(t, { active: 0, waiting: 0 })).toEqual({ label: "Jobs", text: "Jobs", stripText: "" });
-    expect(jobsLabels(t, { active: 1, waiting: 0 })).toEqual({
+    expect(jobsLabels(t, { active: 0, queued: 0, waiting: 0, failed: 0 })).toEqual({
+      label: "Jobs",
+      text: "Jobs",
+      stripText: "",
+    });
+    expect(jobsLabels(t, { active: 1, queued: 0, waiting: 0, failed: 0 })).toEqual({
       label: "Jobs, 1 running",
       text: "1",
       stripText: "1 job running",
     });
-    expect(jobsLabels(t, { active: 2, waiting: 0, percent: 40 })).toEqual({
+    expect(jobsLabels(t, { active: 2, queued: 0, waiting: 0, failed: 0, percent: 40 })).toEqual({
       label: "Jobs, 2 running, 40 %",
       text: "2 · 40 %",
       stripText: "2 jobs running · 40 %",
@@ -53,12 +57,12 @@ describe("job items", () => {
   });
 
   it("count the drafts waiting to be pasted apart from the running jobs", () => {
-    expect(jobsLabels(t, { active: 0, waiting: 1 })).toEqual({
+    expect(jobsLabels(t, { active: 0, queued: 0, waiting: 1, failed: 0 })).toEqual({
       label: "Jobs, 1 waiting to paste",
       text: "1 waiting to paste",
       stripText: "1 waiting to paste",
     });
-    expect(jobsLabels(t, { active: 1, waiting: 2, percent: 10 })).toEqual({
+    expect(jobsLabels(t, { active: 1, queued: 0, waiting: 2, failed: 0, percent: 10 })).toEqual({
       label: "Jobs, 1 running, 10 %, 2 waiting to paste",
       text: "1 · 10 % · 2 waiting to paste",
       stripText: "1 job running · 10 % · 2 waiting to paste",
@@ -82,7 +86,7 @@ describe("job items", () => {
       open: false,
       pinned: false,
       panelId: "p",
-      summary: { active: 1, waiting: 2 },
+      summary: { active: 1, queued: 0, waiting: 2, failed: 0 },
       cards: { drafts: [], cards: [], more: 0 },
       toggle: () => undefined,
       togglePin: () => undefined,

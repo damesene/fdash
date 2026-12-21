@@ -143,24 +143,36 @@ export function nextJobCardChange(
   return next;
 }
 
-/** What the jobs indicator says: active jobs and their progress together, and drafts waiting. */
+/**
+ * What the jobs indicator, the phone's strip and the header's jobs button say: active jobs and
+ * their progress together, drafts waiting, and failed jobs still listed.
+ */
 export interface JobsSummary {
   /** Jobs queued, running, waiting for an answer or cancelling. */
   readonly active: number;
+  /** Of `active`, the jobs still queued (not started by the core yet). */
+  readonly queued: number;
   /** Clipboard drafts waiting to be pasted ("Not started"). */
   readonly waiting: number;
+  /** Failed or interrupted jobs still in the list (until the user removes them). */
+  readonly failed: number;
   /** Done percentage of the active jobs whose totals are known (their mean), rounded; else absent. */
   readonly percent?: number;
 }
 
 export function jobsSummary(jobs: readonly JobDto[]): JobsSummary {
   const active = jobs.filter(isActiveJob);
-  const waiting = clipboardDrafts(jobs).length;
+  const counts = {
+    active: active.length,
+    queued: active.filter((job) => job.status === "queued").length,
+    waiting: clipboardDrafts(jobs).length,
+    failed: jobs.filter((job) => job.status === "failed" || job.status === "interrupted").length,
+  };
   const fractions = active.flatMap((job) => {
     const fraction = progressFraction(job);
     return fraction === undefined ? [] : [fraction];
   });
-  if (fractions.length === 0) return { active: active.length, waiting };
+  if (fractions.length === 0) return counts;
   const mean = fractions.reduce((sum, fraction) => sum + fraction, 0) / fractions.length;
-  return { active: active.length, waiting, percent: Math.round(mean * 100) };
+  return { ...counts, percent: Math.round(mean * 100) };
 }

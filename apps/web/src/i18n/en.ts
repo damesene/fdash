@@ -6,6 +6,9 @@ export const EN = {
     reload: "Reload",
     settings: "Settings",
     upload: "Upload",
+    jobs: "Jobs",
+    /** A header button's accessible name with what its counts mean: "Jobs (2 running, 1 failed)". */
+    namedCounts: "{{label}} ({{counts}})",
     reconnecting: "Connection lost, reconnecting…",
   },
   panel: {
@@ -282,6 +285,10 @@ export const EN = {
     runningProgress_other: "{{count}} running, {{percent}} %",
     waiting_one: "{{count}} waiting to paste",
     waiting_other: "{{count}} waiting to paste",
+    queued_one: "{{count}} queued",
+    queued_other: "{{count}} queued",
+    failed_one: "{{count}} failed",
+    failed_other: "{{count}} failed",
     separator: " · ",
     indicatorText: "{{count}}",
     indicatorTextProgress: "{{count}} · {{percent}} %",

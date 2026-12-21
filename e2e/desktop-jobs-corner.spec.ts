@@ -8,7 +8,8 @@ import { FdashApp } from "./pages/fdash-app.ts";
  * Jobs in the bottom-right corner (owner decision 2026-12-20): the indicator counts the running
  * jobs, the jobs panel rises from it and can be pinned open, and every job the user starts shows a
  * card above it; a card of a job that succeeded hides after a few seconds, one of a failed job
- * stays until dismissed.
+ * stays until dismissed. While the jobs list holds something that runs, waits or failed, the header
+ * has a jobs button with its counts that opens the same panel (owner decision 2026-12-21).
  */
 
 async function openWork(app: FdashApp): Promise<void> {
@@ -91,4 +92,37 @@ test("the indicator counts the running jobs; the panel rises from the corner and
   await expect(app.jobs.region).toBeHidden();
   await app.press("Alt+j");
   await expect(app.jobs.region).toBeVisible();
+});
+
+test("the header's jobs button shows while jobs run or failed, counts them and opens the panel", async ({
+  page,
+}) => {
+  const app = new FdashApp(page);
+  await openWork(app);
+  await app.jobs.expectHeaderButton(null);
+  await copy(app, "c.txt");
+  await expect(app.conflict.dialog).toBeVisible();
+  await app.press("Escape");
+  await app.jobs.expectHeaderButton("1 running", ["1"]);
+
+  // It opens and closes the panel in the corner, like the indicator.
+  await app.jobs.headerButton.click();
+  await expect(app.jobs.region).toBeVisible();
+  await app.jobs.expectPanelAtCorner();
+  await expect(app.jobs.headerButton).toHaveAttribute("aria-expanded", "true");
+  await app.jobs.headerButton.click();
+  await expect(app.jobs.region).toBeHidden();
+
+  const target = join(WORK_ROOT, "dst");
+  chmodSync(target, 0o555);
+  try {
+    await copy(app, "a.txt");
+    await app.jobs.expectHeaderButton("1 running, 1 failed", ["1", "1"]);
+  } finally {
+    chmodSync(target, 0o755);
+  }
+  await app.jobs.headerButton.click();
+  await app.jobs.run('Copy "a.txt" to /work/dst', "Remove");
+  await app.jobs.expectGone('Copy "a.txt" to /work/dst');
+  await app.jobs.expectHeaderButton("1 running", ["1"]);
 });

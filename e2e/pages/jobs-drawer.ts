@@ -5,7 +5,9 @@ import { expect, type Locator, type Page } from "@playwright/test";
  * bottom-right corner (named "Jobs", "Jobs, 2 running" or "Jobs, 2 running, 40 %"), the jobs panel
  * rising from it (a region "Jobs", pinnable with "Keep open") and the cards of the user's jobs above
  * it ("Job progress"). On a phone: a progress strip above the action bar while jobs run or clipboard
- * drafts wait ("Jobs, 1 waiting to paste"), opening the jobs as a sheet. The drafts themselves are
+ * drafts wait ("Jobs, 1 waiting to paste"), opening the jobs as a sheet. In both layouts, while the
+ * jobs list holds something that runs, waits or failed, the header has a jobs button named with its
+ * counts ("Jobs (1 running, 1 failed)", owner decision 2026-12-21). The drafts themselves are
  * `ClipboardDrafts`.
  */
 export class JobsDrawer {
@@ -22,6 +24,24 @@ export class JobsDrawer {
     return this.#page.getByRole("button", {
       name: /^Jobs(, \d+ running(, \d+ %)?)?(, \d+ waiting to paste)?$/,
     });
+  }
+
+  /** The header's jobs button, named with its counts ("Jobs (2 running, 1 failed)"). */
+  get headerButton(): Locator {
+    return this.#page.getByRole("banner").getByRole("button", { name: /^Jobs \(.+\)$/ });
+  }
+
+  /**
+   * The header's jobs button says what is there, e.g. "1 running, 1 failed", and draws the counts
+   * (what runs, is queued or waits; then the failed ones); `null`: no button (nothing there).
+   */
+  async expectHeaderButton(counts: string | null, badges: readonly string[] = []): Promise<void> {
+    if (counts === null) {
+      await expect(this.headerButton).toHaveCount(0);
+      return;
+    }
+    await expect(this.headerButton).toHaveAccessibleName(`Jobs (${counts})`);
+    await expect(this.headerButton.getByTestId("count-badge")).toHaveText([...badges]);
   }
 
   /** The jobs list never scrolls sideways (the corner panel, the phone's sheet): content fits. */

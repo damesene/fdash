@@ -1,4 +1,4 @@
-import { AppIcon, Icon, IconButton } from "@fdash/ui-kit";
+import { AppIcon, CountBadges, Icon, IconButton } from "@fdash/ui-kit";
 import { useTranslation } from "react-i18next";
 import { APP_ICON_SRC } from "../app-icon.ts";
 import { HeaderNotices } from "../header-notices.tsx";
@@ -21,12 +21,15 @@ export function PhoneHeader({ notice, connected, actions, run }: HeaderModel) {
         {actions.map((action) => (
           <IconButton
             key={action.commandId}
-            label={action.label}
+            label={action.name}
             variant="ghost"
+            aria-expanded={action.disclosure?.expanded}
+            aria-controls={action.disclosure?.expanded === true ? action.disclosure.controls : undefined}
             disabled={!action.enabled}
             onClick={() => run(action.commandId)}
           >
             <Icon name={action.icon} />
+            <CountBadges badges={action.badges} placement="overlay" />
           </IconButton>
         ))}
       </div>

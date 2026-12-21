@@ -10,7 +10,7 @@ export {
   shownOnBar,
 } from "./action-bar.ts";
 export * from "./action-bar-order.ts";
-export { type BarItem, functionKeyItems, headerItems } from "./bar-items.ts";
+export { type BarBadge, type BarItem, functionKeyItems, headerItems } from "./bar-items.ts";
 export { BROWSE_COMMANDS } from "./browse-commands.ts";
 export type { BrowseContext } from "./browse-context.ts";
 export * from "./command-icons.ts";
