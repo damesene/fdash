@@ -85,6 +85,50 @@ export class ListMouse {
     return point;
   }
 
+  /** {@link holdRight} as Windows does it: the browser's `contextmenu` comes after the release. */
+  async holdRightAsWindows(target: Locator, menu: Locator): Promise<Point> {
+    const point = await this.holdRight(target, menu);
+    await this.browserMenuEventAt(point);
+    return point;
+  }
+
+  /** Presses the right button on `target` and keeps it held; returns where the pointer is. */
+  async pressRight(target: Locator): Promise<Point> {
+    const point = await pointOn(target);
+    await this.#page.mouse.move(point.x, point.y);
+    await this.#page.mouse.down({ button: "right" });
+    return point;
+  }
+
+  async releaseRight(): Promise<void> {
+    await this.#page.mouse.up({ button: "right" });
+  }
+
+  /** Moves the pointer, the buttons held as they are, to `target` in steps like a hand does. */
+  async moveTo(target: Locator): Promise<void> {
+    const point = await pointOn(target);
+    await this.#page.mouse.move(point.x, point.y, { steps: 5 });
+  }
+
+  /**
+   * The ring that fills beside the pointer while the right button is held on a row (decorative,
+   * `aria-hidden`, so found by its `data-testid`).
+   */
+  get holdIndicator(): Locator {
+    return this.#page.getByTestId("hold-indicator");
+  }
+
+  /** The ring shows just right of and below `point` (the pointer does not cover it). */
+  async expectHoldIndicatorBeside(point: Point): Promise<void> {
+    await expect(this.holdIndicator).toBeVisible();
+    const box = await this.holdIndicator.boundingBox();
+    if (box === null) throw new Error("The hold indicator is not on screen");
+    expect(box.x).toBeGreaterThan(point.x);
+    expect(box.y).toBeGreaterThan(point.y);
+    expect(box.x - point.x).toBeLessThan(box.width);
+    expect(box.y - point.y).toBeLessThan(box.height);
+  }
+
   /**
    * Counts the browser's own context menus from now on: `contextmenu` events nobody prevented
    * (the page cannot see the native menu itself, only that nothing kept it away).
@@ -98,8 +142,37 @@ export class ListMouse {
     `);
   }
 
+  /**
+   * The `contextmenu` event a browser sends at `point`, aimed like a real one at the element hit
+   * there. Linux and macOS send it on the press (Playwright's Chromium does that itself); Windows
+   * sends it on the release, which Playwright does not, so tests send it after `mouse.up` here.
+   */
+  async browserMenuEventAt(point: Point): Promise<void> {
+    await this.#page.evaluate(`(() => {
+      const target = document.elementFromPoint(${point.x}, ${point.y}) ?? document.documentElement;
+      target.dispatchEvent(new MouseEvent("contextmenu", {
+        bubbles: true, cancelable: true, composed: true, button: 2, buttons: 0,
+        clientX: ${point.x}, clientY: ${point.y},
+      }));
+    })()`);
+  }
+
+  /** A right click at a point as Windows sends it: press, release, then `contextmenu`. */
+  async rightClickAsWindows(point: Point): Promise<void> {
+    const mouse = this.#page.mouse;
+    await mouse.move(point.x, point.y);
+    await mouse.down({ button: "right" });
+    await mouse.up({ button: "right" });
+    await this.browserMenuEventAt(point);
+  }
+
   /** No browser context menu opened since {@link watchNativeMenus}. */
   async expectNoNativeMenu(): Promise<void> {
-    expect(await this.#page.evaluate("window.__fdashNativeMenus")).toBe(0);
+    await this.expectNativeMenus(0);
+  }
+
+  /** How many browser context menus opened since {@link watchNativeMenus} (text fields keep theirs). */
+  async expectNativeMenus(count: number): Promise<void> {
+    expect(await this.#page.evaluate("window.__fdashNativeMenus")).toBe(count);
   }
 }

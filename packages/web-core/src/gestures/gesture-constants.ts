@@ -33,6 +33,11 @@ export const PAGE_SETTLE_MAX_MS = 280;
  * without moving opens its context menu at the pointer (Total Commander mouse selection).
  */
 export const RIGHT_HOLD_MENU_MS = 500;
+/**
+ * The ring that fills at the pointer while the right button is held (owner request 2026-12-21)
+ * shows after this delay, so a quick right click never flashes it.
+ */
+export const HOLD_INDICATOR_DELAY_MS = 150;
 /** Movement a held mouse button tolerates before the press counts as a drag. */
 export const MOUSE_HOLD_SLOP_PX = 4;
 

@@ -1,6 +1,10 @@
 import { type ListPointerEvent, type MenuAnchor, pointAnchor, type RowClick } from "@fdash/ui-kit";
 import {
   activeTab,
+  HOLD_INDICATOR_DELAY_MS,
+  type HoldIndicator,
+  holdIndicator,
+  holdPending,
   holdTick,
   IDLE_POINTER,
   leftClick,
@@ -16,7 +20,7 @@ import {
   RIGHT_HOLD_MENU_MS,
   type Row,
 } from "@fdash/web-core";
-import { type RefObject, useEffect, useRef } from "react";
+import { type RefObject, useEffect, useRef, useState } from "react";
 import type { WorkspaceStore } from "../workspace/workspace-store.ts";
 
 export interface ListMouseDeps {
@@ -33,14 +37,23 @@ export interface ListMouseDeps {
  * The mouse in the file lists (owner decision 2026-12-20): what the lists report goes through the
  * web-core pointer policy (`pointer-policy.ts`, mode per device setting), whose intents become
  * workspace actions, the file context menu at the pointer, or commands by id. Holds the policy's
- * state and the timer of a held right button.
+ * state and the timers of a held right button: one shows the ring at the pointer (`hold`, web-core
+ * `holdIndicator`), the other opens the menu when the hold lasted.
  */
 export function useListMouse(deps: ListMouseDeps) {
   const latest = useRef(deps);
   latest.current = deps;
   const state = useRef<PointerState>(IDLE_POINTER);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => () => clearTimeout(timer.current), []);
+  const ringTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const [hold, setHold] = useState<HoldIndicator | null>(null);
+  useEffect(
+    () => () => {
+      clearTimeout(timer.current);
+      clearTimeout(ringTimer.current);
+    },
+    [],
+  );
 
   const perform = (panel: PanelIndex, intent: PointerIntent | null) => {
     if (intent === null) return;
@@ -53,6 +66,11 @@ export function useListMouse(deps: ListMouseDeps) {
 
   const step = (panel: PanelIndex, next: PointerStep) => {
     state.current = next.state;
+    // The ring goes as soon as the press can no longer open the menu (released, dragged, opened).
+    if (!holdPending(next.state)) {
+      clearTimeout(ringTimer.current);
+      setHold(null);
+    }
     perform(panel, next.intent);
   };
 
@@ -63,9 +81,14 @@ export function useListMouse(deps: ListMouseDeps) {
     switch (event.phase) {
       case "down": {
         clearTimeout(timer.current);
+        clearTimeout(ringTimer.current);
         step(panel, pointerDown(mode, tab, rows, event));
         const pressed = state.current.right;
         if (pressed !== null) {
+          ringTimer.current = setTimeout(
+            () => setHold(holdIndicator(state.current, pressed.time + HOLD_INDICATOR_DELAY_MS)),
+            HOLD_INDICATOR_DELAY_MS,
+          );
           // The timer firing means the hold lasted; the policy checks it did not move meanwhile.
           timer.current = setTimeout(() => {
             const now = activeTab(latest.current.store.getState(), panel);
@@ -91,7 +114,7 @@ export function useListMouse(deps: ListMouseDeps) {
         return;
       case "cancel":
         clearTimeout(timer.current);
-        state.current = IDLE_POINTER;
+        step(panel, { state: IDLE_POINTER, intent: null });
         return;
     }
   };
@@ -104,5 +127,5 @@ export function useListMouse(deps: ListMouseDeps) {
     for (const action of leftClick(mode, tab, rowsRef.current[panel], index, click)) store.dispatch(action);
   };
 
-  return { onListPointer, onMouseClick };
+  return { onListPointer, onMouseClick, hold };
 }

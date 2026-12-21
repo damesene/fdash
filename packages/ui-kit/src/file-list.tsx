@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { NO_BROWSER_MENU } from "./browser-menu-guard.ts";
 import { Button } from "./button.tsx";
 import { cn } from "./cn.ts";
 import { listMetrics } from "./density.ts";
@@ -174,7 +175,6 @@ export function FileList(props: FileListProps) {
   };
 
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: only keeps the browser's context menu away; the listbox inside is the interactive element.
     <div
       className="grid min-h-0 min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)]"
       onPointerDown={() => {
@@ -182,7 +182,7 @@ export function FileList(props: FileListProps) {
         pressedRow.current = null;
       }}
       // The browser's context menu never opens over a file list (owner decision 2026-12-20).
-      onContextMenu={(event) => event.preventDefault()}
+      {...NO_BROWSER_MENU}
     >
       {twoLine ? <div /> : <ListHeader {...props} />}
       <div

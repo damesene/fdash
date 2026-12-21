@@ -163,7 +163,7 @@ export function AppShell({
   useKeyboard({ platform, keymap, run, onType: quickSearch.type });
   const backEnds = layout !== undefined && backEndsSelection(layout, activeTab(workspace));
   useNavigation(navigation, { t, run, store, setMessage: signals.setMessage, backEndsSelection: backEnds });
-  const { pressed, longPress, listEvents } = useListEvents({
+  const { pressed, longPress, listEvents, hold } = useListEvents({
     store,
     platform,
     rowsRef,
@@ -200,6 +200,7 @@ export function AppShell({
       ? null
       : selectionSummary(views[workspace.activePanel].rows, shownTab.selection);
   const Composition = layout === undefined ? null : LAYOUTS[layout];
+  const settingsError = settingsQuery.isError ? settingsQuery.error : null;
 
   return (
     <UiRoot
@@ -212,12 +213,7 @@ export function AppShell({
       {Composition === null ? null : (
         <Composition
           header={{
-            notice: headerNotice(
-              t,
-              notices.notice,
-              settingsQuery.isError ? settingsQuery.error : null,
-              keymap,
-            ),
+            notice: headerNotice(t, notices.notice, settingsError, keymap),
             connected: data.connected,
             actions: headerActions(
               t,
@@ -231,6 +227,7 @@ export function AppShell({
               <Banner message={t("app.reloadMessage")} actionLabel={t("app.reload")} onAction={onReload} />
             ) : null,
             drag,
+            hold,
           }}
           jobs={jobsModel(t, corner, jobs, run, (commandId, jobId) =>
             registry.isEnabled(commandId, { ...commandContext, targetJobId: jobId }),

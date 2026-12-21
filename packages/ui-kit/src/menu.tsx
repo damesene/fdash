@@ -1,7 +1,8 @@
 import * as Popover from "@radix-ui/react-popover";
 import * as RovingFocus from "@radix-ui/react-roving-focus";
-import { Fragment, type MouseEvent, type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { useBackEntry } from "./back-entry.tsx";
+import { NO_BROWSER_MENU } from "./browser-menu-guard.ts";
 import { cn } from "./cn.ts";
 import { useFocusReturn } from "./focus-return.ts";
 import { Glyph, type IconSource } from "./glyph.tsx";
@@ -122,8 +123,6 @@ function AtFocusedElement(props: {
   );
 }
 
-const suppress = (event: MouseEvent) => event.preventDefault();
-
 interface MenuDropdownProps {
   readonly title: string;
   readonly anchor: MenuAnchor;
@@ -151,7 +150,7 @@ function MenuDropdown({ title, anchor, onClose, children }: MenuDropdownProps) {
           align="start"
           collisionPadding={8}
           // A right button released over the menu (Windows opens the browser's menu on release).
-          onContextMenu={suppress}
+          {...NO_BROWSER_MENU}
           {...focus}
           className={cn(
             "z-50 max-h-(--radix-popover-content-available-height) min-w-48 overflow-auto",
