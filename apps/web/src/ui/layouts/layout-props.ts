@@ -12,6 +12,7 @@ import type {
 import type { Formatters } from "../../features/panel/format.ts";
 import type { PanelView } from "../../features/panel/use-panel-view.ts";
 import type { ActionBarState } from "../../features/shell/use-action-bar.ts";
+import type { PagerViewState } from "../../features/shell/use-pager-view.ts";
 import type { PanelHandlers } from "../../features/shell/use-panel-handlers.ts";
 import type { usePanelSignals } from "../../features/shell/use-panel-signals.ts";
 import type { QuickSearch } from "../../features/shell/use-quick-search.ts";
@@ -105,6 +106,8 @@ interface WorkspaceModel {
   readonly collator: Intl.Collator;
   readonly quick: QuickSearch;
   readonly signals: ReturnType<typeof usePanelSignals>;
+  /** Which page the single layout's pager shows besides the tabs ("Bookmarks"). */
+  readonly pager: PagerViewState;
   readonly listEvents: (panel: PanelIndex) => ListEvents;
   readonly onLongPress: () => void;
   readonly handlers: (panel: PanelIndex) => PanelHandlers;

@@ -159,6 +159,17 @@ export class SingleLayout extends SinglePager {
     return new BookmarksList(this.main.getByRole("region", { name: "Bookmarks" }));
   }
 
+  /** Whether the "Bookmarks" page is in view at rest; while it is, no tab is active. */
+  async expectBookmarksPageShown(shown: boolean): Promise<void> {
+    if (shown) {
+      await expect(this.bookmarksPage.scope).toBeVisible();
+      await expect(this.activeTab).toHaveCount(0);
+      await this.expectSettled();
+    } else {
+      await expect(this.bookmarksPage.scope).toBeHidden();
+    }
+  }
+
   get actionBar(): Locator {
     return this.page.getByRole("toolbar", { name: "Actions" });
   }

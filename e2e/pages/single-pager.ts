@@ -1,6 +1,8 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import {
   EDGE_EXCLUSION_PX,
+  LEFT_EDGE_SWIPE_PX,
+  LONG_PRESS_MS,
   PULL_TO_REFRESH_PX,
 } from "../../packages/web-core/src/gestures/gesture-constants.ts";
 import { FileRows } from "./file-rows.ts";
@@ -120,14 +122,17 @@ export class SinglePager extends FileRows {
     await this.#swipe("right");
   }
 
-  /** A swipe starting inside the screen edge (the system back gesture's area). */
+  /** A swipe to the right starting in the left edge zone: it opens the "Bookmarks" page. */
   async swipeFromLeftEdge(): Promise<void> {
-    await this.swipeFromEdge("left", EDGE_EXCLUSION_PX / 2);
+    await this.expectSettled();
+    await this.swipeFromEdge("left", LEFT_EDGE_SWIPE_PX / 2);
+    await this.expectSettled();
   }
 
   /**
    * A swipe across the page starting `offset` px from the left or right screen edge, towards the
-   * other side. Inside {@link EDGE_EXCLUSION_PX} it belongs to the system.
+   * other side. Inside {@link LEFT_EDGE_SWIPE_PX} of the left edge it opens the "Bookmarks" page;
+   * inside {@link EDGE_EXCLUSION_PX} of the right edge it belongs to the system.
    */
   async swipeFromEdge(edge: "left" | "right", offset: number): Promise<void> {
     const middle = await this.#listPoint(0.5, 0.5);
@@ -154,6 +159,50 @@ export class SinglePager extends FileRows {
     const radians = (degrees * Math.PI) / 180;
     const to = { x: from.x - 280 * Math.cos(radians), y: from.y - 280 * Math.sin(radians) };
     await this.touch.swipe(from, to, 300, 16);
+  }
+
+  /**
+   * Puts a finger down in the left edge zone and drags it slowly to the right by `fraction` of the
+   * screen width. Returns the left edge of the "Bookmarks" page while the finger is down (`null`
+   * when it is not drawn; the page is inert until it is in view) and a release that lifts it.
+   */
+  async dragFromLeftEdge(
+    fraction: number,
+  ): Promise<{ readonly bookmarksX: number | null; readonly release: () => Promise<void> }> {
+    await this.expectSettled();
+    const middle = await this.#listPoint(0.5, 0.5);
+    const width = this.page.viewportSize()?.width ?? 0;
+    const from = { x: LEFT_EDGE_SWIPE_PX / 2, y: middle.y };
+    const to = { x: from.x + width * fraction, y: middle.y };
+    await this.touch.press(from);
+    await this.touch.moveTo(from, to, 600, 12);
+    const drawn = this.main.getByRole("region", { name: "Bookmarks", includeHidden: true });
+    const box = (await drawn.count()) === 1 ? await drawn.boundingBox() : null;
+    return { bookmarksX: box === null ? null : box.x, release: () => this.touch.release(to) };
+  }
+
+  /** Scrolls the shown list down by a vertical swipe starting in the left edge zone. */
+  async scrollListDownFromLeftEdge(): Promise<void> {
+    const from = await this.#listPoint(0.5, 0.85);
+    const x = LEFT_EDGE_SWIPE_PX / 2;
+    await this.touch.swipe({ x, y: from.y }, { x, y: from.y - 400 }, 300, 16);
+  }
+
+  /** A point of the row `name` in the left edge zone. */
+  async #rowAtLeftEdge(name: string) {
+    await this.expectSettled();
+    const { y } = await this.touch.pointOf(this.row(name));
+    return { x: LEFT_EDGE_SWIPE_PX / 2, y };
+  }
+
+  /** Taps the row `name` in the left edge zone. */
+  async tapRowAtLeftEdge(name: string): Promise<void> {
+    await this.touch.holdAt(await this.#rowAtLeftEdge(name), 50);
+  }
+
+  /** Long-presses the row `name` in the left edge zone. */
+  async longPressRowAtLeftEdge(name: string): Promise<void> {
+    await this.touch.holdAt(await this.#rowAtLeftEdge(name), LONG_PRESS_MS + 250);
   }
 
   /** Scrolls the shown list down by a vertical swipe. */

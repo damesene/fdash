@@ -1,8 +1,11 @@
 /** Touch gesture thresholds, the gesture tracker and paging. */
+
+export { edgeStandIn, pageAtRest } from "./edge-swipe.ts";
 export {
   DIRECTION_LOCK_DISTANCE_PX,
   EDGE_EXCLUSION_PX,
   HOLD_INDICATOR_DELAY_MS,
+  LEFT_EDGE_SWIPE_PX,
   LONG_PRESS_MS,
   LONG_PRESS_SLOP_PX,
   MIN_TOUCH_TARGET_PX,

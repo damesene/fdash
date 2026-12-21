@@ -6,6 +6,7 @@
 import {
   DIRECTION_LOCK_DISTANCE_PX,
   EDGE_EXCLUSION_PX,
+  LEFT_EDGE_SWIPE_PX,
   LONG_PRESS_MS,
   LONG_PRESS_SLOP_PX,
   PULL_TO_REFRESH_PX,
@@ -25,7 +26,8 @@ export interface PointerSample {
 }
 
 /**
- * - `edgeExcluded`: started at a screen edge; the system owns it (back gesture), the app ignores it;
+ * - `edgeExcluded`: started at the right screen edge; the system owns it (back gesture), the app
+ *   ignores it;
  * - `undecided`: has not moved far enough to be classified (a tap or a long-press so far);
  * - `horizontal` / `vertical`: direction locked until the finger lifts;
  * - `longPress`: held still long enough; moving on from here is a drag of the pressed item.
@@ -44,6 +46,11 @@ export interface GestureState {
   readonly listAtTop: boolean;
   /** After a long-press, the finger moved beyond the slop: the pressed item is being dragged. */
   readonly dragging: boolean;
+  /**
+   * A finger started within {@link LEFT_EDGE_SWIPE_PX} of the left screen edge: a swipe of it
+   * pages to "Bookmarks" from any tab (`edgeStandIn`); anything else it does is as elsewhere.
+   */
+  readonly fromLeftEdge: boolean;
 }
 
 /** What a released gesture was. */
@@ -51,9 +58,8 @@ export type GestureEnd = "ignored" | "tap" | "longPress" | "drag" | "swipe" | "s
 
 export function startGesture(sample: PointerSample, options: { readonly listAtTop: boolean }): GestureState {
   // Only fingers trigger the system's edge gestures; a mouse at the edge is an ordinary pointer.
-  const atEdge =
-    sample.pointerType === "touch" &&
-    (sample.x < EDGE_EXCLUSION_PX || sample.x > sample.viewportWidth - EDGE_EXCLUSION_PX);
+  const finger = sample.pointerType === "touch";
+  const atEdge = finger && sample.x > sample.viewportWidth - EDGE_EXCLUSION_PX;
   return {
     pointerType: sample.pointerType,
     start: { x: sample.x, y: sample.y, time: sample.time },
@@ -63,6 +69,7 @@ export function startGesture(sample: PointerSample, options: { readonly listAtTo
     moved: false,
     listAtTop: options.listAtTop,
     dragging: false,
+    fromLeftEdge: finger && sample.x < LEFT_EDGE_SWIPE_PX,
   };
 }
 

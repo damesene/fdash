@@ -63,6 +63,9 @@ export interface PagerView {
 
 export const INITIAL_PAGER_VIEW: PagerView = { bookmarksShown: false };
 
+/** The pager on its "Bookmarks" page (a swipe, or `bookmarks.show` on the single layout). */
+export const BOOKMARKS_PAGER_VIEW: PagerView = { bookmarksShown: true };
+
 /**
  * The pages in order: "Bookmarks", every tab as in the strip, "New tab" (left out while the active
  * panel holds the most tabs it may, {@link canOpenTab}).
@@ -117,7 +120,7 @@ export function snapToPage(
     case undefined:
       return { actions: [], view: { bookmarksShown: false } };
     case "bookmarks":
-      return { actions: [], view: { bookmarksShown: true } };
+      return { actions: [], view: BOOKMARKS_PAGER_VIEW };
     case "tab":
       return { actions: [{ type: "activateTab", tabId: page.tabId }], view: shown };
     case "newTab": {

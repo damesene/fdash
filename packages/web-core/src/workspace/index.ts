@@ -2,6 +2,7 @@
 
 export { mountsInUse } from "./mounts.ts";
 export {
+  BOOKMARKS_PAGER_VIEW,
   currentPageIndex,
   INITIAL_PAGER_VIEW,
   type NewTabOptions,

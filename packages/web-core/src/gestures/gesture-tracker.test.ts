@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   DIRECTION_LOCK_DISTANCE_PX,
   EDGE_EXCLUSION_PX,
+  LEFT_EDGE_SWIPE_PX,
   LONG_PRESS_MS,
   LONG_PRESS_SLOP_PX,
   MIN_TOUCH_TARGET_PX,
@@ -102,21 +103,15 @@ describe("direction lock", () => {
 });
 
 describe("edge exclusion", () => {
-  it("leaves touches starting within 20 px of either edge to the system", () => {
-    for (const x of [0, 19, WIDTH - 19, WIDTH]) {
+  it("leaves touches starting within 20 px of the right edge to the system", () => {
+    for (const x of [WIDTH - 19, WIDTH]) {
       const state = track([
         [x, 100, 0],
-        [x + 50, 100, 10],
+        [x - 50, 100, 10],
       ]);
       expect(state.phase).toBe("edgeExcluded");
       expect(endGesture(tickGesture(state, 1000))).toBe("ignored");
     }
-    expect(
-      track([
-        [20, 100, 0],
-        [70, 100, 10],
-      ]).phase,
-    ).toBe("horizontal");
     expect(
       track([
         [WIDTH - 20, 100, 0],
@@ -127,10 +122,54 @@ describe("edge exclusion", () => {
 
   it("does not apply to a mouse", () => {
     const state = moveGesture(
-      startGesture(sample(2, 100, 0, "mouse"), { listAtTop: false }),
-      sample(60, 100, 10, "mouse"),
+      startGesture(sample(WIDTH - 2, 100, 0, "mouse"), { listAtTop: false }),
+      sample(WIDTH - 60, 100, 10, "mouse"),
     );
     expect(state.phase).toBe("horizontal");
+  });
+});
+
+describe("left edge zone (owner decision 2026-12-21)", () => {
+  it("is 20 px wide", () => {
+    expect(LEFT_EDGE_SWIPE_PX).toBe(20);
+  });
+
+  it("marks a finger starting within it; outside it, at 20 px, is an ordinary start", () => {
+    for (const x of [0, 10, 19])
+      expect(startGesture(sample(x, 100, 0), { listAtTop: false }).fromLeftEdge).toBe(true);
+    expect(startGesture(sample(20, 100, 0), { listAtTop: false }).fromLeftEdge).toBe(false);
+    expect(startGesture(sample(200, 100, 0), { listAtTop: false }).fromLeftEdge).toBe(false);
+    expect(startGesture(sample(5, 100, 0, "mouse"), { listAtTop: false }).fromLeftEdge).toBe(false);
+  });
+
+  it("swipes horizontally in either direction from it", () => {
+    const right = track([
+      [10, 100, 0],
+      [60, 100, 10],
+    ]);
+    expect(right).toMatchObject({ phase: "horizontal", fromLeftEdge: true });
+    expect(endGesture(right)).toBe("swipe");
+    const left = track([
+      [15, 100, 0],
+      [2, 100, 10],
+    ]);
+    expect(left).toMatchObject({ phase: "horizontal", fromLeftEdge: true });
+  });
+
+  it("scrolls vertically from it, taps and long-presses in it as elsewhere", () => {
+    const scroll = track([
+      [10, 300, 0],
+      [12, 200, 10],
+    ]);
+    expect(scroll).toMatchObject({ phase: "vertical", fromLeftEdge: true });
+    expect(endGesture(scroll)).toBe("scroll");
+    const tap = track([
+      [10, 100, 0],
+      [12, 101, 50],
+    ]);
+    expect(endGesture(tap)).toBe("tap");
+    const held = tickGesture(startGesture(sample(10, 100, 0), { listAtTop: false }), LONG_PRESS_MS);
+    expect(endGesture(held)).toBe("longPress");
   });
 });
 

@@ -1,9 +1,15 @@
-import { pageAfterSwipe, pageSettleOffset, planPageSettle } from "@fdash/web-core";
+import { edgeStandIn, pageAfterSwipe, pageAtRest, pageSettleOffset, planPageSettle } from "@fdash/web-core";
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import {
   type TouchGestureHandlers,
   useTouchGestures,
 } from "../../../features/gestures/use-touch-gestures.ts";
+
+/** A page drawn as the first page (`slot`) during a swipe that began on page `from`. */
+interface StandIn {
+  readonly slot: number;
+  readonly from: number;
+}
 
 export interface PagerProps {
   readonly count: number;
@@ -25,12 +31,25 @@ export interface PagerProps {
  * finger's speed and slow down onto the page `pageAfterSwipe` (web-core) chose (`planPageSettle`),
  * so a release halfway never jumps. Snapping stays off until the glide ends, because turning it
  * back on mid-way makes the browser jump to the nearest page.
+ * A swipe from the left screen edge (owner decision 2026-12-21) is the same swipe with the left
+ * neighbour standing in for the first page (`edgeStandIn`): it drags "Bookmarks" in from any tab,
+ * and coming to rest on the stand-in shows the first page (`pageAtRest`), which looks the same.
  * Pages away from the current one are empty placeholders, and the neighbours are inert.
  */
 export function Pager(props: PagerProps) {
   const [element, setElement] = useState<HTMLElement | null>(null);
   const settling = useRef(false);
   const swipeBase = useRef<number | null>(null);
+  // The page drawn as the first page during an edge swipe and its glide (web-core `edgeStandIn`),
+  // with the page in view when the swipe began: it stands in only while that page is in view, so
+  // coming to rest on it shows the first page without a frame of the tab in between.
+  const [standIn, setStandIn] = useState<StandIn | null>(null);
+  const standInRef = useRef<StandIn | null>(null);
+  const placeStandIn = (next: StandIn | null) => {
+    standInRef.current = next;
+    setStandIn(next);
+  };
+  const shownStandIn = standIn !== null && standIn.from === props.current ? standIn.slot : null;
   const latest = useRef(props);
   latest.current = props;
 
@@ -53,7 +72,9 @@ export function Pager(props: PagerProps) {
       element.scrollLeft = plan.to;
       element.removeAttribute("data-gliding");
       settling.current = false;
-      if (index !== latest.current.current) latest.current.onSnap(index);
+      const page = pageAtRest(index, standInRef.current?.slot ?? null);
+      if (page === latest.current.current) placeStandIn(null);
+      else latest.current.onSnap(page);
     };
     if (plan.duration === 0) {
       finish();
@@ -83,13 +104,16 @@ export function Pager(props: PagerProps) {
 
   useTouchGestures(element, {
     ...props.gestures,
-    onSwipeMove: (dx) => {
+    onSwipeMove: (dx, fromLeftEdge) => {
       if (element === null) return;
       if (swipeBase.current === null) {
         // A new swipe catches the pages wherever a glide left them.
         stopGlide();
         settling.current = false;
         swipeBase.current = element.scrollLeft;
+        const from = latest.current.current;
+        const slot = edgeStandIn(from, fromLeftEdge);
+        placeStandIn(slot === null ? null : { slot, from });
         // The pages follow the finger; snapping resumes when the glide after it ends
         // (`data-gliding` turns `scroll-snap-type` off through the `data-gliding:snap-none` class).
         element.setAttribute("data-gliding", "");
@@ -102,6 +126,11 @@ export function Pager(props: PagerProps) {
       const { current, count } = latest.current;
       settleOn(pageAfterSwipe({ current, count, dx, velocity, width: width() }), velocity);
     },
+  });
+
+  // A stand-in ends once another page is in view (the swipe came to rest on it).
+  useLayoutEffect(() => {
+    if (standInRef.current !== null && standInRef.current.from !== props.current) placeStandIn(null);
   });
 
   // The page in view follows the model (a tab chosen in the strip, by key, or a new tab).
@@ -138,7 +167,7 @@ export function Pager(props: PagerProps) {
             aria-hidden={inView ? undefined : true}
             inert={!inView}
           >
-            {near ? props.renderPage(index) : null}
+            {near ? props.renderPage(index === shownStandIn ? 0 : index) : null}
           </div>
         );
       })}

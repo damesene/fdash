@@ -2,9 +2,10 @@ import { test } from "./fixtures/test.ts";
 import { FdashApp } from "./pages/fdash-app.ts";
 
 /**
- * The bookmarks dialog on a phone (owner decision 2026-12-21): each bookmark is moved up or down
- * and removed with a tap on its buttons, which are finger-sized (`--fd-hit-area`); the order is
- * stored and the hotlist follows it.
+ * Managing bookmarks on a phone (owner decisions 2026-12-21): "Manage bookmarks…" of the star
+ * shows the full-screen "Bookmarks" page of the pager, not a dialog; each bookmark is moved up or
+ * down and removed with a tap on its buttons, which are finger-sized (`--fd-hit-area`); the order
+ * is stored and the hotlist follows it. Tapping a tab leaves the page.
  */
 
 test("taps move bookmarks and remove one; the order is kept and the buttons are finger-sized", async ({
@@ -29,7 +30,10 @@ test("taps move bookmarks and remove one; the order is kept and the buttons are 
   await bookmarks.expectGroup("Bookmarks", ["/work/src", "/work/dst"]);
   await bookmarks.bookmarkAction("/work/src", "Remove");
   await bookmarks.expectGroup("Bookmarks", ["/work/dst"]);
-  await app.press("Escape");
+  await app.single.expectBookmarksPageShown(true);
+  await app.single.tapTab("dst");
+  await app.single.expectFolder("dst");
+  await app.single.expectBookmarksPageShown(false);
 
   await app.reload();
   await hotlist.open();

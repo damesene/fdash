@@ -11,6 +11,7 @@ import {
   type QuestionState,
   questionToAsk,
   selectionSummary,
+  shownTabId,
 } from "@fdash/web-core";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -28,6 +29,7 @@ import { useTabDefaultsSync } from "../features/settings/use-tab-defaults-sync.t
 import { useSharedFilesPicker } from "../features/share/use-share-target.ts";
 import { useActionBar } from "../features/shell/use-action-bar.ts";
 import { useNavigation } from "../features/shell/use-navigation.ts";
+import { usePagerView } from "../features/shell/use-pager-view.ts";
 import { usePanelHandlers } from "../features/shell/use-panel-handlers.ts";
 import { usePanelSignals } from "../features/shell/use-panel-signals.ts";
 import { useQuickSearch } from "../features/shell/use-quick-search.ts";
@@ -86,6 +88,7 @@ export function AppShell({
   const pageSizes = useRef<[number, number]>([20, 20]);
   const tabDefaults = useTabDefaultsSync(store, settings, settingsQuery.data !== undefined);
   const signals = usePanelSignals(workspace.activePanel);
+  const pager = usePagerView(shownTabId(workspace));
   const quickSearch = useQuickSearch(store, rowsRef, collator);
   const corner = useJobCorner(jobs, data.jobsLoaded, platform.now);
   const menus = useShellMenus(store, rowsRef);
@@ -142,6 +145,7 @@ export function AppShell({
     saveSettingsPatch: notices.saveSettingsPatch,
     saveTabSet: dialogs.askTabSetName,
     showBookmarks: () => menus.setMenu({ kind: "bookmarks" }),
+    showBookmarksPage: pager.showBookmarks,
     openHotlist: () => menus.openHotlist(),
     settingsAvailable: !settingsQuery.isError,
     openSettings: dialogs.openSettings,
@@ -242,6 +246,7 @@ export function AppShell({
             collator,
             quick: quickSearch.quick,
             signals,
+            pager,
             listEvents,
             onLongPress: longPress,
             handlers: panels.handlers,

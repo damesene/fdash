@@ -13,7 +13,7 @@ import {
 import { useEffect, useRef } from "react";
 
 export interface TouchGestureHandlers {
-  /** Width of the viewport in CSS pixels (edge exclusion). */
+  /** Width of the viewport in CSS pixels (the right edge's exclusion). */
   readonly viewportWidth: () => number;
   /** Whether the list under the finger is scrolled to its top (pull to refresh). */
   readonly listAtTop?: () => boolean;
@@ -21,8 +21,11 @@ export interface TouchGestureHandlers {
   readonly canSwipe?: () => boolean;
   /** The finger was held still long enough (450 ms). */
   readonly onLongPress?: () => void;
-  /** A horizontal swipe moved by `dx` pixels since it began. */
-  readonly onSwipeMove?: (dx: number) => void;
+  /**
+   * A horizontal swipe moved by `dx` pixels since it began; `fromLeftEdge`: it started within
+   * `LEFT_EDGE_SWIPE_PX` of the left screen edge (it pages to "Bookmarks", web-core `edgeStandIn`).
+   */
+  readonly onSwipeMove?: (dx: number, fromLeftEdge: boolean) => void;
   /** A horizontal swipe ended (`dx` in pixels, `velocity` in pixels per millisecond). */
   readonly onSwipeEnd?: (dx: number, velocity: number) => void;
   /** Pull to refresh moved: where the spinner is and whether releasing refreshes; `null`: no pull. */
@@ -108,7 +111,7 @@ export function useTouchGestures(element: HTMLElement | null, handlers: TouchGes
       if (state.phase === "horizontal") {
         // A row that scrolls sideways itself (long breadcrumbs) keeps the finger; it never pages.
         if (!swiping && !inSidewaysScroller) swiping = latest.current.canSwipe?.() ?? false;
-        if (swiping) latest.current.onSwipeMove?.(state.dx);
+        if (swiping) latest.current.onSwipeMove?.(state.dx, state.fromLeftEdge);
       }
       setPull(pullProgress(state));
     };
