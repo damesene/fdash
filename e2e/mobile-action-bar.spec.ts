@@ -33,9 +33,13 @@ test("moving Refresh to the end puts it into More, survives a reload, and Reset 
   await app.single.expectActionShown("Refresh", false);
   await app.single.action("More actions");
   await app.menus.expectOpen("More actions");
-  // The user's list ends with Refresh; the plugins' commands (Checksum, the e2e test plugin) follow.
+  // The user's list ends with Refresh; the plugins' commands (Zip archives, Checksum, the e2e test
+  // plugin) follow.
   await app.menus.expectLastItems("More actions", [
     "Refresh",
+    "Pack into zip",
+    "Unpack here",
+    "Unpack to folder",
     "SHA-256 checksums",
     "Propose a folder",
     "Slow task",
