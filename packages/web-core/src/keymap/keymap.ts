@@ -4,12 +4,13 @@
  * reported for the settings page; the first command in id order wins meanwhile so behaviour stays
  * predictable.
  */
+import { ENABLED_MODULES } from "../modules/registry.ts";
 import { canonicalChord } from "./chord.ts";
 
 export type KeymapBindings = Readonly<Record<string, readonly string[]>>;
 
-/** The default desktop keymap. Commands of later milestones keep their keys reserved already. */
-export const DEFAULT_DESKTOP_KEYMAP: KeymapBindings = {
+/** The core's default keys. Commands of later milestones keep their keys reserved already. */
+const CORE_KEYMAP: KeymapBindings = {
   "panel.focusOther": ["Tab"],
   "entry.open": ["Enter"],
   "entry.contextMenu": ["Shift+F10", "ContextMenu"],
@@ -26,6 +27,8 @@ export const DEFAULT_DESKTOP_KEYMAP: KeymapBindings = {
   "selection.extendUp": ["Shift+ArrowUp"],
   "selection.extendDown": ["Shift+ArrowDown"],
   "selection.all": ["Ctrl+A"],
+  // A character binding: Shift+8 or the numpad's key (owner decision 2026-12-21).
+  "selection.invert": ["*"],
   "selection.clear": ["Escape"],
   "entry.rename": ["F2", "Shift+F6"],
   "entry.view": ["F3"],
@@ -56,6 +59,9 @@ export const DEFAULT_DESKTOP_KEYMAP: KeymapBindings = {
   "jobs.toggle": ["Alt+J"],
   "bookmarks.hotlist": ["Ctrl+D"],
 };
+
+/** The default desktop keymap: the core's keys and those of the enabled modules. */
+export const DEFAULT_DESKTOP_KEYMAP: KeymapBindings = { ...CORE_KEYMAP, ...ENABLED_MODULES.keymap };
 
 export interface Keymap {
   /** The command bound to a canonical chord. */

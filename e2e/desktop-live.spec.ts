@@ -11,8 +11,7 @@ import { FdashApp } from "./pages/fdash-app.ts";
 async function openMedia(app: FdashApp): Promise<void> {
   await app.open();
   await app.left.expectCursor("archive");
-  await app.type("me");
-  await app.left.expectCursor("media");
+  await app.left.cursorTo("media");
   await app.press("Enter");
   await app.left.expectFolder("media");
   await app.left.expectCursor("Documents");

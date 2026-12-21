@@ -1,6 +1,6 @@
 import type { RootDto } from "@fdash/contracts";
 import { cn } from "@fdash/ui-kit";
-import type { Page, PanelIndex, TabState } from "@fdash/web-core";
+import type { ListingNarrowing, Page, PanelIndex, TabState } from "@fdash/web-core";
 import type { RefObject } from "react";
 import { useListDraggable } from "../../../features/drag/drop-targets.tsx";
 import { useDropState } from "../../../features/drag/drop-zones.ts";
@@ -14,6 +14,8 @@ export interface PageProps {
   readonly roots: readonly RootDto[];
   readonly formats: Formats;
   readonly collator: Intl.Collator;
+  /** How a tab's view is narrowed (type to filter): a neighbour shows what it will show. */
+  readonly narrowing: (tab: TabState) => ListingNarrowing | null;
   readonly focusToken: number;
   readonly list: ListEvents;
 }
@@ -88,7 +90,7 @@ export function NeighbourTab({
   readonly name: string;
   readonly props: PageProps;
 }) {
-  const view = usePanelView(tab, props.collator);
+  const view = usePanelView(tab, props.collator, props.narrowing(tab));
   return (
     <section aria-label={name} className={PAGE}>
       <TabList

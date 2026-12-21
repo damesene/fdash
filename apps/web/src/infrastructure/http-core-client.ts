@@ -90,12 +90,16 @@ export class HttpCoreClient implements CoreClient {
     return this.#caller.call(routes.getRoot, { query: { path }, signal: options.signal });
   }
 
-  listDirectory(path: string, options: { readonly showHidden?: boolean; readonly cursor?: string } = {}) {
+  listDirectory(
+    path: string,
+    options: { readonly showHidden?: boolean; readonly cursor?: string; readonly filter?: string } = {},
+  ) {
     return this.#caller.call(routes.listDirectory, {
       query: {
         path,
         hidden: options.showHidden === true ? "true" : undefined,
         cursor: options.cursor,
+        filter: options.filter,
       },
     });
   }

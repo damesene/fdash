@@ -37,12 +37,13 @@ function props(
   return {
     workspace: workspace(shown),
     pagerView: INITIAL_PAGER_VIEW,
-    view: { status: "ready", error: undefined, rows: [], total: 0, fetching: false },
+    view: { status: "ready", error: undefined, rows: [], total: 0, fetching: false, narrowed: null },
     roots: [],
     bookmarks: [],
     tabSets: [],
     formats: { dateFormat: "iso", sizeFormat: "binary" },
     collator: new Intl.Collator("en"),
+    narrowing: () => null,
     focusToken: 0,
     editToken: 0,
     list: {

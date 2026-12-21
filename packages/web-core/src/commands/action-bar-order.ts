@@ -9,6 +9,8 @@
  * (`action-bar-plugins.ts`); they are stored by their registry id like the built-in ones, and kept
  * while their plugin is disabled or uninstalled, so they come back to their place with it.
  */
+import type { ActionBarContribution } from "../modules/core-module.ts";
+import { ENABLED_MODULES } from "../modules/registry.ts";
 import { isPluginCommandId } from "./plugin-command-id.ts";
 
 /** Browsing (nothing selected) or selection mode: each has its own list. */
@@ -31,7 +33,7 @@ export type ActionBarOrder = Readonly<Record<ActionBarMode, readonly string[]>>;
  * its mode can offer; unknown ids are dropped on decode. A stored empty list means this order, so
  * users who never reordered follow it; a stored order is kept.
  */
-export const DEFAULT_ACTION_BAR_ORDER: ActionBarOrder = {
+const CORE_ACTION_BAR_ORDER: ActionBarOrder = {
   browsing: [
     "clipboard.paste",
     "folder.create",
@@ -60,6 +62,31 @@ export const DEFAULT_ACTION_BAR_ORDER: ActionBarOrder = {
     "file.upload",
   ],
 };
+
+/** The core's lists with the entries of modules, each after the item it names (at the end without it). */
+export function withModuleEntries(
+  order: ActionBarOrder,
+  entries: readonly ActionBarContribution[],
+): ActionBarOrder {
+  const place = (mode: ActionBarMode): readonly string[] =>
+    entries
+      .filter((entry) => entry.mode === mode)
+      .reduce<readonly string[]>((list, entry) => {
+        const after = list.indexOf(entry.after);
+        const at = after === -1 ? list.length : after + 1;
+        return [...list.slice(0, at), entry.commandId, ...list.slice(at)];
+      }, order[mode]);
+  return { browsing: place("browsing"), selection: place("selection") };
+}
+
+/**
+ * The default order of the core and the enabled modules (type to filter adds Filter after Sort,
+ * owner decision 2026-12-21).
+ */
+export const DEFAULT_ACTION_BAR_ORDER: ActionBarOrder = withModuleEntries(
+  CORE_ACTION_BAR_ORDER,
+  ENABLED_MODULES.actionBar,
+);
 
 /** The stored lists (user settings `actionBar`): any ids, empty for the default order. */
 export interface StoredActionBarOrder {

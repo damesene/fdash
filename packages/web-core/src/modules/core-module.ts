@@ -1,0 +1,42 @@
+/**
+ * What a web-core module contributes to the app (AGENTS.md "Features are modules"). A module is a
+ * folder under `modules/` with an `index.ts`; it is wired in at one place, `modules/registry.ts`,
+ * which also holds its on/off flag. The core reads the contributions of the enabled modules only:
+ * default keys (`DEFAULT_DESKTOP_KEYMAP`) and entries of the phone's action bar lists
+ * (`DEFAULT_ACTION_BAR_ORDER`). Commands that need the app's services are built by the app's half
+ * of the module (`apps/web/src/modules/<name>`) from factories the module exports.
+ *
+ * The keymap and action bar shapes are written out here instead of imported from `keymap/` and
+ * `commands/action-bar-order.ts`, which read the registry: the module types stay free of cycles.
+ */
+import type { BrowseContext } from "../commands/browse-context.ts";
+import type { Command } from "../commands/command-registry.ts";
+
+/** A command the module adds to one of the phone's action bar lists, placed after another one. */
+export interface ActionBarContribution {
+  readonly mode: "browsing" | "selection";
+  readonly commandId: string;
+  /** The list item it follows; at the end when that item is not in the list. */
+  readonly after: string;
+}
+
+export interface CoreModule {
+  /** The module's id, the name of its folder and of its registry entry. */
+  readonly id: string;
+  /** Default chords of the module's commands (`DEFAULT_DESKTOP_KEYMAP` form). */
+  readonly keymap?: Readonly<Record<string, readonly string[]>>;
+  readonly actionBar?: readonly ActionBarContribution[];
+  /**
+   * The module's commands, built for the services the app's half of the module passes (each module
+   * names its own; `never` here so any factory fits). Lists of every command (icons, the shortcuts
+   * page) read ids, titles and icons from it.
+   */
+  readonly commands?: (controls: never) => readonly Command<BrowseContext>[];
+}
+
+/** A registered module and whether it is switched on. */
+export interface ModuleEntry {
+  readonly module: CoreModule;
+  /** Off: the module contributes nothing (no commands, keys, action bar entries or UI). */
+  readonly enabled: boolean;
+}

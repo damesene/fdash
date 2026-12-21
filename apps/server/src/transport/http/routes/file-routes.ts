@@ -63,6 +63,7 @@ export function registerFileRoutes(app: FastifyInstance, context: HttpContext): 
       showHidden: query.hidden === "true",
       ...(query.cursor === undefined ? {} : { cursor: query.cursor }),
       ...(query.limit === undefined ? {} : { limit: Number(query.limit) }),
+      ...(query.filter === undefined ? {} : { filter: query.filter }),
     });
     return listing.ok ? ok(toListingDto(path.value, listing.value)) : listing;
   });

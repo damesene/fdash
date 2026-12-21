@@ -1,0 +1,21 @@
+/**
+ * The one place the app's halves of feature modules are wired in (AGENTS.md "Features are
+ * modules"). A module runs only while its web-core half is switched on (`isModuleEnabled`, the flag
+ * in `packages/web-core/src/modules/registry.ts`). Removing a module is deleting its folder and its
+ * lines here (its import and its entry); `tooling/check/module-removal.mjs <name>` proves it.
+ */
+import { isModuleEnabled } from "@fdash/web-core";
+import { FILTER_WEB_MODULE } from "./filter/index.ts";
+import type { WebModule } from "./web-module.ts";
+
+const WEB_MODULES: Readonly<Record<string, WebModule>> = {
+  filter: FILTER_WEB_MODULE,
+};
+
+/** The modules that run: registered here and switched on in web-core. */
+export function enabledWebModules(
+  modules: Readonly<Record<string, WebModule>> = WEB_MODULES,
+  enabled: (id: string) => boolean = isModuleEnabled,
+): readonly WebModule[] {
+  return Object.values(modules).filter((module) => enabled(module.id));
+}

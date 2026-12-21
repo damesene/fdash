@@ -1,0 +1,54 @@
+/**
+ * The one place web-core modules are wired in (AGENTS.md "Features are modules"): each entry is a
+ * module and its on/off flag. Removing a module is deleting its folder and its lines here (its
+ * import and its entry) and in `modules/index.ts`; `tooling/check/module-removal.mjs <name>`
+ * proves the app still type-checks without it.
+ */
+import type { BrowseContext } from "../commands/browse-context.ts";
+import type { Command } from "../commands/command-registry.ts";
+import type { ActionBarContribution, CoreModule, ModuleEntry } from "./core-module.ts";
+import { FILTER_MODULE } from "./filter/index.ts";
+
+export const MODULE_REGISTRY: Readonly<Record<string, ModuleEntry>> = {
+  filter: { module: FILTER_MODULE, enabled: true },
+};
+
+/** What the enabled modules of a registry contribute together. */
+export interface ComposedModules {
+  /** Ids of the enabled modules. */
+  readonly ids: readonly string[];
+  readonly keymap: Readonly<Record<string, readonly string[]>>;
+  readonly actionBar: readonly ActionBarContribution[];
+}
+
+export function composeModules(registry: Readonly<Record<string, ModuleEntry>>): ComposedModules {
+  const enabled: CoreModule[] = Object.values(registry)
+    .filter((entry) => entry.enabled)
+    .map((entry) => entry.module);
+  return {
+    ids: enabled.map((module) => module.id),
+    keymap: enabled.reduce<Readonly<Record<string, readonly string[]>>>(
+      (keymap, module) => ({ ...keymap, ...module.keymap }),
+      {},
+    ),
+    actionBar: enabled.flatMap((module) => module.actionBar ?? []),
+  };
+}
+
+/** The contributions of the modules switched on in {@link MODULE_REGISTRY}. */
+export const ENABLED_MODULES: ComposedModules = composeModules(MODULE_REGISTRY);
+
+/**
+ * The commands of the enabled modules, built without services: for lists of every command (their
+ * ids, titles and icons), never to run.
+ */
+export function moduleCommandsForListing(): readonly Command<BrowseContext>[] {
+  return Object.values(MODULE_REGISTRY)
+    .filter((entry) => entry.enabled)
+    .flatMap((entry) => entry.module.commands?.(undefined as never) ?? []);
+}
+
+/** Whether the module `id` is registered and switched on (the app's half asks before it runs). */
+export function isModuleEnabled(id: string): boolean {
+  return ENABLED_MODULES.ids.includes(id);
+}

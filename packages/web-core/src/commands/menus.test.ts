@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ENABLED_MODULES } from "../modules/registry.ts";
 import { DEFAULT_ACTION_BAR_ORDER, reorderActionBar } from "./action-bar-order.ts";
 import {
   APP_MENU_COMMAND_IDS,
@@ -9,6 +10,10 @@ import {
   menuEntries,
 } from "./menus.ts";
 import { PATH_MENU_COMMAND_IDS } from "./tab-commands.ts";
+
+/** Ids without the entries feature modules add (each module tests its own place). */
+const withoutModules = (ids: readonly string[]): string[] =>
+  ids.filter((id) => !ENABLED_MODULES.actionBar.some((entry) => entry.commandId === id));
 
 const state = (enabled: readonly string[], overrides: Partial<MenuState> = {}): MenuState => ({
   selectionMode: false,
@@ -41,8 +46,12 @@ describe("the More menu", () => {
     const narrow = state([], {
       actionBar: { order: DEFAULT_ACTION_BAR_ORDER, slots: { browsing: 3, selection: 2 } },
     });
-    expect(menuCommandIds("more", narrow).slice(0, 2)).toEqual(["view.sortMenu", "view.refresh"]);
-    const order = reorderActionBar(DEFAULT_ACTION_BAR_ORDER, "browsing", 4, 99);
+    expect(withoutModules(menuCommandIds("more", narrow)).slice(0, 2)).toEqual([
+      "view.sortMenu",
+      "view.refresh",
+    ]);
+    const refresh = DEFAULT_ACTION_BAR_ORDER.browsing.indexOf("view.refresh");
+    const order = reorderActionBar(DEFAULT_ACTION_BAR_ORDER, "browsing", refresh, 99);
     const moved = state([], { actionBar: { order, slots: { browsing: 7, selection: 6 } } });
     expect(menuCommandIds("more", moved).at(-1)).toBe("view.refresh");
     for (const current of [narrow, moved, state([], { selectionMode: true, selectionCount: 2 })]) {

@@ -4,10 +4,12 @@ import {
   activeTab,
   currentPageIndex,
   findTab,
+  type ListingNarrowing,
   type Page,
   type PagerView,
   pages,
   type TabLocation,
+  type TabState,
   type WorkspaceState,
 } from "@fdash/web-core";
 import { useRef, useState } from "react";
@@ -32,6 +34,8 @@ export interface SingleWorkspaceProps {
   readonly tabSets: readonly TabSetDto[];
   readonly formats: Formats;
   readonly collator: Intl.Collator;
+  /** How a tab's view is narrowed (type to filter), for the pages beside the shown one. */
+  readonly narrowing: (tab: TabState) => ListingNarrowing | null;
   readonly focusToken: number;
   readonly editToken: number;
   readonly list: ListEvents;

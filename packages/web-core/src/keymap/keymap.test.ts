@@ -1,6 +1,13 @@
 import { KeyChordSchema } from "@fdash/contracts";
 import { describe, expect, it } from "vitest";
-import { canonicalChord, chordOf, isTypingKey, type KeyInput } from "./chord.ts";
+import {
+  canonicalChord,
+  characterOf,
+  chordOf,
+  isCharacterChord,
+  isTypingKey,
+  type KeyInput,
+} from "./chord.ts";
 import { allowedInTextInput, buildKeymap, DEFAULT_DESKTOP_KEYMAP, knownOverrides } from "./keymap.ts";
 
 const press = (code: string, mods: Partial<KeyInput> = {}): KeyInput => ({
@@ -37,7 +44,22 @@ describe("chords", () => {
     expect(canonicalChord("Alt+ArrowUp")).toBe("Alt+ArrowUp");
   });
 
-  it("tell typing for quick search apart from shortcuts", () => {
+  it("keep character bindings such as * as they are, matched on the character typed", () => {
+    expect(canonicalChord("*")).toBe("*");
+    expect(canonicalChord("+")).toBe("+");
+    expect(isCharacterChord("a")).toBe(false);
+    expect(isCharacterChord("8")).toBe(false);
+    expect(isCharacterChord(" ")).toBe(false);
+    expect(isCharacterChord("**")).toBe(false);
+    // Shift+8 on a US keyboard and the numpad's key type the same character.
+    expect(characterOf(press("Digit8", { key: "*", shiftKey: true }))).toBe("*");
+    expect(characterOf(press("NumpadMultiply", { key: "*" }))).toBe("*");
+    expect(characterOf(press("Digit8", { key: "*", ctrlKey: true }))).toBeNull();
+    expect(characterOf(press("KeyA", { key: "a" }))).toBeNull();
+    expect(buildKeymap(DEFAULT_DESKTOP_KEYMAP).commandFor("*")).toBe("selection.invert");
+  });
+
+  it("tell typing (type to filter) apart from shortcuts", () => {
     expect(isTypingKey(press("KeyA", { key: "a" }))).toBe(true);
     expect(isTypingKey(press("KeyA", { key: "A", shiftKey: true }))).toBe(true);
     expect(isTypingKey(press("KeyA", { key: "a", ctrlKey: true }))).toBe(false);

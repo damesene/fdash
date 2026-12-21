@@ -177,6 +177,35 @@ function buildCases(): Case[] {
       content: `import { a } from "./cycle-a.ts";\nexport const b = () => a;\n`,
       rule: null,
     },
+    // Features are modules (AGENTS.md): reached only through their index.ts.
+    {
+      file: "apps/web/src/ui/deep-module.ts",
+      content: importFrom("apps/web/src/ui/deep-module.ts", "apps/web/src/modules/alpha/inner.ts"),
+      rule: "module-entry-only",
+    },
+    {
+      file: "packages/web-core/src/keymap/deep-module.ts",
+      content: importFrom(
+        "packages/web-core/src/keymap/deep-module.ts",
+        "packages/web-core/src/modules/alpha/inner.ts",
+      ),
+      rule: "module-entry-only",
+    },
+    {
+      file: "apps/web/src/modules/registry.ts",
+      content: importFrom("apps/web/src/modules/registry.ts", "apps/web/src/modules/alpha/index.ts"),
+      rule: undefined,
+    },
+    {
+      file: "apps/web/src/modules/alpha/inner-user.ts",
+      content: importFrom("apps/web/src/modules/alpha/inner-user.ts", "apps/web/src/modules/alpha/inner.ts"),
+      rule: undefined,
+    },
+    {
+      file: "apps/web/src/modules/beta/reach.ts",
+      content: importFrom("apps/web/src/modules/beta/reach.ts", "apps/web/src/modules/alpha/inner.ts"),
+      rule: "modules-isolated",
+    },
     {
       file: "packages/domain/src/unresolvable.ts",
       content: `import { gone } from "./missing.ts";\nexport const used = gone;\n`,
@@ -210,6 +239,10 @@ function scaffold(root: string, cases: readonly Case[]): void {
   write(root, "packages/application/src/testing/index.ts", "export const marker = 1;\n");
   write(root, "packages/web-core/src/testing/index.ts", "export const marker = 1;\n");
   write(root, "packages/ui-kit/src/theme.css", '@import "tailwindcss";\n');
+  for (const dir of ["apps/web", "packages/web-core"]) {
+    write(root, `${dir}/src/modules/alpha/index.ts`, "export const marker = 1;\n");
+    write(root, `${dir}/src/modules/alpha/inner.ts`, "export const marker = 1;\n");
+  }
   for (const name of ["left-pad", "zod", "react", "@radix-ui/react-popover"]) {
     write(
       root,

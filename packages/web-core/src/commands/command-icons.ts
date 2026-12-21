@@ -45,6 +45,7 @@ export const COMMAND_ICONS = [
   "sortExt",
   "sortSize",
   "sortDate",
+  "filter",
   // Navigation and the path
   "parent",
   "back",

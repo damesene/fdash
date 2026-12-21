@@ -228,15 +228,15 @@ export interface PanelCountProps {
   readonly view: PanelView;
   readonly formats: Formats;
   readonly label: string;
-  readonly quickSearch: string | null;
   readonly message: string | null;
 }
 
 /**
- * What a panel's status line counts: loading, quick search, the panel's message, the selection or
- * the item count (a live region named after the panel; the line around it is ui-kit `StatusLine`).
+ * What a panel's status line counts: loading, the panel's message, the selection or the item count,
+ * of a narrowed view "12 of 340 items" (a live region named after the panel; the line around it is
+ * ui-kit `StatusLine`).
  */
-export function PanelCount({ tab, view, label, quickSearch, message, ...props }: PanelCountProps) {
+export function PanelCount({ tab, view, label, message, ...props }: PanelCountProps) {
   const { t } = useTranslation();
   const formats = useFormatters(props.formats);
   const summary = selectionSummary(view.rows, tab.selection);
@@ -246,21 +246,27 @@ export function PanelCount({ tab, view, label, quickSearch, message, ...props }:
     <p className="m-0 truncate" role="status" aria-label={label}>
       {view.status === "loading"
         ? t("panel.loading")
-        : quickSearch !== null
-          ? t("panel.quickSearch", { query: quickSearch })
-          : message !== null
-            ? message
-            : items === 0 && view.status === "ready"
-              ? tab.location === null
-                ? t("panel.noRoots")
-                : t("panel.empty")
-              : summary.count > 0
-                ? t("panel.selection", {
-                    count: summary.count,
-                    selected: formats.count(summary.count),
-                    total: formats.count(items),
-                    size: formats.size(summary.bytes),
+        : message !== null
+          ? message
+          : summary.count > 0
+            ? t("panel.selection", {
+                count: summary.count,
+                selected: formats.count(summary.count),
+                total: formats.count(items),
+                size: formats.size(summary.bytes),
+              })
+            : view.narrowed !== null
+              ? view.narrowed.of === null
+                ? t("panel.matching", { count: items, formatted: formats.count(items) })
+                : t("panel.itemsOf", {
+                    count: view.narrowed.of,
+                    shown: formats.count(items),
+                    formatted: formats.count(view.narrowed.of),
                   })
+              : items === 0 && view.status === "ready"
+                ? tab.location === null
+                  ? t("panel.noRoots")
+                  : t("panel.empty")
                 : t("panel.items", {
                     count: items,
                     formatted: formats.count(items),

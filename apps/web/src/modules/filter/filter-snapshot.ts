@@ -1,0 +1,16 @@
+import type { FilterState } from "@fdash/web-core";
+
+/** The filters and which tab's input should take the focus (`token` grows with each request). */
+export interface FilterSnapshot {
+  readonly filters: FilterState;
+  readonly focus: { readonly tabId: string; readonly token: number } | null;
+}
+
+/** What the filter input reads and calls (the module's runtime). */
+export interface FilterInputSource {
+  readonly subscribe: (listener: () => void) => () => void;
+  readonly getSnapshot: () => FilterSnapshot;
+  readonly setQuery: (tabId: string, query: string) => void;
+  readonly leave: (tabId: string) => void;
+  readonly closeByCommand: (tabId: string) => void;
+}

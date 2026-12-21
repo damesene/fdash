@@ -94,7 +94,7 @@ export interface ShellContextDeps {
   readonly openContextMenu: () => void;
   /** Opens the Sort menu (`view.sortMenu` from More). */
   readonly openSortMenu: () => void;
-  /** Runs before every command: quick search and panel messages end. */
+  /** Runs before every command: panel messages end. */
   readonly beforeRun: () => void;
   /** The user's pointer, which plugin commands are told and when clauses read (`input`). */
   readonly pointer: "fine" | "coarse";

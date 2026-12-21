@@ -8,6 +8,7 @@ export * from "./jobs/index.ts";
 export * from "./keymap/index.ts";
 export * from "./layout/index.ts";
 export * from "./listing/index.ts";
+export * from "./modules/index.ts";
 export * from "./names/index.ts";
 export * from "./navigation/index.ts";
 export * from "./plugins/index.ts";

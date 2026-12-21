@@ -4,18 +4,20 @@ import type {
   CommandRegistry,
   DeviceSettings,
   Keymap,
+  ListingNarrowing,
   PanelIndex,
   StatusLineMessage,
   TabDefaults,
+  TabState,
   WorkspaceState,
 } from "@fdash/web-core";
+import type { ReactNode } from "react";
 import type { Formatters } from "../../features/panel/format.ts";
 import type { PanelView } from "../../features/panel/use-panel-view.ts";
 import type { ActionBarState } from "../../features/shell/use-action-bar.ts";
 import type { PagerViewState } from "../../features/shell/use-pager-view.ts";
 import type { PanelHandlers } from "../../features/shell/use-panel-handlers.ts";
 import type { usePanelSignals } from "../../features/shell/use-panel-signals.ts";
-import type { QuickSearch } from "../../features/shell/use-quick-search.ts";
 import type { RunExtra } from "../../features/shell/use-shell-context.ts";
 import type { WorkspaceStore } from "../../features/workspace/workspace-store.ts";
 import type { AppContext, ShellMenu } from "../app-shell-parts.ts";
@@ -104,7 +106,13 @@ interface WorkspaceModel {
   readonly saveDeviceSettings: (settings: DeviceSettings) => void;
   readonly tabDefaults: TabDefaults;
   readonly collator: Intl.Collator;
-  readonly quick: QuickSearch;
+  /** How a tab's view is narrowed (type to filter): pages beside the shown tab use it too. */
+  readonly narrowing: (tab: TabState) => ListingNarrowing | null;
+  /**
+   * What feature modules show at the bottom of a panel (the filter input): above its status line,
+   * on a phone above the action bar. A generic slot; layouts place it, never look into it.
+   */
+  readonly panelFooter: (panel: PanelIndex, tabId: string) => ReactNode;
   readonly signals: ReturnType<typeof usePanelSignals>;
   /** Which page the single layout's pager shows besides the tabs ("Bookmarks"). */
   readonly pager: PagerViewState;

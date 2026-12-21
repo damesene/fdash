@@ -1,9 +1,9 @@
 /**
  * What a panel shows of a listing (brief 11.6, G46): hidden entries filtered, folders first, then
  * sorted by the tab's sort key. Names are compared by `displayName` with an `Intl.Collator`, ties
- * by the exact name, so names that are not valid UTF-8 sort and search like any other name and the
+ * by the exact name, so names that are not valid UTF-8 sort and filter like any other name and the
  * order is total. A folder's view starts with its parent row (`..`, owner decision 2026-12-20),
- * whatever the sort. Cursor moves, ranges and quick search work on this view.
+ * whatever the sort. Cursor moves, ranges and the type-to-filter narrowing work on this view.
  */
 import type { EntryDto, RootDto, VfsPathDto } from "@fdash/contracts";
 import { type EntryNameDto, type SortSpec, sameName } from "../workspace/workspace-state.ts";
@@ -218,31 +218,6 @@ export function rangeNames(
     .slice(Math.min(start, end), Math.max(start, end) + 1)
     .filter((row) => !isParentRow(row))
     .map((row) => row.name);
-}
-
-/**
- * Quick search: the first entry at or after `from` (wrapping around) whose display name starts with
- * `query`, ignoring case and accents; never the parent row. `null` when nothing matches.
- */
-export function quickSearch(
-  view: readonly Row[],
-  query: string,
-  from: number,
-  collator: Intl.Collator,
-): EntryNameDto | null {
-  if (query === "" || view.length === 0) return null;
-  const loose = new Intl.Collator(collator.resolvedOptions().locale, {
-    sensitivity: "base",
-    usage: "search",
-  });
-  const start = Math.max(0, Math.min(from, view.length - 1));
-  for (let offset = 0; offset < view.length; offset += 1) {
-    const entry = view[(start + offset) % view.length];
-    if (entry === undefined || isParentRow(entry)) continue;
-    const prefix = [...entry.displayName].slice(0, [...query].length).join("");
-    if (loose.compare(prefix, query) === 0) return entry.name;
-  }
-  return null;
 }
 
 /** Selected entries in view order with their total size (folders count as 0). */

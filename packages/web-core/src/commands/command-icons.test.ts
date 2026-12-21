@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { CLIPBOARD_COMMANDS } from "../clipboard/clipboard-commands.ts";
 import { JOB_CARD_COMMAND_IDS, JOB_COMMANDS, JOB_ROW_EXTRA_COMMAND_IDS } from "../jobs/job-commands.ts";
 import { DISCARD_JOB_COMMAND, START_JOB_COMMAND, WAITING_JOB_COMMAND_IDS } from "../jobs/start-job.ts";
+import { moduleCommandsForListing } from "../modules/index.ts";
 import { STATUS_COMMANDS } from "../status/status-commands.ts";
 import { hotlistItems } from "../user-data/hotlist.ts";
 import { MENU_OPENING_COMMANDS, SELECTION_MENU_COMMAND_IDS, SORT_COMMAND_IDS } from "./action-bar.ts";
@@ -28,6 +29,7 @@ const COMMANDS: readonly Command<never>[] = [
   ...BOOKMARK_COMMANDS,
   ...SHELL_COMMANDS,
   ...STATUS_COMMANDS,
+  ...moduleCommandsForListing(),
 ] as readonly Command<never>[];
 const byId = new Map(COMMANDS.map((command) => [command.id, command]));
 

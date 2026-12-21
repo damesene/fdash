@@ -12,8 +12,7 @@ async function openMedia(app: FdashApp): Promise<void> {
   await app.open();
   await app.left.expectFocused();
   await app.left.expectCursor("archive");
-  await app.type("me");
-  await app.left.expectCursor("media");
+  await app.left.cursorTo("media");
   await app.press("Enter");
   await app.left.expectFolder("media");
   // The listing has arrived once the cursor sits on its first row.
@@ -91,18 +90,16 @@ test("selects with Insert, Space, Shift+arrows and Ctrl+A, clears with Escape", 
   await expect(app.left.selectedRows).toHaveCount(0);
 });
 
-test("jumps by typing the start of a name (quick search)", async ({ page }) => {
+test("inverts the selection with *, the typed character on any layout", async ({ page }) => {
   const app = new FdashApp(page);
   await openMedia(app);
-  await app.type("rea");
-  await app.left.expectCursor("readme.txt");
-  await expect(app.left.status).toContainText("Quick search: rea");
-  await app.type("x");
-  await app.left.expectCursor("readme.txt");
-  // Escape ends the search (so does a pause); the next letters start a new one.
-  await app.press("Escape");
-  await app.type("b1");
-  await app.left.expectCursor("b10.txt");
+  await app.press("Insert", "Insert");
+  await app.left.expectSelected(["Documents", "Movies"]);
+  await app.press("*");
+  await expect(app.left.selectedRows).toHaveCount(7);
+  await expect(app.left.row("Documents")).toHaveAttribute("aria-selected", "false");
+  await app.press("*");
+  await app.left.expectSelected(["Documents", "Movies"]);
 });
 
 test("shows hidden files with Alt+H", async ({ page }) => {
@@ -117,7 +114,7 @@ test("shows hidden files with Alt+H", async ({ page }) => {
 test("shows a file created meanwhile after Alt+R, and says the folder reloaded", async ({ page }) => {
   const app = new FdashApp(page);
   await openMedia(app);
-  await app.type("mu");
+  await app.left.cursorTo("Music");
   await app.press("Enter");
   await app.left.expectFolder("Music");
   await app.left.expectEmptyFolder();
@@ -214,8 +211,7 @@ test("keeps the browser's own function keys away (F3, F5, F7 do not reload or se
 test("downloads the file under the cursor with Enter", async ({ page }) => {
   const app = new FdashApp(page);
   await openMedia(app);
-  await app.type("readme");
-  await app.left.expectCursor("readme.txt");
+  await app.left.cursorTo("readme.txt");
   const file = await app.download(() => app.press("Enter"));
   expect(file.suggestedFilename()).toBe("readme.txt");
   expect(readFileSync(await file.path(), "utf8")).toBe("fdash end-to-end fixture\n");

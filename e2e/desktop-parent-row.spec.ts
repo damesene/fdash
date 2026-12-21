@@ -10,11 +10,11 @@ import { PARENT_ROW } from "./pages/file-rows.ts";
 async function openMovies(app: FdashApp): Promise<void> {
   await app.open();
   await app.left.expectFocused();
-  await app.type("me");
+  await app.left.cursorTo("media");
   await app.press("Enter");
   await app.left.expectFolder("media");
   await app.left.expectCursor("Documents");
-  await app.type("mo");
+  await app.left.cursorTo("Movies");
   await app.press("Enter");
   await app.left.expectFolder("Movies");
 }
