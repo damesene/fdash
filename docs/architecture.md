@@ -562,7 +562,7 @@ shadcn/ui style, all in `ui-kit`.
   `Menu`
   (sheet on coarse, a popup at the pointer or its anchor on fine), `Splitter`, `Toolbar` with `ToolbarButton`, `ToolbarItem` and
   `ToolbarSeparator` (roving focus), form controls `Input`, `Select`, `Checkbox`, `Field`,
-  `FieldGroup`, `FormError`, `ChoiceList`, and `PullIndicator`. The app's components
+  `FieldGroup`, `FormError`, `ChoiceList` (choices with optional icon buttons acting on each, e.g. a bookmark's Move up, Move down and Remove from web-core's `BOOKMARK_ROW_ITEMS`), and `PullIndicator`. The app's components
   (`FileList` with `FileRow`, `ActionBar`, `FunctionKeyBar`, `TabStrip`, `PathBar`, ...) are built
   from them. Apps build their UI from these, so a change is made once.
 - **Enforced** by `tooling/architecture/src/styling.test.ts` (one style file, no class selectors

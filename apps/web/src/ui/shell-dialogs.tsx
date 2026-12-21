@@ -27,6 +27,7 @@ import type { RunExtra } from "../features/shell/use-shell-context.ts";
 import type { useShellDialogActions } from "../features/shell/use-shell-dialog-actions.ts";
 import { ActionBarDialog } from "./action-bar-dialog.tsx";
 import { type AppContext, draftTitle, menuItems, type ShellMenu } from "./app-shell-parts.ts";
+import { bookmarkRowActions } from "./bookmark-rows.tsx";
 import { BookmarksView } from "./bookmarks-view.tsx";
 import { iconOf } from "./command-icon.ts";
 import { DraftChoiceDialog } from "./draft-choice-dialog.tsx";
@@ -113,6 +114,7 @@ export function ShellDialogs(props: ShellDialogsProps) {
               props.onMenuClose();
               props.run("tabSet.open", { targetTabSetId: tabSetId });
             }}
+            bookmarkActions={bookmarkRowActions(t, props.registry, context, props.run)}
           />
         </Dialog>
       ) : menu.kind === "hotlist" ? (

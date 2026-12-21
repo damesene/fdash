@@ -1,6 +1,7 @@
 import { formatPathText, type JobDto, type RootDto, type VfsPathDto } from "@fdash/contracts";
 import {
   activeTab,
+  BOOKMARK_COMMANDS,
   BROWSE_COMMANDS,
   CLIPBOARD_COMMANDS,
   type ClipboardActions,
@@ -108,6 +109,7 @@ export function useShellContext(deps: ShellContextDeps) {
       START_JOB_COMMAND,
       DISCARD_JOB_COMMAND,
       ...TAB_MENU_COMMANDS,
+      ...BOOKMARK_COMMANDS,
       ...SHELL_COMMANDS,
     ])
       commands.register(command);
@@ -207,6 +209,8 @@ export function useShellContext(deps: ShellContextDeps) {
     openSettings: deps.openSettings,
     addBookmark: (path) => deps.reportUserData(deps.userData.addBookmark(path), t("bookmarks.added")),
     removeBookmark: (path) => deps.reportUserData(deps.userData.removeBookmark(path), t("bookmarks.removed")),
+    moveBookmark: (path, by) =>
+      deps.reportUserData(deps.userData.moveBookmark(path, by), t("bookmarks.moved")),
     copyPath: (path) =>
       void platform
         .copyText(formatPathText(path))

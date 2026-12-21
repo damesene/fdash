@@ -8,6 +8,8 @@ import {
   snapToPage,
 } from "@fdash/web-core";
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { bookmarkRowActions } from "../../bookmark-rows.tsx";
 import type { LayoutProps } from "../layout-props.ts";
 import { ShellFrame } from "../shell-frame.tsx";
 import { JobsSheet } from "./jobs-sheet.tsx";
@@ -30,6 +32,7 @@ export function SingleLayout({ frame, header, workspace: model, bar, jobs }: Lay
     if (shownId !== "") setPagerView(INITIAL_PAGER_VIEW);
   }, [shownId]);
 
+  const { t } = useTranslation();
   const active = workspace.activePanel;
   const handlers = model.handlers(active);
   return (
@@ -95,6 +98,7 @@ export function SingleLayout({ frame, header, workspace: model, bar, jobs }: Lay
             setPagerView(INITIAL_PAGER_VIEW);
             model.run("tabSet.open", { targetTabSetId: tabSetId });
           }}
+          bookmarkActions={bookmarkRowActions(t, bar.registry, bar.context, model.run)}
           viewportWidth={model.viewportWidth}
         />
       </main>

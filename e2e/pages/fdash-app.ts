@@ -258,10 +258,14 @@ export class FdashApp {
 
   /** The roots, bookmarks and tab sets dialog: "Manage bookmarks…" of the shown path row's star. */
   async openBookmarks(): Promise<BookmarksList> {
-    const hotlist = (await this.isSingle()) ? this.single.hotlist : this.left.hotlist;
+    const single = await this.isSingle();
+    const hotlist = single ? this.single.hotlist : this.left.hotlist;
     await hotlist.open();
     await hotlist.choose("Manage bookmarks…");
-    return new BookmarksList(this.#page.getByRole("dialog", { name: "Bookmarks" }));
+    const dialog = this.#page.getByRole("dialog", { name: "Bookmarks" });
+    return single
+      ? new BookmarksList(dialog, (target) => this.single.touch.tap(target))
+      : new BookmarksList(dialog);
   }
 
   /** The application shell, identified by its main heading. */
