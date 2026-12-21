@@ -35,3 +35,12 @@ export const PAGE_SETTLE_MAX_MS = 280;
 export const RIGHT_HOLD_MENU_MS = 500;
 /** Movement a held mouse button tolerates before the press counts as a drag. */
 export const MOUSE_HOLD_SLOP_PX = 4;
+
+/**
+ * Touch drag and drop (owner decision 2026-12-21, brief 11.5): a finger dragging items held this
+ * long over another tab of the tab strip switches to that tab (spring-loaded); the drag goes on in
+ * its list.
+ */
+export const SPRING_LOAD_MS = 600;
+/** The short haptic tick when a spring-loaded tab opens. */
+export const SPRING_LOAD_TICK_MS = 10;

@@ -84,7 +84,9 @@ export function SingleLayout({ frame, header, workspace: model, bar, jobs }: Lay
           starRef={handlers.starRef}
           onLongPress={model.onLongPress}
           onRefresh={() => model.run("view.refresh")}
-          canSwipe={() => canSwipeTabs({ selectionMode: inSelectionMode(activeTab(store.getState())) })}
+          canSwipe={(dragging) =>
+            canSwipeTabs({ selectionMode: inSelectionMode(activeTab(store.getState())), dragging })
+          }
           onOpenFolder={(path) => {
             setPagerView(INITIAL_PAGER_VIEW);
             model.openFolder(path);
@@ -93,7 +95,6 @@ export function SingleLayout({ frame, header, workspace: model, bar, jobs }: Lay
             setPagerView(INITIAL_PAGER_VIEW);
             model.run("tabSet.open", { targetTabSetId: tabSetId });
           }}
-          dragging={model.dragging}
           viewportWidth={model.viewportWidth}
         />
       </main>

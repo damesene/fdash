@@ -87,7 +87,6 @@ interface WorkspaceModel {
   readonly listEvents: (panel: PanelIndex) => ListEvents;
   readonly onLongPress: () => void;
   readonly handlers: (panel: PanelIndex) => PanelHandlers;
-  readonly dragging: boolean;
   /** Width of the shell in CSS pixels, read when a gesture needs it. */
   readonly viewportWidth: () => number;
   readonly run: RunCommand;

@@ -36,8 +36,7 @@ export function useShellNotices(options: {
       },
       onUploadBusy: () => setNotice(t("upload.busy")),
       onSubmitted: (action) => {
-        if (action.kind === "transfer" || action.kind === "delete" || action.kind === "drop")
-          clearSelection();
+        if (action.kind === "transfer" || action.kind === "delete") clearSelection();
       },
       onAbandoned: () => setNotice(t("fileActions.abandoned")),
       onFailed: (error) => setNotice(t("drag.failed", { message: errorText(t, error) })),

@@ -100,6 +100,12 @@ Superseded by the owner's additions of 2026-12-19: C-3 (unsupported entries; nam
 | P-13     | `writeFile` content out of plan and job DTOs and messages                                             | M5         |
 | G28      | Batch access checks for plans with many sources                                                       | multi-user |
 
+## Owner requests during M5
+
+| Date       | Request                                                                                                                                                                                                                                                                                              | State                                                                                                                                |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| 2026-12-21 | Phone drag and drop: the drag stays in the list shown (folder rows, the parent row and the strip's tabs as targets, spring-loaded tabs, edge scrolling); "Copy here" or "Move here" in a menu at the drop point, the last choice preferred; device setting "Drop on touch" (brief 11.5, 11.7 item 8) | Done: d347da9, 41666b4, 2c55e00, abfd42f, 4ad29bc, 9fa1382 and the edge scroll test; breadcrumbs as targets deferred (decisions-log) |
+
 ## Open questions
 
 See [open-questions.md](open-questions.md): OQ-1 (route layer), OQ-2 (tsc or tsup), OQ-3 (where

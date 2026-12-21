@@ -166,25 +166,46 @@ export class Touch {
     return frames.jsonValue();
   }
 
-  /** Long-presses `source`, then drags it onto the element `target` resolves to once it shows. */
-  async drag(source: Locator, target: () => Locator): Promise<void> {
-    const from = await this.pointOf(source);
-    await this.#send("touchStart", from);
+  /**
+   * Long-presses `source` and drags it with the finger down: onto each stop in turn (resolved when
+   * the finger gets there, so a stop may appear on the way), resting `holdMs` on each. `beforeRelease`
+   * runs while the finger rests on the last stop; then the finger lifts.
+   */
+  async dragThrough(
+    source: Locator,
+    stops: readonly { readonly target: () => Locator; readonly holdMs: number }[],
+    beforeRelease?: () => Promise<void>,
+  ): Promise<void> {
+    let at = await this.pointOf(source);
+    await this.#send("touchStart", at);
     await pause(LONG_PRESS_MS + 250);
-    // A little movement starts the drag; then the drop targets are shown.
-    await this.#send("touchMove", { x: from.x + 2, y: from.y + 12 });
+    // A little movement after the long-press: the drag starts.
+    await this.#send("touchMove", { x: at.x + 2, y: at.y + 4 });
     await pause(100);
-    await this.#send("touchMove", { x: from.x + 4, y: from.y + 30 });
-    const to = await this.pointOf(target());
-    const steps = 10;
-    for (let step = 1; step <= steps; step += 1) {
-      await pause(25);
-      await this.#send("touchMove", {
-        x: from.x + ((to.x - from.x) * step) / steps,
-        y: from.y + ((to.y - from.y) * step) / steps,
-      });
+    for (const stop of stops) {
+      const to = await this.#pointWithoutScrolling(stop.target());
+      const steps = 10;
+      for (let step = 1; step <= steps; step += 1) {
+        await pause(25);
+        await this.#send("touchMove", {
+          x: at.x + ((to.x - at.x) * step) / steps,
+          y: at.y + ((to.y - at.y) * step) / steps,
+        });
+      }
+      at = to;
+      await pause(stop.holdMs);
+      // A finger is never quite still: the rest keeps reporting where it is.
+      await this.#send("touchMove", at);
     }
-    await pause(100);
+    await beforeRelease?.();
     await this.#send("touchEnd");
+  }
+
+  /** The centre of an element in view; during a drag nothing may scroll the page for it. */
+  async #pointWithoutScrolling(locator: Locator): Promise<Point> {
+    await locator.waitFor({ state: "visible" });
+    const box = await locator.boundingBox();
+    if (box === null) throw new Error("The element has no box to touch");
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
   }
 }

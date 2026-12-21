@@ -21,10 +21,12 @@ describe("localDeviceSettings", () => {
       density: "comfortable",
       mouseSelection: "standard",
       split: 40,
+      touchDrop: "copy",
+      lastTouchDrop: "move",
     } as const;
     localDeviceSettings(storage).save(encodeDeviceSettings(settings));
     expect(JSON.parse(storage.items.get(DEVICE_SETTINGS_KEY) ?? "")).toEqual({
-      schemaVersion: 3,
+      schemaVersion: 4,
       ...settings,
     });
     expect(decodeDeviceSettings(localDeviceSettings(storage).load())).toEqual(settings);

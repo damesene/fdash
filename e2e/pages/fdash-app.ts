@@ -15,6 +15,7 @@ import { PanelSplitter } from "./panel-splitter.ts";
 import { SettingsDialog } from "./settings-dialog.ts";
 import { ShortcutsDialog } from "./shortcuts-dialog.ts";
 import { SingleLayout } from "./single-layout.ts";
+import { TouchDrag } from "./touch-drag.ts";
 
 /** What `expectColours` reads from the UI root (the e2e code has no DOM types). */
 interface StyledElement {
@@ -46,6 +47,8 @@ export class FdashApp {
   readonly tabSetDialog: TabSetDialog;
   /** The single layout (narrow windows, phones). */
   readonly single: SingleLayout;
+  /** Drag and drop with a finger in the single layout, and its drop menu. */
+  readonly touchDrag: TouchDrag;
   /** The rule that the page as a whole never scrolls or overflows. */
   readonly fit: PageFit;
   /** Actions done the same way in whichever layout is shown. */
@@ -75,8 +78,9 @@ export class FdashApp {
     this.menus = new CommandMenus(page);
     this.tabSetDialog = new TabSetDialog(page);
     this.single = new SingleLayout(page);
+    this.touchDrag = new TouchDrag(page, this.single);
     this.fit = new PageFit(page);
-    this.any = new AnyLayout(this.single, this.left, this.right, this.fileDialog);
+    this.any = new AnyLayout(this.single, this.left, this.right, this.touchDrag);
     this.traffic = new CoreTraffic(page);
     this.history = new BrowserHistory(page);
     this.mouse = new ListMouse(page);

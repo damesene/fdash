@@ -20,6 +20,8 @@ export interface MenuItem {
   readonly shortcut?: string;
   /** A separator line goes before the item (a group of items starts). */
   readonly separatorBefore?: boolean;
+  /** The default choice: drawn in the accent colour, and focus starts on it. */
+  readonly preferred?: boolean;
 }
 
 /** Something with a position on screen to open a dropdown at: an element or a virtual point. */
@@ -40,6 +42,12 @@ export interface MenuProps {
    * Without it, the element that has focus when the menu opens.
    */
   readonly anchor?: MenuAnchor;
+  /**
+   * A popup at `anchor` on coarse input too, instead of the bottom sheet: for a menu that belongs
+   * to the point a finger just left (the drop menu of a touch drag, owner decision 2026-12-21).
+   * Its items keep the coarse touch size. Needs `anchor`.
+   */
+  readonly popupOnTouch?: boolean;
 }
 
 /** A point on screen to open a menu at (the pointer). */
@@ -60,10 +68,10 @@ export function useMenuPopup(): "menu" | "dialog" {
  * A menu of commands, shown while mounted. On coarse input it is a bottom `Sheet`; on fine input
  * (mouse and keyboard) always a popup at `anchor`, never a centred dialog (owner decision
  * 2026-12-20). The items are a `menu` with arrow-key navigation (Radix roving focus, Home and End,
- * wrapping); disabled items are skipped. Focus starts on the first enabled item and returns where
- * it was when the menu closes. The browser's own context menu never opens over it.
+ * wrapping); disabled items are skipped. Focus starts on the preferred item, else the first
+ * enabled one, and returns where it was when the menu closes. The browser's own context menu never opens over it.
  */
-export function Menu({ title, items, onSelect, onClose, anchor }: MenuProps) {
+export function Menu({ title, items, onSelect, onClose, anchor, popupOnTouch = false }: MenuProps) {
   const input = useInputDensity();
   const list = (
     <MenuList
@@ -75,7 +83,7 @@ export function Menu({ title, items, onSelect, onClose, anchor }: MenuProps) {
       }}
     />
   );
-  if (input === "coarse") {
+  if (input === "coarse" && !(popupOnTouch && anchor !== undefined)) {
     return (
       <Sheet title={title} onClose={onClose}>
         {list}
@@ -178,12 +186,15 @@ function MenuList({ title, items, onSelect }: MenuListProps) {
                 aria-label={item.label}
                 {...(item.shortcut === undefined ? {} : { "aria-keyshortcuts": item.shortcut })}
                 disabled={item.disabled === true}
+                data-autofocus={item.preferred === true ? "" : undefined}
                 onClick={() => onSelect(item.id)}
                 className={cn(
                   "flex min-h-control w-full cursor-default items-center rounded-sm border-0 bg-transparent px-2",
                   "text-left font-[inherit] text-[length:inherit] text-fg wrap-anywhere outline-none",
                   "hover:bg-hover-bg focus-visible:bg-hover-bg focus-visible:ring-2 focus-visible:ring-accent",
                   "disabled:opacity-50",
+                  item.preferred === true &&
+                    "bg-accent text-accent-fg hover:bg-accent focus-visible:bg-accent",
                   HIT_AREA,
                 )}
               >
@@ -191,7 +202,10 @@ function MenuList({ title, items, onSelect }: MenuListProps) {
                   <span
                     aria-hidden="true"
                     data-testid="menu-item-icon"
-                    className="mr-2 flex shrink-0 text-muted-fg"
+                    className={cn(
+                      "mr-2 flex shrink-0",
+                      item.preferred === true ? "text-accent-fg" : "text-muted-fg",
+                    )}
                   >
                     <Icon name={item.icon} className="size-(--fd-icon-size)" />
                   </span>

@@ -15,6 +15,8 @@ describe("device settings", () => {
       density: "compact",
       mouseSelection: "totalCommander",
       split: 50,
+      touchDrop: "ask",
+      lastTouchDrop: "copy",
     });
   });
 
@@ -26,9 +28,11 @@ describe("device settings", () => {
       density: "comfortable",
       mouseSelection: "standard",
       split: 62.5,
+      touchDrop: "move",
+      lastTouchDrop: "move",
     };
     const stored = JSON.parse(JSON.stringify(encodeDeviceSettings(settings))) as unknown;
-    expect(stored).toEqual({ schemaVersion: 3, ...settings });
+    expect(stored).toEqual({ schemaVersion: 4, ...settings });
     expect(decodeDeviceSettings(stored)).toEqual(settings);
   });
 
@@ -36,7 +40,7 @@ describe("device settings", () => {
     expect(decodeDeviceSettings(undefined)).toEqual(DEFAULT_DEVICE_SETTINGS);
     expect(decodeDeviceSettings("dual")).toEqual(DEFAULT_DEVICE_SETTINGS);
     expect(decodeDeviceSettings({ layout: "dual" })).toEqual(DEFAULT_DEVICE_SETTINGS);
-    expect(decodeDeviceSettings({ schemaVersion: 4, layout: "dual" })).toEqual(DEFAULT_DEVICE_SETTINGS);
+    expect(decodeDeviceSettings({ schemaVersion: 5, layout: "dual" })).toEqual(DEFAULT_DEVICE_SETTINGS);
     expect(
       decodeDeviceSettings({ schemaVersion: 3, layout: "dual", mouseSelection: "left", split: 140 }),
     ).toEqual({ ...DEFAULT_DEVICE_SETTINGS, layout: "dual" });
@@ -60,6 +64,8 @@ describe("device settings", () => {
       density: "compact",
       mouseSelection: "totalCommander",
       split: 50,
+      touchDrop: "ask",
+      lastTouchDrop: "copy",
     });
   });
 
@@ -79,6 +85,33 @@ describe("device settings", () => {
       density: "comfortable",
       mouseSelection: "totalCommander",
       split: 50,
+      touchDrop: "ask",
+      lastTouchDrop: "copy",
     });
+  });
+
+  it("read version 3 (no touch drop) with ask and copy", () => {
+    const version3 = {
+      schemaVersion: 3,
+      layout: "single",
+      input: "touch",
+      newTabStart: "homeRoot",
+      density: "compact",
+      mouseSelection: "standard",
+      split: 40,
+    };
+    expect(decodeDeviceSettings(version3)).toEqual({
+      layout: "single",
+      input: "touch",
+      newTabStart: "homeRoot",
+      density: "compact",
+      mouseSelection: "standard",
+      split: 40,
+      touchDrop: "ask",
+      lastTouchDrop: "copy",
+    });
+    expect(decodeDeviceSettings({ schemaVersion: 4, touchDrop: "always", lastTouchDrop: "link" })).toEqual(
+      DEFAULT_DEVICE_SETTINGS,
+    );
   });
 });

@@ -32,6 +32,7 @@ export {
 export { DetailList, type DetailListProps } from "./detail-list.tsx";
 export { Dialog, DialogActions, type DialogProps } from "./dialog.tsx";
 export { DragBadge, type DragBadgeMode, type DragBadgeProps } from "./drag-badge.tsx";
+export { edgeScrollStep } from "./edge-scroll.ts";
 export {
   FileList,
   type FileListColumn,
@@ -40,7 +41,7 @@ export {
   type FileListVariant,
   type ListPointerEvent,
 } from "./file-list.tsx";
-export { type ClickPointer, fileListRowAt, type RowClick } from "./file-row.tsx";
+export { type ClickPointer, fileListRowAt, fileListViewportIn, type RowClick } from "./file-row.tsx";
 export { type FileIconType, FileTypeIcon } from "./file-type-icon.tsx";
 export {
   Checkbox,

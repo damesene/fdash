@@ -118,10 +118,13 @@ export function endGesture(state: GestureState): GestureEnd {
 }
 
 /**
- * Whether a horizontal swipe pages between tabs (item 6): not in selection mode. While a selection
- * is dragged the tracker stays in its long-press phase and never reports a swipe; the drop-target
- * list of every tab replaces paging then (item 8, docs/architecture.md).
+ * Whether a horizontal swipe pages between tabs (item 6): not in selection mode and not while
+ * items are dragged (owner decision 2026-12-21: the drag switches tabs through the tab strip, and
+ * a tab opened that way may have no selection).
  */
-export function canSwipeTabs(options: { readonly selectionMode: boolean }): boolean {
-  return !options.selectionMode;
+export function canSwipeTabs(options: {
+  readonly selectionMode: boolean;
+  readonly dragging: boolean;
+}): boolean {
+  return !options.selectionMode && !options.dragging;
 }

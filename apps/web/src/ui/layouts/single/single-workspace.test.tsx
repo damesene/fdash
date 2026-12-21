@@ -70,7 +70,6 @@ function props(
     canSwipe: () => true,
     onOpenFolder: ignore,
     onOpenTabSet: ignore,
-    dragging: false,
     viewportWidth: () => 400,
     ...overrides,
   };

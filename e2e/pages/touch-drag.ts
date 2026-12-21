@@ -1,0 +1,93 @@
+import { expect, type Locator, type Page } from "@playwright/test";
+import { SPRING_LOAD_MS } from "../../packages/web-core/src/gestures/gesture-constants.ts";
+import type { SingleLayout } from "./single-layout.ts";
+
+/** What the drop menu offers. */
+type DropChoice = "Copy here" | "Move here";
+
+/**
+ * Drag and drop with a finger in the single layout (owner decision 2026-12-21): a long-press on a
+ * selected row starts the drag in the shown list; folder rows are targets, a tab of the strip
+ * takes a drop on its folder and, held, switches to that tab; the drop menu at the drop point asks
+ * "Copy here" or "Move here" unless the device setting "Drop on touch" says always.
+ */
+export class TouchDrag {
+  readonly #page: Page;
+  readonly #single: SingleLayout;
+
+  constructor(page: Page, single: SingleLayout) {
+    this.#page = page;
+    this.#single = single;
+  }
+
+  /** The menu after a drop ("Copy or move 1 item"). */
+  get menu(): Locator {
+    return this.#page.getByRole("menu", { name: /^Copy or move \d+ items?$/ });
+  }
+
+  /** The drag image at the finger, named by what a drop there does ("Copy 1 item", "Cannot drop here"). */
+  badge(name: string | RegExp): Locator {
+    return this.#page.getByRole("img", { name });
+  }
+
+  /**
+   * Drags the selection by its row `name` onto the row `target` of the shown list and lets go.
+   * `whileOver` runs while the finger rests there, before it lifts.
+   */
+  async toRow(name: string, target: string, whileOver?: () => Promise<void>): Promise<void> {
+    await this.#single.touch.dragThrough(
+      this.#single.row(name),
+      [{ target: () => this.#single.row(target), holdMs: 150 }],
+      whileOver,
+    );
+  }
+
+  /** Drags the selection by its row `name` onto the tab `tab` of the strip and lets go at once. */
+  async toTab(name: string, tab: string): Promise<void> {
+    await this.#single.touch.dragThrough(this.#single.row(name), [
+      { target: () => this.#single.tab(tab), holdMs: 100 },
+    ]);
+  }
+
+  /**
+   * Drags the selection by its row `name` onto the tab `tab`, rests there until the tab opens, then
+   * onto the row `target` of that tab's list and lets go. `whileOver` runs while the finger rests
+   * on the row.
+   */
+  async viaTab(name: string, tab: string, target: string, whileOver?: () => Promise<void>): Promise<void> {
+    await this.#single.touch.dragThrough(
+      this.#single.row(name),
+      [
+        { target: () => this.#single.tab(tab), holdMs: SPRING_LOAD_MS + 400 },
+        { target: () => this.#single.row(target), holdMs: 150 },
+      ],
+      whileOver,
+    );
+  }
+
+  async expectMenu(choices: readonly DropChoice[], preferred: DropChoice): Promise<void> {
+    await expect(this.menu).toBeVisible();
+    await expect(this.menu.getByRole("menuitem")).toHaveText([...choices]);
+    await expect(this.menu.getByRole("menuitem", { name: preferred, exact: true })).toBeFocused();
+  }
+
+  async expectNoMenu(): Promise<void> {
+    await expect(this.menu).toBeHidden();
+  }
+
+  /** Taps a choice of the drop menu. */
+  async choose(choice: DropChoice): Promise<void> {
+    await this.#single.touch.tap(this.menu.getByRole("menuitem", { name: choice, exact: true }));
+    await expect(this.menu).toBeHidden();
+  }
+
+  async expectDisabled(choice: DropChoice): Promise<void> {
+    await expect(this.menu.getByRole("menuitem", { name: choice, exact: true })).toBeDisabled();
+  }
+
+  /** Back closes the drop menu: nothing is copied or moved. */
+  async dismiss(): Promise<void> {
+    await this.#page.goBack();
+    await expect(this.menu).toBeHidden();
+  }
+}

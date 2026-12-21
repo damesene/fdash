@@ -240,8 +240,9 @@ describe("pull to refresh", () => {
 
 describe("tab swiping in selection mode", () => {
   it("is off in selection mode", () => {
-    expect(canSwipeTabs({ selectionMode: false })).toBe(true);
-    expect(canSwipeTabs({ selectionMode: true })).toBe(false);
+    expect(canSwipeTabs({ selectionMode: false, dragging: false })).toBe(true);
+    expect(canSwipeTabs({ selectionMode: true, dragging: false })).toBe(false);
+    expect(canSwipeTabs({ selectionMode: false, dragging: true })).toBe(false);
   });
 
   it("never sees a swipe while a long-pressed selection is dragged", () => {

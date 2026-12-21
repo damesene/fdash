@@ -124,20 +124,4 @@ describe("FileActionDialog", () => {
     show({ action: copy, error: { kind: "targetNotFolder", path: "/work/a.txt" } });
     expect(screen.getByRole("alert").textContent).toBe("“/work/a.txt” is not a folder.");
   });
-
-  it("asks whether a dropped selection is copied or moved, with the conflict policy (M4)", () => {
-    const drop: DialogAction = { kind: "drop", items: copy.items, targetDir: dst, canMove: true };
-    const { onConfirm } = show({ action: drop });
-    const dialog = dialogOf("Copy or move");
-    expect(dialog.textContent).toContain("/work/dst");
-    fireEvent.click(screen.getByRole("button", { name: "Move here" }));
-    expect(onConfirm).toHaveBeenLastCalledWith({ conflictPolicy: "ask", mode: "move" });
-    fireEvent.click(screen.getByRole("button", { name: "Copy here" }));
-    expect(onConfirm).toHaveBeenLastCalledWith({ conflictPolicy: "ask", mode: "copy" });
-  });
-
-  it("offers no move when the items cannot leave where they are", () => {
-    show({ action: { kind: "drop", items: copy.items, targetDir: dst, canMove: false } });
-    expect(screen.getByRole("button", { name: "Move here" })).toHaveProperty("disabled", true);
-  });
 });

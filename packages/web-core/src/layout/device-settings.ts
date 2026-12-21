@@ -5,6 +5,7 @@
  * stored value is read back.
  */
 import type { MouseSelection } from "../listing/pointer-policy.ts";
+import type { TouchDropSetting } from "../targets/drop-outcome.ts";
 import type { InputOverride, LayoutOverride } from "./layout-policy.ts";
 import { SPLIT_DEFAULT } from "./split.ts";
 
@@ -26,6 +27,13 @@ export interface DeviceSettings {
   readonly mouseSelection: MouseSelection;
   /** The left panel's share of the dual layout's width in percent (the splitter, `split.ts`). */
   readonly split: number;
+  /**
+   * What a finger's drop of dragged items does (owner decision 2026-12-21, `drop-outcome.ts`):
+   * ask in a menu at the drop point, or always copy, or always move.
+   */
+  readonly touchDrop: TouchDropSetting;
+  /** The choice made in the last drop menu, highlighted as the default the next time. */
+  readonly lastTouchDrop: "copy" | "move";
 }
 
 export const DEFAULT_DEVICE_SETTINGS: DeviceSettings = {
@@ -35,14 +43,17 @@ export const DEFAULT_DEVICE_SETTINGS: DeviceSettings = {
   density: "compact",
   mouseSelection: "totalCommander",
   split: SPLIT_DEFAULT,
+  touchDrop: "ask",
+  lastTouchDrop: "copy",
 };
 
 /**
  * Version of the stored form; a change adds a migration in {@link decodeDeviceSettings}.
  * 1: layout, input, newTabStart. 2: adds density (version 1 reads as compact). 3: adds
- * mouseSelection and split (versions 1 and 2 read as Total Commander and 50 : 50).
+ * mouseSelection and split (versions 1 and 2 read as Total Commander and 50 : 50). 4: adds
+ * touchDrop and lastTouchDrop (older versions read as ask and copy).
  */
-export const DEVICE_SETTINGS_SCHEMA_VERSION = 3;
+export const DEVICE_SETTINGS_SCHEMA_VERSION = 4;
 
 /** The stored form of the settings (plain JSON). */
 export interface StoredDeviceSettings extends DeviceSettings {
@@ -58,8 +69,10 @@ const INPUTS: readonly InputOverride[] = ["auto", "touch", "mouse"];
 const STARTS: readonly NewTabStart[] = ["currentFolder", "homeRoot"];
 const DENSITIES: readonly DensitySetting[] = ["compact", "comfortable"];
 const MOUSE_SELECTIONS: readonly MouseSelection[] = ["totalCommander", "standard"];
+const TOUCH_DROPS: readonly TouchDropSetting[] = ["ask", "copy", "move"];
+const TRANSFER_MODES: readonly ("copy" | "move")[] = ["copy", "move"];
 /** Versions read: older ones get the defaults for the fields they did not have yet. */
-const READABLE_VERSIONS: readonly unknown[] = [1, 2, DEVICE_SETTINGS_SCHEMA_VERSION];
+const READABLE_VERSIONS: readonly unknown[] = [1, 2, 3, DEVICE_SETTINGS_SCHEMA_VERSION];
 
 /**
  * Reads stored settings. Device settings are a convenience, so reading never fails: in a version
@@ -69,8 +82,8 @@ const READABLE_VERSIONS: readonly unknown[] = [1, 2, DEVICE_SETTINGS_SCHEMA_VERS
 export function decodeDeviceSettings(stored: unknown): DeviceSettings {
   if (typeof stored !== "object" || stored === null) return DEFAULT_DEVICE_SETTINGS;
   const record = stored as Partial<Readonly<Record<keyof StoredDeviceSettings, unknown>>>;
-  // Version 1 had no density, versions 1 and 2 no mouse selection and split: their other fields
-  // read as before and the missing ones are the defaults.
+  // Version 1 had no density, versions 1 and 2 no mouse selection and split, versions 1 to 3 no
+  // touch drop: their other fields read as before and the missing ones are the defaults.
   if (!READABLE_VERSIONS.includes(record.schemaVersion)) return DEFAULT_DEVICE_SETTINGS;
   return {
     layout: pick(LAYOUTS, record.layout, DEFAULT_DEVICE_SETTINGS.layout),
@@ -79,6 +92,8 @@ export function decodeDeviceSettings(stored: unknown): DeviceSettings {
     density: pick(DENSITIES, record.density, DEFAULT_DEVICE_SETTINGS.density),
     mouseSelection: pick(MOUSE_SELECTIONS, record.mouseSelection, DEFAULT_DEVICE_SETTINGS.mouseSelection),
     split: percent(record.split, DEFAULT_DEVICE_SETTINGS.split),
+    touchDrop: pick(TOUCH_DROPS, record.touchDrop, DEFAULT_DEVICE_SETTINGS.touchDrop),
+    lastTouchDrop: pick(TRANSFER_MODES, record.lastTouchDrop, DEFAULT_DEVICE_SETTINGS.lastTouchDrop),
   };
 }
 

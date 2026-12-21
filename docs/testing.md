@@ -114,8 +114,11 @@ has the cursor's fill). `expectNoListFrame()` expects no ring or outline on the
 list itself (the active panel shows in its cursor and its accent-tinted path row only). Colours are
 compared between rows, not with literal values, so the specs hold in both themes.
 
-The drop action dialog ("Copy or move", with "Copy here" and "Move here") is a `FileActionDialog`
-title. Mouse drags (`FilePanel.dragRowTo`, `ListMouse.rightDragAcross`, `PanelSplitter.dragBy`)
+A finger's drag and its drop menu ("Copy or move 1 item", with "Copy here" and "Move here") are
+`TouchDrag`'s (`e2e/pages/touch-drag.ts`): `toRow`, `toTab` and `viaTab` (rests on a tab until it
+springs open, `SPRING_LOAD_MS` from `web-core/gestures`) drive `Touch.dragThrough`, which runs a
+check while the finger rests on the last target (the drop frame through
+`expectDropTargetRow`, the drag image by its name). Mouse drags (`FilePanel.dragRowTo`, `ListMouse.rightDragAcross`, `PanelSplitter.dragBy`)
 move the pointer in steps like a hand does, so the drag sensors start as for a user. Menus are
 named by their items' accessible names (`aria-label`), so shortcut hints never count as text. The
 browser's own context menu cannot be seen by the page: `ListMouse.watchNativeMenus()` counts
@@ -160,7 +163,7 @@ shell (and scrolls it) and expects the check to fail;
 `e2e/page-overflow.spec.ts` runs it on both projects at widths 320, 412, 860, 940 and 1400 in the
 roots overview, a folder with a 200-character name and a deep path, with the reload notice, the jobs
 drawer, a selection (the action bar in selection mode), a clipboard draft with the jobs, each dialog, the menus
-(tab, path, More actions, Sort, Selection), the tab set dialog, "Copy or move" and a conflict question
+(tab, path, More actions, Sort, Selection), the tab set dialog, the drop menu and a conflict question
 open.
 
 ## `data-testid` registry
