@@ -153,7 +153,7 @@ export interface CoreClient {
   ): Promise<ClientResult<RouteResponse<typeof routes.submitJob>>>;
   /**
    * Clipboard (M4, brief 11.5): Copy or Cut stores a draft job on the server; adding appends
-   * sources; pasting runs it into a folder (a copy draft stays, a cut draft becomes the job).
+   * sources; pasting runs it into a folder (the draft itself becomes the job, with its id).
    * Clearing a draft is `discardJob`.
    */
   createDraft(

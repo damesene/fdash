@@ -55,7 +55,7 @@ function setup(left: TabLocation, right: TabLocation) {
     },
     pageSize: 10,
     openFile: () => undefined,
-    refresh: () => undefined,
+    refresh: async () => true,
     editPath: () => undefined,
     showInfo: () => undefined,
     isWritable: (path) => path.rootId === "media" && path.mount === undefined,

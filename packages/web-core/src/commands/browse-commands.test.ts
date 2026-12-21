@@ -54,6 +54,9 @@ function setup() {
   const opened: VfsPathDto[] = [];
   const refreshed: PanelIndex[] = [];
   const edited: PanelIndex[] = [];
+  const reloaded: (VfsPathDto | null)[] = [];
+  /** Whether the next reloads load; a failed one shows its error in the panel instead. */
+  let loads = true;
   let infos = 0;
   const rowsFor = (location: TabLocation): readonly Row[] | undefined => {
     if (location === null) {
@@ -83,7 +86,11 @@ function setup() {
     rowsOf: (panel) => rowsFor(activeTab(workspace, panel).location),
     pageSize: 3,
     openFile: (path) => void opened.push(path),
-    refresh: (panel) => void refreshed.push(panel),
+    refresh: async (panel) => {
+      refreshed.push(panel);
+      return loads;
+    },
+    reloaded: (location) => void reloaded.push(location),
     editPath: (panel) => void edited.push(panel),
     showInfo: () => {
       infos += 1;
@@ -92,7 +99,21 @@ function setup() {
   const run = async (...ids: string[]) => {
     for (const id of ids) await registry.execute(id, context());
   };
-  return { registry, context, run, state: () => workspace, opened, refreshed, edited, infos: () => infos };
+  const failReloads = () => {
+    loads = false;
+  };
+  return {
+    registry,
+    context,
+    run,
+    state: () => workspace,
+    opened,
+    refreshed,
+    edited,
+    reloaded,
+    failReloads,
+    infos: () => infos,
+  };
 }
 
 describe("browse commands", () => {
@@ -251,6 +272,18 @@ describe("browse commands", () => {
     expect(activeTab(state())).toMatchObject({ showHidden: true, sort: { key: "size", dir: "desc" } });
     expect(refreshed).toEqual([0]);
     expect(edited).toEqual([0]);
+  });
+
+  it("says a reload is done with the folder reloaded, and says nothing when it fails", async () => {
+    const { run, refreshed, reloaded, failReloads } = setup();
+    await run("view.refresh");
+    expect(reloaded).toEqual([null]);
+    await run("cursor.down", "entry.open", "entry.open", "view.refresh");
+    expect(reloaded).toEqual([null, movies]);
+    failReloads();
+    await run("view.refresh");
+    expect(refreshed).toEqual([0, 0, 0]);
+    expect(reloaded).toEqual([null, movies]);
   });
 
   it("names the hidden-files and lock toggles by what they do now (variants)", async () => {

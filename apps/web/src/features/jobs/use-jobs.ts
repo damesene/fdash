@@ -110,12 +110,21 @@ export function useCoreEvents(): boolean {
 /**
  * Adds a job the core returned to the list when its event has not arrived yet. A job already listed
  * stays as its events left it: a reply can arrive after a newer event (the job finished between
- * the core's reply and its arrival), and events are ordered while replies are not.
+ * the core's reply and its arrival), and events are ordered while replies are not. One exception:
+ * a listed job still waiting for Start that the reply shows started (a paste or Start turns the
+ * waiting job itself into the job, with its id) takes the reply, so its chip changes in place at
+ * once and a second Ctrl+V does not find it.
  */
 export function rememberJob(queryClient: QueryClient, job: JobDto): void {
   const jobs = queryClient.getQueryData<readonly JobDto[]>(jobsQueryKey);
-  if (jobs === undefined || jobs.some((known) => known.id === job.id)) return;
-  queryClient.setQueryData(jobsQueryKey, [...jobs, job]);
+  if (jobs === undefined) return;
+  const known = jobs.find((listed) => listed.id === job.id);
+  if (known === undefined) queryClient.setQueryData(jobsQueryKey, [...jobs, job]);
+  else if (known.status === "draft" && job.status !== "draft")
+    queryClient.setQueryData(
+      jobsQueryKey,
+      jobs.map((listed) => (listed.id === job.id ? job : listed)),
+    );
 }
 
 export type JobAction = JobActionKind;

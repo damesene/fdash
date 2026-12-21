@@ -167,12 +167,18 @@ export function useShellContext(deps: ShellContextDeps) {
     rowsOf: (panel) => deps.rowsRef.current[panel],
     pageSize: deps.pageSizes.current[store.getState().activePanel],
     openFile,
-    refresh: (panel) => {
+    refresh: async (panel) => {
       const location = activeTab(store.getState(), panel).location;
-      void queryClient.invalidateQueries({
-        queryKey: location === null ? rootsQueryKey : listingQueryKey(formatPathText(location)),
-      });
+      const queryKey = location === null ? rootsQueryKey : listingQueryKey(formatPathText(location));
+      await queryClient.invalidateQueries({ queryKey });
+      return queryClient.getQueryState(queryKey)?.status === "success";
     },
+    reloaded: (location) =>
+      deps.status.post(
+        location === null
+          ? t("panel.rootsReloaded")
+          : t("panel.reloaded", { path: formatPathText(location) }),
+      ),
     editPath: deps.editPath,
     showInfo: deps.showInfo,
     openContextMenu: deps.openContextMenu,

@@ -65,15 +65,21 @@ test("a second finger during a swipe puts the page back, and tabs still turn it 
   await app.single.expectSettled();
 });
 
-test("pulling down at the top of the list refreshes it", async ({ page }) => {
+test("pulling down at the top of the list refreshes it and says so; so does Refresh", async ({ page }) => {
   const app = new FdashApp(page);
   await app.openSingle();
   await app.single.goTo("/work/src");
   await app.single.expectFolder("src");
   await expect(app.single.rows).toHaveCount(3);
+  await app.messages.expectNone();
   writeFileSync(join(WORK_ROOT, "src", "new.txt"), "new");
   await app.single.pullToRefresh();
   await expect(app.single.row("new.txt")).toBeVisible();
+  await app.messages.expectInfo("Reloaded /work/src");
+  // The info goes after 5 s; the action bar's Refresh posts it again.
+  await app.messages.expectNone();
+  await app.single.action("Refresh");
+  await app.messages.expectInfo("Reloaded /work/src");
 });
 
 test("rows are compact (36 px) with 44 px touch targets, and the list never scrolls sideways", async ({

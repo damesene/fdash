@@ -38,6 +38,13 @@ test("taps on a chip's edge and 15 px inside it hit Start, which pastes in the f
   await app.jobsBar.expectTargets("Copy · b.txt", "Start", "Discard");
   await app.jobsBar.expectTargets("Copy · a.txt", "Start", "Discard");
 
+  // The label opens the job in the jobs panel.
+  await app.single.touch.tap(app.jobsBar.details("Copy · a.txt"));
+  await app.jobs.expectPanelAboveStatusLine();
+  await app.jobs.expectCurrent("Copy · a.txt");
+  await app.jobs.closeFromBar();
+
+  // Start turns each waiting job itself into its copy: nothing waits afterwards.
   await app.single.goTo("/work/dst");
   await app.single.expectFolder("dst");
   await app.jobsBar.pressFromStart("Copy · b.txt", 15, true);
@@ -45,11 +52,8 @@ test("taps on a chip's edge and 15 px inside it hit Start, which pastes in the f
   await app.jobsBar.pressFromStart("Copy · a.txt", 1, true);
   await expect(app.single.row("a.txt")).toBeVisible();
   expect(read("dst/a.txt")).toBe("A");
-
-  // The label opens the job in the jobs panel.
-  await app.single.touch.tap(app.jobsBar.details("Copy · a.txt"));
-  await app.jobs.expectPanelAboveStatusLine();
-  await app.jobs.expectCurrent("Copy · a.txt");
+  await app.clipboard.expectDrafts([]);
+  await app.jobsBar.expectChips([]);
 });
 
 test("as many chips fit on a phone as their narrowest allows, newest first; the row never scrolls sideways", async ({
@@ -97,8 +101,9 @@ test("a failed job's chip stays until its X removes it", async ({ page }) => {
   } finally {
     chmodSync(target, 0o755);
   }
-  await app.jobsBar.expectChips([label, "Copy · a.txt"]);
-  await app.jobsBar.expectAll("1 waiting to start, 1 failed", ["1", "1"]);
+  // Start used the draft up: the failed copy is that job, nothing waits.
+  await app.jobsBar.expectChips([label]);
+  await app.jobsBar.expectAll("1 failed", ["1"]);
   // The error shows in the status line in the count's place; a tap opens the jobs and dismisses it.
   await expect(app.messages.error).toHaveText(/^Failed: Copy "a.txt" to \/work\/dst/);
   await app.messages.expectNoneInHeader();
@@ -109,7 +114,7 @@ test("a failed job's chip stays until its X removes it", async ({ page }) => {
   await app.messages.expectNone(1000);
   await expect(app.single.status).toBeVisible();
   await app.single.touch.tap(app.jobsBar.button(label, "Remove"));
-  await app.jobsBar.expectChips(["Copy · a.txt"]);
+  await app.jobsBar.expectChips([]);
 });
 
 test("a failed job's Retry runs it again once the cause is fixed", async ({ page }) => {
@@ -128,7 +133,7 @@ test("a failed job's Retry runs it again once the cause is fixed", async ({ page
     chmodSync(target, 0o755);
   }
   await app.single.touch.tap(app.jobsBar.button(label, "Retry"));
-  await app.jobsBar.expectChips(["Copy · a.txt"]);
+  await app.jobsBar.expectChips([]);
   await expect(app.single.row("a.txt")).toBeVisible();
   expect(read("dst/a.txt")).toBe("A");
 });
@@ -162,17 +167,17 @@ test("a finished job's chip lingers 3 s; Clear finished in the jobs panel keeps 
   await app.passTime(2_000);
   await app.jobsBar.expectDone(done);
   await app.passTime(1_500);
-  await app.jobsBar.expectChips([failed, "Copy · b.txt", "Copy · a.txt"]);
+  await app.jobsBar.expectChips([failed]);
   await app.runTime();
 
   await app.jobs.open();
   await app.jobs.expectPanelAboveStatusLine();
-  await app.jobs.expectRows("Pending", [failed, "Copy · b.txt", "Copy · a.txt"]);
+  await app.jobs.expectRows("Pending", [failed]);
   await app.jobs.expectRows("Finished", [done]);
   await app.jobs.expectStatus(done, "Done");
   await app.single.touch.tap(app.jobs.clearFinished);
   await app.jobs.expectRows("Finished", []);
-  await app.jobs.expectRows("Pending", [failed, "Copy · b.txt", "Copy · a.txt"]);
+  await app.jobs.expectRows("Pending", [failed]);
   await expect(app.jobs.action(failed, "Retry")).toBeVisible();
   await expect(app.jobs.clearFinished).toBeDisabled();
   await app.jobs.expectNoSidewaysScroll();

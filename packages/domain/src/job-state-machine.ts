@@ -5,8 +5,8 @@ import { err, ok, type Result } from "./result.ts";
 /**
  * Allowed transitions. The domain owns this state machine and rejects everything else.
  *
- * `draft → queued` is only used for cut drafts (pasting turns the draft itself into the job); pasting
- * a copy draft creates a new job and leaves the draft untouched.
+ * `draft → queued` is Start or a paste of a job waiting for Start: the waiting job itself becomes the
+ * job, with its id, for every kind (copy, cut, plan template; `consumeDraft`).
  */
 export const JOB_TRANSITIONS: Readonly<Record<JobStatus, readonly JobStatus[]>> = {
   draft: ["queued", "cancelled"],

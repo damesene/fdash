@@ -29,8 +29,17 @@ export interface BrowseContext {
   readonly pageSize: number;
   /** Delivers a file to the user (M2: download; viewers come with plugins). */
   readonly openFile: (path: VfsPathDto) => void;
-  /** Loads a panel's listing again. */
-  readonly refresh: (panel: PanelIndex) => void;
+  /**
+   * Loads a panel's listing again; resolves to whether it loaded (a listing that fails shows its
+   * error where it always does).
+   */
+  readonly refresh: (panel: PanelIndex) => Promise<boolean>;
+  /**
+   * Tells the user that a reload they asked for is done (owner decision 2026-12-21: an info in the
+   * status line, "Reloaded /media/Movies"); `null`: the roots overview. Automatic reloads from
+   * live events never call it.
+   */
+  readonly reloaded?: (location: VfsPathDto | null) => void;
   /** Turns a panel's path bar into a text field (the user types a path). */
   readonly editPath: (panel: PanelIndex) => void;
   /**

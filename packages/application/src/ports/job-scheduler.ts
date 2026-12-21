@@ -26,12 +26,12 @@ export interface JobScheduler {
   /**
    * Changes a stored clipboard draft (adds sources). `change` gets the draft as it is now, after every
    * earlier request, so two additions at once never lose items; what it returns must still be a
-   * draft. `INVALID_TRANSITION` when the job is no longer a draft (a cut draft already pasted).
+   * draft. `INVALID_TRANSITION` when the job is no longer a draft (already pasted or started).
    */
   updateDraft(id: JobId, change: (draft: Job) => Result<Job, DomainError>): Promise<Result<Job, DomainError>>;
 
   /**
-   * Starts a draft used up by its first start (a cut draft's paste, a plan template's Start): the
+   * Starts a draft, which its first start uses up (a clipboard draft's paste, any Start): the
    * draft itself becomes the queued job that executes `plan` (domain `consumeDraft`) and runs like
    * a submitted job. `basedOn` is the draft the plan was built and checked from; when it changed
    * meanwhile the result is `CONFLICT` and nothing happens. `INVALID_TRANSITION` when the job is

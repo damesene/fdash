@@ -31,7 +31,7 @@ export interface DraftHost {
 
 /**
  * Jobs that are not started yet or start again: clipboard drafts as jobs (created, changed,
- * pasted: a cut draft becomes the queued job of its first paste, and expired) and the retry of a
+ * pasted: a draft becomes the queued job of its first paste or Start, and expired) and the retry of a
  * failed job (a new queued job). The `JobCoordinator` calls these on its chain, so they
  * never interleave with other status changes.
  */
@@ -140,7 +140,7 @@ export class JobDrafts {
     return ok(removed);
   }
 
-  /** A stored draft; `INVALID_TRANSITION` when the job is something else (a pasted cut draft). */
+  /** A stored draft; `INVALID_TRANSITION` when the job is something else (a draft already pasted or started). */
   async #load(id: JobId): Promise<Result<Job, DomainError>> {
     const current = this.#host.current(id);
     const job = current === undefined ? await this.#saver.load(id) : ok(current);

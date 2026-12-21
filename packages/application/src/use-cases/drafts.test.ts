@@ -124,32 +124,39 @@ describe("clipboard drafts", () => {
     expect(!foreign.ok && foreign.error.code).toBe("NOT_FOUND");
   });
 
-  it("pastes a copy draft as a new job each time and keeps the draft", async () => {
+  it("turns a copy draft into the job of its first paste, with its id; a second paste is refused", async () => {
     const { useCases, fakes, pool } = setup();
     const { job: draft } = unwrap(
       await useCases.createDraft.execute(OWNER_IDENTITY, { mode: "copy", sources }),
     );
-    const first = unwrap(
+    const pasted = unwrap(
       await useCases.pasteDraft.execute(OWNER_IDENTITY, draft.id, {
         targetDir: p("/media/one"),
-        conflictPolicy: "skip",
-      }),
-    );
-    const second = unwrap(
-      await useCases.pasteDraft.execute(OWNER_IDENTITY, draft.id, {
-        targetDir: p("/media/two"),
         conflictPolicy: "rename",
       }),
     );
-    expect(first.job.id).not.toBe(draft.id);
-    expect(second.job.id).not.toBe(first.job.id);
-    expect(first.job.plan?.operations).toEqual([
+    expect(pasted.job.id).toBe(draft.id);
+    expect(pasted.job.status).toBe("running");
+    expect(pasted.job.plan?.id).toBe(draft.id);
+    expect(pasted.job.plan?.conflictPolicy).toBe("rename");
+    expect(pasted.job.plan?.operations).toEqual([
       { type: "copy", from: sources[0], to: p("/media/one/a.txt") },
       { type: "copy", from: sources[1], to: p("/media/one/b.txt") },
     ]);
-    expect(second.job.plan?.conflictPolicy).toBe("rename");
-    expect(pool.workers.map((worker) => worker.request.job.id)).toEqual([first.job.id, second.job.id]);
-    expect(unwrap(await fakes.jobs.get(draft.id)).status).toBe("draft");
+    expect(pasted.job.label).toEqual({
+      kind: "copy",
+      items: { names: ["a.txt", "b.txt"], count: 2 },
+      target: p("/media/one"),
+    });
+    const again = await useCases.pasteDraft.execute(OWNER_IDENTITY, draft.id, {
+      targetDir: p("/media/two"),
+      conflictPolicy: "skip",
+    });
+    expect(!again.ok && again.error.code).toBe("INVALID_TRANSITION");
+    expect(pool.workers.map((worker) => worker.request.job.id)).toEqual([draft.id]);
+    const stored = unwrap(await fakes.jobs.list({ owner: "all" }));
+    expect(stored.map((job) => job.id)).toEqual([draft.id]);
+    expect(stored[0]?.status).toBe("running");
   });
 
   it("turns a cut draft into the job of its first paste; a second paste is refused", async () => {

@@ -23,7 +23,7 @@ export interface ClipboardActions {
   readonly createDraft: (mode: DraftMode, sources: readonly VfsPathDto[]) => void | Promise<void>;
   /** Adds `sources` to an existing draft. */
   readonly addToDraft: (draftId: string, sources: readonly VfsPathDto[]) => void | Promise<void>;
-  /** Pastes a draft into `targetDir` (a cut draft is consumed by its first paste). */
+  /** Pastes a draft into `targetDir` (the draft becomes the job: a paste uses it up). */
   readonly pasteDraft: (draftId: string, targetDir: VfsPathDto) => void | Promise<void>;
   /**
    * Starts a job waiting for Start, of any kind, into `targetDir` (`job.start`, ADR-0027): a

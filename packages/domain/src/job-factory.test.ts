@@ -106,32 +106,36 @@ describe("job factories", () => {
     expect(addToDraft(job, [p("/media/x")], sensitive).ok).toBe(false);
   });
 
-  it("a cut draft becomes the queued job; a copy draft cannot be consumed", () => {
-    const cut = unwrap(
-      createDraftJob({
-        id: "j" as JobId,
-        ownerId: owner,
-        mode: "cut",
-        sources: [p("/media/a")],
-        now: 1,
-        isCaseSensitive: sensitive,
-      }),
-    );
-    expect(cut.label).toEqual({ kind: "move", items: { names: ["a"], count: 1 } });
-    const queued = unwrap(consumeDraft(cut, plan, 2));
-    expect(queued).toMatchObject({ id: "j", status: "queued", plan });
-    // Pasted, its label names the target too.
-    expect(queued.label).toEqual({ kind: "move", items: { names: ["a"], count: 1 }, target: p("/media/b") });
-    const copy = unwrap(
-      createDraftJob({
-        id: "k" as JobId,
-        ownerId: owner,
-        mode: "copy",
-        sources: [p("/media/a")],
-        now: 1,
-        isCaseSensitive: sensitive,
-      }),
-    );
-    expect(consumeDraft(copy, plan, 2).ok).toBe(false);
+  it("a copy or cut draft becomes the queued job itself, with its id, once", () => {
+    for (const [mode, kind] of [
+      ["cut", "move"],
+      ["copy", "copy"],
+    ] as const) {
+      const draft = unwrap(
+        createDraftJob({
+          id: "j" as JobId,
+          ownerId: owner,
+          mode,
+          sources: [p("/media/a")],
+          now: 1,
+          isCaseSensitive: sensitive,
+        }),
+      );
+      expect(draft.label).toEqual({ kind, items: { names: ["a"], count: 1 } });
+      const paste = createPlan({
+        id: "j" as PlanId,
+        title: "Paste",
+        origin: { kind: "core" },
+        operations: [{ type: kind, from: p("/media/a"), to: p("/media/b/a") }],
+        conflictPolicy: "ask",
+      });
+      const queued = unwrap(consumeDraft(draft, paste, 2));
+      expect(queued).toMatchObject({ id: "j", status: "queued", plan: paste, createdAt: 1 });
+      // Pasted, its label names the target too.
+      expect(queued.label).toEqual({ kind, items: { names: ["a"], count: 1 }, target: p("/media/b") });
+      expect(consumeDraft(queued, paste, 3).ok).toBe(false);
+    }
+    const job = createPlanJob({ id: "q" as JobId, ownerId: owner, plan, now: 1 });
+    expect(consumeDraft(job, plan, 2).ok).toBe(false);
   });
 });

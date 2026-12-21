@@ -62,7 +62,7 @@ function setup(invoke = true) {
     },
     pageSize: 10,
     openFile: () => undefined,
-    refresh: () => undefined,
+    refresh: async () => true,
     editPath: () => undefined,
     showInfo: () => undefined,
     isWritable: () => true,

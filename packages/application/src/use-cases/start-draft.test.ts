@@ -145,16 +145,29 @@ describe("StartDraft", () => {
     expect(!again.ok && again.error.code).toBe("INVALID_TRANSITION");
   });
 
-  it("pastes a clipboard draft like pasteDraft, asking about conflicts unless told otherwise", async () => {
-    const { useCases } = await setup();
-    const { job: copy } = unwrap(
-      await useCases.createDraft.execute(OWNER_IDENTITY, { mode: "copy", sources: [p("/media/docs/a.txt")] }),
-    );
-    const { job } = unwrap(
-      await useCases.startDraft.execute(OWNER_IDENTITY, copy.id, { targetDir: p("/media/out") }),
-    );
-    expect(job.plan).toMatchObject({ conflictPolicy: "ask", operations: [{ type: "copy" }] });
-    expect(job.id).not.toBe(copy.id);
+  it("starts a copy or cut draft like pasteDraft: the same job, asking about conflicts unless told otherwise", async () => {
+    const { useCases, fakes, template } = await setup();
+    for (const mode of ["copy", "cut"] as const) {
+      const { job: draft } = unwrap(
+        await useCases.createDraft.execute(OWNER_IDENTITY, { mode, sources: [p("/media/docs/a.txt")] }),
+      );
+      const { job } = unwrap(
+        await useCases.startDraft.execute(OWNER_IDENTITY, draft.id, { targetDir: p("/media/out") }),
+      );
+      expect(job.id).toBe(draft.id);
+      expect(job.status).not.toBe("draft");
+      expect(job.plan).toMatchObject({
+        id: draft.id,
+        conflictPolicy: "ask",
+        operations: [{ type: mode === "copy" ? "copy" : "move" }],
+      });
+      const again = await useCases.startDraft.execute(OWNER_IDENTITY, draft.id, {
+        targetDir: p("/media/out"),
+      });
+      expect(!again.ok && again.error.code).toBe("INVALID_TRANSITION");
+    }
+    const waiting = unwrap(await fakes.jobs.list({ owner: "all", statuses: ["draft"] }));
+    expect(waiting.map((job) => job.id)).toEqual([template.id]);
   });
 
   it("leaves the template waiting when Start fails its checks", async () => {

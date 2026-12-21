@@ -69,6 +69,18 @@ describe("live job state", () => {
     ]);
   });
 
+  it("replaces a listed job waiting for Start with the reply that started it, in place", () => {
+    const { queryClient } = setup();
+    rememberJob(queryClient, job("d", "draft"));
+    rememberJob(queryClient, job("d", "running"));
+    // A reply never takes a job back to waiting.
+    rememberJob(queryClient, job("d", "draft"));
+    expect(queryClient.getQueryData<JobDto[]>(jobsQueryKey)?.map((j) => [j.id, j.status])).toEqual([
+      ["a", "running"],
+      ["d", "running"],
+    ]);
+  });
+
   it("asks for the list again when an event arrives while it is being loaded", async () => {
     const { queryClient } = setup();
     // The server's state: what each list request answers.

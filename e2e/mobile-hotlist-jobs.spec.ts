@@ -49,9 +49,10 @@ test("the jobs bar shows a waiting job above the action bar; All jobs opens them
   await expect(app.conflict.dialog).toBeVisible();
   await app.press("Escape");
 
+  // The paste used the draft up: its chip is the job waiting for the answer, nothing else waits.
   const label = 'Copy "c.txt" to /work/dst';
-  await app.jobsBar.expectChips([label, "Copy · c.txt"]);
-  await app.jobsBar.expectAll("1 running, 1 waiting to start", ["2"]);
+  await app.jobsBar.expectChips([label]);
+  await app.jobsBar.expectAll("1 running", ["1"]);
   await app.single.checks.expectAboveStatusLine(app.jobsBar.region);
   await app.single.touch.tap(app.jobsBar.all);
   await app.jobs.expectPanelAboveStatusLine();
@@ -75,7 +76,7 @@ test("All jobs counts what is pending and failed and opens the jobs, which never
   await app.single.action("Paste");
   await expect(app.conflict.dialog).toBeVisible();
   await app.press("Escape");
-  await app.clipboard.discard("Copy · c.txt");
+  await app.clipboard.expectDrafts([]);
   await app.jobsBar.expectAll("1 running", ["1"]);
 
   // A draft of a long name waits; started where nothing can be written, its copy fails.
@@ -90,15 +91,22 @@ test("All jobs counts what is pending and failed and opens the jobs, which never
   chmodSync(target, 0o555);
   try {
     await app.clipboard.start(`Copy · ${LONG_FILE_NAME}`);
-    await app.jobsBar.expectAll("1 running, 1 waiting to start, 1 failed", ["2", "1"]);
+    // Start used the draft up: the failed copy is that job.
+    await app.jobsBar.expectAll("1 running, 1 failed", ["1", "1"]);
   } finally {
     chmodSync(target, 0o755);
   }
+  // Another copy of it is copied again and waits beside the failed one.
+  await app.showFolder(DEEP_PATH, "fifth-level-folder");
+  await app.press("End", "Insert");
+  await app.press("Control+c");
+  await app.jobsBar.expectAll("1 running, 1 waiting to start, 1 failed", ["2", "1"]);
   await app.jobsBar.expectNoSidewaysScroll();
 
   await app.single.touch.tap(app.jobsBar.all);
   await app.jobs.expectPanelAboveStatusLine();
   await app.jobs.expectStatus(`Copy "${LONG_FILE_NAME}" to /work/dst`, "Failed");
+  await app.jobs.expectRanToday(`Copy "${LONG_FILE_NAME}" to /work/dst`, "Failed");
   await app.jobs.expectNoSidewaysScroll();
   await expect(app.clipboard.startButton(`Copy · ${LONG_FILE_NAME}`)).toBeEnabled();
   await app.jobs.expectRowTargets(`Copy · ${LONG_FILE_NAME}`, "Start", "Discard");
