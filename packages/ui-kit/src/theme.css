@@ -257,8 +257,8 @@
      */
     --fd-job-chip-height: 26px;
     --fd-job-chip-target: 28px;
-    --fd-job-chip-min: 144px;
-    --fd-job-chip-max: 288px;
+    --fd-job-chip-min: 128px;
+    --fd-job-chip-max: 208px;
   }
 
   /*
