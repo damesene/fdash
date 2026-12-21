@@ -179,13 +179,18 @@ function reduce(state: WorkspaceState, action: WorkspaceAction): WorkspaceState 
           cursor: null,
         };
       });
-    case "setCursor":
-      return updateActiveTab(state, (tab) =>
+    case "setCursor": {
+      const move = (tab: TabState): TabState =>
         tab.cursor === action.name ||
         (tab.cursor !== null && action.name !== null && sameName(tab.cursor, action.name))
           ? tab
-          : { ...tab, cursor: action.name },
-      );
+          : { ...tab, cursor: action.name };
+      const { tabId } = action;
+      if (tabId === undefined) return updateActiveTab(state, move);
+      const panelIndex = panelOf(state, tabId);
+      if (panelIndex === undefined) return state;
+      return updatePanel(state, panelIndex, (panel) => updateTab(panel, tabId, move));
+    }
     case "select": {
       const select = (tab: TabState): TabState => {
         const selection = applySelection(tab.selection, action.names, action.mode);

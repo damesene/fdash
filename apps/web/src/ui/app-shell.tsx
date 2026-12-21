@@ -24,8 +24,8 @@ import { useKeyboard } from "../features/keyboard/use-keyboard.ts";
 import { useKeymap } from "../features/keyboard/use-keymap.ts";
 import { useLayout } from "../features/layout/use-layout.ts";
 import { createFormatters } from "../features/panel/format.ts";
-import { useNarrowedSelection } from "../features/panel/use-narrowed-selection.ts";
 import { usePanelViews } from "../features/panel/use-panel-view.ts";
+import { useTabsFollowRows } from "../features/panel/use-tabs-follow-rows.ts";
 import { useTabDefaultsSync } from "../features/settings/use-tab-defaults-sync.ts";
 import { useSharedFilesPicker } from "../features/share/use-share-target.ts";
 import { useActionBar } from "../features/shell/use-action-bar.ts";
@@ -89,7 +89,7 @@ export function AppShell({
   // Feature modules (type to filter) reach the shell only through `useModules` and `useModuleShell`.
   const modules = useModules(store);
   const { views, rowsRef } = usePanelViews(workspace, collator, modules.narrowing);
-  useNarrowedSelection(store, views);
+  useTabsFollowRows(store, views, modules.narrowing);
   const pageSizes = useRef<[number, number]>([20, 20]);
   const tabDefaults = useTabDefaultsSync(store, settings, settingsQuery.data !== undefined);
   const pager = usePagerView(shownTabId(workspace));

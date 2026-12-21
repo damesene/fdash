@@ -109,7 +109,8 @@ export type WorkspaceAction =
     }
   | { readonly type: "back" }
   | { readonly type: "forward" }
-  | { readonly type: "setCursor"; readonly name: EntryNameDto | null }
+  /** Moves the cursor of the active tab, or of tab `tabId` (a row gone from a panel not active). */
+  | { readonly type: "setCursor"; readonly name: EntryNameDto | null; readonly tabId?: string }
   /** Changes the selection of the active tab, or of tab `tabId` (a drag's source, wherever focus went). */
   | {
       readonly type: "select";

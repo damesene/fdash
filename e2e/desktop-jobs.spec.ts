@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "./fixtures/test.ts";
 import { patchSettings, rawNames, WORK_ROOT, writeRawName } from "./fixtures/work-root.ts";
@@ -19,6 +19,36 @@ async function openWork(app: FdashApp): Promise<void> {
   await app.left.goTo("/work/src");
   await app.left.expectFolder("src");
 }
+
+test("after a delete the cursor goes to the row below; marked rows elsewhere leave it in place", async ({
+  page,
+}) => {
+  // Owner decision 2026-12-21: the cursor takes the place of its deleted row, the row below it
+  // (above at the end); deleting only marked rows away from the cursor does not move it.
+  for (const name of ["d.txt", "e.txt"]) writeFileSync(join(WORK_ROOT, "src", name), name);
+  const app = new FdashApp(page);
+  await openWork(app);
+
+  await app.left.click("b.txt");
+  await app.press("F8");
+  await app.fileDialog.confirm("Delete");
+  await expect(app.left.row("b.txt")).toBeHidden();
+  await app.left.expectCursor("c.txt");
+
+  await app.left.click("d.txt", ["Control"]);
+  await app.left.click("e.txt", ["Control"]);
+  await app.left.cursorTo("a.txt");
+  await app.press("F8");
+  await app.fileDialog.confirm("Delete");
+  await expect(app.left.row("e.txt")).toBeHidden();
+  await app.left.expectCursor("a.txt");
+
+  await app.left.click("c.txt");
+  await app.press("F8");
+  await app.fileDialog.confirm("Delete");
+  await expect(app.left.row("c.txt")).toBeHidden();
+  await app.left.expectCursor("a.txt");
+});
 
 test("copies with F5, moves with F6 and deletes with F8, each as a job", async ({ page }) => {
   const app = new FdashApp(page);
