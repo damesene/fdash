@@ -1,6 +1,6 @@
 # ADR-0027: Jobs that wait for Start: plugin operations with the target chosen at start
 
-- **Status:** Proposed
+- **Status:** Accepted (owner go-ahead 2026-12-21)
 - **Date:** 2026-12-21
 
 ## Context
@@ -37,7 +37,7 @@ archive" is plugin logic, and a plan's declared outputs are checked against the 
    `{ kind: "transfer", mode: "copy" | "cut", sources }` (today's clipboard draft) and
    `{ kind: "planTemplate", title, pluginId, pluginVersion, operations, conflictPolicy }`. A plan
    template is a plan whose operations' output paths are relative to the folder chosen at Start:
-   each declared output is `{ base: "target", segments }` (the target folder itself with no
+   each declared output is a `target-path { segments }` (the target folder itself with no
    segments, or `<name>` below it); inputs are absolute and fixed (the archive). Everything else
    about the job (status `draft`, expiry, discard, the jobs bar chip, "Not started") stays as it
    is, so the jobs bar and the jobs list need no change beyond the label.
@@ -55,9 +55,10 @@ archive" is plugin logic, and a plan's declared outputs are checked against the 
    generalised: a template draft is consumed by its first start, like a cut). No preview: the user
    chose the operation and Start says where. The web's `job.start` calls this route for every
    draft kind, so `start-job.ts` stops special-casing the clipboard.
-4. **The zip plugin.** "Unpack to…" is a new command (`archive-zip.unpack-later`, placements
-   `contextMenu` and `toolbar`, when `allFiles && targetExtensions in ['.zip'] && !inMount`) that
-   returns `create-draft` with one `unpack` per archive into `target/<archive name>`; its chip reads
+4. **The zip plugin.** "Unpack" is a new command (`archive-zip.unpack`, placements
+   `contextMenu` and `palette` like the other zip commands, when
+   `allFiles && targetExtensions in ['.zip'] && !inMount`) that returns `create-draft` with one
+   `unpack` per archive into `target/<archive name without .zip>`; its chip reads
    "Unpack backup.zip" and Start unpacks into the folder shown. "Unpack here" and "Unpack to folder"
    stay as they are (they run at once into the folder shown).
 5. **Stored shape.** The stored `draft_json` gains `kind`; a migration maps a draft without
@@ -77,7 +78,7 @@ archive" is plugin logic, and a plan's declared outputs are checked against the 
 - **A web-only "pending command" that the client keeps until Start.** No server state, so it would
   not survive a reload or show on another device, unlike clipboard drafts (brief 11.5). Rejected.
 - **Make Unpack itself always wait.** Changes a working flow without the owner asking; kept as a
-  separate "Unpack to…" until the owner decides whether the old two commands should go.
+  separate "Unpack" next to "Unpack here" and "Unpack to folder" (owner decision 2026-12-21).
 
 ## Consequences
 
@@ -89,8 +90,33 @@ archive" is plugin logic, and a plan's declared outputs are checked against the 
   template drafts, `clipboardDrafts` filtering by kind), the zip plugin and e2e (desktop and
   Android: Unpack to…, go to another folder, Start on the chip, the files appear there).
 - It is not small and it changes the plugin contract and a stored shape, so it was designed here
-  and not built in the jobs bar change; it waits for the owner's go-ahead (STATUS "To confirm
-  afterwards", C-79).
-- Open for the owner: the command's name ("Unpack to…" versus changing "Unpack to folder"), whether
-  a template draft expires like a clipboard draft (`jobs.draftExpiryHours`), and whether Start asks the
-  conflict policy (default: the template's, `skip` for unpack, as today's plan).
+  and not built in the jobs bar change; it waited for the owner's go-ahead (STATUS C-79, now
+  confirmed).
+
+## Owner decisions (2026-12-21)
+
+- The command is called just **"Unpack"** (in English); "Unpack here" and "Unpack to folder" stay.
+- A template draft **expires like a clipboard draft** (`jobs.draftExpiryHours`).
+- Start **does not ask** about conflicts: it uses the template's policy (`skip` for unpack).
+- Build it generically: plugins should be able to create jobs in the future, not only the zip
+  plugin.
+
+## As built (2026-12-21)
+
+- WIT package `fdash:plugin@0.2.0`: `record target-path`, `record template-operation`,
+  `record plan-template`, action case `create-draft(plan-template)`; plugin SDK 0.2.0 with
+  `actions.createDraft`. The host implements SDK lines 0.2 and 0.1 (`PLUGIN_SDK_VERSIONS`): a 0.1
+  plugin never sends the new case, so it runs unchanged.
+- Capability `jobs.drafts` (ADR-0020): offered by the server; `InvokePluginCommand` refuses
+  `create-draft` with `PLUGIN_ERROR` from a plugin whose manifest neither requires nor uses it.
+- Creating the draft checks that the operations are ones the plugin declares, that the caller may
+  read every input and that the inputs exist; Start checks the rest (write access to the target,
+  outputs, the plugin still enabled) through the same checks as a submitted plan (`checkedPlan`).
+- `POST /jobs/drafts/:id/start` takes an optional `conflictPolicy` for a clipboard draft (`ask`
+  when absent); `/paste` stays for Ctrl+V. The job keeps its id when a template starts, like a
+  pasted cut draft.
+- API 1.2.0; `job.updated` payload version 2 (`WS_PAYLOAD_VERSIONS`), because a job's `draft`
+  became a union: a client built before reads it as `unknownVersion` and reloads its state.
+- Stored `job-draft` format version 2 with a migration from 1 (`kind: "transfer"`).
+- Web: `job.start` and `job.discard` act on any waiting job (`jobs/waiting-jobs.ts`); the jobs
+  bar's count reads "waiting to start"; `clipboard.clear` stays for keys and menus.

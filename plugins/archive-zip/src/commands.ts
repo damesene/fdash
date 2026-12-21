@@ -45,6 +45,34 @@ export function unpackCommand(into: "here" | "folder"): CommandHandler {
 }
 
 /**
+ * "Unpack" (owner decision 2026-12-21, ADR-0027): a job that waits on the jobs bar until the user
+ * opens the folder to unpack into and presses Start; it unpacks each selected archive into a new
+ * folder named after it there (`backup.zip` into `backup`). Items that exist are skipped. Unlike
+ * the other commands it needs no current folder: Start says where.
+ */
+export const unpackLaterCommand: CommandHandler = (request) => {
+  const archives = request.selection.filter((path) => isZipName(path.segments.at(-1)));
+  const [first] = archives;
+  const firstName = first?.segments.at(-1);
+  if (first === undefined || firstName?.tag !== "text") {
+    return actions.message("info", "Select a .zip archive to unpack.");
+  }
+  return actions.createDraft({
+    title: archives.length === 1 ? `Unpack ${firstName.val}` : `Unpack ${archives.length} archives`,
+    conflictPolicy: "skip",
+    operations: archives.map((archive) => {
+      const name = archive.segments.at(-1);
+      return {
+        operationId: "unpack",
+        input: null,
+        inputs: [archive],
+        declaredOutputs: [{ segments: name === undefined ? [] : [stem(name)] }],
+      };
+    }),
+  });
+};
+
+/**
  * "Pack": the selection into a new zip archive in the current folder, named after the single
  * selected item or after the current folder (`archive.zip` at a root).
  */

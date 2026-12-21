@@ -7,7 +7,8 @@ import { FdashApp } from "./pages/fdash-app.ts";
 
 /**
  * Zip archives with the built-in archive-zip plugin (M5 L6): Enter opens an archive as a folder,
- * F5 copies a file out of it, "Unpack here" and "Pack into zip" run as previewed plans.
+ * F5 copies a file out of it, "Unpack here" and "Pack into zip" run as previewed plans, and
+ * "Unpack" waits on the jobs bar until Start unpacks it into the folder shown then (ADR-0027).
  */
 const FILE_MENU = "File actions";
 
@@ -65,6 +66,44 @@ test("unpacks a zip here and packs two files into a new zip that opens", async (
   await expect(app.left.row("b.txt")).toBeVisible();
 });
 
+test("Unpack waits on the jobs bar, survives a reload and unpacks where Start is pressed; Discard drops one", async ({
+  page,
+}) => {
+  writeZip("src", "backup.zip", { "one.txt": "1", "sub/two.txt": "2" });
+  writeZip("src", "other.zip", { "x.txt": "x" });
+  const app = new FdashApp(page);
+  await app.open();
+  await app.left.goTo("/work/src");
+  await app.left.click("backup.zip");
+  await app.left.list.press("Shift+F10");
+  await app.menus.choose(FILE_MENU, "Unpack");
+  await app.jobsBar.expectChips(["Unpack backup.zip"]);
+  await expect(app.jobsBar.details("Unpack backup.zip")).toHaveAccessibleName(
+    "Unpack backup.zip: Not started",
+  );
+  await app.left.click("other.zip");
+  await app.left.list.press("Shift+F10");
+  await app.menus.choose(FILE_MENU, "Unpack");
+  await app.jobsBar.expectChips(["Unpack other.zip", "Unpack backup.zip"]);
+  await app.jobsBar.expectAll("2 waiting to start", ["2"]);
+
+  // The waiting jobs are kept by the core.
+  await app.reload();
+  await app.jobsBar.expectChips(["Unpack other.zip", "Unpack backup.zip"]);
+  await app.jobsBar.button("Unpack other.zip", "Discard").click();
+  await app.jobsBar.expectChips(["Unpack backup.zip"]);
+
+  // Start unpacks into a folder named after the archive in the folder shown now.
+  await app.left.goTo("/work/dst");
+  await app.left.expectFolder("dst");
+  await app.jobsBar.button("Unpack backup.zip", "Start").click();
+  await app.jobsBar.expectChips([]);
+  await expect.poll(() => fileText("dst", "backup", "sub", "two.txt")).toBe("2");
+  expect(fileText("dst", "backup", "one.txt")).toBe("1");
+  await expect(app.left.row("backup")).toBeVisible();
+  expect(existsSync(join(WORK_ROOT, "dst", "other"))).toBe(false);
+});
+
 test("shows plugin commands only where they apply (when clauses)", async ({ page }) => {
   writeZip("src", "docs.zip", { "readme.txt": "R" });
   mkdirSync(join(WORK_ROOT, "src", "inner"));
@@ -79,6 +118,7 @@ test("shows plugin commands only where they apply (when clauses)", async ({ page
 
   // A text file: no Unpack; Pack and Checksum apply.
   await menuOn("a.txt");
+  await app.menus.expectNoItem(FILE_MENU, "Unpack");
   await app.menus.expectNoItem(FILE_MENU, "Unpack here");
   await app.menus.expectNoItem(FILE_MENU, "Unpack to folder");
   await app.menus.expectItem(FILE_MENU, "Pack into zip");
@@ -89,8 +129,9 @@ test("shows plugin commands only where they apply (when clauses)", async ({ page
   await app.menus.expectPluginBadge(FILE_MENU, "Rename", false);
   await app.menus.close(FILE_MENU);
 
-  // A zip: Unpack here and Unpack to folder.
+  // A zip: Unpack (later, where it is started), Unpack here and Unpack to folder.
   await menuOn("docs.zip");
+  await app.menus.expectItem(FILE_MENU, "Unpack");
   await app.menus.expectItem(FILE_MENU, "Unpack here");
   await app.menus.expectItem(FILE_MENU, "Unpack to folder");
   await app.menus.close(FILE_MENU);

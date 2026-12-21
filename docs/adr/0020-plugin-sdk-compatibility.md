@@ -17,7 +17,8 @@ storage must be ready for several users.
   `missingCapabilities(host, plugin)` lists required capabilities the host does not offer (unknown
   names count as missing); any missing one stops the plugin with a clear message.
 - **Capabilities** (`PLUGIN_CAPABILITIES`, append only, never renamed or reused): `commands`,
-  `columns`, `tasks`, `kv.global`, `kv.user`, `vfs.provider`, `operation.streams`, `frame.v1`. New
+  `columns`, `tasks`, `kv.global`, `kv.user`, `vfs.provider`, `operation.streams`, `frame.v1`,
+  `jobs.drafts` (SDK 0.2, ADR-0027: a command may create a job that waits for Start). New
   features arrive as new capabilities; existing calls keep their shape within an SDK major version.
 - **Caller identity.** Every call from the core into plugin code carries `caller { userId,
   displayName }` (`PluginCallerSchema`) in its params, and the runtime context exposes it

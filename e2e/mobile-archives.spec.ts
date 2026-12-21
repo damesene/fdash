@@ -5,7 +5,10 @@ import { WORK_ROOT } from "./fixtures/work-root.ts";
 import { writeZip } from "./fixtures/zip-file.ts";
 import { FdashApp } from "./pages/fdash-app.ts";
 
-/** Zip archives on a phone (M5 L6): a tap opens an archive as a folder; More unpacks and packs. */
+/**
+ * Zip archives on a phone (M5 L6): a tap opens an archive as a folder; More unpacks and packs, and
+ * "Unpack" waits on the jobs bar until Start unpacks it where the user is then (ADR-0027).
+ */
 const MORE = "More actions";
 
 test("opens a zip with a tap and browses a subfolder", async ({ page }) => {
@@ -40,6 +43,36 @@ test("unpacks a zip here and packs two files from More", async ({ page }) => {
   expect(readFileSync(join(WORK_ROOT, "src", "one.txt"), "utf8")).toBe("1");
 });
 
+test("Unpack from More waits on the jobs bar, survives a reload and unpacks where Start is tapped", async ({
+  page,
+}) => {
+  writeZip("src", "backup.zip", { "one.txt": "1", "sub/two.txt": "2" });
+  writeZip("src", "other.zip", { "x.txt": "x" });
+  const app = new FdashApp(page);
+  await app.openSingle();
+  await app.single.goTo("/work/src");
+  for (const zip of ["backup.zip", "other.zip"]) {
+    await app.single.longPressRow(zip);
+    await app.single.action(MORE);
+    await app.menus.choose(MORE, "Unpack");
+    await app.single.done();
+  }
+  await app.jobsBar.expectChips(["Unpack other.zip", "Unpack backup.zip"]);
+  await app.jobsBar.expectTargets("Unpack backup.zip", "Start", "Discard");
+
+  await page.reload();
+  await app.jobsBar.expectChips(["Unpack other.zip", "Unpack backup.zip"]);
+  await app.single.touch.tap(app.jobsBar.button("Unpack other.zip", "Discard"));
+  await app.jobsBar.expectChips(["Unpack backup.zip"]);
+
+  await app.single.goTo("/work/dst");
+  await app.single.touch.tap(app.jobsBar.button("Unpack backup.zip", "Start"));
+  await app.jobsBar.expectChips([]);
+  await expect(app.single.row("backup")).toBeVisible();
+  await expect.poll(() => existsSync(join(WORK_ROOT, "dst", "backup", "sub", "two.txt"))).toBe(true);
+  expect(readFileSync(join(WORK_ROOT, "dst", "backup", "one.txt"), "utf8")).toBe("1");
+});
+
 test("More lists plugin commands only where they apply (when clauses)", async ({ page }) => {
   writeZip("src", "docs.zip", { "readme.txt": "R" });
   mkdirSync(join(WORK_ROOT, "src", "inner"));
@@ -65,6 +98,7 @@ test("More lists plugin commands only where they apply (when clauses)", async ({
   await leave();
 
   await moreOn("docs.zip");
+  await app.menus.expectItem(MORE, "Unpack");
   await app.menus.expectItem(MORE, "Unpack here");
   await leave();
 
