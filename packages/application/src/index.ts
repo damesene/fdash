@@ -128,3 +128,4 @@ export type { PlanRequest } from "./use-cases/prepare-plan.ts";
 export type { UploadRequest } from "./use-cases/upload-file.ts";
 export { createUseCases, type UseCaseDeps, type UseCases } from "./use-cases/use-cases.ts";
 export type { TabSetInput } from "./use-cases/user-data.ts";
+export type { UserDataContent } from "./use-cases/user-data-store.ts";

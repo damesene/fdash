@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
 import { activeTab } from "@fdash/web-core";
-import { cleanup, renderHook } from "@testing-library/react";
+import { cleanup } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { WorkspaceStore } from "../features/workspace/workspace-store.ts";
+import { renderHookWithApp } from "../test-support/render.tsx";
 import { useModules } from "./use-modules.ts";
 import type { WebModule } from "./web-module.ts";
 
@@ -11,7 +12,7 @@ afterEach(cleanup);
 describe("the shell's modules", () => {
   it("do nothing while every module is switched off: typing, narrowing and the panel foot", () => {
     const store = new WorkspaceStore();
-    const { result } = renderHook(() => useModules(store, []));
+    const { result } = renderHookWithApp(() => useModules(store, []));
     expect(() => result.current.type("abc")).not.toThrow();
     expect(result.current.narrowing(activeTab(store.getState()))).toBeNull();
     expect(result.current.panelFooter(0, "t")).toEqual([]);
@@ -34,7 +35,7 @@ describe("the shell's modules", () => {
         narrowing: () => (takes ? { keeps, serverFilter: id } : null),
       }),
     });
-    const { result } = renderHook(() =>
+    const { result } = renderHookWithApp(() =>
       useModules(store, [module("a", false), module("b", true), module("c", true)]),
     );
     result.current.type("x");

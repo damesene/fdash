@@ -5,6 +5,7 @@ import {
   InMemoryBookmarkRepository,
   InMemoryRootRegistry,
   InMemoryTabSetRepository,
+  InMemoryUserDataStore,
   InMemoryUserSettingsRepository,
   RecordingLogger,
 } from "@fdash/application/testing";
@@ -35,6 +36,7 @@ describe("serving the web app", () => {
       settings: new InMemoryUserSettingsRepository(),
       tabSets: new InMemoryTabSetRepository(),
       bookmarks: new InMemoryBookmarkRepository(),
+      userData: new InMemoryUserDataStore([]),
       ...jobTestDeps(new SystemClock()),
     });
     app = await createHttpServer(core, {

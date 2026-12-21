@@ -1,4 +1,5 @@
 import type { CommandRegistry, ListingNarrowing, PanelIndex, Row, TabState } from "@fdash/web-core";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   createElement,
   Fragment,
@@ -9,7 +10,9 @@ import {
   useRef,
   useState,
 } from "react";
+import { useCoreClient } from "../features/core-client-context.tsx";
 import type { RunExtra } from "../features/shell/use-shell-context.ts";
+import { userDataAccess } from "../features/user-data/user-data-sync.ts";
 import type { WorkspaceStore } from "../features/workspace/workspace-store.ts";
 import type { AppContext } from "../ui/app-shell-parts.ts";
 import { focusPanelList } from "./focus-panel-list.ts";
@@ -42,9 +45,12 @@ export interface Modules {
  */
 export function useModules(store: WorkspaceStore, modules?: readonly WebModule[]): Modules {
   const services = useRef<ShellServices | null>(null);
+  const client = useCoreClient();
+  const queryClient = useQueryClient();
   const [instances] = useState(() => {
     const host: ModuleHost = {
       store,
+      userData: userDataAccess(client, queryClient),
       run: (commandId, extra) => services.current?.run(commandId, extra),
       focusList: (panel, options) => services.current?.focusList(panel, options),
     };

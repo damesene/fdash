@@ -7,6 +7,7 @@ import {
   FixedAccessPolicy,
   InMemoryBookmarkRepository,
   InMemoryTabSetRepository,
+  InMemoryUserDataStore,
   InMemoryUserSettingsRepository,
   jobTestDeps,
   RecordingLogger,
@@ -68,6 +69,8 @@ describe("upload jobs on a local root", () => {
       settings: new InMemoryUserSettingsRepository(),
       tabSets: new InMemoryTabSetRepository(),
       bookmarks: new InMemoryBookmarkRepository(),
+      userData: new InMemoryUserDataStore([]),
+      userDataKeys: [],
       limits: { maxWriteFileBytes: 1024, maxUploadBytes: 1024 * 1024 },
     });
     return { base, coordinator, useCases };

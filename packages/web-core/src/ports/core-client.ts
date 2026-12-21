@@ -121,6 +121,25 @@ export interface CoreClient {
     request: RouteBody<typeof routes.saveBookmarks>,
     baseRevision: number,
   ): Promise<ClientResult<RouteResponse<typeof routes.saveBookmarks>>>;
+  /**
+   * A feature's per-user data (ADR-0032): the document with its revision, or the collection's
+   * items. The value is still unchecked: `user-data/` in web-core checks it with the declaration.
+   */
+  getUserData(key: string): Promise<ClientResult<RouteResponse<typeof routes.getUserData>>>;
+  /** Replaces a document, based on the revision last read (`CONFLICT` when stale). */
+  saveUserDocument(
+    key: string,
+    value: unknown,
+    baseRevision: number,
+  ): Promise<ClientResult<RouteResponse<typeof routes.saveUserDocument>>>;
+  /** Stores an item: without `baseRevision` it creates it, with it it replaces that revision. */
+  saveUserDataItem(
+    key: string,
+    id: string,
+    value: unknown,
+    baseRevision?: number,
+  ): Promise<ClientResult<RouteResponse<typeof routes.saveUserDataItem>>>;
+  deleteUserDataItem(key: string, id: string, baseRevision: number): Promise<ClientResult<null>>;
   /** URL that downloads a file (or shows it inline in a viewer); the browser streams it. */
   contentUrl(path: string, disposition: "inline" | "attachment"): string;
 

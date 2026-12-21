@@ -39,4 +39,17 @@ describe("routeEvent", () => {
       expect(routeEvent(event, other)).toBeUndefined();
     }
   });
+
+  it("sends per-user data changes only to their owner, as valid messages", () => {
+    const document = { type: "userData.changed", userId: owner, key: "notes", revision: 2 } as const;
+    const stored = { type: "userData.changed", userId: owner, key: "sets", id: "a", revision: 5 } as const;
+    const deleted = { type: "userData.changed", userId: owner, key: "sets", id: "a" } as const;
+    expect(routeEvent(document, owner)?.payload).toEqual({ key: "notes", revision: 2 });
+    expect(routeEvent(stored, owner)?.payload).toEqual({ key: "sets", id: "a", revision: 5 });
+    expect(routeEvent(deleted, owner)?.payload).toEqual({ key: "sets", id: "a" });
+    for (const event of [document, stored, deleted]) {
+      expect(WsServerMessageSchema.safeParse({ seq: 1, ...routeEvent(event, owner) }).success).toBe(true);
+      expect(routeEvent(event, other)).toBeUndefined();
+    }
+  });
 });

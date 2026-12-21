@@ -17,6 +17,7 @@ import { rootsQueryKey } from "../panel/use-panel-view.ts";
 import { pluginsQueryKey } from "../plugins/plugin-keys.ts";
 import { type StoredSettings, settingsQueryKey } from "../settings/use-settings.ts";
 import { bookmarksQueryKey, type StoredBookmarks, tabSetsQueryKey } from "../user-data/use-user-data.ts";
+import { userDataQueryKey } from "../user-data/user-data-sync.ts";
 
 export const jobsQueryKey = ["jobs"] as const;
 const listingsKey = ["listing"] as const;
@@ -50,6 +51,7 @@ export function applySignal(queryClient: QueryClient, signal: CoreSignal): void 
       rootsQueryKey,
       tabSetsQueryKey,
       bookmarksQueryKey,
+      ["userData"],
     ]) {
       void queryClient.invalidateQueries({ queryKey: key });
     }
@@ -68,6 +70,21 @@ export function applySignal(queryClient: QueryClient, signal: CoreSignal): void 
     const known = queryClient.getQueryData<StoredBookmarks>(bookmarksQueryKey);
     if (known === undefined || known.revision < message.payload.revision) {
       void queryClient.invalidateQueries({ queryKey: bookmarksQueryKey });
+    }
+    return;
+  }
+  if (message.type === "userData.changed") {
+    // A document's revision tells whether it is newer than the one known; items always reload.
+    const key = userDataQueryKey(message.payload.key);
+    const known = queryClient.getQueryData<{ readonly revision?: number }>(key);
+    const { revision, id } = message.payload;
+    if (
+      id !== undefined ||
+      known?.revision === undefined ||
+      revision === undefined ||
+      known.revision < revision
+    ) {
+      void queryClient.invalidateQueries({ queryKey: key });
     }
     return;
   }

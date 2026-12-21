@@ -144,6 +144,30 @@ export class HttpCoreClient implements CoreClient {
     return this.#caller.call(routes.saveBookmarks, { body: request, revision: baseRevision });
   }
 
+  getUserData(key: string) {
+    return this.#caller.call(routes.getUserData, { params: { key } });
+  }
+
+  saveUserDocument(key: string, value: unknown, baseRevision: number) {
+    return this.#caller.call(routes.saveUserDocument, {
+      params: { key },
+      body: { value },
+      revision: baseRevision,
+    });
+  }
+
+  saveUserDataItem(key: string, id: string, value: unknown, baseRevision?: number) {
+    return this.#caller.call(routes.saveUserDataItem, {
+      params: { key, id },
+      body: { value },
+      ...(baseRevision === undefined ? {} : { revision: baseRevision }),
+    });
+  }
+
+  deleteUserDataItem(key: string, id: string, baseRevision: number) {
+    return this.#caller.call(routes.deleteUserDataItem, { params: { key, id }, revision: baseRevision });
+  }
+
   contentUrl(path: string, disposition: "inline" | "attachment"): string {
     return `${this.#baseUrl}${API_PREFIX}${routes.content.path}${encodeQuery({ path, disposition })}`;
   }

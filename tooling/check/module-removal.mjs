@@ -3,7 +3,8 @@
 // to `.test-tmp/module-removal-<name>/`, removes the module there the documented way, and runs the
 // type build, the architecture rules and the unit and web test suites on what is left:
 //
-// - the module's folders `packages/web-core/src/modules/<name>/` and `apps/web/src/modules/<name>/`;
+// - the module's folders `packages/web-core/src/modules/<name>/` and `apps/web/src/modules/<name>/`,
+//   and `packages/contracts/src/modules/<name>/` when the module declares per-user data (ADR-0032);
 // - its lines in the registries and module indexes: the import or export of `./<name>/...` and
 //   the registry entry `<name>: ...`;
 // - its end-to-end specs `e2e/*-<name>.spec.ts` and page objects `e2e/pages/<name>-*.ts`.
@@ -37,6 +38,12 @@ const REGISTRATION_FILES = [
   "packages/web-core/src/modules/registry.ts",
   "packages/web-core/src/modules/index.ts",
   "apps/web/src/modules/registry.ts",
+];
+/** The contracts' half, only for a module that declares per-user data. */
+const CONTRACTS_DIR = `packages/contracts/src/modules/${name}`;
+const CONTRACTS_REGISTRATION_FILES = [
+  "packages/contracts/src/modules/registry.ts",
+  "packages/contracts/src/modules/index.ts",
 ];
 
 function run(command, args, cwd) {
@@ -82,14 +89,19 @@ function copyTree() {
 /** Removes the module the documented way; returns what it removed. */
 function removeModule() {
   const removed = [];
-  for (const dir of MODULE_DIRS) {
+  const withContracts = existsSync(join(copy, CONTRACTS_DIR));
+  const dirs = withContracts ? [...MODULE_DIRS, CONTRACTS_DIR] : MODULE_DIRS;
+  const registrations = withContracts
+    ? [...REGISTRATION_FILES, ...CONTRACTS_REGISTRATION_FILES]
+    : REGISTRATION_FILES;
+  for (const dir of dirs) {
     if (!existsSync(join(copy, dir))) throw new Error(`${dir} does not exist`);
     rmSync(join(copy, dir), { recursive: true });
     removed.push(`${dir}/`);
   }
   const reference = new RegExp(`["']\\./${name}/`);
   const entry = new RegExp(`^\\s*["']?${name}["']?\\s*:`);
-  for (const file of REGISTRATION_FILES) {
+  for (const file of registrations) {
     const lines = readFileSync(join(copy, file), "utf8").split("\n");
     const kept = lines.filter((line) => !reference.test(line) && !entry.test(line));
     if (kept.length === lines.length) throw new Error(`${file} has no line of the module "${name}"`);

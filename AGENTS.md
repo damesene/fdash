@@ -255,8 +255,10 @@ or other parts depend on it (extended in the core, with an ADR); anything else i
 lists the approved split.
 
 - One folder per side: `packages/web-core/src/modules/<name>/` (pure logic, commands, default keys,
-  action bar entries) and `apps/web/src/modules/<name>/` (its state, UI and strings). Nothing else
-  holds feature code; the server part, if any, stays small (a use case option and one function).
+  action bar entries) and `apps/web/src/modules/<name>/` (its state, UI and strings), plus
+  `packages/contracts/src/modules/<name>/` when it keeps per-user data (its `defineUserData`
+  declaration for the core's generic store, ADR-0032). Nothing else holds feature code; the server
+  part, if any, stays small (a use case option and one function).
 - Other code imports a module only through its `index.ts` (dependency-cruiser `module-entry-only`
   and `modules-isolated`).
 - It is wired in at one place per side: its line in `modules/registry.ts`, which in web-core also

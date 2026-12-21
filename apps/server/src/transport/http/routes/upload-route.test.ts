@@ -9,6 +9,7 @@ import {
 import {
   InMemoryBookmarkRepository,
   InMemoryTabSetRepository,
+  InMemoryUserDataStore,
   InMemoryUserSettingsRepository,
   RecordingLogger,
 } from "@fdash/application/testing";
@@ -45,6 +46,7 @@ describe("PUT /fs/upload under one idempotency key", () => {
       settings: new InMemoryUserSettingsRepository(),
       tabSets: new InMemoryTabSetRepository(),
       bookmarks: new InMemoryBookmarkRepository(),
+      userData: new InMemoryUserDataStore([]),
       ...jobTestDeps(new SystemClock()),
     });
     const real = core.useCases.uploadFile;

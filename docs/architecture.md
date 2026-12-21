@@ -29,10 +29,11 @@ search, downloads, and personal settings stored per user as a versioned JSON fil
 Optional features (the first is type to filter, owner decision 2026-12-21) are modules that can be
 switched off or removed without touching the rest (AGENTS.md "Features are modules"):
 
-| Side     | Folder                                                                                                | Wired in at                                                                               |
-| -------- | ----------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| web-core | `packages/web-core/src/modules/<name>/` (pure state, commands, contributions)                         | `modules/registry.ts` (`MODULE_REGISTRY`, with the `enabled` flag) and `modules/index.ts` |
-| apps/web | `apps/web/src/modules/<name>/` (the `WebModule`: strings and an instance with commands, state and UI) | `modules/registry.ts` (`WEB_MODULES`)                                                     |
+| Side      | Folder                                                                                                                  | Wired in at                                                                               |
+| --------- | ----------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| web-core  | `packages/web-core/src/modules/<name>/` (pure state, commands, contributions)                                           | `modules/registry.ts` (`MODULE_REGISTRY`, with the `enabled` flag) and `modules/index.ts` |
+| apps/web  | `apps/web/src/modules/<name>/` (the `WebModule`: strings and an instance with commands, state and UI)                   | `modules/registry.ts` (`WEB_MODULES`)                                                     |
+| contracts | `packages/contracts/src/modules/<name>/` (its `defineUserData` declaration; only a module with per-user data, ADR-0032) | `modules/registry.ts` (`USER_DATA_REGISTRY`) and `modules/index.ts`                       |
 
 - A web-core module (`CoreModule`) contributes default keys (merged into `DEFAULT_DESKTOP_KEYMAP`),
   entries of the phone's action bar lists (`withModuleEntries`, placed after a named item, into
@@ -44,7 +45,7 @@ switched off or removed without touching the rest (AGENTS.md "Features are modul
   `usePanelView`), `panelFooter(panel, tabId)` (rendered by each layout at the bottom of a panel:
   above the status line in the dual layout, above the action bar in the single one) and strings
   merged into the i18n dictionary (`withModuleStrings`). A module reaches the shell through its
-  `ModuleHost` (`store`, `run`, `focusList`).
+  `ModuleHost` (`store`, `run`, `focusList`, `userData`: its per-user data in the store, ADR-0032).
 - dependency-cruiser enforces it: outside `modules/<name>/` a module is imported only through its
   `index.ts` (`module-entry-only`), and modules reach each other only through their entries
   (`modules-isolated`). `pnpm check:module-removal <name>` (`tooling/check/module-removal.mjs`)
@@ -314,7 +315,18 @@ Every stored JSON format has a `schemaVersion` and migrations (`defineVersionedF
 per user file so it never repeats after a delete; at most 200 sets of 50 tabs per panel) and the
 bookmark list carry a revision, and a stale change fails with `CONFLICT` (ADR-0019). Per user, they
 live in `/config/users/<userId>/settings.json`, `tab-sets.json` and `bookmarks.json`; an invalid file
-stops startup. Clipboard drafts are jobs with status `draft` in SQLite (at most 50,000 sources, a cut
+stops startup. Features keep per-user data in the generic store (ADR-0032): each declares a key with
+`defineUserData` (contracts `modules/<name>/`, one line in `USER_DATA_REGISTRY`), a `document` (one
+value, one revision) or a `collection` (items by id, a revision per item from a counter of the
+file, `maxItems`). `JsonUserDataStore` keeps `/config/users/<userId>/<key>.json` (envelope
+`{ schemaVersion, revision, value }`, atomic writes, one operation per user and key at a time);
+until v1 a file of an older `schemaVersion` is moved aside to `<key>.json.old` with a warning and the
+feature starts empty, a file of an undeclared key is reported at startup and kept. Use cases
+`GetUserData`, `SaveUserDocument`, `SaveUserDataItem`, `DeleteUserDataItem`; routes
+`/me/data/:key[/:id]`, the transport checks values with the key's schema and size limit; event
+`userData.changed`. In the browser web-core `user-data/user-data-client.ts` checks answers and
+reapplies a document change after a `CONFLICT`; `ModuleHost.userData` gives a module its document or
+collection (`UserDocument`, `UserCollection`, query key `["userData", key]`). Clipboard drafts are jobs with status `draft` in SQLite (at most 50,000 sources, a cut
 only on writable roots) and expire after `jobs.draftExpiryHours`: `Maintenance` asks the
 `JobCoordinator` (`expireDrafts`), which removes them on its chain and publishes `job.removed`;
 `JobRepository.prune` removes finished jobs only. Interrupted jobs that cannot be decoded are

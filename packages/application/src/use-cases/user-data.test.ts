@@ -9,6 +9,7 @@ import {
   InMemoryTabSetRepository,
   InMemoryUserSettingsRepository,
 } from "../testing/in-memory-settings-repositories.ts";
+import { InMemoryUserDataStore } from "../testing/in-memory-user-data-store.ts";
 import { jobTestDeps } from "../testing/job-test-deps.ts";
 import { testPath as p } from "../testing/test-path.ts";
 import { createUseCases } from "./use-cases.ts";
@@ -26,6 +27,8 @@ function setup() {
     settings: new InMemoryUserSettingsRepository(),
     tabSets: new InMemoryTabSetRepository(),
     bookmarks: new InMemoryBookmarkRepository(),
+    userData: new InMemoryUserDataStore([]),
+    userDataKeys: [],
   };
   return { events: deps.events, clock, useCases: createUseCases(deps) };
 }

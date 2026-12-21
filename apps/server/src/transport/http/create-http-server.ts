@@ -25,6 +25,7 @@ import { registerSettingsRoutes } from "./routes/settings-routes.ts";
 import { registerUploadJobRoutes } from "./routes/upload-job-routes.ts";
 import { registerUploadRoute } from "./routes/upload-route.ts";
 import { registerUserDataRoutes } from "./routes/user-data-routes.ts";
+import { registerUserDataStoreRoutes } from "./routes/user-data-store-routes.ts";
 import { staticCacheControl } from "./static-cache.ts";
 
 export interface HttpServerOptions {
@@ -112,6 +113,7 @@ export async function createHttpServer(core: Core, options: HttpServerOptions): 
   registerFileRoutes(app, context);
   registerSettingsRoutes(app, context);
   registerUserDataRoutes(app, context);
+  registerUserDataStoreRoutes(app, context);
   registerJobRoutes(app, context);
   registerUploadRoute(app, context);
   registerUploadJobRoutes(app, context);

@@ -11,6 +11,7 @@ import {
   InMemoryTabSetRepository,
   InMemoryUserSettingsRepository,
 } from "../testing/in-memory-settings-repositories.ts";
+import { InMemoryUserDataStore } from "../testing/in-memory-user-data-store.ts";
 import { InMemoryVfs } from "../testing/in-memory-vfs.ts";
 import { jobTestDeps } from "../testing/job-test-deps.ts";
 import { testPath as p } from "../testing/test-path.ts";
@@ -40,6 +41,8 @@ function setup() {
       settings: new InMemoryUserSettingsRepository(),
       tabSets: new InMemoryTabSetRepository(),
       bookmarks: new InMemoryBookmarkRepository(),
+      userData: new InMemoryUserDataStore([]),
+      userDataKeys: [],
       ...jobTestDeps(clock),
     }),
   };
@@ -70,6 +73,8 @@ describe("read use cases", () => {
       settings: new InMemoryUserSettingsRepository(),
       tabSets: new InMemoryTabSetRepository(),
       bookmarks: new InMemoryBookmarkRepository(),
+      userData: new InMemoryUserDataStore([]),
+      userDataKeys: [],
       ...jobTestDeps(clock),
     });
     const list = (options: { filter?: string; cursor?: string; limit?: number; showHidden?: boolean }) =>
@@ -160,6 +165,8 @@ describe("read use cases", () => {
       settings: new InMemoryUserSettingsRepository(),
       tabSets: new InMemoryTabSetRepository(),
       bookmarks: new InMemoryBookmarkRepository(),
+      userData: new InMemoryUserDataStore([]),
+      userDataKeys: [],
       ...jobTestDeps(clock),
     });
     const root = await useCases.getRoot.execute(OWNER_IDENTITY, p("/media/b.zip//acme-zip.zip:/"));
@@ -188,6 +195,8 @@ describe("read use cases", () => {
       settings: new InMemoryUserSettingsRepository(),
       tabSets: new InMemoryTabSetRepository(),
       bookmarks: new InMemoryBookmarkRepository(),
+      userData: new InMemoryUserDataStore([]),
+      userDataKeys: [],
       ...jobTestDeps(clock),
     });
     const result = await useCases.readContent.execute(OWNER_IDENTITY, p("/media/open-link"));

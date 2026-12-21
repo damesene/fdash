@@ -7,6 +7,7 @@ import {
   InMemoryBookmarkRepository,
   InMemoryRootRegistry,
   InMemoryTabSetRepository,
+  InMemoryUserDataStore,
   InMemoryUserSettingsRepository,
   RecordingLogger,
 } from "@fdash/application/testing";
@@ -152,6 +153,7 @@ describe("WS /api/v1/events", () => {
       settings: new InMemoryUserSettingsRepository(),
       tabSets: new InMemoryTabSetRepository(),
       bookmarks: new InMemoryBookmarkRepository(),
+      userData: new InMemoryUserDataStore([]),
       ...jobTestDeps(clock),
     });
     app = await createHttpServer(core, {

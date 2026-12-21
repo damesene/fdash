@@ -22,6 +22,7 @@ import {
   InMemoryTabSetRepository,
   InMemoryUserSettingsRepository,
 } from "../testing/in-memory-settings-repositories.ts";
+import { InMemoryUserDataStore } from "../testing/in-memory-user-data-store.ts";
 import { InMemoryVfs } from "../testing/in-memory-vfs.ts";
 import { jobTestDeps } from "../testing/job-test-deps.ts";
 import {
@@ -147,6 +148,15 @@ const PROBES: Record<keyof UseCases, Probe> = {
   getBookmarks: async (useCases) => denied(await useCases.getBookmarks.execute(OWNER_IDENTITY)),
   saveBookmarks: async (useCases) =>
     denied(await useCases.saveBookmarks.execute(OWNER_IDENTITY, [{ path: file.rootPath }], 0)),
+  getUserData: async (useCases) => denied(await useCases.getUserData.execute(OWNER_IDENTITY, "notes")),
+  saveUserDocument: async (useCases) =>
+    denied(await useCases.saveUserDocument.execute(OWNER_IDENTITY, "notes", ["note"], 0)),
+  saveUserDataItem: async (useCases) =>
+    denied(
+      await useCases.saveUserDataItem.execute(OWNER_IDENTITY, "sets", { id: "new", value: 1 }, undefined),
+    ),
+  deleteUserDataItem: async (useCases) =>
+    denied(await useCases.deleteUserDataItem.execute(OWNER_IDENTITY, "sets", "kept", 1)),
   createDraft: async (useCases) =>
     denied(await useCases.createDraft.execute(OWNER_IDENTITY, { mode: "copy", sources: [file] })),
   addToDraft: async (useCases) =>
@@ -243,6 +253,14 @@ async function build(decision: "allow" | "deny") {
     { id: TAB_SET, ownerId: OWNER_IDENTITY.id, name: "Saved", panels: [[file], []], updatedAt: 0 },
     undefined,
   );
+  const userDataKeys = [
+    { key: "notes", shape: "document" as const },
+    { key: "sets", shape: "collection" as const },
+  ];
+  const userData = new InMemoryUserDataStore(userDataKeys);
+  unwrap(
+    await userData.saveItem(OWNER_IDENTITY.id, "sets", { id: "kept", value: 1, updatedAt: 0 }, undefined),
+  );
   const plugins = new PluginManager({
     discovery: new InMemoryPluginDiscovery([
       discovered(
@@ -271,6 +289,8 @@ async function build(decision: "allow" | "deny") {
       settings: new InMemoryUserSettingsRepository(),
       tabSets,
       bookmarks: new InMemoryBookmarkRepository(),
+      userData,
+      userDataKeys,
       ...jobDeps,
       plugins,
       pluginHosts: { stop: async () => undefined, call: async () => ok({ type: "none" }) as never },

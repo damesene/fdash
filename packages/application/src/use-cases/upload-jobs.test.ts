@@ -23,6 +23,7 @@ import {
   InMemoryTabSetRepository,
   InMemoryUserSettingsRepository,
 } from "../testing/in-memory-settings-repositories.ts";
+import { InMemoryUserDataStore } from "../testing/in-memory-user-data-store.ts";
 import { InMemoryVfs } from "../testing/in-memory-vfs.ts";
 import { jobTestDeps } from "../testing/job-test-deps.ts";
 import { RecordingLogger } from "../testing/recording-logger.ts";
@@ -81,6 +82,8 @@ function setup() {
     settings: new InMemoryUserSettingsRepository(),
     tabSets: new InMemoryTabSetRepository(),
     bookmarks: new InMemoryBookmarkRepository(),
+    userData: new InMemoryUserDataStore([]),
+    userDataKeys: [],
     limits: { maxWriteFileBytes: 1024, maxUploadBytes: 100 },
   });
   const run = (input: Partial<UploadRun>): UploadRun => ({

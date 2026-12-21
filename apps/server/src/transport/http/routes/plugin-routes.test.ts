@@ -7,6 +7,7 @@ import {
   InMemoryPluginStateRepository,
   InMemoryRootRegistry,
   InMemoryTabSetRepository,
+  InMemoryUserDataStore,
   InMemoryUserSettingsRepository,
   RecordingLogger,
   testPluginManifest,
@@ -53,6 +54,7 @@ describe("plugin routes", () => {
       settings: new InMemoryUserSettingsRepository(),
       tabSets: new InMemoryTabSetRepository(),
       bookmarks: new InMemoryBookmarkRepository(),
+      userData: new InMemoryUserDataStore([]),
       ...deps,
       plugins: {
         ...deps.plugins,

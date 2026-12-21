@@ -64,6 +64,18 @@ export function routeEvent(
       return event.userId === viewer
         ? { type: "bookmarks.changed", version: 1, payload: { revision: event.revision } }
         : undefined;
+    case "userData.changed":
+      return event.userId === viewer
+        ? {
+            type: "userData.changed",
+            version: 1,
+            payload: {
+              key: event.key,
+              ...(event.id === undefined ? {} : { id: event.id }),
+              ...(event.revision === undefined ? {} : { revision: event.revision }),
+            },
+          }
+        : undefined;
     case "plugins.changed":
       return { type: "plugins.changed", version: 1, payload: {} };
     case "mounts.closed": {

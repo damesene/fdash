@@ -36,6 +36,17 @@ export type CoreEvent =
       readonly revision?: number;
     }
   | { readonly type: "bookmarks.changed"; readonly userId: UserId; readonly revision: number }
+  /**
+   * A feature's per-user data changed (ADR-0032): a document (`revision`), an item stored (`id` and
+   * `revision`) or deleted (`id` only).
+   */
+  | {
+      readonly type: "userData.changed";
+      readonly userId: UserId;
+      readonly key: string;
+      readonly id?: string;
+      readonly revision?: number;
+    }
   /** The restart was scheduled, cancelled or is starting (brief 8.4); sent to every client. */
   | { readonly type: "system.restart"; readonly state: RestartState }
   /**

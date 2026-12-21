@@ -25,6 +25,7 @@ import {
   FixedAccessPolicy,
   InMemoryBookmarkRepository,
   InMemoryTabSetRepository,
+  InMemoryUserDataStore,
   InMemoryUserSettingsRepository,
   RecordingLogger,
 } from "@fdash/application/testing";
@@ -101,6 +102,7 @@ export async function createIsolationCore(
     settings: new InMemoryUserSettingsRepository(),
     tabSets: new InMemoryTabSetRepository(),
     bookmarks: new InMemoryBookmarkRepository(),
+    userData: new InMemoryUserDataStore([]),
     jobs: new SqliteJobRepository(database),
     plans: new MemoryPlanStore({ clock, ttlMs: 60_000, maxPerUser: 10, maxTotalBytes: 1 << 20 }),
     pool: new ForkWorkerPool({

@@ -3,6 +3,7 @@ import {
   InMemoryBookmarkRepository,
   InMemoryRootRegistry,
   InMemoryTabSetRepository,
+  InMemoryUserDataStore,
   InMemoryUserSettingsRepository,
   RecordingLogger,
 } from "@fdash/application/testing";
@@ -28,6 +29,7 @@ describe("tab set and bookmark routes", () => {
       settings: new InMemoryUserSettingsRepository(),
       tabSets: new InMemoryTabSetRepository(),
       bookmarks: new InMemoryBookmarkRepository(),
+      userData: new InMemoryUserDataStore([]),
       ...deps,
     });
     app = await createHttpServer(core, { publicUrl: null, version: "test", osPaths: [] });

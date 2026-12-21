@@ -8,6 +8,7 @@
 import type { Command, ListingNarrowing, PanelIndex, TabState } from "@fdash/web-core";
 import type { ReactNode } from "react";
 import type { RunExtra } from "../features/shell/use-shell-context.ts";
+import type { UserDataAccess } from "../features/user-data/user-data-sync.ts";
 import type { WorkspaceStore } from "../features/workspace/workspace-store.ts";
 import type { AppContext } from "../ui/app-shell-parts.ts";
 
@@ -18,6 +19,8 @@ export interface ModuleHost {
   readonly run: (commandId: string, extra?: RunExtra) => void;
   /** Puts the focus in a panel's list; `firstRow` also puts its cursor on the first row shown. */
   readonly focusList: (panel: PanelIndex, options?: { readonly firstRow?: boolean }) => void;
+  /** The module's per-user data in the core's store (ADR-0032), by its `defineUserData` declaration. */
+  readonly userData: UserDataAccess;
 }
 
 /** What the footer at the bottom of a panel gets (above its status line; on a phone above the action bar). */

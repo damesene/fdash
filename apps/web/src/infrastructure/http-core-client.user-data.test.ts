@@ -110,4 +110,29 @@ describe("HttpCoreClient clipboard, tab sets and bookmarks", () => {
       error: { kind: "api", code: "CONFLICT", details: { currentRevision: 1 } },
     });
   });
+
+  it("reads and changes per-user data by key, with revisions in If-Match", async () => {
+    const fake = server([
+      { status: 200, body: { shape: "document", key: "notes", revision: 0, value: [] } },
+      { status: 200, body: { shape: "document", key: "notes", revision: 1, value: ["a"] } },
+      { status: 200, body: { id: "a", revision: 1, updatedAt: 1, value: 1 } },
+      { status: 200, body: { id: "a", revision: 2, updatedAt: 2, value: 2 } },
+      { status: 204 },
+    ]);
+    const client = new HttpCoreClient({ fetch: fake.fetch, newKey });
+    expect(await client.getUserData("notes")).toMatchObject({ ok: true, value: { revision: 0 } });
+    await client.saveUserDocument("notes", ["a"], 0);
+    await client.saveUserDataItem("sets", "a", 1);
+    await client.saveUserDataItem("sets", "a", 2, 1);
+    expect(await client.deleteUserDataItem("sets", "a", 2)).toEqual({ ok: true, value: null });
+    expect(fake.calls.map((call) => `${call.init.method} ${call.url}`)).toEqual([
+      "GET /api/v1/me/data/notes",
+      "PUT /api/v1/me/data/notes",
+      "PUT /api/v1/me/data/sets/a",
+      "PUT /api/v1/me/data/sets/a",
+      "DELETE /api/v1/me/data/sets/a",
+    ]);
+    expect(fake.body(1)).toEqual({ value: ["a"] });
+    expect([1, 2, 3, 4].map((index) => fake.header(index, "if-match"))).toEqual(['"0"', null, '"1"', '"2"']);
+  });
 });
