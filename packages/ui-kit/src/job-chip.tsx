@@ -32,13 +32,15 @@ export interface JobChipItem {
 }
 
 const chip = cva(
-  "relative flex h-(--fd-job-chip-height) max-w-(--fd-job-chip-max) min-w-(--fd-job-chip-min) flex-1 items-stretch overflow-hidden rounded-md border text-sm",
+  // The edge is an outline drawn inside the chip, not a border: a border would be a strip at the
+  // chip's edge that no button covers, so a tap right at the edge would miss Start or X.
+  "relative flex h-(--fd-job-chip-height) max-w-(--fd-job-chip-max) min-w-(--fd-job-chip-min) flex-1 items-stretch overflow-hidden rounded-md text-sm outline -outline-offset-1",
   {
     variants: {
       tone: {
-        plain: "border-job-chip-border bg-job-chip-bg text-fg",
-        waiting: "border-job-chip-border bg-job-waiting-bg text-fg",
-        failed: "border-job-failed-border bg-job-failed-bg text-danger",
+        plain: "bg-job-chip-bg text-fg outline-job-chip-border",
+        waiting: "bg-job-waiting-bg text-fg outline-job-chip-border",
+        failed: "bg-job-failed-bg text-danger outline-job-failed-border",
       },
     },
   },
