@@ -157,6 +157,8 @@ Additional rules:
 - `pnpm test:e2e`: Playwright in Chromium (desktop and one Android profile).
 - `pnpm dev`: server, worker build watch and web dev server together.
 - `pnpm format`: apply Biome formatting.
+- `pnpm gen:plugin-runtime`: regenerate the plugin runtime types and schemas from `packages/contracts/wit`
+  (ADR-0023); `pnpm check` fails while they are stale.
 
 ## Coding conventions
 
