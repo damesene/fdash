@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { CLIPBOARD_COMMANDS } from "../clipboard/clipboard-commands.ts";
-import { JOB_ACTION_COMMAND_IDS, JOB_CARD_COMMAND_IDS, JOB_COMMANDS } from "../jobs/job-commands.ts";
+import { JOB_CARD_COMMAND_IDS, JOB_COMMANDS, JOB_ROW_EXTRA_COMMAND_IDS } from "../jobs/job-commands.ts";
 import { DISCARD_JOB_COMMAND, START_JOB_COMMAND, WAITING_JOB_COMMAND_IDS } from "../jobs/start-job.ts";
+import { STATUS_COMMANDS } from "../status/status-commands.ts";
 import { hotlistItems } from "../user-data/hotlist.ts";
 import { MENU_OPENING_COMMANDS, SELECTION_MENU_COMMAND_IDS, SORT_COMMAND_IDS } from "./action-bar.ts";
 import { ACTION_BAR_MODES, DEFAULT_ACTION_BAR_ORDER } from "./action-bar-order.ts";
@@ -26,6 +27,7 @@ const COMMANDS: readonly Command<never>[] = [
   ...TAB_MENU_COMMANDS,
   ...BOOKMARK_COMMANDS,
   ...SHELL_COMMANDS,
+  ...STATUS_COMMANDS,
 ] as readonly Command<never>[];
 const byId = new Map(COMMANDS.map((command) => [command.id, command]));
 
@@ -56,7 +58,8 @@ const LISTS: Readonly<Record<string, readonly string[]>> = {
   "function keys": FUNCTION_KEY_ENTRIES.map((entry) => entry.commandId),
   "waiting job": WAITING_JOB_COMMAND_IDS,
   "job card": JOB_CARD_COMMAND_IDS,
-  "job row": JOB_ACTION_COMMAND_IDS,
+  "job row": [...JOB_ROW_EXTRA_COMMAND_IDS, "job.retry", "job.answer", "job.cancel", "job.remove"],
+  "jobs list": ["jobs.togglePin", "jobs.clearFinished"],
   "bookmark row": BOOKMARK_ROW_ITEMS.map((item) => item.commandId),
   hotlist: [
     ...hotlistItems([], null).map((item) => item.commandId),

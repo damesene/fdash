@@ -24,6 +24,7 @@ import {
   ChevronsDown,
   ChevronsUp,
   ChevronUp,
+  CircleAlert,
   CircleX,
   ClipboardCopy,
   ClipboardPaste,
@@ -33,6 +34,7 @@ import {
   CornerLeftUp,
   Download,
   EllipsisVertical,
+  Eraser,
   ExternalLink,
   Eye,
   EyeOff,
@@ -98,6 +100,8 @@ const ICONS = {
   moveTo: FolderInput,
   viewFile: FileSearch,
   info: Info,
+  // An error in the status line
+  error: CircleAlert,
   // The clipboard
   copy: Copy,
   cut: Scissors,
@@ -157,6 +161,7 @@ const ICONS = {
   hotlist: Star,
   jobs: ListTodo,
   pin: Pin,
+  clearFinished: Eraser,
   answer: MessageCircleQuestion,
   cancel: Ban,
   start: Play,

@@ -6,6 +6,7 @@ import type { SettingsDraft } from "../settings/settings-draft.ts";
 import type { SettingsPatch, useSaveSettings } from "../settings/use-settings.ts";
 import type { useUserDataActions } from "../user-data/use-user-data.ts";
 import type { WorkspaceStore } from "../workspace/workspace-store.ts";
+import type { PostMessage } from "./use-status-messages.ts";
 
 /** The tab set name dialog's state: saving, or the error of the last attempt. */
 export interface SavingTabSet {
@@ -23,7 +24,7 @@ export function useShellDialogActions(options: {
   readonly save: ReturnType<typeof useSaveSettings>;
   readonly userData: ReturnType<typeof useUserDataActions>;
   readonly saveDeviceSettings: (settings: DeviceSettings) => void;
-  readonly setNotice: (notice: string) => void;
+  readonly setNotice: PostMessage;
 }) {
   const { t, store, save, userData, setNotice } = options;
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -63,7 +64,7 @@ export function useShellDialogActions(options: {
         closeSettings();
         setNotice(outcome === "saved" ? t("settings.saved") : t("settings.conflictRetried"));
       },
-      onError: (error) => setNotice(t("settings.failed", { message: failureText(t, error) })),
+      onError: (error) => setNotice(t("settings.failed", { message: failureText(t, error) }), "error"),
     });
   };
 
@@ -74,7 +75,7 @@ export function useShellDialogActions(options: {
         close();
         setNotice(outcome === "saved" ? saved : t("settings.conflictRetried"));
       },
-      onError: (error) => setNotice(t("settings.failed", { message: failureText(t, error) })),
+      onError: (error) => setNotice(t("settings.failed", { message: failureText(t, error) }), "error"),
     });
   };
 

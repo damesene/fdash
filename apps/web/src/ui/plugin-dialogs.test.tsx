@@ -77,6 +77,6 @@ describe("report", () => {
     ).toEqual(["NameSize", "a.txt5", "b.txt3"]);
     fireEvent.click(screen.getByRole("button", { name: "Copy" }));
     expect(copyText).toHaveBeenCalledWith("Name\tSize\na.txt\t5\nb.txt\t3\n");
-    await waitFor(() => expect(onNotice).toHaveBeenCalledWith("Report copied"));
+    await waitFor(() => expect(onNotice).toHaveBeenCalledWith("Report copied", "info"));
   });
 });

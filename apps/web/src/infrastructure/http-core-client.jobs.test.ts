@@ -46,6 +46,15 @@ describe("HttpCoreClient jobs and plans", () => {
     expect(fake.header(1, "idempotency-key")).toBeNull();
   });
 
+  it("clears finished jobs with one idempotent POST", async () => {
+    const fake = server([{ status: 200, body: { removed: 2 } }]);
+    const client = new HttpCoreClient({ fetch: fake.fetch, newKey });
+    expect(await client.clearFinishedJobs()).toEqual({ ok: true, value: { removed: 2 } });
+    expect(fake.calls[0]?.url).toBe("/api/v1/jobs/clear-finished");
+    expect(fake.calls[0]?.init.method).toBe("POST");
+    expect(fake.header(0, "idempotency-key")).toMatch(/^key-/);
+  });
+
   it("sends a change once more with the same key when the network failed, never twice after an answer", async () => {
     const fake = server(["down", { status: 200, body: job }]);
     const client = new HttpCoreClient({ fetch: fake.fetch, newKey });

@@ -79,6 +79,7 @@ export const COMMAND_ICONS = [
   "hotlist",
   "jobs",
   "pin",
+  "clearFinished",
   "answer",
   "cancel",
   "start",

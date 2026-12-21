@@ -29,6 +29,11 @@ export const buttonVariants = cva(
         item: "min-h-control w-full justify-start px-2 py-1 text-left whitespace-normal wrap-anywhere",
         /** Fills a cell of a bar (function keys, action bar). */
         bar: "h-control min-w-0 flex-1 rounded-none",
+        /**
+         * Fills the height of a status line (owner decision 2026-12-21: a low line, its buttons
+         * wide rather than tall); the press area is the button itself, never past the line.
+         */
+        line: "h-auto min-h-0 self-stretch rounded-none px-1.5 py-0 after:content-none [&_svg]:size-[1lh]",
       },
     },
     defaultVariants: { variant: "default", size: "md" },

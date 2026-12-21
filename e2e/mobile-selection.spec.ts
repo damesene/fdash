@@ -148,14 +148,15 @@ test("copies with the action bar and pastes into another folder", async ({ page 
   await openSrc(app);
   await app.single.longPressRow("a.txt");
   await app.single.action("Copy to clipboard");
-  // The draft waits with the jobs: its chip on the jobs bar and All jobs say so, the sheet lists it
-  // with Start and X.
-  await expect(app.clipboard.waiting).toHaveAccessibleName("All jobs (1 waiting to start)");
-  await app.single.checks.expectAboveActionBar(app.jobsBar.region);
+  // The draft waits with the jobs: its chip on the jobs row and the status line's Jobs button say
+  // so, the sheet lists it with Start and X.
+  await expect(app.clipboard.waiting).toHaveAccessibleName("Jobs (1 waiting to start)");
+  await app.single.checks.expectAboveStatusLine(app.jobsBar.region);
   await app.jobsBar.expectChips(["Copy · a.txt"]);
   await app.clipboard.expectDrafts(["Copy · a.txt"]);
   await app.clipboard.openList();
-  await app.single.checks.expectTouchTargets(app.clipboard.buttons);
+  // A row's Start and X have its chip's finger-sized targets.
+  await app.jobs.expectRowTargets("Copy · a.txt", "Start", "Discard");
   await app.jobs.close();
   // Copying ends selection mode; Paste shows while a draft exists.
   await app.single.expectSelected([]);

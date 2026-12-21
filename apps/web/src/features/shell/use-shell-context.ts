@@ -21,6 +21,7 @@ import {
   type Row,
   SHELL_COMMANDS,
   START_JOB_COMMAND,
+  STATUS_COMMANDS,
   TAB_MENU_COMMANDS,
   type TabDefaults,
 } from "@fdash/web-core";
@@ -37,6 +38,7 @@ import { listingQueryKey, rootsQueryKey } from "../panel/use-panel-view.ts";
 import { usePlugins } from "../plugins/use-plugins.ts";
 import type { useBookmarks, useTabSets, useUserDataActions } from "../user-data/use-user-data.ts";
 import type { WorkspaceStore } from "../workspace/workspace-store.ts";
+import type { StatusMessages } from "./use-status-messages.ts";
 
 type Rows = readonly [readonly Row[], readonly Row[]];
 
@@ -63,12 +65,16 @@ export interface ShellContextDeps {
   readonly clipboard: ClipboardActions;
   readonly jobs: readonly JobDto[];
   readonly runJobAction: (jobId: string, action: JobActionKind) => Promise<CoreClientError | null>;
+  readonly clearFinishedJobs: () => Promise<CoreClientError | null>;
   readonly toggleJobs: () => void;
   readonly toggleJobsPin: () => void;
   readonly showJob: (jobId: string) => void;
   readonly dismissJobCard: (jobId: string) => void;
+  /** Opens the jobs list (an error in the status line is about a job). */
+  readonly openJobs: () => void;
+  /** The status line's message, which `STATUS_COMMANDS` open or dismiss. */
+  readonly status: StatusMessages;
   readonly setQuestions: (update: (state: QuestionState) => QuestionState) => void;
-  readonly setNotice: (notice: string) => void;
   readonly bookmarks: ReturnType<typeof useBookmarks>;
   readonly tabSets: ReturnType<typeof useTabSets>;
   readonly userData: ReturnType<typeof useUserDataActions>;
@@ -111,6 +117,7 @@ export function useShellContext(deps: ShellContextDeps) {
       ...TAB_MENU_COMMANDS,
       ...BOOKMARK_COMMANDS,
       ...SHELL_COMMANDS,
+      ...STATUS_COMMANDS,
     ])
       commands.register(command);
     return commands;
@@ -135,16 +142,16 @@ export function useShellContext(deps: ShellContextDeps) {
       void openFileOrMount(client, path, {
         download: (url) => platform.download(url),
         openFolder: openFolderHere,
-        fail: (error) => deps.setNotice(t("mounts.openFailed", { message: errorText(t, error) })),
+        fail: (error) => deps.status.post(t("mounts.openFailed", { message: errorText(t, error) }), "error"),
       }),
-    [platform, client, openFolderHere, deps.setNotice, t],
+    [platform, client, openFolderHere, deps.status.post, t],
   );
 
   // A plugin command may open a folder: in the active panel, like opening it from the list.
   const plugins = usePlugins({
     t,
     registry,
-    setNotice: deps.setNotice,
+    setNotice: deps.status.post,
     openFolder: openFolderHere,
     pointer: deps.pointer,
   });
@@ -184,13 +191,27 @@ export function useShellContext(deps: ShellContextDeps) {
     toggleJobsPin: deps.toggleJobsPin,
     showJob: deps.showJob,
     dismissJobCard: deps.dismissJobCard,
+    // Commands only ask whether a posted error shows; standing messages are not dismissed.
+    statusMessage: deps.status.message([]),
+    openStatusMessage: () => {
+      deps.openJobs();
+      deps.status.dismiss();
+    },
+    dismissStatusMessage: deps.status.dismiss,
     answerJob: (jobId) => {
       const job = deps.jobs.find((known) => known.id === jobId);
       if (job !== undefined) deps.setQuestions((state) => chooseQuestion(state, job));
     },
     runJobAction: (jobId, action) => {
       void deps.runJobAction(jobId, action).then((error) => {
-        if (error !== null) deps.setNotice(t("jobs.actionFailed", { message: errorText(t, error) }));
+        if (error !== null)
+          deps.status.post(t("jobs.actionFailed", { message: errorText(t, error) }), "error");
+      });
+    },
+    clearFinishedJobs: () => {
+      void deps.clearFinishedJobs().then((error) => {
+        if (error !== null)
+          deps.status.post(t("jobs.actionFailed", { message: errorText(t, error) }), "error");
       });
     },
     invokePluginCommand: plugins.invoke,
@@ -213,7 +234,7 @@ export function useShellContext(deps: ShellContextDeps) {
     copyPath: (path) =>
       void platform
         .copyText(formatPathText(path))
-        .then((copied) => deps.setNotice(copied ? t("pathMenu.copied") : t("pathMenu.copyFailed"))),
+        .then((copied) => deps.status.post(copied ? t("pathMenu.copied") : t("pathMenu.copyFailed"))),
   });
   const contextRef = useRef(context);
   contextRef.current = context;

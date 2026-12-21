@@ -1,5 +1,5 @@
 import type { JobDto } from "@fdash/contracts";
-import type { JobChipItem, JobsBarProps } from "@fdash/ui-kit";
+import type { CountBadge, JobTileItem } from "@fdash/ui-kit";
 import { type JobsBarItem, type JobsSummary, jobsBarAllItem, jobsBarItems } from "@fdash/web-core";
 import type { TFunction } from "i18next";
 import { draftTitle } from "./app-shell-parts.ts";
@@ -18,35 +18,64 @@ const NAMES: Readonly<Record<NonNullable<JobsBarItem["leadCommandId" | "endComma
 
 const LEAD_ICONS = { "job.start": "start", "job.retry": "retry", "job.answer": "answer" } as const;
 
-/** What a chip's details say after its label: the state, and how far a running job got. */
-function chipStatus(t: TFunction, item: JobsBarItem, job: JobDto | undefined): string {
+/** What a tile says after its label: the state, and how far a running job got. */
+export function tileStatus(t: TFunction, item: JobsBarItem, job: JobDto | undefined): string {
   const status = job === undefined || job.status === "draft" ? t("jobs.notStarted") : statusText(t, job);
-  if (item.fraction === undefined) return status;
+  if (item.kind !== "running" || item.fraction === undefined) return status;
   return t("jobs.statusProgress", { status, percent: Math.round(item.fraction * 100) });
 }
 
-function chip(t: TFunction, item: JobsBarItem, job: JobDto | undefined, isEnabled: JobCommandEnabled) {
+const TONES = {
+  notStarted: "waiting",
+  queued: "plain",
+  running: "plain",
+  asking: "plain",
+  failed: "failed",
+  done: "plain",
+  cancelled: "muted",
+} as const satisfies Record<JobsBarItem["kind"], JobTileItem["tone"]>;
+
+const MARKERS = { queued: "queued", done: "done", cancelled: "cancelled" } as const;
+
+/**
+ * A job's tile (web-core `JobsBarItem`) as ui-kit draws it, a chip of the jobs bar or a row of the
+ * jobs list (owner decision 2026-12-21): the label (a draft's made from what it holds), its tone
+ * and marker, the progress fill of a running or done job and the glyph buttons named after the
+ * job. A chip's label opens the job's details (`withDetails`); a row's is text.
+ */
+export function jobTileItem(
+  t: TFunction,
+  item: JobsBarItem,
+  job: JobDto | undefined,
+  isEnabled: JobCommandEnabled,
+  withDetails: boolean,
+): JobTileItem {
   const label = item.draft === undefined ? item.label : draftTitle(t, item.draft);
   const button = (commandId: keyof typeof NAMES) => ({
     commandId,
     name: t(NAMES[commandId], { label }),
     ...(isEnabled(commandId, item.jobId) ? {} : { disabled: true }),
   });
-  const { leadCommandId, endCommandId } = item;
+  const { leadCommandId, endCommandId, kind } = item;
+  const marker = kind === "queued" || kind === "done" || kind === "cancelled" ? MARKERS[kind] : undefined;
   return {
     id: item.jobId,
     label,
-    tone: item.kind === "notStarted" ? "waiting" : item.kind === "failed" ? "failed" : "plain",
+    tone: TONES[kind],
     ...(leadCommandId === undefined
       ? {}
       : { lead: { ...button(leadCommandId), icon: LEAD_ICONS[leadCommandId] } }),
-    ...(item.kind === "queued" ? { marker: "queued" as const } : {}),
+    ...(marker === undefined ? {} : { marker }),
     ...(endCommandId === undefined ? {} : { end: button(endCommandId) }),
-    details: {
-      commandId: item.detailsCommandId,
-      name: t("jobs.chipDetails", { label, status: chipStatus(t, item, job) }),
-    },
-    ...(item.kind === "running"
+    ...(withDetails
+      ? {
+          details: {
+            commandId: item.detailsCommandId,
+            name: t("jobs.chipDetails", { label, status: tileStatus(t, item, job) }),
+          },
+        }
+      : {}),
+    ...(kind === "running" || kind === "done"
       ? {
           progress: {
             label: t("jobs.progress", { label }),
@@ -54,41 +83,74 @@ function chip(t: TFunction, item: JobsBarItem, job: JobDto | undefined, isEnable
           },
         }
       : {}),
-  } satisfies JobChipItem;
+  };
 }
 
-/** The jobs bar's content, or `null` while nothing is pending (the bar hides; owner 2026-12-21). */
+/** The jobs row's content, or `null` while it has no chips (the row hides; owner 2026-12-21). */
 export interface JobsBarModel {
   readonly label: string;
-  readonly items: readonly JobChipItem[];
-  readonly all: JobsBarProps["all"];
+  readonly items: readonly JobTileItem[];
+}
+
+/** The jobs button's word and its accessible name with the counts. */
+export interface JobsButtonLabel {
+  readonly text: string;
+  readonly name: string;
 }
 
 /**
- * The jobs bar as every layout draws it: the pending jobs as chips, newest first (`jobsBarItems`,
- * web-core), with their labels and button names translated, and the All jobs button with its
- * counts. `expanded` and `controls` say whether the jobs list it opens is shown.
+ * The jobs button at the end of the status line, always there (owner decision 2026-12-21): "All
+ * jobs" on a desktop, "Jobs" on a phone (each layout picks one), the pending and failed counts,
+ * and whether the jobs list it opens is shown.
+ */
+export interface JobsButtonModel {
+  readonly long: JobsButtonLabel;
+  readonly short: JobsButtonLabel;
+  readonly badges: readonly CountBadge[];
+  readonly expanded: boolean;
+  readonly controls: string;
+}
+
+/**
+ * The jobs row as every layout draws it: the pending jobs and those that just finished
+ * (`lingering`) as chips, newest first (`jobsBarItems`, web-core), with their labels and button
+ * names translated.
  */
 export function jobsBarModel(
   t: TFunction,
   jobs: readonly JobDto[],
-  summary: JobsSummary,
-  list: { readonly open: boolean; readonly panelId: string },
+  lingering: ReadonlySet<string>,
   isEnabled: JobCommandEnabled,
 ): JobsBarModel | null {
-  const items = jobsBarItems(jobs);
+  const items = jobsBarItems(jobs, lingering);
   if (items.length === 0) return null;
-  const all = jobsBarAllItem(summary, true);
   return {
     label: t("jobs.bar"),
     items: items.map((item) =>
-      chip(
+      jobTileItem(
         t,
         item,
         jobs.find((job) => job.id === item.jobId),
         isEnabled,
+        true,
       ),
     ),
-    all: { name: itemName(t, all), badges: all.badges ?? [], expanded: list.open, controls: list.panelId },
+  };
+}
+
+/** The jobs button with its counts (`jobsBarAllItem`, web-core). */
+export function jobsButtonModel(
+  t: TFunction,
+  summary: JobsSummary,
+  list: { readonly open: boolean; readonly panelId: string },
+): JobsButtonModel {
+  const all = jobsBarAllItem(summary, true);
+  const label = (labelKey: string) => ({ text: t(labelKey), name: itemName(t, { ...all, labelKey }) });
+  return {
+    long: label("jobs.all"),
+    short: label("jobs.short"),
+    badges: all.badges ?? [],
+    expanded: list.open,
+    controls: list.panelId,
   };
 }

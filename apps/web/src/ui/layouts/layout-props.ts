@@ -1,10 +1,11 @@
 import type { BookmarkDto, RootDto, TabSetDto, UserSettingsDto, VfsPathDto } from "@fdash/contracts";
-import type { JobCardItem, JobItem } from "@fdash/ui-kit";
+import type { JobCardItem, JobsSection } from "@fdash/ui-kit";
 import type {
   CommandRegistry,
   DeviceSettings,
   Keymap,
   PanelIndex,
+  StatusLineMessage,
   TabDefaults,
   WorkspaceState,
 } from "@fdash/web-core";
@@ -17,7 +18,7 @@ import type { QuickSearch } from "../../features/shell/use-quick-search.ts";
 import type { RunExtra } from "../../features/shell/use-shell-context.ts";
 import type { WorkspaceStore } from "../../features/workspace/workspace-store.ts";
 import type { AppContext, ShellMenu } from "../app-shell-parts.ts";
-import type { JobsBarModel } from "../jobs-bar-model.ts";
+import type { JobsBarModel, JobsButtonModel } from "../jobs-bar-model.ts";
 import type { ListEvents } from "../panel-parts.tsx";
 import type { HeaderAction } from "./header-actions.ts";
 import type { ShellFrameSlots } from "./shell-frame.tsx";
@@ -25,11 +26,8 @@ import type { ShellFrameSlots } from "./shell-frame.tsx";
 /** Runs a command by id with the shell's latest context (`useShellContext`). */
 type RunCommand = (commandId: string, extra?: RunExtra) => void;
 
-/** What every header shows: the notices and the header's commands (`headerItems`, web-core). */
+/** What every header shows: the header's commands (`headerItems`, web-core); no messages. */
 export interface HeaderModel {
-  readonly notice: string | null;
-  /** Whether live events arrive; while not, the header says it reconnects. */
-  readonly connected: boolean;
   readonly actions: readonly HeaderAction[];
   readonly run: RunCommand;
 }
@@ -50,10 +48,19 @@ export interface BarModel {
 }
 
 /**
- * The user's jobs as every layout can show them: the jobs bar while something is pending (owner
- * decision 2026-12-21: the phone above its action bar, the desktop above its function keys), the
- * jobs list it opens (the dual layout's corner panel, the phone's sheet) and the cards in the
- * desktop's corner. Buttons run job commands by id (`targetJobId` for one job).
+ * The status line's message (owner decision 2026-12-21, web-core `statusLineMessage`): an info for
+ * `STATUS_INFO_MS`, an error until the user acts (`status.openMessage`, `status.dismissMessage`).
+ */
+export interface StatusModel {
+  readonly message: StatusLineMessage | null;
+  readonly run: RunCommand;
+}
+
+/**
+ * The user's jobs as every layout can show them (owner decisions 2026-12-21): the jobs row above
+ * the status lines while something is pending (across both panels on a desktop), the jobs button
+ * at the end of the status line, the jobs list it opens (the dual layout's corner panel, the
+ * phone's sheet) and the cards in the desktop's corner. Buttons run job commands by id (`targetJobId` for one job).
  */
 export interface JobsModel {
   readonly open: boolean;
@@ -63,9 +70,14 @@ export interface JobsModel {
   readonly panelId: string;
   /** The job the list shows in view (a chip's details). */
   readonly focusJobId?: string;
-  /** The jobs bar; `null` while nothing is pending. */
+  /** The jobs row; `null` while it has no chips (nothing pending, nothing just finished). */
   readonly bar: JobsBarModel | null;
-  readonly items: readonly JobItem[];
+  /** The jobs button at the end of the status line, always there. */
+  readonly all: JobsButtonModel;
+  /** The jobs list: pending jobs, then finished ones. */
+  readonly sections: readonly JobsSection[];
+  /** Whether "Clear finished" (`jobs.clearFinished`) has done or cancelled jobs to remove. */
+  readonly canClearFinished: boolean;
   readonly cards: readonly JobCardItem[];
   /** Cards that did not fit ("+N more"). */
   readonly more: number;
@@ -108,5 +120,6 @@ export interface LayoutProps {
   readonly header: HeaderModel;
   readonly workspace: WorkspaceModel;
   readonly bar: BarModel;
+  readonly status: StatusModel;
   readonly jobs: JobsModel;
 }

@@ -67,9 +67,10 @@ export { IconButton, type IconButtonProps, TipBubble } from "./icon-button.tsx";
 export { ICON_NAMES, Icon, type IconName } from "./icons.tsx";
 export type { JobAction } from "./job-action.tsx";
 export { type JobCardItem, JobCards, type JobCardsProps } from "./job-cards.tsx";
-export type { JobChipButton, JobChipItem } from "./job-chip.tsx";
+export type { JobTileButton, JobTileItem } from "./job-tile.tsx";
 export { JobsBar, type JobsBarProps } from "./jobs-bar.tsx";
-export { type JobItem, JobsDrawer, type JobsDrawerProps } from "./jobs-drawer.tsx";
+export { JobsButton, type JobsButtonProps } from "./jobs-button.tsx";
+export { type JobRowItem, JobsDrawer, type JobsDrawerProps, type JobsSection } from "./jobs-drawer.tsx";
 export { KeyRecorder, type KeyRecorderProps, type RecordedKey } from "./key-recorder.tsx";
 export { Keycap, type KeycapProps } from "./keycap.tsx";
 export { LeadingIcon } from "./leading-icon.tsx";
@@ -81,6 +82,12 @@ export { PullIndicator, type PullIndicatorProps, type PullPhase } from "./pull-i
 export { ReorderList, type ReorderListItem, type ReorderListProps } from "./reorder-list.tsx";
 export { Sheet, type SheetProps } from "./sheet.tsx";
 export { Splitter, type SplitterKey, type SplitterProps } from "./splitter.tsx";
+export {
+  StatusLine,
+  type StatusLineMessages,
+  type StatusLineProps,
+  type StatusNote,
+} from "./status-line.tsx";
 export { StatusMessage, type StatusMessageProps } from "./status-message.tsx";
 export { TabStrip, type TabStripProps, type TabStripTab } from "./tab-strip.tsx";
 export {

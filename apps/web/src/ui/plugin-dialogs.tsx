@@ -4,6 +4,7 @@ import { reportCells, reportTsv } from "@fdash/web-core";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import type { ShownReport, usePlugins } from "../features/plugins/use-plugins.ts";
+import type { PostMessage } from "../features/shell/use-status-messages.ts";
 
 /** One operation of a plan in words, paths in their text form. */
 function operationText(t: TFunction, operation: PlanDto["operations"][number]): string {
@@ -74,7 +75,7 @@ export function PlanPreviewDialog({ plan, onDecide }: PlanPreviewDialogProps) {
 export interface ReportDialogProps {
   readonly shown: ShownReport;
   readonly copyText: (text: string) => Promise<boolean>;
-  readonly onNotice: (notice: string) => void;
+  readonly onNotice: PostMessage;
   readonly onClose: () => void;
 }
 
@@ -93,7 +94,10 @@ export function ReportDialog({ shown, copyText, onNotice, onClose }: ReportDialo
           <Button
             onClick={() =>
               void copyText(reportTsv(report)).then((copied) =>
-                onNotice(t(copied ? "plugins.reportCopied" : "plugins.copyFailed")),
+                onNotice(
+                  copied ? t("plugins.reportCopied") : t("plugins.copyFailed"),
+                  copied ? "info" : "error",
+                ),
               )
             }
           >
@@ -121,7 +125,7 @@ export function ReportDialog({ shown, copyText, onNotice, onClose }: ReportDialo
 export interface PluginDialogsProps {
   readonly plugins: Pick<ReturnType<typeof usePlugins>, "preview" | "decide" | "report" | "closeReport">;
   readonly copyText: (text: string) => Promise<boolean>;
-  readonly onNotice: (notice: string) => void;
+  readonly onNotice: PostMessage;
 }
 
 /** The plan preview and the report dialog of plugin commands and tasks; at most one is open. */

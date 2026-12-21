@@ -1,4 +1,4 @@
-import { chmodSync } from "node:fs";
+import { chmodSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "./fixtures/test.ts";
 import { WORK_ROOT } from "./fixtures/work-root.ts";
@@ -6,12 +6,13 @@ import { FdashApp } from "./pages/fdash-app.ts";
 
 /**
  * Outcomes at the bottom right of the desktop (owner decisions 2026-12-20 and 2026-12-21): a job
- * that finishes shows a short card in the corner; a card of a job that succeeded hides after a few
- * seconds, one of a failed job stays until dismissed. Running and not started jobs have no card
- * (the jobs bar shows them). While something is pending, the jobs bar above the function
- * keys has a chip per job and All jobs with its counts, which opens the jobs panel rising from the
- * bar, pinnable (owner decision 2026-12-21, replacing the corner indicator and the header's jobs
- * button).
+ * that ends well keeps its chip on the jobs bar for 3 s, filled and "Done", then the chip leaves;
+ * it gets no card. A failed job's card stays in the corner until dismissed. Running and not started
+ * jobs have no card (the jobs row shows them). While something is pending, the jobs row above the
+ * status lines spans both panels with a chip per job; All jobs with its counts sits at the end of
+ * the right status line, always, and opens the jobs panel rising from the row (or the status
+ * lines), pinnable. The app's messages show in that status line, not in the header (owner
+ * decisions 2026-12-21).
  */
 
 async function openWork(app: FdashApp): Promise<void> {
@@ -29,18 +30,28 @@ async function copy(app: FdashApp, name: string): Promise<void> {
   await app.fileDialog.expectClosed("Copy");
 }
 
-test("a finished copy shows Done in the corner briefly", async ({ page }) => {
+test("a finished copy lingers on the jobs bar as done for 3 s, then leaves; no card in the corner", async ({
+  page,
+}) => {
   const app = new FdashApp(page);
+  await app.controlTime();
   await openWork(app);
   await app.jobs.expectNothingPending();
+  // The page's clock stands still from here: the chip leaves only when the test moves it on.
+  await app.stopTime();
   await copy(app, "a.txt");
   const label = 'Copy "a.txt" to /work/dst';
-  await app.jobs.expectCardAtCorner(label);
-  await expect(app.jobs.card(label)).toContainText("Done");
-  await expect(app.right.row("a.txt")).toBeVisible();
-  await expect(app.jobs.card(label)).toBeHidden({ timeout: 10_000 });
-  // The job stays listed in the panel.
+  await expect.poll(() => existsSync(join(WORK_ROOT, "dst/a.txt"))).toBe(true);
+  await app.jobsBar.expectDone(label, () => app.passTime(50));
+  await expect(app.jobs.cards).toBeHidden();
+  await app.passTime(2_000);
+  await app.jobsBar.expectDone(label);
+  await app.passTime(1_500);
+  await app.jobsBar.expectChips([]);
+  await expect(app.jobs.cards).toBeHidden();
+  // The job stays listed in the panel, among the finished ones.
   await app.jobs.open();
+  await app.jobs.expectRows("Finished", [label]);
   await app.jobs.expectStatus(label, "Done");
 });
 
@@ -55,7 +66,7 @@ test("a failed job's card stays until it is dismissed", async ({ page }) => {
     const label = 'Copy "a.txt" to /work/dst';
     await expect(app.jobs.card(label)).toContainText("Failed");
     await app.jobs.expectCardAtCorner(label);
-    // Well past the time a successful card stays.
+    // Well past the time a finished chip lingers.
     await app.passTime(10_000);
     await expect(app.jobs.card(label)).toBeVisible();
     await app.jobs.dismissCard(label);
@@ -108,8 +119,9 @@ test("the jobs bar shows while jobs run or failed, counts them and opens the pan
   await expect(app.conflict.dialog).toBeVisible();
   await app.press("Escape");
   await app.jobsBar.expectAll("1 running", ["1"]);
+  await app.jobsBar.expectAcrossPanels();
 
-  // All jobs opens and closes the panel above the bar.
+  // All jobs opens and closes the panel above the row.
   await app.jobs.toggle.click();
   await expect(app.jobs.region).toBeVisible();
   await app.jobs.expectPanelAtCorner();
@@ -129,4 +141,45 @@ test("the jobs bar shows while jobs run or failed, counts them and opens the pan
   await app.jobs.run('Copy "a.txt" to /work/dst', "Remove");
   await app.jobs.expectGone('Copy "a.txt" to /work/dst');
   await app.jobsBar.expectAll("1 running", ["1"]);
+});
+
+test("the right status line holds the messages and All jobs, always; an error opens the jobs, its X dismisses it", async ({
+  page,
+}) => {
+  const app = new FdashApp(page);
+  await openWork(app);
+  await app.messages.expectNoneInHeader();
+  // Nothing pending: no jobs row, All jobs still there; the panel rises from the status lines.
+  await app.jobs.expectNothingPending();
+  await expect(app.jobsBar.all).toBeVisible();
+  await app.jobs.toggle.click();
+  await app.jobs.expectPanelAtCorner();
+  await app.jobs.toggle.click();
+  await expect(app.jobs.region).toBeHidden();
+
+  // An info message goes after 5 s.
+  await app.left.click("b.txt");
+  await app.press("Control+c");
+  await expect(app.notice).toHaveText("Copied 1 item to the clipboard.");
+  await app.messages.expectNone();
+
+  const target = join(WORK_ROOT, "dst");
+  chmodSync(target, 0o555);
+  try {
+    await copy(app, "a.txt");
+    await expect(app.messages.error).toHaveText(/^Failed: Copy "a.txt" to \/work\/dst/);
+    // An error stays; a click on it opens the jobs with the failed one and dismisses it.
+    await app.messages.error.click();
+    await expect(app.jobs.region).toBeVisible();
+    await app.jobs.expectStatus('Copy "a.txt" to /work/dst', "Failed");
+    await app.messages.expectNone(1000);
+    await app.jobs.toggle.click();
+    await copy(app, "b.txt");
+    await expect(app.messages.error).toHaveText(/^Failed: Copy "b.txt" to \/work\/dst/);
+  } finally {
+    chmodSync(target, 0o755);
+  }
+  await app.messages.dismissButton.click();
+  await app.messages.expectNone(1000);
+  await expect(app.jobs.region).toBeHidden();
 });

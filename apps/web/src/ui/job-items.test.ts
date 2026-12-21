@@ -1,7 +1,7 @@
 import type { JobDto } from "@fdash/contracts";
 import { describe, expect, it } from "vitest";
 import { createI18n } from "../i18n/i18n.ts";
-import { jobCardItem, jobsModel } from "./job-items.ts";
+import { jobCardItem, jobsModel, jobsSections } from "./job-items.ts";
 
 const { t } = createI18n();
 
@@ -19,7 +19,7 @@ function job(status: JobDto["status"], extra: Partial<JobDto> = {}): JobDto {
 }
 
 describe("job items", () => {
-  it("make an outcome card: Done with the actions that apply, named after the job", () => {
+  it("make an outcome card with the actions that apply, named after the job", () => {
     const card = jobCardItem(t, job("succeeded"), (commandId) => commandId === "job.dismissCard");
     expect(card).toMatchObject({ status: "Done", failed: false, showProgress: false });
     expect(card.actions).toEqual([
@@ -60,8 +60,10 @@ describe("job items", () => {
       panelId: "p",
       summary: { active: 1, queued: 0, waiting: 2, failed: 0 },
       cards: { drafts: [], cards: [], more: 0 },
+      lingering: new Set<string>(),
       focusJobId: undefined,
       toggle: () => undefined,
+      openList: () => undefined,
       show: () => undefined,
       togglePin: () => undefined,
       dismiss: () => undefined,
@@ -73,23 +75,76 @@ describe("job items", () => {
       () => undefined,
       (commandId, jobId) => (commandId === "job.start" ? jobId === "d2" : commandId === "job.cancel"),
     );
-    expect(model.items.map((item) => [item.label, item.status])).toEqual([
+    const [pending, finished] = model.sections;
+    expect(pending?.title).toBe("Pending");
+    expect(finished).toEqual({ title: "Finished", items: [] });
+    expect(pending?.items.map((item) => [item.label, item.detail])).toEqual([
       ["Move · Alien.mkv", "Not started"],
       ["Copy · 3 items", "Not started"],
-      ['Copy "a.txt" to /work/dst', "Running"],
+      ['Copy "a.txt" to /work/dst', "Running, 25 %"],
     ]);
-    expect(model.items[0]?.actions).toEqual([
-      {
-        id: "job.start",
-        label: "Start",
-        name: "Start Move · Alien.mkv here",
-        primary: true,
-        icon: "start",
-        disabled: false,
+    // A row looks like its chip: the same glyphs, but its label is text, not a details button.
+    expect(pending?.items[0]).toEqual({
+      id: "d2",
+      label: "Move · Alien.mkv",
+      tone: "waiting",
+      lead: { commandId: "job.start", name: "Start Move · Alien.mkv here", icon: "start" },
+      end: { commandId: "job.discard", name: "Discard Move · Alien.mkv", disabled: true },
+      detail: "Not started",
+      actions: [],
+    });
+    expect(pending?.items[1]?.lead?.disabled).toBe(true);
+    expect(model.bar?.items[2]).toMatchObject({ id: "r", details: { commandId: "job.showDetails" } });
+    expect(pending?.items[2]?.details).toBeUndefined();
+    expect(model.canClearFinished).toBe(false);
+  });
+
+  it("list finished jobs after the pending ones, done full and checked, with Report and Remove", () => {
+    const report = job("succeeded", {
+      id: "rep",
+      createdAt: 5,
+      label: "Checksums",
+      kind: "pluginTask",
+      result: { report: { rows: 3 } },
+    });
+    const failed = job("failed", { id: "f", createdAt: 2, error: { code: "NO_SPACE", message: "x" } });
+    const cancelled = job("cancelled", { id: "c", createdAt: 3, label: "Pack c" });
+    const sections = jobsSections(
+      t,
+      [report, failed, cancelled],
+      (commandId) => commandId !== "job.reviewPlan",
+    );
+    expect(sections.map((section) => section.items.map((item) => item.id))).toEqual([["f"], ["rep", "c"]]);
+    expect(sections[0]?.items[0]).toMatchObject({
+      tone: "failed",
+      lead: { commandId: "job.retry", name: 'Retry Copy "a.txt" to /work/dst' },
+      end: { commandId: "job.remove" },
+      detail: "Failed: There is not enough space.",
+    });
+    expect(sections[1]?.items[0]).toMatchObject({
+      tone: "plain",
+      marker: "done",
+      progress: { label: "Progress of Checksums", fraction: 1 },
+      end: { commandId: "job.remove", name: "Remove Checksums" },
+      detail: "Done",
+      actions: [{ id: "job.showReport", label: "Report", name: "Report Checksums" }],
+    });
+    expect(sections[1]?.items[1]).toMatchObject({ tone: "muted", marker: "cancelled", detail: "Cancelled" });
+  });
+
+  it("put the item being worked on and the counts on a running row's second line", () => {
+    const running = job("running", {
+      progress: {
+        phase: "working",
+        bytesDone: 1,
+        bytesTotal: 4,
+        itemsDone: 2,
+        itemsTotal: 5,
+        currentItem: { rootId: "work", segments: ["src", "b.txt"] },
       },
-      { id: "job.discard", label: "Discard", name: "Discard Move · Alien.mkv", icon: "discard" },
-    ]);
-    expect(model.items[1]?.actions[0]?.disabled).toBe(true);
+    });
+    const [pending] = jobsSections(t, [running], () => true);
+    expect(pending?.items[0]?.detail).toBe("Running, 25 % · b.txt · 2 of 5 items");
   });
 
   it("draw the jobs bar's chips newest first, with their glyph buttons named after the job", () => {
@@ -106,8 +161,10 @@ describe("job items", () => {
       panelId: "list",
       summary: { active: 1, queued: 0, waiting: 1, failed: 1, percent: 25 },
       cards: { drafts: [], cards: [], more: 0 },
+      lingering: new Set<string>(),
       focusJobId: "f",
       toggle: () => undefined,
+      openList: () => undefined,
       show: () => undefined,
       togglePin: () => undefined,
       dismiss: () => undefined,
@@ -121,8 +178,9 @@ describe("job items", () => {
     );
     expect(model.focusJobId).toBe("f");
     expect(model.bar?.label).toBe("Pending jobs");
-    expect(model.bar?.all).toEqual({
-      name: "All jobs (1 running, 1 waiting to start, 1 failed)",
+    expect(model.all).toEqual({
+      long: { text: "All jobs", name: "All jobs (1 running, 1 waiting to start, 1 failed)" },
+      short: { text: "Jobs", name: "Jobs (1 running, 1 waiting to start, 1 failed)" },
       badges: [
         { count: 2, tone: "default" },
         { count: 1, tone: "danger" },
@@ -164,5 +222,26 @@ describe("job items", () => {
       () => true,
     );
     expect(idle.bar).toBeNull();
+    // The jobs button stays in the status line without anything pending.
+    expect(idle.all.long.text).toBe("All jobs");
+    expect(idle.canClearFinished).toBe(true);
+    const lingering = jobsModel(
+      t,
+      { ...corner, lingering: new Set(["j"]) },
+      [job("succeeded")],
+      () => undefined,
+      () => true,
+    );
+    expect(lingering.bar?.items).toEqual([
+      {
+        id: "j",
+        label: 'Copy "a.txt" to /work/dst',
+        tone: "plain",
+        marker: "done",
+        end: { commandId: "job.remove", name: 'Remove Copy "a.txt" to /work/dst' },
+        details: { commandId: "job.showDetails", name: 'Copy "a.txt" to /work/dst: Done' },
+        progress: { label: 'Progress of Copy "a.txt" to /work/dst', fraction: 1 },
+      },
+    ]);
   });
 });

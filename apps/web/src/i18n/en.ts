@@ -9,6 +9,9 @@ export const EN = {
     /** A button's accessible name with what its counts mean: "All jobs (2 running, 1 failed)". */
     namedCounts: "{{label}} ({{counts}})",
     reconnecting: "Connection lost, reconnecting…",
+    /** The status line's live region of the app's messages. */
+    messages: "Messages",
+    dismissMessage: "Dismiss the message",
   },
   panel: {
     left: "Left panel",
@@ -282,10 +285,16 @@ export const EN = {
     title: "Jobs",
     bar: "Pending jobs",
     all: "All jobs",
+    /** The phone's jobs button in the status line. */
+    short: "Jobs",
     chipDetails: "{{label}}: {{status}}",
     statusProgress: "{{status}}, {{percent}} %",
     retryJob: "Retry {{label}}",
     empty: "No jobs.",
+    pendingGroup: "Pending",
+    finishedGroup: "Finished",
+    clearFinished: "Clear finished",
+    itemsCount: "{{done}} of {{total}} items",
     running_one: "{{count}} running",
     running_other: "{{count}} running",
     waiting_one: "{{count}} waiting to start",
@@ -479,7 +488,15 @@ export const EN = {
       paste: "Paste",
       clear: "Clear clipboard",
     },
-    jobs: { toggle: "Show or hide jobs", togglePin: "Keep the jobs open" },
+    jobs: {
+      toggle: "Show or hide jobs",
+      togglePin: "Keep the jobs open",
+      clearFinished: "Clear the finished jobs",
+    },
+    status: {
+      openMessage: "Show the jobs the message is about",
+      dismissMessage: "Dismiss the message",
+    },
     job: {
       answer: "Answer the job's question",
       start: "Start the job",

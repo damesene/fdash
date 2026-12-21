@@ -1,14 +1,14 @@
 import { AppIcon, Button, LeadingIcon } from "@fdash/ui-kit";
 import { useTranslation } from "react-i18next";
 import { APP_ICON_SRC } from "../app-icon.ts";
-import { HeaderNotices } from "../header-notices.tsx";
 import type { HeaderModel } from "../layout-props.ts";
 
 /**
- * The desktop header: the app icon and title, notices and the header's commands on one row, each
- * a button with the command's icon and its text (owner decision 2026-12-20).
+ * The desktop header: the app icon and title and the header's commands on one row, each a button
+ * with the command's icon and its text (owner decision 2026-12-20). The app's messages show in
+ * the status line (owner decision 2026-12-21).
  */
-export function DesktopHeader({ notice, connected, actions, run }: HeaderModel) {
+export function DesktopHeader({ actions, run }: HeaderModel) {
   const { t } = useTranslation();
   return (
     <header className="flex flex-wrap items-center gap-4 border-b border-border bg-header-bg px-3 py-1">
@@ -16,7 +16,6 @@ export function DesktopHeader({ notice, connected, actions, run }: HeaderModel) 
         <AppIcon src={APP_ICON_SRC} />
         {t("app.title")}
       </h1>
-      <HeaderNotices notice={notice} connected={connected} className="flex-[1_1_8rem]" />
       <div className="ml-auto flex min-w-0 items-center gap-4">
         {actions.map((action) => (
           <Button

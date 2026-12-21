@@ -25,7 +25,7 @@ const draft = (id: string, createdAt: number) =>
   });
 
 describe("jobsBarItems", () => {
-  it("lists what is not finished, newest first, and leaves finished jobs out", () => {
+  it("lists what is not finished, newest first, and leaves finished jobs out unless they linger", () => {
     const jobs = [
       job("old", "running", 1),
       job("done", "succeeded", 9),
@@ -36,6 +36,14 @@ describe("jobsBarItems", () => {
     ];
     expect(jobsBarItems(jobs).map((item) => item.jobId)).toEqual(["d", "f", "q", "old"]);
     expect(jobsBarItems([job("done", "succeeded", 1)])).toEqual([]);
+    expect(jobsBarItems(jobs, new Set(["done", "gone"])).map((item) => item.jobId)).toEqual([
+      "done",
+      "gone",
+      "d",
+      "f",
+      "q",
+      "old",
+    ]);
   });
 
   it("shows a plugin's waiting job like a clipboard draft, with the core's label and no clipboard", () => {

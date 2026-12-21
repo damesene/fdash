@@ -10,8 +10,10 @@ import {
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { bookmarkRowActions } from "../../bookmark-rows.tsx";
+import { JobsBarSlot } from "../jobs-bar-slot.tsx";
 import type { LayoutProps } from "../layout-props.ts";
 import { ShellFrame } from "../shell-frame.tsx";
+import { JobsLineButton, PanelStatusLine, statusLineMessages } from "../status-line-slot.tsx";
 import { JobsSheet } from "./jobs-sheet.tsx";
 import { PhoneActionBar } from "./phone-action-bar.tsx";
 import { PhoneHeader } from "./phone-header.tsx";
@@ -19,10 +21,13 @@ import { SingleWorkspace } from "./single-workspace.tsx";
 
 /**
  * The single layout (brief 11.2, 11.7): the phone header, the shown tab with its tab strip, path
- * bar and paged tabs, the jobs bar and the action bar. Which page the pager shows (the
- * phantom "Bookmarks" page) is this layout's own state.
+ * bar and paged tabs and, from the bottom (owner decision 2026-12-21), the action bar, the low
+ * status line (the count, or the app's message in its place, and the wide Jobs button at its end)
+ * and the jobs row while something is pending. Which page the pager shows (the phantom
+ * "Bookmarks" page) is this layout's own state.
  */
-export function SingleLayout({ frame, header, workspace: model, bar, jobs }: LayoutProps) {
+export function SingleLayout({ frame, header, workspace: model, bar, status, jobs }: LayoutProps) {
+  const { t } = useTranslation();
   const { store, workspace, views, signals, quick } = model;
   const [pagerView, setPagerView] = useState<PagerView>(INITIAL_PAGER_VIEW);
 
@@ -32,7 +37,6 @@ export function SingleLayout({ frame, header, workspace: model, bar, jobs }: Lay
     if (shownId !== "") setPagerView(INITIAL_PAGER_VIEW);
   }, [shownId]);
 
-  const { t } = useTranslation();
   const active = workspace.activePanel;
   const handlers = model.handlers(active);
   return (
@@ -41,6 +45,17 @@ export function SingleLayout({ frame, header, workspace: model, bar, jobs }: Lay
       header={<PhoneHeader {...header} />}
       bar={
         <>
+          <JobsBarSlot jobs={jobs} />
+          <PanelStatusLine
+            tab={activeTab(workspace)}
+            view={views[active]}
+            formats={model.settings}
+            label={t("panel.status", { panel: active === 0 ? t("panel.left") : t("panel.right") })}
+            quickSearch={quick?.panel === active ? quick.query : null}
+            message={signals.messages[active]}
+            messages={statusLineMessages(t, status, { replacesCount: true, dismiss: false })}
+            end={<JobsLineButton jobs={jobs} label={jobs.all.short} />}
+          />
           <JobsSheet jobs={jobs} />
           <PhoneActionBar {...bar} />
         </>
@@ -56,8 +71,6 @@ export function SingleLayout({ frame, header, workspace: model, bar, jobs }: Lay
           tabSets={model.tabSets}
           formats={model.settings}
           collator={model.collator}
-          quickSearch={quick?.panel === active ? quick.query : null}
-          message={signals.messages[active]}
           focusToken={signals.focusTokens[active]}
           editToken={signals.editTokens[active]}
           list={model.listEvents(active)}

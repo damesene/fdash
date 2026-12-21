@@ -18,6 +18,7 @@ import { PluginDialogs } from "./plugin-dialogs.ts";
 import { SettingsDialog } from "./settings-dialog.ts";
 import { ShortcutsDialog } from "./shortcuts-dialog.ts";
 import { SingleLayout } from "./single-layout.ts";
+import { StatusMessages } from "./status-messages.ts";
 import { TouchDrag } from "./touch-drag.ts";
 
 /** What `expectColours` reads from the UI root (the e2e code has no DOM types). */
@@ -42,6 +43,8 @@ export class FdashApp {
   readonly jobs: JobsDrawer;
   /** The jobs bar: a chip per pending job, newest on the left, and All jobs. */
   readonly jobsBar: JobsBar;
+  /** The app's message in the status line (`notice` is its live region). */
+  readonly messages: StatusMessages;
   readonly fileDialog: FileActionDialog;
   readonly conflict: ConflictDialog;
   readonly uploadConflict: UploadConflictDialog;
@@ -80,6 +83,7 @@ export class FdashApp {
     this.actionBarSettings = new ActionBarSettings(page);
     this.jobs = new JobsDrawer(page);
     this.jobsBar = new JobsBar(page);
+    this.messages = new StatusMessages(page);
     this.fileDialog = new FileActionDialog(page);
     this.conflict = new ConflictDialog(page);
     this.uploadConflict = new UploadConflictDialog(page);
@@ -115,6 +119,11 @@ export class FdashApp {
     const now = Number(await this.#page.evaluate("Date.now()"));
     // A moment ahead: the clock runs on while this call travels, and cannot be set back.
     await this.#page.clock.pauseAt(now + 1000);
+  }
+
+  /** Lets the page's clock run on by itself again after {@link stopTime}. */
+  async runTime(): Promise<void> {
+    await this.#page.clock.resume();
   }
 
   /** Moves the page's clock on by `ms` milliseconds, firing the timers due (see `controlTime`). */
@@ -273,9 +282,12 @@ export class FdashApp {
     return this.#page.getByRole("heading", { name: "fdash", level: 1 });
   }
 
-  /** Short notices of the app (settings saved, a job that ended, ...). */
+  /**
+   * The app's message in the status line (settings saved, a job that ended, ...; owner decision
+   * 2026-12-21): an info for 5 s, an error until the user acts on it.
+   */
   get notice(): Locator {
-    return this.#page.getByRole("banner").getByRole("status");
+    return this.messages.region;
   }
 
   get uploadButton(): Locator {

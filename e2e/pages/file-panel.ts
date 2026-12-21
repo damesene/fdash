@@ -5,10 +5,15 @@ import { BookmarkHotlist } from "./hotlist.ts";
 import { MouseDrag } from "./mouse-drag.ts";
 import { expectTabsStayWhenSwitching } from "./tab-edges.ts";
 
-/** One file panel ("Left panel" or "Right panel"): tabs, path, file list and status line. */
+/**
+ * One file panel ("Left panel" or "Right panel"): tabs, path and file list, and its status line,
+ * which sits under the jobs row with the other panel's (owner decision 2026-12-21).
+ */
 export class FilePanel extends FileRows {
   readonly #page: Page;
   readonly region: Locator;
+  /** The count of the panel's status line ("3 items"), named "Left panel status". */
+  readonly status: Locator;
   /** The star at the end of the path row and the bookmark hotlist it opens. */
   readonly hotlist: BookmarkHotlist;
 
@@ -16,6 +21,7 @@ export class FilePanel extends FileRows {
     super();
     this.#page = page;
     this.region = page.getByRole("region", { name: `${side} panel` });
+    this.status = page.getByRole("status", { name: `${side} panel status`, exact: true });
     this.hotlist = new BookmarkHotlist(page, this.region);
   }
 
@@ -186,10 +192,6 @@ export class FilePanel extends FileRows {
   /** The text field of the path bar (shown after Alt+L or the edit button). */
   get pathField(): Locator {
     return this.region.getByRole("textbox", { name: "Path" });
-  }
-
-  get status(): Locator {
-    return this.region.getByRole("status");
   }
 
   /** The error shown instead of the file list when the folder cannot be listed (its alert). */

@@ -2,11 +2,20 @@ import type { JobDto } from "@fdash/contracts";
 import { describe, expect, it } from "vitest";
 import { CommandRegistry } from "../commands/command-registry.ts";
 import {
-  JOB_ACTION_COMMAND_IDS,
   JOB_CARD_COMMAND_IDS,
   JOB_COMMANDS,
+  JOB_ROW_EXTRA_COMMAND_IDS,
   type JobsContext,
 } from "./job-commands.ts";
+
+/** The commands a job's glyphs and buttons may run (`job-tiles.ts` picks one per edge). */
+const JOB_ACTION_COMMAND_IDS = [
+  "job.retry",
+  "job.answer",
+  ...JOB_ROW_EXTRA_COMMAND_IDS,
+  "job.cancel",
+  "job.remove",
+];
 
 const question = {
   questionId: "q1",
@@ -41,6 +50,7 @@ function setup(jobs: readonly JobDto[]) {
     dismissJobCard: (id) => void calls.push(`dismiss ${id}`),
     answerJob: (id) => void calls.push(`answer ${id}`),
     runJobAction: (id, action) => void calls.push(`${action} ${id}`),
+    clearFinishedJobs: () => void calls.push("clear finished"),
     showJobReport: (id) => void calls.push(`report ${id}`),
     reviewJobPlan: (id, planId) => void calls.push(`review ${id} ${planId}`),
   });
@@ -58,6 +68,17 @@ describe("job commands", () => {
     const { registry, calls, context } = setup([]);
     await registry.execute("jobs.togglePin", context());
     expect(calls).toEqual(["pin"]);
+  });
+
+  it("clears the finished jobs only while a done or cancelled job is listed", async () => {
+    const pendingOnly = setup([job("f", "failed"), job("r", "running"), job("d", "draft")]);
+    expect(pendingOnly.registry.isEnabled("jobs.clearFinished", pendingOnly.context())).toBe(false);
+    for (const status of ["succeeded", "cancelled"] as const) {
+      const { registry, calls, context } = setup([job("f", "failed"), job("s", status)]);
+      expect(registry.isEnabled("jobs.clearFinished", context())).toBe(true);
+      await registry.execute("jobs.clearFinished", context());
+      expect(calls).toEqual(["clear finished"]);
+    }
   });
 
   it("offers on an outcome card Retry on a failure and Dismiss once the job ended", async () => {

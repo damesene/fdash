@@ -33,6 +33,11 @@ export function canDiscard(job: JobDto): boolean {
   return !isActiveJob(job) && job.status !== "draft";
 }
 
+/** A job "Clear finished" removes: one that ended well (failed ones stay, they carry Retry). */
+export function canClear(job: JobDto): boolean {
+  return job.status === "succeeded" || job.status === "cancelled";
+}
+
 /** Active jobs first, then the newest. */
 export function sortJobs(jobs: readonly JobDto[]): readonly JobDto[] {
   return [...jobs].sort(

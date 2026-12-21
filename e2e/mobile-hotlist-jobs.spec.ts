@@ -52,7 +52,7 @@ test("the jobs bar shows a waiting job above the action bar; All jobs opens them
   const label = 'Copy "c.txt" to /work/dst';
   await app.jobsBar.expectChips([label, "Copy · c.txt"]);
   await app.jobsBar.expectAll("1 running, 1 waiting to start", ["2"]);
-  await app.single.checks.expectAboveActionBar(app.jobsBar.region);
+  await app.single.checks.expectAboveStatusLine(app.jobsBar.region);
   await app.single.touch.tap(app.jobsBar.all);
   await expect(app.jobs.sheet).toBeVisible();
   await app.jobs.expectStatus(label, "Waiting for your answer");
@@ -101,5 +101,6 @@ test("All jobs counts what is pending and failed and opens the jobs, which never
   await app.jobs.expectStatus(`Copy "${LONG_FILE_NAME}" to /work/dst`, "Failed");
   await app.jobs.expectNoSidewaysScroll();
   await expect(app.clipboard.startButton(`Copy · ${LONG_FILE_NAME}`)).toBeEnabled();
-  await app.single.checks.expectTouchTargets(app.clipboard.buttons);
+  await app.jobs.expectRowTargets(`Copy · ${LONG_FILE_NAME}`, "Start", "Discard");
+  await app.jobs.expectRowTargets(`Copy "${LONG_FILE_NAME}" to /work/dst`, "Retry", "Remove");
 });

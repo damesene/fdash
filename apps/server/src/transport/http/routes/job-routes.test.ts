@@ -143,6 +143,35 @@ describe("plan, job and upload routes", () => {
     expect((await app.inject({ method: "GET", url: `/api/v1/jobs/${job.id}` })).statusCode).toBe(404);
   });
 
+  it("clears done and cancelled jobs, keeps the rest, and removes nothing more when repeated", async () => {
+    const finish = async (status: "succeeded" | "cancelled" | "failed") => {
+      const plan = await transferPlan();
+      const job = JobSchema.parse((await post("/jobs", { planId: plan.id })).json());
+      if (status === "cancelled") await post(`/jobs/${job.id}/cancel`);
+      const worker = deps.pool.workerFor(job.id as never);
+      worker?.emit(
+        status === "failed"
+          ? { type: "result", status, error: { code: "IO_ERROR", message: "disk" } }
+          : { type: "result", status },
+      );
+      worker?.emit({ type: "exited", reason: "completed", exitCode: 0, signal: null });
+      await until(() =>
+        deps.events.ofType("job.updated").some((e) => e.job.id === job.id && e.job.status === status),
+      );
+      return job.id;
+    };
+    const done = await finish("succeeded");
+    const cancelled = await finish("cancelled");
+    const failed = await finish("failed");
+    const first = await post("/jobs/clear-finished", undefined, { "idempotency-key": "clear-0001" });
+    expect(first.json()).toEqual({ removed: 2 });
+    for (const id of [done, cancelled]) {
+      expect((await app.inject({ method: "GET", url: `/api/v1/jobs/${id}` })).statusCode).toBe(404);
+    }
+    expect((await app.inject({ method: "GET", url: `/api/v1/jobs/${failed}` })).statusCode).toBe(200);
+    expect((await post("/jobs/clear-finished")).json()).toEqual({ removed: 0 });
+  });
+
   it("retries a failed job as a new job, once per idempotency key, and keeps the failed one", async () => {
     const plan = await transferPlan();
     const job = JobSchema.parse((await post("/jobs", { planId: plan.id })).json());

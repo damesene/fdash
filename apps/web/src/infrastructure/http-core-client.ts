@@ -242,6 +242,10 @@ export class HttpCoreClient implements CoreClient {
     return this.#caller.call(routes.discardJob, { params: { id } });
   }
 
+  clearFinishedJobs() {
+    return this.#caller.call(routes.clearFinishedJobs, {});
+  }
+
   async upload(dir: string, file: UploadFile, conflict: "fail" | "overwrite" | "rename") {
     if (!(file instanceof Blob)) {
       return { ok: false as const, error: { kind: "protocol" as const, message: "Not a browser file" } };

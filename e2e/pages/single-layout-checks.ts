@@ -225,7 +225,7 @@ export class SingleLayoutChecks {
       page.getByRole("tablist", { name: "Tabs", exact: true }),
       this.#main.getByRole("navigation"),
       list,
-      this.#main.getByRole("status", { name: /status$/ }),
+      page.getByRole("status", { name: /panel status$/ }),
       page.getByRole("toolbar", { name: "Actions" }),
     ];
     const boxes = [];
@@ -244,18 +244,25 @@ export class SingleLayoutChecks {
     }
   }
 
-  /** `part` sits right above the action bar, full width (the jobs' progress strip). */
-  async expectAboveActionBar(part: Locator): Promise<void> {
+  /**
+   * `part` (the jobs row) sits right above the status line, which sits right on the action bar,
+   * both full width (owner decision 2026-12-21).
+   */
+  async expectAboveStatusLine(part: Locator): Promise<void> {
     const box = await part.boundingBox();
+    const line = await this.#page.getByRole("status", { name: "Messages", exact: true }).boundingBox();
     const bar = await this.#page.getByRole("toolbar", { name: "Actions" }).boundingBox();
-    if (box === null || bar === null) throw new Error("The part or the action bar is not shown");
-    expect(Math.abs(box.y + box.height - bar.y)).toBeLessThan(2);
+    if (box === null || line === null || bar === null)
+      throw new Error("The part, status line or action bar is not shown");
+    // The status line's top border lies between the row and its messages.
+    expect(Math.abs(box.y + box.height - line.y), "the row on the status line").toBeLessThan(3);
+    expect(Math.abs(line.y + line.height - bar.y), "the status line on the action bar").toBeLessThan(3);
     expect(Math.abs(box.width - bar.width)).toBeLessThan(2);
   }
 
   /**
-   * The header is one row: title and buttons side by side, no taller than a touch target; the
-   * notice takes no room while it has no text (W-4).
+   * The header is one row: title and buttons side by side, no taller than a touch target, and no
+   * messages (they show in the status line, owner decision 2026-12-21; W-4).
    */
   async expectOneRowHeader(): Promise<void> {
     const banner = this.#page.getByRole("banner");
@@ -268,8 +275,7 @@ export class SingleLayoutChecks {
       tops.push(box === null ? -1 : Math.round(box.y + box.height / 2));
     }
     expect(Math.max(...tops) - Math.min(...tops), "title and buttons on one line").toBeLessThanOrEqual(2);
-    const notice = await banner.getByRole("status").boundingBox();
-    expect((notice?.width ?? 0) * (notice?.height ?? 0), "empty notice area").toBeLessThanOrEqual(1);
+    await expect(banner.getByRole("status")).toHaveCount(0);
   }
 
   /** The path row is as tall as `PATH_ROW_HEIGHT_PX` (36 px, a list row; owner decision 2026-12-20). */
