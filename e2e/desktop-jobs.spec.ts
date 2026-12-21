@@ -246,9 +246,13 @@ test("shows why a path or a folder cannot be shown in the user's words, not the 
 }) => {
   const app = new FdashApp(page);
   await openWork(app);
+  // A typed path that does not exist is opened and its listing error says why.
   await app.left.goTo("/work/nope");
-  await expect(app.left.status).toHaveText("The item does not exist (any more).");
+  await expect(app.left.listError).toHaveText(
+    /^Cannot show this folder\s*The item does not exist \(any more\)\.$/,
+  );
   // The folder shown disappears: the listing error says why in the same words.
+  await app.left.goTo("/work/src");
   await app.left.click("a.txt");
   rmSync(join(WORK_ROOT, "src"), { recursive: true });
   await app.press("Alt+R");
