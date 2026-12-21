@@ -77,6 +77,7 @@ export const COMMAND_ICONS = [
   "pin",
   "answer",
   "cancel",
+  "start",
   "resume",
   "remove",
   "dismiss",

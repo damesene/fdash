@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CLIPBOARD_COMMANDS, DRAFT_CARD_COMMAND_IDS } from "../clipboard/clipboard-commands.ts";
 import { JOB_ACTION_COMMAND_IDS, JOB_CARD_COMMAND_IDS, JOB_COMMANDS } from "../jobs/job-commands.ts";
+import { START_JOB_COMMAND } from "../jobs/start-job.ts";
 import { hotlistItems } from "../user-data/hotlist.ts";
 import { MENU_OPENING_COMMANDS, SELECTION_MENU_COMMAND_IDS, SORT_COMMAND_IDS } from "./action-bar.ts";
 import { ACTION_BAR_MODES, DEFAULT_ACTION_BAR_ORDER } from "./action-bar-order.ts";
@@ -19,6 +20,7 @@ const COMMANDS: readonly Command<never>[] = [
   ...FILE_COMMANDS,
   ...JOB_COMMANDS,
   ...CLIPBOARD_COMMANDS,
+  START_JOB_COMMAND,
   ...TAB_MENU_COMMANDS,
   ...SHELL_COMMANDS,
 ] as readonly Command<never>[];

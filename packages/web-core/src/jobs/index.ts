@@ -38,3 +38,4 @@ export {
   type QuestionState,
   questionToAsk,
 } from "./job-questions.ts";
+export { START_JOB_COMMAND } from "./start-job.ts";

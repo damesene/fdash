@@ -148,7 +148,7 @@ test("copies with the action bar and pastes into another folder", async ({ page 
   await openSrc(app);
   await app.single.longPressRow("a.txt");
   await app.single.action("Copy to clipboard");
-  // The draft waits with the jobs: the strip says so, the sheet lists it with Paste here and X.
+  // The draft waits with the jobs: the strip says so, the sheet lists it with Start and X.
   await expect(app.clipboard.waiting).toHaveAccessibleName("Jobs, 1 waiting to paste");
   await app.single.checks.expectAboveActionBar(app.clipboard.waiting);
   await app.clipboard.expectDrafts(["Copy · a.txt"]);
@@ -166,7 +166,7 @@ test("copies with the action bar and pastes into another folder", async ({ page 
   expect(existsSync(join(WORK_ROOT, "src", "a.txt"))).toBe(true);
 });
 
-test("Paste here in the jobs sheet copies into the folder shown; Cut and Paste here moves; X discards", async ({
+test("Start in the jobs sheet copies into the folder shown; Cut and Start moves; X discards", async ({
   page,
 }) => {
   const app = new FdashApp(page);
@@ -175,7 +175,7 @@ test("Paste here in the jobs sheet copies into the folder shown; Cut and Paste h
   await app.single.action("Copy to clipboard");
   await app.single.goTo("/work/dst");
   await app.single.expectFolder("dst");
-  await app.clipboard.pasteHere("Copy · a.txt");
+  await app.clipboard.start("Copy · a.txt");
   await expect(app.single.row("a.txt")).toBeVisible();
   expect(existsSync(join(WORK_ROOT, "src", "a.txt"))).toBe(true);
 
@@ -190,7 +190,7 @@ test("Paste here in the jobs sheet copies into the folder shown; Cut and Paste h
   await app.clipboard.expectDrafts(["Move · b.txt"]);
   await app.single.goTo("/work/dst");
   await app.single.expectFolder("dst");
-  await app.clipboard.pasteHere("Move · b.txt");
+  await app.clipboard.start("Move · b.txt");
   await expect(app.single.row("b.txt")).toBeVisible();
   await expect.poll(() => existsSync(join(WORK_ROOT, "src", "b.txt"))).toBe(false);
   await app.clipboard.expectDrafts([]);

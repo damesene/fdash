@@ -30,7 +30,7 @@ export interface JobCardsProps {
 /**
  * Small cards of the user's jobs stacked above the jobs indicator (owner decision 2026-12-20): the
  * name, the state, a progress bar while the job runs and its actions; a clipboard draft's card says
- * "Not started" and offers "Paste here" and an X. Their container sits in the
+ * "Not started" and offers Start (an icon) and an X. Their container sits in the
  * bottom-right corner of the positioned element around it; clicks pass through the gaps.
  */
 export function JobCards({ label, progressLabel, cards, more, onAction }: JobCardsProps) {

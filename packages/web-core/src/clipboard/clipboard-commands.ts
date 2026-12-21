@@ -1,6 +1,6 @@
 /**
- * Clipboard commands (brief 11.4 and 11.5): Ctrl+C, Ctrl+X and Ctrl+V, plus "Paste here" and
- * "Discard" on a draft's card with the jobs (owner decision 2026-12-20). They decide what is copied and where it is pasted; the calls to the core go
+ * Clipboard commands (brief 11.4 and 11.5): Ctrl+C, Ctrl+X and Ctrl+V, plus "Discard" on a
+ * draft's card with the jobs (owner decision 2026-12-20; its "Start" is `job.start`). They decide what is copied and where it is pasted; the calls to the core go
  * through {@link ClipboardActions}, which the app implements with the `CoreClient`.
  */
 import type { VfsPathDto } from "@fdash/contracts";
@@ -64,23 +64,29 @@ function toClipboard(mode: DraftMode, id: string, titleKey: string): ClipboardCo
   };
 }
 
+/**
+ * Pastes a draft into the folder of the active tab: the newest from the keyboard (Ctrl+V), else
+ * the draft a button acts on (`targetJobId`). A draft's "Start" in the jobs list runs it too
+ * (`job.start`, owner decision 2026-12-21).
+ */
+export const PASTE_COMMAND: ClipboardCommand = {
+  id: "clipboard.paste",
+  titleKey: "commands.clipboard.paste",
+  icon: "paste",
+  isEnabled: (context) =>
+    writableActiveFolder(context) !== null &&
+    draftToUse(clipboardDrafts(context.jobs), "paste", context.targetJobId) !== undefined,
+  run: async (context) => {
+    const draft = draftToUse(clipboardDrafts(context.jobs), "paste", context.targetJobId);
+    const targetDir = writableActiveFolder(context);
+    if (draft !== undefined && targetDir !== null) await context.clipboard.pasteDraft(draft.jobId, targetDir);
+  },
+};
+
 export const CLIPBOARD_COMMANDS: readonly ClipboardCommand[] = [
   toClipboard("copy", "clipboard.copy", "commands.clipboard.copy"),
   toClipboard("cut", "clipboard.cut", "commands.clipboard.cut"),
-  {
-    id: "clipboard.paste",
-    titleKey: "commands.clipboard.paste",
-    icon: "paste",
-    isEnabled: (context) =>
-      writableActiveFolder(context) !== null &&
-      draftToUse(clipboardDrafts(context.jobs), "paste", context.targetJobId) !== undefined,
-    run: async (context) => {
-      const draft = draftToUse(clipboardDrafts(context.jobs), "paste", context.targetJobId);
-      const targetDir = writableActiveFolder(context);
-      if (draft !== undefined && targetDir !== null)
-        await context.clipboard.pasteDraft(draft.jobId, targetDir);
-    },
-  },
+  PASTE_COMMAND,
   {
     id: "clipboard.clear",
     titleKey: "commands.clipboard.clear",
@@ -94,5 +100,8 @@ export const CLIPBOARD_COMMANDS: readonly ClipboardCommand[] = [
   },
 ];
 
-/** The buttons of a draft's card and row in the jobs list, in order: "Paste here", then "Discard" (X). */
-export const DRAFT_CARD_COMMAND_IDS = ["clipboard.paste", "clipboard.clear"] as const;
+/**
+ * The buttons of a draft's card and row in the jobs list, in order: "Start" (`job.start`, which
+ * pastes it here; owner decision 2026-12-21), then "Discard" (X).
+ */
+export const DRAFT_CARD_COMMAND_IDS = ["job.start", "clipboard.clear"] as const;

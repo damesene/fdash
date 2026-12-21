@@ -4,7 +4,8 @@ import type { JobsDrawer } from "./jobs-drawer.ts";
 /**
  * Clipboard drafts (brief 11.5, owner decision 2026-12-20, MiXplorer style): Copy and Cut create a
  * job that has not started ("Copy · a.txt", "Move · 3 items"), waiting with the jobs until it is
- * pasted with "Paste here" or discarded with its X. With a mouse they are cards above the jobs
+ * started with its Start icon button (named "Start Copy · a.txt here": it pastes into the active
+ * tab's folder; owner decision 2026-12-21) or discarded with its X. With a mouse they are cards above the jobs
  * indicator (or rows of the jobs panel while it is open); on a phone the strip above the action
  * bar says "1 waiting to paste" and the jobs sheet lists them at the top.
  */
@@ -27,11 +28,11 @@ export class ClipboardDrafts {
     return this.#jobs.cards.or(this.#jobs.region);
   }
 
-  /** Every draft shown: a card or row offering "Paste here". */
+  /** Every draft shown: a card or row offering Start. */
   get #drafts(): Locator {
     return this.#list
       .getByRole("listitem")
-      .filter({ has: this.#page.getByRole("button", { name: /^Paste .+ here$/ }) });
+      .filter({ has: this.#page.getByRole("button", { name: /^Start .+ here$/ }) });
   }
 
   /** A draft by what it holds, e.g. "Copy · a.txt" or "Copy · 2 items". */
@@ -39,7 +40,7 @@ export class ClipboardDrafts {
     return this.#list.getByRole("listitem", { name: title, exact: true });
   }
 
-  /** Every button of the drafts shown ("Paste here" and the X of each). */
+  /** Every button of the drafts shown (Start and the X of each). */
   get buttons(): Locator {
     return this.#drafts.getByRole("button");
   }
@@ -72,14 +73,14 @@ export class ClipboardDrafts {
     if (!(await this.#list.isVisible())) await this.#jobs.open();
   }
 
-  /** Runs "Paste here" of a draft: into the folder of the active tab. */
-  async pasteHere(title: string): Promise<void> {
-    await this.#shown(() => this.pasteButton(title).click());
+  /** Starts a draft with its Start icon button: it pastes into the folder of the active tab. */
+  async start(title: string): Promise<void> {
+    await this.#shown(() => this.startButton(title).click());
   }
 
-  /** A draft's "Paste here" (disabled where the draft cannot go). */
-  pasteButton(title: string): Locator {
-    return this.draft(title).getByRole("button", { name: `Paste ${title} here`, exact: true });
+  /** A draft's Start, an icon button (disabled where the draft cannot go). */
+  startButton(title: string): Locator {
+    return this.draft(title).getByRole("button", { name: `Start ${title} here`, exact: true });
   }
 
   /** Discards a draft with its X. */

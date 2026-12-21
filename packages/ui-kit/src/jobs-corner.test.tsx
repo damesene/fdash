@@ -111,7 +111,7 @@ describe("JobCards", () => {
     expect(within(b).queryByRole("progressbar")).toBeNull();
   });
 
-  it('draws a draft\'s "Paste here" as the primary button and its X as an icon button', () => {
+  it("draws a draft's Start as a primary icon button and its X as an icon button", () => {
     const ran: string[] = [];
     const draft = (canPaste: boolean): JobCardItem => ({
       id: "d",
@@ -121,10 +121,11 @@ describe("JobCards", () => {
       showProgress: false,
       actions: [
         {
-          id: "clipboard.paste",
-          label: "Paste here",
-          name: "Paste Copy · a.txt here",
+          id: "job.start",
+          label: "Start",
+          name: "Start Copy · a.txt here",
           primary: true,
+          icon: "start",
           disabled: !canPaste,
         },
         { id: "clipboard.clear", label: "Discard", name: "Discard Copy · a.txt", icon: "remove" },
@@ -140,14 +141,16 @@ describe("JobCards", () => {
     );
     const item = screen.getByRole("listitem", { name: "Copy · a.txt" });
     expect(item.textContent).toContain("Not started");
-    const paste = within(item).getByRole("button", { name: "Paste Copy · a.txt here" });
-    expect(paste.textContent).toBe("Paste here");
+    // An icon alone; the accessible name and the tooltip say what starts where.
+    const start = within(item).getByRole("button", { name: "Start Copy · a.txt here" });
+    expect(start.textContent).toBe("");
+    expect(start.getAttribute("title")).toBe("Start Copy · a.txt here");
     const discard = within(item).getByRole("button", { name: "Discard Copy · a.txt" });
     expect(discard.textContent).toBe("");
     expect(discard.getAttribute("title")).toBe("Discard Copy · a.txt");
-    fireEvent.click(paste);
+    fireEvent.click(start);
     fireEvent.click(discard);
-    expect(ran).toEqual(["d clipboard.paste", "d clipboard.clear"]);
+    expect(ran).toEqual(["d job.start", "d clipboard.clear"]);
     rerender(
       <JobCards
         label="Job progress"
@@ -156,7 +159,7 @@ describe("JobCards", () => {
         onAction={() => undefined}
       />,
     );
-    expect(screen.getByRole("button", { name: "Paste Copy · a.txt here" })).toHaveProperty("disabled", true);
+    expect(screen.getByRole("button", { name: "Start Copy · a.txt here" })).toHaveProperty("disabled", true);
   });
 
   it('offers "+N more", and shows nothing without cards', () => {

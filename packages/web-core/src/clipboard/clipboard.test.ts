@@ -1,6 +1,7 @@
 import type { EntryDto, JobDto, VfsPathDto } from "@fdash/contracts";
 import { describe, expect, it } from "vitest";
 import { CommandRegistry } from "../commands/command-registry.ts";
+import { START_JOB_COMMAND } from "../jobs/start-job.ts";
 import { entryRows, nameCollator, rootRows, viewEntries } from "../listing/listing-view.ts";
 import { workspaceReducer } from "../workspace/workspace.ts";
 import {
@@ -76,7 +77,7 @@ function entry(name: string): EntryDto {
 
 function setup(location: TabLocation, jobs: readonly JobDto[]) {
   const registry = new CommandRegistry<ClipboardContext>();
-  for (const command of CLIPBOARD_COMMANDS) registry.register(command);
+  for (const command of [...CLIPBOARD_COMMANDS, START_JOB_COMMAND]) registry.register(command);
   let workspace: WorkspaceState = createWorkspace({ panels: ["left", "right"], tabs: ["l1", "r1"] });
   const dispatch = (action: WorkspaceAction) => {
     workspace = workspaceReducer(workspace, action);
@@ -158,6 +159,18 @@ describe("clipboard commands", () => {
     );
     const readOnly = setup(backup, [copyDraft]);
     expect(readOnly.registry.isEnabled("clipboard.paste", readOnly.context())).toBe(false);
+  });
+
+  it("starts a not-started job (a draft's Start) by pasting that draft into the shown folder", async () => {
+    const { registry, context, calls } = setup(out, [copyDraft, cutDraft, running]);
+    expect(registry.isEnabled("job.start", context({ targetJobId: "c1" }))).toBe(true);
+    await registry.execute("job.start", context({ targetJobId: "c1" }));
+    expect(calls).toEqual([["paste", "c1", out]]);
+    // Only a job that has not started, only for a button's job, and only where it can go.
+    expect(registry.isEnabled("job.start", context({ targetJobId: "r1" }))).toBe(false);
+    expect(registry.isEnabled("job.start", context())).toBe(false);
+    const readOnly = setup(backup, [copyDraft]);
+    expect(readOnly.registry.isEnabled("job.start", readOnly.context({ targetJobId: "c1" }))).toBe(false);
   });
 
   it("clears the named draft, or the only one", async () => {

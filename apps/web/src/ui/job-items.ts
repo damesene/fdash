@@ -86,19 +86,21 @@ export function jobCardItem(t: TFunction, job: JobDto, isEnabled: JobCommandEnab
 }
 
 /**
- * A clipboard draft as a job that has not started (owner decision 2026-12-20, MiXplorer): "Copy ·
- * a.txt", "Not started", the primary "Paste here" (disabled where it cannot go) and an X that
- * discards it. Both run clipboard commands on this draft (`targetJobId`).
+ * A clipboard draft as a job that has not started (owner decisions 2026-12-20, MiXplorer, and
+ * 2026-12-21): "Copy · a.txt", "Not started", the primary "Start" as an icon button named "Start
+ * Copy · a.txt here" (`job.start`, which pastes it into the active tab's folder; disabled where it
+ * cannot go) and an X that discards it. Both run on this draft (`targetJobId`).
  */
 function draftActions(t: TFunction, draft: ClipboardDraft, isEnabled: JobCommandEnabled): JobAction[] {
   const label = draftTitle(t, draft);
   return [
     {
-      id: "clipboard.paste",
-      label: t("jobs.pasteHere"),
-      name: t("jobs.pasteHereJob", { label }),
+      id: "job.start",
+      label: t("jobs.start"),
+      name: t("jobs.startHereJob", { label }),
       primary: true,
-      disabled: !isEnabled("clipboard.paste", draft.jobId),
+      icon: "start",
+      disabled: !isEnabled("job.start", draft.jobId),
     },
     {
       id: "clipboard.clear",

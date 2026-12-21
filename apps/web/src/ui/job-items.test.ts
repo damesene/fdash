@@ -65,7 +65,7 @@ describe("job items", () => {
     });
   });
 
-  it("list the drafts first as not started, with Paste here (disabled where it cannot go) and an X", () => {
+  it("list the drafts first as not started, with a Start icon button (disabled where it cannot go) and an X", () => {
     const source = (name: string) => ({ rootId: "work", segments: ["src", name] });
     const copy = job("draft", {
       id: "d1",
@@ -93,7 +93,7 @@ describe("job items", () => {
       corner,
       [running, copy, cut],
       () => undefined,
-      (commandId, jobId) => (commandId === "clipboard.paste" ? jobId === "d2" : commandId === "job.cancel"),
+      (commandId, jobId) => (commandId === "job.start" ? jobId === "d2" : commandId === "job.cancel"),
     );
     expect(model.items.map((item) => [item.label, item.status])).toEqual([
       ["Move · Alien.mkv", "Not started"],
@@ -102,10 +102,11 @@ describe("job items", () => {
     ]);
     expect(model.items[0]?.actions).toEqual([
       {
-        id: "clipboard.paste",
-        label: "Paste here",
-        name: "Paste Move · Alien.mkv here",
+        id: "job.start",
+        label: "Start",
+        name: "Start Move · Alien.mkv here",
         primary: true,
+        icon: "start",
         disabled: false,
       },
       { id: "clipboard.clear", label: "Discard", name: "Discard Move · Alien.mkv", icon: "discard" },

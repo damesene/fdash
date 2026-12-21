@@ -6,7 +6,7 @@ import type { JobsModel } from "../layout-props.ts";
 /**
  * The jobs of the single layout (owner decision 2026-12-20): a thin strip above the action bar
  * while jobs run or clipboard drafts wait to be pasted ("1 waiting to paste"), and the jobs as a
- * bottom sheet, opened by tapping the strip, with the drafts at the top ("Paste here", X).
+ * bottom sheet, opened by tapping the strip, with the drafts at the top (Start, X).
  */
 export function JobsStrip({ jobs }: { readonly jobs: JobsModel }) {
   const { t } = useTranslation();

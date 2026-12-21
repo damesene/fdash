@@ -296,8 +296,8 @@ export const EN = {
     dismiss: "Dismiss",
     dismissJob: "Dismiss {{label}}",
     notStarted: "Not started",
-    pasteHere: "Paste here",
-    pasteHereJob: "Paste {{label}} here",
+    start: "Start",
+    startHereJob: "Start {{label}} here",
     discard: "Discard",
     discardJob: "Discard {{label}}",
     progress: "Progress of {{label}}",
@@ -473,6 +473,7 @@ export const EN = {
     jobs: { toggle: "Show or hide jobs", togglePin: "Keep the jobs open" },
     job: {
       answer: "Answer the job's question",
+      start: "Start the job",
       showReport: "Show the job's report",
       reviewPlan: "Review the job's plan",
       cancel: "Cancel job",

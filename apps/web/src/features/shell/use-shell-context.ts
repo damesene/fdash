@@ -18,6 +18,7 @@ import {
   type QuestionState,
   type Row,
   SHELL_COMMANDS,
+  START_JOB_COMMAND,
   TAB_MENU_COMMANDS,
   type TabDefaults,
 } from "@fdash/web-core";
@@ -102,6 +103,7 @@ export function useShellContext(deps: ShellContextDeps) {
       ...FILE_COMMANDS,
       ...JOB_COMMANDS,
       ...CLIPBOARD_COMMANDS,
+      START_JOB_COMMAND,
       ...TAB_MENU_COMMANDS,
       ...SHELL_COMMANDS,
     ])

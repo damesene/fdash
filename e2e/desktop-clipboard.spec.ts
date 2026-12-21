@@ -6,7 +6,7 @@ import { FdashApp } from "./pages/fdash-app.ts";
 
 /**
  * The clipboard (brief 11.5, M4; owner decision 2026-12-20, MiXplorer style): Ctrl+C and Ctrl+X
- * store a draft on the server, which waits with the jobs as a card "Not started" with "Paste here"
+ * store a draft on the server, which waits with the jobs as a card "Not started" with Start (an icon)
  * and an X; a copy pastes again and again, a cut only once, and copying while a draft exists offers
  * "New clipboard" or "Add to existing".
  */
@@ -21,7 +21,7 @@ async function openWork(app: FdashApp): Promise<void> {
   await app.left.expectFolder("src");
 }
 
-test("Copy waits as a card that is not started; Paste here copies where the active tab is, X discards", async ({
+test("Copy waits as a card that is not started; Start copies where the active tab is, X discards", async ({
   page,
 }) => {
   const app = new FdashApp(page);
@@ -34,7 +34,7 @@ test("Copy waits as a card that is not started; Paste here copies where the acti
   // Go elsewhere in the same panel, then paste there from the card.
   await app.left.goTo("/work/dst");
   await app.left.expectFolder("dst");
-  await app.clipboard.pasteHere("Copy · a.txt");
+  await app.clipboard.start("Copy · a.txt");
   await expect(app.left.row("a.txt")).toBeVisible();
   expect(read("dst/a.txt")).toBe("A");
 
@@ -74,7 +74,7 @@ test("copies with Ctrl+C, adds to the clipboard, pastes with Ctrl+V and from the
   await app.clipboard.expectDrafts(["Copy · 2 items"]);
   await app.right.goTo("/work");
   await app.right.expectFolder("work");
-  await app.clipboard.pasteHere("Copy · 2 items");
+  await app.clipboard.start("Copy · 2 items");
   await expect(app.right.row("a.txt")).toBeVisible();
   expect(read("a.txt")).toBe("A");
 
@@ -82,9 +82,7 @@ test("copies with Ctrl+C, adds to the clipboard, pastes with Ctrl+V and from the
   await app.clipboard.expectDrafts([]);
 });
 
-test("cuts with Ctrl+X; Paste here moves, and a cut draft is consumed by its first paste", async ({
-  page,
-}) => {
+test("cuts with Ctrl+X; Start moves, and a cut draft is consumed by its first paste", async ({ page }) => {
   const app = new FdashApp(page);
   await openWork(app);
   await app.left.click("a.txt");
@@ -96,16 +94,16 @@ test("cuts with Ctrl+X; Paste here moves, and a cut draft is consumed by its fir
   await app.press("Control+x");
   await app.clipboard.expectDrafts(["Move · b.txt", "Copy · a.txt"]);
 
-  // Where nothing can be written, Paste here is disabled.
+  // Where nothing can be written, Start is disabled.
   await app.press("Tab");
   await app.right.expectFocused();
   await app.right.goTo("/archive");
   await app.right.expectFolder("archive");
-  await expect(app.clipboard.pasteButton("Move · b.txt")).toBeDisabled();
+  await expect(app.clipboard.startButton("Move · b.txt")).toBeDisabled();
   await app.right.goTo("/work/dst");
   await app.right.expectFolder("dst");
 
-  await app.clipboard.pasteHere("Move · b.txt");
+  await app.clipboard.start("Move · b.txt");
   await expect(app.right.row("b.txt")).toBeVisible();
   await expect(app.left.row("b.txt")).toBeHidden();
   expect(existsSync(join(WORK_ROOT, "src", "b.txt"))).toBe(false);

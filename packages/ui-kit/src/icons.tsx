@@ -152,6 +152,7 @@ const ICONS = {
   pin: Pin,
   answer: MessageCircleQuestion,
   cancel: Ban,
+  start: Play,
   resume: Play,
   remove: X,
   dismiss: X,

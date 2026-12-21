@@ -1,7 +1,7 @@
 /**
  * The clipboard (brief 11.5, MiXplorer style): Copy and Cut create a draft job on the server, so a
  * clipboard survives reloads and shows on every device. The drafts wait with the jobs ("Not
- * started", with "Paste here" and "Discard"; owner decision 2026-12-20); this module reads them from
+ * started", with Start and "Discard"; owner decisions 2026-12-20 and 2026-12-21); this module reads them from
  * the user's job list (kept current by events) and decides what the commands offer.
  */
 import type { JobDto, VfsPathDto } from "@fdash/contracts";
