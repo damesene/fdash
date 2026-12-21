@@ -32,7 +32,7 @@ function Harness({
       <Button onClick={() => setOpen(true)}>More</Button>
       {open ? (
         <Menu
-          title="More actions"
+          label="More actions"
           items={ITEMS}
           {...(withAnchor ? { anchor } : {})}
           onClose={() => {
@@ -126,7 +126,7 @@ describe("Menu on fine input", () => {
     render(
       <UiRoot input="fine" theme="system">
         <Menu
-          title="File actions"
+          label="File actions"
           items={ITEMS}
           anchor={at}
           onClose={() => undefined}
@@ -151,7 +151,7 @@ describe("Menu on fine input", () => {
     render(
       <UiRoot input="fine" theme="system">
         <Menu
-          title="File actions"
+          label="File actions"
           items={[{ id: "delete", label: "Delete", shortcut: "F8" }]}
           onClose={() => undefined}
           onSelect={() => undefined}
@@ -167,7 +167,7 @@ describe("Menu on fine input", () => {
     render(
       <UiRoot input="fine" theme="system">
         <Menu
-          title="Bookmarks"
+          label="Bookmarks"
           items={[
             { id: "a", label: "/media/Movies" },
             { id: "add", label: "Add current folder", separatorBefore: true },
@@ -199,7 +199,7 @@ describe("Menu on fine input", () => {
       render(
         <UiRoot input={input} theme="system">
           <Menu
-            title="File"
+            label="File"
             items={[
               { id: "copy", label: "Copy", icon: "copy" },
               { id: "plain", label: "Plain" },
@@ -238,7 +238,7 @@ describe("Menu at a point on coarse input (popupOnTouch)", () => {
     render(
       <UiRoot input="coarse" theme="system">
         <Menu
-          title="Drop"
+          label="Drop"
           items={CHOICES}
           anchor={at}
           popupOnTouch
@@ -257,7 +257,7 @@ describe("Menu at a point on coarse input (popupOnTouch)", () => {
     render(
       <UiRoot input="coarse" theme="system">
         <Menu
-          title="Drop"
+          label="Drop"
           items={CHOICES}
           popupOnTouch
           onClose={() => undefined}
@@ -273,7 +273,7 @@ describe("Menu at a point on coarse input (popupOnTouch)", () => {
     render(
       <UiRoot input="coarse" theme="system">
         <Menu
-          title="Drop"
+          label="Drop"
           items={CHOICES}
           anchor={anchor}
           popupOnTouch
@@ -297,7 +297,7 @@ function MenuThenDialog({ input }: { readonly input: InputDensity }) {
       <Button onClick={() => setShown("menu")}>App</Button>
       {shown === "menu" ? (
         <Menu
-          title="App menu"
+          label="App menu"
           items={[{ id: "settings", label: "Settings" }]}
           onClose={() => setShown("none")}
           onSelect={() => setShown("dialog")}

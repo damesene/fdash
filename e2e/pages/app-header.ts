@@ -121,6 +121,11 @@ export class AppHeader {
     await expect(this.logo).toHaveAttribute("aria-expanded", "false");
   }
 
+  /** Puts keyboard focus on the logo (where Tab enters the header's tab strips from). */
+  async focusLogo(): Promise<void> {
+    await this.logo.focus();
+  }
+
   async expectLogoFocused(): Promise<void> {
     await expect(this.logo).toBeFocused();
   }

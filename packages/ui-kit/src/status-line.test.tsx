@@ -20,7 +20,7 @@ function renderLine(messages: StatusLineMessages | undefined, calls: string[] = 
       end={
         <JobsButton
           text="All jobs"
-          name="All jobs (1 running, 1 failed)"
+          label="All jobs (1 running, 1 failed)"
           badges={[
             { count: 3, tone: "default" },
             { count: 1, tone: "danger" },

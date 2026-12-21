@@ -22,7 +22,7 @@ export function bookmarkRowActions(
 ): BookmarkRowActions {
   return (bookmark, name) =>
     BOOKMARK_ROW_ITEMS.map((item) => ({
-      key: item.commandId,
+      id: item.commandId,
       label: t(item.labelKey, { name }),
       icon: <Glyph source={iconOf(registry.get(item.commandId))} />,
       disabled: !registry.isEnabled(item.commandId, { ...context, targetBookmark: bookmark }),

@@ -16,6 +16,7 @@ import {
   type ListPointer,
   leftClick,
   MOUSE_BUTTON,
+  type MouseSettings,
   menuScopeFor,
   type PointerIntent,
   type PointerState,
@@ -46,20 +47,24 @@ const apply = (state: WorkspaceState, list: readonly WorkspaceAction[]) =>
   list.reduce(workspaceReducer, state);
 const actionsOf = (intent: PointerIntent | null) => intent?.actions ?? [];
 const tabOf = (state: WorkspaceState): TabState => activeTab(state);
-const at = (index: number | null, button: number, time = 0, x = 10, y = 10): ListPointer => ({
+const at = (index: number | null, button: number, time = 0, x = 10, y = 10, ctrl = false): ListPointer => ({
   index,
   button,
+  ctrl,
   x,
   y,
   time,
 });
+const TOTAL_COMMANDER: MouseSettings = { selection: "totalCommander", rightButton: "marks" };
+const REVERSED: MouseSettings = { selection: "totalCommander", rightButton: "menu" };
+const STANDARD: MouseSettings = { selection: "standard", rightButton: "marks" };
 
 /** Runs a right press on `from`, moves over `over` (one row per 20 px) and releases. */
 function rightDrag(state: WorkspaceState, from: number, over: readonly number[]): WorkspaceState {
   let workspace = state;
   let pointer: PointerState = IDLE_POINTER;
   const down = pointerDown(
-    "totalCommander",
+    TOTAL_COMMANDER,
     tabOf(workspace),
     rows,
     at(from, MOUSE_BUTTON.right, 0, 10, from * 20),
@@ -128,7 +133,7 @@ describe("right button, Total Commander mode", () => {
 
   it("opens the menu at the press after a still hold, on the selection when the row is marked", () => {
     const state = apply(start(), [{ type: "select", names: ["a", "b"], mode: "replace" }]);
-    const down = pointerDown("totalCommander", tabOf(state), rows, at(2, MOUSE_BUTTON.right, 0, 40, 70));
+    const down = pointerDown(TOTAL_COMMANDER, tabOf(state), rows, at(2, MOUSE_BUTTON.right, 0, 40, 70));
     expect(holdTick(down.state, tabOf(state), rows, RIGHT_HOLD_MENU_MS - 1).intent).toBeNull();
     const held = holdTick(down.state, tabOf(state), rows, RIGHT_HOLD_MENU_MS);
     expect(held.intent).toEqual({ kind: "menu", actions: [], x: 40, y: 70, scope: "selection" });
@@ -139,7 +144,7 @@ describe("right button, Total Commander mode", () => {
 
   it("opens the menu on the row alone when the row is not marked but others are", () => {
     const state = apply(start(), [{ type: "select", names: ["a"], mode: "replace" }]);
-    const down = pointerDown("totalCommander", tabOf(state), rows, at(3, MOUSE_BUTTON.right));
+    const down = pointerDown(TOTAL_COMMANDER, tabOf(state), rows, at(3, MOUSE_BUTTON.right));
     const moved = apply(state, actionsOf(down.intent));
     expect(holdTick(down.state, tabOf(moved), rows, 600).intent).toMatchObject({
       kind: "menu",
@@ -149,7 +154,7 @@ describe("right button, Total Commander mode", () => {
 
   it("opens no menu once the pointer moved, and a late release still counts as a hold", () => {
     const state = start();
-    const down = pointerDown("totalCommander", tabOf(state), rows, at(2, MOUSE_BUTTON.right, 0, 10, 10));
+    const down = pointerDown(TOTAL_COMMANDER, tabOf(state), rows, at(2, MOUSE_BUTTON.right, 0, 10, 10));
     const moved = pointerMove(down.state, tabOf(state), rows, at(2, MOUSE_BUTTON.right, 10, 30, 10));
     expect(holdTick(moved.state, tabOf(state), rows, 900).intent).toBeNull();
     const late = pointerUp("totalCommander", down.state, tabOf(state), rows, at(2, MOUSE_BUTTON.right, 700));
@@ -158,7 +163,7 @@ describe("right button, Total Commander mode", () => {
 
   it("marks nothing in the roots overview", () => {
     const roots = createWorkspace({ panels: ["l", "r"], tabs: ["l1", "r1"] });
-    const down = pointerDown("totalCommander", tabOf(roots), rows, at(1, MOUSE_BUTTON.right));
+    const down = pointerDown(TOTAL_COMMANDER, tabOf(roots), rows, at(1, MOUSE_BUTTON.right));
     const up = pointerUp("totalCommander", down.state, tabOf(roots), rows, at(1, MOUSE_BUTTON.right, 10));
     expect(up.intent).toBeNull();
   });
@@ -167,7 +172,7 @@ describe("right button, Total Commander mode", () => {
 describe("right button, Standard mode", () => {
   it("selects an unmarked row alone and opens the menu at the release", () => {
     const state = apply(start(), [{ type: "select", names: ["a"], mode: "replace" }]);
-    const down = pointerDown("standard", tabOf(state), rows, at(3, MOUSE_BUTTON.right));
+    const down = pointerDown(STANDARD, tabOf(state), rows, at(3, MOUSE_BUTTON.right));
     const selected = apply(state, actionsOf(down.intent));
     expect(tabOf(selected)).toMatchObject({ cursor: "c", selection: ["c"] });
     const up = pointerUp("standard", down.state, tabOf(selected), rows, at(3, MOUSE_BUTTON.right, 5, 20, 30));
@@ -176,8 +181,102 @@ describe("right button, Standard mode", () => {
 
   it("keeps the selection when the row is in it", () => {
     const state = apply(start(), [{ type: "select", names: ["a", "b"], mode: "replace" }]);
-    const down = pointerDown("standard", tabOf(state), rows, at(2, MOUSE_BUTTON.right));
+    const down = pointerDown(STANDARD, tabOf(state), rows, at(2, MOUSE_BUTTON.right));
     expect(tabOf(apply(state, actionsOf(down.intent))).selection).toEqual(["a", "b"]);
+  });
+});
+
+describe("right button setting (Total Commander mode, owner decision 2026-12-21)", () => {
+  const ctrlRight = (index: number, time = 0, x = 30, y = 40) =>
+    at(index, MOUSE_BUTTON.right, time, x, y, true);
+
+  it("marks: Ctrl+right press opens the menu at once at the pointer, marking nothing", () => {
+    const state = start();
+    const down = pointerDown(TOTAL_COMMANDER, tabOf(state), rows, ctrlRight(2));
+    expect(down.intent).toEqual({
+      kind: "menu",
+      actions: [{ type: "setCursor", name: "b" }],
+      x: 30,
+      y: 40,
+      scope: "selection",
+    });
+    // No held press is left: moving paints nothing, the release neither toggles nor opens again.
+    expect(down.state).toEqual(IDLE_POINTER);
+    expect(pointerMove(down.state, tabOf(state), rows, ctrlRight(4, 5, 30, 90)).intent).toBeNull();
+    expect(pointerUp("totalCommander", down.state, tabOf(state), rows, ctrlRight(2, 10)).intent).toBeNull();
+    expect(tabOf(apply(state, actionsOf(down.intent)))).toMatchObject({ cursor: "b", selection: [] });
+  });
+
+  it("marks: the menu of a Ctrl+right press acts on the selection, or on an unmarked row alone", () => {
+    const state = apply(start(), [{ type: "select", names: ["a", "b"], mode: "replace" }]);
+    expect(pointerDown(TOTAL_COMMANDER, tabOf(state), rows, ctrlRight(2)).intent).toMatchObject({
+      kind: "menu",
+      scope: "selection",
+    });
+    const other = pointerDown(TOTAL_COMMANDER, tabOf(state), rows, ctrlRight(4));
+    expect(other.intent).toMatchObject({ kind: "menu", scope: "cursor" });
+    expect(tabOf(apply(state, actionsOf(other.intent)))).toMatchObject({
+      cursor: "d",
+      selection: ["a", "b"],
+    });
+  });
+
+  it("marks: a plain right press still marks (the default)", () => {
+    const state = start();
+    const down = pointerDown(TOTAL_COMMANDER, tabOf(state), rows, at(2, MOUSE_BUTTON.right));
+    const up = pointerUp("totalCommander", down.state, tabOf(state), rows, at(2, MOUSE_BUTTON.right, 10));
+    expect(tabOf(apply(state, actionsOf(up.intent))).selection).toEqual(["b"]);
+  });
+
+  it("menu: a plain right press opens the menu at once, marking nothing", () => {
+    const state = apply(start(), [{ type: "select", names: ["a"], mode: "replace" }]);
+    const down = pointerDown(REVERSED, tabOf(state), rows, at(3, MOUSE_BUTTON.right, 0, 25, 35));
+    expect(down.intent).toEqual({
+      kind: "menu",
+      actions: [{ type: "setCursor", name: "c" }],
+      x: 25,
+      y: 35,
+      scope: "cursor",
+    });
+    expect(
+      pointerUp("totalCommander", down.state, tabOf(state), rows, at(3, MOUSE_BUTTON.right, 10)).intent,
+    ).toBeNull();
+  });
+
+  it("menu: Ctrl+right press marks as a plain right press does by default, painting across rows", () => {
+    const state = start();
+    const down = pointerDown(REVERSED, tabOf(state), rows, ctrlRight(1, 0, 10, 20));
+    expect(down.intent).toEqual({ kind: "actions", actions: [{ type: "setCursor", name: "a" }] });
+    const up = pointerUp("totalCommander", down.state, tabOf(state), rows, ctrlRight(1, 10, 10, 20));
+    expect(tabOf(apply(state, actionsOf(up.intent))).selection).toEqual(["a"]);
+    // Painting: the press state carries the drag whether Ctrl is still held or not.
+    let workspace = apply(state, actionsOf(down.intent));
+    const moved = pointerMove(down.state, tabOf(workspace), rows, at(3, MOUSE_BUTTON.right, 5, 10, 60));
+    workspace = apply(workspace, actionsOf(moved.intent));
+    expect(tabOf(workspace).selection).toEqual(["a", "b", "c"]);
+    // A still hold opens the menu as before.
+    expect(holdTick(down.state, tabOf(state), rows, RIGHT_HOLD_MENU_MS).intent).toMatchObject({
+      kind: "menu",
+    });
+  });
+
+  it("does not change the Standard mode, whatever the setting and Ctrl", () => {
+    const state = start();
+    for (const rightButton of ["marks", "menu"] as const) {
+      for (const ctrl of [false, true]) {
+        const down = pointerDown({ selection: "standard", rightButton }, tabOf(state), rows, {
+          ...at(2, MOUSE_BUTTON.right),
+          ctrl,
+        });
+        expect(down.intent).toEqual({
+          kind: "actions",
+          actions: [
+            { type: "select", names: ["b"], mode: "replace" },
+            { type: "setCursor", name: "b" },
+          ],
+        });
+      }
+    }
   });
 });
 

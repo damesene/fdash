@@ -27,7 +27,7 @@ export function JobsListPanel({ jobs, anchor, pinned, controls, closeOnBack = fa
   const { t } = useTranslation();
   return (
     <CornerPanel
-      title={t("jobs.panel")}
+      label={t("jobs.panel")}
       open={jobs.open}
       pinned={pinned}
       onClose={() => jobs.run("jobs.toggle")}
@@ -39,7 +39,7 @@ export function JobsListPanel({ jobs, anchor, pinned, controls, closeOnBack = fa
         title={t("jobs.title")}
         emptyText={t("jobs.empty")}
         sections={jobs.sections}
-        onAction={(jobId, commandId) => jobs.run(commandId, { targetJobId: jobId })}
+        onAction={(jobId, actionId) => jobs.run(actionId, { targetJobId: jobId })}
         {...(jobs.focusJobId === undefined ? {} : { focusId: jobs.focusJobId })}
         headerAction={
           <>

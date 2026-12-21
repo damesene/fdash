@@ -1,3 +1,4 @@
+import * as RovingFocus from "@radix-ui/react-roving-focus";
 import type { MouseEvent, PointerEvent } from "react";
 import { Button } from "./button.tsx";
 import { cn } from "./cn.ts";
@@ -11,6 +12,8 @@ export interface StripTabProps {
   readonly tab: TabStripTab;
   /** The strip's active tab. */
   readonly selected: boolean;
+  /** The id of the element showing the tab's content (the active tab's `aria-controls`). */
+  readonly controls?: string;
   /** The active tab of the active panel: accent-tinted, with the accent line (desktop). */
   readonly current: boolean;
   /** A thin separator before it: it and the tab before it are both inactive (desktop). */
@@ -18,8 +21,8 @@ export interface StripTabProps {
   /** The drop target of a drag. */
   readonly dropTarget: boolean;
   readonly lockedLabel: string;
-  /** The close button's name for a tab title, e.g. "Close dst". */
-  readonly closeLabel: (title: string) => string;
+  /** The close button's name for a tab's label, e.g. "Close dst". */
+  readonly closeLabel: (tabLabel: string) => string;
   readonly onActivate: (tabId: string) => void;
   readonly onPress: (tabId: string) => void;
   readonly onMenu?: ((tabId: string, anchor?: MenuAnchor) => void) | undefined;
@@ -39,7 +42,7 @@ export interface StripTabProps {
 export function StripTab(props: StripTabProps) {
   const { tab, selected, current } = props;
   const closable = !tab.locked && tab.closable !== false && props.onClose !== undefined;
-  const label = tab.locked ? `${tab.title}, ${props.lockedLabel}` : tab.title;
+  const label = tab.locked ? `${tab.label}, ${props.lockedLabel}` : tab.label;
   return (
     // The tab's frame: the browser tab or the pill, holding the tab and its close button.
     <div
@@ -59,61 +62,64 @@ export function StripTab(props: StripTabProps) {
         selected && "coarse:before:bg-tab-pill-bg",
       )}
     >
-      <Button
-        {...(props.tabRef === undefined
-          ? {}
-          : { ref: (element: HTMLButtonElement | null) => props.tabRef?.(tab.id, element) })}
-        variant="ghost"
-        role="tab"
-        tabIndex={-1}
-        aria-selected={selected}
-        aria-label={label}
-        onClick={() => props.onActivate(tab.id)}
-        onPointerDown={(event: PointerEvent) => {
-          props.onPress(tab.id);
-          // No autoscroll: the middle button closes the tab.
-          if (event.button === 1) event.preventDefault();
-        }}
-        onAuxClick={(event: MouseEvent) => {
-          if (event.button !== 1 || props.onClose === undefined) return;
-          event.preventDefault();
-          props.onClose(tab.id);
-        }}
-        onContextMenu={(event: MouseEvent) => {
-          if (props.onMenu === undefined) return;
-          event.preventDefault();
-          props.onMenu(tab.id, pointAnchor(event.clientX, event.clientY));
-        }}
-        className={cn(
-          "h-auto max-w-(--fd-tab-max-width) min-w-(--fd-tab-min-width) flex-1 gap-1.5 self-stretch rounded-none border-0 bg-transparent px-3 hover:bg-transparent focus-visible:ring-inset [-webkit-touch-callout:none]",
-          "fine:justify-start fine:py-[0.3rem]",
-          // Phone: as tall as the pill; its target reaches the strip's height.
-          "coarse:h-control coarse:self-center",
-          // The close button follows: the name ends close to it.
-          closable && "pr-0.5",
-          selected ? "font-semibold" : "text-muted-fg hover:text-fg",
-          props.dropTarget && "outline-2 -outline-offset-2 outline-drop-outline outline-dashed",
-        )}
-      >
-        {tab.icon === undefined ? (
-          <TabName tab={tab} />
-        ) : (
-          // One line of the tab's text tall, so a tab never changes height between the icon
-          // (roots overview) and a folder's name.
-          <span data-testid="tab-icon" className="contents">
-            <FileTypeIcon type={tab.icon} className="block size-[1lh] shrink-0" />
-          </span>
-        )}
-        {tab.locked ? (
-          <span data-testid="tab-icon" className="contents">
-            <Icon name="lock" className="size-[0.85lh] shrink-0 text-muted-fg" />
-          </span>
-        ) : null}
-      </Button>
+      {/* A roving item of the strip: the tab stop's tab has `tabIndex` 0, the others -1. */}
+      <RovingFocus.Item asChild tabStopId={tab.id} active={selected}>
+        <Button
+          {...(props.tabRef === undefined
+            ? {}
+            : { ref: (element: HTMLButtonElement | null) => props.tabRef?.(tab.id, element) })}
+          variant="ghost"
+          role="tab"
+          aria-selected={selected}
+          aria-controls={props.controls}
+          aria-label={label}
+          onClick={() => props.onActivate(tab.id)}
+          onPointerDown={(event: PointerEvent) => {
+            props.onPress(tab.id);
+            // No autoscroll: the middle button closes the tab.
+            if (event.button === 1) event.preventDefault();
+          }}
+          onAuxClick={(event: MouseEvent) => {
+            if (event.button !== 1 || props.onClose === undefined) return;
+            event.preventDefault();
+            props.onClose(tab.id);
+          }}
+          onContextMenu={(event: MouseEvent) => {
+            if (props.onMenu === undefined) return;
+            event.preventDefault();
+            props.onMenu(tab.id, pointAnchor(event.clientX, event.clientY));
+          }}
+          className={cn(
+            "h-auto max-w-(--fd-tab-max-width) min-w-(--fd-tab-min-width) flex-1 gap-1.5 self-stretch rounded-none border-0 bg-transparent px-3 hover:bg-transparent focus-visible:ring-inset [-webkit-touch-callout:none]",
+            "fine:justify-start fine:py-key-pad",
+            // Phone: as tall as the pill; its target reaches the strip's height.
+            "coarse:h-control coarse:self-center",
+            // The close button follows: the name ends close to it.
+            closable && "pr-0.5",
+            selected ? "font-semibold" : "text-muted-fg hover:text-fg",
+            props.dropTarget && "outline-2 -outline-offset-2 outline-drop-outline outline-dashed",
+          )}
+        >
+          {tab.icon === undefined ? (
+            <TabName tab={tab} />
+          ) : (
+            // One line of the tab's text tall, so a tab never changes height between the icon
+            // (roots overview) and a folder's name.
+            <span data-testid="tab-icon" className="contents">
+              <FileTypeIcon type={tab.icon} className="block size-[1lh] shrink-0" />
+            </span>
+          )}
+          {tab.locked ? (
+            <span data-testid="tab-icon" className="contents">
+              <Icon name="lock" className="size-[0.85lh] shrink-0 text-muted-fg" />
+            </span>
+          ) : null}
+        </Button>
+      </RovingFocus.Item>
       {closable ? (
         <EmbeddedButton
           icon="dismiss"
-          label={props.closeLabel(tab.title)}
+          label={props.closeLabel(tab.label)}
           reveal={selected ? "always" : "hover"}
           onClick={() => props.onClose?.(tab.id)}
         />
@@ -128,7 +134,7 @@ export function StripTab(props: StripTabProps) {
  * of room, cut at its start, so the path's start and the name stay; both are muted and never bold.
  */
 function TabName({ tab }: { readonly tab: TabStripTab }) {
-  const name = tab.name ?? tab.title;
+  const name = tab.text ?? tab.label;
   return (
     <span className="flex min-w-0 items-baseline">
       {tab.start === undefined || tab.start === "" ? null : (

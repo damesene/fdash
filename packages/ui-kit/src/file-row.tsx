@@ -5,8 +5,8 @@ import { type FileIconType, FileTypeIcon } from "./file-type-icon.tsx";
 /** How a click was made: a finger taps, a mouse or pen clicks (brief 11.3: per event). */
 /** One entry of a file list, formatted for display. */
 export interface FileListRow {
-  /** Stable key of the entry (unique in the list). */
-  readonly key: string;
+  /** Stable id of the entry (unique in the list). */
+  readonly id: string;
   readonly name: string;
   readonly ext: string;
   readonly size: string;
@@ -38,7 +38,7 @@ export interface RowClick {
 }
 
 /** The columns of the details list (header and rows share them). */
-export const DETAILS_COLUMNS = "grid grid-cols-[minmax(0,1fr)_4rem_6rem_9rem] items-center";
+export const DETAILS_COLUMNS = "grid grid-cols-(--fd-details-columns) items-center";
 
 const CELL = "min-w-0 truncate pr-2";
 

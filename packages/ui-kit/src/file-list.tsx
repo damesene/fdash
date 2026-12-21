@@ -26,6 +26,8 @@ export interface ListPointerEvent {
   readonly phase: "down" | "move" | "up" | "cancel";
   readonly index: number | null;
   readonly button: number;
+  /** Ctrl (or Command on macOS) was held. */
+  readonly ctrl: boolean;
   readonly x: number;
   readonly y: number;
   readonly time: number;
@@ -168,6 +170,7 @@ export function FileList(props: FileListProps) {
       phase,
       index: inside && at >= 0 && at < rows.length ? at : null,
       button: event.button,
+      ctrl: event.ctrlKey || event.metaKey,
       x: event.clientX,
       y: event.clientY,
       time: event.timeStamp,
@@ -207,7 +210,7 @@ export function FileList(props: FileListProps) {
             if (row === undefined) return null;
             return (
               <FileRow
-                key={row.key}
+                key={row.id}
                 id={rowId(index)}
                 row={row}
                 index={index}
@@ -242,7 +245,7 @@ function ListHeader(props: FileListProps) {
           aria-pressed={props.sort.key === column}
           onClick={() => props.onSortClick(column)}
           className={cn(
-            "h-auto min-h-0 min-w-0 justify-start rounded-none border-0 px-2 py-[0.2rem] text-muted-fg hover:bg-columns-hover-bg",
+            "h-auto min-h-0 min-w-0 justify-start rounded-none border-0 px-2 py-line-pad text-muted-fg hover:bg-columns-hover-bg",
             props.sort.key === column && "text-columns-sort-fg",
           )}
         >

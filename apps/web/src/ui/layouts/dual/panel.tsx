@@ -8,6 +8,7 @@ import { useDropState } from "../../../features/drag/drop-zones.ts";
 import { useTouchGestures } from "../../../features/gestures/use-touch-gestures.ts";
 import type { PanelView } from "../../../features/panel/use-panel-view.ts";
 import { DROP_OVER, type Formats, type ListEvents, TabList, TabPathBar } from "../../panel-parts.tsx";
+import { panelElementId } from "./panel-element-id.ts";
 
 export interface PanelProps extends ListEvents {
   readonly index: PanelIndex;
@@ -54,6 +55,7 @@ export function Panel(props: PanelProps) {
 
   return (
     <section
+      id={panelElementId(props.index)}
       ref={(element) => zones.panel(props.index, element)}
       className={cn(
         "grid min-h-0 min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)]",

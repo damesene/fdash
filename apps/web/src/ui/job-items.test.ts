@@ -32,7 +32,7 @@ describe("job items", () => {
     const card = jobCardItem(t, job("succeeded"), (commandId) => commandId === "job.dismissCard");
     expect(card).toMatchObject({ status: "Done", failed: false, showProgress: false });
     expect(card.actions).toEqual([
-      { id: "job.dismissCard", label: "Dismiss", name: 'Dismiss Copy "a.txt" to /work/dst' },
+      { id: "job.dismissCard", text: "Dismiss", label: 'Dismiss Copy "a.txt" to /work/dst' },
     ]);
   });
 
@@ -44,7 +44,7 @@ describe("job items", () => {
       failed: true,
       showProgress: false,
     });
-    expect(card.actions.map((action) => action.name)).toEqual([
+    expect(card.actions.map((action) => action.label)).toEqual([
       'Retry Copy "a.txt" to /work/dst',
       'Dismiss Copy "a.txt" to /work/dst',
     ]);
@@ -91,25 +91,25 @@ describe("job items", () => {
     expect(pending?.title).toBe("Pending");
     expect(finished).toEqual({ title: "Finished", items: [] });
     // A row shows the short label; its second line starts with the long one when that says more.
-    expect(pending?.items.map((item) => [item.label, item.detail])).toEqual([
+    expect(pending?.items.map((item) => [item.text, item.detail])).toEqual([
       ["Move · Alien.mkv", "Not started · @3"],
       ["Copy · 3 items", "Not started · @2"],
       ["Copy · a.txt", 'Copy "a.txt" to /work/dst · Running, 25 % · @4'],
     ]);
-    expect(pending?.items[2]?.name).toBe('Copy "a.txt" to /work/dst');
+    expect(pending?.items[2]?.label).toBe('Copy "a.txt" to /work/dst');
     // A row looks like its chip: the same glyphs, but its label is text, not a details button.
     expect(pending?.items[0]).toEqual({
       id: "d2",
+      text: "Move · Alien.mkv",
       label: "Move · Alien.mkv",
-      name: "Move · Alien.mkv",
       tone: "waiting",
-      lead: { commandId: "job.start", name: "Start Move · Alien.mkv here", icon: "start" },
-      end: { commandId: "job.discard", name: "Discard Move · Alien.mkv", disabled: true },
+      lead: { id: "job.start", label: "Start Move · Alien.mkv here", icon: "start", tone: "primary" },
+      end: { id: "job.discard", label: "Discard Move · Alien.mkv", disabled: true },
       detail: "Not started · @3",
       actions: [],
     });
     expect(pending?.items[1]?.lead?.disabled).toBe(true);
-    expect(model.bar?.items[2]).toMatchObject({ id: "r", details: { commandId: "job.showDetails" } });
+    expect(model.bar?.items[2]).toMatchObject({ id: "r", details: { id: "job.showDetails" } });
     expect(pending?.items[2]?.details).toBeUndefined();
     expect(model.canClearFinished).toBe(false);
   });
@@ -142,17 +142,17 @@ describe("job items", () => {
     expect(sections.map((section) => section.items.map((item) => item.id))).toEqual([["f"], ["rep", "c"]]);
     expect(sections[0]?.items[0]).toMatchObject({
       tone: "failed",
-      lead: { commandId: "job.retry", name: 'Retry Copy "a.txt" to /work/dst' },
-      end: { commandId: "job.remove" },
+      lead: { id: "job.retry", label: 'Retry Copy "a.txt" to /work/dst' },
+      end: { id: "job.remove" },
       detail: 'Copy "a.txt" to /work/dst · Failed: There is not enough space. · @9',
     });
     expect(sections[1]?.items[0]).toMatchObject({
       tone: "plain",
       marker: "done",
       progress: { label: "Progress of Checksums", fraction: 1 },
-      end: { commandId: "job.remove", name: "Remove Checksums" },
+      end: { id: "job.remove", label: "Remove Checksums" },
       detail: "Done · @7",
-      actions: [{ id: "job.showReport", label: "Report", name: "Report Checksums" }],
+      actions: [{ id: "job.showReport", text: "Report", label: "Report Checksums" }],
     });
     expect(sections[1]?.items[1]).toMatchObject({
       tone: "muted",
@@ -213,8 +213,8 @@ describe("job items", () => {
     expect(model.focusJobId).toBe("f");
     expect(model.bar?.label).toBe("Pending jobs");
     expect(model.all).toEqual({
-      long: { text: "All jobs", name: "All jobs (1 running, 1 waiting to start, 1 failed)" },
-      short: { text: "Jobs", name: "Jobs (1 running, 1 waiting to start, 1 failed)" },
+      long: { text: "All jobs", label: "All jobs (1 running, 1 waiting to start, 1 failed)" },
+      short: { text: "Jobs", label: "Jobs (1 running, 1 waiting to start, 1 failed)" },
       badges: [
         { count: 2, tone: "default" },
         { count: 1, tone: "danger" },
@@ -225,29 +225,35 @@ describe("job items", () => {
     expect(model.bar?.items).toEqual([
       {
         id: "d",
+        text: "Copy · a.txt",
         label: "Copy · a.txt",
-        name: "Copy · a.txt",
         tone: "waiting",
-        lead: { commandId: "job.start", name: "Start Copy · a.txt here", disabled: true, icon: "start" },
-        end: { commandId: "job.discard", name: "Discard Copy · a.txt" },
-        details: { commandId: "job.showDetails", name: "Copy · a.txt: Not started" },
+        lead: {
+          id: "job.start",
+          label: "Start Copy · a.txt here",
+          disabled: true,
+          icon: "start",
+          tone: "primary",
+        },
+        end: { id: "job.discard", label: "Discard Copy · a.txt" },
+        details: { id: "job.showDetails", label: "Copy · a.txt: Not started" },
       },
       {
         id: "f",
+        text: "Pack c",
         label: "Pack c",
-        name: "Pack c",
         tone: "failed",
-        lead: { commandId: "job.retry", name: "Retry Pack c", icon: "retry" },
-        end: { commandId: "job.remove", name: "Remove Pack c" },
-        details: { commandId: "job.showDetails", name: "Pack c: Interrupted" },
+        lead: { id: "job.retry", label: "Retry Pack c", icon: "retry", tone: "danger" },
+        end: { id: "job.remove", label: "Remove Pack c" },
+        details: { id: "job.showDetails", label: "Pack c: Interrupted" },
       },
       {
         id: "r",
-        label: "Copy · a.txt",
-        name: 'Copy "a.txt" to /work/dst',
+        text: "Copy · a.txt",
+        label: 'Copy "a.txt" to /work/dst',
         tone: "plain",
-        end: { commandId: "job.cancel", name: 'Cancel Copy "a.txt" to /work/dst' },
-        details: { commandId: "job.showDetails", name: 'Copy "a.txt" to /work/dst: Running, 25 %' },
+        end: { id: "job.cancel", label: 'Cancel Copy "a.txt" to /work/dst' },
+        details: { id: "job.showDetails", label: 'Copy "a.txt" to /work/dst: Running, 25 %' },
         progress: { label: 'Progress of Copy "a.txt" to /work/dst', fraction: 0.25 },
       },
     ]);
@@ -274,12 +280,12 @@ describe("job items", () => {
     expect(lingering.bar?.items).toEqual([
       {
         id: "j",
-        label: "Copy · a.txt",
-        name: 'Copy "a.txt" to /work/dst',
+        text: "Copy · a.txt",
+        label: 'Copy "a.txt" to /work/dst',
         tone: "plain",
         marker: "done",
-        end: { commandId: "job.remove", name: 'Remove Copy "a.txt" to /work/dst' },
-        details: { commandId: "job.showDetails", name: 'Copy "a.txt" to /work/dst: Done' },
+        end: { id: "job.remove", label: 'Remove Copy "a.txt" to /work/dst' },
+        details: { id: "job.showDetails", label: 'Copy "a.txt" to /work/dst: Done' },
         progress: { label: 'Progress of Copy "a.txt" to /work/dst', fraction: 1 },
       },
     ]);

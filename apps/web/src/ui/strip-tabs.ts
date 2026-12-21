@@ -23,8 +23,8 @@ export function stripTabs(
     const title = titles[index] ?? { name: "", start: "", middle: "", title: "" };
     return {
       id: tab.id,
-      title: title.title,
-      name: title.name,
+      label: title.title,
+      text: title.name,
       start: title.start,
       middle: title.middle,
       locked: tab.locked,

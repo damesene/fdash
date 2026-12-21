@@ -11,7 +11,10 @@
  * - the right button held and dragged over rows paints marks: the first row's state decides
  *   whether the whole drag marks or unmarks;
  * - the right button held {@link RIGHT_HOLD_MENU_MS} without moving opens the context menu at the
- *   pointer for that row: on the selection when the row is marked, else on the row alone.
+ *   pointer for that row: on the selection when the row is marked, else on the row alone;
+ * - Ctrl+right press opens the context menu at once at the pointer, marking nothing (owner decision
+ *   2026-12-21); the device setting "Right button" ({@link RightButton}) can swap the two: a plain
+ *   right press opens the menu and Ctrl+right press marks (painting and holding as above).
  *
  * `standard` (Explorer): a left click selects that row only, Ctrl and Shift extend; a right click
  * selects an unmarked row alone and opens the context menu at once.
@@ -27,6 +30,19 @@ import { isFolder, type Row, rangeNames } from "./listing-view.ts";
 /** The device setting "Mouse selection". */
 export type MouseSelection = "totalCommander" | "standard";
 
+/**
+ * The device setting "Right button" (Total Commander mode only, owner decision 2026-12-21):
+ * `marks`: a right press marks, Ctrl+right press opens the menu (the default); `menu`: a right
+ * press opens the menu, Ctrl+right press marks.
+ */
+export type RightButton = "marks" | "menu";
+
+/** The mouse device settings the policy reads. */
+export interface MouseSettings {
+  readonly selection: MouseSelection;
+  readonly rightButton: RightButton;
+}
+
 /** Mouse buttons as `PointerEvent.button` numbers them. */
 export const MOUSE_BUTTON = { left: 0, middle: 1, right: 2 } as const;
 
@@ -35,6 +51,8 @@ export interface ListPointer {
   /** The row under the pointer, or `null` (blank space under the rows, the header). */
   readonly index: number | null;
   readonly button: number;
+  /** Ctrl (or Command on macOS) was held. */
+  readonly ctrl: boolean;
   /** Position in CSS pixels from the viewport's left and top edges. */
   readonly x: number;
   readonly y: number;
@@ -118,21 +136,42 @@ export function leftClick(
   return clickRow(tab, rows, index, modifiers);
 }
 
+/**
+ * Whether a right press opens the menu at once rather than marking (Total Commander mode): Ctrl
+ * swaps what the setting gives the plain press.
+ */
+function rightPressOpensMenu(rightButton: RightButton, ctrl: boolean): boolean {
+  return (rightButton === "menu") !== ctrl;
+}
+
 /** A button went down in the list. */
 export function pointerDown(
-  mode: MouseSelection,
+  mouse: MouseSettings,
   tab: TabState,
   rows: readonly Row[],
   press: ListPointer,
 ): PointerStep {
   const row = press.index === null ? undefined : rows[press.index];
   if (press.button !== MOUSE_BUTTON.right || row === undefined || press.index === null) return NOTHING;
-  if (mode === "standard") {
+  if (mouse.selection === "standard") {
     const select: WorkspaceAction[] =
       tab.location !== null && !isMarked(tab, row)
         ? [{ type: "select", names: [row.name], mode: "replace" }]
         : [];
     return { state: IDLE_POINTER, intent: actions([...select, cursorTo(row)]) };
+  }
+  if (rightPressOpensMenu(mouse.rightButton, press.ctrl)) {
+    // The menu at once, marks untouched; the cursor goes to the row, which a `cursor` scope acts on.
+    return {
+      state: IDLE_POINTER,
+      intent: {
+        kind: "menu",
+        actions: [cursorTo(row)],
+        x: press.x,
+        y: press.y,
+        scope: menuScopeFor(tab, row),
+      },
+    };
   }
   const right: RightPress = {
     index: press.index,

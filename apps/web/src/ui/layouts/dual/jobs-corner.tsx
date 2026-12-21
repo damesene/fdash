@@ -15,7 +15,8 @@ import type { JobsModel } from "../layout-props.ts";
  */
 export function JobsCorner({ jobs, children }: { readonly jobs: JobsModel; readonly children: ReactNode }) {
   const { t } = useTranslation();
-  const runOn = (jobId: string, commandId: string) => jobs.run(commandId, { targetJobId: jobId });
+  // A job action's id is the command it runs on its job.
+  const runOn = (jobId: string, actionId: string) => jobs.run(actionId, { targetJobId: jobId });
   return (
     <>
       <JobCards

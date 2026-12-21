@@ -1,7 +1,7 @@
 import { Button } from "./button.tsx";
 import { cn } from "./cn.ts";
-import { type JobAction, JobActionButton } from "./job-action.tsx";
 import { ProgressBar } from "./progress-bar.tsx";
+import { type TileAction, TileActionButton } from "./tile-action.tsx";
 
 export interface JobCardItem {
   readonly id: string;
@@ -13,8 +13,8 @@ export interface JobCardItem {
   readonly showProgress: boolean;
   /** Done fraction from 0 to 1; absent while unknown. */
   readonly fraction?: number;
-  /** Its buttons, in order; a name names the job too. */
-  readonly actions: readonly JobAction[];
+  /** Its buttons, in order; each one's `label` names the job too. */
+  readonly actions: readonly TileAction[];
 }
 
 export interface JobCardsProps {
@@ -38,7 +38,7 @@ export function JobCards({ label, progressLabel, cards, more, onAction }: JobCar
   return (
     <section
       aria-label={label}
-      className="pointer-events-none absolute right-2 bottom-full z-30 mb-2 grid w-[min(24rem,calc(100vw-1rem))] gap-2"
+      className="pointer-events-none absolute right-2 bottom-full z-30 mb-2 grid w-(--fd-job-card-width) gap-2"
     >
       <ul className="m-0 grid list-none gap-2 p-0">
         {cards.map((card) => (
@@ -63,7 +63,7 @@ export function JobCards({ label, progressLabel, cards, more, onAction }: JobCar
             {card.actions.length === 0 ? null : (
               <span className="flex items-center justify-end gap-(--fd-control-gap)">
                 {card.actions.map((action) => (
-                  <JobActionButton
+                  <TileActionButton
                     key={action.id}
                     action={action}
                     size="sm"

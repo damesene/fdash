@@ -32,6 +32,7 @@ export {
   type MenuScope,
   MOUSE_BUTTON,
   type MouseSelection,
+  type MouseSettings,
   menuScopeFor,
   type PointerIntent,
   type PointerState,
@@ -39,6 +40,7 @@ export {
   pointerDown,
   pointerMove,
   pointerUp,
+  type RightButton,
   type RightPress,
 } from "./pointer-policy.ts";
 export { type ItemInfo, type SelectionInfo, selectionInfo } from "./selection-info.ts";

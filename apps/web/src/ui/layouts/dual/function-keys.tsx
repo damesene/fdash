@@ -14,13 +14,13 @@ export function FunctionKeys({ keymap, registry, context, run }: BarModel) {
     <FunctionKeyBar
       label={t("functionKeys.label")}
       keys={functionKeyItems((id) => registry.isEnabled(id, context)).map((item) => ({
-        commandId: item.commandId,
+        id: item.commandId,
         key: keymap.chordsOf(item.commandId)[0] ?? "",
         label: t(item.labelKey),
         icon: commandView(t, registry, item.commandId, context).icon,
         enabled: item.enabled,
       }))}
-      onRun={run}
+      onSelect={run}
     />
   );
 }

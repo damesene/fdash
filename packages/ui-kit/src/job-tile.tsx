@@ -3,36 +3,32 @@ import type { ReactNode } from "react";
 import { Button } from "./button.tsx";
 import { cn } from "./cn.ts";
 import { EMBEDDED_CLEAR, EMBEDDED_HOST, EmbeddedButton, EmbeddedMark } from "./embedded-button.tsx";
-
-/** A glyph button of a tile: the command it runs on the tile's job and its accessible name. */
-export interface JobTileButton {
-  readonly commandId: string;
-  /** The accessible name and tooltip, naming the job ("Start Copy · 3 items here"). */
-  readonly name: string;
-  /** Shown but not usable now; a press does nothing (it never falls through to the details). */
-  readonly disabled?: boolean;
-}
+import type { TileAction } from "./tile-action.tsx";
 
 /** One job as a tile: a chip of the jobs bar or a row of the jobs list (owner decision 2026-12-21). */
 export interface JobTileItem {
   readonly id: string;
   /** The short label shown, truncated with an ellipsis ("Copy · 3 items"). */
-  readonly label: string;
+  readonly text: string;
   /** The tile's accessible name and tooltip, the long label (`Copy "a.txt" to /work/dst`). */
-  readonly name: string;
+  readonly label: string;
   /**
    * `waiting`: not started (tinted); `failed`: failed or interrupted (danger tint and border);
    * `muted`: cancelled (muted text).
    */
   readonly tone: "plain" | "waiting" | "failed" | "muted";
-  /** The glyph button at the start: Start (a not-started job), Retry (a failed one) or Answer. */
-  readonly lead?: JobTileButton & { readonly icon: "start" | "retry" | "answer" };
+  /**
+   * The glyph button at the start: Start (a not-started job), Retry (a failed one) or Answer; its
+   * `icon` is the glyph and its `tone` the colour (`primary` draws it filled). A disabled one does
+   * nothing (a press never falls through to the details).
+   */
+  readonly lead?: TileAction & { readonly icon: "start" | "retry" | "answer" };
   /** A glyph at the start that is no button: queued (hourglass), done (check) or cancelled. */
   readonly marker?: "queued" | "done" | "cancelled";
-  /** The X at the end: Discard, Cancel or Remove. */
-  readonly end?: JobTileButton;
+  /** The X at the end: Discard, Cancel or Remove (its `icon` defaults to the X). */
+  readonly end?: TileAction;
   /** The rest of a chip: opens the job's details. A row has none (its label is text). */
-  readonly details?: JobTileButton;
+  readonly details?: TileAction;
   /** The background fills from the left (running, or full when done); `fraction` absent while unknown. */
   readonly progress?: { readonly label: string; readonly fraction?: number };
 }
@@ -90,14 +86,15 @@ export function JobTile({
 }: {
   readonly item: JobTileItem;
   readonly shape: "chip" | "row";
-  readonly onAction: (jobId: string, commandId: string) => void;
+  /** A glyph or the details were pressed: the tile's job and the action's `id`. */
+  readonly onAction: (jobId: string, actionId: string) => void;
   /** The row the list shows in view (a chip's details). */
   readonly current?: boolean;
   /** A row's second line: details and extra buttons. */
   readonly children?: ReactNode;
 }) {
-  const run = (button: JobTileButton) => {
-    if (button.disabled !== true) onAction(item.id, button.commandId);
+  const run = (action: TileAction) => {
+    if (action.disabled !== true) onAction(item.id, action.id);
   };
   const { lead, end, progress, details, marker } = item;
   const percent =
@@ -106,7 +103,7 @@ export function JobTile({
       : Math.round(Math.min(1, Math.max(0, progress.fraction)) * 100);
   return (
     <li
-      aria-label={item.name}
+      aria-label={item.label}
       data-job-id={item.id}
       aria-current={current ? "true" : undefined}
       className={cn(tile({ tone: item.tone, shape }), EMBEDDED_HOST)}
@@ -131,9 +128,9 @@ export function JobTile({
       {lead === undefined ? null : (
         <EmbeddedButton
           icon={lead.icon}
-          label={lead.name}
-          tone={lead.icon === "retry" ? "danger" : "accent"}
-          filled={lead.icon === "start"}
+          label={lead.label}
+          tone={lead.tone === "danger" ? "danger" : lead.tone === undefined ? "muted" : "accent"}
+          filled={lead.tone === "primary"}
           disabled={lead.disabled === true}
           onClick={() => run(lead)}
         />
@@ -145,27 +142,27 @@ export function JobTile({
             padding(item, shape),
           )}
         >
-          <span className="min-w-0 truncate">{item.label}</span>
+          <span className="min-w-0 truncate">{item.text}</span>
           {children}
         </div>
       ) : (
         <Button
           variant="ghost"
-          aria-label={details.name}
-          title={item.name}
+          aria-label={details.label}
+          title={item.label}
           onClick={() => run(details)}
           className={cn(
             "h-full min-w-0 flex-1 justify-start rounded-none border-0 text-[color:inherit] focus-visible:ring-inset",
             padding(item, shape),
           )}
         >
-          <span className="min-w-0 truncate">{item.label}</span>
+          <span className="min-w-0 truncate">{item.text}</span>
         </Button>
       )}
       {end === undefined ? null : (
         <EmbeddedButton
-          icon="discard"
-          label={end.name}
+          icon={end.icon ?? "discard"}
+          label={end.label}
           disabled={end.disabled === true}
           onClick={() => run(end)}
         />

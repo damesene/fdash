@@ -45,7 +45,7 @@ export function DropMenu({ question, onChoose, onClose }: DropMenuProps) {
   }));
   return (
     <Menu
-      title={t("drag.menuTitle", { count: question.items.length })}
+      label={t("drag.menuTitle", { count: question.items.length })}
       items={items}
       anchor={pointAnchor(question.x, question.y)}
       popupOnTouch

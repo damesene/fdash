@@ -79,7 +79,7 @@ function FolderButtons({
     <FieldGroup label={label}>
       <ChoiceList
         choices={folders.map((folder) => ({
-          key: JSON.stringify(folder.path),
+          id: JSON.stringify(folder.path),
           label: folder.name,
           onSelect: () => onOpen(folder.path),
         }))}
@@ -153,7 +153,7 @@ function Browse({
           <ChoiceList
             busy={listing.isPending}
             choices={subfolders.map((entry) => ({
-              key: JSON.stringify(entry.path),
+              id: JSON.stringify(entry.path),
               label: formatSegmentDisplay(entry.path.segments.at(-1) ?? entry.displayName),
               onSelect: () => onOpen(entry.path),
             }))}

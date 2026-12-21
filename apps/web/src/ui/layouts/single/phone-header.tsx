@@ -19,7 +19,7 @@ export function PhoneHeader({ menuOpen, openMenu, tabs }: PhoneHeaderProps) {
   return (
     <TitleBar className="flex items-center gap-x-1 pr-(--fd-titlebar-end) pl-[calc(var(--fd-titlebar-start)+var(--fd-space))]">
       <h1 className="m-0 flex shrink-0">
-        <AppMenuButton iconSrc={APP_ICON_SRC} name={t("app.title")} expanded={menuOpen} onOpen={openMenu} />
+        <AppMenuButton iconSrc={APP_ICON_SRC} label={t("app.title")} expanded={menuOpen} onOpen={openMenu} />
       </h1>
       {tabs}
     </TitleBar>

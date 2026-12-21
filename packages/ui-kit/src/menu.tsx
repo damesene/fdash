@@ -33,7 +33,7 @@ export interface MenuAnchor {
 
 export interface MenuProps {
   /** The accessible name of the menu (and the heading of the sheet or dialog that holds it). */
-  readonly title: string;
+  readonly label: string;
   readonly items: readonly MenuItem[];
   /** Runs an item; `onClose` is called first, so the menu is gone before the item runs. */
   readonly onSelect: (id: string) => void;
@@ -73,11 +73,11 @@ export function useMenuPopup(): "menu" | "dialog" {
  * wrapping); disabled items are skipped. Focus starts on the preferred item, else the first
  * enabled one, and returns where it was when the menu closes. The browser's own context menu never opens over it.
  */
-export function Menu({ title, items, onSelect, onClose, anchor, popupOnTouch = false }: MenuProps) {
+export function Menu({ label, items, onSelect, onClose, anchor, popupOnTouch = false }: MenuProps) {
   const input = useInputDensity();
   const list = (
     <MenuList
-      title={title}
+      label={label}
       items={items}
       onSelect={(id) => {
         onClose();
@@ -87,14 +87,14 @@ export function Menu({ title, items, onSelect, onClose, anchor, popupOnTouch = f
   );
   if (input === "coarse" && !(popupOnTouch && anchor !== undefined)) {
     return (
-      <Sheet title={title} onClose={onClose}>
+      <Sheet title={label} onClose={onClose}>
         {list}
       </Sheet>
     );
   }
-  if (anchor === undefined) return <AtFocusedElement title={title} onClose={onClose} list={list} />;
+  if (anchor === undefined) return <AtFocusedElement label={label} onClose={onClose} list={list} />;
   return (
-    <MenuDropdown title={title} anchor={anchor} onClose={onClose}>
+    <MenuDropdown label={label} anchor={anchor} onClose={onClose}>
       {list}
     </MenuDropdown>
   );
@@ -105,7 +105,7 @@ export function Menu({ title, items, onSelect, onClose, anchor, popupOnTouch = f
  * rendered first to read it (before focus moves into the menu), then the popup.
  */
 function AtFocusedElement(props: {
-  readonly title: string;
+  readonly label: string;
   readonly onClose: () => void;
   readonly list: ReactNode;
 }) {
@@ -118,20 +118,20 @@ function AtFocusedElement(props: {
   }, []);
   if (anchor === null) return <span ref={probe} hidden />;
   return (
-    <MenuDropdown title={props.title} anchor={anchor} onClose={props.onClose}>
+    <MenuDropdown label={props.label} anchor={anchor} onClose={props.onClose}>
       {props.list}
     </MenuDropdown>
   );
 }
 
 interface MenuDropdownProps {
-  readonly title: string;
+  readonly label: string;
   readonly anchor: MenuAnchor;
   readonly onClose: () => void;
   readonly children: ReactNode;
 }
 
-function MenuDropdown({ title, anchor, onClose, children }: MenuDropdownProps) {
+function MenuDropdown({ label, anchor, onClose, children }: MenuDropdownProps) {
   const container = usePortalContainer();
   const focus = useFocusReturn();
   useBackEntry(onClose);
@@ -146,7 +146,7 @@ function MenuDropdown({ title, anchor, onClose, children }: MenuDropdownProps) {
       <Popover.Anchor virtualRef={{ current: anchor }} />
       <Popover.Portal container={container}>
         <Popover.Content
-          aria-label={title}
+          aria-label={label}
           side="bottom"
           align="start"
           collisionPadding={8}
@@ -166,15 +166,15 @@ function MenuDropdown({ title, anchor, onClose, children }: MenuDropdownProps) {
 }
 
 interface MenuListProps {
-  readonly title: string;
+  readonly label: string;
   readonly items: readonly MenuItem[];
   readonly onSelect: (id: string) => void;
 }
 
-function MenuList({ title, items, onSelect }: MenuListProps) {
+function MenuList({ label, items, onSelect }: MenuListProps) {
   return (
     <RovingFocus.Root asChild orientation="vertical" loop>
-      <div role="menu" aria-label={title} aria-orientation="vertical" className="grid gap-(--fd-control-gap)">
+      <div role="menu" aria-label={label} aria-orientation="vertical" className="grid gap-(--fd-control-gap)">
         {items.map((item) => (
           <Fragment key={item.id}>
             {item.separatorBefore === true ? <hr className="my-0.5 h-px w-full border-0 bg-border" /> : null}

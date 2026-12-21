@@ -5,6 +5,7 @@ import {
   clipboardDrafts,
   type DeviceSettingsStore,
   INITIAL_QUESTION_STATE,
+  mouseSettings,
   type NavigationController,
   nameCollator,
   type Platform,
@@ -172,7 +173,7 @@ export function AppShell({
     pageSizes,
     run,
     openFile: shell.openFile,
-    mouseSelection: shape.deviceSettings.mouseSelection,
+    mouse: mouseSettings(shape.deviceSettings),
     menus,
   });
   const drag = useShellDrag({

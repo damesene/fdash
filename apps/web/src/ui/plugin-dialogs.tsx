@@ -88,7 +88,7 @@ export function ReportDialog({ shown, copyText, onNotice, onClose }: ReportDialo
     <Dialog
       title={title}
       onClose={onClose}
-      className="w-[min(56rem,calc(100vw-1rem))]"
+      className="w-(--fd-dialog-wide-width)"
       actions={
         <>
           <Button

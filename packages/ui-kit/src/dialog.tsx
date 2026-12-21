@@ -46,7 +46,7 @@ export function Dialog({ title, onClose, children, role = "dialog", className, .
           onKeyDown={enterRunsPrimary}
           className={cn(
             "fixed top-1/2 left-1/2 z-50 flex -translate-x-1/2 -translate-y-1/2 flex-col",
-            "w-[min(32rem,calc(100vw-1rem))] max-h-[calc(100dvh-1rem)] overflow-hidden",
+            "w-(--fd-dialog-width) max-h-(--fd-dialog-max-height) overflow-hidden",
             "rounded-lg border border-border bg-surface pt-4 text-fg wrap-anywhere outline-none",
             className,
           )}

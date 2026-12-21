@@ -4,9 +4,9 @@ import type { FileIconType } from "./file-type-icon.tsx";
 export interface TabStripTab {
   readonly id: string;
   /** The accessible name: the folder's name, or the whole path where names repeat. */
-  readonly title: string;
-  /** The folder's name, shown at the tab's end; the title when not given. */
-  readonly name?: string;
+  readonly label: string;
+  /** The folder's name, shown at the tab's end; the label when not given. */
+  readonly text?: string;
   /** Where the strip has tabs of the same name: the path's start before the name ("/media/"). */
   readonly start?: string;
   /** Where the strip has tabs of the same name: the folders kept between start and name ("…/a/"). */

@@ -9,7 +9,7 @@ import {
   IDLE_POINTER,
   leftClick,
   type MenuScope,
-  type MouseSelection,
+  type MouseSettings,
   type PanelIndex,
   type PointerIntent,
   type PointerState,
@@ -26,8 +26,8 @@ import type { WorkspaceStore } from "../workspace/workspace-store.ts";
 export interface ListMouseDeps {
   readonly store: WorkspaceStore;
   readonly rowsRef: RefObject<readonly [readonly Row[], readonly Row[]]>;
-  /** The device setting "Mouse selection". */
-  readonly mode: MouseSelection;
+  /** The device settings "Mouse selection" and "Right button". */
+  readonly mouse: MouseSettings;
   readonly run: (commandId: string) => void;
   /** Opens the file context menu at `anchor`, acting on `scope`. */
   readonly openFileMenu: (anchor: MenuAnchor, scope: MenuScope) => void;
@@ -75,14 +75,14 @@ export function useListMouse(deps: ListMouseDeps) {
   };
 
   const onListPointer = (panel: PanelIndex) => (event: ListPointerEvent) => {
-    const { store, rowsRef, mode } = latest.current;
+    const { store, rowsRef, mouse } = latest.current;
     const tab = activeTab(store.getState(), panel);
     const rows = rowsRef.current[panel];
     switch (event.phase) {
       case "down": {
         clearTimeout(timer.current);
         clearTimeout(ringTimer.current);
-        step(panel, pointerDown(mode, tab, rows, event));
+        step(panel, pointerDown(mouse, tab, rows, event));
         const pressed = state.current.right;
         if (pressed !== null) {
           ringTimer.current = setTimeout(
@@ -110,7 +110,7 @@ export function useListMouse(deps: ListMouseDeps) {
         return;
       case "up":
         clearTimeout(timer.current);
-        step(panel, pointerUp(mode, state.current, tab, rows, event));
+        step(panel, pointerUp(mouse.selection, state.current, tab, rows, event));
         return;
       case "cancel":
         clearTimeout(timer.current);
@@ -121,10 +121,12 @@ export function useListMouse(deps: ListMouseDeps) {
 
   /** A left click on a row with a mouse or pen (fingers and the row icon have their own rules). */
   const onMouseClick = (panel: PanelIndex, index: number, click: RowClick) => {
-    const { store, rowsRef, mode } = latest.current;
+    const { store, rowsRef, mouse } = latest.current;
     store.dispatch({ type: "focusPanel", panel });
     const tab = activeTab(store.getState(), panel);
-    for (const action of leftClick(mode, tab, rowsRef.current[panel], index, click)) store.dispatch(action);
+    for (const action of leftClick(mouse.selection, tab, rowsRef.current[panel], index, click)) {
+      store.dispatch(action);
+    }
   };
 
   return { onListPointer, onMouseClick, hold };

@@ -82,6 +82,54 @@ test("the right button held opens the file menu at the pointer, never the browse
   await app.left.expectCursor("b.txt");
 });
 
+test("Ctrl+right press opens the file menu at once at the pointer, marking nothing", async ({ page }) => {
+  const app = new FdashApp(page);
+  await openSrc(app);
+  await app.mouse.watchNativeMenus();
+  await app.mouse.rightClick(app.left.row("a.txt"));
+  await app.left.expectSelected(["a.txt"]);
+  // A quick press, no hold: the menu opens at once, the marks stay as they were.
+  const point = await app.mouse.ctrlRightClick(app.left.row("b.txt"));
+  await app.menus.expectOpen(FILE_MENU);
+  await app.menus.expectAt(FILE_MENU, point);
+  await app.mouse.expectNoNativeMenu();
+  await app.menus.close(FILE_MENU);
+  await app.left.expectSelected(["a.txt"]);
+  await app.left.expectCursor("b.txt");
+});
+
+test("Right button reversed: a right press opens the menu at once, Ctrl+right press marks and paints", async ({
+  page,
+}) => {
+  const app = new FdashApp(page);
+  await openSrc(app);
+  await app.openSettings();
+  // The setting belongs to the Total Commander mode: Standard disables it.
+  await app.settings.expectRightButtonEnabled(true);
+  await app.settings.chooseMouseSelection("Standard");
+  await app.settings.expectRightButtonEnabled(false);
+  await app.settings.chooseMouseSelection("Total Commander");
+  await app.settings.chooseRightButton("Opens the menu, Ctrl marks");
+  await app.settings.save();
+  await app.mouse.watchNativeMenus();
+  const point = await app.mouse.rightClickAtCentre(app.left.row("b.txt"));
+  await app.menus.expectOpen(FILE_MENU);
+  await app.menus.expectAt(FILE_MENU, point);
+  await app.mouse.expectNoNativeMenu();
+  await app.menus.close(FILE_MENU);
+  await app.left.expectSelected([]);
+  await app.left.expectCursor("b.txt");
+  await app.mouse.ctrlRightClick(app.left.row("a.txt"));
+  await app.left.expectSelected(["a.txt"]);
+  await app.menus.expectClosed(FILE_MENU);
+  await app.mouse.rightDragAcross([app.left.row("b.txt"), app.left.row("c.txt")], { ctrl: true });
+  await app.left.expectSelected(["a.txt", "b.txt", "c.txt"]);
+  await app.menus.expectClosed(FILE_MENU);
+  // A plain left click still only moves the cursor.
+  await app.left.click("a.txt");
+  await app.left.expectSelected(["a.txt", "b.txt", "c.txt"]);
+});
+
 test("Shift+F10 opens the file menu at the cursor row", async ({ page }) => {
   const app = new FdashApp(page);
   await openSrc(app);

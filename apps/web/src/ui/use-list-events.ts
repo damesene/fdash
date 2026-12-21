@@ -5,7 +5,7 @@ import {
   inSelectionMode,
   longPressRow,
   type MenuScope,
-  type MouseSelection,
+  type MouseSettings,
   type PanelIndex,
   type Platform,
   type Row,
@@ -28,8 +28,8 @@ export interface ListEventsDeps {
   readonly pageSizes: RefObject<[number, number]>;
   readonly run: (commandId: string) => void;
   readonly openFile: (path: VfsPathDto) => void;
-  /** The device setting "Mouse selection" (web-core pointer policy). */
-  readonly mouseSelection: MouseSelection;
+  /** The device settings "Mouse selection" and "Right button" (web-core pointer policy). */
+  readonly mouse: MouseSettings;
   readonly menus: {
     /** Opens the file context menu at `anchor`, acting on `scope`. */
     readonly openFileMenu: (anchor: MenuAnchor, scope: MenuScope) => void;
@@ -54,7 +54,7 @@ export function useListEvents(deps: ListEventsDeps) {
   const mouse = useListMouse({
     store: deps.store,
     rowsRef: deps.rowsRef,
-    mode: deps.mouseSelection,
+    mouse: deps.mouse,
     run: deps.run,
     openFileMenu: deps.menus.openFileMenu,
   });

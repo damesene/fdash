@@ -140,8 +140,8 @@ export function SingleWorkspace(props: SingleWorkspaceProps) {
       <div className="relative grid min-h-0 min-w-0 overflow-hidden">
         <PullIndicator
           {...pull.indicator}
-          name={t("single.pullStatus")}
-          label={
+          label={t("single.pullStatus")}
+          text={
             pull.indicator.phase === "refreshing"
               ? t("single.refreshing")
               : pull.indicator.phase === "armed"

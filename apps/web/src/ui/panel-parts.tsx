@@ -97,7 +97,7 @@ export function TabList(props: TabListProps) {
   const rows = useMemo(() => {
     if (tab.selection.length === 0) return cells;
     const selected = new Set(tab.selection.map(nameKey));
-    return cells.map((cell) => (selected.has(cell.key) ? { ...cell, selected: true } : cell));
+    return cells.map((cell) => (selected.has(cell.id) ? { ...cell, selected: true } : cell));
   }, [cells, tab.selection]);
   const cursorIndex = cursorIndexOf(view.rows, tab.cursor);
   const { viewportRef, onListElement } = props;
@@ -116,7 +116,7 @@ export function TabList(props: TabListProps) {
       <div className="grid content-start justify-items-start gap-3 p-4">
         <StatusMessage
           tone="error"
-          title={t("panel.cannotList")}
+          text={t("panel.cannotList")}
           detail={view.error === undefined ? "" : errorText(t, view.error.error)}
         />
         {view.error?.error.kind === "api" && view.error.error.code === "NOT_A_DIRECTORY" ? (
@@ -186,7 +186,7 @@ export function TabPathBar(props: TabPathBarProps) {
     <PathBar
       key={props.tab.id}
       label={props.label}
-      crumbs={crumbs.map((crumb, index) => ({ key: String(index), label: crumb.label }))}
+      crumbs={crumbs.map((crumb, index) => ({ id: String(index), label: crumb.label }))}
       current={Math.max(
         0,
         crumbs.findIndex((crumb) => sameLocation(crumb.location, location)),
@@ -290,7 +290,7 @@ function toFileListRow(
     const parent = { name: row.displayName, ext: "", size: "", modified: "", kind: row.kind };
     return {
       ...parent,
-      key: nameKey(row.name),
+      id: nameKey(row.name),
       icon: entryIcon(row),
       selected: false,
       hidden: false,
@@ -299,7 +299,7 @@ function toFileListRow(
     };
   }
   return {
-    key: nameKey(row.name),
+    id: nameKey(row.name),
     name: row.displayName,
     ext: extensionOf(row),
     size: row.kind === "file" && row.size !== undefined ? formats.size(row.size) : "",

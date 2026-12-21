@@ -5,7 +5,7 @@ import { usePortalContainer } from "./ui-root.tsx";
 
 export interface CornerPanelProps {
   /** The accessible name of the panel. */
-  readonly title: string;
+  readonly label: string;
   readonly open: boolean;
   /** A pinned panel stays open when the user clicks elsewhere, and on Escape. */
   readonly pinned: boolean;
@@ -29,10 +29,10 @@ export interface CornerPanelProps {
  * (a dialog a job asks with) does not close it; clicking the control again toggles it through the
  * owner. The anchor's hit areas are clipped to it (they would reach past the window). At most about
  * 60 % of the screen high (less where the space above the anchor is smaller) and as wide as the
- * window allows up to 40rem, so on a phone the full width less the collision padding.
+ * window allows up to `--fd-panel-width` (40rem), so on a phone the full width less the collision padding.
  */
 export function CornerPanel({
-  title,
+  label,
   open,
   pinned,
   onClose,
@@ -63,7 +63,7 @@ export function CornerPanel({
       <Popover.Portal container={container}>
         <Popover.Content
           ref={contentRef}
-          aria-label={title}
+          aria-label={label}
           side="top"
           align="end"
           collisionPadding={8}
@@ -74,7 +74,7 @@ export function CornerPanel({
           onEscapeKeyDown={(event) => {
             if (pinned) event.preventDefault();
           }}
-          className="z-40 flex max-h-[min(60dvh,var(--radix-popover-content-available-height))] w-[min(40rem,calc(100vw-1rem))] flex-col overflow-hidden rounded-t-md border border-b-0 border-border bg-surface text-fg shadow-md outline-none"
+          className="z-40 flex max-h-[min(60dvh,var(--radix-popover-content-available-height))] w-(--fd-panel-width) flex-col overflow-hidden rounded-t-md border border-b-0 border-border bg-surface text-fg shadow-md outline-none"
         >
           {closeOnBack ? <CloseOnBack onClose={onClose} /> : null}
           {children}

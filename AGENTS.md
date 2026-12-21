@@ -193,8 +193,9 @@ Additional rules:
   per-component or global style files; the only `.css` file is `packages/ui-kit/src/theme.css`,
   holding the Tailwind imports, `@theme` tokens and the html/body/#root base, never class selectors.
 - Design tokens are CSS variables named `--fd-*` (colours, fonts, spacing, radius, density). Use
-  them through Tailwind utilities; never hard-code colours or pixel sizes (`[13px]`, `#fff`,
-  `rgb(...)`) in class names.
+  them through Tailwind utilities; never hard-code colours or sizes (`[13px]`, `[0.3rem]`,
+  `[1em]`, `#fff`, `rgb(...)`) in class names: a width or padding is a token (`--fd-dialog-width`,
+  `--fd-line-pad-y`).
 - Colours come in two tiers in `theme.css`: the primitive palette (`--fd-palette-*`, the only
   colour literals) is used by `theme.css` alone; components use semantic tokens named by role
   (`--fd-header-bg`, `--fd-selected-fg`, `--fd-cursor-outline`), through utilities of the same
@@ -218,6 +219,17 @@ Additional rules:
   `embedded-buttons.test.ts`, ESLint (raw
   `<button>`, `<dialog>`, `input type=button` and `role="menu"` are banned in apps/web) and
   dependency-cruiser (`radix-only-in-ui-kit`, proven in `rules.test.ts`).
+
+## Component API
+
+- ui-kit props and item types use one naming convention: `label` is the accessible name (and the
+  tooltip), `text` the visible text where it differs, `id` an item's id, `onSelect(id)` (or
+  `onAction(..., id)`) the choice of an item. `title` is only a visible heading that names its
+  region (a dialog, a sheet, a section, a column). ui-kit knows no commands: no `commandId`;
+  apps/web maps command ids to item ids. One model per kind of thing (the jobs UI's buttons are
+  all `TileAction`).
+- Enforced by `tooling/architecture/src/component-api.test.ts` (a TypeScript AST scan of ui-kit's
+  exported types; the allowed `title`, `name` and `key` fields are listed with reasons).
 
 ## Layout and input
 

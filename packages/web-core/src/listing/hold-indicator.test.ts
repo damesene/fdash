@@ -15,6 +15,7 @@ import {
   type ListPointer,
   MOUSE_BUTTON,
   type MouseSelection,
+  type MouseSettings,
   pointerDown,
   pointerMove,
   pointerUp,
@@ -40,12 +41,14 @@ const PRESS = 1000;
 const right = (index: number | null, time: number, x = 40, y = 60): ListPointer => ({
   index,
   button: MOUSE_BUTTON.right,
+  ctrl: false,
   x,
   y,
   time,
 });
-const press = (mode: MouseSelection = "totalCommander") =>
-  pointerDown(mode, tab, rows, right(1, PRESS)).state;
+const TOTAL_COMMANDER: MouseSettings = { selection: "totalCommander", rightButton: "marks" };
+const press = (selection: MouseSelection = "totalCommander") =>
+  pointerDown({ ...TOTAL_COMMANDER, selection }, tab, rows, right(1, PRESS)).state;
 
 describe("the ring at the pointer while the right button is held", () => {
   it("shows only after the delay, at the press, filling from empty to full until the menu opens", () => {
@@ -89,7 +92,7 @@ describe("the ring at the pointer while the right button is held", () => {
   it("never shows without a held right button or in the Standard mode (the menu opens on the release)", () => {
     expect(holdIndicator(IDLE_POINTER, PRESS + 200)).toBeNull();
     expect(holdIndicator(press("standard"), PRESS + 200)).toBeNull();
-    const left = pointerDown("totalCommander", tab, rows, { ...right(1, PRESS), button: MOUSE_BUTTON.left });
+    const left = pointerDown(TOTAL_COMMANDER, tab, rows, { ...right(1, PRESS), button: MOUSE_BUTTON.left });
     expect(holdIndicator(left.state, PRESS + 200)).toBeNull();
   });
 });
