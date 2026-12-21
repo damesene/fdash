@@ -1,6 +1,7 @@
 import * as RadixDialog from "@radix-ui/react-dialog";
 import type { ReactNode } from "react";
 import { cn } from "./cn.ts";
+import { ACTIONS_ATTRIBUTE } from "./dialog-primary.ts";
 
 /** What every modal view (`Dialog`, `Sheet`, `Modal`) offers besides its title and body. */
 export interface DialogSlots {
@@ -10,8 +11,9 @@ export interface DialogSlots {
    */
   readonly actions?: ReactNode;
   /**
-   * Makes body and actions one form: Enter in a field and a `type="submit"` action submit it. The
-   * dialog prevents the page navigation; the owner only decides what submitting does.
+   * Makes body and actions one form: a `type="submit"` action submits it. The dialog prevents the
+   * page navigation; the owner only decides what submitting does. Enter anywhere in the view runs
+   * the primary action, form or not (`dialog-primary.ts`).
    */
   readonly onSubmit?: () => void;
   /** Marks the form busy (`aria-busy`) while an answer is on its way. */
@@ -47,6 +49,7 @@ export function DialogFrame(props: DialogFrameProps) {
       {actions === undefined ? null : (
         // A fieldset (role group) without a legend: the bar groups the buttons, the title names the dialog.
         <fieldset
+          {...{ [ACTIONS_ATTRIBUTE]: "" }}
           className={cn(
             "m-0 flex min-w-0 shrink-0 flex-wrap justify-end gap-2 coarse:gap-(--fd-control-gap)",
             "border-0 border-t border-border pt-3 pb-[calc(var(--spacing)*3+var(--fd-safe-bottom))]",

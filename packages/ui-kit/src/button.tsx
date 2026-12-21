@@ -50,5 +50,6 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 export function Button({ variant, size, asChild = false, className, type, ...props }: ButtonProps) {
   const classes = cn(buttonVariants({ variant, size }), className);
   if (asChild) return <Slot className={classes} {...props} />;
-  return <button type={type ?? "button"} className={classes} {...props} />;
+  // The variant is also an attribute: a dialog finds its primary action by it (`dialog-primary.ts`).
+  return <button type={type ?? "button"} data-variant={variant} className={classes} {...props} />;
 }

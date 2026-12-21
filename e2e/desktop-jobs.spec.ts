@@ -43,9 +43,9 @@ test("copies with F5, moves with F6 and deletes with F8, each as a job", async (
   await app.left.click("a.txt");
   await app.press("F8");
   await app.fileDialog.expectOpen("Delete");
-  // Deleting starts on Cancel, so Enter alone deletes nothing.
-  await app.fileDialog.expectFocusedButton("Delete", "Cancel");
-  await app.fileDialog.confirm("Delete");
+  // Enter runs the primary action, here Delete (owner decision 2026-12-21).
+  await app.fileDialog.expectFocusedButton("Delete", "Delete");
+  await app.press("Enter");
   await app.fileDialog.expectClosed("Delete");
   await expect(app.left.row("a.txt")).toBeHidden();
   expect(existsSync(join(WORK_ROOT, "src", "a.txt"))).toBe(false);

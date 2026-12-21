@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { useBackEntry } from "./back-entry.tsx";
 import { cn } from "./cn.ts";
 import { DialogFrame, type DialogSlots } from "./dialog-frame.tsx";
+import { enterRunsPrimary } from "./dialog-primary.ts";
 import { useFocusReturn } from "./focus-return.ts";
 import { usePortalContainer } from "./ui-root.tsx";
 
@@ -20,7 +21,8 @@ export interface DialogProps extends DialogSlots {
 /**
  * A modal dialog (brief 11.10), shown while mounted: the rest of the page is inert, Tab stays
  * inside, Escape asks the owner to close it and closing returns focus to where it was. Focus starts
- * on the element marked `data-autofocus`, else on the first control. It fits a 320 px viewport;
+ * on the element marked `data-autofocus`, else on the first control of the body, else on the
+ * primary action; Enter runs the primary action (`dialog-primary.ts`). It fits a 320 px viewport;
  * when its content is taller than the screen only the body scrolls, the title and the `actions`
  * stay in view (`DialogFrame`).
  */
@@ -41,6 +43,7 @@ export function Dialog({ title, onClose, children, role = "dialog", className, .
           role={role}
           aria-describedby={undefined}
           {...focus}
+          onKeyDown={enterRunsPrimary}
           className={cn(
             "fixed top-1/2 left-1/2 z-50 flex -translate-x-1/2 -translate-y-1/2 flex-col",
             "w-[min(32rem,calc(100vw-1rem))] max-h-[calc(100dvh-1rem)] overflow-hidden",

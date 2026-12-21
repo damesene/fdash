@@ -1,4 +1,5 @@
 import { useRef } from "react";
+import { startOnPrimary } from "./dialog-primary.ts";
 
 interface AutoFocusHandlers {
   readonly onOpenAutoFocus: (event: Event) => void;
@@ -7,7 +8,8 @@ interface AutoFocusHandlers {
 
 /**
  * Focus handling of an overlay that is shown by mounting it (no Radix trigger): focus starts on the
- * element marked `data-autofocus` (else Radix picks the first control), and when the overlay goes
+ * element marked `data-autofocus`, else on a dialog's primary action when its body has no control
+ * (`startOnPrimary`), else Radix picks the first control; and when the overlay goes
  * away focus returns to the element that had it before, if that is still in the page and nothing
  * else took focus meanwhile (a menu item that starts editing the path focuses the path field;
  * Radix returns focus a task after the overlay closed). Radix would focus its trigger, which
@@ -21,7 +23,7 @@ export function useFocusReturn(): AutoFocusHandlers {
       if (!(content instanceof HTMLElement)) return;
       // Radix fires this before it moves focus, so the active element is still the one to return to.
       previous.current = content.ownerDocument.activeElement;
-      const start = content.querySelector<HTMLElement>("[data-autofocus]");
+      const start = content.querySelector<HTMLElement>("[data-autofocus]") ?? startOnPrimary(content);
       if (start !== null) {
         event.preventDefault();
         start.focus();

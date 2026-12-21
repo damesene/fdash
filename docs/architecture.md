@@ -556,7 +556,10 @@ shadcn/ui style, all in `ui-kit`.
   required), `Sheet` (bottom sheet), `Modal` (`Sheet` on coarse input, `Dialog` on fine); all three
   draw `DialogFrame`: title on top, a scrolling body, and their `actions` prop in a bar pinned to the
   bottom (with `onSubmit` the body and the bar are one form), so no dialog can scroll its buttons
-  away, `Menu`
+  away; Enter anywhere in them runs the bar's primary action (its submit button, else the one of
+  variant `primary` or `danger`), except in a text area, on a focused button or link and with a
+  modifier, and focus starts on that action when the body has no control (`dialog-primary.ts`),
+  `Menu`
   (sheet on coarse, a popup at the pointer or its anchor on fine), `Splitter`, `Toolbar` with `ToolbarButton`, `ToolbarItem` and
   `ToolbarSeparator` (roving focus), form controls `Input`, `Select`, `Checkbox`, `Field`,
   `FieldGroup`, `FormError`, `ChoiceList`, and `PullIndicator`. The app's components
