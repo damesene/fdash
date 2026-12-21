@@ -2,15 +2,13 @@ import {
   DndContext,
   type DragMoveEvent,
   type DragStartEvent,
-  MeasuringStrategy,
   pointerWithin,
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
 import type { VfsPathDto } from "@fdash/contracts";
-import { DragBadge } from "@fdash/ui-kit";
+import { DragBadge, fileListViewportIn } from "@fdash/ui-kit";
 import {
-  type ActionItem,
   activeTab,
   canStartDrag,
   type DropTarget,
@@ -19,18 +17,22 @@ import {
   dropOutcome,
   dropVerdict,
   type EntryNameDto,
-  isDropTarget,
   type PanelIndex,
+  scrollsAtEdges,
+  type TouchDropPreference,
   type WorkspaceState,
 } from "@fdash/web-core";
 import { type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { DropAction } from "../files/file-actions.ts";
 import type { PanelView } from "../panel/use-panel-view.ts";
 import type { DragEnvironment, DroppedItems } from "./drag-environment.ts";
 import { LongPressDragSensor, MouseDragSensor, sensorOptions } from "./drag-sensors.ts";
+import { type DirectDrop, type Dragged, startOf } from "./dragged.ts";
+import { DropMenu, type DropQuestion } from "./drop-menu.tsx";
 import { DropStateContext, DropZones } from "./drop-zones.ts";
+import { useEdgeScroll } from "./use-edge-scroll.ts";
 import { useFileDrop } from "./use-file-drop.ts";
+import { useSpringLoad } from "./use-spring-load.ts";
 
 /**
  * Where the last pointer went down in a list: the panel, and the row (`null`: blank space, the
@@ -41,45 +43,28 @@ export interface PressedRow {
   readonly index: number | null;
 }
 
-/** Items dropped with the mouse: copy or move them there at once. */
-export interface DirectDrop {
-  readonly items: readonly ActionItem[];
-  readonly targetDir: VfsPathDto;
-  readonly mode: "copy" | "move";
-  /**
-   * The tab whose selection was dragged, to clear once the job started (wherever focus is then);
-   * `null` when a row outside the selection was dragged alone: the selection stays.
-   */
-  readonly selectionOf: string | null;
-}
-
 export interface DragLayerProps {
   readonly pressed: RefObject<PressedRow | null>;
   readonly workspace: WorkspaceState;
   readonly views: readonly [PanelView, PanelView];
   readonly isWritable: (path: VfsPathDto) => boolean;
-  /** Hit tests and keys; without it (component tests) only dnd-kit's drop targets are known. */
+  /** Hit tests and keys; without it (component tests) no drop target is found. */
   readonly environment?: DragEnvironment;
-  readonly onDragging: (dragging: boolean) => void;
-  /** A mouse dropped items on a folder: copy, or move with Shift (Total Commander). */
+  /** What a finger's drop does: the device setting "Drop on touch" and the last choice. */
+  readonly touchDrop: TouchDropPreference;
+  /** A choice was made in the drop menu: the next one prefers it. */
+  readonly onTouchChoice: (mode: "copy" | "move") => void;
+  /** The clock of the spring-loaded tabs (the platform's). */
+  readonly now: () => number;
+  /** A finger rested on another tab: switch to it, the drag goes on in its list. */
+  readonly onSpringLoad: (tabId: string) => void;
+  /** Items dropped on a folder: copy or move them there (at once, or as chosen in the drop menu). */
   readonly onTransfer: (drop: DirectDrop) => void;
-  /** A finger dropped items on a tab: ask "Copy here" or "Move here" (no Shift on a phone). */
-  readonly onDrop: (action: DropAction) => void;
   /** Files from the computer were dropped on a folder: upload them there. */
   readonly onUpload: (targetDir: VfsPathDto, items: Promise<DroppedItems>) => void;
   /** A mouse drag started on a row outside the selection: that row moves (the cursor goes there). */
   readonly onDragFrom: (row: { readonly panel: PanelIndex; readonly name: EntryNameDto }) => void;
   readonly children: ReactNode;
-}
-
-interface Dragged {
-  readonly from: VfsPathDto;
-  readonly items: readonly ActionItem[];
-  /** The source tab when its selection is dragged, `null` for a single row outside it. */
-  readonly selectionOf: string | null;
-  readonly pointer: "mouse" | "touch";
-  /** Where the pointer was when the drag started. */
-  readonly start: { readonly x: number; readonly y: number };
 }
 
 interface Over {
@@ -89,13 +74,15 @@ interface Over {
 }
 
 /**
- * Dragging inside the app (brief 11.5, 11.6, 11.7 item 8; owner decision 2026-12-20). The mouse
- * drags after moving a few pixels; a finger drags after a long-press on an item already selected.
- * The drag image sits at the pointer: copy, move while Shift is held, or "not allowed". With the
- * mouse, what is under the pointer comes from the registered `DropZones` and a drop copies or
- * moves at once; a finger drops on the tab list and is asked. Files dragged in from the computer
- * are uploaded (`useFileDrop`). Every decision is web-core's (`dragPayload`, `dropVerdict`,
- * `dropOutcome`); this layer only reports the pointer and follows the outcome.
+ * Dragging inside the app (brief 11.5, 11.6, 11.7 item 8; owner decisions 2026-12-20 and
+ * 2026-12-21). The mouse drags after moving a few pixels; a finger after a long-press on an item
+ * already selected, and the drag stays in the list shown. The drag image sits at the pointer:
+ * copy, move or "not allowed". What is under the pointer comes from the registered `DropZones`.
+ * A mouse drop copies or moves at once (Shift moves); a finger's drop opens the drop menu at the
+ * drop point unless "Drop on touch" says always. A finger resting on another tab switches to it
+ * (`useSpringLoad`) and near a list's edge scrolls it (`useEdgeScroll`). Files dragged in from the
+ * computer are uploaded (`useFileDrop`). Every decision is web-core's (`dragPayload`,
+ * `dropVerdict`, `dropOutcome`, `springLoad`); this layer only reports the pointer and follows.
  */
 export function DragLayer(props: DragLayerProps) {
   const { t } = useTranslation();
@@ -103,9 +90,11 @@ export function DragLayer(props: DragLayerProps) {
   const [over, setOver] = useState<Over | null>(null);
   const [shift, setShift] = useState(false);
   const [cancelled, setCancelled] = useState(false);
+  const [question, setQuestion] = useState<DropQuestion | null>(null);
   const [zones] = useState(() => new DropZones());
   const latest = useRef(props);
   latest.current = props;
+  const finger = useRef((_x: number, _y: number) => undefined as void);
 
   const context = useMemo(
     () => ({
@@ -116,6 +105,7 @@ export function DragLayer(props: DragLayerProps) {
     [props.workspace, props.views, props.isWritable],
   );
   const fileHighlight = useFileDrop(props.environment, zones, context, props.onUpload);
+  const springLoad = useSpringLoad(props.now, (tabId) => latest.current.onSpringLoad(tabId));
 
   /** The pressed panel's tab and rows, and the row index (`null`: no row). */
   const pressed = () => {
@@ -136,6 +126,7 @@ export function DragLayer(props: DragLayerProps) {
         const at = pressed();
         return at !== null && canStartDrag(at.tab, at.rows, at.index, pointer);
       },
+      onFinger: (x, y) => finger.current(x, y),
     }),
   );
   const sensors = useSensors(
@@ -163,13 +154,43 @@ export function DragLayer(props: DragLayerProps) {
     if (now.dragged === null || now.over === null || now.over.target === null) return null;
     const items = { from: now.dragged.from, paths: now.dragged.items.map((item) => item.path) };
     const gesture = { pointer: now.dragged.pointer, shift: now.shift };
-    return dropOutcome(dropVerdict(context, now.over.target, items, gesture), now.dragged.pointer);
+    const verdict = dropVerdict(context, now.over.target, items, gesture);
+    return dropOutcome(verdict, now.dragged.pointer, latest.current.touchDrop);
   };
   const outcome = outcomeOf({ dragged, over, shift });
   // dnd-kit may call a handler before the render that follows a state change: handlers read these.
   const live = useRef({ dragged, over, shift, cancelled });
   live.current = { dragged, over, shift, cancelled };
   const highlight = !cancelled && outcome !== null && outcome.kind !== "refused" ? outcome.highlight : null;
+
+  /** The pointer is at a point: what is under it now, and the spring-loaded tabs. */
+  const pointAt = (x: number, y: number) => {
+    const { dragged } = live.current;
+    if (dragged === null) return;
+    const target = environment === undefined ? null : zones.targetAt(environment, context.rowsOf, x, y);
+    live.current = { ...live.current, over: { x, y, target } };
+    setOver({ x, y, target });
+    const shownTabId = activeTab(latest.current.workspace).id;
+    springLoad({ target, pointer: dragged.pointer, shownTabId });
+  };
+  // A finger moved (the sensor reports it); the mouse goes through dnd-kit's move.
+  finger.current = (x, y) => {
+    if (live.current.dragged?.pointer === "touch") pointAt(x, y);
+  };
+
+  useEdgeScroll(
+    dragged !== null && scrollsAtEdges(dragged.pointer) && !cancelled,
+    () => {
+      const at = live.current.over;
+      const list = zones.listOf(latest.current.workspace.activePanel);
+      const viewport = list === undefined ? null : fileListViewportIn(list);
+      return at === null || viewport === null ? null : { list: viewport, x: at.x, y: at.y };
+    },
+    () => {
+      const at = live.current.over;
+      if (at !== null) pointAt(at.x, at.y);
+    },
+  );
 
   const start = (event: DragStartEvent) => {
     const at = pressed();
@@ -184,55 +205,52 @@ export function DragLayer(props: DragLayerProps) {
     setShift(activator.shift);
     setCancelled(false);
     setOver(null);
-    latest.current.onDragging(true);
+    if (next.pointer === "touch") pointAt(next.start.x, next.start.y);
   };
 
   const move = (event: DragMoveEvent) => {
     const { dragged } = live.current;
-    if (dragged === null) return;
-    const x = dragged.start.x + event.delta.x;
-    const y = dragged.start.y + event.delta.y;
-    const fromZones = environment === undefined ? null : zones.targetAt(environment, context.rowsOf, x, y);
-    const fromKit: unknown = event.over?.data.current;
-    const target =
-      dragged.pointer === "mouse" && fromZones !== null ? fromZones : isDropTarget(fromKit) ? fromKit : null;
-    live.current = { ...live.current, over: { x, y, target } };
-    setOver({ x, y, target });
+    if (dragged === null || dragged.pointer === "touch") return;
+    pointAt(dragged.start.x + event.delta.x, dragged.start.y + event.delta.y);
+  };
+
+  const finish = () => {
+    live.current = { dragged: null, over: null, shift: false, cancelled: false };
+    setDragged(null);
+    setOver(null);
+    springLoad(null);
   };
 
   const end = () => {
     const current = live.current.dragged;
+    const point = live.current.over;
     const result = live.current.cancelled ? null : outcomeOf(live.current);
-    live.current = { dragged: null, over: null, shift: false, cancelled: false };
-    setDragged(null);
-    setOver(null);
-    latest.current.onDragging(false);
-    if (current === null || result === null) return;
-    const { items } = current;
+    finish();
+    if (current === null || point === null || result === null) return;
+    const { items, selectionOf } = current;
     if (result.kind === "transfer") {
-      const { targetDir, mode } = result;
-      latest.current.onTransfer({ items, targetDir, mode, selectionOf: current.selectionOf });
+      latest.current.onTransfer({ items, targetDir: result.targetDir, mode: result.mode, selectionOf });
     } else if (result.kind === "ask") {
-      latest.current.onDrop({ kind: "drop", items, targetDir: result.targetDir, canMove: result.canMove });
+      const { targetDir, canMove, preferred } = result;
+      setQuestion({ items, targetDir, canMove, preferred, selectionOf, x: point.x, y: point.y });
     }
   };
 
   const count = dragged?.items.length ?? 0;
   const mode = cancelled || outcome === null ? "refused" : dragImageMode(outcome);
   return (
-    <DropStateContext.Provider value={{ zones, highlight: highlight ?? fileHighlight }}>
+    <DropStateContext.Provider
+      value={{ zones, highlight: highlight ?? fileHighlight, dragging: dragged !== null }}
+    >
       <DndContext
         sensors={sensors}
         collisionDetection={pointerWithin}
-        measuring={{ droppable: { strategy: MeasuringStrategy.Always } }}
+        // A finger's drag scrolls the list under it itself (`useEdgeScroll`), never the pager.
+        autoScroll={false}
         onDragStart={start}
         onDragMove={move}
         onDragEnd={end}
-        onDragCancel={() => {
-          setDragged(null);
-          setOver(null);
-          latest.current.onDragging(false);
-        }}
+        onDragCancel={finish}
       >
         {props.children}
         {dragged === null || over === null || cancelled ? null : (
@@ -245,20 +263,17 @@ export function DragLayer(props: DragLayerProps) {
           />
         )}
       </DndContext>
+      {question === null ? null : (
+        <DropMenu
+          question={question}
+          onClose={() => setQuestion(null)}
+          onChoose={(choice) => {
+            const { items, targetDir, selectionOf } = question;
+            latest.current.onTouchChoice(choice);
+            latest.current.onTransfer({ items, targetDir, mode: choice, selectionOf });
+          }}
+        />
+      )}
     </DropStateContext.Provider>
   );
-}
-
-/** The pointer kind, position and Shift of the event that started a drag. */
-function startOf(event: Event): Pick<Dragged, "pointer" | "start"> & { readonly shift: boolean } {
-  const touch =
-    "touches" in event && event.touches instanceof Object ? (event as TouchEvent).touches[0] : undefined;
-  if (touch !== undefined)
-    return { pointer: "touch", start: { x: touch.clientX, y: touch.clientY }, shift: false };
-  const pointer = event as PointerEvent;
-  return {
-    pointer: pointer.pointerType === "touch" ? "touch" : "mouse",
-    start: { x: pointer.clientX, y: pointer.clientY },
-    shift: pointer.shiftKey,
-  };
 }

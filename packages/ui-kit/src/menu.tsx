@@ -202,7 +202,10 @@ function MenuList({ title, items, onSelect }: MenuListProps) {
                   <span
                     aria-hidden="true"
                     data-testid="menu-item-icon"
-                    className="mr-2 flex shrink-0 text-muted-fg"
+                    className={cn(
+                      "mr-2 flex shrink-0",
+                      item.preferred === true ? "text-accent-fg" : "text-muted-fg",
+                    )}
                   >
                     <Icon name={item.icon} className="size-(--fd-icon-size)" />
                   </span>

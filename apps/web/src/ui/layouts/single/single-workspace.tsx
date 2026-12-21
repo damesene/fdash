@@ -13,6 +13,7 @@ import {
 } from "@fdash/web-core";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useDropState } from "../../../features/drag/drop-zones.ts";
 import { usePullToRefresh } from "../../../features/gestures/use-pull-to-refresh.ts";
 import { useTouchGestures } from "../../../features/gestures/use-touch-gestures.ts";
 import type { PanelView } from "../../../features/panel/use-panel-view.ts";
@@ -26,7 +27,7 @@ import {
   tabTitle,
 } from "../../panel-parts.tsx";
 import { Pager } from "./pager.tsx";
-import { DropTargetList, NeighbourTab, PAGE, pageKey, ShownTab } from "./single-pages.tsx";
+import { NeighbourTab, PAGE, pageKey, ShownTab } from "./single-pages.tsx";
 
 export interface SingleWorkspaceProps {
   readonly workspace: WorkspaceState;
@@ -59,11 +60,10 @@ export interface SingleWorkspaceProps {
   /** A finger was held on a row of the shown list (reported through `list.onRowPress`). */
   readonly onLongPress: () => void;
   readonly onRefresh: () => void;
-  readonly canSwipe: () => boolean;
+  /** Whether a horizontal swipe may page now, given whether items are dragged. */
+  readonly canSwipe: (dragging: boolean) => boolean;
   readonly onOpenFolder: (path: VfsPathDto) => void;
   readonly onOpenTabSet: (tabSetId: string) => void;
-  /** Items are being dragged: the tab strip becomes a list of drop targets (brief 11.7 item 8). */
-  readonly dragging: boolean;
   readonly viewportWidth: () => number;
 }
 
@@ -84,6 +84,9 @@ export function SingleWorkspace(props: SingleWorkspaceProps) {
   // finger goes down (a tab shown after another was scrolled starts at its own top, W-2).
   const shownList = useRef<HTMLDivElement | null>(null);
   const pull = usePullToRefresh(props.view.fetching, props.onRefresh);
+  // While items are dragged, the strip's tabs are drop targets that spring open (owner decision
+  // 2026-12-21); the drag layer says which one is under the finger.
+  const { zones, highlight, dragging } = useDropState();
   useTouchGestures(strip, {
     viewportWidth: props.viewportWidth,
     onLongPress: () => {
@@ -139,7 +142,14 @@ export function SingleWorkspace(props: SingleWorkspaceProps) {
     const tab = findTab(workspace, page.tabId);
     if (tab === undefined) return null;
     return index === current ? (
-      <ShownTab tab={tab} name={panelName(page.panel)} view={props.view} props={props} listRef={shownList} />
+      <ShownTab
+        tab={tab}
+        panel={page.panel}
+        name={panelName(page.panel)}
+        view={props.view}
+        props={props}
+        listRef={shownList}
+      />
     ) : (
       <NeighbourTab tab={tab} name={panelName(page.panel)} props={props} />
     );
@@ -158,6 +168,8 @@ export function SingleWorkspace(props: SingleWorkspaceProps) {
           onNewTab={props.onNewTab}
           onTabPress={setPressedTab}
           onTabMenu={props.onTabMenu}
+          tabRef={(tabId, element) => zones.tab(tabId, element)}
+          dropTabId={highlight?.kind === "tab" ? highlight.tabId : null}
         />
       </div>
       <div ref={setPathArea} className="min-w-0">
@@ -199,7 +211,7 @@ export function SingleWorkspace(props: SingleWorkspaceProps) {
           gestures={{
             viewportWidth: props.viewportWidth,
             listAtTop: () => shownList.current !== null && shownList.current.scrollTop <= 0,
-            canSwipe: props.canSwipe,
+            canSwipe: () => props.canSwipe(dragging),
             onLongPress: props.onLongPress,
             onPull: pull.onPull,
             onRefresh: pull.onRefresh,
@@ -207,7 +219,6 @@ export function SingleWorkspace(props: SingleWorkspaceProps) {
           onSnap={props.onSnap}
         />
       </div>
-      {props.dragging ? <DropTargetList workspace={workspace} roots={props.roots} /> : null}
       <StatusLine
         tab={shown}
         view={props.view}

@@ -9,7 +9,7 @@ import {
   type TabState,
   type WorkspaceState,
 } from "../workspace/workspace-state.ts";
-import { canStartDrag, dragPayload, isDropTarget } from "./drag-drop.ts";
+import { canStartDrag, dragPayload, scrollsAtEdges } from "./drag-drop.ts";
 
 const src: VfsPathDto = { rootId: "work", segments: ["src"] };
 const dst: VfsPathDto = { rootId: "work", segments: ["dst"] };
@@ -85,18 +85,9 @@ describe("dragPayload", () => {
   });
 });
 
-describe("isDropTarget", () => {
-  it("accepts tab and panel targets only", () => {
-    expect(isDropTarget({ kind: "tab", tabId: "x" })).toBe(true);
-    expect(isDropTarget({ kind: "panel", panel: 1 })).toBe(true);
-    expect(isDropTarget({ kind: "panel", panel: 2 })).toBe(false);
-    expect(isDropTarget({ kind: "row", panel: 0, name: "docs", index: 3 })).toBe(true);
-    expect(isDropTarget({ kind: "row", panel: 0, name: { bytes: "/w==" }, index: 3 })).toBe(true);
-    expect(isDropTarget({ kind: "row", panel: 0, index: 3 })).toBe(false);
-    expect(isDropTarget({ kind: "row", panel: 0, name: "docs", index: 0.5 })).toBe(false);
-    expect(isDropTarget({ kind: "row", panel: 1 })).toBe(false);
-    expect(isDropTarget({ kind: "tab" })).toBe(false);
-    expect(isDropTarget(null)).toBe(false);
-    expect(isDropTarget("tab")).toBe(false);
+describe("scrollsAtEdges", () => {
+  it("scrolls the list under a finger's drag near its edges, not the mouse's", () => {
+    expect(scrollsAtEdges("touch")).toBe(true);
+    expect(scrollsAtEdges("mouse")).toBe(false);
   });
 });

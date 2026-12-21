@@ -242,11 +242,6 @@ export function useFileActions(platform: Platform, events: FileActionEvents, oth
       };
       try {
         let targetDir: VfsPathDto | undefined;
-        if (action.kind === "drop") {
-          const source = action.items[0] === undefined ? undefined : parentOf(action.items[0].path)?.location;
-          if (source !== undefined && sameLocation(source, action.targetDir))
-            return fail({ kind: "sameFolder" });
-        }
         if (action.kind === "transfer" && input.targetText !== undefined) {
           const typed = input.targetText.trim();
           if (typed !== formatPathText(action.targetDir)) {
@@ -267,7 +262,6 @@ export function useFileActions(platform: Platform, events: FileActionEvents, oth
           action,
           {
             ...(input.conflictPolicy === undefined ? {} : { conflictPolicy: input.conflictPolicy }),
-            ...(input.mode === undefined ? {} : { mode: input.mode }),
             ...(input.name === undefined ? {} : { name: input.name }),
             ...(targetDir === undefined ? {} : { targetDir }),
           },

@@ -178,7 +178,7 @@ export function AppShell({
     mouseSelection: shape.deviceSettings.mouseSelection,
     menus,
   });
-  const { drag, dragging } = useShellDrag({
+  const drag = useShellDrag({
     store,
     workspace,
     views,
@@ -188,6 +188,7 @@ export function AppShell({
     events: notices.fileEvents,
     files,
     environment: dragEnvironment,
+    device: { settings: shape.deviceSettings, save: shape.saveDeviceSettings },
   });
   const panels = usePanelHandlers({
     t,
@@ -256,7 +257,6 @@ export function AppShell({
             listEvents,
             onLongPress: longPress,
             handlers: panels.handlers,
-            dragging,
             viewportWidth: () => shape.width,
             run,
             openFolder: panels.openFolder,

@@ -6,7 +6,6 @@ import {
   type VfsPathDto,
 } from "@fdash/contracts";
 import type {
-  ActionItem,
   CallOptions,
   ClientResult,
   CoreClient,
@@ -22,22 +21,9 @@ export interface ActionInput {
   readonly name?: PathSegmentDto;
   /** Where a transfer goes when the user changed the target (already resolved to a folder). */
   readonly targetDir?: VfsPathDto;
-  /** What a drop does: the button chosen in the action dialog. */
-  readonly mode?: "copy" | "move";
 }
 
-/**
- * Items dropped on a tab or the other panel (brief 11.5 "drag to tab"): the action dialog asks
- * "Copy here" or "Move here"; moving is offered only when the items may leave their folder.
- */
-export interface DropAction {
-  readonly kind: "drop";
-  readonly items: readonly ActionItem[];
-  readonly targetDir: VfsPathDto;
-  readonly canMove: boolean;
-}
-
-export type DialogAction = Exclude<FileAction, { readonly kind: "upload" }> | DropAction;
+export type DialogAction = Exclude<FileAction, { readonly kind: "upload" }>;
 
 /**
  * Prepares the plan of an action on the core and submits it as a job (brief 9: plan, then execute).
@@ -73,16 +59,6 @@ function preparePlan(client: CoreClient, action: DialogAction, input: ActionInpu
           kind: action.mode,
           sources: action.items.map((item) => item.path),
           targetDir: input.targetDir ?? action.targetDir,
-          conflictPolicy: input.conflictPolicy ?? "ask",
-        },
-        options,
-      );
-    case "drop":
-      return client.transferPlan(
-        {
-          kind: input.mode ?? "copy",
-          sources: action.items.map((item) => item.path),
-          targetDir: action.targetDir,
           conflictPolicy: input.conflictPolicy ?? "ask",
         },
         options,

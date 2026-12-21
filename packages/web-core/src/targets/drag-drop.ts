@@ -28,28 +28,6 @@ export type DropTarget =
       readonly index: number;
     };
 
-const isPanel = (value: unknown): value is PanelIndex => value === 0 || value === 1;
-
-const isName = (value: unknown): value is EntryNameDto =>
-  typeof value === "string" ||
-  (typeof value === "object" && value !== null && "bytes" in value && typeof value.bytes === "string");
-
-export function isDropTarget(value: unknown): value is DropTarget {
-  if (typeof value !== "object" || value === null || !("kind" in value)) return false;
-  if (value.kind === "tab") return "tabId" in value && typeof value.tabId === "string";
-  if (value.kind === "row") {
-    return (
-      "panel" in value &&
-      isPanel(value.panel) &&
-      "name" in value &&
-      isName(value.name) &&
-      "index" in value &&
-      Number.isInteger(value.index)
-    );
-  }
-  return value.kind === "panel" && "panel" in value && isPanel(value.panel);
-}
-
 export interface DragPayload {
   /** The folder the items are dragged from. */
   readonly from: VfsPathDto;

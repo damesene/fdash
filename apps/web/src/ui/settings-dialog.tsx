@@ -51,7 +51,8 @@ export function SettingsDialog({
     device.input !== deviceSettings.input ||
     device.newTabStart !== deviceSettings.newTabStart ||
     device.density !== deviceSettings.density ||
-    device.mouseSelection !== deviceSettings.mouseSelection;
+    device.mouseSelection !== deviceSettings.mouseSelection ||
+    device.touchDrop !== deviceSettings.touchDrop;
   const patch: SettingsPatch = {
     ...(theme === settings.theme ? {} : { theme }),
     ...(dateFormat === settings.dateFormat ? {} : { dateFormat }),
@@ -161,6 +162,18 @@ export function SettingsDialog({
             >
               <option value="currentFolder">{t("settings.newTabCurrent")}</option>
               <option value="homeRoot">{t("settings.newTabHome")}</option>
+            </Select>
+          </Field>
+          <Field label={t("settings.touchDrop")}>
+            <Select
+              value={device.touchDrop}
+              onChange={(event) =>
+                setDevice({ ...device, touchDrop: event.target.value as DeviceSettings["touchDrop"] })
+              }
+            >
+              <option value="ask">{t("settings.touchDropAsk")}</option>
+              <option value="copy">{t("settings.touchDropCopy")}</option>
+              <option value="move">{t("settings.touchDropMove")}</option>
             </Select>
           </Field>
         </FieldGroup>

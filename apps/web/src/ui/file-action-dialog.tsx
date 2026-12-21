@@ -55,9 +55,8 @@ export function FileActionDialog({
   );
   const [name, setName] = useState(initialName.text);
   const [target, setTarget] = useState(action.kind === "transfer" ? formatPathText(action.targetDir) : "");
-  const items =
-    action.kind === "transfer" || action.kind === "delete" || action.kind === "drop" ? action.items : [];
-  const choosesPolicy = action.kind === "transfer" || action.kind === "drop";
+  const items = action.kind === "transfer" || action.kind === "delete" ? action.items : [];
+  const choosesPolicy = action.kind === "transfer";
   const needsName = action.kind === "mkdir" || action.kind === "rename";
   const parsedName = needsName ? parseEditedName(name, initialName.escaped) : null;
   const original = action.kind === "rename" ? action.item.path.segments.at(-1) : undefined;
@@ -81,14 +80,6 @@ export function FileActionDialog({
             if (parsedName !== null && nameUsable) onConfirm({ name: parsedName });
             return;
           }
-          if (action.kind === "drop") {
-            // Enter copies: the safe choice of the two buttons.
-            const submitter = event.nativeEvent.submitter;
-            const mode =
-              submitter instanceof HTMLButtonElement && submitter.value === "move" ? "move" : "copy";
-            onConfirm({ conflictPolicy: policy, mode });
-            return;
-          }
           onConfirm(action.kind === "transfer" ? { conflictPolicy: policy, targetText: target } : {});
         }}
       >
@@ -96,14 +87,6 @@ export function FileActionDialog({
           <p>{t(`fileActions.${action.mode}.question`, { count: items.length })}</p>
         ) : null}
         {action.kind === "delete" ? <p>{t("fileActions.delete.question", { count: items.length })}</p> : null}
-        {action.kind === "drop" ? (
-          <p>
-            {t("fileActions.drop.question", {
-              count: items.length,
-              target: formatPathText(action.targetDir),
-            })}
-          </p>
-        ) : null}
         {items.length > 0 ? (
           <ul className={ITEMS} aria-label={t("fileActions.items")}>
             {items.slice(0, LISTED).map((item) => (
@@ -167,26 +150,15 @@ export function FileActionDialog({
           >
             {t("fileActions.cancel")}
           </Button>
-          {action.kind === "drop" ? (
-            <>
-              <Button type="submit" variant="primary" value="copy" disabled={busy} data-autofocus="">
-                {t("fileActions.drop.copy")}
-              </Button>
-              <Button type="submit" value="move" disabled={busy || !action.canMove}>
-                {t("fileActions.drop.move")}
-              </Button>
-            </>
-          ) : (
-            <Button
-              type="submit"
-              variant={action.kind === "delete" ? "danger" : "primary"}
-              disabled={busy || (needsName && !nameUsable) || !targetUsable}
-              // Without a field, the confirming button takes focus.
-              data-autofocus={action.kind === "transfer" ? "" : undefined}
-            >
-              {confirmLabel}
-            </Button>
-          )}
+          <Button
+            type="submit"
+            variant={action.kind === "delete" ? "danger" : "primary"}
+            disabled={busy || (needsName && !nameUsable) || !targetUsable}
+            // Without a field, the confirming button takes focus.
+            data-autofocus={action.kind === "transfer" ? "" : undefined}
+          >
+            {confirmLabel}
+          </Button>
         </DialogActions>
       </form>
     </Dialog>
