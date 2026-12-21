@@ -1,0 +1,22 @@
+# Caddy in front of Authelia and fdash (deploy/compose.yml). Caddy obtains certificates for both
+# names automatically when they resolve to this host from the internet; for a LAN-only setup see
+# the Caddy documentation on `tls internal` or your own certificates.
+
+# The Authelia login portal.
+auth.example.com {
+	reverse_proxy authelia:9091
+}
+
+# fdash: every request is checked with Authelia first (forward authentication). An unauthenticated
+# browser is redirected to the login portal; only authenticated requests reach fdash.
+files.example.com {
+	forward_auth authelia:9091 {
+		uri /api/authz/forward-auth
+		# fdash v1 does not read these headers (it has a single built-in user); they are copied
+		# for a later version that takes the user from the proxy.
+		copy_headers Remote-User Remote-Groups Remote-Email Remote-Name
+	}
+	# Uploads stream through Caddy without a size limit of its own; fdash enforces
+	# uploads.maxFileMegabytes.
+	reverse_proxy fdash:8080
+}

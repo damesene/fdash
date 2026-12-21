@@ -1,0 +1,14 @@
+# Authelia users (file backend). REPLACE the example user before the first start.
+#
+# Create a password hash with:
+#   docker run --rm -it authelia/authelia:4.39 authelia crypto hash generate argon2
+# and paste the line after "Digest:" as the password below. Authelia does not start while the
+# placeholder is here.
+users:
+  alice:
+    disabled: false
+    displayname: "Alice Example"
+    password: "REPLACE-WITH-ARGON2ID-HASH"
+    email: alice@example.com
+    groups:
+      - admins

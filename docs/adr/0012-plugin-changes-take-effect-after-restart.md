@@ -25,7 +25,7 @@ these changes take effect only after a controlled restart; enabling and disablin
   `afterJobs` restarts when the running job count reaches zero.
 - **`ApplicationLifecycle` port**: `startId` (clients reload when it changes after reconnecting) and
   `restart()`. The Node adapter `ProcessExitLifecycle` runs the shutdown hook and exits with code 75;
-  Docker's `restart: unless-stopped` starts the container again (README, `docker-compose.example.yml`).
+  Docker's `restart: unless-stopped` starts the container again (README, `deploy/compose.yml`).
   A desktop shell implements the port its own way.
 - **Contracts**: `GET/POST/DELETE /api/v1/system/restart`, `RestartState`, WebSocket
   `system.restart { state }`, `holdReason: "restart"` on held queued jobs, and plugin DTOs with a
