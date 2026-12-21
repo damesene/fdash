@@ -1,0 +1,78 @@
+import { RuntimeFailure } from "@fdash/adapters-node";
+import type { OutgoingBinaryStream } from "@fdash/application";
+import { FakeClock, InMemoryRootRegistry, InMemoryVfs } from "@fdash/application/testing";
+import type { RootId } from "@fdash/domain";
+import { describe, expect, it } from "vitest";
+import { TaskFiles } from "./task-files.ts";
+
+const path = (rootId: string, ...names: string[]) => ({
+  rootId,
+  mounts: [],
+  segments: names.map((val) => ({ tag: "text" as const, val })),
+});
+
+function setup(files = 3) {
+  const clock = new FakeClock();
+  const vfs = new InMemoryVfs({ rootId: "media" as RootId, clock }).seedFile("/a.txt", "hello world");
+  for (let index = 0; index < files; index += 1)
+    vfs.seedFile(`/many/f${String(index).padStart(5, "0")}`, "x");
+  const chunks: Uint8Array[] = [];
+  let ended = false;
+  const stream: OutgoingBinaryStream = {
+    id: 7,
+    write: async (chunk) => void chunks.push(chunk),
+    end: async () => {
+      ended = true;
+    },
+    abort: () => undefined,
+  };
+  const taskFiles = new TaskFiles(
+    new InMemoryRootRegistry([vfs]),
+    () => stream,
+    new AbortController().signal,
+  );
+  return { taskFiles, chunks, ended: () => ended };
+}
+
+async function failureCode(promise: Promise<unknown>): Promise<string | undefined> {
+  try {
+    await promise;
+    return undefined;
+  } catch (error) {
+    return error instanceof RuntimeFailure ? error.error.code : "thrown";
+  }
+}
+
+describe("TaskFiles", () => {
+  it("stats and reads a file of a readable root over a stream", async () => {
+    const { taskFiles, chunks, ended } = setup();
+    expect(await taskFiles.stat(path("media", "a.txt"))).toMatchObject({
+      name: { tag: "text", val: "a.txt" },
+      kind: "file",
+      size: 11,
+    });
+    expect(await taskFiles.read(path("media", "a.txt"), 6, 5)).toBe(7);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(new TextDecoder().decode(Buffer.concat(chunks))).toBe("world");
+    expect(ended()).toBe(true);
+  });
+
+  it("lists a large folder in pages of a thousand entries", async () => {
+    const { taskFiles } = setup(1_500);
+    const first = await taskFiles.listDir(path("media", "many"));
+    expect(first.entries).toHaveLength(1_000);
+    expect(first.cursor).toBe("1000");
+    const second = await taskFiles.listDir(path("media", "many"), first.cursor);
+    expect(second.entries).toHaveLength(500);
+    expect(second.cursor).toBeUndefined();
+    expect(await failureCode(taskFiles.listDir(path("media", "many"), "x"))).toBe("invalidInput");
+  });
+
+  it("denies roots the task may not read and invalid paths", async () => {
+    const { taskFiles } = setup();
+    expect(await failureCode(taskFiles.stat(path("secret", "a.txt")))).toBe("permissionDenied");
+    expect(await failureCode(taskFiles.read(path("secret", "a.txt")))).toBe("permissionDenied");
+    expect(await failureCode(taskFiles.stat(path("media", "..")))).toBe("invalidInput");
+    expect(await failureCode(taskFiles.stat(path("media", "missing")))).toBe("notFound");
+  });
+});
