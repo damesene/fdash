@@ -14,7 +14,12 @@ import type { PluginRegistry } from "../ports/plugin-registry.ts";
 import type { MountOpenRequest, PluginVfsProviderFactory } from "../ports/plugin-vfs-provider-factory.ts";
 import type { RootRegistry } from "../ports/root-registry.ts";
 import type { ByteRange, ByteSource, VfsProvider } from "../ports/vfs-provider.ts";
-import { MOUNT_CLOSED_REASON, type MountCalls, type MountHandle } from "./mount-calls.ts";
+import {
+  MOUNT_CLOSED_REASON,
+  type MountCalls,
+  type MountHandle,
+  SOURCE_CHANGED_REASON,
+} from "./mount-calls.ts";
 import { PluginMountProvider } from "./plugin-mount-provider.ts";
 
 /** Calls into plugin hosts (`PluginHostCoordinator`), as far as mounts need them. */
@@ -36,7 +41,7 @@ export interface PluginMountFactoryDeps {
   /** Whom provider calls act for; mounts are shared, so the instance owner in v1 (ADR-0020). */
   readonly caller: UserIdentity;
   /** A mount's outermost source changed or vanished: the mount must close (`sourceChanged`). */
-  readonly onSourceChanged?: (root: VfsPath) => void;
+  readonly onSourceChanged?: (root: VfsPath) => void | Promise<void>;
 }
 
 /**
@@ -97,7 +102,7 @@ export class PluginMountFactory implements PluginVfsProviderFactory {
     const calls = new HostMountCalls(this.#deps, pluginId, handle, openMount, async () => {
       const now = await this.#outermost(root);
       const changed = !now.ok || now.value !== watched.value;
-      if (changed) this.#deps.onSourceChanged?.(root);
+      if (changed) await this.#deps.onSourceChanged?.(root);
       return changed;
     });
     return ok(new PluginMountProvider(root, calls, source.value.mtimeMs));
@@ -152,7 +157,11 @@ class HostMountCalls implements MountCalls {
 
   async list(path: readonly EntryName[], cursor?: string) {
     if (cursor === undefined && (await this.#sourceChanged())) {
-      return err(domainError("NOT_FOUND", "The archive changed or was removed; it was closed"));
+      return err(
+        domainError("NOT_FOUND", "The archive changed or was removed; it was closed", {
+          reason: SOURCE_CHANGED_REASON,
+        }),
+      );
     }
     return this.#run({
       method: "vfs.listDir",

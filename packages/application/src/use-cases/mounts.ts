@@ -10,6 +10,7 @@ import {
   VfsPath,
 } from "@fdash/domain";
 import { detectVfsProviders, signatureLength } from "../mounts/detect-vfs-providers.ts";
+import { SOURCE_CHANGED_REASON } from "../mounts/mount-calls.ts";
 import type { VfsProviderDeclaration } from "../plugins.ts";
 import type { PluginRegistry } from "../ports/plugin-registry.ts";
 import type { VfsProvider } from "../ports/vfs-provider.ts";
@@ -84,7 +85,15 @@ export class OpenMount {
     }
     const root = VfsPath.mountRoot({ source, providerId: chosen.providerId });
     if (!root.ok) return root;
-    return this.#deps.resolver.root(root.value);
+    const opened = await this.#deps.resolver.root(root.value);
+    if (!opened.ok) return opened;
+    // A mount still open from before the archive was replaced closes on its first listing: open
+    // the new archive then, instead of showing the user a closed mount.
+    const provider = await this.#deps.resolver.provider(root.value);
+    const probe = provider.ok ? await provider.value.list(root.value) : provider;
+    return !probe.ok && probe.error.details?.reason === SOURCE_CHANGED_REASON
+      ? this.#deps.resolver.root(root.value)
+      : opened;
   }
 }
 

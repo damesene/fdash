@@ -49,3 +49,6 @@ export interface MountHandle {
 
 /** `details.reason` of a call on a mount the plugin process does not have open. */
 export const MOUNT_CLOSED_REASON = "mountClosed";
+
+/** `details.reason` of a listing refused because the archive changed; the mount was closed. */
+export const SOURCE_CHANGED_REASON = "sourceChanged";

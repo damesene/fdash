@@ -123,10 +123,9 @@ export function createCore(deps: CoreDependencies): Core {
     hosts: pluginHosts,
     roots: deps.roots,
     caller: OWNER_IDENTITY,
-    onSourceChanged: (root) => {
-      void resolver.close(root).then((roots) => {
-        deps.events.publish({ type: "mounts.closed", roots, reason: "sourceChanged" });
-      });
+    onSourceChanged: async (root) => {
+      const roots = await resolver.close(root);
+      if (roots.length > 0) deps.events.publish({ type: "mounts.closed", roots, reason: "sourceChanged" });
     },
   });
   const resolver = new RootResolver({
