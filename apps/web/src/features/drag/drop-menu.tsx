@@ -22,17 +22,24 @@ export interface DropMenuProps {
   readonly onClose: () => void;
 }
 
+/** How each choice of `dropChoices` is shown. */
+const CHOICE = {
+  copy: { label: "drag.copyHere", icon: "copy" },
+  move: { label: "drag.moveHere", icon: "cut" },
+  cancel: { label: "drag.cancel", icon: "dismiss" },
+} as const;
+
 /**
  * The menu after a finger's drop (owner decision 2026-12-21, "choose after the drop"): a popup at
- * the drop point with "Copy here" and "Move here" (`dropChoices`: Move only where the items may
- * move, the last choice preferred), not a bottom sheet.
+ * the drop point with "Copy here", "Move here" and "Cancel" (`dropChoices`: Move only where the
+ * items may move, the last choice preferred), not a bottom sheet.
  */
 export function DropMenu({ question, onChoose, onClose }: DropMenuProps) {
   const { t } = useTranslation();
   const items = dropChoices(question).map((choice) => ({
     id: choice.mode,
-    label: t(choice.mode === "copy" ? "drag.copyHere" : "drag.moveHere"),
-    icon: choice.mode === "copy" ? ("copy" as const) : ("cut" as const),
+    label: t(CHOICE[choice.mode].label),
+    icon: CHOICE[choice.mode].icon,
     disabled: !choice.enabled,
     preferred: choice.preferred,
   }));
@@ -42,7 +49,7 @@ export function DropMenu({ question, onChoose, onClose }: DropMenuProps) {
       items={items}
       anchor={pointAnchor(question.x, question.y)}
       popupOnTouch
-      onSelect={(id) => onChoose(id === "move" ? "move" : "copy")}
+      onSelect={(id) => (id === "cancel" ? onClose() : onChoose(id === "move" ? "move" : "copy"))}
       onClose={onClose}
     />
   );

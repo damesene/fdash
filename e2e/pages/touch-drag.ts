@@ -3,13 +3,13 @@ import { SPRING_LOAD_MS } from "../../packages/web-core/src/gestures/gesture-con
 import type { SingleLayout } from "./single-layout.ts";
 
 /** What the drop menu offers. */
-type DropChoice = "Copy here" | "Move here";
+type DropChoice = "Copy here" | "Move here" | "Cancel";
 
 /**
  * Drag and drop with a finger in the single layout (owner decision 2026-12-21): a long-press on a
  * selected row starts the drag in the shown list; folder rows are targets, a tab of the strip
  * takes a drop on its folder and, held, switches to that tab; the drop menu at the drop point asks
- * "Copy here" or "Move here" unless the device setting "Drop on touch" says always.
+ * "Copy here", "Move here" or "Cancel" unless the device setting "Drop on touch" says always.
  */
 export class TouchDrag {
   readonly #page: Page;
@@ -25,7 +25,10 @@ export class TouchDrag {
     return this.#page.getByRole("menu", { name: /^Copy or move \d+ items?$/ });
   }
 
-  /** The drag image at the finger, named by what a drop there does ("Copy 1 item", "Cannot drop here"). */
+  /**
+   * The drag image at the finger, named by what a drop there does ("Copy 1 item", "Cannot drop
+   * here", or "Drop 1 item, then choose copy or move" when the menu will ask).
+   */
   badge(name: string | RegExp): Locator {
     return this.#page.getByRole("img", { name });
   }

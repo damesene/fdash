@@ -285,7 +285,8 @@ describe("DragLayer with a finger (owner decision 2026-12-21)", () => {
     const { props, touchStart, touchMove, touchEnd } = setup(src, { setting: "ask", last: "move" });
     const row = touchStart(1);
     touchMove(row, docs());
-    expect(screen.getByRole("img", { name: "Move 1 item" })).toBeDefined();
+    // The menu will ask, so the image claims neither copy nor move.
+    expect(screen.getByRole("img", { name: "Drop 1 item, then choose copy or move" })).toBeDefined();
     touchEnd(row);
     expect(props.onTransfer).not.toHaveBeenCalled();
     const menu = screen.getByRole("menu", { name: "Copy or move 1 item" });
@@ -314,6 +315,7 @@ describe("DragLayer with a finger (owner decision 2026-12-21)", () => {
     const { props, touchStart, touchMove, touchEnd } = setup(src, { setting: "copy", last: "move" });
     const row = touchStart(1);
     touchMove(row, docs());
+    expect(screen.getByRole("img", { name: "Copy 1 item" })).toBeDefined();
     touchEnd(row);
     expect(screen.queryByRole("menu")).toBeNull();
     expect(props.onTransfer).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ mode: "copy" }));
@@ -352,6 +354,17 @@ describe("DragLayer with a finger (owner decision 2026-12-21)", () => {
     expect(props.onTransfer).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ targetDir: dst, mode: "move" }),
     );
+  });
+
+  it("closes the menu without a transfer on Cancel", () => {
+    const { props, touchStart, touchMove, touchEnd } = setup();
+    const row = touchStart(1);
+    touchMove(row, docs());
+    touchEnd(row);
+    fireEvent.click(screen.getByRole("menuitem", { name: "Cancel" }));
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(props.onTransfer).not.toHaveBeenCalled();
+    expect(props.onTouchChoice).not.toHaveBeenCalled();
   });
 
   it("closes the menu without a transfer when dismissed", () => {
