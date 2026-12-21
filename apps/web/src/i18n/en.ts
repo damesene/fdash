@@ -134,7 +134,6 @@ export const EN = {
     noTabSets: "No saved tab sets yet.",
     added: "Bookmark added.",
     removed: "Bookmark removed.",
-    moved: "Bookmark moved.",
     /** The buttons on a bookmark's row of the bookmarks dialog (`BOOKMARK_ROW_ITEMS`). */
     row: { moveUp: "Move {{name}} up", moveDown: "Move {{name}} down", remove: "Remove {{name}}" },
     failed: "The bookmarks could not be changed: {{message}}",

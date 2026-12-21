@@ -72,7 +72,7 @@ export interface ShellContextDeps {
   readonly bookmarks: ReturnType<typeof useBookmarks>;
   readonly tabSets: ReturnType<typeof useTabSets>;
   readonly userData: ReturnType<typeof useUserDataActions>;
-  readonly reportUserData: (promise: Promise<CoreClientError | null>, done: string) => void;
+  readonly reportUserData: (promise: Promise<CoreClientError | null>, done: string | null) => void;
   readonly saveSettingsPatch: (patch: { readonly homeFolder: VfsPathDto }, done: string) => void;
   readonly saveTabSet: () => void;
   readonly showBookmarks: () => void;
@@ -209,8 +209,7 @@ export function useShellContext(deps: ShellContextDeps) {
     openSettings: deps.openSettings,
     addBookmark: (path) => deps.reportUserData(deps.userData.addBookmark(path), t("bookmarks.added")),
     removeBookmark: (path) => deps.reportUserData(deps.userData.removeBookmark(path), t("bookmarks.removed")),
-    moveBookmark: (path, by) =>
-      deps.reportUserData(deps.userData.moveBookmark(path, by), t("bookmarks.moved")),
+    moveBookmark: (path, by) => deps.reportUserData(deps.userData.moveBookmark(path, by), null),
     copyPath: (path) =>
       void platform
         .copyText(formatPathText(path))

@@ -61,10 +61,12 @@ export function useShellNotices(options: {
     });
 
   /** Reports a bookmark or tab set change. */
-  const reportUserData = (promise: Promise<CoreClientError | null>, done: string) =>
-    void promise.then((error) =>
-      setNotice(error === null ? done : t("bookmarks.failed", { message: errorText(t, error) })),
-    );
+  /** Reports a user data change: `done` on success (null: silent, for repeated moves), else the error. */
+  const reportUserData = (promise: Promise<CoreClientError | null>, done: string | null) =>
+    void promise.then((error) => {
+      if (error !== null) setNotice(t("bookmarks.failed", { message: errorText(t, error) }));
+      else if (done !== null) setNotice(done);
+    });
 
   return { notice, setNotice, fileEvents, clipboardEvents, saveSettingsPatch, reportUserData };
 }
