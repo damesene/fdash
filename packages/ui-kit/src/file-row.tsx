@@ -215,6 +215,14 @@ export function fileListRowAt(element: Element | null): number | null {
   return Number.isInteger(position) && position > 0 ? position - 1 : null;
 }
 
+/**
+ * The scrolling list of the file list inside `container`, which a drag scrolls near its top and
+ * bottom edges; `null` when there is none.
+ */
+export function fileListViewportIn(container: Element): HTMLElement | null {
+  return container.querySelector<HTMLElement>('[role="listbox"]');
+}
+
 /** A click's pointer: browsers send clicks as `PointerEvent`s with `pointerType`; others are a mouse. */
 function pointerOf(event: MouseEvent): ClickPointer {
   const native = event.nativeEvent;

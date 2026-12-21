@@ -218,3 +218,72 @@ describe("Menu on fine input", () => {
     },
   );
 });
+
+describe("Menu at a point on coarse input (popupOnTouch)", () => {
+  const CHOICES = [
+    { id: "copy", label: "Copy here" },
+    { id: "move", label: "Move here", preferred: true },
+  ];
+
+  it("opens as a popup at the point, not as a bottom sheet", async () => {
+    const asked: string[] = [];
+    const point = pointAnchor(120, 300);
+    const at: MenuAnchor = {
+      getBoundingClientRect: () => {
+        asked.push("point");
+        return point.getBoundingClientRect();
+      },
+    };
+    render(
+      <UiRoot input="coarse" theme="system">
+        <Menu
+          title="Drop"
+          items={CHOICES}
+          anchor={at}
+          popupOnTouch
+          onClose={() => undefined}
+          onSelect={() => undefined}
+        />
+      </UiRoot>,
+    );
+    expect(screen.getByRole("menu", { name: "Drop" })).toBeDefined();
+    // A sheet carries the title as a heading; the popup is named by it only.
+    expect(screen.queryByRole("heading", { name: "Drop" })).toBeNull();
+    await waitFor(() => expect(asked).toContain("point"));
+  });
+
+  it("stays a bottom sheet without an anchor", () => {
+    render(
+      <UiRoot input="coarse" theme="system">
+        <Menu
+          title="Drop"
+          items={CHOICES}
+          popupOnTouch
+          onClose={() => undefined}
+          onSelect={() => undefined}
+        />
+      </UiRoot>,
+    );
+    expect(screen.getByRole("heading", { name: "Drop" })).toBeDefined();
+  });
+
+  it("starts focus on the preferred item and closes on Escape", async () => {
+    const log: string[] = [];
+    render(
+      <UiRoot input="coarse" theme="system">
+        <Menu
+          title="Drop"
+          items={CHOICES}
+          anchor={anchor}
+          popupOnTouch
+          onClose={() => log.push("close")}
+          onSelect={(id) => log.push(id)}
+        />
+      </UiRoot>,
+    );
+    const move = screen.getByRole("menuitem", { name: "Move here" });
+    await waitFor(() => expect(move.ownerDocument.activeElement).toBe(move));
+    fireEvent.keyDown(move, { key: "Escape" });
+    expect(log).toEqual(["close"]);
+  });
+});

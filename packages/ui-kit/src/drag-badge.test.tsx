@@ -4,7 +4,7 @@ import { Ban, FileMinus, FilePlus } from "lucide-react";
 import { afterEach, describe, expect, it } from "vitest";
 import { DragBadge } from "./drag-badge.tsx";
 import { FileList, type FileListRow } from "./file-list.tsx";
-import { fileListRowAt } from "./file-row.tsx";
+import { fileListRowAt, fileListViewportIn } from "./file-row.tsx";
 import { UiRoot } from "./ui-root.tsx";
 
 afterEach(cleanup);
@@ -62,7 +62,7 @@ const row = (name: string): FileListRow => ({
 
 describe("FileList while dragging", () => {
   it("frames the drop target row and finds the row under an element", () => {
-    render(
+    const { container } = render(
       <UiRoot input="fine" density="compact" theme="system">
         <FileList
           label="Files in work"
@@ -86,5 +86,8 @@ describe("FileList while dragging", () => {
     expect(fileListRowAt(screen.getByRole("option", { name: "b" }))).toBe(1);
     expect(fileListRowAt(screen.getByRole("listbox", { name: "Files in work" }))).toBeNull();
     expect(fileListRowAt(null)).toBeNull();
+    // The scrolling list a drag scrolls near its edges.
+    expect(fileListViewportIn(container)).toBe(screen.getByRole("listbox", { name: "Files in work" }));
+    expect(fileListViewportIn(screen.getByRole("option", { name: "a" }))).toBeNull();
   });
 });
