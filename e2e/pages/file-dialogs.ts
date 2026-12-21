@@ -112,6 +112,24 @@ export class ConflictDialog {
     this.dialog = page.getByRole("dialog", { name: "Item exists" });
   }
 
+  /**
+   * The dialog's title is in view and every value of its details (sizes, dates, the source's path)
+   * gets at least half the dialog's width, so none is squeezed into a column one letter wide
+   * (owner 2026-12-21).
+   */
+  async expectReadable(): Promise<void> {
+    await expect(this.dialog.getByRole("heading", { name: "Item exists" })).toBeInViewport();
+    const dialog = await this.dialog.boundingBox();
+    if (dialog === null) throw new Error("The conflict dialog has no box");
+    const values = this.dialog.getByRole("definition");
+    await expect(values).toHaveCount(3);
+    for (const value of await values.all()) {
+      const box = await value.boundingBox();
+      if (box === null) throw new Error("A conflict detail has no box");
+      expect(box.width, `width of "${await value.textContent()}"`).toBeGreaterThanOrEqual(dialog.width / 2);
+    }
+  }
+
   async answer(choice: "Skip" | "Keep both" | "Overwrite", applyToAll = false): Promise<void> {
     if (applyToAll) await this.dialog.getByRole("checkbox", { name: /all conflicts/ }).check();
     await this.dialog.getByRole("button", { name: choice, exact: true }).click();

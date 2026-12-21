@@ -136,6 +136,8 @@ test("menus and the tab set, copy or move and conflict dialogs fit the window", 
   await app.any.copyByDragToTab("c.txt", "dst", sweep);
   await expect(app.conflict.dialog).toBeVisible();
   await sweep();
+  await atEveryWidth(app, () => app.conflict.expectReadable());
+  await app.resizeTo(start);
   await app.conflict.answer("Skip");
   await expect(app.conflict.dialog).toBeHidden();
 });
