@@ -4,7 +4,7 @@ import type { UnicodePath } from "./names.ts";
 
 export const EXTRA_ZIP64 = 0x0001;
 export const EXTRA_TIMESTAMP = 0x5455;
-export const EXTRA_UNICODE_PATH = 0x7075;
+const EXTRA_UNICODE_PATH = 0x7075;
 export const MAX_U16 = 0xffff;
 export const MAX_U32 = 0xffff_ffff;
 

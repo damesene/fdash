@@ -5,7 +5,7 @@ export type ReadAt = (offset: number, length: number) => Promise<Uint8Array>;
 
 const TWO_32 = 0x1_0000_0000;
 
-export function view(bytes: Uint8Array): DataView {
+function view(bytes: Uint8Array): DataView {
   return new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 }
 

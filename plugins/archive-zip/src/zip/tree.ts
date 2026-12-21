@@ -2,14 +2,14 @@ import type { PathSegment } from "@fdash/plugin-sdk/server";
 import type { ZipEntry, ZipIndex } from "./zip-entry.ts";
 
 /** A file (or symbolic link) in the archive. */
-export interface ZipFileNode {
+interface ZipFileNode {
   readonly kind: "file";
   readonly name: PathSegment;
   readonly entry: ZipEntry;
 }
 
 /** A directory: from its own entry, or implied by the paths of the entries below it. */
-export interface ZipDirectoryNode {
+interface ZipDirectoryNode {
   readonly kind: "directory";
   readonly name: PathSegment;
   /** The directory's own entry; `undefined` when only implied. */
