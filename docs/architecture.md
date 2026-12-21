@@ -108,6 +108,39 @@ next start; enabling and disabling are immediate (ADR-0012). A restart follows t
 `restart: unless-stopped` starts the container again. Clients compare `startId` after reconnecting.
 The coordinators that drive this arrive with jobs (M3) and plugins (M5).
 
+## Plugin manager and plugin hosts (M5, layer 1)
+
+- **Discovery.** `PluginDiscovery` (`FsPluginDiscovery`) reads manifests only, never plugin code:
+  built-in plugins from `<app>/plugins/<id>/`, installed ones from `<config>/plugins/<id>/<version>/`
+  (the newest version folder wins, with a warning). An unreadable or inconsistent package is listed
+  as `failed` with a reason, never dropped.
+- **Catalog and state.** `PluginManager` (application, implements `PluginRegistry`) builds the
+  catalog with `buildCatalog`: it checks each manifest against what this fdash offers
+  (`checkManifest`: id prefixes, duplicates, SDK range against `PLUGIN_SDK_VERSIONS`, required host
+  capabilities) and merges the stored state from `PluginStateRepository`
+  (`<config>/plugins/state.json`, versioned, with a revision). A new plugin is enabled; a built-in
+  plugin wins over an installed one with the same id. Statuses are `enabled`, `disabled` (by the
+  owner), `autoDisabled` (after crashes, stored) and `failed` (recomputed at each start, never
+  stored). Enable and disable are serialised, take effect at once and publish `plugins.changed`.
+- **Hosts.** `PluginHostCoordinator` (application) owns the lifecycle policy: lazy activation on the
+  first call (start, handshake, `activate`), the per-call timeout (a timeout kills the host and counts
+  as a failure), idle shutdown (`sweepIdle`, run every 30 s by `main.ts`), restart with backoff (the
+  next call after 1 s, 5 s, 30 s starts the host again; calls during the backoff fail fast with
+  reason `restarting`) and auto-disable after 3 failures within 10 minutes (brief 8.10).
+  `ForkPluginHostPool` (adapters-node) does process mechanics only: one `apps/plugin-host` process
+  per plugin under `--permission` (read access to the host code and the plugin folder, no writes,
+  network only when the manifest lists hosts, no child processes), JSON-RPC calls with timeouts and
+  validation of every message (an invalid one kills the host as `protocolError`).
+- **Handshake.** The core sends `hello` (host version, SDK versions, capabilities); the host loads the
+  plugin and answers `helloReply` (its SDK version, required and used capabilities) or `loadFailed`.
+  The coordinator refuses an incompatible answer before calling `activate`. The message shapes are a
+  hand-written seam in `contracts/src/plugins/host-link.ts`, replaced by the interface generated
+  from WIT (M5 layer 2). A host ends itself with SIGKILL (also when plugin code calls
+  `process.exit`), because a normal exit can hang on the pending read of the binary pipe.
+- **API.** `GET /plugins`, `POST /plugins/:id/enable` and `POST /plugins/:id/disable` (idempotent,
+  access-checked by `ListPlugins`, `EnablePlugin` and `DisablePlugin`); disabling stops the host.
+  `plugins.changed` reaches every client over the WebSocket.
+
 ## Mounted roots and plugin operations
 
 An archive opened as a folder is a mounted root: a path inside it carries `mount { source,

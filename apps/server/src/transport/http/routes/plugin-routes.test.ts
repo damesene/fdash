@@ -1,0 +1,144 @@
+import { AllowAllAccessPolicy, SingleUserIdentityProvider, SystemClock } from "@fdash/adapters-node";
+import {
+  discovered,
+  FakePluginHostPool,
+  InMemoryBookmarkRepository,
+  InMemoryPluginDiscovery,
+  InMemoryPluginStateRepository,
+  InMemoryRootRegistry,
+  InMemoryTabSetRepository,
+  InMemoryUserSettingsRepository,
+  RecordingLogger,
+  testPluginManifest,
+} from "@fdash/application/testing";
+import {
+  CSRF_HEADER,
+  ListPluginsResponseSchema,
+  PluginSchema,
+  WsServerMessageSchema,
+} from "@fdash/contracts";
+import { domainError, OWNER_IDENTITY, unwrap } from "@fdash/domain";
+import type { FastifyInstance } from "fastify";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { type Core, createCore } from "../../../core/bootstrap.ts";
+import { jobTestDeps } from "../../../test-support/job-test-deps.ts";
+import { routeEvent } from "../../ws/event-routing.ts";
+import { createHttpServer } from "../create-http-server.ts";
+
+describe("plugin routes", () => {
+  let app: FastifyInstance;
+  let core: Core;
+  let deps: ReturnType<typeof jobTestDeps>;
+  let hosts: FakePluginHostPool;
+  let state: InMemoryPluginStateRepository;
+
+  beforeEach(async () => {
+    deps = jobTestDeps(new SystemClock());
+    hosts = new FakePluginHostPool();
+    state = new InMemoryPluginStateRepository();
+    core = createCore({
+      roots: new InMemoryRootRegistry([]),
+      identity: new SingleUserIdentityProvider(),
+      access: new AllowAllAccessPolicy(),
+      logger: new RecordingLogger(),
+      clock: new SystemClock(),
+      settings: new InMemoryUserSettingsRepository(),
+      tabSets: new InMemoryTabSetRepository(),
+      bookmarks: new InMemoryBookmarkRepository(),
+      ...deps,
+      plugins: {
+        ...deps.plugins,
+        state,
+        hosts,
+        discovery: new InMemoryPluginDiscovery([
+          discovered(
+            testPluginManifest("checksum", {
+              name: "Checksum",
+              description: "Hashes files",
+              permissions: { fs: "read", network: [] },
+            }),
+          ),
+          discovered(testPluginManifest("future", { sdk: "^9.0.0" }), "installed"),
+        ]),
+      },
+    });
+    unwrap(await core.plugins.load());
+    app = await createHttpServer(core, { publicUrl: null, version: "test", osPaths: [] });
+    await app.ready();
+  });
+  afterEach(async () => app.close());
+
+  const post = (url: string, headers: Record<string, string> = { [CSRF_HEADER]: "1" }) =>
+    app.inject({ method: "POST", url: `/api/v1${url}`, headers });
+
+  it("lists every plugin with status, reason and permissions", async () => {
+    const response = await app.inject({ method: "GET", url: "/api/v1/plugins" });
+    expect(response.statusCode).toBe(200);
+    expect(ListPluginsResponseSchema.parse(response.json())).toEqual({
+      restartRequired: false,
+      plugins: [
+        {
+          id: "checksum",
+          name: "Checksum",
+          description: "Hashes files",
+          version: "1.0.0",
+          source: "builtin",
+          status: "enabled",
+          permissions: { fs: "read", network: [] },
+        },
+        {
+          id: "future",
+          name: "future",
+          version: "1.0.0",
+          source: "installed",
+          status: "failed",
+          reason: "requires SDK ^9.0.0; this fdash implements 0.1.0",
+          permissions: { fs: "none", network: [] },
+        },
+      ],
+    });
+  });
+
+  it("disables without a restart (stopping the host), enables again, and announces each change", async () => {
+    unwrap(await core.pluginHosts.call("checksum", "ping", {}, OWNER_IDENTITY));
+    expect(hosts.isRunning("checksum")).toBe(true);
+    const disabled = await post("/plugins/checksum/disable");
+    expect(disabled.statusCode, disabled.body).toBe(200);
+    expect(PluginSchema.parse(disabled.json())).toMatchObject({
+      status: "disabled",
+      reason: "Disabled by the owner",
+    });
+    expect(hosts.isRunning("checksum")).toBe(false);
+    expect(state.records).toEqual([{ id: "checksum", enabled: false, disabledBy: "owner", crashCount: 0 }]);
+    const enabled = await post("/plugins/checksum/enable");
+    expect(PluginSchema.parse(enabled.json()).status).toBe("enabled");
+    const changes = deps.events.ofType("plugins.changed");
+    expect(changes).toHaveLength(2);
+    const routed = routeEvent({ type: "plugins.changed" }, OWNER_IDENTITY.id);
+    expect(WsServerMessageSchema.safeParse({ seq: 1, ...routed }).success).toBe(true);
+  });
+
+  it("is idempotent: repeating a change or its idempotency key changes nothing more", async () => {
+    const headers = { [CSRF_HEADER]: "1", "idempotency-key": "disable-checksum-1" };
+    expect((await post("/plugins/checksum/disable", headers)).statusCode).toBe(200);
+    expect((await post("/plugins/checksum/disable", headers)).json()).toMatchObject({ status: "disabled" });
+    expect((await post("/plugins/checksum/disable")).statusCode).toBe(200);
+    expect(deps.events.ofType("plugins.changed")).toHaveLength(1);
+  });
+
+  it("refuses to enable a failed plugin, unknown ids and requests without the CSRF header", async () => {
+    const failed = await post("/plugins/future/enable");
+    expect(failed.statusCode).toBe(409);
+    expect(failed.json()).toMatchObject({ error: { code: "CONFLICT" } });
+    expect((await post("/plugins/nope/disable")).statusCode).toBe(404);
+    expect((await post("/plugins/Not.An.Id/disable")).statusCode).toBe(400);
+    expect((await post("/plugins/checksum/disable", {})).statusCode).toBe(403);
+    expect(unwrap(await core.plugins.get("checksum")).status).toBe("enabled");
+  });
+
+  it("answers a plugin call that failed as PLUGIN_ERROR without affecting the routes", async () => {
+    hosts.behaviour = () => ({ ok: false, error: domainError("PLUGIN_ERROR", "boom") });
+    expect((await core.pluginHosts.call("checksum", "ping", {}, OWNER_IDENTITY)).ok).toBe(false);
+    expect((await app.inject({ method: "GET", url: "/api/v1/plugins" })).statusCode).toBe(200);
+  });
+});

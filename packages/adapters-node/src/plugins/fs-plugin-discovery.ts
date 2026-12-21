@@ -1,0 +1,118 @@
+import { readdir, stat } from "node:fs/promises";
+import { join } from "node:path";
+import type { DiscoveredPlugin, Logger, PluginDiscovery } from "@fdash/application";
+import { compareVersions, domainError, type PluginSource, parseVersion } from "@fdash/domain";
+import { readJsonFile } from "../storage/atomic-json-file.ts";
+import { manifestFromJson } from "./manifest-mapping.ts";
+
+export interface FsPluginDiscoveryOptions {
+  /** Built-in plugins, `<builtinDir>/<id>/manifest.json` (brief 8.3). */
+  readonly builtinDir: string;
+  /** Installed plugins, `<installedDir>/<id>/<version>/manifest.json`. */
+  readonly installedDir: string;
+  readonly logger: Logger;
+}
+
+/**
+ * Finds plugin packages in the built-in and installed plugin folders and reads their manifests
+ * (brief 8.3). Folders starting with `.` (the `.pending` staging area) and files are skipped.
+ * Nothing of a plugin is executed.
+ */
+export class FsPluginDiscovery implements PluginDiscovery {
+  readonly #options: FsPluginDiscoveryOptions;
+
+  constructor(options: FsPluginDiscoveryOptions) {
+    this.#options = options;
+  }
+
+  async discover(): Promise<readonly DiscoveredPlugin[]> {
+    const found: DiscoveredPlugin[] = [];
+    for (const id of await this.#folders(this.#options.builtinDir)) {
+      found.push(await readPackage("builtin", join(this.#options.builtinDir, id), id, undefined));
+    }
+    for (const id of await this.#folders(this.#options.installedDir)) {
+      const versions = (await this.#folders(join(this.#options.installedDir, id))).sort(newestFirst);
+      const [newest, ...ignored] = versions;
+      if (newest === undefined) continue;
+      if (ignored.length > 0) {
+        this.#options.logger.warn("Plugin has several version folders; using the newest", {
+          pluginId: id,
+          used: newest,
+          ignored,
+        });
+      }
+      found.push(await readPackage("installed", join(this.#options.installedDir, id, newest), id, newest));
+    }
+    return found;
+  }
+
+  /** Sub-folders of `dir` by name, without hidden ones; none when `dir` is missing or unreadable. */
+  async #folders(dir: string): Promise<string[]> {
+    try {
+      const entries = await readdir(dir, { withFileTypes: true });
+      return entries
+        .filter((entry) => entry.isDirectory() && !entry.name.startsWith("."))
+        .map((entry) => entry.name)
+        .sort();
+    } catch (error) {
+      const code = error instanceof Error && "code" in error ? error.code : undefined;
+      if (code !== "ENOENT")
+        this.#options.logger.error("Cannot read a plugins folder", { reason: String(code) });
+      return [];
+    }
+  }
+}
+
+async function readPackage(
+  source: PluginSource,
+  location: string,
+  folderId: string,
+  version: string | undefined,
+): Promise<DiscoveredPlugin> {
+  const invalid = (message: string, details?: Record<string, unknown>): DiscoveredPlugin => ({
+    kind: "invalid",
+    source,
+    location,
+    folderId,
+    ...(version === undefined ? {} : { version }),
+    problem: domainError("VALIDATION_ERROR", message, details),
+  });
+  let read: Awaited<ReturnType<typeof readJsonFile>>;
+  try {
+    read = await readJsonFile(join(location, "manifest.json"));
+  } catch {
+    return invalid("manifest.json cannot be read");
+  }
+  if (read.status === "missing") return invalid("manifest.json is missing");
+  if (read.status === "invalid") return invalid("manifest.json is not valid JSON");
+  const manifest = manifestFromJson(read.value);
+  if (!manifest.ok) return invalid(manifest.error.message, manifest.error.details);
+  if (manifest.value.id !== folderId) {
+    return invalid(`The manifest id '${manifest.value.id}' differs from its folder '${folderId}'`);
+  }
+  if (version !== undefined && manifest.value.version !== version) {
+    return invalid(`The manifest version '${manifest.value.version}' differs from its folder '${version}'`);
+  }
+  const server = manifest.value.entry.server;
+  if (server !== undefined && !(await isFile(join(location, ...server.split("/"))))) {
+    return invalid(`The server entry '${server}' is missing`);
+  }
+  return { kind: "valid", source, location, manifest: manifest.value };
+}
+
+async function isFile(path: string): Promise<boolean> {
+  try {
+    return (await stat(path)).isFile();
+  } catch {
+    return false;
+  }
+}
+
+/** Newest semantic version first; names that are not versions last, by name. */
+function newestFirst(a: string, b: string): number {
+  const [left, right] = [parseVersion(a), parseVersion(b)];
+  if (left !== undefined && right !== undefined) return compareVersions(right, left);
+  if (left !== undefined) return -1;
+  if (right !== undefined) return 1;
+  return a < b ? -1 : a > b ? 1 : 0;
+}

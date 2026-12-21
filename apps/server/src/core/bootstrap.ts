@@ -11,6 +11,13 @@ import {
   type Logger,
   Maintenance,
   type PlanStore,
+  type PluginDiscovery,
+  PluginHostCoordinator,
+  type PluginHostLimits,
+  type PluginHostOffer,
+  type PluginHostPool,
+  PluginManager,
+  type PluginStateRepository,
   type RootRegistry,
   RootResolver,
   type TabSetRepository,
@@ -51,6 +58,16 @@ export interface CoreDependencies {
   readonly pool: WorkerPool;
   readonly events: EventPublisher;
   readonly limits: CoreLimits;
+  readonly plugins: PluginDependencies;
+}
+
+/** Plugin ports and what this fdash offers plugins (brief 8, ADR-0020). */
+export interface PluginDependencies {
+  readonly discovery: PluginDiscovery;
+  readonly state: PluginStateRepository;
+  readonly hosts: PluginHostPool;
+  readonly offer: PluginHostOffer;
+  readonly limits: PluginHostLimits;
 }
 
 /** How long a mounted archive nobody uses stays open (brief 5.3). */
@@ -65,12 +82,16 @@ export interface Core {
   readonly coordinator: JobCoordinator;
   /** Plan sweep and job pruning; the composition root runs it at startup and periodically. */
   readonly maintenance: Maintenance;
+  /** Loaded by the composition root before serving (`plugins.load()`). */
+  readonly plugins: PluginManager;
+  /** Plugin host lifecycle; the composition root runs `sweepIdle` periodically and `stopAll` at exit. */
+  readonly pluginHosts: PluginHostCoordinator;
 }
 
 /**
  * Wires use cases from ports. Transport-agnostic and cheap: no scanning, no plugin activation and no
  * network calls happen here (brief 14, startup constraint). Job recovery starts with
- * `core.coordinator.start()`.
+ * `core.coordinator.start()`, plugin discovery with `core.plugins.load()`.
  */
 export function createCore(deps: CoreDependencies): Core {
   const { maxWriteFileBytes, maxUploadBytes, jobRetentionMs, draftExpiryMs, ...jobLimits } = deps.limits;
@@ -82,7 +103,24 @@ export function createCore(deps: CoreDependencies): Core {
     logger: deps.logger,
     limits: jobLimits,
   });
+  const plugins = new PluginManager({
+    discovery: deps.plugins.discovery,
+    state: deps.plugins.state,
+    events: deps.events,
+    logger: deps.logger,
+    offer: deps.plugins.offer,
+  });
+  const pluginHosts = new PluginHostCoordinator({
+    pool: deps.plugins.hosts,
+    plugins,
+    clock: deps.clock,
+    logger: deps.logger,
+    offer: deps.plugins.offer,
+    limits: deps.plugins.limits,
+  });
   return {
+    plugins,
+    pluginHosts,
     identity: deps.identity,
     logger: deps.logger,
     coordinator,
@@ -113,6 +151,8 @@ export function createCore(deps: CoreDependencies): Core {
       ids: deps.ids,
       clock: deps.clock,
       limits: { maxWriteFileBytes, maxUploadBytes },
+      plugins,
+      pluginHosts,
     }),
   };
 }

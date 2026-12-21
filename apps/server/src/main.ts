@@ -24,6 +24,7 @@ import {
 import { MemoryPlanStore, SqliteDatabase, SqliteJobRepository } from "@fdash/adapters-node/server";
 import { createCore } from "./core/bootstrap.ts";
 import { MAINTENANCE_INTERVAL_MS, scheduleMaintenance } from "./core/maintenance-schedule.ts";
+import { nodePluginDependencies } from "./plugins/plugin-dependencies.ts";
 import { createHttpServer } from "./transport/http/create-http-server.ts";
 
 /**
@@ -94,6 +95,9 @@ const pool = new ForkWorkerPool({
   findOrphans: (jobIds) => findWorkerOrphans(workerEntry, WORKER_JOB_ARG, jobIds),
   killPid: killProcessGroup,
 });
+/** The application folder (`<app>`, holding `apps/`, `plugins/` and the dependencies). */
+const appDir = fileURLToPath(new URL("../../../", import.meta.url));
+const version = env.FDASH_VERSION ?? "dev";
 const ids = new UuidV7IdGenerator();
 const events = new InProcessEventBus(logger);
 const core = createCore({
@@ -124,7 +128,24 @@ const core = createCore({
     jobRetentionMs: config.jobs.retentionDays * 24 * 60 * 60 * 1000,
     draftExpiryMs: config.jobs.draftExpiryHours * 60 * 60 * 1000,
   },
+  plugins: nodePluginDependencies({
+    configDir: stateDir,
+    builtinDir: resolve(env.FDASH_BUILTIN_PLUGINS_DIR ?? join(appDir, "plugins")),
+    hostEntry: resolve(env.FDASH_PLUGIN_HOST_ENTRY ?? join(appDir, "apps", "plugin-host", "dist", "main.js")),
+    hostReadPaths: [appDir],
+    version,
+    logger,
+    callTimeoutMs: config.plugins.callTimeoutSeconds * 1000,
+    idleMs: config.plugins.idleShutdownMinutes * 60_000,
+  }),
 });
+// Brief 10.2: an unreadable plugin state file stops startup like the other state files. Discovery
+// reads manifests only; no plugin code runs before its first use.
+const pluginsLoaded = await core.plugins.load();
+if (!pluginsLoaded.ok) {
+  console.error(`${pluginsLoaded.error.message}: ${JSON.stringify(pluginsLoaded.error.details)}`);
+  process.exit(1);
+}
 await core.coordinator.start();
 // Plan sweep and job pruning at startup and every few minutes (brief 10.3, 10.4).
 scheduleMaintenance(core.maintenance, {
@@ -135,10 +156,12 @@ scheduleMaintenance(core.maintenance, {
   intervalMs: MAINTENANCE_INTERVAL_MS,
   logger,
 });
+// Idle plugin hosts are stopped (brief 8.4); a sweep every 30 s keeps the overshoot small.
+setInterval(() => void core.pluginHosts.sweepIdle(), 30_000).unref();
 
 const app = await createHttpServer(core, {
   publicUrl: config.server.publicUrl,
-  version: env.FDASH_VERSION ?? "dev",
+  version,
   osPaths: config.roots.map((root) => root.path),
   ...(env.FDASH_WEB_DIR === undefined ? {} : { staticDir: resolve(env.FDASH_WEB_DIR) }),
   // A new id for every start: a reconnecting client then knows its state is from before (G36).
@@ -165,7 +188,7 @@ logger.info("fdash started", {
 for (const signal of ["SIGTERM", "SIGINT"] as const) {
   process.once(signal, () => {
     logger.info("Shutting down", { signal });
-    app.close().then(
+    Promise.all([app.close(), core.pluginHosts.stopAll()]).then(
       () => process.exit(0),
       (error: unknown) => {
         logger.error("Shutdown failed", { error: String(error) });

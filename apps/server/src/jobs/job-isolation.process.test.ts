@@ -59,7 +59,7 @@ describe("jobs in real worker processes", () => {
     writeFileSync(join(dir.path, "media", "docs", "b.txt"), "bbb");
   });
 
-  afterEach((context) => {
+  afterEach(async (context) => {
     if (context.task.result?.state === "fail" && isolated !== undefined) {
       // What the core and the pool logged, kept for diagnosis next to the other test files.
       writeFileSync(
@@ -67,7 +67,7 @@ describe("jobs in real worker processes", () => {
         JSON.stringify(isolated.logger.records, null, 1),
       );
     }
-    isolated?.close();
+    await isolated?.close();
     isolated = undefined;
     dir.remove();
   });

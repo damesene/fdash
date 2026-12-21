@@ -350,9 +350,11 @@ describe("restart and plugin lifecycle", () => {
   it("describes pending plugin changes", () => {
     const plugin = {
       id: "checksum",
+      name: "Checksum",
       version: "1.0.0",
       source: "installed",
-      enabled: true,
+      status: "enabled",
+      permissions: { fs: "read", network: [] },
       pending: { kind: "upgrade", version: "1.1.0" },
     };
     expect(

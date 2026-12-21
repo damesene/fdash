@@ -1,0 +1,90 @@
+import { failPlugin, type Plugin, type PluginId, type PluginStatus } from "@fdash/domain";
+import type { PluginView } from "../plugins.ts";
+import type { DiscoveredPlugin } from "../ports/plugin-discovery.ts";
+import type { PluginStateRecord } from "../ports/plugin-state-repository.ts";
+import { checkManifest, type PluginHostOffer } from "./check-manifest.ts";
+import type { PluginManifestInfo } from "./plugin-manifest.ts";
+
+/** A plugin the manager knows: what is listed, plus what the core needs to run it. */
+export interface CatalogEntry {
+  readonly view: PluginView;
+  /** Absent for a package whose manifest could not be read. */
+  readonly manifest?: PluginManifestInfo;
+  readonly location: string;
+}
+
+const NO_PERMISSIONS = { fs: "none", network: [] } as const;
+
+/**
+ * Combines the packages found at startup with the stored state (pure): a package that cannot run
+ * is `failed` with the first problem as its reason; otherwise the stored choice applies (no record:
+ * enabled). A built-in plugin wins over an installed one with the same id, which then fails.
+ */
+export function buildCatalog(
+  discovered: readonly DiscoveredPlugin[],
+  states: readonly PluginStateRecord[],
+  offer: PluginHostOffer,
+): readonly CatalogEntry[] {
+  const stateOf = new Map(states.map((state) => [state.id, state]));
+  const builtinIds = new Set(
+    discovered.filter((found) => found.source === "builtin").map((found) => idOf(found)),
+  );
+  const entries: CatalogEntry[] = [];
+  const seen = new Set<string>();
+  for (const found of discovered) {
+    const id = idOf(found);
+    const duplicate = seen.has(id);
+    seen.add(id);
+    if (found.kind === "invalid") {
+      entries.push({
+        location: found.location,
+        view: {
+          id: id as PluginId,
+          name: id,
+          version: found.version ?? "unknown",
+          source: found.source,
+          status: "failed",
+          reason: found.problem.message,
+          permissions: NO_PERMISSIONS,
+        },
+      });
+      continue;
+    }
+    const { manifest } = found;
+    const plugin: Plugin = {
+      id: manifest.id,
+      version: manifest.version,
+      source: found.source,
+      ...statusFrom(stateOf.get(id)),
+    };
+    const problems =
+      duplicate || (found.source === "installed" && builtinIds.has(id))
+        ? [`the id '${id}' belongs to a built-in plugin`]
+        : checkManifest(manifest, offer);
+    const checked = problems[0] === undefined ? plugin : failPlugin(plugin, problems[0]);
+    entries.push({
+      location: found.location,
+      manifest,
+      view: {
+        ...checked,
+        name: manifest.name,
+        ...(manifest.description === undefined ? {} : { description: manifest.description }),
+        permissions: manifest.permissions,
+      },
+    });
+  }
+  return entries;
+}
+
+function idOf(found: DiscoveredPlugin): string {
+  return found.kind === "valid" ? found.manifest.id : found.folderId;
+}
+
+function statusFrom(state: PluginStateRecord | undefined): {
+  readonly status: PluginStatus;
+  readonly reason?: string;
+} {
+  if (state === undefined || state.enabled) return { status: "enabled" };
+  const status = state.disabledBy === "crashes" ? "autoDisabled" : "disabled";
+  return state.reason === undefined ? { status } : { status, reason: state.reason };
+}

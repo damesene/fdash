@@ -20,6 +20,7 @@ import { checkMutatingRequest } from "./request-guard.ts";
 import { registerCoreRoutes } from "./routes/core-routes.ts";
 import { registerFileRoutes } from "./routes/file-routes.ts";
 import { registerJobRoutes } from "./routes/job-routes.ts";
+import { registerPluginRoutes } from "./routes/plugin-routes.ts";
 import { registerSettingsRoutes } from "./routes/settings-routes.ts";
 import { registerUploadRoute } from "./routes/upload-route.ts";
 import { registerUserDataRoutes } from "./routes/user-data-routes.ts";
@@ -112,6 +113,7 @@ export async function createHttpServer(core: Core, options: HttpServerOptions): 
   registerUserDataRoutes(app, context);
   registerJobRoutes(app, context);
   registerUploadRoute(app, context);
+  registerPluginRoutes(app, context);
   if (options.eventSocket !== undefined) {
     await registerEventSocket(app, context, { ...options.eventSocket, build: options.version });
   }

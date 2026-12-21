@@ -1,0 +1,71 @@
+import type { PluginManifestInfo } from "@fdash/application";
+import {
+  newerManifestVersion,
+  PLUGIN_MANIFEST_VERSION,
+  type PluginManifest,
+  parsePluginManifest,
+} from "@fdash/contracts";
+import { type DomainError, domainError, err, ok, type PluginId, type Result } from "@fdash/domain";
+
+/** Most validation issues listed in an error; the rest are counted. */
+const MAX_ISSUES = 10;
+
+/**
+ * Reads a `manifest.json` value at the boundary (principle 10): the contract schema validates it,
+ * then it is mapped to the core's model. Errors are `VALIDATION_ERROR` naming the fields
+ * (`details.issues`) or the newer manifest format.
+ */
+export function manifestFromJson(raw: unknown): Result<PluginManifestInfo, DomainError> {
+  const newer = newerManifestVersion(raw);
+  if (newer !== undefined) {
+    return err(
+      domainError(
+        "VALIDATION_ERROR",
+        `manifest.json has manifestVersion ${newer}; this fdash reads version ${PLUGIN_MANIFEST_VERSION}`,
+      ),
+    );
+  }
+  const parsed = parsePluginManifest(raw);
+  if (!parsed.success) {
+    const issues = parsed.error.issues.map(
+      (issue) => `${issue.path.join(".") || "(root)"}: ${issue.message}`,
+    );
+    return err(
+      domainError("VALIDATION_ERROR", `manifest.json is invalid: ${issues.slice(0, 3).join("; ")}`, {
+        issues: issues.slice(0, MAX_ISSUES),
+        issueCount: issues.length,
+      }),
+    );
+  }
+  return ok(toInfo(parsed.data));
+}
+
+function toInfo(manifest: PluginManifest): PluginManifestInfo {
+  const { contributes } = manifest;
+  return {
+    id: manifest.id as PluginId,
+    name: manifest.name,
+    version: manifest.version,
+    sdk: manifest.sdk,
+    ...(manifest.description === undefined ? {} : { description: manifest.description }),
+    entry: manifest.entry,
+    capabilities: manifest.capabilities,
+    activation: manifest.activation,
+    permissions: manifest.permissions,
+    contributes: {
+      ...contributes,
+      vfsProviders: contributes.vfsProviders.map((provider) => ({
+        ...provider,
+        signatures: provider.signatures.map(({ offset, hex }) => ({ offset, bytes: hexBytes(hex) })),
+      })),
+    },
+  };
+}
+
+function hexBytes(hex: string): Uint8Array {
+  const bytes = new Uint8Array(hex.length / 2);
+  for (let index = 0; index < bytes.length; index += 1) {
+    bytes[index] = Number.parseInt(hex.slice(index * 2, index * 2 + 2), 16);
+  }
+  return bytes;
+}
