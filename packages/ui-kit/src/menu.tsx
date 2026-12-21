@@ -7,6 +7,7 @@ import { cn } from "./cn.ts";
 import { useFocusReturn } from "./focus-return.ts";
 import { Glyph, type IconSource } from "./glyph.tsx";
 import { HIT_AREA } from "./hit-area.ts";
+import { PRESS_FEEDBACK } from "./press-feedback.ts";
 import { Sheet } from "./sheet.tsx";
 import { useInputDensity, usePortalContainer } from "./ui-root.tsx";
 
@@ -195,6 +196,7 @@ function MenuList({ title, items, onSelect }: MenuListProps) {
                   item.preferred === true &&
                     "bg-accent text-accent-fg hover:bg-accent focus-visible:bg-accent",
                   HIT_AREA,
+                  PRESS_FEEDBACK,
                 )}
               >
                 {item.icon === undefined ? null : (

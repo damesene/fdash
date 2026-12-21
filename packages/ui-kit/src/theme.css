@@ -154,6 +154,8 @@
     --fd-surface: light-dark(var(--fd-palette-white), var(--fd-palette-gray-900));
     /* Hovered buttons and menu items: a veil over whatever surface they sit on. */
     --fd-hover-bg: color-mix(in srgb, var(--fd-fg) 9%, transparent);
+    /* Pressed buttons and menu items (`press-feedback.ts`): a stronger veil, over any background. */
+    --fd-pressed-bg: color-mix(in srgb, var(--fd-fg) 18%, transparent);
     --fd-notice-bg: light-dark(var(--fd-palette-blue-100), var(--fd-palette-blue-900));
     --fd-folder-icon-fill: light-dark(var(--fd-palette-blue-100), var(--fd-palette-blue-900));
 
