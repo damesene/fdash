@@ -1,0 +1,22 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+import { manifestFromJson, unknownWhenKeys } from "./manifest-mapping.ts";
+
+/**
+ * The built-in plugins' manifests (brief 8.3) load, and their when clauses read only keys this
+ * fdash knows (ADR-0025), so no command of a built-in plugin is hidden by a typo.
+ */
+const plugins = fileURLToPath(new URL("../../../../plugins/", import.meta.url));
+
+describe("built-in plugin manifests", () => {
+  const ids = readdirSync(plugins, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name);
+
+  it.each(ids)("%s loads and reads only known context keys", (id) => {
+    const manifest = manifestFromJson(JSON.parse(readFileSync(join(plugins, id, "manifest.json"), "utf8")));
+    expect(manifest.ok && unknownWhenKeys(manifest.value)).toEqual([]);
+  });
+});

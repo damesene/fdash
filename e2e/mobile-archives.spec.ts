@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "./fixtures/test.ts";
 import { WORK_ROOT } from "./fixtures/work-root.ts";
@@ -38,4 +38,42 @@ test("unpacks a zip here and packs two files from More", async ({ page }) => {
   await expect(app.single.row("src.zip")).toBeVisible();
   await expect.poll(() => existsSync(join(WORK_ROOT, "src", "src.zip"))).toBe(true);
   expect(readFileSync(join(WORK_ROOT, "src", "one.txt"), "utf8")).toBe("1");
+});
+
+test("More lists plugin commands only where they apply (when clauses)", async ({ page }) => {
+  writeZip("src", "docs.zip", { "readme.txt": "R" });
+  mkdirSync(join(WORK_ROOT, "src", "inner"));
+  const app = new FdashApp(page);
+  await app.openSingle();
+  await app.single.goTo("/work/src");
+  const moreOn = async (name: string) => {
+    await app.single.longPressRow(name);
+    await app.single.action(MORE);
+    await app.menus.expectOpen(MORE);
+  };
+  const leave = async () => {
+    await app.menus.close(MORE);
+    await app.single.done();
+  };
+
+  await moreOn("a.txt");
+  await app.menus.expectNoItem(MORE, "Unpack here");
+  await app.menus.expectItem(MORE, "Pack into zip");
+  await app.menus.expectItem(MORE, "SHA-256 checksums");
+  await leave();
+
+  await moreOn("docs.zip");
+  await app.menus.expectItem(MORE, "Unpack here");
+  await leave();
+
+  await moreOn("inner");
+  await app.menus.expectNoItem(MORE, "SHA-256 checksums");
+  await app.menus.expectItem(MORE, "Pack into zip");
+  await leave();
+
+  await app.single.tapRow("docs.zip");
+  await moreOn("readme.txt");
+  await app.menus.expectNoItem(MORE, "Pack into zip");
+  await app.menus.expectNoItem(MORE, "Unpack here");
+  await app.menus.expectItem(MORE, "SHA-256 checksums");
 });

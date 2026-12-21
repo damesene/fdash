@@ -82,6 +82,11 @@ export class CommandMenus {
       .toEqual([...items]);
   }
 
+  /** A command the open menu lists. */
+  async expectItem(title: string, item: string): Promise<void> {
+    await expect(this.named(title).getByRole("menuitem", { name: item, exact: true })).toBeVisible();
+  }
+
   /** A command the open menu does not list. */
   async expectNoItem(title: string, item: string): Promise<void> {
     await expect(this.named(title)).toBeVisible();
