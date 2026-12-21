@@ -189,6 +189,11 @@ Additional rules:
 - Contract schemas avoid refinements, transforms and regex flags that do not convert to JSON Schema
   (`json-schema.test.ts` fails otherwise).
 - A change to a stored shape adds a migration and a test that decodes the previous version.
+  **Exception until the v1 release** (owner decision 2026-12-21): nothing is in use yet, so stored
+  shapes (user JSON files, the SQLite schema) may change without migrations and stored data may be
+  discarded. Bump the format's version; data in an older version is not migrated but moved aside
+  (`*.old`, the SQLite file likewise) with a logged warning, and the server starts empty. At the
+  v1 release all migrations collapse into one baseline version and the rule applies again.
 - Tests that spawn processes write under `.test-tmp/` and keep Vitest at no more than 3 workers (the
   OS temp directory may be memory-backed).
 
