@@ -2,13 +2,10 @@ import { Banner, UiRoot } from "@fdash/ui-kit";
 import {
   activeTab,
   backEndsSelection,
-  buildKeymap,
   clipboardDrafts,
-  DEFAULT_DESKTOP_KEYMAP,
   type DeviceSettingsStore,
   headerItems,
   INITIAL_QUESTION_STATE,
-  knownOverrides,
   type NavigationController,
   nameCollator,
   type Platform,
@@ -24,6 +21,7 @@ import { useFileActions } from "../features/files/use-file-actions.ts";
 import { useFolderPicker } from "../features/folder-picker/use-folder-picker.ts";
 import { useJobCorner } from "../features/jobs/use-job-corner.ts";
 import { useKeyboard } from "../features/keyboard/use-keyboard.ts";
+import { useKeymap } from "../features/keyboard/use-keymap.ts";
 import { useLayout } from "../features/layout/use-layout.ts";
 import { createFormatters } from "../features/panel/format.ts";
 import { usePanelViews } from "../features/panel/use-panel-view.ts";
@@ -45,6 +43,7 @@ import { jobsModel } from "./job-items.ts";
 import { JobQuestions } from "./job-questions.tsx";
 import { headerActions } from "./layouts/header-actions.ts";
 import { LAYOUTS } from "./layouts/layouts.ts";
+import { PluginDialogs } from "./plugin-dialogs.tsx";
 import { ShellDialogs, shellDialogOpen } from "./shell-dialogs.tsx";
 import { useListEvents } from "./use-list-events.ts";
 import { useShellDrag } from "./use-shell-drag.ts";
@@ -153,16 +152,10 @@ export function AppShell({
       quickSearch.end();
       signals.clearMessages();
     },
+    pointer: shape.input,
   });
   const { registry, run } = shell;
-  const keymap = useMemo(
-    () =>
-      buildKeymap(
-        DEFAULT_DESKTOP_KEYMAP,
-        knownOverrides(DEFAULT_DESKTOP_KEYMAP, settings.keymap, (id) => registry.get(id) !== undefined),
-      ),
-    [settings.keymap, registry],
-  );
+  const keymap = useKeymap(settings.keymap, registry);
 
   useSharedFilesPicker({ platform, upload: files.upload, picker, isWritable: shell.isWritable });
   useKeyboard({ platform, keymap, run, onType: quickSearch.type });
@@ -282,6 +275,11 @@ export function AppShell({
         formats={formatters}
         questions={questions}
         onQuestions={setQuestions}
+        onNotice={notices.setNotice}
+      />
+      <PluginDialogs
+        plugins={shell.plugins}
+        copyText={(text) => platform.copyText(text)}
         onNotice={notices.setNotice}
       />
       <ShellDialogs

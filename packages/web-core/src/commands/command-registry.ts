@@ -11,11 +11,23 @@ export interface Command<Context> {
   readonly id: string;
   /** i18next key of the title shown in menus, the palette and the function-key bar. */
   readonly titleKey: string;
+  /** A title shown as it is instead of `titleKey` (a plugin's command names itself). */
+  readonly title?: string;
   /** The icon by meaning (`command-icons.ts`): on a bar alone, in a menu before the title. */
   readonly icon?: CommandIcon;
   /** Whether the command can run in this context (disabled menu items, ignored shortcuts). */
   readonly isEnabled?: (context: Context) => boolean;
   readonly run: (context: Context) => void | Promise<void>;
+}
+
+/** The title a command shows: its own `title`, else its `titleKey` translated. */
+export function commandTitle(
+  translate: (key: string) => string,
+  command: Pick<Command<never>, "titleKey" | "title"> | undefined,
+  fallback: string,
+): string {
+  if (command === undefined) return fallback;
+  return command.title ?? translate(command.titleKey);
 }
 
 export type CommandOutcome =

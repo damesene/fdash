@@ -24,9 +24,23 @@ export interface JobsContext {
   /** Shows the job's conflict question. */
   readonly answerJob: (jobId: string) => void;
   readonly runJobAction: (jobId: string, action: JobActionKind) => void;
+  /** Shows the report a plugin task produced (M5); without it the command is disabled. */
+  readonly showJobReport?: (jobId: string) => void;
+  /** Shows the plan a plugin task proposed, to confirm or discard it (M5). */
+  readonly reviewJobPlan?: (jobId: string, planId: string) => void;
 }
 
 type JobCommand = Command<JobsContext>;
+
+/** A plugin task that ended with a report (its rows come from the core on request). */
+function hasReport(job: JobDto): boolean {
+  return job.kind === "pluginTask" && job.status === "succeeded" && job.result?.report !== undefined;
+}
+
+/** A plugin task that ended proposing a plan, which waits for the user's confirmation. */
+function proposedPlan(job: JobDto): boolean {
+  return job.kind === "pluginTask" && job.status === "succeeded" && job.result?.planId !== undefined;
+}
 
 function target(context: JobsContext): JobDto | undefined {
   return context.targetJobId === undefined
@@ -85,6 +99,24 @@ export const JOB_COMMANDS: readonly JobCommand[] = [
   onJob("job.remove", "commands.job.remove", "remove", canDiscard, (context, job) =>
     context.runJobAction(job.id, "discard"),
   ),
+  {
+    ...onJob("job.showReport", "commands.job.showReport", "viewFile", hasReport, (context, job) =>
+      context.showJobReport?.(job.id),
+    ),
+    isEnabled: (context) => {
+      const job = target(context);
+      return context.showJobReport !== undefined && job !== undefined && hasReport(job);
+    },
+  },
+  {
+    ...onJob("job.reviewPlan", "commands.job.reviewPlan", "open", proposedPlan, (context, job) => {
+      if (job.result?.planId !== undefined) context.reviewJobPlan?.(job.id, job.result.planId);
+    }),
+    isEnabled: (context) => {
+      const job = target(context);
+      return context.reviewJobPlan !== undefined && job !== undefined && proposedPlan(job);
+    },
+  },
   onJob(
     "job.dismissCard",
     "commands.job.dismissCard",
@@ -95,10 +127,24 @@ export const JOB_COMMANDS: readonly JobCommand[] = [
 ];
 
 /** Ids of the job commands, in the order the jobs panel shows them. */
-export const JOB_ACTION_COMMAND_IDS = ["job.answer", "job.cancel", "job.resume", "job.remove"] as const;
+export const JOB_ACTION_COMMAND_IDS = [
+  "job.answer",
+  "job.showReport",
+  "job.reviewPlan",
+  "job.cancel",
+  "job.resume",
+  "job.remove",
+] as const;
 
 /**
  * Ids of the commands a job card offers, in order (no Pause: no job can pause yet). A card of a
  * job that ended offers Dismiss instead; removing the job stays in the panel.
  */
-export const JOB_CARD_COMMAND_IDS = ["job.answer", "job.cancel", "job.resume", "job.dismissCard"] as const;
+export const JOB_CARD_COMMAND_IDS = [
+  "job.answer",
+  "job.showReport",
+  "job.reviewPlan",
+  "job.cancel",
+  "job.resume",
+  "job.dismissCard",
+] as const;

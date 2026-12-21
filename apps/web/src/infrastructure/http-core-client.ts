@@ -147,6 +147,31 @@ export class HttpCoreClient implements CoreClient {
     return this.#caller.call(routes.discardPlan, { params: { id } });
   }
 
+  getPlan(id: string) {
+    return this.#caller.call(routes.getPlan, { params: { id } });
+  }
+
+  getJobReport(id: string) {
+    return this.#caller.call(routes.getJobReport, { params: { id } });
+  }
+
+  listPlugins() {
+    return this.#caller.call(routes.listPlugins);
+  }
+
+  invokePluginCommand(
+    pluginId: string,
+    commandId: string,
+    request: RouteBody<typeof routes.invokePluginCommand>,
+    options: CallOptions = {},
+  ) {
+    return this.#caller.call(routes.invokePluginCommand, {
+      params: { id: pluginId, commandId },
+      body: request,
+      signal: options.signal,
+    });
+  }
+
   submitJob(request: RouteBody<typeof routes.submitJob>, options: CallOptions = {}) {
     return this.#caller.call(routes.submitJob, { body: request, signal: options.signal });
   }

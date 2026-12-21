@@ -1,0 +1,130 @@
+import type { EntryDto, PluginDto, VfsPathDto } from "@fdash/contracts";
+import { describe, expect, it } from "vitest";
+import { CommandRegistry } from "../commands/command-registry.ts";
+import { FILE_MENU_COMMAND_IDS, type MenuState, menuCommandIds } from "../commands/menus.ts";
+import { entryRows, nameCollator, rootRows, viewEntries, withParentRow } from "../listing/listing-view.ts";
+import { workspaceReducer } from "../workspace/workspace.ts";
+import { createWorkspace, DEFAULT_TAB_DEFAULTS, type WorkspaceState } from "../workspace/workspace-state.ts";
+import {
+  type PluginCall,
+  type PluginCommandContext,
+  pluginCommandId,
+  pluginCommands,
+  pluginMenuCommandIds,
+} from "./plugin-commands.ts";
+
+const docs: VfsPathDto = { rootId: "media", segments: ["docs"] };
+
+const plugin = (id: string, status: PluginDto["status"] = "enabled"): PluginDto => ({
+  id,
+  name: id,
+  version: "1.0.0",
+  source: "builtin",
+  status,
+  permissions: { fs: "read", network: [] },
+  commands: [
+    { id: `${id}.run`, title: `Run ${id}`, placements: ["contextMenu", "palette"], keys: [] },
+    { id: `${id}.palette`, title: "Only in the palette", placements: ["palette"], keys: [] },
+  ],
+});
+
+function entry(name: string): EntryDto {
+  return {
+    path: { ...docs, segments: ["docs", name] },
+    displayName: name,
+    kind: "file",
+    size: 1,
+    mtimeMs: 0,
+    isHidden: false,
+  };
+}
+
+function setup(invoke = true) {
+  let workspace: WorkspaceState = createWorkspace({ panels: ["left", "right"], tabs: ["l1", "r1"] });
+  const dispatch = (action: Parameters<typeof workspaceReducer>[1]) => {
+    workspace = workspaceReducer(workspace, action);
+  };
+  const calls: PluginCall[] = [];
+  const context = (): PluginCommandContext => ({
+    workspace,
+    dispatch,
+    newTabId: () => "t",
+    tabDefaults: DEFAULT_TAB_DEFAULTS,
+    rowsOf: (panel) => {
+      const location = workspace.panels[panel].tabs[0]?.location ?? null;
+      if (location === null) return rootRows([]);
+      const view = viewEntries(entryRows(["a.txt", "b.txt"].map(entry)), {
+        sort: { key: "name", dir: "asc" },
+        showHidden: false,
+        collator: nameCollator("en"),
+      });
+      return withParentRow(view, location);
+    },
+    pageSize: 10,
+    openFile: () => undefined,
+    refresh: () => undefined,
+    editPath: () => undefined,
+    showInfo: () => undefined,
+    isWritable: () => true,
+    requestAction: () => undefined,
+    ...(invoke ? { invokePluginCommand: (call: PluginCall) => void calls.push(call) } : {}),
+  });
+  return { context, dispatch, calls };
+}
+
+describe("plugin commands", () => {
+  it("registers the commands of enabled plugins with their own titles", () => {
+    const commands = pluginCommands([plugin("checksum"), plugin("off", "disabled")]);
+    expect(commands.map((command) => [command.id, command.title])).toEqual([
+      ["plugin.checksum.run", "Run checksum"],
+      ["plugin.checksum.palette", "Only in the palette"],
+    ]);
+  });
+
+  it("runs on the selection with the folder shown, and is disabled in the roots overview", async () => {
+    const registry = new CommandRegistry<PluginCommandContext>();
+    for (const command of pluginCommands([plugin("checksum")])) registry.register(command);
+    const { context, dispatch, calls } = setup();
+    const id = pluginCommandId("checksum.run");
+    expect(registry.isEnabled(id, context())).toBe(false);
+    dispatch({ type: "navigate", location: docs });
+    dispatch({ type: "select", names: ["a.txt", "b.txt"], mode: "replace" });
+    await registry.execute(id, context());
+    expect(calls).toEqual([
+      {
+        pluginId: "checksum",
+        commandId: "checksum.run",
+        request: {
+          selection: [
+            { rootId: "media", segments: ["docs", "a.txt"] },
+            { rootId: "media", segments: ["docs", "b.txt"] },
+          ],
+          cwd: docs,
+          layout: "dual",
+        },
+      },
+    ]);
+    const without = setup(false);
+    without.dispatch({ type: "navigate", location: docs });
+    expect(registry.isEnabled(id, without.context())).toBe(false);
+  });
+
+  it("lists commands placed in the context menu after the file menu's and in More", () => {
+    const registry = new CommandRegistry<PluginCommandContext>();
+    for (const command of pluginCommands([plugin("checksum")])) registry.register(command);
+    const ids = pluginMenuCommandIds(registry.all());
+    expect(ids).toEqual(["plugin.checksum.run"]);
+    const state: MenuState = {
+      selectionMode: true,
+      selectionCount: 1,
+      hasDraft: false,
+      actionBar: { order: { browsing: [], selection: [] }, slots: { browsing: 4, selection: 4 } },
+      isEnabled: () => true,
+      iconOf: () => "command",
+      pluginCommandIds: ids,
+    };
+    expect(menuCommandIds("file", state)).toEqual([...FILE_MENU_COMMAND_IDS, "plugin.checksum.run"]);
+    expect(menuCommandIds("more", state)).toEqual(["plugin.checksum.run"]);
+    expect(menuCommandIds("tab", state)).not.toContain("plugin.checksum.run");
+  });
+});

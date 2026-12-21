@@ -11,6 +11,7 @@ import {
   activeTab,
   allTabs,
   type CommandRegistry,
+  commandTitle,
   type DeviceSettings,
   type Keymap,
   type SelectionInfo,
@@ -189,7 +190,9 @@ export function ShellDialogs(props: ShellDialogsProps) {
       ) : null}
       {dialogs.shortcutsOpen ? (
         <ShortcutsDialog
-          commands={props.registry.all().map((command) => ({ id: command.id, title: t(command.titleKey) }))}
+          commands={props.registry
+            .all()
+            .map((command) => ({ id: command.id, title: commandTitle(t, command, command.id) }))}
           keymap={props.settings.keymap}
           saving={props.saving}
           onClose={dialogs.closeShortcuts}
@@ -201,7 +204,7 @@ export function ShellDialogs(props: ShellDialogsProps) {
           order={props.actionBar.order}
           slots={props.actionBar.slots}
           hasDraft={hasDraft}
-          titleOf={(commandId) => t(props.registry.get(commandId)?.titleKey ?? commandId)}
+          titleOf={(commandId) => commandTitle(t, props.registry.get(commandId), commandId)}
           iconOf={(commandId) => iconOf(props.registry.get(commandId))}
           saving={props.saving}
           onClose={dialogs.closeActionBar}

@@ -1,5 +1,5 @@
 import type { ActionBarButton } from "@fdash/ui-kit";
-import { actionBarItems, type CommandRegistry, MENU_OPENING_COMMANDS } from "@fdash/web-core";
+import { actionBarItems, type CommandRegistry, commandTitle, MENU_OPENING_COMMANDS } from "@fdash/web-core";
 import type { TFunction } from "i18next";
 import type { ActionBarState } from "../features/shell/use-action-bar.ts";
 import { type AppContext, menuState } from "./app-shell-parts.ts";
@@ -20,7 +20,7 @@ export function actionBarButtons(
     if (item.kind === "command") {
       return {
         key: item.commandId,
-        label: t(registry.get(item.commandId)?.titleKey ?? item.commandId),
+        label: commandTitle(t, registry.get(item.commandId), item.commandId),
         icon: iconOf(registry.get(item.commandId)),
         enabled: item.enabled,
         ...(MENU_OPENING_COMMANDS[item.commandId] === undefined ? {} : { menu: true }),

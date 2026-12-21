@@ -13,6 +13,7 @@ import {
   type JobActionKind,
   type Layout,
   type MenuScope,
+  navigateIn,
   type Platform,
   type QuestionState,
   type Row,
@@ -29,6 +30,7 @@ import { errorText } from "../errors/error-text.ts";
 import type { useFileActions } from "../files/use-file-actions.ts";
 import type { useFolderPicker } from "../folder-picker/use-folder-picker.ts";
 import { listingQueryKey, rootsQueryKey } from "../panel/use-panel-view.ts";
+import { usePlugins } from "../plugins/use-plugins.ts";
 import type { useBookmarks, useTabSets, useUserDataActions } from "../user-data/use-user-data.ts";
 import type { WorkspaceStore } from "../workspace/workspace-store.ts";
 
@@ -81,6 +83,8 @@ export interface ShellContextDeps {
   readonly openSortMenu: () => void;
   /** Runs before every command: quick search and panel messages end. */
   readonly beforeRun: () => void;
+  /** The user's pointer (`fine` or `coarse`), which plugin commands are told. */
+  readonly pointer: string;
 }
 
 /**
@@ -111,6 +115,22 @@ export function useShellContext(deps: ShellContextDeps) {
     (path: VfsPathDto) => platform.download(client.contentUrl(formatPathText(path), "attachment")),
     [platform, client],
   );
+
+  // A plugin command may open a folder: in the active panel, like opening it from the list.
+  const plugins = usePlugins({
+    t,
+    registry,
+    setNotice: deps.setNotice,
+    openFolder: (path) => {
+      const workspace = store.getState();
+      navigateIn(
+        { workspace, dispatch: store.dispatch, newTabId: store.newTabId },
+        workspace.activePanel,
+        path,
+      );
+    },
+    pointer: deps.pointer,
+  });
 
   const context = (): AppContext => ({
     layout: deps.layout,
@@ -154,6 +174,12 @@ export function useShellContext(deps: ShellContextDeps) {
         if (error !== null) deps.setNotice(t("jobs.actionFailed", { message: errorText(t, error) }));
       });
     },
+    invokePluginCommand: plugins.invoke,
+    showJobReport: (jobId) => {
+      const job = deps.jobs.find((known) => known.id === jobId);
+      if (job !== undefined) plugins.showReport(jobId, job.label);
+    },
+    reviewJobPlan: (_jobId, planId) => plugins.reviewPlan(planId),
     bookmarks: deps.bookmarks,
     tabSets: deps.tabSets,
     setHome: (path) => deps.saveSettingsPatch({ homeFolder: path }, t("tabMenu.homeSet")),
@@ -182,5 +208,5 @@ export function useShellContext(deps: ShellContextDeps) {
     [registry],
   );
 
-  return { registry, context, contextRef, run, isWritable, openFile };
+  return { registry, context, contextRef, run, isWritable, openFile, plugins };
 }

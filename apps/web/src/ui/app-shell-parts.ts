@@ -7,12 +7,15 @@ import {
   type CommandMenuKind,
   type CommandRegistry,
   commandIcon,
+  commandTitle,
   inSelectionMode,
   type JobsContext,
   type Keymap,
   type MenuScope,
   type MenuState,
   menuEntries,
+  type PluginCommandContext,
+  pluginMenuCommandIds,
   type ShellCommandContext,
   type TabMenuContext,
 } from "@fdash/web-core";
@@ -22,7 +25,11 @@ import type { ActionBarState } from "../features/shell/use-action-bar.ts";
 import { iconOf } from "./command-icon.ts";
 
 /** What commands see: the file panels, the jobs, the clipboard, the tab menu's and the shell's services. */
-export type AppContext = JobsContext & ClipboardContext & TabMenuContext & ShellCommandContext;
+export type AppContext = JobsContext &
+  ClipboardContext &
+  TabMenuContext &
+  ShellCommandContext &
+  PluginCommandContext;
 
 /**
  * The menu or sheet the shell has open: a menu of commands (a popup at `anchor` on fine input;
@@ -79,6 +86,7 @@ export function menuState(
     actionBar,
     isEnabled: (id) => registry.isEnabled(id, context),
     iconOf: (id) => commandIcon(registry.get(id)),
+    pluginCommandIds: pluginMenuCommandIds(registry.all()),
   };
 }
 
@@ -102,7 +110,7 @@ export function menuItems(
       label:
         entry.commandId === "tab.toggleLock"
           ? t(locked ? "tabMenu.unlock" : "tabMenu.lock")
-          : t(registry.get(entry.commandId)?.titleKey ?? entry.commandId),
+          : commandTitle(t, registry.get(entry.commandId), entry.commandId),
       icon: iconOf({ icon: entry.icon }),
       disabled: !entry.enabled,
       ...(entry.shortcut === null ? {} : { shortcut: entry.shortcut }),

@@ -40,6 +40,8 @@ function setup(jobs: readonly JobDto[]) {
     dismissJobCard: (id) => void calls.push(`dismiss ${id}`),
     answerJob: (id) => void calls.push(`answer ${id}`),
     runJobAction: (id, action) => void calls.push(`${action} ${id}`),
+    showJobReport: (id) => void calls.push(`report ${id}`),
+    reviewJobPlan: (id, planId) => void calls.push(`review ${id} ${planId}`),
   });
   return { registry, calls, context };
 }
@@ -87,5 +89,25 @@ describe("job commands", () => {
     await registry.execute("job.resume", context("i"));
     await registry.execute("job.remove", context("d"));
     expect(calls).toEqual(["answer w", "cancel w", "resume i", "discard d"]);
+  });
+
+  it("shows the report or the proposed plan of a plugin task that succeeded", async () => {
+    const task = { kind: "pluginTask" as const, task: { pluginId: "p", taskName: "t", pluginVersion: "1" } };
+    const jobs = [
+      job("r", "succeeded", { ...task, result: { report: { rows: 2 } } }),
+      job("p", "succeeded", { ...task, result: { planId: "plan-1" } }),
+      job("running", "running", task),
+      job("core", "succeeded", { result: { planId: "plan-2" } }),
+    ];
+    const { registry, calls, context } = setup(jobs);
+    const enabled = (id: string) =>
+      ["job.showReport", "job.reviewPlan"].filter((command) => registry.isEnabled(command, context(id)));
+    expect(enabled("r")).toEqual(["job.showReport"]);
+    expect(enabled("p")).toEqual(["job.reviewPlan"]);
+    expect(enabled("running")).toEqual([]);
+    expect(enabled("core")).toEqual([]);
+    await registry.execute("job.showReport", context("r"));
+    await registry.execute("job.reviewPlan", context("p"));
+    expect(calls).toEqual(["report r", "review p plan-1"]);
   });
 });

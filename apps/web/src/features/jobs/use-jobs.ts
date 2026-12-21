@@ -14,6 +14,7 @@ import { useCallback, useEffect, useState } from "react";
 import { callValue } from "../core-call.ts";
 import { useCoreClient } from "../core-client-context.tsx";
 import { rootsQueryKey } from "../panel/use-panel-view.ts";
+import { pluginsQueryKey } from "../plugins/plugin-keys.ts";
 import { type StoredSettings, settingsQueryKey } from "../settings/use-settings.ts";
 import { bookmarksQueryKey, type StoredBookmarks, tabSetsQueryKey } from "../user-data/use-user-data.ts";
 
@@ -72,6 +73,10 @@ export function applySignal(queryClient: QueryClient, signal: CoreSignal): void 
   }
   if (message.type === "tabSets.changed") {
     void queryClient.invalidateQueries({ queryKey: tabSetsQueryKey });
+    return;
+  }
+  if (message.type === "plugins.changed") {
+    void queryClient.invalidateQueries({ queryKey: pluginsQueryKey });
     return;
   }
   const jobs = queryClient.getQueryData<readonly JobDto[]>(jobsQueryKey);

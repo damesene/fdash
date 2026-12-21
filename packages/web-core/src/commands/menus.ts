@@ -48,6 +48,11 @@ export interface MenuState {
   readonly isEnabled: (commandId: string) => boolean;
   /** A command's icon (the command registry, `commandIcon`). */
   readonly iconOf: (commandId: string) => CommandIcon;
+  /**
+   * Plugin commands placed in menus of file actions (`pluginMenuCommandIds`): listed after the
+   * core's commands in the file context menu and in More.
+   */
+  readonly pluginCommandIds?: readonly string[];
 }
 
 /** The action bar's items: the icons that fit, then More with the rest of the mode's list. */
@@ -76,12 +81,15 @@ const FIXED_MENUS: Readonly<Record<Exclude<CommandMenuKind, "more">, readonly st
  * disabled).
  */
 export function menuCommandIds(menu: CommandMenuKind, state: MenuState): readonly string[] {
-  const ids =
-    menu === "more"
+  const plugins = menu === "file" || menu === "more" ? (state.pluginCommandIds ?? []) : [];
+  const ids = [
+    ...(menu === "more"
       ? actionBarItems(state).flatMap((item) =>
           item.kind === "menu" && item.menu === "more" ? item.commandIds : [],
         )
-      : FIXED_MENUS[menu];
+      : FIXED_MENUS[menu]),
+    ...plugins,
+  ];
   return ids.filter((id) => !(id === "bookmark.add" || id === "bookmark.remove") || state.isEnabled(id));
 }
 

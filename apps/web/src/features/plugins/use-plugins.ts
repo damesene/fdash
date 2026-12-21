@@ -1,0 +1,139 @@
+import type { JobReportDto, PlanDto, PluginCommandResultDto, VfsPathDto } from "@fdash/contracts";
+import {
+  type CommandRegistry,
+  type CoreClientError,
+  type PluginCall,
+  pluginCommands,
+  pluginMenuCommandIds,
+} from "@fdash/web-core";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import type { TFunction } from "i18next";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import type { AppContext } from "../../ui/app-shell-parts.ts";
+import { callValue } from "../core-call.ts";
+import { useCoreClient } from "../core-client-context.tsx";
+import { errorText } from "../errors/error-text.ts";
+import { rememberJob } from "../jobs/use-jobs.ts";
+import { pluginsQueryKey } from "./plugin-keys.ts";
+
+/** A report shown in the report dialog, with the job it belongs to. */
+export interface ShownReport {
+  readonly label: string;
+  readonly report: JobReportDto;
+}
+
+export interface PluginDeps {
+  readonly t: TFunction;
+  readonly registry: CommandRegistry<AppContext>;
+  readonly setNotice: (notice: string) => void;
+  readonly openFolder: (path: VfsPathDto) => void;
+  /** The pointer the user has (`fine` or `coarse`), passed to the plugin as its command context. */
+  readonly pointer: string;
+}
+
+/**
+ * The plugins' commands and what they lead to (M5, brief 8.5 and 8.6): the enabled plugins' commands
+ * in the registry and the menus, running one in the core, and the plan preview and the report the
+ * outcome may bring. A plan is never run before the user confirms it.
+ */
+export function usePlugins(deps: PluginDeps) {
+  const { t, registry, setNotice, openFolder, pointer } = deps;
+  const client = useCoreClient();
+  const queryClient = useQueryClient();
+  const query = useQuery({
+    queryKey: pluginsQueryKey,
+    queryFn: async () => (await callValue(client.listPlugins())).plugins,
+  });
+  const commands = useMemo(() => pluginCommands(query.data ?? []), [query.data]);
+  useEffect(() => {
+    const unregister = commands.map((command) => registry.register(command));
+    return () => {
+      for (const remove of unregister) remove();
+    };
+  }, [commands, registry]);
+  const [preview, setPreview] = useState<PlanDto | null>(null);
+  const [report, setReport] = useState<ShownReport | null>(null);
+  const failed = useCallback(
+    (error: CoreClientError) => setNotice(t("plugins.failed", { message: errorText(t, error) })),
+    [t, setNotice],
+  );
+
+  const outcome = useCallback(
+    (result: PluginCommandResultDto) => {
+      switch (result.type) {
+        case "none":
+          return;
+        case "message":
+          setNotice(result.text);
+          return;
+        case "task":
+          rememberJob(queryClient, result.job);
+          setNotice(t("plugins.taskStarted", { label: result.job.label }));
+          return;
+        case "plan":
+          setPreview(result.plan);
+          return;
+        case "openPath":
+          openFolder(result.path);
+          return;
+      }
+    },
+    [t, setNotice, openFolder, queryClient],
+  );
+
+  const invoke = useCallback(
+    (call: PluginCall) => {
+      void client
+        .invokePluginCommand(call.pluginId, call.commandId, { ...call.request, pointer })
+        .then((result) => (result.ok ? outcome(result.value) : failed(result.error)));
+    },
+    [client, pointer, outcome, failed],
+  );
+
+  /** Runs the previewed plan as a job (`true`), or discards it (`false`). */
+  const decide = useCallback(
+    (run: boolean) => {
+      const plan = preview;
+      setPreview(null);
+      if (plan === null) return;
+      if (!run) {
+        void client.discardPlan(plan.id);
+        return;
+      }
+      void client.submitJob({ planId: plan.id }).then((result) => {
+        if (!result.ok) return failed(result.error);
+        rememberJob(queryClient, result.value);
+        setNotice(t("plugins.planSubmitted", { title: plan.title }));
+      });
+    },
+    [client, preview, queryClient, failed, setNotice, t],
+  );
+
+  const showReport = useCallback(
+    (jobId: string, label: string) =>
+      void client.getJobReport(jobId).then((result) => {
+        if (result.ok) setReport({ label, report: result.value });
+        else failed(result.error);
+      }),
+    [client, failed],
+  );
+
+  const reviewPlan = useCallback(
+    (planId: string) =>
+      void client
+        .getPlan(planId)
+        .then((result) => (result.ok ? setPreview(result.value) : failed(result.error))),
+    [client, failed],
+  );
+
+  return {
+    menuCommandIds: useMemo(() => pluginMenuCommandIds(commands), [commands]),
+    invoke,
+    preview,
+    decide,
+    report,
+    showReport,
+    closeReport: useCallback(() => setReport(null), []),
+    reviewPlan,
+  };
+}

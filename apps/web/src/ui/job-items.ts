@@ -26,6 +26,8 @@ const ACTIONS: Readonly<
   >
 > = {
   "job.answer": { label: "jobs.answer", name: "jobs.answerJob" },
+  "job.showReport": { label: "jobs.report", name: "jobs.reportJob" },
+  "job.reviewPlan": { label: "jobs.reviewPlan", name: "jobs.reviewPlanJob" },
   "job.cancel": { label: "jobs.cancel", name: "jobs.cancelJob" },
   "job.resume": { label: "jobs.resume", name: "jobs.resumeJob" },
   "job.remove": { label: "jobs.remove", name: "jobs.removeJob" },

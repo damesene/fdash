@@ -129,6 +129,8 @@ export interface CoreClient {
     options?: CallOptions,
   ): Promise<ClientResult<RouteResponse<typeof routes.deletePlan>>>;
   discardPlan(id: string): Promise<ClientResult<null>>;
+  /** A pending plan (a plugin's proposal shown for confirmation). */
+  getPlan(id: string): Promise<ClientResult<RouteResponse<typeof routes.getPlan>>>;
   /** Runs a prepared plan as a job; submitting the same plan twice returns the same job. */
   submitJob(
     request: RouteBody<typeof routes.submitJob>,
@@ -163,6 +165,17 @@ export interface CoreClient {
   ): Promise<ClientResult<RouteResponse<typeof routes.answerJob>>>;
   resumeJob(id: string): Promise<ClientResult<RouteResponse<typeof routes.resumeJob>>>;
   discardJob(id: string): Promise<ClientResult<null>>;
+  /** The report a plugin task produced (`NOT_FOUND` when it has none). */
+  getJobReport(id: string): Promise<ClientResult<RouteResponse<typeof routes.getJobReport>>>;
+
+  // Plugins (M5, brief 8): the installed plugins with their commands, and running a command.
+  listPlugins(): Promise<ClientResult<RouteResponse<typeof routes.listPlugins>>>;
+  invokePluginCommand(
+    pluginId: string,
+    commandId: string,
+    request: RouteBody<typeof routes.invokePluginCommand>,
+    options?: CallOptions,
+  ): Promise<ClientResult<RouteResponse<typeof routes.invokePluginCommand>>>;
   /** Streams a file into a folder (`dir` in text form); the file comes from `Platform.pickFiles`. */
   upload(
     dir: string,
