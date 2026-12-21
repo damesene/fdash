@@ -1,0 +1,68 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import { expect, test } from "./fixtures/test.ts";
+import { WORK_ROOT } from "./fixtures/work-root.ts";
+import { FdashApp } from "./pages/fdash-app.ts";
+
+/**
+ * Plugins on a phone (M5 L3): plugin commands are in More; Checksum hashes the selection and its
+ * report opens from the jobs; a plugin's plan is previewed before it runs.
+ */
+const MORE = "More actions";
+const SHA_A = "559aead08264d5795d3909718cdd05abd49572e84fe55590eef31a88a08fdffd";
+const SHA_B = "df7e70e5021544f4834bbee64a9e3789febc4be81470df629cad6ddb03320a5c";
+
+async function openSrc(app: FdashApp): Promise<void> {
+  await app.openSingle();
+  await app.single.goTo("/work/src");
+  await app.single.expectFolder("src");
+}
+
+test("hashes two selected files with Checksum from More and shows the report", async ({ page }) => {
+  const app = new FdashApp(page);
+  await openSrc(app);
+  await app.single.longPressRow("a.txt");
+  await app.single.tapRowIcon("b.txt");
+  await app.single.expectSelected(["a.txt", "b.txt"]);
+  await app.single.action(MORE);
+  await app.menus.choose(MORE, "SHA-256 checksums");
+  await app.jobs.open();
+  await app.jobs.expectStatus("SHA-256 of 2 files", "Done");
+  await app.jobs.run("SHA-256 of 2 files", "Report");
+  await app.plugins.expectReportRows(
+    "SHA-256 checksums",
+    ["Name", "Size", "SHA-256"],
+    [
+      ["a.txt", "1", SHA_A],
+      ["b.txt", "1", SHA_B],
+    ],
+  );
+  await app.plugins.closeReport("SHA-256 checksums");
+});
+
+test("shows a slow plugin task's progress on the jobs strip", async ({ page }) => {
+  const app = new FdashApp(page);
+  await openSrc(app);
+  await app.single.longPressRow("a.txt");
+  await app.single.action(MORE);
+  await app.menus.choose(MORE, "Slow task");
+  await expect(app.jobs.toggle).toHaveAccessibleName(/^Jobs, 1 running, (25|50|75) %$/);
+  await app.jobs.open();
+  await app.jobs.expectStatus("Slow demo task", "Done");
+});
+
+test("previews a plugin's plan: Cancel changes nothing, Run creates the folder", async ({ page }) => {
+  const app = new FdashApp(page);
+  await openSrc(app);
+  await app.single.longPressRow("a.txt");
+  await app.single.action(MORE);
+  await app.menus.choose(MORE, "Propose a folder");
+  await app.plugins.expectOperations("Create from-plugin", ["Create folder /work/src/from-plugin"]);
+  await app.plugins.cancelPlan("Create from-plugin");
+  expect(existsSync(join(WORK_ROOT, "src", "from-plugin"))).toBe(false);
+
+  await app.single.action(MORE);
+  await app.menus.choose(MORE, "Propose a folder");
+  await app.plugins.runPlan("Create from-plugin");
+  await expect.poll(() => existsSync(join(WORK_ROOT, "src", "from-plugin"))).toBe(true);
+});

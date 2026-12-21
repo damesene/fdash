@@ -48,11 +48,14 @@ export class JobsDrawer {
   }
 
   /** A job's action button; its accessible name names the job (`Cancel Copy "a.txt" to /work/dst`). */
-  action(label: string, action: "Cancel" | "Resume" | "Remove" | "Answer"): Locator {
+  action(label: string, action: "Cancel" | "Resume" | "Remove" | "Answer" | "Report" | "Review"): Locator {
     return this.job(label).getByRole("button", { name: `${action} ${label}`, exact: true });
   }
 
-  async run(label: string, action: "Cancel" | "Resume" | "Remove" | "Answer"): Promise<void> {
+  async run(
+    label: string,
+    action: "Cancel" | "Resume" | "Remove" | "Answer" | "Report" | "Review",
+  ): Promise<void> {
     await this.action(label, action).click();
   }
 

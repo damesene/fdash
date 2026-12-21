@@ -35,3 +35,68 @@ writeFileSync(
   "bytes",
 );
 symlinkSync("readme.txt", join(root, "link to readme"));
+
+// An installed test plugin (`<config>/plugins/e2e-demo/1.0.0`) for the plugin flows: a command that
+// proposes a plan (a folder `from-plugin` in the folder shown) and one that starts a slow task
+// reporting its progress in steps. Plain JavaScript in the module shape `definePlugin` produces.
+const demo = join(config, "plugins", "e2e-demo", "1.0.0");
+mkdirSync(demo, { recursive: true });
+writeFileSync(
+  join(demo, "manifest.json"),
+  JSON.stringify({
+    id: "e2e-demo",
+    name: "E2E demo",
+    version: "1.0.0",
+    sdk: "^0.1.0",
+    entry: { server: "server.js" },
+    activation: ["onCommand:e2e-demo.plan", "onCommand:e2e-demo.slow"],
+    contributes: {
+      commands: [
+        { id: "e2e-demo.plan", title: "Propose a folder", placements: ["contextMenu"] },
+        { id: "e2e-demo.slow", title: "Slow task", placements: ["contextMenu"] },
+      ],
+    },
+  }),
+);
+writeFileSync(
+  join(demo, "server.js"),
+  `const text = (val) => ({ tag: "text", val });
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+export default {
+  create(host) {
+    return {
+      lifecycle: {
+        hello: () => ({ sdkVersion: "0.1.0", requires: ["commands", "tasks"], uses: [] }),
+        activate() {},
+        deactivate() {},
+      },
+      commands: {
+        invoke(call, request) {
+          if (request.commandId === "e2e-demo.slow") {
+            return { tag: "startTask", val: { taskId: "slow", input: null, label: "Slow demo task" } };
+          }
+          const at = request.cwd;
+          return {
+            tag: "submitPlan",
+            val: {
+              title: "Create from-plugin",
+              operations: [{ tag: "mkdir", val: { path: { ...at, segments: [...at.segments, text("from-plugin")] } } }],
+              conflictPolicy: "skip",
+            },
+          };
+        },
+      },
+      tasks: {
+        async run(call) {
+          for (let step = 0; step < 4; step += 1) {
+            host.job.progress(call.id, { itemsDone: step, itemsTotal: 4 });
+            await pause(1000);
+          }
+          return { report: { title: "Slow demo", columns: [{ id: "steps", title: "Steps", kind: "number" }], rows: [{ steps: 4 }] } };
+        },
+      },
+    };
+  },
+};
+`,
+);

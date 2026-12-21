@@ -27,11 +27,12 @@ export default defineConfig({
     { name: "android-chromium", use: { ...devices["Pixel 7"] }, testIgnore: /desktop-.*\.spec\.ts/ },
   ],
   webServer: {
-    // The server runs from source; its workers run the built worker (`apps/worker/dist`).
-    command: `node e2e/fixtures/make-e2e-root.mjs ${smokeRoot} ${configDir} ${workRoot} && pnpm --filter @fdash/web build && pnpm exec tsc -b apps/worker && node --conditions=@fdash/source apps/server/src/main.ts`,
+    // The server runs from source; its workers and plugin processes run the built entries
+    // (`apps/worker/dist`, `apps/plugin-host/dist`), the built-in plugins their bundles.
+    command: `node e2e/fixtures/make-e2e-root.mjs ${smokeRoot} ${configDir} ${workRoot} && pnpm --filter @fdash/web build && pnpm --filter @fdash/plugin-checksum build && pnpm exec tsc -b apps/worker apps/plugin-host && node --conditions=@fdash/source apps/server/src/main.ts`,
     url: `http://127.0.0.1:${PORT}/api/v1/health`,
     reuseExistingServer: false,
-    timeout: 60_000,
+    timeout: 120_000,
     env: {
       FDASH_CONFIG: `${configDir}/fdash.yaml`,
       FDASH_PORT: String(PORT),

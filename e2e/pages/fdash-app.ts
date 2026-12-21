@@ -12,6 +12,7 @@ import { BookmarksList, CommandMenus, TabSetDialog } from "./menus.ts";
 import { ListMouse } from "./mouse.ts";
 import { PageFit } from "./page-fit.ts";
 import { PanelSplitter } from "./panel-splitter.ts";
+import { PluginDialogs } from "./plugin-dialogs.ts";
 import { SettingsDialog } from "./settings-dialog.ts";
 import { ShortcutsDialog } from "./shortcuts-dialog.ts";
 import { SingleLayout } from "./single-layout.ts";
@@ -61,6 +62,8 @@ export class FdashApp {
   readonly mouse: ListMouse;
   /** The splitter between the panels of the dual layout. */
   readonly splitter: PanelSplitter;
+  /** A plugin's plan preview and a plugin task's report. */
+  readonly plugins: PluginDialogs;
 
   constructor(page: Page) {
     this.#page = page;
@@ -85,6 +88,7 @@ export class FdashApp {
     this.history = new BrowserHistory(page);
     this.mouse = new ListMouse(page);
     this.splitter = new PanelSplitter(page);
+    this.plugins = new PluginDialogs(page);
   }
 
   /**
@@ -145,6 +149,11 @@ export class FdashApp {
   }
 
   /** Records haptic feedback (`navigator.vibrate`) from the next page load on. */
+  /** The text on the system clipboard (needs the `clipboard-read` permission). */
+  async clipboardText(): Promise<string> {
+    return this.#page.evaluate<string>("navigator.clipboard.readText()");
+  }
+
   async recordVibrations(): Promise<void> {
     await this.#page.addInitScript(`
       window.__fdashVibrations = 0;
