@@ -11,6 +11,8 @@ export {
   PAGE_TURN_FRACTION,
   PULL_TO_REFRESH_PX,
   RIGHT_HOLD_MENU_MS,
+  SPRING_LOAD_MS,
+  SPRING_LOAD_TICK_MS,
   VERTICAL_ANGLE_DEG,
 } from "./gesture-constants.ts";
 export {

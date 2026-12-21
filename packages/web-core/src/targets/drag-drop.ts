@@ -99,3 +99,12 @@ export function dragPayload(tab: TabState, rows: readonly Row[], index: number |
     single: inSelection ? null : row.name,
   };
 }
+
+/**
+ * Whether the list under the pointer scrolls while a drag nears its top or bottom edge (owner
+ * decision 2026-12-21): a finger's drag stays in the list it started in and reaches rows off
+ * screen that way; the mouse keeps the desktop behaviour.
+ */
+export function scrollsAtEdges(pointer: "mouse" | "touch"): boolean {
+  return pointer === "touch";
+}
