@@ -1,4 +1,4 @@
-import type { VfsProvider } from "@fdash/application";
+import { type ByteSource, ByteSourceError, type VfsProvider } from "@fdash/application";
 import {
   type DomainError,
   domainError,
@@ -183,7 +183,7 @@ class OutputScope {
     await provider.value.remove(partial, { recursive: false });
     const written = await provider.value.write(
       partial,
-      counted(data, state.input.signal, (count) => {
+      counted(failingAsPluginError(data, this.#operation.pluginId), state.input.signal, (count) => {
         bytes += count;
         state.progress.addBytes(count);
       }),
@@ -240,6 +240,21 @@ class OutputScope {
     }
     this.#folders.add(folder.toString());
     return ok();
+  }
+}
+
+/** Bytes whose failure is the plugin's: any error ends the file as a `PLUGIN_ERROR`. */
+async function* failingAsPluginError(data: ByteSource, pluginId: string): ByteSource {
+  try {
+    yield* data;
+  } catch (error) {
+    if (error instanceof ByteSourceError) throw error;
+    throw new ByteSourceError(
+      domainError("PLUGIN_ERROR", "The plugin failed while writing the file", {
+        pluginId,
+        reason: error instanceof Error ? error.message : String(error),
+      }),
+    );
   }
 }
 
