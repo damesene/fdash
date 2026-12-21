@@ -12,17 +12,17 @@ const draft: JobTileItem = {
   label: "Copy · 3 items",
   name: "Copy · 3 items",
   tone: "waiting",
-  lead: { commandId: "job.start", name: "Start Copy · 3 items here", icon: "start" },
-  end: { commandId: "clipboard.clear", name: "Discard Copy · 3 items" },
-  details: { commandId: "job.showDetails", name: "Copy · 3 items: Not started" },
+  lead: { id: "job.start", label: "Start Copy · 3 items here", icon: "start", tone: "primary" },
+  end: { id: "clipboard.clear", label: "Discard Copy · 3 items" },
+  details: { id: "job.showDetails", label: "Copy · 3 items: Not started" },
 };
 const running: JobTileItem = {
   id: "r",
   label: "Copy · a.txt",
   name: 'Copy "a.txt" to /work/dst',
   tone: "plain",
-  end: { commandId: "job.cancel", name: 'Cancel Copy "a.txt" to /work/dst' },
-  details: { commandId: "job.showDetails", name: 'Copy "a.txt" to /work/dst: Running, 40 %' },
+  end: { id: "job.cancel", label: 'Cancel Copy "a.txt" to /work/dst' },
+  details: { id: "job.showDetails", label: 'Copy "a.txt" to /work/dst: Running, 40 %' },
   progress: { label: 'Progress of Copy "a.txt" to /work/dst', fraction: 0.4 },
 };
 const queued: JobTileItem = {
@@ -31,17 +31,17 @@ const queued: JobTileItem = {
   name: "Move b.txt",
   tone: "plain",
   marker: "queued",
-  end: { commandId: "job.cancel", name: "Cancel Move b.txt" },
-  details: { commandId: "job.showDetails", name: "Move b.txt: Queued" },
+  end: { id: "job.cancel", label: "Cancel Move b.txt" },
+  details: { id: "job.showDetails", label: "Move b.txt: Queued" },
 };
 const failed: JobTileItem = {
   id: "f",
   label: "Pack c",
   name: "Pack c",
   tone: "failed",
-  lead: { commandId: "job.retry", name: "Retry Pack c", icon: "retry" },
-  end: { commandId: "job.remove", name: "Remove Pack c" },
-  details: { commandId: "job.showDetails", name: "Pack c: Failed" },
+  lead: { id: "job.retry", label: "Retry Pack c", icon: "retry", tone: "danger" },
+  end: { id: "job.remove", label: "Remove Pack c" },
+  details: { id: "job.showDetails", label: "Pack c: Failed" },
 };
 
 function renderBar(items: readonly JobTileItem[], calls: string[] = []) {
@@ -49,7 +49,7 @@ function renderBar(items: readonly JobTileItem[], calls: string[] = []) {
     <JobsBar
       label="Pending jobs"
       items={items}
-      onAction={(jobId, commandId) => calls.push(`${commandId} ${jobId}`)}
+      onAction={(jobId, actionId) => calls.push(`${actionId} ${jobId}`)}
     />,
   );
   return calls;
@@ -108,8 +108,8 @@ describe("JobsBar", () => {
       tone: "plain",
       marker: "done",
       progress: { label: "Progress of Copy c.txt", fraction: 1 },
-      end: { commandId: "job.remove", name: "Remove Copy c.txt" },
-      details: { commandId: "job.showDetails", name: "Copy c.txt: Done" },
+      end: { id: "job.remove", label: "Remove Copy c.txt" },
+      details: { id: "job.showDetails", label: "Copy c.txt: Done" },
     };
     renderBar([done]);
     const chip = screen.getByRole("listitem", { name: "Copy c.txt" });
@@ -122,7 +122,7 @@ describe("JobsBar", () => {
   });
 
   it("does nothing on a disabled Start, which never falls through to the details", () => {
-    const lead = { commandId: "job.start", name: "Start Copy · 3 items here", icon: "start" as const };
+    const lead = { id: "job.start", label: "Start Copy · 3 items here", icon: "start" as const };
     const calls = renderBar([{ ...draft, lead: { ...lead, disabled: true } }]);
     const start = screen.getByRole("button", { name: "Start Copy · 3 items here" });
     expect(start.getAttribute("aria-disabled")).toBe("true");

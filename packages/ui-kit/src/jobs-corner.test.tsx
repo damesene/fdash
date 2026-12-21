@@ -28,7 +28,7 @@ const card = (id: string, extra: Partial<JobCardItem> = {}): JobCardItem => ({
   failed: false,
   showProgress: true,
   fraction: 0.5,
-  actions: [{ id: "job.cancel", label: "Cancel", name: `Cancel Copy ${id}` }],
+  actions: [{ id: "job.cancel", text: "Cancel", label: `Cancel Copy ${id}` }],
   ...extra,
 });
 
@@ -67,13 +67,12 @@ describe("JobCards", () => {
       actions: [
         {
           id: "job.start",
-          label: "Start",
-          name: "Start Copy · a.txt here",
-          primary: true,
+          label: "Start Copy · a.txt here",
+          tone: "primary",
           icon: "start",
           disabled: !canPaste,
         },
-        { id: "clipboard.clear", label: "Discard", name: "Discard Copy · a.txt", icon: "remove" },
+        { id: "clipboard.clear", label: "Discard Copy · a.txt", icon: "remove" },
       ],
     });
     const { rerender } = render(

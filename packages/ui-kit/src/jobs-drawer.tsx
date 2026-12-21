@@ -1,14 +1,14 @@
 import { type ReactNode, useEffect, useRef } from "react";
 import { cn } from "./cn.ts";
-import { type JobAction, JobActionButton } from "./job-action.tsx";
 import { JobTile, type JobTileItem } from "./job-tile.tsx";
+import { type TileAction, TileActionButton } from "./tile-action.tsx";
 
 /** A job as a row of the jobs list: its tile (as its chip on the jobs bar) and a second line. */
 export interface JobRowItem extends JobTileItem {
   /** The second, smaller line: the state, the item being worked on, the error. */
   readonly detail?: string;
   /** Text buttons after the detail (a plugin task's Report or Review); the glyphs are the tile's. */
-  readonly actions: readonly JobAction[];
+  readonly actions: readonly TileAction[];
 }
 
 /** A group of rows under a small heading ("Pending", "Finished"); an empty group is not drawn. */
@@ -23,8 +23,8 @@ export interface JobsDrawerProps {
   readonly title: string;
   readonly emptyText: string;
   readonly sections: readonly JobsSection[];
-  /** A glyph or a button of a row: the command it runs on the row's job. */
-  readonly onAction: (jobId: string, commandId: string) => void;
+  /** A glyph or a button of a row was pressed: the row's job and the action's `id`. */
+  readonly onAction: (jobId: string, actionId: string) => void;
   /** Controls at the end of the heading row ("Clear finished", the corner panel's pin). */
   readonly headerAction?: ReactNode;
   /** Whether the heading shows; a frame around the list that names it already hides it (the controls stay). */
@@ -87,7 +87,7 @@ export function JobsDrawer({
                     <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-meta">
                       {item.detail === undefined ? null : <span className="min-w-0">{item.detail}</span>}
                       {item.actions.map((action) => (
-                        <JobActionButton
+                        <TileActionButton
                           key={action.id}
                           action={action}
                           size="sm"

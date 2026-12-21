@@ -11,7 +11,7 @@ export function JobsBarSlot({ jobs }: { readonly jobs: JobsModel }) {
     <JobsBar
       label={jobs.bar.label}
       items={jobs.bar.items}
-      onAction={(jobId, commandId) => jobs.run(commandId, { targetJobId: jobId })}
+      onAction={(jobId, actionId) => jobs.run(actionId, { targetJobId: jobId })}
     />
   );
 }

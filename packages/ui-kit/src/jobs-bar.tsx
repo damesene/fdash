@@ -6,7 +6,7 @@ export interface JobsBarProps {
   readonly label: string;
   /** The pending jobs (and those that just finished), newest first; the bar shows as many as fit. */
   readonly items: readonly JobTileItem[];
-  readonly onAction: (jobId: string, commandId: string) => void;
+  readonly onAction: (jobId: string, actionId: string) => void;
 }
 
 const px = (value: string) => Number.parseFloat(value) || 0;

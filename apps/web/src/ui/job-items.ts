@@ -1,5 +1,5 @@
 import { formatSegmentDisplay, type JobDto } from "@fdash/contracts";
-import type { JobCardItem, JobRowItem, JobsSection, JobTileItem } from "@fdash/ui-kit";
+import type { JobCardItem, JobRowItem, JobsSection, JobTileItem, TileAction } from "@fdash/ui-kit";
 import {
   isActiveJob,
   JOB_CARD_COMMAND_IDS,
@@ -19,25 +19,26 @@ import type { JobsModel } from "./layouts/layout-props.ts";
 const ACTIONS: Readonly<
   Record<
     (typeof JOB_ROW_EXTRA_COMMAND_IDS)[number] | (typeof JOB_CARD_COMMAND_IDS)[number],
-    { label: string; name: string }
+    { text: string; label: string }
   >
 > = {
-  "job.showReport": { label: "jobs.report", name: "jobs.reportJob" },
-  "job.reviewPlan": { label: "jobs.reviewPlan", name: "jobs.reviewPlanJob" },
-  "job.retry": { label: "jobs.retry", name: "jobs.retryJob" },
-  "job.dismissCard": { label: "jobs.dismiss", name: "jobs.dismissJob" },
+  "job.showReport": { text: "jobs.report", label: "jobs.reportJob" },
+  "job.reviewPlan": { text: "jobs.reviewPlan", label: "jobs.reviewPlanJob" },
+  "job.retry": { text: "jobs.retry", label: "jobs.retryJob" },
+  "job.dismissCard": { text: "jobs.dismiss", label: "jobs.dismissJob" },
 };
 
+/** The job commands that apply as tile actions; each action's id is its command id. */
 function actions(
   t: TFunction,
   jobId: string,
   label: string,
   ids: readonly (keyof typeof ACTIONS)[],
   isEnabled: JobCommandEnabled,
-) {
+): readonly TileAction[] {
   return ids
     .filter((id) => isEnabled(id, jobId))
-    .map((id) => ({ id, label: t(ACTIONS[id].label), name: t(ACTIONS[id].name, { label }) }));
+    .map((id) => ({ id, text: t(ACTIONS[id].text), label: t(ACTIONS[id].label, { label }) }));
 }
 
 /** A row's time as the jobs list shows it: short, relative to now (`Formatters.shortDate`). */

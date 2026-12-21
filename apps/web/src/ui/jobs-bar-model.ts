@@ -1,5 +1,5 @@
 import type { JobDto } from "@fdash/contracts";
-import type { CountBadge, JobTileItem } from "@fdash/ui-kit";
+import type { CountBadge, JobTileItem, TileAction } from "@fdash/ui-kit";
 import {
   type BarItem,
   type JobsBarItem,
@@ -21,7 +21,12 @@ const NAMES: Readonly<Record<NonNullable<JobsBarItem["leadCommandId" | "endComma
   "job.remove": "jobs.removeJob",
 };
 
-const LEAD_ICONS = { "job.start": "start", "job.retry": "retry", "job.answer": "answer" } as const;
+/** The glyph and colour of each lead command: Start filled, Retry in the danger colour, Answer in the accent. */
+const LEADS = {
+  "job.start": { icon: "start", tone: "primary" },
+  "job.retry": { icon: "retry", tone: "danger" },
+  "job.answer": { icon: "answer", tone: "accent" },
+} as const;
 
 /** What a tile says after its label: the state, and how far a running job got. */
 export function tileStatus(t: TFunction, item: JobsBarItem, job: JobDto | undefined): string {
@@ -57,9 +62,10 @@ export function jobTileItem(
   withDetails: boolean,
 ): JobTileItem {
   const { short, long: label } = jobLabelTexts(t, item.label);
-  const button = (commandId: keyof typeof NAMES) => ({
-    commandId,
-    name: t(NAMES[commandId], { label }),
+  // A tile action's id is the command it runs (`jobs.run` in the layouts maps it back).
+  const button = (commandId: keyof typeof NAMES): TileAction => ({
+    id: commandId,
+    label: t(NAMES[commandId], { label }),
     ...(isEnabled(commandId, item.jobId) ? {} : { disabled: true }),
   });
   const { leadCommandId, endCommandId, kind } = item;
@@ -69,16 +75,14 @@ export function jobTileItem(
     label: short,
     name: label,
     tone: TONES[kind],
-    ...(leadCommandId === undefined
-      ? {}
-      : { lead: { ...button(leadCommandId), icon: LEAD_ICONS[leadCommandId] } }),
+    ...(leadCommandId === undefined ? {} : { lead: { ...button(leadCommandId), ...LEADS[leadCommandId] } }),
     ...(marker === undefined ? {} : { marker }),
     ...(endCommandId === undefined ? {} : { end: button(endCommandId) }),
     ...(withDetails
       ? {
           details: {
-            commandId: item.detailsCommandId,
-            name: t("jobs.chipDetails", { label, status: tileStatus(t, item, job) }),
+            id: item.detailsCommandId,
+            label: t("jobs.chipDetails", { label, status: tileStatus(t, item, job) }),
           },
         }
       : {}),

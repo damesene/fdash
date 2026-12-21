@@ -512,7 +512,10 @@ the jobs sheet), so the Jobs button stays in view and closes it again. `JobsList
 panel for both. Chip buttons run `job.start`, `job.retry` (resumes
 an interrupted job, retries a failed one as a new job; also in the jobs list rows and cards),
 `job.answer`, `job.discard`, `job.cancel`, `job.remove` and `job.showDetails` on their job
-(`targetJobId`); the jobs button at the end of the status line (ui-kit `JobsButton`, "All jobs"
+(`targetJobId`). Tiles, rows and cards share one action model, ui-kit `TileAction` (`tile-action.tsx`:
+`id`, `label` the accessible name, `text` the visible text of a text button, `icon`, `tone`,
+`disabled`); ui-kit knows no commands, its `onAction(jobId, actionId)` hands the id back and
+apps/web uses command ids as action ids. The jobs button at the end of the status line (ui-kit `JobsButton`, "All jobs"
 on a desktop, "Jobs" on a phone, always there) runs `jobs.toggle`.
 
 **Status line and messages** (owner decision 2026-12-21, brief 11.6, 11.7 item 13): the app's

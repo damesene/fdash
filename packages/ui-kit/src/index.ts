@@ -71,9 +71,8 @@ export { Glyph, type IconSource } from "./glyph.tsx";
 export { HoldIndicator, type HoldIndicatorProps } from "./hold-indicator.tsx";
 export { IconButton, type IconButtonProps, TipBubble } from "./icon-button.tsx";
 export { ICON_NAMES, Icon, type IconName } from "./icons.tsx";
-export type { JobAction } from "./job-action.tsx";
 export { type JobCardItem, JobCards, type JobCardsProps } from "./job-cards.tsx";
-export type { JobTileButton, JobTileItem } from "./job-tile.tsx";
+export type { JobTileItem } from "./job-tile.tsx";
 export { JobsBar, type JobsBarProps } from "./jobs-bar.tsx";
 export { JobsButton, type JobsButtonProps } from "./jobs-button.tsx";
 export { type JobRowItem, JobsDrawer, type JobsDrawerProps, type JobsSection } from "./jobs-drawer.tsx";
@@ -98,6 +97,7 @@ export {
 } from "./status-line.tsx";
 export { StatusMessage, type StatusMessageProps } from "./status-message.tsx";
 export { TabStrip, type TabStripProps, type TabStripTab } from "./tab-strip.tsx";
+export type { TileAction } from "./tile-action.tsx";
 export { TitleBar, type TitleBarProps } from "./title-bar.tsx";
 export {
   Toolbar,
