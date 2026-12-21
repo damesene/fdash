@@ -58,6 +58,7 @@ export {
   type SelectProps,
 } from "./form.tsx";
 export { type FunctionKey, FunctionKeyBar, type FunctionKeyBarProps } from "./function-key-bar.tsx";
+export { Glyph, type IconSource } from "./glyph.tsx";
 export { IconButton, type IconButtonProps, TipBubble } from "./icon-button.tsx";
 export { ICON_NAMES, Icon, type IconName } from "./icons.tsx";
 export type { JobAction } from "./job-action.tsx";

@@ -14,6 +14,14 @@ export { type BarItem, functionKeyItems, headerItems } from "./bar-items.ts";
 export { BROWSE_COMMANDS } from "./browse-commands.ts";
 export type { BrowseContext } from "./browse-context.ts";
 export * from "./command-icons.ts";
+export {
+  type CommandLook,
+  type CommandVariant,
+  commandLook,
+  type LookSource,
+  lookTitle,
+  variant,
+} from "./command-look.ts";
 export { type Command, type CommandOutcome, CommandRegistry, commandTitle } from "./command-registry.ts";
 export {
   type ActionItem,
@@ -40,3 +48,11 @@ export {
   TAB_MENU_COMMANDS,
   type TabMenuContext,
 } from "./tab-commands.ts";
+export {
+  type PlatformInfo,
+  WEB_PLATFORM,
+  type WhenContext,
+  type WhenContextSource,
+  whenContext,
+  whenLookup,
+} from "./when-context.ts";

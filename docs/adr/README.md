@@ -30,6 +30,8 @@ Statuses: `Proposed`, `Accepted`, `Superseded by ADR-NNNN`, `Rejected`.
 | [0021](0021-rust-core-migration-path.md)                 | A migration path to a Rust core, kept open but not taken                      | Proposed |
 | [0023](0023-plugin-runtime-interface-in-wit.md)          | Plugin runtime interface in WIT                                               | Proposed |
 | [0024](0024-plugin-tasks-in-a-sandbox-of-the-worker.md)  | Plugin tasks run in a sandbox process of their worker                         | Proposed |
+| [0025](0025-when-clauses-and-command-variants.md)        | When clauses and command variants                                             | Proposed |
+| [0026](0026-plugin-command-icons.md)                     | Plugin command icons and the plugin badge                                     | Proposed |
 
 ADRs required in milestone M0 (brief section 15.5):
 

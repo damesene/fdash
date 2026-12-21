@@ -1,14 +1,15 @@
 import { type PointerEvent, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "./cn.ts";
 import { edgeScrollStep, scrollParent } from "./edge-scroll.ts";
+import { Glyph, type IconSource } from "./glyph.tsx";
 import { IconButton } from "./icon-button.tsx";
-import { Icon, type IconName } from "./icons.tsx";
+import { Icon } from "./icons.tsx";
 
 export interface ReorderListItem {
   readonly id: string;
   /** The item's name (a command's title); also the row's accessible name. */
   readonly label: string;
-  readonly icon: IconName;
+  readonly icon: IconSource;
 }
 
 export interface ReorderListProps {
@@ -198,7 +199,7 @@ export function ReorderList({ label, items, onMove, moveUpLabel, moveDownLabel, 
           >
             <Icon name="grip" />
           </span>
-          <Icon name={item.icon} className="size-(--fd-icon-size) shrink-0" />
+          <Glyph source={item.icon} className="size-(--fd-icon-size) shrink-0" />
           <span className="min-w-0 flex-1 truncate">{item.label}</span>
           <IconButton
             ref={(element) => void buttons.current.set(`${item.id}\nup`, element)}

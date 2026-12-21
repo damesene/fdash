@@ -19,8 +19,10 @@ import {
 } from "../workspace/workspace-state.ts";
 import { BROWSE_COMMANDS } from "./browse-commands.ts";
 import type { BrowseContext } from "./browse-context.ts";
+import { commandLook } from "./command-look.ts";
 import { CommandRegistry } from "./command-registry.ts";
 import { navigateIn, parentOf } from "./navigation.ts";
+import { whenLookup } from "./when-context.ts";
 
 const movies: VfsPathDto = { rootId: "media", segments: ["Movies"] };
 
@@ -249,6 +251,29 @@ describe("browse commands", () => {
     expect(activeTab(state())).toMatchObject({ showHidden: true, sort: { key: "size", dir: "desc" } });
     expect(refreshed).toEqual([0]);
     expect(edited).toEqual([0]);
+  });
+
+  it("names the hidden-files and lock toggles by what they do now (variants)", async () => {
+    const { run, registry, context } = setup();
+    const look = (id: string) =>
+      commandLook(
+        registry.get(id),
+        id,
+        whenLookup({ ...context(), isWritable: () => true, requestAction: () => undefined }),
+      );
+    expect(look("view.toggleHidden")).toMatchObject({
+      titleKey: "commands.view.toggleHidden",
+      icon: "showHidden",
+    });
+    expect(look("tab.toggleLock")).toMatchObject({ titleKey: "tabMenu.lock", icon: "lock" });
+    await run("view.toggleHidden", "tab.toggleLock");
+    expect(look("view.toggleHidden")).toMatchObject({
+      titleKey: "commands.view.hideHidden",
+      icon: "hideHidden",
+    });
+    expect(look("tab.toggleLock")).toMatchObject({ titleKey: "tabMenu.unlock", icon: "unlock" });
+    // Lists of every command (the shortcuts page) show the command's own title.
+    expect(commandLook(registry.get("tab.toggleLock"), "x").titleKey).toBe("commands.tab.toggleLock");
   });
 
   it("does not extend a selection in the roots overview", async () => {

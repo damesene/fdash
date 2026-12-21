@@ -47,7 +47,7 @@ async function setup(answer: PluginAction | "fails" = { type: "none" }) {
         ...manifest,
         contributes: {
           ...manifest.contributes,
-          commands: [{ id: COMMAND, title: "SHA-256", placements: ["palette"], keys: [] }],
+          commands: [{ id: COMMAND, title: "SHA-256", placements: ["palette"], keys: [], variants: [] }],
         },
       }),
     ]),

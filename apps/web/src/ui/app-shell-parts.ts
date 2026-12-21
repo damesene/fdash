@@ -6,11 +6,11 @@ import {
   type ClipboardDraft,
   type CommandMenuKind,
   type CommandRegistry,
-  commandIcon,
-  commandTitle,
+  commandLook,
   inSelectionMode,
   type JobsContext,
   type Keymap,
+  lookTitle,
   type MenuScope,
   type MenuState,
   menuEntries,
@@ -18,6 +18,7 @@ import {
   pluginMenuCommandIds,
   type ShellCommandContext,
   type TabMenuContext,
+  whenLookup,
 } from "@fdash/web-core";
 import type { TFunction } from "i18next";
 import { failureText } from "../features/errors/error-text.ts";
@@ -79,20 +80,21 @@ export function menuState(
   actionBar: ActionBarState,
 ): MenuState {
   const tab = activeTab(context.workspace);
+  const lookup = whenLookup(context);
   return {
     selectionMode: inSelectionMode(tab),
     selectionCount: tab.selection.length,
     hasDraft,
     actionBar,
     isEnabled: (id) => registry.isEnabled(id, context),
-    iconOf: (id) => commandIcon(registry.get(id)),
+    lookOf: (id) => commandLook(registry.get(id), id, lookup),
     pluginCommandIds: pluginMenuCommandIds(registry.all()),
   };
 }
 
 /**
- * The items a menu shows (`menuEntries`, web-core): titles, whether they can run now and the
- * keymap's shortcut hints.
+ * The items a menu shows (`menuEntries`, web-core): titles and icons as the state selects them,
+ * whether they can run now and the keymap's shortcut hints.
  */
 export function menuItems(
   t: TFunction,
@@ -103,15 +105,11 @@ export function menuItems(
   keymap: Keymap,
   actionBar: ActionBarState,
 ): readonly MenuItem[] {
-  const locked = activeTab(context.workspace).locked;
   return menuEntries(menu, menuState(registry, context, hasDraft, actionBar), keymap.chordsOf).map(
     (entry) => ({
       id: entry.commandId,
-      label:
-        entry.commandId === "tab.toggleLock"
-          ? t(locked ? "tabMenu.unlock" : "tabMenu.lock")
-          : commandTitle(t, registry.get(entry.commandId), entry.commandId),
-      icon: iconOf({ icon: entry.icon }),
+      label: lookTitle(t, entry.look),
+      icon: iconOf(entry.look),
       disabled: !entry.enabled,
       ...(entry.shortcut === null ? {} : { shortcut: entry.shortcut }),
     }),

@@ -77,6 +77,12 @@ export function buildCatalog(
           placements: PLUGIN_COMMAND_PLACEMENTS.filter((placement) => command.placements.includes(placement)),
           keys: command.keys,
           ...(command.when === undefined ? {} : { when: command.when }),
+          ...(command.iconSvg === undefined ? {} : { iconSvg: command.iconSvg }),
+          variants: command.variants.map((variant) => ({
+            when: variant.when,
+            ...(variant.title === undefined ? {} : { title: variant.title }),
+            ...(variant.iconSvg === undefined ? {} : { iconSvg: variant.iconSvg }),
+          })),
         })),
       },
     });

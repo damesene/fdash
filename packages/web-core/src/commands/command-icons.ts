@@ -39,6 +39,7 @@ export const COMMAND_ICONS = [
   // View
   "refresh",
   "showHidden",
+  "hideHidden",
   "sort",
   "sortName",
   "sortExt",
@@ -64,6 +65,7 @@ export const COMMAND_ICONS = [
   "nextTab",
   "gotoTab",
   "lock",
+  "unlock",
   "home",
   "saveTabSet",
   "openTabSet",

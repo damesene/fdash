@@ -1,4 +1,4 @@
-import { Button, Dialog, DialogActions, FieldGroup, type IconName, ReorderList } from "@fdash/ui-kit";
+import { Button, Dialog, DialogActions, FieldGroup, type IconSource, ReorderList } from "@fdash/ui-kit";
 import {
   ACTION_BAR_MODES,
   type ActionBarMode,
@@ -23,7 +23,7 @@ export interface ActionBarDialogProps {
   /** The title of a command. */
   readonly titleOf: (commandId: string) => string;
   /** The icon of a command. */
-  readonly iconOf: (commandId: string) => IconName;
+  readonly iconOf: (commandId: string) => IconSource;
   readonly saving: boolean;
   /** Stores the lists in the user settings (`actionBar`; the default order stored empty). */
   readonly onSave: (stored: { browsing: string[]; selection: string[] }) => void;

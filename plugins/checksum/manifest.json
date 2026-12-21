@@ -12,9 +12,10 @@
     "commands": [
       {
         "id": "checksum.sha256",
+        "icon": "icons/sha256.svg",
         "title": "SHA-256 checksums",
         "placements": ["contextMenu", "palette"],
-        "when": "selectionCount > 0"
+        "when": "allFiles"
       }
     ]
   }

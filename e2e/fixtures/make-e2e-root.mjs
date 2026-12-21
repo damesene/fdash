@@ -52,8 +52,13 @@ writeFileSync(
     activation: ["onCommand:e2e-demo.plan", "onCommand:e2e-demo.slow"],
     contributes: {
       commands: [
-        { id: "e2e-demo.plan", title: "Propose a folder", placements: ["contextMenu"] },
-        { id: "e2e-demo.slow", title: "Slow task", placements: ["contextMenu"] },
+        {
+          id: "e2e-demo.plan",
+          title: "Propose a folder",
+          placements: ["contextMenu"],
+          when: "targetCount > 0",
+        },
+        { id: "e2e-demo.slow", title: "Slow task", placements: ["contextMenu"], when: "targetCount > 0" },
       ],
     },
   }),

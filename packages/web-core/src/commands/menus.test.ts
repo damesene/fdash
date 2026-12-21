@@ -15,7 +15,11 @@ const state = (enabled: readonly string[], overrides: Partial<MenuState> = {}): 
   hasDraft: false,
   actionBar: { order: DEFAULT_ACTION_BAR_ORDER, slots: { browsing: 7, selection: 6 } },
   isEnabled: (id) => enabled.includes(id),
-  iconOf: (id) => (id === "entry.delete" ? "delete" : id === "clipboard.copy" ? "copy" : "command"),
+  lookOf: (id) => ({
+    titleKey: id,
+    icon: id === "entry.delete" ? "delete" : id === "clipboard.copy" ? "copy" : "command",
+    fromPlugin: false,
+  }),
   ...overrides,
 });
 
@@ -153,7 +157,7 @@ describe("the file context menu", () => {
     );
   });
 
-  it("gives each item its icon, whether it can run and the first chord bound to it as the hint", () => {
+  it("gives each item its look, whether it can run and the first chord bound to it as the hint", () => {
     const chords: Readonly<Record<string, readonly string[]>> = {
       "entry.delete": ["F8", "Delete"],
       "clipboard.copy": ["Ctrl+C"],
@@ -161,13 +165,13 @@ describe("the file context menu", () => {
     const entries = menuEntries("file", state(["entry.delete"]), (id) => chords[id] ?? []);
     expect(entries.find((entry) => entry.commandId === "entry.delete")).toEqual({
       commandId: "entry.delete",
-      icon: "delete",
+      look: { titleKey: "entry.delete", icon: "delete", fromPlugin: false },
       enabled: true,
       shortcut: "F8",
     });
     expect(entries.find((entry) => entry.commandId === "clipboard.copy")).toEqual({
       commandId: "clipboard.copy",
-      icon: "copy",
+      look: { titleKey: "clipboard.copy", icon: "copy", fromPlugin: false },
       enabled: false,
       shortcut: "Ctrl+C",
     });

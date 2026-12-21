@@ -1,9 +1,10 @@
-import { readdir, stat } from "node:fs/promises";
+import { readdir, readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
-import type { DiscoveredPlugin, Logger, PluginDiscovery } from "@fdash/application";
+import type { DiscoveredPlugin, Logger, PluginDiscovery, PluginManifestInfo } from "@fdash/application";
 import { compareVersions, domainError, type PluginSource, parseVersion } from "@fdash/domain";
 import { readJsonFile } from "../storage/atomic-json-file.ts";
-import { manifestFromJson } from "./manifest-mapping.ts";
+import { manifestFromJson, unknownWhenKeys } from "./manifest-mapping.ts";
+import { MAX_SVG_ICON_BYTES, sanitizeSvgIcon } from "./svg-icon.ts";
 
 export interface FsPluginDiscoveryOptions {
   /** Built-in plugins, `<builtinDir>/<id>/manifest.json` (brief 8.3). */
@@ -28,7 +29,7 @@ export class FsPluginDiscovery implements PluginDiscovery {
   async discover(): Promise<readonly DiscoveredPlugin[]> {
     const found: DiscoveredPlugin[] = [];
     for (const id of await this.#folders(this.#options.builtinDir)) {
-      found.push(await readPackage("builtin", join(this.#options.builtinDir, id), id, undefined));
+      found.push(this.#warn(await readPackage("builtin", join(this.#options.builtinDir, id), id, undefined)));
     }
     for (const id of await this.#folders(this.#options.installedDir)) {
       const versions = (await this.#folders(join(this.#options.installedDir, id))).sort(newestFirst);
@@ -41,9 +42,25 @@ export class FsPluginDiscovery implements PluginDiscovery {
           ignored,
         });
       }
-      found.push(await readPackage("installed", join(this.#options.installedDir, id, newest), id, newest));
+      found.push(
+        this.#warn(await readPackage("installed", join(this.#options.installedDir, id, newest), id, newest)),
+      );
     }
     return found;
+  }
+
+  /** Logs, once per plugin, the when-clause keys this fdash does not know (ADR-0025). */
+  #warn(plugin: DiscoveredPlugin): DiscoveredPlugin {
+    if (plugin.kind === "valid") {
+      const keys = unknownWhenKeys(plugin.manifest);
+      if (keys.length > 0) {
+        this.#options.logger.warn("Plugin when clauses read unknown context keys; they count as unset", {
+          pluginId: plugin.manifest.id,
+          keys,
+        });
+      }
+    }
+    return plugin;
   }
 
   /** Sub-folders of `dir` by name, without hidden ones; none when `dir` is missing or unreadable. */
@@ -97,7 +114,51 @@ async function readPackage(
   if (server !== undefined && !(await isFile(join(location, ...server.split("/"))))) {
     return invalid(`The server entry '${server}' is missing`);
   }
-  return { kind: "valid", source, location, manifest: manifest.value };
+  const icons = await withIcons(location, manifest.value);
+  if (typeof icons === "string") return invalid(icons);
+  return { kind: "valid", source, location, manifest: icons };
+}
+
+/**
+ * The manifest with its command icons read and sanitised (ADR-0026); a missing or unsafe icon is
+ * the plugin's problem, named with the command and the file.
+ */
+async function withIcons(
+  location: string,
+  manifest: PluginManifestInfo,
+): Promise<PluginManifestInfo | string> {
+  const svgs = new Map<string, string>();
+  for (const command of manifest.contributes.commands) {
+    const files = [command.icon, ...command.variants.map((variant) => variant.icon)];
+    for (const file of files) {
+      if (file === undefined || svgs.has(file)) continue;
+      const read = await readIcon(join(location, ...file.split("/")));
+      if (!read.ok) return `The icon '${file}' of command '${command.id}' ${read.reason}`;
+      svgs.set(file, read.svg);
+    }
+  }
+  const svgOf = (file: string | undefined) => {
+    const svg = file === undefined ? undefined : svgs.get(file);
+    return svg === undefined ? {} : { iconSvg: svg };
+  };
+  const commands = manifest.contributes.commands.map((command) => ({
+    ...command,
+    ...svgOf(command.icon),
+    variants: command.variants.map((variant) => ({ ...variant, ...svgOf(variant.icon) })),
+  }));
+  return { ...manifest, contributes: { ...manifest.contributes, commands } };
+}
+
+async function readIcon(path: string): Promise<ReturnType<typeof sanitizeSvgIcon>> {
+  try {
+    const info = await stat(path);
+    if (!info.isFile()) return { ok: false, reason: "is missing" };
+    if (info.size > MAX_SVG_ICON_BYTES)
+      return { ok: false, reason: `is larger than ${MAX_SVG_ICON_BYTES} bytes` };
+    return sanitizeSvgIcon(await readFile(path));
+  } catch {
+    return { ok: false, reason: "is missing" };
+  }
 }
 
 async function isFile(path: string): Promise<boolean> {
