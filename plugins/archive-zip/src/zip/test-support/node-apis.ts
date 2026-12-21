@@ -16,7 +16,14 @@ interface TextEncoderLike {
 /** A specifier TypeScript does not resolve: the plugin has no Node types. */
 const ZLIB: string = "node:zlib";
 
-export const zlib = (await import(ZLIB)) as NodeZlib;
+const nodeZlib = (await import(ZLIB)) as NodeZlib;
+
+/** `node:zlib` with results as plain `Uint8Array`s (a `Buffer` never equals one in `toEqual`). */
+export const zlib: NodeZlib = {
+  deflateRawSync: (data) => new Uint8Array(nodeZlib.deflateRawSync(data)),
+  inflateRawSync: (data) => new Uint8Array(nodeZlib.inflateRawSync(data)),
+  crc32: (data, value) => nodeZlib.crc32(data, value),
+};
 
 const encoder = new (Reflect.get(globalThis, "TextEncoder") as new () => TextEncoderLike)();
 
