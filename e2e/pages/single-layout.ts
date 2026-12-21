@@ -218,11 +218,6 @@ export class SingleLayout extends SinglePager {
     await this.touch.tap(this.actionBar.getByRole("button", { name: label, exact: true }));
   }
 
-  /** While items are dragged: a tab as a drop target. */
-  dropTarget(name: string): Locator {
-    return this.page.getByRole("list", { name: "Drop targets" }).getByRole("listitem", { name, exact: true });
-  }
-
   /** A small movement that stays below the direction lock distance. */
   async wiggle(name: string): Promise<void> {
     const from = await this.touch.pointOf(this.row(name));
@@ -264,11 +259,6 @@ export class SingleLayout extends SinglePager {
 
   async tapTab(name: string): Promise<void> {
     await this.touch.tap(this.tab(name));
-  }
-
-  /** Drags the selection (by its row `name`) onto the tab `tab` of the drop target list. */
-  async dragRowToTab(name: string, tab: string): Promise<void> {
-    await this.touch.drag(this.row(name), () => this.dropTarget(tab));
   }
 
   /**

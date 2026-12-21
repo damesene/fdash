@@ -118,16 +118,14 @@ test("a selection dragged onto a tab is copied or moved there", async ({ page })
 
   await app.single.tapRowIcon("a.txt");
   await app.single.tapRowIcon("inner");
-  await app.single.dragRowToTab("inner", "dst");
-  await app.fileDialog.confirm("Copy or move", "Copy here");
-  await app.fileDialog.expectClosed("Copy or move");
+  await app.touchDrag.toTab("inner", "dst");
+  await app.touchDrag.choose("Copy here");
   await expect.poll(() => exists("dst", "a.txt") && exists("dst", "inner", "deep.txt")).toBe(true);
   expect(exists("src", "a.txt")).toBe(true);
 
   await app.single.tapRowIcon("b.txt");
-  await app.single.dragRowToTab("b.txt", "dst");
-  await app.fileDialog.confirm("Copy or move", "Move here");
-  await app.fileDialog.expectClosed("Copy or move");
+  await app.touchDrag.toTab("b.txt", "dst");
+  await app.touchDrag.choose("Move here");
   await expect.poll(() => exists("dst", "b.txt")).toBe(true);
   await expect.poll(() => exists("src", "b.txt")).toBe(false);
 });

@@ -1,6 +1,7 @@
-import type { FileActionDialog } from "./file-dialogs.ts";
+import { expect } from "@playwright/test";
 import type { FilePanel } from "./file-panel.ts";
 import type { SingleLayout } from "./single-layout.ts";
+import type { TouchDrag } from "./touch-drag.ts";
 
 /** A menu or dialog of the app and how to open it in the layout shown. */
 export interface Opener {
@@ -16,13 +17,13 @@ export class AnyLayout {
   readonly #single: SingleLayout;
   readonly #left: FilePanel;
   readonly #right: FilePanel;
-  readonly #fileDialog: FileActionDialog;
+  readonly #touchDrag: TouchDrag;
 
-  constructor(single: SingleLayout, left: FilePanel, right: FilePanel, fileDialog: FileActionDialog) {
+  constructor(single: SingleLayout, left: FilePanel, right: FilePanel, touchDrag: TouchDrag) {
     this.#single = single;
     this.#left = left;
     this.#right = right;
-    this.#fileDialog = fileDialog;
+    this.#touchDrag = touchDrag;
   }
 
   async #isSingle(): Promise<boolean> {
@@ -82,24 +83,24 @@ export class AnyLayout {
 
   /**
    * Copies the row `name` of the active tab onto the other tab `tab` by dragging. With the mouse the
-   * copy starts at the drop; a finger's drop asks "Copy or move" first: `whileAsked` runs while
-   * that dialog shows, then "Copy here" is chosen.
+   * copy starts at the drop; a finger's drop opens the drop menu first: `whileAsked` runs while it
+   * shows, then "Copy here" is chosen.
    */
   async copyByDragToTab(name: string, tab: string, whileAsked: () => Promise<void>): Promise<void> {
-    // Asked before the drop: an open dialog hides the strip from the accessibility tree.
+    // Asked before the drop: an open menu hides the strip from the accessibility tree.
     const single = await this.#isSingle();
     await this.dragRowToTab(name, tab);
     if (!single) return;
-    await this.#fileDialog.expectOpen("Copy or move");
+    await expect(this.#touchDrag.menu).toBeVisible();
     await whileAsked();
-    await this.#fileDialog.confirm("Copy or move", "Copy here");
+    await this.#touchDrag.choose("Copy here");
   }
 
   /** Drags the row `name` of the active tab onto the other tab `tab` (a mouse copies, a finger is asked). */
   async dragRowToTab(name: string, tab: string): Promise<void> {
     if (await this.#isSingle()) {
       await this.#single.longPressRow(name);
-      await this.#single.dragRowToTab(name, tab);
+      await this.#touchDrag.toTab(name, tab);
     } else {
       await this.#left.dragRowTo(name, this.#right.tab(tab));
     }

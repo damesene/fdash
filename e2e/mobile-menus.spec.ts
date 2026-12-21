@@ -22,11 +22,10 @@ test("drags the selection onto a tab and copies it there", async ({ page }) => {
   await app.single.longPressRow("a.txt");
   await app.single.tapRowIcon("b.txt");
   await app.single.expectSelected(["a.txt", "b.txt"]);
-  // A long-press on a selected item starts the drag; the tabs become drop targets.
-  await app.single.dragRowToTab("b.txt", "dst");
-  await app.fileDialog.expectOpen("Copy or move");
-  await app.fileDialog.confirm("Copy or move", "Copy here");
-  await app.fileDialog.expectClosed("Copy or move");
+  // A long-press on a selected item starts the drag; a tab of the strip takes the drop.
+  await app.touchDrag.toTab("b.txt", "dst");
+  await app.touchDrag.expectMenu(["Copy here", "Move here"], "Copy here");
+  await app.touchDrag.choose("Copy here");
   await expect.poll(() => existsSync(join(WORK_ROOT, "dst", "b.txt"))).toBe(true);
   expect(readFileSync(join(WORK_ROOT, "dst", "a.txt"), "utf8")).toBe("A");
   // Haptic feedback on entering selection mode and on the drop.

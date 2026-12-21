@@ -31,6 +31,13 @@ export class SettingsDialog {
     await this.dialog.getByLabel("Mouse selection").selectOption({ label: option });
   }
 
+  /** What a finger's drop of dragged items does on this device (owner decision 2026-12-21). */
+  async chooseTouchDrop(
+    choice: "Ask: Copy here or Move here" | "Always copy" | "Always move",
+  ): Promise<void> {
+    await this.dialog.getByLabel("Drop on touch").selectOption({ label: choice });
+  }
+
   async setShowHidden(show: boolean): Promise<void> {
     await this.dialog.getByRole("checkbox", { name: "Show hidden files" }).setChecked(show);
   }
