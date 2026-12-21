@@ -123,6 +123,13 @@ recommendation with confidence, the default used if unanswered, and how hard it 
 - **Owner direction 2026-12-20:** agrees with B (both formats, TypeScript SDK generated) and with the
   mitigations; the final decision is made at the start of M5 from the spike's measurements. Until then
   the brief stays as written.
+- **Spike result 2026-12-21** ([m5-spike-oq6.md](m5-spike-oq6.md)): B confirmed with JavaScript plugins
+  running natively (JavaScript compiled to Wasm is about 100 times slower on byte work and 1.5 to 11 MB
+  per plugin), Rust components through `jco transpile` in the same sandbox process (start and memory
+  as JavaScript, hashing at 60 % of `node:crypto`), one WIT definition with TypeScript types (`jco
+  types`) and transport zod schemas generated from it, and a coarse message-based API. Owner decides.
+
+- **Decided 2026-12-21 (owner direction and spike data):** B with WIT as the single source of truth; TypeScript SDK and transport zod schemas generated; JavaScript host first, Wasm loader second; JS is never compiled to Wasm (decisions log 2026-12-21).
 
 ## OQ-7: File types and icons contributed by plugins
 

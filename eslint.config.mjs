@@ -51,6 +51,9 @@ export default tseslint.config(
       ".preview-data/**",
       // Agent worktrees are full copies of the repository.
       ".claude/**",
+      // Throwaway spikes (docs/progress/m5-spike-*.md) are outside the TypeScript project; Biome
+      // still formats and lints them.
+      "spikes/**",
       "**/*.mjs",
       "**/*.cjs",
       "**/*.js",
