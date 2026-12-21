@@ -58,7 +58,8 @@ test("pills: no folder icon, the path's start and end where names repeat, the sh
   await app.single.expectFolder("dst");
   await app.single.newTab();
   await app.single.goTo("/work/src/deep/dst");
-  await app.single.expectFolder("dst");
+  // The new tab already showed a "dst" (the folder it was opened from): wait for the typed path.
+  await expect(app.single.tab("/work/src/deep/dst")).toBeVisible();
 
   await looks.expectShows("/work/dst", "/work/dst");
   await looks.expectShows("/work/src/deep/dst", "/work/…/dst");

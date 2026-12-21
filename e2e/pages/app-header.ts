@@ -196,7 +196,8 @@ export class AppHeader {
       this.logo,
       ...(await this.banner.getByRole("tab").all()),
       ...(await this.banner.getByRole("button").all()),
-      ...(await this.banner.getByTestId("tab-strip-scroller").all()),
+      // Each tab list is its strip's scroll area.
+      ...(await this.banner.getByRole("tablist").all()),
     ];
     expect(controls.length).toBeGreaterThan(3);
     for (const control of controls) expect(await control.evaluate(regionOf)).toBe("no-drag");

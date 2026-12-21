@@ -33,6 +33,15 @@ test("the roots overview and a folder with long names and a deep path", async ({
   await atEveryWidth(app, () => app.expectNoPageOverflow());
 });
 
+test("many tabs scroll inside their strip and never widen the page", async ({ page }) => {
+  const app = new FdashApp(page);
+  await app.open();
+  await app.showFolder(DEEP_PATH, DEEP_FOLDER);
+  // Tabs are at least `--fd-tab-min-width` wide: six of them are wider than the narrowest window.
+  for (let opened = 0; opened < 5; opened += 1) await app.press("Alt+t");
+  await atEveryWidth(app, () => app.expectNoPageOverflow());
+});
+
 test("the reload notice, the jobs and a clipboard draft", async ({ page }) => {
   const app = new FdashApp(page);
   await app.traffic.reportNewerServerBuild();

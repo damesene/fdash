@@ -475,7 +475,7 @@ keeps room for its bold name, so switching tabs moves nothing. What a tab shows 
 `tabTitles` (`navigation/tab-titles.ts`, over `crumbsOf`): the folder's name, or for tabs of the
 same name in one strip the path's start and end with the folders between left out
 (`/media/…/audio`, more folders before the name until they differ), named by the whole path;
-`apps/web/src/ui/strip-tabs.ts` turns a strip's tabs into `TabStripTab`s for both layouts. The
+`apps/web/src/ui/strip-tabs.ts` turns a strip's tabs into `TabStripTab`s for both layouts. The tab list is the strip's scroll area itself, holding the tabs and the New tab button, so it never reaches past the window. The
 strip elides the middle part first (cut at its start), never the start or the name.
 
 **Bookmark hotlist and jobs bar** (owner decisions 2026-12-20 and 2026-12-21, brief 11.6, 11.7 item 13): every

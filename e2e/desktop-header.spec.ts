@@ -96,7 +96,9 @@ test("browser tabs: no folder icon, the path's start and end where names repeat,
   await app.left.expectFolder("dst");
   await app.press("Alt+t");
   await app.left.goTo("/work/src/deep/dst");
-  await app.left.expectFolder("dst");
+  // The new tab already showed a "dst" (the folder it was opened from): wait for the typed path,
+  // or the next new tab could open before it arrives and take it.
+  await expect(app.left.tab("/work/src/deep/dst")).toBeVisible();
   await app.press("Alt+t");
   await app.left.goTo("/work/src");
   await app.left.expectFolder("src");
