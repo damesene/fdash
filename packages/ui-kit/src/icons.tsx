@@ -24,6 +24,7 @@ import {
   ChevronsDown,
   ChevronsUp,
   ChevronUp,
+  CircleAlert,
   CircleX,
   ClipboardCopy,
   ClipboardPaste,
@@ -99,6 +100,8 @@ const ICONS = {
   moveTo: FolderInput,
   viewFile: FileSearch,
   info: Info,
+  // An error in the status line
+  error: CircleAlert,
   // The clipboard
   copy: Copy,
   cut: Scissors,

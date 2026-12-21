@@ -38,7 +38,7 @@ import { useShellDialogActions } from "../features/shell/use-shell-dialog-action
 import { useShellMenus } from "../features/shell/use-shell-menus.ts";
 import { useShellNotices } from "../features/shell/use-shell-notices.ts";
 import { useWorkspace, type WorkspaceStore } from "../features/workspace/workspace-store.ts";
-import { headerNotice } from "./app-shell-parts.ts";
+import { standingMessages } from "./app-shell-parts.ts";
 import { commandView } from "./command-icon.ts";
 import { jobsModel } from "./job-items.ts";
 import { JobQuestions } from "./job-questions.tsx";
@@ -101,7 +101,7 @@ export function AppShell({
     () => store.dispatch({ type: "select", names: [], mode: "replace" }),
     [store],
   );
-  const notices = useShellNotices({ t, clearSelection, save });
+  const notices = useShellNotices({ t, clearSelection, save, now: platform.now });
   const clipboard = useClipboard(notices.clipboardEvents);
   const dialogs = useShellDialogActions({
     t,
@@ -135,8 +135,9 @@ export function AppShell({
     showJob: corner.show,
     toggleJobsPin: corner.togglePin,
     dismissJobCard: corner.dismiss,
+    openJobs: corner.openList,
+    status: notices.status,
     setQuestions,
-    setNotice: notices.setNotice,
     bookmarks,
     tabSets,
     userData,
@@ -201,7 +202,6 @@ export function AppShell({
       ? null
       : selectionSummary(views[workspace.activePanel].rows, shownTab.selection);
   const Composition = layout === undefined ? null : LAYOUTS[layout];
-  const settingsError = settingsQuery.isError ? settingsQuery.error : null;
 
   return (
     <UiRoot
@@ -214,8 +214,6 @@ export function AppShell({
       {Composition === null ? null : (
         <Composition
           header={{
-            notice: headerNotice(t, notices.notice, settingsError, keymap),
-            connected: data.connected,
             actions: headerActions(
               t,
               headerItems((commandId) => registry.isEnabled(commandId, commandContext)),
@@ -229,6 +227,10 @@ export function AppShell({
             ) : null,
             drag,
             hold,
+          }}
+          status={{
+            message: notices.status.message(standingMessages(t, data.connected, settingsQuery, keymap)),
+            run,
           }}
           jobs={jobsModel(t, corner, jobs, run, (commandId, jobId) =>
             registry.isEnabled(commandId, { ...commandContext, targetJobId: jobId }),

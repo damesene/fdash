@@ -18,14 +18,7 @@ import { usePullToRefresh } from "../../../features/gestures/use-pull-to-refresh
 import { useTouchGestures } from "../../../features/gestures/use-touch-gestures.ts";
 import type { PanelView } from "../../../features/panel/use-panel-view.ts";
 import { BookmarksView } from "../../bookmarks-view.tsx";
-import {
-  type Formats,
-  type ListEvents,
-  StatusLine,
-  TabPathBar,
-  tabIcon,
-  tabTitle,
-} from "../../panel-parts.tsx";
+import { type Formats, type ListEvents, TabPathBar, tabIcon, tabTitle } from "../../panel-parts.tsx";
 import { Pager } from "./pager.tsx";
 import { NeighbourTab, PAGE, pageKey, ShownTab } from "./single-pages.tsx";
 
@@ -39,8 +32,6 @@ export interface SingleWorkspaceProps {
   readonly tabSets: readonly TabSetDto[];
   readonly formats: Formats;
   readonly collator: Intl.Collator;
-  readonly quickSearch: string | null;
-  readonly message: string | null;
   readonly focusToken: number;
   readonly editToken: number;
   readonly list: ListEvents;
@@ -70,7 +61,7 @@ export interface SingleWorkspaceProps {
 /**
  * The workspace of the single layout (brief 11.2, 11.7): one tab strip for both panels' tabs, the
  * shown tab's path bar, its tabs as horizontally paged views with the phantom "Bookmarks" and "New
- * tab" pages, and the status line. The header and the action bar belong to `SingleLayout`.
+ * tab" pages. The header, the jobs row, the status line and the action bar belong to `SingleLayout`.
  */
 export function SingleWorkspace(props: SingleWorkspaceProps) {
   const { t } = useTranslation();
@@ -156,7 +147,7 @@ export function SingleWorkspace(props: SingleWorkspaceProps) {
   };
 
   return (
-    <div className="relative grid h-full min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_minmax(0,1fr)_auto]">
+    <div className="relative grid h-full min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_minmax(0,1fr)]">
       <div ref={setStrip} className="min-w-0">
         <TabStrip
           label={t("single.tabs")}
@@ -219,14 +210,6 @@ export function SingleWorkspace(props: SingleWorkspaceProps) {
           onSnap={props.onSnap}
         />
       </div>
-      <StatusLine
-        tab={shown}
-        view={props.view}
-        formats={props.formats}
-        label={t("panel.status", { panel: panelName(workspace.activePanel) })}
-        quickSearch={props.quickSearch}
-        message={props.message}
-      />
     </div>
   );
 }

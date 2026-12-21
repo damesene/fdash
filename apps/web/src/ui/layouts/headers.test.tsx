@@ -17,8 +17,6 @@ const { t } = createI18n();
 function model(overrides: { readonly disabled?: readonly string[] } = {}) {
   const ran: string[] = [];
   const header: HeaderModel = {
-    notice: null,
-    connected: true,
     actions: headerActions(
       t,
       headerItems((id) => !(overrides.disabled ?? []).includes(id)),
@@ -45,10 +43,10 @@ describe.each(HEADERS)("%s", (_name, Header) => {
     expect(screen.getByRole("heading", { level: 1, name: "fdash" })).toBeTruthy();
   });
 
-  it("disables a command that cannot run (upload while one runs) and shows the notice", () => {
-    renderWithApp(<Header {...model({ disabled: ["file.upload"] }).header} notice="Uploading 2 files…" />);
+  it("disables a command that cannot run (upload while one runs) and shows no messages", () => {
+    renderWithApp(<Header {...model({ disabled: ["file.upload"] }).header} />);
     expect(screen.getByRole("button", { name: "Upload" })).toHaveProperty("disabled", true);
-    expect(screen.getByRole("status").textContent).toBe("Uploading 2 files…");
+    expect(screen.queryByRole("status")).toBeNull();
   });
 
   it("offers the same commands by the same names and runs them by id", () => {
@@ -60,17 +58,10 @@ describe.each(HEADERS)("%s", (_name, Header) => {
     expect(ran).toEqual(["file.upload", "settings.open"]);
   });
 
-  it("has no Bookmarks or Jobs button: the path rows' stars and the jobs bar offer them", () => {
+  it("has no Bookmarks or Jobs button: the path rows' stars and the status line offer them", () => {
     renderWithApp(<Header {...model().header} />);
     expect(screen.queryByRole("button", { name: "Bookmarks" })).toBeNull();
     expect(screen.queryByRole("button", { name: /Jobs/ })).toBeNull();
-  });
-
-  it("says it reconnects while live events do not arrive", () => {
-    renderWithApp(<Header {...model().header} connected={false} />);
-    expect(screen.getAllByRole("status").map((status) => status.textContent)).toContain(
-      "Connection lost, reconnecting…",
-    );
   });
 });
 

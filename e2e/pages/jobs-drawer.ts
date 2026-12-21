@@ -2,13 +2,12 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { type ChipButton, expectTileTargets } from "./jobs-bar.ts";
 
 /**
- * The user's jobs list (brief 11.8): with a mouse the jobs panel rising from the jobs bar above the
- * function keys (a region "Jobs", pinnable with "Keep open") and the cards of the outcomes that need
- * the user above it ("Finished jobs": failures, plugin reports and plans; a job that ends well shows
- * so on its lingering chip instead); on a phone the jobs as a sheet. Both open from the jobs bar's
- * "All jobs" button while something is pending (`JobsBar`, owner decision 2026-12-21, which
- * replaced the corner indicator, the phone's progress strip and the header's jobs button), or with
- * Alt+J. Each job is a row that looks like its chip (a list item named by its label, the same
+ * The user's jobs list (brief 11.8): with a mouse the jobs panel rising from the top of the jobs
+ * row, or of the status lines while the row is hidden (a region "Jobs", pinnable with "Keep
+ * open"), and the cards of the outcomes that need the user above it ("Finished jobs": failures,
+ * plugin reports and plans; a job that ends well shows so on its lingering chip instead); on a
+ * phone the jobs as a sheet. Both open from the jobs button at the end of the status line, always
+ * there (owner decisions 2026-12-21), or with Alt+J. Each job is a row that looks like its chip (a list item named by its label, the same
  * glyph buttons, the details on a second line), in two lists: "Pending", then "Finished". "Clear
  * finished" removes the done and cancelled jobs. The drafts themselves are `ClipboardDrafts`.
  */
@@ -21,11 +20,9 @@ export class JobsDrawer {
     this.region = page.getByRole("region", { name: "Jobs", exact: true });
   }
 
-  /** The jobs bar's "All jobs" button, named with its counts; shown while something is pending. */
+  /** The jobs button of the status line ("All jobs", "Jobs"), named with its counts; always there. */
   get toggle(): Locator {
-    return this.#page
-      .getByRole("region", { name: "Pending jobs", exact: true })
-      .getByRole("button", { name: /^All jobs/ });
+    return this.#page.getByRole("button", { name: /^(All jobs|Jobs)( \(|$)/ });
   }
 
   /** The jobs list never scrolls sideways (the corner panel, the phone's sheet): content fits. */
@@ -41,18 +38,10 @@ export class JobsDrawer {
     }
   }
 
-  /** Shows the jobs: All jobs on the jobs bar, else (nothing pending) Alt+J. */
+  /** Shows the jobs with the jobs button of the status line. */
   async open(): Promise<void> {
     if (await this.region.isVisible()) return;
-    // The bar leaves when its last job finishes, possibly between the check and the click; Alt+J
-    // opens the list then.
-    const clicked =
-      (await this.toggle.isVisible()) &&
-      (await this.toggle.click({ timeout: 2_000 }).then(
-        () => true,
-        () => false,
-      ));
-    if (!clicked) await this.#page.keyboard.press("Alt+j");
+    await this.toggle.click();
     await expect(this.region).toBeVisible();
   }
 
@@ -64,23 +53,11 @@ export class JobsDrawer {
 
   /**
    * Hides the jobs again after a button in the list took the focus: Escape closes the phone's
-   * sheet, All jobs the desktop's panel (Alt+J while the bar is gone).
+   * sheet, the jobs button the desktop's panel.
    */
   async closeFromBar(): Promise<void> {
-    if (await this.sheet.isVisible()) {
-      await this.#page.keyboard.press("Escape");
-      await expect(this.region).toBeHidden();
-      return;
-    }
-    // The bar leaves when its last job goes (a discarded draft), possibly between the check and
-    // the click; Alt+J closes the panel then, unless it already closed with the bar.
-    const clicked =
-      (await this.toggle.isVisible()) &&
-      (await this.toggle.click({ timeout: 2_000 }).then(
-        () => true,
-        () => false,
-      ));
-    if (!clicked && (await this.region.isVisible())) await this.#page.keyboard.press("Alt+j");
+    if (await this.sheet.isVisible()) await this.#page.keyboard.press("Escape");
+    else await this.toggle.click();
     await expect(this.region).toBeHidden();
   }
 
@@ -123,9 +100,12 @@ export class JobsDrawer {
     await expect(this.job(label)).toBeHidden();
   }
 
-  /** Nothing is pending: the jobs bar and its All jobs button are gone (after a lingering chip). */
+  /** Nothing is pending: the jobs row is gone (after a lingering chip); the jobs button stays. */
   async expectNothingPending(): Promise<void> {
-    await expect(this.toggle).toHaveCount(0, { timeout: 10_000 });
+    await expect(this.#page.getByRole("region", { name: "Pending jobs", exact: true })).toHaveCount(0, {
+      timeout: 10_000,
+    });
+    await expect(this.toggle).toBeVisible();
   }
 
   /** A row's glyph targets are its chip's: Start or Retry from its start edge, X from its end. */
@@ -175,24 +155,36 @@ export class JobsDrawer {
   }
 
   /**
-   * The panel rises from the jobs bar: its bottom edge on the bar's top edge and its right edge at
-   * the window's right edge (not a centred dialog).
+   * The panel rises from the top of the jobs row, or of the status lines while the row is hidden
+   * (owner decision 2026-12-21): its bottom edge there, so it covers no status line, and its
+   * right edge at the window's right edge (not a centred dialog).
    */
   async expectPanelAtCorner(): Promise<void> {
     const panel = await this.region.boundingBox();
-    const indicator = await (await this.#barOrKeys()).boundingBox();
+    const top = await this.#rowOrStatusTop();
     const width = this.#page.viewportSize()?.width ?? 0;
-    expect(panel).not.toBeNull();
-    expect(Math.abs((panel?.y ?? 0) + (panel?.height ?? 0) - (indicator?.y ?? 0))).toBeLessThan(16);
-    expect(width - ((panel?.x ?? 0) + (panel?.width ?? 0))).toBeLessThan(16);
+    if (panel === null) throw new Error("The jobs panel is not shown");
+    const bottom = panel.y + panel.height;
+    expect(bottom, "the panel's bottom at or above the jobs row or status lines").toBeLessThanOrEqual(
+      top + 1,
+    );
+    expect(top - bottom, "the panel rises from there").toBeLessThan(4);
+    for (const name of ["Left panel status", "Right panel status", "Messages"]) {
+      const line = await this.#page.getByRole("status", { name, exact: true }).boundingBox();
+      expect(bottom, `covers no status line (${name})`).toBeLessThanOrEqual((line?.y ?? 0) + 1);
+    }
+    expect(width - (panel.x + panel.width)).toBeLessThan(16);
     // Not centred: its left edge stays right of the window's middle on a wide window.
-    expect((panel?.x ?? 0) * 2).toBeGreaterThan(width - (panel?.width ?? 0));
+    expect(panel.x * 2).toBeGreaterThan(width - panel.width);
   }
 
-  /** The jobs bar while it is shown, else the function keys it would sit on. */
-  async #barOrKeys(): Promise<Locator> {
-    const bar = this.#page.getByRole("region", { name: "Pending jobs", exact: true });
-    return (await bar.isVisible()) ? bar : this.#page.getByRole("toolbar", { name: "Function keys" });
+  /** The top of the jobs row while it is shown, else of the status lines (the jobs button's top). */
+  async #rowOrStatusTop(): Promise<number> {
+    const row = this.#page.getByRole("region", { name: "Pending jobs", exact: true });
+    const box = await ((await row.isVisible()) ? row : this.toggle).boundingBox();
+    if (box === null) throw new Error("Neither the jobs row nor the status lines are shown");
+    // The status line's border sits above the button.
+    return (await row.isVisible()) ? box.y : box.y - 1;
   }
 
   /** The outcome cards above the jobs bar (desktop): failures, plugin reports and plans. */
@@ -204,13 +196,13 @@ export class JobsDrawer {
     return this.cards.getByRole("listitem", { name: label, exact: true });
   }
 
-  /** A card is shown at the bottom right, above the jobs bar (or the function keys). */
+  /** A card is shown at the bottom right, above the jobs row (or the status lines). */
   async expectCardAtCorner(label: string): Promise<void> {
     await expect(this.card(label)).toBeVisible();
     const card = await this.card(label).boundingBox();
-    const indicator = await (await this.#barOrKeys()).boundingBox();
+    const top = await this.#rowOrStatusTop();
     const width = this.#page.viewportSize()?.width ?? 0;
-    expect((card?.y ?? 0) + (card?.height ?? 0)).toBeLessThanOrEqual(indicator?.y ?? 0);
+    expect((card?.y ?? 0) + (card?.height ?? 0)).toBeLessThanOrEqual(top + 1);
     expect(width - ((card?.x ?? 0) + (card?.width ?? 0))).toBeLessThan(24);
   }
 

@@ -45,17 +45,7 @@ function renderBar(items: readonly JobTileItem[], calls: string[] = []) {
     <JobsBar
       label="Pending jobs"
       items={items}
-      all={{
-        name: "All jobs (1 running, 1 failed)",
-        badges: [
-          { count: 3, tone: "default" },
-          { count: 1, tone: "danger" },
-        ],
-        expanded: false,
-        controls: "jobs-list",
-      }}
       onAction={(jobId, commandId) => calls.push(`${commandId} ${jobId}`)}
-      onAll={() => calls.push("all")}
     />,
   );
   return calls;
@@ -125,19 +115,6 @@ describe("JobsBar", () => {
     expect(start.getAttribute("aria-disabled")).toBe("true");
     fireEvent.click(start);
     expect(calls).toEqual([]);
-  });
-
-  it("opens all jobs from its button, which shows the counts", () => {
-    const calls = renderBar([running]);
-    const all = screen.getByRole("button", { name: "All jobs (1 running, 1 failed)" });
-    expect(
-      within(all)
-        .getAllByTestId("count-badge")
-        .map((badge) => badge.textContent),
-    ).toEqual(["3", "1"]);
-    expect(all.getAttribute("aria-expanded")).toBe("false");
-    fireEvent.click(all);
-    expect(calls).toEqual(["all"]);
   });
 });
 

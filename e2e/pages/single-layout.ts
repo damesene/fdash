@@ -138,9 +138,9 @@ export class SingleLayout extends SinglePager {
     return this.main.getByRole("textbox", { name: "Path" });
   }
 
-  /** The status line of the shown tab. */
+  /** The count of the status line (the shown tab's), under the list and the jobs row. */
   get status(): Locator {
-    return this.main.getByRole("status", { name: /status$/ });
+    return this.page.getByRole("status", { name: /panel status$/ });
   }
 
   /** The phantom "+ New tab" page after the last tab. */

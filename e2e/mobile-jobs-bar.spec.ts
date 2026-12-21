@@ -5,10 +5,11 @@ import { WORK_ROOT } from "./fixtures/work-root.ts";
 import { FdashApp } from "./pages/fdash-app.ts";
 
 /**
- * The jobs bar on a phone (owner decision 2026-12-21): above the action bar while something is not
- * finished, as many chips as fit (newest on the left), each with finger-sized targets: Start or
- * Retry from the chip's start edge, X from its end edge, about 40 px wide over the label and never
- * outside the chip; the label between opens the job in the jobs sheet.
+ * The jobs row on a phone (owner decisions 2026-12-21): above the low status line (which sits on
+ * the action bar and ends with the wide Jobs button) while something is not finished, as many
+ * chips as fit (newest on the left), each with finger-sized targets: Start or Retry from the
+ * chip's start edge, X from its end edge, about 40 px wide over the label and never outside the
+ * chip; the label between opens the job in the jobs sheet.
  */
 const MORE = "More actions";
 const read = (path: string) => readFileSync(join(WORK_ROOT, path), "utf8");
@@ -33,7 +34,7 @@ test("taps on a chip's edge and 15 px inside it hit Start, which pastes in the f
   await copyDraft(app, "a.txt", false);
   await copyDraft(app, "b.txt", true);
   await app.jobsBar.expectChips(["Copy · b.txt", "Copy · a.txt"]);
-  await app.single.checks.expectAboveActionBar(app.jobsBar.region);
+  await app.single.checks.expectAboveStatusLine(app.jobsBar.region);
   await app.jobsBar.expectTargets("Copy · b.txt", "Start", "Discard");
   await app.jobsBar.expectTargets("Copy · a.txt", "Start", "Discard");
 
@@ -51,7 +52,9 @@ test("taps on a chip's edge and 15 px inside it hit Start, which pastes in the f
   await app.jobs.expectCurrent("Copy · a.txt");
 });
 
-test("three chips fit on a phone, the newest first, and the bar never scrolls sideways", async ({ page }) => {
+test("as many chips fit on a phone as their narrowest allows, newest first; the row never scrolls sideways", async ({
+  page,
+}) => {
   const app = new FdashApp(page);
   await openSrc(app);
   await copyDraft(app, "a.txt", false);
@@ -59,10 +62,12 @@ test("three chips fit on a phone, the newest first, and the bar never scrolls si
   await copyDraft(app, "c.txt", true);
   await app.single.longPressRow("a.txt");
   await app.single.action("Cut to clipboard");
-  await app.jobsBar.expectChips(["Move · a.txt", "Copy · c.txt", "Copy · b.txt"]);
+  // The row is the screen's width now that the jobs button sits in the status line: four fit.
+  await app.jobsBar.expectChips(["Move · a.txt", "Copy · c.txt", "Copy · b.txt", "Copy · a.txt"]);
   await app.jobsBar.expectAll("4 waiting to start", ["4"]);
   await app.jobsBar.expectNoSidewaysScroll();
-  await app.single.checks.expectTouchTargets(app.jobsBar.all);
+  // The wide Jobs button lies inside the low status line (owner decision 2026-12-21).
+  await app.jobsBar.expectButtonInStatusLine();
   await app.expectNoPageOverflow();
 });
 
@@ -94,6 +99,15 @@ test("a failed job's chip stays until its X removes it", async ({ page }) => {
   }
   await app.jobsBar.expectChips([label, "Copy · a.txt"]);
   await app.jobsBar.expectAll("1 waiting to start, 1 failed", ["1", "1"]);
+  // The error shows in the status line in the count's place; a tap opens the jobs and dismisses it.
+  await expect(app.messages.error).toHaveText(/^Failed: Copy "a.txt" to \/work\/dst/);
+  await app.messages.expectNoneInHeader();
+  await app.single.touch.tap(app.messages.error);
+  await expect(app.jobs.sheet).toBeVisible();
+  await app.jobs.expectStatus(label, "Failed");
+  await app.jobs.close();
+  await app.messages.expectNone(1000);
+  await expect(app.single.status).toBeVisible();
   await app.single.touch.tap(app.jobsBar.button(label, "Remove"));
   await app.jobsBar.expectChips(["Copy · a.txt"]);
 });

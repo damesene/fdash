@@ -288,7 +288,7 @@
     --fd-hit-area: 44px;
     --fd-drag-offset-x: 3.5rem;
     --fd-control-gap: 8px;
-    /* Finger-sized chips: 40 px tall, 40 px targets; three fit on a typical phone, two on a narrow one. */
+    /* Finger-sized chips: 40 px tall, 40 px targets; four fit on a typical phone (412 px), three on a narrow one. */
     --fd-job-chip-height: 40px;
     --fd-job-chip-target: 40px;
     --fd-job-chip-min: 96px;

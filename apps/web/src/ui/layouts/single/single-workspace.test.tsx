@@ -43,8 +43,6 @@ function props(
     tabSets: [],
     formats: { dateFormat: "iso", sizeFormat: "binary" },
     collator: new Intl.Collator("en"),
-    quickSearch: null,
-    message: null,
     focusToken: 0,
     editToken: 0,
     list: {

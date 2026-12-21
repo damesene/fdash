@@ -26,6 +26,8 @@ export interface JobCorner {
   /** The job the list scrolls to (a jobs bar chip's details); `undefined`: none. */
   readonly focusJobId: string | undefined;
   readonly toggle: () => void;
+  /** Opens the jobs list (from an error in the status line). */
+  readonly openList: () => void;
   /** Opens the jobs list with this job in view. */
   readonly show: (jobId: string) => void;
   readonly togglePin: () => void;
@@ -73,6 +75,10 @@ export function useJobCorner(jobs: readonly JobDto[], loaded: boolean, now: () =
     toggle: useCallback(() => {
       setFocusJobId(undefined);
       setOpen((shown) => !shown);
+    }, []),
+    openList: useCallback(() => {
+      setFocusJobId(undefined);
+      setOpen(true);
     }, []),
     show: useCallback((jobId: string) => {
       setFocusJobId(jobId);

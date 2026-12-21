@@ -12,6 +12,7 @@ export * from "./names/index.ts";
 export * from "./navigation/index.ts";
 export * from "./plugins/index.ts";
 export * from "./ports/index.ts";
+export * from "./status/index.ts";
 export * from "./sync/index.ts";
 export * from "./targets/index.ts";
 export * from "./user-data/index.ts";

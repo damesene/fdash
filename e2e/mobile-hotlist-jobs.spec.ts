@@ -52,7 +52,7 @@ test("the jobs bar shows a waiting job above the action bar; All jobs opens them
   const label = 'Copy "c.txt" to /work/dst';
   await app.jobsBar.expectChips([label, "Copy · c.txt"]);
   await app.jobsBar.expectAll("1 running, 1 waiting to start", ["2"]);
-  await app.single.checks.expectAboveActionBar(app.jobsBar.region);
+  await app.single.checks.expectAboveStatusLine(app.jobsBar.region);
   await app.single.touch.tap(app.jobsBar.all);
   await expect(app.jobs.sheet).toBeVisible();
   await app.jobs.expectStatus(label, "Waiting for your answer");

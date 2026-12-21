@@ -63,6 +63,7 @@ describe("job items", () => {
       lingering: new Set<string>(),
       focusJobId: undefined,
       toggle: () => undefined,
+      openList: () => undefined,
       show: () => undefined,
       togglePin: () => undefined,
       dismiss: () => undefined,
@@ -163,6 +164,7 @@ describe("job items", () => {
       lingering: new Set<string>(),
       focusJobId: "f",
       toggle: () => undefined,
+      openList: () => undefined,
       show: () => undefined,
       togglePin: () => undefined,
       dismiss: () => undefined,
@@ -176,8 +178,9 @@ describe("job items", () => {
     );
     expect(model.focusJobId).toBe("f");
     expect(model.bar?.label).toBe("Pending jobs");
-    expect(model.bar?.all).toEqual({
-      name: "All jobs (1 running, 1 waiting to start, 1 failed)",
+    expect(model.all).toEqual({
+      long: { text: "All jobs", name: "All jobs (1 running, 1 waiting to start, 1 failed)" },
+      short: { text: "Jobs", name: "Jobs (1 running, 1 waiting to start, 1 failed)" },
       badges: [
         { count: 2, tone: "default" },
         { count: 1, tone: "danger" },
@@ -219,6 +222,8 @@ describe("job items", () => {
       () => true,
     );
     expect(idle.bar).toBeNull();
+    // The jobs button stays in the status line without anything pending.
+    expect(idle.all.long.text).toBe("All jobs");
     expect(idle.canClearFinished).toBe(true);
     const lingering = jobsModel(
       t,

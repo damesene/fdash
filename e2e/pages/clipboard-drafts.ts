@@ -7,8 +7,9 @@ import type { JobsDrawer } from "./jobs-drawer.ts";
  * started with its Start icon button (named "Start Copy · a.txt here": it pastes into the active
  * tab's folder; owner decision 2026-12-21) or discarded with its X. The jobs list lists them at the
  * top (the desktop's jobs panel, the phone's jobs sheet; the desktop's corner shows outcomes only,
- * owner decision 2026-12-21). In both layouts each also has a chip on the jobs bar (`JobsBar`),
- * whose All jobs button says "1 waiting to start".
+ * owner decision 2026-12-21). In both layouts each also has a chip on the jobs row (`JobsBar`),
+ * and the status line's jobs button ("All jobs" on a desktop, "Jobs" on a phone) says "1 waiting
+ * to start".
  */
 export class ClipboardDrafts {
   readonly #page: Page;
@@ -19,9 +20,9 @@ export class ClipboardDrafts {
     this.#jobs = jobs;
   }
 
-  /** The jobs bar's All jobs button while drafts wait ("All jobs (1 waiting to start)"). */
+  /** The status line's jobs button while drafts wait ("All jobs (1 waiting to start)", "Jobs (...)"). */
   get waiting(): Locator {
-    return this.#page.getByRole("button", { name: /^All jobs \(.*waiting to start/ });
+    return this.#page.getByRole("button", { name: /^(All jobs|Jobs) \(.*waiting to start/ });
   }
 
   /** Where the drafts are listed: the jobs panel or sheet. */

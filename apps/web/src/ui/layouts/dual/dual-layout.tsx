@@ -2,6 +2,7 @@ import { Splitter } from "@fdash/ui-kit";
 import { useTranslation } from "react-i18next";
 import type { LayoutProps } from "../layout-props.ts";
 import { ShellFrame } from "../shell-frame.tsx";
+import { JobsLineButton, PanelStatusLine, statusLineMessages } from "../status-line-slot.tsx";
 import { DesktopHeader } from "./desktop-header.tsx";
 import { FunctionKeys } from "./function-keys.tsx";
 import { JobsCorner } from "./jobs-corner.tsx";
@@ -10,13 +11,38 @@ import { useSplit } from "./use-split.ts";
 
 /**
  * The dual layout (brief 11.2, 11.6): the desktop header, two panels side by side with a splitter
- * between them (the ratio per device, owner decision 2026-12-20), the jobs bar while something is
- * pending (owner decision 2026-12-21) with the jobs panel rising from it, and the function-key bar.
+ * between them (the ratio per device, owner decision 2026-12-20) and, from the bottom (owner
+ * decision 2026-12-21), the function-key bar, the two panels' status lines side by side (the right
+ * one with the app's message and the All jobs button at its end), the jobs row across both panels
+ * while something is pending, and the jobs panel rising from the top of those.
  */
-export function DualLayout({ frame, header, workspace: model, bar, jobs }: LayoutProps) {
+export function DualLayout({ frame, header, workspace: model, bar, status, jobs }: LayoutProps) {
   const { t } = useTranslation();
   const { workspace, views, signals, quick } = model;
   const split = useSplit(model.deviceSettings, model.saveDeviceSettings, model.viewportWidth);
+  const panelName = (panel: 0 | 1) => (panel === 0 ? t("panel.left") : t("panel.right"));
+  const statusAt = (panel: 0 | 1) => {
+    const tab = workspace.panels[panel].tabs.find(
+      (candidate) => candidate.id === workspace.panels[panel].activeTabId,
+    );
+    if (tab === undefined) return null;
+    return (
+      <PanelStatusLine
+        tab={tab}
+        view={views[panel]}
+        formats={model.settings}
+        label={t("panel.status", { panel: panelName(panel) })}
+        quickSearch={quick?.panel === panel ? quick.query : null}
+        message={signals.messages[panel]}
+        {...(panel === 1
+          ? {
+              messages: statusLineMessages(t, status, { replacesCount: false, dismiss: true }),
+              end: <JobsLineButton jobs={jobs} label={jobs.all.long} />,
+            }
+          : {})}
+      />
+    );
+  };
   const panelAt = (panel: 0 | 1) => (
     <Panel
       index={panel}
@@ -26,9 +52,7 @@ export function DualLayout({ frame, header, workspace: model, bar, jobs }: Layou
       roots={model.roots}
       bookmarks={model.bookmarks}
       formats={model.settings}
-      quickSearch={quick?.panel === panel ? quick.query : null}
       focusToken={signals.focusTokens[panel]}
-      message={signals.messages[panel]}
       editToken={signals.editTokens[panel]}
       onLongPress={model.onLongPress}
       viewportWidth={model.viewportWidth}
@@ -42,7 +66,16 @@ export function DualLayout({ frame, header, workspace: model, bar, jobs }: Layou
       header={<DesktopHeader {...header} />}
       bar={
         <div className="relative flex min-w-0 flex-col">
-          <JobsCorner jobs={jobs} />
+          <JobsCorner jobs={jobs}>
+            <div
+              className="grid min-w-0 grid-cols-[minmax(0,var(--split))_auto_minmax(0,1fr)]"
+              style={{ "--split": `${split.ratio}%` }}
+            >
+              {statusAt(0)}
+              <span aria-hidden="true" className="w-px bg-border" />
+              {statusAt(1)}
+            </div>
+          </JobsCorner>
           <div className="min-w-0 border-t border-border bg-statusbar-bg">
             <FunctionKeys {...bar} />
           </div>

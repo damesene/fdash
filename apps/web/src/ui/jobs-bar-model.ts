@@ -1,5 +1,5 @@
 import type { JobDto } from "@fdash/contracts";
-import type { JobsBarProps, JobTileItem } from "@fdash/ui-kit";
+import type { CountBadge, JobTileItem } from "@fdash/ui-kit";
 import { type JobsBarItem, type JobsSummary, jobsBarAllItem, jobsBarItems } from "@fdash/web-core";
 import type { TFunction } from "i18next";
 import { draftTitle } from "./app-shell-parts.ts";
@@ -86,29 +86,44 @@ export function jobTileItem(
   };
 }
 
-/** The jobs bar's content, or `null` while it has no chips (the bar hides; owner 2026-12-21). */
+/** The jobs row's content, or `null` while it has no chips (the row hides; owner 2026-12-21). */
 export interface JobsBarModel {
   readonly label: string;
   readonly items: readonly JobTileItem[];
-  readonly all: JobsBarProps["all"];
+}
+
+/** The jobs button's word and its accessible name with the counts. */
+export interface JobsButtonLabel {
+  readonly text: string;
+  readonly name: string;
 }
 
 /**
- * The jobs bar as every layout draws it: the pending jobs and those that just finished
+ * The jobs button at the end of the status line, always there (owner decision 2026-12-21): "All
+ * jobs" on a desktop, "Jobs" on a phone (each layout picks one), the pending and failed counts,
+ * and whether the jobs list it opens is shown.
+ */
+export interface JobsButtonModel {
+  readonly long: JobsButtonLabel;
+  readonly short: JobsButtonLabel;
+  readonly badges: readonly CountBadge[];
+  readonly expanded: boolean;
+  readonly controls: string;
+}
+
+/**
+ * The jobs row as every layout draws it: the pending jobs and those that just finished
  * (`lingering`) as chips, newest first (`jobsBarItems`, web-core), with their labels and button
- * names translated, and the All jobs button with its counts. `expanded` and `controls` say whether
- * the jobs list it opens is shown.
+ * names translated.
  */
 export function jobsBarModel(
   t: TFunction,
   jobs: readonly JobDto[],
-  summary: JobsSummary,
-  list: { readonly open: boolean; readonly panelId: string; readonly lingering: ReadonlySet<string> },
+  lingering: ReadonlySet<string>,
   isEnabled: JobCommandEnabled,
 ): JobsBarModel | null {
-  const items = jobsBarItems(jobs, list.lingering);
+  const items = jobsBarItems(jobs, lingering);
   if (items.length === 0) return null;
-  const all = jobsBarAllItem(summary, true);
   return {
     label: t("jobs.bar"),
     items: items.map((item) =>
@@ -120,6 +135,22 @@ export function jobsBarModel(
         true,
       ),
     ),
-    all: { name: itemName(t, all), badges: all.badges ?? [], expanded: list.open, controls: list.panelId },
+  };
+}
+
+/** The jobs button with its counts (`jobsBarAllItem`, web-core). */
+export function jobsButtonModel(
+  t: TFunction,
+  summary: JobsSummary,
+  list: { readonly open: boolean; readonly panelId: string },
+): JobsButtonModel {
+  const all = jobsBarAllItem(summary, true);
+  const label = (labelKey: string) => ({ text: t(labelKey), name: itemName(t, { ...all, labelKey }) });
+  return {
+    long: label("jobs.all"),
+    short: label("jobs.short"),
+    badges: all.badges ?? [],
+    expanded: list.open,
+    controls: list.panelId,
   };
 }

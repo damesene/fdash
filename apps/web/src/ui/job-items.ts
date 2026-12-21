@@ -11,7 +11,7 @@ import {
 import type { TFunction } from "i18next";
 import type { JobCorner } from "../features/jobs/use-job-corner.ts";
 import { type JobCommandEnabled, statusText } from "./job-status.ts";
-import { jobsBarModel, jobTileItem, tileStatus } from "./jobs-bar-model.ts";
+import { jobsBarModel, jobsButtonModel, jobTileItem, tileStatus } from "./jobs-bar-model.ts";
 import type { JobsModel } from "./layouts/layout-props.ts";
 
 /** Button text and accessible name of each job command drawn as a text button. */
@@ -102,7 +102,7 @@ export function jobsSections(
 }
 
 /**
- * The jobs as every layout gets them (`LayoutProps.jobs`): the jobs bar, the list's state, the
+ * The jobs as every layout gets them (`LayoutProps.jobs`): the jobs row, the jobs button, the list's state, the
  * list in two groups (pending, then finished; web-core `jobsPanelList`) with whether "Clear
  * finished" has anything to remove, and the outcome cards of the desktop's corner.
  */
@@ -118,7 +118,8 @@ export function jobsModel(
     pinned: corner.pinned,
     panelId: corner.panelId,
     ...(corner.focusJobId === undefined ? {} : { focusJobId: corner.focusJobId }),
-    bar: jobsBarModel(t, jobs, corner.summary, corner, isEnabled),
+    bar: jobsBarModel(t, jobs, corner.lingering, isEnabled),
+    all: jobsButtonModel(t, corner.summary, corner),
     sections: jobsSections(t, jobs, isEnabled),
     canClearFinished: jobsPanelList(jobs).clearable,
     cards: corner.cards.cards.map((job) => jobCardItem(t, job, isEnabled)),

@@ -6,6 +6,7 @@ import { errorText, reasonText } from "../features/errors/error-text.ts";
 import { useJobActions } from "../features/jobs/use-jobs.ts";
 import { pathLabel } from "../features/panel/crumbs.ts";
 import type { Formatters } from "../features/panel/format.ts";
+import type { PostMessage } from "../features/shell/use-status-messages.ts";
 import { ChoiceDialog } from "./choice-dialog.tsx";
 import { ConflictDialog } from "./conflict-dialog.tsx";
 
@@ -17,7 +18,7 @@ export interface JobQuestionsProps {
   readonly formats: Formatters;
   readonly questions: QuestionState;
   readonly onQuestions: (change: (state: QuestionState) => QuestionState) => void;
-  readonly onNotice: (message: string) => void;
+  readonly onNotice: PostMessage;
 }
 
 /**
@@ -62,6 +63,7 @@ export function JobQuestions(props: JobQuestionsProps) {
               }),
         )
         .join(" "),
+      ended.some((job) => job.status === "failed") ? "error" : "info",
     );
   }, [jobs, props.loaded, onNotice, t]);
 

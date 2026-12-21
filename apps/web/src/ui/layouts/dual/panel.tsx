@@ -11,7 +11,6 @@ import {
   DROP_OVER,
   type Formats,
   type ListEvents,
-  StatusLine,
   TabList,
   TabPathBar,
   tabIcon,
@@ -26,9 +25,7 @@ export interface PanelProps extends ListEvents {
   readonly roots: readonly RootDto[];
   readonly bookmarks: readonly BookmarkDto[];
   readonly formats: Formats;
-  readonly quickSearch: string | null;
   readonly focusToken: number;
-  readonly message: string | null;
   readonly onActivateTab: (tabId: string) => void;
   readonly onNewTab: () => void;
   readonly onNavigate: (location: TabLocation) => void;
@@ -51,7 +48,8 @@ export interface PanelProps extends ListEvents {
 }
 
 /**
- * One file panel of the dual layout: tab strip, path bar, file list and status line (brief 11.6).
+ * One file panel of the dual layout: tab strip, path bar and file list (brief 11.6); its status
+ * line sits under the jobs row with the other panel's (`DualLayout`).
  * The panel, its rows and its tab headers are drop zones of a drag (`DropZones`); the drag layer
  * says which one is the target now, and it is drawn here. Its list is where a drag starts.
  */
@@ -83,7 +81,7 @@ export function Panel(props: PanelProps) {
     <section
       ref={(element) => zones.panel(props.index, element)}
       className={cn(
-        "grid min-h-0 min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_minmax(0,1fr)_auto]",
+        "grid min-h-0 min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_minmax(0,1fr)]",
         highlight?.kind === "panel" && here(highlight) && DROP_OVER,
       )}
       aria-label={panelName}
@@ -152,14 +150,6 @@ export function Panel(props: PanelProps) {
           {...(props.onListElement === undefined ? {} : { onListElement: props.onListElement })}
         />
       </div>
-      <StatusLine
-        tab={tab}
-        view={props.view}
-        formats={props.formats}
-        label={t("panel.status", { panel: panelName })}
-        quickSearch={props.quickSearch}
-        message={props.message}
-      />
     </section>
   );
 }

@@ -223,7 +223,7 @@ export function TabPathBar(props: TabPathBarProps) {
   );
 }
 
-export interface StatusLineProps {
+export interface PanelCountProps {
   readonly tab: TabState;
   readonly view: PanelView;
   readonly formats: Formats;
@@ -232,19 +232,18 @@ export interface StatusLineProps {
   readonly message: string | null;
 }
 
-/** What the status line says: loading, quick search, a message, the selection or the item count. */
-export function StatusLine({ tab, view, label, quickSearch, message, ...props }: StatusLineProps) {
+/**
+ * What a panel's status line counts: loading, quick search, the panel's message, the selection or
+ * the item count (a live region named after the panel; the line around it is ui-kit `StatusLine`).
+ */
+export function PanelCount({ tab, view, label, quickSearch, message, ...props }: PanelCountProps) {
   const { t } = useTranslation();
   const formats = useFormatters(props.formats);
   const summary = selectionSummary(view.rows, tab.selection);
   // The parent row is not an item of the folder.
   const items = itemCount(view.rows);
   return (
-    <p
-      className="m-0 truncate border-t border-border bg-statusbar-bg px-2 py-[0.2rem] text-muted-fg coarse:py-0.5 coarse:text-meta"
-      role="status"
-      aria-label={label}
-    >
+    <p className="m-0 truncate" role="status" aria-label={label}>
       {view.status === "loading"
         ? t("panel.loading")
         : quickSearch !== null

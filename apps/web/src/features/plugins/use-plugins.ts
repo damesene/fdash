@@ -14,6 +14,7 @@ import { callValue } from "../core-call.ts";
 import { useCoreClient } from "../core-client-context.tsx";
 import { errorText } from "../errors/error-text.ts";
 import { rememberJob } from "../jobs/use-jobs.ts";
+import type { PostMessage } from "../shell/use-status-messages.ts";
 import { pluginsQueryKey } from "./plugin-keys.ts";
 
 /** A report shown in the report dialog, with the job it belongs to. */
@@ -25,7 +26,7 @@ export interface ShownReport {
 export interface PluginDeps {
   readonly t: TFunction;
   readonly registry: CommandRegistry<AppContext>;
-  readonly setNotice: (notice: string) => void;
+  readonly setNotice: PostMessage;
   readonly openFolder: (path: VfsPathDto) => void;
   /** The pointer the user has (`fine` or `coarse`), passed to the plugin as its command context. */
   readonly pointer: string;
@@ -54,7 +55,7 @@ export function usePlugins(deps: PluginDeps) {
   const [preview, setPreview] = useState<PlanDto | null>(null);
   const [report, setReport] = useState<ShownReport | null>(null);
   const failed = useCallback(
-    (error: CoreClientError) => setNotice(t("plugins.failed", { message: errorText(t, error) })),
+    (error: CoreClientError) => setNotice(t("plugins.failed", { message: errorText(t, error) }), "error"),
     [t, setNotice],
   );
 

@@ -17,6 +17,8 @@ import {
   type PluginCommandContext,
   pluginMenuCommandIds,
   type ShellCommandContext,
+  type StandingMessage,
+  type StatusCommandContext,
   type TabMenuContext,
   whenLookup,
 } from "@fdash/web-core";
@@ -30,6 +32,7 @@ export type AppContext = JobsContext &
   ClipboardContext &
   TabMenuContext &
   ShellCommandContext &
+  StatusCommandContext &
   PluginCommandContext;
 
 /**
@@ -42,21 +45,38 @@ export type ShellMenu =
   | { readonly kind: "bookmarks" };
 
 /**
- * The header's notice: the latest one, else why the settings could not load, else the keys of the
- * user's keymap that are invalid.
+ * The status line's standing messages, shown while nothing was posted (web-core
+ * `statusLineMessage`): reconnecting while live events do not arrive, why the settings could not
+ * load, the keys of the user's keymap that are invalid.
  */
-export function headerNotice(
+export function standingMessages(
   t: TFunction,
-  notice: string | null,
-  settingsError: unknown,
+  connected: boolean,
+  settings: { readonly isError: boolean; readonly error: unknown },
   keymap: Keymap,
-): string | null {
-  if (notice !== null) return notice;
-  if (settingsError !== null) return t("settings.loadFailed", { message: failureText(t, settingsError) });
-  if (keymap.invalid.length === 0) return null;
-  return t("settings.invalidKeys", {
-    keys: keymap.invalid.map(({ commandId, chord }) => `${chord} (${commandId})`).join(", "),
-  });
+): StandingMessage[] {
+  const settingsError = settings.isError ? settings.error : null;
+  return [
+    ...(connected ? [] : [{ kind: "info" as const, text: t("app.reconnecting") }]),
+    ...(settingsError === null
+      ? []
+      : [
+          {
+            kind: "error" as const,
+            text: t("settings.loadFailed", { message: failureText(t, settingsError) }),
+          },
+        ]),
+    ...(keymap.invalid.length === 0
+      ? []
+      : [
+          {
+            kind: "error" as const,
+            text: t("settings.invalidKeys", {
+              keys: keymap.invalid.map(({ commandId, chord }) => `${chord} (${commandId})`).join(", "),
+            }),
+          },
+        ]),
+  ];
 }
 
 /**

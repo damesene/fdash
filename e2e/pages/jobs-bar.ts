@@ -12,10 +12,14 @@ interface Point {
 /** How long a finished job's chip may still show: it lingers 3 s (`JOB_CHIP_LINGER_MS`), plus slack. */
 const LINGER_TIMEOUT = 10_000;
 
+/** The jobs button of the status line: "All jobs (1 running)" on a desktop, "Jobs (...)" on a phone. */
+const JOBS_BUTTON = /^(All jobs|Jobs)( \(|$)/;
+
 /**
- * The jobs bar (owner decision 2026-12-21): a region "Pending jobs" above the phone's action bar or
- * the desktop's function keys while something is not finished, with a chip (a list item named by
- * its label) per job, newest on the left, and "All jobs (1 running, 1 failed)" at its right end.
+ * The jobs row (owner decisions 2026-12-21): a region "Pending jobs" above the status lines while
+ * something is not finished (across both panels on a desktop), with a chip (a list item named by
+ * its label) per job, newest on the left. The jobs button ("All jobs" on a desktop, "Jobs" on a
+ * phone, named with its counts) sits at the end of the status line, always there.
  * A job that ends well keeps its chip for 3 s in its final state ("<label>: Done", filled), then
  * the chip leaves.
  * A chip's Start or Retry sits at its start, its X (Cancel, Discard, Remove) at its end; each
@@ -31,9 +35,9 @@ export class JobsBar {
     this.region = page.getByRole("region", { name: "Pending jobs", exact: true });
   }
 
-  /** "All jobs" at the bar's right end, named with its counts. */
+  /** The jobs button at the end of the status line, named with its counts; always there. */
   get all(): Locator {
-    return this.region.getByRole("button", { name: /^All jobs/ });
+    return this.#page.getByRole("button", { name: JOBS_BUTTON });
   }
 
   chip(label: string): Locator {
@@ -98,10 +102,48 @@ export class JobsBar {
       .toEqual([...labels]);
   }
 
-  /** All jobs says what is there ("1 running, 1 failed") and draws the counts. */
+  /** The jobs button says what is there ("1 running, 1 failed") and draws the counts. */
   async expectAll(counts: string, badges: readonly string[]): Promise<void> {
-    await expect(this.all).toHaveAccessibleName(`All jobs (${counts})`);
+    await expect(this.all).toHaveAccessibleName(
+      new RegExp(`^(All jobs|Jobs) \\(${escapeRegExp(counts)}\\)$`),
+    );
     await expect(this.all.getByTestId("count-badge")).toHaveText([...badges]);
+  }
+
+  /** On a desktop the jobs row spans both panels: from the left panel's left edge to the right one's. */
+  async expectAcrossPanels(): Promise<void> {
+    const row = await this.region.boundingBox();
+    const left = await this.#page.getByRole("region", { name: "Left panel", exact: true }).boundingBox();
+    const right = await this.#page.getByRole("region", { name: "Right panel", exact: true }).boundingBox();
+    if (row === null || left === null || right === null)
+      throw new Error("The jobs row or a panel is not shown");
+    expect(Math.abs(row.x - left.x), "starts at the left panel").toBeLessThanOrEqual(2);
+    expect(
+      Math.abs(row.x + row.width - (right.x + right.width)),
+      "ends at the right panel",
+    ).toBeLessThanOrEqual(2);
+  }
+
+  /**
+   * The jobs button lies inside the status line (owner decision 2026-12-21): as high as the line
+   * (its message region), wider than high with its word, and a press just above or below it does
+   * not hit it.
+   */
+  async expectButtonInStatusLine(): Promise<void> {
+    const button = await this.all.boundingBox();
+    const line = await this.#page.getByRole("status", { name: "Messages", exact: true }).boundingBox();
+    if (button === null || line === null) throw new Error("The jobs button or the status line is not shown");
+    expect(Math.abs(button.y - line.y), "top on the line's top").toBeLessThanOrEqual(1);
+    expect(
+      Math.abs(button.y + button.height - (line.y + line.height)),
+      "bottom on the line's",
+    ).toBeLessThanOrEqual(1);
+    expect(button.width, "wide with its word").toBeGreaterThan(button.height * 2);
+    const x = button.x + button.width / 2;
+    const name = await this.all.getAttribute("aria-label");
+    for (const y of [button.y - 2, button.y + button.height + 2]) {
+      expect(await buttonAt(this.#page, { x, y }), `a press at y ${y}`).not.toBe(name);
+    }
   }
 
   /** The bar never scrolls sideways, and its chips stay inside it. */

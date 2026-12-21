@@ -55,7 +55,7 @@ function Harness({
   onRun,
 }: {
   readonly jobs: readonly JobDto[];
-  readonly onNotice: (message: string) => void;
+  readonly onNotice: (message: string, kind?: "info" | "error") => void;
   readonly onRun: (jobId: string, action: string) => void;
 }) {
   const [questions, setQuestions] = useState<QuestionState>(INITIAL_QUESTION_STATE);
@@ -175,7 +175,7 @@ describe("JobQuestions with the jobs list", () => {
     ]);
   });
 
-  it("announces jobs that end, but not those that had ended before (W-10)", () => {
+  it("announces jobs that end, a failure as an error, but not those that had ended before (W-10)", () => {
     const { onNotice, update } = show([job("a", "running", 2), job("old", "succeeded", 1)]);
     expect(onNotice).not.toHaveBeenCalled();
     act(() =>
@@ -184,14 +184,14 @@ describe("JobQuestions with the jobs list", () => {
         job("old", "succeeded", 1),
       ]),
     );
-    expect(onNotice).toHaveBeenLastCalledWith("Failed: Job a (There is not enough space.)");
+    expect(onNotice).toHaveBeenLastCalledWith("Failed: Job a (There is not enough space.)", "error");
     act(() => update([job("b", "succeeded", 3), job("old", "succeeded", 1)]));
-    expect(onNotice).toHaveBeenLastCalledWith("Done: Job b");
+    expect(onNotice).toHaveBeenLastCalledWith("Done: Job b", "info");
     expect(onNotice).toHaveBeenCalledTimes(2);
     // A failure without an error code: no empty parentheses (R-W4).
     act(() => update([job("b", "succeeded", 3), job("c", "running", 4), job("old", "succeeded", 1)]));
     act(() => update([job("b", "succeeded", 3), job("c", "failed", 4), job("old", "succeeded", 1)]));
-    expect(onNotice).toHaveBeenLastCalledWith("Failed: Job c");
+    expect(onNotice).toHaveBeenLastCalledWith("Failed: Job c", "error");
   });
 
   it("closes a question whose answer never arrives, aborts it and ignores its late result (R-W1)", async () => {
