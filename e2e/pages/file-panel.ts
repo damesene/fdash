@@ -6,12 +6,15 @@ import { MouseDrag } from "./mouse-drag.ts";
 import { expectTabsStayWhenSwitching } from "./tab-edges.ts";
 
 /**
- * One file panel ("Left panel" or "Right panel"): tabs, path and file list, and its status line,
- * which sits under the jobs row with the other panel's (owner decision 2026-12-21).
+ * One file panel ("Left panel" or "Right panel"): its tabs (in the header above it), path and file
+ * list, and its status line, which sits under the jobs row with the other panel's (owner decisions
+ * 2026-12-21).
  */
 export class FilePanel extends FileRows {
   readonly #page: Page;
   readonly region: Locator;
+  /** The panel's tab strip, in the header above the panel (owner decision 2026-12-21). */
+  readonly tabStrip: Locator;
   /** The count of the panel's status line ("3 items"), named "Left panel status". */
   readonly status: Locator;
   /** The star at the end of the path row and the bookmark hotlist it opens. */
@@ -21,6 +24,7 @@ export class FilePanel extends FileRows {
     super();
     this.#page = page;
     this.region = page.getByRole("region", { name: `${side} panel` });
+    this.tabStrip = page.getByRole("tablist", { name: `${side} panel tabs`, exact: true });
     this.status = page.getByRole("status", { name: `${side} panel status`, exact: true });
     this.hotlist = new BookmarkHotlist(page, this.region);
   }
@@ -31,11 +35,11 @@ export class FilePanel extends FileRows {
   }
 
   get tabs(): Locator {
-    return this.region.getByRole("tablist").getByRole("tab");
+    return this.tabStrip.getByRole("tab");
   }
 
   tab(name: string): Locator {
-    return this.region.getByRole("tablist").getByRole("tab", { name, exact: true });
+    return this.tabStrip.getByRole("tab", { name, exact: true });
   }
 
   /** Opens a tab's menu with a right-click on its header. */
@@ -114,7 +118,7 @@ export class FilePanel extends FileRows {
   }
 
   get activeTab(): Locator {
-    return this.region.getByRole("tablist").getByRole("tab", { selected: true });
+    return this.tabStrip.getByRole("tab", { selected: true });
   }
 
   /** Clicking the tab `name` makes it active without moving or resizing any tab. */

@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Button } from "./button.tsx";
+import { Dialog } from "./dialog.tsx";
 import { Menu, type MenuAnchor, pointAnchor } from "./menu.tsx";
 import { type InputDensity, UiRoot } from "./ui-root.tsx";
 
@@ -285,5 +286,43 @@ describe("Menu at a point on coarse input (popupOnTouch)", () => {
     await waitFor(() => expect(move.ownerDocument.activeElement).toBe(move));
     fireEvent.keyDown(move, { key: "Escape" });
     expect(log).toEqual(["close"]);
+  });
+});
+
+/** A menu whose item opens a dialog (the app menu's Settings). */
+function MenuThenDialog({ input }: { readonly input: InputDensity }) {
+  const [shown, setShown] = useState<"none" | "menu" | "dialog">("none");
+  return (
+    <UiRoot input={input} theme="system">
+      <Button onClick={() => setShown("menu")}>App</Button>
+      {shown === "menu" ? (
+        <Menu
+          title="App menu"
+          items={[{ id: "settings", label: "Settings" }]}
+          onClose={() => setShown("none")}
+          onSelect={() => setShown("dialog")}
+        />
+      ) : null}
+      {shown === "dialog" ? (
+        <Dialog title="Settings" onClose={() => setShown("none")}>
+          <Button>Inside</Button>
+        </Dialog>
+      ) : null}
+    </UiRoot>
+  );
+}
+
+describe.each<InputDensity>(["fine", "coarse"])("a dialog opened from a menu item (%s)", (input) => {
+  it("returns focus to the menu's button when it closes", async () => {
+    render(<MenuThenDialog input={input} />);
+    const opener = screen.getByRole("button", { name: "App" });
+    opener.focus();
+    fireEvent.click(opener);
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Settings" }));
+    const dialog = await screen.findByRole("dialog", { name: "Settings" });
+    await waitFor(() => expect(dialog.contains(dialog.ownerDocument.activeElement)).toBe(true));
+    fireEvent.keyDown(within(dialog).getByRole("button", { name: "Inside" }), { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Settings" })).toBeNull());
+    await waitFor(() => expect(opener.ownerDocument.activeElement).toBe(opener));
   });
 });

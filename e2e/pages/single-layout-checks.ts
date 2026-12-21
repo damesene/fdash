@@ -215,14 +215,13 @@ export class SingleLayoutChecks {
   }
 
   /**
-   * Top to bottom: header, tab strip, path bar, list, the shown tab's status line, action bar; the
-   * status line sits right under the list (W-3).
+   * Top to bottom: header (with the tab strip, owner decision 2026-12-21), path bar, list, the shown
+   * tab's status line, action bar; the status line sits right under the list (W-3).
    */
   async expectOrder(list: Locator): Promise<void> {
     const page = this.#page;
     const parts = [
       page.getByRole("banner"),
-      page.getByRole("tablist", { name: "Tabs", exact: true }),
       this.#main.getByRole("navigation"),
       list,
       page.getByRole("status", { name: /panel status$/ }),
@@ -261,8 +260,9 @@ export class SingleLayoutChecks {
   }
 
   /**
-   * The header is one row: title and buttons side by side, no taller than a touch target, and no
-   * messages (they show in the status line, owner decision 2026-12-21; W-4).
+   * The header is one row (owner decision 2026-12-21): the title (the logo of the app menu), the
+   * tabs and New tab side by side, no taller than a touch target, and no messages (they show in
+   * the status line; W-4).
    */
   async expectOneRowHeader(): Promise<void> {
     const banner = this.#page.getByRole("banner");
@@ -270,11 +270,14 @@ export class SingleLayoutChecks {
     expect(header?.height ?? 0).toBeLessThanOrEqual(MIN_TOUCH_TARGET_PX + 4);
     const title = await banner.getByRole("heading", { level: 1 }).boundingBox();
     const tops = [title === null ? -1 : Math.round(title.y + title.height / 2)];
-    for (const button of await banner.getByRole("button").all()) {
-      const box = await button.boundingBox();
+    for (const control of await banner.getByRole("button").or(banner.getByRole("tab")).all()) {
+      const box = await control.boundingBox();
       tops.push(box === null ? -1 : Math.round(box.y + box.height / 2));
     }
-    expect(Math.max(...tops) - Math.min(...tops), "title and buttons on one line").toBeLessThanOrEqual(2);
+    expect(tops.length, "the logo, a tab and New tab").toBeGreaterThanOrEqual(4);
+    expect(Math.max(...tops) - Math.min(...tops), "title, tabs and buttons on one line").toBeLessThanOrEqual(
+      2,
+    );
     await expect(banner.getByRole("status")).toHaveCount(0);
   }
 

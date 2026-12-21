@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_ACTION_BAR_ORDER, reorderActionBar } from "./action-bar-order.ts";
 import {
+  APP_MENU_COMMAND_IDS,
   actionBarItems,
   FILE_MENU_COMMAND_IDS,
   type MenuState,
@@ -102,7 +103,7 @@ describe("the More menu", () => {
 describe("Copy to and Move to", () => {
   it("are gone from every menu: Copy or Cut, then Paste where the items go (owner decision 2026-12-20)", () => {
     const all = (selectionMode: boolean) =>
-      (["file", "tab", "path", "sort", "selection", "more"] as const).flatMap((menu) =>
+      (["file", "tab", "path", "app", "sort", "selection", "more"] as const).flatMap((menu) =>
         menuCommandIds(menu, state(["file.copyTo", "file.moveTo"], { selectionMode, selectionCount: 1 })),
       );
     const lists = [
@@ -133,6 +134,28 @@ describe("the tab menu", () => {
     ]);
     expect(menuCommandIds("tab", state(["bookmark.remove"]))).toContain("bookmark.remove");
     expect(menuCommandIds("tab", state(["bookmark.remove"]))).not.toContain("bookmark.add");
+  });
+});
+
+describe("the app menu (the logo in the header, owner decision 2026-12-21)", () => {
+  it("lists Upload and Settings in order, those that cannot run too, with icons and key hints", () => {
+    expect(menuCommandIds("app", state([]))).toEqual(["file.upload", "settings.open"]);
+    const entries = menuEntries("app", state(["settings.open"]), (id) =>
+      id === "settings.open" ? ["Ctrl+,"] : [],
+    );
+    expect(entries.map((entry) => [entry.commandId, entry.enabled, entry.shortcut])).toEqual([
+      ["file.upload", false, null],
+      ["settings.open", true, "Ctrl+,"],
+    ]);
+    expect(entries.map((entry) => entry.look.titleKey)).toEqual(["file.upload", "settings.open"]);
+  });
+
+  it("offers neither bookmarks nor jobs (the path rows' stars and the status line do) and lists no plugin commands", () => {
+    const ids = menuCommandIds("app", state(["plugin:x.y"], { pluginCommandIds: ["plugin:x.y"] }));
+    expect(ids).toEqual(APP_MENU_COMMAND_IDS);
+    expect(ids).not.toContain("bookmarks.show");
+    expect(ids).not.toContain("jobs.toggle");
+    expect(new Set(ids).size).toBe(ids.length);
   });
 });
 

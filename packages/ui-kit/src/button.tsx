@@ -4,6 +4,7 @@ import type { ButtonHTMLAttributes, Ref } from "react";
 import { cn } from "./cn.ts";
 import { HIT_AREA } from "./hit-area.ts";
 import { PRESS_FEEDBACK } from "./press-feedback.ts";
+import { NO_DRAG_REGION } from "./window-region.ts";
 
 /** Classes of a button by variant and size; also used by toolbar buttons and menu items. */
 export const buttonVariants = cva(
@@ -14,6 +15,8 @@ export const buttonVariants = cva(
     "disabled:pointer-events-none disabled:opacity-50 aria-disabled:opacity-50",
     HIT_AREA,
     PRESS_FEEDBACK,
+    // Clickable inside the window's title bar (the header, `TitleBar`).
+    NO_DRAG_REGION,
   ],
   {
     variants: {

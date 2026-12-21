@@ -6,6 +6,8 @@ export interface WebAppManifest {
   readonly start_url?: string;
   readonly scope?: string;
   readonly display?: string;
+  /** Tried before `display`: the Window Controls Overlay on a desktop (ADR-0028). */
+  readonly display_override?: readonly string[];
   readonly icons?: readonly { readonly src: string; readonly sizes?: string; readonly type?: string }[];
   readonly share_target?: {
     readonly action?: string;

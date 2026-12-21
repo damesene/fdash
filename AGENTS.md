@@ -225,9 +225,9 @@ Additional rules:
   behaviour is decided in web-core (commands get the layout in their context); input changes
   styles through `fine:`/`coarse:` tokens, and where it changes the element or a number the choice
   sits in one ui-kit primitive (`Modal`, `Menu`, `FileList`).
-- What headers, bars and menus offer is data from web-core (`headerItems`, `functionKeyItems`,
-  `actionBarItems`, `menuEntries` with shortcut hints from the keymap); components draw it and run
-  commands by id. Never pass a literal array as the `items` of `Menu`.
+- What headers, bars and menus offer is data from web-core (`functionKeyItems`, `actionBarItems`,
+  `menuEntries` with shortcut hints from the keymap, the header's app menu `app` among them);
+  components draw it and run commands by id. Never pass a literal array as the `items` of `Menu`.
 - On fine input menus are popups at the pointer or their anchor element, never centred dialogs; on
   coarse input a bottom sheet. The choice sits only in the ui-kit `Menu`.
 - Mouse behaviour in file lists is the web-core pointer policy (`listing/pointer-policy.ts`, device

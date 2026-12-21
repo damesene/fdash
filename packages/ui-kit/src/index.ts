@@ -8,6 +8,7 @@ export {
 } from "./action-bar.tsx";
 export { AddList } from "./add-list.tsx";
 export { AppIcon, type AppIconProps } from "./app-icon.tsx";
+export { AppMenuButton, type AppMenuButtonProps } from "./app-menu-button.tsx";
 export { type AddBackEntry, BackEntryProvider } from "./back-entry.tsx";
 export { Banner, type BannerProps } from "./banner.tsx";
 export {
@@ -90,6 +91,7 @@ export {
 } from "./status-line.tsx";
 export { StatusMessage, type StatusMessageProps } from "./status-message.tsx";
 export { TabStrip, type TabStripProps, type TabStripTab } from "./tab-strip.tsx";
+export { TitleBar, type TitleBarProps } from "./title-bar.tsx";
 export {
   Toolbar,
   ToolbarButton,

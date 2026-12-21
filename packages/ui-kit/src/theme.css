@@ -253,6 +253,25 @@
     /* The smallest width of a panel of the dual layout: `PANEL_MIN_WIDTH_PX` (density.ts). */
     --fd-panel-min-width: 280px;
     /*
+     * The header is the window's title bar when the installed app runs with the Window Controls
+     * Overlay (ADR-0028): the OS draws its window buttons in the insets at its start (macOS) and
+     * end (Windows, Linux), and the title bar area sets the header's height and top. Without the
+     * overlay the `titlebar-area-*` variables are not defined: the insets are zero and the header
+     * is as tall as its content (`TitleBar`).
+     */
+    --fd-titlebar-start: env(titlebar-area-x, 0px);
+    --fd-titlebar-end: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw));
+    --fd-titlebar-top: env(titlebar-area-y, 0px);
+    --fd-header-height: env(titlebar-area-height, auto);
+    /*
+     * The desktop header (owner decision 2026-12-21): the app menu (logo, "fdash" and a chevron)
+     * is this wide, and each panel's tabs start this far from their panel's left edge, the left
+     * panel's after the menu, the right panel's after an empty space as wide (one token, so both
+     * offsets stay equal).
+     */
+    --fd-app-menu-width: 8rem;
+    --fd-tabs-offset: calc(var(--fd-titlebar-start) + var(--fd-app-menu-width));
+    /*
      * The jobs bar's chips: their height, the width of the Start or Retry and X targets from the
      * chip's edges (they lie over the label's ends, never outside the chip) and the narrowest and
      * widest a chip gets; the bar shows as many chips as fit at their narrowest.
@@ -281,6 +300,8 @@
     --fd-app-icon-size: 24px;
     --fd-bar-height: 48px;
     --fd-strip-height: 44px;
+    /* The phone's header is the tab strip's row (the title bar's height under the overlay). */
+    --fd-header-height: env(titlebar-area-height, var(--fd-strip-height));
     /*
      * The path row is a row of the list's height, not 44 px (owner decision 2026-12-20: it is
      * mostly read, not tapped): its crumbs are 36 px tall and at least 44 px wide to tap.

@@ -20,16 +20,21 @@ import type { WorkspaceStore } from "../../features/workspace/workspace-store.ts
 import type { AppContext, ShellMenu } from "../app-shell-parts.ts";
 import type { JobsBarModel, JobsButtonModel } from "../jobs-bar-model.ts";
 import type { ListEvents } from "../panel-parts.tsx";
-import type { HeaderAction } from "./header-actions.ts";
 import type { ShellFrameSlots } from "./shell-frame.tsx";
 
 /** Runs a command by id with the shell's latest context (`useShellContext`). */
 type RunCommand = (commandId: string, extra?: RunExtra) => void;
 
-/** What every header shows: the header's commands (`headerItems`, web-core); no messages. */
+/**
+ * What every header gets from the shell (owner decision 2026-12-21): the app menu at its logo (the
+ * web-core command menu "app": Upload, Settings). The header also holds the tabs, which each
+ * layout builds from the workspace; it shows no messages (they are in the status line).
+ */
 export interface HeaderModel {
-  readonly actions: readonly HeaderAction[];
-  readonly run: RunCommand;
+  /** Whether the app menu is open. */
+  readonly menuOpen: boolean;
+  /** Opens the app menu at the logo. */
+  readonly openMenu: (anchor: HTMLElement) => void;
 }
 
 /** What every bottom bar can show: the commands now, the clipboard and the shown selection. */

@@ -1,8 +1,9 @@
 /**
- * What the app header and the function-key bar offer (brief 11.4, 11.6, 11.7 item 1): command ids
- * with the label to show, decided here once. Every layout draws them in its own way (text buttons
- * or icon buttons in its header, its own bottom bar) and runs the chosen id through the command
- * registry, so a new header action or function key is one entry here.
+ * What the function-key bar offers (brief 11.6) and the shape of a bar's items: command ids with
+ * the label to show, decided here once. A layout draws them in its own bottom bar and runs the
+ * chosen id through the command registry, so a new function key is one entry here. The header
+ * offers no commands of its own: its app menu is a command menu (`APP_MENU_COMMAND_IDS`, owner
+ * decision 2026-12-21).
  */
 
 /** A count drawn on a bar item (the jobs bar's All jobs button); `danger`: something failed. */
@@ -33,17 +34,6 @@ interface BarEntry {
   readonly labelKey: string;
 }
 
-/**
- * The header's commands, in order: upload and settings. Bookmarks open from the star of each path
- * row (the hotlist), so the header has none. Jobs open from the jobs bar's "All jobs" button while
- * something is pending (`jobsBarAllItem`, owner decision 2026-12-21, which replaced the header's
- * jobs button), or with their key.
- */
-export const HEADER_ENTRIES: readonly BarEntry[] = [
-  { commandId: "file.upload", labelKey: "app.upload" },
-  { commandId: "settings.open", labelKey: "app.settings" },
-];
-
 /** The function keys, in order; viewing arrives with plugins (M5). */
 export const FUNCTION_KEY_ENTRIES: readonly BarEntry[] = [
   { commandId: "entry.rename", labelKey: "functionKeys.rename" },
@@ -56,11 +46,6 @@ export const FUNCTION_KEY_ENTRIES: readonly BarEntry[] = [
 
 const withEnablement = (entries: readonly BarEntry[], isEnabled: (commandId: string) => boolean) =>
   entries.map((entry): BarItem => ({ ...entry, enabled: isEnabled(entry.commandId) }));
-
-/** The header's items now. */
-export function headerItems(isEnabled: (commandId: string) => boolean): readonly BarItem[] {
-  return withEnablement(HEADER_ENTRIES, isEnabled);
-}
 
 /** The function-key bar's items now. */
 export function functionKeyItems(isEnabled: (commandId: string) => boolean): readonly BarItem[] {

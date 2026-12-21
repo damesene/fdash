@@ -30,8 +30,18 @@ export const FILE_MENU_COMMAND_IDS: readonly string[] = [
   "selection.info",
 ];
 
-/** A menu of commands: the file and tab context menus, the path bar menu and the action bar's menus. */
-export type CommandMenuKind = "file" | "tab" | "path" | ActionBarMenu;
+/**
+ * The app menu, opened from the logo at the start of the header (owner decision 2026-12-21): what
+ * the header offered before the tabs moved into it. Later app-wide entries (About, the version) go
+ * here too.
+ */
+export const APP_MENU_COMMAND_IDS: readonly string[] = ["file.upload", "settings.open"];
+
+/**
+ * A menu of commands: the file and tab context menus, the path bar menu, the app menu and the
+ * action bar's menus.
+ */
+export type CommandMenuKind = "file" | "tab" | "path" | "app" | ActionBarMenu;
 
 export interface MenuState {
   /** Whether the shown tab is in selection mode, and how many items are selected. */
@@ -75,6 +85,7 @@ const FIXED_MENUS: Readonly<Record<Exclude<CommandMenuKind, "more">, readonly st
   file: FILE_MENU_COMMAND_IDS,
   tab: TAB_MENU_COMMAND_IDS,
   path: PATH_MENU_COMMAND_IDS,
+  app: APP_MENU_COMMAND_IDS,
   sort: SORT_COMMAND_IDS,
   selection: SELECTION_MENU_COMMAND_IDS,
 };

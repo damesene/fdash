@@ -10,9 +10,10 @@ import { SinglePager } from "./single-pager.ts";
 import { expectTabsStayWhenSwitching } from "./tab-edges.ts";
 
 /**
- * The single layout (brief 11.7): one tab strip for both panels, the shown tab's path bar and list
- * as paged views, the phantom pages, the bottom action bar. Gestures are real touch input; the
- * gestures on the pages themselves (paging, pull to refresh) are `SinglePager`'s.
+ * The single layout (brief 11.7): one tab strip for both panels (in the header after the app menu,
+ * owner decision 2026-12-21), the shown tab's path bar and list as paged views, the phantom pages,
+ * the bottom action bar. Gestures are real touch input; the gestures on the pages themselves
+ * (paging, pull to refresh) are `SinglePager`'s.
  */
 export class SingleLayout extends SinglePager {
   /** Geometry checks: touch targets, rows, header, path bar and the order of the parts. */
@@ -84,7 +85,7 @@ export class SingleLayout extends SinglePager {
 
   /** Opens a new tab with the strip's "+" button. */
   async newTab(): Promise<void> {
-    await this.touch.tap(this.main.getByRole("button", { name: "New tab", exact: true }));
+    await this.touch.tap(this.newTabTarget);
   }
 
   get pathBar(): Locator {
@@ -270,7 +271,7 @@ export class SingleLayout extends SinglePager {
 
   /** A long-press on the strip's "+" (New tab) button. */
   async longPressNewTabButton(): Promise<void> {
-    await this.touch.longPress(this.main.getByRole("button", { name: "New tab", exact: true }));
+    await this.touch.longPress(this.newTabTarget);
   }
 
   async longPressTab(name: string): Promise<void> {
@@ -359,7 +360,7 @@ export class SingleLayout extends SinglePager {
     return this.tabs;
   }
 
-  /** The header's buttons (Upload, Settings). */
+  /** The header's buttons: the logo (app menu) and the tab strip's New tab. */
   get headerTargets(): Locator {
     return this.page.getByRole("banner").getByRole("button");
   }
@@ -378,9 +379,9 @@ export class SingleLayout extends SinglePager {
       .or(this.main.getByRole("button", { name: "Path actions" }));
   }
 
-  /** The tab strip's "New tab" button. */
+  /** The tab strip's "New tab" button, in the header. */
   get newTabTarget(): Locator {
-    return this.main.getByRole("button", { name: "New tab", exact: true });
+    return this.page.getByRole("banner").getByRole("button", { name: "New tab", exact: true });
   }
 
   /** Opens the path menu with the ⋮ button at the end of the breadcrumb row. */
