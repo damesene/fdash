@@ -1,8 +1,8 @@
-import { CornerPanel, cn, Icon, IconButton, JobCards, JobsDrawer } from "@fdash/ui-kit";
+import { cn, Icon, IconButton, JobCards } from "@fdash/ui-kit";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { ClearFinishedButton } from "../clear-finished-button.tsx";
 import { JobsBarSlot } from "../jobs-bar-slot.tsx";
+import { JobsListPanel } from "../jobs-list-panel.tsx";
 import type { JobsModel } from "../layout-props.ts";
 
 /**
@@ -27,40 +27,26 @@ export function JobsCorner({ jobs, children }: { readonly jobs: JobsModel; reado
           : {})}
         onAction={runOn}
       />
-      <CornerPanel
-        title={t("jobs.panel")}
-        open={jobs.open}
+      <JobsListPanel
+        jobs={jobs}
         pinned={jobs.pinned}
-        onClose={() => jobs.run("jobs.toggle")}
         anchor={
           <div className="flex min-w-0 flex-1 flex-col">
             <JobsBarSlot jobs={jobs} />
             {children}
           </div>
         }
-      >
-        <JobsDrawer
-          id={jobs.panelId}
-          title={t("jobs.title")}
-          emptyText={t("jobs.empty")}
-          sections={jobs.sections}
-          onAction={runOn}
-          {...(jobs.focusJobId === undefined ? {} : { focusId: jobs.focusJobId })}
-          headerAction={
-            <>
-              <ClearFinishedButton jobs={jobs} />
-              <IconButton
-                label={t("jobs.pin")}
-                variant="ghost"
-                aria-pressed={jobs.pinned}
-                onClick={() => jobs.run("jobs.togglePin")}
-              >
-                <Icon name="pin" className={cn(jobs.pinned && "fill-current")} />
-              </IconButton>
-            </>
-          }
-        />
-      </CornerPanel>
+        controls={
+          <IconButton
+            label={t("jobs.pin")}
+            variant="ghost"
+            aria-pressed={jobs.pinned}
+            onClick={() => jobs.run("jobs.togglePin")}
+          >
+            <Icon name="pin" className={cn(jobs.pinned && "fill-current")} />
+          </IconButton>
+        }
+      />
     </>
   );
 }

@@ -9,7 +9,7 @@ import { FdashApp } from "./pages/fdash-app.ts";
  * the action bar and ends with the wide Jobs button) while something is not finished, as many
  * chips as fit (newest on the left), each with finger-sized targets: Start or Retry from the
  * chip's start edge, X from its end edge, about 40 px wide over the label and never outside the
- * chip; the label between opens the job in the jobs sheet.
+ * chip; the label between opens the job in the jobs panel.
  */
 const MORE = "More actions";
 const read = (path: string) => readFileSync(join(WORK_ROOT, path), "utf8");
@@ -46,9 +46,9 @@ test("taps on a chip's edge and 15 px inside it hit Start, which pastes in the f
   await expect(app.single.row("a.txt")).toBeVisible();
   expect(read("dst/a.txt")).toBe("A");
 
-  // The label opens the job in the jobs sheet.
+  // The label opens the job in the jobs panel.
   await app.single.touch.tap(app.jobsBar.details("Copy · a.txt"));
-  await expect(app.jobs.sheet).toBeVisible();
+  await app.jobs.expectPanelAboveStatusLine();
   await app.jobs.expectCurrent("Copy · a.txt");
 });
 
@@ -103,7 +103,7 @@ test("a failed job's chip stays until its X removes it", async ({ page }) => {
   await expect(app.messages.error).toHaveText(/^Failed: Copy "a.txt" to \/work\/dst/);
   await app.messages.expectNoneInHeader();
   await app.single.touch.tap(app.messages.error);
-  await expect(app.jobs.sheet).toBeVisible();
+  await app.jobs.expectPanelAboveStatusLine();
   await app.jobs.expectStatus(label, "Failed");
   await app.jobs.close();
   await app.messages.expectNone(1000);
@@ -133,7 +133,7 @@ test("a failed job's Retry runs it again once the cause is fixed", async ({ page
   expect(read("dst/a.txt")).toBe("A");
 });
 
-test("a finished job's chip lingers 3 s; Clear finished in the sheet keeps the failed job", async ({
+test("a finished job's chip lingers 3 s; Clear finished in the jobs panel keeps the failed job", async ({
   page,
 }) => {
   const app = new FdashApp(page);
@@ -166,7 +166,7 @@ test("a finished job's chip lingers 3 s; Clear finished in the sheet keeps the f
   await app.runTime();
 
   await app.jobs.open();
-  await expect(app.jobs.sheet).toBeVisible();
+  await app.jobs.expectPanelAboveStatusLine();
   await app.jobs.expectRows("Pending", [failed, "Copy · b.txt", "Copy · a.txt"]);
   await app.jobs.expectRows("Finished", [done]);
   await app.jobs.expectStatus(done, "Done");

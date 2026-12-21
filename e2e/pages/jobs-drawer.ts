@@ -2,14 +2,16 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { type ChipButton, expectTileTargets } from "./jobs-bar.ts";
 
 /**
- * The user's jobs list (brief 11.8): with a mouse the jobs panel rising from the top of the jobs
- * row, or of the status lines while the row is hidden (a region "Jobs", pinnable with "Keep
- * open"), and the cards of the outcomes that need the user above it ("Finished jobs": failures,
- * plugin reports and plans; a job that ends well shows so on its lingering chip instead); on a
- * phone the jobs as a sheet. Both open from the jobs button at the end of the status line, always
- * there (owner decisions 2026-12-21), or with Alt+J. Each job is a row that looks like its chip (a list item named by its long label, the same
- * glyph buttons, the details on a second line), in two lists: "Pending", then "Finished". "Clear
- * finished" removes the done and cancelled jobs. The drafts themselves are `ClipboardDrafts`.
+ * The user's jobs list (brief 11.6, 11.7, 11.8): in every layout the jobs panel (a region "Jobs")
+ * rising from the top of the jobs row, or of the status line(s) while the row is hidden, so the
+ * jobs button at the end of the status line stays in view and toggles it (owner decisions
+ * 2026-12-21); on a desktop pinnable with "Keep open", with the cards of the outcomes that need
+ * the user above it ("Finished jobs": failures, plugin reports and plans; a job that ends well
+ * shows so on its lingering chip instead). It opens from the jobs button, always there, or with
+ * Alt+J. Its heading row ("Jobs" and "Clear finished" at the end) stays put while the jobs below
+ * scroll. Each job is a row that looks like its chip (a list item named by its long label, the
+ * same glyph buttons, the details on a second line), in two lists: "Pending", then "Finished".
+ * "Clear finished" removes the done and cancelled jobs. The drafts themselves are `ClipboardDrafts`.
  */
 export class JobsDrawer {
   readonly #page: Page;
@@ -25,11 +27,11 @@ export class JobsDrawer {
     return this.#page.getByRole("button", { name: /^(All jobs|Jobs)( \(|$)/ });
   }
 
-  /** The jobs list never scrolls sideways (the corner panel, the phone's sheet): content fits. */
+  /** The jobs list never scrolls sideways: the panel, and each group's rows, fit its width. */
   async expectNoSidewaysScroll(): Promise<void> {
     await expect(this.region).toBeVisible();
-    const areas = [this.region, ...((await this.sheet.isVisible()) ? [this.sheet] : [])];
-    for (const area of areas) {
+    const lists = await this.region.getByRole("list").all();
+    for (const area of [this.region, ...lists]) {
       const widths = await area.evaluate((element: { scrollWidth: number; clientWidth: number }) => ({
         scroll: element.scrollWidth,
         client: element.clientWidth,
@@ -45,20 +47,32 @@ export class JobsDrawer {
     await expect(this.region).toBeVisible();
   }
 
-  /** Hides the jobs again: Escape closes the phone's sheet, Alt+J the corner panel. */
+  /** Hides the jobs again with the jobs key, Alt+J. */
   async close(): Promise<void> {
-    await this.#page.keyboard.press((await this.sheet.isVisible()) ? "Escape" : "Alt+j");
+    await this.#page.keyboard.press("Alt+j");
     await expect(this.region).toBeHidden();
   }
 
   /**
-   * Hides the jobs again after a button in the list took the focus: Escape closes the phone's
-   * sheet, the jobs button the desktop's panel.
+   * Hides the jobs again with the jobs button of the status line, which stays in view and enabled
+   * while the panel is open (also after a button in the list took the focus).
    */
   async closeFromBar(): Promise<void> {
-    if (await this.sheet.isVisible()) await this.#page.keyboard.press("Escape");
-    else await this.toggle.click();
+    await expect(this.toggle).toBeVisible();
+    await expect(this.toggle).toBeEnabled();
+    await this.toggle.click();
     await expect(this.region).toBeHidden();
+  }
+
+  /** Hides the jobs again with Escape (an unpinned panel). */
+  async closeWithEscape(): Promise<void> {
+    await this.#page.keyboard.press("Escape");
+    await expect(this.region).toBeHidden();
+  }
+
+  /** The "Jobs" heading of the heading row. */
+  get heading(): Locator {
+    return this.region.getByRole("heading", { name: "Jobs", exact: true });
   }
 
   /**
@@ -163,22 +177,101 @@ export class JobsDrawer {
    * right edge at the window's right edge (not a centred dialog).
    */
   async expectPanelAtCorner(): Promise<void> {
-    const panel = await this.region.boundingBox();
-    const top = await this.#rowOrStatusTop();
+    const panel = await this.#panelAboveStatusLines(["Left panel status", "Right panel status", "Messages"]);
     const width = this.#page.viewportSize()?.width ?? 0;
+    expect(width - (panel.x + panel.width)).toBeLessThan(16);
+    // Not centred: its left edge stays right of the window's middle on a wide window.
+    expect(panel.x * 2).toBeGreaterThan(width - panel.width);
+  }
+
+  /**
+   * On a phone the panel rises from the top of the jobs row, or of the status line while the row
+   * is hidden (owner decision 2026-12-21), across the screen's width less a small margin, so the
+   * status line and its Jobs button stay in view and enabled.
+   */
+  async expectPanelAboveStatusLine(): Promise<void> {
+    const panel = await this.#panelAboveStatusLines([/^(Left|Right) panel status$/, "Messages"]);
+    const width = this.#page.viewportSize()?.width ?? 0;
+    expect(panel.x, "a small margin at the left").toBeLessThanOrEqual(9);
+    expect(width - (panel.x + panel.width), "a small margin at the right").toBeLessThanOrEqual(9);
+    await expect(this.toggle).toBeInViewport({ ratio: 1 });
+    await expect(this.toggle).toBeEnabled();
+  }
+
+  /** The panel is at most this share of the window's height high (about 60 %, owner decision 2026-12-21). */
+  async expectHeightAtMost(share: number): Promise<void> {
+    const panel = await this.#panel();
+    const height = this.#page.viewportSize()?.height ?? 0;
+    expect(panel.height, "the panel's height").toBeLessThanOrEqual(height * share + 1);
+  }
+
+  /**
+   * "Clear finished" lies on the heading row: in the same vertical band as the "Jobs" heading
+   * and at the row's right end (followed only by the desktop's "Keep open"), not on a row of its
+   * own.
+   */
+  async expectClearFinishedOnHeadingRow(): Promise<void> {
+    const heading = await this.heading.boundingBox();
+    const clear = await this.clearFinished.boundingBox();
+    const panel = await this.#panel();
+    if (heading === null || clear === null) throw new Error("The heading row is not shown");
+    const middle = (box: { y: number; height: number }) => box.y + box.height / 2;
+    expect(Math.abs(middle(clear) - middle(heading)), "the same vertical band").toBeLessThan(
+      Math.max(clear.height, heading.height) / 2,
+    );
+    expect(clear.x, "after the heading").toBeGreaterThan(heading.x);
+    const pin = this.region.getByRole("button", { name: "Keep open", exact: true });
+    const end = (await pin.isVisible()) ? await pin.boundingBox() : clear;
+    if (end === null) throw new Error("The heading row's last control is not shown");
+    expect(Math.abs(middle(end) - middle(heading)), "the pin on the same row").toBeLessThan(
+      Math.max(end.height, heading.height) / 2,
+    );
+    expect(end.x, "the pin follows Clear finished").toBeGreaterThanOrEqual(clear.x);
+    expect(panel.x + panel.width - (end.x + end.width), "at the row's right end").toBeLessThan(24);
+  }
+
+  /**
+   * Scrolling the list to `last` (a row out of view at the bottom) moves the rows but keeps the
+   * heading row ("Jobs" and "Clear finished") where it was.
+   */
+  async expectHeadingStaysWhileScrolling(first: string, last: string): Promise<void> {
+    const heading = await this.heading.boundingBox();
+    const clear = await this.clearFinished.boundingBox();
+    const rowBefore = await this.job(first).boundingBox();
+    await expect(this.job(last)).not.toBeInViewport({ ratio: 1 });
+    await this.job(last).scrollIntoViewIfNeeded();
+    await expect(this.job(last)).toBeInViewport({ ratio: 1 });
+    const rowAfter = await this.job(first).boundingBox();
+    expect(rowAfter?.y ?? 0, "the rows scrolled").toBeLessThan((rowBefore?.y ?? 0) - 10);
+    expect(await this.heading.boundingBox(), "the heading stays put").toEqual(heading);
+    expect(await this.clearFinished.boundingBox(), "Clear finished stays put").toEqual(clear);
+    await expect(this.heading).toBeInViewport({ ratio: 1 });
+    await expect(this.clearFinished).toBeInViewport({ ratio: 1 });
+  }
+
+  async #panel(): Promise<{ x: number; y: number; width: number; height: number }> {
+    const panel = await this.region.boundingBox();
     if (panel === null) throw new Error("The jobs panel is not shown");
+    return panel;
+  }
+
+  /** The panel's box; its bottom edge at the top of the jobs row or status lines, covering none. */
+  async #panelAboveStatusLines(
+    lines: readonly (string | RegExp)[],
+  ): Promise<{ x: number; y: number; width: number; height: number }> {
+    const panel = await this.#panel();
+    const top = await this.#rowOrStatusTop();
     const bottom = panel.y + panel.height;
     expect(bottom, "the panel's bottom at or above the jobs row or status lines").toBeLessThanOrEqual(
       top + 1,
     );
     expect(top - bottom, "the panel rises from there").toBeLessThan(4);
-    for (const name of ["Left panel status", "Right panel status", "Messages"]) {
+    for (const name of lines) {
       const line = await this.#page.getByRole("status", { name, exact: true }).boundingBox();
-      expect(bottom, `covers no status line (${name})`).toBeLessThanOrEqual((line?.y ?? 0) + 1);
+      if (line === null) throw new Error(`The status line ${String(name)} is not shown`);
+      expect(bottom, `covers no status line (${name})`).toBeLessThanOrEqual(line.y + 1);
     }
-    expect(width - (panel.x + panel.width)).toBeLessThan(16);
-    // Not centred: its left edge stays right of the window's middle on a wide window.
-    expect(panel.x * 2).toBeGreaterThan(width - panel.width);
+    return panel;
   }
 
   /** The top of the jobs row while it is shown, else of the status lines (the jobs button's top). */
@@ -214,10 +307,5 @@ export class JobsDrawer {
       .getByRole("button", { name: `Dismiss ${label}`, exact: true })
       .click();
     await expect(this.card(label)).toBeHidden();
-  }
-
-  /** The jobs as a phone shows them: a sheet named "Jobs". */
-  get sheet(): Locator {
-    return this.#page.getByRole("dialog", { name: "Jobs", exact: true });
   }
 }

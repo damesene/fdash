@@ -64,8 +64,8 @@ export interface StatusModel {
 /**
  * The user's jobs as every layout can show them (owner decisions 2026-12-21): the jobs row above
  * the status lines while something is pending (across both panels on a desktop), the jobs button
- * at the end of the status line, the jobs list it opens (the dual layout's corner panel, the
- * phone's sheet) and the cards in the desktop's corner. Buttons run job commands by id (`targetJobId` for one job).
+ * at the end of the status line, the jobs list it opens (the jobs panel rising from the jobs row and
+ * status line in both layouts) and the cards in the desktop's corner. Buttons run job commands by id (`targetJobId` for one job).
  */
 export interface JobsModel {
   readonly open: boolean;

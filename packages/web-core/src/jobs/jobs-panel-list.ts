@@ -1,5 +1,5 @@
 /**
- * The order of the jobs list (the desktop's jobs panel, the phone's sheet; owner decision
+ * The order of the jobs list (the jobs panel of both layouts; owner decision
  * 2026-12-21): two groups, pending first (jobs waiting for Start, queued, running, asking, and
  * failed or interrupted ones not retried yet), then finished (done, cancelled, failed and retried),
  * each newest first, as the jobs bar orders its chips. Each job is a tile (`job-tiles.ts`), so a row

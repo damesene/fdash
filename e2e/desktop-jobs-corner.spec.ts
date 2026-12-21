@@ -1,4 +1,4 @@
-import { chmodSync, existsSync } from "node:fs";
+import { chmodSync, existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "./fixtures/test.ts";
 import { WORK_ROOT } from "./fixtures/work-root.ts";
@@ -182,4 +182,26 @@ test("the right status line holds the messages and All jobs, always; an error op
   await app.messages.dismissButton.click();
   await app.messages.expectNone(1000);
   await expect(app.jobs.region).toBeHidden();
+});
+
+test("the panel's heading row with Clear finished stays put while its jobs scroll; at most about 60 % high", async ({
+  page,
+}) => {
+  const name = (index: number) => `f${String(index).padStart(2, "0")}.txt`;
+  for (let index = 1; index <= 14; index += 1) writeFileSync(join(WORK_ROOT, "src", name(index)), "F");
+  const app = new FdashApp(page);
+  await openWork(app);
+  for (let index = 1; index <= 14; index += 1) {
+    await app.left.click(name(index));
+    await app.press("F8");
+    await app.fileDialog.confirm("Delete");
+    await app.fileDialog.expectClosed("Delete");
+    await expect(app.left.row(name(index))).toBeHidden();
+  }
+  await app.jobs.open();
+  await app.jobs.expectPanelAtCorner();
+  await app.jobs.expectHeightAtMost(0.6);
+  await app.jobs.expectClearFinishedOnHeadingRow();
+  await app.jobs.expectHeadingStaysWhileScrolling(`Delete "${name(14)}"`, `Delete "${name(1)}"`);
+  await app.jobs.closeFromBar();
 });

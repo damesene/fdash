@@ -24,7 +24,7 @@ export interface JobQuestionsProps {
 
 /**
  * The question a job asks (a conflict, or a plugin task's choice) and the announcement of jobs that ended, in every layout (the
- * jobs list itself belongs to each layout: the corner panel or the phone's sheet). The question
+ * jobs list itself belongs to each layout: the jobs panel each composition anchors). The question
  * shown is the job's the user chose with "Answer", else the oldest one not closed; closing it
  * leaves the job waiting, and the jobs list offers to answer it later. Closing it while an answer
  * is on its way gives up on that request (R-W1): the job either took the answer or still waits,

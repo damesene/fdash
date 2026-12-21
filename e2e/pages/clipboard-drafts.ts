@@ -6,7 +6,7 @@ import type { JobsDrawer } from "./jobs-drawer.ts";
  * job that has not started ("Copy · a.txt", "Move · 3 items"), waiting with the jobs until it is
  * started with its Start icon button (named "Start Copy · a.txt here": it pastes into the active
  * tab's folder; owner decision 2026-12-21) or discarded with its X. The jobs list lists them at the
- * top (the desktop's jobs panel, the phone's jobs sheet; the desktop's corner shows outcomes only,
+ * top (the jobs panel of every layout; the desktop's corner shows outcomes only,
  * owner decision 2026-12-21). In both layouts each also has a chip on the jobs row (`JobsBar`),
  * and the status line's jobs button ("All jobs" on a desktop, "Jobs" on a phone) says "1 waiting
  * to start".
@@ -25,7 +25,7 @@ export class ClipboardDrafts {
     return this.#page.getByRole("button", { name: /^(All jobs|Jobs) \(.*waiting to start/ });
   }
 
-  /** Where the drafts are listed: the jobs panel or sheet. */
+  /** Where the drafts are listed: the jobs panel. */
   get #list(): Locator {
     return this.#jobs.region;
   }
@@ -44,7 +44,7 @@ export class ClipboardDrafts {
 
   /**
    * The drafts waiting, newest first, by what they hold; each says "Not started". On a phone the
-   * jobs sheet opens for the check and closes again.
+   * jobs panel opens for the check and closes again.
    */
   async expectDrafts(titles: readonly string[]): Promise<void> {
     if (titles.length === 0) {
@@ -67,7 +67,7 @@ export class ClipboardDrafts {
     });
   }
 
-  /** The jobs sheet stays open (a phone): for checks of its draft rows. */
+  /** The jobs panel stays open: for checks of its draft rows. */
   async openList(): Promise<void> {
     if (!(await this.#list.isVisible())) await this.#jobs.open();
   }

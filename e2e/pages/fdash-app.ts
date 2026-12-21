@@ -51,7 +51,7 @@ export class FdashApp {
   readonly fileDialog: FileActionDialog;
   readonly conflict: ConflictDialog;
   readonly uploadConflict: UploadConflictDialog;
-  /** Clipboard drafts waiting with the jobs (cards, the jobs panel or sheet). */
+  /** Clipboard drafts waiting with the jobs (cards, the jobs panel). */
   readonly clipboard: ClipboardDrafts;
   readonly picker: FolderPicker;
   readonly menus: CommandMenus;
