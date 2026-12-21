@@ -69,7 +69,7 @@ export function vfsExport(
       mounts.set(request.mount, await provider.open(source, context(call)));
       return {};
     },
-    stat: (_call, mount, path) => mounted(mount).stat(path),
+    stat: async (_call, mount, path) => mounted(mount).stat(path),
     async listDir(_call, mount, path, cursor) {
       const key = `${mount}:${JSON.stringify(path)}`;
       const entries = cursor === undefined ? await mounted(mount).list(path) : pages.get(key);

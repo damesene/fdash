@@ -33,6 +33,9 @@ const OFFERED_CAPABILITIES: readonly string[] = [
   "files.read",
   "job.progress",
   "job.ask",
+  // M5 layer 6: VFS providers (mounted archives) and plugin operations writing through streams.
+  "vfs.provider",
+  "operation.streams",
 ];
 
 const PLUGIN_OFFER: PluginHostOffer = {
