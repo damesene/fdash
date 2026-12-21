@@ -17,6 +17,7 @@ interface HitElement {
   readonly tagName: string;
   getAttribute(name: string): string | null;
   getBoundingClientRect(): { left: number; top: number; width: number; height: number };
+  closest(selector: string): HitElement | null;
   contains(other: unknown): boolean;
   readonly ownerDocument: { elementFromPoint(x: number, y: number): HitElement | null };
 }
@@ -41,6 +42,10 @@ function hits(element: HitElement, reach: { readonly x: number; readonly y: numb
     const hit = element.ownerDocument.elementFromPoint(px, py);
     if (hit !== null && (hit === element || element.contains(hit))) return true;
     if (hit === null) return "nothing";
+    // A tab's own close button may take the tab's end: its target lies over the pill's text by
+    // design (owner decision 2026-12-21); it never reaches another tab (`expectCloseTarget`).
+    const closes = `Close ${element.getAttribute("aria-label") ?? ""}`;
+    if (hit.closest("button")?.getAttribute("aria-label") === closes) return true;
     const name = hit.getAttribute("aria-label") ?? hit.getAttribute("role") ?? "";
     return `${hit.tagName.toLowerCase()} ${name} at ${Math.round(px)},${Math.round(py)}`.trim();
   });

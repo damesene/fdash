@@ -469,9 +469,10 @@ inactive neighbours; tabs are `--fd-tab-min-width` to `--fd-tab-max-width` wide.
 they are pills, the shown one tinted (`--fd-tab-pill-bg`). No folder icon: the roots tab shows its
 drive, a locked tab a lock after its name. A close button named "Close <title>" runs `tab.close`
 on its tab: at the active tab's end and, with a mouse, on a hovered tab; none where web-core
-`canCloseTab` says no (locked, a panel's last tab). Every closable tab keeps the button's room
-(`--fd-tab-close-size`; a finger wide on a phone, after the tab inside the pill), and every tab
-keeps room for its bold name, so switching tabs moves nothing. What a tab shows comes from web-core
+`canCloseTab` says no (locked, a panel's last tab). The close button is an `EmbeddedButton` after
+the tab in the tab's frame (the element drawing the browser tab or the pill, the button's host,
+as tall as the strip on a phone with the pill drawn in its middle); every closable tab keeps its
+footprint, and every tab keeps room for its bold name, so switching tabs moves nothing. What a tab shows comes from web-core
 `tabTitles` (`navigation/tab-titles.ts`, over `crumbsOf`): the folder's name, or for tabs of the
 same name in one strip the path's start and end with the folders between left out
 (`/media/…/audio`, more folders before the name until they differ), named by the whole path;
@@ -527,10 +528,10 @@ when it can be opened, an X where the layout asks for one) and the jobs button a
 dual layout's status lines sit under the jobs row in a grid that follows the splitter (the right
 one carries the messages, after its count, with the X); the phone's carries them in the count's
 place (the count stays for screen readers). Status line buttons use the ui-kit `Button` size
-`line`: as high as the line, their press area the button itself. A chip's glyph targets are absolute buttons
-`--fd-job-chip-target` wide from the chip's edges over its label, inside a chip that clips them
-(`overflow-hidden`) and draws its edge as an inner outline, so no target lies outside the chip and
-none misses its edge. The conflict question stays in `JobQuestions`, outside
+`line`: as high as the line, their press area the button itself. A job tile's (chip's or row's) Start, Retry or
+Answer and its X are `EmbeddedButton`s at its ends, the tile their host: their targets lie over
+the label, clipped by the tile, which draws its edge as an inner outline, so no target lies outside
+the tile and none misses its edge; a row's text keeps clear of the targets (`EMBEDDED_CLEAR`). The conflict question stays in `JobQuestions`, outside
 the layouts.
 
 **Mouse** (owner decision 2026-12-20, brief 11.6): the file lists report mouse and pen buttons
@@ -651,7 +652,15 @@ shadcn/ui style, all in `ui-kit`.
 - **Primitives** (`ui-kit`, props in, events out): `UiRoot` (sets `data-input`, `data-density`
   and `data-theme`, hosts overlay portals; `useInputDensity` and `useDensity` stay inside ui-kit), `Button` (`default`,
   `primary`, `danger`, `ghost`; sizes `md`, `sm`, `icon`, `bar`, `item`; `asChild`), `IconButton`
-  (label required; tooltip on hover or a held touch), `Icon` (the lucide icons by name),
+  (label required; tooltip on hover or a held touch), `EmbeddedButton` (an icon button inside a
+  host marked `EMBEDDED_HOST`, a tab or a job tile: a fixed footprint of the icon and a small gap,
+  a target `--fd-embedded-hit` tall (a finger on touch) reaching that far from the footprint's
+  outer side, centred on the button and clipped by the host with `overflow: clip`, through any
+  wrappers, so it never reaches past the host; the nearest clipping ancestor wins; a press never
+  reaches the host; `reveal="hover"` keeps the footprint and shows it while a mouse is over the
+  host; `EmbeddedMark` is a non-button icon in the same place; the only file that draws an X or
+  sizes a hit area besides `hit-area.ts`, `embedded-buttons.test.ts`), `Icon` (the lucide icons
+  by name),
   `AppIcon` (the app icon in the headers), `Dialog` (modal, title
   required), `Sheet` (bottom sheet), `Modal` (`Sheet` on coarse input, `Dialog` on fine); all three
   draw `DialogFrame`: title on top, a scrolling body, and their `actions` prop in a bar pinned to the

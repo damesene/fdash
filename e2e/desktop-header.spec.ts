@@ -112,6 +112,8 @@ test("browser tabs: no folder icon, the path's start and end where names repeat,
 
   // The active tab has its close button; another one shows its own while the mouse is over it.
   await expect(looks.closeButton("src")).toBeVisible();
+  // Its target stays inside its tab, clear of the other tabs (owner decision 2026-12-21).
+  await looks.expectCloseTarget("src");
   await expect(looks.closeButton("/work/dst")).toBeHidden();
   await looks.hover("/work/src/deep/dst");
   await looks.close("/work/src/deep/dst");

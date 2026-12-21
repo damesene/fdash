@@ -377,9 +377,13 @@ export class SingleLayout extends SinglePager {
     return this.tabs;
   }
 
-  /** The header's buttons: the logo (app menu) and the tab strip's New tab. */
+  /**
+   * The header's buttons: the logo (app menu) and the tab strip's New tab. Not the shown tab's
+   * close button: an icon embedded at the pill's end, its target grows over the pill's text and
+   * stops at the pill's edge (owner decision 2026-12-21), checked by `TabLooks.expectCloseTarget`.
+   */
   get headerTargets(): Locator {
-    return this.page.getByRole("banner").getByRole("button");
+    return this.page.getByRole("banner").getByRole("button", { name: /^(?!Close )/ });
   }
 
   /**

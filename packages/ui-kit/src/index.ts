@@ -39,6 +39,11 @@ export type { DialogSlots } from "./dialog-frame.tsx";
 export { DragBadge, type DragBadgeMode, type DragBadgeProps } from "./drag-badge.tsx";
 export { edgeScrollStep } from "./edge-scroll.ts";
 export {
+  EMBEDDED_HOST,
+  EmbeddedButton,
+  type EmbeddedButtonProps,
+} from "./embedded-button.tsx";
+export {
   FileList,
   type FileListColumn,
   type FileListProps,

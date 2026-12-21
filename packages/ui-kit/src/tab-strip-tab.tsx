@@ -1,8 +1,8 @@
 import type { MouseEvent, PointerEvent } from "react";
 import { Button } from "./button.tsx";
 import { cn } from "./cn.ts";
+import { EMBEDDED_HOST, EmbeddedButton } from "./embedded-button.tsx";
 import { FileTypeIcon } from "./file-type-icon.tsx";
-import { IconButton } from "./icon-button.tsx";
 import { Icon } from "./icons.tsx";
 import { type MenuAnchor, pointAnchor } from "./menu.tsx";
 import type { TabStripTab } from "./tab-strip-types.ts";
@@ -30,25 +30,33 @@ export interface StripTabProps {
 /**
  * One tab of a `TabStrip` (owner decision 2026-12-21): a browser tab with a mouse (rounded top
  * corners; the active one joins its path row below, in the active panel tinted with an accent line
- * on top), a pill with a finger (the shown one accent-tinted). The close button at its end is a
- * button beside the tab (a tab's content is presentational), over the room the tab keeps at its end
- * with a mouse, after the tab inside the pill with a finger. Every closable tab keeps that room, so
- * showing the button moves nothing. It shows on the active tab, and with a mouse on a hovered one;
- * a locked tab or a panel's last one has none, a locked one shows a lock instead.
+ * on top), a pill with a finger (the shown one accent-tinted); its frame draws it. The close
+ * button is the ui-kit `EmbeddedButton` after the tab in the frame (a tab's content is
+ * presentational); every closable tab keeps its footprint, so showing it moves nothing. It shows
+ * on the active tab, and with a mouse on a hovered one; a locked tab or a panel's last one has
+ * none, a locked one shows a lock instead.
  */
 export function StripTab(props: StripTabProps) {
   const { tab, selected, current } = props;
   const closable = !tab.locked && tab.closable !== false && props.onClose !== undefined;
   const label = tab.locked ? `${tab.title}, ${props.lockedLabel}` : tab.title;
   return (
+    // The tab's frame: the browser tab or the pill, holding the tab and its close button.
     <div
       className={cn(
-        "group relative flex shrink-0 fine:items-stretch coarse:items-center",
-        // Phone: the wrapper is the pill, holding the tab and its close button side by side.
-        "coarse:rounded-full",
-        selected && "coarse:bg-tab-pill-bg",
+        "flex shrink-0",
+        EMBEDDED_HOST,
+        // Desktop: a browser tab from a little below the strip's top to its bottom line.
+        "fine:mt-1 fine:items-stretch fine:rounded-t-md fine:border fine:border-b-0 fine:border-transparent",
+        selected ? "fine:border-tab-border fine:bg-tab-active-bg" : "fine:hover:bg-hover-bg",
+        current && "fine:bg-tab-current-bg fine:shadow-(--fd-tab-accent-line)",
         props.separated &&
           "fine:before:absolute fine:before:inset-y-2 fine:before:left-0 fine:before:w-px fine:before:bg-tab-separator",
+        // Phone: the strip's full height, so the finger-high targets of the tab and its close
+        // button fit in the frame; the pill is drawn as tall as a control in its middle.
+        "coarse:h-strip coarse:items-center",
+        "coarse:before:absolute coarse:before:inset-x-0 coarse:before:top-[calc((var(--fd-strip-height)-var(--fd-control-height))/2)] coarse:before:-z-1 coarse:before:h-control coarse:before:rounded-full",
+        selected && "coarse:before:bg-tab-pill-bg",
       )}
     >
       <Button
@@ -77,18 +85,14 @@ export function StripTab(props: StripTabProps) {
           props.onMenu(tab.id, pointAnchor(event.clientX, event.clientY));
         }}
         className={cn(
-          "max-w-(--fd-tab-max-width) min-w-(--fd-tab-min-width) gap-1.5 px-3 [-webkit-touch-callout:none]",
-          // Desktop: a browser tab from a little below the strip's top to its bottom line.
-          "fine:mt-1 fine:h-auto fine:justify-start fine:rounded-none fine:rounded-t-md fine:border fine:border-b-0 fine:py-[0.3rem]",
-          // Phone: a pill, as tall as a control; its target stays the finger-high strip.
-          "coarse:h-control coarse:rounded-full coarse:border-0 coarse:px-3",
-          // Room for the close button over the tab's end (desktop) or right after it (phone).
-          closable && "fine:pr-[calc(var(--fd-tab-close-size)+var(--fd-space))] coarse:pr-0",
-          selected
-            ? "font-semibold fine:border-tab-border fine:bg-tab-active-bg"
-            : "text-muted-fg hover:text-fg",
-          current && "fine:bg-tab-current-bg fine:shadow-(--fd-tab-accent-line)",
-          props.dropTarget && "outline-2 outline-drop-outline outline-dashed",
+          "h-auto max-w-(--fd-tab-max-width) min-w-(--fd-tab-min-width) flex-1 gap-1.5 self-stretch rounded-none border-0 bg-transparent px-3 hover:bg-transparent focus-visible:ring-inset [-webkit-touch-callout:none]",
+          "fine:justify-start fine:py-[0.3rem]",
+          // Phone: as tall as the pill; its target reaches the strip's height.
+          "coarse:h-control coarse:self-center",
+          // The close button follows: the name ends close to it.
+          closable && "pr-0.5",
+          selected ? "font-semibold" : "text-muted-fg hover:text-fg",
+          props.dropTarget && "outline-2 -outline-offset-2 outline-drop-outline outline-dashed",
         )}
       >
         {tab.icon === undefined ? (
@@ -107,23 +111,12 @@ export function StripTab(props: StripTabProps) {
         ) : null}
       </Button>
       {closable ? (
-        <IconButton
+        <EmbeddedButton
+          icon="dismiss"
           label={props.closeLabel(tab.title)}
-          variant="ghost"
-          tabIndex={-1}
+          reveal={selected ? "always" : "hover"}
           onClick={() => props.onClose?.(tab.id)}
-          className={cn(
-            "rounded-full text-muted-fg hover:text-fg [&_svg]:size-[0.85lh]",
-            // Desktop: over the room the tab keeps at its end.
-            "fine:absolute fine:top-1/2 fine:right-1 fine:mt-0.5 fine:size-(--fd-tab-close-size) fine:-translate-y-1/2",
-            // Phone: a finger-wide button after the tab, inside the pill, so its target and the
-            // tab's never overlap.
-            "coarse:h-control coarse:w-(--fd-tab-close-size)",
-            !selected && "invisible fine:group-hover:visible",
-          )}
-        >
-          <Icon name="dismiss" />
-        </IconButton>
+        />
       ) : null}
     </div>
   );

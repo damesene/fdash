@@ -292,20 +292,23 @@
     --fd-app-menu-width: 8rem;
     --fd-tabs-offset: calc(var(--fd-titlebar-start) + var(--fd-app-menu-width));
     /*
-     * A tab is at least and at most this wide (its name ends in an ellipsis), keeps room for its
-     * close button at its end and, in the active panel, draws an accent line this thick on top.
+     * A tab is at least and at most this wide (its name ends in an ellipsis) and, in the active
+     * panel, draws an accent line this thick on top.
      */
     --fd-tab-min-width: 110px;
     --fd-tab-max-width: 190px;
-    --fd-tab-close-size: 20px;
     --fd-tab-accent-width: 2px;
     /*
-     * The jobs bar's chips: their height, the width of the Start or Retry and X targets from the
-     * chip's edges (they lie over the label's ends, never outside the chip) and the narrowest and
-     * widest a chip gets; the bar shows as many chips as fit at their narrowest.
+     * An icon button embedded in a tab or a job tile (`EmbeddedButton`): its visible footprint
+     * (the icon and a small gap) and its target, a square centred on it that its host clips.
+     */
+    --fd-embedded-size: 20px;
+    --fd-embedded-hit: 28px;
+    /*
+     * The jobs bar's chips: their height and the narrowest and widest a chip gets; the bar shows
+     * as many chips as fit at their narrowest. Their Start, Retry and X are `EdgeButton`s.
      */
     --fd-job-chip-height: 26px;
-    --fd-job-chip-target: 28px;
     --fd-job-chip-min: 128px;
     --fd-job-chip-max: 208px;
   }
@@ -337,15 +340,16 @@
      */
     --fd-pathbar-height: 36px;
     --fd-hit-area: 44px;
-    /* Pills: a finger wide at least, their close button a finger wide after the name. */
+    /* Pills: a finger wide at least. */
     --fd-tab-min-width: var(--fd-hit-area);
     --fd-tab-max-width: 11rem;
-    --fd-tab-close-size: var(--fd-hit-area);
+    /* An embedded button stays small; its target is a finger wide, over the host's text. */
+    --fd-embedded-size: 24px;
+    --fd-embedded-hit: var(--fd-hit-area);
     --fd-drag-offset-x: 3.5rem;
     --fd-control-gap: 8px;
-    /* Finger-sized chips: 40 px tall, 40 px targets; four fit on a typical phone (412 px), three on a narrow one. */
+    /* Finger-sized chips: 40 px tall; four fit on a typical phone (412 px), three on a narrow one. */
     --fd-job-chip-height: 40px;
-    --fd-job-chip-target: 40px;
     --fd-job-chip-min: 96px;
     --fd-job-chip-max: 160px;
   }
