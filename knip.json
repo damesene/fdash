@@ -2,7 +2,7 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "workspaces": {
     ".": {
-      "entry": ["tooling/preview/*.mjs"]
+      "entry": ["tooling/preview/*.mjs", "tooling/wit-rust-guest/*.mjs"]
     },
     "packages/adapters-node": {
       "entry": ["test-fixtures/*.mjs"]
