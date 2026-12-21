@@ -27,7 +27,7 @@ export interface JobsDrawerProps {
   readonly onAction: (jobId: string, commandId: string) => void;
   /** Controls at the end of the heading row ("Clear finished", the corner panel's pin). */
   readonly headerAction?: ReactNode;
-  /** Whether the heading shows; a sheet around the list names it already (the controls stay). */
+  /** Whether the heading shows; a frame around the list that names it already hides it (the controls stay). */
   readonly showHeading?: boolean;
   readonly className?: string;
   /** The job shown in view and marked current (a jobs bar chip's details). */
@@ -37,7 +37,9 @@ export interface JobsDrawerProps {
 /**
  * The jobs list (brief 11.8, owner decision 2026-12-21): every job of the user as a row that looks
  * like its chip on the jobs bar (the same label, fill, colours and glyphs), with the details on a
- * second smaller line; the pending jobs first, then the finished ones.
+ * second smaller line; the pending jobs first, then the finished ones. The heading row (the title
+ * and the controls such as "Clear finished" at its end) stays put; only the rows below it scroll
+ * (owner decision 2026-12-21), so a parent gives the list its height and does not scroll itself.
  */
 export function JobsDrawer({
   id,
@@ -50,7 +52,7 @@ export function JobsDrawer({
   className,
   focusId,
 }: JobsDrawerProps) {
-  const listRef = useRef<HTMLElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (focusId === undefined) return;
     const rows = listRef.current?.querySelectorAll<HTMLElement>("[data-job-id]") ?? [];
@@ -60,49 +62,46 @@ export function JobsDrawer({
   }, [focusId]);
   const shown = sections.filter((section) => section.items.length > 0);
   return (
-    <section
-      ref={listRef}
-      id={id}
-      aria-label={title}
-      className={cn("overflow-auto px-4 py-2 wrap-anywhere", className)}
-    >
+    <section id={id} aria-label={title} className={cn("flex min-h-0 flex-col wrap-anywhere", className)}>
       {showHeading || headerAction !== undefined ? (
-        <div className="mb-2 flex items-center justify-end gap-2">
+        <div className="flex shrink-0 items-center justify-end gap-2 px-4 py-2">
           {showHeading ? <h2 className="m-0 flex-1 text-base font-semibold">{title}</h2> : null}
           {headerAction}
         </div>
       ) : null}
-      {shown.length === 0 ? <p className="m-0">{emptyText}</p> : null}
-      {shown.map((section) => (
-        <div key={section.title} className="mb-2 grid gap-1">
-          <h3 className="m-0 text-meta font-semibold text-muted-fg uppercase">{section.title}</h3>
-          <ul aria-label={section.title} className="m-0 grid list-none gap-1.5 p-0">
-            {section.items.map((item) => (
-              <JobTile
-                key={item.id}
-                item={item}
-                shape="row"
-                onAction={onAction}
-                current={item.id === focusId}
-              >
-                {item.detail === undefined && item.actions.length === 0 ? null : (
-                  <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-meta">
-                    {item.detail === undefined ? null : <span className="min-w-0">{item.detail}</span>}
-                    {item.actions.map((action) => (
-                      <JobActionButton
-                        key={action.id}
-                        action={action}
-                        size="sm"
-                        onClick={() => onAction(item.id, action.id)}
-                      />
-                    ))}
-                  </span>
-                )}
-              </JobTile>
-            ))}
-          </ul>
-        </div>
-      ))}
+      <div ref={listRef} className="min-h-0 flex-1 overflow-auto px-4 pb-2">
+        {shown.length === 0 ? <p className="m-0">{emptyText}</p> : null}
+        {shown.map((section) => (
+          <div key={section.title} className="mb-2 grid gap-1">
+            <h3 className="m-0 text-meta font-semibold text-muted-fg uppercase">{section.title}</h3>
+            <ul aria-label={section.title} className="m-0 grid list-none gap-1.5 p-0">
+              {section.items.map((item) => (
+                <JobTile
+                  key={item.id}
+                  item={item}
+                  shape="row"
+                  onAction={onAction}
+                  current={item.id === focusId}
+                >
+                  {item.detail === undefined && item.actions.length === 0 ? null : (
+                    <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-meta">
+                      {item.detail === undefined ? null : <span className="min-w-0">{item.detail}</span>}
+                      {item.actions.map((action) => (
+                        <JobActionButton
+                          key={action.id}
+                          action={action}
+                          size="sm"
+                          onClick={() => onAction(item.id, action.id)}
+                        />
+                      ))}
+                    </span>
+                  )}
+                </JobTile>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
     </section>
   );
 }

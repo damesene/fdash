@@ -105,4 +105,25 @@ describe("JobsDrawer", () => {
     expect(within(drawer).queryByRole("heading")).toBeNull();
     expect(within(drawer).queryByRole("listitem")).toBeNull();
   });
+
+  it("puts the heading and its controls first, before the rows (they stay put while the rows scroll, e2e)", () => {
+    render(
+      <JobsDrawer
+        title="Jobs"
+        emptyText="No jobs"
+        sections={[{ title: "Finished", items: [report] }]}
+        onAction={() => undefined}
+        headerAction={<button type="button">Clear finished</button>}
+      />,
+    );
+    const drawer = screen.getByRole("region", { name: "Jobs" });
+    const heading = within(drawer).getByRole("heading", { name: "Jobs" });
+    const clear = within(drawer).getByRole("button", { name: "Clear finished" });
+    const list = within(drawer).getByRole("list", { name: "Finished" });
+    const follows = (a: Node, b: Node) =>
+      (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+    expect(follows(heading, clear)).toBe(true);
+    expect(follows(clear, list)).toBe(true);
+    expect(list.contains(clear)).toBe(false);
+  });
 });

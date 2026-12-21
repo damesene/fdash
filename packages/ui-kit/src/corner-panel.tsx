@@ -1,5 +1,6 @@
 import * as Popover from "@radix-ui/react-popover";
 import { type ReactNode, useRef } from "react";
+import { useBackEntry } from "./back-entry.tsx";
 import { usePortalContainer } from "./ui-root.tsx";
 
 export interface CornerPanelProps {
@@ -12,6 +13,12 @@ export interface CornerPanelProps {
   readonly onClose: () => void;
   /** What the panel rises from at the bottom (the jobs bar, or an empty strip while it is hidden). */
   readonly anchor: ReactNode;
+  /**
+   * The environment's Back (a phone's back gesture) closes the open panel first, as it closes a
+   * sheet (`useBackEntry`); off by default, so the desktop's Back keeps navigating.
+   */
+  readonly closeOnBack?: boolean;
+  /** The panel's content, which scrolls itself where it must (the panel does not scroll). */
   readonly children: ReactNode;
 }
 
@@ -20,9 +27,19 @@ export interface CornerPanelProps {
  * 2026-12-20): docked above it and aligned to its right edge, never a centred dialog. It is not
  * modal and does not take focus, so the file panels keep the keyboard, and focus moving elsewhere
  * (a dialog a job asks with) does not close it; clicking the control again toggles it through the
- * owner. The anchor's hit areas are clipped to it (they would reach past the window).
+ * owner. The anchor's hit areas are clipped to it (they would reach past the window). At most about
+ * 60 % of the screen high (less where the space above the anchor is smaller) and as wide as the
+ * window allows up to 40rem, so on a phone the full width less the collision padding.
  */
-export function CornerPanel({ title, open, pinned, onClose, anchor, children }: CornerPanelProps) {
+export function CornerPanel({
+  title,
+  open,
+  pinned,
+  onClose,
+  anchor,
+  closeOnBack = false,
+  children,
+}: CornerPanelProps) {
   const container = usePortalContainer();
   const anchorRef = useRef<HTMLSpanElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -57,13 +74,20 @@ export function CornerPanel({ title, open, pinned, onClose, anchor, children }: 
           onEscapeKeyDown={(event) => {
             if (pinned) event.preventDefault();
           }}
-          className="z-40 grid max-h-[min(60vh,var(--radix-popover-content-available-height))] w-[min(40rem,calc(100vw-1rem))] overflow-auto rounded-t-md border border-b-0 border-border bg-surface text-fg shadow-md outline-none"
+          className="z-40 flex max-h-[min(60dvh,var(--radix-popover-content-available-height))] w-[min(40rem,calc(100vw-1rem))] flex-col overflow-hidden rounded-t-md border border-b-0 border-border bg-surface text-fg shadow-md outline-none"
         >
+          {closeOnBack ? <CloseOnBack onClose={onClose} /> : null}
           {children}
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>
   );
+}
+
+/** While the panel is open, Back closes it (the entry goes when the panel closes otherwise). */
+function CloseOnBack({ onClose }: { readonly onClose: () => void }) {
+  useBackEntry(onClose);
+  return null;
 }
 
 /** Whether a press lands on the panel's anchor or on a control naming an element inside it. */

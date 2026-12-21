@@ -10,11 +10,10 @@ import {
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { bookmarkRowActions } from "../../bookmark-rows.tsx";
-import { JobsBarSlot } from "../jobs-bar-slot.tsx";
 import type { LayoutProps } from "../layout-props.ts";
 import { ShellFrame } from "../shell-frame.tsx";
 import { JobsLineButton, PanelStatusLine, statusLineMessages } from "../status-line-slot.tsx";
-import { JobsSheet } from "./jobs-sheet.tsx";
+import { JobsPanel } from "./jobs-panel.tsx";
 import { PhoneActionBar } from "./phone-action-bar.tsx";
 import { PhoneHeader } from "./phone-header.tsx";
 import { PhoneTabs } from "./phone-tabs.tsx";
@@ -24,7 +23,8 @@ import { SingleWorkspace } from "./single-workspace.tsx";
  * The single layout (brief 11.2, 11.7): the phone header (the app menu and the tab strip, one row,
  * owner decision 2026-12-21), the shown tab's path bar and paged tabs and, from the bottom (owner decision 2026-12-21), the action bar, the low
  * status line (the count, or the app's message in its place, and the wide Jobs button at its end)
- * and the jobs row while something is pending. Which page the pager shows (the phantom
+ * and the jobs row while something is pending, with the jobs panel rising from the top of those
+ * two. Which page the pager shows (the phantom
  * "Bookmarks" page) is this layout's own state.
  */
 export function SingleLayout({ frame, header, workspace: model, bar, status, jobs }: LayoutProps) {
@@ -65,18 +65,18 @@ export function SingleLayout({ frame, header, workspace: model, bar, status, job
       }
       bar={
         <>
-          <JobsBarSlot jobs={jobs} />
-          <PanelStatusLine
-            tab={activeTab(workspace)}
-            view={views[active]}
-            formats={model.settings}
-            label={t("panel.status", { panel: active === 0 ? t("panel.left") : t("panel.right") })}
-            quickSearch={quick?.panel === active ? quick.query : null}
-            message={signals.messages[active]}
-            messages={statusLineMessages(t, status, { replacesCount: true, dismiss: false })}
-            end={<JobsLineButton jobs={jobs} label={jobs.all.short} />}
-          />
-          <JobsSheet jobs={jobs} />
+          <JobsPanel jobs={jobs}>
+            <PanelStatusLine
+              tab={activeTab(workspace)}
+              view={views[active]}
+              formats={model.settings}
+              label={t("panel.status", { panel: active === 0 ? t("panel.left") : t("panel.right") })}
+              quickSearch={quick?.panel === active ? quick.query : null}
+              message={signals.messages[active]}
+              messages={statusLineMessages(t, status, { replacesCount: true, dismiss: false })}
+              end={<JobsLineButton jobs={jobs} label={jobs.all.short} />}
+            />
+          </JobsPanel>
           <PhoneActionBar {...bar} />
         </>
       }

@@ -8,8 +8,8 @@ import { FdashApp } from "./pages/fdash-app.ts";
  * The bookmark hotlist and the jobs on a phone (owner decision 2026-12-20): the star next to the
  * path menu (⋮) opens the hotlist as a bottom sheet. While the jobs list holds something not
  * finished, the jobs bar above the action bar shows a chip per job and All jobs with its counts,
- * which opens the jobs as a sheet (owner decision 2026-12-21, replacing the progress strip and the
- * header's jobs button).
+ * which opens the jobs panel above the status line (owner decision 2026-12-21, replacing the
+ * progress strip, the jobs sheet and the header's jobs button).
  */
 
 test("the star opens the hotlist as a sheet, adds the folder and opens a bookmark", async ({ page }) => {
@@ -54,7 +54,7 @@ test("the jobs bar shows a waiting job above the action bar; All jobs opens them
   await app.jobsBar.expectAll("1 running, 1 waiting to start", ["2"]);
   await app.single.checks.expectAboveStatusLine(app.jobsBar.region);
   await app.single.touch.tap(app.jobsBar.all);
-  await expect(app.jobs.sheet).toBeVisible();
+  await app.jobs.expectPanelAboveStatusLine();
   await app.jobs.expectStatus(label, "Waiting for your answer");
 });
 
@@ -97,7 +97,7 @@ test("All jobs counts what is pending and failed and opens the jobs, which never
   await app.jobsBar.expectNoSidewaysScroll();
 
   await app.single.touch.tap(app.jobsBar.all);
-  await expect(app.jobs.sheet).toBeVisible();
+  await app.jobs.expectPanelAboveStatusLine();
   await app.jobs.expectStatus(`Copy "${LONG_FILE_NAME}" to /work/dst`, "Failed");
   await app.jobs.expectNoSidewaysScroll();
   await expect(app.clipboard.startButton(`Copy · ${LONG_FILE_NAME}`)).toBeEnabled();

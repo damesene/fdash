@@ -8,7 +8,7 @@ import { FdashApp } from "./pages/fdash-app.ts";
  * Brief 11.7 items 5, 6, 7 and 12 on a phone: long-press selection and ranges, taps on the type
  * icon that toggle (owner decision 2026-12-20), taps elsewhere that open, no tab swiping in
  * selection mode, the bottom action bar, haptic feedback, and the clipboard from the action bar
- * (drafts wait with the jobs: the jobs bar above the action bar and the jobs sheet).
+ * (drafts wait with the jobs: the jobs bar above the action bar and the jobs panel).
  */
 
 /**
@@ -169,7 +169,7 @@ test("copies with the action bar and pastes into another folder", async ({ page 
   expect(existsSync(join(WORK_ROOT, "src", "a.txt"))).toBe(true);
 });
 
-test("Start in the jobs sheet copies into the folder shown; Cut and Start moves; X discards", async ({
+test("Start in the jobs panel copies into the folder shown; Cut and Start moves; X discards", async ({
   page,
 }) => {
   const app = new FdashApp(page);

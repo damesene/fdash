@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it } from "vitest";
+import { BackEntryProvider } from "./back-entry.tsx";
 import { Button } from "./button.tsx";
 import { CornerPanel } from "./corner-panel.tsx";
 import { type JobCardItem, JobCards } from "./job-cards.tsx";
@@ -131,7 +132,15 @@ describe("JobCards", () => {
   });
 });
 
-function Corner({ pinned, log }: { readonly pinned: boolean; readonly log: string[] }) {
+function Corner({
+  pinned,
+  log,
+  closeOnBack = false,
+}: {
+  readonly pinned: boolean;
+  readonly log: string[];
+  readonly closeOnBack?: boolean;
+}) {
   const [open, setOpen] = useState(true);
   return (
     <UiRoot input="fine" theme="system">
@@ -145,6 +154,7 @@ function Corner({ pinned, log }: { readonly pinned: boolean; readonly log: strin
           setOpen(false);
         }}
         anchor={<Button onClick={() => setOpen((now) => !now)}>Toggle</Button>}
+        closeOnBack={closeOnBack}
       >
         <section aria-label="Jobs">content</section>
       </CornerPanel>
@@ -179,5 +189,51 @@ describe("CornerPanel", () => {
     fireEvent.click(screen.getByRole("button", { name: "Toggle" }));
     expect(log).toEqual([]);
     expect(screen.queryByRole("region", { name: "Jobs" })).toBeNull();
+  });
+
+  it("is not modal", () => {
+    render(<Corner pinned={false} log={[]} />);
+    expect(screen.getByRole("dialog", { name: "Jobs panel" }).getAttribute("aria-modal")).toBeNull();
+  });
+
+  it("closes on Back when asked to, and its Back entry goes when it closes another way", () => {
+    const live: (() => void)[] = [];
+    const add = (onBack: () => void) => {
+      live.push(onBack);
+      return () => {
+        const index = live.indexOf(onBack);
+        if (index >= 0) live.splice(index, 1);
+      };
+    };
+    const log: string[] = [];
+    render(
+      <BackEntryProvider addBackEntry={add}>
+        <Corner pinned={false} log={log} closeOnBack />
+      </BackEntryProvider>,
+    );
+    expect(live).toHaveLength(1);
+    act(() => live.pop()?.());
+    expect(log).toEqual(["close"]);
+    expect(screen.queryByRole("region", { name: "Jobs" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Toggle" }));
+    expect(live).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Toggle" }));
+    expect(live).toHaveLength(0);
+  });
+
+  it("leaves Back alone by default", () => {
+    const live: (() => void)[] = [];
+    render(
+      <BackEntryProvider
+        addBackEntry={(onBack) => {
+          live.push(onBack);
+          return () => undefined;
+        }}
+      >
+        <Corner pinned={false} log={[]} />
+      </BackEntryProvider>,
+    );
+    expect(screen.getByRole("region", { name: "Jobs" })).toBeTruthy();
+    expect(live).toHaveLength(0);
   });
 });
