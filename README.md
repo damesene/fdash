@@ -218,3 +218,15 @@ entrypoint gives them to `PUID:PGID`.
 - [`docs/architecture.md`](docs/architecture.md): current architecture.
 - [`docs/adr/`](docs/adr/): architecture decision records.
 - [`docs/testing.md`](docs/testing.md): test suites, UI test rules and the `data-testid` contract.
+- [`CONTRIBUTING.md`](CONTRIBUTING.md): how to contribute; every contributor signs the
+  [Contributor License Agreement](CLA.md) once.
+
+## License
+
+fdash is licensed under the [GNU Affero General Public License v3.0 or later](LICENSE). If you run
+a modified fdash for other people over a network, the AGPL requires you to offer them its source
+code.
+
+The plugin SDK (`packages/plugin-sdk`), the contracts it re-exports (`packages/contracts`) and the
+plugin template (`templates/plugin`) are licensed under the [Apache License 2.0](packages/plugin-sdk/LICENSE),
+so plugins may use any licence, open source or proprietary.

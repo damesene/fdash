@@ -1,5 +1,6 @@
 {
   "name": "fdash-spike-oq6-plugins",
+  "license": "AGPL-3.0-or-later",
   "private": true,
   "type": "module",
   "description": "M5 spike for OQ-6: plugin server code as plain JavaScript vs WebAssembly. Not part of the workspace.",

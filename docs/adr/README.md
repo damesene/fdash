@@ -32,6 +32,10 @@ Statuses: `Proposed`, `Accepted`, `Superseded by ADR-NNNN`, `Rejected`.
 | [0024](0024-plugin-tasks-in-a-sandbox-of-the-worker.md)  | Plugin tasks run in a sandbox process of their worker                         | Proposed |
 | [0025](0025-when-clauses-and-command-variants.md)        | When clauses and command variants                                             | Proposed |
 | [0026](0026-plugin-command-icons.md)                     | Plugin command icons and the plugin badge                                     | Proposed |
+| [0027](0027-waiting-plugin-operation-jobs.md)            | Jobs that wait for Start: plugin operations with the target chosen at start   | Accepted |
+| [0028](0028-native-title-bar.md)                         | Native title bar: the header as the window's title bar                        | Proposed |
+| [0029](0029-upload-jobs.md)                              | An upload is a job                                                            | Proposed |
+| [0030](0030-licensing.md)                                | Licensing: AGPL for the application, Apache 2.0 for the plugin SDK, a CLA     | Accepted |
 
 ADRs required in milestone M0 (brief section 15.5):
 

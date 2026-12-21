@@ -1,6 +1,7 @@
 {
   "name": "@fdash/ui-kit",
   "version": "0.0.0",
+  "license": "AGPL-3.0-or-later",
   "private": true,
   "description": "Presentational React components.",
   "type": "module",

@@ -1,6 +1,7 @@
 {
   "name": "@fdash/plugin-archive-zip",
   "version": "1.2.0",
+  "license": "AGPL-3.0-or-later",
   "private": true,
   "description": "Built-in plugin: browse zip archives as folders, unpack and pack them.",
   "type": "module",

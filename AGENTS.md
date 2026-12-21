@@ -196,6 +196,9 @@ Additional rules:
   discarded. Bump the format's version; data in an older version is not migrated but moved aside
   (`*.old`, the SQLite file likewise) with a logged warning, and the server starts empty. At the
   v1 release all migrations collapse into one baseline version and the rule applies again.
+- Licences (ADR-0030): every `package.json` carries its SPDX `license`: `AGPL-3.0-or-later`, except
+  `contracts` and `plugin-sdk` (and `templates/plugin`), which are `Apache-2.0` and never depend on
+  an AGPL package (`tooling/architecture/src/licenses.test.ts`). Contributors sign `CLA.md`.
 - Tests that spawn processes write under `.test-tmp/` and keep Vitest at no more than 3 workers (the
   OS temp directory may be memory-backed).
 

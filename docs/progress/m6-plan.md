@@ -31,6 +31,7 @@ measurement) are prepared now (decisions-log 2026-12-21). The rest waits for `m5
 | 12  | Performance pass (large folders, many jobs, plugin hosts, memory proportional to activity, brief 14 item 8)                                                                                                                                              | Waiting for M5               |
 | 13  | Carried over to M6 (STATUS "Carried over"): F-07 paged completed-step refs, G45 names a target root cannot store                                                                                                                                         | Waiting for M5               |
 | 14  | Release: version, tags, a published image (registry to be chosen by the owner)                                                                                                                                                                           | Waiting for M5 and the owner |
+| 15  | A "Source code" link in the web UI (app menu and settings), as ADR-0030 asks for the AGPL                                                                                                                                                                | Open                         |
 
 ## Decisions taken for M6
 

@@ -1,6 +1,7 @@
 {
   "name": "@fdash/plugin-sdk",
   "version": "0.2.0",
+  "license": "Apache-2.0",
   "private": true,
   "description": "Public, semver-versioned API for plugin authors.",
   "type": "module",
