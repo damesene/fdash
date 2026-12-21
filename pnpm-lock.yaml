@@ -442,6 +442,12 @@ importers:
         specifier: workspace:*
         version: link:../contracts
 
+  plugins/archive-zip:
+    dependencies:
+      '@fdash/plugin-sdk':
+        specifier: workspace:*
+        version: link:../../packages/plugin-sdk
+
   plugins/checksum:
     dependencies:
       '@fdash/plugin-sdk':
