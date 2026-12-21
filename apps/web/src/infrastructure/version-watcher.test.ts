@@ -1,6 +1,12 @@
+import { API_VERSION } from "@fdash/contracts";
 import type { CoreClient, ServerVersions } from "@fdash/web-core";
 import { describe, expect, it } from "vitest";
 import { CLIENT_BUILD, watchServerVersions } from "./version-watcher.ts";
+
+/** The client's API major version, a newer major (incompatible) and an older minor of the same major. */
+const major = Number(API_VERSION.split(".")[0]);
+const NEXT_MAJOR = `${major + 1}.0.0`;
+const SAME_MAJOR = `${major}.0.0`;
 
 function harness() {
   let listener: (versions: ServerVersions) => void = () => undefined;
@@ -18,16 +24,16 @@ function harness() {
 describe("watchServerVersions", () => {
   it("reloads once per server build on an incompatible API, never in a loop", () => {
     const { report, events } = harness();
-    report({ apiVersion: "2.0.0", build: "b9" });
-    report({ apiVersion: "2.0.0", build: "b9" });
+    report({ apiVersion: NEXT_MAJOR, build: "b9" });
+    report({ apiVersion: NEXT_MAJOR, build: "b9" });
     expect(events).toEqual(["reload"]);
   });
 
   it("only suggests a reload for a new build with a compatible API, once", () => {
     const { report, events } = harness();
-    report({ apiVersion: "1.4.0", build: `${CLIENT_BUILD}-next` });
-    report({ apiVersion: "1.4.0", build: `${CLIENT_BUILD}-next` });
-    report({ apiVersion: "1.0.0", build: CLIENT_BUILD });
+    report({ apiVersion: API_VERSION, build: `${CLIENT_BUILD}-next` });
+    report({ apiVersion: API_VERSION, build: `${CLIENT_BUILD}-next` });
+    report({ apiVersion: SAME_MAJOR, build: CLIENT_BUILD });
     expect(events).toEqual([`suggest ${CLIENT_BUILD}-next`]);
   });
 });

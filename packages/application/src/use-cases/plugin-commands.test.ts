@@ -100,9 +100,32 @@ describe("InvokePluginCommand", () => {
     expect(scheduler.submitted[0]).toMatchObject({
       kind: "pluginTask",
       status: "queued",
-      label: "Checksum: hash",
+      // No title of its own: its command's title from the manifest and the selection.
+      label: {
+        kind: "plugin",
+        pluginId: "checksum",
+        commandId: COMMAND,
+        title: "SHA-256",
+        items: { names: ["a.txt"], count: 1 },
+      },
       ownerId: "owner",
       task: { pluginId: "checksum", taskName: "hash", input: { a: 1 }, pluginVersion: "3.1.0" },
+    });
+  });
+
+  it("labels a task with the plugin's own title for it when it gives one", async () => {
+    const { useCase, scheduler } = await setup({
+      type: "startTask",
+      taskId: "hash",
+      input: null,
+      label: "SHA-256 of 1 file",
+    });
+    unwrap(await useCase.execute(OWNER_IDENTITY, "checksum", COMMAND, context));
+    expect(scheduler.submitted[0]?.label).toEqual({
+      kind: "plugin",
+      pluginId: "checksum",
+      commandId: COMMAND,
+      title: "SHA-256 of 1 file",
     });
   });
 
@@ -132,7 +155,11 @@ describe("InvokePluginCommand", () => {
     const { useCase, scheduler, jobs } = await setup({ type: "createDraft", template }, ["jobs.drafts"]);
     const outcome = unwrap(await useCase.execute(OWNER_IDENTITY, "checksum", COMMAND, context));
     if (outcome.type !== "draft") throw new Error(`expected a draft, got ${outcome.type}`);
-    expect(outcome.job.job).toMatchObject({ status: "draft", label: "Unpack a.txt", ownerId: "owner" });
+    expect(outcome.job.job).toMatchObject({
+      status: "draft",
+      label: { kind: "plugin", pluginId: "checksum", commandId: COMMAND, title: "Unpack a.txt" },
+      ownerId: "owner",
+    });
     expect(outcome.job.job.draft).toMatchObject({
       kind: "planTemplate",
       pluginId: "checksum",
@@ -219,7 +246,7 @@ describe("GetJobReport", () => {
       id: "job-1" as JobId,
       ownerId: "someone" as UserId,
       task: { pluginId: "checksum", taskName: "hash", input: null, pluginVersion: "1.0.0" },
-      label: "Hash",
+      label: { kind: "plugin", pluginId: "checksum", title: "Hash" },
       now: 0,
     });
     unwrap(await jobs.save(job));

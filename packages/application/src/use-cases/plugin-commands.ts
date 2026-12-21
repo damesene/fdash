@@ -4,6 +4,8 @@ import {
   domainError,
   err,
   type JobId,
+  type JobLabel,
+  labelItems,
   ok,
   type Result,
   type UserIdentity,
@@ -129,7 +131,7 @@ export class InvokePluginCommand {
         const draft = await createTemplateDraft(
           this.#deps,
           identity,
-          { id: pluginId, version: plugin.value.version },
+          { id: pluginId, version: plugin.value.version, commandId },
           value.template,
         );
         return draft.ok ? ok({ type: "draft", job: draft.value }) : draft;
@@ -139,7 +141,7 @@ export class InvokePluginCommand {
           id: this.#deps.ids.next() as JobId,
           ownerId: identity.id,
           task: { pluginId, taskName: value.taskId, input: value.input, pluginVersion: plugin.value.version },
-          label: value.label ?? `${plugin.value.name}: ${value.taskId}`,
+          label: taskLabel(pluginId, commandId, value.label, plugin.value, context),
           now: this.#deps.clock.now(),
         });
         const submitted = await this.#deps.scheduler.submit(job);
@@ -147,6 +149,27 @@ export class InvokePluginCommand {
       }
     }
   }
+}
+
+/**
+ * A plugin task's label: the plugin's own title for the task, else its command's title from the
+ * manifest with the selection the command ran on.
+ */
+function taskLabel(
+  pluginId: string,
+  commandId: string,
+  title: string | undefined,
+  plugin: PluginView,
+  context: PluginCommandContext,
+): JobLabel {
+  const base = { kind: "plugin", pluginId, commandId } as const;
+  if (title !== undefined) return { ...base, title };
+  const command = plugin.commands.find((candidate) => candidate.id === commandId);
+  return {
+    ...base,
+    title: command?.title ?? commandId,
+    ...(context.selection.length === 0 ? {} : { items: labelItems(context.selection) }),
+  };
 }
 
 /** The report a plugin task produced (brief 8.6), for its owner only. */

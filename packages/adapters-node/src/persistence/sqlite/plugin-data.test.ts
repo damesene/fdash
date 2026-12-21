@@ -59,7 +59,7 @@ describe("plugin data in SQLite (M5)", () => {
       id: "job-1" as JobId,
       ownerId: OWNER_USER_ID,
       task: { pluginId: "checksum", taskName: "hash", input: { files: 2 }, pluginVersion: "1.2.0" },
-      label: "Hash",
+      label: { kind: "plugin", pluginId: "checksum", title: "Hash" },
       now: 1,
     });
     unwrap(

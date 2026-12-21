@@ -70,6 +70,10 @@ export const MIGRATIONS: readonly string[] = [
   // 3 -> 4: a failed job the user retried names its retry (owner decision 2026-12-21, domain
   // `markRetried`); older rows have none.
   `ALTER TABLE jobs ADD COLUMN retried_as TEXT;`,
+  // 4 -> 5: a job's label is structured data (`label_json`, `label-codec.ts`; owner decision
+  // 2026-12-21). Older rows keep their text in `label` and no `label_json`; they read as a text
+  // label. Newer rows keep `label` empty unless the label is such a text.
+  `ALTER TABLE jobs ADD COLUMN label_json TEXT;`,
 ];
 
 /** SQL rewriting a step path column from `rootId:/rest` to `/rootId/rest`; other values stay. */

@@ -2,6 +2,7 @@ import type { ConflictPolicy } from "./conflict.ts";
 import type { EntryName } from "./entry-name.ts";
 import type { DomainError } from "./errors.ts";
 import type { JobId, PlanId, UserId } from "./ids.ts";
+import type { JobLabel } from "./job-label.ts";
 import type { JsonValue } from "./operation.ts";
 import type { Plan } from "./plan.ts";
 import type { VfsPath } from "./vfs-path.ts";
@@ -112,7 +113,8 @@ export interface Job {
   readonly kind: JobKind;
   readonly status: JobStatus;
   readonly ownerId: UserId;
-  readonly label: string;
+  /** What the job does, as data the client renders (`job-label.ts`). */
+  readonly label: JobLabel;
   readonly plan?: Plan;
   readonly draft?: JobDraft;
   readonly task?: JobTask;

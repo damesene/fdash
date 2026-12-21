@@ -1,5 +1,5 @@
 import { formatSegmentDisplay, type JobDto } from "@fdash/contracts";
-import type { JobCardItem, JobRowItem, JobsSection } from "@fdash/ui-kit";
+import type { JobCardItem, JobRowItem, JobsSection, JobTileItem } from "@fdash/ui-kit";
 import {
   isActiveJob,
   JOB_CARD_COMMAND_IDS,
@@ -9,6 +9,7 @@ import {
   progressFraction,
 } from "@fdash/web-core";
 import type { TFunction } from "i18next";
+import { jobName } from "../features/jobs/job-label-text.ts";
 import type { JobCorner } from "../features/jobs/use-job-corner.ts";
 import { type JobCommandEnabled, statusText } from "./job-status.ts";
 import { jobsBarModel, jobsButtonModel, jobTileItem, tileStatus } from "./jobs-bar-model.ts";
@@ -39,9 +40,13 @@ function actions(
     .map((id) => ({ id, label: t(ACTIONS[id].label), name: t(ACTIONS[id].name, { label }) }));
 }
 
-/** A row's second line: the state (with the error or the progress), the item worked on, the counts. */
-function rowDetail(t: TFunction, item: JobsBarItem, job: JobDto | undefined): string {
-  const parts = [tileStatus(t, item, job)];
+/**
+ * A row's second line: the long label when it says more than the short one on the first line
+ * (`Copy "a.txt" to /work/dst`), the state (with the error or the progress), the item worked on,
+ * the counts.
+ */
+function rowDetail(t: TFunction, item: JobsBarItem, job: JobDto | undefined, tile: JobTileItem): string {
+  const parts = [...(tile.name === tile.label ? [] : [tile.name]), tileStatus(t, item, job)];
   if (job !== undefined && isActiveJob(job)) {
     const current = job.progress.currentItem;
     if (current !== undefined) parts.push(formatSegmentDisplay(current.segments.at(-1) ?? current.rootId));
@@ -68,22 +73,23 @@ function jobRow(
   const tile = jobTileItem(t, item, job, isEnabled, false);
   return {
     ...tile,
-    detail: rowDetail(t, item, job),
-    actions: actions(t, item.jobId, tile.label, JOB_ROW_EXTRA_COMMAND_IDS, isEnabled),
+    detail: rowDetail(t, item, job, tile),
+    actions: actions(t, item.jobId, tile.name, JOB_ROW_EXTRA_COMMAND_IDS, isEnabled),
   };
 }
 
 /** A job's outcome as its card in the corner shows it (failed, a plugin task's report or plan). */
 export function jobCardItem(t: TFunction, job: JobDto, isEnabled: JobCommandEnabled): JobCardItem {
   const fraction = progressFraction(job);
+  const label = jobName(t, job.label);
   return {
     id: job.id,
-    label: job.label,
+    label,
     status: statusText(t, job),
     failed: job.status === "failed" || job.status === "interrupted",
     showProgress: isActiveJob(job),
     ...(fraction === undefined ? {} : { fraction }),
-    actions: actions(t, job.id, job.label, JOB_CARD_COMMAND_IDS, isEnabled),
+    actions: actions(t, job.id, label, JOB_CARD_COMMAND_IDS, isEnabled),
   };
 }
 

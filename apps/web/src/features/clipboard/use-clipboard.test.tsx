@@ -13,7 +13,7 @@ const draftJob = (id: string) => ({
   id,
   kind: "plan",
   status: "draft",
-  label: "Copy",
+  label: { kind: "copy", items: { names: ["a.txt"], count: 1 } },
   progress: { phase: "draft", bytesDone: 0, itemsDone: 0 },
   createdAt: 1,
   attempt: 1,
@@ -25,7 +25,7 @@ function events(): ClipboardEvents & { readonly log: string[] } {
   return {
     log,
     onStored: (mode, count) => void log.push(`stored ${mode} ${count}`),
-    onPasted: (label) => void log.push(`pasted ${label}`),
+    onPasted: (label) => void log.push(`pasted ${label.kind === "text" ? label.text : label.kind}`),
     onFailed: (error) => void log.push(`failed ${error.kind}`),
   };
 }
@@ -36,11 +36,11 @@ describe("useClipboard", () => {
       createDraft: vi.fn(async () => ({ ok: true as const, value: draftJob("d1") })),
       pasteDraft: vi.fn(async () => ({
         ok: true as const,
-        value: { ...draftJob("p1"), label: "Copy a.txt" },
+        value: { ...draftJob("p1"), label: { kind: "text", text: "Copy a.txt" } },
       })),
       startDraft: vi.fn(async () => ({
         ok: true as const,
-        value: { ...draftJob("u1"), status: "queued", label: "Unpack a.zip" },
+        value: { ...draftJob("u1"), status: "queued", label: { kind: "text", text: "Unpack a.zip" } },
       })),
       discardJob: vi.fn(async () => ({ ok: true as const, value: null })),
     } as unknown as Partial<CoreClient>;

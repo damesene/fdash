@@ -21,12 +21,13 @@ import type { TFunction } from "i18next";
 import type { useClipboard } from "../features/clipboard/use-clipboard.ts";
 import type { useFileActions } from "../features/files/use-file-actions.ts";
 import type { useFolderPicker } from "../features/folder-picker/use-folder-picker.ts";
+import { jobLabelTexts } from "../features/jobs/job-label-text.ts";
 import type { Formatters } from "../features/panel/format.ts";
 import type { ActionBarState } from "../features/shell/use-action-bar.ts";
 import type { RunExtra } from "../features/shell/use-shell-context.ts";
 import type { useShellDialogActions } from "../features/shell/use-shell-dialog-actions.ts";
 import { ActionBarDialog } from "./action-bar-dialog.tsx";
-import { type AppContext, draftTitle, menuItems, type ShellMenu } from "./app-shell-parts.ts";
+import { type AppContext, menuItems, type ShellMenu } from "./app-shell-parts.ts";
 import { bookmarkRowActions } from "./bookmark-rows.tsx";
 import { BookmarksView } from "./bookmarks-view.tsx";
 import { iconOf } from "./command-icon.ts";
@@ -165,7 +166,7 @@ export function ShellDialogs(props: ShellDialogsProps) {
       {clipboard.choice === null ? null : (
         <DraftChoiceDialog
           request={clipboard.choice}
-          existingTitle={draftTitle(t, clipboard.choice.existing)}
+          existingTitle={jobLabelTexts(t, clipboard.choice.existing.label).short}
           onAnswer={clipboard.answer}
         />
       )}

@@ -83,7 +83,8 @@ describe("retrying a failed job", () => {
     const { useCases, deps, fakes, pool, job } = await failedJob([copyA], "ask");
     const retried = unwrap(await useCases.retryJob.execute(OWNER_IDENTITY, job.id));
     expect(retried.job.id).not.toBe(job.id);
-    expect(retried.job).toMatchObject({ kind: "plan", status: "running", label: "Copy", attempt: 1 });
+    expect(retried.job).toMatchObject({ kind: "plan", status: "running", attempt: 1 });
+    expect(retried.job.label).toEqual(job.label);
     expect(retried.job.plan?.operations).toEqual([copyA]);
     // `ask` would ask about every item the failed run copied already.
     expect(retried.job.plan?.conflictPolicy).toBe("skip");
@@ -107,6 +108,12 @@ describe("retrying a failed job", () => {
     unwrap(await media.remove(p("/media/docs/a.txt"), { recursive: false }));
     const retried = unwrap(await useCases.retryJob.execute(OWNER_IDENTITY, job.id));
     expect(retried.job.plan?.operations).toEqual([moveB]);
+    // The retry keeps its failed job's label (two items), so the two read alike in the history.
+    expect(retried.job.label).toEqual({
+      kind: "move",
+      items: { names: ["a.txt", "b.txt"], count: 2 },
+      target: p("/media/backup"),
+    });
     expect(retried.job.plan?.conflictPolicy).toBe("overwrite");
   });
 

@@ -1,6 +1,7 @@
 import { EntrySchema, JobSchema, RootSchema } from "@fdash/contracts";
 import {
   type Entry,
+  entryNameFromBytes,
   INITIAL_PROGRESS,
   type JobId,
   type ProviderId,
@@ -62,7 +63,7 @@ describe("toJobDto", () => {
         kind: "pluginTask",
         status: "queued",
         ownerId: "owner" as UserId,
-        label: "Checksums",
+        label: { kind: "plugin", pluginId: "checksums", title: "Checksums" },
         task: { pluginId: "checksums", taskName: "verify", input: { secret: "x" }, pluginVersion: "2.0.0" },
         progress: INITIAL_PROGRESS,
         createdAt: 1,
@@ -72,5 +73,31 @@ describe("toJobDto", () => {
     const task = { pluginId: "checksums", taskName: "verify", pluginVersion: "2.0.0" };
     expect(dto.task).toEqual(task);
     expect(JobSchema.parse(dto).task).toEqual(task);
+  });
+
+  it("sends the label as data, never as a sentence", () => {
+    const dto = toJobDto({
+      job: {
+        id: "job-1" as JobId,
+        kind: "plan",
+        status: "queued",
+        ownerId: "owner" as UserId,
+        label: {
+          kind: "copy",
+          items: { names: [unwrap(entryNameFromBytes(new Uint8Array([0x62, 0xff])))], count: 1 },
+          target: unwrap(VfsPath.parseText("/work/dst")),
+        },
+        progress: INITIAL_PROGRESS,
+        createdAt: 1,
+        attempt: 1,
+      },
+    });
+    const label = {
+      kind: "copy",
+      items: { names: [{ bytes: "Yv8=" }], count: 1 },
+      target: { rootId: "work", segments: ["dst"] },
+    };
+    expect(dto.label).toEqual(label);
+    expect(JobSchema.parse(dto).label).toEqual(label);
   });
 });

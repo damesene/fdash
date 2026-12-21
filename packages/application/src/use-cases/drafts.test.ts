@@ -74,7 +74,14 @@ describe("clipboard drafts", () => {
   it("stores a copy or cut as a draft job and announces it to the user's clients", async () => {
     const { useCases, fakes } = setup();
     const { job } = unwrap(await useCases.createDraft.execute(OWNER_IDENTITY, { mode: "cut", sources }));
-    expect(job).toMatchObject({ status: "draft", ownerId: OWNER_IDENTITY.id, label: "Cut 2 item(s)" });
+    expect(job).toMatchObject({
+      status: "draft",
+      ownerId: OWNER_IDENTITY.id,
+      label: {
+        kind: "move",
+        items: { names: ["a.txt", "b.txt"], count: 2 },
+      },
+    });
     expect(modeOf(job)).toBe("cut");
     expect(unwrap(await fakes.jobs.get(job.id)).status).toBe("draft");
     expect(fakes.events.ofType("job.updated").map((event) => event.job.id)).toEqual([job.id]);
@@ -112,7 +119,7 @@ describe("clipboard drafts", () => {
     expect(first.ok && second.ok).toBe(true);
     const stored = unwrap(await fakes.jobs.get(job.id));
     expect(sourcesOf(stored).map(String)).toEqual(["/media/docs/a.txt", "/media/docs/b.txt", "/media/one"]);
-    expect(stored.label).toBe("Copy 3 item(s)");
+    expect(stored.label).toEqual({ kind: "copy", items: { names: ["a.txt", "b.txt"], count: 3 } });
     const foreign = await useCases.addToDraft.execute(guest, job.id, [p("/media/two")]);
     expect(!foreign.ok && foreign.error.code).toBe("NOT_FOUND");
   });

@@ -1,5 +1,6 @@
 import {
   errorToDto,
+  labelToDto,
   planToDto,
   progressToDto,
   questionToDto,
@@ -79,7 +80,7 @@ export function toJobDto(view: JobView): JobDto {
     id: job.id,
     kind: job.kind,
     status: job.status,
-    label: job.label,
+    label: labelToDto(job.label),
     ...(job.plan === undefined ? {} : { plan: planToDto(job.plan) }),
     ...(job.draft === undefined ? {} : { draft: draftToDto(job.draft) }),
     ...(job.task === undefined

@@ -22,13 +22,15 @@ export interface PlanTemplateInput {
   readonly ownerId: UserId;
   readonly pluginId: string;
   readonly pluginVersion: string;
+  /** The plugin command that created it, when known (for the label). */
+  readonly commandId?: string;
   readonly title: string;
   readonly operations: readonly TemplateOperation[];
   readonly conflictPolicy: ConflictPolicy;
   readonly now: number;
 }
 
-/** A new `draft` job holding a plan template; its label is the template's title. */
+/** A new `draft` job holding a plan template; its label is the plugin's, with the template's title. */
 export function createTemplateDraftJob(input: PlanTemplateInput): Result<Job, DomainError> {
   if (input.operations.length === 0) {
     return err(domainError("VALIDATION_ERROR", "A job waiting for Start needs at least one operation"));
@@ -61,7 +63,12 @@ export function createTemplateDraftJob(input: PlanTemplateInput): Result<Job, Do
     kind: "plan",
     status: "draft",
     ownerId: input.ownerId,
-    label: input.title,
+    label: {
+      kind: "plugin",
+      pluginId: input.pluginId,
+      ...(input.commandId === undefined ? {} : { commandId: input.commandId }),
+      title: input.title,
+    },
     draft,
     progress: INITIAL_PROGRESS,
     createdAt: input.now,

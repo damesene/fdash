@@ -4,8 +4,7 @@
  * glyph commands (Start, Retry or Answer at the start; Discard, Cancel or Remove, an X, at the
  * end). Which job is which kind, and which commands its glyphs run, is decided here once.
  */
-import type { JobDto } from "@fdash/contracts";
-import type { ClipboardDraft } from "../clipboard/clipboard.ts";
+import type { JobDto, JobLabelDto } from "@fdash/contracts";
 import { canCancel, canResume, canRetry, isActiveJob, progressFraction } from "./job-list.ts";
 import type { WaitingJob } from "./waiting-jobs.ts";
 
@@ -20,10 +19,8 @@ export type JobsBarKind = "notStarted" | "queued" | "running" | "asking" | "fail
 export interface JobsBarItem {
   readonly jobId: string;
   readonly kind: JobsBarKind;
-  /** The job's label from the core; a draft's label is made from `draft` by the app (translated). */
-  readonly label: string;
-  /** The clipboard draft a not-started tile stands for; absent for a plugin's waiting job. */
-  readonly draft?: ClipboardDraft;
+  /** What the job does, as the core describes it (rendered by `job-label.ts`). */
+  readonly label: JobLabelDto;
   readonly createdAt: number;
   /** Done fraction from 0 to 1 of a running job when its totals are known; 1 for a done job. */
   readonly fraction?: number;
@@ -43,7 +40,6 @@ export function waitingTile(waiting: WaitingJob): JobsBarItem {
     jobId: waiting.jobId,
     kind: "notStarted",
     label: waiting.label,
-    ...(waiting.clipboard === undefined ? {} : { draft: waiting.clipboard }),
     createdAt: waiting.createdAt,
     leadCommandId: "job.start",
     endCommandId: "job.discard",

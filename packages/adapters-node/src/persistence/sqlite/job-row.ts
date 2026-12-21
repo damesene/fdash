@@ -34,6 +34,7 @@ import {
   taskFromStored,
   taskToStored,
 } from "./job-codec.ts";
+import { labelColumns, labelFromColumns } from "./label-codec.ts";
 
 /** Rows of the `jobs` and `job_steps` tables and how jobs map to and from them (ADR-0018). */
 
@@ -64,6 +65,8 @@ export interface JobRow {
   not_resumable: string | null;
   /** Schema version 4: the retry of a failed job (NULL in rows written before). */
   retried_as: string | null;
+  /** Schema version 5: the structured label (NULL in rows written before: `label` holds its text). */
+  label_json: string | null;
 }
 
 /** The stored text of plan, draft and task columns a save must keep (they could not be decoded). */
@@ -75,20 +78,20 @@ export interface KeptColumns {
 
 /**
  * The values of a `jobs` row for `job`, in column order (`id` to `not_resumable`, then
- * `retried_as`). A column the job
- * has no value for keeps its `kept` text.
+ * `retried_as` and `label_json`). A column the job has no value for keeps its `kept` text.
  */
 export function jobRowValues(
   job: Job,
   kept: KeptColumns | undefined,
   notResumable: string | null,
 ): (string | number | null)[] {
+  const label = labelColumns(job.label);
   return [
     job.id,
     job.kind,
     job.status,
     job.ownerId,
-    job.label,
+    label.text,
     job.plan === undefined ? (kept?.plan ?? null) : encodeColumn(PLAN_FORMAT, planToStored(job.plan)),
     job.draft === undefined ? (kept?.draft ?? null) : encodeColumn(DRAFT_FORMAT, draftToStored(job.draft)),
     job.task === undefined ? (kept?.task ?? null) : encodeColumn(TASK_FORMAT, taskToStored(job.task)),
@@ -102,6 +105,7 @@ export function jobRowValues(
     STEP_REF_FORMAT,
     notResumable,
     job.retriedAs ?? null,
+    label.json,
   ];
 }
 
@@ -170,12 +174,14 @@ export function decodeRow(row: JobRow): {
   }
   const derivedReason = problems.length === 0 ? undefined : problems.join("; ");
   const reason = row.not_resumable ?? derivedReason;
+  // The label only describes the job; when unreadable its text column stands in.
+  const decodedLabel = labelFromColumns(row.label, row.label_json);
   const job: Job = {
     id: row.id as JobId,
     kind: row.kind as JobKind,
     status: row.status as JobStatus,
     ownerId: row.owner_id as UserId,
-    label: row.label,
+    label: decodedLabel.ok ? decodedLabel.value : { kind: "text", text: row.label },
     progress,
     createdAt: row.created_at,
     attempt: row.attempt,

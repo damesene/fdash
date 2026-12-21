@@ -27,7 +27,7 @@ function job(id: string, status: JobDto["status"], createdAt: number, questionId
     id,
     kind: "plan",
     status,
-    label: `Job ${id}`,
+    label: { kind: "text", text: `Job ${id}` },
     progress: { phase: "working", bytesDone: 0, itemsDone: 0 },
     createdAt,
     attempt: 1,

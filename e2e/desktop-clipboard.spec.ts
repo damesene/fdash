@@ -64,7 +64,7 @@ test("copies with Ctrl+C, adds to the clipboard, pastes with Ctrl+V and from the
   await app.left.click("b.txt");
   await app.press("Control+c");
   await app.clipboard.choose("Add to existing");
-  await app.clipboard.expectDrafts(["Copy · 2 items"]);
+  await app.clipboard.expectDrafts(["Copy · a.txt, b.txt"]);
 
   // Ctrl+V pastes the newest draft into the active panel's folder.
   await app.press("Tab");
@@ -75,14 +75,14 @@ test("copies with Ctrl+C, adds to the clipboard, pastes with Ctrl+V and from the
   expect(read("dst/b.txt")).toBe("B");
 
   // A copy draft stays and pastes again elsewhere.
-  await app.clipboard.expectDrafts(["Copy · 2 items"]);
+  await app.clipboard.expectDrafts(["Copy · a.txt, b.txt"]);
   await app.right.goTo("/work");
   await app.right.expectFolder("work");
-  await app.clipboard.start("Copy · 2 items");
+  await app.clipboard.start("Copy · a.txt, b.txt");
   await expect(app.right.row("a.txt")).toBeVisible();
   expect(read("a.txt")).toBe("A");
 
-  await app.clipboard.discard("Copy · 2 items");
+  await app.clipboard.discard("Copy · a.txt, b.txt");
   await app.clipboard.expectDrafts([]);
 });
 

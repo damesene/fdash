@@ -15,7 +15,7 @@ const job = (status: JobDto["status"]): JobDto => ({
   id: "a",
   kind: "plan",
   status,
-  label: "Job a",
+  label: { kind: "text", text: "Job a" },
   progress: { phase: "working", bytesDone: 0, itemsDone: 0 },
   createdAt: 1,
   attempt: 1,

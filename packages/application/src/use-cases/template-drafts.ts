@@ -27,7 +27,7 @@ export type TemplateDraftDeps = Pick<JobDeps, "access" | "resolver" | "scheduler
 export async function createTemplateDraft(
   deps: TemplateDraftDeps,
   identity: UserIdentity,
-  plugin: { readonly id: string; readonly version: string },
+  plugin: { readonly id: string; readonly version: string; readonly commandId?: string },
   template: PluginPlanTemplate,
 ): Promise<Result<JobView, DomainError>> {
   const declared = await deps.plugins.operations();
@@ -61,6 +61,7 @@ export async function createTemplateDraft(
     ownerId: identity.id,
     pluginId: plugin.id,
     pluginVersion: plugin.version,
+    ...(plugin.commandId === undefined ? {} : { commandId: plugin.commandId }),
     title: template.title,
     operations: template.operations,
     conflictPolicy: template.conflictPolicy,

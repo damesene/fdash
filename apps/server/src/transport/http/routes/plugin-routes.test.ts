@@ -202,7 +202,7 @@ describe("plugin routes", () => {
       type: "task",
       job: {
         kind: "pluginTask",
-        label: "Hash 1 file",
+        label: { kind: "plugin", pluginId: "checksum", commandId: "checksum.sha256", title: "Hash 1 file" },
         task: { pluginId: "checksum", taskName: "hash", pluginVersion: "1.0.0" },
       },
     });
@@ -234,7 +234,7 @@ describe("plugin routes", () => {
       id: "job-report" as JobId,
       ownerId: OWNER_IDENTITY.id,
       task: { pluginId: "checksum", taskName: "hash", input: null, pluginVersion: "1.0.0" },
-      label: "Hash",
+      label: { kind: "plugin", pluginId: "checksum", title: "Hash" },
       now: 1,
     });
     unwrap(await deps.jobs.save(job));

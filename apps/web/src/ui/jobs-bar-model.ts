@@ -2,7 +2,7 @@ import type { JobDto } from "@fdash/contracts";
 import type { CountBadge, JobTileItem } from "@fdash/ui-kit";
 import { type JobsBarItem, type JobsSummary, jobsBarAllItem, jobsBarItems } from "@fdash/web-core";
 import type { TFunction } from "i18next";
-import { draftTitle } from "./app-shell-parts.ts";
+import { jobLabelTexts } from "../features/jobs/job-label-text.ts";
 import { type JobCommandEnabled, statusText } from "./job-status.ts";
 import { itemName } from "./layouts/header-actions.ts";
 
@@ -39,9 +39,10 @@ const MARKERS = { queued: "queued", done: "done", cancelled: "cancelled" } as co
 
 /**
  * A job's tile (web-core `JobsBarItem`) as ui-kit draws it, a chip of the jobs bar or a row of the
- * jobs list (owner decision 2026-12-21): the label (a draft's made from what it holds), its tone
- * and marker, the progress fill of a running or done job and the glyph buttons named after the
- * job. A chip's label opens the job's details (`withDetails`); a row's is text.
+ * jobs list (owner decision 2026-12-21): the short label it shows ("Copy · a.txt") and the long
+ * one it is named by (`Copy "a.txt" to /work/dst`), its tone and marker, the progress fill of a
+ * running or done job and the glyph buttons named after the job. A chip's label opens the job's
+ * details (`withDetails`); a row's is text.
  */
 export function jobTileItem(
   t: TFunction,
@@ -50,7 +51,7 @@ export function jobTileItem(
   isEnabled: JobCommandEnabled,
   withDetails: boolean,
 ): JobTileItem {
-  const label = item.draft === undefined ? item.label : draftTitle(t, item.draft);
+  const { short, long: label } = jobLabelTexts(t, item.label);
   const button = (commandId: keyof typeof NAMES) => ({
     commandId,
     name: t(NAMES[commandId], { label }),
@@ -60,7 +61,8 @@ export function jobTileItem(
   const marker = kind === "queued" || kind === "done" || kind === "cancelled" ? MARKERS[kind] : undefined;
   return {
     id: item.jobId,
-    label,
+    label: short,
+    name: label,
     tone: TONES[kind],
     ...(leadCommandId === undefined
       ? {}

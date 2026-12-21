@@ -1,16 +1,23 @@
-import type { JobDto } from "@fdash/contracts";
+import type { JobDto, JobLabelDto } from "@fdash/contracts";
 import { describe, expect, it } from "vitest";
 import { createI18n } from "../i18n/i18n.ts";
 import { jobCardItem, jobsModel, jobsSections } from "./job-items.ts";
 
 const { t } = createI18n();
 
+const COPY_A: JobLabelDto = {
+  kind: "copy",
+  items: { names: ["a.txt"], count: 1 },
+  target: { rootId: "work", segments: ["dst"] },
+};
+const plugin = (title: string): JobLabelDto => ({ kind: "plugin", pluginId: "p", title });
+
 function job(status: JobDto["status"], extra: Partial<JobDto> = {}): JobDto {
   return {
     id: "j",
     kind: "plan",
     status,
-    label: 'Copy "a.txt" to /work/dst',
+    label: COPY_A,
     progress: { phase: "working", bytesDone: 1, bytesTotal: 4, itemsDone: 0 },
     createdAt: 1,
     attempt: 1,
@@ -46,11 +53,13 @@ describe("job items", () => {
     const copy = job("draft", {
       id: "d1",
       createdAt: 2,
+      label: { kind: "copy", items: { names: ["a.txt", "b.txt"], count: 3 } },
       draft: { kind: "transfer", mode: "copy", sources: [source("a.txt"), source("b.txt"), source("c.txt")] },
     });
     const cut = job("draft", {
       id: "d2",
       createdAt: 3,
+      label: { kind: "move", items: { names: ["Alien.mkv"], count: 1 } },
       draft: { kind: "transfer", mode: "cut", sources: [source("Alien.mkv")] },
     });
     const running = job("running", { id: "r" });
@@ -78,15 +87,18 @@ describe("job items", () => {
     const [pending, finished] = model.sections;
     expect(pending?.title).toBe("Pending");
     expect(finished).toEqual({ title: "Finished", items: [] });
+    // A row shows the short label; its second line starts with the long one when that says more.
     expect(pending?.items.map((item) => [item.label, item.detail])).toEqual([
       ["Move · Alien.mkv", "Not started"],
       ["Copy · 3 items", "Not started"],
-      ['Copy "a.txt" to /work/dst', "Running, 25 %"],
+      ["Copy · a.txt", 'Copy "a.txt" to /work/dst · Running, 25 %'],
     ]);
+    expect(pending?.items[2]?.name).toBe('Copy "a.txt" to /work/dst');
     // A row looks like its chip: the same glyphs, but its label is text, not a details button.
     expect(pending?.items[0]).toEqual({
       id: "d2",
       label: "Move · Alien.mkv",
+      name: "Move · Alien.mkv",
       tone: "waiting",
       lead: { commandId: "job.start", name: "Start Move · Alien.mkv here", icon: "start" },
       end: { commandId: "job.discard", name: "Discard Move · Alien.mkv", disabled: true },
@@ -103,12 +115,12 @@ describe("job items", () => {
     const report = job("succeeded", {
       id: "rep",
       createdAt: 5,
-      label: "Checksums",
+      label: plugin("Checksums"),
       kind: "pluginTask",
       result: { report: { rows: 3 } },
     });
     const failed = job("failed", { id: "f", createdAt: 2, error: { code: "NO_SPACE", message: "x" } });
-    const cancelled = job("cancelled", { id: "c", createdAt: 3, label: "Pack c" });
+    const cancelled = job("cancelled", { id: "c", createdAt: 3, label: plugin("Pack c") });
     const sections = jobsSections(
       t,
       [report, failed, cancelled],
@@ -119,7 +131,7 @@ describe("job items", () => {
       tone: "failed",
       lead: { commandId: "job.retry", name: 'Retry Copy "a.txt" to /work/dst' },
       end: { commandId: "job.remove" },
-      detail: "Failed: There is not enough space.",
+      detail: 'Copy "a.txt" to /work/dst · Failed: There is not enough space.',
     });
     expect(sections[1]?.items[0]).toMatchObject({
       tone: "plain",
@@ -144,16 +156,19 @@ describe("job items", () => {
       },
     });
     const [pending] = jobsSections(t, [running], () => true);
-    expect(pending?.items[0]?.detail).toBe("Running, 25 % · b.txt · 2 of 5 items");
+    expect(pending?.items[0]?.detail).toBe(
+      'Copy "a.txt" to /work/dst · Running, 25 % · b.txt · 2 of 5 items',
+    );
   });
 
   it("draw the jobs bar's chips newest first, with their glyph buttons named after the job", () => {
     const draft = job("draft", {
       id: "d",
       createdAt: 3,
+      label: { kind: "copy", items: { names: ["a.txt"], count: 1 } },
       draft: { kind: "transfer", mode: "copy", sources: [{ rootId: "work", segments: ["a.txt"] }] },
     });
-    const failed = job("interrupted", { id: "f", createdAt: 2, label: "Pack c" });
+    const failed = job("interrupted", { id: "f", createdAt: 2, label: plugin("Pack c") });
     const running = job("running", { id: "r", createdAt: 1 });
     const corner = {
       open: true,
@@ -192,6 +207,7 @@ describe("job items", () => {
       {
         id: "d",
         label: "Copy · a.txt",
+        name: "Copy · a.txt",
         tone: "waiting",
         lead: { commandId: "job.start", name: "Start Copy · a.txt here", disabled: true, icon: "start" },
         end: { commandId: "job.discard", name: "Discard Copy · a.txt" },
@@ -200,6 +216,7 @@ describe("job items", () => {
       {
         id: "f",
         label: "Pack c",
+        name: "Pack c",
         tone: "failed",
         lead: { commandId: "job.retry", name: "Retry Pack c", icon: "retry" },
         end: { commandId: "job.remove", name: "Remove Pack c" },
@@ -207,7 +224,8 @@ describe("job items", () => {
       },
       {
         id: "r",
-        label: 'Copy "a.txt" to /work/dst',
+        label: "Copy · a.txt",
+        name: 'Copy "a.txt" to /work/dst',
         tone: "plain",
         end: { commandId: "job.cancel", name: 'Cancel Copy "a.txt" to /work/dst' },
         details: { commandId: "job.showDetails", name: 'Copy "a.txt" to /work/dst: Running, 25 %' },
@@ -235,7 +253,8 @@ describe("job items", () => {
     expect(lingering.bar?.items).toEqual([
       {
         id: "j",
-        label: 'Copy "a.txt" to /work/dst',
+        label: "Copy · a.txt",
+        name: 'Copy "a.txt" to /work/dst',
         tone: "plain",
         marker: "done",
         end: { commandId: "job.remove", name: 'Remove Copy "a.txt" to /work/dst' },

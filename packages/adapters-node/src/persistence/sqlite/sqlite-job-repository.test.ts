@@ -285,6 +285,58 @@ describe("SqliteJobRepository", () => {
     old.close();
   });
 
+  it("stores every kind of label structured, names that are not UTF-8 included", async () => {
+    const labels: Job["label"][] = [
+      { kind: "copy", items: { names: [byteName], count: 1 } },
+      { kind: "move", items: { names: ["a" as EntryName, byteName], count: 12 }, target: p("/backup/x") },
+      { kind: "delete", items: { names: [], count: 3 } },
+      { kind: "rename", items: { names: ["a.txt" as EntryName], count: 1 }, newName: byteName },
+      { kind: "newFolder", items: { names: ["new" as EntryName], count: 1 }, target: p("/media") },
+      { kind: "plugin", pluginId: "archive-zip", commandId: "archive-zip.unpack", title: "Unpack a.zip" },
+      { kind: "plugin", pluginId: "checksum", title: "SHA-256", items: { names: [], count: 2 } },
+      { kind: "text", text: "Copy 2 items" },
+    ];
+    for (const [index, label] of labels.entries()) {
+      const job = { ...planJob(`l${index}`), label };
+      unwrap(await repository.save(job));
+      expect(unwrap(await repository.get(job.id)).label).toEqual(label);
+    }
+    const raw = db.connection.prepare("SELECT label, label_json FROM jobs WHERE id = 'l1'").get();
+    expect(raw?.label).toBe("");
+    expect(String(raw?.label_json)).toContain('"schemaVersion":1');
+  });
+
+  it("reads the text label of a version 4 database as a text label and stores structured ones from now on", async () => {
+    const oldFile = join(temp.path, "v4.db");
+    const old = SqliteDatabase.open(oldFile);
+    old.connection.exec(
+      "CREATE TABLE schema_meta (version INTEGER NOT NULL); INSERT INTO schema_meta VALUES (4)",
+    );
+    for (const sql of MIGRATIONS.slice(0, 4)) old.connection.exec(sql);
+    old.connection
+      .prepare(
+        `INSERT INTO jobs (id, kind, status, owner_id, label, progress_json, attempt, created_at, step_ref_format)
+         VALUES ('j1', 'plan', 'succeeded', 'alice', 'Copy "a.txt" to /work/dst', '{}', 1, 1, 1)`,
+      )
+      .run();
+    const migrated = new SqliteJobRepository(old);
+    const job = unwrap(await migrated.get("j1" as JobId));
+    expect(job.label).toEqual({ kind: "text", text: 'Copy "a.txt" to /work/dst' });
+    // Saved again, it keeps its text.
+    unwrap(await migrated.save(job));
+    expect(unwrap(await migrated.get("j1" as JobId)).label).toEqual(job.label);
+    const label = { kind: "delete", items: { names: ["a.txt" as EntryName], count: 1 } } as const;
+    unwrap(await migrated.save({ ...job, label }));
+    expect(unwrap(await migrated.get("j1" as JobId)).label).toEqual(label);
+    old.close();
+  });
+
+  it("reads a job whose stored label cannot be read with its text label", async () => {
+    unwrap(await repository.save({ ...planJob("j1"), label: { kind: "text", text: "Old" } }));
+    db.connection.prepare(`UPDATE jobs SET label_json = '{"schemaVersion":99}' WHERE id = 'j1'`).run();
+    expect(unwrap(await repository.get("j1" as JobId)).label).toEqual({ kind: "text", text: "Old" });
+  });
+
   it("reads a draft of format version 1 as a clipboard draft and keeps a plan template", async () => {
     const { plan: _plan, ...noPlan } = planJob("old", alice, 5);
     unwrap(

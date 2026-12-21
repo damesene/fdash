@@ -1,4 +1,4 @@
-import { formatPathText, type VfsPathDto } from "@fdash/contracts";
+import { formatPathText, type JobLabelDto, type VfsPathDto } from "@fdash/contracts";
 import {
   type ClientResult,
   type CoreClientError,
@@ -68,8 +68,8 @@ export interface DialogInput extends Omit<ActionInput, "targetDir"> {
 }
 
 export interface FileActionEvents {
-  /** A job was submitted (its label). */
-  readonly onStarted: (label: string) => void;
+  /** A job was submitted (its label, which the app renders). */
+  readonly onStarted: (label: JobLabelDto) => void;
   /** Uploading `count` files began. */
   readonly onUploading: (count: number) => void;
   /** An upload finished: how many files were sent, how many failed or could not be read. */

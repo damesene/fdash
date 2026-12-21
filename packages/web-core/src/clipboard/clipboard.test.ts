@@ -25,7 +25,7 @@ function job(id: string, status: JobDto["status"], createdAt: number, draft?: Jo
     id,
     kind: "plan",
     status,
-    label: id,
+    label: { kind: "copy", items: { names: [id], count: 1 } },
     ...(draft === undefined ? {} : { draft }),
     progress: { phase: "working", bytesDone: 0, itemsDone: 0 },
     createdAt,
@@ -40,8 +40,8 @@ const running = job("r1", "running", 30);
 describe("clipboard model", () => {
   it("lists draft jobs newest first and ignores other jobs", () => {
     expect(clipboardDrafts([copyDraft, running, cutDraft])).toEqual([
-      { jobId: "x1", mode: "cut", sources: [b], createdAt: 20 },
-      { jobId: "c1", mode: "copy", sources: [a], createdAt: 10 },
+      { jobId: "x1", mode: "cut", sources: [b], label: cutDraft.label, createdAt: 20 },
+      { jobId: "c1", mode: "copy", sources: [a], label: copyDraft.label, createdAt: 10 },
     ]);
     expect(clipboardDrafts([running])).toEqual([]);
   });

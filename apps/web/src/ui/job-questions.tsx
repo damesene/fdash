@@ -3,6 +3,7 @@ import { dismissQuestion, jobEndings, jobStatuses, type QuestionState, questionT
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { errorText, reasonText } from "../features/errors/error-text.ts";
+import { jobName } from "../features/jobs/job-label-text.ts";
 import { useJobActions } from "../features/jobs/use-jobs.ts";
 import { pathLabel } from "../features/panel/crumbs.ts";
 import type { Formatters } from "../features/panel/format.ts";
@@ -56,9 +57,9 @@ export function JobQuestions(props: JobQuestionsProps) {
       ended
         .map((job) =>
           job.status === "failed" && job.error === undefined
-            ? t("jobs.ended.failedNoReason", { label: job.label })
+            ? t("jobs.ended.failedNoReason", { label: jobName(t, job.label) })
             : t(`jobs.ended.${job.status}`, {
-                label: job.label,
+                label: jobName(t, job.label),
                 message: job.error === undefined ? "" : reasonText(t, job.error.code),
               }),
         )
@@ -94,7 +95,7 @@ export function JobQuestions(props: JobQuestionsProps) {
     return (
       <ChoiceDialog
         key={question.questionId}
-        jobLabel={waiting.label}
+        jobLabel={jobName(t, waiting.label)}
         title={question.title}
         message={question.message}
         choices={question.choices}
@@ -109,7 +110,7 @@ export function JobQuestions(props: JobQuestionsProps) {
   return (
     <ConflictDialog
       key={question.questionId}
-      jobLabel={waiting.label}
+      jobLabel={jobName(t, waiting.label)}
       question={question}
       sourceLabel={label(question.source)}
       targetLabel={label(question.target)}

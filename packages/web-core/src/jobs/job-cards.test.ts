@@ -16,7 +16,7 @@ function job(id: string, status: JobDto["status"], extra: Partial<JobDto> = {}):
     id,
     kind: "plan",
     status,
-    label: `Job ${id}`,
+    label: { kind: "text", text: `Job ${id}` },
     progress: { phase: "working", bytesDone: 0, itemsDone: 0 },
     createdAt: 1,
     attempt: 1,

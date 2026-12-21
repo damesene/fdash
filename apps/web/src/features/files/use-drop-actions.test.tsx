@@ -13,13 +13,13 @@ afterEach(cleanup);
 const dst: VfsPathDto = { rootId: "work", segments: ["dst"] };
 const items = [{ path: { rootId: "work", segments: ["src", "a.txt"] }, displayName: "a.txt" }];
 const plan = { id: "p1", title: "t", operations: [], conflictPolicy: "ask", requiresConfirmation: false };
-const job = { id: "j1", label: 'Copy "a.txt"', status: "queued" };
+const job = { id: "j1", label: { kind: "text", text: 'Copy "a.txt"' }, status: "queued" };
 
 function events(): FileActionEvents & { readonly log: string[] } {
   const log: string[] = [];
   return {
     log,
-    onStarted: (label) => void log.push(`started ${label}`),
+    onStarted: (label) => void log.push(`started ${label.kind === "text" ? label.text : label.kind}`),
     onUploading: (count) => void log.push(`uploading ${count}`),
     onUploaded: (report, total) =>
       void log.push(`uploaded ${report.uploaded}/${total}, ${report.unreadable.length} unreadable`),

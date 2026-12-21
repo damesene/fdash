@@ -24,7 +24,7 @@ const draftJob = {
   id: "d1",
   kind: "plan",
   status: "draft",
-  label: "Copy 1 item(s)",
+  label: { kind: "copy", items: { names: ["a"], count: 1 } },
   draft: { kind: "transfer", mode: "copy", sources: [path("media", "a.txt")] },
   progress: { phase: "scanning", bytesDone: 0, itemsDone: 0 },
   createdAt: 1,
