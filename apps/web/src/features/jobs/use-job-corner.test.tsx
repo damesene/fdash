@@ -1,12 +1,15 @@
 // @vitest-environment happy-dom
 import type { JobDto } from "@fdash/contracts";
 import { JOB_CARD_HIDE_MS } from "@fdash/web-core";
-import { act, renderHook } from "@testing-library/react";
+import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useJobCorner } from "./use-job-corner.ts";
 
 beforeEach(() => vi.useFakeTimers());
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 const job = (status: JobDto["status"]): JobDto => ({
   id: "a",
