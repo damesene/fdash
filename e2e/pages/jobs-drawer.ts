@@ -24,6 +24,19 @@ export class JobsDrawer {
     });
   }
 
+  /** The jobs list never scrolls sideways (the corner panel, the phone's sheet): content fits. */
+  async expectNoSidewaysScroll(): Promise<void> {
+    await expect(this.region).toBeVisible();
+    const areas = [this.region, ...((await this.sheet.isVisible()) ? [this.sheet] : [])];
+    for (const area of areas) {
+      const widths = await area.evaluate((element: { scrollWidth: number; clientWidth: number }) => ({
+        scroll: element.scrollWidth,
+        client: element.clientWidth,
+      }));
+      expect(widths.scroll, "the jobs list scrolls sideways").toBeLessThanOrEqual(widths.client);
+    }
+  }
+
   /** Shows the jobs: the indicator or the strip, else (a phone with nothing running) Alt+J. */
   async open(): Promise<void> {
     if (await this.region.isVisible()) return;

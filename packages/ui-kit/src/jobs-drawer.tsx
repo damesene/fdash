@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { cn } from "./cn.ts";
 import { type JobAction, JobActionButton } from "./job-action.tsx";
+import { ProgressBar } from "./progress-bar.tsx";
 
 export interface JobItem {
   readonly id: string;
@@ -61,24 +62,17 @@ export function JobsDrawer({
       ) : (
         <ul className="m-0 grid list-none gap-[0.4rem] p-0">
           {items.map((item) => (
+            // The name and its buttons share the first row; the state and the progress bar wrap
+            // below, so a long name or a narrow phone never makes the list scroll sideways (owner
+            // feedback 2026-12-21).
             <li
               key={item.id}
               aria-label={item.label}
-              className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto] items-center gap-3"
+              className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1"
             >
-              <span>{item.label}</span>
-              <span>{item.status}</span>
-              {item.showProgress ? (
-                <progress
-                  aria-label={progressLabel(item.label)}
-                  max={1}
-                  {...(item.fraction === undefined ? {} : { value: item.fraction })}
-                />
-              ) : null}
-              {item.detail === undefined ? null : (
-                <span className="col-[1/-2] text-sm opacity-80">{item.detail}</span>
-              )}
-              <span className="col-end-[-1] flex items-center justify-end gap-(--fd-control-gap)">
+              <span className="min-w-0">{item.label}</span>
+              {/* On touch the buttons' hit areas reach past them; the end padding keeps them inside. */}
+              <span className="flex items-center justify-end gap-(--fd-control-gap) coarse:pr-[calc((var(--fd-hit-area)-var(--fd-control-height))/2)]">
                 {item.actions.map((action) => (
                   <JobActionButton
                     key={action.id}
@@ -87,6 +81,19 @@ export function JobsDrawer({
                   />
                 ))}
               </span>
+              <span className="col-span-full flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+                <span className="min-w-0">{item.status}</span>
+                {item.showProgress ? (
+                  <ProgressBar
+                    label={progressLabel(item.label)}
+                    {...(item.fraction === undefined ? {} : { fraction: item.fraction })}
+                    className="min-w-16 flex-1"
+                  />
+                ) : null}
+              </span>
+              {item.detail === undefined ? null : (
+                <span className="col-span-full min-w-0 text-sm opacity-80">{item.detail}</span>
+              )}
             </li>
           ))}
         </ul>

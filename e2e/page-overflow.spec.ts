@@ -49,6 +49,12 @@ test("the reload notice, the jobs and a clipboard draft", async ({ page }) => {
   await app.press("Control+c");
   await app.clipboard.expectDrafts([`Copy · ${LONG_FILE_NAME}`]);
   await atEveryWidth(app, () => app.expectNoPageOverflow());
+  // The jobs list with the long draft (its Start and X beside the name) never scrolls sideways.
+  await app.jobs.open();
+  await atEveryWidth(app, async () => {
+    await app.expectNoPageOverflow();
+    await app.jobs.expectNoSidewaysScroll();
+  });
 });
 
 test("every dialog fits the window", async ({ page }) => {

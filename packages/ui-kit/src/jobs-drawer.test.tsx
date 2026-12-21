@@ -41,10 +41,11 @@ describe("JobsDrawer", () => {
     const drawer = screen.getByRole("region", { name: "Jobs" });
     expect(drawer.id).toBe("drawer");
     const job = within(drawer).getByRole("listitem", { name: "Copy 2 items" });
-    expect(within(job).getByRole("progressbar", { name: "Progress of Copy 2 items" })).toHaveProperty(
-      "value",
-      0.25,
-    );
+    expect(
+      within(job)
+        .getByRole("progressbar", { name: "Progress of Copy 2 items" })
+        .getAttribute("aria-valuenow"),
+    ).toBe("25");
     expect(job.textContent).toContain("Running");
     // The button reads "Cancel"; its accessible name says which job it cancels.
     const cancel = within(job).getByRole("button", { name: "Cancel Copy 2 items" });
