@@ -10,8 +10,9 @@ HOST="${BIND%:*}"
 PORT="${BIND##*:}"
 TLS_BIND="$HOST:$((PORT + 1))"
 VERSION="$(git describe --tags --always --dirty)"
-node tooling/preview/make-dummy-data.mjs .preview-data
 docker build --build-arg FDASH_VERSION="$VERSION" -t fdash:preview .
+# The data is reset only after the build, so the running preview keeps its folders until the restart.
+node tooling/preview/make-dummy-data.mjs .preview-data
 tooling/preview/make-dev-cert.sh .preview-data/tls "$HOST"
 docker rm -f fdash-preview-tls fdash-preview >/dev/null 2>&1 || true
 mkdir -p .preview-data/config
