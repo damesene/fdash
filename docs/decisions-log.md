@@ -348,3 +348,4 @@ Significant decisions get an ADR in `adr/` instead.
 - 2026-12-20: M4 recheck R4-6: `dropVerdict` takes the gesture (pointer and Shift; Shift counts only for the mouse) and reports `canMove`; `dropOutcome(verdict, pointer)` says transfer, ask or refused, and the drag layer only follows it.
 - 2026-12-20: M4 recheck R4-7: the dropped folder tree, empty folders included, is created as one job (`POST /plans/folders`, C-57); a file where a dropped folder goes is `ALREADY_EXISTS`, reported, and nothing is uploaded.
 - 2026-12-20: M4 recheck R4-8: e2e drops real folders from the disk over CDP `Input.dispatchDragEvent` (`FilePanel.dropFromDisk`), which Chromium hands over as folder entries.
+- 2026-12-21: Owner confirmed C-57: `POST /plans/folders` creates a dropped folder tree in one job, and a mkdir onto an existing non-folder is refused at plan time.
