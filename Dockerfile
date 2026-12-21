@@ -35,6 +35,8 @@ COPY --from=build /app/packages ./packages
 COPY --from=build /app/apps/server ./apps/server
 COPY --from=build /app/apps/worker ./apps/worker
 COPY --from=build /app/apps/plugin-host ./apps/plugin-host
+# Built-in plugins: manifest and bundled server entry per folder (brief 8.3).
+COPY --from=build /app/plugins ./plugins
 COPY --from=build /app/apps/web/dist ./apps/web/dist
 COPY --from=build /app/package.json ./package.json
 # State (configuration, settings, job database) lives in /config; it works without a mounted volume

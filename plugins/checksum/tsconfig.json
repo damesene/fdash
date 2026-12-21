@@ -1,0 +1,9 @@
+{
+  "extends": "../../tooling/tsconfig/pure.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "tsBuildInfoFile": "dist/.tsbuildinfo"
+  },
+  "include": ["src", "vite.config.ts"],
+  "references": [{ "path": "../../packages/plugin-sdk" }]
+}

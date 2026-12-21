@@ -4,6 +4,7 @@
   "private": true,
   "description": "Public, semver-versioned API for plugin authors.",
   "type": "module",
+  "sideEffects": false,
   "exports": {
     "./server": {
       "@fdash/source": "./src/server.ts",

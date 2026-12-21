@@ -1,0 +1,13 @@
+{
+  "name": "@fdash/plugin-checksum",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Built-in plugin: SHA-256 checksums of the selected files as a report.",
+  "type": "module",
+  "scripts": {
+    "build": "vite build"
+  },
+  "dependencies": {
+    "@fdash/plugin-sdk": "workspace:*"
+  }
+}

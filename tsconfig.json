@@ -13,6 +13,7 @@
     { "path": "apps/worker" },
     { "path": "apps/plugin-host" },
     { "path": "apps/web" },
+    { "path": "plugins/checksum" },
     { "path": "e2e" },
     { "path": "tooling/architecture" },
     { "path": "tooling/wit-codegen" }

@@ -1,0 +1,21 @@
+{
+  "id": "checksum",
+  "name": "Checksum",
+  "version": "1.0.0",
+  "sdk": "^0.1.0",
+  "description": "Computes SHA-256 checksums of the selected files and shows them as a report.",
+  "entry": { "server": "dist/server.js" },
+  "capabilities": { "requires": ["commands", "tasks", "files.read", "job.progress"], "uses": [] },
+  "activation": ["onCommand:checksum.sha256"],
+  "permissions": { "fs": "read", "network": [] },
+  "contributes": {
+    "commands": [
+      {
+        "id": "checksum.sha256",
+        "title": "SHA-256 checksums",
+        "placements": ["contextMenu", "palette"],
+        "when": "selectionCount > 0"
+      }
+    ]
+  }
+}
