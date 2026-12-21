@@ -1,6 +1,7 @@
 import { type Download, expect, type Locator, type Page } from "@playwright/test";
 import { ActionBarSettings } from "./action-bar-settings.ts";
 import { AnyLayout } from "./any-layout.ts";
+import { AppHeader } from "./app-header.ts";
 import { BrowserHistory } from "./browser-history.ts";
 import { ClipboardDrafts } from "./clipboard-drafts.ts";
 import { CoreTraffic } from "./core-traffic.ts";
@@ -36,6 +37,8 @@ export class FdashApp {
   readonly #page: Page;
   readonly left: FilePanel;
   readonly right: FilePanel;
+  /** The header: the app menu at the logo (Upload, Settings) and the tabs, one row. */
+  readonly header: AppHeader;
   readonly settings: SettingsDialog;
   readonly shortcuts: ShortcutsDialog;
   /** The "Action bar" settings page. */
@@ -78,6 +81,7 @@ export class FdashApp {
     this.#page = page;
     this.left = new FilePanel(page, "Left");
     this.right = new FilePanel(page, "Right");
+    this.header = new AppHeader(page);
     this.settings = new SettingsDialog(page);
     this.shortcuts = new ShortcutsDialog(page);
     this.actionBarSettings = new ActionBarSettings(page);
@@ -290,14 +294,10 @@ export class FdashApp {
     return this.messages.region;
   }
 
-  get uploadButton(): Locator {
-    return this.#page.getByRole("banner").getByRole("button", { name: "Upload" });
-  }
-
-  /** Uploads files into the active panel's folder through the Upload button and the file chooser. */
+  /** Uploads files into the active panel's folder through the app menu's Upload and the file chooser. */
   async upload(files: readonly { readonly name: string; readonly content: string }[]): Promise<void> {
     const chooser = this.#page.waitForEvent("filechooser");
-    await this.uploadButton.click();
+    await this.header.choose("Upload");
     await (await chooser).setFiles(
       files.map(({ name, content }) => ({ name, mimeType: "text/plain", buffer: Buffer.from(content) })),
     );
@@ -396,12 +396,13 @@ export class FdashApp {
       .toBe(scheme);
   }
 
-  /** Focus is back on the Settings button (where it was before the dialog opened). */
-  async expectSettingsButtonFocused(): Promise<void> {
-    await expect(this.#page.getByRole("button", { name: "Settings" })).toBeFocused();
+  /** Focus is back on the logo that opened the app menu (where it was before the dialog opened). */
+  async expectSettingsOpenerFocused(): Promise<void> {
+    await this.header.expectLogoFocused();
   }
 
+  /** Opens the settings from the app menu at the logo. */
   async openSettings(): Promise<void> {
-    await this.#page.getByRole("button", { name: "Settings" }).click();
+    await this.header.choose("Settings");
   }
 }

@@ -11,7 +11,7 @@ export {
 } from "./action-bar.ts";
 export * from "./action-bar-order.ts";
 export * from "./action-bar-plugins.ts";
-export { type BarBadge, type BarItem, functionKeyItems, headerItems } from "./bar-items.ts";
+export { type BarBadge, type BarItem, functionKeyItems } from "./bar-items.ts";
 export {
   BOOKMARK_COMMANDS,
   BOOKMARK_ROW_ITEMS,

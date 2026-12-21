@@ -6,13 +6,13 @@ import { STATUS_COMMANDS } from "../status/status-commands.ts";
 import { hotlistItems } from "../user-data/hotlist.ts";
 import { MENU_OPENING_COMMANDS, SELECTION_MENU_COMMAND_IDS, SORT_COMMAND_IDS } from "./action-bar.ts";
 import { ACTION_BAR_MODES, DEFAULT_ACTION_BAR_ORDER } from "./action-bar-order.ts";
-import { FUNCTION_KEY_ENTRIES, HEADER_ENTRIES } from "./bar-items.ts";
+import { FUNCTION_KEY_ENTRIES } from "./bar-items.ts";
 import { BOOKMARK_COMMANDS, BOOKMARK_ROW_ITEMS } from "./bookmark-commands.ts";
 import { BROWSE_COMMANDS } from "./browse-commands.ts";
 import { COMMAND_ICONS, commandIcon, GENERIC_COMMAND_ICON } from "./command-icons.ts";
 import type { Command } from "./command-registry.ts";
 import { FILE_COMMANDS } from "./file-commands.ts";
-import { FILE_MENU_COMMAND_IDS } from "./menus.ts";
+import { APP_MENU_COMMAND_IDS, FILE_MENU_COMMAND_IDS } from "./menus.ts";
 import { SHELL_COMMANDS } from "./shell-commands.ts";
 import { PATH_MENU_COMMAND_IDS, TAB_MENU_COMMAND_IDS, TAB_MENU_COMMANDS } from "./tab-commands.ts";
 
@@ -34,7 +34,7 @@ const byId = new Map(COMMANDS.map((command) => [command.id, command]));
 /** Listed before a command exists: F3 View arrives with the viewer plugins (M5), with the generic icon. */
 const NOT_YET_REGISTERED = new Set(["entry.view"]);
 
-/** Every list a menu, a bar, the header or a card draws commands from. */
+/** Every list a menu, a bar or a card draws commands from. */
 const LISTS: Readonly<Record<string, readonly string[]>> = {
   "file menu": FILE_MENU_COMMAND_IDS,
   "tab menu": TAB_MENU_COMMAND_IDS,
@@ -43,7 +43,7 @@ const LISTS: Readonly<Record<string, readonly string[]>> = {
   "selection menu": SELECTION_MENU_COMMAND_IDS,
   "action bar (browsing)": DEFAULT_ACTION_BAR_ORDER.browsing,
   "action bar (selection)": DEFAULT_ACTION_BAR_ORDER.selection,
-  header: HEADER_ENTRIES.map((entry) => entry.commandId),
+  "app menu": APP_MENU_COMMAND_IDS,
   // Every command a jobs bar chip or its All jobs button runs (owner decision 2026-12-21).
   "jobs bar": [
     "job.start",

@@ -1,35 +1,50 @@
-import { AppIcon, Button, LeadingIcon } from "@fdash/ui-kit";
+import { AppMenuButton, cn, TitleBar } from "@fdash/ui-kit";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { APP_ICON_SRC } from "../app-icon.ts";
 import type { HeaderModel } from "../layout-props.ts";
+import { SPLIT_COLUMNS } from "./split-columns.ts";
+
+export interface DesktopHeaderProps extends HeaderModel {
+  /** The left panel's share in percent (the splitter's ratio). */
+  readonly split: number;
+  /** Each panel's tab strip (`PanelTabs`), left and right. */
+  readonly tabs: readonly [ReactNode, ReactNode];
+}
 
 /**
- * The desktop header: the app icon and title and the header's commands on one row, each a button
- * with the command's icon and its text (owner decision 2026-12-20). The app's messages show in
- * the status line (owner decision 2026-12-21).
+ * The desktop header, one row (owner decision 2026-12-21) in the panels' columns: the app menu
+ * (the logo, "fdash" and a chevron; Upload and Settings) and the left panel's tabs above the left
+ * panel, and the right panel's tabs above the right one, after an empty space as wide as the menu,
+ * so both panels' tabs start at the same offset from their panel's edge (`--fd-tabs-offset`). It is
+ * the window's title bar under the Window Controls Overlay (`TitleBar`, ADR-0029): the OS buttons'
+ * insets stay free and its empty parts drag the window.
  */
-export function DesktopHeader({ actions, run }: HeaderModel) {
+export function DesktopHeader({ menuOpen, openMenu, split, tabs }: DesktopHeaderProps) {
   const { t } = useTranslation();
   return (
-    <header className="flex flex-wrap items-center gap-4 border-b border-border bg-header-bg px-3 py-1">
-      <h1 className="m-0 flex items-center gap-1.5 text-base font-semibold">
-        <AppIcon src={APP_ICON_SRC} />
-        {t("app.title")}
-      </h1>
-      <div className="ml-auto flex min-w-0 items-center gap-4">
-        {actions.map((action) => (
-          <Button
-            key={action.commandId}
-            className="min-w-0"
-            aria-label={action.name === action.label ? undefined : action.name}
-            disabled={!action.enabled}
-            onClick={() => run(action.commandId)}
-          >
-            <LeadingIcon name={action.icon} />
-            <span className="block min-w-0 truncate">{action.label}</span>
-          </Button>
-        ))}
+    <TitleBar>
+      <div className={cn(SPLIT_COLUMNS, "h-full")} style={{ "--split": `${split}%` }}>
+        <div className="flex min-w-0">
+          <div className="flex w-(--fd-tabs-offset) shrink-0 items-center pr-1 pl-[calc(var(--fd-titlebar-start)+var(--fd-space))]">
+            <h1 className="m-0 flex min-w-0 flex-1 text-base">
+              <AppMenuButton
+                iconSrc={APP_ICON_SRC}
+                name={t("app.title")}
+                showName
+                expanded={menuOpen}
+                onOpen={openMenu}
+              />
+            </h1>
+          </div>
+          {tabs[0]}
+        </div>
+        <span aria-hidden="true" className="w-px bg-border" />
+        <div className="flex min-w-0 pr-(--fd-titlebar-end)">
+          <span aria-hidden="true" className="w-(--fd-tabs-offset) shrink-0" />
+          {tabs[1]}
+        </div>
       </div>
-    </header>
+    </TitleBar>
   );
 }

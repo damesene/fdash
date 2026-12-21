@@ -1,10 +1,15 @@
 import type { JobDto } from "@fdash/contracts";
 import type { CountBadge, JobTileItem } from "@fdash/ui-kit";
-import { type JobsBarItem, type JobsSummary, jobsBarAllItem, jobsBarItems } from "@fdash/web-core";
+import {
+  type BarItem,
+  type JobsBarItem,
+  type JobsSummary,
+  jobsBarAllItem,
+  jobsBarItems,
+} from "@fdash/web-core";
 import type { TFunction } from "i18next";
 import { draftTitle } from "./app-shell-parts.ts";
 import { type JobCommandEnabled, statusText } from "./job-status.ts";
-import { itemName } from "./layouts/header-actions.ts";
 
 /** The accessible name of each glyph command of a chip; `{{label}}` is the job's label. */
 const NAMES: Readonly<Record<NonNullable<JobsBarItem["leadCommandId" | "endCommandId"]>, string>> = {
@@ -153,4 +158,11 @@ export function jobsButtonModel(
     expanded: list.open,
     controls: list.panelId,
   };
+}
+
+/** A bar item's accessible name: its label and what its counts mean ("All jobs (2 running)"). */
+function itemName(t: TFunction, item: BarItem): string {
+  const label = t(item.labelKey);
+  const counts = (item.nameParts ?? []).map((part) => t(part.labelKey, { count: part.count }));
+  return counts.length === 0 ? label : t("app.namedCounts", { label, counts: counts.join(", ") });
 }

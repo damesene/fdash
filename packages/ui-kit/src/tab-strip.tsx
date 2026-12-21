@@ -6,6 +6,7 @@ import { type FileIconType, FileTypeIcon } from "./file-type-icon.tsx";
 import { IconButton } from "./icon-button.tsx";
 import { Icon } from "./icons.tsx";
 import { type MenuAnchor, pointAnchor } from "./menu.tsx";
+import { NO_DRAG_REGION } from "./window-region.ts";
 
 export interface TabStripTab {
   readonly id: string;
@@ -46,17 +47,21 @@ export interface TabStripProps {
 }
 
 /**
- * The tabs of a panel. Tabs are switched with the keymap (Alt+, and Alt+.) or the mouse; they never
- * take keyboard focus themselves, so focus stays in the file list.
+ * The tabs of a panel, drawn in the header (owner decision 2026-12-21; the header gives the
+ * background and the line under it). Tabs are switched with the keymap (Alt+, and Alt+.) or the
+ * mouse; they never take keyboard focus themselves, so focus stays in the file list.
  */
 export function TabStrip(props: TabStripProps) {
   // The tab a pointer went down on, until the press reaches the strip itself (it bubbles there).
   const pressedTab = useRef<string | null>(null);
   return (
     <div
+      data-testid="tab-strip-scroller"
       className={cn(
-        "flex min-w-0 items-center overflow-x-auto overflow-y-hidden border-b border-border bg-tabs-bg [scrollbar-width:none]",
+        "flex min-w-0 items-center self-stretch overflow-x-auto overflow-y-hidden [scrollbar-width:none] fine:items-stretch",
         "coarse:h-strip coarse:gap-(--fd-control-gap) coarse:px-1",
+        // It sits in the header, the window's title bar (`TitleBar`): it scrolls, so no drag region.
+        NO_DRAG_REGION,
       )}
       onPointerDown={() => {
         props.onTabPress?.(pressedTab.current);
@@ -68,7 +73,7 @@ export function TabStrip(props: TabStripProps) {
       <div
         role="tablist"
         aria-label={props.label}
-        className="flex shrink-0 items-center coarse:gap-(--fd-control-gap)"
+        className="flex shrink-0 items-center fine:items-stretch coarse:gap-(--fd-control-gap)"
       >
         {props.tabs.map((tab) => {
           const selected = tab.id === props.activeTabId;

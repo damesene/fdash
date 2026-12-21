@@ -4,7 +4,6 @@ import {
   backEndsSelection,
   clipboardDrafts,
   type DeviceSettingsStore,
-  headerItems,
   INITIAL_QUESTION_STATE,
   type NavigationController,
   nameCollator,
@@ -39,10 +38,8 @@ import { useShellMenus } from "../features/shell/use-shell-menus.ts";
 import { useShellNotices } from "../features/shell/use-shell-notices.ts";
 import { useWorkspace, type WorkspaceStore } from "../features/workspace/workspace-store.ts";
 import { standingMessages } from "./app-shell-parts.ts";
-import { commandView } from "./command-icon.ts";
 import { jobsModel } from "./job-items.ts";
 import { JobQuestions } from "./job-questions.tsx";
-import { headerActions } from "./layouts/header-actions.ts";
 import { LAYOUTS } from "./layouts/layouts.ts";
 import { PluginDialogs } from "./plugin-dialogs.tsx";
 import { ShellDialogs, shellDialogOpen } from "./shell-dialogs.tsx";
@@ -214,12 +211,8 @@ export function AppShell({
       {Composition === null ? null : (
         <Composition
           header={{
-            actions: headerActions(
-              t,
-              headerItems((commandId) => registry.isEnabled(commandId, commandContext)),
-              (commandId) => commandView(t, registry, commandId, commandContext),
-            ),
-            run,
+            menuOpen: menus.menu?.kind === "app",
+            openMenu: (anchor) => menus.setMenu({ kind: "app", anchor }),
           }}
           frame={{
             top: reloadSuggested ? (

@@ -1,5 +1,5 @@
 import type { BookmarkDto, RootDto, TabSetDto, VfsPathDto } from "@fdash/contracts";
-import { cn, PullIndicator, TabStrip } from "@fdash/ui-kit";
+import { cn, PullIndicator } from "@fdash/ui-kit";
 import {
   activeTab,
   currentPageIndex,
@@ -7,7 +7,6 @@ import {
   type Page,
   type PagerView,
   pages,
-  singleTabStrip,
   type TabLocation,
   type WorkspaceState,
 } from "@fdash/web-core";
@@ -19,7 +18,7 @@ import { useTouchGestures } from "../../../features/gestures/use-touch-gestures.
 import type { PanelView } from "../../../features/panel/use-panel-view.ts";
 import type { BookmarkRowActions } from "../../bookmark-rows.tsx";
 import { BookmarksView } from "../../bookmarks-view.tsx";
-import { type Formats, type ListEvents, TabPathBar, tabIcon, tabTitle } from "../../panel-parts.tsx";
+import { type Formats, type ListEvents, TabPathBar } from "../../panel-parts.tsx";
 import { Pager } from "./pager.tsx";
 import { NeighbourTab, PAGE, pageKey, ShownTab } from "./single-pages.tsx";
 
@@ -36,14 +35,11 @@ export interface SingleWorkspaceProps {
   readonly focusToken: number;
   readonly editToken: number;
   readonly list: ListEvents;
-  readonly onActivateTab: (tabId: string) => void;
-  readonly onNewTab: () => void;
   readonly onNavigate: (location: TabLocation) => void;
   readonly onSubmitPath: (text: string) => void;
   readonly onPathDone: () => void;
   /** The pager came to rest on page `index` of `pages(workspace)`. */
   readonly onSnap: (index: number) => void;
-  readonly onTabMenu: (tabId: string) => void;
   /** Opens the path menu (a long-press on the path, or its ⋮ button, at `anchor`). */
   readonly onPathMenu: (anchor?: HTMLElement) => void;
   /** The path row's star: the shown tab's bookmark hotlist (a sheet on touch). */
@@ -62,53 +58,26 @@ export interface SingleWorkspaceProps {
 }
 
 /**
- * The workspace of the single layout (brief 11.2, 11.7): one tab strip for both panels' tabs, the
- * shown tab's path bar, its tabs as horizontally paged views with the phantom "Bookmarks" and "New
- * tab" pages. The header, the jobs row, the status line and the action bar belong to `SingleLayout`.
+ * The workspace of the single layout (brief 11.2, 11.7): the shown tab's path bar, its tabs as
+ * horizontally paged views with the phantom "Bookmarks" and "New tab" pages. The header with the
+ * tab strip (`PhoneTabs`), the jobs row, the status line and the action bar belong to `SingleLayout`.
  */
 export function SingleWorkspace(props: SingleWorkspaceProps) {
   const { t } = useTranslation();
   const { workspace } = props;
   const shown = activeTab(workspace);
   const panelName = (panel: 0 | 1) => (panel === 0 ? t("panel.left") : t("panel.right"));
-  const [strip, setStrip] = useState<HTMLElement | null>(null);
   const [pathArea, setPathArea] = useState<HTMLElement | null>(null);
-  const [pressedTab, setPressedTab] = useState<string | null>(null);
   // The shown list's scrolling element: pull to refresh starts only at its top, read when the
   // finger goes down (a tab shown after another was scrolled starts at its own top, W-2).
   const shownList = useRef<HTMLDivElement | null>(null);
   const pull = usePullToRefresh(props.view.fetching, props.onRefresh);
-  // While items are dragged, the strip's tabs are drop targets that spring open (owner decision
-  // 2026-12-21); the drag layer says which one is under the finger.
-  const { zones, highlight, dragging } = useDropState();
-  useTouchGestures(strip, {
-    viewportWidth: props.viewportWidth,
-    onLongPress: () => {
-      if (pressedTab !== null) props.onTabMenu(pressedTab);
-    },
-  });
+  // A swipe pages only while no items are dragged.
+  const { dragging } = useDropState();
   useTouchGestures(pathArea, { viewportWidth: props.viewportWidth, onLongPress: () => props.onPathMenu() });
 
   const all = pages(workspace);
   const current = currentPageIndex(workspace, props.pagerView);
-  const stripTabs = singleTabStrip(workspace).flatMap((item, index, items) => {
-    if (item.kind === "separator") return [];
-    const tab = findTab(workspace, item.tabId);
-    // The separator goes before the second panel's first tab.
-    const separatorBefore = items[index - 1]?.kind === "separator";
-    return tab === undefined
-      ? []
-      : [
-          {
-            id: tab.id,
-            title: tabTitle(tab.location, props.roots, t("panel.roots")),
-            ...tabIcon(tab.location),
-            locked: tab.locked,
-            separatorBefore,
-          },
-        ];
-  });
-
   const renderPage = (page: Page, index: number) => {
     if (page.kind === "bookmarks") {
       return (
@@ -151,22 +120,7 @@ export function SingleWorkspace(props: SingleWorkspaceProps) {
   };
 
   return (
-    <div className="relative grid h-full min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_minmax(0,1fr)]">
-      <div ref={setStrip} className="min-w-0">
-        <TabStrip
-          label={t("single.tabs")}
-          tabs={stripTabs}
-          activeTabId={props.pagerView.bookmarksShown ? "" : shown.id}
-          lockedLabel={t("panel.locked")}
-          newTabLabel={t("panel.newTab")}
-          onActivate={props.onActivateTab}
-          onNewTab={props.onNewTab}
-          onTabPress={setPressedTab}
-          onTabMenu={props.onTabMenu}
-          tabRef={(tabId, element) => zones.tab(tabId, element)}
-          dropTabId={highlight?.kind === "tab" ? highlight.tabId : null}
-        />
-      </div>
+    <div className="relative grid h-full min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)]">
       <div ref={setPathArea} className="min-w-0">
         <TabPathBar
           tab={shown}

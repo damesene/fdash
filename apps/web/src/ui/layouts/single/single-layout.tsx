@@ -17,11 +17,12 @@ import { JobsLineButton, PanelStatusLine, statusLineMessages } from "../status-l
 import { JobsSheet } from "./jobs-sheet.tsx";
 import { PhoneActionBar } from "./phone-action-bar.tsx";
 import { PhoneHeader } from "./phone-header.tsx";
+import { PhoneTabs } from "./phone-tabs.tsx";
 import { SingleWorkspace } from "./single-workspace.tsx";
 
 /**
- * The single layout (brief 11.2, 11.7): the phone header, the shown tab with its tab strip, path
- * bar and paged tabs and, from the bottom (owner decision 2026-12-21), the action bar, the low
+ * The single layout (brief 11.2, 11.7): the phone header (the app menu and the tab strip, one row,
+ * owner decision 2026-12-21), the shown tab's path bar and paged tabs and, from the bottom (owner decision 2026-12-21), the action bar, the low
  * status line (the count, or the app's message in its place, and the wide Jobs button at its end)
  * and the jobs row while something is pending. Which page the pager shows (the phantom
  * "Bookmarks" page) is this layout's own state.
@@ -39,10 +40,29 @@ export function SingleLayout({ frame, header, workspace: model, bar, status, job
 
   const active = workspace.activePanel;
   const handlers = model.handlers(active);
+  const activateTab = (tabId: string) => {
+    setPagerView(INITIAL_PAGER_VIEW);
+    handlers.onActivateTab(tabId);
+  };
   return (
     <ShellFrame
       slots={frame}
-      header={<PhoneHeader {...header} />}
+      header={
+        <PhoneHeader
+          {...header}
+          tabs={
+            <PhoneTabs
+              workspace={workspace}
+              bookmarksShown={pagerView.bookmarksShown}
+              roots={model.roots}
+              onActivateTab={activateTab}
+              onNewTab={handlers.onNewTab}
+              onTabMenu={handlers.onTabMenu}
+              viewportWidth={model.viewportWidth}
+            />
+          }
+        />
+      }
       bar={
         <>
           <JobsBarSlot jobs={jobs} />
@@ -74,11 +94,6 @@ export function SingleLayout({ frame, header, workspace: model, bar, status, job
           focusToken={signals.focusTokens[active]}
           editToken={signals.editTokens[active]}
           list={model.listEvents(active)}
-          onActivateTab={(tabId) => {
-            setPagerView(INITIAL_PAGER_VIEW);
-            handlers.onActivateTab(tabId);
-          }}
-          onNewTab={handlers.onNewTab}
           onNavigate={handlers.onNavigate}
           onSubmitPath={handlers.onSubmitPath}
           onPathDone={handlers.onPathDone}
@@ -92,7 +107,6 @@ export function SingleLayout({ frame, header, workspace: model, bar, status, job
             for (const action of outcome.actions) store.dispatch(action);
             setPagerView(outcome.view);
           }}
-          onTabMenu={handlers.onTabMenu}
           onPathMenu={(anchor) =>
             model.onMenu(anchor === undefined ? { kind: "path" } : { kind: "path", anchor })
           }

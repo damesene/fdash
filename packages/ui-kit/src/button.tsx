@@ -3,6 +3,7 @@ import { cva, type VariantProps } from "class-variance-authority";
 import type { ButtonHTMLAttributes, Ref } from "react";
 import { cn } from "./cn.ts";
 import { HIT_AREA } from "./hit-area.ts";
+import { NO_DRAG_REGION } from "./window-region.ts";
 
 /** Classes of a button by variant and size; also used by toolbar buttons and menu items. */
 export const buttonVariants = cva(
@@ -12,6 +13,8 @@ export const buttonVariants = cva(
     "outline-none focus-visible:ring-2 focus-visible:ring-accent",
     "disabled:pointer-events-none disabled:opacity-50 aria-disabled:opacity-50",
     HIT_AREA,
+    // Clickable inside the window's title bar (the header, `TitleBar`).
+    NO_DRAG_REGION,
   ],
   {
     variants: {

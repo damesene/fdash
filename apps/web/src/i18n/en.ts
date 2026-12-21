@@ -4,8 +4,6 @@ export const EN = {
     title: "fdash",
     reloadMessage: "A new version of fdash is available.",
     reload: "Reload",
-    settings: "Settings",
-    upload: "Upload",
     /** A button's accessible name with what its counts mean: "All jobs (2 running, 1 failed)". */
     namedCounts: "{{label}} ({{counts}})",
     reconnecting: "Connection lost, reconnecting…",
@@ -165,7 +163,15 @@ export const EN = {
     copied: "Path copied.",
     copyFailed: "The path could not be copied.",
   },
-  menus: { file: "File actions", path: "Path", more: "More actions", sort: "Sort", selection: "Selection" },
+  menus: {
+    file: "File actions",
+    path: "Path",
+    /** The app menu at the logo in the header (its accessible name; the sheet's heading on a phone). */
+    app: "fdash",
+    more: "More actions",
+    sort: "Sort",
+    selection: "Selection",
+  },
   actionBar: {
     label: "Actions",
     done: "Done",
@@ -481,7 +487,7 @@ export const EN = {
       delete: "Delete",
     },
     folder: { create: "New folder" },
-    file: { upload: "Upload files" },
+    file: { upload: "Upload" },
     clipboard: {
       copy: "Copy to clipboard",
       cut: "Cut to clipboard",
@@ -559,7 +565,7 @@ export const EN = {
       removeItem: "Remove this bookmark",
     },
     bookmarks: { show: "Show bookmarks", hotlist: "Bookmark hotlist" },
-    settings: { open: "Open settings" },
+    settings: { open: "Settings" },
     root: { chooseLeft: "Choose root for left panel", chooseRight: "Choose root for right panel" },
     path: { edit: "Edit path", copy: "Copy path" },
     view: {

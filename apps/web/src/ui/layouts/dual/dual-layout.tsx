@@ -1,4 +1,4 @@
-import { Splitter } from "@fdash/ui-kit";
+import { cn, Splitter } from "@fdash/ui-kit";
 import { useTranslation } from "react-i18next";
 import type { LayoutProps } from "../layout-props.ts";
 import { ShellFrame } from "../shell-frame.tsx";
@@ -7,11 +7,13 @@ import { DesktopHeader } from "./desktop-header.tsx";
 import { FunctionKeys } from "./function-keys.tsx";
 import { JobsCorner } from "./jobs-corner.tsx";
 import { Panel } from "./panel.tsx";
+import { PanelTabs } from "./panel-tabs.tsx";
+import { SPLIT_COLUMNS } from "./split-columns.ts";
 import { useSplit } from "./use-split.ts";
 
 /**
- * The dual layout (brief 11.2, 11.6): the desktop header, two panels side by side with a splitter
- * between them (the ratio per device, owner decision 2026-12-20) and, from the bottom (owner
+ * The dual layout (brief 11.2, 11.6): the desktop header with each panel's tabs above it (owner
+ * decision 2026-12-21), two panels side by side with a splitter between them (the ratio per device, owner decision 2026-12-20) and, from the bottom (owner
  * decision 2026-12-21), the function-key bar, the two panels' status lines side by side (the right
  * one with the app's message and the All jobs button at its end), the jobs row across both panels
  * while something is pending, and the jobs panel rising from the top of those.
@@ -43,6 +45,21 @@ export function DualLayout({ frame, header, workspace: model, bar, status, jobs 
       />
     );
   };
+  const tabsAt = (panel: 0 | 1) => {
+    const handlers = model.handlers(panel);
+    return (
+      <PanelTabs
+        index={panel}
+        panel={workspace.panels[panel]}
+        roots={model.roots}
+        onActivateTab={handlers.onActivateTab}
+        onNewTab={handlers.onNewTab}
+        onTabMenu={handlers.onTabMenu}
+        onTabClose={handlers.onTabClose}
+        viewportWidth={model.viewportWidth}
+      />
+    );
+  };
   const panelAt = (panel: 0 | 1) => (
     <Panel
       index={panel}
@@ -63,14 +80,11 @@ export function DualLayout({ frame, header, workspace: model, bar, status, jobs 
   return (
     <ShellFrame
       slots={frame}
-      header={<DesktopHeader {...header} />}
+      header={<DesktopHeader {...header} split={split.ratio} tabs={[tabsAt(0), tabsAt(1)]} />}
       bar={
         <div className="relative flex min-w-0 flex-col">
           <JobsCorner jobs={jobs}>
-            <div
-              className="grid min-w-0 grid-cols-[minmax(0,var(--split))_auto_minmax(0,1fr)]"
-              style={{ "--split": `${split.ratio}%` }}
-            >
+            <div className={SPLIT_COLUMNS} style={{ "--split": `${split.ratio}%` }}>
               {statusAt(0)}
               <span aria-hidden="true" className="w-px bg-border" />
               {statusAt(1)}
@@ -82,10 +96,7 @@ export function DualLayout({ frame, header, workspace: model, bar, status, jobs 
         </div>
       }
     >
-      <main
-        className="grid min-h-0 min-w-0 flex-1 grid-cols-[minmax(0,var(--split))_auto_minmax(0,1fr)]"
-        style={{ "--split": `${split.ratio}%` }}
-      >
+      <main className={cn(SPLIT_COLUMNS, "min-h-0 flex-1")} style={{ "--split": `${split.ratio}%` }}>
         {panelAt(0)}
         <Splitter
           label={t("panel.split")}

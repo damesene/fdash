@@ -7,7 +7,9 @@ import { Pwa } from "./pages/pwa.ts";
 
 /** The installable app (brief 11.9). Playwright's Chromium on 127.0.0.1 is a secure context. */
 
-test("links a valid manifest with icons and a share target for files", async ({ page }) => {
+test("links a valid manifest with icons, a share target for files and the title bar overlay", async ({
+  page,
+}) => {
   const app = new FdashApp(page);
   const pwa = new Pwa(page);
   await app.open();
@@ -15,6 +17,9 @@ test("links a valid manifest with icons and a share target for files", async ({ 
   expect(manifest.url).toBe("/manifest.webmanifest");
   expect(manifest.contentType).toMatch(/^application\/manifest\+json/);
   expect(manifest.body).toMatchObject({ name: "fdash", start_url: "/", scope: "/", display: "standalone" });
+  // An installed desktop app draws its tabs in the title bar next to the OS window buttons; where
+  // the overlay is not supported, `display` applies (ADR-0029).
+  expect(manifest.body.display_override).toEqual(["window-controls-overlay"]);
   const sizes = (manifest.body.icons ?? []).map((icon) => icon.sizes);
   expect(sizes).toEqual(expect.arrayContaining(["192x192", "512x512"]));
   for (const icon of manifest.body.icons ?? []) {
