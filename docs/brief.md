@@ -918,6 +918,7 @@ These behaviours are acceptance criteria for M4. All thresholds are constants in
 ### 11.10 Accessibility and i18n
 
 - The file list uses grid or listbox ARIA semantics with a roving tabindex and a visible focus indicator.
+- Each tab strip is a WAI-ARIA tab list (audit 2026-12-21): one tab stop, the active tab; Left and Right (Home and End) move focus between the tabs, Enter or Space activates the focused tab, Tab goes on to what follows; the app's tab keys (Alt+comma, Alt+period, Alt+number) work there too.
 - All UI strings go through i18next; English is the only locale in v1. Dates and sizes are formatted with `Intl`.
 
 ### 11.11 Plugin changes and restart

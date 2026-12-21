@@ -125,6 +125,18 @@ export class FilePanel extends FileRows {
     return this.tabStrip.getByRole("tab", { selected: true });
   }
 
+  /**
+   * The strip is a WAI-ARIA tab list: the tab `name` has keyboard focus, and the active tab is the
+   * strip's only tab stop (the focused tab is one too while focus moves inside the strip).
+   */
+  async expectTabFocused(name: string): Promise<void> {
+    await expect(this.tab(name)).toBeFocused();
+    const tabIndexes = await Promise.all(
+      (await this.tabStrip.getByRole("tab").all()).map((tab) => tab.getAttribute("tabindex")),
+    );
+    expect(tabIndexes.filter((value) => value === "0")).toHaveLength(1);
+  }
+
   /** Clicking the tab `name` makes it active without moving or resizing any tab. */
   async expectTabsStayWhenClicking(name: string): Promise<void> {
     await expectTabsStayWhenSwitching(this.tabs, this.activeTab, () => this.tab(name).click());

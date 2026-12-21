@@ -149,6 +149,49 @@ test("manages tabs with Alt+T, Alt+W, Alt+comma, Alt+period and Alt+number", asy
   await expect(app.left.tabs).toHaveCount(2);
 });
 
+test("switches tabs with the keyboard alone: one tab stop per strip, arrows move, Enter and Space activate", async ({
+  page,
+}) => {
+  const app = new FdashApp(page);
+  await openMedia(app);
+  await app.press("Alt+t", "Enter");
+  await expect(app.left.activeTab).toHaveAccessibleName("Documents");
+  await app.press("Alt+1");
+  await expect(app.left.activeTab).toHaveAccessibleName("media");
+  // Tab enters the left strip on its active tab.
+  await app.header.focusLogo();
+  await app.press("Tab");
+  await app.left.expectTabFocused("media");
+  // Arrows move focus without activating; Enter activates the focused tab, focus stays on it.
+  await app.press("ArrowRight");
+  await app.left.expectTabFocused("Documents");
+  await expect(app.left.activeTab).toHaveAccessibleName("media");
+  await app.press("Enter");
+  await expect(app.left.activeTab).toHaveAccessibleName("Documents");
+  await app.left.expectFolder("Documents");
+  await app.left.expectTabFocused("Documents");
+  await app.press("Home");
+  await app.left.expectTabFocused("media");
+  await app.press("Space");
+  await expect(app.left.activeTab).toHaveAccessibleName("media");
+  await app.press("End");
+  await app.left.expectTabFocused("Documents");
+  await app.press("ArrowRight");
+  await app.left.expectTabFocused("media");
+  // Tab leaves the strip for the next one (the right panel's, in the header) and Shift+Tab returns.
+  await app.press("Tab");
+  await app.right.expectTabFocused("Roots");
+  await app.press("Shift+Tab");
+  await app.left.expectTabFocused("media");
+  // The app's own tab keys still work there, and the tab stop follows the active tab.
+  await app.press("Alt+Period");
+  await expect(app.left.activeTab).toHaveAccessibleName("Documents");
+  await app.press("Shift+Tab");
+  await app.header.expectLogoFocused();
+  await app.press("Tab");
+  await app.left.expectTabFocused("Documents");
+});
+
 test("keeps the browser's own function keys away (F3, F5, F7 do not reload or search)", async ({ page }) => {
   const app = new FdashApp(page);
   await openMedia(app);

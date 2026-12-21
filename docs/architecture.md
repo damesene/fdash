@@ -461,6 +461,18 @@ it is a drag region and every ui-kit control in it is not (`window-region.ts`). 
 buttons are never drawn in HTML. The header sits inside the drag layer, so its tabs are drop
 targets.
 
+**Tab keyboard** (WAI-ARIA tabs, audit 2026-12-21): each `TabStrip` is a tab list built on Radix
+`RovingFocus` with one tab stop, the active tab (`tabIndex` 0; the strip, the close buttons and
+New tab are not in the Tab order). Left and Right move focus between the tabs (wrapping), Home and
+End to the first and last; Enter or Space activates the focused tab (its button's click) and focus
+stays on it. While focus moves inside the strip the focused tab is the stop, so Tab leaves from
+there; when focus leaves the strip or another tab becomes active (Alt+comma, Alt+period, a click)
+the stop returns to the active tab. The app's keymap leaves plain keys on a tab alone and still
+runs chords with modifiers there. Tab from a strip goes on in DOM order (the left strip, then the
+right one, then the panels' path rows). On the dual layout the active tab's `aria-controls` names
+its panel's `section` (`panelElementId`, `layouts/dual/panel-element-id.ts`); the single layout's
+one strip has none (its pages are a pager, no one element shows the active tab's content).
+
 **Tabs** (owner decisions 2026-12-21): ui-kit `TabStrip` draws each tab as `StripTab`. With a
 mouse they are browser tabs: rounded top corners, the active tab of each panel in its path row's
 colour (`--fd-tab-active-bg`) with a border without a bottom edge, joining the path row below

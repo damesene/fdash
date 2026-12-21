@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { useDropState } from "../../../features/drag/drop-zones.ts";
 import { useTouchGestures } from "../../../features/gestures/use-touch-gestures.ts";
 import { stripTabs } from "../../strip-tabs.ts";
+import { panelElementId } from "./panel-element-id.ts";
 
 export interface PanelTabsProps {
   readonly index: PanelIndex;
@@ -52,6 +53,7 @@ export function PanelTabs(props: PanelTabsProps) {
           canCloseTab(props.workspace, tabId),
         )}
         activeTabId={props.panel.activeTabId}
+        controls={panelElementId(props.index)}
         panelActive={props.active}
         lockedLabel={t("panel.locked")}
         newTabLabel={t("panel.newTab")}
