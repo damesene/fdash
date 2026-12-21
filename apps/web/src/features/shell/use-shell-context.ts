@@ -83,6 +83,7 @@ export interface ShellContextDeps {
   readonly saveSettingsPatch: (patch: { readonly homeFolder: VfsPathDto }, done: string) => void;
   readonly saveTabSet: () => void;
   readonly showBookmarks: () => void;
+  readonly showBookmarksPage: () => void;
   readonly openHotlist: () => void;
   readonly settingsAvailable: boolean;
   readonly openSettings: () => void;
@@ -232,6 +233,7 @@ export function useShellContext(deps: ShellContextDeps) {
     setHome: (path) => deps.saveSettingsPatch({ homeFolder: path }, t("tabMenu.homeSet")),
     saveTabSet: deps.saveTabSet,
     showBookmarks: deps.showBookmarks,
+    showBookmarksPage: deps.showBookmarksPage,
     openHotlist: deps.openHotlist,
     settingsAvailable: deps.settingsAvailable,
     openSettings: deps.openSettings,

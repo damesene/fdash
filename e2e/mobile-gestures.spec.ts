@@ -11,9 +11,10 @@ import {
 import { FdashApp } from "./pages/fdash-app.ts";
 
 /**
- * Brief 11.7 items 3, 4, 10 and 11 on a phone: the direction lock, edge exclusion, pull to refresh,
- * compact rows, 44 px touch targets and a list that never scrolls sideways; presses on empty space
- * act on nothing (M4 review W-1, W-6) and the layout of the parts (W-3 to W-5).
+ * Brief 11.7 items 3, 4, 10 and 11 on a phone: the direction lock, the left edge swipe to the
+ * "Bookmarks" page (owner decision 2026-12-21), pull to refresh, compact rows, 44 px touch targets
+ * and a list that never scrolls sideways; presses on empty space act on nothing (M4 review W-1,
+ * W-6) and the layout of the parts (W-3 to W-5).
  */
 
 test.beforeEach(() => {
@@ -41,17 +42,110 @@ test("a mostly vertical gesture only scrolls the list, never turns the page", as
   await app.single.expectSettled();
 });
 
-test("a gesture from the screen edge is left to the system", async ({ page }) => {
+/** Three tabs: many, src, dst; src (the middle one) is shown. */
+async function openThreeTabs(app: FdashApp): Promise<void> {
+  await openTwoTabs(app);
+  await app.single.tapTab("src");
+  await app.single.newTab();
+  await app.single.goTo("/work/dst");
+  await app.single.expectFolder("dst");
+  await app.single.expectTabNames(["many", "src", "dst", "Roots"]);
+  await app.single.tapTab("src");
+  await app.single.expectFolder("src");
+}
+
+test("a swipe from the left edge opens the Bookmarks page from a middle and the last tab", async ({
+  page,
+}) => {
+  const app = new FdashApp(page);
+  await openThreeTabs(app);
+  await app.single.swipeFromLeftEdge();
+  await app.single.expectBookmarksPageShown(true);
+  await app.single.bookmarksPage.expectGroup("Roots", ["media", "archive", "work"]);
+  // Tapping a tab leaves the page; the tabs are as they were.
+  await app.single.tapTab("dst");
+  await app.single.expectFolder("dst");
+  await app.single.expectBookmarksPageShown(false);
+  await app.single.expectTabNames(["many", "src", "dst", "Roots"]);
+  await app.single.swipeFromLeftEdge();
+  await app.single.expectBookmarksPageShown(true);
+  // Swiping left from it shows the first tab, as from the Bookmarks page before the first tab.
+  await app.single.swipeLeft();
+  await expect(app.single.activeTab).toHaveAccessibleName("many");
+});
+
+test("the Bookmarks page follows a finger from the left edge, then opens or springs back", async ({
+  page,
+}) => {
+  const app = new FdashApp(page);
+  await openThreeTabs(app);
+  const width = app.viewportWidth();
+  // Past a quarter of the width: the page is drawn left of the tab, in step with the finger.
+  const far = await app.single.dragFromLeftEdge(0.4);
+  expect(far.bookmarksX).not.toBeNull();
+  expect(far.bookmarksX ?? 0).toBeGreaterThan(-width * 0.7);
+  expect(far.bookmarksX ?? 0).toBeLessThan(-width * 0.5);
+  await far.release();
+  await app.single.expectBookmarksPageShown(true);
+  // Less than a quarter, slowly: it springs back to the tab.
+  await app.single.tapTab("src");
+  await app.single.expectFolder("src");
+  const short = await app.single.dragFromLeftEdge(0.15);
+  expect(short.bookmarksX).not.toBeNull();
+  await short.release();
+  await app.single.expectSettled();
+  await expect(app.single.activeTab).toHaveAccessibleName("src");
+  await app.single.expectBookmarksPageShown(false);
+});
+
+test("a swipe from inside the screen on a middle tab turns to the previous tab", async ({ page }) => {
+  const app = new FdashApp(page);
+  await openThreeTabs(app);
+  await app.single.swipeRight();
+  await expect(app.single.activeTab).toHaveAccessibleName("many");
+  await app.single.expectBookmarksPageShown(false);
+});
+
+test("a swipe from the first tab opens the Bookmarks page from the edge and from inside", async ({
+  page,
+}) => {
+  const app = new FdashApp(page);
+  await openTwoTabs(app);
+  await app.single.swipeFromLeftEdge();
+  await app.single.expectBookmarksPageShown(true);
+  await app.single.tapTab("many");
+  await app.single.expectFolder("many");
+  await app.single.swipeRight();
+  await app.single.expectBookmarksPageShown(true);
+});
+
+test("a vertical scroll starting in the left edge zone scrolls the list and turns no page", async ({
+  page,
+}) => {
   const app = new FdashApp(page);
   await openTwoTabs(app);
   await app.single.tapTab("src");
-  await app.single.expectFolder("src");
-  await app.single.swipeFromLeftEdge();
-  await app.single.expectSettled();
-  await expect(app.single.activeTab).toHaveAccessibleName("src");
-  // The same swipe starting inside the screen turns the page.
-  await app.single.swipeRight();
+  await app.single.tapTab("many");
+  await app.single.expectFolder("many");
+  expect(await app.single.listScrollTop()).toBe(0);
+  await app.single.scrollListDownFromLeftEdge();
+  await expect.poll(() => app.single.listScrollTop()).toBeGreaterThan(100);
   await expect(app.single.activeTab).toHaveAccessibleName("many");
+  await app.single.expectSettled();
+});
+
+test("a tap and a long-press on a row in the left edge zone select it as before", async ({ page }) => {
+  const app = new FdashApp(page);
+  await openThreeTabs(app);
+  // The zone lies on the row's type icon: a tap toggles the row's selection.
+  await app.single.tapRowAtLeftEdge("a.txt");
+  await app.single.expectSelected(["a.txt"]);
+  await app.single.tapRowAtLeftEdge("a.txt");
+  await app.single.expectSelected([]);
+  await app.single.longPressRowAtLeftEdge("b.txt");
+  await app.single.expectSelected(["b.txt"]);
+  await expect(app.single.activeTab).toHaveAccessibleName("src");
+  await app.single.expectBookmarksPageShown(false);
 });
 
 test("a second finger during a swipe puts the page back, and tabs still turn it (M4-1)", async ({ page }) => {

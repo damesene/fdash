@@ -2,6 +2,7 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   EDGE_EXCLUSION_PX,
+  LEFT_EDGE_SWIPE_PX,
   LONG_PRESS_MS,
   PULL_TO_REFRESH_PX,
   VERTICAL_ANGLE_DEG,
@@ -46,17 +47,19 @@ test("a swipe 5 degrees steeper than the lock angle turns no page; 5 degrees fla
   await app.single.expectSettled();
 });
 
-test("a swipe starting 1 px inside either screen edge is the system's, 1 px outside it turns the page", async ({
+test("a swipe 1 px inside the left edge zone opens Bookmarks and 1 px outside turns the page; the right edge is the system's", async ({
   page,
 }) => {
   const app = new FdashApp(page);
   await openTwoTabs(app);
   await app.single.tapTab("src");
   await app.single.expectFolder("src");
-  await app.single.swipeFromEdge("left", EDGE_EXCLUSION_PX - 1);
+  await app.single.swipeFromEdge("left", LEFT_EDGE_SWIPE_PX - 1);
   await app.single.expectSettled();
-  await expect(app.single.activeTab).toHaveAccessibleName("src");
-  await app.single.swipeFromEdge("left", EDGE_EXCLUSION_PX + 1);
+  await app.single.expectBookmarksPageShown(true);
+  await app.single.tapTab("src");
+  await app.single.expectFolder("src");
+  await app.single.swipeFromEdge("left", LEFT_EDGE_SWIPE_PX + 1);
   await expect(app.single.activeTab).toHaveAccessibleName("many");
   await app.single.expectSettled();
 

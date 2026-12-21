@@ -269,16 +269,26 @@ export class FdashApp {
     await expect((await this.activeList()).getByRole("option", { name, exact: true })).toBeVisible();
   }
 
-  /** The roots, bookmarks and tab sets dialog: "Manage bookmarks…" of the shown path row's star. */
+  /**
+   * Roots, bookmarks and tab sets: "Manage bookmarks…" of the shown path row's star. A dialog in
+   * the dual layout; on a phone the full-screen "Bookmarks" page of the pager, never a dialog
+   * (owner decision 2026-12-21).
+   */
   async openBookmarks(): Promise<BookmarksList> {
     const single = await this.isSingle();
     const hotlist = single ? this.single.hotlist : this.left.hotlist;
     await hotlist.open();
     await hotlist.choose("Manage bookmarks…");
     const dialog = this.#page.getByRole("dialog", { name: "Bookmarks" });
-    return single
-      ? new BookmarksList(dialog, (target) => this.single.touch.tap(target))
-      : new BookmarksList(dialog);
+    if (!single) {
+      await expect(dialog).toBeVisible();
+      return new BookmarksList(dialog);
+    }
+    await expect(dialog).toBeHidden();
+    const shown = this.single.bookmarksPage;
+    await expect(shown.scope).toBeVisible();
+    await this.single.expectSettled();
+    return new BookmarksList(shown.scope, (target) => this.single.touch.tap(target));
   }
 
   /** The application shell, identified by its main heading. */

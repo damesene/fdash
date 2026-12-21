@@ -1,13 +1,5 @@
-import {
-  activeTab,
-  canSwipeTabs,
-  INITIAL_PAGER_VIEW,
-  inSelectionMode,
-  type PagerView,
-  shownTabId,
-  snapToPage,
-} from "@fdash/web-core";
-import { useEffect, useState } from "react";
+import { activeTab, canSwipeTabs, INITIAL_PAGER_VIEW, inSelectionMode, snapToPage } from "@fdash/web-core";
+import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { bookmarkRowActions } from "../../bookmark-rows.tsx";
 import type { LayoutProps } from "../layout-props.ts";
@@ -25,18 +17,14 @@ import { SingleWorkspace } from "./single-workspace.tsx";
  * status line (the count, or the app's message in its place, and the wide Jobs button at its end)
  * and the jobs row while something is pending, with the jobs panel rising from the top of those
  * two. Which page the pager shows (the phantom
- * "Bookmarks" page) is this layout's own state.
+ * "Bookmarks" page) the shell keeps (`usePagerView`), so `bookmarks.show` can turn it there.
  */
 export function SingleLayout({ frame, header, workspace: model, bar, status, jobs }: LayoutProps) {
   const { t } = useTranslation();
   const { store, workspace, views, signals, quick } = model;
-  const [pagerView, setPagerView] = useState<PagerView>(INITIAL_PAGER_VIEW);
-
-  // The "Bookmarks" page gives way when another tab is shown (keys, the strip).
-  const shownId = shownTabId(workspace);
-  useEffect(() => {
-    if (shownId !== "") setPagerView(INITIAL_PAGER_VIEW);
-  }, [shownId]);
+  const { view: pagerView, setView: setPagerView } = model.pager;
+  // The layout starts on the shown tab, never on a "Bookmarks" page left from before a switch.
+  useEffect(() => setPagerView(INITIAL_PAGER_VIEW), [setPagerView]);
 
   const active = workspace.activePanel;
   const handlers = model.handlers(active);

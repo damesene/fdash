@@ -2,6 +2,7 @@
 import {
   DIRECTION_LOCK_DISTANCE_PX,
   EDGE_EXCLUSION_PX,
+  LEFT_EDGE_SWIPE_PX,
   LONG_PRESS_MS,
   PULL_TO_REFRESH_PX,
 } from "@fdash/web-core";
@@ -57,7 +58,7 @@ function setup(handlers: Partial<TouchGestureHandlers> = {}) {
     viewportWidth: () => WIDTH,
     canSwipe: () => true,
     onLongPress: () => events.push("longPress"),
-    onSwipeMove: (dx) => events.push(`move ${dx}`),
+    onSwipeMove: (dx, fromLeftEdge) => events.push(`move ${dx}${fromLeftEdge ? " from edge" : ""}`),
     onSwipeEnd: (dx) => events.push(`swipe ${dx}`),
     onPull: (pull) => events.push(`pull ${pull === null ? "none" : pull.armed ? "armed" : "pulling"}`),
     onRefresh: () => events.push("refresh"),
@@ -101,14 +102,36 @@ describe("useTouchGestures", () => {
     expect(events.filter((event) => event.startsWith("swipe") || event.startsWith("move"))).toEqual([]);
   });
 
-  it("leaves a touch starting at either screen edge to the system", () => {
-    for (const x of [EDGE_EXCLUSION_PX - 1, WIDTH - EDGE_EXCLUSION_PX + 1]) {
-      const { element, events } = setup();
-      gesture(element, [x, 100], [x === EDGE_EXCLUSION_PX - 1 ? x + 150 : x - 150, 100]);
-      vi.advanceTimersByTime(LONG_PRESS_MS);
-      expect(events).toEqual(["end ignored"]);
-      cleanup();
-    }
+  it("leaves a touch starting at the right screen edge to the system", () => {
+    const { element, events } = setup();
+    const x = WIDTH - EDGE_EXCLUSION_PX + 1;
+    gesture(element, [x, 100], [x - 150, 100]);
+    vi.advanceTimersByTime(LONG_PRESS_MS);
+    expect(events).toEqual(["end ignored"]);
+  });
+
+  it("reports a swipe starting in the left edge zone as one from the edge, and only that one", () => {
+    const edge = setup();
+    gesture(edge.element, [LEFT_EDGE_SWIPE_PX - 1, 100], [LEFT_EDGE_SWIPE_PX + 149, 100]);
+    expect(edge.events).toContain("move 150 from edge");
+    expect(edge.events.slice(-2)).toEqual(["swipe 150", "end swipe"]);
+    cleanup();
+    const inside = setup();
+    gesture(inside.element, [LEFT_EDGE_SWIPE_PX, 100], [LEFT_EDGE_SWIPE_PX + 150, 100]);
+    expect(inside.events).toContain("move 150");
+  });
+
+  it("long-presses and scrolls from the left edge zone as anywhere else", () => {
+    const held = setup();
+    touch(held.element, "touchstart", [5, 100], 0);
+    vi.advanceTimersByTime(LONG_PRESS_MS);
+    touch(held.element, "touchend", null, LONG_PRESS_MS + 50);
+    expect(held.events).toEqual(["longPress", "end longPress"]);
+    cleanup();
+    const scrolled = setup();
+    gesture(scrolled.element, [5, 300], [8, 100]);
+    expect(scrolled.events.filter((event) => event.startsWith("move"))).toEqual([]);
+    expect(scrolled.events.at(-1)).toBe("end scroll");
   });
 
   it("fires a long-press after the hold time with a still finger, not before", () => {

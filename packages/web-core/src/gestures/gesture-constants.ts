@@ -7,8 +7,17 @@
 export const DIRECTION_LOCK_DISTANCE_PX = 10;
 /** A gesture steeper than this angle from horizontal is vertical (scrolling only). */
 export const VERTICAL_ANGLE_DEG = 30;
-/** Gestures starting this close to the left or right screen edge are left to the system. */
+/**
+ * Gestures starting this close to the right screen edge are left to the system (the back gesture
+ * on that side). The left edge is the app's (owner decision 2026-12-21): {@link LEFT_EDGE_SWIPE_PX}.
+ */
 export const EDGE_EXCLUSION_PX = 20;
+/**
+ * A horizontal swipe to the right starting this close to the left screen edge opens the
+ * "Bookmarks" page from any tab of the single layout (owner decision 2026-12-21); taps, long-presses
+ * and vertical scrolling starting there are ordinary gestures.
+ */
+export const LEFT_EDGE_SWIPE_PX = 20;
 /** Holding a finger this long without moving is a long-press. */
 export const LONG_PRESS_MS = 450;
 /**
