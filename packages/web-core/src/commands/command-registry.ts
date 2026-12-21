@@ -1,4 +1,5 @@
 import type { CommandIcon } from "./command-icons.ts";
+import { type CommandVariant, commandLook, lookTitle } from "./command-look.ts";
 
 /**
  * User actions are commands with ids (architecture principle 7). Keyboard shortcuts, menus, the
@@ -15,19 +16,30 @@ export interface Command<Context> {
   readonly title?: string;
   /** The icon by meaning (`command-icons.ts`): on a bar alone, in a menu before the title. */
   readonly icon?: CommandIcon;
+  /** A plugin's own icon, sanitised SVG markup (ADR-0026); drawn instead of `icon`. */
+  readonly iconSvg?: string;
+  /** The command comes from a plugin: its icon carries the plugin badge. */
+  readonly fromPlugin?: boolean;
+  /**
+   * Titles and icons by state (ADR-0025): the first variant whose when clause holds replaces the
+   * title and icon (`commandLook`); the id, keys and behaviour stay.
+   */
+  readonly variants?: readonly CommandVariant[];
   /** Whether the command can run in this context (disabled menu items, ignored shortcuts). */
   readonly isEnabled?: (context: Context) => boolean;
   readonly run: (context: Context) => void | Promise<void>;
 }
 
-/** The title a command shows: its own `title`, else its `titleKey` translated. */
+/**
+ * The title a command shows when no state is known (lists of every command): its own `title`,
+ * else its `titleKey` translated. Where the state is known, use `commandLook` with a lookup.
+ */
 export function commandTitle(
   translate: (key: string) => string,
   command: Pick<Command<never>, "titleKey" | "title"> | undefined,
   fallback: string,
 ): string {
-  if (command === undefined) return fallback;
-  return command.title ?? translate(command.titleKey);
+  return lookTitle(translate, commandLook(command, fallback));
 }
 
 export type CommandOutcome =

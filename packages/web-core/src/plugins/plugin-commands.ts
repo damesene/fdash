@@ -1,6 +1,14 @@
-import type { InvokePluginCommandRequestDto, PluginDto } from "@fdash/contracts";
+import {
+  evaluateWhen,
+  type InvokePluginCommandRequestDto,
+  type PluginDto,
+  parseWhen,
+  type WhenExpression,
+  type WhenResult,
+} from "@fdash/contracts";
 import type { Command } from "../commands/command-registry.ts";
-import { actionItems, type FileContext } from "../commands/file-commands.ts";
+import { actionItems } from "../commands/file-commands.ts";
+import { type WhenContextSource, whenLookup } from "../commands/when-context.ts";
 import { activeTab } from "../workspace/workspace-state.ts";
 
 /** Prefix of the registry ids of plugin commands: `plugin.<plugin command id>`. */
@@ -17,7 +25,7 @@ export interface PluginCall {
   readonly request: Omit<InvokePluginCommandRequestDto, "pointer">;
 }
 
-export interface PluginCommandContext extends FileContext {
+export interface PluginCommandContext extends WhenContextSource {
   /** Runs a plugin command in the core and shows its outcome; without it plugin commands are disabled. */
   readonly invokePluginCommand?: (call: PluginCall) => void;
 }
@@ -34,22 +42,27 @@ export function pluginCommandId(commandId: string): string {
 
 /**
  * The commands of the enabled plugins (brief 8.6), as registry commands: titled with the plugin's
- * own text (not translated), shown with the generic icon, enabled in a folder. They act on the
- * selection, else the cursor row, like the file commands. The plugin's `when` condition is not
- * evaluated yet (decisions-log, M5).
+ * own text (not translated), shown with the generic icon, enabled in a folder where the plugin's
+ * `when` clause holds (ADR-0025; a clause that does not parse never holds, though the core already
+ * refuses such a plugin). They act on the selection, else the cursor row, like the file commands.
+ * Menus list a plugin command only while it is enabled (`menuCommandIds`).
  */
 export function pluginCommands(plugins: readonly PluginDto[]): readonly PluginCommand[] {
   return plugins
     .filter((plugin) => plugin.status === "enabled")
     .flatMap((plugin) =>
-      plugin.commands.map(
-        (command): PluginCommand => ({
+      plugin.commands.map((command): PluginCommand => {
+        const when = command.when === undefined ? null : parseWhen(command.when);
+        return {
           id: pluginCommandId(command.id),
           titleKey: command.id,
           title: command.title,
+          fromPlugin: true,
           placements: command.placements,
           isEnabled: (context) =>
-            context.invokePluginCommand !== undefined && activeTab(context.workspace).location !== null,
+            context.invokePluginCommand !== undefined &&
+            activeTab(context.workspace).location !== null &&
+            holds(when, context),
           run: (context) => {
             const cwd = activeTab(context.workspace).location;
             context.invokePluginCommand?.({
@@ -62,9 +75,15 @@ export function pluginCommands(plugins: readonly PluginDto[]): readonly PluginCo
               },
             });
           },
-        }),
-      ),
+        };
+      }),
     );
+}
+
+/** Whether a plugin's clause holds; no clause always does. */
+function holds(when: WhenResult<WhenExpression> | null, context: PluginCommandContext): boolean {
+  if (when === null) return true;
+  return when.ok && evaluateWhen(when.value, whenLookup(context));
 }
 
 /**
