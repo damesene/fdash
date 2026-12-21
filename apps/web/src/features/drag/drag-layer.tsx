@@ -52,6 +52,12 @@ export interface DragLayerProps {
   readonly environment?: DragEnvironment;
   /** What a finger's drop does: the device setting "Drop on touch" and the last choice. */
   readonly touchDrop: TouchDropPreference;
+  /**
+   * A finger's drop waiting in the drop menu, kept by the shell: the menu stays when the layout
+   * changes under it (a phone turned), which remounts this layer.
+   */
+  readonly question: DropQuestion | null;
+  readonly onQuestion: (question: DropQuestion | null) => void;
   /** A choice was made in the drop menu: the next one prefers it. */
   readonly onTouchChoice: (mode: "copy" | "move") => void;
   /** The clock of the spring-loaded tabs (the platform's). */
@@ -90,7 +96,6 @@ export function DragLayer(props: DragLayerProps) {
   const [over, setOver] = useState<Over | null>(null);
   const [shift, setShift] = useState(false);
   const [cancelled, setCancelled] = useState(false);
-  const [question, setQuestion] = useState<DropQuestion | null>(null);
   const [zones] = useState(() => new DropZones());
   const latest = useRef(props);
   latest.current = props;
@@ -232,10 +237,12 @@ export function DragLayer(props: DragLayerProps) {
       latest.current.onTransfer({ items, targetDir: result.targetDir, mode: result.mode, selectionOf });
     } else if (result.kind === "ask") {
       const { targetDir, canMove, preferred } = result;
-      setQuestion({ items, targetDir, canMove, preferred, selectionOf, x: point.x, y: point.y });
+      const question = { items, targetDir, canMove, preferred, selectionOf, x: point.x, y: point.y };
+      latest.current.onQuestion(question);
     }
   };
 
+  const asked = props.question;
   const count = dragged?.items.length ?? 0;
   const mode = cancelled || outcome === null ? "refused" : dragImageMode(outcome);
   return (
@@ -263,12 +270,12 @@ export function DragLayer(props: DragLayerProps) {
           />
         )}
       </DndContext>
-      {question === null ? null : (
+      {asked === null ? null : (
         <DropMenu
-          question={question}
-          onClose={() => setQuestion(null)}
+          question={asked}
+          onClose={() => props.onQuestion(null)}
           onChoose={(choice) => {
-            const { items, targetDir, selectionOf } = question;
+            const { items, targetDir, selectionOf } = asked;
             latest.current.onTouchChoice(choice);
             latest.current.onTransfer({ items, targetDir, mode: choice, selectionOf });
           }}

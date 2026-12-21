@@ -4,9 +4,10 @@ import {
   SPRING_LOAD_TICK_MS,
   type WorkspaceState,
 } from "@fdash/web-core";
-import type { RefObject } from "react";
+import { type RefObject, useState } from "react";
 import type { DragEnvironment } from "../features/drag/drag-environment.ts";
 import type { DragLayerProps, PressedRow } from "../features/drag/drag-layer.tsx";
+import type { DropQuestion } from "../features/drag/drop-menu.tsx";
 import { useDropActions } from "../features/files/use-drop-actions.ts";
 import type { FileActionEvents, useFileActions } from "../features/files/use-file-actions.ts";
 import type { WorkspaceStore } from "../features/workspace/workspace-store.ts";
@@ -38,12 +39,16 @@ export function useShellDrag(input: ShellDragInput): Omit<DragLayerProps, "child
     (tabId) => store.dispatch({ type: "select", names: [], mode: "replace", tabId }),
     files,
   );
+  // The drop menu outlives the layer: a layout change (a phone turned) remounts the layer.
+  const [question, setQuestion] = useState<DropQuestion | null>(null);
   return {
     pressed: input.pressed,
     workspace: input.workspace,
     views: input.views,
     isWritable: input.isWritable,
     ...(input.environment === undefined ? {} : { environment: input.environment }),
+    question,
+    onQuestion: setQuestion,
     touchDrop: { setting: device.settings.touchDrop, last: device.settings.lastTouchDrop },
     onTouchChoice: (mode) => {
       if (mode !== device.settings.lastTouchDrop) device.save({ ...device.settings, lastTouchDrop: mode });

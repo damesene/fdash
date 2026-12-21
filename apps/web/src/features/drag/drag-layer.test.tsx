@@ -12,11 +12,13 @@ import {
   workspaceReducer,
 } from "@fdash/web-core";
 import { act, cleanup, fireEvent, screen } from "@testing-library/react";
+import { type ReactNode, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithApp } from "../../test-support/render.tsx";
 import type { PanelView } from "../panel/use-panel-view.ts";
 import type { DragEnvironment, DragKeyListener } from "./drag-environment.ts";
 import { DragLayer, type DragLayerProps, type PressedRow } from "./drag-layer.tsx";
+import type { DropQuestion } from "./drop-menu.tsx";
 import { useListDraggable } from "./drop-targets.tsx";
 import { useDropState } from "./drop-zones.ts";
 
@@ -101,6 +103,14 @@ function Panels({ views }: { readonly views: readonly [PanelView, PanelView] }) 
   );
 }
 
+type LayerProps = Omit<DragLayerProps, "children" | "question" | "onQuestion">;
+
+/** The drag layer with the drop menu's question kept around it, as the shell does. */
+function Layer(props: LayerProps & { readonly children: ReactNode }) {
+  const [question, setQuestion] = useState<DropQuestion | null>(null);
+  return <DragLayer {...props} question={question} onQuestion={setQuestion} />;
+}
+
 /** A fake browser: the element under the pointer is whatever the test points at; keys are sent by the test. */
 function fakeEnvironment() {
   let under: Element | null = null;
@@ -134,7 +144,7 @@ function setup(left: VfsPathDto = src, touchDrop: TouchDropPreference = { settin
     view(dst, [entry(dst, "inbox", "directory"), entry(dst, "c.txt")]),
   ] as const;
   const pressed = { current: null as PressedRow | null };
-  const props: Omit<DragLayerProps, "children"> = {
+  const props: LayerProps = {
     pressed,
     workspace: workspaceAt(left, dst),
     views,
@@ -149,9 +159,9 @@ function setup(left: VfsPathDto = src, touchDrop: TouchDropPreference = { settin
     onDragFrom: vi.fn(),
   };
   renderWithApp(
-    <DragLayer {...props}>
+    <Layer {...props}>
       <Panels views={views} />
-    </DragLayer>,
+    </Layer>,
   );
   /** Presses the mouse on row `index` of the left list and moves far enough to start a drag. */
   const startDrag = (index: number) => {
