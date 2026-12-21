@@ -1,0 +1,98 @@
+{
+  "variant": "js-pure",
+  "node": "v26.15.0",
+  "streamMiB": 1024,
+  "colds": [
+    {
+      "startMs": 42.320674,
+      "loadMs": 1.8686519999999973,
+      "idleRssMiB": 41.078125
+    },
+    {
+      "startMs": 67.082309,
+      "loadMs": 1.4895309999999995,
+      "idleRssMiB": 40.7734375
+    },
+    {
+      "startMs": 67.639571,
+      "loadMs": 1.508417999999999,
+      "idleRssMiB": 40.62109375
+    },
+    {
+      "startMs": 88.237023,
+      "loadMs": 1.8693859999999987,
+      "idleRssMiB": 40.9140625
+    },
+    {
+      "startMs": 69.113595,
+      "loadMs": 1.5449210000000022,
+      "idleRssMiB": 40.6953125
+    },
+    {
+      "startMs": 72.719624,
+      "loadMs": 1.6008969999999962,
+      "idleRssMiB": 41.14453125
+    },
+    {
+      "startMs": 77.689696,
+      "loadMs": 1.5682180000000017,
+      "idleRssMiB": 41.0546875
+    },
+    {
+      "startMs": 73.147541,
+      "loadMs": 1.468747999999998,
+      "idleRssMiB": 41.16796875
+    },
+    {
+      "startMs": 57.255535,
+      "loadMs": 1.4577910000000003,
+      "idleRssMiB": 41.015625
+    },
+    {
+      "startMs": 42.63859,
+      "loadMs": 1.4868920000000045,
+      "idleRssMiB": 40.91796875
+    }
+  ],
+  "heavies": [
+    {
+      "inProcess10kMs": 0.8659260000000017,
+      "ipc10kMs": 358.994177,
+      "planE2eMs": 28.601537,
+      "planPluginMs": 3.6421450000000277,
+      "planFirstE2eMs": 33.977917,
+      "planJsonE2eMs": 30.340809,
+      "planJsonPluginMs": 6.973064000000022,
+      "streamMiBps": 133.3066057060419,
+      "streamSecPerGiB": 7.68153982,
+      "peakRssMiB": 145.0625,
+      "hashBytes": 1073741824
+    },
+    {
+      "inProcess10kMs": 0.6010869999999997,
+      "ipc10kMs": 346.550841,
+      "planE2eMs": 24.667146,
+      "planPluginMs": 3.7149279999999862,
+      "planFirstE2eMs": 27.379795,
+      "planJsonE2eMs": 28.211735,
+      "planJsonPluginMs": 6.69365300000004,
+      "streamMiBps": 127.7264943720627,
+      "streamSecPerGiB": 8.017130706,
+      "peakRssMiB": 145.66015625,
+      "hashBytes": 1073741824
+    },
+    {
+      "inProcess10kMs": 0.8621289999999959,
+      "ipc10kMs": 321.349146,
+      "planE2eMs": 24.54754,
+      "planPluginMs": 3.012106000000017,
+      "planFirstE2eMs": 30.380039,
+      "planJsonE2eMs": 27.447699,
+      "planJsonPluginMs": 6.11881900000003,
+      "streamMiBps": 130.3878566767746,
+      "streamSecPerGiB": 7.853492082,
+      "peakRssMiB": 158.59765625,
+      "hashBytes": 1073741824
+    }
+  ]
+}

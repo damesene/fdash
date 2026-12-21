@@ -13,5 +13,6 @@
     "apps/web": {
       "entry": ["src/infrastructure/service-worker/service-worker.ts"]
     }
-  }
+  },
+  "ignore": ["spikes/**"]
 }

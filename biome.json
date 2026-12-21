@@ -95,7 +95,7 @@
       }
     },
     {
-      "includes": ["apps/*/src/main.ts", "tooling/**", "*.config.ts", "*.config.mjs"],
+      "includes": ["apps/*/src/main.ts", "tooling/**", "spikes/**", "*.config.ts", "*.config.mjs"],
       "linter": {
         "rules": {
           "style": {
