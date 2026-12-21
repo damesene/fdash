@@ -1,5 +1,5 @@
 import { formatPathText, formatSegmentDisplay, type PlanDto } from "@fdash/contracts";
-import { Button, DataTable, Dialog, DialogActions } from "@fdash/ui-kit";
+import { Button, DataTable, Dialog } from "@fdash/ui-kit";
 import { reportCells, reportTsv } from "@fdash/web-core";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
@@ -42,7 +42,18 @@ export function PlanPreviewDialog({ plan, onDecide }: PlanPreviewDialogProps) {
   const { t } = useTranslation();
   const origin = plan.origin.kind === "plugin" ? plan.origin.pluginId : "fdash";
   return (
-    <Dialog title={t("plugins.planTitle", { title: plan.title })} onClose={() => onDecide(false)}>
+    <Dialog
+      title={t("plugins.planTitle", { title: plan.title })}
+      onClose={() => onDecide(false)}
+      actions={
+        <>
+          <Button onClick={() => onDecide(false)}>{t("plugins.cancelPlan")}</Button>
+          <Button variant="primary" data-autofocus onClick={() => onDecide(true)}>
+            {t("plugins.confirmPlan")}
+          </Button>
+        </>
+      }
+    >
       <p className="m-0">{t("plugins.planBy", { plugin: origin })}</p>
       <ol
         aria-label={t("plugins.planOperations", { count: plan.operations.length })}
@@ -56,12 +67,6 @@ export function PlanPreviewDialog({ plan, onDecide }: PlanPreviewDialogProps) {
           </li>
         ))}
       </ol>
-      <DialogActions>
-        <Button onClick={() => onDecide(false)}>{t("plugins.cancelPlan")}</Button>
-        <Button variant="primary" data-autofocus onClick={() => onDecide(true)}>
-          {t("plugins.confirmPlan")}
-        </Button>
-      </DialogActions>
     </Dialog>
   );
 }
@@ -79,7 +84,27 @@ export function ReportDialog({ shown, copyText, onNotice, onClose }: ReportDialo
   const { report } = shown;
   const title = t("plugins.reportTitle", { title: report.title ?? shown.label });
   return (
-    <Dialog title={title} onClose={onClose} className="w-[min(56rem,calc(100vw-1rem))]">
+    <Dialog
+      title={title}
+      onClose={onClose}
+      className="w-[min(56rem,calc(100vw-1rem))]"
+      actions={
+        <>
+          <Button
+            onClick={() =>
+              void copyText(reportTsv(report)).then((copied) =>
+                onNotice(t(copied ? "plugins.reportCopied" : "plugins.copyFailed")),
+              )
+            }
+          >
+            {t("plugins.copyReport")}
+          </Button>
+          <Button variant="primary" data-autofocus onClick={onClose}>
+            {t("plugins.close")}
+          </Button>
+        </>
+      }
+    >
       <DataTable
         label={title}
         columns={report.columns.map((column) => ({
@@ -89,20 +114,6 @@ export function ReportDialog({ shown, copyText, onNotice, onClose }: ReportDialo
         }))}
         rows={reportCells(report)}
       />
-      <DialogActions>
-        <Button
-          onClick={() =>
-            void copyText(reportTsv(report)).then((copied) =>
-              onNotice(t(copied ? "plugins.reportCopied" : "plugins.copyFailed")),
-            )
-          }
-        >
-          {t("plugins.copyReport")}
-        </Button>
-        <Button variant="primary" data-autofocus onClick={onClose}>
-          {t("plugins.close")}
-        </Button>
-      </DialogActions>
     </Dialog>
   );
 }

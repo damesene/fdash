@@ -10,6 +10,8 @@ export interface ReorderListItem {
   /** The item's name (a command's title); also the row's accessible name. */
   readonly label: string;
   readonly icon: IconSource;
+  /** The user may take the item out of the list (a plugin command on the action bar). */
+  readonly removable?: boolean;
 }
 
 export interface ReorderListProps {
@@ -21,6 +23,8 @@ export interface ReorderListProps {
   /** Accessible names of an item's buttons, e.g. "Move Refresh up". */
   readonly moveUpLabel: (item: string) => string;
   readonly moveDownLabel: (item: string) => string;
+  /** Takes the removable item at `index` out, with its button named `removeLabel(item)`. */
+  readonly remove?: { readonly label: (item: string) => string; readonly onRemove: (index: number) => void };
   /**
    * A marker line before the item at `index` (`items.length`: after the last), saying what the
    * items above and below it are ("Shown as icons on this screen ↑", "In More ↓").
@@ -61,9 +65,18 @@ function dropSide(drag: Drag | null, index: number): "before" | "after" | undefi
  * page), its icon and name, and Move up and Move down buttons for the keyboard and screen
  * readers. Dragging near the top or bottom edge of the scrolling container (a dialog taller than
  * a phone screen) scrolls it (`edge-scroll.ts`). An optional marker line splits the list in two
- * named parts. Props in, `onMove` out.
+ * named parts; an item marked `removable` has a Remove button too. Props in, `onMove` and
+ * `remove.onRemove` out.
  */
-export function ReorderList({ label, items, onMove, moveUpLabel, moveDownLabel, divider }: ReorderListProps) {
+export function ReorderList({
+  label,
+  items,
+  onMove,
+  moveUpLabel,
+  moveDownLabel,
+  remove,
+  divider,
+}: ReorderListProps) {
   const rows = useRef<(HTMLLIElement | null)[]>([]);
   const list = useRef<HTMLUListElement | null>(null);
   const buttons = useRef(new Map<string, HTMLButtonElement | null>());
@@ -219,6 +232,15 @@ export function ReorderList({ label, items, onMove, moveUpLabel, moveDownLabel, 
           >
             <Icon name="moveDown" />
           </IconButton>
+          {item.removable === true && remove !== undefined ? (
+            <IconButton
+              label={remove.label(item.label)}
+              variant="ghost"
+              onClick={() => remove.onRemove(index)}
+            >
+              <Icon name="remove" />
+            </IconButton>
+          ) : null}
         </ReorderRow>
       ))}
       {marker(items.length)}

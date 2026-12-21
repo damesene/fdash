@@ -6,6 +6,7 @@ export {
   type ActionBarProps,
   type ActionBarSelection,
 } from "./action-bar.tsx";
+export { AddList } from "./add-list.tsx";
 export { AppIcon, type AppIconProps } from "./app-icon.tsx";
 export { type AddBackEntry, BackEntryProvider } from "./back-entry.tsx";
 export { Banner, type BannerProps } from "./banner.tsx";
@@ -32,7 +33,8 @@ export {
   PANEL_MIN_WIDTH_PX,
 } from "./density.ts";
 export { DetailList, type DetailListProps } from "./detail-list.tsx";
-export { Dialog, DialogActions, type DialogProps } from "./dialog.tsx";
+export { Dialog, type DialogProps } from "./dialog.tsx";
+export type { DialogSlots } from "./dialog-frame.tsx";
 export { DragBadge, type DragBadgeMode, type DragBadgeProps } from "./drag-badge.tsx";
 export { edgeScrollStep } from "./edge-scroll.ts";
 export {

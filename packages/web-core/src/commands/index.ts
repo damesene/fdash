@@ -10,6 +10,7 @@ export {
   shownOnBar,
 } from "./action-bar.ts";
 export * from "./action-bar-order.ts";
+export * from "./action-bar-plugins.ts";
 export { type BarBadge, type BarItem, functionKeyItems, headerItems } from "./bar-items.ts";
 export { BROWSE_COMMANDS } from "./browse-commands.ts";
 export type { BrowseContext } from "./browse-context.ts";
@@ -41,6 +42,7 @@ export {
   menuEntries,
 } from "./menus.ts";
 export { navigateIn, parentOf } from "./navigation.ts";
+export { isPluginCommandId, pluginCommandId } from "./plugin-command-id.ts";
 export { SHELL_COMMANDS, type ShellCommandContext } from "./shell-commands.ts";
 export {
   PATH_MENU_COMMAND_IDS,

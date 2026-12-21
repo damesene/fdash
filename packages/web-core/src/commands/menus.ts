@@ -53,7 +53,8 @@ export interface MenuState {
   readonly lookOf: (commandId: string) => CommandLook;
   /**
    * Plugin commands placed in menus of file actions (`pluginMenuCommandIds`): listed after the
-   * core's commands in the file context menu and in More while they are enabled.
+   * core's commands in the file context menu and in More while they are enabled; More leaves out
+   * those the user put in the mode's action bar list (they show at their place there).
    */
   readonly pluginCommandIds?: readonly string[];
 }
@@ -85,8 +86,13 @@ const FIXED_MENUS: Readonly<Record<Exclude<CommandMenuKind, "more">, readonly st
  * even when they cannot run now (shown disabled).
  */
 export function menuCommandIds(menu: CommandMenuKind, state: MenuState): readonly string[] {
+  const inBarList = state.actionBar.order[state.selectionMode ? "selection" : "browsing"];
   const plugins =
-    menu === "file" || menu === "more" ? (state.pluginCommandIds ?? []).filter(state.isEnabled) : [];
+    menu === "file" || menu === "more"
+      ? (state.pluginCommandIds ?? []).filter(
+          (id) => state.isEnabled(id) && !(menu === "more" && inBarList.includes(id)),
+        )
+      : [];
   const ids = [
     ...(menu === "more"
       ? actionBarItems(state).flatMap((item) =>

@@ -4,6 +4,7 @@ import { AnyLayout } from "./any-layout.ts";
 import { BrowserHistory } from "./browser-history.ts";
 import { ClipboardDrafts } from "./clipboard-drafts.ts";
 import { CoreTraffic } from "./core-traffic.ts";
+import { DialogFrame } from "./dialog-frame.ts";
 import { ConflictDialog, FileActionDialog, UploadConflictDialog } from "./file-dialogs.ts";
 import { FilePanel } from "./file-panel.ts";
 import { FolderPicker } from "./folder-picker.ts";
@@ -64,6 +65,8 @@ export class FdashApp {
   readonly splitter: PanelSplitter;
   /** A plugin's plan preview and a plugin task's report. */
   readonly plugins: PluginDialogs;
+  /** The title and actions of a dialog stay in view while its body scrolls. */
+  readonly dialogFrame: DialogFrame;
 
   constructor(page: Page) {
     this.#page = page;
@@ -89,6 +92,7 @@ export class FdashApp {
     this.mouse = new ListMouse(page);
     this.splitter = new PanelSplitter(page);
     this.plugins = new PluginDialogs(page);
+    this.dialogFrame = new DialogFrame(page);
   }
 
   /**
@@ -171,7 +175,6 @@ export class FdashApp {
     return this.#page.viewportSize()?.width ?? 0;
   }
 
-  /** Changes the window's width (the height stays). */
   /**
    * Stands in for the phone's on-screen keyboard: the page keeps only the part of its height above
    * the keyboard, as `interactive-widget=resizes-content` makes the browser do.
@@ -181,8 +184,17 @@ export class FdashApp {
     await this.#page.setViewportSize({ width: size.width, height: size.height - keyboardHeight });
   }
 
-  async resizeTo(width: number): Promise<void> {
-    const height = this.#page.viewportSize()?.height ?? 800;
+  /**
+   * Leaves little height: the on-screen keyboard on a phone (single layout), a 420 px high window
+   * on the desktop.
+   */
+  async lowerWindow(): Promise<void> {
+    if (await this.isSingle()) await this.showKeyboard();
+    else await this.resizeTo(this.viewportWidth(), 420);
+  }
+
+  /** Changes the window's width; the height stays unless given. */
+  async resizeTo(width: number, height = this.#page.viewportSize()?.height ?? 800): Promise<void> {
     await this.#page.setViewportSize({ width, height });
     // The layout follows the shell's size from a resize observer: let it run and render.
     await this.#page.evaluate(

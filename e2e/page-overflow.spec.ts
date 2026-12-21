@@ -62,13 +62,14 @@ test("every dialog fits the window", async ({ page }) => {
   await app.open();
   await app.showFolder(DEEP_PATH, DEEP_FOLDER);
 
-  const dialogs: { name: string; open: () => Promise<void> }[] = [
-    { name: "Settings", open: () => app.openSettings() },
-    { name: "New folder", open: () => app.press("F7") },
-    { name: "Rename", open: () => app.press("F2") },
-    { name: "Delete", open: () => app.press("F8") },
-    { name: "Copy to folder", open: () => app.press("F5") },
-    { name: "Bookmarks", open: async () => void (await app.openBookmarks()) },
+  // The actions of each dialog stay in view at every width (owner 2026-12-21).
+  const dialogs: { name: string; actions: string[]; open: () => Promise<void> }[] = [
+    { name: "Settings", actions: ["Cancel", "Save"], open: () => app.openSettings() },
+    { name: "New folder", actions: ["Cancel", "Create"], open: () => app.press("F7") },
+    { name: "Rename", actions: ["Cancel", "Rename"], open: () => app.press("F2") },
+    { name: "Delete", actions: ["Cancel", "Delete"], open: () => app.press("F8") },
+    { name: "Copy to folder", actions: ["Cancel"], open: () => app.press("F5") },
+    { name: "Bookmarks", actions: [], open: async () => void (await app.openBookmarks()) },
   ];
   for (const dialog of dialogs) {
     // The last width was the widest: the dual layout.
@@ -78,7 +79,10 @@ test("every dialog fits the window", async ({ page }) => {
     await dialog.open();
     const shown = app.dialog(dialog.name);
     await expect(shown).toBeVisible();
-    await atEveryWidth(app, () => app.expectNoPageOverflow());
+    await atEveryWidth(app, async () => {
+      await app.expectNoPageOverflow();
+      await app.dialogFrame.expectActionsPinned(shown, dialog.actions, false);
+    });
     await app.press("Escape");
     await expect(shown).toBeHidden();
   }
@@ -142,7 +146,10 @@ test("menus and the tab set, copy or move and conflict dialogs fit the window", 
   await app.any.copyByDragToTab("c.txt", "dst", sweep);
   await expect(app.conflict.dialog).toBeVisible();
   await sweep();
-  await atEveryWidth(app, () => app.conflict.expectReadable());
+  await atEveryWidth(app, async () => {
+    await app.conflict.expectReadable();
+    await app.dialogFrame.expectActionsPinned(app.conflict.dialog, ["Skip", "Keep both", "Overwrite"], false);
+  });
   await app.resizeTo(start);
   await app.conflict.answer("Skip");
   await expect(app.conflict.dialog).toBeHidden();

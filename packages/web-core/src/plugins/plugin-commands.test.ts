@@ -2,13 +2,13 @@ import type { EntryDto, PluginDto, VfsPathDto } from "@fdash/contracts";
 import { describe, expect, it } from "vitest";
 import { CommandRegistry } from "../commands/command-registry.ts";
 import { FILE_MENU_COMMAND_IDS, type MenuState, menuCommandIds } from "../commands/menus.ts";
+import { pluginCommandId } from "../commands/plugin-command-id.ts";
 import { entryRows, nameCollator, rootRows, viewEntries, withParentRow } from "../listing/listing-view.ts";
 import { workspaceReducer } from "../workspace/workspace.ts";
 import { createWorkspace, DEFAULT_TAB_DEFAULTS, type WorkspaceState } from "../workspace/workspace-state.ts";
 import {
   type PluginCall,
   type PluginCommandContext,
-  pluginCommandId,
   pluginCommands,
   pluginMenuCommandIds,
 } from "./plugin-commands.ts";

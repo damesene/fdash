@@ -178,3 +178,55 @@ describe("the file context menu", () => {
     expect(entries.find((entry) => entry.commandId === "entry.openInNewTab")?.shortcut).toBeNull();
   });
 });
+
+describe("plugin commands the user put on the action bar (owner 2026-12-21)", () => {
+  const UNPACK = "plugin.zip.extractHere";
+  const order = {
+    browsing: [UNPACK, ...DEFAULT_ACTION_BAR_ORDER.browsing],
+    selection: DEFAULT_ACTION_BAR_ORDER.selection,
+  };
+  const withUnpack = (enabled: readonly string[]) =>
+    state(enabled, {
+      actionBar: { order, slots: { browsing: 4, selection: 6 } },
+      pluginCommandIds: [UNPACK],
+    });
+  const icons = (current: MenuState) =>
+    actionBarItems(current).flatMap((item) => (item.kind === "command" ? [item.commandId] : []));
+
+  it("shows the command at its place where it can run (a .zip), and not twice in More", () => {
+    const zip = withUnpack([UNPACK]);
+    expect(icons(zip)).toEqual([UNPACK, "folder.create", "selection.all"]);
+    expect(menuCommandIds("more", zip)).not.toContain(UNPACK);
+    // The file menu still lists it.
+    expect(menuCommandIds("file", zip)).toContain(UNPACK);
+  });
+
+  it("hides it where its when clause does not hold (a .txt) or its plugin is gone; the rest moves up", () => {
+    const txt = withUnpack([]);
+    expect(icons(txt)).toEqual(["folder.create", "selection.all", "view.sortMenu"]);
+    expect(menuCommandIds("more", txt)).not.toContain(UNPACK);
+  });
+
+  it("lists it in More at its place when the bar has no room for it", () => {
+    const moved = state([UNPACK], {
+      actionBar: {
+        order: { ...order, browsing: [...DEFAULT_ACTION_BAR_ORDER.browsing, UNPACK] },
+        slots: { browsing: 4, selection: 6 },
+      },
+      pluginCommandIds: [UNPACK],
+    });
+    const more = menuCommandIds("more", moved);
+    expect(more.filter((id) => id === UNPACK)).toEqual([UNPACK]);
+    expect(icons(moved)).not.toContain(UNPACK);
+  });
+
+  it("leaves More's plugin commands alone in the mode whose list does not hold them", () => {
+    const selection = state([UNPACK], {
+      selectionMode: true,
+      selectionCount: 1,
+      actionBar: { order, slots: { browsing: 4, selection: 6 } },
+      pluginCommandIds: [UNPACK],
+    });
+    expect(menuCommandIds("more", selection).at(-1)).toBe(UNPACK);
+  });
+});

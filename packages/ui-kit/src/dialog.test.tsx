@@ -103,3 +103,71 @@ describe("focus return", () => {
     expect(field.ownerDocument.activeElement).toBe(field);
   });
 });
+
+describe.each([
+  ["Dialog", Dialog],
+  ["Sheet", Sheet],
+] as const)("%s actions", (_name, Container) => {
+  const fields = Array.from({ length: 30 }, (_, index) => `Field ${index + 1}`);
+
+  it("draws the title, then the body, then the actions bar, with the buttons outside the body", () => {
+    render(
+      <Container
+        title="Settings"
+        onClose={() => undefined}
+        actions={
+          <>
+            <Button>Cancel</Button>
+            <Button type="submit">Save</Button>
+          </>
+        }
+      >
+        {fields.map((label) => (
+          <input key={label} aria-label={label} />
+        ))}
+      </Container>,
+    );
+    const dialog = screen.getByRole("dialog", { name: "Settings" });
+    const heading = within(dialog).getByRole("heading", { name: "Settings" });
+    const bar = within(dialog).getByRole("group");
+    const save = within(bar).getByRole("button", { name: "Save" });
+    expect(within(bar).getByRole("button", { name: "Cancel" })).toBeDefined();
+    // No field sits in the actions bar, and the bar comes after the last field and the title.
+    expect(within(bar).queryByRole("textbox")).toBeNull();
+    const last = within(dialog).getByRole("textbox", { name: "Field 30" });
+    expect(last.compareDocumentPosition(save) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(heading.compareDocumentPosition(last) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(bar.contains(heading)).toBe(false);
+  });
+
+  it("makes body and actions one form when it has onSubmit: Enter in a field submits", () => {
+    const submitted: string[] = [];
+    render(
+      <Container
+        title="Name"
+        onClose={() => undefined}
+        busy
+        onSubmit={() => submitted.push("submitted")}
+        actions={<Button type="submit">OK</Button>}
+      >
+        <input aria-label="Name" />
+      </Container>,
+    );
+    const dialog = screen.getByRole("dialog", { name: "Name" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "OK" }));
+    fireEvent.submit(within(dialog).getByRole("textbox", { name: "Name" }));
+    expect(submitted).toEqual(["submitted", "submitted"]);
+    const form = within(dialog).getByRole("form", { name: "Name" });
+    expect(form.getAttribute("aria-busy")).toBe("true");
+    expect(form.contains(within(dialog).getByRole("button", { name: "OK" }))).toBe(true);
+  });
+
+  it("has no actions bar without actions", () => {
+    render(
+      <Container title="Bookmarks" onClose={() => undefined}>
+        <p>None yet</p>
+      </Container>,
+    );
+    expect(within(screen.getByRole("dialog", { name: "Bookmarks" })).queryByRole("group")).toBeNull();
+  });
+});

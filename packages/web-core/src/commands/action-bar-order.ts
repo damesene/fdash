@@ -4,14 +4,22 @@
  * shows twice. The order is stored in the user settings (`actionBar`, an empty list meaning the
  * default order); this module decodes and encodes it, reorders it and splits it by the number of
  * slots the bar has. Pure; the bar measures its slots, the settings page draws the lists.
+ *
+ * Plugin commands (owner 2026-12-21) are in a list only where the user added them
+ * (`action-bar-plugins.ts`); they are stored by their registry id like the built-in ones, and kept
+ * while their plugin is disabled or uninstalled, so they come back to their place with it.
  */
+import { isPluginCommandId } from "./plugin-command-id.ts";
 
 /** Browsing (nothing selected) or selection mode: each has its own list. */
 export type ActionBarMode = "browsing" | "selection";
 
 export const ACTION_BAR_MODES: readonly ActionBarMode[] = ["browsing", "selection"];
 
-/** Both lists, complete: every command of the mode exactly once, in the user's order. */
+/**
+ * Both lists, complete: every built-in command of the mode exactly once and the plugin commands
+ * the user added, in the user's order.
+ */
 export type ActionBarOrder = Readonly<Record<ActionBarMode, readonly string[]>>;
 
 /**
@@ -60,13 +68,14 @@ export interface StoredActionBarOrder {
 }
 
 /**
- * A stored list made complete: ids the mode does not offer (removed or unknown commands) and
- * repeats are dropped, commands missing from it (new ones) are appended in the default order.
+ * A stored list made complete: ids the mode does not offer (removed or unknown built-in commands)
+ * and repeats are dropped, built-in commands missing from it (new ones) are appended in the default
+ * order. Plugin commands stay where they are, registered now or not.
  */
 export function decodeActionBarList(mode: ActionBarMode, stored: readonly string[]): readonly string[] {
   const known = new Set(DEFAULT_ACTION_BAR_ORDER[mode]);
   const kept: string[] = [];
-  for (const id of stored) if (known.has(id) && !kept.includes(id)) kept.push(id);
+  for (const id of stored) if ((known.has(id) || isPluginCommandId(id)) && !kept.includes(id)) kept.push(id);
   return [...kept, ...DEFAULT_ACTION_BAR_ORDER[mode].filter((id) => !kept.includes(id))];
 }
 

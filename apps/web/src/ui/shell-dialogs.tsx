@@ -14,6 +14,7 @@ import {
   commandTitle,
   type DeviceSettings,
   type Keymap,
+  pluginBarCommandIds,
   type SelectionInfo,
 } from "@fdash/web-core";
 import type { TFunction } from "i18next";
@@ -206,6 +207,8 @@ export function ShellDialogs(props: ShellDialogsProps) {
           hasDraft={hasDraft}
           titleOf={(commandId) => commandTitle(t, props.registry.get(commandId), commandId)}
           iconOf={(commandId) => iconOf(props.registry.get(commandId))}
+          pluginCommandIds={pluginBarCommandIds(props.registry.all())}
+          registered={(commandId) => props.registry.get(commandId) !== undefined}
           saving={props.saving}
           onClose={dialogs.closeActionBar}
           onSave={dialogs.saveActionBar}

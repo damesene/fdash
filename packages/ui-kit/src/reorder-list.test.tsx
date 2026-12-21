@@ -170,3 +170,25 @@ describe("edgeScrollStep", () => {
     expect(edgeScrollStep(30, 0, 60)).toBe(0);
   });
 });
+
+describe("removable items", () => {
+  it("has a Remove button only on removable items, which reports the item's index", () => {
+    const removed: number[] = [];
+    render(
+      <ReorderList
+        label="Browsing"
+        items={[
+          ITEMS[0] as ReorderListItem,
+          { id: "plugin.x", label: "Unpack here", icon: "command", removable: true },
+        ]}
+        moveUpLabel={(item) => `Move ${item} up`}
+        moveDownLabel={(item) => `Move ${item} down`}
+        remove={{ label: (item) => `Remove ${item}`, onRemove: (index) => removed.push(index) }}
+        onMove={() => undefined}
+      />,
+    );
+    expect(screen.queryByRole("button", { name: "Remove Refresh" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Remove Unpack here" }));
+    expect(removed).toEqual([1]);
+  });
+});

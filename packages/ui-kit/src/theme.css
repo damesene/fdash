@@ -225,6 +225,8 @@
     /* How far right of the pointer the drag image sits; a finger covers more (owner 2026-12-21). */
     --fd-drag-offset-x: 0.75rem;
     --fd-control-gap: 0.25rem;
+    /* The space a phone keeps free at the bottom edge (home indicator), below a dialog's actions. */
+    --fd-safe-bottom: env(safe-area-inset-bottom, 0px);
     /* The smallest width of a panel of the dual layout: `PANEL_MIN_WIDTH_PX` (density.ts). */
     --fd-panel-min-width: 280px;
   }
