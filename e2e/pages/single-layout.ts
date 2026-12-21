@@ -138,6 +138,11 @@ export class SingleLayout extends SinglePager {
     return this.main.getByRole("textbox", { name: "Path" });
   }
 
+  /** The error shown instead of the shown tab's list when its folder cannot be listed (its alert). */
+  get listError(): Locator {
+    return this.main.getByRole("alert");
+  }
+
   /** The status line of the shown tab. */
   get status(): Locator {
     return this.main.getByRole("status", { name: /status$/ });

@@ -6,6 +6,7 @@ import { hotlistItems } from "../user-data/hotlist.ts";
 import { MENU_OPENING_COMMANDS, SELECTION_MENU_COMMAND_IDS, SORT_COMMAND_IDS } from "./action-bar.ts";
 import { ACTION_BAR_MODES, DEFAULT_ACTION_BAR_ORDER } from "./action-bar-order.ts";
 import { FUNCTION_KEY_ENTRIES, HEADER_ENTRIES } from "./bar-items.ts";
+import { BOOKMARK_COMMANDS, BOOKMARK_ROW_ITEMS } from "./bookmark-commands.ts";
 import { BROWSE_COMMANDS } from "./browse-commands.ts";
 import { COMMAND_ICONS, commandIcon, GENERIC_COMMAND_ICON } from "./command-icons.ts";
 import type { Command } from "./command-registry.ts";
@@ -23,6 +24,7 @@ const COMMANDS: readonly Command<never>[] = [
   START_JOB_COMMAND,
   DISCARD_JOB_COMMAND,
   ...TAB_MENU_COMMANDS,
+  ...BOOKMARK_COMMANDS,
   ...SHELL_COMMANDS,
 ] as readonly Command<never>[];
 const byId = new Map(COMMANDS.map((command) => [command.id, command]));
@@ -55,6 +57,7 @@ const LISTS: Readonly<Record<string, readonly string[]>> = {
   "waiting job": WAITING_JOB_COMMAND_IDS,
   "job card": JOB_CARD_COMMAND_IDS,
   "job row": JOB_ACTION_COMMAND_IDS,
+  "bookmark row": BOOKMARK_ROW_ITEMS.map((item) => item.commandId),
   hotlist: [
     ...hotlistItems([], null).map((item) => item.commandId),
     ...hotlistItems([{ path: { rootId: "r", segments: [] } }], { rootId: "r", segments: [] }).map(

@@ -80,18 +80,13 @@ export function FileActionDialog({
       }}
       actions={
         <>
-          <Button
-            onClick={onClose}
-            // Deleting starts on Cancel, so Enter alone deletes nothing.
-            data-autofocus={action.kind === "delete" ? "" : undefined}
-          >
-            {t("fileActions.cancel")}
-          </Button>
+          <Button onClick={onClose}>{t("fileActions.cancel")}</Button>
           <Button
             type="submit"
             variant={action.kind === "delete" ? "danger" : "primary"}
             disabled={busy || (needsName && !nameUsable) || !targetUsable}
-            // Without a field, the confirming button takes focus.
+            // The copy and move target is a field, but the confirming button takes focus. Delete
+            // has no field: its primary button takes focus by itself, and Enter deletes.
             data-autofocus={action.kind === "transfer" ? "" : undefined}
           >
             {confirmLabel}

@@ -90,6 +90,22 @@ describe("file routes over a real root", () => {
     expect(RootSchema.parse(root.json()).label).toBe("media");
   });
 
+  it("parses a path text without looking at the disk, also one that does not exist", async () => {
+    const missing = await get(`/api/v1/fs/parse?path=${q("/media/gone/a%3Ab")}`);
+    expect(missing.statusCode).toBe(200);
+    expect(missing.json()).toEqual({ path: { rootId: "media", segments: ["gone", "a:b"] } });
+    const mounted = await get(`/api/v1/fs/parse?path=${q("/media/a.zip//acme-zip.zip:/x")}`);
+    expect(mounted.json()).toEqual({
+      path: {
+        rootId: "media",
+        mount: { providerId: "acme-zip.zip", source: { rootId: "media", segments: ["a.zip"] } },
+        segments: ["x"],
+      },
+    });
+    const invalid = await get(`/api/v1/fs/parse?path=${q("/media/../x")}`);
+    expect(invalid.statusCode).toBe(400);
+  });
+
   it("downloads whole files and ranges", async () => {
     const whole = await get(`/api/v1/fs/content?path=${q("/media/docs/a b.txt")}`);
     expect(whole.statusCode).toBe(200);

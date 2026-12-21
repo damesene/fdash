@@ -477,7 +477,7 @@ buttons fit (a `ResizeObserver` on the bar; a slot is the More button's width an
 (`features/shell/use-action-bar.ts`, estimated from the width until measured) and web-core puts
 the first items on the bar and the rest in More. Properties (`selection.info`) shows `selectionInfo` in a `Modal`
 (a sheet on touch).
-The breadcrumb row reads like the path, `/media/Deep/level 1` (the roots crumb is the leading `/`, named "Roots"; copying all crumbs gives the exact text form; in both layouts). It shows the tab's trail (`TabState.trail`, kept by `workspaceReducer` through `trail.ts` for every action that moves a tab): going up along it keeps the deeper crumbs, opening a folder off it starts a new trail; the folder shown is the `aria-current` crumb. A row too long for its space scrolls sideways (`useDragScroll`: native pan by finger, which the tab pager leaves alone, mouse drag and wheel) and a ⋮ path menu. Pull to refresh is a
+The breadcrumb row reads like the path, `/media/Deep/level 1` (the roots crumb is the leading `/`, named "Roots"; copying all crumbs gives the exact text form; in both layouts). It shows the tab's trail (`TabState.trail`, kept by `workspaceReducer` through `trail.ts` for every action that moves a tab): going up along it keeps the deeper crumbs, opening a folder off it starts a new trail, and so does a typed path or a loaded address that changes the folder (`navigate` with `freshTrail`), even to a folder on the trail; a typed path or address the core does not find is still opened (`GET /fs/parse` gives its structured form) and shows the listing's "does not exist" error; the folder shown is the `aria-current` crumb. A row too long for its space scrolls sideways (`useDragScroll`: native pan by finger, which the tab pager leaves alone, mouse drag and wheel) and a ⋮ path menu. Pull to refresh is a
 spinner (`PullIndicator`) driven by `web-core/gestures/pull-progress.ts` and the listing query's
 fetching state (`usePullToRefresh`).
 
@@ -556,10 +556,13 @@ shadcn/ui style, all in `ui-kit`.
   required), `Sheet` (bottom sheet), `Modal` (`Sheet` on coarse input, `Dialog` on fine); all three
   draw `DialogFrame`: title on top, a scrolling body, and their `actions` prop in a bar pinned to the
   bottom (with `onSubmit` the body and the bar are one form), so no dialog can scroll its buttons
-  away, `Menu`
+  away; Enter anywhere in them runs the bar's primary action (its submit button, else the one of
+  variant `primary` or `danger`), except in a text area, on a focused button or link and with a
+  modifier, and focus starts on that action when the body has no control (`dialog-primary.ts`),
+  `Menu`
   (sheet on coarse, a popup at the pointer or its anchor on fine), `Splitter`, `Toolbar` with `ToolbarButton`, `ToolbarItem` and
   `ToolbarSeparator` (roving focus), form controls `Input`, `Select`, `Checkbox`, `Field`,
-  `FieldGroup`, `FormError`, `ChoiceList`, and `PullIndicator`. The app's components
+  `FieldGroup`, `FormError`, `ChoiceList` (choices with optional icon buttons acting on each, e.g. a bookmark's Move up, Move down and Remove from web-core's `BOOKMARK_ROW_ITEMS`), and `PullIndicator`. The app's components
   (`FileList` with `FileRow`, `ActionBar`, `FunctionKeyBar`, `TabStrip`, `PathBar`, ...) are built
   from them. Apps build their UI from these, so a change is made once.
 - **Enforced** by `tooling/architecture/src/styling.test.ts` (one style file, no class selectors

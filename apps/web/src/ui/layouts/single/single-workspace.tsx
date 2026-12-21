@@ -17,6 +17,7 @@ import { useDropState } from "../../../features/drag/drop-zones.ts";
 import { usePullToRefresh } from "../../../features/gestures/use-pull-to-refresh.ts";
 import { useTouchGestures } from "../../../features/gestures/use-touch-gestures.ts";
 import type { PanelView } from "../../../features/panel/use-panel-view.ts";
+import type { BookmarkRowActions } from "../../bookmark-rows.tsx";
 import { BookmarksView } from "../../bookmarks-view.tsx";
 import {
   type Formats,
@@ -64,6 +65,8 @@ export interface SingleWorkspaceProps {
   readonly canSwipe: (dragging: boolean) => boolean;
   readonly onOpenFolder: (path: VfsPathDto) => void;
   readonly onOpenTabSet: (tabSetId: string) => void;
+  /** The buttons after each bookmark of the "Bookmarks" page (move, remove). */
+  readonly bookmarkActions: BookmarkRowActions;
   readonly viewportWidth: () => number;
 }
 
@@ -125,6 +128,7 @@ export function SingleWorkspace(props: SingleWorkspaceProps) {
             tabSets={props.tabSets}
             onOpen={props.onOpenFolder}
             onOpenTabSet={props.onOpenTabSet}
+            bookmarkActions={props.bookmarkActions}
           />
         </section>
       );

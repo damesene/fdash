@@ -153,23 +153,59 @@ export class CommandMenus {
 /** Roots, bookmarks and saved tab sets: a dialog in the dual layout, a phantom page in the single one. */
 export class BookmarksList {
   readonly #scope: Locator;
+  readonly #press: (target: Locator) => Promise<void>;
 
-  constructor(scope: Locator) {
+  /** `press` presses a button: a click by default, a real tap on a phone. */
+  constructor(scope: Locator, press: (target: Locator) => Promise<void> = (target) => target.click()) {
     this.#scope = scope;
+    this.#press = press;
   }
 
   get scope(): Locator {
     return this.#scope;
   }
 
-  /** The entries of a group ("Roots", "Bookmarks", "Saved tab sets"), in order. */
+  /** The entries of a group ("Roots", "Bookmarks", "Saved tab sets"), in order (their names). */
   async expectGroup(group: string, names: readonly string[]): Promise<void> {
-    await expect(this.#scope.getByRole("group", { name: group }).getByRole("button")).toHaveText([...names]);
+    await expect(this.#group(group).getByRole("listitem")).toHaveText([...names]);
   }
 
   async open(group: string, name: string): Promise<void> {
-    await this.#scope.getByRole("group", { name: group }).getByRole("button", { name, exact: true }).click();
+    await this.#press(this.#group(group).getByRole("button", { name, exact: true }));
   }
+
+  /** The buttons on the row of the bookmark `name` that can be pressed (Move up, Move down, Remove). */
+  bookmarkButtons(name: string): Locator {
+    return this.#group("Bookmarks").getByRole("button", {
+      name: new RegExp(`^(Move ${escapeRegExp(name)} (up|down)|Remove ${escapeRegExp(name)})$`),
+      disabled: false,
+    });
+  }
+
+  /** Presses a button of the bookmark `name`'s row. */
+  async bookmarkAction(name: string, action: "Move up" | "Move down" | "Remove"): Promise<void> {
+    await this.#press(this.#bookmarkButton(name, action));
+  }
+
+  /** Whether a button of the bookmark `name`'s row can be pressed. */
+  async expectBookmarkAction(name: string, action: "Move up" | "Move down", enabled: boolean): Promise<void> {
+    const button = this.#bookmarkButton(name, action);
+    await (enabled ? expect(button).toBeEnabled() : expect(button).toBeDisabled());
+  }
+
+  #bookmarkButton(name: string, action: "Move up" | "Move down" | "Remove"): Locator {
+    const label =
+      action === "Remove" ? `Remove ${name}` : `Move ${name} ${action === "Move up" ? "up" : "down"}`;
+    return this.#group("Bookmarks").getByRole("button", { name: label, exact: true });
+  }
+
+  #group(group: string): Locator {
+    return this.#scope.getByRole("group", { name: group });
+  }
+}
+
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 /** The dialog asking for a tab set's name. */

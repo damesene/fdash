@@ -11,10 +11,13 @@ export class BrowserHistory {
     this.#page = page;
   }
 
-  /** Loads `address` as a new page (a shared link, a bookmark of the browser) and waits for a list. */
+  /**
+   * Loads `address` as a new page (a shared link, a bookmark of the browser) and waits for a list,
+   * or for the error a folder that cannot be listed shows instead of it.
+   */
   async open(address: string): Promise<void> {
     await this.#page.goto(address);
-    await expect(this.#lists).not.toHaveCount(0);
+    await expect(this.#lists.or(this.#page.getByRole("alert"))).not.toHaveCount(0);
   }
 
   /** Loads the page again and waits for a list. */

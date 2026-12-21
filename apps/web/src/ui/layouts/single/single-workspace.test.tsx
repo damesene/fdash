@@ -70,6 +70,7 @@ function props(
     canSwipe: () => true,
     onOpenFolder: ignore,
     onOpenTabSet: ignore,
+    bookmarkActions: () => [],
     viewportWidth: () => 400,
     ...overrides,
   };

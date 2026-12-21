@@ -3,6 +3,7 @@ import {
   type ClientResult,
   type CoreClient,
   type CoreClientError,
+  movedBookmark,
   withBookmark,
   withoutBookmark,
 } from "@fdash/web-core";
@@ -90,6 +91,10 @@ export function useUserDataActions(newId: () => string) {
     (path: VfsPathDto) => bookmarks((list) => withoutBookmark(list, path)),
     [bookmarks],
   );
+  const moveBookmark = useCallback(
+    (path: VfsPathDto, by: -1 | 1) => bookmarks((list) => movedBookmark(list, path, by)),
+    [bookmarks],
+  );
   const saveTabSet = useCallback(
     async (
       name: string,
@@ -105,5 +110,5 @@ export function useUserDataActions(newId: () => string) {
     },
     [client, queryClient, newId],
   );
-  return { addBookmark, removeBookmark, saveTabSet };
+  return { addBookmark, removeBookmark, moveBookmark, saveTabSet };
 }

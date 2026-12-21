@@ -74,6 +74,8 @@ export const COMMAND_ICONS = [
   "bookmarks",
   "bookmarkAdd",
   "bookmarkRemove",
+  "moveUp",
+  "moveDown",
   "hotlist",
   "jobs",
   "pin",

@@ -58,6 +58,12 @@ export class AnyLayout {
     else await this.#left.expectFolder(folder);
   }
 
+  /** The active tab shows the error of a folder that cannot be listed, containing `text`. */
+  async expectListError(text: string): Promise<void> {
+    if (await this.#isSingle()) await expect(this.#single.listError).toContainText(text);
+    else await expect(this.#left.listError).toContainText(text);
+  }
+
   /** Opens the row `name` of the active tab (a tap on a phone, a double-click with the mouse). */
   async openRow(name: string): Promise<void> {
     if (await this.#isSingle()) await this.#single.tapRow(name);

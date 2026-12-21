@@ -43,9 +43,9 @@ test("copies with F5, moves with F6 and deletes with F8, each as a job", async (
   await app.left.click("a.txt");
   await app.press("F8");
   await app.fileDialog.expectOpen("Delete");
-  // Deleting starts on Cancel, so Enter alone deletes nothing.
-  await app.fileDialog.expectFocusedButton("Delete", "Cancel");
-  await app.fileDialog.confirm("Delete");
+  // Enter runs the primary action, here Delete (owner decision 2026-12-21).
+  await app.fileDialog.expectFocusedButton("Delete", "Delete");
+  await app.press("Enter");
   await app.fileDialog.expectClosed("Delete");
   await expect(app.left.row("a.txt")).toBeHidden();
   expect(existsSync(join(WORK_ROOT, "src", "a.txt"))).toBe(false);
@@ -246,9 +246,13 @@ test("shows why a path or a folder cannot be shown in the user's words, not the 
 }) => {
   const app = new FdashApp(page);
   await openWork(app);
+  // A typed path that does not exist is opened and its listing error says why.
   await app.left.goTo("/work/nope");
-  await expect(app.left.status).toHaveText("The item does not exist (any more).");
+  await expect(app.left.listError).toHaveText(
+    /^Cannot show this folder\s*The item does not exist \(any more\)\.$/,
+  );
   // The folder shown disappears: the listing error says why in the same words.
+  await app.left.goTo("/work/src");
   await app.left.click("a.txt");
   rmSync(join(WORK_ROOT, "src"), { recursive: true });
   await app.press("Alt+R");

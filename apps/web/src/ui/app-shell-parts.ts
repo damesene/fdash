@@ -2,6 +2,7 @@ import { formatSegmentDisplay } from "@fdash/contracts";
 import type { MenuAnchor, MenuItem } from "@fdash/ui-kit";
 import {
   activeTab,
+  type BookmarkContext,
   type ClipboardContext,
   type ClipboardDraft,
   type CommandMenuKind,
@@ -29,6 +30,7 @@ import { iconOf } from "./command-icon.ts";
 export type AppContext = JobsContext &
   ClipboardContext &
   TabMenuContext &
+  BookmarkContext &
   ShellCommandContext &
   PluginCommandContext;
 

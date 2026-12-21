@@ -96,8 +96,17 @@ export type WorkspaceAction =
       readonly defaults: TabDefaults;
     }
   | { readonly type: "activateTab"; readonly tabId: string }
-  /** Shows `location` in the active tab; `cursor` places the cursor (for example on the folder left). */
-  | { readonly type: "navigate"; readonly location: TabLocation; readonly cursor?: EntryNameDto | null }
+  /**
+   * Shows `location` in the active tab; `cursor` places the cursor (for example on the folder left).
+   * `freshTrail` starts a new breadcrumb trail at `location` even when it is on the old one (a
+   * typed path or a loaded address); staying in the same folder keeps the trail.
+   */
+  | {
+      readonly type: "navigate";
+      readonly location: TabLocation;
+      readonly cursor?: EntryNameDto | null;
+      readonly freshTrail?: boolean;
+    }
   | { readonly type: "back" }
   | { readonly type: "forward" }
   | { readonly type: "setCursor"; readonly name: EntryNameDto | null }

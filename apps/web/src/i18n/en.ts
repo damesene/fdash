@@ -134,6 +134,9 @@ export const EN = {
     noTabSets: "No saved tab sets yet.",
     added: "Bookmark added.",
     removed: "Bookmark removed.",
+    moved: "Bookmark moved.",
+    /** The buttons on a bookmark's row of the bookmarks dialog (`BOOKMARK_ROW_ITEMS`). */
+    row: { moveUp: "Move {{name}} up", moveDown: "Move {{name}} down", remove: "Remove {{name}}" },
     failed: "The bookmarks could not be changed: {{message}}",
   },
   hotlist: {
@@ -531,7 +534,14 @@ export const EN = {
       setHome: "Set as home",
     },
     tabSet: { save: "Save tab set", open: "Open tab set" },
-    bookmark: { add: "Bookmark this folder", remove: "Remove bookmark", open: "Open bookmark" },
+    bookmark: {
+      add: "Bookmark this folder",
+      remove: "Remove bookmark",
+      open: "Open bookmark",
+      moveUp: "Move bookmark up",
+      moveDown: "Move bookmark down",
+      removeItem: "Remove this bookmark",
+    },
     bookmarks: { show: "Show bookmarks", hotlist: "Bookmark hotlist" },
     settings: { open: "Open settings" },
     root: { chooseLeft: "Choose root for left panel", chooseRight: "Choose root for right panel" },
