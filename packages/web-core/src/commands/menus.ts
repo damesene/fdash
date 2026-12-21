@@ -10,7 +10,7 @@ import {
   SORT_COMMAND_IDS,
 } from "./action-bar.ts";
 import type { ActionBarMode, ActionBarOrder } from "./action-bar-order.ts";
-import type { CommandIcon } from "./command-icons.ts";
+import type { CommandLook } from "./command-look.ts";
 import { PATH_MENU_COMMAND_IDS, TAB_MENU_COMMAND_IDS } from "./tab-commands.ts";
 
 /**
@@ -46,11 +46,14 @@ export interface MenuState {
   };
   /** Whether a command can run now (the command registry). */
   readonly isEnabled: (commandId: string) => boolean;
-  /** A command's icon (the command registry, `commandIcon`). */
-  readonly iconOf: (commandId: string) => CommandIcon;
+  /**
+   * A command's title and icon now (`commandLook` with the state's when-clause lookup): variants
+   * applied, a plugin's own icon and badge.
+   */
+  readonly lookOf: (commandId: string) => CommandLook;
   /**
    * Plugin commands placed in menus of file actions (`pluginMenuCommandIds`): listed after the
-   * core's commands in the file context menu and in More.
+   * core's commands in the file context menu and in More while they are enabled.
    */
   readonly pluginCommandIds?: readonly string[];
 }
@@ -77,11 +80,13 @@ const FIXED_MENUS: Readonly<Record<Exclude<CommandMenuKind, "more">, readonly st
 
 /**
  * The commands a menu lists, in order. Of "Bookmark this folder" and "Remove bookmark" only the
- * one that applies is listed; other commands are listed even when they cannot run now (shown
- * disabled).
+ * one that applies is listed; a plugin command only where it can run (its `when` clause holds,
+ * ADR-0025: an Unpack on a text file is hidden, not shown disabled); other commands are listed
+ * even when they cannot run now (shown disabled).
  */
 export function menuCommandIds(menu: CommandMenuKind, state: MenuState): readonly string[] {
-  const plugins = menu === "file" || menu === "more" ? (state.pluginCommandIds ?? []) : [];
+  const plugins =
+    menu === "file" || menu === "more" ? (state.pluginCommandIds ?? []).filter(state.isEnabled) : [];
   const ids = [
     ...(menu === "more"
       ? actionBarItems(state).flatMap((item) =>
@@ -96,8 +101,8 @@ export function menuCommandIds(menu: CommandMenuKind, state: MenuState): readonl
 /** One item of a menu: the command, whether it can run now and its first key chord (the hint shown). */
 export interface MenuEntry {
   readonly commandId: string;
-  /** The command's icon, drawn before its title (the generic one for a command without one). */
-  readonly icon: CommandIcon;
+  /** The command's title and icon now; the icon is drawn before the title. */
+  readonly look: CommandLook;
   readonly enabled: boolean;
   readonly shortcut: string | null;
 }
@@ -113,7 +118,7 @@ export function menuEntries(
 ): readonly MenuEntry[] {
   return menuCommandIds(menu, state).map((commandId) => ({
     commandId,
-    icon: state.iconOf(commandId),
+    look: state.lookOf(commandId),
     enabled: state.isEnabled(commandId),
     shortcut: chordsOf(commandId)[0] ?? null,
   }));

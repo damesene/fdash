@@ -20,23 +20,26 @@
     "commands": [
       {
         "id": "archive-zip.unpack-here",
+        "icon": "icons/unpack-here.svg",
         "title": "Unpack here",
         "placements": ["contextMenu", "palette"],
-        "when": "selectionCount > 0",
+        "when": "allFiles && targetExtensions in ['.zip'] && folderWritable && !inMount",
         "keys": ["Alt+F9"]
       },
       {
         "id": "archive-zip.unpack-to-folder",
+        "icon": "icons/unpack-to-folder.svg",
         "title": "Unpack to folder",
         "placements": ["contextMenu", "palette"],
-        "when": "selectionCount > 0",
+        "when": "allFiles && targetExtensions in ['.zip'] && folderWritable && !inMount",
         "keys": ["Alt+Shift+F9"]
       },
       {
         "id": "archive-zip.pack",
+        "icon": "icons/pack.svg",
         "title": "Pack into zip",
         "placements": ["contextMenu", "palette"],
-        "when": "selectionCount > 0",
+        "when": "targetCount > 0 && folderWritable && !inMount",
         "keys": ["Alt+F5"]
       }
     ],

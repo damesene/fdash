@@ -72,6 +72,15 @@ describe("plugin routes", () => {
                     title: "SHA-256",
                     placements: ["contextMenu", "palette"],
                     keys: [],
+                    iconSvg: "<svg/>",
+                    variants: [
+                      {
+                        when: "targetCount > 1",
+                        title: "SHA-256 of all",
+                        icon: "all.svg",
+                        iconSvg: "<svg/>",
+                      },
+                    ],
                   },
                 ],
               },
@@ -105,7 +114,14 @@ describe("plugin routes", () => {
           status: "enabled",
           permissions: { fs: "read", network: [] },
           commands: [
-            { id: "checksum.sha256", title: "SHA-256", placements: ["contextMenu", "palette"], keys: [] },
+            {
+              id: "checksum.sha256",
+              title: "SHA-256",
+              placements: ["contextMenu", "palette"],
+              keys: [],
+              iconSvg: "<svg/>",
+              variants: [{ when: "targetCount > 1", title: "SHA-256 of all", iconSvg: "<svg/>" }],
+            },
           ],
         },
         {

@@ -53,7 +53,7 @@ function setup(invoke = true) {
     rowsOf: (panel) => {
       const location = workspace.panels[panel].tabs[0]?.location ?? null;
       if (location === null) return rootRows([]);
-      const view = viewEntries(entryRows(["a.txt", "b.txt"].map(entry)), {
+      const view = viewEntries(entryRows(["a.txt", "b.txt", "c.zip"].map(entry)), {
         sort: { key: "name", dir: "asc" },
         showHidden: false,
         collator: nameCollator("en"),
@@ -120,11 +120,54 @@ describe("plugin commands", () => {
       hasDraft: false,
       actionBar: { order: { browsing: [], selection: [] }, slots: { browsing: 4, selection: 4 } },
       isEnabled: () => true,
-      iconOf: () => "command",
+      lookOf: (id) => ({ titleKey: id, icon: "command", fromPlugin: true }),
       pluginCommandIds: ids,
     };
     expect(menuCommandIds("file", state)).toEqual([...FILE_MENU_COMMAND_IDS, "plugin.checksum.run"]);
     expect(menuCommandIds("more", state)).toEqual(["plugin.checksum.run"]);
     expect(menuCommandIds("tab", state)).not.toContain("plugin.checksum.run");
+    expect(menuCommandIds("file", { ...state, isEnabled: (id) => !id.startsWith("plugin.") })).toEqual(
+      FILE_MENU_COMMAND_IDS,
+    );
+  });
+
+  it("shows a command only where its when clause holds; its key does nothing elsewhere", async () => {
+    const zip: PluginDto = {
+      ...plugin("zip"),
+      commands: [
+        {
+          id: "zip.unpack",
+          title: "Unpack here",
+          placements: ["contextMenu"],
+          keys: ["Alt+F9"],
+          when: "allFiles && targetExtensions in ['.zip'] && folderWritable && !inMount",
+        },
+        { id: "zip.broken", title: "Broken", placements: ["contextMenu"], keys: [], when: "a &&" },
+        { id: "zip.future", title: "Future", placements: ["contextMenu"], keys: [], when: "fancy" },
+      ],
+    };
+    const registry = new CommandRegistry<PluginCommandContext>();
+    for (const command of pluginCommands([zip])) registry.register(command);
+    const { context, dispatch, calls } = setup();
+    dispatch({ type: "navigate", location: docs });
+    dispatch({ type: "setCursor", name: "a.txt" });
+    const unpack = pluginCommandId("zip.unpack");
+    expect(registry.isEnabled(unpack, context())).toBe(false);
+    expect(await registry.execute(unpack, context())).toEqual({ status: "disabled", id: unpack });
+    expect(calls).toEqual([]);
+    const state = (current: PluginCommandContext): MenuState => ({
+      selectionMode: false,
+      selectionCount: 0,
+      hasDraft: false,
+      actionBar: { order: { browsing: [], selection: [] }, slots: { browsing: 4, selection: 4 } },
+      isEnabled: (id) => registry.isEnabled(id, current),
+      lookOf: (id) => ({ titleKey: id, icon: "command", fromPlugin: true }),
+      pluginCommandIds: pluginMenuCommandIds(registry.all()),
+    });
+    expect(menuCommandIds("file", state(context()))).toEqual(FILE_MENU_COMMAND_IDS);
+    dispatch({ type: "setCursor", name: "c.zip" });
+    expect(registry.isEnabled(unpack, context())).toBe(true);
+    expect(menuCommandIds("file", state(context()))).toEqual([...FILE_MENU_COMMAND_IDS, unpack]);
+    expect(registry.available(context()).map((command) => command.id)).toEqual([unpack]);
   });
 });

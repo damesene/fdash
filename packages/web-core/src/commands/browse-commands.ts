@@ -7,6 +7,7 @@
 import { isFolder } from "../listing/listing-view.ts";
 import { activeTab, type PanelIndex } from "../workspace/workspace-state.ts";
 import { type BrowseCommand, cursorRow } from "./browse-context.ts";
+import { variant } from "./command-look.ts";
 import { CURSOR_COMMANDS, SELECTION_COMMANDS } from "./cursor-commands.ts";
 import { go, goParent, navigateIn } from "./navigation.ts";
 import { TAB_STRIP_COMMANDS } from "./tab-strip-commands.ts";
@@ -144,6 +145,8 @@ export const BROWSE_COMMANDS: readonly BrowseCommand[] = [
     id: "view.toggleHidden",
     titleKey: "commands.view.toggleHidden",
     icon: "showHidden",
+    // "Show hidden files" while they are hidden, "Hide hidden files" while they are shown.
+    variants: [variant("showHidden", { titleKey: "commands.view.hideHidden", icon: "hideHidden" })],
     run: ({ workspace, dispatch }) =>
       dispatch({ type: "setShowHidden", showHidden: !activeTab(workspace).showHidden }),
   },

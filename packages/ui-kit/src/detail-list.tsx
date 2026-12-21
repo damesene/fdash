@@ -6,9 +6,11 @@ export interface DetailListProps {
 /** Terms and their values in two aligned columns (properties, the two sides of a conflict). */
 export function DetailList({ items }: DetailListProps) {
   return (
-    <dl className="m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1">
+    // A term takes at most 40 % of the width and wraps beyond it, so a long term never squeezes
+    // its value into a column one letter wide (owner 2026-12-21, the conflict dialog on a phone).
+    <dl className="m-0 grid grid-cols-[fit-content(40%)_minmax(0,1fr)] gap-x-4 gap-y-1">
       {items.map(([term, value]) => [
-        <dt key={`${term}-t`} className="text-muted-fg">
+        <dt key={`${term}-t`} className="wrap-anywhere text-muted-fg">
           {term}
         </dt>,
         <dd key={`${term}-d`} className="m-0 wrap-anywhere">

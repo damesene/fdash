@@ -85,8 +85,8 @@ export interface ShellContextDeps {
   readonly openSortMenu: () => void;
   /** Runs before every command: quick search and panel messages end. */
   readonly beforeRun: () => void;
-  /** The user's pointer (`fine` or `coarse`), which plugin commands are told. */
-  readonly pointer: string;
+  /** The user's pointer, which plugin commands are told and when clauses read (`input`). */
+  readonly pointer: "fine" | "coarse";
 }
 
 /**
@@ -146,6 +146,7 @@ export function useShellContext(deps: ShellContextDeps) {
 
   const context = (): AppContext => ({
     layout: deps.layout,
+    input: deps.pointer,
     workspace: store.getState(),
     dispatch: store.dispatch,
     newTabId: store.newTabId,

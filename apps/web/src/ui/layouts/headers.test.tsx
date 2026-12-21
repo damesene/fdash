@@ -5,6 +5,7 @@ import type { ComponentType } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import { createI18n } from "../../i18n/i18n.ts";
 import { renderWithApp } from "../../test-support/render.tsx";
+import { iconOf } from "../command-icon.ts";
 import { DesktopHeader } from "./dual/desktop-header.tsx";
 import { headerActions } from "./header-actions.ts";
 import type { HeaderModel } from "./layout-props.ts";
@@ -27,7 +28,12 @@ function model(
     actions: headerActions(
       t,
       headerItems((id) => !(overrides.disabled ?? []).includes(id), overrides.jobs),
-      (id) => [...SHELL_COMMANDS, ...FILE_COMMANDS, ...JOB_COMMANDS].find((command) => command.id === id),
+      (id) => ({
+        label: id,
+        icon: iconOf(
+          [...SHELL_COMMANDS, ...FILE_COMMANDS, ...JOB_COMMANDS].find((command) => command.id === id),
+        ),
+      }),
       (id) =>
         id === "jobs.toggle" ? { expanded: overrides.jobsOpen === true, controls: "jobs-list" } : undefined,
     ),

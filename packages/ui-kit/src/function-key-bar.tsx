@@ -1,4 +1,4 @@
-import type { IconName } from "./icons.tsx";
+import type { IconSource } from "./glyph.tsx";
 import { LeadingIcon } from "./leading-icon.tsx";
 import { Toolbar, ToolbarButton } from "./toolbar.tsx";
 
@@ -6,7 +6,7 @@ export interface FunctionKey {
   readonly key: string;
   readonly label: string;
   /** The command's icon, drawn between the key and the label. */
-  readonly icon?: IconName;
+  readonly icon?: IconSource;
   readonly enabled: boolean;
   readonly commandId: string;
 }

@@ -1,7 +1,7 @@
-import type { IconName } from "@fdash/ui-kit";
-import type { BarBadge, BarItem, CommandIcon } from "@fdash/web-core";
+import type { IconSource } from "@fdash/ui-kit";
+import type { BarBadge, BarItem } from "@fdash/web-core";
 import type { TFunction } from "i18next";
-import { iconOf } from "../command-icon.ts";
+import type { CommandView } from "../command-icon.ts";
 
 /** A header command as every header draws it (as text or as an icon named by `name`). */
 export interface HeaderAction {
@@ -10,7 +10,7 @@ export interface HeaderAction {
   readonly label: string;
   /** The accessible name: the label and what its counts mean ("Jobs (2 running, 1 failed)"). */
   readonly name: string;
-  readonly icon: IconName;
+  readonly icon: IconSource;
   readonly enabled: boolean;
   /** Counts drawn on the button (the jobs button's badges); empty for most. */
   readonly badges: readonly BarBadge[];
@@ -24,11 +24,14 @@ export interface Disclosure {
   readonly controls: string;
 }
 
-/** The header's actions (`headerItems`, web-core) with their labels and their commands' icons. */
+/**
+ * The header's actions (`headerItems`, web-core) with their labels and their commands' icons as
+ * the state selects them (`viewOf`, `commandView`).
+ */
 export function headerActions(
   t: TFunction,
   items: readonly BarItem[],
-  commandOf: (commandId: string) => { readonly icon?: CommandIcon } | undefined,
+  viewOf: (commandId: string) => CommandView,
   disclosureOf: (commandId: string) => Disclosure | undefined = () => undefined,
 ): HeaderAction[] {
   return items.map((item): HeaderAction => {
@@ -39,10 +42,19 @@ export function headerActions(
       commandId: item.commandId,
       label,
       name: counts.length === 0 ? label : t("app.namedCounts", { label, counts: counts.join(", ") }),
-      icon: iconOf(commandOf(item.commandId)),
+      icon: viewOf(item.commandId).icon,
       enabled: item.enabled,
       badges: item.badges ?? [],
       ...(disclosure === undefined ? {} : { disclosure }),
     };
   });
+}
+
+/** The header's jobs button (`jobs.toggle`) opens the jobs list: open or not, and its id. */
+export function jobsDisclosure(jobs: {
+  readonly open: boolean;
+  readonly panelId: string;
+}): (commandId: string) => Disclosure | undefined {
+  return (commandId) =>
+    commandId === "jobs.toggle" ? { expanded: jobs.open, controls: jobs.panelId } : undefined;
 }

@@ -1,9 +1,9 @@
 import type { ActionBarButton } from "@fdash/ui-kit";
-import { actionBarItems, type CommandRegistry, commandTitle, MENU_OPENING_COMMANDS } from "@fdash/web-core";
+import { actionBarItems, type CommandRegistry, MENU_OPENING_COMMANDS } from "@fdash/web-core";
 import type { TFunction } from "i18next";
 import type { ActionBarState } from "../features/shell/use-action-bar.ts";
 import { type AppContext, menuState } from "./app-shell-parts.ts";
-import { iconOf } from "./command-icon.ts";
+import { commandView } from "./command-icon.ts";
 
 /**
  * The bottom action bar's buttons (brief 11.7 item 7): the icons that fit, then More (key
@@ -20,8 +20,7 @@ export function actionBarButtons(
     if (item.kind === "command") {
       return {
         key: item.commandId,
-        label: commandTitle(t, registry.get(item.commandId), item.commandId),
-        icon: iconOf(registry.get(item.commandId)),
+        ...commandView(t, registry, item.commandId, context),
         enabled: item.enabled,
         ...(MENU_OPENING_COMMANDS[item.commandId] === undefined ? {} : { menu: true }),
       };

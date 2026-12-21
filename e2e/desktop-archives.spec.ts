@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "./fixtures/test.ts";
 import { WORK_ROOT } from "./fixtures/work-root.ts";
@@ -63,4 +63,50 @@ test("unpacks a zip here and packs two files into a new zip that opens", async (
   await app.left.list.press("Enter");
   await expect(app.left.row("a.txt")).toBeVisible();
   await expect(app.left.row("b.txt")).toBeVisible();
+});
+
+test("shows plugin commands only where they apply (when clauses)", async ({ page }) => {
+  writeZip("src", "docs.zip", { "readme.txt": "R" });
+  mkdirSync(join(WORK_ROOT, "src", "inner"));
+  const app = new FdashApp(page);
+  await app.open();
+  await app.left.goTo("/work/src");
+  const menuOn = async (name: string) => {
+    await app.left.click(name);
+    await app.left.list.press("Shift+F10");
+    await app.menus.expectOpen(FILE_MENU);
+  };
+
+  // A text file: no Unpack; Pack and Checksum apply.
+  await menuOn("a.txt");
+  await app.menus.expectNoItem(FILE_MENU, "Unpack here");
+  await app.menus.expectNoItem(FILE_MENU, "Unpack to folder");
+  await app.menus.expectItem(FILE_MENU, "Pack into zip");
+  await app.menus.expectItem(FILE_MENU, "SHA-256 checksums");
+  // Plugin commands carry the plugin badge on their icon; the core's do not.
+  await app.menus.expectPluginBadge(FILE_MENU, "Pack into zip", true);
+  await app.menus.expectPluginBadge(FILE_MENU, "SHA-256 checksums", true);
+  await app.menus.expectPluginBadge(FILE_MENU, "Rename", false);
+  await app.menus.close(FILE_MENU);
+
+  // A zip: Unpack here and Unpack to folder.
+  await menuOn("docs.zip");
+  await app.menus.expectItem(FILE_MENU, "Unpack here");
+  await app.menus.expectItem(FILE_MENU, "Unpack to folder");
+  await app.menus.close(FILE_MENU);
+
+  // A folder: no Checksum, but Pack.
+  await menuOn("inner");
+  await app.menus.expectNoItem(FILE_MENU, "SHA-256 checksums");
+  await app.menus.expectItem(FILE_MENU, "Pack into zip");
+  await app.menus.close(FILE_MENU);
+
+  // Inside the archive (read-only): neither Pack nor Unpack, Checksum still hashes a file.
+  await app.left.click("docs.zip");
+  await app.left.list.press("Enter");
+  await menuOn("readme.txt");
+  await app.menus.expectNoItem(FILE_MENU, "Pack into zip");
+  await app.menus.expectNoItem(FILE_MENU, "Unpack here");
+  await app.menus.expectItem(FILE_MENU, "SHA-256 checksums");
+  await app.menus.close(FILE_MENU);
 });

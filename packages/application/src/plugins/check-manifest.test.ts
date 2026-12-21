@@ -14,7 +14,7 @@ describe("manifest rules beyond the schema", () => {
     const manifest = testPluginManifest("acme-zip", {
       contributes: {
         ...base.contributes,
-        commands: [{ id: "other.pack", title: "Pack", placements: ["palette"], keys: [] }],
+        commands: [{ id: "other.pack", title: "Pack", placements: ["palette"], keys: [], variants: [] }],
         columns: [{ id: "acme-zip.size", title: "Size", type: "number" }],
       },
     });

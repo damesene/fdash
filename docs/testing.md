@@ -193,12 +193,14 @@ features and may change until they are in use.
 | `file-type-icon`   | File type icon of a row                    | Decorative (`aria-hidden`); the option is named after the entry                            | in use                                          |
 | `menu-item-icon`   | Icon before a menu item's label            | Decorative (`aria-hidden`); the menu item is named by its label                            | in use                                          |
 | `leading-icon`     | Command icon before a text label           | Decorative (`aria-hidden`); the button is named by its text                                | in use                                          |
+| `plugin-badge`     | Puzzle badge on a plugin command's icon    | Decorative (`aria-hidden`); the command is named by its title (ADR-0026)                   | in use                                          |
+| `plugin-icon`      | A plugin command's own SVG icon (a mask)   | Decorative (`aria-hidden`); drawn as a CSS mask, it has no role (ADR-0026)                 | in use                                          |
 | `reorder-grip`     | Drag grip of a `ReorderList` row           | Decorative (`aria-hidden`); Move up and Move down are its accessible way                   | in use                                          |
 | `ui-root`          | The UI root (`UiRoot`)                     | A plain container with no role; it carries the theme and input tokens                      | in use                                          |
 | `drop-target-row`  | Marker inside the row a drop would go into | The frame is a style only; drag states have no ARIA role (`aria-dropeffect` is deprecated) | in use                                          | in use |
 | `drag-icon`        | Icon of the drag image                     | Decorative (`aria-hidden`); the drag image is named by what a drop does                    | in use                                          | in use |
 | `count-badge`      | A count on a button (the header's jobs)    | Decorative (`aria-hidden`); the button's name says what the counts mean                    | in use                                          |
 
-`new-tab-page`, `row-icon`, `pull-spinner`, `file-type-icon`, `menu-item-icon`, `leading-icon`, `reorder-grip`, `ui-root`, `drop-target-row`, `drag-icon`, `count-badge` are the `data-testid` values in use (`ui-root` only to read the theme the page applies). The row icon toggles the row's
+`new-tab-page`, `row-icon`, `pull-spinner`, `file-type-icon`, `menu-item-icon`, `leading-icon`, `plugin-badge`, `plugin-icon`, `reorder-grip`, `ui-root`, `drop-target-row`, `drag-icon`, `count-badge` are the `data-testid` values in use (`ui-root` only to read the theme the page applies). The row icon toggles the row's
 selection when tapped (owner decision 2026-12-20); keyboard and screen reader users select through
 the listbox (Space, Shift+arrows) and the selection commands, so the icon needs no role of its own.

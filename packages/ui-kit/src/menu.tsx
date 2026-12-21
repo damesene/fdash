@@ -4,8 +4,8 @@ import { Fragment, type MouseEvent, type ReactNode, useLayoutEffect, useRef, use
 import { useBackEntry } from "./back-entry.tsx";
 import { cn } from "./cn.ts";
 import { useFocusReturn } from "./focus-return.ts";
+import { Glyph, type IconSource } from "./glyph.tsx";
 import { HIT_AREA } from "./hit-area.ts";
-import { Icon, type IconName } from "./icons.tsx";
 import { Sheet } from "./sheet.tsx";
 import { useInputDensity, usePortalContainer } from "./ui-root.tsx";
 
@@ -14,7 +14,7 @@ export interface MenuItem {
   readonly id: string;
   readonly label: string;
   /** An icon before the label (decorative: the item is named by its label). */
-  readonly icon?: IconName;
+  readonly icon?: IconSource;
   readonly disabled?: boolean;
   /** The key chord that runs it too, shown after the label as a hint (e.g. "F8"). */
   readonly shortcut?: string;
@@ -207,7 +207,7 @@ function MenuList({ title, items, onSelect }: MenuListProps) {
                       item.preferred === true ? "text-accent-fg" : "text-muted-fg",
                     )}
                   >
-                    <Icon name={item.icon} className="size-(--fd-icon-size)" />
+                    <Glyph source={item.icon} className="size-(--fd-icon-size)" />
                   </span>
                 )}
                 <span className="min-w-0 flex-1">{item.label}</span>

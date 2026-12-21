@@ -39,9 +39,10 @@ import { useShellMenus } from "../features/shell/use-shell-menus.ts";
 import { useShellNotices } from "../features/shell/use-shell-notices.ts";
 import { useWorkspace, type WorkspaceStore } from "../features/workspace/workspace-store.ts";
 import { headerNotice } from "./app-shell-parts.ts";
+import { commandView } from "./command-icon.ts";
 import { jobsModel } from "./job-items.ts";
 import { JobQuestions } from "./job-questions.tsx";
-import { headerActions } from "./layouts/header-actions.ts";
+import { headerActions, jobsDisclosure } from "./layouts/header-actions.ts";
 import { LAYOUTS } from "./layouts/layouts.ts";
 import { PluginDialogs } from "./plugin-dialogs.tsx";
 import { ShellDialogs, shellDialogOpen } from "./shell-dialogs.tsx";
@@ -220,9 +221,8 @@ export function AppShell({
             actions: headerActions(
               t,
               headerItems((commandId) => registry.isEnabled(commandId, commandContext), corner.summary),
-              (commandId) => registry.get(commandId),
-              (commandId) =>
-                commandId === "jobs.toggle" ? { expanded: corner.open, controls: corner.panelId } : undefined,
+              (commandId) => commandView(t, registry, commandId, commandContext),
+              jobsDisclosure(corner),
             ),
             run,
           }}

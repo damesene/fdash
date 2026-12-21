@@ -269,7 +269,8 @@ export const EN = {
     title: "Item exists",
     question: "{{job}}: {{target}} exists already.",
     existing: "Existing",
-    incoming: "Incoming from {{source}}",
+    incoming: "Incoming",
+    from: "From",
     applyToAll: "Do this for all conflicts of this job",
     skip: "Skip",
     rename: "Keep both",
@@ -536,6 +537,7 @@ export const EN = {
     view: {
       refresh: "Refresh",
       toggleHidden: "Show hidden files",
+      hideHidden: "Hide hidden files",
       sortMenu: "Sort",
       sortBy: { name: "Sort by name", ext: "Sort by extension", size: "Sort by size", mtime: "Sort by date" },
     },

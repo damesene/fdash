@@ -35,6 +35,16 @@ export interface PluginCommandDeclaration {
   readonly when?: string;
   /** Recommended keys; the keymap applies them only when free. */
   readonly keys: readonly string[];
+  /** Sanitised SVG markup of its icon (ADR-0026). */
+  readonly iconSvg?: string;
+  /** Titles and icons by state (ADR-0025). */
+  readonly variants: readonly PluginCommandVariant[];
+}
+
+interface PluginCommandVariant {
+  readonly when: string;
+  readonly title?: string;
+  readonly iconSvg?: string;
 }
 
 /** Where a plugin command was invoked (brief 8.5). */

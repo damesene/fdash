@@ -48,11 +48,32 @@ export const KeyChordSchema = z
     "Expected a key chord such as 'Ctrl+Alt+F5'",
   );
 
+/** A command icon: an SVG file in the plugin folder, checked and sanitised when the plugin loads. */
+const CommandIconSchema = pluginFile("svg", "SVG icon");
+
+/**
+ * A title and icon the command takes while `when` holds (ADR-0025): the first matching variant
+ * wins, else the command's own. A toggle reads "Hide ..." while it is on.
+ */
+const CommandVariantSchema = z.strictObject({
+  when: z.string().min(1),
+  title: z.string().min(1).optional(),
+  icon: CommandIconSchema.optional(),
+});
+
 const CommandContributionSchema = z.strictObject({
   id: QualifiedIdSchema,
   title: z.string().min(1),
   placements: z.array(z.enum(["contextMenu", "toolbar", "actionDialog", "palette"])).min(1),
+  /**
+   * Where the command shows (ADR-0025): a when clause over context keys (`WHEN_CONTEXT_KEYS`). A
+   * syntax error makes the plugin `failed`; while the clause is false the command is hidden and its
+   * keys do nothing.
+   */
   when: z.string().optional(),
+  /** Its icon (ADR-0026); without one the generic plugin icon. Drawn with the plugin badge. */
+  icon: CommandIconSchema.optional(),
+  variants: z.array(CommandVariantSchema).max(8).default([]),
   /**
    * Recommended default keys. Only a recommendation: the keymap owns key bindings, the user can
    * remap them, and a chord already bound to another command is not taken (conflict shown).

@@ -37,10 +37,9 @@ export function ConflictDialog(props: ConflictDialogProps) {
         <DetailList
           items={[
             [t("conflict.existing"), describe(question.targetSize, question.targetMtimeMs)],
-            [
-              t("conflict.incoming", { source: props.sourceLabel }),
-              describe(question.sourceSize, question.sourceMtimeMs),
-            ],
+            [t("conflict.incoming"), describe(question.sourceSize, question.sourceMtimeMs)],
+            // The source's path is a value: as a term it took the width its size and date need.
+            [t("conflict.from"), props.sourceLabel],
           ]}
         />
         <Checkbox label={t("conflict.applyToAll")} checked={applyToAll} onCheckedChange={setApplyToAll} />

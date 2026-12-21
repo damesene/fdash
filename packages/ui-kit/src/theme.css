@@ -56,6 +56,8 @@
   --color-drop-bg: var(--fd-drop-bg);
   --color-drag-copy: var(--fd-drag-copy);
   --color-drag-move: var(--fd-drag-move);
+  --color-plugin-badge-bg: var(--fd-plugin-badge-bg);
+  --color-plugin-badge-fg: var(--fd-plugin-badge-fg);
   --color-transparent: transparent;
 
   --font-sans: var(--fd-font-sans);
@@ -72,6 +74,7 @@
   --spacing-strip: var(--fd-strip-height);
   --spacing-pathbar: var(--fd-pathbar-height);
   --spacing-app-icon: var(--fd-app-icon-size);
+  --spacing-icon-badge: var(--fd-icon-badge-size);
 
   --text-name: var(--fd-name-size);
   --text-meta: var(--fd-meta-size);
@@ -185,6 +188,9 @@
     --fd-drop-bg: light-dark(var(--fd-palette-blue-200), var(--fd-palette-blue-800));
     --fd-drag-copy: var(--fd-accent);
     --fd-drag-move: light-dark(var(--fd-palette-red-800), var(--fd-palette-red-400));
+    /* The puzzle badge on a plugin command's icon (ADR-0026): a small accent disc. */
+    --fd-plugin-badge-bg: var(--fd-accent);
+    --fd-plugin-badge-fg: var(--fd-accent-fg);
   }
 
   /* Sizes do not depend on the theme: only `:root` declares them, with the default scheme. */
@@ -208,6 +214,8 @@
     --fd-name-size: 14px;
     --fd-meta-size: 11px;
     --fd-icon-size: 16px;
+    /* The plugin badge in a corner of a command icon. */
+    --fd-icon-badge-size: 10px;
     --fd-app-icon-size: 18px;
     --fd-bar-height: auto;
     --fd-strip-height: auto;
@@ -235,6 +243,7 @@
     --fd-name-size: 14px;
     --fd-meta-size: 11px;
     --fd-icon-size: 20px;
+    --fd-icon-badge-size: 12px;
     --fd-app-icon-size: 24px;
     --fd-bar-height: 48px;
     --fd-strip-height: 44px;
