@@ -88,11 +88,18 @@ async function readLocator(
   return locator !== undefined && u32(locator, 0) === ZIP64_LOCATOR_SIGNATURE ? locator : undefined;
 }
 
-/** The last position of an end of central directory record whose comment fits the tail. */
+/**
+ * The position of the end of central directory record: the last one whose comment ends exactly at
+ * the end of the archive (so a record-like sequence inside the comment is not taken for it), else
+ * the last one whose comment fits (some writers leave bytes after the record).
+ */
 function findEocd(tail: Uint8Array): number {
+  let fitting = -1;
   for (let i = tail.length - EOCD_SIZE; i >= 0; i--) {
     if (tail[i] !== 0x50 || tail[i + 1] !== 0x4b || u32(tail, i) !== EOCD_SIGNATURE) continue;
-    if (i + EOCD_SIZE + u16(tail, i + 20) <= tail.length) return i;
+    const end = i + EOCD_SIZE + u16(tail, i + 20);
+    if (end === tail.length) return i;
+    if (end < tail.length && fitting < 0) fitting = i;
   }
-  return -1;
+  return fitting;
 }
