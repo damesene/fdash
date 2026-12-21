@@ -35,6 +35,7 @@ function props(events: string[], overrides: Partial<PhoneTabsProps> = {}): Phone
     onActivateTab: (tabId) => events.push(`activate ${tabId}`),
     onNewTab: () => events.push("new"),
     onTabMenu: (tabId) => events.push(`menu ${tabId}`),
+    onTabClose: (tabId) => events.push(`close ${tabId}`),
     viewportWidth: () => 400,
     ...overrides,
   };

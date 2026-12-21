@@ -1,11 +1,11 @@
 import type { RootDto } from "@fdash/contracts";
 import { TabStrip } from "@fdash/ui-kit";
-import { activeTab, findTab, singleTabStrip, type WorkspaceState } from "@fdash/web-core";
+import { activeTab, canCloseTab, findTab, singleTabStrip, type WorkspaceState } from "@fdash/web-core";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useDropState } from "../../../features/drag/drop-zones.ts";
 import { useTouchGestures } from "../../../features/gestures/use-touch-gestures.ts";
-import { tabIcon, tabTitle } from "../../panel-parts.tsx";
+import { stripTabs } from "../../strip-tabs.ts";
 
 export interface PhoneTabsProps {
   readonly workspace: WorkspaceState;
@@ -16,6 +16,8 @@ export interface PhoneTabsProps {
   readonly onNewTab: () => void;
   /** A long-press on a tab: its menu. */
   readonly onTabMenu: (tabId: string) => void;
+  /** The shown tab's close button. */
+  readonly onTabClose: (tabId: string) => void;
   readonly viewportWidth: () => number;
 }
 
@@ -37,35 +39,36 @@ export function PhoneTabs(props: PhoneTabsProps) {
       if (pressedTab !== null) props.onTabMenu(pressedTab);
     },
   });
-  const tabs = singleTabStrip(workspace).flatMap((item, index, items) => {
+  // The strip's tabs in order, the second panel's first one after the separator.
+  const items = singleTabStrip(workspace);
+  const shownTabs = items.flatMap((item) => {
     if (item.kind === "separator") return [];
     const tab = findTab(workspace, item.tabId);
-    // The separator goes before the second panel's first tab.
-    const separatorBefore = items[index - 1]?.kind === "separator";
-    return tab === undefined
-      ? []
-      : [
-          {
-            id: tab.id,
-            title: tabTitle(tab.location, props.roots, t("panel.roots")),
-            ...tabIcon(tab.location),
-            locked: tab.locked,
-            separatorBefore,
-          },
-        ];
+    return tab === undefined ? [] : [tab];
   });
+  const separator = items.findIndex((item) => item.kind === "separator");
+  const afterSeparator = separator < 0 ? undefined : items[separator + 1];
+  const tabs = stripTabs(shownTabs, props.roots, t("panel.roots"), (tabId) =>
+    canCloseTab(workspace, tabId),
+  ).map((tab) => ({
+    ...tab,
+    separatorBefore: afterSeparator?.kind === "tab" && afterSeparator.tabId === tab.id,
+  }));
   return (
     <div ref={setStrip} className="flex min-w-0">
       <TabStrip
         label={t("single.tabs")}
         tabs={tabs}
         activeTabId={props.bookmarksShown ? "" : activeTab(workspace).id}
+        panelActive
         lockedLabel={t("panel.locked")}
         newTabLabel={t("panel.newTab")}
+        closeLabel={(title) => t("panel.closeTab", { title })}
         onActivate={props.onActivateTab}
         onNewTab={props.onNewTab}
         onTabPress={setPressedTab}
         onTabMenu={props.onTabMenu}
+        onTabClose={props.onTabClose}
         tabRef={(tabId, element) => zones.tab(tabId, element)}
         dropTabId={highlight?.kind === "tab" ? highlight.tabId : null}
       />

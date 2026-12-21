@@ -39,6 +39,11 @@
   --color-header-bg: var(--fd-header-bg);
   --color-tabs-bg: var(--fd-tabs-bg);
   --color-tab-active-bg: var(--fd-tab-active-bg);
+  --color-tab-current-bg: var(--fd-tab-current-bg);
+  --color-tab-pill-bg: var(--fd-tab-pill-bg);
+  --color-tab-border: var(--fd-tab-border);
+  --color-tab-separator: var(--fd-tab-separator);
+  --color-tab-accent: var(--fd-tab-accent);
   --color-pathbar-bg: var(--fd-pathbar-bg);
   --color-pathbar-active-bg: var(--fd-pathbar-active-bg);
   --color-columns-bg: var(--fd-columns-bg);
@@ -161,13 +166,28 @@
 
     /*
      * Areas of the screen, top to bottom, each a step apart (Total Commander style): the app
-     * header, the tab strip (the active tab has the list's colour and joins its panel), the path
+     * header, the tab strip (the active tab has its path row's colour and joins it), the path
      * row (accent-tinted in the active panel), the column header, the list, and the status line
      * and function-key bar at the header's level.
      */
     --fd-header-bg: light-dark(var(--fd-palette-gray-150), var(--fd-palette-gray-800));
     --fd-tabs-bg: light-dark(var(--fd-palette-gray-200), var(--fd-palette-gray-925));
-    --fd-tab-active-bg: var(--fd-list-bg);
+    /* The header's bottom line, drawn inside it, so the active desktop tab covers it. */
+    --fd-header-line: inset 0 -1px 0 var(--fd-border);
+    /*
+     * Tabs (owner decision 2026-12-21). Desktop: browser tabs; the active tab of each panel has
+     * its path row's colour and a border without a bottom edge, so it joins the path row below;
+     * in the active panel it is accent-tinted like its path row (`--fd-tab-current-bg`) with an
+     * accent line along its top. Thin separators stand between neighbouring inactive tabs.
+     * Phone: pills; the shown tab's pill is accent-tinted.
+     */
+    --fd-tab-active-bg: var(--fd-pathbar-bg);
+    --fd-tab-current-bg: var(--fd-pathbar-active-bg);
+    --fd-tab-pill-bg: light-dark(var(--fd-palette-blue-100), var(--fd-palette-blue-900));
+    --fd-tab-border: var(--fd-border);
+    --fd-tab-separator: var(--fd-border);
+    --fd-tab-accent: var(--fd-accent);
+    --fd-tab-accent-line: inset 0 var(--fd-tab-accent-width) 0 var(--fd-tab-accent);
     --fd-pathbar-bg: light-dark(var(--fd-palette-gray-100), var(--fd-palette-gray-850));
     --fd-pathbar-active-bg: light-dark(var(--fd-palette-blue-100), var(--fd-palette-blue-900));
     --fd-columns-bg: light-dark(var(--fd-palette-gray-50), var(--fd-palette-gray-900));
@@ -272,6 +292,14 @@
     --fd-app-menu-width: 8rem;
     --fd-tabs-offset: calc(var(--fd-titlebar-start) + var(--fd-app-menu-width));
     /*
+     * A tab is at least and at most this wide (its name ends in an ellipsis), keeps room for its
+     * close button at its end and, in the active panel, draws an accent line this thick on top.
+     */
+    --fd-tab-min-width: 110px;
+    --fd-tab-max-width: 190px;
+    --fd-tab-close-size: 20px;
+    --fd-tab-accent-width: 2px;
+    /*
      * The jobs bar's chips: their height, the width of the Start or Retry and X targets from the
      * chip's edges (they lie over the label's ends, never outside the chip) and the narrowest and
      * widest a chip gets; the bar shows as many chips as fit at their narrowest.
@@ -309,6 +337,10 @@
      */
     --fd-pathbar-height: 36px;
     --fd-hit-area: 44px;
+    /* Pills: a finger wide at least, their close button a finger wide after the name. */
+    --fd-tab-min-width: var(--fd-hit-area);
+    --fd-tab-max-width: 11rem;
+    --fd-tab-close-size: var(--fd-hit-area);
     --fd-drag-offset-x: 3.5rem;
     --fd-control-gap: 8px;
     /* Finger-sized chips: 40 px tall, 40 px targets; four fit on a typical phone (412 px), three on a narrow one. */

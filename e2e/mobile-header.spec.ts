@@ -1,4 +1,5 @@
 import { expect, test } from "./fixtures/test.ts";
+import { makeWorkFolder } from "./fixtures/work-root.ts";
 import { FdashApp } from "./pages/fdash-app.ts";
 
 /**
@@ -44,4 +45,41 @@ test("the header is one row holding the tabs, which work there", async ({ page }
   await expect(app.single.activeTab).toHaveAccessibleName("src");
   await app.single.expectFolder("src");
   await app.single.expectNoHorizontalScroll();
+});
+
+test("pills: no folder icon, the path's start and end where names repeat, the shown tab's close button", async ({
+  page,
+}) => {
+  makeWorkFolder("src/deep/dst");
+  const app = new FdashApp(page);
+  await app.openSingle();
+  const looks = app.single.tabLooks;
+  await app.single.goTo("/work/dst");
+  await app.single.expectFolder("dst");
+  await app.single.newTab();
+  await app.single.goTo("/work/src/deep/dst");
+  await app.single.expectFolder("dst");
+
+  await looks.expectShows("/work/dst", "/work/dst");
+  await looks.expectShows("/work/src/deep/dst", "/work/…/dst");
+  await looks.expectNoIcons(["/work/dst", "/work/src/deep/dst"]);
+  await looks.expectOneIcon("Roots");
+  // Only the shown tab has a close button.
+  await expect(looks.closeButton("/work/src/deep/dst")).toBeVisible();
+  await expect(looks.closeButton("/work/dst")).toHaveCount(0);
+  await app.single.checks.expectTouchTargets(app.single.tabs);
+
+  await looks.close("/work/src/deep/dst");
+  await expect(app.single.tab("/work/src/deep/dst")).toHaveCount(0);
+  await looks.expectShows("dst", "dst");
+
+  // A locked tab shows a lock after its name and has no close button.
+  await app.single.tapTab("dst");
+  await app.single.longPressTab("dst");
+  await app.menus.choose("Tab dst", "Lock tab");
+  await looks.expectOneIcon("dst, locked");
+  await expect(looks.closeButton("dst")).toHaveCount(0);
+  // The other panel's only tab cannot be closed either.
+  await app.single.expectTabsStayWhenTapping("Roots");
+  await expect(looks.closeButton("Roots")).toHaveCount(0);
 });

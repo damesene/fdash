@@ -1,21 +1,25 @@
 import type { RootDto } from "@fdash/contracts";
 import { type MenuAnchor, TabStrip } from "@fdash/ui-kit";
-import type { PanelIndex, PanelState } from "@fdash/web-core";
+import { canCloseTab, type PanelIndex, type PanelState, type WorkspaceState } from "@fdash/web-core";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useDropState } from "../../../features/drag/drop-zones.ts";
 import { useTouchGestures } from "../../../features/gestures/use-touch-gestures.ts";
-import { tabIcon, tabTitle } from "../../panel-parts.tsx";
+import { stripTabs } from "../../strip-tabs.ts";
 
 export interface PanelTabsProps {
   readonly index: PanelIndex;
   readonly panel: PanelState;
+  /** The whole workspace (whether a tab may be closed). */
+  readonly workspace: WorkspaceState;
+  /** The panel is the active one: its active tab carries the accent. */
+  readonly active: boolean;
   readonly roots: readonly RootDto[];
   readonly onActivateTab: (tabId: string) => void;
   readonly onNewTab: () => void;
   /** Opens the tab menu of a tab (right-click at the pointer, or a long-press with a finger). */
   readonly onTabMenu: (tabId: string, anchor?: MenuAnchor) => void;
-  /** A middle click on a tab closes it. */
+  /** A tab's close button or a middle click on it closes it. */
   readonly onTabClose: (tabId: string) => void;
   readonly viewportWidth: () => number;
 }
@@ -44,15 +48,14 @@ export function PanelTabs(props: PanelTabsProps) {
     <div ref={setStrip} className="flex min-w-0">
       <TabStrip
         label={t("panel.tabs", { panel: panelName })}
-        tabs={props.panel.tabs.map((candidate) => ({
-          id: candidate.id,
-          title: tabTitle(candidate.location, props.roots, t("panel.roots")),
-          ...tabIcon(candidate.location),
-          locked: candidate.locked,
-        }))}
+        tabs={stripTabs(props.panel.tabs, props.roots, t("panel.roots"), (tabId) =>
+          canCloseTab(props.workspace, tabId),
+        )}
         activeTabId={props.panel.activeTabId}
+        panelActive={props.active}
         lockedLabel={t("panel.locked")}
         newTabLabel={t("panel.newTab")}
+        closeLabel={(title) => t("panel.closeTab", { title })}
         onActivate={props.onActivateTab}
         onNewTab={props.onNewTab}
         onTabPress={setPressedTab}

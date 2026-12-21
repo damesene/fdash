@@ -213,6 +213,13 @@ export function canOpenTab(state: WorkspaceState, panel: PanelIndex): boolean {
   return state.panels[panel].tabs.length < MAX_TABS_PER_PANEL;
 }
 
+/** Whether the tab `tabId` may be closed: it is not locked and not its panel's last tab. */
+export function canCloseTab(state: WorkspaceState, tabId: string): boolean {
+  const tab = findTab(state, tabId);
+  const panel = panelOf(state, tabId);
+  return tab !== undefined && panel !== undefined && !tab.locked && state.panels[panel].tabs.length > 1;
+}
+
 /**
  * The folder holding a mounted archive and the archive's name, from the mount's `source` (the
  * archive file): one step up from an archive's root (Go up, the breadcrumb trail).

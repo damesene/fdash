@@ -22,6 +22,7 @@ export * from "./workspace-layout.ts";
 export {
   activeTab,
   allTabs,
+  canCloseTab,
   createTab,
   createWorkspace,
   DEFAULT_TAB_DEFAULTS,

@@ -3,7 +3,7 @@
  * the single layout they walk the one strip holding both panels' tabs.
  */
 import { stripNeighbour, stripTabIds } from "../workspace/single-layout.ts";
-import { activeTab, canOpenTab, findTab, panelOf, type TabState } from "../workspace/workspace-state.ts";
+import { activeTab, canCloseTab, canOpenTab, findTab, type TabState } from "../workspace/workspace-state.ts";
 import type { BrowseCommand, BrowseContext } from "./browse-context.ts";
 import { variant } from "./command-look.ts";
 
@@ -44,13 +44,7 @@ export const TAB_STRIP_COMMANDS: readonly BrowseCommand[] = [
     // tab or a locked one.
     isEnabled: (context) => {
       const tab = targetTab(context);
-      const panel = tab === undefined ? undefined : panelOf(context.workspace, tab.id);
-      return (
-        tab !== undefined &&
-        panel !== undefined &&
-        !tab.locked &&
-        context.workspace.panels[panel].tabs.length > 1
-      );
+      return tab !== undefined && canCloseTab(context.workspace, tab.id);
     },
     run: (context) => {
       const tab = targetTab(context);

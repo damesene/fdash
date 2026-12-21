@@ -1,11 +1,18 @@
 import type { JobAnswerDto, JobDto, JobStatusDto, RootDto, VfsPathDto } from "@fdash/contracts";
-import { dismissQuestion, jobEndings, jobStatuses, type QuestionState, questionToAsk } from "@fdash/web-core";
+import {
+  dismissQuestion,
+  jobEndings,
+  jobStatuses,
+  pathLabel,
+  type QuestionState,
+  questionToAsk,
+} from "@fdash/web-core";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { errorText, reasonText } from "../features/errors/error-text.ts";
 import { jobName } from "../features/jobs/job-label-text.ts";
 import { useJobActions } from "../features/jobs/use-jobs.ts";
-import { pathLabel } from "../features/panel/crumbs.ts";
+
 import type { Formatters } from "../features/panel/format.ts";
 import type { PostMessage } from "../features/shell/use-status-messages.ts";
 import { ChoiceDialog } from "./choice-dialog.tsx";

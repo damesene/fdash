@@ -86,6 +86,8 @@ const TEXT_SURFACES = [
   "--fd-header-bg",
   "--fd-tabs-bg",
   "--fd-tab-active-bg",
+  "--fd-tab-current-bg",
+  "--fd-tab-pill-bg",
   "--fd-pathbar-bg",
   "--fd-pathbar-active-bg",
   "--fd-columns-bg",
@@ -117,6 +119,9 @@ const PAIRS: ReadonlyArray<readonly [string, readonly string[], number]> = [
   ["--fd-drag-copy", ["--fd-surface"], 4.5],
   ["--fd-drag-move", ["--fd-surface"], 4.5],
   ["--fd-plugin-badge-fg", ["--fd-plugin-badge-bg"], 4.5],
+  // Tabs (owner decision 2026-12-21): the active panel's accent line on its tab and the strip, the
+  // borders and separators of the browser tabs on the strip.
+  ["--fd-tab-accent", ["--fd-tab-current-bg", "--fd-tabs-bg"], 3],
   // The jobs bar's chips: labels and glyphs on every chip tint (owner decision 2026-12-21).
   ["--fd-fg", ["--fd-job-failed-bg"], 4.5],
   ["--fd-danger", ["--fd-job-failed-bg"], 4.5],
@@ -130,6 +135,8 @@ const PAIRS: ReadonlyArray<readonly [string, readonly string[], number]> = [
 const NEIGHBOURS: ReadonlyArray<readonly [string, string]> = [
   ["--fd-header-bg", "--fd-tabs-bg"],
   ["--fd-tabs-bg", "--fd-tab-active-bg"],
+  ["--fd-tabs-bg", "--fd-tab-current-bg"],
+  ["--fd-tabs-bg", "--fd-tab-pill-bg"],
   ["--fd-tabs-bg", "--fd-pathbar-bg"],
   ["--fd-pathbar-bg", "--fd-pathbar-active-bg"],
   ["--fd-pathbar-bg", "--fd-columns-bg"],

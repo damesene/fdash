@@ -160,6 +160,8 @@ describe("TabStrip (M4)", () => {
         activeTabId="a"
         lockedLabel="locked"
         newTabLabel="New tab"
+        panelActive
+        closeLabel={(title) => `Close ${title}`}
         onActivate={(id) => events.push(`activate ${id}`)}
         onNewTab={() => events.push("new")}
         onTabPress={(id) => events.push(`press ${id}`)}
@@ -184,6 +186,8 @@ describe("TabStrip (M4)", () => {
         activeTabId="a"
         lockedLabel="locked"
         newTabLabel="New tab"
+        panelActive
+        closeLabel={(title) => `Close ${title}`}
         onActivate={() => undefined}
         onNewTab={() => undefined}
         onTabPress={(id) => pressed.push(id)}

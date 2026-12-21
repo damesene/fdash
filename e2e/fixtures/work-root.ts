@@ -128,3 +128,8 @@ export function writeLongNames(): void {
   writeFileSync(join(WORK_ROOT, ...deep, LONG_FILE_NAME), "long");
   writeFileSync(join(WORK_ROOT, ...deep, "short.txt"), "short");
 }
+
+/** Creates the folder `path` (with its parents) in the work root, e.g. `src/deep/dst`. */
+export function makeWorkFolder(path: string): void {
+  mkdirSync(join(WORK_ROOT, path), { recursive: true });
+}

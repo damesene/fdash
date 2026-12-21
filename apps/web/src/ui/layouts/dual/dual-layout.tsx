@@ -51,6 +51,8 @@ export function DualLayout({ frame, header, workspace: model, bar, status, jobs 
       <PanelTabs
         index={panel}
         panel={workspace.panels[panel]}
+        workspace={workspace}
+        active={workspace.activePanel === panel}
         roots={model.roots}
         onActivateTab={handlers.onActivateTab}
         onNewTab={handlers.onNewTab}
