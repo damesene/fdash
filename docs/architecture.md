@@ -401,9 +401,13 @@ workspace actions, the file menu at the pointer (`useShellMenus`; its `MenuScope
 `menuScope` into the command context, so file commands and Properties act on the cursor row alone
 when the menu was opened on an unmarked row), or `entry.openInNewTab` (middle click on a folder).
 Shift+F10 and the ContextMenu key run `entry.contextMenu`, which opens the menu at the cursor row.
-A middle click on a tab runs `tab.close` with `targetTabId`. Lists, tab strips and the path row
-keep the browser's context menu away (a right click on the path row opens the path menu with Copy
-path at the pointer); text fields keep it.
+A middle click on a tab runs `tab.close` with `targetTabId`. Lists, tab strips, the path row and
+open menus keep the browser's context menu away (a right click on the path row opens the path menu
+with Copy path at the pointer); text fields keep it. One place decides it: `UiRoot` installs the
+ui-kit browser menu guard (`browser-menu-guard.ts`) on its document, which prevents `contextmenu`
+on areas marked `NO_BROWSER_MENU`, on the page itself (`html`, `body`: where the event lands while
+a modal menu holds the pointer) and on the release of a right press that began on a marked area,
+because Linux and macOS send the event on the press and Windows on the release.
 
 **Panel splitter** (dual layout only): the ui-kit `Splitter` reports pixels and keys,
 `dual/use-split.ts` turns them into a ratio with `web-core/layout/split.ts` (minimum panel width

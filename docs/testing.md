@@ -132,7 +132,10 @@ move the pointer in steps like a hand does, so the drag sensors start as for a u
 named by their items' accessible names (`aria-label`), so shortcut hints never count as text. The
 browser's own context menu cannot be seen by the page: `ListMouse.watchNativeMenus()` counts
 `contextmenu` events that reach the window without `defaultPrevented`, and
-`expectNoNativeMenu()` expects none (`desktop-mouse.spec.ts`). Touch helpers take their thresholds (long-press time, direction lock,
+`expectNoNativeMenu()` expects none (`desktop-mouse.spec.ts`). Playwright's Chromium sends
+`contextmenu` on the press as Linux does; `ListMouse.browserMenuEventAt(point)` sends it at the
+element hit there as Windows does on the release (`rightClickAsWindows`, `holdRightAsWindows`,
+`desktop-native-menu.spec.ts`). Touch helpers take their thresholds (long-press time, direction lock,
 edge exclusion, pull distance, 44 px targets) from `web-core/gestures`, so tests and app agree;
 `mobile-thresholds.spec.ts` touches just inside and just outside each of them. A swipe rests the
 finger before lifting it, so Chrome starts no fling (a tap during a fling only stops it, no click,

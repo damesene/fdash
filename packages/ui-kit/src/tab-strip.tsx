@@ -1,4 +1,5 @@
 import { type MouseEvent, type PointerEvent, useRef } from "react";
+import { NO_BROWSER_MENU } from "./browser-menu-guard.ts";
 import { Button } from "./button.tsx";
 import { cn } from "./cn.ts";
 import { type FileIconType, FileTypeIcon } from "./file-type-icon.tsx";
@@ -52,7 +53,6 @@ export function TabStrip(props: TabStripProps) {
   // The tab a pointer went down on, until the press reaches the strip itself (it bubbles there).
   const pressedTab = useRef<string | null>(null);
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: reports presses and keeps the browser's context menu away; the tabs are the interactive elements.
     <div
       className={cn(
         "flex min-w-0 items-center overflow-x-auto overflow-y-hidden border-b border-border bg-tabs-bg [scrollbar-width:none]",
@@ -63,7 +63,7 @@ export function TabStrip(props: TabStripProps) {
         pressedTab.current = null;
       }}
       // The browser's context menu never opens over the tab strip (owner decision 2026-12-20).
-      onContextMenu={(event: MouseEvent) => event.preventDefault()}
+      {...NO_BROWSER_MENU}
     >
       <div
         role="tablist"
