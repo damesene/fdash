@@ -97,3 +97,24 @@ test("a failed job's chip stays until its X removes it", async ({ page }) => {
   await app.single.touch.tap(app.jobsBar.button(label, "Remove"));
   await app.jobsBar.expectChips(["Copy · a.txt"]);
 });
+
+test("a failed job's Retry runs it again once the cause is fixed", async ({ page }) => {
+  const app = new FdashApp(page);
+  await openSrc(app);
+  await copyDraft(app, "a.txt", false);
+  const target = join(WORK_ROOT, "dst");
+  const label = 'Copy "a.txt" to /work/dst';
+  await app.single.goTo("/work/dst");
+  await app.single.expectFolder("dst");
+  chmodSync(target, 0o555);
+  try {
+    await app.single.touch.tap(app.jobsBar.button("Copy · a.txt", "Start"));
+    await expect(app.jobsBar.details(label)).toHaveAccessibleName(/: Failed/);
+  } finally {
+    chmodSync(target, 0o755);
+  }
+  await app.single.touch.tap(app.jobsBar.button(label, "Retry"));
+  await app.jobsBar.expectChips(["Copy · a.txt"]);
+  await expect(app.single.row("a.txt")).toBeVisible();
+  expect(read("dst/a.txt")).toBe("A");
+});

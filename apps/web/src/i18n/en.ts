@@ -305,7 +305,7 @@ export const EN = {
     progress: "Progress of {{label}}",
     answer: "Answer",
     cancel: "Cancel",
-    resume: "Resume",
+    retry: "Retry",
     remove: "Remove",
     answerJob: "Answer {{label}}",
     report: "Report",
@@ -313,7 +313,6 @@ export const EN = {
     reviewPlan: "Review",
     reviewPlanJob: "Review {{label}}",
     cancelJob: "Cancel {{label}}",
-    resumeJob: "Resume {{label}}",
     removeJob: "Remove {{label}}",
     ended: {
       succeeded: "Done: {{label}}",
@@ -323,6 +322,8 @@ export const EN = {
     },
     started: "Started: {{label}}",
     failedWith: "Failed: {{message}}",
+    retriedWith: "Failed: {{message}}; retried",
+    retried: "Failed; retried",
     notResumable: "Interrupted; cannot be resumed",
     actionFailed: "The job could not be changed: {{message}}",
     status: {

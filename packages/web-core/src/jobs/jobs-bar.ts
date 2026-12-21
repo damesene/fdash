@@ -12,7 +12,7 @@ import type { JobDto } from "@fdash/contracts";
 import { type ClipboardDraft, clipboardDrafts } from "../clipboard/clipboard.ts";
 import type { BarBadge, BarItem } from "../commands/bar-items.ts";
 import type { JobsSummary } from "./job-cards.ts";
-import { canCancel, canResume, progressFraction } from "./job-list.ts";
+import { canCancel, canResume, canRetry, progressFraction } from "./job-list.ts";
 
 /**
  * What a chip shows: `notStarted` a job waiting for Start (a clipboard draft), `queued` an
@@ -75,10 +75,12 @@ function jobItem(job: JobDto): JobsBarItem | undefined {
       };
     case "failed":
     case "interrupted":
+      // A retried failed job leaves the bar: its retry has a chip of its own.
+      if (job.retriedAs !== undefined) return undefined;
       return {
         ...base,
         kind: "failed",
-        ...(canResume(job) ? { leadCommandId: "job.retry" as const } : {}),
+        ...(canResume(job) || canRetry(job) ? { leadCommandId: "job.retry" as const } : {}),
         endCommandId: "job.remove",
       };
     case "draft":

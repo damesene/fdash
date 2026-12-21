@@ -226,6 +226,10 @@ export class HttpCoreClient implements CoreClient {
     return this.#caller.call(routes.resumeJob, { params: { id } });
   }
 
+  retryJob(id: string) {
+    return this.#caller.call(routes.retryJob, { params: { id } });
+  }
+
   discardJob(id: string) {
     return this.#caller.call(routes.discardJob, { params: { id } });
   }

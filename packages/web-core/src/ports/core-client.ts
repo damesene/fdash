@@ -174,6 +174,8 @@ export interface CoreClient {
     options?: CallOptions,
   ): Promise<ClientResult<RouteResponse<typeof routes.answerJob>>>;
   resumeJob(id: string): Promise<ClientResult<RouteResponse<typeof routes.resumeJob>>>;
+  /** Runs a failed job again as a new job; answers the new job. */
+  retryJob(id: string): Promise<ClientResult<RouteResponse<typeof routes.retryJob>>>;
   discardJob(id: string): Promise<ClientResult<null>>;
   /** The report a plugin task produced (`NOT_FOUND` when it has none). */
   getJobReport(id: string): Promise<ClientResult<RouteResponse<typeof routes.getJobReport>>>;

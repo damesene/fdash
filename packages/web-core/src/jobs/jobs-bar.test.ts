@@ -50,6 +50,7 @@ describe("jobsBarItems", () => {
       job("w", "waitingInput", 3, { question }),
       job("i", "interrupted", 2),
       job("f", "failed", 1),
+      job("t", "failed", 0, { kind: "pluginTask" }),
     ];
     const shape = jobsBarItems(jobs).map(
       ({ jobId, kind, leadCommandId, endCommandId, detailsCommandId }) => ({
@@ -106,11 +107,24 @@ describe("jobsBarItems", () => {
       {
         jobId: "f",
         kind: "failed",
+        leadCommandId: "job.retry",
+        endCommandId: "job.remove",
+        detailsCommandId: "job.showDetails",
+      },
+      {
+        jobId: "t",
+        kind: "failed",
         leadCommandId: undefined,
         endCommandId: "job.remove",
         detailsCommandId: "job.showDetails",
       },
     ]);
+  });
+
+  it("drops a failed job once it was retried: its retry has a chip of its own", () => {
+    const jobs = [job("f", "failed", 1, { retriedAs: "r" }), job("r", "running", 2)];
+    expect(jobsBarItems(jobs).map((item) => item.jobId)).toEqual(["r"]);
+    expect(jobsSummary(jobs).failed).toBe(0);
   });
 
   it("carries a running job's progress and a draft's sources", () => {

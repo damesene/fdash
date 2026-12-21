@@ -24,6 +24,7 @@ export {
   canCancel,
   canDiscard,
   canResume,
+  canRetry,
   isActiveJob,
   isFinished,
   progressFraction,

@@ -262,6 +262,18 @@ only on writable roots) and expire after `jobs.draftExpiryHours`: `Maintenance` 
 `notResumable`. A resumed job that waits for the startup cleanup stays `running` with
 `progress.waiting` set (live only, never stored).
 
+**Retry of a failed job** (owner decision 2026-12-21): `failed` stays terminal. `RetryJob`
+(`POST /jobs/:id/retry`, API 1.1) builds a new plan job from the failed job's plan (domain
+`job-retry.ts`: `buildRetryPlan` under a new id, without the move, rename and delete operations
+that recorded a finished step and whose sources are gone; `retryConflictPolicy` turns `ask` and
+`rename` into `skip`, so items the failed run finished are not asked about or copied twice;
+`overwrite`, `overwriteIfNewer` and `skip` stay), checks it like a submitted plan (a plugin plan
+whose plugin or inputs are gone fails with the reason) and hands both to `JobScheduler.retry`,
+which marks the failed job `retriedAs` (column `retried_as`, SQLite schema version 4) and queues
+the new one on its chain. A retried job answers its retry again (idempotent per job). Only plan
+jobs are retried; a failed plugin task is removed and started again from its command. The failed
+job stays in the history ("Failed: ...; retried"); the jobs bar shows only the retry.
+
 ## PWA (M4)
 
 - `apps/web/public/manifest.webmanifest` (linked from `index.html`) names the app, its icons
@@ -397,7 +409,8 @@ progress and the command ids of its glyphs; `jobsBarAllItem`, the All jobs butto
 translated by `ui/jobs-bar-model.ts` and drawn by ui-kit `JobsBar` (as many `JobChip`s as fit at
 `--fd-job-chip-min`, measured in the primitive) through `JobsBarSlot` in both layouts: the dual
 layout above its function keys as the anchor of the jobs `CornerPanel` (`JobsCorner`), the single
-layout above its action bar (`JobsSheet`); chip buttons run `job.start`, `job.retry`,
+layout above its action bar (`JobsSheet`); chip buttons run `job.start`, `job.retry` (resumes
+an interrupted job, retries a failed one as a new job; also in the jobs list rows and cards),
 `job.answer`, `clipboard.clear`, `job.cancel`, `job.remove` and `job.showDetails` on their job
 (`targetJobId`), All jobs `jobs.toggle`. A chip's glyph targets are absolute buttons
 `--fd-job-chip-target` wide from the chip's edges over its label, inside a chip that clips them

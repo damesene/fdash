@@ -166,7 +166,9 @@ export function jobsSummary(jobs: readonly JobDto[]): JobsSummary {
     active: active.length,
     queued: active.filter((job) => job.status === "queued").length,
     waiting: clipboardDrafts(jobs).length,
-    failed: jobs.filter((job) => job.status === "failed" || job.status === "interrupted").length,
+    failed: jobs.filter(
+      (job) => (job.status === "failed" || job.status === "interrupted") && job.retriedAs === undefined,
+    ).length,
   };
   const fractions = active.flatMap((job) => {
     const fraction = progressFraction(job);

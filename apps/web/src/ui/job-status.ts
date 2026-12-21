@@ -8,8 +8,10 @@ export type JobCommandEnabled = (commandId: string, jobId: string) => boolean;
 /** A job's state in words, e.g. "Running" or "Failed: disk full". */
 export function statusText(t: TFunction, job: JobDto): string {
   if (job.status === "failed" && job.error !== undefined) {
-    return t("jobs.failedWith", { message: reasonText(t, job.error.code) });
+    const message = reasonText(t, job.error.code);
+    return t(job.retriedAs === undefined ? "jobs.failedWith" : "jobs.retriedWith", { message });
   }
+  if (job.status === "failed" && job.retriedAs !== undefined) return t("jobs.retried");
   if (job.status === "interrupted" && job.notResumable !== undefined) return t("jobs.notResumable");
   return t(`jobs.status.${job.status}`);
 }

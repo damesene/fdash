@@ -160,15 +160,18 @@ describe("JobQuestions with the jobs list", () => {
       job("run", "running", 3),
       job("int", "interrupted", 2),
       job("done", "succeeded", 1),
+      job("bad", "failed", 0),
     ]);
     fireEvent.click(within(drawerJob("Job run")).getByRole("button", { name: "Cancel Job run" }));
-    fireEvent.click(within(drawerJob("Job int")).getByRole("button", { name: "Resume Job int" }));
+    fireEvent.click(within(drawerJob("Job int")).getByRole("button", { name: "Retry Job int" }));
+    fireEvent.click(within(drawerJob("Job bad")).getByRole("button", { name: "Retry Job bad" }));
     fireEvent.click(within(drawerJob("Job int")).getByRole("button", { name: "Remove Job int" }));
     fireEvent.click(within(drawerJob("Job done")).getByRole("button", { name: "Remove Job done" }));
     expect(within(drawerJob("Job done")).queryByRole("button", { name: /^Cancel/ })).toBeNull();
     expect(onRun.mock.calls).toEqual([
       ["run", "cancel"],
       ["int", "resume"],
+      ["bad", "retry"],
       ["int", "discard"],
       ["done", "discard"],
     ]);

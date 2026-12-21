@@ -8,9 +8,9 @@
 import type { JobDto } from "@fdash/contracts";
 import type { CommandIcon } from "../commands/command-icons.ts";
 import type { Command } from "../commands/command-registry.ts";
-import { canCancel, canDiscard, canResume, isActiveJob } from "./job-list.ts";
+import { canCancel, canDiscard, canResume, canRetry, isActiveJob } from "./job-list.ts";
 
-export type JobActionKind = "cancel" | "resume" | "discard";
+export type JobActionKind = "cancel" | "resume" | "retry" | "discard";
 
 export interface JobsContext {
   readonly jobs: readonly JobDto[];
@@ -101,10 +101,15 @@ export const JOB_COMMANDS: readonly JobCommand[] = [
   onJob("job.remove", "commands.job.remove", "remove", canDiscard, (context, job) =>
     context.runJobAction(job.id, "discard"),
   ),
-  // A failed chip's Retry on the jobs bar (owner decision 2026-12-21): runs the job again where
-  // the core can, which today is an interrupted job it can resume.
-  onJob("job.retry", "commands.job.retry", "retry", canResume, (context, job) =>
-    context.runJobAction(job.id, "resume"),
+  // Retry on a failed chip of the jobs bar and on a failed job in the list (owner decisions
+  // 2026-12-21): an interrupted job is resumed (the same job, its finished steps skipped), a
+  // failed one runs again as a new job from its plan (the failed one stays in the history).
+  onJob(
+    "job.retry",
+    "commands.job.retry",
+    "retry",
+    (job) => canResume(job) || canRetry(job),
+    (context, job) => context.runJobAction(job.id, job.status === "interrupted" ? "resume" : "retry"),
   ),
   onJob(
     "job.showDetails",
@@ -142,11 +147,11 @@ export const JOB_COMMANDS: readonly JobCommand[] = [
 
 /** Ids of the job commands, in the order the jobs panel shows them. */
 export const JOB_ACTION_COMMAND_IDS = [
+  "job.retry",
   "job.answer",
   "job.showReport",
   "job.reviewPlan",
   "job.cancel",
-  "job.resume",
   "job.remove",
 ] as const;
 
@@ -155,10 +160,10 @@ export const JOB_ACTION_COMMAND_IDS = [
  * job that ended offers Dismiss instead; removing the job stays in the panel.
  */
 export const JOB_CARD_COMMAND_IDS = [
+  "job.retry",
   "job.answer",
   "job.showReport",
   "job.reviewPlan",
   "job.cancel",
-  "job.resume",
   "job.dismissCard",
 ] as const;

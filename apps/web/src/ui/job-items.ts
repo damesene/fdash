@@ -26,7 +26,7 @@ const ACTIONS: Readonly<
   "job.showReport": { label: "jobs.report", name: "jobs.reportJob" },
   "job.reviewPlan": { label: "jobs.reviewPlan", name: "jobs.reviewPlanJob" },
   "job.cancel": { label: "jobs.cancel", name: "jobs.cancelJob" },
-  "job.resume": { label: "jobs.resume", name: "jobs.resumeJob" },
+  "job.retry": { label: "jobs.retry", name: "jobs.retryJob" },
   "job.remove": { label: "jobs.remove", name: "jobs.removeJob" },
   "job.dismissCard": { label: "jobs.dismiss", name: "jobs.dismissJob" },
 };

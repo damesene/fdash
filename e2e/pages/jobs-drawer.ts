@@ -40,8 +40,15 @@ export class JobsDrawer {
   /** Shows the jobs: All jobs on the jobs bar, else (nothing pending) Alt+J. */
   async open(): Promise<void> {
     if (await this.region.isVisible()) return;
-    if (await this.toggle.isVisible()) await this.toggle.click();
-    else await this.#page.keyboard.press("Alt+j");
+    // The bar leaves when its last job finishes, possibly between the check and the click; Alt+J
+    // opens the list then.
+    const clicked =
+      (await this.toggle.isVisible()) &&
+      (await this.toggle.click({ timeout: 2_000 }).then(
+        () => true,
+        () => false,
+      ));
+    if (!clicked) await this.#page.keyboard.press("Alt+j");
     await expect(this.region).toBeVisible();
   }
 
@@ -61,15 +68,29 @@ export class JobsDrawer {
   }
 
   /** A job's action button; its accessible name names the job (`Cancel Copy "a.txt" to /work/dst`). */
-  action(label: string, action: "Cancel" | "Resume" | "Remove" | "Answer" | "Report" | "Review"): Locator {
+  action(label: string, action: "Cancel" | "Retry" | "Remove" | "Answer" | "Report" | "Review"): Locator {
     return this.job(label).getByRole("button", { name: `${action} ${label}`, exact: true });
   }
 
   async run(
     label: string,
-    action: "Cancel" | "Resume" | "Remove" | "Answer" | "Report" | "Review",
+    action: "Cancel" | "Retry" | "Remove" | "Answer" | "Report" | "Review",
   ): Promise<void> {
     await this.action(label, action).click();
+  }
+
+  /**
+   * The jobs of one label say these states, in any order (a retried job and its retry share the
+   * label: "Failed: ...; retried" and "Done").
+   */
+  async expectStatuses(label: string, statuses: readonly RegExp[]): Promise<void> {
+    const jobs = this.job(label);
+    await expect(jobs).toHaveCount(statuses.length);
+    for (const status of statuses) {
+      await expect
+        .poll(async () => (await jobs.allTextContents()).filter((text) => status.test(text)).length)
+        .toBe(1);
+    }
   }
 
   async expectGone(label: string): Promise<void> {
