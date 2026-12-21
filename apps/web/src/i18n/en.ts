@@ -231,6 +231,9 @@ export const EN = {
   choice: {
     asks: "{{job}} asks:",
   },
+  mounts: {
+    openFailed: "The archive could not be opened: {{message}}",
+  },
   plugins: {
     taskStarted: "Started: {{label}}",
     failed: "The plugin command failed: {{message}}",

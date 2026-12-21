@@ -5,6 +5,7 @@ import type {
   RouteBody,
   RouteResponse,
   routes,
+  VfsPathDto,
   WsServerMessage,
 } from "@fdash/contracts";
 import type { ServerVersions } from "../sync/version-check.ts";
@@ -66,6 +67,15 @@ export interface CoreClient {
   me(): Promise<ClientResult<RouteResponse<typeof routes.me>>>;
   listRoots(): Promise<ClientResult<RouteResponse<typeof routes.listRoots>>>;
   /** The root a path is in (`path` in text form, `VfsPath.toString` on the server). */
+  /** Which VFS providers open the file (`onEnter` on Enter, `openAs` for "Open as"). */
+  listMountProviders(source: string): Promise<ClientResult<RouteResponse<typeof routes.listMountProviders>>>;
+  /** Opens a file as a folder; the mount stays open while a tab reports it ({@link reportMountsInUse}). */
+  openMount(
+    source: VfsPathDto,
+    providerId?: string,
+  ): Promise<ClientResult<RouteResponse<typeof routes.openMount>>>;
+  /** The locations inside mounts the tabs show (`mounts.inUse`), sent again after a reconnect. */
+  reportMountsInUse(paths: readonly VfsPathDto[]): void;
   getRoot(path: string, options?: CallOptions): Promise<ClientResult<RouteResponse<typeof routes.getRoot>>>;
   /** One page of a directory listing; pass the previous page's `cursor` while `complete` is false. */
   listDirectory(

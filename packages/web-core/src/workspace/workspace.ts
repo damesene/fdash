@@ -4,6 +4,7 @@
  */
 
 import { isParentName } from "../listing/parent-row-name.ts";
+import { leaveMounts } from "./mounts.ts";
 import { trailAfter } from "./trail.ts";
 import {
   canOpenTab,
@@ -242,6 +243,8 @@ function reduce(state: WorkspaceState, action: WorkspaceAction): WorkspaceState 
         ),
       );
     }
+    case "leaveMounts":
+      return leaveMounts(state, action.roots);
     case "swapPanels":
       // Panels keep their ids and positions; their contents change places, and focus stays on the
       // same side.

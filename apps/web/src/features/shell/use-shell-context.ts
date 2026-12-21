@@ -29,6 +29,7 @@ import { useCoreClient } from "../core-client-context.tsx";
 import { errorText } from "../errors/error-text.ts";
 import type { useFileActions } from "../files/use-file-actions.ts";
 import type { useFolderPicker } from "../folder-picker/use-folder-picker.ts";
+import { openFileOrMount } from "../panel/open-file.ts";
 import { listingQueryKey, rootsQueryKey } from "../panel/use-panel-view.ts";
 import { usePlugins } from "../plugins/use-plugins.ts";
 import type { useBookmarks, useTabSets, useUserDataActions } from "../user-data/use-user-data.ts";
@@ -111,17 +112,8 @@ export function useShellContext(deps: ShellContextDeps) {
 
   const client = useCoreClient();
   const isWritable = (path: VfsPathDto) => isWritableLocation(roots, path);
-  const openFile = useCallback(
-    (path: VfsPathDto) => platform.download(client.contentUrl(formatPathText(path), "attachment")),
-    [platform, client],
-  );
-
-  // A plugin command may open a folder: in the active panel, like opening it from the list.
-  const plugins = usePlugins({
-    t,
-    registry,
-    setNotice: deps.setNotice,
-    openFolder: (path) => {
+  const openFolderHere = useCallback(
+    (path: VfsPathDto) => {
       const workspace = store.getState();
       navigateIn(
         { workspace, dispatch: store.dispatch, newTabId: store.newTabId },
@@ -129,6 +121,24 @@ export function useShellContext(deps: ShellContextDeps) {
         path,
       );
     },
+    [store],
+  );
+  const openFile = useCallback(
+    (path: VfsPathDto) =>
+      void openFileOrMount(client, path, {
+        download: (url) => platform.download(url),
+        openFolder: openFolderHere,
+        fail: (error) => deps.setNotice(t("mounts.openFailed", { message: errorText(t, error) })),
+      }),
+    [platform, client, openFolderHere, deps.setNotice, t],
+  );
+
+  // A plugin command may open a folder: in the active panel, like opening it from the list.
+  const plugins = usePlugins({
+    t,
+    registry,
+    setNotice: deps.setNotice,
+    openFolder: openFolderHere,
     pointer: deps.pointer,
   });
 
