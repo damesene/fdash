@@ -55,6 +55,7 @@ describe("commandView", () => {
       rowsOf: () => [],
       pageSize: 10,
       openFile: () => undefined,
+      downloadFile: () => undefined,
       refresh: async () => true,
       editPath: () => undefined,
       showInfo: () => undefined,

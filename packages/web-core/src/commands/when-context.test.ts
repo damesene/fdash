@@ -52,6 +52,7 @@ function setup(writable = (path: VfsPathDto) => path.rootId === "media" && path.
     },
     pageSize: 10,
     openFile: () => undefined,
+    downloadFile: () => undefined,
     refresh: async () => true,
     editPath: () => undefined,
     showInfo: () => undefined,

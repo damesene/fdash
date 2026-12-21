@@ -34,7 +34,7 @@ import { errorText } from "../errors/error-text.ts";
 import type { useFileActions } from "../files/use-file-actions.ts";
 import type { useFolderPicker } from "../folder-picker/use-folder-picker.ts";
 import { jobName } from "../jobs/job-label-text.ts";
-import { openFileOrMount } from "../panel/open-file.ts";
+import { downloadFile, openFileOrMount } from "../panel/open-file.ts";
 import { listingQueryKey, rootsQueryKey } from "../panel/use-panel-view.ts";
 import { usePlugins } from "../plugins/use-plugins.ts";
 import type { useBookmarks, useTabSets, useUserDataActions } from "../user-data/use-user-data.ts";
@@ -148,6 +148,10 @@ export function useShellContext(deps: ShellContextDeps) {
       }),
     [platform, client, openFolderHere, deps.status.post, t],
   );
+  const download = useCallback(
+    (path: VfsPathDto) => downloadFile(client, path, (url) => platform.download(url)),
+    [platform, client],
+  );
 
   // A plugin command may open a folder: in the active panel, like opening it from the list.
   const plugins = usePlugins({
@@ -168,6 +172,7 @@ export function useShellContext(deps: ShellContextDeps) {
     rowsOf: (panel) => deps.rowsRef.current[panel],
     pageSize: deps.pageSizes.current[store.getState().activePanel],
     openFile,
+    downloadFile: download,
     refresh: async (panel) => {
       const location = activeTab(store.getState(), panel).location;
       const queryKey = location === null ? rootsQueryKey : listingQueryKey(formatPathText(location));

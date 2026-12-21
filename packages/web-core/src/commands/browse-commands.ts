@@ -87,7 +87,7 @@ export const BROWSE_COMMANDS: readonly BrowseCommand[] = [
     isEnabled: (context) => cursorRow(context)?.kind === "file",
     run: (context) => {
       const row = cursorRow(context);
-      if (row?.kind === "file") context.openFile(row.path);
+      if (row?.kind === "file") context.downloadFile(row.path);
     },
   },
   {

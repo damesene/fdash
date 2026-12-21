@@ -27,8 +27,13 @@ export interface BrowseContext {
   readonly rowsOf: (panel: PanelIndex) => readonly Row[] | undefined;
   /** Rows visible at once in the active panel (PageUp and PageDown). */
   readonly pageSize: number;
-  /** Delivers a file to the user (M2: download; viewers come with plugins). */
+  /**
+   * Opens a file as Enter does: a file a VFS provider opens (an archive) is mounted and shown, any
+   * other file is downloaded (viewers come with plugins).
+   */
   readonly openFile: (path: VfsPathDto) => void;
+  /** Downloads a file, an archive too: the Download command never mounts it. */
+  readonly downloadFile: (path: VfsPathDto) => void;
   /**
    * Loads a panel's listing again; resolves to whether it loaded (a listing that fails shows its
    * error where it always does).

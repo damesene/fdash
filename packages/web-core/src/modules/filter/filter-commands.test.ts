@@ -23,6 +23,7 @@ describe("the filter's commands", () => {
       rowsOf: () => [],
       pageSize: 1,
       openFile: () => undefined,
+      downloadFile: () => undefined,
       refresh: async () => true,
       editPath: () => undefined,
       showInfo: () => undefined,

@@ -44,6 +44,20 @@ test("opens a zip with Enter, browses a subfolder, copies a file out and goes ba
   await app.left.expectCursor("docs.zip");
 });
 
+test("Download on a zip downloads the archive instead of opening it", async ({ page }) => {
+  // Enter opens an archive as a folder; Download must not (owner report 2026-12-21).
+  writeZip("src", "get.zip", { "inside.txt": "I" });
+  const app = new FdashApp(page);
+  await app.open();
+  await app.left.goTo("/work/src");
+  await app.left.click("get.zip");
+  await app.left.list.press("Shift+F10");
+  const file = await app.download(() => app.menus.choose(FILE_MENU, "Download"));
+  expect(file.suggestedFilename()).toBe("get.zip");
+  await app.left.expectFolder("src");
+  await expect(app.left.row("inside.txt")).toBeHidden();
+});
+
 test("unpacks a zip here and packs two files into a new zip that opens", async ({ page }) => {
   writeZip("src", "pack.zip", { "one.txt": "1", "sub/two.txt": "2" });
   const app = new FdashApp(page);

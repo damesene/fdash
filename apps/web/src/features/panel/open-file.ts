@@ -15,6 +15,11 @@ export interface OpenFileActions {
  * root shown; any other file is downloaded. Asking the core costs one small request; without
  * enabled providers it answers with nothing to open.
  */
+/** The Download command: the browser downloads the file, an archive too, never mounting it. */
+export function downloadFile(client: CoreClient, path: VfsPathDto, download: (url: string) => void): void {
+  download(client.contentUrl(formatPathText(path), "attachment"));
+}
+
 export async function openFileOrMount(
   client: CoreClient,
   path: VfsPathDto,
@@ -24,7 +29,7 @@ export async function openFileOrMount(
   const providers = await client.listMountProviders(text);
   const providerId = providers.ok ? providers.value.onEnter[0]?.id : undefined;
   if (providerId === undefined) {
-    actions.download(client.contentUrl(text, "attachment"));
+    downloadFile(client, path, actions.download);
     return;
   }
   const opened = await client.openMount(path, providerId);

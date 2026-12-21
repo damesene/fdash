@@ -75,6 +75,7 @@ function setup() {
     rowsOf: () => shown(),
     pageSize: 3,
     openFile: () => undefined,
+    downloadFile: () => undefined,
     refresh: async () => true,
     editPath: () => undefined,
     showInfo: () => undefined,

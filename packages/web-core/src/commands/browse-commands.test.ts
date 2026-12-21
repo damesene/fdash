@@ -52,6 +52,7 @@ function setup() {
   let workspace: WorkspaceState = createWorkspace({ panels: ["left", "right"], tabs: ["l1", "r1"] });
   let next = 0;
   const opened: VfsPathDto[] = [];
+  const downloaded: VfsPathDto[] = [];
   const refreshed: PanelIndex[] = [];
   const edited: PanelIndex[] = [];
   const reloaded: (VfsPathDto | null)[] = [];
@@ -86,6 +87,7 @@ function setup() {
     rowsOf: (panel) => rowsFor(activeTab(workspace, panel).location),
     pageSize: 3,
     openFile: (path) => void opened.push(path),
+    downloadFile: (path) => void downloaded.push(path),
     refresh: async (panel) => {
       refreshed.push(panel);
       return loads;
@@ -108,6 +110,7 @@ function setup() {
     run,
     state: () => workspace,
     opened,
+    downloaded,
     refreshed,
     edited,
     reloaded,
@@ -128,6 +131,14 @@ describe("browse commands", () => {
     });
     await run("navigate.parent");
     expect(activeTab(state())).toMatchObject({ location: null, cursor: "media" });
+  });
+
+  it("Download downloads the cursor file and never opens it, an archive neither", async () => {
+    const { run, opened, downloaded, context } = setup();
+    context().dispatch({ type: "navigate", location: movies });
+    await run("cursor.last", "entry.download");
+    expect(downloaded).toEqual([{ rootId: "media", segments: ["Movies", "d.mkv"] }]);
+    expect(opened).toEqual([]);
   });
 
   it("downloads a file opened with Enter", async () => {

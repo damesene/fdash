@@ -55,6 +55,7 @@ function setup(left: TabLocation, right: TabLocation) {
     },
     pageSize: 10,
     openFile: () => undefined,
+    downloadFile: () => undefined,
     refresh: async () => true,
     editPath: () => undefined,
     showInfo: () => undefined,
