@@ -158,6 +158,8 @@ Additional rules:
 - `pnpm test:unit`, `test:web`, `test:node`, `test:process`, `test:perf`: one test suite
   (`docs/testing.md` "Test suites"); CI runs them as parallel jobs. Name a test that starts a
   process `*.process.test.ts`.
+- `pnpm check:module-removal <name>`: proves a feature module can be removed (see "Features are
+  modules"); run it after changing a module or its extension points.
 - `pnpm test:e2e`: Playwright in Chromium (desktop and one Android profile).
 - `pnpm measure:startup`: median cold start to health and to the first 10,000-entry listing against
   budgets (needs `tsc -b`; docs/testing.md "Startup measurement"). Docker image checks:
@@ -235,6 +237,26 @@ Additional rules:
   all `TileAction`).
 - Enforced by `tooling/architecture/src/component-api.test.ts` (a TypeScript AST scan of ui-kit's
   exported types; the allowed `title`, `name` and `key` fields are listed with reasons).
+
+## Features are modules
+
+Optional features (type to filter is the first) are modules, so each can be changed, switched off
+or removed in one place (owner decision 2026-12-21; `docs/architecture.md` "Features are modules"):
+
+- One folder per side: `packages/web-core/src/modules/<name>/` (pure logic, commands, default keys,
+  action bar entries) and `apps/web/src/modules/<name>/` (its state, UI and strings). Nothing else
+  holds feature code; the server part, if any, stays small (a use case option and one function).
+- Other code imports a module only through its `index.ts` (dependency-cruiser `module-entry-only`
+  and `modules-isolated`).
+- It is wired in at one place per side: its line in `modules/registry.ts`, which in web-core also
+  holds its `enabled` flag. Switched off, it contributes nothing: no commands, keys, action bar
+  entries, UI or reaction to typing.
+- The shell and the layouts offer generic extension points (commands, typed text, a listing
+  narrowing, a panel footer slot, strings), never props or branches for one feature.
+- Removing it is deleting its folders, its registry lines and its e2e specs
+  (`e2e/*-<name>.spec.ts`) and page objects (`e2e/pages/<name>-*.ts`);
+  `pnpm check:module-removal <name>` proves the rest still builds and passes. Tests outside the
+  module never name its commands or ids.
 
 ## Layout and input
 
