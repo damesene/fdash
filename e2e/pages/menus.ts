@@ -143,6 +143,92 @@ export class CommandMenus {
     );
   }
 
+  /**
+   * The menu's entries in order: item names, `---` for a separator line (the plugins' commands
+   * start after the core's).
+   */
+  async expectEntries(title: string, entries: readonly string[]): Promise<void> {
+    const menu = this.named(title);
+    await expect
+      .poll(() =>
+        menu
+          .getByRole("menuitem")
+          .or(menu.getByRole("separator"))
+          .evaluateAll((elements: { getAttribute(name: string): string | null }[]) =>
+            elements.map((element) => element.getAttribute("aria-label") ?? "---"),
+          ),
+      )
+      .toEqual([...entries]);
+  }
+
+  /** The menu lists `category` as an item that opens a submenu (a command category). */
+  async expectSubmenu(title: string, category: string): Promise<void> {
+    const item = this.named(title).getByRole("menuitem", { name: category, exact: true });
+    await expect(item).toBeVisible();
+    await expect(item).toHaveAttribute("aria-haspopup", "menu");
+  }
+
+  /**
+   * Opens the submenu `category` of the menu `title`: with the mouse over it or Right Arrow on it
+   * (a flyout beside the item), or with a tap (the phone's sheet drills into it). It then is a menu
+   * named `category`.
+   */
+  async openSubmenu(title: string, category: string, how: "hover" | "keyboard" | "tap"): Promise<void> {
+    const item = this.named(title).getByRole("menuitem", { name: category, exact: true });
+    if (how === "hover") await item.hover();
+    else if (how === "tap") await item.tap();
+    else {
+      await item.focus();
+      await item.press("ArrowRight");
+    }
+    await this.expectOpen(category);
+  }
+
+  /** Focuses `item` of the flyout `category` and closes the flyout with Left Arrow. */
+  async closeSubmenuWithLeftArrow(category: string, item: string): Promise<void> {
+    const focused = this.named(category).getByRole("menuitem", { name: item, exact: true });
+    await focused.focus();
+    await focused.press("ArrowLeft");
+    await this.expectClosed(category);
+  }
+
+  /** Opens the submenu `category` (hovered, or tapped on a phone) and runs its `item`. */
+  async chooseIn(
+    title: string,
+    category: string,
+    item: string,
+    how: "hover" | "tap" = "hover",
+  ): Promise<void> {
+    await this.openSubmenu(title, category, how);
+    await this.choose(category, item);
+  }
+
+  /**
+   * The submenu `title` is a flyout beside its parent menu (left or right of it, overlapping its
+   * top and bottom range) and inside the window.
+   */
+  async expectBeside(title: string, parent: string): Promise<void> {
+    const [box, parentBox] = await Promise.all([
+      this.named(title).boundingBox(),
+      this.named(parent).boundingBox(),
+    ]);
+    const viewport = this.#page.viewportSize();
+    if (box === null || parentBox === null || viewport === null) throw new Error("Menus not laid out");
+    const right = Math.abs(box.x - (parentBox.x + parentBox.width)) < 24;
+    const left = Math.abs(box.x + box.width - parentBox.x) < 24;
+    expect(right || left).toBe(true);
+    expect(box.y).toBeLessThan(parentBox.y + parentBox.height);
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
+    expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);
+  }
+
+  /** The back row at the top of a submenu the phone's sheet drilled into ("‹ <category>"). */
+  backRow(category: string): Locator {
+    return this.#page.getByRole("button", { name: `Back from ${category}`, exact: true });
+  }
+
   /** Closes the menu without choosing (Escape). */
   async close(title: string): Promise<void> {
     await this.named(title).press("Escape");

@@ -1,0 +1,26 @@
+import type { IconSource } from "./glyph.tsx";
+
+export interface MenuItem {
+  /** Passed to `onSelect`; usually a command id. A submenu's id names it (never selected). */
+  readonly id: string;
+  readonly label: string;
+  /** An icon before the label (decorative: the item is named by its label). */
+  readonly icon?: IconSource;
+  readonly disabled?: boolean;
+  /** The key chord that runs it too, shown after the label as a hint (e.g. "F8"). */
+  readonly shortcut?: string;
+  /** A separator line goes before the item (a group of items starts). */
+  readonly separatorBefore?: boolean;
+  /** The default choice: drawn in the accent colour, and focus starts on it. */
+  readonly preferred?: boolean;
+  /**
+   * The item opens a submenu of these items instead of being selected: a flyout beside it on fine
+   * input, the sheet drilled into them on coarse input.
+   */
+  readonly children?: readonly MenuItem[];
+}
+
+/** Whether the item opens a submenu. */
+export function hasSubmenu(item: MenuItem): item is MenuItem & { readonly children: readonly MenuItem[] } {
+  return item.children !== undefined;
+}

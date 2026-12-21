@@ -29,6 +29,8 @@ export interface PluginView extends Plugin {
   /** Set when applying the pending change at the last start failed. */
   readonly pendingError?: DomainError;
   readonly commands: readonly PluginCommandDeclaration[];
+  /** Command categories it declares (owner decision 2026-12-21); none for an invalid manifest. */
+  readonly categories: readonly PluginCategoryDeclaration[];
   /** The capabilities its manifest requires or uses (ADR-0020); none for an invalid manifest. */
   readonly capabilities: readonly string[];
 }
@@ -49,6 +51,16 @@ export interface PluginCommandDeclaration {
   readonly iconSvg?: string;
   /** Titles and icons by state (ADR-0025). */
   readonly variants: readonly PluginCommandVariant[];
+  /** The menu category it is listed in (owner decision 2026-12-21). */
+  readonly category?: string;
+}
+
+/** A command category a plugin declares: the submenu's title and icon. */
+interface PluginCategoryDeclaration {
+  readonly id: string;
+  readonly title: string;
+  /** Sanitised SVG markup of its icon (ADR-0026). */
+  readonly iconSvg?: string;
 }
 
 interface PluginCommandVariant {

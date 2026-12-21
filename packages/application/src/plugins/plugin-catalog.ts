@@ -47,6 +47,7 @@ export function buildCatalog(
           reason: found.problem.message,
           permissions: NO_PERMISSIONS,
           commands: [],
+          categories: [],
           capabilities: [],
         },
       });
@@ -85,6 +86,12 @@ export function buildCatalog(
             ...(variant.title === undefined ? {} : { title: variant.title }),
             ...(variant.iconSvg === undefined ? {} : { iconSvg: variant.iconSvg }),
           })),
+          ...(command.category === undefined ? {} : { category: command.category }),
+        })),
+        categories: manifest.contributes.categories.map((category) => ({
+          id: category.id,
+          title: category.title,
+          ...(category.iconSvg === undefined ? {} : { iconSvg: category.iconSvg }),
         })),
       },
     });

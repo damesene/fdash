@@ -3,6 +3,7 @@ import {
   activeTab,
   type BookmarkContext,
   type ClipboardContext,
+  type CommandLook,
   type CommandMenuKind,
   type CommandRegistry,
   commandLook,
@@ -10,6 +11,7 @@ import {
   type JobsContext,
   type Keymap,
   lookTitle,
+  type MenuCommandEntry,
   type MenuScope,
   type MenuState,
   menuEntries,
@@ -99,6 +101,7 @@ export function menuState(
     isEnabled: (id) => registry.isEnabled(id, context),
     lookOf: (id) => commandLook(registry.get(id), id, lookup),
     pluginCommandIds: pluginMenuCommandIds(registry.all()),
+    categoryOf: (id) => registry.get(id)?.category,
   };
 }
 
@@ -115,14 +118,28 @@ export function menuItems(
   keymap: Keymap,
   actionBar: ActionBarState,
 ): readonly MenuItem[] {
-  return menuEntries(menu, menuState(registry, context, hasDraft, actionBar), keymap.chordsOf).map(
-    (entry) => ({
-      id: entry.commandId,
-      label: lookTitle(t, entry.look),
-      icon: iconOf(entry.look),
-      disabled: !entry.enabled,
-      ...(entry.shortcut === null ? {} : { shortcut: entry.shortcut }),
-    }),
+  const item = (entry: MenuCommandEntry): MenuItem => ({
+    id: entry.commandId,
+    label: lookTitle(t, entry.look),
+    icon: iconOf(entry.look),
+    disabled: !entry.enabled,
+    ...(entry.shortcut === null ? {} : { shortcut: entry.shortcut }),
+    ...(entry.separatorBefore === true ? { separatorBefore: true } : {}),
+  });
+  const state = {
+    ...menuState(registry, context, hasDraft, actionBar),
+    titleOf: (look: CommandLook) => lookTitle(t, look),
+  };
+  return menuEntries(menu, state, keymap.chordsOf).map((entry) =>
+    entry.kind === "command"
+      ? item(entry)
+      : {
+          id: `category:${entry.id}`,
+          label: lookTitle(t, entry.look),
+          icon: iconOf(entry.look),
+          children: entry.children.map(item),
+          ...(entry.separatorBefore === true ? { separatorBefore: true } : {}),
+        },
   );
 }
 

@@ -81,7 +81,11 @@ function pluginToDto(plugin: PluginView, context: HttpContext): PluginDto {
       ...(command.variants.length === 0
         ? {}
         : { variants: command.variants.map((variant) => ({ ...variant })) }),
+      ...(command.category === undefined ? {} : { category: command.category }),
     })),
+    ...(plugin.categories.length === 0
+      ? {}
+      : { categories: plugin.categories.map((category) => ({ ...category })) }),
     ...(plugin.pending === undefined ? {} : { pending: plugin.pending }),
     ...(plugin.pendingError === undefined
       ? {}

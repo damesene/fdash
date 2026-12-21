@@ -11,6 +11,7 @@ import {
   activeTab,
   allTabs,
   type CommandRegistry,
+  categorizedTitle,
   commandTitle,
   type DeviceSettings,
   type Keymap,
@@ -149,6 +150,7 @@ export function ShellDialogs(props: ShellDialogsProps) {
           )}
           onSelect={(commandId) => props.run(commandId, scope)}
           onClose={props.onMenuClose}
+          backLabel={(name) => t("menus.backFrom", { name })}
           {...(menu.anchor === undefined ? {} : { anchor: menu.anchor })}
         />
       )}
@@ -196,7 +198,7 @@ export function ShellDialogs(props: ShellDialogsProps) {
         <ShortcutsDialog
           commands={props.registry
             .all()
-            .map((command) => ({ id: command.id, title: commandTitle(t, command, command.id) }))}
+            .map((command) => ({ id: command.id, title: categorizedTitle(t, command, command.id) }))}
           keymap={props.settings.keymap}
           saving={props.saving}
           onClose={dialogs.closeShortcuts}

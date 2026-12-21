@@ -174,6 +174,55 @@ describe("FsPluginDiscovery", () => {
     );
   });
 
+  it("reads category icons as sanitised SVG and warns about category clashes and undeclared ones", async () => {
+    const commands = (id: string, category: string) => [
+      { id: `${id}.run`, title: "Run", placements: ["contextMenu"], category },
+    ];
+    const media = (id: string, title: string, icon?: string) => ({
+      contributes: {
+        commands: commands(id, "media"),
+        categories: [{ id: "media", title, ...(icon === undefined ? {} : { icon }) }],
+      },
+    });
+    const alpha = join(temp.path, "app-plugins", "alpha");
+    write(alpha, manifest("alpha", "1.0.0", media("alpha", "Media", "icons/media.svg")));
+    mkdirSync(join(alpha, "icons"));
+    writeFileSync(join(alpha, "icons", "media.svg"), '<svg viewBox="0 0 24 24"><path d="M0 0h24"/></svg>');
+    write(
+      join(temp.path, "config-plugins", "beta", "1.0.0"),
+      manifest("beta", "1.0.0", media("beta", "Beta")),
+    );
+    write(
+      join(temp.path, "config-plugins", "gamma", "1.0.0"),
+      manifest("gamma", "1.0.0", { contributes: { commands: commands("gamma", "my-tools") } }),
+    );
+    write(
+      join(temp.path, "app-plugins", "broken"),
+      manifest("broken", "1.0.0", media("broken", "Broken", "icons/none.svg")),
+    );
+    const found = await discovery.discover();
+    const first = found.find((plugin) => plugin.kind === "valid" && plugin.manifest.id === "alpha");
+    expect(first?.kind === "valid" ? first.manifest.contributes.categories[0]?.iconSvg : undefined).toBe(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M0 0h24"/></svg>',
+    );
+    const broken = found.find((plugin) => plugin.kind === "invalid");
+    expect(broken?.kind === "invalid" ? broken.problem.message : "valid").toBe(
+      "The icon 'icons/none.svg' of category 'media' is missing",
+    );
+    expect(logger.records.map((record) => [record.level, record.message, record.fields])).toEqual([
+      [
+        "warn",
+        "Plugin 'beta' declares command category 'media', which plugin 'alpha' declared first; its declaration is ignored",
+        { category: "media", pluginId: "beta", winner: "alpha" },
+      ],
+      [
+        "warn",
+        "Command category 'my-tools' is not declared; its title is made from the id (plugins gamma)",
+        { category: "my-tools", pluginIds: ["gamma"] },
+      ],
+    ]);
+  });
+
   it("finds nothing when the folders do not exist", async () => {
     expect(await discovery.discover()).toEqual([]);
     expect(logger.records).toEqual([]);

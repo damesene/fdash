@@ -133,3 +133,16 @@ test("Reset brings F5 back to Copy, Reset all every default, and search finds co
   await app.press("F5");
   await app.fileDialog.expectOpen("Copy");
 });
+
+test("lists a plugin command of a category as 'Category › Title' with its recommended keys", async ({
+  page,
+}) => {
+  const app = new FdashApp(page);
+  await app.open();
+  await openShortcuts(app);
+  await app.shortcuts.search("Unpack here");
+  await expect(app.shortcuts.row("Archive › Unpack here")).toBeVisible();
+  await expect(app.shortcuts.row("Unpack here")).toHaveCount(0);
+  await app.shortcuts.search("SHA-256");
+  await expect(app.shortcuts.row("Checksums › SHA-256 checksums")).toBeVisible();
+});

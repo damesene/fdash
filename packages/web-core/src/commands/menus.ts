@@ -2,6 +2,8 @@
  * Which commands the action bar and the shell's menus list (brief 11.7 items 7 and 9). The app
  * shows them and runs the chosen id through the command registry; what is listed is decided here.
  */
+
+import { type CommandCategory, groupByCategory } from "../features/command-categories/index.ts";
 import {
   type ActionBarItem,
   type ActionBarMenu,
@@ -67,6 +69,10 @@ export interface MenuState {
    * those the user put in the mode's action bar list (they show at their place there).
    */
   readonly pluginCommandIds?: readonly string[];
+  /** The category whose submenu lists a plugin command (`Command.category`); none: flat. */
+  readonly categoryOf?: (commandId: string) => CommandCategory | undefined;
+  /** The title a look shows (translated), for sorting the plugins' entries; default its own text or key. */
+  readonly titleOf?: (look: CommandLook) => string;
 }
 
 /** The action bar's items: the icons that fit, then More with the rest of the mode's list. */
@@ -91,12 +97,21 @@ const FIXED_MENUS: Readonly<Record<Exclude<CommandMenuKind, "more">, readonly st
 };
 
 /**
- * The commands a menu lists, in order. Of "Bookmark this folder" and "Remove bookmark" only the
- * one that applies is listed; a plugin command only where it can run (its `when` clause holds,
- * ADR-0025: an Unpack on a text file is hidden, not shown disabled); other commands are listed
- * even when they cannot run now (shown disabled).
+ * The commands a menu lists, in order: the core's, then the plugins' (`pluginCommandIds`). Of
+ * "Bookmark this folder" and "Remove bookmark" only the one that applies is listed; a plugin
+ * command only where it can run (its `when` clause holds, ADR-0025: an Unpack on a text file is
+ * hidden, not shown disabled); other commands are listed even when they cannot run now (shown
+ * disabled).
  */
 export function menuCommandIds(menu: CommandMenuKind, state: MenuState): readonly string[] {
+  const { core, plugins } = menuParts(menu, state);
+  return [...core, ...plugins];
+}
+
+function menuParts(
+  menu: CommandMenuKind,
+  state: MenuState,
+): { readonly core: readonly string[]; readonly plugins: readonly string[] } {
   const inBarList = state.actionBar.order[state.selectionMode ? "selection" : "browsing"];
   const plugins =
     menu === "file" || menu === "more"
@@ -104,28 +119,50 @@ export function menuCommandIds(menu: CommandMenuKind, state: MenuState): readonl
           (id) => state.isEnabled(id) && !(menu === "more" && inBarList.includes(id)),
         )
       : [];
-  const ids = [
-    ...(menu === "more"
+  const core =
+    menu === "more"
       ? actionBarItems(state).flatMap((item) =>
           item.kind === "menu" && item.menu === "more" ? item.commandIds : [],
         )
-      : FIXED_MENUS[menu]),
-    ...plugins,
-  ];
-  return ids.filter((id) => !(id === "bookmark.add" || id === "bookmark.remove") || state.isEnabled(id));
+      : FIXED_MENUS[menu];
+  return {
+    core: core.filter((id) => !(id === "bookmark.add" || id === "bookmark.remove") || state.isEnabled(id)),
+    plugins,
+  };
 }
 
-/** One item of a menu: the command, whether it can run now and its first key chord (the hint shown). */
-export interface MenuEntry {
+/** One command of a menu: whether it can run now and its first key chord (the hint shown). */
+export interface MenuCommandEntry {
+  readonly kind: "command";
   readonly commandId: string;
   /** The command's title and icon now; the icon is drawn before the title. */
   readonly look: CommandLook;
   readonly enabled: boolean;
   readonly shortcut: string | null;
+  /** A separator line goes before it: the plugins' entries start after the core's. */
+  readonly separatorBefore?: true;
 }
 
 /**
- * The items a menu shows (`menuCommandIds`), each with whether it can run now and the shortcut hint
+ * A category's submenu (owner decision 2026-12-21): its title and icon, and the commands it lists
+ * (each with its own shortcut hint).
+ */
+export interface MenuSubmenuEntry {
+  readonly kind: "submenu";
+  /** The category id. */
+  readonly id: string;
+  readonly look: CommandLook;
+  readonly children: readonly MenuCommandEntry[];
+  readonly separatorBefore?: true;
+}
+
+/** One item of a menu: a command, or a submenu of commands. */
+export type MenuEntry = MenuCommandEntry | MenuSubmenuEntry;
+
+/**
+ * The items a menu shows: the core's commands (`menuCommandIds`), then, after a separator, the
+ * plugins' entries, sorted by title, a category with two or more commands as a submenu
+ * (`features/command-categories`). Each command with whether it can run now and the shortcut hint
  * from the keymap (`chordsOf`, the first chord bound to the command).
  */
 export function menuEntries(
@@ -133,10 +170,37 @@ export function menuEntries(
   state: MenuState,
   chordsOf: (commandId: string) => readonly string[],
 ): readonly MenuEntry[] {
-  return menuCommandIds(menu, state).map((commandId) => ({
+  const { core, plugins } = menuParts(menu, state);
+  const entry = (commandId: string): MenuCommandEntry => ({
+    kind: "command",
     commandId,
     look: state.lookOf(commandId),
     enabled: state.isEnabled(commandId),
     shortcut: chordsOf(commandId)[0] ?? null,
-  }));
+  });
+  const grouped = groupByCategory(
+    plugins.map((commandId) => ({ ...entry(commandId), category: state.categoryOf?.(commandId) })),
+    state.titleOf ?? ((look) => look.title ?? look.titleKey),
+  ).map((part): MenuEntry => {
+    if (part.kind === "item") return withoutCategory(part.item);
+    return {
+      kind: "submenu",
+      id: part.category.id,
+      look: part.category.look,
+      children: part.items.map(withoutCategory),
+    };
+  });
+  const [first, ...rest] = grouped;
+  return [
+    ...core.map(entry),
+    ...(first === undefined ? [] : [core.length > 0 ? { ...first, separatorBefore: true as const } : first]),
+    ...rest,
+  ];
+}
+
+function withoutCategory({
+  category: _category,
+  ...item
+}: MenuCommandEntry & { readonly category?: unknown }): MenuCommandEntry {
+  return item;
 }

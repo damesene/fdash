@@ -16,6 +16,9 @@ Opens `.zip` files as read-only folders and packs and unpacks them. It uses only
 - **Pack into zip** (Alt+F5): packs the selected files and folders into `<item>.zip` (one item) or
   `<folder>.zip` in the folder shown (`pluginOperation` `pack`). Not offered inside an archive.
 
+Its commands name the well-known category `archive`: where two or more of them apply, the file menu
+and More list them in an "Archive" submenu (owner decision 2026-12-21).
+
 ## Format support
 
 - Stored and deflate entries; ZIP64 sizes, offsets and entry counts (read and write).

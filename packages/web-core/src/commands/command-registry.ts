@@ -1,3 +1,4 @@
+import type { CommandCategory } from "../features/command-categories/index.ts";
 import type { CommandIcon } from "./command-icons.ts";
 import { type CommandVariant, commandLook, lookTitle } from "./command-look.ts";
 
@@ -25,6 +26,11 @@ export interface Command<Context> {
    * title and icon (`commandLook`); the id, keys and behaviour stay.
    */
   readonly variants?: readonly CommandVariant[];
+  /**
+   * The category whose submenu lists it in menus (a plugin's command, owner decision 2026-12-21);
+   * flat lists of every command show "Category › Title".
+   */
+  readonly category?: CommandCategory;
   /** Whether the command can run in this context (disabled menu items, ignored shortcuts). */
   readonly isEnabled?: (context: Context) => boolean;
   readonly run: (context: Context) => void | Promise<void>;

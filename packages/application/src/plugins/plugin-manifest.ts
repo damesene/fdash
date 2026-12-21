@@ -44,6 +44,13 @@ export interface PluginContributions {
       readonly icon?: string | undefined;
       readonly iconSvg?: string | undefined;
     }[];
+    /** The menu category it is listed in (owner decision 2026-12-21). */
+    readonly category?: string | undefined;
+  })[];
+  /** Command categories it declares, with the icon's sanitised markup once the discovery read it. */
+  readonly categories: readonly (Contribution & {
+    readonly icon?: string | undefined;
+    readonly iconSvg?: string | undefined;
   })[];
   readonly columns: readonly (Contribution & { readonly type: string })[];
   readonly forms: readonly (Contribution & { readonly schema: unknown })[];

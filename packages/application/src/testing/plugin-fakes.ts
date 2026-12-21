@@ -31,6 +31,7 @@ export function testPluginManifest(
     permissions: { fs: "none", network: [] },
     contributes: {
       commands: [],
+      categories: [],
       columns: [],
       forms: [],
       reports: [],

@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { FormSchemaSchema, newerManifestVersion, parsePluginManifest, SdkRangeSchema } from "./manifest.ts";
+import {
+  FormSchemaSchema,
+  newerManifestVersion,
+  PluginManifestSchema,
+  parsePluginManifest,
+  SdkRangeSchema,
+} from "./manifest.ts";
 
 /** The movie organizer of brief 8.2, plus the OQ-7 file type and viewer contributions. */
 const movieOrganizer = {
@@ -179,6 +185,44 @@ describe("plugin manifest", () => {
     expect(newerManifestVersion(movieOrganizer)).toBeUndefined();
     expect(newerManifestVersion("manifest")).toBeUndefined();
     expect(accepts({ ...movieOrganizer, manifestVersion: 2 })).toBe(false);
+  });
+
+  it("lists commands in shared categories, declared with a title and an optional icon", () => {
+    const command = movieOrganizer.contributes.commands[0];
+    const parsed = parse(
+      withContributions({
+        commands: [{ ...command, category: "media" }],
+        categories: [{ id: "media", title: "Media", icon: "icons/media.svg" }],
+      }),
+    );
+    expect(parsed.success, JSON.stringify(parsed.error?.issues)).toBe(true);
+    expect(parsed.data?.contributes.commands[0]?.category).toBe("media");
+    expect(parsed.data?.contributes.categories).toEqual([
+      { id: "media", title: "Media", icon: "icons/media.svg" },
+    ]);
+    // Optional: a manifest without categories reads as before.
+    expect(parse(movieOrganizer).data?.contributes.categories).toEqual([]);
+    expect(parse(movieOrganizer).data?.contributes.commands[0]?.category).toBeUndefined();
+    // A category id is a shared short id, never prefixed with the plugin id.
+    for (const category of ["movie-organizer.media", "Media", "", "-media", "a b"]) {
+      expect(accepts(withContributions({ commands: [{ ...command, category }] })), category).toBe(false);
+    }
+    expect(accepts(withContributions({ categories: [{ id: "media", title: "" }] }))).toBe(false);
+    expect(
+      accepts(withContributions({ categories: [{ id: "media", title: "Media", icon: "../x.svg" }] })),
+    ).toBe(false);
+    expect(accepts(withContributions({ categories: [{ id: "media", title: "Media", icon: "x.png" }] }))).toBe(
+      false,
+    );
+    expect(accepts(withContributions({ categories: [{ id: "media", title: "Media", order: 1 }] }))).toBe(
+      false,
+    );
+  });
+
+  it("converts the command categories to JSON Schema", () => {
+    const schema = JSON.stringify(z.toJSONSchema(PluginManifestSchema, { io: "input" }));
+    expect(schema).toContain('"categories"');
+    expect(schema).toContain('"category"');
   });
 
   it("converts to JSON Schema with the form subset intact", () => {
