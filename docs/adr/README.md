@@ -28,6 +28,8 @@ Statuses: `Proposed`, `Accepted`, `Superseded by ADR-NNNN`, `Rejected`.
 | [0019](0019-revisions-for-user-data.md)                  | Revisions for user settings and tab sets                                      | Accepted |
 | [0020](0020-plugin-sdk-compatibility.md)                 | Plugin SDK compatibility: handshake, capabilities, caller identity, KV scopes | Accepted |
 | [0021](0021-rust-core-migration-path.md)                 | A migration path to a Rust core, kept open but not taken                      | Proposed |
+| [0023](0023-plugin-runtime-interface-in-wit.md)          | Plugin runtime interface in WIT                                               | Proposed |
+| [0024](0024-plugin-tasks-in-a-sandbox-of-the-worker.md)  | Plugin tasks run in a sandbox process of their worker                         | Proposed |
 
 ADRs required in milestone M0 (brief section 15.5):
 

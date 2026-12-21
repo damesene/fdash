@@ -131,15 +131,48 @@ The coordinators that drive this arrive with jobs (M3) and plugins (M5).
   per plugin under `--permission` (read access to the host code and the plugin folder, no writes,
   network only when the manifest lists hosts, no child processes), JSON-RPC calls with timeouts and
   validation of every message (an invalid one kills the host as `protocolError`).
-- **Handshake.** The core sends `hello` (host version, SDK versions, capabilities); the host loads the
-  plugin and answers `helloReply` (its SDK version, required and used capabilities) or `loadFailed`.
-  The coordinator refuses an incompatible answer before calling `activate`. The message shapes are a
-  hand-written seam in `contracts/src/plugins/host-link.ts`, replaced by the interface generated
-  from WIT (M5 layer 2). A host ends itself with SIGKILL (also when plugin code calls
+- **Handshake.** The core calls `lifecycle.hello` (host version, SDK versions, capabilities, the
+  context `host` or `task`, the plugin id); the plugin process loads the server entry and answers
+  the plugin's SDK version and its required and used capabilities. The coordinator refuses an
+  incompatible answer before calling `lifecycle.activate`. Both sides use `RuntimePeer`
+  (adapters-node) over the generated runtime interface (M5 layer 3), so every message is validated
+  on both ends. A plugin process ends itself with SIGKILL (also when plugin code calls
   `process.exit`), because a normal exit can hang on the pending read of the binary pipe.
 - **API.** `GET /plugins`, `POST /plugins/:id/enable` and `POST /plugins/:id/disable` (idempotent,
   access-checked by `ListPlugins`, `EnablePlugin` and `DisablePlugin`); disabling stops the host.
   `plugins.changed` reaches every client over the WebSocket.
+
+## Plugin commands and tasks (M5, layer 3)
+
+- **Commands.** `InvokePluginCommand` (application) checks access to the plugin and read access to
+  the selection, that the plugin is enabled and declares the command, and calls `commands.invoke`
+  in the plugin host. The action decides the answer: a message, a started task (a `pluginTask` job
+  with the plugin's version), a plan (checked like a core plan and stored as a pending plan the user
+  must confirm), a folder to open; forms are not rendered yet. Route
+  `POST /plugins/:id/commands/:commandId`.
+- **Host imports.** The host and the sandbox serve `log`, `kv` (scopes `global` and the caller's
+  `user`) and `settings` (read); `files` (read-only), `job.progress` and `job.ask` only in a task.
+  `kv` and `settings` always reach the server's `PluginStore` (SQLite `plugin_kv`,
+  `<config>/plugin-data/<id>/settings.json`); the worker forwards them (`storeRequest`). Every host
+  capability is in `OFFERED_CAPABILITIES`; a context that cannot serve an import answers
+  `unsupported`.
+- **Tasks** (ADR-0024). The `JobCoordinator` asks `PluginTasks` before starting a task: the plugin's
+  location, the readable roots (manifest `fs: "read"` and `AccessPolicy`) and the caller; a changed
+  plugin version is recorded on the job (OQ-5). The worker starts the plugin process with context
+  `task` as a sandbox in its own process group (Node permission model: read access to the
+  application and the plugin folder only), calls `tasks.run`, serves files over binary streams,
+  throttles progress and turns `job.ask` into a `choice` question. `$/cancel` tells the plugin a
+  job was cancelled; the supervisor's escalation kills worker and sandbox together. The result
+  goes back to the server, which stores a plan for the preview and the report (`job_reports`,
+  `GET /jobs/:id/report`). Recovery marks tasks of removed plugins `notResumable`; disabling a
+  plugin cancels its tasks.
+- **Web.** The enabled plugins' commands are registered as `plugin.<command id>` (their own titles)
+  and listed in the file menu and in More (`MenuState.pluginCommandIds`); `usePlugins` runs them
+  and shows the plan preview (Run or Cancel) and a task's report (`job.showReport`, a `DataTable`
+  with Copy).
+- **Built-in plugins.** `plugins/<id>/` with `manifest.json` and a Vite bundle `dist/server.js`
+  (the SDK bundled in); Checksum hashes the selection with a pure JavaScript SHA-256 while the bytes
+  stream.
 
 ## Mounted roots and plugin operations
 
