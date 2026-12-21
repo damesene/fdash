@@ -26,12 +26,26 @@ export const PluginStatusSchema = z.enum(["enabled", "disabled", "autoDisabled",
  * A command a plugin contributes (manifest `contributes.commands`, brief 8.6), for menus, the palette
  * and the keymap. `keys` are recommendations; the keymap applies them only when the chord is free.
  */
+/** A plugin's command icon: SVG markup the core sanitised (ADR-0026), drawn as a CSS mask. */
+const PluginIconSvgSchema = z.string().min(1).max(8192);
+
 export const PluginCommandSchema = z.object({
   id: z.string().min(1),
   title: z.string().min(1),
   placements: z.array(z.enum(["contextMenu", "toolbar", "actionDialog", "palette"])),
   when: z.string().optional(),
   keys: z.array(z.string()),
+  iconSvg: PluginIconSvgSchema.optional(),
+  /** Titles and icons by state (ADR-0025); absent when the command has none. */
+  variants: z
+    .array(
+      z.object({
+        when: z.string().min(1),
+        title: z.string().min(1).optional(),
+        iconSvg: PluginIconSvgSchema.optional(),
+      }),
+    )
+    .optional(),
 });
 
 export const PluginSchema = z.object({

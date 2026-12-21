@@ -201,7 +201,9 @@ async function build(decision: "allow" | "deny") {
         testPluginManifest(PLUGIN, {
           contributes: {
             ...testPluginManifest(PLUGIN).contributes,
-            commands: [{ id: COMMAND, title: "SHA-256", placements: ["contextMenu"], keys: [] }],
+            commands: [
+              { id: COMMAND, title: "SHA-256", placements: ["contextMenu"], keys: [], variants: [] },
+            ],
           },
         }),
       ),

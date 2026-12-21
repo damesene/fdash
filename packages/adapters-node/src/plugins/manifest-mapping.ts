@@ -58,11 +58,22 @@ export function manifestFromJson(raw: unknown): Result<PluginManifestInfo, Domai
 
 /** Every when clause of a manifest with the field it is in (`contributes.commands.0.when`). */
 function whenClauses(manifest: {
-  readonly contributes: { readonly commands: readonly { readonly when?: string | undefined }[] };
+  readonly contributes: {
+    readonly commands: readonly {
+      readonly when?: string | undefined;
+      readonly variants: readonly { readonly when: string }[];
+    }[];
+  };
 }): readonly { readonly field: string; readonly source: string }[] {
-  return manifest.contributes.commands.flatMap((command, index) =>
-    command.when === undefined ? [] : [{ field: `contributes.commands.${index}.when`, source: command.when }],
-  );
+  return manifest.contributes.commands.flatMap((command, index) => [
+    ...(command.when === undefined
+      ? []
+      : [{ field: `contributes.commands.${index}.when`, source: command.when }]),
+    ...command.variants.map((variant, at) => ({
+      field: `contributes.commands.${index}.variants.${at}.when`,
+      source: variant.when,
+    })),
+  ]);
 }
 
 /**

@@ -111,14 +111,67 @@ describe("FsPluginDiscovery", () => {
       join(temp.path, "app-plugins", "future"),
       manifest("future", "1.0.0", commands("fancy && selectionCount > 0", "fancy || newer")),
     );
-    const [broken, future] = await discovery.discover();
+    write(
+      join(temp.path, "app-plugins", "c-variant"),
+      manifest("c-variant", "1.0.0", {
+        contributes: {
+          commands: [
+            { id: "x.a", title: "A", placements: ["palette"], variants: [{ when: "(a", title: "B" }] },
+          ],
+        },
+      }),
+    );
+    const [broken, variant, future] = await discovery.discover();
     expect(broken?.kind === "invalid" ? broken.problem.message : "valid").toBe(
       "manifest.json is invalid: contributes.commands.1.when: when 'a &&': Unexpected end of the clause at position 4",
+    );
+    expect(variant?.kind === "invalid" ? variant.problem.message : "valid").toBe(
+      "manifest.json is invalid: contributes.commands.0.variants.0.when: when '(a': Expected ')' at position 2",
     );
     expect(future?.kind).toBe("valid");
     expect(logger.records.filter((record) => record.message.includes("unknown context keys"))).toEqual([
       expect.objectContaining({ fields: { pluginId: "future", keys: ["fancy", "newer"] } }),
     ]);
+  });
+
+  it("reads command icons and variant icons as sanitised SVG; an unsafe or missing icon fails the plugin", async () => {
+    const withIcon = (icon: string) => ({
+      contributes: {
+        commands: [
+          {
+            id: "x.pack",
+            title: "Pack",
+            placements: ["palette"],
+            icon,
+            variants: [{ when: "targetCount > 1", title: "Pack all", icon: "icons/many.svg" }],
+          },
+        ],
+      },
+    });
+    const good = join(temp.path, "app-plugins", "good");
+    write(good, manifest("good", "1.0.0", withIcon("icons/pack.svg")));
+    mkdirSync(join(good, "icons"));
+    writeFileSync(join(good, "icons", "pack.svg"), '<svg viewBox="0 0 24 24"><path d="M0 0h24"/></svg>');
+    writeFileSync(join(good, "icons", "many.svg"), '<svg viewBox="0 0 24 24"><circle r="2"/></svg>');
+    const evil = join(temp.path, "app-plugins", "evil");
+    write(evil, manifest("evil", "1.0.0", withIcon("icons/pack.svg")));
+    mkdirSync(join(evil, "icons"));
+    writeFileSync(join(evil, "icons", "pack.svg"), '<svg onload="alert(1)"/>');
+    write(join(temp.path, "app-plugins", "lost"), manifest("lost", "1.0.0", withIcon("icons/pack.svg")));
+    const [evilFound, goodFound, lostFound] = await discovery.discover();
+    const command = goodFound?.kind === "valid" ? goodFound.manifest.contributes.commands[0] : undefined;
+    expect(command?.iconSvg).toBe(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M0 0h24"/></svg>',
+    );
+    expect(command?.variants[0]?.iconSvg).toBe(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle r="2"/></svg>',
+    );
+    expect(evilFound?.kind === "invalid" ? evilFound.problem.message : "valid").toBe(
+      "The icon 'icons/pack.svg' of command 'x.pack' uses the attribute onload on <svg>",
+    );
+    expect(lostFound?.kind === "invalid" ? lostFound.problem.message : "valid").toBe(
+      "The icon 'icons/pack.svg' of command 'x.pack' is missing",
+    );
   });
 
   it("finds nothing when the folders do not exist", async () => {

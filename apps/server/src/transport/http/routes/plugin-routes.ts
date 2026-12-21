@@ -75,6 +75,10 @@ function pluginToDto(plugin: PluginView, context: HttpContext): PluginDto {
       placements: [...command.placements],
       ...(command.when === undefined ? {} : { when: command.when }),
       keys: [...command.keys],
+      ...(command.iconSvg === undefined ? {} : { iconSvg: command.iconSvg }),
+      ...(command.variants.length === 0
+        ? {}
+        : { variants: command.variants.map((variant) => ({ ...variant })) }),
     })),
     ...(plugin.pending === undefined ? {} : { pending: plugin.pending }),
     ...(plugin.pendingError === undefined

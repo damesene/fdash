@@ -35,6 +35,15 @@ export interface PluginContributions {
     readonly placements: readonly string[];
     readonly when?: string | undefined;
     readonly keys: readonly string[];
+    /** The icon file in the plugin folder, and its sanitised markup once the discovery read it. */
+    readonly icon?: string | undefined;
+    readonly iconSvg?: string | undefined;
+    readonly variants: readonly {
+      readonly when: string;
+      readonly title?: string | undefined;
+      readonly icon?: string | undefined;
+      readonly iconSvg?: string | undefined;
+    }[];
   })[];
   readonly columns: readonly (Contribution & { readonly type: string })[];
   readonly forms: readonly (Contribution & { readonly schema: unknown })[];
