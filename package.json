@@ -8,12 +8,15 @@
     "node": ">=26.0.0"
   },
   "scripts": {
-    "check": "pnpm run typecheck && pnpm run lint && pnpm run arch && pnpm run knip && pnpm run test",
+    "check": "node tooling/check/run-check.mjs",
     "typecheck": "tsc -b",
-    "lint": "biome ci . && eslint . --max-warnings=0",
+    "lint": "pnpm run lint:biome && pnpm run lint:eslint",
+    "lint:biome": "biome ci .",
+    "lint:eslint": "eslint . --max-warnings=0",
     "arch": "depcruise apps packages plugins templates tooling --config dependency-cruiser.config.mjs",
     "knip": "knip",
-    "test": "vitest run && pnpm run test:perf",
+    "test": "pnpm run test:suites && pnpm run test:perf",
+    "test:suites": "vitest run",
     "test:unit": "vitest run --project unit",
     "test:web": "vitest run --project web",
     "test:node": "vitest run --project node",

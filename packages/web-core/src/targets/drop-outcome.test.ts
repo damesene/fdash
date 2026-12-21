@@ -84,23 +84,27 @@ describe("dropOutcome", () => {
 });
 
 describe("dragImageMode", () => {
-  it("shows the transfer's mode, the preferred choice of a question, and refused", () => {
+  it("shows the transfer's mode, a plain document when the drop asks, and refused", () => {
     expect(dragImageMode(dropOutcome(allowed("move", true), "mouse"))).toBe("move");
-    expect(dragImageMode(dropOutcome(allowed("copy", true), "touch"))).toBe("copy");
-    expect(dragImageMode(dropOutcome(allowed("copy", true), "touch", touch("ask", "move")))).toBe("move");
+    expect(dragImageMode(dropOutcome(allowed("copy", true), "touch"))).toBe("ask");
+    expect(dragImageMode(dropOutcome(allowed("copy", true), "touch", touch("ask", "move")))).toBe("ask");
+    expect(dragImageMode(dropOutcome(allowed("copy", true), "touch", touch("copy")))).toBe("copy");
+    expect(dragImageMode(dropOutcome(allowed("copy", true), "touch", touch("move")))).toBe("move");
     expect(dragImageMode({ kind: "refused" })).toBe("refused");
   });
 });
 
 describe("dropChoices", () => {
-  it("offers copy, then move when the items may move, the preferred one marked", () => {
+  it("offers copy, move when the items may move, and cancel, the preferred one marked", () => {
     expect(dropChoices({ canMove: true, preferred: "move" })).toEqual([
       { mode: "copy", enabled: true, preferred: false },
       { mode: "move", enabled: true, preferred: true },
+      { mode: "cancel", enabled: true, preferred: false },
     ]);
     expect(dropChoices({ canMove: false, preferred: "copy" })).toEqual([
       { mode: "copy", enabled: true, preferred: true },
       { mode: "move", enabled: false, preferred: false },
+      { mode: "cancel", enabled: true, preferred: false },
     ]);
   });
 });

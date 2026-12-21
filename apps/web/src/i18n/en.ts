@@ -210,6 +210,9 @@ export const EN = {
     menuTitle_other: "Copy or move {{count}} items",
     copyHere: "Copy here",
     moveHere: "Move here",
+    cancel: "Cancel",
+    ask_one: "Drop {{count}} item, then choose copy or move",
+    ask_other: "Drop {{count}} items, then choose copy or move",
   },
   upload: {
     conflictTitle: "Files exist",

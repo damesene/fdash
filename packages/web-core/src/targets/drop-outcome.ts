@@ -63,36 +63,41 @@ export function dropOutcome(
 }
 
 /**
- * What the drag image at the pointer shows for an outcome: copy, move or "not allowed". A drop
- * that asks shows its preferred choice.
+ * What the drag image at the pointer shows for an outcome: copy, move, "not allowed", or a plain
+ * document when the drop will ask (owner 2026-12-21: before the menu it is not known yet whether
+ * the items are copied or moved, so the image must not claim either).
  */
-export function dragImageMode(outcome: DropOutcome): TransferMode | "refused" {
+export function dragImageMode(outcome: DropOutcome): TransferMode | "ask" | "refused" {
   switch (outcome.kind) {
     case "transfer":
       return outcome.mode;
     case "ask":
-      return outcome.preferred;
+      return "ask";
     case "refused":
       return "refused";
   }
 }
 
-/** A choice of the drop menu. */
+/** A choice of the drop menu: copy, move, or cancel (nothing happens). */
 export interface DropChoice {
-  readonly mode: TransferMode;
+  readonly mode: TransferMode | "cancel";
   readonly enabled: boolean;
   /** Highlighted as the default (focus starts on it). */
   readonly preferred: boolean;
 }
 
-/** The drop menu's choices for a drop that asks: "Copy here", then "Move here". */
+/**
+ * The drop menu's choices for a drop that asks: "Copy here", "Move here", then "Cancel" (owner
+ * 2026-12-21: cancelling is an item too, not only a tap outside or Back).
+ */
 export function dropChoices(ask: {
   readonly canMove: boolean;
   readonly preferred: TransferMode;
 }): readonly DropChoice[] {
-  return (["copy", "move"] as const).map((mode) => ({
+  const transfers = (["copy", "move"] as const).map((mode) => ({
     mode,
     enabled: mode === "copy" || ask.canMove,
     preferred: mode === ask.preferred,
   }));
+  return [...transfers, { mode: "cancel", enabled: true, preferred: false }];
 }

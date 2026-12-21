@@ -1,10 +1,13 @@
 // @vitest-environment happy-dom
 import { PULL_TO_REFRESH_PX, pullProgressAt } from "@fdash/web-core";
-import { act, renderHook } from "@testing-library/react";
+import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { usePullToRefresh } from "./use-pull-to-refresh.ts";
 
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 describe("usePullToRefresh", () => {
   it("follows the pull, then spins from release until the request has run", () => {

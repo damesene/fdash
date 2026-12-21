@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { cleanup, render, screen, within } from "@testing-library/react";
-import { Ban, FileMinus, FilePlus } from "lucide-react";
+import { Ban, File, FileMinus, FilePlus } from "lucide-react";
 import { afterEach, describe, expect, it } from "vitest";
 import { DragBadge } from "./drag-badge.tsx";
 import { FileList, type FileListRow } from "./file-list.tsx";
@@ -25,13 +25,18 @@ function hasIcon(label: string, inner: string): boolean {
 }
 
 describe("DragBadge", () => {
-  it("shows a document with a plus to copy, with a minus to move, a sign where nothing can go", () => {
-    const icons = { copy: iconMarkup(FilePlus), move: iconMarkup(FileMinus), refused: iconMarkup(Ban) };
-    for (const mode of ["copy", "move", "refused"] as const) {
+  it("shows a document with a plus to copy, a minus to move, nothing when the drop asks, a sign where nothing can go", () => {
+    const icons = {
+      copy: iconMarkup(FilePlus),
+      move: iconMarkup(FileMinus),
+      ask: iconMarkup(File),
+      refused: iconMarkup(Ban),
+    };
+    for (const mode of ["copy", "move", "ask", "refused"] as const) {
       render(<DragBadge mode={mode} count="3" x={100} y={50} label={`${mode} 3 items`} />);
       const badge = screen.getByRole("img", { name: `${mode} 3 items` });
       expect(badge.textContent).toBe("3");
-      for (const other of ["copy", "move", "refused"] as const) {
+      for (const other of ["copy", "move", "ask", "refused"] as const) {
         expect(hasIcon(`${mode} 3 items`, icons[other]), `${mode} shows the ${other} icon`).toBe(
           other === mode,
         );

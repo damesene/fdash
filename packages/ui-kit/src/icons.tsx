@@ -34,6 +34,7 @@ import {
   EllipsisVertical,
   ExternalLink,
   Eye,
+  File,
   FileMinus,
   FilePlus,
   FileSearch,
@@ -169,6 +170,7 @@ const ICONS = {
   // The drag image: copy (a document with a plus), move (with a minus), not allowed here
   dragCopy: FilePlus,
   dragMove: FileMinus,
+  dragAsk: File,
   dragRefused: Ban,
 } as const satisfies Readonly<Record<string, LucideIcon>>;
 

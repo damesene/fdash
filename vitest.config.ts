@@ -5,6 +5,7 @@ import { TEST_SUITES } from "./tooling/architecture/src/test-suites.ts";
 // Workspace packages export their TypeScript sources under the "@fdash/source" condition, so tests
 // run against src/ without a build step.
 const SOURCE_CONDITION = "@fdash/source";
+const SHARED_ENVIRONMENT_GUARD = "./tooling/architecture/src/shared-environment-guard.ts";
 
 /**
  * One Vitest project per test suite (`tooling/architecture/src/test-suites.ts`, docs/testing.md "Test suites"): the
@@ -21,9 +22,17 @@ export default defineConfig({
     // The dev machine has 3 cores and 10 GB RAM shared with /tmp; keep parallelism modest.
     maxWorkers: 3,
     restoreMocks: true,
+    unstubGlobals: true,
+    unstubEnvs: true,
     projects: TEST_SUITES.map((suite) => ({
       extends: true,
-      test: { name: suite.name, include: [...suite.include], exclude: [...suite.exclude] },
+      test: {
+        name: suite.name,
+        include: [...suite.include],
+        exclude: [...suite.exclude],
+        isolate: suite.isolate,
+        setupFiles: suite.isolate ? [] : [SHARED_ENVIRONMENT_GUARD],
+      },
     })),
   },
 });
