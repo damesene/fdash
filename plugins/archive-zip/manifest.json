@@ -1,7 +1,7 @@
 {
   "id": "archive-zip",
   "name": "Zip archives",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "sdk": "^0.2.0",
   "description": "Opens .zip archives as folders, copies files out of them, unpacks them (here, to a folder, or later where you start it) and packs files into new archives.",
   "entry": { "server": "dist/server.js" },
@@ -31,6 +31,7 @@
         "icon": "icons/unpack.svg",
         "title": "Unpack",
         "placements": ["contextMenu", "palette"],
+        "category": "archive",
         "when": "allFiles && targetExtensions in ['.zip'] && !inMount",
         "keys": []
       },
@@ -39,6 +40,7 @@
         "icon": "icons/unpack-here.svg",
         "title": "Unpack here",
         "placements": ["contextMenu", "palette"],
+        "category": "archive",
         "when": "allFiles && targetExtensions in ['.zip'] && folderWritable && !inMount",
         "keys": ["Alt+F9"]
       },
@@ -47,6 +49,7 @@
         "icon": "icons/unpack-to-folder.svg",
         "title": "Unpack to folder",
         "placements": ["contextMenu", "palette"],
+        "category": "archive",
         "when": "allFiles && targetExtensions in ['.zip'] && folderWritable && !inMount",
         "keys": ["Alt+Shift+F9"]
       },
@@ -55,6 +58,7 @@
         "icon": "icons/pack.svg",
         "title": "Pack into zip",
         "placements": ["contextMenu", "palette"],
+        "category": "archive",
         "when": "targetCount > 0 && folderWritable && !inMount",
         "keys": ["Alt+F5"]
       }

@@ -10,6 +10,7 @@ export * from "./job-label.ts";
 export * from "./jobs.ts";
 export * from "./path-text.ts";
 export * from "./plans.ts";
+export * from "./plugins/command-categories.ts";
 export * from "./plugins/frame-protocol.ts";
 export * from "./plugins/handshake.ts";
 export * from "./plugins/manifest.ts";

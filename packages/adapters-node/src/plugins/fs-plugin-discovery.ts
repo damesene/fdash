@@ -1,6 +1,7 @@
 import { readdir, readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import type { DiscoveredPlugin, Logger, PluginDiscovery, PluginManifestInfo } from "@fdash/application";
+import { categoryWarningText, resolveCommandCategories } from "@fdash/contracts";
 import { compareVersions, domainError, type PluginSource, parseVersion } from "@fdash/domain";
 import { readJsonFile } from "../storage/atomic-json-file.ts";
 import { manifestFromJson, unknownWhenKeys } from "./manifest-mapping.ts";
@@ -46,7 +47,36 @@ export class FsPluginDiscovery implements PluginDiscovery {
         this.#warn(await readPackage("installed", join(this.#options.installedDir, id, newest), id, newest)),
       );
     }
+    this.#warnCategories(found);
     return found;
+  }
+
+  /**
+   * Logs what the command categories of the found plugins clash on or leave undeclared (owner
+   * decision 2026-12-21): the same rule the web client resolves them with, never a failure.
+   */
+  #warnCategories(found: readonly DiscoveredPlugin[]): void {
+    const sources = found.flatMap((plugin) =>
+      plugin.kind === "valid"
+        ? [
+            {
+              pluginId: plugin.manifest.id,
+              declared: plugin.manifest.contributes.categories,
+              used: plugin.manifest.contributes.commands.flatMap((command) =>
+                command.category === undefined ? [] : [command.category],
+              ),
+            },
+          ]
+        : [],
+    );
+    for (const warning of resolveCommandCategories(sources).warnings) {
+      this.#options.logger.warn(categoryWarningText(warning), {
+        category: warning.categoryId,
+        ...(warning.kind === "clash"
+          ? { pluginId: warning.pluginId, winner: warning.winner }
+          : { pluginIds: warning.pluginIds }),
+      });
+    }
   }
 
   /** Logs, once per plugin, the when-clause keys this fdash does not know (ADR-0025). */
@@ -128,12 +158,21 @@ async function withIcons(
   manifest: PluginManifestInfo,
 ): Promise<PluginManifestInfo | string> {
   const svgs = new Map<string, string>();
-  for (const command of manifest.contributes.commands) {
-    const files = [command.icon, ...command.variants.map((variant) => variant.icon)];
+  const owners = [
+    ...manifest.contributes.commands.map((command) => ({
+      what: `command '${command.id}'`,
+      files: [command.icon, ...command.variants.map((variant) => variant.icon)],
+    })),
+    ...manifest.contributes.categories.map((category) => ({
+      what: `category '${category.id}'`,
+      files: [category.icon],
+    })),
+  ];
+  for (const { what, files } of owners) {
     for (const file of files) {
       if (file === undefined || svgs.has(file)) continue;
       const read = await readIcon(join(location, ...file.split("/")));
-      if (!read.ok) return `The icon '${file}' of command '${command.id}' ${read.reason}`;
+      if (!read.ok) return `The icon '${file}' of ${what} ${read.reason}`;
       svgs.set(file, read.svg);
     }
   }
@@ -146,7 +185,11 @@ async function withIcons(
     ...svgOf(command.icon),
     variants: command.variants.map((variant) => ({ ...variant, ...svgOf(variant.icon) })),
   }));
-  return { ...manifest, contributes: { ...manifest.contributes, commands } };
+  const categories = manifest.contributes.categories.map((category) => ({
+    ...category,
+    ...svgOf(category.icon),
+  }));
+  return { ...manifest, contributes: { ...manifest.contributes, commands, categories } };
 }
 
 async function readIcon(path: string): Promise<ReturnType<typeof sanitizeSvgIcon>> {

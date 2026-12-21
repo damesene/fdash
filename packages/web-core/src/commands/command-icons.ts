@@ -90,6 +90,10 @@ export const COMMAND_ICONS = [
   "settings",
   // A command without its own icon (a plugin's)
   "command",
+  // Command categories (submenus of plugin commands): fdash's well-known ones, and the generic one
+  "archive",
+  "checksum",
+  "category",
 ] as const;
 
 export type CommandIcon = (typeof COMMAND_ICONS)[number];

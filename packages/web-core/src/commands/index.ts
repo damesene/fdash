@@ -42,8 +42,10 @@ export {
   actionBarItems,
   type CommandMenuKind,
   FILE_MENU_COMMAND_IDS,
+  type MenuCommandEntry,
   type MenuEntry,
   type MenuState,
+  type MenuSubmenuEntry,
   menuCommandIds,
   menuEntries,
 } from "./menus.ts";

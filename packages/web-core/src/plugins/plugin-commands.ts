@@ -11,6 +11,7 @@ import type { Command } from "../commands/command-registry.ts";
 import { actionItems } from "../commands/file-commands.ts";
 import { isPluginCommandId, pluginCommandId } from "../commands/plugin-command-id.ts";
 import { type WhenContextSource, whenLookup } from "../commands/when-context.ts";
+import { pluginCategories } from "../features/command-categories/index.ts";
 import { activeTab } from "../workspace/workspace-state.ts";
 
 /**
@@ -40,51 +41,54 @@ export interface PluginCommand extends Command<PluginCommandContext> {
  * (a variant whose clause does not parse is left out), enabled in a folder where the plugin's
  * `when` clause holds (ADR-0025; a clause that does not parse never holds, though the core already
  * refuses such a plugin). They act on the selection, else the cursor row, like the file commands.
- * Menus list a plugin command only while it is enabled (`menuCommandIds`).
+ * Menus list a plugin command only while it is enabled (`menuCommandIds`), in its category's
+ * submenu when it names one (`features/command-categories`).
  */
 export function pluginCommands(plugins: readonly PluginDto[]): readonly PluginCommand[] {
-  return plugins
-    .filter((plugin) => plugin.status === "enabled")
-    .flatMap((plugin) =>
-      plugin.commands.map((command): PluginCommand => {
-        const when = command.when === undefined ? null : parseWhen(command.when);
-        return {
-          id: pluginCommandId(command.id),
-          titleKey: command.id,
-          title: command.title,
-          fromPlugin: true,
-          ...(command.iconSvg === undefined ? {} : { iconSvg: command.iconSvg }),
-          variants: (command.variants ?? []).flatMap((variant): CommandVariant[] => {
-            const parsed = parseWhen(variant.when);
-            if (!parsed.ok) return [];
-            return [
-              {
-                when: parsed.value,
-                ...(variant.title === undefined ? {} : { title: variant.title }),
-                ...(variant.iconSvg === undefined ? {} : { iconSvg: variant.iconSvg }),
-              },
-            ];
-          }),
-          placements: command.placements,
-          isEnabled: (context) =>
-            context.invokePluginCommand !== undefined &&
-            activeTab(context.workspace).location !== null &&
-            holds(when, context),
-          run: (context) => {
-            const cwd = activeTab(context.workspace).location;
-            context.invokePluginCommand?.({
-              pluginId: plugin.id,
-              commandId: command.id,
-              request: {
-                selection: actionItems(context).map((item) => item.path),
-                ...(cwd === null ? {} : { cwd }),
-                layout: context.layout ?? "dual",
-              },
-            });
-          },
-        };
-      }),
-    );
+  const enabled = plugins.filter((plugin) => plugin.status === "enabled");
+  const categories = pluginCategories(enabled);
+  return enabled.flatMap((plugin) =>
+    plugin.commands.map((command): PluginCommand => {
+      const when = command.when === undefined ? null : parseWhen(command.when);
+      const category = command.category === undefined ? undefined : categories.get(command.category);
+      return {
+        id: pluginCommandId(command.id),
+        titleKey: command.id,
+        title: command.title,
+        fromPlugin: true,
+        ...(command.iconSvg === undefined ? {} : { iconSvg: command.iconSvg }),
+        variants: (command.variants ?? []).flatMap((variant): CommandVariant[] => {
+          const parsed = parseWhen(variant.when);
+          if (!parsed.ok) return [];
+          return [
+            {
+              when: parsed.value,
+              ...(variant.title === undefined ? {} : { title: variant.title }),
+              ...(variant.iconSvg === undefined ? {} : { iconSvg: variant.iconSvg }),
+            },
+          ];
+        }),
+        placements: command.placements,
+        ...(category === undefined ? {} : { category }),
+        isEnabled: (context) =>
+          context.invokePluginCommand !== undefined &&
+          activeTab(context.workspace).location !== null &&
+          holds(when, context),
+        run: (context) => {
+          const cwd = activeTab(context.workspace).location;
+          context.invokePluginCommand?.({
+            pluginId: plugin.id,
+            commandId: command.id,
+            request: {
+              selection: actionItems(context).map((item) => item.path),
+              ...(cwd === null ? {} : { cwd }),
+              layout: context.layout ?? "dual",
+            },
+          });
+        },
+      };
+    }),
+  );
 }
 
 /** Whether a plugin's clause holds; no clause always does. */

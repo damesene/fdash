@@ -13,7 +13,7 @@ import { FormSchemaSchema } from "./manifest-forms.ts";
 /** A plugin id: also a folder name and the prefix of contribution ids. */
 export const PLUGIN_ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,63}$/;
 
-/** A VFS provider, operation or file type id: the same rule as a plugin id. */
+/** A VFS provider, operation, file type or command category id: the same rule as a plugin id. */
 const ShortIdSchema = z.string().regex(PLUGIN_ID_PATTERN);
 
 /** `<pluginId>.<name>`, lower case: `movie-organizer.year`. */
@@ -79,6 +79,24 @@ const CommandContributionSchema = z.strictObject({
    * remap them, and a chord already bound to another command is not taken (conflict shown).
    */
   keys: z.array(KeyChordSchema).default([]),
+  /**
+   * The menu category it is listed in (owner decision 2026-12-21): a shared short id, not prefixed
+   * with the plugin id, so commands of several plugins with the same category (`archive`) share
+   * one submenu. Its title and icon come from fdash's well-known categories, else from a
+   * plugin's `categories` contribution, else from the id.
+   */
+  category: ShortIdSchema.optional(),
+});
+
+/**
+ * A command category a plugin names (owner decision 2026-12-21): the title and icon of the submenu
+ * its commands are listed in. A well-known category of fdash (`archive`, `checksum`) keeps its own
+ * title and icon; between plugins declaring the same id, the first by plugin id wins.
+ */
+const CategoryContributionSchema = z.strictObject({
+  id: ShortIdSchema,
+  title: z.string().min(1),
+  icon: CommandIconSchema.optional(),
 });
 
 const ColumnContributionSchema = z.strictObject({
@@ -184,6 +202,7 @@ const SidePanelContributionSchema = z.strictObject({
 export const ContributionsSchema = z
   .strictObject({
     commands: z.array(CommandContributionSchema).default([]),
+    categories: z.array(CategoryContributionSchema).default([]),
     columns: z.array(ColumnContributionSchema).default([]),
     forms: z.array(FormContributionSchema).default([]),
     reports: z.array(ReportContributionSchema).default([]),
@@ -197,6 +216,7 @@ export const ContributionsSchema = z
   })
   .default({
     commands: [],
+    categories: [],
     columns: [],
     forms: [],
     reports: [],

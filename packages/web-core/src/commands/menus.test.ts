@@ -4,6 +4,8 @@ import {
   APP_MENU_COMMAND_IDS,
   actionBarItems,
   FILE_MENU_COMMAND_IDS,
+  type MenuCommandEntry,
+  type MenuEntry,
   type MenuState,
   menuCommandIds,
   menuEntries,
@@ -24,6 +26,10 @@ const state = (enabled: readonly string[], overrides: Partial<MenuState> = {}): 
   ...overrides,
 });
 
+/** The command entries of a menu's top level. */
+const commands = (entries: readonly MenuEntry[]): readonly MenuCommandEntry[] =>
+  entries.flatMap((entry) => (entry.kind === "command" ? [entry] : []));
+
 describe("the More menu", () => {
   it("lists the rest of the mode's list after the bar's icons, those that cannot run too", () => {
     expect(menuCommandIds("more", state([]))).toEqual(
@@ -32,7 +38,7 @@ describe("the More menu", () => {
         .filter((id) => id !== "clipboard.paste")
         .slice(1),
     );
-    const entries = menuEntries("more", state(["entry.download"]), () => []);
+    const entries = commands(menuEntries("more", state(["entry.download"]), () => []));
     expect(entries.find((entry) => entry.commandId === "entry.download")?.enabled).toBe(true);
     expect(entries.find((entry) => entry.commandId === "entry.delete")?.enabled).toBe(false);
   });
@@ -140,8 +146,8 @@ describe("the tab menu", () => {
 describe("the app menu (the logo in the header, owner decision 2026-12-21)", () => {
   it("lists Upload and Settings in order, those that cannot run too, with icons and key hints", () => {
     expect(menuCommandIds("app", state([]))).toEqual(["file.upload", "settings.open"]);
-    const entries = menuEntries("app", state(["settings.open"]), (id) =>
-      id === "settings.open" ? ["Ctrl+,"] : [],
+    const entries = commands(
+      menuEntries("app", state(["settings.open"]), (id) => (id === "settings.open" ? ["Ctrl+,"] : [])),
     );
     expect(entries.map((entry) => [entry.commandId, entry.enabled, entry.shortcut])).toEqual([
       ["file.upload", false, null],
@@ -185,14 +191,16 @@ describe("the file context menu", () => {
       "entry.delete": ["F8", "Delete"],
       "clipboard.copy": ["Ctrl+C"],
     };
-    const entries = menuEntries("file", state(["entry.delete"]), (id) => chords[id] ?? []);
+    const entries = commands(menuEntries("file", state(["entry.delete"]), (id) => chords[id] ?? []));
     expect(entries.find((entry) => entry.commandId === "entry.delete")).toEqual({
+      kind: "command",
       commandId: "entry.delete",
       look: { titleKey: "entry.delete", icon: "delete", fromPlugin: false },
       enabled: true,
       shortcut: "F8",
     });
     expect(entries.find((entry) => entry.commandId === "clipboard.copy")).toEqual({
+      kind: "command",
       commandId: "clipboard.copy",
       look: { titleKey: "clipboard.copy", icon: "copy", fromPlugin: false },
       enabled: false,

@@ -46,6 +46,15 @@ export const PluginCommandSchema = z.object({
       }),
     )
     .optional(),
+  /** The menu category it is listed in (owner decision 2026-12-21); absent when it has none. */
+  category: z.string().regex(PLUGIN_ID_PATTERN).optional(),
+});
+
+/** A command category the plugin declares (manifest `contributes.categories`). */
+export const PluginCategorySchema = z.object({
+  id: z.string().regex(PLUGIN_ID_PATTERN),
+  title: z.string().min(1),
+  iconSvg: PluginIconSvgSchema.optional(),
 });
 
 export const PluginSchema = z.object({
@@ -65,6 +74,8 @@ export const PluginSchema = z.object({
   pendingError: ErrorBodySchema.optional(),
   /** Commands the plugin contributes; shown only while it is `enabled`. */
   commands: z.array(PluginCommandSchema),
+  /** Command categories it declares (owner decision 2026-12-21); absent when it declares none. */
+  categories: z.array(PluginCategorySchema).optional(),
 });
 
 export const ListPluginsResponseSchema = z.object({
@@ -120,5 +131,6 @@ export const PluginCommandResultSchema = z.discriminatedUnion("type", [
 export type PluginPendingChangeDto = z.infer<typeof PluginPendingChangeSchema>;
 export type PluginDto = z.infer<typeof PluginSchema>;
 export type PluginCommandDto = z.infer<typeof PluginCommandSchema>;
+export type PluginCategoryDto = z.infer<typeof PluginCategorySchema>;
 export type InvokePluginCommandRequestDto = z.infer<typeof InvokePluginCommandRequestSchema>;
 export type PluginCommandResultDto = z.infer<typeof PluginCommandResultSchema>;

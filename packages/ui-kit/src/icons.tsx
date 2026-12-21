@@ -1,4 +1,5 @@
 import {
+  Archive,
   ArrowDown,
   ArrowDown10,
   ArrowDownAZ,
@@ -44,6 +45,7 @@ import {
   FileSearch,
   Files,
   FileType,
+  Fingerprint,
   FlipHorizontal2,
   FolderInput,
   FolderOpen,
@@ -72,6 +74,7 @@ import {
   Save,
   Scissors,
   Settings,
+  Shapes,
   SquareCheck,
   SquareDashed,
   SquareMenu,
@@ -173,6 +176,13 @@ const ICONS = {
   dismiss: X,
   settings: Settings,
   command: Blocks,
+  // Command categories: the archive and checksum submenus, a plugin's category without an icon
+  archive: Archive,
+  checksum: Fingerprint,
+  category: Shapes,
+  // The arrow of a submenu item, and the back row of a drilled-in sheet
+  submenu: ChevronRight,
+  submenuBack: ChevronLeft,
   // The badge on a plugin command's icon (`Glyph`)
   plugin: Puzzle,
   // Controls that are no command

@@ -1,7 +1,7 @@
 {
   "id": "checksum",
   "name": "Checksum",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "sdk": "^0.1.0",
   "description": "Computes SHA-256 checksums of the selected files and shows them as a report.",
   "entry": { "server": "dist/server.js" },
@@ -15,6 +15,7 @@
         "icon": "icons/sha256.svg",
         "title": "SHA-256 checksums",
         "placements": ["contextMenu", "palette"],
+        "category": "checksum",
         "when": "allFiles"
       }
     ]
