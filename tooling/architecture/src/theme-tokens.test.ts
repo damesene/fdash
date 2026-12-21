@@ -112,6 +112,8 @@ const PAIRS: ReadonlyArray<readonly [string, readonly string[], number]> = [
   ["--fd-drop-outline", ["--fd-list-bg", "--fd-tabs-bg", "--fd-drop-bg"], 3],
   ["--fd-drag-copy", ["--fd-surface"], 4.5],
   ["--fd-drag-move", ["--fd-surface"], 4.5],
+  ["--fd-plugin-badge-fg", ["--fd-plugin-badge-bg"], 4.5],
+  ["--fd-plugin-badge-bg", ["--fd-surface", "--fd-list-bg", "--fd-header-bg", "--fd-statusbar-bg"], 3],
 ];
 
 /** Neighbouring areas that must be told apart (top to bottom in a panel). */

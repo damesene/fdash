@@ -218,6 +218,11 @@ export class SingleLayout extends SinglePager {
     await this.touch.tap(this.actionBar.getByRole("button", { name: label, exact: true }));
   }
 
+  /** Clicks a button of the action bar with the mouse (a narrow desktop window). */
+  async clickAction(label: string): Promise<void> {
+    await this.actionBar.getByRole("button", { name: label, exact: true }).click();
+  }
+
   /** A small movement that stays below the direction lock distance. */
   async wiggle(name: string): Promise<void> {
     const from = await this.touch.pointOf(this.row(name));

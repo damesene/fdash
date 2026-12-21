@@ -1,4 +1,4 @@
-import { AppIcon, Icon, IconButton } from "@fdash/ui-kit";
+import { AppIcon, Glyph, IconButton } from "@fdash/ui-kit";
 import { useTranslation } from "react-i18next";
 import { APP_ICON_SRC } from "../app-icon.ts";
 import { HeaderNotices } from "../header-notices.tsx";
@@ -26,7 +26,7 @@ export function PhoneHeader({ notice, connected, actions, run }: HeaderModel) {
             disabled={!action.enabled}
             onClick={() => run(action.commandId)}
           >
-            <Icon name={action.icon} />
+            <Glyph source={action.icon} />
           </IconButton>
         ))}
       </div>

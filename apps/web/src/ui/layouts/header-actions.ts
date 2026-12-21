@@ -1,27 +1,30 @@
-import type { IconName } from "@fdash/ui-kit";
-import type { BarItem, CommandIcon } from "@fdash/web-core";
+import type { IconSource } from "@fdash/ui-kit";
+import type { BarItem } from "@fdash/web-core";
 import type { TFunction } from "i18next";
-import { iconOf } from "../command-icon.ts";
+import type { CommandView } from "../command-icon.ts";
 
 /** A header command as every header draws it (as text or as an icon named by `label`). */
 export interface HeaderAction {
   readonly commandId: string;
   readonly label: string;
-  readonly icon: IconName;
+  readonly icon: IconSource;
   readonly enabled: boolean;
 }
 
-/** The header's actions (`headerItems`, web-core) with their labels and their commands' icons. */
+/**
+ * The header's actions (`headerItems`, web-core) with their labels and their commands' icons as
+ * the state selects them (`viewOf`, `commandView`).
+ */
 export function headerActions(
   t: TFunction,
   items: readonly BarItem[],
-  commandOf: (commandId: string) => { readonly icon?: CommandIcon } | undefined,
+  viewOf: (commandId: string) => CommandView,
 ): HeaderAction[] {
   return items.map(
     (item): HeaderAction => ({
       commandId: item.commandId,
       label: t(item.labelKey),
-      icon: iconOf(commandOf(item.commandId)),
+      icon: viewOf(item.commandId).icon,
       enabled: item.enabled,
     }),
   );

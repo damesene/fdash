@@ -6,6 +6,7 @@ import {
   type WhenExpression,
   type WhenResult,
 } from "@fdash/contracts";
+import type { CommandVariant } from "../commands/command-look.ts";
 import type { Command } from "../commands/command-registry.ts";
 import { actionItems } from "../commands/file-commands.ts";
 import { type WhenContextSource, whenLookup } from "../commands/when-context.ts";
@@ -42,7 +43,8 @@ export function pluginCommandId(commandId: string): string {
 
 /**
  * The commands of the enabled plugins (brief 8.6), as registry commands: titled with the plugin's
- * own text (not translated), shown with the generic icon, enabled in a folder where the plugin's
+ * own text (not translated) and icon (else the generic one) with the plugin badge, their variants
+ * (a variant whose clause does not parse is left out), enabled in a folder where the plugin's
  * `when` clause holds (ADR-0025; a clause that does not parse never holds, though the core already
  * refuses such a plugin). They act on the selection, else the cursor row, like the file commands.
  * Menus list a plugin command only while it is enabled (`menuCommandIds`).
@@ -58,6 +60,18 @@ export function pluginCommands(plugins: readonly PluginDto[]): readonly PluginCo
           titleKey: command.id,
           title: command.title,
           fromPlugin: true,
+          ...(command.iconSvg === undefined ? {} : { iconSvg: command.iconSvg }),
+          variants: (command.variants ?? []).flatMap((variant): CommandVariant[] => {
+            const parsed = parseWhen(variant.when);
+            if (!parsed.ok) return [];
+            return [
+              {
+                when: parsed.value,
+                ...(variant.title === undefined ? {} : { title: variant.title }),
+                ...(variant.iconSvg === undefined ? {} : { iconSvg: variant.iconSvg }),
+              },
+            ];
+          }),
           placements: command.placements,
           isEnabled: (context) =>
             context.invokePluginCommand !== undefined &&

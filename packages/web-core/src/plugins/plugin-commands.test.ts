@@ -120,7 +120,7 @@ describe("plugin commands", () => {
       hasDraft: false,
       actionBar: { order: { browsing: [], selection: [] }, slots: { browsing: 4, selection: 4 } },
       isEnabled: () => true,
-      iconOf: () => "command",
+      lookOf: (id) => ({ titleKey: id, icon: "command", fromPlugin: true }),
       pluginCommandIds: ids,
     };
     expect(menuCommandIds("file", state)).toEqual([...FILE_MENU_COMMAND_IDS, "plugin.checksum.run"]);
@@ -161,7 +161,7 @@ describe("plugin commands", () => {
       hasDraft: false,
       actionBar: { order: { browsing: [], selection: [] }, slots: { browsing: 4, selection: 4 } },
       isEnabled: (id) => registry.isEnabled(id, current),
-      iconOf: () => "command",
+      lookOf: (id) => ({ titleKey: id, icon: "command", fromPlugin: true }),
       pluginCommandIds: pluginMenuCommandIds(registry.all()),
     });
     expect(menuCommandIds("file", state(context()))).toEqual(FILE_MENU_COMMAND_IDS);

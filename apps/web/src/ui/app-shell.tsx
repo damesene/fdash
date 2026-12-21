@@ -39,6 +39,7 @@ import { useShellMenus } from "../features/shell/use-shell-menus.ts";
 import { useShellNotices } from "../features/shell/use-shell-notices.ts";
 import { useWorkspace, type WorkspaceStore } from "../features/workspace/workspace-store.ts";
 import { headerNotice } from "./app-shell-parts.ts";
+import { commandView } from "./command-icon.ts";
 import { jobsModel } from "./job-items.ts";
 import { JobQuestions } from "./job-questions.tsx";
 import { headerActions } from "./layouts/header-actions.ts";
@@ -220,7 +221,7 @@ export function AppShell({
             actions: headerActions(
               t,
               headerItems((commandId) => registry.isEnabled(commandId, commandContext)),
-              (commandId) => registry.get(commandId),
+              (commandId) => commandView(t, registry, commandId, commandContext),
             ),
             run,
           }}

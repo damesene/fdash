@@ -7,7 +7,7 @@ import type { VfsPathDto, WhenContextKey, WhenLookup, WhenValue } from "@fdash/c
 import { extensionOf, isEntryRow, type Row } from "../listing/listing-view.ts";
 import { targetRows } from "../listing/target-rows.ts";
 import { inSelectionMode } from "../listing/touch-interaction.ts";
-import { activeTab, findTab } from "../workspace/workspace-state.ts";
+import { activeTab } from "../workspace/workspace-state.ts";
 import type { FileContext } from "./file-commands.ts";
 
 /** Where the core runs and what the environment can do natively (brief 18). */
@@ -47,8 +47,6 @@ export function whenContext(source: WhenContextSource): WhenContext {
   const extensions = distinct(targets.map(dottedExtension));
   const platform = source.platform ?? WEB_PLATFORM;
   const input = source.input ?? "fine";
-  const lockTab =
-    source.targetTabId === undefined ? tab : (findTab(source.workspace, source.targetTabId) ?? tab);
   return {
     selectionCount: tab.selection.length,
     targetCount: targets.length,
@@ -66,7 +64,7 @@ export function whenContext(source: WhenContextSource): WhenContext {
     sortKey: tab.sort.key,
     sortDescending: tab.sort.dir === "desc",
     viewMode: tab.viewMode,
-    tabLocked: lockTab.locked,
+    tabLocked: tab.locked,
     selectionMode: inSelectionMode(tab),
     layout: source.layout ?? "dual",
     input,

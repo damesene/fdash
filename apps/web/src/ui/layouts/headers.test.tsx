@@ -5,6 +5,7 @@ import type { ComponentType } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import { createI18n } from "../../i18n/i18n.ts";
 import { renderWithApp } from "../../test-support/render.tsx";
+import { iconOf } from "../command-icon.ts";
 import { DesktopHeader } from "./dual/desktop-header.tsx";
 import { headerActions } from "./header-actions.ts";
 import type { HeaderModel } from "./layout-props.ts";
@@ -21,7 +22,10 @@ function model(overrides: { readonly disabled?: readonly string[] } = {}) {
     actions: headerActions(
       t,
       headerItems((id) => !(overrides.disabled ?? []).includes(id)),
-      (id) => [...SHELL_COMMANDS, ...FILE_COMMANDS].find((command) => command.id === id),
+      (id) => ({
+        label: id,
+        icon: iconOf([...SHELL_COMMANDS, ...FILE_COMMANDS].find((command) => command.id === id)),
+      }),
     ),
     run: (id) => void ran.push(id),
   };

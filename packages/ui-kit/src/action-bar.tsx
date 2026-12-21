@@ -1,8 +1,9 @@
 import { type RefObject, useCallback, useLayoutEffect, useRef } from "react";
 import { Button } from "./button.tsx";
 import { cn } from "./cn.ts";
+import { Glyph, type IconSource } from "./glyph.tsx";
 import { IconButton } from "./icon-button.tsx";
-import { Icon, type IconName } from "./icons.tsx";
+import { Icon } from "./icons.tsx";
 import { useMenuPopup } from "./menu.tsx";
 import { Toolbar, ToolbarItem } from "./toolbar.tsx";
 
@@ -11,7 +12,7 @@ export interface ActionBarButton {
   readonly key: string;
   /** The accessible name and tooltip (the command's title). */
   readonly label: string;
-  readonly icon: IconName;
+  readonly icon: IconSource;
   readonly enabled: boolean;
   /** The button opens a menu (`aria-haspopup`). */
   readonly menu?: boolean;
@@ -158,7 +159,7 @@ export function ActionBar({ label, buttons, onSelect, selection, onSlotsChange }
             aria-haspopup={button.menu === true ? popup : undefined}
             onClick={(event) => onSelect(button.key, event.currentTarget)}
           >
-            <Icon name={button.icon} />
+            <Glyph source={button.icon} />
           </IconButton>
         </ToolbarItem>
       ))}

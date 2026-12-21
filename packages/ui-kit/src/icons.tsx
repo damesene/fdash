@@ -11,6 +11,7 @@ import {
   ArrowUpDown,
   ArrowUpToLine,
   Ban,
+  Blocks,
   BookMarked,
   Bookmark,
   BookmarkMinus,
@@ -160,7 +161,9 @@ const ICONS = {
   remove: X,
   dismiss: X,
   settings: Settings,
-  command: Puzzle,
+  command: Blocks,
+  // The badge on a plugin command's icon (`Glyph`)
+  plugin: Puzzle,
   // Controls that are no command
   more: EllipsisVertical,
   done: Check,

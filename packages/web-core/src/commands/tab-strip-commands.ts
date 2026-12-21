@@ -5,6 +5,7 @@
 import { stripNeighbour, stripTabIds } from "../workspace/single-layout.ts";
 import { activeTab, canOpenTab, findTab, panelOf, type TabState } from "../workspace/workspace-state.ts";
 import type { BrowseCommand, BrowseContext } from "./browse-context.ts";
+import { variant } from "./command-look.ts";
 
 /** Tab ids the tab commands walk: the active panel's, or the whole strip in the single layout. */
 function tabsInReach({ workspace, layout }: BrowseContext): readonly string[] {
@@ -93,6 +94,11 @@ export const TAB_STRIP_COMMANDS: readonly BrowseCommand[] = [
     id: "tab.toggleLock",
     titleKey: "commands.tab.toggleLock",
     icon: "lock",
+    // The menu says what a choice does: "Lock tab", or "Unlock tab" on a locked tab.
+    variants: [
+      variant("tabLocked", { titleKey: "tabMenu.unlock", icon: "unlock" }),
+      variant("!tabLocked", { titleKey: "tabMenu.lock" }),
+    ],
     run: ({ workspace, dispatch }) => {
       const tab = activeTab(workspace);
       dispatch({ type: "setLocked", tabId: tab.id, locked: !tab.locked });
