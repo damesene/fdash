@@ -1,0 +1,86 @@
+# fdash behind Caddy with Authelia forward authentication (README "Quick start").
+#
+# fdash has no authentication of its own. Only Caddy publishes ports; fdash and Authelia sit on the
+# `backend` network and are reachable only through Caddy, which asks Authelia before passing any
+# request to fdash. Never add `ports:` to the fdash service.
+#
+# Before the first start: replace example.com in this file, Caddyfile and
+# authelia/configuration.yml with your domain, run ./generate-secrets.sh, and put your user and
+# password hash into authelia/users_database.yml (README). Image tags below were current on
+# 2026-12-21; pin the versions you have tested and upgrade deliberately.
+name: fdash
+
+services:
+  caddy:
+    image: caddy:2.11
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks:
+      - frontend
+      - backend
+    depends_on:
+      - authelia
+      - fdash
+
+  authelia:
+    image: authelia/authelia:4.39
+    restart: unless-stopped
+    environment:
+      TZ: UTC
+      AUTHELIA_IDENTITY_VALIDATION_RESET_PASSWORD_JWT_SECRET_FILE: /secrets/jwt_secret
+      AUTHELIA_SESSION_SECRET_FILE: /secrets/session_secret
+      AUTHELIA_STORAGE_ENCRYPTION_KEY_FILE: /secrets/storage_encryption_key
+    volumes:
+      - ./authelia/configuration.yml:/config/configuration.yml:ro
+      - ./authelia/users_database.yml:/config/users_database.yml:ro
+      - ./authelia/secrets:/secrets:ro
+      - authelia-data:/data
+    networks:
+      - backend
+
+  fdash:
+    image: fdash:latest
+    # Required: installing, upgrading or removing a plugin restarts the server process (exit code
+    # 75), and the restart policy starts it again. Without it fdash stays stopped.
+    restart: unless-stopped
+    # Reaps processes left over from crashed jobs; fdash itself stays the main process.
+    init: true
+    environment:
+      FDASH_PUBLIC_URL: https://files.example.com
+      # Compact root list: id=path:rw or id=path:ro. Or configure roots in /config/fdash.yaml.
+      FDASH_ROOTS: media=/data/media:rw,backup=/data/backup:ro
+      # The user and group fdash runs as and writes files as; match the owner of your data folders.
+      PUID: "1000"
+      PGID: "1000"
+    volumes:
+      # Configuration, settings, the job database and installed plugins. Back this up.
+      - ./fdash-config:/config
+      - /srv/media:/data/media
+      - /srv/backup:/data/backup:ro
+    # Optional hardening, tested with the image: a read-only root filesystem with a tmpfs for /tmp
+    # (fdash writes only to /config and the data roots), and no privilege escalation.
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - backend
+
+networks:
+  frontend:
+  # Not `internal: true`, so plugins that are allowed network access can reach the internet. Make it
+  # internal if you want fdash and Authelia to have no outbound access at all.
+  backend:
+
+volumes:
+  caddy-data:
+  caddy-config:
+  authelia-data:

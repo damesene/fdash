@@ -109,7 +109,9 @@ packages/
   ui-kit/          Presentational React components (props in, events out)
 plugins/           Built-in plugins, same format and SDK as external plugins
 templates/plugin/  Template for new plugins
-tooling/           Shared tsconfig, ESLint and dependency-cruiser configs, architecture tests
+tooling/           Shared tsconfig, ESLint and dependency-cruiser configs, architecture tests,
+                   Docker entrypoint and image checks (`tooling/docker`), startup measurement
+deploy/            Deployment example of the README (Caddy, Authelia, fdash) and its verify script
 docs/              See "Where things go"
 ```
 
@@ -157,6 +159,9 @@ Additional rules:
   (`docs/testing.md` "Test suites"); CI runs them as parallel jobs. Name a test that starts a
   process `*.process.test.ts`.
 - `pnpm test:e2e`: Playwright in Chromium (desktop and one Android profile).
+- `pnpm measure:startup`: median cold start to health and to the first 10,000-entry listing against
+  budgets (needs `tsc -b`; docs/testing.md "Startup measurement"). Docker image checks:
+  `tooling/docker/check-image.sh <image>`; deployment example: `deploy/verify.sh`.
 - `pnpm dev`: server, worker build watch and web dev server together.
 - `pnpm format`: apply Biome formatting.
 - `pnpm gen:plugin-runtime`: regenerate the plugin runtime types and schemas from `packages/contracts/wit`

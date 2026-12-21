@@ -340,7 +340,7 @@ clipboard drafts. The zip plugin's "Unpack" is the first such command.
   (`useFolderPicker().pick`, only writable folders can be chosen) in both layouts; cancelling it
   discards the share. Shares never taken are dropped after a day.
 - The SPA fallback answers page loads (`Sec-Fetch-Mode: navigate`, else `Sec-Fetch-Dest:
-  document`, else `Accept: text/html`) outside `/api` and `/assets` with `index.html`; the mode
+document`, else `Accept: text/html`) outside `/api` and `/assets` with `index.html`; the mode
   counts because the service worker passes a page load on with the destination `empty`.
 - The server sends `Cache-Control: no-cache` for the page (also the SPA fallback), `sw.js`, the
   manifest and icons, and `public, max-age=31536000, immutable` for `/assets/*`.
@@ -628,6 +628,7 @@ shadcn/ui style, all in `ui-kit`.
   `--fd-control-gap`. Tailwind maps them to utilities (`bg-list-bg`, `text-muted-fg`,
   `border-border`, `h-control`, `h-row`, `h-bar`, `size-app-icon`, `text-name`, `rounded-md`,
   `p-2` = 2 x `--fd-space`); its default palette is removed.
+
 - **Row states** (Total Commander style, owner 2026-12-20): a selected details row is drawn in
   `--fd-selected-fg`, never bold and with no fill; a selected two-line (phone) row gets
   `--fd-selected-bg`. The cursor (owner 2026-12-20, like Total Commander's pale blue bar): in the
@@ -702,6 +703,30 @@ touch input over CDP.
 - `pnpm test:e2e`: Playwright, Chromium desktop and Pixel 7 profiles, against the server started from
   source serving the built SPA.
 - `pnpm build`: `tsc -b` then Vite for the web app.
-- `Dockerfile`: multi-stage on `node:26-slim`; runtime stage holds compiled code and production
-  dependencies, runs as `node`, listens on `0.0.0.0:8080`, has a health check.
-- CI (`.github/workflows/ci.yml`): check, audit, e2e; Docker build plus health request.
+- `Dockerfile`: multi-stage on `node:26-slim` (Debian, glibc). The build stage installs everything,
+  compiles the runtime apps (`tsc -b apps/server apps/worker apps/plugin-host`), builds the web
+  bundle and the built-in plugins, then makes a fresh production install filtered to the runtime
+  apps' dependency closure and stages the runtime files with `tooling/docker/stage-runtime.mjs`
+  (compiled `dist` without tests, declarations and maps; `apps/web/dist`; built-in plugins without
+  sources). The runtime stage copies only that folder (about 30 MB on the 254 MB base, 284 MB in
+  all), listens on `0.0.0.0:8080`, sets `NODE_ENV=production` and has a health check on
+  `/api/v1/health` with node's `fetch` (start period 30 s, start interval 1 s; a start takes about
+  1.5 s).
+- Container user (brief 12, 13): `tooling/docker/entrypoint.sh` starts as root only to give the
+  configuration folder to `PUID:PGID` (default 1000, the image's `node` user; only entries that do
+  not belong to them; never the data roots) and then drops root with `setpriv` (no capabilities,
+  no new privileges). Started with `--user` it runs the server unchanged. Workers and plugin hosts
+  are forked by the server and inherit the user. The server is the main process: SIGTERM closes
+  HTTP, mounts and plugin hosts and exits with 0; workers exit when their IPC channel closes, so
+  running jobs become interrupted and are cleaned up and resumable at the next start.
+- The image runs with a read-only root filesystem (`read_only: true`, `tmpfs: /tmp`): fdash writes
+  only to `/config` and its roots.
+- `.dockerignore` keeps the build context to the workspace sources: no `e2e`, `docs`, `deploy`,
+  `spikes`, test output, preview data, `.env` files or keys.
+- `deploy/`: the deployment example of the README (Caddy, Authelia forward authentication, fdash
+  only on the `backend` network) and `deploy/verify.sh`, which builds the image and checks the stack
+  end to end under a test domain.
+- CI (`.github/workflows/ci.yml`): check, audit, test suites, timing tests, startup measurement
+  (`pnpm measure:startup`, docs/testing.md "Startup measurement"), e2e; Docker build, build id check
+  and `tooling/docker/check-image.sh` (size budget, hardened start with PUID/PGID and with `--user`,
+  owner of written files, clean `docker stop`).

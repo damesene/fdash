@@ -1,0 +1,3 @@
+# Created by generate-secrets.sh and by the first start; never commit them.
+authelia/secrets/
+fdash-config/

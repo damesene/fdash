@@ -41,6 +41,8 @@ and run as Vitest projects (`pnpm test:<suite>`). CI runs each suite in its own 
 | `node`    | adapters-node, job-runtime, server, worker and plugins in one process    | temp dirs, SQLite |
 | `process` | files named `*.process.test.ts`: real worker and plugin host processes   | `tsc -b` first    |
 | `perf`    | files named `*.perf.test.ts`, serially (see "Timing tests")              | `tsc -b` first    |
+| startup   | `pnpm measure:startup`: cold starts of the built server (see below)      | `tsc -b` first    |
+| image     | `tooling/docker/check-image.sh <image>`: the built Docker image          | Docker, an image  |
 
 The `unit`, `web` and `node` suites run without per-file isolation (`isolate: false`): the files
 of one Vitest worker share modules and the simulated DOM, which saves most of the import and DOM
@@ -65,6 +67,35 @@ Tests that assert a time limit (for example the 10,000-entry listing under 500 m
 loosen a limit to make such a test pass. Large read-only fixtures (the 10,000 empty files) are built
 once under `.test-tmp/fixtures/` by `persistentEmptyFiles` and reused by later runs, so repeated
 runs do not write thousands of files each time; delete the folder to rebuild them.
+
+## Startup measurement
+
+Brief 14 item 9 asks for startup to be measured from M6 onwards so regressions are visible.
+`pnpm measure:startup` (`tooling/startup/measure-startup.mjs`, CI job "Startup time") starts the
+built server 5 times, each with a fresh configuration folder as on a first start, and takes the
+median of:
+
+| Measure                                               | Budget  | Measured (2026-12-21, 3-core dev machine) |
+| ----------------------------------------------------- | ------- | ----------------------------------------- |
+| Spawn to `GET /api/v1/health` answering 200           | 2000 ms | 530 ms                                    |
+| Spawn to the first complete listing of 10,000 entries | 2500 ms | 750 ms                                    |
+| SIGTERM to exit (exit code 0 required)                | 1000 ms | 13 ms                                     |
+
+The medians and every run go to the job summary; a median over its budget fails the job. The
+budgets are about 3.5 times the measured medians (a run with cold caches right after a Docker
+build took 1760 and 2510 ms), because CI runners differ and share their machine; they still catch a
+start that scans, activates plugins or migrates every time. Never raise a budget to make a run
+pass without finding the cause. The 10,000 empty files are built once under
+`.test-tmp/startup/` and reused. The web's time to the first rendered listing is not measured yet
+(m6-plan item 8).
+
+`tooling/docker/check-image.sh <image>` (CI job "Docker image") checks the built image: its size
+against a budget (320 MB, measured 284 MB), a healthy start with a read-only root filesystem,
+no-new-privileges and PUID/PGID (the owner of a file the server uploads and of a folder a job
+worker creates; a zip opened by the built-in archive plugin in its host process), a healthy start with `--user` and no capabilities, the refusal of `PUID=0`, and a
+clean `docker stop` (exit code 0 within 5 s). `deploy/verify.sh` checks the README's deployment
+example end to end (README "Verifying the example"); it needs network access for the Caddy and
+Authelia images and is run by hand, not in CI.
 
 ## Page objects
 

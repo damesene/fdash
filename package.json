@@ -27,7 +27,8 @@
     "format": "biome check --write .",
     "icons": "node tooling/icon/generate-icons.mjs",
     "gen:plugin-runtime": "node tooling/wit-codegen/src/cli.ts",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "measure:startup": "node tooling/startup/measure-startup.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
