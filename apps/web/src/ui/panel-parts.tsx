@@ -19,6 +19,7 @@ import {
   StatusMessage,
 } from "@fdash/ui-kit";
 import {
+  crumbsOf,
   cursorIndex as cursorIndexOf,
   entryIcon,
   extensionOf,
@@ -35,7 +36,6 @@ import {
 import { type Ref, useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { errorText } from "../features/errors/error-text.ts";
-import { crumbsOf } from "../features/panel/crumbs.ts";
 import { createFormatters, type Formatters } from "../features/panel/format.ts";
 import type { PanelView } from "../features/panel/use-panel-view.ts";
 

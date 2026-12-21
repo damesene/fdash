@@ -4,6 +4,7 @@ import { FileRows } from "./file-rows.ts";
 import { BookmarkHotlist } from "./hotlist.ts";
 import { MouseDrag } from "./mouse-drag.ts";
 import { expectTabsStayWhenSwitching } from "./tab-edges.ts";
+import { TabLooks } from "./tab-looks.ts";
 
 /**
  * One file panel ("Left panel" or "Right panel"): its tabs (in the header above it), path and file
@@ -19,6 +20,8 @@ export class FilePanel extends FileRows {
   readonly status: Locator;
   /** The star at the end of the path row and the bookmark hotlist it opens. */
   readonly hotlist: BookmarkHotlist;
+  /** How the panel's tabs look: icons, close buttons, long names, the accent. */
+  readonly tabLooks: TabLooks;
 
   constructor(page: Page, side: "Left" | "Right") {
     super();
@@ -27,6 +30,7 @@ export class FilePanel extends FileRows {
     this.tabStrip = page.getByRole("tablist", { name: `${side} panel tabs`, exact: true });
     this.status = page.getByRole("status", { name: `${side} panel status`, exact: true });
     this.hotlist = new BookmarkHotlist(page, this.region);
+    this.tabLooks = new TabLooks(this.tabStrip);
   }
 
   /** The file list (or the roots overview) of the active tab. */

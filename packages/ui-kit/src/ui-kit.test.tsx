@@ -208,6 +208,8 @@ describe("TabStrip", () => {
         activeTabId="t1"
         lockedLabel="locked"
         newTabLabel="New tab"
+        panelActive
+        closeLabel={(title) => `Close ${title}`}
         onActivate={(id) => activated.push(id)}
         onNewTab={() => activated.push("new")}
       />,
@@ -227,6 +229,8 @@ describe("TabStrip", () => {
         activeTabId="r"
         lockedLabel="locked"
         newTabLabel="New tab"
+        panelActive
+        closeLabel={(title) => `Close ${title}`}
         onActivate={() => undefined}
         onNewTab={() => undefined}
       />,

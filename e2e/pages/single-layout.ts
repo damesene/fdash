@@ -8,6 +8,7 @@ import { BookmarksList } from "./menus.ts";
 import { SingleLayoutChecks } from "./single-layout-checks.ts";
 import { SinglePager } from "./single-pager.ts";
 import { expectTabsStayWhenSwitching } from "./tab-edges.ts";
+import { TabLooks } from "./tab-looks.ts";
 
 /**
  * The single layout (brief 11.7): one tab strip for both panels (in the header after the app menu,
@@ -31,6 +32,11 @@ export class SingleLayout extends SinglePager {
 
   get strip(): Locator {
     return this.page.getByRole("tablist", { name: "Tabs", exact: true });
+  }
+
+  /** How the strip's tabs look: icons, the shown tab's close button, long names. */
+  get tabLooks(): TabLooks {
+    return new TabLooks(this.strip, (target) => this.touch.tap(target));
   }
 
   get tabs(): Locator {

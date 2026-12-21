@@ -31,6 +31,8 @@ function renderBar(input: InputDensity = "fine", opened: HTMLElement[] = [], exp
           activeTabId="a"
           lockedLabel="locked"
           newTabLabel="New tab"
+          panelActive
+          closeLabel={(title) => `Close ${title}`}
           onActivate={() => undefined}
           onNewTab={() => undefined}
         />

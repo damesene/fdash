@@ -1,5 +1,5 @@
 import { formatSegmentDisplay, type RootDto, type VfsPathDto } from "@fdash/contracts";
-import type { TabLocation } from "@fdash/web-core";
+import type { TabLocation } from "../workspace/workspace-state.ts";
 
 export interface Crumb {
   readonly label: string;

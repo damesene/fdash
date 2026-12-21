@@ -92,6 +92,8 @@ describe("TabStrip with a mouse", () => {
           activeTabId="t1"
           lockedLabel="locked"
           newTabLabel="New tab"
+          panelActive
+          closeLabel={(title) => `Close ${title}`}
           onActivate={(id) => log.push(`activate ${id}`)}
           onNewTab={() => undefined}
           onTabClose={(id) => log.push(`close ${id}`)}

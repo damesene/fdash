@@ -20,7 +20,7 @@ export function TitleBar({ children, className }: TitleBarProps) {
   return (
     <header
       className={cn(
-        "box-content h-(--fd-header-height) min-w-0 border-b border-border bg-tabs-bg pt-(--fd-titlebar-top)",
+        "box-content h-(--fd-header-height) min-w-0 bg-tabs-bg pt-(--fd-titlebar-top) shadow-(--fd-header-line)",
         DRAG_REGION,
         className,
       )}

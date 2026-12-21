@@ -21,6 +21,7 @@ export const EN = {
     editPath: "Edit path",
     pathInput: "Path",
     newTab: "New tab",
+    closeTab: "Close {{title}}",
     locked: "locked",
     roots: "Roots",
     files: "Files in {{folder}}",

@@ -58,6 +58,7 @@ export function SingleLayout({ frame, header, workspace: model, bar, status, job
               onActivateTab={activateTab}
               onNewTab={handlers.onNewTab}
               onTabMenu={handlers.onTabMenu}
+              onTabClose={handlers.onTabClose}
               viewportWidth={model.viewportWidth}
             />
           }
