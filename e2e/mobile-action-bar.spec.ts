@@ -33,7 +33,13 @@ test("moving Refresh to the end puts it into More, survives a reload, and Reset 
   await app.single.expectActionShown("Refresh", false);
   await app.single.action("More actions");
   await app.menus.expectOpen("More actions");
-  await app.menus.expectLastItem("More actions", "Refresh");
+  // The user's list ends with Refresh; the plugins' commands (Checksum, the e2e test plugin) follow.
+  await app.menus.expectLastItems("More actions", [
+    "Refresh",
+    "SHA-256 checksums",
+    "Propose a folder",
+    "Slow task",
+  ]);
   // Every item of More shows its icon before its label.
   await app.menus.expectIcons("More actions");
   await app.menus.choose("More actions", "Refresh");

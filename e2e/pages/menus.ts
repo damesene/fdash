@@ -69,17 +69,17 @@ export class CommandMenus {
     }
   }
 
-  /** The open menu's last command. */
-  async expectLastItem(title: string, item: string): Promise<void> {
+  /** The open menu's last commands, in order (More ends with the plugins' commands). */
+  async expectLastItems(title: string, items: readonly string[]): Promise<void> {
     await expect
       .poll(async () =>
         (
           await this.items(title).evaluateAll((elements: { getAttribute(name: string): string | null }[]) =>
             elements.map((element) => element.getAttribute("aria-label")),
           )
-        ).at(-1),
+        ).slice(-items.length),
       )
-      .toBe(item);
+      .toEqual([...items]);
   }
 
   /** A command the open menu does not list. */
