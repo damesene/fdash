@@ -163,7 +163,7 @@ export const EN = {
     roots: "Roots",
     bookmarks: "Bookmarks",
     tabSets: "Saved tab sets",
-    noBookmarks: "No bookmarks yet: add one with the star at the end of a path row.",
+    noBookmarks: "No bookmarks yet: add one with the bookmark icon at the end of a path row.",
     noTabSets: "No saved tab sets yet.",
     added: "Bookmark added.",
     removed: "Bookmark removed.",

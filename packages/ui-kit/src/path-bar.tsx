@@ -227,7 +227,7 @@ export function PathBar(props: PathBarProps) {
           aria-description={props.bookmarks.starred ? props.bookmarks.starredText : undefined}
           onClick={(event) => props.bookmarks?.onOpen(event.currentTarget)}
         >
-          <Icon name="star" className={cn(props.bookmarks.starred && "fill-current text-accent")} />
+          <Icon name="bookmark" className={cn(props.bookmarks.starred && "fill-current text-accent")} />
         </IconButton>
       )}
       {props.menu === undefined ? null : (
