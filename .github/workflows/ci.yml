@@ -23,7 +23,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/setup
-      - run: pnpm exec biome ci .
+      - run: pnpm run lint:biome
       - run: pnpm run arch
       - run: pnpm run knip
       - run: pnpm audit --audit-level=high
@@ -36,7 +36,7 @@ jobs:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/setup
       - run: pnpm run typecheck
-      - run: pnpm exec eslint . --max-warnings=0
+      - run: pnpm run lint:eslint
 
   test:
     name: Tests (${{ matrix.suite }})
