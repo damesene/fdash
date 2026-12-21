@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
   AddToDraftRequestSchema,
+  ClearFinishedJobsResponseSchema,
   CreateDraftRequestSchema,
   JobAnswerSchema,
   JobReportSchema,
@@ -164,5 +165,15 @@ export const jobRoutes = {
     mutating: true,
   },
   discardJob: { method: "DELETE", path: "/jobs/:id", params: IdParams, response: null, mutating: true },
+  /**
+   * "Clear finished" (API 1.3): removes the user's done and cancelled jobs from the history;
+   * failed, interrupted and unfinished jobs stay. Answers how many went; a repeat removes nothing.
+   */
+  clearFinishedJobs: {
+    method: "POST",
+    path: "/jobs/clear-finished",
+    response: ClearFinishedJobsResponseSchema,
+    mutating: true,
+  },
   // Controlled restart (brief 8.4). Used from M5, when plugin changes need it.
 } as const satisfies Record<string, RouteContract>;

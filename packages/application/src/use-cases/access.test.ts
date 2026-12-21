@@ -107,6 +107,11 @@ const PROBES: Record<keyof UseCases, Probe> = {
     ),
   discardJob: async (useCases) =>
     denied(await useCases.discardJob.execute(OWNER_IDENTITY, FINISHED_JOB as JobId)),
+  clearFinishedJobs: async (useCases) => {
+    const cleared = await useCases.clearFinishedJobs.execute(OWNER_IDENTITY);
+    if (!cleared.ok) return "denied";
+    return cleared.value === 0 ? "nothingVisible" : "allowed";
+  },
   listTabSets: async (useCases) => denied(await useCases.listTabSets.execute(OWNER_IDENTITY)),
   saveTabSet: async (useCases) =>
     denied(

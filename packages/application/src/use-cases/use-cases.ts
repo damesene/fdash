@@ -8,7 +8,7 @@ import type { UserSettingsRepository } from "../ports/user-settings-repository.t
 import { AddToDraft, CreateDraft, PasteDraft } from "./drafts.ts";
 import { GetRoot } from "./get-root.ts";
 import { GetSettings } from "./get-settings.ts";
-import { AnswerJob, CancelJob, DiscardJob, ResumeJob } from "./job-control.ts";
+import { AnswerJob, CancelJob, ClearFinishedJobs, DiscardJob, ResumeJob } from "./job-control.ts";
 import type { JobDeps } from "./job-deps.ts";
 import { GetJob, ListJobs } from "./job-queries.ts";
 import { ListDirectory } from "./list-directory.ts";
@@ -72,6 +72,7 @@ export function createUseCases(deps: UseCaseDeps) {
     resumeJob: new ResumeJob(deps),
     retryJob: new RetryJob(deps),
     discardJob: new DiscardJob(deps),
+    clearFinishedJobs: new ClearFinishedJobs(deps),
     createDraft: new CreateDraft(deps),
     addToDraft: new AddToDraft(deps),
     pasteDraft: new PasteDraft(deps),

@@ -274,6 +274,11 @@ the new one on its chain. A retried job answers its retry again (idempotent per 
 jobs are retried; a failed plugin task is removed and started again from its command. The failed
 job stays in the history ("Failed: ...; retried"); the jobs bar shows only the retry.
 
+**Clear finished** (owner decision 2026-12-21): `ClearFinishedJobs` (`POST /jobs/clear-finished`,
+API 1.3) removes the user's `succeeded` and `cancelled` jobs through `JobScheduler.discard`, each
+with `job.removed`, after asking the `AccessPolicy` (`control`) for each; failed, interrupted,
+draft and unfinished jobs stay. It answers how many it removed; a repeat removes nothing more.
+
 **Jobs that wait for Start** (ADR-0027, owner decisions 2026-12-21): a job with status `draft`
 holds a `JobDraft`, a union on `kind`: a clipboard draft (`transfer`: Copy or Cut, brief 11.5) or a
 plugin's plan template (`planTemplate`: the plugin's operations with fixed inputs and outputs named

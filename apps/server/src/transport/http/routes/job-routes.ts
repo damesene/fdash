@@ -184,4 +184,9 @@ export function registerJobRoutes(app: FastifyInstance, context: HttpContext): v
     const discarded = await useCases.discardJob.execute(identity, params.id as JobId);
     return discarded.ok ? ok(null) : discarded;
   });
+
+  registerRoute(app, context, routes.clearFinishedJobs, async ({ identity }) => {
+    const removed = await useCases.clearFinishedJobs.execute(identity);
+    return removed.ok ? ok({ removed: removed.value }) : removed;
+  });
 }

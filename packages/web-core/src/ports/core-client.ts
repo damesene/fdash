@@ -183,6 +183,8 @@ export interface CoreClient {
   /** Runs a failed job again as a new job; answers the new job. */
   retryJob(id: string): Promise<ClientResult<RouteResponse<typeof routes.retryJob>>>;
   discardJob(id: string): Promise<ClientResult<null>>;
+  /** "Clear finished": removes the done and cancelled jobs; answers how many went. */
+  clearFinishedJobs(): Promise<ClientResult<RouteResponse<typeof routes.clearFinishedJobs>>>;
   /** The report a plugin task produced (`NOT_FOUND` when it has none). */
   getJobReport(id: string): Promise<ClientResult<RouteResponse<typeof routes.getJobReport>>>;
 

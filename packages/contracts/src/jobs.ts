@@ -191,6 +191,9 @@ export const StartDraftRequestSchema = z.object({
   conflictPolicy: ConflictPolicySchema.optional(),
 });
 
+/** `POST /jobs/clear-finished` (API 1.3): how many done and cancelled jobs it removed. */
+export const ClearFinishedJobsResponseSchema = z.object({ removed: z.int().nonnegative() });
+
 export type JobDto = z.infer<typeof JobSchema>;
 export type JobDraftDto = z.infer<typeof JobDraftSchema>;
 export type JobStatusDto = z.infer<typeof JobStatusSchema>;
