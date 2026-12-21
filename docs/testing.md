@@ -203,7 +203,8 @@ features and may change until they are in use.
 | `drop-target-row`  | Marker inside the row a drop would go into | The frame is a style only; drag states have no ARIA role (`aria-dropeffect` is deprecated) | in use                                          | in use |
 | `drag-icon`        | Icon of the drag image                     | Decorative (`aria-hidden`); the drag image is named by what a drop does                    | in use                                          | in use |
 | `count-badge`      | A count on a button (the header's jobs)    | Decorative (`aria-hidden`); the button's name says what the counts mean                    | in use                                          |
+| `hold-indicator`   | Ring at the pointer while a button is held | Decorative (`aria-hidden`); what the hold does is the menu that opens                      | in use                                          |
 
-`new-tab-page`, `row-icon`, `pull-spinner`, `file-type-icon`, `menu-item-icon`, `leading-icon`, `plugin-badge`, `plugin-icon`, `reorder-grip`, `ui-root`, `drop-target-row`, `drag-icon`, `count-badge` are the `data-testid` values in use (`ui-root` only to read the theme the page applies). The row icon toggles the row's
+`new-tab-page`, `row-icon`, `pull-spinner`, `file-type-icon`, `menu-item-icon`, `leading-icon`, `plugin-badge`, `plugin-icon`, `reorder-grip`, `ui-root`, `drop-target-row`, `drag-icon`, `count-badge`, `hold-indicator` are the `data-testid` values in use (`ui-root` only to read the theme the page applies). The row icon toggles the row's
 selection when tapped (owner decision 2026-12-20); keyboard and screen reader users select through
 the listbox (Space, Shift+arrows) and the selection commands, so the icon needs no role of its own.

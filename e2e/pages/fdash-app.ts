@@ -103,6 +103,16 @@ export class FdashApp {
     await this.#page.clock.install();
   }
 
+  /**
+   * Stops the page's clock (after {@link controlTime} and {@link open}): its timers fire only when
+   * {@link passTime} moves it on, so a test can look at the moments between them.
+   */
+  async stopTime(): Promise<void> {
+    const now = Number(await this.#page.evaluate("Date.now()"));
+    // A moment ahead: the clock runs on while this call travels, and cannot be set back.
+    await this.#page.clock.pauseAt(now + 1000);
+  }
+
   /** Moves the page's clock on by `ms` milliseconds, firing the timers due (see `controlTime`). */
   async passTime(ms: number): Promise<void> {
     await this.#page.clock.fastForward(ms);

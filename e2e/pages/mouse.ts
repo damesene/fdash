@@ -92,6 +92,43 @@ export class ListMouse {
     return point;
   }
 
+  /** Presses the right button on `target` and keeps it held; returns where the pointer is. */
+  async pressRight(target: Locator): Promise<Point> {
+    const point = await pointOn(target);
+    await this.#page.mouse.move(point.x, point.y);
+    await this.#page.mouse.down({ button: "right" });
+    return point;
+  }
+
+  async releaseRight(): Promise<void> {
+    await this.#page.mouse.up({ button: "right" });
+  }
+
+  /** Moves the pointer, the buttons held as they are, to `target` in steps like a hand does. */
+  async moveTo(target: Locator): Promise<void> {
+    const point = await pointOn(target);
+    await this.#page.mouse.move(point.x, point.y, { steps: 5 });
+  }
+
+  /**
+   * The ring that fills beside the pointer while the right button is held on a row (decorative,
+   * `aria-hidden`, so found by its `data-testid`).
+   */
+  get holdIndicator(): Locator {
+    return this.#page.getByTestId("hold-indicator");
+  }
+
+  /** The ring shows just right of and below `point` (the pointer does not cover it). */
+  async expectHoldIndicatorBeside(point: Point): Promise<void> {
+    await expect(this.holdIndicator).toBeVisible();
+    const box = await this.holdIndicator.boundingBox();
+    if (box === null) throw new Error("The hold indicator is not on screen");
+    expect(box.x).toBeGreaterThan(point.x);
+    expect(box.y).toBeGreaterThan(point.y);
+    expect(box.x - point.x).toBeLessThan(box.width);
+    expect(box.y - point.y).toBeLessThan(box.height);
+  }
+
   /**
    * Counts the browser's own context menus from now on: `contextmenu` events nobody prevented
    * (the page cannot see the native menu itself, only that nothing kept it away).

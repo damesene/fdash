@@ -130,5 +130,6 @@ export function useListEvents(deps: ListEventsDeps) {
     };
   };
 
-  return { pressed, longPress, listEvents };
+  /** The ring at the pointer while the right button is held on a row, or `null`. */
+  return { pressed, longPress, listEvents, hold: mouse.hold };
 }
