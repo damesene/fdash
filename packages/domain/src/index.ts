@@ -86,8 +86,28 @@ export {
   type TransferPlanInput,
 } from "./plan-builder.ts";
 export { type PlanIssue, type PlanValidationContext, validatePlan } from "./plan-validator.ts";
+export {
+  autoDisablePlugin,
+  disablePlugin,
+  enablePlugin,
+  failPlugin,
+  isPluginActive,
+  PLUGIN_STATUSES,
+  type Plugin,
+  type PluginId,
+  type PluginSource,
+  type PluginStatus,
+  parsePluginId,
+} from "./plugin.ts";
 export { andThen, type Err, err, mapResult, type Ok, ok, type Result, unwrap } from "./result.ts";
 export type { Root, RootCapabilities } from "./root.ts";
+export {
+  compareVersions,
+  isValidRange,
+  parseVersion,
+  type SemanticVersion,
+  satisfiesRange,
+} from "./semver.ts";
 export {
   decodeSegment,
   encodeSegment,

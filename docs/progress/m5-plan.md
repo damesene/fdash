@@ -62,6 +62,15 @@ plugin sees), so a later Rust core keeps plugins working (ADR-0021).
 | 24  | L8    | Wasm component loader in the plugin host and the sandbox (`runtime: "wasm"`), same handshake and interface as JavaScript plugins (OQ-6)                                                                                                                                                                                                                                           | The contract tests pass for a Rust test plugin                                                                                                                      | planned     |
 | 25  | all   | Review per `review-checklist.md`, fixes, tag `m5-done`, refresh the preview                                                                                                                                                                                                                                                                                                       | Clean review                                                                                                                                                        | planned     |
 
+## Later (not M5)
+
+- Near-native speed for compiled plugins (owner decision 2026-12-21): (a) host-provided compute
+  capabilities (hash a stream, compress, decompress, image resize, text search) done natively by the
+  core and offered as versioned capabilities in the handshake (ADR-0020), usable by JavaScript and
+  Wasm plugins; (b) the Rust plugin template builds with `+simd128` and streams in large chunks. Not
+  part of M5; it must stay addable without breaking plugins: capabilities are additive, the API is
+  coarse, and bytes travel only as stream ids.
+
 ## Decisions taken for M5
 
 See `docs/decisions-log.md` (lines starting with "M5:") and the "To confirm afterwards" table in
