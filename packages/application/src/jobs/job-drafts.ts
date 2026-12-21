@@ -1,5 +1,5 @@
 import {
-  consumeCutDraft,
+  consumeDraft,
   type DomainError,
   domainError,
   err,
@@ -87,7 +87,7 @@ export class JobDrafts {
         domainError("CONFLICT", "The clipboard changed meanwhile; paste again", { jobId: basedOn.id }),
       );
     }
-    const queued = consumeCutDraft(draft.value, plan, this.#deps.clock.now());
+    const queued = consumeDraft(draft.value, plan, this.#deps.clock.now());
     if (!queued.ok) return queued;
     const saved = await this.#saver.save(queued.value);
     if (!saved.ok) return saved;
@@ -147,7 +147,7 @@ export class JobDrafts {
     if (!job.ok) return job;
     if (job.value.status !== "draft" || job.value.draft === undefined) {
       return err(
-        domainError("INVALID_TRANSITION", "The job is not a clipboard draft (any more)", {
+        domainError("INVALID_TRANSITION", "The job is not waiting for Start (any more)", {
           jobId: id,
           status: job.value.status,
         }),
@@ -157,9 +157,15 @@ export class JobDrafts {
   }
 }
 
-/** Whether two drafts list the same sources in the same order. */
+/**
+ * Whether two drafts hold the same: a clipboard draft the same sources in the same order (it may
+ * gain sources), a plan template always (it never changes).
+ */
 function sameSources(a: Job, b: Job): boolean {
-  const left = a.draft?.sources ?? [];
-  const right = b.draft?.sources ?? [];
-  return left.length === right.length && left.every((path, index) => right[index]?.equals(path) === true);
+  if (a.draft?.kind !== "transfer" || b.draft?.kind !== "transfer") return a.draft?.kind === b.draft?.kind;
+  const right = b.draft.sources;
+  return (
+    a.draft.sources.length === right.length &&
+    a.draft.sources.every((path, index) => right[index]?.equals(path) === true)
+  );
 }

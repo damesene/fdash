@@ -11,7 +11,7 @@ const NAMES: Readonly<Record<NonNullable<JobsBarItem["leadCommandId" | "endComma
   "job.start": "jobs.startHereJob",
   "job.retry": "jobs.retryJob",
   "job.answer": "jobs.answerJob",
-  "clipboard.clear": "jobs.discardJob",
+  "job.discard": "jobs.discardJob",
   "job.cancel": "jobs.cancelJob",
   "job.remove": "jobs.removeJob",
 };

@@ -1,4 +1,11 @@
-import { MAX_DRAFT_SOURCES, OWNER_IDENTITY, type UserIdentity, unwrap, type VfsPath } from "@fdash/domain";
+import {
+  type Job,
+  MAX_DRAFT_SOURCES,
+  OWNER_IDENTITY,
+  type UserIdentity,
+  unwrap,
+  type VfsPath,
+} from "@fdash/domain";
 import { describe, expect, it } from "vitest";
 import { JobCoordinator } from "../jobs/job-coordinator.ts";
 import { RootResolver } from "../mounts/root-resolver.ts";
@@ -17,6 +24,8 @@ import { RecordingLogger } from "../testing/recording-logger.ts";
 import { testPath as p } from "../testing/test-path.ts";
 import { createUseCases } from "./use-cases.ts";
 
+const sourcesOf = (job: Job) => (job.draft?.kind === "transfer" ? job.draft.sources : []);
+const modeOf = (job: Job) => (job.draft?.kind === "transfer" ? job.draft.mode : undefined);
 const guest: UserIdentity = { id: "guest" as never, displayName: "Guest" };
 
 /** Use cases on the real `JobCoordinator` with fake workers, over two in-memory roots. */
@@ -66,7 +75,7 @@ describe("clipboard drafts", () => {
     const { useCases, fakes } = setup();
     const { job } = unwrap(await useCases.createDraft.execute(OWNER_IDENTITY, { mode: "cut", sources }));
     expect(job).toMatchObject({ status: "draft", ownerId: OWNER_IDENTITY.id, label: "Cut 2 item(s)" });
-    expect(job.draft?.mode).toBe("cut");
+    expect(modeOf(job)).toBe("cut");
     expect(unwrap(await fakes.jobs.get(job.id)).status).toBe("draft");
     expect(fakes.events.ofType("job.updated").map((event) => event.job.id)).toEqual([job.id]);
     const listed = unwrap(await useCases.listJobs.execute(OWNER_IDENTITY, ["draft"]));
@@ -81,11 +90,7 @@ describe("clipboard drafts", () => {
         sources: [p("/windows/A.txt"), p("/windows/a.txt"), p("/media/docs/a.txt"), p("/media/docs/A.txt")],
       }),
     );
-    expect(job.draft?.sources.map(String)).toEqual([
-      "/windows/A.txt",
-      "/media/docs/a.txt",
-      "/media/docs/A.txt",
-    ]);
+    expect(sourcesOf(job).map(String)).toEqual(["/windows/A.txt", "/media/docs/a.txt", "/media/docs/A.txt"]);
     const code = async (paths: readonly VfsPath[]) => {
       const result = await useCases.createDraft.execute(OWNER_IDENTITY, { mode: "copy", sources: paths });
       return result.ok ? "ok" : result.error.code;
@@ -106,11 +111,7 @@ describe("clipboard drafts", () => {
     ]);
     expect(first.ok && second.ok).toBe(true);
     const stored = unwrap(await fakes.jobs.get(job.id));
-    expect(stored.draft?.sources.map(String)).toEqual([
-      "/media/docs/a.txt",
-      "/media/docs/b.txt",
-      "/media/one",
-    ]);
+    expect(sourcesOf(stored).map(String)).toEqual(["/media/docs/a.txt", "/media/docs/b.txt", "/media/one"]);
     expect(stored.label).toBe("Copy 3 item(s)");
     const foreign = await useCases.addToDraft.execute(guest, job.id, [p("/media/two")]);
     expect(!foreign.ok && foreign.error.code).toBe("NOT_FOUND");
@@ -252,7 +253,7 @@ describe("clipboard drafts", () => {
       await useCases.createDraft.execute(OWNER_IDENTITY, { mode: "cut", sources: [p("/media/one")] }),
     );
     const stale = await coordinator.consumeDraft(
-      { ...other, draft: { mode: "cut", sources: [] } },
+      { ...other, draft: { kind: "transfer", mode: "cut", sources: [] } },
       plan as never,
     );
     expect(!stale.ok && stale.error.code).toBe("CONFLICT");
@@ -275,11 +276,11 @@ describe("clipboard drafts", () => {
     );
     const added = await useCases.addToDraft.execute(OWNER_IDENTITY, cut.id, [p("/archive/r.txt")]);
     expect(!added.ok && added.error.code).toBe("ROOT_READ_ONLY");
-    expect(unwrap(await fakes.jobs.get(cut.id)).draft?.sources.map(String)).toEqual(["/media/docs/a.txt"]);
+    expect(sourcesOf(unwrap(await fakes.jobs.get(cut.id))).map(String)).toEqual(["/media/docs/a.txt"]);
     const { job: copy } = unwrap(
       await useCases.createDraft.execute(OWNER_IDENTITY, { mode: "copy", sources: [p("/archive/r.txt")] }),
     );
-    expect(copy.draft?.sources.map(String)).toEqual(["/archive/r.txt"]);
+    expect(sourcesOf(copy).map(String)).toEqual(["/archive/r.txt"]);
   });
 
   it("caps the merged draft at MAX_DRAFT_SOURCES items", async () => {
@@ -297,9 +298,9 @@ describe("clipboard drafts", () => {
       code: "VALIDATION_ERROR",
       details: { limit: MAX_DRAFT_SOURCES },
     });
-    expect(unwrap(await fakes.jobs.get(job.id)).draft?.sources).toHaveLength(MAX_DRAFT_SOURCES - 1);
+    expect(sourcesOf(unwrap(await fakes.jobs.get(job.id)))).toHaveLength(MAX_DRAFT_SOURCES - 1);
     const full = unwrap(await useCases.addToDraft.execute(OWNER_IDENTITY, job.id, many(1, "b")));
-    expect(full.job.draft?.sources).toHaveLength(MAX_DRAFT_SOURCES);
+    expect(sourcesOf(full.job)).toHaveLength(MAX_DRAFT_SOURCES);
   });
 
   it("refuses a paste into the folder the items are in, and a cut folder into its own subfolder", async () => {
@@ -399,8 +400,9 @@ describe("clipboard drafts", () => {
           await fakes.jobs.save({
             ...current,
             draft: {
+              kind: "transfer",
               mode: "copy",
-              sources: [...(current.draft?.sources ?? []), p("/windows/A.txt"), p("/windows/a.txt")],
+              sources: [...(sourcesOf(current) ?? []), p("/windows/A.txt"), p("/windows/a.txt")],
             },
           }),
         );
@@ -408,7 +410,7 @@ describe("clipboard drafts", () => {
       return updateDraft(id, change);
     };
     const added = unwrap(await useCases.addToDraft.execute(OWNER_IDENTITY, job.id, [p("/media/docs/b.txt")]));
-    expect(added.job.draft?.sources.map(String)).toEqual([
+    expect(sourcesOf(added.job).map(String)).toEqual([
       "/media/docs/a.txt",
       "/windows/A.txt",
       "/media/docs/b.txt",

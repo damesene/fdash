@@ -1,4 +1,4 @@
-package fdash:plugin@0.1.0;
+package fdash:plugin@0.2.0;
 
 // Interfaces a plugin implements (exports of the plugin). Only `lifecycle` is required; a plugin
 // exports the others it contributes in its manifest (ADR-0020 capabilities).
@@ -65,7 +65,7 @@ interface events {
 
 /// Command handlers (manifest `contributes.commands`): short, they return an action.
 interface commands {
-  use types.{call-info, json, plan, plugin-error, vfs-path};
+  use types.{call-info, json, plan, plan-template, plugin-error, vfs-path};
 
   record command-request {
     command-id: string,
@@ -117,6 +117,8 @@ interface commands {
     /// Always previewed before it runs.
     submit-plan(plan),
     open-path(vfs-path),
+    /// A job that waits for Start (API 0.2; the plugin requires or uses `jobs.drafts`).
+    create-draft(plan-template),
   }
 
   invoke: func(call: call-info, request: command-request) -> result<action, plugin-error>;

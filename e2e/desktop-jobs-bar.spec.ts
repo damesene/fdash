@@ -33,7 +33,7 @@ test("a draft's chip starts it where the active tab is, newest first; finished j
   await app.press("Control+c");
   await app.clipboard.choose("New clipboard");
   await app.jobsBar.expectChips(["Copy · b.txt", "Copy · a.txt"]);
-  await app.jobsBar.expectAll("2 waiting to paste", ["2"]);
+  await app.jobsBar.expectAll("2 waiting to start", ["2"]);
   await app.jobsBar.expectTargets("Copy · a.txt", "Start", "Discard");
   await app.jobsBar.expectNoSidewaysScroll();
 

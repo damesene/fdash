@@ -1,5 +1,5 @@
 import {
-  consumeCutDraft,
+  consumeDraft,
   type DomainError,
   domainError,
   err,
@@ -62,7 +62,7 @@ export class FakeJobScheduler implements JobScheduler {
   async consumeDraft(basedOn: Job, plan: Plan): Promise<Result<Job, DomainError>> {
     const draft = await this.#draft(basedOn.id);
     if (!draft.ok) return draft;
-    const queued = consumeCutDraft(draft.value, plan, 0);
+    const queued = consumeDraft(draft.value, plan, 0);
     if (!queued.ok) return queued;
     const saved = await this.#jobs.save(queued.value);
     if (!saved.ok) return saved;

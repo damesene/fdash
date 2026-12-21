@@ -78,7 +78,7 @@ describe("InMemoryJobRepository", () => {
       ...noPlan,
       id: "j4" as JobId,
       status: "draft" as const,
-      draft: { mode: "copy" as const, sources: [] },
+      draft: { kind: "transfer" as const, mode: "copy" as const, sources: [] },
     };
     for (const job of [finished, recent, queued, draft]) await repo.save(job);
     expect(unwrap(await repo.prune({ finishedBefore: 50 }))).toBe(1);

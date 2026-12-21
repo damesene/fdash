@@ -7,6 +7,7 @@ import {
   JobSchema,
   JobStatusSchema,
   PasteDraftRequestSchema,
+  StartDraftRequestSchema,
   SubmitJobRequestSchema,
 } from "../jobs.ts";
 import {
@@ -101,6 +102,15 @@ export const jobRoutes = {
     path: "/jobs/drafts/:id/paste",
     params: IdParams,
     body: PasteDraftRequestSchema,
+    response: JobSchema,
+    mutating: true,
+  },
+  /** Start on any job waiting for it (ADR-0027, API 1.2): a clipboard draft or a plan template. */
+  startDraft: {
+    method: "POST",
+    path: "/jobs/drafts/:id/start",
+    params: IdParams,
+    body: StartDraftRequestSchema,
     response: JobSchema,
     mutating: true,
   },

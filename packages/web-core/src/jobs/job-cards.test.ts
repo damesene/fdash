@@ -30,7 +30,7 @@ function job(id: string, status: JobDto["status"], extra: Partial<JobDto> = {}):
 function draft(id: string, createdAt: number): JobDto {
   return job(id, "draft", {
     createdAt,
-    draft: { mode: "copy", sources: [{ rootId: "work", segments: [id] }] },
+    draft: { kind: "transfer", mode: "copy", sources: [{ rootId: "work", segments: [id] }] },
   });
 }
 

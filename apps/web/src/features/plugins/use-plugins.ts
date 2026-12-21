@@ -73,6 +73,11 @@ export function usePlugins(deps: PluginDeps) {
         case "plan":
           setPreview(result.plan);
           return;
+        case "draft":
+          // A job waiting for Start (ADR-0027): its chip shows on the jobs bar.
+          rememberJob(queryClient, result.job);
+          setNotice(t("plugins.draftCreated", { label: result.job.label }));
+          return;
         case "openPath":
           openFolder(result.path);
           return;

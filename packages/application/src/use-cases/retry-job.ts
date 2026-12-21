@@ -14,7 +14,7 @@ import {
 } from "@fdash/domain";
 import type { JobDeps, JobView } from "./job-deps.ts";
 import { ownJob } from "./job-queries.ts";
-import { checkPlanAccess, checkPlanPaths, validateWithRoots } from "./plan-checks.ts";
+import { checkedPlan } from "./plan-checks.ts";
 
 /**
  * Retry of a failed job (owner decision 2026-12-21): a new job runs the failed job's plan again,
@@ -48,12 +48,8 @@ export class RetryJob {
     const retryId = this.#deps.ids.next();
     const built = buildRetryPlan(plan.value, retryId as PlanId, done.value);
     if (!built.ok) return built;
-    const access = await checkPlanAccess(this.#deps, identity, built.value);
-    if (!access.ok) return access;
-    const valid = await validateWithRoots(this.#deps, built.value);
+    const valid = await checkedPlan(this.#deps, identity, built.value);
     if (!valid.ok) return valid;
-    const paths = await checkPlanPaths(this.#deps, valid.value);
-    if (!paths.ok) return paths;
     const job = createPlanJob({
       id: retryId as JobId,
       ownerId: identity.id,

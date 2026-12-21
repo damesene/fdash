@@ -1,4 +1,4 @@
-import type { JobReport, PluginAction, PluginCommandContext, PluginPlanDraft } from "@fdash/application";
+import type { JobReport, PluginCommandContext, PluginPlanDraft } from "@fdash/application";
 import type { pluginRuntime } from "@fdash/contracts";
 import {
   type DomainError,
@@ -63,7 +63,7 @@ export function fromRuntimeSegment(segment: pluginRuntime.PathSegment): Result<E
   return fromSegmentDto(segment.tag === "text" ? segment.val : { bytes: segment.val });
 }
 
-function segmentsOf(segments: readonly pluginRuntime.PathSegment[]): Result<EntryName[], DomainError> {
+export function segmentsOf(segments: readonly pluginRuntime.PathSegment[]): Result<EntryName[], DomainError> {
   const names: EntryName[] = [];
   for (const segment of segments) {
     const name = fromRuntimeSegment(segment);
@@ -73,7 +73,7 @@ function segmentsOf(segments: readonly pluginRuntime.PathSegment[]): Result<Entr
   return ok(names);
 }
 
-function runtimePaths(paths: readonly pluginRuntime.VfsPath[]): Result<VfsPath[], DomainError> {
+export function runtimePaths(paths: readonly pluginRuntime.VfsPath[]): Result<VfsPath[], DomainError> {
   const decoded: VfsPath[] = [];
   for (const path of paths) {
     const at = fromRuntimePath(path);
@@ -158,36 +158,6 @@ function fromRuntimeOperation(
   }
 }
 
-/** What a command answered, in core terms; an invalid path or plan is the plugin's error. */
-export function fromRuntimeAction(
-  action: pluginRuntime.Action,
-  pluginId: string,
-): Result<PluginAction, DomainError> {
-  switch (action.tag) {
-    case "none":
-      return ok({ type: "none" });
-    case "showMessage":
-      return ok({ type: "showMessage", level: action.val.level, text: action.val.text });
-    case "openForm":
-      return ok({ type: "openForm", title: action.val.title });
-    case "startTask":
-      return ok({
-        type: "startTask",
-        taskId: action.val.taskId,
-        input: action.val.input,
-        ...(action.val.label === undefined ? {} : { label: action.val.label }),
-      });
-    case "submitPlan": {
-      const plan = fromRuntimePlan(action.val, pluginId);
-      return plan.ok ? ok({ type: "submitPlan", plan: plan.value }) : asPluginError(plan.error, pluginId);
-    }
-    case "openPath": {
-      const path = fromRuntimePath(action.val);
-      return path.ok ? ok({ type: "openPath", path: path.value }) : asPluginError(path.error, pluginId);
-    }
-  }
-}
-
 type ReportRow = JobReport["rows"][number];
 
 /**
@@ -227,7 +197,8 @@ export function fromRuntimeReport(
   });
 }
 
-function asPluginError(error: DomainError, pluginId: string): Result<never, DomainError> {
+/** A value the plugin answered that the core cannot accept: the plugin's error. */
+export function asPluginError(error: DomainError, pluginId: string): Result<never, DomainError> {
   return err(
     domainError("PLUGIN_ERROR", `The plugin answered an invalid value: ${error.message}`, { pluginId }),
   );

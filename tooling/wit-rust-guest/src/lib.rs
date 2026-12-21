@@ -49,7 +49,7 @@ impl lifecycle::Guest for Plugin {
         let needed = ["commands", "vfs.provider", "kv.global"];
         let requires = needed.iter().map(|c| c.to_string()).collect();
         let uses = hello.capabilities.into_iter().filter(|c| c == "kv.user").collect();
-        Ok(HelloReply { sdk_version: "0.1.0".into(), requires, uses })
+        Ok(HelloReply { sdk_version: "0.2.0".into(), requires, uses })
     }
 
     fn activate(activation: Activation) -> Result<(), PluginError> {

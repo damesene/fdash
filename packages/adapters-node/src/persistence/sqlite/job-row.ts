@@ -14,11 +14,9 @@ import {
   type UserId,
   VfsPath,
 } from "@fdash/domain";
+import { DRAFT_FORMAT, draftFromStored, draftToStored } from "./draft-codec.ts";
 import {
-  DRAFT_FORMAT,
   decodeColumn,
-  draftFromStored,
-  draftToStored,
   ERROR_FORMAT,
   encodeColumn,
   errorFromStored,

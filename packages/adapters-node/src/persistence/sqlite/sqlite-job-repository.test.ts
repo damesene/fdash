@@ -4,6 +4,7 @@ import {
   createPlan,
   createPlanJob,
   domainError,
+  type EntryName,
   entryNameFromBytes,
   type Job,
   type JobId,
@@ -180,7 +181,7 @@ describe("SqliteJobRepository", () => {
       await repository.save({
         ...noPlan,
         status: "draft",
-        draft: { mode: "copy", sources: [p("/media/a.txt")] },
+        draft: { kind: "transfer", mode: "copy", sources: [p("/media/a.txt")] },
       }),
     );
     expect(unwrap(await repository.prune({ finishedBefore: 50 }))).toBe(1);
@@ -282,6 +283,42 @@ describe("SqliteJobRepository", () => {
     unwrap(await migrated.save({ ...job, retriedAs: "j2" as JobId }));
     expect(unwrap(await migrated.get("j1" as JobId)).retriedAs).toBe("j2");
     old.close();
+  });
+
+  it("reads a draft of format version 1 as a clipboard draft and keeps a plan template", async () => {
+    const { plan: _plan, ...noPlan } = planJob("old", alice, 5);
+    unwrap(
+      await repository.save({
+        ...noPlan,
+        status: "draft",
+        draft: { kind: "transfer", mode: "cut", sources: [p("/media/a.txt")] },
+      }),
+    );
+    // As version 1 stored it: no kind.
+    db.connection
+      .prepare(
+        `UPDATE jobs SET draft_json = '{"schemaVersion":1,"mode":"cut","sources":[{"rootId":"media","segments":["a.txt"]}]}' WHERE id = 'old'`,
+      )
+      .run();
+    const old = unwrap(await repository.get("old" as JobId));
+    expect(old.draft).toEqual({ kind: "transfer", mode: "cut", sources: [p("/media/a.txt")] });
+    const template = {
+      kind: "planTemplate" as const,
+      title: "Unpack a.zip",
+      pluginId: "archive-zip",
+      pluginVersion: "1.1.0",
+      operations: [
+        {
+          operationId: "unpack",
+          input: { level: 1 },
+          inputs: [p("/media/a.zip")],
+          declaredOutputs: [["a" as EntryName], []],
+        },
+      ],
+      conflictPolicy: "skip" as const,
+    };
+    unwrap(await repository.save({ ...noPlan, id: "template" as JobId, status: "draft", draft: template }));
+    expect(unwrap(await repository.get("template" as JobId)).draft).toEqual(template);
   });
 
   it("migrates once and refuses a database newer than this build", () => {

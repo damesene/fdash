@@ -27,6 +27,8 @@ export const PLUGIN_CAPABILITIES = [
   "files.read",
   "job.progress",
   "job.ask",
+  // API 0.2 (ADR-0027): a command may answer `create-draft`, a job that waits for Start.
+  "jobs.drafts",
 ] as const;
 
 export const PluginCapabilitySchema = z.enum(PLUGIN_CAPABILITIES);

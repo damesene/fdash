@@ -8,7 +8,7 @@ import type { JobsDrawer } from "./jobs-drawer.ts";
  * tab's folder; owner decision 2026-12-21) or discarded with its X. The jobs list lists them at the
  * top (the desktop's jobs panel, the phone's jobs sheet; the desktop's corner shows outcomes only,
  * owner decision 2026-12-21). In both layouts each also has a chip on the jobs bar (`JobsBar`),
- * whose All jobs button says "1 waiting to paste".
+ * whose All jobs button says "1 waiting to start".
  */
 export class ClipboardDrafts {
   readonly #page: Page;
@@ -19,9 +19,9 @@ export class ClipboardDrafts {
     this.#jobs = jobs;
   }
 
-  /** The jobs bar's All jobs button while drafts wait ("All jobs (1 waiting to paste)"). */
+  /** The jobs bar's All jobs button while drafts wait ("All jobs (1 waiting to start)"). */
   get waiting(): Locator {
-    return this.#page.getByRole("button", { name: /^All jobs \(.*waiting to paste/ });
+    return this.#page.getByRole("button", { name: /^All jobs \(.*waiting to start/ });
   }
 
   /** Where the drafts are listed: the jobs panel or sheet. */
@@ -57,7 +57,7 @@ export class ClipboardDrafts {
       return;
     }
     await expect(this.waiting).toHaveAccessibleName(
-      new RegExp(`(\\(|, )${titles.length} waiting to paste[,)]`),
+      new RegExp(`(\\(|, )${titles.length} waiting to start[,)]`),
     );
     await this.#shown(async () => {
       await expect

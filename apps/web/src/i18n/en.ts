@@ -241,6 +241,7 @@ export const EN = {
   },
   plugins: {
     taskStarted: "Started: {{label}}",
+    draftCreated: "{{label}} waits in the jobs bar: open the folder to use and press Start",
     failed: "The plugin command failed: {{message}}",
     planTitle: "Plan: {{title}}",
     planBy: "Proposed by the plugin {{plugin}}. Nothing changes until you confirm.",
@@ -285,8 +286,8 @@ export const EN = {
     empty: "No jobs.",
     running_one: "{{count}} running",
     running_other: "{{count}} running",
-    waiting_one: "{{count}} waiting to paste",
-    waiting_other: "{{count}} waiting to paste",
+    waiting_one: "{{count}} waiting to start",
+    waiting_other: "{{count}} waiting to start",
     queued_one: "{{count}} queued",
     queued_other: "{{count}} queued",
     failed_one: "{{count}} failed",
@@ -480,6 +481,7 @@ export const EN = {
     job: {
       answer: "Answer the job's question",
       start: "Start the job",
+      discard: "Discard the job",
       showReport: "Show the job's report",
       reviewPlan: "Review the job's plan",
       cancel: "Cancel job",

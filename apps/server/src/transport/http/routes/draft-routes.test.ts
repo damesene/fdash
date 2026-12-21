@@ -77,12 +77,12 @@ describe("clipboard draft routes", () => {
     const created = await draft("copy", "a.txt");
     expect(created).toMatchObject({
       status: "draft",
-      draft: { mode: "copy", sources: [path("media", "docs", "a.txt")] },
+      draft: { kind: "transfer", mode: "copy", sources: [path("media", "docs", "a.txt")] },
     });
     const added = await post(`/jobs/drafts/${created.id}/add`, {
       sources: [path("media", "docs", "b.txt"), path("media", "docs", "a.txt")],
     });
-    expect(JobSchema.parse(added.json()).draft?.sources).toHaveLength(2);
+    expect(JobSchema.parse(added.json()).draft).toMatchObject({ kind: "transfer", sources: { length: 2 } });
     const listed = await app.inject({ method: "GET", url: "/api/v1/jobs?status=draft" });
     expect(listed.json()).toMatchObject({ jobs: [{ id: created.id, label: "Copy 2 item(s)" }] });
     expect(deps.events.ofType("job.updated").filter((event) => event.job.id === created.id)).toHaveLength(2);
@@ -146,6 +146,28 @@ describe("clipboard draft routes", () => {
     expect(retried.statusCode).toBe(200);
     expect(retried.json()).toEqual(first.json());
     expect(deps.pool.workers).toHaveLength(1);
+  });
+
+  it("starts any waiting job through /start once per idempotency key; a clipboard draft asks by default", async () => {
+    const cut = await draft("cut", "a.txt");
+    const send = () =>
+      post(
+        `/jobs/drafts/${cut.id}/start`,
+        { targetDir: path("media", "one") },
+        { "idempotency-key": "start-0001" },
+      );
+    const first = await send();
+    const retried = await send();
+    expect(first.statusCode, first.body).toBe(200);
+    expect(retried.json()).toEqual(first.json());
+    expect(JobSchema.parse(first.json())).toMatchObject({
+      id: cut.id,
+      plan: { conflictPolicy: "ask", operations: [{ type: "move" }] },
+    });
+    const again = await post(`/jobs/drafts/${cut.id}/start`, { targetDir: path("media", "two") });
+    expect(again.json()).toMatchObject({ error: { code: "INVALID_TRANSITION" } });
+    expect((await post("/jobs/drafts/nope/start", { targetDir: path("media", "one") })).statusCode).toBe(404);
+    expect((await post(`/jobs/drafts/${cut.id}/start`, {})).statusCode).toBe(400);
   });
 
   it("refuses invalid requests and unknown drafts", async () => {

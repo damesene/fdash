@@ -7,7 +7,7 @@
  */
 
 /** The SDK versions this fdash implements, newest first (`hello.sdkVersions`). */
-export const PLUGIN_SDK_VERSIONS = ["0.1.0"] as const;
+export const PLUGIN_SDK_VERSIONS = ["0.2.0", "0.1.0"] as const;
 
 const ARG_PREFIXES = {
   pluginId: "--fdash-plugin=",

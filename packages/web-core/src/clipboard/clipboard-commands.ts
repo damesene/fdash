@@ -1,7 +1,8 @@
 /**
- * Clipboard commands (brief 11.4 and 11.5): Ctrl+C, Ctrl+X and Ctrl+V, plus "Discard" on a
- * draft's card with the jobs (owner decision 2026-12-20; its "Start" is `job.start`). They decide what is copied and where it is pasted; the calls to the core go
- * through {@link ClipboardActions}, which the app implements with the `CoreClient`.
+ * Clipboard commands (brief 11.4 and 11.5): Ctrl+C, Ctrl+X, Ctrl+V and clearing the clipboard.
+ * They decide what is copied and where it is pasted; the calls to the core go through
+ * {@link ClipboardActions}, which the app implements with the `CoreClient`. A draft's own Start
+ * and Discard buttons with the jobs are `job.start` and `job.discard` (`jobs/start-job.ts`).
  */
 import type { VfsPathDto } from "@fdash/contracts";
 import type { Command } from "../commands/command-registry.ts";
@@ -24,7 +25,12 @@ export interface ClipboardActions {
   readonly addToDraft: (draftId: string, sources: readonly VfsPathDto[]) => void | Promise<void>;
   /** Pastes a draft into `targetDir` (a cut draft is consumed by its first paste). */
   readonly pasteDraft: (draftId: string, targetDir: VfsPathDto) => void | Promise<void>;
-  /** Discards a draft. */
+  /**
+   * Starts a job waiting for Start, of any kind, into `targetDir` (`job.start`, ADR-0027): a
+   * clipboard draft is pasted (asking about conflicts), a plugin's job runs with its own policy.
+   */
+  readonly startDraft: (draftId: string, targetDir: VfsPathDto) => void | Promise<void>;
+  /** Discards a job waiting for Start (a clipboard draft or a plugin's job). */
   readonly clearDraft: (draftId: string) => void | Promise<void>;
   /**
    * Asks the user "New clipboard" or "Add to existing" (`existing`), then calls `createDraft` or
@@ -66,10 +72,9 @@ function toClipboard(mode: DraftMode, id: string, titleKey: string): ClipboardCo
 
 /**
  * Pastes a draft into the folder of the active tab: the newest from the keyboard (Ctrl+V), else
- * the draft a button acts on (`targetJobId`). A draft's "Start" in the jobs list runs it too
- * (`job.start`, owner decision 2026-12-21).
+ * the draft a button acts on (`targetJobId`). A draft's own "Start" is `job.start`.
  */
-export const PASTE_COMMAND: ClipboardCommand = {
+const PASTE_COMMAND: ClipboardCommand = {
   id: "clipboard.paste",
   titleKey: "commands.clipboard.paste",
   icon: "paste",
@@ -99,9 +104,3 @@ export const CLIPBOARD_COMMANDS: readonly ClipboardCommand[] = [
     },
   },
 ];
-
-/**
- * The buttons of a draft's card and row in the jobs list, in order: "Start" (`job.start`, which
- * pastes it here; owner decision 2026-12-21), then "Discard" (X).
- */
-export const DRAFT_CARD_COMMAND_IDS = ["job.start", "clipboard.clear"] as const;

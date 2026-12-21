@@ -1,12 +1,12 @@
 import { formatSegmentDisplay, type JobDto } from "@fdash/contracts";
 import type { JobAction, JobCardItem, JobItem } from "@fdash/ui-kit";
 import {
-  type ClipboardDraft,
   isActiveJob,
   JOB_ACTION_COMMAND_IDS,
   JOB_CARD_COMMAND_IDS,
   jobsPanelList,
   progressFraction,
+  type WaitingJob,
 } from "@fdash/web-core";
 import type { TFunction } from "i18next";
 import type { JobCorner } from "../features/jobs/use-job-corner.ts";
@@ -73,14 +73,20 @@ export function jobCardItem(t: TFunction, job: JobDto, isEnabled: JobCommandEnab
   };
 }
 
+/** A waiting job's label: a clipboard draft's made from what it holds (translated), else the core's. */
+function waitingLabel(t: TFunction, waiting: WaitingJob): string {
+  return waiting.clipboard === undefined ? waiting.label : draftTitle(t, waiting.clipboard);
+}
+
 /**
- * A clipboard draft as a job that has not started in the jobs list (owner decisions 2026-12-20,
- * MiXplorer, and 2026-12-21): "Copy · a.txt", "Not started", the primary "Start" as an icon button
- * named "Start Copy · a.txt here" (`job.start`, which pastes it into the active tab's folder;
- * disabled where it cannot go) and an X that discards it. Both run on this draft (`targetJobId`).
+ * A job waiting for Start in the jobs list (owner decisions 2026-12-20, MiXplorer, and 2026-12-21;
+ * ADR-0027): "Copy · a.txt" or a plugin's "Unpack backup.zip", "Not started", the primary "Start"
+ * as an icon button named "Start Copy · a.txt here" (`job.start`, which runs it into the active
+ * tab's folder; disabled where it cannot go) and an X that discards it (`job.discard`). Both run
+ * on this job (`targetJobId`).
  */
-function draftActions(t: TFunction, draft: ClipboardDraft, isEnabled: JobCommandEnabled): JobAction[] {
-  const label = draftTitle(t, draft);
+function draftActions(t: TFunction, draft: WaitingJob, isEnabled: JobCommandEnabled): JobAction[] {
+  const label = waitingLabel(t, draft);
   return [
     {
       id: "job.start",
@@ -91,7 +97,7 @@ function draftActions(t: TFunction, draft: ClipboardDraft, isEnabled: JobCommand
       disabled: !isEnabled("job.start", draft.jobId),
     },
     {
-      id: "clipboard.clear",
+      id: "job.discard",
       label: t("jobs.discard"),
       name: t("jobs.discardJob", { label }),
       icon: "discard",
@@ -99,10 +105,10 @@ function draftActions(t: TFunction, draft: ClipboardDraft, isEnabled: JobCommand
   ];
 }
 
-function draftListItem(t: TFunction, draft: ClipboardDraft, isEnabled: JobCommandEnabled): JobItem {
+function draftListItem(t: TFunction, draft: WaitingJob, isEnabled: JobCommandEnabled): JobItem {
   return {
     id: draft.jobId,
-    label: draftTitle(t, draft),
+    label: waitingLabel(t, draft),
     status: t("jobs.notStarted"),
     showProgress: false,
     actions: draftActions(t, draft, isEnabled),

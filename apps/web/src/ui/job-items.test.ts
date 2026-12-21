@@ -46,12 +46,12 @@ describe("job items", () => {
     const copy = job("draft", {
       id: "d1",
       createdAt: 2,
-      draft: { mode: "copy", sources: [source("a.txt"), source("b.txt"), source("c.txt")] },
+      draft: { kind: "transfer", mode: "copy", sources: [source("a.txt"), source("b.txt"), source("c.txt")] },
     });
     const cut = job("draft", {
       id: "d2",
       createdAt: 3,
-      draft: { mode: "cut", sources: [source("Alien.mkv")] },
+      draft: { kind: "transfer", mode: "cut", sources: [source("Alien.mkv")] },
     });
     const running = job("running", { id: "r" });
     const corner = {
@@ -87,7 +87,7 @@ describe("job items", () => {
         icon: "start",
         disabled: false,
       },
-      { id: "clipboard.clear", label: "Discard", name: "Discard Move · Alien.mkv", icon: "discard" },
+      { id: "job.discard", label: "Discard", name: "Discard Move · Alien.mkv", icon: "discard" },
     ]);
     expect(model.items[1]?.actions[0]?.disabled).toBe(true);
   });
@@ -96,7 +96,7 @@ describe("job items", () => {
     const draft = job("draft", {
       id: "d",
       createdAt: 3,
-      draft: { mode: "copy", sources: [{ rootId: "work", segments: ["a.txt"] }] },
+      draft: { kind: "transfer", mode: "copy", sources: [{ rootId: "work", segments: ["a.txt"] }] },
     });
     const failed = job("interrupted", { id: "f", createdAt: 2, label: "Pack c" });
     const running = job("running", { id: "r", createdAt: 1 });
@@ -122,7 +122,7 @@ describe("job items", () => {
     expect(model.focusJobId).toBe("f");
     expect(model.bar?.label).toBe("Pending jobs");
     expect(model.bar?.all).toEqual({
-      name: "All jobs (1 running, 1 waiting to paste, 1 failed)",
+      name: "All jobs (1 running, 1 waiting to start, 1 failed)",
       badges: [
         { count: 2, tone: "default" },
         { count: 1, tone: "danger" },
@@ -136,7 +136,7 @@ describe("job items", () => {
         label: "Copy · a.txt",
         tone: "waiting",
         lead: { commandId: "job.start", name: "Start Copy · a.txt here", disabled: true, icon: "start" },
-        end: { commandId: "clipboard.clear", name: "Discard Copy · a.txt" },
+        end: { commandId: "job.discard", name: "Discard Copy · a.txt" },
         details: { commandId: "job.showDetails", name: "Copy · a.txt: Not started" },
       },
       {

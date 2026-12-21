@@ -25,7 +25,7 @@ const draftJob = {
   kind: "plan",
   status: "draft",
   label: "Copy 1 item(s)",
-  draft: { mode: "copy", sources: [path("media", "a.txt")] },
+  draft: { kind: "transfer", mode: "copy", sources: [path("media", "a.txt")] },
   progress: { phase: "scanning", bytesDone: 0, itemsDone: 0 },
   createdAt: 1,
   attempt: 1,
@@ -38,6 +38,7 @@ describe("HttpCoreClient clipboard, tab sets and bookmarks", () => {
       { status: 200, body: draftJob },
       { status: 200, body: draftJob },
       { status: 200, body: { ...draftJob, id: "j2", status: "queued" } },
+      { status: 200, body: { ...draftJob, status: "queued" } },
     ]);
     const client = new HttpCoreClient({ fetch: fake.fetch, newKey });
     expect(await client.createDraft({ kind: "copy", sources: [path("media", "a.txt")] })).toMatchObject({
@@ -47,14 +48,18 @@ describe("HttpCoreClient clipboard, tab sets and bookmarks", () => {
     await client.addToDraft("d1", { sources: [path("media", "b.txt")] });
     const pasted = await client.pasteDraft("d1", { targetDir: path("media", "out"), conflictPolicy: "ask" });
     expect(pasted).toMatchObject({ ok: true, value: { id: "j2", status: "queued" } });
+    const started = await client.startDraft("d1", { targetDir: path("media", "out") });
+    expect(started).toMatchObject({ ok: true, value: { id: "d1", status: "queued" } });
     expect(fake.calls.map((call) => `${call.init.method} ${call.url}`)).toEqual([
       "POST /api/v1/jobs/drafts",
       "POST /api/v1/jobs/drafts/d1/add",
       "POST /api/v1/jobs/drafts/d1/paste",
+      "POST /api/v1/jobs/drafts/d1/start",
     ]);
     expect(fake.body(2)).toEqual({ targetDir: path("media", "out"), conflictPolicy: "ask" });
+    expect(fake.body(3)).toEqual({ targetDir: path("media", "out") });
     const sentKeys = fake.calls.map((_call, index) => fake.header(index, "idempotency-key"));
-    expect(new Set(sentKeys).size).toBe(3);
+    expect(new Set(sentKeys).size).toBe(4);
   });
 
   it("creates a tab set without If-Match, replaces and deletes it with the revision", async () => {

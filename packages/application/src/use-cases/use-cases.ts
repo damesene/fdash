@@ -20,6 +20,7 @@ import { DisablePlugin, EnablePlugin, ListPlugins, type PluginUseCaseDeps } from
 import { PreparePlan } from "./prepare-plan.ts";
 import { ReadContent } from "./read-content.ts";
 import { RetryJob } from "./retry-job.ts";
+import { StartDraft } from "./start-draft.ts";
 import { StatEntry } from "./stat-entry.ts";
 import { SubmitPlan } from "./submit-plan.ts";
 import { UpdateSettings } from "./update-settings.ts";
@@ -74,6 +75,7 @@ export function createUseCases(deps: UseCaseDeps) {
     createDraft: new CreateDraft(deps),
     addToDraft: new AddToDraft(deps),
     pasteDraft: new PasteDraft(deps),
+    startDraft: new StartDraft(deps),
     uploadFile: new UploadFile(deps),
     listPlugins: new ListPlugins(deps),
     enablePlugin: new EnablePlugin(deps),

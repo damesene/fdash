@@ -1,4 +1,4 @@
-package fdash:plugin@0.1.0;
+package fdash:plugin@0.2.0;
 
 // The plugin runtime interface of fdash (ADR-0023). This package is the one definition of what
 // plugin server code can call and must implement. TypeScript types and the zod schemas of the
@@ -156,6 +156,30 @@ interface types {
     delete(delete-op),
     write-file(write-file-op),
     plugin-operation(plugin-operation-op),
+  }
+
+  /// A path below the folder chosen when a waiting job starts (`plan-template`); no segments: that
+  /// folder itself.
+  record target-path {
+    segments: list<path-segment>,
+  }
+
+  /// A plugin operation of a `plan-template`: its inputs are fixed, its outputs lie below the
+  /// folder chosen at Start.
+  record template-operation {
+    operation-id: string,
+    input: json,
+    inputs: list<vfs-path>,
+    declared-outputs: list<target-path>,
+  }
+
+  /// A job that waits for Start (API 0.2, capability `jobs.drafts`, ADR-0027): the core keeps it
+  /// as a not-started job; Start runs it as a plan into the folder shown then, without a preview,
+  /// with `conflict-policy`. `title` is the job's label and the plan's title.
+  record plan-template {
+    title: string,
+    operations: list<template-operation>,
+    conflict-policy: conflict-policy,
   }
 
   /// A plan proposed by a plugin. The core validates it and always shows the preview.

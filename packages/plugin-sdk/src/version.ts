@@ -4,5 +4,5 @@
  * calls. New features arrive as host capabilities (`PLUGIN_CAPABILITIES`), checked at the
  * handshake, so a plugin can tell what the host it runs on offers.
  */
-export const PLUGIN_API_VERSION = "0.1.0";
+export const PLUGIN_API_VERSION = "0.2.0";
 export const PLUGIN_API_STABILITY = "experimental";

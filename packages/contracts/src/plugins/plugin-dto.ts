@@ -113,6 +113,8 @@ export const PluginCommandResultSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("task"), job: JobSchema }),
   z.object({ type: z.literal("plan"), plan: PlanSchema }),
   z.object({ type: z.literal("openPath"), path: VfsPathSchema }),
+  /** A job that waits for Start was created (API 1.2, ADR-0027); it shows on the jobs bar. */
+  z.object({ type: z.literal("draft"), job: JobSchema }),
 ]);
 
 export type PluginPendingChangeDto = z.infer<typeof PluginPendingChangeSchema>;

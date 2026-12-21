@@ -144,6 +144,26 @@ export const OperationSchema = z.discriminatedUnion("tag", [
   z.object({ tag: z.literal("pluginOperation"), val: PluginOperationOpSchema }),
 ]);
 
+/** JSON form of {@link TargetPath}. */
+export const TargetPathSchema = z.object({
+  segments: z.array(PathSegmentSchema),
+});
+
+/** JSON form of {@link TemplateOperation}. */
+export const TemplateOperationSchema = z.object({
+  operationId: z.string(),
+  input: JsonValueSchema,
+  inputs: z.array(VfsPathSchema),
+  declaredOutputs: z.array(TargetPathSchema),
+});
+
+/** JSON form of {@link PlanTemplate}. */
+export const PlanTemplateSchema = z.object({
+  title: z.string(),
+  operations: z.array(TemplateOperationSchema),
+  conflictPolicy: ConflictPolicySchema,
+});
+
 /** JSON form of {@link Plan}. */
 export const PlanSchema = z.object({
   title: z.string(),
@@ -313,6 +333,7 @@ export const ActionSchema = z.discriminatedUnion("tag", [
   z.object({ tag: z.literal("startTask"), val: TaskStartSchema }),
   z.object({ tag: z.literal("submitPlan"), val: PlanSchema }),
   z.object({ tag: z.literal("openPath"), val: VfsPathSchema }),
+  z.object({ tag: z.literal("createDraft"), val: PlanTemplateSchema }),
 ]);
 
 /** JSON form of {@link ColumnEntry}. */

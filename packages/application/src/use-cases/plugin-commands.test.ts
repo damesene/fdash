@@ -1,6 +1,7 @@
 import {
   createPluginTaskJob,
   domainError,
+  type EntryName,
   err,
   type JobId,
   OWNER_IDENTITY,
@@ -33,9 +34,13 @@ import { testPath as p } from "../testing/test-path.ts";
 import { GetJobReport, InvokePluginCommand } from "./plugin-commands.ts";
 
 const COMMAND = "checksum.sha256";
+const name = (text: string) => text as EntryName;
 const context = { selection: [p("/media/a.txt")], cwd: p("/media"), layout: "dual", pointer: "fine" };
 
-async function setup(answer: PluginAction | "fails" = { type: "none" }) {
+async function setup(
+  answer: PluginAction | "fails" = { type: "none" },
+  capabilities: readonly string[] = [],
+) {
   const clock = new FakeClock();
   const roots = new InMemoryRootRegistry([
     new InMemoryVfs({ rootId: "media" as RootId, clock }).seedFile("/a.txt", "a"),
@@ -45,16 +50,18 @@ async function setup(answer: PluginAction | "fails" = { type: "none" }) {
     discovery: new InMemoryPluginDiscovery([
       discovered({
         ...manifest,
+        capabilities: { requires: [], uses: capabilities },
         contributes: {
           ...manifest.contributes,
           commands: [{ id: COMMAND, title: "SHA-256", placements: ["palette"], keys: [], variants: [] }],
+          operations: [{ id: "unpack", title: "Unpack", output: "directory" }],
         },
       }),
     ]),
     state: new InMemoryPluginStateRepository(),
     events: new RecordingEventPublisher(),
     logger: new RecordingLogger(),
-    offer: { sdkVersions: ["0.1.0"], capabilities: [] },
+    offer: { sdkVersions: ["0.1.0"], capabilities: ["jobs.drafts"] },
   });
   unwrap(await plugins.load());
   const jobs = new InMemoryJobRepository();
@@ -112,6 +119,48 @@ describe("InvokePluginCommand", () => {
     expect(outcome.plan.plan.requiresConfirmation).toBe(true);
     expect(unwrap(await plans.get(outcome.plan.plan.id, OWNER_IDENTITY.id)).plan.title).toBe("Make");
     expect(scheduler.submitted).toEqual([]);
+  });
+
+  it("creates a job waiting for Start from a template of a plugin that declares jobs.drafts", async () => {
+    const template = {
+      title: "Unpack a.txt",
+      conflictPolicy: "skip" as const,
+      operations: [
+        { operationId: "unpack", input: null, inputs: [p("/media/a.txt")], declaredOutputs: [[name("a")]] },
+      ],
+    };
+    const { useCase, scheduler, jobs } = await setup({ type: "createDraft", template }, ["jobs.drafts"]);
+    const outcome = unwrap(await useCase.execute(OWNER_IDENTITY, "checksum", COMMAND, context));
+    if (outcome.type !== "draft") throw new Error(`expected a draft, got ${outcome.type}`);
+    expect(outcome.job.job).toMatchObject({ status: "draft", label: "Unpack a.txt", ownerId: "owner" });
+    expect(outcome.job.job.draft).toMatchObject({
+      kind: "planTemplate",
+      pluginId: "checksum",
+      pluginVersion: "3.1.0",
+      conflictPolicy: "skip",
+    });
+    expect(unwrap(await jobs.get(outcome.job.job.id)).status).toBe("draft");
+    expect(scheduler.submitted).toEqual([]);
+
+    const refuse = async (answer: PluginAction, capabilities: readonly string[] = ["jobs.drafts"]) => {
+      const result = await (await setup(answer, capabilities)).useCase.execute(
+        OWNER_IDENTITY,
+        "checksum",
+        COMMAND,
+        context,
+      );
+      return result.ok ? undefined : result.error.code;
+    };
+    expect(await refuse({ type: "createDraft", template }, [])).toBe("PLUGIN_ERROR");
+    const undeclared = { ...template, operations: [{ ...template.operations[0], operationId: "pack" }] };
+    expect(await refuse({ type: "createDraft", template: undeclared as typeof template })).toBe(
+      "PLUGIN_ERROR",
+    );
+    const gone = { ...template, operations: [{ ...template.operations[0], inputs: [p("/media/gone.zip")] }] };
+    expect(await refuse({ type: "createDraft", template: gone as typeof template })).toBe("NOT_FOUND");
+    expect(await refuse({ type: "createDraft", template: { ...template, operations: [] } })).toBe(
+      "VALIDATION_ERROR",
+    );
   });
 
   it("refuses an invalid plan, a form, undeclared commands and disabled plugins", async () => {

@@ -36,6 +36,8 @@ const OFFERED_CAPABILITIES: readonly string[] = [
   // M5 layer 6: VFS providers (mounted archives) and plugin operations writing through streams.
   "vfs.provider",
   "operation.streams",
+  // ADR-0027: commands may create jobs that wait for Start.
+  "jobs.drafts",
 ];
 
 const PLUGIN_OFFER: PluginHostOffer = {

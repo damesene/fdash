@@ -206,6 +206,10 @@ export class HttpCoreClient implements CoreClient {
     return this.#caller.call(routes.pasteDraft, { params: { id }, body: request, signal: options.signal });
   }
 
+  startDraft(id: string, request: RouteBody<typeof routes.startDraft>, options: CallOptions = {}) {
+    return this.#caller.call(routes.startDraft, { params: { id }, body: request, signal: options.signal });
+  }
+
   listJobs(statuses?: readonly JobStatusDto[]) {
     return this.#caller.call(routes.listJobs, { query: { status: statuses?.join(",") } });
   }

@@ -131,6 +131,12 @@ const PROBES: Record<keyof UseCases, Probe> = {
         conflictPolicy: "skip",
       }),
     ),
+  startDraft: async (useCases) =>
+    denied(
+      await useCases.startDraft.execute(OWNER_IDENTITY, DRAFT_JOB as JobId, {
+        targetDir: unwrap(VfsPath.parseText("/media/out")),
+      }),
+    ),
   listPlugins: async (useCases) => {
     const listed = await useCases.listPlugins.execute(OWNER_IDENTITY);
     if (!listed.ok) return "denied";

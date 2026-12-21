@@ -14,6 +14,10 @@ import type { PluginCommandContext, PluginOperationDeclaration, PluginView } fro
 import type { StoredPlan } from "../ports/plan-store.ts";
 import type { PluginGuestCall, PluginGuestResults } from "../ports/plugin-host-pool.ts";
 import type { JobDeps, JobView } from "./job-deps.ts";
+import { createTemplateDraft } from "./template-drafts.ts";
+
+/** The capability a plugin declares to create jobs that wait for Start (ADR-0020, ADR-0027). */
+const JOB_DRAFTS_CAPABILITY = "jobs.drafts";
 
 /** What the client does after a plugin command (brief 8.5), with the core's part already done. */
 export type PluginCommandOutcome =
@@ -23,7 +27,9 @@ export type PluginCommandOutcome =
   | { readonly type: "task"; readonly job: JobView }
   /** The plan was validated and stored; the client shows the preview and submits it. */
   | { readonly type: "plan"; readonly plan: StoredPlan }
-  | { readonly type: "openPath"; readonly path: VfsPath };
+  | { readonly type: "openPath"; readonly path: VfsPath }
+  /** A job that waits for Start was created (ADR-0027); it shows on the jobs bar. */
+  | { readonly type: "draft"; readonly job: JobView };
 
 /** Calls into plugin code (`PluginHostCoordinator`). */
 export interface PluginCaller {
@@ -45,7 +51,8 @@ export interface PluginCommandDeps extends JobDeps {
 /**
  * Runs a command a plugin contributes (brief 8.5, 9 `POST /plugins/:id/commands/:commandId`) and
  * does the core's part of its action: a task becomes a queued `pluginTask` job, a plan is checked
- * and stored for the preview (never run without the user's confirmation), a path to open must be
+ * and stored for the preview (never run without the user's confirmation), a plan template becomes
+ * a job waiting for Start (only for a plugin declaring `jobs.drafts`), a path to open must be
  * readable. Only enabled plugins and commands their manifest declares can run.
  */
 export class InvokePluginCommand {
@@ -108,6 +115,24 @@ export class InvokePluginCommand {
       case "submitPlan": {
         const stored = await storePluginPlan(this.#deps, identity, pluginId, value.plan);
         return stored.ok ? ok({ type: "plan", plan: stored.value }) : stored;
+      }
+      case "createDraft": {
+        if (!plugin.value.capabilities.includes(JOB_DRAFTS_CAPABILITY)) {
+          return err(
+            domainError(
+              "PLUGIN_ERROR",
+              `Plugin '${pluginId}' created a waiting job without declaring '${JOB_DRAFTS_CAPABILITY}'`,
+              { pluginId },
+            ),
+          );
+        }
+        const draft = await createTemplateDraft(
+          this.#deps,
+          identity,
+          { id: pluginId, version: plugin.value.version },
+          value.template,
+        );
+        return draft.ok ? ok({ type: "draft", job: draft.value }) : draft;
       }
       case "startTask": {
         const job = createPluginTaskJob({

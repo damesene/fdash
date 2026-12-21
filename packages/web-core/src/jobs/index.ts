@@ -40,4 +40,5 @@ export {
   questionToAsk,
 } from "./job-questions.ts";
 export { type JobsBarItem, type JobsBarKind, jobsBarAllItem, jobsBarItems } from "./jobs-bar.ts";
-export { START_JOB_COMMAND } from "./start-job.ts";
+export { DISCARD_JOB_COMMAND, START_JOB_COMMAND, WAITING_JOB_COMMAND_IDS } from "./start-job.ts";
+export { isWaitingJob, type WaitingJob, waitingJobs } from "./waiting-jobs.ts";

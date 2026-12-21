@@ -32,6 +32,9 @@ describe("generated plugin runtime types", () => {
     expectTypeOf<z.infer<typeof schemas.WriteFileOpSchema>>().toEqualTypeOf<types.WriteFileOp>();
     expectTypeOf<z.infer<typeof schemas.PluginOperationOpSchema>>().toEqualTypeOf<types.PluginOperationOp>();
     expectTypeOf<z.infer<typeof schemas.OperationSchema>>().toEqualTypeOf<types.Operation>();
+    expectTypeOf<z.infer<typeof schemas.TargetPathSchema>>().toEqualTypeOf<types.TargetPath>();
+    expectTypeOf<z.infer<typeof schemas.TemplateOperationSchema>>().toEqualTypeOf<types.TemplateOperation>();
+    expectTypeOf<z.infer<typeof schemas.PlanTemplateSchema>>().toEqualTypeOf<types.PlanTemplate>();
     expectTypeOf<z.infer<typeof schemas.PlanSchema>>().toEqualTypeOf<types.Plan>();
     expectTypeOf<z.infer<typeof schemas.ColumnKindSchema>>().toEqualTypeOf<types.ColumnKind>();
     expectTypeOf<z.infer<typeof schemas.ReportColumnSchema>>().toEqualTypeOf<types.ReportColumn>();

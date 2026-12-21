@@ -165,6 +165,12 @@ export interface CoreClient {
     request: RouteBody<typeof routes.pasteDraft>,
     options?: CallOptions,
   ): Promise<ClientResult<RouteResponse<typeof routes.pasteDraft>>>;
+  /** Start on any job waiting for it (ADR-0027). */
+  startDraft(
+    id: string,
+    request: RouteBody<typeof routes.startDraft>,
+    options?: CallOptions,
+  ): Promise<ClientResult<RouteResponse<typeof routes.startDraft>>>;
   listJobs(statuses?: readonly JobStatusDto[]): Promise<ClientResult<RouteResponse<typeof routes.listJobs>>>;
   getJob(id: string): Promise<ClientResult<RouteResponse<typeof routes.getJob>>>;
   cancelJob(id: string): Promise<ClientResult<RouteResponse<typeof routes.cancelJob>>>;

@@ -9,8 +9,8 @@
  * job list and draws the cards.
  */
 import type { JobDto } from "@fdash/contracts";
-import { type ClipboardDraft, clipboardDrafts } from "../clipboard/clipboard.ts";
 import { isActiveJob, progressFraction, sortJobs } from "./job-list.ts";
+import { type WaitingJob, waitingJobs } from "./waiting-jobs.ts";
 
 /** How long the card of a job that ended well (done or cancelled) stays before it hides. */
 export const JOB_CARD_HIDE_MS = 4000;
@@ -114,14 +114,14 @@ export function jobCards(
 }
 
 /**
- * The jobs list (the corner panel, the phone's sheet): the drafts waiting to be pasted at the top,
+ * The jobs list (the corner panel, the phone's sheet): the jobs waiting for Start at the top,
  * newest first, then the other jobs in the order they came.
  */
 export function jobsPanelList(jobs: readonly JobDto[]): {
-  readonly drafts: readonly ClipboardDraft[];
+  readonly drafts: readonly WaitingJob[];
   readonly jobs: readonly JobDto[];
 } {
-  return { drafts: clipboardDrafts(jobs), jobs: jobs.filter((job) => job.status !== "draft") };
+  return { drafts: waitingJobs(jobs), jobs: jobs.filter((job) => job.status !== "draft") };
 }
 
 /** Milliseconds until the next card hides by itself (the app re-renders then); `undefined`: none will. */
@@ -162,7 +162,7 @@ export function jobsSummary(jobs: readonly JobDto[]): JobsSummary {
   const counts = {
     active: active.length,
     queued: active.filter((job) => job.status === "queued").length,
-    waiting: clipboardDrafts(jobs).length,
+    waiting: waitingJobs(jobs).length,
     failed: jobs.filter(
       (job) => (job.status === "failed" || job.status === "interrupted") && job.retriedAs === undefined,
     ).length,

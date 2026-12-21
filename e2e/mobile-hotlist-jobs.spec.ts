@@ -51,7 +51,7 @@ test("the jobs bar shows a waiting job above the action bar; All jobs opens them
 
   const label = 'Copy "c.txt" to /work/dst';
   await app.jobsBar.expectChips([label, "Copy · c.txt"]);
-  await app.jobsBar.expectAll("1 running, 1 waiting to paste", ["2"]);
+  await app.jobsBar.expectAll("1 running, 1 waiting to start", ["2"]);
   await app.single.checks.expectAboveActionBar(app.jobsBar.region);
   await app.single.touch.tap(app.jobsBar.all);
   await expect(app.jobs.sheet).toBeVisible();
@@ -83,14 +83,14 @@ test("All jobs counts what is pending and failed and opens the jobs, which never
   await app.press("End", "Insert");
   await app.press("Control+c");
   await app.clipboard.expectDrafts([`Copy · ${LONG_FILE_NAME}`]);
-  await app.jobsBar.expectAll("1 running, 1 waiting to paste", ["2"]);
+  await app.jobsBar.expectAll("1 running, 1 waiting to start", ["2"]);
   const target = join(WORK_ROOT, "dst");
   await app.single.goTo("/work/dst");
   await app.single.expectFolder("dst");
   chmodSync(target, 0o555);
   try {
     await app.clipboard.start(`Copy · ${LONG_FILE_NAME}`);
-    await app.jobsBar.expectAll("1 running, 1 waiting to paste, 1 failed", ["2", "1"]);
+    await app.jobsBar.expectAll("1 running, 1 waiting to start, 1 failed", ["2", "1"]);
   } finally {
     chmodSync(target, 0o755);
   }

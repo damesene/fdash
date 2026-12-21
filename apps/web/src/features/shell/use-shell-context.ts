@@ -7,6 +7,7 @@ import {
   CommandRegistry,
   type CoreClientError,
   chooseQuestion,
+  DISCARD_JOB_COMMAND,
   FILE_COMMANDS,
   isWritableLocation,
   JOB_COMMANDS,
@@ -105,6 +106,7 @@ export function useShellContext(deps: ShellContextDeps) {
       ...JOB_COMMANDS,
       ...CLIPBOARD_COMMANDS,
       START_JOB_COMMAND,
+      DISCARD_JOB_COMMAND,
       ...TAB_MENU_COMMANDS,
       ...SHELL_COMMANDS,
     ])

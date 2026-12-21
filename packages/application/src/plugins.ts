@@ -1,4 +1,12 @@
-import type { ConflictPolicy, DomainError, Operation, Plugin, ProviderId, VfsPath } from "@fdash/domain";
+import type {
+  ConflictPolicy,
+  DomainError,
+  Operation,
+  Plugin,
+  ProviderId,
+  TemplateOperation,
+  VfsPath,
+} from "@fdash/domain";
 import type { PluginPermissions } from "./plugins/plugin-manifest.ts";
 
 /**
@@ -21,6 +29,8 @@ export interface PluginView extends Plugin {
   /** Set when applying the pending change at the last start failed. */
   readonly pendingError?: DomainError;
   readonly commands: readonly PluginCommandDeclaration[];
+  /** The capabilities its manifest requires or uses (ADR-0020); none for an invalid manifest. */
+  readonly capabilities: readonly string[];
 }
 
 /** Where a plugin command shows up (brief 8.6). */
@@ -69,6 +79,17 @@ export interface PluginPlanDraft {
   readonly conflictPolicy: ConflictPolicy;
 }
 
+/**
+ * A job a plugin's command creates to wait for Start (ADR-0027): its operations' outputs are names
+ * below the folder chosen at Start. Paths and names are already core values; the operations run as
+ * the proposing plugin's.
+ */
+export interface PluginPlanTemplate {
+  readonly title: string;
+  readonly operations: readonly TemplateOperation[];
+  readonly conflictPolicy: ConflictPolicy;
+}
+
 /** What a plugin command answers (brief 8.5), as the plugin host adapter read it. */
 export type PluginAction =
   | { readonly type: "none" }
@@ -82,7 +103,9 @@ export type PluginAction =
       readonly label?: string;
     }
   | { readonly type: "submitPlan"; readonly plan: PluginPlanDraft }
-  | { readonly type: "openPath"; readonly path: VfsPath };
+  | { readonly type: "openPath"; readonly path: VfsPath }
+  /** A job that waits for Start (API 0.2, capability `jobs.drafts`). */
+  | { readonly type: "createDraft"; readonly template: PluginPlanTemplate };
 
 /** A table a plugin task produced (brief 8.6 reports); cells are text, numbers, booleans or null. */
 export interface JobReport {

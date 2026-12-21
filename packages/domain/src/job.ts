@@ -1,12 +1,15 @@
+import type { ConflictPolicy } from "./conflict.ts";
+import type { EntryName } from "./entry-name.ts";
 import type { DomainError } from "./errors.ts";
 import type { JobId, PlanId, UserId } from "./ids.ts";
+import type { JsonValue } from "./operation.ts";
 import type { Plan } from "./plan.ts";
 import type { VfsPath } from "./vfs-path.ts";
 
 export type JobKind = "plan" | "pluginTask";
 
 export type JobStatus =
-  /** Clipboard copy or cut: sources known, no target yet. */
+  /** Not started: a clipboard copy or cut, or a plugin's plan template; no target yet. */
   | "draft"
   | "queued"
   | "running"
@@ -46,10 +49,40 @@ export interface JobProgress {
   readonly currentItem?: VfsPath;
 }
 
-export interface JobDraft {
+/** A clipboard draft (brief 11.5): Copy or Cut stored, pasted into a folder later. */
+export interface TransferDraft {
+  readonly kind: "transfer";
   readonly mode: "copy" | "cut";
   readonly sources: readonly VfsPath[];
 }
+
+/**
+ * A plugin operation of a plan template: its inputs are fixed, its outputs are names below the
+ * folder chosen at Start (no names: that folder itself).
+ */
+export interface TemplateOperation {
+  readonly operationId: string;
+  readonly input: JsonValue;
+  readonly inputs: readonly VfsPath[];
+  readonly declaredOutputs: readonly (readonly EntryName[])[];
+}
+
+/**
+ * A job a plugin created to wait for Start (ADR-0027, owner decision 2026-12-21): Start runs it
+ * as a plan of `pluginId`'s operations into the folder shown then (`plan-template.ts`).
+ */
+export interface PlanTemplateDraft {
+  readonly kind: "planTemplate";
+  readonly title: string;
+  readonly pluginId: string;
+  /** The plugin version that created it (for the user and the log; Start validates afresh). */
+  readonly pluginVersion: string;
+  readonly operations: readonly TemplateOperation[];
+  readonly conflictPolicy: ConflictPolicy;
+}
+
+/** A job that has not started yet (status `draft`): what it will do once started. */
+export type JobDraft = TransferDraft | PlanTemplateDraft;
 
 /** A plugin task (M5). `input` is validated by the plugin, not by the core. */
 export interface JobTask {
