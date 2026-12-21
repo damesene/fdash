@@ -6,3 +6,4 @@
 export { SqliteDatabase } from "./persistence/sqlite/sqlite-database.ts";
 export { SqliteJobRepository } from "./persistence/sqlite/sqlite-job-repository.ts";
 export { MemoryPlanStore, type MemoryPlanStoreOptions } from "./plans/memory-plan-store.ts";
+export { JsonPluginStateRepository } from "./plugins/json-plugin-state-repository.ts";

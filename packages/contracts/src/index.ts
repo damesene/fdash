@@ -10,6 +10,7 @@ export * from "./path-text.ts";
 export * from "./plans.ts";
 export * from "./plugins/frame-protocol.ts";
 export * from "./plugins/handshake.ts";
+export * from "./plugins/host-link.ts";
 export * from "./plugins/manifest.ts";
 export * from "./plugins/plugin-dto.ts";
 export * from "./plugins/rpc.ts";

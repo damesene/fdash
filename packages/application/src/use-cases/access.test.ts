@@ -11,6 +11,7 @@ import {
 } from "@fdash/domain";
 import { describe, expect, it } from "vitest";
 import { RootResolver } from "../mounts/root-resolver.ts";
+import { PluginManager } from "../plugins/plugin-manager.ts";
 import { FakeClock } from "../testing/fake-clock.ts";
 import { FixedAccessPolicy } from "../testing/fixed-access-policy.ts";
 import { InMemoryRootRegistry } from "../testing/in-memory-root-registry.ts";
@@ -21,6 +22,13 @@ import {
 } from "../testing/in-memory-settings-repositories.ts";
 import { InMemoryVfs } from "../testing/in-memory-vfs.ts";
 import { jobTestDeps } from "../testing/job-test-deps.ts";
+import {
+  discovered,
+  InMemoryPluginDiscovery,
+  InMemoryPluginStateRepository,
+  testPluginManifest,
+} from "../testing/plugin-fakes.ts";
+import { RecordingLogger } from "../testing/recording-logger.ts";
 import { createUseCases, type UseCases } from "./use-cases.ts";
 
 /**
@@ -39,6 +47,7 @@ const INTERRUPTED_JOB = "job-interrupted";
 const FINISHED_JOB = "job-finished";
 const DRAFT_JOB = "job-draft";
 const TAB_SET = "tab-set";
+const PLUGIN = "checksum";
 
 const PROBES: Record<keyof UseCases, Probe> = {
   listRoots: async (useCases) =>
@@ -111,9 +120,16 @@ const PROBES: Record<keyof UseCases, Probe> = {
         conflictPolicy: "skip",
       }),
     ),
+  listPlugins: async (useCases) => {
+    const listed = await useCases.listPlugins.execute(OWNER_IDENTITY);
+    if (!listed.ok) return "denied";
+    return listed.value.plugins.length === 0 ? "nothingVisible" : "allowed";
+  },
+  enablePlugin: async (useCases) => denied(await useCases.enablePlugin.execute(OWNER_IDENTITY, PLUGIN)),
+  disablePlugin: async (useCases) => denied(await useCases.disablePlugin.execute(OWNER_IDENTITY, PLUGIN)),
 };
 
-function build(decision: "allow" | "deny") {
+async function build(decision: "allow" | "deny") {
   const clock = new FakeClock();
   const access = new FixedAccessPolicy(decision);
   const roots = new InMemoryRootRegistry([
@@ -156,6 +172,14 @@ function build(decision: "allow" | "deny") {
     { id: TAB_SET, ownerId: OWNER_IDENTITY.id, name: "Saved", panels: [[file], []], updatedAt: 0 },
     undefined,
   );
+  const plugins = new PluginManager({
+    discovery: new InMemoryPluginDiscovery([discovered(testPluginManifest(PLUGIN))]),
+    state: new InMemoryPluginStateRepository(),
+    events: jobDeps.events,
+    logger: new RecordingLogger(),
+    offer: { sdkVersions: ["0.1.0"], capabilities: [] },
+  });
+  unwrap(await plugins.load());
   return {
     access,
     useCases: createUseCases({
@@ -166,26 +190,27 @@ function build(decision: "allow" | "deny") {
       tabSets,
       bookmarks: new InMemoryBookmarkRepository(),
       ...jobDeps,
+      plugins,
     }),
   };
 }
 
 describe("access policy coverage", () => {
-  it("has a probe for every use case", () => {
-    expect(Object.keys(build("allow").useCases).sort()).toEqual(Object.keys(PROBES).sort());
+  it("has a probe for every use case", async () => {
+    expect(Object.keys((await build("allow")).useCases).sort()).toEqual(Object.keys(PROBES).sort());
   });
 
   it.each(Object.entries(PROBES))(
     "%s refuses or hides everything under a deny-all policy",
     async (_name, probe) => {
-      const { access, useCases } = build("deny");
+      const { access, useCases } = await build("deny");
       expect(await probe(useCases)).not.toBe("allowed");
       expect(access.checks.length).toBeGreaterThan(0);
     },
   );
 
   it.each(Object.entries(PROBES))("%s works under the v1 allow-all policy", async (_name, probe) => {
-    const { access, useCases } = build("allow");
+    const { access, useCases } = await build("allow");
     expect(await probe(useCases)).toBe("allowed");
     expect(access.checks.length).toBeGreaterThan(0);
   });

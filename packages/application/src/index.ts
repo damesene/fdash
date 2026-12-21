@@ -24,16 +24,29 @@ export {
   setClientMounts,
 } from "./mounts/mount-table.ts";
 export { RootResolver, type RootResolverOptions } from "./mounts/root-resolver.ts";
+export type { PluginHostOffer } from "./plugins/check-manifest.ts";
+export { type CrashPolicy, DEFAULT_CRASH_POLICY } from "./plugins/crash-policy.ts";
+export {
+  type PluginDirectory,
+  PluginHostCoordinator,
+  type PluginHostCoordinatorDeps,
+  type PluginHostLimits,
+} from "./plugins/plugin-host-coordinator.ts";
+export { PluginManager, type PluginManagerDeps } from "./plugins/plugin-manager.ts";
+export type {
+  PluginContributions,
+  PluginManifestInfo,
+  PluginPermissions,
+} from "./plugins/plugin-manifest.ts";
 export type {
   FileSignature,
   PluginAction,
   PluginColumnValue,
   PluginCommandContext,
-  PluginDescriptor,
   PluginError,
   PluginOperationDeclaration,
   PluginPendingChange,
-  PluginState,
+  PluginView,
   VfsProviderDeclaration,
 } from "./plugins.ts";
 export type * from "./ports/index.ts";
@@ -62,6 +75,7 @@ export {
 export type { DraftMode } from "./use-cases/drafts.ts";
 export type { JobView } from "./use-cases/job-deps.ts";
 export { ListRoots } from "./use-cases/list-roots.ts";
+export type { PluginAdmin, PluginList } from "./use-cases/plugins.ts";
 export type { PlanRequest } from "./use-cases/prepare-plan.ts";
 export type { UploadRequest } from "./use-cases/upload-file.ts";
 export { createUseCases, type UseCaseDeps, type UseCases } from "./use-cases/use-cases.ts";

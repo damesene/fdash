@@ -2,18 +2,40 @@ import type { DomainError, Result } from "@fdash/domain";
 
 /** Why a plugin host process ended. */
 export type PluginHostExitReason =
-  /** Stopped on request (idle shutdown, plugin disabled, server shutdown). */
+  /** Stopped on request (idle shutdown, plugin disabled, killed after a timeout, shutdown). */
   | "stopped"
   /** Exited without being asked (non-zero exit, signal, out of memory). */
   | "crashed"
   /** Sent an invalid message and was killed. */
   | "protocolError";
 
+/** What a host needs to load a plugin. `location` comes from `PluginDiscovery`, opaque here. */
+export interface PluginHostSpec {
+  readonly pluginId: string;
+  readonly version: string;
+  readonly location: string;
+  /** Server entry relative to `location`. */
+  readonly serverEntry: string;
+  readonly runtime: "js" | "wasm";
+  /** True when the manifest lists network hosts; the host then may open connections (brief 8.8). */
+  readonly network: boolean;
+}
+
+/** The plugin's answer to the host's `hello` (ADR-0020), as the adapter validated it. */
+export interface PluginHelloAnswer {
+  /** SDK version the plugin was built against. */
+  readonly sdkVersion: string;
+  readonly requires: readonly string[];
+  readonly uses: readonly string[];
+}
+
 /** A method call into plugin code. `method` is one of the host methods of the plugin RPC contract. */
 export interface PluginHostCall {
   readonly pluginId: string;
   readonly method: string;
   readonly params: unknown;
+  /** Who the call acts for (ADR-0020); always the owner in v1. */
+  readonly caller: { readonly userId: string; readonly displayName: string };
   readonly timeoutMs: number;
 }
 
@@ -33,35 +55,45 @@ export type PluginHostEvent =
 
 /**
  * Starts, calls and releases plugin hosts. Process mechanics only: when to activate, idle shutdown,
- * crash counting, backoff and auto-disable belong to the application's plugin coordinator (ADR-0011,
- * mirroring `JobCoordinator` and `WorkerPool` in ADR-0007).
+ * crash counting, backoff, capability checks and auto-disable belong to the application's
+ * `PluginHostCoordinator` (ADR-0011, mirroring `JobCoordinator` and `WorkerPool` in ADR-0007).
  *
  * The coordinator thinks in plugins, never in processes: whether one host serves one plugin or
- * several is this adapter's decision, invisible to the coordinator. Draft for M5.
+ * several is this adapter's decision, invisible to the coordinator.
  *
  * Promises:
- * - Hosts run with the Node permission model and the granted permissions of their plugins only.
+ * - Hosts run with the Node permission model: read access to the host's own code and the plugin's
+ *   folder only, network only when `spec.network`, no writes, child processes or workers.
  * - Every message from a host is validated; an invalid one kills the host (`protocolError`).
- * - Calls never throw; timeout, crash or an invalid response fail with `PLUGIN_ERROR`.
+ * - Calls never throw. A call that gets no answer within `timeoutMs` fails with `PLUGIN_ERROR` and
+ *   `details.reason: "timeout"`; a crash during a call or an invalid result fails with
+ *   `PLUGIN_ERROR` too. The host is not stopped by a timeout; the coordinator decides.
  */
 export interface PluginHostPool {
   /** Receives events of every host. Set once by the coordinator. */
   onEvent(listener: (event: PluginHostEvent) => void): void;
 
   /**
-   * Makes sure `pluginId` is loaded in a host (starting one or loading it into a shared host) and
-   * calls `activate`. Idempotent for an active plugin.
+   * Loads the plugin into a host (starting one when needed), exchanges `hello` and `helloReply`,
+   * and answers the plugin's reply. The plugin's own `activate` is the coordinator's next call.
+   * Errors: `PLUGIN_ERROR` when the host cannot start, the plugin cannot be loaded or the handshake
+   * fails or times out (`details.reason`); no host keeps running for the plugin then, and no
+   * `exited` event is needed to learn about it.
    */
-  activate(pluginId: string): Promise<Result<void, DomainError>>;
+  activate(spec: PluginHostSpec): Promise<Result<PluginHelloAnswer, DomainError>>;
 
-  /** Calls a method of an active plugin. Returns the raw JSON-RPC result for the caller to validate. */
+  /** Calls a method of an active plugin. Returns the raw result for the caller to validate. */
   call(request: PluginHostCall): Promise<Result<unknown, DomainError>>;
 
   /**
-   * Deactivates one plugin (disable, idle shutdown, before a live package change). A host that serves
-   * no plugin any more is stopped; other plugins of a shared host keep running.
+   * Deactivates one plugin (disable, idle shutdown). A host that serves no plugin any more is asked
+   * to end and is killed when it does not within a grace period; other plugins of a shared host keep
+   * running. Resolves when the plugin is unloaded.
    */
   release(pluginId: string): Promise<void>;
+
+  /** Kills the host of a plugin at once (it hung). Resolves when it has exited. */
+  kill(pluginId: string): Promise<void>;
 
   /** Stops every host. Called once at shutdown. */
   stopAll(): Promise<void>;

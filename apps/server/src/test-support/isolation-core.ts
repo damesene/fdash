@@ -13,6 +13,7 @@ import {
   WORKER_JOB_ARG,
 } from "@fdash/adapters-node";
 import { MemoryPlanStore, SqliteDatabase, SqliteJobRepository } from "@fdash/adapters-node/server";
+import type { CrashPolicy } from "@fdash/application";
 import {
   FakeIdentityProvider,
   FixedAccessPolicy,
@@ -22,17 +23,22 @@ import {
   RecordingLogger,
 } from "@fdash/application/testing";
 import { type JobId, type JobStatus, OWNER_IDENTITY, unwrap } from "@fdash/domain";
-import { type Core, createCore } from "../core/bootstrap.ts";
+import { type Core, createCore, type PluginDependencies } from "../core/bootstrap.ts";
+import { nodePluginDependencies } from "../plugins/plugin-dependencies.ts";
 
 /** The real worker entry, run from TypeScript source like the server under test. */
 export const WORKER_ENTRY = fileURLToPath(new URL("../../../worker/src/main.ts", import.meta.url));
+/** The real plugin host entry, run from TypeScript source. */
+export const PLUGIN_HOST_ENTRY = fileURLToPath(new URL("../../../plugin-host/src/main.ts", import.meta.url));
+/** The repository, which a host run from sources reads (its code and dependencies). */
+const REPOSITORY = fileURLToPath(new URL("../../../../", import.meta.url));
 
 export interface IsolationCore {
   readonly core: Core;
   /** What the core and the pool logged, for diagnosing a failed test. */
   readonly logger: RecordingLogger;
-  /** Closes the database; the pool's workers must have ended. */
-  close(): void;
+  /** Stops plugin hosts and closes the database; the pool's workers must have ended. */
+  close(): Promise<void>;
 }
 
 /**
@@ -42,7 +48,13 @@ export interface IsolationCore {
  */
 export async function createIsolationCore(
   dir: string,
-  options: { readonly heartbeatTimeoutMs?: number } = {},
+  options: {
+    readonly heartbeatTimeoutMs?: number;
+    /** Built-in plugins for the plugin isolation tests; none by default. */
+    readonly builtinPluginsDir?: string;
+    readonly pluginCallTimeoutMs?: number;
+    readonly pluginCrashPolicy?: CrashPolicy;
+  } = {},
 ): Promise<IsolationCore> {
   const logger = new RecordingLogger();
   const roots = await LocalRootRegistry.open([{ id: "media", path: join(dir, "media"), writable: true }]);
@@ -87,9 +99,31 @@ export async function createIsolationCore(
       jobRetentionMs: 30 * 24 * 60 * 60 * 1000,
       draftExpiryMs: 24 * 60 * 60 * 1000,
     },
+    plugins: withCrashPolicy(
+      nodePluginDependencies({
+        configDir: dir,
+        builtinDir: options.builtinPluginsDir ?? join(dir, "builtin-plugins"),
+        hostEntry: PLUGIN_HOST_ENTRY,
+        runtimeArgs: ["--conditions=@fdash/source"],
+        hostReadPaths: [REPOSITORY],
+        version: "test",
+        logger,
+        callTimeoutMs: options.pluginCallTimeoutMs ?? 5_000,
+        idleMs: 60_000,
+      }),
+      options.pluginCrashPolicy,
+    ),
   });
+  unwrap(await core.plugins.load());
   await core.coordinator.start();
-  return { core, logger, close: () => database.close() };
+  return {
+    core,
+    logger,
+    close: async () => {
+      await core.pluginHosts.stopAll();
+      database.close();
+    },
+  };
 }
 
 /** Waits until the job reaches one of `statuses`; fails after `timeoutMs`. */
@@ -102,4 +136,8 @@ export async function untilStatus(core: Core, id: JobId, statuses: readonly JobS
       throw new Error(`Job is still ${view.job.status}, expected ${statuses.join(" or ")}`);
     await new Promise((resolve) => setTimeout(resolve, 50));
   }
+}
+
+function withCrashPolicy(deps: PluginDependencies, crashPolicy: CrashPolicy | undefined): PluginDependencies {
+  return crashPolicy === undefined ? deps : { ...deps, limits: { ...deps.limits, crashPolicy } };
 }

@@ -1,0 +1,69 @@
+import { join } from "node:path";
+import {
+  ForkPluginHostPool,
+  ForkProcessLauncher,
+  FsPluginDiscovery,
+  SYSTEM_POOL_TIMERS,
+} from "@fdash/adapters-node";
+import { JsonPluginStateRepository } from "@fdash/adapters-node/server";
+import { DEFAULT_CRASH_POLICY, type Logger, type PluginHostOffer } from "@fdash/application";
+import { PLUGIN_SDK_VERSIONS } from "@fdash/contracts";
+import type { PluginDependencies } from "../core/bootstrap.ts";
+
+/**
+ * Host capabilities this build offers plugins (ADR-0020). Each M5 layer adds the names it
+ * implements (m5-plan): a plugin requiring one that is not here is refused with a clear reason
+ * instead of failing on its first call. Append only.
+ */
+const OFFERED_CAPABILITIES: readonly string[] = [];
+
+const PLUGIN_OFFER: PluginHostOffer = {
+  sdkVersions: PLUGIN_SDK_VERSIONS,
+  capabilities: OFFERED_CAPABILITIES,
+};
+
+export interface PluginWiringOptions {
+  /** The configuration folder: installed plugins in `plugins/<id>/<version>/`, state in `plugins/state.json`. */
+  readonly configDir: string;
+  /** Built-in plugins shipped with fdash (`<app>/plugins`). */
+  readonly builtinDir: string;
+  /** The plugin host entry (`apps/plugin-host/dist/main.js`). */
+  readonly hostEntry: string;
+  /** What the host's own code needs to read (the application folder with its dependencies). */
+  readonly hostReadPaths: readonly string[];
+  readonly runtimeArgs?: readonly string[];
+  /** Build version announced to plugins in `hello`. */
+  readonly version: string;
+  readonly logger: Logger;
+  readonly callTimeoutMs: number;
+  readonly idleMs: number;
+}
+
+/** The Node adapters of the plugin ports, as the server and its process tests wire them. */
+export function nodePluginDependencies(options: PluginWiringOptions): PluginDependencies {
+  return {
+    discovery: new FsPluginDiscovery({
+      builtinDir: options.builtinDir,
+      installedDir: join(options.configDir, "plugins"),
+      logger: options.logger,
+    }),
+    state: new JsonPluginStateRepository(options.configDir),
+    hosts: new ForkPluginHostPool({
+      launcher: new ForkProcessLauncher(),
+      hostEntry: options.hostEntry,
+      ...(options.runtimeArgs === undefined ? {} : { runtimeArgs: options.runtimeArgs }),
+      hostReadPaths: options.hostReadPaths,
+      hello: { hostVersion: options.version, ...PLUGIN_OFFER },
+      logger: options.logger,
+      timers: SYSTEM_POOL_TIMERS,
+      handshakeTimeoutMs: Math.max(options.callTimeoutMs, 10_000),
+      stopGraceMs: 2_000,
+    }),
+    offer: PLUGIN_OFFER,
+    limits: {
+      callTimeoutMs: options.callTimeoutMs,
+      idleMs: options.idleMs,
+      crashPolicy: DEFAULT_CRASH_POLICY,
+    },
+  };
+}

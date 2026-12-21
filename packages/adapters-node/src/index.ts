@@ -9,6 +9,8 @@ export {
 export { type EventListener, InProcessEventBus } from "./events/in-process-event-bus.ts";
 export { AllowAllAccessPolicy } from "./identity/allow-all-access-policy.ts";
 export { SingleUserIdentityProvider } from "./identity/single-user-identity-provider.ts";
+export { ForkPluginHostPool, type ForkPluginHostPoolOptions } from "./plugins/fork-plugin-host-pool.ts";
+export { FsPluginDiscovery, type FsPluginDiscoveryOptions } from "./plugins/fs-plugin-discovery.ts";
 export { ForkProcessLauncher, permissionArgs } from "./process/fork-process-launcher.ts";
 export { ForkWorkerPool, heartbeatIntervalFor, WORKER_JOB_ARG } from "./process/fork-worker-pool.ts";
 export {
