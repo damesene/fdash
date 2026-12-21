@@ -1,6 +1,6 @@
-import type { CoreClient, UploadFile } from "@fdash/web-core";
+import type { CoreClient } from "@fdash/web-core";
 import { describe, expect, it } from "vitest";
-import { executeFileAction, uploadFiles } from "./file-actions.ts";
+import { executeFileAction } from "./file-actions.ts";
 
 const plan = {
   id: "p1",
@@ -34,14 +34,6 @@ function fakeCore(submit: "ok" | "fail") {
         : { ok: false, error: { kind: "api", code: "PLAN_EXPIRED", message: "expired" } };
     },
     discardPlan: async (id: string) => (calls.push(`discard ${id}`), { ok: true, value: null }),
-    upload: async (_dir: string, file: UploadFile, conflict: string) => {
-      calls.push(`upload ${file.name} ${conflict}`);
-      if (file.name === "taken" && conflict === "fail") {
-        return { ok: false, error: { kind: "api", code: "ALREADY_EXISTS", message: "exists" } };
-      }
-      if (file.name === "broken") return { ok: false, error: { kind: "network", message: "offline" } };
-      return { ok: true, value: {} };
-    },
   } as unknown as CoreClient;
   return { client, calls };
 }
@@ -121,32 +113,5 @@ describe("file actions", () => {
     const result = await executeFileAction(client, { kind: "delete", items: [a] }, {});
     expect(result).toMatchObject({ ok: false, error: { code: "PLAN_EXPIRED" } });
     expect(calls.at(-1)).toBe("discard p1");
-  });
-
-  it("uploads files, collecting existing names to ask about and reporting failures", async () => {
-    const { client, calls } = fakeCore("ok");
-    const files = ["new", "taken", "broken"].map((name) => ({ name, size: 1 }));
-    const outcome = await uploadFiles(client, docs, files, "fail");
-    expect(outcome).toEqual({
-      uploaded: 1,
-      conflicts: [{ name: "taken", size: 1 }],
-      errors: [{ name: "broken", error: { kind: "network", message: "offline" } }],
-    });
-    expect(await uploadFiles(client, docs, outcome.conflicts, "rename")).toEqual({
-      uploaded: 1,
-      conflicts: [],
-      errors: [],
-    });
-    expect(await uploadFiles(client, docs, outcome.conflicts, "skip")).toEqual({
-      uploaded: 0,
-      conflicts: [],
-      errors: [],
-    });
-    expect(calls).toEqual([
-      "upload new fail",
-      "upload taken fail",
-      "upload broken fail",
-      "upload taken rename",
-    ]);
   });
 });

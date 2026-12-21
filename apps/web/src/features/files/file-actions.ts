@@ -1,18 +1,5 @@
-import {
-  type ConflictPolicyDto,
-  formatPathText,
-  type JobDto,
-  type PathSegmentDto,
-  type VfsPathDto,
-} from "@fdash/contracts";
-import type {
-  CallOptions,
-  ClientResult,
-  CoreClient,
-  CoreClientError,
-  FileAction,
-  UploadFile,
-} from "@fdash/web-core";
+import type { ConflictPolicyDto, JobDto, PathSegmentDto, VfsPathDto } from "@fdash/contracts";
+import type { CallOptions, ClientResult, CoreClient, FileAction } from "@fdash/web-core";
 
 /** What the user filled in the dialog of an action. */
 export interface ActionInput {
@@ -70,32 +57,4 @@ function preparePlan(client: CoreClient, action: DialogAction, input: ActionInpu
     case "delete":
       return client.deletePlan({ paths: action.items.map((item) => item.path) }, options);
   }
-}
-
-export interface UploadOutcome {
-  readonly uploaded: number;
-  /** Files whose name exists already (asked about with `fail`). */
-  readonly conflicts: readonly UploadFile[];
-  readonly errors: readonly { readonly name: string; readonly error: CoreClientError }[];
-}
-
-/** Uploads files one after another; existing names are collected for the user to decide. */
-export async function uploadFiles(
-  client: CoreClient,
-  dir: VfsPathDto,
-  files: readonly UploadFile[],
-  conflict: "fail" | "overwrite" | "rename" | "skip",
-): Promise<UploadOutcome> {
-  let uploaded = 0;
-  const conflicts: UploadFile[] = [];
-  const errors: { name: string; error: CoreClientError }[] = [];
-  if (conflict === "skip") return { uploaded, conflicts, errors };
-  for (const file of files) {
-    const result = await client.upload(formatPathText(dir), file, conflict);
-    if (result.ok) uploaded += 1;
-    else if (result.error.kind === "api" && result.error.code === "ALREADY_EXISTS" && conflict === "fail") {
-      conflicts.push(file);
-    } else errors.push({ name: file.name, error: result.error });
-  }
-  return { uploaded, conflicts, errors };
 }

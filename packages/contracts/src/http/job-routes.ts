@@ -1,8 +1,11 @@
 import { z } from "zod";
+import { IdSchema } from "../common.ts";
 import {
   AddToDraftRequestSchema,
   ClearFinishedJobsResponseSchema,
   CreateDraftRequestSchema,
+  CreateUploadRequestSchema,
+  CreateUploadResponseSchema,
   JobAnswerSchema,
   JobReportSchema,
   JobSchema,
@@ -10,6 +13,7 @@ import {
   PasteDraftRequestSchema,
   StartDraftRequestSchema,
   SubmitJobRequestSchema,
+  UploadFileResponseSchema,
 } from "../jobs.ts";
 import {
   CreateFolderPlanRequestSchema,
@@ -174,6 +178,31 @@ export const jobRoutes = {
     path: "/jobs/clear-finished",
     response: ClearFinishedJobsResponseSchema,
     mutating: true,
+  },
+  /**
+   * Starts an upload as one job (API 2.2, ADR-0029): checks the names, creates the folders and
+   * answers the job, or the files whose names exist (policy `ask`).
+   */
+  createUploadJob: {
+    method: "POST",
+    path: "/jobs/upload",
+    body: CreateUploadRequestSchema,
+    response: CreateUploadResponseSchema,
+    mutating: true,
+    bodyLimitBytes: LARGE_BODY_LIMIT_BYTES,
+  },
+  /**
+   * Streams file `index` of an upload job (API 2.2); the body is the raw bytes. Files go in order,
+   * one at a time; a file received already is answered again without writing (idempotent by
+   * index). Cancelling the job stops it.
+   */
+  sendUploadFile: {
+    method: "PUT",
+    path: "/jobs/:id/files/:index",
+    params: z.object({ id: IdSchema, index: z.string().regex(/^(0|[1-9][0-9]{0,8})$/) }),
+    response: UploadFileResponseSchema,
+    mutating: true,
+    streaming: "request",
   },
   // Controlled restart (brief 8.4). Used from M5, when plugin changes need it.
 } as const satisfies Record<string, RouteContract>;

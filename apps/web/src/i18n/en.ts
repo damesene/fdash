@@ -107,6 +107,7 @@ export const EN = {
       delete: "Delete · {{what}}",
       rename: "Rename · {{what}}",
       newFolder: "New folder · {{what}}",
+      upload: "Upload · {{what}}",
       plugin: "{{title}} · {{what}}",
     },
     long: {
@@ -116,6 +117,7 @@ export const EN = {
       rename: 'Rename {{what}} to "{{newName}}"',
       newFolder_one: "Create folder {{what}}",
       newFolder_other: "Create {{count}} folders in {{target}}",
+      upload: "Upload {{what}} to {{target}}",
     },
   },
   clipboard: {
@@ -256,13 +258,9 @@ export const EN = {
     conflictTitle: "Files exist",
     conflictQuestion_one: "{{count}} file already exists in this folder.",
     conflictQuestion_other: "{{count}} files already exist in this folder.",
-    running_one: "Uploading {{count}} file…",
-    running_other: "Uploading {{count}} files…",
-    done_one: "Uploaded {{count}} file.",
-    done_other: "Uploaded {{count}} files.",
-    failed_one: "Uploaded {{uploaded}} of {{count}} file; {{failed}} failed: {{message}}",
-    failed_other: "Uploaded {{uploaded}} of {{count}} files; {{failed}} failed: {{message}}",
-    unreadable: "{{name}} could not be read",
+    failed: "The upload could not start: {{message}}",
+    unreadable_one: "{{name}} could not be read and was not uploaded.",
+    unreadable_other: "{{count}} dropped items could not be read and were not uploaded, {{name}} among them.",
     busy: "An upload is already running; the dropped files were not uploaded.",
   },
   share: {
@@ -495,6 +493,8 @@ export const EN = {
     WORKER_UNRESPONSIVE: "The job's worker process stopped responding.",
     PROTOCOL_ERROR: "fdash parts could not understand each other; reload the page.",
     PLAN_EXPIRED: "The prepared action expired; start it again.",
+    UPLOAD_INTERRUPTED:
+      "The upload stopped: the browser stopped sending or fdash restarted; upload the files again.",
     network: "fdash cannot be reached; check the connection.",
     protocol: "fdash answered something unexpected; reload the page.",
   },

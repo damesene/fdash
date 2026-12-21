@@ -2,6 +2,7 @@ import {
   createDraftJob,
   createPlan,
   createPlanJob,
+  createUploadJob,
   type JobId,
   type JobStatus,
   OWNER_IDENTITY,
@@ -48,6 +49,7 @@ const INTERRUPTED_JOB = "job-interrupted";
 const FINISHED_JOB = "job-finished";
 const FAILED_JOB = "job-failed";
 const DRAFT_JOB = "job-draft";
+const UPLOAD_JOB = "job-upload";
 const TAB_SET = "tab-set";
 const PLUGIN = "checksum";
 const COMMAND = "checksum.sha256";
@@ -104,6 +106,26 @@ const PROBES: Record<keyof UseCases, Probe> = {
         })(),
         conflict: "fail",
       }),
+    ),
+  createUploadJob: async (useCases) =>
+    denied(
+      await useCases.createUploadJob.execute(OWNER_IDENTITY, {
+        target: unwrap(VfsPath.parseText("/media/out")),
+        files: [{ path: ["u.txt" as never], size: 1 }],
+        folders: [],
+        conflictPolicy: "ask",
+      }),
+    ),
+  sendUploadFile: async (useCases) =>
+    denied(
+      await useCases.sendUploadFile.execute(
+        OWNER_IDENTITY,
+        UPLOAD_JOB as JobId,
+        0,
+        (async function* () {
+          yield new Uint8Array([1]);
+        })(),
+      ),
     ),
   discardJob: async (useCases) =>
     denied(await useCases.discardJob.execute(OWNER_IDENTITY, FINISHED_JOB as JobId)),
@@ -201,6 +223,18 @@ async function build(decision: "allow" | "deny") {
         now: 0,
         isCaseSensitive: () => true,
       }),
+    ),
+  );
+  const upload = {
+    target: unwrap(VfsPath.parseText("/media/out")),
+    files: [{ path: ["sent.txt" as never], size: 1 }],
+    folders: [],
+    conflictPolicy: "ask" as const,
+  };
+  unwrap(
+    await jobDeps.uploads.startUpload(
+      unwrap(createUploadJob({ id: UPLOAD_JOB as JobId, ownerId: OWNER_IDENTITY.id, run: upload, now: 0 })),
+      upload,
     ),
   );
   const tabSets = new InMemoryTabSetRepository();

@@ -7,14 +7,14 @@ import type { DroppedItems } from "../drag/drag-environment.ts";
 import type { DirectDrop } from "../drag/dragged.ts";
 import { HAPTIC_MS } from "../gestures/haptics.ts";
 import { rememberJob } from "../jobs/use-jobs.ts";
-import { prepareDroppedUpload } from "./drop-upload.ts";
+import { droppedUpload } from "./drop-upload.ts";
 import { executeFileAction } from "./file-actions.ts";
 import type { FileActionEvents, useFileActions } from "./use-file-actions.ts";
 
 /**
  * What a drop does (owner decisions 2026-12-20 and 2026-12-21): dragged items are copied or
  * moved as a job, at once with the mouse or as chosen in a finger's drop menu (a name conflict is
- * asked by the job); files from the computer are uploaded, their folders created first.
+ * asked by the job); files from the computer are uploaded as one job with their folders.
  */
 export function useDropActions(
   platform: Pick<Platform, "vibrate">,
@@ -42,20 +42,21 @@ export function useDropActions(
 
   /**
    * Files dropped from the computer: the upload is taken at once (a drop while another upload runs
-   * or waits is refused with a notice), then the drop is read, its folders created and its files
-   * uploaded; what could not be read is reported with the upload.
+   * or waits is refused with a notice), then the drop is read and uploaded as one job, its folders
+   * with it; what could not be read is reported.
    */
   const uploadDropped = useCallback(
     (targetDir: VfsPathDto, items: Promise<DroppedItems>) => {
       const started = uploads.uploadPrepared(async () => {
         const dropped = await items;
-        const groups = await prepareDroppedUpload(client, targetDir, dropped);
-        if (!groups.ok) return groups;
-        return { ok: true, value: { groups: groups.value, unreadable: dropped.unreadable } };
+        return {
+          ok: true,
+          value: { items: droppedUpload(targetDir, dropped), unreadable: dropped.unreadable },
+        };
       });
       if (!started) events.onUploadBusy();
     },
-    [client, events, uploads],
+    [events, uploads],
   );
 
   return { transferNow, uploadDropped };

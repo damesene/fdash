@@ -1,7 +1,6 @@
 import {
   API_PREFIX,
   encodeQuery,
-  formatSegmentText,
   type JobAnswerDto,
   type JobStatusDto,
   type RouteBody,
@@ -246,13 +245,18 @@ export class HttpCoreClient implements CoreClient {
     return this.#caller.call(routes.clearFinishedJobs, {});
   }
 
-  async upload(dir: string, file: UploadFile, conflict: "fail" | "overwrite" | "rename") {
+  createUploadJob(request: RouteBody<typeof routes.createUploadJob>, options: CallOptions = {}) {
+    return this.#caller.call(routes.createUploadJob, { body: request, signal: options.signal });
+  }
+
+  async sendUploadFile(id: string, index: number, file: UploadFile, options: CallOptions = {}) {
     if (!(file instanceof Blob)) {
       return { ok: false as const, error: { kind: "protocol" as const, message: "Not a browser file" } };
     }
-    return this.#caller.call(routes.upload, {
-      query: { dir, name: formatSegmentText(file.name), conflict },
+    return this.#caller.call(routes.sendUploadFile, {
+      params: { id, index: String(index) },
       raw: file,
+      signal: options.signal,
     });
   }
 }

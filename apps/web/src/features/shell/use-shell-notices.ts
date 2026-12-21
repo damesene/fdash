@@ -26,16 +26,10 @@ export function useShellNotices(options: {
   const fileEvents = useMemo(
     (): FileActionEvents => ({
       onStarted: (label) => setNotice(t("jobs.started", { label: jobName(t, label) })),
-      onUploading: (count) => setNotice(t("upload.running", { count })),
-      onUploaded: ({ uploaded, errors, unreadable }, total) => {
-        const first = errors[0];
-        const failed = errors.length + unreadable.length;
-        // The first reason: a failed upload, else an item of the drop that could not be read.
-        const message =
-          first === undefined ? t("upload.unreadable", { name: unreadable[0] }) : errorText(t, first.error);
-        if (failed === 0) setNotice(t("upload.done", { count: uploaded }));
-        else setNotice(t("upload.failed", { count: total, uploaded, failed, message }), "error");
-      },
+      // An upload is a job (ADR-0029): its start and its end are said like any job's.
+      onUnreadable: (paths) =>
+        setNotice(t("upload.unreadable", { count: paths.length, name: paths[0] ?? "" }), "error"),
+      onUploadFailed: (error) => setNotice(t("upload.failed", { message: errorText(t, error) }), "error"),
       onUploadBusy: () => setNotice(t("upload.busy")),
       onSubmitted: (action) => {
         if (action.kind === "transfer" || action.kind === "delete") clearSelection();

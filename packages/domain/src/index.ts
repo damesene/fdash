@@ -135,6 +135,17 @@ export {
   satisfiesRange,
 } from "./semver.ts";
 export {
+  createUploadJob,
+  MAX_UPLOAD_ITEMS,
+  type UploadConflictPolicy,
+  type UploadFileSpec,
+  type UploadInterruption,
+  type UploadRun,
+  uploadFolders,
+  uploadInterrupted,
+  uploadLabel,
+} from "./upload-job.ts";
+export {
   decodeSegment,
   encodeSegment,
   MAX_MOUNT_DEPTH,

@@ -313,6 +313,16 @@ export class FdashApp {
     );
   }
 
+  /**
+   * Uploads files from the disk (absolute paths) through the app menu's Upload and the file
+   * chooser, for files too large to pass as a buffer.
+   */
+  async uploadFromDisk(paths: readonly string[]): Promise<void> {
+    const chooser = this.#page.waitForEvent("filechooser");
+    await this.header.choose("Upload");
+    await (await chooser).setFiles([...paths]);
+  }
+
   /** The button of the notice offering a reload to a newer build. */
   get reloadButton(): Locator {
     return this.#page.getByRole("button", { name: "Reload", exact: true });

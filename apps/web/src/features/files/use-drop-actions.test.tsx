@@ -20,9 +20,8 @@ function events(): FileActionEvents & { readonly log: string[] } {
   return {
     log,
     onStarted: (label) => void log.push(`started ${label.kind === "text" ? label.text : label.kind}`),
-    onUploading: (count) => void log.push(`uploading ${count}`),
-    onUploaded: (report, total) =>
-      void log.push(`uploaded ${report.uploaded}/${total}, ${report.unreadable.length} unreadable`),
+    onUnreadable: (paths) => void log.push(`unreadable ${paths.join(", ")}`),
+    onUploadFailed: (error) => void log.push(`upload failed ${error.message}`),
     onSubmitted: (action) => void log.push(`submitted ${action.kind}`),
     onAbandoned: (action) => void log.push(`abandoned ${action.kind}`),
     onFailed: (error) => void log.push(`failed ${error.message}`),
@@ -63,28 +62,38 @@ const dropped = (...names: string[]): DroppedItems => ({
   unreadable: [],
 });
 
+const uploadJob = {
+  id: "u1",
+  kind: "upload",
+  status: "running",
+  label: { kind: "upload", items: { names: [], count: 1 }, target: dst },
+  progress: { phase: "working", bytesDone: 0, itemsDone: 0 },
+  createdAt: 1,
+  attempt: 1,
+};
+
+/** A core whose uploads start (unless `create` answers otherwise) and take every file. */
 function uploadClient(overrides: Record<string, unknown> = {}) {
-  const upload = vi.fn(async (_dir: string, uploaded: File) => ({
-    ok: true,
-    value: { name: uploaded.name },
-  }));
+  const created: { files: { path: string[] }[]; folders: string[][] }[] = [];
+  const sent: string[] = [];
   const client = {
-    upload,
-    foldersPlan: vi.fn(async () => ({ ok: true, value: plan })),
-    submitJob: vi.fn(async () => ({ ok: true, value: job })),
-    getJob: vi.fn(async () => ({ ok: true, value: { ...job, status: "succeeded" } })),
-    discardPlan: vi.fn(async () => ({ ok: true, value: null })),
+    createUploadJob: vi.fn(async (body: (typeof created)[number]) => {
+      created.push(body);
+      return { ok: true, value: { outcome: "started", job: uploadJob } };
+    }),
+    sendUploadFile: vi.fn(async (_id: string, _index: number, uploaded: File) => {
+      sent.push(uploaded.name);
+      return { ok: true, value: { job: uploadJob } };
+    }),
+    subscribe: () => () => undefined,
     ...overrides,
   } as unknown as Partial<CoreClient>;
-  return { client, upload };
+  return { client, created, sent };
 }
-
-const uploadedNames = (upload: ReturnType<typeof uploadClient>["upload"]) =>
-  upload.mock.calls.map(([, uploaded]) => uploaded.name);
 
 describe("useDropActions: uploadDropped", () => {
   it("refuses a second drop while the first is still read, with a notice; the first uploads", async () => {
-    const { client, upload } = uploadClient();
+    const { client, sent } = uploadClient();
     const { result, log } = render(client);
     const first = deferred<DroppedItems>();
     act(() => result.current.uploadDropped(dst, first.promise));
@@ -93,43 +102,72 @@ describe("useDropActions: uploadDropped", () => {
     act(() => result.current.uploadDropped(dst, Promise.resolve(dropped("second.txt"))));
     expect(log.log).toEqual(["upload busy"]);
     await act(async () => first.resolve(dropped("first.txt")));
-    await waitFor(() => expect(log.log).toContain("uploaded 1/1, 0 unreadable"));
-    expect(uploadedNames(upload)).toEqual(["first.txt"]);
+    await waitFor(() => expect(sent).toEqual(["first.txt"]));
+    await waitFor(() => expect(result.current.uploading).toBeNull());
+    expect(log.log).toEqual(["upload busy", "started upload"]);
     // Once it is done, the next drop is taken.
     act(() => result.current.uploadDropped(dst, Promise.resolve(dropped("third.txt"))));
-    await waitFor(() => expect(uploadedNames(upload)).toEqual(["first.txt", "third.txt"]));
+    await waitFor(() => expect(sent).toEqual(["first.txt", "third.txt"]));
   });
 
-  it("reports items that could not be read with the upload of the others", async () => {
-    const { client, upload } = uploadClient();
+  it("uploads a dropped folder tree as one job with its folders", async () => {
+    const { client, created, sent } = uploadClient();
+    const { result } = render(client);
+    const tree: DroppedItems = {
+      files: [
+        { folders: ["trip"], file: file("a.jpg") },
+        { folders: ["trip", "day2"], file: file("b.jpg") },
+      ],
+      folders: [["trip"], ["trip", "day2"], ["trip", "empty"]],
+      unreadable: [],
+    };
+    act(() => result.current.uploadDropped(dst, Promise.resolve(tree)));
+    await waitFor(() => expect(sent).toEqual(["a.jpg", "b.jpg"]));
+    expect(created).toHaveLength(1);
+    expect(created[0]).toMatchObject({
+      files: [{ path: ["trip", "a.jpg"] }, { path: ["trip", "day2", "b.jpg"] }],
+      folders: [["trip"], ["trip", "day2"], ["trip", "empty"]],
+    });
+  });
+
+  it("reports items that could not be read and uploads the others", async () => {
+    const { client, sent } = uploadClient();
     const { result, log } = render(client);
     const items = { ...dropped("ok.txt"), unreadable: ["photos/locked.jpg"] };
     act(() => result.current.uploadDropped(dst, Promise.resolve(items)));
-    await waitFor(() => expect(log.log).toEqual(["uploading 2", "uploaded 1/2, 1 unreadable"]));
-    expect(uploadedNames(upload)).toEqual(["ok.txt"]);
+    await waitFor(() => expect(sent).toEqual(["ok.txt"]));
+    expect(log.log).toEqual(["unreadable photos/locked.jpg", "started upload"]);
   });
 
-  it("reports folders that cannot be created, uploads nothing, and frees the upload", async () => {
+  it("reports an upload that cannot start (a file where a folder goes), uploads nothing, and frees the upload", async () => {
     const conflict = { kind: "api", code: "ALREADY_EXISTS", message: "not a folder" };
-    const { client, upload } = uploadClient({
-      foldersPlan: vi.fn(async () => ({ ok: false, error: conflict })),
-    });
-    const { result, log } = render(client);
+    let refuse = true;
+    const { client, sent } = uploadClient();
+    const create = client.createUploadJob;
+    const refusing = {
+      ...client,
+      createUploadJob: vi.fn(async (...args: unknown[]) =>
+        refuse ? { ok: false, error: conflict } : (create as (...a: unknown[]) => unknown)(...args),
+      ),
+    } as unknown as Partial<CoreClient>;
+    const { result, log } = render(refusing);
     const items = { files: [{ folders: ["notes.txt"], file: file("a.txt") }], folders: [], unreadable: [] };
     act(() => result.current.uploadDropped(dst, Promise.resolve(items)));
-    await waitFor(() => expect(log.log).toEqual(["failed not a folder"]));
-    expect(upload).not.toHaveBeenCalled();
+    await waitFor(() => expect(log.log).toEqual(["upload failed not a folder"]));
+    expect(sent).toEqual([]);
+    refuse = false;
+    await waitFor(() => expect(result.current.uploading).toBeNull());
     act(() => result.current.uploadDropped(dst, Promise.resolve(dropped("next.txt"))));
-    await waitFor(() => expect(uploadedNames(upload)).toEqual(["next.txt"]));
+    await waitFor(() => expect(sent).toEqual(["next.txt"]));
   });
 
   it("reports a drop whose reading failed after all, and frees the upload", async () => {
-    const { client, upload } = uploadClient();
+    const { client, sent } = uploadClient();
     const { result, log } = render(client);
     act(() => result.current.uploadDropped(dst, Promise.reject(new Error("unreadable"))));
-    await waitFor(() => expect(log.log).toEqual(["failed Error: unreadable"]));
+    await waitFor(() => expect(log.log).toEqual(["upload failed Error: unreadable"]));
     act(() => result.current.uploadDropped(dst, Promise.resolve(dropped("next.txt"))));
-    await waitFor(() => expect(uploadedNames(upload)).toEqual(["next.txt"]));
+    await waitFor(() => expect(sent).toEqual(["next.txt"]));
   });
 });
 

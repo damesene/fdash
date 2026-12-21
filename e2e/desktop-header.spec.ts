@@ -37,7 +37,7 @@ test("Upload in the app menu uploads into the active panel's folder", async ({ p
   await app.left.goTo("/work/dst");
   await app.left.expectFolder("dst");
   await app.upload([{ name: "from-menu.txt", content: "M" }]);
-  await expect(app.notice).toHaveText("Uploaded 1 file.");
+  await expect(app.notice).toHaveText('Done: Upload "from-menu.txt" to /work/dst');
   await expect(app.left.row("from-menu.txt")).toBeVisible();
 });
 

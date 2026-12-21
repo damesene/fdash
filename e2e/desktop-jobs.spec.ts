@@ -228,7 +228,8 @@ test("uploads files and asks about names that exist", async ({ page }) => {
   await expect(app.uploadConflict.dialog).toBeVisible();
   await app.uploadConflict.choose("Overwrite");
   await expect(app.uploadConflict.dialog).toBeHidden();
-  await expect(app.notice).toHaveText("Uploaded 1 file.");
+  // One job for both files, announced like any job (ADR-0029).
+  await expect(app.notice).toHaveText("Done: Upload 2 items to /work/src");
   await expect(app.left.row("d.txt")).toBeVisible();
   // The chosen overwrite runs in the background after the question closed.
   await expect.poll(() => read("src/c.txt")).toBe("new C");

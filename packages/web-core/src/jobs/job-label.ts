@@ -3,7 +3,7 @@
  * (`JobLabelDto`), and this is the one place that turns it into text, in two forms:
  *
  * - short, for chips and the first line of a jobs list row: "Copy · a.txt", "Copy · a.txt, b.txt",
- *   "Copy · 12 items", "Move · Movies", "Delete · 3 items", "Unpack backup.zip";
+ *   "Copy · 12 items", "Move · Movies", "Delete · 3 items", "Upload · photos", "Unpack backup.zip";
  * - long, for accessible names, details lines and status messages: `Copy "a.txt" to /work/dst`,
  *   `Delete 3 items`. A job without a target yet (a waiting clipboard draft) says its short form.
  *
@@ -28,6 +28,7 @@ export function jobLabelShort(label: JobLabelDto, translate: Translate): string 
     case "delete":
     case "rename":
     case "newFolder":
+    case "upload":
       return translate(`jobLabel.short.${label.kind}`, { what: shortItems(label.items, translate) });
     case "plugin":
       return label.items === undefined
@@ -44,6 +45,11 @@ export function jobLabelShort(label: JobLabelDto, translate: Translate): string 
 /** The long form: the job's accessible name and how messages name it. */
 export function jobLabelLong(label: JobLabelDto, translate: Translate): string {
   switch (label.kind) {
+    case "upload":
+      return translate("jobLabel.long.upload", {
+        what: longItems(label.items, translate),
+        target: formatPathText(label.target),
+      });
     case "copy":
     case "move":
       return label.target === undefined

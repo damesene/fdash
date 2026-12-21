@@ -44,6 +44,11 @@ export type JobLabel =
       readonly title: string;
       readonly items?: JobLabelItems;
     }
+  /**
+   * Upload `items` (the files and folders chosen or dropped, by their top-level names) into
+   * `target` (ADR-0029).
+   */
+  | { readonly kind: "upload"; readonly items: JobLabelItems; readonly target: VfsPath }
   /** The text label of a job stored before labels were structured (schema 4 and older). */
   | { readonly kind: "text"; readonly text: string };
 

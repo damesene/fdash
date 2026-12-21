@@ -29,8 +29,13 @@ describe("scheduleMaintenance", () => {
     const maintenance = {
       run: () => {
         runs += 1;
-        return new Promise<{ expiredPlans: number; prunedJobs: number; expiredDrafts: number }>((resolve) => {
-          release = () => resolve({ expiredPlans: 0, prunedJobs: 0, expiredDrafts: 0 });
+        return new Promise<{
+          expiredPlans: number;
+          prunedJobs: number;
+          expiredDrafts: number;
+          stalledUploads: number;
+        }>((resolve) => {
+          release = () => resolve({ expiredPlans: 0, prunedJobs: 0, expiredDrafts: 0, stalledUploads: 0 });
         });
       },
     };

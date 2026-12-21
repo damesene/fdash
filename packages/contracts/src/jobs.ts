@@ -137,7 +137,8 @@ export const JobDraftSchema = z.discriminatedUnion("kind", [TransferDraftSchema,
 
 export const JobSchema = z.object({
   id: IdSchema,
-  kind: z.enum(["plan", "pluginTask"]),
+  /** `upload` since API 2.2 (`job.updated` v4): files the browser streams, written by the server (ADR-0029). */
+  kind: z.enum(["plan", "pluginTask", "upload"]),
   status: JobStatusSchema,
   /** What the job does, as data clients render (API 2.0; a text before). */
   label: JobLabelSchema,
@@ -193,10 +194,44 @@ export const StartDraftRequestSchema = z.object({
   conflictPolicy: ConflictPolicySchema.optional(),
 });
 
+/** A file of an upload: its path below the target folder (its name last) and its size in bytes. */
+export const UploadFileSchema = z.object({
+  path: z.array(PathSegmentSchema).min(1),
+  size: z.int().nonnegative(),
+});
+
+/**
+ * `POST /jobs/upload` (API 2.2, ADR-0029): one upload job for the files and folders of one user
+ * action into `targetDir`. `folders` are paths below it created first (empty ones too); the files
+ * then come one by one, in this order, with `PUT /jobs/:id/files/:index`. `ask` refuses existing
+ * file names and answers them instead of a job.
+ */
+export const CreateUploadRequestSchema = z.object({
+  targetDir: VfsPathSchema,
+  files: z.array(UploadFileSchema).max(MAX_PLAN_SOURCES),
+  folders: z.array(z.array(PathSegmentSchema).min(1)).max(MAX_PLAN_SOURCES),
+  conflictPolicy: z.enum(["ask", "overwrite", "rename"]),
+});
+
+/**
+ * The answer to `POST /jobs/upload`: the started job, or (policy `ask`) the indexes in `files` of
+ * the files whose names exist, nothing created.
+ */
+export const CreateUploadResponseSchema = z.discriminatedUnion("outcome", [
+  z.object({ outcome: z.literal("started"), job: JobSchema }),
+  z.object({ outcome: z.literal("exists"), files: z.array(z.int().nonnegative()) }),
+]);
+
+/** `PUT /jobs/:id/files/:index`: the upload job after the file (API 2.2). */
+export const UploadFileResponseSchema = z.object({ job: JobSchema });
+
 /** `POST /jobs/clear-finished` (API 1.3): how many done and cancelled jobs it removed. */
 export const ClearFinishedJobsResponseSchema = z.object({ removed: z.int().nonnegative() });
 
 export type JobDto = z.infer<typeof JobSchema>;
+export type UploadFileDto = z.infer<typeof UploadFileSchema>;
+export type CreateUploadRequestDto = z.infer<typeof CreateUploadRequestSchema>;
+export type CreateUploadResponseDto = z.infer<typeof CreateUploadResponseSchema>;
 export type JobDraftDto = z.infer<typeof JobDraftSchema>;
 export type JobStatusDto = z.infer<typeof JobStatusSchema>;
 export type JobProgressDto = z.infer<typeof JobProgressSchema>;
