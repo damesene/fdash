@@ -31,7 +31,8 @@ export {
   PANEL_MIN_WIDTH_PX,
 } from "./density.ts";
 export { DetailList, type DetailListProps } from "./detail-list.tsx";
-export { Dialog, DialogActions, type DialogProps } from "./dialog.tsx";
+export { Dialog, type DialogProps } from "./dialog.tsx";
+export type { DialogSlots } from "./dialog-frame.tsx";
 export { DragBadge, type DragBadgeMode, type DragBadgeProps } from "./drag-badge.tsx";
 export { edgeScrollStep } from "./edge-scroll.ts";
 export {

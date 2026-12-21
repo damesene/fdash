@@ -1,5 +1,5 @@
 import { formatPathText } from "@fdash/contracts";
-import { Button, DetailList, DialogActions, Modal } from "@fdash/ui-kit";
+import { Button, DetailList, Modal } from "@fdash/ui-kit";
 import type { SelectionInfo } from "@fdash/web-core";
 import { useTranslation } from "react-i18next";
 import type { Formatters } from "../features/panel/format.ts";
@@ -39,13 +39,16 @@ export function InfoSheet({ info, formats, onClose }: InfoSheetProps) {
     if (info.folder !== null) rows.push([t("info.path"), formatPathText(info.folder)]);
   }
   return (
-    <Modal title={t("info.title")} onClose={onClose}>
-      <DetailList items={rows} />
-      <DialogActions>
+    <Modal
+      title={t("info.title")}
+      onClose={onClose}
+      actions={
         <Button data-autofocus onClick={onClose}>
           {t("info.close")}
         </Button>
-      </DialogActions>
+      }
+    >
+      <DetailList items={rows} />
     </Modal>
   );
 }

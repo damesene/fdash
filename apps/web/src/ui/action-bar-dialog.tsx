@@ -1,4 +1,4 @@
-import { Button, Dialog, DialogActions, FieldGroup, type IconSource, ReorderList } from "@fdash/ui-kit";
+import { Button, Dialog, FieldGroup, type IconSource, ReorderList } from "@fdash/ui-kit";
 import {
   ACTION_BAR_MODES,
   type ActionBarMode,
@@ -64,17 +64,12 @@ export function ActionBarDialog({
     </FieldGroup>
   );
   return (
-    <Dialog title={t("actionBarSettings.title")} onClose={onClose}>
-      <form
-        className="grid min-w-0 gap-3"
-        onSubmit={(event) => {
-          event.preventDefault();
-          onSave(encodeActionBarOrder(order));
-        }}
-      >
-        <p className="m-0 text-muted-fg">{t("actionBarSettings.help")}</p>
-        {ACTION_BAR_MODES.map(list)}
-        <DialogActions>
+    <Dialog
+      title={t("actionBarSettings.title")}
+      onClose={onClose}
+      onSubmit={() => onSave(encodeActionBarOrder(order))}
+      actions={
+        <>
           <Button
             className="mr-auto"
             disabled={sameActionBarOrder(order, DEFAULT_ACTION_BAR_ORDER)}
@@ -86,8 +81,11 @@ export function ActionBarDialog({
           <Button type="submit" variant="primary" disabled={saving || sameActionBarOrder(order, saved)}>
             {t("actionBarSettings.save")}
           </Button>
-        </DialogActions>
-      </form>
+        </>
+      }
+    >
+      <p className="m-0 text-muted-fg">{t("actionBarSettings.help")}</p>
+      {ACTION_BAR_MODES.map(list)}
     </Dialog>
   );
 }

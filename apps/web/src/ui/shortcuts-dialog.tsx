@@ -1,4 +1,4 @@
-import { Button, Dialog, DialogActions, FieldGroup, Input } from "@fdash/ui-kit";
+import { Button, Dialog, FieldGroup, Input } from "@fdash/ui-kit";
 import { type KeymapBindings, nameCollator, type ShortcutCommand } from "@fdash/web-core";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
@@ -28,50 +28,48 @@ export function ShortcutsDialog({ commands, keymap, saving, onSave, onClose }: S
   const titleOf = (commandId: string) =>
     commands.find((command) => command.id === commandId)?.title ?? commandId;
   return (
-    <Dialog title={t("shortcuts.title")} onClose={onClose}>
-      <form
-        className="grid min-w-0 gap-3"
-        onSubmit={(event) => {
-          event.preventDefault();
-          onSave(editor.overrides);
-        }}
-      >
-        <div className="flex flex-wrap items-center gap-2">
-          <Input
-            data-autofocus
-            type="search"
-            aria-label={t("shortcuts.search")}
-            placeholder={t("shortcuts.search")}
-            value={editor.query}
-            onChange={(event) => editor.setQuery(event.target.value)}
-            className="flex-1 basis-48"
-          />
-          <Button onClick={editor.resetAll}>{t("shortcuts.resetAll")}</Button>
-        </div>
-        {editor.sections.length === 0 ? <p className="m-0 text-muted-fg">{t("shortcuts.noMatch")}</p> : null}
-        {editor.sections.map((section) => (
-          <FieldGroup key={section.group} label={t(`shortcuts.groups.${section.group}`)} boxed>
-            <ul className="m-0 grid list-none gap-2 p-0">
-              {section.rows.map((row) => (
-                <ShortcutRow
-                  key={row.commandId}
-                  t={t}
-                  row={row}
-                  notice={editor.notice?.commandId === row.commandId ? editor.notice : null}
-                  titleOf={titleOf}
-                  editor={editor}
-                />
-              ))}
-            </ul>
-          </FieldGroup>
-        ))}
-        <DialogActions>
+    <Dialog
+      title={t("shortcuts.title")}
+      onClose={onClose}
+      onSubmit={() => onSave(editor.overrides)}
+      actions={
+        <>
           <Button onClick={onClose}>{t("shortcuts.cancel")}</Button>
           <Button type="submit" variant="primary" disabled={saving || !editor.changed}>
             {t("shortcuts.save")}
           </Button>
-        </DialogActions>
-      </form>
+        </>
+      }
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        <Input
+          data-autofocus
+          type="search"
+          aria-label={t("shortcuts.search")}
+          placeholder={t("shortcuts.search")}
+          value={editor.query}
+          onChange={(event) => editor.setQuery(event.target.value)}
+          className="flex-1 basis-48"
+        />
+        <Button onClick={editor.resetAll}>{t("shortcuts.resetAll")}</Button>
+      </div>
+      {editor.sections.length === 0 ? <p className="m-0 text-muted-fg">{t("shortcuts.noMatch")}</p> : null}
+      {editor.sections.map((section) => (
+        <FieldGroup key={section.group} label={t(`shortcuts.groups.${section.group}`)} boxed>
+          <ul className="m-0 grid list-none gap-2 p-0">
+            {section.rows.map((row) => (
+              <ShortcutRow
+                key={row.commandId}
+                t={t}
+                row={row}
+                notice={editor.notice?.commandId === row.commandId ? editor.notice : null}
+                titleOf={titleOf}
+                editor={editor}
+              />
+            ))}
+          </ul>
+        </FieldGroup>
+      ))}
     </Dialog>
   );
 }

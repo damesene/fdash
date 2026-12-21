@@ -502,8 +502,11 @@ shadcn/ui style, all in `ui-kit`.
   and `data-theme`, hosts overlay portals; `useInputDensity` and `useDensity` stay inside ui-kit), `Button` (`default`,
   `primary`, `danger`, `ghost`; sizes `md`, `sm`, `icon`, `bar`, `item`; `asChild`), `IconButton`
   (label required; tooltip on hover or a held touch), `Icon` (the lucide icons by name),
-  `AppIcon` (the app icon in the headers), `Dialog` with `DialogActions` (modal, title
-  required), `Sheet` (bottom sheet), `Modal` (`Sheet` on coarse input, `Dialog` on fine), `Menu`
+  `AppIcon` (the app icon in the headers), `Dialog` (modal, title
+  required), `Sheet` (bottom sheet), `Modal` (`Sheet` on coarse input, `Dialog` on fine); all three
+  draw `DialogFrame`: title on top, a scrolling body, and their `actions` prop in a bar pinned to the
+  bottom (with `onSubmit` the body and the bar are one form), so no dialog can scroll its buttons
+  away, `Menu`
   (sheet on coarse, a popup at the pointer or its anchor on fine), `Splitter`, `Toolbar` with `ToolbarButton`, `ToolbarItem` and
   `ToolbarSeparator` (roving focus), form controls `Input`, `Select`, `Checkbox`, `Field`,
   `FieldGroup`, `FormError`, `ChoiceList`, and `PullIndicator`. The app's components

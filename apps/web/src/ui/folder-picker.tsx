@@ -6,7 +6,7 @@ import {
   type TabSetDto,
   type VfsPathDto,
 } from "@fdash/contracts";
-import { Button, ChoiceList, Dialog, DialogActions, FieldGroup, FormError } from "@fdash/ui-kit";
+import { Button, ChoiceList, Dialog, FieldGroup, FormError } from "@fdash/ui-kit";
 import { parentOf, sameLocation } from "@fdash/web-core";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
@@ -37,14 +37,11 @@ export function FolderPicker(props: FolderPickerProps) {
   const [folder, setFolder] = useState<VfsPathDto | null>(null);
   const choosable = folder !== null && props.request.canChoose(folder);
   return (
-    <Dialog title={props.request.title} onClose={props.onCancel}>
-      <div className="grid gap-3">
-        {folder === null ? (
-          <Start {...props} onOpen={setFolder} />
-        ) : (
-          <Browse folder={folder} onOpen={setFolder} />
-        )}
-        <DialogActions>
+    <Dialog
+      title={props.request.title}
+      onClose={props.onCancel}
+      actions={
+        <>
           <Button onClick={props.onCancel}>{t("picker.cancel")}</Button>
           {folder === null ? null : (
             <Button
@@ -56,8 +53,14 @@ export function FolderPicker(props: FolderPickerProps) {
               {t("picker.choose")}
             </Button>
           )}
-        </DialogActions>
-      </div>
+        </>
+      }
+    >
+      {folder === null ? (
+        <Start {...props} onOpen={setFolder} />
+      ) : (
+        <Browse folder={folder} onOpen={setFolder} />
+      )}
     </Dialog>
   );
 }
