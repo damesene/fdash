@@ -3,6 +3,7 @@ import { testPath as p } from "@fdash/application/testing";
 import {
   createPlan,
   createPlanJob,
+  createUploadJob,
   domainError,
   type EntryName,
   entryNameFromBytes,
@@ -294,6 +295,11 @@ describe("SqliteJobRepository", () => {
       { kind: "newFolder", items: { names: ["new" as EntryName], count: 1 }, target: p("/media") },
       { kind: "plugin", pluginId: "archive-zip", commandId: "archive-zip.unpack", title: "Unpack a.zip" },
       { kind: "plugin", pluginId: "checksum", title: "SHA-256", items: { names: [], count: 2 } },
+      {
+        kind: "upload",
+        items: { names: ["photos" as EntryName, byteName], count: 5 },
+        target: p("/media/in"),
+      },
       { kind: "text", text: "Copy 2 items" },
     ];
     for (const [index, label] of labels.entries()) {
@@ -303,7 +309,30 @@ describe("SqliteJobRepository", () => {
     }
     const raw = db.connection.prepare("SELECT label, label_json FROM jobs WHERE id = 'l1'").get();
     expect(raw?.label).toBe("");
-    expect(String(raw?.label_json)).toContain('"schemaVersion":1');
+    expect(String(raw?.label_json)).toContain('"schemaVersion":2');
+  });
+
+  it("reads a label of format version 1 (before upload jobs) and stores an upload job with its label", async () => {
+    unwrap(await repository.save(planJob("v1")));
+    const v1 = JSON.stringify({ schemaVersion: 1, kind: "delete", items: { names: ["a.txt"], count: 1 } });
+    db.connection.prepare("UPDATE jobs SET label_json = ? WHERE id = 'v1'").run(v1);
+    expect(unwrap(await repository.get("v1" as JobId)).label).toEqual({
+      kind: "delete",
+      items: { names: ["a.txt"], count: 1 },
+    });
+    const run = {
+      target: p("/media/in"),
+      files: [{ path: ["photos" as EntryName, byteName], size: 3 }],
+      folders: [],
+      conflictPolicy: "ask" as const,
+    };
+    const upload = {
+      ...unwrap(createUploadJob({ id: "up" as JobId, ownerId: alice, run, now: 1 })),
+      status: "running" as const,
+      startedAt: 2,
+    };
+    unwrap(await repository.save(upload));
+    expect(unwrap(await repository.get(upload.id))).toEqual(upload);
   });
 
   it("reads the text label of a version 4 database as a text label and stores structured ones from now on", async () => {

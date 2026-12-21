@@ -81,6 +81,7 @@ describe("shared shapes", () => {
     { kind: "newFolder", items: { names: ["x"], count: 1 }, target: pathDto("/work") },
     { kind: "plugin", pluginId: "archive-zip", commandId: "archive-zip.unpack", title: "Unpack backup.zip" },
     { kind: "plugin", pluginId: "checksum", title: "SHA-256", items: { names: ["a"], count: 1 } },
+    { kind: "upload", items: { names: ["a.txt", "photos"], count: 12 }, target: pathDto("/work/in") },
     { kind: "text", text: 'Copy "a.txt" to /work/dst' },
   ])("round-trips the job label $kind unchanged", (label) => {
     expect(JobLabelSchema.parse(label)).toEqual(label);
@@ -90,6 +91,8 @@ describe("shared shapes", () => {
     expect(JobSchema.safeParse({ ...job, label: "Copy" }).success).toBe(false);
     const items = { names: ["a", "b", "c"], count: 3 };
     expect(JobLabelSchema.safeParse({ kind: "delete", items }).success).toBe(false);
+    expect(JobLabelSchema.safeParse({ kind: "share", items: { names: [], count: 1 } }).success).toBe(false);
+    // An upload always names its target folder.
     expect(JobLabelSchema.safeParse({ kind: "upload", items: { names: [], count: 1 } }).success).toBe(false);
     expect(JobLabelSchema.safeParse({ kind: "newFolder", items: { names: [], count: 1 } }).success).toBe(
       false,
@@ -191,10 +194,10 @@ describe("WebSocket messages", () => {
   });
 
   it("wraps every server event in the envelope { seq, type, version, payload }", () => {
-    const message = { seq: 7, type: "job.updated", version: 3, payload: { job } };
+    const message = { seq: 7, type: "job.updated", version: 4, payload: { job } };
     expect(WsServerMessageSchema.parse(message)).toEqual(message);
     expect(WsServerMessageSchema.safeParse({ type: "job.updated", job }).success).toBe(false);
-    expect(WsServerMessageSchema.safeParse({ ...message, version: 4 }).success).toBe(false);
+    expect(WsServerMessageSchema.safeParse({ ...message, version: 5 }).success).toBe(false);
   });
 
   it("starts with hello and welcome, and can resume or resync", () => {
@@ -215,7 +218,7 @@ describe("WebSocket messages", () => {
   });
 
   it("reads messages of a newer server without losing their seq (G34)", () => {
-    const updated = { seq: 3, type: "job.updated", version: 3, payload: { job: { ...job, newField: 1 } } };
+    const updated = { seq: 3, type: "job.updated", version: 4, payload: { job: { ...job, newField: 1 } } };
     const read = readWsServerFrame(updated);
     expect(read.kind).toBe("event");
     expect(read.kind === "event" && read.message.payload).toEqual({ job });
@@ -224,10 +227,10 @@ describe("WebSocket messages", () => {
       kind: "unknownType",
       seq: 4,
     });
-    expect(readWsServerFrame({ ...updated, seq: 5, version: 4 })).toEqual({ kind: "unknownVersion", seq: 5 });
-    // job.updated is version 3 since API 2.0 (a job's label became structured data); a payload of
-    // an older version is not read either.
-    expect(readWsServerFrame({ ...updated, seq: 6, version: 2 })).toEqual({ kind: "unknownVersion", seq: 6 });
+    expect(readWsServerFrame({ ...updated, seq: 5, version: 5 })).toEqual({ kind: "unknownVersion", seq: 5 });
+    // job.updated is version 4 since API 2.2 (upload jobs: a new job kind and label kind); a
+    // payload of an older version is not read either.
+    expect(readWsServerFrame({ ...updated, seq: 6, version: 3 })).toEqual({ kind: "unknownVersion", seq: 6 });
     expect(readWsServerFrame({ ...updated, payload: { job: { id: "x" } } })).toEqual({ kind: "invalid" });
     expect(readWsServerFrame({ type: "job.updated" })).toEqual({ kind: "invalid" });
   });

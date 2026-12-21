@@ -7,7 +7,12 @@ export {
   type JobCoordinatorLimits,
 } from "./jobs/job-coordinator.ts";
 export { FAST_LANE_MAX_OPERATIONS, laneOf } from "./jobs/job-rules.ts";
-export { Maintenance, type MaintenanceDeps, type MaintenanceReport } from "./jobs/maintenance.ts";
+export {
+  Maintenance,
+  type MaintenanceDeps,
+  type MaintenanceReport,
+  UPLOAD_IDLE_MS,
+} from "./jobs/maintenance.ts";
 export {
   answerFits,
   type ChoiceAnswer,
@@ -112,6 +117,7 @@ export {
   type UserSettingsPatch,
   type ViewMode,
 } from "./settings.ts";
+export type { CreateUploadOutcome } from "./use-cases/create-upload-job.ts";
 export type { DraftMode } from "./use-cases/drafts.ts";
 export type { JobView } from "./use-cases/job-deps.ts";
 export { ListRoots } from "./use-cases/list-roots.ts";

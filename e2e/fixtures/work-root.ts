@@ -133,3 +133,19 @@ export function writeLongNames(): void {
 export function makeWorkFolder(path: string): void {
   mkdirSync(join(WORK_ROOT, path), { recursive: true });
 }
+
+/** Where tests put files "on the user's computer", outside every root. */
+const COMPUTER = resolve(".test-tmp/e2e-computer");
+
+/** Writes a file of `bytes` bytes on "the user's computer" and returns its absolute path. */
+export function writeComputerFile(name: string, bytes: number): string {
+  mkdirSync(COMPUTER, { recursive: true });
+  const path = join(COMPUTER, name);
+  writeFileSync(path, Buffer.alloc(bytes, 120));
+  return path;
+}
+
+/** The names in a folder of the work root, sorted, temporary upload files (`.fdash-upload-*`) too. */
+export function workNames(folder: string): string[] {
+  return readdirSync(join(WORK_ROOT, folder)).sort();
+}

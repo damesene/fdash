@@ -27,7 +27,7 @@ test("Upload in the app menu uploads into the shown tab's folder", async ({ page
   await app.single.goTo("/work/dst");
   await app.single.expectFolder("dst");
   await app.upload([{ name: "from-phone.txt", content: "P" }]);
-  await expect(app.notice).toHaveText("Uploaded 1 file.");
+  await expect(app.notice).toHaveText('Done: Upload "from-phone.txt" to /work/dst');
   await expect(app.single.row("from-phone.txt")).toBeVisible();
 });
 

@@ -53,6 +53,16 @@ const PluginLabelSchema = z.object({
   items: JobLabelItemsSchema.optional(),
 });
 
+/**
+ * Upload `items` (the top-level names of the files and folders chosen or dropped) into `target`
+ * (API 2.2, ADR-0029).
+ */
+const UploadLabelSchema = z.object({
+  kind: z.literal("upload"),
+  items: JobLabelItemsSchema,
+  target: VfsPathSchema,
+});
+
 /** A job stored before labels were structured: its text label, shown as it is. */
 const TextLabelSchema = z.object({ kind: z.literal("text"), text: z.string() });
 
@@ -62,6 +72,7 @@ export const JobLabelSchema = z.discriminatedUnion("kind", [
   RenameLabelSchema,
   NewFolderLabelSchema,
   PluginLabelSchema,
+  UploadLabelSchema,
   TextLabelSchema,
 ]);
 

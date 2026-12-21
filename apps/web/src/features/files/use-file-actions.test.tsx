@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import type { VfsPathDto } from "@fdash/contracts";
-import type { ClientResult, CoreClient, Platform, UploadFile } from "@fdash/web-core";
+import type { ClientResult, CoreClient, CoreSignal, Platform, UploadFile } from "@fdash/web-core";
 import { act, cleanup, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderHookWithApp } from "../../test-support/render.tsx";
@@ -41,9 +41,8 @@ function events(): FileActionEvents & { readonly log: string[] } {
   return {
     log,
     onStarted: (label) => void log.push(`started ${label.kind === "text" ? label.text : label.kind}`),
-    onUploading: (count) => void log.push(`uploading ${count}`),
-    onUploaded: (outcome, total) =>
-      void log.push(`uploaded ${outcome.uploaded}/${total}, ${outcome.errors.length} failed`),
+    onUnreadable: (paths) => void log.push(`unreadable ${paths.join(", ")}`),
+    onUploadFailed: (error) => void log.push(`upload failed ${error.message}`),
     onSubmitted: (action) => void log.push(`submitted ${action.kind}`),
     onAbandoned: (action) => void log.push(`abandoned ${action.kind}`),
     onFailed: (error) => void log.push(`failed ${error.message}`),
@@ -53,6 +52,57 @@ function events(): FileActionEvents & { readonly log: string[] } {
 
 const platform = (files: readonly UploadFile[]): Platform =>
   ({ pickFiles: async () => files }) as unknown as Platform;
+
+const uploadJob = (status = "running") => ({
+  id: "u1",
+  kind: "upload",
+  status,
+  label: { kind: "upload", items: { names: [], count: 1 }, target: src },
+  progress: { phase: "working", bytesDone: 0, itemsDone: 0 },
+  createdAt: 1,
+  attempt: 1,
+});
+
+type CreateBody = { files: { path: string[] }[]; conflictPolicy: string; targetDir: VfsPathDto };
+
+/**
+ * A core for uploads: `create` answers each `POST /jobs/upload` (default: started), `send` each
+ * file (default: received); `emit` sends a live event to the subscribed listeners.
+ */
+function uploadCore(
+  options: {
+    readonly create?: (body: CreateBody) => Promise<ClientResult<unknown>>;
+    readonly send?: (index: number, file: UploadFile, signal: AbortSignal) => Promise<ClientResult<unknown>>;
+  } = {},
+) {
+  const listeners = new Set<(signal: CoreSignal) => void>();
+  const created: CreateBody[] = [];
+  const sent: string[] = [];
+  const client = {
+    createUploadJob: vi.fn(async (body: CreateBody) => {
+      created.push(body);
+      return options.create?.(body) ?? { ok: true, value: { outcome: "started", job: uploadJob() } };
+    }),
+    sendUploadFile: vi.fn(
+      async (id: string, index: number, file: UploadFile, call: { signal: AbortSignal }) => {
+        sent.push(`${id} ${index} ${file.name}`);
+        return options.send?.(index, file, call.signal) ?? { ok: true, value: { job: uploadJob() } };
+      },
+    ),
+    cancelJob: vi.fn(async () => ({ ok: true, value: uploadJob("cancelled") })),
+    subscribe: (listener: (signal: CoreSignal) => void) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+  const emit = (message: unknown) => {
+    for (const listener of listeners) listener({ type: "event", message } as CoreSignal);
+  };
+  return { client: client as unknown as Partial<CoreClient>, created, sent, emit, listeners };
+}
+
+const exists = (files: number[]): Promise<ClientResult<unknown>> =>
+  Promise.resolve({ ok: true, value: { outcome: "exists", files } });
 
 describe("useFileActions", () => {
   it("keeps the dialog open while its request runs and shows how it ends (W-3)", async () => {
@@ -149,43 +199,53 @@ describe("useFileActions", () => {
     expect(transferPlan).toHaveBeenCalledWith(expect.objectContaining({ targetDir: dst }), expect.anything());
   });
 
-  it("runs one upload at a time and reports how many succeeded and failed (W-9)", async () => {
+  it("runs one upload at a time as one job and sends its files in order (W-9, ADR-0029)", async () => {
     const files = [
       { name: "a.txt", size: 1 },
       { name: "b.txt", size: 1 },
       { name: "c.txt", size: 1 },
     ];
     const first = deferred<ClientResult<unknown>>();
-    const upload = vi.fn((_dir: string, file: UploadFile) => {
-      if (file.name === "a.txt") return first.promise;
-      if (file.name === "b.txt")
-        return Promise.resolve({ ok: false, error: { kind: "network", message: "offline" } });
-      return Promise.resolve({ ok: true, value: {} });
+    const core = uploadCore({
+      send: (index) =>
+        index === 0 ? first.promise : Promise.resolve({ ok: true, value: { job: uploadJob() } }),
     });
     const pickFiles = vi.fn(async () => files);
     const log = events();
-    const { result } = renderHookWithApp(() => useFileActions({ pickFiles } as unknown as Platform, log), {
-      upload,
-    } as unknown as Partial<CoreClient>);
+    const { result } = renderHookWithApp(
+      () => useFileActions({ pickFiles } as unknown as Platform, log),
+      core.client,
+    );
     await act(async () => result.current.request({ kind: "upload", dir: src }));
     await waitFor(() => expect(result.current.uploading).toBe(3));
     // A second request while uploading does not even open the picker.
     act(() => result.current.request({ kind: "upload", dir: src }));
     expect(pickFiles).toHaveBeenCalledOnce();
-    await act(async () => first.resolve({ ok: true, value: {} }));
+    await act(async () => first.resolve({ ok: true, value: { job: uploadJob() } }));
     await waitFor(() => expect(result.current.uploading).toBeNull());
-    expect(upload).toHaveBeenCalledTimes(3);
-    expect(log.log).toEqual(["uploading 3", "uploaded 2/3, 1 failed"]);
+    expect(core.created).toEqual([
+      {
+        targetDir: src,
+        files: [
+          { path: ["a.txt"], size: 1 },
+          { path: ["b.txt"], size: 1 },
+          { path: ["c.txt"], size: 1 },
+        ],
+        folders: [],
+        conflictPolicy: "ask",
+      },
+    ]);
+    expect(core.sent).toEqual(["u1 0 a.txt", "u1 1 b.txt", "u1 2 c.txt"]);
+    // The job's start is said like any job's; its end is announced from the job list.
+    expect(log.log).toEqual(["started upload"]);
   });
 
   it("uploads files that come from elsewhere (shared by another app) on the same one-at-a-time path", async () => {
     const files = [{ name: "shared.jpg", size: 1 }];
     const first = deferred<ClientResult<unknown>>();
-    const upload = vi.fn(() => first.promise);
+    const core = uploadCore({ send: () => first.promise });
     const log = events();
-    const { result } = renderHookWithApp(() => useFileActions(platform([]), log), {
-      upload,
-    } as unknown as Partial<CoreClient>);
+    const { result } = renderHookWithApp(() => useFileActions(platform([]), log), core.client);
     let running: Promise<boolean> = Promise.resolve(false);
     act(() => {
       running = result.current.upload(dst, files);
@@ -197,91 +257,84 @@ describe("useFileActions", () => {
       second = await result.current.upload(dst, files);
     });
     expect(second).toBe(false);
-    await act(async () => first.resolve({ ok: true, value: {} }));
+    await act(async () => first.resolve({ ok: true, value: { job: uploadJob("succeeded") } }));
     expect(await running).toBe(true);
-    expect(upload).toHaveBeenCalledExactlyOnceWith("/work/dst", files[0], "fail");
-    expect(log.log).toEqual(["uploading 1", "uploaded 1/1, 0 failed"]);
+    expect(core.created.map((body) => body.targetDir)).toEqual([dst]);
+    expect(core.sent).toEqual(["u1 0 shared.jpg"]);
   });
 
-  it("uploads groups into their folders and asks once about existing names in any of them", async () => {
-    const upload = vi.fn(async (_dir: string, file: UploadFile, conflict: string) =>
-      file.name === "c.txt" && conflict === "fail"
-        ? {
-            ok: false as const,
-            error: { kind: "api" as const, code: "ALREADY_EXISTS" as const, message: "exists" },
-          }
-        : { ok: true as const, value: {} },
-    );
-    const log = events();
-    const { result } = renderHookWithApp(() => useFileActions(platform([]), log), {
-      upload,
-    } as unknown as Partial<CoreClient>);
-    const sub = { ...src, segments: [...src.segments, "sub"] };
-    await act(async () => {
-      await result.current.uploadGroups([
-        { dir: src, files: [{ name: "c.txt", size: 1 }] },
-        {
-          dir: sub,
-          files: [
-            { name: "c.txt", size: 1 },
-            { name: "e.txt", size: 1 },
-          ],
-        },
-      ]);
+  it("asks about existing names before the job starts, then starts it as chosen", async () => {
+    const core = uploadCore({
+      create: (body) =>
+        body.conflictPolicy === "ask"
+          ? exists([0])
+          : Promise.resolve({ ok: true, value: { outcome: "started", job: uploadJob() } }),
     });
-    await waitFor(() =>
-      expect(result.current.dialog).toMatchObject({
-        kind: "uploadConflict",
-        files: [{ name: "c.txt" }, { name: "c.txt" }],
-      }),
-    );
-    act(() => result.current.resolveUploads("overwrite"));
-    await waitFor(() => expect(upload).toHaveBeenCalledTimes(5));
-    expect(upload.mock.calls.slice(3).map((call) => `${call[0]} ${call[1].name} ${call[2]}`)).toEqual([
-      "/work/src c.txt overwrite",
-      "/work/src/sub c.txt overwrite",
-    ]);
-    expect(log.log.slice(0, 2)).toEqual(["uploading 3", "uploaded 1/3, 0 failed"]);
-  });
-
-  it("asks about existing names and uploads them as chosen", async () => {
-    const upload = vi.fn(async (_dir: string, file: UploadFile, conflict: string) =>
-      file.name === "c.txt" && conflict === "fail"
-        ? {
-            ok: false as const,
-            error: { kind: "api" as const, code: "ALREADY_EXISTS" as const, message: "exists" },
-          }
-        : { ok: true as const, value: {} },
-    );
     const log = events();
-    const { result } = renderHookWithApp(
-      () =>
-        useFileActions(
-          platform([
-            { name: "c.txt", size: 1 },
-            { name: "d.txt", size: 1 },
-          ]),
-          log,
-        ),
-      { upload } as unknown as Partial<CoreClient>,
-    );
+    const picked = [
+      { name: "c.txt", size: 1 },
+      { name: "d.txt", size: 1 },
+    ];
+    const { result } = renderHookWithApp(() => useFileActions(platform(picked), log), core.client);
     await act(async () => result.current.request({ kind: "upload", dir: src }));
-    await waitFor(() => expect(result.current.dialog).toMatchObject({ kind: "uploadConflict" }));
+    await waitFor(() =>
+      expect(result.current.dialog).toMatchObject({ kind: "uploadConflict", files: [{ name: "c.txt" }] }),
+    );
+    // Nothing was sent before the user answered.
+    expect(core.sent).toEqual([]);
     act(() => result.current.resolveUploads("rename"));
     // The question closes at once; the upload runs in the background.
     expect(result.current.dialog).toBeNull();
+    await waitFor(() => expect(core.sent).toEqual(["u1 0 c.txt", "u1 1 d.txt"]));
+    expect(core.created.map((body) => body.conflictPolicy)).toEqual(["ask", "rename"]);
+  });
+
+  it("leaves the existing files out when the user skips them", async () => {
+    const core = uploadCore({
+      create: (body) =>
+        body.files.some((file) => file.path[0] === "c.txt")
+          ? exists([0])
+          : Promise.resolve({ ok: true, value: { outcome: "started", job: uploadJob() } }),
+    });
+    const picked = [
+      { name: "c.txt", size: 1 },
+      { name: "d.txt", size: 1 },
+    ];
+    const { result } = renderHookWithApp(() => useFileActions(platform(picked), events()), core.client);
+    await act(async () => result.current.request({ kind: "upload", dir: src }));
+    await waitFor(() => expect(result.current.dialog).toMatchObject({ kind: "uploadConflict" }));
+    act(() => result.current.resolveUploads("skip"));
+    await waitFor(() => expect(core.sent).toEqual(["u1 0 d.txt"]));
+    expect(core.created[1]?.files).toEqual([{ path: ["d.txt"], size: 1 }]);
+  });
+
+  it("stops sending at once when the job is cancelled, here or on another device", async () => {
+    const first = deferred<ClientResult<unknown>>();
+    let firstSignal: AbortSignal | undefined;
+    const core = uploadCore({
+      send: (index, _file, signal) => {
+        if (index !== 0) return Promise.resolve({ ok: true, value: { job: uploadJob() } });
+        firstSignal = signal;
+        return first.promise;
+      },
+    });
+    const picked = [
+      { name: "big.bin", size: 9 },
+      { name: "next.bin", size: 1 },
+    ];
+    const { result } = renderHookWithApp(() => useFileActions(platform(picked), events()), core.client);
+    await act(async () => result.current.request({ kind: "upload", dir: src }));
+    await waitFor(() => expect(core.sent).toEqual(["u1 0 big.bin"]));
+    act(() =>
+      core.emit({ seq: 1, type: "job.updated", version: 4, payload: { job: uploadJob("cancelling") } }),
+    );
+    expect(firstSignal?.aborted).toBe(true);
+    await act(async () =>
+      first.resolve({ ok: false, error: { kind: "network", message: "Aborted by the caller" } }),
+    );
     await waitFor(() => expect(result.current.uploading).toBeNull());
-    expect(upload.mock.calls.map((call) => `${call[1].name} ${call[2]}`)).toEqual([
-      "c.txt fail",
-      "d.txt fail",
-      "c.txt rename",
-    ]);
-    expect(log.log).toEqual([
-      "uploading 2",
-      "uploaded 1/2, 0 failed",
-      "uploading 1",
-      "uploaded 1/1, 0 failed",
-    ]);
+    expect(core.sent).toEqual(["u1 0 big.bin"]);
+    expect(core.listeners.size).toBe(0);
   });
 
   it("lets the user close a dialog whose request never answers, aborts it and ignores its result (R-W1)", async () => {
@@ -324,29 +377,28 @@ describe("useFileActions", () => {
     expect(log.log).toEqual(["abandoned transfer"]);
   });
 
-  it("keeps an open dialog when a background upload ends and asks about its names afterwards (R-W2)", async () => {
+  it("keeps an open dialog when a background upload asks about its names, and asks afterwards (R-W2)", async () => {
     const first = deferred<ClientResult<unknown>>();
-    const upload = vi.fn((_dir: string, file: UploadFile, conflict: string) =>
-      file.name === "c.txt" && conflict === "fail"
-        ? first.promise
-        : Promise.resolve({ ok: true as const, value: {} }),
-    );
+    const core = uploadCore({
+      create: (body) =>
+        body.conflictPolicy === "ask"
+          ? first.promise
+          : Promise.resolve({ ok: true, value: { outcome: "started", job: uploadJob() } }),
+    });
     const log = events();
     const mkdir: DialogAction = { kind: "mkdir", parent: src };
     let other = false;
     const { result, rerender } = renderHookWithApp(
       () => useFileActions(platform([{ name: "c.txt", size: 1 }]), log, other),
-      { upload } as unknown as Partial<CoreClient>,
+      core.client,
     );
     await act(async () => result.current.request({ kind: "upload", dir: src }));
     await waitFor(() => expect(result.current.uploading).toBe(1));
     act(() => result.current.request(mkdir));
     const opened = result.current.dialog;
-    await act(async () =>
-      first.resolve({ ok: false, error: { kind: "api", code: "ALREADY_EXISTS", message: "exists" } }),
-    );
+    await act(async () => first.resolve({ ok: true, value: { outcome: "exists", files: [0] } }));
     await waitFor(() => expect(result.current.uploading).toBeNull());
-    // The upload ended: the New folder dialog is untouched, and the upload command waits for the answer.
+    // The New folder dialog is untouched, and the upload command waits for the answer.
     expect(result.current.dialog).toBe(opened);
     expect(result.current.uploadAsked).toBe(true);
     // Another dialog of the app opens: the question still waits.
@@ -356,13 +408,13 @@ describe("useFileActions", () => {
     expect(result.current.dialog).toBeNull();
     // Answers while hidden are ignored.
     act(() => result.current.resolveUploads("overwrite"));
-    expect(upload).toHaveBeenCalledOnce();
+    expect(core.created).toHaveLength(1);
     other = false;
     rerender();
     expect(result.current.dialog).toMatchObject({ kind: "uploadConflict", files: [{ name: "c.txt" }] });
     act(() => result.current.resolveUploads("overwrite"));
     expect(result.current.dialog).toBeNull();
-    await waitFor(() => expect(upload).toHaveBeenCalledTimes(2));
-    expect(upload.mock.calls[1]?.[2]).toBe("overwrite");
+    await waitFor(() => expect(core.sent).toEqual(["u1 0 c.txt"]));
+    expect(core.created[1]?.conflictPolicy).toBe("overwrite");
   });
 });

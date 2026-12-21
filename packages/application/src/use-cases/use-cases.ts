@@ -4,7 +4,9 @@ import type { BookmarkRepository } from "../ports/bookmark-repository.ts";
 import type { EventPublisher } from "../ports/event-publisher.ts";
 import type { RootRegistry } from "../ports/root-registry.ts";
 import type { TabSetRepository } from "../ports/tab-set-repository.ts";
+import type { UploadScheduler } from "../ports/upload-scheduler.ts";
 import type { UserSettingsRepository } from "../ports/user-settings-repository.ts";
+import { CreateUploadJob } from "./create-upload-job.ts";
 import { AddToDraft, CreateDraft, PasteDraft } from "./drafts.ts";
 import { GetRoot } from "./get-root.ts";
 import { GetSettings } from "./get-settings.ts";
@@ -20,6 +22,7 @@ import { DisablePlugin, EnablePlugin, ListPlugins, type PluginUseCaseDeps } from
 import { PreparePlan } from "./prepare-plan.ts";
 import { ReadContent } from "./read-content.ts";
 import { RetryJob } from "./retry-job.ts";
+import { SendUploadFile } from "./send-upload-file.ts";
 import { StartDraft } from "./start-draft.ts";
 import { StatEntry } from "./stat-entry.ts";
 import { SubmitPlan } from "./submit-plan.ts";
@@ -38,6 +41,8 @@ export interface UseCaseDeps extends Omit<JobDeps, "plugins">, PluginUseCaseDeps
   readonly tabSets: TabSetRepository;
   readonly bookmarks: BookmarkRepository;
   readonly events: EventPublisher;
+  /** Upload jobs (ADR-0029): the `JobCoordinator`'s `uploads`. */
+  readonly uploads: UploadScheduler;
 }
 
 /**
@@ -46,6 +51,8 @@ export interface UseCaseDeps extends Omit<JobDeps, "plugins">, PluginUseCaseDeps
  * without proving it asks the `AccessPolicy`.
  */
 export function createUseCases(deps: UseCaseDeps) {
+  // One writer of uploaded files: it knows the temporary files of uploads in progress.
+  const uploadFile = new UploadFile(deps);
   return {
     listRoots: new ListRoots(deps),
     getRoot: new GetRoot(deps),
@@ -77,7 +84,9 @@ export function createUseCases(deps: UseCaseDeps) {
     addToDraft: new AddToDraft(deps),
     pasteDraft: new PasteDraft(deps),
     startDraft: new StartDraft(deps),
-    uploadFile: new UploadFile(deps),
+    uploadFile,
+    createUploadJob: new CreateUploadJob(deps),
+    sendUploadFile: new SendUploadFile(deps, uploadFile),
     listPlugins: new ListPlugins(deps),
     enablePlugin: new EnablePlugin(deps),
     disablePlugin: new DisablePlugin(deps),

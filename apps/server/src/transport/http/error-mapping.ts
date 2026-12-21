@@ -24,6 +24,7 @@ export const HTTP_STATUS_BY_CODE: Readonly<Record<DomainErrorCode, number>> = {
   WORKER_UNRESPONSIVE: 500,
   PROTOCOL_ERROR: 500,
   PLAN_EXPIRED: 410,
+  UPLOAD_INTERRUPTED: 409,
 };
 
 /**

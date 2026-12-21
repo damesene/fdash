@@ -7,7 +7,11 @@ import type { JsonValue } from "./operation.ts";
 import type { Plan } from "./plan.ts";
 import type { VfsPath } from "./vfs-path.ts";
 
-export type JobKind = "plan" | "pluginTask";
+/**
+ * `plan` runs a plan in a worker, `pluginTask` a plugin task in a sandbox, `upload` files the browser
+ * streams to the server, which writes them itself (ADR-0029): it takes no worker lane.
+ */
+export type JobKind = "plan" | "pluginTask" | "upload";
 
 export type JobStatus =
   /** Not started: a clipboard copy or cut, or a plugin's plan template; no target yet. */

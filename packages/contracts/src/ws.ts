@@ -41,7 +41,7 @@ export const WsClientMessageSchema = z.discriminatedUnion("type", [
  * became a union on `kind` (ADR-0027); 3 since API 2.0, when a job's `label` became structured
  * data. A client built before reads a newer version as `unknownVersion` and reloads its state.
  */
-export const WS_PAYLOAD_VERSIONS = { "job.updated": 3 } as const;
+export const WS_PAYLOAD_VERSIONS = { "job.updated": 4 } as const;
 
 type Versioned = keyof typeof WS_PAYLOAD_VERSIONS;
 type PayloadVersion<T extends string> = T extends Versioned ? (typeof WS_PAYLOAD_VERSIONS)[T] : 1;

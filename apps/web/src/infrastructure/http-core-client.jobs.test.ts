@@ -80,24 +80,46 @@ describe("HttpCoreClient jobs and plans", () => {
     expect(reads.calls).toHaveLength(1);
   });
 
-  it("reads an empty answer as null and uploads a file as raw bytes", async () => {
-    const entry = {
-      path: { rootId: "media", segments: ["up", "a b.txt"] },
-      displayName: "a b.txt",
-      kind: "file",
-      size: 3,
-      mtimeMs: 1,
-      isHidden: false,
+  it("reads an empty answer as null, starts an upload job and sends its files as raw bytes", async () => {
+    const job = {
+      id: "u1",
+      kind: "upload",
+      status: "running",
+      label: {
+        kind: "upload",
+        items: { names: ["a b.txt"], count: 1 },
+        target: { rootId: "media", segments: ["up"] },
+      },
+      progress: { phase: "working", bytesDone: 0, bytesTotal: 3, itemsDone: 0, itemsTotal: 1 },
+      createdAt: 1,
+      attempt: 1,
     };
-    const fake = server([{ status: 204 }, { status: 200, body: entry }]);
+    const fake = server([
+      { status: 204 },
+      { status: 200, body: { outcome: "started", job } },
+      { status: 200, body: { job: { ...job, status: "succeeded" } } },
+    ]);
     const client = new HttpCoreClient({ fetch: fake.fetch, newKey });
     expect(await client.discardJob("j1")).toEqual({ ok: true, value: null });
+    const request = {
+      targetDir: { rootId: "media", segments: ["up"] },
+      files: [{ path: ["a b.txt"], size: 3 }],
+      folders: [],
+      conflictPolicy: "ask" as const,
+    };
+    expect(await client.createUploadJob(request)).toMatchObject({ ok: true, value: { outcome: "started" } });
+    expect(fake.calls[1]?.init.method).toBe("POST");
+    expect(fake.calls[1]?.url).toBe("/api/v1/jobs/upload");
+    expect(JSON.parse(fake.calls[1]?.init.body as string)).toEqual(request);
     const file = new File(["abc"], "a b.txt");
-    expect(await client.upload("/media/up", file, "rename")).toMatchObject({ ok: true, value: { size: 3 } });
-    expect(fake.calls[1]?.init.method).toBe("PUT");
-    expect(fake.calls[1]?.url).toBe("/api/v1/fs/upload?dir=%2Fmedia%2Fup&name=a%20b.txt&conflict=rename");
-    expect(fake.calls[1]?.init.body).toBe(file);
-    expect(await client.upload("/media/up", { name: "x", size: 1 }, "fail")).toMatchObject({
+    expect(await client.sendUploadFile("u1", 0, file)).toMatchObject({
+      ok: true,
+      value: { job: { status: "succeeded" } },
+    });
+    expect(fake.calls[2]?.init.method).toBe("PUT");
+    expect(fake.calls[2]?.url).toBe("/api/v1/jobs/u1/files/0");
+    expect(fake.calls[2]?.init.body).toBe(file);
+    expect(await client.sendUploadFile("u1", 0, { name: "x", size: 1 })).toMatchObject({
       ok: false,
       error: { kind: "protocol" },
     });

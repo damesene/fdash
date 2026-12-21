@@ -201,12 +201,24 @@ export interface CoreClient {
     request: RouteBody<typeof routes.invokePluginCommand>,
     options?: CallOptions,
   ): Promise<ClientResult<RouteResponse<typeof routes.invokePluginCommand>>>;
-  /** Streams a file into a folder (`dir` in text form); the file comes from `Platform.pickFiles`. */
-  upload(
-    dir: string,
+  /**
+   * Starts an upload as one job (ADR-0029): the files and folders of one user action. Answers the
+   * job, or (policy `ask`) the files whose names exist, nothing created.
+   */
+  createUploadJob(
+    request: RouteBody<typeof routes.createUploadJob>,
+    options?: CallOptions,
+  ): Promise<ClientResult<RouteResponse<typeof routes.createUploadJob>>>;
+  /**
+   * Streams file `index` of upload job `id` (in the order given when it was created); the file
+   * comes from `Platform.pickFiles`, a drop or a share. Answers the job after the file.
+   */
+  sendUploadFile(
+    id: string,
+    index: number,
     file: UploadFile,
-    conflict: "fail" | "overwrite" | "rename",
-  ): Promise<ClientResult<RouteResponse<typeof routes.upload>>>;
+    options?: CallOptions,
+  ): Promise<ClientResult<RouteResponse<typeof routes.sendUploadFile>>>;
 
   /**
    * Live events of the core (WebSocket in the browser). The client keeps the connection, numbers

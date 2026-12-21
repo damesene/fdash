@@ -16,6 +16,7 @@ import type { EventPublisher } from "../ports/event-publisher.ts";
 import type { JobRepository } from "../ports/job-repository.ts";
 import type { JobScheduler, LiveJob } from "../ports/job-scheduler.ts";
 import type { Logger } from "../ports/logger.ts";
+import type { UploadScheduler } from "../ports/upload-scheduler.ts";
 import type { WorkerEvent, WorkerPool } from "../ports/worker-pool.ts";
 import { JobDrafts } from "./job-drafts.ts";
 import { recoverJobs } from "./job-recovery.ts";
@@ -23,6 +24,7 @@ import { answerProblem, hasRoom, type Lane, laneOf, outcomeOf, rootsOf } from ".
 import { JobSaver } from "./job-saver.ts";
 import { completePluginTask, preparePlanPlugins, preparePluginTask } from "./plugin-task-steps.ts";
 import { applyWorkerEvent, type RunningJob } from "./running-job.ts";
+import { UploadJobs } from "./upload-jobs.ts";
 
 export interface JobCoordinatorLimits {
   /** Jobs running at once in the normal lane (brief 7.2, default 4). */
@@ -65,6 +67,7 @@ export class JobCoordinator implements JobScheduler {
   readonly #running = new Map<JobId, RunningJob>();
   readonly #saver: JobSaver;
   readonly #drafts: JobDrafts;
+  readonly #uploads: UploadJobs;
   #chain: Promise<unknown> = Promise.resolve();
 
   constructor(deps: JobCoordinatorDeps) {
@@ -77,6 +80,12 @@ export class JobCoordinator implements JobScheduler {
         await this.#pump();
       },
     });
+    this.#uploads = new UploadJobs(deps, this.#saver, (work) => this.#serial(work));
+  }
+
+  /** Upload jobs (ADR-0029): their states, on this coordinator's chain, without a worker. */
+  get uploads(): UploadScheduler {
+    return this.#uploads;
   }
 
   /** Startup recovery (brief 7.4, {@link recoverJobs}), then the recovered queue is started. */
@@ -174,6 +183,8 @@ export class JobCoordinator implements JobScheduler {
 
   cancel(id: JobId): Promise<Result<void, DomainError>> {
     return this.#serial(async () => {
+      const upload = await this.#uploads.cancelOnChain(id);
+      if (upload !== undefined) return upload;
       const at = this.#queued.findIndex((job) => job.id === id);
       const queuedJob = this.#queued[at];
       if (queuedJob !== undefined) {
@@ -227,8 +238,8 @@ export class JobCoordinator implements JobScheduler {
   live(id: JobId): LiveJob | undefined {
     const running = this.#running.get(id);
     if (running === undefined) {
-      const unsaved = this.#saver.unsaved(id);
-      return unsaved === undefined ? undefined : { job: unsaved };
+      const current = this.#uploads.current(id) ?? this.#saver.unsaved(id);
+      return current === undefined ? undefined : { job: current };
     }
     return running.question === undefined
       ? { job: running.job }
@@ -250,7 +261,12 @@ export class JobCoordinator implements JobScheduler {
 
   /** The job as this coordinator holds it in memory (queued, running or unsaved), if it does. */
   #current(id: JobId): Job | undefined {
-    return this.#running.get(id)?.job ?? this.#queued.find((job) => job.id === id) ?? this.#saver.unsaved(id);
+    return (
+      this.#running.get(id)?.job ??
+      this.#queued.find((job) => job.id === id) ??
+      this.#uploads.current(id) ??
+      this.#saver.unsaved(id)
+    );
   }
 
   /** Starts queued jobs while their lane and roots have room. */

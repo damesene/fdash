@@ -94,7 +94,7 @@ test("files shared by another app are uploaded into the folder chosen in the pic
   await app.picker.expectFolder(title, "/work/dst");
   await app.picker.choose(title);
   await app.picker.expectClosed(title);
-  await expect(app.notice).toHaveText("Uploaded 2 files.");
+  await expect(app.notice).toHaveText("Done: Upload 2 items to /work/dst");
   expect(readFileSync(join(WORK_ROOT, "dst", "shared one.txt"), "utf8")).toBe("first");
   expect(readFileSync(join(WORK_ROOT, "dst", "shared two.txt"), "utf8")).toBe("second");
   await app.showFolder("/work/dst", "dst");

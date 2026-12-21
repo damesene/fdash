@@ -31,7 +31,8 @@ export function labelToDto(label: JobLabel): JobLabelDto {
     case "rename":
       return { kind: "rename", items: itemsToDto(label.items), newName: toSegmentDto(label.newName) };
     case "newFolder":
-      return { kind: "newFolder", items: itemsToDto(label.items), target: toPathDto(label.target) };
+    case "upload":
+      return { kind: label.kind, items: itemsToDto(label.items), target: toPathDto(label.target) };
     case "plugin":
       return {
         kind: "plugin",
@@ -65,11 +66,12 @@ export function labelFromDto(dto: JobLabelDto): Result<JobLabel, DomainError> {
       const newName = fromSegmentDto(dto.newName);
       return newName.ok ? ok({ kind: "rename", items: items.value, newName: newName.value }) : newName;
     }
-    case "newFolder": {
+    case "newFolder":
+    case "upload": {
       const items = itemsFromDto(dto.items);
       if (!items.ok) return items;
       const target = fromPathDto(dto.target);
-      return target.ok ? ok({ kind: "newFolder", items: items.value, target: target.value }) : target;
+      return target.ok ? ok({ kind: dto.kind, items: items.value, target: target.value }) : target;
     }
     case "plugin": {
       const items = dto.items === undefined ? undefined : itemsFromDto(dto.items);

@@ -25,7 +25,7 @@ export function routeEvent(
   switch (event.type) {
     case "job.updated":
       return event.job.ownerId === viewer
-        ? { type: "job.updated", version: 3, payload: { job: toJobDto({ job: event.job }) } }
+        ? { type: "job.updated", version: 4, payload: { job: toJobDto({ job: event.job }) } }
         : undefined;
     case "job.removed":
       return event.ownerId === viewer

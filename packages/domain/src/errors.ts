@@ -20,6 +20,8 @@ export const DOMAIN_ERROR_CODES = [
   "WORKER_UNRESPONSIVE",
   "PROTOCOL_ERROR",
   "PLAN_EXPIRED",
+  /** An upload job ended because its bytes stopped coming: the browser went away or fdash restarted (ADR-0029). */
+  "UPLOAD_INTERRUPTED",
 ] as const;
 
 export type DomainErrorCode = (typeof DOMAIN_ERROR_CODES)[number];
