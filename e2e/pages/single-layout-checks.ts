@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { type Density, listMetrics, PATH_ROW_HEIGHT_PX } from "../../packages/ui-kit/src/density.ts";
 import { MIN_TOUCH_TARGET_PX } from "../../packages/web-core/src/gestures/gesture-constants.ts";
+import { expectRootCrumbJoins } from "./crumb-gap.ts";
 
 /**
  * Controls look compact on a phone (owner, M4 review): at most this tall, while their hit area
@@ -114,6 +115,14 @@ export class SingleLayoutChecks {
       ]);
     }
     expect(checked, "touch targets checked").toBeGreaterThan(0);
+  }
+
+  /**
+   * The root crumb's `/` sits right before the crumb named `next` (owner decision 2026-12-21); its
+   * finger-wide hit area reaches to the left of it instead.
+   */
+  async expectRootCrumbJoins(next: string): Promise<void> {
+    await expectRootCrumbJoins(this.#main.getByRole("navigation"), "Roots", next);
   }
 
   /** Whether the row lies fully inside the list's visible area. */

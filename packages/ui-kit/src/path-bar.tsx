@@ -180,6 +180,10 @@ export function PathBar(props: PathBarProps) {
                   // On touch every crumb is at least a finger wide, so a short name (or the `/`) is
                   // hit over its own area and never through its neighbour, which sits right next to it.
                   "max-w-56 min-w-0 border-0 px-0.5 coarse:min-w-(--fd-hit-area)",
+                  // The root's `/` joins the first folder like the separators between later crumbs
+                  // (owner decision 2026-12-21): padded on the left only, drawn at its right edge,
+                  // so on touch its finger-wide area reaches to the left of it.
+                  index === 0 && "justify-end pr-0",
                   // The folder shown stands out; the rest of the trail, above and below it, is muted.
                   index === current ? "font-semibold" : "text-muted-fg hover:text-fg",
                 )}

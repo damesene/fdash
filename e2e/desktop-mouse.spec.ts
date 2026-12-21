@@ -207,6 +207,8 @@ test("going up by the path row keeps the deeper folders there until another fold
   // A folder off the trail starts a new one.
   await app.left.goTo("/work/src");
   await app.left.expectTrail(["Roots", "work", "src"], "src");
+  // The root's `/` joins the first folder like the separators after it.
+  await app.left.expectRootCrumbJoins("work");
 });
 
 test("the rows of the desktop list show the icons of folders and files", async ({ page }) => {

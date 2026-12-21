@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test";
+import { expectRootCrumbJoins } from "./crumb-gap.ts";
 import { FileRows } from "./file-rows.ts";
 import { BookmarkHotlist } from "./hotlist.ts";
 import { MouseDrag } from "./mouse-drag.ts";
@@ -157,6 +158,11 @@ export class FilePanel extends FileRows {
       "aria-current",
       "location",
     );
+  }
+
+  /** The root crumb's `/` sits right before the crumb named `next`, with no gap of its own. */
+  async expectRootCrumbJoins(next: string): Promise<void> {
+    await expectRootCrumbJoins(this.crumbs, "Roots", next);
   }
 
   /** Whether a crumb lies fully inside the breadcrumb row (not scrolled out of it). */
