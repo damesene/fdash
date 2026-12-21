@@ -54,12 +54,12 @@ export function fromRuntimePath(path: pluginRuntime.VfsPath): Result<VfsPath, Do
   return segments.ok ? ok(VfsPath.inTree(tree, segments.value)) : segments;
 }
 
-function toRuntimeSegment(name: EntryName): pluginRuntime.PathSegment {
+export function toRuntimeSegment(name: EntryName): pluginRuntime.PathSegment {
   const dto = toSegmentDto(name);
   return typeof dto === "string" ? { tag: "text", val: dto } : { tag: "bytes", val: dto.bytes };
 }
 
-function fromRuntimeSegment(segment: pluginRuntime.PathSegment): Result<EntryName, DomainError> {
+export function fromRuntimeSegment(segment: pluginRuntime.PathSegment): Result<EntryName, DomainError> {
   return fromSegmentDto(segment.tag === "text" ? segment.val : { bytes: segment.val });
 }
 

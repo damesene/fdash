@@ -176,6 +176,8 @@ scheduleMaintenance(core.maintenance, {
 });
 // Idle plugin hosts are stopped (brief 8.4); a sweep every 30 s keeps the overshoot small.
 setInterval(() => void core.pluginHosts.sweepIdle(), 30_000).unref();
+// Mounted archives nobody uses close after their grace period (brief 5.3); then their hosts may idle.
+setInterval(() => void core.mounts.sweep(), 15_000).unref();
 
 const app = await createHttpServer(core, {
   publicUrl: config.server.publicUrl,
@@ -206,7 +208,7 @@ logger.info("fdash started", {
 for (const signal of ["SIGTERM", "SIGINT"] as const) {
   process.once(signal, () => {
     logger.info("Shutting down", { signal });
-    Promise.all([app.close(), core.pluginHosts.stopAll()]).then(
+    Promise.all([app.close(), core.mounts.dispose().then(() => core.pluginHosts.stopAll())]).then(
       () => process.exit(0),
       (error: unknown) => {
         logger.error("Shutdown failed", { error: String(error) });

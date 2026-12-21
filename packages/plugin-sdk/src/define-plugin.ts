@@ -1,39 +1,14 @@
-import type { PluginAbortSignal, PluginModule, pluginRuntime } from "@fdash/contracts";
+import type { PluginModule, pluginRuntime } from "@fdash/contracts";
+import type { CallContext, CallKv, TaskFiles } from "./call-context.ts";
+import { filesOf, type OperationHandler, operationsExport } from "./operation-support.ts";
+import { pluginError } from "./plugin-error.ts";
 import { PLUGIN_API_VERSION } from "./version.ts";
+import { type VfsProviderDefinition, vfsExport } from "./vfs-support.ts";
 
 type JsonValue = pluginRuntime.JsonValue;
 type VfsPath = pluginRuntime.VfsPath;
 
-/** The key-value store of the plugin for one call (ADR-0020): `global` or the caller's `user` scope. */
-export interface CallKv {
-  get(scope: pluginRuntime.KvScope, key: string): Promise<JsonValue | null>;
-  set(scope: pluginRuntime.KvScope, key: string, value: JsonValue): Promise<void>;
-  delete(scope: pluginRuntime.KvScope, key: string): Promise<void>;
-  list(scope: pluginRuntime.KvScope, prefix?: string): Promise<string[]>;
-}
-
-/** What every handler gets: who it acts for, cancellation, logging, storage and settings. */
-export interface CallContext {
-  readonly call: pluginRuntime.CallInfo;
-  /** Aborted when the core no longer needs the answer (a cancelled job, a closed request). */
-  readonly signal: PluginAbortSignal;
-  readonly log: pluginRuntime.HostLog;
-  readonly kv: CallKv;
-  /** The plugin's settings (manifest `contributes.settings`). */
-  settings(): Promise<JsonValue>;
-}
-
-/** Read-only files of a task (brief 8.8): what the manifest's `fs` permission allows. */
-export interface TaskFiles {
-  stat(path: VfsPath): Promise<pluginRuntime.Entry>;
-  /** Every entry of a folder, page by page. */
-  list(path: VfsPath): AsyncIterable<pluginRuntime.Entry>;
-  /** The file's bytes as chunks, optionally from `offset` and at most `length`. */
-  read(
-    path: VfsPath,
-    range?: { readonly offset?: number; readonly length?: number },
-  ): AsyncIterable<Uint8Array>;
-}
+export type { CallContext, CallKv, TaskFiles };
 
 /** What a task handler gets besides its input (brief 8.5 `t`). */
 export interface TaskContext extends CallContext {
@@ -67,6 +42,10 @@ export interface PluginDefinition {
   readonly commands?: Readonly<Record<string, CommandHandler>>;
   /** Long work by task id, run as a job in a sandbox process; returns a plan and/or a report. */
   readonly tasks?: Readonly<Record<string, TaskHandler>>;
+  /** VFS providers by their manifest id (without the plugin id): files opened as folders. */
+  readonly vfsProviders?: Readonly<Record<string, VfsProviderDefinition>>;
+  /** Operations by their manifest id: `pluginOperation` steps of plans, run in a job's sandbox. */
+  readonly operations?: Readonly<Record<string, OperationHandler>>;
 }
 
 /** Builds the actions a command returns (brief 8.5). */
@@ -83,17 +62,6 @@ export const actions = {
   submitPlan: (plan: pluginRuntime.Plan): pluginRuntime.Action => ({ tag: "submitPlan", val: plan }),
   openPath: (path: VfsPath): pluginRuntime.Action => ({ tag: "openPath", val: path }),
 } as const;
-
-/** An error a handler throws for an expected failure; the core shows its message. */
-export function pluginError(
-  code: pluginRuntime.ErrorCode,
-  message: string,
-): Error & pluginRuntime.PluginError {
-  return Object.assign(new Error(message), { code });
-}
-
-/** Chunks read from the host per `bytes.read` call. */
-const READ_CHUNK = 1 << 20;
 
 /**
  * Turns a {@link PluginDefinition} into the default export of a plugin's server entry (brief 8.2):
@@ -140,12 +108,22 @@ export function definePlugin(definition: PluginDefinition): PluginModule {
             const base = context(call);
             return handler(request.input, {
               ...base,
-              files: taskFiles(host, call.id),
+              files: filesOf(host, call.id),
               progress: (update) => host.job.progress(call.id, update),
               ask: (question) => host.job.ask(call.id, question),
             });
           },
         },
+        ...(definition.vfsProviders === undefined
+          ? {}
+          : { vfs: vfsExport(host, definition.vfsProviders, context) }),
+        ...(definition.operations === undefined
+          ? {}
+          : {
+              operations: operationsExport(host, definition.operations, context, (call) =>
+                filesOf(host, call),
+              ),
+            }),
       };
       return exports;
     },
@@ -154,33 +132,4 @@ export function definePlugin(definition: PluginDefinition): PluginModule {
 
 function own<T>(record: Readonly<Record<string, T>> | undefined, key: string): T | undefined {
   return record !== undefined && Object.hasOwn(record, key) ? record[key] : undefined;
-}
-
-function taskFiles(host: Parameters<PluginModule["create"]>[0], call: number): TaskFiles {
-  return {
-    stat: (path) => host.files.stat(call, path),
-    async *list(path) {
-      let cursor: string | undefined;
-      do {
-        const page = await host.files.listDir(call, path, cursor);
-        yield* page.entries;
-        cursor = page.cursor;
-      } while (cursor !== undefined);
-    },
-    async *read(path, range = {}) {
-      const stream = await host.files.read(call, path, range.offset, range.length);
-      let finished = false;
-      try {
-        for (;;) {
-          const chunk = await host.bytes.read(stream, READ_CHUNK);
-          if (chunk.length === 0) break;
-          yield chunk;
-        }
-        finished = true;
-      } finally {
-        // A consumer that stops early (break, an error) releases the rest of the stream.
-        if (!finished) host.bytes.cancel(stream);
-      }
-    },
-  };
 }

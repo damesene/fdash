@@ -66,6 +66,39 @@ export function pluginTaskWorkerJob(
   };
 }
 
+/**
+ * The plugin fields of a plan job (ADR-0013): the code of the plugins its mounts and plugin
+ * operations need and how the worker starts their sandboxes (context `sandbox`).
+ */
+export function planPluginFields(
+  request: WorkerStartRequest,
+  sandbox: WorkerPluginTaskOptions | undefined,
+): Pick<Extract<WorkerJob, { kind: "plan" }>, "plugins" | "sandbox" | "hello" | "caller"> {
+  const launch = request.planPlugins;
+  if (launch === undefined || sandbox === undefined) return { plugins: [] };
+  return {
+    plugins: launch.plugins.map(({ plugin, providers, operationOutputs }) => ({
+      id: plugin.pluginId,
+      version: plugin.version,
+      directory: plugin.location,
+      serverEntry: plugin.serverEntry,
+      operationOutputs: { ...operationOutputs },
+      providers: [...providers],
+    })),
+    sandbox: {
+      entry: sandbox.sandboxEntry,
+      runtimeArgs: [...sandbox.runtimeArgs],
+      readPaths: [...sandbox.readPaths],
+    },
+    hello: {
+      hostVersion: sandbox.hello.hostVersion,
+      sdkVersions: [...sandbox.hello.sdkVersions],
+      capabilities: [...sandbox.hello.capabilities],
+    },
+    caller: { ...launch.caller },
+  };
+}
+
 type StoreRequestMessage = Extract<WorkerToSupervisor, { type: "storeRequest" }>;
 type StoreResult = Extract<SupervisorToWorker, { type: "storeResult" }>;
 

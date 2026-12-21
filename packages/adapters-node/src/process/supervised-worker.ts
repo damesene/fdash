@@ -27,7 +27,12 @@ import { fromPathDto } from "../wire/path-dto.ts";
 import { planToDto } from "../wire/plan-dto.ts";
 import { AnnouncedPartials } from "./announced-partials.ts";
 import { CompletedStepPager } from "./completed-step-pager.ts";
-import { pluginOutputOf, pluginTaskWorkerJob, serveStoreRequest } from "./plugin-task-wire.ts";
+import {
+  planPluginFields,
+  pluginOutputOf,
+  pluginTaskWorkerJob,
+  serveStoreRequest,
+} from "./plugin-task-wire.ts";
 import type { ForkWorkerPoolOptions } from "./worker-pool-options.ts";
 
 /**
@@ -252,7 +257,7 @@ export class SupervisedWorker implements WorkerHandle {
       attempt: job.attempt,
       plan: planToDto(plan),
       roots: [...this.#roots],
-      plugins: [],
+      ...planPluginFields(this.#request, this.#options.pluginTasks),
       completedSteps: first.refs,
       ...(first.more ? { moreCompletedSteps: true } : {}),
       verifyCrossDeviceMoveWithChecksum: this.#options.verifyCrossDeviceMoveWithChecksum,

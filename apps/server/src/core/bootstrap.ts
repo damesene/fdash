@@ -17,6 +17,7 @@ import {
   type PluginHostOffer,
   type PluginHostPool,
   PluginManager,
+  PluginMountFactory,
   type PluginStateRepository,
   PluginTasks,
   type RootRegistry,
@@ -26,6 +27,7 @@ import {
   type UserSettingsRepository,
   type WorkerPool,
 } from "@fdash/application";
+import { OWNER_IDENTITY } from "@fdash/domain";
 
 /** Limits from `fdash.yaml` the core enforces. */
 interface CoreLimits {
@@ -87,6 +89,11 @@ export interface Core {
   readonly plugins: PluginManager;
   /** Plugin host lifecycle; the composition root runs `sweepIdle` periodically and `stopAll` at exit. */
   readonly pluginHosts: PluginHostCoordinator;
+  /**
+   * Configured and mounted roots: the transport reports the mounts each client's tabs use
+   * (`setClientMounts`); the composition root closes idle mounts with `sweep` periodically.
+   */
+  readonly mounts: RootResolver;
 }
 
 /**
@@ -111,8 +118,20 @@ export function createCore(deps: CoreDependencies): Core {
     offer: deps.plugins.offer,
     limits: deps.plugins.limits,
   });
+  const factory = new PluginMountFactory({
+    plugins,
+    hosts: pluginHosts,
+    roots: deps.roots,
+    caller: OWNER_IDENTITY,
+    onSourceChanged: (root) => {
+      void resolver.close(root).then((roots) => {
+        deps.events.publish({ type: "mounts.closed", roots, reason: "sourceChanged" });
+      });
+    },
+  });
   const resolver = new RootResolver({
     registry: deps.roots,
+    factory,
     clock: deps.clock,
     idleGraceMs: MOUNT_IDLE_GRACE_MS,
   });
@@ -137,6 +156,7 @@ export function createCore(deps: CoreDependencies): Core {
   return {
     plugins,
     pluginHosts,
+    mounts: resolver,
     identity: deps.identity,
     logger: deps.logger,
     coordinator,

@@ -1,5 +1,7 @@
-import type { DomainError, Result } from "@fdash/domain";
+import type { DomainError, EntryName, Result } from "@fdash/domain";
+import type { MountEntryInfo, MountHandle, MountPage } from "../mounts/mount-calls.ts";
 import type { PluginAction, PluginCommandContext } from "../plugins.ts";
+import type { ByteRange, ByteSource } from "./vfs-provider.ts";
 
 /** Why a plugin host process ended. */
 export type PluginHostExitReason =
@@ -40,12 +42,44 @@ export type PluginGuestCall =
       readonly method: "commands.invoke";
       readonly commandId: string;
       readonly context: PluginCommandContext;
-    };
+    }
+  /**
+   * Opens mount `mount.id` of the plugin's VFS provider `providerId` (the id from the manifest,
+   * without the plugin id). Until `vfs.close`, the host serves the plugin's `source.read` of that
+   * mount from `mount.source`.
+   */
+  | {
+      readonly method: "vfs.open";
+      readonly mount: MountHandle;
+      readonly providerId: string;
+      readonly sourceName: EntryName;
+      readonly sourceSize: number;
+    }
+  | { readonly method: "vfs.stat"; readonly mount: MountHandle; readonly path: readonly EntryName[] }
+  | {
+      readonly method: "vfs.listDir";
+      readonly mount: MountHandle;
+      readonly path: readonly EntryName[];
+      readonly cursor?: string;
+    }
+  /** The file's bytes arrive on a binary stream; the result is readable after the call returned. */
+  | {
+      readonly method: "vfs.read";
+      readonly mount: MountHandle;
+      readonly path: readonly EntryName[];
+      readonly range?: ByteRange;
+    }
+  | { readonly method: "vfs.close"; readonly mount: MountHandle };
 
 /** What each guest call answers. */
 export interface PluginGuestResults {
   readonly "lifecycle.activate": undefined;
   readonly "commands.invoke": PluginAction;
+  readonly "vfs.open": undefined;
+  readonly "vfs.stat": MountEntryInfo;
+  readonly "vfs.listDir": MountPage;
+  readonly "vfs.read": ByteSource;
+  readonly "vfs.close": undefined;
 }
 
 export interface PluginHostCall<C extends PluginGuestCall = PluginGuestCall> {

@@ -15,6 +15,7 @@ import { type DomainError, domainError, err, ok, type Result } from "@fdash/doma
 import type { PoolTimers } from "../process/worker-pool-options.ts";
 import { PluginHostProcess } from "./plugin-host-process.ts";
 import { fromRuntimeAction, toRuntimeCommandRequest } from "./runtime-mapping.ts";
+import { callVfs, isVfsCall } from "./vfs-calls.ts";
 
 export interface ForkPluginHostPoolOptions {
   readonly launcher: ProcessLauncher;
@@ -83,7 +84,9 @@ export class ForkPluginHostPool implements PluginHostPool {
           allowWorkers: false,
         },
       });
-      host = new PluginHostProcess(spec.pluginId, child, this.#options.timers, this.#options.store);
+      host = new PluginHostProcess(spec.pluginId, child, this.#options.timers, {
+        store: this.#options.store,
+      });
     } catch (error) {
       return err(
         domainError("PLUGIN_ERROR", "The plugin host could not be started", {
@@ -130,6 +133,12 @@ export class ForkPluginHostPool implements PluginHostPool {
         request.timeoutMs,
       );
       return (done.ok ? ok(undefined) : done) as Result<PluginGuestResults[C["method"]], DomainError>;
+    }
+    if (isVfsCall(call)) {
+      return (await callVfs(host, call, request.caller, request.timeoutMs)) as Result<
+        PluginGuestResults[C["method"]],
+        DomainError
+      >;
     }
     const answer = await host.call(
       "commands.invoke",

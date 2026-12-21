@@ -55,6 +55,13 @@ const PROBES: Record<keyof UseCases, Probe> = {
   listRoots: async (useCases) =>
     (await useCases.listRoots.execute(OWNER_IDENTITY)).length === 0 ? "nothingVisible" : "allowed",
   getRoot: async (useCases) => denied(await useCases.getRoot.execute(OWNER_IDENTITY, file)),
+  listMountProviders: async (useCases) =>
+    denied(await useCases.listMountProviders.execute(OWNER_IDENTITY, file)),
+  // Under allow-all no plugin of the probe opens a text file: refused as UNSUPPORTED, not by access.
+  openMount: async (useCases) => {
+    const opened = await useCases.openMount.execute(OWNER_IDENTITY, file);
+    return opened.ok || opened.error.code === "UNSUPPORTED" ? "allowed" : "denied";
+  },
   listDirectory: async (useCases) =>
     denied(await useCases.listDirectory.execute(OWNER_IDENTITY, file.rootPath, { showHidden: true })),
   statEntry: async (useCases) => denied(await useCases.statEntry.execute(OWNER_IDENTITY, file)),

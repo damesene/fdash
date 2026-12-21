@@ -11,7 +11,12 @@ export { AllowAllAccessPolicy } from "./identity/allow-all-access-policy.ts";
 export { SingleUserIdentityProvider } from "./identity/single-user-identity-provider.ts";
 export { ForkPluginHostPool, type ForkPluginHostPoolOptions } from "./plugins/fork-plugin-host-pool.ts";
 export { FsPluginDiscovery, type FsPluginDiscoveryOptions } from "./plugins/fs-plugin-discovery.ts";
-export { storeRequestOf } from "./plugins/plugin-host-process.ts";
+export {
+  type ExtraImports,
+  type PluginHostHello,
+  PluginHostProcess,
+  storeRequestOf,
+} from "./plugins/plugin-host-process.ts";
 export {
   fromRuntimeError,
   fromRuntimePath,
@@ -19,6 +24,7 @@ export {
   fromRuntimeReport,
   toRuntimeError,
   toRuntimePath,
+  toRuntimeSegment,
 } from "./plugins/runtime-mapping.ts";
 export {
   CallSignal,
@@ -33,6 +39,8 @@ export {
   RuntimePeer,
   runtimeError,
 } from "./plugins/runtime-peer.ts";
+export { pumpToStream, streamBytes } from "./plugins/stream-bytes.ts";
+export { callVfs, isVfsCall } from "./plugins/vfs-calls.ts";
 export { ForkProcessLauncher, permissionArgs } from "./process/fork-process-launcher.ts";
 export { ForkWorkerPool, heartbeatIntervalFor, WORKER_JOB_ARG } from "./process/fork-worker-pool.ts";
 export {
