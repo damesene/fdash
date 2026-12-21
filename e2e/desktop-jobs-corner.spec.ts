@@ -5,11 +5,12 @@ import { WORK_ROOT } from "./fixtures/work-root.ts";
 import { FdashApp } from "./pages/fdash-app.ts";
 
 /**
- * Jobs in the bottom-right corner (owner decision 2026-12-20): the indicator counts the running
- * jobs, the jobs panel rises from it and can be pinned open, and every job the user starts shows a
- * card above it; a card of a job that succeeded hides after a few seconds, one of a failed job
- * stays until dismissed. While the jobs list holds something that runs, waits or failed, the header
- * has a jobs button with its counts that opens the same panel (owner decision 2026-12-21).
+ * Jobs at the bottom right of the desktop: every job the user starts shows a card in the corner
+ * (owner decision 2026-12-20); a card of a job that succeeded hides after a few seconds, one of a
+ * failed job stays until dismissed. While something is pending, the jobs bar above the function
+ * keys has a chip per job and All jobs with its counts, which opens the jobs panel rising from the
+ * bar, pinnable (owner decision 2026-12-21, replacing the corner indicator and the header's jobs
+ * button).
  */
 
 async function openWork(app: FdashApp): Promise<void> {
@@ -30,7 +31,7 @@ async function copy(app: FdashApp, name: string): Promise<void> {
 test("a copy shows a card in the corner that hides by itself once it succeeded", async ({ page }) => {
   const app = new FdashApp(page);
   await openWork(app);
-  await app.jobs.expectActiveCount(0);
+  await app.jobs.expectNothingPending();
   await copy(app, "a.txt");
   const label = 'Copy "a.txt" to /work/dst';
   await app.jobs.expectCardAtCorner(label);
@@ -63,7 +64,7 @@ test("a failed job's card stays until it is dismissed", async ({ page }) => {
   }
 });
 
-test("the indicator counts the running jobs; the panel rises from the corner and can be pinned", async ({
+test("All jobs counts the pending jobs; the panel rises from the jobs bar and can be pinned", async ({
   page,
 }) => {
   const app = new FdashApp(page);
@@ -72,7 +73,7 @@ test("the indicator counts the running jobs; the panel rises from the corner and
   await copy(app, "c.txt");
   await expect(app.conflict.dialog).toBeVisible();
   await app.press("Escape");
-  await app.jobs.expectActiveCount(1);
+  await app.jobsBar.expectAll("1 running", ["1"]);
 
   await app.jobs.toggle.click();
   await expect(app.jobs.region).toBeVisible();
@@ -94,35 +95,33 @@ test("the indicator counts the running jobs; the panel rises from the corner and
   await expect(app.jobs.region).toBeVisible();
 });
 
-test("the header's jobs button shows while jobs run or failed, counts them and opens the panel", async ({
-  page,
-}) => {
+test("the jobs bar shows while jobs run or failed, counts them and opens the panel", async ({ page }) => {
   const app = new FdashApp(page);
   await openWork(app);
-  await app.jobs.expectHeaderButton(null);
+  await app.jobs.expectNothingPending();
   await copy(app, "c.txt");
   await expect(app.conflict.dialog).toBeVisible();
   await app.press("Escape");
-  await app.jobs.expectHeaderButton("1 running", ["1"]);
+  await app.jobsBar.expectAll("1 running", ["1"]);
 
-  // It opens and closes the panel in the corner, like the indicator.
-  await app.jobs.headerButton.click();
+  // All jobs opens and closes the panel above the bar.
+  await app.jobs.toggle.click();
   await expect(app.jobs.region).toBeVisible();
   await app.jobs.expectPanelAtCorner();
-  await expect(app.jobs.headerButton).toHaveAttribute("aria-expanded", "true");
-  await app.jobs.headerButton.click();
+  await expect(app.jobs.toggle).toHaveAttribute("aria-expanded", "true");
+  await app.jobs.toggle.click();
   await expect(app.jobs.region).toBeHidden();
 
   const target = join(WORK_ROOT, "dst");
   chmodSync(target, 0o555);
   try {
     await copy(app, "a.txt");
-    await app.jobs.expectHeaderButton("1 running, 1 failed", ["1", "1"]);
+    await app.jobsBar.expectAll("1 running, 1 failed", ["1", "1"]);
   } finally {
     chmodSync(target, 0o755);
   }
-  await app.jobs.headerButton.click();
+  await app.jobs.toggle.click();
   await app.jobs.run('Copy "a.txt" to /work/dst', "Remove");
   await app.jobs.expectGone('Copy "a.txt" to /work/dst');
-  await app.jobs.expectHeaderButton("1 running", ["1"]);
+  await app.jobsBar.expectAll("1 running", ["1"]);
 });

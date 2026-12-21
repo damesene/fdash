@@ -40,13 +40,17 @@ test("hashes two selected files with Checksum from More and shows the report", a
   await app.plugins.closeReport("SHA-256 checksums");
 });
 
-test("shows a slow plugin task's progress on the jobs strip", async ({ page }) => {
+test("shows a slow plugin task's progress on the jobs bar", async ({ page }) => {
   const app = new FdashApp(page);
   await openSrc(app);
   await app.single.longPressRow("a.txt");
   await app.single.action(MORE);
   await app.menus.choose(MORE, "Slow task");
-  await expect(app.jobs.toggle).toHaveAccessibleName(/^Jobs, 1 running, (25|50|75) %$/);
+  // Its chip on the jobs bar fills with the progress, which its name says too.
+  await expect(app.jobsBar.progress("Slow demo task")).toHaveAttribute("aria-valuenow", /^(25|50|75)$/);
+  await expect(app.jobsBar.details("Slow demo task")).toHaveAccessibleName(
+    /^Slow demo task: Running, (25|50|75) %$/,
+  );
   await app.jobs.open();
   await app.jobs.expectStatus("Slow demo task", "Done");
 });

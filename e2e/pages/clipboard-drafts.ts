@@ -6,8 +6,9 @@ import type { JobsDrawer } from "./jobs-drawer.ts";
  * job that has not started ("Copy · a.txt", "Move · 3 items"), waiting with the jobs until it is
  * started with its Start icon button (named "Start Copy · a.txt here": it pastes into the active
  * tab's folder; owner decision 2026-12-21) or discarded with its X. With a mouse they are cards above the jobs
- * indicator (or rows of the jobs panel while it is open); on a phone the strip above the action
- * bar says "1 waiting to paste" and the jobs sheet lists them at the top.
+ * bar (or rows of the jobs panel while it is open); on a phone the jobs sheet lists them at the
+ * top. In both layouts each also has a chip on the jobs bar (`JobsBar`), whose All jobs button
+ * says "1 waiting to paste".
  */
 export class ClipboardDrafts {
   readonly #page: Page;
@@ -18,9 +19,9 @@ export class ClipboardDrafts {
     this.#jobs = jobs;
   }
 
-  /** The jobs indicator or the phone's strip while drafts wait ("Jobs, 1 waiting to paste"). */
+  /** The jobs bar's All jobs button while drafts wait ("All jobs (1 waiting to paste)"). */
   get waiting(): Locator {
-    return this.#page.getByRole("button", { name: /waiting to paste$/ });
+    return this.#page.getByRole("button", { name: /^All jobs \(.*waiting to paste/ });
   }
 
   /** Where the drafts are listed now: the corner's cards, else the jobs panel or sheet. */
@@ -55,7 +56,9 @@ export class ClipboardDrafts {
       await expect(this.#drafts).toHaveCount(0);
       return;
     }
-    await expect(this.waiting).toHaveAccessibleName(new RegExp(`, ${titles.length} waiting to paste$`));
+    await expect(this.waiting).toHaveAccessibleName(
+      new RegExp(`(\\(|, )${titles.length} waiting to paste[,)]`),
+    );
     await this.#shown(async () => {
       await expect
         .poll(() =>

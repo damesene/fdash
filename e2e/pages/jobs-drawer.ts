@@ -1,14 +1,12 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
 /**
- * The user's jobs (brief 11.8, owner decision 2026-12-20). With a mouse: the jobs indicator in the
- * bottom-right corner (named "Jobs", "Jobs, 2 running" or "Jobs, 2 running, 40 %"), the jobs panel
- * rising from it (a region "Jobs", pinnable with "Keep open") and the cards of the user's jobs above
- * it ("Job progress"). On a phone: a progress strip above the action bar while jobs run or clipboard
- * drafts wait ("Jobs, 1 waiting to paste"), opening the jobs as a sheet. In both layouts, while the
- * jobs list holds something that runs, waits or failed, the header has a jobs button named with its
- * counts ("Jobs (1 running, 1 failed)", owner decision 2026-12-21). The drafts themselves are
- * `ClipboardDrafts`.
+ * The user's jobs list (brief 11.8): with a mouse the jobs panel rising from the jobs bar above the
+ * function keys (a region "Jobs", pinnable with "Keep open") and the cards of the user's jobs above
+ * it ("Job progress"); on a phone the jobs as a sheet. Both open from the jobs bar's "All jobs"
+ * button while something is pending (`JobsBar`, owner decision 2026-12-21, which replaced the
+ * corner indicator, the phone's progress strip and the header's jobs button), or with Alt+J. The
+ * drafts themselves are `ClipboardDrafts`.
  */
 export class JobsDrawer {
   readonly #page: Page;
@@ -19,29 +17,11 @@ export class JobsDrawer {
     this.region = page.getByRole("region", { name: "Jobs", exact: true });
   }
 
-  /** The indicator in the corner, or the phone's progress strip while jobs run or drafts wait. */
+  /** The jobs bar's "All jobs" button, named with its counts; shown while something is pending. */
   get toggle(): Locator {
-    return this.#page.getByRole("button", {
-      name: /^Jobs(, \d+ running(, \d+ %)?)?(, \d+ waiting to paste)?$/,
-    });
-  }
-
-  /** The header's jobs button, named with its counts ("Jobs (2 running, 1 failed)"). */
-  get headerButton(): Locator {
-    return this.#page.getByRole("banner").getByRole("button", { name: /^Jobs \(.+\)$/ });
-  }
-
-  /**
-   * The header's jobs button says what is there, e.g. "1 running, 1 failed", and draws the counts
-   * (what runs, is queued or waits; then the failed ones); `null`: no button (nothing there).
-   */
-  async expectHeaderButton(counts: string | null, badges: readonly string[] = []): Promise<void> {
-    if (counts === null) {
-      await expect(this.headerButton).toHaveCount(0);
-      return;
-    }
-    await expect(this.headerButton).toHaveAccessibleName(`Jobs (${counts})`);
-    await expect(this.headerButton.getByTestId("count-badge")).toHaveText([...badges]);
+    return this.#page
+      .getByRole("region", { name: "Pending jobs", exact: true })
+      .getByRole("button", { name: /^All jobs/ });
   }
 
   /** The jobs list never scrolls sideways (the corner panel, the phone's sheet): content fits. */
@@ -57,7 +37,7 @@ export class JobsDrawer {
     }
   }
 
-  /** Shows the jobs: the indicator or the strip, else (a phone with nothing running) Alt+J. */
+  /** Shows the jobs: All jobs on the jobs bar, else (nothing pending) Alt+J. */
   async open(): Promise<void> {
     if (await this.region.isVisible()) return;
     if (await this.toggle.isVisible()) await this.toggle.click();
@@ -96,23 +76,21 @@ export class JobsDrawer {
     await expect(this.job(label)).toBeHidden();
   }
 
-  /**
-   * The indicator says how many jobs are active (queued, running or waiting), e.g. "Jobs, 1
-   * running"; clipboard drafts waiting to be pasted are counted apart, after them.
-   */
-  async expectActiveCount(count: number): Promise<void> {
-    if (count === 0) await expect(this.toggle).toHaveAccessibleName("Jobs");
-    else
-      await expect(this.toggle).toHaveAccessibleName(
-        new RegExp(`^Jobs, ${count} running(, \\d+ %)?(, \\d+ waiting to paste)?$`),
-      );
+  /** Nothing is pending: the jobs bar and its All jobs button are gone. */
+  async expectNothingPending(): Promise<void> {
+    await expect(this.toggle).toHaveCount(0);
   }
 
-  /** The indicator names the panel it opens (`aria-controls`) while the panel is shown. */
+  /** All jobs names the list it opens (`aria-controls`) while the list is shown. */
   async expectToggleControlsDrawer(): Promise<void> {
     const id = await this.region.getAttribute("id");
     expect(id).not.toBeNull();
     await expect(this.toggle).toHaveAttribute("aria-controls", id ?? "");
+  }
+
+  /** The job a chip's label opened is the list's current row. */
+  async expectCurrent(label: string): Promise<void> {
+    await expect(this.job(label)).toHaveAttribute("aria-current", "true");
   }
 
   /** Pins the panel open ("Keep open"), or lets it close again. */
@@ -121,12 +99,12 @@ export class JobsDrawer {
   }
 
   /**
-   * The panel rises from the indicator: its bottom edge on the indicator's top edge and its right
-   * edge at the window's right edge (not a centred dialog).
+   * The panel rises from the jobs bar: its bottom edge on the bar's top edge and its right edge at
+   * the window's right edge (not a centred dialog).
    */
   async expectPanelAtCorner(): Promise<void> {
     const panel = await this.region.boundingBox();
-    const indicator = await this.toggle.boundingBox();
+    const indicator = await (await this.#barOrKeys()).boundingBox();
     const width = this.#page.viewportSize()?.width ?? 0;
     expect(panel).not.toBeNull();
     expect(Math.abs((panel?.y ?? 0) + (panel?.height ?? 0) - (indicator?.y ?? 0))).toBeLessThan(16);
@@ -135,7 +113,13 @@ export class JobsDrawer {
     expect((panel?.x ?? 0) * 2).toBeGreaterThan(width - (panel?.width ?? 0));
   }
 
-  /** The cards of the user's jobs above the indicator. */
+  /** The jobs bar while it is shown, else the function keys it would sit on. */
+  async #barOrKeys(): Promise<Locator> {
+    const bar = this.#page.getByRole("region", { name: "Pending jobs", exact: true });
+    return (await bar.isVisible()) ? bar : this.#page.getByRole("toolbar", { name: "Function keys" });
+  }
+
+  /** The cards of the user's jobs above the jobs bar. */
   get cards(): Locator {
     return this.#page.getByRole("region", { name: "Job progress", exact: true });
   }
@@ -144,11 +128,11 @@ export class JobsDrawer {
     return this.cards.getByRole("listitem", { name: label, exact: true });
   }
 
-  /** A card is shown at the bottom right, above the indicator. */
+  /** A card is shown at the bottom right, above the jobs bar (or the function keys). */
   async expectCardAtCorner(label: string): Promise<void> {
     await expect(this.card(label)).toBeVisible();
     const card = await this.card(label).boundingBox();
-    const indicator = await this.toggle.boundingBox();
+    const indicator = await (await this.#barOrKeys()).boundingBox();
     const width = this.#page.viewportSize()?.width ?? 0;
     expect((card?.y ?? 0) + (card?.height ?? 0)).toBeLessThanOrEqual(indicator?.y ?? 0);
     expect(width - ((card?.x ?? 0) + (card?.width ?? 0))).toBeLessThan(24);
@@ -159,11 +143,6 @@ export class JobsDrawer {
       .getByRole("button", { name: `Dismiss ${label}`, exact: true })
       .click();
     await expect(this.card(label)).toBeHidden();
-  }
-
-  /** The phone's progress strip above the action bar ("Jobs, 1 running"). */
-  get strip(): Locator {
-    return this.toggle;
   }
 
   /** The jobs as a phone shows them: a sheet named "Jobs". */

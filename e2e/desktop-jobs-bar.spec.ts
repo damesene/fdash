@@ -1,0 +1,94 @@
+import { chmodSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { expect, test } from "./fixtures/test.ts";
+import { WORK_ROOT } from "./fixtures/work-root.ts";
+import { FdashApp } from "./pages/fdash-app.ts";
+
+/**
+ * The jobs bar with a mouse (owner decision 2026-12-21): above the function keys while something is
+ * not finished, a chip per job, newest on the left; Start on a draft's chip pastes where the active
+ * tab is, X discards, cancels or removes, the label opens the job in the jobs panel; finished jobs
+ * leave the bar. The glyphs' targets lie inside the chip.
+ */
+const FILE_MENU = "File actions";
+const read = (path: string) => readFileSync(join(WORK_ROOT, path), "utf8");
+
+async function openWork(app: FdashApp): Promise<void> {
+  await app.open();
+  await app.right.goTo("/work/dst");
+  await app.right.expectFolder("dst");
+  await app.left.goTo("/work/src");
+  await app.left.expectFolder("src");
+}
+
+test("a draft's chip starts it where the active tab is, newest first; finished jobs leave the bar", async ({
+  page,
+}) => {
+  const app = new FdashApp(page);
+  await openWork(app);
+  await app.jobsBar.expectChips([]);
+  await app.left.click("a.txt");
+  await app.press("Control+c");
+  await app.left.click("b.txt");
+  await app.press("Control+c");
+  await app.clipboard.choose("New clipboard");
+  await app.jobsBar.expectChips(["Copy · b.txt", "Copy · a.txt"]);
+  await app.jobsBar.expectAll("2 waiting to paste", ["2"]);
+  await app.jobsBar.expectTargets("Copy · a.txt", "Start", "Discard");
+  await app.jobsBar.expectNoSidewaysScroll();
+
+  // Start pastes into the folder of the active tab; the copy finishes and leaves no chip.
+  await app.right.click("c.txt");
+  await app.jobsBar.button("Copy · a.txt", "Start").click();
+  await expect(app.right.row("a.txt")).toBeVisible();
+  expect(read("dst/a.txt")).toBe("A");
+  await app.jobsBar.expectChips(["Copy · b.txt", "Copy · a.txt"]);
+
+  // A click at the chip's very edge still hits Start.
+  await app.left.goTo("/work/dst");
+  await app.left.expectFolder("dst");
+  await app.jobsBar.pressFromStart("Copy · b.txt", 1, false);
+  await expect(app.left.row("b.txt")).toBeVisible();
+
+  // The label opens the job in the jobs panel; X discards the draft.
+  await app.jobsBar.details("Copy · b.txt").click();
+  await expect(app.jobs.region).toBeVisible();
+  await app.jobs.expectCurrent("Copy · b.txt");
+  await app.jobsBar.button("Copy · b.txt", "Discard").click();
+  await app.jobsBar.expectChips(["Copy · a.txt"]);
+  await app.jobsBar.button("Copy · a.txt", "Discard").click();
+  await app.jobsBar.expectChips([]);
+});
+
+test("a running job's chip fills with its progress and its X cancels it", async ({ page }) => {
+  const app = new FdashApp(page);
+  await openWork(app);
+  await app.left.click("a.txt");
+  await app.left.list.press("Shift+F10");
+  await app.menus.choose(FILE_MENU, "Slow task");
+  await expect(app.jobsBar.progress("Slow demo task")).toHaveAttribute("aria-valuenow", /^(0|25|50)$/);
+  await app.jobsBar.button("Slow demo task", "Cancel").click();
+  await app.jobsBar.expectChips([]);
+  await app.jobs.open();
+  await app.jobs.expectStatus("Slow demo task", "Cancelled");
+});
+
+test("a failed job's chip stays until its X removes it", async ({ page }) => {
+  const app = new FdashApp(page);
+  await openWork(app);
+  const target = join(WORK_ROOT, "dst");
+  const label = 'Copy "a.txt" to /work/dst';
+  chmodSync(target, 0o555);
+  try {
+    await app.left.click("a.txt");
+    await app.press("F5");
+    await app.fileDialog.confirm("Copy");
+    await app.fileDialog.expectClosed("Copy");
+    await expect(app.jobsBar.details(label)).toHaveAccessibleName(/: Failed/);
+  } finally {
+    chmodSync(target, 0o755);
+  }
+  await app.jobsBar.expectAll("1 failed", ["1"]);
+  await app.jobsBar.button(label, "Remove").click();
+  await app.jobsBar.expectChips([]);
+});

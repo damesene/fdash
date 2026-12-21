@@ -184,7 +184,7 @@ test("cancels a waiting job from the drawer and removes it", async ({ page }) =>
   await app.fileDialog.confirm("Copy");
   await expect(app.conflict.dialog).toBeVisible();
   await app.press("Escape");
-  await app.jobs.expectActiveCount(1);
+  await app.jobsBar.expectAll("1 running", ["1"]);
   await app.jobs.open();
   await app.jobs.expectToggleControlsDrawer();
   const label = 'Copy "c.txt" to /work/dst';
@@ -192,7 +192,7 @@ test("cancels a waiting job from the drawer and removes it", async ({ page }) =>
   await app.jobs.run(label, "Cancel");
   await app.jobs.expectStatus(label, "Cancelled");
   await expect(app.notice).toHaveText(`Cancelled: ${label}`);
-  await app.jobs.expectActiveCount(0);
+  await app.jobs.expectNothingPending();
   await app.jobs.run(label, "Remove");
   await app.jobs.expectGone(label);
   expect(read("dst/c.txt")).toBe("old C");
@@ -237,7 +237,7 @@ test("a dialog whose request never answers can still be closed, and nothing runs
   await app.fileDialog.expectOpen("New folder");
   await app.press("Escape");
   await app.fileDialog.expectClosed("New folder");
-  await app.jobs.expectActiveCount(0);
+  await app.jobs.expectNothingPending();
   expect(existsSync(join(WORK_ROOT, "dst", "a.txt"))).toBe(false);
 });
 

@@ -8,6 +8,7 @@ import { DialogFrame } from "./dialog-frame.ts";
 import { ConflictDialog, FileActionDialog, UploadConflictDialog } from "./file-dialogs.ts";
 import { FilePanel } from "./file-panel.ts";
 import { FolderPicker } from "./folder-picker.ts";
+import { JobsBar } from "./jobs-bar.ts";
 import { JobsDrawer } from "./jobs-drawer.ts";
 import { BookmarksList, CommandMenus, TabSetDialog } from "./menus.ts";
 import { ListMouse } from "./mouse.ts";
@@ -39,6 +40,8 @@ export class FdashApp {
   /** The "Action bar" settings page. */
   readonly actionBarSettings: ActionBarSettings;
   readonly jobs: JobsDrawer;
+  /** The jobs bar: a chip per pending job, newest on the left, and All jobs. */
+  readonly jobsBar: JobsBar;
   readonly fileDialog: FileActionDialog;
   readonly conflict: ConflictDialog;
   readonly uploadConflict: UploadConflictDialog;
@@ -76,6 +79,7 @@ export class FdashApp {
     this.shortcuts = new ShortcutsDialog(page);
     this.actionBarSettings = new ActionBarSettings(page);
     this.jobs = new JobsDrawer(page);
+    this.jobsBar = new JobsBar(page);
     this.fileDialog = new FileActionDialog(page);
     this.conflict = new ConflictDialog(page);
     this.uploadConflict = new UploadConflictDialog(page);

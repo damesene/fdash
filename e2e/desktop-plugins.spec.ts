@@ -57,7 +57,11 @@ test("shows a slow plugin task's progress with the jobs", async ({ page }) => {
   await app.left.click("a.txt");
   await app.left.list.press("Shift+F10");
   await app.menus.choose(FILE_MENU, "Slow task");
-  await expect(app.jobs.toggle).toHaveAccessibleName(/^Jobs, 1 running, (25|50|75) %$/);
+  // Its chip on the jobs bar fills with the progress, which its name says too.
+  await expect(app.jobsBar.progress("Slow demo task")).toHaveAttribute("aria-valuenow", /^(25|50|75)$/);
+  await expect(app.jobsBar.details("Slow demo task")).toHaveAccessibleName(
+    /^Slow demo task: Running, (25|50|75) %$/,
+  );
   await app.jobs.open();
   await app.jobs.expectStatus("Slow demo task", "Done");
 });

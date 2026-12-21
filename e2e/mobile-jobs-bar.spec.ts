@@ -1,0 +1,99 @@
+import { chmodSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { expect, test } from "./fixtures/test.ts";
+import { WORK_ROOT } from "./fixtures/work-root.ts";
+import { FdashApp } from "./pages/fdash-app.ts";
+
+/**
+ * The jobs bar on a phone (owner decision 2026-12-21): above the action bar while something is not
+ * finished, as many chips as fit (newest on the left), each with finger-sized targets: Start or
+ * Retry from the chip's start edge, X from its end edge, about 40 px wide over the label and never
+ * outside the chip; the label between opens the job in the jobs sheet.
+ */
+const MORE = "More actions";
+const read = (path: string) => readFileSync(join(WORK_ROOT, path), "utf8");
+
+async function openSrc(app: FdashApp): Promise<void> {
+  await app.openSingle();
+  await app.single.goTo("/work/src");
+  await app.single.expectFolder("src");
+}
+
+async function copyDraft(app: FdashApp, name: string, existing: boolean): Promise<void> {
+  await app.single.longPressRow(name);
+  await app.single.action("Copy to clipboard");
+  if (existing) await app.clipboard.choose("New clipboard");
+}
+
+test("taps on a chip's edge and 15 px inside it hit Start, which pastes in the folder shown", async ({
+  page,
+}) => {
+  const app = new FdashApp(page);
+  await openSrc(app);
+  await copyDraft(app, "a.txt", false);
+  await copyDraft(app, "b.txt", true);
+  await app.jobsBar.expectChips(["Copy · b.txt", "Copy · a.txt"]);
+  await app.single.checks.expectAboveActionBar(app.jobsBar.region);
+  await app.jobsBar.expectTargets("Copy · b.txt", "Start", "Discard");
+  await app.jobsBar.expectTargets("Copy · a.txt", "Start", "Discard");
+
+  await app.single.goTo("/work/dst");
+  await app.single.expectFolder("dst");
+  await app.jobsBar.pressFromStart("Copy · b.txt", 15, true);
+  await expect(app.single.row("b.txt")).toBeVisible();
+  await app.jobsBar.pressFromStart("Copy · a.txt", 1, true);
+  await expect(app.single.row("a.txt")).toBeVisible();
+  expect(read("dst/a.txt")).toBe("A");
+
+  // The label opens the job in the jobs sheet.
+  await app.single.touch.tap(app.jobsBar.details("Copy · a.txt"));
+  await expect(app.jobs.sheet).toBeVisible();
+  await app.jobs.expectCurrent("Copy · a.txt");
+});
+
+test("three chips fit on a phone, the newest first, and the bar never scrolls sideways", async ({ page }) => {
+  const app = new FdashApp(page);
+  await openSrc(app);
+  await copyDraft(app, "a.txt", false);
+  await copyDraft(app, "b.txt", true);
+  await copyDraft(app, "c.txt", true);
+  await app.single.longPressRow("a.txt");
+  await app.single.action("Cut to clipboard");
+  await app.jobsBar.expectChips(["Move · a.txt", "Copy · c.txt", "Copy · b.txt"]);
+  await app.jobsBar.expectAll("4 waiting to paste", ["4"]);
+  await app.jobsBar.expectNoSidewaysScroll();
+  await app.single.checks.expectTouchTargets(app.jobsBar.all);
+  await app.expectNoPageOverflow();
+});
+
+test("a running job's chip fills with its progress and its X cancels it", async ({ page }) => {
+  const app = new FdashApp(page);
+  await openSrc(app);
+  await app.single.longPressRow("a.txt");
+  await app.single.action(MORE);
+  await app.menus.choose(MORE, "Slow task");
+  await expect(app.jobsBar.progress("Slow demo task")).toHaveAttribute("aria-valuenow", /^(0|25|50)$/);
+  await app.single.touch.tap(app.jobsBar.button("Slow demo task", "Cancel"));
+  await app.jobsBar.expectChips([]);
+});
+
+test("a failed job's chip stays until its X removes it", async ({ page }) => {
+  const app = new FdashApp(page);
+  await openSrc(app);
+  await copyDraft(app, "a.txt", false);
+  const target = join(WORK_ROOT, "dst");
+  const label = 'Copy "a.txt" to /work/dst';
+  await app.single.goTo("/work/dst");
+  await app.single.expectFolder("dst");
+  chmodSync(target, 0o555);
+  try {
+    await app.single.touch.tap(app.jobsBar.button("Copy · a.txt", "Start"));
+    await expect(app.jobsBar.details(label)).toHaveAccessibleName(/: Failed/);
+  } finally {
+    chmodSync(target, 0o755);
+  }
+  await app.jobsBar.expectChips([label, "Copy · a.txt"]);
+  await app.jobsBar.expectAll("1 waiting to paste, 1 failed", ["1", "1"]);
+  await app.single.touch.tap(app.jobsBar.button(label, "Remove"));
+  await app.jobsBar.expectChips(["Copy · a.txt"]);
+});
