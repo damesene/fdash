@@ -58,6 +58,12 @@
   --color-drag-move: var(--fd-drag-move);
   --color-plugin-badge-bg: var(--fd-plugin-badge-bg);
   --color-plugin-badge-fg: var(--fd-plugin-badge-fg);
+  --color-job-chip-bg: var(--fd-job-chip-bg);
+  --color-job-chip-border: var(--fd-job-chip-border);
+  --color-job-waiting-bg: var(--fd-job-waiting-bg);
+  --color-job-progress-bg: var(--fd-job-progress-bg);
+  --color-job-failed-bg: var(--fd-job-failed-bg);
+  --color-job-failed-border: var(--fd-job-failed-border);
   --color-transparent: transparent;
 
   --font-sans: var(--fd-font-sans);
@@ -121,11 +127,15 @@
     --fd-palette-blue-800: #24395a;
     --fd-palette-blue-900: #1d2c44;
     --fd-palette-blue-950: #1a2638;
+    --fd-palette-red-50: #fdecec;
     --fd-palette-red-200: #f2b8b5;
     --fd-palette-red-400: #ff7b72;
     --fd-palette-red-700: #c4221a;
     --fd-palette-red-800: #b3261e;
+    --fd-palette-red-900: #3d2224;
     --fd-palette-red-950: #601410;
+    --fd-palette-amber-100: #fff4d6;
+    --fd-palette-amber-900: #3d3420;
 
     /*
      * Colours, tier 2: semantic tokens by role, the only colours components use. `light-dark()`
@@ -191,6 +201,17 @@
     /* The puzzle badge on a plugin command's icon (ADR-0026): a small accent disc. */
     --fd-plugin-badge-bg: var(--fd-accent);
     --fd-plugin-badge-fg: var(--fd-accent-fg);
+    /*
+     * The jobs bar (owner decision 2026-12-21): a chip per pending job on the bar's colour; a job
+     * waiting for Start is tinted amber, a running one fills from the left in the progress colour,
+     * a failed one is tinted and bordered in the danger colour.
+     */
+    --fd-job-chip-bg: var(--fd-surface);
+    --fd-job-chip-border: var(--fd-border);
+    --fd-job-waiting-bg: light-dark(var(--fd-palette-amber-100), var(--fd-palette-amber-900));
+    --fd-job-progress-bg: light-dark(var(--fd-palette-blue-200), var(--fd-palette-blue-800));
+    --fd-job-failed-bg: light-dark(var(--fd-palette-red-50), var(--fd-palette-red-900));
+    --fd-job-failed-border: var(--fd-danger);
   }
 
   /* Sizes do not depend on the theme: only `:root` declares them, with the default scheme. */
@@ -229,6 +250,15 @@
     --fd-safe-bottom: env(safe-area-inset-bottom, 0px);
     /* The smallest width of a panel of the dual layout: `PANEL_MIN_WIDTH_PX` (density.ts). */
     --fd-panel-min-width: 280px;
+    /*
+     * The jobs bar's chips: their height, the width of the Start or Retry and X targets from the
+     * chip's edges (they lie over the label's ends, never outside the chip) and the narrowest and
+     * widest a chip gets; the bar shows as many chips as fit at their narrowest.
+     */
+    --fd-job-chip-height: 26px;
+    --fd-job-chip-target: 28px;
+    --fd-job-chip-min: 144px;
+    --fd-job-chip-max: 288px;
   }
 
   /*
@@ -258,6 +288,11 @@
     --fd-hit-area: 44px;
     --fd-drag-offset-x: 3.5rem;
     --fd-control-gap: 8px;
+    /* Finger-sized chips: 40 px tall, 40 px targets; three fit on a typical phone, two on a narrow one. */
+    --fd-job-chip-height: 40px;
+    --fd-job-chip-target: 40px;
+    --fd-job-chip-min: 96px;
+    --fd-job-chip-max: 160px;
   }
 
   /* Coarse input, comfortable density (a device setting): larger rows and icons. */

@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import { cn } from "./cn.ts";
 import { type JobAction, JobActionButton } from "./job-action.tsx";
 import { ProgressBar } from "./progress-bar.tsx";
@@ -32,6 +32,8 @@ export interface JobsDrawerProps {
   /** Whether the heading shows; a sheet around the list names it already. */
   readonly showHeading?: boolean;
   readonly className?: string;
+  /** The job shown in view and marked current (a jobs bar chip's details). */
+  readonly focusId?: string;
 }
 
 /**
@@ -48,9 +50,23 @@ export function JobsDrawer({
   headerAction,
   showHeading = true,
   className,
+  focusId,
 }: JobsDrawerProps) {
+  const listRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (focusId === undefined) return;
+    const rows = listRef.current?.querySelectorAll<HTMLElement>("[data-job-id]") ?? [];
+    const row = [...rows].find((candidate) => candidate.dataset.jobId === focusId);
+    // jsdom has no scrollIntoView.
+    row?.scrollIntoView?.({ block: "nearest" });
+  }, [focusId]);
   return (
-    <section id={id} aria-label={title} className={cn("overflow-auto px-4 py-2 wrap-anywhere", className)}>
+    <section
+      ref={listRef}
+      id={id}
+      aria-label={title}
+      className={cn("overflow-auto px-4 py-2 wrap-anywhere", className)}
+    >
       {showHeading ? (
         <div className="mb-2 flex items-center gap-2">
           <h2 className="m-0 flex-1 text-base font-semibold">{title}</h2>
@@ -68,7 +84,9 @@ export function JobsDrawer({
             <li
               key={item.id}
               aria-label={item.label}
-              className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1"
+              data-job-id={item.id}
+              aria-current={item.id === focusId ? "true" : undefined}
+              className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded-sm aria-current:bg-hover-bg"
             >
               <span className="min-w-0">{item.label}</span>
               {/* On touch the buttons' hit areas reach past them; the end padding keeps them inside. */}

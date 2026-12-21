@@ -95,6 +95,9 @@ const TEXT_SURFACES = [
   "--fd-selected-bg",
   "--fd-cursor-bg",
   "--fd-drop-bg",
+  "--fd-job-chip-bg",
+  "--fd-job-waiting-bg",
+  "--fd-job-progress-bg",
 ];
 
 /** Text (4.5:1) and outline (3:1) colours with the surfaces they are drawn on. */
@@ -113,6 +116,12 @@ const PAIRS: ReadonlyArray<readonly [string, readonly string[], number]> = [
   ["--fd-drag-copy", ["--fd-surface"], 4.5],
   ["--fd-drag-move", ["--fd-surface"], 4.5],
   ["--fd-plugin-badge-fg", ["--fd-plugin-badge-bg"], 4.5],
+  // The jobs bar's chips: labels and glyphs on every chip tint (owner decision 2026-12-21).
+  ["--fd-fg", ["--fd-job-failed-bg"], 4.5],
+  ["--fd-danger", ["--fd-job-failed-bg"], 4.5],
+  ["--fd-accent", ["--fd-job-waiting-bg", "--fd-job-chip-bg"], 4.5],
+  ["--fd-muted-fg", ["--fd-job-failed-bg"], 4.5],
+  ["--fd-job-failed-border", ["--fd-statusbar-bg"], 3],
   ["--fd-plugin-badge-bg", ["--fd-surface", "--fd-list-bg", "--fd-header-bg", "--fd-statusbar-bg"], 3],
 ];
 

@@ -66,6 +66,8 @@ export { IconButton, type IconButtonProps, TipBubble } from "./icon-button.tsx";
 export { ICON_NAMES, Icon, type IconName } from "./icons.tsx";
 export type { JobAction } from "./job-action.tsx";
 export { type JobCardItem, JobCards, type JobCardsProps } from "./job-cards.tsx";
+export type { JobChipButton, JobChipItem } from "./job-chip.tsx";
+export { JobsBar, type JobsBarProps } from "./jobs-bar.tsx";
 export { type JobItem, JobsDrawer, type JobsDrawerProps } from "./jobs-drawer.tsx";
 export { JobsIndicator, type JobsIndicatorProps } from "./jobs-indicator.tsx";
 export { KeyRecorder, type KeyRecorderProps, type RecordedKey } from "./key-recorder.tsx";
