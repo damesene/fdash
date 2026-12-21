@@ -87,6 +87,22 @@ export class CommandMenus {
     await expect(this.named(title).getByRole("menuitem", { name: item, exact: true })).toBeVisible();
   }
 
+  /**
+   * Whether the item's icon carries the plugin badge (a plugin's command, ADR-0026). The badge is
+   * decorative and has no role, so it is found by its registered test id.
+   */
+  async expectPluginBadge(title: string, item: string, badged: boolean): Promise<void> {
+    const badge = this.named(title)
+      .getByRole("menuitem", { name: item, exact: true })
+      .getByTestId("plugin-badge");
+    if (badged) {
+      await expect(badge).toBeVisible();
+      await expect(badge).toHaveAttribute("aria-hidden", "true");
+    } else {
+      await expect(badge).toHaveCount(0);
+    }
+  }
+
   /** A command the open menu does not list. */
   async expectNoItem(title: string, item: string): Promise<void> {
     await expect(this.named(title)).toBeVisible();

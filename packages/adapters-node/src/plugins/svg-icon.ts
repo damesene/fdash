@@ -13,6 +13,7 @@ const ELEMENTS = new Set(["svg", "g", "path", "circle", "ellipse", "rect", "line
 
 const ATTRIBUTES = new Set([
   "xmlns",
+  "aria-hidden",
   "viewBox",
   "width",
   "height",

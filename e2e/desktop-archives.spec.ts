@@ -83,6 +83,10 @@ test("shows plugin commands only where they apply (when clauses)", async ({ page
   await app.menus.expectNoItem(FILE_MENU, "Unpack to folder");
   await app.menus.expectItem(FILE_MENU, "Pack into zip");
   await app.menus.expectItem(FILE_MENU, "SHA-256 checksums");
+  // Plugin commands carry the plugin badge on their icon; the core's do not.
+  await app.menus.expectPluginBadge(FILE_MENU, "Pack into zip", true);
+  await app.menus.expectPluginBadge(FILE_MENU, "SHA-256 checksums", true);
+  await app.menus.expectPluginBadge(FILE_MENU, "Rename", false);
   await app.menus.close(FILE_MENU);
 
   // A zip: Unpack here and Unpack to folder.

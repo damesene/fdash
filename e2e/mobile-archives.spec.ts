@@ -60,6 +60,8 @@ test("More lists plugin commands only where they apply (when clauses)", async ({
   await app.menus.expectNoItem(MORE, "Unpack here");
   await app.menus.expectItem(MORE, "Pack into zip");
   await app.menus.expectItem(MORE, "SHA-256 checksums");
+  await app.menus.expectPluginBadge(MORE, "Pack into zip", true);
+  await app.menus.expectPluginBadge(MORE, "Refresh", false);
   await leave();
 
   await moreOn("docs.zip");
