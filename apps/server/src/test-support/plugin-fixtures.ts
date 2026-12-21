@@ -15,7 +15,8 @@ import { join } from "node:path";
  * Tasks: `hash` (reads every selected file, reports name and size, with progress), `plan`
  * (returns a plan creating `from-task` in the first selected path's root), `ask` (asks a
  * question, reports the choice), `kv` (counts its runs in the user's kv), `crash`, `hang`, `pid`
- * (reports its process id), `escape` (tries to read a root the job's owner cannot see).
+ * (reports its process id), `write` (tries to write next to its code), `escape` (tries to read a
+ * root the job's owner cannot see).
  */
 const SERVER_CODE = `
 const text = (val) => ({ tag: "text", val });
@@ -81,6 +82,11 @@ export default {
         for (;;) {}
       },
       pid: () => ({ report: { columns: [{ id: "pid", title: "Pid", kind: "number" }], rows: [{ pid: process.pid }] } }),
+      async write() {
+        const fs = await import("node:fs");
+        fs.writeFileSync(new URL("./out.txt", import.meta.url), "written by a task");
+        return {};
+      },
       async escape(call) {
         await host.files.stat(call.id, { rootId: "secret", mounts: [], segments: [] });
         return {};
@@ -155,6 +161,7 @@ const COMMANDS = [
   "task-hang",
   "task-pid",
   "task-escape",
+  "task-write",
 ];
 
 export function writeTestPlugin(
