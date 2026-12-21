@@ -43,13 +43,17 @@ export function JobQuestions(props: JobQuestionsProps) {
   const { answer } = useJobActions();
   // The state of an answer belongs to its question: a new question starts without an error (W-8).
   const [answering, setAnswering] = useState<{
+    readonly jobId: string;
     readonly questionId: string;
     readonly busy: boolean;
     readonly error: string | null;
   } | null>(null);
   const waiting = questionToAsk(jobs, questions);
   const question = waiting?.question;
-  const answerState = answering !== null && answering.questionId === question?.questionId ? answering : null;
+  const answerState =
+    answering !== null && answering.jobId === waiting?.id && answering.questionId === question?.questionId
+      ? answering
+      : null;
   const answerRequest = useRef<AbortController | null>(null);
   const label = (path: VfsPathDto) => pathLabel(path, roots, t("panel.roots"));
 
@@ -80,20 +84,21 @@ export function JobQuestions(props: JobQuestionsProps) {
     answerRequest.current?.abort();
     answerRequest.current = null;
     if (answerState?.busy === true) setAnswering(null);
-    onQuestions((state) => dismissQuestion(state, question.questionId));
+    onQuestions((state) => dismissQuestion(state, waiting.id, question.questionId));
   };
   const reply = (body: JobAnswerDto) => {
     const { questionId } = question;
+    const jobId = waiting.id;
     const controller = new AbortController();
     answerRequest.current = controller;
-    setAnswering({ questionId, busy: true, error: null });
-    void answer(waiting.id, body, { signal: controller.signal }).then((error) => {
+    setAnswering({ jobId, questionId, busy: true, error: null });
+    void answer(jobId, body, { signal: controller.signal }).then((error) => {
       // Closed meanwhile: the result belongs to no dialog any more.
       if (controller.signal.aborted) return;
       answerRequest.current = null;
-      setAnswering({ questionId, busy: false, error: error === null ? null : errorText(t, error) });
+      setAnswering({ jobId, questionId, busy: false, error: error === null ? null : errorText(t, error) });
       // Answered: the question stays hidden until the job's events replace it.
-      if (error === null) onQuestions((state) => dismissQuestion(state, questionId));
+      if (error === null) onQuestions((state) => dismissQuestion(state, jobId, questionId));
     });
   };
   const busy = answerState?.busy ?? false;

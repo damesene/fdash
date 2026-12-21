@@ -88,6 +88,26 @@ test("asks about an existing file and follows the answer", async ({ page }) => {
   expect(read("dst/c.txt")).toBe("C");
 });
 
+test("asks again when a second copy meets an existing file after the first was answered", async ({
+  page,
+}) => {
+  // Question ids count per job (every job's first question is q1): answering the first job's must
+  // not hide the second's (owner report 2026-12-21).
+  const app = new FdashApp(page);
+  await openWork(app);
+  await app.left.click("c.txt");
+  await app.press("F5");
+  await app.fileDialog.confirm("Copy");
+  await app.conflict.answer("Overwrite");
+  await expect(app.conflict.dialog).toBeHidden();
+  await app.left.click("c.txt");
+  await app.press("F5");
+  await app.fileDialog.confirm("Copy");
+  await expect(app.conflict.dialog).toBeVisible();
+  await app.conflict.answer("Skip");
+  await expect(app.conflict.dialog).toBeHidden();
+});
+
 test("shows the right job state after the browser is closed and opened again", async ({ browser }) => {
   const first = await browser.newContext();
   const before = new FdashApp(await first.newPage());

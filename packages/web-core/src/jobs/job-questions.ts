@@ -3,13 +3,21 @@ import { isFinished } from "./job-list.ts";
 
 /** Which conflict questions the user closed, and the job whose question they chose to answer. */
 export interface QuestionState {
-  /** Question ids the user closed without answering; they are not asked again on their own. */
+  /**
+   * Questions the user closed or answered, by {@link questionKey} (a question id is unique only
+   * within its job: every job's first question is `q1`); they are not asked again on their own.
+   */
   readonly dismissed: ReadonlySet<string>;
   /** The job whose "Answer" the user pressed; its question is asked first. */
   readonly chosenJobId: string | null;
 }
 
 export const INITIAL_QUESTION_STATE: QuestionState = { dismissed: new Set(), chosenJobId: null };
+
+/** The key of a job's question: its job id with its question id, unique across jobs. */
+function questionKey(jobId: string, questionId: string): string {
+  return JSON.stringify([jobId, questionId]);
+}
 
 function asks(job: JobDto): job is JobDto & { readonly question: NonNullable<JobDto["question"]> } {
   return job.status === "waitingInput" && job.question !== undefined;
@@ -23,20 +31,20 @@ export function questionToAsk(jobs: readonly JobDto[], state: QuestionState): Jo
   const chosen = jobs.find((job) => job.id === state.chosenJobId);
   if (chosen !== undefined && asks(chosen)) return chosen;
   return [...jobs]
-    .filter((job) => asks(job) && !state.dismissed.has(job.question?.questionId ?? ""))
+    .filter((job) => asks(job) && !state.dismissed.has(questionKey(job.id, job.question.questionId)))
     .sort((a, b) => a.createdAt - b.createdAt)[0];
 }
 
 /** The user pressed "Answer" on a job: ask its question even when closed before. */
 export function chooseQuestion(state: QuestionState, job: JobDto): QuestionState {
   const dismissed = new Set(state.dismissed);
-  if (job.question !== undefined) dismissed.delete(job.question.questionId);
+  if (job.question !== undefined) dismissed.delete(questionKey(job.id, job.question.questionId));
   return { dismissed, chosenJobId: job.id };
 }
 
 /** The user closed a question (or answered it): do not ask it again on its own. */
-export function dismissQuestion(state: QuestionState, questionId: string): QuestionState {
-  return { dismissed: new Set(state.dismissed).add(questionId), chosenJobId: null };
+export function dismissQuestion(state: QuestionState, jobId: string, questionId: string): QuestionState {
+  return { dismissed: new Set(state.dismissed).add(questionKey(jobId, questionId)), chosenJobId: null };
 }
 
 /** Status of every job by id, to compare with the next list (see {@link jobEndings}). */
