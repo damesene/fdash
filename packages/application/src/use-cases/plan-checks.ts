@@ -76,6 +76,20 @@ export async function validateWithRoots(
   });
 }
 
+/** A plan checked like a submitted one: access, validation with the roots and plugins, paths. */
+export async function checkedPlan(
+  deps: Pick<JobDeps, "access" | "resolver" | "limits" | "plugins">,
+  identity: UserIdentity,
+  plan: Plan,
+): Promise<Result<Plan, DomainError>> {
+  const access = await checkPlanAccess(deps, identity, plan);
+  if (!access.ok) return access;
+  const valid = await validateWithRoots(deps, plan);
+  if (!valid.ok) return valid;
+  const paths = await checkPlanPaths(deps, valid.value);
+  return paths.ok ? valid : paths;
+}
+
 /** Stats run at once while checking a plan's paths (a large selection names thousands). */
 const PATH_CHECK_CONCURRENCY = 16;
 

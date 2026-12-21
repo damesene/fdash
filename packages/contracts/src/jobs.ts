@@ -5,6 +5,7 @@ import {
   ErrorBodySchema,
   FileTimeSchema,
   IdSchema,
+  PathSegmentSchema,
   TimestampSchema,
   VfsPathSchema,
 } from "./common.ts";
@@ -104,13 +105,42 @@ export const JobResultSchema = z.object({
   warnings: z.array(z.string()).optional(),
 });
 
+/** A clipboard draft (brief 11.5): Copy or Cut stored, pasted into a folder later. */
+const TransferDraftSchema = z.object({
+  kind: z.literal("transfer"),
+  mode: z.enum(["copy", "cut"]),
+  sources: z.array(VfsPathSchema),
+});
+
+/**
+ * A plugin's plan template (ADR-0027): Start runs `pluginId`'s operations as a plan into the
+ * folder shown then; each output is a list of names below that folder. The operations' `input`
+ * stays on the server.
+ */
+const PlanTemplateDraftSchema = z.object({
+  kind: z.literal("planTemplate"),
+  pluginId: z.string().min(1),
+  pluginVersion: z.string(),
+  operations: z.array(
+    z.object({
+      operationId: z.string().min(1),
+      inputs: z.array(VfsPathSchema),
+      declaredOutputs: z.array(z.array(PathSegmentSchema)),
+    }),
+  ),
+  conflictPolicy: ConflictPolicySchema,
+});
+
+/** What a job waiting for Start (status `draft`) holds; `kind` since API 1.2 (`job.updated` v2). */
+export const JobDraftSchema = z.discriminatedUnion("kind", [TransferDraftSchema, PlanTemplateDraftSchema]);
+
 export const JobSchema = z.object({
   id: IdSchema,
   kind: z.enum(["plan", "pluginTask"]),
   status: JobStatusSchema,
   label: z.string(),
   plan: PlanSchema.optional(),
-  draft: z.object({ mode: z.enum(["copy", "cut"]), sources: z.array(VfsPathSchema) }).optional(),
+  draft: JobDraftSchema.optional(),
   /** The plugin task a `pluginTask` job runs (F-21); its input stays on the server. */
   task: z
     .object({ pluginId: z.string().min(1), taskName: z.string().min(1), pluginVersion: z.string() })
@@ -128,6 +158,8 @@ export const JobSchema = z.object({
   attempt: z.int().positive(),
   /** An interrupted job that cannot be resumed, only discarded, and why (ADR-0018, G37). */
   notResumable: z.object({ reason: z.string() }).optional(),
+  /** A failed job the user retried: the id of the new job that runs its plan again (API 1.1). */
+  retriedAs: IdSchema.optional(),
 });
 
 export const SubmitJobRequestSchema = z.object({
@@ -150,7 +182,17 @@ export const PasteDraftRequestSchema = z.object({
   conflictPolicy: ConflictPolicySchema,
 });
 
+/**
+ * `POST /jobs/drafts/:id/start` (ADR-0027): Start on any job waiting for it, into `targetDir`.
+ * `conflictPolicy` applies to a clipboard draft (`ask` when absent); a plan template uses its own.
+ */
+export const StartDraftRequestSchema = z.object({
+  targetDir: VfsPathSchema,
+  conflictPolicy: ConflictPolicySchema.optional(),
+});
+
 export type JobDto = z.infer<typeof JobSchema>;
+export type JobDraftDto = z.infer<typeof JobDraftSchema>;
 export type JobStatusDto = z.infer<typeof JobStatusSchema>;
 export type JobProgressDto = z.infer<typeof JobProgressSchema>;
 export type JobQuestionDto = z.infer<typeof JobQuestionSchema>;

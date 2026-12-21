@@ -165,6 +165,12 @@ export interface CoreClient {
     request: RouteBody<typeof routes.pasteDraft>,
     options?: CallOptions,
   ): Promise<ClientResult<RouteResponse<typeof routes.pasteDraft>>>;
+  /** Start on any job waiting for it (ADR-0027). */
+  startDraft(
+    id: string,
+    request: RouteBody<typeof routes.startDraft>,
+    options?: CallOptions,
+  ): Promise<ClientResult<RouteResponse<typeof routes.startDraft>>>;
   listJobs(statuses?: readonly JobStatusDto[]): Promise<ClientResult<RouteResponse<typeof routes.listJobs>>>;
   getJob(id: string): Promise<ClientResult<RouteResponse<typeof routes.getJob>>>;
   cancelJob(id: string): Promise<ClientResult<RouteResponse<typeof routes.cancelJob>>>;
@@ -174,6 +180,8 @@ export interface CoreClient {
     options?: CallOptions,
   ): Promise<ClientResult<RouteResponse<typeof routes.answerJob>>>;
   resumeJob(id: string): Promise<ClientResult<RouteResponse<typeof routes.resumeJob>>>;
+  /** Runs a failed job again as a new job; answers the new job. */
+  retryJob(id: string): Promise<ClientResult<RouteResponse<typeof routes.retryJob>>>;
   discardJob(id: string): Promise<ClientResult<null>>;
   /** The report a plugin task produced (`NOT_FOUND` when it has none). */
   getJobReport(id: string): Promise<ClientResult<RouteResponse<typeof routes.getJobReport>>>;

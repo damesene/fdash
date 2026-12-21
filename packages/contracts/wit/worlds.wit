@@ -1,12 +1,12 @@
-package fdash:plugin@0.1.0;
+package fdash:plugin@0.2.0;
 
 // Worlds of the plugin runtime interface. A plugin component targets `base` plus the guest
 // interfaces it contributes, for example:
 //
 //   world acme-zip {
-//     include fdash:plugin/base@0.1.0;
-//     export fdash:plugin/vfs@0.1.0;
-//     export fdash:plugin/operations@0.1.0;
+//     include fdash:plugin/base@0.2.0;
+//     export fdash:plugin/vfs@0.2.0;
+//     export fdash:plugin/operations@0.2.0;
 //   }
 
 /// What every plugin imports and the one export every plugin has.

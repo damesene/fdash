@@ -205,6 +205,38 @@ describe("zip plugin: commands", () => {
     });
   });
 
+  it("Unpack creates a job waiting for Start that unpacks into a folder named after each archive", async () => {
+    const one = await invoke("archive-zip.unpack", [path("in", "backup.zip"), path("in", "notes.txt")]);
+    expect(one).toEqual({
+      tag: "createDraft",
+      val: {
+        title: "Unpack backup.zip",
+        conflictPolicy: "skip",
+        operations: [
+          {
+            operationId: "unpack",
+            input: null,
+            inputs: [path("in", "backup.zip")],
+            declaredOutputs: [{ segments: [text("backup")] }],
+          },
+        ],
+      },
+    });
+    const two = await invoke("archive-zip.unpack", [path("in", "a.zip"), path("in", "B.ZIP")], path("in"));
+    expect(two).toMatchObject({
+      val: {
+        title: "Unpack 2 archives",
+        operations: [
+          { declaredOutputs: [{ segments: [text("a")] }] },
+          { declaredOutputs: [{ segments: [text("B")] }] },
+        ],
+      },
+    });
+    expect(await invoke("archive-zip.unpack", [path("in", "notes.txt")])).toMatchObject({
+      tag: "showMessage",
+    });
+  });
+
   it("packs into an archive named after the single item or the folder", async () => {
     const single = await invoke("archive-zip.pack", [path("w", "report.txt")], path("w"));
     expect(single).toMatchObject({

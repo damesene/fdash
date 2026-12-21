@@ -36,13 +36,27 @@ export const WsClientMessageSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("mounts.inUse"), paths: z.array(VfsPathSchema).max(200) }),
 ]);
 
+/**
+ * Payload versions that are not 1 (ADR-0015): `job.updated` 2 since API 1.2, when a job's `draft`
+ * became a union on `kind` (ADR-0027). A client built before reads a newer version as
+ * `unknownVersion` and reloads its state.
+ */
+export const WS_PAYLOAD_VERSIONS = { "job.updated": 2 } as const;
+
+type Versioned = keyof typeof WS_PAYLOAD_VERSIONS;
+type PayloadVersion<T extends string> = T extends Versioned ? (typeof WS_PAYLOAD_VERSIONS)[T] : 1;
+
+function payloadVersion<T extends string>(type: T): PayloadVersion<T> {
+  return ((WS_PAYLOAD_VERSIONS as Record<string, number>)[type] ?? 1) as PayloadVersion<T>;
+}
+
 // Server messages are read by clients that may be older than the server, so they tolerate added
 // fields (ADR-0015, G34): `z.object` drops keys it does not know instead of failing.
 const envelope = <T extends string, P extends z.ZodType>(type: T, payload: P) =>
   z.object({
     seq: z.int().nonnegative(),
     type: z.literal(type),
-    version: z.literal(1),
+    version: z.literal(payloadVersion(type)),
     payload,
   });
 
@@ -124,7 +138,7 @@ export function readWsServerFrame(data: unknown): WsServerFrame {
   if (!envelope.success) return { kind: "invalid" };
   const { seq, type, version } = envelope.data;
   if (!KNOWN_SERVER_TYPES.has(type)) return { kind: "unknownType", seq };
-  if (version !== 1) return { kind: "unknownVersion", seq };
+  if (version !== payloadVersion(type)) return { kind: "unknownVersion", seq };
   const message = WsServerMessageSchema.safeParse(data);
   return message.success ? { kind: "event", seq, message: message.data } : { kind: "invalid" };
 }

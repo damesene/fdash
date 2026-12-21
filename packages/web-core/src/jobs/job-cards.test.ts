@@ -30,7 +30,7 @@ function job(id: string, status: JobDto["status"], extra: Partial<JobDto> = {}):
 function draft(id: string, createdAt: number): JobDto {
   return job(id, "draft", {
     createdAt,
-    draft: { mode: "copy", sources: [{ rootId: "work", segments: [id] }] },
+    draft: { kind: "transfer", mode: "copy", sources: [{ rootId: "work", segments: [id] }] },
   });
 }
 
@@ -41,17 +41,25 @@ function track(...steps: readonly (readonly [readonly JobDto[], number])[]): Job
   return steps.reduce((state, [jobs, now]) => trackJobCards(state, jobs, now), INITIAL_JOB_CARD_STATE);
 }
 
-describe("job cards", () => {
-  it("shows the active jobs of the first list, not those that had ended before the app loaded", () => {
-    const jobs = [job("run", "running"), job("old", "succeeded"), job("bad", "failed")];
-    const state = track([jobs, 0]);
-    expect(ids(jobCards(state, jobs, 0, false))).toEqual(["run"]);
+describe("job cards (outcomes only)", () => {
+  it("shows no card for a job that is pending, nor for one that had ended before the app loaded", () => {
+    const jobs = [
+      job("run", "running"),
+      job("q", "queued"),
+      job("w", "waitingInput"),
+      draft("d", 1),
+      job("old", "succeeded"),
+      job("bad", "failed"),
+    ];
+    const state = track([jobs, 0], [jobs, 1]);
+    expect(ids(jobCards(state, jobs, 1, false))).toEqual([]);
   });
 
-  it("shows a card for a job that starts later, and hides it a while after it succeeded", () => {
+  it("shows Done when a job finishes and hides it a while later", () => {
     const started = [job("a", "running")];
     const done = [job("a", "succeeded")];
     const state = track([[], 0], [started, 100], [done, 1000]);
+    expect(ids(jobCards(state, started, 100, false))).toEqual([]);
     expect(ids(jobCards(state, done, 1000, false))).toEqual(["a"]);
     expect(nextJobCardChange(state, done, 1000)).toBe(JOB_CARD_HIDE_MS);
     expect(ids(jobCards(state, done, 1000 + JOB_CARD_HIDE_MS - 1, false))).toEqual(["a"]);
@@ -66,59 +74,46 @@ describe("job cards", () => {
     expect(ids(jobCards(state, done, 500 + JOB_CARD_HIDE_MS, false))).toEqual([]);
   });
 
-  it("keeps the card of a failed job until it is dismissed", () => {
+  it("keeps the card of a failed job until it is dismissed or retried", () => {
     const failed = [job("f", "failed")];
     let state = track([[], 0], [[job("f", "running")], 1], [failed, 2]);
     expect(ids(jobCards(state, failed, 2 + 10 * JOB_CARD_HIDE_MS, false))).toEqual(["f"]);
     expect(nextJobCardChange(state, failed, 2)).toBeUndefined();
+    const retried = [job("f", "failed", { retriedAs: "g" })];
+    expect(ids(jobCards(trackJobCards(state, retried, 3), retried, 3, false))).toEqual([]);
     state = dismissJobCard(state, "f");
     expect(ids(jobCards(state, failed, 3, false))).toEqual([]);
     expect(dismissJobCard(state, "f")).toBe(state);
     expect(dismissJobCard(state, "unknown")).toBe(state);
   });
 
-  it("shows a dismissed interrupted job again when it is resumed", () => {
-    let state = track([[], 0], [[job("i", "interrupted")], 1]);
+  it("keeps a plugin task's report or proposed plan until dismissed", () => {
+    const task = { kind: "pluginTask" as const, task: { pluginId: "p", taskName: "t", pluginVersion: "1" } };
+    const ended = [
+      job("r", "succeeded", { ...task, result: { report: { rows: 2 } } }),
+      job("p", "succeeded", { ...task, createdAt: 0, result: { planId: "plan-1" } }),
+    ];
+    const state = track([[], 0], [[job("r", "running", task), job("p", "running", task)], 1], [ended, 2]);
+    expect(ids(jobCards(state, ended, 2 + 10 * JOB_CARD_HIDE_MS, false))).toEqual(["r", "p"]);
+    expect(nextJobCardChange(state, ended, 2)).toBeUndefined();
+  });
+
+  it("drops the card of a job that runs again (resumed) until it ends again", () => {
+    let state = track([[], 0], [[job("i", "running")], 1], [[job("i", "interrupted")], 2]);
+    expect(ids(jobCards(state, [job("i", "interrupted")], 2, false))).toEqual(["i"]);
     state = dismissJobCard(state, "i");
     const resumed = [job("i", "running")];
-    state = trackJobCards(state, resumed, 2);
-    expect(ids(jobCards(state, resumed, 2, false))).toEqual(["i"]);
+    state = trackJobCards(state, resumed, 3);
+    expect(ids(jobCards(state, resumed, 3, false))).toEqual([]);
+    const done = [job("i", "succeeded")];
+    state = trackJobCards(state, done, 4);
+    expect(ids(jobCards(state, done, 4, false))).toEqual(["i"]);
   });
 
-  it("never tracks clipboard drafts as jobs and drops removed jobs", () => {
-    const state = track([[], 0], [[draft("draft", 1), job("a", "running")], 1], [[], 2]);
-    expect(state.entries.size).toBe(0);
-    const drafts = [draft("draft", 1)];
-    expect(ids(jobCards(trackJobCards(INITIAL_JOB_CARD_STATE, [], 0), drafts, 0, false))).toEqual([]);
-  });
-
-  it("shows a card per draft waiting to be pasted, newest first and before the jobs, that never hides", () => {
-    const jobs = [draft("d1", 1), job("a", "running", { createdAt: 2 }), draft("d2", 3)];
-    const state = track([[], 0], [jobs, 1]);
-    const later = jobCards(state, jobs, 1 + 100 * JOB_CARD_HIDE_MS, false);
-    expect(later.drafts.map((shown) => shown.jobId)).toEqual(["d2", "d1"]);
-    expect(ids(later)).toEqual(["a"]);
-    expect(later.more).toBe(0);
-    // Also drafts that existed before the app loaded (no job card would show for them).
-    expect(jobCards(track([jobs, 0]), jobs, 0, false).drafts).toHaveLength(2);
-    expect(nextJobCardChange(state, jobs, 1)).toBeUndefined();
-  });
-
-  it(`counts drafts within the ${MAX_JOB_CARDS} cards, drafts first`, () => {
-    const jobs = [
-      draft("d1", 1),
-      draft("d2", 2),
-      job("a", "running", { createdAt: 3 }),
-      job("b", "running", { createdAt: 4 }),
-    ];
-    const cards = jobCards(track([[], 0], [jobs, 1]), jobs, 1, false);
-    expect(cards.drafts.map((shown) => shown.jobId)).toEqual(["d2", "d1"]);
-    expect(ids(cards)).toEqual(["b"]);
-    expect(cards.more).toBe(1);
-    const many = [1, 2, 3, 4, 5].map((n) => draft(`d${n}`, n));
-    const all = jobCards(track([[], 0], [many, 1]), many, 1, false);
-    expect(all.drafts).toHaveLength(MAX_JOB_CARDS);
-    expect(all.more).toBe(2);
+  it("gives a pasted cut draft's job a card when it ends, and drops removed jobs", () => {
+    const state = track([[], 0], [[draft("cut", 1)], 1], [[job("cut", "succeeded")], 2]);
+    expect(ids(jobCards(state, [job("cut", "succeeded")], 2, false))).toEqual(["cut"]);
+    expect(trackJobCards(state, [], 3).entries.size).toBe(0);
   });
 
   it("keeps the same state while nothing changes", () => {
@@ -127,24 +122,19 @@ describe("job cards", () => {
     expect(trackJobCards(state, jobs, 2)).toBe(state);
   });
 
-  it(`collapses more than ${MAX_JOB_CARDS} cards into "+N more", active and newest first`, () => {
-    const jobs = [
-      job("j1", "running", { createdAt: 1 }),
-      job("j2", "failed", { createdAt: 5 }),
-      job("j3", "running", { createdAt: 3 }),
-      job("j4", "running", { createdAt: 4 }),
-      job("j5", "running", { createdAt: 2 }),
-    ];
-    const state = track([[], 0], [jobs, 1]);
-    const cards = jobCards(state, jobs, 1, false);
-    expect(ids(cards)).toEqual(["j4", "j3", "j5"]);
+  it(`collapses more than ${MAX_JOB_CARDS} cards into "+N more", newest first`, () => {
+    const running = [1, 2, 3, 4, 5].map((n) => job(`j${n}`, "running", { createdAt: n }));
+    const failed = running.map((one) => ({ ...one, status: "failed" as const }));
+    const state = track([[], 0], [running, 1], [failed, 2]);
+    const cards = jobCards(state, failed, 2, false);
+    expect(ids(cards)).toEqual(["j5", "j4", "j3"]);
     expect(cards.more).toBe(2);
   });
 
   it("shows no card while the jobs panel is open", () => {
-    const jobs = [job("a", "running")];
-    const state = track([[], 0], [jobs, 1]);
-    expect(jobCards(state, [...jobs, draft("d", 2)], 1, true)).toEqual({ drafts: [], cards: [], more: 0 });
+    const done = [job("a", "succeeded")];
+    const state = track([[], 0], [[job("a", "running")], 1], [done, 2]);
+    expect(jobCards(state, done, 2, true)).toEqual({ cards: [], more: 0 });
   });
 });
 

@@ -56,6 +56,8 @@ function commandResultToDto(outcome: PluginCommandOutcome): PluginCommandResultD
       return { type: "plan", plan: planToDto(outcome.plan.plan, outcome.plan.expiresAt) };
     case "openPath":
       return { type: "openPath", path: toPathDto(outcome.path) };
+    case "draft":
+      return { type: "draft", job: toJobDto(outcome.job) };
   }
 }
 

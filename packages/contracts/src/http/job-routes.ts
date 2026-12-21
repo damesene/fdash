@@ -7,6 +7,7 @@ import {
   JobSchema,
   JobStatusSchema,
   PasteDraftRequestSchema,
+  StartDraftRequestSchema,
   SubmitJobRequestSchema,
 } from "../jobs.ts";
 import {
@@ -104,6 +105,15 @@ export const jobRoutes = {
     response: JobSchema,
     mutating: true,
   },
+  /** Start on any job waiting for it (ADR-0027, API 1.2): a clipboard draft or a plan template. */
+  startDraft: {
+    method: "POST",
+    path: "/jobs/drafts/:id/start",
+    params: IdParams,
+    body: StartDraftRequestSchema,
+    response: JobSchema,
+    mutating: true,
+  },
   listJobs: {
     method: "GET",
     path: "/jobs",
@@ -138,6 +148,17 @@ export const jobRoutes = {
   resumeJob: {
     method: "POST",
     path: "/jobs/:id/resume",
+    params: IdParams,
+    response: JobSchema,
+    mutating: true,
+  },
+  /**
+   * Runs a failed job's plan again as a new job (API 1.1); the failed job stays, marked
+   * `retriedAs`. A repeat answers the retry created first.
+   */
+  retryJob: {
+    method: "POST",
+    path: "/jobs/:id/retry",
     params: IdParams,
     response: JobSchema,
     mutating: true,

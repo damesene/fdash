@@ -19,6 +19,8 @@ import { GetJobReport, InvokePluginCommand, type PluginCaller } from "./plugin-c
 import { DisablePlugin, EnablePlugin, ListPlugins, type PluginUseCaseDeps } from "./plugins.ts";
 import { PreparePlan } from "./prepare-plan.ts";
 import { ReadContent } from "./read-content.ts";
+import { RetryJob } from "./retry-job.ts";
+import { StartDraft } from "./start-draft.ts";
 import { StatEntry } from "./stat-entry.ts";
 import { SubmitPlan } from "./submit-plan.ts";
 import { UpdateSettings } from "./update-settings.ts";
@@ -68,10 +70,12 @@ export function createUseCases(deps: UseCaseDeps) {
     cancelJob: new CancelJob(deps),
     answerJob: new AnswerJob(deps),
     resumeJob: new ResumeJob(deps),
+    retryJob: new RetryJob(deps),
     discardJob: new DiscardJob(deps),
     createDraft: new CreateDraft(deps),
     addToDraft: new AddToDraft(deps),
     pasteDraft: new PasteDraft(deps),
+    startDraft: new StartDraft(deps),
     uploadFile: new UploadFile(deps),
     listPlugins: new ListPlugins(deps),
     enablePlugin: new EnablePlugin(deps),

@@ -60,7 +60,7 @@ test("three chips fit on a phone, the newest first, and the bar never scrolls si
   await app.single.longPressRow("a.txt");
   await app.single.action("Cut to clipboard");
   await app.jobsBar.expectChips(["Move · a.txt", "Copy · c.txt", "Copy · b.txt"]);
-  await app.jobsBar.expectAll("4 waiting to paste", ["4"]);
+  await app.jobsBar.expectAll("4 waiting to start", ["4"]);
   await app.jobsBar.expectNoSidewaysScroll();
   await app.single.checks.expectTouchTargets(app.jobsBar.all);
   await app.expectNoPageOverflow();
@@ -93,7 +93,28 @@ test("a failed job's chip stays until its X removes it", async ({ page }) => {
     chmodSync(target, 0o755);
   }
   await app.jobsBar.expectChips([label, "Copy · a.txt"]);
-  await app.jobsBar.expectAll("1 waiting to paste, 1 failed", ["1", "1"]);
+  await app.jobsBar.expectAll("1 waiting to start, 1 failed", ["1", "1"]);
   await app.single.touch.tap(app.jobsBar.button(label, "Remove"));
   await app.jobsBar.expectChips(["Copy · a.txt"]);
+});
+
+test("a failed job's Retry runs it again once the cause is fixed", async ({ page }) => {
+  const app = new FdashApp(page);
+  await openSrc(app);
+  await copyDraft(app, "a.txt", false);
+  const target = join(WORK_ROOT, "dst");
+  const label = 'Copy "a.txt" to /work/dst';
+  await app.single.goTo("/work/dst");
+  await app.single.expectFolder("dst");
+  chmodSync(target, 0o555);
+  try {
+    await app.single.touch.tap(app.jobsBar.button("Copy · a.txt", "Start"));
+    await expect(app.jobsBar.details(label)).toHaveAccessibleName(/: Failed/);
+  } finally {
+    chmodSync(target, 0o755);
+  }
+  await app.single.touch.tap(app.jobsBar.button(label, "Retry"));
+  await app.jobsBar.expectChips(["Copy · a.txt"]);
+  await expect(app.single.row("a.txt")).toBeVisible();
+  expect(read("dst/a.txt")).toBe("A");
 });

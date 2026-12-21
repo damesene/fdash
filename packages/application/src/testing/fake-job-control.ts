@@ -1,10 +1,11 @@
 import {
-  consumeCutDraft,
+  consumeDraft,
   type DomainError,
   domainError,
   err,
   type Job,
   type JobId,
+  markRetried,
   ok,
   type Plan,
   type Result,
@@ -61,7 +62,7 @@ export class FakeJobScheduler implements JobScheduler {
   async consumeDraft(basedOn: Job, plan: Plan): Promise<Result<Job, DomainError>> {
     const draft = await this.#draft(basedOn.id);
     if (!draft.ok) return draft;
-    const queued = consumeCutDraft(draft.value, plan, 0);
+    const queued = consumeDraft(draft.value, plan, 0);
     if (!queued.ok) return queued;
     const saved = await this.#jobs.save(queued.value);
     if (!saved.ok) return saved;
@@ -77,6 +78,15 @@ export class FakeJobScheduler implements JobScheduler {
 
   async resume(id: JobId): Promise<Result<Job, DomainError>> {
     return this.#jobs.get(id);
+  }
+
+  async retry(failedId: JobId, retry: Job): Promise<Result<Job, DomainError>> {
+    const failed = await this.#jobs.get(failedId);
+    if (!failed.ok) return failed;
+    const marked = markRetried(failed.value, retry.id);
+    if (!marked.ok) return marked;
+    await this.#jobs.save(marked.value);
+    return this.submit(retry);
   }
 
   async discard(id: JobId): Promise<Result<void, DomainError>> {

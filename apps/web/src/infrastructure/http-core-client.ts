@@ -206,6 +206,10 @@ export class HttpCoreClient implements CoreClient {
     return this.#caller.call(routes.pasteDraft, { params: { id }, body: request, signal: options.signal });
   }
 
+  startDraft(id: string, request: RouteBody<typeof routes.startDraft>, options: CallOptions = {}) {
+    return this.#caller.call(routes.startDraft, { params: { id }, body: request, signal: options.signal });
+  }
+
   listJobs(statuses?: readonly JobStatusDto[]) {
     return this.#caller.call(routes.listJobs, { query: { status: statuses?.join(",") } });
   }
@@ -224,6 +228,10 @@ export class HttpCoreClient implements CoreClient {
 
   resumeJob(id: string) {
     return this.#caller.call(routes.resumeJob, { params: { id } });
+  }
+
+  retryJob(id: string) {
+    return this.#caller.call(routes.retryJob, { params: { id } });
   }
 
   discardJob(id: string) {

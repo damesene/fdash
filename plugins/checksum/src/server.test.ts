@@ -1,4 +1,4 @@
-import type { Entry, PluginModule, VfsPath } from "@fdash/plugin-sdk/server";
+import { type Entry, PLUGIN_API_VERSION, type PluginModule, type VfsPath } from "@fdash/plugin-sdk/server";
 import { describe, expect, it } from "vitest";
 import { pathJson } from "./paths.ts";
 import plugin from "./server.ts";
@@ -67,13 +67,14 @@ describe("checksum plugin", () => {
     expect(
       await exports.lifecycle.hello({
         hostVersion: "t",
-        sdkVersions: ["0.1.0"],
+        sdkVersions: [PLUGIN_API_VERSION],
         capabilities: [],
         context: "host",
         pluginId: "checksum",
       }),
     ).toEqual({
-      sdkVersion: "0.1.0",
+      // The SDK version it was built with.
+      sdkVersion: PLUGIN_API_VERSION,
       requires: ["commands", "tasks", "files.read", "job.progress"],
       uses: [],
     });

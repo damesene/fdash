@@ -67,6 +67,9 @@ export const MIGRATIONS: readonly string[] = [
      value_json TEXT NOT NULL,
      PRIMARY KEY (plugin_id, scope, owner_id, key)
    );`,
+  // 3 -> 4: a failed job the user retried names its retry (owner decision 2026-12-21, domain
+  // `markRetried`); older rows have none.
+  `ALTER TABLE jobs ADD COLUMN retried_as TEXT;`,
 ];
 
 /** SQL rewriting a step path column from `rootId:/rest` to `/rootId/rest`; other values stay. */

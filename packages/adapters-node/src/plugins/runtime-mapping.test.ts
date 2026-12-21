@@ -1,8 +1,8 @@
 import { testPath as p } from "@fdash/application/testing";
 import { domainError, entryNameFromBytes, type ProviderId, unwrap, VfsPath } from "@fdash/domain";
 import { describe, expect, it } from "vitest";
+import { fromRuntimeAction } from "./runtime-actions.ts";
 import {
-  fromRuntimeAction,
   fromRuntimeError,
   fromRuntimePath,
   fromRuntimeReport,
@@ -78,6 +78,64 @@ describe("runtime mapping", () => {
       "x",
     );
     expect(invalid.ok ? undefined : invalid.error.code).toBe("PLUGIN_ERROR");
+  });
+
+  it("maps a plan template: inputs as paths, outputs as names below the folder chosen at Start", () => {
+    const zip = { rootId: "media", mounts: [], segments: [text("in"), text("a.zip")] };
+    const value = unwrap(
+      fromRuntimeAction(
+        {
+          tag: "createDraft",
+          val: {
+            title: "Unpack a.zip",
+            conflictPolicy: "skip",
+            operations: [
+              {
+                operationId: "unpack",
+                input: null,
+                inputs: [zip],
+                declaredOutputs: [{ segments: [text("a")] }, { segments: [] }],
+              },
+            ],
+          },
+        },
+        "archive-zip",
+      ),
+    );
+    expect(value).toEqual({
+      type: "createDraft",
+      template: {
+        title: "Unpack a.zip",
+        conflictPolicy: "skip",
+        operations: [
+          {
+            operationId: "unpack",
+            input: null,
+            inputs: [p("/media/in/a.zip")],
+            declaredOutputs: [["a"], []],
+          },
+        ],
+      },
+    });
+    const badName = fromRuntimeAction(
+      {
+        tag: "createDraft",
+        val: {
+          title: "x",
+          conflictPolicy: "skip",
+          operations: [
+            {
+              operationId: "unpack",
+              input: null,
+              inputs: [zip],
+              declaredOutputs: [{ segments: [text("..")] }],
+            },
+          ],
+        },
+      },
+      "archive-zip",
+    );
+    expect(badName.ok ? undefined : badName.error.code).toBe("PLUGIN_ERROR");
   });
 
   it("keeps report cells of the declared columns and refuses nested cells", () => {

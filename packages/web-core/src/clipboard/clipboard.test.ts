@@ -1,7 +1,7 @@
 import type { EntryDto, JobDto, VfsPathDto } from "@fdash/contracts";
 import { describe, expect, it } from "vitest";
 import { CommandRegistry } from "../commands/command-registry.ts";
-import { START_JOB_COMMAND } from "../jobs/start-job.ts";
+import { DISCARD_JOB_COMMAND, START_JOB_COMMAND } from "../jobs/start-job.ts";
 import { entryRows, nameCollator, rootRows, viewEntries } from "../listing/listing-view.ts";
 import { workspaceReducer } from "../workspace/workspace.ts";
 import {
@@ -33,8 +33,8 @@ function job(id: string, status: JobDto["status"], createdAt: number, draft?: Jo
   };
 }
 
-const copyDraft = job("c1", "draft", 10, { mode: "copy", sources: [a] });
-const cutDraft = job("x1", "draft", 20, { mode: "cut", sources: [b] });
+const copyDraft = job("c1", "draft", 10, { kind: "transfer", mode: "copy", sources: [a] });
+const cutDraft = job("x1", "draft", 20, { kind: "transfer", mode: "cut", sources: [b] });
 const running = job("r1", "running", 30);
 
 describe("clipboard model", () => {
@@ -77,7 +77,8 @@ function entry(name: string): EntryDto {
 
 function setup(location: TabLocation, jobs: readonly JobDto[]) {
   const registry = new CommandRegistry<ClipboardContext>();
-  for (const command of [...CLIPBOARD_COMMANDS, START_JOB_COMMAND]) registry.register(command);
+  for (const command of [...CLIPBOARD_COMMANDS, START_JOB_COMMAND, DISCARD_JOB_COMMAND])
+    registry.register(command);
   let workspace: WorkspaceState = createWorkspace({ panels: ["left", "right"], tabs: ["l1", "r1"] });
   const dispatch = (action: WorkspaceAction) => {
     workspace = workspaceReducer(workspace, action);
@@ -113,6 +114,7 @@ function setup(location: TabLocation, jobs: readonly JobDto[]) {
       createDraft: record("create"),
       addToDraft: record("add"),
       pasteDraft: record("paste"),
+      startDraft: record("start"),
       clearDraft: record("clear"),
       chooseDraft: record("choose"),
     },
@@ -161,16 +163,48 @@ describe("clipboard commands", () => {
     expect(readOnly.registry.isEnabled("clipboard.paste", readOnly.context())).toBe(false);
   });
 
-  it("starts a not-started job (a draft's Start) by pasting that draft into the shown folder", async () => {
-    const { registry, context, calls } = setup(out, [copyDraft, cutDraft, running]);
+  it("starts any job waiting for Start (its Start button) into the shown folder through startDraft", async () => {
+    const unpack = job("u1", "draft", 30, {
+      kind: "planTemplate",
+      pluginId: "archive-zip",
+      pluginVersion: "1.1.0",
+      operations: [],
+      conflictPolicy: "skip",
+    });
+    const { registry, context, calls } = setup(out, [copyDraft, cutDraft, unpack, running]);
     expect(registry.isEnabled("job.start", context({ targetJobId: "c1" }))).toBe(true);
     await registry.execute("job.start", context({ targetJobId: "c1" }));
-    expect(calls).toEqual([["paste", "c1", out]]);
+    await registry.execute("job.start", context({ targetJobId: "u1" }));
+    expect(calls).toEqual([
+      ["start", "c1", out],
+      ["start", "u1", out],
+    ]);
     // Only a job that has not started, only for a button's job, and only where it can go.
     expect(registry.isEnabled("job.start", context({ targetJobId: "r1" }))).toBe(false);
     expect(registry.isEnabled("job.start", context())).toBe(false);
     const readOnly = setup(backup, [copyDraft]);
     expect(readOnly.registry.isEnabled("job.start", readOnly.context({ targetJobId: "c1" }))).toBe(false);
+    // A plugin's waiting job is no clipboard: Ctrl+V pastes the newest clipboard draft.
+    expect(clipboardDrafts([unpack, copyDraft]).map((draft) => draft.jobId)).toEqual(["c1"]);
+  });
+
+  it("discards the job a Discard button belongs to, of any kind", async () => {
+    const unpack = job("u1", "draft", 30, {
+      kind: "planTemplate",
+      pluginId: "archive-zip",
+      pluginVersion: "1.1.0",
+      operations: [],
+      conflictPolicy: "skip",
+    });
+    const { registry, context, calls } = setup(out, [copyDraft, unpack, running]);
+    await registry.execute("job.discard", context({ targetJobId: "u1" }));
+    await registry.execute("job.discard", context({ targetJobId: "c1" }));
+    expect(calls).toEqual([
+      ["clear", "u1"],
+      ["clear", "c1"],
+    ]);
+    expect(registry.isEnabled("job.discard", context({ targetJobId: "r1" }))).toBe(false);
+    expect(registry.isEnabled("job.discard", context())).toBe(false);
   });
 
   it("clears the named draft, or the only one", async () => {

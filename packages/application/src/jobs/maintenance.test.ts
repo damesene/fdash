@@ -73,7 +73,7 @@ describe("Maintenance", () => {
       id: id as JobId,
       status: "draft",
       createdAt,
-      draft: { mode: "copy", sources: [] },
+      draft: { kind: "transfer", mode: "copy", sources: [] },
     });
     unwrap(await jobs.save(draft("old-draft", longAgo)));
     unwrap(await jobs.save(draft("recent-draft", 100 * DAY - 1000)));

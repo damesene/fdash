@@ -5,13 +5,15 @@ import {
   questionToDto,
   resultToDto,
   toPathDto,
+  toSegmentDto,
 } from "@fdash/adapters-node";
 import type { JobView } from "@fdash/application";
-import type { DirectoryListingDto, EntryDto, JobDto, RootDto, UserDto } from "@fdash/contracts";
+import type { DirectoryListingDto, EntryDto, JobDraftDto, JobDto, RootDto, UserDto } from "@fdash/contracts";
 import {
   type DirectoryListing,
   displayName,
   type Entry,
+  type JobDraft,
   type Root,
   type UserIdentity,
   type VfsPath,
@@ -52,6 +54,24 @@ export function toListingDto(path: VfsPath, listing: DirectoryListing): Director
   };
 }
 
+/** What a job waiting for Start holds; a template's operation inputs (`input`) stay here. */
+function draftToDto(draft: JobDraft): JobDraftDto {
+  if (draft.kind === "transfer") {
+    return { kind: "transfer", mode: draft.mode, sources: draft.sources.map(toPathDto) };
+  }
+  return {
+    kind: "planTemplate",
+    pluginId: draft.pluginId,
+    pluginVersion: draft.pluginVersion,
+    operations: draft.operations.map((operation) => ({
+      operationId: operation.operationId,
+      inputs: operation.inputs.map(toPathDto),
+      declaredOutputs: operation.declaredOutputs.map((names) => names.map(toSegmentDto)),
+    })),
+    conflictPolicy: draft.conflictPolicy,
+  };
+}
+
 /** A job as clients see it, with live progress and its pending question (HTTP and WebSocket). */
 export function toJobDto(view: JobView): JobDto {
   const { job, question } = view;
@@ -61,9 +81,7 @@ export function toJobDto(view: JobView): JobDto {
     status: job.status,
     label: job.label,
     ...(job.plan === undefined ? {} : { plan: planToDto(job.plan) }),
-    ...(job.draft === undefined
-      ? {}
-      : { draft: { mode: job.draft.mode, sources: job.draft.sources.map(toPathDto) } }),
+    ...(job.draft === undefined ? {} : { draft: draftToDto(job.draft) }),
     ...(job.task === undefined
       ? {}
       : {
@@ -82,5 +100,6 @@ export function toJobDto(view: JobView): JobDto {
     ...(job.finishedAt === undefined ? {} : { finishedAt: job.finishedAt }),
     attempt: job.attempt,
     ...(job.notResumable === undefined ? {} : { notResumable: { reason: job.notResumable.reason } }),
+    ...(job.retriedAs === undefined ? {} : { retriedAs: job.retriedAs }),
   };
 }

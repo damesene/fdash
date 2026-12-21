@@ -47,6 +47,7 @@ export function buildCatalog(
           reason: found.problem.message,
           permissions: NO_PERMISSIONS,
           commands: [],
+          capabilities: [],
         },
       });
       continue;
@@ -71,6 +72,7 @@ export function buildCatalog(
         name: manifest.name,
         ...(manifest.description === undefined ? {} : { description: manifest.description }),
         permissions: manifest.permissions,
+        capabilities: [...manifest.capabilities.requires, ...manifest.capabilities.uses],
         commands: manifest.contributes.commands.map((command) => ({
           id: command.id,
           title: command.title,

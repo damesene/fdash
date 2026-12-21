@@ -53,10 +53,17 @@ export function useClipboard(events: ClipboardEvents) {
             jobsQueryKey,
             jobs.map((job) => (job.id === draftId && job.status === "draft" ? result.value : job)),
           );
-        stored(result.value, result.value.draft?.mode ?? "copy", sources.length);
+        const draft = result.value.draft;
+        stored(result.value, draft?.kind === "transfer" ? draft.mode : "copy", sources.length);
       },
       pasteDraft: async (draftId, targetDir) => {
         const result = await client.pasteDraft(draftId, { targetDir, conflictPolicy: "ask" });
+        if (!result.ok) return latest.current.onFailed(result.error);
+        rememberJob(queryClient, result.value);
+        latest.current.onPasted(result.value.label);
+      },
+      startDraft: async (draftId, targetDir) => {
+        const result = await client.startDraft(draftId, { targetDir });
         if (!result.ok) return latest.current.onFailed(result.error);
         rememberJob(queryClient, result.value);
         latest.current.onPasted(result.value.label);

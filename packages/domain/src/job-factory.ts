@@ -34,7 +34,6 @@ export function createPlanJob(input: {
  */
 export const MAX_DRAFT_SOURCES = 50_000;
 
-/** A clipboard draft: sources known, no target yet. */
 /** A new `queued` plugin task job (brief 8.1): it runs the plugin's task in a sandbox process. */
 export function createPluginTaskJob(input: {
   readonly id: JobId;
@@ -76,7 +75,7 @@ export function createDraftJob(input: {
     status: "draft",
     ownerId: input.ownerId,
     label: draftLabel(input.mode, sources.length),
-    draft: { mode: input.mode, sources },
+    draft: { kind: "transfer", mode: input.mode, sources },
     progress: INITIAL_PROGRESS,
     createdAt: input.now,
     attempt: 1,
@@ -89,22 +88,33 @@ export function addToDraft(
   sources: readonly VfsPath[],
   isCaseSensitive: (rootKey: RootKey) => boolean,
 ): Result<Job, DomainError> {
-  if (job.status !== "draft" || job.draft === undefined) {
-    return err(domainError("INVALID_TRANSITION", "Only a draft accepts more items", { jobId: job.id }));
+  if (job.status !== "draft" || job.draft?.kind !== "transfer") {
+    return err(
+      domainError("INVALID_TRANSITION", "Only a clipboard draft accepts more items", { jobId: job.id }),
+    );
   }
   const merged = dedupe([...job.draft.sources, ...sources], isCaseSensitive);
   if (merged.length > MAX_DRAFT_SOURCES) return tooManySources(merged.length);
   return ok({
     ...job,
-    draft: { mode: job.draft.mode, sources: merged },
+    draft: { kind: "transfer", mode: job.draft.mode, sources: merged },
     label: draftLabel(job.draft.mode, merged.length),
   });
 }
 
-/** Pasting a cut draft turns the draft itself into the queued job that executes `plan`. */
-export function consumeCutDraft(job: Job, plan: Plan, now: number): Result<Job, DomainError> {
-  if (job.draft?.mode !== "cut") {
-    return err(domainError("VALIDATION_ERROR", "Only a cut draft is consumed by pasting", { jobId: job.id }));
+/**
+ * Starting a draft that is used up by its first start turns the draft itself into the queued job
+ * that executes `plan`: pasting a cut draft, starting a plan template. A copy draft stays (each
+ * paste is a new job).
+ */
+export function consumeDraft(job: Job, plan: Plan, now: number): Result<Job, DomainError> {
+  const draft = job.draft;
+  if (draft === undefined || (draft.kind === "transfer" && draft.mode !== "cut")) {
+    return err(
+      domainError("VALIDATION_ERROR", "Only a cut draft or a plan template is consumed by starting it", {
+        jobId: job.id,
+      }),
+    );
   }
   const queued = transitionJob(job, "queued", { now });
   if (!queued.ok) {

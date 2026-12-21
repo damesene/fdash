@@ -61,6 +61,15 @@ export const actions = {
   }),
   submitPlan: (plan: pluginRuntime.Plan): pluginRuntime.Action => ({ tag: "submitPlan", val: plan }),
   openPath: (path: VfsPath): pluginRuntime.Action => ({ tag: "openPath", val: path }),
+  /**
+   * A job that waits on the jobs bar until the user starts it (SDK 0.2, ADR-0027): Start runs the
+   * template as a plan into the folder shown then, outputs below it. The plugin's manifest must
+   * require or use the capability `jobs.drafts`.
+   */
+  createDraft: (template: pluginRuntime.PlanTemplate): pluginRuntime.Action => ({
+    tag: "createDraft",
+    val: template,
+  }),
 } as const;
 
 /**

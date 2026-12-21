@@ -1,16 +1,24 @@
 {
   "id": "archive-zip",
   "name": "Zip archives",
-  "version": "1.0.0",
-  "sdk": "^0.1.0",
-  "description": "Opens .zip archives as folders, copies files out of them, unpacks them and packs files into new archives.",
+  "version": "1.1.0",
+  "sdk": "^0.2.0",
+  "description": "Opens .zip archives as folders, copies files out of them, unpacks them (here, to a folder, or later where you start it) and packs files into new archives.",
   "entry": { "server": "dist/server.js" },
   "capabilities": {
-    "requires": ["commands", "vfs.provider", "operation.streams", "files.read", "job.progress"],
+    "requires": [
+      "commands",
+      "vfs.provider",
+      "operation.streams",
+      "files.read",
+      "job.progress",
+      "jobs.drafts"
+    ],
     "uses": []
   },
   "activation": [
     "onVfsProvider:zip",
+    "onCommand:archive-zip.unpack",
     "onCommand:archive-zip.unpack-here",
     "onCommand:archive-zip.unpack-to-folder",
     "onCommand:archive-zip.pack"
@@ -18,6 +26,14 @@
   "permissions": { "fs": "read", "network": [] },
   "contributes": {
     "commands": [
+      {
+        "id": "archive-zip.unpack",
+        "icon": "icons/unpack.svg",
+        "title": "Unpack",
+        "placements": ["contextMenu", "palette"],
+        "when": "allFiles && targetExtensions in ['.zip'] && !inMount",
+        "keys": []
+      },
       {
         "id": "archive-zip.unpack-here",
         "icon": "icons/unpack-here.svg",

@@ -6,8 +6,8 @@ import { FdashApp } from "./pages/fdash-app.ts";
 
 /**
  * The clipboard (brief 11.5, M4; owner decision 2026-12-20, MiXplorer style): Ctrl+C and Ctrl+X
- * store a draft on the server, which waits with the jobs as a card "Not started" with Start (an icon)
- * and an X; a copy pastes again and again, a cut only once, and copying while a draft exists offers
+ * store a draft on the server, which waits with the jobs as a chip on the jobs bar and a row "Not
+ * started" in the jobs panel with Start (an icon) and an X; a copy pastes again and again, a cut only once, and copying while a draft exists offers
  * "New clipboard" or "Add to existing".
  */
 
@@ -21,7 +21,7 @@ async function openWork(app: FdashApp): Promise<void> {
   await app.left.expectFolder("src");
 }
 
-test("Copy waits as a card that is not started; Start copies where the active tab is, X discards", async ({
+test("Copy waits as a job that is not started; Start copies where the active tab is, X discards", async ({
   page,
 }) => {
   const app = new FdashApp(page);
@@ -29,9 +29,11 @@ test("Copy waits as a card that is not started; Start copies where the active ta
   await app.left.click("a.txt");
   await app.press("Control+c");
   await app.clipboard.expectDrafts(["Copy · a.txt"]);
-  await app.jobs.expectCardAtCorner("Copy · a.txt");
+  // The corner shows outcomes only: no card for a job that has not started.
+  await app.jobsBar.expectChips(["Copy · a.txt"]);
+  await expect(app.jobs.card("Copy · a.txt")).toBeHidden();
 
-  // Go elsewhere in the same panel, then paste there from the card.
+  // Go elsewhere in the same panel, then paste there from the jobs panel.
   await app.left.goTo("/work/dst");
   await app.left.expectFolder("dst");
   await app.clipboard.start("Copy · a.txt");
@@ -45,10 +47,12 @@ test("Copy waits as a card that is not started; Start copies where the active ta
   await app.clipboard.discard("Copy · a.txt");
   await app.clipboard.expectDrafts([]);
   await app.jobs.close();
-  await expect(app.jobs.cards).toBeHidden();
+  await app.jobsBar.expectChips([]);
 });
 
-test("copies with Ctrl+C, adds to the clipboard, pastes with Ctrl+V and from the card", async ({ page }) => {
+test("copies with Ctrl+C, adds to the clipboard, pastes with Ctrl+V and from the jobs panel", async ({
+  page,
+}) => {
   const app = new FdashApp(page);
   await openWork(app);
 
@@ -99,7 +103,7 @@ test("cuts with Ctrl+X; Start moves, and a cut draft is consumed by its first pa
   await app.right.expectFocused();
   await app.right.goTo("/archive");
   await app.right.expectFolder("archive");
-  await expect(app.clipboard.startButton("Move · b.txt")).toBeDisabled();
+  await expect(app.jobsBar.button("Move · b.txt", "Start")).toBeDisabled();
   await app.right.goTo("/work/dst");
   await app.right.expectFolder("dst");
 

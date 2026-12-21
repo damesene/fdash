@@ -5,10 +5,10 @@ import type { JobsDrawer } from "./jobs-drawer.ts";
  * Clipboard drafts (brief 11.5, owner decision 2026-12-20, MiXplorer style): Copy and Cut create a
  * job that has not started ("Copy · a.txt", "Move · 3 items"), waiting with the jobs until it is
  * started with its Start icon button (named "Start Copy · a.txt here": it pastes into the active
- * tab's folder; owner decision 2026-12-21) or discarded with its X. With a mouse they are cards above the jobs
- * bar (or rows of the jobs panel while it is open); on a phone the jobs sheet lists them at the
- * top. In both layouts each also has a chip on the jobs bar (`JobsBar`), whose All jobs button
- * says "1 waiting to paste".
+ * tab's folder; owner decision 2026-12-21) or discarded with its X. The jobs list lists them at the
+ * top (the desktop's jobs panel, the phone's jobs sheet; the desktop's corner shows outcomes only,
+ * owner decision 2026-12-21). In both layouts each also has a chip on the jobs bar (`JobsBar`),
+ * whose All jobs button says "1 waiting to start".
  */
 export class ClipboardDrafts {
   readonly #page: Page;
@@ -19,14 +19,14 @@ export class ClipboardDrafts {
     this.#jobs = jobs;
   }
 
-  /** The jobs bar's All jobs button while drafts wait ("All jobs (1 waiting to paste)"). */
+  /** The jobs bar's All jobs button while drafts wait ("All jobs (1 waiting to start)"). */
   get waiting(): Locator {
-    return this.#page.getByRole("button", { name: /^All jobs \(.*waiting to paste/ });
+    return this.#page.getByRole("button", { name: /^All jobs \(.*waiting to start/ });
   }
 
-  /** Where the drafts are listed now: the corner's cards, else the jobs panel or sheet. */
+  /** Where the drafts are listed: the jobs panel or sheet. */
   get #list(): Locator {
-    return this.#jobs.cards.or(this.#jobs.region);
+    return this.#jobs.region;
   }
 
   /** Every draft shown: a card or row offering Start. */
@@ -57,7 +57,7 @@ export class ClipboardDrafts {
       return;
     }
     await expect(this.waiting).toHaveAccessibleName(
-      new RegExp(`(\\(|, )${titles.length} waiting to paste[,)]`),
+      new RegExp(`(\\(|, )${titles.length} waiting to start[,)]`),
     );
     await this.#shown(async () => {
       await expect
@@ -95,13 +95,21 @@ export class ClipboardDrafts {
     );
   }
 
-  /** Runs `act` where the drafts are listed, opening the phone's jobs sheet for it when needed. */
+  /**
+   * Runs `act` where the drafts are listed, opening the jobs list for it and closing it again; the
+   * element that had the focus before (a file list) gets it back, as if the list was never opened.
+   */
   async #shown(act: () => Promise<void>): Promise<void> {
     await expect(this.#list.or(this.waiting)).not.toHaveCount(0);
     const opened = !(await this.#list.isVisible());
+    const focused = await this.#page.evaluateHandle(
+      () => (globalThis as unknown as { document: { activeElement: unknown } }).document.activeElement,
+    );
     if (opened) await this.#jobs.open();
     await act();
-    if (opened && (await this.#jobs.sheet.isVisible())) await this.#jobs.close();
+    if (opened && (await this.#list.isVisible())) await this.#jobs.closeFromBar();
+    if (opened) await focused.evaluate((element) => (element as { focus?: () => void } | null)?.focus?.());
+    await focused.dispose();
   }
 
   /** The question "New clipboard" or "Add to existing" when copying while a draft exists. */

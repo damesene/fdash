@@ -19,7 +19,10 @@ function job(id: string, status: JobDto["status"], createdAt: number, extra: Par
 }
 
 const draft = (id: string, createdAt: number) =>
-  job(id, "draft", createdAt, { label: "Copy 1 item", draft: { mode: "copy", sources: [source] } });
+  job(id, "draft", createdAt, {
+    label: "Copy 1 item",
+    draft: { kind: "transfer", mode: "copy", sources: [source] },
+  });
 
 describe("jobsBarItems", () => {
   it("lists what is not finished, newest first, and leaves finished jobs out", () => {
@@ -33,6 +36,31 @@ describe("jobsBarItems", () => {
     ];
     expect(jobsBarItems(jobs).map((item) => item.jobId)).toEqual(["d", "f", "q", "old"]);
     expect(jobsBarItems([job("done", "succeeded", 1)])).toEqual([]);
+  });
+
+  it("shows a plugin's waiting job like a clipboard draft, with the core's label and no clipboard", () => {
+    const unpack = job("u", "draft", 9, {
+      label: "Unpack backup.zip",
+      draft: {
+        kind: "planTemplate",
+        pluginId: "archive-zip",
+        pluginVersion: "1.1.0",
+        operations: [{ operationId: "unpack", inputs: [source], declaredOutputs: [["backup"]] }],
+        conflictPolicy: "skip",
+      },
+    });
+    const [item, other] = jobsBarItems([draft("d", 5), unpack]);
+    expect(item).toEqual({
+      jobId: "u",
+      kind: "notStarted",
+      label: "Unpack backup.zip",
+      createdAt: 9,
+      leadCommandId: "job.start",
+      endCommandId: "job.discard",
+      detailsCommandId: "job.showDetails",
+    });
+    expect(other?.draft).toMatchObject({ jobId: "d", mode: "copy" });
+    expect(jobsSummary([draft("d", 5), unpack]).waiting).toBe(2);
   });
 
   it("gives each kind its glyph commands", () => {
@@ -50,6 +78,7 @@ describe("jobsBarItems", () => {
       job("w", "waitingInput", 3, { question }),
       job("i", "interrupted", 2),
       job("f", "failed", 1),
+      job("t", "failed", 0, { kind: "pluginTask" }),
     ];
     const shape = jobsBarItems(jobs).map(
       ({ jobId, kind, leadCommandId, endCommandId, detailsCommandId }) => ({
@@ -65,7 +94,7 @@ describe("jobsBarItems", () => {
         jobId: "d",
         kind: "notStarted",
         leadCommandId: "job.start",
-        endCommandId: "clipboard.clear",
+        endCommandId: "job.discard",
         detailsCommandId: "job.showDetails",
       },
       {
@@ -106,11 +135,24 @@ describe("jobsBarItems", () => {
       {
         jobId: "f",
         kind: "failed",
+        leadCommandId: "job.retry",
+        endCommandId: "job.remove",
+        detailsCommandId: "job.showDetails",
+      },
+      {
+        jobId: "t",
+        kind: "failed",
         leadCommandId: undefined,
         endCommandId: "job.remove",
         detailsCommandId: "job.showDetails",
       },
     ]);
+  });
+
+  it("drops a failed job once it was retried: its retry has a chip of its own", () => {
+    const jobs = [job("f", "failed", 1, { retriedAs: "r" }), job("r", "running", 2)];
+    expect(jobsBarItems(jobs).map((item) => item.jobId)).toEqual(["r"]);
+    expect(jobsSummary(jobs).failed).toBe(0);
   });
 
   it("carries a running job's progress and a draft's sources", () => {

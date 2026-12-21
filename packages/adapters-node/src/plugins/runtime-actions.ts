@@ -1,0 +1,76 @@
+import type { PluginAction, PluginPlanTemplate } from "@fdash/application";
+import type { pluginRuntime } from "@fdash/contracts";
+import { type DomainError, type EntryName, ok, type Result, type TemplateOperation } from "@fdash/domain";
+import {
+  asPluginError,
+  fromRuntimePath,
+  fromRuntimePlan,
+  runtimePaths,
+  segmentsOf,
+} from "./runtime-mapping.ts";
+
+/*
+ * Command answers (brief 8.5) from the plugin runtime interface (ADR-0023) to core terms, with the
+ * path and plan rules of `runtime-mapping.ts`.
+ */
+
+/** What a command answered, in core terms; an invalid path or plan is the plugin's error. */
+export function fromRuntimeAction(
+  action: pluginRuntime.Action,
+  pluginId: string,
+): Result<PluginAction, DomainError> {
+  switch (action.tag) {
+    case "none":
+      return ok({ type: "none" });
+    case "showMessage":
+      return ok({ type: "showMessage", level: action.val.level, text: action.val.text });
+    case "openForm":
+      return ok({ type: "openForm", title: action.val.title });
+    case "startTask":
+      return ok({
+        type: "startTask",
+        taskId: action.val.taskId,
+        input: action.val.input,
+        ...(action.val.label === undefined ? {} : { label: action.val.label }),
+      });
+    case "submitPlan": {
+      const plan = fromRuntimePlan(action.val, pluginId);
+      return plan.ok ? ok({ type: "submitPlan", plan: plan.value }) : asPluginError(plan.error, pluginId);
+    }
+    case "openPath": {
+      const path = fromRuntimePath(action.val);
+      return path.ok ? ok({ type: "openPath", path: path.value }) : asPluginError(path.error, pluginId);
+    }
+    case "createDraft": {
+      const template = fromRuntimeTemplate(action.val);
+      return template.ok
+        ? ok({ type: "createDraft", template: template.value })
+        : asPluginError(template.error, pluginId);
+    }
+  }
+}
+
+/**
+ * A plan template (ADR-0027): inputs are full paths, outputs names below the folder chosen at
+ * Start; names are validated like path segments.
+ */
+function fromRuntimeTemplate(template: pluginRuntime.PlanTemplate): Result<PluginPlanTemplate, DomainError> {
+  const operations: TemplateOperation[] = [];
+  for (const operation of template.operations) {
+    const inputs = runtimePaths(operation.inputs);
+    if (!inputs.ok) return inputs;
+    const outputs: EntryName[][] = [];
+    for (const output of operation.declaredOutputs) {
+      const names = segmentsOf(output.segments);
+      if (!names.ok) return names;
+      outputs.push(names.value);
+    }
+    operations.push({
+      operationId: operation.operationId,
+      input: operation.input,
+      inputs: inputs.value,
+      declaredOutputs: outputs,
+    });
+  }
+  return ok({ title: template.title, operations, conflictPolicy: template.conflictPolicy });
+}

@@ -14,7 +14,8 @@ import { pluginHostArgs, type pluginRuntime } from "@fdash/contracts";
 import { type DomainError, domainError, err, ok, type Result } from "@fdash/domain";
 import type { PoolTimers } from "../process/worker-pool-options.ts";
 import { PluginHostProcess } from "./plugin-host-process.ts";
-import { fromRuntimeAction, toRuntimeCommandRequest } from "./runtime-mapping.ts";
+import { fromRuntimeAction } from "./runtime-actions.ts";
+import { toRuntimeCommandRequest } from "./runtime-mapping.ts";
 import { callVfs, isVfsCall } from "./vfs-calls.ts";
 
 export interface ForkPluginHostPoolOptions {

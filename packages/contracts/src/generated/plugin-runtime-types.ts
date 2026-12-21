@@ -145,6 +145,36 @@ export type Operation =
   | { tag: "writeFile"; val: WriteFileOp }
   | { tag: "pluginOperation"; val: PluginOperationOp };
 
+/**
+ * A path below the folder chosen when a waiting job starts (`plan-template`); no segments: that
+ * folder itself.
+ */
+export interface TargetPath {
+  segments: PathSegment[];
+}
+
+/**
+ * A plugin operation of a `plan-template`: its inputs are fixed, its outputs lie below the
+ * folder chosen at Start.
+ */
+export interface TemplateOperation {
+  operationId: string;
+  input: JsonValue;
+  inputs: VfsPath[];
+  declaredOutputs: TargetPath[];
+}
+
+/**
+ * A job that waits for Start (API 0.2, capability `jobs.drafts`, ADR-0027): the core keeps it
+ * as a not-started job; Start runs it as a plan into the folder shown then, without a preview,
+ * with `conflict-policy`. `title` is the job's label and the plan's title.
+ */
+export interface PlanTemplate {
+  title: string;
+  operations: TemplateOperation[];
+  conflictPolicy: ConflictPolicy;
+}
+
 /** A plan proposed by a plugin. The core validates it and always shows the preview. */
 export interface Plan {
   title: string;
@@ -316,7 +346,9 @@ export type Action =
   | { tag: "startTask"; val: TaskStart }
   /** Always previewed before it runs. */
   | { tag: "submitPlan"; val: Plan }
-  | { tag: "openPath"; val: VfsPath };
+  | { tag: "openPath"; val: VfsPath }
+  /** A job that waits for Start (API 0.2; the plugin requires or uses `jobs.drafts`). */
+  | { tag: "createDraft"; val: PlanTemplate };
 
 export interface ColumnEntry {
   path: VfsPath;

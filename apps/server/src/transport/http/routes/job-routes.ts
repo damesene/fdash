@@ -128,6 +128,16 @@ export function registerJobRoutes(app: FastifyInstance, context: HttpContext): v
     return job.ok ? ok(toJobDto(job.value)) : job;
   });
 
+  registerRoute(app, context, routes.startDraft, async ({ identity, params, body }) => {
+    const targetDir = fromPathDto(body.targetDir);
+    if (!targetDir.ok) return targetDir;
+    const job = await useCases.startDraft.execute(identity, params.id as JobId, {
+      targetDir: targetDir.value,
+      ...(body.conflictPolicy === undefined ? {} : { conflictPolicy: body.conflictPolicy }),
+    });
+    return job.ok ? ok(toJobDto(job.value)) : job;
+  });
+
   registerRoute(app, context, routes.listJobs, async ({ identity, query }) => {
     const statuses = query.status === undefined ? undefined : (query.status.split(",") as JobStatus[]);
     const jobs = await useCases.listJobs.execute(identity, statuses);
@@ -162,6 +172,11 @@ export function registerJobRoutes(app: FastifyInstance, context: HttpContext): v
 
   registerRoute(app, context, routes.resumeJob, async ({ identity, params }) => {
     const job = await useCases.resumeJob.execute(identity, params.id as JobId);
+    return job.ok ? ok(toJobDto(job.value)) : job;
+  });
+
+  registerRoute(app, context, routes.retryJob, async ({ identity, params }) => {
+    const job = await useCases.retryJob.execute(identity, params.id as JobId);
     return job.ok ? ok(toJobDto(job.value)) : job;
   });
 

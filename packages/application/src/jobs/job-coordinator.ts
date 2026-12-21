@@ -9,7 +9,7 @@ import {
   type Plan,
   type Result,
 } from "@fdash/domain";
-import { answerFits, type JobAnswer } from "../jobs.ts";
+import type { JobAnswer } from "../jobs.ts";
 import type { PluginTaskSupport } from "../plugins/plugin-tasks.ts";
 import type { Clock } from "../ports/clock.ts";
 import type { EventPublisher } from "../ports/event-publisher.ts";
@@ -19,7 +19,7 @@ import type { Logger } from "../ports/logger.ts";
 import type { WorkerEvent, WorkerPool } from "../ports/worker-pool.ts";
 import { JobDrafts } from "./job-drafts.ts";
 import { recoverJobs } from "./job-recovery.ts";
-import { hasRoom, type Lane, laneOf, outcomeOf, rootsOf } from "./job-rules.ts";
+import { answerProblem, hasRoom, type Lane, laneOf, outcomeOf, rootsOf } from "./job-rules.ts";
 import { JobSaver } from "./job-saver.ts";
 import { completePluginTask, preparePlanPlugins, preparePluginTask } from "./plugin-task-steps.ts";
 import { applyWorkerEvent, type RunningJob } from "./running-job.ts";
@@ -145,6 +145,10 @@ export class JobCoordinator implements JobScheduler {
     });
   }
 
+  retry(failedId: JobId, retry: Job): Promise<Result<Job, DomainError>> {
+    return this.#serial(() => this.#drafts.retry(failedId, retry));
+  }
+
   discard(id: JobId): Promise<Result<void, DomainError>> {
     return this.#serial(async () => {
       const current = this.#current(id);
@@ -209,22 +213,8 @@ export class JobCoordinator implements JobScheduler {
           }),
         );
       }
-      if (running.question.questionId !== answer.questionId) {
-        return err(
-          domainError("VALIDATION_ERROR", "The answer is for another question", {
-            jobId: id,
-            questionId: answer.questionId,
-          }),
-        );
-      }
-      if (!answerFits(running.question, answer)) {
-        return err(
-          domainError("VALIDATION_ERROR", "The answer does not fit the question", {
-            jobId: id,
-            questionId: answer.questionId,
-          }),
-        );
-      }
+      const problem = answerProblem(id, running.question, answer);
+      if (problem !== undefined) return err(problem);
       const moved = await this.#saver.transitionAndSave(running.job, "running");
       if (!moved.ok) return moved;
       running.job = moved.value;

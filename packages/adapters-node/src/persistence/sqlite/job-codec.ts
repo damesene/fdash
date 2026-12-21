@@ -6,7 +6,6 @@ import {
   domainError,
   err,
   isDomainErrorCode,
-  type JobDraft,
   type JobProgress,
   type JobResult,
   type JobTask,
@@ -19,7 +18,7 @@ import {
 import { z } from "zod";
 import { defineVersionedFormat, type VersionedFormat } from "../../storage/versioned-format.ts";
 import { fromPathDto, toPathDto } from "../../wire/path-dto.ts";
-import { operationFromDto, operationToDto, pathsFromDto } from "../../wire/plan-dto.ts";
+import { operationFromDto, operationToDto } from "../../wire/plan-dto.ts";
 
 /*
  * The JSON columns of the `jobs` table (brief 10.3, ADR-0018). Each is a versioned format of its
@@ -27,7 +26,8 @@ import { operationFromDto, operationToDto, pathsFromDto } from "../../wire/plan-
  * lone surrogates in JSON or SQLite (G15). These shapes belong to this adapter, not to the wire.
  */
 
-const ConflictPolicy = z.enum(["ask", "overwrite", "skip", "rename", "overwriteIfNewer"]);
+/** Conflict policies as stored (also by `draft-codec.ts`). */
+export const ConflictPolicy = z.enum(["ask", "overwrite", "skip", "rename", "overwriteIfNewer"]);
 
 const StoredOperationSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("mkdir"), path: VfsPathSchema }),
@@ -72,7 +72,6 @@ const StoredErrorSchema = z.object({
   details: z.record(z.string(), z.json()).optional(),
 });
 
-const StoredDraftSchema = z.object({ mode: z.enum(["copy", "cut"]), sources: z.array(VfsPathSchema) });
 const StoredTaskSchema = z.object({
   pluginId: z.string(),
   taskName: z.string(),
@@ -119,12 +118,6 @@ export const PROGRESS_FORMAT = defineVersionedFormat({
 export const ERROR_FORMAT = defineVersionedFormat({
   name: "job-error",
   schema: StoredErrorSchema,
-  currentVersion: 1,
-  migrations: {},
-});
-export const DRAFT_FORMAT = defineVersionedFormat({
-  name: "job-draft",
-  schema: StoredDraftSchema,
   currentVersion: 1,
   migrations: {},
 });
@@ -231,17 +224,6 @@ export function errorToStored(error: DomainError): z.output<typeof StoredErrorSc
 export function errorFromStored(stored: z.output<typeof StoredErrorSchema>): DomainError {
   const code: DomainErrorCode = isDomainErrorCode(stored.code) ? stored.code : "IO_ERROR";
   return domainError(code, stored.message, stored.details);
-}
-
-export function draftToStored(draft: JobDraft): z.output<typeof StoredDraftSchema> {
-  return { mode: draft.mode, sources: draft.sources.map(toPathDto) };
-}
-
-export function draftFromStored(stored: z.output<typeof StoredDraftSchema>): Result<JobDraft, string> {
-  const sources = pathsFromDto(stored.sources);
-  return sources.ok
-    ? ok({ mode: stored.mode, sources: sources.value })
-    : err(`job-draft: ${sources.error.message}`);
 }
 
 export function taskToStored(task: JobTask): z.output<typeof StoredTaskSchema> {

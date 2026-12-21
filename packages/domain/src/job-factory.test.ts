@@ -1,17 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { JobId, PlanId, UserId } from "./ids.ts";
-import {
-  addToDraft,
-  consumeCutDraft,
-  createDraftJob,
-  createPlanJob,
-  MAX_DRAFT_SOURCES,
-} from "./job-factory.ts";
+import type { Job } from "./job.ts";
+import { addToDraft, consumeDraft, createDraftJob, createPlanJob, MAX_DRAFT_SOURCES } from "./job-factory.ts";
 import { createPlan } from "./plan.ts";
 import { unwrap } from "./result.ts";
 import { VfsPath } from "./vfs-path.ts";
 
 const owner = "owner" as UserId;
+const sourcesOf = (job: Job) => (job.draft?.kind === "transfer" ? job.draft.sources : []);
 const sensitive = () => true;
 const p = (text: string): VfsPath => unwrap(VfsPath.parseText(text));
 const plan = createPlan({
@@ -52,9 +48,9 @@ describe("job factories", () => {
         isCaseSensitive: sensitive,
       }),
     );
-    expect(draft.draft?.sources).toHaveLength(1);
+    expect(sourcesOf(draft)).toHaveLength(1);
     const more = unwrap(addToDraft(draft, [p("/media/a"), p("/media/b")], sensitive));
-    expect(more.draft?.sources.map(String)).toEqual(["/media/a", "/media/b"]);
+    expect(sourcesOf(more).map(String)).toEqual(["/media/a", "/media/b"]);
   });
 
   it("treats paths differing only in case as one item on case-onlyMediaIsCaseSensitive roots", () => {
@@ -69,10 +65,10 @@ describe("job factories", () => {
         isCaseSensitive: onlyMediaIsCaseSensitive,
       }),
     );
-    expect(draft.draft?.sources.map(String)).toEqual(["/mac/Foo", "/media/Foo", "/media/foo"]);
+    expect(sourcesOf(draft).map(String)).toEqual(["/mac/Foo", "/media/Foo", "/media/foo"]);
     expect(draft.label).toBe("Cut 3 item(s)");
     const more = unwrap(addToDraft(draft, [p("/mac/FOO")], onlyMediaIsCaseSensitive));
-    expect(more.draft?.sources).toHaveLength(3);
+    expect(sourcesOf(more)).toHaveLength(3);
   });
 
   it("caps a draft at MAX_DRAFT_SOURCES items after dropping duplicates, also when adding", () => {
@@ -93,7 +89,7 @@ describe("job factories", () => {
       details: { limit: MAX_DRAFT_SOURCES, count: MAX_DRAFT_SOURCES + 1 },
     });
     const full = unwrap(create([...many(MAX_DRAFT_SOURCES, "a"), p("/media/a0")]));
-    expect(full.draft?.sources).toHaveLength(MAX_DRAFT_SOURCES);
+    expect(sourcesOf(full)).toHaveLength(MAX_DRAFT_SOURCES);
     expect(addToDraft(full, [p("/media/a1")], sensitive).ok).toBe(true);
     const added = addToDraft(full, [p("/media/b")], sensitive);
     expect(!added.ok && added.error.code).toBe("VALIDATION_ERROR");
@@ -115,7 +111,7 @@ describe("job factories", () => {
         isCaseSensitive: sensitive,
       }),
     );
-    const queued = unwrap(consumeCutDraft(cut, plan, 2));
+    const queued = unwrap(consumeDraft(cut, plan, 2));
     expect(queued).toMatchObject({ id: "j", status: "queued", plan });
     const copy = unwrap(
       createDraftJob({
@@ -127,6 +123,6 @@ describe("job factories", () => {
         isCaseSensitive: sensitive,
       }),
     );
-    expect(consumeCutDraft(copy, plan, 2).ok).toBe(false);
+    expect(consumeDraft(copy, plan, 2).ok).toBe(false);
   });
 });

@@ -20,7 +20,8 @@ export interface ClipboardDraft {
 export function clipboardDrafts(jobs: readonly JobDto[]): readonly ClipboardDraft[] {
   const drafts: ClipboardDraft[] = [];
   for (const job of jobs) {
-    if (job.status !== "draft" || job.draft === undefined) continue;
+    // Only clipboard drafts: a plugin's waiting job (`planTemplate`) is no clipboard.
+    if (job.status !== "draft" || job.draft?.kind !== "transfer") continue;
     drafts.push({
       jobId: job.id,
       mode: job.draft.mode,

@@ -42,15 +42,25 @@ export {
   type JobResult,
   type JobStatus,
   type JobTask,
+  type PlanTemplateDraft,
+  type TemplateOperation,
+  type TransferDraft,
 } from "./job.ts";
 export {
   addToDraft,
-  consumeCutDraft,
+  consumeDraft,
   createDraftJob,
   createPlanJob,
   createPluginTaskJob,
   MAX_DRAFT_SOURCES,
 } from "./job-factory.ts";
+export {
+  buildRetryPlan,
+  checkRetryable,
+  markRetried,
+  removesSource,
+  retryConflictPolicy,
+} from "./job-retry.ts";
 export {
   canTransition,
   isActive,
@@ -86,6 +96,12 @@ export {
   buildTransferPlan,
   type TransferPlanInput,
 } from "./plan-builder.ts";
+export {
+  createTemplateDraftJob,
+  MAX_TEMPLATE_OPERATIONS,
+  materializeTemplate,
+  type PlanTemplateInput,
+} from "./plan-template.ts";
 export { type PlanIssue, type PlanValidationContext, validatePlan } from "./plan-validator.ts";
 export {
   autoDisablePlugin,

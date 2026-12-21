@@ -18,23 +18,24 @@ export interface JobScheduler {
   submit(job: Job): Promise<Result<Job, DomainError>>;
 
   /**
-   * Saves a new clipboard draft (status `draft`, brief 11.5) and announces it with `job.updated`.
+   * Saves a new draft (status `draft`: a clipboard draft, brief 11.5, or a plan template, ADR-0027) and announces it with `job.updated`.
    * `INVALID_TRANSITION` for any other status, `CONFLICT` when the id is taken.
    */
   createDraft(job: Job): Promise<Result<Job, DomainError>>;
 
   /**
-   * Changes a stored draft (adds sources). `change` gets the draft as it is now, after every
+   * Changes a stored clipboard draft (adds sources). `change` gets the draft as it is now, after every
    * earlier request, so two additions at once never lose items; what it returns must still be a
    * draft. `INVALID_TRANSITION` when the job is no longer a draft (a cut draft already pasted).
    */
   updateDraft(id: JobId, change: (draft: Job) => Result<Job, DomainError>): Promise<Result<Job, DomainError>>;
 
   /**
-   * Pastes a cut draft: the draft itself becomes the queued job that executes `plan` (domain
-   * `consumeCutDraft`) and runs like a submitted job. `basedOn` is the draft the plan was built and
-   * checked from; when its sources changed meanwhile the result is `CONFLICT` and nothing happens.
-   * `INVALID_TRANSITION` when the job is no longer a draft (pasted already).
+   * Starts a draft used up by its first start (a cut draft's paste, a plan template's Start): the
+   * draft itself becomes the queued job that executes `plan` (domain `consumeDraft`) and runs like
+   * a submitted job. `basedOn` is the draft the plan was built and checked from; when it changed
+   * meanwhile the result is `CONFLICT` and nothing happens. `INVALID_TRANSITION` when the job is
+   * no longer a draft (started already).
    */
   consumeDraft(basedOn: Job, plan: Plan): Promise<Result<Job, DomainError>>;
 
@@ -43,6 +44,14 @@ export interface JobScheduler {
    * other status and for a job marked `notResumable`. Answers the job as it is after scheduling.
    */
   resume(id: JobId): Promise<Result<Job, DomainError>>;
+
+  /**
+   * Retries a failed job by a new one (owner decision 2026-12-21): marks the failed job with
+   * `retriedAs` (domain `markRetried`, published with `job.updated`), then saves and queues
+   * `retry`, a new `queued` job, like `submit`. `INVALID_TRANSITION` when the job is not failed,
+   * `CONFLICT` when it was retried already; nothing changes then.
+   */
+  retry(failedId: JobId, retry: Job): Promise<Result<Job, DomainError>>;
 
   /**
    * Removes a finished, interrupted or draft job with its steps and logs, and publishes

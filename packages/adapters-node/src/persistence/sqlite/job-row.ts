@@ -14,11 +14,9 @@ import {
   type UserId,
   VfsPath,
 } from "@fdash/domain";
+import { DRAFT_FORMAT, draftFromStored, draftToStored } from "./draft-codec.ts";
 import {
-  DRAFT_FORMAT,
   decodeColumn,
-  draftFromStored,
-  draftToStored,
   ERROR_FORMAT,
   encodeColumn,
   errorFromStored,
@@ -64,6 +62,8 @@ export interface JobRow {
   finished_at: number | null;
   step_ref_format: number;
   not_resumable: string | null;
+  /** Schema version 4: the retry of a failed job (NULL in rows written before). */
+  retried_as: string | null;
 }
 
 /** The stored text of plan, draft and task columns a save must keep (they could not be decoded). */
@@ -74,7 +74,8 @@ export interface KeptColumns {
 }
 
 /**
- * The values of a `jobs` row for `job`, in column order (`id` to `not_resumable`). A column the job
+ * The values of a `jobs` row for `job`, in column order (`id` to `not_resumable`, then
+ * `retried_as`). A column the job
  * has no value for keeps its `kept` text.
  */
 export function jobRowValues(
@@ -100,6 +101,7 @@ export function jobRowValues(
     job.finishedAt ?? null,
     STEP_REF_FORMAT,
     notResumable,
+    job.retriedAs ?? null,
   ];
 }
 
@@ -185,6 +187,7 @@ export function decodeRow(row: JobRow): {
     ...(row.started_at === null ? {} : { startedAt: row.started_at }),
     ...(row.finished_at === null ? {} : { finishedAt: row.finished_at }),
     ...(reason === undefined ? {} : { notResumable: { reason } }),
+    ...(row.retried_as === null ? {} : { retriedAs: row.retried_as as JobId }),
   };
   return { job, unreadable, derivedReason };
 }

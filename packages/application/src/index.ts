@@ -84,6 +84,7 @@ export type {
   PluginOperationDeclaration,
   PluginPendingChange,
   PluginPlanDraft,
+  PluginPlanTemplate,
   PluginTaskOutput,
   PluginView,
   VfsProviderDeclaration,

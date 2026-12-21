@@ -60,14 +60,14 @@ describe("job commands", () => {
     expect(calls).toEqual(["pin"]);
   });
 
-  it("offers on a card Answer, Cancel or Resume while they apply, and Dismiss once the job ended", async () => {
+  it("offers on an outcome card Retry on a failure and Dismiss once the job ended", async () => {
     const jobs = [job("r", "running"), job("f", "failed"), job("i", "interrupted"), job("d", "succeeded")];
     const { registry, calls, context } = setup(jobs);
     const enabled = (id: string) =>
       JOB_CARD_COMMAND_IDS.filter((command) => registry.isEnabled(command, context(id)));
-    expect(enabled("r")).toEqual(["job.cancel"]);
-    expect(enabled("f")).toEqual(["job.dismissCard"]);
-    expect(enabled("i")).toEqual(["job.resume", "job.dismissCard"]);
+    expect(enabled("r")).toEqual([]);
+    expect(enabled("f")).toEqual(["job.retry", "job.dismissCard"]);
+    expect(enabled("i")).toEqual(["job.retry", "job.dismissCard"]);
     expect(enabled("d")).toEqual(["job.dismissCard"]);
     await registry.execute("job.dismissCard", context("f"));
     expect(calls).toEqual(["dismiss f"]);
@@ -79,7 +79,7 @@ describe("job commands", () => {
     const enabled = (id: string) =>
       JOB_ACTION_COMMAND_IDS.filter((command) => registry.isEnabled(command, context(id)));
     expect(enabled("w")).toEqual(["job.answer", "job.cancel"]);
-    expect(enabled("i")).toEqual(["job.resume", "job.remove"]);
+    expect(enabled("i")).toEqual(["job.retry", "job.remove"]);
     expect(enabled("d")).toEqual(["job.remove"]);
     expect(enabled("missing")).toEqual([]);
     // From the keyboard there is no target: job commands do nothing.
@@ -112,21 +112,26 @@ describe("job commands", () => {
     expect(calls).toEqual(["report r", "review p plan-1"]);
   });
 
-  it("retries an interrupted job the core can resume and shows any job's details (the jobs bar)", async () => {
+  it("retries by state: resumes an interrupted job, runs a failed plan again; shows details", async () => {
     const jobs = [
       job("i", "interrupted"),
       job("n", "interrupted", { notResumable: { reason: "plugin removed" } }),
       job("f", "failed"),
+      job("again", "failed", { retriedAs: "f2" }),
+      job("task", "failed", { kind: "pluginTask" }),
     ];
     const { registry, calls, context } = setup(jobs);
     expect(registry.isEnabled("job.retry", context("i"))).toBe(true);
     expect(registry.isEnabled("job.retry", context("n"))).toBe(false);
-    expect(registry.isEnabled("job.retry", context("f"))).toBe(false);
+    expect(registry.isEnabled("job.retry", context("f"))).toBe(true);
+    expect(registry.isEnabled("job.retry", context("again"))).toBe(false);
+    expect(registry.isEnabled("job.retry", context("task"))).toBe(false);
     expect(registry.isEnabled("job.retry", context())).toBe(false);
     expect(registry.isEnabled("job.showDetails", context("f"))).toBe(true);
     expect(registry.isEnabled("job.showDetails", context())).toBe(false);
     await registry.execute("job.retry", context("i"));
+    await registry.execute("job.retry", context("f"));
     await registry.execute("job.showDetails", context("f"));
-    expect(calls).toEqual(["resume i", "show f"]);
+    expect(calls).toEqual(["resume i", "retry f", "show f"]);
   });
 });

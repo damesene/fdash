@@ -4,6 +4,7 @@ import {
   createPlan,
   createPlanJob,
   domainError,
+  type EntryName,
   entryNameFromBytes,
   type Job,
   type JobId,
@@ -180,7 +181,7 @@ describe("SqliteJobRepository", () => {
       await repository.save({
         ...noPlan,
         status: "draft",
-        draft: { mode: "copy", sources: [p("/media/a.txt")] },
+        draft: { kind: "transfer", mode: "copy", sources: [p("/media/a.txt")] },
       }),
     );
     expect(unwrap(await repository.prune({ finishedBefore: 50 }))).toBe(1);
@@ -260,6 +261,64 @@ describe("SqliteJobRepository", () => {
     ]);
     expect(steps[0]?.source?.segments).toEqual(["a:b"]);
     old.close();
+  });
+
+  it("reads a job of a version 3 database without a retry and keeps a retry from now on", async () => {
+    const oldFile = join(temp.path, "v3.db");
+    const old = SqliteDatabase.open(oldFile);
+    old.connection.exec(
+      "CREATE TABLE schema_meta (version INTEGER NOT NULL); INSERT INTO schema_meta VALUES (3)",
+    );
+    for (const sql of MIGRATIONS.slice(0, 3)) old.connection.exec(sql);
+    old.connection
+      .prepare(
+        `INSERT INTO jobs (id, kind, status, owner_id, label, progress_json, attempt, created_at, step_ref_format)
+         VALUES ('j1', 'plan', 'failed', 'alice', 'Copy', '{}', 1, 1, 1)`,
+      )
+      .run();
+    const migrated = new SqliteJobRepository(old);
+    const job = unwrap(await migrated.get("j1" as JobId));
+    expect(job.status).toBe("failed");
+    expect(job.retriedAs).toBeUndefined();
+    unwrap(await migrated.save({ ...job, retriedAs: "j2" as JobId }));
+    expect(unwrap(await migrated.get("j1" as JobId)).retriedAs).toBe("j2");
+    old.close();
+  });
+
+  it("reads a draft of format version 1 as a clipboard draft and keeps a plan template", async () => {
+    const { plan: _plan, ...noPlan } = planJob("old", alice, 5);
+    unwrap(
+      await repository.save({
+        ...noPlan,
+        status: "draft",
+        draft: { kind: "transfer", mode: "cut", sources: [p("/media/a.txt")] },
+      }),
+    );
+    // As version 1 stored it: no kind.
+    db.connection
+      .prepare(
+        `UPDATE jobs SET draft_json = '{"schemaVersion":1,"mode":"cut","sources":[{"rootId":"media","segments":["a.txt"]}]}' WHERE id = 'old'`,
+      )
+      .run();
+    const old = unwrap(await repository.get("old" as JobId));
+    expect(old.draft).toEqual({ kind: "transfer", mode: "cut", sources: [p("/media/a.txt")] });
+    const template = {
+      kind: "planTemplate" as const,
+      title: "Unpack a.zip",
+      pluginId: "archive-zip",
+      pluginVersion: "1.1.0",
+      operations: [
+        {
+          operationId: "unpack",
+          input: { level: 1 },
+          inputs: [p("/media/a.zip")],
+          declaredOutputs: [["a" as EntryName], []],
+        },
+      ],
+      conflictPolicy: "skip" as const,
+    };
+    unwrap(await repository.save({ ...noPlan, id: "template" as JobId, status: "draft", draft: template }));
+    expect(unwrap(await repository.get("template" as JobId)).draft).toEqual(template);
   });
 
   it("migrates once and refuses a database newer than this build", () => {
