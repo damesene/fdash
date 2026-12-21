@@ -51,6 +51,9 @@ export abstract class FileRows {
 
   /** The first row of the list is the parent row. */
   async expectParentRowFirst(): Promise<void> {
+    // The folder's name can show before its rows: wait for the rows, then read the first one
+    // (its locator retries the name, so a list still being replaced settles).
+    await expect(this.allRows).not.toHaveCount(0);
     const [first] = await this.allRows.all();
     if (first === undefined) throw new Error("The list has no rows");
     await expect(first).toHaveAccessibleName(PARENT_ROW);

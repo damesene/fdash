@@ -36,6 +36,10 @@ test("a selected file dragged onto a folder of the same list moves there with Mo
     // image claims neither copy nor move (owner 2026-12-21).
     await app.single.expectDropTargetRow("inner");
     await expect(app.touchDrag.badge("Drop 1 item, then choose copy or move")).toBeVisible();
+    await app.touchDrag.expectBadgeBesideFinger(
+      "Drop 1 item, then choose copy or move",
+      app.single.row("inner"),
+    );
   });
   await app.touchDrag.expectMenu(["Copy here", "Move here", "Cancel"], "Copy here");
   await app.touchDrag.choose("Move here");

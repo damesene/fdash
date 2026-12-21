@@ -23,14 +23,15 @@ const ICON = { copy: "dragCopy", move: "dragMove", ask: "dragAsk", refused: "dra
 /**
  * The drag image of files dragged in the app (Total Commander style): a document with a plus
  * (copy), a red minus (move) or nothing inside (the drop asks), or a "not allowed" sign, and the number of items beside it, just
- * below and right of the pointer. It never takes pointer events, so the target under it is hit.
+ * below and right of the pointer; on touch further right and level with the finger, so the finger
+ * does not cover it (`--fd-drag-offset-x`). It never takes pointer events, so the target under it is hit.
  */
 export function DragBadge({ mode, count, x, y, label }: DragBadgeProps) {
   return (
     <div
       role="img"
       aria-label={label}
-      className="pointer-events-none fixed top-(--drag-y) left-(--drag-x) z-50 flex translate-x-3 translate-y-3 items-center gap-1 rounded-sm border border-border bg-surface px-1 py-0.5 text-fg shadow-md"
+      className="pointer-events-none fixed top-(--drag-y) left-(--drag-x) z-50 flex translate-x-(--fd-drag-offset-x) translate-y-3 coarse:-translate-y-1/2 items-center gap-1 rounded-sm border border-border bg-surface px-1 py-0.5 text-fg shadow-md"
       style={{ "--drag-x": `${x}px`, "--drag-y": `${y}px` }}
     >
       <span data-testid="drag-icon" className="flex">

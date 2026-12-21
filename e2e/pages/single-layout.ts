@@ -59,8 +59,8 @@ export class SingleLayout extends SinglePager {
    */
   async expectNoKeyboardFrames(): Promise<void> {
     await this.expectNoListFrame();
+    await expect(this.allRows).not.toHaveCount(0);
     const rows = await this.allRows.all();
-    expect(rows.length).toBeGreaterThan(0);
     for (const row of rows) await expect(row).toHaveCSS("outline-style", "none");
   }
 

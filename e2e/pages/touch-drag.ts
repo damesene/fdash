@@ -1,5 +1,8 @@
 import { expect, type Locator, type Page } from "@playwright/test";
-import { SPRING_LOAD_MS } from "../../packages/web-core/src/gestures/gesture-constants.ts";
+import {
+  MIN_TOUCH_TARGET_PX,
+  SPRING_LOAD_MS,
+} from "../../packages/web-core/src/gestures/gesture-constants.ts";
 import type { SingleLayout } from "./single-layout.ts";
 
 /** What the drop menu offers. */
@@ -31,6 +34,20 @@ export class TouchDrag {
    */
   badge(name: string | RegExp): Locator {
     return this.#page.getByRole("img", { name });
+  }
+
+  /**
+   * The drag image `name` sits right of the finger resting on the row `target`, clear of a
+   * fingertip (owner 2026-12-21: the finger covered it), and level with it.
+   */
+  async expectBadgeBesideFinger(name: string | RegExp, target: Locator): Promise<void> {
+    const row = await target.boundingBox();
+    const badge = await this.badge(name).boundingBox();
+    if (row === null || badge === null) throw new Error("The row or the drag image is not shown");
+    const finger = { x: row.x + row.width / 2, y: row.y + row.height / 2 };
+    expect(badge.x).toBeGreaterThanOrEqual(finger.x + MIN_TOUCH_TARGET_PX / 2);
+    expect(badge.y).toBeLessThan(finger.y);
+    expect(badge.y + badge.height).toBeGreaterThan(finger.y);
   }
 
   /**
