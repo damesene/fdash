@@ -86,7 +86,7 @@ export function StripTab(props: StripTabProps) {
         }}
         className={cn(
           "h-auto max-w-(--fd-tab-max-width) min-w-(--fd-tab-min-width) flex-1 gap-1.5 self-stretch rounded-none border-0 bg-transparent px-3 hover:bg-transparent focus-visible:ring-inset [-webkit-touch-callout:none]",
-          "fine:justify-start fine:py-[0.3rem]",
+          "fine:justify-start fine:py-key-pad",
           // Phone: as tall as the pill; its target reaches the strip's height.
           "coarse:h-control coarse:self-center",
           // The close button follows: the name ends close to it.

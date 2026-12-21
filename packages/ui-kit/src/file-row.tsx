@@ -38,7 +38,7 @@ export interface RowClick {
 }
 
 /** The columns of the details list (header and rows share them). */
-export const DETAILS_COLUMNS = "grid grid-cols-[minmax(0,1fr)_4rem_6rem_9rem] items-center";
+export const DETAILS_COLUMNS = "grid grid-cols-(--fd-details-columns) items-center";
 
 const CELL = "min-w-0 truncate pr-2";
 

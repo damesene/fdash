@@ -86,6 +86,10 @@
   --spacing-pathbar: var(--fd-pathbar-height);
   --spacing-app-icon: var(--fd-app-icon-size);
   --spacing-icon-badge: var(--fd-icon-badge-size);
+  --spacing-line-pad: var(--fd-line-pad-y);
+  --spacing-key-pad: var(--fd-key-pad);
+  --spacing-banner-pad: var(--fd-banner-pad-y);
+  --spacing-inline-icon: var(--fd-inline-icon-size);
 
   --text-name: var(--fd-name-size);
   --text-meta: var(--fd-meta-size);
@@ -272,6 +276,28 @@
     --fd-safe-bottom: env(safe-area-inset-bottom, 0px);
     /* The smallest width of a panel of the dual layout: `PANEL_MIN_WIDTH_PX` (density.ts). */
     --fd-panel-min-width: 280px;
+    /*
+     * Overlays keep this much of the window free, both sides together (the 8 px collision padding
+     * on each side): a dialog (and a wide one, a plugin's report table) at most this wide and high,
+     * the jobs panel rising from the bottom-right corner and the outcome cards above it.
+     */
+    --fd-screen-inset: 1rem;
+    --fd-dialog-width: min(32rem, calc(100vw - var(--fd-screen-inset)));
+    --fd-dialog-wide-width: min(56rem, calc(100vw - var(--fd-screen-inset)));
+    --fd-dialog-max-height: calc(100dvh - var(--fd-screen-inset));
+    --fd-panel-width: min(40rem, calc(100vw - var(--fd-screen-inset)));
+    --fd-job-card-width: min(24rem, calc(100vw - var(--fd-screen-inset)));
+    /* The details list's columns (header and rows): name, extension, size, modified. */
+    --fd-details-columns: minmax(0, 1fr) 4rem 6rem 9rem;
+    /*
+     * Paddings: of a thin line's content (the status line, the list's column headers), of a
+     * function key and a desktop tab (vertical), and of a banner (vertical).
+     */
+    --fd-line-pad-y: 0.2rem;
+    --fd-key-pad: 0.3rem;
+    --fd-banner-pad-y: 0.4rem;
+    /* An icon as big as the text it sits in (the app menu's chevron). */
+    --fd-inline-icon-size: 1em;
     /*
      * The header is the window's title bar when the installed app runs with the Window Controls
      * Overlay (ADR-0028): the OS draws its window buttons in the insets at its start (macOS) and

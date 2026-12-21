@@ -113,7 +113,7 @@ export function TabStrip(props: TabStripProps) {
         variant="ghost"
         tabIndex={-1}
         onClick={props.onNewTab}
-        className="shrink-0 fine:mt-1 fine:h-auto fine:w-auto fine:rounded-none fine:rounded-t-md fine:border-0 fine:px-3 fine:py-[0.3rem] [-webkit-touch-callout:none]"
+        className="shrink-0 fine:mt-1 fine:h-auto fine:w-auto fine:rounded-none fine:rounded-t-md fine:border-0 fine:px-3 fine:py-key-pad [-webkit-touch-callout:none]"
       >
         <Icon name="add" />
       </IconButton>

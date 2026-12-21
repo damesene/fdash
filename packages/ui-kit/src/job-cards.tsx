@@ -38,7 +38,7 @@ export function JobCards({ label, progressLabel, cards, more, onAction }: JobCar
   return (
     <section
       aria-label={label}
-      className="pointer-events-none absolute right-2 bottom-full z-30 mb-2 grid w-[min(24rem,calc(100vw-1rem))] gap-2"
+      className="pointer-events-none absolute right-2 bottom-full z-30 mb-2 grid w-(--fd-job-card-width) gap-2"
     >
       <ul className="m-0 grid list-none gap-2 p-0">
         {cards.map((card) => (

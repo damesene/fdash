@@ -32,7 +32,7 @@ export function FunctionKeyBar({ label, keys, onSelect }: FunctionKeyBarProps) {
           disabled={!key.enabled}
           keyShortcuts={key.key}
           onClick={() => onSelect(key.id)}
-          className="h-auto border-0 border-r border-border p-[0.3rem] coarse:h-control"
+          className="h-auto border-0 border-r border-border p-key-pad coarse:h-control"
         >
           {/* The space keeps the key and the label apart in the text and the accessible name. */}
           <kbd className="font-bold">{key.key}</kbd>{" "}

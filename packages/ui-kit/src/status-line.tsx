@@ -30,7 +30,7 @@ export interface StatusLineProps {
   readonly end?: ReactNode;
 }
 
-const PADDING = "py-[0.2rem] coarse:py-0.5";
+const PADDING = "py-line-pad coarse:py-0.5";
 
 /**
  * A panel's status line (owner decision 2026-12-21): a low line at the bottom with the count, the

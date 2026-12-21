@@ -193,8 +193,9 @@ Additional rules:
   per-component or global style files; the only `.css` file is `packages/ui-kit/src/theme.css`,
   holding the Tailwind imports, `@theme` tokens and the html/body/#root base, never class selectors.
 - Design tokens are CSS variables named `--fd-*` (colours, fonts, spacing, radius, density). Use
-  them through Tailwind utilities; never hard-code colours or pixel sizes (`[13px]`, `#fff`,
-  `rgb(...)`) in class names.
+  them through Tailwind utilities; never hard-code colours or sizes (`[13px]`, `[0.3rem]`,
+  `[1em]`, `#fff`, `rgb(...)`) in class names: a width or padding is a token (`--fd-dialog-width`,
+  `--fd-line-pad-y`).
 - Colours come in two tiers in `theme.css`: the primitive palette (`--fd-palette-*`, the only
   colour literals) is used by `theme.css` alone; components use semantic tokens named by role
   (`--fd-header-bg`, `--fd-selected-fg`, `--fd-cursor-outline`), through utilities of the same

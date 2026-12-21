@@ -35,7 +35,7 @@ export function AppMenuButton({ iconSrc, label, showName = false, expanded, onOp
       {/* Named by its content, so the heading around it is named "fdash" too. */}
       {showName ? <AppIcon src={iconSrc} /> : <AppIcon src={iconSrc} label={label} />}
       {showName ? <span className="min-w-0 truncate text-base">{label}</span> : null}
-      <Icon name="expand" className="size-[1em] shrink-0 text-muted-fg" />
+      <Icon name="expand" className="size-inline-icon shrink-0 text-muted-fg" />
     </Button>
   );
 }
