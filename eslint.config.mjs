@@ -112,6 +112,25 @@ export default tseslint.config(
     rules: { "max-lines": ["error", MAX_LINES] },
   },
   {
+    // Random ids come from one abstraction (decisions-log 2026-12-21): the web app's `randomUuid`
+    // (`apps/web/src/infrastructure/random-uuid.ts`, reached through `Platform.newId`) and the
+    // server's `IdGenerator` port. `crypto.randomUUID` is missing outside a secure context (plain
+    // HTTP), so reading it anywhere else, on any object or destructured, is an error. Proven by
+    // tooling/architecture/src/random-uuid.test.ts.
+    files: ["**/*.ts", "**/*.tsx"],
+    ignores: ["apps/web/src/infrastructure/random-uuid.ts"],
+    rules: {
+      "no-restricted-properties": [
+        "error",
+        {
+          property: "randomUUID",
+          message:
+            "Use the id abstraction: Platform.newId (randomUuid in apps/web/src/infrastructure) or the IdGenerator port.",
+        },
+      ],
+    },
+  },
+  {
     // data-testid values must be literals so tooling/architecture/src/testids.test.ts can check them against the registry.
     files: ["**/*.ts", "**/*.tsx"],
     rules: { "no-restricted-syntax": ["error", ...literalTestIds] },

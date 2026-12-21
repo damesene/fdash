@@ -7,9 +7,9 @@ import { useBookmarks, useTabSets, useUserDataActions } from "../user-data/use-u
 /**
  * What the shell shows from the core, the same in every layout: the user's settings, roots,
  * bookmarks and tab sets, the jobs, and whether live events arrive. Defaults stand in while the
- * settings load.
+ * settings load. `newId` names new tab sets (`Platform.newId`).
  */
-export function useShellData() {
+export function useShellData(newId: () => string) {
   const settingsQuery = useSettings();
   const settings: UserSettingsDto = settingsQuery.data?.settings ?? DEFAULT_SETTINGS;
   const { jobs, loaded: jobsLoaded } = useJobs();
@@ -20,7 +20,7 @@ export function useShellData() {
     roots: useRoots().data ?? [],
     tabSets: useTabSets(),
     bookmarks: useBookmarks(),
-    userData: useUserDataActions(),
+    userData: useUserDataActions(newId),
     connected: useCoreEvents(),
     jobs,
     jobsLoaded,

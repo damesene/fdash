@@ -62,8 +62,11 @@ export async function changeBookmarks(
   return client.saveBookmarks({ bookmarks: [...change(fresh.value.bookmarks)] }, fresh.value.revision);
 }
 
-/** Adds and removes bookmarks and saves tab sets; resolves to the error or `null`. */
-export function useUserDataActions() {
+/**
+ * Adds and removes bookmarks and saves tab sets; resolves to the error or `null`. A new tab set
+ * gets its id from `newId` (`Platform.newId`).
+ */
+export function useUserDataActions(newId: () => string) {
   const client = useCoreClient();
   const queryClient = useQueryClient();
   const bookmarks = useCallback(
@@ -92,7 +95,7 @@ export function useUserDataActions() {
       name: string,
       panels: readonly [readonly VfsPathDto[], readonly VfsPathDto[]],
     ): Promise<CoreClientError | null> => {
-      const result = await client.saveTabSet(crypto.randomUUID(), {
+      const result = await client.saveTabSet(newId(), {
         name,
         panels: [[...panels[0]], [...panels[1]]],
       });
@@ -100,7 +103,7 @@ export function useUserDataActions() {
       void queryClient.invalidateQueries({ queryKey: tabSetsQueryKey });
       return null;
     },
-    [client, queryClient],
+    [client, queryClient, newId],
   );
   return { addBookmark, removeBookmark, saveTabSet };
 }

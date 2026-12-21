@@ -40,6 +40,11 @@ export interface Platform {
   copyText(text: string): Promise<boolean>;
   /** The current time in milliseconds since the epoch (the UI's clock; tests set it). */
   readonly now: () => number;
+  /**
+   * A fresh random id, a version 4 UUID (idempotency keys, new tab sets). Not a security token:
+   * the browser falls back to a non-cryptographic source where Web Crypto is missing entirely.
+   */
+  readonly newId: () => string;
 }
 
 /** The parts of a key event the keymap reads, plus what it needs to decide and to stop the default. */

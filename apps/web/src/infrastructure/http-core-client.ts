@@ -9,6 +9,7 @@ import {
   type VfsPathDto,
 } from "@fdash/contracts";
 import type { CallOptions, CoreClient, CoreSignal, ServerVersions, UploadFile } from "@fdash/web-core";
+import { randomUuid } from "./random-uuid.ts";
 import { type FetchFunction, RouteCaller } from "./route-caller.ts";
 
 /** Where live events come from; `BrowserEventStream` in the browser. */
@@ -23,7 +24,7 @@ export interface HttpCoreClientOptions {
   readonly baseUrl?: string;
   readonly fetch?: FetchFunction;
   readonly events?: EventStream;
-  /** A fresh idempotency key (ADR-0017); `crypto.randomUUID` by default. */
+  /** A fresh idempotency key (ADR-0017); {@link randomUuid} by default. */
   readonly newKey?: () => string;
 }
 
@@ -45,7 +46,7 @@ export class HttpCoreClient implements CoreClient {
     this.#caller = new RouteCaller({
       baseUrl: this.#baseUrl,
       fetch: options.fetch ?? ((input, init) => fetch(input, init)),
-      newKey: options.newKey ?? (() => crypto.randomUUID()),
+      newKey: options.newKey ?? (() => randomUuid()),
       onVersions,
     });
     this.#events = options.events;

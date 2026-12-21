@@ -3,6 +3,7 @@ export * from "./clipboard/index.ts";
 export * from "./commands/index.ts";
 export * from "./errors/index.ts";
 export * from "./gestures/index.ts";
+export * from "./ids/index.ts";
 export * from "./jobs/index.ts";
 export * from "./keymap/index.ts";
 export * from "./layout/index.ts";

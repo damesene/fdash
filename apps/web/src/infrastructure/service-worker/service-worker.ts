@@ -1,12 +1,15 @@
 /**
  * The service worker of the PWA (brief 11.9), served at `/sw.js` and built on its own by the
- * `fdash-service-worker` plugin in `vite.config.ts` (one self-contained script, no imports).
+ * `fdash-service-worker` plugin in `vite.config.ts` (one self-contained script; its few imports,
+ * `sw-routing.ts` and `randomUuid`, are bundled into it).
  *
  * It caches the app shell so fdash installs and opens offline, and it never holds back a new
  * version: navigations go to the network first and use the cached page only when the network
  * fails; a new worker takes over at once (`skipWaiting`, `clients.claim`) and removes the caches of
  * other builds. The API and its WebSocket are never intercepted. The app works fully without it.
  */
+
+import { randomUuid } from "../random-uuid.ts";
 import {
   chooseStrategy,
   isShareExpired,
@@ -133,7 +136,7 @@ async function cacheFirst(request: Request): Promise<Response> {
 async function receiveShare(request: Request): Promise<Response> {
   const form = await request.formData();
   const files = form.getAll(SHARE_FILES_FIELD).filter((value): value is File => value instanceof File);
-  const id = crypto.randomUUID();
+  const id = randomUuid();
   await dropExpiredShares();
   const cache = await caches.open(SHARE_CACHE);
   const sharedAt = String(Date.now());

@@ -34,6 +34,7 @@ function serviceWorker(): Plugin {
         configFile: false,
         root,
         logLevel: "warn",
+        resolve: { conditions: ["@fdash/source"] },
         define: { __FDASH_PRECACHE__: JSON.stringify(files) },
         build: {
           outDir,

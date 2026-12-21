@@ -81,7 +81,7 @@ export function AppShell({
   const shape = useLayout(deviceSettings, platform);
   // `undefined` until the shell was measured (before the first paint): no composition is shown.
   const { layout } = shape;
-  const data = useShellData();
+  const data = useShellData(platform.newId);
   const { settingsQuery, settings, save, roots, tabSets, bookmarks, userData, jobs, jobActions } = data;
   const collator = useMemo(() => nameCollator(i18n.language), [i18n.language]);
   const { views, rowsRef } = usePanelViews(workspace, collator);

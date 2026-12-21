@@ -4,6 +4,7 @@
   "private": true,
   "description": "Frontend model and logic without React or DOM.",
   "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": {
       "@fdash/source": "./src/index.ts",
