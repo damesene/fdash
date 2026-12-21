@@ -7,18 +7,18 @@ afterEach(cleanup);
 
 function choices(onAction: (what: string) => void, names = ["Movies", "Music"]): readonly Choice[] {
   return names.map((name, index) => ({
-    key: name,
+    id: name,
     label: name,
     onSelect: () => onAction(`open ${name}`),
     actions: [
       {
-        key: "up",
+        id: "up",
         label: `Move ${name} up`,
         icon: "↑",
         disabled: index === 0,
         onSelect: () => onAction(`up ${name}`),
       },
-      { key: "remove", label: `Remove ${name}`, icon: "×", onSelect: () => onAction(`remove ${name}`) },
+      { id: "remove", label: `Remove ${name}`, icon: "×", onSelect: () => onAction(`remove ${name}`) },
     ],
   }));
 }

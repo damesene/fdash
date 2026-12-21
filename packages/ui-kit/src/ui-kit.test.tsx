@@ -17,7 +17,7 @@ afterEach(cleanup);
 
 function row(name: string, overrides: Partial<FileListRow> = {}): FileListRow {
   return {
-    key: name,
+    id: name,
     name,
     ext: "",
     size: "1 B",
@@ -165,7 +165,7 @@ describe("FileList", () => {
 
   it("shows the parent row as `..` named Parent folder, with the up icon and no metadata", () => {
     const parent = row("..", {
-      key: "t..",
+      id: "t..",
       kind: "parent",
       icon: "parent",
       size: "",
@@ -202,14 +202,14 @@ describe("TabStrip", () => {
       <TabStrip
         label="Left panel tabs"
         tabs={[
-          { id: "t1", title: "Movies", locked: false },
-          { id: "t2", title: "Music", locked: true },
+          { id: "t1", label: "Movies", locked: false },
+          { id: "t2", label: "Music", locked: true },
         ]}
         activeTabId="t1"
         lockedLabel="locked"
         newTabLabel="New tab"
         panelActive
-        closeLabel={(title) => `Close ${title}`}
+        closeLabel={(tabLabel) => `Close ${tabLabel}`}
         onActivate={(id) => activated.push(id)}
         onNewTab={() => activated.push("new")}
       />,
@@ -225,12 +225,12 @@ describe("TabStrip", () => {
     render(
       <TabStrip
         label="Tabs"
-        tabs={[{ id: "r", title: "Roots", locked: false, icon: "root" }]}
+        tabs={[{ id: "r", label: "Roots", locked: false, icon: "root" }]}
         activeTabId="r"
         lockedLabel="locked"
         newTabLabel="New tab"
         panelActive
-        closeLabel={(title) => `Close ${title}`}
+        closeLabel={(tabLabel) => `Close ${tabLabel}`}
         onActivate={() => undefined}
         onNewTab={() => undefined}
       />,
@@ -245,7 +245,7 @@ describe("PathBar", () => {
     return (
       <PathBar
         label="Left panel path"
-        crumbs={[{ key: "r", label: "Media" }]}
+        crumbs={[{ id: "r", label: "Media" }]}
         text="/media"
         editLabel="Edit path"
         inputLabel="Path"
@@ -262,7 +262,7 @@ describe("PathBar", () => {
     render(
       <PathBar
         label="Left panel path"
-        crumbs={["Roots", "Media", "Movies", "Alien"].map((label) => ({ key: label, label }))}
+        crumbs={["Roots", "Media", "Movies", "Alien"].map((label) => ({ id: label, label }))}
         current={2}
         text="/media/Movies"
         copyText="/media/Movies/Alien"
@@ -298,9 +298,9 @@ describe("PathBar", () => {
       <PathBar
         label="Left panel path"
         crumbs={[
-          { key: "r", label: "Roots" },
-          { key: "d", label: "Media" },
-          { key: "m", label: "Movies" },
+          { id: "r", label: "Roots" },
+          { id: "d", label: "Media" },
+          { id: "m", label: "Movies" },
         ]}
         text="/media/Movies"
         editLabel="Edit path"
@@ -331,7 +331,7 @@ describe("PathBar", () => {
     const bar = (starred: boolean) => (
       <PathBar
         label="Left panel path"
-        crumbs={[{ key: "r", label: "Media" }]}
+        crumbs={[{ id: "r", label: "Media" }]}
         text="/media"
         editLabel="Edit path"
         inputLabel="Path"
@@ -369,10 +369,10 @@ describe("FunctionKeyBar and Banner", () => {
       <FunctionKeyBar
         label="Function keys"
         keys={[
-          { key: "F5", label: "Copy", icon: "copy", enabled: true, commandId: "entry.copy" },
-          { key: "F9", label: "Plain", enabled: true, commandId: "entry.plain" },
+          { key: "F5", label: "Copy", icon: "copy", enabled: true, id: "entry.copy" },
+          { key: "F9", label: "Plain", enabled: true, id: "entry.plain" },
         ]}
-        onRun={() => undefined}
+        onSelect={() => undefined}
       />,
     );
     const copy = screen.getByRole("button", { name: "F5 Copy" });
@@ -388,10 +388,10 @@ describe("FunctionKeyBar and Banner", () => {
         <FunctionKeyBar
           label="Function keys"
           keys={[
-            { key: "F3", label: "View", enabled: false, commandId: "entry.view" },
-            { key: "F5", label: "Copy", enabled: true, commandId: "entry.copy" },
+            { key: "F3", label: "View", enabled: false, id: "entry.view" },
+            { key: "F5", label: "Copy", enabled: true, id: "entry.copy" },
           ]}
-          onRun={(id) => ran.push(id)}
+          onSelect={(id) => ran.push(id)}
         />
         <Banner
           message="A new version is available."
@@ -410,10 +410,10 @@ describe("FunctionKeyBar and Banner", () => {
 
 describe("StatusMessage", () => {
   it("announces errors as alerts and other messages as status", () => {
-    render(<StatusMessage tone="error" title="Offline" detail="Retrying" />);
+    render(<StatusMessage tone="error" text="Offline" detail="Retrying" />);
     expect(screen.getByRole("alert").textContent).toContain("Retrying");
     cleanup();
-    render(<StatusMessage tone="info" title="Loading" />);
+    render(<StatusMessage tone="info" text="Loading" />);
     expect(screen.getByRole("status").textContent).toContain("Loading");
   });
 });
@@ -424,9 +424,9 @@ describe("PathBar with a menu", () => {
       <PathBar
         label="Left panel path"
         crumbs={[
-          { key: "r", label: "Roots" },
-          { key: "d", label: "media" },
-          { key: "m", label: "50% off" },
+          { id: "r", label: "Roots" },
+          { id: "d", label: "media" },
+          { id: "m", label: "50% off" },
         ]}
         text="/media/50%25 off"
         editLabel="Edit path"
@@ -456,8 +456,8 @@ describe("PathBar with a menu", () => {
       <PathBar
         label="Path"
         crumbs={[
-          { key: "r", label: "Roots" },
-          { key: "m", label: "media" },
+          { id: "r", label: "Roots" },
+          { id: "m", label: "media" },
         ]}
         text="/media"
         editLabel="Edit path"

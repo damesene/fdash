@@ -11,11 +11,11 @@ describe("PullIndicator", () => {
   it("says nothing while idle and keeps the live region for later text", () => {
     render(
       <PullIndicator
-        name="Pull to refresh"
+        label="Pull to refresh"
         phase="idle"
         offset={0}
         rotation={0}
-        label="Pull down to refresh"
+        text="Pull down to refresh"
       />,
     );
     expect(screen.getByRole("status", { name: "Pull to refresh" }).textContent).toBe("");
@@ -25,11 +25,11 @@ describe("PullIndicator", () => {
   it("draws the pull through custom properties only and announces the state", () => {
     render(
       <PullIndicator
-        name="Pull to refresh"
+        label="Pull to refresh"
         phase="armed"
         offset={70}
         rotation={270}
-        label="Release to refresh"
+        text="Release to refresh"
       />,
     );
     expect(screen.getByRole("status", { name: "Pull to refresh" }).textContent).toBe("Release to refresh");
@@ -42,16 +42,16 @@ describe("PullIndicator", () => {
   it("tells pulling below the threshold from refreshing", () => {
     const { rerender } = render(
       <PullIndicator
-        name="Pull to refresh"
+        label="Pull to refresh"
         phase="pulling"
         offset={30}
         rotation={120}
-        label="Pull down to refresh"
+        text="Pull down to refresh"
       />,
     );
     expect(spinner().getAttribute("data-phase")).toBe("pulling");
     rerender(
-      <PullIndicator name="Pull to refresh" phase="refreshing" offset={48} rotation={0} label="Refreshing" />,
+      <PullIndicator label="Pull to refresh" phase="refreshing" offset={48} rotation={0} text="Refreshing" />,
     );
     expect(spinner().getAttribute("data-phase")).toBe("refreshing");
   });

@@ -23,8 +23,8 @@ export interface TabStripProps {
   /** Appended to the name of a locked tab ("locked"). */
   readonly lockedLabel: string;
   readonly newTabLabel: string;
-  /** The close button's name for a tab title, e.g. "Close dst". */
-  readonly closeLabel: (title: string) => string;
+  /** The close button's name for a tab's label, e.g. "Close dst". */
+  readonly closeLabel: (tabLabel: string) => string;
   readonly onActivate: (tabId: string) => void;
   readonly onNewTab: () => void;
   /**

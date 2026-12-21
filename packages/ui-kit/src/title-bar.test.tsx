@@ -20,19 +20,19 @@ function renderBar(input: InputDensity = "fine", opened: HTMLElement[] = [], exp
       <TitleBar className="flex">
         <AppMenuButton
           iconSrc="/icon.svg"
-          name="fdash"
+          label="fdash"
           showName={input === "fine"}
           expanded={expanded}
           onOpen={(anchor) => opened.push(anchor)}
         />
         <TabStrip
           label="Tabs"
-          tabs={[{ id: "a", title: "work", locked: false }]}
+          tabs={[{ id: "a", label: "work", locked: false }]}
           activeTabId="a"
           lockedLabel="locked"
           newTabLabel="New tab"
           panelActive
-          closeLabel={(title) => `Close ${title}`}
+          closeLabel={(tabLabel) => `Close ${tabLabel}`}
           onActivate={() => undefined}
           onNewTab={() => undefined}
         />

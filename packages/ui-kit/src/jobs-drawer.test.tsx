@@ -7,8 +7,8 @@ afterEach(cleanup);
 
 const running: JobRowItem = {
   id: "j1",
+  text: "Copy 2 items",
   label: "Copy 2 items",
-  name: "Copy 2 items",
   tone: "plain",
   progress: { label: "Progress of Copy 2 items", fraction: 0.25 },
   end: { id: "job.cancel", label: "Cancel Copy 2 items" },
@@ -18,8 +18,8 @@ const running: JobRowItem = {
 
 const failed: JobRowItem = {
   id: "j2",
+  text: "Delete 1 item",
   label: "Delete 1 item",
-  name: "Delete 1 item",
   tone: "failed",
   lead: { id: "job.retry", label: "Retry Delete 1 item", icon: "retry", tone: "danger" },
   end: { id: "job.remove", label: "Remove Delete 1 item" },
@@ -29,8 +29,8 @@ const failed: JobRowItem = {
 
 const report: JobRowItem = {
   id: "j3",
+  text: "Checksums",
   label: "Checksums",
-  name: "Checksums",
   tone: "plain",
   marker: "done",
   progress: { label: "Progress of Checksums", fraction: 1 },

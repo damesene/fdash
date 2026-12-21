@@ -46,7 +46,7 @@ export function JobsLineButton({
   return (
     <JobsButton
       text={label.text}
-      name={label.name}
+      label={label.label}
       badges={jobs.all.badges}
       expanded={jobs.all.expanded}
       controls={jobs.all.controls}

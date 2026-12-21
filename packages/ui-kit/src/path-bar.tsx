@@ -8,7 +8,7 @@ import { Icon } from "./icons.tsx";
 import { useDragScroll } from "./use-drag-scroll.ts";
 
 export interface PathCrumb {
-  readonly key: string;
+  readonly id: string;
   readonly label: string;
 }
 
@@ -167,7 +167,7 @@ export function PathBar(props: PathBarProps) {
         <ol className="m-0 flex h-full flex-none list-none p-0 whitespace-nowrap coarse:gap-0 coarse:px-1">
           {props.crumbs.map((crumb, index) => (
             <li
-              key={crumb.key}
+              key={crumb.id}
               className={cn(
                 "flex max-w-full flex-none items-center",
                 // On touch the crumb after the root starts at the root's centre and lies over the

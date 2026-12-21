@@ -145,7 +145,7 @@ function Corner({
     <UiRoot input="fine" theme="system">
       <Button>Elsewhere</Button>
       <CornerPanel
-        title="Jobs panel"
+        label="Jobs panel"
         open={open}
         pinned={pinned}
         onClose={() => {

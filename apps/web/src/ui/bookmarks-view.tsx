@@ -33,7 +33,7 @@ export function BookmarksView(props: BookmarksViewProps) {
       <Group
         label={t("bookmarks.roots")}
         choices={props.roots.map((root) => ({
-          key: root.path.rootId,
+          id: root.path.rootId,
           label: root.label,
           onSelect: () => props.onOpen(root.path),
         }))}
@@ -44,7 +44,7 @@ export function BookmarksView(props: BookmarksViewProps) {
         choices={props.bookmarks.map((bookmark) => {
           const label = bookmark.label ?? formatPathText(bookmark.path);
           return {
-            key: JSON.stringify(bookmark.path),
+            id: JSON.stringify(bookmark.path),
             label,
             onSelect: () => props.onOpen(bookmark.path),
             actions: props.bookmarkActions(bookmark.path, label),
@@ -55,7 +55,7 @@ export function BookmarksView(props: BookmarksViewProps) {
         label={t("bookmarks.tabSets")}
         empty={t("bookmarks.noTabSets")}
         choices={props.tabSets.map((set) => ({
-          key: set.id,
+          id: set.id,
           label: set.name,
           onSelect: () => props.onOpenTabSet(set.id),
         }))}

@@ -219,6 +219,17 @@ Additional rules:
   `<button>`, `<dialog>`, `input type=button` and `role="menu"` are banned in apps/web) and
   dependency-cruiser (`radix-only-in-ui-kit`, proven in `rules.test.ts`).
 
+## Component API
+
+- ui-kit props and item types use one naming convention: `label` is the accessible name (and the
+  tooltip), `text` the visible text where it differs, `id` an item's id, `onSelect(id)` (or
+  `onAction(..., id)`) the choice of an item. `title` is only a visible heading that names its
+  region (a dialog, a sheet, a section, a column). ui-kit knows no commands: no `commandId`;
+  apps/web maps command ids to item ids. One model per kind of thing (the jobs UI's buttons are
+  all `TileAction`).
+- Enforced by `tooling/architecture/src/component-api.test.ts` (a TypeScript AST scan of ui-kit's
+  exported types; the allowed `title`, `name` and `key` fields are listed with reasons).
+
 ## Layout and input
 
 - One place decides the layout: `AppShell` renders the composition that `LAYOUTS`

@@ -8,29 +8,30 @@ export interface FunctionKey {
   /** The command's icon, drawn between the key and the label. */
   readonly icon?: IconSource;
   readonly enabled: boolean;
-  readonly commandId: string;
+  /** The key's id (the command it runs), passed back to `onSelect`. */
+  readonly id: string;
 }
 
 export interface FunctionKeyBarProps {
   readonly label: string;
   readonly keys: readonly FunctionKey[];
-  readonly onRun: (commandId: string) => void;
+  readonly onSelect: (id: string) => void;
 }
 
 /**
  * The clickable function-key bar at the bottom of the desktop layout (brief 11.4): each button
  * shows its key, the command's icon and its label ("F5 [icon] Copy").
  */
-export function FunctionKeyBar({ label, keys, onRun }: FunctionKeyBarProps) {
+export function FunctionKeyBar({ label, keys, onSelect }: FunctionKeyBarProps) {
   return (
     <Toolbar label={label} className="gap-0 overflow-x-auto border-t border-border bg-statusbar-bg">
       {keys.map((key) => (
         <ToolbarButton
-          key={key.commandId}
+          key={key.id}
           size="bar"
           disabled={!key.enabled}
           keyShortcuts={key.key}
-          onClick={() => onRun(key.commandId)}
+          onClick={() => onSelect(key.id)}
           className="h-auto border-0 border-r border-border p-[0.3rem] coarse:h-control"
         >
           {/* The space keeps the key and the label apart in the text and the accessible name. */}

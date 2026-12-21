@@ -6,7 +6,7 @@ export interface JobsButtonProps {
   /** The word shown ("All jobs", "Jobs"). */
   readonly text: string;
   /** Its accessible name with its counts ("All jobs (1 running, 1 failed)"). */
-  readonly name: string;
+  readonly label: string;
   readonly badges: readonly CountBadge[];
   /** Whether the jobs list it opens is shown, and that list's id. */
   readonly expanded: boolean;
@@ -19,13 +19,13 @@ export interface JobsButtonProps {
  * icon, its word and the pending and failed counts. As low as the line and wide with its text, so
  * a finger hits it without it reaching past the line.
  */
-export function JobsButton({ text, name, badges, expanded, controls, onClick }: JobsButtonProps) {
+export function JobsButton({ text, label, badges, expanded, controls, onClick }: JobsButtonProps) {
   return (
     <Button
       variant="ghost"
       size="line"
-      aria-label={name}
-      title={name}
+      aria-label={label}
+      title={label}
       aria-expanded={expanded}
       aria-controls={expanded ? controls : undefined}
       onClick={onClick}

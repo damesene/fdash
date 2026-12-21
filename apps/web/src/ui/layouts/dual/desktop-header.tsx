@@ -30,7 +30,7 @@ export function DesktopHeader({ menuOpen, openMenu, split, tabs }: DesktopHeader
             <h1 className="m-0 flex min-w-0 flex-1 text-base">
               <AppMenuButton
                 iconSrc={APP_ICON_SRC}
-                name={t("app.title")}
+                label={t("app.title")}
                 showName
                 expanded={menuOpen}
                 onOpen={openMenu}

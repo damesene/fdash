@@ -9,9 +9,9 @@ import type { TileAction } from "./tile-action.tsx";
 export interface JobTileItem {
   readonly id: string;
   /** The short label shown, truncated with an ellipsis ("Copy · 3 items"). */
-  readonly label: string;
+  readonly text: string;
   /** The tile's accessible name and tooltip, the long label (`Copy "a.txt" to /work/dst`). */
-  readonly name: string;
+  readonly label: string;
   /**
    * `waiting`: not started (tinted); `failed`: failed or interrupted (danger tint and border);
    * `muted`: cancelled (muted text).
@@ -103,7 +103,7 @@ export function JobTile({
       : Math.round(Math.min(1, Math.max(0, progress.fraction)) * 100);
   return (
     <li
-      aria-label={item.name}
+      aria-label={item.label}
       data-job-id={item.id}
       aria-current={current ? "true" : undefined}
       className={cn(tile({ tone: item.tone, shape }), EMBEDDED_HOST)}
@@ -142,21 +142,21 @@ export function JobTile({
             padding(item, shape),
           )}
         >
-          <span className="min-w-0 truncate">{item.label}</span>
+          <span className="min-w-0 truncate">{item.text}</span>
           {children}
         </div>
       ) : (
         <Button
           variant="ghost"
           aria-label={details.label}
-          title={item.name}
+          title={item.label}
           onClick={() => run(details)}
           className={cn(
             "h-full min-w-0 flex-1 justify-start rounded-none border-0 text-[color:inherit] focus-visible:ring-inset",
             padding(item, shape),
           )}
         >
-          <span className="min-w-0 truncate">{item.label}</span>
+          <span className="min-w-0 truncate">{item.text}</span>
         </Button>
       )}
       {end === undefined ? null : (

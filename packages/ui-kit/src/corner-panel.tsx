@@ -5,7 +5,7 @@ import { usePortalContainer } from "./ui-root.tsx";
 
 export interface CornerPanelProps {
   /** The accessible name of the panel. */
-  readonly title: string;
+  readonly label: string;
   readonly open: boolean;
   /** A pinned panel stays open when the user clicks elsewhere, and on Escape. */
   readonly pinned: boolean;
@@ -32,7 +32,7 @@ export interface CornerPanelProps {
  * window allows up to 40rem, so on a phone the full width less the collision padding.
  */
 export function CornerPanel({
-  title,
+  label,
   open,
   pinned,
   onClose,
@@ -63,7 +63,7 @@ export function CornerPanel({
       <Popover.Portal container={container}>
         <Popover.Content
           ref={contentRef}
-          aria-label={title}
+          aria-label={label}
           side="top"
           align="end"
           collisionPadding={8}

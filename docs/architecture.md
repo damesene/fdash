@@ -596,6 +596,16 @@ fetching state (`usePullToRefresh`).
 Brief stack: Tailwind CSS v4 (`@tailwindcss/vite` in `apps/web`) and Radix primitives in the
 shadcn/ui style, all in `ui-kit`.
 
+- **Component API** (audit 2026-12-21): ui-kit props and item types name the accessible name
+  `label`, the visible text `text` where it differs, an item's id `id` and the choice of an item
+  `onSelect(id)` (or `onAction(..., id)`); `title` is only a visible heading that names its region
+  (`Dialog`, `Sheet`, `Modal`, `JobsDrawer` and its sections, a `DataTable` column). ui-kit knows
+  no commands (no `commandId`): apps/web passes command ids as item ids and maps them back. So a
+  `Menu` is named by `label`, a `TabStripTab` by `label` with its visible `text`, a `JobTileItem`
+  by `label` with its short `text`, and `ActionBarButton`, `FunctionKey`, `Choice`, `PathCrumb` and
+  `FileListRow` carry `id`. `tooling/architecture/src/component-api.ts` scans ui-kit's exported
+  types with the TypeScript AST and fails on a string field `name`, `title` or `key` outside its
+  listed exceptions and on any `commandId`.
 - **Styles live in the components** as Tailwind classes in JSX, composed with `cn()` (`clsx` and
   `tailwind-merge`) and `class-variance-authority` variants. There are no per-component or global
   style files.

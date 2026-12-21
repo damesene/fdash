@@ -7,7 +7,7 @@ export interface AppMenuButtonProps {
   /** URL of the app icon (the favicon). */
   readonly iconSrc: string;
   /** The app's name: the button's accessible name (the icon's when the name is not shown). */
-  readonly name: string;
+  readonly label: string;
   /** Shows the name after the icon (a desktop); otherwise the icon and chevron stand alone. */
   readonly showName?: boolean;
   /** Whether the menu it opens is open. */
@@ -22,7 +22,7 @@ export interface AppMenuButtonProps {
  * parent gives it. The popup it announces follows the input (`useMenuPopup`: a menu, or the sheet
  * of a coarse input).
  */
-export function AppMenuButton({ iconSrc, name, showName = false, expanded, onOpen }: AppMenuButtonProps) {
+export function AppMenuButton({ iconSrc, label, showName = false, expanded, onOpen }: AppMenuButtonProps) {
   const popup = useMenuPopup();
   return (
     <Button
@@ -33,8 +33,8 @@ export function AppMenuButton({ iconSrc, name, showName = false, expanded, onOpe
       className="w-full min-w-0 justify-start gap-1.5 px-1.5 font-semibold aria-expanded:bg-hover-bg"
     >
       {/* Named by its content, so the heading around it is named "fdash" too. */}
-      {showName ? <AppIcon src={iconSrc} /> : <AppIcon src={iconSrc} label={name} />}
-      {showName ? <span className="min-w-0 truncate text-base">{name}</span> : null}
+      {showName ? <AppIcon src={iconSrc} /> : <AppIcon src={iconSrc} label={label} />}
+      {showName ? <span className="min-w-0 truncate text-base">{label}</span> : null}
       <Icon name="expand" className="size-[1em] shrink-0 text-muted-fg" />
     </Button>
   );

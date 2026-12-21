@@ -16,7 +16,7 @@ const ROW = FINE_METRICS.rowHeight;
 
 function renderList(events: ListPointerEvent[]) {
   const rows = ["a", "b", "c"].map((name) => ({
-    key: name,
+    id: name,
     name,
     ext: "",
     size: "",
@@ -86,14 +86,14 @@ describe("TabStrip with a mouse", () => {
         <TabStrip
           label="Tabs"
           tabs={[
-            { id: "t1", title: "Movies", locked: false },
-            { id: "t2", title: "Music", locked: false },
+            { id: "t1", label: "Movies", locked: false },
+            { id: "t2", label: "Music", locked: false },
           ]}
           activeTabId="t1"
           lockedLabel="locked"
           newTabLabel="New tab"
           panelActive
-          closeLabel={(title) => `Close ${title}`}
+          closeLabel={(tabLabel) => `Close ${tabLabel}`}
           onActivate={(id) => log.push(`activate ${id}`)}
           onNewTab={() => undefined}
           onTabClose={(id) => log.push(`close ${id}`)}
@@ -120,7 +120,7 @@ describe("PathBar with a mouse", () => {
     render(
       <PathBar
         label="Path"
-        crumbs={[{ key: "0", label: "Roots" }]}
+        crumbs={[{ id: "0", label: "Roots" }]}
         text="/"
         editLabel="Edit path"
         inputLabel="Path text"

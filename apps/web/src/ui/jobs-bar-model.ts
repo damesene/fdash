@@ -72,8 +72,8 @@ export function jobTileItem(
   const marker = kind === "queued" || kind === "done" || kind === "cancelled" ? MARKERS[kind] : undefined;
   return {
     id: item.jobId,
-    label: short,
-    name: label,
+    text: short,
+    label,
     tone: TONES[kind],
     ...(leadCommandId === undefined ? {} : { lead: { ...button(leadCommandId), ...LEADS[leadCommandId] } }),
     ...(marker === undefined ? {} : { marker }),
@@ -106,7 +106,7 @@ export interface JobsBarModel {
 /** The jobs button's word and its accessible name with the counts. */
 export interface JobsButtonLabel {
   readonly text: string;
-  readonly name: string;
+  readonly label: string;
 }
 
 /**
@@ -156,7 +156,7 @@ export function jobsButtonModel(
   list: { readonly open: boolean; readonly panelId: string },
 ): JobsButtonModel {
   const all = jobsBarAllItem(summary, true);
-  const label = (labelKey: string) => ({ text: t(labelKey), name: itemName(t, { ...all, labelKey }) });
+  const label = (labelKey: string) => ({ text: t(labelKey), label: itemName(t, { ...all, labelKey }) });
   return {
     long: label("jobs.all"),
     short: label("jobs.short"),

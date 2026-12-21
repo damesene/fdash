@@ -18,8 +18,8 @@ export interface StripTabProps {
   /** The drop target of a drag. */
   readonly dropTarget: boolean;
   readonly lockedLabel: string;
-  /** The close button's name for a tab title, e.g. "Close dst". */
-  readonly closeLabel: (title: string) => string;
+  /** The close button's name for a tab's label, e.g. "Close dst". */
+  readonly closeLabel: (tabLabel: string) => string;
   readonly onActivate: (tabId: string) => void;
   readonly onPress: (tabId: string) => void;
   readonly onMenu?: ((tabId: string, anchor?: MenuAnchor) => void) | undefined;
@@ -39,7 +39,7 @@ export interface StripTabProps {
 export function StripTab(props: StripTabProps) {
   const { tab, selected, current } = props;
   const closable = !tab.locked && tab.closable !== false && props.onClose !== undefined;
-  const label = tab.locked ? `${tab.title}, ${props.lockedLabel}` : tab.title;
+  const label = tab.locked ? `${tab.label}, ${props.lockedLabel}` : tab.label;
   return (
     // The tab's frame: the browser tab or the pill, holding the tab and its close button.
     <div
@@ -113,7 +113,7 @@ export function StripTab(props: StripTabProps) {
       {closable ? (
         <EmbeddedButton
           icon="dismiss"
-          label={props.closeLabel(tab.title)}
+          label={props.closeLabel(tab.label)}
           reveal={selected ? "always" : "hover"}
           onClick={() => props.onClose?.(tab.id)}
         />
@@ -128,7 +128,7 @@ export function StripTab(props: StripTabProps) {
  * of room, cut at its start, so the path's start and the name stay; both are muted and never bold.
  */
 function TabName({ tab }: { readonly tab: TabStripTab }) {
-  const name = tab.name ?? tab.title;
+  const name = tab.text ?? tab.label;
   return (
     <span className="flex min-w-0 items-baseline">
       {tab.start === undefined || tab.start === "" ? null : (

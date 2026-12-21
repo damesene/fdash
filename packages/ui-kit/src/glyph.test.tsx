@@ -41,7 +41,7 @@ describe("Glyph", () => {
     render(
       <UiRoot input="fine" theme="system">
         <Menu
-          title="File actions"
+          label="File actions"
           items={[
             { id: "copy", label: "Copy", icon: "copy" },
             {
@@ -65,9 +65,9 @@ describe("Glyph", () => {
       <ActionBar
         label="Actions"
         buttons={[
-          { key: "copy", label: "Copy", icon: "copy", enabled: true },
+          { id: "copy", label: "Copy", icon: "copy", enabled: true },
           {
-            key: "plugin.zip.pack",
+            id: "plugin.zip.pack",
             label: "Pack into zip",
             icon: { name: "command", plugin: true },
             enabled: true,

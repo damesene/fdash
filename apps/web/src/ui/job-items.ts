@@ -57,7 +57,11 @@ function rowDetail(
   tile: JobTileItem,
   time: JobTimeText,
 ): string {
-  const parts = [...(tile.name === tile.label ? [] : [tile.name]), tileStatus(t, item, job), time(item.time)];
+  const parts = [
+    ...(tile.label === tile.text ? [] : [tile.label]),
+    tileStatus(t, item, job),
+    time(item.time),
+  ];
   if (job !== undefined && isActiveJob(job)) {
     const current = job.progress.currentItem;
     if (current !== undefined) parts.push(formatSegmentDisplay(current.segments.at(-1) ?? current.rootId));
@@ -86,7 +90,7 @@ function jobRow(
   return {
     ...tile,
     detail: rowDetail(t, item, job, tile, time),
-    actions: actions(t, item.jobId, tile.name, JOB_ROW_EXTRA_COMMAND_IDS, isEnabled),
+    actions: actions(t, item.jobId, tile.label, JOB_ROW_EXTRA_COMMAND_IDS, isEnabled),
   };
 }
 

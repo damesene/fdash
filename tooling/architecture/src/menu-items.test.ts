@@ -45,12 +45,12 @@ const MESSAGE =
 
 describe("menu items", () => {
   it("fails on a literal array passed to Menu in apps/web", () => {
-    const code = `export const A = () => <Menu title="T" items={[{ id: "a", label: "A" }]} onSelect={f} onClose={g} />;`;
+    const code = `export const A = () => <Menu label="T" items={[{ id: "a", label: "A" }]} onSelect={f} onClose={g} />;`;
     expect(lint("apps/web/src/ui/probe.tsx", code)).toEqual([MESSAGE]);
   });
 
   it("allows items computed from web-core data", () => {
-    const code = `export const A = () => <Menu title="T" items={menuItems(t, "file", registry, context, false, keymap)} onSelect={f} onClose={g} />;`;
+    const code = `export const A = () => <Menu label="T" items={menuItems(t, "file", registry, context, false, keymap)} onSelect={f} onClose={g} />;`;
     expect(lint("apps/web/src/ui/probe.tsx", code)).toEqual([]);
   });
 

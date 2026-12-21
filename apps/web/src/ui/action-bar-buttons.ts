@@ -19,14 +19,14 @@ export function actionBarButtons(
   return actionBarItems(menuState(registry, context, hasDraft, actionBar)).map((item): ActionBarButton => {
     if (item.kind === "command") {
       return {
-        key: item.commandId,
+        id: item.commandId,
         ...commandView(t, registry, item.commandId, context),
         enabled: item.enabled,
         ...(MENU_OPENING_COMMANDS[item.commandId] === undefined ? {} : { menu: true }),
       };
     }
     return {
-      key: "menu:more",
+      id: "menu:more",
       label: t("menus.more"),
       icon: "more",
       enabled: item.commandIds.length > 0,

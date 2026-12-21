@@ -35,7 +35,7 @@ function Harness({ kind }: { readonly kind: "dialog" | "sheet" | "menu" }) {
     const anchor = { getBoundingClientRect: () => new DOMRect(0, 0, 10, 10) };
     return (
       <Menu
-        title="Actions"
+        label="Actions"
         items={[{ id: "a", label: "A" }]}
         onSelect={() => undefined}
         onClose={close}

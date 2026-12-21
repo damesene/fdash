@@ -54,7 +54,7 @@ describe("DragBadge", () => {
 });
 
 const row = (name: string): FileListRow => ({
-  key: name,
+  id: name,
   name,
   ext: "",
   size: "",

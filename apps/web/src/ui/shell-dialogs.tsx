@@ -120,7 +120,7 @@ export function ShellDialogs(props: ShellDialogsProps) {
         </Dialog>
       ) : menu.kind === "hotlist" ? (
         <Menu
-          title={t("hotlist.title")}
+          label={t("hotlist.title")}
           items={hotlist?.items ?? []}
           onSelect={(id) => {
             const chosen = hotlist?.select(id);
@@ -131,7 +131,7 @@ export function ShellDialogs(props: ShellDialogsProps) {
         />
       ) : (
         <Menu
-          title={
+          label={
             menu.kind === "tab"
               ? t("tabMenu.title", {
                   name: tabTitle(activeTab(workspace).location, props.roots, t("panel.roots")),

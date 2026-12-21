@@ -91,17 +91,17 @@ describe("job items", () => {
     expect(pending?.title).toBe("Pending");
     expect(finished).toEqual({ title: "Finished", items: [] });
     // A row shows the short label; its second line starts with the long one when that says more.
-    expect(pending?.items.map((item) => [item.label, item.detail])).toEqual([
+    expect(pending?.items.map((item) => [item.text, item.detail])).toEqual([
       ["Move · Alien.mkv", "Not started · @3"],
       ["Copy · 3 items", "Not started · @2"],
       ["Copy · a.txt", 'Copy "a.txt" to /work/dst · Running, 25 % · @4'],
     ]);
-    expect(pending?.items[2]?.name).toBe('Copy "a.txt" to /work/dst');
+    expect(pending?.items[2]?.label).toBe('Copy "a.txt" to /work/dst');
     // A row looks like its chip: the same glyphs, but its label is text, not a details button.
     expect(pending?.items[0]).toEqual({
       id: "d2",
+      text: "Move · Alien.mkv",
       label: "Move · Alien.mkv",
-      name: "Move · Alien.mkv",
       tone: "waiting",
       lead: { id: "job.start", label: "Start Move · Alien.mkv here", icon: "start", tone: "primary" },
       end: { id: "job.discard", label: "Discard Move · Alien.mkv", disabled: true },
@@ -213,8 +213,8 @@ describe("job items", () => {
     expect(model.focusJobId).toBe("f");
     expect(model.bar?.label).toBe("Pending jobs");
     expect(model.all).toEqual({
-      long: { text: "All jobs", name: "All jobs (1 running, 1 waiting to start, 1 failed)" },
-      short: { text: "Jobs", name: "Jobs (1 running, 1 waiting to start, 1 failed)" },
+      long: { text: "All jobs", label: "All jobs (1 running, 1 waiting to start, 1 failed)" },
+      short: { text: "Jobs", label: "Jobs (1 running, 1 waiting to start, 1 failed)" },
       badges: [
         { count: 2, tone: "default" },
         { count: 1, tone: "danger" },
@@ -225,8 +225,8 @@ describe("job items", () => {
     expect(model.bar?.items).toEqual([
       {
         id: "d",
+        text: "Copy · a.txt",
         label: "Copy · a.txt",
-        name: "Copy · a.txt",
         tone: "waiting",
         lead: {
           id: "job.start",
@@ -240,8 +240,8 @@ describe("job items", () => {
       },
       {
         id: "f",
+        text: "Pack c",
         label: "Pack c",
-        name: "Pack c",
         tone: "failed",
         lead: { id: "job.retry", label: "Retry Pack c", icon: "retry", tone: "danger" },
         end: { id: "job.remove", label: "Remove Pack c" },
@@ -249,8 +249,8 @@ describe("job items", () => {
       },
       {
         id: "r",
-        label: "Copy · a.txt",
-        name: 'Copy "a.txt" to /work/dst',
+        text: "Copy · a.txt",
+        label: 'Copy "a.txt" to /work/dst',
         tone: "plain",
         end: { id: "job.cancel", label: 'Cancel Copy "a.txt" to /work/dst' },
         details: { id: "job.showDetails", label: 'Copy "a.txt" to /work/dst: Running, 25 %' },
@@ -280,8 +280,8 @@ describe("job items", () => {
     expect(lingering.bar?.items).toEqual([
       {
         id: "j",
-        label: "Copy · a.txt",
-        name: 'Copy "a.txt" to /work/dst',
+        text: "Copy · a.txt",
+        label: 'Copy "a.txt" to /work/dst',
         tone: "plain",
         marker: "done",
         end: { id: "job.remove", label: 'Remove Copy "a.txt" to /work/dst' },

@@ -27,7 +27,7 @@ export function JobsListPanel({ jobs, anchor, pinned, controls, closeOnBack = fa
   const { t } = useTranslation();
   return (
     <CornerPanel
-      title={t("jobs.panel")}
+      label={t("jobs.panel")}
       open={jobs.open}
       pinned={pinned}
       onClose={() => jobs.run("jobs.toggle")}

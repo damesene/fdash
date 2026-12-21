@@ -4,7 +4,7 @@ import { IconButton } from "./icon-button.tsx";
 
 /** A button at the end of a choice's row (move, remove), named by `label`, showing `icon`. */
 export interface ChoiceAction {
-  readonly key: string;
+  readonly id: string;
   readonly label: string;
   readonly icon: ReactNode;
   readonly disabled?: boolean;
@@ -12,7 +12,7 @@ export interface ChoiceAction {
 }
 
 export interface Choice {
-  readonly key: string;
+  readonly id: string;
   readonly label: string;
   readonly onSelect: () => void;
   /** Buttons after the choice that act on it (a bookmark's Move up, Move down and Remove). */
@@ -38,7 +38,7 @@ export function ChoiceList({ choices, busy }: ChoiceListProps) {
   // What the list holds: its choices in order and which of their actions are enabled.
   const signature = choices
     .map((choice) =>
-      [choice.key, ...(choice.actions ?? []).map((a) => (a.disabled === true ? "-" : "+"))].join(" "),
+      [choice.id, ...(choice.actions ?? []).map((a) => (a.disabled === true ? "-" : "+"))].join(" "),
     )
     .join("\n");
   const restoreFocus = useEffectEvent(() => {
@@ -55,11 +55,11 @@ export function ChoiceList({ choices, busy }: ChoiceListProps) {
       !active.isConnected ||
       (active instanceof HTMLButtonElement && active.disabled);
     if (!lost) return;
-    const choice = choices.find((candidate) => candidate.key === last.choice);
+    const choice = choices.find((candidate) => candidate.id === last.choice);
     const row = choice === undefined ? -1 : choices.indexOf(choice);
-    const target = choice?.actions?.find((action) => action.key === last.action && action.disabled !== true)
+    const target = choice?.actions?.find((action) => action.id === last.action && action.disabled !== true)
       ? last.action
-      : choice?.actions?.find((action) => action.disabled !== true)?.key;
+      : choice?.actions?.find((action) => action.disabled !== true)?.id;
     const buttons = element.children[row]?.querySelectorAll<HTMLButtonElement>("button[data-action]");
     const button = [...(buttons ?? [])].find((candidate) => candidate.dataset.action === target);
     button?.focus();
@@ -75,19 +75,19 @@ export function ChoiceList({ choices, busy }: ChoiceListProps) {
       className="m-0 grid list-none gap-1 p-0 coarse:gap-(--fd-control-gap) coarse:py-1"
     >
       {choices.map((choice) => (
-        <li key={choice.key} className="flex min-w-0 items-center gap-1 coarse:gap-(--fd-control-gap)">
+        <li key={choice.id} className="flex min-w-0 items-center gap-1 coarse:gap-(--fd-control-gap)">
           <Button size="item" className="min-w-0 flex-1" onClick={choice.onSelect}>
             {choice.label}
           </Button>
           {choice.actions?.map((action) => (
             <IconButton
-              key={action.key}
-              data-action={action.key}
+              key={action.id}
+              data-action={action.id}
               label={action.label}
               variant="ghost"
               disabled={action.disabled}
               onClick={() => {
-                pressed.current = { choice: choice.key, action: action.key };
+                pressed.current = { choice: choice.id, action: action.id };
                 action.onSelect();
               }}
             >

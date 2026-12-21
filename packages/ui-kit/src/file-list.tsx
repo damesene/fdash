@@ -207,7 +207,7 @@ export function FileList(props: FileListProps) {
             if (row === undefined) return null;
             return (
               <FileRow
-                key={row.key}
+                key={row.id}
                 id={rowId(index)}
                 row={row}
                 index={index}
