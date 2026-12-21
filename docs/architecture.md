@@ -425,7 +425,9 @@ apps/web/src/ui/
                              panels' columns, split-columns.ts) + two Panels (path bar and list)
                              with a Splitter (use-split.ts: the ratio per device) + JobsCorner (the jobs row across both panels
                              over the two status lines, the JobsListPanel rising from their
-                             top with the pin, JobCards) + FunctionKeys
+                             top with the pin, JobCards) + FunctionKeys; the status lines sit in
+                             STATUS_COLUMNS (split-columns.ts: All jobs in a fourth column, the
+                             message band an absolute child over columns one to three)
     single/                  SingleLayout = PhoneHeader (the app menu and PhoneTabs, one row) +
                              SingleWorkspace (path bar, Pager with single-pages.tsx) + JobsPanel
                              (the jobs row and the status line with the Jobs button, the
@@ -525,9 +527,15 @@ key, the action bar, a menu, pull to refresh) posts an info when the listing loa
 events post nothing, a failed reload shows its error in the panel. `LayoutProps.status` carries it; ui-kit
 `StatusLine` draws a panel's count (`PanelCount`), the message (icon, text, ellipsis; a button
 when it can be opened, an X where the layout asks for one) and the jobs button at its end. The
-dual layout's status lines sit under the jobs row in a grid that follows the splitter (the right
-one carries the messages, after its count, with the X); the phone's carries them in the count's
-place (the count stays for screen readers). Status line buttons use the ui-kit `Button` size
+dual layout's status lines sit under the jobs row in a grid that follows the splitter
+(`STATUS_COLUMNS`: the left line, the divider, the right line, then All jobs in ui-kit
+`StatusLineEnd` as a fourth column); the messages are ui-kit `StatusBand` (owner decision
+2026-12-21), the live region laid as an absolute grid child over columns one to three, so it
+starts at the left panel's left edge and ends where All jobs starts without measuring anything:
+while a message shows it draws the status line's surface over both counts and the divider (the
+counts stay for screen readers), the text cut with an ellipsis and an error's X at its end; while
+none shows it is empty, transparent and lets presses through. The phone's line carries the
+messages in the count's place (the count stays for screen readers). Status line buttons use the ui-kit `Button` size
 `line`: as high as the line, their press area the button itself. A job tile's (chip's or row's) Start, Retry or
 Answer and its X are `EmbeddedButton`s at its ends, the tile their host: their targets lie over
 the label, clipped by the tile, which draws its edge as an inner outline, so no target lies outside

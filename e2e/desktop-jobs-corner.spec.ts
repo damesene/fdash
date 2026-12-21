@@ -11,8 +11,8 @@ import { FdashApp } from "./pages/fdash-app.ts";
  * jobs have no card (the jobs row shows them). While something is pending, the jobs row above the
  * status lines spans both panels with a chip per job; All jobs with its counts sits at the end of
  * the right status line, always, and opens the jobs panel rising from the row (or the status
- * lines), pinnable. The app's messages show in that status line, not in the header (owner
- * decisions 2026-12-21).
+ * lines), pinnable. The app's messages show in a band over both status lines up to All jobs, not
+ * in the header (owner decisions 2026-12-21).
  */
 
 async function openWork(app: FdashApp): Promise<void> {
@@ -143,7 +143,7 @@ test("the jobs bar shows while jobs run or failed, counts them and opens the pan
   await app.jobsBar.expectAll("1 running", ["1"]);
 });
 
-test("the right status line holds the messages and All jobs, always; an error opens the jobs, its X dismisses it", async ({
+test("All jobs ends the right status line, always; the messages band runs up to it; an error opens the jobs, its X dismisses it", async ({
   page,
 }) => {
   const app = new FdashApp(page);
@@ -161,6 +161,7 @@ test("the right status line holds the messages and All jobs, always; an error op
   await app.left.click("b.txt");
   await app.press("Control+c");
   await expect(app.notice).toHaveText("Copied 1 item to the clipboard.");
+  await app.messages.expectBandSpan();
   await app.messages.expectNone();
 
   const target = join(WORK_ROOT, "dst");
@@ -176,6 +177,8 @@ test("the right status line holds the messages and All jobs, always; an error op
     await app.jobs.toggle.click();
     await copy(app, "b.txt");
     await expect(app.messages.error).toHaveText(/^Failed: Copy "b.txt" to \/work\/dst/);
+    await app.messages.expectBandSpan();
+    await app.messages.expectDismissAtBandEnd();
   } finally {
     chmodSync(target, 0o755);
   }

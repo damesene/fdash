@@ -9,7 +9,7 @@ export interface StatusNote {
   readonly text: string;
 }
 
-/** The messages a status line carries (the right panel's on a desktop, the phone's only one). */
+/** The messages a status line carries (the phone's only line), or the desktop's band (`StatusBand`). */
 export interface StatusLineMessages {
   /** The live region's accessible name ("Messages"). */
   readonly label: string;
@@ -18,7 +18,7 @@ export interface StatusLineMessages {
   readonly replacesCount: boolean;
   /** A press on the note opens what it is about (an error: the jobs list) and dismisses it. */
   readonly onOpen?: () => void;
-  /** A small X after the note, for a mouse. */
+  /** A small X after the note (at the band's end on a desktop), for a mouse. */
   readonly dismiss?: { readonly label: string; readonly onDismiss: () => void };
 }
 
@@ -41,7 +41,7 @@ export function StatusLine({ count, messages, end }: StatusLineProps) {
   const note = messages?.note ?? null;
   const countHidden = note !== null && messages?.replacesCount === true;
   return (
-    <div className="flex min-w-0 items-stretch gap-2 border-t border-border bg-statusbar-bg px-2 text-muted-fg coarse:text-meta">
+    <div className={cn("flex min-w-0 items-stretch gap-2 px-2", LINE_SURFACE)}>
       <div className={cn("min-w-0 truncate", PADDING, countHidden ? "sr-only" : "shrink-0")}>{count}</div>
       {messages === undefined ? null : (
         <div role="status" aria-label={messages.label} className="flex min-w-0 flex-1 items-stretch gap-1">
@@ -54,7 +54,66 @@ export function StatusLine({ count, messages, end }: StatusLineProps) {
   );
 }
 
+const LINE_SURFACE = "border-t border-border bg-statusbar-bg text-muted-fg coarse:text-meta";
+
+/**
+ * The desktop's message band (owner decision 2026-12-21): the live region "Messages" laid over
+ * both panels' status lines, from the left panel's left edge to the jobs button, which the layout
+ * keeps beside it (`className` places it). While a message shows it draws the status line's
+ * surface over the whole band, covering the counts and the divider under it, with the message
+ * (cut with an ellipsis) at its start and an error's X at its end; while none shows it is empty,
+ * transparent and lets presses through, so the counts show as before.
+ */
+export function StatusBand({
+  messages,
+  className,
+}: {
+  readonly messages: Omit<StatusLineMessages, "replacesCount">;
+  readonly className?: string;
+}) {
+  const note = messages.note;
+  return (
+    <div
+      role="status"
+      aria-label={messages.label}
+      className={cn(
+        "flex min-w-0 items-stretch gap-1",
+        note === null ? "pointer-events-none border-t border-transparent" : cn(LINE_SURFACE, "px-2"),
+        className,
+      )}
+    >
+      {note === null ? null : (
+        <>
+          <NoteBody note={note} onOpen={messages.onOpen} />
+          <span className="flex-1" />
+          {messages.dismiss === undefined ? null : <Dismiss {...messages.dismiss} />}
+        </>
+      )}
+    </div>
+  );
+}
+
+/** A piece of status line surface for the line's end (the desktop's jobs button, in its own column). */
+export function StatusLineEnd({ children }: { readonly children: ReactNode }) {
+  return <div className={cn("flex min-w-0 items-stretch pr-2", LINE_SURFACE)}>{children}</div>;
+}
+
 function Note({ note, messages }: { readonly note: StatusNote; readonly messages: StatusLineMessages }) {
+  return (
+    <>
+      <NoteBody note={note} onOpen={messages.onOpen} />
+      {messages.dismiss === undefined ? null : <Dismiss {...messages.dismiss} />}
+    </>
+  );
+}
+
+function NoteBody({
+  note,
+  onOpen,
+}: {
+  readonly note: StatusNote;
+  readonly onOpen: (() => void) | undefined;
+}) {
   const tone = note.kind === "error" ? "text-danger" : "text-fg";
   const body = (
     <>
@@ -62,27 +121,19 @@ function Note({ note, messages }: { readonly note: StatusNote; readonly messages
       <span className="min-w-0 truncate">{note.text}</span>
     </>
   );
-  const { onOpen, dismiss } = messages;
+  return onOpen === undefined ? (
+    <span className={cn("flex min-w-0 items-center gap-1", PADDING, tone)}>{body}</span>
+  ) : (
+    <Button variant="ghost" size="line" onClick={onOpen} className={cn("min-w-0 justify-start", tone)}>
+      {body}
+    </Button>
+  );
+}
+
+function Dismiss({ label, onDismiss }: { readonly label: string; readonly onDismiss: () => void }) {
   return (
-    <>
-      {onOpen === undefined ? (
-        <span className={cn("flex min-w-0 items-center gap-1", PADDING, tone)}>{body}</span>
-      ) : (
-        <Button variant="ghost" size="line" onClick={onOpen} className={cn("min-w-0 justify-start", tone)}>
-          {body}
-        </Button>
-      )}
-      {dismiss === undefined ? null : (
-        <Button
-          variant="ghost"
-          size="line"
-          aria-label={dismiss.label}
-          title={dismiss.label}
-          onClick={dismiss.onDismiss}
-        >
-          <Icon name="dismiss" />
-        </Button>
-      )}
-    </>
+    <Button variant="ghost" size="line" aria-label={label} title={label} onClick={onDismiss}>
+      <Icon name="dismiss" />
+    </Button>
   );
 }

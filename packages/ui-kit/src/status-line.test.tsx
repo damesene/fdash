@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { JobsButton } from "./jobs-button.tsx";
-import { StatusLine, type StatusLineMessages } from "./status-line.tsx";
+import { StatusBand, StatusLine, StatusLineEnd, type StatusLineMessages } from "./status-line.tsx";
 
 afterEach(cleanup);
 
@@ -77,5 +77,51 @@ describe("StatusLine", () => {
     cleanup();
     renderLine(undefined);
     expect(screen.queryByRole("status", { name: "Messages" })).toBeNull();
+  });
+});
+
+describe("StatusBand", () => {
+  it("draws an error with its X after it, opening or dismissing it (its look: e2e desktop-status-band)", () => {
+    const calls: string[] = [];
+    render(
+      <StatusBand
+        messages={{
+          label: "Messages",
+          note: { kind: "error", text: "Copy failed: Permission denied." },
+          onOpen: () => calls.push("open"),
+          dismiss: { label: "Dismiss the message", onDismiss: () => calls.push("dismiss") },
+        }}
+      />,
+    );
+    const band = screen.getByRole("status", { name: "Messages" });
+    const buttons = within(band).getAllByRole("button");
+    expect(buttons.map((button) => button.getAttribute("aria-label") ?? button.textContent)).toEqual([
+      "Copy failed: Permission denied.",
+      "Dismiss the message",
+    ]);
+    fireEvent.click(buttons[0] as HTMLElement);
+    fireEvent.click(buttons[1] as HTMLElement);
+    expect(calls).toEqual(["open", "dismiss"]);
+  });
+
+  it("stays an empty live region while no message shows", () => {
+    render(<StatusBand messages={{ label: "Messages", note: null }} />);
+    const band = screen.getByRole("status", { name: "Messages" });
+    expect(band.textContent).toBe("");
+  });
+
+  it("an info shows without buttons; the line's end holds what it is given", () => {
+    render(
+      <>
+        <StatusBand messages={{ label: "Messages", note: { kind: "info", text: "Bookmark added." } }} />
+        <StatusLineEnd>
+          <button type="button">All jobs</button>
+        </StatusLineEnd>
+      </>,
+    );
+    const band = screen.getByRole("status", { name: "Messages" });
+    expect(band.textContent).toBe("Bookmark added.");
+    expect(within(band).queryAllByRole("button")).toHaveLength(0);
+    expect(screen.getByRole("button", { name: "All jobs" })).toBeTruthy();
   });
 });
