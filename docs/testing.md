@@ -42,6 +42,13 @@ and run as Vitest projects (`pnpm test:<suite>`). CI runs each suite in its own 
 | `process` | files named `*.process.test.ts`: real worker and plugin host processes   | `tsc -b` first    |
 | `perf`    | files named `*.perf.test.ts`, serially (see "Timing tests")              | `tsc -b` first    |
 
+The `unit`, `web` and `node` suites run without per-file isolation (`isolate: false`): the files
+of one Vitest worker share modules and the simulated DOM, which saves most of the import and DOM
+setup time. A test file must therefore leave nothing behind: mocks, stubbed globals and environment
+variables are restored by the config, and `tooling/architecture/src/shared-environment-guard.ts`
+restores timers and storage and fails a file that leaves rendered elements in the document (call
+`cleanup` from Testing Library after each test). The `process` suite keeps isolation.
+
 `test-suites.test.ts` fails when a test file (under `apps`, `packages`, `plugins`, `templates` or
 `tooling`) belongs to no suite or to two, when a perf file is outside the perf run's globs
 (`PERF_INCLUDE`), when a test that starts a long-lived process (a worker, a plugin host) is not named

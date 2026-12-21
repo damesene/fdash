@@ -1,11 +1,13 @@
 // @vitest-environment happy-dom
 import type { UserSettingsDto } from "@fdash/contracts";
 import { DEFAULT_DEVICE_SETTINGS } from "@fdash/web-core";
-import { act, renderHook } from "@testing-library/react";
+import { act, cleanup, renderHook } from "@testing-library/react";
 import type { TFunction } from "i18next";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import type { SettingsDraft } from "../settings/settings-draft.ts";
 import { useShellDialogActions } from "./use-shell-dialog-actions.ts";
+
+afterEach(cleanup);
 
 type Options = Parameters<typeof useShellDialogActions>[0];
 

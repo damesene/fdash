@@ -150,7 +150,9 @@ Additional rules:
 ## Commands
 
 - `pnpm check`: `tsc -b`, Biome (format and lint), ESLint (type-aware rules), dependency-cruiser,
-  Knip, Vitest. Must pass before every commit; keep it under 2 minutes.
+  Knip, Vitest. Must pass before every commit; keep it under 2 minutes. `tooling/check/run-check.mjs`
+  runs the steps concurrently (ESLint and Vitest after `tsc -b`, the timing tests last and alone),
+  prefixes their output with the step name and ends with a table of step times.
 - `pnpm test:unit`, `test:web`, `test:node`, `test:process`, `test:perf`: one test suite
   (`docs/testing.md` "Test suites"); CI runs them as parallel jobs. Name a test that starts a
   process `*.process.test.ts`.
