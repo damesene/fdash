@@ -52,6 +52,13 @@ export {
   MAX_DRAFT_SOURCES,
 } from "./job-factory.ts";
 export {
+  buildRetryPlan,
+  checkRetryable,
+  markRetried,
+  removesSource,
+  retryConflictPolicy,
+} from "./job-retry.ts";
+export {
   canTransition,
   isActive,
   isTerminal,

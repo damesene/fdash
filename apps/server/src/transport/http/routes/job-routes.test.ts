@@ -143,6 +143,39 @@ describe("plan, job and upload routes", () => {
     expect((await app.inject({ method: "GET", url: `/api/v1/jobs/${job.id}` })).statusCode).toBe(404);
   });
 
+  it("retries a failed job as a new job, once per idempotency key, and keeps the failed one", async () => {
+    const plan = await transferPlan();
+    const job = JobSchema.parse((await post("/jobs", { planId: plan.id })).json());
+    const worker = deps.pool.workerFor(job.id as never);
+    worker?.emit({
+      type: "result",
+      status: "failed",
+      error: { code: "PERMISSION_DENIED", message: "The target is read-only" },
+    });
+    worker?.emit({ type: "exited", reason: "completed", exitCode: 0, signal: null });
+    await until(() => deps.events.ofType("job.updated").some((event) => event.job.status === "failed"));
+    const send = () => post(`/jobs/${job.id}/retry`, undefined, { "idempotency-key": "retry-0001" });
+    const first = await send();
+    expect(first.statusCode).toBe(200);
+    const retry = JobSchema.parse(first.json());
+    expect(retry.id).not.toBe(job.id);
+    expect(retry).toMatchObject({ kind: "plan", status: "running", plan: { conflictPolicy: "skip" } });
+    expect((await send()).json()).toEqual(first.json());
+    // Without a key a repeat still answers the same retry.
+    expect(JobSchema.parse((await post(`/jobs/${job.id}/retry`)).json()).id).toBe(retry.id);
+    expect(deps.pool.workers).toHaveLength(2);
+    const failed = JobSchema.parse(
+      (await app.inject({ method: "GET", url: `/api/v1/jobs/${job.id}` })).json(),
+    );
+    expect(failed).toMatchObject({
+      status: "failed",
+      retriedAs: retry.id,
+      error: { code: "PERMISSION_DENIED" },
+    });
+    const running = await post(`/jobs/${retry.id}/retry`);
+    expect(running.json()).toMatchObject({ error: { code: "INVALID_TRANSITION" } });
+  });
+
   it("refuses invalid plans with the domain's errors", async () => {
     const missing = await post("/plans/transfer", {
       kind: "copy",

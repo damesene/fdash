@@ -10,7 +10,7 @@ import {
   InMemoryUserSettingsRepository,
   RecordingLogger,
 } from "@fdash/application/testing";
-import { WsServerMessageSchema } from "@fdash/contracts";
+import { API_VERSION, WsServerMessageSchema } from "@fdash/contracts";
 import {
   createPlanJob,
   type JobId,
@@ -176,7 +176,7 @@ describe("WS /api/v1/events", () => {
       seq: 0,
       type: "welcome",
       version: 1,
-      payload: { apiVersion: "1.0.0", build: "build-7", startId: "start-1", resumed: false },
+      payload: { apiVersion: API_VERSION, build: "build-7", startId: "start-1", resumed: false },
     });
     source.publish({ type: "job.updated", job: job("someone-elses", "other" as UserId) });
     source.publish({ type: "fs.changed", path: unwrap(VfsPath.parseText("/media/secret")) });

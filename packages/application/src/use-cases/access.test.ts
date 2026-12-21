@@ -46,6 +46,7 @@ const SEEDED_PLAN = "plan-seeded" as PlanId;
 const RUNNING_JOB = "job-running";
 const INTERRUPTED_JOB = "job-interrupted";
 const FINISHED_JOB = "job-finished";
+const FAILED_JOB = "job-failed";
 const DRAFT_JOB = "job-draft";
 const TAB_SET = "tab-set";
 const PLUGIN = "checksum";
@@ -92,6 +93,7 @@ const PROBES: Record<keyof UseCases, Probe> = {
     ),
   resumeJob: async (useCases) =>
     denied(await useCases.resumeJob.execute(OWNER_IDENTITY, INTERRUPTED_JOB as JobId)),
+  retryJob: async (useCases) => denied(await useCases.retryJob.execute(OWNER_IDENTITY, FAILED_JOB as JobId)),
   uploadFile: async (useCases) =>
     denied(
       await useCases.uploadFile.execute(OWNER_IDENTITY, {
@@ -173,6 +175,7 @@ async function build(decision: "allow" | "deny") {
   seeded(RUNNING_JOB, "running");
   seeded(INTERRUPTED_JOB, "interrupted");
   seeded(FINISHED_JOB, "succeeded");
+  seeded(FAILED_JOB, "failed");
   void jobDeps.jobs.saveReport(FINISHED_JOB as JobId, {
     columns: [{ id: "name", title: "Name", kind: "text" }],
     rows: [{ name: "a.txt" }],

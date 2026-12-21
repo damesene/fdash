@@ -62,15 +62,16 @@ export class SqliteJobRepository implements JobRepository {
         .prepare(
           `INSERT INTO jobs (id, kind, status, owner_id, label, plan_json, draft_json, task_json,
              progress_json, error_json, result_json, attempt, created_at, started_at, finished_at,
-             step_ref_format, not_resumable)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+             step_ref_format, not_resumable, retried_as)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
            ON CONFLICT (id) DO UPDATE SET kind = excluded.kind, status = excluded.status,
              owner_id = excluded.owner_id, label = excluded.label, plan_json = excluded.plan_json,
              draft_json = excluded.draft_json, task_json = excluded.task_json,
              progress_json = excluded.progress_json, error_json = excluded.error_json,
              result_json = excluded.result_json, attempt = excluded.attempt,
              created_at = excluded.created_at, started_at = excluded.started_at,
-             finished_at = excluded.finished_at, not_resumable = excluded.not_resumable`,
+             finished_at = excluded.finished_at, not_resumable = excluded.not_resumable,
+             retried_as = excluded.retried_as`,
         )
         .run(...jobRowValues(job, kept, notResumable));
     });

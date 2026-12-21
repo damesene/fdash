@@ -165,6 +165,11 @@ export function registerJobRoutes(app: FastifyInstance, context: HttpContext): v
     return job.ok ? ok(toJobDto(job.value)) : job;
   });
 
+  registerRoute(app, context, routes.retryJob, async ({ identity, params }) => {
+    const job = await useCases.retryJob.execute(identity, params.id as JobId);
+    return job.ok ? ok(toJobDto(job.value)) : job;
+  });
+
   registerRoute(app, context, routes.discardJob, async ({ identity, params }) => {
     const discarded = await useCases.discardJob.execute(identity, params.id as JobId);
     return discarded.ok ? ok(null) : discarded;

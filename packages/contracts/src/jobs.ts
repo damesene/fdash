@@ -128,6 +128,8 @@ export const JobSchema = z.object({
   attempt: z.int().positive(),
   /** An interrupted job that cannot be resumed, only discarded, and why (ADR-0018, G37). */
   notResumable: z.object({ reason: z.string() }).optional(),
+  /** A failed job the user retried: the id of the new job that runs its plan again (API 1.1). */
+  retriedAs: IdSchema.optional(),
 });
 
 export const SubmitJobRequestSchema = z.object({

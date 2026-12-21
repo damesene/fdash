@@ -45,6 +45,14 @@ export interface JobScheduler {
   resume(id: JobId): Promise<Result<Job, DomainError>>;
 
   /**
+   * Retries a failed job by a new one (owner decision 2026-12-21): marks the failed job with
+   * `retriedAs` (domain `markRetried`, published with `job.updated`), then saves and queues
+   * `retry`, a new `queued` job, like `submit`. `INVALID_TRANSITION` when the job is not failed,
+   * `CONFLICT` when it was retried already; nothing changes then.
+   */
+  retry(failedId: JobId, retry: Job): Promise<Result<Job, DomainError>>;
+
+  /**
    * Removes a finished, interrupted or draft job with its steps and logs, and publishes
    * `job.removed`. A queued or active job must be cancelled first (`INVALID_TRANSITION`).
    */

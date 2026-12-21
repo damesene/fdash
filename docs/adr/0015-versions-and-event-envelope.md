@@ -13,7 +13,7 @@ events, and a payload could not evolve without breaking old clients.
 ## Decision
 
 - **Versions** (`contracts/src/versioning.ts`): `API_VERSION` is the semver of the HTTP and WebSocket
-  contracts (now `1.0.0`). Every HTTP response carries `x-fdash-api-version` and `x-fdash-build`
+  contracts (`1.0.0` at first; `1.1.0` adds job retry, 2026-12-21). Every HTTP response carries `x-fdash-api-version` and `x-fdash-build`
   (build from `FDASH_VERSION`, `dev` otherwise; set by an `onSend` hook in `apps/server`). The
   WebSocket `welcome` message carries both too.
 - **Client reaction** (`web-core/src/sync/version-check.ts`, pure): a different API major version is

@@ -1,3 +1,4 @@
+import { API_VERSION } from "@fdash/contracts";
 import type { CoreSignal } from "@fdash/web-core";
 import { describe, expect, it } from "vitest";
 import { BrowserEventStream, eventsUrl, type SocketLike } from "./ws-event-stream.ts";
@@ -64,7 +65,7 @@ describe("BrowserEventStream", () => {
     stream.subscribe(record);
     const socket = sockets[0] as FakeSocket;
     socket.onopen?.();
-    expect(socket.sent).toEqual([{ type: "hello", apiVersion: "1.0.0" }]);
+    expect(socket.sent).toEqual([{ type: "hello", apiVersion: API_VERSION }]);
     socket.receive(welcome("s1"));
     socket.receive({ seq: 1, type: "settings.changed", version: 1, payload: { revision: 4 } });
     expect(signals).toEqual(["connected true", "resync", "settings.changed 1"]);
@@ -84,7 +85,7 @@ describe("BrowserEventStream", () => {
     timers[0]?.run();
     const second = sockets[1] as FakeSocket;
     second.onopen?.();
-    expect(second.sent).toEqual([{ type: "hello", apiVersion: "1.0.0", lastSeq: 1, startId: "s1" }]);
+    expect(second.sent).toEqual([{ type: "hello", apiVersion: API_VERSION, lastSeq: 1, startId: "s1" }]);
     second.receive("not json");
     expect(second.closed).toBe(true);
     expect(timers.map((timer) => timer.ms)).toEqual([500, 1000]);

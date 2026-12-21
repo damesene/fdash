@@ -5,6 +5,7 @@ import {
   err,
   type Job,
   type JobId,
+  markRetried,
   ok,
   type Plan,
   type Result,
@@ -29,8 +30,9 @@ export interface DraftHost {
 }
 
 /**
- * Clipboard drafts as jobs: created, changed, pasted (a cut draft becomes the queued
- * job of its first paste) and expired. The `JobCoordinator` calls these on its chain, so they
+ * Jobs that are not started yet or start again: clipboard drafts as jobs (created, changed,
+ * pasted: a cut draft becomes the queued job of its first paste, and expired) and the retry of a
+ * failed job (a new queued job). The `JobCoordinator` calls these on its chain, so they
  * never interleave with other status changes.
  */
 export class JobDrafts {
@@ -91,6 +93,33 @@ export class JobDrafts {
     if (!saved.ok) return saved;
     await this.#host.enqueue(queued.value);
     return ok(this.#host.current(basedOn.id) ?? queued.value);
+  }
+
+  /**
+   * A failed job's retry (`JobScheduler.retry`): marks the failed job `retriedAs`, then saves and
+   * queues the new job; when the new job cannot be saved the mark is taken back.
+   */
+  async retry(failedId: JobId, retry: Job): Promise<Result<Job, DomainError>> {
+    const current = this.#host.current(failedId);
+    const failed = current === undefined ? await this.#saver.load(failedId) : ok(current);
+    if (!failed.ok) return failed;
+    const marked = markRetried(failed.value, retry.id);
+    if (!marked.ok) return marked;
+    if (retry.status !== "queued" || this.#host.current(retry.id) !== undefined) {
+      return err(domainError("INVALID_TRANSITION", "A retry must be a new queued job", { jobId: retry.id }));
+    }
+    if ((await this.#deps.jobs.get(retry.id)).ok) {
+      return err(domainError("CONFLICT", "A job with this id exists", { jobId: retry.id }));
+    }
+    const savedMark = await this.#saver.save(marked.value);
+    if (!savedMark.ok) return savedMark;
+    const saved = await this.#saver.save(retry);
+    if (!saved.ok) {
+      await this.#saver.save(failed.value);
+      return saved;
+    }
+    await this.#host.enqueue(retry);
+    return ok(this.#host.current(retry.id) ?? retry);
   }
 
   async expire(createdBefore: number): Promise<Result<number, DomainError>> {

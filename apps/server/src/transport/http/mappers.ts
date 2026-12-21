@@ -82,5 +82,6 @@ export function toJobDto(view: JobView): JobDto {
     ...(job.finishedAt === undefined ? {} : { finishedAt: job.finishedAt }),
     attempt: job.attempt,
     ...(job.notResumable === undefined ? {} : { notResumable: { reason: job.notResumable.reason } }),
+    ...(job.retriedAs === undefined ? {} : { retriedAs: job.retriedAs }),
   };
 }

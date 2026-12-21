@@ -142,6 +142,17 @@ export const jobRoutes = {
     response: JobSchema,
     mutating: true,
   },
+  /**
+   * Runs a failed job's plan again as a new job (API 1.1); the failed job stays, marked
+   * `retriedAs`. A repeat answers the retry created first.
+   */
+  retryJob: {
+    method: "POST",
+    path: "/jobs/:id/retry",
+    params: IdParams,
+    response: JobSchema,
+    mutating: true,
+  },
   discardJob: { method: "DELETE", path: "/jobs/:id", params: IdParams, response: null, mutating: true },
   // Controlled restart (brief 8.4). Used from M5, when plugin changes need it.
 } as const satisfies Record<string, RouteContract>;

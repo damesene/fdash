@@ -97,6 +97,11 @@ export interface Job {
    * be discarded.
    */
   readonly notResumable?: { readonly reason: string };
+  /**
+   * Set on a failed job the user retried: the id of the new job that runs its plan again
+   * (`job-retry.ts`). The failed job stays in the history; the jobs bar shows only the retry.
+   */
+  readonly retriedAs?: JobId;
 }
 
 export const INITIAL_PROGRESS: JobProgress = { phase: "scanning", bytesDone: 0, itemsDone: 0 };

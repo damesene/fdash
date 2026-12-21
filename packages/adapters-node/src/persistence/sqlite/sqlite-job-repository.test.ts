@@ -262,6 +262,28 @@ describe("SqliteJobRepository", () => {
     old.close();
   });
 
+  it("reads a job of a version 3 database without a retry and keeps a retry from now on", async () => {
+    const oldFile = join(temp.path, "v3.db");
+    const old = SqliteDatabase.open(oldFile);
+    old.connection.exec(
+      "CREATE TABLE schema_meta (version INTEGER NOT NULL); INSERT INTO schema_meta VALUES (3)",
+    );
+    for (const sql of MIGRATIONS.slice(0, 3)) old.connection.exec(sql);
+    old.connection
+      .prepare(
+        `INSERT INTO jobs (id, kind, status, owner_id, label, progress_json, attempt, created_at, step_ref_format)
+         VALUES ('j1', 'plan', 'failed', 'alice', 'Copy', '{}', 1, 1, 1)`,
+      )
+      .run();
+    const migrated = new SqliteJobRepository(old);
+    const job = unwrap(await migrated.get("j1" as JobId));
+    expect(job.status).toBe("failed");
+    expect(job.retriedAs).toBeUndefined();
+    unwrap(await migrated.save({ ...job, retriedAs: "j2" as JobId }));
+    expect(unwrap(await migrated.get("j1" as JobId)).retriedAs).toBe("j2");
+    old.close();
+  });
+
   it("migrates once and refuses a database newer than this build", () => {
     expect(db.connection.prepare("SELECT version FROM schema_meta").get()).toEqual({
       version: MIGRATIONS.length,
