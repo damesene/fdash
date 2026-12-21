@@ -1,4 +1,4 @@
-import { chmodSync, readFileSync } from "node:fs";
+import { chmodSync, existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "./fixtures/test.ts";
 import { WORK_ROOT } from "./fixtures/work-root.ts";
@@ -117,4 +117,49 @@ test("a failed job's Retry runs it again once the cause is fixed", async ({ page
   await app.jobsBar.expectChips(["Copy · a.txt"]);
   await expect(app.single.row("a.txt")).toBeVisible();
   expect(read("dst/a.txt")).toBe("A");
+});
+
+test("a finished job's chip lingers 3 s; Clear finished in the sheet keeps the failed job", async ({
+  page,
+}) => {
+  const app = new FdashApp(page);
+  await app.controlTime();
+  await openSrc(app);
+  await copyDraft(app, "a.txt", false);
+  await copyDraft(app, "b.txt", true);
+  const target = join(WORK_ROOT, "dst");
+  const failed = 'Copy "a.txt" to /work/dst';
+  const done = 'Copy "b.txt" to /work/dst';
+  await app.single.goTo("/work/dst");
+  await app.single.expectFolder("dst");
+  chmodSync(target, 0o555);
+  try {
+    await app.single.touch.tap(app.jobsBar.button("Copy · a.txt", "Start"));
+    await expect(app.jobsBar.details(failed)).toHaveAccessibleName(/: Failed/);
+  } finally {
+    chmodSync(target, 0o755);
+  }
+
+  // The page's clock stands still: the done chip leaves only when the test moves it on.
+  await app.stopTime();
+  await app.single.touch.tap(app.jobsBar.button("Copy · b.txt", "Start"));
+  await expect.poll(() => existsSync(join(WORK_ROOT, "dst/b.txt"))).toBe(true);
+  await app.jobsBar.expectDone(done, () => app.passTime(50));
+  await app.passTime(2_000);
+  await app.jobsBar.expectDone(done);
+  await app.passTime(1_500);
+  await app.jobsBar.expectChips([failed, "Copy · b.txt", "Copy · a.txt"]);
+  await app.runTime();
+
+  await app.jobs.open();
+  await expect(app.jobs.sheet).toBeVisible();
+  await app.jobs.expectRows("Pending", [failed, "Copy · b.txt", "Copy · a.txt"]);
+  await app.jobs.expectRows("Finished", [done]);
+  await app.jobs.expectStatus(done, "Done");
+  await app.single.touch.tap(app.jobs.clearFinished);
+  await app.jobs.expectRows("Finished", []);
+  await app.jobs.expectRows("Pending", [failed, "Copy · b.txt", "Copy · a.txt"]);
+  await expect(app.jobs.action(failed, "Retry")).toBeVisible();
+  await expect(app.jobs.clearFinished).toBeDisabled();
+  await app.jobs.expectNoSidewaysScroll();
 });

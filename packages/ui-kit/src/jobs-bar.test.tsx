@@ -1,13 +1,13 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { JobChipItem } from "./job-chip.tsx";
+import type { JobTileItem } from "./job-tile.tsx";
 import { JobsBar } from "./jobs-bar.tsx";
 import { JobsDrawer } from "./jobs-drawer.tsx";
 
 afterEach(cleanup);
 
-const draft: JobChipItem = {
+const draft: JobTileItem = {
   id: "d",
   label: "Copy · 3 items",
   tone: "waiting",
@@ -15,7 +15,7 @@ const draft: JobChipItem = {
   end: { commandId: "clipboard.clear", name: "Discard Copy · 3 items" },
   details: { commandId: "job.showDetails", name: "Copy · 3 items: Not started" },
 };
-const running: JobChipItem = {
+const running: JobTileItem = {
   id: "r",
   label: "Copy a.txt",
   tone: "plain",
@@ -23,7 +23,7 @@ const running: JobChipItem = {
   details: { commandId: "job.showDetails", name: "Copy a.txt: Running, 40 %" },
   progress: { label: "Progress of Copy a.txt", fraction: 0.4 },
 };
-const queued: JobChipItem = {
+const queued: JobTileItem = {
   id: "q",
   label: "Move b.txt",
   tone: "plain",
@@ -31,7 +31,7 @@ const queued: JobChipItem = {
   end: { commandId: "job.cancel", name: "Cancel Move b.txt" },
   details: { commandId: "job.showDetails", name: "Move b.txt: Queued" },
 };
-const failed: JobChipItem = {
+const failed: JobTileItem = {
   id: "f",
   label: "Pack c",
   tone: "failed",
@@ -40,7 +40,7 @@ const failed: JobChipItem = {
   details: { commandId: "job.showDetails", name: "Pack c: Failed" },
 };
 
-function renderBar(items: readonly JobChipItem[], calls: string[] = []) {
+function renderBar(items: readonly JobTileItem[], calls: string[] = []) {
   render(
     <JobsBar
       label="Pending jobs"
@@ -98,6 +98,26 @@ describe("JobsBar", () => {
     ).toEqual(["Move b.txt: Queued", "Cancel Move b.txt"]);
   });
 
+  it("shows a job that just finished full and checked, with only its X", () => {
+    const done: JobTileItem = {
+      id: "s",
+      label: "Copy c.txt",
+      tone: "plain",
+      marker: "done",
+      progress: { label: "Progress of Copy c.txt", fraction: 1 },
+      end: { commandId: "job.remove", name: "Remove Copy c.txt" },
+      details: { commandId: "job.showDetails", name: "Copy c.txt: Done" },
+    };
+    renderBar([done]);
+    const chip = screen.getByRole("listitem", { name: "Copy c.txt" });
+    expect(within(chip).getByRole("progressbar").getAttribute("aria-valuenow")).toBe("100");
+    expect(
+      within(chip)
+        .getAllByRole("button")
+        .map((button) => button.getAttribute("aria-label")),
+    ).toEqual(["Copy c.txt: Done", "Remove Copy c.txt"]);
+  });
+
   it("does nothing on a disabled Start, which never falls through to the details", () => {
     const lead = { commandId: "job.start", name: "Start Copy · 3 items here", icon: "start" as const };
     const calls = renderBar([{ ...draft, lead: { ...lead, disabled: true } }]);
@@ -148,10 +168,14 @@ describe("JobsDrawer focus", () => {
       <JobsDrawer
         title="Jobs"
         emptyText="No jobs."
-        progressLabel={(label) => label}
-        items={[
-          { id: "a", label: "A", status: "Running", showProgress: false, actions: [] },
-          { id: "b", label: "B", status: "Failed", showProgress: false, actions: [] },
+        sections={[
+          {
+            title: "Pending",
+            items: [
+              { id: "a", label: "A", tone: "plain", detail: "Running", actions: [] },
+              { id: "b", label: "B", tone: "failed", detail: "Failed", actions: [] },
+            ],
+          },
         ]}
         onAction={() => undefined}
         focusId="b"

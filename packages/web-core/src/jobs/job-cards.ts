@@ -1,19 +1,16 @@
 /**
  * Outcomes in the desktop's bottom-right corner (owner decisions 2026-12-20 and 2026-12-21): the
- * jobs bar shows what is pending (drafts, queued, running, asking), so the corner shows only how
- * jobs ended: a short card when a job finishes while the app watches. A card of a job that ended
- * well (done, cancelled) hides by itself after {@link JOB_CARD_HIDE_MS}; a failed job's card, and
- * a plugin task's card with a report or a plan to review, stay until dismissed. Which cards show,
- * when they hide and how many fit before "+N more" is decided here; time is passed in (`now`,
- * milliseconds), so the rules are tested without waiting. The app keeps the state, feeds it the
- * job list and draws the cards.
+ * jobs bar shows what is pending, and a job that ended well (done, cancelled) shows so on its chip
+ * for a moment (`job-linger.ts`), so the corner shows only the outcomes that need the user: a
+ * failed job's card (with Retry), and a plugin task's card with a report or a plan to review. They
+ * appear when the job ends while the app watches and stay until dismissed. Which cards show and
+ * how many fit before "+N more" is decided here; the app keeps the state, feeds it the job list
+ * with the time (`now`, milliseconds) and draws the cards. The same state tells when a job ended,
+ * for its chip to linger.
  */
 import type { JobDto } from "@fdash/contracts";
 import { isActiveJob, progressFraction, sortJobs } from "./job-list.ts";
-import { type WaitingJob, waitingJobs } from "./waiting-jobs.ts";
-
-/** How long the card of a job that ended well (done or cancelled) stays before it hides. */
-export const JOB_CARD_HIDE_MS = 4000;
+import { waitingJobs } from "./waiting-jobs.ts";
 
 /** Cards shown at most; more collapse into "+N more", which opens the jobs panel. */
 export const MAX_JOB_CARDS = 3;
@@ -90,54 +87,28 @@ export interface JobCards {
   readonly more: number;
 }
 
-function shown(state: JobCardState, job: JobDto, now: number): boolean {
+function shown(state: JobCardState, job: JobDto): boolean {
   const entry = state.entries.get(job.id);
   if (entry === undefined || entry === null || entry.dismissed || entry.endedAt === undefined) return false;
   // A retried failure gives way to its retry, whose own outcome gets a card.
   if (!ended(job) || job.retriedAs !== undefined) return false;
-  return staysUntilDismissed(job) || now - entry.endedAt < JOB_CARD_HIDE_MS;
+  return staysUntilDismissed(job);
+}
+
+/** When the app saw a job end (client time); `undefined` while it runs or ended before the app loaded. */
+export function endedAt(state: JobCardState, jobId: string): number | undefined {
+  const entry = state.entries.get(jobId);
+  return entry === undefined || entry === null ? undefined : entry.endedAt;
 }
 
 /**
  * The outcome cards in the corner now, newest first; none while the jobs panel is open (it lists
  * every job). Beyond {@link MAX_JOB_CARDS} the rest is counted in `more`.
  */
-export function jobCards(
-  state: JobCardState,
-  jobs: readonly JobDto[],
-  now: number,
-  panelOpen: boolean,
-): JobCards {
+export function jobCards(state: JobCardState, jobs: readonly JobDto[], panelOpen: boolean): JobCards {
   if (panelOpen) return { cards: [], more: 0 };
-  const visible = sortJobs(jobs.filter((job) => shown(state, job, now)));
+  const visible = sortJobs(jobs.filter((job) => shown(state, job)));
   return { cards: visible.slice(0, MAX_JOB_CARDS), more: Math.max(0, visible.length - MAX_JOB_CARDS) };
-}
-
-/**
- * The jobs list (the corner panel, the phone's sheet): the jobs waiting for Start at the top,
- * newest first, then the other jobs in the order they came.
- */
-export function jobsPanelList(jobs: readonly JobDto[]): {
-  readonly drafts: readonly WaitingJob[];
-  readonly jobs: readonly JobDto[];
-} {
-  return { drafts: waitingJobs(jobs), jobs: jobs.filter((job) => job.status !== "draft") };
-}
-
-/** Milliseconds until the next card hides by itself (the app re-renders then); `undefined`: none will. */
-export function nextJobCardChange(
-  state: JobCardState,
-  jobs: readonly JobDto[],
-  now: number,
-): number | undefined {
-  let next: number | undefined;
-  for (const job of jobs) {
-    const entry = state.entries.get(job.id);
-    if (!shown(state, job, now) || staysUntilDismissed(job) || entry?.endedAt === undefined) continue;
-    const wait = entry.endedAt + JOB_CARD_HIDE_MS - now;
-    next = next === undefined ? wait : Math.min(next, wait);
-  }
-  return next;
 }
 
 /**

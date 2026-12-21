@@ -2,13 +2,13 @@ import { type RefObject, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "./button.tsx";
 import { type CountBadge, CountBadges } from "./count-badges.tsx";
 import { Icon } from "./icons.tsx";
-import { JobChip, type JobChipItem } from "./job-chip.tsx";
+import { JobTile, type JobTileItem } from "./job-tile.tsx";
 
 export interface JobsBarProps {
   /** The bar's accessible name ("Pending jobs"). */
   readonly label: string;
-  /** The pending jobs, newest first; the bar shows as many as fit. */
-  readonly items: readonly JobChipItem[];
+  /** The pending jobs (and those that just finished), newest first; the bar shows as many as fit. */
+  readonly items: readonly JobTileItem[];
   /** The "All jobs" button at the right end: its name with its counts, the badges, the list it opens. */
   readonly all: {
     readonly name: string;
@@ -64,7 +64,7 @@ export function JobsBar({ label, items, all, onAction, onAll }: JobsBarProps) {
     >
       <ul ref={listRef} className="m-0 flex min-w-0 flex-1 list-none gap-1.5 p-0">
         {shown.map((item) => (
-          <JobChip key={item.id} item={item} onAction={onAction} />
+          <JobTile key={item.id} item={item} shape="chip" onAction={onAction} />
         ))}
       </ul>
       <Button

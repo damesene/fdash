@@ -1,5 +1,5 @@
 import type { BookmarkDto, RootDto, TabSetDto, UserSettingsDto, VfsPathDto } from "@fdash/contracts";
-import type { JobCardItem, JobItem } from "@fdash/ui-kit";
+import type { JobCardItem, JobsSection } from "@fdash/ui-kit";
 import type {
   CommandRegistry,
   DeviceSettings,
@@ -63,9 +63,12 @@ export interface JobsModel {
   readonly panelId: string;
   /** The job the list shows in view (a chip's details). */
   readonly focusJobId?: string;
-  /** The jobs bar; `null` while nothing is pending. */
+  /** The jobs bar; `null` while it has no chips (nothing pending, nothing just finished). */
   readonly bar: JobsBarModel | null;
-  readonly items: readonly JobItem[];
+  /** The jobs list: pending jobs, then finished ones. */
+  readonly sections: readonly JobsSection[];
+  /** Whether "Clear finished" (`jobs.clearFinished`) has done or cancelled jobs to remove. */
+  readonly canClearFinished: boolean;
   readonly cards: readonly JobCardItem[];
   /** Cards that did not fit ("+N more"). */
   readonly more: number;

@@ -1,12 +1,16 @@
 import { expect, type Locator, type Page } from "@playwright/test";
+import { type ChipButton, expectTileTargets } from "./jobs-bar.ts";
 
 /**
  * The user's jobs list (brief 11.8): with a mouse the jobs panel rising from the jobs bar above the
- * function keys (a region "Jobs", pinnable with "Keep open") and the cards of the user's jobs above
- * it ("Finished jobs": outcomes only); on a phone the jobs as a sheet. Both open from the jobs bar's "All jobs"
- * button while something is pending (`JobsBar`, owner decision 2026-12-21, which replaced the
- * corner indicator, the phone's progress strip and the header's jobs button), or with Alt+J. The
- * drafts themselves are `ClipboardDrafts`.
+ * function keys (a region "Jobs", pinnable with "Keep open") and the cards of the outcomes that need
+ * the user above it ("Finished jobs": failures, plugin reports and plans; a job that ends well shows
+ * so on its lingering chip instead); on a phone the jobs as a sheet. Both open from the jobs bar's
+ * "All jobs" button while something is pending (`JobsBar`, owner decision 2026-12-21, which
+ * replaced the corner indicator, the phone's progress strip and the header's jobs button), or with
+ * Alt+J. Each job is a row that looks like its chip (a list item named by its label, the same
+ * glyph buttons, the details on a second line), in two lists: "Pending", then "Finished". "Clear
+ * finished" removes the done and cancelled jobs. The drafts themselves are `ClipboardDrafts`.
  */
 export class JobsDrawer {
   readonly #page: Page;
@@ -119,9 +123,38 @@ export class JobsDrawer {
     await expect(this.job(label)).toBeHidden();
   }
 
-  /** Nothing is pending: the jobs bar and its All jobs button are gone. */
+  /** Nothing is pending: the jobs bar and its All jobs button are gone (after a lingering chip). */
   async expectNothingPending(): Promise<void> {
-    await expect(this.toggle).toHaveCount(0);
+    await expect(this.toggle).toHaveCount(0, { timeout: 10_000 });
+  }
+
+  /** A row's glyph targets are its chip's: Start or Retry from its start edge, X from its end. */
+  async expectRowTargets(label: string, start: ChipButton, end: ChipButton): Promise<void> {
+    await this.job(label).scrollIntoViewIfNeeded();
+    await expectTileTargets(this.#page, this.job(label), label, start, end);
+  }
+
+  /** "Clear finished" at the top of the list: removes the done and cancelled jobs. */
+  get clearFinished(): Locator {
+    return this.region.getByRole("button", { name: "Clear finished", exact: true });
+  }
+
+  /** The rows of a group, top to bottom, by label; `[]`: the group is not shown. */
+  async expectRows(group: "Pending" | "Finished", labels: readonly string[]): Promise<void> {
+    const list = this.region.getByRole("list", { name: group, exact: true });
+    if (labels.length === 0) {
+      await expect(list).toHaveCount(0);
+      return;
+    }
+    await expect
+      .poll(() =>
+        list
+          .getByRole("listitem")
+          .evaluateAll((elements: { getAttribute(name: string): string | null }[]) =>
+            elements.map((element) => element.getAttribute("aria-label")),
+          ),
+      )
+      .toEqual([...labels]);
   }
 
   /** All jobs names the list it opens (`aria-controls`) while the list is shown. */
@@ -162,7 +195,7 @@ export class JobsDrawer {
     return (await bar.isVisible()) ? bar : this.#page.getByRole("toolbar", { name: "Function keys" });
   }
 
-  /** The outcome cards of finished jobs above the jobs bar (desktop). */
+  /** The outcome cards above the jobs bar (desktop): failures, plugin reports and plans. */
   get cards(): Locator {
     return this.#page.getByRole("region", { name: "Finished jobs", exact: true });
   }

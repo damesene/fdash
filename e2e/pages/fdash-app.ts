@@ -117,6 +117,11 @@ export class FdashApp {
     await this.#page.clock.pauseAt(now + 1000);
   }
 
+  /** Lets the page's clock run on by itself again after {@link stopTime}. */
+  async runTime(): Promise<void> {
+    await this.#page.clock.resume();
+  }
+
   /** Moves the page's clock on by `ms` milliseconds, firing the timers due (see `controlTime`). */
   async passTime(ms: number): Promise<void> {
     await this.#page.clock.fastForward(ms);

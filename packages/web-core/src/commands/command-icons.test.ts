@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CLIPBOARD_COMMANDS } from "../clipboard/clipboard-commands.ts";
-import { JOB_ACTION_COMMAND_IDS, JOB_CARD_COMMAND_IDS, JOB_COMMANDS } from "../jobs/job-commands.ts";
+import { JOB_CARD_COMMAND_IDS, JOB_COMMANDS, JOB_ROW_EXTRA_COMMAND_IDS } from "../jobs/job-commands.ts";
 import { DISCARD_JOB_COMMAND, START_JOB_COMMAND, WAITING_JOB_COMMAND_IDS } from "../jobs/start-job.ts";
 import { hotlistItems } from "../user-data/hotlist.ts";
 import { MENU_OPENING_COMMANDS, SELECTION_MENU_COMMAND_IDS, SORT_COMMAND_IDS } from "./action-bar.ts";
@@ -54,7 +54,8 @@ const LISTS: Readonly<Record<string, readonly string[]>> = {
   "function keys": FUNCTION_KEY_ENTRIES.map((entry) => entry.commandId),
   "waiting job": WAITING_JOB_COMMAND_IDS,
   "job card": JOB_CARD_COMMAND_IDS,
-  "job row": JOB_ACTION_COMMAND_IDS,
+  "job row": [...JOB_ROW_EXTRA_COMMAND_IDS, "job.retry", "job.answer", "job.cancel", "job.remove"],
+  "jobs list": ["jobs.togglePin", "jobs.clearFinished"],
   hotlist: [
     ...hotlistItems([], null).map((item) => item.commandId),
     ...hotlistItems([{ path: { rootId: "r", segments: [] } }], { rootId: "r", segments: [] }).map(

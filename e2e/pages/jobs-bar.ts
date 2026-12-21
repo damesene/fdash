@@ -9,10 +9,15 @@ interface Point {
   readonly y: number;
 }
 
+/** How long a finished job's chip may still show: it lingers 3 s (`JOB_CHIP_LINGER_MS`), plus slack. */
+const LINGER_TIMEOUT = 10_000;
+
 /**
  * The jobs bar (owner decision 2026-12-21): a region "Pending jobs" above the phone's action bar or
  * the desktop's function keys while something is not finished, with a chip (a list item named by
  * its label) per job, newest on the left, and "All jobs (1 running, 1 failed)" at its right end.
+ * A job that ends well keeps its chip for 3 s in its final state ("<label>: Done", filled), then
+ * the chip leaves.
  * A chip's Start or Retry sits at its start, its X (Cancel, Discard, Remove) at its end; each
  * target reaches about 40 px inwards from the chip's edge on touch, never outside the chip. The
  * label between them is a button named "<label>: <state>" that opens the job's details.
@@ -46,24 +51,49 @@ export class JobsBar {
     return this.chip(label).getByRole("button", { name: new RegExp(`^${escapeRegExp(label)}: `) });
   }
 
+  /**
+   * A chip of a job that ended well and lingers: its fill is full and its name says "Done". With a
+   * stopped clock, `tick` moves it on in small steps meanwhile, so the page handles the job's
+   * events (its updates wait on timers) and the chip is seen within a step of finishing.
+   */
+  async expectDone(label: string, tick?: () => Promise<void>): Promise<void> {
+    const name = `${label}: Done`;
+    if (tick === undefined) await expect(this.details(label)).toHaveAccessibleName(name);
+    else {
+      await expect
+        .poll(async () => {
+          await tick();
+          const details = this.chip(label).getByRole("button", { name, exact: true });
+          return details.count();
+        })
+        .toBe(1);
+    }
+    await expect(this.progress(label)).toHaveAttribute("aria-valuenow", "100");
+  }
+
   /** A running chip's progress (its background fill). */
   progress(label: string): Locator {
     return this.chip(label).getByRole("progressbar", { name: `Progress of ${label}`, exact: true });
   }
 
-  /** The chips shown, left to right; `[]`: the bar is hidden. */
+  /**
+   * The chips shown, left to right; `[]`: the bar is hidden. A finished job's chip may linger a
+   * moment first, so this waits that long.
+   */
   async expectChips(labels: readonly string[]): Promise<void> {
     if (labels.length === 0) {
-      await expect(this.region).toHaveCount(0);
+      await expect(this.region).toHaveCount(0, { timeout: LINGER_TIMEOUT });
       return;
     }
     await expect
-      .poll(() =>
-        this.region
-          .getByRole("listitem")
-          .evaluateAll((elements: { getAttribute(name: string): string | null }[]) =>
-            elements.map((element) => element.getAttribute("aria-label")),
-          ),
+      .poll(
+        () =>
+          this.region
+            .getByRole("listitem")
+            .evaluateAll((elements: { getAttribute(name: string): string | null }[]) =>
+              elements.map((element) => element.getAttribute("aria-label")),
+            ),
+        { timeout: LINGER_TIMEOUT },
       )
       .toEqual([...labels]);
   }
@@ -90,37 +120,11 @@ export class JobsBar {
   }
 
   /**
-   * The chip's glyph targets as the owner confirmed them (the mockup's panel D): a point 15 px
-   * inside the chip's start edge and one right at it hit the start glyph's button, the same at the
-   * end for the X, and no point just outside the chip hits either.
+   * The chip's glyph targets as the owner confirmed them (the mockup's panel D): see
+   * {@link expectTileTargets}.
    */
   async expectTargets(label: string, start: ChipButton, end: ChipButton): Promise<void> {
-    const box = await this.chip(label).boundingBox();
-    if (box === null) throw new Error(`The chip ${label} is not shown`);
-    const middle = box.y + box.height / 2;
-    const left = box.x;
-    const right = box.x + box.width;
-    const startName = start === "Start" ? `Start ${label} here` : `${start} ${label}`;
-    const endName = `${end} ${label}`;
-    for (const x of [left + 1, left + 15]) {
-      expect(await this.#buttonAt({ x, y: middle }), `x ${x - left} from the start`).toBe(startName);
-    }
-    for (const x of [right - 1, right - 15]) {
-      expect(await this.#buttonAt({ x, y: middle }), `x ${right - x} from the end`).toBe(endName);
-    }
-    const outside: Point[] = [
-      { x: left - 1, y: middle },
-      { x: right + 1, y: middle },
-      { x: left + 15, y: box.y - 1 },
-      { x: left + 15, y: box.y + box.height + 1 },
-      { x: right - 15, y: box.y - 1 },
-      { x: right - 15, y: box.y + box.height + 1 },
-    ];
-    for (const point of outside) {
-      expect([startName, endName], `just outside the chip at ${point.x},${point.y}`).not.toContain(
-        await this.#buttonAt(point),
-      );
-    }
+    await expectTileTargets(this.#page, this.chip(label), label, start, end);
   }
 
   /** Taps (touch) or clicks a point a given distance inside the chip's start edge. */
@@ -131,11 +135,52 @@ export class JobsBar {
     if (touch) await this.#page.touchscreen.tap(point.x, point.y);
     else await this.#page.mouse.click(point.x, point.y);
   }
+}
 
-  /** The accessible name of the button the page would hit at a point, or `null`. */
-  async #buttonAt(point: Point): Promise<string | null> {
-    return this.#page.evaluate<string | null>(
-      `document.elementFromPoint(${point.x}, ${point.y})?.closest("button")?.getAttribute("aria-label") ?? null`,
+/** The accessible name of the button the page would hit at a point, or `null`. */
+function buttonAt(page: Page, point: Point): Promise<string | null> {
+  return page.evaluate<string | null>(
+    `document.elementFromPoint(${point.x}, ${point.y})?.closest("button")?.getAttribute("aria-label") ?? null`,
+  );
+}
+
+/**
+ * A job tile's glyph targets (a chip of the jobs bar or a row of the jobs list, which share them;
+ * owner decisions 2026-12-21): a point 15 px inside the tile's start edge and one right at it hit
+ * the start glyph's button, the same at the end for the X, and no point just outside the tile hits
+ * either.
+ */
+export async function expectTileTargets(
+  page: Page,
+  tile: Locator,
+  label: string,
+  start: ChipButton,
+  end: ChipButton,
+): Promise<void> {
+  const box = await tile.boundingBox();
+  if (box === null) throw new Error(`The job ${label} is not shown`);
+  const middle = box.y + box.height / 2;
+  const left = box.x;
+  const right = box.x + box.width;
+  const startName = start === "Start" ? `Start ${label} here` : `${start} ${label}`;
+  const endName = `${end} ${label}`;
+  for (const x of [left + 1, left + 15]) {
+    expect(await buttonAt(page, { x, y: middle }), `x ${x - left} from the start`).toBe(startName);
+  }
+  for (const x of [right - 1, right - 15]) {
+    expect(await buttonAt(page, { x, y: middle }), `x ${right - x} from the end`).toBe(endName);
+  }
+  const outside: Point[] = [
+    { x: left - 1, y: middle },
+    { x: right + 1, y: middle },
+    { x: left + 15, y: box.y - 1 },
+    { x: left + 15, y: box.y + box.height + 1 },
+    { x: right - 15, y: box.y - 1 },
+    { x: right - 15, y: box.y + box.height + 1 },
+  ];
+  for (const point of outside) {
+    expect([startName, endName], `just outside the tile at ${point.x},${point.y}`).not.toContain(
+      await buttonAt(page, point),
     );
   }
 }

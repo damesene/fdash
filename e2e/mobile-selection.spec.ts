@@ -155,7 +155,8 @@ test("copies with the action bar and pastes into another folder", async ({ page 
   await app.jobsBar.expectChips(["Copy · a.txt"]);
   await app.clipboard.expectDrafts(["Copy · a.txt"]);
   await app.clipboard.openList();
-  await app.single.checks.expectTouchTargets(app.clipboard.buttons);
+  // A row's Start and X have its chip's finger-sized targets.
+  await app.jobs.expectRowTargets("Copy · a.txt", "Start", "Discard");
   await app.jobs.close();
   // Copying ends selection mode; Paste shows while a draft exists.
   await app.single.expectSelected([]);

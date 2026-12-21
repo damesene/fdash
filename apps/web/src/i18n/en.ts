@@ -284,6 +284,10 @@ export const EN = {
     statusProgress: "{{status}}, {{percent}} %",
     retryJob: "Retry {{label}}",
     empty: "No jobs.",
+    pendingGroup: "Pending",
+    finishedGroup: "Finished",
+    clearFinished: "Clear finished",
+    itemsCount: "{{done}} of {{total}} items",
     running_one: "{{count}} running",
     running_other: "{{count}} running",
     waiting_one: "{{count}} waiting to start",
@@ -477,7 +481,11 @@ export const EN = {
       paste: "Paste",
       clear: "Clear clipboard",
     },
-    jobs: { toggle: "Show or hide jobs", togglePin: "Keep the jobs open" },
+    jobs: {
+      toggle: "Show or hide jobs",
+      togglePin: "Keep the jobs open",
+      clearFinished: "Clear the finished jobs",
+    },
     job: {
       answer: "Answer the job's question",
       start: "Start the job",

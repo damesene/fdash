@@ -8,7 +8,7 @@
 import type { JobDto } from "@fdash/contracts";
 import type { CommandIcon } from "../commands/command-icons.ts";
 import type { Command } from "../commands/command-registry.ts";
-import { canCancel, canDiscard, canResume, canRetry, isActiveJob } from "./job-list.ts";
+import { canCancel, canClear, canDiscard, canResume, canRetry, isActiveJob } from "./job-list.ts";
 
 export type JobActionKind = "cancel" | "resume" | "retry" | "discard";
 
@@ -26,6 +26,8 @@ export interface JobsContext {
   /** Shows the job's conflict question. */
   readonly answerJob: (jobId: string) => void;
   readonly runJobAction: (jobId: string, action: JobActionKind) => void;
+  /** Removes the done and cancelled jobs from the history ("Clear finished", on the server). */
+  readonly clearFinishedJobs: () => void;
   /** Shows the report a plugin task produced (M5); without it the command is disabled. */
   readonly showJobReport?: (jobId: string) => void;
   /** Shows the plan a plugin task proposed, to confirm or discard it (M5). */
@@ -84,6 +86,14 @@ export const JOB_COMMANDS: readonly JobCommand[] = [
     titleKey: "commands.jobs.togglePin",
     icon: "pin",
     run: (context) => context.toggleJobsPin(),
+  },
+  // "Clear finished" in the jobs list (owner decision 2026-12-21): failed jobs stay for Retry.
+  {
+    id: "jobs.clearFinished",
+    titleKey: "commands.jobs.clearFinished",
+    icon: "clearFinished",
+    isEnabled: (context) => context.jobs.some(canClear),
+    run: (context) => context.clearFinishedJobs(),
   },
   onJob(
     "job.answer",
@@ -145,15 +155,11 @@ export const JOB_COMMANDS: readonly JobCommand[] = [
   ),
 ];
 
-/** Ids of the job commands, in the order the jobs panel shows them. */
-export const JOB_ACTION_COMMAND_IDS = [
-  "job.retry",
-  "job.answer",
-  "job.showReport",
-  "job.reviewPlan",
-  "job.cancel",
-  "job.remove",
-] as const;
+/**
+ * Ids of the commands a row of the jobs list offers as text buttons below its label, besides the
+ * glyphs it shares with its chip (`job-tiles.ts`): a plugin task's report and proposed plan.
+ */
+export const JOB_ROW_EXTRA_COMMAND_IDS = ["job.showReport", "job.reviewPlan"] as const;
 
 /**
  * Ids of the commands an outcome card in the corner offers, in order: Retry on a failure, the

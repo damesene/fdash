@@ -41,11 +41,6 @@ export class ClipboardDrafts {
     return this.#list.getByRole("listitem", { name: title, exact: true });
   }
 
-  /** Every button of the drafts shown (Start and the X of each). */
-  get buttons(): Locator {
-    return this.#drafts.getByRole("button");
-  }
-
   /**
    * The drafts waiting, newest first, by what they hold; each says "Not started". On a phone the
    * jobs sheet opens for the check and closes again.

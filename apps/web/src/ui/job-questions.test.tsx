@@ -17,7 +17,7 @@ import { createFormatters } from "../features/panel/format.ts";
 import { DEFAULT_SETTINGS } from "../features/settings/use-settings.ts";
 import { createI18n } from "../i18n/i18n.ts";
 import { renderWithApp } from "../test-support/render.tsx";
-import { jobListItem } from "./job-items.ts";
+import { jobsSections } from "./job-items.ts";
 import { JobQuestions } from "./job-questions.tsx";
 
 afterEach(cleanup);
@@ -71,16 +71,14 @@ function Harness({
       if (chosen !== undefined) setQuestions((state) => chooseQuestion(state, chosen));
     },
     runJobAction: onRun,
+    clearFinishedJobs: () => undefined,
   });
   return (
     <>
       <JobsDrawer
         title="Jobs"
         emptyText="No jobs."
-        progressLabel={(label) => label}
-        items={jobs.map((one) =>
-          jobListItem(t, one, (commandId, jobId) => registry.isEnabled(commandId, context(jobId))),
-        )}
+        sections={jobsSections(t, jobs, (commandId, jobId) => registry.isEnabled(commandId, context(jobId)))}
         onAction={(jobId, commandId) => void registry.execute(commandId, context(jobId))}
       />
       <JobQuestions
