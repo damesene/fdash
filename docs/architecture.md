@@ -188,7 +188,33 @@ partial files, each finalised with `outputDone` (ADR-0003). In a job, plugin cod
 sandbox process started by the worker (ADR-0013). Plugin UI is a plain HTML page in a sandboxed
 iframe that talks to fdash only through validated `postMessage` RPC (`FRAME_RPC`) and reads files
 through short-lived capability URLs. Plugins and fdash negotiate capabilities in a handshake
-(ADR-0020). The adapters (plugin host provider factory, sandbox, frame host) arrive in M5.
+(ADR-0020). The frame host arrives with M5 layer 5.
+
+As built (M5 layer 6):
+
+- Browsing. `PluginMountFactory` (application) implements `PluginVfsProviderFactory` over the
+  plugin hosts (`MountHostCalls`): it picks the enabled provider, gives each mount an id and opens
+  it in the plugin's host process (`vfs.open`, the plugin reads its file through `source.read`
+  streams served by the host process from the core's provider, so archives nest). The host
+  process remembers its mounts; after a host restart a call answers `mountClosed` and the factory
+  opens the mount again transparently. A `vfs.read` holds a host lease (`lease()`) until its bytes
+  are consumed, so an idle stop never cuts a download. Before each first listing page the factory
+  compares the outermost source's size and mtime with those at open; a change closes the mount
+  (`mounts.closed`, reason `sourceChanged`) and `OpenMount` reopens the new file.
+- Holders. Each WebSocket connection reports the mounts its tabs show (`mounts.inUse`);
+  `RootResolver.setClientMounts` holds them, `sweep` (every 15 s in `main.ts`) closes unheld
+  mounts after the grace period, and `mounts.closed` reaches only the connections that showed
+  them. The web moves tabs in a closed mount to the folder holding the archive (`leaveMounts`).
+- Disabling a plugin cancels its tasks, closes its mounts (`closeMountsOf`, reason
+  `pluginUnavailable`) and stops its host.
+- Jobs. `planPluginsLaunch` lists the plugins a plan job needs (providers of every mount in its
+  paths, plugins of its `pluginOperation` steps); the worker (protocol v4) starts one plugin
+  sandbox process per plugin (`PlanSandboxes`), opens every mount up front through its own
+  `RootResolver` and `PluginMountFactory`, and runs the plan. `runPluginOperation` (job-runtime)
+  confines writes to the declared outputs (a `file` output exactly, a `directory` output strictly
+  below), applies the conflict policy per file, writes each file through a partial file
+  announced with `stepStarted` (so the existing resume and cleanup apply) and removes folders it
+  created when the step fails.
 
 ## Plugin runtime interface (M5)
 
