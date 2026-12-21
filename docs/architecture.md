@@ -260,7 +260,7 @@ partial files, each finalised with `outputDone` (ADR-0003). In a job, plugin cod
 sandbox process started by the worker (ADR-0013). Plugin UI is a plain HTML page in a sandboxed
 iframe that talks to fdash only through validated `postMessage` RPC (`FRAME_RPC`) and reads files
 through short-lived capability URLs. Plugins and fdash negotiate capabilities in a handshake
-(ADR-0020). The frame host arrives with M5 layer 5.
+(ADR-0020). The frame host is built in M5 layer 5 (see "Plugin pages and viewers").
 
 As built (M5 layer 6):
 
@@ -287,6 +287,36 @@ As built (M5 layer 6):
   below), applies the conflict policy per file, writes each file through a partial file
   announced with `stepStarted` (so the existing resume and cleanup apply) and removes folders it
   created when the step fails.
+
+## Plugin pages and viewers (M5, layer 5)
+
+Server side (brief 8.7, 14.1 item 6):
+
+- Page files. `GET /plugins/:id/:version/assets/*` (`ReadPluginAsset`) serves a file of an
+  enabled plugin, of its current version only, and only below the folder of one of its declared
+  pages or `assets/` (`PluginManager.pages`), so server code and the manifest are never served; a
+  page must lie in a folder of its own (`checkManifest`) and exist (`FsPluginDiscovery`). Files go
+  through the `PluginAssetReader` port (`FsPluginAssetReader`: links are followed only inside the
+  plugin folder). Every answer, errors included, carries `Content-Security-Policy: sandbox
+  allow-scripts; default-src 'none'; script-src 'self'; ... frame-ancestors 'self'` (no inline
+  scripts; a page opened directly in a tab still has an opaque origin), `nosniff`,
+  `Access-Control-Allow-Origin: *` and `Cross-Origin-Resource-Policy: cross-origin` (the page's
+  requests come from an opaque origin) and `Cache-Control: public, max-age=31536000, immutable`
+  (the version is in the URL). Clients never build this URL: `CoreClient.pluginAssetUrl`.
+- Capability URLs (C-33). `GET /plugins/:id/file-url?path=` (`CreateFileUrl`) answers a token for
+  one file the caller may read, only for an enabled plugin whose manifest grants
+  `permissions.fs: "read"`. The token is `<payload>.<HMAC-SHA256>` in base64url (`UrlSigner`
+  port, `HmacUrlSigner` with a random key per server start): it names the path, the user, the
+  plugin and the expiry (3600 s), so nothing is stored. `GET /fs/cap?token=`
+  (`ReadContentByCapability`, no identity, cookies ignored) checks the signature, the expiry and
+  that the plugin is still enabled and may read files, then reads as the token's user (access
+  checked again). Answers support `Range` (shared with `GET /fs/content` in
+  `content-response.ts`), carry the file content CSP, `nosniff`, `Access-Control-Allow-Origin: *`,
+  exposed range headers and `Cross-Origin-Resource-Policy: cross-origin`; `OPTIONS` answers a
+  preflight for `Range`. A restart ends every token. The token is in the query because it carries
+  the path and may be longer than a path parameter.
+- `GET /plugins` lists each plugin's `viewers` and `fileTypes` (icons sanitised by the discovery
+  with the command icon sanitiser, ADR-0026). The host offers capability `frame.v1`.
 
 ## Plugin runtime interface (M5)
 

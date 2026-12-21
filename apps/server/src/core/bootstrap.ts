@@ -11,6 +11,7 @@ import {
   type Logger,
   Maintenance,
   type PlanStore,
+  type PluginAssetReader,
   type PluginDiscovery,
   PluginHostCoordinator,
   type PluginHostLimits,
@@ -23,6 +24,7 @@ import {
   type RootRegistry,
   RootResolver,
   type TabSetRepository,
+  type UrlSigner,
   type UseCases,
   type UserSettingsRepository,
   type WorkerPool,
@@ -71,6 +73,10 @@ export interface PluginDependencies {
   readonly hosts: PluginHostPool;
   readonly offer: PluginHostOffer;
   readonly limits: PluginHostLimits;
+  /** Files of plugin pages (brief 8.7). */
+  readonly assets: PluginAssetReader;
+  /** Signs capability URLs for file content that plugin pages read (C-33). */
+  readonly urlSigner: UrlSigner;
 }
 
 /** How long a mounted archive nobody uses stays open (brief 5.3). */
@@ -186,6 +192,8 @@ export function createCore(deps: CoreDependencies): Core {
       limits: { maxWriteFileBytes, maxUploadBytes },
       plugins,
       pluginHosts,
+      pluginAssets: deps.plugins.assets,
+      urlSigner: deps.plugins.urlSigner,
     }),
   };
 }

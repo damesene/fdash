@@ -2,9 +2,11 @@ import type { RootResolver } from "../mounts/root-resolver.ts";
 import type { AccessPolicy } from "../ports/access-policy.ts";
 import type { BookmarkRepository } from "../ports/bookmark-repository.ts";
 import type { EventPublisher } from "../ports/event-publisher.ts";
+import type { PluginAssetReader } from "../ports/plugin-asset-reader.ts";
 import type { RootRegistry } from "../ports/root-registry.ts";
 import type { TabSetRepository } from "../ports/tab-set-repository.ts";
 import type { UploadScheduler } from "../ports/upload-scheduler.ts";
+import type { UrlSigner } from "../ports/url-signer.ts";
 import type { UserSettingsRepository } from "../ports/user-settings-repository.ts";
 import { CreateUploadJob } from "./create-upload-job.ts";
 import { AddToDraft, CreateDraft, PasteDraft } from "./drafts.ts";
@@ -18,6 +20,7 @@ import { ListRoots } from "./list-roots.ts";
 import { ListMountProviders, OpenMount } from "./mounts.ts";
 import { DiscardPlan, GetPlan } from "./pending-plans.ts";
 import { GetJobReport, InvokePluginCommand, type PluginCaller } from "./plugin-commands.ts";
+import { CreateFileUrl, ReadContentByCapability, ReadPluginAsset } from "./plugin-pages.ts";
 import { DisablePlugin, EnablePlugin, ListPlugins, type PluginUseCaseDeps } from "./plugins.ts";
 import { PreparePlan } from "./prepare-plan.ts";
 import { ReadContent } from "./read-content.ts";
@@ -43,6 +46,10 @@ export interface UseCaseDeps extends Omit<JobDeps, "plugins">, PluginUseCaseDeps
   readonly events: EventPublisher;
   /** Upload jobs (ADR-0029): the `JobCoordinator`'s `uploads`. */
   readonly uploads: UploadScheduler;
+  /** Files of plugin pages (brief 8.7). */
+  readonly pluginAssets: PluginAssetReader;
+  /** Signs capability URLs for file content (C-33). */
+  readonly urlSigner: UrlSigner;
 }
 
 /**
@@ -92,6 +99,9 @@ export function createUseCases(deps: UseCaseDeps) {
     disablePlugin: new DisablePlugin(deps),
     invokePluginCommand: new InvokePluginCommand(deps),
     getJobReport: new GetJobReport(deps),
+    readPluginAsset: new ReadPluginAsset(deps),
+    createFileUrl: new CreateFileUrl(deps),
+    readContentByCapability: new ReadContentByCapability(deps),
   } as const;
 }
 

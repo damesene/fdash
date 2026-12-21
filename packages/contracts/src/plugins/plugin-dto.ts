@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ErrorBodySchema, VfsPathSchema } from "../common.ts";
+import { ErrorBodySchema, VfsPathSchema, VfsPathTextSchema } from "../common.ts";
 import { JobSchema } from "../jobs.ts";
 import { MAX_PLAN_SOURCES, PlanSchema } from "../plans.ts";
 import { PLUGIN_ID_PATTERN } from "./manifest-contributions.ts";
@@ -57,6 +57,36 @@ export const PluginCategorySchema = z.object({
   iconSvg: PluginIconSvgSchema.optional(),
 });
 
+/** File extensions and MIME types as manifests declare them (lower case, `.tar.gz`, `image/*`). */
+const ExtensionListSchema = z.array(z.string().regex(/^(?:\.[a-z0-9]+)+$/));
+const MimeTypeListSchema = z.array(z.string().min(3).max(255));
+
+/**
+ * A viewer page the plugin contributes (brief 8.7, M5 L5): shown in a sandboxed iframe for the
+ * files it matches by file type id, extension or MIME type. `page` is a file of the plugin's,
+ * loaded through `CoreClient.pluginAssetUrl`.
+ */
+export const PluginViewerSchema = z.object({
+  id: z.string().min(1),
+  title: z.string().min(1),
+  page: z.string().min(1),
+  fileTypes: z.array(z.string().regex(PLUGIN_ID_PATTERN)),
+  extensions: ExtensionListSchema,
+  mimeTypes: MimeTypeListSchema,
+  /** The page works on touch layouts (`mobile` in the manifest). */
+  mobile: z.boolean(),
+});
+
+/** A file type with its icon (OQ-7): sanitised SVG markup drawn as a CSS mask, never as markup. */
+export const PluginFileTypeSchema = z.object({
+  id: z.string().regex(PLUGIN_ID_PATTERN),
+  title: z.string().min(1),
+  extensions: ExtensionListSchema,
+  mimeTypes: MimeTypeListSchema,
+  iconSvg: PluginIconSvgSchema,
+  badge: z.string().min(1).max(4).optional(),
+});
+
 export const PluginSchema = z.object({
   id: z.string().min(1),
   /** From the manifest; the id when the manifest could not be read. */
@@ -76,6 +106,10 @@ export const PluginSchema = z.object({
   commands: z.array(PluginCommandSchema),
   /** Command categories it declares (owner decision 2026-12-21); absent when it declares none. */
   categories: z.array(PluginCategorySchema).optional(),
+  /** Viewer pages (API 2.4.0, M5 L5); absent when it contributes none. */
+  viewers: z.array(PluginViewerSchema).optional(),
+  /** File types with icons (API 2.4.0, OQ-7); absent when it contributes none. */
+  fileTypes: z.array(PluginFileTypeSchema).optional(),
 });
 
 export const ListPluginsResponseSchema = z.object({
@@ -91,6 +125,45 @@ export const PluginChangeResponseSchema = z.object({
 
 /** `:id` of plugin routes. */
 export const PluginIdParams = z.object({ id: z.string().regex(PLUGIN_ID_PATTERN) });
+
+/**
+ * `:id`, `:version` and the file (`*`) of `GET /plugins/:id/:version/assets/*`: a file of a plugin
+ * page, relative to the plugin folder (`/`-separated, no `..`, no leading `/`).
+ */
+export const PluginAssetParams = z.object({
+  id: z.string().regex(PLUGIN_ID_PATTERN),
+  version: z.string().regex(/^[0-9A-Za-z.+-]{1,64}$/),
+  "*": z
+    .string()
+    .min(1)
+    .max(1024)
+    .regex(/^(?!\/)(?!.*(?:^|\/)\.\.?(?:\/|$))[A-Za-z0-9._/-]+$/),
+});
+
+/** Most seconds a capability URL for file content stays valid (brief 8.7, C-33). */
+export const MAX_FILE_URL_SECONDS = 3600;
+
+/**
+ * `GET /plugins/:id/file-url`: a capability for reading one file, for a plugin page that the
+ * manifest grants `permissions.fs` (brief 8.7). The client turns the token into a URL
+ * (`CoreClient.pluginFileUrl`).
+ */
+export const PluginFileUrlQuery = z.object({ path: VfsPathTextSchema });
+export const PluginFileUrlResponseSchema = z.object({
+  token: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/)
+    .max(65_536),
+  expiresInSeconds: z.int().positive().max(MAX_FILE_URL_SECONDS),
+});
+
+/**
+ * `GET /fs/cap?token=`: in the query, because the token carries the path and can be longer than
+ * a path parameter may be.
+ */
+export const CapabilityQuery = z.object({
+  token: PluginFileUrlResponseSchema.shape.token,
+});
 
 /** `:id` and `:commandId` of `POST /plugins/:id/commands/:commandId`. */
 export const PluginCommandParams = z.object({
@@ -132,5 +205,7 @@ export type PluginPendingChangeDto = z.infer<typeof PluginPendingChangeSchema>;
 export type PluginDto = z.infer<typeof PluginSchema>;
 export type PluginCommandDto = z.infer<typeof PluginCommandSchema>;
 export type PluginCategoryDto = z.infer<typeof PluginCategorySchema>;
+export type PluginViewerDto = z.infer<typeof PluginViewerSchema>;
+export type PluginFileTypeDto = z.infer<typeof PluginFileTypeSchema>;
 export type InvokePluginCommandRequestDto = z.infer<typeof InvokePluginCommandRequestSchema>;
 export type PluginCommandResultDto = z.infer<typeof PluginCommandResultSchema>;

@@ -36,6 +36,27 @@ describe("manifest rules beyond the schema", () => {
     ]);
   });
 
+  it("needs every page in a folder of its own, since only page folders are served", () => {
+    const viewer = (page: string) => ({
+      id: "acme-zip.info",
+      title: "Info",
+      page,
+      fileTypes: [],
+      extensions: [".zip"],
+      mimeTypes: [],
+      mobile: true,
+    });
+    const at = (page: string) =>
+      checkManifest(
+        testPluginManifest("acme-zip", { contributes: { ...base.contributes, viewers: [viewer(page)] } }),
+        offer,
+      );
+    expect(at("ui/info.html")).toEqual([]);
+    expect(at("info.html")).toEqual([
+      "page 'info.html' of 'acme-zip.info' must be in a folder (such as 'ui/')",
+    ]);
+  });
+
   it("checks the SDK range against the implemented SDK versions", () => {
     expect(checkManifest(testPluginManifest("a", { sdk: "^0.2.0" }), offer)).toEqual([
       "requires SDK ^0.2.0; this fdash implements 0.1.0",

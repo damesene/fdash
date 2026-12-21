@@ -59,6 +59,8 @@ export interface PluginContributions {
     readonly extensions: readonly string[];
     readonly mimeTypes: readonly string[];
     readonly icon: string;
+    /** Sanitised markup of `icon`, once the discovery read it. */
+    readonly iconSvg?: string | undefined;
     readonly badge?: string | undefined;
   })[];
   readonly vfsProviders: readonly {

@@ -33,6 +33,44 @@ export interface PluginView extends Plugin {
   readonly categories: readonly PluginCategoryDeclaration[];
   /** The capabilities its manifest requires or uses (ADR-0020); none for an invalid manifest. */
   readonly capabilities: readonly string[];
+  /** Viewer pages it contributes (brief 8.7); none for an invalid manifest. */
+  readonly viewers: readonly PluginViewerDeclaration[];
+  /** File types with icons it contributes (OQ-7); none for an invalid manifest. */
+  readonly fileTypes: readonly PluginFileTypeDeclaration[];
+}
+
+/** A viewer page (brief 8.6, 8.7): the files it opens, and its page in the plugin folder. */
+interface PluginViewerDeclaration {
+  readonly id: string;
+  readonly title: string;
+  /** Relative to the plugin folder, `/`-separated (`dist/ui/index.html`). */
+  readonly page: string;
+  readonly fileTypes: readonly string[];
+  readonly extensions: readonly string[];
+  readonly mimeTypes: readonly string[];
+  readonly mobile: boolean;
+}
+
+/** A file type (OQ-7): what it matches and its icon, sanitised SVG markup. */
+interface PluginFileTypeDeclaration {
+  readonly id: string;
+  readonly title: string;
+  readonly extensions: readonly string[];
+  readonly mimeTypes: readonly string[];
+  readonly iconSvg: string;
+  readonly badge?: string;
+}
+
+/**
+ * Where an enabled plugin's pages are (brief 8.7): its folder, the folders below it that hold page
+ * files (each page's folder and `assets`) and whether its manifest grants reading files.
+ */
+export interface PluginPages {
+  readonly pluginId: string;
+  readonly version: string;
+  readonly location: string;
+  readonly folders: readonly (readonly string[])[];
+  readonly readsFiles: boolean;
 }
 
 /** Where a plugin command shows up (brief 8.6). */

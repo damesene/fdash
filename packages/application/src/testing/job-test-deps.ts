@@ -6,6 +6,7 @@ import { FakeJobScheduler, FakeWorkerPool } from "./fake-job-control.ts";
 import { InMemoryJobRepository } from "./in-memory-job-repository.ts";
 import { InMemoryPlanStore } from "./in-memory-plan-store.ts";
 import { InMemoryPluginDiscovery, InMemoryPluginStateRepository } from "./plugin-fakes.ts";
+import { FakeUrlSigner, InMemoryPluginAssetReader } from "./plugin-page-fakes.ts";
 import { RecordingEventPublisher } from "./recording-event-publisher.ts";
 import { RecordingLogger } from "./recording-logger.ts";
 import { SequentialIdGenerator } from "./sequential-id-generator.ts";
@@ -50,5 +51,7 @@ export function jobTestDeps(clock: Clock) {
         err(domainError("PLUGIN_ERROR", "No plugin hosts in this test", { pluginId })),
     },
     limits: { maxWriteFileBytes: 1024 * 1024, maxUploadBytes: 1024 * 1024 },
+    pluginAssets: new InMemoryPluginAssetReader(),
+    urlSigner: new FakeUrlSigner(),
   };
 }
