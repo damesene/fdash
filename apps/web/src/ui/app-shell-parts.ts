@@ -18,11 +18,14 @@ import {
   type ShellCommandContext,
   type StandingMessage,
   type StatusCommandContext,
+  selectionSummary,
   type TabMenuContext,
+  type WorkspaceState,
   whenLookup,
 } from "@fdash/web-core";
 import type { TFunction } from "i18next";
 import { failureText } from "../features/errors/error-text.ts";
+import type { PanelView } from "../features/panel/use-panel-view.ts";
 import type { ActionBarState } from "../features/shell/use-action-bar.ts";
 import { iconOf } from "./command-icon.ts";
 
@@ -121,4 +124,15 @@ export function menuItems(
       ...(entry.shortcut === null ? {} : { shortcut: entry.shortcut }),
     }),
   );
+}
+
+/** The count and size of the shown tab's selection for the bar, or null when nothing is selected. */
+export function shownSelectionSummary(
+  workspace: WorkspaceState,
+  views: readonly [PanelView, PanelView],
+): { readonly count: number; readonly bytes: number } | null {
+  const shown = activeTab(workspace);
+  return shown.selection.length === 0
+    ? null
+    : selectionSummary(views[workspace.activePanel].rows, shown.selection);
 }

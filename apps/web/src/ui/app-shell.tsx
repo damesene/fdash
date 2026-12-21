@@ -10,7 +10,6 @@ import {
   type Platform,
   type QuestionState,
   questionToAsk,
-  selectionSummary,
   shownTabId,
 } from "@fdash/web-core";
 import { useCallback, useMemo, useRef, useState } from "react";
@@ -39,7 +38,7 @@ import { useShellDialogActions } from "../features/shell/use-shell-dialog-action
 import { useShellMenus } from "../features/shell/use-shell-menus.ts";
 import { useShellNotices } from "../features/shell/use-shell-notices.ts";
 import { useWorkspace, type WorkspaceStore } from "../features/workspace/workspace-store.ts";
-import { standingMessages } from "./app-shell-parts.ts";
+import { shownSelectionSummary, standingMessages } from "./app-shell-parts.ts";
 import { jobsModel } from "./job-items.ts";
 import { JobQuestions } from "./job-questions.tsx";
 import { LAYOUTS } from "./layouts/layouts.ts";
@@ -197,11 +196,7 @@ export function AppShell({
     menus,
   });
   const commandContext = shell.context();
-  const shownTab = activeTab(workspace);
-  const shownSelection =
-    shownTab.selection.length === 0
-      ? null
-      : selectionSummary(views[workspace.activePanel].rows, shownTab.selection);
+  const shownSelection = shownSelectionSummary(workspace, views);
   const Composition = layout === undefined ? null : LAYOUTS[layout];
 
   return (
