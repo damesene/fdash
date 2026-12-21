@@ -1,6 +1,6 @@
 # Status
 
-**Current:** M4 done (`m4-done`); next: the M5 spike on plugins as JavaScript or WebAssembly (OQ-6, owner approved 2026-12-20), then the owner decides on the rest of M5. Preview: `tooling/preview/run-preview.sh` on 10.102.0.10:8090 with
+**Current:** M5 in progress ([m5-plan.md](m5-plan.md)), by layers (owner 2026-12-21); the OQ-6 spike is done ([m5-spike-oq6.md](m5-spike-oq6.md)). Preview: `tooling/preview/run-preview.sh` on 10.102.0.10:8090 with
 generated dummy data only.
 **Styling:** the M2 decision for one plain CSS file (decisions-log 2026-12-20, "M2: plain CSS") is
 replaced by the brief's stack: shadcn/ui-style Radix primitives and Tailwind CSS in `ui-kit`, styles
