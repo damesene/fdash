@@ -84,7 +84,9 @@ export { ReorderList, type ReorderListItem, type ReorderListProps } from "./reor
 export { Sheet, type SheetProps } from "./sheet.tsx";
 export { Splitter, type SplitterKey, type SplitterProps } from "./splitter.tsx";
 export {
+  StatusBand,
   StatusLine,
+  StatusLineEnd,
   type StatusLineMessages,
   type StatusLineProps,
   type StatusNote,

@@ -1,4 +1,4 @@
-import { cn, Splitter } from "@fdash/ui-kit";
+import { cn, Splitter, StatusBand, StatusLineEnd } from "@fdash/ui-kit";
 import { useTranslation } from "react-i18next";
 import type { LayoutProps } from "../layout-props.ts";
 import { ShellFrame } from "../shell-frame.tsx";
@@ -8,15 +8,16 @@ import { FunctionKeys } from "./function-keys.tsx";
 import { JobsCorner } from "./jobs-corner.tsx";
 import { Panel } from "./panel.tsx";
 import { PanelTabs } from "./panel-tabs.tsx";
-import { SPLIT_COLUMNS } from "./split-columns.ts";
+import { SPLIT_COLUMNS, STATUS_BAND_SPAN, STATUS_COLUMNS } from "./split-columns.ts";
 import { useSplit } from "./use-split.ts";
 
 /**
  * The dual layout (brief 11.2, 11.6): the desktop header with each panel's tabs above it (owner
  * decision 2026-12-21), two panels side by side with a splitter between them (the ratio per device, owner decision 2026-12-20) and, from the bottom (owner
- * decision 2026-12-21), the function-key bar, the two panels' status lines side by side (the right
- * one with the app's message and the All jobs button at its end), the jobs row across both panels
- * while something is pending, and the jobs panel rising from the top of those.
+ * decision 2026-12-21), the function-key bar, the two panels' status lines side by side with the
+ * All jobs button at the right one's end and the app's message as a band over both lines up to it,
+ * the jobs row across both panels while something is pending, and the jobs panel rising from the
+ * top of those.
  */
 export function DualLayout({ frame, header, workspace: model, bar, status, jobs }: LayoutProps) {
   const { t } = useTranslation();
@@ -36,12 +37,6 @@ export function DualLayout({ frame, header, workspace: model, bar, status, jobs 
         label={t("panel.status", { panel: panelName(panel) })}
         quickSearch={quick?.panel === panel ? quick.query : null}
         message={signals.messages[panel]}
-        {...(panel === 1
-          ? {
-              messages: statusLineMessages(t, status, { replacesCount: false, dismiss: true }),
-              end: <JobsLineButton jobs={jobs} label={jobs.all.long} />,
-            }
-          : {})}
       />
     );
   };
@@ -86,10 +81,17 @@ export function DualLayout({ frame, header, workspace: model, bar, status, jobs 
       bar={
         <div className="relative flex min-w-0 flex-col">
           <JobsCorner jobs={jobs}>
-            <div className={SPLIT_COLUMNS} style={{ "--split": `${split.ratio}%` }}>
+            <div className={STATUS_COLUMNS} style={{ "--split": `${split.ratio}%` }}>
               {statusAt(0)}
               <span aria-hidden="true" className="w-px bg-border" />
               {statusAt(1)}
+              <StatusLineEnd>
+                <JobsLineButton jobs={jobs} label={jobs.all.long} />
+              </StatusLineEnd>
+              <StatusBand
+                messages={statusLineMessages(t, status, { replacesCount: false, dismiss: true })}
+                className={STATUS_BAND_SPAN}
+              />
             </div>
           </JobsCorner>
           <div className="min-w-0 border-t border-border bg-statusbar-bg">
