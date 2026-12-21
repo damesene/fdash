@@ -119,7 +119,11 @@ describe("StartDraft", () => {
         conflictPolicy: "ask",
       }),
     );
-    expect(job).toMatchObject({ id: "t1", status: "running", label: "Unpack backup.zip" });
+    expect(job).toMatchObject({
+      id: "t1",
+      status: "running",
+      label: { kind: "plugin", pluginId: "archive-zip", title: "Unpack backup.zip" },
+    });
     expect(job.plan).toMatchObject({
       id: "t1",
       conflictPolicy: "skip",

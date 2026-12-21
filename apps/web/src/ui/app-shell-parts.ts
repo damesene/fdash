@@ -1,10 +1,8 @@
-import { formatSegmentDisplay } from "@fdash/contracts";
 import type { MenuAnchor, MenuItem } from "@fdash/ui-kit";
 import {
   activeTab,
   type BookmarkContext,
   type ClipboardContext,
-  type ClipboardDraft,
   type CommandMenuKind,
   type CommandRegistry,
   commandLook,
@@ -79,19 +77,6 @@ export function standingMessages(
           },
         ]),
   ];
-}
-
-/**
- * What a draft holds, as its card and row with the jobs name it: "Copy · a.txt", "Copy · 3 items"
- * or, for a cut, "Move · Alien.mkv" (owner decision 2026-12-20, MiXplorer).
- */
-export function draftTitle(t: TFunction, draft: ClipboardDraft): string {
-  const [only] = draft.sources;
-  const what =
-    draft.sources.length === 1 && only !== undefined
-      ? formatSegmentDisplay(only.segments.at(-1) ?? only.rootId)
-      : t("clipboard.items", { count: draft.sources.length });
-  return t(draft.mode === "copy" ? "clipboard.copyDraft" : "clipboard.cutDraft", { what });
 }
 
 /** What the menus need to know about the shell's state now. */

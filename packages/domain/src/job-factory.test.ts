@@ -22,7 +22,7 @@ describe("job factories", () => {
   it("creates a queued plan job owned by the caller", () => {
     const job = createPlanJob({ id: "j1" as JobId, ownerId: owner, plan, now: 10 });
     expect(job).toMatchObject({ status: "queued", kind: "plan", ownerId: owner, attempt: 1, createdAt: 10 });
-    expect(job.label).toBe(plan.title);
+    expect(job.label).toEqual({ kind: "move", items: { names: ["a"], count: 1 }, target: p("/media/b") });
   });
 
   it("rejects an empty draft", () => {
@@ -51,6 +51,7 @@ describe("job factories", () => {
     expect(sourcesOf(draft)).toHaveLength(1);
     const more = unwrap(addToDraft(draft, [p("/media/a"), p("/media/b")], sensitive));
     expect(sourcesOf(more).map(String)).toEqual(["/media/a", "/media/b"]);
+    expect(more.label).toEqual({ kind: "copy", items: { names: ["a", "b"], count: 2 } });
   });
 
   it("treats paths differing only in case as one item on case-onlyMediaIsCaseSensitive roots", () => {
@@ -66,7 +67,7 @@ describe("job factories", () => {
       }),
     );
     expect(sourcesOf(draft).map(String)).toEqual(["/mac/Foo", "/media/Foo", "/media/foo"]);
-    expect(draft.label).toBe("Cut 3 item(s)");
+    expect(draft.label).toEqual({ kind: "move", items: { names: ["Foo", "Foo"], count: 3 } });
     const more = unwrap(addToDraft(draft, [p("/mac/FOO")], onlyMediaIsCaseSensitive));
     expect(sourcesOf(more)).toHaveLength(3);
   });
@@ -95,6 +96,11 @@ describe("job factories", () => {
     expect(!added.ok && added.error.code).toBe("VALIDATION_ERROR");
   });
 
+  it("keeps a label it is given (a retry keeps its failed job's)", () => {
+    const label = { kind: "text", text: "Copy 2 items" } as const;
+    expect(createPlanJob({ id: "j1" as JobId, ownerId: owner, plan, now: 10, label }).label).toBe(label);
+  });
+
   it("only a draft accepts more items", () => {
     const job = createPlanJob({ id: "j1" as JobId, ownerId: owner, plan, now: 10 });
     expect(addToDraft(job, [p("/media/x")], sensitive).ok).toBe(false);
@@ -111,8 +117,11 @@ describe("job factories", () => {
         isCaseSensitive: sensitive,
       }),
     );
+    expect(cut.label).toEqual({ kind: "move", items: { names: ["a"], count: 1 } });
     const queued = unwrap(consumeDraft(cut, plan, 2));
     expect(queued).toMatchObject({ id: "j", status: "queued", plan });
+    // Pasted, its label names the target too.
+    expect(queued.label).toEqual({ kind: "move", items: { names: ["a"], count: 1 }, target: p("/media/b") });
     const copy = unwrap(
       createDraftJob({
         id: "k" as JobId,

@@ -55,6 +55,8 @@ export class RetryJob {
       ownerId: identity.id,
       plan: valid.value,
       now: this.#deps.clock.now(),
+      // The retry shares its failed job's label, also when it leaves out items done already.
+      label: failed.label,
     });
     const retried = await this.#deps.scheduler.retry(id, job);
     return retried.ok ? ok({ job: retried.value }) : retried;

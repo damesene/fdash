@@ -91,11 +91,32 @@ export const EN = {
     name: "Name",
     cancel: "Cancel",
   },
-  clipboard: {
-    copyDraft: "Copy · {{what}}",
-    cutDraft: "Move · {{what}}",
+  /**
+   * What a job does, rendered from the core's structured label (web-core `job-label.ts`): `short`
+   * for chips, `long` for accessible names, details lines and messages.
+   */
+  jobLabel: {
     items_one: "{{count}} item",
     items_other: "{{count}} items",
+    quoted: '"{{name}}"',
+    short: {
+      copy: "Copy · {{what}}",
+      move: "Move · {{what}}",
+      delete: "Delete · {{what}}",
+      rename: "Rename · {{what}}",
+      newFolder: "New folder · {{what}}",
+      plugin: "{{title}} · {{what}}",
+    },
+    long: {
+      copy: "Copy {{what}} to {{target}}",
+      move: "Move {{what}} to {{target}}",
+      delete: "Delete {{what}}",
+      rename: 'Rename {{what}} to "{{newName}}"',
+      newFolder_one: "Create folder {{what}}",
+      newFolder_other: "Create {{count}} folders in {{target}}",
+    },
+  },
+  clipboard: {
     copied_one: "Copied {{count}} item to the clipboard.",
     copied_other: "Copied {{count}} items to the clipboard.",
     cut_one: "Cut {{count}} item to the clipboard.",

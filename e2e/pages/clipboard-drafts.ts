@@ -37,7 +37,7 @@ export class ClipboardDrafts {
       .filter({ has: this.#page.getByRole("button", { name: /^Start .+ here$/ }) });
   }
 
-  /** A draft by what it holds, e.g. "Copy · a.txt" or "Copy · 2 items". */
+  /** A draft by what it holds, e.g. "Copy · a.txt", "Copy · a.txt, b.txt" or "Copy · 12 items". */
   draft(title: string): Locator {
     return this.#list.getByRole("listitem", { name: title, exact: true });
   }

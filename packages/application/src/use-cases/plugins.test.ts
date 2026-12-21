@@ -59,7 +59,7 @@ describe("plugin use cases", () => {
           id: id as JobId,
           ownerId: OWNER_IDENTITY.id,
           task: { pluginId, taskName: "hash", input: null, pluginVersion: "1.0.0" },
-          label: id,
+          label: { kind: "plugin", pluginId, title: id },
           now: 0,
         }),
         status,

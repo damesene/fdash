@@ -7,7 +7,7 @@ const job = (id: string, status: JobDto["status"]): JobDto => ({
   id,
   kind: "plan",
   status,
-  label: id,
+  label: { kind: "text", text: id },
   progress: { phase: "working", bytesDone: 0, itemsDone: 0 },
   createdAt: 1,
   attempt: 1,
@@ -27,13 +27,13 @@ describe("live job state", () => {
     const { queryClient, stale } = setup();
     applySignal(queryClient, {
       type: "event",
-      message: { seq: 1, type: "job.updated", version: 2, payload: { job: job("b", "queued") } },
+      message: { seq: 1, type: "job.updated", version: 3, payload: { job: job("b", "queued") } },
     });
     expect(queryClient.getQueryData<JobDto[]>(jobsQueryKey)?.map((j) => j.id)).toEqual(["a", "b"]);
     expect(stale(["listing", "/media"])).toBe(false);
     applySignal(queryClient, {
       type: "event",
-      message: { seq: 2, type: "job.updated", version: 2, payload: { job: job("a", "succeeded") } },
+      message: { seq: 2, type: "job.updated", version: 3, payload: { job: job("a", "succeeded") } },
     });
     expect(stale(["listing", "/media"])).toBe(true);
   });
@@ -59,7 +59,7 @@ describe("live job state", () => {
     rememberJob(queryClient, job("c", "queued"));
     applySignal(queryClient, {
       type: "event",
-      message: { seq: 1, type: "job.updated", version: 2, payload: { job: job("c", "succeeded") } },
+      message: { seq: 1, type: "job.updated", version: 3, payload: { job: job("c", "succeeded") } },
     });
     // The reply to an earlier request arrives after the job finished.
     rememberJob(queryClient, job("c", "running"));
@@ -90,7 +90,7 @@ describe("live job state", () => {
     serverJobs = [job("a", "succeeded")];
     applySignal(queryClient, {
       type: "event",
-      message: { seq: 1, type: "job.updated", version: 2, payload: { job: job("a", "succeeded") } },
+      message: { seq: 1, type: "job.updated", version: 3, payload: { job: job("a", "succeeded") } },
     });
     answers[0]?.();
     await vi.waitFor(() => expect(answers).toHaveLength(2));

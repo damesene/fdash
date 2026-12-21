@@ -7,7 +7,7 @@ import { type ChipButton, expectTileTargets } from "./jobs-bar.ts";
  * open"), and the cards of the outcomes that need the user above it ("Finished jobs": failures,
  * plugin reports and plans; a job that ends well shows so on its lingering chip instead); on a
  * phone the jobs as a sheet. Both open from the jobs button at the end of the status line, always
- * there (owner decisions 2026-12-21), or with Alt+J. Each job is a row that looks like its chip (a list item named by its label, the same
+ * there (owner decisions 2026-12-21), or with Alt+J. Each job is a row that looks like its chip (a list item named by its long label, the same
  * glyph buttons, the details on a second line), in two lists: "Pending", then "Finished". "Clear
  * finished" removes the done and cancelled jobs. The drafts themselves are `ClipboardDrafts`.
  */
@@ -61,7 +61,10 @@ export class JobsDrawer {
     await expect(this.region).toBeHidden();
   }
 
-  /** A job by its label, e.g. `Copy "a.txt" to /work/dst`. */
+  /**
+   * A job by its long label, e.g. `Copy "a.txt" to /work/dst` (the row and its chip show the short
+   * one, "Copy · a.txt"); a draft waiting for Start, which has no target yet, by its short one.
+   */
   job(label: string | RegExp): Locator {
     return this.region.getByRole("listitem", { name: label });
   }

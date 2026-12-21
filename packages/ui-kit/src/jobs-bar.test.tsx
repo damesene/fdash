@@ -10,6 +10,7 @@ afterEach(cleanup);
 const draft: JobTileItem = {
   id: "d",
   label: "Copy · 3 items",
+  name: "Copy · 3 items",
   tone: "waiting",
   lead: { commandId: "job.start", name: "Start Copy · 3 items here", icon: "start" },
   end: { commandId: "clipboard.clear", name: "Discard Copy · 3 items" },
@@ -17,15 +18,17 @@ const draft: JobTileItem = {
 };
 const running: JobTileItem = {
   id: "r",
-  label: "Copy a.txt",
+  label: "Copy · a.txt",
+  name: 'Copy "a.txt" to /work/dst',
   tone: "plain",
-  end: { commandId: "job.cancel", name: "Cancel Copy a.txt" },
-  details: { commandId: "job.showDetails", name: "Copy a.txt: Running, 40 %" },
-  progress: { label: "Progress of Copy a.txt", fraction: 0.4 },
+  end: { commandId: "job.cancel", name: 'Cancel Copy "a.txt" to /work/dst' },
+  details: { commandId: "job.showDetails", name: 'Copy "a.txt" to /work/dst: Running, 40 %' },
+  progress: { label: 'Progress of Copy "a.txt" to /work/dst', fraction: 0.4 },
 };
 const queued: JobTileItem = {
   id: "q",
   label: "Move b.txt",
+  name: "Move b.txt",
   tone: "plain",
   marker: "queued",
   end: { commandId: "job.cancel", name: "Cancel Move b.txt" },
@@ -34,6 +37,7 @@ const queued: JobTileItem = {
 const failed: JobTileItem = {
   id: "f",
   label: "Pack c",
+  name: "Pack c",
   tone: "failed",
   lead: { commandId: "job.retry", name: "Retry Pack c", icon: "retry" },
   end: { commandId: "job.remove", name: "Remove Pack c" },
@@ -59,11 +63,11 @@ describe("JobsBar", () => {
       within(bar)
         .getAllByRole("listitem")
         .map((chip) => chip.getAttribute("aria-label")),
-    ).toEqual(["Copy · 3 items", "Copy a.txt", "Move b.txt", "Pack c"]);
+    ).toEqual(["Copy · 3 items", 'Copy "a.txt" to /work/dst', "Move b.txt", "Pack c"]);
     fireEvent.click(screen.getByRole("button", { name: "Start Copy · 3 items here" }));
     fireEvent.click(screen.getByRole("button", { name: "Discard Copy · 3 items" }));
     fireEvent.click(screen.getByRole("button", { name: "Copy · 3 items: Not started" }));
-    fireEvent.click(screen.getByRole("button", { name: "Cancel Copy a.txt" }));
+    fireEvent.click(screen.getByRole("button", { name: 'Cancel Copy "a.txt" to /work/dst' }));
     fireEvent.click(screen.getByRole("button", { name: "Retry Pack c" }));
     fireEvent.click(screen.getByRole("button", { name: "Remove Pack c" }));
     expect(calls).toEqual([
@@ -76,9 +80,17 @@ describe("JobsBar", () => {
     ]);
   });
 
+  it("shows a chip's short label and names it, also in its tooltip, by the long one", () => {
+    renderBar([running]);
+    const chip = screen.getByRole("listitem", { name: 'Copy "a.txt" to /work/dst' });
+    expect(chip.textContent).toBe("Copy · a.txt");
+    const details = within(chip).getByRole("button", { name: 'Copy "a.txt" to /work/dst: Running, 40 %' });
+    expect(details.getAttribute("title")).toBe('Copy "a.txt" to /work/dst');
+  });
+
   it("shows a running job's progress as a progress bar and a queued job's hourglass as no button", () => {
     renderBar([running, queued]);
-    const progress = screen.getByRole("progressbar", { name: "Progress of Copy a.txt" });
+    const progress = screen.getByRole("progressbar", { name: 'Progress of Copy "a.txt" to /work/dst' });
     expect(progress.getAttribute("aria-valuenow")).toBe("40");
     const chip = screen.getByRole("listitem", { name: "Move b.txt" });
     expect(
@@ -92,6 +104,7 @@ describe("JobsBar", () => {
     const done: JobTileItem = {
       id: "s",
       label: "Copy c.txt",
+      name: "Copy c.txt",
       tone: "plain",
       marker: "done",
       progress: { label: "Progress of Copy c.txt", fraction: 1 },
@@ -130,7 +143,7 @@ describe("JobsBar room", () => {
       renderBar([draft, running, queued, failed]);
       expect(screen.getAllByRole("listitem").map((chip) => chip.getAttribute("aria-label"))).toEqual([
         "Copy · 3 items",
-        "Copy a.txt",
+        'Copy "a.txt" to /work/dst',
       ]);
     } finally {
       style.mockRestore();
@@ -149,8 +162,8 @@ describe("JobsDrawer focus", () => {
           {
             title: "Pending",
             items: [
-              { id: "a", label: "A", tone: "plain", detail: "Running", actions: [] },
-              { id: "b", label: "B", tone: "failed", detail: "Failed", actions: [] },
+              { id: "a", label: "A", name: "A", tone: "plain", detail: "Running", actions: [] },
+              { id: "b", label: "B", name: "B", tone: "failed", detail: "Failed", actions: [] },
             ],
           },
         ]}

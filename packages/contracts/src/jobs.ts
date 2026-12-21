@@ -9,6 +9,7 @@ import {
   TimestampSchema,
   VfsPathSchema,
 } from "./common.ts";
+import { JobLabelSchema } from "./job-label.ts";
 import { MAX_PLAN_SOURCES, PlanSchema } from "./plans.ts";
 
 /** Most rows of a plugin report (brief 8.6); a task returning more fails with a clear message. */
@@ -138,7 +139,8 @@ export const JobSchema = z.object({
   id: IdSchema,
   kind: z.enum(["plan", "pluginTask"]),
   status: JobStatusSchema,
-  label: z.string(),
+  /** What the job does, as data clients render (API 2.0; a text before). */
+  label: JobLabelSchema,
   plan: PlanSchema.optional(),
   draft: JobDraftSchema.optional(),
   /** The plugin task a `pluginTask` job runs (F-21); its input stays on the server. */

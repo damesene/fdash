@@ -42,7 +42,7 @@ describe("retrying a failed job", () => {
       id: "t" as JobId,
       ownerId: "owner" as UserId,
       task: { pluginId: "x", taskName: "y", input: null, pluginVersion: "1.0.0" },
-      label: "Task",
+      label: { kind: "plugin", pluginId: "x", title: "Task" },
       now: 1,
     });
     expect(checkRetryable({ ...task, status: "failed" })).toMatchObject({

@@ -33,6 +33,7 @@ import { useCoreClient } from "../core-client-context.tsx";
 import { errorText } from "../errors/error-text.ts";
 import type { useFileActions } from "../files/use-file-actions.ts";
 import type { useFolderPicker } from "../folder-picker/use-folder-picker.ts";
+import { jobName } from "../jobs/job-label-text.ts";
 import { openFileOrMount } from "../panel/open-file.ts";
 import { listingQueryKey, rootsQueryKey } from "../panel/use-panel-view.ts";
 import { usePlugins } from "../plugins/use-plugins.ts";
@@ -217,7 +218,7 @@ export function useShellContext(deps: ShellContextDeps) {
     invokePluginCommand: plugins.invoke,
     showJobReport: (jobId) => {
       const job = deps.jobs.find((known) => known.id === jobId);
-      if (job !== undefined) plugins.showReport(jobId, job.label);
+      if (job !== undefined) plugins.showReport(jobId, jobName(t, job.label));
     },
     reviewJobPlan: (_jobId, planId) => plugins.reviewPlan(planId),
     bookmarks: deps.bookmarks,

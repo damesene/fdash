@@ -4,7 +4,7 @@
  * started", with Start and "Discard"; owner decisions 2026-12-20 and 2026-12-21); this module reads them from
  * the user's job list (kept current by events) and decides what the commands offer.
  */
-import type { JobDto, VfsPathDto } from "@fdash/contracts";
+import type { JobDto, JobLabelDto, VfsPathDto } from "@fdash/contracts";
 
 export type DraftMode = "copy" | "cut";
 
@@ -13,6 +13,8 @@ export interface ClipboardDraft {
   readonly jobId: string;
   readonly mode: DraftMode;
   readonly sources: readonly VfsPathDto[];
+  /** What it holds, as the core describes it (rendered by `job-label.ts`). */
+  readonly label: JobLabelDto;
   readonly createdAt: number;
 }
 
@@ -26,6 +28,7 @@ export function clipboardDrafts(jobs: readonly JobDto[]): readonly ClipboardDraf
       jobId: job.id,
       mode: job.draft.mode,
       sources: job.draft.sources,
+      label: job.label,
       createdAt: job.createdAt,
     });
   }

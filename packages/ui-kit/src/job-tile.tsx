@@ -18,6 +18,8 @@ export interface JobTileItem {
   readonly id: string;
   /** The short label shown, truncated with an ellipsis ("Copy · 3 items"). */
   readonly label: string;
+  /** The tile's accessible name and tooltip, the long label (`Copy "a.txt" to /work/dst`). */
+  readonly name: string;
   /**
    * `waiting`: not started (tinted); `failed`: failed or interrupted (danger tint and border);
    * `muted`: cancelled (muted text).
@@ -107,7 +109,7 @@ export function JobTile({
       : Math.round(Math.min(1, Math.max(0, progress.fraction)) * 100);
   return (
     <li
-      aria-label={item.label}
+      aria-label={item.name}
       data-job-id={item.id}
       aria-current={current ? "true" : undefined}
       className={tile({ tone: item.tone, shape })}
@@ -140,7 +142,7 @@ export function JobTile({
         <Button
           variant="ghost"
           aria-label={details.name}
-          title={item.label}
+          title={item.name}
           onClick={() => run(details)}
           className={cn(
             "h-full min-w-0 flex-1 justify-start rounded-none border-0 text-[color:inherit] focus-visible:ring-inset",

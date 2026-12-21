@@ -1,4 +1,4 @@
-import type { JobDto, VfsPathDto } from "@fdash/contracts";
+import type { JobDto, JobLabelDto, VfsPathDto } from "@fdash/contracts";
 import type { ClipboardActions, ClipboardDraft, CoreClientError, DraftMode } from "@fdash/web-core";
 import { useQueryClient } from "@tanstack/react-query";
 import { useMemo, useRef, useState } from "react";
@@ -15,8 +15,8 @@ export interface DraftChoiceRequest {
 export interface ClipboardEvents {
   /** Items went to the clipboard (a new or an extended draft): the selection did its job. */
   readonly onStored: (mode: DraftMode, count: number) => void;
-  /** A paste started as a job (its label). */
-  readonly onPasted: (label: string) => void;
+  /** A paste started as a job (its label, which the app renders). */
+  readonly onPasted: (label: JobLabelDto) => void;
   readonly onFailed: (error: CoreClientError) => void;
 }
 

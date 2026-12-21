@@ -16,6 +16,7 @@ export {
   type JobActionKind,
   type JobsContext,
 } from "./job-commands.ts";
+export { jobLabelLong, jobLabelShort, type Translate } from "./job-label.ts";
 export { JOB_CHIP_LINGER_MS, lingeringJobs, nextLingerChange } from "./job-linger.ts";
 export {
   applyJobEvent,

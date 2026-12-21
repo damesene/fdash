@@ -6,6 +6,7 @@ export * from "./http/query-string.ts";
 export * from "./http/route.ts";
 export * from "./http/routes.ts";
 export * from "./ipc/worker-protocol.ts";
+export * from "./job-label.ts";
 export * from "./jobs.ts";
 export * from "./path-text.ts";
 export * from "./plans.ts";

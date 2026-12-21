@@ -55,6 +55,15 @@ export {
   MAX_DRAFT_SOURCES,
 } from "./job-factory.ts";
 export {
+  draftLabel,
+  type JobLabel,
+  type JobLabelItems,
+  type JobLabelKind,
+  labelItems,
+  MAX_LABEL_NAMES,
+  planLabel,
+} from "./job-label.ts";
+export {
   buildRetryPlan,
   checkRetryable,
   markRetried,

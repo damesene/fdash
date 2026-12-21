@@ -6,7 +6,7 @@ const job = {
   id: "j1",
   kind: "plan",
   status: "queued",
-  label: "Copy",
+  label: { kind: "copy", items: { names: ["a"], count: 1 } },
   progress: { phase: "scanning", bytesDone: 0, itemsDone: 0 },
   createdAt: 1,
   attempt: 1,

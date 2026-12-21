@@ -25,7 +25,7 @@ const plan = {
   requiresConfirmation: false,
   expiresAt: 9,
 };
-const job = { id: "j1", label: 'Copy "a.txt"', status: "queued" };
+const job = { id: "j1", label: { kind: "text", text: 'Copy "a.txt"' }, status: "queued" };
 
 /** A promise the test settles. */
 function deferred<T>() {
@@ -40,7 +40,7 @@ function events(): FileActionEvents & { readonly log: string[] } {
   const log: string[] = [];
   return {
     log,
-    onStarted: (label) => void log.push(`started ${label}`),
+    onStarted: (label) => void log.push(`started ${label.kind === "text" ? label.text : label.kind}`),
     onUploading: (count) => void log.push(`uploading ${count}`),
     onUploaded: (outcome, total) =>
       void log.push(`uploaded ${outcome.uploaded}/${total}, ${outcome.errors.length} failed`),

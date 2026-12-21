@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import type { ClipboardEvents } from "../clipboard/use-clipboard.ts";
 import { errorText, failureText } from "../errors/error-text.ts";
 import type { FileActionEvents } from "../files/use-file-actions.ts";
+import { jobName } from "../jobs/job-label-text.ts";
 import type { SettingsPatch, useSaveSettings } from "../settings/use-settings.ts";
 import { useStatusMessages } from "./use-status-messages.ts";
 
@@ -24,7 +25,7 @@ export function useShellNotices(options: {
 
   const fileEvents = useMemo(
     (): FileActionEvents => ({
-      onStarted: (label) => setNotice(t("jobs.started", { label })),
+      onStarted: (label) => setNotice(t("jobs.started", { label: jobName(t, label) })),
       onUploading: (count) => setNotice(t("upload.running", { count })),
       onUploaded: ({ uploaded, errors, unreadable }, total) => {
         const first = errors[0];
@@ -50,7 +51,7 @@ export function useShellNotices(options: {
       clearSelection();
       setNotice(t(mode === "copy" ? "clipboard.copied" : "clipboard.cut", { count }));
     },
-    onPasted: (label) => setNotice(t("jobs.started", { label })),
+    onPasted: (label) => setNotice(t("jobs.started", { label: jobName(t, label) })),
     onFailed: (error) => setNotice(t("clipboard.failed", { message: errorText(t, error) }), "error"),
   };
 

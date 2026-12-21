@@ -84,7 +84,9 @@ describe("clipboard draft routes", () => {
     });
     expect(JobSchema.parse(added.json()).draft).toMatchObject({ kind: "transfer", sources: { length: 2 } });
     const listed = await app.inject({ method: "GET", url: "/api/v1/jobs?status=draft" });
-    expect(listed.json()).toMatchObject({ jobs: [{ id: created.id, label: "Copy 2 item(s)" }] });
+    expect(listed.json()).toMatchObject({
+      jobs: [{ id: created.id, label: { kind: "copy", items: { count: 2 } } }],
+    });
     expect(deps.events.ofType("job.updated").filter((event) => event.job.id === created.id)).toHaveLength(2);
   });
 

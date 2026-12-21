@@ -1,25 +1,30 @@
 import { type DomainError, domainError } from "./errors.ts";
 import type { JobId, UserId } from "./ids.ts";
 import { INITIAL_PROGRESS, type Job, type JobTask } from "./job.ts";
+import { draftLabel, type JobLabel, planLabel } from "./job-label.ts";
 import { transitionJob } from "./job-state-machine.ts";
 import { pathKey } from "./path-key.ts";
 import type { Plan } from "./plan.ts";
 import { err, ok, type Result } from "./result.ts";
 import type { RootKey, VfsPath } from "./vfs-path.ts";
 
-/** A queued job executing a plan. */
+/**
+ * A queued job executing a plan, labelled with what the plan does (`planLabel`) unless `label` is
+ * given (a retry keeps the label of the job it retries).
+ */
 export function createPlanJob(input: {
   readonly id: JobId;
   readonly ownerId: UserId;
   readonly plan: Plan;
   readonly now: number;
+  readonly label?: JobLabel;
 }): Job {
   return {
     id: input.id,
     kind: "plan",
     status: "queued",
     ownerId: input.ownerId,
-    label: input.plan.title,
+    label: input.label ?? planLabel(input.plan),
     plan: input.plan,
     progress: INITIAL_PROGRESS,
     createdAt: input.now,
@@ -39,7 +44,7 @@ export function createPluginTaskJob(input: {
   readonly id: JobId;
   readonly ownerId: UserId;
   readonly task: JobTask;
-  readonly label: string;
+  readonly label: JobLabel;
   readonly now: number;
 }): Job {
   return {
@@ -74,7 +79,7 @@ export function createDraftJob(input: {
     kind: "plan",
     status: "draft",
     ownerId: input.ownerId,
-    label: draftLabel(input.mode, sources.length),
+    label: draftLabel(input.mode, sources),
     draft: { kind: "transfer", mode: input.mode, sources },
     progress: INITIAL_PROGRESS,
     createdAt: input.now,
@@ -98,14 +103,15 @@ export function addToDraft(
   return ok({
     ...job,
     draft: { kind: "transfer", mode: job.draft.mode, sources: merged },
-    label: draftLabel(job.draft.mode, merged.length),
+    label: draftLabel(job.draft.mode, merged),
   });
 }
 
 /**
  * Starting a draft that is used up by its first start turns the draft itself into the queued job
  * that executes `plan`: pasting a cut draft, starting a plan template. A copy draft stays (each
- * paste is a new job).
+ * paste is a new job). A pasted cut draft is labelled by its plan (now with the target); a plan
+ * template keeps its label.
  */
 export function consumeDraft(job: Job, plan: Plan, now: number): Result<Job, DomainError> {
   const draft = job.draft;
@@ -120,11 +126,7 @@ export function consumeDraft(job: Job, plan: Plan, now: number): Result<Job, Dom
   if (!queued.ok) {
     return queued;
   }
-  return ok({ ...queued.value, plan, label: plan.title });
-}
-
-function draftLabel(mode: "copy" | "cut", count: number): string {
-  return `${mode === "copy" ? "Copy" : "Cut"} ${count} item(s)`;
+  return ok({ ...queued.value, plan, label: draft.kind === "transfer" ? planLabel(plan) : job.label });
 }
 
 function tooManySources(count: number): Result<never, DomainError> {

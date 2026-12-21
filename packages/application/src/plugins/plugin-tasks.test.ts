@@ -101,7 +101,7 @@ const task = (pluginVersion = "2.0.0", pluginId = "checksum", id = "job-1") =>
     id: id as JobId,
     ownerId: OWNER_IDENTITY.id,
     task: { pluginId, taskName: "hash", input: { n: 1 }, pluginVersion },
-    label: "Hash",
+    label: { kind: "plugin", pluginId, title: "Hash" },
     now: 0,
   });
 const exit = { type: "exited", reason: "completed", exitCode: 0, signal: null } as const;

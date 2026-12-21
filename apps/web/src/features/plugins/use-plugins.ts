@@ -13,6 +13,7 @@ import type { AppContext } from "../../ui/app-shell-parts.ts";
 import { callValue } from "../core-call.ts";
 import { useCoreClient } from "../core-client-context.tsx";
 import { errorText } from "../errors/error-text.ts";
+import { jobName } from "../jobs/job-label-text.ts";
 import { rememberJob } from "../jobs/use-jobs.ts";
 import type { PostMessage } from "../shell/use-status-messages.ts";
 import { pluginsQueryKey } from "./plugin-keys.ts";
@@ -69,7 +70,7 @@ export function usePlugins(deps: PluginDeps) {
           return;
         case "task":
           rememberJob(queryClient, result.job);
-          setNotice(t("plugins.taskStarted", { label: result.job.label }));
+          setNotice(t("plugins.taskStarted", { label: jobName(t, result.job.label) }));
           return;
         case "plan":
           setPreview(result.plan);
@@ -77,7 +78,7 @@ export function usePlugins(deps: PluginDeps) {
         case "draft":
           // A job waiting for Start (ADR-0027): its chip shows on the jobs bar.
           rememberJob(queryClient, result.job);
-          setNotice(t("plugins.draftCreated", { label: result.job.label }));
+          setNotice(t("plugins.draftCreated", { label: jobName(t, result.job.label) }));
           return;
         case "openPath":
           openFolder(result.path);

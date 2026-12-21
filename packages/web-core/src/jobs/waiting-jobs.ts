@@ -4,32 +4,20 @@
  * show alike, as "Not started" chips and rows with Start and Discard; Start runs any of them into
  * the folder of the active tab (`job.start`), Discard removes it (`job.discard`).
  */
-import type { JobDto } from "@fdash/contracts";
-import { type ClipboardDraft, clipboardDrafts } from "../clipboard/clipboard.ts";
+import type { JobDto, JobLabelDto } from "@fdash/contracts";
 
 export interface WaitingJob {
   readonly jobId: string;
-  /** The core's label; a clipboard draft's label is made from `clipboard` by the app (translated). */
-  readonly label: string;
+  /** What it will do, as the core describes it (rendered by `job-label.ts`). */
+  readonly label: JobLabelDto;
   readonly createdAt: number;
-  /** What a clipboard draft holds; absent for a plugin's waiting job. */
-  readonly clipboard?: ClipboardDraft;
 }
 
 /** Every job waiting for Start, newest first. */
 export function waitingJobs(jobs: readonly JobDto[]): readonly WaitingJob[] {
-  const clipboard = new Map(clipboardDrafts(jobs).map((draft) => [draft.jobId, draft]));
   return jobs
     .filter((job) => job.status === "draft")
-    .map((job) => {
-      const draft = clipboard.get(job.id);
-      return {
-        jobId: job.id,
-        label: job.label,
-        createdAt: job.createdAt,
-        ...(draft === undefined ? {} : { clipboard: draft }),
-      };
-    })
+    .map((job) => ({ jobId: job.id, label: job.label, createdAt: job.createdAt }))
     .sort((a, b) => b.createdAt - a.createdAt || (a.jobId < b.jobId ? -1 : 1));
 }
 

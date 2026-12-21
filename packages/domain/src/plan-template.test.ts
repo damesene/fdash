@@ -26,9 +26,19 @@ const input = {
 };
 
 describe("plan templates", () => {
-  it("wait as a draft job labelled with their title", () => {
-    const job = unwrap(createTemplateDraftJob(input));
-    expect(job).toMatchObject({ status: "draft", kind: "plan", label: "Unpack backup.zip", createdAt: 5 });
+  it("wait as a draft job labelled as the plugin's, with their title and the command", () => {
+    const job = unwrap(createTemplateDraftJob({ ...input, commandId: "archive-zip.unpack" }));
+    expect(job).toMatchObject({
+      status: "draft",
+      kind: "plan",
+      label: {
+        kind: "plugin",
+        pluginId: "archive-zip",
+        commandId: "archive-zip.unpack",
+        title: "Unpack backup.zip",
+      },
+      createdAt: 5,
+    });
     expect(job.draft).toMatchObject({
       kind: "planTemplate",
       pluginId: "archive-zip",
@@ -72,7 +82,12 @@ describe("plan templates", () => {
     ]);
     // Used up by its first start, like a cut draft.
     const queued = unwrap(consumeDraft(job, plan, 9));
-    expect(queued).toMatchObject({ id: "j1", status: "queued", plan, label: "Unpack backup.zip" });
+    expect(queued).toMatchObject({
+      id: "j1",
+      status: "queued",
+      plan,
+      label: { kind: "plugin", pluginId: "archive-zip", title: "Unpack backup.zip" },
+    });
     expect(consumeDraft(queued, plan, 10).ok).toBe(false);
   });
 });

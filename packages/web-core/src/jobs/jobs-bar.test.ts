@@ -1,4 +1,4 @@
-import type { JobDto } from "@fdash/contracts";
+import type { JobDto, JobLabelDto } from "@fdash/contracts";
 import { describe, expect, it } from "vitest";
 import { jobsSummary } from "./job-cards.ts";
 import { jobsBarAllItem, jobsBarItems } from "./jobs-bar.ts";
@@ -10,7 +10,7 @@ function job(id: string, status: JobDto["status"], createdAt: number, extra: Par
     id,
     kind: "plan",
     status,
-    label: `Job ${id}`,
+    label: { kind: "text", text: `Job ${id}` },
     progress: { phase: "working", bytesDone: 0, itemsDone: 0 },
     createdAt,
     attempt: 1,
@@ -18,9 +18,12 @@ function job(id: string, status: JobDto["status"], createdAt: number, extra: Par
   };
 }
 
+const copyLabel: JobLabelDto = { kind: "copy", items: { names: ["a.txt"], count: 1 } };
+const unpackLabel: JobLabelDto = { kind: "plugin", pluginId: "archive-zip", title: "Unpack backup.zip" };
+
 const draft = (id: string, createdAt: number) =>
   job(id, "draft", createdAt, {
-    label: "Copy 1 item",
+    label: copyLabel,
     draft: { kind: "transfer", mode: "copy", sources: [source] },
   });
 
@@ -46,9 +49,9 @@ describe("jobsBarItems", () => {
     ]);
   });
 
-  it("shows a plugin's waiting job like a clipboard draft, with the core's label and no clipboard", () => {
+  it("shows a plugin's waiting job like a clipboard draft, with the core's label", () => {
     const unpack = job("u", "draft", 9, {
-      label: "Unpack backup.zip",
+      label: unpackLabel,
       draft: {
         kind: "planTemplate",
         pluginId: "archive-zip",
@@ -61,13 +64,13 @@ describe("jobsBarItems", () => {
     expect(item).toEqual({
       jobId: "u",
       kind: "notStarted",
-      label: "Unpack backup.zip",
+      label: unpackLabel,
       createdAt: 9,
       leadCommandId: "job.start",
       endCommandId: "job.discard",
       detailsCommandId: "job.showDetails",
     });
-    expect(other?.draft).toMatchObject({ jobId: "d", mode: "copy" });
+    expect(other).toMatchObject({ jobId: "d", label: copyLabel });
     expect(jobsSummary([draft("d", 5), unpack]).waiting).toBe(2);
   });
 
@@ -163,15 +166,14 @@ describe("jobsBarItems", () => {
     expect(jobsSummary(jobs).failed).toBe(0);
   });
 
-  it("carries a running job's progress and a draft's sources", () => {
+  it("carries a running job's progress and each job's label", () => {
     const running = job("r", "running", 2, {
       progress: { phase: "working", bytesDone: 25, bytesTotal: 100, itemsDone: 0 },
     });
     const [first, second] = jobsBarItems([running, draft("d", 1)]);
     expect(first?.fraction).toBe(0.25);
-    expect(first?.label).toBe("Job r");
-    expect(second?.draft?.sources).toEqual([source]);
-    expect(second?.label).toBe("Copy 1 item");
+    expect(first?.label).toEqual({ kind: "text", text: "Job r" });
+    expect(second?.label).toEqual(copyLabel);
     expect(jobsBarItems([job("u", "running", 1)])[0]?.fraction).toBeUndefined();
   });
 });

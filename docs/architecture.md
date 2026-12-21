@@ -274,6 +274,24 @@ the new one on its chain. A retried job answers its retry again (idempotent per 
 jobs are retried; a failed plugin task is removed and started again from its command. The failed
 job stays in the history ("Failed: ...; retried"); the jobs bar shows only the retry.
 
+**Job labels** (owner decision 2026-12-21): the core never sends a finished sentence for a job.
+`Job.label` is a domain `JobLabel` (`job-label.ts`): `copy` or `move` (items, `target?`, absent while
+a clipboard draft waits; a cut draft is a `move`), `delete`, `rename` (`newName`), `newFolder`
+(`target`), `plugin` (`pluginId`, `commandId?`, `title`: the plugin's own wording, else its
+command's manifest title, and `items?`: the selection when the title does not name it) and `text`
+(a job stored before, with its old text). Items are the first `MAX_LABEL_NAMES` (2) entry names and
+the count. `planLabel` derives it from a plan (a core plan by its operations, a plugin plan by its
+title), `draftLabel` from a clipboard draft; a pasted cut draft is relabelled with its target, a
+plan template keeps its label and a retry keeps its failed job's. On the wire it is
+`JobLabelSchema` (API 2.0.0, `job.updated` payload version 3; names as path segments, the target as
+a structured path); in SQLite the column `label_json` (schema version 5, format `job-label`), with
+the old text column `label` kept for rows written before, which read as `text`. The web renders it
+in one place, web-core `jobs/job-label.ts`: `jobLabelShort` ("Copy · a.txt", "Copy · a.txt, b.txt",
+"Copy · 12 items", "Unpack backup.zip") for chips and the first line of a jobs list row, and
+`jobLabelLong` (`Copy "a.txt" to /work/dst`; the short form while there is no target) for
+accessible names, tooltips, the row's second line, outcome cards and status messages, with words
+from `jobLabel.*` (apps/web `features/jobs/job-label-text.ts` passes i18next's `t`).
+
 **Clear finished** (owner decision 2026-12-21): `ClearFinishedJobs` (`POST /jobs/clear-finished`,
 API 1.3) removes the user's `succeeded` and `cancelled` jobs through `JobScheduler.discard`, each
 with `job.removed`, after asking the `AccessPolicy` (`control`) for each; failed, interrupted,

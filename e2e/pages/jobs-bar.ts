@@ -17,8 +17,9 @@ const JOBS_BUTTON = /^(All jobs|Jobs)( \(|$)/;
 
 /**
  * The jobs row (owner decisions 2026-12-21): a region "Pending jobs" above the status lines while
- * something is not finished (across both panels on a desktop), with a chip (a list item named by
- * its label) per job, newest on the left. The jobs button ("All jobs" on a desktop, "Jobs" on a
+ * something is not finished (across both panels on a desktop), with a chip per job, newest on the
+ * left: it shows the job's short label ("Copy · a.txt") and is a list item named by the long one
+ * (`Copy "a.txt" to /work/dst`; a draft waiting for Start, without a target yet, by the short one). The jobs button ("All jobs" on a desktop, "Jobs" on a
  * phone, named with its counts) sits at the end of the status line, always there.
  * A job that ends well keeps its chip for 3 s in its final state ("<label>: Done", filled), then
  * the chip leaves.
