@@ -346,8 +346,9 @@ export class SingleLayout extends SinglePager {
    */
   /** The controls of the path row: the crumbs, Edit path, the bookmarks star and Path actions. */
   get pathRowTargets(): Locator {
+    // The root crumb is tapped over its left half only (`checks.expectRootCrumbTarget`).
     return this.pathBar
-      .getByRole("button")
+      .getByRole("button", { name: /^(?!Roots$)/ })
       .or(this.main.getByRole("button", { name: "Edit path" }))
       .or(this.main.getByRole("button", { name: "Bookmarks", exact: true }))
       .or(this.main.getByRole("button", { name: "Path actions" }));

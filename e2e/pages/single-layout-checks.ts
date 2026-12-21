@@ -118,8 +118,42 @@ export class SingleLayoutChecks {
   }
 
   /**
-   * The root crumb's `/` sits right before the crumb named `next` (owner decision 2026-12-21); its
-   * finger-wide hit area reaches to the left of it instead.
+   * The root crumb (owner decision 2026-12-21: tapped further left) keeps its `/` where it was, in
+   * the middle of its finger-wide area, and is hit over that area's left half, the whole row tall;
+   * the crumb after it lies over the right half.
+   */
+  async expectRootCrumbTarget(): Promise<void> {
+    const root = this.#main.getByRole("navigation").getByRole("button", { name: "Roots", exact: true });
+    const box = await root.boundingBox();
+    const slash = await root.evaluate(
+      (element: { firstElementChild: { getBoundingClientRect(): { right: number } } | null }) =>
+        element.firstElementChild?.getBoundingClientRect().right ?? 0,
+    );
+    if (box === null) throw new Error("The root crumb has no box");
+    expect(box.width, "root crumb width").toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+    expect(Math.abs(slash - (box.x + box.width / 2)), "the / ends in the middle").toBeLessThanOrEqual(1);
+    const half = MIN_TOUCH_TARGET_PX / 2;
+    const y = box.y + box.height / 2;
+    const reachY = PATH_ROW_HEIGHT_PX / 2 - 1;
+    for (const [x, py] of [
+      [box.x + 2, y],
+      [box.x + half - 2, y],
+      [box.x + half / 2, y - reachY],
+      [box.x + half / 2, y + reachY],
+    ] as const) {
+      const hit = await root.evaluate(
+        (element: HitElement, [px, ppy]: readonly [number, number]) => {
+          const at = element.ownerDocument.elementFromPoint(px, ppy);
+          return at !== null && (at === element || element.contains(at));
+        },
+        [x, py] as const,
+      );
+      expect(hit, `root crumb hit at ${Math.round(x)},${Math.round(py)}`).toBe(true);
+    }
+  }
+
+  /**
+   * The root crumb's `/` sits right before the crumb named `next` (owner decision 2026-12-21).
    */
   async expectRootCrumbJoins(next: string): Promise<void> {
     await expectRootCrumbJoins(this.#main.getByRole("navigation"), "Roots", next);

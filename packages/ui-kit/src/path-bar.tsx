@@ -163,7 +163,15 @@ export function PathBar(props: PathBarProps) {
         {/* On touch the list keeps room inside its scroll box for the crumbs' 44 px hit areas. */}
         <ol className="m-0 flex h-full flex-none list-none p-0 whitespace-nowrap coarse:gap-0 coarse:px-1">
           {props.crumbs.map((crumb, index) => (
-            <li key={crumb.key} className="flex max-w-full flex-none items-center">
+            <li
+              key={crumb.key}
+              className={cn(
+                "flex max-w-full flex-none items-center",
+                // On touch the crumb after the root starts at the root's centre and lies over the
+                // root's right half (owner decision 2026-12-21: the root is tapped further left).
+                index === 0 && "coarse:-mr-[calc(var(--fd-hit-area)/2)]",
+              )}
+            >
               {/* The first crumb is the `/` of the path; every later folder is preceded by one. */}
               {index > 1 ? (
                 <span aria-hidden="true" className="text-muted-fg">
@@ -181,9 +189,10 @@ export function PathBar(props: PathBarProps) {
                   // hit over its own area and never through its neighbour, which sits right next to it.
                   "max-w-56 min-w-0 border-0 px-0.5 coarse:min-w-(--fd-hit-area)",
                   // The root's `/` joins the first folder like the separators between later crumbs
-                  // (owner decision 2026-12-21): padded on the left only, drawn at its right edge,
-                  // so on touch its finger-wide area reaches to the left of it.
-                  index === 0 && "justify-end pr-0",
+                  // (owner decision 2026-12-21): its left padding stays, it has none on the right.
+                  // On touch it ends at the middle of its finger-wide area, so it stays where it
+                  // was and the next crumb, pulled over the right half, follows right after it.
+                  index === 0 && "justify-end pr-0 coarse:pr-[calc(var(--fd-hit-area)/2)]",
                   // The folder shown stands out; the rest of the trail, above and below it, is muted.
                   index === current ? "font-semibold" : "text-muted-fg hover:text-fg",
                 )}
