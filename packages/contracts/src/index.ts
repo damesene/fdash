@@ -1,6 +1,7 @@
 export * from "./common.ts";
 export * from "./config.ts";
 export * from "./entries.ts";
+export * as pluginRuntime from "./generated/plugin-runtime.ts";
 export * from "./http/query-string.ts";
 export * from "./http/route.ts";
 export * from "./http/routes.ts";
@@ -14,6 +15,8 @@ export * from "./plugins/manifest.ts";
 export * from "./plugins/plugin-dto.ts";
 export * from "./plugins/rpc.ts";
 export type * from "./plugins/runtime.ts";
+export * from "./plugins/runtime-envelope.ts";
+export * from "./plugins/runtime-paths.ts";
 export * from "./settings.ts";
 export * from "./system.ts";
 export * from "./versioning.ts";

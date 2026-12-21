@@ -1,0 +1,7 @@
+{
+  "name": "@fdash/wit-codegen",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Generates the plugin runtime TypeScript types and zod schemas from the WIT in @fdash/contracts (ADR-0023).",
+  "type": "module"
+}

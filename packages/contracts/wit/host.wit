@@ -1,0 +1,179 @@
+package fdash:plugin@0.1.0;
+
+// Interfaces the host offers a plugin (imports of the plugin). A context that does not offer one
+// (for example `http` outside a task) answers its requests with `unsupported`.
+
+/// Structured logging; the host adds the plugin id and the job id.
+interface log {
+  use types.{json};
+
+  enum log-level {
+    debug,
+    info,
+    warn,
+    error,
+  }
+
+  /// One-way. Never log file content or secrets.
+  write: func(level: log-level, message: string, fields: option<json>);
+}
+
+/// The plugin's key-value store (ADR-0020): `global` is shared by the instance, `user` belongs to
+/// the caller of the call `call`.
+interface kv {
+  use types.{call-id, json, plugin-error};
+
+  enum kv-scope {
+    global,
+    user,
+  }
+
+  get: func(call: call-id, scope: kv-scope, key: string) -> result<option<json>, plugin-error>;
+  set: func(call: call-id, scope: kv-scope, key: string, value: json) -> result<_, plugin-error>;
+  delete: func(call: call-id, scope: kv-scope, key: string) -> result<_, plugin-error>;
+  /// Keys in the scope, sorted, optionally only those starting with `prefix`.
+  %list: func(call: call-id, scope: kv-scope, prefix: option<string>) -> result<list<string>, plugin-error>;
+}
+
+/// The plugin's settings (manifest `contributes.settings`), secrets included; server side only.
+interface settings {
+  use types.{call-id, json, plugin-error};
+
+  get: func(call: call-id) -> result<json, plugin-error>;
+}
+
+/// The file a VFS provider opened (plugin host and plan jobs). It is read at any offset through
+/// the core, also when it lies inside another mount; the plugin never gets an OS path.
+interface source {
+  use types.{call-id, mount-id, plugin-error, stream-id};
+
+  /// Up to `length` bytes from `offset` on a new stream; fewer only at the end of the file.
+  read: func(call: call-id, mount: mount-id, offset: u64, length: u64) -> result<stream-id, plugin-error>;
+}
+
+/// Read-only files: anything the plugin's `fs` permission allows in a task, only the inputs (and
+/// items below them) in an operation.
+interface files {
+  use types.{call-id, entry, listing, plugin-error, stream-id, vfs-path};
+
+  stat: func(call: call-id, path: vfs-path) -> result<entry, plugin-error>;
+  list-dir: func(call: call-id, path: vfs-path, cursor: option<string>) -> result<listing, plugin-error>;
+  /// The file's bytes from `offset` (default 0), at most `length` (default: to the end).
+  read: func(call: call-id, path: vfs-path, offset: option<u64>, length: option<u64>) -> result<stream-id, plugin-error>;
+}
+
+/// Writing the declared outputs of a plugin operation (plan jobs only).
+interface outputs {
+  use types.{call-id, plugin-error, stream-id, time-ms, vfs-path};
+
+  enum output-decision {
+    /// Write the bytes into `stream`; the core renames the file into place when the stream ends.
+    write,
+    /// The plan's conflict policy skips this item: abort the stream and go on.
+    skip,
+  }
+
+  /// Creates a directory below a directory output.
+  mkdir: func(call: call-id, path: vfs-path) -> result<_, plugin-error>;
+  /// Starts one output file. `stream` is a stream the plugin opened with `bytes.open` for this
+  /// call; the core writes it into a partial file and resolves conflicts first.
+  begin: func(call: call-id, path: vfs-path, %stream: stream-id, mtime-ms: option<time-ms>) -> result<output-decision, plugin-error>;
+}
+
+/// Progress and questions of a task or an operation (jobs only).
+interface job {
+  use types.{call-id, json, plugin-error};
+
+  enum progress-phase {
+    scanning,
+    working,
+  }
+
+  record progress-update {
+    phase: option<progress-phase>,
+    items-done: option<u64>,
+    items-total: option<u64>,
+    bytes-done: option<u64>,
+    bytes-total: option<u64>,
+    /// What is being worked on, for display.
+    current: option<string>,
+  }
+
+  record choice {
+    id: string,
+    label: string,
+  }
+
+  /// A question to the user; the job waits (`waitingInput`) until it is answered.
+  record question {
+    title: string,
+    message: string,
+    choices: list<choice>,
+    default-choice: option<string>,
+    /// Optional JSON Schema form shown with the question (brief 8.6 subset).
+    form: option<json>,
+  }
+
+  record answer {
+    choice: string,
+    form-values: option<json>,
+  }
+
+  /// One-way; the host throttles and doubles as the heartbeat.
+  progress: func(call: call-id, update: progress-update);
+  /// Fails with `cancelled` when the job is cancelled while waiting.
+  ask: func(call: call-id, question: question) -> result<answer, plugin-error>;
+}
+
+/// HTTP for tasks, limited to the manifest's `permissions.network` hosts.
+interface http {
+  use types.{call-id, plugin-error, stream-id};
+
+  record http-header {
+    name: string,
+    value: string,
+  }
+
+  variant http-body {
+    text(string),
+    %stream(stream-id),
+  }
+
+  record http-request {
+    method: string,
+    url: string,
+    headers: list<http-header>,
+    body: option<http-body>,
+    timeout-ms: option<u32>,
+  }
+
+  /// The body always arrives on a stream; consume or cancel it.
+  record http-response {
+    status: u16,
+    headers: list<http-header>,
+    body: stream-id,
+  }
+
+  fetch: func(call: call-id, request: http-request) -> result<http-response, plugin-error>;
+}
+
+/// @local
+/// Bytes of the streams named in messages. Implemented inside the plugin process by the runtime on
+/// the process link; never a message itself. An outgoing stream is announced to the host when it is
+/// opened, so the host reads it while the plugin writes.
+interface bytes {
+  use types.{call-id, plugin-error, stream-id};
+
+  /// Opens an outgoing stream for the call `call` (a `vfs.read` result, an output, a request body).
+  open: func(call: call-id) -> result<stream-id, plugin-error>;
+  /// The next chunk of an incoming stream, at most `max-bytes`; empty at the end.
+  read: func(%stream: stream-id, max-bytes: u32) -> result<list<u8>, plugin-error>;
+  /// Stops reading an incoming stream; its remaining bytes are dropped.
+  cancel: func(%stream: stream-id);
+  /// Appends to an outgoing stream; waits while the reader is behind.
+  write: func(%stream: stream-id, data: list<u8>) -> result<_, plugin-error>;
+  /// Ends an outgoing stream normally.
+  finish: func(%stream: stream-id) -> result<_, plugin-error>;
+  /// Ends an outgoing stream as failed.
+  abort: func(%stream: stream-id);
+}

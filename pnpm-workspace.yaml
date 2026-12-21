@@ -3,6 +3,7 @@ packages:
   - packages/*
   - plugins/*
   - tooling/architecture
+  - tooling/wit-codegen
 minimumReleaseAgeExclude:
   - globster@1.0.2
   - knip@6.57.0

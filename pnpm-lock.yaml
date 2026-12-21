@@ -441,6 +441,8 @@ importers:
 
   tooling/architecture: {}
 
+  tooling/wit-codegen: {}
+
 packages:
 
   '@babel/code-frame@7.29.20':
