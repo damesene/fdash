@@ -87,6 +87,23 @@ export class JobsDrawer {
     await expect(this.job(label)).toContainText(status);
   }
 
+  /**
+   * A row's second line says when the job ran after its state (owner decision 2026-12-21), the
+   * time alone for today in the browser's locale ("Done · 4:42 PM" in en-US); `status` is how the
+   * state starts ("Failed" for "Failed: Permission denied.").
+   */
+  async expectRanToday(label: string | RegExp, status: string): Promise<void> {
+    const escaped = status.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    await expect(this.job(label)).toContainText(new RegExp(`${escaped}[^·]* · \\d{1,2}:\\d{2}( [AP]M)?`));
+  }
+
+  /** The id of the job a row shows; a job that starts keeps it (owner decision 2026-12-21). */
+  async jobId(label: string | RegExp): Promise<string> {
+    const id = await this.job(label).getAttribute("data-job-id");
+    if (id === null) throw new Error(`The row ${String(label)} names no job`);
+    return id;
+  }
+
   /** A job's action button; its accessible name names the job (`Cancel Copy "a.txt" to /work/dst`). */
   action(label: string, action: "Cancel" | "Retry" | "Remove" | "Answer" | "Report" | "Review"): Locator {
     return this.job(label).getByRole("button", { name: `${action} ${label}`, exact: true });

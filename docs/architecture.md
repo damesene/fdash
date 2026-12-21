@@ -281,7 +281,7 @@ a clipboard draft waits; a cut draft is a `move`), `delete`, `rename` (`newName`
 command's manifest title, and `items?`: the selection when the title does not name it) and `text`
 (a job stored before, with its old text). Items are the first `MAX_LABEL_NAMES` (2) entry names and
 the count. `planLabel` derives it from a plan (a core plan by its operations, a plugin plan by its
-title), `draftLabel` from a clipboard draft; a pasted cut draft is relabelled with its target, a
+title), `draftLabel` from a clipboard draft; a pasted clipboard draft is relabelled with its target, a
 plan template keeps its label and a retry keeps its failed job's. On the wire it is
 `JobLabelSchema` (API 2.0.0, `job.updated` payload version 3; names as path segments, the target as
 a structured path); in SQLite the column `label_json` (schema version 5, format `job-label`), with
@@ -308,7 +308,8 @@ outcome `draft`). `StartDraft` (`POST /jobs/drafts/:id/start`, API 1.2, idempote
 waiting job into `targetDir`: a clipboard draft like a paste (`ask` unless told otherwise), a
 template as its plugin's plan (`materializeTemplate`) checked like any submitted plan
 (`checkedPlan`) and run at once with its own conflict policy, the draft itself becoming the job
-(`JobScheduler.consumeDraft`, as for a cut draft). Templates expire, are discarded and are listed
+(`JobScheduler.consumeDraft`, as for a pasted clipboard draft: every draft, copy, cut or template, is
+used up by its first paste or Start and keeps its id, owner decision 2026-12-21, API 2.1.0). Templates expire, are discarded and are listed
 like clipboard drafts; the stored `draft_json` (format 2) carries `kind`, and `job.updated` is
 payload version 2. In the web, `jobs/waiting-jobs.ts` lists every waiting job; `job.start` (through
 `/start`) and `job.discard` act on any of them, while `clipboardDrafts` and Ctrl+V see only
@@ -472,7 +473,10 @@ glyphs), the same for its chip and its row in the list. The jobs bar is web-core
 that ended well a moment ago, which `jobs/job-linger.ts` keeps for `JOB_CHIP_LINGER_MS`;
 `jobsBarAllItem`, the jobs button's counts); the list is `jobs/jobs-panel-list.ts`
 (pending, then finished, each newest first). Both are translated by `ui/jobs-bar-model.ts`
-(`jobTileItem`) and `ui/job-items.ts` (rows with a second detail line) and drawn by ui-kit
+(`jobTileItem`) and `ui/job-items.ts` (rows with a second detail line: the state, then when the job
+ran, web-core `jobTime`: ended, started or created, written short by web-core `createDateFormat`,
+`listing/date-format.ts`, which the file list's dates use too: the time alone today, else the day
+with it, owner decision 2026-12-21) and drawn by ui-kit
 `JobTile`: `JobsBar` draws as many chips as fit at `--fd-job-chip-min` (measured in the
 primitive), `JobsDrawer` the rows under "Pending" and "Finished" below its heading row ("Jobs" and "Clear
 finished" at its end: `jobs.clearFinished`, `ClearFinishedButton`), which stays put while only the
@@ -495,7 +499,10 @@ error where something failed); web-core `status/status-messages.ts` decides what
 (`statusLineMessage`: the posted message while it lasts, an info `STATUS_INFO_MS`, an error until
 dismissed, else the first standing one from `standingMessages`: reconnecting, settings that could
 not load, invalid keys) and `status/status-commands.ts` acts on it (`status.openMessage` opens
-the jobs list and dismisses it, `status.dismissMessage`). `LayoutProps.status` carries it; ui-kit
+the jobs list and dismisses it, `status.dismissMessage`). An explicit reload (`view.refresh`: the
+key, the action bar, a menu, pull to refresh) posts an info when the listing loaded
+(`BrowseContext.reloaded`, "Reloaded /work/dst", "Roots reloaded"); automatic reloads from live
+events post nothing, a failed reload shows its error in the panel. `LayoutProps.status` carries it; ui-kit
 `StatusLine` draws a panel's count (`PanelCount`), the message (icon, text, ellipsis; a button
 when it can be opened, an X where the layout asks for one) and the jobs button at its end. The
 dual layout's status lines sit under the jobs row in a grid that follows the splitter (the right

@@ -10,6 +10,8 @@ const COPY_A: JobLabelDto = {
   items: { names: ["a.txt"], count: 1 },
   target: { rootId: "work", segments: ["dst"] },
 };
+/** Times as `@<ms>`, so a row's second line shows which time it took. */
+const at = (ms: number) => `@${ms}`;
 const plugin = (title: string): JobLabelDto => ({ kind: "plugin", pluginId: "p", title });
 
 function job(status: JobDto["status"], extra: Partial<JobDto> = {}): JobDto {
@@ -62,7 +64,7 @@ describe("job items", () => {
       label: { kind: "move", items: { names: ["Alien.mkv"], count: 1 } },
       draft: { kind: "transfer", mode: "cut", sources: [source("Alien.mkv")] },
     });
-    const running = job("running", { id: "r" });
+    const running = job("running", { id: "r", startedAt: 4 });
     const corner = {
       open: false,
       pinned: false,
@@ -83,15 +85,16 @@ describe("job items", () => {
       [running, copy, cut],
       () => undefined,
       (commandId, jobId) => (commandId === "job.start" ? jobId === "d2" : commandId === "job.cancel"),
+      at,
     );
     const [pending, finished] = model.sections;
     expect(pending?.title).toBe("Pending");
     expect(finished).toEqual({ title: "Finished", items: [] });
     // A row shows the short label; its second line starts with the long one when that says more.
     expect(pending?.items.map((item) => [item.label, item.detail])).toEqual([
-      ["Move · Alien.mkv", "Not started"],
-      ["Copy · 3 items", "Not started"],
-      ["Copy · a.txt", 'Copy "a.txt" to /work/dst · Running, 25 %'],
+      ["Move · Alien.mkv", "Not started · @3"],
+      ["Copy · 3 items", "Not started · @2"],
+      ["Copy · a.txt", 'Copy "a.txt" to /work/dst · Running, 25 % · @4'],
     ]);
     expect(pending?.items[2]?.name).toBe('Copy "a.txt" to /work/dst');
     // A row looks like its chip: the same glyphs, but its label is text, not a details button.
@@ -102,7 +105,7 @@ describe("job items", () => {
       tone: "waiting",
       lead: { commandId: "job.start", name: "Start Move · Alien.mkv here", icon: "start" },
       end: { commandId: "job.discard", name: "Discard Move · Alien.mkv", disabled: true },
-      detail: "Not started",
+      detail: "Not started · @3",
       actions: [],
     });
     expect(pending?.items[1]?.lead?.disabled).toBe(true);
@@ -118,30 +121,44 @@ describe("job items", () => {
       label: plugin("Checksums"),
       kind: "pluginTask",
       result: { report: { rows: 3 } },
+      startedAt: 6,
+      finishedAt: 7,
     });
-    const failed = job("failed", { id: "f", createdAt: 2, error: { code: "NO_SPACE", message: "x" } });
-    const cancelled = job("cancelled", { id: "c", createdAt: 3, label: plugin("Pack c") });
+    const failed = job("failed", {
+      id: "f",
+      createdAt: 2,
+      startedAt: 8,
+      finishedAt: 9,
+      error: { code: "NO_SPACE", message: "x" },
+    });
+    // Cancelled before it started: it ended all the same.
+    const cancelled = job("cancelled", { id: "c", createdAt: 3, finishedAt: 10, label: plugin("Pack c") });
     const sections = jobsSections(
       t,
       [report, failed, cancelled],
       (commandId) => commandId !== "job.reviewPlan",
+      at,
     );
     expect(sections.map((section) => section.items.map((item) => item.id))).toEqual([["f"], ["rep", "c"]]);
     expect(sections[0]?.items[0]).toMatchObject({
       tone: "failed",
       lead: { commandId: "job.retry", name: 'Retry Copy "a.txt" to /work/dst' },
       end: { commandId: "job.remove" },
-      detail: 'Copy "a.txt" to /work/dst · Failed: There is not enough space.',
+      detail: 'Copy "a.txt" to /work/dst · Failed: There is not enough space. · @9',
     });
     expect(sections[1]?.items[0]).toMatchObject({
       tone: "plain",
       marker: "done",
       progress: { label: "Progress of Checksums", fraction: 1 },
       end: { commandId: "job.remove", name: "Remove Checksums" },
-      detail: "Done",
+      detail: "Done · @7",
       actions: [{ id: "job.showReport", label: "Report", name: "Report Checksums" }],
     });
-    expect(sections[1]?.items[1]).toMatchObject({ tone: "muted", marker: "cancelled", detail: "Cancelled" });
+    expect(sections[1]?.items[1]).toMatchObject({
+      tone: "muted",
+      marker: "cancelled",
+      detail: "Cancelled · @10",
+    });
   });
 
   it("put the item being worked on and the counts on a running row's second line", () => {
@@ -155,9 +172,10 @@ describe("job items", () => {
         currentItem: { rootId: "work", segments: ["src", "b.txt"] },
       },
     });
-    const [pending] = jobsSections(t, [running], () => true);
+    const [pending] = jobsSections(t, [running], () => true, at);
+    // Not started by the worker yet as far as the client knows: the time it was created.
     expect(pending?.items[0]?.detail).toBe(
-      'Copy "a.txt" to /work/dst · Running, 25 % · b.txt · 2 of 5 items',
+      'Copy "a.txt" to /work/dst · Running, 25 % · @1 · b.txt · 2 of 5 items',
     );
   });
 
@@ -190,6 +208,7 @@ describe("job items", () => {
       [running, failed, draft],
       () => undefined,
       (id) => id !== "job.start",
+      at,
     );
     expect(model.focusJobId).toBe("f");
     expect(model.bar?.label).toBe("Pending jobs");
@@ -238,6 +257,7 @@ describe("job items", () => {
       [job("succeeded")],
       () => undefined,
       () => true,
+      at,
     );
     expect(idle.bar).toBeNull();
     // The jobs button stays in the status line without anything pending.
@@ -249,6 +269,7 @@ describe("job items", () => {
       [job("succeeded")],
       () => undefined,
       () => true,
+      at,
     );
     expect(lingering.bar?.items).toEqual([
       {

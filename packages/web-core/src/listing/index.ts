@@ -1,4 +1,5 @@
 /** Rows of a listing, sorting, cursor, selection and pointer rules. */
+export { createDateFormat, type DateFormat, type DateFormatOptions } from "./date-format.ts";
 export { type EntryIcon, entryIcon } from "./file-type.ts";
 export { type HoldIndicator, holdIndicator, holdPending } from "./hold-indicator.ts";
 export { clickRow, type QuickSearchState, typeInQuickSearch } from "./interaction.ts";

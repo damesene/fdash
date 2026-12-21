@@ -20,7 +20,8 @@ import { checkedPlan } from "./plan-checks.ts";
  * `conflictPolicy`, `ask` when absent). A plan template becomes its plugin's plan with the outputs
  * below `targetDir`, checked like any plugin plan (write access there, the plugin's operations,
  * inputs still there) and run at once without a preview, with the template's own conflict policy:
- * the user chose the operation, Start says where. A template is used up by its first start.
+ * the user chose the operation, Start says where. Every draft is used up by its first start: the
+ * job keeps its id.
  */
 export class StartDraft {
   readonly #deps: JobDeps;
@@ -51,7 +52,7 @@ export class StartDraft {
     draft: DraftJob<PlanTemplateDraft>,
     targetDir: VfsPath,
   ): Promise<Result<JobView, DomainError>> {
-    // The job keeps the draft's id, and its plan the same id, like a pasted cut draft.
+    // The job keeps the draft's id, and its plan the same id, like a pasted clipboard draft.
     const plan = materializeTemplate(draft.draft, draft.id as string as PlanId, targetDir);
     const checked = await checkedPlan(this.#deps, identity, plan);
     if (!checked.ok) return checked;

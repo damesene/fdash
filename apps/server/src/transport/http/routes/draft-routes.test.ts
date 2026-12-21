@@ -90,7 +90,7 @@ describe("clipboard draft routes", () => {
     expect(deps.events.ofType("job.updated").filter((event) => event.job.id === created.id)).toHaveLength(2);
   });
 
-  it("pastes a copy draft twice and a cut draft once, then clears the copy draft", async () => {
+  it("turns a copy or cut draft into the job of its first paste, refuses a second paste, clears a draft", async () => {
     const copy = await draft("copy", "a.txt");
     const first = JobSchema.parse(
       (
@@ -100,18 +100,22 @@ describe("clipboard draft routes", () => {
         })
       ).json(),
     );
-    const second = JobSchema.parse(
-      (
-        await post(`/jobs/drafts/${copy.id}/paste`, {
-          targetDir: path("media", "two"),
-          conflictPolicy: "skip",
-        })
-      ).json(),
-    );
+    expect(first.id).toBe(copy.id);
     expect(first.plan?.operations).toEqual([
       { type: "copy", from: path("media", "docs", "a.txt"), to: path("media", "one", "a.txt") },
     ]);
-    expect(second.id).not.toBe(first.id);
+    const second = await post(`/jobs/drafts/${copy.id}/paste`, {
+      targetDir: path("media", "two"),
+      conflictPolicy: "skip",
+    });
+    expect(second.statusCode).toBe(409);
+    expect(second.json()).toMatchObject({ error: { code: "INVALID_TRANSITION" } });
+    const other = await draft("copy", "a.txt");
+    const otherJob = await post(`/jobs/drafts/${other.id}/paste`, {
+      targetDir: path("media", "two"),
+      conflictPolicy: "skip",
+    });
+    expect(JobSchema.parse(otherJob.json()).id).toBe(other.id);
     const cut = await draft("cut", "b.txt");
     const moved = await post(`/jobs/drafts/${cut.id}/paste`, {
       targetDir: path("media", "one"),
@@ -125,13 +129,14 @@ describe("clipboard draft routes", () => {
     });
     expect(again.statusCode).toBe(409);
     expect(again.json()).toMatchObject({ error: { code: "INVALID_TRANSITION" } });
+    const waiting = await draft("copy", "b.txt");
     const cleared = await app.inject({
       method: "DELETE",
-      url: `/api/v1/jobs/${copy.id}`,
+      url: `/api/v1/jobs/${waiting.id}`,
       headers: { [CSRF_HEADER]: "1" },
     });
     expect(cleared.statusCode).toBe(204);
-    expect(deps.events.ofType("job.removed").map((event) => event.jobId)).toEqual([copy.id]);
+    expect(deps.events.ofType("job.removed").map((event) => event.jobId)).toEqual([waiting.id]);
   });
 
   it("answers a repeated cut paste under one idempotency key with the first job", async () => {

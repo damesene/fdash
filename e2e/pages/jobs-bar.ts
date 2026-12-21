@@ -45,6 +45,24 @@ export class JobsBar {
     return this.region.getByRole("listitem", { name: label, exact: true });
   }
 
+  /**
+   * The jobs of the chips shown, left to right (each chip carries its job's id): a waiting job
+   * that starts keeps its chip and id (owner decision 2026-12-21).
+   */
+  async chipJobIds(): Promise<string[]> {
+    const chips = this.region.getByRole("listitem");
+    return chips.evaluateAll((elements: { getAttribute(name: string): string | null }[]) =>
+      elements.map((element) => element.getAttribute("data-job-id") ?? ""),
+    );
+  }
+
+  /** The id of the job a chip shows (by its accessible name). */
+  async jobId(label: string): Promise<string> {
+    const id = await this.chip(label).getAttribute("data-job-id");
+    if (id === null) throw new Error(`The chip ${label} names no job`);
+    return id;
+  }
+
   /** A chip's glyph button, e.g. `Start Copy · a.txt here` or `Cancel Slow demo task`. */
   button(label: string, action: ChipButton): Locator {
     const name = action === "Start" ? `Start ${label} here` : `${action} ${label}`;

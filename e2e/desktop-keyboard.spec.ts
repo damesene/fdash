@@ -114,7 +114,7 @@ test("shows hidden files with Alt+H", async ({ page }) => {
   await expect(app.left.rows).toHaveCount(10);
 });
 
-test("shows a file created meanwhile after Alt+R", async ({ page }) => {
+test("shows a file created meanwhile after Alt+R, and says the folder reloaded", async ({ page }) => {
   const app = new FdashApp(page);
   await openMedia(app);
   await app.type("mu");
@@ -126,6 +126,7 @@ test("shows a file created meanwhile after Alt+R", async ({ page }) => {
   try {
     await app.press("Alt+r");
     await expect(app.left.row("new song.flac")).toBeVisible();
+    await app.messages.expectInfo("Reloaded /media/Music");
   } finally {
     rmSync(created, { force: true });
   }

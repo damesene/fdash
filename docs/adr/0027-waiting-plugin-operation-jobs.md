@@ -120,3 +120,8 @@ archive" is plugin logic, and a plan's declared outputs are checked against the 
 - Stored `job-draft` format version 2 with a migration from 1 (`kind: "transfer"`).
 - Web: `job.start` and `job.discard` act on any waiting job (`jobs/waiting-jobs.ts`); the jobs
   bar's count reads "waiting to start"; `clipboard.clear` stays for keys and menus.
+- Owner decision 2026-12-21 (STATUS C-86, API 2.1.0): one rule for every kind. A copy draft no
+  longer stays after a paste: Start, Ctrl+V or a menu's Paste turns any waiting job (copy, cut,
+  plan template) into the running job itself, with the same id, and no second job is created;
+  another copy is copied again. The web replaces the listed waiting job with the started one at
+  once (`rememberJob`), so the chip changes state in place.

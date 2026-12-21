@@ -139,7 +139,12 @@ export const BROWSE_COMMANDS: readonly BrowseCommand[] = [
     id: "view.refresh",
     titleKey: "commands.view.refresh",
     icon: "refresh",
-    run: ({ workspace, refresh }) => refresh(workspace.activePanel),
+    // An explicit reload (the key, the action bar, a menu, pull to refresh) says so when it is done.
+    run: async ({ workspace, refresh, reloaded }) => {
+      const panel = workspace.activePanel;
+      const location = activeTab(workspace, panel).location;
+      if (await refresh(panel)) reloaded?.(location);
+    },
   },
   {
     id: "view.toggleHidden",

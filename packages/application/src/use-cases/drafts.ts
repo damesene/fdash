@@ -3,7 +3,6 @@ import {
   buildTransferPlan,
   type ConflictPolicy,
   createDraftJob,
-  createPlanJob,
   type DomainError,
   domainError,
   err,
@@ -24,9 +23,9 @@ import { checkedPlan } from "./plan-checks.ts";
 
 /**
  * Clipboard drafts (brief 11.5): Copy or Cut stores the selection as a `draft` job (kind
- * `transfer`), so it survives reloads and other devices see it through job events. A copy draft can be pasted into any number
- * of folders, each paste a new job; a cut draft becomes the job of its first paste. Clearing a
- * draft is `DiscardJob`.
+ * `transfer`), so it survives reloads and other devices see it through job events. A draft, copy
+ * or cut, becomes the job of its first paste, with its id (owner decision 2026-12-21); another copy
+ * is copied again. Clearing a draft is `DiscardJob`.
  */
 
 export type DraftMode = "copy" | "cut";
@@ -217,8 +216,8 @@ export class AddToDraft {
 
 /**
  * Paste: the draft's sources become a copy (copy draft) or move (cut draft) plan into `targetDir`,
- * checked like a plan from `POST /plans/transfer` and run at once. A copy draft stays and the paste
- * is a new job; a cut draft becomes the job itself, so a second paste of it is
+ * checked like a plan from `POST /plans/transfer` and run at once. The draft becomes the job
+ * itself, with its id (owner decision 2026-12-21), so a second paste of it is
  * `INVALID_TRANSITION`. A paste that fails its checks leaves the draft as it was.
  */
 export async function pasteTransfer(
@@ -228,10 +227,9 @@ export async function pasteTransfer(
   request: { readonly targetDir: VfsPath; readonly conflictPolicy: ConflictPolicy },
 ): Promise<Result<JobView, DomainError>> {
   const { mode, sources } = draft.draft;
-  // A cut draft's job keeps the draft's id, and its plan takes the same id like submitted plans.
-  const planId = (mode === "cut" ? draft.id : deps.ids.next()) as PlanId;
+  // The job keeps the draft's id, and its plan takes the same id like submitted plans.
   const built = buildTransferPlan({
-    id: planId,
+    id: draft.id as string as PlanId,
     kind: mode === "cut" ? "move" : "copy",
     sources,
     targetDir: request.targetDir,
@@ -240,17 +238,7 @@ export async function pasteTransfer(
   if (!built.ok) return built;
   const checked = await checkedPlan(deps, identity, built.value);
   if (!checked.ok) return checked;
-  const job =
-    mode === "cut"
-      ? await deps.scheduler.consumeDraft(draft, checked.value)
-      : await deps.scheduler.submit(
-          createPlanJob({
-            id: planId as string as JobId,
-            ownerId: identity.id,
-            plan: checked.value,
-            now: deps.clock.now(),
-          }),
-        );
+  const job = await deps.scheduler.consumeDraft(draft, checked.value);
   return job.ok ? ok({ job: job.value }) : job;
 }
 

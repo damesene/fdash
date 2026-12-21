@@ -38,6 +38,9 @@ export const EN = {
     items_other: "{{formatted}} items",
     pathNotFolder: "“{{path}}” is not a folder",
     download: "Download",
+    /** The status line's info after an explicit reload (owner decision 2026-12-21). */
+    reloaded: "Reloaded {{path}}",
+    rootsReloaded: "Roots reloaded",
   },
   columns: { name: "Name", ext: "Ext", size: "Size", mtime: "Modified" },
   functionKeys: {

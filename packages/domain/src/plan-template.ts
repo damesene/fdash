@@ -11,7 +11,7 @@ import { VfsPath } from "./vfs-path.ts";
  * Plan templates (ADR-0027, owner decision 2026-12-21): a plugin's command creates a job that waits
  * for Start, like a clipboard draft; Start runs its operations as a plan into the folder shown
  * then. The template is general: any plugin, any of its operations, outputs named below the folder
- * chosen at Start. It is used up by its first start, like a cut draft.
+ * chosen at Start. It is used up by its first start, like a clipboard draft.
  */
 
 /** Most operations a template holds, like the sources of a clipboard draft. */

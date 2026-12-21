@@ -225,8 +225,13 @@ export function AppShell({
             message: notices.status.message(standingMessages(t, data.connected, settingsQuery, keymap)),
             run,
           }}
-          jobs={jobsModel(t, corner, jobs, run, (commandId, jobId) =>
-            registry.isEnabled(commandId, { ...commandContext, targetJobId: jobId }),
+          jobs={jobsModel(
+            t,
+            corner,
+            jobs,
+            run,
+            (commandId, jobId) => registry.isEnabled(commandId, { ...commandContext, targetJobId: jobId }),
+            (ms) => formatters.shortDate(ms, platform.now()),
           )}
           workspace={{
             store,

@@ -7,8 +7,9 @@ import { FdashApp } from "./pages/fdash-app.ts";
 /**
  * The clipboard (brief 11.5, M4; owner decision 2026-12-20, MiXplorer style): Ctrl+C and Ctrl+X
  * store a draft on the server, which waits with the jobs as a chip on the jobs bar and a row "Not
- * started" in the jobs panel with Start (an icon) and an X; a copy pastes again and again, a cut only once, and copying while a draft exists offers
- * "New clipboard" or "Add to existing".
+ * started" in the jobs panel with Start (an icon) and an X. Start or Ctrl+V turns the waiting job
+ * itself into the copy or move, with the same id, a copy as well as a cut (owner decision
+ * 2026-12-21); copying while a draft exists offers "New clipboard" or "Add to existing".
  */
 
 const read = (path: string) => readFileSync(join(WORK_ROOT, path), "utf8");
@@ -21,7 +22,7 @@ async function openWork(app: FdashApp): Promise<void> {
   await app.left.expectFolder("src");
 }
 
-test("Copy waits as a job that is not started; Start copies where the active tab is, X discards", async ({
+test("Copy waits as a job that is not started; Start turns that same job into the copy; X discards", async ({
   page,
 }) => {
   const app = new FdashApp(page);
@@ -32,25 +33,38 @@ test("Copy waits as a job that is not started; Start copies where the active tab
   // The corner shows outcomes only: no card for a job that has not started.
   await app.jobsBar.expectChips(["Copy · a.txt"]);
   await expect(app.jobs.card("Copy · a.txt")).toBeHidden();
+  const waiting = await app.jobsBar.jobId("Copy · a.txt");
 
-  // Go elsewhere in the same panel, then paste there from the jobs panel.
+  // Go elsewhere in the same panel, then start it from its chip.
   await app.left.goTo("/work/dst");
   await app.left.expectFolder("dst");
-  await app.clipboard.start("Copy · a.txt");
+  await app.jobsBar.button("Copy · a.txt", "Start").click();
+  // The same chip, the same job, now named with its target: no second job, nothing waits.
+  await expect.poll(() => app.jobsBar.chipJobIds()).toEqual([waiting]);
   await expect(app.left.row("a.txt")).toBeVisible();
   expect(read("dst/a.txt")).toBe("A");
-
-  // A copy stays until discarded, also while the jobs panel lists it.
-  await app.clipboard.expectDrafts(["Copy · a.txt"]);
-  await app.jobs.open();
-  await app.clipboard.expectDrafts(["Copy · a.txt"]);
-  await app.clipboard.discard("Copy · a.txt");
   await app.clipboard.expectDrafts([]);
+  await app.jobs.open();
+  await app.jobs.expectRows("Pending", []);
+  await app.jobs.expectRows("Finished", ['Copy "a.txt" to /work/dst']);
+  expect(await app.jobs.jobId('Copy "a.txt" to /work/dst')).toBe(waiting);
+  // A finished row says when it ran.
+  await app.jobs.expectRanToday('Copy "a.txt" to /work/dst', "Done");
   await app.jobs.close();
+  await app.jobsBar.expectChips([]);
+
+  // X discards a waiting copy.
+  await app.left.goTo("/work/src");
+  await app.left.expectFolder("src");
+  await app.left.click("b.txt");
+  await app.press("Control+c");
+  await app.clipboard.expectDrafts(["Copy · b.txt"]);
+  await app.clipboard.discard("Copy · b.txt");
+  await app.clipboard.expectDrafts([]);
   await app.jobsBar.expectChips([]);
 });
 
-test("copies with Ctrl+C, adds to the clipboard, pastes with Ctrl+V and from the jobs panel", async ({
+test("copies with Ctrl+C, adds to the clipboard, pastes once with Ctrl+V; then Ctrl+V does nothing", async ({
   page,
 }) => {
   const app = new FdashApp(page);
@@ -66,24 +80,24 @@ test("copies with Ctrl+C, adds to the clipboard, pastes with Ctrl+V and from the
   await app.clipboard.choose("Add to existing");
   await app.clipboard.expectDrafts(["Copy · a.txt, b.txt"]);
 
-  // Ctrl+V pastes the newest draft into the active panel's folder.
+  // Ctrl+V pastes the newest draft into the active panel's folder; the draft is used up by it.
   await app.press("Tab");
   await app.right.expectFocused();
   await app.press("Control+v");
   await expect(app.right.row("a.txt")).toBeVisible();
   await expect(app.right.row("b.txt")).toBeVisible();
   expect(read("dst/b.txt")).toBe("B");
+  await app.clipboard.expectDrafts([]);
 
-  // A copy draft stays and pastes again elsewhere.
-  await app.clipboard.expectDrafts(["Copy · a.txt, b.txt"]);
+  // With nothing left on the clipboard, Ctrl+V elsewhere does nothing: another copy is copied again.
   await app.right.goTo("/work");
   await app.right.expectFolder("work");
-  await app.clipboard.start("Copy · a.txt, b.txt");
-  await expect(app.right.row("a.txt")).toBeVisible();
-  expect(read("a.txt")).toBe("A");
-
-  await app.clipboard.discard("Copy · a.txt, b.txt");
-  await app.clipboard.expectDrafts([]);
+  await app.press("Control+v");
+  await app.jobsBar.expectChips([]);
+  await app.jobs.open();
+  await app.jobs.expectRows("Finished", ["Copy 2 items to /work/dst"]);
+  await app.jobs.close();
+  expect(existsSync(join(WORK_ROOT, "a.txt"))).toBe(false);
 });
 
 test("cuts with Ctrl+X; Start moves, and a cut draft is consumed by its first paste", async ({ page }) => {

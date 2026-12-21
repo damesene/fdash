@@ -19,7 +19,7 @@ import type { WorkerEvent, WorkerHandle, WorkerPool, WorkerStartRequest } from "
 
 /**
  * Records what use cases ask the scheduler to do. Like the real scheduler it saves submitted jobs
- * (once per id), drafts and pasted cut drafts, and deletes discarded ones in the given repository,
+ * (once per id), drafts and pasted or started drafts, and deletes discarded ones in the given repository,
  * but it never runs a job or changes a status otherwise.
  */
 export class FakeJobScheduler implements JobScheduler {

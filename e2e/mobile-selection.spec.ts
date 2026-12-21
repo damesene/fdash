@@ -167,6 +167,9 @@ test("copies with the action bar and pastes into another folder", async ({ page 
   await app.single.action("Paste");
   await expect(app.single.row("a.txt")).toBeVisible();
   expect(existsSync(join(WORK_ROOT, "src", "a.txt"))).toBe(true);
+  // The paste used the draft up, so Paste leaves the action bar again.
+  await app.clipboard.expectDrafts([]);
+  await app.single.expectActions(BROWSING);
 });
 
 test("Start in the jobs panel copies into the folder shown; Cut and Start moves; X discards", async ({
@@ -181,7 +184,13 @@ test("Start in the jobs panel copies into the folder shown; Cut and Start moves;
   await app.clipboard.start("Copy · a.txt");
   await expect(app.single.row("a.txt")).toBeVisible();
   expect(existsSync(join(WORK_ROOT, "src", "a.txt"))).toBe(true);
+  // Start used the draft up.
+  await app.clipboard.expectDrafts([]);
 
+  // X discards a waiting copy.
+  await app.single.longPressRow("a.txt");
+  await app.single.action("Copy to clipboard");
+  await app.clipboard.expectDrafts(["Copy · a.txt"]);
   await app.clipboard.discard("Copy · a.txt");
   await app.clipboard.expectDrafts([]);
   await app.jobsBar.expectChips([]);

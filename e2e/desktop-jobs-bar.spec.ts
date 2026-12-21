@@ -37,26 +37,34 @@ test("a draft's chip starts it where the active tab is, newest first; finished j
   await app.jobsBar.expectTargets("Copy · a.txt", "Start", "Discard");
   await app.jobsBar.expectNoSidewaysScroll();
 
-  // Start pastes into the folder of the active tab; the copy finishes and leaves no chip.
+  // Start pastes into the folder of the active tab: the waiting job itself becomes the copy (the
+  // same chip and id), which finishes and leaves; the other draft still waits.
+  const [, waiting] = await app.jobsBar.chipJobIds();
   await app.right.click("c.txt");
   await app.jobsBar.button("Copy · a.txt", "Start").click();
   await expect(app.right.row("a.txt")).toBeVisible();
   expect(read("dst/a.txt")).toBe("A");
-  await app.jobsBar.expectChips(["Copy · b.txt", "Copy · a.txt"]);
+  await app.jobsBar.expectChips(["Copy · b.txt"]);
+  expect(await app.jobsBar.chipJobIds()).not.toContain(waiting);
+
+  // The label opens the job in the jobs panel.
+  await app.jobsBar.details("Copy · b.txt").click();
+  await expect(app.jobs.region).toBeVisible();
+  await app.jobs.expectCurrent("Copy · b.txt");
+  await app.jobs.close();
 
   // A click at the chip's very edge still hits Start.
   await app.left.goTo("/work/dst");
   await app.left.expectFolder("dst");
   await app.jobsBar.pressFromStart("Copy · b.txt", 1, false);
   await expect(app.left.row("b.txt")).toBeVisible();
+  await app.jobsBar.expectChips([]);
 
-  // The label opens the job in the jobs panel; X discards the draft.
-  await app.jobsBar.details("Copy · b.txt").click();
-  await expect(app.jobs.region).toBeVisible();
-  await app.jobs.expectCurrent("Copy · b.txt");
-  await app.jobsBar.button("Copy · b.txt", "Discard").click();
-  await app.jobsBar.expectChips(["Copy · a.txt"]);
-  await app.jobsBar.button("Copy · a.txt", "Discard").click();
+  // X discards a draft.
+  await app.left.click("c.txt");
+  await app.press("Control+c");
+  await app.jobsBar.expectChips(["Copy · c.txt"]);
+  await app.jobsBar.button("Copy · c.txt", "Discard").click();
   await app.jobsBar.expectChips([]);
 });
 

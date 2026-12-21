@@ -40,13 +40,23 @@ function actions(
     .map((id) => ({ id, label: t(ACTIONS[id].label), name: t(ACTIONS[id].name, { label }) }));
 }
 
+/** A row's time as the jobs list shows it: short, relative to now (`Formatters.shortDate`). */
+export type JobTimeText = (ms: number) => string;
+
 /**
  * A row's second line: the long label when it says more than the short one on the first line
- * (`Copy "a.txt" to /work/dst`), the state (with the error or the progress), the item worked on,
+ * (`Copy "a.txt" to /work/dst`), the state (with the error or the progress), when the job ran
+ * (owner decision 2026-12-21: ended, started or created, web-core `jobTime`), the item worked on,
  * the counts.
  */
-function rowDetail(t: TFunction, item: JobsBarItem, job: JobDto | undefined, tile: JobTileItem): string {
-  const parts = [...(tile.name === tile.label ? [] : [tile.name]), tileStatus(t, item, job)];
+function rowDetail(
+  t: TFunction,
+  item: JobsBarItem,
+  job: JobDto | undefined,
+  tile: JobTileItem,
+  time: JobTimeText,
+): string {
+  const parts = [...(tile.name === tile.label ? [] : [tile.name]), tileStatus(t, item, job), time(item.time)];
   if (job !== undefined && isActiveJob(job)) {
     const current = job.progress.currentItem;
     if (current !== undefined) parts.push(formatSegmentDisplay(current.segments.at(-1) ?? current.rootId));
@@ -68,12 +78,13 @@ function jobRow(
   item: JobsBarItem,
   jobs: readonly JobDto[],
   isEnabled: JobCommandEnabled,
+  time: JobTimeText,
 ): JobRowItem {
   const job = jobs.find((known) => known.id === item.jobId);
   const tile = jobTileItem(t, item, job, isEnabled, false);
   return {
     ...tile,
-    detail: rowDetail(t, item, job, tile),
+    detail: rowDetail(t, item, job, tile, time),
     actions: actions(t, item.jobId, tile.name, JOB_ROW_EXTRA_COMMAND_IDS, isEnabled),
   };
 }
@@ -98,9 +109,10 @@ export function jobsSections(
   t: TFunction,
   jobs: readonly JobDto[],
   isEnabled: JobCommandEnabled,
+  time: JobTimeText,
 ): readonly JobsSection[] {
   const list = jobsPanelList(jobs);
-  const rows = (items: readonly JobsBarItem[]) => items.map((item) => jobRow(t, item, jobs, isEnabled));
+  const rows = (items: readonly JobsBarItem[]) => items.map((item) => jobRow(t, item, jobs, isEnabled, time));
   return [
     { title: t("jobs.pendingGroup"), items: rows(list.pending) },
     { title: t("jobs.finishedGroup"), items: rows(list.finished) },
@@ -118,6 +130,7 @@ export function jobsModel(
   jobs: readonly JobDto[],
   run: JobsModel["run"],
   isEnabled: JobCommandEnabled,
+  time: JobTimeText,
 ): JobsModel {
   return {
     open: corner.open,
@@ -126,7 +139,7 @@ export function jobsModel(
     ...(corner.focusJobId === undefined ? {} : { focusJobId: corner.focusJobId }),
     bar: jobsBarModel(t, jobs, corner.lingering, isEnabled),
     all: jobsButtonModel(t, corner.summary, corner),
-    sections: jobsSections(t, jobs, isEnabled),
+    sections: jobsSections(t, jobs, isEnabled, time),
     canClearFinished: jobsPanelList(jobs).clearable,
     cards: corner.cards.cards.map((job) => jobCardItem(t, job, isEnabled)),
     more: corner.cards.more,

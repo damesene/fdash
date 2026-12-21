@@ -25,6 +25,11 @@ export class StatusMessages {
     return this.region.getByRole("button", { name: "Dismiss the message", exact: true });
   }
 
+  /** An info shows (it goes after 5 s), e.g. "Reloaded /work/src" after a reload. */
+  async expectInfo(text: string): Promise<void> {
+    await expect(this.region).toHaveText(text);
+  }
+
   /** No message shows (the line shows its count again). */
   async expectNone(timeout = 10_000): Promise<void> {
     await expect(this.region).toHaveText("", { timeout });

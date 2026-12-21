@@ -78,7 +78,12 @@ function Harness({
       <JobsDrawer
         title="Jobs"
         emptyText="No jobs."
-        sections={jobsSections(t, jobs, (commandId, jobId) => registry.isEnabled(commandId, context(jobId)))}
+        sections={jobsSections(
+          t,
+          jobs,
+          (commandId, jobId) => registry.isEnabled(commandId, context(jobId)),
+          () => "09:15",
+        )}
         onAction={(jobId, commandId) => void registry.execute(commandId, context(jobId))}
       />
       <JobQuestions

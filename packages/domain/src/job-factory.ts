@@ -108,18 +108,17 @@ export function addToDraft(
 }
 
 /**
- * Starting a draft that is used up by its first start turns the draft itself into the queued job
- * that executes `plan`: pasting a cut draft, starting a plan template. A copy draft stays (each
- * paste is a new job). A pasted cut draft is labelled by its plan (now with the target); a plan
- * template keeps its label.
+ * Start (or a paste) turns the job waiting for it into the queued job that executes `plan`, the
+ * same job with the same id, for every kind (owner decision 2026-12-21): a copy or cut draft and a
+ * plan template are all used up by their first start; whoever wants another copy copies again. A
+ * pasted clipboard draft is labelled by its plan (now with the target); a plan template keeps its
+ * label.
  */
 export function consumeDraft(job: Job, plan: Plan, now: number): Result<Job, DomainError> {
   const draft = job.draft;
-  if (draft === undefined || (draft.kind === "transfer" && draft.mode !== "cut")) {
+  if (draft === undefined) {
     return err(
-      domainError("VALIDATION_ERROR", "Only a cut draft or a plan template is consumed by starting it", {
-        jobId: job.id,
-      }),
+      domainError("VALIDATION_ERROR", "Only a job waiting for Start can be started", { jobId: job.id }),
     );
   }
   const queued = transitionJob(job, "queued", { now });

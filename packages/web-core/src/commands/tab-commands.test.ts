@@ -39,7 +39,7 @@ function setup(options: { bookmarks?: readonly BookmarkDto[]; location?: VfsPath
     rowsOf: () => [],
     pageSize: 10,
     openFile: () => undefined,
-    refresh: () => undefined,
+    refresh: async () => true,
     editPath: () => undefined,
     showInfo: () => undefined,
     bookmarks: options.bookmarks ?? [],
