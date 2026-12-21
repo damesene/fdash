@@ -15,7 +15,12 @@ const TITLES: Readonly<Record<string, string>> = {
   "selection.all": "Select all",
   "clipboard.paste": "Paste",
   "clipboard.copy": "Copy to clipboard",
+  "plugin.zip.extractHere": "Unpack here",
+  "plugin.checksum.sha256": "SHA-256",
 };
+
+const UNPACK = "plugin.zip.extractHere";
+const SHA = "plugin.checksum.sha256";
 
 /** The rows' names in order, with "---" where the marker line is (before the first row it precedes). */
 function withMarker(list: HTMLElement): (string | null)[] {
@@ -32,7 +37,14 @@ function withMarker(list: HTMLElement): (string | null)[] {
   return marked ? names : [...names, "---"];
 }
 
-function open(order = DEFAULT_ACTION_BAR_ORDER, hasDraft = false) {
+function open(
+  order = DEFAULT_ACTION_BAR_ORDER,
+  hasDraft = false,
+  plugins: { readonly offered: readonly string[]; readonly registered: readonly string[] } = {
+    offered: [],
+    registered: [],
+  },
+) {
   const onSave = vi.fn();
   renderWithApp(
     <ActionBarDialog
@@ -41,6 +53,8 @@ function open(order = DEFAULT_ACTION_BAR_ORDER, hasDraft = false) {
       hasDraft={hasDraft}
       titleOf={(id) => TITLES[id] ?? id}
       iconOf={() => "command"}
+      pluginCommandIds={plugins.offered}
+      registered={(id) => !id.startsWith("plugin.") || plugins.registered.includes(id)}
       saving={false}
       onSave={onSave}
       onClose={() => undefined}
@@ -101,5 +115,40 @@ describe("ActionBarDialog", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Reset to defaults" }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
     expect(onSave).toHaveBeenCalledWith({ browsing: [], selection: [] });
+  });
+
+  it("adds a plugin command under a list, moves it onto the bar, removes it and saves it with the list", () => {
+    const plugins = { offered: [UNPACK, SHA], registered: [UNPACK, SHA] };
+    const { dialog, list, parts, onSave } = open(DEFAULT_ACTION_BAR_ORDER, false, plugins);
+    const offers = () => within(dialog).getAllByRole("list", { name: "Plugin commands you can add" });
+    // Each mode offers both commands; built-in commands have no Remove button.
+    expect(offers()).toHaveLength(2);
+    expect(within(list("While browsing")).queryByRole("button", { name: "Remove Refresh" })).toBeNull();
+    fireEvent.click(within(offers()[0] as HTMLElement).getByRole("button", { name: "Add Unpack here" }));
+    expect(parts("While browsing").at(-1)).toBe("Unpack here");
+    expect(within(offers()[0] as HTMLElement).queryByRole("button", { name: "Add Unpack here" })).toBeNull();
+    const steps = DEFAULT_ACTION_BAR_ORDER.browsing.length;
+    for (let step = 0; step < steps; step += 1)
+      fireEvent.click(within(list("While browsing")).getByRole("button", { name: "Move Unpack here up" }));
+    expect(parts("While browsing")[0]).toBe("Unpack here");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    expect(onSave).toHaveBeenCalledWith({
+      browsing: [UNPACK, ...DEFAULT_ACTION_BAR_ORDER.browsing],
+      selection: [],
+    });
+    fireEvent.click(within(list("While browsing")).getByRole("button", { name: "Remove Unpack here" }));
+    expect(parts("While browsing")).not.toContain("Unpack here");
+  });
+
+  it("hides the command of a disabled plugin but keeps it in the saved list at its place", () => {
+    const order = { ...DEFAULT_ACTION_BAR_ORDER, browsing: [UNPACK, ...DEFAULT_ACTION_BAR_ORDER.browsing] };
+    const { dialog, list, parts, onSave } = open(order, false, { offered: [SHA], registered: [SHA] });
+    expect(parts("While browsing")).not.toContain("Unpack here");
+    fireEvent.click(within(list("While browsing")).getByRole("button", { name: "Move New folder up" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    const browsing = [...order.browsing];
+    // New folder and Paste traded places among the shown items; Unpack kept the first place.
+    browsing.splice(1, 2, "folder.create", "clipboard.paste");
+    expect(onSave).toHaveBeenCalledWith({ browsing, selection: [] });
   });
 });

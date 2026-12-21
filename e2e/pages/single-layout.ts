@@ -191,6 +191,14 @@ export class SingleLayout extends SinglePager {
       .toBe(label);
   }
 
+  /** The action bar button's icon carries the plugin badge (a plugin's command, ADR-0026). */
+  async expectActionPluginBadge(label: string): Promise<void> {
+    const badge = this.actionBar
+      .getByRole("button", { name: label, exact: true })
+      .getByTestId("plugin-badge");
+    await expect(badge).toBeVisible();
+  }
+
   /** Whether an action bar button can be used now. */
   async expectActionEnabled(label: string, enabled: boolean): Promise<void> {
     const button = this.actionBar.getByRole("button", { name: label, exact: true });

@@ -1,4 +1,5 @@
 import { expect, test } from "./fixtures/test.ts";
+import { writeZip } from "./fixtures/zip-file.ts";
 import { FdashApp } from "./pages/fdash-app.ts";
 
 /**
@@ -95,4 +96,31 @@ test("a finger drags an item by its grip to another place", async ({ page }) => 
     "Properties",
     "More actions",
   ]);
+});
+
+test("a plugin command put on the bar shows on a zip only, with the plugin badge, and runs (owner 2026-12-21)", async ({
+  page,
+}) => {
+  writeZip("src", "docs.zip", { "readme.txt": "R" });
+  const app = new FdashApp(page);
+  await app.openSingle();
+  await app.single.goTo("/work/src");
+  await app.single.expectFolder("src");
+  await openActionBarPage(app);
+  await app.actionBarSettings.addPluginCommand("In selection mode", "Unpack here");
+  await app.actionBarSettings.expectPluginBadge("In selection mode", "Unpack here");
+  await app.actionBarSettings.moveToTop("In selection mode", "Unpack here");
+  await app.actionBarSettings.save();
+  await app.settings.cancel();
+
+  await app.single.longPressRow("a.txt");
+  await app.single.expectActionShown("Done", true);
+  await app.single.expectActionShown("Unpack here", false);
+  await app.single.done();
+  await app.single.longPressRow("docs.zip");
+  await app.single.expectActionShown("Unpack here", true);
+  await app.single.expectActionPluginBadge("Unpack here");
+  await app.single.action("Unpack here");
+  await app.plugins.runPlan("Unpack the archive");
+  await expect(app.single.row("readme.txt")).toBeVisible();
 });

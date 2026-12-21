@@ -98,6 +98,34 @@ export class ActionBarSettings {
     await this.#page.mouse.up();
   }
 
+  /** The plugin commands offered under a list ("Plugin commands you can add"). */
+  #offers(list: ActionBarList): Locator {
+    return this.dialog
+      .getByRole("group", { name: list, exact: true })
+      .getByRole("list", { name: "Plugin commands you can add", exact: true });
+  }
+
+  /** Adds a plugin command to a list (it lands at the end) with its Add button. */
+  async addPluginCommand(list: ActionBarList, item: string): Promise<void> {
+    await this.#offers(list)
+      .getByRole("button", { name: `Add ${item}`, exact: true })
+      .click();
+    await expect(this.row(list, item)).toBeVisible();
+    expect((await this.items(list)).at(-1)).toBe(item);
+  }
+
+  /** The row's icon carries the plugin badge (a plugin's command, ADR-0026). */
+  async expectPluginBadge(list: ActionBarList, item: string): Promise<void> {
+    await expect(this.row(list, item).getByTestId("plugin-badge")).toBeVisible();
+  }
+
+  /** Moves an item up with its Move up button until it is the first one. */
+  async moveToTop(list: ActionBarList, item: string): Promise<void> {
+    const up = this.row(list, item).getByRole("button", { name: `Move ${item} up`, exact: true });
+    while (await up.isEnabled()) await up.click();
+    expect((await this.items(list)).at(0)).toBe(item);
+  }
+
   async reset(): Promise<void> {
     await this.dialog.getByRole("button", { name: "Reset to defaults", exact: true }).click();
   }
