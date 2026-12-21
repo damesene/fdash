@@ -5,6 +5,7 @@
  * user's ordered list of the mode (`action-bar-order.ts`), split by the slots the bar has.
  */
 import { type ActionBarMode, type ActionBarOrder, splitActionBar } from "./action-bar-order.ts";
+import { isPluginCommandId } from "./plugin-command-id.ts";
 
 /** Menus the bar opens: sorting, the selection's options and the rest of the list ("More"). */
 export type ActionBarMenu = "sort" | "selection" | "more";
@@ -59,13 +60,24 @@ export function shownOnBar(commandId: string, hasDraft: boolean): boolean {
   return commandId !== "clipboard.paste" || hasDraft;
 }
 
-/** The list the bar shows in a mode: the user's order without what does not show now. */
-function actionBarList(input: Pick<ActionBarInput, "selectionMode" | "hasDraft" | "order">): {
+/**
+ * The list the bar shows in a mode: the user's order without what does not show now. A plugin
+ * command the user put in the list shows only where it can run (owner 2026-12-21): hidden, like
+ * in the menus (ADR-0025), where its `when` clause does not hold (Unpack on a text file) and while
+ * its plugin is disabled or uninstalled (not registered); the items after it move up, as they do
+ * for Paste without a draft, so the bar never holds a button that cannot apply.
+ */
+function actionBarList(input: Pick<ActionBarInput, "selectionMode" | "hasDraft" | "order" | "isEnabled">): {
   readonly mode: ActionBarMode;
   readonly ids: readonly string[];
 } {
   const mode: ActionBarMode = input.selectionMode ? "selection" : "browsing";
-  return { mode, ids: input.order[mode].filter((id) => shownOnBar(id, input.hasDraft)) };
+  return {
+    mode,
+    ids: input.order[mode].filter(
+      (id) => shownOnBar(id, input.hasDraft) && (!isPluginCommandId(id) || input.isEnabled(id)),
+    ),
+  };
 }
 
 /**

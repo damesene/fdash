@@ -9,11 +9,9 @@ import {
 import type { CommandVariant } from "../commands/command-look.ts";
 import type { Command } from "../commands/command-registry.ts";
 import { actionItems } from "../commands/file-commands.ts";
+import { isPluginCommandId, pluginCommandId } from "../commands/plugin-command-id.ts";
 import { type WhenContextSource, whenLookup } from "../commands/when-context.ts";
 import { activeTab } from "../workspace/workspace-state.ts";
-
-/** Prefix of the registry ids of plugin commands: `plugin.<plugin command id>`. */
-const PLUGIN_COMMAND_PREFIX = "plugin.";
 
 /**
  * A plugin command to run: which plugin, which of its commands, and what it applies to (the request
@@ -34,11 +32,6 @@ export interface PluginCommandContext extends WhenContextSource {
 /** A registered plugin command, with where its plugin wants it shown (brief 8.6). */
 export interface PluginCommand extends Command<PluginCommandContext> {
   readonly placements: readonly PluginDto["commands"][number]["placements"][number][];
-}
-
-/** Registry id of a plugin's command. */
-export function pluginCommandId(commandId: string): string {
-  return `${PLUGIN_COMMAND_PREFIX}${commandId}`;
 }
 
 /**
@@ -110,6 +103,21 @@ export function pluginMenuCommandIds(commands: readonly { readonly id: string }[
     .map((command) => command.id);
 }
 
+/**
+ * Registry ids of the plugin commands the user may put on the phone's action bar (owner
+ * 2026-12-21, the "Action bar" settings page): those placed in menus of file actions
+ * (`contextMenu`) or on a toolbar (`toolbar`), the places a bar of file actions stands for.
+ */
+export function pluginBarCommandIds(commands: readonly { readonly id: string }[]): readonly string[] {
+  return commands
+    .filter(
+      (command) =>
+        isPluginCommand(command) &&
+        (command.placements.includes("contextMenu") || command.placements.includes("toolbar")),
+    )
+    .map((command) => command.id);
+}
+
 function isPluginCommand(command: { readonly id: string }): command is PluginCommand {
-  return command.id.startsWith(PLUGIN_COMMAND_PREFIX) && "placements" in command;
+  return isPluginCommandId(command.id) && "placements" in command;
 }

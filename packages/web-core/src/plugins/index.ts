@@ -3,7 +3,7 @@ export {
   type PluginCall,
   type PluginCommand,
   type PluginCommandContext,
-  pluginCommandId,
+  pluginBarCommandIds,
   pluginCommands,
   pluginMenuCommandIds,
 } from "./plugin-commands.ts";
