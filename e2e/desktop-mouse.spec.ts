@@ -106,6 +106,15 @@ test("a middle click on a tab closes it; the last tab of a panel stays", async (
   await app.left.expectFolder("src");
 });
 
+test("switching tabs moves no tab although the active title is bold", async ({ page }) => {
+  const app = new FdashApp(page);
+  await openSrc(app);
+  await app.left.list.press("Alt+T");
+  await app.left.goTo("/media/Movies");
+  await app.left.expectFolder("Movies");
+  await app.left.expectTabsStayWhenClicking("src");
+});
+
 test("a middle click on a folder opens it in a new tab behind the active one", async ({ page }) => {
   const app = new FdashApp(page);
   await app.open();

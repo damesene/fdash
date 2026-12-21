@@ -119,7 +119,15 @@ export function TabStrip(props: TabStripProps) {
               <span className="block min-w-0 truncate">
                 {tab.locked ? <span aria-hidden="true">🔒 </span> : null}
                 {tab.icon === undefined ? (
-                  tab.title
+                  // The active tab's title is bold; every tab keeps room for its bold title (an
+                  // invisible bold copy drawn by CSS, so not part of the text), so switching tabs
+                  // never moves the tabs after it (owner 2026-12-21).
+                  <span
+                    data-title={tab.title}
+                    className="inline-flex max-w-full flex-col align-bottom after:invisible after:h-0 after:overflow-hidden after:font-semibold after:whitespace-nowrap after:content-[attr(data-title)]"
+                  >
+                    <span className="truncate">{tab.title}</span>
+                  </span>
                 ) : (
                   // One line of the tab's text tall, so a tab never changes height between the
                   // icon (roots overview) and a folder's name.

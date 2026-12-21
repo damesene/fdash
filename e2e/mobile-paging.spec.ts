@@ -116,3 +116,15 @@ test("a page let go halfway glides on to the next tab instead of jumping", async
   expect(glide.between, shown).toBeGreaterThanOrEqual(3);
   expect(glide.onlyForward, shown).toBe(true);
 });
+
+test("tapping another tab moves no tab although the active title is bold", async ({ page }) => {
+  const app = new FdashApp(page);
+  await app.openSingle();
+  const single = app.single;
+  await single.goTo("/work/src");
+  await single.expectFolder("src");
+  await single.newTab();
+  await single.goTo("/media/Movies");
+  await single.expectFolder("Movies");
+  await single.expectTabsStayWhenTapping("src");
+});

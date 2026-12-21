@@ -3,6 +3,7 @@ import { expectRootCrumbJoins } from "./crumb-gap.ts";
 import { FileRows } from "./file-rows.ts";
 import { BookmarkHotlist } from "./hotlist.ts";
 import { MouseDrag } from "./mouse-drag.ts";
+import { expectTabsStayWhenSwitching } from "./tab-edges.ts";
 
 /** One file panel ("Left panel" or "Right panel"): tabs, path, file list and status line. */
 export class FilePanel extends FileRows {
@@ -108,6 +109,11 @@ export class FilePanel extends FileRows {
 
   get activeTab(): Locator {
     return this.region.getByRole("tablist").getByRole("tab", { selected: true });
+  }
+
+  /** Clicking the tab `name` makes it active without moving or resizing any tab. */
+  async expectTabsStayWhenClicking(name: string): Promise<void> {
+    await expectTabsStayWhenSwitching(this.tabs, this.activeTab, () => this.tab(name).click());
   }
 
   /** Waits until the list is sorted by `column` (the pressed column header shows the direction). */

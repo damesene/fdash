@@ -7,6 +7,7 @@ import { BookmarkHotlist } from "./hotlist.ts";
 import { BookmarksList } from "./menus.ts";
 import { SingleLayoutChecks } from "./single-layout-checks.ts";
 import { SinglePager } from "./single-pager.ts";
+import { expectTabsStayWhenSwitching } from "./tab-edges.ts";
 
 /**
  * The single layout (brief 11.7): one tab strip for both panels, the shown tab's path bar and list
@@ -51,6 +52,11 @@ export class SingleLayout extends SinglePager {
 
   get activeTab(): Locator {
     return this.strip.getByRole("tab", { selected: true });
+  }
+
+  /** Tapping the tab `name` makes it active without moving or resizing any tab. */
+  async expectTabsStayWhenTapping(name: string): Promise<void> {
+    await expectTabsStayWhenSwitching(this.tabs, this.activeTab, () => this.tapTab(name));
   }
 
   /**
