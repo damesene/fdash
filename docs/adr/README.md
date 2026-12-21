@@ -36,6 +36,7 @@ Statuses: `Proposed`, `Accepted`, `Superseded by ADR-NNNN`, `Rejected`.
 | [0028](0028-native-title-bar.md)                         | Native title bar: the header as the window's title bar                        | Proposed |
 | [0029](0029-upload-jobs.md)                              | An upload is a job                                                            | Proposed |
 | [0030](0030-licensing.md)                                | Licensing: AGPL for the application, Apache 2.0 for the plugin SDK, a CLA     | Accepted |
+| [0031](0031-features-are-modules.md)                     | Features are modules; the criterion core or feature                           | Accepted |
 
 ADRs required in milestone M0 (brief section 15.5):
 
