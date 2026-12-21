@@ -57,8 +57,16 @@ test("a root's listing has it and it opens the roots overview, which has none", 
 test("takes no mark and no action: Insert, Select all, F5 and the status line skip it", async ({ page }) => {
   const app = new FdashApp(page);
   await openMovies(app);
+  // The folder's name shows before its listing arrives: the rows and the status line agree once
+  // the list is there (the parent row is not counted).
+  await app.left.expectParentRowFirst();
+  await expect
+    .poll(async () => {
+      const count = await app.left.rows.count();
+      return count > 0 && (await app.left.status.textContent()) === `${count} items`;
+    })
+    .toBe(true);
   const items = await app.left.rows.count();
-  await expect(app.left.status).toHaveText(`${items} items`);
   await app.press("Home", "Insert");
   await expect(app.left.selectedRows).toHaveCount(0);
   await expect(app.left.parentRow).toHaveAttribute("aria-selected", "false");
