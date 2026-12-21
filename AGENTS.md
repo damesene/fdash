@@ -210,7 +210,12 @@ Additional rules:
 - Apps build UI only from `ui-kit` primitives (`Button`, `IconButton`, `Dialog`, `Sheet`, `Menu`,
   `Toolbar`, `Splitter`, ...), never from raw `<button>`, `<dialog>` or `role="menu"`; a new kind
   of control is a new primitive. Radix is imported only in `packages/ui-kit`.
-- Enforced by `tooling/architecture/src/styling.test.ts`, `theme-tokens.test.ts`, ESLint (raw
+- An icon button inside a larger element (a tab's X, a job tile's Start, Retry or X) is the ui-kit
+  `EmbeddedButton` in a host marked `EMBEDDED_HOST`: a small fixed footprint, a finger-sized
+  target over the host's text, clipped by the host (`overflow: clip`) so it never reaches past it.
+  No other file draws an X icon or sizes a hit-area overlay (`embedded-buttons.test.ts`).
+- Enforced by `tooling/architecture/src/styling.test.ts`, `theme-tokens.test.ts`,
+  `embedded-buttons.test.ts`, ESLint (raw
   `<button>`, `<dialog>`, `input type=button` and `role="menu"` are banned in apps/web) and
   dependency-cruiser (`radix-only-in-ui-kit`, proven in `rules.test.ts`).
 

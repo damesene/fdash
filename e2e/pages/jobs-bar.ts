@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test";
+import { type Box, boxOf, expectEmbeddedTarget } from "./embedded-targets.ts";
 
 /** A chip's buttons: the glyph at its start, the X at its end, and the label between (details). */
 export type ChipButton = "Start" | "Retry" | "Answer" | "Cancel" | "Discard" | "Remove";
@@ -184,8 +185,16 @@ export class JobsBar {
    * The chip's glyph targets as the owner confirmed them (the mockup's panel D): see
    * {@link expectTileTargets}.
    */
-  async expectTargets(label: string, start: ChipButton, end: ChipButton): Promise<void> {
-    await expectTileTargets(this.#page, this.chip(label), label, start, end);
+  async expectTargets(label: string, start: ChipButton, end: ChipButton, minSize = 0): Promise<void> {
+    await expectTileTargets(
+      this.#page,
+      this.chip(label),
+      label,
+      start,
+      end,
+      this.region.getByRole("listitem"),
+      minSize,
+    );
   }
 
   /** Taps (touch) or clicks a point a given distance inside the chip's start edge. */
@@ -217,6 +226,8 @@ export async function expectTileTargets(
   label: string,
   start: ChipButton,
   end: ChipButton,
+  tiles: Locator,
+  minSize = 0,
 ): Promise<void> {
   const box = await tile.boundingBox();
   if (box === null) throw new Error(`The job ${label} is not shown`);
@@ -244,6 +255,22 @@ export async function expectTileTargets(
       await buttonAt(page, point),
     );
   }
+  // Each target as large as designed (a finger on touch, `minSize`) where the tile allows, inside
+  // the tile, clear of the neighbouring tiles and of the other button's target.
+  const neighbours: Box[] = [];
+  for (const other of await tiles.all()) {
+    if ((await other.getAttribute("aria-label")) !== label) neighbours.push(await boxOf(other));
+  }
+  const first = await expectEmbeddedTarget(
+    tile.getByRole("button", { name: startName, exact: true }),
+    neighbours,
+    minSize,
+  );
+  await expectEmbeddedTarget(
+    tile.getByRole("button", { name: endName, exact: true }),
+    [...neighbours, first.hit],
+    minSize,
+  );
 }
 
 function escapeRegExp(text: string): string {

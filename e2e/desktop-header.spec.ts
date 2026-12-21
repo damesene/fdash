@@ -96,7 +96,9 @@ test("browser tabs: no folder icon, the path's start and end where names repeat,
   await app.left.expectFolder("dst");
   await app.press("Alt+t");
   await app.left.goTo("/work/src/deep/dst");
-  await app.left.expectFolder("dst");
+  // The new tab already showed a "dst" (the folder it was opened from): wait for the typed path,
+  // or the next new tab could open before it arrives and take it.
+  await expect(app.left.tab("/work/src/deep/dst")).toBeVisible();
   await app.press("Alt+t");
   await app.left.goTo("/work/src");
   await app.left.expectFolder("src");
@@ -110,6 +112,8 @@ test("browser tabs: no folder icon, the path's start and end where names repeat,
 
   // The active tab has its close button; another one shows its own while the mouse is over it.
   await expect(looks.closeButton("src")).toBeVisible();
+  // Its target stays inside its tab, clear of the other tabs (owner decision 2026-12-21).
+  await looks.expectCloseTarget("src");
   await expect(looks.closeButton("/work/dst")).toBeHidden();
   await looks.hover("/work/src/deep/dst");
   await looks.close("/work/src/deep/dst");

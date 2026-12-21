@@ -1,15 +1,31 @@
 import { expect, type Locator } from "@playwright/test";
+import {
+  type Box,
+  boxOf,
+  expectEmbeddedTarget,
+  measureTarget,
+  rewrap,
+  type Target,
+} from "./embedded-targets.ts";
 
-/** What `accentLine` reads of a tab (the e2e code has no DOM types). */
+/** What `boxShadowOf` reads of a tab (the e2e code has no DOM types). */
 interface StyledElement {
+  readonly parentElement: StyledElement | null;
   readonly ownerDocument: {
     readonly defaultView: { getComputedStyle(element: unknown): { readonly boxShadow: string } } | null;
   };
 }
 
-/** A tab's box shadow as the page computes it (the accent line is an inset shadow on its top). */
+/**
+ * The box shadows of a tab and of its frame (the element drawing the browser tab around the tab
+ * and its close button) as the page computes them; the accent line is an inset shadow on top.
+ */
 function boxShadowOf(element: StyledElement): string {
-  return element.ownerDocument.defaultView?.getComputedStyle(element).boxShadow ?? "";
+  const view = element.ownerDocument.defaultView;
+  const frame = element.parentElement;
+  return [element, ...(frame === null ? [] : [frame])]
+    .map((e) => view?.getComputedStyle(e).boxShadow ?? "")
+    .join(" ");
 }
 
 /**
@@ -60,6 +76,33 @@ export class TabLooks {
   async hasAccent(name: string): Promise<boolean> {
     const shadow = await this.#tab(name).evaluate(boxShadowOf);
     return shadow.includes("inset");
+  }
+
+  /**
+   * The close button of the tab titled `title`: a target at least `minSize` across (and down, as
+   * far as its tab allows) inside its tab's frame, clear of every other tab (owner decision
+   * 2026-12-21).
+   */
+  async expectCloseTarget(title: string, minSize = 0): Promise<Target> {
+    const apart: Box[] = [];
+    for (const tab of await this.#strip.getByRole("tab").all()) {
+      if ((await tab.getAttribute("aria-label")) !== title) apart.push(await boxOf(tab));
+    }
+    return expectEmbeddedTarget(this.closeButton(title), apart, minSize);
+  }
+
+  /** The close button's target and its host as measured, without expectations. */
+  measureClose(title: string): Promise<Target> {
+    return measureTarget(this.closeButton(title));
+  }
+
+  /**
+   * Moves the close button of `title` `depth` wrappers deep in its frame (with `clipWidth`, into a
+   * wrapper that clips): the target's geometry does not rely on the button being the frame's
+   * child. Changes the DOM behind React, so only at a test's end.
+   */
+  async rewrapClose(title: string, depth: number, clipWidth?: number): Promise<void> {
+    await rewrap(this.closeButton(title), depth, clipWidth);
   }
 
   /** Hovers the tab `name` with the mouse (its close button shows). */

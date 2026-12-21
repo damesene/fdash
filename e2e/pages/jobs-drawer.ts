@@ -143,9 +143,10 @@ export class JobsDrawer {
   }
 
   /** A row's glyph targets are its chip's: Start or Retry from its start edge, X from its end. */
-  async expectRowTargets(label: string, start: ChipButton, end: ChipButton): Promise<void> {
+  async expectRowTargets(label: string, start: ChipButton, end: ChipButton, minSize = 0): Promise<void> {
     await this.job(label).scrollIntoViewIfNeeded();
-    await expectTileTargets(this.#page, this.job(label), label, start, end);
+    const rows = this.region.getByRole("listitem");
+    await expectTileTargets(this.#page, this.job(label), label, start, end, rows, minSize);
   }
 
   /** "Clear finished" at the top of the list: removes the done and cancelled jobs. */

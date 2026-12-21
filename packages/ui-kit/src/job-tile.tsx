@@ -2,7 +2,7 @@ import { cva } from "class-variance-authority";
 import type { ReactNode } from "react";
 import { Button } from "./button.tsx";
 import { cn } from "./cn.ts";
-import { Icon } from "./icons.tsx";
+import { EMBEDDED_CLEAR, EMBEDDED_HOST, EmbeddedButton, EmbeddedMark } from "./embedded-button.tsx";
 
 /** A glyph button of a tile: the command it runs on the tile's job and its accessible name. */
 export interface JobTileButton {
@@ -40,7 +40,9 @@ export interface JobTileItem {
 const tile = cva(
   // The edge is an outline drawn inside the tile, not a border: a border would be a strip at the
   // tile's edge that no button covers, so a tap right at the edge would miss Start or X.
-  "relative flex items-stretch overflow-hidden rounded-md text-sm outline -outline-offset-1 aria-current:outline-2 aria-current:outline-accent",
+  // `min-w-0`: a clipping tile is no scroll container, so as a grid or flex item it would grow to
+  // its content's width without it.
+  "flex min-w-0 items-stretch rounded-md text-sm outline -outline-offset-1 aria-current:outline-2 aria-current:outline-accent",
   {
     variants: {
       tone: {
@@ -57,26 +59,21 @@ const tile = cva(
   },
 );
 
-/**
- * The glyph buttons' targets: from the tile's edge `--fd-job-chip-target` inwards (40 px on touch),
- * the tile's full height, lying over the label's ends; the glyph sits close to the edge and the
- * label follows right after it (owner decision 2026-12-21, the mockup's panel D). The tile clips
- * everything inside it (`overflow-hidden`), the buttons' own touch extension included, so no
- * target ever reaches outside the tile.
- */
-const TARGET =
-  "absolute inset-y-0 h-full w-(--fd-job-chip-target) min-w-0 rounded-none border-0 px-1.5 focus-visible:ring-inset [&_svg]:size-4";
-
 const MARKER_ICONS = { queued: "queued", done: "done", cancelled: "cancel" } as const;
 
-/** The label's room beside the glyphs: a chip's label may run under a target, a row's never does. */
+/**
+ * The label's room beside the glyphs (owner decision 2026-12-21, the mockup's panel D): the glyphs
+ * are `EmbeddedButton`s (or an `EmbeddedMark`) at the tile's ends, close to its edges, their
+ * targets centred on them and clipped by the tile. A chip's label may run under a target, a row's
+ * never does.
+ */
 function padding(item: JobTileItem, shape: "chip" | "row"): string {
   const start = item.lead !== undefined || item.marker !== undefined;
   const end = item.end !== undefined;
   if (shape === "row") {
-    return cn(start ? "pl-(--fd-job-chip-target)" : "pl-2.5", end ? "pr-(--fd-job-chip-target)" : "pr-2.5");
+    return cn(start ? EMBEDDED_CLEAR.start : "pl-2.5", end ? EMBEDDED_CLEAR.end : "pr-2.5");
   }
-  return cn(start ? "pl-7" : "pl-2.5", end ? "pr-7" : "pr-2.5");
+  return cn(start ? "pl-0.5" : "pl-2.5", end ? "pr-0.5" : "pr-2.5");
 }
 
 /**
@@ -112,7 +109,7 @@ export function JobTile({
       aria-label={item.name}
       data-job-id={item.id}
       aria-current={current ? "true" : undefined}
-      className={tile({ tone: item.tone, shape })}
+      className={cn(tile({ tone: item.tone, shape }), EMBEDDED_HOST)}
     >
       {progress === undefined ? null : (
         <span
@@ -126,6 +123,19 @@ export function JobTile({
             percent === undefined ? "w-1/3 animate-pulse" : "w-(--progress)",
           )}
           style={{ "--progress": percent === undefined ? undefined : `${percent}%` }}
+        />
+      )}
+      {marker === undefined || lead !== undefined ? null : (
+        <EmbeddedMark icon={MARKER_ICONS[marker]} tone={marker === "done" ? "accent" : "muted"} />
+      )}
+      {lead === undefined ? null : (
+        <EmbeddedButton
+          icon={lead.icon}
+          label={lead.name}
+          tone={lead.icon === "retry" ? "danger" : "accent"}
+          filled={lead.icon === "start"}
+          disabled={lead.disabled === true}
+          onClick={() => run(lead)}
         />
       )}
       {details === undefined ? (
@@ -152,44 +162,13 @@ export function JobTile({
           <span className="min-w-0 truncate">{item.label}</span>
         </Button>
       )}
-      {marker === undefined || lead !== undefined ? null : (
-        <span
-          aria-hidden="true"
-          className={cn(
-            "pointer-events-none absolute inset-y-0 left-0 flex items-center pl-1.5 [&_svg]:size-4",
-            marker === "done" ? "text-accent" : "text-muted-fg",
-          )}
-        >
-          <Icon name={MARKER_ICONS[marker]} />
-        </span>
-      )}
-      {lead === undefined ? null : (
-        <Button
-          variant="ghost"
-          aria-label={lead.name}
-          title={lead.name}
-          aria-disabled={lead.disabled === true ? true : undefined}
-          onClick={() => run(lead)}
-          className={cn(
-            TARGET,
-            "left-0 justify-start",
-            lead.icon === "retry" ? "text-danger" : "text-accent",
-          )}
-        >
-          <Icon name={lead.icon} className={cn(lead.icon === "start" && "fill-current")} />
-        </Button>
-      )}
       {end === undefined ? null : (
-        <Button
-          variant="ghost"
-          aria-label={end.name}
-          title={end.name}
-          aria-disabled={end.disabled === true ? true : undefined}
+        <EmbeddedButton
+          icon="discard"
+          label={end.name}
+          disabled={end.disabled === true}
           onClick={() => run(end)}
-          className={cn(TARGET, "right-0 justify-end text-muted-fg")}
-        >
-          <Icon name="discard" />
-        </Button>
+        />
       )}
     </li>
   );

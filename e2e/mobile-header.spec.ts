@@ -1,5 +1,6 @@
 import { expect, test } from "./fixtures/test.ts";
 import { makeWorkFolder } from "./fixtures/work-root.ts";
+import { FINGER } from "./pages/embedded-targets.ts";
 import { FdashApp } from "./pages/fdash-app.ts";
 
 /**
@@ -58,7 +59,8 @@ test("pills: no folder icon, the path's start and end where names repeat, the sh
   await app.single.expectFolder("dst");
   await app.single.newTab();
   await app.single.goTo("/work/src/deep/dst");
-  await app.single.expectFolder("dst");
+  // The new tab already showed a "dst" (the folder it was opened from): wait for the typed path.
+  await expect(app.single.tab("/work/src/deep/dst")).toBeVisible();
 
   await looks.expectShows("/work/dst", "/work/dst");
   await looks.expectShows("/work/src/deep/dst", "/work/…/dst");
@@ -68,6 +70,9 @@ test("pills: no folder icon, the path's start and end where names repeat, the sh
   await expect(looks.closeButton("/work/src/deep/dst")).toBeVisible();
   await expect(looks.closeButton("/work/dst")).toHaveCount(0);
   await app.single.checks.expectTouchTargets(app.single.tabs);
+  // The close button's target is a finger, over the pill's text, never past its pill (owner
+  // decision 2026-12-21).
+  await looks.expectCloseTarget("/work/src/deep/dst", FINGER);
 
   await looks.close("/work/src/deep/dst");
   await expect(app.single.tab("/work/src/deep/dst")).toHaveCount(0);
@@ -82,4 +87,29 @@ test("pills: no folder icon, the path's start and end where names repeat, the sh
   // The other panel's only tab cannot be closed either.
   await app.single.expectTabsStayWhenTapping("Roots");
   await expect(looks.closeButton("Roots")).toHaveCount(0);
+});
+
+test("a close button's target stops at its pill through any wrappers, and at a clipping wrapper", async ({
+  page,
+}) => {
+  const app = new FdashApp(page);
+  await app.openSingle();
+  const looks = app.single.tabLooks;
+  await app.single.goTo("/work/dst");
+  await app.single.expectFolder("dst");
+  await app.single.newTab();
+  await app.single.goTo("/work/src");
+  await expect(app.single.tab("src")).toBeVisible();
+  const direct = await looks.expectCloseTarget("src", FINGER);
+
+  // Three plain wrappers deep, the target is the same: the pill clips it, not the button's parent.
+  await looks.rewrapClose("src", 3);
+  const nested = await looks.expectCloseTarget("src", FINGER);
+  expect(nested.hit).toEqual(direct.hit);
+
+  // A wrapper that clips, narrower than the target, wins: the target shrinks to it (documented in
+  // the ui-kit EmbeddedButton; such wrappers do not belong between a host and its buttons).
+  await looks.rewrapClose("src", 1, 30);
+  const clipped = await looks.measureClose("src");
+  expect(clipped.hit.right - clipped.hit.left).toBeLessThanOrEqual(31);
 });

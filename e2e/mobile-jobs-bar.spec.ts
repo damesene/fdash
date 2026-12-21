@@ -2,6 +2,7 @@ import { chmodSync, existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "./fixtures/test.ts";
 import { WORK_ROOT } from "./fixtures/work-root.ts";
+import { FINGER } from "./pages/embedded-targets.ts";
 import { FdashApp } from "./pages/fdash-app.ts";
 
 /**
@@ -35,8 +36,8 @@ test("taps on a chip's edge and 15 px inside it hit Start, which pastes in the f
   await copyDraft(app, "b.txt", true);
   await app.jobsBar.expectChips(["Copy · b.txt", "Copy · a.txt"]);
   await app.single.checks.expectAboveStatusLine(app.jobsBar.region);
-  await app.jobsBar.expectTargets("Copy · b.txt", "Start", "Discard");
-  await app.jobsBar.expectTargets("Copy · a.txt", "Start", "Discard");
+  await app.jobsBar.expectTargets("Copy · b.txt", "Start", "Discard", FINGER);
+  await app.jobsBar.expectTargets("Copy · a.txt", "Start", "Discard", FINGER);
 
   // The label opens the job in the jobs panel.
   await app.single.touch.tap(app.jobsBar.details("Copy · a.txt"));
@@ -70,6 +71,9 @@ test("as many chips fit on a phone as their narrowest allows, newest first; the 
   await app.jobsBar.expectChips(["Move · a.txt", "Copy · c.txt", "Copy · b.txt", "Copy · a.txt"]);
   await app.jobsBar.expectAll("4 waiting to start", ["4"]);
   await app.jobsBar.expectNoSidewaysScroll();
+  // At their narrowest, a chip's Start and X targets are still a finger each and never overlap.
+  await app.jobsBar.expectTargets("Move · a.txt", "Start", "Discard", FINGER);
+  await app.jobsBar.expectTargets("Copy · c.txt", "Start", "Discard", FINGER);
   // The wide Jobs button lies inside the low status line (owner decision 2026-12-21).
   await app.jobsBar.expectButtonInStatusLine();
   await app.expectNoPageOverflow();
@@ -132,6 +136,7 @@ test("a failed job's Retry runs it again once the cause is fixed", async ({ page
   } finally {
     chmodSync(target, 0o755);
   }
+  await app.jobsBar.expectTargets(label, "Retry", "Remove", FINGER);
   await app.single.touch.tap(app.jobsBar.button(label, "Retry"));
   await app.jobsBar.expectChips([]);
   await expect(app.single.row("a.txt")).toBeVisible();

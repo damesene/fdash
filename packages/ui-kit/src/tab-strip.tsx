@@ -55,8 +55,11 @@ export function TabStrip(props: TabStripProps) {
   // The tab a pointer went down on, until the press reaches the strip itself (it bubbles there).
   const pressedTab = useRef<string | null>(null);
   return (
+    // The tab list is the strip's scroll area itself, so it never reaches past the window however
+    // many or wide its tabs are; its tabs and the New tab button scroll inside it.
     <div
-      data-testid="tab-strip-scroller"
+      role="tablist"
+      aria-label={props.label}
       className={cn(
         "flex min-w-0 items-center self-stretch overflow-x-auto overflow-y-hidden [scrollbar-width:none] fine:items-stretch",
         "coarse:h-strip coarse:gap-(--fd-control-gap) coarse:px-1",
@@ -70,47 +73,41 @@ export function TabStrip(props: TabStripProps) {
       // The browser's context menu never opens over the tab strip (owner decision 2026-12-20).
       {...NO_BROWSER_MENU}
     >
-      <div
-        role="tablist"
-        aria-label={props.label}
-        className="flex shrink-0 items-center fine:items-stretch coarse:gap-(--fd-control-gap)"
-      >
-        {props.tabs.map((tab, index) => {
-          const selected = tab.id === props.activeTabId;
-          const previous = props.tabs[index - 1];
-          return [
-            tab.separatorBefore === true ? (
-              <span
-                key={`${tab.id}-separator`}
-                className="mx-1 h-5 w-0.75 shrink-0 self-center bg-border"
-                aria-hidden="true"
-              />
-            ) : null,
-            <StripTab
-              key={tab.id}
-              tab={tab}
-              selected={selected}
-              current={selected && props.panelActive}
-              separated={
-                previous !== undefined &&
-                !selected &&
-                previous.id !== props.activeTabId &&
-                tab.separatorBefore !== true
-              }
-              dropTarget={props.dropTabId === tab.id}
-              lockedLabel={props.lockedLabel}
-              closeLabel={props.closeLabel}
-              onActivate={props.onActivate}
-              onPress={(tabId) => {
-                pressedTab.current = tabId;
-              }}
-              onMenu={props.onTabMenu}
-              onClose={props.onTabClose}
-              tabRef={props.tabRef}
-            />,
-          ];
-        })}
-      </div>
+      {props.tabs.map((tab, index) => {
+        const selected = tab.id === props.activeTabId;
+        const previous = props.tabs[index - 1];
+        return [
+          tab.separatorBefore === true ? (
+            <span
+              key={`${tab.id}-separator`}
+              className="mx-1 h-5 w-0.75 shrink-0 self-center bg-border"
+              aria-hidden="true"
+            />
+          ) : null,
+          <StripTab
+            key={tab.id}
+            tab={tab}
+            selected={selected}
+            current={selected && props.panelActive}
+            separated={
+              previous !== undefined &&
+              !selected &&
+              previous.id !== props.activeTabId &&
+              tab.separatorBefore !== true
+            }
+            dropTarget={props.dropTabId === tab.id}
+            lockedLabel={props.lockedLabel}
+            closeLabel={props.closeLabel}
+            onActivate={props.onActivate}
+            onPress={(tabId) => {
+              pressedTab.current = tabId;
+            }}
+            onMenu={props.onTabMenu}
+            onClose={props.onTabClose}
+            tabRef={props.tabRef}
+          />,
+        ];
+      })}
       <IconButton
         label={props.newTabLabel}
         variant="ghost"
