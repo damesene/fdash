@@ -63,9 +63,20 @@ export class JobsDrawer {
    * sheet, All jobs the desktop's panel (Alt+J while the bar is gone).
    */
   async closeFromBar(): Promise<void> {
-    if (await this.sheet.isVisible()) await this.#page.keyboard.press("Escape");
-    else if (await this.toggle.isVisible()) await this.toggle.click();
-    else await this.#page.keyboard.press("Alt+j");
+    if (await this.sheet.isVisible()) {
+      await this.#page.keyboard.press("Escape");
+      await expect(this.region).toBeHidden();
+      return;
+    }
+    // The bar leaves when its last job goes (a discarded draft), possibly between the check and
+    // the click; Alt+J closes the panel then, unless it already closed with the bar.
+    const clicked =
+      (await this.toggle.isVisible()) &&
+      (await this.toggle.click({ timeout: 2_000 }).then(
+        () => true,
+        () => false,
+      ));
+    if (!clicked && (await this.region.isVisible())) await this.#page.keyboard.press("Alt+j");
     await expect(this.region).toBeHidden();
   }
 
