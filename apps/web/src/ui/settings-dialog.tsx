@@ -52,6 +52,7 @@ export function SettingsDialog({
     device.newTabStart !== deviceSettings.newTabStart ||
     device.density !== deviceSettings.density ||
     device.mouseSelection !== deviceSettings.mouseSelection ||
+    device.rightButton !== deviceSettings.rightButton ||
     device.touchDrop !== deviceSettings.touchDrop;
   const patch: SettingsPatch = {
     ...(theme === settings.theme ? {} : { theme }),
@@ -160,6 +161,19 @@ export function SettingsDialog({
           >
             <option value="totalCommander">{t("settings.mouseTotalCommander")}</option>
             <option value="standard">{t("settings.mouseStandard")}</option>
+          </Select>
+        </Field>
+        {/* Total Commander mode only: shown but disabled in Standard, so the dialog does not shift. */}
+        <Field label={t("settings.rightButton")}>
+          <Select
+            value={device.rightButton}
+            disabled={device.mouseSelection !== "totalCommander"}
+            onChange={(event) =>
+              setDevice({ ...device, rightButton: event.target.value as DeviceSettings["rightButton"] })
+            }
+          >
+            <option value="marks">{t("settings.rightButtonMarks")}</option>
+            <option value="menu">{t("settings.rightButtonMenu")}</option>
           </Select>
         </Field>
         <Field label={t("settings.newTabStart")}>

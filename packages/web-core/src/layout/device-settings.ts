@@ -4,7 +4,7 @@
  * the `DeviceSettingsStore` port (`ports/`); this module only defines the shape, the defaults and how a
  * stored value is read back.
  */
-import type { MouseSelection } from "../listing/pointer-policy.ts";
+import type { MouseSelection, MouseSettings, RightButton } from "../listing/pointer-policy.ts";
 import type { TouchDropSetting } from "../targets/drop-outcome.ts";
 import type { InputOverride, LayoutOverride } from "./layout-policy.ts";
 import { SPLIT_DEFAULT } from "./split.ts";
@@ -25,6 +25,11 @@ export interface DeviceSettings {
   readonly density: DensitySetting;
   /** How the mouse selects in file lists (owner decision 2026-12-20, `pointer-policy.ts`). */
   readonly mouseSelection: MouseSelection;
+  /**
+   * What the right button does in Total Commander mode (owner decision 2026-12-21,
+   * `pointer-policy.ts`): marks with Ctrl opening the menu, or the reverse.
+   */
+  readonly rightButton: RightButton;
   /** The left panel's share of the dual layout's width in percent (the splitter, `split.ts`). */
   readonly split: number;
   /**
@@ -42,6 +47,7 @@ export const DEFAULT_DEVICE_SETTINGS: DeviceSettings = {
   newTabStart: "currentFolder",
   density: "compact",
   mouseSelection: "totalCommander",
+  rightButton: "marks",
   split: SPLIT_DEFAULT,
   touchDrop: "ask",
   lastTouchDrop: "copy",
@@ -51,13 +57,19 @@ export const DEFAULT_DEVICE_SETTINGS: DeviceSettings = {
  * Version of the stored form; a change adds a migration in {@link decodeDeviceSettings}.
  * 1: layout, input, newTabStart. 2: adds density (version 1 reads as compact). 3: adds
  * mouseSelection and split (versions 1 and 2 read as Total Commander and 50 : 50). 4: adds
- * touchDrop and lastTouchDrop (older versions read as ask and copy).
+ * touchDrop and lastTouchDrop (older versions read as ask and copy). 5: adds rightButton (older
+ * versions read as marks, the behaviour they had).
  */
-export const DEVICE_SETTINGS_SCHEMA_VERSION = 4;
+export const DEVICE_SETTINGS_SCHEMA_VERSION = 5;
 
 /** The stored form of the settings (plain JSON). */
 export interface StoredDeviceSettings extends DeviceSettings {
   readonly schemaVersion: typeof DEVICE_SETTINGS_SCHEMA_VERSION;
+}
+
+/** The settings the mouse pointer policy reads. */
+export function mouseSettings(settings: DeviceSettings): MouseSettings {
+  return { selection: settings.mouseSelection, rightButton: settings.rightButton };
 }
 
 export function encodeDeviceSettings(settings: DeviceSettings): StoredDeviceSettings {
@@ -69,10 +81,11 @@ const INPUTS: readonly InputOverride[] = ["auto", "touch", "mouse"];
 const STARTS: readonly NewTabStart[] = ["currentFolder", "homeRoot"];
 const DENSITIES: readonly DensitySetting[] = ["compact", "comfortable"];
 const MOUSE_SELECTIONS: readonly MouseSelection[] = ["totalCommander", "standard"];
+const RIGHT_BUTTONS: readonly RightButton[] = ["marks", "menu"];
 const TOUCH_DROPS: readonly TouchDropSetting[] = ["ask", "copy", "move"];
 const TRANSFER_MODES: readonly ("copy" | "move")[] = ["copy", "move"];
 /** Versions read: older ones get the defaults for the fields they did not have yet. */
-const READABLE_VERSIONS: readonly unknown[] = [1, 2, 3, DEVICE_SETTINGS_SCHEMA_VERSION];
+const READABLE_VERSIONS: readonly unknown[] = [1, 2, 3, 4, DEVICE_SETTINGS_SCHEMA_VERSION];
 
 /**
  * Reads stored settings. Device settings are a convenience, so reading never fails: in a version
@@ -83,7 +96,8 @@ export function decodeDeviceSettings(stored: unknown): DeviceSettings {
   if (typeof stored !== "object" || stored === null) return DEFAULT_DEVICE_SETTINGS;
   const record = stored as Partial<Readonly<Record<keyof StoredDeviceSettings, unknown>>>;
   // Version 1 had no density, versions 1 and 2 no mouse selection and split, versions 1 to 3 no
-  // touch drop: their other fields read as before and the missing ones are the defaults.
+  // touch drop, versions 1 to 4 no right button: their other fields read as before and the
+  // missing ones are the defaults.
   if (!READABLE_VERSIONS.includes(record.schemaVersion)) return DEFAULT_DEVICE_SETTINGS;
   return {
     layout: pick(LAYOUTS, record.layout, DEFAULT_DEVICE_SETTINGS.layout),
@@ -91,6 +105,7 @@ export function decodeDeviceSettings(stored: unknown): DeviceSettings {
     newTabStart: pick(STARTS, record.newTabStart, DEFAULT_DEVICE_SETTINGS.newTabStart),
     density: pick(DENSITIES, record.density, DEFAULT_DEVICE_SETTINGS.density),
     mouseSelection: pick(MOUSE_SELECTIONS, record.mouseSelection, DEFAULT_DEVICE_SETTINGS.mouseSelection),
+    rightButton: pick(RIGHT_BUTTONS, record.rightButton, DEFAULT_DEVICE_SETTINGS.rightButton),
     split: percent(record.split, DEFAULT_DEVICE_SETTINGS.split),
     touchDrop: pick(TOUCH_DROPS, record.touchDrop, DEFAULT_DEVICE_SETTINGS.touchDrop),
     lastTouchDrop: pick(TRANSFER_MODES, record.lastTouchDrop, DEFAULT_DEVICE_SETTINGS.lastTouchDrop),

@@ -26,9 +26,26 @@ export class SettingsDialog {
   async chooseMouseSelection(mode: "Total Commander" | "Standard"): Promise<void> {
     const option =
       mode === "Total Commander"
-        ? "Total Commander (right button marks, hold for the menu)"
+        ? "Total Commander (a click moves the cursor)"
         : "Standard (click selects, right button opens the menu)";
     await this.dialog.getByLabel("Mouse selection").selectOption({ label: option });
+  }
+
+  /** What the right button does in the Total Commander mouse mode (owner decision 2026-12-21). */
+  async chooseRightButton(
+    choice: "Marks, Ctrl opens the menu" | "Opens the menu, Ctrl marks",
+  ): Promise<void> {
+    await this.#rightButton.selectOption({ label: choice });
+  }
+
+  /** The Right button setting applies to the Total Commander mode only: disabled in Standard. */
+  async expectRightButtonEnabled(enabled: boolean): Promise<void> {
+    await (enabled ? expect(this.#rightButton).toBeEnabled() : expect(this.#rightButton).toBeDisabled());
+  }
+
+  /** The Right button field (by its name's start: "Standard (…, right button …)" contains it too). */
+  get #rightButton(): Locator {
+    return this.dialog.getByRole("combobox", { name: /^Right button/ });
   }
 
   /** What a finger's drop of dragged items does on this device (owner decision 2026-12-21). */

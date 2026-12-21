@@ -36,7 +36,7 @@ function setup(mouseSelection: MouseSelection = "totalCommander") {
       pageSizes: { current: [20, 20] },
       run: (commandId) => void run.push(commandId),
       openFile: () => undefined,
-      mouseSelection,
+      mouse: { selection: mouseSelection, rightButton: "marks" },
       menus: {
         openFileMenu: (anchor, scope) => {
           const { x, y } = anchor.getBoundingClientRect();
@@ -123,6 +123,7 @@ const right = (phase: ListPointerEvent["phase"], index: number | null, time = 0)
   phase,
   index,
   button: phase === "move" ? -1 : 2,
+  ctrl: false,
   x: 30,
   y: 40 + (index ?? 0) * 28,
   time,

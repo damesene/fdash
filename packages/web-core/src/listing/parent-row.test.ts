@@ -158,15 +158,20 @@ describe("the parent row", () => {
   it("is not marked by a right click or a right drag painting over it", () => {
     const rows = view();
     const state = start();
-    const press = { index: 0, button: MOUSE_BUTTON.right, x: 5, y: 5, time: 0 };
-    const down = pointerDown("totalCommander", tabOf(state), rows, press);
+    const press = { index: 0, button: MOUSE_BUTTON.right, ctrl: false, x: 5, y: 5, time: 0 };
+    const down = pointerDown(
+      { selection: "totalCommander", rightButton: "marks" },
+      tabOf(state),
+      rows,
+      press,
+    );
     const up = pointerUp("totalCommander", down.state, tabOf(state), rows, { ...press, time: 10 });
     if (up.intent?.kind !== "actions") throw new Error("expected actions");
     expect(tabOf(apply(state, up.intent.actions)).selection).toEqual([]);
     const moved = pointerMove(down.state, tabOf(state), rows, { ...press, index: 2, y: 60, time: 5 });
     if (moved.intent?.kind !== "actions") throw new Error("expected actions");
     expect(tabOf(apply(state, moved.intent.actions)).selection).toEqual(["Zeta", "a.txt"]);
-    const standard = pointerDown("standard", tabOf(state), rows, press);
+    const standard = pointerDown({ selection: "standard", rightButton: "marks" }, tabOf(state), rows, press);
     if (standard.intent?.kind !== "actions") throw new Error("expected actions");
     expect(tabOf(apply(state, standard.intent.actions)).selection).toEqual([]);
   });

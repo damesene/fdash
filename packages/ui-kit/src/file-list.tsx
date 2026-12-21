@@ -26,6 +26,8 @@ export interface ListPointerEvent {
   readonly phase: "down" | "move" | "up" | "cancel";
   readonly index: number | null;
   readonly button: number;
+  /** Ctrl (or Command on macOS) was held. */
+  readonly ctrl: boolean;
   readonly x: number;
   readonly y: number;
   readonly time: number;
@@ -168,6 +170,7 @@ export function FileList(props: FileListProps) {
       phase,
       index: inside && at >= 0 && at < rows.length ? at : null,
       button: event.button,
+      ctrl: event.ctrlKey || event.metaKey,
       x: event.clientX,
       y: event.clientY,
       time: event.timeStamp,

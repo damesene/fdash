@@ -48,6 +48,35 @@ describe("SettingsDialog, this device (M4)", () => {
     expect(onSave).toHaveBeenCalledWith({}, { ...DEFAULT_DEVICE_SETTINGS, layout: "single", input: "touch" });
   });
 
+  it("offers the Right button only in the Total Commander mouse mode and saves it", () => {
+    const onSave = vi.fn();
+    renderWithApp(
+      <SettingsDialog
+        settings={settings}
+        deviceSettings={DEFAULT_DEVICE_SETTINGS}
+        saving={false}
+        onSave={onSave}
+        onClose={() => undefined}
+        onOpenShortcuts={() => undefined}
+        onOpenActionBar={() => undefined}
+      />,
+    );
+    const device = screen.getByRole("group", { name: "This device" });
+    const rightButton = within(device).getByRole("combobox", { name: "Right button" });
+    expect(rightButton).toHaveProperty("value", "marks");
+    expect(rightButton).toHaveProperty("disabled", false);
+    fireEvent.change(within(device).getByRole("combobox", { name: "Mouse selection" }), {
+      target: { value: "standard" },
+    });
+    expect(rightButton).toHaveProperty("disabled", true);
+    fireEvent.change(within(device).getByRole("combobox", { name: "Mouse selection" }), {
+      target: { value: "totalCommander" },
+    });
+    fireEvent.change(rightButton, { target: { value: "menu" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(onSave).toHaveBeenCalledWith({}, { ...DEFAULT_DEVICE_SETTINGS, rightButton: "menu" });
+  });
+
   it("hands its unsaved edits to the pages it opens and shows them again (M4-10)", () => {
     const onOpenShortcuts = vi.fn<(draft: SettingsDraft) => void>();
     renderWithApp(

@@ -56,19 +56,43 @@ export class ListMouse {
     await target.click({ button: "middle" });
   }
 
-  /** Holds the right button over each target in turn, moving like a hand does, then releases. */
-  async rightDragAcross(targets: readonly Locator[]): Promise<void> {
+  /**
+   * Holds the right button over each target in turn, moving like a hand does, then releases; with
+   * `ctrl`, Ctrl is held from before the press until after the release.
+   */
+  async rightDragAcross(targets: readonly Locator[], { ctrl = false } = {}): Promise<void> {
     const [first, ...rest] = targets;
     if (first === undefined) return;
     const mouse = this.#page.mouse;
     const start = await pointOn(first);
     await mouse.move(start.x, start.y);
+    if (ctrl) await this.#page.keyboard.down("Control");
     await mouse.down({ button: "right" });
     for (const target of rest) {
       const point = await pointOn(target);
       await mouse.move(point.x, point.y, { steps: 5 });
     }
     await mouse.up({ button: "right" });
+    if (ctrl) await this.#page.keyboard.up("Control");
+  }
+
+  /** A quick right click with Ctrl held (owner decision 2026-12-21); returns where the pointer was. */
+  async ctrlRightClick(target: Locator): Promise<Point> {
+    const point = await pointOn(target);
+    const mouse = this.#page.mouse;
+    await mouse.move(point.x, point.y);
+    await this.#page.keyboard.down("Control");
+    await mouse.down({ button: "right" });
+    await mouse.up({ button: "right" });
+    await this.#page.keyboard.up("Control");
+    return point;
+  }
+
+  /** A quick right click; returns where the pointer was. */
+  async rightClickAtCentre(target: Locator): Promise<Point> {
+    const point = await pointOn(target);
+    await this.#page.mouse.click(point.x, point.y, { button: "right" });
+    return point;
   }
 
   /**
