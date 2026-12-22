@@ -584,3 +584,4 @@ Significant decisions get an ADR in `adr/` instead.
 - 2026-12-22: M5-30: plugin column values are cached per caller (the user id is part of the key), since the plugin computes as the caller.
 - 2026-12-22: Owner: Go home is always enabled; with no home folder set it opens the roots overview (`/`), like a new tab with "home" as its start.
 - 2026-12-22: Owner: "Set as home" works on the roots overview too; it clears the home folder (`homeFolder: null`), so Go home opens the roots.
+- 2026-12-22: Owner asked whether small changes touch too many files; measured: small changes touch 1 to 5 production files, the rest is tests and docs by rule. Known weak spots (duplicated plugin page shells, places wired into the pager) go into m6-plan item 18, a change amplification review.
