@@ -39,7 +39,12 @@ function setup() {
     platform: {
       connectFrame: (_frame, onData) => {
         receive = onData;
-        return { post: (message) => posted.push(message), theme: () => ({}), close: () => undefined };
+        return {
+          token: "test-token",
+          post: (message) => posted.push(message),
+          theme: () => ({}),
+          close: () => undefined,
+        };
       },
     },
     start: { pluginId: "acme", slot: "viewer", locale: "en", appKeys: [] },
