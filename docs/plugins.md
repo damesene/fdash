@@ -1,0 +1,496 @@
+# Writing fdash plugins
+
+A plugin adds commands, file types, viewers, archive formats and long-running tasks to fdash
+without changing fdash. It is a folder with a `manifest.json`, optional server code (one ES module
+built with `@fdash/plugin-sdk`) and optional HTML pages. This guide goes from an empty folder to an
+installed plugin and then describes every part. It matches SDK 0.4.0.
+
+Plugins run in their own processes and never change files themselves: they return plans that fdash
+previews, checks and runs. Process isolation is not a security sandbox, so fdash installs only
+plugins its owner trusts (brief 8.8).
+
+## Contents
+
+- [From zero to an installed plugin](#from-zero-to-an-installed-plugin)
+- [Where plugin code runs](#where-plugin-code-runs)
+- [The package](#the-package)
+- [Manifest reference](#manifest-reference)
+- [Capabilities](#capabilities)
+- [Server code](#server-code)
+- [Commands and actions](#commands-and-actions)
+- [Tasks](#tasks)
+- [Plans and plan operations](#plans-and-plan-operations)
+- [Plugin operations and the download role](#plugin-operations-and-the-download-role)
+- [VFS providers](#vfs-providers)
+- [HTTP and the network allowlist](#http-and-the-network-allowlist)
+- [Viewers and frame pages](#viewers-and-frame-pages)
+- [Testing with the harness](#testing-with-the-harness)
+- [Building, packaging and installing](#building-packaging-and-installing)
+- [Versioning and compatibility](#versioning-and-compatibility)
+- [Not available yet](#not-available-yet)
+
+## From zero to an installed plugin
+
+1. Copy `templates/plugin` from the fdash repository to a folder of your own. It holds a working
+   plugin, "Word count": a command, a task that returns a report and a viewer page.
+2. In its `package.json`, set the SDK dependency to the version you build against:
+   `"@fdash/plugin-sdk": "^0.4.0"` (inside the fdash repository it reads `workspace:^`).
+3. Choose a plugin id (lower case letters, digits and `-`, at most 64 characters) and replace
+   `word-count` with it in `manifest.json`, in the command and viewer ids and in `src/`.
+4. Install and check: `npm install`, `npm test` (the contract test), `npm run typecheck`.
+5. Build and pack: `npm run build`, then `npm run package`, which writes
+   `<id>-<version>.fdash-plugin`.
+6. In fdash open the settings, then "Plugins…", choose "Install plugin…" and pick the file. fdash
+   shows the permissions the manifest asks for and the trust statement; confirm with "Install",
+   then restart fdash from the notice. The plugin is active after the restart.
+
+The commands work with pnpm and yarn too. Upgrading is the same with a higher `version`; removing
+is on the same page (keep or delete the plugin's data). Install, upgrade and removal take effect
+at the next start (brief 8.4); enabling and disabling take effect at once.
+
+## Where plugin code runs
+
+| Code                              | Runs in                                                            | Gets                                                            |
+| --------------------------------- | ------------------------------------------------------------------ | --------------------------------------------------------------- |
+| Manifest                          | read by the server, no code                                        | static contributions: commands, viewers, file types, operations |
+| Command handlers, VFS browsing    | the plugin host, one Node process per plugin, started on first use | a 5 s budget per call; stopped after 5 idle minutes             |
+| Tasks                             | a sandbox process of a job worker (`pluginTask` job)               | read-only files, HTTP to allowlisted hosts, progress, questions |
+| Operations, copying out of mounts | a sandbox process of a job worker (`plan` job)                     | its inputs as streams, its declared outputs as streams          |
+| Pages (viewers)                   | a sandboxed iframe in the browser (`sandbox="allow-scripts"`)      | messages to fdash through `@fdash/plugin-sdk/web` only          |
+
+The host and the sandboxes run under the Node permission model: read access to the plugin's own
+folder, no writes, no network, no child processes. A plugin reads files only through fdash and
+writes only by returning plans or through an operation's declared outputs.
+
+## The package
+
+```
+<id>/
+  manifest.json
+  dist/server.js     server code, one ES module (manifest entry.server), the SDK bundled in
+  dist/ui/           built pages (manifest viewers[].page)
+  icons/             SVG icons named by the manifest
+  assets/            anything else the plugin reads from its folder
+  README.md
+  LICENSE
+```
+
+A `.fdash-plugin` file is a zip of this folder (the manifest may also sit at the top of the zip).
+fdash accepts at most 64 MiB, 10,000 entries and 256 MiB unpacked; no links, no encryption, no
+Zip64. Paths in the manifest are relative to the folder, use `/`, and may not contain `..`.
+
+## Manifest reference
+
+Every field of `manifest.json`. The schema is `PluginManifestSchema` in `@fdash/contracts`
+(`packages/contracts/src/plugins/manifest.ts`); a test keeps this table equal to it. Unknown
+fields are refused unless their name starts with `x-`. "Required: yes" means the field has no
+default; arrays default to empty.
+
+| Field                                            | Required | Meaning                                                                                                                                        |
+| ------------------------------------------------ | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `manifestVersion`                                |          | Format of the manifest, `1` (default). A newer format than fdash knows is refused with a clear message.                                        |
+| `id`                                             | yes      | Plugin id: `^[a-z0-9][a-z0-9-]{0,63}$`. Also the folder name and the prefix of contribution ids. Built-in ids cannot be installed.             |
+| `name`                                           | yes      | Name shown in fdash.                                                                                                                           |
+| `version`                                        | yes      | Semantic version of the plugin (`1.2.0`). An upgrade needs a different version.                                                                |
+| `sdk`                                            | yes      | SDK versions the plugin works with, as an npm range (`^0.4.0`, `>=0.2.0 <0.5.0`). Checked at install and at every start.                       |
+| `description`                                    |          | One or two sentences, shown on the plugins page and in the install dialog.                                                                     |
+| `entry`                                          |          | Server code.                                                                                                                                   |
+| `entry.server`                                   |          | The server module, relative (`dist/server.js`); `.js`, `.mjs` or `.wasm`. Without it the plugin is declarative only.                           |
+| `entry.runtime`                                  |          | `js` (default) or `wasm` (a WebAssembly component; not loaded yet, OQ-6).                                                                      |
+| `capabilities`                                   |          | What the plugin needs from fdash ([Capabilities](#capabilities)).                                                                              |
+| `capabilities.requires`                          |          | Capabilities it cannot work without; a plugin missing one is not started and shows why.                                                        |
+| `capabilities.uses`                              |          | Capabilities it uses when fdash offers them.                                                                                                   |
+| `activation`                                     |          | Events that start the plugin host: `onCommand:<id>`, `onColumn:<id>`, `onVfsProvider:<id>`. Informative: any call starts it.                   |
+| `permissions`                                    |          | What the owner grants; shown before installing.                                                                                                |
+| `permissions.fs`                                 |          | `none` (default) or `read`: whether tasks and pages may read files.                                                                            |
+| `permissions.network`                            |          | Hosts tasks may reach: `api.example.org`, `api.example.org:8443`, `*.example.org` (subdomains only).                                           |
+| `contributes`                                    |          | What the plugin adds to fdash.                                                                                                                 |
+| `contributes.commands`                           |          | Commands in menus, the palette and the action bar.                                                                                             |
+| `contributes.commands[].id`                      | yes      | `<plugin id>.<name>` (`word-count.count`).                                                                                                     |
+| `contributes.commands[].title`                   | yes      | Menu text.                                                                                                                                     |
+| `contributes.commands[].placements`              | yes      | At least one of `contextMenu`, `toolbar`, `actionDialog`, `palette`. On phones plugin commands are under More.                                 |
+| `contributes.commands[].when`                    |          | When clause: where the command shows ([When clauses](#when-clauses)).                                                                          |
+| `contributes.commands[].icon`                    |          | SVG icon in the plugin folder (`icons/count.svg`), sanitised when the plugin loads, drawn in the colour of the text.                           |
+| `contributes.commands[].variants`                |          | Up to 8 alternative titles and icons; the first whose `when` holds wins.                                                                       |
+| `contributes.commands[].variants[].when`         | yes      | When clause of the variant.                                                                                                                    |
+| `contributes.commands[].variants[].title`        |          | Title while it holds.                                                                                                                          |
+| `contributes.commands[].variants[].icon`         |          | Icon while it holds.                                                                                                                           |
+| `contributes.commands[].keys`                    |          | Recommended key chords in canonical form (`Ctrl+Alt+F5`: Ctrl, Alt, Shift, Meta, then the key). Taken only when free; the user can remap them. |
+| `contributes.commands[].category`                |          | Menu category id shared between plugins (`archive`, `checksum` or your own); commands of a category share a submenu.                           |
+| `contributes.categories`                         |          | Titles and icons of your own categories.                                                                                                       |
+| `contributes.categories[].id`                    | yes      | Category id (same rule as a plugin id, not prefixed).                                                                                          |
+| `contributes.categories[].title`                 | yes      | Submenu title. A well-known category keeps fdash's title.                                                                                      |
+| `contributes.categories[].icon`                  |          | SVG icon of the submenu.                                                                                                                       |
+| `contributes.columns`                            |          | List columns. Declared and validated; fdash does not compute plugin column values yet.                                                         |
+| `contributes.columns[].id`                       | yes      | `<plugin id>.<name>`.                                                                                                                          |
+| `contributes.columns[].title`                    | yes      | Column header.                                                                                                                                 |
+| `contributes.columns[].type`                     | yes      | `text`, `number`, `date` or `badge`.                                                                                                           |
+| `contributes.forms`                              |          | Forms a command opens by id. Declared and validated; not shown yet.                                                                            |
+| `contributes.forms[].id`                         | yes      | `<plugin id>.<name>`.                                                                                                                          |
+| `contributes.forms[].title`                      | yes      | Form title.                                                                                                                                    |
+| `contributes.forms[].schema`                     | yes      | The form as a [form schema](#form-schemas).                                                                                                    |
+| `contributes.reports`                            |          | Named report shapes. Declared and validated; tasks return reports inline today.                                                                |
+| `contributes.reports[].id`                       | yes      | `<plugin id>.<name>`.                                                                                                                          |
+| `contributes.reports[].title`                    | yes      | Report title.                                                                                                                                  |
+| `contributes.reports[].columns`                  | yes      | At least one column.                                                                                                                           |
+| `contributes.reports[].columns[].id`             | yes      | Key of the column in each row (`^[A-Za-z_][A-Za-z0-9_]{0,63}$`).                                                                               |
+| `contributes.reports[].columns[].title`          | yes      | Column header.                                                                                                                                 |
+| `contributes.reports[].columns[].type`           | yes      | `text`, `number`, `date`, `badge` or `path`.                                                                                                   |
+| `contributes.fileTypes`                          |          | File types with icons; ids are shared between plugins, so a viewer can open a type another plugin declares.                                    |
+| `contributes.fileTypes[].id`                     | yes      | Type id (`text`, `image`), not prefixed.                                                                                                       |
+| `contributes.fileTypes[].title`                  | yes      | Name shown in fdash.                                                                                                                           |
+| `contributes.fileTypes[].extensions`             |          | Lower-case extensions with the dot (`.tar.gz` allowed). At least one extension or MIME type.                                                   |
+| `contributes.fileTypes[].mimeTypes`              |          | MIME types, `image/*` allowed.                                                                                                                 |
+| `contributes.fileTypes[].icon`                   | yes      | SVG icon, drawn as a mask in the colour of files.                                                                                              |
+| `contributes.fileTypes[].badge`                  |          | Up to 4 characters over the icon.                                                                                                              |
+| `contributes.vfsProviders`                       |          | Files opened as read-only folders (archives).                                                                                                  |
+| `contributes.vfsProviders[].id`                  | yes      | Provider id, not prefixed (fdash joins it as `<plugin>.<id>`); the key in `definePlugin({ vfsProviders })`.                                    |
+| `contributes.vfsProviders[].label`               | yes      | Name in "Open as".                                                                                                                             |
+| `contributes.vfsProviders[].extensions`          | yes      | Extensions Enter opens.                                                                                                                        |
+| `contributes.vfsProviders[].signatures`          |          | Magic bytes; when declared, one must match too. A match with another extension is offered under "Open as".                                     |
+| `contributes.vfsProviders[].signatures[].offset` | yes      | Byte offset, 0 to 65536.                                                                                                                       |
+| `contributes.vfsProviders[].signatures[].hex`    | yes      | Lower-case hex bytes (`504b0304`).                                                                                                             |
+| `contributes.operations`                         |          | Work a plan runs as a `pluginOperation` step (pack, unpack).                                                                                   |
+| `contributes.operations[].id`                    | yes      | Operation id, not prefixed; the key in `definePlugin({ operations })`.                                                                         |
+| `contributes.operations[].title`                 | yes      | Shown in the plan preview and the jobs list.                                                                                                   |
+| `contributes.operations[].output`                | yes      | `file` (each output is one file written exactly) or `directory` (the operation fills a folder).                                                |
+| `contributes.operations[].form`                  |          | Options as a [form schema](#form-schemas).                                                                                                     |
+| `contributes.operations[].download`              |          | The download role ([below](#plugin-operations-and-the-download-role)); only with `output: "file"`.                                             |
+| `contributes.operations[].download.label`        | yes      | Format name in "Download as…" (`Zip`).                                                                                                         |
+| `contributes.operations[].download.extension`    | yes      | Extension of the downloaded file (`.zip`).                                                                                                     |
+| `contributes.operations[].download.mime`         | yes      | Its MIME type.                                                                                                                                 |
+| `contributes.viewers`                            |          | Pages that show a file (F3, "Open with…").                                                                                                     |
+| `contributes.viewers[].id`                       | yes      | `<plugin id>.<name>`.                                                                                                                          |
+| `contributes.viewers[].title`                    | yes      | Name in "Open with…" and the viewer's title bar.                                                                                               |
+| `contributes.viewers[].page`                     | yes      | The built HTML page (`dist/ui/index.html`).                                                                                                    |
+| `contributes.viewers[].fileTypes`                |          | File type ids it opens.                                                                                                                        |
+| `contributes.viewers[].extensions`               |          | Extensions it opens.                                                                                                                           |
+| `contributes.viewers[].mimeTypes`                |          | MIME types it opens, `text/*` allowed.                                                                                                         |
+| `contributes.viewers[].mobile`                   | yes      | Whether the page works on touch screens; `false` hides it on phones.                                                                           |
+| `contributes.sidePanels`                         |          | Side panel pages. Declared and validated; not shown yet.                                                                                       |
+| `contributes.sidePanels[].id`                    | yes      | `<plugin id>.<name>`.                                                                                                                          |
+| `contributes.sidePanels[].title`                 | yes      | Panel title.                                                                                                                                   |
+| `contributes.sidePanels[].page`                  | yes      | The built HTML page.                                                                                                                           |
+| `contributes.sidePanels[].mobile`                | yes      | Whether it works on touch screens.                                                                                                             |
+| `contributes.settings`                           |          | The plugin's settings as a [form schema](#form-schemas); `secret` strings are never sent back to the browser.                                  |
+
+After the schema, fdash checks what relates fields to each other: contribution ids carry the
+plugin id, ids are unique, the `sdk` range includes a version fdash implements, the required
+capabilities are offered, every file the manifest names exists, an SVG icon is at most 8 KiB and safe after sanitising, and
+when clauses parse. A plugin failing a check is listed as failed with the reason.
+
+### Form schemas
+
+Forms and settings are a JSON Schema subset: `{ "type": "object", "properties": { ... },
+"required": [...] }` whose properties are `string` (with `enum`, `minLength`, `maxLength`,
+`secret`), `number` or `integer` (`minimum`, `maximum`), `boolean`, or an `array` of strings (with
+an optional `enum` of items); each with `title`, `description` and `default`. Nothing else
+(nested objects, `$ref`, conditions) is accepted, so fdash can render and validate every form.
+
+### When clauses
+
+A small expression language over context keys, evaluated by fdash: `&& || !`, `== != < <= > >=`,
+parentheses, strings, numbers, `true`, `false`, and `key in ['a', 'b']`. A comparison with an
+unknown key is false. Keys (`WHEN_CONTEXT_KEYS`): `selectionCount`, `targetCount`, `targetKinds`,
+`allFiles`, `allFolders`, `targetExtensions` (`.zip`; `""` for none), `inFolder`, `inMount`,
+`rootWritable`, `folderWritable`, `showHidden`, `sortKey`, `sortDescending`, `viewMode`,
+`tabLocked`, `selectionMode`, `layout` (`dual`, `single`), `input` (`fine`, `coarse`), `host`
+(`server`, `desktop`), `canOpenWithSystem`, `canRevealInOs`, `canDragOut`, `canUseSystemTrash`
+(and the brief's names `selectionKinds`, `fileExtensions`, `pointer`). "Targets" are the marked
+entries, else the entry under the cursor. Example: `"allFiles && targetExtensions in ['.zip']"`.
+
+## Capabilities
+
+Features of fdash a plugin relies on are named capabilities (ADR-0020). The manifest lists them
+in `capabilities.requires` and `uses`, `definePlugin` repeats them (fdash compares the two in the
+handshake), and a plugin requiring one fdash does not offer is not started. New features arrive as
+new names; names are never reused.
+
+| Capability             | Needed for                                 |
+| ---------------------- | ------------------------------------------ |
+| `commands`             | command handlers                           |
+| `tasks`                | tasks                                      |
+| `files.read`           | `t.files` in tasks and operations          |
+| `job.progress`         | `t.progress`                               |
+| `job.ask`              | `t.ask`                                    |
+| `settings.read`        | `ctx.settings()`                           |
+| `kv.global`, `kv.user` | `ctx.kv` with the `global` or `user` scope |
+| `log`                  | `ctx.log`                                  |
+| `http.fetch`           | `t.http` in tasks                          |
+| `vfs.provider`         | VFS providers                              |
+| `operation.streams`    | plugin operations                          |
+| `operation.download`   | the download role of an operation          |
+| `jobs.drafts`          | `actions.createDraft`                      |
+| `frame.v1`             | pages (viewers)                            |
+| `frame.viewer.showing` | `page.showing(path)` in a viewer           |
+| `columns`              | column values; not offered by fdash yet    |
+
+## Server code
+
+The server module's default export is `definePlugin(...)` from `@fdash/plugin-sdk/server`:
+
+```ts
+import { actions, definePlugin } from "@fdash/plugin-sdk/server";
+
+export default definePlugin({
+  requires: ["commands", "tasks", "files.read", "job.progress"],
+  uses: [],
+  activate(activation) {}, // once per host process, before the first call
+  deactivate() {}, // before the host stops; keep it short
+  commands: { "word-count.count": (request, ctx) => actions.startTask("count", {}) },
+  tasks: { count: async (input, t) => ({ report: undefined }) },
+  vfsProviders: {}, // by contributes.vfsProviders[].id
+  operations: {}, // by contributes.operations[].id
+});
+```
+
+Every handler gets a context: `ctx.call` (`{ id, caller: { userId, displayName } }`, the owner in
+fdash 1.x), `ctx.signal` (`aborted`, `onAbort(listener)`: the call is no longer needed),
+`ctx.log.write(level, message, fields?)` (structured, never file content or secrets),
+`ctx.kv.get/set/delete/list(scope, ...)` with the scopes `global` (the whole instance) and `user`
+(the caller), and `ctx.settings()`. Server code must not import Node I/O modules (`node:fs`,
+`node:net`, `node:child_process`, ...), read environment variables or use native addons: they fail
+under the permission model, and a later fdash may run plugins elsewhere. The SDK uses no Node or
+DOM types.
+
+Expected failures are thrown as `pluginError(code, message)`; fdash shows the message. Codes:
+`notFound`, `alreadyExists`, `notADirectory`, `permissionDenied`, `invalidInput`, `unsupported`,
+`cancelled`, `timeout`, `ioError`, `pluginError`. Any other exception counts as a plugin failure.
+
+## Commands and actions
+
+A command handler gets `{ commandId, selection, cwd?, layout, pointer }` (`selection` are the
+targets as `VfsPath`s) and returns an action within the call budget:
+
+| Action                                 | Effect                                                                       |
+| -------------------------------------- | ---------------------------------------------------------------------------- |
+| `actions.none()`                       | nothing                                                                      |
+| `actions.message(level, text)`         | a notice (`info`, `warning`, `error`)                                        |
+| `actions.startTask(id, input, label?)` | starts the task as a job; `input` is plain JSON                              |
+| `actions.submitPlan(plan)`             | shows the plan's preview; nothing runs until the user confirms               |
+| `actions.openPath(path)`               | opens the path in fdash (the caller must be able to read it)                 |
+| `actions.createDraft(template)`        | a job that waits on the jobs bar until Start; needs `jobs.drafts` (ADR-0027) |
+
+A `VfsPath` is `{ rootId, mounts, segments }`; each segment is `{ tag: "text", val }` or, for a
+name that is not UTF-8, `{ tag: "bytes", val: <base64> }`. Keep paths structured: never join
+names into strings. The SDK's path types are interfaces, so convert a path to plain JSON for task
+input (the template's `pathJson`).
+
+## Tasks
+
+A task is long work run as a job: progress, cancel and kill work as for every job, and the task
+runs in its own process. It returns `{ plan?, report? }`.
+
+```ts
+async function count(input: JsonValue, t: TaskContext) {
+  for await (const entry of t.files.list(folder)) {
+    /* every entry, paged */
+  }
+  for await (const chunk of t.files.read(path, { offset, length })) {
+    /* Uint8Array chunks */
+  }
+  t.progress({ phase: "working", itemsDone, itemsTotal, bytesDone, bytesTotal, current });
+  const answer = await t.ask({ title, message, choices: [{ id: "yes", label: "Yes" }] });
+  if (t.signal.aborted) throw pluginError("cancelled", "Cancelled");
+  return { report: { title: "Word count", columns: [{ id: "name", title: "Name", kind: "text" }], rows } };
+}
+```
+
+`t.files` (`stat`, `list`, `read`) reads only what `permissions.fs: "read"` allows, read-only.
+A report is a table: `columns` (`id`, `title`, `kind`: `text`, `number`, `date`, `badge`) and
+`rows`, one JSON object per row keyed by column id.
+
+## Plans and plan operations
+
+A plan is `{ title, operations, conflictPolicy }`; `conflictPolicy` is `ask`, `overwrite`, `skip`,
+`rename` or `overwriteIfNewer`. Operations:
+
+| Operation         | `val`                                             |
+| ----------------- | ------------------------------------------------- |
+| `mkdir`           | `{ path }`                                        |
+| `copy`, `move`    | `{ from, to }`                                    |
+| `rename`          | `{ path, newName }` (a segment)                   |
+| `delete`          | `{ path }`                                        |
+| `writeFile`       | `{ path, content }`, `content` `{ tag: "text"     | "base64", val }` |
+| `pluginOperation` | `{ operationId, input, inputs, declaredOutputs }` |
+
+A command returns a plan with `actions.submitPlan(plan)`, a task as `{ plan }`. fdash validates
+every operation (roots, permissions, targets), always shows the preview for a plugin's plan (each
+operation can be deselected) and runs it as a job.
+
+## Plugin operations and the download role
+
+An operation (`contributes.operations`) is plugin code inside a plan job: it reads its `inputs`
+and writes only its declared outputs, through streams fdash opens into partial files and renames
+when they end. It needs `operation.streams`.
+
+```ts
+operations: {
+  async pack(input, op) {
+    // op.request: { operationId, input, inputs, outputs, outputKind }
+    for await (const chunk of op.files.read(op.request.inputs[0])) { /* ... */ }
+    await op.outputs.mkdir(path);                          // directory outputs only
+    const written = await op.outputs.write(path, chunks);  // "written" or "skipped" (conflict policy)
+    op.progress({ bytesDone });
+  },
+},
+```
+
+A `pluginOperation` step names the operation without the plugin id. With the **download role**
+(`"download": { "label": "Zip", "extension": ".zip", "mime": "application/zip" }`, capability
+`operation.download`) fdash offers the operation for downloading folders and selections: it runs
+it with the selection as `inputs`, `outputKind: "download"` and one output whose path is the
+file name, and streams the file to the browser (ADR-0033). An operation that writes one file
+needs no change for it.
+
+## VFS providers
+
+A provider opens a file as a read-only folder (Enter on a matching file, or "Open as"). It reads
+the file only through fdash, at any offset, also inside other archives:
+
+```ts
+vfsProviders: {
+  zip: {
+    async open(source, ctx) {          // source: { name, size, read(offset, length) }
+      return {
+        stat(path) { /* Entry */ },    // path: segments below the archive's root
+        list(path) { /* Entry[] */ },
+        async *read(path, range) { /* Uint8Array chunks */ },
+        close() {},
+      };
+    },
+  },
+},
+```
+
+Browsing runs in the plugin host; copying out of an archive runs the same code in a job's
+sandbox. A provider keeps nothing between mounts.
+
+## HTTP and the network allowlist
+
+Tasks reach the network only through `t.http.fetch({ method?, url, headers?, body?, timeoutMs? })`
+(capability `http.fetch`); fdash makes the request, the plugin process has no network. The
+response has `status`, `headers`, `header(name)` and the body once as `body()` (chunks),
+`bytes()`, `text()` or `json()`. Only `http` and `https` URLs to hosts in `permissions.network`
+are allowed: an entry is a host (`api.example.org`), a host with a port (`api.example.org:8443`)
+or `*.example.org` (subdomains, not `example.org` itself); without a port only the scheme's
+default port. Redirects are not followed, the timeout defaults to 30 s (at most 120 s), and
+request bodies are text. Other hosts fail with `permissionDenied`. Command handlers and pages get
+no HTTP from fdash; a page could navigate its own frame, which fdash cannot prevent, and the
+install dialog says so.
+
+## Viewers and frame pages
+
+A viewer is a plain HTML page (`ui/index.html` with its script) that fdash shows in an
+`<iframe sandbox="allow-scripts">` with a strict Content-Security-Policy: scripts only from the
+plugin's own files, no cookies, no access to fdash's page. It needs `frame.v1`, and
+`permissions.fs: "read"` to read files. The page talks to fdash only through
+`@fdash/plugin-sdk/web`, bundled into the page:
+
+```ts
+import { connect } from "@fdash/plugin-sdk/web";
+
+const page = await connect(window); // theme applied, fdash's keys forwarded
+const file = page.file; // { path, displayName, size?, mimeType? }
+const { url } = await page.fileUrl(file.path); // short-lived capability URL, supports Range
+const response = await fetch(url);
+page.onFile((next) => show(next)); // fdash shows another file in this page
+page.onFocus(() => element.focus());
+page.giveBackFocus();
+await page.showing(otherPath); // viewer moved to another file of its folder
+await page.call("listDirectory", { path }); // also: stat, invokeCommand, openPath, showMessage
+```
+
+The calls (`FRAME_RPC`): `listDirectory`, `stat` and `file.url` (need `permissions.fs`),
+`invokeCommand` (the plugin's own commands), `openPath`, `showMessage`, and `viewer.showing`
+(capability `frame.viewer.showing`; `page.showing` resolves `false` when fdash does not offer
+it). File content never travels in messages: read it from `fileUrl`, which stays valid for
+`expiresInSeconds` (at most an hour). fdash passes its theme as `--fd-*` CSS custom properties
+(`--fd-fg`, `--fd-list-bg`, `--fd-font-sans`, ...) at start and on every change; give each a
+fallback so the page also works alone. The keys fdash owns (Escape closes a viewer, F3, tab
+switching) are forwarded by the SDK. Mark the viewer `"mobile": true` only when it works with
+touch. Several viewers can open one file: the user chooses the default per type, and "Open
+with…" lists the others.
+
+## Testing with the harness
+
+`@fdash/plugin-sdk/testing` runs your server module in memory with the harness playing fdash, so
+contract tests need no fdash, processes or disk:
+
+```ts
+import { createPluginHarness } from "@fdash/plugin-sdk/testing";
+import manifest from "../manifest.json" with { type: "json" };
+import plugin from "./server.ts";
+
+const h = createPluginHarness(plugin, {
+  manifest, // validated as fdash does; ids and permissions enforced
+  files: { "notes/a.txt": "one two", "notes/empty/": "" },
+  settings: { apiKey: "test" },
+  http: (request) => ({ status: 200, body: '{"title":"Alien"}' }),
+  answer: (question) => ({ choice: "yes" }),
+  chunkSize: 4, // streams arrive in chunks of at most 4 bytes
+});
+
+await h.hello("task"); // the handshake; rejects on a missing capability
+await h.command("word-count.count", { selection: [h.path("notes/a.txt")] });
+await h.task("count", input);
+const mount = await h.mount("zip", zipBytes, "a.zip"); // then mount.list(""), mount.read("a.txt")
+await h.operation("pack", { inputs: [h.path("notes")], outputs: [h.path("out.zip")] });
+h.messages; // every call both ways, in order (stream calls left out)
+h.progress;
+h.logs;
+h.kv;
+h.written;
+h.writtenText("out.zip");
+h.folders;
+h.cancel(); // aborts the calls in progress, as a cancelled job
+```
+
+Paths are in the fake root `test` (`h.path("notes/a.txt")`). Given the manifest, the harness
+invokes only declared commands, refuses file access without `permissions.fs: "read"` and HTTP to
+hosts outside `permissions.network`; without `http` or `answer` handlers those calls fail with
+`unsupported`. The harness offers every capability the SDK knows unless `capabilities` says
+otherwise; fdash offers all but `columns` today. `textBytes` and `bytesText` convert UTF-8. The
+template's `src/server.test.ts` is a complete example.
+
+## Building, packaging and installing
+
+Plugins are built with Vite (ADR-0035), like fdash's built-in plugins:
+
+- `vite.config.ts`: a library build of `src/server.ts` into `dist/server.js`, one ES module with
+  the SDK bundled in, target ES2024.
+- `vite.ui.config.ts`: an app build with `root: "ui"`, `base: "./"` into `dist/ui/`, with
+  `modulePreload: false` (the page may load scripts from its own files only).
+
+`npm run build` runs both. `npm run package` (`scripts/package-plugin.mjs`, no dependencies)
+checks that every file the manifest names exists and writes `<id>-<version>.fdash-plugin` with
+`manifest.json`, `dist/`, `icons/`, `assets/`, `README.md` and `LICENSE`; sources and tests stay
+out. Install it on the plugins page as described [above](#from-zero-to-an-installed-plugin).
+Install refuses a package whose manifest is invalid, whose `sdk` range fdash does not implement,
+which needs a capability fdash does not offer, whose id is a built-in plugin's, or whose version
+is installed already.
+
+## Versioning and compatibility
+
+- **Your plugin** follows semver in `version`; install and upgrade need a new version.
+- **The SDK** follows semver and stays `0.x` and experimental (`PLUGIN_API_STABILITY`) until
+  fdash 1.0: a minor version may change calls. Its version is the version of the plugin runtime
+  interface (`PLUGIN_API_VERSION`, 0.4.0).
+- **`sdk` in the manifest** is the range of SDK versions your plugin works with. fdash implements
+  several SDK lines at once (`PLUGIN_SDK_VERSIONS`: 0.4.0, 0.3.0, 0.2.0, 0.1.0) and refuses a
+  plugin whose range contains none of them, at install and at start. Build against the newest
+  SDK whose features you need and keep the range as wide as your tests allow (`^0.4.0`).
+- **Capabilities** cover the rest: a feature of a newer fdash is a capability you list in `uses`
+  and check before using; a plugin that `requires` it is not started on an older fdash, with a
+  clear reason, instead of failing on a call.
+- **The manifest format** is `manifestVersion` 1; unknown fields need the `x-` prefix.
+- `@fdash/plugin-sdk` brings `@fdash/contracts` at the same version as its dependency; import
+  only the SDK.
+
+## Not available yet
+
+Declared in the manifest and validated, but not used by this fdash: plugin column values
+(`contributes.columns`, capability `columns`), forms opened by commands (`openForm` answers
+"cannot show plugin forms yet"), editing plugin settings in the UI, side panels, named reports,
+and WebAssembly plugins (`entry.runtime: "wasm"`, OQ-6). Plugins may declare them now; their
+manifests keep loading when fdash adds them.

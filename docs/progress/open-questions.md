@@ -60,6 +60,8 @@ recommendation with confidence, the default used if unanswered, and how hard it 
   `routes.ts` already declares the M1 to M3 and restart contracts), around a day of mechanical moves
   after M3.
 
+- **Decided (owner 2026-12-22): A.** New package `packages/core-api`; brief section 4 updated when it lands.
+
 ## OQ-4: Install confirmation in the plugin API (recheck finding N-03)
 
 - **What and why:** brief 8.4 and `PluginPackageManager` install in two steps (stage and show the

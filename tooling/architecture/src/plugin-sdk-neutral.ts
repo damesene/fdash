@@ -6,11 +6,15 @@ import { dirname, join, relative } from "node:path";
  * The plugin SDK stays core-language neutral (owner 2026-12-21, ADR-0023): a later core in another
  * language must keep plugins working, so nothing a plugin programs against may be a Node type. The
  * public surface is every file reachable through imports and re-exports from the SDK entry points
- * (`server`, `web`), across `@fdash/contracts`. Both packages compile without `@types/node`, so a
+ * (`server`, `web`, `testing`), across `@fdash/contracts`. Both packages compile without `@types/node`, so a
  * Node type can only arrive through an import, or as a name the scan below rejects.
  */
 
-const SDK_ENTRIES = ["packages/plugin-sdk/src/server.ts", "packages/plugin-sdk/src/web.ts"] as const;
+const SDK_ENTRIES = [
+  "packages/plugin-sdk/src/server.ts",
+  "packages/plugin-sdk/src/web.ts",
+  "packages/plugin-sdk/src/testing.ts",
+] as const;
 
 const WORKSPACE_ENTRIES: Readonly<Record<string, string>> = {
   "@fdash/contracts": "packages/contracts/src/index.ts",

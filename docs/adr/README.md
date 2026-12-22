@@ -40,6 +40,7 @@ Statuses: `Proposed`, `Accepted`, `Superseded by ADR-NNNN`, `Rejected`.
 | [0032](0032-per-user-data-store.md)                      | A generic per-user data store for features                                    | Accepted (owner 2026-12-21)                                                 |
 | [0033](0033-folder-download-through-plugin-pack.md)      | Folder and selection download through a plugin's pack operation               | Accepted (owner 2026-12-21)                                                 |
 | [0034](0034-file-renditions-and-placeholders.md)         | File renditions (thumbnails) and ThumbHash placeholders from plugins          | Accepted (owner 2026-12-22, amended: content probe, comparison refinements) |
+| [0035](0035-plugin-sdk-publishing-and-plugin-builds.md)  | Publishing the plugin SDK, and how plugins are built and packaged             | Accepted (decided under owner delegation, 2026-12-22)                       |
 
 ADRs required in milestone M0 (brief section 15.5):
 

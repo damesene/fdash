@@ -104,7 +104,7 @@ packages/
   contracts/       zod schemas for every wire format
   adapters-node/   Node.js implementations of application ports
   job-runtime/     Code executed inside worker processes
-  plugin-sdk/      Public semver API for plugin authors (entry points `server` and `web`)
+  plugin-sdk/      Public semver API for plugin authors (entry points `server`, `web` and `testing`)
   web-core/        Frontend model and logic without React
   ui-kit/          Presentational React components (props in, events out)
 plugins/           Built-in plugins, same format and SDK as external plugins
@@ -136,7 +136,7 @@ docs/              See "Where things go"
 Additional rules:
 
 - No deep imports across packages. Each package exposes its public API through `src/index.ts`
-  (`plugin-sdk` through `server` and `web`; `application` and `web-core` also through `testing` for in-memory fakes;
+  (`plugin-sdk` through `server`, `web` and `testing`, its test harness; `application` and `web-core` also through `testing` for in-memory fakes;
   `adapters-node` also through `server`, its persistence adapters, for `apps/server` only).
 - `contracts` knows nothing about the domain. DTO to domain mapping lives in the code that crosses the
   boundary (HTTP transport in `apps/server`, IPC client in `job-runtime`, adapters in `adapters-node`).

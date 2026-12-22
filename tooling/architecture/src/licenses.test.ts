@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
  * on an AGPL workspace package, or a plugin would pull AGPL code in through the SDK.
  */
 const repo = fileURLToPath(new URL("../../../", import.meta.url));
-const APACHE = new Set(["packages/contracts", "packages/plugin-sdk"]);
+const APACHE = new Set(["packages/contracts", "packages/plugin-sdk", "templates/plugin"]);
 const APACHE_LICENSE_FILES = ["packages/contracts", "packages/plugin-sdk", "templates/plugin"];
 
 interface Manifest {
@@ -22,7 +22,7 @@ interface Manifest {
 function manifests(): Manifest[] {
   const dirs = [
     "",
-    ...["apps", "packages", "plugins", "tooling", "spikes"].flatMap((group) =>
+    ...["apps", "packages", "plugins", "tooling", "spikes", "templates"].flatMap((group) =>
       readdirSync(join(repo, group)).map((name) => `${group}/${name}`),
     ),
   ];
@@ -33,8 +33,10 @@ function manifests(): Manifest[] {
         name: string;
         license?: string;
         dependencies?: Record<string, string>;
+        devDependencies?: Record<string, string>;
       };
-      const deps = Object.entries(json.dependencies ?? {});
+      // Development dependencies count too: a plugin bundles what it builds against.
+      const deps = Object.entries({ ...json.dependencies, ...json.devDependencies });
       return {
         dir,
         name: json.name,

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Word count</title>
+    <style>
+      /* fdash passes its theme as --fd-* custom properties; the fallbacks serve a page opened alone. */
+      :root {
+        color-scheme: light dark;
+        font-family: var(--fd-font-sans, system-ui, sans-serif);
+        font-size: var(--fd-font-size, 14px);
+        color: var(--fd-fg, CanvasText);
+        background: var(--fd-list-bg, Canvas);
+      }
+      body {
+        margin: 0;
+        padding: 0.5rem;
+      }
+      #summary {
+        margin: 0 0 0.5rem;
+        color: var(--fd-muted-fg, GrayText);
+      }
+      pre {
+        margin: 0;
+        white-space: pre-wrap;
+        font-family: var(--fd-font-mono, ui-monospace, monospace);
+      }
+    </style>
+    <script type="module" src="../src/page.ts"></script>
+  </head>
+  <body>
+    <p id="summary" role="status">Loading…</p>
+    <pre id="preview"></pre>
+  </body>
+</html>

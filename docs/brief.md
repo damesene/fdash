@@ -189,7 +189,7 @@ fdash/
 
 Additional rules:
 
-- No deep imports across packages. Each package exposes its public API through `src/index.ts` (and `plugin-sdk` through its `server` and `web` entry points; `application` also through `testing` for in-memory fakes; `adapters-node` also through `server`, its persistence adapters, importable only by `apps/server` so that only the server can write state, STATUS C-17, accepted under owner delegation 2026-12-20).
+- No deep imports across packages. Each package exposes its public API through `src/index.ts` (and `plugin-sdk` through its `server` and `web` entry points and `testing`, its test harness for plugin authors, C-119; `application` also through `testing` for in-memory fakes; `adapters-node` also through `server`, its persistence adapters, importable only by `apps/server` so that only the server can write state, STATUS C-17, accepted under owner delegation 2026-12-20).
 - Optional features are modules (ADR-0031): `modules/<name>/` folders in `web-core`, `apps/web` and, for per-user data, `contracts`, reached by other code only through the module's `index.ts` and wired in by one line in each side's `modules/registry.ts` (section 11.1).
 - Code on either side of a process link uses only the `MessageTransport` port (ADR-0014); direct fork IPC calls outside the transport adapters fail an architecture test.
 - `contracts` knows nothing about the domain. Mapping between wire DTOs and domain types lives in the code that crosses the boundary: the HTTP transport in `apps/server`, the IPC client in `job-runtime`, and the adapters in `adapters-node`.
