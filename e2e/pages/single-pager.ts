@@ -118,6 +118,19 @@ export class SinglePager extends FileRows {
     await this.expectSettled();
   }
 
+  /**
+   * Flicks the shown page sideways with a slight upward drift, the finger lifting while it moves
+   * (how a hand swipes), then waits until the pages rest.
+   */
+  async flick(direction: "left" | "right"): Promise<void> {
+    await this.expectSettled();
+    const page = this.#shownPage;
+    const from = await this.touch.pointOf(page, direction === "left" ? 0.8 : 0.2, 0.55);
+    const to = await this.touch.pointOf(page, direction === "left" ? 0.15 : 0.85, 0.5);
+    await this.touch.flick(from, to);
+    await this.expectSettled();
+  }
+
   /** Swipes the shown page to the left (towards the next tab). */
   async swipeLeft(): Promise<void> {
     await this.#swipe("left");

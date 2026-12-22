@@ -125,6 +125,18 @@ test("a tap on a tab while the pages still glide after a swipe turns to that tab
   await app.single.expectFolder("src");
 });
 
+test("after two flicks between tabs, the first tap on a tab turns to it", async ({ page }) => {
+  const app = new FdashApp(page);
+  await openTwoTabs(app);
+  await app.single.flick("left");
+  await expect(app.single.activeTab).toHaveAccessibleName("src");
+  await app.single.flick("right");
+  await expect(app.single.activeTab).toHaveAccessibleName("many");
+  await app.single.tapTab("src");
+  await expect(app.single.activeTab).toHaveAccessibleName("src");
+  await app.single.expectFolder("src");
+});
+
 test("rows are compact (36 px) with 44 px touch targets, and the list never scrolls sideways", async ({
   page,
 }) => {

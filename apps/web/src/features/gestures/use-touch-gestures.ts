@@ -106,7 +106,13 @@ export function useTouchGestures(element: HTMLElement | null, handlers: TouchGes
       if (state.phase === "horizontal") {
         // A row that scrolls sideways itself (long breadcrumbs) keeps the finger; it never pages.
         if (!swiping && !inSidewaysScroller) swiping = latest.current.canSwipe?.() ?? false;
-        if (swiping) latest.current.onSwipeMove?.(state.dx, state.fromLeftEdge);
+        if (swiping) {
+          // The swipe is the app's: the browser must not scroll the list by the finger's slight
+          // vertical drift, or it flings on after the lift, and Chrome drops the next tap (on a tab)
+          // that stops that fling. Once the browser scrolls, the move cannot be cancelled anymore.
+          if (event.cancelable) event.preventDefault();
+          latest.current.onSwipeMove?.(state.dx, state.fromLeftEdge);
+        }
       }
       latest.current.onGesture?.(state);
     };
@@ -129,7 +135,8 @@ export function useTouchGestures(element: HTMLElement | null, handlers: TouchGes
     };
 
     element.addEventListener("touchstart", start, { passive: true });
-    element.addEventListener("touchmove", move, { passive: true });
+    // Not passive where it may swipe (the pager): a swipe's moves cancel the browser's scrolling.
+    element.addEventListener("touchmove", move, { passive: latest.current.onSwipeMove === undefined });
     element.addEventListener("touchend", end);
     element.addEventListener("touchcancel", cancel);
     return () => {

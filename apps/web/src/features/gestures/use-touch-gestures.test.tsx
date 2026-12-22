@@ -34,8 +34,13 @@ beforeEach(() => {
 const WIDTH = 400;
 
 /** A touch event as the browser sends it: one finger at `x`, `y` at `time` ms (none when lifted). */
-function touch(element: HTMLElement, type: string, point: readonly [number, number] | null, time: number) {
-  touches(element, type, point === null ? [] : [point], time);
+function touch(
+  element: HTMLElement,
+  type: string,
+  point: readonly [number, number] | null,
+  time: number,
+): Event {
+  return touches(element, type, point === null ? [] : [point], time);
 }
 
 /** A touch event with every finger on the screen at `time` ms. */
@@ -44,12 +49,13 @@ function touches(
   type: string,
   points: readonly (readonly [number, number])[],
   time: number,
-) {
+): Event {
   const event = new Event(type, { bubbles: true, cancelable: true });
   const touches = points.map((point) => ({ clientX: point[0], clientY: point[1] }));
   Object.defineProperty(event, "touches", { value: touches });
   Object.defineProperty(event, "timeStamp", { value: time });
   element.dispatchEvent(event);
+  return event;
 }
 
 /** How far a gesture pulls the list down at its top, as the core classifies it. */
@@ -99,6 +105,32 @@ describe("useTouchGestures", () => {
     gesture(element, [200, 100], [120, 105]);
     expect(events).toContain("swipe -80");
     expect(events.at(-1)).toBe("end swipe");
+  });
+
+  it("keeps the browser from scrolling during a swipe, so it starts no fling of its own", () => {
+    // A fling the browser starts from a swipe's slight vertical drift swallows the next tap
+    // (Chrome drops a tap that stops a fling): the swipe's moves cancel the browser's scrolling.
+    const { element } = setup();
+    touch(element, "touchstart", [200, 100], 0);
+    const moves = [160, 120, 80].map((x, index) => touch(element, "touchmove", [x, 103], (index + 1) * 10));
+    touch(element, "touchend", null, 50);
+    expect(moves.map((event) => event.defaultPrevented)).toEqual([true, true, true]);
+  });
+
+  it("leaves vertical scrolling and taps to the browser", () => {
+    const { element } = setup();
+    touch(element, "touchstart", [200, 100], 0);
+    const moves = [140, 180, 220].map((y, index) => touch(element, "touchmove", [202, y], (index + 1) * 10));
+    touch(element, "touchend", null, 50);
+    expect(moves.some((event) => event.defaultPrevented)).toBe(false);
+  });
+
+  it("does not hold up the browser's scrolling where nothing swipes (the passive listener)", () => {
+    const { element } = setup({ canSwipe: () => false });
+    touch(element, "touchstart", [200, 100], 0);
+    const moves = [160, 120, 80].map((x, index) => touch(element, "touchmove", [x, 103], (index + 1) * 10));
+    touch(element, "touchend", null, 50);
+    expect(moves.some((event) => event.defaultPrevented)).toBe(false);
   });
 
   it("does not swipe below the direction lock distance (a tap)", () => {

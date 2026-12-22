@@ -140,6 +140,17 @@ export class Touch {
     await this.#page.evaluate(QUIET);
   }
 
+  /**
+   * A quick flick: the finger moves and lifts while still moving, as a hand does, so the browser
+   * may start a fling of its own from the gesture's last movement. Waits until the page is quiet.
+   */
+  async flick(from: Point, to: Point, durationMs = 120, steps = 8): Promise<void> {
+    await this.press(from);
+    await this.moveTo(from, to, durationMs, steps);
+    await this.#send("touchEnd");
+    await this.#page.evaluate(QUIET);
+  }
+
   /** Lifts a finger that rests at `point` without waiting for the page to become quiet. */
   async releaseAtOnce(point: Point): Promise<void> {
     for (let rest = 0; rest < 3; rest += 1) {
