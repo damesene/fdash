@@ -7,6 +7,7 @@ import { runDownloadJob } from "./download-job.ts";
 import type { ExecutionOutcome, ExecutionReporter } from "./executor/types.ts";
 import { runPlanJob } from "./plan-job.ts";
 import type { SandboxEnvironment } from "./plugin-sandbox/plan-sandboxes.ts";
+import type { TakeStream } from "./write-file-contents.ts";
 
 /** What running a cleanup, download or plan job needs from its worker. */
 export interface JobExecution {
@@ -21,6 +22,8 @@ export interface JobExecution {
   readonly sandboxes: Omit<SandboxEnvironment, "signal"> | undefined;
   /** Opens a binary stream to the supervisor (a download's file). */
   readonly openStream: () => OutgoingBinaryStream;
+  /** Claims a binary stream of the supervisor (a plan's `writeFile` contents, P-13). */
+  readonly takeStream: TakeStream;
 }
 
 /**
@@ -64,6 +67,7 @@ export function executeJob(
         reporter: execution.reporter,
         clock,
         sandboxes,
+        takeStream: execution.takeStream,
       });
   }
 }

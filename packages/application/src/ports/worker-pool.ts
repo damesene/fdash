@@ -97,6 +97,8 @@ export interface PluginTaskLaunch {
   readonly plugin: PluginHostSpec;
   /** Roots the task may read: its manifest grants `fs: "read"` and the job's owner may read them. */
   readonly readableRoots: readonly RootId[];
+  /** Hosts the task may reach over `http.fetch`: the manifest's `permissions.network` (brief 8.8). */
+  readonly network: readonly string[];
   readonly caller: { readonly userId: string; readonly displayName: string };
 }
 

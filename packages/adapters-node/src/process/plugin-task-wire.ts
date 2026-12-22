@@ -53,6 +53,7 @@ export function pluginTaskWorkerJob(
     },
     caller: { ...pluginTask.caller },
     roots: [...roots],
+    network: [...pluginTask.network],
     sandbox: {
       entry: sandbox.sandboxEntry,
       runtimeArgs: [...sandbox.runtimeArgs],

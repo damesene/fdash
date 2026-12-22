@@ -19,13 +19,16 @@ import { RestartRequestSchema, RestartStateSchema } from "./system.ts";
 import { pathDto } from "./test-paths.ts";
 import { readWsServerFrame, WsClientMessageSchema, WsServerMessageSchema } from "./ws.ts";
 
+/** SHA-256 of "hello". */
+const HELLO_SHA256 = "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824";
+
 const plan = {
   id: "plan-1",
   title: "Copy",
   origin: { kind: "core" },
   operations: [
     { type: "copy", from: pathDto("/media/a"), to: pathDto("/backup/a") },
-    { type: "writeFile", path: pathDto("/media/a.nfo"), contentBase64: "aGVsbG8=" },
+    { type: "writeFile", path: pathDto("/media/a.nfo"), size: 5, sha256: HELLO_SHA256 },
   ],
   conflictPolicy: "ask",
   requiresConfirmation: false,
@@ -127,12 +130,18 @@ describe("shared shapes", () => {
     expect(EntrySchema.safeParse({ ...folder, childCount: 1.5 }).success).toBe(false);
   });
 
-  it("rejects non-base64 writeFile content", () => {
-    const bad = {
-      ...plan,
-      operations: [{ type: "writeFile", path: pathDto("/media/a"), contentBase64: "%%%" }],
-    };
-    expect(PlanSchema.safeParse(bad).success).toBe(false);
+  it("carries a writeFile operation's size and digest, never its content (P-13)", () => {
+    const withOperation = (operation: Record<string, unknown>) => ({ ...plan, operations: [operation] });
+    const write = { type: "writeFile", path: pathDto("/media/a"), size: 5, sha256: HELLO_SHA256 };
+    const parsed = PlanSchema.parse(withOperation({ ...write, contentBase64: "aGVsbG8=" }));
+    expect(parsed.operations[0]).toEqual(write);
+    expect(PlanSchema.safeParse(withOperation({ ...write, sha256: "ABC" })).success).toBe(false);
+    expect(
+      PlanSchema.safeParse(withOperation({ ...write, sha256: HELLO_SHA256.toUpperCase() })).success,
+    ).toBe(false);
+    expect(PlanSchema.safeParse(withOperation({ ...write, size: -1 })).success).toBe(false);
+    const { size: _size, ...withoutSize } = write;
+    expect(PlanSchema.safeParse(withOperation(withoutSize)).success).toBe(false);
   });
 
   it("only accepts known error codes in error bodies", () => {
@@ -194,10 +203,10 @@ describe("WebSocket messages", () => {
   });
 
   it("wraps every server event in the envelope { seq, type, version, payload }", () => {
-    const message = { seq: 7, type: "job.updated", version: 5, payload: { job } };
+    const message = { seq: 7, type: "job.updated", version: 6, payload: { job } };
     expect(WsServerMessageSchema.parse(message)).toEqual(message);
     expect(WsServerMessageSchema.safeParse({ type: "job.updated", job }).success).toBe(false);
-    expect(WsServerMessageSchema.safeParse({ ...message, version: 6 }).success).toBe(false);
+    expect(WsServerMessageSchema.safeParse({ ...message, version: 7 }).success).toBe(false);
   });
 
   it("starts with hello and welcome, and can resume or resync", () => {
@@ -218,7 +227,7 @@ describe("WebSocket messages", () => {
   });
 
   it("reads messages of a newer server without losing their seq (G34)", () => {
-    const updated = { seq: 3, type: "job.updated", version: 5, payload: { job: { ...job, newField: 1 } } };
+    const updated = { seq: 3, type: "job.updated", version: 6, payload: { job: { ...job, newField: 1 } } };
     const read = readWsServerFrame(updated);
     expect(read.kind).toBe("event");
     expect(read.kind === "event" && read.message.payload).toEqual({ job });
@@ -227,10 +236,10 @@ describe("WebSocket messages", () => {
       kind: "unknownType",
       seq: 4,
     });
-    expect(readWsServerFrame({ ...updated, seq: 5, version: 6 })).toEqual({ kind: "unknownVersion", seq: 5 });
-    // job.updated is version 5 since API 4.3 (download jobs: a new job kind and label kind); a
+    expect(readWsServerFrame({ ...updated, seq: 5, version: 7 })).toEqual({ kind: "unknownVersion", seq: 5 });
+    // job.updated is version 6 since API 5.0 (writeFile operations without content, P-13); a
     // payload of an older version is not read either.
-    expect(readWsServerFrame({ ...updated, seq: 6, version: 4 })).toEqual({ kind: "unknownVersion", seq: 6 });
+    expect(readWsServerFrame({ ...updated, seq: 6, version: 5 })).toEqual({ kind: "unknownVersion", seq: 6 });
     expect(readWsServerFrame({ ...updated, payload: { job: { id: "x" } } })).toEqual({ kind: "invalid" });
     expect(readWsServerFrame({ type: "job.updated" })).toEqual({ kind: "invalid" });
   });
@@ -246,6 +255,7 @@ describe("worker IPC protocol", () => {
         kind: "plan",
         attempt: 1,
         plan,
+        writeFileStreams: [{ operationIndex: 1, stream: 1 }],
         roots: [
           {
             id: "media",
@@ -266,6 +276,8 @@ describe("worker IPC protocol", () => {
     };
     expect(SupervisorToWorkerSchema.safeParse(start).success).toBe(true);
     expect(SupervisorToWorkerSchema.safeParse({ ...start, protocolVersion: 99 }).success).toBe(false);
+    const { writeFileStreams: _streams, ...withoutStreams } = start.job;
+    expect(SupervisorToWorkerSchema.safeParse({ ...start, job: withoutStreams }).success).toBe(false);
     expect(WorkerToSupervisorSchema.safeParse({ type: "ready", protocolVersion: 99 }).success).toBe(false);
   });
 
@@ -292,12 +304,16 @@ describe("worker IPC protocol", () => {
             provider: { type: "local", osPath: "/data" },
           },
         ],
+        network: ["api.themoviedb.org"],
         sandbox: { entry: "/app/plugin-host.js", runtimeArgs: [], readPaths: ["/plugins/p"] },
         hello: { hostVersion: "1.0.0", sdkVersions: ["0.1.0"], capabilities: ["tasks"] },
       },
       heartbeatIntervalMs: 2000,
     };
     expect(SupervisorToWorkerSchema.safeParse(task).success).toBe(true);
+    // Protocol 7: the hosts of the manifest's network permission travel with every task.
+    const { network: _network, ...withoutNetwork } = task.job;
+    expect(SupervisorToWorkerSchema.safeParse({ ...task, job: withoutNetwork }).success).toBe(false);
     const { sandbox: _sandbox, ...withoutSandbox } = task.job;
     expect(SupervisorToWorkerSchema.safeParse({ ...task, job: withoutSandbox }).success).toBe(false);
   });

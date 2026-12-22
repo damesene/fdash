@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { isWellKnownCategory } from "@fdash/contracts";
+import { evaluateWhen, isWellKnownCategory, parseWhen, type WhenValue, whenKeys } from "@fdash/contracts";
 import { describe, expect, it } from "vitest";
 import { manifestFromJson, unknownWhenKeys } from "./manifest-mapping.ts";
 import { sanitizeSvgIcon } from "./svg-icon.ts";
@@ -33,4 +33,99 @@ describe("built-in plugin manifests", () => {
       expect(sanitizeSvgIcon(icon).ok, fileType.icon).toBe(true);
     }
   });
+});
+
+/** What a file command may act on, as the web UI's when context describes it. */
+const TARGETS: readonly Readonly<Record<string, WhenValue>>[] = [
+  { targetCount: 0, targetKinds: [], targetExtensions: [], allFiles: false, allFolders: false },
+  ...[".zip", ".txt", ".pdf", ".png", ""].map((extension) => ({
+    targetCount: 1,
+    targetKinds: ["file"],
+    targetExtensions: [extension],
+    allFiles: true,
+    allFolders: false,
+  })),
+  { targetCount: 1, targetKinds: ["directory"], targetExtensions: [""], allFiles: false, allFolders: true },
+  {
+    targetCount: 2,
+    targetKinds: ["file", "directory"],
+    targetExtensions: [".zip", ""],
+    allFiles: false,
+    allFolders: false,
+  },
+];
+const FOLDERS: readonly Readonly<Record<string, WhenValue>>[] = [
+  { inFolder: true, inMount: false, rootWritable: true, folderWritable: true },
+  { inFolder: true, inMount: false, rootWritable: false, folderWritable: false },
+  { inFolder: true, inMount: true, rootWritable: true, folderWritable: false },
+  { inFolder: false, inMount: false, rootWritable: false, folderWritable: false },
+];
+/** The deployments of brief 14.1 item 7: their `host` and platform capability keys. */
+const DEPLOYMENTS = {
+  server: {
+    host: "server",
+    canOpenWithSystem: false,
+    canRevealInOs: false,
+    canDragOut: false,
+    canUseSystemTrash: false,
+  },
+  desktop: {
+    host: "desktop",
+    canOpenWithSystem: true,
+    canRevealInOs: true,
+    canDragOut: true,
+    canUseSystemTrash: true,
+  },
+} as const;
+
+describe("built-in plugin commands on every deployment (brief 14.1 items 7 and 9)", () => {
+  const commands = readdirSync(plugins, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .flatMap((entry) => {
+      const manifest = manifestFromJson(
+        JSON.parse(readFileSync(join(plugins, entry.name, "manifest.json"), "utf8")),
+      );
+      return manifest.ok ? manifest.value.contributes.commands : [];
+    });
+
+  it("finds the built-in commands", () => {
+    expect(commands.length).toBeGreaterThan(0);
+  });
+
+  it.each(commands.map((command) => [command.id, command] as const))(
+    "%s shows where it applies, alike on the server and on the desktop",
+    (_id, command) => {
+      const clauses = [command.when, ...command.variants.map((variant) => variant.when)].flatMap((source) =>
+        source === undefined ? [] : [source],
+      );
+      const parsed = clauses.map((source) => {
+        const expression = parseWhen(source);
+        if (!expression.ok) throw new Error(`${command.id}: ${source}`);
+        // A built-in plugin is the same everywhere: no clause asks where the core runs.
+        expect(whenKeys(expression.value).filter((key) => key === "host" || key.startsWith("can"))).toEqual(
+          [],
+        );
+        return expression.value;
+      });
+      let shownSomewhere = parsed.length === 0;
+      for (const targets of TARGETS) {
+        for (const folder of FOLDERS) {
+          const shown = Object.values(DEPLOYMENTS).map((deployment) => {
+            const context: Readonly<Record<string, WhenValue>> = {
+              ...targets,
+              ...folder,
+              ...deployment,
+              layout: "dual",
+              input: "fine",
+              pointer: "fine",
+            };
+            return parsed.map((expression) => evaluateWhen(expression, (key) => context[key]));
+          });
+          expect(shown[0], JSON.stringify({ targets, folder })).toEqual(shown[1]);
+          if (shown[0]?.[0] === true) shownSomewhere = true;
+        }
+      }
+      expect(shownSomewhere).toBe(true);
+    },
+  );
 });

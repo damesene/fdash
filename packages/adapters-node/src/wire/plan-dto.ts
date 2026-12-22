@@ -1,7 +1,10 @@
+import { createHash } from "node:crypto";
 import type { OperationDto, PlanDto } from "@fdash/contracts";
 import {
   createPlan,
   type DomainError,
+  domainError,
+  err,
   type Operation,
   ok,
   type Plan,
@@ -12,10 +15,29 @@ import {
 import { fromPathDto, fromSegmentDto, toPathDto, toSegmentDto } from "./path-dto.ts";
 
 /**
- * Domain plan to wire form and back. Shared by the HTTP transport, the worker IPC and the stored
- * `plan_json` column (whose versioned schema has the same operation shape).
+ * Domain plan to wire form and back, for the HTTP transport, WebSocket events and the worker IPC.
+ * A `writeFile` operation travels as its size and SHA-256 digest only (P-13): its content reaches
+ * the worker on a binary stream and is passed to `planFromDto` by operation index. The stored
+ * `plan_json` column keeps the content (`job-codec.ts`).
  */
 type JsonDto = Extract<OperationDto, { type: "pluginOperation" }>["input"];
+
+/** `writeFile` contents of a plan by operation index (the bytes the wire form leaves out). */
+export type WriteFileContents = ReadonlyMap<number, Uint8Array>;
+
+const NO_CONTENTS: WriteFileContents = new Map();
+
+/** Digests by content: a job's plan is mapped on every `job.updated`, its content hashed once. */
+const digests = new WeakMap<Uint8Array, string>();
+
+/** The SHA-256 digest of `writeFile` content as lowercase hex, the form plan DTOs carry. */
+export function writeFileDigest(content: Uint8Array): string {
+  const known = digests.get(content);
+  if (known !== undefined) return known;
+  const digest = createHash("sha256").update(content).digest("hex");
+  digests.set(content, digest);
+  return digest;
+}
 
 export function planToDto(plan: Plan, expiresAt?: number): PlanDto {
   return {
@@ -29,13 +51,17 @@ export function planToDto(plan: Plan, expiresAt?: number): PlanDto {
   };
 }
 
-/** A wire plan as a domain plan; `requiresConfirmation` is derived again from the origin. */
+/**
+ * A wire plan as a domain plan; `requiresConfirmation` is derived again from the origin. Each
+ * `writeFile` operation needs its content in `contents`, of the size and digest the plan names.
+ */
 export function planFromDto(
   dto: Pick<PlanDto, "id" | "title" | "origin" | "operations" | "conflictPolicy">,
+  contents: WriteFileContents = NO_CONTENTS,
 ): Result<Plan, DomainError> {
   const operations: Operation[] = [];
-  for (const operation of dto.operations) {
-    const decoded = operationFromDto(operation);
+  for (const [index, operation] of dto.operations.entries()) {
+    const decoded = operationFromDto(operation, contents.get(index));
     if (!decoded.ok) return decoded;
     operations.push(decoded.value);
   }
@@ -64,7 +90,8 @@ export function operationToDto(operation: Operation): OperationDto {
       return {
         type: "writeFile",
         path: toPathDto(operation.path),
-        contentBase64: Buffer.from(operation.content).toString("base64"),
+        size: operation.content.byteLength,
+        sha256: writeFileDigest(operation.content),
       };
     case "pluginOperation":
       return {
@@ -79,7 +106,8 @@ export function operationToDto(operation: Operation): OperationDto {
   }
 }
 
-export function operationFromDto(dto: OperationDto): Result<Operation, DomainError> {
+/** A wire operation as a domain one; a `writeFile` operation needs `content` matching the DTO. */
+export function operationFromDto(dto: OperationDto, content?: Uint8Array): Result<Operation, DomainError> {
   switch (dto.type) {
     case "mkdir":
     case "delete": {
@@ -101,13 +129,9 @@ export function operationFromDto(dto: OperationDto): Result<Operation, DomainErr
     }
     case "writeFile": {
       const at = fromPathDto(dto.path);
-      return at.ok
-        ? ok({
-            type: "writeFile",
-            path: at.value,
-            content: new Uint8Array(Buffer.from(dto.contentBase64, "base64")),
-          })
-        : at;
+      if (!at.ok) return at;
+      const checked = checkWriteFileContent(dto, content);
+      return checked.ok ? ok({ type: "writeFile", path: at.value, content: checked.value }) : checked;
     }
     case "pluginOperation": {
       const inputs = pathsFromDto(dto.inputs);
@@ -136,4 +160,22 @@ export function pathsFromDto(
     decoded.push(path.value);
   }
   return ok(decoded);
+}
+
+function checkWriteFileContent(
+  dto: Extract<OperationDto, { type: "writeFile" }>,
+  content: Uint8Array | undefined,
+): Result<Uint8Array, DomainError> {
+  if (content === undefined) {
+    return err(domainError("PROTOCOL_ERROR", "The content of a writeFile operation is missing"));
+  }
+  if (content.byteLength !== dto.size || writeFileDigest(content) !== dto.sha256) {
+    return err(
+      domainError("PROTOCOL_ERROR", "The content of a writeFile operation does not match its digest", {
+        expectedSize: dto.size,
+        actualSize: content.byteLength,
+      }),
+    );
+  }
+  return ok(content);
 }

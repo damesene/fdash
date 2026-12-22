@@ -6,6 +6,7 @@ import { executePlan } from "./executor/plan-executor.ts";
 import type { ExecutionOutcome, ExecutionReporter } from "./executor/types.ts";
 import { type PlanPluginSupport, withPlanPlugins } from "./plugin-sandbox/plan-plugins.ts";
 import type { SandboxEnvironment } from "./plugin-sandbox/plan-sandboxes.ts";
+import { receiveWriteFileContents, type TakeStream } from "./write-file-contents.ts";
 
 export interface PlanJobEnvironment {
   readonly roots: RootRegistry;
@@ -15,6 +16,8 @@ export interface PlanJobEnvironment {
   readonly clock: Clock;
   /** How plugin sandboxes start; without it plugin steps and mounts fail as unsupported. */
   readonly sandboxes: Omit<SandboxEnvironment, "signal"> | undefined;
+  /** Claims a binary stream of the supervisor: `writeFile` contents come on them (P-13). */
+  readonly takeStream: TakeStream;
 }
 
 /**
@@ -26,7 +29,9 @@ export async function runPlanJob(
   job: Extract<WorkerJob, { kind: "plan" }>,
   env: PlanJobEnvironment,
 ): Promise<ExecutionOutcome> {
-  const plan = planFromDto(job.plan);
+  const contents = await receiveWriteFileContents(job, env.takeStream);
+  if (!contents.ok) return { status: "failed", result: {}, error: contents.error };
+  const plan = planFromDto(job.plan, contents.value);
   if (!plan.ok) return { status: "failed", result: {}, error: plan.error };
   const run = (support?: PlanPluginSupport) =>
     executePlan({

@@ -48,6 +48,8 @@ const OFFERED_CAPABILITIES: readonly string[] = [
   "frame.v1",
   // ADR-0033: operations with the `download` role stream their file to a browser.
   "operation.download",
+  // Tasks only: `http.fetch` to the manifest's `permissions.network` hosts, served by the worker.
+  "http.fetch",
 ];
 
 const PLUGIN_OFFER: PluginHostOffer = {

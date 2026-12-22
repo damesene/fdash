@@ -166,15 +166,40 @@ export function planToStored(plan: Plan): StoredPlan {
     id: plan.id,
     title: plan.title,
     origin: plan.origin,
-    operations: plan.operations.map(operationToDto),
+    operations: plan.operations.map(operationToStored),
     conflictPolicy: plan.conflictPolicy,
   };
+}
+
+type StoredOperation = z.output<typeof StoredOperationSchema>;
+
+/** The stored form keeps `writeFile` content, which the wire form leaves out (P-13). */
+function operationToStored(operation: Operation): StoredOperation {
+  return operation.type === "writeFile"
+    ? {
+        type: "writeFile",
+        path: toPathDto(operation.path),
+        contentBase64: Buffer.from(operation.content).toString("base64"),
+      }
+    : (operationToDto(operation) as Exclude<StoredOperation, { type: "writeFile" }>);
+}
+
+function operationFromStored(stored: StoredOperation): Result<Operation, DomainError> {
+  if (stored.type !== "writeFile") return operationFromDto(stored);
+  const at = fromPathDto(stored.path);
+  return at.ok
+    ? ok({
+        type: "writeFile",
+        path: at.value,
+        content: new Uint8Array(Buffer.from(stored.contentBase64, "base64")),
+      })
+    : at;
 }
 
 export function planFromStored(stored: StoredPlan): Result<Plan, string> {
   const operations: Operation[] = [];
   for (const operation of stored.operations) {
-    const decoded = operationFromDto(operation);
+    const decoded = operationFromStored(operation);
     if (!decoded.ok) return err(`job-plan: ${decoded.error.message}`);
     operations.push(decoded.value);
   }

@@ -12,6 +12,8 @@ import { openZipFolder } from "./zip-folder.ts";
  */
 export default definePlugin({
   requires: ["commands", "vfs.provider", "operation.streams", "files.read", "job.progress", "jobs.drafts"],
+  // As the manifest says: its `pack` is also the download format of folders (ADR-0033).
+  uses: ["operation.download"],
   commands: {
     "archive-zip.unpack": unpackLaterCommand,
     "archive-zip.unpack-here": unpackCommand("here"),

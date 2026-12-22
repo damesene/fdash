@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { toPathDto } from "@fdash/adapters-node";
 import {
   createTransportPair,
@@ -58,11 +59,16 @@ function setup() {
       supervisor.close();
       await settle();
     },
+    openStream: () => supervisor.openStream(),
   };
   return { channel, timers, exits, settle, media };
 }
 
-function startPlan(operations: unknown[], conflictPolicy = "ask") {
+function startPlan(
+  operations: unknown[],
+  conflictPolicy = "ask",
+  writeFileStreams: { operationIndex: number; stream: number }[] = [],
+) {
   return {
     type: "start",
     protocolVersion: WORKER_PROTOCOL_VERSION,
@@ -90,6 +96,7 @@ function startPlan(operations: unknown[], conflictPolicy = "ask") {
           provider: { type: "local", osPath: "/unused" },
         },
       ],
+      writeFileStreams,
       plugins: [],
       completedSteps: [],
       verifyCrossDeviceMoveWithChecksum: false,
@@ -156,6 +163,60 @@ describe("WorkerRuntime", () => {
     expect(unwrap(await media.stat(p("/media/out/a.txt"))).size).toBe(4);
     expect(timers.active.size).toBe(0);
     expect(exits).toEqual([WORKER_EXIT_CODES.completed]);
+  });
+
+  it("writes a writeFile operation's content that arrives on a binary stream, not in the plan (P-13)", async () => {
+    const { channel, media, settle } = setup();
+    const stream = channel.openStream();
+    const write = {
+      type: "writeFile",
+      path: toPathDto(p("/media/out/movie.nfo")),
+      size: 5,
+      sha256: createHash("sha256").update("hello").digest("hex"),
+    };
+    await channel.deliver(startPlan([write], "ask", [{ operationIndex: 0, stream: stream.id }]));
+    // The worker waits for the content before it runs anything.
+    expect(channel.sent.map((message) => message.type)).toEqual(["ready"]);
+    await stream.write(new TextEncoder().encode("hel"));
+    await stream.write(new TextEncoder().encode("lo"));
+    await stream.end();
+    await settle();
+    expect(channel.sent.find((message) => message.type === "result")).toEqual({
+      type: "result",
+      status: "succeeded",
+    });
+    expect(media.readText("/out/movie.nfo")).toBe("hello");
+  });
+
+  it.each([
+    ["does not match its digest", "world", [{ operationIndex: 0, stream: 0 }]],
+    ["is longer than announced", "hello!", [{ operationIndex: 0, stream: 0 }]],
+    ["has no stream", "hello", []],
+  ])("fails a writeFile operation whose content %s, writing nothing", async (_case, text, streams) => {
+    const { channel, media, settle } = setup();
+    const stream = channel.openStream();
+    const write = {
+      type: "writeFile",
+      path: toPathDto(p("/media/out/movie.nfo")),
+      size: 5,
+      sha256: createHash("sha256").update("hello").digest("hex"),
+    };
+    await channel.deliver(
+      startPlan(
+        [write],
+        "ask",
+        streams.map((entry) => ({ ...entry, stream: stream.id })),
+      ),
+    );
+    await stream.write(new TextEncoder().encode(text));
+    await stream.end();
+    await settle();
+    expect(channel.sent.find((message) => message.type === "result")).toMatchObject({
+      type: "result",
+      status: "failed",
+      error: { code: "PROTOCOL_ERROR" },
+    });
+    expect(media.exists("/out/movie.nfo")).toBe(false);
   });
 
   it("asks about a conflict and continues with the answer", async () => {
@@ -271,6 +332,7 @@ describe("WorkerRuntime", () => {
         plugin: { id: "p", version: "1.0.0", directory: "/plugins/p", serverEntry: "server.js" },
         caller: { userId: "owner", displayName: "Owner" },
         roots: [],
+        network: [],
         sandbox: { entry: "/app/plugin-host.js", runtimeArgs: [], readPaths: ["/app"] },
         hello: { hostVersion: "test", sdkVersions: ["0.1.0"], capabilities: ["tasks"] },
       },

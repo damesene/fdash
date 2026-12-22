@@ -1,8 +1,8 @@
 import { RuntimeFailure, RuntimePeer, runtimeError } from "@fdash/adapters-node";
-import type { ManagedProcess, ProcessSpec } from "@fdash/application";
+import type { HttpClient, HttpRequest, ManagedProcess, ProcessSpec } from "@fdash/application";
 import { FakeClock, InMemoryRootRegistry, InMemoryVfs } from "@fdash/application/testing";
 import { pluginRuntime, type WorkerJob } from "@fdash/contracts";
-import type { JobProgress, RootId } from "@fdash/domain";
+import { type JobProgress, ok, type RootId } from "@fdash/domain";
 import { describe, expect, it } from "vitest";
 import { runPluginTask } from "./plugin-task-runner.ts";
 
@@ -24,6 +24,8 @@ function sandbox(plugin: PluginHandler) {
   let toWorker: (message: unknown) => void = () => undefined;
   let exited = false;
   const signals: string[] = [];
+  const streams = new Map<number, Promise<string>>();
+  let nextStream = 0;
   const exit = (code: number | null, signal: string | null) => {
     if (exited) return;
     exited = true;
@@ -57,8 +59,19 @@ function sandbox(plugin: PluginHandler) {
     },
     onConnect: () => undefined,
     onDisconnect: () => undefined,
+    // Streams toward the plugin (an HTTP body): recorded, readable through `streams`.
     openStream: () => {
-      throw new Error("no streams in this test");
+      nextStream += 1;
+      const id = nextStream;
+      const chunks: Uint8Array[] = [];
+      let done: (text: string) => void = () => undefined;
+      streams.set(id, new Promise<string>((resolve) => (done = resolve)));
+      return {
+        id,
+        write: async (chunk: Uint8Array) => void chunks.push(chunk),
+        end: async () => done(Buffer.concat(chunks).toString("utf8")),
+        abort: () => done("<aborted>"),
+      };
     },
     onStream: () => undefined,
     // A well-behaved sandbox ends with its link.
@@ -73,6 +86,7 @@ function sandbox(plugin: PluginHandler) {
   return {
     spawn: (spec: ProcessSpec) => (specs.push(spec), child),
     specs,
+    streams,
     signals,
     crash: () => exit(1, null),
   };
@@ -85,6 +99,7 @@ const job: Extract<WorkerJob, { kind: "pluginTask" }> = {
   task: { pluginId: "checksum", taskName: "hash", input: { n: 1 } },
   plugin: { id: "checksum", version: "1.0.0", directory: "/plugins/checksum", serverEntry: "dist/server.js" },
   caller: { userId: "owner", displayName: "Owner" },
+  network: ["movies.example", "*.cdn.example:8443"],
   roots: [
     {
       id: "media",
@@ -205,6 +220,66 @@ describe("runPluginTask", () => {
     expect(outcome).toMatchObject({
       status: "failed",
       error: { code: "PLUGIN_ERROR", details: { pluginId: "checksum", reason: "unsupported" } },
+    });
+  });
+
+  it("makes the task's HTTP requests to hosts of its network permission and streams the body", async () => {
+    const requests: HttpRequest[] = [];
+    const http: HttpClient = {
+      fetch: async (request) => {
+        requests.push(request);
+        return ok({
+          status: 200,
+          headers: [{ name: "content-type", value: "application/json" }],
+          body: (async function* () {
+            yield new TextEncoder().encode('{"year":');
+            yield new TextEncoder().encode("1979}");
+          })(),
+        });
+      },
+    };
+    const answers: unknown[] = [];
+    const box = sandbox(async (_method, params, host) => {
+      const call = (params.call as { id: number }).id;
+      for (const url of [
+        "https://movies.example/search?q=Alien",
+        "http://movies.example:8080/",
+        "https://evil.example/",
+      ]) {
+        const outcome = await host.request("http.fetch", {
+          call,
+          request: { method: "GET", url, headers: [{ name: "accept", value: "application/json" }] },
+        });
+        answers.push(outcome.ok ? outcome.value : outcome.error.code);
+      }
+      return {};
+    });
+    const { env } = environment(box.spawn);
+    expect(await runPluginTask(job, { ...env, http })).toEqual({ status: "succeeded", output: {} });
+    expect(requests.map((request) => [request.url, request.timeoutMs])).toEqual([
+      ["https://movies.example/search?q=Alien", 30_000],
+    ]);
+    expect(answers).toEqual([
+      { status: 200, headers: [{ name: "content-type", value: "application/json" }], body: 1 },
+      "permissionDenied",
+      "permissionDenied",
+    ]);
+    expect(await box.streams.get(1)).toBe('{"year":1979}');
+  });
+
+  it("answers http.fetch as unsupported in a worker without an HTTP client", async () => {
+    const box = sandbox(async (_method, params, host) => {
+      const outcome = await host.request("http.fetch", {
+        call: (params.call as { id: number }).id,
+        request: { method: "GET", url: "https://movies.example/", headers: [] },
+      });
+      if (!outcome.ok) throw new RuntimeFailure(outcome.error);
+      return {};
+    });
+    const { env } = environment(box.spawn);
+    expect(await runPluginTask(job, env)).toMatchObject({
+      status: "failed",
+      error: { details: { reason: "unsupported" } },
     });
   });
 

@@ -162,6 +162,15 @@ browser ──HTTP /api/v1──▶ server (apps/server)        one process, the
 - Plugin hosts and plugin sandboxes run under the Node permission model (ADR-0003, ADR-0013). File
   content never goes through JSON messages: on-disk copies happen inside the worker, downloads and
   uploads stream over HTTP, plugin pages use capability URLs.
+- `writeFile` content (P-13): plan DTOs (`PlanSchema`, so `GET /plans/:id`, plugin command
+  previews, `JobDto.plan`, every `job.updated` event and the worker's `start`) carry only `size` and
+  `sha256` (API 5.0, `job.updated` v6). `SupervisedWorker` opens one binary stream per `writeFile`
+  operation (`WriteFileContentStreams`), names them in `start` (`writeFileStreams`, worker protocol
+  6) and writes the bytes right after it; the worker (`receiveWriteFileContents`) waits for them,
+  and `planFromDto` checks size and digest before anything runs. The digest is computed once per
+  content (`writeFileDigest`). The stored `plan_json` column keeps the content, so an interrupted
+  job resumes. `plans.maxWriteFileKilobytes` is at most 1024, since a plugin's plan reaches the core
+  in a JSON message.
 
 ## Packages and dependencies
 
@@ -335,6 +344,14 @@ A restart follows the pure state model
   goes back to the server, which stores a plan for the preview and the report (`job_reports`,
   `GET /jobs/:id/report`). Recovery marks tasks of removed plugins `notResumable`; disabling a
   plugin cancels its tasks.
+- **HTTP in tasks** (brief 8.8). A task's `http.fetch` is made by the worker, never by the sandbox
+  (which has no network): `PluginTasks.prepare` passes the manifest's `permissions.network` in the
+  `pluginTask` start (`network`, worker protocol 7), job-runtime `serveHttpFetch` checks the URL
+  (`networkAllows`: `http:` or `https:`, no credentials, a listed host on the scheme's default port
+  or on its listed port, `*.domain` for subdomains) and calls the `HttpClient` port
+  (`FetchHttpClient` in adapters-node, wired by `apps/worker`; no redirects followed, 30 s default
+  and 120 s maximum timeout, aborted with the job). The body goes to the plugin on a binary
+  stream. A request body is text only; the plugin host context answers `unsupported`.
 - **Web.** The enabled plugins' commands are registered as `plugin.<command id>` (their own titles
   and icons, `fromPlugin`) and listed in the file menu and in More (`MenuState.pluginCommandIds`)
   while their `when` clause holds; `usePlugins` runs them and shows the plan preview (Run or

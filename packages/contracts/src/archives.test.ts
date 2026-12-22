@@ -102,6 +102,7 @@ describe("plugin operations on the wire", () => {
           conflictPolicy: "ask",
           requiresConfirmation: false,
         },
+        writeFileStreams: [],
         roots: [
           { id: "media", capabilities: caps(true), provider: { type: "local", osPath: "/data/media" } },
         ],

@@ -272,3 +272,26 @@ recommendation with confidence, the default used if unanswered, and how hard it 
 - **Recommendation:** A, confidence medium.
 - **Default without an answer:** C (no contract change).
 - **Cost of change later:** low (an additive frame RPC and the overlay's state).
+
+## OQ-13: The deployment in the plugin runtime (brief 14.1 item 7)
+
+- **What and why:** brief 14.1 item 7 promises plugins `ctx.platform`:
+  `{ host: "server" | "desktop", capabilities: { openWithSystem, revealInOs, ... } }`, and item 9
+  asks the contract tests to run every built-in plugin in both configurations. So far `host` and
+  the platform capabilities exist only as when clause keys (`WHEN_CONTEXT_KEYS`, computed by
+  web-core); the runtime interface's `host-hello` (WIT `fdash:plugin@0.3.0`) carries no platform,
+  and the SDK offers no `ctx.platform`. The contract tests of m5-plan item 20 therefore prove only
+  that built-in plugins answer both deployments alike and that no built-in when clause depends on
+  the deployment (`docs/testing.md` "Plugin contract tests").
+- **Options:**
+  - A. Add `platform: { host, capabilities }` to `host-hello` (an optional field, WIT 0.4.0, a new
+    capability name `platform`) and `ctx.platform` to the SDK (a minor version); the server always
+    sends `host: "server"` with every capability false; the contract tests then run each plugin
+    with both values.
+  - B. Wait for the desktop work (ADR-0006, Electron spike) and add it with the first desktop-only
+    feature.
+- **Recommendation:** B, confidence medium: no plugin needs it yet, and the desktop host decides
+  which capabilities exist; the when clause keys already hide desktop-only commands on the web.
+- **Default without an answer:** B (nothing changes now).
+- **Cost of change later:** low (an additive field and capability; plugins that ignore it keep
+  working).
