@@ -1,4 +1,4 @@
-import { connect, type FramePage } from "@fdash/plugin-sdk/web";
+import { connect, type FramePage } from "@fdash-app/plugin-sdk/web";
 import { getDocument, PasswordException, type PDFDocumentProxy, type PDFPageProxy } from "pdfjs-dist";
 import { FIT_WIDTH, pageInView, percent, scaleOf, stepZoom, type Zoom } from "./layout.ts";
 import { PDFJS_DATA_FILES, pdfjsDataUrls } from "./pdf-data.ts";

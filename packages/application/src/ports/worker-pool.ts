@@ -9,7 +9,7 @@ import type {
   RootId,
   StepRef,
   VfsPath,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 import type { JobAnswer, JobQuestion } from "../jobs.ts";
 import type { PluginTaskOutput } from "../plugins.ts";
 import type { JobLogEntry } from "./job-repository.ts";

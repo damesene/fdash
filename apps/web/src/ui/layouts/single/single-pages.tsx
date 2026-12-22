@@ -1,6 +1,6 @@
-import type { RootDto } from "@fdash/contracts";
-import { cn } from "@fdash/ui-kit";
-import type { ListingNarrowing, Page, PanelIndex, TabState } from "@fdash/web-core";
+import type { RootDto } from "@fdash-app/contracts";
+import { cn } from "@fdash-app/ui-kit";
+import type { ListingNarrowing, Page, PanelIndex, TabState } from "@fdash-app/web-core";
 import type { RefObject } from "react";
 import { useListDraggable } from "../../../features/drag/drop-targets.tsx";
 import { useDropState } from "../../../features/drag/drop-zones.ts";

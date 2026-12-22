@@ -9,7 +9,7 @@ import {
   ok,
   type Result,
   type StepRef,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 import type { JobReport } from "../plugins.ts";
 import type { JobListFilter, JobLogEntry, JobRepository } from "../ports/job-repository.ts";
 

@@ -1,4 +1,4 @@
-import type { DomainError, JobId, PlanId, Result, RootId, UserId, VfsPath } from "@fdash/domain";
+import type { DomainError, JobId, PlanId, Result, RootId, UserId, VfsPath } from "@fdash-app/domain";
 
 /**
  * What a user wants to do (A3). Coarse on purpose: per-path rules, roles and sharing can refine

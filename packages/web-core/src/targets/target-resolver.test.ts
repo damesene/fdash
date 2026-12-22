@@ -1,4 +1,4 @@
-import type { VfsPathDto } from "@fdash/contracts";
+import type { VfsPathDto } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
 import { workspaceReducer } from "../workspace/workspace.ts";
 import { createWorkspace, DEFAULT_TAB_DEFAULTS } from "../workspace/workspace-state.ts";

@@ -9,7 +9,7 @@ import {
   type PlanId,
   type Result,
   type UserIdentity,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 import type { JobDeps, JobView } from "./job-deps.ts";
 import { checkPlanAccess, checkPlanPaths, validateWithRoots } from "./plan-checks.ts";
 

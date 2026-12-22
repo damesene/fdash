@@ -1,4 +1,4 @@
-import type { DomainError, Result } from "@fdash/domain";
+import type { DomainError, Result } from "@fdash-app/domain";
 import type { PluginOperationDeclaration, PluginView, VfsProviderDeclaration } from "../plugins.ts";
 
 /**

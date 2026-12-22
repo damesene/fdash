@@ -11,7 +11,7 @@ import {
   type Result,
   type UserIdentity,
   type VfsPath,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 import type { PluginDownloadRole, PluginOperationDeclaration } from "../plugins.ts";
 import type { DownloadFile, DownloadScheduler } from "../ports/download-scheduler.ts";
 import type { JobDeps } from "./job-deps.ts";

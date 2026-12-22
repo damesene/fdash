@@ -10,8 +10,8 @@ const WEB_MANIFEST_ENTRY = "/src/infrastructure/web-manifest.ts";
 /** Where the manifest is served (`index.html` links it). */
 const WEB_MANIFEST_FILE = "manifest.webmanifest";
 /** Workspace packages export their TypeScript sources under this condition. */
-const SOURCE_CONDITION = "@fdash/source";
-const WORKSPACE_PACKAGES = /^@fdash\//;
+const SOURCE_CONDITION = "@fdash-app/source";
+const WORKSPACE_PACKAGES = /^@fdash-app\//;
 
 /**
  * Runs the manifest's generator (`src/infrastructure/web-manifest.ts`) on the sources, so it
@@ -102,7 +102,7 @@ function serviceWorker(manifest: () => Promise<GeneratedWebManifest>): Plugin {
         configFile: false,
         root,
         logLevel: "warn",
-        resolve: { conditions: ["@fdash/source"] },
+        resolve: { conditions: ["@fdash-app/source"] },
         define: {
           __FDASH_PRECACHE__: JSON.stringify(files),
           __FDASH_SHARE_TARGET__: JSON.stringify((await manifest()).shareTarget),
@@ -128,7 +128,7 @@ const manifest = webManifest();
 
 export default defineConfig({
   plugins: [react(), tailwindcss(), manifest, serviceWorker(manifest.manifest)],
-  resolve: { conditions: ["@fdash/source"] },
+  resolve: { conditions: ["@fdash-app/source"] },
   server: {
     host: "127.0.0.1",
     proxy: { "/api": { target: "http://127.0.0.1:8080", ws: true } },

@@ -1,4 +1,4 @@
-import { type BackEntries, INITIAL_PAGER_VIEW, type PagerView, PLACES_PAGER_VIEW } from "@fdash/web-core";
+import { type BackEntries, INITIAL_PAGER_VIEW, type PagerView, PLACES_PAGER_VIEW } from "@fdash-app/web-core";
 import { useCallback, useEffect, useState } from "react";
 
 /** Which page the single layout's pager shows besides the tabs, and how to change it. */

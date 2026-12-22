@@ -1,4 +1,4 @@
-import type { JobDto } from "@fdash/contracts";
+import type { JobDto } from "@fdash-app/contracts";
 import type { TFunction } from "i18next";
 import { reasonText } from "../features/errors/error-text.ts";
 

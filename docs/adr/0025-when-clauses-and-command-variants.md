@@ -21,7 +21,7 @@ import `web-core`. The parser therefore cannot live in `web-core` alone.
 
 ## Decision
 
-1. **The language** lives in `@fdash/contracts` (`src/when/`), pure TypeScript without zod: it
+1. **The language** lives in `@fdash-app/contracts` (`src/when/`), pure TypeScript without zod: it
    defines the format of a manifest field, like the key chord notation next to it.
    - Grammar: context keys (identifiers), `'...'` or `"..."` strings (escapes `\\`, `\'`, `\"`),
      numbers, `true`, `false`, `== != < <= > >=`, `&& || !`, parentheses, and `x in [literals]`.

@@ -3,7 +3,7 @@
  * archive, which is read-only in v1) and that root is writable. Copy and move targets, paste, the
  * folder picker and the share target all ask this.
  */
-import type { RootDto, VfsPathDto } from "@fdash/contracts";
+import type { RootDto, VfsPathDto } from "@fdash-app/contracts";
 import { activeTab, type WorkspaceState } from "../workspace/workspace-state.ts";
 
 export function isWritableLocation(roots: readonly RootDto[], path: VfsPathDto): boolean {

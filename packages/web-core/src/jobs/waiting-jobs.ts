@@ -4,7 +4,7 @@
  * show alike, as "Not started" chips and rows with Start and Discard; Start runs any of them into
  * the folder of the active tab (`job.start`), Discard removes it (`job.discard`).
  */
-import type { JobDto, JobLabelDto } from "@fdash/contracts";
+import type { JobDto, JobLabelDto } from "@fdash-app/contracts";
 
 export interface WaitingJob {
   readonly jobId: string;

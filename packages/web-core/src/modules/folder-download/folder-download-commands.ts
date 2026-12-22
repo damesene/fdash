@@ -5,7 +5,7 @@
  * Download. Without a format (no enabled plugin packs) neither applies, so menus and the action
  * bar hide them.
  */
-import type { VfsPathDto } from "@fdash/contracts";
+import type { VfsPathDto } from "@fdash-app/contracts";
 import type { BrowseCommand, BrowseContext } from "../../commands/browse-context.ts";
 import { rows } from "../../commands/browse-context.ts";
 import { variant } from "../../commands/command-look.ts";

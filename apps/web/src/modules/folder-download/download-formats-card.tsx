@@ -1,5 +1,5 @@
-import { InfoCard } from "@fdash/ui-kit";
-import type { DownloadFormat } from "@fdash/web-core";
+import { InfoCard } from "@fdash-app/ui-kit";
+import type { DownloadFormat } from "@fdash-app/web-core";
 import type { TFunction } from "i18next";
 
 export interface DownloadFormatsCardProps {

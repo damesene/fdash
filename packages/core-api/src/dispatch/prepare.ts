@@ -1,6 +1,6 @@
-import type { IdentityProvider, RequestMeta } from "@fdash/application";
-import type { RouteContract } from "@fdash/contracts";
-import { type DomainError, domainError, type Result, type UserIdentity } from "@fdash/domain";
+import type { IdentityProvider, RequestMeta } from "@fdash-app/application";
+import type { RouteContract } from "@fdash-app/contracts";
+import { type DomainError, domainError, type Result, type UserIdentity } from "@fdash-app/domain";
 import type { z } from "zod";
 import type { ApiRequest, RouteInput } from "./api-types.ts";
 

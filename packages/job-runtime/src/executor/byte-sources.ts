@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import { type ByteSource, ByteSourceError, type CancellationSignal } from "@fdash/application";
-import { type DomainError, domainError, ok, type Result } from "@fdash/domain";
+import { type ByteSource, ByteSourceError, type CancellationSignal } from "@fdash-app/application";
+import { type DomainError, domainError, ok, type Result } from "@fdash-app/domain";
 
 /**
  * Passes a source through, counting bytes and stopping at the next chunk once cancelled (brief

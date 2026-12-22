@@ -1,4 +1,4 @@
-import type { JobDto, WsServerMessage } from "@fdash/contracts";
+import type { JobDto, WsServerMessage } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
 import {
   applyJobEvent,

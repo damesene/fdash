@@ -7,7 +7,7 @@ import {
   PluginRpcMessageSchema,
   PluginRpcStreamParamsSchema,
   pluginRuntime,
-} from "@fdash/contracts";
+} from "@fdash-app/contracts";
 
 /** A failure as the plugin runtime interface carries it (WIT `plugin-error`). */
 export type RuntimeError = pluginRuntime.PluginError;

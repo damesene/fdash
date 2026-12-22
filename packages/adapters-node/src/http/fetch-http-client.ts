@@ -1,5 +1,5 @@
-import type { HttpClient, HttpRequest, HttpResponse } from "@fdash/application";
-import { type DomainError, domainError, err, ok, type Result } from "@fdash/domain";
+import type { HttpClient, HttpRequest, HttpResponse } from "@fdash-app/application";
+import { type DomainError, domainError, err, ok, type Result } from "@fdash-app/domain";
 
 /**
  * {@link HttpClient} over the runtime's `fetch` (brief 8.8). Redirects are never followed

@@ -1,4 +1,4 @@
-import type { JobDto, JobLabelDto } from "@fdash/contracts";
+import type { JobDto, JobLabelDto } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
 import { ENABLED_MODULES } from "../modules/registry.ts";
 import { jobsSummary } from "./job-cards.ts";

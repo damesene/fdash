@@ -1,5 +1,5 @@
-import type { Platform, SharedFilesSource } from "@fdash/web-core";
-import { MemoryNavigationHistory } from "@fdash/web-core/testing";
+import type { Platform, SharedFilesSource } from "@fdash-app/web-core";
+import { MemoryNavigationHistory } from "@fdash-app/web-core/testing";
 
 const noShares: SharedFilesSource = {
   pendingShare: () => null,

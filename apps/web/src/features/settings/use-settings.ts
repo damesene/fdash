@@ -1,5 +1,5 @@
-import type { RouteBody, routes, UserSettingsDto } from "@fdash/contracts";
-import type { CoreClient } from "@fdash/web-core";
+import type { RouteBody, routes, UserSettingsDto } from "@fdash-app/contracts";
+import type { CoreClient } from "@fdash-app/web-core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CoreCallError, callValue } from "../core-call.ts";
 import { useCoreClient } from "../core-client-context.tsx";

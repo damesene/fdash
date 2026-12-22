@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import { PlanSchema } from "@fdash/contracts";
-import { createPlan, type PlanId, unwrap, VfsPath } from "@fdash/domain";
+import { PlanSchema } from "@fdash-app/contracts";
+import { createPlan, type PlanId, unwrap, VfsPath } from "@fdash-app/domain";
 import { describe, expect, it } from "vitest";
 import { planFromDto, planToDto, writeFileDigest } from "./plan-dto.ts";
 

@@ -1,5 +1,5 @@
 {
-  "name": "@fdash/architecture",
+  "name": "@fdash-app/architecture",
   "license": "AGPL-3.0-or-later",
   "version": "0.0.0",
   "private": true,
@@ -7,13 +7,13 @@
   "type": "module",
   "exports": {
     ".": {
-      "@fdash/source": "./src/rules.ts",
+      "@fdash-app/source": "./src/rules.ts",
       "types": "./dist/rules.d.ts",
       "default": "./dist/rules.js"
     }
   },
   "dependencies": {
-    "@fdash/contracts": "workspace:*",
+    "@fdash-app/contracts": "workspace:*",
     "zod": "4.6.7"
   }
 }

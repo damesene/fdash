@@ -8,7 +8,7 @@ import {
   formatPathText,
   type HostToFrame,
   type VfsPathDto,
-} from "@fdash/contracts";
+} from "@fdash-app/contracts";
 import { chordOf } from "../keymap/chord.ts";
 
 /** A frame call's answer: its result (validated against `FRAME_RPC` before it is sent) or an error. */

@@ -1,5 +1,5 @@
-import { API_VERSION } from "@fdash/contracts";
-import type { CoreClient, ServerVersions } from "@fdash/web-core";
+import { API_VERSION } from "@fdash-app/contracts";
+import type { CoreClient, ServerVersions } from "@fdash-app/web-core";
 import { describe, expect, it } from "vitest";
 import { CLIENT_BUILD, watchServerVersions } from "./version-watcher.ts";
 

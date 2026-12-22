@@ -1,5 +1,5 @@
-import type { VfsPathDto } from "@fdash/contracts";
-import type { Platform } from "@fdash/web-core";
+import type { VfsPathDto } from "@fdash-app/contracts";
+import type { Platform } from "@fdash-app/web-core";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 import { useCoreClient } from "../core-client-context.tsx";

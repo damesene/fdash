@@ -1,4 +1,4 @@
-import type { PluginModule, pluginRuntime } from "@fdash/contracts";
+import type { PluginModule, pluginRuntime } from "@fdash-app/contracts";
 import type { CallContext, CallKv, TaskFiles } from "./call-context.ts";
 import { filesOf, type OperationHandler, operationsExport } from "./operation-support.ts";
 import { pluginError } from "./plugin-error.ts";

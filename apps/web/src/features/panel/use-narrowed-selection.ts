@@ -1,4 +1,4 @@
-import { activeTab, narrowingChange, type PanelIndex } from "@fdash/web-core";
+import { activeTab, narrowingChange, type PanelIndex } from "@fdash-app/web-core";
 import { useEffect } from "react";
 import type { WorkspaceStore } from "../workspace/workspace-store.ts";
 import type { PanelView } from "./use-panel-view.ts";

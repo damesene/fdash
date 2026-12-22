@@ -1,6 +1,6 @@
-import { type ConflictPolicyDto, formatPathText } from "@fdash/contracts";
-import { Button, Dialog, Field, FormError, Input, Select } from "@fdash/ui-kit";
-import { editableName, parseEditedName, sameSegment } from "@fdash/web-core";
+import { type ConflictPolicyDto, formatPathText } from "@fdash-app/contracts";
+import { Button, Dialog, Field, FormError, Input, Select } from "@fdash-app/ui-kit";
+import { editableName, parseEditedName, sameSegment } from "@fdash-app/web-core";
 import type { TFunction } from "i18next";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";

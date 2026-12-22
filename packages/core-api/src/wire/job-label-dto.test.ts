@@ -1,4 +1,4 @@
-import { JobLabelSchema, MAX_JOB_LABEL_NAMES } from "@fdash/contracts";
+import { JobLabelSchema, MAX_JOB_LABEL_NAMES } from "@fdash-app/contracts";
 import {
   type EntryName,
   entryNameFromBytes,
@@ -6,7 +6,7 @@ import {
   MAX_LABEL_NAMES,
   unwrap,
   VfsPath,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 import { describe, expect, it } from "vitest";
 import { labelFromDto, labelToDto } from "./job-label-dto.ts";
 

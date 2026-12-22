@@ -1,4 +1,4 @@
-import type { EntryDto, PluginDto, VfsPathDto } from "@fdash/contracts";
+import type { EntryDto, PluginDto, VfsPathDto } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
 import { CommandRegistry } from "../commands/command-registry.ts";
 import { FILE_MENU_COMMAND_IDS, type MenuState, menuCommandIds } from "../commands/menus.ts";

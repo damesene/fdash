@@ -3,7 +3,7 @@
  * stored data the browser hands back after a reload, so it is read defensively: anything that is
  * not exactly this shape reads as "not ours".
  */
-import { VfsPathSchema } from "@fdash/contracts";
+import { VfsPathSchema } from "@fdash-app/contracts";
 import type { TabLocation } from "../workspace/workspace-state.ts";
 
 /** A folder change of one tab: the unit the browser's Back undoes and Forward redoes. */

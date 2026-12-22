@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { DEFAULT_ACTION_BAR_ORDER, ENABLED_MODULES, reorderActionBar } from "@fdash/web-core";
+import { DEFAULT_ACTION_BAR_ORDER, ENABLED_MODULES, reorderActionBar } from "@fdash-app/web-core";
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderWithApp } from "../test-support/render.tsx";

@@ -4,7 +4,7 @@
  * tooltips and accessible names; components draw what it returns. The id and the keys stay the
  * same whatever the variant.
  */
-import { evaluateWhen, parseWhen, type WhenExpression, type WhenLookup } from "@fdash/contracts";
+import { evaluateWhen, parseWhen, type WhenExpression, type WhenLookup } from "@fdash-app/contracts";
 import { type CommandIcon, GENERIC_COMMAND_ICON } from "./command-icons.ts";
 
 /** A title and icon a command takes while `when` holds (a toggle reads "Hide …" while on). */

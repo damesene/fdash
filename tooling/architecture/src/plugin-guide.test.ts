@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { PLUGIN_CAPABILITIES, PLUGIN_SDK_VERSIONS, PluginManifestSchema } from "@fdash/contracts";
+import { PLUGIN_CAPABILITIES, PLUGIN_SDK_VERSIONS, PluginManifestSchema } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 

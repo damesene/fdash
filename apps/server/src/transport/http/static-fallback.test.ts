@@ -1,13 +1,13 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { AllowAllAccessPolicy, SingleUserIdentityProvider, SystemClock } from "@fdash/adapters-node";
+import { AllowAllAccessPolicy, SingleUserIdentityProvider, SystemClock } from "@fdash-app/adapters-node";
 import {
   InMemoryRootRegistry,
   InMemoryUserDataStore,
   InMemoryUserSettingsRepository,
   RecordingLogger,
-} from "@fdash/application/testing";
-import { createCore } from "@fdash/core-api";
+} from "@fdash-app/application/testing";
+import { createCore } from "@fdash-app/core-api";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { jobTestDeps } from "../../test-support/job-test-deps.ts";

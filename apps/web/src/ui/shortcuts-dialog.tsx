@@ -1,5 +1,5 @@
-import { Button, Dialog, FieldGroup, Input } from "@fdash/ui-kit";
-import { type KeymapBindings, nameCollator, type ShortcutCommand } from "@fdash/web-core";
+import { Button, Dialog, FieldGroup, Input } from "@fdash-app/ui-kit";
+import { type KeymapBindings, nameCollator, type ShortcutCommand } from "@fdash-app/web-core";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useShortcutEditor } from "../features/settings/use-shortcut-editor.ts";

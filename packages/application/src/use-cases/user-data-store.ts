@@ -1,4 +1,4 @@
-import { type DomainError, domainError, err, ok, type Result, type UserIdentity } from "@fdash/domain";
+import { type DomainError, domainError, err, ok, type Result, type UserIdentity } from "@fdash-app/domain";
 import type { AccessAction, AccessPolicy } from "../ports/access-policy.ts";
 import type { Clock } from "../ports/clock.ts";
 import type { EventPublisher } from "../ports/event-publisher.ts";

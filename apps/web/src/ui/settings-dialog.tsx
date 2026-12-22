@@ -1,6 +1,6 @@
-import type { UserSettingsDto } from "@fdash/contracts";
-import { AttentionDot, Button, Checkbox, Dialog, Field, FieldGroup, Select } from "@fdash/ui-kit";
-import type { DeviceSettings } from "@fdash/web-core";
+import type { UserSettingsDto } from "@fdash-app/contracts";
+import { AttentionDot, Button, Checkbox, Dialog, Field, FieldGroup, Select } from "@fdash-app/ui-kit";
+import type { DeviceSettings } from "@fdash-app/web-core";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { SettingsDraft } from "../features/settings/settings-draft.ts";

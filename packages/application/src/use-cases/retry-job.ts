@@ -11,7 +11,7 @@ import {
   type Result,
   removesSource,
   type UserIdentity,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 import type { JobDeps, JobView } from "./job-deps.ts";
 import { ownJob } from "./job-queries.ts";
 import { checkedPlan } from "./plan-checks.ts";

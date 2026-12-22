@@ -2,7 +2,7 @@
  * Drag to tab and to the other panel (brief 11.5, 11.7 item 8): what a drag carries and where a
  * drop goes. The app's drag layer only reports the pressed row and the drop target.
  */
-import type { VfsPathDto } from "@fdash/contracts";
+import type { VfsPathDto } from "@fdash-app/contracts";
 import type { ActionItem } from "../commands/file-commands.ts";
 import { isEntryRow, type Row } from "../listing/listing-view.ts";
 import { markedRows } from "../listing/target-rows.ts";

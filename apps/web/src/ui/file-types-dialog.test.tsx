@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import type { PluginDto } from "@fdash/contracts";
+import type { PluginDto } from "@fdash-app/contracts";
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_SETTINGS } from "../features/settings/use-settings.ts";

@@ -1,4 +1,4 @@
-import { ERROR_CODES, type ErrorCode } from "@fdash/contracts";
+import { ERROR_CODES, type ErrorCode } from "@fdash-app/contracts";
 import type { CoreClientError } from "../ports/core-client.ts";
 
 /**

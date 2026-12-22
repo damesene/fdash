@@ -1,4 +1,4 @@
-import type { ConflictPolicy, VfsPath } from "@fdash/domain";
+import type { ConflictPolicy, VfsPath } from "@fdash-app/domain";
 
 export type SortKey = "name" | "ext" | "size" | "mtime";
 export type SortDirection = "asc" | "desc";

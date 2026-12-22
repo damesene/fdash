@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import type { EntryDto, VfsPathDto } from "@fdash/contracts";
+import type { EntryDto, VfsPathDto } from "@fdash-app/contracts";
 import {
   createWorkspace,
   entryRows,
@@ -10,7 +10,7 @@ import {
   type WorkspaceState,
   withParentRow,
   workspaceReducer,
-} from "@fdash/web-core";
+} from "@fdash-app/web-core";
 import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 import { type ReactNode, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

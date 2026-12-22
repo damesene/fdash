@@ -1,6 +1,6 @@
-import type { VfsPathDto } from "@fdash/contracts";
-import type { MenuAnchor } from "@fdash/ui-kit";
-import { navigateIn, type PanelIndex, type TabLocation } from "@fdash/web-core";
+import type { VfsPathDto } from "@fdash-app/contracts";
+import type { MenuAnchor } from "@fdash-app/ui-kit";
+import { navigateIn, type PanelIndex, type TabLocation } from "@fdash-app/web-core";
 import type { TFunction } from "i18next";
 import { useCoreClient } from "../core-client-context.tsx";
 import { errorText } from "../errors/error-text.ts";

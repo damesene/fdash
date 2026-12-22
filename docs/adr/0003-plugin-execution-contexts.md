@@ -14,7 +14,7 @@ shell (ADR-0006).
 Three contexts, as in brief section 11:
 
 1. **Web context:** plain HTML pages in sandboxed iframes, talking to fdash only through
-   `postMessage` via the `web` entry of `@fdash/plugin-sdk` (revised 2026-12-19, see below; first
+   `postMessage` via the `web` entry of `@fdash-app/plugin-sdk` (revised 2026-12-19, see below; first
    decided as ES modules loaded through an import map).
 2. **Plugin host process:** one Node process per plugin (`apps/plugin-host`), started through
    `ProcessLauncher` with the Node permission model, speaking JSON-RPC 2.0 over the IPC channel. It
@@ -82,7 +82,7 @@ path (startup) while keeping the owner's workflow (no rebuild) intact.
 - **Plugin UI in sandboxed iframes.** The React-and-import-map web extension is replaced: a plugin
   ships plain HTML pages for slots (viewer, side panel), shown in `<iframe sandbox="allow-scripts">`
   from the same origin via `CoreClient.pluginAssetUrl`. All communication is `postMessage` wrapped by
-  `@fdash/plugin-sdk/web`, validated against `contracts/plugins/frame-protocol.ts` (per-method params
+  `@fdash-app/plugin-sdk/web`, validated against `contracts/plugins/frame-protocol.ts` (per-method params
   and result schemas, `FRAME_RPC`; messages accepted only from the frame's own window). File content
   reaches a page through `file.url`, a short-lived read-only capability URL served over HTTP with
   `Range` (replacing `file.read` chunks); pages are served with `Content-Security-Policy: sandbox

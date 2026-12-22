@@ -1,5 +1,5 @@
 {
-  "name": "@fdash/domain",
+  "name": "@fdash-app/domain",
   "version": "0.0.0",
   "license": "AGPL-3.0-or-later",
   "private": true,
@@ -7,7 +7,7 @@
   "type": "module",
   "exports": {
     ".": {
-      "@fdash/source": "./src/index.ts",
+      "@fdash-app/source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     }

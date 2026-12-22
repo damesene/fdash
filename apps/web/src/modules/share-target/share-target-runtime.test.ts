@@ -1,5 +1,5 @@
-import type { VfsPathDto } from "@fdash/contracts";
-import type { SharedFilesSource, UploadFile } from "@fdash/web-core";
+import type { VfsPathDto } from "@fdash-app/contracts";
+import type { SharedFilesSource, UploadFile } from "@fdash-app/web-core";
 import { describe, expect, it, vi } from "vitest";
 import { WorkspaceStore } from "../../features/workspace/workspace-store.ts";
 import { testModuleHost } from "../../test-support/module-host.ts";

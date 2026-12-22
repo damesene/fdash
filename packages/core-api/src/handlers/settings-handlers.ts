@@ -1,4 +1,4 @@
-import { ok } from "@fdash/domain";
+import { ok } from "@fdash-app/domain";
 import type { JsonHandlers } from "../dispatch/api-types.ts";
 import type { HandlerContext } from "../dispatch/handler-context.ts";
 import { toSettingsPatch, toSettingsResponse } from "../mapping/settings-dto.ts";

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
-import type { PluginDto, RestartStateDto, StagedPluginDto } from "@fdash/contracts";
-import type { CoreClient, UploadFile } from "@fdash/web-core";
+import type { PluginDto, RestartStateDto, StagedPluginDto } from "@fdash-app/contracts";
+import type { CoreClient, UploadFile } from "@fdash-app/web-core";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { renderWithApp } from "../test-support/render.tsx";

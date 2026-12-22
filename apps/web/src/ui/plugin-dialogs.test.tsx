@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import type { PlanDto } from "@fdash/contracts";
+import type { PlanDto } from "@fdash-app/contracts";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderWithApp } from "../test-support/render.tsx";

@@ -1,5 +1,5 @@
-import type { Clock } from "@fdash/application";
-import { DEFAULT_CRASH_POLICY } from "@fdash/application";
+import type { Clock } from "@fdash-app/application";
+import { DEFAULT_CRASH_POLICY } from "@fdash-app/application";
 import {
   FakePluginHostPool,
   FakeUrlSigner,
@@ -11,7 +11,7 @@ import {
   InMemoryPluginStateRepository,
   RecordingEventPublisher,
   SequentialIdGenerator,
-} from "@fdash/application/testing";
+} from "@fdash-app/application/testing";
 
 /**
  * The job ports of `createCore` as in-memory fakes, and plugin ports without plugins, for transport

@@ -1,4 +1,10 @@
-import type { JobReportDto, PlanDto, PluginCommandResultDto, PluginDto, VfsPathDto } from "@fdash/contracts";
+import type {
+  JobReportDto,
+  PlanDto,
+  PluginCommandResultDto,
+  PluginDto,
+  VfsPathDto,
+} from "@fdash-app/contracts";
 import {
   type CommandRegistry,
   type CoreClientError,
@@ -6,7 +12,7 @@ import {
   type PluginCall,
   pluginCommands,
   pluginMenuCommandIds,
-} from "@fdash/web-core";
+} from "@fdash-app/web-core";
 import { useQueryClient } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";

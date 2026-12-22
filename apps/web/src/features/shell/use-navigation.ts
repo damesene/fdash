@@ -4,7 +4,7 @@ import {
   type CoreClientError,
   NavigationController,
   type Platform,
-} from "@fdash/web-core";
+} from "@fdash-app/web-core";
 import type { TFunction } from "i18next";
 import { useEffect, useRef } from "react";
 import { errorText } from "../errors/error-text.ts";

@@ -1,4 +1,4 @@
-import type { PluginAbortSignal, pluginRuntime } from "@fdash/contracts";
+import type { PluginAbortSignal, pluginRuntime } from "@fdash-app/contracts";
 
 type JsonValue = pluginRuntime.JsonValue;
 type VfsPath = pluginRuntime.VfsPath;

@@ -4,7 +4,7 @@
  * through `workspaceReducer` (workspace.ts), and it is serialisable for tab sets and for the single
  * layout (M4). This module holds the shapes, constructors and queries.
  */
-import { MAX_TABS_PER_PANEL, type PathSegmentDto, type VfsPathDto } from "@fdash/contracts";
+import { MAX_TABS_PER_PANEL, type PathSegmentDto, type VfsPathDto } from "@fdash-app/contracts";
 
 export type PanelIndex = 0 | 1;
 

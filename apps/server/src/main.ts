@@ -20,17 +20,17 @@ import {
   SystemClock,
   UuidV7IdGenerator,
   WORKER_JOB_ARG,
-} from "@fdash/adapters-node";
+} from "@fdash-app/adapters-node";
 import {
   JsonPluginSettingsRepository,
   MemoryPlanStore,
   SqliteDatabase,
   SqliteJobRepository,
   SqlitePluginKvStore,
-} from "@fdash/adapters-node/server";
-import { PluginStore } from "@fdash/application";
-import { USER_DATA_DEFINITIONS } from "@fdash/contracts";
-import { createCore } from "@fdash/core-api";
+} from "@fdash-app/adapters-node/server";
+import { PluginStore } from "@fdash-app/application";
+import { USER_DATA_DEFINITIONS } from "@fdash-app/contracts";
+import { createCore } from "@fdash-app/core-api";
 import { MAINTENANCE_INTERVAL_MS, scheduleMaintenance } from "./core/maintenance-schedule.ts";
 import {
   nodePluginDependencies,

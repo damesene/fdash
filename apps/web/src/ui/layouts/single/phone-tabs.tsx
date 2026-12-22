@@ -1,6 +1,6 @@
-import type { RootDto } from "@fdash/contracts";
-import { TabStrip } from "@fdash/ui-kit";
-import { activeTab, canCloseTab, findTab, singleTabStrip, type WorkspaceState } from "@fdash/web-core";
+import type { RootDto } from "@fdash-app/contracts";
+import { TabStrip } from "@fdash-app/ui-kit";
+import { activeTab, canCloseTab, findTab, singleTabStrip, type WorkspaceState } from "@fdash-app/web-core";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useDropState } from "../../../features/drag/drop-zones.ts";

@@ -5,8 +5,8 @@ import {
   RootResolver,
   type VfsProvider,
   type VfsProviderDeclaration,
-} from "@fdash/application";
-import type { WorkerJob } from "@fdash/contracts";
+} from "@fdash-app/application";
+import type { WorkerJob } from "@fdash-app/contracts";
 import {
   type DomainError,
   ok,
@@ -16,7 +16,7 @@ import {
   type ProviderId,
   type Result,
   type UserId,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 import { PlanSandboxes, type SandboxEnvironment } from "./plan-sandboxes.ts";
 
 /** What sandboxes need of a job: its plugins and how to start them (a plan or a download job). */

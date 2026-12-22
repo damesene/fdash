@@ -3,8 +3,8 @@ import {
   ByteSourceError,
   type IncomingBinaryStream,
   type OutgoingBinaryStream,
-} from "@fdash/application";
-import { domainError } from "@fdash/domain";
+} from "@fdash-app/application";
+import { domainError } from "@fdash-app/domain";
 
 /**
  * Copies bytes into a stream toward a plugin process with backpressure (a `files.read` or

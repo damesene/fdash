@@ -1,5 +1,5 @@
-import type { PluginKvScope, PluginKvStore } from "@fdash/application";
-import { type DomainError, domainError, err, ok, type Result } from "@fdash/domain";
+import type { PluginKvScope, PluginKvStore } from "@fdash-app/application";
+import { type DomainError, domainError, err, ok, type Result } from "@fdash-app/domain";
 import { migrate } from "./migrations.ts";
 import type { SqliteDatabase } from "./sqlite-database.ts";
 

@@ -13,10 +13,17 @@ import {
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
-import { findWorkerOrphans, WORKER_JOB_ARG } from "@fdash/adapters-node";
-import { testPath as p } from "@fdash/application/testing";
-import type { Core } from "@fdash/core-api";
-import { createPlan, createPlanJob, type JobId, OWNER_IDENTITY, type PlanId, unwrap } from "@fdash/domain";
+import { findWorkerOrphans, WORKER_JOB_ARG } from "@fdash-app/adapters-node";
+import { testPath as p } from "@fdash-app/application/testing";
+import type { Core } from "@fdash-app/core-api";
+import {
+  createPlan,
+  createPlanJob,
+  type JobId,
+  OWNER_IDENTITY,
+  type PlanId,
+  unwrap,
+} from "@fdash-app/domain";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   createIsolationCore,
@@ -233,7 +240,7 @@ describe("jobs in real worker processes", () => {
 
   it("makes a job interrupted when the server dies, and resumes it after the restart", async () => {
     writeFileSync(join(dir.path, "media", "out", "a.txt"), "old");
-    const server = spawn(process.execPath, ["--conditions=@fdash/source", SERVER_FIXTURE, dir.path], {
+    const server = spawn(process.execPath, ["--conditions=@fdash-app/source", SERVER_FIXTURE, dir.path], {
       stdio: ["ignore", "pipe", "inherit"],
     });
     const exited = new Promise((resolve) => server.once("exit", resolve));

@@ -1,4 +1,4 @@
-import type { VfsPathDto } from "@fdash/contracts";
+import type { VfsPathDto } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
 import type { Row } from "../listing/listing-view.ts";
 import { createWorkspace, type WorkspaceAction } from "../workspace/workspace-state.ts";

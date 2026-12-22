@@ -5,7 +5,7 @@ import {
   parseWhen,
   type WhenExpression,
   type WhenResult,
-} from "@fdash/contracts";
+} from "@fdash-app/contracts";
 import type { CommandGroup } from "../commands/command-group.ts";
 import type { CommandVariant } from "../commands/command-look.ts";
 import type { Command } from "../commands/command-registry.ts";

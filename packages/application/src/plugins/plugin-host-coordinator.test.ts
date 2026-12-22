@@ -1,4 +1,4 @@
-import { domainError, err, OWNER_IDENTITY, ok, unwrap } from "@fdash/domain";
+import { domainError, err, OWNER_IDENTITY, ok, unwrap } from "@fdash-app/domain";
 import { describe, expect, it } from "vitest";
 import { FakeClock } from "../testing/fake-clock.ts";
 import {

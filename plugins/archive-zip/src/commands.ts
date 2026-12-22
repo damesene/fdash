@@ -1,4 +1,4 @@
-import { actions, type CommandHandler, type PathSegment, type VfsPath } from "@fdash/plugin-sdk/server";
+import { actions, type CommandHandler, type PathSegment, type VfsPath } from "@fdash-app/plugin-sdk/server";
 
 const ZIP = ".zip";
 

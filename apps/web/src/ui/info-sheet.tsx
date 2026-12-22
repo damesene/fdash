@@ -1,6 +1,6 @@
-import { formatPathText } from "@fdash/contracts";
-import { Button, DetailList, Modal } from "@fdash/ui-kit";
-import { resolveFileType, type SelectionInfo } from "@fdash/web-core";
+import { formatPathText } from "@fdash-app/contracts";
+import { Button, DetailList, Modal } from "@fdash-app/ui-kit";
+import { resolveFileType, type SelectionInfo } from "@fdash-app/web-core";
 import { useTranslation } from "react-i18next";
 import type { Formatters } from "../features/panel/format.ts";
 import { useFileTypes } from "../features/plugins/use-file-types.ts";

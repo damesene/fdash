@@ -1,8 +1,8 @@
 {
-  "name": "@fdash/wit-codegen",
+  "name": "@fdash-app/wit-codegen",
   "license": "AGPL-3.0-or-later",
   "version": "0.0.0",
   "private": true,
-  "description": "Generates the plugin runtime TypeScript types and zod schemas from the WIT in @fdash/contracts (ADR-0023).",
+  "description": "Generates the plugin runtime TypeScript types and zod schemas from the WIT in @fdash-app/contracts (ADR-0023).",
   "type": "module"
 }

@@ -1,4 +1,4 @@
-import type { PlanRequest, UseCases } from "@fdash/application";
+import type { PlanRequest, UseCases } from "@fdash-app/application";
 import {
   type DomainError,
   type EntryName,
@@ -6,7 +6,7 @@ import {
   type PlanId,
   type Result,
   type UserIdentity,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 import type { JsonHandlers } from "../dispatch/api-types.ts";
 import type { HandlerContext } from "../dispatch/handler-context.ts";
 import { toJobDto } from "../mapping/dto-mappers.ts";

@@ -1,4 +1,4 @@
-import { type CoreClientError, type ErrorReason, errorReason } from "@fdash/web-core";
+import { type CoreClientError, type ErrorReason, errorReason } from "@fdash-app/web-core";
 import type { TFunction } from "i18next";
 import { CoreCallError } from "../core-call.ts";
 

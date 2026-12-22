@@ -6,7 +6,7 @@ import {
   PULL_TO_REFRESH_PX,
   type WorkspaceState,
   workspaceReducer,
-} from "@fdash/web-core";
+} from "@fdash-app/web-core";
 import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { renderWithApp } from "../../../test-support/render.tsx";

@@ -1,4 +1,4 @@
-import { API_VERSION } from "@fdash/contracts";
+import { API_VERSION } from "@fdash-app/contracts";
 import { useQuery } from "@tanstack/react-query";
 import { CLIENT_BUILD } from "../../infrastructure/version-watcher.ts";
 import { callValue } from "../core-call.ts";

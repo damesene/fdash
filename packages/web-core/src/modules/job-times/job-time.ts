@@ -1,4 +1,4 @@
-import type { JobDto } from "@fdash/contracts";
+import type { JobDto } from "@fdash-app/contracts";
 
 /**
  * When a job ran, for its row in the jobs list (owner decision 2026-12-21): a finished job (done,

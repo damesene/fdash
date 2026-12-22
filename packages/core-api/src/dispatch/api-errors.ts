@@ -1,6 +1,6 @@
-import type { Logger } from "@fdash/application";
-import type { ApiError, RouteContract } from "@fdash/contracts";
-import { type DomainError, domainError, type Result } from "@fdash/domain";
+import type { Logger } from "@fdash-app/application";
+import type { ApiError, RouteContract } from "@fdash-app/contracts";
+import { type DomainError, domainError, type Result } from "@fdash-app/domain";
 import { toApiError } from "../mapping/api-error.ts";
 import type { ApiOutcome } from "./api-types.ts";
 

@@ -11,8 +11,8 @@ import type {
   PluginPackageManager,
   PluginPackageUpload,
   StagedPluginPackage,
-} from "@fdash/application";
-import { PLUGIN_ID_PATTERN } from "@fdash/contracts";
+} from "@fdash-app/application";
+import { PLUGIN_ID_PATTERN } from "@fdash-app/contracts";
 import {
   compareVersions,
   type DomainError,
@@ -21,7 +21,7 @@ import {
   ok,
   parseVersion,
   type Result,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 import { z } from "zod";
 import { readJsonFile, writeJsonFileAtomic } from "../../storage/atomic-json-file.ts";
 import {

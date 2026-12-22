@@ -1,4 +1,4 @@
-import type { CoreClient } from "@fdash/web-core";
+import type { CoreClient } from "@fdash-app/web-core";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { type RenderHookResult, render, renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";

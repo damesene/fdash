@@ -1,8 +1,8 @@
 import { randomBytes } from "node:crypto";
 import { chmod, lstat, mkdir, readdir, realpath, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { RootRegistry, VfsProvider } from "@fdash/application";
-import type { RootConfig, WorkerRoot } from "@fdash/contracts";
+import type { RootRegistry, VfsProvider } from "@fdash-app/application";
+import type { RootConfig, WorkerRoot } from "@fdash-app/contracts";
 import {
   type DomainError,
   domainError,
@@ -14,7 +14,7 @@ import {
   type RootCapabilities,
   type RootId,
   VfsPath,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 import { LocalVfsProvider } from "./local-vfs-provider.ts";
 import { renameLocated } from "./rename-located.ts";
 

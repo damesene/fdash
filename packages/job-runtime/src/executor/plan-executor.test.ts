@@ -1,5 +1,5 @@
-import type { ConflictAnswer, JobQuestion } from "@fdash/application";
-import { FakeClock, InMemoryRootRegistry, InMemoryVfs, testPath as p } from "@fdash/application/testing";
+import type { ConflictAnswer, JobQuestion } from "@fdash-app/application";
+import { FakeClock, InMemoryRootRegistry, InMemoryVfs, testPath as p } from "@fdash-app/application/testing";
 import {
   type ConflictPolicy,
   createPlan,
@@ -12,7 +12,7 @@ import {
   type StepRef,
   stepRef,
   unwrap,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 import { describe, expect, it } from "vitest";
 import { executePlan } from "./plan-executor.ts";
 import type { ExecutionReporter } from "./types.ts";

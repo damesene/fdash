@@ -1,5 +1,5 @@
-import { formatPathText, formatSegmentDisplay, VfsPathSchema } from "@fdash/contracts";
-import { displayName, entryNameFromBytes, type RootId, unwrap, VfsPath } from "@fdash/domain";
+import { formatPathText, formatSegmentDisplay, VfsPathSchema } from "@fdash-app/contracts";
+import { displayName, entryNameFromBytes, type RootId, unwrap, VfsPath } from "@fdash-app/domain";
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { fromPathDto, fromSegmentDto, toPathDto, toSegmentDto } from "./path-dto.ts";

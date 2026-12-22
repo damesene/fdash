@@ -1,5 +1,5 @@
 {
-  "name": "@fdash/web-core",
+  "name": "@fdash-app/web-core",
   "version": "0.0.0",
   "license": "AGPL-3.0-or-later",
   "private": true,
@@ -8,17 +8,17 @@
   "sideEffects": false,
   "exports": {
     ".": {
-      "@fdash/source": "./src/index.ts",
+      "@fdash-app/source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
     "./testing": {
-      "@fdash/source": "./src/testing/index.ts",
+      "@fdash-app/source": "./src/testing/index.ts",
       "types": "./dist/testing/index.d.ts",
       "default": "./dist/testing/index.js"
     }
   },
   "dependencies": {
-    "@fdash/contracts": "workspace:*"
+    "@fdash-app/contracts": "workspace:*"
   }
 }

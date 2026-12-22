@@ -1,4 +1,4 @@
-import { type DomainError, type JobId, ok, type Result, type UserIdentity } from "@fdash/domain";
+import { type DomainError, type JobId, ok, type Result, type UserIdentity } from "@fdash-app/domain";
 import type { JobAnswer } from "../jobs.ts";
 import type { JobDeps, JobView } from "./job-deps.ts";
 import { ownJob } from "./job-queries.ts";

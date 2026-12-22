@@ -1,7 +1,7 @@
 import { constants } from "node:fs";
 import { type FileHandle, lstat, open } from "node:fs/promises";
-import { type ByteRange, type ByteSource, ByteSourceError } from "@fdash/application";
-import { type DomainError, domainError, err, ok, type Result, type VfsPath } from "@fdash/domain";
+import { type ByteRange, type ByteSource, ByteSourceError } from "@fdash-app/application";
+import { type DomainError, domainError, err, ok, type Result, type VfsPath } from "@fdash-app/domain";
 import { fsError } from "./fs-error.ts";
 import type { LocalPathResolver } from "./local-path-resolver.ts";
 

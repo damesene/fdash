@@ -1,4 +1,4 @@
-import { JobsBar } from "@fdash/ui-kit";
+import { JobsBar } from "@fdash-app/ui-kit";
 import type { JobsModel } from "./layout-props.ts";
 
 /**

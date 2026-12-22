@@ -1,4 +1,4 @@
-import type { DomainError, Result, UserId } from "@fdash/domain";
+import type { DomainError, Result, UserId } from "@fdash-app/domain";
 import type { Revisioned } from "../settings.ts";
 
 /** How a feature's per-user data is kept (ADR-0032): one value, or items by id. */

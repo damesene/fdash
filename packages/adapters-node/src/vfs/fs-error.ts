@@ -1,4 +1,4 @@
-import { type DomainError, domainError } from "@fdash/domain";
+import { type DomainError, domainError } from "@fdash-app/domain";
 
 /**
  * Maps a Node filesystem error to a `DomainError`. Never includes file contents; the OS path is

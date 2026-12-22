@@ -4,7 +4,7 @@
  * started", with Start and "Discard"; owner decisions 2026-12-20 and 2026-12-21); this module reads them from
  * the user's job list (kept current by events) and decides what the commands offer.
  */
-import type { JobDto, JobLabelDto, VfsPathDto } from "@fdash/contracts";
+import type { JobDto, JobLabelDto, VfsPathDto } from "@fdash-app/contracts";
 
 export type DraftMode = "copy" | "cut";
 

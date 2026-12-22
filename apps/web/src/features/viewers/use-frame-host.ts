@@ -4,7 +4,7 @@ import {
   FrameHost,
   type FrameStart,
   type Platform,
-} from "@fdash/web-core";
+} from "@fdash-app/web-core";
 import { useEffect, useRef, useState } from "react";
 
 export interface FrameHostOptions {

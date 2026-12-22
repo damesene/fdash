@@ -1,4 +1,4 @@
-import type { UploadFileDto } from "@fdash/contracts";
+import type { UploadFileDto } from "@fdash-app/contracts";
 import {
   type DomainError,
   type EntryName,
@@ -6,7 +6,7 @@ import {
   type Result,
   type UploadFileSpec,
   type VfsPath,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 import type { JsonHandlers } from "../dispatch/api-types.ts";
 import type { HandlerContext } from "../dispatch/handler-context.ts";
 import { toJobDto } from "../mapping/dto-mappers.ts";

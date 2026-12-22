@@ -299,7 +299,7 @@ export const RESOLVE_OPTIONS: {
   mainFields: string[];
 } = {
   exportsFields: ["exports"],
-  conditionNames: ["@fdash/source", "import", "types", "default"],
+  conditionNames: ["@fdash-app/source", "import", "types", "default"],
   extensions: [".ts", ".tsx", ".js", ".mjs", ".d.ts"],
   mainFields: ["module", "main", "types"],
 };

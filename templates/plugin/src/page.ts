@@ -1,4 +1,4 @@
-import { connect, type FrameFile } from "@fdash/plugin-sdk/web";
+import { connect, type FrameFile } from "@fdash-app/plugin-sdk/web";
 import { WordCounter } from "./word-counter.ts";
 
 /** Bytes of the text shown below the counts; the counts cover the whole file. */

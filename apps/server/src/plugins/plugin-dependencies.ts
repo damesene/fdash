@@ -8,8 +8,8 @@ import {
   HmacUrlSigner,
   SYSTEM_POOL_TIMERS,
   SystemClock,
-} from "@fdash/adapters-node";
-import { JsonPluginStateRepository } from "@fdash/adapters-node/server";
+} from "@fdash-app/adapters-node";
+import { JsonPluginStateRepository } from "@fdash-app/adapters-node/server";
 import {
   type Clock,
   DEFAULT_CRASH_POLICY,
@@ -17,9 +17,9 @@ import {
   type PluginHostOffer,
   type PluginKvStore,
   type PluginStoreAccess,
-} from "@fdash/application";
-import { PLUGIN_SDK_VERSIONS } from "@fdash/contracts";
-import type { PluginDependencies } from "@fdash/core-api";
+} from "@fdash-app/application";
+import { PLUGIN_SDK_VERSIONS } from "@fdash-app/contracts";
+import type { PluginDependencies } from "@fdash-app/core-api";
 
 /**
  * Host capabilities this build offers plugins (ADR-0020). Each M5 layer adds the names it

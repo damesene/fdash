@@ -1,5 +1,5 @@
-import { ActionBarOrderSchema, defineUserData, VfsPathSchema } from "@fdash/contracts";
-import type { CoreClient } from "@fdash/web-core";
+import { ActionBarOrderSchema, defineUserData, VfsPathSchema } from "@fdash-app/contracts";
+import type { CoreClient } from "@fdash-app/web-core";
 import { QueryClient } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
 import { userDataAccess } from "./user-data-sync.ts";

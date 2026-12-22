@@ -6,16 +6,16 @@ import type {
   PluginHostEvent,
   PluginHostSpec,
   ProcessSpec,
-} from "@fdash/application";
-import { PluginStore } from "@fdash/application";
+} from "@fdash-app/application";
+import { PluginStore } from "@fdash-app/application";
 import {
   createTransportPair,
   InMemoryPluginKvStore,
   InMemoryPluginSettingsRepository,
   type InMemoryTransport,
   RecordingLogger,
-} from "@fdash/application/testing";
-import { OWNER_USER_ID } from "@fdash/domain";
+} from "@fdash-app/application/testing";
+import { OWNER_USER_ID } from "@fdash-app/domain";
 import { describe, expect, it } from "vitest";
 import { SYSTEM_POOL_TIMERS } from "../process/system-pool-timers.ts";
 import { ForkPluginHostPool } from "./fork-plugin-host-pool.ts";

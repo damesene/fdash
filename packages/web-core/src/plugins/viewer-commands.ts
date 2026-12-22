@@ -1,4 +1,4 @@
-import { formatPathText, type VfsPathDto } from "@fdash/contracts";
+import { formatPathText, type VfsPathDto } from "@fdash-app/contracts";
 import type { BrowseContext } from "../commands/browse-context.ts";
 import type { Command } from "../commands/command-registry.ts";
 import type { Row } from "../listing/listing-view.ts";

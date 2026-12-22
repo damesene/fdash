@@ -4,8 +4,8 @@ import {
   positionalArgs,
   RuntimeFailure,
   RuntimePeer,
-} from "@fdash/adapters-node";
-import { type PluginModule, type PluginRuntimeServices, pluginRuntime } from "@fdash/contracts";
+} from "@fdash-app/adapters-node";
+import { type PluginModule, type PluginRuntimeServices, pluginRuntime } from "@fdash-app/contracts";
 import { PluginBytes, type StreamLink } from "./plugin-bytes.ts";
 import { messageOf, PluginCallError, pluginErrorOf } from "./plugin-errors.ts";
 
@@ -141,7 +141,9 @@ function toPluginModule(exported: unknown): PluginModule {
     exported === null ||
     typeof (exported as PluginModule).create !== "function"
   ) {
-    throw new Error("The default export is not a plugin (use definePlugin from @fdash/plugin-sdk/server)");
+    throw new Error(
+      "The default export is not a plugin (use definePlugin from @fdash-app/plugin-sdk/server)",
+    );
   }
   return exported as PluginModule;
 }

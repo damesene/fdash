@@ -1,4 +1,4 @@
-import { cursorIndex, type PanelIndex, type Row } from "@fdash/web-core";
+import { cursorIndex, type PanelIndex, type Row } from "@fdash-app/web-core";
 import type { WorkspaceStore } from "../features/workspace/workspace-store.ts";
 
 /**

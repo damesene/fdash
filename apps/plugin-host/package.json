@@ -1,5 +1,5 @@
 {
-  "name": "@fdash/plugin-host",
+  "name": "@fdash-app/plugin-host",
   "version": "0.0.0",
   "license": "AGPL-3.0-or-later",
   "private": true,
@@ -8,7 +8,7 @@
   "main": "./dist/main.js",
   "dependencies": {
     "@bytecodealliance/jco-transpile": "0.26.0",
-    "@fdash/adapters-node": "workspace:*",
-    "@fdash/contracts": "workspace:*"
+    "@fdash-app/adapters-node": "workspace:*",
+    "@fdash-app/contracts": "workspace:*"
   }
 }

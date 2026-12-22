@@ -6,8 +6,8 @@ import {
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
-import type { VfsPathDto } from "@fdash/contracts";
-import { DragBadge, fileListViewportIn } from "@fdash/ui-kit";
+import type { VfsPathDto } from "@fdash-app/contracts";
+import { DragBadge, fileListViewportIn } from "@fdash-app/ui-kit";
 import {
   activeTab,
   canStartDrag,
@@ -21,7 +21,7 @@ import {
   scrollsAtEdges,
   type TouchDropPreference,
   type WorkspaceState,
-} from "@fdash/web-core";
+} from "@fdash-app/web-core";
 import { type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { PanelView } from "../panel/use-panel-view.ts";

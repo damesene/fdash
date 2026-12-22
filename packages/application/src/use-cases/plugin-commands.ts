@@ -10,7 +10,7 @@ import {
   type Result,
   type UserIdentity,
   type VfsPath,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 import { storePluginPlan } from "../plugins/plugin-tasks.ts";
 import type { PluginCommandContext, PluginOperationDeclaration, PluginView } from "../plugins.ts";
 import type { StoredPlan } from "../ports/plan-store.ts";

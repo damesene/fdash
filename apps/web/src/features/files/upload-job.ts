@@ -1,5 +1,5 @@
-import type { JobDto, VfsPathDto } from "@fdash/contracts";
-import type { CallOptions, ClientResult, CoreClient, CoreSignal, UploadFile } from "@fdash/web-core";
+import type { JobDto, VfsPathDto } from "@fdash-app/contracts";
+import type { CallOptions, ClientResult, CoreClient, CoreSignal, UploadFile } from "@fdash-app/web-core";
 
 /**
  * Uploads as jobs (owner decision 2026-12-21, ADR-0029): one user action (Upload, a drop, a share)

@@ -12,7 +12,7 @@ import {
   type UserIdentity,
   uploadFolders,
   type VfsPath,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 import type { UploadScheduler } from "../ports/upload-scheduler.ts";
 import type { VfsProvider } from "../ports/vfs-provider.ts";
 import type { JobDeps } from "./job-deps.ts";

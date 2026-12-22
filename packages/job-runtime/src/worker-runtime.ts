@@ -1,4 +1,4 @@
-import { IncomingStreams } from "@fdash/adapters-node";
+import { IncomingStreams } from "@fdash-app/adapters-node";
 import type {
   HttpClient,
   JobAnswer,
@@ -6,7 +6,7 @@ import type {
   MessageTransport,
   ProcessSpec,
   RootRegistry,
-} from "@fdash/application";
+} from "@fdash-app/application";
 import {
   announcedWorkerProtocolVersion,
   incompatibleWorkerProtocolDetails,
@@ -17,7 +17,7 @@ import {
   type WorkerRoot,
   type WorkerStep,
   type WorkerToSupervisor,
-} from "@fdash/contracts";
+} from "@fdash-app/contracts";
 import {
   errorToDto,
   progressToDto,
@@ -25,8 +25,8 @@ import {
   resultToDto,
   stepToDto,
   toPathDto,
-} from "@fdash/core-api/wire";
-import { domainError, type JobResult, type StepRef } from "@fdash/domain";
+} from "@fdash-app/core-api/wire";
+import { domainError, type JobResult, type StepRef } from "@fdash-app/domain";
 import { executeJob } from "./execute-job.ts";
 import type { ExecutionOutcome, ExecutionReporter } from "./executor/types.ts";
 import { type NewQuestion, PendingQuestions } from "./pending-questions.ts";

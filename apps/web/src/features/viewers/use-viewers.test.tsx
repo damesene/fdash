@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
-import type { PluginDto } from "@fdash/contracts";
-import type { Row } from "@fdash/web-core";
+import type { PluginDto } from "@fdash-app/contracts";
+import type { Row } from "@fdash-app/web-core";
 import { act, cleanup, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderHookWithApp } from "../../test-support/render.tsx";

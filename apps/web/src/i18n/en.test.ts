@@ -1,5 +1,5 @@
-import { ERROR_CODES } from "@fdash/contracts";
-import type { ErrorReason } from "@fdash/web-core";
+import { ERROR_CODES } from "@fdash-app/contracts";
+import type { ErrorReason } from "@fdash-app/web-core";
 import { describe, expect, it } from "vitest";
 import { EN } from "./en.ts";
 

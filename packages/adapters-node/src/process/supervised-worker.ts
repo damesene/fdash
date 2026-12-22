@@ -5,7 +5,7 @@ import type {
   WorkerExitReason,
   WorkerHandle,
   WorkerStartRequest,
-} from "@fdash/application";
+} from "@fdash-app/application";
 import {
   announcedWorkerProtocolVersion,
   incompatibleWorkerProtocolDetails,
@@ -14,26 +14,14 @@ import {
   type WorkerRoot,
   type WorkerToSupervisor,
   WorkerToSupervisorSchema,
-} from "@fdash/contracts";
-import {
-  errorFromDto,
-  fromPathDto,
-  planToDto,
-  progressFromDto,
-  questionFromDto,
-  stepFromDto,
-  workerResultFromDto,
-} from "@fdash/core-api/wire";
-import { type DomainError, domainError, err, type JobId, ok, type Result, type StepRef } from "@fdash/domain";
+} from "@fdash-app/contracts";
+import { planToDto, progressFromDto, questionFromDto } from "@fdash-app/core-api/wire";
+import { type DomainError, domainError, err, type JobId, ok, type Result } from "@fdash-app/domain";
 import { AnnouncedPartials } from "./announced-partials.ts";
 import { CompletedStepPager } from "./completed-step-pager.ts";
 import { DownloadStream, downloadWorkerJob } from "./download-wire.ts";
-import {
-  planPluginFields,
-  pluginOutputOf,
-  pluginTaskWorkerJob,
-  serveStoreRequest,
-} from "./plugin-task-wire.ts";
+import { planPluginFields, pluginTaskWorkerJob, serveStoreRequest } from "./plugin-task-wire.ts";
+import { finishedSteps, resultEvent, stepStartedEvent } from "./worker-message-events.ts";
 import type { ForkWorkerPoolOptions } from "./worker-pool-options.ts";
 import { WriteFileContentStreams } from "./write-file-wire.ts";
 
@@ -177,29 +165,21 @@ export class SupervisedWorker implements WorkerHandle {
         return ok();
       }
       case "stepStarted": {
-        const current = message.current === undefined ? undefined : fromPathDto(message.current);
-        if (current !== undefined && !current.ok) return current;
+        const event = stepStartedEvent(message);
+        if (!event.ok) return event;
         if (message.partial !== undefined) {
           const announced = this.#partials.announce(message.ref, message.partial);
           if (!announced.ok) return announced;
         }
-        this.#listener({
-          type: "stepStarted",
-          ref: message.ref as StepRef,
-          ...(current === undefined ? {} : { current: current.value }),
-        });
+        this.#listener(event.value);
         return ok();
       }
       case "stepsDone": {
-        const steps = [];
-        for (const dto of message.steps) {
-          const step = stepFromDto(dto);
-          if (!step.ok) return step;
-          steps.push(step.value);
-        }
+        const steps = finishedSteps(message);
+        if (!steps.ok) return steps;
         // A finished step leaves no partial file behind; steps not in this batch may still write.
-        for (const step of steps) this.#partials.done(step.ref);
-        this.#listener({ type: "stepsDone", steps });
+        for (const step of steps.value) this.#partials.done(step.ref);
+        this.#listener({ type: "stepsDone", steps: steps.value });
         return ok();
       }
       case "question": {
@@ -223,27 +203,12 @@ export class SupervisedWorker implements WorkerHandle {
         return serveStoreRequest(this.#request.job, message, this.#options.pluginTasks?.store, (reply) => {
           if (!this.#ended) this.#child.send(reply);
         });
-      case "result": {
+      case "result":
         this.#result = true;
         // The worker reports its result after every step ended and removed its own partial file.
         this.#partials.clear();
-        const output =
-          message.pluginOutput === undefined
-            ? undefined
-            : pluginOutputOf(this.#request.job, message.pluginOutput);
-        if (output !== undefined && !output.ok) {
-          this.#listener({ type: "result", status: "failed", error: output.error });
-          return ok();
-        }
-        this.#listener({
-          type: "result",
-          status: message.status,
-          ...(message.result === undefined ? {} : { result: workerResultFromDto(message.result) }),
-          ...(message.error === undefined ? {} : { error: errorFromDto(message.error) }),
-          ...(output === undefined ? {} : { pluginOutput: output.value }),
-        });
+        this.#listener(resultEvent(this.#request.job, message));
         return ok();
-      }
       case "download":
         return this.#download.announce(message.stream, this.#listener);
       case "partialFile":

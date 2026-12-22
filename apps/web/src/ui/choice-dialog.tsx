@@ -1,4 +1,4 @@
-import { Button, Dialog, FormError } from "@fdash/ui-kit";
+import { Button, Dialog, FormError } from "@fdash-app/ui-kit";
 import { useTranslation } from "react-i18next";
 
 export interface ChoiceDialogProps {

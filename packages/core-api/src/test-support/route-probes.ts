@@ -1,7 +1,7 @@
-import type { RequestMeta } from "@fdash/application";
-import { FakeUrlSigner } from "@fdash/application/testing";
-import type { RouteName } from "@fdash/contracts";
-import { OWNER_IDENTITY } from "@fdash/domain";
+import type { RequestMeta } from "@fdash-app/application";
+import { FakeUrlSigner } from "@fdash-app/application/testing";
+import type { RouteName } from "@fdash-app/contracts";
+import { OWNER_IDENTITY } from "@fdash-app/domain";
 import type { ApiOutcome, ApiRequest } from "../dispatch/api-types.ts";
 import type { CoreApi } from "../dispatch/core-api.ts";
 import { toPathDto, toSegmentDto } from "../wire/path-dto.ts";

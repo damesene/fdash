@@ -1,4 +1,4 @@
-import { formatPathText, type JobDto, type RootDto, type VfsPathDto } from "@fdash/contracts";
+import { formatPathText, type JobDto, type RootDto, type VfsPathDto } from "@fdash-app/contracts";
 import {
   activeTab,
   BROWSE_COMMANDS,
@@ -26,7 +26,7 @@ import {
   TAB_MENU_COMMANDS,
   type TabDefaults,
   VIEWER_COMMANDS,
-} from "@fdash/web-core";
+} from "@fdash-app/web-core";
 import { useQueryClient } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
 import { type RefObject, useCallback, useMemo, useRef } from "react";

@@ -1,4 +1,4 @@
-import type { DomainError, Result, VfsPath } from "@fdash/domain";
+import type { DomainError, Result, VfsPath } from "@fdash-app/domain";
 
 export interface PlatformCapabilities {
   readonly openWithSystem: boolean;

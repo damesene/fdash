@@ -1,5 +1,5 @@
-import type { RestartMode, RestartStateDto } from "@fdash/contracts";
-import { type CoreClientError, restartPhase } from "@fdash/web-core";
+import type { RestartMode, RestartStateDto } from "@fdash-app/contracts";
+import { type CoreClientError, restartPhase } from "@fdash-app/web-core";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useState } from "react";
 import { callValue } from "../core-call.ts";

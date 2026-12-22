@@ -1,4 +1,4 @@
-import { createPluginHarness } from "@fdash/plugin-sdk/testing";
+import { createPluginHarness } from "@fdash-app/plugin-sdk/testing";
 import { describe, expect, it } from "vitest";
 import manifest from "../manifest.json" with { type: "json" };
 import { pathJson } from "./paths.ts";

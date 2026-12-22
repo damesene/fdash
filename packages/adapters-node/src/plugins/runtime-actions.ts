@@ -1,6 +1,6 @@
-import type { PluginAction, PluginPlanTemplate } from "@fdash/application";
-import type { pluginRuntime } from "@fdash/contracts";
-import { type DomainError, type EntryName, ok, type Result, type TemplateOperation } from "@fdash/domain";
+import type { PluginAction, PluginPlanTemplate } from "@fdash-app/application";
+import type { pluginRuntime } from "@fdash-app/contracts";
+import { type DomainError, type EntryName, ok, type Result, type TemplateOperation } from "@fdash-app/domain";
 import {
   asPluginError,
   fromRuntimePath,

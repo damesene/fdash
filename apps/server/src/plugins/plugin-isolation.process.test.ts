@@ -1,9 +1,9 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { testPath as p } from "@fdash/application/testing";
-import { CSRF_HEADER, ListPluginsResponseSchema } from "@fdash/contracts";
-import type { Core } from "@fdash/core-api";
-import { type JobId, OWNER_IDENTITY, unwrap } from "@fdash/domain";
+import { testPath as p } from "@fdash-app/application/testing";
+import { CSRF_HEADER, ListPluginsResponseSchema } from "@fdash-app/contracts";
+import type { Core } from "@fdash-app/core-api";
+import { type JobId, OWNER_IDENTITY, unwrap } from "@fdash-app/domain";
 import type { FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createIsolationCore, type IsolationCore, untilStatus } from "../test-support/isolation-core.ts";

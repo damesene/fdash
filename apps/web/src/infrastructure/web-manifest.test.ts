@@ -1,4 +1,4 @@
-import { ENABLED_MODULES } from "@fdash/web-core";
+import { ENABLED_MODULES } from "@fdash-app/web-core";
 import { describe, expect, it } from "vitest";
 import { generateWebManifest } from "./web-manifest.ts";
 

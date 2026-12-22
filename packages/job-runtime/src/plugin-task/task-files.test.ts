@@ -1,7 +1,7 @@
-import { RuntimeFailure } from "@fdash/adapters-node";
-import type { OutgoingBinaryStream } from "@fdash/application";
-import { FakeClock, InMemoryRootRegistry, InMemoryVfs } from "@fdash/application/testing";
-import type { RootId } from "@fdash/domain";
+import { RuntimeFailure } from "@fdash-app/adapters-node";
+import type { OutgoingBinaryStream } from "@fdash-app/application";
+import { FakeClock, InMemoryRootRegistry, InMemoryVfs } from "@fdash-app/application/testing";
+import type { RootId } from "@fdash-app/domain";
 import { describe, expect, it } from "vitest";
 import { registryScope, TaskFiles } from "./task-files.ts";
 

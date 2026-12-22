@@ -1,4 +1,4 @@
-import type { HostToFrame } from "@fdash/contracts";
+import type { HostToFrame } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
 import { type FrameCalls, FrameHost } from "./frame-host.ts";
 

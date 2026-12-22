@@ -1,4 +1,4 @@
-import type { DomainError, Job, JobId, JobStatus, JobStep, Result, StepRef, UserId } from "@fdash/domain";
+import type { DomainError, Job, JobId, JobStatus, JobStep, Result, StepRef, UserId } from "@fdash-app/domain";
 import type { JobReport } from "../plugins.ts";
 
 export interface JobListFilter {

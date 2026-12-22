@@ -1,4 +1,4 @@
-import type { WellKnownCommandCategory } from "@fdash/contracts";
+import type { WellKnownCommandCategory } from "@fdash-app/contracts";
 import type { CommandIcon } from "../../commands/command-icons.ts";
 
 /**

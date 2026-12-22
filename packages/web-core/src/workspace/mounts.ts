@@ -1,4 +1,4 @@
-import type { VfsPathDto } from "@fdash/contracts";
+import type { VfsPathDto } from "@fdash-app/contracts";
 import type { PanelState, TabLocation, TabState, WorkspaceState } from "./workspace-state.ts";
 import { archiveHolder, sameLocation } from "./workspace-state.ts";
 

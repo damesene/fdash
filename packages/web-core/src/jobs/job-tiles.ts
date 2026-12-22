@@ -5,7 +5,7 @@
  * Retry; Discard, Cancel or Remove, an X, at the end). Which job is which kind, and which
  * commands its glyphs run, is decided here once.
  */
-import type { JobDto, JobLabelDto } from "@fdash/contracts";
+import type { JobDto, JobLabelDto } from "@fdash-app/contracts";
 import type { JobActionContribution } from "../modules/core-module.ts";
 import { ENABLED_MODULES } from "../modules/registry.ts";
 import { canCancel, isActiveJob, progressFraction } from "./job-list.ts";

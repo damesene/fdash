@@ -1,4 +1,4 @@
-import { failPlugin, type Plugin, type PluginId, type PluginStatus } from "@fdash/domain";
+import { failPlugin, type Plugin, type PluginId, type PluginStatus } from "@fdash-app/domain";
 import { PLUGIN_COMMAND_PLACEMENTS, type PluginView } from "../plugins.ts";
 import type { DiscoveredPlugin } from "../ports/plugin-discovery.ts";
 import type { PluginStateRecord } from "../ports/plugin-state-repository.ts";

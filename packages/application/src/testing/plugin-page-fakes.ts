@@ -1,4 +1,4 @@
-import { type DomainError, domainError, err, ok, type Result } from "@fdash/domain";
+import { type DomainError, domainError, err, ok, type Result } from "@fdash-app/domain";
 import type { PluginAsset, PluginAssetReader } from "../ports/plugin-asset-reader.ts";
 import type { UrlSigner } from "../ports/url-signer.ts";
 import { decodeUtf8, encodeUtf8 } from "./utf8.ts";

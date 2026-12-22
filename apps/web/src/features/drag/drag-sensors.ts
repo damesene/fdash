@@ -4,7 +4,7 @@ import {
   type PointerSensorProps,
   TouchSensor,
 } from "@dnd-kit/core";
-import { LONG_PRESS_MS, LONG_PRESS_SLOP_PX } from "@fdash/web-core";
+import { LONG_PRESS_MS, LONG_PRESS_SLOP_PX } from "@fdash-app/web-core";
 import type { PointerEvent as ReactPointerEvent, TouchEvent as ReactTouchEvent } from "react";
 
 /** Whether a drag may start from the item pressed now, per kind of pointer. */

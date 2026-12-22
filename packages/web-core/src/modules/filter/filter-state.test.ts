@@ -1,4 +1,4 @@
-import type { EntryDto, VfsPathDto } from "@fdash/contracts";
+import type { EntryDto, VfsPathDto } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
 import { BROWSE_COMMANDS } from "../../commands/browse-commands.ts";
 import type { BrowseContext } from "../../commands/browse-context.ts";

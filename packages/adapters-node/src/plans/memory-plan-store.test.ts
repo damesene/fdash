@@ -1,5 +1,5 @@
-import type { Clock } from "@fdash/application";
-import { createPlan, type Plan, type PlanId, type UserId, unwrap, VfsPath } from "@fdash/domain";
+import type { Clock } from "@fdash-app/application";
+import { createPlan, type Plan, type PlanId, type UserId, unwrap, VfsPath } from "@fdash-app/domain";
 import { describe, expect, it } from "vitest";
 import { estimatePlanBytes, MemoryPlanStore } from "./memory-plan-store.ts";
 

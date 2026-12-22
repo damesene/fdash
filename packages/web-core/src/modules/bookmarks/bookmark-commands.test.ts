@@ -1,4 +1,4 @@
-import type { BookmarkDto, VfsPathDto } from "@fdash/contracts";
+import type { BookmarkDto, VfsPathDto } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
 import type { BrowseContext } from "../../commands/browse-context.ts";
 import { CommandRegistry } from "../../commands/command-registry.ts";

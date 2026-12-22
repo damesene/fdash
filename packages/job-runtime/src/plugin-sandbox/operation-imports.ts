@@ -5,10 +5,10 @@ import {
   runtimeError,
   streamBytes,
   toRuntimeError,
-} from "@fdash/adapters-node";
-import { type ByteSource, ByteSourceError } from "@fdash/application";
-import type { pluginRuntime } from "@fdash/contracts";
-import { type DomainError, domainError, type Result, type VfsPath } from "@fdash/domain";
+} from "@fdash-app/adapters-node";
+import { type ByteSource, ByteSourceError } from "@fdash-app/application";
+import type { pluginRuntime } from "@fdash-app/contracts";
+import { type DomainError, domainError, type Result, type VfsPath } from "@fdash-app/domain";
 import type { OperationIo, OutputSink } from "../executor/types.ts";
 import type { TaskFiles } from "../plugin-task/task-files.ts";
 

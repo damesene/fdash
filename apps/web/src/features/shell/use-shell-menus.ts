@@ -1,4 +1,4 @@
-import type { MenuAnchor } from "@fdash/ui-kit";
+import type { MenuAnchor } from "@fdash-app/ui-kit";
 import {
   activeTab,
   cursorRow,
@@ -8,7 +8,7 @@ import {
   type Row,
   type SelectionInfo,
   selectionInfo,
-} from "@fdash/web-core";
+} from "@fdash-app/web-core";
 import { type RefObject, useCallback, useRef, useState } from "react";
 import type { ShellMenu } from "../../ui/app-shell-parts.ts";
 import type { WorkspaceStore } from "../workspace/workspace-store.ts";

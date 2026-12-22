@@ -1,6 +1,6 @@
-import { formatPathText, formatSegmentDisplay, type PlanDto } from "@fdash/contracts";
-import { Button, DataTable, Dialog } from "@fdash/ui-kit";
-import { type Platform, reportCells, reportTsv } from "@fdash/web-core";
+import { formatPathText, formatSegmentDisplay, type PlanDto } from "@fdash-app/contracts";
+import { Button, DataTable, Dialog } from "@fdash-app/ui-kit";
+import { type Platform, reportCells, reportTsv } from "@fdash-app/web-core";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import type { ShownReport } from "../features/plugins/use-plugins.ts";

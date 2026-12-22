@@ -1,4 +1,4 @@
-import { ok, parseProviderId } from "@fdash/domain";
+import { ok, parseProviderId } from "@fdash-app/domain";
 import type { JsonHandlers } from "../dispatch/api-types.ts";
 import type { HandlerContext } from "../dispatch/handler-context.ts";
 import { toEntryDto, toListingDto, toRootDto } from "../mapping/dto-mappers.ts";

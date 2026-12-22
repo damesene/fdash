@@ -1,4 +1,4 @@
-import type { VfsPathDto } from "@fdash/contracts";
+import type { VfsPathDto } from "@fdash-app/contracts";
 import type { Row } from "../listing/listing-view.ts";
 
 /** The app's viewer host as commands reach it (brief 8.7). */

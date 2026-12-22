@@ -1,4 +1,4 @@
-import type { ErrorCode } from "@fdash/contracts";
+import type { ErrorCode } from "@fdash-app/contracts";
 
 /** The single place where error codes become HTTP statuses (brief 5.5). */
 export const HTTP_STATUS_BY_CODE: Readonly<Record<ErrorCode, number>> = {

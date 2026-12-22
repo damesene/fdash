@@ -1,4 +1,4 @@
-import { type GestureEnd, type GestureState, type PullProgress, pullProgress } from "@fdash/web-core";
+import { type GestureEnd, type GestureState, type PullProgress, pullProgress } from "@fdash-app/web-core";
 
 /** Who follows the pull: the spinner drawn over the shown list. */
 export interface PullListener {

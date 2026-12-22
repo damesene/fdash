@@ -7,7 +7,7 @@ import {
   type FrameToHost,
   type HostToFrame,
   HostToFrameSchema,
-} from "@fdash/contracts";
+} from "@fdash-app/contracts";
 
 type Init = Extract<HostToFrame, { type: "init" }>;
 /** The file a viewer shows: its path, display name and, when known, size and MIME type. */

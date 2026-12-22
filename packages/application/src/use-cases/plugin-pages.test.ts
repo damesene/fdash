@@ -1,4 +1,4 @@
-import { OWNER_IDENTITY, unwrap, VfsPath } from "@fdash/domain";
+import { OWNER_IDENTITY, unwrap, VfsPath } from "@fdash-app/domain";
 import { describe, expect, it } from "vitest";
 import { RootResolver } from "../mounts/root-resolver.ts";
 import { PluginManager } from "../plugins/plugin-manager.ts";

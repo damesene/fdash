@@ -1,4 +1,4 @@
-import type { DomainError, Result } from "@fdash/domain";
+import type { DomainError, Result } from "@fdash-app/domain";
 import type { Revisioned } from "../settings.ts";
 
 /**

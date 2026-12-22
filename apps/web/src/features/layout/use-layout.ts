@@ -8,7 +8,7 @@ import {
   type InputMode,
   type Layout,
   type Platform,
-} from "@fdash/web-core";
+} from "@fdash-app/web-core";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 export interface LayoutState {

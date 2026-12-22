@@ -1,4 +1,4 @@
-import type { PluginModule } from "@fdash/contracts";
+import type { PluginModule } from "@fdash-app/contracts";
 
 type Host = Parameters<PluginModule["create"]>[0];
 

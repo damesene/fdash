@@ -1,7 +1,7 @@
-import type { PluginId } from "@fdash/domain";
+import type { PluginId } from "@fdash-app/domain";
 
 /**
- * A plugin manifest as the core reads it (brief 8.2), mapped from the `@fdash/contracts` schema by
+ * A plugin manifest as the core reads it (brief 8.2), mapped from the `@fdash-app/contracts` schema by
  * the discovery adapter. Defaults are applied; ids are as written. Form and settings schemas stay
  * opaque JSON here: only the web UI renders them. Optional fields may be `undefined`, as zod reads
  * them.

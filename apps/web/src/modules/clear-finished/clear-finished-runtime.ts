@@ -1,4 +1,4 @@
-import { clearFinishedCommands } from "@fdash/web-core";
+import { clearFinishedCommands } from "@fdash-app/web-core";
 import { createElement, type ReactNode } from "react";
 import { errorText } from "../../features/errors/error-text.ts";
 import type { ModuleHost, ModuleInstance } from "../web-module.ts";

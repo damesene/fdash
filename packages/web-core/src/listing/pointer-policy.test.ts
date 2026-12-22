@@ -1,4 +1,4 @@
-import type { EntryDto } from "@fdash/contracts";
+import type { EntryDto } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
 import { RIGHT_HOLD_MENU_MS } from "../gestures/gesture-constants.ts";
 import { workspaceReducer } from "../workspace/workspace.ts";

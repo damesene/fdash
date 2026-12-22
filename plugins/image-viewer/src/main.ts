@@ -1,4 +1,4 @@
-import { connect, type FrameFile, type FramePage } from "@fdash/plugin-sdk/web";
+import { connect, type FrameFile, type FramePage } from "@fdash-app/plugin-sdk/web";
 import { attachGestures } from "./gestures.ts";
 import { imageSiblings, stepIndex } from "./siblings.ts";
 import { FIT, percent, pinchZoom, type Size, scaleOf, stepZoom, type Zoom } from "./zoom.ts";

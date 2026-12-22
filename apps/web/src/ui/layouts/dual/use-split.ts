@@ -1,4 +1,4 @@
-import { PANEL_MIN_WIDTH_PX, type SplitterKey } from "@fdash/ui-kit";
+import { PANEL_MIN_WIDTH_PX, type SplitterKey } from "@fdash-app/ui-kit";
 import {
   clampSplit,
   type DeviceSettings,
@@ -7,7 +7,7 @@ import {
   splitBounds,
   splitFromOffset,
   splitLabel,
-} from "@fdash/web-core";
+} from "@fdash-app/web-core";
 import { useState } from "react";
 
 /**

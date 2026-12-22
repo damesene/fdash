@@ -1,12 +1,12 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { type PluginHostEvent, type PluginHostSpec, PluginStore } from "@fdash/application";
+import { type PluginHostEvent, type PluginHostSpec, PluginStore } from "@fdash-app/application";
 import {
   InMemoryPluginKvStore,
   InMemoryPluginSettingsRepository,
   RecordingLogger,
-} from "@fdash/application/testing";
-import { unwrap } from "@fdash/domain";
+} from "@fdash-app/application/testing";
+import { unwrap } from "@fdash-app/domain";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { PLUGIN_HOST_ENTRY } from "../test-support/isolation-core.ts";
 import { writeTestPlugin } from "../test-support/plugin-fixtures.ts";
@@ -65,7 +65,7 @@ describe("plugin host processes", () => {
       configDir: dir.path,
       builtinDir: dir.path,
       hostEntry: PLUGIN_HOST_ENTRY,
-      runtimeArgs: ["--conditions=@fdash/source"],
+      runtimeArgs: ["--conditions=@fdash-app/source"],
       hostReadPaths: [REPOSITORY],
       version: "test",
       logger: new RecordingLogger(),

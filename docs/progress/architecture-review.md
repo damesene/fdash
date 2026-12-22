@@ -52,7 +52,7 @@ Scenario verdicts (details in "Change scenarios"):
 | Pure workspace model                                | Pass (pure reducer, invariants tested). Shape diverges from brief 11.2 (F-26).                                                                                                                                                                                                                                                                                                                                        |
 | Plugins only via SDK                                | Pass structurally (depcruise rule, Biome import bans for `plugins/**`, `templates/plugin/**`). No plugin exists yet.                                                                                                                                                                                                                                                                                                  |
 | Result vs exceptions                                | Pass. Throws only for programmer errors (`numberedName`, `LocalRootRegistry`, `unwrap`, `activeTab`). One future risk: `CommandRegistry.register` throws on a duplicate id, which becomes external input with plugins (F-32).                                                                                                                                                                                         |
-| Testability with in-memory adapters                 | Pass. `@fdash/application/testing` has `InMemoryVfs`, `InMemoryJobRepository`, `InMemoryPlanStore`, fakes for scheduler, pool, watcher, identity, clock, ids. The HTTP test wires the real transport over in-memory adapters. One fake breaks its port promise (F-24).                                                                                                                                                |
+| Testability with in-memory adapters                 | Pass. `@fdash-app/application/testing` has `InMemoryVfs`, `InMemoryJobRepository`, `InMemoryPlanStore`, fakes for scheduler, pool, watcher, identity, clock, ids. The HTTP test wires the real transport over in-memory adapters. One fake breaks its port promise (F-24).                                                                                                                                            |
 | Identity everywhere (`ownerId`, `IdentityProvider`) | Pass. Every route resolves identity; `Job`, `TabSet`, `PlanStore`, `UserSettingsRepository`, `TabSetRepository` carry or require the owner; `ListRoots` takes the identity. Risky default in `JobListFilter` (F-22); `/health` should not need identity (F-12).                                                                                                                                                       |
 | Job coordination in application                     | Pass for M0: `JobScheduler` and `WorkerPool` ports with a clean split (`worker-pool.ts:66-89`). `JobCoordinator` itself is M3.                                                                                                                                                                                                                                                                                        |
 | Deployment-agnostic core                            | Pass for the core. OS paths only in config, `LocalRootRegistry` and the worker protocol. Desktop reuse is blocked by placement of the bootstrap (F-01).                                                                                                                                                                                                                                                               |
@@ -63,7 +63,7 @@ Scenario verdicts (details in "Change scenarios"):
 
 ## Contract consistency
 
-Domain types, `@fdash/contracts`, the HTTP route table, the worker protocol, the config schema and the
+Domain types, `@fdash-app/contracts`, the HTTP route table, the worker protocol, the config schema and the
 application ports were compared field by field.
 
 Consistent:
@@ -99,7 +99,7 @@ Mismatches:
 ## Change scenarios
 
 The rule applied: a change outside adapters, a composition root, a new adapter or a new app is an
-architecture defect. Additive schema changes in `@fdash/contracts` that a new adapter needs for its
+architecture defect. Additive schema changes in `@fdash-app/contracts` that a new adapter needs for its
 own configuration are noted but not counted as defects; changes to existing wire shapes are.
 
 ### a. `ProxyHeaderIdentityProvider` and multiple users

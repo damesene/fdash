@@ -10,7 +10,7 @@ import {
   type Result,
   type RootCapabilities,
   type VfsPath,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 import type { ByteRange, ByteSource, ListOptions, VfsProvider } from "../ports/vfs-provider.ts";
 import type { MountCalls, MountEntryInfo } from "./mount-calls.ts";
 

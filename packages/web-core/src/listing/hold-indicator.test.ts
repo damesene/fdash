@@ -1,4 +1,4 @@
-import type { EntryDto } from "@fdash/contracts";
+import type { EntryDto } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
 import {
   HOLD_INDICATOR_DELAY_MS,

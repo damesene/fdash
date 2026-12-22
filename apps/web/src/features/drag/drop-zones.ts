@@ -1,5 +1,5 @@
-import { fileListRowAt } from "@fdash/ui-kit";
-import type { DropTarget, PanelIndex, Row } from "@fdash/web-core";
+import { fileListRowAt } from "@fdash-app/ui-kit";
+import type { DropTarget, PanelIndex, Row } from "@fdash-app/web-core";
 import { createContext, useContext } from "react";
 import type { DragEnvironment } from "./drag-environment.ts";
 

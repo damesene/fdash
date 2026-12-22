@@ -1,4 +1,4 @@
-import { moveGesture, PULL_TO_REFRESH_PX, startGesture } from "@fdash/web-core";
+import { moveGesture, PULL_TO_REFRESH_PX, startGesture } from "@fdash-app/web-core";
 import { describe, expect, it } from "vitest";
 import { PullFeed } from "./pull-feed.ts";
 

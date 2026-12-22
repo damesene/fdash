@@ -5,7 +5,7 @@ import {
   type PathSegment,
   pluginError,
   type VfsPath,
-} from "@fdash/plugin-sdk/server";
+} from "@fdash-app/plugin-sdk/server";
 import { ByteChannel } from "./byte-channel.ts";
 import { isPrecompressed } from "./zip/precompressed.ts";
 import { ZipWriter } from "./zip/writer.ts";

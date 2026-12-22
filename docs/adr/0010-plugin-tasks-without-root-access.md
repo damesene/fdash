@@ -35,4 +35,4 @@ on the server. The architecture review (F-06) asked to decide this before the pr
 
 - Reading files in plugin tasks costs an IPC round trip per call; acceptable for the expected tasks
   (checksums, reports). Large reads are streamed in chunks.
-- The request messages are added to `@fdash/contracts` in M5.
+- The request messages are added to `@fdash-app/contracts` in M5.

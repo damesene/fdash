@@ -1,4 +1,4 @@
-import type { PluginDto, RestartStateDto, StagedPluginDto } from "@fdash/contracts";
+import type { PluginDto, RestartStateDto, StagedPluginDto } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
 import {
   newlyAutoDisabled,

@@ -1,5 +1,5 @@
-import { API_VERSION } from "@fdash/contracts";
-import { type CoreClient, checkServerVersions, type ServerVersions } from "@fdash/web-core";
+import { API_VERSION } from "@fdash-app/contracts";
+import { type CoreClient, checkServerVersions, type ServerVersions } from "@fdash-app/web-core";
 
 /** Build this bundle was made from (`FDASH_VERSION` at build time, `dev` otherwise). */
 export const CLIENT_BUILD: string = import.meta.env.VITE_FDASH_BUILD ?? "dev";

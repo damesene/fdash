@@ -1,4 +1,4 @@
-import { handleShare, type ShareOutcome } from "@fdash/web-core";
+import { handleShare, type ShareOutcome } from "@fdash-app/web-core";
 import type { ModuleHost } from "../web-module.ts";
 
 /**

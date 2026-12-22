@@ -1,6 +1,6 @@
-import type { IdempotencyCache } from "@fdash/application";
-import { IDEMPOTENCY_KEY_PATTERN, type RouteContract } from "@fdash/contracts";
-import { type DomainError, domainError, type Result, type UserIdentity } from "@fdash/domain";
+import type { IdempotencyCache } from "@fdash-app/application";
+import { IDEMPOTENCY_KEY_PATTERN, type RouteContract } from "@fdash-app/contracts";
+import { type DomainError, domainError, type Result, type UserIdentity } from "@fdash-app/domain";
 
 /** The key of a request that has one, or a validation error for a key that is not one. */
 export function readIdempotencyKey(given: unknown): Result<string | undefined, DomainError> {

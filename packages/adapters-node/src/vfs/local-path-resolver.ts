@@ -9,7 +9,7 @@ import {
   ok,
   type Result,
   VfsPath,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 import { fsError } from "./fs-error.ts";
 import { leadsOutside } from "./link-walk.ts";
 import { isInside, joinOs, splitOs } from "./os-path.ts";

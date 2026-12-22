@@ -1,6 +1,6 @@
-import type { ApiError } from "@fdash/contracts";
-import type { DomainError } from "@fdash/domain";
-import { displayName } from "@fdash/domain";
+import type { ApiError } from "@fdash-app/contracts";
+import type { DomainError } from "@fdash-app/domain";
+import { displayName } from "@fdash-app/domain";
 
 /**
  * Maps a domain error to the wire envelope. Adapters must never put OS paths into `details`

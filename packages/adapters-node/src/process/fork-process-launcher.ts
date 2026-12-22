@@ -8,7 +8,7 @@ import type {
   ProcessLauncher,
   ProcessPermissions,
   ProcessSpec,
-} from "@fdash/application";
+} from "@fdash-app/application";
 import { CHILD_BINARY_IN_FD, CHILD_BINARY_OUT_FD } from "./binary-fds.ts";
 import { StreamTransport } from "./stream-transport.ts";
 

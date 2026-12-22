@@ -1,6 +1,6 @@
-import type { RootDto } from "@fdash/contracts";
-import type { TabStripTab } from "@fdash/ui-kit";
-import { type TabState, tabTitles } from "@fdash/web-core";
+import type { RootDto } from "@fdash-app/contracts";
+import type { TabStripTab } from "@fdash-app/ui-kit";
+import { type TabState, tabTitles } from "@fdash-app/web-core";
 import { tabIcon } from "./panel-parts.tsx";
 
 /**

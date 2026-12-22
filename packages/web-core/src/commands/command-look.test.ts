@@ -1,4 +1,4 @@
-import type { WhenValue } from "@fdash/contracts";
+import type { WhenValue } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
 import { commandLook, type LookSource, lookTitle, variant } from "./command-look.ts";
 

@@ -1,4 +1,4 @@
-import type { IncomingBinaryStream } from "@fdash/application";
+import type { IncomingBinaryStream } from "@fdash-app/application";
 
 /** How long a stream named in a result may take to arrive before it counts as lost. */
 const ARRIVAL_TIMEOUT_MS = 30_000;

@@ -1,6 +1,6 @@
-import type { UserDataItem } from "@fdash/application";
-import { checkUserDataValue, findUserData, maxValueBytes, type UserDataItemDto } from "@fdash/contracts";
-import { type DomainError, domainError, err, ok, type Result } from "@fdash/domain";
+import type { UserDataItem } from "@fdash-app/application";
+import { checkUserDataValue, findUserData, maxValueBytes, type UserDataItemDto } from "@fdash-app/contracts";
+import { type DomainError, domainError, err, ok, type Result } from "@fdash-app/domain";
 import type { JsonHandlers } from "../dispatch/api-types.ts";
 import type { HandlerContext } from "../dispatch/handler-context.ts";
 

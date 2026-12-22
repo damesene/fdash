@@ -1,5 +1,5 @@
-import type { PluginDto } from "@fdash/contracts";
-import { type FileTypeTable, fileTypeTable } from "@fdash/web-core";
+import type { PluginDto } from "@fdash-app/contracts";
+import { type FileTypeTable, fileTypeTable } from "@fdash-app/web-core";
 import { useMemo } from "react";
 import { usePluginList } from "./use-plugin-list.ts";
 

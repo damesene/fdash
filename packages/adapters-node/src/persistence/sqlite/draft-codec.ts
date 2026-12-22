@@ -1,6 +1,13 @@
-import { PathSegmentSchema, VfsPathSchema } from "@fdash/contracts";
-import { fromSegmentDto, pathsFromDto, toPathDto, toSegmentDto } from "@fdash/core-api/wire";
-import { type EntryName, err, type JobDraft, ok, type Result, type TemplateOperation } from "@fdash/domain";
+import { PathSegmentSchema, VfsPathSchema } from "@fdash-app/contracts";
+import { fromSegmentDto, pathsFromDto, toPathDto, toSegmentDto } from "@fdash-app/core-api/wire";
+import {
+  type EntryName,
+  err,
+  type JobDraft,
+  ok,
+  type Result,
+  type TemplateOperation,
+} from "@fdash-app/domain";
 import { z } from "zod";
 import { defineVersionedFormat } from "../../storage/versioned-format.ts";
 import { ConflictPolicy } from "./job-codec.ts";

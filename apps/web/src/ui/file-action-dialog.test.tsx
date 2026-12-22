@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import type { VfsPathDto } from "@fdash/contracts";
+import type { VfsPathDto } from "@fdash-app/contracts";
 import { cleanup, fireEvent, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DialogAction } from "../features/files/file-actions.ts";

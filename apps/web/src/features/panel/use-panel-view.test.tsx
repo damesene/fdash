@@ -1,12 +1,12 @@
 // @vitest-environment happy-dom
-import type { EntryDto } from "@fdash/contracts";
+import type { EntryDto } from "@fdash-app/contracts";
 import {
   type CoreClient,
   createTab,
   DEFAULT_TAB_DEFAULTS,
   type ListingNarrowing,
   nameCollator,
-} from "@fdash/web-core";
+} from "@fdash-app/web-core";
 import { cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { renderHookWithApp } from "../../test-support/render.tsx";

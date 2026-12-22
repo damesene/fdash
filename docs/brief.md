@@ -31,7 +31,7 @@ Each change is also marked in place with its source in parentheses: an ADR, a `d
 21. 2026-12-22: the read-only "File types" overview (OQ-11), viewers report the file they show (OQ-12), `ctx.platform` waits for the desktop work (OQ-13): 8.6, 8.7, 14.1, 16.
 22. 2026-12-22: renditions (thumbnails) and ThumbHash placeholders from plugins, phase 1 before the 0.9 release (ADR-0034): 1.3, 8.1, 8.5, 8.6, 8.7, 9, 10.3, 11.6, 11.7, 13, 16.
 23. 2026-12-22, backlog decided under owner delegation (decisions-log 2026-12-22): ADR-0021 (Rust core path kept open, not taken), ADR-0023 (WIT conventions), ADR-0024 (plugin tasks in a sandbox of the worker; supersedes ADR-0010), ADR-0025 (when clauses in `contracts`, command variants), ADR-0026 (plugin command icons and badge) accepted, ADR-0028 and ADR-0029 recorded as the owner's decisions, and every STATUS "To confirm afterwards" row up to C-118 confirmed: 5.4 (cleared or expired drafts are deleted, C-51), 8.1 (plugin task row), 8.6 (command icons, variants, when clauses), 9 (`POST /plugins` raw body, C-106), 11.1, 11.4, 15.2.
-24. 2026-12-22: the transport-neutral core API in a new package `packages/core-api` (OQ-3 A, owner 2026-12-22): `createCore`, a dispatcher keyed by route name, validation, identity resolution, DTO mapping and error bodies move out of `apps/server`, which keeps the Fastify glue; the domain to wire codecs move from `adapters-node` to `core-api` (entry `@fdash/core-api/wire`): 4, 4.1, 5.1, 14.
+24. 2026-12-22: the transport-neutral core API in a new package `packages/core-api` (OQ-3 A, owner 2026-12-22): `createCore`, a dispatcher keyed by route name, validation, identity resolution, DTO mapping and error bodies move out of `apps/server`, which keeps the Fastify glue; the domain to wire codecs move from `adapters-node` to `core-api` (entry `@fdash-app/core-api/wire`): 4, 4.1, 5.1, 14.
 
 Still pending: any row added to STATUS "To confirm afterwards" after C-118. See `docs/progress/STATUS.md` and `docs/progress/open-questions.md`.
 
@@ -96,7 +96,7 @@ A file manager for one person or household administering their own server or NAS
 3. **Every long or risky operation is a job in its own OS process.** The server process never does bulk file I/O. A crash, hang or memory blow-up in one job must not affect the server, the UI or other jobs, and every job must be killable.
 4. **Plan, then execute.** Every filesystem mutation is described first as a `Plan` (a list of `Operation`s), validated by the core, optionally previewed by the user, and only then executed by the core job runtime. Plugins produce plans; they never mutate files themselves.
 5. **One writer to persistent state.** Only the server process opens SQLite and writes the JSON state files. Workers and plugin hosts report through IPC.
-6. **Contracts are shared and validated.** Every wire format (HTTP, WebSocket, worker IPC, plugin RPC, plugin manifest, configuration) is a zod schema in `@fdash/contracts` and is validated on both sides. Storage formats (JSON state files, SQLite rows) belong to `adapters-node`, not to `contracts` (owner decision, decisions-log 2026-12-19).
+6. **Contracts are shared and validated.** Every wire format (HTTP, WebSocket, worker IPC, plugin RPC, plugin manifest, configuration) is a zod schema in `@fdash-app/contracts` and is validated on both sides. Storage formats (JSON state files, SQLite rows) belong to `adapters-node`, not to `contracts` (owner decision, decisions-log 2026-12-19).
 7. **Commands, not handlers in components.** User actions are commands with ids, resolved and executed by frontend application logic, never implemented inside React components.
 8. **Layout is presentation, state is model.** Panels, tabs, selection and cursor live in a pure model. One panel or two panels is only a rendering decision.
 9. **Plugins depend only on the SDK.** The SDK is the only public extension API and is versioned with semver.
@@ -119,12 +119,12 @@ Use the latest stable version of each tool at the time of M0, pin exact versions
 | Dependency injection | Manual composition root (constructor or factory injection) | No decorators or framework coupling; wiring stays explicit. |
 | Persistence | SQLite through Node's built-in `node:sqlite` (jobs, steps, logs, plugin key-value data) plus atomic JSON files (settings, tab sets, plugin state) and an in-memory plan store (section 10) | No extra service, transactions where they matter, readable files where they suffice, no native addon. |
 | Worker IPC | `child_process.fork` IPC channel, zod-validated messages | Process isolation with a typed protocol. |
-| Plugin RPC | JSON-RPC 2.0 over the IPC channel (`vscode-jsonrpc` or a thin own implementation); the plugin runtime interface is defined once in WIT in `@fdash/contracts`, and the TypeScript SDK types and the transport zod schemas are generated from it, committed and checked for staleness (OQ-6) | Proven model (VS Code extension host, language servers); one language-neutral definition for JavaScript and WebAssembly plugins. |
+| Plugin RPC | JSON-RPC 2.0 over the IPC channel (`vscode-jsonrpc` or a thin own implementation); the plugin runtime interface is defined once in WIT in `@fdash-app/contracts`, and the TypeScript SDK types and the transport zod schemas are generated from it, committed and checked for staleness (OQ-6) | Proven model (VS Code extension host, language servers); one language-neutral definition for JavaScript and WebAssembly plugins. |
 | Filesystem watching | chokidar | Mature, works on mounted volumes. |
 | Logging | pino (JSON to stdout) | Structured logs; worker and plugin logs are forwarded and tagged. |
 | Frontend | React + Vite | Largest ecosystem, well known to agents. Plugin UI does not depend on it (sandboxed iframes, section 8.7). |
 | Server state | TanStack Query | Caching of listings and jobs; WebSocket events only invalidate queries. |
-| Client state | Zustand, as a thin adapter around pure reducers from `@fdash/web-core` | Logic stays testable without React. |
+| Client state | Zustand, as a thin adapter around pure reducers from `@fdash-app/web-core` | Logic stays testable without React. |
 | Long lists | TanStack Virtual | Smooth scrolling in folders with tens of thousands of entries. |
 | UI components | shadcn/ui (Radix) + Tailwind CSS | Accessible, keyboard-friendly primitives; component code lives in the repo. |
 | Drag and drop | dnd-kit (pointer and touch sensors) | Native HTML5 drag and drop does not work on touch devices. |
@@ -203,7 +203,7 @@ Additional rules:
 
 ---
 
-## 5. Domain model (`@fdash/domain`)
+## 5. Domain model (`@fdash-app/domain`)
 
 ### 5.1 Roots and paths
 
@@ -306,7 +306,7 @@ A **JobStep** is one concrete unit of work (one file copied, one directory creat
 
 ---
 
-## 6. Application layer (`@fdash/application`)
+## 6. Application layer (`@fdash-app/application`)
 
 ### 6.1 Ports
 
@@ -469,7 +469,7 @@ Both sides validate every message with zod. An invalid message is a protocol err
   README.md
 ```
 
-Distributed as a folder or as a `.fdash-plugin` zip archive uploaded in the UI. Plugins are built separately from fdash against a published `@fdash/plugin-sdk` version.
+Distributed as a folder or as a `.fdash-plugin` zip archive uploaded in the UI. Plugins are built separately from fdash against a published `@fdash-app/plugin-sdk` version.
 
 Server code comes in two formats behind one interface (OQ-6): JavaScript, run natively in the Node plugin process, and WebAssembly components for compiled languages (Rust), run in the same sandbox process; the manifest names the runtime. JavaScript is never compiled to WebAssembly. The JavaScript host comes first, the WebAssembly loader second.
 
@@ -554,10 +554,10 @@ Installing, upgrading and removing a plugin take effect only after a controlled 
 
 **Interfaces.** Plugin package management is behind the `PluginPackageManager` port. Its operations return whether a change takes effect after a restart or immediately, so live installation can be added later by replacing the adapter only, without changes in use cases, contracts or the UI (which shows pending changes only when there are any). The hosting strategy is behind the `PluginHostPool` port (process mechanics) used by the plugin coordinator in the application layer, which implements `PluginGateway` for use cases. The default is one process per plugin. A shared host (for example one process with one `worker_thread` per plugin) must be possible later by replacing the adapter only.
 
-### 8.5 SDK surface (`@fdash/plugin-sdk`)
+### 8.5 SDK surface (`@fdash-app/plugin-sdk`)
 
 ```ts
-import { definePlugin } from "@fdash/plugin-sdk/server";
+import { definePlugin } from "@fdash-app/plugin-sdk/server";
 
 export default definePlugin({
   activate(ctx) {
@@ -617,7 +617,7 @@ export default definePlugin({
 - **Operations**: `{ id, title, output: "file" | "directory", form? }`, run as `pluginOperation` plan steps (5.3); `output` says what every declared output of the operation is. The plugin's command opens the form and returns a plan (`submitPlan`) with the operation and its declared outputs; the core previews and executes it. An operation with `output: "file"` may declare the **download role** `download: { label, extension, mime }` (with the capability `operation.download`): it packs its inputs into one file a browser can receive, and the core's folder and selection download uses it (ADR-0033). The core finds such operations by the role, never by a plugin id; with several, the user's remembered choice wins, else a third-party plugin before a built-in one, then by plugin id.
 - **File types** (OQ-7): a plugin declares type ids (for example `text`, `archive`) with their extensions, MIME types, an SVG icon and an optional badge, separately from viewers; viewers name the type ids they open, so disabling a viewer never removes an icon. Types and icons are declarative, resolved by a pure `web-core` function (no plugin code runs per row); icons render as an image or CSS mask, never inline SVG. Precedence: the user's choice, then plugins, then the built-in "File types" plugin; the core itself distinguishes only folder, file, symlink, broken symlink and a file inside a mount. Storing and editing the user's choice waits until a second plugin declares file types (third-party plugins win until then); Settings show a read-only "File types" overview of the types, their extensions and MIME types, icon, plugin, viewers (default marked) and download formats (OQ-11).
 - **Renditions** (ADR-0034): a plugin may declare the rendition role for file types, extensions or MIME types, through a server-side operation with a new capability. The core asks for a file "at most N pixels on its longer edge, as one of these raster formats" and gets the image bytes (WebP, JPEG or PNG, never SVG) and optionally a placeholder named by its format (`{ format: "thumbhash", value }`, about 25 bytes). Phase 1 accepts only fixed sizes of the longer edge (128, 256, 512, 1024, 2048), one table in the core's size policy (`RenditionSizePolicy`); the wire format, the cache key and the plugin interface already carry any size. With several rendition plugins the user's choice and the usual order decide, like viewers.
-- **When clauses** (ADR-0025): a tiny safe expression language over context keys (`WHEN_CONTEXT_KEYS`, append only: `selectionCount`, `targetCount`, `targetKinds`, `targetExtensions`, `rootWritable`, `layout`, `input`, `host`, platform capability keys such as `canRevealInOs`, and more; `selectionKinds`, `fileExtensions` and `pointer` are accepted as aliases). The parser and evaluator live in `@fdash/contracts` (`src/when/`), because the server parses every clause when it loads a plugin and fails a plugin whose clause does not parse; `web-core` computes the context values from its model. Unknown keys are logged once and never match. A plugin command whose clause is false is hidden, not disabled (owner decision 2026-12-21). Never use `eval`.
+- **When clauses** (ADR-0025): a tiny safe expression language over context keys (`WHEN_CONTEXT_KEYS`, append only: `selectionCount`, `targetCount`, `targetKinds`, `targetExtensions`, `rootWritable`, `layout`, `input`, `host`, platform capability keys such as `canRevealInOs`, and more; `selectionKinds`, `fileExtensions` and `pointer` are accepted as aliases). The parser and evaluator live in `@fdash-app/contracts` (`src/when/`), because the server parses every clause when it loads a plugin and fails a plugin whose clause does not parse; `web-core` computes the context values from its model. Unknown keys are logged once and never match. A plugin command whose clause is false is hidden, not disabled (owner decision 2026-12-21). Never use `eval`.
 - **Columns**: `{ id, title, type: "text" | "number" | "date" | "badge" }`. Values are computed by the plugin host in batches and cached by `(path, mtime, size)`.
 - **Forms**: a JSON Schema subset (string, number, boolean, enum, array of strings) rendered by core components. Plugins may generate the JSON Schema from zod.
 - **Plan preview**: a core component listing every operation as "before → after" with a checkbox per operation, so the user can deselect wrong items before execution.
@@ -629,7 +629,7 @@ export default definePlugin({
 
 A plugin that needs its own UI in a slot (`viewer` for F3, matched by MIME type or extension; `sidePanel`) ships a plain HTML page with its JavaScript in `ui/`. fdash shows it in an `<iframe sandbox="allow-scripts">` loaded from the same origin through the URL from `CoreClient.pluginAssetUrl` (14.1); the sandbox gives it an opaque origin, so it cannot read cookies, call the API or touch the app's DOM.
 
-- **Messages only.** The page talks to fdash only through `postMessage`, wrapped by `@fdash/plugin-sdk/web` (bundled into the page): calls into the core, the file to display, and events. The calls are a fixed table (`FRAME_RPC` in `contracts/src/plugins/frame-protocol.ts`) with a params and a result schema per method: `listDirectory`, `stat`, `file.url`, `invokeCommand` (the page's own plugin commands), `openPath`, `showMessage`, and `viewer.showing { path }`, by which a viewer that steps to another file of the folder it was opened in reports it, so fdash updates the dialog's title and puts the panel's cursor on that file (OQ-12). A viewer page also asks the core, over the frame protocol, for the URL of a rendition of the size it needs and loads the original only when zoomed past it (ADR-0034). Both sides validate every message, including params and results, and drop invalid ones. The host accepts a message only when `event.source` is that frame's window, because the opaque origin (`null`) identifies nobody.
+- **Messages only.** The page talks to fdash only through `postMessage`, wrapped by `@fdash-app/plugin-sdk/web` (bundled into the page): calls into the core, the file to display, and events. The calls are a fixed table (`FRAME_RPC` in `contracts/src/plugins/frame-protocol.ts`) with a params and a result schema per method: `listDirectory`, `stat`, `file.url`, `invokeCommand` (the page's own plugin commands), `openPath`, `showMessage`, and `viewer.showing { path }`, by which a viewer that steps to another file of the folder it was opened in reports it, so fdash updates the dialog's title and puts the panel's cursor on that file (OQ-12). A viewer page also asks the core, over the frame protocol, for the URL of a rendition of the size it needs and loads the original only when zoomed past it (ADR-0034). Both sides validate every message, including params and results, and drop invalid ones. The host accepts a message only when `event.source` is that frame's window, because the opaque origin (`null`) identifies nobody.
 - **File content by capability URL.** File content never travels in messages. `file.url` returns `{ url, expiresInSeconds }` (at most 3600): a short-lived, read-only capability URL for one file, served by the core over HTTP with `Range` support, `Access-Control-Allow-Origin: *` and no cookies, so a viewer streams even a large video directly. Frame calls that read files (`listDirectory`, `stat`, `file.url`) are allowed only when the manifest grants `permissions.fs`.
 - **Theme.** fdash passes its theme as CSS custom properties (colours, fonts, sizes) at start and on every change; the SDK applies them to the page.
 - **Keys and focus.** Shortcuts owned by the app (Escape, F3, tab switching and the others fdash lists at start) are forwarded by the SDK from the iframe to fdash. The iframe may receive focus and hands it back explicitly.
@@ -647,7 +647,7 @@ A plugin that needs its own UI in a slot (`viewer` for F3, matched by MIME type 
 
 ### 8.9 Versioning
 
-- `@fdash/plugin-sdk` follows semver. The core supports one SDK major version at a time. Until fdash v1 the SDK is `0.x` and `experimental` (a minor version may change calls); optional host features are negotiated as capabilities in the handshake (8.5, ADR-0020).
+- `@fdash-app/plugin-sdk` follows semver. The core supports one SDK major version at a time. Until fdash v1 the SDK is `0.x` and `experimental` (a minor version may change calls); optional host features are negotiated as capabilities in the handshake (8.5, ADR-0020).
 - The manifest's `sdk` range is checked at install and at startup; incompatible plugins are disabled with a clear reason.
 - CI runs all built-in plugins against the current SDK (contract tests).
 
@@ -686,7 +686,7 @@ Enter, Backspace and F5 are the core's open, parent and copy commands, which wor
 
 ## 9. Transport: HTTP and WebSocket API
 
-All routes are under `/api/v1`. Request and response bodies are zod schemas from `@fdash/contracts`; the server validates them with an own contract-driven route layer that registers each route from its contract and also validates the response (OQ-1, ADR-0008); the web client imports the same schemas (no code generation). Paths in bodies use the structured form `{ rootId, mount?, segments[] }`; paths in query strings use the escaped text form (`/media/a.zip//acme-zip.zip:/dir`, 5.1).
+All routes are under `/api/v1`. Request and response bodies are zod schemas from `@fdash-app/contracts`; the server validates them with an own contract-driven route layer that registers each route from its contract and also validates the response (OQ-1, ADR-0008); the web client imports the same schemas (no code generation). Paths in bodies use the structured form `{ rootId, mount?, segments[] }`; paths in query strings use the escaped text form (`/media/a.zip//acme-zip.zip:/dir`, 5.1).
 
 Every contract schema converts losslessly to JSON Schema (`z.toJSONSchema`, input and output side); a test walks all schemas and fails on constructs that do not convert (refinements, transforms, regex flags), so black-box clients and generated documentation can follow later (C2).
 
@@ -1122,7 +1122,7 @@ The same plugin package must work, without changes or rebuilds, on the Docker se
 3. **No direct I/O built-ins.** Plugin server code must not import `node:fs`, `node:child_process`, `node:net`, `node:http(s)`, `node:worker_threads` or similar. Pure computation built-ins (`node:crypto`, `node:path` for string handling of names, `node:util`) are allowed. The plugin template enforces this with a lint rule, and the Node.js permission model backs it up at runtime (section 8.8).
 4. **Pure JavaScript or WebAssembly only.** No native Node addons in plugins: their binary interface differs between Node.js and Electron and between operating systems. A plugin that needs heavy computation uses WebAssembly (for example compression in an archive plugin). Compiled-language plugins are WebAssembly components run in the same sandbox process as JavaScript plugins; JavaScript is never compiled to WebAssembly (OQ-6). Near-native speed comes later through compute capabilities the core offers natively (hash, compress, decompress, image resize, text search), announced as versioned handshake capabilities (owner decision, decisions-log 2026-12-21).
 5. **Process launching is the core's job.** Plugin hosts and plugin task workers are started through `ProcessLauncher`. On the server this is `child_process.fork`; in Electron the desktop ADR will choose between Electron's utility processes and `child_process.fork` with Electron's Node mode. Plugins cannot tell the difference.
-6. **Plugin web assets are resolved, never hard-coded.** The web app obtains the URL of a plugin page from `CoreClient.pluginAssetUrl(pluginId, version, file)` and loads it into a sandboxed iframe. On the server this returns `/api/v1/plugins/<id>/<version>/assets/<file>`; in Electron it will return a custom protocol URL. Plugin pages never construct URLs to the core; they talk to fdash only through `postMessage`, wrapped by `@fdash/plugin-sdk/web` (8.7), so they do not depend on the web app's framework.
+6. **Plugin web assets are resolved, never hard-coded.** The web app obtains the URL of a plugin page from `CoreClient.pluginAssetUrl(pluginId, version, file)` and loads it into a sandboxed iframe. On the server this returns `/api/v1/plugins/<id>/<version>/assets/<file>`; in Electron it will return a custom protocol URL. Plugin pages never construct URLs to the core; they talk to fdash only through `postMessage`, wrapped by `@fdash-app/plugin-sdk/web` (8.7), so they do not depend on the web app's framework.
 7. **Capabilities instead of assumptions.** The SDK exposes `ctx.platform`: `{ host: "server" | "desktop", capabilities: { openWithSystem, revealInOs, ... } }`, and the same values are available in `when` clauses (`host`, `canRevealInOs`, ...). A plugin that wants a desktop-only feature declares it with a `when` clause, so it is hidden on the web instead of failing. (Decided 2026-12-22, OQ-13: `ctx.platform` in the plugin runtime waits for the desktop work; until then `host` and the platform capabilities exist only as `when` clause keys.)
 8. **Same permissions everywhere.** Network allowlists, read-only VFS for tasks and plan-only mutations apply identically in both deployments.
 9. **Tested host-agnostic.** The SDK contract test suite runs every built-in plugin against a fake host in both `host: "server"` and `host: "desktop"` configurations from M5 onwards. (Until the runtime carries the deployment, OQ-13, these tests prove that built-in plugins answer both deployments alike and that no built-in `when` clause depends on the deployment.)

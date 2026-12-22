@@ -1,4 +1,4 @@
-import type { PluginDto } from "@fdash/contracts";
+import type { PluginDto } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_ACTION_BAR_ORDER } from "../../commands/action-bar-order.ts";
 import type { CommandGroup } from "../../commands/command-group.ts";

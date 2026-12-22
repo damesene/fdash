@@ -1,4 +1,4 @@
-import type { DomainError, EntryKind, EntryName, Result } from "@fdash/domain";
+import type { DomainError, EntryKind, EntryName, Result } from "@fdash-app/domain";
 import type { ByteRange, ByteSource } from "../ports/vfs-provider.ts";
 
 /**

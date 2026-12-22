@@ -7,7 +7,7 @@
  * plan. Nothing here talks to the core.
  */
 
-import type { VfsPathDto } from "@fdash/contracts";
+import type { VfsPathDto } from "@fdash-app/contracts";
 import { isEntryRow } from "../listing/listing-view.ts";
 import { targetRows } from "../listing/target-rows.ts";
 import { resolveTransferTarget } from "../targets/target-resolver.ts";

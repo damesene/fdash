@@ -1,4 +1,4 @@
-import type { PluginDto, PluginFileTypeDto } from "@fdash/contracts";
+import type { PluginDto, PluginFileTypeDto } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
 import { entryRows } from "../listing/listing-view.ts";
 import { mimeTypeOf } from "./file-match.ts";

@@ -16,7 +16,7 @@ const PDFJS_FILE = /pdfjs-dist[\\/](?:(cmaps|standard_fonts|wasm)[\\/])?[^\\/]+$
 export default defineConfig({
   root: "ui",
   base: "./",
-  resolve: { conditions: ["@fdash/source"] },
+  resolve: { conditions: ["@fdash-app/source"] },
   build: {
     outDir: "../dist/ui",
     emptyOutDir: true,

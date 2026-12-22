@@ -1,4 +1,4 @@
-import type { LogFields, Logger } from "@fdash/application";
+import type { LogFields, Logger } from "@fdash-app/application";
 import { type Logger as Pino, pino } from "pino";
 
 export type LogLevel = "trace" | "debug" | "info" | "warn" | "error" | "fatal";

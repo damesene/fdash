@@ -1,5 +1,5 @@
-import { formatPathText, TAB_SETS_DATA } from "@fdash/contracts";
-import { type StoredTabSet, type TabSetContent, tabSetCommands } from "@fdash/web-core";
+import { formatPathText, TAB_SETS_DATA } from "@fdash-app/contracts";
+import { type StoredTabSet, type TabSetContent, tabSetCommands } from "@fdash-app/web-core";
 import { createElement, type ReactNode } from "react";
 import { errorText } from "../../features/errors/error-text.ts";
 import type { FolderGroup, ModuleHost, ModuleInstance, PlacesSectionProps } from "../web-module.ts";

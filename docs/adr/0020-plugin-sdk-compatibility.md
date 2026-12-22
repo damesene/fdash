@@ -29,7 +29,7 @@ storage must be ready for several users.
   (the caller's own). RPC methods from plugin to core: `kv.get`, `kv.set`, `kv.delete`, `kv.list`
   with `{ scope, key, value? }`. Storage: `plugin_kv` gains `scope` and `owner_id` (empty for
   `global`), primary key `(plugin_id, scope, owner_id, key)` (brief 10.3).
-- **Stability.** `@fdash/plugin-sdk` is `0.x` and `PLUGIN_API_STABILITY = "experimental"` until fdash
+- **Stability.** `@fdash-app/plugin-sdk` is `0.x` and `PLUGIN_API_STABILITY = "experimental"` until fdash
   v1; until then a minor version may change calls. `PLUGIN_API_VERSION` is `0.1.0`.
 - File content in plugin RPC is never inline: `vfs.read` and `source.read` return a `streamId` for a
   binary stream (ADR-0014).

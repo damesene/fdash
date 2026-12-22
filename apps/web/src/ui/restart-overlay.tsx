@@ -1,4 +1,4 @@
-import { BusyOverlay } from "@fdash/ui-kit";
+import { BusyOverlay } from "@fdash-app/ui-kit";
 import { useTranslation } from "react-i18next";
 import { useRestartOverlay } from "../features/system/use-restart.ts";
 

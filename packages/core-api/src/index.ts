@@ -2,7 +2,7 @@
  * The transport-neutral core API (OQ-3 A): the wired core, a dispatcher keyed by route name, the
  * stream routes, the event protocol and the domain to wire mapping. Transports (HTTP in
  * apps/server, a future desktop IPC channel) depend on this entry; the Node adapters and the job
- * runtime use only `@fdash/core-api/wire`.
+ * runtime use only `@fdash-app/core-api/wire`.
  */
 export {
   type Core,

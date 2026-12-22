@@ -1,6 +1,6 @@
-import type { RootDto } from "@fdash/contracts";
-import { cn, type MenuAnchor } from "@fdash/ui-kit";
-import type { PanelIndex, PanelState, TabLocation } from "@fdash/web-core";
+import type { RootDto } from "@fdash-app/contracts";
+import { cn, type MenuAnchor } from "@fdash-app/ui-kit";
+import type { PanelIndex, PanelState, TabLocation } from "@fdash-app/web-core";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useListDraggable } from "../../../features/drag/drop-targets.tsx";

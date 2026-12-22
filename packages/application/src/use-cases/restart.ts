@@ -1,4 +1,4 @@
-import { type DomainError, domainError, err, ok, type Result, type UserIdentity } from "@fdash/domain";
+import { type DomainError, domainError, err, ok, type Result, type UserIdentity } from "@fdash-app/domain";
 import type { AccessPolicy } from "../ports/access-policy.ts";
 import type { RestartMode, RestartView } from "../restart.ts";
 import type { RestartCoordinator } from "../restart-coordinator.ts";

@@ -7,7 +7,7 @@ import {
   parseUserId,
   type Result,
   type UserIdentity,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 import type { IdentityProvider, RequestMeta } from "../ports/identity-provider.ts";
 
 /**

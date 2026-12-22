@@ -1,4 +1,4 @@
-import type { ConflictResolution, VfsPath } from "@fdash/domain";
+import type { ConflictResolution, VfsPath } from "@fdash-app/domain";
 
 /** A question a running job asks the user: a conflict while copying, or a plugin task's choice. */
 export type JobQuestion = ConflictQuestion | ChoiceQuestion;

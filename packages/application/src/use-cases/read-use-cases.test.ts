@@ -1,4 +1,4 @@
-import { domainError, err, OWNER_IDENTITY, ok, unwrap } from "@fdash/domain";
+import { domainError, err, OWNER_IDENTITY, ok, unwrap } from "@fdash-app/domain";
 import { describe, expect, it } from "vitest";
 import { RootResolver } from "../mounts/root-resolver.ts";
 import type { AccessPolicy } from "../ports/access-policy.ts";

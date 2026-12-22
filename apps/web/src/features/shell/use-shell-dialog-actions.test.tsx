@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
-import type { UserSettingsDto } from "@fdash/contracts";
-import { DEFAULT_DEVICE_SETTINGS } from "@fdash/web-core";
+import type { UserSettingsDto } from "@fdash-app/contracts";
+import { DEFAULT_DEVICE_SETTINGS } from "@fdash-app/web-core";
 import { act, cleanup, renderHook } from "@testing-library/react";
 import type { TFunction } from "i18next";
 import { afterEach, describe, expect, it } from "vitest";

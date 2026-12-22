@@ -1,8 +1,8 @@
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { testPath as p } from "@fdash/application/testing";
-import type { Core } from "@fdash/core-api";
-import { type JobId, OWNER_IDENTITY, unwrap, type VfsPath } from "@fdash/domain";
+import { testPath as p } from "@fdash-app/application/testing";
+import type { Core } from "@fdash-app/core-api";
+import { type JobId, OWNER_IDENTITY, unwrap, type VfsPath } from "@fdash-app/domain";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { writeArchivePlugin } from "../test-support/archive-plugin-fixture.ts";
 import { createIsolationCore, type IsolationCore, untilStatus } from "../test-support/isolation-core.ts";

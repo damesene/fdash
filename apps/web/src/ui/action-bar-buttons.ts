@@ -1,5 +1,5 @@
-import type { ActionBarButton } from "@fdash/ui-kit";
-import { actionBarItems, type CommandRegistry, MENU_OPENING_COMMANDS } from "@fdash/web-core";
+import type { ActionBarButton } from "@fdash-app/ui-kit";
+import { actionBarItems, type CommandRegistry, MENU_OPENING_COMMANDS } from "@fdash-app/web-core";
 import type { TFunction } from "i18next";
 import type { ActionBarState } from "../features/shell/use-action-bar.ts";
 import { type AppContext, menuState } from "./app-shell-parts.ts";

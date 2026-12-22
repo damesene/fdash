@@ -1,4 +1,11 @@
-import { type DomainError, downloadInterrupted, type Job, type JobId, ok, type Result } from "@fdash/domain";
+import {
+  type DomainError,
+  downloadInterrupted,
+  type Job,
+  type JobId,
+  ok,
+  type Result,
+} from "@fdash-app/domain";
 import type { JobSaver } from "./job-saver.ts";
 import type { RunningJob } from "./running-job.ts";
 

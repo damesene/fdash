@@ -1,6 +1,6 @@
 import { readdir, readFile } from "node:fs/promises";
-import type { RootRegistry } from "@fdash/application";
-import { isPartialFileFor, type Job, type JobId, type VfsPath } from "@fdash/domain";
+import type { RootRegistry } from "@fdash-app/application";
+import { isPartialFileFor, type Job, type JobId, type VfsPath } from "@fdash-app/domain";
 
 /** Entries looked at per job while searching for partial files; a bound for huge target trees. */
 const MAX_VISITED = 100_000;

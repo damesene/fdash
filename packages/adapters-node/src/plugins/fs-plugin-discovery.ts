@@ -1,8 +1,8 @@
 import { readdir, readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
-import type { DiscoveredPlugin, Logger, PluginDiscovery, PluginManifestInfo } from "@fdash/application";
-import { categoryWarningText, resolveCommandCategories } from "@fdash/contracts";
-import { compareVersions, domainError, type PluginSource, parseVersion } from "@fdash/domain";
+import type { DiscoveredPlugin, Logger, PluginDiscovery, PluginManifestInfo } from "@fdash-app/application";
+import { categoryWarningText, resolveCommandCategories } from "@fdash-app/contracts";
+import { compareVersions, domainError, type PluginSource, parseVersion } from "@fdash-app/domain";
 import { readJsonFile } from "../storage/atomic-json-file.ts";
 import { manifestFromJson, unknownWhenKeys } from "./manifest-mapping.ts";
 import { MAX_SVG_ICON_BYTES, sanitizeSvgIcon } from "./svg-icon.ts";

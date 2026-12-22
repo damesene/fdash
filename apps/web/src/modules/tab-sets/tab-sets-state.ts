@@ -1,4 +1,4 @@
-import type { StoredTabSet } from "@fdash/web-core";
+import type { StoredTabSet } from "@fdash-app/web-core";
 import type { ModuleHost } from "../web-module.ts";
 
 /** The save dialog while it is open: whether it waits for the core and the last error. */

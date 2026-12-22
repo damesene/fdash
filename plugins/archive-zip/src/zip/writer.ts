@@ -1,4 +1,4 @@
-import type { PathSegment } from "@fdash/plugin-sdk/server";
+import type { PathSegment } from "@fdash-app/plugin-sdk/server";
 import { concatBytes } from "./bytes.ts";
 import { deflateRaw } from "./compression.ts";
 import { Crc32 } from "./crc32.ts";

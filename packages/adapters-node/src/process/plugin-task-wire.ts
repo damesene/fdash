@@ -3,15 +3,15 @@ import type {
   PluginStoreRequest,
   PluginTaskOutput,
   WorkerStartRequest,
-} from "@fdash/application";
+} from "@fdash-app/application";
 import type {
   SupervisorToWorker,
   PluginTaskOutput as WirePluginTaskOutput,
   WorkerJob,
   WorkerRoot,
   WorkerToSupervisor,
-} from "@fdash/contracts";
-import { type DomainError, domainError, err, type Job, ok, type Result } from "@fdash/domain";
+} from "@fdash-app/contracts";
+import { type DomainError, domainError, err, type Job, ok, type Result } from "@fdash-app/domain";
 import { fromRuntimePlan, fromRuntimeReport, toRuntimeError } from "../plugins/runtime-mapping.ts";
 import type { WorkerPluginTaskOptions } from "./worker-pool-options.ts";
 

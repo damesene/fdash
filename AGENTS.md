@@ -59,7 +59,7 @@ brief disagree, the brief wins and this file must be fixed.
 5. **One writer to persistent state.** Only the server process opens SQLite and writes the JSON state
    files. Workers and plugin hosts report through IPC.
 6. **Contracts are shared and validated.** Every wire format (HTTP, WebSocket, worker IPC, plugin RPC,
-   plugin manifest, `fdash.yaml`) is a zod schema in `@fdash/contracts`, validated on both sides.
+   plugin manifest, `fdash.yaml`) is a zod schema in `@fdash-app/contracts`, validated on both sides.
    Storage formats (JSON state files, SQLite rows) belong to `adapters-node`.
 7. **Commands, not handlers in components.** User actions are commands with ids, resolved and executed
    by frontend application logic, never implemented inside React components.

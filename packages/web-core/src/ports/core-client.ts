@@ -8,7 +8,7 @@ import type {
   routes,
   VfsPathDto,
   WsServerMessage,
-} from "@fdash/contracts";
+} from "@fdash-app/contracts";
 import type { ServerVersions } from "../sync/version-check.ts";
 
 /**

@@ -10,7 +10,7 @@ import {
   type Plugin,
   type ProviderId,
   type Result,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 import type {
   PluginOperationDeclaration,
   PluginPages,

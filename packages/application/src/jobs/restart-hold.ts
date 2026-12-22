@@ -1,4 +1,4 @@
-import type { Job } from "@fdash/domain";
+import type { Job } from "@fdash-app/domain";
 import type { CoreEvent } from "../events.ts";
 import type { LiveJob } from "../ports/job-scheduler.ts";
 

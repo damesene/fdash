@@ -1,6 +1,6 @@
 import { mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { createUseCases, JobCoordinator, RootResolver } from "@fdash/application";
+import { createUseCases, JobCoordinator, RootResolver } from "@fdash-app/application";
 import {
   FakeClock,
   FakeWorkerPool,
@@ -9,8 +9,8 @@ import {
   InMemoryUserSettingsRepository,
   jobTestDeps,
   RecordingLogger,
-} from "@fdash/application/testing";
-import { OWNER_IDENTITY, parseEntryName, unwrap, VfsPath } from "@fdash/domain";
+} from "@fdash-app/application/testing";
+import { OWNER_IDENTITY, parseEntryName, unwrap, VfsPath } from "@fdash-app/domain";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createTempDir, type TempDir } from "../test-support/temp-dir.ts";
 import { LocalRootRegistry } from "./local-root-registry.ts";

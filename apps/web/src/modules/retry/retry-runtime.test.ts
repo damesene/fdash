@@ -1,4 +1,4 @@
-import type { JobDto } from "@fdash/contracts";
+import type { JobDto } from "@fdash-app/contracts";
 import { describe, expect, it, vi } from "vitest";
 import { WorkspaceStore } from "../../features/workspace/workspace-store.ts";
 import { testModuleHost } from "../../test-support/module-host.ts";

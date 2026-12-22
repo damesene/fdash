@@ -12,7 +12,7 @@ import {
   type Result,
   transitionJob,
   type UserId,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 import type { Clock } from "../ports/clock.ts";
 import type { DownloadFile, DownloadScheduler } from "../ports/download-scheduler.ts";
 import type { IncomingBinaryStream } from "../ports/message-transport.ts";

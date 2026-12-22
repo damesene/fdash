@@ -1,5 +1,5 @@
-import type { ApiError, RouteContract, RouteName, RouteResponse, Routes } from "@fdash/contracts";
-import type { DomainError, Result, UserIdentity } from "@fdash/domain";
+import type { ApiError, RouteContract, RouteName, RouteResponse, Routes } from "@fdash-app/contracts";
+import type { DomainError, Result, UserIdentity } from "@fdash-app/domain";
 import type { z } from "zod";
 
 /**

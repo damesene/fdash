@@ -1,7 +1,7 @@
-import type { Clock, OutgoingBinaryStream, RootRegistry } from "@fdash/application";
-import type { WorkerJob, WorkerToSupervisor } from "@fdash/contracts";
-import { progressToDto } from "@fdash/core-api/wire";
-import type { StepRef } from "@fdash/domain";
+import type { Clock, OutgoingBinaryStream, RootRegistry } from "@fdash-app/application";
+import type { WorkerJob, WorkerToSupervisor } from "@fdash-app/contracts";
+import { progressToDto } from "@fdash-app/core-api/wire";
+import type { StepRef } from "@fdash-app/domain";
 import { runCleanupJob } from "./cleanup-job.ts";
 import { runDownloadJob } from "./download-job.ts";
 import type { ExecutionOutcome, ExecutionReporter } from "./executor/types.ts";

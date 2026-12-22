@@ -1,4 +1,4 @@
-import type { UserCollectionDefinition, UserDataValue, UserDocumentDefinition } from "@fdash/contracts";
+import type { UserCollectionDefinition, UserDataValue, UserDocumentDefinition } from "@fdash-app/contracts";
 import {
   type ClientResult,
   type CoreClient,
@@ -8,7 +8,7 @@ import {
   readItems,
   type StoredDocument,
   type StoredItem,
-} from "@fdash/web-core";
+} from "@fdash-app/web-core";
 import { type QueryClient, QueryObserver } from "@tanstack/react-query";
 import { callValue } from "../core-call.ts";
 

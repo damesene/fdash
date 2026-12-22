@@ -1,6 +1,6 @@
-import type { Revisioned, UserSettings, UserSettingsPatch } from "@fdash/application";
-import type { UserSettingsDto } from "@fdash/contracts";
-import { type DomainError, err, ok, type Result } from "@fdash/domain";
+import type { Revisioned, UserSettings, UserSettingsPatch } from "@fdash-app/application";
+import type { UserSettingsDto } from "@fdash-app/contracts";
+import { type DomainError, err, ok, type Result } from "@fdash-app/domain";
 import { fromPathDto, toPathDto } from "../wire/path-dto.ts";
 
 /** Personal settings as `GET` and `PATCH /me/settings` answer them (brief 13). */

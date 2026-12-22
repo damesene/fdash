@@ -1,5 +1,5 @@
-import type { PluginCommandOutcome, PluginView, StagedPluginPackage } from "@fdash/application";
-import type { PluginCommandResultDto, PluginDto, StagedPluginDto } from "@fdash/contracts";
+import type { PluginCommandOutcome, PluginView, StagedPluginPackage } from "@fdash-app/application";
+import type { PluginCommandResultDto, PluginDto, StagedPluginDto } from "@fdash-app/contracts";
 import { toPathDto } from "../wire/path-dto.ts";
 import { planToDto } from "../wire/plan-dto.ts";
 import { toApiError } from "./api-error.ts";

@@ -3,7 +3,7 @@
  * the app asks for its name) and open a saved set in place of the open tabs (a button of the
  * places view, the set's id as `targetItem`).
  */
-import type { TabSetDto } from "@fdash/contracts";
+import type { TabSetDto } from "@fdash-app/contracts";
 import type { BrowseCommand } from "../../commands/browse-context.ts";
 import { openTabSet, type TabSetContent, tabSetOf } from "./tab-set-content.ts";
 

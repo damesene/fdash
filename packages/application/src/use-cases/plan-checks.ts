@@ -13,7 +13,7 @@ import {
   type UserIdentity,
   type VfsPath,
   validatePlan,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 import type { PluginRegistry } from "../ports/plugin-registry.ts";
 import type { JobDeps } from "./job-deps.ts";
 

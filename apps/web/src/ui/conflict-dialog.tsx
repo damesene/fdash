@@ -1,5 +1,5 @@
-import type { ConflictResolutionDto, JobQuestionDto } from "@fdash/contracts";
-import { Button, Checkbox, DetailList, Dialog, FormError } from "@fdash/ui-kit";
+import type { ConflictResolutionDto, JobQuestionDto } from "@fdash-app/contracts";
+import { Button, Checkbox, DetailList, Dialog, FormError } from "@fdash-app/ui-kit";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Formatters } from "../features/panel/format.ts";

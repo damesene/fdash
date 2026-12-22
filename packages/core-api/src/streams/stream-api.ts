@@ -4,9 +4,9 @@ import type {
   DownloadFile,
   FileContent,
   PluginAsset,
-} from "@fdash/application";
-import { type EntryDto, type JobDto, type Routes, routes, type StagedPluginDto } from "@fdash/contracts";
-import { ok } from "@fdash/domain";
+} from "@fdash-app/application";
+import { type EntryDto, type JobDto, type Routes, routes, type StagedPluginDto } from "@fdash-app/contracts";
+import { ok } from "@fdash-app/domain";
 import type { ApiErrors } from "../dispatch/api-errors.ts";
 import type { ApiOutcome, RouteInput } from "../dispatch/api-types.ts";
 import type { RangePicker, StreamHandlers } from "./stream-handlers.ts";

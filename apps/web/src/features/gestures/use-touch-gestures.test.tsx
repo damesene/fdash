@@ -6,7 +6,7 @@ import {
   LEFT_EDGE_SWIPE_PX,
   LONG_PRESS_MS,
   PULL_TO_REFRESH_PX,
-} from "@fdash/web-core";
+} from "@fdash-app/web-core";
 import { cleanup, render, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type TouchGestureHandlers, useTouchGestures } from "./use-touch-gestures.ts";

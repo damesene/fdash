@@ -1,4 +1,4 @@
-import type { RequestMeta } from "@fdash/application";
+import type { RequestMeta } from "@fdash-app/application";
 import {
   API_PREFIX,
   type ApiError,
@@ -7,7 +7,7 @@ import {
   type Routes,
   revisionTag,
   routes,
-} from "@fdash/contracts";
+} from "@fdash-app/contracts";
 import type {
   ApiOutcome,
   ApiRequest,
@@ -15,8 +15,8 @@ import type {
   JsonRouteName,
   RouteInput,
   StreamRouteName,
-} from "@fdash/core-api";
-import type { DomainError } from "@fdash/domain";
+} from "@fdash-app/core-api";
+import type { DomainError } from "@fdash-app/domain";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { HTTP_STATUS_BY_CODE } from "./http-status.ts";
 import { checkMutatingRequest } from "./request-guard.ts";

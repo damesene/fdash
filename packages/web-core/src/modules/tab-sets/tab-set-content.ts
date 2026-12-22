@@ -3,7 +3,7 @@
  * showing the roots overview has no folder and is not stored; opening a set replaces the open
  * tabs, and a panel without folders shows the roots overview.
  */
-import type { TabSetDto, VfsPathDto } from "@fdash/contracts";
+import type { TabSetDto, VfsPathDto } from "@fdash-app/contracts";
 import type { TabDefaults, WorkspaceAction, WorkspaceState } from "../../workspace/workspace-state.ts";
 
 export interface TabSetContent {

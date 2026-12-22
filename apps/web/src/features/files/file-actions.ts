@@ -1,5 +1,5 @@
-import type { ConflictPolicyDto, JobDto, PathSegmentDto, VfsPathDto } from "@fdash/contracts";
-import type { CallOptions, ClientResult, CoreClient, FileAction } from "@fdash/web-core";
+import type { ConflictPolicyDto, JobDto, PathSegmentDto, VfsPathDto } from "@fdash-app/contracts";
+import type { CallOptions, ClientResult, CoreClient, FileAction } from "@fdash-app/web-core";
 
 /** What the user filled in the dialog of an action. */
 export interface ActionInput {

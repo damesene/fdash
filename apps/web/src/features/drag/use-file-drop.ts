@@ -1,5 +1,5 @@
-import type { VfsPathDto } from "@fdash/contracts";
-import { type DropContext, type DropTarget, uploadDropVerdict } from "@fdash/web-core";
+import type { VfsPathDto } from "@fdash-app/contracts";
+import { type DropContext, type DropTarget, uploadDropVerdict } from "@fdash-app/web-core";
 import { useEffect, useRef, useState } from "react";
 import type { DragEnvironment, DroppedItems } from "./drag-environment.ts";
 import type { DropZones } from "./drop-zones.ts";

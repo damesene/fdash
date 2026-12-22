@@ -1,13 +1,13 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { RuntimeFailure, RuntimePeer, runtimeError } from "@fdash/adapters-node";
+import { RuntimeFailure, RuntimePeer, runtimeError } from "@fdash-app/adapters-node";
 import {
   PLUGIN_CAPABILITIES,
   PLUGIN_SDK_VERSIONS,
   parsePluginManifest,
   pluginRuntime,
-} from "@fdash/contracts";
+} from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
 import { PluginProcess } from "./plugin-process.ts";
 

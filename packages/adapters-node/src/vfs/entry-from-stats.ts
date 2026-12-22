@@ -1,5 +1,5 @@
 import type { Stats } from "node:fs";
-import { type Entry, type EntryName, isHiddenName, type VfsPath } from "@fdash/domain";
+import { type Entry, type EntryName, isHiddenName, type VfsPath } from "@fdash-app/domain";
 
 /**
  * The `Entry` of one item from its `lstat`. `symlink` is set for a link (with its target when it

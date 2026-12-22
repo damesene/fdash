@@ -7,8 +7,8 @@ import {
   type PluginHostOffer,
   type PluginManifestInfo,
   type PluginPackageUpload,
-} from "@fdash/application";
-import { type DomainError, domainError, err, ok, type Result } from "@fdash/domain";
+} from "@fdash-app/application";
+import { type DomainError, domainError, err, ok, type Result } from "@fdash-app/domain";
 import { readJsonFile } from "../../storage/atomic-json-file.ts";
 import { readPluginPackage } from "../fs-plugin-discovery.ts";
 import { manifestFromJson } from "../manifest-mapping.ts";

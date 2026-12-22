@@ -1,8 +1,8 @@
-import { RuntimeFailure, RuntimePeer, runtimeError } from "@fdash/adapters-node";
-import type { HttpClient, HttpRequest, ManagedProcess, ProcessSpec } from "@fdash/application";
-import { FakeClock, InMemoryRootRegistry, InMemoryVfs } from "@fdash/application/testing";
-import { pluginRuntime, type WorkerJob } from "@fdash/contracts";
-import { type JobProgress, ok, type RootId } from "@fdash/domain";
+import { RuntimeFailure, RuntimePeer, runtimeError } from "@fdash-app/adapters-node";
+import type { HttpClient, HttpRequest, ManagedProcess, ProcessSpec } from "@fdash-app/application";
+import { FakeClock, InMemoryRootRegistry, InMemoryVfs } from "@fdash-app/application/testing";
+import { pluginRuntime, type WorkerJob } from "@fdash-app/contracts";
+import { type JobProgress, ok, type RootId } from "@fdash-app/domain";
 import { describe, expect, it } from "vitest";
 import { runPluginTask } from "./plugin-task-runner.ts";
 

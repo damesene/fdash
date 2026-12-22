@@ -1,11 +1,11 @@
-import { ACTION_BAR_RESERVED_PX, ACTION_BAR_SLOT_PX } from "@fdash/ui-kit";
+import { ACTION_BAR_RESERVED_PX, ACTION_BAR_SLOT_PX } from "@fdash-app/ui-kit";
 import {
   type ActionBarMode,
   type ActionBarOrder,
   decodeActionBarOrder,
   estimateActionBarSlots,
   type StoredActionBarOrder,
-} from "@fdash/web-core";
+} from "@fdash-app/web-core";
 import { useCallback, useMemo, useState } from "react";
 
 /**

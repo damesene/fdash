@@ -1,4 +1,4 @@
-import type { DomainError, Result } from "@fdash/domain";
+import type { DomainError, Result } from "@fdash-app/domain";
 import type { ByteSource } from "./vfs-provider.ts";
 
 /** A file of a plugin's pages, ready to stream. */

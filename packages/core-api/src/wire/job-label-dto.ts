@@ -1,4 +1,4 @@
-import type { JobLabelDto, JobLabelItemsDto } from "@fdash/contracts";
+import type { JobLabelDto, JobLabelItemsDto } from "@fdash-app/contracts";
 import {
   type DomainError,
   domainError,
@@ -9,7 +9,7 @@ import {
   MAX_LABEL_NAMES,
   ok,
   type Result,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 import { fromPathDto, fromSegmentDto, toPathDto, toSegmentDto } from "./path-dto.ts";
 
 /**

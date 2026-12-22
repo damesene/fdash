@@ -4,7 +4,7 @@
  * host), so a worker written in another language needs only a new adapter, for example over stdio.
  *
  * Promises:
- * - `send` carries plain JSON values only, as defined by the `@fdash/contracts` schemas: no
+ * - `send` carries plain JSON values only, as defined by the `@fdash-app/contracts` schemas: no
  *   Node-specific types, no handles or sockets, no `undefined` inside arrays. Adapters serialise
  *   with JSON (the fork adapter uses `serialization: "json"`).
  * - Large binary data (anything over about 1 MiB, typically file content) never travels in a

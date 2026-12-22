@@ -7,7 +7,7 @@ import {
   planPageSettle,
   type StandIn,
   swipeStandIn,
-} from "@fdash/web-core";
+} from "@fdash-app/web-core";
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import {
   type TouchGestureHandlers,

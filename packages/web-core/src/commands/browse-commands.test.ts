@@ -1,4 +1,4 @@
-import type { EntryDto, VfsPathDto } from "@fdash/contracts";
+import type { EntryDto, VfsPathDto } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
 import {
   entryRows,

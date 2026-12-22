@@ -1,4 +1,4 @@
-import { type EntryDto, formatPathText, type RootDto } from "@fdash/contracts";
+import { type EntryDto, formatPathText, type RootDto } from "@fdash-app/contracts";
 import {
   activeTab,
   type CoreClient,
@@ -12,7 +12,7 @@ import {
   viewEntries,
   type WorkspaceState,
   withParentRow,
-} from "@fdash/web-core";
+} from "@fdash-app/web-core";
 import { useQuery } from "@tanstack/react-query";
 import { type RefObject, useMemo, useRef } from "react";
 import { CoreCallError, callValue } from "../core-call.ts";

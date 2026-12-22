@@ -7,7 +7,7 @@ import {
   type PointerSample,
   startGesture,
   tickGesture,
-} from "@fdash/web-core";
+} from "@fdash-app/web-core";
 import { useEffect, useRef } from "react";
 
 export interface TouchGestureHandlers {

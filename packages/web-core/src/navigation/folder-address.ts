@@ -10,7 +10,7 @@
  * every name (spaces, `#`, `&`, `+`, `%`, Unicode, bytes that are not UTF-8) lossless; `/`, `:`
  * and `@` stay readable, as a query allows them.
  */
-import { formatPathText, ROOTS_TEXT } from "@fdash/contracts";
+import { formatPathText, ROOTS_TEXT } from "@fdash-app/contracts";
 import type { TabLocation } from "../workspace/workspace-state.ts";
 
 /** The query parameter that names the folder. */

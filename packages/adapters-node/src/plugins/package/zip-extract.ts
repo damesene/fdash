@@ -2,7 +2,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { crc32, inflateRaw } from "node:zlib";
-import { type DomainError, domainError, err, ok, type Result } from "@fdash/domain";
+import { type DomainError, domainError, err, ok, type Result } from "@fdash-app/domain";
 
 const inflate = promisify(inflateRaw);
 

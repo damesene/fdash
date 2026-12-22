@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { activeTab } from "@fdash/web-core";
+import { activeTab } from "@fdash-app/web-core";
 import { cleanup, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { WorkspaceStore } from "../../features/workspace/workspace-store.ts";

@@ -7,7 +7,7 @@ import {
   type Result,
   transitionJob,
   uploadInterrupted,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 import type { PluginTaskSupport } from "../plugins/plugin-tasks.ts";
 import type { Clock } from "../ports/clock.ts";
 import type { JobRepository } from "../ports/job-repository.ts";

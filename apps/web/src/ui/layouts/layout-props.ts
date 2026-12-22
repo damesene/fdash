@@ -1,5 +1,5 @@
-import type { RootDto, UserSettingsDto, VfsPathDto } from "@fdash/contracts";
-import type { JobCardItem, JobsSection } from "@fdash/ui-kit";
+import type { RootDto, UserSettingsDto, VfsPathDto } from "@fdash-app/contracts";
+import type { JobCardItem, JobsSection } from "@fdash-app/ui-kit";
 import type {
   CommandRegistry,
   DeviceSettings,
@@ -10,7 +10,7 @@ import type {
   TabDefaults,
   TabState,
   WorkspaceState,
-} from "@fdash/web-core";
+} from "@fdash-app/web-core";
 import type { ReactNode } from "react";
 import type { Formatters } from "../../features/panel/format.ts";
 import type { PanelView } from "../../features/panel/use-panel-view.ts";

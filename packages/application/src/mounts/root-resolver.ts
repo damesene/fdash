@@ -8,7 +8,7 @@ import {
   type Root,
   type RootKey,
   VfsPath,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 import type { Clock } from "../ports/clock.ts";
 import type { PluginVfsProviderFactory } from "../ports/plugin-vfs-provider-factory.ts";
 import type { RootRegistry } from "../ports/root-registry.ts";

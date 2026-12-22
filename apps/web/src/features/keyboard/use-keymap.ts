@@ -1,5 +1,5 @@
-import type { UserSettingsDto } from "@fdash/contracts";
-import { buildKeymap, DEFAULT_DESKTOP_KEYMAP, type Keymap, knownOverrides } from "@fdash/web-core";
+import type { UserSettingsDto } from "@fdash-app/contracts";
+import { buildKeymap, DEFAULT_DESKTOP_KEYMAP, type Keymap, knownOverrides } from "@fdash-app/web-core";
 import { useMemo } from "react";
 
 /**

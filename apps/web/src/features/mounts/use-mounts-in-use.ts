@@ -1,4 +1,4 @@
-import { type CoreClient, mountsInUse } from "@fdash/web-core";
+import { type CoreClient, mountsInUse } from "@fdash-app/web-core";
 import { useEffect } from "react";
 import type { WorkspaceStore } from "../workspace/workspace-store.ts";
 

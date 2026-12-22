@@ -1,4 +1,4 @@
-import type { pluginRuntime } from "@fdash/contracts";
+import type { pluginRuntime } from "@fdash-app/contracts";
 
 /** The streams of the process link (`MessageTransport`, ADR-0014), as far as this file uses them. */
 interface OutgoingBinaryStream {

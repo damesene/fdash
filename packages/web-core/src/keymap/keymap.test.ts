@@ -1,4 +1,4 @@
-import { KeyChordSchema } from "@fdash/contracts";
+import { KeyChordSchema } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
 import {
   canonicalChord,

@@ -1,6 +1,6 @@
-import type { CoreEvent } from "@fdash/application";
-import { API_VERSION, type WsServerMessage } from "@fdash/contracts";
-import { type JobId, OWNER_IDENTITY, type UserId } from "@fdash/domain";
+import type { CoreEvent } from "@fdash-app/application";
+import { API_VERSION, type WsServerMessage } from "@fdash-app/contracts";
+import { type JobId, OWNER_IDENTITY, type UserId } from "@fdash-app/domain";
 import { describe, expect, it } from "vitest";
 import { buildApi } from "../test-support/api-fixture.ts";
 

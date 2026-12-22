@@ -1,4 +1,4 @@
-import { DEFAULT_CRASH_POLICY } from "@fdash/application";
+import { DEFAULT_CRASH_POLICY } from "@fdash-app/application";
 import {
   discovered,
   FakeClock,
@@ -21,8 +21,8 @@ import {
   RecordingLogger,
   SequentialIdGenerator,
   testPluginManifest,
-} from "@fdash/application/testing";
-import { defineUserData } from "@fdash/contracts";
+} from "@fdash-app/application/testing";
+import { defineUserData } from "@fdash-app/contracts";
 import {
   createDownloadJob,
   createDraftJob,
@@ -36,7 +36,7 @@ import {
   type PlanId,
   unwrap,
   VfsPath,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 import { z } from "zod";
 import { createCore } from "../core/create-core.ts";
 import { createCoreApi } from "../dispatch/core-api.ts";

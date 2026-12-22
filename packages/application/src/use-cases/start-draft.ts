@@ -9,7 +9,7 @@ import {
   type Result,
   type UserIdentity,
   type VfsPath,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 import { type DraftJob, ownDraft, pasteTransfer } from "./drafts.ts";
 import type { JobDeps, JobView } from "./job-deps.ts";
 import { checkedPlan } from "./plan-checks.ts";

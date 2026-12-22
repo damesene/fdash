@@ -238,10 +238,10 @@ importers:
       '@bytecodealliance/jco-transpile':
         specifier: 0.26.0
         version: 0.26.0
-      '@fdash/adapters-node':
+      '@fdash-app/adapters-node':
         specifier: workspace:*
         version: link:../../packages/adapters-node
-      '@fdash/contracts':
+      '@fdash-app/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
 
@@ -253,19 +253,19 @@ importers:
       '@fastify/websocket':
         specifier: 11.3.8
         version: 11.3.8
-      '@fdash/adapters-node':
+      '@fdash-app/adapters-node':
         specifier: workspace:*
         version: link:../../packages/adapters-node
-      '@fdash/application':
+      '@fdash-app/application':
         specifier: workspace:*
         version: link:../../packages/application
-      '@fdash/contracts':
+      '@fdash-app/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
-      '@fdash/core-api':
+      '@fdash-app/core-api':
         specifier: workspace:*
         version: link:../../packages/core-api
-      '@fdash/domain':
+      '@fdash-app/domain':
         specifier: workspace:*
         version: link:../../packages/domain
       fastify:
@@ -280,13 +280,13 @@ importers:
       '@dnd-kit/core':
         specifier: 6.3.1
         version: 6.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@fdash/contracts':
+      '@fdash-app/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
-      '@fdash/ui-kit':
+      '@fdash-app/ui-kit':
         specifier: workspace:*
         version: link:../../packages/ui-kit
-      '@fdash/web-core':
+      '@fdash-app/web-core':
         specifier: workspace:*
         version: link:../../packages/web-core
       '@tanstack/react-query':
@@ -329,28 +329,28 @@ importers:
 
   apps/worker:
     dependencies:
-      '@fdash/adapters-node':
+      '@fdash-app/adapters-node':
         specifier: workspace:*
         version: link:../../packages/adapters-node
-      '@fdash/contracts':
+      '@fdash-app/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
-      '@fdash/job-runtime':
+      '@fdash-app/job-runtime':
         specifier: workspace:*
         version: link:../../packages/job-runtime
 
   packages/adapters-node:
     dependencies:
-      '@fdash/application':
+      '@fdash-app/application':
         specifier: workspace:*
         version: link:../application
-      '@fdash/contracts':
+      '@fdash-app/contracts':
         specifier: workspace:*
         version: link:../contracts
-      '@fdash/core-api':
+      '@fdash-app/core-api':
         specifier: workspace:*
         version: link:../core-api
-      '@fdash/domain':
+      '@fdash-app/domain':
         specifier: workspace:*
         version: link:../domain
       pino:
@@ -365,7 +365,7 @@ importers:
 
   packages/application:
     dependencies:
-      '@fdash/domain':
+      '@fdash-app/domain':
         specifier: workspace:*
         version: link:../domain
 
@@ -377,13 +377,13 @@ importers:
 
   packages/core-api:
     dependencies:
-      '@fdash/application':
+      '@fdash-app/application':
         specifier: workspace:*
         version: link:../application
-      '@fdash/contracts':
+      '@fdash-app/contracts':
         specifier: workspace:*
         version: link:../contracts
-      '@fdash/domain':
+      '@fdash-app/domain':
         specifier: workspace:*
         version: link:../domain
       zod:
@@ -394,25 +394,25 @@ importers:
 
   packages/job-runtime:
     dependencies:
-      '@fdash/adapters-node':
+      '@fdash-app/adapters-node':
         specifier: workspace:*
         version: link:../adapters-node
-      '@fdash/application':
+      '@fdash-app/application':
         specifier: workspace:*
         version: link:../application
-      '@fdash/contracts':
+      '@fdash-app/contracts':
         specifier: workspace:*
         version: link:../contracts
-      '@fdash/core-api':
+      '@fdash-app/core-api':
         specifier: workspace:*
         version: link:../core-api
-      '@fdash/domain':
+      '@fdash-app/domain':
         specifier: workspace:*
         version: link:../domain
 
   packages/plugin-sdk:
     dependencies:
-      '@fdash/contracts':
+      '@fdash-app/contracts':
         specifier: workspace:*
         version: link:../contracts
 
@@ -479,19 +479,19 @@ importers:
 
   packages/web-core:
     dependencies:
-      '@fdash/contracts':
+      '@fdash-app/contracts':
         specifier: workspace:*
         version: link:../contracts
 
   plugins/archive-zip:
     dependencies:
-      '@fdash/plugin-sdk':
+      '@fdash-app/plugin-sdk':
         specifier: workspace:*
         version: link:../../packages/plugin-sdk
 
   plugins/checksum:
     dependencies:
-      '@fdash/plugin-sdk':
+      '@fdash-app/plugin-sdk':
         specifier: workspace:*
         version: link:../../packages/plugin-sdk
 
@@ -499,13 +499,13 @@ importers:
 
   plugins/image-viewer:
     dependencies:
-      '@fdash/plugin-sdk':
+      '@fdash-app/plugin-sdk':
         specifier: workspace:*
         version: link:../../packages/plugin-sdk
 
   plugins/pdf-viewer:
     dependencies:
-      '@fdash/plugin-sdk':
+      '@fdash-app/plugin-sdk':
         specifier: workspace:*
         version: link:../../packages/plugin-sdk
       pdfjs-dist:
@@ -514,13 +514,13 @@ importers:
 
   plugins/text-viewer:
     dependencies:
-      '@fdash/plugin-sdk':
+      '@fdash-app/plugin-sdk':
         specifier: workspace:*
         version: link:../../packages/plugin-sdk
 
   templates/plugin:
     devDependencies:
-      '@fdash/plugin-sdk':
+      '@fdash-app/plugin-sdk':
         specifier: workspace:^
         version: link:../../packages/plugin-sdk
       typescript:
@@ -535,7 +535,7 @@ importers:
 
   tooling/architecture:
     dependencies:
-      '@fdash/contracts':
+      '@fdash-app/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
       zod:

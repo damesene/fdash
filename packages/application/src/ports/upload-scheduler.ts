@@ -8,7 +8,7 @@ import type {
   UploadRun,
   UserId,
   VfsPath,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 
 /** What `beginFile` answers: the file to write now, or that this index was received already. */
 export type UploadFileTicket =

@@ -1,4 +1,4 @@
-import { type Entry, type EntryName, isHiddenName, type VfsPath } from "@fdash/domain";
+import { type Entry, type EntryName, isHiddenName, type VfsPath } from "@fdash-app/domain";
 
 /** The tree of `InMemoryVfs`: directories, files and symlinks, keyed by (folded) name. */
 

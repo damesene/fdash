@@ -3,7 +3,7 @@
  * and its outcome card. An interrupted job is resumed (the same job, its finished steps skipped);
  * a failed one runs again as a new job from its plan (the failed one stays in the history).
  */
-import type { JobDto } from "@fdash/contracts";
+import type { JobDto } from "@fdash-app/contracts";
 import type { BrowseContext } from "../../commands/browse-context.ts";
 import type { Command } from "../../commands/command-registry.ts";
 import { canResume } from "../../jobs/job-list.ts";

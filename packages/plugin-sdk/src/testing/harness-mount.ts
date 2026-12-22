@@ -1,4 +1,4 @@
-import type { pluginRuntime } from "@fdash/contracts";
+import type { pluginRuntime } from "@fdash-app/contracts";
 import type { FakeHostRecord } from "./fake-host.ts";
 import type { FakeStreams } from "./fake-streams.ts";
 

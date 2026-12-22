@@ -1,4 +1,4 @@
-import type { EntryDto } from "@fdash/contracts";
+import type { EntryDto } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
 import { cursorAfterRowsChange } from "./cursor-place.ts";
 import { entryRows, type Row, withParentRow } from "./listing-view.ts";

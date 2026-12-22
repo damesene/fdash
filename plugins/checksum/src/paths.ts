@@ -1,4 +1,4 @@
-import type { JsonValue, PathSegment, VfsPath } from "@fdash/plugin-sdk/server";
+import type { JsonValue, PathSegment, VfsPath } from "@fdash-app/plugin-sdk/server";
 
 /** A path as task input (plain JSON; the SDK's path types are interfaces without an index). */
 export function pathJson(path: VfsPath): JsonValue {

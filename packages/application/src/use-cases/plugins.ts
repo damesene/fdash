@@ -1,4 +1,4 @@
-import { type DomainError, ok, type Result, type UserIdentity, type VfsPath } from "@fdash/domain";
+import { type DomainError, ok, type Result, type UserIdentity, type VfsPath } from "@fdash-app/domain";
 import type {
   PluginOperationDeclaration,
   PluginPages,

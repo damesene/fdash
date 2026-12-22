@@ -7,7 +7,7 @@ import {
   type StatusLineMessage,
   type StatusMessageKind,
   statusLineMessage,
-} from "@fdash/web-core";
+} from "@fdash-app/web-core";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 /** Posts a message to the status line: an info by default, an error when something failed. */

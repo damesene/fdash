@@ -5,7 +5,7 @@
  * was loaded with (a reload, a shared link). It is also the only source of back entries, so
  * selection mode, dialogs and folders share one history (brief 11.12).
  */
-import { ROOTS_TEXT } from "@fdash/contracts";
+import { ROOTS_TEXT } from "@fdash-app/contracts";
 import { navigateIn } from "../commands/navigation.ts";
 import type { NavigationHistory, NavigationHistoryEntry } from "../ports/navigation-history.ts";
 import {

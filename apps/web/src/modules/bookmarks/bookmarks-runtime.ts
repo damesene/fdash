@@ -1,4 +1,4 @@
-import { BOOKMARKS_DATA, type BookmarkDto, formatPathText, type VfsPathDto } from "@fdash/contracts";
+import { BOOKMARKS_DATA, type BookmarkDto, formatPathText, type VfsPathDto } from "@fdash-app/contracts";
 import {
   activeTab,
   bookmarkCommands,
@@ -10,7 +10,7 @@ import {
   type PanelIndex,
   withBookmark,
   withoutBookmark,
-} from "@fdash/web-core";
+} from "@fdash-app/web-core";
 import { createElement, type ReactNode } from "react";
 import { errorText } from "../../features/errors/error-text.ts";
 import type {

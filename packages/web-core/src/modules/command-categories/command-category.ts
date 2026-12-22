@@ -1,4 +1,4 @@
-import { type PluginDto, resolveCommandCategories } from "@fdash/contracts";
+import { type PluginDto, resolveCommandCategories } from "@fdash-app/contracts";
 import type { CommandGroup } from "../../commands/command-group.ts";
 import type { CommandLook } from "../../commands/command-look.ts";
 import { WELL_KNOWN_CATEGORY_LOOKS } from "./well-known.ts";

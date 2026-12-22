@@ -2,7 +2,7 @@
  * "Clear finished" (owner decision 2026-12-21): removes the done and cancelled jobs from the
  * user's job history on the server; failed and interrupted jobs stay, they carry Retry.
  */
-import type { JobDto } from "@fdash/contracts";
+import type { JobDto } from "@fdash-app/contracts";
 import type { BrowseCommand } from "../../commands/browse-context.ts";
 
 /** Whether "Clear finished" removes the job: done or cancelled. */

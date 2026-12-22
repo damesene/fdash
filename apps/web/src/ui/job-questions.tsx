@@ -1,4 +1,4 @@
-import type { JobAnswerDto, JobDto, JobStatusDto, RootDto, VfsPathDto } from "@fdash/contracts";
+import type { JobAnswerDto, JobDto, JobStatusDto, RootDto, VfsPathDto } from "@fdash-app/contracts";
 import {
   dismissQuestion,
   jobEndings,
@@ -6,7 +6,7 @@ import {
   pathLabel,
   type QuestionState,
   questionToAsk,
-} from "@fdash/web-core";
+} from "@fdash-app/web-core";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { errorText, reasonText } from "../features/errors/error-text.ts";

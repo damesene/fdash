@@ -1,5 +1,5 @@
-import type { Revisioned, UserDataItem } from "@fdash/application";
-import type { UserDataDefinition } from "@fdash/contracts";
+import type { Revisioned, UserDataItem } from "@fdash-app/application";
+import type { UserDataDefinition } from "@fdash-app/contracts";
 import { z } from "zod";
 
 /** The content of one user's key, as the store works with it. */

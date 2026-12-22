@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { STATUS_INFO_MS } from "@fdash/web-core";
+import { STATUS_INFO_MS } from "@fdash-app/web-core";
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useStatusMessages } from "./use-status-messages.ts";

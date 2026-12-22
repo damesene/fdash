@@ -4,7 +4,7 @@
  * in `packages/web-core/src/modules/registry.ts`). Removing a module is deleting its folder and its
  * lines here (its import and its entry); `tooling/check/module-removal.mjs <name>` proves it.
  */
-import { isModuleEnabled } from "@fdash/web-core";
+import { isModuleEnabled } from "@fdash-app/web-core";
 import { BOOKMARKS_WEB_MODULE } from "./bookmarks/index.ts";
 import { CLEAR_FINISHED_WEB_MODULE } from "./clear-finished/index.ts";
 import { COMMAND_CATEGORIES_WEB_MODULE } from "./command-categories/index.ts";

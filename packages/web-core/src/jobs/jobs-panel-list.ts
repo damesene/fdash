@@ -5,7 +5,7 @@
  * each newest first, as the jobs bar orders its chips. Each job is a tile (`job-tiles.ts`), so a row
  * matches its chip.
  */
-import type { JobDto } from "@fdash/contracts";
+import type { JobDto } from "@fdash-app/contracts";
 import { isPendingJob, type JobsBarItem, jobTile, newestFirst, waitingTile } from "./job-tiles.ts";
 import { waitingJobs } from "./waiting-jobs.ts";
 

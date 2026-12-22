@@ -1,4 +1,4 @@
-import { actions, definePlugin } from "@fdash/plugin-sdk/server";
+import { actions, definePlugin } from "@fdash-app/plugin-sdk/server";
 import { countTask } from "./count-task.ts";
 import { pathJson } from "./paths.ts";
 

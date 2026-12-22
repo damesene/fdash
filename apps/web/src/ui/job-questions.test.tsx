@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
-import type { JobDto } from "@fdash/contracts";
-import { JobsDrawer } from "@fdash/ui-kit";
+import type { JobDto } from "@fdash-app/contracts";
+import { JobsDrawer } from "@fdash-app/ui-kit";
 import {
   CommandRegistry,
   type CoreClient,
@@ -9,7 +9,7 @@ import {
   JOB_COMMANDS,
   type JobsContext,
   type QuestionState,
-} from "@fdash/web-core";
+} from "@fdash-app/web-core";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";

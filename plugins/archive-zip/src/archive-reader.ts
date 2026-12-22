@@ -1,4 +1,4 @@
-import type { TaskFiles, VfsPath } from "@fdash/plugin-sdk/server";
+import type { TaskFiles, VfsPath } from "@fdash-app/plugin-sdk/server";
 import type { ReadAt } from "./zip/bytes.ts";
 
 /** Ranged reads of a file through fdash (`files.read`), collected into one buffer per range. */

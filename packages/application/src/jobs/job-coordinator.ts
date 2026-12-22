@@ -8,7 +8,7 @@ import {
   ok,
   type Plan,
   type Result,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 import type { CoreEvent } from "../events.ts";
 import type { JobAnswer } from "../jobs.ts";
 import type { PluginTaskSupport } from "../plugins/plugin-tasks.ts";

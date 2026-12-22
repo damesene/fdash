@@ -1,7 +1,7 @@
 import { constants } from "node:fs";
 import { type FileHandle, open, unlink } from "node:fs/promises";
-import { type ByteSource, ByteSourceError, type WriteOptions } from "@fdash/application";
-import { type DomainError, domainError, err, ok, type Result, type VfsPath } from "@fdash/domain";
+import { type ByteSource, ByteSourceError, type WriteOptions } from "@fdash-app/application";
+import { type DomainError, domainError, err, ok, type Result, type VfsPath } from "@fdash-app/domain";
 import { createError, fsError } from "./fs-error.ts";
 
 const CREATE_EXCLUSIVE =

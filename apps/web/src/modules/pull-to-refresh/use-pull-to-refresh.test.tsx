@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { PULL_TO_REFRESH_PX, pullProgressAt } from "@fdash/web-core";
+import { PULL_TO_REFRESH_PX, pullProgressAt } from "@fdash-app/web-core";
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { usePullToRefresh } from "./use-pull-to-refresh.ts";

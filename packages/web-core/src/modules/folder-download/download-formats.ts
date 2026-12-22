@@ -3,7 +3,7 @@
  * into one file, each a plugin operation of the download role. The core picks them by that role,
  * never by plugin id; this decides their order, like viewers' (`viewersFor`).
  */
-import type { PluginDto } from "@fdash/contracts";
+import type { PluginDto } from "@fdash-app/contracts";
 
 /** A plugin's operation that packs items into one file. */
 export interface DownloadFormat {

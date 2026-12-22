@@ -4,11 +4,11 @@ import {
   RuntimeFailure,
   runtimeError,
   toRuntimeError,
-} from "@fdash/adapters-node";
-import type { OutgoingBinaryStream, RootRegistry, VfsProvider } from "@fdash/application";
-import type { pluginRuntime } from "@fdash/contracts";
-import { toSegmentDto } from "@fdash/core-api/wire";
-import { type DomainError, domainError, type Entry, err, type Result, type VfsPath } from "@fdash/domain";
+} from "@fdash-app/adapters-node";
+import type { OutgoingBinaryStream, RootRegistry, VfsProvider } from "@fdash-app/application";
+import type { pluginRuntime } from "@fdash-app/contracts";
+import { toSegmentDto } from "@fdash-app/core-api/wire";
+import { type DomainError, domainError, type Entry, err, type Result, type VfsPath } from "@fdash-app/domain";
 
 /** Entries per `files.list-dir` page, so a page stays a small message. */
 const LIST_PAGE_SIZE = 1_000;

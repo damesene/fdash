@@ -4,7 +4,7 @@
  * to show, theme variables, forwarded app shortcuts and focus hand-over (`connect`). No framework
  * is required or provided. A page never builds URLs to fdash: file content comes from `fileUrl`.
  */
-export type { FrameRpcMethod, FrameToHost, HostToFrame, PluginManifest } from "@fdash/contracts";
+export type { FrameRpcMethod, FrameToHost, HostToFrame, PluginManifest } from "@fdash-app/contracts";
 export {
   connect,
   FrameCallError,

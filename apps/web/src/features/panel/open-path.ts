@@ -1,5 +1,11 @@
-import { ROOTS_TEXT } from "@fdash/contracts";
-import type { CallOptions, ClientResult, CoreClient, CoreClientError, TabLocation } from "@fdash/web-core";
+import { ROOTS_TEXT } from "@fdash-app/contracts";
+import type {
+  CallOptions,
+  ClientResult,
+  CoreClient,
+  CoreClientError,
+  TabLocation,
+} from "@fdash-app/web-core";
 
 /** What a typed path leads to: a location (a folder, or `null` for the roots overview), or `null` when it is not a folder. */
 type TypedPath = { readonly location: TabLocation } | null;

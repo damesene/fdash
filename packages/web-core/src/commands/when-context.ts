@@ -3,7 +3,7 @@
  * model the commands see. One place decides them, so a plugin's `when`, a command variant and a
  * test read the same values.
  */
-import type { VfsPathDto, WhenContextKey, WhenLookup, WhenValue } from "@fdash/contracts";
+import type { VfsPathDto, WhenContextKey, WhenLookup, WhenValue } from "@fdash-app/contracts";
 import { extensionOf, isEntryRow, type Row } from "../listing/listing-view.ts";
 import { targetRows } from "../listing/target-rows.ts";
 import { inSelectionMode } from "../listing/touch-interaction.ts";

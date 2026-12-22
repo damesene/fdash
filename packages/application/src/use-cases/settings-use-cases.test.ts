@@ -1,4 +1,4 @@
-import { OWNER_IDENTITY, unwrap } from "@fdash/domain";
+import { OWNER_IDENTITY, unwrap } from "@fdash-app/domain";
 import { describe, expect, it } from "vitest";
 import { RootResolver } from "../mounts/root-resolver.ts";
 import { FakeClock } from "../testing/fake-clock.ts";

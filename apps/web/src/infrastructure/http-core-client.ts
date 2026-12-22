@@ -7,8 +7,8 @@ import {
   type RouteBody,
   routes,
   type VfsPathDto,
-} from "@fdash/contracts";
-import type { CallOptions, CoreClient, CoreSignal, ServerVersions, UploadFile } from "@fdash/web-core";
+} from "@fdash-app/contracts";
+import type { CallOptions, CoreClient, CoreSignal, ServerVersions, UploadFile } from "@fdash-app/web-core";
 import { randomUuid } from "./random-uuid.ts";
 import { type FetchFunction, RouteCaller } from "./route-caller.ts";
 

@@ -1,4 +1,4 @@
-import type { VfsPathDto } from "@fdash/contracts";
+import type { VfsPathDto } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
 import { mountsInUse } from "./mounts.ts";
 import { workspaceReducer } from "./workspace.ts";

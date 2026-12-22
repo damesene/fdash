@@ -1,4 +1,4 @@
-import type { FrameConnection } from "@fdash/web-core";
+import type { FrameConnection } from "@fdash-app/web-core";
 
 /**
  * The browser side of a plugin page's messages (brief 8.7): `postMessage` to and from one

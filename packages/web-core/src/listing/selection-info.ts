@@ -4,7 +4,7 @@
  * folders they are and how large the files are together. Folder sizes are not computed (a folder
  * counts as an item and adds no bytes).
  */
-import type { VfsPathDto } from "@fdash/contracts";
+import type { VfsPathDto } from "@fdash-app/contracts";
 import type { TabState } from "../workspace/workspace-state.ts";
 import { type EntryIcon, entryIcon } from "./file-type.ts";
 import type { Row } from "./listing-view.ts";

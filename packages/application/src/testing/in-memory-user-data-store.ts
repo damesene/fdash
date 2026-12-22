@@ -1,4 +1,4 @@
-import { type DomainError, domainError, err, ok, type Result, type UserId } from "@fdash/domain";
+import { type DomainError, domainError, err, ok, type Result, type UserId } from "@fdash-app/domain";
 import type { UserDataItem, UserDataKey, UserDataStore } from "../ports/user-data-store.ts";
 import type { Revisioned } from "../settings.ts";
 

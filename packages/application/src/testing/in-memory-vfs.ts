@@ -11,7 +11,7 @@ import {
   type RootId,
   unwrap,
   VfsPath,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 import type { Clock } from "../ports/clock.ts";
 import {
   type ByteRange,

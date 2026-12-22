@@ -7,7 +7,7 @@ import {
   parseEntryName,
   type UserIdentity,
   unwrap,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 import { describe, expect, it } from "vitest";
 import { JobCoordinator } from "../jobs/job-coordinator.ts";
 import { RootResolver } from "../mounts/root-resolver.ts";

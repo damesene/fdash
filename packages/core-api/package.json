@@ -1,5 +1,5 @@
 {
-  "name": "@fdash/core-api",
+  "name": "@fdash-app/core-api",
   "version": "0.0.0",
   "license": "AGPL-3.0-or-later",
   "private": true,
@@ -7,20 +7,20 @@
   "type": "module",
   "exports": {
     ".": {
-      "@fdash/source": "./src/index.ts",
+      "@fdash-app/source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
     "./wire": {
-      "@fdash/source": "./src/wire/index.ts",
+      "@fdash-app/source": "./src/wire/index.ts",
       "types": "./dist/wire/index.d.ts",
       "default": "./dist/wire/index.js"
     }
   },
   "dependencies": {
-    "@fdash/application": "workspace:*",
-    "@fdash/contracts": "workspace:*",
-    "@fdash/domain": "workspace:*",
+    "@fdash-app/application": "workspace:*",
+    "@fdash-app/contracts": "workspace:*",
+    "@fdash-app/domain": "workspace:*",
     "zod": "4.6.7"
   }
 }

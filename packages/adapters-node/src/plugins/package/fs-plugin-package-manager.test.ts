@@ -1,8 +1,8 @@
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { PluginPackageUpload } from "@fdash/application";
-import { FakeClock, RecordingLogger } from "@fdash/application/testing";
-import { unwrap } from "@fdash/domain";
+import type { PluginPackageUpload } from "@fdash-app/application";
+import { FakeClock, RecordingLogger } from "@fdash-app/application/testing";
+import { unwrap } from "@fdash-app/domain";
 import { afterEach, describe, expect, it } from "vitest";
 import { createTempDir, type TempDir } from "../../test-support/temp-dir.ts";
 import { type TestZipEntry, testZip } from "../../test-support/zip-writer.ts";

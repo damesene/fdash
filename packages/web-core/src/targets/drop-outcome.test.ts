@@ -1,4 +1,4 @@
-import type { VfsPathDto } from "@fdash/contracts";
+import type { VfsPathDto } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
 import { dragImageMode, dropChoices, dropOutcome, type TouchDropPreference } from "./drop-outcome.ts";
 import type { DropVerdict } from "./drop-verdict.ts";

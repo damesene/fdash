@@ -1,4 +1,4 @@
-import type { PluginDto, RestartStateDto, StagedPluginDto } from "@fdash/contracts";
+import type { PluginDto, RestartStateDto, StagedPluginDto } from "@fdash-app/contracts";
 
 /** A text of the plugins page as an i18next key and its values; the app translates it. */
 export interface PluginText {

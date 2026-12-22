@@ -1,4 +1,4 @@
-import type { VfsPathDto } from "@fdash/contracts";
+import type { VfsPathDto } from "@fdash-app/contracts";
 import type { UploadFile } from "../../ports/core-client.ts";
 import type { SharedFilesSource } from "../../ports/shared-files.ts";
 

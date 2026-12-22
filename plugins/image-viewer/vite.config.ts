@@ -8,7 +8,7 @@ import { defineConfig } from "vite";
 export default defineConfig({
   root: "ui",
   base: "./",
-  resolve: { conditions: ["@fdash/source"] },
+  resolve: { conditions: ["@fdash-app/source"] },
   build: {
     outDir: "../dist/ui",
     emptyOutDir: true,

@@ -3,7 +3,7 @@
  * (ADR-0032); the list's order is the order the hotlist and the places view show. Adding, removing
  * and moving are pure changes of the list; the app saves the result based on the revision it read.
  */
-import { type BookmarkDto, formatPathText, type VfsPathDto } from "@fdash/contracts";
+import { type BookmarkDto, formatPathText, type VfsPathDto } from "@fdash-app/contracts";
 import { sameLocation } from "../../workspace/workspace-state.ts";
 
 export function isBookmarked(bookmarks: readonly BookmarkDto[], path: VfsPathDto): boolean {

@@ -1,12 +1,12 @@
-import type { PluginDto } from "@fdash/contracts";
-import { Button } from "@fdash/ui-kit";
+import type { PluginDto } from "@fdash-app/contracts";
+import { Button } from "@fdash-app/ui-kit";
 import {
   type PluginText,
   pendingChangeText,
   permissionTexts,
   pluginActions,
   pluginStatusText,
-} from "@fdash/web-core";
+} from "@fdash-app/web-core";
 import type { TFunction } from "i18next";
 import { reasonText } from "../features/errors/error-text.ts";
 

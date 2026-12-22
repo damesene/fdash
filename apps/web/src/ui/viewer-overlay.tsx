@@ -1,6 +1,6 @@
-import { formatPathText } from "@fdash/contracts";
-import { Checkbox, ChoiceList, Icon, IconButton, Modal, ViewerFrame } from "@fdash/ui-kit";
-import type { Platform } from "@fdash/web-core";
+import { formatPathText } from "@fdash-app/contracts";
+import { Checkbox, ChoiceList, Icon, IconButton, Modal, ViewerFrame } from "@fdash-app/ui-kit";
+import type { Platform } from "@fdash-app/web-core";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useCoreClient } from "../features/core-client-context.tsx";

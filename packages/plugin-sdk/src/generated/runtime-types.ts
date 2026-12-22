@@ -1,9 +1,9 @@
 // Generated from packages/contracts/wit by tooling/wit-codegen (ADR-0023). Do not edit:
 // change the WIT and run `pnpm gen:plugin-runtime`.
 
-import type { pluginRuntime } from "@fdash/contracts";
+import type { pluginRuntime } from "@fdash-app/contracts";
 
-// The plugin runtime interface as plugins program against it; see @fdash/contracts `pluginRuntime`.
+// The plugin runtime interface as plugins program against it; see @fdash-app/contracts `pluginRuntime`.
 export type Action = pluginRuntime.Action;
 export type Activation = pluginRuntime.Activation;
 export type Answer = pluginRuntime.Answer;

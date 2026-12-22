@@ -3,7 +3,7 @@ import type { CallId } from "../generated/plugin-runtime-types.ts";
 
 /**
  * What the server entry of a JavaScript plugin exports by default (brief 8.2): `definePlugin` of
- * `@fdash/plugin-sdk/server` builds it. The plugin process imports the entry, calls `create` once
+ * `@fdash-app/plugin-sdk/server` builds it. The plugin process imports the entry, calls `create` once
  * with the host imports and the runtime services, and then serves the returned guest exports over
  * the plugin runtime interface (ADR-0023). Plain types, no Node: a plugin written without the SDK
  * implements the same shape.

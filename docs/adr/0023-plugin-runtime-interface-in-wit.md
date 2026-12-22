@@ -32,7 +32,7 @@ conventions that close those gaps and how they are enforced.
 Biome): `packages/contracts/src/generated/` (data types, host and guest interface types with the
 aggregates `PluginHostImports` and `PluginGuestExports`, zod schemas, the method tables
 `HOST_METHODS` and `GUEST_METHODS` with parameter and result schemas, `PLUGIN_RUNTIME_VERSION`, and
-a test that every schema infers exactly the generated type), exported from `@fdash/contracts` as the
+a test that every schema infers exactly the generated type), exported from `@fdash-app/contracts` as the
 namespace `pluginRuntime`; and `packages/plugin-sdk/src/generated/runtime-types.ts`, the SDK's
 re-export of every type. A staleness test in `pnpm check` regenerates in memory and compares
 (ignoring formatting; under 100 ms). JSON Schema comes from the zod schemas through the existing

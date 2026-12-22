@@ -1,4 +1,4 @@
-import { DEFAULT_DEVICE_SETTINGS, decodeDeviceSettings, encodeDeviceSettings } from "@fdash/web-core";
+import { DEFAULT_DEVICE_SETTINGS, decodeDeviceSettings, encodeDeviceSettings } from "@fdash-app/web-core";
 import { describe, expect, it } from "vitest";
 import { DEVICE_SETTINGS_KEY, type KeyValueStorage, localDeviceSettings } from "./local-device-settings.ts";
 

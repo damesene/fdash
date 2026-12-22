@@ -1,4 +1,4 @@
-import type { Entry, PathSegment, PluginModule, VfsPath } from "@fdash/plugin-sdk/server";
+import type { Entry, PathSegment, PluginModule, VfsPath } from "@fdash-app/plugin-sdk/server";
 import { concat } from "../zip/test-support/zip-fixture.ts";
 
 type Host = Parameters<PluginModule["create"]>[0];

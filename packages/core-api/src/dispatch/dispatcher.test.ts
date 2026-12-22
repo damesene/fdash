@@ -1,4 +1,4 @@
-import { type RouteName, routes } from "@fdash/contracts";
+import { type RouteName, routes } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
 import { buildApi, FILE, OS_ROOT } from "../test-support/api-fixture.ts";
 import { META, PROBES, type Probe } from "../test-support/route-probes.ts";

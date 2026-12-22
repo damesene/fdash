@@ -1,4 +1,4 @@
-import { toRuntimeSegment } from "@fdash/adapters-node";
+import { toRuntimeSegment } from "@fdash-app/adapters-node";
 import {
   type ByteSource,
   ByteSourceError,
@@ -6,9 +6,9 @@ import {
   type OutgoingBinaryStream,
   type RootRegistry,
   type VfsProvider,
-} from "@fdash/application";
-import type { pluginRuntime, WorkerJob } from "@fdash/contracts";
-import { fromPathDto, fromSegmentDto } from "@fdash/core-api/wire";
+} from "@fdash-app/application";
+import type { pluginRuntime, WorkerJob } from "@fdash-app/contracts";
+import { fromPathDto, fromSegmentDto } from "@fdash-app/core-api/wire";
 import {
   type DomainError,
   domainError,
@@ -17,7 +17,7 @@ import {
   ok,
   type Result,
   type VfsPath,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 import { ProgressTracker } from "./executor/progress-tracker.ts";
 import type { ExecutionOutcome, OperationIo, PluginOperationStep } from "./executor/types.ts";
 import type { DownloadOutput } from "./plugin-sandbox/operation-imports.ts";

@@ -1,4 +1,4 @@
-import type { DomainError, Result, UserIdentity, VfsPath } from "@fdash/domain";
+import type { DomainError, Result, UserIdentity, VfsPath } from "@fdash-app/domain";
 import type { RootResolver } from "../mounts/root-resolver.ts";
 import type { AccessPolicy } from "../ports/access-policy.ts";
 import type { VfsProvider } from "../ports/vfs-provider.ts";

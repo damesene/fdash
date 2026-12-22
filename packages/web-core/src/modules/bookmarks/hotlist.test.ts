@@ -1,4 +1,4 @@
-import type { VfsPathDto } from "@fdash/contracts";
+import type { VfsPathDto } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
 import { bookmarkId } from "./bookmark-list.ts";
 import { hotlistItems, hotlistTarget, isBookmarkedLocation } from "./hotlist.ts";

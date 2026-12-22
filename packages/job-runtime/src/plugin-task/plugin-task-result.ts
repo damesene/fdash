@@ -1,6 +1,6 @@
-import type { WorkerJob, WorkerToSupervisor } from "@fdash/contracts";
-import { errorToDto } from "@fdash/core-api/wire";
-import { domainError } from "@fdash/domain";
+import type { WorkerJob, WorkerToSupervisor } from "@fdash-app/contracts";
+import { errorToDto } from "@fdash-app/core-api/wire";
+import { domainError } from "@fdash-app/domain";
 import { type PluginTaskEnvironment, type PluginTaskOutcome, runPluginTask } from "./plugin-task-runner.ts";
 
 type ResultMessage = Extract<WorkerToSupervisor, { type: "result" }>;

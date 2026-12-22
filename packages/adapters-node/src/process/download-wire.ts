@@ -1,7 +1,7 @@
-import type { IncomingBinaryStream, WorkerEvent, WorkerStartRequest } from "@fdash/application";
-import type { WorkerJob, WorkerRoot } from "@fdash/contracts";
-import { toPathDto, toSegmentDto } from "@fdash/core-api/wire";
-import { type DomainError, domainError, err, ok, type Result } from "@fdash/domain";
+import type { IncomingBinaryStream, WorkerEvent, WorkerStartRequest } from "@fdash-app/application";
+import type { WorkerJob, WorkerRoot } from "@fdash-app/contracts";
+import { toPathDto, toSegmentDto } from "@fdash-app/core-api/wire";
+import { type DomainError, domainError, err, ok, type Result } from "@fdash-app/domain";
 import { IncomingStreams, type StreamTimers } from "../plugins/incoming-streams.ts";
 import { planPluginFields } from "./plugin-task-wire.ts";
 import type { WorkerPluginTaskOptions } from "./worker-pool-options.ts";

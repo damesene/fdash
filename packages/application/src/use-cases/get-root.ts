@@ -6,7 +6,7 @@ import {
   type Root,
   type UserIdentity,
   type VfsPath,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 import { type ReadDeps, readableProvider } from "./read-access.ts";
 
 /**

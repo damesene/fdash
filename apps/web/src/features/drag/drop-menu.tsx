@@ -1,6 +1,6 @@
-import type { VfsPathDto } from "@fdash/contracts";
-import { Menu, pointAnchor } from "@fdash/ui-kit";
-import { type ActionItem, dropChoices } from "@fdash/web-core";
+import type { VfsPathDto } from "@fdash-app/contracts";
+import { Menu, pointAnchor } from "@fdash-app/ui-kit";
+import { type ActionItem, dropChoices } from "@fdash-app/web-core";
 import { useTranslation } from "react-i18next";
 
 /** A finger's drop waiting for "Copy here" or "Move here", at the point the finger left. */

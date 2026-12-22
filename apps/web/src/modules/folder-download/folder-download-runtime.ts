@@ -1,5 +1,5 @@
-import { FOLDER_DOWNLOAD_DATA, formatSegmentDisplay, type VfsPathDto } from "@fdash/contracts";
-import { type DownloadFormat, downloadFormats, folderDownloadCommands } from "@fdash/web-core";
+import { FOLDER_DOWNLOAD_DATA, formatSegmentDisplay, type VfsPathDto } from "@fdash-app/contracts";
+import { type DownloadFormat, downloadFormats, folderDownloadCommands } from "@fdash-app/web-core";
 import { createElement, type ReactNode } from "react";
 import { errorText } from "../../features/errors/error-text.ts";
 import type { ModuleHost, ModuleInstance } from "../web-module.ts";

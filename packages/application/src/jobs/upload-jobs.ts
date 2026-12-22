@@ -9,7 +9,7 @@ import {
   type UploadRun,
   type UserId,
   uploadInterrupted,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 import type { Clock } from "../ports/clock.ts";
 import type { EventPublisher } from "../ports/event-publisher.ts";
 import type { UploadFileOutcome, UploadFileTicket, UploadScheduler } from "../ports/upload-scheduler.ts";

@@ -1,4 +1,4 @@
-import { SearchField } from "@fdash/ui-kit";
+import { SearchField } from "@fdash-app/ui-kit";
 import { useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import type { FilterInputSource } from "./filter-snapshot.ts";

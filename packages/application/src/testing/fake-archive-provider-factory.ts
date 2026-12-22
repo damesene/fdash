@@ -1,4 +1,4 @@
-import { type DomainError, domainError, err, ok, type Result } from "@fdash/domain";
+import { type DomainError, domainError, err, ok, type Result } from "@fdash-app/domain";
 import type { Clock } from "../ports/clock.ts";
 import type { MountOpenRequest, PluginVfsProviderFactory } from "../ports/plugin-vfs-provider-factory.ts";
 import type { VfsProvider } from "../ports/vfs-provider.ts";

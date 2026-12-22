@@ -1,13 +1,18 @@
-import { callVfs, isVfsCall, PluginHostProcess, toRuntimePath } from "@fdash/adapters-node";
+import { callVfs, isVfsCall, PluginHostProcess, toRuntimePath } from "@fdash-app/adapters-node";
 import type {
   ManagedProcess,
   MountHostCalls,
   PluginGuestCall,
   PluginGuestResults,
   ProcessSpec,
-} from "@fdash/application";
-import { missingCapabilities, pluginHostArgs, type pluginRuntime, type WorkerJob } from "@fdash/contracts";
-import { type DomainError, domainError, err, ok, type Result } from "@fdash/domain";
+} from "@fdash-app/application";
+import {
+  missingCapabilities,
+  pluginHostArgs,
+  type pluginRuntime,
+  type WorkerJob,
+} from "@fdash-app/contracts";
+import { type DomainError, domainError, err, ok, type Result } from "@fdash-app/domain";
 import type { OperationIo, PluginOperationRunner, PluginOperationStep } from "../executor/types.ts";
 import { TaskFiles } from "../plugin-task/task-files.ts";
 

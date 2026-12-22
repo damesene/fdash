@@ -7,7 +7,7 @@ import {
   ok,
   type Result,
   type UserIdentity,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 import type { CancellationSignal } from "../ports/cancellation-signal.ts";
 import type { UploadFileOutcome, UploadScheduler } from "../ports/upload-scheduler.ts";
 import type { ByteSource } from "../ports/vfs-provider.ts";

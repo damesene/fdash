@@ -1,4 +1,4 @@
-import { type NavigationHistory, type NavigationHistoryEntry, PATH_PARAM } from "@fdash/web-core";
+import { type NavigationHistory, type NavigationHistoryEntry, PATH_PARAM } from "@fdash-app/web-core";
 
 /** The parts of `window` the history uses (a fake in tests). */
 export interface HistoryWindow {

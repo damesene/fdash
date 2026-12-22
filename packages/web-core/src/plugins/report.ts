@@ -1,4 +1,4 @@
-import type { JobReportDto } from "@fdash/contracts";
+import type { JobReportDto } from "@fdash-app/contracts";
 
 type Cell = JobReportDto["rows"][number][string];
 

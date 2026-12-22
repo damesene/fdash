@@ -1,4 +1,4 @@
-import { PullIndicator } from "@fdash/ui-kit";
+import { PullIndicator } from "@fdash-app/ui-kit";
 import type { TFunction } from "i18next";
 import { useEffect } from "react";
 import type { PullFeed } from "./pull-feed.ts";

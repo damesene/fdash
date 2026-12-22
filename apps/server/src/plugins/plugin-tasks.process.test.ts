@@ -1,9 +1,9 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { testPath as p } from "@fdash/application/testing";
-import type { Core } from "@fdash/core-api";
-import { domainError, err, type JobId, OWNER_IDENTITY, ok, unwrap } from "@fdash/domain";
+import { testPath as p } from "@fdash-app/application/testing";
+import type { Core } from "@fdash-app/core-api";
+import { domainError, err, type JobId, OWNER_IDENTITY, ok, unwrap } from "@fdash-app/domain";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createIsolationCore, type IsolationCore, untilStatus } from "../test-support/isolation-core.ts";
 import { TEST_PLUGIN_RUNTIMES, writeTestPlugin } from "../test-support/plugin-fixtures.ts";

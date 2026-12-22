@@ -1,4 +1,4 @@
-import type { DomainError } from "@fdash/domain";
+import type { DomainError } from "@fdash-app/domain";
 import type { PluginView } from "../plugins.ts";
 import type { PendingPluginChange } from "../ports/plugin-package-manager.ts";
 import type { CatalogEntry } from "./plugin-catalog.ts";

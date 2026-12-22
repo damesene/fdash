@@ -5,7 +5,7 @@
  * selection is short-lived and ids are given again on load. The browser keeps it through the
  * `WorkspaceLayoutStore` port (`ports/`); this module defines the stored shape and reads it back.
  */
-import { MAX_TABS_PER_PANEL, PathSegmentSchema, VfsPathSchema } from "@fdash/contracts";
+import { MAX_TABS_PER_PANEL, PathSegmentSchema, VfsPathSchema } from "@fdash-app/contracts";
 import {
   createTab,
   DEFAULT_TAB_DEFAULTS,

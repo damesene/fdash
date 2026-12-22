@@ -1,4 +1,4 @@
-import type { Clock, PlanStore, StoredPlan } from "@fdash/application";
+import type { Clock, PlanStore, StoredPlan } from "@fdash-app/application";
 import {
   type DomainError,
   domainError,
@@ -10,7 +10,7 @@ import {
   type Result,
   type UserId,
   type VfsPath,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 
 export interface MemoryPlanStoreOptions {
   readonly clock: Clock;

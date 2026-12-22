@@ -7,7 +7,7 @@ import {
   stepRef,
   type UserId,
   unwrap,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 import { describe, expect, it } from "vitest";
 import { ListRoots } from "../use-cases/list-roots.ts";
 import { FakeClock } from "./fake-clock.ts";

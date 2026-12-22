@@ -1,4 +1,4 @@
-import { OWNER_IDENTITY, unwrap } from "@fdash/domain";
+import { OWNER_IDENTITY, unwrap } from "@fdash-app/domain";
 import { describe, expect, it } from "vitest";
 import { PluginManager } from "../plugins/plugin-manager.ts";
 import { FakeJobScheduler } from "../testing/fake-job-control.ts";

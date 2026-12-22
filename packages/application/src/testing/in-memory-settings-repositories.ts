@@ -1,4 +1,4 @@
-import { type DomainError, domainError, err, ok, type Result, type UserId } from "@fdash/domain";
+import { type DomainError, domainError, err, ok, type Result, type UserId } from "@fdash-app/domain";
 import type { UserSettingsRepository } from "../ports/user-settings-repository.ts";
 import {
   DEFAULT_USER_SETTINGS,

@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { OperationDto, PlanDto } from "@fdash/contracts";
+import type { OperationDto, PlanDto } from "@fdash-app/contracts";
 import {
   createPlan,
   type DomainError,
@@ -11,7 +11,7 @@ import {
   type PlanId,
   type Result,
   type VfsPath,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 import { fromPathDto, fromSegmentDto, toPathDto, toSegmentDto } from "./path-dto.ts";
 
 /**

@@ -1,4 +1,4 @@
-import { JobsButton, StatusLine, type StatusLineMessages } from "@fdash/ui-kit";
+import { JobsButton, StatusLine, type StatusLineMessages } from "@fdash-app/ui-kit";
 import type { TFunction } from "i18next";
 import type { ReactNode } from "react";
 import type { JobsButtonLabel } from "../jobs-bar-model.ts";

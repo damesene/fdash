@@ -1,4 +1,4 @@
-import type { JobDto, JobStatusDto } from "@fdash/contracts";
+import type { JobDto, JobStatusDto } from "@fdash-app/contracts";
 import { isFinished } from "./job-list.ts";
 
 /** Which conflict questions the user closed, and the job whose question they chose to answer. */

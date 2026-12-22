@@ -1,4 +1,4 @@
-import { connect, type FrameFile, type FramePage } from "@fdash/plugin-sdk/web";
+import { connect, type FrameFile, type FramePage } from "@fdash-app/plugin-sdk/web";
 import { CHUNK_BYTES, TextDecoding, totalOf } from "./text-decoding.ts";
 
 /**

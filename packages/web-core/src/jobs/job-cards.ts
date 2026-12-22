@@ -8,7 +8,7 @@
  * with the time (`now`, milliseconds) and draws the cards. The same state tells when a job ended,
  * for its chip to linger.
  */
-import type { JobDto } from "@fdash/contracts";
+import type { JobDto } from "@fdash-app/contracts";
 import { isActiveJob, progressFraction, sortJobs } from "./job-list.ts";
 import { waitingJobs } from "./waiting-jobs.ts";
 

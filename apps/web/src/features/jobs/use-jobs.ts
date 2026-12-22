@@ -1,4 +1,4 @@
-import type { JobAnswerDto, JobDto } from "@fdash/contracts";
+import type { JobAnswerDto, JobDto } from "@fdash-app/contracts";
 import {
   applyJobEvent,
   type CallOptions,
@@ -8,7 +8,7 @@ import {
   isFinished,
   type JobActionKind,
   sortJobs,
-} from "@fdash/web-core";
+} from "@fdash-app/web-core";
 import { type QueryClient, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useState } from "react";
 import { callValue } from "../core-call.ts";

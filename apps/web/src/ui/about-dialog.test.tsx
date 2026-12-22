@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { API_VERSION } from "@fdash/contracts";
+import { API_VERSION } from "@fdash-app/contracts";
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { renderWithApp } from "../test-support/render.tsx";

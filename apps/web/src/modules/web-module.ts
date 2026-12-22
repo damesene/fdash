@@ -10,8 +10,8 @@
  * section of the read-only "File types" page, and a start once the shell is up (members of the web
  * app manifest come from the web-core half, read when the app is built).
  */
-import type { JobDto, PluginDto, VfsPathDto } from "@fdash/contracts";
-import type { IconSource } from "@fdash/ui-kit";
+import type { JobDto, PluginDto, VfsPathDto } from "@fdash-app/contracts";
+import type { IconSource } from "@fdash-app/ui-kit";
 import type {
   Command,
   CoreClient,
@@ -22,7 +22,7 @@ import type {
   SharedFilesSource,
   TabState,
   UploadFile,
-} from "@fdash/web-core";
+} from "@fdash-app/web-core";
 import type { TFunction } from "i18next";
 import type { ReactNode } from "react";
 import type { FolderPickerRequest } from "../features/folder-picker/use-folder-picker.ts";

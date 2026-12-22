@@ -7,7 +7,7 @@
 
 Brief section 3 lists tsup for packages, workers and plugins. The repository already runs `tsc -b`
 over project references for type checking (`pnpm check`), and Node 26 runs TypeScript source directly
-in development (type stripping with `--conditions=@fdash/source`).
+in development (type stripping with `--conditions=@fdash-app/source`).
 
 ## Decision (proposed, implemented conservatively)
 

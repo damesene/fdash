@@ -1,4 +1,4 @@
-import { Button, Dialog } from "@fdash/ui-kit";
+import { Button, Dialog } from "@fdash-app/ui-kit";
 import { useTranslation } from "react-i18next";
 import type { DraftChoiceRequest } from "../features/clipboard/use-clipboard.ts";
 

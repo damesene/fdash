@@ -9,7 +9,7 @@
  * The keymap and action bar shapes are written out here instead of imported from `keymap/` and
  * `commands/action-bar-order.ts`, which read the registry: the module types stay free of cycles.
  */
-import type { JobDto, PluginDto } from "@fdash/contracts";
+import type { JobDto, PluginDto } from "@fdash-app/contracts";
 import type { BrowseContext } from "../commands/browse-context.ts";
 import type { CommandGroup } from "../commands/command-group.ts";
 import type { CommandIcon } from "../commands/command-icons.ts";

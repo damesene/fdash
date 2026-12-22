@@ -1,7 +1,7 @@
 import { Readable } from "node:stream";
-import { ByteSourceError } from "@fdash/application";
-import type { ContentReader } from "@fdash/core-api";
-import { type DomainError, displayName, domainError, err, ok, type Result } from "@fdash/domain";
+import { ByteSourceError } from "@fdash-app/application";
+import type { ContentReader } from "@fdash-app/core-api";
+import { type DomainError, displayName, domainError, err, ok, type Result } from "@fdash-app/domain";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { contentDisposition, inlineContentType } from "./content-headers.ts";
 import { parseRange } from "./http-range.ts";

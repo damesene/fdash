@@ -1,4 +1,4 @@
-import type { PathSegment } from "@fdash/plugin-sdk/server";
+import type { PathSegment } from "@fdash-app/plugin-sdk/server";
 
 /** One central directory record, decoded. Sizes and offsets are exact JavaScript numbers. */
 export interface ZipEntry {

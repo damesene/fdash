@@ -11,7 +11,7 @@ import {
   type PlanId,
   unwrap,
   VfsPath,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 import { describe, expect, it } from "vitest";
 import { RootResolver } from "../mounts/root-resolver.ts";
 import { PluginManager } from "../plugins/plugin-manager.ts";

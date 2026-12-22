@@ -1,4 +1,4 @@
-import { WsServerMessageSchema } from "@fdash/contracts";
+import { WsServerMessageSchema } from "@fdash-app/contracts";
 import {
   createPlan,
   createPlanJob,
@@ -7,7 +7,7 @@ import {
   type UserId,
   unwrap,
   VfsPath,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 import { describe, expect, it } from "vitest";
 import { routeEvent } from "./event-routing.ts";
 

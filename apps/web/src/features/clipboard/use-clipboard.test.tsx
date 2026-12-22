@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import type { CoreClient } from "@fdash/web-core";
+import type { CoreClient } from "@fdash-app/web-core";
 import { act, cleanup } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderHookWithApp } from "../../test-support/render.tsx";

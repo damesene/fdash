@@ -1,4 +1,4 @@
-import type { JobLabelDto } from "@fdash/contracts";
+import type { JobLabelDto } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
 import { createI18n } from "../../i18n/i18n.ts";
 import { jobLabelTexts, jobName } from "./job-label-text.ts";

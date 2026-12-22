@@ -1,4 +1,4 @@
-import type { EntryDto, VfsPathDto } from "@fdash/contracts";
+import type { EntryDto, VfsPathDto } from "@fdash-app/contracts";
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { canStartDrag, dragPayload } from "../targets/drag-drop.ts";

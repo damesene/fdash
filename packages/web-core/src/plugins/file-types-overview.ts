@@ -1,4 +1,4 @@
-import type { PluginDto } from "@fdash/contracts";
+import type { PluginDto } from "@fdash-app/contracts";
 import { fileTypeTable } from "./file-types.ts";
 import { viewersFor } from "./viewers.ts";
 

@@ -1,5 +1,5 @@
-import type { JobDto } from "@fdash/contracts";
-import type { CountBadge, IconName, JobTileItem, TileAction } from "@fdash/ui-kit";
+import type { JobDto } from "@fdash-app/contracts";
+import type { CountBadge, IconName, JobTileItem, TileAction } from "@fdash-app/ui-kit";
 import {
   type BarItem,
   ENABLED_MODULES,
@@ -8,7 +8,7 @@ import {
   type JobsSummary,
   jobsBarAllItem,
   jobsBarItems,
-} from "@fdash/web-core";
+} from "@fdash-app/web-core";
 import type { TFunction } from "i18next";
 import { jobLabelTexts } from "../features/jobs/job-label-text.ts";
 import { type JobCommandEnabled, statusText } from "./job-status.ts";

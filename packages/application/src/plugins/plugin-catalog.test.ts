@@ -1,4 +1,4 @@
-import { domainError } from "@fdash/domain";
+import { domainError } from "@fdash-app/domain";
 import { describe, expect, it } from "vitest";
 import { discovered, testPluginManifest } from "../testing/plugin-fakes.ts";
 import { buildCatalog } from "./plugin-catalog.ts";

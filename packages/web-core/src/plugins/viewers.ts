@@ -1,4 +1,4 @@
-import type { PluginDto } from "@fdash/contracts";
+import type { PluginDto } from "@fdash-app/contracts";
 import { lastExtension, MATCH_RANK, matchedExtension, mimeRank, mimeTypeOf } from "./file-match.ts";
 import { type FileTypeTable, resolveFileType } from "./file-types.ts";
 

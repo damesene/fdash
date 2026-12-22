@@ -1,4 +1,4 @@
-import { Button, DetailList, ExternalLink, Modal } from "@fdash/ui-kit";
+import { Button, DetailList, ExternalLink, Modal } from "@fdash-app/ui-kit";
 import { useTranslation } from "react-i18next";
 import { AUTHOR, SOURCE_URL, useAboutVersions } from "../features/about/use-about.ts";
 

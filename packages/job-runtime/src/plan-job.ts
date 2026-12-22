@@ -1,7 +1,7 @@
-import type { Clock, RootRegistry } from "@fdash/application";
-import type { WorkerJob } from "@fdash/contracts";
-import { planFromDto } from "@fdash/core-api/wire";
-import { domainError, type JobId, type StepRef } from "@fdash/domain";
+import type { Clock, RootRegistry } from "@fdash-app/application";
+import type { WorkerJob } from "@fdash-app/contracts";
+import { planFromDto } from "@fdash-app/core-api/wire";
+import { domainError, type JobId, type StepRef } from "@fdash-app/domain";
 import { executePlan } from "./executor/plan-executor.ts";
 import type { ExecutionOutcome, ExecutionReporter } from "./executor/types.ts";
 import { type PlanPluginSupport, withPlanPlugins } from "./plugin-sandbox/plan-plugins.ts";

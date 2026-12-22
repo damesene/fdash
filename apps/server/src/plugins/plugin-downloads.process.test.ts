@@ -1,9 +1,9 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { ByteSourceError } from "@fdash/application";
-import { testPath as p } from "@fdash/application/testing";
-import type { Core } from "@fdash/core-api";
-import { OWNER_IDENTITY, unwrap } from "@fdash/domain";
+import { ByteSourceError } from "@fdash-app/application";
+import { testPath as p } from "@fdash-app/application/testing";
+import type { Core } from "@fdash-app/core-api";
+import { OWNER_IDENTITY, unwrap } from "@fdash-app/domain";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { writeConcatPlugin } from "../test-support/download-plugin-fixture.ts";
 import { createIsolationCore, type IsolationCore, untilStatus } from "../test-support/isolation-core.ts";

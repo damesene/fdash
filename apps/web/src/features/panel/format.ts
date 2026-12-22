@@ -1,5 +1,5 @@
 /** Sizes, dates and counts for the file list and the jobs list, through `Intl` (brief 11.10). */
-import { createDateFormat } from "@fdash/web-core";
+import { createDateFormat } from "@fdash-app/web-core";
 
 const BINARY = ["B", "KiB", "MiB", "GiB", "TiB", "PiB"] as const;
 const DECIMAL = ["B", "kB", "MB", "GB", "TB", "PB"] as const;

@@ -1,4 +1,4 @@
-import type { DomainError, DownloadRun, EntryName, Job, JobId, Result, UserId } from "@fdash/domain";
+import type { DomainError, DownloadRun, EntryName, Job, JobId, Result, UserId } from "@fdash-app/domain";
 import type { ByteSource } from "./vfs-provider.ts";
 
 /** The file of a claimed download, as the HTTP response sends it. */

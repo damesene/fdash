@@ -1,6 +1,6 @@
-import type { Logger, OutgoingBinaryStream } from "@fdash/application";
-import type { WriteFileStream } from "@fdash/contracts";
-import type { JobId, Plan } from "@fdash/domain";
+import type { Logger, OutgoingBinaryStream } from "@fdash-app/application";
+import type { WriteFileStream } from "@fdash-app/contracts";
+import type { JobId, Plan } from "@fdash-app/domain";
 
 /** One `writeFile` content to send, on the stream the worker's `start` message names. */
 interface PendingContent {

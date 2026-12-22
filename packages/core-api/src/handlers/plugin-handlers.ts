@@ -1,6 +1,6 @@
-import type { PluginChange, PluginView } from "@fdash/application";
-import type { PluginChangeResponseDto } from "@fdash/contracts";
-import { ok } from "@fdash/domain";
+import type { PluginChange, PluginView } from "@fdash-app/application";
+import type { PluginChangeResponseDto } from "@fdash-app/contracts";
+import { ok } from "@fdash-app/domain";
 import type { JsonHandlers } from "../dispatch/api-types.ts";
 import type { HandlerContext } from "../dispatch/handler-context.ts";
 import { pathFromQuery } from "../mapping/path-query.ts";

@@ -1,4 +1,4 @@
-import { type DomainError, domainError, err, ok, type Result, type UserIdentity } from "@fdash/domain";
+import { type DomainError, domainError, err, ok, type Result, type UserIdentity } from "@fdash-app/domain";
 import type { PluginView } from "../plugins.ts";
 import type {
   PluginChangeEffect,

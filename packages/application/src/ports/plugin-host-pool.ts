@@ -1,4 +1,4 @@
-import type { DomainError, EntryName, Result } from "@fdash/domain";
+import type { DomainError, EntryName, Result } from "@fdash-app/domain";
 import type { MountEntryInfo, MountHandle, MountPage } from "../mounts/mount-calls.ts";
 import type { PluginAction, PluginCommandContext } from "../plugins.ts";
 import type { ByteRange, ByteSource } from "./vfs-provider.ts";

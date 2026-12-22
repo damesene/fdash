@@ -2,7 +2,7 @@
 
 A plugin adds commands, file types, viewers, archive formats and long-running tasks to fdash
 without changing fdash. It is a folder with a `manifest.json`, optional server code (one ES module
-built with `@fdash/plugin-sdk`, or a WebAssembly component) and optional HTML pages. This guide goes from an empty folder to an
+built with `@fdash-app/plugin-sdk`, or a WebAssembly component) and optional HTML pages. This guide goes from an empty folder to an
 installed plugin and then describes every part. It matches SDK 0.4.0.
 
 Plugins run in their own processes and never change files themselves: they return plans that fdash
@@ -35,7 +35,7 @@ plugins its owner trusts (brief 8.8).
 1. Copy `templates/plugin` from the fdash repository to a folder of your own. It holds a working
    plugin, "Word count": a command, a task that returns a report and a viewer page.
 2. In its `package.json`, set the SDK dependency to the version you build against:
-   `"@fdash/plugin-sdk": "^0.4.0"` (inside the fdash repository it reads `workspace:^`).
+   `"@fdash-app/plugin-sdk": "^0.4.0"` (inside the fdash repository it reads `workspace:^`).
 3. Choose a plugin id (lower case letters, digits and `-`, at most 64 characters) and replace
    `word-count` with it in `manifest.json`, in the command and viewer ids and in `src/`.
 4. Install and check: `npm install`, `npm test` (the contract test), `npm run typecheck`.
@@ -57,7 +57,7 @@ at the next start (brief 8.4); enabling and disabling take effect at once.
 | Command handlers, VFS browsing    | the plugin host, one Node process per plugin, started on first use | a 5 s budget per call; stopped after 5 idle minutes             |
 | Tasks                             | a sandbox process of a job worker (`pluginTask` job)               | read-only files, HTTP to allowlisted hosts, progress, questions |
 | Operations, copying out of mounts | a sandbox process of a job worker (`plan` job)                     | its inputs as streams, its declared outputs as streams          |
-| Pages (viewers)                   | a sandboxed iframe in the browser (`sandbox="allow-scripts"`)      | messages to fdash through `@fdash/plugin-sdk/web` only          |
+| Pages (viewers)                   | a sandboxed iframe in the browser (`sandbox="allow-scripts"`)      | messages to fdash through `@fdash-app/plugin-sdk/web` only      |
 
 The host and the sandboxes run under the Node permission model: read access to the plugin's own
 folder, no writes, no network, no child processes. A plugin reads files only through fdash and
@@ -84,7 +84,7 @@ Zip64. Paths in the manifest are relative to the folder, use `/`, and may not co
 
 ## Manifest reference
 
-Every field of `manifest.json`. The schema is `PluginManifestSchema` in `@fdash/contracts`
+Every field of `manifest.json`. The schema is `PluginManifestSchema` in `@fdash-app/contracts`
 (`packages/contracts/src/plugins/manifest.ts`); a test keeps this table equal to it. Unknown
 fields are refused unless their name starts with `x-`. "Required: yes" means the field has no
 default; arrays default to empty.
@@ -230,10 +230,10 @@ new names; names are never reused.
 
 ## Server code
 
-The server module's default export is `definePlugin(...)` from `@fdash/plugin-sdk/server`:
+The server module's default export is `definePlugin(...)` from `@fdash-app/plugin-sdk/server`:
 
 ```ts
-import { actions, definePlugin } from "@fdash/plugin-sdk/server";
+import { actions, definePlugin } from "@fdash-app/plugin-sdk/server";
 
 export default definePlugin({
   requires: ["commands", "tasks", "files.read", "job.progress"],
@@ -388,10 +388,10 @@ A viewer is a plain HTML page (`ui/index.html` with its script) that fdash shows
 `<iframe sandbox="allow-scripts">` with a strict Content-Security-Policy: scripts only from the
 plugin's own files, no cookies, no access to fdash's page. It needs `frame.v1`, and
 `permissions.fs: "read"` to read files. The page talks to fdash only through
-`@fdash/plugin-sdk/web`, bundled into the page:
+`@fdash-app/plugin-sdk/web`, bundled into the page:
 
 ```ts
-import { connect } from "@fdash/plugin-sdk/web";
+import { connect } from "@fdash-app/plugin-sdk/web";
 
 const page = await connect(window); // theme applied, fdash's keys forwarded
 const file = page.file; // { path, displayName, size?, mimeType? }
@@ -481,18 +481,18 @@ The template's `npm run package` packs it like any file under `dist/`.
 - Loading a component takes about half a second and a Wasm plugin process uses about 110 MB of
   memory, against about 40 MB for a JavaScript plugin, because fdash generates the component's
   JavaScript bindings when the process starts (ADR-0037).
-- The SDK's test harness (`@fdash/plugin-sdk/testing`) runs JavaScript plugins only; test a
+- The SDK's test harness (`@fdash-app/plugin-sdk/testing`) runs JavaScript plugins only; test a
   component's logic with your language's tests and the component through a local fdash.
 - Panic messages are not shown (`panic = "abort"` on `wasm32-unknown-unknown`); log with
   `log.write` before returning an error.
 
 ## Testing with the harness
 
-`@fdash/plugin-sdk/testing` runs your server module in memory with the harness playing fdash, so
+`@fdash-app/plugin-sdk/testing` runs your server module in memory with the harness playing fdash, so
 contract tests need no fdash, processes or disk:
 
 ```ts
-import { createPluginHarness } from "@fdash/plugin-sdk/testing";
+import { createPluginHarness } from "@fdash-app/plugin-sdk/testing";
 import manifest from "../manifest.json" with { type: "json" };
 import plugin from "./server.ts";
 
@@ -558,7 +558,7 @@ is installed already.
   and check before using; a plugin that `requires` it is not started on an older fdash, with a
   clear reason, instead of failing on a call.
 - **The manifest format** is `manifestVersion` 1; unknown fields need the `x-` prefix.
-- `@fdash/plugin-sdk` brings `@fdash/contracts` at the same version as its dependency; import
+- `@fdash-app/plugin-sdk` brings `@fdash-app/contracts` at the same version as its dependency; import
   only the SDK.
 
 ## Not available yet

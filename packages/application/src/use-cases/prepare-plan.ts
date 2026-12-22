@@ -13,7 +13,7 @@ import {
   type Result,
   type UserIdentity,
   type VfsPath,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 import type { StoredPlan } from "../ports/plan-store.ts";
 import type { JobDeps } from "./job-deps.ts";
 import { checkPlanAccess, checkPlanPaths, validateWithRoots } from "./plan-checks.ts";

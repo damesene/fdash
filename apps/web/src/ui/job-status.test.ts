@@ -1,4 +1,4 @@
-import type { JobDto } from "@fdash/contracts";
+import type { JobDto } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
 import { createI18n } from "../i18n/i18n.ts";
 import { statusText } from "./job-status.ts";

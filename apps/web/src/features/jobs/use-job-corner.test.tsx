@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
-import type { JobDto } from "@fdash/contracts";
-import { JOB_CHIP_LINGER_MS } from "@fdash/web-core";
+import type { JobDto } from "@fdash-app/contracts";
+import { JOB_CHIP_LINGER_MS } from "@fdash-app/web-core";
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useJobCorner } from "./use-job-corner.ts";

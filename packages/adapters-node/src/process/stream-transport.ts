@@ -1,5 +1,5 @@
 import type { Readable, Writable } from "node:stream";
-import type { IncomingBinaryStream, MessageTransport, OutgoingBinaryStream } from "@fdash/application";
+import type { IncomingBinaryStream, MessageTransport, OutgoingBinaryStream } from "@fdash-app/application";
 
 /**
  * Binary frames on a dedicated pipe: `[u32 streamId][u32 length][length raw bytes]`, big endian.

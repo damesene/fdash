@@ -1,5 +1,5 @@
-import type { PluginDto } from "@fdash/contracts";
-import { ICON_NAMES } from "@fdash/ui-kit";
+import type { PluginDto } from "@fdash-app/contracts";
+import { ICON_NAMES } from "@fdash-app/ui-kit";
 import {
   BROWSE_COMMANDS,
   COMMAND_ICONS,
@@ -11,7 +11,7 @@ import {
   pluginCommands,
   type WorkspaceState,
   workspaceReducer,
-} from "@fdash/web-core";
+} from "@fdash-app/web-core";
 import { describe, expect, it } from "vitest";
 import { createI18n } from "../i18n/i18n.ts";
 import { commandView, iconOf } from "./command-icon.ts";

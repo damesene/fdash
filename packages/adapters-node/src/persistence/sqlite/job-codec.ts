@@ -1,5 +1,5 @@
-import { PathSegmentSchema, VfsPathSchema } from "@fdash/contracts";
-import { fromPathDto, operationFromDto, operationToDto, toPathDto } from "@fdash/core-api/wire";
+import { PathSegmentSchema, VfsPathSchema } from "@fdash-app/contracts";
+import { fromPathDto, operationFromDto, operationToDto, toPathDto } from "@fdash-app/core-api/wire";
 import {
   createPlan,
   type DomainError,
@@ -15,7 +15,7 @@ import {
   type Plan,
   type PlanId,
   type Result,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 import { z } from "zod";
 import { defineVersionedFormat, type VersionedFormat } from "../../storage/versioned-format.ts";
 

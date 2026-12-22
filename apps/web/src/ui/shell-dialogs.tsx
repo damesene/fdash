@@ -1,5 +1,5 @@
-import type { ConflictPolicyDto, RootDto, UserSettingsDto, VfsPathDto } from "@fdash/contracts";
-import { Dialog, Menu } from "@fdash/ui-kit";
+import type { ConflictPolicyDto, RootDto, UserSettingsDto, VfsPathDto } from "@fdash-app/contracts";
+import { Dialog, Menu } from "@fdash-app/ui-kit";
 import {
   activeTab,
   allTabs,
@@ -10,7 +10,7 @@ import {
   type Keymap,
   pluginBarCommandIds,
   type SelectionInfo,
-} from "@fdash/web-core";
+} from "@fdash-app/web-core";
 import type { TFunction } from "i18next";
 import type { useClipboard } from "../features/clipboard/use-clipboard.ts";
 import type { useFileActions } from "../features/files/use-file-actions.ts";

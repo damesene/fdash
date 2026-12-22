@@ -7,7 +7,7 @@ import {
   type UserId,
   type UserIdentity,
   VfsPath,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 import type { AccessPolicy } from "../ports/access-policy.ts";
 import type { Clock } from "../ports/clock.ts";
 import type { PluginAsset, PluginAssetReader } from "../ports/plugin-asset-reader.ts";

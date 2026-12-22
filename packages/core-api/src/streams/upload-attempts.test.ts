@@ -1,4 +1,4 @@
-import { domainError, type Entry, ok } from "@fdash/domain";
+import { domainError, type Entry, ok } from "@fdash-app/domain";
 import { describe, expect, it } from "vitest";
 import { FailedUpload, MAX_UPLOAD_ATTEMPTS, runRemembered } from "./upload-attempts.ts";
 

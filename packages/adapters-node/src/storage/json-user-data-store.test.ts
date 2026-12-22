@@ -1,8 +1,8 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { RecordingLogger } from "@fdash/application/testing";
-import { defineUserData } from "@fdash/contracts";
-import { OWNER_IDENTITY, unwrap } from "@fdash/domain";
+import { RecordingLogger } from "@fdash-app/application/testing";
+import { defineUserData } from "@fdash-app/contracts";
+import { OWNER_IDENTITY, unwrap } from "@fdash-app/domain";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { createTempDir, type TempDir } from "../test-support/temp-dir.ts";

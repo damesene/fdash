@@ -1,4 +1,4 @@
-import { type PluginModule, pluginRuntime } from "@fdash/contracts";
+import { type PluginModule, pluginRuntime } from "@fdash-app/contracts";
 import { messageOf, PluginCallError, pluginErrorOf } from "../plugin-errors.ts";
 import { type Bindings, generateBindings } from "./bindgen.ts";
 import { ComponentValueError, fromComponent, toComponent } from "./component-values.ts";

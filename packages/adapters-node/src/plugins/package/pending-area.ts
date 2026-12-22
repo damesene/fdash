@@ -1,8 +1,8 @@
 import { mkdir, readdir, rename, rm } from "node:fs/promises";
 import { join } from "node:path";
-import type { AppliedPluginChange, Logger, PendingPluginChange } from "@fdash/application";
-import { PLUGIN_ID_PATTERN } from "@fdash/contracts";
-import { type DomainError, domainError, ok, type Result } from "@fdash/domain";
+import type { AppliedPluginChange, Logger, PendingPluginChange } from "@fdash-app/application";
+import { PLUGIN_ID_PATTERN } from "@fdash-app/contracts";
+import { type DomainError, domainError, ok, type Result } from "@fdash-app/domain";
 import { z } from "zod";
 import { readJsonFile } from "../../storage/atomic-json-file.ts";
 import { manifestFromJson } from "../manifest-mapping.ts";

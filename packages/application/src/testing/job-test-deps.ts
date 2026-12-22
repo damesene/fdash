@@ -1,4 +1,4 @@
-import { domainError, err } from "@fdash/domain";
+import { domainError, err } from "@fdash-app/domain";
 import { JobCoordinator } from "../jobs/job-coordinator.ts";
 import { PluginManager } from "../plugins/plugin-manager.ts";
 import type { Clock } from "../ports/clock.ts";

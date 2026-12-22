@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import type { JobDto } from "@fdash/contracts";
+import type { JobDto } from "@fdash-app/contracts";
 import { cleanup, fireEvent, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { WorkspaceStore } from "../../features/workspace/workspace-store.ts";

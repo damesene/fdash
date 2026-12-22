@@ -1,5 +1,5 @@
-import type { JobDto } from "@fdash/contracts";
-import { retryCommands } from "@fdash/web-core";
+import type { JobDto } from "@fdash-app/contracts";
+import { retryCommands } from "@fdash-app/web-core";
 import { errorText } from "../../features/errors/error-text.ts";
 import type { ModuleHost, ModuleInstance } from "../web-module.ts";
 

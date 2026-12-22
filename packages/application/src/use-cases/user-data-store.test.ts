@@ -1,4 +1,4 @@
-import { OWNER_IDENTITY, type UserIdentity, unwrap } from "@fdash/domain";
+import { OWNER_IDENTITY, type UserIdentity, unwrap } from "@fdash-app/domain";
 import { describe, expect, it } from "vitest";
 import { FakeClock } from "../testing/fake-clock.ts";
 import { FixedAccessPolicy } from "../testing/fixed-access-policy.ts";

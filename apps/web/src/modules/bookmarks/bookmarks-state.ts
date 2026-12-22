@@ -1,5 +1,5 @@
-import type { BookmarkDto, VfsPathDto } from "@fdash/contracts";
-import type { PanelIndex } from "@fdash/web-core";
+import type { BookmarkDto, VfsPathDto } from "@fdash-app/contracts";
+import type { PanelIndex } from "@fdash-app/web-core";
 import type { ModuleHost } from "../web-module.ts";
 
 /** The hotlist while open: the panel whose active tab it acts on and where it is anchored. */

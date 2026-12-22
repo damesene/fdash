@@ -1,4 +1,4 @@
-import type { PluginModule, pluginRuntime } from "@fdash/contracts";
+import type { PluginModule, pluginRuntime } from "@fdash-app/contracts";
 import { readIn } from "./streams.ts";
 import { concatBytes, utf8Text } from "./utf8.ts";
 

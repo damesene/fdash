@@ -6,7 +6,7 @@ import type { WitModel } from "./wit-model.ts";
 export function emitIndex(): string {
   return [
     GENERATED_HEADER,
-    "/** The plugin runtime interface (ADR-0023), exported by `@fdash/contracts` as `pluginRuntime`. */",
+    "/** The plugin runtime interface (ADR-0023), exported by `@fdash-app/contracts` as `pluginRuntime`. */",
     'export * from "./plugin-runtime-component.ts";',
     'export * from "./plugin-runtime-guest-methods.ts";',
     'export * from "./plugin-runtime-host-methods.ts";',
@@ -55,9 +55,9 @@ export function emitTypesTest(model: WitModel): string {
 export function emitSdkTypes(model: WitModel): string {
   return [
     GENERATED_HEADER,
-    'import type { pluginRuntime } from "@fdash/contracts";',
+    'import type { pluginRuntime } from "@fdash-app/contracts";',
     "",
-    "// The plugin runtime interface as plugins program against it; see @fdash/contracts `pluginRuntime`.",
+    "// The plugin runtime interface as plugins program against it; see @fdash-app/contracts `pluginRuntime`.",
     ...exportedTypeNames(model).map((name) => `export type ${name} = pluginRuntime.${name};`),
     "",
   ].join("\n");

@@ -1,9 +1,9 @@
 /**
  * A server process for the restart test of the isolation suite: it starts a copy whose target
  * exists, waits until the job asks, prints the job id as one JSON line, and then waits to be
- * killed. Run with `node --conditions=@fdash/source isolation-server.ts <dir>`.
+ * killed. Run with `node --conditions=@fdash-app/source isolation-server.ts <dir>`.
  */
-import { OWNER_IDENTITY, unwrap, VfsPath } from "@fdash/domain";
+import { OWNER_IDENTITY, unwrap, VfsPath } from "@fdash-app/domain";
 import { createIsolationCore, untilStatus } from "./isolation-core.ts";
 
 const dir = process.argv[2];

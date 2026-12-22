@@ -1,4 +1,4 @@
-import type { DomainError, Result, UserId } from "@fdash/domain";
+import type { DomainError, Result, UserId } from "@fdash-app/domain";
 
 /**
  * The scope of a plugin key-value entry (ADR-0020): `global` is shared by every user of the

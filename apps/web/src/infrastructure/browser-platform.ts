@@ -1,4 +1,4 @@
-import type { KeyEventLike, Platform } from "@fdash/web-core";
+import type { KeyEventLike, Platform } from "@fdash-app/web-core";
 import { BrowserNavigationHistory } from "./browser-navigation-history.ts";
 import { connectFrame } from "./frame-channel.ts";
 import { randomUuid } from "./random-uuid.ts";

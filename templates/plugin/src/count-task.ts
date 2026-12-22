@@ -4,7 +4,7 @@ import {
   type Report,
   type TaskContext,
   type VfsPath,
-} from "@fdash/plugin-sdk/server";
+} from "@fdash-app/plugin-sdk/server";
 import { displayName } from "./paths.ts";
 import { WordCounter } from "./word-counter.ts";
 

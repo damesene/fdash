@@ -1,4 +1,4 @@
-import type { Job } from "@fdash/domain";
+import type { Job } from "@fdash-app/domain";
 import type { JobQuestion } from "../jobs.ts";
 import type { PluginTaskSupport } from "../plugins/plugin-tasks.ts";
 import type { Clock } from "../ports/clock.ts";

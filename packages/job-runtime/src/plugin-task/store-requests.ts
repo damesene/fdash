@@ -1,6 +1,6 @@
-import { type RuntimeOutcome, runtimeError } from "@fdash/adapters-node";
-import type { PluginStoreRequest } from "@fdash/application";
-import { pluginRuntime, type WorkerToSupervisor } from "@fdash/contracts";
+import { type RuntimeOutcome, runtimeError } from "@fdash-app/adapters-node";
+import type { PluginStoreRequest } from "@fdash-app/application";
+import { pluginRuntime, type WorkerToSupervisor } from "@fdash-app/contracts";
 
 /** The supervisor's answer to a `storeRequest`. */
 export interface StoreResultMessage {

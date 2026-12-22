@@ -7,7 +7,7 @@ import {
   type Result,
   type UserIdentity,
   type VfsPath,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 import type { CancellationSignal } from "../ports/cancellation-signal.ts";
 import type { VfsProvider } from "../ports/vfs-provider.ts";
 import { type ReadDeps, readableProvider } from "./read-access.ts";

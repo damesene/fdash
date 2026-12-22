@@ -1,11 +1,11 @@
-import type { JobQuestion } from "@fdash/application";
+import type { JobQuestion } from "@fdash-app/application";
 import type {
   ErrorBody,
   JobProgressSchema,
   JobQuestionSchema,
   JobResultSchema,
   WorkerStep,
-} from "@fdash/contracts";
+} from "@fdash-app/contracts";
 import {
   type DomainError,
   domainError,
@@ -16,7 +16,7 @@ import {
   ok,
   type Result,
   type StepRef,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 import type { z } from "zod";
 import { fromPathDto, toPathDto } from "./path-dto.ts";
 

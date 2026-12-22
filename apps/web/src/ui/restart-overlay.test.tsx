@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
-import type { RestartStateDto } from "@fdash/contracts";
-import type { CoreClient } from "@fdash/web-core";
+import type { RestartStateDto } from "@fdash-app/contracts";
+import type { CoreClient } from "@fdash-app/web-core";
 import { cleanup, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { renderWithApp } from "../test-support/render.tsx";

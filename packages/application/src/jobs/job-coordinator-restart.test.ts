@@ -9,7 +9,7 @@ import {
   parseRootId,
   unwrap,
   VfsPath,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 import { describe, expect, it } from "vitest";
 import { FakeClock } from "../testing/fake-clock.ts";
 import { FakeWorkerPool } from "../testing/fake-job-control.ts";

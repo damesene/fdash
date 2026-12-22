@@ -1,4 +1,4 @@
-import type { CoreClient } from "@fdash/web-core";
+import type { CoreClient } from "@fdash-app/web-core";
 import { QueryClient } from "@tanstack/react-query";
 import { userDataAccess } from "../features/user-data/user-data-sync.ts";
 import type { WorkspaceStore } from "../features/workspace/workspace-store.ts";

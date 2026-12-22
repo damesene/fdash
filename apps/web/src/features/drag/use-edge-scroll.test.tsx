@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { edgeScrollStep } from "@fdash/ui-kit";
+import { edgeScrollStep } from "@fdash-app/ui-kit";
 import { cleanup, render, renderHook, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type EdgeScrollProbe, useEdgeScroll } from "./use-edge-scroll.ts";

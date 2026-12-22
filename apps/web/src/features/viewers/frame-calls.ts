@@ -1,5 +1,11 @@
-import { type ErrorBody, formatPathText, type VfsPathDto } from "@fdash/contracts";
-import type { ClientResult, CoreClient, CoreClientError, FrameCallResult, FrameCalls } from "@fdash/web-core";
+import { type ErrorBody, formatPathText, type VfsPathDto } from "@fdash-app/contracts";
+import type {
+  ClientResult,
+  CoreClient,
+  CoreClientError,
+  FrameCallResult,
+  FrameCalls,
+} from "@fdash-app/web-core";
 
 /** Runs a plugin command on one file, like the file menu does (the shell adds what it knows). */
 export type RunOnFile = (pluginId: string, commandId: string, file: VfsPathDto) => void;

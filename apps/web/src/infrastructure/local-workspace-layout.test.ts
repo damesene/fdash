@@ -1,4 +1,4 @@
-import { createWorkspace, DEFAULT_TAB_DEFAULTS, encodeWorkspaceLayout } from "@fdash/web-core";
+import { createWorkspace, DEFAULT_TAB_DEFAULTS, encodeWorkspaceLayout } from "@fdash-app/web-core";
 import { describe, expect, it } from "vitest";
 import type { KeyValueStorage } from "./local-device-settings.ts";
 import {

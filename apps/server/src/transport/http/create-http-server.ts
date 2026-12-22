@@ -1,17 +1,17 @@
 import { access } from "node:fs/promises";
 import { join, relative, sep } from "node:path";
 import fastifyStatic from "@fastify/static";
-import { SystemClock } from "@fdash/adapters-node";
-import type { Clock } from "@fdash/application";
+import { SystemClock } from "@fdash-app/adapters-node";
+import type { Clock } from "@fdash-app/application";
 import {
   API_PREFIX,
   API_VERSION,
   API_VERSION_HEADER,
   BUILD_VERSION_HEADER,
   decodeQuery,
-} from "@fdash/contracts";
-import { type Core, createCoreApi, JSON_ROUTE_NAMES } from "@fdash/core-api";
-import { domainError } from "@fdash/domain";
+} from "@fdash-app/contracts";
+import { type Core, createCoreApi, JSON_ROUTE_NAMES } from "@fdash-app/core-api";
+import { domainError } from "@fdash-app/domain";
 import Fastify, { type FastifyInstance } from "fastify";
 import { type EventSocketOptions, registerEventSocket } from "../ws/register-event-socket.ts";
 import { type HttpContext, registerRoute, sendError } from "./register-route.ts";
@@ -43,7 +43,7 @@ const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 const INVALID_QUERY: Record<string, string> = Object.freeze({});
 
 /**
- * The HTTP transport: a thin Fastify layer over the transport-neutral core API (`@fdash/core-api`).
+ * The HTTP transport: a thin Fastify layer over the transport-neutral core API (`@fdash-app/core-api`).
  * It owns only what is HTTP: routing, headers, the CSRF and Origin rules, status codes, streamed
  * bodies, WebSocket framing and the web app's files. Knows nothing about how the core was built,
  * so a desktop shell can serve the same core API over a different transport.

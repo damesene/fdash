@@ -1,4 +1,4 @@
-import { definePlugin } from "@fdash/plugin-sdk/server";
+import { definePlugin } from "@fdash-app/plugin-sdk/server";
 import { packCommand, unpackCommand, unpackLaterCommand } from "./commands.ts";
 import { pack } from "./pack.ts";
 import { unpack } from "./unpack.ts";
@@ -7,7 +7,7 @@ import { openZipFolder } from "./zip-folder.ts";
 /**
  * Built-in zip plugin (M5): browse `.zip` archives as read-only folders, copy files out of them,
  * unpack them (at once, or later through a job waiting on the jobs bar) and pack files and folders
- * into new archives. Only `@fdash/plugin-sdk` is used; the
+ * into new archives. Only `@fdash-app/plugin-sdk` is used; the
  * format code is in `zip/`.
  */
 export default definePlugin({

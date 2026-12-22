@@ -1,4 +1,4 @@
-import type { PathSegment } from "@fdash/plugin-sdk/server";
+import type { PathSegment } from "@fdash-app/plugin-sdk/server";
 import { decodeBase64, encodeBase64 } from "./base64.ts";
 import { decodeCp437 } from "./cp437.ts";
 import { Crc32 } from "./crc32.ts";

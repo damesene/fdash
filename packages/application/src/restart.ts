@@ -1,4 +1,4 @@
-import { type DomainError, domainError, err, ok, type Result } from "@fdash/domain";
+import { type DomainError, domainError, err, ok, type Result } from "@fdash-app/domain";
 
 /**
  * Controlled restart of the application (brief 8.4). Installing, upgrading and removing plugins take

@@ -1,4 +1,4 @@
-import { API_PREFIX, routes } from "@fdash/contracts";
+import { API_PREFIX, routes } from "@fdash-app/contracts";
 import type { FastifyInstance } from "fastify";
 import { sendContent, startStream } from "../content-response.ts";
 import {

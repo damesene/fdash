@@ -1,4 +1,4 @@
-import type { EntryDto } from "@fdash/contracts";
+import type { EntryDto } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
 import { workspaceReducer } from "../workspace/workspace.ts";
 import { activeTab, createWorkspace, type WorkspaceState } from "../workspace/workspace-state.ts";

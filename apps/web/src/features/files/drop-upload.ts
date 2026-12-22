@@ -1,4 +1,4 @@
-import type { VfsPathDto } from "@fdash/contracts";
+import type { VfsPathDto } from "@fdash-app/contracts";
 import type { DroppedItems } from "../drag/drag-environment.ts";
 import type { UploadItems } from "./upload-job.ts";
 

@@ -8,7 +8,7 @@ import {
   IconButton,
   type IconSource,
   SortableList,
-} from "@fdash/ui-kit";
+} from "@fdash-app/ui-kit";
 import {
   ACTION_BAR_MODES,
   type ActionBarMode,
@@ -24,7 +24,7 @@ import {
   reorderPresentActionBar,
   sameActionBarOrder,
   shownOnBar,
-} from "@fdash/web-core";
+} from "@fdash-app/web-core";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 

@@ -1,5 +1,5 @@
-import type { DomainError, Entry, Result } from "@fdash/domain";
-import { domainError } from "@fdash/domain";
+import type { DomainError, Entry, Result } from "@fdash-app/domain";
+import { domainError } from "@fdash-app/domain";
 
 /** A failed upload, thrown through the idempotency cache so it is not remembered. */
 export class FailedUpload extends Error {

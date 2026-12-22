@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { RecordingLogger } from "@fdash/application/testing";
+import { RecordingLogger } from "@fdash-app/application/testing";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createTempDir, type TempDir } from "../test-support/temp-dir.ts";
 import { FsPluginDiscovery } from "./fs-plugin-discovery.ts";

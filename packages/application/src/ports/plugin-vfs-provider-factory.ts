@@ -1,4 +1,4 @@
-import type { DomainError, MountSpec, Result, VfsPath } from "@fdash/domain";
+import type { DomainError, MountSpec, Result, VfsPath } from "@fdash-app/domain";
 import type { CancellationSignal } from "./cancellation-signal.ts";
 import type { VfsProvider } from "./vfs-provider.ts";
 

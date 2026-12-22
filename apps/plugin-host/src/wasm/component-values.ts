@@ -1,4 +1,4 @@
-import { pluginRuntime } from "@fdash/contracts";
+import { pluginRuntime } from "@fdash-app/contracts";
 
 type ComponentType = pluginRuntime.ComponentType;
 type Body = pluginRuntime.ComponentTypeBody;

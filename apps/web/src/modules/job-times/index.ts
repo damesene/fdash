@@ -5,7 +5,7 @@
  * import; `modules/registry.ts` does. See web-core's `modules/job-times/index.ts` for how to remove
  * the module.
  */
-import { jobTime } from "@fdash/web-core";
+import { jobTime } from "@fdash-app/web-core";
 import type { WebModule } from "../web-module.ts";
 
 export const JOB_TIMES_WEB_MODULE: WebModule = {

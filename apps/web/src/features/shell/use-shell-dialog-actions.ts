@@ -1,4 +1,4 @@
-import type { DeviceSettings, UploadFile } from "@fdash/web-core";
+import type { DeviceSettings, UploadFile } from "@fdash-app/web-core";
 import type { TFunction } from "i18next";
 import { useState } from "react";
 import { failureText } from "../errors/error-text.ts";

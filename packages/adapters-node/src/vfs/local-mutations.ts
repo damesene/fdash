@@ -1,5 +1,5 @@
 import { lstat, mkdir, readdir, rename, rmdir, symlink, unlink } from "node:fs/promises";
-import type { ByteSource, Confinement, WriteOptions } from "@fdash/application";
+import type { ByteSource, Confinement, WriteOptions } from "@fdash-app/application";
 import {
   type DomainError,
   domainError,
@@ -9,7 +9,7 @@ import {
   type Result,
   type RootCapabilities,
   type VfsPath,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 import { createError, fsError } from "./fs-error.ts";
 import type { Location } from "./location.ts";
 import { lstatOrUndefined } from "./lstat-or-undefined.ts";

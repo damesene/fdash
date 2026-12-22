@@ -1,5 +1,5 @@
-import type { PluginDto, StagedPluginDto } from "@fdash/contracts";
-import type { ClientResult, CoreClientError, UploadFile } from "@fdash/web-core";
+import type { PluginDto, StagedPluginDto } from "@fdash-app/contracts";
+import type { ClientResult, CoreClientError, UploadFile } from "@fdash-app/web-core";
 import { useQueryClient } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
 import { useCallback, useState } from "react";

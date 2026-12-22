@@ -9,9 +9,9 @@ import type {
   PluginHostSpec,
   PluginStoreAccess,
   ProcessLauncher,
-} from "@fdash/application";
-import { pluginHostArgs, type pluginRuntime } from "@fdash/contracts";
-import { type DomainError, domainError, err, ok, type Result } from "@fdash/domain";
+} from "@fdash-app/application";
+import { pluginHostArgs, type pluginRuntime } from "@fdash-app/contracts";
+import { type DomainError, domainError, err, ok, type Result } from "@fdash-app/domain";
 import type { PoolTimers } from "../process/worker-pool-options.ts";
 import { PluginHostProcess } from "./plugin-host-process.ts";
 import { fromRuntimeAction } from "./runtime-actions.ts";

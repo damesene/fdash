@@ -13,7 +13,7 @@ import {
   type StepRef,
   type UserId,
   VfsPath,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 import { DRAFT_FORMAT, draftFromStored, draftToStored } from "./draft-codec.ts";
 import {
   decodeColumn,

@@ -1,4 +1,4 @@
-import { Banner, UiRoot } from "@fdash/ui-kit";
+import { Banner, UiRoot } from "@fdash-app/ui-kit";
 import {
   activeTab,
   backEndsSelection,
@@ -12,7 +12,7 @@ import {
   type QuestionState,
   questionToAsk,
   shownTabId,
-} from "@fdash/web-core";
+} from "@fdash-app/web-core";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useClipboard } from "../features/clipboard/use-clipboard.ts";

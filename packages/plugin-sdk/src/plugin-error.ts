@@ -1,4 +1,4 @@
-import type { pluginRuntime } from "@fdash/contracts";
+import type { pluginRuntime } from "@fdash-app/contracts";
 
 /** An error a handler throws for an expected failure; the core shows its message. */
 export function pluginError(

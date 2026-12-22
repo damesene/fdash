@@ -5,7 +5,7 @@
  * `jobs.toggle` has a default key.
  */
 
-import type { JobDto } from "@fdash/contracts";
+import type { JobDto } from "@fdash-app/contracts";
 import type { CommandIcon } from "../commands/command-icons.ts";
 import type { Command } from "../commands/command-registry.ts";
 import { ENABLED_MODULES } from "../modules/registry.ts";

@@ -1,4 +1,4 @@
-import { AppMenuButton, TitleBar } from "@fdash/ui-kit";
+import { AppMenuButton, TitleBar } from "@fdash-app/ui-kit";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { APP_ICON_SRC } from "../app-icon.ts";

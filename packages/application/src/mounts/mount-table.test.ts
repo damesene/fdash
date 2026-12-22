@@ -1,4 +1,4 @@
-import { type JobId, type RootKey, unwrap, VfsPath } from "@fdash/domain";
+import { type JobId, type RootKey, unwrap, VfsPath } from "@fdash-app/domain";
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {

@@ -1,4 +1,4 @@
-import { type RootId, unwrap, VfsPath } from "@fdash/domain";
+import { type RootId, unwrap, VfsPath } from "@fdash-app/domain";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { ByteSource } from "../ports/vfs-provider.ts";
 import { FakeClock } from "./fake-clock.ts";

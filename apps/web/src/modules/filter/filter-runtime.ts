@@ -15,7 +15,7 @@ import {
   setFilter,
   type TabState,
   typeInFilter,
-} from "@fdash/web-core";
+} from "@fdash-app/web-core";
 import { createElement, type ReactNode } from "react";
 
 type BrowseCommandOf = Command<BrowseContext>;

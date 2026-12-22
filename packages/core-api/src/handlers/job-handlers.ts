@@ -1,4 +1,4 @@
-import { type JobId, type JobStatus, ok } from "@fdash/domain";
+import { type JobId, type JobStatus, ok } from "@fdash-app/domain";
 import type { JsonHandlers } from "../dispatch/api-types.ts";
 import type { HandlerContext } from "../dispatch/handler-context.ts";
 import { toJobDto } from "../mapping/dto-mappers.ts";

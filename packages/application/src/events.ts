@@ -1,4 +1,4 @@
-import type { Job, JobId, JobProgress, UserId, VfsPath } from "@fdash/domain";
+import type { Job, JobId, JobProgress, UserId, VfsPath } from "@fdash-app/domain";
 import type { JobQuestion } from "./jobs.ts";
 import type { RestartView } from "./restart.ts";
 

@@ -1,4 +1,4 @@
-import type { PluginModule, VfsPath } from "@fdash/plugin-sdk/server";
+import type { PluginModule, VfsPath } from "@fdash-app/plugin-sdk/server";
 import { describe, expect, it } from "vitest";
 import plugin from "./server.ts";
 import { caller, fakeHost, path, runtime, text } from "./test-support/fake-host.ts";

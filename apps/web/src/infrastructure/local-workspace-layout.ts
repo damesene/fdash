@@ -1,4 +1,4 @@
-import type { StoredWorkspaceLayout, WorkspaceLayoutStore } from "@fdash/web-core";
+import type { StoredWorkspaceLayout, WorkspaceLayoutStore } from "@fdash-app/web-core";
 import { browserStorage, type KeyValueStorage } from "./local-device-settings.ts";
 
 /** Key of the workspace in `localStorage`. */

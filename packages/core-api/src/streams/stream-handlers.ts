@@ -6,9 +6,9 @@ import type {
   FileContent,
   IdempotencyCache,
   PluginAsset,
-} from "@fdash/application";
-import { type EntryDto, type JobDto, type Routes, routes, type StagedPluginDto } from "@fdash/contracts";
-import { type DomainError, decodeSegment, type Entry, type JobId, ok, type Result } from "@fdash/domain";
+} from "@fdash-app/application";
+import { type EntryDto, type JobDto, type Routes, routes, type StagedPluginDto } from "@fdash-app/contracts";
+import { type DomainError, decodeSegment, type Entry, type JobId, ok, type Result } from "@fdash-app/domain";
 import type { RouteInput } from "../dispatch/api-types.ts";
 import type { HandlerContext } from "../dispatch/handler-context.ts";
 import { idempotencyScope, readIdempotencyKey } from "../dispatch/idempotency.ts";

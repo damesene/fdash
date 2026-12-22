@@ -1,4 +1,4 @@
-import { type ByteSource, ByteSourceError, type VfsProvider } from "@fdash/application";
+import { type ByteSource, ByteSourceError, type VfsProvider } from "@fdash-app/application";
 import {
   type DomainError,
   domainError,
@@ -9,7 +9,7 @@ import {
   type StepRef,
   stepRef,
   type VfsPath,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 import { counted } from "./byte-sources.ts";
 import type { ExecutionState } from "./execution-state.ts";
 import type { OperationIo, OutputSink, PluginOperationStep } from "./types.ts";

@@ -1,4 +1,4 @@
-import type { ClientResult, CoreClientError } from "@fdash/web-core";
+import type { ClientResult, CoreClientError } from "@fdash-app/web-core";
 
 /** A failed core call as an exception, for TanStack Query (which expects rejected promises). */
 export class CoreCallError extends Error {

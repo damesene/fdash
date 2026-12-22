@@ -111,7 +111,7 @@ recommendation with confidence, the default used if unanswered, and how hard it 
   - A. JavaScript only (brief as written). Pros: simplest for authors and for M5. Cons: one language;
     a later Wasm format is a breaking change or a second SDK added afterwards.
   - B. Both formats behind one interface: the plugin API is defined once (WIT, generated from or
-    together with the `@fdash/contracts` plugin RPC schemas); the TypeScript SDK is generated from it;
+    together with the `@fdash-app/contracts` plugin RPC schemas); the TypeScript SDK is generated from it;
     the manifest names the runtime (`js` runs natively in the Node plugin host, `wasm` runs as a
     component); both pass the same data-driven contract tests. Pros: any language, stronger sandbox,
     Rust-ready. Cons: M5 grows (estimate 1 to 2 weeks), Wasm debugging is weaker.

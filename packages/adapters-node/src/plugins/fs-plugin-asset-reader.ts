@@ -1,7 +1,7 @@
 import { open, realpath, stat } from "node:fs/promises";
 import { join, relative, sep } from "node:path";
-import type { ByteSource, PluginAsset, PluginAssetReader } from "@fdash/application";
-import { type DomainError, domainError, err, ok, type Result } from "@fdash/domain";
+import type { ByteSource, PluginAsset, PluginAssetReader } from "@fdash-app/application";
+import { type DomainError, domainError, err, ok, type Result } from "@fdash-app/domain";
 
 const READ_CHUNK = 256 * 1024;
 

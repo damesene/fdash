@@ -1,5 +1,5 @@
-import { FunctionKeyBar } from "@fdash/ui-kit";
-import { functionKeyItems } from "@fdash/web-core";
+import { FunctionKeyBar } from "@fdash-app/ui-kit";
+import { functionKeyItems } from "@fdash-app/web-core";
 import { useTranslation } from "react-i18next";
 import { commandView } from "../../command-icon.ts";
 import type { BarModel } from "../layout-props.ts";

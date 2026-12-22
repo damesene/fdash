@@ -1,4 +1,4 @@
-import type { JobDto } from "@fdash/contracts";
+import type { JobDto } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
 import { createFormatters } from "../../features/panel/format.ts";
 import { JOB_TIMES_WEB_MODULE } from "./index.ts";

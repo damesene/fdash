@@ -1,4 +1,4 @@
-import { ENABLED_MODULES, type WebManifestMembers } from "@fdash/web-core";
+import { ENABLED_MODULES, type WebManifestMembers } from "@fdash-app/web-core";
 import { type ShareTargetRoute, shareTargetRoute } from "./service-worker/sw-routing.ts";
 
 /**

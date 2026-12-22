@@ -1,7 +1,7 @@
 # Zip archives (built-in plugin `archive-zip`)
 
 Opens `.zip` files as read-only folders and packs and unpacks them. It uses only the plugin SDK
-(`@fdash/plugin-sdk/server`) and runs in a plugin process like any external plugin.
+(`@fdash-app/plugin-sdk/server`) and runs in a plugin process like any external plugin.
 
 ## What it does
 
@@ -42,4 +42,4 @@ and More list them in an "Archive" submenu (owner decision 2026-12-21).
 | `src/commands.ts`    | Commands that build the plans                                     |
 | `src/server.test.ts` | The plugin against a fake host: browse, copy out, unpack and pack |
 
-Build: `pnpm --filter @fdash/plugin-archive-zip build` (Vite bundle `dist/server.js`).
+Build: `pnpm --filter @fdash-app/plugin-archive-zip build` (Vite bundle `dist/server.js`).

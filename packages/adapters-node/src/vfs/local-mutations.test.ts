@@ -11,7 +11,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import { type ByteSource, ByteSourceError } from "@fdash/application";
+import { type ByteSource, ByteSourceError } from "@fdash-app/application";
 import {
   domainError,
   type EntryName,
@@ -20,7 +20,7 @@ import {
   parseRootId,
   unwrap,
   VfsPath,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createTempDir, type TempDir } from "../test-support/temp-dir.ts";
 import { LocalRootRegistry, probeWritableRoot } from "./local-root-registry.ts";

@@ -3,8 +3,8 @@ import {
   FetchHttpClient,
   ForkProcessLauncher,
   LocalRootRegistry,
-} from "@fdash/adapters-node";
-import { WorkerRuntime } from "@fdash/job-runtime";
+} from "@fdash-app/adapters-node";
+import { WorkerRuntime } from "@fdash-app/job-runtime";
 
 /**
  * Entry point of a job worker process, started by the server's WorkerPool. It reaches the

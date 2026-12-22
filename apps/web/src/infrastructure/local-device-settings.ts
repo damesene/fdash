@@ -1,4 +1,4 @@
-import type { DeviceSettingsStore, StoredDeviceSettings } from "@fdash/web-core";
+import type { DeviceSettingsStore, StoredDeviceSettings } from "@fdash-app/web-core";
 
 /** Key of the device settings in `localStorage`. */
 export const DEVICE_SETTINGS_KEY = "fdash.deviceSettings";

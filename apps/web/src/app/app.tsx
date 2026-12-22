@@ -1,5 +1,5 @@
-import { BackEntryProvider } from "@fdash/ui-kit";
-import type { CoreClient, DeviceSettingsStore, Platform, WorkspaceLayoutStore } from "@fdash/web-core";
+import { BackEntryProvider } from "@fdash-app/ui-kit";
+import type { CoreClient, DeviceSettingsStore, Platform, WorkspaceLayoutStore } from "@fdash-app/web-core";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { i18n } from "i18next";
 import { useState } from "react";

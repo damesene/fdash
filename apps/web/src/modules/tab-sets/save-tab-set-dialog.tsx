@@ -1,4 +1,4 @@
-import { Button, Dialog, Field, FormError, Input } from "@fdash/ui-kit";
+import { Button, Dialog, Field, FormError, Input } from "@fdash-app/ui-kit";
 import { useState } from "react";
 import type { TabSetsState } from "./tab-sets-state.ts";
 

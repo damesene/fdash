@@ -1,4 +1,4 @@
-import type { IconName, IconSource } from "@fdash/ui-kit";
+import type { IconName, IconSource } from "@fdash-app/ui-kit";
 import {
   type CommandIcon,
   type CommandRegistry,
@@ -7,7 +7,7 @@ import {
   lookTitle,
   type WhenContextSource,
   whenLookup,
-} from "@fdash/web-core";
+} from "@fdash-app/web-core";
 import type { TFunction } from "i18next";
 
 /**

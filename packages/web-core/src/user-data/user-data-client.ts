@@ -9,7 +9,7 @@ import type {
   UserDataResponseDto,
   UserDataValue,
   UserDocumentDefinition,
-} from "@fdash/contracts";
+} from "@fdash-app/contracts";
 import type { ClientResult, CoreClient, CoreClientError } from "../ports/core-client.ts";
 
 /** A document as last read: its checked value and revision (0: never stored). */

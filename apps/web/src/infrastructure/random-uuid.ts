@@ -1,4 +1,4 @@
-import { formatUuidV4, UUID_V4_BYTES } from "@fdash/web-core";
+import { formatUuidV4, UUID_V4_BYTES } from "@fdash-app/web-core";
 
 /** The parts of Web Crypto a random id needs; either may be missing. */
 interface CryptoLike {

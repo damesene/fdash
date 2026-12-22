@@ -1,4 +1,4 @@
-import type { EntryDto } from "@fdash/contracts";
+import type { EntryDto } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
 import { createTab, DEFAULT_TAB_DEFAULTS, type EntryNameDto } from "../workspace/workspace-state.ts";
 import { entryRows, withParentRow } from "./listing-view.ts";

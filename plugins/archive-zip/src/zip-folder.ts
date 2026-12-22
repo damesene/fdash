@@ -4,7 +4,7 @@ import {
   type PathSegment,
   pluginError,
   type VfsSource,
-} from "@fdash/plugin-sdk/server";
+} from "@fdash-app/plugin-sdk/server";
 import { readZipIndex } from "./zip/central-directory.ts";
 import { readEntry } from "./zip/entry-reader.ts";
 import { ZipFormatError } from "./zip/errors.ts";

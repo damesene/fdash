@@ -42,7 +42,7 @@ folder, no writes, no workers, no child processes).
    `bytes.abort`) are synchronous. jco runs one export of an instance at a time; later calls wait.
 4. **Values are converted with generated tables.** `tooling/wit-codegen` also emits
    `COMPONENT_TYPES`, `COMPONENT_IMPORTS` and `COMPONENT_EXPORTS` (`plugin-runtime-component*.ts`
-   in `@fdash/contracts`, under `pluginRuntime`): every record, enum and variant and every function
+   in `@fdash-app/contracts`, under `pluginRuntime`): every record, enum and variant and every function
    in the form jco gives a component. `component-values.ts` converts between that form and the JSON
    form: `bigint` and safe-integer numbers, kebab-case and camelCase enum values and variant tags,
    JSON text and JSON values for `json`, `undefined` and absent or `null` options. A host failure

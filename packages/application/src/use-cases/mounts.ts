@@ -8,7 +8,7 @@ import {
   type Root,
   type UserIdentity,
   VfsPath,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 import { detectVfsProviders, signatureLength } from "../mounts/detect-vfs-providers.ts";
 import { SOURCE_CHANGED_REASON } from "../mounts/mount-calls.ts";
 import type { VfsProviderDeclaration } from "../plugins.ts";

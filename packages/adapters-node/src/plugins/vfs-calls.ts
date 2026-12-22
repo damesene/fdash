@@ -4,9 +4,9 @@ import {
   type MountPage,
   type PluginGuestCall,
   type PluginGuestResults,
-} from "@fdash/application";
-import type { pluginRuntime } from "@fdash/contracts";
-import { type DomainError, domainError, err, ok, type Result } from "@fdash/domain";
+} from "@fdash-app/application";
+import type { pluginRuntime } from "@fdash-app/contracts";
+import { type DomainError, domainError, err, ok, type Result } from "@fdash-app/domain";
 import type { PluginHostProcess } from "./plugin-host-process.ts";
 import { fromRuntimeSegment, toRuntimeSegment } from "./runtime-mapping.ts";
 import { streamBytes } from "./stream-bytes.ts";

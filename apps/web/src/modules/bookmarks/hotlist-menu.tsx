@@ -1,5 +1,5 @@
-import { Menu, type MenuItem } from "@fdash/ui-kit";
-import { hotlistItems, hotlistTarget } from "@fdash/web-core";
+import { Menu, type MenuItem } from "@fdash-app/ui-kit";
+import { hotlistItems, hotlistTarget } from "@fdash-app/web-core";
 import type { BookmarksState, OpenHotlist } from "./bookmarks-state.ts";
 
 export interface HotlistMenuProps {

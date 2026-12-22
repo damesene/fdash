@@ -8,7 +8,7 @@ import {
   type JobStatus,
   ok,
   type Result,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 import type { PluginTaskSupport } from "../plugins/plugin-tasks.ts";
 import type { PluginTaskOutput } from "../plugins.ts";
 import type { Logger } from "../ports/logger.ts";

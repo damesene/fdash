@@ -1,5 +1,5 @@
-import type { VfsPathDto } from "@fdash/contracts";
-import type { FileListColumn, MenuAnchor, RowClick } from "@fdash/ui-kit";
+import type { VfsPathDto } from "@fdash-app/contracts";
+import type { FileListColumn, MenuAnchor, RowClick } from "@fdash-app/ui-kit";
 import {
   activeTab,
   inSelectionMode,
@@ -11,7 +11,7 @@ import {
   type Row,
   tapRow,
   tapRowIcon,
-} from "@fdash/web-core";
+} from "@fdash-app/web-core";
 import { type RefObject, useRef } from "react";
 import type { PressedRow } from "../features/drag/drag-layer.tsx";
 import { HAPTIC_MS } from "../features/gestures/haptics.ts";

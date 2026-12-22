@@ -5,7 +5,7 @@ import {
   RuntimePeer,
   runtimeError,
   storeRequestOf,
-} from "@fdash/adapters-node";
+} from "@fdash-app/adapters-node";
 import type {
   ChoiceAnswer,
   ChoiceQuestion,
@@ -14,15 +14,15 @@ import type {
   PluginStoreRequest,
   ProcessSpec,
   RootRegistry,
-} from "@fdash/application";
+} from "@fdash-app/application";
 import {
   missingCapabilities,
   type PluginTaskOutput,
   pluginHostArgs,
   pluginRuntime,
   type WorkerJob,
-} from "@fdash/contracts";
-import { type DomainError, domainError, type JobProgress } from "@fdash/domain";
+} from "@fdash-app/contracts";
+import { type DomainError, domainError, type JobProgress } from "@fdash-app/domain";
 import { registryScope, TaskFiles } from "./task-files.ts";
 import { serveHttpFetch } from "./task-http.ts";
 

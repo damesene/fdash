@@ -1,4 +1,4 @@
-import { isUuidV4 } from "@fdash/web-core";
+import { isUuidV4 } from "@fdash-app/web-core";
 import { describe, expect, it, vi } from "vitest";
 import { randomUuid } from "./random-uuid.ts";
 

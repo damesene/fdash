@@ -4,7 +4,7 @@
  * a small menu at the drop point asks "Copy here" or "Move here", unless the device setting "Drop
  * on touch" says to always copy or always move. The drag layer only follows the outcome.
  */
-import type { VfsPathDto } from "@fdash/contracts";
+import type { VfsPathDto } from "@fdash-app/contracts";
 import type { DropTarget } from "./drag-drop.ts";
 import type { DragPointer, DropVerdict } from "./drop-verdict.ts";
 

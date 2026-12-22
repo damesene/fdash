@@ -1,4 +1,4 @@
-import { ActionBarOrderSchema, defineUserData, VfsPathSchema } from "@fdash/contracts";
+import { ActionBarOrderSchema, defineUserData, VfsPathSchema } from "@fdash-app/contracts";
 import { describe, expect, it, vi } from "vitest";
 import type { CoreClient } from "../ports/core-client.ts";
 import { changeDocument, itemsOf, readDocument } from "./user-data-client.ts";

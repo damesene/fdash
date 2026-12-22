@@ -1,5 +1,5 @@
-import { formatPathText, type VfsPathDto } from "@fdash/contracts";
-import type { CoreClient, CoreClientError } from "@fdash/web-core";
+import { formatPathText, type VfsPathDto } from "@fdash-app/contracts";
+import type { CoreClient, CoreClientError } from "@fdash-app/web-core";
 
 /** What mounting a file leads to. */
 export interface MountFileActions {

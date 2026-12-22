@@ -6,9 +6,9 @@ import type {
   PluginHostExitReason,
   PluginStoreAccess,
   PluginStoreRequest,
-} from "@fdash/application";
-import { pluginRuntime } from "@fdash/contracts";
-import { type DomainError, domainError, err, ok, type Result, type UserId } from "@fdash/domain";
+} from "@fdash-app/application";
+import { pluginRuntime } from "@fdash-app/contracts";
+import { type DomainError, domainError, err, ok, type Result, type UserId } from "@fdash-app/domain";
 import type { PoolTimers } from "../process/worker-pool-options.ts";
 import { IncomingStreams } from "./incoming-streams.ts";
 import { fromRuntimeError, toRuntimeError } from "./runtime-mapping.ts";

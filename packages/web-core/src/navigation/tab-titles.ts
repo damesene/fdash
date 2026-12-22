@@ -1,4 +1,4 @@
-import type { RootDto } from "@fdash/contracts";
+import type { RootDto } from "@fdash-app/contracts";
 import type { TabLocation } from "../workspace/workspace-state.ts";
 import { crumbsOf } from "./crumbs.ts";
 

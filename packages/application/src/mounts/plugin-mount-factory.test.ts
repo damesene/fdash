@@ -9,7 +9,7 @@ import {
   type RootId,
   unwrap,
   type VfsPath,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { VfsProviderDeclaration } from "../plugins.ts";
 import type { PluginGuestCall, PluginGuestResults } from "../ports/plugin-host-pool.ts";

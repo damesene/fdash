@@ -5,7 +5,7 @@
  * or retried (`isPendingJob`). When the job ended comes from the job card state (`trackJobCards`),
  * and time is passed in (`now`, milliseconds), so the rule is tested without waiting.
  */
-import type { JobDto } from "@fdash/contracts";
+import type { JobDto } from "@fdash-app/contracts";
 import { endedAt, type JobCardState } from "./job-cards.ts";
 
 /** How long the chip of a job that ended well stays on the jobs bar. */

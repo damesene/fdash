@@ -1,4 +1,4 @@
-import { isValidRange, satisfiesRange } from "@fdash/domain";
+import { isValidRange, satisfiesRange } from "@fdash-app/domain";
 import type { PluginManifestInfo } from "./plugin-manifest.ts";
 
 /** What this fdash offers plugins: SDK versions it implements and host capabilities (ADR-0020). */

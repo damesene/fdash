@@ -1,4 +1,4 @@
-import type { Layout } from "@fdash/web-core";
+import type { Layout } from "@fdash-app/web-core";
 import type { ComponentType } from "react";
 import { DualLayout } from "./dual/dual-layout.tsx";
 import type { LayoutProps } from "./layout-props.ts";

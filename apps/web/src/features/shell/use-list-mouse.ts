@@ -1,4 +1,4 @@
-import { type ListPointerEvent, type MenuAnchor, pointAnchor, type RowClick } from "@fdash/ui-kit";
+import { type ListPointerEvent, type MenuAnchor, pointAnchor, type RowClick } from "@fdash-app/ui-kit";
 import {
   activeTab,
   HOLD_INDICATOR_DELAY_MS,
@@ -19,7 +19,7 @@ import {
   pointerUp,
   RIGHT_HOLD_MENU_MS,
   type Row,
-} from "@fdash/web-core";
+} from "@fdash-app/web-core";
 import { type RefObject, useEffect, useRef, useState } from "react";
 import type { WorkspaceStore } from "../workspace/workspace-store.ts";
 

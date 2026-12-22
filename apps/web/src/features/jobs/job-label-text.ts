@@ -1,5 +1,5 @@
-import type { JobLabelDto } from "@fdash/contracts";
-import { jobLabelLong, jobLabelShort } from "@fdash/web-core";
+import type { JobLabelDto } from "@fdash-app/contracts";
+import { jobLabelLong, jobLabelShort } from "@fdash-app/web-core";
 import type { TFunction } from "i18next";
 
 /**

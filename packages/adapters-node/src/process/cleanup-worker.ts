@@ -1,5 +1,5 @@
-import type { Logger, ProcessLauncher } from "@fdash/application";
-import { WORKER_PROTOCOL_VERSION, type WorkerJob, WorkerToSupervisorSchema } from "@fdash/contracts";
+import type { Logger, ProcessLauncher } from "@fdash-app/application";
+import { WORKER_PROTOCOL_VERSION, type WorkerJob, WorkerToSupervisorSchema } from "@fdash-app/contracts";
 
 export interface CleanupWorkerOptions {
   readonly launcher: ProcessLauncher;

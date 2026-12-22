@@ -1,11 +1,11 @@
-import { formatSegmentDisplay, type PluginDto, type VfsPathDto } from "@fdash/contracts";
+import { formatSegmentDisplay, type PluginDto, type VfsPathDto } from "@fdash-app/contracts";
 import {
   fileTypeTable,
   type ViewerControls,
   type ViewerMatches,
   type ViewerOption,
   viewersFor,
-} from "@fdash/web-core";
+} from "@fdash-app/web-core";
 import type { TFunction } from "i18next";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { useSettings } from "../settings/use-settings.ts";

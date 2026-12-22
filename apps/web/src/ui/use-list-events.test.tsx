@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
-import type { ListPointerEvent } from "@fdash/ui-kit";
-import { activeTab, entryRows, type MouseSelection, RIGHT_HOLD_MENU_MS, type Row } from "@fdash/web-core";
+import type { ListPointerEvent } from "@fdash-app/ui-kit";
+import { activeTab, entryRows, type MouseSelection, RIGHT_HOLD_MENU_MS, type Row } from "@fdash-app/web-core";
 import { cleanup, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { WorkspaceStore } from "../features/workspace/workspace-store.ts";

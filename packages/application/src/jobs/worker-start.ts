@@ -7,7 +7,7 @@ import {
   type JobId,
   ok,
   type Result,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 import type { JobAnswer } from "../jobs.ts";
 import type { PluginTaskSupport } from "../plugins/plugin-tasks.ts";
 import type { JobRepository } from "../ports/job-repository.ts";

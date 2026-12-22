@@ -1,4 +1,4 @@
-import type { MenuAnchor, MenuItem } from "@fdash/ui-kit";
+import type { MenuAnchor, MenuItem } from "@fdash-app/ui-kit";
 import {
   activeTab,
   type ClipboardContext,
@@ -25,7 +25,7 @@ import {
   type ViewerCommandContext,
   type WorkspaceState,
   whenLookup,
-} from "@fdash/web-core";
+} from "@fdash-app/web-core";
 import type { TFunction } from "i18next";
 import { failureText } from "../features/errors/error-text.ts";
 import type { PanelView } from "../features/panel/use-panel-view.ts";

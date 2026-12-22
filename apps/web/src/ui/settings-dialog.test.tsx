@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
-import type { UserSettingsDto } from "@fdash/contracts";
-import { DEFAULT_DEVICE_SETTINGS } from "@fdash/web-core";
+import type { UserSettingsDto } from "@fdash-app/contracts";
+import { DEFAULT_DEVICE_SETTINGS } from "@fdash-app/web-core";
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SettingsDraft } from "../features/settings/settings-draft.ts";

@@ -1,4 +1,4 @@
-import type { DomainError, PlanId, Result, UserIdentity } from "@fdash/domain";
+import type { DomainError, PlanId, Result, UserIdentity } from "@fdash-app/domain";
 import type { StoredPlan } from "../ports/plan-store.ts";
 import type { JobDeps } from "./job-deps.ts";
 

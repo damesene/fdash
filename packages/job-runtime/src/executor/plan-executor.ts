@@ -1,4 +1,12 @@
-import { type DomainError, domainError, err, type Operation, ok, type Result, stepRef } from "@fdash/domain";
+import {
+  type DomainError,
+  domainError,
+  err,
+  type Operation,
+  ok,
+  type Result,
+  stepRef,
+} from "@fdash-app/domain";
 import { ExecutionState } from "./execution-state.ts";
 import { runPluginOperation } from "./plugin-operation.ts";
 import { type PlanTotals, scanPlan } from "./scanner.ts";

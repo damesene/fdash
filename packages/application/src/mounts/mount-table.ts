@@ -1,4 +1,4 @@
-import type { JobId, RootKey, VfsPath } from "@fdash/domain";
+import type { JobId, RootKey, VfsPath } from "@fdash-app/domain";
 
 /**
  * Lifetime of temporary mounts (archives opened as folders, brief 7.7). Pure state model: the

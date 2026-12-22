@@ -1,4 +1,4 @@
-import type { JobDto } from "@fdash/contracts";
+import type { JobDto } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
 import { INITIAL_JOB_CARD_STATE, type JobCardState, trackJobCards } from "./job-cards.ts";
 import { JOB_CHIP_LINGER_MS, lingeringJobs, nextLingerChange } from "./job-linger.ts";

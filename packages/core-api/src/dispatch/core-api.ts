@@ -1,6 +1,6 @@
-import { type Clock, IdempotencyCache, type RequestMeta } from "@fdash/application";
-import { type ApiError, type RouteContract, type Routes, routes } from "@fdash/contracts";
-import type { DomainError, Result, UserIdentity } from "@fdash/domain";
+import { type Clock, IdempotencyCache, type RequestMeta } from "@fdash-app/application";
+import { type ApiError, type RouteContract, type Routes, routes } from "@fdash-app/contracts";
+import type { DomainError, Result, UserIdentity } from "@fdash-app/domain";
 import type { Core } from "../core/create-core.ts";
 import { createEventSessions, type EventSessions } from "../events/event-session.ts";
 import { createStreamApi, type StreamApi } from "../streams/stream-api.ts";

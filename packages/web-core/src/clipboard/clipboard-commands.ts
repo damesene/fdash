@@ -4,7 +4,7 @@
  * {@link ClipboardActions}, which the app implements with the `CoreClient`. A draft's own Start
  * and Discard buttons with the jobs are `job.start` and `job.discard` (`jobs/start-job.ts`).
  */
-import type { VfsPathDto } from "@fdash/contracts";
+import type { VfsPathDto } from "@fdash-app/contracts";
 import type { Command } from "../commands/command-registry.ts";
 import { actionItems, type FileContext } from "../commands/file-commands.ts";
 import type { JobsContext } from "../jobs/job-commands.ts";

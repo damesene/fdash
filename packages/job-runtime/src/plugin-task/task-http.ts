@@ -1,6 +1,6 @@
-import { pumpToStream, RuntimeFailure, runtimeError } from "@fdash/adapters-node";
-import type { CancellationSignal, HttpClient, OutgoingBinaryStream } from "@fdash/application";
-import type { pluginRuntime } from "@fdash/contracts";
+import { pumpToStream, RuntimeFailure, runtimeError } from "@fdash-app/adapters-node";
+import type { CancellationSignal, HttpClient, OutgoingBinaryStream } from "@fdash-app/application";
+import type { pluginRuntime } from "@fdash-app/contracts";
 
 /** A request without `timeoutMs` ends after this long; a longer one is cut to the maximum. */
 const DEFAULT_TIMEOUT_MS = 30_000;

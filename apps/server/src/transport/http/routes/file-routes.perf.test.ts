@@ -4,14 +4,14 @@ import {
   LocalRootRegistry,
   SingleUserIdentityProvider,
   SystemClock,
-} from "@fdash/adapters-node";
+} from "@fdash-app/adapters-node";
 import {
   InMemoryUserDataStore,
   InMemoryUserSettingsRepository,
   RecordingLogger,
-} from "@fdash/application/testing";
-import { DirectoryListingSchema, encodeQuery } from "@fdash/contracts";
-import { createCore } from "@fdash/core-api";
+} from "@fdash-app/application/testing";
+import { DirectoryListingSchema, encodeQuery } from "@fdash-app/contracts";
+import { createCore } from "@fdash-app/core-api";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { jobTestDeps } from "../../../test-support/job-test-deps.ts";

@@ -6,7 +6,7 @@
  * one bookmark acts on `targetItem`, the bookmark's id (`bookmarkId`). What leaves the model goes
  * through the module's controls.
  */
-import type { BookmarkDto, VfsPathDto } from "@fdash/contracts";
+import type { BookmarkDto, VfsPathDto } from "@fdash-app/contracts";
 import type { BrowseCommand, BrowseContext } from "../../commands/browse-context.ts";
 import { go } from "../../commands/navigation.ts";
 import { activeTab } from "../../workspace/workspace-state.ts";

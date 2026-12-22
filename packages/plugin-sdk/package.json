@@ -1,5 +1,5 @@
 {
-  "name": "@fdash/plugin-sdk",
+  "name": "@fdash-app/plugin-sdk",
   "version": "0.4.0",
   "license": "Apache-2.0",
   "description": "SDK for fdash plugins: definePlugin for server code, connect for iframe pages, a test harness. Semver; 0.x is experimental.",
@@ -18,17 +18,17 @@
   "sideEffects": false,
   "exports": {
     "./server": {
-      "@fdash/source": "./src/server.ts",
+      "@fdash-app/source": "./src/server.ts",
       "types": "./dist/server.d.ts",
       "default": "./dist/server.js"
     },
     "./web": {
-      "@fdash/source": "./src/web.ts",
+      "@fdash-app/source": "./src/web.ts",
       "types": "./dist/web.d.ts",
       "default": "./dist/web.js"
     },
     "./testing": {
-      "@fdash/source": "./src/testing.ts",
+      "@fdash-app/source": "./src/testing.ts",
       "types": "./dist/testing.d.ts",
       "default": "./dist/testing.js"
     }
@@ -61,6 +61,6 @@
     }
   },
   "dependencies": {
-    "@fdash/contracts": "workspace:*"
+    "@fdash-app/contracts": "workspace:*"
   }
 }

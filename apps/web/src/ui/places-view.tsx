@@ -1,5 +1,5 @@
-import type { RootDto, VfsPathDto } from "@fdash/contracts";
-import { type Choice, ChoiceList, FieldGroup } from "@fdash/ui-kit";
+import type { RootDto, VfsPathDto } from "@fdash-app/contracts";
+import { type Choice, ChoiceList, FieldGroup } from "@fdash-app/ui-kit";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 

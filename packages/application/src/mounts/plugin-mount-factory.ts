@@ -8,7 +8,7 @@ import {
   type Result,
   type UserIdentity,
   type VfsPath,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 import type { PluginGuestCall, PluginGuestResults } from "../ports/plugin-host-pool.ts";
 import type { PluginRegistry } from "../ports/plugin-registry.ts";
 import type { MountOpenRequest, PluginVfsProviderFactory } from "../ports/plugin-vfs-provider-factory.ts";

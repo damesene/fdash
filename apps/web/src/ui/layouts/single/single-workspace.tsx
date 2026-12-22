@@ -1,5 +1,5 @@
-import type { RootDto, VfsPathDto } from "@fdash/contracts";
-import { cn } from "@fdash/ui-kit";
+import type { RootDto, VfsPathDto } from "@fdash-app/contracts";
+import { cn } from "@fdash-app/ui-kit";
 import {
   activeTab,
   currentPageIndex,
@@ -11,7 +11,7 @@ import {
   type TabLocation,
   type TabState,
   type WorkspaceState,
-} from "@fdash/web-core";
+} from "@fdash-app/web-core";
 import { type ReactNode, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useDropState } from "../../../features/drag/drop-zones.ts";

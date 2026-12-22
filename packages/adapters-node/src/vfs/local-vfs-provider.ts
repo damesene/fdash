@@ -9,7 +9,7 @@ import type {
   ListOptions,
   VfsProvider,
   WriteOptions,
-} from "@fdash/application";
+} from "@fdash-app/application";
 import {
   type DirectoryListing,
   type DomainError,
@@ -23,7 +23,7 @@ import {
   type Result,
   type RootCapabilities,
   type VfsPath,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 import { SystemClock } from "../system/system-clock.ts";
 import { type ChildCountLimits, DEFAULT_CHILD_COUNT_LIMITS, withChildCounts } from "./child-counts.ts";
 import { entryFromStats } from "./entry-from-stats.ts";

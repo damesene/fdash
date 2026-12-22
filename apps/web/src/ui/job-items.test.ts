@@ -1,5 +1,5 @@
-import type { JobDto, JobLabelDto } from "@fdash/contracts";
-import { ENABLED_MODULES } from "@fdash/web-core";
+import type { JobDto, JobLabelDto } from "@fdash-app/contracts";
+import { ENABLED_MODULES } from "@fdash-app/web-core";
 import { describe, expect, it } from "vitest";
 import { createI18n } from "../i18n/i18n.ts";
 import { jobCardItem, jobsModel, jobsSections } from "./job-items.ts";

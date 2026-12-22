@@ -1,16 +1,16 @@
 import { randomBytes } from "node:crypto";
 import { connect } from "node:net";
 import type { WebSocket } from "@fastify/websocket";
-import { AllowAllAccessPolicy, SingleUserIdentityProvider, SystemClock } from "@fdash/adapters-node";
-import type { CoreEvent } from "@fdash/application";
+import { AllowAllAccessPolicy, SingleUserIdentityProvider, SystemClock } from "@fdash-app/adapters-node";
+import type { CoreEvent } from "@fdash-app/application";
 import {
   InMemoryRootRegistry,
   InMemoryUserDataStore,
   InMemoryUserSettingsRepository,
   RecordingLogger,
-} from "@fdash/application/testing";
-import { API_VERSION, WsServerMessageSchema } from "@fdash/contracts";
-import { createCore } from "@fdash/core-api";
+} from "@fdash-app/application/testing";
+import { API_VERSION, WsServerMessageSchema } from "@fdash-app/contracts";
+import { createCore } from "@fdash-app/core-api";
 import {
   createPlanJob,
   type JobId,
@@ -19,7 +19,7 @@ import {
   type UserId,
   unwrap,
   VfsPath,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 import type { FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { jobTestDeps } from "../../test-support/job-test-deps.ts";

@@ -1,4 +1,4 @@
-import { type DomainError, domainError, err, ok, type Result, type UserId } from "@fdash/domain";
+import { type DomainError, domainError, err, ok, type Result, type UserId } from "@fdash-app/domain";
 import type { PluginKvScope, PluginKvStore } from "../ports/plugin-kv-store.ts";
 import type { PluginSettingsRepository } from "../ports/plugin-settings-repository.ts";
 

@@ -1,4 +1,4 @@
-import { domainError, err, unwrap } from "@fdash/domain";
+import { domainError, err, unwrap } from "@fdash-app/domain";
 import { describe, expect, it } from "vitest";
 import {
   discovered,

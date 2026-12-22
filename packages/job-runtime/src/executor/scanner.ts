@@ -1,4 +1,4 @@
-import { type DomainError, ok, type Result, stepRef, type VfsPath } from "@fdash/domain";
+import { type DomainError, ok, type Result, stepRef, type VfsPath } from "@fdash-app/domain";
 import type { ExecutionState } from "./execution-state.ts";
 
 export interface Totals {

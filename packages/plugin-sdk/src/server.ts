@@ -1,7 +1,7 @@
 /**
  * Server entry of the plugin SDK (runs in a plugin host process, in a job worker for tasks and in a
  * plugin sandbox for VFS providers and operations). The runtime interface plugins program against
- * is generated from the WIT in `@fdash/contracts` (ADR-0023) and re-exported here as types; nothing
+ * is generated from the WIT in `@fdash-app/contracts` (ADR-0023) and re-exported here as types; nothing
  * in it is Node-specific (`tooling/architecture/src/plugin-sdk-neutral.test.ts`).
  */
 
@@ -10,12 +10,12 @@ export type {
   PluginManifest,
   PluginModule,
   PluginRuntimeServices,
-} from "@fdash/contracts";
+} from "@fdash-app/contracts";
 export {
   missingCapabilities,
   PLUGIN_CAPABILITIES,
   type PluginCapability,
-} from "@fdash/contracts";
+} from "@fdash-app/contracts";
 export {
   actions,
   type CallContext,

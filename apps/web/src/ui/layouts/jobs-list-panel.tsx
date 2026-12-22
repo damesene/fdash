@@ -1,4 +1,4 @@
-import { Button, CornerPanel, JobsDrawer } from "@fdash/ui-kit";
+import { Button, CornerPanel, JobsDrawer } from "@fdash-app/ui-kit";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { JobsModel } from "./layout-props.ts";

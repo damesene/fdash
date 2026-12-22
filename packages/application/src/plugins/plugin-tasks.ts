@@ -10,7 +10,7 @@ import {
   type Result,
   type RootId,
   type UserIdentity,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 import type {
   JobReport,
   PluginOperationDeclaration,

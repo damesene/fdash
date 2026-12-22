@@ -10,7 +10,7 @@ import {
   ok,
   type Result,
   type UserIdentity,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 import type { AccessAction } from "../ports/access-policy.ts";
 import type { JobDeps, JobView } from "./job-deps.ts";
 

@@ -1,4 +1,4 @@
-import { type DomainError, ok, type Result } from "@fdash/domain";
+import { type DomainError, ok, type Result } from "@fdash-app/domain";
 import type { ApplicationLifecycle } from "./ports/application-lifecycle.ts";
 import type { Clock } from "./ports/clock.ts";
 import type { EventPublisher } from "./ports/event-publisher.ts";

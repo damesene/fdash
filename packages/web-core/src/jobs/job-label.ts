@@ -16,7 +16,7 @@ import {
   formatSegmentDisplay,
   type JobLabelDto,
   type JobLabelItemsDto,
-} from "@fdash/contracts";
+} from "@fdash-app/contracts";
 
 /** Translates a key with its values (i18next's `t` in the app); `count` selects the plural. */
 export type Translate = (key: string, values?: Readonly<Record<string, string | number>>) => string;

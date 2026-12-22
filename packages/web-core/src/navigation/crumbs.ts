@@ -1,4 +1,4 @@
-import { formatSegmentDisplay, type RootDto, type VfsPathDto } from "@fdash/contracts";
+import { formatSegmentDisplay, type RootDto, type VfsPathDto } from "@fdash-app/contracts";
 import type { TabLocation } from "../workspace/workspace-state.ts";
 
 export interface Crumb {

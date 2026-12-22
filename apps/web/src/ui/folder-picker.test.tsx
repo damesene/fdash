@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import type { EntryDto, RootDto, VfsPathDto } from "@fdash/contracts";
+import type { EntryDto, RootDto, VfsPathDto } from "@fdash-app/contracts";
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { renderWithApp } from "../test-support/render.tsx";

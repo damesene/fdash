@@ -1,4 +1,4 @@
-import type { UserSettingsDto } from "@fdash/contracts";
+import type { UserSettingsDto } from "@fdash-app/contracts";
 import { useCoreEvents, useJobActions, useJobs } from "../jobs/use-jobs.ts";
 import { useRoots } from "../panel/use-panel-view.ts";
 import { DEFAULT_SETTINGS, useSaveSettings, useSettings } from "../settings/use-settings.ts";

@@ -78,7 +78,7 @@ a chord.**
 **M4-5 (minor): the stored user settings reuse the wire schema for `actionBar`.**
 
 - Where: `packages/adapters-node/src/storage/json-user-settings-repository.ts:8,32`.
-- What is wrong: `StoredSettingsSchema` uses `ActionBarOrderSchema` from `@fdash/contracts`
+- What is wrong: `StoredSettingsSchema` uses `ActionBarOrderSchema` from `@fdash-app/contracts`
   (with the wire limits of 200 items and 200-character ids), although the comment at lines 15-18
   says the stored shape belongs to the adapter "so either can change without the other".
 - Why it matters: tightening the contract would make existing `settings.json` files unreadable
@@ -200,7 +200,7 @@ query parameter.**
   version not in `READABLE_VERSIONS` (and the test expects that). Fix the comment. Fixed in `021ae77` (comment only, no test).
 
 - **M4-18**: `packages/web-core/src/index.ts:216` exports the test fake `MemoryNavigationHistory`
-  from the production entry; move it to a `testing` entry point as `application` does. Fixed in `e2c424e`: the new `@fdash/web-core/testing` entry holds it (allowed by `no-deep-imports`, with a rule test).
+  from the production entry; move it to a `testing` entry point as `application` does. Fixed in `e2c424e`: the new `@fdash-app/web-core/testing` entry holds it (allowed by `no-deep-imports`, with a rule test).
 
 - **M4-19**: `WorkspaceLayoutStore` (`workspace/workspace-layout.ts:62`) and
   `DeviceSettingsStore` (`layout/device-settings.ts:57`) are ports outside `web-core/src/ports/`;

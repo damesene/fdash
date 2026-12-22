@@ -1,5 +1,5 @@
-import type { Logger, PluginStoreAccess, ProcessLauncher, RootRegistry } from "@fdash/application";
-import type { WorkerRoot } from "@fdash/contracts";
+import type { Logger, PluginStoreAccess, ProcessLauncher, RootRegistry } from "@fdash-app/application";
+import type { WorkerRoot } from "@fdash-app/contracts";
 
 export interface PoolTimers {
   setTimeout(callback: () => void, ms: number): unknown;

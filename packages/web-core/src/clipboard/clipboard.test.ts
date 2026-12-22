@@ -1,4 +1,4 @@
-import type { EntryDto, JobDto, VfsPathDto } from "@fdash/contracts";
+import type { EntryDto, JobDto, VfsPathDto } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
 import { CommandRegistry } from "../commands/command-registry.ts";
 import { DISCARD_JOB_COMMAND, START_JOB_COMMAND } from "../jobs/start-job.ts";

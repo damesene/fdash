@@ -1,4 +1,4 @@
-import type { PanelIndex } from "@fdash/web-core";
+import type { PanelIndex } from "@fdash-app/web-core";
 
 /**
  * The element id of a dual layout panel (its path row and list), which its tab strip's active tab

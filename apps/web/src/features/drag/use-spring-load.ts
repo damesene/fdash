@@ -1,4 +1,4 @@
-import { IDLE_SPRING_LOAD, type SpringLoadInput, springLoad } from "@fdash/web-core";
+import { IDLE_SPRING_LOAD, type SpringLoadInput, springLoad } from "@fdash-app/web-core";
 import { useCallback, useEffect, useRef } from "react";
 
 /** What the drag layer reports to the spring-loaded switch on every move; `null`: no drag. */

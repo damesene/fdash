@@ -1,5 +1,5 @@
-import type { VfsPathDto } from "@fdash/contracts";
-import type { ActionItem } from "@fdash/web-core";
+import type { VfsPathDto } from "@fdash-app/contracts";
+import type { ActionItem } from "@fdash-app/web-core";
 
 /** Items dropped on a folder: copy or move them there now. */
 export interface DirectDrop {

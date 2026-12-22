@@ -1,4 +1,4 @@
-import { ChoiceList, FieldGroup } from "@fdash/ui-kit";
+import { ChoiceList, FieldGroup } from "@fdash-app/ui-kit";
 import type { PlacesSectionProps } from "../web-module.ts";
 import type { TabSetsState } from "./tab-sets-state.ts";
 

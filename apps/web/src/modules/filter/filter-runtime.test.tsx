@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { activeTab, type PanelIndex } from "@fdash/web-core";
+import { activeTab, type PanelIndex } from "@fdash-app/web-core";
 import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { RunExtra } from "../../features/shell/use-shell-context.ts";

@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { createPluginTaskJob, type JobId, OWNER_USER_ID, type UserId, unwrap } from "@fdash/domain";
+import { createPluginTaskJob, type JobId, OWNER_USER_ID, type UserId, unwrap } from "@fdash-app/domain";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createTempDir, type TempDir } from "../../test-support/temp-dir.ts";
 import { decodeColumn, RESULT_FORMAT, TASK_FORMAT } from "./job-codec.ts";

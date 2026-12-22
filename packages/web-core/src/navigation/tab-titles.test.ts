@@ -1,4 +1,4 @@
-import type { RootDto } from "@fdash/contracts";
+import type { RootDto } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
 import type { TabLocation } from "../workspace/workspace-state.ts";
 import { type TabTitle, tabTitles } from "./tab-titles.ts";

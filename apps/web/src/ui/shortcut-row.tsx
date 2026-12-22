@@ -1,5 +1,5 @@
-import { Button, Keycap, KeyRecorder } from "@fdash/ui-kit";
-import type { ShortcutRow as Row, ShortcutNotice } from "@fdash/web-core";
+import { Button, Keycap, KeyRecorder } from "@fdash-app/ui-kit";
+import type { ShortcutRow as Row, ShortcutNotice } from "@fdash-app/web-core";
 import type { TFunction } from "i18next";
 import type { useShortcutEditor } from "../features/settings/use-shortcut-editor.ts";
 

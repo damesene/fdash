@@ -31,9 +31,9 @@ import {
   type UserDataStore,
   type UserSettingsRepository,
   type WorkerPool,
-} from "@fdash/application";
-import { USER_DATA_DEFINITIONS, type UserDataDefinition } from "@fdash/contracts";
-import { OWNER_IDENTITY } from "@fdash/domain";
+} from "@fdash-app/application";
+import { USER_DATA_DEFINITIONS, type UserDataDefinition } from "@fdash-app/contracts";
+import { OWNER_IDENTITY } from "@fdash-app/domain";
 
 /** Limits from `fdash.yaml` the core enforces. */
 interface CoreLimits {

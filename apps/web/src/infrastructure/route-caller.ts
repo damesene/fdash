@@ -9,8 +9,8 @@ import {
   IDEMPOTENCY_KEY_HEADER,
   type RouteContract,
   revisionTag,
-} from "@fdash/contracts";
-import type { CallSignal, ClientResult, ServerVersions } from "@fdash/web-core";
+} from "@fdash-app/contracts";
+import type { CallSignal, ClientResult, ServerVersions } from "@fdash-app/web-core";
 
 export type FetchFunction = (input: string, init: RequestInit) => Promise<Response>;
 

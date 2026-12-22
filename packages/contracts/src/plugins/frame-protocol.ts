@@ -5,7 +5,7 @@ import { KeyChordSchema } from "./manifest.ts";
 
 /**
  * DRAFT for M5: messages between fdash and a plugin page shown in a sandboxed iframe (viewer, side
- * panel; brief 8.7). `postMessage` only; `@fdash/plugin-sdk/web` wraps them for plugin authors.
+ * panel; brief 8.7). `postMessage` only; `@fdash-app/plugin-sdk/web` wraps them for plugin authors.
  * Both sides validate every message, including the params and result of every RPC method
  * (`FRAME_RPC`), and drop invalid ones; the host accepts a message only when `event.source` is the
  * frame's window, because an opaque origin (`null`) identifies nobody.

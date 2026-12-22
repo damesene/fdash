@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { unwrap } from "@fdash/domain";
+import { unwrap } from "@fdash-app/domain";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createTempDir, type TempDir } from "../test-support/temp-dir.ts";
 import { JsonPluginStateRepository, PLUGIN_STATE_FORMAT } from "./json-plugin-state-repository.ts";

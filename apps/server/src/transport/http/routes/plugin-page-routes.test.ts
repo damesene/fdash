@@ -1,5 +1,5 @@
-import { AllowAllAccessPolicy, HmacUrlSigner, SingleUserIdentityProvider } from "@fdash/adapters-node";
-import type { PluginManifestInfo } from "@fdash/application";
+import { AllowAllAccessPolicy, HmacUrlSigner, SingleUserIdentityProvider } from "@fdash-app/adapters-node";
+import type { PluginManifestInfo } from "@fdash-app/application";
 import {
   discovered,
   FakeClock,
@@ -11,10 +11,10 @@ import {
   InMemoryVfs,
   RecordingLogger,
   testPluginManifest,
-} from "@fdash/application/testing";
-import { ListPluginsResponseSchema, PluginFileUrlResponseSchema } from "@fdash/contracts";
-import { type Core, createCore } from "@fdash/core-api";
-import { unwrap } from "@fdash/domain";
+} from "@fdash-app/application/testing";
+import { ListPluginsResponseSchema, PluginFileUrlResponseSchema } from "@fdash-app/contracts";
+import { type Core, createCore } from "@fdash-app/core-api";
+import { unwrap } from "@fdash-app/domain";
 import type { FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { jobTestDeps } from "../../../test-support/job-test-deps.ts";

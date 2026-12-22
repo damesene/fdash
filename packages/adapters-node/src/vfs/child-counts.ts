@@ -1,6 +1,6 @@
 import { lstat, opendir } from "node:fs/promises";
-import type { CancellationSignal, Clock } from "@fdash/application";
-import { type Entry, entryNameToBytes } from "@fdash/domain";
+import type { CancellationSignal, Clock } from "@fdash-app/application";
+import { type Entry, entryNameToBytes } from "@fdash-app/domain";
 import { joinOs } from "./os-path.ts";
 
 /** Folders counted at the same time; few, so counting never crowds out the listing itself. */

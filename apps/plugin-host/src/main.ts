@@ -1,8 +1,8 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { connectToParent } from "@fdash/adapters-node";
-import { parsePluginHostArgs } from "@fdash/contracts";
+import { connectToParent } from "@fdash-app/adapters-node";
+import { parsePluginHostArgs } from "@fdash-app/contracts";
 import { PluginProcess } from "./plugin-process.ts";
 import { loadWasmPlugin } from "./wasm/wasm-plugin.ts";
 

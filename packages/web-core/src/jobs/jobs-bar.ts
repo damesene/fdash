@@ -8,7 +8,7 @@
  * bar above its action bar, the desktop above its function keys; the bar is absent while it has no
  * chips.
  */
-import type { JobDto } from "@fdash/contracts";
+import type { JobDto } from "@fdash-app/contracts";
 import type { BarBadge, BarItem } from "../commands/bar-items.ts";
 import type { JobsSummary } from "./job-cards.ts";
 import { isPendingJob, type JobsBarItem, jobTile, newestFirst, waitingTile } from "./job-tiles.ts";

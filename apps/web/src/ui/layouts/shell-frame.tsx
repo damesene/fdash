@@ -1,5 +1,5 @@
-import { HoldIndicator } from "@fdash/ui-kit";
-import type { HoldIndicator as Hold } from "@fdash/web-core";
+import { HoldIndicator } from "@fdash-app/ui-kit";
+import type { HoldIndicator as Hold } from "@fdash-app/web-core";
 import type { ReactNode } from "react";
 import { DragLayer, type DragLayerProps } from "../../features/drag/drag-layer.tsx";
 

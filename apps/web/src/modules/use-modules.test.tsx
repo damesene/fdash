@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
-import type { JobDto } from "@fdash/contracts";
-import { activeTab } from "@fdash/web-core";
+import type { JobDto } from "@fdash-app/contracts";
+import { activeTab } from "@fdash-app/web-core";
 import { cleanup } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { createFormatters } from "../features/panel/format.ts";

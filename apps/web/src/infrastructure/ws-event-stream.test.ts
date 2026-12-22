@@ -1,5 +1,5 @@
-import { API_VERSION } from "@fdash/contracts";
-import type { CoreSignal } from "@fdash/web-core";
+import { API_VERSION } from "@fdash-app/contracts";
+import type { CoreSignal } from "@fdash-app/web-core";
 import { describe, expect, it } from "vitest";
 import { BrowserEventStream, eventsUrl, type SocketLike } from "./ws-event-stream.ts";
 

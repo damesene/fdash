@@ -1,4 +1,4 @@
-import { OWNER_USER_ID, type UserId, unwrap } from "@fdash/domain";
+import { OWNER_USER_ID, type UserId, unwrap } from "@fdash-app/domain";
 import { describe, expect, it } from "vitest";
 import { InMemoryPluginKvStore, InMemoryPluginSettingsRepository } from "../testing/plugin-fakes.ts";
 import { PLUGIN_KV_LIMITS, PluginStore } from "./plugin-store.ts";

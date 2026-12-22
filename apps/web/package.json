@@ -1,5 +1,5 @@
 {
-  "name": "@fdash/web",
+  "name": "@fdash-app/web",
   "version": "0.0.0",
   "license": "AGPL-3.0-or-later",
   "private": true,
@@ -11,9 +11,9 @@
   },
   "dependencies": {
     "@dnd-kit/core": "6.3.1",
-    "@fdash/contracts": "workspace:*",
-    "@fdash/ui-kit": "workspace:*",
-    "@fdash/web-core": "workspace:*",
+    "@fdash-app/contracts": "workspace:*",
+    "@fdash-app/ui-kit": "workspace:*",
+    "@fdash-app/web-core": "workspace:*",
     "@tanstack/react-query": "5.108.9",
     "i18next": "27.2.15",
     "react": "19.3.1",

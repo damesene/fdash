@@ -1,4 +1,4 @@
-import type { PluginModule, pluginRuntime } from "@fdash/contracts";
+import type { PluginModule, pluginRuntime } from "@fdash-app/contracts";
 import type { CallContext } from "./call-context.ts";
 import { pluginError } from "./plugin-error.ts";
 import { pumpOut } from "./streams.ts";

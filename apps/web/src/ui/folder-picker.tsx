@@ -1,6 +1,6 @@
-import { formatPathText, formatSegmentDisplay, type RootDto, type VfsPathDto } from "@fdash/contracts";
-import { Button, ChoiceList, Dialog, FieldGroup, FormError } from "@fdash/ui-kit";
-import { parentOf, sameLocation } from "@fdash/web-core";
+import { formatPathText, formatSegmentDisplay, type RootDto, type VfsPathDto } from "@fdash-app/contracts";
+import { Button, ChoiceList, Dialog, FieldGroup, FormError } from "@fdash-app/ui-kit";
+import { parentOf, sameLocation } from "@fdash-app/web-core";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";

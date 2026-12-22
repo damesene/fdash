@@ -1,5 +1,12 @@
-import type { PluginDto } from "@fdash/contracts";
-import type { CommandRegistry, ListingNarrowing, PanelIndex, Platform, Row, TabState } from "@fdash/web-core";
+import type { PluginDto } from "@fdash-app/contracts";
+import type {
+  CommandRegistry,
+  ListingNarrowing,
+  PanelIndex,
+  Platform,
+  Row,
+  TabState,
+} from "@fdash-app/web-core";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   createElement,

@@ -1,4 +1,4 @@
-import type { pluginRuntime } from "@fdash/contracts";
+import type { pluginRuntime } from "@fdash-app/contracts";
 import { pluginError } from "../plugin-error.ts";
 import { utf8Bytes } from "../utf8.ts";
 

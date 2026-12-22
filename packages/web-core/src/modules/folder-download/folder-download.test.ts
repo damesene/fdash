@@ -1,4 +1,4 @@
-import { type EntryDto, formatSegmentText, type PluginDto, type VfsPathDto } from "@fdash/contracts";
+import { type EntryDto, formatSegmentText, type PluginDto, type VfsPathDto } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
 import { actionBar } from "../../commands/action-bar.ts";
 import { DEFAULT_ACTION_BAR_ORDER } from "../../commands/action-bar-order.ts";

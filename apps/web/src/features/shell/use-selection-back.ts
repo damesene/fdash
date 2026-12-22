@@ -1,4 +1,4 @@
-import type { BackEntries } from "@fdash/web-core";
+import type { BackEntries } from "@fdash-app/web-core";
 import { useEffect, useRef } from "react";
 
 /**

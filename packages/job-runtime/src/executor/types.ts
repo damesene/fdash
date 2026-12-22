@@ -6,7 +6,7 @@ import type {
   ConflictQuestion,
   RootRegistry,
   VfsProvider,
-} from "@fdash/application";
+} from "@fdash-app/application";
 import type {
   DomainError,
   JobId,
@@ -18,7 +18,7 @@ import type {
   Result,
   StepRef,
   VfsPath,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 
 /** Where the executor reports to; the worker runtime turns these into IPC messages. */
 export interface ExecutionReporter {

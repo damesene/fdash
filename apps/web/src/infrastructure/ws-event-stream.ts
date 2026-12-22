@@ -1,4 +1,4 @@
-import { API_PREFIX, API_VERSION, type VfsPathDto } from "@fdash/contracts";
+import { API_PREFIX, API_VERSION, type VfsPathDto } from "@fdash-app/contracts";
 import {
   type CoreSignal,
   type EventSequence,
@@ -7,7 +7,7 @@ import {
   reconnectDelayMs,
   resumeFrom,
   type ServerVersions,
-} from "@fdash/web-core";
+} from "@fdash-app/web-core";
 import type { EventStream } from "./http-core-client.ts";
 
 /**

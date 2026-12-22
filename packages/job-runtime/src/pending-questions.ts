@@ -1,4 +1,4 @@
-import type { JobAnswer, JobQuestion } from "@fdash/application";
+import type { JobAnswer, JobQuestion } from "@fdash-app/application";
 
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 

@@ -1,4 +1,4 @@
-import type { FilterState } from "@fdash/web-core";
+import type { FilterState } from "@fdash-app/web-core";
 
 /** The filters and which tab's input should take the focus (`token` grows with each request). */
 export interface FilterSnapshot {

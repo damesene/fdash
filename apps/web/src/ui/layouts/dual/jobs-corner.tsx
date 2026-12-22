@@ -1,4 +1,4 @@
-import { cn, Icon, IconButton, JobCards } from "@fdash/ui-kit";
+import { cn, Icon, IconButton, JobCards } from "@fdash-app/ui-kit";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { JobsBarSlot } from "../jobs-bar-slot.tsx";

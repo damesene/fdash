@@ -1,4 +1,4 @@
-import { cn, Splitter, StatusBand, StatusLineEnd } from "@fdash/ui-kit";
+import { cn, Splitter, StatusBand, StatusLineEnd } from "@fdash-app/ui-kit";
 import { useTranslation } from "react-i18next";
 import type { LayoutProps } from "../layout-props.ts";
 import { ShellFrame } from "../shell-frame.tsx";

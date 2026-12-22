@@ -10,7 +10,7 @@ import {
   type Plan,
   type Result,
   type VfsPath,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 import type { JobAnswer } from "../jobs.ts";
 import type { FileWatcher, Unsubscribe } from "../ports/file-watcher.ts";
 import type { JobRepository } from "../ports/job-repository.ts";

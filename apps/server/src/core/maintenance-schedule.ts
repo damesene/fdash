@@ -1,4 +1,4 @@
-import type { Logger, Maintenance } from "@fdash/application";
+import type { Logger, Maintenance } from "@fdash-app/application";
 
 /** The interval timer functions the schedule needs (Node's globals in production). */
 export interface IntervalTimers {

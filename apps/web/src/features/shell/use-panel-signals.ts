@@ -1,4 +1,4 @@
-import type { PanelIndex } from "@fdash/web-core";
+import type { PanelIndex } from "@fdash-app/web-core";
 import { useCallback, useEffect, useState } from "react";
 
 type Pair<T> = readonly [T, T];

@@ -1,6 +1,6 @@
-import type { PluginDto, StagedPluginDto } from "@fdash/contracts";
-import { Button, Checkbox, Modal } from "@fdash/ui-kit";
-import { permissionTexts, stagedTitle } from "@fdash/web-core";
+import type { PluginDto, StagedPluginDto } from "@fdash-app/contracts";
+import { Button, Checkbox, Modal } from "@fdash-app/ui-kit";
+import { permissionTexts, stagedTitle } from "@fdash-app/web-core";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { pluginText } from "./plugin-list-item.tsx";

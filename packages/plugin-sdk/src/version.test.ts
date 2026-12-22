@@ -1,4 +1,4 @@
-import { pluginRuntime } from "@fdash/contracts";
+import { pluginRuntime } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
 import { PLUGIN_API_VERSION } from "./version.ts";
 

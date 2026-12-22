@@ -1,4 +1,4 @@
-import { type DomainError, domainError, err, ok, type Result } from "@fdash/domain";
+import { type DomainError, domainError, err, ok, type Result } from "@fdash-app/domain";
 import type { Clock } from "../ports/clock.ts";
 
 export interface IdempotencyCacheOptions {

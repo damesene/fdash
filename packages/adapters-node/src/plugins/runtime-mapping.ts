@@ -1,6 +1,6 @@
-import type { JobReport, PluginCommandContext, PluginPlanDraft } from "@fdash/application";
-import type { pluginRuntime } from "@fdash/contracts";
-import { fromSegmentDto, toSegmentDto } from "@fdash/core-api/wire";
+import type { JobReport, PluginCommandContext, PluginPlanDraft } from "@fdash-app/application";
+import type { pluginRuntime } from "@fdash-app/contracts";
+import { fromSegmentDto, toSegmentDto } from "@fdash-app/core-api/wire";
 import {
   type DomainError,
   type DomainErrorCode,
@@ -13,7 +13,7 @@ import {
   parseRootId,
   type Result,
   VfsPath,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 
 /**
  * Core values to and from the plugin runtime interface (ADR-0023). Every adapter that talks to

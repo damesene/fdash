@@ -7,7 +7,7 @@ import {
   InMemoryUserSettingsRepository,
   InMemoryVfs,
   RecordingLogger,
-} from "@fdash/application/testing";
+} from "@fdash-app/application/testing";
 import {
   API_VERSION,
   API_VERSION_HEADER,
@@ -15,9 +15,9 @@ import {
   CSRF_HEADER,
   defineUserData,
   ERROR_CODES,
-} from "@fdash/contracts";
-import { createCore } from "@fdash/core-api";
-import { DOMAIN_ERROR_CODES, type RootId } from "@fdash/domain";
+} from "@fdash-app/contracts";
+import { createCore } from "@fdash-app/core-api";
+import { DOMAIN_ERROR_CODES, type RootId } from "@fdash-app/domain";
 import type { FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";

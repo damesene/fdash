@@ -7,7 +7,7 @@ import {
   parseUserId,
   type UploadRun,
   unwrap,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 import { describe, expect, it } from "vitest";
 import { JobCoordinator } from "../jobs/job-coordinator.ts";
 import { UPLOAD_PROGRESS_INTERVAL_MS } from "../jobs/upload-jobs.ts";

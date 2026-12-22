@@ -1,5 +1,5 @@
-import { formatSegmentDisplay, type JobDto } from "@fdash/contracts";
-import type { JobCardItem, JobRowItem, JobsSection, JobTileItem, TileAction } from "@fdash/ui-kit";
+import { formatSegmentDisplay, type JobDto } from "@fdash-app/contracts";
+import type { JobCardItem, JobRowItem, JobsSection, JobTileItem, TileAction } from "@fdash-app/ui-kit";
 import {
   ENABLED_MODULES,
   isActiveJob,
@@ -8,7 +8,7 @@ import {
   type JobsBarItem,
   jobsPanelList,
   progressFraction,
-} from "@fdash/web-core";
+} from "@fdash-app/web-core";
 import type { TFunction } from "i18next";
 import { jobName } from "../features/jobs/job-label-text.ts";
 import type { JobCorner } from "../features/jobs/use-job-corner.ts";

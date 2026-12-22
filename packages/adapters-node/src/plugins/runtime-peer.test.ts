@@ -1,4 +1,4 @@
-import { PLUGIN_RPC_ERRORS, pluginRuntime } from "@fdash/contracts";
+import { PLUGIN_RPC_ERRORS, pluginRuntime } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
 import { type IncomingCall, RuntimeFailure, RuntimePeer, runtimeError } from "./runtime-peer.ts";
 

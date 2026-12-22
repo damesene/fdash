@@ -1,8 +1,8 @@
 {
-  "name": "@fdash/contracts",
+  "name": "@fdash-app/contracts",
   "version": "0.4.0",
   "license": "Apache-2.0",
-  "description": "Wire formats of fdash as zod schemas; published as the dependency of @fdash/plugin-sdk, whose version it shares. Plugins import the SDK, not this package.",
+  "description": "Wire formats of fdash as zod schemas; published as the dependency of @fdash-app/plugin-sdk, whose version it shares. Plugins import the SDK, not this package.",
   "keywords": [
     "fdash"
   ],
@@ -15,7 +15,7 @@
   "sideEffects": false,
   "exports": {
     ".": {
-      "@fdash/source": "./src/index.ts",
+      "@fdash-app/source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     }

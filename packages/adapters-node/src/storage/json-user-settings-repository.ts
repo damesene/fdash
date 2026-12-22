@@ -4,10 +4,10 @@ import {
   type UserSettings,
   type UserSettingsPatch,
   type UserSettingsRepository,
-} from "@fdash/application";
-import { VfsPathSchema } from "@fdash/contracts";
-import { fromPathDto, toPathDto } from "@fdash/core-api/wire";
-import { type DomainError, err, ok, type Result, type UserId } from "@fdash/domain";
+} from "@fdash-app/application";
+import { VfsPathSchema } from "@fdash-app/contracts";
+import { fromPathDto, toPathDto } from "@fdash-app/core-api/wire";
+import { type DomainError, err, ok, type Result, type UserId } from "@fdash-app/domain";
 import { z } from "zod";
 import { PerUserJsonFile, revisionConflict } from "./per-user-json-file.ts";
 import { defineVersionedFormat } from "./versioned-format.ts";

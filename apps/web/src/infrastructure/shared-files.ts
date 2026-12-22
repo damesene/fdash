@@ -1,4 +1,4 @@
-import type { SharedFilesSource, UploadFile } from "@fdash/web-core";
+import type { SharedFilesSource, UploadFile } from "@fdash-app/web-core";
 import {
   parseShareEntry,
   SHARE_CACHE,

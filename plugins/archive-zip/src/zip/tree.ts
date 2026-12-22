@@ -1,4 +1,4 @@
-import type { PathSegment } from "@fdash/plugin-sdk/server";
+import type { PathSegment } from "@fdash-app/plugin-sdk/server";
 import type { ZipEntry, ZipIndex } from "./zip-entry.ts";
 
 /** A file (or symbolic link) in the archive. */

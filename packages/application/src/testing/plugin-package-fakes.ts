@@ -1,4 +1,4 @@
-import { type DomainError, domainError, err, ok, type Result } from "@fdash/domain";
+import { type DomainError, domainError, err, ok, type Result } from "@fdash-app/domain";
 import type { PluginManifestInfo } from "../plugins/plugin-manifest.ts";
 import type {
   AppliedPluginChange,

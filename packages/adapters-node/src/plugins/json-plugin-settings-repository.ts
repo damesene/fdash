@@ -1,6 +1,6 @@
 import { join } from "node:path";
-import type { PluginSettingsRepository } from "@fdash/application";
-import { type DomainError, domainError, err, ok, parsePluginId, type Result } from "@fdash/domain";
+import type { PluginSettingsRepository } from "@fdash-app/application";
+import { type DomainError, domainError, err, ok, parsePluginId, type Result } from "@fdash-app/domain";
 import { z } from "zod";
 import { readJsonFile, writeJsonFileAtomic } from "../storage/atomic-json-file.ts";
 import { defineVersionedFormat } from "../storage/versioned-format.ts";

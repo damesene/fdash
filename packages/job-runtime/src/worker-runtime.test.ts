@@ -5,10 +5,10 @@ import {
   InMemoryRootRegistry,
   InMemoryVfs,
   testPath as p,
-} from "@fdash/application/testing";
-import { WORKER_PROTOCOL_VERSION, WorkerToSupervisorSchema } from "@fdash/contracts";
-import { toPathDto } from "@fdash/core-api/wire";
-import { unwrap } from "@fdash/domain";
+} from "@fdash-app/application/testing";
+import { WORKER_PROTOCOL_VERSION, WorkerToSupervisorSchema } from "@fdash-app/contracts";
+import { toPathDto } from "@fdash-app/core-api/wire";
+import { unwrap } from "@fdash-app/domain";
 import { describe, expect, it } from "vitest";
 import { WORKER_EXIT_CODES, WorkerRuntime, type WorkerTimers } from "./worker-runtime.ts";
 

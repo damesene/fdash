@@ -1,4 +1,4 @@
-import { edgeScrollStep } from "@fdash/ui-kit";
+import { edgeScrollStep } from "@fdash-app/ui-kit";
 import { useEffect, useRef } from "react";
 
 /** The list to scroll and where the finger is, or `null` when nothing scrolls now. */

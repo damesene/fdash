@@ -3,7 +3,7 @@ import {
   type Platform,
   SPRING_LOAD_TICK_MS,
   type WorkspaceState,
-} from "@fdash/web-core";
+} from "@fdash-app/web-core";
 import { type RefObject, useState } from "react";
 import type { DragEnvironment } from "../features/drag/drag-environment.ts";
 import type { DragLayerProps, PressedRow } from "../features/drag/drag-layer.tsx";

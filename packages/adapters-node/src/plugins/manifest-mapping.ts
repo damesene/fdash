@@ -1,4 +1,4 @@
-import type { PluginManifestInfo } from "@fdash/application";
+import type { PluginManifestInfo } from "@fdash-app/application";
 import {
   checkWhen,
   formatWhenError,
@@ -6,8 +6,8 @@ import {
   PLUGIN_MANIFEST_VERSION,
   type PluginManifest,
   parsePluginManifest,
-} from "@fdash/contracts";
-import { type DomainError, domainError, err, ok, type PluginId, type Result } from "@fdash/domain";
+} from "@fdash-app/contracts";
+import { type DomainError, domainError, err, ok, type PluginId, type Result } from "@fdash-app/domain";
 
 /** Most validation issues listed in an error; the rest are counted. */
 const MAX_ISSUES = 10;

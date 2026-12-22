@@ -1,4 +1,4 @@
-import type { JobDto } from "@fdash/contracts";
+import type { JobDto } from "@fdash-app/contracts";
 import {
   dismissJobCard,
   INITIAL_JOB_CARD_STATE,
@@ -10,7 +10,7 @@ import {
   lingeringJobs,
   nextLingerChange,
   trackJobCards,
-} from "@fdash/web-core";
+} from "@fdash-app/web-core";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 
 /** The jobs panel's state and the cards in the corner, as every layout gets them. */

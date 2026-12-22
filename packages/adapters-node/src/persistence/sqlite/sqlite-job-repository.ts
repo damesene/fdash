@@ -1,4 +1,4 @@
-import type { JobListFilter, JobLogEntry, JobReport, JobRepository } from "@fdash/application";
+import type { JobListFilter, JobLogEntry, JobReport, JobRepository } from "@fdash-app/application";
 import {
   type DomainError,
   domainError,
@@ -10,7 +10,7 @@ import {
   ok,
   type Result,
   type StepRef,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 import { decodeColumn, encodeColumn, REPORT_FORMAT } from "./job-codec.ts";
 import {
   decodeRow,

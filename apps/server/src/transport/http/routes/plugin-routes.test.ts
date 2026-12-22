@@ -1,4 +1,4 @@
-import { AllowAllAccessPolicy, SingleUserIdentityProvider, SystemClock } from "@fdash/adapters-node";
+import { AllowAllAccessPolicy, SingleUserIdentityProvider, SystemClock } from "@fdash-app/adapters-node";
 import {
   discovered,
   FakePluginHostPool,
@@ -9,16 +9,16 @@ import {
   InMemoryUserSettingsRepository,
   RecordingLogger,
   testPluginManifest,
-} from "@fdash/application/testing";
+} from "@fdash-app/application/testing";
 import {
   CSRF_HEADER,
   JobReportSchema,
   ListPluginsResponseSchema,
   PluginCommandResultSchema,
   PluginSchema,
-} from "@fdash/contracts";
-import { type Core, createCore } from "@fdash/core-api";
-import { createPluginTaskJob, domainError, type JobId, OWNER_IDENTITY, ok, unwrap } from "@fdash/domain";
+} from "@fdash-app/contracts";
+import { type Core, createCore } from "@fdash-app/core-api";
+import { createPluginTaskJob, domainError, type JobId, OWNER_IDENTITY, ok, unwrap } from "@fdash-app/domain";
 import type { FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { jobTestDeps } from "../../../test-support/job-test-deps.ts";

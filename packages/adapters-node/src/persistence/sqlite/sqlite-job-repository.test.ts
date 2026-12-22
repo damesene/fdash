@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { testPath as p } from "@fdash/application/testing";
+import { testPath as p } from "@fdash-app/application/testing";
 import {
   createDownloadJob,
   createPlan,
@@ -16,7 +16,7 @@ import {
   stepRef,
   type UserId,
   unwrap,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createTempDir, type TempDir } from "../../test-support/temp-dir.ts";
 import { MIGRATIONS } from "./migrations.ts";

@@ -5,15 +5,15 @@ import {
   LocalRootRegistry,
   SingleUserIdentityProvider,
   SystemClock,
-} from "@fdash/adapters-node";
+} from "@fdash-app/adapters-node";
 import {
   InMemoryUserDataStore,
   InMemoryUserSettingsRepository,
   RecordingLogger,
-} from "@fdash/application/testing";
-import { CSRF_HEADER, encodeQuery, IDEMPOTENCY_KEY_HEADER } from "@fdash/contracts";
-import { type Core, createCore } from "@fdash/core-api";
-import { domainError, err } from "@fdash/domain";
+} from "@fdash-app/application/testing";
+import { CSRF_HEADER, encodeQuery, IDEMPOTENCY_KEY_HEADER } from "@fdash-app/contracts";
+import { type Core, createCore } from "@fdash-app/core-api";
+import { domainError, err } from "@fdash-app/domain";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { jobTestDeps } from "../../../test-support/job-test-deps.ts";

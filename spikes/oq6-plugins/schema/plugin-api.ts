@@ -1,5 +1,5 @@
 /**
- * The spike plugin API defined once, in zod (the way `@fdash/contracts` defines every wire format).
+ * The spike plugin API defined once, in zod (the way `@fdash-app/contracts` defines every wire format).
  * `generate-wit.ts` turns it into WIT; TypeScript types come from `z.infer`. Names in `meta({ id })`
  * become WIT type names.
  */

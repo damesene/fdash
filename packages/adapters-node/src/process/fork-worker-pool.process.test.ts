@@ -10,7 +10,7 @@ import type {
   ProcessLauncher,
   ProcessSpec,
   WorkerEvent,
-} from "@fdash/application";
+} from "@fdash-app/application";
 import {
   createTransportPair,
   FakeClock,
@@ -19,9 +19,9 @@ import {
   InMemoryVfs,
   testPath as p,
   RecordingLogger,
-} from "@fdash/application/testing";
-import { COMPLETED_STEPS_PAGE_SIZE, WORKER_PROTOCOL_VERSION } from "@fdash/contracts";
-import { toPathDto } from "@fdash/core-api/wire";
+} from "@fdash-app/application/testing";
+import { COMPLETED_STEPS_PAGE_SIZE, WORKER_PROTOCOL_VERSION } from "@fdash-app/contracts";
+import { toPathDto } from "@fdash-app/core-api/wire";
 import {
   createPlan,
   createPlanJob,
@@ -31,7 +31,7 @@ import {
   type StepRef,
   type UserId,
   unwrap,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 import { afterEach, describe, expect, it } from "vitest";
 import { ForkProcessLauncher } from "./fork-process-launcher.ts";
 import {

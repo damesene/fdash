@@ -3,15 +3,15 @@ import { cpSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { FsPluginDiscovery, FsPluginPackageManager } from "@fdash/adapters-node";
-import { PluginStore } from "@fdash/application";
+import { FsPluginDiscovery, FsPluginPackageManager } from "@fdash-app/adapters-node";
+import { PluginStore } from "@fdash-app/application";
 import {
   FakeClock,
   InMemoryPluginKvStore,
   InMemoryPluginSettingsRepository,
   RecordingLogger,
-} from "@fdash/application/testing";
-import { unwrap } from "@fdash/domain";
+} from "@fdash-app/application/testing";
+import { unwrap } from "@fdash-app/domain";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PLUGIN_HOST_ENTRY } from "../test-support/isolation-core.ts";
 import { createTempDir, type TempDir } from "../test-support/temp-dir.ts";
@@ -69,13 +69,13 @@ describe("plugin template against the packed SDK", () => {
     const json = JSON.parse(readFileSync(join(project, "package.json"), "utf8")) as {
       devDependencies: Record<string, string>;
     };
-    json.devDependencies["@fdash/plugin-sdk"] = `file:${join(packs, "fdash-plugin-sdk-0.4.0.tgz")}`;
+    json.devDependencies["@fdash-app/plugin-sdk"] = `file:${join(packs, "fdash-app-plugin-sdk-0.4.0.tgz")}`;
     writeFileSync(join(project, "package.json"), JSON.stringify(json, null, 2));
     // A project of its own (not part of the repository's workspace); the SDK's dependency on the
     // unpublished contracts comes from its tarball too.
     writeFileSync(
       join(project, "pnpm-workspace.yaml"),
-      `packages: []\noverrides:\n  "@fdash/contracts": "file:${join(packs, "fdash-contracts-0.4.0.tgz")}"\n`,
+      `packages: []\noverrides:\n  "@fdash-app/contracts": "file:${join(packs, "fdash-app-contracts-0.4.0.tgz")}"\n`,
     );
     await pnpm(project, "install", "--prefer-offline");
     await pnpm(project, "run", "typecheck");
@@ -88,7 +88,7 @@ describe("plugin template against the packed SDK", () => {
   afterAll(() => dir.remove());
 
   it("installs the SDK with its three entries and only its published files", () => {
-    const sdk = join(project, "node_modules", "@fdash", "plugin-sdk");
+    const sdk = join(project, "node_modules", "@fdash-app", "plugin-sdk");
     const json = JSON.parse(readFileSync(join(sdk, "package.json"), "utf8")) as {
       license: string;
       exports: Record<string, Record<string, string>>;
@@ -97,8 +97,8 @@ describe("plugin template against the packed SDK", () => {
     expect(json.license).toBe("Apache-2.0");
     expect(Object.keys(json.exports)).toEqual(["./server", "./web", "./testing"]);
     // Published without the repository's source condition, with the contracts at its own version.
-    expect(JSON.stringify(json.exports)).not.toContain("@fdash/source");
-    expect(json.dependencies).toEqual({ "@fdash/contracts": "0.4.0" });
+    expect(JSON.stringify(json.exports)).not.toContain("@fdash-app/source");
+    expect(json.dependencies).toEqual({ "@fdash-app/contracts": "0.4.0" });
     expect(
       readdirSync(join(sdk, "dist"), { recursive: true }).some((file) => String(file).endsWith(".test.js")),
     ).toBe(false);
@@ -163,7 +163,7 @@ describe("plugin template against the packed SDK", () => {
       configDir: config,
       builtinDir: join(config, "builtin"),
       hostEntry: PLUGIN_HOST_ENTRY,
-      runtimeArgs: ["--conditions=@fdash/source"],
+      runtimeArgs: ["--conditions=@fdash-app/source"],
       hostReadPaths: [REPOSITORY],
       version: "test",
       logger,

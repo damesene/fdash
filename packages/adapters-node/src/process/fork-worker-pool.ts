@@ -4,9 +4,9 @@ import type {
   WorkerHandle,
   WorkerPool,
   WorkerStartRequest,
-} from "@fdash/application";
-import type { WorkerRoot } from "@fdash/contracts";
-import { toPathDto } from "@fdash/core-api/wire";
+} from "@fdash-app/application";
+import type { WorkerRoot } from "@fdash-app/contracts";
+import { toPathDto } from "@fdash-app/core-api/wire";
 import {
   type DomainError,
   domainError,
@@ -16,7 +16,7 @@ import {
   operationSources,
   operationWrites,
   type Result,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 import { runCleanupWorker } from "./cleanup-worker.ts";
 import { GatedWorker } from "./gated-worker.ts";
 import { partialFilePlaces } from "./orphan-cleanup.ts";

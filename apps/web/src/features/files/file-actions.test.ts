@@ -1,4 +1,4 @@
-import type { CoreClient } from "@fdash/web-core";
+import type { CoreClient } from "@fdash-app/web-core";
 import { describe, expect, it } from "vitest";
 import { executeFileAction } from "./file-actions.ts";
 

@@ -1,4 +1,4 @@
-import { type JobId, type ProviderId, type RootId, unwrap, type VfsPath } from "@fdash/domain";
+import { type JobId, type ProviderId, type RootId, unwrap, type VfsPath } from "@fdash-app/domain";
 import { beforeEach, describe, expect, it } from "vitest";
 import { FakeArchiveProviderFactory } from "../testing/fake-archive-provider-factory.ts";
 import { FakeClock } from "../testing/fake-clock.ts";

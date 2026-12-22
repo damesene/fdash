@@ -1,7 +1,7 @@
 import { chmodSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { Clock } from "@fdash/application";
-import { type Entry, parseEntryName, parseRootId, unwrap, VfsPath } from "@fdash/domain";
+import type { Clock } from "@fdash-app/application";
+import { type Entry, parseEntryName, parseRootId, unwrap, VfsPath } from "@fdash-app/domain";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createTempDir, type TempDir } from "../test-support/temp-dir.ts";
 import { type ChildCountLimits, countDirectChildren, DEFAULT_CHILD_COUNT_LIMITS } from "./child-counts.ts";

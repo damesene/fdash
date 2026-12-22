@@ -1,8 +1,8 @@
 import { readdir, rename } from "node:fs/promises";
 import { join } from "node:path";
-import type { Logger, Revisioned, UserDataItem, UserDataStore } from "@fdash/application";
-import type { UserDataDefinition } from "@fdash/contracts";
-import { type DomainError, domainError, err, ok, type Result, type UserId } from "@fdash/domain";
+import type { Logger, Revisioned, UserDataItem, UserDataStore } from "@fdash-app/application";
+import type { UserDataDefinition } from "@fdash-app/contracts";
+import { type DomainError, domainError, err, ok, type Result, type UserId } from "@fdash-app/domain";
 import { readJsonFile, writeJsonFileAtomic } from "./atomic-json-file.ts";
 import { revisionConflict } from "./per-user-json-file.ts";
 import { decodeEnvelope, type StoredContent } from "./user-data-envelope.ts";

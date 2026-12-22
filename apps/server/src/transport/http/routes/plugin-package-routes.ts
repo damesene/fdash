@@ -1,5 +1,5 @@
 import type { Readable } from "node:stream";
-import { API_PREFIX, routes } from "@fdash/contracts";
+import { API_PREFIX, routes } from "@fdash-app/contracts";
 import type { FastifyInstance } from "fastify";
 import { type HttpContext, prepareRequest, sendApiError } from "../register-route.ts";
 

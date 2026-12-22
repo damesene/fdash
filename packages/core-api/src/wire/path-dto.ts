@@ -1,4 +1,4 @@
-import type { PathSegmentDto, VfsPathDto } from "@fdash/contracts";
+import type { PathSegmentDto, VfsPathDto } from "@fdash-app/contracts";
 import {
   type DomainError,
   domainError,
@@ -13,7 +13,7 @@ import {
   parseRootId,
   type Result,
   VfsPath,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 
 /**
  * Domain path to wire and storage form and back (ADR-0004). Shared by every boundary that carries

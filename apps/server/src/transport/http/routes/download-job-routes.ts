@@ -1,5 +1,5 @@
-import { API_PREFIX, routes } from "@fdash/contracts";
-import { displayName } from "@fdash/domain";
+import { API_PREFIX, routes } from "@fdash-app/contracts";
+import { displayName } from "@fdash-app/domain";
 import type { FastifyInstance } from "fastify";
 import { CONTENT_SECURITY_HEADERS, contentDisposition } from "../content-headers.ts";
 import { startStream } from "../content-response.ts";

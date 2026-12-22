@@ -20,13 +20,13 @@ RUN --mount=type=cache,id=fdash-pnpm-store,target=/pnpm-store \
 # Only the projects the image needs (the root `tsc -b` would also check e2e, which is not in the
 # build context): the runtime apps with their packages, then the web bundle and built-in plugins.
 RUN pnpm exec tsc -b apps/server apps/worker apps/plugin-host \
- && pnpm exec turbo run build --filter=@fdash/web --filter='./plugins/*'
+ && pnpm exec turbo run build --filter=@fdash-app/web --filter='./plugins/*'
 # A fresh production install of the runtime apps' dependency closure: `pnpm install --prod` over the
 # full install would keep every dev and web package in the virtual store.
 RUN --mount=type=cache,id=fdash-pnpm-store,target=/pnpm-store \
     rm -rf node_modules apps/*/node_modules packages/*/node_modules plugins/*/node_modules tooling/*/node_modules \
  && CI=true pnpm install --frozen-lockfile --prod --offline --ignore-scripts --store-dir /pnpm-store \
-      --filter=@fdash/server... --filter=@fdash/worker... --filter=@fdash/plugin-host... \
+      --filter=@fdash-app/server... --filter=@fdash-app/worker... --filter=@fdash-app/plugin-host... \
  && node tooling/docker/stage-runtime.mjs /runtime \
  && chmod -R u=rwX,go=rX /runtime
 

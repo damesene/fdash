@@ -1,5 +1,5 @@
-import { ChoiceList, FieldGroup, Glyph } from "@fdash/ui-kit";
-import { BOOKMARK_ROW_ITEMS, bookmarkId } from "@fdash/web-core";
+import { ChoiceList, FieldGroup, Glyph } from "@fdash-app/ui-kit";
+import { BOOKMARK_ROW_ITEMS, bookmarkId } from "@fdash-app/web-core";
 import type { PlacesSectionProps } from "../web-module.ts";
 import type { BookmarksState } from "./bookmarks-state.ts";
 

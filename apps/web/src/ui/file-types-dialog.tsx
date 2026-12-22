@@ -1,5 +1,5 @@
-import { Button, InfoCard, Modal } from "@fdash/ui-kit";
-import { type FileTypeOverview, fileTypesOverview } from "@fdash/web-core";
+import { Button, InfoCard, Modal } from "@fdash-app/ui-kit";
+import { type FileTypeOverview, fileTypesOverview } from "@fdash-app/web-core";
 import type { TFunction } from "i18next";
 import { type ReactNode, useMemo } from "react";
 import { useTranslation } from "react-i18next";

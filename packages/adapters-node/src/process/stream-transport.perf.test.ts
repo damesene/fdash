@@ -2,7 +2,7 @@ import { fork } from "node:child_process";
 import { join } from "node:path";
 import type { Readable, Writable } from "node:stream";
 import { fileURLToPath } from "node:url";
-import type { IncomingBinaryStream, ManagedProcess } from "@fdash/application";
+import type { IncomingBinaryStream, ManagedProcess } from "@fdash-app/application";
 import { afterEach, describe, expect, it } from "vitest";
 import { ForkProcessLauncher } from "./fork-process-launcher.ts";
 

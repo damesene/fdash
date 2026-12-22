@@ -7,7 +7,7 @@ import {
   ok,
   type RootId,
   unwrap,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 import { describe, expect, it } from "vitest";
 import { JobCoordinator } from "../jobs/job-coordinator.ts";
 import { recoverJobs } from "../jobs/job-recovery.ts";

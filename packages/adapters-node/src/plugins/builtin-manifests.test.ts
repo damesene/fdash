@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { evaluateWhen, isWellKnownCategory, parseWhen, type WhenValue, whenKeys } from "@fdash/contracts";
+import { evaluateWhen, isWellKnownCategory, parseWhen, type WhenValue, whenKeys } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
 import { manifestFromJson, unknownWhenKeys } from "./manifest-mapping.ts";
 import { sanitizeSvgIcon } from "./svg-icon.ts";

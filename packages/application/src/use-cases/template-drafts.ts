@@ -7,7 +7,7 @@ import {
   ok,
   type Result,
   type UserIdentity,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 import type { PluginOperationDeclaration, PluginPlanTemplate } from "../plugins.ts";
 import type { JobDeps, JobView } from "./job-deps.ts";
 

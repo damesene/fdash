@@ -1,4 +1,4 @@
-import type { VfsPathDto } from "@fdash/contracts";
+import type { VfsPathDto } from "@fdash-app/contracts";
 import { useCallback, useRef, useState } from "react";
 
 /** An open folder picker: its title and whether a folder may be chosen. */

@@ -1,4 +1,4 @@
-import type { VfsProvider } from "@fdash/application";
+import type { VfsProvider } from "@fdash-app/application";
 import {
   type DomainError,
   domainError,
@@ -12,7 +12,7 @@ import {
   type Result,
   type StepRef,
   type VfsPath,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 import { ConflictResolver } from "./conflict-resolver.ts";
 import { ProgressTracker } from "./progress-tracker.ts";
 import type { ExecutionInput } from "./types.ts";

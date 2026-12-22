@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import type { EntryDto, VfsPathDto } from "@fdash/contracts";
+import type { EntryDto, VfsPathDto } from "@fdash-app/contracts";
 import {
   createWorkspace,
   type DropContext,
@@ -7,7 +7,7 @@ import {
   type PanelIndex,
   withParentRow,
   workspaceReducer,
-} from "@fdash/web-core";
+} from "@fdash-app/web-core";
 import { act, cleanup, render, renderHook, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DragEnvironment, DroppedItems, FileDragListener } from "./drag-environment.ts";

@@ -1,4 +1,4 @@
-import type { DomainError, Result, Root, RootId, VfsPath } from "@fdash/domain";
+import type { DomainError, Result, Root, RootId, VfsPath } from "@fdash-app/domain";
 import type { Confinement, VfsProvider } from "./vfs-provider.ts";
 
 /**

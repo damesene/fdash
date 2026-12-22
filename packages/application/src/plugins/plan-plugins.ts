@@ -9,7 +9,7 @@ import {
   operationTargets,
   type Plan,
   type Result,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 import type { PluginOperationDeclaration, VfsProviderDeclaration } from "../plugins.ts";
 import type { PluginHostSpec } from "../ports/plugin-host-pool.ts";
 import type { PlanPlugin, PlanPluginsLaunch } from "../ports/worker-pool.ts";

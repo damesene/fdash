@@ -1,4 +1,4 @@
-import { RecordingLogger } from "@fdash/application/testing";
+import { RecordingLogger } from "@fdash-app/application/testing";
 import { describe, expect, it } from "vitest";
 import { scheduleMaintenance } from "./maintenance-schedule.ts";
 

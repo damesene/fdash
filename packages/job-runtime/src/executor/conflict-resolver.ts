@@ -1,5 +1,5 @@
-import type { ConflictResolution, DomainError, Entry, Result, VfsPath } from "@fdash/domain";
-import { domainError, err, numberedName, ok } from "@fdash/domain";
+import type { ConflictResolution, DomainError, Entry, Result, VfsPath } from "@fdash-app/domain";
+import { domainError, err, numberedName, ok } from "@fdash-app/domain";
 import type { ExecutionInput } from "./types.ts";
 
 /** What the resolver needs: the plan's policy, a way to ask, and lookups. */

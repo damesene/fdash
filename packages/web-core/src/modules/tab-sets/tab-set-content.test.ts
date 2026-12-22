@@ -1,4 +1,4 @@
-import { MAX_TABS_PER_PANEL, TabSetSchema } from "@fdash/contracts";
+import { MAX_TABS_PER_PANEL, TabSetSchema } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
 import { workspaceReducer } from "../../workspace/workspace.ts";
 import { createWorkspace, DEFAULT_TAB_DEFAULTS } from "../../workspace/workspace-state.ts";

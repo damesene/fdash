@@ -1,4 +1,4 @@
-import { EntrySchema, JobSchema, RootSchema } from "@fdash/contracts";
+import { EntrySchema, JobSchema, RootSchema } from "@fdash-app/contracts";
 import {
   type Entry,
   entryNameFromBytes,
@@ -9,7 +9,7 @@ import {
   type UserId,
   unwrap,
   VfsPath,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 import { describe, expect, it } from "vitest";
 import { toEntryDto, toJobDto, toRootDto } from "./dto-mappers.ts";
 

@@ -1,5 +1,5 @@
-import { formatPathText, type JobLabelDto, type VfsPathDto } from "@fdash/contracts";
-import type { ClientResult, CoreClientError, Platform, UploadFile } from "@fdash/web-core";
+import { formatPathText, type JobLabelDto, type VfsPathDto } from "@fdash-app/contracts";
+import type { ClientResult, CoreClientError, Platform, UploadFile } from "@fdash-app/web-core";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useRef, useState } from "react";
 import { useCoreClient } from "../core-client-context.tsx";

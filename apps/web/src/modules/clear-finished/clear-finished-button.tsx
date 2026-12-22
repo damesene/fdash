@@ -1,4 +1,4 @@
-import { Button } from "@fdash/ui-kit";
+import { Button } from "@fdash-app/ui-kit";
 import type { ModuleHost } from "../web-module.ts";
 
 /**

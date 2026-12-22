@@ -1,4 +1,4 @@
-import type { DomainError, PluginSource } from "@fdash/domain";
+import type { DomainError, PluginSource } from "@fdash-app/domain";
 import type { PluginManifestInfo } from "../plugins/plugin-manifest.ts";
 
 /**

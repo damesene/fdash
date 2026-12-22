@@ -1,4 +1,4 @@
-import type { DomainError, Result } from "@fdash/domain";
+import type { DomainError, Result } from "@fdash-app/domain";
 
 /**
  * Settings of a plugin (brief 10.2: `/config/plugin-data/<id>/settings.json`), validated against the

@@ -1,12 +1,12 @@
-import type { CoreEvent, Logger, RootResolver, Unsubscribe } from "@fdash/application";
+import type { CoreEvent, Logger, RootResolver, Unsubscribe } from "@fdash-app/application";
 import {
   API_VERSION,
   type VfsPathDto,
   WsClientMessageSchema,
   type WsServerMessage,
   WsServerMessageSchema,
-} from "@fdash/contracts";
-import type { UserIdentity, VfsPath } from "@fdash/domain";
+} from "@fdash-app/contracts";
+import type { UserIdentity, VfsPath } from "@fdash-app/domain";
 import type { Core } from "../core/create-core.ts";
 import { fromPathDto } from "../wire/path-dto.ts";
 import { type OutgoingEvent, routeEvent } from "./event-routing.ts";

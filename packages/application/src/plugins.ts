@@ -6,12 +6,12 @@ import type {
   ProviderId,
   TemplateOperation,
   VfsPath,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 import type { PluginPermissions } from "./plugins/plugin-manifest.ts";
 
 /**
  * Plugin types as the core sees them. The plugin runtime interface (`pluginRuntime` in
- * `@fdash/contracts`, ADR-0023) is mapped to these by the adapters that cross the process boundary.
+ * `@fdash-app/contracts`, ADR-0023) is mapped to these by the adapters that cross the process boundary.
  */
 
 /** A change staged for the next start (brief 8.4). */

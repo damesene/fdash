@@ -5,7 +5,7 @@ import {
   type PluginModule,
   parsePluginManifest,
   type pluginRuntime,
-} from "@fdash/contracts";
+} from "@fdash-app/contracts";
 import { utf8Text } from "../utf8.ts";
 import { PLUGIN_API_VERSION } from "../version.ts";
 import { FakeFiles, type FakeFileTree } from "./fake-files.ts";

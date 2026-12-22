@@ -1,4 +1,4 @@
-import type { FrameToHost } from "@fdash/contracts";
+import type { FrameToHost } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
 import {
   connect,

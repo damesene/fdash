@@ -1,4 +1,4 @@
-import type { JobView, RestartView } from "@fdash/application";
+import type { JobView, RestartView } from "@fdash-app/application";
 import type {
   DirectoryListingDto,
   EntryDto,
@@ -7,7 +7,7 @@ import type {
   RestartStateDto,
   RootDto,
   UserDto,
-} from "@fdash/contracts";
+} from "@fdash-app/contracts";
 import {
   type DirectoryListing,
   displayName,
@@ -16,7 +16,7 @@ import {
   type Root,
   type UserIdentity,
   type VfsPath,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 import {
   errorToDto,
   labelToDto,

@@ -1,12 +1,12 @@
 import websocket, { type WebSocket } from "@fastify/websocket";
-import { API_PREFIX } from "@fdash/contracts";
-import type { EventSession, EventSource } from "@fdash/core-api";
-import { domainError, type UserIdentity } from "@fdash/domain";
+import { API_PREFIX } from "@fdash-app/contracts";
+import type { EventSession, EventSource } from "@fdash-app/core-api";
+import { domainError, type UserIdentity } from "@fdash-app/domain";
 import type { FastifyInstance } from "fastify";
 import { type HttpContext, requestMeta, sendApiError, sendError } from "../http/register-route.ts";
 import { checkOrigin } from "../http/request-guard.ts";
 
-export type { EventSource } from "@fdash/core-api";
+export type { EventSource } from "@fdash-app/core-api";
 
 export interface EventSocketOptions {
   readonly events: EventSource;

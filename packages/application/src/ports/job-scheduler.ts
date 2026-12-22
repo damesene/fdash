@@ -1,4 +1,4 @@
-import type { DomainError, Job, JobId, Plan, Result } from "@fdash/domain";
+import type { DomainError, Job, JobId, Plan, Result } from "@fdash-app/domain";
 import type { JobAnswer, JobQuestion } from "../jobs.ts";
 
 /**

@@ -1,4 +1,4 @@
-import { type PullIndicatorState, type PullProgress, pullIndicator } from "@fdash/web-core";
+import { type PullIndicatorState, type PullProgress, pullIndicator } from "@fdash-app/web-core";
 import { useCallback, useEffect, useState } from "react";
 
 /** A refresh whose request has not started by then is taken as done (it was served at once). */

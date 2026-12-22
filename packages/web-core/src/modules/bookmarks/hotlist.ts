@@ -5,7 +5,7 @@
  * opens the places view to manage them. What it lists is decided here; the app draws the items and
  * runs them by id.
  */
-import type { BookmarkDto } from "@fdash/contracts";
+import type { BookmarkDto } from "@fdash-app/contracts";
 import { sameLocation, type TabLocation } from "../../workspace/workspace-state.ts";
 import { bookmarkId, isBookmarked } from "./bookmark-list.ts";
 

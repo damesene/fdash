@@ -1,5 +1,5 @@
-import { formatPathText } from "@fdash/contracts";
-import { activeTab, cursorAfterRowsChange, type PanelIndex, type Row } from "@fdash/web-core";
+import { formatPathText } from "@fdash-app/contracts";
+import { activeTab, cursorAfterRowsChange, type PanelIndex, type Row } from "@fdash-app/web-core";
 import { useEffect, useRef } from "react";
 import type { WorkspaceStore } from "../workspace/workspace-store.ts";
 import type { NarrowingOf, PanelView } from "./use-panel-view.ts";

@@ -1,4 +1,4 @@
-import type { Job } from "@fdash/domain";
+import type { Job } from "@fdash-app/domain";
 import type { JobQuestion } from "../jobs.ts";
 import type { RootResolver } from "../mounts/root-resolver.ts";
 import type { AccessPolicy } from "../ports/access-policy.ts";

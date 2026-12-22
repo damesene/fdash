@@ -1,7 +1,7 @@
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { DEFAULT_USER_SETTINGS } from "@fdash/application";
-import { OWNER_IDENTITY, unwrap, VfsPath } from "@fdash/domain";
+import { DEFAULT_USER_SETTINGS } from "@fdash-app/application";
+import { OWNER_IDENTITY, unwrap, VfsPath } from "@fdash-app/domain";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createTempDir, type TempDir } from "../test-support/temp-dir.ts";
 import { JsonUserSettingsRepository } from "./json-user-settings-repository.ts";

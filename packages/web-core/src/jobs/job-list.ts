@@ -1,4 +1,4 @@
-import type { JobDto, JobStatusDto, WsServerMessage } from "@fdash/contracts";
+import type { JobDto, JobStatusDto, WsServerMessage } from "@fdash-app/contracts";
 
 /**
  * The user's jobs as the UI shows them (brief 11.8): loaded over HTTP, then kept current by

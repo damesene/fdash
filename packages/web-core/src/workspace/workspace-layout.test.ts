@@ -1,4 +1,4 @@
-import { MAX_TABS_PER_PANEL, type VfsPathDto } from "@fdash/contracts";
+import { MAX_TABS_PER_PANEL, type VfsPathDto } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
 import { workspaceReducer } from "./workspace.ts";
 import {

@@ -1,4 +1,4 @@
-import { formatPathText, ROOTS_TEXT, type RootDto, type UserSettingsDto } from "@fdash/contracts";
+import { formatPathText, ROOTS_TEXT, type RootDto, type UserSettingsDto } from "@fdash-app/contracts";
 import {
   Button,
   FileList,
@@ -11,7 +11,7 @@ import {
   pointAnchor,
   type RowClick,
   StatusMessage,
-} from "@fdash/ui-kit";
+} from "@fdash-app/ui-kit";
 import {
   crumbsOf,
   cursorIndex as cursorIndexOf,
@@ -26,7 +26,7 @@ import {
   selectionSummary,
   type TabLocation,
   type TabState,
-} from "@fdash/web-core";
+} from "@fdash-app/web-core";
 import { type ReactNode, type Ref, useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { errorText } from "../features/errors/error-text.ts";

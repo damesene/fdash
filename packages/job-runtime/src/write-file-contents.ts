@@ -1,7 +1,7 @@
-import type { IncomingBinaryStream } from "@fdash/application";
-import type { WorkerJob } from "@fdash/contracts";
-import type { WriteFileContents } from "@fdash/core-api/wire";
-import { type DomainError, domainError, err, ok, type Result } from "@fdash/domain";
+import type { IncomingBinaryStream } from "@fdash-app/application";
+import type { WorkerJob } from "@fdash-app/contracts";
+import type { WriteFileContents } from "@fdash-app/core-api/wire";
+import { type DomainError, domainError, err, ok, type Result } from "@fdash-app/domain";
 
 /** Claims an incoming binary stream by id; `undefined` when it never arrives (link gone). */
 export type TakeStream = (id: number) => Promise<IncomingBinaryStream | undefined>;

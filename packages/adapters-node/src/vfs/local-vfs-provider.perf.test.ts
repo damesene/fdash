@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { parseEntryName, parseRootId, unwrap, VfsPath } from "@fdash/domain";
+import { parseEntryName, parseRootId, unwrap, VfsPath } from "@fdash-app/domain";
 import { beforeAll, describe, expect, it } from "vitest";
 import { persistentEmptyFiles } from "../test-support/temp-dir.ts";
 import { LocalVfsProvider } from "./local-vfs-provider.ts";

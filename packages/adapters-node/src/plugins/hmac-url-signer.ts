@@ -1,5 +1,5 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-import type { UrlSigner } from "@fdash/application";
+import type { UrlSigner } from "@fdash-app/application";
 
 /**
  * Signs capability URLs with HMAC-SHA256 under a random key made at start (C-33): tokens are

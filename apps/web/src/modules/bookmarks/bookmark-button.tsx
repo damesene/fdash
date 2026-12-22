@@ -1,5 +1,5 @@
-import { Icon, IconButton } from "@fdash/ui-kit";
-import type { PanelIndex } from "@fdash/web-core";
+import { Icon, IconButton } from "@fdash-app/ui-kit";
+import type { PanelIndex } from "@fdash-app/web-core";
 import type { BookmarksState } from "./bookmarks-state.ts";
 
 export interface BookmarkButtonProps {

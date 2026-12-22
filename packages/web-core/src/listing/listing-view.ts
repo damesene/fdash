@@ -5,7 +5,7 @@
  * order is total. A folder's view starts with its parent row (`..`, owner decision 2026-12-20),
  * whatever the sort. Cursor moves, ranges and the type-to-filter narrowing work on this view.
  */
-import type { EntryDto, RootDto, VfsPathDto } from "@fdash/contracts";
+import type { EntryDto, RootDto, VfsPathDto } from "@fdash-app/contracts";
 import { type EntryNameDto, type SortSpec, sameName } from "../workspace/workspace-state.ts";
 import { PARENT_ROW_NAME } from "./parent-row-name.ts";
 

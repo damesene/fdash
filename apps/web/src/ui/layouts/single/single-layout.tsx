@@ -1,4 +1,10 @@
-import { activeTab, canSwipeTabs, INITIAL_PAGER_VIEW, inSelectionMode, snapToPage } from "@fdash/web-core";
+import {
+  activeTab,
+  canSwipeTabs,
+  INITIAL_PAGER_VIEW,
+  inSelectionMode,
+  snapToPage,
+} from "@fdash-app/web-core";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import type { LayoutProps } from "../layout-props.ts";

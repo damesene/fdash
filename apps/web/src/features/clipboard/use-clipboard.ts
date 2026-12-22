@@ -1,5 +1,5 @@
-import type { JobDto, JobLabelDto, VfsPathDto } from "@fdash/contracts";
-import type { ClipboardActions, ClipboardDraft, CoreClientError, DraftMode } from "@fdash/web-core";
+import type { JobDto, JobLabelDto, VfsPathDto } from "@fdash-app/contracts";
+import type { ClipboardActions, ClipboardDraft, CoreClientError, DraftMode } from "@fdash-app/web-core";
 import { useQueryClient } from "@tanstack/react-query";
 import { useMemo, useRef, useState } from "react";
 import { useCoreClient } from "../core-client-context.tsx";

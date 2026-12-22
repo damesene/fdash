@@ -1,4 +1,4 @@
-import type { PathSegment } from "@fdash/plugin-sdk/server";
+import type { PathSegment } from "@fdash-app/plugin-sdk/server";
 
 /**
  * Extensions of formats that are already compressed: images, audio, video, archives and packaged

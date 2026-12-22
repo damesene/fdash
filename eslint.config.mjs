@@ -216,20 +216,20 @@ export default tseslint.config(
         ...literalTestIds,
         {
           selector: "JSXOpeningElement[name.name='button']",
-          message: "Use Button, IconButton, ToolbarButton or Menu from @fdash/ui-kit.",
+          message: "Use Button, IconButton, ToolbarButton or Menu from @fdash-app/ui-kit.",
         },
         {
           selector: "JSXOpeningElement[name.name='dialog']",
-          message: "Use Dialog or Sheet from @fdash/ui-kit.",
+          message: "Use Dialog or Sheet from @fdash-app/ui-kit.",
         },
         {
           selector:
             "JSXOpeningElement[name.name='input'] > JSXAttribute[name.name='type'][value.value='button']",
-          message: "Use Button from @fdash/ui-kit.",
+          message: "Use Button from @fdash-app/ui-kit.",
         },
         {
           selector: "JSXAttribute[name.name='role'][value.value='menu']",
-          message: "Use Menu from @fdash/ui-kit.",
+          message: "Use Menu from @fdash-app/ui-kit.",
         },
         {
           // Menu content is data from web-core (`menuEntries`, commands by id), never listed in a

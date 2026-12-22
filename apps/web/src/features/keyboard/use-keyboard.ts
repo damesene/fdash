@@ -1,4 +1,4 @@
-import { type Keymap, keyPressAction, type Platform } from "@fdash/web-core";
+import { type Keymap, keyPressAction, type Platform } from "@fdash-app/web-core";
 import { useEffect, useRef } from "react";
 
 export interface KeyboardOptions {

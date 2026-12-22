@@ -5,7 +5,7 @@ import { defineConfig } from "vite";
  * plugin folder needs nothing else at run time. The SDK's sources are used directly.
  */
 export default defineConfig({
-  resolve: { conditions: ["@fdash/source"] },
+  resolve: { conditions: ["@fdash-app/source"] },
   build: {
     outDir: "dist",
     emptyOutDir: false,

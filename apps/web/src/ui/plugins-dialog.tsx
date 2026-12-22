@@ -1,6 +1,6 @@
-import type { PluginDto } from "@fdash/contracts";
-import { Button, FormError, Modal } from "@fdash/ui-kit";
-import type { UploadFile } from "@fdash/web-core";
+import type { PluginDto } from "@fdash-app/contracts";
+import { Button, FormError, Modal } from "@fdash-app/ui-kit";
+import type { UploadFile } from "@fdash-app/web-core";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { errorText } from "../features/errors/error-text.ts";

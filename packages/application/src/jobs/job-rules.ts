@@ -9,7 +9,7 @@ import {
   operationWrites,
   type Result,
   transitionJob,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 import { answerFits, type JobAnswer, type JobQuestion } from "../jobs.ts";
 import type { WorkerEvent } from "../ports/worker-pool.ts";
 

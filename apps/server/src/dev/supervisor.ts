@@ -1,4 +1,4 @@
-import { RESTART_EXIT_CODE } from "@fdash/adapters-node";
+import { RESTART_EXIT_CODE } from "@fdash-app/adapters-node";
 
 /** A started server process, as the supervisor needs it. */
 export interface SupervisedChild {

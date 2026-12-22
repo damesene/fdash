@@ -13,7 +13,7 @@ without touching all of them, and every new feature that keeps data per user wou
 
 The core offers one store of per-user data that features declare and use; it knows no feature.
 
-- **Declaration.** A feature declares its data in `@fdash/contracts` with
+- **Declaration.** A feature declares its data in `@fdash-app/contracts` with
   `defineUserData({ key, shape, schema, schemaVersion, limits })` in its module folder
   `packages/contracts/src/modules/<name>/`, and adds one line to `modules/registry.ts`
   (`USER_DATA_REGISTRY`). Server and client read the same registry (`USER_DATA_DEFINITIONS`).

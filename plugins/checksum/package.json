@@ -1,5 +1,5 @@
 {
-  "name": "@fdash/plugin-checksum",
+  "name": "@fdash-app/plugin-checksum",
   "version": "1.1.0",
   "license": "AGPL-3.0-or-later",
   "private": true,
@@ -9,6 +9,6 @@
     "build": "vite build"
   },
   "dependencies": {
-    "@fdash/plugin-sdk": "workspace:*"
+    "@fdash-app/plugin-sdk": "workspace:*"
   }
 }

@@ -1,4 +1,4 @@
-import { readWsServerFrame } from "@fdash/contracts";
+import { readWsServerFrame } from "@fdash-app/contracts";
 import type { CoreSignal } from "../ports/core-client.ts";
 import { decideEvent, type EventSequence, onWelcome } from "./event-sequence.ts";
 import type { ServerVersions } from "./version-check.ts";

@@ -8,7 +8,7 @@ import {
   parseEntryName,
   unwrap,
   VfsPath,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 import { describe, expect, it } from "vitest";
 import type { PluginTaskSupport } from "../plugins/plugin-tasks.ts";
 import type { IncomingBinaryStream } from "../ports/message-transport.ts";

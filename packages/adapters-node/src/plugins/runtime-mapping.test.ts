@@ -1,5 +1,5 @@
-import { testPath as p } from "@fdash/application/testing";
-import { domainError, entryNameFromBytes, type ProviderId, unwrap, VfsPath } from "@fdash/domain";
+import { testPath as p } from "@fdash-app/application/testing";
+import { domainError, entryNameFromBytes, type ProviderId, unwrap, VfsPath } from "@fdash-app/domain";
 import { describe, expect, it } from "vitest";
 import { fromRuntimeAction } from "./runtime-actions.ts";
 import {

@@ -11,24 +11,24 @@ import {
   SystemClock,
   UuidV7IdGenerator,
   WORKER_JOB_ARG,
-} from "@fdash/adapters-node";
+} from "@fdash-app/adapters-node";
 import {
   JsonPluginSettingsRepository,
   MemoryPlanStore,
   SqliteDatabase,
   SqliteJobRepository,
   SqlitePluginKvStore,
-} from "@fdash/adapters-node/server";
-import { type AccessPolicy, type CrashPolicy, PluginStore } from "@fdash/application";
+} from "@fdash-app/adapters-node/server";
+import { type AccessPolicy, type CrashPolicy, PluginStore } from "@fdash-app/application";
 import {
   FakeIdentityProvider,
   FixedAccessPolicy,
   InMemoryUserDataStore,
   InMemoryUserSettingsRepository,
   RecordingLogger,
-} from "@fdash/application/testing";
-import { type Core, createCore, type PluginDependencies } from "@fdash/core-api";
-import { type JobId, type JobStatus, OWNER_IDENTITY, unwrap } from "@fdash/domain";
+} from "@fdash-app/application/testing";
+import { type Core, createCore, type PluginDependencies } from "@fdash-app/core-api";
+import { type JobId, type JobStatus, OWNER_IDENTITY, unwrap } from "@fdash-app/domain";
 import {
   nodePluginDependencies,
   type PluginWiringOptions,
@@ -79,7 +79,7 @@ export async function createIsolationCore(
     configDir: dir,
     builtinDir: options.builtinPluginsDir ?? join(dir, "builtin-plugins"),
     hostEntry: PLUGIN_HOST_ENTRY,
-    runtimeArgs: ["--conditions=@fdash/source"],
+    runtimeArgs: ["--conditions=@fdash-app/source"],
     hostReadPaths: [REPOSITORY],
     version: "test",
     logger,
@@ -104,7 +104,7 @@ export async function createIsolationCore(
     pool: new ForkWorkerPool({
       launcher: new ForkProcessLauncher(),
       workerEntry: WORKER_ENTRY,
-      runtimeArgs: ["--conditions=@fdash/source"],
+      runtimeArgs: ["--conditions=@fdash-app/source"],
       describeRoot: (rootId) => roots.describeForWorker(rootId),
       roots,
       logger,
