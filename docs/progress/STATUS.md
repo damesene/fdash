@@ -1,6 +1,6 @@
 # Status
 
-**Current:** M5 in progress ([m5-plan.md](m5-plan.md)), by layers (owner 2026-12-21); the OQ-6 spike is done ([m5-spike-oq6.md](m5-spike-oq6.md)). M6 is partly prepared in parallel (owner exception 2026-12-21, [m6-plan.md](m6-plan.md)): final Docker image, README with the `deploy/` example, startup measurement; the rest of M6 waits for `m5-done`. Preview: `tooling/preview/run-preview.sh` on 10.102.0.10:8090 with
+**Current:** M5 is done (tag `m5-done`, 2026-12-22, [m5-review.md](m5-review.md)); next are renditions phase 1 (ADR-0034) and M6 ([m6-plan.md](m6-plan.md)). Preview: `tooling/preview/run-preview.sh` on 10.102.0.10:8090 with
 generated dummy data only.
 **Styling:** the M2 decision for one plain CSS file (decisions-log 2026-12-20, "M2: plain CSS") is
 replaced by the brief's stack: shadcn/ui-style Radix primitives and Tailwind CSS in `ui-kit`, styles

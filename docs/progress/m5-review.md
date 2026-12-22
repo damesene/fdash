@@ -799,3 +799,11 @@ resolution. M5-29 should be fixed with them because M5-17's protection is otherw
 M5-19 and M5-30 are nits and may be recorded instead. No finding is a blocker in the sense of
 broken behaviour for the single owner; after these fixes and a green `pnpm test:process` 10 times
 in a row, the next pass should be short.
+
+## Closing (2026-12-22)
+
+All re-review findings have a "Resolution:" line: M5-7 (frame protocol 2 with a per-page token),
+M5-13, M5-18, M5-28, M5-29 and M5-30 are fixed (merge 6c97409); M5-19 (`pnpm check` over two
+minutes) is carried to M6. Final verification on 6b3c199: `pnpm check` green, `pnpm test:process`
+98 of 98 passed 10 times in a row, the full Playwright suite 342 of 342 on desktop and Android, CI
+green. The review is clean: M5 is tagged `m5-done`.
