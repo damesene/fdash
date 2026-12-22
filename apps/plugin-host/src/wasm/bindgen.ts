@@ -15,7 +15,7 @@ export interface Bindings {
   readonly glue: string;
   /** Core modules by the name the glue asks `getCoreModule` for. */
   readonly coreModules: ReadonlyMap<string, Uint8Array>;
-  /** Interfaces the component imports (`fdash:plugin/kv`) and exports (`fdash:plugin/kv@0.4.0`). */
+  /** Interfaces the component imports (`fdash:plugin/kv`) and exports (`fdash:plugin/kv@0.5.0`). */
   readonly imports: readonly string[];
   readonly exports: readonly string[];
 }

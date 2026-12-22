@@ -3,7 +3,7 @@
 Living overview of fdash, kept in sync with the code. Update it in the same change that alters the
 architecture. The target design is `brief.md`; this file describes what exists.
 
-## Current state (M2: read-only desktop UI)
+## Current state (M5: plugins)
 
 All packages of brief section 4 exist with a public API. Working end to end: configuration, the roots
 overview through every layer (web UI, `CoreClient`, HTTP, `ListRoots`, `RootRegistry`), the worker
@@ -22,7 +22,14 @@ CSP), a global CSRF and `Origin` check before routing, and strict query decoding
 M2 adds the read-only desktop UI: two panels with tabs, keyboard-first browsing through the keymap
 and commands of `web-core`, a virtualised listbox per panel, breadcrumbs and a typed path, quick
 search, downloads, and personal settings stored per user as a versioned JSON file with revisions
-(`If-Match`). Plans, jobs, the WebSocket, the mobile layout and plugins arrive in M3 to M5.
+(`If-Match`).
+
+M3 adds plans and background jobs: every change is a validated `Plan` run by the `JobCoordinator`
+in worker processes, with progress and questions over the WebSocket. M4 adds the mobile layout, the
+clipboard, the PWA and addresses in the browser history. M5 adds plugins: the manifest, plugin
+hosts and sandboxes, the runtime interface in WIT, tasks, mounted roots and plugin operations,
+install with a controlled restart, plugin pages and viewers in sandboxed frames, settings, forms,
+columns and WebAssembly plugins (the sections below). M6 (hardening and release) is next.
 
 ## Features are modules
 
@@ -678,7 +685,7 @@ File types and icons (OQ-7):
 ## Plugin runtime interface (M5)
 
 What plugin server code calls and implements is defined once in WIT, `packages/contracts/wit`
-(package `fdash:plugin@0.1.0`, ADR-0023): shared types (`types`), host interfaces a plugin imports
+(package `fdash:plugin@0.5.0`, ADR-0023): shared types (`types`), host interfaces a plugin imports
 (`log`, `kv`, `settings`, `source`, `files`, `outputs`, `job`, `http`, and `bytes`, which is local
 to the plugin process), guest interfaces it exports (`lifecycle`, required; `events`, `commands`,
 `columns`, `settings-validation`, `tasks`, `vfs`, `operations`), and the worlds `base` and
@@ -697,7 +704,7 @@ builds from the same WIT (`tooling/wit-rust-guest`, local only). The SDK exposes
 ## WebAssembly plugins (M5, layer 8)
 
 ADR-0037. A plugin with `entry.runtime: "wasm"` names a `.wasm` component built against
-`fdash:plugin@0.4.0` for `wasm32-unknown-unknown`. The core, install, `ForkPluginHostPool` and the
+`fdash:plugin@0.5.0` for `wasm32-unknown-unknown`. The core, install, `ForkPluginHostPool` and the
 sandbox launchers do not distinguish it: the same `apps/plugin-host` entry runs it, and
 `PluginProcess` serves it over the same handshake and method tables. Only the loading differs
 (`apps/plugin-host/src/wasm/`): `main.ts` picks the loader by the entry's extension;
