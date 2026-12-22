@@ -121,6 +121,18 @@ keeper. Rules:
 - detaching is offered by the tab kind's `detachable` and by the input policy (not on coarse
   input), decided in web-core like every layout and input choice.
 
+### 4a. Plugin pages as tabs (owner 2026-12-22)
+
+A plugin page may ask to open as a tab (a manifest choice per page, e.g. `presentation: "tab"`);
+viewers and short dialogs stay as they are. Such a page opens as a new tab in the inactive panel,
+so the files it works on stay visible in the active one (on a phone, a tab like any other).
+Starting it from a command hands it the selected (marked) files at once, on every input; on the
+desktop, dropping files from a panel onto the page adds more: the frame layer knows where the
+page is, shows the drop outline, and sends the page a message with the dropped files, offered
+only to pages declaring a capability (e.g. `frame.drop`). Dropping is the user's grant: the page
+gets access to exactly those files. Shelve (the file organizer plugin) is the first page built on
+this, after the viewer tabs, so it is never built as an overlay first.
+
 ### 5. Keeping it clean (owner 2026-12-22)
 
 Each concern lives in one place, and checks keep it there, each proven to fail on a violation
@@ -171,5 +183,5 @@ Each concern lives in one place, and checks keep it there, each proven to fail o
 - Detached windows need no change to the core or the server: they are another client of the same
   `CoreClient`.
 - Order of work after v0.9.0: tab kind registry with `folder` (no behaviour change), frame layer
-  and keeper, `viewer` kind with view state and the warm page setting, then later the plugin page
-  kind, then `WindowHost` and detaching.
+  and keeper, `viewer` kind with view state and the warm page setting, then the plugin page kind
+  with file hand-over and drops (Shelve its first user), then `WindowHost` and detaching.
