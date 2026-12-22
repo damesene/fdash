@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { request as httpRequest } from "node:http";
 import { join } from "node:path";
@@ -13,6 +14,15 @@ import {
   RecordingLogger,
 } from "@fdash/application/testing";
 import { CSRF_HEADER, EntrySchema, encodeQuery, JobSchema, PlanSchema } from "@fdash/contracts";
+import {
+  createPlan,
+  createPlanJob,
+  type JobId,
+  OWNER_IDENTITY,
+  type PlanId,
+  unwrap,
+  VfsPath,
+} from "@fdash/domain";
 import type { FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createCore } from "../../../core/bootstrap.ts";
@@ -36,6 +46,7 @@ describe("plan, job and upload routes", () => {
   let deps: ReturnType<typeof jobTestDeps>;
   /** How often the idempotency cache was entered: it reads the clock once per request (R-B4). */
   let idempotencyRuns: number;
+  let core: ReturnType<typeof createCore>;
 
   beforeEach(async () => {
     temp = createTempDir("job-routes");
@@ -45,7 +56,7 @@ describe("plan, job and upload routes", () => {
     writeFileSync(join(media, "docs", "a.txt"), "aaaa");
     const clock = new SystemClock();
     deps = jobTestDeps(clock);
-    const core = createCore({
+    core = createCore({
       roots: new LocalRootRegistry([{ id: "media", path: media, writable: true }]),
       identity: new SingleUserIdentityProvider(),
       access: new AllowAllAccessPolicy(),
@@ -114,6 +125,33 @@ describe("plan, job and upload routes", () => {
     const again = JobSchema.parse((await post("/jobs", { planId: plan.id })).json());
     expect(again.id).toBe(job.id);
     expect(deps.pool.workers).toHaveLength(1);
+  });
+
+  it("shows a writeFile operation's size and digest in jobs, never its content (P-13)", async () => {
+    const content = new TextEncoder().encode("<movie><title>Alien</title></movie>");
+    const plan = createPlan({
+      id: "plan-nfo" as PlanId,
+      title: "Write an .nfo file",
+      origin: { kind: "plugin", pluginId: "movies" },
+      operations: [{ type: "writeFile", path: unwrap(VfsPath.parseText("/media/out/movie.nfo")), content }],
+      conflictPolicy: "skip",
+    });
+    const job = createPlanJob({ id: "job-nfo" as JobId, ownerId: OWNER_IDENTITY.id, plan, now: 1 });
+    unwrap(await core.coordinator.submit(job));
+    const listed = await app.inject({ method: "GET", url: "/api/v1/jobs" });
+    const shown = await app.inject({ method: "GET", url: "/api/v1/jobs/job-nfo" });
+    for (const body of [listed.body, shown.body]) {
+      expect(body).not.toContain(Buffer.from(content).toString("base64"));
+      expect(body).not.toContain("contentBase64");
+    }
+    expect(JobSchema.parse(shown.json()).plan?.operations).toEqual([
+      {
+        type: "writeFile",
+        path: path("media", "out", "movie.nfo"),
+        size: content.byteLength,
+        sha256: createHash("sha256").update(content).digest("hex"),
+      },
+    ]);
   });
 
   it("lists, gets, cancels and removes jobs", async () => {

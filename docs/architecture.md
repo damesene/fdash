@@ -162,6 +162,15 @@ browser ──HTTP /api/v1──▶ server (apps/server)        one process, the
 - Plugin hosts and plugin sandboxes run under the Node permission model (ADR-0003, ADR-0013). File
   content never goes through JSON messages: on-disk copies happen inside the worker, downloads and
   uploads stream over HTTP, plugin pages use capability URLs.
+- `writeFile` content (P-13): plan DTOs (`PlanSchema`, so `GET /plans/:id`, plugin command
+  previews, `JobDto.plan`, every `job.updated` event and the worker's `start`) carry only `size` and
+  `sha256` (API 5.0, `job.updated` v6). `SupervisedWorker` opens one binary stream per `writeFile`
+  operation (`WriteFileContentStreams`), names them in `start` (`writeFileStreams`, worker protocol
+  6) and writes the bytes right after it; the worker (`receiveWriteFileContents`) waits for them,
+  and `planFromDto` checks size and digest before anything runs. The digest is computed once per
+  content (`writeFileDigest`). The stored `plan_json` column keeps the content, so an interrupted
+  job resumes. `plans.maxWriteFileKilobytes` is at most 1024, since a plugin's plan reaches the core
+  in a JSON message.
 
 ## Packages and dependencies
 

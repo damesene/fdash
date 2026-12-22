@@ -1,5 +1,6 @@
 import {
   errorToDto,
+  IncomingStreams,
   progressToDto,
   questionToDto,
   resultToDto,
@@ -80,13 +81,21 @@ export class WorkerRuntime {
   /** A plan job waiting for further pages of completed step refs before it runs (F-07). */
   #awaitingSteps: { readonly job: WorkerJob; readonly refs: Set<StepRef> } | undefined;
   #finished = false;
+  /** Binary streams of the supervisor, claimed by id: a plan's `writeFile` contents (P-13). */
+  #streams: IncomingStreams | undefined;
 
   constructor(options: WorkerRuntimeOptions) {
     this.#options = options;
   }
 
   start(): void {
+    const { setTimeout, clearTimeout } = this.#options;
+    this.#streams = new IncomingStreams(this.#options.channel, {
+      setTimeout: setTimeout ?? (() => undefined),
+      clearTimeout: clearTimeout ?? (() => undefined),
+    });
     this.#options.channel.onDisconnect(() => {
+      this.#streams?.close();
       this.#abort.abort();
       this.#finish(WORKER_EXIT_CODES.supervisorGone);
     });
@@ -218,6 +227,7 @@ export class WorkerRuntime {
       reporter: this.#reporter(),
       sandboxes: this.#sandboxes(),
       openStream: () => this.#options.channel.openStream(),
+      takeStream: (id) => this.#streams?.take(id) ?? Promise.resolve(undefined),
     });
   }
 

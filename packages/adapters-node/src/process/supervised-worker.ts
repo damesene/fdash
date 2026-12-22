@@ -35,6 +35,7 @@ import {
   serveStoreRequest,
 } from "./plugin-task-wire.ts";
 import type { ForkWorkerPoolOptions } from "./worker-pool-options.ts";
+import { WriteFileContentStreams } from "./write-file-wire.ts";
 
 /**
  * One job's worker process under supervision (brief 7.1, 7.3, 7.4): validates every message,
@@ -61,6 +62,8 @@ export class SupervisedWorker implements WorkerHandle {
   #ended = false;
   /** The file stream of a download job (ADR-0033). */
   readonly #download: DownloadStream;
+  /** The `writeFile` contents of a plan job, sent on streams after `start` (P-13). */
+  #writeFiles: WriteFileContentStreams | undefined;
 
   constructor(
     options: ForkWorkerPoolOptions,
@@ -155,6 +158,7 @@ export class SupervisedWorker implements WorkerHandle {
           job: this.#workerJob(),
           heartbeatIntervalMs: this.#options.heartbeatIntervalMs,
         });
+        void this.#writeFiles?.send(this.#options.logger, this.#jobId);
         return ok();
       case "heartbeat":
         return ok();
@@ -259,11 +263,13 @@ export class SupervisedWorker implements WorkerHandle {
     const plan = job.plan;
     if (plan === undefined) throw new Error("start() refuses jobs without a plan");
     const first = this.#completed.nextPage();
+    this.#writeFiles = new WriteFileContentStreams(plan, () => this.#child.openStream());
     return {
       kind: "plan",
       id: job.id,
       attempt: job.attempt,
       plan: planToDto(plan),
+      writeFileStreams: [...this.#writeFiles.announced],
       roots: [...this.#roots],
       ...planPluginFields(this.#request, this.#options.pluginTasks),
       completedSteps: first.refs,

@@ -22,7 +22,7 @@ import { PlanSchema } from "../plans.ts";
  * Messages between the server (supervisor side) and a job worker process over the IPC channel.
  * Both sides validate every message; an invalid message is a protocol error and the worker is killed.
  */
-export const WORKER_PROTOCOL_VERSION = 5;
+export const WORKER_PROTOCOL_VERSION = 6;
 
 /**
  * The `protocolVersion` a peer announces in its first message (`ready` from the worker, `start`
@@ -64,6 +64,15 @@ function versionText(version: unknown): string {
  * files gets them page by page, each asked for by the worker, never as one huge message.
  */
 export const COMPLETED_STEPS_PAGE_SIZE = 1000;
+
+/**
+ * Where the content of one `writeFile` operation comes (P-13, protocol 6): the plan names only its
+ * size and digest; the supervisor writes the bytes on binary stream `stream` right after `start`.
+ */
+export const WriteFileStreamSchema = z.object({
+  operationIndex: z.int().nonnegative(),
+  stream: z.int().nonnegative(),
+});
 
 /**
  * How the worker reaches a root's storage. A union on `type` so new providers (SFTP, cloud) are
@@ -151,6 +160,8 @@ export const WorkerJobSchema = z.discriminatedUnion("kind", [
     id: IdSchema,
     attempt: z.int().positive(),
     plan: PlanSchema,
+    /** One stream per `writeFile` operation of `plan`, carrying its content (P-13). */
+    writeFileStreams: z.array(WriteFileStreamSchema),
     roots: z.array(WorkerRootSchema).min(1),
     /** Code of the plugins whose providers or operations the plan uses. */
     plugins: z.array(WorkerPluginCodeSchema),
@@ -344,5 +355,6 @@ export type WorkerJob = z.infer<typeof WorkerJobSchema>;
 export type SupervisorToWorker = z.infer<typeof SupervisorToWorkerSchema>;
 export type WorkerToSupervisor = z.infer<typeof WorkerToSupervisorSchema>;
 export type WorkerStep = z.infer<typeof WorkerStepSchema>;
+export type WriteFileStream = z.infer<typeof WriteFileStreamSchema>;
 export type PluginStoreRequest = z.infer<typeof PluginStoreRequestSchema>;
 export type PluginTaskOutput = z.infer<typeof PluginTaskOutputSchema>;

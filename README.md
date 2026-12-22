@@ -126,7 +126,7 @@ plans:
   ttlMinutes: 30
   maxPerUser: 50
   maxTotalMegabytes: 50
-  maxWriteFileKilobytes: 1024
+  maxWriteFileKilobytes: 1024 # at most 1024
 uploads:
   maxFileMegabytes: 4096
 plugins:

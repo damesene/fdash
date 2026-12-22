@@ -13,6 +13,7 @@ export { ForkPluginHostPool, type ForkPluginHostPoolOptions } from "./plugins/fo
 export { FsPluginAssetReader } from "./plugins/fs-plugin-asset-reader.ts";
 export { FsPluginDiscovery, type FsPluginDiscoveryOptions } from "./plugins/fs-plugin-discovery.ts";
 export { HmacUrlSigner } from "./plugins/hmac-url-signer.ts";
+export { IncomingStreams, type StreamTimers } from "./plugins/incoming-streams.ts";
 export {
   FsPluginPackageManager,
   type FsPluginPackageManagerOptions,
@@ -89,4 +90,11 @@ export {
 } from "./wire/job-event-dto.ts";
 export { labelToDto } from "./wire/job-label-dto.ts";
 export { fromPathDto, fromSegmentDto, toPathDto, toSegmentDto } from "./wire/path-dto.ts";
-export { operationFromDto, operationToDto, pathsFromDto, planFromDto, planToDto } from "./wire/plan-dto.ts";
+export {
+  operationFromDto,
+  operationToDto,
+  pathsFromDto,
+  planFromDto,
+  planToDto,
+  type WriteFileContents,
+} from "./wire/plan-dto.ts";

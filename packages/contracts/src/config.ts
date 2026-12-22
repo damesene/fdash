@@ -36,6 +36,11 @@ const PLANS_DEFAULTS = {
   maxTotalMegabytes: 50,
   maxWriteFileKilobytes: 1024,
 } as const;
+/**
+ * Upper bound of `plans.maxWriteFileKilobytes` (P-13): a plugin hands its plan to the core in a JSON
+ * message, so `writeFile` content stays within the "about 1 MiB" a message may carry (principle 15).
+ */
+export const MAX_WRITE_FILE_KILOBYTES = 1024;
 const UPLOADS_DEFAULTS = { maxFileMegabytes: 4096 } as const;
 const PLUGINS_DEFAULTS = { idleShutdownMinutes: 5, callTimeoutSeconds: 5 } as const;
 
@@ -75,8 +80,10 @@ export const FdashConfigSchema = z.strictObject({
       ttlMinutes: positiveInt.default(PLANS_DEFAULTS.ttlMinutes),
       maxPerUser: positiveInt.default(PLANS_DEFAULTS.maxPerUser),
       maxTotalMegabytes: positiveInt.default(PLANS_DEFAULTS.maxTotalMegabytes),
-      /** Size limit of `writeFile` content (brief: default 1 MiB). */
-      maxWriteFileKilobytes: positiveInt.default(PLANS_DEFAULTS.maxWriteFileKilobytes),
+      /** Size limit of `writeFile` content (brief: default 1 MiB), at most `MAX_WRITE_FILE_KILOBYTES`. */
+      maxWriteFileKilobytes: positiveInt
+        .max(MAX_WRITE_FILE_KILOBYTES)
+        .default(PLANS_DEFAULTS.maxWriteFileKilobytes),
     })
     .default(PLANS_DEFAULTS),
   uploads: z

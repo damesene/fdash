@@ -1,5 +1,13 @@
 import { WsServerMessageSchema } from "@fdash/contracts";
-import type { JobId, UserId } from "@fdash/domain";
+import {
+  createPlan,
+  createPlanJob,
+  type JobId,
+  type PlanId,
+  type UserId,
+  unwrap,
+  VfsPath,
+} from "@fdash/domain";
 import { describe, expect, it } from "vitest";
 import { routeEvent } from "./event-routing.ts";
 
@@ -7,6 +15,24 @@ const owner = "owner" as UserId;
 const other = "other" as UserId;
 
 describe("routeEvent", () => {
+  it("sends job.updated with a writeFile operation's size and digest, never its content (P-13)", () => {
+    const content = new TextEncoder().encode("<movie/>");
+    const plan = createPlan({
+      id: "plan-1" as PlanId,
+      title: "Write",
+      origin: { kind: "core" },
+      operations: [{ type: "writeFile", path: unwrap(VfsPath.parseText("/media/movie.nfo")), content }],
+      conflictPolicy: "ask",
+    });
+    const job = createPlanJob({ id: "job-1" as JobId, ownerId: owner, plan, now: 1 });
+    const routed = routeEvent({ type: "job.updated", job }, owner);
+    expect(routed).toMatchObject({ type: "job.updated", version: 6 });
+    expect(WsServerMessageSchema.safeParse({ seq: 1, ...routed }).success).toBe(true);
+    const text = JSON.stringify(routed);
+    expect(text).not.toContain(Buffer.from(content).toString("base64"));
+    expect(text).toContain(`"size":${content.byteLength}`);
+  });
+
   it("sends job.removed only to the job's owner, as a valid message", () => {
     const event = { type: "job.removed", jobId: "job-1" as JobId, ownerId: owner } as const;
     const routed = routeEvent(event, owner);

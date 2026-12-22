@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FdashConfigSchema } from "./config.ts";
+import { FdashConfigSchema, MAX_WRITE_FILE_KILOBYTES } from "./config.ts";
 
 describe("FdashConfigSchema", () => {
   it("fills every default from the brief when only roots are given", () => {
@@ -51,6 +51,17 @@ describe("FdashConfigSchema", () => {
     expect(FdashConfigSchema.safeParse({ version: 1, roots: [{ id: "Media", path: "/a" }] }).success).toBe(
       false,
     );
+  });
+
+  it("caps writeFile content at about 1 MiB, the most a JSON message may carry (P-13)", () => {
+    const roots = [{ id: "m", path: "/m" }];
+    const withLimit = (maxWriteFileKilobytes: number) =>
+      FdashConfigSchema.safeParse({ version: 1, roots, plans: { maxWriteFileKilobytes } }).success;
+    expect(MAX_WRITE_FILE_KILOBYTES).toBe(1024);
+    expect(withLimit(1)).toBe(true);
+    expect(withLimit(MAX_WRITE_FILE_KILOBYTES)).toBe(true);
+    expect(withLimit(MAX_WRITE_FILE_KILOBYTES + 1)).toBe(false);
+    expect(withLimit(0)).toBe(false);
   });
 
   it("validates ranges and the public URL", () => {

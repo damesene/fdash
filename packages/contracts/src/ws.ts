@@ -40,9 +40,10 @@ export const WsClientMessageSchema = z.discriminatedUnion("type", [
  * Payload versions that are not 1 (ADR-0015): `job.updated` 2 since API 1.2, when a job's `draft`
  * became a union on `kind` (ADR-0027); 3 since API 2.0, when a job's `label` became structured
  * data; 4 since API 2.2 (upload jobs, ADR-0029); 5 since API 4.3 (download jobs and labels,
- * ADR-0033). A client built before reads a newer version as `unknownVersion` and reloads its state.
+ * ADR-0033); 6 since API 5.0, when a plan's `writeFile` operation carries `size` and `sha256`
+ * instead of its content (P-13). A client built before reads a newer version as `unknownVersion` and reloads its state.
  */
-export const WS_PAYLOAD_VERSIONS = { "job.updated": 5 } as const;
+export const WS_PAYLOAD_VERSIONS = { "job.updated": 6 } as const;
 
 type Versioned = keyof typeof WS_PAYLOAD_VERSIONS;
 type PayloadVersion<T extends string> = T extends Versioned ? (typeof WS_PAYLOAD_VERSIONS)[T] : 1;
