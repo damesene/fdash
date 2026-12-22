@@ -2,12 +2,12 @@ import {
   namedParams,
   type PeerTimers,
   positionalArgs,
-  type RuntimeError,
   RuntimeFailure,
   RuntimePeer,
 } from "@fdash/adapters-node";
 import { type PluginModule, type PluginRuntimeServices, pluginRuntime } from "@fdash/contracts";
 import { PluginBytes, type StreamLink } from "./plugin-bytes.ts";
+import { messageOf, PluginCallError, pluginErrorOf } from "./plugin-errors.ts";
 
 /** The process link (`MessageTransport` from `connectToParent`) as far as the session uses it. */
 interface PluginLink extends StreamLink {
@@ -131,45 +131,8 @@ export class PluginProcess {
   }
 }
 
-/**
- * How a host import fails inside plugin code: an `Error` carrying the WIT `plugin-error` fields, so
- * a plugin reads `error.code` and a rethrown error keeps its code on the way back to the core.
- */
-class PluginCallError extends Error {
-  readonly code: pluginRuntime.ErrorCode;
-  readonly details: pluginRuntime.JsonValue | undefined;
-
-  constructor(error: RuntimeError) {
-    super(error.message);
-    this.name = "PluginCallError";
-    this.code = error.code;
-    this.details = error.details;
-  }
-}
-
 function failure(code: pluginRuntime.ErrorCode, message: string): RuntimeFailure {
   return new RuntimeFailure({ code, message });
-}
-
-/** What plugin code threw, as a `plugin-error`: its `code` when it carries a valid one. */
-function pluginErrorOf(error: unknown): RuntimeError {
-  if (typeof error === "object" && error !== null) {
-    const record = error as { code?: unknown; message?: unknown; details?: unknown };
-    const code = pluginRuntime.ErrorCodeSchema.safeParse(record.code);
-    if (code.success) {
-      const details = pluginRuntime.JsonValueSchema.safeParse(record.details);
-      return {
-        code: code.data,
-        message: typeof record.message === "string" ? record.message : "",
-        ...(record.details !== undefined && details.success ? { details: details.data } : {}),
-      };
-    }
-  }
-  return { code: "pluginError", message: messageOf(error).slice(0, 2_000) };
-}
-
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }
 
 function toPluginModule(exported: unknown): PluginModule {

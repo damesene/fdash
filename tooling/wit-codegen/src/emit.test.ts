@@ -144,3 +144,45 @@ describe("normalizeGenerated", () => {
     expect(n("const a = f(x, y);")).not.toBe(n("const a = f(x, z);"));
   });
 });
+
+describe("generated tables of the WebAssembly loader (ADR-0037)", () => {
+  const shared = generated("plugin-runtime-component-types.ts");
+  const host = generated("plugin-runtime-component-host.ts");
+  const guest = generated("plugin-runtime-component-guest.ts");
+
+  it("describe records, variants and enums with both names, aliases resolved", () => {
+    expect(shared).toContain(
+      n(`Item: { record: [
+        ["name", { ref: "Segment" }],
+        ["size", { option: "bigint" }],
+        ["when", "bigint"],
+        ["tags", { list: { option: "string" } }],
+        ["data", "json"],
+      ] }`),
+    );
+    expect(shared).toContain(
+      n(
+        `Segment: { variant: [["text", "text", "string"], ["raw", "raw", "string"], ["none", "none", null]] },`,
+      ),
+    );
+    expect(shared).toContain(n(`Level: { enum: { low: "low", veryHigh: "very-high" } }`));
+    expect(shared).not.toContain(n("JsonValue:"));
+  });
+
+  it("list every function with its WIT and TypeScript names, parameter and result types", () => {
+    expect(host).toContain(
+      n(`{ method: "hostStore.get", interface: "host-store", wit: "get", func: "get",
+        params: ["string", { option: "int" }], result: { ok: { option: { ref: "Item" } } } }`),
+    );
+    expect(host).toContain(
+      n(
+        `{ method: "hostStore.note", interface: "host-store", wit: "note", func: "note", params: ["string"], result: null }`,
+      ),
+    );
+    expect(guest).toContain(
+      n(
+        `{ method: "handler.run", interface: "handler", wit: "run", func: "run", params: [{ ref: "Level" }], result: { ok: null } }`,
+      ),
+    );
+  });
+});

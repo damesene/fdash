@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 /**
@@ -17,6 +17,10 @@ import { join } from "node:path";
  * question, reports the choice), `kv` (counts its runs in the user's kv), `crash`, `hang`, `pid`
  * (reports its process id), `write` (tries to write next to its code), `escape` (tries to read a
  * root the job's owner cannot see).
+ *
+ * With `runtime: "wasm"` the server code is the Rust twin of this plugin, a WebAssembly component
+ * (`tooling/wasm-test-plugin`, ADR-0037) with the same commands and tasks and the same answers,
+ * except `pid` and `write`: a component has no process and no file access to try.
  */
 const SERVER_CODE = `
 const text = (val) => ({ tag: "text", val });
@@ -164,6 +168,12 @@ const COMMANDS = [
   "task-write",
 ];
 
+/** The runtimes a plugin process test runs its plugin in (the same assertions for both). */
+export const TEST_PLUGIN_RUNTIMES = ["js", "wasm"] as const;
+export type TestPluginRuntime = (typeof TEST_PLUGIN_RUNTIMES)[number];
+
+const WASM_TEST_PLUGIN = join(import.meta.dirname, "../../../../tooling/wasm-test-plugin/plugin.wasm");
+
 export function writeTestPlugin(
   dir: string,
   id: string,
@@ -172,8 +182,13 @@ export function writeTestPlugin(
     readonly serverCode?: string;
     readonly fs?: "none" | "read";
     readonly version?: string;
+    readonly runtime?: TestPluginRuntime;
   } = {},
 ): string {
+  const wasm = options.runtime === "wasm";
+  if (wasm && (options.serverCode !== undefined || options.requires !== undefined)) {
+    throw new Error("The WebAssembly test plugin has fixed code and requires nothing");
+  }
   const folder = join(dir, id);
   mkdirSync(folder, { recursive: true });
   writeFileSync(
@@ -183,16 +198,20 @@ export function writeTestPlugin(
       name: id,
       version: options.version ?? "1.0.0",
       sdk: "^0.1.0",
-      entry: { server: "server.js" },
+      entry: wasm ? { server: "plugin.wasm", runtime: "wasm" } : { server: "server.js" },
       permissions: { fs: options.fs ?? "read", network: [] },
       contributes: {
         commands: COMMANDS.map((name) => ({ id: `${id}.${name}`, title: name, placements: ["palette"] })),
       },
     }),
   );
-  writeFileSync(
-    join(folder, "server.js"),
-    options.serverCode ?? SERVER_CODE.replace("REQUIRES", JSON.stringify(options.requires ?? [])),
-  );
+  if (wasm) {
+    copyFileSync(WASM_TEST_PLUGIN, join(folder, "plugin.wasm"));
+  } else {
+    writeFileSync(
+      join(folder, "server.js"),
+      options.serverCode ?? SERVER_CODE.replace("REQUIRES", JSON.stringify(options.requires ?? [])),
+    );
+  }
   return folder;
 }

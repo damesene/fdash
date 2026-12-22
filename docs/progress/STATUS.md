@@ -180,7 +180,7 @@ The owner approved finishing M5 and M6 autonomously, in this order:
    Progress: tap or Enter opens the default viewer or "Open with…" with Download (done); action
    bar settings reorder by `SortableList` handles (done); viewers report the file they show
    (OQ-12, C-117, done); the read-only "File types" page (OQ-11, done); the share target as a
-   module (OQ-9 A, C-118, done).
+   module (OQ-9 A, C-118, done). L8: the Wasm component loader (m5-plan item 24, ADR-0037, done 2026-12-22).
 7. Renditions phase 1 (ADR-0034, owner 2026-12-22): rendition role, cache, ThumbHash placeholders,
    list thumbnails (device setting on or off), viewer use, built-in EXIF thumbnail plugin. Then the
    rest of M6 (m6-plan), tag `m6-done`.

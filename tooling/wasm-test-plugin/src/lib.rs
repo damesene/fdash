@@ -1,0 +1,247 @@
+//! The WebAssembly test plugin (ADR-0037): the Rust twin of the JavaScript test plugin in
+//! `apps/server/src/test-support/plugin-fixtures.ts`, so the plugin process tests run the same
+//! assertions against both runtimes. Same commands and tasks, same answers; `pid` and `write` do
+//! not exist here, because a component has no process and no file access to try.
+//!
+//! Built by `build.sh` into `plugin.wasm` (committed; CI has no Rust).
+
+wit_bindgen::generate!({
+    inline: r#"
+        package fdash:test-plugin;
+
+        world test-plugin {
+            include fdash:plugin/base@0.4.0;
+            export fdash:plugin/commands@0.4.0;
+            export fdash:plugin/tasks@0.4.0;
+        }
+    "#,
+    path: "../../packages/contracts/wit",
+    world: "fdash:test-plugin/test-plugin",
+    generate_all,
+});
+
+use exports::fdash::plugin::{
+    commands::{self, Action, CommandRequest, Message, MessageLevel, TaskStart},
+    lifecycle::{self, Activation, HelloReply, HostHello},
+    tasks::{self, TaskRequest, TaskResult},
+};
+use fdash::plugin::job::{self, Choice, ProgressUpdate, Question};
+use fdash::plugin::kv::{self, KvScope};
+use fdash::plugin::types::{
+    CallInfo, ColumnKind, ConflictPolicy, ErrorCode, MkdirOp, MountStep, Operation, PathSegment, Plan,
+    PluginError, Report, ReportColumn, VfsPath,
+};
+use fdash::plugin::{bytes, files};
+use serde_json::{Value, json};
+
+struct Plugin;
+
+fn error(code: ErrorCode, message: impl Into<String>) -> PluginError {
+    PluginError { code, message: message.into(), details: None }
+}
+
+/// Spins until the process is killed: the host's timeout and the job's cancel must end it.
+fn hang() -> ! {
+    loop {
+        std::hint::spin_loop();
+    }
+}
+
+fn segment_json(segment: &PathSegment) -> Value {
+    match segment {
+        PathSegment::Text(val) => json!({ "tag": "text", "val": val }),
+        PathSegment::Bytes(val) => json!({ "tag": "bytes", "val": val }),
+    }
+}
+
+/// A path in the JSON form of the runtime interface (ADR-0023), for a task's input.
+fn path_json(path: &VfsPath) -> Value {
+    let mounts: Vec<Value> = path
+        .mounts
+        .iter()
+        .map(|m| json!({ "source": m.source.iter().map(segment_json).collect::<Vec<_>>(), "providerId": m.provider_id }))
+        .collect();
+    json!({ "rootId": path.root_id, "mounts": mounts, "segments": path.segments.iter().map(segment_json).collect::<Vec<_>>() })
+}
+
+fn segment_from(value: &Value) -> Result<PathSegment, PluginError> {
+    let val = value["val"].as_str().ok_or_else(|| error(ErrorCode::InvalidInput, "bad segment"))?.to_string();
+    match value["tag"].as_str() {
+        Some("text") => Ok(PathSegment::Text(val)),
+        Some("bytes") => Ok(PathSegment::Bytes(val)),
+        _ => Err(error(ErrorCode::InvalidInput, "bad segment tag")),
+    }
+}
+
+fn segments_from(value: &Value) -> Result<Vec<PathSegment>, PluginError> {
+    value.as_array().map_or(Ok(vec![]), |items| items.iter().map(segment_from).collect())
+}
+
+fn path_from(value: &Value) -> Result<VfsPath, PluginError> {
+    let root_id = value["rootId"].as_str().ok_or_else(|| error(ErrorCode::InvalidInput, "bad path"))?;
+    let mounts = match value["mounts"].as_array() {
+        Some(items) => items
+            .iter()
+            .map(|m| {
+                Ok(MountStep {
+                    source: segments_from(&m["source"])?,
+                    provider_id: m["providerId"].as_str().unwrap_or_default().to_string(),
+                })
+            })
+            .collect::<Result<Vec<_>, PluginError>>()?,
+        None => vec![],
+    };
+    Ok(VfsPath { root_id: root_id.to_string(), mounts, segments: segments_from(&value["segments"])? })
+}
+
+fn name_of(path: &VfsPath) -> String {
+    match path.segments.last() {
+        Some(PathSegment::Text(name)) | Some(PathSegment::Bytes(name)) => name.clone(),
+        None => path.root_id.clone(),
+    }
+}
+
+fn mkdir_plan(title: &str, path: VfsPath) -> Plan {
+    Plan {
+        title: title.to_string(),
+        operations: vec![Operation::Mkdir(MkdirOp { path })],
+        conflict_policy: ConflictPolicy::Skip,
+    }
+}
+
+fn report(title: Option<&str>, columns: &[(&str, &str, ColumnKind)], rows: Value) -> TaskResult {
+    let columns = columns
+        .iter()
+        .map(|(id, title, kind)| ReportColumn { id: id.to_string(), title: title.to_string(), kind: *kind })
+        .collect();
+    TaskResult { plan: None, report: Some(Report { title: title.map(str::to_string), columns, rows: rows.to_string() }) }
+}
+
+impl lifecycle::Guest for Plugin {
+    fn hello(_hello: HostHello) -> Result<HelloReply, PluginError> {
+        Ok(HelloReply { sdk_version: "0.1.0".into(), requires: vec![], uses: vec![] })
+    }
+
+    fn activate(_activation: Activation) -> Result<(), PluginError> {
+        Ok(())
+    }
+
+    fn deactivate() -> Result<(), PluginError> {
+        Ok(())
+    }
+}
+
+impl commands::Guest for Plugin {
+    fn invoke(_call: CallInfo, request: CommandRequest) -> Result<Action, PluginError> {
+        let name = request.command_id.split_once('.').map_or("", |(_, name)| name);
+        match name {
+            "echo" => Ok(Action::ShowMessage(Message {
+                level: MessageLevel::Info,
+                text: format!("selected {}", request.selection.len()),
+            })),
+            "crash" => panic!("crash requested"),
+            "hang" => hang(),
+            "plan" => {
+                let mut path = request.cwd.ok_or_else(|| error(ErrorCode::InvalidInput, "no folder shown"))?;
+                path.segments.push(PathSegment::Text("from-plugin".into()));
+                Ok(Action::SubmitPlan(mkdir_plan("Create from-plugin", path)))
+            }
+            _ => match name.strip_prefix("task-") {
+                Some(task) => {
+                    let selection: Vec<Value> = request.selection.iter().map(path_json).collect();
+                    Ok(Action::StartTask(TaskStart {
+                        task_id: task.to_string(),
+                        input: json!({ "selection": selection }).to_string(),
+                        label: Some(format!("Test {task}")),
+                    }))
+                }
+                None => Err(error(ErrorCode::NotFound, format!("unknown command {name}"))),
+            },
+        }
+    }
+}
+
+fn read_all(call: &CallInfo, path: &VfsPath) -> Result<u64, PluginError> {
+    let stream = files::read(call.id, path, None, None)?;
+    let mut size = 0u64;
+    loop {
+        let chunk = bytes::read(stream, 65_536)?;
+        if chunk.is_empty() {
+            return Ok(size);
+        }
+        size += chunk.len() as u64;
+    }
+}
+
+fn progress(call: &CallInfo, done: u64, total: u64, current: Option<String>) {
+    let update = ProgressUpdate {
+        phase: None,
+        items_done: Some(done),
+        items_total: Some(total),
+        bytes_done: None,
+        bytes_total: None,
+        current,
+    };
+    job::progress(call.id, &update);
+}
+
+fn hash(call: &CallInfo, selection: &[VfsPath]) -> Result<TaskResult, PluginError> {
+    let total = selection.len() as u64;
+    let mut rows = vec![];
+    for (done, path) in selection.iter().enumerate() {
+        progress(call, done as u64, total, Some(name_of(path)));
+        rows.push(json!({ "name": name_of(path), "size": read_all(call, path)? }));
+    }
+    progress(call, total, total, None);
+    let columns = [("name", "Name", ColumnKind::Text), ("size", "Size", ColumnKind::Number)];
+    Ok(report(Some("Sizes"), &columns, Value::Array(rows)))
+}
+
+fn ask(call: &CallInfo) -> Result<TaskResult, PluginError> {
+    let question = Question {
+        title: "Pick".into(),
+        message: "Which one?".into(),
+        choices: vec![Choice { id: "a".into(), label: "A".into() }, Choice { id: "b".into(), label: "B".into() }],
+        default_choice: None,
+        form: None,
+    };
+    let answer = job::ask(call.id, &question)?;
+    Ok(report(None, &[("choice", "Choice", ColumnKind::Text)], json!([{ "choice": answer.choice }])))
+}
+
+fn count_runs(call: &CallInfo) -> Result<TaskResult, PluginError> {
+    let previous = kv::get(call.id, KvScope::User, "runs")?;
+    let runs = previous.and_then(|text| text.parse::<u64>().ok()).unwrap_or(0) + 1;
+    kv::set(call.id, KvScope::User, "runs", &runs.to_string())?;
+    Ok(report(None, &[("runs", "Runs", ColumnKind::Number)], json!([{ "runs": runs }])))
+}
+
+impl tasks::Guest for Plugin {
+    fn run(call: CallInfo, request: TaskRequest) -> Result<TaskResult, PluginError> {
+        let input: Value = serde_json::from_str(&request.input).map_err(|e| error(ErrorCode::InvalidInput, e.to_string()))?;
+        let selection = match input["selection"].as_array() {
+            Some(items) => items.iter().map(path_from).collect::<Result<Vec<_>, _>>()?,
+            None => vec![],
+        };
+        match request.task_id.as_str() {
+            "hash" => hash(&call, &selection),
+            "plan" => {
+                let at = selection.first().ok_or_else(|| error(ErrorCode::InvalidInput, "nothing selected"))?;
+                let path =
+                    VfsPath { root_id: at.root_id.clone(), mounts: vec![], segments: vec![PathSegment::Text("from-task".into())] };
+                Ok(TaskResult { plan: Some(mkdir_plan("Create from-task", path)), report: None })
+            }
+            "ask" => ask(&call),
+            "kv" => count_runs(&call),
+            "crash" => panic!("crash requested"),
+            "hang" => hang(),
+            "escape" => {
+                files::stat(call.id, &VfsPath { root_id: "secret".into(), mounts: vec![], segments: vec![] })?;
+                Ok(TaskResult { plan: None, report: None })
+            }
+            _ => Err(error(ErrorCode::NotFound, "unknown task")),
+        }
+    }
+}
+
+export!(Plugin);

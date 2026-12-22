@@ -183,6 +183,11 @@ settings:
 
 overrides:
   pdfjs-dist>@napi-rs/canvas: '-'
+  '@bytecodealliance/jco-transpile>binaryen': '-'
+  '@bytecodealliance/jco-transpile>oxc-minify': '-'
+  '@bytecodealliance/jco-transpile>@bytecodealliance/preview2-shim': '-'
+  '@bytecodealliance/jco-transpile>@bytecodealliance/preview3-shim': '-'
+  '@bytecodealliance/jco-transpile>@bytecodealliance/jco-cm-runtime': '-'
 
 importers:
 
@@ -230,6 +235,9 @@ importers:
 
   apps/plugin-host:
     dependencies:
+      '@bytecodealliance/jco-transpile':
+        specifier: 0.26.0
+        version: 0.26.0
       '@fdash/adapters-node':
         specifier: workspace:*
         version: link:../../packages/adapters-node
@@ -594,6 +602,9 @@ packages:
     engines: {node: '>=14.21.3'}
     cpu: [x64]
     os: [win32]
+
+  '@bytecodealliance/jco-transpile@0.26.0':
+    resolution: {integrity: sha512-aU8HcKdsyBwmSwqKAgfquYz7y8zkG/1ZyoApH1IzGEoWwsFtbRM7/ybTy4E5ArAbxDNJHVb7spXFJdNPbETUKQ==}
 
   '@cacheable/memory@2.2.0':
     resolution: {integrity: sha512-CTLKqLItRCEixEAewD3/j9DB3/o96gpTPD4eJ1v+DGOlxZRZncRQkGYqqnAGCscYd6RNeXfGeiuCphsPtqyIfQ==}
@@ -2936,6 +2947,8 @@ snapshots:
 
   '@biomejs/cli-win32-x64@2.6.11':
     optional: true
+
+  '@bytecodealliance/jco-transpile@0.26.0': {}
 
   '@cacheable/memory@2.2.0':
     dependencies:
