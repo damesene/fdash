@@ -100,6 +100,12 @@ lock: every run exit 0 with 12 files and 92 tests passed.
   needs HTTP, serve `http.fetch` to it through the core with the same `networkAllows` check. Update
   the process test (assert no `--allow-net`) and `architecture.md:349`.
 
+Resolution: fixed in 85c03c7. `PluginHostSpec.network` is gone and hosts start with `allowNetwork:
+false` (no `--allow-net`); tasks keep their allowlisted `t.http` through the worker. Test:
+`apps/server/src/plugins/plugin-process-limits.process.test.ts` "keeps a plugin host off the network
+although its manifest lists the host" (fails with `allowNetwork: true`: the fixture reached the
+listener); `fork-plugin-host-pool.process.test.ts` no longer expects the flag.
+
 **M5-2 (major): the plan preview has no per-operation checkboxes, plugin forms are refused and
 plugin columns are never computed (m5-plan item 10, brief 16 M5 scope).**
 
@@ -148,6 +154,10 @@ write-only secrets are missing (m5-plan item 11, brief 8.2, 8.8, 9).**
   generation (`this.#slots.get(pluginId) === slot`). Coordinator test: 3 concurrent timeouts give
   one failure and a 1 s backoff.
 
+Resolution: fixed in 5ecefbd. A timeout counts only when the call ran on the plugin's current slot.
+Test: `plugin-host-coordinator.test.ts` "counts concurrent calls that time out on one hung host as
+one failure (M5-4)" (failed before: auto-disabled).
+
 **M5-5 (major): the handshake check exists three times and has drifted: plugin tasks and
 operation sandboxes accept a plugin built for an SDK line fdash does not implement.**
 
@@ -163,6 +173,14 @@ operation sandboxes accept a plugin built for an SDK line fdash does not impleme
 - Fix: move `incompatibility` into `contracts/src/plugins/handshake.ts` next to
   `missingCapabilities`, use it at all three sites, and have the task runner call `handshake()`;
   add a sandbox test with a wrong SDK line.
+
+Resolution: fixed in f2ac4df. One `incompatibility(answer, offer)` in
+`packages/application/src/plugins/plugin-compatibility.ts` (application, not contracts, because it
+is a rule, not a wire format) is used by the coordinator, the task runner and `PlanSandboxes`
+(`handshakeRefusal` in job-runtime); the task runner uses the shared `exchangeHello` of
+adapters-node instead of a hand-built hello. Tests: `plan-sandboxes.test.ts` "refuses a plugin built
+against an SDK line this fdash does not implement" and the same case in
+`plugin-task-runner.test.ts`.
 
 ### Minor
 
@@ -183,6 +201,13 @@ operation sandboxes accept a plugin built for an SDK line fdash does not impleme
   `download` jobs whose operations or mount roots name the plugin (a helper next to
   `planPluginsLaunch`). Tests for both paths.
 
+Resolution: fixed in d9833d9. `stopPluginWork`
+(`packages/application/src/plugins/plugin-shutdown.ts`) cancels active task, plan and download jobs
+that run the plugin's tasks or operations or read its mounts, closes its mounts and stops its host;
+`DisablePlugin`, `RemovePlugin` (effect now) and a `PluginDirectory` wrapper for `autoDisable` and
+`fail` use it. Tests: `plugin-shutdown.test.ts` (auto-disable, handshake refusal, backoff leaves
+work running) and `plugins.test.ts` "disabling cancels plan and download jobs ... (M5-6)".
+
 **M5-7 (minor): a plugin page keeps its full frame RPC after its frame navigates elsewhere.**
 
 - Where: `apps/web/src/infrastructure/frame-channel.ts:13` accepts any message whose `event.source`
@@ -197,6 +222,12 @@ operation sandboxes accept a plugin built for an SDK line fdash does not impleme
 - Fix: ignore a second `ready` in `FrameHost`; in `useFrameHost`, close the connection on the
   frame's second `load` (or reload the page URL with a new host). A test for each.
 
+Resolution: fixed in 6330aee. `FrameHost` takes nothing before `ready` and closes on a second
+`ready` (answers of running calls are dropped); `connectFrame` closes on the frame's second `load`.
+Tests: `frame-host.test.ts` (nothing before ready; a second ready closes; a running call's answer is
+dropped) and the new `apps/web/src/infrastructure/frame-channel.test.ts` "closes when the frame
+loads a second document (M5-7)" (failed on the old `connectFrame`).
+
 **M5-8 (minor): the frame call `invokeCommand` drops `args` and always answers `null`.**
 
 - Where: `FRAME_RPC.invokeCommand` takes `{ commandId, args? }` with result `z.json()`
@@ -208,6 +239,11 @@ operation sandboxes accept a plugin built for an SDK line fdash does not impleme
 - Verified: code reading of the four places.
 - Fix: remove `args` and make the result `z.null()` documented as fire and forget (simplest, the
   server has no `args`), or carry both end to end.
+
+Resolution: fixed in 6330aee by the first option: `FRAME_RPC.invokeCommand` takes `{ commandId }`
+only and answers `z.null()`, documented as fire and forget (contract, `docs/plugins.md`,
+decisions-log). Test: `frame-host.test.ts` "runs the plugin's own command without arguments and
+answers null".
 
 **M5-9 (minor): stopping a plugin during its activation can orphan a later host.**
 
@@ -221,6 +257,12 @@ operation sandboxes accept a plugin built for an SDK line fdash does not impleme
   still true after `sweepIdle()`.
 - Fix: compare slot identity in `settle` and release the host of a superseded activation; skip
   `#failure` for an activation stopped on purpose (a stop epoch per plugin). Coordinator test.
+
+Resolution: fixed in 5ecefbd. An activation compares its slot identity; a superseded one counts
+nothing and releases its host only when no newer slot exists. Tests:
+`plugin-host-coordinator.test.ts` "leaves a later activation alone when an earlier one stopped
+during it fails (M5-9)" and "releases the host of an activation stopped while it started, without
+counting a failure" (both failed before).
 
 **M5-10 (minor): the fake archive contract test has no pack action.**
 
@@ -250,6 +292,10 @@ operation sandboxes accept a plugin built for an SDK line fdash does not impleme
 - Fix: a fixture task that tries `fetch` and `net.connect` to a local listener started by the
   test, asserting both fail in a real sandbox.
 
+Resolution: fixed in 85c03c7. Test: `plugin-process-limits.process.test.ts` "keeps a task's sandbox
+off the network": a fixture task tries `fetch` and `net.connect` to a listener the test starts, and
+both fail in a real sandbox.
+
 **M5-13 (minor): progress documents are stale.**
 
 - `docs/progress/m5-plan.md`: item 6 says "planned" (the generators, `staleness.test.ts` and
@@ -273,6 +319,10 @@ cleaned.**
 - Verified: code trace.
 - Fix: treat a pending folder with neither marker as finished and remove it, with a test.
 
+Resolution: fixed in c3f5469. `applyPendingChanges` first removes pending folders with neither
+`remove.json` nor `package/`. Test: `fs-plugin-package-manager.test.ts` "removes a pending folder
+left without a package or removal marker at the next start".
+
 **M5-15 (minor): `outputDone` is documented and in the worker protocol, but nothing sends it.**
 
 - Where: `docs/architecture.md:477` ("each finalised with `outputDone`"), STATUS C-35 (not marked
@@ -280,6 +330,11 @@ cleaned.**
   `supervised-worker.ts:215`; no sender in `packages/job-runtime/src` or `apps/worker/src`.
 - Fix: correct architecture.md, mark C-35 superseded by C-70, and remove the unused messages with
   a worker protocol bump (or mark them reserved).
+
+Resolution: fixed in 9fec539 by marking the messages reserved (OQ-15, default B: kept, no worker
+protocol bump): `worker-protocol.ts` and the `WorkerPool` port say so, the supervisor's protocol
+error names them, `architecture.md` describes `stepStarted` partial files and STATUS C-35 points at
+C-70. Docs and comments only; no test.
 
 **M5-16 (minor): the network allowlist rule is implemented twice and the copies disagree.**
 
@@ -291,6 +346,12 @@ cleaned.**
 - Fix: one pure `networkAllows(url, allowlist)` in `contracts`, used by both, with one shared test
   table.
 
+Resolution: fixed in b885873. One `networkAllows(url, allowlist)` in
+`packages/contracts/src/plugins/network-allowlist.ts`, used by the worker's `task-http.ts` and the
+SDK harness. Test: `network-allowlist.test.ts` (the shared table, with `:0443`, IPv6, userinfo,
+backslash, trailing dot and hex IP cases) and `harness.test.ts` (`:0443` now allowed, as fdash
+allows it).
+
 **M5-17 (minor): plugin hosts and sandboxes run without a heap limit.**
 
 - Where: `apps/server/src/main.ts:94-108` (`pluginWiring` has no `runtimeArgs`);
@@ -301,6 +362,12 @@ cleaned.**
   container down; a plugin is the least trusted code and has no bound (Wasm linear memory neither).
 - Fix: a configured `--max-old-space-size` for hosts and sandboxes (a `plugins` config key), a
   process test that an over-allocating sandbox is reported as crashed; optionally cap Wasm memory.
+
+Resolution: fixed in 85c03c7. `plugins.maxHeapMegabytes` in `fdash.yaml` (default 256) gives hosts
+and sandboxes `--max-old-space-size`. Tests: `plugin-process-limits.process.test.ts` "ends a task's
+sandbox over its heap limit as crashed" and "ends a plugin host over its heap limit and keeps
+serving the plugin"; `config.test.ts`. Not done: a Wasm memory cap (optional in the finding). Not
+verified: that the heap tests fail without the limit (the fixture would allocate without bound).
 
 **M5-18 (minor): Biome reports 29 warnings (5 at M4), some in shipped code.**
 
@@ -326,27 +393,48 @@ the next milestone adds more.
 `columns`; a new capability needs two edits. Fix: derive it as `PLUGIN_CAPABILITIES` minus a
 named `NOT_YET_OFFERED` list.
 
+Resolution: fixed in 9fec539. `OFFERED_CAPABILITIES` is `PLUGIN_CAPABILITIES` minus
+`NOT_YET_OFFERED` (`columns`). Test: `apps/server/src/plugins/plugin-dependencies.test.ts`.
+
 **M5-21 (nit): the `files.stat`, `files.listDir` and `files.read` host imports are dispatched
 twice** (`plugin-task-runner.ts:116-125`, `plugin-sandbox/operation-imports.ts:63-72`, each with
 casts). Fix: one `serveFiles(files)` helper.
 
+Resolution: fixed in f2ac4df. `TaskFiles.serve(method, params)` dispatches `files.*` for the task
+runner and `operationImports`; covered by the existing task runner and operation import tests.
+
 **M5-22 (nit): the 30 s backoff step cannot apply.** `crash-policy.ts:14-17`: the third failure
 disables the plugin, so the third delay is never used; brief 8.10 says the same. Fix: clarify the
 brief (two restarts, then disable) or count the disable from the fourth failure.
+
+Resolution: not a defect in the code, because `crash-policy.ts` follows brief 8.10 as written (the
+third failure disables). Recorded as OQ-14 in `open-questions.md` (default: no change); the comment
+in `crash-policy.ts` now says the third step is unused (5ecefbd).
 
 **M5-23 (nit): `stageRemove` joins an unchecked id into paths.**
 `fs-plugin-package-manager.ts:174-190` runs `rm(join(pendingDir, pluginId), { recursive: true })`
 without the `PLUGIN_ID_PATTERN` guard that `cancelPending` (`:198`) has. Not reachable today
 (core-api validates `PluginIdParams`). Fix: the same guard.
 
+Resolution: fixed in c3f5469. `stageRemove` checks `PLUGIN_ID_PATTERN` first. Test:
+`fs-plugin-package-manager.test.ts` "refuses to stage the removal of an id that is not a plugin id
+(M5-23)".
+
 **M5-24 (nit): some invalid packages fail as `IO_ERROR` instead of `VALIDATION_ERROR`.**
 `zip-extract.ts:73-96`: a file `a` plus `a/b`, or names that differ only in case on a
 case-insensitive filesystem, pass the duplicate check and fail in `mkdir`/`writeFile`. Fails safe.
 Fix: compare case-folded keys and reject a file name that is another entry's directory.
 
+Resolution: fixed in c3f5469. Names are compared case-folded and a file that is also another entry's
+folder is refused, both as `VALIDATION_ERROR`. Test: `zip-extract.test.ts` "refuses %s as an invalid
+package" (four cases).
+
 **M5-25 (nit): a refused upload is drained without a limit.** `plugin-package-routes.ts:29` calls
 `body?.resume()` after refusing (for example over `maxPackageBytes`). Fix: destroy the request
 once more than the limit arrived.
+
+Resolution: fixed in c3f5469. `drainAtMost` (`apps/server/src/transport/http/drain-body.ts`) reads
+at most 1 MiB of a refused body, then destroys the request. Test: `drain-body.test.ts`.
 
 **M5-26 (nit): the SDK does not validate outgoing frame params, and the asset containment check
 misses another drive.** `packages/plugin-sdk/src/frame-page.ts` (`connect().call`) posts params
@@ -355,9 +443,18 @@ unchecked although brief 8.7 says both sides validate (the host does); in
 absolute when the target is on another Windows drive. Fix: `parseFrameRpcParams` before `post`;
 also refuse `isAbsolute(inside)`.
 
+Resolution: fixed in 6330aee. The SDK's `call` validates params with `parseFrameRpcParams` and
+rejects with `VALIDATION_ERROR` without posting; the asset reader's `isStrictlyInside` also refuses
+an absolute relative path. Tests: `frame-page.test.ts` "refuses a call with invalid params without
+sending it" and `fs-plugin-asset-reader.test.ts` "refuses a file on another Windows drive" (with
+`path.win32`).
+
 **M5-27 (nit): small leftovers.** ADR numbers 0022 and 0036 do not exist while
 `docs/adr/README.md:3` says ADRs are numbered sequentially (note them as unused);
 `PluginStore.checkKey` (`plugin-store.ts:88-96`) counts UTF-16 code units but says "characters".
+
+Resolution: fixed in 9fec539. `docs/adr/README.md` notes the unused numbers 0022 and 0036; the KV
+key limit and its error say UTF-16 code units. Docs and messages only.
 
 ## Checked and found correct
 
