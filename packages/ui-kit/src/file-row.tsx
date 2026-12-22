@@ -1,6 +1,7 @@
 import type { MouseEvent, ReactNode } from "react";
 import { cn } from "./cn.ts";
 import { type FileIconType, FileTypeIcon } from "./file-type-icon.tsx";
+import { InlineNameEditor, type InlineNameEditorProps } from "./inline-name-editor.tsx";
 import { RowThumbnail, type RowThumbnailImage } from "./row-thumbnail.tsx";
 
 /** How a click was made: a finger taps, a mouse or pen clicks (brief 11.3: per event). */
@@ -67,6 +68,8 @@ export interface FileRowProps {
   readonly onClick: (index: number, click: RowClick) => void;
   readonly onOpen: (index: number) => void;
   readonly onPress: (index: number) => void;
+  /** The name is edited in place (an inline rename): the editor replaces the name. */
+  readonly editor?: InlineNameEditorProps | undefined;
 }
 
 /**
@@ -90,6 +93,7 @@ export function FileRow({
   onClick,
   onOpen,
   onPress,
+  editor,
 }: FileRowProps) {
   const click = (icon: boolean) => (event: MouseEvent) => {
     if (icon) event.stopPropagation();
@@ -116,6 +120,8 @@ export function FileRow({
         "absolute inset-x-0 top-(--row-top) h-(--row-height) cursor-default select-none [-webkit-touch-callout:none]",
         twoLine ? "flex items-center pr-3" : cn(DETAILS_COLUMNS, "px-2"),
         row.hidden && "opacity-60",
+        // The editor's message reaches over the rows below.
+        editor !== undefined && "z-10",
         twoLine ? row.selected && "bg-selected-bg" : row.selected && "text-selected-fg",
         // The drop frame replaces the cursor's look while it lasts (the cursor's `fine:` utilities would win).
         dropTarget
@@ -127,7 +133,11 @@ export function FileRow({
       onDoubleClick={() => onOpen(index)}
       onPointerDown={() => onPress(index)}
     >
-      {twoLine ? <TwoLineContent row={row} onIconClick={click(true)} /> : <DetailsContent row={row} />}
+      {twoLine ? (
+        <TwoLineContent row={row} editor={editor} onIconClick={click(true)} />
+      ) : (
+        <DetailsContent row={row} editor={editor} />
+      )}
       {/* Marks the row a drop would go into, for tests: the frame itself is only a style. */}
       {dropTarget ? <span data-testid="drop-target-row" className="hidden" /> : null}
     </div>
@@ -166,13 +176,24 @@ function RowIcon({ row, className }: { readonly row: FileListRow; readonly class
   );
 }
 
-function DetailsContent({ row }: { readonly row: FileListRow }) {
+function DetailsContent({
+  row,
+  editor,
+}: {
+  readonly row: FileListRow;
+  readonly editor: InlineNameEditorProps | undefined;
+}) {
   return (
     <>
-      <span className={cn(CELL, "flex items-center gap-1.5")}>
+      {/* An edited name cell does not clip, so the editor's message can show below it. */}
+      <span className={cn(editor === undefined ? CELL : "min-w-0 pr-2", "flex items-center gap-1.5")}>
         {/* The file type icon, as in the two-line rows, at the size of the compact rows. */}
-        <RowIcon row={row} className="size-(--fd-icon-size)" />
-        <span className="min-w-0 truncate">{row.name}</span>
+        <RowIcon row={row} className="size-(--fd-icon-size) shrink-0" />
+        {editor === undefined ? (
+          <span className="min-w-0 truncate">{row.name}</span>
+        ) : (
+          <InlineNameEditor {...editor} />
+        )}
       </span>
       <span className={CELL}>{row.ext}</span>
       <span className={cn(CELL, "text-right")}>{row.size}</span>
@@ -189,9 +210,11 @@ function DetailsContent({ row }: { readonly row: FileListRow }) {
 
 function TwoLineContent({
   row,
+  editor,
   onIconClick,
 }: {
   readonly row: FileListRow;
+  readonly editor: InlineNameEditorProps | undefined;
   readonly onIconClick: (event: MouseEvent) => void;
 }) {
   const meta = [row.modified, row.size].filter((part) => part !== "").join(" | ") || (row.note ?? "");
@@ -201,7 +224,13 @@ function TwoLineContent({
         <RowIcon row={row} />
       </IconTarget>
       <span className="grid min-w-0 flex-1 leading-tight">
-        <span className="truncate text-name">{row.name}</span>
+        {editor === undefined ? (
+          <span className="truncate text-name">{row.name}</span>
+        ) : (
+          <span className="flex min-w-0 text-name">
+            <InlineNameEditor {...editor} />
+          </span>
+        )}
         {meta === "" ? null : <span className="truncate text-meta text-muted-fg">{meta}</span>}
       </span>
       {row.count === undefined ? null : (

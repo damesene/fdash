@@ -1,6 +1,7 @@
 import { expect, test } from "./fixtures/test.ts";
 import { DEEP_PATH, writeLongNames } from "./fixtures/work-root.ts";
 import { FdashApp } from "./pages/fdash-app.ts";
+import { InlineRenameEditor } from "./pages/inline-rename.ts";
 import { pointOn } from "./pages/mouse.ts";
 
 /**
@@ -139,7 +140,7 @@ test("Shift+F10 opens the file menu at the cursor row", async ({ page }) => {
   await app.menus.expectOpen(FILE_MENU);
   await app.menus.expectBelow(FILE_MENU, row);
   await app.menus.choose(FILE_MENU, "Rename");
-  await app.fileDialog.expectOpen("Rename");
+  await new InlineRenameEditor(app.left).expectOpen("b.txt");
 });
 
 test("a middle click on a tab closes it; the last tab of a panel stays", async ({ page }) => {

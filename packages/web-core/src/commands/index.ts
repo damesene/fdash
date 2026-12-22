@@ -34,6 +34,7 @@ export {
   type TargetRequest,
 } from "./file-commands.ts";
 export { groupedTitle } from "./grouped-title.ts";
+export { type InlineRename, renameUi } from "./inline-rename.ts";
 export {
   actionBarItems,
   type CommandMenuKind,

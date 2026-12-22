@@ -87,6 +87,8 @@ test("Rename works on a single selected item", async ({ page }) => {
   await openSrc(app);
   await app.single.tapRowIcon("b.txt");
   await app.single.action("Rename");
+  // A phone edits the name in the dialog (a desktop edits it in the row, owner decision 2026-12-22).
+  await app.fileDialog.expectOpen("Rename");
   await app.fileDialog.fillName("Rename", "renamed.txt");
   await app.fileDialog.confirm("Rename");
   await app.fileDialog.expectClosed("Rename");

@@ -13,6 +13,7 @@ import { Button } from "./button.tsx";
 import { cn } from "./cn.ts";
 import { listMetrics } from "./density.ts";
 import { DETAILS_COLUMNS, type FileListRow, FileRow, type RowClick } from "./file-row.tsx";
+import type { InlineNameEditorProps } from "./inline-name-editor.tsx";
 import { useDensity, useInputDensity } from "./ui-root.tsx";
 
 export type { FileListRow } from "./file-row.tsx";
@@ -42,6 +43,11 @@ export type FileListColumn = "name" | "ext" | "size" | "mtime";
  * from the input and density of the `UiRoot` (`density.ts`).
  */
 export type FileListVariant = "details" | "compact";
+
+/** A name edited in its row (an inline rename): the row and the editor's props. */
+export interface FileListEditor extends InlineNameEditorProps {
+  readonly index: number;
+}
 
 export interface FileListProps {
   /** Accessible name of the list, e.g. "Files in Movies". */
@@ -86,6 +92,11 @@ export interface FileListProps {
   readonly extraColumns?: readonly { readonly id: string; readonly label: string }[];
   /** The rows rendered now (`first` to `last`, exclusive), as they change with scrolling. */
   readonly onVisibleRange?: (first: number, last: number) => void;
+  /**
+   * A row whose name is edited in place; the editor holds the focus. When it ends and the focus
+   * went nowhere else, the list takes it back.
+   */
+  readonly editor?: FileListEditor | undefined;
 }
 
 /** Rows rendered above and below the visible part. */
@@ -148,6 +159,17 @@ export function FileList(props: FileListProps) {
     if (props.focusToken > 0) viewport.current?.focus({ preventScroll: true });
   }, [props.focusToken]);
 
+  const editing = props.editor !== undefined;
+  const wasEditing = useRef(false);
+  useEffect(() => {
+    const element = viewport.current;
+    if (wasEditing.current && !editing && element !== null) {
+      const focused = element.ownerDocument.activeElement;
+      if (focused === null || focused === element.ownerDocument.body) element.focus({ preventScroll: true });
+    }
+    wasEditing.current = editing;
+  }, [editing]);
+
   const first = Math.max(0, Math.floor(scrollTop / rowHeight) - OVERSCAN);
   const last = Math.min(rows.length, first + pageRows + 2 * OVERSCAN);
   const { onVisibleRange } = props;
@@ -163,6 +185,9 @@ export function FileList(props: FileListProps) {
   if (cursorRow !== undefined && cursorIndex < first) rendered.push(cursorIndex);
   for (let index = first; index < last; index += 1) rendered.push(index);
   if (cursorRow !== undefined && cursorIndex >= last) rendered.push(cursorIndex);
+  const { editor } = props;
+  const editorIndex = editor !== undefined && rows[editor.index] !== undefined ? editor.index : -1;
+  if (editorIndex !== -1 && !rendered.includes(editorIndex)) rendered.push(editorIndex);
   const cursor = props.active ? "active" : "inactive";
   const { onListPointer } = props;
   const pointer = (phase: ListPointerEvent["phase"]) => (event: PointerEvent<HTMLDivElement>) => {
@@ -242,6 +267,7 @@ export function FileList(props: FileListProps) {
                 onPress={(pressed) => {
                   pressedRow.current = pressed;
                 }}
+                editor={index === editorIndex ? editor : undefined}
               />
             );
           })}

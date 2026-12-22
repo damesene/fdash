@@ -134,7 +134,7 @@ describe("useFileActions", () => {
     const log = events();
     const { result } = renderHookWithApp(() => useFileActions(platform([]), log), client);
     act(() => result.current.request(copy));
-    let confirmed: Promise<void> = Promise.resolve();
+    let confirmed: Promise<boolean> = Promise.resolve(false);
     act(() => {
       confirmed = result.current.confirm({ conflictPolicy: "ask", targetText: "/work/dst" });
     });
@@ -416,7 +416,7 @@ describe("useFileActions", () => {
     const log = events();
     const { result } = renderHookWithApp(() => useFileActions(platform([]), log), client);
     act(() => result.current.request(copy));
-    let confirmed: Promise<void> = Promise.resolve();
+    let confirmed: Promise<boolean> = Promise.resolve(false);
     act(() => {
       confirmed = result.current.confirm({ conflictPolicy: "ask", targetText: "/work/dst" });
     });

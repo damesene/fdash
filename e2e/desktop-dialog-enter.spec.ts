@@ -46,17 +46,21 @@ test("Tab to Cancel and Enter, or Escape, close the delete dialog and keep the f
   expect(existsSync(join(WORK_ROOT, "src", "a.txt"))).toBe(true);
 });
 
-test("Enter in the rename field renames, and does nothing while the name is unchanged", async ({ page }) => {
+test("Enter in the name field creates the folder, and does nothing while the name is empty", async ({
+  page,
+}) => {
+  // Rename has no dialog on a desktop (owner decision 2026-12-22: it edits in the row); New folder
+  // is the dialog with a name field.
   const app = new FdashApp(page);
   await openSrc(app);
   await app.left.click("a.txt");
-  await app.press("Shift+F6");
-  await app.fileDialog.expectOpen("Rename");
-  // The name as it was: Rename is disabled, so Enter keeps the dialog open.
+  await app.press("F7");
+  await app.fileDialog.expectOpen("New folder");
+  // No name yet: Create is disabled, so Enter keeps the dialog open.
   await app.press("Enter");
-  await app.fileDialog.expectOpen("Rename");
-  await app.fileDialog.fillName("Rename", "renamed.txt");
+  await app.fileDialog.expectOpen("New folder");
+  await app.fileDialog.fillName("New folder", "Created");
   await app.press("Enter");
-  await app.fileDialog.expectClosed("Rename");
-  await expect(app.left.row("renamed.txt")).toBeVisible();
+  await app.fileDialog.expectClosed("New folder");
+  await expect(app.left.row("Created")).toBeVisible();
 });

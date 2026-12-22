@@ -78,7 +78,13 @@ export const EN = {
     abandoned: "Closed before fdash answered; if the action started anyway, it is listed under Jobs.",
     escapedName: "Bytes that are not text are shown as %XX; type %25 for a percent sign.",
     mkdir: { title: "New folder", confirm: "Create" },
-    rename: { title: "Rename", confirm: "Rename" },
+    rename: {
+      title: "Rename",
+      confirm: "Rename",
+      field: "New name of {{name}}",
+      invalid: "This cannot be a name: it is empty, . or .., or holds a /.",
+      exists: "An item named “{{name}}” exists already.",
+    },
     delete: {
       title: "Delete",
       question_one: "Delete {{count}} item? This cannot be undone.",

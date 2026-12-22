@@ -16,6 +16,7 @@ import { activeTab, sameLocation } from "../workspace/workspace-state.ts";
 import type { BrowseContext } from "./browse-context.ts";
 import type { CommandIcon } from "./command-icons.ts";
 import type { Command } from "./command-registry.ts";
+import { cursorToEdited, type InlineRename, inlineRenameOf } from "./inline-rename.ts";
 
 /** An item an action applies to, with the name shown in dialogs. */
 export interface ActionItem {
@@ -31,7 +32,8 @@ export type FileAction =
       readonly targetDir: VfsPathDto;
     }
   | { readonly kind: "mkdir"; readonly parent: VfsPathDto }
-  | { readonly kind: "rename"; readonly item: ActionItem }
+  /** `inline`: edited in the row's name cell (fine input), else in the rename dialog. */
+  | { readonly kind: "rename"; readonly item: ActionItem; readonly inline?: InlineRename }
   | { readonly kind: "delete"; readonly items: readonly ActionItem[] }
   | { readonly kind: "upload"; readonly dir: VfsPathDto };
 
@@ -121,7 +123,14 @@ export const FILE_COMMANDS: readonly FileCommand[] = [
     isEnabled: (context) => writableHere(context) && actionItems(context).length === 1,
     run: (context) => {
       const [item] = actionItems(context);
-      if (item !== undefined) context.requestAction({ kind: "rename", item });
+      if (item === undefined) return;
+      const inline = inlineRenameOf(context);
+      if (inline === null) {
+        context.requestAction({ kind: "rename", item });
+        return;
+      }
+      cursorToEdited(context, inline);
+      context.requestAction({ kind: "rename", item, inline });
     },
   },
   {

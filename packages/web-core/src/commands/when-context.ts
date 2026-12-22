@@ -29,8 +29,6 @@ export const WEB_PLATFORM: PlatformInfo = {
 
 /** What the context keys are computed from: the file commands' context plus the environment. */
 export interface WhenContextSource extends FileContext {
-  /** The primary pointer; `fine` when not given. */
-  readonly input?: "fine" | "coarse";
   /** The environment; {@link WEB_PLATFORM} when not given. */
   readonly platform?: PlatformInfo;
 }

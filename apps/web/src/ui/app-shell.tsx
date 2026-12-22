@@ -17,7 +17,7 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useClipboard } from "../features/clipboard/use-clipboard.ts";
 import type { DragEnvironment } from "../features/drag/drag-environment.ts";
-import { useFileActions } from "../features/files/use-file-actions.ts";
+import { useFiles } from "../features/files/use-files.ts";
 import { useFolderPicker } from "../features/folder-picker/use-folder-picker.ts";
 import { useJobCorner } from "../features/jobs/use-job-corner.ts";
 import { useKeyboard } from "../features/keyboard/use-keyboard.ts";
@@ -118,7 +118,7 @@ export function AppShell({
   const otherDialogOpen =
     shellDialogOpen({ menu: menus.menu, picker, clipboard, dialogs, info: menus.info, modules }) ||
     questionToAsk(jobs, questions) !== undefined;
-  const files = useFileActions(platform, notices.fileEvents, otherDialogOpen);
+  const { files, inlineEditor } = useFiles(platform, notices.fileEvents, otherDialogOpen, store, views);
   const shell = useShellContext({
     t,
     store,
@@ -216,6 +216,7 @@ export function AppShell({
             drag,
             hold,
             thumbnails: shape.deviceSettings.thumbnails,
+            inlineEditor,
           }}
           status={{
             message: notices.status.message(standingMessages(t, data.connected, settingsQuery, keymap)),
