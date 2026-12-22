@@ -16,18 +16,21 @@ node tooling/preview/make-dummy-data.mjs .preview-data
 tooling/preview/make-dev-cert.sh .preview-data/tls "$HOST"
 docker rm -f fdash-preview-tls fdash-preview >/dev/null 2>&1 || true
 mkdir -p .preview-data/config
+# Its own network, so the HTTPS proxy survives a controlled restart (exit code 75) of the preview
+# container: a proxy sharing that container's network namespace loses it when the container restarts.
+docker network inspect fdash-preview-net >/dev/null 2>&1 || docker network create fdash-preview-net >/dev/null
 docker run -d --name fdash-preview --restart unless-stopped --user "$(id -u):$(id -g)" \
-  -p "$BIND:8080" -p "$TLS_BIND:8443" \
+  --network fdash-preview-net -p "$BIND:8080" \
   -e FDASH_ROOTS="media=/data/media,backup=/data/backup:ro" \
   -e FDASH_LOG_LEVEL=info \
   -v "$PWD/.preview-data/media:/data/media" \
   -v "$PWD/.preview-data/backup:/data/backup:ro" \
   -v "$PWD/.preview-data/config:/config" \
   fdash:preview
-# The HTTPS proxy shares the preview container's network (published port 8443 above).
+# The HTTPS proxy reaches the preview container by name on the preview network.
 docker run -d --name fdash-preview-tls --restart unless-stopped --user "$(id -u):$(id -g)" \
-  --network container:fdash-preview \
+  --network fdash-preview-net -p "$TLS_BIND:8443" \
   -v "$PWD/.preview-data/tls:/tls:ro" \
   -v "$PWD/tooling/preview/tls-proxy.mjs:/proxy/tls-proxy.mjs:ro" \
-  --entrypoint node fdash:preview /proxy/tls-proxy.mjs /tls 8443
+  --entrypoint node fdash:preview /proxy/tls-proxy.mjs /tls 8443 fdash-preview
 echo "fdash $VERSION preview on http://$BIND and https://$TLS_BIND (CA: https://$TLS_BIND/fdash-dev-ca.crt)"
