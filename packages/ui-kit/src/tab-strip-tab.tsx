@@ -58,13 +58,12 @@ export function StripTab(props: StripTabProps) {
           "fine:before:absolute fine:before:inset-y-2 fine:before:left-0 fine:before:w-px fine:before:bg-tab-separator",
         // Phone: the frame is as tall as the strip, so the finger-high targets of the tab and its
         // close button fit in it; the same browser tab is drawn behind them, from half the gap
-        // between a control and the strip below the strip's top down to its bottom line.
+        // between a control and the strip below the strip's top down to its bottom line; a small
+        // gap between the tabs separates them, so no separator line.
         "coarse:h-strip coarse:items-center",
         "coarse:before:absolute coarse:before:inset-x-0 coarse:before:bottom-0 coarse:before:top-[calc((var(--fd-strip-height)-var(--fd-control-height))/2)] coarse:before:-z-1 coarse:before:rounded-t-md coarse:before:border coarse:before:border-b-0 coarse:before:border-transparent",
         selected && "coarse:before:border-tab-border coarse:before:bg-tab-active-bg",
         current && "coarse:before:bg-tab-current-bg coarse:before:shadow-(--fd-tab-accent-line)",
-        props.separated &&
-          "coarse:after:absolute coarse:after:inset-y-3 coarse:after:left-0 coarse:after:w-px coarse:after:bg-tab-separator",
       )}
     >
       {/* A roving item of the strip: the tab stop's tab has `tabIndex` 0, the others -1. */}
