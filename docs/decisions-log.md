@@ -598,3 +598,4 @@ Significant decisions get an ADR in `adr/` instead.
 - 2026-12-22: While the drawer slides out after closing, its scrim and panel take no touches, so a swipe or tap right after closing reaches the tab at once; a tap on the scrim itself closes the drawer on its click and never reaches a row under it.
 - 2026-12-22: Owner confirmed the brief edit of 11.7 items 2, 4 and 13: on a phone, places (Bookmarks) are a drawer over the tab, not a pager page.
 - 2026-12-22: Owner: letting go of a pull changes nothing at once: the refresh spin keeps the armed colour and size and spins on from the turn the finger gave it; a pull let go below the threshold slides back keeping its turn and muted colour.
+- 2026-12-22: Owner: the pull-to-refresh spinner spins at least 1 s (MIN_SPIN_MS), so a refresh served at once shows a clear turn instead of a twitch that looks like a bug.

@@ -2,7 +2,7 @@
 import { PULL_TO_REFRESH_PX, pullProgressAt } from "@fdash-app/web-core";
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { usePullToRefresh } from "./use-pull-to-refresh.ts";
+import { MIN_SPIN_MS, usePullToRefresh } from "./use-pull-to-refresh.ts";
 
 afterEach(() => {
   cleanup();
@@ -11,6 +11,7 @@ afterEach(() => {
 
 describe("usePullToRefresh", () => {
   it("follows the pull, then spins from release until the request has run", () => {
+    vi.useFakeTimers();
     const refresh = vi.fn();
     const { result, rerender } = renderHook(({ fetching }) => usePullToRefresh(fetching, refresh), {
       initialProps: { fetching: false },
@@ -29,7 +30,30 @@ describe("usePullToRefresh", () => {
     expect(result.current.indicator.rotation).toBe(pullProgressAt(PULL_TO_REFRESH_PX)?.rotation);
     rerender({ fetching: true });
     expect(result.current.indicator.phase).toBe("refreshing");
+    act(() => {
+      vi.advanceTimersByTime(MIN_SPIN_MS);
+    });
+    expect(result.current.indicator.phase).toBe("refreshing");
     rerender({ fetching: false });
+    expect(result.current.indicator.phase).toBe("idle");
+  });
+
+  it("spins at least the minimum time when the request ends at once, so it never twitches", () => {
+    vi.useFakeTimers();
+    const { result, rerender } = renderHook(({ fetching }) => usePullToRefresh(fetching, () => undefined), {
+      initialProps: { fetching: false },
+    });
+    act(() => result.current.onRefresh());
+    rerender({ fetching: true });
+    rerender({ fetching: false });
+    expect(result.current.indicator.phase).toBe("refreshing");
+    act(() => {
+      vi.advanceTimersByTime(MIN_SPIN_MS - 1);
+    });
+    expect(result.current.indicator.phase).toBe("refreshing");
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
     expect(result.current.indicator.phase).toBe("idle");
   });
 
