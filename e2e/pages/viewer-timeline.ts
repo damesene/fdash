@@ -1,4 +1,4 @@
-import type { Page, Request } from "@playwright/test";
+import { expect, type Page, type Request } from "@playwright/test";
 
 /** One request of a viewer's opening, in milliseconds from the key press. */
 interface TimelineStep {
@@ -96,30 +96,36 @@ export class ViewerTimeline {
       }
       return 0;
     };
-    const deadline = Date.now() + 10_000;
-    for (;;) {
-      const marks = await app.evaluate<{ pressed: number; shown: number }>("window.__fdashTimeline");
-      const painted = await viewer();
-      if (marks.shown > 0 && painted > 0) {
-        const pressedWall = Number(
-          await app.evaluate(
-            `Date.now() - (performance.timeOrigin + performance.now() - ${String(marks.pressed)})`,
-          ),
-        );
-        return {
-          painted: Math.round(Math.max(painted, marks.shown) - marks.pressed),
-          steps: this.#requests
-            .filter((entry) => entry.start >= pressedWall - 5)
-            .map((entry) => ({
-              what: requestLabel(entry.request),
-              start: Math.round(entry.start - pressedWall),
-              end: Math.round((entry.end || Date.now()) - pressedWall),
-            })),
-        };
-      }
-      if (Date.now() > deadline) throw new Error("The viewer did not paint its content in 10 s");
-      await this.#page.waitForTimeout(20);
-    }
+    let timeline: OpenTimeline | null = null;
+    // Looked at every 20 ms (real time: this measures the viewer's real speed).
+    await expect
+      .poll(
+        async () => {
+          const marks = await app.evaluate<{ pressed: number; shown: number }>("window.__fdashTimeline");
+          const painted = await viewer();
+          if (marks.shown === 0 || painted === 0) return false;
+          const pressedWall = Number(
+            await app.evaluate(
+              `Date.now() - (performance.timeOrigin + performance.now() - ${String(marks.pressed)})`,
+            ),
+          );
+          timeline = {
+            painted: Math.round(Math.max(painted, marks.shown) - marks.pressed),
+            steps: this.#requests
+              .filter((entry) => entry.start >= pressedWall - 5)
+              .map((entry) => ({
+                what: requestLabel(entry.request),
+                start: Math.round(entry.start - pressedWall),
+                end: Math.round((entry.end || Date.now()) - pressedWall),
+              })),
+          };
+          return true;
+        },
+        { message: "The viewer did not paint its content in 10 s", timeout: 10_000, intervals: [20] },
+      )
+      .toBe(true);
+    if (timeline === null) throw new Error("The viewer's timeline was not taken");
+    return timeline;
   }
 }
 

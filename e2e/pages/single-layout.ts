@@ -4,6 +4,7 @@ import {
   LONG_PRESS_MS,
 } from "../../packages/web-core/src/gestures/gesture-constants.ts";
 import { PlacesDrawer } from "./places-drawer.ts";
+import { selectedTabsWhileTimePasses } from "./selected-tabs.ts";
 import { SingleLayoutChecks } from "./single-layout-checks.ts";
 import { SinglePager } from "./single-pager.ts";
 import { expectTabsStayWhenSwitching } from "./tab-edges.ts";
@@ -69,22 +70,7 @@ export class SingleLayout extends SinglePager {
    */
   async expectShownTabStays(name: string): Promise<void> {
     await this.expectSettled();
-    // The selected tab's name sampled every 16 ms for 1.5 s, recorded in the page.
-    type Strip = { querySelector(selector: string): { getAttribute(name: string): string | null } | null };
-    const seen = await this.strip.evaluate(
-      (strip: Strip) =>
-        new Promise<string[]>((resolve) => {
-          const selected = '[role="tab"][aria-selected="true"]';
-          const names = new Set<string>();
-          const end = Date.now() + 1500;
-          const sample = () => {
-            names.add(strip.querySelector(selected)?.getAttribute("aria-label") ?? "");
-            if (Date.now() < end) setTimeout(sample, 16);
-            else resolve([...names]);
-          };
-          sample();
-        }),
-    );
+    const seen = await selectedTabsWhileTimePasses(this.strip, 1500);
     expect(seen).toEqual([name]);
   }
 

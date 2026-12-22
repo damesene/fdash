@@ -15,7 +15,8 @@ import { FdashApp } from "./pages/fdash-app.ts";
 const FILE_MENU = "File actions";
 
 async function openSrc(app: FdashApp): Promise<void> {
-  await app.controlTime();
+  // The ring fills by a transition: motion is on for these tests.
+  await app.allowMotion();
   await app.open();
   await app.left.goTo("/work/src");
   await app.left.expectFolder("src");

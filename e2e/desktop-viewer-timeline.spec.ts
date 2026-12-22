@@ -11,6 +11,10 @@ import type { OpenTimeline } from "./pages/viewer-timeline.ts";
  */
 const OPENINGS = 7;
 
+// It measures real speed: the page's own clock and the viewer's fade-in as a user has them (the
+// one spec that opts out of the controlled clock and reduced motion, docs/testing.md).
+test.use({ realClock: true, reducedMotion: "no-preference" });
+
 test("a small text file opens in its viewer without waiting for avoidable requests", async ({ page }) => {
   const app = new FdashApp(page);
   writeViewerFiles();

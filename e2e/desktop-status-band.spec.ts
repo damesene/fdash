@@ -37,7 +37,7 @@ test("an info runs from the left panel's edge up to All jobs over both counts, w
   // The counts stay in the page for screen readers while covered.
   await expect(app.left.status).toHaveText(/items?$/);
 
-  await app.messages.expectNone();
+  await app.messages.expectInfoGoes();
   await app.messages.expectCountsUncovered(counts);
 });
 

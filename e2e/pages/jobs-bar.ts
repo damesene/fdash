@@ -13,7 +13,10 @@ interface Point {
   readonly y: number;
 }
 
-/** How long a finished job's chip may still show: it lingers 3 s (`JOB_CHIP_LINGER_MS`), plus slack. */
+/**
+ * How long a non-empty `expectChips` may wait for a finished job's chip to leave: it lingers 3 s
+ * (`JOB_CHIP_LINGER_MS`), plus slack.
+ */
 const LINGER_TIMEOUT = 10_000;
 
 /** The jobs button of the status line: "All jobs (1 running)" on a desktop, "Jobs (...)" on a phone. */
@@ -106,11 +109,20 @@ export class JobsBar {
 
   /**
    * The chips shown, left to right; `[]`: the bar is hidden. A finished job's chip may linger a
-   * moment first, so this waits that long.
+   * moment first (3 s, `JOB_CHIP_LINGER_MS`): for `[]` the page's clock moves on a second on each
+   * look, so no real time passes waiting for it to leave.
    */
   async expectChips(labels: readonly string[]): Promise<void> {
     if (labels.length === 0) {
-      await expect(this.region).toHaveCount(0, { timeout: LINGER_TIMEOUT });
+      await expect
+        .poll(
+          async () => {
+            await this.#page.clock.runFor(1000);
+            return this.region.count();
+          },
+          { timeout: LINGER_TIMEOUT },
+        )
+        .toBe(0);
       return;
     }
     await expect

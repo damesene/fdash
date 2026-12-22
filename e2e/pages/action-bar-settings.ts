@@ -126,7 +126,7 @@ export class ActionBarSettings {
    * the Space that picked the item up (see `BookmarkRows` in `bookmarks-places.ts`).
    */
   async #sensorListening(): Promise<void> {
-    await this.#page.evaluate(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
+    await this.#page.clock.runFor(0);
   }
 
   /** What a screen reader last heard about a move (the list's live region, a `status`). */

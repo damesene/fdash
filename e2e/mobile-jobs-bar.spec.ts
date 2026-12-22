@@ -125,7 +125,6 @@ test("a finished job's chip lingers 3 s, then the job waits in the jobs panel's 
   page,
 }) => {
   const app = new FdashApp(page);
-  await app.controlTime();
   await openSrc(app);
   await copyDraft(app, "a.txt", false);
   await copyDraft(app, "b.txt", true);

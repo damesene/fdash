@@ -39,7 +39,7 @@ test("pulling down at the top of the list refreshes it and says so; so does Refr
   await expect(app.single.row("new.txt")).toBeVisible();
   await app.messages.expectInfo("Reloaded /work/src");
   // The info goes after 5 s; the action bar's Refresh posts it again.
-  await app.messages.expectNone();
+  await app.messages.expectInfoGoes();
   await app.single.action("Refresh");
   await app.messages.expectInfo("Reloaded /work/src");
 });
@@ -89,5 +89,5 @@ test("a pull 8 px short of the threshold does not arm or refresh; a full pull ar
   await pull.expectPhase("refreshing");
   await held.release();
   await expect(app.single.row("new.txt")).toBeVisible();
-  await pull.expectPhase("idle");
+  await pull.expectSpinEnds();
 });
