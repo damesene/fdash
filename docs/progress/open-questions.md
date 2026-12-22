@@ -210,6 +210,10 @@ recommendation with confidence, the default used if unanswered, and how hard it 
 - **Default without an answer:** unchanged (the feature stays where it is) until the owner picks.
 - **Cost of change later:** low for B or C, medium for A.
 - **Decided 2026-12-22 (owner):** A. The share target becomes a module; the manifest's `share_target` is generated at build time from the registry flag.
+- **Implemented 2026-12-22:** modules `share-target` in web-core and apps/web (C-118). The manifest
+  is generated at build time from the registry (`generateWebManifest`, Vite plugin
+  `fdash-web-manifest`); the service worker is built with the generated manifest's share route,
+  so without the module it has none. `pnpm check:module-removal share-target` passes.
 
 ## OQ-10: Zip downloads deflate already compressed files
 

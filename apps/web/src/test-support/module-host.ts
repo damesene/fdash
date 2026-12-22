@@ -8,8 +8,9 @@ import { iconOf } from "../ui/command-icon.ts";
 /**
  * A module's host for tests: the store, `run`, `focusList` and `notify` doing nothing unless given,
  * `newId` answering `new-id`,
- * `t` returning the key, every command enabled, no jobs, no plugins, `download` doing nothing, and the core (`client`, also behind the
- * per-user data, with its own query cache, `queryClient`).
+ * `t` returning the key, every command enabled, no jobs, no plugins, `download` doing nothing, no
+ * shared files, a folder picker the user cancels, every folder writable, uploads that start, and
+ * the core (`client`, also behind the per-user data, with its own query cache, `queryClient`).
  */
 export function testModuleHost(
   store: WorkspaceStore,
@@ -33,5 +34,13 @@ export function testModuleHost(
     reloadJobs: parts.reloadJobs ?? (() => undefined),
     plugins: parts.plugins ?? (() => []),
     download: parts.download ?? (() => undefined),
+    sharedFiles: parts.sharedFiles ?? {
+      pendingShare: () => null,
+      take: () => Promise.resolve([]),
+      discard: () => Promise.resolve(),
+    },
+    pickFolder: parts.pickFolder ?? (() => Promise.resolve(null)),
+    isWritable: parts.isWritable ?? (() => true),
+    upload: parts.upload ?? (() => Promise.resolve(true)),
   };
 }

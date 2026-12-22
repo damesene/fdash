@@ -21,6 +21,7 @@ describe("the type-to-filter module", () => {
       jobActions: [],
       pluginCommandGroups: [],
       swipeTargets: [],
+      webManifest: {},
     });
   });
 });

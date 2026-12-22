@@ -1,5 +1,5 @@
 import type { PluginDto } from "@fdash/contracts";
-import type { CommandRegistry, ListingNarrowing, PanelIndex, Row, TabState } from "@fdash/web-core";
+import type { CommandRegistry, ListingNarrowing, PanelIndex, Platform, Row, TabState } from "@fdash/web-core";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   createElement,
@@ -41,6 +41,9 @@ interface ShellServices {
   readonly jobs: ModuleHost["jobs"];
   readonly plugins: ModuleHost["plugins"];
   readonly download: ModuleHost["download"];
+  readonly pickFolder: ModuleHost["pickFolder"];
+  readonly isWritable: ModuleHost["isWritable"];
+  readonly upload: ModuleHost["upload"];
 }
 
 /** The modules running in the shell, through their extension points. */
@@ -79,11 +82,12 @@ export interface Modules {
 /**
  * Starts the modules once (`modules` for tests; the registry's enabled modules otherwise) and
  * renders the shell again whenever one of them changed. Their host reaches the shell's services
- * that {@link useModuleShell} binds later in the render.
+ * that {@link useModuleShell} binds later in the render; once the shell is up, each module's
+ * `start` runs.
  */
 export function useModules(
   store: WorkspaceStore,
-  newId: () => string,
+  platform: Pick<Platform, "newId" | "sharedFiles">,
   modules?: readonly WebModule[],
 ): Modules {
   const services = useRef<ShellServices | null>(null);
@@ -100,12 +104,16 @@ export function useModules(
       commandState: (commandId, extra) =>
         services.current?.commandState(commandId, extra) ?? { enabled: false, icon: iconOf(undefined) },
       notify: (message, tone) => services.current?.notify(message, tone),
-      newId,
+      newId: () => platform.newId(),
       client,
       jobs: () => services.current?.jobs() ?? [],
       reloadJobs: () => void queryClient.invalidateQueries({ queryKey: jobsQueryKey }),
       plugins: () => services.current?.plugins() ?? [],
       download: (url) => services.current?.download(url),
+      sharedFiles: platform.sharedFiles,
+      pickFolder: (request) => services.current?.pickFolder(request) ?? Promise.resolve(null),
+      isWritable: (path) => services.current?.isWritable(path) ?? false,
+      upload: (dir, files) => services.current?.upload(dir, files) ?? Promise.resolve(false),
     };
     return (modules ?? enabledWebModules()).map((module) => module.create(host));
   });
@@ -115,6 +123,9 @@ export function useModules(
     return () => {
       for (const stop of stops) stop();
     };
+  }, [instances]);
+  useEffect(() => {
+    for (const instance of instances) instance.start?.();
   }, [instances]);
   /** What each module contributes to one slot, as siblings keyed by module. */
   const each = (slot: (instance: ModuleInstance) => ReactNode) =>
@@ -173,11 +184,17 @@ export interface ModuleShell {
   readonly plugins: { readonly list: readonly PluginDto[] };
   /** Has the browser download a URL (`Platform.download`). */
   readonly download: (url: string) => void;
+  /** The folder picker (`useFolderPicker`). */
+  readonly picker: { readonly pick: ModuleHost["pickFolder"] };
+  readonly isWritable: ModuleHost["isWritable"];
+  /** The core's upload path (`useFileActions`). */
+  readonly files: { readonly upload: ModuleHost["upload"] };
 }
 
 /** Binds the shell's services to the modules and registers their commands while the shell runs. */
 export function useModuleShell(modules: Modules, shell: ModuleShell): void {
   const { store, rowsRef, focusList, run, registry, context, notify, plugins, download } = shell;
+  const { picker, isWritable, files } = shell;
   modules.services.current = {
     run,
     focusList: (panel, options) => focusPanelList(store, rowsRef.current[panel], panel, options, focusList),
@@ -189,6 +206,9 @@ export function useModuleShell(modules: Modules, shell: ModuleShell): void {
     jobs: () => context().jobs,
     plugins: () => plugins.list,
     download,
+    pickFolder: picker.pick,
+    isWritable,
+    upload: files.upload,
   };
   useEffect(() => {
     const unregister = modules.instances.flatMap((instance) =>

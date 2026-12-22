@@ -1,7 +1,7 @@
 import { expect, test } from "./fixtures/test.ts";
 import { DEEP_PATH, LONG_FILE_NAME, writeLongNames } from "./fixtures/work-root.ts";
 import { FdashApp } from "./pages/fdash-app.ts";
-import { Pwa } from "./pages/pwa.ts";
+import { atEveryWidth } from "./pages/page-fit.ts";
 
 /**
  * The app never scrolls or overflows as a whole (owner requirement for M4, docs/testing.md), on
@@ -9,20 +9,11 @@ import { Pwa } from "./pages/pwa.ts";
  * (lists, tab strips, dialogs, the jobs panel) scroll, and long names never widen the page.
  */
 
-const WIDTHS = [320, 412, 860, 940, 1400] as const;
 const DEEP_FOLDER = "fifth-level-folder";
 
 test.beforeEach(() => {
   writeLongNames();
 });
-
-/** Runs `check` at every width, in the layout each width gets. */
-async function atEveryWidth(app: FdashApp, check: (width: number) => Promise<void>): Promise<void> {
-  for (const width of WIDTHS) {
-    await app.resizeTo(width);
-    await check(width);
-  }
-}
 
 test("the roots overview and a folder with long names and a deep path", async ({ page }) => {
   const app = new FdashApp(page);
@@ -95,22 +86,6 @@ test("every dialog fits the window", async ({ page }) => {
     await app.press("Escape");
     await expect(shown).toBeHidden();
   }
-});
-
-test("the folder picker asking where files shared by another app go", async ({ page }) => {
-  const app = new FdashApp(page);
-  const pwa = new Pwa(page);
-  await app.open();
-  await pwa.expectWorkerControlsPage();
-  await pwa.shareFiles([{ name: LONG_FILE_NAME, content: "shared" }]);
-  const title = pwa.sharePickerTitle(1);
-  await app.picker.expectOpen(title);
-  await atEveryWidth(app, () => app.expectNoPageOverflow());
-  await app.picker.open(title, "Roots", "work");
-  await app.picker.expectFolder(title, "/work");
-  await atEveryWidth(app, () => app.expectNoPageOverflow());
-  await app.picker.cancel(title);
-  await app.picker.expectClosed(title);
 });
 
 test("the overflow check itself catches a shell that overflows or scrolls", async ({ page }) => {

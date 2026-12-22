@@ -9,21 +9,14 @@ export interface WebAppManifest {
   /** Tried before `display`: the Window Controls Overlay on a desktop (ADR-0028). */
   readonly display_override?: readonly string[];
   readonly icons?: readonly { readonly src: string; readonly sizes?: string; readonly type?: string }[];
-  readonly share_target?: {
-    readonly action?: string;
-    readonly method?: string;
-    readonly enctype?: string;
-    readonly params?: { readonly files?: readonly { readonly name: string }[] };
-  };
 }
 
 /** Title of the page the test serves as "the next build" (see {@link Pwa.serveNewBuild}). */
 const NEW_BUILD_TITLE = "fdash (new build)";
 
 /**
- * The installable app (brief 11.9): its manifest, its service worker, the network as the worker
- * sees it, and files shared with fdash by another app (the manifest's `share_target`), which the
- * app asks a folder for in the folder picker.
+ * The installable app (brief 11.9): its manifest, its service worker and the network as the worker
+ * sees it.
  */
 export class Pwa {
   readonly #page: Page;
@@ -109,29 +102,5 @@ export class Pwa {
   /** Cuts the browser off the network (the page and its service worker), or reconnects it. */
   async setOffline(offline: boolean): Promise<void> {
     await this.#context.setOffline(offline);
-  }
-
-  /**
-   * Shares files with fdash as another app does (a multipart POST to the share target) and opens
-   * the page the service worker sends the browser to.
-   */
-  async shareFiles(files: readonly { readonly name: string; readonly content: string }[]): Promise<void> {
-    const landing = await this.#page.evaluate(async (shared) => {
-      const form = new FormData();
-      for (const file of shared)
-        form.append("files", new File([file.content], file.name, { type: "text/plain" }));
-      const response = await fetch("/share-target", { method: "POST", body: form });
-      return response.url;
-    }, files);
-    expect(new URL(landing).searchParams.get("share")).toMatch(/\S/);
-    await this.#page.goto(landing);
-  }
-
-  /**
-   * Title of the folder picker that asks where `count` shared files go; the picker itself is the
-   * `FolderPicker` page object.
-   */
-  sharePickerTitle(count: number): string {
-    return count === 1 ? "Upload 1 shared file to" : `Upload ${count} shared files to`;
   }
 }

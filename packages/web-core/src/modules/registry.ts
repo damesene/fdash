@@ -17,6 +17,7 @@ import type {
   ModuleEntry,
   PageSwipeTarget,
   PluginCommandGroups,
+  WebManifestMembers,
 } from "./core-module.ts";
 import { EDGE_SWIPE_MODULE } from "./edge-swipe/index.ts";
 import { FILTER_MODULE } from "./filter/index.ts";
@@ -24,6 +25,7 @@ import { FOLDER_DOWNLOAD_MODULE } from "./folder-download/index.ts";
 import { JOB_TIMES_MODULE } from "./job-times/index.ts";
 import { PULL_TO_REFRESH_MODULE } from "./pull-to-refresh/index.ts";
 import { RETRY_MODULE } from "./retry/index.ts";
+import { SHARE_TARGET_MODULE } from "./share-target/index.ts";
 import { TAB_SETS_MODULE } from "./tab-sets/index.ts";
 
 export const MODULE_REGISTRY: Readonly<Record<string, ModuleEntry>> = {
@@ -37,6 +39,7 @@ export const MODULE_REGISTRY: Readonly<Record<string, ModuleEntry>> = {
   "pull-to-refresh": { module: PULL_TO_REFRESH_MODULE, enabled: true },
   "edge-swipe": { module: EDGE_SWIPE_MODULE, enabled: true },
   "folder-download": { module: FOLDER_DOWNLOAD_MODULE, enabled: true },
+  "share-target": { module: SHARE_TARGET_MODULE, enabled: true },
 };
 
 /** What the enabled modules of a registry contribute together. */
@@ -49,6 +52,8 @@ export interface ComposedModules {
   readonly jobActions: readonly JobActionContribution[];
   readonly pluginCommandGroups: readonly PluginCommandGroups[];
   readonly swipeTargets: readonly PageSwipeTarget[];
+  /** The members the modules add to the web app manifest, merged in module order. */
+  readonly webManifest: WebManifestMembers;
 }
 
 export function composeModules(registry: Readonly<Record<string, ModuleEntry>>): ComposedModules {
@@ -68,6 +73,10 @@ export function composeModules(registry: Readonly<Record<string, ModuleEntry>>):
       module.pluginCommandGroups === undefined ? [] : [module.pluginCommandGroups],
     ),
     swipeTargets: enabled.flatMap((module) => (module.swipeTarget === undefined ? [] : [module.swipeTarget])),
+    webManifest: enabled.reduce<WebManifestMembers>(
+      (members, module) => ({ ...members, ...module.webManifest }),
+      {},
+    ),
   };
 }
 

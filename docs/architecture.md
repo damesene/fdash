@@ -44,7 +44,8 @@ switched off or removed without touching the rest (AGENTS.md "Features are modul
   `jobTile` and `JOB_CARD_COMMAND_IDS`), groups of plugin commands (`pluginCommandGroups`, read
   by `pluginCommands`; menus show a group as a submenu), a swipe target of the single layout's
   pager (`swipeTarget`: the page a swipe brings in instead of the left neighbour, read by
-  `swipeStandIn`) and a command factory. A command on one of a module's own
+  `swipeStandIn`), members of the web app manifest (`webManifest`, merged in module order into
+  `ComposedModules.webManifest` and read when the app is built, see "PWA") and a command factory. A command on one of a module's own
   items gets it as the generic `targetItem` (an id the module chooses); a job action gets its job as
   `targetJobId`. Only enabled modules contribute
   (`ENABLED_MODULES`); the app's half runs only while web-core enables it (`isModuleEnabled`).
@@ -63,12 +64,15 @@ switched off or removed without touching the rest (AGENTS.md "Features are modul
   single layout's pages, `useTouchGestures` `onGesture`/`onEnd`; `Modules.listGesture` hands them
   to every module), `listOverlay({ fetching })` (drawn over the shown list without moving it),
   `fileTypesSection()` (a read-only section of the "File types" page after the file types; folder
-  download lists its formats there, `DownloadFormatsCard`) and strings merged into the i18n
+  download lists its formats there, `DownloadFormatsCard`), `start()` (run once the shell is up
+  and the host's services are bound, each time the shell mounts) and strings merged into the i18n
   dictionary
   (`withModuleStrings`). A module reaches the shell through its `ModuleHost` (`store`, `run`,
   `focusList`, `t`, `commandState`, `notify`, `newId`, `userData`: its per-user data in the store,
   ADR-0032; `client`: the core's API, `jobs`: the user's jobs as the shell knows them,
-  `reloadJobs`: read them again).
+  `reloadJobs`: read them again, `plugins`, `download`, `sharedFiles`: `Platform.sharedFiles`,
+  `pickFolder`: the core's folder picker, `isWritable`: by the roots known now, `upload`: the
+  core's upload path with its question about existing names).
 - dependency-cruiser enforces it: outside `modules/<name>/` a module is imported only through its
   `index.ts` (`module-entry-only`), and modules reach each other only through their entries
   (`modules-isolated`). `pnpm check:module-removal <name>` (`tooling/check/module-removal.mjs`)
@@ -138,6 +142,16 @@ switched off or removed without touching the rest (AGENTS.md "Features are modul
   (creates the job through `host.client.createDownloadJob`, then `host.download` of its
   `downloadJobUrl`; the formats from `host.plugins`) and the "Download as…" dialog (an overlay with
   "Always use"). The download jobs, their routes and the plugin role are core.
+- Share target (`share-target`, OQ-9 option A): web-core `modules/share-target/` holds the
+  manifest's `share_target` (its `webManifest`: a multipart POST of `files` to `/share-target`) and
+  `handleShare` (take the share's files, ask for a folder, upload, then discard; kept when the
+  upload cannot start); apps/web `modules/share-target/` holds `ShareTargetRuntime`, run by `start`
+  once per page load: when the app was opened for a share (`host.sharedFiles.pendingShare()`), the
+  folder picker (`host.pickFolder`, only `host.isWritable` folders) asks where the files go and
+  `host.upload` uploads them. The port `SharedFilesSource` (`Platform.sharedFiles`), its browser
+  adapter and the service worker's share route are core; the worker is built with the share route
+  of the generated manifest, so without the module the phone no longer offers fdash as a share
+  target and the worker receives nothing (see "PWA").
 - Command categories (`command-categories`): assigns plugin commands to groups through
   `pluginCommandGroups` (see "Command categories" under plugins); its app half holds only the
   well-known titles.
@@ -672,28 +686,36 @@ clipboard drafts. The zip plugin's "Unpack" is the first such command.
 
 ## PWA (M4)
 
-- `apps/web/public/manifest.webmanifest` (linked from `index.html`) names the app, its icons
-  (`public/icons/`, SVG plus PNG 192 and 512, one maskable) and a `share_target` (multipart POST of
-  `files` to `/share-target`).
+- The web app manifest `/manifest.webmanifest` (linked from `index.html`) is generated when the app
+  is built (OQ-9): `generateWebManifest` (`apps/web/src/infrastructure/web-manifest.ts`) merges the
+  base manifest (the app's name, `display_override`, its icons in `public/icons/`: SVG plus PNG 192
+  and 512, maskable and monochrome) with the members the enabled web-core modules add
+  (`ENABLED_MODULES.webManifest`; the share target module's `share_target`). The
+  `fdash-web-manifest` plugin in `apps/web/vite.config.ts` runs it on the sources through Vite's
+  `runnerImport` (with the `@fdash/source` condition, so the registry is read as it is now, never
+  from a stale `dist`), writes it into the build (`dist/manifest.webmanifest`, which the server and
+  the Docker image serve like any built file) and serves it from the dev server.
 - The service worker is `apps/web/src/infrastructure/service-worker/service-worker.ts`, built by the
   `fdash-service-worker` plugin in `apps/web/vite.config.ts` after the app as one self-contained
   classic script, `dist/sw.js`, with the list of the build's hashed files baked in (so `sw.js`
-  changes with every build). Its decisions are pure functions in `sw-routing.ts`.
+  changes with every build) and the generated manifest's share route (`shareTargetRoute`: path and
+  form field of its `share_target`, or `null`, as `__FDASH_SHARE_TARGET__`). Its decisions are
+  pure functions in `sw-routing.ts`.
 - Strategies: page loads network first, the cached `index.html` only when the network fails;
   `/assets/*` cache first (hashed, immutable); other app files (manifest, icons) network first;
-  `/api` (HTTP and WebSocket) and every non-GET request except the share target are never
-  intercepted. The shell cache is named after `VITE_FDASH_BUILD`; a new worker installs with
+  `/api` (HTTP and WebSocket) and every non-GET request except a POST to the build's share route
+  (only when it has one) are never intercepted. The shell cache is named after `VITE_FDASH_BUILD`; a new worker installs with
   `skipWaiting`, claims open pages and deletes the other builds' shell caches, so it never holds a
   new version back.
 - Registration (`infrastructure/service-worker-registration.ts`) runs after `load`, only in a
   production build in a secure context; failure is ignored and the app works without the worker.
-- Share target: the worker stores the shared files in the `fdash-share` Cache Storage cache and
-  redirects to `/?share=<id>`. The app reads them through the `SharedFilesSource` port
-  (`web-core`, on `Platform.sharedFiles`; browser adapter `infrastructure/shared-files.ts`) and
-  `useShareTarget` asks for a folder and uploads through the normal upload path
-  (`useFileActions().upload`). `AppShell` passes the folder picker as `askFolder`
-  (`useFolderPicker().pick`, only writable folders can be chosen) in both layouts; cancelling it
-  discards the share. Shares never taken are dropped after a day.
+- Share target (the `share-target` module, see "Features are modules"): the worker stores the
+  shared files in the `fdash-share` Cache Storage cache and redirects to `/?share=<id>`. The app
+  reads them through the `SharedFilesSource` port (`web-core`, on `Platform.sharedFiles`; browser
+  adapter `infrastructure/shared-files.ts`); the module asks for a folder in the folder picker
+  (only writable folders can be chosen) and uploads through the normal upload path, in both
+  layouts; cancelling the picker discards the share. Shares never taken are dropped after a day
+  (also by a worker built without a share route, so nothing stays behind).
 - The SPA fallback answers page loads (`Sec-Fetch-Mode: navigate`, else `Sec-Fetch-Dest:
 document`, else `Accept: text/html`) outside `/api` and `/assets` with `index.html`; the mode
   counts because the service worker passes a page load on with the destination `empty`.

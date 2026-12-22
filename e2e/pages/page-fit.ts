@@ -1,5 +1,19 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
+/** The window widths the page must fit at: phones, the layout switch and a desktop. */
+const PAGE_FIT_WIDTHS = [320, 412, 860, 940, 1400] as const;
+
+/** Runs `check` at every width of {@link PAGE_FIT_WIDTHS}, in the layout each width gets. */
+export async function atEveryWidth(
+  app: { readonly resizeTo: (width: number) => Promise<void> },
+  check: (width: number) => Promise<void>,
+): Promise<void> {
+  for (const width of PAGE_FIT_WIDTHS) {
+    await app.resizeTo(width);
+    await check(width);
+  }
+}
+
 interface Box {
   readonly left: number;
   readonly top: number;

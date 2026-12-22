@@ -252,10 +252,6 @@ export const EN = {
     unreadable_other: "{{count}} dropped items could not be read and were not uploaded, {{name}} among them.",
     busy: "An upload is already running; the dropped files were not uploaded.",
   },
-  share: {
-    pickerTitle_one: "Upload {{count}} shared file to",
-    pickerTitle_other: "Upload {{count}} shared files to",
-  },
   choice: {
     asks: "{{job}} asks:",
   },

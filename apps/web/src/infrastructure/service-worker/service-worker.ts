@@ -7,6 +7,9 @@
  * version: navigations go to the network first and use the cached page only when the network
  * fails; a new worker takes over at once (`skipWaiting`, `clients.claim`) and removes the caches of
  * other builds. The API and its WebSocket are never intercepted. The app works fully without it.
+ *
+ * It receives files shared by another app only when the build's manifest offers fdash as a share
+ * target (the share target module, OQ-9): the build passes the manifest's share route, or `null`.
  */
 
 import { randomUuid } from "../random-uuid.ts";
@@ -19,10 +22,10 @@ import {
   parseShareEntry,
   precacheList,
   SHARE_CACHE,
-  SHARE_FILES_FIELD,
   SHARE_NAME_HEADER,
   SHARE_TIME_HEADER,
   SHELL_PAGE,
+  type ShareTargetRoute,
   shareEntryPath,
   shareLandingUrl,
   shellCacheName,
@@ -31,6 +34,8 @@ import {
 
 /** Files of this build's bundle (hashed assets), filled in at build time. */
 declare const __FDASH_PRECACHE__: readonly string[];
+/** The share route of this build's manifest (`shareTargetRoute`), filled in at build time. */
+declare const __FDASH_SHARE_TARGET__: ShareTargetRoute | null;
 
 /** The parts of the service worker global scope used here (the DOM library has no worker types). */
 interface ExtendableEventLike extends Event {
@@ -53,6 +58,7 @@ interface ServiceWorkerScope {
 const scope = globalThis as unknown as ServiceWorkerScope;
 const BUILD = import.meta.env.VITE_FDASH_BUILD ?? "dev";
 const SHELL_CACHE = shellCacheName(BUILD);
+const SHARE_TARGET = __FDASH_SHARE_TARGET__;
 
 scope.addEventListener("install", (event) => {
   event.waitUntil(
@@ -80,7 +86,7 @@ scope.addEventListener("activate", (event) => {
 
 scope.addEventListener("fetch", (event) => {
   const request = event.request;
-  switch (chooseStrategy(request, scope.location.origin)) {
+  switch (chooseStrategy(request, scope.location.origin, SHARE_TARGET)) {
     case "passThrough":
       return;
     case "navigation":
@@ -93,8 +99,11 @@ scope.addEventListener("fetch", (event) => {
       event.respondWith(cacheFirst(request));
       return;
     case "shareTarget":
-      // Whatever goes wrong, the app opens; without a stored share it simply asks nothing.
-      event.respondWith(receiveShare(request).catch(() => Response.redirect(scope.location.origin, 303)));
+      // Chosen only with a share route; whatever goes wrong, the app opens and asks nothing.
+      if (SHARE_TARGET === null) return;
+      event.respondWith(
+        receiveShare(request, SHARE_TARGET).catch(() => Response.redirect(scope.location.origin, 303)),
+      );
       return;
   }
 });
@@ -133,9 +142,9 @@ async function cacheFirst(request: Request): Promise<Response> {
 }
 
 /** Stores the shared files and opens the app, which asks where to upload them. */
-async function receiveShare(request: Request): Promise<Response> {
+async function receiveShare(request: Request, route: ShareTargetRoute): Promise<Response> {
   const form = await request.formData();
-  const files = form.getAll(SHARE_FILES_FIELD).filter((value): value is File => value instanceof File);
+  const files = form.getAll(route.filesField).filter((value): value is File => value instanceof File);
   const id = randomUuid();
   await dropExpiredShares();
   const cache = await caches.open(SHARE_CACHE);
