@@ -26,7 +26,7 @@ export const LONG_PRESS_MS = 450;
  */
 export const LONG_PRESS_SLOP_PX = 8;
 /** Pulling down at the top of a list by this much and releasing refreshes it. */
-export const PULL_TO_REFRESH_PX = 64;
+export const PULL_TO_REFRESH_PX = 80;
 /** Smallest width and height of a touch target. */
 export const MIN_TOUCH_TARGET_PX = 44;
 /** Part of the pager's width a swipe must cover to turn the page. */

@@ -13,7 +13,7 @@ import {
   questionToAsk,
   shownTabId,
 } from "@fdash-app/web-core";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useClipboard } from "../features/clipboard/use-clipboard.ts";
 import type { DragEnvironment } from "../features/drag/drag-environment.ts";
@@ -101,11 +101,7 @@ export function AppShell({
   const formatters = useMemo(() => createFormatters(settings), [settings]);
   const actionBar = useActionBar(settings.actionBar, shape.width);
   const picker = useFolderPicker();
-  const clearSelection = useCallback(
-    () => store.dispatch({ type: "select", names: [], mode: "replace" }),
-    [store],
-  );
-  const notices = useShellNotices({ t, clearSelection, save, now: platform.now, size: formatters.size });
+  const notices = useShellNotices({ t, store, save, now: platform.now, size: formatters.size });
   const clipboard = useClipboard(notices.clipboardEvents);
   const dialogs = useShellDialogActions({
     t,

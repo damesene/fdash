@@ -1,10 +1,11 @@
 import type { TFunction } from "i18next";
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import type { ClipboardEvents } from "../clipboard/use-clipboard.ts";
 import { errorText, failureText } from "../errors/error-text.ts";
 import type { FileActionEvents } from "../files/use-file-actions.ts";
 import { jobName } from "../jobs/job-label-text.ts";
 import type { SettingsPatch, useSaveSettings } from "../settings/use-settings.ts";
+import type { WorkspaceStore } from "../workspace/workspace-store.ts";
 import { useStatusMessages } from "./use-status-messages.ts";
 
 /**
@@ -14,13 +15,18 @@ import { useStatusMessages } from "./use-status-messages.ts";
  */
 export function useShellNotices(options: {
   readonly t: TFunction;
-  readonly clearSelection: () => void;
+  /** The workspace: a finished transfer or delete clears the selection it acted on. */
+  readonly store: WorkspaceStore;
   readonly save: ReturnType<typeof useSaveSettings>;
   readonly now: () => number;
   /** A size in the user's format (the upload limit). */
   readonly size: (bytes: number) => string;
 }) {
-  const { t, clearSelection, save, size } = options;
+  const { t, store, save, size } = options;
+  const clearSelection = useCallback(
+    () => store.dispatch({ type: "select", names: [], mode: "replace" }),
+    [store],
+  );
   const status = useStatusMessages(options.now);
   const setNotice = status.post;
 
