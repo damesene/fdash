@@ -1,14 +1,14 @@
 import { type PullIndicatorState, type PullProgress, pullIndicator } from "@fdash/web-core";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 /** A refresh whose request has not started by then is taken as done (it was served at once). */
 const START_TIMEOUT_MS = 1000;
 
 export interface PullToRefresh {
   readonly indicator: PullIndicatorState;
-  /** Feed of the finger's pull (`useTouchGestures` `onPull`). */
+  /** Feed of the finger's pull (`PullFeed`). */
   readonly onPull: (pull: PullProgress | null) => void;
-  /** Released past the threshold (`useTouchGestures` `onRefresh`). */
+  /** Released past the threshold (`PullFeed`); the same function while `refresh` is. */
   readonly onRefresh: () => void;
 }
 
@@ -28,12 +28,9 @@ export function usePullToRefresh(fetching: boolean, refresh: () => void): PullTo
     const timer = setTimeout(() => setState((now) => (now === "waiting" ? "none" : now)), START_TIMEOUT_MS);
     return () => clearTimeout(timer);
   }, [state]);
-  return {
-    indicator: pullIndicator(pull, state !== "none"),
-    onPull: setPull,
-    onRefresh: () => {
-      setState("waiting");
-      refresh();
-    },
-  };
+  const onRefresh = useCallback(() => {
+    setState("waiting");
+    refresh();
+  }, [refresh]);
+  return { indicator: pullIndicator(pull, state !== "none"), onPull: setPull, onRefresh };
 }

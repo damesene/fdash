@@ -19,6 +19,7 @@ import type {
 } from "./core-module.ts";
 import { FILTER_MODULE } from "./filter/index.ts";
 import { JOB_TIMES_MODULE } from "./job-times/index.ts";
+import { PULL_TO_REFRESH_MODULE } from "./pull-to-refresh/index.ts";
 import { RETRY_MODULE } from "./retry/index.ts";
 import { TAB_SETS_MODULE } from "./tab-sets/index.ts";
 
@@ -30,6 +31,7 @@ export const MODULE_REGISTRY: Readonly<Record<string, ModuleEntry>> = {
   "clear-finished": { module: CLEAR_FINISHED_MODULE, enabled: true },
   retry: { module: RETRY_MODULE, enabled: true },
   "command-categories": { module: COMMAND_CATEGORIES_MODULE, enabled: true },
+  "pull-to-refresh": { module: PULL_TO_REFRESH_MODULE, enabled: true },
 };
 
 /** What the enabled modules of a registry contribute together. */

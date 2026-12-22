@@ -5,12 +5,20 @@
  * web-core registry. The shell knows modules only through the extension points below (ADR-0031):
  * commands, a narrowing of a tab's view, typing in a file list, a footer at the bottom of a panel,
  * the end of a path row, a section of the places view, folder groups of the folder picker,
- * overlays (menus and dialogs a module opens), details of a job's row in the jobs list and the
- * jobs list's heading row.
+ * overlays (menus and dialogs a module opens), details of a job's row in the jobs list, the
+ * jobs list's heading row, and the gestures on the shown list with an overlay over it (phone).
  */
 import type { JobDto, VfsPathDto } from "@fdash/contracts";
 import type { IconSource } from "@fdash/ui-kit";
-import type { Command, CoreClient, ListingNarrowing, PanelIndex, TabState } from "@fdash/web-core";
+import type {
+  Command,
+  CoreClient,
+  GestureEnd,
+  GestureState,
+  ListingNarrowing,
+  PanelIndex,
+  TabState,
+} from "@fdash/web-core";
 import type { TFunction } from "i18next";
 import type { ReactNode } from "react";
 import type { Formatters } from "../features/panel/format.ts";
@@ -82,6 +90,20 @@ export interface JobDetailProps {
   readonly now: number;
 }
 
+/** What a module's overlay over the shown list gets (the single layout's pages). */
+export interface ListOverlayProps {
+  /** Whether the shown list is being read. */
+  readonly fetching: boolean;
+}
+
+/** The finger's gestures on the shown list of the single layout (`useTouchGestures`). */
+export interface ListGestureListener {
+  /** The gesture's state after each move; `null` once it ended or was cancelled. */
+  readonly move: (state: GestureState | null) => void;
+  /** How the gesture ended (a `refresh`: a pull at the list's top released past the threshold). */
+  readonly end: (kind: GestureEnd) => void;
+}
+
 /** A module running in the shell. */
 export interface ModuleInstance {
   /**
@@ -110,6 +132,10 @@ export interface ModuleInstance {
   readonly jobDetail?: (props: JobDetailProps) => string | null;
   /** What the module shows on the jobs list's heading row, before the layout's own controls. */
   readonly jobsHeading?: () => ReactNode;
+  /** Follows the gestures on the shown list (single layout). */
+  readonly listGesture?: ListGestureListener;
+  /** What the module draws over the shown list (single layout), without moving it. */
+  readonly listOverlay?: (props: ListOverlayProps) => ReactNode;
 }
 
 export interface WebModule {

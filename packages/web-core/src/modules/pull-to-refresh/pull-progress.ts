@@ -2,8 +2,8 @@
  * The pull-to-refresh indicator (brief 11.7 item 10): where the spinner is and how far it has
  * turned while the finger pulls the list down. Pure maths; the app renders the result.
  */
-import { PULL_TO_REFRESH_PX } from "./gesture-constants.ts";
-import { type GestureState, pullState } from "./gesture-tracker.ts";
+import { PULL_TO_REFRESH_PX } from "../../gestures/gesture-constants.ts";
+import { type GestureState, pullState } from "../../gestures/gesture-tracker.ts";
 
 /** The spinner turns this far while the pull reaches the threshold, then stops. */
 export const PULL_ROTATION_DEG = 270;

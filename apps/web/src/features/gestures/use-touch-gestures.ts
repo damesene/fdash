@@ -5,8 +5,6 @@ import {
   LONG_PRESS_MS,
   moveGesture,
   type PointerSample,
-  type PullProgress,
-  pullProgress,
   startGesture,
   tickGesture,
 } from "@fdash/web-core";
@@ -15,7 +13,7 @@ import { useEffect, useRef } from "react";
 export interface TouchGestureHandlers {
   /** Width of the viewport in CSS pixels (the right edge's exclusion). */
   readonly viewportWidth: () => number;
-  /** Whether the list under the finger is scrolled to its top (pull to refresh). */
+  /** Whether the list under the finger is scrolled to its top (a pull down there is a `refresh`). */
   readonly listAtTop?: () => boolean;
   /** Whether a horizontal movement may page between tabs now (not in selection mode). */
   readonly canSwipe?: () => boolean;
@@ -28,9 +26,11 @@ export interface TouchGestureHandlers {
   readonly onSwipeMove?: (dx: number, fromLeftEdge: boolean) => void;
   /** A horizontal swipe ended (`dx` in pixels, `velocity` in pixels per millisecond). */
   readonly onSwipeEnd?: (dx: number, velocity: number) => void;
-  /** Pull to refresh moved: where the spinner is and whether releasing refreshes; `null`: no pull. */
-  readonly onPull?: (pull: PullProgress | null) => void;
-  readonly onRefresh?: () => void;
+  /**
+   * The gesture's state after each finger move, `null` once it ended or was cancelled (a feature
+   * module follows a pull at the top of the list with it).
+   */
+  readonly onGesture?: (state: GestureState | null) => void;
   /** The gesture ended (also when it was ignored); `end` says what it was. */
   readonly onEnd?: (end: GestureEnd) => void;
 }
@@ -39,7 +39,7 @@ export interface TouchGestureHandlers {
  * Feeds the web-core gesture tracker (brief 11.7 items 3, 4, 5 and 10) with the finger's
  * positions on `element`. Touch events are used for fingers, not pointer events: once the browser
  * scrolls a list vertically it sends `pointercancel` and no more pointer moves, but touch moves keep
- * coming, and pull to refresh needs them. Horizontal paging is the app's own (the pager allows
+ * coming, and a pull at the top of the list needs them. Horizontal paging is the app's own (the pager allows
  * only vertical panning), so the direction lock decides it before anything moves sideways.
  */
 export function useTouchGestures(element: HTMLElement | null, handlers: TouchGestureHandlers): void {
@@ -51,7 +51,6 @@ export function useTouchGestures(element: HTMLElement | null, handlers: TouchGes
     let state: GestureState | null = null;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let swiping = false;
-    let pull: PullProgress | null = null;
     let last = { x: 0, time: 0 };
     let velocity = 0;
 
@@ -62,17 +61,13 @@ export function useTouchGestures(element: HTMLElement | null, handlers: TouchGes
       time,
       viewportWidth: latest.current.viewportWidth(),
     });
-    const setPull = (next: typeof pull) => {
-      if (next === pull || (next !== null && pull !== null && next.offset === pull.offset)) return;
-      pull = next;
-      latest.current.onPull?.(next);
-    };
     let inSidewaysScroller = false;
     const reset = () => {
       clearTimeout(timer);
+      const ran = state !== null;
       state = null;
       swiping = false;
-      setPull(null);
+      if (ran) latest.current.onGesture?.(null);
     };
 
     const start = (event: TouchEvent) => {
@@ -113,7 +108,7 @@ export function useTouchGestures(element: HTMLElement | null, handlers: TouchGes
         if (!swiping && !inSidewaysScroller) swiping = latest.current.canSwipe?.() ?? false;
         if (swiping) latest.current.onSwipeMove?.(state.dx, state.fromLeftEdge);
       }
-      setPull(pullProgress(state));
+      latest.current.onGesture?.(state);
     };
 
     const end = () => {
@@ -123,7 +118,6 @@ export function useTouchGestures(element: HTMLElement | null, handlers: TouchGes
       const wasSwiping = swiping;
       reset();
       if (kind === "swipe" && wasSwiping) latest.current.onSwipeEnd?.(ended.dx, velocity);
-      if (kind === "refresh") latest.current.onRefresh?.();
       latest.current.onEnd?.(kind);
     };
 

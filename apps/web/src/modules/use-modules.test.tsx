@@ -76,4 +76,29 @@ describe("the shell's modules", () => {
       }),
     ).toEqual([]);
   });
+
+  it("hand the shown list's gestures to every module that follows them", () => {
+    const store = new WorkspaceStore();
+    const seen: string[] = [];
+    const module = (id: string): WebModule => ({
+      id,
+      create: () => ({
+        subscribe: () => () => undefined,
+        listGesture: {
+          move: (state) => seen.push(`${id} ${state === null ? "none" : state.phase}`),
+          end: (kind) => seen.push(`${id} ${kind}`),
+        },
+      }),
+    });
+    const { result } = renderHookWithApp(() =>
+      useModules(store, () => "id", [
+        module("a"),
+        { id: "b", create: () => ({ subscribe: () => () => undefined }) },
+        module("c"),
+      ]),
+    );
+    result.current.listGesture.move(null);
+    result.current.listGesture.end("refresh");
+    expect(seen).toEqual(["a none", "c none", "a refresh", "c refresh"]);
+  });
 });

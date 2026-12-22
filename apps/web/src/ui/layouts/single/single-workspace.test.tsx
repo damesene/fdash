@@ -59,7 +59,14 @@ function props(
     onPathMenu: ignore,
     pathRowEnd: null,
     onLongPress: ignore,
-    onRefresh: () => events.push("refresh"),
+    listGesture: {
+      move: (state) => {
+        const atTop = state !== null && state.listAtTop && state.dy >= PULL_TO_REFRESH_PX;
+        if (atTop && !events.includes("pulled at the top")) events.push("pulled at the top");
+      },
+      end: (kind) => events.push(`end ${kind}`),
+    },
+    listOverlay: () => null,
     canSwipe: () => true,
     onOpenFolder: ignore,
     placesSections: null,
@@ -81,7 +88,7 @@ function touch(target: Element, type: string, point: readonly [number, number] |
 const shownList = () => screen.getByRole("listbox");
 
 describe("SingleWorkspace", () => {
-  it("pulls to refresh after switching away from a scrolled tab (W-2)", () => {
+  it("reports a pull at the list's top after switching away from a scrolled tab (W-2)", () => {
     const events: string[] = [];
     // Listings of the neighbours never load: they only need to be rendered.
     const client = { listRoots: () => new Promise<never>(() => undefined) };
@@ -98,8 +105,8 @@ describe("SingleWorkspace", () => {
       for (let step = 1; step <= 4; step += 1)
         touch(second, "touchmove", [200, 100 + (PULL_TO_REFRESH_PX * step) / 4], step * 10);
     });
-    expect(screen.getAllByRole("status").map((status) => status.textContent)).toContain("Release to refresh");
+    expect(events).toEqual(["pulled at the top"]);
     act(() => touch(second, "touchend", null, 60));
-    expect(events).toEqual(["refresh"]);
+    expect(events).toEqual(["pulled at the top", "end refresh"]);
   });
 });

@@ -229,10 +229,6 @@ export const EN = {
   single: {
     tabs: "Tabs",
     placesPage: "Bookmarks",
-    pullToRefresh: "Pull down to refresh",
-    refreshing: "Refreshing",
-    pullStatus: "Pull to refresh",
-    releaseToRefresh: "Release to refresh",
   },
   drag: {
     copy_one: "Copy {{count}} item",

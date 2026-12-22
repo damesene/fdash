@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { PULL_TO_REFRESH_PX } from "./gesture-constants.ts";
-import { moveGesture, startGesture } from "./gesture-tracker.ts";
+import { PULL_TO_REFRESH_PX } from "../../gestures/gesture-constants.ts";
+import { moveGesture, startGesture } from "../../gestures/gesture-tracker.ts";
 import {
   PULL_MAX_OFFSET_PX,
   PULL_REFRESHING_OFFSET_PX,

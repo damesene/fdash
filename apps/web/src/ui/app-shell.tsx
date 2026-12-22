@@ -243,6 +243,8 @@ export function AppShell({
             panelFooter: modules.panelFooter,
             pathRowEnd: modules.pathRowEnd,
             placesSections: modules.placesSections,
+            listGesture: modules.listGesture,
+            listOverlay: modules.listOverlay,
             signals,
             pager,
             listEvents,

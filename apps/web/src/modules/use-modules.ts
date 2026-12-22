@@ -23,6 +23,8 @@ import { enabledWebModules } from "./registry.ts";
 import type {
   FolderGroup,
   JobDetailProps,
+  ListGestureListener,
+  ListOverlayProps,
   ModuleHost,
   ModuleInstance,
   PlacesSectionProps,
@@ -60,6 +62,10 @@ export interface Modules {
   readonly jobDetails: (props: JobDetailProps) => readonly string[];
   /** What the modules show on the jobs list's heading row. */
   readonly jobsHeading: () => ReactNode;
+  /** Hands the shown list's gestures to every module that follows them. */
+  readonly listGesture: ListGestureListener;
+  /** What the modules draw over the shown list. */
+  readonly listOverlay: (props: ListOverlayProps) => ReactNode;
   readonly instances: readonly ModuleInstance[];
   /** Where {@link useModuleShell} binds the shell's services. */
   readonly services: RefObject<ShellServices | null>;
@@ -126,6 +132,15 @@ export function useModules(
     overlays: () => each((instance) => instance.overlay?.()),
     overlayOpen: () => instances.some((instance) => (instance.overlay?.() ?? null) !== null),
     jobsHeading: () => each((instance) => instance.jobsHeading?.()),
+    listGesture: {
+      move: (state) => {
+        for (const instance of instances) instance.listGesture?.move(state);
+      },
+      end: (kind) => {
+        for (const instance of instances) instance.listGesture?.end(kind);
+      },
+    },
+    listOverlay: (props) => each((instance) => instance.listOverlay?.(props)),
     jobDetails: (props) =>
       instances.flatMap((instance) => {
         const detail = instance.jobDetail?.(props) ?? null;

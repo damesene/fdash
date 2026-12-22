@@ -104,7 +104,8 @@ export function SingleLayout({ frame, header, workspace: model, bar, status, job
           }
           pathRowEnd={model.pathRowEnd(active, activeTab(workspace).id)}
           onLongPress={model.onLongPress}
-          onRefresh={() => model.run("view.refresh")}
+          listGesture={model.listGesture}
+          listOverlay={model.listOverlay}
           canSwipe={(dragging) =>
             canSwipeTabs({ selectionMode: inSelectionMode(activeTab(store.getState())), dragging })
           }

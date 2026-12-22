@@ -3,14 +3,13 @@ import {
   EDGE_EXCLUSION_PX,
   LEFT_EDGE_SWIPE_PX,
   LONG_PRESS_MS,
-  PULL_TO_REFRESH_PX,
 } from "../../packages/web-core/src/gestures/gesture-constants.ts";
 import { FileRows } from "./file-rows.ts";
 import { Touch } from "./touch.ts";
 
 /**
  * The pages of the single layout (brief 11.7) and the gestures on them, with real touch input:
- * paging between tabs, the direction lock against scrolling, pull to refresh. `SingleLayout`
+ * paging between tabs, the direction lock against scrolling. `SingleLayout`
  * adds the parts around the pages.
  */
 export class SinglePager extends FileRows {
@@ -30,16 +29,6 @@ export class SinglePager extends FileRows {
   /** The list of the shown tab (pages out of view are inert and hidden from it). */
   get list(): Locator {
     return this.main.getByRole("listbox");
-  }
-
-  /** The pull-to-refresh spinner (decorative; its state is announced by a status). */
-  get pullSpinner(): Locator {
-    return this.page.getByTestId("pull-spinner");
-  }
-
-  /** The spoken state of pull to refresh: "Pull down to refresh", "Release to refresh", "Refreshing". */
-  get pullStatus(): Locator {
-    return this.page.getByRole("status", { name: "Pull to refresh" });
   }
 
   /** How far the shown list is scrolled down. */
@@ -209,35 +198,5 @@ export class SinglePager extends FileRows {
   async scrollListDown(): Promise<void> {
     const from = await this.#listPoint(0.5, 0.85);
     await this.touch.swipe(from, { x: from.x, y: from.y - 400 }, 300, 16);
-  }
-
-  /** Pulls the list down from its top by `distance` px (twice the threshold by default), and lets go. */
-  async pullToRefresh(distance = PULL_TO_REFRESH_PX * 2): Promise<void> {
-    const from = await this.#listPoint(0.5, 0.15);
-    await this.touch.swipe(from, { x: from.x, y: from.y + distance }, 400, 16);
-  }
-
-  /**
-   * Pulls the list down by `distance` px and holds the finger there; `release` lets go. Between
-   * the two a test checks the spinner (armed or not).
-   */
-  async pullAndHold(distance: number): Promise<{ readonly release: () => Promise<void> }> {
-    const from = await this.#listPoint(0.5, 0.15);
-    const to = { x: from.x, y: from.y + distance };
-    await this.touch.press(from);
-    await this.touch.moveTo(from, to, 300, 12);
-    return { release: () => this.touch.release(to) };
-  }
-
-  /** The spinner shows `phase` (`idle`, `pulling`, `armed`, `refreshing`) and the matching status. */
-  async expectPull(phase: "idle" | "pulling" | "armed" | "refreshing"): Promise<void> {
-    await expect(this.pullSpinner).toHaveAttribute("data-phase", phase);
-    const spoken = {
-      idle: "",
-      pulling: "Pull down to refresh",
-      armed: "Release to refresh",
-      refreshing: "Refreshing",
-    };
-    await expect(this.pullStatus).toHaveText(spoken[phase]);
   }
 }

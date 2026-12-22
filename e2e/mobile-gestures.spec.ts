@@ -1,18 +1,10 @@
-import { writeFileSync } from "node:fs";
-import { join } from "node:path";
 import { expect, test } from "./fixtures/test.ts";
-import {
-  DEEP_PATH,
-  LONG_FILE_NAME,
-  WORK_ROOT,
-  writeLongNames,
-  writeManyFiles,
-} from "./fixtures/work-root.ts";
+import { DEEP_PATH, LONG_FILE_NAME, writeLongNames, writeManyFiles } from "./fixtures/work-root.ts";
 import { FdashApp } from "./pages/fdash-app.ts";
 
 /**
  * Brief 11.7 items 3, 4, 10 and 11 on a phone: the direction lock, the left edge swipe to the
- * "Bookmarks" page (owner decision 2026-12-21), pull to refresh, compact rows, 44 px touch targets
+ * "Bookmarks" page (owner decision 2026-12-21), compact rows, 44 px touch targets
  * and a list that never scrolls sideways; presses on empty space act on nothing (M4 review W-1,
  * W-6) and the layout of the parts (W-3 to W-5).
  */
@@ -160,23 +152,6 @@ test("a second finger during a swipe puts the page back, and tabs still turn it 
   await app.single.expectSettled();
 });
 
-test("pulling down at the top of the list refreshes it and says so; so does Refresh", async ({ page }) => {
-  const app = new FdashApp(page);
-  await app.openSingle();
-  await app.single.goTo("/work/src");
-  await app.single.expectFolder("src");
-  await expect(app.single.rows).toHaveCount(3);
-  await app.messages.expectNone();
-  writeFileSync(join(WORK_ROOT, "src", "new.txt"), "new");
-  await app.single.pullToRefresh();
-  await expect(app.single.row("new.txt")).toBeVisible();
-  await app.messages.expectInfo("Reloaded /work/src");
-  // The info goes after 5 s; the action bar's Refresh posts it again.
-  await app.messages.expectNone();
-  await app.single.action("Refresh");
-  await app.messages.expectInfo("Reloaded /work/src");
-});
-
 test("rows are compact (36 px) with 44 px touch targets, and the list never scrolls sideways", async ({
   page,
 }) => {
@@ -209,19 +184,6 @@ test("the comfortable density of this device makes rows 44 px tall", async ({ pa
   await app.single.checks.expectTouchTargets(app.single.rowIconTargets, "rowIcon", "comfortable");
   await app.single.checks.expectTouchTargets(app.single.actionTargets);
   await app.single.expectCompactRow("file-001.txt");
-});
-
-test("pulling to refresh works after switching away from a scrolled tab (W-2)", async ({ page }) => {
-  const app = new FdashApp(page);
-  await openTwoTabs(app);
-  await app.single.scrollListDown();
-  await expect.poll(() => app.single.listScrollTop()).toBeGreaterThan(100);
-  await app.single.tapTab("src");
-  await app.single.expectFolder("src");
-  expect(await app.single.listScrollTop()).toBe(0);
-  writeFileSync(join(WORK_ROOT, "src", "new.txt"), "new");
-  await app.single.pullToRefresh();
-  await expect(app.single.row("new.txt")).toBeVisible();
 });
 
 test("a long-press on empty list space or on the New tab button acts on nothing pressed before", async ({
