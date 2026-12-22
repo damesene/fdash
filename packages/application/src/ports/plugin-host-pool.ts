@@ -20,8 +20,6 @@ export interface PluginHostSpec {
   /** Server entry relative to `location`. */
   readonly serverEntry: string;
   readonly runtime: "js" | "wasm";
-  /** True when the manifest lists network hosts; the host then may open connections (brief 8.8). */
-  readonly network: boolean;
 }
 
 /** The plugin's answer to the host's `hello` (ADR-0020), as the adapter validated it. */
@@ -114,7 +112,9 @@ export type PluginHostEvent =
  *
  * Promises:
  * - Hosts run with the Node permission model: read access to the host's own code and the plugin's
- *   folder only, network only when `spec.network`, no writes, child processes or workers.
+ *   folder only; no network (a plugin's HTTP goes through the core: a task's `http.fetch` is made
+ *   by its worker against the manifest's `permissions.network`), no writes, child processes or
+ *   workers.
  * - Every message from a host is validated; an invalid one kills the host (`protocolError`).
  * - Calls never throw. A call that gets no answer within `timeoutMs` fails with `PLUGIN_ERROR` and
  *   `details.reason: "timeout"`; a crash during a call or an invalid result fails with

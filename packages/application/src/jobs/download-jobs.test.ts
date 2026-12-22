@@ -41,7 +41,6 @@ const launch: PlanPluginsLaunch = {
         location: "/plugins/archive-zip",
         serverEntry: "dist/server.js",
         runtime: "js",
-        network: false,
       },
       providers: [],
       operationOutputs: { pack: "file", unpack: "directory" },

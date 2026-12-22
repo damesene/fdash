@@ -132,6 +132,7 @@ uploads:
 plugins:
   idleShutdownMinutes: 5
   callTimeoutSeconds: 5
+  maxHeapMegabytes: 256 # heap limit of each plugin process (host or job sandbox)
 ```
 
 Environment variables override single keys, which is convenient in Compose:

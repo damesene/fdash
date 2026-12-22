@@ -346,8 +346,12 @@ A restart follows the pure state model
   reason `restarting`) and auto-disable after 3 failures within 10 minutes (brief 8.10).
   `ForkPluginHostPool` (adapters-node) does process mechanics only: one `apps/plugin-host` process
   per plugin under `--permission` (read access to the host code and the plugin folder, no writes,
-  network only when the manifest lists hosts, no child processes), JSON-RPC calls with timeouts and
+  no network whatever the manifest lists, because Node's `--allow-net` cannot be scoped to hosts:
+  M5-1; no child processes) and `--max-old-space-size` (`plugins.maxHeapMegabytes`, also given to
+  job sandboxes, which do not inherit their worker's limit: M5-17), JSON-RPC calls with timeouts and
   validation of every message (an invalid one kills the host as `protocolError`).
+  `plugin-process-limits.process.test.ts` proves a host whose manifest lists hosts and a task's
+  sandbox reach no listener, and that both end as crashed over the heap limit.
 - **Handshake.** The core calls `lifecycle.hello` (host version, SDK versions, capabilities, the
   context `host` or `task`, the plugin id); the plugin process loads the server entry and answers
   the plugin's SDK version and its required and used capabilities. The coordinator refuses an

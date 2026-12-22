@@ -60,8 +60,13 @@ at the next start (brief 8.4); enabling and disabling take effect at once.
 | Pages (viewers)                   | a sandboxed iframe in the browser (`sandbox="allow-scripts"`)      | messages to fdash through `@fdash-app/plugin-sdk/web` only      |
 
 The host and the sandboxes run under the Node permission model: read access to the plugin's own
-folder, no writes, no network, no child processes. A plugin reads files only through fdash and
-writes only by returning plans or through an operation's declared outputs. A WebAssembly plugin
+folder, no writes, no network, no child processes. "No network" holds whatever the manifest's
+`permissions.network` lists: a task reaches those hosts only through `t.http`, whose requests its
+job worker makes. Each process also runs under a heap limit (`plugins.maxHeapMegabytes` in
+`fdash.yaml`, default 256 MiB); a plugin that allocates past it ends as crashed (a host counts a
+failure, a task or operation fails its job). WebAssembly linear memory is not part of that limit.
+A plugin reads files only through fdash and writes only by returning plans or through an
+operation's declared outputs. A WebAssembly plugin
 runs in the same processes with the same limits (see [WebAssembly plugins](#webassembly-plugins)).
 
 ## The package

@@ -78,7 +78,6 @@ const spec = (overrides: Partial<PluginHostSpec> = {}): PluginHostSpec => ({
   location: "/app/plugins/echo",
   serverEntry: "dist/server.js",
   runtime: "js",
-  network: false,
   ...overrides,
 });
 const command = (commandId: string) =>
@@ -185,8 +184,6 @@ describe("ForkPluginHostPool", () => {
         allowWorkers: false,
       },
     });
-    expect((await pool.activate(spec({ pluginId: "net", network: true }))).ok).toBe(true);
-    expect(specs[1]?.permissions?.allowNetwork).toBe(true);
   });
 
   it("sends the hello with context host and the plugin id", async () => {

@@ -42,7 +42,13 @@ const PLANS_DEFAULTS = {
  */
 export const MAX_WRITE_FILE_KILOBYTES = 1024;
 const UPLOADS_DEFAULTS = { maxFileMegabytes: 4096 } as const;
-const PLUGINS_DEFAULTS = { idleShutdownMinutes: 5, callTimeoutSeconds: 5 } as const;
+/** Heap limit of one plugin process when `plugins.maxHeapMegabytes` is not set (M5-17). */
+export const DEFAULT_PLUGIN_MAX_HEAP_MEGABYTES = 256;
+const PLUGINS_DEFAULTS = {
+  idleShutdownMinutes: 5,
+  callTimeoutSeconds: 5,
+  maxHeapMegabytes: DEFAULT_PLUGIN_MAX_HEAP_MEGABYTES,
+} as const;
 
 /**
  * Only constructs that convert to JSON Schema without loss (C2): defaults are plain values, and
@@ -93,6 +99,12 @@ export const FdashConfigSchema = z.strictObject({
     .strictObject({
       idleShutdownMinutes: positiveInt.default(PLUGINS_DEFAULTS.idleShutdownMinutes),
       callTimeoutSeconds: positiveInt.default(PLUGINS_DEFAULTS.callTimeoutSeconds),
+      /**
+       * Heap limit of every plugin process, host and job sandbox alike (Node's
+       * `--max-old-space-size`, M5-17): a runaway plugin ends as crashed instead of taking the
+       * container's memory. WebAssembly linear memory is not counted in it.
+       */
+      maxHeapMegabytes: z.int().min(32).default(PLUGINS_DEFAULTS.maxHeapMegabytes),
     })
     .default(PLUGINS_DEFAULTS),
 });

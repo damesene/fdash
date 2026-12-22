@@ -66,6 +66,8 @@ export async function createIsolationCore(
     /** Extra roots (`<dir>/<id>`), for tests of what a plugin task may read. */
     readonly extraRoots?: readonly string[];
     readonly access?: AccessPolicy;
+    /** Heap limit of plugin processes; the configuration's default when absent. */
+    readonly pluginMaxHeapMegabytes?: number;
   } = {},
 ): Promise<IsolationCore> {
   const logger = new RecordingLogger();
@@ -85,6 +87,9 @@ export async function createIsolationCore(
     logger,
     callTimeoutMs: options.pluginCallTimeoutMs ?? 5_000,
     idleMs: 60_000,
+    ...(options.pluginMaxHeapMegabytes === undefined
+      ? {}
+      : { maxHeapMegabytes: options.pluginMaxHeapMegabytes }),
     store: new PluginStore({
       kv: new SqlitePluginKvStore(database),
       settings: new JsonPluginSettingsRepository(dir),

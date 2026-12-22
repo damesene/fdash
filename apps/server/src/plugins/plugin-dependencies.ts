@@ -18,7 +18,7 @@ import {
   type PluginKvStore,
   type PluginStoreAccess,
 } from "@fdash-app/application";
-import { PLUGIN_SDK_VERSIONS } from "@fdash-app/contracts";
+import { DEFAULT_PLUGIN_MAX_HEAP_MEGABYTES, PLUGIN_SDK_VERSIONS } from "@fdash-app/contracts";
 import type { PluginDependencies } from "@fdash-app/core-api";
 
 /**
@@ -69,6 +69,11 @@ export interface PluginWiringOptions {
   /** What the host's own code needs to read (the application folder with its dependencies). */
   readonly hostReadPaths: readonly string[];
   readonly runtimeArgs?: readonly string[];
+  /**
+   * Heap limit of each plugin process, host and job sandbox (`plugins.maxHeapMegabytes`, M5-17);
+   * the configuration's default when absent, so no plugin process runs unbounded.
+   */
+  readonly maxHeapMegabytes?: number;
   /** Build version announced to plugins in `hello`. */
   readonly version: string;
   readonly logger: Logger;
@@ -104,7 +109,7 @@ export function nodePluginDependencies(options: PluginWiringOptions): PluginDepe
     hosts: new ForkPluginHostPool({
       launcher: new ForkProcessLauncher(),
       hostEntry: options.hostEntry,
-      runtimeArgs: options.runtimeArgs ?? [],
+      runtimeArgs: pluginRuntimeArgs(options),
       hostReadPaths: options.hostReadPaths,
       hello: { hostVersion: options.version, ...PLUGIN_OFFER },
       logger: options.logger,
@@ -124,11 +129,20 @@ export function nodePluginDependencies(options: PluginWiringOptions): PluginDepe
   };
 }
 
+/**
+ * Runtime flags of every plugin process: the configured ones plus the heap limit. A sandbox gets
+ * them explicitly; it does not inherit its worker's own limit.
+ */
+function pluginRuntimeArgs(options: PluginWiringOptions): string[] {
+  const megabytes = options.maxHeapMegabytes ?? DEFAULT_PLUGIN_MAX_HEAP_MEGABYTES;
+  return [...(options.runtimeArgs ?? []), `--max-old-space-size=${megabytes}`];
+}
+
 /** How job workers run plugin tasks: the same plugin process entry as hosts, context `task`. */
 export function pluginTaskOptions(options: PluginWiringOptions) {
   return {
     sandboxEntry: options.hostEntry,
-    runtimeArgs: options.runtimeArgs ?? [],
+    runtimeArgs: pluginRuntimeArgs(options),
     readPaths: options.hostReadPaths,
     hello: { hostVersion: options.version, ...PLUGIN_OFFER },
     store: options.store,

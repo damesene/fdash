@@ -31,7 +31,6 @@ describe("plugin host processes", () => {
     location: join(dir.path, pluginId),
     serverEntry: "server.js",
     runtime: "js",
-    network: false,
   });
   const call = (pluginId: string, command: string, timeoutMs = 5_000) =>
     pool.call({
