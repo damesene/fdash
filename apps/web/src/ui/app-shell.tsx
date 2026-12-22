@@ -82,17 +82,17 @@ export function AppShell({
   const shape = useLayout(deviceSettings, platform);
   // `undefined` until the shell was measured (before the first paint): no composition is shown.
   const { layout } = shape;
-  const data = useShellData(platform.newId);
-  const { settingsQuery, settings, save, roots, tabSets, bookmarks, userData, jobs, jobActions } = data;
+  const data = useShellData();
+  const { settingsQuery, settings, save, roots, jobs, jobActions } = data;
   const collator = useMemo(() => nameCollator(i18n.language), [i18n.language]);
   const signals = usePanelSignals(workspace.activePanel);
   // Feature modules (type to filter) reach the shell only through `useModules` and `useModuleShell`.
-  const modules = useModules(store);
+  const modules = useModules(store, platform.newId);
   const { views, rowsRef } = usePanelViews(workspace, collator, modules.narrowing);
   useTabsFollowRows(store, views, modules.narrowing);
   const pageSizes = useRef<[number, number]>([20, 20]);
   const tabDefaults = useTabDefaultsSync(store, settings, settingsQuery.data !== undefined);
-  const pager = usePagerView(shownTabId(workspace));
+  const pager = usePagerView(shownTabId(workspace), navigation);
   const corner = useJobCorner(jobs, data.jobsLoaded, platform.now);
   const menus = useShellMenus(store, rowsRef);
   const [questions, setQuestions] = useState<QuestionState>(INITIAL_QUESTION_STATE);
@@ -108,15 +108,13 @@ export function AppShell({
   const clipboard = useClipboard(notices.clipboardEvents);
   const dialogs = useShellDialogActions({
     t,
-    store,
     save,
-    userData,
     saveDeviceSettings: shape.saveDeviceSettings,
     setNotice: notices.setNotice,
   });
   // An upload's question about existing names waits while another dialog is open (R-W2).
   const otherDialogOpen =
-    shellDialogOpen({ menu: menus.menu, picker, clipboard, dialogs, info: menus.info }) ||
+    shellDialogOpen({ menu: menus.menu, picker, clipboard, dialogs, info: menus.info, modules }) ||
     questionToAsk(jobs, questions) !== undefined;
   const files = useFileActions(platform, notices.fileEvents, otherDialogOpen);
   const shell = useShellContext({
@@ -141,15 +139,9 @@ export function AppShell({
     openJobs: corner.openList,
     status: notices.status,
     setQuestions,
-    bookmarks,
-    tabSets,
-    userData,
-    reportUserData: notices.reportUserData,
     saveSettingsPatch: notices.saveSettingsPatch,
-    saveTabSet: dialogs.askTabSetName,
-    showBookmarks: () => menus.setMenu({ kind: "bookmarks" }),
-    showBookmarksPage: pager.showBookmarks,
-    openHotlist: () => menus.openHotlist(),
+    showPlaces: () => menus.setMenu({ kind: "places" }),
+    showPlacesPage: pager.showPlaces,
     settingsAvailable: !settingsQuery.isError,
     openSettings: dialogs.openSettings,
     editPath: signals.editPath,
@@ -161,7 +153,7 @@ export function AppShell({
   });
   const { registry, run } = shell;
   const keymap = useKeymap(settings.keymap, registry);
-  useModuleShell(modules, { store, registry, run, rowsRef, focusList: signals.focusList });
+  useModuleShell(modules, { ...shell, ...signals, store, rowsRef, notify: notices.setNotice });
 
   useSharedFilesPicker({ platform, upload: files.upload, picker, isWritable: shell.isWritable });
   useKeyboard({ platform, keymap, run, onType: modules.type });
@@ -239,8 +231,6 @@ export function AppShell({
             workspace,
             views,
             roots,
-            bookmarks,
-            tabSets,
             settings,
             deviceSettings: shape.deviceSettings,
             saveDeviceSettings: shape.saveDeviceSettings,
@@ -248,6 +238,8 @@ export function AppShell({
             collator,
             narrowing: modules.narrowing,
             panelFooter: modules.panelFooter,
+            pathRowEnd: modules.pathRowEnd,
+            placesSections: modules.placesSections,
             signals,
             pager,
             listEvents,
@@ -299,8 +291,7 @@ export function AppShell({
         defaultPolicy={settings.defaultConflictPolicy}
         picker={picker}
         roots={roots}
-        bookmarks={bookmarks}
-        tabSets={tabSets}
+        modules={modules}
         onOpenFolder={panels.openFolder}
         clipboard={clipboard}
         dialogs={dialogs}

@@ -107,12 +107,10 @@ export {
 } from "./restart.ts";
 export {
   type ActionBarOrder,
-  type Bookmark,
   DEFAULT_USER_SETTINGS,
   type Revisioned,
   type SortDirection,
   type SortKey,
-  type TabSet,
   type UserSettings,
   type UserSettingsPatch,
   type ViewMode,
@@ -127,4 +125,4 @@ export type { PluginAdmin, PluginList } from "./use-cases/plugins.ts";
 export type { PlanRequest } from "./use-cases/prepare-plan.ts";
 export type { UploadRequest } from "./use-cases/upload-file.ts";
 export { createUseCases, type UseCaseDeps, type UseCases } from "./use-cases/use-cases.ts";
-export type { TabSetInput } from "./use-cases/user-data.ts";
+export type { UserDataContent } from "./use-cases/user-data-store.ts";

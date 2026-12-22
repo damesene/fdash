@@ -1,8 +1,7 @@
 import { AllowAllAccessPolicy, SingleUserIdentityProvider, SystemClock } from "@fdash/adapters-node";
 import {
-  InMemoryBookmarkRepository,
   InMemoryRootRegistry,
-  InMemoryTabSetRepository,
+  InMemoryUserDataStore,
   InMemoryUserSettingsRepository,
   RecordingLogger,
 } from "@fdash/application/testing";
@@ -24,8 +23,7 @@ describe("settings routes", () => {
       logger: new RecordingLogger(),
       clock: new SystemClock(),
       settings: new InMemoryUserSettingsRepository(),
-      tabSets: new InMemoryTabSetRepository(),
-      bookmarks: new InMemoryBookmarkRepository(),
+      userData: new InMemoryUserDataStore([]),
       ...jobTestDeps(new SystemClock()),
     });
     app = await createHttpServer(core, { publicUrl: null, version: "test", osPaths: [] });

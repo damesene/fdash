@@ -1,7 +1,6 @@
 import type { MenuAnchor, MenuItem } from "@fdash/ui-kit";
 import {
   activeTab,
-  type BookmarkContext,
   type ClipboardContext,
   type CommandLook,
   type CommandMenuKind,
@@ -35,19 +34,17 @@ import { iconOf } from "./command-icon.ts";
 export type AppContext = JobsContext &
   ClipboardContext &
   TabMenuContext &
-  BookmarkContext &
   ShellCommandContext &
   StatusCommandContext &
   PluginCommandContext;
 
 /**
  * The menu or sheet the shell has open: a menu of commands (a popup at `anchor` on fine input;
- * the file menu acts on `scope`), the active panel's bookmark hotlist, or the bookmarks dialog.
+ * the file menu acts on `scope`) or the places view in a dialog.
  */
 export type ShellMenu =
   | { readonly kind: CommandMenuKind; readonly anchor?: MenuAnchor; readonly scope?: MenuScope }
-  | { readonly kind: "hotlist"; readonly anchor?: MenuAnchor }
-  | { readonly kind: "bookmarks" };
+  | { readonly kind: "places" };
 
 /**
  * The status line's standing messages, shown while nothing was posted (web-core

@@ -71,9 +71,9 @@ test("swiping past the last tab opens a new tab in the current folder; before th
   await expect(single.tabs).toHaveCount(3);
   await single.swipeRight();
   // The phantom "Bookmarks" page: roots, bookmarks and saved tab sets.
-  await single.bookmarksPage.expectGroup("Roots", ["media", "archive", "work"]);
+  await single.placesPage.expectGroup("Roots", ["media", "archive", "work"]);
   await expect(single.activeTab).toHaveCount(0);
-  await single.bookmarksPage.open("Roots", "work");
+  await single.placesPage.open("Roots", "work");
   await single.expectFolder("work");
   await expect(single.activeTab).toHaveAccessibleName("work");
   await expect(single.tabs).toHaveCount(3);

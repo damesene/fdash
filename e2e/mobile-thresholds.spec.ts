@@ -56,7 +56,7 @@ test("a swipe 1 px inside the left edge zone opens Bookmarks and 1 px outside tu
   await app.single.expectFolder("src");
   await app.single.swipeFromEdge("left", LEFT_EDGE_SWIPE_PX - 1);
   await app.single.expectSettled();
-  await app.single.expectBookmarksPageShown(true);
+  await app.single.expectPlacesPageShown(true);
   await app.single.tapTab("src");
   await app.single.expectFolder("src");
   await app.single.swipeFromEdge("left", LEFT_EDGE_SWIPE_PX + 1);

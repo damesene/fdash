@@ -6,6 +6,7 @@ import {
   INITIAL_PAGER_VIEW,
   type NewTabOptions,
   type PagerView,
+  PLACES_PAGER_VIEW,
   pages,
   pagesToRender,
   shownTabId,
@@ -91,9 +92,9 @@ describe("single tab strip", () => {
 });
 
 describe("paging", () => {
-  it("frames the tabs with the Bookmarks and New tab phantom pages", () => {
+  it("frames the tabs with the places and New tab phantom pages", () => {
     expect(pages(workspace()).map((page) => (page.kind === "tab" ? page.tabId : page.kind))).toEqual([
-      "bookmarks",
+      "places",
       "l1",
       "l2",
       "r1",
@@ -122,8 +123,8 @@ describe("paging", () => {
   it("renders only the page in view and its direct neighbours", () => {
     expect(ids(workspace())).toEqual(["l1", "l2", "r1"]);
     const first = workspaceReducer(workspace(), { type: "activateTab", tabId: "l1" });
-    expect(ids(first)).toEqual(["bookmarks", "l1", "l2"]);
-    expect(ids(first, { bookmarksShown: true })).toEqual(["bookmarks", "l1"]);
+    expect(ids(first)).toEqual(["places", "l1", "l2"]);
+    expect(ids(first, { placesShown: true })).toEqual(["places", "l1"]);
     const last = workspaceReducer(workspace(), { type: "activateTab", tabId: "r2" });
     expect(ids(last)).toEqual(["r1", "r2", "newTab"]);
   });
@@ -131,17 +132,26 @@ describe("paging", () => {
   it("snapping to a tab shows it", () => {
     const { state, view } = snap(workspace(), 3);
     expect(shownTabId(state)).toBe("r1");
-    expect(view).toEqual({ bookmarksShown: false });
+    expect(view).toEqual({ placesShown: false });
   });
 
-  it("snapping to Bookmarks shows that page without changing tabs", () => {
+  it("snapping to the places page shows it without changing tabs", () => {
     const before = workspace();
     const { state, view } = snap(before, 0);
     expect(state).toBe(before);
-    expect(view).toEqual({ bookmarksShown: true });
+    expect(view).toEqual({ placesShown: true });
     expect(currentPageIndex(state, view)).toBe(0);
-    // Back from Bookmarks to the first tab.
-    expect(snap(state, 1).view).toEqual({ bookmarksShown: false });
+    // Back from the places page to the first tab.
+    expect(snap(state, 1).view).toEqual({ placesShown: false });
+  });
+
+  it("the places page opened from any tab has that tab as its only neighbour, so leaving goes straight back", () => {
+    const state = workspaceReducer(workspace(), { type: "activateTab", tabId: "r1" });
+    expect(ids(state, PLACES_PAGER_VIEW)).toEqual(["places", "r1"]);
+    const { actions, view } = snapToPage(state, 1, options(), PLACES_PAGER_VIEW);
+    expect(view).toEqual(INITIAL_PAGER_VIEW);
+    expect(actions.reduce(workspaceReducer, state).activePanel).toBe(state.activePanel);
+    expect(shownTabId(actions.reduce(workspaceReducer, state))).toBe("r1");
   });
 
   it("snapping to New tab opens a copy of the current folder or the home root in the active panel", () => {

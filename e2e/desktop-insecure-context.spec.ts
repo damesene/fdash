@@ -7,11 +7,12 @@ import { InsecureContext } from "./pages/insecure-context.ts";
 
 /**
  * Over plain HTTP the browser has no `crypto.randomUUID`; mutating requests still need an
- * idempotency key and new tab sets an id. The web app's id abstraction (`randomUuid`) falls back
- * to `crypto.getRandomValues` (decisions-log 2026-12-21).
+ * idempotency key (and new items of a module's collection an id, `desktop-tab-sets.spec.ts`). The
+ * web app's id abstraction (`randomUuid`) falls back to `crypto.getRandomValues` (decisions-log
+ * 2026-12-21).
  */
 
-test("creates a folder and saves a tab set without crypto.randomUUID", async ({ page }) => {
+test("creates a folder without crypto.randomUUID", async ({ page }) => {
   const insecure = new InsecureContext(page);
   await insecure.removeRandomUuid();
   const app = new FdashApp(page);
@@ -26,9 +27,4 @@ test("creates a folder and saves a tab set without crypto.randomUUID", async ({ 
   await app.fileDialog.confirm("New folder");
   await expect(app.left.row("Plain HTTP")).toBeVisible();
   expect(readdirSync(join(WORK_ROOT, "src"))).toContain("Plain HTTP");
-
-  await app.left.openTabMenu("src");
-  await app.menus.choose("Tab src", "Save tab set");
-  await app.tabSetDialog.save("Insecure");
-  await expect(app.notice).toHaveText("Tab set “Insecure” saved.");
 });

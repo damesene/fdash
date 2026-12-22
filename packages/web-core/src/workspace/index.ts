@@ -2,12 +2,12 @@
 
 export { mountsInUse } from "./mounts.ts";
 export {
-  BOOKMARKS_PAGER_VIEW,
   currentPageIndex,
   INITIAL_PAGER_VIEW,
   type NewTabOptions,
   type Page,
   type PagerView,
+  PLACES_PAGER_VIEW,
   pages,
   pagesToRender,
   type StripItem,

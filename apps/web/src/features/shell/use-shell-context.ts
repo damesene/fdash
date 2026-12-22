@@ -1,7 +1,6 @@
 import { formatPathText, type JobDto, type RootDto, type VfsPathDto } from "@fdash/contracts";
 import {
   activeTab,
-  BOOKMARK_COMMANDS,
   BROWSE_COMMANDS,
   CLIPBOARD_COMMANDS,
   type ClipboardActions,
@@ -37,19 +36,16 @@ import { jobName } from "../jobs/job-label-text.ts";
 import { downloadFile, openFileOrMount } from "../panel/open-file.ts";
 import { listingQueryKey, rootsQueryKey } from "../panel/use-panel-view.ts";
 import { usePlugins } from "../plugins/use-plugins.ts";
-import type { useBookmarks, useTabSets, useUserDataActions } from "../user-data/use-user-data.ts";
 import type { WorkspaceStore } from "../workspace/workspace-store.ts";
 import type { StatusMessages } from "./use-status-messages.ts";
 
 type Rows = readonly [readonly Row[], readonly Row[]];
 
 /**
- * What a run may add to the context: the draft, tab set, tab, job or bookmark it targets, a context
- * menu's scope.
+ * What a run may add to the context: the draft, tab set, tab, job or module item it targets, a
+ * context menu's scope.
  */
-export type RunExtra = Partial<
-  Pick<AppContext, "targetTabSetId" | "targetTabId" | "targetJobId" | "targetBookmark" | "menuScope">
->;
+export type RunExtra = Partial<Pick<AppContext, "targetTabId" | "targetJobId" | "targetItem" | "menuScope">>;
 
 /** What the command context is built from: the shell's features and state. */
 export interface ShellContextDeps {
@@ -76,15 +72,9 @@ export interface ShellContextDeps {
   /** The status line's message, which `STATUS_COMMANDS` open or dismiss. */
   readonly status: StatusMessages;
   readonly setQuestions: (update: (state: QuestionState) => QuestionState) => void;
-  readonly bookmarks: ReturnType<typeof useBookmarks>;
-  readonly tabSets: ReturnType<typeof useTabSets>;
-  readonly userData: ReturnType<typeof useUserDataActions>;
-  readonly reportUserData: (promise: Promise<CoreClientError | null>, done: string | null) => void;
   readonly saveSettingsPatch: (patch: { readonly homeFolder: VfsPathDto }, done: string) => void;
-  readonly saveTabSet: () => void;
-  readonly showBookmarks: () => void;
-  readonly showBookmarksPage: () => void;
-  readonly openHotlist: () => void;
+  readonly showPlaces: () => void;
+  readonly showPlacesPage: () => void;
   readonly settingsAvailable: boolean;
   readonly openSettings: () => void;
   readonly editPath: (panel: 0 | 1) => void;
@@ -117,7 +107,6 @@ export function useShellContext(deps: ShellContextDeps) {
       START_JOB_COMMAND,
       DISCARD_JOB_COMMAND,
       ...TAB_MENU_COMMANDS,
-      ...BOOKMARK_COMMANDS,
       ...SHELL_COMMANDS,
       ...STATUS_COMMANDS,
     ])
@@ -233,18 +222,11 @@ export function useShellContext(deps: ShellContextDeps) {
       if (job !== undefined) plugins.showReport(jobId, jobName(t, job.label));
     },
     reviewJobPlan: (_jobId, planId) => plugins.reviewPlan(planId),
-    bookmarks: deps.bookmarks,
-    tabSets: deps.tabSets,
     setHome: (path) => deps.saveSettingsPatch({ homeFolder: path }, t("tabMenu.homeSet")),
-    saveTabSet: deps.saveTabSet,
-    showBookmarks: deps.showBookmarks,
-    showBookmarksPage: deps.showBookmarksPage,
-    openHotlist: deps.openHotlist,
+    showPlaces: deps.showPlaces,
+    showPlacesPage: deps.showPlacesPage,
     settingsAvailable: deps.settingsAvailable,
     openSettings: deps.openSettings,
-    addBookmark: (path) => deps.reportUserData(deps.userData.addBookmark(path), t("bookmarks.added")),
-    removeBookmark: (path) => deps.reportUserData(deps.userData.removeBookmark(path), t("bookmarks.removed")),
-    moveBookmark: (path, by) => deps.reportUserData(deps.userData.moveBookmark(path, by), null),
     copyPath: (path) =>
       void platform
         .copyText(formatPathText(path))

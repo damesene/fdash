@@ -1,4 +1,4 @@
-import type { ConflictPolicy, UserId, VfsPath } from "@fdash/domain";
+import type { ConflictPolicy, VfsPath } from "@fdash/domain";
 
 export type SortKey = "name" | "ext" | "size" | "mtime";
 export type SortDirection = "asc" | "desc";
@@ -58,23 +58,3 @@ export const DEFAULT_USER_SETTINGS: UserSettings = {
   showHidden: false,
   actionBar: { browsing: [], selection: [] },
 };
-
-/** A named, saved set of tabs, shared across devices. */
-export interface TabSet {
-  readonly id: string;
-  readonly ownerId: UserId;
-  readonly name: string;
-  /** Tab locations of the two panels, in order. */
-  readonly panels: readonly [readonly VfsPath[], readonly VfsPath[]];
-  /** Milliseconds since the Unix epoch. */
-  readonly updatedAt: number;
-  /** Grows by one on every save, starting at 1 (D2). */
-  readonly revision: number;
-}
-
-/** A bookmarked folder (brief 11.7 item 2), shown on the "Bookmarks" page with roots and tab sets. */
-export interface Bookmark {
-  readonly path: VfsPath;
-  /** Shown instead of the folder name when set. */
-  readonly label?: string;
-}

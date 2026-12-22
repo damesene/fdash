@@ -1,6 +1,7 @@
 import { type ReactNode, useEffectEvent, useLayoutEffect, useRef } from "react";
 import { Button } from "./button.tsx";
 import { IconButton } from "./icon-button.tsx";
+import { SortableList, type SortableListStrings } from "./sortable-list.tsx";
 
 /** A button at the end of a choice's row (move, remove), named by `label`, showing `icon`. */
 export interface ChoiceAction {
@@ -23,16 +24,25 @@ export interface ChoiceListProps {
   readonly choices: readonly Choice[];
   /** The choices are still loading (`aria-busy`). */
   readonly busy?: boolean;
+  /**
+   * The user may put the choices in order by dragging (a handle before each, `SortableList`):
+   * `onMove(id, toIndex)` hears a drop.
+   */
+  readonly sort?: {
+    readonly onMove: (id: string, toIndex: number) => void;
+    readonly strings: SortableListStrings;
+  };
 }
 
 /**
  * A list of places or items to choose (roots, bookmarks, folders): full-width buttons whose long
  * names wrap, kept apart far enough for their touch hit areas, each optionally followed by icon
  * buttons that act on it. When an action changes the list (a choice moved or removed) and focus
- * got lost with it, focus goes back to that choice's buttons, so the keyboard can go on.
+ * got lost with it, focus goes back to that choice's buttons, so the keyboard can go on. With
+ * `sort` the user also reorders the choices by dragging their handles.
  */
-export function ChoiceList({ choices, busy }: ChoiceListProps) {
-  const list = useRef<HTMLUListElement>(null);
+export function ChoiceList({ choices, busy, sort }: ChoiceListProps) {
+  const list = useRef<HTMLDivElement>(null);
   const pressed = useRef<{ readonly choice: string; readonly action: string } | null>(null);
 
   // What the list holds: its choices in order and which of their actions are enabled.
@@ -60,7 +70,9 @@ export function ChoiceList({ choices, busy }: ChoiceListProps) {
     const target = choice?.actions?.find((action) => action.id === last.action && action.disabled !== true)
       ? last.action
       : choice?.actions?.find((action) => action.disabled !== true)?.id;
-    const buttons = element.children[row]?.querySelectorAll<HTMLButtonElement>("button[data-action]");
+    const buttons = element
+      .querySelectorAll("li")
+      [row]?.querySelectorAll<HTMLButtonElement>("button[data-action]");
     const button = [...(buttons ?? [])].find((candidate) => candidate.dataset.action === target);
     button?.focus();
   });
@@ -68,34 +80,49 @@ export function ChoiceList({ choices, busy }: ChoiceListProps) {
     if (signature !== "") restoreFocus();
   }, [signature]);
 
-  return (
-    <ul
-      ref={list}
-      aria-busy={busy}
-      className="m-0 grid list-none gap-1 p-0 coarse:gap-(--fd-control-gap) coarse:py-1"
-    >
-      {choices.map((choice) => (
-        <li key={choice.id} className="flex min-w-0 items-center gap-1 coarse:gap-(--fd-control-gap)">
-          <Button size="item" className="min-w-0 flex-1" onClick={choice.onSelect}>
-            {choice.label}
-          </Button>
-          {choice.actions?.map((action) => (
-            <IconButton
-              key={action.id}
-              data-action={action.id}
-              label={action.label}
-              variant="ghost"
-              disabled={action.disabled}
-              onClick={() => {
-                pressed.current = { choice: choice.id, action: action.id };
-                action.onSelect();
-              }}
-            >
-              {action.icon}
-            </IconButton>
-          ))}
-        </li>
+  const content = (choice: Choice) => (
+    <>
+      <Button size="item" className="min-w-0 flex-1" onClick={choice.onSelect}>
+        {choice.label}
+      </Button>
+      {choice.actions?.map((action) => (
+        <IconButton
+          key={action.id}
+          data-action={action.id}
+          label={action.label}
+          variant="ghost"
+          disabled={action.disabled}
+          onClick={() => {
+            pressed.current = { choice: choice.id, action: action.id };
+            action.onSelect();
+          }}
+        >
+          {action.icon}
+        </IconButton>
       ))}
-    </ul>
+    </>
+  );
+
+  return (
+    <div ref={list} className="contents">
+      {sort === undefined ? (
+        <ul
+          aria-busy={busy}
+          className="m-0 grid list-none gap-1 p-0 coarse:gap-(--fd-control-gap) coarse:py-1"
+        >
+          {choices.map((choice) => (
+            <li key={choice.id} className="flex min-w-0 items-center gap-1 coarse:gap-(--fd-control-gap)">
+              {content(choice)}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <SortableList
+          items={choices.map((choice) => ({ id: choice.id, label: choice.label, content: content(choice) }))}
+          onMove={sort.onMove}
+          strings={sort.strings}
+        />
+      )}
+    </div>
   );
 }

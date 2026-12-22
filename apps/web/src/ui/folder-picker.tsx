@@ -1,11 +1,4 @@
-import {
-  type BookmarkDto,
-  formatPathText,
-  formatSegmentDisplay,
-  type RootDto,
-  type TabSetDto,
-  type VfsPathDto,
-} from "@fdash/contracts";
+import { formatPathText, formatSegmentDisplay, type RootDto, type VfsPathDto } from "@fdash/contracts";
 import { Button, ChoiceList, Dialog, FieldGroup, FormError } from "@fdash/ui-kit";
 import { parentOf, sameLocation } from "@fdash/web-core";
 import { useQuery } from "@tanstack/react-query";
@@ -15,20 +8,22 @@ import { useCoreClient } from "../features/core-client-context.tsx";
 import { failureText } from "../features/errors/error-text.ts";
 import type { FolderPickerRequest } from "../features/folder-picker/use-folder-picker.ts";
 import { fetchListing, listingQueryKey } from "../features/panel/use-panel-view.ts";
+import type { FolderGroup } from "../modules/index.ts";
 
 export interface FolderPickerProps {
   readonly request: FolderPickerRequest;
   /** Folders of the open tabs, listed first. */
   readonly openTabs: readonly VfsPathDto[];
   readonly roots: readonly RootDto[];
-  readonly bookmarks: readonly BookmarkDto[];
-  readonly tabSets: readonly TabSetDto[];
+  /** Groups of folders feature modules offer (the bookmarks), after the roots. */
+  readonly groups: readonly FolderGroup[];
   readonly onChoose: (path: VfsPathDto) => void;
   readonly onCancel: () => void;
 }
 
 /**
- * Chooses a folder (brief 11.5): open tabs first, then roots, bookmarks and saved tab sets. Any of
+ * Chooses a folder (brief 11.5): open tabs first, then roots, what modules offer (bookmarks) and
+ * saved tab sets. Any of
  * them opens that folder in the picker, which lists its subfolders to go deeper; "Choose this
  * folder" returns the folder shown.
  */
@@ -105,21 +100,8 @@ function Start(props: FolderPickerProps & { readonly onOpen: (path: VfsPathDto) 
         folders={props.roots.map((root) => ({ path: root.path, name: root.label }))}
         onOpen={props.onOpen}
       />
-      <FolderButtons
-        label={t("picker.bookmarks")}
-        folders={props.bookmarks.map((bookmark) => ({
-          path: bookmark.path,
-          name: bookmark.label ?? formatPathText(bookmark.path),
-        }))}
-        onOpen={props.onOpen}
-      />
-      {props.tabSets.map((set) => (
-        <FolderButtons
-          key={set.id}
-          label={t("picker.tabSet", { name: set.name })}
-          folders={[...set.panels[0], ...set.panels[1]].map((path) => ({ path, name: formatPathText(path) }))}
-          onOpen={props.onOpen}
-        />
+      {props.groups.map((group) => (
+        <FolderButtons key={group.id} label={group.label} folders={group.folders} onOpen={props.onOpen} />
       ))}
     </>
   );

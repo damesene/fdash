@@ -54,8 +54,8 @@ export type ClientResult<T> =
  * WebSocket; a desktop shell can implement it over IPC. Every method validates the response against
  * its contract and never throws for expected failures.
  *
- * Grows milestone by milestone: listing and plans in M1, jobs in M3, clipboard, tab sets and
- * bookmarks in M4.
+ * Grows milestone by milestone: listing and plans in M1, jobs in M3, the clipboard in M4, the
+ * per-user data store of feature modules in M5.
  */
 export interface CoreClient {
   /**
@@ -102,25 +102,25 @@ export interface CoreClient {
     patch: RouteBody<typeof routes.updateSettings>,
     baseRevision: number,
   ): Promise<ClientResult<RouteResponse<typeof routes.updateSettings>>>;
-  /** The caller's saved tab sets, each with its revision. */
-  listTabSets(): Promise<ClientResult<RouteResponse<typeof routes.listTabSets>>>;
   /**
-   * Stores a tab set under `id`: without `baseRevision` it creates the set (`CONFLICT` when it
-   * exists), with it it replaces that revision (`CONFLICT` when the set changed elsewhere).
+   * A feature's per-user data (ADR-0032): the document with its revision, or the collection's
+   * items. The value is still unchecked: `user-data/` in web-core checks it with the declaration.
    */
-  saveTabSet(
-    id: string,
-    tabSet: RouteBody<typeof routes.saveTabSet>,
-    baseRevision?: number,
-  ): Promise<ClientResult<RouteResponse<typeof routes.saveTabSet>>>;
-  deleteTabSet(id: string, baseRevision: number): Promise<ClientResult<null>>;
-  /** The caller's bookmarks with their revision (0 when never stored). */
-  getBookmarks(): Promise<ClientResult<RouteResponse<typeof routes.getBookmarks>>>;
-  /** Replaces the whole bookmark list, based on the revision last read (`CONFLICT` when stale). */
-  saveBookmarks(
-    request: RouteBody<typeof routes.saveBookmarks>,
+  getUserData(key: string): Promise<ClientResult<RouteResponse<typeof routes.getUserData>>>;
+  /** Replaces a document, based on the revision last read (`CONFLICT` when stale). */
+  saveUserDocument(
+    key: string,
+    value: unknown,
     baseRevision: number,
-  ): Promise<ClientResult<RouteResponse<typeof routes.saveBookmarks>>>;
+  ): Promise<ClientResult<RouteResponse<typeof routes.saveUserDocument>>>;
+  /** Stores an item: without `baseRevision` it creates it, with it it replaces that revision. */
+  saveUserDataItem(
+    key: string,
+    id: string,
+    value: unknown,
+    baseRevision?: number,
+  ): Promise<ClientResult<RouteResponse<typeof routes.saveUserDataItem>>>;
+  deleteUserDataItem(key: string, id: string, baseRevision: number): Promise<ClientResult<null>>;
   /** URL that downloads a file (or shows it inline in a viewer); the browser streams it. */
   contentUrl(path: string, disposition: "inline" | "attachment"): string;
 

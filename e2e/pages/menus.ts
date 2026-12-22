@@ -48,6 +48,19 @@ export class CommandMenus {
       .toEqual([...items]);
   }
 
+  /** The menu starts with `items` (the core's entries; feature modules may add more after them). */
+  async expectFirstItems(title: string, items: readonly string[]): Promise<void> {
+    await expect
+      .poll(async () =>
+        (
+          await this.items(title).evaluateAll((elements: { getAttribute(name: string): string | null }[]) =>
+            elements.map((element) => element.getAttribute("aria-label")),
+          )
+        ).slice(0, items.length),
+      )
+      .toEqual([...items]);
+  }
+
   /** A command the menu lists but that cannot run now. */
   async expectDisabled(title: string, item: string): Promise<void> {
     await expect(this.named(title).getByRole("menuitem", { name: item, exact: true })).toBeDisabled();
@@ -236,8 +249,11 @@ export class CommandMenus {
   }
 }
 
-/** Roots, bookmarks and saved tab sets: a dialog in the dual layout, a phantom page in the single one. */
-export class BookmarksList {
+/**
+ * The places view: roots and what modules add (bookmarks, saved tab sets); a dialog in the dual
+ * layout, a phantom page in the single one.
+ */
+export class PlacesList {
   readonly #scope: Locator;
   readonly #press: (target: Locator) => Promise<void>;
 
@@ -251,60 +267,21 @@ export class BookmarksList {
     return this.#scope;
   }
 
-  /** The entries of a group ("Roots", "Bookmarks", "Saved tab sets"), in order (their names). */
+  /** Presses a button inside the view. */
+  async press(target: Locator): Promise<void> {
+    await this.#press(target);
+  }
+
+  /** The entries of a group ("Roots" or a module's, such as "Bookmarks"), in order (their names). */
   async expectGroup(group: string, names: readonly string[]): Promise<void> {
-    await expect(this.#group(group).getByRole("listitem")).toHaveText([...names]);
+    await expect(this.group(group).getByRole("listitem")).toHaveText([...names]);
   }
 
   async open(group: string, name: string): Promise<void> {
-    await this.#press(this.#group(group).getByRole("button", { name, exact: true }));
+    await this.#press(this.group(group).getByRole("button", { name, exact: true }));
   }
 
-  /** The buttons on the row of the bookmark `name` that can be pressed (Move up, Move down, Remove). */
-  bookmarkButtons(name: string): Locator {
-    return this.#group("Bookmarks").getByRole("button", {
-      name: new RegExp(`^(Move ${escapeRegExp(name)} (up|down)|Remove ${escapeRegExp(name)})$`),
-      disabled: false,
-    });
-  }
-
-  /** Presses a button of the bookmark `name`'s row. */
-  async bookmarkAction(name: string, action: "Move up" | "Move down" | "Remove"): Promise<void> {
-    await this.#press(this.#bookmarkButton(name, action));
-  }
-
-  /** Whether a button of the bookmark `name`'s row can be pressed. */
-  async expectBookmarkAction(name: string, action: "Move up" | "Move down", enabled: boolean): Promise<void> {
-    const button = this.#bookmarkButton(name, action);
-    await (enabled ? expect(button).toBeEnabled() : expect(button).toBeDisabled());
-  }
-
-  #bookmarkButton(name: string, action: "Move up" | "Move down" | "Remove"): Locator {
-    const label =
-      action === "Remove" ? `Remove ${name}` : `Move ${name} ${action === "Move up" ? "up" : "down"}`;
-    return this.#group("Bookmarks").getByRole("button", { name: label, exact: true });
-  }
-
-  #group(group: string): Locator {
+  group(group: string): Locator {
     return this.#scope.getByRole("group", { name: group });
-  }
-}
-
-function escapeRegExp(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
-/** The dialog asking for a tab set's name. */
-export class TabSetDialog {
-  readonly dialog: Locator;
-
-  constructor(page: Page) {
-    this.dialog = page.getByRole("dialog", { name: "Save tab set" });
-  }
-
-  async save(name: string): Promise<void> {
-    await this.dialog.getByRole("textbox", { name: "Name" }).fill(name);
-    await this.dialog.getByRole("button", { name: "Save" }).click();
-    await expect(this.dialog).toBeHidden();
   }
 }

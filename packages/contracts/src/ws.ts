@@ -85,9 +85,15 @@ export const WsServerMessageSchema = z.discriminatedUnion("type", [
   envelope("plugins.changed", z.object({})),
   envelope("settings.changed", z.object({ revision: z.int().nonnegative() })),
   /** A saved tab set was stored (with its new `revision`) or deleted (no `revision`): reload the list. */
-  envelope("tabSets.changed", z.object({ id: IdSchema, revision: z.int().positive().optional() })),
-  /** The bookmark list changed: reload it when `revision` is newer than the one known. */
-  envelope("bookmarks.changed", z.object({ revision: z.int().nonnegative() })),
+  /**
+   * Per-user data of a feature changed (ADR-0032): a document (`revision`), a collection item stored
+   * (`id` and `revision`) or deleted (`id` only). Reload the key when the revision is newer than the
+   * one known.
+   */
+  envelope(
+    "userData.changed",
+    z.object({ key: z.string().min(1), id: IdSchema.optional(), revision: z.int().nonnegative().optional() }),
+  ),
   /** Restart scheduled, cancelled or starting; on `restarting` the client shows its overlay. */
   envelope("system.restart", z.object({ state: RestartStateSchema })),
   /** Mounted roots closed while possibly in use; tabs move to the outermost source's folder. */

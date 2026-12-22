@@ -20,12 +20,25 @@ export interface ActionBarContribution {
   readonly after: string;
 }
 
+/**
+ * A command the module adds to one of the fixed menus (the tab menu, the file menu, ...), placed
+ * after another one (at the end when that item is not in the menu).
+ */
+export interface MenuContribution {
+  readonly menu: "file" | "tab" | "path" | "app" | "sort" | "selection";
+  readonly commandId: string;
+  readonly after: string;
+  /** Listed only while it can run (of two commands that exclude each other, the one that applies). */
+  readonly onlyWhenEnabled?: boolean;
+}
+
 export interface CoreModule {
   /** The module's id, the name of its folder and of its registry entry. */
   readonly id: string;
   /** Default chords of the module's commands (`DEFAULT_DESKTOP_KEYMAP` form). */
   readonly keymap?: Readonly<Record<string, readonly string[]>>;
   readonly actionBar?: readonly ActionBarContribution[];
+  readonly menus?: readonly MenuContribution[];
   /**
    * The module's commands, built for the services the app's half of the module passes (each module
    * names its own; `never` here so any factory fits). Lists of every command (icons, the shortcuts

@@ -54,6 +54,24 @@ describe("live job state", () => {
     expect(stale(jobsQueryKey)).toBe(true);
   });
 
+  it("reloads per-user data of a key when a newer document revision or an item change is announced", () => {
+    const { queryClient, stale } = setup();
+    queryClient.setQueryData(["userData", "notes"], { revision: 2, value: [] });
+    queryClient.setQueryData(["userData", "sets"], []);
+    const changed = (payload: { key: string; id?: string; revision?: number }, seq: number) =>
+      applySignal(queryClient, {
+        type: "event",
+        message: { seq, type: "userData.changed", version: 1, payload },
+      });
+    changed({ key: "notes", revision: 2 }, 1);
+    expect(stale(["userData", "notes"])).toBe(false);
+    changed({ key: "sets", id: "a", revision: 5 }, 2);
+    expect(stale(["userData", "sets"])).toBe(true);
+    expect(stale(["userData", "notes"])).toBe(false);
+    changed({ key: "notes", revision: 3 }, 3);
+    expect(stale(["userData", "notes"])).toBe(true);
+  });
+
   it("adds a job returned by a request, but never replaces the state its events set", () => {
     const { queryClient } = setup();
     rememberJob(queryClient, job("c", "queued"));
@@ -111,26 +129,5 @@ describe("live job state", () => {
       expect(queryClient.getQueryData<JobDto[]>(jobsQueryKey)?.map((j) => j.status)).toEqual(["succeeded"]),
     );
     stop();
-  });
-
-  it("reloads bookmarks only when newer and tab sets on every change (M4)", () => {
-    const { queryClient, stale } = setup();
-    queryClient.setQueryData(["bookmarks"], { revision: 4, bookmarks: [] });
-    queryClient.setQueryData(["tabSets"], []);
-    applySignal(queryClient, {
-      type: "event",
-      message: { seq: 1, type: "bookmarks.changed", version: 1, payload: { revision: 4 } },
-    });
-    expect(stale(["bookmarks"])).toBe(false);
-    applySignal(queryClient, {
-      type: "event",
-      message: { seq: 2, type: "bookmarks.changed", version: 1, payload: { revision: 5 } },
-    });
-    expect(stale(["bookmarks"])).toBe(true);
-    applySignal(queryClient, {
-      type: "event",
-      message: { seq: 3, type: "tabSets.changed", version: 1, payload: { id: "s1", revision: 2 } },
-    });
-    expect(stale(["tabSets"])).toBe(true);
   });
 });

@@ -1,4 +1,4 @@
-import type { BookmarkDto, RootDto, TabSetDto, UserSettingsDto, VfsPathDto } from "@fdash/contracts";
+import type { RootDto, UserSettingsDto, VfsPathDto } from "@fdash/contracts";
 import type { JobCardItem, JobsSection } from "@fdash/ui-kit";
 import type {
   CommandRegistry,
@@ -20,6 +20,7 @@ import type { PanelHandlers } from "../../features/shell/use-panel-handlers.ts";
 import type { usePanelSignals } from "../../features/shell/use-panel-signals.ts";
 import type { RunExtra } from "../../features/shell/use-shell-context.ts";
 import type { WorkspaceStore } from "../../features/workspace/workspace-store.ts";
+import type { PlacesSectionProps } from "../../modules/index.ts";
 import type { AppContext, ShellMenu } from "../app-shell-parts.ts";
 import type { JobsBarModel, JobsButtonModel } from "../jobs-bar-model.ts";
 import type { ListEvents } from "../panel-parts.tsx";
@@ -98,8 +99,6 @@ interface WorkspaceModel {
   readonly workspace: WorkspaceState;
   readonly views: readonly [PanelView, PanelView];
   readonly roots: readonly RootDto[];
-  readonly bookmarks: readonly BookmarkDto[];
-  readonly tabSets: readonly TabSetDto[];
   readonly settings: UserSettingsDto;
   readonly deviceSettings: DeviceSettings;
   /** Keeps this device's settings (the dual layout's panel split). */
@@ -113,8 +112,12 @@ interface WorkspaceModel {
    * on a phone above the action bar. A generic slot; layouts place it, never look into it.
    */
   readonly panelFooter: (panel: PanelIndex, tabId: string) => ReactNode;
+  /** What feature modules show at the end of a tab's path row (the bookmark button). */
+  readonly pathRowEnd: (panel: PanelIndex, tabId: string) => ReactNode;
+  /** What feature modules add to the places view (the bookmarks). */
+  readonly placesSections: (props: PlacesSectionProps) => ReactNode;
   readonly signals: ReturnType<typeof usePanelSignals>;
-  /** Which page the single layout's pager shows besides the tabs ("Bookmarks"). */
+  /** Which page the single layout's pager shows besides the tabs (the places page). */
   readonly pager: PagerViewState;
   readonly listEvents: (panel: PanelIndex) => ListEvents;
   readonly onLongPress: () => void;

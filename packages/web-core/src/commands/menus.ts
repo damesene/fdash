@@ -4,6 +4,7 @@
  */
 
 import { type CommandCategory, groupByCategory } from "../features/command-categories/index.ts";
+import { ENABLED_MODULES } from "../modules/registry.ts";
 import {
   type ActionBarItem,
   type ActionBarMenu,
@@ -87,18 +88,37 @@ export function actionBarItems(state: MenuState): readonly ActionBarItem[] {
 }
 
 /** The menus whose commands do not depend on the action bar. */
-const FIXED_MENUS: Readonly<Record<Exclude<CommandMenuKind, "more">, readonly string[]>> = {
-  file: FILE_MENU_COMMAND_IDS,
-  tab: TAB_MENU_COMMAND_IDS,
-  path: PATH_MENU_COMMAND_IDS,
-  app: APP_MENU_COMMAND_IDS,
-  sort: SORT_COMMAND_IDS,
-  selection: SELECTION_MENU_COMMAND_IDS,
+type FixedMenu = Exclude<CommandMenuKind, "more">;
+
+/** A core menu with the entries the enabled modules add to it, each after the item it names. */
+function withModuleMenuEntries(menu: FixedMenu, core: readonly string[]): readonly string[] {
+  return ENABLED_MODULES.menus
+    .filter((entry) => entry.menu === menu)
+    .reduce<readonly string[]>((list, entry) => {
+      const after = list.indexOf(entry.after);
+      const at = after === -1 ? list.length : after + 1;
+      return [...list.slice(0, at), entry.commandId, ...list.slice(at)];
+    }, core);
+}
+
+const FIXED_MENUS: Readonly<Record<FixedMenu, readonly string[]>> = {
+  file: withModuleMenuEntries("file", FILE_MENU_COMMAND_IDS),
+  tab: withModuleMenuEntries("tab", TAB_MENU_COMMAND_IDS),
+  path: withModuleMenuEntries("path", PATH_MENU_COMMAND_IDS),
+  app: withModuleMenuEntries("app", APP_MENU_COMMAND_IDS),
+  sort: withModuleMenuEntries("sort", SORT_COMMAND_IDS),
+  selection: withModuleMenuEntries("selection", SELECTION_MENU_COMMAND_IDS),
 };
 
+/** Module entries listed only while they can run (`MenuContribution.onlyWhenEnabled`). */
+const ONLY_WHEN_ENABLED: ReadonlySet<string> = new Set(
+  ENABLED_MODULES.menus.filter((entry) => entry.onlyWhenEnabled === true).map((entry) => entry.commandId),
+);
+
 /**
- * The commands a menu lists, in order: the core's, then the plugins' (`pluginCommandIds`). Of
- * "Bookmark this folder" and "Remove bookmark" only the one that applies is listed; a plugin
+ * The commands a menu lists, in order: the core's with the modules' entries, then the plugins'
+ * (`pluginCommandIds`). A module entry marked `onlyWhenEnabled` is listed only where it can run
+ * (of a module's "Bookmark this folder" and "Remove bookmark" only the one that applies); a plugin
  * command only where it can run (its `when` clause holds, ADR-0025: an Unpack on a text file is
  * hidden, not shown disabled); other commands are listed even when they cannot run now (shown
  * disabled).
@@ -126,7 +146,7 @@ function menuParts(
         )
       : FIXED_MENUS[menu];
   return {
-    core: core.filter((id) => !(id === "bookmark.add" || id === "bookmark.remove") || state.isEnabled(id)),
+    core: core.filter((id) => !ONLY_WHEN_ENABLED.has(id) || state.isEnabled(id)),
     plugins,
   };
 }

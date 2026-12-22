@@ -1,9 +1,7 @@
 import type { RootResolver } from "../mounts/root-resolver.ts";
 import type { AccessPolicy } from "../ports/access-policy.ts";
-import type { BookmarkRepository } from "../ports/bookmark-repository.ts";
 import type { EventPublisher } from "../ports/event-publisher.ts";
 import type { RootRegistry } from "../ports/root-registry.ts";
-import type { TabSetRepository } from "../ports/tab-set-repository.ts";
 import type { UploadScheduler } from "../ports/upload-scheduler.ts";
 import type { UserSettingsRepository } from "../ports/user-settings-repository.ts";
 import { CreateUploadJob } from "./create-upload-job.ts";
@@ -28,9 +26,18 @@ import { StatEntry } from "./stat-entry.ts";
 import { SubmitPlan } from "./submit-plan.ts";
 import { UpdateSettings } from "./update-settings.ts";
 import { UploadFile } from "./upload-file.ts";
-import { DeleteTabSet, GetBookmarks, ListTabSets, SaveBookmarks, SaveTabSet } from "./user-data.ts";
+import {
+  DeleteUserDataItem,
+  GetUserData,
+  SaveUserDataItem,
+  SaveUserDocument,
+  type UserDataStoreDeps,
+} from "./user-data-store.ts";
 
-export interface UseCaseDeps extends Omit<JobDeps, "plugins">, PluginUseCaseDeps {
+export interface UseCaseDeps
+  extends Omit<JobDeps, "plugins">,
+    PluginUseCaseDeps,
+    Omit<UserDataStoreDeps, "access" | "events" | "clock"> {
   /** Plugin hosts: stopped on disable, called for plugin commands. */
   readonly pluginHosts: PluginCaller & PluginUseCaseDeps["pluginHosts"];
   readonly roots: RootRegistry;
@@ -38,8 +45,6 @@ export interface UseCaseDeps extends Omit<JobDeps, "plugins">, PluginUseCaseDeps
   readonly resolver: RootResolver;
   readonly access: AccessPolicy;
   readonly settings: UserSettingsRepository;
-  readonly tabSets: TabSetRepository;
-  readonly bookmarks: BookmarkRepository;
   readonly events: EventPublisher;
   /** Upload jobs (ADR-0029): the `JobCoordinator`'s `uploads`. */
   readonly uploads: UploadScheduler;
@@ -63,11 +68,10 @@ export function createUseCases(deps: UseCaseDeps) {
     readContent: new ReadContent(deps),
     getSettings: new GetSettings(deps),
     updateSettings: new UpdateSettings(deps),
-    listTabSets: new ListTabSets(deps),
-    saveTabSet: new SaveTabSet(deps),
-    deleteTabSet: new DeleteTabSet(deps),
-    getBookmarks: new GetBookmarks(deps),
-    saveBookmarks: new SaveBookmarks(deps),
+    getUserData: new GetUserData(deps),
+    saveUserDocument: new SaveUserDocument(deps),
+    saveUserDataItem: new SaveUserDataItem(deps),
+    deleteUserDataItem: new DeleteUserDataItem(deps),
     preparePlan: new PreparePlan(deps),
     getPlan: new GetPlan(deps),
     discardPlan: new DiscardPlan(deps),

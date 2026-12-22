@@ -43,7 +43,7 @@ export interface TargetRequest {
 
 export interface FileContext extends BrowseContext {
   /**
-   * Opens the folder picker (open tabs first, then roots and saved tab sets) for a transfer whose
+   * Opens the folder picker (open tabs first, then roots and modules' groups) for a transfer whose
    * target must be chosen. Without it, such transfers are disabled.
    */
   readonly askTarget?: (request: TargetRequest) => void;

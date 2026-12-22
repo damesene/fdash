@@ -78,7 +78,7 @@ test("every dialog fits the window", async ({ page }) => {
     { name: "Rename", actions: ["Cancel", "Rename"], open: () => app.press("F2") },
     { name: "Delete", actions: ["Cancel", "Delete"], open: () => app.press("F8") },
     { name: "Copy to folder", actions: ["Cancel"], open: () => app.press("F5") },
-    { name: "Bookmarks", actions: [], open: async () => void (await app.openBookmarks()) },
+    { name: "Bookmarks", actions: [], open: async () => void (await app.openPlaces()) },
   ];
   for (const dialog of dialogs) {
     // The last width was the widest: the dual layout.
@@ -125,7 +125,7 @@ test("the overflow check itself catches a shell that overflows or scrolls", asyn
   await expect(app.expectNoPageOverflow()).rejects.toThrow(/content (width|height)|scroll/);
 });
 
-test("menus and the tab set, copy or move and conflict dialogs fit the window", async ({ page }) => {
+test("menus and the copy or move and conflict dialogs fit the window", async ({ page }) => {
   const app = new FdashApp(page);
   const start = app.viewportWidth();
   await app.open();
@@ -143,13 +143,6 @@ test("menus and the tab set, copy or move and conflict dialogs fit the window", 
     await app.press("Escape");
     await app.menus.expectClosed(menu.title);
   }
-
-  await app.any.openTabMenu("src");
-  await app.menus.choose("Tab src", "Save tab set");
-  await expect(app.tabSetDialog.dialog).toBeVisible();
-  await sweep();
-  await app.press("Escape");
-  await expect(app.tabSetDialog.dialog).toBeHidden();
 
   // c.txt exists in dst: copying it there asks about the conflict (a finger's drop opens the drop menu first).
   await app.any.copyByDragToTab("c.txt", "dst", sweep);

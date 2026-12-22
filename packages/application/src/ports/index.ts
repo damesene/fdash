@@ -1,6 +1,5 @@
 export type { AccessAction, AccessPolicy, AccessResource } from "./access-policy.ts";
 export type { ApplicationLifecycle } from "./application-lifecycle.ts";
-export type { BookmarkRepository } from "./bookmark-repository.ts";
 export type { CancellationSignal } from "./cancellation-signal.ts";
 export type { Clock } from "./clock.ts";
 export type { EventPublisher } from "./event-publisher.ts";
@@ -47,8 +46,13 @@ export type {
   ProcessSpec,
 } from "./process-launcher.ts";
 export type { RootRegistry } from "./root-registry.ts";
-export type { TabSetRepository } from "./tab-set-repository.ts";
 export type { UploadFileOutcome, UploadFileTicket, UploadScheduler } from "./upload-scheduler.ts";
+export type {
+  UserDataItem,
+  UserDataKey,
+  UserDataShape,
+  UserDataStore,
+} from "./user-data-store.ts";
 export type { UserSettingsRepository } from "./user-settings-repository.ts";
 export type {
   ByteRange,

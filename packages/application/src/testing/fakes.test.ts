@@ -16,10 +16,7 @@ import { FixedAccessPolicy } from "./fixed-access-policy.ts";
 import { InMemoryJobRepository } from "./in-memory-job-repository.ts";
 import { InMemoryPlanStore } from "./in-memory-plan-store.ts";
 import { InMemoryRootRegistry } from "./in-memory-root-registry.ts";
-import {
-  InMemoryTabSetRepository,
-  InMemoryUserSettingsRepository,
-} from "./in-memory-settings-repositories.ts";
+import { InMemoryUserSettingsRepository } from "./in-memory-settings-repositories.ts";
 import { InMemoryVfs } from "./in-memory-vfs.ts";
 
 const alice = "alice" as UserId;
@@ -87,40 +84,6 @@ describe("InMemoryJobRepository", () => {
         .map((j) => j.id)
         .sort(),
     ).toEqual(["j2", "j3", "j4"]);
-  });
-});
-
-describe("InMemoryTabSetRepository", () => {
-  it("hides tab sets of other users", async () => {
-    const repo = new InMemoryTabSetRepository();
-    await repo.save(alice, { id: "t", ownerId: alice, name: "x", panels: [[], []], updatedAt: 1 }, undefined);
-    expect(unwrap(await repo.list(bob))).toEqual([]);
-    expect((await repo.delete(bob, "t", 1)).ok).toBe(false);
-    expect(
-      (await repo.save(bob, { id: "t", ownerId: bob, name: "y", panels: [[], []], updatedAt: 2 }, 1)).ok,
-    ).toBe(false);
-  });
-
-  it("refuses a change based on an outdated revision (two devices)", async () => {
-    const repo = new InMemoryTabSetRepository();
-    const set = { id: "t", ownerId: alice, name: "x", panels: [[], []] as const, updatedAt: 1 };
-    expect(unwrap(await repo.save(alice, set, undefined)).revision).toBe(1);
-    expect(unwrap(await repo.save(alice, { ...set, name: "laptop" }, 1)).revision).toBe(2);
-    const phone = await repo.save(alice, { ...set, name: "phone" }, 1);
-    expect(!phone.ok && phone.error).toMatchObject({ code: "CONFLICT", details: { currentRevision: 2 } });
-    expect((await repo.save(alice, set, undefined)).ok).toBe(false);
-    expect((await repo.delete(alice, "t", 1)).ok).toBe(false);
-    expect((await repo.delete(alice, "t", 2)).ok).toBe(true);
-  });
-
-  it("never repeats a revision when a set is deleted and created again", async () => {
-    const repo = new InMemoryTabSetRepository();
-    const set = { id: "t", ownerId: alice, name: "x", panels: [[], []] as const, updatedAt: 1 };
-    unwrap(await repo.save(alice, set, undefined));
-    unwrap(await repo.delete(alice, "t", 1));
-    expect(unwrap(await repo.save(alice, set, undefined)).revision).toBe(2);
-    const stale = await repo.save(alice, { ...set, name: "stale" }, 1);
-    expect(!stale.ok && stale.error.code).toBe("CONFLICT");
   });
 });
 

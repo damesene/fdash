@@ -15,9 +15,7 @@ test("an action bar icon and a sheet's menu item show the press while the finger
   await app.single.goTo("/work/dst");
   await app.single.expectFolder("dst");
   await expectActionPressShows(app.single.touch, app.single.actionBar, "Sort");
-  // The tap opened the Sort sheet; close it before the next press.
-  await app.menus.close("Sort");
-  await app.single.hotlist.open();
-  await app.single.hotlist.expectSheet();
-  await expectMenuItemPressShows(app.single.touch, app.single.hotlist.menu, "Manage bookmarks…");
+  // The tap opened the Sort sheet: its items show the press too.
+  await app.menus.expectOpen("Sort");
+  await expectMenuItemPressShows(app.single.touch, app.menus.named("Sort"), "Sort by size");
 });

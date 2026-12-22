@@ -1,9 +1,8 @@
 import { AllowAllAccessPolicy, SingleUserIdentityProvider } from "@fdash/adapters-node";
 import {
   FakeClock,
-  InMemoryBookmarkRepository,
   InMemoryRootRegistry,
-  InMemoryTabSetRepository,
+  InMemoryUserDataStore,
   InMemoryUserSettingsRepository,
   InMemoryVfs,
   RecordingLogger,
@@ -36,8 +35,7 @@ describe("listing filter over a paged provider", () => {
       logger: new RecordingLogger(),
       clock,
       settings: new InMemoryUserSettingsRepository(),
-      tabSets: new InMemoryTabSetRepository(),
-      bookmarks: new InMemoryBookmarkRepository(),
+      userData: new InMemoryUserDataStore([]),
       ...jobTestDeps(clock),
     });
     app = await createHttpServer(core, { publicUrl: null, version: "test", osPaths: [] });
