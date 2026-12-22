@@ -55,6 +55,31 @@ export class SingleLayout extends SinglePager {
     return this.strip.getByRole("tab", { selected: true });
   }
 
+  /**
+   * The tab `name` is the shown one and stays so for a while: no other tab was shown on the way
+   * and none takes its place later (a page that leaves goes straight back to its tab).
+   */
+  async expectShownTabStays(name: string): Promise<void> {
+    await this.expectSettled();
+    // The selected tab's name sampled every 16 ms for 1.5 s, recorded in the page.
+    type Strip = { querySelector(selector: string): { getAttribute(name: string): string | null } | null };
+    const seen = await this.strip.evaluate(
+      (strip: Strip) =>
+        new Promise<string[]>((resolve) => {
+          const selected = '[role="tab"][aria-selected="true"]';
+          const names = new Set<string>();
+          const end = Date.now() + 1500;
+          const sample = () => {
+            names.add(strip.querySelector(selected)?.getAttribute("aria-label") ?? "");
+            if (Date.now() < end) setTimeout(sample, 16);
+            else resolve([...names]);
+          };
+          sample();
+        }),
+    );
+    expect(seen).toEqual([name]);
+  }
+
   /** Tapping the tab `name` makes it active without moving or resizing any tab. */
   async expectTabsStayWhenTapping(name: string): Promise<void> {
     await expectTabsStayWhenSwitching(this.tabs, this.activeTab, () => this.tapTab(name));

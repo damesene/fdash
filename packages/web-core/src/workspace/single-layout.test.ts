@@ -6,6 +6,7 @@ import {
   INITIAL_PAGER_VIEW,
   type NewTabOptions,
   type PagerView,
+  PLACES_PAGER_VIEW,
   pages,
   pagesToRender,
   shownTabId,
@@ -142,6 +143,15 @@ describe("paging", () => {
     expect(currentPageIndex(state, view)).toBe(0);
     // Back from the places page to the first tab.
     expect(snap(state, 1).view).toEqual({ placesShown: false });
+  });
+
+  it("the places page opened from any tab has that tab as its only neighbour, so leaving goes straight back", () => {
+    const state = workspaceReducer(workspace(), { type: "activateTab", tabId: "r1" });
+    expect(ids(state, PLACES_PAGER_VIEW)).toEqual(["places", "r1"]);
+    const { actions, view } = snapToPage(state, 1, options(), PLACES_PAGER_VIEW);
+    expect(view).toEqual(INITIAL_PAGER_VIEW);
+    expect(actions.reduce(workspaceReducer, state).activePanel).toBe(state.activePanel);
+    expect(shownTabId(actions.reduce(workspaceReducer, state))).toBe("r1");
   });
 
   it("snapping to New tab opens a copy of the current folder or the home root in the active panel", () => {

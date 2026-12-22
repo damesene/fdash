@@ -46,3 +46,32 @@ test("taps move bookmarks and remove one; the order is kept and the buttons are 
   // The tab still shows /work/dst, which is bookmarked.
   await hotlist.expectItems(["/work/dst", "Remove current folder", "Manage bookmarks…"]);
 });
+
+test("Back and a swipe leave the Bookmarks page straight to the tab shown before", async ({ page }) => {
+  const app = new FdashApp(page);
+  await app.openSingle();
+  await app.single.goTo("/work/src");
+  await app.single.expectFolder("src");
+  await app.single.longPressTab("src");
+  await app.menus.choose("Tab src", "Duplicate tab");
+  await app.single.goTo("/work/dst");
+  await app.single.expectFolder("dst");
+  await app.single.expectTabNames(["src", "dst", "Roots"]);
+
+  // Back closes the page and changes nothing else (no folder history step).
+  await manageBookmarks(page, app);
+  await app.single.expectPlacesPageShown(true);
+  await app.goBack();
+  await app.single.expectPlacesPageShown(false);
+  await app.single.expectFolder("dst");
+  await app.single.expectShownTabStays("dst");
+  await app.single.expectTabNames(["src", "dst", "Roots"]);
+
+  // Swiping the page away shows the tab it came from, never the first tab on the way.
+  await manageBookmarks(page, app);
+  await app.single.expectPlacesPageShown(true);
+  await app.single.swipeLeft();
+  await app.single.expectPlacesPageShown(false);
+  await app.single.expectShownTabStays("dst");
+  await app.single.expectFolder("dst");
+});

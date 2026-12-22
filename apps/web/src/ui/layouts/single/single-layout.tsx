@@ -85,12 +85,17 @@ export function SingleLayout({ frame, header, workspace: model, bar, status, job
           onSubmitPath={handlers.onSubmitPath}
           onPathDone={handlers.onPathDone}
           onSnap={(index) => {
-            const outcome = snapToPage(store.getState(), index, {
-              newTabId: store.newTabId,
-              tabDefaults: model.tabDefaults,
-              newTabStart: model.deviceSettings.newTabStart,
-              home: model.settings.homeFolder ?? null,
-            });
+            const outcome = snapToPage(
+              store.getState(),
+              index,
+              {
+                newTabId: store.newTabId,
+                tabDefaults: model.tabDefaults,
+                newTabStart: model.deviceSettings.newTabStart,
+                home: model.settings.homeFolder ?? null,
+              },
+              pagerView,
+            );
             for (const action of outcome.actions) store.dispatch(action);
             setPagerView(outcome.view);
           }}

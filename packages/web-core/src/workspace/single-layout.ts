@@ -68,9 +68,15 @@ export const PLACES_PAGER_VIEW: PagerView = { placesShown: true };
 
 /**
  * The pages in order: the places page, every tab as in the strip, "New tab" (left out while the active
- * panel holds the most tabs it may, {@link canOpenTab}).
+ * panel holds the most tabs it may, {@link canOpenTab}). While the places page is shown it has one
+ * neighbour, the tab it was opened from (the shown tab), so leaving it by a swipe goes straight
+ * back to that tab and never past the first tab on the way.
  */
-export function pages(workspace: WorkspaceState): readonly Page[] {
+export function pages(workspace: WorkspaceState, view: PagerView = INITIAL_PAGER_VIEW): readonly Page[] {
+  if (view.placesShown) {
+    const shown = activeTab(workspace).id;
+    return [{ kind: "places" }, { kind: "tab", tabId: shown, panel: workspace.activePanel }];
+  }
   const tabs = singleTabStrip(workspace).flatMap((item): Page[] => (item.kind === "tab" ? [item] : []));
   const newTab: Page[] = canOpenTab(workspace, workspace.activePanel) ? [{ kind: "newTab" }] : [];
   return [{ kind: "places" }, ...tabs, ...newTab];
@@ -80,7 +86,7 @@ export function pages(workspace: WorkspaceState): readonly Page[] {
 export function currentPageIndex(workspace: WorkspaceState, view: PagerView): number {
   if (view.placesShown) return 0;
   const id = shownTabId(workspace);
-  return pages(workspace).findIndex((page) => page.kind === "tab" && page.tabId === id);
+  return pages(workspace, view).findIndex((page) => page.kind === "tab" && page.tabId === id);
 }
 
 /**
@@ -91,7 +97,7 @@ export function pagesToRender(
   workspace: WorkspaceState,
   view: PagerView,
 ): readonly { readonly index: number; readonly page: Page }[] {
-  const all = pages(workspace);
+  const all = pages(workspace, view);
   const current = currentPageIndex(workspace, view);
   return all.map((page, index) => ({ index, page })).filter(({ index }) => Math.abs(index - current) <= 1);
 }
@@ -105,7 +111,7 @@ export interface NewTabOptions {
 }
 
 /**
- * The pager snapped to page `index`: a tab becomes the shown (active) tab; the places page is shown
+ * The pager snapped to page `index` of `pages(workspace, view)`: a tab becomes the shown (active) tab; the places page is shown
  * without changing tabs; "New tab" opens a tab in the active panel (a copy of the current folder
  * or the home root, per device setting) and shows it, so a new "New tab" page follows it.
  */
@@ -113,8 +119,9 @@ export function snapToPage(
   workspace: WorkspaceState,
   index: number,
   options: NewTabOptions,
+  view: PagerView = INITIAL_PAGER_VIEW,
 ): { readonly actions: readonly WorkspaceAction[]; readonly view: PagerView } {
-  const page = pages(workspace)[index];
+  const page = pages(workspace, view)[index];
   const shown = { placesShown: false };
   switch (page?.kind) {
     case undefined:

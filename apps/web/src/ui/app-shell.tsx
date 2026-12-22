@@ -92,7 +92,7 @@ export function AppShell({
   useTabsFollowRows(store, views, modules.narrowing);
   const pageSizes = useRef<[number, number]>([20, 20]);
   const tabDefaults = useTabDefaultsSync(store, settings, settingsQuery.data !== undefined);
-  const pager = usePagerView(shownTabId(workspace));
+  const pager = usePagerView(shownTabId(workspace), navigation);
   const corner = useJobCorner(jobs, data.jobsLoaded, platform.now);
   const menus = useShellMenus(store, rowsRef);
   const [questions, setQuestions] = useState<QuestionState>(INITIAL_QUESTION_STATE);

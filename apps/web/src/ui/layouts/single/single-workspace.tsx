@@ -39,7 +39,7 @@ export interface SingleWorkspaceProps {
   readonly onNavigate: (location: TabLocation) => void;
   readonly onSubmitPath: (text: string) => void;
   readonly onPathDone: () => void;
-  /** The pager came to rest on page `index` of `pages(workspace)`. */
+  /** The pager came to rest on page `index` of `pages(workspace, pagerView)`. */
   readonly onSnap: (index: number) => void;
   /** Opens the path menu (a long-press on the path, or its ⋮ button, at `anchor`). */
   readonly onPathMenu: (anchor?: HTMLElement) => void;
@@ -75,7 +75,7 @@ export function SingleWorkspace(props: SingleWorkspaceProps) {
   const { dragging } = useDropState();
   useTouchGestures(pathArea, { viewportWidth: props.viewportWidth, onLongPress: () => props.onPathMenu() });
 
-  const all = pages(workspace);
+  const all = pages(workspace, props.pagerView);
   const current = currentPageIndex(workspace, props.pagerView);
   const renderPage = (page: Page, index: number) => {
     if (page.kind === "places") {

@@ -69,9 +69,10 @@ test("a swipe from the left edge opens the Bookmarks page from a middle and the 
   await app.single.expectTabNames(["many", "src", "dst", "Roots"]);
   await app.single.swipeFromLeftEdge();
   await app.single.expectPlacesPageShown(true);
-  // Swiping left from it shows the first tab, as from the Bookmarks page before the first tab.
+  // Swiping left from it goes straight back to the tab it was opened from (owner bug report
+  // 2026-12-22; before, it showed the first tab).
   await app.single.swipeLeft();
-  await expect(app.single.activeTab).toHaveAccessibleName("many");
+  await expect(app.single.activeTab).toHaveAccessibleName("dst");
 });
 
 test("the Bookmarks page follows a finger from the left edge, then opens or springs back", async ({
