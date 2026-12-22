@@ -45,6 +45,18 @@ export interface PluginView extends Plugin {
   readonly settings?: FormSchema;
   /** Columns of the details list it computes (brief 8.6); none for an invalid manifest. */
   readonly columns: readonly PluginColumnDeclaration[];
+  /**
+   * Its VFS providers (brief 8.6) as a client needs them to tell a file that may open as a folder
+   * from one that cannot (m6-plan item 17); none for an invalid manifest.
+   */
+  readonly vfsProviders: readonly PluginVfsProviderSummary[];
+}
+
+/** A VFS provider as listed: its full id, label and extensions (lower case, with the dot). */
+interface PluginVfsProviderSummary {
+  readonly id: string;
+  readonly label: string;
+  readonly extensions: readonly string[];
 }
 
 /** A column a plugin computes for listed entries; `id` is the full manifest id. */

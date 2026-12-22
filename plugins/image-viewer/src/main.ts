@@ -30,7 +30,11 @@ const buttons = {
   fit: element<HTMLButtonElement>("fit"),
   actual: element<HTMLButtonElement>("actual"),
   zoomIn: element<HTMLButtonElement>("zoom-in"),
+  retry: element<HTMLButtonElement>("retry"),
 };
+
+/** How long the check whether the image can be read at all may take (m6-plan item 16). */
+const PROBE_TIMEOUT_MS = 15_000;
 
 /** Folder pages read at most for Next and Previous (a folder of 20 pages is far beyond a gallery). */
 const MAX_LISTING_PAGES = 20;
@@ -102,12 +106,15 @@ class ImageViewer {
     const token = this.#showing;
     this.#zoom = FIT;
     notice.hidden = true;
+    buttons.retry.hidden = true;
     image.alt = shown.displayName;
     stage.setAttribute("aria-label", shown.displayName);
     this.#update();
+    let url: string | undefined;
     for (let attempt = 0; attempt < 2; attempt += 1) {
       try {
-        const { url } = await this.#page.fileUrl(shown.path);
+        url = undefined;
+        url = (await this.#page.fileUrl(shown.path)).url;
         if (token !== this.#showing) return;
         image.src = url;
         await image.decode();
@@ -119,9 +126,15 @@ class ImageViewer {
         if (token !== this.#showing) return;
       }
     }
-    notice.textContent =
-      "This image could not be shown: the browser cannot read its format, or it is damaged.";
+    // A picture that does not decode is either unreadable (fdash or the connection is gone: Retry
+    // helps, m6-plan item 16) or in a format the browser cannot show (it does not).
+    const readable = url !== undefined && (await canRead(url));
+    if (token !== this.#showing) return;
+    notice.textContent = readable
+      ? "This image could not be shown: the browser cannot read its format, or it is damaged."
+      : "This image could not be read: fdash did not answer.";
     notice.hidden = false;
+    buttons.retry.hidden = readable;
   }
 
   zoomTo(zoom: Zoom): void {
@@ -175,6 +188,20 @@ class ImageViewer {
       : this.#zoom.kind === "fit"
         ? `Fit · ${percent(this.scale)}`
         : percent(this.scale);
+  }
+}
+
+/** Whether fdash serves the file at `url` now (a small request, without the content). */
+async function canRead(url: string): Promise<boolean> {
+  try {
+    const response = await fetch(url, {
+      method: "HEAD",
+      credentials: "omit",
+      signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
+    });
+    return response.ok;
+  } catch {
+    return false;
   }
 }
 
@@ -233,6 +260,7 @@ function bindButtons(viewer: ImageViewer): void {
   buttons.zoomIn.addEventListener("click", () => viewer.zoomStep("in"));
   buttons.fit.addEventListener("click", () => viewer.zoomTo(FIT));
   buttons.actual.addEventListener("click", () => viewer.zoomTo({ kind: "scale", scale: 1 }));
+  buttons.retry.addEventListener("click", () => void viewer.show());
   // A double click switches between fitted and the image's own size.
   stage.addEventListener("dblclick", () => viewer.zoomTo(viewer.fitted ? { kind: "scale", scale: 1 } : FIT));
 }

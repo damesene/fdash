@@ -1,6 +1,6 @@
 import type { KeyEventLike, Platform } from "@fdash-app/web-core";
 import { BrowserNavigationHistory } from "./browser-navigation-history.ts";
-import { connectFrame } from "./frame-channel.ts";
+import { connectFrame, themeTokens } from "./frame-channel.ts";
 import { randomUuid } from "./random-uuid.ts";
 import { CacheStorageSharedFiles } from "./shared-files.ts";
 
@@ -60,6 +60,8 @@ export const browserPlatform: Platform = {
   newId: () => randomUuid(),
 
   connectFrame,
+
+  themeTokens,
 
   async copyText(text) {
     try {

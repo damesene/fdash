@@ -156,6 +156,17 @@ export class CoreTraffic {
     };
   }
 
+  /**
+   * Fails the reads of file content by capability URL (`/fs/cap`, what viewer pages fetch) as a
+   * dropped connection would, until `restore` (m6-plan item 16).
+   */
+  async dropContentReads(): Promise<{ readonly restore: () => Promise<void> }> {
+    const matches = (url: URL) => url.pathname === "/api/v1/fs/cap";
+    const drop = (route: Route) => route.abort("connectionreset");
+    await this.#page.route(matches, drop);
+    return { restore: () => this.#page.unroute(matches, drop) };
+  }
+
   /** Counts the page's requests to the core API path `path` from now on (call `count()` to read). */
   async countRequests(path: string): Promise<{ readonly count: () => number }> {
     let count = 0;

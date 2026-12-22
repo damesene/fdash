@@ -166,7 +166,7 @@ export interface PluginDialogsProps {
     ReturnType<typeof useShellContext>,
     "plugins" | "viewers" | "registry" | "context" | "run" | "openFolder" | "runOnFile"
   >;
-  readonly platform: Pick<Platform, "copyText" | "connectFrame">;
+  readonly platform: Pick<Platform, "copyText" | "connectFrame" | "themeTokens">;
   readonly onNotice: PostMessage;
 }
 

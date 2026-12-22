@@ -51,6 +51,12 @@ export interface Platform {
    * `receive` gets only the messages whose source is that frame's window.
    */
   connectFrame(frame: object, receive: (data: unknown) => void): FrameConnection;
+  /**
+   * The current values of the given `--fd-*` theme tokens on `element`, the environment's element
+   * (the UI root, where a plugin page's frame will be): a page's URL carries them so it is styled
+   * from its first paint (m6-plan item 17). Empty without an element.
+   */
+  themeTokens(element: object | null, names: readonly string[]): Record<string, string>;
 }
 
 /** The app's end of a plugin page's message channel. */

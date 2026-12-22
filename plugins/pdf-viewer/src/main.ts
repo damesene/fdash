@@ -1,5 +1,11 @@
 import { connect, type FramePage } from "@fdash-app/plugin-sdk/web";
-import { getDocument, PasswordException, type PDFDocumentProxy, type PDFPageProxy } from "pdfjs-dist";
+import {
+  getDocument,
+  InvalidPDFException,
+  PasswordException,
+  type PDFDocumentProxy,
+  type PDFPageProxy,
+} from "pdfjs-dist";
 import { FIT_WIDTH, pageInView, percent, scaleOf, stepZoom, type Zoom } from "./layout.ts";
 import { PDFJS_DATA_FILES, pdfjsDataUrls } from "./pdf-data.ts";
 
@@ -26,6 +32,7 @@ const buttons = {
   zoomOut: element<HTMLButtonElement>("zoom-out"),
   fit: element<HTMLButtonElement>("fit"),
   zoomIn: element<HTMLButtonElement>("zoom-in"),
+  retry: element<HTMLButtonElement>("retry"),
 };
 
 /** Gap and padding around the pages (`main` in the page's style), left out of the fitted width. */
@@ -182,33 +189,39 @@ function bind(view: PdfView): void {
   });
 }
 
-function fail(text: string): void {
+/** Shows why the document is not shown; `retry` offers Retry (it may work later). */
+function fail(text: string, retry = false): void {
   position.textContent = "";
   notice.textContent = text;
   notice.hidden = false;
+  buttons.retry.hidden = !retry;
 }
 
 async function open(page: FramePage, path: NonNullable<FramePage["file"]>["path"]): Promise<void> {
-  // The worker code runs in the page: pdf.js uses it instead of starting a worker.
-  (globalThis as { pdfjsWorker?: unknown }).pdfjsWorker = await import("pdfjs-dist/build/pdf.worker.mjs");
-  const { url } = await page.fileUrl(path);
-  const task = getDocument({
-    url,
-    ...pdfjsDataUrls(document.baseURI),
-    // The page's CSP compiles no WebAssembly: pdf.js uses its JavaScript decoders right away.
-    useWasm: false,
-  });
   try {
+    // The worker code runs in the page: pdf.js uses it instead of starting a worker.
+    (globalThis as { pdfjsWorker?: unknown }).pdfjsWorker = await import("pdfjs-dist/build/pdf.worker.mjs");
+    const { url } = await page.fileUrl(path);
+    const task = getDocument({
+      url,
+      ...pdfjsDataUrls(document.baseURI),
+      // The page's CSP compiles no WebAssembly: pdf.js uses its JavaScript decoders right away.
+      useWasm: false,
+    });
     const pdf = await task.promise;
     const view = new PdfView(pdf, await pdf.getPage(1));
     bind(view);
     view.layout();
   } catch (error) {
-    fail(
-      error instanceof PasswordException
-        ? "This document is protected by a password, which this viewer cannot ask for."
-        : "This file could not be read as a PDF document.",
-    );
+    if (error instanceof PasswordException) {
+      fail("This document is protected by a password, which this viewer cannot ask for.");
+    } else if (error instanceof InvalidPDFException) {
+      fail("This file could not be read as a PDF document.");
+    } else {
+      // fdash or the connection is gone (a restart, a dropped connection): Retry may help
+      // (m6-plan item 16), rather than "Reading…" forever.
+      fail("This document could not be read: fdash did not answer.", true);
+    }
   }
 }
 
@@ -222,6 +235,12 @@ async function start(): Promise<void> {
   }
   pages.setAttribute("aria-label", file.displayName);
   page.onFocus(() => pages.focus());
+  buttons.retry.addEventListener("click", () => {
+    buttons.retry.hidden = true;
+    notice.hidden = true;
+    position.textContent = "Reading…";
+    void open(page, file.path);
+  });
   pages.focus();
   await open(page, file.path);
 }

@@ -450,7 +450,7 @@ import { connect } from "@fdash-app/plugin-sdk/web";
 
 const page = await connect(window); // theme applied, fdash's keys forwarded
 const file = page.file; // { path, displayName, size?, mimeType? }
-const { url } = await page.fileUrl(file.path); // short-lived capability URL, supports Range
+const { url } = await page.fileUrl(file.path); // short-lived capability URL, supports Range (the first call answers at once)
 const response = await fetch(url);
 page.onFile((next) => show(next)); // fdash shows another file in this page
 page.onFocus(() => element.focus());
@@ -470,6 +470,38 @@ page navigates its frame (a link the user follows, a reload), the new document h
 fdash stops answering, so a page reached from a plugin page never gets the plugin's file access.
 A page built with an SDK before frame protocol 2 requires `frame.v1`, which fdash no longer
 offers: rebuild it with the current SDK and require `frame.v2`.
+
+Start the page's head with the SDK's theme script, before anything else that draws:
+
+```html
+<head>
+  <meta charset="utf-8" />
+  <script src="fdash-theme.js"></script>
+  ...
+</head>
+```
+
+fdash puts its theme tokens in the fragment of the page's URL (`#--fd-fg=...`, never sent to a
+server) and this script applies them before the first paint, so the page is styled from its
+first frame; without it the page shows its own fallbacks until `connect` gets the theme. Ship the
+file with the page: it is `@fdash-app/plugin-sdk/page/fdash-theme.js`, a classic script (not
+`type="module"`, `defer` or `async`, which run too late), and the page's CSP runs scripts only
+from the plugin's own files, never inline ones. With Vite, copy it with
+`publicDir: dirname(createRequire(import.meta.url).resolve("@fdash-app/plugin-sdk/page/fdash-theme.js"))`
+and mark the tag `<script vite-ignore src="fdash-theme.js">` so Vite leaves it as it is (the
+template does both).
+
+A viewer opens fast because fdash asks for the opened file's content URL while the page loads and
+hands it over with `init`: `page.fileUrl(page.file.path)` answers the first time without a round
+trip. Later calls (the URL expired, a read failed) ask fdash for a new one.
+
+A page never waits forever: a call fdash has not answered within 20 s
+(`FRAME_CALL_TIMEOUT_MS`) rejects with a `FrameCallError` (`IO_ERROR`), and fdash shows the
+viewer with Retry when the page has not connected within 15 s (its files did not load). When a
+content read fails (`fetch` rejects or answers an error; the server restarted, the connection
+dropped), show the error with a Retry that asks `fileUrl` again and reads again, as the built-in
+viewers do, rather than leaving "Loading…" on screen. Give your own reads a time limit
+(`AbortSignal.timeout`).
 
 The calls (`FRAME_RPC`): `listDirectory`, `stat` and `file.url` (need `permissions.fs`),
 `invokeCommand` (the plugin's own commands), `openPath`, `showMessage`, and `viewer.showing`

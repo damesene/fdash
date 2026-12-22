@@ -626,8 +626,18 @@ Web side:
   web-core `commands/open-file.ts`: a file a VFS provider opens on Enter is mounted
   (`BrowseContext.mountFile`), any other opens in its default viewer, and a file no viewer opens
   gets "Open with…", which always offers Download after the viewers. Tap or Enter never downloads.
+  `GET /plugins` lists each plugin's VFS providers with their extensions (API 5.3.0), and the
+  app's `mountFile` asks `GET /mounts/providers` only for a name one of an enabled plugin's
+  providers matches (web-core `mayOpenAsFolder`, from the plugin list the query cache keeps and
+  `plugins.changed` refreshes); every other file opens without that request (m6-plan item 17).
 - A viewer is the ui-kit `ViewerFrame`: a full-window dialog with the page in
-  `<iframe sandbox="allow-scripts">`, its URL from `CoreClient.pluginAssetUrl`. The page talks to
+  `<iframe sandbox="allow-scripts">`, its URL from `CoreClient.pluginAssetUrl` plus the theme in
+  the fragment (contracts `frameThemeFragment`, the `FRAME_THEME_TOKENS` read on the UI root
+  through `Platform.themeTokens` when the viewer opens; the URL stays the same afterwards). The
+  SDK's head script (`@fdash-app/plugin-sdk/page/fdash-theme.js`, a classic script the page
+  references first in its head and ships among its own files, so the page CSP allows it) applies
+  them to the page's root before its first paint; the page is shown at once (m6-plan item 17, no
+  hiding until `init`). The fragment carries only the theme, never the channel's token. The page talks to
   fdash only through `postMessage`: `Platform.connectFrame` (browser: `infrastructure/frame-channel.ts`)
   delivers only messages whose `event.source` is that frame's window, and web-core `FrameHost`
   validates each message (`FrameToHostSchema`), the params and results of each call (`FRAME_RPC`),
@@ -644,11 +654,20 @@ Web side:
   The SDK validates a call's params before posting it (M5-26). `init` carries the theme
   (`FRAME_THEME_TOKENS`), the locale, the file and the keys the app keeps (Escape and F3 close a
   viewer); file content comes from `file.url`
-  (`CoreClient.pluginFileUrl`, an absolute capability URL).
+  (`CoreClient.pluginFileUrl`, an absolute capability URL). A viewer's `FrameHost` asks for the
+  opened file's URL when it is made, while the frame loads: `init.fileUrl` carries it when it came
+  by `ready`, else it answers the page's first `file.url` for that file; either way it is used
+  once and later calls reach the core (m6-plan item 17).
+- A viewer never waits forever (m6-plan item 16): `useFrameHost` reports a page that has not said
+  `ready` within 15 s (`PAGE_START_LIMIT_MS`: its files did not load) and `ViewerFrame` shows a
+  banner with Retry, which loads the page again in a new frame element; the SDK fails a frame
+  call fdash has not answered within 20 s (`FRAME_CALL_TIMEOUT_MS`, `IO_ERROR`); and the built-in
+  viewers show a failed content read with Retry (a new URL, the read again).
 - `@fdash-app/plugin-sdk/web` `connect(window)` is the page's side: it says `ready`, accepts messages
   from the parent window only, keeps the token of the first `init`, validates them, applies the
-  theme to the root element, forwards the announced keys and offers `call`, `fileUrl`, `onFile`,
-  `onFocus`, `giveBackFocus` and `showing`.
+  theme to the root element, forwards the announced keys and offers `call`, `fileUrl` (its first
+  call for the opened file answers with `init.fileUrl` without a message), `onFile`, `onFocus`,
+  `giveBackFocus` and `showing`.
 - A viewer page that steps through its folder (the image viewer's Next and Previous) reports the
   file it shows with the frame call `viewer.showing` (OQ-12): `init.capabilities` tells the page
   whether the host answers it (`FRAME_CALL_CAPABILITIES`; the SDK's `showing` resolves `false`

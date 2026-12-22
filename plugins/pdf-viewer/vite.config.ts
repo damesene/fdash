@@ -1,4 +1,14 @@
+import { createRequire } from "node:module";
+import { dirname } from "node:path";
 import { defineConfig } from "vite";
+
+/**
+ * The SDK's page files (`fdash-theme.js`, the head script that applies fdash's theme before the
+ * first paint), copied next to the page as they are: the page references it as a classic script.
+ */
+const SDK_PAGE_FILES = dirname(
+  createRequire(import.meta.url).resolve("@fdash-app/plugin-sdk/page/fdash-theme.js"),
+);
 
 /**
  * pdf.js files copied by name: data it fetches from a folder (`cmaps/`, `standard_fonts/`,
@@ -16,6 +26,7 @@ const PDFJS_FILE = /pdfjs-dist[\\/](?:(cmaps|standard_fonts|wasm)[\\/])?[^\\/]+$
 export default defineConfig({
   root: "ui",
   base: "./",
+  publicDir: SDK_PAGE_FILES,
   resolve: { conditions: ["@fdash-app/source"] },
   build: {
     outDir: "../dist/ui",

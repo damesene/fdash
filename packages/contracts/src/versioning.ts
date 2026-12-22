@@ -8,6 +8,6 @@
  *
  * Both travel in every HTTP response (headers below) and in the WebSocket `welcome` message.
  */
-export const API_VERSION = "5.2.0";
+export const API_VERSION = "5.3.0";
 export const API_VERSION_HEADER = "x-fdash-api-version";
 export const BUILD_VERSION_HEADER = "x-fdash-build";

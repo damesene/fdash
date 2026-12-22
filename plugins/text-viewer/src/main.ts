@@ -18,6 +18,13 @@ const text = element<HTMLPreElement>("text");
 const status = element<HTMLParagraphElement>("status");
 const notice = element<HTMLParagraphElement>("notice");
 const more = element<HTMLDivElement>("more");
+const retry = element<HTMLButtonElement>("retry");
+
+/**
+ * How long one part may take to arrive: a read that outlives the server (a restart, a dropped
+ * connection) fails and offers Retry rather than "Reading…" forever (m6-plan item 16).
+ */
+const PART_TIMEOUT_MS = 30_000;
 
 const sizeFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
 
@@ -41,6 +48,8 @@ class FileReader {
   #total: number | undefined;
   #done = false;
   #busy = false;
+  /** A read failed: nothing more is read until Retry. */
+  #failed = false;
 
   constructor(page: FramePage, file: FrameFile) {
     this.#page = page;
@@ -53,7 +62,7 @@ class FileReader {
 
   /** Reads and shows the next part, unless one is on its way or the file ended. */
   async readMore(): Promise<void> {
-    if (this.#busy || this.#done) return;
+    if (this.#busy || this.#done || this.#failed) return;
     this.#busy = true;
     try {
       const response = await this.#fetchRange(this.#next);
@@ -61,7 +70,7 @@ class FileReader {
         this.#show(new Uint8Array(), true);
         return;
       }
-      if (!response.ok) throw new Error(`The file could not be read (HTTP ${String(response.status)})`);
+      if (!response.ok) throw new Error(`HTTP ${String(response.status)}`);
       const part = new Uint8Array(await response.arrayBuffer());
       // A server without ranges sends the whole file at once.
       const whole = response.status === 200;
@@ -70,12 +79,31 @@ class FileReader {
       const last = whole || part.length === 0 || (this.#total !== undefined && this.#next >= this.#total);
       this.#show(part, last);
     } catch (error) {
-      this.#done = true;
-      notice.textContent = error instanceof Error ? error.message : String(error);
-      notice.hidden = false;
+      this.#fail(error);
     } finally {
       this.#busy = false;
     }
+  }
+
+  /** Says why the read failed and offers Retry, which reads the part again with a new URL. */
+  #fail(error: unknown): void {
+    this.#failed = true;
+    const reason = error instanceof Error ? error.message : String(error);
+    notice.textContent = `The file could not be read: ${reason}`;
+    notice.hidden = false;
+    if (this.#next === 0) status.textContent = "Not read";
+    retry.hidden = false;
+  }
+
+  /** Reads again after a failure (the server is back, the connection too). */
+  async retry(): Promise<void> {
+    if (!this.#failed) return;
+    this.#failed = false;
+    this.#url = undefined;
+    retry.hidden = true;
+    notice.hidden = true;
+    if (this.#next === 0) status.textContent = "Reading…";
+    await this.readMore();
   }
 
   async #fetchRange(start: number): Promise<Response> {
@@ -85,6 +113,7 @@ class FileReader {
       const response = await fetch(this.#url, {
         headers: { Range: `bytes=${String(start)}-${String(end)}` },
         credentials: "omit",
+        signal: AbortSignal.timeout(PART_TIMEOUT_MS),
       });
       // The URL expired (it lives an hour): ask fdash for a new one, once.
       if (response.status !== 403 || attempt > 0) return response;
@@ -123,6 +152,7 @@ async function start(): Promise<void> {
   scroller.setAttribute("aria-label", file.displayName);
   const reader = new FileReader(page, file);
   page.onFocus(() => scroller.focus());
+  retry.addEventListener("click", () => void reader.retry());
   scroller.focus();
   await reader.readMore();
   // The next part is read when the end of the text comes into view.

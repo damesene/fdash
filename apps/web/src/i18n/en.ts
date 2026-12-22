@@ -269,6 +269,8 @@ export const EN = {
     noViewer: "No viewer opens this file.",
     download: "Download",
     fileUrlFailed: "The viewer could not read the file: {{message}}",
+    pageFailed: "The viewer did not load: the server may have restarted or the connection dropped.",
+    retry: "Retry",
   },
   plugins: {
     taskStarted: "Started: {{label}}",

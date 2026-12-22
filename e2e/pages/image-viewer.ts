@@ -44,8 +44,20 @@ export class ImageViewerPage {
     return this.#frame.getByRole("status", { name: "Zoom" });
   }
 
+  /** Why the image is not shown (a read failed, a format the browser cannot show), when it is not. */
+  get note(): Locator {
+    return this.#frame.getByRole("note");
+  }
+
   button(
-    name: "Previous image" | "Next image" | "Zoom in" | "Zoom out" | "Fit to window" | "Actual size",
+    name:
+      | "Previous image"
+      | "Next image"
+      | "Zoom in"
+      | "Zoom out"
+      | "Fit to window"
+      | "Actual size"
+      | "Retry",
   ): Locator {
     return this.#frame.getByRole("button", { name, exact: true });
   }
