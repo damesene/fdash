@@ -28,7 +28,8 @@ async function centreHits(element: Locator, holder: Locator): Promise<boolean> {
  * panel's left edge up to All jobs, drawing the status line's surface over the counts under it
  * while a message shows; on a phone it sits in the status line in the count's place. An info goes
  * after 5 s; an error stays until a press on it opens the jobs list (and dismisses it) or, with a
- * mouse, its X at the band's end dismisses it.
+ * mouse, its X at the band's end dismisses it. A message may carry an action (Undo), a button
+ * after its text; such an info goes after 10 s.
  */
 export class StatusMessages {
   readonly #page: Page;
@@ -42,6 +43,11 @@ export class StatusMessages {
   /** The error itself, a button named by its text. */
   get error(): Locator {
     return this.region.getByRole("button", { name: /^(?!Dismiss the message$)/ });
+  }
+
+  /** A message's action, a button after its text named by it (Undo after opening a tab set). */
+  action(label: string): Locator {
+    return this.region.getByRole("button", { name: label, exact: true });
   }
 
   /** The small X after an error (desktop). */

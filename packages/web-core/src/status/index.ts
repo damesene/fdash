@@ -7,6 +7,7 @@ export {
   STATUS_INFO_MS,
   type StandingMessage,
   type StatusLineMessage,
+  type StatusMessageAction,
   type StatusMessageKind,
   statusLineMessage,
 } from "./status-messages.ts";

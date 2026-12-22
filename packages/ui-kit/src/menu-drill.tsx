@@ -11,6 +11,7 @@ interface DrillMenuProps {
   readonly label: string;
   readonly items: readonly MenuItem[];
   readonly onSelect: (id: string) => void;
+  readonly onAction?: (actionId: string, itemId: string) => void;
   /** The back row's accessible name for the submenu shown ("Back from Archive"). */
   readonly backLabel: (submenuLabel: string) => string;
 }
@@ -20,7 +21,7 @@ interface DrillMenuProps {
  * submenu's items under a "‹ <submenu>" back row. The back row, and the environment's Back
  * (a phone's system back), return to the parent level before Back closes the sheet.
  */
-export function DrillMenu({ label, items, onSelect, backLabel }: DrillMenuProps) {
+export function DrillMenu({ label, items, onSelect, onAction, backLabel }: DrillMenuProps) {
   const [path, setPath] = useState<readonly MenuItem[]>([]);
   const shown = path.at(-1);
   const frame = useRef<HTMLDivElement>(null);
@@ -72,6 +73,7 @@ export function DrillMenu({ label, items, onSelect, backLabel }: DrillMenuProps)
         label={shown?.label ?? label}
         items={shown?.children ?? items}
         onSelect={onSelect}
+        {...(onAction === undefined ? {} : { onAction })}
         submenus={{ kind: "drill", onDrill: (item) => setPath((current) => [...current, item]) }}
       />
     </div>

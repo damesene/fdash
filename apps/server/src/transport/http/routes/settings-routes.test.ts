@@ -72,6 +72,15 @@ describe("settings routes", () => {
     });
   });
 
+  it("removes the home folder for a null home (API 5.2.0)", async () => {
+    expect((await patch({ homeFolder: { rootId: "media", segments: ["Movies"] } }, '"0"')).statusCode).toBe(
+      200,
+    );
+    const cleared = await patch({ homeFolder: null }, '"1"');
+    expect(cleared.statusCode, cleared.body).toBe(200);
+    expect(UserSettingsResponseSchema.parse(cleared.json()).settings).not.toHaveProperty("homeFolder");
+  });
+
   it("answers a repeated Idempotency-Key with the first result instead of a CONFLICT", async () => {
     const send = () =>
       app.inject({

@@ -16,4 +16,6 @@ export interface TabSetsState {
   /** Saves the tabs taken when the dialog opened under `name`. */
   save(name: string): void;
   closeSave(): void;
+  /** Closes the menu of the saved sets ("Tab sets…"). */
+  closeMenu(): void;
 }

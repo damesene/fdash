@@ -191,7 +191,11 @@ export const EN = {
     selected_one: "{{formatted}} selected, {{size}}: selection options",
     selected_other: "{{formatted}} selected, {{size}}: selection options",
   },
-  pathBar: { menu: "Path actions" },
+  pathBar: {
+    menu: "Path actions",
+    goHome: "Go home",
+    noHome: "Go home: no home folder set (Set as home in the tab menu sets one)",
+  },
   about: {
     title: "About fdash",
     tagline: "A self-hosted file manager for the browser, on the desktop and on the phone.",
@@ -641,7 +645,7 @@ export const EN = {
       remove: "Remove job",
       dismissCard: "Dismiss the job's card",
     },
-    navigate: { parent: "Parent folder", back: "Back", forward: "Forward" },
+    navigate: { parent: "Parent folder", back: "Back", forward: "Forward", home: "Go home" },
     cursor: {
       up: "Up",
       down: "Down",

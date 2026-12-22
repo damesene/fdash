@@ -58,8 +58,13 @@ export const UserSettingsResponseSchema = z.object({
   settings: UserSettingsSchema,
 });
 
-/** `PATCH /me/settings` with `If-Match`: any subset of settings; unknown keys are rejected. */
-export const UserSettingsPatchSchema = UserSettingsSchema.partial().strict();
+/**
+ * `PATCH /me/settings` with `If-Match`: any subset of settings; unknown keys are rejected.
+ * `homeFolder: null` removes the home folder (API 5.2.0).
+ */
+export const UserSettingsPatchSchema = UserSettingsSchema.partial()
+  .extend({ homeFolder: VfsPathSchema.nullable().optional() })
+  .strict();
 
 /** Most tabs per panel (the workspace's limit, also of a saved tab set). */
 export const MAX_TABS_PER_PANEL = 50;

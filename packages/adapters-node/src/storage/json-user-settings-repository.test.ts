@@ -40,6 +40,16 @@ describe("JsonUserSettingsRepository", () => {
     expect(readdirSync(join(dir, "users", owner))).toEqual(["settings.json"]);
   });
 
+  it("removes the home folder for a null home and keeps the other settings", async () => {
+    const home = unwrap(VfsPath.parseText("/media/Movies"));
+    unwrap(await repository.update(owner, { showHidden: true, homeFolder: home }, 0));
+    const cleared = unwrap(await repository.update(owner, { homeFolder: null }, 1));
+    expect(cleared.value.homeFolder).toBeUndefined();
+    const reread = unwrap(await new JsonUserSettingsRepository(dir).get(owner));
+    expect(reread.value).not.toHaveProperty("homeFolder");
+    expect(reread.value.showHidden).toBe(true);
+  });
+
   it("stores the action bar order and reads it back after a restart", async () => {
     const actionBar = { browsing: ["view.refresh", "folder.create"], selection: ["entry.delete"] };
     unwrap(await repository.update(owner, { actionBar }, 0));

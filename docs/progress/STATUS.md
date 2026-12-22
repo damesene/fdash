@@ -16,8 +16,9 @@ in the components, tokens as CSS variables (owner decision 2026-12-20; m4-plan i
 
 All rows up to C-118 were decided under the owner's delegation of 2026-12-22 and moved to "Confirmed decisions"; new rows go here.
 
-| ID  | Decision | Reason | Alternatives considered | Recommendation | Confidence | Cost to change |
-| --- | -------- | ------ | ----------------------- | -------------- | ---------- | -------------- |
+| ID    | Decision                                                                                                                                                                                                                                                  | Reason                                                                                                                                        | Alternatives considered                                                                     | Recommendation                                        | Confidence | Cost to change |
+| ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- | ----------------------------------------------------- | ---------- | -------------- |
+| C-119 | API 5.2.0: `PATCH /me/settings` accepts `homeFolder: null`, which removes the home folder (`UserSettingsPatch.homeFolder` is `VfsPath \| null`, `applySettingsPatch` in application); the e2e fixture resets it so the Go home specs start without a home | A home folder could not be removed at all, so a spec that sets one (Go home, item 6a) leaked it into every later test (new tabs open at home) | Intercepting the settings requests in the Go home specs; no e2e check of the disabled state | Keep; a "Clear home" entry in the UI can use it later | high       | low            |
 
 ## Confirmed decisions
 
@@ -189,7 +190,9 @@ The owner approved finishing M5 and M6 autonomously, in this order:
    panel. The places view uses the same row. The row's trailing action is a generic ui-kit `Menu`
    item action and Undo a generic message action, not tab-set special cases; (2) "Go home" as an icon
    button in the path bar next to the bookmark icon, opening the home folder set by "Set as home"
-   (disabled while none is set), with a key in the keymap.
+   (disabled while none is set), with a key in the keymap. Done 2026-12-22: `tabSet.choose`,
+   `tabSet.add`, `tabSet.undo`, ui-kit `MenuItem.action`, `StatusMessageAction`, `navigate.home`
+   (Alt+G) with the path row's Go home button, API 5.2.0 (C-119).
 7. Renditions phase 1 (ADR-0034, owner 2026-12-22): rendition role, cache, ThumbHash placeholders,
    list thumbnails (device setting on or off), viewer use, built-in EXIF thumbnail plugin, and
    JPEG, PNG and WebP renditions at any bucket (owner 2026-12-22): first a half-day feasibility

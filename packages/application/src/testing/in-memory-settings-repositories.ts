@@ -1,6 +1,7 @@
 import { type DomainError, domainError, err, ok, type Result, type UserId } from "@fdash-app/domain";
 import type { UserSettingsRepository } from "../ports/user-settings-repository.ts";
 import {
+  applySettingsPatch,
   DEFAULT_USER_SETTINGS,
   type Revisioned,
   type UserSettings,
@@ -29,7 +30,7 @@ export class InMemoryUserSettingsRepository implements UserSettingsRepository {
     if (current.revision !== baseRevision) {
       return err(conflict(current.revision));
     }
-    const next = { value: { ...current.value, ...patch }, revision: current.revision + 1 };
+    const next = { value: applySettingsPatch(current.value, patch), revision: current.revision + 1 };
     this.#settings.set(userId, next);
     return ok(next);
   }

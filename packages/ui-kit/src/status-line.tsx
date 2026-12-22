@@ -7,6 +7,14 @@ import { Icon } from "./icons.tsx";
 export interface StatusNote {
   readonly kind: "info" | "error";
   readonly text: string;
+  /** A button right after the text (Undo), named and labelled by `label`. */
+  readonly action?: StatusNoteAction;
+}
+
+/** A message's button: its text, which also names it, and what a press does. */
+interface StatusNoteAction {
+  readonly label: string;
+  readonly onAction: () => void;
 }
 
 /** The messages a status line carries (the phone's only line), or the desktop's band (`StatusBand`). */
@@ -85,6 +93,7 @@ export function StatusBand({
       {note === null ? null : (
         <>
           <NoteBody note={note} onOpen={messages.onOpen} />
+          {note.action === undefined ? null : <NoteAction {...note.action} />}
           <span className="flex-1" />
           {messages.dismiss === undefined ? null : <Dismiss {...messages.dismiss} />}
         </>
@@ -102,6 +111,7 @@ function Note({ note, messages }: { readonly note: StatusNote; readonly messages
   return (
     <>
       <NoteBody note={note} onOpen={messages.onOpen} />
+      {note.action === undefined ? null : <NoteAction {...note.action} />}
       {messages.dismiss === undefined ? null : <Dismiss {...messages.dismiss} />}
     </>
   );
@@ -126,6 +136,19 @@ function NoteBody({
   ) : (
     <Button variant="ghost" size="line" onClick={onOpen} className={cn("min-w-0 justify-start", tone)}>
       {body}
+    </Button>
+  );
+}
+
+function NoteAction({ label, onAction }: StatusNoteAction) {
+  return (
+    <Button
+      variant="ghost"
+      size="line"
+      onClick={onAction}
+      className="shrink-0 font-semibold underline underline-offset-2"
+    >
+      {label}
     </Button>
   );
 }

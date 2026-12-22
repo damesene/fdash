@@ -40,6 +40,7 @@ import { useShellNotices } from "../features/shell/use-shell-notices.ts";
 import { useWorkspace, type WorkspaceStore } from "../features/workspace/workspace-store.ts";
 import { useModuleShell, useModules } from "../modules/index.ts";
 import { appMenuAttention, shownSelectionSummary, standingMessages } from "./app-shell-parts.ts";
+import { pathRowEndWithHome } from "./go-home-button.tsx";
 import { jobsModel } from "./job-items.ts";
 import { JobQuestions } from "./job-questions.tsx";
 import { LAYOUTS } from "./layouts/layouts.ts";
@@ -140,6 +141,7 @@ export function AppShell({
     status: notices.status,
     setQuestions,
     saveSettingsPatch: notices.saveSettingsPatch,
+    homeFolder: settings.homeFolder ?? null,
     showPlaces: () => menus.setMenu({ kind: "places" }),
     showPlacesPage: pager.showPlaces,
     settingsAvailable: !settingsQuery.isError,
@@ -242,7 +244,10 @@ export function AppShell({
             collator,
             narrowing: modules.narrowing,
             panelFooter: modules.panelFooter,
-            pathRowEnd: modules.pathRowEnd,
+            pathRowEnd: pathRowEndWithHome(
+              { t, registry, context: commandContext, store, run },
+              modules.pathRowEnd,
+            ),
             placesSections: modules.placesSections,
             listGesture: modules.listGesture,
             listOverlay: modules.listOverlay,

@@ -42,10 +42,11 @@ export async function patchSettings(
 }
 
 /**
- * The settings every test starts with: the server's defaults (`DEFAULT_USER_SETTINGS`). A home
- * folder cannot be removed through the API, so no test sets one.
+ * The settings every test starts with: the server's defaults (`DEFAULT_USER_SETTINGS`), without a
+ * home folder (`null` removes one a test set, API 5.2.0).
  */
 const DEFAULT_SETTINGS = {
+  homeFolder: null,
   theme: "system",
   dateFormat: "locale",
   sizeFormat: "binary",

@@ -1,4 +1,5 @@
-import { JobsButton, StatusLine, type StatusLineMessages } from "@fdash-app/ui-kit";
+import { JobsButton, StatusLine, type StatusLineMessages, type StatusNote } from "@fdash-app/ui-kit";
+import type { StatusLineMessage } from "@fdash-app/web-core";
 import type { TFunction } from "i18next";
 import type { ReactNode } from "react";
 import type { JobsButtonLabel } from "../jobs-bar-model.ts";
@@ -15,7 +16,8 @@ export interface MessagePlacement {
 
 /**
  * The status line's messages (web-core `statusLineMessage`): an error opens the jobs list and is
- * dismissed with a press on it (`status.openMessage`), or with its X (`status.dismissMessage`).
+ * dismissed with a press on it (`status.openMessage`), or with its X (`status.dismissMessage`); a
+ * message's action (Undo) is a button after its text.
  */
 export function statusLineMessages(
   t: TFunction,
@@ -26,12 +28,24 @@ export function statusLineMessages(
   const dismissible = message?.dismissible === true;
   return {
     label: t("app.messages"),
-    note: message === null ? null : { kind: message.kind, text: message.text },
+    note: message === null ? null : noteOf(message, status),
     replacesCount: placement.replacesCount,
     ...(dismissible ? { onOpen: () => status.run("status.openMessage") } : {}),
     ...(dismissible && placement.dismiss
       ? { dismiss: { label: t("app.dismissMessage"), onDismiss: () => status.run("status.dismissMessage") } }
       : {}),
+  };
+}
+
+/** The note a message shows; its action (Undo) runs its command by id. */
+function noteOf(message: StatusLineMessage, status: StatusModel): StatusNote {
+  const { action } = message;
+  return {
+    kind: message.kind,
+    text: message.text,
+    ...(action === undefined
+      ? {}
+      : { action: { label: action.label, onAction: () => status.run(action.commandId) } }),
   };
 }
 
