@@ -116,5 +116,25 @@ sandbox for plugin UI.
 
 - The permission model is defence in depth, not a security boundary against hostile code; the brief
   treats installed plugins as trusted by the owner.
-- Each enabled plugin costs one Node process (its memory cost is measured in M5). Lazy activation keeps idle
-  plugins stopped.
+- Each enabled plugin costs one Node process while it is active. Lazy activation keeps unused
+  plugins stopped, and idle shutdown (5 minutes by default) stops them again.
+
+### Memory per plugin host (measured 2026-12-22, m5-plan item 23)
+
+`pnpm measure:plugin-memory` (`tooling/startup/measure-plugin-host-memory.mjs`, after `tsc -b`)
+starts plugin hosts as the server does (the built `apps/plugin-host/dist/main.js` through
+`ForkPluginHostPool`, under the permission model) and reads `/proc/<pid>/smaps_rollup` after the
+handshake and one command call. Node 26.15.0, Linux x86_64, 3-core development machine, two runs:
+
+| Host for                                  | RSS        | PSS        | Private (USS) |
+| ----------------------------------------- | ---------- | ---------- | ------------- |
+| A minimal plugin (average of 4 hosts)     | 72.7, 73.2 | 43.3, 43.8 | 38.6, 39.1    |
+| The checksum plugin (`dist/server.js`)    | 73.5, 73.9 | 44.1, 44.6 | 39.3, 39.9    |
+| The archive-zip plugin (`dist/server.js`) | 72.5, 72.9 | 43.1, 43.2 | 38.4, 38.5    |
+
+All figures in MiB. RSS counts the Node binary's shared pages in every process; PSS splits them,
+so the sum of PSS is what the hosts cost together: about **44 MiB per active plugin**, about 39 MiB
+of it private. The cost is the Node runtime and the host's own code; the built-in plugins add
+under 1 MiB. Ten plugins active at once cost about 440 MiB, which matters on a small NAS; the
+answers stay lazy activation and idle shutdown, and a shared host (one process with a
+`worker_thread` per plugin) remains possible behind `PluginHostPool` if it is ever needed.

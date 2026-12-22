@@ -106,6 +106,11 @@ pass without finding the cause. The 10,000 empty files are built once under
 `.test-tmp/startup/` and reused. The web's time to the first rendered listing is not measured yet
 (m6-plan item 8).
 
+`pnpm measure:plugin-memory` (`tooling/startup/measure-plugin-host-memory.mjs`, Linux only,
+after `tsc -b`; not a CI job) starts built plugin hosts as the server does and prints each host's
+RSS, PSS and private memory from `/proc` (ADR-0003 "Memory per plugin host": about 44 MiB PSS per
+active plugin). Build `plugins/checksum` and `plugins/archive-zip` first to include their bundles.
+
 `tooling/docker/check-image.sh <image>` (CI job "Docker image") checks the built image: its size
 against a budget (320 MB, measured 284 MB), a healthy start with a read-only root filesystem,
 no-new-privileges and PUID/PGID (the owner of a file the server uploads and of a folder a job
