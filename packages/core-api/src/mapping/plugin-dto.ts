@@ -93,10 +93,19 @@ export function pluginToDto(plugin: PluginView, osPaths: readonly string[]): Plu
     ...(plugin.fileTypes.length === 0
       ? {}
       : {
-          fileTypes: plugin.fileTypes.map((type) => ({
+          fileTypes: plugin.fileTypes.map(({ content, ...type }) => ({
             ...type,
             extensions: [...type.extensions],
             mimeTypes: [...type.mimeTypes],
+            ...(content.length === 0
+              ? {}
+              : {
+                  content: content.map((rule) => ({
+                    priority: rule.priority,
+                    ...(rule.magic === undefined ? {} : { magic: rule.magic.map((part) => ({ ...part })) }),
+                    ...(rule.text === undefined ? {} : { text: rule.text }),
+                  })),
+                }),
           })),
         }),
     ...(plugin.downloads.length === 0
@@ -118,6 +127,15 @@ export function pluginToDto(plugin: PluginView, osPaths: readonly string[]): Plu
           vfsProviders: plugin.vfsProviders.map((provider) => ({
             ...provider,
             extensions: [...provider.extensions],
+          })),
+        }),
+    ...(plugin.renditions.length === 0
+      ? {}
+      : {
+          renditions: plugin.renditions.map((rendition) => ({
+            id: rendition.id,
+            fileTypes: [...rendition.fileTypes],
+            extensions: [...rendition.extensions],
           })),
         }),
     ...(plugin.pending === undefined ? {} : { pending: plugin.pending }),

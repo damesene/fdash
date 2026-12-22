@@ -20,6 +20,8 @@ import {
   MountRequestSchema,
   OperationRequestSchema,
   PathSegmentSchema,
+  RenditionRequestSchema,
+  RenditionSchema,
   SettingProblemSchema,
   StreamIdSchema,
   TaskRequestSchema,
@@ -137,6 +139,14 @@ export const OperationsRunParamsSchema = z.object({
 /** Result of `operations.run` when it succeeds. */
 export const OperationsRunResultSchema = z.null();
 
+/** Named parameters of `renditions.render`. */
+export const RenditionsRenderParamsSchema = z.object({
+  call: CallInfoSchema,
+  request: RenditionRequestSchema,
+});
+/** Result of `renditions.render` when it succeeds. */
+export const RenditionsRenderResultSchema = RenditionSchema;
+
 /** Requests and notifications the host sends to a plugin, by method name. */
 export const GUEST_METHODS = {
   "lifecycle.hello": {
@@ -246,5 +256,12 @@ export const GUEST_METHODS = {
     params: ["call", "request"],
     paramsSchema: OperationsRunParamsSchema,
     resultSchema: OperationsRunResultSchema,
+  },
+  "renditions.render": {
+    interface: "renditions",
+    func: "render",
+    params: ["call", "request"],
+    paramsSchema: RenditionsRenderParamsSchema,
+    resultSchema: RenditionsRenderResultSchema,
   },
 } as const satisfies Readonly<Record<string, RuntimeMethod>>;

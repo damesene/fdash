@@ -45,6 +45,10 @@ export class HttpPluginCalls {
     });
   }
 
+  fileHints(request: RouteBody<typeof routes.fileHints>) {
+    return this.caller.call(routes.fileHints, { body: request });
+  }
+
   cancelPluginForm(pluginId: string, formId: string) {
     return this.caller.call(routes.cancelPluginForm, { params: { id: pluginId, formId } });
   }

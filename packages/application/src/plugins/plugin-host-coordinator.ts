@@ -27,6 +27,11 @@ export interface PluginHostLimits {
    * than an ordinary call); `callTimeoutMs` when absent.
    */
   readonly openTimeoutMs?: number;
+  /**
+   * Timeout of `renditions.render`, which decodes a whole image (ADR-0034); `callTimeoutMs` when
+   * absent.
+   */
+  readonly renderTimeoutMs?: number;
   /** A host without calls for this long is stopped (brief 8.4: default 5 minutes). */
   readonly idleMs: number;
   readonly crashPolicy: CrashPolicy;
@@ -93,10 +98,7 @@ export class PluginHostCoordinator {
       pluginId,
       call,
       caller: { userId: caller.id, displayName: caller.displayName },
-      timeoutMs:
-        call.method === "vfs.open"
-          ? (this.#deps.limits.openTimeoutMs ?? this.#deps.limits.callTimeoutMs)
-          : this.#deps.limits.callTimeoutMs,
+      timeoutMs: this.#timeoutOf(call.method),
     });
     slot.inFlight -= 1;
     slot.lastUsed = this.#deps.clock.now();
@@ -125,6 +127,23 @@ export class PluginHostCoordinator {
       slot.inFlight -= 1;
       slot.lastUsed = this.#deps.clock.now();
     };
+  }
+
+  /**
+   * Stops a plugin's host without counting a failure, so the next call starts a fresh one: the
+   * rendition plugin's host after a failed render, since a WebAssembly codec's memory never
+   * shrinks and may be left in a bad state (ADR-0034).
+   */
+  async recycle(pluginId: string): Promise<void> {
+    if (this.#slots.get(pluginId)?.phase !== "active") return;
+    await this.#stop(pluginId, "kill");
+  }
+
+  #timeoutOf(method: PluginGuestCall["method"]): number {
+    const { limits } = this.#deps;
+    if (method === "vfs.open") return limits.openTimeoutMs ?? limits.callTimeoutMs;
+    if (method === "renditions.render") return limits.renderTimeoutMs ?? limits.callTimeoutMs;
+    return limits.callTimeoutMs;
   }
 
   /** Whether the plugin's host is running (activated). */
@@ -288,6 +307,7 @@ function activationEvent(call: PluginGuestCall): string {
   if (call.method === "commands.invoke") return `onCommand:${call.commandId}`;
   if (call.method === "vfs.open") return `onVfsProvider:${call.providerId}`;
   if (call.method === "columns.compute") return `onColumn:${call.columnId}`;
+  if (call.method === "renditions.render") return `onRendition:${call.renditionId}`;
   return "onStartup";
 }
 

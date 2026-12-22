@@ -182,6 +182,8 @@ export class InMemoryVfs implements VfsProvider {
     const start = Math.min(range?.start ?? 0, content.byteLength);
     const end = Math.min(range?.end ?? content.byteLength, content.byteLength);
     const slice = content.slice(start, Math.max(start, end));
+    // Like a real provider: a range past the end of the file fails when read (it shrank).
+    if (range?.end !== undefined && range.end > content.byteLength) return ok(shrank(slice));
     return ok(chunks(slice));
   }
 
@@ -451,4 +453,11 @@ export class InMemoryVfs implements VfsProvider {
     const parent = this.#resolveDir(parentPath);
     return parent.ok ? ok({ parent: parent.value, name }) : parent;
   }
+}
+
+async function* shrank(bytes: Uint8Array): AsyncGenerator<Uint8Array> {
+  if (bytes.byteLength > 0) yield bytes;
+  throw new ByteSourceError(
+    domainError("IO_ERROR", "The file shrank while it was read", { reason: "changed" }),
+  );
 }

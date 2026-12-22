@@ -19,6 +19,7 @@ describe("device settings", () => {
       split: 50,
       touchDrop: "ask",
       lastTouchDrop: "copy",
+      thumbnails: true,
     });
   });
 
@@ -33,9 +34,10 @@ describe("device settings", () => {
       split: 62.5,
       touchDrop: "move",
       lastTouchDrop: "move",
+      thumbnails: false,
     };
     const stored = JSON.parse(JSON.stringify(encodeDeviceSettings(settings))) as unknown;
-    expect(stored).toEqual({ schemaVersion: 5, ...settings });
+    expect(stored).toEqual({ schemaVersion: 6, ...settings });
     expect(decodeDeviceSettings(stored)).toEqual(settings);
   });
 
@@ -43,7 +45,7 @@ describe("device settings", () => {
     expect(decodeDeviceSettings(undefined)).toEqual(DEFAULT_DEVICE_SETTINGS);
     expect(decodeDeviceSettings("dual")).toEqual(DEFAULT_DEVICE_SETTINGS);
     expect(decodeDeviceSettings({ layout: "dual" })).toEqual(DEFAULT_DEVICE_SETTINGS);
-    expect(decodeDeviceSettings({ schemaVersion: 6, layout: "dual" })).toEqual(DEFAULT_DEVICE_SETTINGS);
+    expect(decodeDeviceSettings({ schemaVersion: 7, layout: "dual" })).toEqual(DEFAULT_DEVICE_SETTINGS);
     expect(
       decodeDeviceSettings({ schemaVersion: 3, layout: "dual", mouseSelection: "left", split: 140 }),
     ).toEqual({ ...DEFAULT_DEVICE_SETTINGS, layout: "dual" });
@@ -70,6 +72,7 @@ describe("device settings", () => {
       split: 50,
       touchDrop: "ask",
       lastTouchDrop: "copy",
+      thumbnails: true,
     });
   });
 
@@ -92,6 +95,7 @@ describe("device settings", () => {
       split: 50,
       touchDrop: "ask",
       lastTouchDrop: "copy",
+      thumbnails: true,
     });
   });
 
@@ -115,6 +119,7 @@ describe("device settings", () => {
       split: 40,
       touchDrop: "ask",
       lastTouchDrop: "copy",
+      thumbnails: true,
     });
     expect(decodeDeviceSettings({ schemaVersion: 4, touchDrop: "always", lastTouchDrop: "link" })).toEqual(
       DEFAULT_DEVICE_SETTINGS,
@@ -132,6 +137,7 @@ describe("device settings", () => {
       split: 55,
       touchDrop: "move",
       lastTouchDrop: "move",
+      thumbnails: true,
     };
     expect(decodeDeviceSettings(version4)).toEqual({
       layout: "dual",
@@ -143,8 +149,15 @@ describe("device settings", () => {
       split: 55,
       touchDrop: "move",
       lastTouchDrop: "move",
+      thumbnails: true,
     });
     expect(decodeDeviceSettings({ schemaVersion: 5, rightButton: "both" })).toEqual(DEFAULT_DEVICE_SETTINGS);
+    // Version 5 had no thumbnails: they are on, the default.
+    expect(decodeDeviceSettings({ schemaVersion: 5, layout: "dual" })).toEqual({
+      ...DEFAULT_DEVICE_SETTINGS,
+      layout: "dual",
+    });
+    expect(decodeDeviceSettings({ schemaVersion: 6, thumbnails: "no" }).thumbnails).toBe(true);
   });
 
   it("give the mouse policy its two settings", () => {

@@ -6,6 +6,7 @@ import type {
   FileContent,
   IdempotencyCache,
   PluginAsset,
+  RenditionContent,
 } from "@fdash-app/application";
 import { type EntryDto, type JobDto, type Routes, routes, type StagedPluginDto } from "@fdash-app/contracts";
 import { type DomainError, decodeSegment, type Entry, type JobId, ok, type Result } from "@fdash-app/domain";
@@ -29,6 +30,11 @@ export interface StreamHandlers {
     input: RouteInput<Routes["content"]>,
   ): Result<{ readonly open: ContentOpener; readonly disposition: "inline" | "attachment" }, DomainError>;
   capabilityContent(input: RouteInput<Routes["capabilityContent"]>): ContentOpener;
+  /** `wanted()` turns false when the client went away: a render not yet started is dropped. */
+  renditionContent(
+    input: RouteInput<Routes["renditionContent"]>,
+    wanted: () => boolean,
+  ): Promise<Result<RenditionContent, DomainError>>;
   pluginAsset(
     input: RouteInput<Routes["pluginAsset"]>,
   ): Promise<Result<PluginAsset & { readonly file: string }, DomainError>>;
@@ -73,6 +79,8 @@ export function createStreamHandlers(
       ({ query }) =>
       (pick) =>
         useCases.readContentByCapability.execute(query.token, pick),
+
+    renditionContent: ({ query }, wanted) => useCases.readRendition.execute(query.token, wanted),
 
     pluginAsset: async ({ identity, params }) => {
       const file = params["*"];

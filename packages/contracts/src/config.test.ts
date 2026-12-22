@@ -21,6 +21,7 @@ describe("FdashConfigSchema", () => {
       plans: { ttlMinutes: 30, maxPerUser: 50, maxTotalMegabytes: 50, maxWriteFileKilobytes: 1024 },
       uploads: { maxFileMegabytes: 4096 },
       plugins: { idleShutdownMinutes: 5, callTimeoutSeconds: 5, maxHeapMegabytes: 256 },
+      renditions: { cacheMegabytes: 1024, renderTimeoutSeconds: 15 },
     });
   });
 

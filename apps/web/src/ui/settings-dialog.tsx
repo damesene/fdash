@@ -61,7 +61,8 @@ export function SettingsDialog({
     device.density !== deviceSettings.density ||
     device.mouseSelection !== deviceSettings.mouseSelection ||
     device.rightButton !== deviceSettings.rightButton ||
-    device.touchDrop !== deviceSettings.touchDrop;
+    device.touchDrop !== deviceSettings.touchDrop ||
+    device.thumbnails !== deviceSettings.thumbnails;
   const patch: SettingsPatch = {
     ...(theme === settings.theme ? {} : { theme }),
     ...(dateFormat === settings.dateFormat ? {} : { dateFormat }),
@@ -130,6 +131,11 @@ export function SettingsDialog({
         <Button onClick={() => onOpenFileTypes(current)}>{t("fileTypes.open")}</Button>
       </div>
       <FieldGroup label={t("settings.device")} boxed>
+        <Checkbox
+          label={t("settings.thumbnails")}
+          checked={device.thumbnails}
+          onCheckedChange={(thumbnails) => setDevice({ ...device, thumbnails })}
+        />
         <Field label={t("settings.layout")}>
           <Select
             value={device.layout}

@@ -15,6 +15,8 @@ export {
   createPluginHarness,
   type HarnessCommandRequest,
   type HarnessOperationRequest,
+  type HarnessRendition,
+  type HarnessRenditionRequest,
   type PluginHarness,
   type PluginHarnessOptions,
 } from "./testing/harness.ts";

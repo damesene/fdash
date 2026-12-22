@@ -27,6 +27,8 @@ import type {
   PathSegment,
   ProgressUpdate,
   Question,
+  Rendition,
+  RenditionRequest,
   SettingProblem,
   StreamId,
   TaskRequest,
@@ -263,6 +265,21 @@ export interface GuestOperations {
   run(call: CallInfo, request: OperationRequest): void | Promise<void>;
 }
 
+/**
+ * Renditions (manifest `contributes.renditions`, capability `renditions`, ADR-0034): a smaller
+ * raster image of a file, made in the plugin host. The core numbers the file like a mount and
+ * serves `source.read` of it until the call returns; the plugin answers the image on a stream and,
+ * optionally, a placeholder computed from the small image it holds, so the file is decoded once.
+ * Expected failures (`unsupported`, `invalid-input`: a broken, too large or unsupported file) are
+ * remembered by the core until the file or the plugin changes.
+ *
+ * Guest interface `renditions` (a plugin export).
+ * Requests fail with a `PluginError` (a rejected promise, or an error thrown by a plugin).
+ */
+export interface GuestRenditions {
+  render(call: CallInfo, request: RenditionRequest): Rendition | Promise<Rendition>;
+}
+
 /** Everything the host offers a plugin (imports of the world `base`). */
 export interface PluginHostImports {
   log: HostLog;
@@ -286,4 +303,5 @@ export interface PluginGuestExports {
   tasks?: GuestTasks;
   vfs?: GuestVfs;
   operations?: GuestOperations;
+  renditions?: GuestRenditions;
 }

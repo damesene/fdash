@@ -8,6 +8,10 @@ test("draws the File types plugin's icons in the two-line rows", async ({ page }
   writeMediaFiles();
   const app = new FdashApp(page);
   await app.openSingle();
+  // Pictures would show thumbnails in place of their icons (ADR-0034).
+  await app.openSettings();
+  await app.settings.setThumbnails(false);
+  await app.settings.save();
   await app.single.goTo("/work/media");
   await app.single.expectTypeIcons(["a-red.png", "guide.pdf", "song.mp3"], ["album.jpg", "data.bin"]);
 });
@@ -27,7 +31,7 @@ test("shows each file type with its viewers on a phone", async ({ page }) => {
     Viewers: "PDF viewer (default for .pdf)",
   });
   await fileTypes.expectFacts("Text", {
-    Viewers: "Text viewer (default for .txt, .md, .nfo, .srt, .csv); Log viewer (default for .log)",
+    Viewers: "Text viewer (default for .txt, .md, .nfo, .srt, .csv, .ts); Log viewer (default for .log)",
   });
   await fileTypes.close();
   await app.settings.cancel();

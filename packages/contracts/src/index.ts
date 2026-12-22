@@ -3,6 +3,7 @@ export * from "./config.ts";
 export * from "./entries.ts";
 export * as pluginRuntime from "./generated/plugin-runtime.ts";
 export * from "./http/query-string.ts";
+export * from "./http/rendition-routes.ts";
 export * from "./http/route.ts";
 export * from "./http/routes.ts";
 export * from "./ipc/worker-protocol.ts";

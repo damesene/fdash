@@ -45,7 +45,12 @@ async function setup() {
     clock,
     logger,
     offer,
-    limits: { callTimeoutMs: 5_000, idleMs: IDLE_MS, crashPolicy: DEFAULT_CRASH_POLICY },
+    limits: {
+      callTimeoutMs: 5_000,
+      renderTimeoutMs: 15_000,
+      idleMs: IDLE_MS,
+      crashPolicy: DEFAULT_CRASH_POLICY,
+    },
   });
   const call = (pluginId = "echo") => coordinator.call(pluginId, PING, OWNER_IDENTITY);
   return { clock, pool, state, manager, coordinator, call };
@@ -213,6 +218,40 @@ describe("plugin host coordinator", () => {
     expect(coordinator.isActive("echo")).toBe(false);
     pool.deferActivations = false;
     expect((await call()).ok).toBe(true);
+  });
+
+  it("recycles a host without counting a failure, so the next call starts a fresh one (ADR-0034)", async () => {
+    const { pool, call, coordinator, manager } = await setup();
+    await call();
+    await coordinator.recycle("echo");
+    expect(pool.killed).toEqual(["echo"]);
+    expect(coordinator.isActive("echo")).toBe(false);
+    expect((await call()).ok).toBe(true);
+    expect(pool.activated).toEqual(["echo", "echo"]);
+    expect(unwrap(await manager.get("echo")).status).toBe("enabled");
+  });
+
+  it("gives a render its own, longer timeout", async () => {
+    const { pool, coordinator, call } = await setup();
+    await call();
+    const source = { id: 0x8000_0000, source: { read: async () => ok(new Uint8Array()) } } as never;
+    await coordinator.call(
+      "echo",
+      {
+        method: "renditions.render",
+        renditionId: "r",
+        source,
+        sourceName: "a.png" as never,
+        sourceSize: 1,
+        maxEdge: 128,
+        formats: ["webp"],
+      },
+      OWNER_IDENTITY,
+    );
+    expect(pool.calls.map((request) => [request.call.method, request.timeoutMs]).slice(-2)).toEqual([
+      ["commands.invoke", 5_000],
+      ["renditions.render", 15_000],
+    ]);
   });
 
   it("does not count a host it stopped itself as a crash", async () => {

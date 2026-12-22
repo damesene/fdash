@@ -134,6 +134,18 @@ const FileSignatureSchema = z.strictObject({
 });
 
 /**
+ * One content rule of a file type (ADR-0034): `magic`, bytes at offsets within the first 8 KiB that
+ * must all match, or `text: true`, the core's text test (no NUL byte, almost no control
+ * characters). Exactly one of the two (checked with the manifest). Overlapping rules are decided by
+ * `priority` (higher wins, default 50), then by the longer match.
+ */
+const ContentRuleSchema = z.strictObject({
+  magic: z.array(FileSignatureSchema).min(1).max(8).optional(),
+  text: z.literal(true).optional(),
+  priority: z.int().min(0).max(100).default(50),
+});
+
+/**
  * Opens matching files as read-only folders (archives browsed like directories). Detection: the
  * extension, confirmed by a signature when any is declared. The provider is implemented in the
  * plugin's server code.
@@ -186,6 +198,23 @@ const FileTypeContributionSchema = z.strictObject({
   mimeTypes: z.array(MimeTypeSchema).default([]),
   icon: pluginFile("svg", "SVG icon"),
   badge: z.string().min(1).max(4).optional(),
+  /**
+   * Content rules (ADR-0034, content probe): the core reads the first 8 KiB of a file whose
+   * extension is missing or claimed by several types and evaluates them itself; a match outranks
+   * the extension.
+   */
+  content: z.array(ContentRuleSchema).max(16).default([]),
+});
+
+/**
+ * The rendition role (ADR-0034): the plugin makes smaller raster images (thumbnails, screen sizes)
+ * of the files it names by file type or extension (listings carry no MIME type), in its `renditions` export
+ * (capability `renditions`). The core finds providers by this role, never by plugin id.
+ */
+const RenditionContributionSchema = z.strictObject({
+  id: ShortIdSchema,
+  fileTypes: z.array(ShortIdSchema).default([]),
+  extensions: z.array(FileExtensionSchema).default([]),
 });
 
 /**
@@ -224,6 +253,7 @@ export const ContributionsSchema = z
     operations: z.array(OperationContributionSchema).default([]),
     viewers: z.array(ViewerContributionSchema).default([]),
     sidePanels: z.array(SidePanelContributionSchema).default([]),
+    renditions: z.array(RenditionContributionSchema).default([]),
     /** The plugin's settings, edited by the owner (secret string fields are write-only). */
     settings: FormSchemaSchema.optional(),
   })
@@ -238,4 +268,5 @@ export const ContributionsSchema = z
     operations: [],
     viewers: [],
     sidePanels: [],
+    renditions: [],
   });

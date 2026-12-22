@@ -215,6 +215,7 @@ export function AppShell({
             ) : null,
             drag,
             hold,
+            thumbnails: shape.deviceSettings.thumbnails,
           }}
           status={{
             message: notices.status.message(standingMessages(t, data.connected, settingsQuery, keymap)),

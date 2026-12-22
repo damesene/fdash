@@ -114,6 +114,70 @@ viewer renditions before 0.9. A half-day feasibility check of a WebAssembly code
 the Squoosh codecs) inside the plugin sandbox comes first; if it fails, pure JavaScript decoders
 with a megapixel limit take its place. Further formats and providers stay in phase 2.
 
+## Amendment: codec choice (owner 2026-12-22)
+
+The spike (`spikes/image-codec/README.md`) measured `wasm-vips` about four times faster than the
+Squoosh codecs and at about half their memory, but libvips needs worker threads and a worker
+started with `execArgv: []` runs outside Node's permission model. The owner chose `wasm-vips`
+under a narrow exception that only the core grants:
+
+- `--allow-worker` (and the hello capability `wasm.threads`) go to one plugin process only: the
+  built-in renditions plugin, recognised by an allowlist of its id **and** the SHA-256 of its
+  installed package (`manifest.json` and the `.js`, `.mjs`, `.cjs` and `.wasm` files of `dist`),
+  taken from the copy shipped in the app folder when the server starts and recomputed each time
+  the host starts. A manifest never obtains it: `wasm.threads` is not among the capabilities the
+  core offers to every plugin, a third-party plugin naming it in `uses` gets neither the flag nor
+  the capability, and a changed package of the built-in plugin loses both (with a warning).
+- The plugin keeps the Squoosh codecs (`@jsquash/jpeg`, `png`, `webp`, `resize`) behind the same
+  codec interface. It uses them when the core did not grant worker threads or `wasm-vips` does not
+  load, so a mismatch degrades to slower thumbnails, never to none.
+- Proven by `apps/server/src/plugins/plugin-renditions.process.test.ts` (trusted host renders with
+  worker threads; a changed package and a third-party plugin run without `--allow-worker`) and
+  `fork-plugin-host-pool.process.test.ts`.
+
+Measured with the built plugin under the plugin host's permission flags (12 MP JPEG of 8.6 MB,
+Node 26.15, a shared and loaded machine, so absolute times vary): `wasm-vips` first 256 px
+thumbnail about 0.8 to 1.2 s including loading the library, then about 0.46 s; peak RSS about
+230 to 350 MB. Squoosh first thumbnail about 1.5 to 3.0 s, then about 1.5 to 1.9 s; peak RSS about
+520 to 775 MB.
+
+## Amendment: as built in phase 1 (2026-12-22)
+
+Where phase 1 differs from the text above, and why:
+
+- **The core picks the bucket.** Clients send the longest edge they show (`POST /fs/hints` `edge`);
+  the size policy maps it to 128, 256, 512, 1024 or 2048. The list always asks 128 (a 32 px icon at
+  a pixel ratio of 4), so every density shares one rendition.
+- **Where renditions run.** In the plugin's host process, under the same permission flags as every
+  plugin process (not a separate sandbox process): one render at a time per plugin, a call timeout
+  (`renditions.renderTimeoutSeconds`, default 15), and the host is started afresh after a failed or
+  hanging call. A restart above a memory threshold is not built: the host has no memory reading of
+  its child yet (open, see STATUS).
+- **Matching.** The rendition role names extensions and file types, not MIME types (listings carry
+  none).
+- **Tokens.** A rendition URL carries an HMAC token of the user, path, size, mtime, plugin version
+  and bucket, without expiry, so the bytes can be cached as immutable; a changed file or plugin
+  gives a new token, a stale one answers `NOT_FOUND`. The signing key is made at each start, so
+  browsers fetch again after a restart (from the core's cache).
+- **Failures.** `unsupported`, `invalidInput` and `notFound` from the plugin are cached as failures
+  (the hint says `failed`); the plugin's limits (64 MiB input, 24 megapixels) answer `unsupported`
+  as the plugin error codes have no "too large". `GET /fs/rendition` answers 501 for them, cached
+  for five minutes. A truncated JPEG is not a failure with `wasm-vips`: libvips draws what it
+  could decode.
+- **EXIF fast path.** A JPEG's embedded thumbnail is used when it is at least the bucket's size and
+  has the photo's shape (within 2 %); the ThumbHash is computed from the rendered image.
+- **Probe.** The list probes visible rows (neutral icon until the answer); opening a file, Info and
+  the File types page do not use the probe yet, and the viewer choice takes a probed type only
+  where it is passed (`viewersFor` `contentType`). `.ts` is declared by both Video and Text, so an
+  unprobed `.ts` opens in the text viewer as before.
+- **List thumbnails are core list behaviour** behind the device setting, not a feature module
+  (ADR-0031): the row's picture replaces its icon inside ui-kit `FileList`, which has no extension
+  point for row decorations; the setting is the switch.
+- **Viewer use is not built** in phase 1: it needs a frame call that was being changed at the same
+  time (open, see STATUS).
+
+## Alternatives considered
+
 - **Plugin-registered HTTP functions** (a plugin declares its own endpoint, the core forwards
   requests): most general, but every plugin would handle caching, limits, access and response
   formats itself, and the attack surface grows with each plugin. Rejected.

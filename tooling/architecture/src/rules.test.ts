@@ -274,6 +274,12 @@ function buildCases(): Case[] {
       });
     }
   }
+  // A plugin's Vite config is build tooling: it may read files (positive control).
+  cases.push({
+    file: `${dirOf("plugins")}/vite.config.ts`,
+    content: `import { readFile } from "node:fs/promises";\nexport const used = readFile;\n`,
+    rule: undefined,
+  });
   return cases;
 }
 

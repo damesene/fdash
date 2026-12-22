@@ -4,6 +4,7 @@ import { userDataRoutes } from "../user-data/user-data-routes.ts";
 import { fileRoutes } from "./file-routes.ts";
 import { jobRoutes } from "./job-routes.ts";
 import { pluginRoutes } from "./plugin-routes.ts";
+import { renditionRoutes } from "./rendition-routes.ts";
 import type { RouteContract } from "./route.ts";
 import { userRoutes } from "./user-routes.ts";
 
@@ -27,6 +28,7 @@ export const routes = {
   ...fileRoutes,
   ...jobRoutes,
   ...pluginRoutes,
+  ...renditionRoutes,
 
   getRestartState: { method: "GET", path: "/system/restart", response: RestartStateSchema, mutating: false },
   requestRestart: {

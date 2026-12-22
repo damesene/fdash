@@ -65,6 +65,16 @@ export interface HarnessOperationRequest {
   readonly outputKind?: pluginRuntime.OutputKind;
 }
 
+export interface HarnessRenditionRequest {
+  readonly sourceName?: string;
+  /** 256 by default. */
+  readonly maxEdge?: number;
+  /** `["webp", "jpeg", "png"]` by default. */
+  readonly formats?: readonly pluginRuntime.RasterFormat[];
+}
+
+export type HarnessRendition = Omit<pluginRuntime.Rendition, "bytes"> & { readonly bytes: Uint8Array };
+
 /**
  * A plugin's server module run in memory with the harness playing fdash (a fake host with fake
  * files, key-value store, settings, HTTP and streams). It calls the plugin as fdash does, over the
@@ -87,6 +97,15 @@ export interface PluginHarness {
   validateSettings(settings: JsonValue): Promise<pluginRuntime.SettingProblem[]>;
   /** Opens `source` with a VFS provider (its manifest id) as fdash mounts an archive. */
   mount(providerId: string, source: Uint8Array, sourceName?: string): Promise<HarnessMount>;
+  /**
+   * Makes a rendition of `source` (a manifest `contributes.renditions` id), as fdash asks for a
+   * thumbnail: the image's bytes collected from the stream the plugin writes.
+   */
+  render(
+    renditionId: string,
+    source: Uint8Array,
+    request?: HarnessRenditionRequest,
+  ): Promise<HarnessRendition>;
   /** Runs an operation; its output files are in {@link written} when it resolves. */
   operation(operationId: string, request: HarnessOperationRequest): Promise<void>;
   /** Aborts every call in progress (as a cancelled job does). */
@@ -217,6 +236,26 @@ export function createPluginHarness(plugin: PluginModule, options: PluginHarness
       ),
     mount: (providerId, source, sourceName = "source") =>
       mountOf({ providerId, source, sourceName, record, streams, invoke, vfs: () => exported("vfs") }),
+    async render(renditionId, source, request = {}) {
+      const sourceId = 0x8000_0000 + record.sources.size;
+      record.sources.set(sourceId, source);
+      const full = {
+        renditionId,
+        source: sourceId,
+        sourceName: { tag: "text" as const, val: request.sourceName ?? "source" },
+        sourceSize: source.length,
+        maxEdge: request.maxEdge ?? 256,
+        formats: [...(request.formats ?? ["webp", "jpeg", "png"])],
+      };
+      try {
+        const made = await invoke("renditions.render", [full], (call) =>
+          exported("renditions").render(call, full),
+        );
+        return { ...made, bytes: await streams.collect(made.bytes) };
+      } finally {
+        record.sources.delete(sourceId);
+      }
+    },
     async operation(operationId, request) {
       const full = {
         operationId,

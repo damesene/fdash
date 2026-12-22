@@ -44,6 +44,7 @@ export function testPluginManifest(
       operations: [],
       viewers: [],
       sidePanels: [],
+      renditions: [],
     },
     ...overrides,
   };

@@ -218,6 +218,15 @@ export interface CoreClient {
     columnId: string,
     request: RouteBody<typeof routes.computePluginColumn>,
   ): Promise<ClientResult<RouteResponse<typeof routes.computePluginColumn>>>;
+  /**
+   * Placeholders, rendition states and content probes for the rows a list shows (ADR-0034, API
+   * 5.3.0): one batch per block of rows, never part of the listing.
+   */
+  fileHints(
+    request: RouteBody<typeof routes.fileHints>,
+  ): Promise<ClientResult<RouteResponse<typeof routes.fileHints>>>;
+  /** The URL of a rendition a hint's token names (immutable: it changes with the file). */
+  renditionUrl(token: string): string;
   /** Closes a plugin form unanswered. */
   cancelPluginForm(pluginId: string, formId: string): Promise<ClientResult<null>>;
   /**

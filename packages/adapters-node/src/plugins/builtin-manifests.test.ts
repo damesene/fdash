@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { evaluateWhen, isWellKnownCategory, parseWhen, type WhenValue, whenKeys } from "@fdash-app/contracts";
+import { hexBytes, probeContent } from "@fdash-app/domain";
 import { describe, expect, it } from "vitest";
 import { manifestFromJson, unknownWhenKeys } from "./manifest-mapping.ts";
 import { sanitizeSvgIcon } from "./svg-icon.ts";
@@ -128,4 +129,46 @@ describe("built-in plugin commands on every deployment (brief 14.1 items 7 and 9
       expect(shownSomewhere).toBe(true);
     },
   );
+});
+
+describe("the default file types' content rules (ADR-0034)", () => {
+  const manifest = manifestFromJson(
+    JSON.parse(readFileSync(join(plugins, "file-types", "manifest.json"), "utf8")),
+  );
+  const types = manifest.ok ? manifest.value.contributes.fileTypes : [];
+  /** The candidates as the core builds them: the types declaring the extension, else all. */
+  const probe = (extension: string, head: Uint8Array) => {
+    const claiming = types.filter((type) => type.extensions.includes(extension));
+    return probeContent(
+      head,
+      (claiming.length > 0 ? claiming : types).map((type) => ({
+        id: type.id,
+        rules: type.content.map((rule) =>
+          rule.magic === undefined
+            ? { kind: "text" as const, priority: rule.priority }
+            : {
+                kind: "magic" as const,
+                priority: rule.priority,
+                magic: rule.magic.map((part) => ({ offset: part.offset, bytes: hexBytes(part.hex) })),
+              },
+        ),
+      })),
+    );
+  };
+  const bytes = (...parts: [number, number[]][]) => {
+    const head = new Uint8Array(600);
+    for (const [at, values] of parts) head.set(values, at);
+    return head;
+  };
+
+  it("tells an MPEG transport stream from TypeScript, and types files without an extension", () => {
+    expect(probe(".ts", bytes([0, [0x47]], [188, [0x47]], [376, [0x47]]))).toBe("video");
+    expect(probe(".ts", new TextEncoder().encode("export const answer = 42;\n"))).toBe("text");
+    expect(probe("", new TextEncoder().encode("Read me first.\n"))).toBe("text");
+    expect(probe("", bytes([0, [0xff, 0xd8, 0xff]]))).toBe("image");
+    expect(probe("", bytes([0, [0x25, 0x50, 0x44, 0x46]]))).toBe("document");
+    expect(probe("", bytes([0, [0x50, 0x4b, 0x03, 0x04]]))).toBe("archive");
+    expect(probe("", bytes([0, [0x52, 0x49, 0x46, 0x46]], [8, [0x57, 0x45, 0x42, 0x50]]))).toBe("image");
+    expect(probe("", bytes())).toBeUndefined();
+  });
 });

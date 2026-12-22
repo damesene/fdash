@@ -25,6 +25,7 @@ import {
   type PluginShutdownDeps,
   type PluginStateRepository,
   PluginTasks,
+  type RenditionCache,
   RestartCoordinator,
   type RootRegistry,
   RootResolver,
@@ -36,7 +37,7 @@ import {
   type WorkerPool,
 } from "@fdash-app/application";
 import { USER_DATA_DEFINITIONS, type UserDataDefinition } from "@fdash-app/contracts";
-import { OWNER_IDENTITY } from "@fdash-app/domain";
+import { OWNER_IDENTITY, type RenditionLimits } from "@fdash-app/domain";
 
 /** Limits from `fdash.yaml` the core enforces. */
 interface CoreLimits {
@@ -94,6 +95,10 @@ export interface PluginDependencies {
   readonly kv?: Pick<PluginKvStore, "deletePlugin">;
   /** Plugin settings the owner edits (brief 8.8); without it the settings routes are `UNSUPPORTED`. */
   readonly settings?: PluginSettingsRepository;
+  /** Renditions made by plugins (ADR-0034); without it nothing is kept between requests. */
+  readonly renditionCache?: RenditionCache;
+  /** Input size cap for renditions; the domain's defaults when not given. */
+  readonly renditionLimits?: RenditionLimits;
 }
 
 /** How long a mounted archive nobody uses stays open (brief 5.3). */
@@ -249,6 +254,11 @@ export function createCore(deps: CoreDependencies): Core {
       pluginAssets: deps.plugins.assets,
       urlSigner: deps.plugins.urlSigner,
       ...(deps.plugins.settings === undefined ? {} : { pluginSettings: deps.plugins.settings }),
+      ...(deps.plugins.renditionCache === undefined ? {} : { renditionCache: deps.plugins.renditionCache }),
+      ...(deps.plugins.renditionLimits === undefined
+        ? {}
+        : { renditionLimits: deps.plugins.renditionLimits }),
+      logger: deps.logger,
     }),
   };
 }

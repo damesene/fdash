@@ -239,6 +239,36 @@ const PROBES: Record<keyof UseCases, Probe> = {
         0,
       ),
     ),
+  getFileHints: async (useCases) =>
+    denied(
+      await useCases.getFileHints.execute(
+        OWNER_IDENTITY,
+        [{ path: file, probe: true, rendition: true }],
+        128,
+      ),
+    ),
+  readRendition: async (useCases) => {
+    // The token of an allowed hints request; under deny-all a token made by hand for the same file.
+    const hints = await useCases.getFileHints.execute(OWNER_IDENTITY, [{ path: file, rendition: true }], 128);
+    const hint = hints.ok ? hints.value[0]?.rendition : undefined;
+    const token =
+      hint !== undefined && "token" in hint
+        ? hint.token
+        : new FakeUrlSigner().sign(
+            JSON.stringify({
+              v: "r1",
+              p: file.toString(),
+              u: "owner",
+              s: 1,
+              m: 0,
+              g: PLUGIN,
+              n: "1.0.0",
+              r: "text",
+              e: 128,
+            }),
+          );
+    return denied(await useCases.readRendition.execute(token));
+  },
   readContentByCapability: async (useCases) =>
     denied(
       await useCases.readContentByCapability.execute(
@@ -349,6 +379,7 @@ async function build(decision: "allow" | "deny") {
             ],
             settings: { type: "object", properties: { greeting: { type: "string" } } },
             columns: [{ id: "checksum.size", title: "Size", type: "number" }],
+            renditions: [{ id: "text", fileTypes: [], extensions: [".txt"] }],
             viewers: [
               {
                 id: `${PLUGIN}.view`,
@@ -362,7 +393,7 @@ async function build(decision: "allow" | "deny") {
             ],
           },
           permissions: { fs: "read", network: [] },
-          capabilities: { requires: [], uses: ["operation.download"] },
+          capabilities: { requires: [], uses: ["operation.download", "renditions"] },
         }),
       ),
     ]),
@@ -410,7 +441,16 @@ async function build(decision: "allow" | "deny") {
                 }
               : call.method === "columns.compute"
                 ? call.entries.map(() => 1)
-                : { type: "none" },
+                : call.method === "renditions.render"
+                  ? {
+                      format: "webp",
+                      width: 1,
+                      height: 1,
+                      bytes: (async function* () {
+                        yield new Uint8Array([1]);
+                      })(),
+                    }
+                  : { type: "none" },
           ) as never,
       },
       pluginAssets: new InMemoryPluginAssetReader().seed(`/plugins/${PLUGIN}`, "ui/index.html", "<p>"),

@@ -162,6 +162,10 @@ export class HttpCoreClient extends HttpPluginCalls implements CoreClient {
     return `${this.#baseUrl}${API_PREFIX}${routes.content.path}${encodeQuery({ path, disposition })}`;
   }
 
+  renditionUrl(token: string): string {
+    return `${this.#baseUrl}${API_PREFIX}${routes.renditionContent.path}${encodeQuery({ token })}`;
+  }
+
   pluginAssetUrl(pluginId: string, version: string, file: string): string {
     const parts = [pluginId, version].map(encodeURIComponent).join("/");
     const encodedFile = file.split("/").map(encodeURIComponent).join("/");

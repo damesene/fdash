@@ -92,6 +92,7 @@ export { Modal, type ModalProps } from "./modal.tsx";
 export { PathBar, type PathBarProps, type PathCrumb } from "./path-bar.tsx";
 export { ProgressBar, type ProgressBarProps } from "./progress-bar.tsx";
 export { PullIndicator, type PullIndicatorProps, type PullPhase } from "./pull-indicator.tsx";
+export type { RowThumbnailImage } from "./row-thumbnail.tsx";
 export { SearchField, type SearchFieldProps } from "./search-field.tsx";
 export { Sheet, type SheetProps } from "./sheet.tsx";
 export {

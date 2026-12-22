@@ -2,6 +2,7 @@ import { HoldIndicator } from "@fdash-app/ui-kit";
 import type { HoldIndicator as Hold } from "@fdash-app/web-core";
 import type { ReactNode } from "react";
 import { DragLayer, type DragLayerProps } from "../../features/drag/drag-layer.tsx";
+import { ListThumbnailsProvider } from "../../features/plugins/list-thumbnails-context.tsx";
 
 /** The shell's parts every layout shows in the same place, built by the app shell. */
 export interface ShellFrameSlots {
@@ -11,6 +12,8 @@ export interface ShellFrameSlots {
   readonly drag: Omit<DragLayerProps, "children">;
   /** The ring at the pointer while the right button is held on a row (web-core `holdIndicator`). */
   readonly hold: Hold | null;
+  /** File lists show thumbnails (the device setting, ADR-0034), for every list of the layout. */
+  readonly thumbnails: boolean;
 }
 
 export interface ShellFrameProps {
@@ -38,13 +41,15 @@ export function ShellFrame({ slots, header, bar, children, below = (parts) => pa
     <>
       <DragLayer {...slots.drag}>
         {header}
-        {below(
-          <>
-            {slots.top}
-            {children}
-            {bar}
-          </>,
-        )}
+        <ListThumbnailsProvider enabled={slots.thumbnails}>
+          {below(
+            <>
+              {slots.top}
+              {children}
+              {bar}
+            </>,
+          )}
+        </ListThumbnailsProvider>
       </DragLayer>
       {slots.hold === null ? null : (
         <HoldIndicator

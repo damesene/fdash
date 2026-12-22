@@ -32,6 +32,12 @@ export interface ViewerQuery {
   readonly fileTypes: FileTypeTable;
   /** The user's choices: extension (`.log`) to viewer id (user setting `defaultViewers`). */
   readonly choices: Readonly<Record<string, string>>;
+  /**
+   * The file's type by its content, once the probe answered (ADR-0034); it replaces the type by
+   * extension, and a viewer declaring file types without it no longer matches by extension (a
+   * `.ts` that is a video leaves the text viewer). Absent: by extension.
+   */
+  readonly contentType?: string;
 }
 
 /**
@@ -44,14 +50,17 @@ export interface ViewerQuery {
 export function viewersFor(plugins: readonly PluginDto[], query: ViewerQuery): ViewerMatches {
   const { name } = query;
   const mimeType = mimeTypeOf(name);
-  const typeId = resolveFileType(name, query.fileTypes)?.id;
+  const typeId = query.contentType ?? resolveFileType(name, query.fileTypes)?.id;
+  const { contentType } = query;
   const ranked = plugins
     .filter((plugin) => plugin.status === "enabled")
     .flatMap((plugin) =>
       (plugin.viewers ?? []).flatMap((viewer, order) => {
         if (query.input === "coarse" && !viewer.mobile) return [];
+        const otherType =
+          contentType !== undefined && viewer.fileTypes.length > 0 && !viewer.fileTypes.includes(contentType);
         const rank =
-          matchedExtension(name, viewer.extensions) !== undefined
+          !otherType && matchedExtension(name, viewer.extensions) !== undefined
             ? MATCH_RANK.extension
             : Math.max(
                 mimeRank(mimeType, viewer.mimeTypes),

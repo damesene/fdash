@@ -35,4 +35,5 @@ world plugin {
   export tasks;
   export vfs;
   export operations;
+  export renditions;
 }

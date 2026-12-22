@@ -9,7 +9,7 @@ import type {
   TemplateOperation,
   VfsPath,
 } from "@fdash-app/domain";
-import type { PluginPermissions } from "./plugins/plugin-manifest.ts";
+import type { ManifestContentRule, PluginPermissions } from "./plugins/plugin-manifest.ts";
 
 /**
  * Plugin types as the core sees them. The plugin runtime interface (`pluginRuntime` in
@@ -50,12 +50,22 @@ export interface PluginView extends Plugin {
    * from one that cannot (m6-plan item 17); none for an invalid manifest.
    */
   readonly vfsProviders: readonly PluginVfsProviderSummary[];
+  /** Its rendition role (ADR-0034); none for an invalid manifest. */
+  readonly renditions: readonly PluginRenditionDeclaration[];
 }
 
 /** A VFS provider as listed: its full id, label and extensions (lower case, with the dot). */
 interface PluginVfsProviderSummary {
   readonly id: string;
   readonly label: string;
+  readonly extensions: readonly string[];
+}
+
+/** The files a plugin makes renditions of (ADR-0034): by file type id or extension. */
+interface PluginRenditionDeclaration {
+  /** The id from the manifest, without the plugin id. */
+  readonly id: string;
+  readonly fileTypes: readonly string[];
   readonly extensions: readonly string[];
 }
 
@@ -86,6 +96,8 @@ interface PluginFileTypeDeclaration {
   readonly mimeTypes: readonly string[];
   readonly iconSvg: string;
   readonly badge?: string;
+  /** Content rules (ADR-0034); empty when the type declares none. */
+  readonly content: readonly ManifestContentRule[];
 }
 
 /**

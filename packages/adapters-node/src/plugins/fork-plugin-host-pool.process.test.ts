@@ -18,7 +18,7 @@ import {
 import { OWNER_USER_ID } from "@fdash-app/domain";
 import { describe, expect, it } from "vitest";
 import { SYSTEM_POOL_TIMERS } from "../process/system-pool-timers.ts";
-import { ForkPluginHostPool } from "./fork-plugin-host-pool.ts";
+import { ForkPluginHostPool, type ForkPluginHostPoolOptions } from "./fork-plugin-host-pool.ts";
 
 /** A plugin host process played by the test over an in-memory link. */
 class FakeHost implements ManagedProcess {
@@ -97,7 +97,10 @@ interface RpcMessage {
   readonly result?: unknown;
 }
 
-function setup(answer: (host: FakeHost, message: RpcMessage) => void = replyAsPlugin) {
+function setup(
+  answer: (host: FakeHost, message: RpcMessage) => void = replyAsPlugin,
+  extra: Partial<ForkPluginHostPoolOptions> = {},
+) {
   const hosts: FakeHost[] = [];
   const specs: ProcessSpec[] = [];
   const events: PluginHostEvent[] = [];
@@ -120,6 +123,7 @@ function setup(answer: (host: FakeHost, message: RpcMessage) => void = replyAsPl
     handshakeTimeoutMs: 100,
     stopGraceMs: 20,
     store: new PluginStore({ kv, settings: new InMemoryPluginSettingsRepository() }),
+    ...extra,
   });
   pool.onEvent((event) => events.push(event));
   return { pool, hosts, specs, events, kv };
@@ -184,6 +188,129 @@ describe("ForkPluginHostPool", () => {
         allowWorkers: false,
       },
     });
+  });
+
+  it("lets only a trusted built-in with the recorded digest start workers, and tells it so (ADR-0034)", async () => {
+    const hellos: unknown[] = [];
+    const { pool, specs } = setup(
+      (host, message) => {
+        if (message.method === "lifecycle.hello") hellos.push((message.params as { hello: unknown }).hello);
+        replyAsPlugin(host, message);
+      },
+      {
+        trustedWorkerPlugins: [{ pluginId: "renditions", sha256: "good" }],
+        digestOf: async (location) => (location === "/app/plugins/renditions" ? "good" : "bad"),
+      },
+    );
+    // The trusted id at its built location; the same id elsewhere (an installed copy); another id.
+    await pool.activate(spec({ pluginId: "renditions", location: "/app/plugins/renditions" }));
+    await pool.activate(spec({ pluginId: "renditions", location: "/config/plugins/renditions" }));
+    await pool.activate(spec({ pluginId: "echo", location: "/app/plugins/renditions" }));
+    expect(specs.map((processSpec) => processSpec.permissions?.allowWorkers)).toEqual([true, false, false]);
+    expect(hellos.map((hello) => (hello as { capabilities: string[] }).capabilities)).toEqual([
+      ["commands", "wasm.threads"],
+      ["commands"],
+      ["commands"],
+    ]);
+  });
+
+  it("never grants workers when the digest cannot be computed or nothing is trusted", async () => {
+    const failing = setup(replyAsPlugin, {
+      trustedWorkerPlugins: [{ pluginId: "renditions", sha256: "good" }],
+      digestOf: async () => {
+        throw new Error("unreadable");
+      },
+    });
+    await failing.pool.activate(spec({ pluginId: "renditions" }));
+    const plain = setup();
+    await plain.pool.activate(spec({ pluginId: "renditions" }));
+    expect(
+      [...failing.specs, ...plain.specs].map((processSpec) => processSpec.permissions?.allowWorkers),
+    ).toEqual([false, false]);
+  });
+
+  it("renders: serves the file to the plugin's source.read and claims the image stream it names", async () => {
+    const renderer = (host: FakeHost, message: RpcMessage) => {
+      if (message.method !== "renditions.render") return replyAsPlugin(host, message);
+      const arrived = new Map<number, IncomingBinaryStream>();
+      host.host.onStream((stream) => arrived.set(stream.id, stream));
+      const params = message.params as unknown as {
+        call: { id: number };
+        request: { source: number; formats: string[] };
+      };
+      const answered = async (read: RpcMessage) => {
+        while (!arrived.has(Number(read.result))) await new Promise((resolve) => setTimeout(resolve, 1));
+        const incoming = arrived.get(Number(read.result)) ?? [];
+        const source: number[] = [];
+        for await (const chunk of incoming) source.push(...chunk);
+        const out = host.host.openStream();
+        await out.write(Uint8Array.from(source.reverse()));
+        await out.end();
+        const format = params.request.formats.includes("webp") ? "webp" : "gif";
+        host.host.send({
+          jsonrpc: "2.0",
+          id: message.id,
+          result: {
+            format,
+            width: 2,
+            height: 1,
+            placeholder: { format: "thumbhash", value: "AQI=" },
+            bytes: out.id,
+          },
+        });
+      };
+      host.host.onMessage((answer) => {
+        if ((answer as RpcMessage).id === 7_000) void answered(answer as RpcMessage);
+      });
+      host.host.send({
+        jsonrpc: "2.0",
+        id: 7_000,
+        method: "source.read",
+        params: { call: params.call.id, mount: params.request.source, offset: 0, length: 16 },
+      });
+    };
+    const { pool } = setup(renderer);
+    await pool.activate(spec());
+    const render = (formats: readonly ("webp" | "png")[]) =>
+      pool.call({
+        pluginId: "echo",
+        call: {
+          method: "renditions.render",
+          renditionId: "image",
+          source: {
+            id: 0x8000_0001,
+            source: {
+              read: async () => ({
+                ok: true,
+                value: (async function* () {
+                  yield new Uint8Array([1, 2, 3]);
+                })(),
+              }),
+            },
+          },
+          sourceName: "a.png" as never,
+          sourceSize: 3,
+          maxEdge: 128,
+          formats,
+        },
+        caller,
+        timeoutMs: 1_000,
+      });
+    const made = await render(["webp"]);
+    if (!made.ok) throw new Error(JSON.stringify(made.error));
+    expect({ ...made.value, bytes: undefined }).toEqual({
+      format: "webp",
+      width: 2,
+      height: 1,
+      placeholder: { format: "thumbhash", value: "AQI=" },
+      bytes: undefined,
+    });
+    const bytes: number[] = [];
+    for await (const chunk of made.value.bytes) bytes.push(...chunk);
+    expect(bytes).toEqual([3, 2, 1]);
+    // An answer in a format the core did not ask for is refused.
+    const refused = await render(["png"]);
+    expect(refused.ok ? undefined : refused.error.code).toBe("PLUGIN_ERROR");
   });
 
   it("sends the hello with context host and the plugin id", async () => {

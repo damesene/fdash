@@ -1,6 +1,15 @@
 export type { Brand } from "./brand.ts";
 export { CONFLICT_POLICIES, type ConflictPolicy, type ConflictResolution, numberedName } from "./conflict.ts";
 export {
+  CONTENT_PROBE_BYTES,
+  type ContentCandidate,
+  type ContentRule,
+  hexBytes,
+  looksLikeText,
+  type MagicBytes,
+  probeContent,
+} from "./content-probe.ts";
+export {
   createDownloadJob,
   type DownloadInterruption,
   type DownloadRun,
@@ -146,6 +155,16 @@ export {
   formDefaults,
   secretFields,
 } from "./plugin-form.ts";
+export {
+  DEFAULT_RENDITION_LIMITS,
+  isRenditionBucket,
+  RENDITION_BUCKETS,
+  RENDITION_FORMATS,
+  type RenditionBucket,
+  type RenditionFormat,
+  type RenditionLimits,
+  renditionBucketFor,
+} from "./rendition-size-policy.ts";
 export { andThen, type Err, err, mapResult, type Ok, ok, type Result, unwrap } from "./result.ts";
 export type { Root, RootCapabilities } from "./root.ts";
 export {

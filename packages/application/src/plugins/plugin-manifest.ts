@@ -62,7 +62,15 @@ export interface PluginContributions {
     /** Sanitised markup of `icon`, once the discovery read it. */
     readonly iconSvg?: string | undefined;
     readonly badge?: string | undefined;
+    /** Content rules (ADR-0034, content probe); empty when the type declares none. */
+    readonly content: readonly ManifestContentRule[];
   })[];
+  /** The rendition role (ADR-0034): the files the plugin makes renditions of. */
+  readonly renditions: readonly {
+    readonly id: string;
+    readonly fileTypes: readonly string[];
+    readonly extensions: readonly string[];
+  }[];
   readonly vfsProviders: readonly {
     readonly id: string;
     readonly label: string;
@@ -87,4 +95,11 @@ export interface PluginContributions {
   readonly sidePanels: readonly (Contribution & { readonly page: string; readonly mobile: boolean })[];
   /** The plugin's settings, edited by the owner (brief 8.8); secret fields are write-only. */
   readonly settings?: FormSchema | undefined;
+}
+
+/** A content rule as the manifest declares it: magic bytes in lower-case hex, or the text test. */
+export interface ManifestContentRule {
+  readonly priority: number;
+  readonly magic?: readonly { readonly offset: number; readonly hex: string }[] | undefined;
+  readonly text?: true | undefined;
 }
