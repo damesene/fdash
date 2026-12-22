@@ -65,7 +65,6 @@ export interface ShellContextDeps {
   readonly clipboard: ClipboardActions;
   readonly jobs: readonly JobDto[];
   readonly runJobAction: (jobId: string, action: JobActionKind) => Promise<CoreClientError | null>;
-  readonly clearFinishedJobs: () => Promise<CoreClientError | null>;
   readonly toggleJobs: () => void;
   readonly toggleJobsPin: () => void;
   readonly showJob: (jobId: string) => void;
@@ -218,12 +217,6 @@ export function useShellContext(deps: ShellContextDeps) {
     },
     runJobAction: (jobId, action) => {
       void deps.runJobAction(jobId, action).then((error) => {
-        if (error !== null)
-          deps.status.post(t("jobs.actionFailed", { message: errorText(t, error) }), "error");
-      });
-    },
-    clearFinishedJobs: () => {
-      void deps.clearFinishedJobs().then((error) => {
         if (error !== null)
           deps.status.post(t("jobs.actionFailed", { message: errorText(t, error) }), "error");
       });

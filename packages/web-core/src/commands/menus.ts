@@ -3,7 +3,6 @@
  * shows them and runs the chosen id through the command registry; what is listed is decided here.
  */
 
-import { type CommandCategory, groupByCategory } from "../features/command-categories/index.ts";
 import { ENABLED_MODULES } from "../modules/registry.ts";
 import {
   type ActionBarItem,
@@ -13,7 +12,9 @@ import {
   SORT_COMMAND_IDS,
 } from "./action-bar.ts";
 import type { ActionBarMode, ActionBarOrder } from "./action-bar-order.ts";
+import type { CommandGroup } from "./command-group.ts";
 import type { CommandLook } from "./command-look.ts";
+import { groupEntries } from "./group-entries.ts";
 import { PATH_MENU_COMMAND_IDS, TAB_MENU_COMMAND_IDS } from "./tab-commands.ts";
 
 /**
@@ -71,8 +72,8 @@ export interface MenuState {
    * those the user put in the mode's action bar list (they show at their place there).
    */
   readonly pluginCommandIds?: readonly string[];
-  /** The category whose submenu lists a plugin command (`Command.category`); none: flat. */
-  readonly categoryOf?: (commandId: string) => CommandCategory | undefined;
+  /** The group whose submenu lists a plugin command (`Command.group`); none: flat. */
+  readonly groupOf?: (commandId: string) => CommandGroup | undefined;
   /** The title a look shows (translated), for sorting the plugins' entries; default its own text or key. */
   readonly titleOf?: (look: CommandLook) => string;
 }
@@ -182,8 +183,8 @@ export type MenuEntry = MenuCommandEntry | MenuSubmenuEntry;
 
 /**
  * The items a menu shows: the core's commands (`menuCommandIds`), then, after a separator, the
- * plugins' entries, sorted by title, a category with two or more commands as a submenu
- * (`features/command-categories`). Each command with whether it can run now and the shortcut hint
+ * plugins' entries, sorted by title, a group with two or more commands as a submenu
+ * (`groupEntries`; modules assign the groups). Each command with whether it can run now and the shortcut hint
  * from the keymap (`chordsOf`, the first chord bound to the command).
  */
 export function menuEntries(
@@ -199,16 +200,16 @@ export function menuEntries(
     enabled: state.isEnabled(commandId),
     shortcut: chordsOf(commandId)[0] ?? null,
   });
-  const grouped = groupByCategory(
-    plugins.map((commandId) => ({ ...entry(commandId), category: state.categoryOf?.(commandId) })),
+  const grouped = groupEntries(
+    plugins.map((commandId) => ({ ...entry(commandId), group: state.groupOf?.(commandId) })),
     state.titleOf ?? ((look) => look.title ?? look.titleKey),
   ).map((part): MenuEntry => {
-    if (part.kind === "item") return withoutCategory(part.item);
+    if (part.kind === "item") return withoutGroup(part.item);
     return {
       kind: "submenu",
-      id: part.category.id,
-      look: part.category.look,
-      children: part.items.map(withoutCategory),
+      id: part.group.id,
+      look: part.group.look,
+      children: part.items.map(withoutGroup),
     };
   });
   const [first, ...rest] = grouped;
@@ -219,9 +220,9 @@ export function menuEntries(
   ];
 }
 
-function withoutCategory({
-  category: _category,
+function withoutGroup({
+  group: _group,
   ...item
-}: MenuCommandEntry & { readonly category?: unknown }): MenuCommandEntry {
+}: MenuCommandEntry & { readonly group?: unknown }): MenuCommandEntry {
   return item;
 }

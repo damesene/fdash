@@ -1,6 +1,5 @@
 /** Touch gesture thresholds, the gesture tracker and paging. */
 
-export { edgeStandIn, pageAtRest } from "./edge-swipe.ts";
 export {
   DIRECTION_LOCK_DISTANCE_PX,
   EDGE_EXCLUSION_PX,
@@ -34,13 +33,4 @@ export {
 } from "./gesture-tracker.ts";
 export { type PageSettle, pageSettleOffset, planPageSettle } from "./page-settle.ts";
 export { pageAfterSwipe, type SwipeEnd } from "./page-turn.ts";
-export {
-  PULL_MAX_OFFSET_PX,
-  PULL_REFRESHING_OFFSET_PX,
-  PULL_ROTATION_DEG,
-  type PullIndicatorState,
-  type PullProgress,
-  pullIndicator,
-  pullProgress,
-  pullProgressAt,
-} from "./pull-progress.ts";
+export { pageAtRest, type StandIn, swipeStandIn } from "./swipe-stand-in.ts";

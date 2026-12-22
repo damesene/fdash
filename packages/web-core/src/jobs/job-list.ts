@@ -20,22 +20,9 @@ export function canResume(job: JobDto): boolean {
   return job.status === "interrupted" && job.notResumable === undefined;
 }
 
-/**
- * A failed job the core can run again as a new job (`POST /jobs/:id/retry`): one that ran a plan
- * and was not retried yet (a retried job stays in the list, the bar shows its retry).
- */
-export function canRetry(job: JobDto): boolean {
-  return job.status === "failed" && job.kind === "plan" && job.retriedAs === undefined;
-}
-
 /** Finished and interrupted jobs can be removed from the list (an interrupted one is cancelled). */
 export function canDiscard(job: JobDto): boolean {
   return !isActiveJob(job) && job.status !== "draft";
-}
-
-/** A job "Clear finished" removes: one that ended well (failed ones stay, they carry Retry). */
-export function canClear(job: JobDto): boolean {
-  return job.status === "succeeded" || job.status === "cancelled";
 }
 
 /** Active jobs first, then the newest. */

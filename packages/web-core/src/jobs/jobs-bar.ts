@@ -25,7 +25,7 @@ export function jobsBarItems(
   const drafts = waitingJobs(jobs).map(waitingTile);
   const others = jobs
     .filter((job) => isPendingJob(job) || (lingering.has(job.id) && job.status !== "draft"))
-    .map(jobTile);
+    .map((job) => jobTile(job));
   return newestFirst([...drafts, ...others]);
 }
 

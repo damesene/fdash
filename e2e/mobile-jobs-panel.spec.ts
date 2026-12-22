@@ -9,7 +9,7 @@ import { FdashApp } from "./pages/fdash-app.ts";
  * non-modal panel as on a desktop, rising from the top of the jobs row (or of the status line)
  * across the screen, at most about 60 % of it high, so the status line and its Jobs button stay
  * in view and the button closes the list again; Escape and the back gesture close it too. Its
- * heading row ("Jobs" and "Clear finished" at the end) stays put while the jobs below scroll.
+ * heading row stays put while the jobs below scroll.
  */
 const FINISHED = 12;
 const name = (index: number) => `f${String(index).padStart(2, "0")}.txt`;
@@ -35,7 +35,7 @@ async function openWithJobs(app: FdashApp): Promise<void> {
   await app.jobsBar.expectChips(["Copy · a.txt"]);
 }
 
-test("the panel rises above the status line, at most about 60 % high, with Clear finished on its heading row", async ({
+test("the panel rises above the status line, at most about 60 % high, its heading row staying put", async ({
   page,
 }) => {
   const app = new FdashApp(page);
@@ -44,12 +44,11 @@ test("the panel rises above the status line, at most about 60 % high, with Clear
   await expect(app.jobs.region).toBeVisible();
   await app.jobs.expectPanelAboveStatusLine();
   await app.jobs.expectHeightAtMost(0.6);
-  await app.jobs.expectClearFinishedOnHeadingRow();
   await app.jobs.expectToggleControlsDrawer();
   await expect(app.jobs.toggle).toHaveAttribute("aria-expanded", "true");
   await app.jobs.expectNoSidewaysScroll();
 
-  // Scrolling the long list keeps the heading row and Clear finished in place.
+  // Scrolling the long list keeps the heading row in place.
   await app.jobs.expectHeadingStaysWhileScrolling("Copy · a.txt", `Delete "${name(1)}"`);
 
   // A tap on the Jobs button, still in view, closes the list again.

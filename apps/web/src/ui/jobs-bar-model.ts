@@ -1,7 +1,9 @@
 import type { JobDto } from "@fdash/contracts";
-import type { CountBadge, JobTileItem, TileAction } from "@fdash/ui-kit";
+import type { CountBadge, IconName, JobTileItem, TileAction } from "@fdash/ui-kit";
 import {
   type BarItem,
+  ENABLED_MODULES,
+  GENERIC_COMMAND_ICON,
   type JobsBarItem,
   type JobsSummary,
   jobsBarAllItem,
@@ -11,22 +13,42 @@ import type { TFunction } from "i18next";
 import { jobLabelTexts } from "../features/jobs/job-label-text.ts";
 import { type JobCommandEnabled, statusText } from "./job-status.ts";
 
-/** The accessible name of each glyph command of a chip; `{{label}}` is the job's label. */
-const NAMES: Readonly<Record<NonNullable<JobsBarItem["leadCommandId" | "endCommandId"]>, string>> = {
+/**
+ * The accessible name of each glyph command of a chip; `{{label}}` is the job's label. A module's
+ * job action names its own (`labelKey`).
+ */
+const NAMES: Readonly<Record<string, string>> = {
   "job.start": "jobs.startHereJob",
-  "job.retry": "jobs.retryJob",
   "job.answer": "jobs.answerJob",
   "job.discard": "jobs.discardJob",
   "job.cancel": "jobs.cancelJob",
   "job.remove": "jobs.removeJob",
 };
 
-/** The glyph and colour of each lead command: Start filled, Retry in the danger colour, Answer in the accent. */
-const LEADS = {
+/** The glyph and colour of the core's lead commands: Start filled, Answer in the accent. */
+const LEADS: Readonly<Record<string, Pick<TileAction, "tone"> & { readonly icon: IconName }>> = {
   "job.start": { icon: "start", tone: "primary" },
-  "job.retry": { icon: "retry", tone: "danger" },
   "job.answer": { icon: "answer", tone: "accent" },
-} as const;
+};
+
+/** A module's job action by its command id (its keys, its lead's glyph and colour). */
+const moduleAction = (commandId: string) =>
+  ENABLED_MODULES.jobActions.find((action) => action.commandId === commandId);
+
+/** The key of a glyph's accessible name: the core's, or the module's whose job action it is. */
+const nameKey = (commandId: string): string =>
+  NAMES[commandId] ?? moduleAction(commandId)?.labelKey ?? commandId;
+
+/** A lead glyph's icon and colour: the core's, else the module's job action's. */
+function leadLook(commandId: string): {
+  readonly icon: IconName;
+  readonly tone: NonNullable<TileAction["tone"]>;
+} {
+  const core = LEADS[commandId];
+  if (core !== undefined) return { icon: core.icon, tone: core.tone ?? "accent" };
+  const lead = moduleAction(commandId)?.lead;
+  return { icon: lead?.icon ?? GENERIC_COMMAND_ICON, tone: lead?.tone ?? "accent" };
+}
 
 /** What a tile says after its label: the state, and how far a running job got. */
 export function tileStatus(t: TFunction, item: JobsBarItem, job: JobDto | undefined): string {
@@ -63,9 +85,9 @@ export function jobTileItem(
 ): JobTileItem {
   const { short, long: label } = jobLabelTexts(t, item.label);
   // A tile action's id is the command it runs (`jobs.run` in the layouts maps it back).
-  const button = (commandId: keyof typeof NAMES): TileAction => ({
+  const button = (commandId: string): TileAction => ({
     id: commandId,
-    label: t(NAMES[commandId], { label }),
+    label: t(nameKey(commandId), { label }),
     ...(isEnabled(commandId, item.jobId) ? {} : { disabled: true }),
   });
   const { leadCommandId, endCommandId, kind } = item;
@@ -75,7 +97,9 @@ export function jobTileItem(
     text: short,
     label,
     tone: TONES[kind],
-    ...(leadCommandId === undefined ? {} : { lead: { ...button(leadCommandId), ...LEADS[leadCommandId] } }),
+    ...(leadCommandId === undefined
+      ? {}
+      : { lead: { ...button(leadCommandId), ...leadLook(leadCommandId) } }),
     ...(marker === undefined ? {} : { marker }),
     ...(endCommandId === undefined ? {} : { end: button(endCommandId) }),
     ...(withDetails

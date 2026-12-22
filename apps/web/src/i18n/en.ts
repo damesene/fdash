@@ -182,11 +182,6 @@ export const EN = {
     /** The back row of a submenu a phone's menu sheet drilled into (its accessible name). */
     backFrom: "Back from {{name}}",
   },
-  /** fdash's well-known categories of plugin commands, the submenus they are listed in. */
-  commandCategories: {
-    archive: "Archive",
-    checksum: "Checksums",
-  },
   actionBar: {
     label: "Actions",
     done: "Done",
@@ -234,10 +229,6 @@ export const EN = {
   single: {
     tabs: "Tabs",
     placesPage: "Bookmarks",
-    pullToRefresh: "Pull down to refresh",
-    refreshing: "Refreshing",
-    pullStatus: "Pull to refresh",
-    releaseToRefresh: "Release to refresh",
   },
   drag: {
     copy_one: "Copy {{count}} item",
@@ -325,11 +316,9 @@ export const EN = {
     short: "Jobs",
     chipDetails: "{{label}}: {{status}}",
     statusProgress: "{{status}}, {{percent}} %",
-    retryJob: "Retry {{label}}",
     empty: "No jobs.",
     pendingGroup: "Pending",
     finishedGroup: "Finished",
-    clearFinished: "Clear finished",
     itemsCount: "{{done}} of {{total}} items",
     running_one: "{{count}} running",
     running_other: "{{count}} running",
@@ -353,7 +342,6 @@ export const EN = {
     progress: "Progress of {{label}}",
     answer: "Answer",
     cancel: "Cancel",
-    retry: "Retry",
     remove: "Remove",
     answerJob: "Answer {{label}}",
     report: "Report",
@@ -534,7 +522,6 @@ export const EN = {
     jobs: {
       toggle: "Show or hide jobs",
       togglePin: "Keep the jobs open",
-      clearFinished: "Clear the finished jobs",
     },
     status: {
       openMessage: "Show the jobs the message is about",
@@ -548,7 +535,6 @@ export const EN = {
       reviewPlan: "Review the job's plan",
       cancel: "Cancel job",
       resume: "Resume job",
-      retry: "Retry job",
       showDetails: "Show the job's details",
       remove: "Remove job",
       dismissCard: "Dismiss the job's card",

@@ -8,10 +8,10 @@ import { type ChipButton, expectTileTargets } from "./jobs-bar.ts";
  * 2026-12-21); on a desktop pinnable with "Keep open", with the cards of the outcomes that need
  * the user above it ("Finished jobs": failures, plugin reports and plans; a job that ends well
  * shows so on its lingering chip instead). It opens from the jobs button, always there, or with
- * Alt+J. Its heading row ("Jobs" and "Clear finished" at the end) stays put while the jobs below
- * scroll. Each job is a row that looks like its chip (a list item named by its long label, the
+ * Alt+J. Its heading row ("Jobs", then the controls of feature modules and the desktop's pin)
+ * stays put while the jobs below scroll. Each job is a row that looks like its chip (a list item named by its long label, the
  * same glyph buttons, the details on a second line), in two lists: "Pending", then "Finished".
- * "Clear finished" removes the done and cancelled jobs. The drafts themselves are `ClipboardDrafts`.
+ * The drafts themselves are `ClipboardDrafts`.
  */
 export class JobsDrawer {
   readonly #page: Page;
@@ -87,16 +87,6 @@ export class JobsDrawer {
     await expect(this.job(label)).toContainText(status);
   }
 
-  /**
-   * A row's second line says when the job ran after its state (owner decision 2026-12-21), the
-   * time alone for today in the browser's locale ("Done · 4:42 PM" in en-US); `status` is how the
-   * state starts ("Failed" for "Failed: Permission denied.").
-   */
-  async expectRanToday(label: string | RegExp, status: string): Promise<void> {
-    const escaped = status.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    await expect(this.job(label)).toContainText(new RegExp(`${escaped}[^·]* · \\d{1,2}:\\d{2}( [AP]M)?`));
-  }
-
   /** The id of the job a row shows; a job that starts keeps it (owner decision 2026-12-21). */
   async jobId(label: string | RegExp): Promise<string> {
     const id = await this.job(label).getAttribute("data-job-id");
@@ -105,14 +95,11 @@ export class JobsDrawer {
   }
 
   /** A job's action button; its accessible name names the job (`Cancel Copy "a.txt" to /work/dst`). */
-  action(label: string, action: "Cancel" | "Retry" | "Remove" | "Answer" | "Report" | "Review"): Locator {
+  action(label: string, action: string): Locator {
     return this.job(label).getByRole("button", { name: `${action} ${label}`, exact: true });
   }
 
-  async run(
-    label: string,
-    action: "Cancel" | "Retry" | "Remove" | "Answer" | "Report" | "Review",
-  ): Promise<void> {
+  async run(label: string, action: string): Promise<void> {
     await this.action(label, action).click();
   }
 
@@ -142,16 +129,11 @@ export class JobsDrawer {
     await expect(this.toggle).toBeVisible();
   }
 
-  /** A row's glyph targets are its chip's: Start or Retry from its start edge, X from its end. */
+  /** A row's glyph targets are its chip's: the start glyph from its start edge, X from its end. */
   async expectRowTargets(label: string, start: ChipButton, end: ChipButton, minSize = 0): Promise<void> {
     await this.job(label).scrollIntoViewIfNeeded();
     const rows = this.region.getByRole("listitem");
     await expectTileTargets(this.#page, this.job(label), label, start, end, rows, minSize);
-  }
-
-  /** "Clear finished" at the top of the list: removes the done and cancelled jobs. */
-  get clearFinished(): Locator {
-    return this.region.getByRole("button", { name: "Clear finished", exact: true });
   }
 
   /** The rows of a group, top to bottom, by label; `[]`: the group is not shown. */
@@ -224,37 +206,11 @@ export class JobsDrawer {
   }
 
   /**
-   * "Clear finished" lies on the heading row: in the same vertical band as the "Jobs" heading
-   * and at the row's right end (followed only by the desktop's "Keep open"), not on a row of its
-   * own.
-   */
-  async expectClearFinishedOnHeadingRow(): Promise<void> {
-    const heading = await this.heading.boundingBox();
-    const clear = await this.clearFinished.boundingBox();
-    const panel = await this.#panel();
-    if (heading === null || clear === null) throw new Error("The heading row is not shown");
-    const middle = (box: { y: number; height: number }) => box.y + box.height / 2;
-    expect(Math.abs(middle(clear) - middle(heading)), "the same vertical band").toBeLessThan(
-      Math.max(clear.height, heading.height) / 2,
-    );
-    expect(clear.x, "after the heading").toBeGreaterThan(heading.x);
-    const pin = this.region.getByRole("button", { name: "Keep open", exact: true });
-    const end = (await pin.isVisible()) ? await pin.boundingBox() : clear;
-    if (end === null) throw new Error("The heading row's last control is not shown");
-    expect(Math.abs(middle(end) - middle(heading)), "the pin on the same row").toBeLessThan(
-      Math.max(end.height, heading.height) / 2,
-    );
-    expect(end.x, "the pin follows Clear finished").toBeGreaterThanOrEqual(clear.x);
-    expect(panel.x + panel.width - (end.x + end.width), "at the row's right end").toBeLessThan(24);
-  }
-
-  /**
    * Scrolling the list to `last` (a row out of view at the bottom) moves the rows but keeps the
-   * heading row ("Jobs" and "Clear finished") where it was.
+   * heading row where it was.
    */
   async expectHeadingStaysWhileScrolling(first: string, last: string): Promise<void> {
     const heading = await this.heading.boundingBox();
-    const clear = await this.clearFinished.boundingBox();
     const rowBefore = await this.job(first).boundingBox();
     await expect(this.job(last)).not.toBeInViewport({ ratio: 1 });
     await this.job(last).scrollIntoViewIfNeeded();
@@ -262,9 +218,7 @@ export class JobsDrawer {
     const rowAfter = await this.job(first).boundingBox();
     expect(rowAfter?.y ?? 0, "the rows scrolled").toBeLessThan((rowBefore?.y ?? 0) - 10);
     expect(await this.heading.boundingBox(), "the heading stays put").toEqual(heading);
-    expect(await this.clearFinished.boundingBox(), "Clear finished stays put").toEqual(clear);
     await expect(this.heading).toBeInViewport({ ratio: 1 });
-    await expect(this.clearFinished).toBeInViewport({ ratio: 1 });
   }
 
   async #panel(): Promise<{ x: number; y: number; width: number; height: number }> {

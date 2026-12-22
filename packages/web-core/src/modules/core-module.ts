@@ -9,7 +9,10 @@
  * The keymap and action bar shapes are written out here instead of imported from `keymap/` and
  * `commands/action-bar-order.ts`, which read the registry: the module types stay free of cycles.
  */
+import type { JobDto, PluginDto } from "@fdash/contracts";
 import type { BrowseContext } from "../commands/browse-context.ts";
+import type { CommandGroup } from "../commands/command-group.ts";
+import type { CommandIcon } from "../commands/command-icons.ts";
 import type { Command } from "../commands/command-registry.ts";
 
 /** A command the module adds to one of the phone's action bar lists, placed after another one. */
@@ -32,6 +35,44 @@ export interface MenuContribution {
   readonly onlyWhenEnabled?: boolean;
 }
 
+/**
+ * A command the module offers on one job (run with the job as `targetJobId`): the glyph at the
+ * start of its tile (a jobs bar chip and its jobs list row), a text button on its outcome card.
+ */
+export interface JobActionContribution {
+  readonly commandId: string;
+  /** Key of the button's text ("Retry"). */
+  readonly textKey: string;
+  /** Key of its accessible name, naming the job with `{{label}}` ("Retry {{label}}"). */
+  readonly labelKey: string;
+  /**
+   * The glyph at the start of the tile of a job it applies to, where the core puts none (the first
+   * module whose `applies` holds wins); `tone` as ui-kit `TileAction`.
+   */
+  readonly lead?: {
+    readonly applies: (job: JobDto) => boolean;
+    readonly icon: CommandIcon;
+    readonly tone: "primary" | "accent" | "danger";
+  };
+  /** Also a button on the job's outcome card, before the core's (shown while it is enabled). */
+  readonly card?: boolean;
+}
+
+/**
+ * Groups for the enabled plugins' commands, by the command id a plugin declares
+ * (`checksum.sha256`): menus list a group of two or more as a submenu, flat lists prefix the title.
+ */
+export type PluginCommandGroups = (plugins: readonly PluginDto[]) => ReadonlyMap<string, CommandGroup>;
+
+/**
+ * The page a swipe of the single layout's pager brings in instead of the left neighbour, for the
+ * swipe as it begins (`swipeStandIn`); `null`: the neighbour, as usual.
+ */
+export type PageSwipeTarget = (swipe: {
+  readonly current: number;
+  readonly fromLeftEdge: boolean;
+}) => number | null;
+
 export interface CoreModule {
   /** The module's id, the name of its folder and of its registry entry. */
   readonly id: string;
@@ -39,6 +80,9 @@ export interface CoreModule {
   readonly keymap?: Readonly<Record<string, readonly string[]>>;
   readonly actionBar?: readonly ActionBarContribution[];
   readonly menus?: readonly MenuContribution[];
+  readonly jobActions?: readonly JobActionContribution[];
+  readonly pluginCommandGroups?: PluginCommandGroups;
+  readonly swipeTarget?: PageSwipeTarget;
   /**
    * The module's commands, built for the services the app's half of the module passes (each module
    * names its own; `never` here so any factory fits). Lists of every command (icons, the shortcuts

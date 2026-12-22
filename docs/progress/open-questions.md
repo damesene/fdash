@@ -156,3 +156,53 @@ recommendation with confidence, the default used if unanswered, and how hard it 
 - **Recommendation:** as above, confidence medium-high.
 - **Default without an answer:** as above, implemented in M5 (decided together with OQ-6).
 - **Cost of change later:** low until M5, medium once third-party plugins exist.
+
+## OQ-8: The right-button setting as a feature module (ADR-0031)
+
+- **What and why:** ADR-0031 lists the right-button setting as a feature. It is a field of the
+  stored device settings (`DeviceSettings.rightButton`, schema version 5, decoded in
+  `web-core/layout/device-settings.ts`), a branch of the core's pointer policy
+  (`rightPressOpensMenu` in `listing/pointer-policy.ts`, read through `mouseSettings`) and a select
+  in the settings dialog. A module has no generic way yet to keep a value per device, to add a field
+  to the settings dialog's draft, or to change the pointer policy, so moving it needs three new
+  extension points. The other features of the 2026-12-22 batch moved without new storage.
+- **Options:**
+  - A. Generic module device settings: `DeviceSettings.modules: Record<moduleId, unknown>`
+    (schema version 6, older versions read as empty; no migration needed before v1), each module
+    decoding its own part; a settings dialog slot (`deviceSettingsSection({ value, onChange })`)
+    that joins the dialog's draft; a web-core contribution `mouseSettings(stored) =>
+    Partial<MouseSettings>` merged into `mouseSettings`. Pros: the setting and its UI live in one
+    module; later device-level features get the same path. Cons: three extension points for one
+    select; the pointer policy keeps the `rightButton` branch (only its value comes from a module).
+  - B. Keep it core: it changes how a core interaction (the right button in a list) behaves and has
+    no code of its own beyond one condition. Amend ADR-0031's split.
+- **Recommendation:** B, confidence medium: the setting is a parameter of the core pointer policy
+  rather than behaviour on top of core APIs, and option A adds more generic surface than it removes.
+  If more per-device feature settings come, A becomes worth it.
+- **Default without an answer:** B (nothing changes); listed in STATUS "To confirm afterwards".
+- **Cost of change later:** medium for A (stored shape, dialog, policy), none for B.
+
+## OQ-9: The share target as a feature module (ADR-0031)
+
+- **What and why:** ADR-0031 lists the PWA share target as a feature. Its parts: the manifest's
+  `share_target` (`apps/web/public/manifest.webmanifest`, a static file), the service worker route
+  that stores posted files (`infrastructure/service-worker/sw-routing.ts`), the browser adapter
+  `infrastructure/shared-files.ts` (`Platform.sharedFiles`) and the app part
+  `features/share/use-share-target.ts` (asks for a folder, uploads). Only the app part can move
+  into `apps/web/src/modules/share-target/` with the existing slots (it needs the platform's
+  `sharedFiles`, the folder picker and the upload path through the host). Switched off, the
+  manifest would still offer fdash as a share target and the service worker would keep the files
+  nobody takes, which breaks "switched off contributes nothing".
+- **Options:**
+  - A. Move the app part into a module (host gains `sharedFiles`, `askFolder` and `upload`); the
+    manifest's `share_target` is generated at build time from the web-core registry flag (Vite
+    plugin writes the manifest), and the service worker route stays core infrastructure but only
+    answers when the manifest declares it. Pros: the feature switches off completely. Cons: the
+    static manifest becomes generated; build reads the registry.
+  - B. Move only the app part; document that the manifest entry and service worker route are core
+    infrastructure that stays. Pros: small. Cons: off leaves a dead share target.
+  - C. Keep it core and amend ADR-0031.
+- **Recommendation:** A, confidence medium: it is the only option where the flag does what the
+  rule says; the generated manifest is one Vite plugin.
+- **Default without an answer:** unchanged (the feature stays where it is) until the owner picks.
+- **Cost of change later:** low for B or C, medium for A.

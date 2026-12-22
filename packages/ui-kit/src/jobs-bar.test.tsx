@@ -39,7 +39,7 @@ const failed: JobTileItem = {
   text: "Pack c",
   label: "Pack c",
   tone: "failed",
-  lead: { id: "job.retry", label: "Retry Pack c", icon: "retry", tone: "danger" },
+  lead: { id: "job.lead", label: "Retry Pack c", icon: "retry", tone: "danger" },
   end: { id: "job.remove", label: "Remove Pack c" },
   details: { id: "job.showDetails", label: "Pack c: Failed" },
 };
@@ -75,7 +75,7 @@ describe("JobsBar", () => {
       "clipboard.clear d",
       "job.showDetails d",
       "job.cancel r",
-      "job.retry f",
+      "job.lead f",
       "job.remove f",
     ]);
   });

@@ -8,7 +8,7 @@ import { FdashApp } from "./pages/fdash-app.ts";
 /**
  * The jobs row on a phone (owner decisions 2026-12-21): above the low status line (which sits on
  * the action bar and ends with the wide Jobs button) while something is not finished, as many
- * chips as fit (newest on the left), each with finger-sized targets: Start or Retry from the
+ * chips as fit (newest on the left), each with finger-sized targets: the start glyph from the
  * chip's start edge, X from its end edge, about 40 px wide over the label and never outside the
  * chip; the label between opens the job in the jobs panel.
  */
@@ -121,29 +121,7 @@ test("a failed job's chip stays until its X removes it", async ({ page }) => {
   await app.jobsBar.expectChips([]);
 });
 
-test("a failed job's Retry runs it again once the cause is fixed", async ({ page }) => {
-  const app = new FdashApp(page);
-  await openSrc(app);
-  await copyDraft(app, "a.txt", false);
-  const target = join(WORK_ROOT, "dst");
-  const label = 'Copy "a.txt" to /work/dst';
-  await app.single.goTo("/work/dst");
-  await app.single.expectFolder("dst");
-  chmodSync(target, 0o555);
-  try {
-    await app.single.touch.tap(app.jobsBar.button("Copy · a.txt", "Start"));
-    await expect(app.jobsBar.details(label)).toHaveAccessibleName(/: Failed/);
-  } finally {
-    chmodSync(target, 0o755);
-  }
-  await app.jobsBar.expectTargets(label, "Retry", "Remove", FINGER);
-  await app.single.touch.tap(app.jobsBar.button(label, "Retry"));
-  await app.jobsBar.expectChips([]);
-  await expect(app.single.row("a.txt")).toBeVisible();
-  expect(read("dst/a.txt")).toBe("A");
-});
-
-test("a finished job's chip lingers 3 s; Clear finished in the jobs panel keeps the failed job", async ({
+test("a finished job's chip lingers 3 s, then the job waits in the jobs panel's finished list", async ({
   page,
 }) => {
   const app = new FdashApp(page);
@@ -180,10 +158,5 @@ test("a finished job's chip lingers 3 s; Clear finished in the jobs panel keeps 
   await app.jobs.expectRows("Pending", [failed]);
   await app.jobs.expectRows("Finished", [done]);
   await app.jobs.expectStatus(done, "Done");
-  await app.single.touch.tap(app.jobs.clearFinished);
-  await app.jobs.expectRows("Finished", []);
-  await app.jobs.expectRows("Pending", [failed]);
-  await expect(app.jobs.action(failed, "Retry")).toBeVisible();
-  await expect(app.jobs.clearFinished).toBeDisabled();
   await app.jobs.expectNoSidewaysScroll();
 });

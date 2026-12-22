@@ -32,6 +32,9 @@ describe("the module registry", () => {
       keymap: { "probe.run": ["Alt+Q"] },
       actionBar: PROBE.actionBar,
       menus: [],
+      jobActions: [],
+      pluginCommandGroups: [],
+      swipeTargets: [],
     });
     const off = composeModules({
       probe: { module: PROBE, enabled: false },
@@ -39,7 +42,15 @@ describe("the module registry", () => {
         Object.entries(MODULE_REGISTRY).map(([name, entry]) => [name, { ...entry, enabled: false }]),
       ),
     });
-    expect(off).toEqual({ ids: [], keymap: {}, actionBar: [], menus: [] });
+    expect(off).toEqual({
+      ids: [],
+      keymap: {},
+      actionBar: [],
+      menus: [],
+      jobActions: [],
+      pluginCommandGroups: [],
+      swipeTargets: [],
+    });
     expect(DEFAULT_DESKTOP_KEYMAP["probe.run"]).toBeUndefined();
   });
 

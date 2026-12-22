@@ -6,12 +6,14 @@ import {
   type WhenExpression,
   type WhenResult,
 } from "@fdash/contracts";
+import type { CommandGroup } from "../commands/command-group.ts";
 import type { CommandVariant } from "../commands/command-look.ts";
 import type { Command } from "../commands/command-registry.ts";
 import { actionItems } from "../commands/file-commands.ts";
 import { isPluginCommandId, pluginCommandId } from "../commands/plugin-command-id.ts";
 import { type WhenContextSource, whenLookup } from "../commands/when-context.ts";
-import { pluginCategories } from "../features/command-categories/index.ts";
+import type { PluginCommandGroups } from "../modules/core-module.ts";
+import { ENABLED_MODULES } from "../modules/registry.ts";
 import { activeTab } from "../workspace/workspace-state.ts";
 
 /**
@@ -41,16 +43,21 @@ export interface PluginCommand extends Command<PluginCommandContext> {
  * (a variant whose clause does not parse is left out), enabled in a folder where the plugin's
  * `when` clause holds (ADR-0025; a clause that does not parse never holds, though the core already
  * refuses such a plugin). They act on the selection, else the cursor row, like the file commands.
- * Menus list a plugin command only while it is enabled (`menuCommandIds`), in its category's
- * submenu when it names one (`features/command-categories`).
+ * Menus list a plugin command only while it is enabled (`menuCommandIds`), in its group's submenu
+ * when a module puts it in one (`groupers`, the modules' `pluginCommandGroups`; the first wins).
  */
-export function pluginCommands(plugins: readonly PluginDto[]): readonly PluginCommand[] {
+export function pluginCommands(
+  plugins: readonly PluginDto[],
+  groupers: readonly PluginCommandGroups[] = ENABLED_MODULES.pluginCommandGroups,
+): readonly PluginCommand[] {
   const enabled = plugins.filter((plugin) => plugin.status === "enabled");
-  const categories = pluginCategories(enabled);
+  const groups = groupers.map((grouper) => grouper(enabled));
+  const groupOf = (commandId: string): CommandGroup | undefined =>
+    groups.map((byCommand) => byCommand.get(commandId)).find((group) => group !== undefined);
   return enabled.flatMap((plugin) =>
     plugin.commands.map((command): PluginCommand => {
       const when = command.when === undefined ? null : parseWhen(command.when);
-      const category = command.category === undefined ? undefined : categories.get(command.category);
+      const group = groupOf(command.id);
       return {
         id: pluginCommandId(command.id),
         titleKey: command.id,
@@ -69,7 +76,7 @@ export function pluginCommands(plugins: readonly PluginDto[]): readonly PluginCo
           ];
         }),
         placements: command.placements,
-        ...(category === undefined ? {} : { category }),
+        ...(group === undefined ? {} : { group }),
         isEnabled: (context) =>
           context.invokePluginCommand !== undefined &&
           activeTab(context.workspace).location !== null &&

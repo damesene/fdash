@@ -2,6 +2,7 @@
 import {
   DIRECTION_LOCK_DISTANCE_PX,
   EDGE_EXCLUSION_PX,
+  type GestureState,
   LEFT_EDGE_SWIPE_PX,
   LONG_PRESS_MS,
   PULL_TO_REFRESH_PX,
@@ -51,17 +52,27 @@ function touches(
   element.dispatchEvent(event);
 }
 
+/** How far a gesture pulls the list down at its top, as the core classifies it. */
+function pullOf(state: GestureState | null): string {
+  if (state === null || state.phase !== "vertical" || !state.listAtTop || state.dy <= 0) return "none";
+  return state.dy >= PULL_TO_REFRESH_PX ? "armed" : "pulling";
+}
+
 function setup(handlers: Partial<TouchGestureHandlers> = {}) {
   const element = renderedElement();
   const events: string[] = [];
+  let pull = "none";
   const all: TouchGestureHandlers = {
     viewportWidth: () => WIDTH,
     canSwipe: () => true,
     onLongPress: () => events.push("longPress"),
     onSwipeMove: (dx, fromLeftEdge) => events.push(`move ${dx}${fromLeftEdge ? " from edge" : ""}`),
     onSwipeEnd: (dx) => events.push(`swipe ${dx}`),
-    onPull: (pull) => events.push(`pull ${pull === null ? "none" : pull.armed ? "armed" : "pulling"}`),
-    onRefresh: () => events.push("refresh"),
+    onGesture: (state) => {
+      const next = pullOf(state);
+      if (next !== pull) events.push(`pull ${next}`);
+      pull = next;
+    },
     onEnd: (end) => events.push(`end ${end}`),
     ...handlers,
   };
@@ -145,11 +156,11 @@ describe("useTouchGestures", () => {
     expect(events).toEqual(["longPress", "end longPress"]);
   });
 
-  it("arms pull to refresh only at the top of the list, and refreshes on release", () => {
+  it("reports a pull armed only at the top of the list, and ends it as a refresh on release", () => {
     const top = setup({ listAtTop: () => true });
     gesture(top.element, [200, 100], [200, 100 + PULL_TO_REFRESH_PX]);
     expect(top.events).toContain("pull armed");
-    expect(top.events.slice(-3)).toEqual(["pull none", "refresh", "end refresh"]);
+    expect(top.events.slice(-2)).toEqual(["pull none", "end refresh"]);
     cleanup();
     const scrolled = setup({ listAtTop: () => false });
     gesture(scrolled.element, [200, 100], [200, 100 + PULL_TO_REFRESH_PX]);
@@ -161,13 +172,13 @@ describe("useTouchGestures", () => {
     const { element, events } = setup({ listAtTop: () => atTop });
     atTop = true;
     gesture(element, [200, 100], [200, 100 + PULL_TO_REFRESH_PX]);
-    expect(events).toContain("refresh");
+    expect(events).toContain("end refresh");
   });
 
   it("a short pull does not refresh", () => {
     const { element, events } = setup({ listAtTop: () => true });
     gesture(element, [200, 100], [200, 100 + PULL_TO_REFRESH_PX - 8]);
-    expect(events).not.toContain("refresh");
+    expect(events).not.toContain("end refresh");
     expect(events.at(-1)).toBe("end scroll");
   });
 

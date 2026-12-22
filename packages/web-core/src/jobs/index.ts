@@ -23,7 +23,6 @@ export {
   canCancel,
   canDiscard,
   canResume,
-  canRetry,
   isActiveJob,
   isFinished,
   progressFraction,
@@ -38,7 +37,7 @@ export {
   type QuestionState,
   questionToAsk,
 } from "./job-questions.ts";
-export { type JobsBarItem, type JobsBarKind, jobTime } from "./job-tiles.ts";
+export type { JobsBarItem, JobsBarKind } from "./job-tiles.ts";
 export { jobsBarAllItem, jobsBarItems } from "./jobs-bar.ts";
 export { type JobsPanelList, jobsPanelList } from "./jobs-panel-list.ts";
 export { DISCARD_JOB_COMMAND, START_JOB_COMMAND, WAITING_JOB_COMMAND_IDS } from "./start-job.ts";

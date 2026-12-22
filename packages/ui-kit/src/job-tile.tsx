@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Button } from "./button.tsx";
 import { cn } from "./cn.ts";
 import { EMBEDDED_CLEAR, EMBEDDED_HOST, EmbeddedButton, EmbeddedMark } from "./embedded-button.tsx";
+import type { IconName } from "./icons.tsx";
 import type { TileAction } from "./tile-action.tsx";
 
 /** One job as a tile: a chip of the jobs bar or a row of the jobs list (owner decision 2026-12-21). */
@@ -18,11 +19,11 @@ export interface JobTileItem {
    */
   readonly tone: "plain" | "waiting" | "failed" | "muted";
   /**
-   * The glyph button at the start: Start (a not-started job), Retry (a failed one) or Answer; its
-   * `icon` is the glyph and its `tone` the colour (`primary` draws it filled). A disabled one does
-   * nothing (a press never falls through to the details).
+   * The glyph button at the start: Start (a not-started job), Answer, or another action on the job
+   * (Retry on a failed one); its `icon` is the glyph and its `tone` the colour (`primary` draws it
+   * filled). A disabled one does nothing (a press never falls through to the details).
    */
-  readonly lead?: TileAction & { readonly icon: "start" | "retry" | "answer" };
+  readonly lead?: TileAction & { readonly icon: IconName };
   /** A glyph at the start that is no button: queued (hourglass), done (check) or cancelled. */
   readonly marker?: "queued" | "done" | "cancelled";
   /** The X at the end: Discard, Cancel or Remove (its `icon` defaults to the X). */

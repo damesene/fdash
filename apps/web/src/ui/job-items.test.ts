@@ -1,4 +1,5 @@
 import type { JobDto, JobLabelDto } from "@fdash/contracts";
+import { ENABLED_MODULES } from "@fdash/web-core";
 import { describe, expect, it } from "vitest";
 import { createI18n } from "../i18n/i18n.ts";
 import { jobCardItem, jobsModel, jobsSections } from "./job-items.ts";
@@ -10,9 +11,17 @@ const COPY_A: JobLabelDto = {
   items: { names: ["a.txt"], count: 1 },
   target: { rootId: "work", segments: ["dst"] },
 };
-/** Times as `@<ms>`, so a row's second line shows which time it took. */
-const at = (ms: number) => `@${ms}`;
+/** A module's detail of each row, `@<created>`, so a row's second line shows where details go. */
+const at = (job: JobDto) => [`@${job.createdAt}`];
 const plugin = (title: string): JobLabelDto => ({ kind: "plugin", pluginId: "p", title });
+
+/** The glyph an enabled module's job action puts at the start of the job's tile, if any (Retry). */
+function moduleLead(target: JobDto, label: string) {
+  const action = ENABLED_MODULES.jobActions.find((candidate) => candidate.lead?.applies(target) === true);
+  if (action?.lead === undefined) return {};
+  const { icon, tone } = action.lead;
+  return { lead: { id: action.commandId, label: t(action.labelKey, { label }), icon, tone } };
+}
 
 function job(status: JobDto["status"], extra: Partial<JobDto> = {}): JobDto {
   return {
@@ -36,16 +45,19 @@ describe("job items", () => {
     ]);
   });
 
-  it("draw a failed job's card as an error with its reason, Retry and Dismiss", () => {
+  it("draw a failed job's card as an error with its reason, the modules' card actions, then Dismiss", () => {
     const failed = job("failed", { error: { code: "NO_SPACE", message: "x" } });
-    const card = jobCardItem(t, failed, (commandId) => ["job.retry", "job.dismissCard"].includes(commandId));
+    const cardActions = ENABLED_MODULES.jobActions.filter((action) => action.card === true);
+    const card = jobCardItem(t, failed, (commandId) =>
+      [...cardActions.map((action) => action.commandId), "job.dismissCard"].includes(commandId),
+    );
     expect(card).toMatchObject({
       status: "Failed: There is not enough space.",
       failed: true,
       showProgress: false,
     });
     expect(card.actions.map((action) => action.label)).toEqual([
-      'Retry Copy "a.txt" to /work/dst',
+      ...cardActions.map((action) => t(action.labelKey, { label: 'Copy "a.txt" to /work/dst' })),
       'Dismiss Copy "a.txt" to /work/dst',
     ]);
   });
@@ -94,7 +106,7 @@ describe("job items", () => {
     expect(pending?.items.map((item) => [item.text, item.detail])).toEqual([
       ["Move · Alien.mkv", "Not started · @3"],
       ["Copy · 3 items", "Not started · @2"],
-      ["Copy · a.txt", 'Copy "a.txt" to /work/dst · Running, 25 % · @4'],
+      ["Copy · a.txt", 'Copy "a.txt" to /work/dst · Running, 25 % · @1'],
     ]);
     expect(pending?.items[2]?.label).toBe('Copy "a.txt" to /work/dst');
     // A row looks like its chip: the same glyphs, but its label is text, not a details button.
@@ -111,7 +123,6 @@ describe("job items", () => {
     expect(pending?.items[1]?.lead?.disabled).toBe(true);
     expect(model.bar?.items[2]).toMatchObject({ id: "r", details: { id: "job.showDetails" } });
     expect(pending?.items[2]?.details).toBeUndefined();
-    expect(model.canClearFinished).toBe(false);
   });
 
   it("list finished jobs after the pending ones, done full and checked, with Report and Remove", () => {
@@ -142,22 +153,22 @@ describe("job items", () => {
     expect(sections.map((section) => section.items.map((item) => item.id))).toEqual([["f"], ["rep", "c"]]);
     expect(sections[0]?.items[0]).toMatchObject({
       tone: "failed",
-      lead: { id: "job.retry", label: 'Retry Copy "a.txt" to /work/dst' },
+      ...moduleLead(failed, 'Copy "a.txt" to /work/dst'),
       end: { id: "job.remove" },
-      detail: 'Copy "a.txt" to /work/dst · Failed: There is not enough space. · @9',
+      detail: 'Copy "a.txt" to /work/dst · Failed: There is not enough space. · @2',
     });
     expect(sections[1]?.items[0]).toMatchObject({
       tone: "plain",
       marker: "done",
       progress: { label: "Progress of Checksums", fraction: 1 },
       end: { id: "job.remove", label: "Remove Checksums" },
-      detail: "Done · @7",
+      detail: "Done · @5",
       actions: [{ id: "job.showReport", text: "Report", label: "Report Checksums" }],
     });
     expect(sections[1]?.items[1]).toMatchObject({
       tone: "muted",
       marker: "cancelled",
-      detail: "Cancelled · @10",
+      detail: "Cancelled · @3",
     });
   });
 
@@ -173,7 +184,7 @@ describe("job items", () => {
       },
     });
     const [pending] = jobsSections(t, [running], () => true, at);
-    // Not started by the worker yet as far as the client knows: the time it was created.
+    // What modules add comes after the state, before the item worked on and the counts.
     expect(pending?.items[0]?.detail).toBe(
       'Copy "a.txt" to /work/dst · Running, 25 % · @1 · b.txt · 2 of 5 items',
     );
@@ -243,7 +254,7 @@ describe("job items", () => {
         text: "Pack c",
         label: "Pack c",
         tone: "failed",
-        lead: { id: "job.retry", label: "Retry Pack c", icon: "retry", tone: "danger" },
+        ...moduleLead(failed, "Pack c"),
         end: { id: "job.remove", label: "Remove Pack c" },
         details: { id: "job.showDetails", label: "Pack c: Interrupted" },
       },
@@ -268,7 +279,6 @@ describe("job items", () => {
     expect(idle.bar).toBeNull();
     // The jobs button stays in the status line without anything pending.
     expect(idle.all.long.text).toBe("All jobs");
-    expect(idle.canClearFinished).toBe(true);
     const lingering = jobsModel(
       t,
       { ...corner, lingering: new Set(["j"]) },

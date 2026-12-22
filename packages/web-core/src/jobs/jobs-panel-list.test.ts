@@ -37,7 +37,6 @@ describe("the jobs list", () => {
     const list = jobsPanelList(jobs);
     expect(list.pending.map((item) => item.jobId)).toEqual(["retry", "failed", "d", "run", "int"]);
     expect(list.finished.map((item) => item.jobId)).toEqual(["done-new", "cancelled", "retried", "done-old"]);
-    expect(list.clearable).toBe(true);
   });
 
   it("gives a row the same tile as its chip", () => {
@@ -55,10 +54,7 @@ describe("the jobs list", () => {
     expect(done).toMatchObject({ kind: "done", fraction: 1, endCommandId: "job.remove" });
   });
 
-  it("has nothing to clear while only failed or unfinished jobs are listed", () => {
-    expect(jobsPanelList([job("f", "failed", 1), job("r", "running", 2), draft("d", 3)]).clearable).toBe(
-      false,
-    );
-    expect(jobsPanelList([])).toEqual({ pending: [], finished: [], clearable: false });
+  it("lists nothing without jobs", () => {
+    expect(jobsPanelList([])).toEqual({ pending: [], finished: [] });
   });
 });

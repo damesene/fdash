@@ -1,4 +1,4 @@
-import { chmodSync, existsSync, readFileSync } from "node:fs";
+import { chmodSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "./fixtures/test.ts";
 import { WORK_ROOT } from "./fixtures/work-root.ts";
@@ -99,80 +99,4 @@ test("a failed job's chip stays until its X removes it", async ({ page }) => {
   await app.jobsBar.expectAll("1 failed", ["1"]);
   await app.jobsBar.button(label, "Remove").click();
   await app.jobsBar.expectChips([]);
-});
-
-test("a failed job's Retry runs its plan again as a new job once the cause is fixed", async ({ page }) => {
-  const app = new FdashApp(page);
-  await openWork(app);
-  const target = join(WORK_ROOT, "dst");
-  const label = 'Copy "a.txt" to /work/dst';
-  chmodSync(target, 0o555);
-  try {
-    await app.left.click("a.txt");
-    await app.press("F5");
-    await app.fileDialog.confirm("Copy");
-    await app.fileDialog.expectClosed("Copy");
-    await expect(app.jobsBar.details(label)).toHaveAccessibleName(/: Failed/);
-    await app.jobsBar.expectTargets(label, "Retry", "Remove");
-  } finally {
-    chmodSync(target, 0o755);
-  }
-  await app.jobsBar.button(label, "Retry").click();
-  // The failed chip leaves at once, possibly before the new job has written the file.
-  await expect.poll(() => (existsSync(join(WORK_ROOT, "dst/a.txt")) ? read("dst/a.txt") : null)).toBe("A");
-  await app.jobsBar.expectChips([]);
-  // The failed job stays in the history with its error, next to the retry that worked.
-  await app.jobs.open();
-  await app.jobs.expectStatuses(label, [/Failed: .*; retried/, /Done/]);
-});
-
-test("Clear finished removes the done and cancelled jobs from the list; a failed job stays with Retry", async ({
-  page,
-}) => {
-  const app = new FdashApp(page);
-  await openWork(app);
-  const target = join(WORK_ROOT, "dst");
-  const failed = 'Copy "a.txt" to /work/dst';
-  const done = 'Copy "b.txt" to /work/dst';
-  chmodSync(target, 0o555);
-  try {
-    await app.left.click("a.txt");
-    await app.press("F5");
-    await app.fileDialog.confirm("Copy");
-    await app.fileDialog.expectClosed("Copy");
-    await expect(app.jobsBar.details(failed)).toHaveAccessibleName(/: Failed/);
-  } finally {
-    chmodSync(target, 0o755);
-  }
-  await app.left.click("b.txt");
-  await app.press("F5");
-  await app.fileDialog.confirm("Copy");
-  await app.fileDialog.expectClosed("Copy");
-  await expect.poll(() => (existsSync(join(WORK_ROOT, "dst/b.txt")) ? read("dst/b.txt") : null)).toBe("B");
-  await app.left.click("a.txt");
-  await app.left.list.press("Shift+F10");
-  await app.menus.choose(FILE_MENU, "Slow task");
-  await app.jobsBar.button("Slow demo task", "Cancel").click();
-
-  // A row looks like its chip: the failed one has Retry at its start and Remove at its end.
-  await app.jobs.open();
-  await app.jobs.expectRows("Pending", [failed]);
-  await app.jobs.expectRows("Finished", ["Slow demo task", done]);
-  await expect(app.jobs.action(failed, "Retry")).toBeVisible();
-  await expect(app.jobs.action(failed, "Remove")).toBeVisible();
-  await app.jobs.expectStatus("Slow demo task", "Cancelled");
-  await app.jobs.expectStatus(done, "Done");
-
-  await app.jobs.clearFinished.click();
-  await app.jobs.expectRows("Finished", []);
-  await app.jobs.expectRows("Pending", [failed]);
-  await expect(app.jobs.clearFinished).toBeDisabled();
-  // Cleared on the server: a reload lists only the failed job.
-  await app.reload();
-  await app.jobs.open();
-  await app.jobs.expectRows("Pending", [failed]);
-  await app.jobs.expectRows("Finished", []);
-  await app.jobs.run(failed, "Remove");
-  await expect(app.jobs.region).toContainText("No jobs.");
-  await app.jobs.expectNothingPending();
 });

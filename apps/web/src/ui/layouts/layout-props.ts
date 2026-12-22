@@ -20,7 +20,7 @@ import type { PanelHandlers } from "../../features/shell/use-panel-handlers.ts";
 import type { usePanelSignals } from "../../features/shell/use-panel-signals.ts";
 import type { RunExtra } from "../../features/shell/use-shell-context.ts";
 import type { WorkspaceStore } from "../../features/workspace/workspace-store.ts";
-import type { PlacesSectionProps } from "../../modules/index.ts";
+import type { ListGestureListener, ListOverlayProps, PlacesSectionProps } from "../../modules/index.ts";
 import type { AppContext, ShellMenu } from "../app-shell-parts.ts";
 import type { JobsBarModel, JobsButtonModel } from "../jobs-bar-model.ts";
 import type { ListEvents } from "../panel-parts.tsx";
@@ -85,8 +85,8 @@ export interface JobsModel {
   readonly all: JobsButtonModel;
   /** The jobs list: pending jobs, then finished ones. */
   readonly sections: readonly JobsSection[];
-  /** Whether "Clear finished" (`jobs.clearFinished`) has done or cancelled jobs to remove. */
-  readonly canClearFinished: boolean;
+  /** What the feature modules put on the jobs list's heading row, before the layout's controls. */
+  readonly headingEnd?: ReactNode;
   readonly cards: readonly JobCardItem[];
   /** Cards that did not fit ("+N more"). */
   readonly more: number;
@@ -116,6 +116,10 @@ interface WorkspaceModel {
   readonly pathRowEnd: (panel: PanelIndex, tabId: string) => ReactNode;
   /** What feature modules add to the places view (the bookmarks). */
   readonly placesSections: (props: PlacesSectionProps) => ReactNode;
+  /** Feature modules that follow the gestures on the shown list of a phone's pages (pull to refresh). */
+  readonly listGesture: ListGestureListener;
+  /** What feature modules draw over the shown list of a phone's pages (the pull spinner). */
+  readonly listOverlay: (props: ListOverlayProps) => ReactNode;
   readonly signals: ReturnType<typeof usePanelSignals>;
   /** Which page the single layout's pager shows besides the tabs (the places page). */
   readonly pager: PagerViewState;

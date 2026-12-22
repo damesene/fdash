@@ -6,7 +6,13 @@
  */
 import { isModuleEnabled } from "@fdash/web-core";
 import { BOOKMARKS_WEB_MODULE } from "./bookmarks/index.ts";
+import { CLEAR_FINISHED_WEB_MODULE } from "./clear-finished/index.ts";
+import { COMMAND_CATEGORIES_WEB_MODULE } from "./command-categories/index.ts";
+import { EDGE_SWIPE_WEB_MODULE } from "./edge-swipe/index.ts";
 import { FILTER_WEB_MODULE } from "./filter/index.ts";
+import { JOB_TIMES_WEB_MODULE } from "./job-times/index.ts";
+import { PULL_TO_REFRESH_WEB_MODULE } from "./pull-to-refresh/index.ts";
+import { RETRY_WEB_MODULE } from "./retry/index.ts";
 import { TAB_SETS_WEB_MODULE } from "./tab-sets/index.ts";
 import type { WebModule } from "./web-module.ts";
 
@@ -14,6 +20,12 @@ const WEB_MODULES: Readonly<Record<string, WebModule>> = {
   filter: FILTER_WEB_MODULE,
   bookmarks: BOOKMARKS_WEB_MODULE,
   "tab-sets": TAB_SETS_WEB_MODULE,
+  "job-times": JOB_TIMES_WEB_MODULE,
+  "clear-finished": CLEAR_FINISHED_WEB_MODULE,
+  retry: RETRY_WEB_MODULE,
+  "command-categories": COMMAND_CATEGORIES_WEB_MODULE,
+  "pull-to-refresh": PULL_TO_REFRESH_WEB_MODULE,
+  "edge-swipe": EDGE_SWIPE_WEB_MODULE,
 };
 
 /** The modules that run: registered here and switched on in web-core. */

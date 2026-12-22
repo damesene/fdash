@@ -1,5 +1,5 @@
 import type { RootDto, VfsPathDto } from "@fdash/contracts";
-import { cn, PullIndicator } from "@fdash/ui-kit";
+import { cn } from "@fdash/ui-kit";
 import {
   activeTab,
   currentPageIndex,
@@ -15,9 +15,9 @@ import {
 import { type ReactNode, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useDropState } from "../../../features/drag/drop-zones.ts";
-import { usePullToRefresh } from "../../../features/gestures/use-pull-to-refresh.ts";
 import { useTouchGestures } from "../../../features/gestures/use-touch-gestures.ts";
 import type { PanelView } from "../../../features/panel/use-panel-view.ts";
+import type { ListGestureListener, ListOverlayProps } from "../../../modules/index.ts";
 import { type Formats, type ListEvents, TabPathBar } from "../../panel-parts.tsx";
 import { PlacesView } from "../../places-view.tsx";
 import { Pager } from "./pager.tsx";
@@ -47,7 +47,10 @@ export interface SingleWorkspaceProps {
   readonly pathRowEnd: ReactNode;
   /** A finger was held on a row of the shown list (reported through `list.onRowPress`). */
   readonly onLongPress: () => void;
-  readonly onRefresh: () => void;
+  /** Feature modules that follow the gestures on the shown list (pull to refresh). */
+  readonly listGesture: ListGestureListener;
+  /** What feature modules draw over the shown list (the pull spinner). */
+  readonly listOverlay: (props: ListOverlayProps) => ReactNode;
   /** Whether a horizontal swipe may page now, given whether items are dragged. */
   readonly canSwipe: (dragging: boolean) => boolean;
   readonly onOpenFolder: (path: VfsPathDto) => void;
@@ -67,10 +70,9 @@ export function SingleWorkspace(props: SingleWorkspaceProps) {
   const shown = activeTab(workspace);
   const panelName = (panel: 0 | 1) => (panel === 0 ? t("panel.left") : t("panel.right"));
   const [pathArea, setPathArea] = useState<HTMLElement | null>(null);
-  // The shown list's scrolling element: pull to refresh starts only at its top, read when the
-  // finger goes down (a tab shown after another was scrolled starts at its own top, W-2).
+  // The shown list's scrolling element: a pull down counts only at its top, read when the finger
+  // goes down (a tab shown after another was scrolled starts at its own top, W-2).
   const shownList = useRef<HTMLDivElement | null>(null);
-  const pull = usePullToRefresh(props.view.fetching, props.onRefresh);
   // A swipe pages only while no items are dragged.
   const { dragging } = useDropState();
   useTouchGestures(pathArea, { viewportWidth: props.viewportWidth, onLongPress: () => props.onPathMenu() });
@@ -126,19 +128,9 @@ export function SingleWorkspace(props: SingleWorkspaceProps) {
           end={props.pathRowEnd}
         />
       </div>
-      {/* The spinner slides over the list; nothing moves when it shows (W-3). */}
+      {/* What modules draw over the list slides over it; nothing moves when it shows (W-3). */}
       <div className="relative grid min-h-0 min-w-0 overflow-hidden">
-        <PullIndicator
-          {...pull.indicator}
-          label={t("single.pullStatus")}
-          text={
-            pull.indicator.phase === "refreshing"
-              ? t("single.refreshing")
-              : pull.indicator.phase === "armed"
-                ? t("single.releaseToRefresh")
-                : t("single.pullToRefresh")
-          }
-        />
+        {props.listOverlay({ fetching: props.view.fetching })}
         <Pager
           count={all.length}
           current={current}
@@ -152,8 +144,8 @@ export function SingleWorkspace(props: SingleWorkspaceProps) {
             listAtTop: () => shownList.current !== null && shownList.current.scrollTop <= 0,
             canSwipe: () => props.canSwipe(dragging),
             onLongPress: props.onLongPress,
-            onPull: pull.onPull,
-            onRefresh: pull.onRefresh,
+            onGesture: props.listGesture.move,
+            onEnd: props.listGesture.end,
           }}
           onSnap={props.onSnap}
         />

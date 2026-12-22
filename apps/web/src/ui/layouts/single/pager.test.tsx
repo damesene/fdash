@@ -5,6 +5,9 @@ import { Pager } from "./pager.tsx";
 
 afterEach(cleanup);
 
+/** Brings in page 1 for a swipe from the left edge zone, as a module may. */
+const toPageOne = [({ fromLeftEdge }: { readonly fromLeftEdge: boolean }) => (fromLeftEdge ? 1 : null)];
+
 function pager(current: number) {
   return (
     <Pager
@@ -14,6 +17,7 @@ function pager(current: number) {
       renderPage={(index) => <button type="button">Page {index}</button>}
       gestures={{ viewportWidth: () => 400, canSwipe: () => true }}
       onSnap={() => undefined}
+      swipeTargets={toPageOne}
     />
   );
 }
@@ -44,13 +48,13 @@ describe("Pager", () => {
     expect(rendered).toEqual(["Page 1", "Page 2", "Page 3"]);
   });
 
-  it("draws the first page left of the page in view during a swipe from the left edge", () => {
+  it("draws the page a swipe target names left of the page in view during that swipe", () => {
     render(pager(3));
     dragRight(screen.getByRole("button", { name: "Page 3" }), 5);
-    expect(renderedPages()).toEqual(["Page 0", "Page 3", "Page 4"]);
+    expect(renderedPages()).toEqual(["Page 1", "Page 3", "Page 4"]);
   });
 
-  it("keeps the previous tab left of the page in view during a swipe from inside the screen", () => {
+  it("keeps the previous tab left of the page in view during a swipe no target sends further", () => {
     render(pager(3));
     dragRight(screen.getByRole("button", { name: "Page 3" }), 100);
     expect(renderedPages()).toEqual(["Page 2", "Page 3", "Page 4"]);

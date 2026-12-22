@@ -1,8 +1,11 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { type Box, boxOf, expectEmbeddedTarget } from "./embedded-targets.ts";
 
-/** A chip's buttons: the glyph at its start, the X at its end, and the label between (details). */
-export type ChipButton = "Start" | "Retry" | "Answer" | "Cancel" | "Discard" | "Remove";
+/**
+ * A chip's glyph button by the verb its accessible name starts with: Start or Answer at its start
+ * (or a feature module's job action there), Cancel, Discard or Remove (the X) at its end.
+ */
+export type ChipButton = string;
 
 /** A point on the page in CSS pixels. */
 interface Point {
@@ -24,7 +27,8 @@ const JOBS_BUTTON = /^(All jobs|Jobs)( \(|$)/;
  * phone, named with its counts) sits at the end of the status line, always there.
  * A job that ends well keeps its chip for 3 s in its final state ("<label>: Done", filled), then
  * the chip leaves.
- * A chip's Start or Retry sits at its start, its X (Cancel, Discard, Remove) at its end; each
+ * A chip's Start or Answer (or a module's job action) sits at its start, its X (Cancel, Discard,
+ * Remove) at its end; each
  * target reaches about 40 px inwards from the chip's edge on touch, never outside the chip. The
  * label between them is a button named "<label>: <state>" that opens the job's details.
  */

@@ -1,11 +1,14 @@
 /**
  * A job as a tile (owner decision 2026-12-21): the jobs bar draws it as a chip, the jobs list as a
  * row, and both look alike: the same label, the same state, the same progress fill and the same
- * glyph commands (Start, Retry or Answer at the start; Discard, Cancel or Remove, an X, at the
- * end). Which job is which kind, and which commands its glyphs run, is decided here once.
+ * glyph commands (Start or Answer at the start, or a feature module's job action there, such as
+ * Retry; Discard, Cancel or Remove, an X, at the end). Which job is which kind, and which
+ * commands its glyphs run, is decided here once.
  */
 import type { JobDto, JobLabelDto } from "@fdash/contracts";
-import { canCancel, canResume, canRetry, isActiveJob, progressFraction } from "./job-list.ts";
+import type { JobActionContribution } from "../modules/core-module.ts";
+import { ENABLED_MODULES } from "../modules/registry.ts";
+import { canCancel, isActiveJob, progressFraction } from "./job-list.ts";
 import type { WaitingJob } from "./waiting-jobs.ts";
 
 /**
@@ -22,15 +25,13 @@ export interface JobsBarItem {
   /** What the job does, as the core describes it (rendered by `job-label.ts`). */
   readonly label: JobLabelDto;
   readonly createdAt: number;
-  /**
-   * When the job ran, as its row in the jobs list shows it (owner decision 2026-12-21): see
-   * {@link jobTime}.
-   */
-  readonly time: number;
   /** Done fraction from 0 to 1 of a running job when its totals are known; 1 for a done job. */
   readonly fraction?: number;
-  /** The command of the glyph at the tile's start: Start, Retry or Answer; absent: none. */
-  readonly leadCommandId?: "job.start" | "job.retry" | "job.answer";
+  /**
+   * The command of the glyph at the tile's start: Start, Answer or a module's job action (its
+   * `lead`, `JobActionContribution`); absent: none.
+   */
+  readonly leadCommandId?: string;
   /** The command of the X at the tile's end: Discard, Cancel or Remove; absent: none. */
   readonly endCommandId?: "job.discard" | "job.cancel" | "job.remove";
   /** The command the rest of a chip runs: the job's details in the jobs list. */
@@ -46,7 +47,6 @@ export function waitingTile(waiting: WaitingJob): JobsBarItem {
     kind: "notStarted",
     label: waiting.label,
     createdAt: waiting.createdAt,
-    time: waiting.createdAt,
     leadCommandId: "job.start",
     endCommandId: "job.discard",
     detailsCommandId: DETAILS,
@@ -63,13 +63,25 @@ export function isPendingJob(job: JobDto): boolean {
   return (job.status === "failed" || job.status === "interrupted") && job.retriedAs === undefined;
 }
 
-/** A job that is not waiting for Start as its tile. */
-export function jobTile(job: JobDto): JobsBarItem {
+/**
+ * A job that is not waiting for Start as its tile; where the core puts no glyph at its start, the
+ * first job action of an enabled module that applies to the job does.
+ */
+export function jobTile(
+  job: JobDto,
+  actions: readonly JobActionContribution[] = ENABLED_MODULES.jobActions,
+): JobsBarItem {
+  const tile = coreTile(job);
+  if (tile.leadCommandId !== undefined) return tile;
+  const lead = actions.find((action) => action.lead?.applies(job) === true);
+  return lead === undefined ? tile : { ...tile, leadCommandId: lead.commandId };
+}
+
+function coreTile(job: JobDto): JobsBarItem {
   const base = {
     jobId: job.id,
     label: job.label,
     createdAt: job.createdAt,
-    time: jobTime(job),
     detailsCommandId: DETAILS,
   };
   const cancel = canCancel(job) ? { endCommandId: "job.cancel" as const } : {};
@@ -92,38 +104,11 @@ export function jobTile(job: JobDto): JobsBarItem {
       };
     case "failed":
     case "interrupted":
-      return {
-        ...base,
-        kind: "failed",
-        ...(canResume(job) || canRetry(job) ? { leadCommandId: "job.retry" as const } : {}),
-        ...remove,
-      };
+      return { ...base, kind: "failed", ...remove };
     case "succeeded":
       return { ...base, kind: "done", fraction: 1, ...remove };
     case "cancelled":
       return { ...base, kind: "cancelled", ...remove };
-  }
-}
-
-/**
- * When a job ran, for its row: a finished job (done, failed, interrupted, cancelled) when it
- * ended, a running one (also asking or cancelling) when it started, a waiting or queued one when
- * it was created. A time the core does not know yet falls back to the creation.
- */
-export function jobTime(job: JobDto): number {
-  switch (job.status) {
-    case "succeeded":
-    case "failed":
-    case "interrupted":
-    case "cancelled":
-      return job.finishedAt ?? job.startedAt ?? job.createdAt;
-    case "running":
-    case "waitingInput":
-    case "cancelling":
-      return job.startedAt ?? job.createdAt;
-    case "draft":
-    case "queued":
-      return job.createdAt;
   }
 }
 
