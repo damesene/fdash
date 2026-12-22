@@ -64,6 +64,15 @@ export interface JobActionContribution {
  */
 export type PluginCommandGroups = (plugins: readonly PluginDto[]) => ReadonlyMap<string, CommandGroup>;
 
+/**
+ * The page a swipe of the single layout's pager brings in instead of the left neighbour, for the
+ * swipe as it begins (`swipeStandIn`); `null`: the neighbour, as usual.
+ */
+export type PageSwipeTarget = (swipe: {
+  readonly current: number;
+  readonly fromLeftEdge: boolean;
+}) => number | null;
+
 export interface CoreModule {
   /** The module's id, the name of its folder and of its registry entry. */
   readonly id: string;
@@ -73,6 +82,7 @@ export interface CoreModule {
   readonly menus?: readonly MenuContribution[];
   readonly jobActions?: readonly JobActionContribution[];
   readonly pluginCommandGroups?: PluginCommandGroups;
+  readonly swipeTarget?: PageSwipeTarget;
   /**
    * The module's commands, built for the services the app's half of the module passes (each module
    * names its own; `never` here so any factory fits). Lists of every command (icons, the shortcuts

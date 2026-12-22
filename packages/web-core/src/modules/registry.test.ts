@@ -34,6 +34,7 @@ describe("the module registry", () => {
       menus: [],
       jobActions: [],
       pluginCommandGroups: [],
+      swipeTargets: [],
     });
     const off = composeModules({
       probe: { module: PROBE, enabled: false },
@@ -48,6 +49,7 @@ describe("the module registry", () => {
       menus: [],
       jobActions: [],
       pluginCommandGroups: [],
+      swipeTargets: [],
     });
     expect(DEFAULT_DESKTOP_KEYMAP["probe.run"]).toBeUndefined();
   });

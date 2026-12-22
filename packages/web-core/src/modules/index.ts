@@ -11,8 +11,10 @@ export type {
   JobActionContribution,
   MenuContribution,
   ModuleEntry,
+  PageSwipeTarget,
   PluginCommandGroups,
 } from "./core-module.ts";
+export * from "./edge-swipe/index.ts";
 export * from "./filter/index.ts";
 export * from "./job-times/index.ts";
 export * from "./pull-to-refresh/index.ts";

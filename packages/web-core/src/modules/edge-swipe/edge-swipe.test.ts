@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { edgeStandIn, pageAtRest } from "./edge-swipe.ts";
-import { PAGE_TURN_FRACTION } from "./gesture-constants.ts";
-import { pageAfterSwipe } from "./page-turn.ts";
+import { PAGE_TURN_FRACTION } from "../../gestures/gesture-constants.ts";
+import { pageAfterSwipe } from "../../gestures/page-turn.ts";
+import { pageAtRest, swipeStandIn } from "../../gestures/swipe-stand-in.ts";
+import { ENABLED_MODULES } from "../registry.ts";
+import { edgeSwipeTarget } from "./edge-swipe.ts";
+
+const edgeStandIn = (current: number, fromLeftEdge: boolean) =>
+  swipeStandIn(current, fromLeftEdge, [edgeSwipeTarget]);
 
 const WIDTH = 400;
 const COUNT = 6; // "Bookmarks", four tabs, "New tab"
@@ -14,8 +19,12 @@ function rest(current: number, dx: number, fromLeftEdge: boolean, velocity = 0):
 
 describe("edgeStandIn", () => {
   it("lets the left neighbour stand in for the first page on an edge swipe beyond the first tab", () => {
-    expect(edgeStandIn(2, true)).toBe(1);
-    expect(edgeStandIn(4, true)).toBe(3);
+    expect(edgeStandIn(2, true)).toEqual({ slot: 1, target: 0 });
+    expect(edgeStandIn(4, true)).toEqual({ slot: 3, target: 0 });
+  });
+
+  it("is the pager's swipe target while the module is on", () => {
+    expect(ENABLED_MODULES.swipeTargets).toContain(edgeSwipeTarget);
   });
 
   it("leaves every page as it is without the edge start, on the first tab and on the first page", () => {

@@ -111,7 +111,10 @@ export class SinglePager extends FileRows {
     await this.#swipe("right");
   }
 
-  /** A swipe to the right starting in the left edge zone: it opens the "Bookmarks" page. */
+  /**
+   * A swipe to the right starting in the left edge zone (the `edge-swipe` module brings in the
+   * "Bookmarks" page from any tab; from the first tab it is the left neighbour anyway).
+   */
   async swipeFromLeftEdge(): Promise<void> {
     await this.expectSettled();
     await this.swipeFromEdge("left", LEFT_EDGE_SWIPE_PX / 2);
@@ -120,7 +123,7 @@ export class SinglePager extends FileRows {
 
   /**
    * A swipe across the page starting `offset` px from the left or right screen edge, towards the
-   * other side. Inside {@link LEFT_EDGE_SWIPE_PX} of the left edge it opens the "Bookmarks" page;
+   * other side. Inside {@link LEFT_EDGE_SWIPE_PX} of the left edge it is an edge swipe;
    * inside {@link EDGE_EXCLUSION_PX} of the right edge it belongs to the system.
    */
   async swipeFromEdge(edge: "left" | "right", offset: number): Promise<void> {

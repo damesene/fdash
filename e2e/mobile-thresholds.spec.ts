@@ -1,6 +1,5 @@
 import {
   EDGE_EXCLUSION_PX,
-  LEFT_EDGE_SWIPE_PX,
   LONG_PRESS_MS,
   VERTICAL_ANGLE_DEG,
 } from "../packages/web-core/src/gestures/gesture-constants.ts";
@@ -10,8 +9,8 @@ import { FdashApp } from "./pages/fdash-app.ts";
 
 /**
  * Every gesture threshold of brief 11.7 with real touch just inside and just outside it: the
- * direction lock angle, the screen edges and the long-press time (the pull distance:
- * `mobile-pull-to-refresh.spec.ts`). The exact
+ * direction lock angle, the right screen edge and the long-press time (the pull distance:
+ * `mobile-pull-to-refresh.spec.ts`; the left edge zone: `mobile-edge-swipe.spec.ts`). The exact
  * boundaries are unit tested in web-core (gesture-tracker.test.ts).
  */
 
@@ -45,22 +44,11 @@ test("a swipe 5 degrees steeper than the lock angle turns no page; 5 degrees fla
   await app.single.expectSettled();
 });
 
-test("a swipe 1 px inside the left edge zone opens Bookmarks and 1 px outside turns the page; the right edge is the system's", async ({
+test("a swipe 1 px inside the right edge zone is the system's; 1 px outside turns the page", async ({
   page,
 }) => {
   const app = new FdashApp(page);
   await openTwoTabs(app);
-  await app.single.tapTab("src");
-  await app.single.expectFolder("src");
-  await app.single.swipeFromEdge("left", LEFT_EDGE_SWIPE_PX - 1);
-  await app.single.expectSettled();
-  await app.single.expectPlacesPageShown(true);
-  await app.single.tapTab("src");
-  await app.single.expectFolder("src");
-  await app.single.swipeFromEdge("left", LEFT_EDGE_SWIPE_PX + 1);
-  await expect(app.single.activeTab).toHaveAccessibleName("many");
-  await app.single.expectSettled();
-
   await app.single.swipeFromEdge("right", EDGE_EXCLUSION_PX - 1);
   await app.single.expectSettled();
   await expect(app.single.activeTab).toHaveAccessibleName("many");

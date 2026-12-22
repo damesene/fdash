@@ -21,7 +21,7 @@ export interface TouchGestureHandlers {
   readonly onLongPress?: () => void;
   /**
    * A horizontal swipe moved by `dx` pixels since it began; `fromLeftEdge`: it started within
-   * `LEFT_EDGE_SWIPE_PX` of the left screen edge (it pages to "Bookmarks", web-core `edgeStandIn`).
+   * `LEFT_EDGE_SWIPE_PX` of the left screen edge (a module may page further, web-core `swipeStandIn`).
    */
   readonly onSwipeMove?: (dx: number, fromLeftEdge: boolean) => void;
   /** A horizontal swipe ended (`dx` in pixels, `velocity` in pixels per millisecond). */
