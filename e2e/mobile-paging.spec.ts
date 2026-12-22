@@ -35,8 +35,10 @@ test("pages between tabs by swiping and renders only the shown tab and its neigh
   await single.swipeLeft();
   await expect(single.activeTab).toHaveAccessibleName("dst");
 
-  // A short movement turns no page.
+  // A short movement turns no page: it is a tap, which opens the file in its viewer.
   await single.wiggle("c.txt");
+  await app.viewers.expectOpen("c.txt", "Text viewer");
+  await app.viewers.close("c.txt");
   await expect(single.activeTab).toHaveAccessibleName("dst");
 
   // Keyboard shortcuts stay active in the single layout (brief 11.3).
