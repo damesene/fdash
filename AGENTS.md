@@ -94,7 +94,7 @@ brief disagree, the brief wins and this file must be fixed.
 
 ```
 apps/
-  server/          Composition root: config, core bootstrap, HTTP/WS transport, static web assets
+  server/          Composition root: config, wiring of the ports, HTTP/WS transport (Fastify glue over core-api), static web assets
   worker/          Entry point of a job worker process
   plugin-host/     Entry point of a plugin host process
   web/             React SPA (UI layer and browser adapters), PWA
@@ -102,6 +102,8 @@ packages/
   domain/          Entities, value objects, domain services, domain errors. Pure TypeScript.
   application/     Use cases, port interfaces, JobCoordinator. Pure TypeScript.
   contracts/       zod schemas for every wire format
+  core-api/        Transport-neutral core API: createCore, dispatcher by route name, validation, identity,
+                   DTO mapping, error bodies, event protocol; `wire` entry: domain to wire codecs (OQ-3 A)
   adapters-node/   Node.js implementations of application ports
   job-runtime/     Code executed inside worker processes
   plugin-sdk/      Public semver API for plugin authors (entry points `server`, `web` and `testing`)
@@ -117,29 +119,36 @@ docs/              See "Where things go"
 
 ## Allowed imports
 
-| Package            | May import (workspace)                                 | Must not import                                                                            |
-| ------------------ | ------------------------------------------------------ | ------------------------------------------------------------------------------------------ |
-| `domain`           | nothing                                                | any workspace package, `node:*`, DOM, React, zod, any I/O library                          |
-| `application`      | `domain`                                               | everything else, `node:*`, DOM, React, zod                                                 |
-| `contracts`        | nothing (third party: zod)                             | any workspace package                                                                      |
-| `adapters-node`    | `domain`, `application`, `contracts`                   | `web-core`, `ui-kit`, any app, `plugin-sdk`                                                |
-| `job-runtime`      | `domain`, `application`, `contracts`, `adapters-node`  | web packages, apps                                                                         |
-| `plugin-sdk`       | `contracts`                                            | `domain`, `application`, `adapters-node`, `job-runtime`, web packages, apps                |
-| `web-core`         | `contracts`                                            | React, DOM globals (use ports), Node packages, `ui-kit`, apps                              |
-| `ui-kit`           | nothing internal (third party: React, Radix, Tailwind) | any workspace package                                                                      |
-| `apps/server`      | `domain`, `application`, `contracts`, `adapters-node`  | `job-runtime`, web packages                                                                |
-| `apps/worker`      | `domain`, `contracts`, `adapters-node`, `job-runtime`  | web packages, `apps/*`                                                                     |
-| `apps/plugin-host` | `contracts`, `adapters-node`                           | `domain`, `application`, `job-runtime`, `plugin-sdk`, web packages                         |
-| `apps/web`         | `web-core`, `ui-kit`, `contracts`                      | Node packages, `domain`, `application`, `plugin-sdk` (plugin UI runs in sandboxed iframes) |
-| `plugins/*`        | `plugin-sdk` only                                      | everything else                                                                            |
+| Package            | May import (workspace)                                                 | Must not import                                                                            |
+| ------------------ | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `domain`           | nothing                                                                | any workspace package, `node:*`, DOM, React, zod, any I/O library                          |
+| `application`      | `domain`                                                               | everything else, `node:*`, DOM, React, zod                                                 |
+| `contracts`        | nothing (third party: zod)                                             | any workspace package                                                                      |
+| `core-api`         | `domain`, `application`, `contracts` (third party: zod)                | `adapters-node`, `job-runtime`, `plugin-sdk`, web packages, apps, I/O built-ins            |
+| `adapters-node`    | `domain`, `application`, `contracts`, `core-api/wire`                  | `web-core`, `ui-kit`, any app, `plugin-sdk`, the `core-api` index                          |
+| `job-runtime`      | `domain`, `application`, `contracts`, `core-api/wire`, `adapters-node` | web packages, apps, the `core-api` index                                                   |
+| `plugin-sdk`       | `contracts`                                                            | `domain`, `application`, `adapters-node`, `job-runtime`, web packages, apps                |
+| `web-core`         | `contracts`                                                            | React, DOM globals (use ports), Node packages, `ui-kit`, apps                              |
+| `ui-kit`           | nothing internal (third party: React, Radix, Tailwind)                 | any workspace package                                                                      |
+| `apps/server`      | `domain`, `application`, `contracts`, `core-api`, `adapters-node`      | `job-runtime`, web packages                                                                |
+| `apps/worker`      | `domain`, `contracts`, `adapters-node`, `job-runtime`                  | web packages, `apps/*`                                                                     |
+| `apps/plugin-host` | `contracts`, `adapters-node`                                           | `domain`, `application`, `job-runtime`, `plugin-sdk`, web packages                         |
+| `apps/web`         | `web-core`, `ui-kit`, `contracts`                                      | Node packages, `domain`, `application`, `plugin-sdk` (plugin UI runs in sandboxed iframes) |
+| `plugins/*`        | `plugin-sdk` only                                                      | everything else                                                                            |
 
 Additional rules:
 
 - No deep imports across packages. Each package exposes its public API through `src/index.ts`
   (`plugin-sdk` through `server`, `web` and `testing`, its test harness; `application` and `web-core` also through `testing` for in-memory fakes;
-  `adapters-node` also through `server`, its persistence adapters, for `apps/server` only).
-- `contracts` knows nothing about the domain. DTO to domain mapping lives in the code that crosses the
-  boundary (HTTP transport in `apps/server`, IPC client in `job-runtime`, adapters in `adapters-node`).
+  `adapters-node` also through `server`, its persistence adapters, for `apps/server` only; `core-api`
+  also through `wire`, the domain to wire codecs, the only part `adapters-node` and `job-runtime` use).
+- `contracts` knows nothing about the domain. DTO to domain mapping lives in `core-api`: its request
+  handlers map API DTOs, its `wire` codecs serve every boundary (worker IPC, stored jobs).
+- Request handling that is not specific to HTTP (validation, identity, idempotency, use case calls,
+  DTO mapping, response validation, error bodies, the event protocol) lives in `core-api`
+  (`createCoreApi`, a handler per route name). `apps/server` keeps only the Fastify glue: headers,
+  CSRF and Origin, status codes, streamed bodies, WebSocket frames, static files. A new route is a
+  contract plus a handler in `core-api/src/handlers/` (or a stream handler and its HTTP route).
 - Runtime interfaces that plugins program against are types in `contracts`; `plugin-sdk` re-exports
   them; `apps/plugin-host` and `job-runtime` implement them without importing `plugin-sdk`.
 - Inside `apps/web`, only files under `src/infrastructure/` may use `fetch`, `WebSocket`,
@@ -185,8 +194,9 @@ Additional rules:
   technology (`LocalVfsProvider`, `SqliteJobRepository`, `ForkProcessLauncher`).
 - Time and ids are always injected (`Clock`, `IdGenerator`) so tests are deterministic.
 - No synchronous calls (`readFileSync`, `existsSync`, `execSync`, `gzipSync`, `scryptSync`, ...) in code that
-  serves requests or runs jobs (server, worker, plugin host, `adapters-node`, `job-runtime`); startup code in
-  `main.ts` and tests may use them. `node:sqlite` (`DatabaseSync`) is the documented exception. ESLint enforces it.
+  serves requests or runs jobs (server, worker, plugin host, `core-api`, `adapters-node`, `job-runtime`); startup
+  code in `main.ts` and tests may use them. `node:sqlite` (`DatabaseSync`) is the documented exception. ESLint
+  enforces it.
 - Structured logging with `jobId` and `pluginId` fields. Never log file contents or secrets.
 - Every `eslint-disable`, `biome-ignore` or `@ts-expect-error` carries a reason; `@ts-ignore` is banned.
 - Contract schemas avoid refinements, transforms and regex flags that do not convert to JSON Schema
