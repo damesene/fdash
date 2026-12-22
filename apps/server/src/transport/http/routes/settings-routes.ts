@@ -26,13 +26,14 @@ function toSettingsResponse(settings: Revisioned<UserSettings>): {
   revision: number;
   settings: UserSettingsDto;
 } {
-  const { homeFolder, keymap, actionBar, ...rest } = settings.value;
+  const { homeFolder, keymap, actionBar, defaultViewers, ...rest } = settings.value;
   return {
     revision: settings.revision,
     settings: {
       ...rest,
       keymap: Object.fromEntries(Object.entries(keymap).map(([id, chords]) => [id, [...chords]])),
       actionBar: { browsing: [...actionBar.browsing], selection: [...actionBar.selection] },
+      defaultViewers: { ...defaultViewers },
       ...(homeFolder === undefined ? {} : { homeFolder: toPathDto(homeFolder) }),
     },
   };

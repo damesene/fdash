@@ -95,7 +95,7 @@ function visit(node: ts.Node, callback: (node: ts.Node) => void): void {
 /**
  * The CSS property a DOM style write sets: `x.style.prop = ...`, `x.style["prop"] = ...` or
  * `x.style.setProperty("prop", ...)`; `null` for anything else, `"?"` when the name is not a
- * literal.
+ * literal (a template starting with a literal `--` counts as a custom property).
  */
 function styleWrite(node: ts.Node): string | null {
   const isStyle = (expression: ts.Expression) =>
@@ -114,7 +114,10 @@ function styleWrite(node: ts.Node): string | null {
     isStyle(node.expression.expression)
   ) {
     const [name] = node.arguments;
-    return name !== undefined && ts.isStringLiteral(name) ? name.text : "?";
+    if (name === undefined) return "?";
+    if (ts.isStringLiteral(name) || ts.isNoSubstitutionTemplateLiteral(name)) return name.text;
+    // A template whose literal start is `--` names a custom property whatever follows.
+    return ts.isTemplateExpression(name) && name.head.text.startsWith("--") ? name.head.text : "?";
   }
   return null;
 }

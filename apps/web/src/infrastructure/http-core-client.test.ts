@@ -128,6 +128,7 @@ describe("HttpCoreClient", () => {
       defaultSort: { key: "name", dir: "asc" },
       showHidden: false,
       actionBar: { browsing: [], selection: [] },
+      defaultViewers: {},
       fontSize: 14,
     };
     const { fetch } = respond(200, { revision: 2, settings, syncedAt: 1 });

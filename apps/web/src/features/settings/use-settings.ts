@@ -18,6 +18,7 @@ export const DEFAULT_SETTINGS: UserSettingsDto = {
   defaultSort: { key: "name", dir: "asc" },
   showHidden: false,
   actionBar: { browsing: [], selection: [] },
+  defaultViewers: {},
 };
 
 export interface StoredSettings {

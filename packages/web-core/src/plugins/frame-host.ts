@@ -1,0 +1,204 @@
+import {
+  type ErrorBody,
+  FRAME_PROTOCOL_VERSION,
+  FRAME_RPC,
+  type FrameRpcMethod,
+  FrameToHostSchema,
+  type HostToFrame,
+  type VfsPathDto,
+} from "@fdash/contracts";
+import { chordOf } from "../keymap/chord.ts";
+
+/** A frame call's answer: its result (validated against `FRAME_RPC` before it is sent) or an error. */
+export type FrameCallResult =
+  { readonly ok: true; readonly value: unknown } | { readonly ok: false; readonly error: ErrorBody };
+
+/** What the frame's calls do (brief 8.7); each is reached only after its params were validated. */
+export interface FrameCalls {
+  listDirectory(path: VfsPathDto, cursor: string | undefined): Promise<FrameCallResult>;
+  stat(path: VfsPathDto): Promise<FrameCallResult>;
+  fileUrl(path: VfsPathDto): Promise<FrameCallResult>;
+  invokeCommand(commandId: string): Promise<FrameCallResult>;
+  openPath(path: VfsPathDto): Promise<FrameCallResult>;
+  showMessage(level: "info" | "warning" | "error", text: string): Promise<FrameCallResult>;
+}
+
+/** The page's start: what `init` tells it. */
+export interface FrameStart {
+  readonly pluginId: string;
+  readonly slot: "viewer" | "sidePanel";
+  readonly theme: Readonly<Record<string, string>>;
+  readonly locale: string;
+  /** Shortcuts the app owns; the page forwards them (`key`). Canonical chords. */
+  readonly appKeys: readonly string[];
+  readonly file?: Extract<HostToFrame, { type: "init" }>["file"];
+}
+
+export interface FrameHostDeps {
+  readonly start: FrameStart;
+  /** The plugin's manifest grants `permissions.fs: "read"`: file calls are allowed. */
+  readonly readsFiles: boolean;
+  readonly calls: FrameCalls;
+  /** Sends a message to the page (the app posts it to the frame's window). */
+  readonly post: (message: HostToFrame) => void;
+  /** The page forwarded one of the app's keys. */
+  readonly onKey: (chord: string) => void;
+  /** The page hands focus back to the app. */
+  readonly onFocusLeave: () => void;
+}
+
+const FILE_METHODS: ReadonlySet<FrameRpcMethod> = new Set(["listDirectory", "stat", "file.url"]);
+
+/**
+ * fdash's side of a plugin page (brief 8.7, M5 L5), without the DOM: the app hands it every
+ * message whose `event.source` is the frame's window, and posts what it sends. Every message is
+ * validated (`FrameToHostSchema`), every call's params and result against its `FRAME_RPC` entry;
+ * an invalid message is dropped, an invalid call answered with `VALIDATION_ERROR`. File calls need
+ * the plugin's `permissions.fs`; `invokeCommand` reaches only the plugin's own commands. Keys are
+ * forwarded only when the app announced them in `init`.
+ */
+export class FrameHost {
+  readonly #deps: FrameHostDeps;
+  #started = false;
+
+  constructor(deps: FrameHostDeps) {
+    this.#deps = deps;
+  }
+
+  /** Whether the page said `ready` and got `init`. */
+  get started(): boolean {
+    return this.#started;
+  }
+
+  /** A message from the frame's window; anything that is not a valid frame message is ignored. */
+  receive(data: unknown): void {
+    const parsed = FrameToHostSchema.safeParse(data);
+    if (!parsed.success) return;
+    const message = parsed.data;
+    switch (message.type) {
+      case "ready": {
+        this.#started = true;
+        const { start } = this.#deps;
+        this.#deps.post({
+          type: "init",
+          protocolVersion: FRAME_PROTOCOL_VERSION,
+          pluginId: start.pluginId,
+          slot: start.slot,
+          theme: { ...start.theme },
+          locale: start.locale,
+          appKeys: [...start.appKeys],
+          ...(start.file === undefined ? {} : { file: start.file }),
+        });
+        return;
+      }
+      case "rpc.call":
+        void this.#call(message.id, message.method, message.params);
+        return;
+      case "key": {
+        const chord = chordOf({
+          code: message.code,
+          key: "",
+          ctrlKey: message.ctrl,
+          altKey: message.alt,
+          shiftKey: message.shift,
+          metaKey: message.meta,
+        });
+        if (chord !== null && this.#deps.start.appKeys.includes(chord)) this.#deps.onKey(chord);
+        return;
+      }
+      case "focus.leave":
+        this.#deps.onFocusLeave();
+        return;
+    }
+  }
+
+  /** Sends the theme again (it changed). */
+  theme(theme: Readonly<Record<string, string>>): void {
+    if (this.#started) this.#deps.post({ type: "theme", theme: { ...theme } });
+  }
+
+  /** Tells the page it has the focus now. */
+  focusEntered(): void {
+    if (this.#started) this.#deps.post({ type: "focus.enter" });
+  }
+
+  async #call(id: number, method: FrameRpcMethod, params: unknown): Promise<void> {
+    const answer = await this.#answer(method, params);
+    if (!answer.ok) {
+      this.#deps.post({ type: "rpc.error", id, error: answer.error });
+      return;
+    }
+    const checked = FRAME_RPC[method].result.safeParse(answer.value);
+    if (!checked.success) {
+      this.#deps.post({
+        type: "rpc.error",
+        id,
+        error: { code: "PROTOCOL_ERROR", message: `fdash answered ${method} with an invalid result` },
+      });
+      return;
+    }
+    this.#deps.post({ type: "rpc.result", id, result: checked.data as never });
+  }
+
+  async #answer(method: FrameRpcMethod, raw: unknown): Promise<FrameCallResult> {
+    const parsed = FRAME_RPC[method].params.safeParse(raw);
+    if (!parsed.success) return failure("VALIDATION_ERROR", `Invalid params of ${method}`);
+    if (FILE_METHODS.has(method) && !this.#deps.readsFiles) {
+      return failure("PERMISSION_DENIED", "This plugin may not read files");
+    }
+    const { calls } = this.#deps;
+    const params = parsed.data as Record<string, unknown>;
+    switch (method) {
+      case "listDirectory":
+        return calls.listDirectory(params.path as VfsPathDto, params.cursor as string | undefined);
+      case "stat":
+        return calls.stat(params.path as VfsPathDto);
+      case "file.url":
+        return calls.fileUrl(params.path as VfsPathDto);
+      case "invokeCommand": {
+        const commandId = params.commandId as string;
+        if (!commandId.startsWith(`${this.#deps.start.pluginId}.`)) {
+          return failure("PERMISSION_DENIED", "A page may run only its own plugin's commands");
+        }
+        return calls.invokeCommand(commandId);
+      }
+      case "openPath":
+        return calls.openPath(params.path as VfsPathDto);
+      case "showMessage":
+        return calls.showMessage(params.level as "info" | "warning" | "error", params.text as string);
+    }
+  }
+}
+
+function failure(code: ErrorBody["code"], message: string): FrameCallResult {
+  return { ok: false, error: { code, message } };
+}
+
+/**
+ * The theme tokens a plugin page gets (brief 8.7): colours by role, fonts, sizes and radii, so a
+ * page can look like fdash in light and dark, compact and comfortable. Palette tokens stay private.
+ */
+export const FRAME_THEME_TOKENS: readonly string[] = [
+  "--fd-fg",
+  "--fd-muted-fg",
+  "--fd-surface",
+  "--fd-list-bg",
+  "--fd-header-bg",
+  "--fd-border",
+  "--fd-accent",
+  "--fd-accent-fg",
+  "--fd-danger",
+  "--fd-danger-fg",
+  "--fd-hover-bg",
+  "--fd-selected-bg",
+  "--fd-selected-fg",
+  "--fd-notice-bg",
+  "--fd-font-sans",
+  "--fd-font-mono",
+  "--fd-font-size",
+  "--fd-space",
+  "--fd-radius-sm",
+  "--fd-radius-md",
+  "--fd-control-height",
+  "--fd-row-height",
+];

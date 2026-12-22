@@ -22,6 +22,8 @@ export const OTHER_X_BUTTONS: Readonly<Record<string, string>> = {
   "packages/ui-kit/src/keycap.tsx":
     "a keycap is shorter than a finger: clipped to it, the X's target would be too small on touch",
   "packages/ui-kit/src/reorder-list.tsx": "a row's Remove beside Move up and Move down, a button of its own",
+  "packages/ui-kit/src/viewer-frame.tsx":
+    "the viewer's Close, a full-size button in its own header beside the title; it covers no text",
 };
 
 const X_ICON = /<Icon\s+name="(?:dismiss|discard|remove)"/g;

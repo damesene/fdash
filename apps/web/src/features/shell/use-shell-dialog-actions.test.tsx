@@ -22,6 +22,7 @@ const shown: UserSettingsDto = {
   defaultSort: { key: "name", dir: "asc" },
   showHidden: false,
   actionBar: { browsing: [], selection: [] },
+  defaultViewers: {},
 };
 const draft: SettingsDraft = {
   shown,

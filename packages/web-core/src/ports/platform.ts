@@ -45,6 +45,20 @@ export interface Platform {
    * the browser falls back to a non-cryptographic source where Web Crypto is missing entirely.
    */
   readonly newId: () => string;
+  /**
+   * Connects to a plugin page shown in `frame`, the environment's frame element (brief 8.7):
+   * `receive` gets only the messages whose source is that frame's window.
+   */
+  connectFrame(frame: object, receive: (data: unknown) => void): FrameConnection;
+}
+
+/** The app's end of a plugin page's message channel. */
+export interface FrameConnection {
+  /** Sends a message to the page (dropped while it has no window). */
+  post(message: unknown): void;
+  /** The current values of the given `--fd-*` theme tokens where the frame is. */
+  theme(names: readonly string[]): Record<string, string>;
+  close(): void;
 }
 
 /** The parts of a key event the keymap reads, plus what it needs to decide and to stop the default. */

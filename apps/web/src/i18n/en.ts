@@ -285,6 +285,13 @@ export const EN = {
   mounts: {
     openFailed: "The archive could not be opened: {{message}}",
   },
+  viewers: {
+    openWithTitle: "Open {{name}} with",
+    alwaysUse: "Always use for {{extension}}",
+    noExtension: "The file has no extension: the choice cannot be remembered",
+    remembered: "{{viewer}} now opens {{extension}} files",
+    fileUrlFailed: "The viewer could not read the file: {{message}}",
+  },
   plugins: {
     taskStarted: "Started: {{label}}",
     draftCreated: "{{label}} waits in the jobs bar: open the folder to use and press Start",
@@ -522,12 +529,14 @@ export const EN = {
       download: "Download",
       rename: "Rename",
       view: "View",
+      openWith: "Open with…",
       copy: "Copy",
       move: "Move",
       delete: "Delete",
     },
     folder: { create: "New folder" },
     file: { upload: "Upload" },
+    viewer: { switch: "Open with another viewer", close: "Close viewer" },
     clipboard: {
       copy: "Copy to clipboard",
       cut: "Cut to clipboard",

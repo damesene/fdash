@@ -3,6 +3,7 @@ import { CLIPBOARD_COMMANDS } from "../clipboard/clipboard-commands.ts";
 import { JOB_CARD_COMMAND_IDS, JOB_COMMANDS, JOB_ROW_EXTRA_COMMAND_IDS } from "../jobs/job-commands.ts";
 import { DISCARD_JOB_COMMAND, START_JOB_COMMAND, WAITING_JOB_COMMAND_IDS } from "../jobs/start-job.ts";
 import { moduleCommandsForListing } from "../modules/index.ts";
+import { VIEWER_COMMANDS } from "../plugins/viewer-commands.ts";
 import { STATUS_COMMANDS } from "../status/status-commands.ts";
 import { hotlistItems } from "../user-data/hotlist.ts";
 import { MENU_OPENING_COMMANDS, SELECTION_MENU_COMMAND_IDS, SORT_COMMAND_IDS } from "./action-bar.ts";
@@ -29,12 +30,13 @@ const COMMANDS: readonly Command<never>[] = [
   ...BOOKMARK_COMMANDS,
   ...SHELL_COMMANDS,
   ...STATUS_COMMANDS,
+  ...VIEWER_COMMANDS,
   ...moduleCommandsForListing(),
 ] as readonly Command<never>[];
 const byId = new Map(COMMANDS.map((command) => [command.id, command]));
 
-/** Listed before a command exists: F3 View arrives with the viewer plugins (M5), with the generic icon. */
-const NOT_YET_REGISTERED = new Set(["entry.view"]);
+/** Listed before a command exists (none now: F3 View came with the viewer plugins, M5 L5). */
+const NOT_YET_REGISTERED = new Set<string>();
 
 /** Every list a menu, a bar or a card draws commands from. */
 const LISTS: Readonly<Record<string, readonly string[]>> = {

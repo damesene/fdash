@@ -206,6 +206,21 @@ export interface CoreClient {
     options?: CallOptions,
   ): Promise<ClientResult<RouteResponse<typeof routes.invokePluginCommand>>>;
   /**
+   * The URL of a file of a plugin's pages (brief 8.7, 14.1 item 6), for a sandboxed iframe: over
+   * HTTP `/api/v1/plugins/<id>/<version>/assets/<file>`, in a desktop shell a custom protocol.
+   * Plugin pages never build URLs to the core themselves.
+   */
+  pluginAssetUrl(pluginId: string, version: string, file: string): string;
+  /**
+   * A capability URL for reading one file, for a plugin page (`file.url`, C-33): absolute, valid
+   * for `expiresInSeconds`, readable without cookies. `PERMISSION_DENIED` when the plugin may not
+   * read files.
+   */
+  pluginFileUrl(
+    pluginId: string,
+    path: string,
+  ): Promise<ClientResult<{ readonly url: string; readonly expiresInSeconds: number }>>;
+  /**
    * Starts an upload as one job (ADR-0029): the files and folders of one user action. Answers the
    * job, or (policy `ask`) the files whose names exist, nothing created.
    */

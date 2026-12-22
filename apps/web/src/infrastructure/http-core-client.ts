@@ -25,6 +25,11 @@ export interface HttpCoreClientOptions {
   readonly events?: EventStream;
   /** A fresh idempotency key (ADR-0017); {@link randomUuid} by default. */
   readonly newKey?: () => string;
+  /**
+   * The page's address, against which URLs handed to plugin pages are made absolute (a sandboxed
+   * page resolves relative URLs against its own); `location.href` by default.
+   */
+  readonly pageUrl?: string;
 }
 
 /**
@@ -36,8 +41,10 @@ export class HttpCoreClient implements CoreClient {
   readonly #caller: RouteCaller;
   readonly #versionListeners: ((versions: ServerVersions) => void)[] = [];
   readonly #events: EventStream | undefined;
+  readonly #pageUrl: string | undefined;
 
   constructor(options: HttpCoreClientOptions = {}) {
+    this.#pageUrl = options.pageUrl ?? globalThis.location?.href;
     const onVersions = (versions: ServerVersions) => {
       for (const listener of this.#versionListeners) listener(versions);
     };
@@ -146,6 +153,23 @@ export class HttpCoreClient implements CoreClient {
 
   contentUrl(path: string, disposition: "inline" | "attachment"): string {
     return `${this.#baseUrl}${API_PREFIX}${routes.content.path}${encodeQuery({ path, disposition })}`;
+  }
+
+  pluginAssetUrl(pluginId: string, version: string, file: string): string {
+    const parts = [pluginId, version].map(encodeURIComponent).join("/");
+    const encodedFile = file.split("/").map(encodeURIComponent).join("/");
+    return `${this.#baseUrl}${API_PREFIX}/plugins/${parts}/assets/${encodedFile}`;
+  }
+
+  async pluginFileUrl(pluginId: string, path: string) {
+    const granted = await this.#caller.call(routes.pluginFileUrl, {
+      params: { id: pluginId },
+      query: { path },
+    });
+    if (!granted.ok) return granted;
+    const relative = `${this.#baseUrl}${API_PREFIX}${routes.capabilityContent.path}${encodeQuery({ token: granted.value.token })}`;
+    const url = this.#pageUrl === undefined ? relative : new URL(relative, this.#pageUrl).href;
+    return { ok: true as const, value: { url, expiresInSeconds: granted.value.expiresInSeconds } };
   }
 
   transferPlan(request: RouteBody<typeof routes.transferPlan>, options: CallOptions = {}) {

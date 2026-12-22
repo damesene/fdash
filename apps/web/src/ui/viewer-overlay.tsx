@@ -1,0 +1,140 @@
+import { formatPathText } from "@fdash/contracts";
+import { Checkbox, ChoiceList, Icon, IconButton, Modal, ViewerFrame } from "@fdash/ui-kit";
+import type { Platform } from "@fdash/web-core";
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import { useCoreClient } from "../features/core-client-context.tsx";
+import type { PostMessage } from "../features/shell/use-status-messages.ts";
+import { frameCalls, type RunOnFile } from "../features/viewers/frame-calls.ts";
+import { useFrameHost } from "../features/viewers/use-frame-host.ts";
+import type { OpenViewer, useViewers, ViewerQuestion } from "../features/viewers/use-viewers.ts";
+
+/** Keys the app keeps while a viewer page has the focus: both close the viewer. */
+const VIEWER_APP_KEYS = ["Escape", "F3"];
+
+export interface ViewerOverlayProps {
+  readonly viewers: ReturnType<typeof useViewers>;
+  readonly platform: Pick<Platform, "connectFrame">;
+  readonly run: (commandId: string) => void;
+  readonly isEnabled: (commandId: string) => boolean;
+  readonly runOnFile: RunOnFile;
+  readonly openFolder: (path: OpenViewer["path"]) => void;
+  readonly onNotice: PostMessage;
+}
+
+/** The open viewer and the "Open with…" question (brief 8.7, owner decision 2026-12-21). */
+export function ViewerOverlay(props: ViewerOverlayProps) {
+  const { viewers } = props;
+  return (
+    <>
+      {viewers.open === null ? null : (
+        <ViewerPage key={pageKey(viewers.open)} shown={viewers.open} {...props} />
+      )}
+      {viewers.question === null ? null : (
+        <OpenWithDialog
+          question={viewers.question}
+          onChoose={viewers.choose}
+          onClose={viewers.dismissQuestion}
+        />
+      )}
+    </>
+  );
+}
+
+function pageKey(open: OpenViewer): string {
+  return `${open.viewer.id}\u0000${formatPathText(open.path)}`;
+}
+
+function ViewerPage({
+  shown,
+  viewers,
+  platform,
+  run,
+  isEnabled,
+  runOnFile,
+  openFolder,
+  onNotice,
+}: ViewerOverlayProps & { readonly shown: OpenViewer }) {
+  const { t, i18n } = useTranslation();
+  const client = useCoreClient();
+  const { viewer } = shown;
+  const frameRef = useFrameHost({
+    platform,
+    start: {
+      pluginId: viewer.pluginId,
+      slot: "viewer",
+      locale: i18n.language,
+      appKeys: VIEWER_APP_KEYS,
+      file: { path: shown.path, displayName: shown.name },
+    },
+    readsFiles: viewer.readsFiles,
+    calls: frameCalls({
+      client,
+      pluginId: viewer.pluginId,
+      file: shown.path,
+      runOnFile,
+      openFolder: (path) => {
+        run("viewer.close");
+        openFolder(path);
+      },
+      showMessage: (level, text) => onNotice(text, level === "error" ? "error" : "info"),
+    }),
+    onKey: () => run("viewer.close"),
+    onFocusLeave: () => undefined,
+    themeKey: viewers.themeKey,
+  });
+  return (
+    <ViewerFrame
+      title={shown.name}
+      src={client.pluginAssetUrl(viewer.pluginId, viewer.pluginVersion, viewer.page)}
+      frameLabel={viewer.title}
+      closeLabel={t("commands.viewer.close")}
+      onClose={() => run("viewer.close")}
+      frameRef={frameRef}
+      tools={
+        isEnabled("viewer.switch") ? (
+          <IconButton
+            label={t("commands.viewer.switch")}
+            variant="ghost"
+            onClick={() => run("viewer.switch")}
+          >
+            <Icon name="openWith" />
+          </IconButton>
+        ) : null
+      }
+    />
+  );
+}
+
+interface OpenWithDialogProps {
+  readonly question: ViewerQuestion;
+  readonly onChoose: ReturnType<typeof useViewers>["choose"];
+  readonly onClose: () => void;
+}
+
+/** Every viewer that opens the file, the default first; "Always use" remembers the choice. */
+function OpenWithDialog({ question, onChoose, onClose }: OpenWithDialogProps) {
+  const { t } = useTranslation();
+  const [always, setAlways] = useState(false);
+  const { extension, viewers } = question.matches;
+  return (
+    <Modal title={t("viewers.openWithTitle", { name: question.name })} onClose={onClose}>
+      <ChoiceList
+        choices={viewers.map((viewer) => ({
+          id: viewer.id,
+          label: viewer.title,
+          onSelect: () => onChoose(viewer, always),
+        }))}
+      />
+      {extension === "" ? (
+        <p className="m-0 text-muted-fg">{t("viewers.noExtension")}</p>
+      ) : (
+        <Checkbox
+          label={t("viewers.alwaysUse", { extension })}
+          checked={always}
+          onCheckedChange={setAlways}
+        />
+      )}
+    </Modal>
+  );
+}

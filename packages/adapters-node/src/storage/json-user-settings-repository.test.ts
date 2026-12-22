@@ -36,7 +36,7 @@ describe("JsonUserSettingsRepository", () => {
       string,
       unknown
     >;
-    expect(stored).toMatchObject({ schemaVersion: 2, revision: 1, settings: { showHidden: true } });
+    expect(stored).toMatchObject({ schemaVersion: 3, revision: 1, settings: { showHidden: true } });
     expect(readdirSync(join(dir, "users", owner))).toEqual(["settings.json"]);
   });
 
@@ -83,10 +83,10 @@ describe("JsonUserSettingsRepository", () => {
         actionBar: { browsing: [], selection: [] },
       },
     });
-    // The next change writes version 2.
+    // The next change writes the current version.
     unwrap(await repository.update(owner, { showHidden: true }, 4));
     expect(JSON.parse(readFileSync(file, "utf8"))).toMatchObject({
-      schemaVersion: 2,
+      schemaVersion: 3,
       revision: 5,
       settings: { theme: "dark", actionBar: { browsing: [], selection: [] } },
     });
