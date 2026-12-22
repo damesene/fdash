@@ -175,7 +175,9 @@ The owner approved finishing M5 and M6 autonomously, in this order:
    bar settings reorder by `SortableList` handles (done); viewers report the file they show
    (OQ-12, C-117, done); the read-only "File types" page (OQ-11, done); the share target as a
    module (OQ-9 A, C-118, done).
-7. The rest of M6 (m6-plan), tag `m6-done`.
+7. Renditions phase 1 (ADR-0034, owner 2026-12-22): rendition role, cache, ThumbHash placeholders,
+   list thumbnails (device setting on or off), viewer use, built-in EXIF thumbnail plugin. Then the
+   rest of M6 (m6-plan), tag `m6-done`.
 8. Electron spike on Electron 46 (Node 26) under `spikes/`; result into ADR-0006.
 9. Release workflow: GitHub draft releases only (the owner publishes): `v0.9.0` (server image to
    Docker Hub `damson/fdash` and GHCR `ghcr.io/damesene/fdash`, pushed only on publish) and

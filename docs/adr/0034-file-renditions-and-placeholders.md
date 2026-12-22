@@ -1,0 +1,94 @@
+# ADR-0034: File renditions (thumbnails) and ThumbHash placeholders from plugins
+
+- **Status:** Accepted (decided by the owner 2026-12-22; phase 1 before the 0.9 release)
+- **Date:** 2026-12-22
+
+## Context
+
+Pictures load slowly: the image viewer fetches the original file, and the file list can only
+show a type icon. The owner wants smaller versions of a file ("renditions") that load fast, usable
+both by viewers and in the file list in place of the icon, plus a blurred placeholder that shows at
+once while the rendition loads. It must be clean, and a plugin that makes renditions must still be
+one package (manifest, server code, optional page), with no separate back end to deploy.
+
+Constraints: plugins never use native addons and never touch the file system directly (AGENTS.md);
+decoding untrusted files is risky and belongs in a sandboxed process (principles 3 and 15); a
+listing of 10,000 entries must stay within its budget; the core knows no file formats (as with the
+zip download, ADR-0033).
+
+## Decision
+
+**A rendition role.** A plugin declares in its manifest that it makes renditions, for which file
+types (by the file types of ADR-0026 and OQ-7, extensions or MIME types), through a server-side
+operation with a new capability. The core finds it by that role, never by a plugin id; with
+several, the user's choice and the usual order decide, like viewers ("Open with…", L5).
+
+**What the core asks.** "A rendition of this file of at most N pixels on its longer edge, as one
+of these raster formats." The plugin reads the file through its granted read access and answers
+with the image bytes (WebP, JPEG or PNG; never SVG) and, optionally, a placeholder: a ThumbHash
+(about 25 bytes) computed from the small image it already holds, so the file is decoded once. The
+placeholder is named by its format in the data (`{ format: "thumbhash", value }`), so another
+format can be added without a migration.
+
+**Sizes.** The request carries a size in pixels. In phase 1 the core accepts only fixed buckets of
+the longer edge (128, 256, 512, 1024, 2048) and the client picks the smallest bucket at least as
+large as its display size times the device pixel ratio. The buckets are one table in the core's
+size policy (`RenditionSizePolicy`): the wire format, the cache key and the plugin interface
+already carry any size, so allowing arbitrary sizes later changes only that policy (and its
+rate limits), not the contract.
+
+**Running.** Renditions are made on demand, for what is in view first, in the plugin sandbox
+process with limits on memory, time, concurrency and input size (megapixels, against decompression
+bombs). Requests for rows that scrolled away are cancelled. They are not jobs in the jobs UI; a
+"make renditions for this folder" job may come later.
+
+**Cache.** The core stores rendition bytes under the configuration directory
+(`/config/cache/renditions`), never in the user's folders, with a size limit (default 1 GiB,
+configurable) and least-recently-used eviction. The key includes the file's identity and change
+(path, size, mtime), the plugin id and version, the size bucket and the format, so a changed file
+or plugin gets new renditions without explicit invalidation. Placeholders (tens of bytes) are
+stored in SQLite under the same key. Renditions are served through capability URLs (C-33) with
+long-lived caching, since the URL changes with the file.
+
+**Client.** The fdash web app, not a plugin page, draws renditions and placeholders: the file list
+is core UI. The list asks for the placeholders and rendition state of the rows in view in one
+batch request (not in the listing DTO, which keeps its budget), decodes a ThumbHash in the browser
+at once (a small MIT decoder) into a tiny image shown blurred, and swaps in the rendition when it
+has loaded. Without a rendition plugin, or for a file it does not cover, the type icon stays. A
+viewer page asks the core, over the frame protocol, for the URL of a rendition of the size it needs
+and loads the original only when zoomed past it.
+
+**Settings.** One device setting, "Thumbnails in the list": on (default) or off. Icon size and
+other arrangements (list, grid) are separate settings for later and are not part of this decision.
+
+**Phases.** Phase 1 (before 0.9): the role, contract, cache, batch placeholders, list thumbnails,
+viewer use, and a built-in plugin that serves the thumbnail embedded in a photo's EXIF data and
+its ThumbHash, in plain JavaScript. Phase 2 (after 0.9): full decoding and resizing with
+WebAssembly codecs for any size and more formats (first checking whether a JavaScript plugin may
+load its own `.wasm` before L8), then more providers (audio cover art, a PDF's first page, a video
+frame).
+
+## Alternatives considered
+
+- **Plugin-registered HTTP functions** (a plugin declares its own endpoint, the core forwards
+  requests): most general, but every plugin would handle caching, limits, access and response
+  formats itself, and the attack surface grows with each plugin. Rejected.
+- **Downscaling in the browser:** saves nothing, the original is still downloaded. Rejected.
+- **BlurHash** instead of ThumbHash: tunable by its component count, but keeps neither the aspect
+  ratio nor transparency and renders a less faithful image. Rejected; the named format leaves room
+  to add it.
+- **Arbitrary sizes now:** worse cache hit rates and an easy way to load the server with distinct
+  sizes. Deferred behind the size policy.
+- **Placeholders inside the listing DTO:** instant, but a cache lookup per entry would cost the
+  listing budget for 10,000 entries. Rejected in favour of a batch for the rows in view.
+
+## Consequences
+
+- New contract surface (manifest role, capability, plugin operation kind, batch placeholder route,
+  rendition capability URLs, frame call for viewers): API minor bump, SDK minor bump, STATUS "To
+  confirm afterwards" entries when implemented.
+- The core gains a disk cache with eviction and its configuration key.
+- The list gains a thumbnail cell variant in ui-kit `FileList`, driven by data, not by layout
+  conditions.
+- Phase 2 depends on loading WebAssembly from a plugin; until then only photos with embedded EXIF
+  thumbnails get list thumbnails, and viewers use the original for larger sizes.
