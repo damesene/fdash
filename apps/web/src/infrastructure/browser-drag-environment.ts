@@ -15,6 +15,7 @@ export const browserDragEnvironment: DragEnvironment = {
 function watchKeys(listener: DragKeyListener): () => void {
   const key = (down: boolean) => (event: KeyboardEvent) => {
     if (event.key === "Shift") listener.shift(down);
+    if (event.key === "Control") listener.ctrl(down);
     if (down && event.key === "Escape") {
       // The drag takes Escape: it must not also clear the selection or close something.
       event.preventDefault();

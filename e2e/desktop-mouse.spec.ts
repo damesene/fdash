@@ -143,16 +143,19 @@ test("Shift+F10 opens the file menu at the cursor row", async ({ page }) => {
   await new InlineRenameEditor(app.left).expectOpen("b.txt");
 });
 
-test("a middle click on a tab closes it; the last tab of a panel stays", async ({ page }) => {
+test("a middle click on a tab closes it; the last one gives way to a new tab on the roots", async ({
+  page,
+}) => {
   const app = new FdashApp(page);
   await openSrc(app);
   await app.left.list.press("Alt+T");
   await expect(app.left.tabs).toHaveCount(2);
   await app.mouse.middleClick(app.left.activeTab);
   await expect(app.left.tabs).toHaveCount(1);
+  await app.left.expectFolder("src");
   await app.mouse.middleClick(app.left.activeTab);
   await expect(app.left.tabs).toHaveCount(1);
-  await app.left.expectFolder("src");
+  await app.left.expectFolder("Roots");
 });
 
 test("switching tabs moves no tab although the active title is bold", async ({ page }) => {

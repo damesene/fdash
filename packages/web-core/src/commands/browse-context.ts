@@ -30,6 +30,11 @@ export interface BrowseContext {
   readonly dispatch: (action: WorkspaceAction) => void;
   readonly newTabId: () => string;
   readonly tabDefaults: TabDefaults;
+  /**
+   * The user's home folder (settings): a panel whose last tab closes or moves out gets a new tab
+   * on it; `null` or absent while none is set (the roots overview).
+   */
+  readonly homeFolder?: VfsPathDto | null;
   /** Rows of a panel's active tab in view order; `undefined` while loading or after an error. */
   readonly rowsOf: (panel: PanelIndex) => readonly Row[] | undefined;
   /** Rows visible at once in the active panel (PageUp and PageDown). */

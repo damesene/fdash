@@ -6,6 +6,7 @@
 
 const TAB_ID = "data-strip-tab";
 const SEPARATOR = "data-strip-separator";
+const DROP_REGION = "data-strip-drop-region";
 
 /** The attribute naming a tab's frame by the tab's id. */
 export function stripTabMark(tabId: string): Readonly<Record<string, string>> {
@@ -14,6 +15,19 @@ export function stripTabMark(tabId: string): Readonly<Record<string, string>> {
 
 /** The attribute of the separator between two panels' tabs. */
 export const STRIP_SEPARATOR_MARK: Readonly<Record<string, string>> = { [SEPARATOR]: "" };
+
+/**
+ * The attribute of the area around a tab strip that takes a dragged tab (owner decision
+ * 2026-12-22): a header's column above its panel, the empty space after the tabs and the strip's
+ * whole height included, so a tab is dropped anywhere there, never on the file list below.
+ */
+export const STRIP_DROP_REGION_MARK: Readonly<Record<string, string>> = { [DROP_REGION]: "" };
+
+/** The box a dragged tab is dropped in for the strip `element`: its marked region, else the strip. */
+export function stripDropBox(element: HTMLElement): DOMRect {
+  const region = element.closest(`[${DROP_REGION}]`) ?? element;
+  return region.getBoundingClientRect();
+}
 
 /** The id of the tab an element belongs to (its frame or anything in it), or `null`. */
 export function stripTabAt(element: Element | null): string | null {

@@ -298,9 +298,11 @@ describe("browse commands", () => {
     // A middle click on the background tab closes it, not the active one.
     await registry.execute("tab.close", { ...context(), targetTabId: "t1" });
     expect(state().panels[0].tabs.map((tab) => tab.id)).toEqual(["l1"]);
-    expect(await registry.execute("tab.close", { ...context(), targetTabId: "l1" })).toMatchObject({
-      status: "disabled",
-    });
+    // The panel's last tab closes too: a new tab on the home folder (the roots without one) takes its place.
+    await registry.execute("tab.close", { ...context(), targetTabId: "l1", homeFolder: movies });
+    expect(state().panels[0].tabs).toEqual([expect.objectContaining({ id: "t2", location: movies })]);
+    await registry.execute("tab.close", context());
+    expect(state().panels[0].tabs).toEqual([expect.objectContaining({ id: "t3", location: null })]);
     context().dispatch({ type: "navigate", location: movies });
     await run("cursor.first");
     expect(registry.isEnabled("entry.openInNewTab", context())).toBe(false);

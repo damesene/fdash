@@ -15,7 +15,7 @@ import {
 const defaults = DEFAULT_TAB_DEFAULTS;
 const movies = { rootId: "media", segments: ["Movies"] };
 const music = { rootId: "media", segments: ["Music"] };
-const emptyTab = { id: "e1", defaults };
+const replacement = { id: "e1", location: null, defaults };
 
 function apply(state: WorkspaceState, ...actions: WorkspaceAction[]): WorkspaceState {
   return actions.reduce(workspaceReducer, state);
@@ -94,19 +94,39 @@ describe("moveTab", () => {
     expect(ids(apply(full, { type: "moveTab", tabId: "r1", slot: { panel: 1, index: 2 } }), 1)[1]).toBe("r1");
   });
 
-  it("leaves a new roots tab in a panel whose last tab moves out, or refuses without one", () => {
+  it("leaves the replacement tab in a panel whose last tab moves out, or refuses without one", () => {
     const one = createWorkspace({ panels: ["left", "right"], tabs: ["l1", "r1"] });
     expect(apply(one, { type: "moveTab", tabId: "l1", slot: { panel: 1, index: 1 } })).toBe(one);
-    const moved = apply(one, { type: "moveTab", tabId: "l1", slot: { panel: 1, index: 1 }, emptyTab });
+    const moved = apply(one, { type: "moveTab", tabId: "l1", slot: { panel: 1, index: 1 }, replacement });
     expect(ids(moved, 0)).toEqual(["e1"]);
     expect(moved.panels[0].activeTabId).toBe("e1");
     expect(moved.panels[0].tabs[0]?.location).toBeNull();
     expect(ids(moved, 1)).toEqual(["r1", "l1"]);
+    // On the home folder when the replacement says so.
+    const home = { ...replacement, location: movies };
+    const toHome = apply(one, {
+      type: "moveTab",
+      tabId: "l1",
+      slot: { panel: 1, index: 1 },
+      replacement: home,
+    });
+    expect(toHome.panels[0].tabs[0]?.location).toEqual(movies);
     // An id in use is refused.
-    const taken = { ...emptyTab, id: "r1" };
-    expect(apply(one, { type: "moveTab", tabId: "l1", slot: { panel: 1, index: 0 }, emptyTab: taken })).toBe(
-      one,
-    );
+    const taken = { ...replacement, id: "r1" };
+    expect(
+      apply(one, { type: "moveTab", tabId: "l1", slot: { panel: 1, index: 0 }, replacement: taken }),
+    ).toBe(one);
+  });
+
+  it("moves a locked last tab out too, leaving the replacement", () => {
+    const one = apply(createWorkspace({ panels: ["left", "right"], tabs: ["l1", "r1"] }), {
+      type: "setLocked",
+      tabId: "l1",
+      locked: true,
+    });
+    const moved = apply(one, { type: "moveTab", tabId: "l1", slot: { panel: 1, index: 0 }, replacement });
+    expect(ids(moved, 0)).toEqual(["e1"]);
+    expect(moved.panels[1].tabs[0]?.locked).toBe(true);
   });
 
   it("clamps a slot past the end and ignores an unknown tab", () => {
@@ -134,7 +154,7 @@ describe("moveTab", () => {
             type: "moveTab",
             tabId: id,
             slot: at,
-            emptyTab: { id: `e${++next}`, defaults },
+            replacement: { id: `e${++next}`, location: null, defaults },
           });
           const all = (s: WorkspaceState) => [...ids(s, 0), ...ids(s, 1)];
           const others = (s: WorkspaceState, panel: PanelIndex) => ids(s, panel).filter((x) => x !== id);
@@ -202,5 +222,19 @@ describe("tab drops", () => {
     expect(tabSlotAt(initial, boxes, 300, 320)).toEqual({ panel: 1, index: 0 });
     expect(tabSlotAt(initial, boxes, 300, 900)).toEqual({ panel: 1, index: 2 });
     expect(tabSlotAt(initial, [], null, 10)).toBeNull();
+  });
+
+  it("takes empty space after a panel's strip as its end, before its first tab as its start", () => {
+    // The right panel's strip: r1 at 50, r2 at 150; its drop region reaches far past them.
+    const right = ["r1", "r2"].map((tabId, index) => ({ tabId, centre: 50 + index * 100 }));
+    const end = tabSlotAt(initial, right, null, 1200);
+    expect(end).toEqual({ panel: 1, index: 2 });
+    expect(tabSlotAt(initial, right, null, -400)).toEqual({ panel: 1, index: 0 });
+    // A tab of the left panel dropped there moves to the right panel's end.
+    expect(tabDropOutcome(initial, "l2", { panel: 1, index: 2 }, false)).toEqual({
+      kind: "move",
+      slot: { panel: 1, index: 2 },
+    });
+    expect(insertionMarker(initial, { panel: 1, index: 2 })).toEqual({ tabId: "r2", side: "after" });
   });
 });

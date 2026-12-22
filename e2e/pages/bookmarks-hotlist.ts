@@ -1,6 +1,15 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import type { FilePanel } from "./file-panel.ts";
+import type { CommandMenus } from "./menus.ts";
 import type { SingleLayout } from "./single-layout.ts";
+
+/** Where the bookmark button is drawn, in CSS pixels. */
+interface ButtonBox {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
 
 /**
  * The bookmark hotlist of a path row (owner decision 2026-12-20; the bookmarks module): the
@@ -64,15 +73,24 @@ export class BookmarkHotlist {
   }
 
   /** Opened with a mouse: a popup just below the button (measured before it opened), not a centred dialog. */
-  async expectAtButton(button: {
-    readonly x: number;
-    readonly y: number;
-    readonly height: number;
-  }): Promise<void> {
+  async expectAtButton(button: ButtonBox): Promise<void> {
     const box = await this.menu.boundingBox();
-    expect(box).not.toBeNull();
-    expect(Math.abs((box?.y ?? 0) - (button.y + button.height))).toBeLessThan(16);
-    expect(Math.abs((box?.x ?? 0) - button.x)).toBeLessThan(24);
+    if (box === null) throw new Error("The hotlist is not shown");
+    expect(Math.abs(box.y - (button.y + button.height))).toBeLessThan(16);
+    // Aligned to the button's start, or shifted towards its end to stay inside its panel.
+    expect(box.x).toBeLessThan(button.x + 24);
+    expect(box.x + box.width).toBeGreaterThan(button.x + button.width - 24);
+  }
+
+  /**
+   * Opens the hotlist and checks it lies sideways inside `region` (its panel, measured first: a
+   * modal menu hides the page behind it from role queries).
+   */
+  async openInside(region: Locator, menus: CommandMenus): Promise<void> {
+    const box = await region.boundingBox();
+    if (box === null) throw new Error("The region is not shown");
+    await this.open();
+    await menus.expectInside("Bookmarks", box);
   }
 
   /** Opened on a phone: a bottom sheet named "Bookmarks" docked to the bottom edge, holding the menu. */
@@ -85,7 +103,7 @@ export class BookmarkHotlist {
   }
 
   /** The button's box now (to check where the hotlist opens). */
-  async buttonBox(): Promise<{ readonly x: number; readonly y: number; readonly height: number }> {
+  async buttonBox(): Promise<ButtonBox> {
     const box = await this.button.boundingBox();
     if (box === null) throw new Error("The bookmark button is not shown");
     return box;

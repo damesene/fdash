@@ -6,8 +6,9 @@ import { FdashApp } from "./pages/fdash-app.ts";
 
 /**
  * Moving tabs on a desktop (owner decision 2026-12-22): a tab dragged along its strip is reordered,
- * dropped on the other panel's strip it moves there, with Ctrl it is copied; a marker shows where
- * it goes, Escape cancels. Keys and the tab menu move the active tab too. A strip with more tabs
+ * dropped anywhere on the other panel's strip area it moves there, with Ctrl it is copied; a
+ * marker shows where it goes, the cursor shows a move or a copy, Escape cancels. A panel's last tab
+ * closes and moves out too, leaving a new tab on the home folder (the roots without one). Keys and the tab menu move the active tab too. A strip with more tabs
  * than fit keeps the active tab in view, fades the end that hides tabs and lists all in "All tabs".
  */
 
@@ -69,6 +70,83 @@ test("with Ctrl held the dropped tab is copied, the original stays", async ({ pa
   await app.tabMoves.expectNames(app.right.tabs, ["Roots", "Music"]);
   await app.right.expectFolder("Music");
   await app.messages.expectInfo("Tab copied to position 2 of 2 in the right panel");
+});
+
+test("a tab dropped anywhere in the other panel's header goes to its end; the cursor shows move or copy", async ({
+  page,
+}) => {
+  const app = new FdashApp(page);
+  await threeTabs(app);
+  const moves = app.tabMoves;
+  const empty = await moves.pastStrip(app.right.tabStrip, await moves.rightEdge(app.right.region));
+  await moves.drag(app.left.tab("Music"), empty, {
+    whileOver: async () => {
+      await expect(moves.marker).toHaveCount(1);
+      await expect(moves.marker).toHaveAttribute("data-side", "after");
+      // The closed hand on the whole page, the copy cursor while Ctrl is held.
+      await moves.expectCursor("grabbing");
+      await moves.holdCopyKey(true);
+      await moves.expectCursor("copy");
+      await moves.holdCopyKey(false);
+      await moves.expectCursor("grabbing");
+    },
+  });
+  await moves.expectNames(app.left.tabs, ["Movies", "Documents"]);
+  await moves.expectNames(app.right.tabs, ["Roots", "Music"]);
+  await app.right.expectFolder("Music");
+  await expect(moves.marker).toHaveCount(0);
+  await moves.expectDragCursorGone();
+});
+
+test("Escape ends a tab drag's cursor", async ({ page }) => {
+  const app = new FdashApp(page);
+  await threeTabs(app);
+  await app.tabMoves.drag(app.left.tab("Movies"), app.left.tab("Documents"), {
+    whileOver: () => app.tabMoves.expectCursor("grabbing"),
+    cancel: true,
+  });
+  await app.tabMoves.expectDragCursorGone();
+});
+
+test("a panel's last tab closes and moves out too: a new tab opens on the roots, or on home once set", async ({
+  page,
+}) => {
+  const app = new FdashApp(page);
+  const moves = app.tabMoves;
+  await app.open();
+  // Without a home folder: the roots overview.
+  await app.left.goTo("/media/Movies");
+  await app.left.expectFolder("Movies");
+  await moves.drag(
+    app.left.tab("Movies"),
+    await moves.pastStrip(app.right.tabStrip, await moves.rightEdge(app.right.region)),
+  );
+  await moves.expectNames(app.right.tabs, ["Roots", "Movies"]);
+  await moves.expectNames(app.left.tabs, ["Roots"]);
+  await app.left.goTo("/media/Music");
+  await app.left.expectFolder("Music");
+  await app.left.tabLooks.close("Music");
+  await moves.expectNames(app.left.tabs, ["Roots"]);
+  await app.left.expectFolder("Roots");
+  // With a home folder: home.
+  await app.left.goTo("/work/src");
+  await app.left.expectFolder("src");
+  await app.left.openTabMenu("src");
+  await app.menus.choose("Tab src", "Set as home");
+  await app.left.goTo("/media/Music");
+  await app.left.expectFolder("Music");
+  await app.left.tabLooks.close("Music");
+  await moves.expectNames(app.left.tabs, ["src"]);
+  await app.left.expectFolder("src");
+  await app.left.goTo("/media/Documents");
+  await app.left.expectFolder("Documents");
+  await moves.drag(
+    app.left.tab("Documents"),
+    await moves.pastStrip(app.right.tabStrip, await moves.rightEdge(app.right.region)),
+  );
+  await moves.expectNames(app.right.tabs, ["Roots", "Movies", "Documents"]);
+  await moves.expectNames(app.left.tabs, ["src"]);
+  await app.left.expectFolder("src");
 });
 
 test("moves the active tab with Alt+Shift+comma, Alt+Shift+period and Alt+Shift+M", async ({ page }) => {

@@ -3,13 +3,16 @@
  * the tab, the keyboard or the tab menu. One function decides and announces it, so every way of
  * moving a tab behaves the same.
  */
+import type { VfsPathDto } from "@fdash-app/contracts";
 import { tabDropOutcome } from "../workspace/tab-move.ts";
-import type {
-  PanelIndex,
-  TabDefaults,
-  TabSlot,
-  WorkspaceAction,
-  WorkspaceState,
+import {
+  type PanelIndex,
+  panelOf,
+  type ReplacementTab,
+  type TabDefaults,
+  type TabSlot,
+  type WorkspaceAction,
+  type WorkspaceState,
 } from "../workspace/workspace-state.ts";
 
 /** What the user is told after placing a tab (`position` counts from 1). */
@@ -29,6 +32,8 @@ export interface TabPlaceContext {
   readonly dispatch: (action: WorkspaceAction) => void;
   readonly newTabId: () => string;
   readonly tabDefaults: TabDefaults;
+  /** The user's home folder (settings); `null` or absent while none is set. */
+  readonly homeFolder?: VfsPathDto | null;
   readonly noteTabMove?: (note: TabMoveNote) => void;
 }
 
@@ -40,9 +45,25 @@ export interface TabPlacement {
 }
 
 /**
+ * The tab a panel gets when its last tab, `tabId`, is closed or moved out (owner decision
+ * 2026-12-22): a new tab on the home folder, or on the roots overview while no home is set; none
+ * (`{}`) while the panel has other tabs. The one place the close command and placing a tab take it
+ * from, spread into their action.
+ */
+export function lastTabReplacement(
+  context: Pick<TabPlaceContext, "workspace" | "newTabId" | "tabDefaults" | "homeFolder">,
+  tabId: string,
+): { readonly replacement?: ReplacementTab } {
+  const panel = panelOf(context.workspace, tabId);
+  if (panel === undefined || context.workspace.panels[panel].tabs.length > 1) return {};
+  const location = context.homeFolder ?? null;
+  return { replacement: { id: context.newTabId(), location, defaults: context.tabDefaults } };
+}
+
+/**
  * Moves or copies a tab to a slot (web-core `moveTab`, `copyTab`) and announces where it went, or
- * that the target panel is full. A panel whose last tab moves out gets a new tab on the roots
- * overview. Nothing happens when the tab would stay where it is.
+ * that the target panel is full. A panel whose last tab moves out gets a new tab on the home folder
+ * (`lastTabReplacement`). Nothing happens when the tab would stay where it is.
  */
 export function placeTab(context: TabPlaceContext, placement: TabPlacement): void {
   const { workspace, dispatch } = context;
@@ -58,8 +79,8 @@ export function placeTab(context: TabPlaceContext, placement: TabPlacement): voi
     placedId = context.newTabId();
     dispatch({ type: "copyTab", tabId: placement.tabId, id: placedId, slot });
   } else {
-    const emptyTab = { id: context.newTabId(), defaults: context.tabDefaults };
-    dispatch({ type: "moveTab", tabId: placement.tabId, slot, emptyTab });
+    const tabId = placement.tabId;
+    dispatch({ type: "moveTab", tabId, slot, ...lastTabReplacement(context, tabId) });
   }
   context.noteTabMove?.(noteAfter(workspace, placement, outcome.kind === "copy"));
 }

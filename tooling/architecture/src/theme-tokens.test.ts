@@ -2,6 +2,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { firstShare, mixColours } from "./colour-mix.ts";
 import { THEME_CSS } from "./styling.ts";
 import {
   contrastRatio,
@@ -209,5 +210,92 @@ describe("contrast computation", () => {
       "--fd-list-bg": "#000000",
     });
     expect(resolveColours(css, "dark")["--fd-list-bg"]).toBe("#ffffff");
+  });
+});
+
+/**
+ * Tokens that come from the accent (owner decision 2026-12-22): changing `--fd-accent` alone
+ * recolours each of them, in both themes.
+ */
+const ACCENT_DERIVED = [
+  "--fd-accent-tint",
+  "--fd-accent-tint-strong",
+  "--fd-notice-bg",
+  "--fd-folder-icon-fill",
+  "--fd-pathbar-active-bg",
+  "--fd-tab-current-bg",
+  "--fd-selected-bg",
+  "--fd-cursor-bg",
+  "--fd-drop-bg",
+  "--fd-job-progress-bg",
+  "--fd-link-fg",
+  "--fd-tab-accent",
+  "--fd-tab-insert",
+  "--fd-columns-sort-fg",
+  "--fd-cursor-outline",
+  "--fd-drop-outline",
+  "--fd-drag-copy",
+  "--fd-plugin-badge-bg",
+];
+
+describe("accent", () => {
+  const ACCENT = /--fd-accent:[^;]+;/;
+  const recoloured = theme.replace(
+    ACCENT,
+    "--fd-accent: light-dark(var(--fd-palette-red-700), var(--fd-palette-red-400));",
+  );
+
+  it.each<Scheme>(["light", "dark"])("recolours every derived token in the %s theme", (scheme) => {
+    expect(recoloured).not.toBe(theme);
+    const before = resolveColours(theme, scheme);
+    const after = resolveColours(recoloured, scheme);
+    for (const token of ACCENT_DERIVED) {
+      expect(before[token], `${token} resolves`).toMatch(/^#[0-9a-f]{6}$/);
+      expect(after[token], `${token} follows the accent`).not.toBe(before[token]);
+    }
+  });
+
+  it("keeps a token a theme sets itself", () => {
+    const own = recoloured.replace(/--fd-cursor-bg:[^;]+;/, "--fd-cursor-bg: var(--fd-palette-amber-100);");
+    expect(resolveColours(own, "light")["--fd-cursor-bg"]).toBe("#fff4d6");
+    expect(resolveColours(own, "light")["--fd-selected-bg"]).not.toBe(
+      resolveColours(theme, "light")["--fd-selected-bg"],
+    );
+  });
+});
+
+describe("color-mix evaluation", () => {
+  // Reference values: Chromium's rendering of the same color-mix() (a canvas pixel, 2026-12-22).
+  it.each([
+    ["oklch", "#1a52c4", "#ffffff", 0.15, "#dbe6f9"],
+    ["oklch", "#6aa8ff", "#000000", 0.4, "#182c48"],
+    ["oklch", "#1a52c4", "#ffffff", 0.21, "#cddcf6"],
+    ["oklch", "#6aa8ff", "#000000", 0.47, "#21395b"],
+    ["srgb", "#000000", "#ffffff", 0.5, "#808080"],
+    ["oklab", "#ff0000", "#0000ff", 0.5, "#8c53a2"],
+    ["oklch", "#6aa8ff", "#1c2128", 0.25, "#2f4058"],
+  ] as const)("mixes in %s: %s and %s at %s", (space, a, b, share, expected) => {
+    expect(mixColours(space, a, b, share)).toBe(expected);
+  });
+
+  it("normalises the percentages and leaves partly transparent mixes out", () => {
+    expect(firstShare(15, undefined)).toBe(0.15);
+    expect(firstShare(undefined, 85)).toBeCloseTo(0.15, 10);
+    expect(firstShare(undefined, undefined)).toBe(0.5);
+    expect(firstShare(30, 90)).toBe(0.25);
+    expect(firstShare(20, 30)).toBeNull();
+  });
+
+  it("resolves a mix of tokens per scheme", () => {
+    const css = `@layer base { :root { --fd-palette-a: #ffffff; --fd-palette-b: #000000;
+      --fd-fg: light-dark(var(--fd-palette-b), var(--fd-palette-a));
+      --fd-list-bg: color-mix(in srgb, var(--fd-fg) 50%, var(--fd-palette-a));
+      --fd-hover-bg: color-mix(in srgb, var(--fd-fg) 9%, transparent);
+      --fd-surface: light-dark(color-mix(in oklch, 25% var(--fd-fg), var(--fd-palette-a)), var(--fd-fg)); } }`;
+    expect(resolveColours(css, "light")["--fd-list-bg"]).toBe("#808080");
+    expect(resolveColours(css, "dark")["--fd-list-bg"]).toBe("#ffffff");
+    expect(resolveColours(css, "light")["--fd-hover-bg"]).toBeUndefined();
+    expect(resolveColours(css, "light")["--fd-surface"]).toMatch(/^#[0-9a-f]{6}$/);
+    expect(resolveColours(css, "dark")["--fd-surface"]).toBe("#ffffff");
   });
 });

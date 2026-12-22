@@ -39,6 +39,7 @@ export { DetailList, type DetailListProps } from "./detail-list.tsx";
 export { Dialog, type DialogProps } from "./dialog.tsx";
 export type { DialogSlots } from "./dialog-frame.tsx";
 export { DragBadge, type DragBadgeMode, type DragBadgeProps } from "./drag-badge.tsx";
+export { type DragCursor, useDragCursor } from "./drag-cursor.ts";
 export { Drawer, type DrawerProps } from "./drawer.tsx";
 export { edgeScrollStep } from "./edge-scroll.ts";
 export {
@@ -90,6 +91,7 @@ export { KeyRecorder, type KeyRecorderProps, type RecordedKey } from "./key-reco
 export { Keycap, type KeycapProps } from "./keycap.tsx";
 export { LeadingIcon } from "./leading-icon.tsx";
 export { Menu, type MenuAnchor, type MenuItem, type MenuProps, pointAnchor } from "./menu.tsx";
+export { MENU_BOUNDARY_MARK } from "./menu-boundary.tsx";
 export { Modal, type ModalProps } from "./modal.tsx";
 export { PathBar, type PathBarProps, type PathCrumb } from "./path-bar.tsx";
 export { ProgressBar, type ProgressBarProps } from "./progress-bar.tsx";
@@ -114,7 +116,13 @@ export {
 } from "./status-line.tsx";
 export { StatusMessage, type StatusMessageProps } from "./status-message.tsx";
 export { TabStrip, type TabStripProps, type TabStripTab } from "./tab-strip.tsx";
-export { type StripGeometry, stripGeometry, stripTabAt } from "./tab-strip-geometry.ts";
+export {
+  STRIP_DROP_REGION_MARK,
+  type StripGeometry,
+  stripDropBox,
+  stripGeometry,
+  stripTabAt,
+} from "./tab-strip-geometry.ts";
 export type { TileAction } from "./tile-action.tsx";
 export { TitleBar, type TitleBarProps } from "./title-bar.tsx";
 export {
