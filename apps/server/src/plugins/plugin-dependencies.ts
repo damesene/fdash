@@ -2,7 +2,9 @@ import { join } from "node:path";
 import {
   ForkPluginHostPool,
   ForkProcessLauncher,
+  FsPluginAssetReader,
   FsPluginDiscovery,
+  HmacUrlSigner,
   SYSTEM_POOL_TIMERS,
 } from "@fdash/adapters-node";
 import { JsonPluginStateRepository } from "@fdash/adapters-node/server";
@@ -38,6 +40,8 @@ const OFFERED_CAPABILITIES: readonly string[] = [
   "operation.streams",
   // ADR-0027: commands may create jobs that wait for Start.
   "jobs.drafts",
+  // M5 layer 5: pages in sandboxed iframes talking over `postMessage` (brief 8.7).
+  "frame.v1",
 ];
 
 const PLUGIN_OFFER: PluginHostOffer = {
@@ -91,6 +95,8 @@ export function nodePluginDependencies(options: PluginWiringOptions): PluginDepe
       idleMs: options.idleMs,
       crashPolicy: DEFAULT_CRASH_POLICY,
     },
+    assets: new FsPluginAssetReader(),
+    urlSigner: new HmacUrlSigner(),
   };
 }
 

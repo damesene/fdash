@@ -1,0 +1,59 @@
+// @vitest-environment happy-dom
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { useState } from "react";
+import { afterEach, describe, expect, it } from "vitest";
+import { Button } from "./button.tsx";
+import { ViewerFrame } from "./viewer-frame.tsx";
+
+afterEach(cleanup);
+
+function Harness() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button onClick={() => setOpen(true)}>View</Button>
+      {open ? (
+        <ViewerFrame
+          title="notes.txt"
+          src="about:blank"
+          frameLabel="Text viewer"
+          closeLabel="Close viewer"
+          onClose={() => setOpen(false)}
+          tools={<Button>Open with</Button>}
+        />
+      ) : null}
+    </>
+  );
+}
+
+describe("ViewerFrame", () => {
+  it("shows the page in a sandbox that allows only scripts, named by the viewer", () => {
+    render(<Harness />);
+    fireEvent.click(screen.getByRole("button", { name: "View" }));
+    const dialog = screen.getByRole("dialog", { name: "notes.txt" });
+    const frame = screen.getByTestId("viewer-page");
+    expect(dialog.contains(frame)).toBe(true);
+    expect(frame.getAttribute("title")).toBe("Text viewer");
+    expect(frame.getAttribute("sandbox")).toBe("allow-scripts");
+    expect(frame.getAttribute("referrerpolicy")).toBe("no-referrer");
+    expect(screen.getByRole("button", { name: "Open with" })).toBeTruthy();
+  });
+
+  it("gives the page the focus and returns it on close", async () => {
+    render(<Harness />);
+    const opener = screen.getByRole("button", { name: "View" });
+    opener.focus();
+    fireEvent.click(opener);
+    await waitFor(() => expect(opener.ownerDocument.activeElement).toBe(screen.getByTestId("viewer-page")));
+    fireEvent.click(screen.getByRole("button", { name: "Close viewer" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await waitFor(() => expect(opener.ownerDocument.activeElement).toBe(opener));
+  });
+
+  it("closes on Escape outside the page", () => {
+    render(<Harness />);
+    fireEvent.click(screen.getByRole("button", { name: "View" }));
+    fireEvent.keyDown(screen.getByRole("button", { name: "Close viewer" }), { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});

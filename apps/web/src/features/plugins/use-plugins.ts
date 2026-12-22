@@ -1,4 +1,4 @@
-import type { JobReportDto, PlanDto, PluginCommandResultDto, VfsPathDto } from "@fdash/contracts";
+import type { JobReportDto, PlanDto, PluginCommandResultDto, PluginDto, VfsPathDto } from "@fdash/contracts";
 import {
   type CommandRegistry,
   type CoreClientError,
@@ -17,6 +17,8 @@ import { jobName } from "../jobs/job-label-text.ts";
 import { rememberJob } from "../jobs/use-jobs.ts";
 import type { PostMessage } from "../shell/use-status-messages.ts";
 import { pluginsQueryKey } from "./plugin-keys.ts";
+
+const NO_PLUGINS: readonly PluginDto[] = [];
 
 /** A report shown in the report dialog, with the job it belongs to. */
 export interface ShownReport {
@@ -134,6 +136,8 @@ export function usePlugins(deps: PluginDeps) {
   );
 
   return {
+    /** The installed plugins (their viewers and file types too); empty until they are known. */
+    list: query.data ?? NO_PLUGINS,
     menuCommandIds: useMemo(() => pluginMenuCommandIds(commands), [commands]),
     invoke,
     preview,

@@ -111,7 +111,13 @@ describe("the More menu", () => {
       "selection.info",
       "menu:more",
     ]);
-    expect(menuCommandIds("more", current)).toEqual(["entry.download", "folder.create", "file.upload"]);
+    expect(menuCommandIds("more", current)).toEqual([
+      "entry.download",
+      "folder.create",
+      "file.upload",
+      "entry.view",
+      "entry.openWith",
+    ]);
     expect(menuCommandIds("selection", current)).toEqual(["selection.all", "selection.invert"]);
   });
 });

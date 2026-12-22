@@ -23,6 +23,7 @@ import {
   STATUS_COMMANDS,
   TAB_MENU_COMMANDS,
   type TabDefaults,
+  VIEWER_COMMANDS,
 } from "@fdash/web-core";
 import { useQueryClient } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
@@ -36,6 +37,8 @@ import { jobName } from "../jobs/job-label-text.ts";
 import { downloadFile, openFileOrMount } from "../panel/open-file.ts";
 import { listingQueryKey, rootsQueryKey } from "../panel/use-panel-view.ts";
 import { usePlugins } from "../plugins/use-plugins.ts";
+import type { SettingsPatch } from "../settings/use-settings.ts";
+import { useViewers } from "../viewers/use-viewers.ts";
 import type { WorkspaceStore } from "../workspace/workspace-store.ts";
 import type { StatusMessages } from "./use-status-messages.ts";
 
@@ -72,7 +75,7 @@ export interface ShellContextDeps {
   /** The status line's message, which `STATUS_COMMANDS` open or dismiss. */
   readonly status: StatusMessages;
   readonly setQuestions: (update: (state: QuestionState) => QuestionState) => void;
-  readonly saveSettingsPatch: (patch: { readonly homeFolder: VfsPathDto }, done: string) => void;
+  readonly saveSettingsPatch: (patch: SettingsPatch, done: string) => void;
   readonly showPlaces: () => void;
   readonly showPlacesPage: () => void;
   readonly settingsAvailable: boolean;
@@ -109,6 +112,7 @@ export function useShellContext(deps: ShellContextDeps) {
       ...TAB_MENU_COMMANDS,
       ...SHELL_COMMANDS,
       ...STATUS_COMMANDS,
+      ...VIEWER_COMMANDS,
     ])
       commands.register(command);
     return commands;
@@ -149,6 +153,13 @@ export function useShellContext(deps: ShellContextDeps) {
     setNotice: deps.status.post,
     openFolder: openFolderHere,
     pointer: deps.pointer,
+  });
+  const viewers = useViewers({
+    t,
+    plugins: plugins.list,
+    pointer: deps.pointer,
+    saveDefaultViewers: (defaultViewers, done) => deps.saveSettingsPatch({ defaultViewers }, done),
+    setNotice: deps.status.post,
   });
 
   const context = (): AppContext => ({
@@ -217,6 +228,7 @@ export function useShellContext(deps: ShellContextDeps) {
       });
     },
     invokePluginCommand: plugins.invoke,
+    viewers: viewers.controls,
     showJobReport: (jobId) => {
       const job = deps.jobs.find((known) => known.id === jobId);
       if (job !== undefined) plugins.showReport(jobId, jobName(t, job.label));
@@ -245,5 +257,24 @@ export function useShellContext(deps: ShellContextDeps) {
     [registry],
   );
 
-  return { registry, context, contextRef, run, isWritable, openFile, plugins };
+  // A plugin page's command runs on the page's file, with the layout like one from the file menu.
+  const { invoke } = plugins;
+  const runOnFile = useCallback(
+    (pluginId: string, commandId: string, file: VfsPathDto) =>
+      invoke({ pluginId, commandId, request: { selection: [file], layout: deps.layout } }),
+    [invoke, deps.layout],
+  );
+
+  return {
+    registry,
+    context,
+    contextRef,
+    run,
+    isWritable,
+    openFile,
+    openFolder: openFolderHere,
+    plugins,
+    viewers,
+    runOnFile,
+  };
 }

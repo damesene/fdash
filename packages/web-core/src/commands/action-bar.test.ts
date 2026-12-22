@@ -58,7 +58,14 @@ describe("action bar", () => {
       "selection.info",
       "menu:more",
     ]);
-    expect(more(bar)).toEqual(["clipboard.paste", "entry.download", "folder.create", "file.upload"]);
+    expect(more(bar)).toEqual([
+      "clipboard.paste",
+      "entry.download",
+      "folder.create",
+      "file.upload",
+      "entry.view",
+      "entry.openWith",
+    ]);
   });
 
   it("splits the list by the slots: a narrow bar moves the last icons into More, More stays", () => {
@@ -95,6 +102,12 @@ describe("action bar", () => {
       { kind: "command", commandId: "clipboard.copy", enabled: true },
       { kind: "command", commandId: "clipboard.cut", enabled: false },
     ]);
-    expect(more(bar)).toEqual(["entry.download", "folder.create", "file.upload"]);
+    expect(more(bar)).toEqual([
+      "entry.download",
+      "folder.create",
+      "file.upload",
+      "entry.view",
+      "entry.openWith",
+    ]);
   });
 });

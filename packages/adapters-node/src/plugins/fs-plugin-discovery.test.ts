@@ -174,6 +174,36 @@ describe("FsPluginDiscovery", () => {
     );
   });
 
+  it("reads file type icons as sanitised SVG and needs every page file", async () => {
+    const contributes = {
+      contributes: {
+        fileTypes: [{ id: "text", title: "Text", extensions: [".txt"], icon: "icons/text.svg" }],
+        viewers: [
+          { id: "viewer.text", title: "Text", page: "ui/index.html", extensions: [".txt"], mobile: true },
+        ],
+      },
+    };
+    const complete = join(temp.path, "app-plugins", "complete");
+    write(complete, manifest("complete", "1.0.0", contributes));
+    mkdirSync(join(complete, "icons"));
+    mkdirSync(join(complete, "ui"));
+    writeFileSync(join(complete, "icons", "text.svg"), '<svg viewBox="0 0 24 24"><rect width="2"/></svg>');
+    writeFileSync(join(complete, "ui", "index.html"), "<p>text</p>");
+    const pageless = join(temp.path, "app-plugins", "pageless");
+    write(pageless, manifest("pageless", "1.0.0", contributes));
+    mkdirSync(join(pageless, "icons"));
+    writeFileSync(join(pageless, "icons", "text.svg"), '<svg viewBox="0 0 24 24"><rect width="2"/></svg>');
+    const [completeFound, pagelessFound] = await discovery.discover();
+    const type =
+      completeFound?.kind === "valid" ? completeFound.manifest.contributes.fileTypes[0] : undefined;
+    expect(type?.iconSvg).toBe(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="2"/></svg>',
+    );
+    expect(pagelessFound?.kind === "invalid" ? pagelessFound.problem.message : "valid").toBe(
+      "The page 'ui/index.html' of 'viewer.text' is missing",
+    );
+  });
+
   it("reads category icons as sanitised SVG and warns about category clashes and undeclared ones", async () => {
     const commands = (id: string, category: string) => [
       { id: `${id}.run`, title: "Run", placements: ["contextMenu"], category },

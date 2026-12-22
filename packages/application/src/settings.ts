@@ -27,6 +27,8 @@ export interface UserSettings {
    * mode; an empty list is the default order. The web app interprets the ids.
    */
   readonly actionBar: ActionBarOrder;
+  /** The viewer chosen per extension (`.log` to a viewer id); the web app interprets the ids. */
+  readonly defaultViewers: Readonly<Record<string, string>>;
 }
 
 export interface ActionBarOrder {
@@ -57,4 +59,5 @@ export const DEFAULT_USER_SETTINGS: UserSettings = {
   defaultSort: { key: "name", dir: "asc" },
   showHidden: false,
   actionBar: { browsing: [], selection: [] },
+  defaultViewers: {},
 };

@@ -1,10 +1,12 @@
 import { formatPathText, formatSegmentDisplay, type PlanDto } from "@fdash/contracts";
 import { Button, DataTable, Dialog } from "@fdash/ui-kit";
-import { reportCells, reportTsv } from "@fdash/web-core";
+import { type Platform, reportCells, reportTsv } from "@fdash/web-core";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
-import type { ShownReport, usePlugins } from "../features/plugins/use-plugins.ts";
+import type { ShownReport } from "../features/plugins/use-plugins.ts";
+import type { useShellContext } from "../features/shell/use-shell-context.ts";
 import type { PostMessage } from "../features/shell/use-status-messages.ts";
+import { ViewerOverlay } from "./viewer-overlay.tsx";
 
 /** One operation of a plan in words, paths in their text form. */
 function operationText(t: TFunction, operation: PlanDto["operations"][number]): string {
@@ -123,23 +125,43 @@ export function ReportDialog({ shown, copyText, onNotice, onClose }: ReportDialo
 }
 
 export interface PluginDialogsProps {
-  readonly plugins: Pick<ReturnType<typeof usePlugins>, "preview" | "decide" | "report" | "closeReport">;
-  readonly copyText: (text: string) => Promise<boolean>;
+  readonly shell: Pick<
+    ReturnType<typeof useShellContext>,
+    "plugins" | "viewers" | "registry" | "context" | "run" | "openFolder" | "runOnFile"
+  >;
+  readonly platform: Pick<Platform, "copyText" | "connectFrame">;
   readonly onNotice: PostMessage;
 }
 
-/** The plan preview and the report dialog of plugin commands and tasks; at most one is open. */
-export function PluginDialogs({ plugins, copyText, onNotice }: PluginDialogsProps) {
-  if (plugins.preview !== null) return <PlanPreviewDialog plan={plugins.preview} onDecide={plugins.decide} />;
-  if (plugins.report !== null) {
-    return (
-      <ReportDialog
-        shown={plugins.report}
-        copyText={copyText}
+/**
+ * What plugins show: an open viewer and the "Open with…" question, and above them the plan preview
+ * or the report dialog of plugin commands and tasks (at most one of those is open).
+ */
+export function PluginDialogs({ shell, platform, onNotice }: PluginDialogsProps) {
+  const { plugins } = shell;
+  const context = shell.context();
+  return (
+    <>
+      <ViewerOverlay
+        viewers={shell.viewers}
+        platform={platform}
+        run={shell.run}
+        isEnabled={(commandId) => shell.registry.isEnabled(commandId, context)}
+        runOnFile={shell.runOnFile}
+        openFolder={shell.openFolder}
         onNotice={onNotice}
-        onClose={plugins.closeReport}
       />
-    );
-  }
-  return null;
+      {plugins.preview !== null ? (
+        <PlanPreviewDialog plan={plugins.preview} onDecide={plugins.decide} />
+      ) : null}
+      {plugins.preview === null && plugins.report !== null ? (
+        <ReportDialog
+          shown={plugins.report}
+          copyText={(text) => platform.copyText(text)}
+          onNotice={onNotice}
+          onClose={plugins.closeReport}
+        />
+      ) : null}
+    </>
+  );
 }

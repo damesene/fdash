@@ -2,9 +2,11 @@ import type { Clock } from "@fdash/application";
 import { DEFAULT_CRASH_POLICY } from "@fdash/application";
 import {
   FakePluginHostPool,
+  FakeUrlSigner,
   FakeWorkerPool,
   InMemoryJobRepository,
   InMemoryPlanStore,
+  InMemoryPluginAssetReader,
   InMemoryPluginDiscovery,
   InMemoryPluginStateRepository,
   RecordingEventPublisher,
@@ -37,6 +39,8 @@ export function jobTestDeps(clock: Clock) {
       hosts: new FakePluginHostPool(),
       offer: { sdkVersions: ["0.1.0"], capabilities: [] },
       limits: { callTimeoutMs: 5_000, idleMs: 5 * 60_000, crashPolicy: DEFAULT_CRASH_POLICY },
+      assets: new InMemoryPluginAssetReader(),
+      urlSigner: new FakeUrlSigner(),
     },
   };
 }

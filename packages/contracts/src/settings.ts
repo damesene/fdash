@@ -19,6 +19,16 @@ export const ActionBarOrderSchema = z.object({
   selection: ActionBarListSchema,
 });
 
+/**
+ * The viewer the user chose per file extension ("Always use for .ext", owner decision 2026-12-21):
+ * a lower-case extension with its dot (`.log`) to a viewer id (`text-viewer.text`). An extension
+ * whose viewer is gone falls back to the default rule.
+ */
+export const DefaultViewersSchema = z.record(
+  z.string().regex(/^\.[a-z0-9]{1,32}$/),
+  z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}\.[a-z0-9][a-z0-9.-]{0,63}$/),
+);
+
 export const UserSettingsSchema = z.object({
   theme: z.enum(["system", "light", "dark"]),
   dateFormat: z.enum(["locale", "iso"]),
@@ -31,6 +41,7 @@ export const UserSettingsSchema = z.object({
   showHidden: z.boolean(),
   homeFolder: VfsPathSchema.optional(),
   actionBar: ActionBarOrderSchema,
+  defaultViewers: DefaultViewersSchema,
 });
 
 /**

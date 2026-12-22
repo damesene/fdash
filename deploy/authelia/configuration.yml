@@ -19,6 +19,14 @@ authentication_backend:
 access_control:
   default_policy: deny
   rules:
+    # Plugin pages run in sandboxed frames with an opaque origin, so their requests carry no
+    # cookies (brief 8.7): their files (no user data) and capability URLs for file content (each
+    # signed for one file, one user and an hour) must pass without a login. First match wins.
+    - domain: files.example.com
+      resources:
+        - "^/api/v1/plugins/[^/]+/[^/]+/assets/"
+        - "^/api/v1/fs/cap([?].*)?$"
+      policy: bypass
     # one_factor: user name and password. two_factor is stronger and recommended once you have
     # registered a second factor (TOTP or WebAuthn) for every user.
     - domain: files.example.com

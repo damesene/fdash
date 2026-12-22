@@ -49,6 +49,8 @@ export function buildCatalog(
           commands: [],
           categories: [],
           capabilities: [],
+          viewers: [],
+          fileTypes: [],
         },
       });
       continue;
@@ -93,6 +95,30 @@ export function buildCatalog(
           title: category.title,
           ...(category.iconSvg === undefined ? {} : { iconSvg: category.iconSvg }),
         })),
+        viewers: manifest.contributes.viewers.map((viewer) => ({
+          id: viewer.id,
+          title: viewer.title,
+          page: viewer.page,
+          fileTypes: viewer.fileTypes,
+          extensions: viewer.extensions,
+          mimeTypes: viewer.mimeTypes,
+          mobile: viewer.mobile,
+        })),
+        // A type whose icon was not read (only fakes skip the discovery) is left out.
+        fileTypes: manifest.contributes.fileTypes.flatMap((type) =>
+          type.iconSvg === undefined
+            ? []
+            : [
+                {
+                  id: type.id,
+                  title: type.title,
+                  extensions: type.extensions,
+                  mimeTypes: type.mimeTypes,
+                  iconSvg: type.iconSvg,
+                  ...(type.badge === undefined ? {} : { badge: type.badge }),
+                },
+              ],
+        ),
       },
     });
   }

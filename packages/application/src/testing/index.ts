@@ -21,6 +21,7 @@ export {
   InMemoryPluginStateRepository,
   testPluginManifest,
 } from "./plugin-fakes.ts";
+export { FakeUrlSigner, InMemoryPluginAssetReader } from "./plugin-page-fakes.ts";
 export { RecordingEventPublisher } from "./recording-event-publisher.ts";
 export { type LogRecord, RecordingLogger } from "./recording-logger.ts";
 export { SequentialIdGenerator } from "./sequential-id-generator.ts";

@@ -16,6 +16,7 @@ export type {
 } from "./message-transport.ts";
 export type { PlanStore, StoredPlan } from "./plan-store.ts";
 export type { Platform, PlatformCapabilities } from "./platform.ts";
+export type { PluginAsset, PluginAssetReader } from "./plugin-asset-reader.ts";
 export type { DiscoveredPlugin, PluginDiscovery } from "./plugin-discovery.ts";
 export type {
   PluginGuestCall,
@@ -47,6 +48,7 @@ export type {
 } from "./process-launcher.ts";
 export type { RootRegistry } from "./root-registry.ts";
 export type { UploadFileOutcome, UploadFileTicket, UploadScheduler } from "./upload-scheduler.ts";
+export type { UrlSigner } from "./url-signer.ts";
 export type {
   UserDataItem,
   UserDataKey,

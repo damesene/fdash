@@ -31,14 +31,14 @@ reverse proxy that authenticates users, for example Caddy or Traefik with
 
 A complete example with Caddy and Authelia is in [`deploy/`](deploy/):
 
-| File                                                                       | Content                                                                    |
-| -------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| [`deploy/compose.yml`](deploy/compose.yml)                                 | Caddy (the only service with ports), Authelia and fdash on `backend`       |
-| [`deploy/Caddyfile`](deploy/Caddyfile)                                     | The Authelia portal and fdash with `forward_auth`                          |
-| [`deploy/authelia/configuration.yml`](deploy/authelia/configuration.yml)   | Minimal Authelia configuration: file users, one access rule, local storage |
-| [`deploy/authelia/users_database.yml`](deploy/authelia/users_database.yml) | One example user with a placeholder hash to replace                        |
-| [`deploy/generate-secrets.sh`](deploy/generate-secrets.sh)                 | Creates Authelia's three secrets in `deploy/authelia/secrets/`             |
-| [`deploy/verify.sh`](deploy/verify.sh)                                     | Builds and checks the whole stack on a test domain                         |
+| File                                                                       | Content                                                                 |
+| -------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| [`deploy/compose.yml`](deploy/compose.yml)                                 | Caddy (the only service with ports), Authelia and fdash on `backend`    |
+| [`deploy/Caddyfile`](deploy/Caddyfile)                                     | The Authelia portal and fdash with `forward_auth`                       |
+| [`deploy/authelia/configuration.yml`](deploy/authelia/configuration.yml)   | Minimal Authelia configuration: file users, access rules, local storage |
+| [`deploy/authelia/users_database.yml`](deploy/authelia/users_database.yml) | One example user with a placeholder hash to replace                     |
+| [`deploy/generate-secrets.sh`](deploy/generate-secrets.sh)                 | Creates Authelia's three secrets in `deploy/authelia/secrets/`          |
+| [`deploy/verify.sh`](deploy/verify.sh)                                     | Builds and checks the whole stack on a test domain                      |
 
 You need Docker with Compose, a domain with two names pointing at the host (here
 `files.example.com` and `auth.example.com`) and ports 80 and 443 reachable for Caddy's automatic

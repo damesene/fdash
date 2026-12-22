@@ -1,5 +1,10 @@
 import { type DomainError, ok, type Result, type UserIdentity, type VfsPath } from "@fdash/domain";
-import type { PluginOperationDeclaration, PluginView, VfsProviderDeclaration } from "../plugins.ts";
+import type {
+  PluginOperationDeclaration,
+  PluginPages,
+  PluginView,
+  VfsProviderDeclaration,
+} from "../plugins.ts";
 import type { AccessPolicy } from "../ports/access-policy.ts";
 import type { EventPublisher } from "../ports/event-publisher.ts";
 import type { JobRepository } from "../ports/job-repository.ts";
@@ -13,6 +18,8 @@ export interface PluginAdmin {
   disable(id: string): Promise<Result<PluginView, DomainError>>;
   vfsProviders(): Promise<Result<readonly VfsProviderDeclaration[], DomainError>>;
   operations(): Promise<Result<readonly PluginOperationDeclaration[], DomainError>>;
+  /** Where an enabled plugin's pages are served from (brief 8.7). */
+  pages(id: string): Promise<Result<PluginPages, DomainError>>;
 }
 
 /** Dependencies of the plugin management use cases. */

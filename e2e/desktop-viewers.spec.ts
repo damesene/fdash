@@ -1,0 +1,98 @@
+import { expect, test } from "./fixtures/test.ts";
+import { writeViewerFiles } from "./fixtures/work-root.ts";
+import { FdashApp } from "./pages/fdash-app.ts";
+
+/**
+ * Viewers with a keyboard and a mouse (M5 L5, brief 8.7): F3 opens a file in its default viewer, a
+ * plugin page in a sandboxed frame; the built-in text viewer reads large files in parts and shows
+ * text that is not UTF-8 or binary without failing; "Open with…" chooses among the viewers of a
+ * file and can remember the choice. The installed `e2e-logs` plugin is a second viewer of `.log`.
+ */
+const FILE_MENU = "File actions";
+
+async function openTexts(app: FdashApp): Promise<void> {
+  writeViewerFiles();
+  await app.open();
+  await app.left.goTo("/work/texts");
+  await app.left.expectFolder("texts");
+}
+
+test("F3 shows a text file in the text viewer; Escape in the page closes it", async ({ page }) => {
+  const app = new FdashApp(page);
+  await openTexts(app);
+  await app.left.cursorTo("hello.txt");
+  await app.left.list.press("F3");
+  await app.viewers.expectOpen("hello.txt", "Text viewer");
+  await expect(app.viewers.textOf("hello.txt")).toHaveText("Hello from fdash\nčeština, 日本語\n");
+  await expect(app.viewers.statusOf("hello.txt")).toHaveText(/UTF-8$/);
+  // The page runs sandboxed: an opaque origin, no access to fdash's page or cookies.
+  expect(await app.viewers.sandboxProbe("hello.txt", "Text viewer")).toEqual(["blocked", "blocked", "null"]);
+  await app.viewers.pressInPage("hello.txt", "Text viewer", "Escape");
+  await app.viewers.expectClosed("hello.txt");
+  await app.left.expectCursor("hello.txt");
+  await expect(app.left.list).toBeFocused();
+});
+
+test("reads a large file in parts as it scrolls", async ({ page }) => {
+  const app = new FdashApp(page);
+  await openTexts(app);
+  await app.left.cursorTo("large.txt");
+  await app.left.list.press("F3");
+  await expect(app.viewers.textOf("large.txt")).toContainText("Line 00001 of the large file");
+  await expect(app.viewers.statusOf("large.txt")).toHaveText(/^256 KiB of 566\.4 KiB read/);
+  await expect(app.viewers.textOf("large.txt")).not.toContainText("Line 20000");
+  await app.viewers.scrollUntilShown("large.txt", "Line 20000 of the large file");
+  await expect(app.viewers.statusOf("large.txt")).toHaveText("566.4 KiB · UTF-8");
+  await app.viewers.close("large.txt");
+});
+
+test("shows text that is not UTF-8 as Windows-1252 and a binary file as text", async ({ page }) => {
+  const app = new FdashApp(page);
+  await openTexts(app);
+  await app.left.cursorTo("latin1.txt");
+  await app.left.list.press("F3");
+  await expect(app.viewers.textOf("latin1.txt")).toHaveText("café €\n");
+  await expect(app.viewers.noteOf("latin1.txt")).toHaveText(
+    "This file is not valid UTF-8: shown as Windows-1252.",
+  );
+  await app.viewers.close("latin1.txt");
+  await app.left.cursorTo("binary.txt");
+  await app.left.list.press("F3");
+  await expect(app.viewers.textOf("binary.txt")).toHaveText("␡ELF␀␁␂ÿ");
+  await expect(app.viewers.noteOf("binary.txt")).toHaveText(/binary file/);
+});
+
+test("Open with lists every viewer of a file; Always use makes the choice the default", async ({ page }) => {
+  const app = new FdashApp(page);
+  await openTexts(app);
+  // Two viewers open .log by extension: the installed one is the default.
+  await app.left.cursorTo("app.log");
+  await app.left.list.press("F3");
+  await app.viewers.expectOpen("app.log", "Log viewer");
+  await app.viewers.expectLogPage("app.log", "Log: app.log", "2026-12-21 started");
+  // The open viewer switches to another one.
+  await app.viewers.switchViewer("app.log");
+  await app.viewers.expectChoices("app.log", ["Log viewer", "Text viewer"]);
+  await app.viewers.choose("app.log", "Text viewer");
+  await app.viewers.expectOpen("app.log", "Text viewer");
+  await app.viewers.close("app.log");
+
+  await app.left.list.press("Shift+F10");
+  await app.menus.choose(FILE_MENU, "Open with…");
+  await app.viewers.choose("app.log", "Text viewer", ".log");
+  await app.viewers.expectOpen("app.log", "Text viewer");
+  await app.viewers.close("app.log");
+  await expect(app.notice).toHaveText("Text viewer now opens .log files");
+  await app.left.list.press("F3");
+  await app.viewers.expectOpen("app.log", "Text viewer");
+});
+
+test("View and Open with are offered only for a file a viewer opens", async ({ page }) => {
+  const app = new FdashApp(page);
+  await openTexts(app);
+  await app.left.goTo("/work");
+  await app.left.cursorTo("texts");
+  await app.left.list.press("Shift+F10");
+  await app.menus.expectDisabled(FILE_MENU, "View");
+  await app.menus.expectDisabled(FILE_MENU, "Open with…");
+});

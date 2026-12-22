@@ -22,6 +22,8 @@ import { PATH_MENU_COMMAND_IDS, TAB_MENU_COMMAND_IDS } from "./tab-commands.ts";
  */
 export const FILE_MENU_COMMAND_IDS: readonly string[] = [
   "entry.open",
+  "entry.view",
+  "entry.openWith",
   "entry.openInNewTab",
   "entry.download",
   "clipboard.copy",

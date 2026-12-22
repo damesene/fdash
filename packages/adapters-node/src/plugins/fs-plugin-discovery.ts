@@ -144,14 +144,22 @@ async function readPackage(
   if (server !== undefined && !(await isFile(join(location, ...server.split("/"))))) {
     return invalid(`The server entry '${server}' is missing`);
   }
+  for (const { page, id } of [
+    ...manifest.value.contributes.viewers,
+    ...manifest.value.contributes.sidePanels,
+  ]) {
+    if (!(await isFile(join(location, ...page.split("/"))))) {
+      return invalid(`The page '${page}' of '${id}' is missing`);
+    }
+  }
   const icons = await withIcons(location, manifest.value);
   if (typeof icons === "string") return invalid(icons);
   return { kind: "valid", source, location, manifest: icons };
 }
 
 /**
- * The manifest with its command icons read and sanitised (ADR-0026); a missing or unsafe icon is
- * the plugin's problem, named with the command and the file.
+ * The manifest with its command, category and file type icons read and sanitised (ADR-0026,
+ * OQ-7); a missing or unsafe icon is the plugin's problem, named with its owner and the file.
  */
 async function withIcons(
   location: string,
@@ -166,6 +174,10 @@ async function withIcons(
     ...manifest.contributes.categories.map((category) => ({
       what: `category '${category.id}'`,
       files: [category.icon],
+    })),
+    ...manifest.contributes.fileTypes.map((type) => ({
+      what: `file type '${type.id}'`,
+      files: [type.icon],
     })),
   ];
   for (const { what, files } of owners) {
@@ -189,7 +201,8 @@ async function withIcons(
     ...category,
     ...svgOf(category.icon),
   }));
-  return { ...manifest, contributes: { ...manifest.contributes, commands, categories } };
+  const fileTypes = manifest.contributes.fileTypes.map((type) => ({ ...type, ...svgOf(type.icon) }));
+  return { ...manifest, contributes: { ...manifest.contributes, commands, categories, fileTypes } };
 }
 
 async function readIcon(path: string): Promise<ReturnType<typeof sanitizeSvgIcon>> {

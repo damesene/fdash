@@ -1,4 +1,5 @@
 import {
+  AppWindow,
   Archive,
   ArrowDown,
   ArrowDown10,
@@ -102,6 +103,7 @@ const ICONS = {
   copyTo: Files,
   moveTo: FolderInput,
   viewFile: FileSearch,
+  openWith: AppWindow,
   info: Info,
   // An error in the status line
   error: CircleAlert,

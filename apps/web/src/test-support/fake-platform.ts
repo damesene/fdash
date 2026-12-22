@@ -30,6 +30,7 @@ export function fakePlatform(overrides: Partial<Platform> = {}) {
       nextId += 1;
       return `id-${String(nextId)}`;
     },
+    connectFrame: () => ({ post: () => undefined, theme: () => ({}), close: () => undefined }),
     ...overrides,
   };
   return {

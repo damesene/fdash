@@ -284,7 +284,7 @@ partial files, each finalised with `outputDone` (ADR-0003). In a job, plugin cod
 sandbox process started by the worker (ADR-0013). Plugin UI is a plain HTML page in a sandboxed
 iframe that talks to fdash only through validated `postMessage` RPC (`FRAME_RPC`) and reads files
 through short-lived capability URLs. Plugins and fdash negotiate capabilities in a handshake
-(ADR-0020). The frame host arrives with M5 layer 5.
+(ADR-0020). The frame host is built in M5 layer 5 (see "Plugin pages and viewers").
 
 As built (M5 layer 6):
 
@@ -311,6 +311,60 @@ As built (M5 layer 6):
   below), applies the conflict policy per file, writes each file through a partial file
   announced with `stepStarted` (so the existing resume and cleanup apply) and removes folders it
   created when the step fails.
+
+## Plugin pages and viewers (M5, layer 5)
+
+Server side (brief 8.7, 14.1 item 6):
+
+- Page files. `GET /plugins/:id/:version/assets/*` (`ReadPluginAsset`) serves a file of an
+  enabled plugin, of its current version only, and only below the folder of one of its declared
+  pages or `assets/` (`PluginManager.pages`), so server code and the manifest are never served; a
+  page must lie in a folder of its own (`checkManifest`) and exist (`FsPluginDiscovery`). Files go
+  through the `PluginAssetReader` port (`FsPluginAssetReader`: links are followed only inside the
+  plugin folder). Every answer, errors included, carries `Content-Security-Policy: sandbox
+  allow-scripts; default-src 'none'; script-src 'self'; ... frame-ancestors 'self'` (no inline
+  scripts; a page opened directly in a tab still has an opaque origin), `nosniff`,
+  `Access-Control-Allow-Origin: *` and `Cross-Origin-Resource-Policy: cross-origin` (the page's
+  requests come from an opaque origin) and `Cache-Control: public, max-age=31536000, immutable`
+  (the version is in the URL). Clients never build this URL: `CoreClient.pluginAssetUrl`.
+- Capability URLs (C-33). `GET /plugins/:id/file-url?path=` (`CreateFileUrl`) answers a token for
+  one file the caller may read, only for an enabled plugin whose manifest grants
+  `permissions.fs: "read"`. The token is `<payload>.<HMAC-SHA256>` in base64url (`UrlSigner`
+  port, `HmacUrlSigner` with a random key per server start): it names the path, the user, the
+  plugin and the expiry (3600 s), so nothing is stored. `GET /fs/cap?token=`
+  (`ReadContentByCapability`, no identity, cookies ignored) checks the signature, the expiry and
+  that the plugin is still enabled and may read files, then reads as the token's user (access
+  checked again). Answers support `Range` (shared with `GET /fs/content` in
+  `content-response.ts`), carry the file content CSP, `nosniff`, `Access-Control-Allow-Origin: *`,
+  exposed range headers and `Cross-Origin-Resource-Policy: cross-origin`; `OPTIONS` answers a
+  preflight for `Range`. A restart ends every token. The token is in the query because it carries
+  the path and may be longer than a path parameter.
+- `GET /plugins` lists each plugin's `viewers` and `fileTypes` (icons sanitised by the discovery
+  with the command icon sanitiser, ADR-0026). The host offers capability `frame.v1`.
+
+Web side:
+
+- Which viewers open a file is pure web-core (`plugins/viewers.ts`, `viewersFor`): the user's
+  choice per extension (settings `defaultViewers`), else extension, MIME type (guessed from the
+  extension, `file-match.ts`) and file type, a third-party plugin before a built-in one on a tie
+  (decisions-log). File types resolve the same way (`resolveFileType`).
+- Commands `entry.view` (F3), `entry.openWith`, `viewer.switch` and `viewer.close` reach the app
+  through `ViewerControls` in the command context (`useViewers` in `features/viewers`); they act on
+  exactly one file. The file menu lists View and Open with; the phone has them in More.
+- A viewer is the ui-kit `ViewerFrame`: a full-window dialog with the page in
+  `<iframe sandbox="allow-scripts">`, its URL from `CoreClient.pluginAssetUrl`. The page talks to
+  fdash only through `postMessage`: `Platform.connectFrame` (browser: `infrastructure/frame-channel.ts`)
+  delivers only messages whose `event.source` is that frame's window, and web-core `FrameHost`
+  validates each message (`FrameToHostSchema`), the params and results of each call (`FRAME_RPC`),
+  allows file calls only to plugins with `permissions.fs: "read"` and `invokeCommand` only for the
+  page's own plugin. `init` carries the theme (`FRAME_THEME_TOKENS`), the locale, the file and the
+  keys the app keeps (Escape and F3 close a viewer); file content comes from `file.url`
+  (`CoreClient.pluginFileUrl`, an absolute capability URL).
+- `@fdash/plugin-sdk/web` `connect(window)` is the page's side: it says `ready`, accepts messages
+  from the parent window only, validates them, applies the theme to the root element, forwards the
+  announced keys and offers `call`, `fileUrl`, `onFile`, `onFocus` and `giveBackFocus`.
+- `plugins/text-viewer` is the first built-in viewer, a page only (no server entry): see
+  decisions-log for its reading and decoding rules.
 
 ## Plugin runtime interface (M5)
 

@@ -27,6 +27,7 @@ import {
   InMemoryPluginStateRepository,
   testPluginManifest,
 } from "../testing/plugin-fakes.ts";
+import { FakeUrlSigner, InMemoryPluginAssetReader } from "../testing/plugin-page-fakes.ts";
 import { RecordingLogger } from "../testing/recording-logger.ts";
 import { createUseCases, type UseCases } from "./use-cases.ts";
 
@@ -173,6 +174,18 @@ const PROBES: Record<keyof UseCases, Probe> = {
     ),
   getJobReport: async (useCases) =>
     denied(await useCases.getJobReport.execute(OWNER_IDENTITY, FINISHED_JOB as JobId)),
+  readPluginAsset: async (useCases) =>
+    denied(await useCases.readPluginAsset.execute(OWNER_IDENTITY, PLUGIN, "1.0.0", "ui/index.html")),
+  createFileUrl: async (useCases) =>
+    denied(await useCases.createFileUrl.execute(OWNER_IDENTITY, PLUGIN, file)),
+  readContentByCapability: async (useCases) =>
+    denied(
+      await useCases.readContentByCapability.execute(
+        new FakeUrlSigner().sign(
+          JSON.stringify({ v: 1, p: file.toString(), u: "owner", g: PLUGIN, e: Number.MAX_SAFE_INTEGER }),
+        ),
+      ),
+    ),
 };
 
 async function build(decision: "allow" | "deny") {
@@ -246,7 +259,19 @@ async function build(decision: "allow" | "deny") {
             commands: [
               { id: COMMAND, title: "SHA-256", placements: ["contextMenu"], keys: [], variants: [] },
             ],
+            viewers: [
+              {
+                id: `${PLUGIN}.view`,
+                title: "View",
+                page: "ui/index.html",
+                fileTypes: [],
+                extensions: [".txt"],
+                mimeTypes: [],
+                mobile: true,
+              },
+            ],
           },
+          permissions: { fs: "read", network: [] },
         }),
       ),
     ]),
@@ -268,6 +293,7 @@ async function build(decision: "allow" | "deny") {
       ...jobDeps,
       plugins,
       pluginHosts: { stop: async () => undefined, call: async () => ok({ type: "none" }) as never },
+      pluginAssets: new InMemoryPluginAssetReader().seed(`/plugins/${PLUGIN}`, "ui/index.html", "<p>"),
     }),
   };
 }

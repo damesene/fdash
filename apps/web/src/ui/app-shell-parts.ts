@@ -21,6 +21,7 @@ import {
   type StatusCommandContext,
   selectionSummary,
   type TabMenuContext,
+  type ViewerCommandContext,
   type WorkspaceState,
   whenLookup,
 } from "@fdash/web-core";
@@ -36,7 +37,8 @@ export type AppContext = JobsContext &
   TabMenuContext &
   ShellCommandContext &
   StatusCommandContext &
-  PluginCommandContext;
+  PluginCommandContext &
+  ViewerCommandContext;
 
 /**
  * The menu or sheet the shell has open: a menu of commands (a popup at `anchor` on fine input;

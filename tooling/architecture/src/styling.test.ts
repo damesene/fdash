@@ -99,11 +99,16 @@ describe("inline styles", () => {
       `element.style.setProperty("color", "red");`,
       `element.style.setProperty("--offset", "3px");`,
       `element.dataset.gliding = "";`,
+      `element.style.setProperty(\`--fd-\${token}\`, value);`,
+      `element.style.setProperty(\`\${name}\`, value);`,
+      "element.style.setProperty(name, value);",
     ].join("\n");
     expect(inlineStyleViolations("apps/web/src/x.tsx", source)).toEqual([
       'apps/web/src/x.tsx:1: inline style "scrollSnapType"',
       'apps/web/src/x.tsx:2: inline style "height"',
       'apps/web/src/x.tsx:3: inline style "color"',
+      'apps/web/src/x.tsx:7: inline style "?"',
+      'apps/web/src/x.tsx:8: inline style "?"',
     ]);
   });
 

@@ -272,11 +272,7 @@ export function AppShell({
         onQuestions={setQuestions}
         onNotice={notices.setNotice}
       />
-      <PluginDialogs
-        plugins={shell.plugins}
-        copyText={(text) => platform.copyText(text)}
-        onNotice={notices.setNotice}
-      />
+      <PluginDialogs shell={shell} platform={platform} onNotice={notices.setNotice} />
       <ShellDialogs
         t={t}
         registry={registry}

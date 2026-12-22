@@ -86,6 +86,25 @@ function pluginToDto(plugin: PluginView, context: HttpContext): PluginDto {
     ...(plugin.categories.length === 0
       ? {}
       : { categories: plugin.categories.map((category) => ({ ...category })) }),
+    ...(plugin.viewers.length === 0
+      ? {}
+      : {
+          viewers: plugin.viewers.map((viewer) => ({
+            ...viewer,
+            fileTypes: [...viewer.fileTypes],
+            extensions: [...viewer.extensions],
+            mimeTypes: [...viewer.mimeTypes],
+          })),
+        }),
+    ...(plugin.fileTypes.length === 0
+      ? {}
+      : {
+          fileTypes: plugin.fileTypes.map((type) => ({
+            ...type,
+            extensions: [...type.extensions],
+            mimeTypes: [...type.mimeTypes],
+          })),
+        }),
     ...(plugin.pending === undefined ? {} : { pending: plugin.pending }),
     ...(plugin.pendingError === undefined
       ? {}

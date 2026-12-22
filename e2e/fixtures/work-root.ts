@@ -56,6 +56,7 @@ const DEFAULT_SETTINGS = {
   defaultSort: { key: "name", dir: "asc" },
   showHidden: false,
   actionBar: { browsing: [], selection: [] },
+  defaultViewers: {},
 };
 
 /** Puts the stored settings back to the defaults (a test may have changed them). */
@@ -128,4 +129,23 @@ export function writeComputerFile(name: string, bytes: number): string {
 /** The names in a folder of the work root, sorted, temporary upload files (`.fdash-upload-*`) too. */
 export function workNames(folder: string): string[] {
   return readdirSync(join(WORK_ROOT, folder)).sort();
+}
+
+/**
+ * Files for the viewers in `work/texts`: plain UTF-8, a large file read in parts (580 kB of numbered
+ * lines), text that is not UTF-8, a binary file and a log two viewers open.
+ */
+export function writeViewerFiles(): void {
+  const folder = join(WORK_ROOT, "texts");
+  rmSync(folder, { recursive: true, force: true });
+  mkdirSync(folder);
+  writeFileSync(join(folder, "hello.txt"), "Hello from fdash\nčeština, 日本語\n");
+  const lines = Array.from(
+    { length: 20_000 },
+    (_, index) => `Line ${String(index + 1).padStart(5, "0")} of the large file`,
+  );
+  writeFileSync(join(folder, "large.txt"), `${lines.join("\n")}\n`);
+  writeFileSync(join(folder, "latin1.txt"), Buffer.from([0x63, 0x61, 0x66, 0xe9, 0x20, 0x80, 0x0a]));
+  writeFileSync(join(folder, "binary.txt"), Buffer.from([0x7f, 0x45, 0x4c, 0x46, 0x00, 0x01, 0x02, 0xff]));
+  writeFileSync(join(folder, "app.log"), "2026-12-21 started\n2026-12-21 ready\n");
 }

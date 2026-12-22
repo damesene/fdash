@@ -11,7 +11,12 @@ import {
   type ProviderId,
   type Result,
 } from "@fdash/domain";
-import type { PluginOperationDeclaration, PluginView, VfsProviderDeclaration } from "../plugins.ts";
+import type {
+  PluginOperationDeclaration,
+  PluginPages,
+  PluginView,
+  VfsProviderDeclaration,
+} from "../plugins.ts";
 import type { EventPublisher } from "../ports/event-publisher.ts";
 import type { Logger } from "../ports/logger.ts";
 import type { PluginDiscovery } from "../ports/plugin-discovery.ts";
@@ -126,6 +131,32 @@ export class PluginManager implements PluginRegistry {
       serverEntry: manifest.entry.server,
       runtime: manifest.entry.runtime,
       network: manifest.permissions.network.length > 0,
+    });
+  }
+
+  /**
+   * Where an enabled plugin's pages are served from (brief 8.7): the folder of each page and
+   * `assets`. `NOT_FOUND` for an unknown plugin, one that is not enabled, or one without pages.
+   */
+  async pages(id: string): Promise<Result<PluginPages, DomainError>> {
+    const found = this.#entry(id);
+    if (!found.ok) return found;
+    const { view, manifest, location } = found.value;
+    const pages = [...(manifest?.contributes.viewers ?? []), ...(manifest?.contributes.sidePanels ?? [])];
+    if (view.status !== "enabled" || manifest === undefined || pages.length === 0) {
+      return err(domainError("NOT_FOUND", `Plugin '${id}' has no pages to show`, { pluginId: id }));
+    }
+    const folders = new Map<string, readonly string[]>([["assets", ["assets"]]]);
+    for (const { page } of pages) {
+      const folder = page.split("/").slice(0, -1);
+      folders.set(folder.join("/"), folder);
+    }
+    return ok({
+      pluginId: id,
+      version: view.version,
+      location,
+      folders: [...folders.values()],
+      readsFiles: manifest.permissions.fs === "read",
     });
   }
 

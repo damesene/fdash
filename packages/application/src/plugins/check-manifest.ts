@@ -12,7 +12,8 @@ export interface PluginHostOffer {
  * Rules of a manifest a schema cannot state, checked after parsing (brief 8.2, 8.9, ADR-0020):
  * qualified contribution ids carry the plugin id as prefix and are unique per kind; the SDK range
  * accepts a version this fdash implements; the required capabilities are offered; the server entry
- * fits its runtime; a file type names an extension or a MIME type. Returns every problem found, in
+ * fits its runtime; a file type names an extension or a MIME type; a page lies in a folder of its
+ * own (only page folders and `assets/` are served, brief 8.7). Returns every problem found, in
  * a stable order; empty means the plugin can be loaded.
  */
 export function checkManifest(manifest: PluginManifestInfo, offer: PluginHostOffer): readonly string[] {
@@ -48,6 +49,11 @@ export function checkManifest(manifest: PluginManifestInfo, offer: PluginHostOff
   for (const fileType of contributes.fileTypes) {
     if (fileType.extensions.length === 0 && fileType.mimeTypes.length === 0) {
       problems.push(`file type '${fileType.id}' needs an extension or a MIME type`);
+    }
+  }
+  for (const page of [...contributes.viewers, ...contributes.sidePanels]) {
+    if (!page.page.includes("/")) {
+      problems.push(`page '${page.page}' of '${page.id}' must be in a folder (such as 'ui/')`);
     }
   }
   if (!isValidRange(manifest.sdk)) {
