@@ -355,7 +355,10 @@ A restart follows the pure state model
 - **Handshake.** The core calls `lifecycle.hello` (host version, SDK versions, capabilities, the
   context `host` or `task`, the plugin id); the plugin process loads the server entry and answers
   the plugin's SDK version and its required and used capabilities. The coordinator refuses an
-  incompatible answer before calling `lifecycle.activate`. Both sides use `RuntimePeer`
+  incompatible answer before calling `lifecycle.activate`. The exchange (`exchangeHello`,
+  adapters-node) and the rule (`incompatibility`, application: a missing required capability or
+  another SDK line) are one implementation each, used by the host, a task's sandbox and an
+  operation sandbox alike (M5-5), so a plugin its host refuses runs no task or operation either. Both sides use `RuntimePeer`
   (adapters-node) over the generated runtime interface (M5 layer 3), so every message is validated
   on both ends. A plugin process ends itself with SIGKILL (also when plugin code calls
   `process.exit`), because a normal exit can hang on the pending read of the binary pipe.

@@ -1,24 +1,16 @@
-import {
-  type DomainError,
-  domainError,
-  err,
-  ok,
-  parseVersion,
-  type Result,
-  type UserIdentity,
-} from "@fdash-app/domain";
+import { type DomainError, domainError, err, ok, type Result, type UserIdentity } from "@fdash-app/domain";
 import type { Clock } from "../ports/clock.ts";
 import type { Logger } from "../ports/logger.ts";
 import type {
   PluginGuestCall,
   PluginGuestResults,
-  PluginHelloAnswer,
   PluginHostEvent,
   PluginHostPool,
   PluginHostSpec,
 } from "../ports/plugin-host-pool.ts";
 import type { PluginHostOffer } from "./check-manifest.ts";
 import { type CrashPolicy, recordFailure } from "./crash-policy.ts";
+import { incompatibility } from "./plugin-compatibility.ts";
 
 /** What the coordinator needs from the plugin manager. */
 export interface PluginDirectory {
@@ -285,26 +277,4 @@ function activationEvent(call: PluginGuestCall): string {
 
 function pluginError(pluginId: string, message: string, reason: string): DomainError {
   return domainError("PLUGIN_ERROR", message, { pluginId, reason });
-}
-
-/**
- * Why a plugin's handshake answer rules it out (ADR-0020), or `undefined`: a required capability is
- * missing, or the plugin was built against an SDK line this host does not implement (same major;
- * for `0.x`, same minor).
- */
-export function incompatibility(answer: PluginHelloAnswer, offer: PluginHostOffer): string | undefined {
-  const missing = answer.requires.filter((name) => !offer.capabilities.includes(name));
-  if (missing.length > 0) return `Requires capabilities this fdash does not offer: ${missing.join(", ")}`;
-  const built = parseVersion(answer.sdkVersion);
-  const line = (version: { major: number; minor: number }) =>
-    version.major > 0 ? `${version.major}` : `0.${version.minor}`;
-  const compatible =
-    built !== undefined &&
-    offer.sdkVersions.some((version) => {
-      const parsed = parseVersion(version);
-      return parsed !== undefined && line(parsed) === line(built);
-    });
-  return compatible
-    ? undefined
-    : `Built against SDK ${answer.sdkVersion}; this fdash implements ${offer.sdkVersions.join(", ")}`;
 }

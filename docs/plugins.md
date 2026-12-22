@@ -211,8 +211,10 @@ entries, else the entry under the cursor. Example: `"allFiles && targetExtension
 
 Features of fdash a plugin relies on are named capabilities (ADR-0020). The manifest lists them
 in `capabilities.requires` and `uses`, `definePlugin` repeats them (fdash compares the two in the
-handshake), and a plugin requiring one fdash does not offer is not started. New features arrive as
-new names; names are never reused.
+handshake), and a plugin requiring one fdash does not offer is not started; nor is one built
+against an SDK line fdash does not implement (same major; for `0.x`, same minor). The check is the
+same for the plugin host, a task and an operation. New features arrive as new names; names are
+never reused.
 
 | Capability             | Needed for                                 |
 | ---------------------- | ------------------------------------------ |

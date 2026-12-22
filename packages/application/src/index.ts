@@ -55,6 +55,7 @@ export { RootResolver, type RootResolverOptions } from "./mounts/root-resolver.t
 export { checkManifest, type PluginHostOffer } from "./plugins/check-manifest.ts";
 export { type CrashPolicy, DEFAULT_CRASH_POLICY } from "./plugins/crash-policy.ts";
 export { type PlanPluginDirectory, planPluginsLaunch } from "./plugins/plan-plugins.ts";
+export { incompatibility } from "./plugins/plugin-compatibility.ts";
 export {
   type PluginDirectory,
   PluginHostCoordinator,

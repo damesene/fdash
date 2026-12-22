@@ -123,23 +123,8 @@ export class PluginHostProcess {
     timeoutMs: number,
     context: pluginRuntime.RunContext = "host",
   ): Promise<Result<PluginHelloAnswer, DomainError>> {
-    const outcome = await this.#peer.request(
-      "lifecycle.hello",
-      {
-        hello: {
-          hostVersion: hello.hostVersion,
-          sdkVersions: [...hello.sdkVersions],
-          capabilities: [...hello.capabilities],
-          context,
-          pluginId: this.pluginId,
-        },
-      },
-      timeoutMs,
-    );
-    if (outcome.ok) {
-      const reply = outcome.value as pluginRuntime.HelloReply;
-      return ok({ sdkVersion: reply.sdkVersion, requires: reply.requires, uses: reply.uses });
-    }
+    const outcome = await exchangeHello(this.#peer, this.pluginId, hello, context, timeoutMs);
+    if (outcome.ok) return ok(outcome.value);
     return err(this.#failure(outcome, outcome.error.code === "timeout" ? "timeout" : "loadFailed"));
   }
 
@@ -250,6 +235,37 @@ export class PluginHostProcess {
     void pumpToStream(data.value, stream, () => this.#done);
     return stream.id;
   }
+}
+
+/**
+ * `lifecycle.hello` over `peer` (loading the plugin included), at most `timeoutMs`: what fdash
+ * announces (ADR-0020) and the plugin's answer. The one handshake exchange of every plugin
+ * process: a host, a task's sandbox and an operation sandbox; whether the answer is acceptable is
+ * the application's `incompatibility` (M5-5).
+ */
+export async function exchangeHello(
+  peer: RuntimePeer,
+  pluginId: string,
+  hello: PluginHostHello,
+  context: pluginRuntime.RunContext,
+  timeoutMs: number,
+): Promise<RuntimeOutcome<PluginHelloAnswer>> {
+  const outcome = await peer.request(
+    "lifecycle.hello",
+    {
+      hello: {
+        hostVersion: hello.hostVersion,
+        sdkVersions: [...hello.sdkVersions],
+        capabilities: [...hello.capabilities],
+        context,
+        pluginId,
+      },
+    },
+    timeoutMs,
+  );
+  if (!outcome.ok) return outcome;
+  const reply = outcome.value as pluginRuntime.HelloReply;
+  return { ok: true, value: { sdkVersion: reply.sdkVersion, requires: reply.requires, uses: reply.uses } };
 }
 
 /** The `kv` and `settings` host imports as plugin store requests; `undefined` for other methods. */

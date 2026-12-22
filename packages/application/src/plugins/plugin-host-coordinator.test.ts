@@ -11,7 +11,8 @@ import {
 import { RecordingEventPublisher } from "../testing/recording-event-publisher.ts";
 import { RecordingLogger } from "../testing/recording-logger.ts";
 import { DEFAULT_CRASH_POLICY } from "./crash-policy.ts";
-import { incompatibility, PluginHostCoordinator } from "./plugin-host-coordinator.ts";
+import { incompatibility } from "./plugin-compatibility.ts";
+import { PluginHostCoordinator } from "./plugin-host-coordinator.ts";
 import { PluginManager } from "./plugin-manager.ts";
 
 const offer = { sdkVersions: ["0.1.0"], capabilities: ["commands"] };
