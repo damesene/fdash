@@ -97,8 +97,10 @@ export function TabStrip(props: TabStripProps) {
   const tabsKey = props.tabs.map((tab) => tab.id).join(" ");
   const hidden = useStripScroll(list, props.activeTabId, tabsKey, props.edgeScroll === true);
   const fade = "pointer-events-none absolute inset-y-0 w-(--fd-tab-fade-width) from-tabs-bg to-transparent";
+  // Clipped sideways: the All tabs button's finger-sized target must not reach past the strip
+  // (at a phone's edge it would widen the page).
   return (
-    <div className={cn("flex min-w-0 self-stretch", NO_DRAG_REGION)}>
+    <div className={cn("flex min-w-0 self-stretch overflow-x-clip", NO_DRAG_REGION)}>
       <div className="relative flex min-w-0">
         <StripList {...props} listRef={setList} />
         {hidden.start ? (

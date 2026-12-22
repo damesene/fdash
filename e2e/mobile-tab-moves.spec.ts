@@ -57,23 +57,6 @@ test("a long-press without moving still opens the tab menu, which moves the tab"
   await app.single.expectTabNames(["Music", "Movies", "Roots"]);
 });
 
-test("a tab keeps its width when a second tab opens", async ({ page }) => {
-  const app = new FdashApp(page);
-  await app.openSingle();
-  await app.single.goTo("/media/Documents");
-  await app.single.expectFolder("Documents");
-  await app.tabMoves.expectTabKeepsWidth(
-    app.single.tab("Documents"),
-    app.tabMoves.newTabButton(app.single.strip),
-    async () => {
-      await app.single.newTab();
-      await app.single.goTo("/media/Music");
-      await app.single.expectFolder("Music");
-    },
-    app.single.tab("Music"),
-  );
-});
-
 test("more tabs than fit: the shown tab stays in view and All tabs shows a hidden one", async ({ page }) => {
   const names = Array.from({ length: 8 }, (_, index) => `t${index + 1}`);
   for (const name of names) mkdirSync(join(WORK_ROOT, name));
@@ -94,4 +77,9 @@ test("more tabs than fit: the shown tab stays in view and All tabs shows a hidde
   await expect(app.single.activeTab).toHaveAccessibleName("t1");
   await app.single.expectFolder("t1");
   await moves.expectInView(app.single.tab("t1"), app.single.strip);
+  // The last tab, dragged to the strip's start, scrolls it back there and lands first.
+  await app.single.tapTab("t8");
+  await moves.expectInView(app.single.tab("t8"), app.single.strip);
+  await moves.touchDragToStripEnd(app.single.touch, app.single.tab("t8"), app.single.strip, "start", 2500);
+  await app.single.expectTabNames(["t8", ...names.slice(0, 7), "Roots"]);
 });

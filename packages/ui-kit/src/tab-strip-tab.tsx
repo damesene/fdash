@@ -46,8 +46,8 @@ export interface StripTabProps {
  * presentational). A tab's width never depends on it (owner decision 2026-12-22): the frame is a
  * grid as wide as an invisible copy of the tab's bold text (`TabSizer`, within the tab's minimum
  * and maximum width), and the tab, which adds no width of its own (`contain: inline-size`), gets
- * what the button leaves; so a lone tab that becomes closable keeps its width and its name gets
- * narrower. Showing or hiding the button on hover moves nothing either. It shows
+ * what the button leaves; so a lone tab that becomes closable keeps its width and, with a mouse,
+ * its name gets narrower (with a finger the width keeps room for the button, `TabSizer`). Showing or hiding the button on hover moves nothing either. It shows
  * on the active tab, and with a mouse on a hovered one; a locked tab or a panel's last one has
  * none, a locked one shows a lock instead.
  */
@@ -82,7 +82,7 @@ export function StripTab(props: StripTabProps) {
         TAB_PRESS_FEEDBACK.frame,
       )}
     >
-      <TabSizer tab={tab} />
+      <TabSizer tab={tab} canClose={!tab.locked && props.onClose !== undefined} />
       {/* A roving item of the strip: the tab stop's tab has `tabIndex` 0, the others -1. */}
       <RovingFocus.Item asChild tabStopId={tab.id} active={selected}>
         <Button
@@ -158,7 +158,7 @@ export function StripTab(props: StripTabProps) {
  * The tab's width: an invisible copy of what it shows, its text bold, across both columns of the
  * frame's grid; the tab and its close button lie over it. Hidden from assistive technology.
  */
-function TabSizer({ tab }: { readonly tab: TabStripTab }) {
+function TabSizer({ tab, canClose }: { readonly tab: TabStripTab; readonly canClose: boolean }) {
   const text = `${tab.start ?? ""}${tab.middle ?? ""}${tab.text ?? tab.label}`;
   return (
     <span
@@ -167,6 +167,12 @@ function TabSizer({ tab }: { readonly tab: TabStripTab }) {
     >
       {tab.icon === undefined ? <span>{text}</span> : <span className="block size-[1lh] shrink-0" />}
       {tab.locked ? <span className="block size-[0.85lh] shrink-0" /> : null}
+      {/*
+       * With a finger only the shown tab has its close button, whose target reaches far over the
+       * name: there the width keeps room for it on every tab that may get one, so the name stays
+       * whole and clear of the target. With a mouse the button takes its room from the name.
+       */}
+      {canClose ? <span className="hidden w-(--fd-embedded-size) shrink-0 coarse:block" /> : null}
     </span>
   );
 }

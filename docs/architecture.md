@@ -1061,7 +1061,9 @@ strip elides the middle part first (cut at its start), never the start or the na
 bold copy of its text (`TabSizer`, within `--fd-tab-min-width` and `--fd-tab-max-width`); the tab
 itself adds no width (`contain: inline-size`) and the close button, in the grid's second column,
 takes its room from the label. So a lone tab keeps its width when a second tab opens and its X
-appears, and showing the X on hover moves nothing.
+appears, and showing the X on hover moves nothing. With a finger (`coarse:`) the copy also keeps
+the button's footprint on every tab that may get one: only the shown tab has it there, and its
+finger-sized target would otherwise reach over the middle of a short name.
 
 **Moving tabs** (owner decision 2026-12-22): a tab is reordered or moved to the other panel by
 dragging it, by keys (Move tab left Alt+Shift+Comma, right Alt+Shift+Period, to the other panel

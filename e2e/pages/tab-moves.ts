@@ -91,17 +91,48 @@ export class TabMoves {
     await mouse.up();
   }
 
+  /**
+   * With a finger: a long-press on `from`, then moved to a few pixels inside the strip's `end`,
+   * resting there for `restMs` (the finger reporting where it is), so the strip scrolls; lifted.
+   */
+  async touchDragToStripEnd(
+    touch: Touch,
+    from: Locator,
+    strip: Locator,
+    end: "start" | "end",
+    restMs: number,
+  ): Promise<void> {
+    // Near the tab's start: on the shown tab, its close button's target covers the name's end.
+    const start = await touch.pointOf(from, 0.2);
+    const box = await strip.boundingBox();
+    if (box === null) throw new Error("The strip is not shown");
+    const to = { x: end === "end" ? box.x + box.width - 4 : box.x + 4, y: box.y + box.height / 2 };
+    await touch.press(start);
+    await pause(LONG_PRESS_MS + 250);
+    await touch.moveTo(start, to, 300, 12);
+    for (let waited = 0; waited < restMs; waited += 100) {
+      await pause(100);
+      await touch.moveTo(to, { x: to.x, y: to.y + (waited % 200 === 0 ? 1 : 0) }, 0, 1);
+    }
+    await touch.release(to);
+  }
+
   /** With a finger: a long-press on `from`, then moved in steps onto `target` (`side`), lifted. */
   async touchDrag(touch: Touch, from: Locator, target: Locator, side: TabSide = "centre"): Promise<void> {
     const start = await touch.pointOf(from);
+    // Where to go is read first: the menu the long-press opens hides the header from roles.
+    const to = await this.#point(target, side);
     await touch.press(start);
     await pause(LONG_PRESS_MS + 250);
-    const to = await this.#point(target, side);
     await touch.moveTo(start, to, 300, 12);
     await touch.release(to);
   }
 
-  /** The tab's left edge stays where it is and its width too while `change` runs. */
+  /**
+   * The tab is as wide after `change` as before: measured to what follows it, `next` before and
+   * `after` after. A following tab starts 1 px after its frame's edge (the frame's border), the
+   * New tab button at it, so 1 px is allowed; a close button taking room would add 20 px.
+   */
   async expectTabKeepsWidth(
     tab: Locator,
     next: Locator,
@@ -110,7 +141,7 @@ export class TabMoves {
   ): Promise<void> {
     const before = await this.#span(tab, next);
     await change();
-    await expect.poll(async () => this.#span(tab, after)).toEqual(before);
+    await expect.poll(async () => Math.abs((await this.#span(tab, after)) - before)).toBeLessThanOrEqual(1);
   }
 
   /**

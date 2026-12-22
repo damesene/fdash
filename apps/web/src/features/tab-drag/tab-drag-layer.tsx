@@ -14,7 +14,7 @@ import { type TabDrag, TabDragContext, type TabDragPointer } from "./tab-drag-co
 
 export interface TabDragLayerProps {
   readonly workspace: WorkspaceState;
-  /** Hit tests and Escape; without it (component tests) no strip is found under the pointer. */
+  /** Escape during a drag; without it (component tests) only the gestures end a drag. */
   readonly environment?: DragEnvironment | undefined;
   /** A tab was dropped at a slot: move or copy it there (web-core `placeTab`). */
   readonly onDrop: (placement: TabPlacement) => void;
@@ -35,7 +35,8 @@ interface Running {
  * Dragging a tab (owner decision 2026-12-22): within its strip to reorder it, onto the other
  * panel's strip to move it there, with Ctrl to copy it instead; Escape cancels. A tab drag is told
  * from a drag of files by what is pressed (a tab, not a row), so file drops on tabs keep working.
- * Strips report the gesture (`useTabStripDrag`); this layer finds the strip under the pointer, asks
+ * Strips report the gesture (`useTabStripDrag`); this layer finds the strip under the pointer (by
+ * the registered strips' boxes), asks
  * web-core for the slot and what a drop there does (`tabSlotAt`, `tabDropOutcome`), and draws the
  * insertion marker through the strips. Only tab strips take a tab: the file lists do not.
  */
@@ -55,11 +56,12 @@ export function TabDragLayer(props: TabDragLayerProps) {
   }, [dragging, environment]);
 
   const value = useMemo((): TabDrag => {
+    // By the strips' boxes, not the element at the point: the menu a finger's long-press opened
+    // may still cover the page while it closes.
     const slotAt = (x: number, y: number): TabSlot | null => {
-      const under = latest.current.environment?.elementAt(x, y) ?? null;
-      if (under === null) return null;
       for (const element of strips.values()) {
-        if (!element.contains(under)) continue;
+        const box = element.getBoundingClientRect();
+        if (x < box.left || x > box.right || y < box.top || y > box.bottom) continue;
         const geometry = stripGeometry(element);
         return tabSlotAt(latest.current.workspace, geometry.tabs, geometry.separator, x);
       }
