@@ -545,3 +545,186 @@ key limit and its error say UTF-16 code units. Docs and messages only.
 | 14  | Rust option open                                             | held: WIT is the single definition, plugin protocol free of Node types                                                                                                                                                    |
 | 15  | Scattering                                                   | M5-5, M5-16, M5-20, M5-21                                                                                                                                                                                                 |
 | 16  | No layout or input branches in components                    | held (`layout-selection.test.ts` in `pnpm check`)                                                                                                                                                                         |
+
+## Re-review (2026-12-22)
+
+Re-review of `dev` at `ffe745d` after the fixes (`git log cfc1667..ffe745d`, 24 commits, 213 files).
+Each resolution line above was checked against the code; for the main fixes the fix was reverted
+in a scratch copy to see whether the named test fails (marked "mutation" below; every reverted
+file was restored, nothing of it is committed).
+
+### What was run
+
+| Command                                                                                                                                                           | Result                                                                                                        |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `flock .test-tmp/heavy.lock pnpm check`                                                                                                                           | exit 0 in 169.2 s: Biome 29 warnings, Vitest 414 files and 3289 tests passed, perf 4 files and 9 tests passed |
+| `flock .test-tmp/heavy.lock pnpm test:process`                                                                                                                    | exit 0, 13 files and 98 tests passed (57.5 s); run once, not 10 times                                         |
+| `FDASH_E2E_PORT=18084 flock .test-tmp/heavy.lock pnpm exec playwright test` with the 15 plugin specs listed under "What was run" above                            | exit 0, 52 passed in 2.4 min (desktop-chromium and android-chromium)                                          |
+| Mutations: M5-4, M5-9 (`plugin-host-coordinator.ts`), M5-7 (`frame-channel.ts`, `frame-host.ts`), M5-6 (`plugin-shutdown.ts`, two), M5-5 (`handshake-refusal.ts`) | the named tests failed with each fix reverted and passed again after restoring it                             |
+
+### Findings of the first pass
+
+| Finding | Status                | Evidence                                                                                                                                                                                                                                                                                                                                                                                               |
+| ------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| M5-1    | verified              | `fork-plugin-host-pool.ts:76` and `plugin-task-runner.ts:76`, `plan-sandboxes.ts:204` launch with `allowNetwork: false`; `PluginHostSpec.network` is gone; `plugin-process-limits.process.test.ts:75` connects to a real listener and asserts `connections === 0` (with `--allow-net` the fixture reaches it); `architecture.md:351`, `plugins.md:64` agree                                            |
+| M5-2    | verified              | checkboxes: `plugin-dialogs.tsx` with `excludedOperations` (`submit-plan.ts:32-49`); forms: `plugin-forms.ts`, `pending-forms.ts`, `plugin-commands.ts` `openForm`; columns: `plugin-columns.ts`, `use-plugin-column-cells.ts`, `OFFERED_CAPABILITIES` now includes `columns`; e2e `desktop-plugins.spec.ts:90`, `:133`, `:158` and the mobile twins passed                                            |
+| M5-3    | verified, see M5-28   | `plugin-settings.ts` (masked view, schema check, revision), route `revision: "required"`, `mutating: true`; deny-all probes `access.test.ts:231-235`, `route-probes.ts:189-191`; e2e `desktop-plugins.spec.ts:108` passed. One path still returns part of a stored secret (M5-28)                                                                                                                      |
+| M5-4    | verified (mutation)   | `plugin-host-coordinator.ts:105` counts a timeout only on the current slot; `plugin-host-coordinator.test.ts:166` fails without the slot check                                                                                                                                                                                                                                                         |
+| M5-5    | verified (mutation)   | one `incompatibility` (`plugin-compatibility.ts`) used at `plugin-host-coordinator.ts:216`, `plugin-task-runner.ts:159`, `plan-sandboxes.ts:223`; four tests in `plan-sandboxes.test.ts` and `plugin-task-runner.test.ts:241` fail when the refusal is skipped                                                                                                                                         |
+| M5-6    | verified (mutation)   | `stopPluginWork` (`plugin-shutdown.ts:35-46`) used by `DisablePlugin`, `RemovePlugin` and `stoppingPluginDirectory`, wired in `core-api/src/core/create-core.ts:146`; `plugin-shutdown.test.ts:85,99` fail without the wrapper, `plugins.test.ts` (M5-6) fails when only tasks are cancelled. Drafts and interrupted jobs are not cancelled but fail at launch (`plan-plugins.ts:30`), which is enough |
+| M5-7    | **reopened**          | the second `ready` and the second `load` close the channel and the tests prove it (mutation), but a navigated document can still call before its `load` event; see "Reopened" below                                                                                                                                                                                                                    |
+| M5-8    | verified              | `FRAME_RPC.invokeCommand` takes `{ commandId }`, answers `z.null()`; `frame-host.ts:23` documents fire and forget; `frame-host.test.ts`                                                                                                                                                                                                                                                                |
+| M5-9    | verified (mutation)   | slot identity in `#activate` (`plugin-host-coordinator.ts:204`); `plugin-host-coordinator.test.ts:184` fails when any slot counts as current                                                                                                                                                                                                                                                           |
+| M5-10   | verified              | `archive-plugin-fixture.ts` has `pack` (`output: "file"`); `plugin-mounts.process.test.ts:117` packs and opens the result as a mount (passed)                                                                                                                                                                                                                                                          |
+| M5-11   | verified              | `e2e/pages/viewers.ts:86-104` reads `--fd-*` in the frame; `desktop-viewers.spec.ts:36` and the mobile spec check it after a theme change (passed)                                                                                                                                                                                                                                                     |
+| M5-12   | verified              | `plugin-process-limits.process.test.ts:85`: `fetch` and `net.connect` from a real task sandbox both fail, `connections === 0`                                                                                                                                                                                                                                                                          |
+| M5-13   | **reopened**          | no resolution line and still stale; see "Reopened" below                                                                                                                                                                                                                                                                                                                                               |
+| M5-14   | verified              | `pending-area.ts` `removeFinished` runs first in `applyPendingChanges`; `fs-plugin-package-manager.test.ts` (M5-14) leaves exactly that folder, which nothing else removes                                                                                                                                                                                                                             |
+| M5-15   | verified (superseded) | the resolution line says "reserved, no bump", but `3de2859` applied OQ-15 A: both messages and their supervisor case are gone, `WORKER_PROTOCOL_VERSION = 8` (`worker-protocol.ts:25`); no sender or handler left (grep). Empty folders of a failed operation are still removed (`plugin-operation.ts:104-108`)                                                                                        |
+| M5-16   | verified              | one `networkAllows` (`contracts/src/plugins/network-allowlist.ts:21`) used by `task-http.ts:32` and `fake-host.ts:171`; shared table in `network-allowlist.test.ts`                                                                                                                                                                                                                                    |
+| M5-17   | verified, see M5-29   | `pluginRuntimeArgs` (`plugin-dependencies.ts:126-129`) gives hosts and every sandbox `--max-old-space-size`; config key and default in `contracts/src/config.ts`. The two heap tests do not prove the limit (M5-29)                                                                                                                                                                                    |
+| M5-18   | **open**              | no resolution line; `pnpm check` still reports 29 Biome warnings, the same files as in the first pass                                                                                                                                                                                                                                                                                                  |
+| M5-19   | open (nit)            | no resolution line; `pnpm check` took 169.2 s (ESLint 104.0 s, Vitest 122.4 s), above the 2 minute budget                                                                                                                                                                                                                                                                                              |
+| M5-20   | verified              | `NOT_YET_OFFERED` is empty since columns landed (`plugin-dependencies.ts:37`); `plugin-dependencies.test.ts` compares with `PLUGIN_CAPABILITIES`                                                                                                                                                                                                                                                       |
+| M5-21   | verified              | `TaskFiles.serve` used by `plugin-task-runner.ts:82` and `operation-imports.ts:62`                                                                                                                                                                                                                                                                                                                     |
+| M5-22   | verified (superseded) | OQ-14 A: `DEFAULT_CRASH_POLICY.backoffMs` is `[1_000, 5_000]` (`crash-policy.ts:16`), brief 8.10 reworded; `crash-policy.test.ts:8` covers 1 s, 5 s, disable at the third failure. The resolution line above still says "default: no change"                                                                                                                                                           |
+| M5-23   | verified              | guard at the top of `stageRemove` (`fs-plugin-package-manager.ts:179`); the test's id `demo/../demo` would otherwise resolve to the installed `demo` and stage its removal                                                                                                                                                                                                                             |
+| M5-24   | verified              | case-folded keys and `fileUsedAsFolder` in `zip-extract.ts`; `zip-extract.test.ts` "refuses %s as an invalid package" (four cases)                                                                                                                                                                                                                                                                     |
+| M5-25   | verified              | `drainAtMost` (`drain-body.ts`), 1 MiB in `plugin-package-routes.ts`; `drain-body.test.ts`                                                                                                                                                                                                                                                                                                             |
+| M5-26   | verified              | `frame-page.ts:186` validates before posting; `isStrictlyInside` refuses an absolute relative path (`fs-plugin-asset-reader.ts:45`); tests as named                                                                                                                                                                                                                                                    |
+| M5-27   | verified              | `docs/adr/README.md:4`; `plugin-store.ts:34,99` say UTF-16 code units                                                                                                                                                                                                                                                                                                                                  |
+
+### Reopened
+
+**M5-7 (reopened, should fix): a navigated frame can still use the plugin's frame RPC until its
+`load` event.**
+
+- Where: `packages/web-core/src/plugins/frame-host.ts:96` (after the first page's `ready` every
+  valid `rpc.call` is answered) and `apps/web/src/infrastructure/frame-channel.ts:26-29` (the channel
+  closes only on the frame's second `load`).
+- Failure scenario: a benign viewer with `permissions.fs: "read"` shows a link; the user follows it
+  inside the frame. The third-party document's scripts run while it is parsed, long before the
+  iframe's `load` event (which it can delay at will with a resource that never finishes). It does
+  not send `ready` (that would close the host); it posts `{ type: "rpc.call", method: "fileUrl", ... }`
+  directly. `event.source` is still the frame's window, the host is started and not closed, and the
+  answer is posted to `iframe.contentWindow` with target `"*"`, that is to the new document: a
+  capability URL with `Access-Control-Allow-Origin: *` for any file the owner can read. The new
+  tests prove the two closing rules, not this window.
+- Fix: bind the connection to the document that received `init`: the host puts a random per-page
+  token in `init`, the SDK sends it with every `rpc.call`, and the host ignores (and closes on) a call
+  without it. A frame protocol bump; a `frame-host.test.ts` case "an rpc.call without the init token is
+  not answered".
+
+**M5-13 (reopened, should fix): progress documents are still stale** (no resolution line).
+
+- `docs/progress/m5-plan.md`: all six acceptance boxes but one unticked; L5 row "next"; item 4
+  still "1 s, 5 s, 30 s" (OQ-14 A); item 6 "planned"; item 7 "the SDK has no `t.http` helper yet";
+  item 8 "providers and operations with L6"; items 8 and 19 still name `outputDone` (removed,
+  OQ-15 A); item 25 "planned".
+- `docs/architecture.md:6` still "Current state (M2: read-only desktop UI)"; `:674` names
+  `fdash:plugin@0.1.0` and `:693` `@0.4.0` while the `.wit` files declare `@0.5.0`.
+- `docs/progress/STATUS.md`: "Current" says M5 in progress (fine until the tag), but "Carried over"
+  still lists M1-17 and G16/G21 for M5 (lines 158, 161), C-32 says plugin settings have no
+  revision (they have one since 8db9c36, ADR-0019) and C-35 says `outputDone` "stays reserved".
+- This file: the resolution lines of M5-15 and M5-22 describe the defaults that OQ-15 A and
+  OQ-14 A replaced.
+- Fix: update them as listed and tick the acceptance criteria with the evidence below.
+
+### New findings
+
+**M5-28 (should fix): an unreadable settings file sends part of a stored secret to the browser.**
+
+- Where: `packages/adapters-node/src/plugins/json-plugin-settings-repository.ts:54` puts
+  `read.message` into `details.reason`; that message comes from
+  `packages/adapters-node/src/storage/atomic-json-file.ts:22`, which embeds V8's `JSON.parse` error,
+  and V8 quotes the text around the error position (checked: `{"apiKey": sk-secret123}` gives
+  `Unexpected token 's', ...""apiKey": sk-secret1"... is not valid JSON`). `toApiError` passes
+  `details` through, so `GET /plugins/:id/settings` answers it.
+- Failure scenario: a settings file damaged by hand editing or a full disk; the plugins page opens
+  the settings dialog and the error body carries up to about ten characters of a secret, against
+  brief 8.8 ("secrets are never sent back to the UI").
+- Fix: for plugin settings, report only that the file is unreadable (no parser text) and log the
+  parser error without the snippet; a repository test with a broken file holding a secret that
+  asserts the error details do not contain it.
+
+**M5-29 (should fix): the heap limit tests pass without the heap limit.**
+
+- Where: the `hog` fixture allocates without bound (`apps/server/src/test-support/plugin-fixtures.ts:48-51`);
+  `plugin-process-limits.process.test.ts:96` and `:104` only assert that the process ended as
+  crashed. Without `--max-old-space-size` Node's default heap limit ends it the same way, only a
+  few seconds later, within the 30 s and 60 s timeouts. The second test's name says "keeps serving
+  the plugin" but nothing asserts a later call.
+- Failure scenario: `pluginRuntimeArgs` loses the flag in a refactor (or a sandbox path stops
+  passing `runtimeArgs`) and both tests stay green: M5-17 regresses silently. Checklist item 5.
+- Fix: let the fixture allocate a bounded amount clearly above the test limit and far below
+  Node's default (for example 300 MB against 96 MB) and report success when it gets there, so the
+  test fails without the limit; assert that a following call of the plugin succeeds.
+
+**M5-30 (nit): plugin column values are cached across users.**
+
+- Where: `packages/application/src/use-cases/plugin-columns.ts:72-80`: the cache key is plugin,
+  version, column, path, size and modification time; the value was computed by a call made as the
+  first caller (`pluginHosts.call(..., identity)`).
+- Failure scenario: with several users (checklist change scenario "multiple users") a plugin whose
+  column depends on the caller (its `user` KV scope, user settings) shows one user's value to
+  another. Not reachable in v1 (one owner).
+- Fix: add the caller's id to the key, or document that column values must not depend on the
+  caller.
+
+### Changes since the first review, by checklist item
+
+- New routes (item 11, AGENTS.md rule 17): `getPluginSettings`, `updatePluginSettings`,
+  `submitPluginForm`, `cancelPluginForm` and `computePluginColumn` each call `AccessPolicy` first
+  (`manage` for settings, `control` for forms and columns, plus `read` on every column path through
+  `readableProvider`) and have deny-all probes in `access.test.ts:211-235` and
+  `route-probes.ts:189-212`. All four mutating routes are `mutating: true`, so core-api runs them
+  through `runIdempotent`; the settings change also needs `If-Match` (`revision: "required"`).
+- Write-only secrets (item 6): `view()` in `plugin-settings.ts` leaves secret fields out of
+  `values` and answers only set or not set; validation problems carry the key and a fixed message,
+  never the value (`domain/src/plugin-form.ts`); Fastify runs with `logger: false` and nothing logs
+  request bodies; the web form uses `type="password"` with `autocomplete="new-password"` and sends
+  a secret only when typed. The one leak found is M5-28. The idempotency fingerprint holds the
+  request JSON, secret included, in server memory for at most 10 minutes (ADR-0017); acceptable,
+  the same process stores the secret.
+- Plugin process limits (items 2, 6): no `--allow-net` for hosts or sandboxes, proven by process
+  tests against a real listener; heap limit on every plugin process, configured by
+  `plugins.maxHeapMegabytes`; its tests are weak (M5-29).
+- `stopPluginWork` (item 15): one function for disable, removal with effect now, auto-disable and
+  handshake failure; no re-entrancy problem with the coordinator (the coordinator has deleted the
+  slot before it calls `autoDisable` or `fail`, and `stop` only releases).
+- Worker protocol 8 (OQ-15 A, items 10, 14): both message kinds are gone from the schema, the
+  supervisor and the `WorkerPool` port; the version bump makes an old worker fail its `ready`
+  check rather than misread messages; brief 7.3, ADR-0003 and architecture.md were updated. The
+  brief was changed under the owner's delegation of 2026-12-22 (decisions-log line 570).
+- Crash policy (OQ-14 A): two restarts (1 s, 5 s), the third failure within 10 minutes disables;
+  code, test and brief 8.10 agree; m5-plan item 4 does not (M5-13).
+- Items 3, 7, 8, 10, 12, 16 held: dependency-cruiser clean, no new suppression without a reason, no
+  `any`, new `data-testid` values documented (the architecture test passes), the new stored format
+  (`plugin settings` version 2 with revision) has a migration from version 1, new contract schemas
+  pass the JSON Schema test, column paths are `VfsPath`s on the wire.
+- Item 13: `pnpm test:process` ran once in this re-review (green); the 10-run evidence is from the
+  first pass and the process code changed since (`plugin-process-limits.process.test.ts` is new).
+
+### Acceptance criteria (brief 16, M5)
+
+| Criterion                                                                                      | State | Evidence                                                                                                                                                              |
+| ---------------------------------------------------------------------------------------------- | ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A plugin is installed from a package and removed without rebuilding, with a controlled restart | met   | `e2e/plugin-admin.spec.ts` passed on both projects                                                                                                                    |
+| Disabling and enabling work without a restart                                                  | met   | enable and disable routes and UI (`desktop-file-types`, `*-folder-download` passed); a disable now also stops plan and download jobs and mounts (M5-6)                |
+| Killing a plugin host does not affect the UI or running jobs                                   | met   | `plugin-isolation.process.test.ts` passed                                                                                                                             |
+| The movie-organizer contract test passes                                                       | met   | `plugin-movie-organizer.process.test.ts` passed; deselecting operations is now possible in the preview (M5-2), though the movie organizer's test does not exercise it |
+| The fake archive plugin passes all four actions without core changes                           | met   | `plugin-mounts.process.test.ts:64` (browse), `:85` (copy out), `:117` (pack), `:98` (unpack) passed                                                                   |
+| A viewer page in an iframe receives the theme and a file and forwards Escape                   | met   | `desktop-viewers.spec.ts:36` (theme and its change) and the Escape test, mobile twins, passed                                                                         |
+
+### Verdict
+
+**Not ready for `m5-done`.** All six acceptance criteria are met and verified, and 23 of the 27
+first-pass findings are verified fixed (M5-4, M5-5, M5-6 and M5-9 also by reverting the fix). What
+still blocks a clean review under `review-checklist.md`: M5-7 is only partly fixed and leaves a
+benign plugin's file access to a third-party page (security, item 6); M5-28 sends part of a secret
+to the browser, which the plugin settings work was meant to rule out; M5-13 leaves the plan, STATUS
+and architecture documents contradicting the code (item 9); M5-18 (29 Biome warnings) has no
+resolution. M5-29 should be fixed with them because M5-17's protection is otherwise untested.
+M5-19 and M5-30 are nits and may be recorded instead. No finding is a blocker in the sense of
+broken behaviour for the single owner; after these fixes and a green `pnpm test:process` 10 times
+in a row, the next pass should be short.
