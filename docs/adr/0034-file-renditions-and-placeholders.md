@@ -88,6 +88,24 @@ might flip from text to video) and gets its type icon when the batch answers, us
 first moments of showing the folder; from the cache it is immediate. The File types page shows the
 content rules. Delivered with renditions phase 1; until then `.ts` stays with the text viewer.
 
+## Amendment: lessons from comparable systems (2026-12-22)
+
+Checked against Immich (thumbnail, preview and ThumbHash per asset, ThumbHash computed from the
+small image), Nextcloud (on-demand providers, few fixed sizes since version 25, non-image providers
+off by default for security), the freedesktop thumbnail standard (128, 256, 512, 1024 and a `fail`
+cache) and shared-mime-info (the long-standing `.ts` video versus Qt Linguist misdetection). The
+design holds; three refinements follow:
+
+- **Failures are cached.** A file the plugin cannot render (broken, too large, unsupported
+  variant) is remembered under the same key as a negative entry, so it is not retried on every
+  view; a changed file or plugin version retries.
+- **Content rules carry a priority.** Overlapping magic (shared-mime-info once let a DTS audio rule
+  win over MPEG-TS) is resolved by an explicit priority on each rule, then by the longer match;
+  the File types page shows the priority.
+- **Phase 2 codec.** The first candidate is libvips compiled to WebAssembly (`wasm-vips`, many
+  formats, runs in Node), slower than native libvips but cached and inside the sandbox; native
+  image libraries in the core stay out, as the core knows no formats.
+
 ## Alternatives considered
 
 - **Plugin-registered HTTP functions** (a plugin declares its own endpoint, the core forwards
