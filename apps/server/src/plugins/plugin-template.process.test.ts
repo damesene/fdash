@@ -21,7 +21,8 @@ import { nodePluginDependencies } from "./plugin-dependencies.ts";
  * The published plugin SDK and the plugin template, end to end (m5-plan item 22): the SDK and
  * its contracts are packed as they would be published (`pnpm pack`, nothing leaves the machine),
  * the template is copied out of the repository into a project of its own that installs them from
- * the tarballs (offline, the rest from the local store), type-checks, passes its own contract
+ * the tarballs (the third-party packages from the local store, their metadata fetched only when
+ * the store has none, as on a fresh CI runner), type-checks, passes its own contract
  * test, builds and packs a `.fdash-plugin`. That package goes through fdash's install path
  * (stage, confirm, apply at the next start, discovery) and its built server code answers in a
  * real plugin host.
@@ -76,7 +77,7 @@ describe("plugin template against the packed SDK", () => {
       join(project, "pnpm-workspace.yaml"),
       `packages: []\noverrides:\n  "@fdash/contracts": "file:${join(packs, "fdash-contracts-0.4.0.tgz")}"\n`,
     );
-    await pnpm(project, "install", "--offline");
+    await pnpm(project, "install", "--prefer-offline");
     await pnpm(project, "run", "typecheck");
     await pnpm(project, "exec", "vitest", "run", "--maxWorkers=1");
     await pnpm(project, "run", "build");
