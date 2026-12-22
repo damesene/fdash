@@ -9,6 +9,7 @@ import type { AccessPolicy } from "../ports/access-policy.ts";
 import type { EventPublisher } from "../ports/event-publisher.ts";
 import type { JobRepository } from "../ports/job-repository.ts";
 import type { JobScheduler } from "../ports/job-scheduler.ts";
+import type { PluginPackageManager } from "../ports/plugin-package-manager.ts";
 
 /** What the plugin use cases need from the plugin manager. */
 export interface PluginAdmin {
@@ -20,6 +21,8 @@ export interface PluginAdmin {
   operations(): Promise<Result<readonly PluginOperationDeclaration[], DomainError>>;
   /** Where an enabled plugin's pages are served from (brief 8.7). */
   pages(id: string): Promise<Result<PluginPages, DomainError>>;
+  /** Reads the staged package changes again and announces the list (brief 8.4). */
+  refreshPending(): Promise<void>;
 }
 
 /** Dependencies of the plugin management use cases. */
@@ -33,6 +36,8 @@ export interface PluginUseCaseDeps {
   /** Open mounts; a disabled plugin's mounts close (`RootResolver`). */
   readonly resolver?: { closeMountsOf(pluginId: string): Promise<readonly VfsPath[]> };
   readonly events?: EventPublisher;
+  /** Installs, upgrades and removes packages (brief 8.4); without it those use cases are `UNSUPPORTED`. */
+  readonly packages?: PluginPackageManager;
 }
 
 export interface PluginList {

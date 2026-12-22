@@ -207,7 +207,28 @@ generated violation test per forbidden pair or category.
 ## Plugin lifecycle and restart
 
 Installing, upgrading and removing plugins are staged by `PluginPackageManager` and applied at the
-next start; enabling and disabling are immediate (ADR-0012). A restart follows the pure state model
+next start; enabling and disabling are immediate (ADR-0012).
+
+- **Packages (M5 L4).** `FsPluginPackageManager` (adapters-node `plugins/package/`) takes an upload
+  in two calls (OQ-4): `POST /plugins` streams the `.fdash-plugin` zip (raw body, like
+  `PUT /fs/upload`) into `<config>/plugins/.staging/<token>/`, unpacks it with its own zip reader
+  (`zip-extract.ts`: no links, absolute or `..` paths, encryption or Zip64; entry, size and CRC
+  limits), reads it with the discovery's `readPluginPackage` and `checkManifest`, refuses built-in
+  ids and the installed version, and answers the token, the plugin and its permissions.
+  `POST /plugins/staged/:token/confirm` moves the package to `.pending/<id>/package/` (it expires
+  unconfirmed after 30 minutes); `DELETE /plugins/:id` writes `.pending/<id>/remove.json`
+  (`deleteData`), `DELETE /plugins/:id/pending` discards the change. One pending change per plugin.
+- **Apply at startup.** `PluginManager.load` calls `applyPending` before discovery: removals, then
+  upgrades (the old version folders move aside and come back on failure), then installs; staged
+  packages never confirmed are deleted. A removal with `deleteData` also deletes
+  `plugin-data/<id>/`, the plugin's `plugin_kv` rows (`PluginKvStore.deletePlugin`) and its state
+  record. A failed change stays pending and is shown on its plugin as `pendingError`; the server
+  starts anyway.
+- **Listing.** `withPendingChanges` adds each pending change to its plugin; a new plugin whose
+  install is staged is listed `disabled` with `staged: true` (no contributions, cannot be enabled).
+  `ListPlugins` answers `restartRequired` while any change is pending.
+
+A restart follows the pure state model
 `idle`, `scheduled` (mode `afterJobs`, holds queued jobs, cancellable), `restarting`, and ends in
 `ApplicationLifecycle.restart()`: the Node adapter exits with code 75 and Docker's
 `restart: unless-stopped` starts the container again. Clients compare `startId` after reconnecting.

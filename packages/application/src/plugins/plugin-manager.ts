@@ -21,10 +21,13 @@ import type { EventPublisher } from "../ports/event-publisher.ts";
 import type { Logger } from "../ports/logger.ts";
 import type { PluginDiscovery } from "../ports/plugin-discovery.ts";
 import type { PluginHostSpec } from "../ports/plugin-host-pool.ts";
+import type { PluginKvStore } from "../ports/plugin-kv-store.ts";
+import type { PendingPluginChange, PluginPackageManager } from "../ports/plugin-package-manager.ts";
 import type { PluginRegistry } from "../ports/plugin-registry.ts";
 import type { PluginStateRecord, PluginStateRepository } from "../ports/plugin-state-repository.ts";
 import type { PluginHostOffer } from "./check-manifest.ts";
 import { buildCatalog, type CatalogEntry } from "./plugin-catalog.ts";
+import { withPendingChanges } from "./plugin-pending.ts";
 
 export interface PluginManagerDeps {
   readonly discovery: PluginDiscovery;
@@ -32,6 +35,13 @@ export interface PluginManagerDeps {
   readonly events: EventPublisher;
   readonly logger: Logger;
   readonly offer: PluginHostOffer;
+  /**
+   * Package changes staged for the next start (brief 8.4): applied by `load`, listed with the
+   * plugins. Without it nothing is ever pending.
+   */
+  readonly packages?: Pick<PluginPackageManager, "applyPending" | "listPending">;
+  /** Plugin key-value data, deleted with a removal that asks for it. */
+  readonly kv?: Pick<PluginKvStore, "deletePlugin">;
 }
 
 /**
@@ -44,6 +54,8 @@ export interface PluginManagerDeps {
 export class PluginManager implements PluginRegistry {
   readonly #deps: PluginManagerDeps;
   #entries: readonly CatalogEntry[] = [];
+  /** Errors of pending changes that failed at this start, by plugin id. */
+  #pendingErrors: ReadonlyMap<string, DomainError> = new Map();
   #records: readonly PluginStateRecord[] = [];
   #revision = 0;
   #queue: Promise<unknown> = Promise.resolve();
@@ -53,22 +65,92 @@ export class PluginManager implements PluginRegistry {
   }
 
   /**
-   * Discovers the packages and reads the stored state. Called once at startup, before routes
-   * serve. Fails only when the state file is unreadable (brief 10.2: startup stops).
+   * Applies the package changes staged before the restart (remove, upgrade, install; brief 8.4),
+   * discovers the packages and reads the stored state. Called once at startup, before routes
+   * serve. Fails only when the state file is unreadable (brief 10.2: startup stops); a change that
+   * cannot be applied is listed on its plugin (`pendingError`) instead.
    */
   async load(): Promise<Result<void, DomainError>> {
     const stored = await this.#deps.state.load();
     if (!stored.ok) return stored;
-    const discovered = await this.#deps.discovery.discover();
     this.#records = stored.value.value;
     this.#revision = stored.value.revision;
+    const applied = (await this.#deps.packages?.applyPending()) ?? [];
+    const errors = new Map<string, DomainError>();
+    for (const change of applied) {
+      if (change.error !== undefined) {
+        errors.set(change.pluginId, change.error);
+        this.#deps.logger.error("A pending plugin change failed", {
+          pluginId: change.pluginId,
+          change: change.change.kind,
+          error: change.error,
+        });
+      } else {
+        this.#deps.logger.info("Pending plugin change applied", {
+          pluginId: change.pluginId,
+          change: change.change.kind,
+        });
+        if (change.change.kind === "remove" && change.deleteData === true) await this.#deleteData(change);
+      }
+    }
+    this.#pendingErrors = errors;
+    const discovered = await this.#deps.discovery.discover();
     this.#entries = buildCatalog(discovered, this.#records, this.#deps.offer);
     for (const { view } of this.#entries) {
       if (view.status === "failed") {
         this.#deps.logger.warn("Plugin cannot run", { pluginId: view.id, reason: view.reason });
       }
     }
+    await this.#readPending();
     return ok(undefined);
+  }
+
+  /**
+   * Reads the pending changes again after one was staged or cancelled, and announces the list
+   * (`plugins.changed`). Runs after the other changes of this manager.
+   */
+  refreshPending(): Promise<void> {
+    const run = async () => {
+      await this.#readPending();
+      this.#deps.events.publish({ type: "plugins.changed" });
+    };
+    const result = this.#queue.then(run, run);
+    this.#queue = result;
+    return result;
+  }
+
+  /** Whether a change waits for the next start (brief 11.11). */
+  hasPendingChanges(): boolean {
+    return this.#entries.some((entry) => entry.view.pending !== undefined);
+  }
+
+  async #readPending(): Promise<void> {
+    const pending = await this.#deps.packages?.listPending();
+    if (pending !== undefined && !pending.ok) {
+      this.#deps.logger.error("Cannot read pending plugin changes", { error: pending.error });
+      return;
+    }
+    this.#entries = withPendingChanges(this.#entries, pending?.value ?? [], this.#pendingErrors);
+  }
+
+  /** A removed plugin's stored data goes with it when the owner asked (brief 8.4). */
+  async #deleteData(change: PendingPluginChange): Promise<void> {
+    const deleted = await this.#deps.kv?.deletePlugin(change.pluginId);
+    if (deleted !== undefined && !deleted.ok) {
+      this.#deps.logger.error("Cannot delete a removed plugin's data", {
+        pluginId: change.pluginId,
+        error: deleted.error,
+      });
+    }
+    if (!this.#records.some((record) => record.id === change.pluginId)) return;
+    const saved = await this.#deps.state.replace(
+      this.#records.filter((record) => record.id !== change.pluginId),
+      this.#revision,
+    );
+    if (saved.ok) {
+      this.#records = saved.value.value;
+      this.#revision = saved.value.revision;
+    }
   }
 
   async list(): Promise<Result<readonly PluginView[], DomainError>> {
@@ -160,8 +242,16 @@ export class PluginManager implements PluginRegistry {
     });
   }
 
-  /** Enables a plugin; stored and announced. A failed plugin is refused with `CONFLICT`. */
+  /**
+   * Enables a plugin; stored and announced. A failed plugin, or one whose installation waits for
+   * the next start, is refused with `CONFLICT`.
+   */
   enable(id: string): Promise<Result<PluginView, DomainError>> {
+    if (this.#entries.some((entry) => entry.view.id === id && entry.staged === true)) {
+      return Promise.resolve(
+        err(domainError("CONFLICT", `Plugin '${id}' is installed at the next start`, { pluginId: id })),
+      );
+    }
     return this.#change(id, (plugin) => enablePlugin(plugin), { enabled: true, crashCount: 0 });
   }
 

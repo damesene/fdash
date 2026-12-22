@@ -27,6 +27,7 @@ import {
   InMemoryPluginStateRepository,
   testPluginManifest,
 } from "../testing/plugin-fakes.ts";
+import { InMemoryPluginPackageManager } from "../testing/plugin-package-fakes.ts";
 import { FakeUrlSigner, InMemoryPluginAssetReader } from "../testing/plugin-page-fakes.ts";
 import { RecordingLogger } from "../testing/recording-logger.ts";
 import { createUseCases, type UseCases } from "./use-cases.ts";
@@ -49,6 +50,8 @@ const FAILED_JOB = "job-failed";
 const DRAFT_JOB = "job-draft";
 const UPLOAD_JOB = "job-upload";
 const PLUGIN = "checksum";
+const NEW_PACKAGE = "new.fdash-plugin";
+const STAGED_TOKEN = "staged-token-0001";
 const COMMAND = "checksum.sha256";
 
 const PROBES: Record<keyof UseCases, Probe> = {
@@ -164,6 +167,21 @@ const PROBES: Record<keyof UseCases, Probe> = {
   },
   enablePlugin: async (useCases) => denied(await useCases.enablePlugin.execute(OWNER_IDENTITY, PLUGIN)),
   disablePlugin: async (useCases) => denied(await useCases.disablePlugin.execute(OWNER_IDENTITY, PLUGIN)),
+  stagePluginInstall: async (useCases) =>
+    denied(
+      await useCases.stagePluginInstall.execute(OWNER_IDENTITY, {
+        fileName: NEW_PACKAGE,
+        data: (async function* () {
+          yield new Uint8Array([1]);
+        })(),
+      }),
+    ),
+  confirmPluginInstall: async (useCases) =>
+    denied(await useCases.confirmPluginInstall.execute(OWNER_IDENTITY, STAGED_TOKEN)),
+  removePlugin: async (useCases) =>
+    denied(await useCases.removePlugin.execute(OWNER_IDENTITY, PLUGIN, { deleteData: false })),
+  cancelPluginChange: async (useCases) =>
+    denied(await useCases.cancelPluginChange.execute(OWNER_IDENTITY, PLUGIN)),
   invokePluginCommand: async (useCases) =>
     denied(
       await useCases.invokePluginCommand.execute(OWNER_IDENTITY, PLUGIN, COMMAND, {
@@ -250,7 +268,11 @@ async function build(decision: "allow" | "deny") {
   unwrap(
     await userData.saveItem(OWNER_IDENTITY.id, "sets", { id: "kept", value: 1, updatedAt: 0 }, undefined),
   );
+  const packages = new InMemoryPluginPackageManager();
+  packages.packages.set(NEW_PACKAGE, testPluginManifest("newplug"));
+  packages.installed.set(PLUGIN, "1.0.0");
   const plugins = new PluginManager({
+    packages,
     discovery: new InMemoryPluginDiscovery([
       discovered(
         testPluginManifest(PLUGIN, {
@@ -281,6 +303,15 @@ async function build(decision: "allow" | "deny") {
     offer: { sdkVersions: ["0.1.0"], capabilities: [] },
   });
   unwrap(await plugins.load());
+  // A package staged for confirmation and a removal to cancel.
+  const staged = await packages.stageInstall({
+    fileName: NEW_PACKAGE,
+    data: (async function* () {
+      yield new Uint8Array([1]);
+    })(),
+  });
+  expect(unwrap(staged).token).toBe(STAGED_TOKEN);
+  unwrap(await packages.stageRemove(PLUGIN, { deleteData: false }));
   return {
     access,
     useCases: createUseCases({
@@ -292,6 +323,7 @@ async function build(decision: "allow" | "deny") {
       userDataKeys,
       ...jobDeps,
       plugins,
+      packages,
       pluginHosts: { stop: async () => undefined, call: async () => ok({ type: "none" }) as never },
       pluginAssets: new InMemoryPluginAssetReader().seed(`/plugins/${PLUGIN}`, "ui/index.html", "<p>"),
     }),

@@ -16,8 +16,10 @@ import {
   type PluginHostLimits,
   type PluginHostOffer,
   type PluginHostPool,
+  type PluginKvStore,
   PluginManager,
   PluginMountFactory,
+  type PluginPackageManager,
   type PluginStateRepository,
   PluginTasks,
   type RootRegistry,
@@ -79,6 +81,10 @@ export interface PluginDependencies {
   readonly assets: PluginAssetReader;
   /** Signs capability URLs for file content that plugin pages read (C-33). */
   readonly urlSigner: UrlSigner;
+  /** Installs, upgrades and removes packages (brief 8.4); without it plugins are fixed. */
+  readonly packages?: PluginPackageManager;
+  /** Plugin key-value data, deleted with a removal that asks for it. */
+  readonly kv?: Pick<PluginKvStore, "deletePlugin">;
 }
 
 /** How long a mounted archive nobody uses stays open (brief 5.3). */
@@ -120,6 +126,8 @@ export function createCore(deps: CoreDependencies): Core {
     events: deps.events,
     logger: deps.logger,
     offer: deps.plugins.offer,
+    ...(deps.plugins.packages === undefined ? {} : { packages: deps.plugins.packages }),
+    ...(deps.plugins.kv === undefined ? {} : { kv: deps.plugins.kv }),
   });
   const pluginHosts = new PluginHostCoordinator({
     pool: deps.plugins.hosts,
@@ -199,6 +207,7 @@ export function createCore(deps: CoreDependencies): Core {
       clock: deps.clock,
       limits: { maxWriteFileBytes, maxUploadBytes },
       plugins,
+      ...(deps.plugins.packages === undefined ? {} : { packages: deps.plugins.packages }),
       pluginHosts,
       pluginAssets: deps.plugins.assets,
       urlSigner: deps.plugins.urlSigner,

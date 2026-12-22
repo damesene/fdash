@@ -14,6 +14,10 @@ export { FsPluginAssetReader } from "./plugins/fs-plugin-asset-reader.ts";
 export { FsPluginDiscovery, type FsPluginDiscoveryOptions } from "./plugins/fs-plugin-discovery.ts";
 export { HmacUrlSigner } from "./plugins/hmac-url-signer.ts";
 export {
+  FsPluginPackageManager,
+  type FsPluginPackageManagerOptions,
+} from "./plugins/package/fs-plugin-package-manager.ts";
+export {
   type ExtraImports,
   type PluginHostHello,
   PluginHostProcess,

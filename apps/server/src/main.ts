@@ -89,6 +89,7 @@ const roots = await LocalRootRegistry.open(config.roots);
 /** The application folder (`<app>`, holding `apps/`, `plugins/` and the dependencies). */
 const appDir = fileURLToPath(new URL("../../../", import.meta.url));
 const version = env.FDASH_VERSION ?? "dev";
+const pluginKv = new SqlitePluginKvStore(database);
 const pluginWiring: PluginWiringOptions = {
   configDir: stateDir,
   builtinDir: resolve(env.FDASH_BUILTIN_PLUGINS_DIR ?? join(appDir, "plugins")),
@@ -99,10 +100,9 @@ const pluginWiring: PluginWiringOptions = {
   callTimeoutMs: config.plugins.callTimeoutSeconds * 1000,
   idleMs: config.plugins.idleShutdownMinutes * 60_000,
   // Plugin key-value data and settings; only the server writes them (principle 5).
-  store: new PluginStore({
-    kv: new SqlitePluginKvStore(database),
-    settings: new JsonPluginSettingsRepository(stateDir),
-  }),
+  store: new PluginStore({ kv: pluginKv, settings: new JsonPluginSettingsRepository(stateDir) }),
+  kv: pluginKv,
+  clock,
 };
 /** Heap limit of one worker process (P-14); copies stream, so a job needs far less. */
 const WORKER_MAX_HEAP_MEGABYTES = 1024;
@@ -161,8 +161,9 @@ const core = createCore({
   },
   plugins: nodePluginDependencies(pluginWiring),
 });
-// Brief 10.2: an unreadable plugin state file stops startup like the other state files. Discovery
-// reads manifests only; no plugin code runs before its first use.
+// Brief 10.2: an unreadable plugin state file stops startup like the other state files. Pending
+// package changes are applied first (brief 8.4); discovery reads manifests only; no plugin code runs
+// before its first use.
 const pluginsLoaded = await core.plugins.load();
 if (!pluginsLoaded.ok) {
   console.error(`${pluginsLoaded.error.message}: ${JSON.stringify(pluginsLoaded.error.details)}`);

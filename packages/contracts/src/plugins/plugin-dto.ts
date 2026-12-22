@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ErrorBodySchema, VfsPathSchema, VfsPathTextSchema } from "../common.ts";
+import { ErrorBodySchema, TimestampSchema, VfsPathSchema, VfsPathTextSchema } from "../common.ts";
 import { JobSchema } from "../jobs.ts";
 import { MAX_PLAN_SOURCES, PlanSchema } from "../plans.ts";
 import { PLUGIN_ID_PATTERN } from "./manifest-contributions.ts";
@@ -123,6 +123,38 @@ export const PluginChangeResponseSchema = z.object({
   effective: z.enum(["afterRestart", "now"]),
 });
 
+/** A staging token of an uploaded plugin package (OQ-4): random, URL-safe. */
+const StagingTokenSchema = z.string().regex(/^[A-Za-z0-9_-]{16,64}$/);
+
+/**
+ * `POST /plugins` (OQ-4, API 4.2.0): the package was unpacked and checked but nothing is installed
+ * yet. The client shows the requested permissions and the trust statement (brief 8.8); the owner
+ * confirms with `POST /plugins/staged/:token/confirm` before `expiresAt`, or the staged package is
+ * discarded.
+ */
+export const StagedPluginSchema = z.object({
+  token: StagingTokenSchema,
+  plugin: z.object({
+    id: z.string().regex(PLUGIN_ID_PATTERN),
+    name: z.string().min(1),
+    description: z.string().optional(),
+    version: z.string().min(1),
+    permissions: PluginSchema.shape.permissions,
+  }),
+  /** The installed version this package replaces at the next start; absent for a new plugin. */
+  upgradeFrom: z.string().min(1).optional(),
+  expiresAt: TimestampSchema,
+});
+
+/** `POST /plugins?name=`: the uploaded file's name; the body is the package's raw bytes. */
+export const InstallPluginQuery = z.object({ name: z.string().min(1).max(255) });
+
+/** `:token` of `POST /plugins/staged/:token/confirm`. */
+export const StagedPluginParams = z.object({ token: StagingTokenSchema });
+
+/** `DELETE /plugins/:id?deleteData=true` also deletes the plugin's settings and stored data. */
+export const RemovePluginQuery = z.object({ deleteData: z.enum(["true", "false"]).optional() });
+
 /** `:id` of plugin routes. */
 export const PluginIdParams = z.object({ id: z.string().regex(PLUGIN_ID_PATTERN) });
 
@@ -203,6 +235,8 @@ export const PluginCommandResultSchema = z.discriminatedUnion("type", [
 
 export type PluginPendingChangeDto = z.infer<typeof PluginPendingChangeSchema>;
 export type PluginDto = z.infer<typeof PluginSchema>;
+export type StagedPluginDto = z.infer<typeof StagedPluginSchema>;
+export type PluginChangeResponseDto = z.infer<typeof PluginChangeResponseSchema>;
 export type PluginCommandDto = z.infer<typeof PluginCommandSchema>;
 export type PluginCategoryDto = z.infer<typeof PluginCategorySchema>;
 export type PluginViewerDto = z.infer<typeof PluginViewerSchema>;

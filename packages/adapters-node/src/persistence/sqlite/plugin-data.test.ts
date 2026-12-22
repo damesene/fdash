@@ -32,6 +32,18 @@ describe("plugin data in SQLite (M5)", () => {
     temp.remove();
   });
 
+  it("deletes every entry of one plugin in every scope, and only that plugin's", async () => {
+    const kv = new SqlitePluginKvStore(db);
+    const user = { kind: "user", ownerId: OWNER_USER_ID } as const;
+    unwrap(await kv.set("movies", user, "a", 1));
+    unwrap(await kv.set("movies", { kind: "global" }, "b", 2));
+    unwrap(await kv.set("other", { kind: "global" }, "b", 3));
+    unwrap(await kv.deletePlugin("movies"));
+    expect(unwrap(await kv.list("movies", user))).toEqual([]);
+    expect(unwrap(await kv.list("movies", { kind: "global" }))).toEqual([]);
+    expect(unwrap(await kv.get("other", { kind: "global" }, "b"))).toBe(3);
+  });
+
   it("keeps plugin key-value data apart per plugin, scope and owner, after a reopen", async () => {
     const kv = new SqlitePluginKvStore(db);
     const user = { kind: "user", ownerId: OWNER_USER_ID } as const;
