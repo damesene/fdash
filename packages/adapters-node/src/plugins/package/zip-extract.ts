@@ -92,7 +92,9 @@ function readCentralDirectory(data: Buffer, limits: ZipLimits): Result<readonly 
     if ((mode & S_IFMT) === S_IFLNK) return invalid("links are not allowed", { name });
     const segments = name === undefined ? undefined : safeSegments(name);
     if (segments === undefined) return invalid("an entry name is not a safe relative path", { name });
-    const key = segments.join("/");
+    // Compared case-folded: names that differ only in case are one file on a case-insensitive
+    // filesystem (M5-24).
+    const key = segments.join("/").toLowerCase();
     if (names.has(key)) return invalid("an entry appears twice", { name });
     names.add(key);
     const entry: ZipEntry = {
@@ -109,6 +111,8 @@ function readCentralDirectory(data: Buffer, limits: ZipLimits): Result<readonly 
     entries.push(entry);
     at = nameEnd + data.readUInt16LE(at + 30) + data.readUInt16LE(at + 32);
   }
+  const clash = fileUsedAsFolder(entries);
+  if (clash !== undefined) return invalid("an entry is both a file and a folder", { name: clash });
   return ok(entries);
 }
 
@@ -166,4 +170,18 @@ async function entryContent(data: Buffer, entry: ZipEntry): Promise<Result<Buffe
     return invalid("an entry is damaged (size or checksum)", { name });
   }
   return ok(content);
+}
+
+/** A file entry another entry lies below (`a` and `a/b`), case-folded; `undefined` when none. */
+function fileUsedAsFolder(entries: readonly ZipEntry[]): string | undefined {
+  const folders = new Set<string>();
+  for (const { segments } of entries) {
+    for (let length = 1; length < segments.length; length += 1) {
+      folders.add(segments.slice(0, length).join("/").toLowerCase());
+    }
+  }
+  const file = entries.find(
+    (entry) => !entry.directory && folders.has(entry.segments.join("/").toLowerCase()),
+  );
+  return file?.segments.join("/");
 }

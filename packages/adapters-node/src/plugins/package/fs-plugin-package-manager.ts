@@ -175,6 +175,10 @@ export class FsPluginPackageManager implements PluginPackageManager {
     pluginId: string,
     options: { readonly deleteData: boolean },
   ): Promise<Result<PendingPluginChange, DomainError>> {
+    // The id names folders below; only a valid id is ever joined into a path (M5-23).
+    if (!PLUGIN_ID_PATTERN.test(pluginId)) {
+      return err(domainError("NOT_FOUND", `No installed plugin '${pluginId}'`, { pluginId }));
+    }
     if (await isDirectory(join(this.#options.builtinDir, pluginId))) {
       return err(domainError("CONFLICT", "Built-in plugins cannot be removed; disable them", { pluginId }));
     }

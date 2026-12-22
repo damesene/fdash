@@ -263,8 +263,8 @@ next start; enabling and disabling are immediate (ADR-0012).
 - **Packages (M5 L4).** `FsPluginPackageManager` (adapters-node `plugins/package/`) takes an upload
   in two calls (OQ-4): `POST /plugins` streams the `.fdash-plugin` zip (raw body, like
   `PUT /fs/upload`) into `<config>/plugins/.staging/<token>/`, unpacks it with its own zip reader
-  (`zip-extract.ts`: no links, absolute or `..` paths, encryption or Zip64; entry, size and CRC
-  limits), reads it with the discovery's `readPluginPackage` and `checkManifest`, refuses built-in
+  (`zip-extract.ts`: no links, absolute or `..` paths, encryption or Zip64, no two names equal
+  when case-folded, no file that is also a folder; entry, size and CRC limits), reads it with the discovery's `readPluginPackage` and `checkManifest`, refuses built-in
   ids and the installed version, and answers the token, the plugin and its permissions.
   `POST /plugins/staged/:token/confirm` moves the package to `.pending/<id>/package/` (it expires
   unconfirmed after 30 minutes); `DELETE /plugins/:id` writes `.pending/<id>/remove.json`
@@ -274,7 +274,9 @@ next start; enabling and disabling are immediate (ADR-0012).
   packages never confirmed are deleted. A removal with `deleteData` also deletes
   `plugin-data/<id>/`, the plugin's `plugin_kv` rows (`PluginKvStore.deletePlugin`) and its state
   record. A failed change stays pending and is shown on its plugin as `pendingError`; the server
-  starts anyway.
+  starts anyway. A pending folder with neither `package/` nor `remove.json` is the rest of a change
+  a crashed start applied already and is removed first (M5-14). A refused upload's body is read
+  for at most 1 MiB more, then its connection is closed (M5-25).
 - **Listing.** `withPendingChanges` adds each pending change to its plugin; a new plugin whose
   install is staged is listed `disabled` with `staged: true` (no contributions, cannot be enabled).
   `ListPlugins` answers `restartRequired` while any change is pending.
