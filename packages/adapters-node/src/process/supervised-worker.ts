@@ -214,7 +214,7 @@ export class SupervisedWorker implements WorkerHandle {
       case "partialFile":
       case "outputDone":
         return err(
-          domainError("PROTOCOL_ERROR", "Plugin operation messages in a job without plugin operations"),
+          domainError("PROTOCOL_ERROR", "Reserved worker messages (partialFile, outputDone) are never sent"),
         );
     }
   }

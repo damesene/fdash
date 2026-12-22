@@ -29,7 +29,11 @@ export interface PluginStoreAccess {
   handle(caller: PluginStoreCaller, request: PluginStoreRequest): Promise<Result<unknown, DomainError>>;
 }
 
-/** Limits that keep one plugin from filling the database (decisions log "M5: plugin KV limits"). */
+/**
+ * Limits that keep one plugin from filling the database (decisions log "M5: plugin KV limits").
+ * `maxKeyLength` counts UTF-16 code units (JavaScript string length), so a key of characters
+ * outside the BMP holds fewer characters.
+ */
 export const PLUGIN_KV_LIMITS = { maxKeyLength: 256, maxValueBytes: 64 * 1024 } as const;
 
 /**
@@ -89,7 +93,7 @@ function checkKey(key: string): Result<void, DomainError> {
   return key.length > 0 && key.length <= PLUGIN_KV_LIMITS.maxKeyLength
     ? ok()
     : err(
-        domainError("VALIDATION_ERROR", `A key has 1 to ${PLUGIN_KV_LIMITS.maxKeyLength} characters`, {
+        domainError("VALIDATION_ERROR", `A key has 1 to ${PLUGIN_KV_LIMITS.maxKeyLength} UTF-16 code units`, {
           length: key.length,
         }),
       );

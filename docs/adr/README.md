@@ -1,7 +1,8 @@
 # Architecture decision records
 
 One file per decision: `NNNN-kebab-case-title.md`, numbered sequentially, created from
-[`template.md`](template.md). Never rewrite an accepted ADR; supersede it with a new one.
+[`template.md`](template.md). Numbers 0022 and 0036 were never used;
+they are skipped, not missing. Never rewrite an accepted ADR; supersede it with a new one.
 
 Statuses: `Proposed`, `Accepted`, `Superseded by ADR-NNNN`, `Rejected`.
 

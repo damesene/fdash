@@ -484,7 +484,9 @@ Watching inside a mount watches the outermost source file; a change closes the m
 mounts through the `PluginVfsProviderFactory` port; the pure mount table keeps them open while a
 client, a job or a nested mount holds them. A `pluginOperation` plan step lets plugin code write
 only its declared outputs (declared `file` or `directory` in the manifest) through core streams into
-partial files, each finalised with `outputDone` (ADR-0003). In a job, plugin code runs in a plugin
+partial files announced with `stepStarted` and renamed into place when complete, so a kill never
+deletes a finished output (STATUS C-70; the `partialFile` and `outputDone` worker messages are
+reserved and never sent, OQ-15). In a job, plugin code runs in a plugin
 sandbox process started by the worker (ADR-0013). Plugin UI is a plain HTML page in a sandboxed
 iframe that talks to fdash only through validated `postMessage` RPC (`FRAME_RPC`) and reads files
 through short-lived capability URLs. Plugins and fdash negotiate capabilities in a handshake
