@@ -16,14 +16,12 @@ import {
   ListPluginsResponseSchema,
   PluginCommandResultSchema,
   PluginSchema,
-  WsServerMessageSchema,
 } from "@fdash/contracts";
 import { type Core, createCore } from "@fdash/core-api";
 import { createPluginTaskJob, domainError, type JobId, OWNER_IDENTITY, ok, unwrap } from "@fdash/domain";
 import type { FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { jobTestDeps } from "../../../test-support/job-test-deps.ts";
-import { routeEvent } from "../../ws/event-routing.ts";
 import { createHttpServer } from "../create-http-server.ts";
 
 const SHA256 = {
@@ -155,8 +153,7 @@ describe("plugin routes", () => {
     expect(PluginSchema.parse(enabled.json()).status).toBe("enabled");
     const changes = deps.events.ofType("plugins.changed");
     expect(changes).toHaveLength(2);
-    const routed = routeEvent({ type: "plugins.changed" }, OWNER_IDENTITY.id);
-    expect(WsServerMessageSchema.safeParse({ seq: 1, ...routed }).success).toBe(true);
+    // How plugins.changed reaches clients: core-api `event-routing.test.ts`.
   });
 
   it("is idempotent: repeating a change or its idempotency key changes nothing more", async () => {

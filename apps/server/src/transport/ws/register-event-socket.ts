@@ -1,17 +1,12 @@
 import websocket, { type WebSocket } from "@fastify/websocket";
-import type { CoreEvent, Unsubscribe } from "@fdash/application";
-import { API_PREFIX, API_VERSION, WsClientMessageSchema, WsServerMessageSchema } from "@fdash/contracts";
-import { fromPathDto } from "@fdash/core-api/wire";
-import { domainError, type UserIdentity, type VfsPath } from "@fdash/domain";
+import { API_PREFIX } from "@fdash/contracts";
+import type { EventSession, EventSource } from "@fdash/core-api";
+import { domainError, type UserIdentity } from "@fdash/domain";
 import type { FastifyInstance } from "fastify";
-import { type HttpContext, headerLists, sendError } from "../http/register-route.ts";
+import { type HttpContext, requestMeta, sendApiError, sendError } from "../http/register-route.ts";
 import { checkOrigin } from "../http/request-guard.ts";
-import { type OutgoingEvent, routeEvent } from "./event-routing.ts";
 
-/** Where the socket gets core events from: the in-process bus in production. */
-export interface EventSource {
-  subscribe(listener: (event: CoreEvent) => void): Unsubscribe;
-}
+export type { EventSource } from "@fdash/core-api";
 
 export interface EventSocketOptions {
   readonly events: EventSource;
@@ -33,10 +28,10 @@ const MAX_BUFFERED_BYTES = 1024 * 1024;
 const MAX_CLIENT_MESSAGE_BYTES = 64 * 1024;
 
 /**
- * `WS /api/v1/events` (brief 9, C4, ADR-0015). The client starts with `hello`; the server answers
- * `welcome` and, when the client had state, `resync`: there is no replay buffer in v1. Then core
- * events follow, each only to the connections allowed to see it (`routeEvent`), numbered per
- * connection, so a client never sees a gap caused by another user's events.
+ * `WS /api/v1/events` (brief 9, C4, ADR-0015): the WebSocket framing of the core API's event
+ * protocol (`EventSession`: `hello`, `welcome`, `resync`, events per user with a per-connection
+ * `seq`). This layer owns the Origin check, the upgrade, the hello timeout, keep-alive pings and
+ * the limit on how far behind a client may fall.
  */
 export async function registerEventSocket(
   app: FastifyInstance,
@@ -51,11 +46,8 @@ export async function registerEventSocket(
     preValidation: async (request, reply) => {
       const rejected = checkOrigin(request, context.publicUrl);
       if (rejected !== undefined) return sendError(reply, rejected, context);
-      const identity = await context.core.identity.identify({
-        headers: headerLists(request.headers),
-        remoteAddress: request.ip,
-      });
-      if (!identity.ok) return sendError(reply, identity.error, context);
+      const identity = await context.api.identify(requestMeta(request));
+      if (!identity.ok) return sendApiError(reply, identity.error);
       identities.set(request.raw, identity.value);
       return undefined;
     },
@@ -86,31 +78,34 @@ const identities = new WeakMap<object, UserIdentity>();
 
 class EventConnection {
   readonly #socket: WebSocket;
-  readonly #identity: UserIdentity;
-  readonly #context: HttpContext;
+  readonly #session: EventSession;
   readonly #options: EventSocketOptions;
-  #seq = 0;
-  /** Identifies this connection as a mount holder (`mounts.inUse`). */
-  readonly #clientId = nextClientId();
-  /** Root keys of the mounts this connection's tabs show. */
-  #mountsInUse: ReadonlySet<string> = new Set();
-  #unsubscribe: Unsubscribe | undefined;
   #alive = true;
   #helloTimer: ReturnType<typeof setTimeout> | undefined;
   #pingTimer: ReturnType<typeof setInterval> | undefined;
 
   constructor(socket: WebSocket, identity: UserIdentity, context: HttpContext, options: EventSocketOptions) {
     this.#socket = socket;
-    this.#identity = identity;
-    this.#context = context;
     this.#options = options;
+    this.#session = context.api.events.open(
+      {
+        identity,
+        clientId: nextClientId(),
+        events: options.events,
+        build: options.build,
+        startId: options.startId,
+      },
+      {
+        send: (message) => this.#send(JSON.stringify(message)),
+        close: (reason) => this.#close(POLICY_VIOLATION, reason),
+      },
+    );
   }
 
   start(): void {
-    this.#helloTimer = setTimeout(
-      () => this.#close(POLICY_VIOLATION, "Expected hello"),
-      this.#options.helloTimeoutMs ?? 10_000,
-    );
+    this.#helloTimer = setTimeout(() => {
+      if (!this.#session.started) this.#close(POLICY_VIOLATION, "Expected hello");
+    }, this.#options.helloTimeoutMs ?? 10_000);
     this.#pingTimer = setInterval(() => {
       if (!this.#alive) {
         this.#socket.terminate();
@@ -123,66 +118,20 @@ class EventConnection {
       this.#alive = true;
     });
     this.#socket.on("message", (data, isBinary) => {
-      const message = isBinary ? undefined : parseJson(rawText(data));
-      const parsed = WsClientMessageSchema.safeParse(message);
-      if (!parsed.success) {
-        this.#close(POLICY_VIOLATION, "Invalid message");
-        return;
-      }
-      if (parsed.data.type === "hello") {
-        if (this.#unsubscribe !== undefined) {
-          this.#close(POLICY_VIOLATION, "hello was already sent");
-          return;
-        }
-        clearTimeout(this.#helloTimer);
-        this.#welcome(parsed.data.lastSeq !== undefined);
-        return;
-      }
-      if (this.#unsubscribe === undefined) {
-        this.#close(POLICY_VIOLATION, "Expected hello");
-        return;
-      }
-      if (parsed.data.type === "mounts.inUse") this.#useMounts(parsed.data.paths);
-      // `watch` and `unwatch` take effect with file watching.
+      this.#session.receive(isBinary ? undefined : parseJson(rawText(data)));
+      if (this.#session.started) clearTimeout(this.#helloTimer);
     });
     this.#socket.on("close", () => this.#dispose());
     this.#socket.on("error", () => this.#dispose());
   }
 
-  #welcome(hadState: boolean): void {
-    const { build, startId } = this.#options;
-    this.#send({
-      type: "welcome",
-      version: 1,
-      payload: { apiVersion: API_VERSION, build, startId, resumed: false },
-    });
-    if (hadState) this.#send({ type: "resync", version: 1, payload: {} });
-    this.#unsubscribe = this.#options.events.subscribe((event) => {
-      const outgoing = routeEvent(event, this.#identity.id, this.#mountsInUse);
-      if (outgoing === undefined) return;
-      // Counted even if it then fails its contract and is dropped: the client sees the gap and
-      // reloads its state, instead of silently missing an event.
-      this.#seq += 1;
-      this.#send(outgoing);
-    });
-  }
-
-  /** Sends at the connection's current `seq`; `welcome` and `resync` do not advance it. */
-  #send(event: OutgoingEvent): void {
+  #send(text: string): void {
     if (this.#socket.readyState !== this.#socket.OPEN) return;
     if (this.#socket.bufferedAmount > MAX_BUFFERED_BYTES) {
       this.#close(TRY_AGAIN_LATER, "Too far behind");
       return;
     }
-    const checked = WsServerMessageSchema.safeParse({ seq: this.#seq, ...event });
-    if (!checked.success) {
-      this.#context.core.logger.error("WebSocket event does not match its contract", {
-        eventType: event.type,
-        issues: checked.error.issues.map((issue) => issue.message),
-      });
-      return;
-    }
-    this.#socket.send(JSON.stringify(checked.data));
+    this.#socket.send(text);
   }
 
   #close(code: number, reason: string): void {
@@ -190,21 +139,8 @@ class EventConnection {
     this.#socket.close(code, reason);
   }
 
-  /** The paths the client's tabs show: their mounts stay open while this connection lasts. */
-  #useMounts(dtos: readonly Parameters<typeof fromPathDto>[0][]): void {
-    const paths: VfsPath[] = [];
-    for (const dto of dtos) {
-      const path = fromPathDto(dto);
-      if (path.ok && path.value.mount !== undefined) paths.push(path.value);
-    }
-    this.#mountsInUse = new Set(paths.map((path) => path.rootKey));
-    this.#context.core.mounts.setClientMounts(this.#clientId, paths);
-  }
-
   #dispose(): void {
-    if (this.#mountsInUse.size > 0) this.#context.core.mounts.setClientMounts(this.#clientId, []);
-    this.#mountsInUse = new Set();
-    this.#unsubscribe?.();
+    this.#session.dispose();
     clearTimeout(this.#helloTimer);
     clearInterval(this.#pingTimer);
   }

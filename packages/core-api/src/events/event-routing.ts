@@ -1,8 +1,8 @@
 import type { CoreEvent } from "@fdash/application";
 import type { WsServerMessage } from "@fdash/contracts";
-import { progressToDto, questionToDto, toPathDto } from "@fdash/core-api/wire";
 import type { UserId } from "@fdash/domain";
-import { restartToDto, toJobDto } from "../http/mappers.ts";
+import { restartToDto, toJobDto } from "../mapping/dto-mappers.ts";
+import { progressToDto, questionToDto, toPathDto } from "../wire/index.ts";
 
 /** A server event without its `seq`, which the connection assigns. */
 export type OutgoingEvent = Omit<WsServerMessage, "seq">;

@@ -11,7 +11,7 @@ import {
   VfsPath,
 } from "@fdash/domain";
 import { describe, expect, it } from "vitest";
-import { toEntryDto, toJobDto, toRootDto } from "./mappers.ts";
+import { toEntryDto, toJobDto, toRootDto } from "./dto-mappers.ts";
 
 const capabilities = {
   writable: false,

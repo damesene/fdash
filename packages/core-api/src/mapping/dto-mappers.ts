@@ -9,16 +9,6 @@ import type {
   UserDto,
 } from "@fdash/contracts";
 import {
-  errorToDto,
-  labelToDto,
-  planToDto,
-  progressToDto,
-  questionToDto,
-  resultToDto,
-  toPathDto,
-  toSegmentDto,
-} from "@fdash/core-api/wire";
-import {
   type DirectoryListing,
   displayName,
   type Entry,
@@ -27,6 +17,16 @@ import {
   type UserIdentity,
   type VfsPath,
 } from "@fdash/domain";
+import {
+  errorToDto,
+  labelToDto,
+  planToDto,
+  progressToDto,
+  questionToDto,
+  resultToDto,
+  toPathDto,
+  toSegmentDto,
+} from "../wire/index.ts";
 
 /** Domain to wire mapping lives at the boundary (brief 4.1): contracts know nothing about the domain. */
 
