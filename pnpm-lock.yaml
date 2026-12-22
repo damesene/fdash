@@ -460,6 +460,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/plugin-sdk
 
+  plugins/file-types: {}
+
   plugins/text-viewer:
     dependencies:
       '@fdash/plugin-sdk':

@@ -7,17 +7,16 @@ import {
   pluginCommands,
   pluginMenuCommandIds,
 } from "@fdash/web-core";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AppContext } from "../../ui/app-shell-parts.ts";
-import { callValue } from "../core-call.ts";
 import { useCoreClient } from "../core-client-context.tsx";
 import { errorText } from "../errors/error-text.ts";
 import { jobName } from "../jobs/job-label-text.ts";
 import { rememberJob } from "../jobs/use-jobs.ts";
 import type { PostMessage } from "../shell/use-status-messages.ts";
-import { pluginsQueryKey } from "./plugin-keys.ts";
+import { usePluginList } from "./use-plugin-list.ts";
 
 const NO_PLUGINS: readonly PluginDto[] = [];
 
@@ -45,10 +44,7 @@ export function usePlugins(deps: PluginDeps) {
   const { t, registry, setNotice, openFolder, pointer } = deps;
   const client = useCoreClient();
   const queryClient = useQueryClient();
-  const query = useQuery({
-    queryKey: pluginsQueryKey,
-    queryFn: async () => (await callValue(client.listPlugins())).plugins,
-  });
+  const query = usePluginList();
   const commands = useMemo(() => pluginCommands(query.data ?? []), [query.data]);
   // Brief 8.10: a plugin the core disabled after repeated crashes is announced once.
   const known = useRef<readonly PluginDto[] | undefined>(undefined);

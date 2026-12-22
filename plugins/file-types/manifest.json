@@ -1,0 +1,102 @@
+{
+  "id": "file-types",
+  "name": "File types",
+  "version": "1.0.0",
+  "sdk": "^0.3.0",
+  "description": "The file types fdash knows by default, with their icons: audio, images, video, text, documents and archives. Declarative only: it runs no code. Other plugins override a type by declaring the same extension.",
+  "contributes": {
+    "fileTypes": [
+      {
+        "id": "audio",
+        "title": "Audio",
+        "icon": "icons/file-music.svg",
+        "extensions": [
+          ".mp3",
+          ".flac",
+          ".ogg",
+          ".oga",
+          ".opus",
+          ".wav",
+          ".m4a",
+          ".aac",
+          ".wma",
+          ".aiff",
+          ".ape",
+          ".mka"
+        ]
+      },
+      {
+        "id": "image",
+        "title": "Image",
+        "icon": "icons/file-image.svg",
+        "extensions": [
+          ".jpg",
+          ".jpeg",
+          ".png",
+          ".gif",
+          ".webp",
+          ".bmp",
+          ".tif",
+          ".tiff",
+          ".svg",
+          ".heic",
+          ".heif",
+          ".avif",
+          ".raw",
+          ".ico"
+        ]
+      },
+      {
+        "id": "video",
+        "title": "Video",
+        "icon": "icons/file-play.svg",
+        "extensions": [
+          ".mkv",
+          ".mp4",
+          ".m4v",
+          ".avi",
+          ".mov",
+          ".wmv",
+          ".webm",
+          ".mpg",
+          ".mpeg",
+          ".ts",
+          ".m2ts",
+          ".flv",
+          ".3gp"
+        ]
+      },
+      {
+        "id": "text",
+        "title": "Text",
+        "icon": "icons/file-text.svg",
+        "extensions": [".txt", ".md", ".log", ".nfo", ".srt", ".csv"]
+      },
+      {
+        "id": "document",
+        "title": "Document",
+        "icon": "icons/file-text.svg",
+        "extensions": [
+          ".pdf",
+          ".doc",
+          ".docx",
+          ".odt",
+          ".rtf",
+          ".xls",
+          ".xlsx",
+          ".ods",
+          ".ppt",
+          ".pptx",
+          ".odp",
+          ".epub"
+        ]
+      },
+      {
+        "id": "archive",
+        "title": "Archive",
+        "icon": "icons/file-archive.svg",
+        "extensions": [".zip", ".7z", ".rar", ".tar", ".gz", ".tgz", ".bz2", ".xz", ".zst", ".iso", ".cab"]
+      }
+    ]
+  }
+}

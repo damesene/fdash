@@ -68,6 +68,18 @@ export abstract class FileRows {
     return this.list.getByRole("option", { name, exact: true });
   }
 
+  /**
+   * The named rows draw their file type's own icon from a plugin (`own`, a CSS mask; OQ-7) or the
+   * core's generic icon (`generic`): no plugin names their type, or it is disabled.
+   */
+  async expectTypeIcons(own: readonly string[], generic: readonly string[]): Promise<void> {
+    for (const name of [...own, ...generic]) {
+      const icon = this.row(name).getByTestId("file-type-icon");
+      await expect(icon).toBeVisible();
+      await expect(icon.getByTestId("plugin-icon")).toHaveCount(own.includes(name) ? 1 : 0);
+    }
+  }
+
   get selectedRows(): Locator {
     return this.list.getByRole("option", { selected: true });
   }

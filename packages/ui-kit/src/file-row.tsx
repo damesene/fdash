@@ -12,8 +12,10 @@ export interface FileListRow {
   readonly size: string;
   readonly modified: string;
   readonly kind: "root" | "parent" | "directory" | "file" | "symlink" | "other";
-  /** The type icon of a two-line row. */
+  /** The type icon of the row: the core's kind of item. */
   readonly icon: FileIconType;
+  /** A file type's own icon from its plugin (sanitised SVG, drawn as a mask; OQ-7). */
+  readonly iconSvg?: string;
   /** Direct children of a folder, formatted; shown as "(N)" on a two-line row. Absent: unknown. */
   readonly count?: string;
   readonly selected: boolean;
@@ -143,12 +145,16 @@ function cursorState(cursor: RowCursor): string | false {
   );
 }
 
+function rowIconProps(row: FileListRow) {
+  return row.iconSvg === undefined ? { type: row.icon } : { type: row.icon, svg: row.iconSvg };
+}
+
 function DetailsContent({ row }: { readonly row: FileListRow }) {
   return (
     <>
       <span className={cn(CELL, "flex items-center gap-1.5")}>
         {/* The file type icon, as in the two-line rows, at the size of the compact rows. */}
-        <FileTypeIcon type={row.icon} className="size-(--fd-icon-size)" />
+        <FileTypeIcon {...rowIconProps(row)} className="size-(--fd-icon-size)" />
         <span className="min-w-0 truncate">{row.name}</span>
       </span>
       <span className={CELL}>{row.ext}</span>
@@ -169,7 +175,7 @@ function TwoLineContent({
   return (
     <>
       <IconTarget onClick={onIconClick}>
-        <FileTypeIcon type={row.icon} />
+        <FileTypeIcon {...rowIconProps(row)} />
       </IconTarget>
       <span className="grid min-w-0 flex-1 leading-tight">
         <span className="truncate text-name">{row.name}</span>

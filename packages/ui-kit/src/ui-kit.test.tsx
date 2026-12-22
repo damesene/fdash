@@ -125,14 +125,22 @@ describe("FileList", () => {
     expect(top("c.mkv")).toBe(`${2 * COARSE_METRICS.comfortable.twoLineRowHeight}px`);
   });
 
+  const AUDIO_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9 18V5"/></svg>';
+
   it("shows two-line rows with the date and size, a folder's child count, and an icon that toggles", () => {
     const events = fileList({
       variant: "compact",
       rows: [
         row("Docs", { kind: "directory", icon: "folder", size: "", modified: "2026-01-02", count: "12" }),
-        row("a.mp3", { icon: "audio", modified: "2026-01-03", size: "3 MiB" }),
+        row("a.mp3", { icon: "file", iconSvg: AUDIO_SVG, modified: "2026-01-03", size: "3 MiB" }),
       ],
     });
+    // A file type's own icon from its plugin is a CSS mask, never inline markup (OQ-7).
+    const audio = screen.getByRole("option", { name: "a.mp3" });
+    expect(within(audio).getByTestId("plugin-icon").style.getPropertyValue("--fd-glyph-mask")).toContain(
+      encodeURIComponent("M9 18V5"),
+    );
+    expect(audio.innerHTML).not.toContain("M9 18V5");
     const docs = screen.getByRole("option", { name: "Docs" });
     expect(docs.textContent).toBe("Docs2026-01-02(12)");
     expect(screen.getByRole("option", { name: "a.mp3" }).textContent).toBe("a.mp32026-01-03 | 3 MiB");

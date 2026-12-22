@@ -1,4 +1,6 @@
 import type { PluginDto, PluginFileTypeDto } from "@fdash/contracts";
+import { type EntryIcon, entryIcon } from "../listing/file-type.ts";
+import type { Row } from "../listing/listing-view.ts";
 import { MATCH_RANK, matchedExtension, mimeRank, mimeTypeOf } from "./file-match.ts";
 
 /** A file type that applies to a file, with the plugin that declares it (OQ-7). */
@@ -77,4 +79,27 @@ function resolved(type: FileTypeTable["types"][number]): ResolvedFileType {
     pluginId: type.pluginId,
     ...(type.badge === undefined ? {} : { badge: type.badge }),
   };
+}
+
+/** How a row's icon is drawn (OQ-7): the core's generic icon, and a file's type when one applies. */
+export interface RowIcon {
+  readonly icon: EntryIcon;
+  /** The file type a plugin declares for the file; its icon replaces the generic one. */
+  readonly fileType?: ResolvedFileType;
+}
+
+/**
+ * A row's icon: folders, links, roots and other items by their kind (the core knows them), a file
+ * by its type (`resolveFileType`), else the generic file icon (no plugin names it, or the plugin
+ * that did is disabled or failed).
+ */
+export function rowIcon(
+  row: Row,
+  table: FileTypeTable,
+  userTypes: Readonly<Record<string, string>> = {},
+): RowIcon {
+  const icon = entryIcon(row);
+  if (row.kind !== "file") return { icon };
+  const fileType = resolveFileType(row.displayName, table, userTypes);
+  return fileType === undefined ? { icon } : { icon, fileType };
 }
