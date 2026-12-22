@@ -16,6 +16,7 @@
     "@fdash/adapters-node": "workspace:*",
     "@fdash/application": "workspace:*",
     "@fdash/contracts": "workspace:*",
+    "@fdash/core-api": "workspace:*",
     "@fdash/domain": "workspace:*"
   }
 }

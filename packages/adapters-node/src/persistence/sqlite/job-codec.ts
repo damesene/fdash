@@ -1,4 +1,5 @@
 import { PathSegmentSchema, VfsPathSchema } from "@fdash/contracts";
+import { fromPathDto, operationFromDto, operationToDto, toPathDto } from "@fdash/core-api/wire";
 import {
   createPlan,
   type DomainError,
@@ -17,8 +18,6 @@ import {
 } from "@fdash/domain";
 import { z } from "zod";
 import { defineVersionedFormat, type VersionedFormat } from "../../storage/versioned-format.ts";
-import { fromPathDto, toPathDto } from "../../wire/path-dto.ts";
-import { operationFromDto, operationToDto } from "../../wire/plan-dto.ts";
 
 /*
  * The JSON columns of the `jobs` table (brief 10.3, ADR-0018). Each is a versioned format of its

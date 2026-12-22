@@ -1,5 +1,5 @@
-import { fromPathDto, toPathDto } from "@fdash/adapters-node";
 import { API_PREFIX, routes } from "@fdash/contracts";
+import { fromPathDto, toPathDto } from "@fdash/core-api/wire";
 import { type DomainError, domainError, err, ok, parseProviderId, type Result, VfsPath } from "@fdash/domain";
 import type { FastifyInstance } from "fastify";
 import { CONTENT_SECURITY_HEADERS } from "../content-headers.ts";

@@ -6,9 +6,9 @@ import {
   RecordingLogger,
 } from "@fdash/application/testing";
 import { CSRF_HEADER, UserSettingsResponseSchema } from "@fdash/contracts";
+import { createCore } from "@fdash/core-api";
 import type { FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createCore } from "../../../core/bootstrap.ts";
 import { jobTestDeps } from "../../../test-support/job-test-deps.ts";
 import { createHttpServer } from "../create-http-server.ts";
 

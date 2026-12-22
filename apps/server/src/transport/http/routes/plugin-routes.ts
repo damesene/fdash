@@ -1,6 +1,6 @@
-import { fromPathDto, pathsFromDto, planToDto, toPathDto } from "@fdash/adapters-node";
 import type { PluginCommandOutcome, PluginView } from "@fdash/application";
 import { type PluginCommandResultDto, type PluginDto, routes } from "@fdash/contracts";
+import { fromPathDto, pathsFromDto, planToDto, toPathDto } from "@fdash/core-api/wire";
 import { ok } from "@fdash/domain";
 import type { FastifyInstance } from "fastify";
 import { toApiError } from "../error-mapping.ts";

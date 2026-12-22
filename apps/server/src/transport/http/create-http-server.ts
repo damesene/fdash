@@ -10,9 +10,9 @@ import {
   BUILD_VERSION_HEADER,
   decodeQuery,
 } from "@fdash/contracts";
+import type { Core } from "@fdash/core-api";
 import { domainError } from "@fdash/domain";
 import Fastify, { type FastifyInstance } from "fastify";
-import type { Core } from "../../core/bootstrap.ts";
 import { type EventSocketOptions, registerEventSocket } from "../ws/register-event-socket.ts";
 import type { HttpContext } from "./register-route.ts";
 import { sendError } from "./register-route.ts";

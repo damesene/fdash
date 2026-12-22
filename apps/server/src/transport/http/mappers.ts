@@ -1,13 +1,3 @@
-import {
-  errorToDto,
-  labelToDto,
-  planToDto,
-  progressToDto,
-  questionToDto,
-  resultToDto,
-  toPathDto,
-  toSegmentDto,
-} from "@fdash/adapters-node";
 import type { JobView, RestartView } from "@fdash/application";
 import type {
   DirectoryListingDto,
@@ -18,6 +8,16 @@ import type {
   RootDto,
   UserDto,
 } from "@fdash/contracts";
+import {
+  errorToDto,
+  labelToDto,
+  planToDto,
+  progressToDto,
+  questionToDto,
+  resultToDto,
+  toPathDto,
+  toSegmentDto,
+} from "@fdash/core-api/wire";
 import {
   type DirectoryListing,
   displayName,

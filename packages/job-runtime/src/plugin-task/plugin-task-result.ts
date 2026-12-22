@@ -1,5 +1,5 @@
-import { errorToDto } from "@fdash/adapters-node";
 import type { WorkerJob, WorkerToSupervisor } from "@fdash/contracts";
+import { errorToDto } from "@fdash/core-api/wire";
 import { domainError } from "@fdash/domain";
 import { type PluginTaskEnvironment, type PluginTaskOutcome, runPluginTask } from "./plugin-task-runner.ts";
 

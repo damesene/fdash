@@ -1,5 +1,6 @@
 import type { Logger, RootRegistry } from "@fdash/application";
 import type { VfsPathDto } from "@fdash/contracts";
+import { fromPathDto } from "@fdash/core-api/wire";
 import {
   type DomainError,
   domainError,
@@ -11,7 +12,6 @@ import {
   type Result,
   type VfsPath,
 } from "@fdash/domain";
-import { fromPathDto } from "../wire/path-dto.ts";
 
 /**
  * Partial files a job's worker announced by `stepStarted` whose step has not been reported done,

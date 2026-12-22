@@ -15,9 +15,9 @@ import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { findWorkerOrphans, WORKER_JOB_ARG } from "@fdash/adapters-node";
 import { testPath as p } from "@fdash/application/testing";
+import type { Core } from "@fdash/core-api";
 import { createPlan, createPlanJob, type JobId, OWNER_IDENTITY, type PlanId, unwrap } from "@fdash/domain";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { Core } from "../core/bootstrap.ts";
 import {
   createIsolationCore,
   type IsolationCore,

@@ -1,6 +1,7 @@
-import { fromPathDto, type PartialFilePlace, removePartialFiles } from "@fdash/adapters-node";
+import { type PartialFilePlace, removePartialFiles } from "@fdash/adapters-node";
 import type { CancellationSignal, RootRegistry } from "@fdash/application";
 import type { WorkerJob } from "@fdash/contracts";
+import { fromPathDto } from "@fdash/core-api/wire";
 import type { JobId } from "@fdash/domain";
 import type { ExecutionOutcome } from "./executor/types.ts";
 

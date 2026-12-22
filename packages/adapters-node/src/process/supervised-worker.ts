@@ -15,16 +15,16 @@ import {
   type WorkerToSupervisor,
   WorkerToSupervisorSchema,
 } from "@fdash/contracts";
-import { type DomainError, domainError, err, type JobId, ok, type Result, type StepRef } from "@fdash/domain";
 import {
   errorFromDto,
+  fromPathDto,
+  planToDto,
   progressFromDto,
   questionFromDto,
   stepFromDto,
   workerResultFromDto,
-} from "../wire/job-event-dto.ts";
-import { fromPathDto } from "../wire/path-dto.ts";
-import { planToDto } from "../wire/plan-dto.ts";
+} from "@fdash/core-api/wire";
+import { type DomainError, domainError, err, type JobId, ok, type Result, type StepRef } from "@fdash/domain";
 import { AnnouncedPartials } from "./announced-partials.ts";
 import { CompletedStepPager } from "./completed-step-pager.ts";
 import { DownloadStream, downloadWorkerJob } from "./download-wire.ts";

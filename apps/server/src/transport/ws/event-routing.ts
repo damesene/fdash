@@ -1,6 +1,6 @@
-import { progressToDto, questionToDto, toPathDto } from "@fdash/adapters-node";
 import type { CoreEvent } from "@fdash/application";
 import type { WsServerMessage } from "@fdash/contracts";
+import { progressToDto, questionToDto, toPathDto } from "@fdash/core-api/wire";
 import type { UserId } from "@fdash/domain";
 import { restartToDto, toJobDto } from "../http/mappers.ts";
 

@@ -1,4 +1,4 @@
-import { fromPathDto, fromSegmentDto, toRuntimeSegment } from "@fdash/adapters-node";
+import { toRuntimeSegment } from "@fdash/adapters-node";
 import {
   type ByteSource,
   ByteSourceError,
@@ -8,6 +8,7 @@ import {
   type VfsProvider,
 } from "@fdash/application";
 import type { pluginRuntime, WorkerJob } from "@fdash/contracts";
+import { fromPathDto, fromSegmentDto } from "@fdash/core-api/wire";
 import {
   type DomainError,
   domainError,

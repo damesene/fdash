@@ -1,6 +1,6 @@
-import { fromPathDto, fromSegmentDto, pathsFromDto, planToDto } from "@fdash/adapters-node";
 import type { PlanRequest } from "@fdash/application";
 import { routes } from "@fdash/contracts";
+import { fromPathDto, fromSegmentDto, pathsFromDto, planToDto } from "@fdash/core-api/wire";
 import {
   type DomainError,
   type EntryName,

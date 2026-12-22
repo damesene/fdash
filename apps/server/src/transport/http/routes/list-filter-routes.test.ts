@@ -8,9 +8,9 @@ import {
   RecordingLogger,
 } from "@fdash/application/testing";
 import { DirectoryListingSchema, encodeQuery } from "@fdash/contracts";
+import { createCore } from "@fdash/core-api";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createCore } from "../../../core/bootstrap.ts";
 import { jobTestDeps } from "../../../test-support/job-test-deps.ts";
 import { createHttpServer } from "../create-http-server.ts";
 

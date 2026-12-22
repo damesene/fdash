@@ -10,6 +10,7 @@ import {
   RecordingLogger,
 } from "@fdash/application/testing";
 import { API_VERSION, WsServerMessageSchema } from "@fdash/contracts";
+import { createCore } from "@fdash/core-api";
 import {
   createPlanJob,
   type JobId,
@@ -21,7 +22,6 @@ import {
 } from "@fdash/domain";
 import type { FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createCore } from "../../core/bootstrap.ts";
 import { jobTestDeps } from "../../test-support/job-test-deps.ts";
 import { createHttpServer } from "../http/create-http-server.ts";
 import type { EventSource } from "./register-event-socket.ts";

@@ -7,10 +7,10 @@ import {
   type RouteContract,
   revisionTag,
 } from "@fdash/contracts";
+import type { Core } from "@fdash/core-api";
 import { type DomainError, domainError, type Result, type UserIdentity } from "@fdash/domain";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { z } from "zod";
-import type { Core } from "../../core/bootstrap.ts";
 import { HTTP_STATUS_BY_CODE, toApiError } from "./error-mapping.ts";
 import { checkMutatingRequest } from "./request-guard.ts";
 

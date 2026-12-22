@@ -254,6 +254,9 @@ importers:
       '@fdash/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@fdash/core-api':
+        specifier: workspace:*
+        version: link:../../packages/core-api
       '@fdash/domain':
         specifier: workspace:*
         version: link:../../packages/domain
@@ -336,6 +339,9 @@ importers:
       '@fdash/contracts':
         specifier: workspace:*
         version: link:../contracts
+      '@fdash/core-api':
+        specifier: workspace:*
+        version: link:../core-api
       '@fdash/domain':
         specifier: workspace:*
         version: link:../domain
@@ -361,6 +367,21 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
 
+  packages/core-api:
+    dependencies:
+      '@fdash/application':
+        specifier: workspace:*
+        version: link:../application
+      '@fdash/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@fdash/domain':
+        specifier: workspace:*
+        version: link:../domain
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+
   packages/domain: {}
 
   packages/job-runtime:
@@ -374,6 +395,9 @@ importers:
       '@fdash/contracts':
         specifier: workspace:*
         version: link:../contracts
+      '@fdash/core-api':
+        specifier: workspace:*
+        version: link:../core-api
       '@fdash/domain':
         specifier: workspace:*
         version: link:../domain

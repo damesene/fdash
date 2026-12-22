@@ -17,11 +17,11 @@ import {
   ERROR_CODES,
   type RouteContract,
 } from "@fdash/contracts";
+import { createCore } from "@fdash/core-api";
 import { DOMAIN_ERROR_CODES, domainError, ok, type RootId } from "@fdash/domain";
 import type { FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
-import { createCore } from "../../core/bootstrap.ts";
 import { jobTestDeps } from "../../test-support/job-test-deps.ts";
 import { createHttpServer } from "./create-http-server.ts";
 import { HTTP_STATUS_BY_CODE } from "./error-mapping.ts";

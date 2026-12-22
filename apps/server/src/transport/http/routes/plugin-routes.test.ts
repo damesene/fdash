@@ -18,10 +18,10 @@ import {
   PluginSchema,
   WsServerMessageSchema,
 } from "@fdash/contracts";
+import { type Core, createCore } from "@fdash/core-api";
 import { createPluginTaskJob, domainError, type JobId, OWNER_IDENTITY, ok, unwrap } from "@fdash/domain";
 import type { FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { type Core, createCore } from "../../../core/bootstrap.ts";
 import { jobTestDeps } from "../../../test-support/job-test-deps.ts";
 import { routeEvent } from "../../ws/event-routing.ts";
 import { createHttpServer } from "../create-http-server.ts";

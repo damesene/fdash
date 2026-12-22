@@ -30,7 +30,7 @@ import {
 } from "@fdash/adapters-node/server";
 import { PluginStore } from "@fdash/application";
 import { USER_DATA_DEFINITIONS } from "@fdash/contracts";
-import { createCore } from "./core/bootstrap.ts";
+import { createCore } from "@fdash/core-api";
 import { MAINTENANCE_INTERVAL_MS, scheduleMaintenance } from "./core/maintenance-schedule.ts";
 import {
   nodePluginDependencies,

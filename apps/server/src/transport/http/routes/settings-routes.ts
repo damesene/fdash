@@ -1,6 +1,6 @@
-import { fromPathDto, toPathDto } from "@fdash/adapters-node";
 import type { Revisioned, UserSettings, UserSettingsPatch } from "@fdash/application";
 import { routes, type UserSettingsDto } from "@fdash/contracts";
+import { fromPathDto, toPathDto } from "@fdash/core-api/wire";
 import { type DomainError, err, ok, type Result } from "@fdash/domain";
 import type { FastifyInstance } from "fastify";
 import { type HttpContext, registerRoute } from "../register-route.ts";

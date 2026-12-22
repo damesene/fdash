@@ -1,7 +1,7 @@
 import websocket, { type WebSocket } from "@fastify/websocket";
-import { fromPathDto } from "@fdash/adapters-node";
 import type { CoreEvent, Unsubscribe } from "@fdash/application";
 import { API_PREFIX, API_VERSION, WsClientMessageSchema, WsServerMessageSchema } from "@fdash/contracts";
+import { fromPathDto } from "@fdash/core-api/wire";
 import { domainError, type UserIdentity, type VfsPath } from "@fdash/domain";
 import type { FastifyInstance } from "fastify";
 import { type HttpContext, headerLists, sendError } from "../http/register-route.ts";

@@ -1,5 +1,5 @@
-import { fromPathDto } from "@fdash/adapters-node";
 import { API_PREFIX, routes } from "@fdash/contracts";
+import { fromPathDto } from "@fdash/core-api/wire";
 import { displayName, type JobId, ok, type VfsPath } from "@fdash/domain";
 import type { FastifyInstance } from "fastify";
 import { CONTENT_SECURITY_HEADERS, contentDisposition } from "../content-headers.ts";

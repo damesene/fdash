@@ -1,6 +1,6 @@
 import type { Readable } from "node:stream";
-import { fromPathDto, fromSegmentDto } from "@fdash/adapters-node";
 import { API_PREFIX, routes, type UploadFileDto } from "@fdash/contracts";
+import { fromPathDto, fromSegmentDto } from "@fdash/core-api/wire";
 import {
   type DomainError,
   type EntryName,
