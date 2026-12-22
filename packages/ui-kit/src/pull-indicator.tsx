@@ -5,10 +5,12 @@ export type PullPhase = "idle" | "pulling" | "armed" | "refreshing";
 
 export interface PullIndicatorProps {
   /**
-   * - `idle`: hidden (it slides back up when a pull ends);
+   * - `idle`: hidden (it slides back up and fades when a pull ends, keeping its turn and the
+   *   muted colour, so letting go below the threshold changes nothing at once either);
    * - `pulling`: follows the finger, muted, turned by `rotation`;
    * - `armed`: releasing refreshes; it stops turning and takes the accent colour;
-   * - `refreshing`: rests at `offset` and spins until the listing arrives.
+   * - `refreshing`: rests at `offset` and spins until the listing arrives, keeping the armed colour
+   *   and size and spinning on from `rotation`, so letting go changes nothing at once.
    */
   readonly phase: PullPhase;
   /** How far it has slid down from the top of the list, in CSS pixels. */
@@ -42,22 +44,20 @@ export function PullIndicator({ phase, offset, rotation, label, text }: PullIndi
           "pointer-events-none absolute top-0 left-1/2 z-10 grid size-10 -translate-x-1/2 place-items-center rounded-full border border-border bg-bg shadow-md",
           "-mt-10 translate-y-(--pull)",
           // Following the finger must not lag; sliding back and settling are animated.
-          moving ? "transition-[opacity,scale,color]" : "transition-[translate,opacity,scale]",
+          moving ? "transition-[opacity,scale,color]" : "transition-[translate,opacity,scale,color]",
           "duration-200 motion-reduce:transition-none",
-          phase === "idle" && "opacity-0",
+          phase === "idle" && "text-muted-fg opacity-0",
           phase === "pulling" && "text-muted-fg opacity-60",
           phase === "armed" && "scale-110 text-accent opacity-100",
-          phase === "refreshing" && "text-accent opacity-100",
+          phase === "refreshing" && "scale-110 text-accent opacity-100",
         )}
         style={{ "--pull": `${offset}px`, "--pull-rotation": `${rotation}deg` }}
       >
-        <span
-          className={cn(
-            "grid",
-            phase === "refreshing" ? "animate-spin motion-reduce:animate-none" : "rotate-(--pull-rotation)",
-          )}
-        >
-          <RefreshCw className="size-(--fd-icon-size)" strokeWidth={2.5} />
+        {/* The turn stays on the outer element; the spin runs inside it, so it starts from that turn. */}
+        <span className="grid rotate-(--pull-rotation)">
+          <span className={cn("grid", phase === "refreshing" && "animate-spin motion-reduce:animate-none")}>
+            <RefreshCw className="size-(--fd-icon-size)" strokeWidth={2.5} />
+          </span>
         </span>
       </div>
     </>

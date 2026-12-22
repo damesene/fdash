@@ -25,6 +25,8 @@ describe("usePullToRefresh", () => {
     });
     expect(refresh).toHaveBeenCalledOnce();
     expect(result.current.indicator.phase).toBe("refreshing");
+    // The spin goes on from the turn the finger gave it: letting go makes nothing jump.
+    expect(result.current.indicator.rotation).toBe(pullProgressAt(PULL_TO_REFRESH_PX)?.rotation);
     rerender({ fetching: true });
     expect(result.current.indicator.phase).toBe("refreshing");
     rerender({ fetching: false });
@@ -46,6 +48,11 @@ describe("usePullToRefresh", () => {
     const { result } = renderHook(() => usePullToRefresh(false, () => undefined));
     act(() => result.current.onPull(pullProgressAt(20)));
     act(() => result.current.onPull(null));
-    expect(result.current.indicator).toEqual({ phase: "idle", offset: 0, rotation: 0 });
+    // It keeps its turn while it slides back: letting go makes nothing jump.
+    expect(result.current.indicator).toEqual({
+      phase: "idle",
+      offset: 0,
+      rotation: pullProgressAt(20)?.rotation,
+    });
   });
 });
