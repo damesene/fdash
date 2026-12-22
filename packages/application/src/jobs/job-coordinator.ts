@@ -9,6 +9,7 @@ import {
   type Plan,
   type Result,
 } from "@fdash/domain";
+import type { CoreEvent } from "../events.ts";
 import type { JobAnswer } from "../jobs.ts";
 import type { PluginTaskSupport } from "../plugins/plugin-tasks.ts";
 import type { Clock } from "../ports/clock.ts";
@@ -18,13 +19,15 @@ import type { JobScheduler, LiveJob } from "../ports/job-scheduler.ts";
 import type { Logger } from "../ports/logger.ts";
 import type { UploadScheduler } from "../ports/upload-scheduler.ts";
 import type { WorkerEvent, WorkerPool } from "../ports/worker-pool.ts";
+import type { RestartJobs } from "../restart-coordinator.ts";
 import { JobDrafts } from "./job-drafts.ts";
 import { recoverJobs } from "./job-recovery.ts";
-import { answerProblem, hasRoom, type Lane, laneOf, outcomeOf, rootsOf } from "./job-rules.ts";
+import { hasRoom, type Lane, laneOf, rootsOf } from "./job-rules.ts";
 import { JobSaver } from "./job-saver.ts";
-import { completePluginTask, preparePlanPlugins, preparePluginTask } from "./plugin-task-steps.ts";
-import { applyWorkerEvent, type RunningJob } from "./running-job.ts";
+import { RestartHold } from "./restart-hold.ts";
+import { applyWorkerEvent, finishRunningJob, type RunningJob } from "./running-job.ts";
 import { UploadJobs } from "./upload-jobs.ts";
+import { answerRunningJob, startWorker } from "./worker-start.ts";
 
 export interface JobCoordinatorLimits {
   /** Jobs running at once in the normal lane (brief 7.2, default 4). */
@@ -61,7 +64,7 @@ export interface JobCoordinatorDeps {
  * fails (it finished, or was found interrupted at startup), the new state is kept there as unsaved:
  * `live` reports it and later requests start from it.
  */
-export class JobCoordinator implements JobScheduler {
+export class JobCoordinator implements JobScheduler, RestartJobs {
   readonly #deps: JobCoordinatorDeps;
   readonly #queued: Job[] = [];
   readonly #running = new Map<JobId, RunningJob>();
@@ -69,18 +72,28 @@ export class JobCoordinator implements JobScheduler {
   readonly #drafts: JobDrafts;
   readonly #uploads: UploadJobs;
   #chain: Promise<unknown> = Promise.resolve();
+  /** A restart is scheduled or in progress: queued jobs wait (brief 8.4). */
+  readonly #hold = new RestartHold();
 
   constructor(deps: JobCoordinatorDeps) {
-    this.#deps = deps;
-    this.#saver = new JobSaver(deps);
-    this.#drafts = new JobDrafts(deps, this.#saver, {
+    // Queued jobs published while held carry the hold, so clients show "Waiting for restart".
+    const events = { publish: (event: CoreEvent) => deps.events.publish(this.#hold.mark(event)) };
+    const held = { ...deps, events };
+    this.#deps = held;
+    this.#saver = new JobSaver(held);
+    this.#drafts = new JobDrafts(held, this.#saver, {
       current: (id) => this.#current(id),
       enqueue: async (job) => {
         this.#queued.push(job);
         await this.#pump();
       },
     });
-    this.#uploads = new UploadJobs(deps, this.#saver, (work) => this.#serial(work));
+    this.#uploads = new UploadJobs(
+      held,
+      this.#saver,
+      (work) => this.#serial(work),
+      () => this.#hold.held,
+    );
   }
 
   /** Upload jobs (ADR-0029): their states, on this coordinator's chain, without a worker. */
@@ -212,32 +225,42 @@ export class JobCoordinator implements JobScheduler {
   }
 
   answer(id: JobId, answer: JobAnswer): Promise<Result<void, DomainError>> {
+    return this.#serial(() => answerRunningJob(id, this.#running.get(id), answer, this.#saver));
+  }
+
+  holdQueued(held: boolean): Promise<void> {
     return this.#serial(async () => {
-      const running = this.#running.get(id);
-      if (running === undefined || running.job.status !== "waitingInput" || running.question === undefined) {
-        const stored = await this.#saver.load(id);
-        if (!stored.ok) return stored;
-        return err(
-          domainError("INVALID_TRANSITION", "The job is not waiting for an answer", {
-            jobId: id,
-            status: stored.value.status,
-          }),
-        );
-      }
-      const problem = answerProblem(id, running.question, answer);
-      if (problem !== undefined) return err(problem);
-      const moved = await this.#saver.transitionAndSave(running.job, "running");
-      if (!moved.ok) return moved;
-      running.job = moved.value;
-      running.question = undefined;
-      running.handle?.answer(answer);
-      return ok();
+      if (!this.#hold.set(held)) return;
+      for (const job of this.#queued) this.#deps.events.publish({ type: "job.updated", job });
+      if (!held) await this.#pump();
     });
+  }
+
+  interruptRunning(): Promise<void> {
+    return this.#serial(async () => {
+      const running = [...this.#running.values()];
+      // Removed first, so the exit each kill causes is not taken for a crash.
+      this.#running.clear();
+      await Promise.all(
+        running.flatMap((entry) => (entry.handle === undefined ? [] : [entry.handle.kill()])),
+      );
+      for (const entry of running) await this.#saver.settleAndRemember(entry.job, "interrupted");
+    });
+  }
+
+  runningJobs(): number {
+    return this.#running.size + this.#uploads.activeCount();
+  }
+
+  onRunningJobsChanged(listener: (count: number) => void): void {
+    this.#hold.onCountChanged(listener);
   }
 
   live(id: JobId): LiveJob | undefined {
     const running = this.#running.get(id);
     if (running === undefined) {
+      const held = this.#hold.live(this.#queued, id);
+      if (held !== undefined) return held;
       const current = this.#uploads.current(id) ?? this.#saver.unsaved(id);
       return current === undefined ? undefined : { job: current };
     }
@@ -252,7 +275,14 @@ export class JobCoordinator implements JobScheduler {
   }
 
   #serial<T>(work: () => Promise<T>): Promise<T> {
-    const next = this.#chain.then(work, work);
+    const step = async () => {
+      try {
+        return await work();
+      } finally {
+        this.#hold.report(this.runningJobs());
+      }
+    };
+    const next = this.#chain.then(step, step);
     this.#chain = next.catch((error: unknown) => {
       this.#deps.logger.error("Job coordinator step failed", { error: String(error) });
     });
@@ -269,8 +299,9 @@ export class JobCoordinator implements JobScheduler {
     );
   }
 
-  /** Starts queued jobs while their lane and roots have room. */
+  /** Starts queued jobs while their lane and roots have room, unless a restart holds them. */
   async #pump(): Promise<void> {
+    if (this.#hold.held) return;
     for (let index = 0; index < this.#queued.length; ) {
       const job = this.#queued[index];
       if (job === undefined) break;
@@ -305,22 +336,9 @@ export class JobCoordinator implements JobScheduler {
       result: undefined,
     };
     this.#running.set(job.id, entry);
-    const launch = await preparePluginTask(entry, this.#deps, (next) => this.#saver.save(next));
-    const planPlugins = launch.ok ? await preparePlanPlugins(entry.job, this.#deps) : launch;
-    const completed = planPlugins.ok ? await this.#deps.jobs.completedStepRefs(job.id) : planPlugins;
-    const started = completed.ok
-      ? this.#deps.pool.start(
-          {
-            job: entry.job,
-            completedSteps: completed.value,
-            ...(launch.ok && launch.value !== undefined ? { pluginTask: launch.value } : {}),
-            ...(planPlugins.ok && planPlugins.value !== undefined ? { planPlugins: planPlugins.value } : {}),
-          },
-          (event) => {
-            void this.#serial(() => this.#onWorkerEvent(job.id, event));
-          },
-        )
-      : completed;
+    const started = await startWorker(entry, this.#deps, this.#saver, (event) => {
+      void this.#serial(() => this.#onWorkerEvent(job.id, event));
+    });
     if (!started.ok) {
       this.#running.delete(job.id);
       await this.#saver.settleAndRemember(entry.job, "failed", started.error);
@@ -338,20 +356,7 @@ export class JobCoordinator implements JobScheduler {
       return;
     }
     this.#running.delete(id);
-    await this.#finish(running, event);
+    await finishRunningJob(running, event, this.#deps, this.#saver);
     await this.#pump();
-  }
-
-  async #finish(running: RunningJob, exit: Extract<WorkerEvent, { type: "exited" }>): Promise<void> {
-    const { job, result } = running;
-    const outcome = outcomeOf(job, result, exit);
-    const output = result?.pluginOutput;
-    if (outcome.to === "succeeded" && output !== undefined && this.#deps.pluginTasks !== undefined) {
-      const done = await completePluginTask(job, result?.result, output, this.#deps.pluginTasks);
-      await this.#saver.settleAndRemember(done.job, done.to, done.error);
-      return;
-    }
-    const finished: Job = result?.result === undefined ? job : { ...job, result: result.result };
-    await this.#saver.settleAndRemember(finished, outcome.to, outcome.error);
   }
 }

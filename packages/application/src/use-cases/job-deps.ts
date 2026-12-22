@@ -31,4 +31,6 @@ export interface JobDeps {
 export interface JobView {
   readonly job: Job;
   readonly question?: JobQuestion;
+  /** A queued job held because a restart is scheduled ("Waiting for application restart"). */
+  readonly holdReason?: "restart";
 }

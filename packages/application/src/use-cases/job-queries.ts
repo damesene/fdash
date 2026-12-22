@@ -44,7 +44,11 @@ export async function ownJob(
 function viewOf(deps: Pick<JobDeps, "scheduler">, job: Job): JobView {
   const live = deps.scheduler.live(job.id);
   if (live === undefined) return { job };
-  return live.question === undefined ? { job: live.job } : { job: live.job, question: live.question };
+  return {
+    job: live.job,
+    ...(live.question === undefined ? {} : { question: live.question }),
+    ...(live.holdReason === undefined ? {} : { holdReason: live.holdReason }),
+  };
 }
 
 /** The user's jobs, newest first, optionally of some statuses (the jobs drawer). */

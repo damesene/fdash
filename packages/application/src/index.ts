@@ -103,8 +103,14 @@ export {
   onRunningJobsChanged,
   type RestartMode,
   type RestartState,
+  type RestartView,
   requestRestart,
 } from "./restart.ts";
+export {
+  RestartCoordinator,
+  type RestartCoordinatorDeps,
+  type RestartJobs,
+} from "./restart-coordinator.ts";
 export {
   type ActionBarOrder,
   DEFAULT_USER_SETTINGS,

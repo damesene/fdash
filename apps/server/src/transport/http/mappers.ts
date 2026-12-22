@@ -8,8 +8,16 @@ import {
   toPathDto,
   toSegmentDto,
 } from "@fdash/adapters-node";
-import type { JobView } from "@fdash/application";
-import type { DirectoryListingDto, EntryDto, JobDraftDto, JobDto, RootDto, UserDto } from "@fdash/contracts";
+import type { JobView, RestartView } from "@fdash/application";
+import type {
+  DirectoryListingDto,
+  EntryDto,
+  JobDraftDto,
+  JobDto,
+  RestartStateDto,
+  RootDto,
+  UserDto,
+} from "@fdash/contracts";
 import {
   type DirectoryListing,
   displayName,
@@ -102,5 +110,23 @@ export function toJobDto(view: JobView): JobDto {
     attempt: job.attempt,
     ...(job.notResumable === undefined ? {} : { notResumable: { reason: job.notResumable.reason } }),
     ...(job.retriedAs === undefined ? {} : { retriedAs: job.retriedAs }),
+    ...(view.holdReason === undefined ? {} : { holdReason: view.holdReason }),
   };
+}
+
+/** The restart state as clients see it (brief 11.11). */
+export function restartToDto(view: RestartView): RestartStateDto {
+  const common = {
+    pendingChanges: view.pendingChanges,
+    runningJobs: view.runningJobs,
+    startId: view.startId,
+  };
+  switch (view.status) {
+    case "idle":
+      return { status: "idle", ...common };
+    case "scheduled":
+      return { status: "scheduled", mode: view.mode, requestedAt: view.requestedAt, ...common };
+    case "restarting":
+      return { status: "restarting", mode: view.mode, requestedAt: view.requestedAt, ...common };
+  }
 }

@@ -14,6 +14,7 @@ import {
   LocalRootRegistry,
   loadConfig,
   PinoLogger,
+  ProcessExitLifecycle,
   SingleUserIdentityProvider,
   SYSTEM_POOL_TIMERS,
   SystemClock,
@@ -132,6 +133,21 @@ const pool = new ForkWorkerPool({
 });
 const ids = new UuidV7IdGenerator();
 const events = new InProcessEventBus(logger);
+// A new id for every start: a reconnecting client then knows its state is from before (G36).
+const startId = ids.next();
+/** Ends the server: HTTP and WebSocket connections, mounts, plugin hosts, the database. */
+const shutdown = async () => {
+  await Promise.all([app.close(), core.mounts.dispose().then(() => core.pluginHosts.stopAll())]);
+  database.close();
+};
+// A restart (brief 8.4) shuts down and exits with code 75; Docker's restart policy, the dev
+// supervisor and the e2e server start it again.
+const lifecycle = new ProcessExitLifecycle({
+  startId,
+  shutdown,
+  exit: (code) => process.exit(code),
+  logger,
+});
 const core = createCore({
   roots,
   identity: new SingleUserIdentityProvider(),
@@ -160,6 +176,7 @@ const core = createCore({
     draftExpiryMs: config.jobs.draftExpiryHours * 60 * 60 * 1000,
   },
   plugins: nodePluginDependencies(pluginWiring),
+  lifecycle,
 });
 // Brief 10.2: an unreadable plugin state file stops startup like the other state files. Pending
 // package changes are applied first (brief 8.4); discovery reads manifests only; no plugin code runs
@@ -189,8 +206,7 @@ const app = await createHttpServer(core, {
   version,
   osPaths: config.roots.map((root) => root.path),
   ...(env.FDASH_WEB_DIR === undefined ? {} : { staticDir: resolve(env.FDASH_WEB_DIR) }),
-  // A new id for every start: a reconnecting client then knows its state is from before (G36).
-  eventSocket: { events, startId: ids.next() },
+  eventSocket: { events, startId },
 });
 
 if (!isLoopback(config.server.host)) {
@@ -213,7 +229,7 @@ logger.info("fdash started", {
 for (const signal of ["SIGTERM", "SIGINT"] as const) {
   process.once(signal, () => {
     logger.info("Shutting down", { signal });
-    Promise.all([app.close(), core.mounts.dispose().then(() => core.pluginHosts.stopAll())]).then(
+    shutdown().then(
       () => process.exit(0),
       (error: unknown) => {
         logger.error("Shutdown failed", { error: String(error) });

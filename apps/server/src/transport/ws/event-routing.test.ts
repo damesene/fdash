@@ -27,4 +27,23 @@ describe("routeEvent", () => {
       expect(routeEvent(event, other)).toBeUndefined();
     }
   });
+
+  it("sends the restart state to every user, as a valid message", () => {
+    const event = {
+      type: "system.restart",
+      state: {
+        status: "scheduled",
+        mode: "afterJobs",
+        requestedAt: 5,
+        pendingChanges: true,
+        runningJobs: 2,
+        startId: "start-1",
+      },
+    } as const;
+    for (const viewer of [owner, other]) {
+      const routed = routeEvent(event, viewer);
+      expect(routed?.payload).toEqual({ state: event.state });
+      expect(WsServerMessageSchema.safeParse({ seq: 1, ...routed }).success).toBe(true);
+    }
+  });
 });

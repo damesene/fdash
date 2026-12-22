@@ -28,6 +28,7 @@ import { CreateFileUrl, ReadContentByCapability, ReadPluginAsset } from "./plugi
 import { DisablePlugin, EnablePlugin, ListPlugins, type PluginUseCaseDeps } from "./plugins.ts";
 import { PreparePlan } from "./prepare-plan.ts";
 import { ReadContent } from "./read-content.ts";
+import { CancelRestart, GetRestartState, RequestRestart, type RestartUseCaseDeps } from "./restart.ts";
 import { RetryJob } from "./retry-job.ts";
 import { SendUploadFile } from "./send-upload-file.ts";
 import { StartDraft } from "./start-draft.ts";
@@ -46,7 +47,8 @@ import {
 export interface UseCaseDeps
   extends Omit<JobDeps, "plugins">,
     PluginUseCaseDeps,
-    Omit<UserDataStoreDeps, "access" | "events" | "clock"> {
+    Omit<UserDataStoreDeps, "access" | "events" | "clock">,
+    RestartUseCaseDeps {
   /** Plugin hosts: stopped on disable, called for plugin commands. */
   readonly pluginHosts: PluginCaller & PluginUseCaseDeps["pluginHosts"];
   readonly roots: RootRegistry;
@@ -116,6 +118,9 @@ export function createUseCases(deps: UseCaseDeps) {
     readPluginAsset: new ReadPluginAsset(deps),
     createFileUrl: new CreateFileUrl(deps),
     readContentByCapability: new ReadContentByCapability(deps),
+    getRestartState: new GetRestartState(deps),
+    requestRestart: new RequestRestart(deps),
+    cancelRestart: new CancelRestart(deps),
   } as const;
 }
 

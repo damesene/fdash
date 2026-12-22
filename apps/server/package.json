@@ -17,6 +17,6 @@
     "zod": "4.6.7"
   },
   "scripts": {
-    "dev": "node --watch --conditions=@fdash/source src/main.ts"
+    "dev": "node --conditions=@fdash/source src/dev/supervise.ts --watch src --watch ../../packages/domain/src --watch ../../packages/application/src --watch ../../packages/contracts/src --watch ../../packages/adapters-node/src -- node --conditions=@fdash/source src/main.ts"
   }
 }

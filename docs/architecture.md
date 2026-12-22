@@ -232,7 +232,23 @@ A restart follows the pure state model
 `idle`, `scheduled` (mode `afterJobs`, holds queued jobs, cancellable), `restarting`, and ends in
 `ApplicationLifecycle.restart()`: the Node adapter exits with code 75 and Docker's
 `restart: unless-stopped` starts the container again. Clients compare `startId` after reconnecting.
-The coordinators that drive this arrive with jobs (M3) and plugins (M5).
+
+- **`RestartCoordinator`** (application, `restart-coordinator.ts`) drives the model: `GET`,
+  `POST` (mode `now` or `afterJobs`) and `DELETE /system/restart` call it through `GetRestartState`,
+  `RequestRestart` and `CancelRestart` (`manage` on the system). Its view adds `pendingChanges`
+  (`PluginManager.hasPendingChanges`), `runningJobs` and `startId`; every change is published as
+  `system.restart`, which the WebSocket sends to every user.
+- **Jobs during a restart.** The `JobCoordinator` implements `RestartJobs`: `holdQueued` keeps
+  queued jobs from starting (a queued job's `job.updated` and its view then carry
+  `holdReason: "restart"`), new uploads are refused with `CONFLICT`, `interruptRunning` kills the
+  running workers and marks their jobs `interrupted` (they resume after the start), and
+  `onRunningJobsChanged` reports the count after every step, so `afterJobs` restarts when the last
+  running job ends. The restart itself runs after the request was answered.
+- **Coming back.** `main.ts` wires `ProcessExitLifecycle` with the shutdown of a signal (HTTP and
+  WebSocket, mounts, plugin hosts, the database). In Docker the restart policy starts the
+  container again (`tooling/docker/check-image.sh` checks it); in development and e2e the
+  supervisor `apps/server/src/dev/supervise.ts` starts the server again on exit code 75 (`pnpm dev`
+  also restarts it on a source change, replacing `node --watch`, which would wait for a change).
 
 ## Plugin manager and plugin hosts (M5, layer 1)
 

@@ -13,7 +13,7 @@
       "entry": ["test-fixtures/*.mjs"]
     },
     "apps/server": {
-      "entry": ["src/test-support/isolation-server.ts"]
+      "entry": ["src/test-support/isolation-server.ts", "src/dev/supervise.ts"]
     },
     "apps/web": {
       "entry": ["src/infrastructure/service-worker/service-worker.ts"]

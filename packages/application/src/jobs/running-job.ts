@@ -1,12 +1,14 @@
 import type { Job } from "@fdash/domain";
 import type { JobQuestion } from "../jobs.ts";
+import type { PluginTaskSupport } from "../plugins/plugin-tasks.ts";
 import type { Clock } from "../ports/clock.ts";
 import type { EventPublisher } from "../ports/event-publisher.ts";
 import type { JobRepository } from "../ports/job-repository.ts";
 import type { Logger } from "../ports/logger.ts";
 import type { WorkerEvent, WorkerHandle } from "../ports/worker-pool.ts";
-import { type Lane, settle } from "./job-rules.ts";
+import { type Lane, outcomeOf, settle } from "./job-rules.ts";
 import type { JobSaver } from "./job-saver.ts";
+import { completePluginTask } from "./plugin-task-steps.ts";
 
 /** A job the `JobCoordinator` runs: its slot, its worker and what the worker reported so far. */
 export interface RunningJob {
@@ -86,4 +88,26 @@ export async function applyWorkerEvent(
       running.result = event;
       return;
   }
+}
+
+/**
+ * Settles a job whose worker exited: the outcome follows from its result and the exit, and a
+ * plugin task's output is completed by its plugin first.
+ */
+export async function finishRunningJob(
+  running: RunningJob,
+  exit: Extract<WorkerEvent, { type: "exited" }>,
+  deps: { readonly pluginTasks?: PluginTaskSupport },
+  saver: JobSaver,
+): Promise<void> {
+  const { job, result } = running;
+  const outcome = outcomeOf(job, result, exit);
+  const output = result?.pluginOutput;
+  if (outcome.to === "succeeded" && output !== undefined && deps.pluginTasks !== undefined) {
+    const done = await completePluginTask(job, result?.result, output, deps.pluginTasks);
+    await saver.settleAndRemember(done.job, done.to, done.error);
+    return;
+  }
+  const finished: Job = result?.result === undefined ? job : { ...job, result: result.result };
+  await saver.settleAndRemember(finished, outcome.to, outcome.error);
 }

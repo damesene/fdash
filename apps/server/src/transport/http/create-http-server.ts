@@ -24,6 +24,7 @@ import { registerPluginPackageRoutes } from "./routes/plugin-package-routes.ts";
 import { registerPluginPageRoutes } from "./routes/plugin-page-routes.ts";
 import { registerPluginRoutes } from "./routes/plugin-routes.ts";
 import { registerSettingsRoutes } from "./routes/settings-routes.ts";
+import { registerSystemRoutes } from "./routes/system-routes.ts";
 import { registerUploadJobRoutes } from "./routes/upload-job-routes.ts";
 import { registerUploadRoute } from "./routes/upload-route.ts";
 import { registerUserDataStoreRoutes } from "./routes/user-data-store-routes.ts";
@@ -120,6 +121,7 @@ export async function createHttpServer(core: Core, options: HttpServerOptions): 
   registerPluginRoutes(app, context);
   registerPluginPackageRoutes(app, context);
   registerPluginPageRoutes(app, context);
+  registerSystemRoutes(app, context);
   if (options.eventSocket !== undefined) {
     await registerEventSocket(app, context, { ...options.eventSocket, build: options.version });
   }

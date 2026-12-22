@@ -1,5 +1,6 @@
 import {
   type AccessPolicy,
+  type ApplicationLifecycle,
   type Clock,
   createUseCases,
   type EventPublisher,
@@ -22,6 +23,7 @@ import {
   type PluginPackageManager,
   type PluginStateRepository,
   PluginTasks,
+  RestartCoordinator,
   type RootRegistry,
   RootResolver,
   type UrlSigner,
@@ -68,6 +70,8 @@ export interface CoreDependencies {
   readonly events: EventPublisher;
   readonly limits: CoreLimits;
   readonly plugins: PluginDependencies;
+  /** How the application restarts (brief 8.4); without it restarting is `UNSUPPORTED`. */
+  readonly lifecycle?: ApplicationLifecycle;
 }
 
 /** Plugin ports and what this fdash offers plugins (brief 8, ADR-0020). */
@@ -110,6 +114,8 @@ export interface Core {
   readonly mounts: RootResolver;
   /** The declared per-user data keys the store serves; the transport checks values with them. */
   readonly userDataDefinitions: readonly UserDataDefinition[];
+  /** The controlled restart (brief 8.4); absent without a lifecycle. */
+  readonly restart?: RestartCoordinator;
 }
 
 /**
@@ -171,9 +177,21 @@ export function createCore(deps: CoreDependencies): Core {
       limits: { maxWriteFileBytes, maxUploadBytes },
     }),
   });
+  const restart =
+    deps.lifecycle === undefined
+      ? undefined
+      : new RestartCoordinator({
+          jobs: coordinator,
+          lifecycle: deps.lifecycle,
+          events: deps.events,
+          clock: deps.clock,
+          logger: deps.logger,
+          pendingChanges: () => plugins.hasPendingChanges(),
+        });
   return {
     plugins,
     pluginHosts,
+    ...(restart === undefined ? {} : { restart }),
     mounts: resolver,
     userDataDefinitions,
     identity: deps.identity,
@@ -209,6 +227,7 @@ export function createCore(deps: CoreDependencies): Core {
       plugins,
       ...(deps.plugins.packages === undefined ? {} : { packages: deps.plugins.packages }),
       pluginHosts,
+      ...(restart === undefined ? {} : { restart }),
       pluginAssets: deps.plugins.assets,
       urlSigner: deps.plugins.urlSigner,
     }),

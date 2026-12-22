@@ -75,6 +75,21 @@ describe("toJobDto", () => {
     expect(JobSchema.parse(dto).task).toEqual(task);
   });
 
+  it("marks a queued job held for a restart (brief 11.11)", () => {
+    const job = {
+      id: "job-1" as JobId,
+      kind: "pluginTask",
+      status: "queued",
+      ownerId: "owner" as UserId,
+      label: { kind: "plugin", pluginId: "checksums", title: "Checksums" },
+      progress: INITIAL_PROGRESS,
+      createdAt: 1,
+      attempt: 1,
+    } as const;
+    expect(JobSchema.parse(toJobDto({ job, holdReason: "restart" })).holdReason).toBe("restart");
+    expect(toJobDto({ job }).holdReason).toBeUndefined();
+  });
+
   it("sends the label as data, never as a sentence", () => {
     const dto = toJobDto({
       job: {

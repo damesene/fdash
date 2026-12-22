@@ -52,6 +52,7 @@ const UPLOAD_JOB = "job-upload";
 const PLUGIN = "checksum";
 const NEW_PACKAGE = "new.fdash-plugin";
 const STAGED_TOKEN = "staged-token-0001";
+const IDLE_VIEW = { status: "idle", pendingChanges: false, runningJobs: 0, startId: "start" } as const;
 const COMMAND = "checksum.sha256";
 
 const PROBES: Record<keyof UseCases, Probe> = {
@@ -182,6 +183,10 @@ const PROBES: Record<keyof UseCases, Probe> = {
     denied(await useCases.removePlugin.execute(OWNER_IDENTITY, PLUGIN, { deleteData: false })),
   cancelPluginChange: async (useCases) =>
     denied(await useCases.cancelPluginChange.execute(OWNER_IDENTITY, PLUGIN)),
+  getRestartState: async (useCases) => denied(await useCases.getRestartState.execute(OWNER_IDENTITY)),
+  requestRestart: async (useCases) =>
+    denied(await useCases.requestRestart.execute(OWNER_IDENTITY, "afterJobs")),
+  cancelRestart: async (useCases) => denied(await useCases.cancelRestart.execute(OWNER_IDENTITY)),
   invokePluginCommand: async (useCases) =>
     denied(
       await useCases.invokePluginCommand.execute(OWNER_IDENTITY, PLUGIN, COMMAND, {
@@ -324,6 +329,11 @@ async function build(decision: "allow" | "deny") {
       ...jobDeps,
       plugins,
       packages,
+      restart: {
+        view: () => IDLE_VIEW,
+        request: async () => ok(IDLE_VIEW),
+        cancel: async () => ok(IDLE_VIEW),
+      },
       pluginHosts: { stop: async () => undefined, call: async () => ok({ type: "none" }) as never },
       pluginAssets: new InMemoryPluginAssetReader().seed(`/plugins/${PLUGIN}`, "ui/index.html", "<p>"),
     }),

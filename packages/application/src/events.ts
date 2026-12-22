@@ -1,6 +1,6 @@
 import type { Job, JobId, JobProgress, UserId, VfsPath } from "@fdash/domain";
 import type { JobQuestion } from "./jobs.ts";
-import type { RestartState } from "./restart.ts";
+import type { RestartView } from "./restart.ts";
 
 /**
  * Events the core publishes. The transport forwards each only to the clients allowed to see it
@@ -9,7 +9,8 @@ import type { RestartState } from "./restart.ts";
  * use, and `plugins.changed` and `system.restart` to everyone.
  */
 export type CoreEvent =
-  | { readonly type: "job.updated"; readonly job: Job }
+  /** `holdReason`: a queued job waits because a restart is scheduled (brief 11.11). */
+  | { readonly type: "job.updated"; readonly job: Job; readonly holdReason?: "restart" }
   /** The job was removed from the list (discarded); clients drop it. */
   | { readonly type: "job.removed"; readonly jobId: JobId; readonly ownerId: UserId }
   | {
@@ -40,7 +41,7 @@ export type CoreEvent =
       readonly revision?: number;
     }
   /** The restart was scheduled, cancelled or is starting (brief 8.4); sent to every client. */
-  | { readonly type: "system.restart"; readonly state: RestartState }
+  | { readonly type: "system.restart"; readonly state: RestartView }
   /**
    * Mounted roots were closed while possibly in use (their plugin was disabled or removed, their
    * source file changed or vanished, the provider failed). Tabs showing them move to the folder of

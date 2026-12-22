@@ -4,7 +4,8 @@
 #   2. it starts healthy with a read-only root filesystem, /tmp as tmpfs, no-new-privileges and
 #      PUID/PGID, the files the server and a job worker write get that owner, and a built-in
 #      plugin works in its own host process (a zip opened as a folder);
-#   3. it starts healthy with `--user` instead (no root at all, PUID/PGID ignored);
+#   3. it starts healthy with `--user` instead (no root at all, PUID/PGID ignored) and comes back
+#      after a controlled restart (exit code 75 and the restart policy, brief 8.4);
 #   4. it refuses PUID 0;
 #   5. `docker stop` ends it cleanly (exit code 0) well within Docker's 10 s timeout.
 # Everything it creates is named fdash-check-<random> and removed at the end. No host port is
@@ -131,12 +132,32 @@ else
   stop_ms="-"
 fi
 
-# ---- 3. --user instead of PUID/PGID ----
+# ---- 3. --user instead of PUID/PGID, and a controlled restart ----
 started="$(date +%s%N)"
 docker run -d --name "$PREFIX-b" --read-only --tmpfs /tmp --user 1234:2345 --cap-drop ALL \
+  --restart unless-stopped \
   -e FDASH_ROOTS=data=/data -v "$CONFIG:/config" -v "$DATA:/data" "$IMAGE" >/dev/null
 if user_ms="$(wait_healthy "$PREFIX-b" "$started")"; then
   echo "Healthy after $user_ms ms with --user 1234:2345 and no capabilities"
+  # A controlled restart (brief 8.4) exits with code 75; the restart policy starts the container
+  # again, and the server answers with a new start id.
+  in_container "$PREFIX-b" '
+    const base = "http://127.0.0.1:8080/api/v1";
+    const headers = { "X-Fdash": "1", Origin: "http://127.0.0.1:8080", "Content-Type": "application/json" };
+    fetch(base + "/system/restart", { method: "POST", headers, body: JSON.stringify({ mode: "now" }) })
+      .then(async (response) => { if (!response.ok) throw new Error(`restart: ${response.status} ${await response.text()}`); })
+      .catch((error) => { console.error(String(error)); process.exit(1); });
+  ' || fail "the restart request failed"
+  restarted=no
+  for _ in $(seq 1 120); do
+    if [ "$(docker inspect -f '{{.RestartCount}}' "$PREFIX-b")" -ge 1 ]; then restarted=yes; break; fi
+    sleep 0.25
+  done
+  if [ "$restarted" = yes ] && wait_healthy "$PREFIX-b" "$(date +%s%N)" >/dev/null; then
+    echo "Restarted after a controlled restart (exit code 75) and healthy again"
+  else
+    fail "the container did not come back after a controlled restart"
+  fi
 else
   fail "the container started with --user did not become healthy"
 fi

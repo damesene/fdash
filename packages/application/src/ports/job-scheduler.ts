@@ -84,4 +84,6 @@ export interface JobScheduler {
 export interface LiveJob {
   readonly job: Job;
   readonly question?: JobQuestion;
+  /** A queued job held because a restart is scheduled (brief 11.11). */
+  readonly holdReason?: "restart";
 }
