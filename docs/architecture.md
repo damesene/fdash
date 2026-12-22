@@ -363,7 +363,8 @@ A restart follows the pure state model
   on both ends. A plugin process ends itself with SIGKILL (also when plugin code calls
   `process.exit`), because a normal exit can hang on the pending read of the binary pipe.
 - **API.** `GET /plugins`, `POST /plugins/:id/enable` and `POST /plugins/:id/disable` (idempotent,
-  access-checked by `ListPlugins`, `EnablePlugin` and `DisablePlugin`); disabling stops the host.
+  access-checked by `ListPlugins`, `EnablePlugin` and `DisablePlugin`); disabling stops the
+  plugin's work (`stopPluginWork`, see "Mounted roots and plugin operations").
   `plugins.changed` reaches every client over the WebSocket.
 
 ## Plugin commands and tasks (M5, layer 3)
@@ -502,8 +503,12 @@ As built (M5 layer 6):
   `RootResolver.setClientMounts` holds them, `sweep` (every 15 s in `main.ts`) closes unheld
   mounts after the grace period, and `mounts.closed` reaches only the connections that showed
   them. The web moves tabs in a closed mount to the folder holding the archive (`leaveMounts`).
-- Disabling a plugin cancels its tasks, closes its mounts (`closeMountsOf`, reason
-  `pluginUnavailable`) and stops its host.
+- A plugin that can no longer run has its work stopped by one function, `stopPluginWork`
+  (application, M5-6): its active tasks and the plan and download jobs that run its operations or
+  read its mounts are cancelled (`jobUsesPlugin`), its mounts close (`closeMountsOf`, reason
+  `pluginUnavailable`) and its host stops. `DisablePlugin` calls it, a removal that takes effect at
+  once too, and `create-core.ts` hands the host coordinator a `stoppingPluginDirectory`, so an
+  auto-disable after crashes and a handshake failure stop the same things.
 - Jobs. `planPluginsLaunch` lists the plugins a plan job needs (providers of every mount in its
   paths, plugins of its `pluginOperation` steps); the worker (protocol v4) starts one plugin
   sandbox process per plugin (`PlanSandboxes`), opens every mount up front through its own

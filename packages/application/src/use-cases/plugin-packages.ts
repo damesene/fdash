@@ -1,4 +1,5 @@
 import { type DomainError, domainError, err, ok, type Result, type UserIdentity } from "@fdash-app/domain";
+import { stopPluginWork } from "../plugins/plugin-shutdown.ts";
 import type { PluginView } from "../plugins.ts";
 import type {
   PluginChangeEffect,
@@ -87,7 +88,7 @@ export class RemovePlugin {
     if (!allowed.ok) return allowed;
     const packages = packagesOf(this.#deps);
     if (!packages.ok) return packages;
-    if (packages.value.changeEffect === "now") await this.#deps.pluginHosts.stop(pluginId);
+    if (packages.value.changeEffect === "now") await stopPluginWork(this.#deps, pluginId);
     const staged = await packages.value.stageRemove(pluginId, options);
     if (!staged.ok) return staged;
     return changed(this.#deps, packages.value, pluginId);

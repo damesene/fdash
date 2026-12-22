@@ -40,4 +40,10 @@ export interface DownloadScheduler {
    * since the epoch): their browser never fetched them. Answers how many.
    */
   expireUnclaimedDownloads(createdBefore: number): Promise<Result<number, DomainError>>;
+
+  /**
+   * A download job with what it runs (one `pluginOperation` step) as its plan, for finding the
+   * plugins and mounts it uses; the job unchanged when its run is not held here. Never saved.
+   */
+  planned(job: Job): Job;
 }

@@ -1,4 +1,14 @@
-import { createPluginTaskJob, type JobId, OWNER_IDENTITY, unwrap } from "@fdash-app/domain";
+import {
+  createPlan,
+  createPlanJob,
+  createPluginTaskJob,
+  type Job,
+  type JobId,
+  type Operation,
+  OWNER_IDENTITY,
+  type PlanId,
+  unwrap,
+} from "@fdash-app/domain";
 import { describe, expect, it } from "vitest";
 import { PluginManager } from "../plugins/plugin-manager.ts";
 import { FakeJobScheduler } from "../testing/fake-job-control.ts";
@@ -12,6 +22,7 @@ import {
 } from "../testing/plugin-fakes.ts";
 import { RecordingEventPublisher } from "../testing/recording-event-publisher.ts";
 import { RecordingLogger } from "../testing/recording-logger.ts";
+import { testPath as p } from "../testing/test-path.ts";
 import { DisablePlugin, EnablePlugin, ListPlugins } from "./plugins.ts";
 
 async function setup() {
@@ -70,6 +81,58 @@ describe("plugin use cases", () => {
     await task("other", "other", "running");
     unwrap(await new DisablePlugin(deps).execute(OWNER_IDENTITY, "checksum"));
     expect([...deps.scheduler.cancelled].sort()).toEqual(["queued", "running"]);
+  });
+
+  it("disabling cancels plan and download jobs that run the plugin's operations or read its mounts (M5-6)", async () => {
+    const { deps, jobs } = await setup();
+    const plan = (id: string, operations: readonly Operation[]) =>
+      createPlan({
+        id: id as PlanId,
+        title: id,
+        origin: { kind: "core" },
+        operations,
+        conflictPolicy: "skip",
+      });
+    const planJob = (id: string, operation: Operation, status: "queued" | "running" = "running") =>
+      jobs.save({
+        ...createPlanJob({
+          id: id as JobId,
+          ownerId: OWNER_IDENTITY.id,
+          plan: plan(id, [operation]),
+          now: 0,
+        }),
+        status,
+      });
+    const pack = (pluginId: string): Operation => ({
+      type: "pluginOperation",
+      pluginId,
+      operationId: "pack",
+      input: null,
+      inputs: [p("/media/a.txt")],
+      declaredOutputs: [p("/media/a.zip")],
+    });
+    await planJob("operation", pack("checksum"), "queued");
+    await planJob("other-operation", pack("other"));
+    await planJob("copy-out", {
+      type: "copy",
+      from: p("/media/a.zip//checksum.zip:/inside.txt"),
+      to: p("/media/out/inside.txt"),
+    });
+    await planJob("plain-copy", { type: "copy", from: p("/media/a.txt"), to: p("/media/b.txt") });
+    // A download job holds no plan; what it runs lives with the download scheduler (ADR-0033).
+    const { plan: _none, ...download } = createPlanJob({
+      id: "download" as JobId,
+      ownerId: OWNER_IDENTITY.id,
+      plan: plan("download", []),
+      now: 0,
+    });
+    await jobs.save({ ...download, kind: "download", status: "running" });
+    const downloads = {
+      planned: (job: Job): Job =>
+        job.id === "download" ? { ...job, plan: plan("d", [pack("checksum")]) } : job,
+    };
+    unwrap(await new DisablePlugin({ ...deps, downloads }).execute(OWNER_IDENTITY, "checksum"));
+    expect([...deps.scheduler.cancelled].sort()).toEqual(["copy-out", "download", "operation"]);
   });
 
   it("asks for `manage` on the plugin before changing it, and stops nothing for an unknown one", async () => {

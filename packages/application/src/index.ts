@@ -68,6 +68,7 @@ export type {
   PluginManifestInfo,
   PluginPermissions,
 } from "./plugins/plugin-manifest.ts";
+export { type PluginShutdownDeps, stoppingPluginDirectory } from "./plugins/plugin-shutdown.ts";
 export {
   PLUGIN_KV_LIMITS,
   PluginStore,
