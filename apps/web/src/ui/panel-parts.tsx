@@ -15,12 +15,13 @@ import {
 import {
   crumbsOf,
   cursorIndex as cursorIndexOf,
-  entryIcon,
   extensionOf,
+  type FileTypeTable,
   isWithin,
   itemCount,
   nameKey,
   type Row,
+  rowIcon,
   sameLocation,
   selectionSummary,
   type TabLocation,
@@ -31,6 +32,7 @@ import { useTranslation } from "react-i18next";
 import { errorText } from "../features/errors/error-text.ts";
 import { createFormatters, type Formatters } from "../features/panel/format.ts";
 import type { PanelView } from "../features/panel/use-panel-view.ts";
+import { useFileTypes } from "../features/plugins/use-file-types.ts";
 
 /** How a drop target looks while dragged items are over it. */
 export const DROP_OVER = "outline-2 -outline-offset-2 outline-drop-outline outline-dashed";
@@ -77,15 +79,19 @@ export function TabList(props: TabListProps) {
   const { t } = useTranslation();
   const { tab, view } = props;
   const formats = useFormatters(props.formats);
+  const fileTypes = useFileTypes();
   // Formatting every row is the costly part; it does not depend on the selection, which changes
   // with every Space or Insert. Marking selected rows afterwards is a cheap pass.
   const cells = useMemo(
     () =>
       view.rows.map(
         (row): FileListRow =>
-          toFileListRow(row, formats, { readOnly: t("panel.readOnly"), parent: t("panel.parentRow") }),
+          toFileListRow(row, formats, fileTypes, {
+            readOnly: t("panel.readOnly"),
+            parent: t("panel.parentRow"),
+          }),
       ),
-    [view.rows, formats, t],
+    [view.rows, formats, fileTypes, t],
   );
   const rows = useMemo(() => {
     if (tab.selection.length === 0) return cells;
@@ -268,9 +274,16 @@ export function tabIcon(location: TabLocation): { readonly icon?: "root" } {
   return location === null ? { icon: "root" } : {};
 }
 
+/** A row's icon as the list draws it: the core's kind, and a file type's own icon (OQ-7). */
+function iconOf(row: Row, fileTypes: FileTypeTable): Pick<FileListRow, "icon" | "iconSvg"> {
+  const { icon, fileType } = rowIcon(row, fileTypes);
+  return fileType === undefined ? { icon } : { icon, iconSvg: fileType.iconSvg };
+}
+
 function toFileListRow(
   row: Row,
   formats: Formatters,
+  fileTypes: FileTypeTable,
   texts: { readonly readOnly: string; readonly parent: string },
 ): FileListRow {
   const { readOnly } = texts;
@@ -280,7 +293,7 @@ function toFileListRow(
     return {
       ...parent,
       id: nameKey(row.name),
-      icon: entryIcon(row),
+      ...iconOf(row, fileTypes),
       selected: false,
       hidden: false,
       label: texts.parent,
@@ -294,7 +307,7 @@ function toFileListRow(
     size: row.kind === "file" && row.size !== undefined ? formats.size(row.size) : "",
     modified: row.kind === "root" ? "" : formats.date(row.mtimeMs),
     kind: row.kind,
-    icon: entryIcon(row),
+    ...iconOf(row, fileTypes),
     ...(row.childCount === undefined ? {} : { count: formats.count(row.childCount) }),
     selected: false,
     hidden: row.isHidden,

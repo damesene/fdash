@@ -156,6 +156,8 @@ recommendation with confidence, the default used if unanswered, and how hard it 
 - **Recommendation:** as above, confidence medium-high.
 - **Default without an answer:** as above, implemented in M5 (decided together with OQ-6).
 - **Cost of change later:** low until M5, medium once third-party plugins exist.
+- **Built 2026-12-22 (m5-plan item 17):** as above, with the built-in `plugins/file-types`; the
+  user's choice is resolved but not yet stored or edited (OQ-11).
 
 ## OQ-8: The right-button setting as a feature module (ADR-0031)
 
@@ -227,3 +229,46 @@ recommendation with confidence, the default used if unanswered, and how hard it 
 - **Decided 2026-12-22 (owner delegation, obvious case):** A. archive-zip 1.3.1 stores entries
   whose extension names an already compressed format (`plugins/archive-zip/src/zip/precompressed.ts`);
   B stays possible if users download unusual formats.
+
+## OQ-11: Where the user chooses a file type when plugins disagree (OQ-7)
+
+- **What and why:** OQ-7 puts the user's choice first when resolving a file type, and web-core
+  `resolveFileType` already takes it (extension to type id). Nothing stores or edits that choice
+  yet: with the built-in "File types" plugin alone there is never a choice to make, and a stored
+  setting needs a contract change (`UserSettingsDto`, stored settings format 4). Once a second
+  plugin declares types for the same extensions, the user needs a way to pick.
+- **Options:**
+  - A. A user setting `fileTypeChoices` (extension to type id), edited from the Info sheet's Type
+    row ("Change…", listing the types of every enabled plugin that matches the file, like "Open
+    with…" for viewers). Pros: chosen where the type is seen; mirrors `defaultViewers`. Cons: a
+    contract and stored format change; one more dialog.
+  - B. The same setting edited on the plugins page (per plugin: "Use its file types first").
+    Pros: one switch per plugin. Cons: coarse, cannot mix types of two plugins.
+  - C. No user choice: third-party plugins always win over the built-in one, ties by plugin id.
+- **Recommendation:** A, confidence medium; build it when the first third-party file type plugin
+  appears (Shelve may be one).
+- **Default without an answer:** C for now (what `resolveFileType` does without a choice); the
+  resolver keeps the parameter, so A adds only storage and UI.
+- **Cost of change later:** low (a settings field with a migration and one dialog; no plugin
+  contract change).
+
+## OQ-12: A viewer page that moves to another file (image viewer Next and Previous)
+
+- **What and why:** the built-in image viewer steps through the folder's images itself (it lists
+  the folder with `listDirectory` and reads each image through `file.url`). The frame protocol has
+  no way for a page to tell fdash which file it shows now, so the viewer dialog keeps the opened
+  file's name as its title, and the panel's cursor stays on that file when the viewer closes. The
+  page shows the current name and position in its own header.
+- **Options:**
+  - A. A frame RPC `viewer.showing { path }` (frame protocol 1, additive, capability `frame.v1`
+    unchanged or a new `frame.v1.showing`): the host checks the path is in the shown file's folder,
+    updates the dialog's title and, on close, puts the cursor on that file. Pros: the app and the
+    page agree; the cursor follows as in Total Commander's Lister. Cons: a contract change and the
+    viewer overlay must change the shown file without reloading the page.
+  - B. fdash drives Next and Previous (keys in the app, `file.show` to the page). Pros: the
+    order is the panel's own sort. Cons: every viewer must handle `file.show`; the keys must be
+    forwarded from the page.
+  - C. Leave it: the page's header names the file.
+- **Recommendation:** A, confidence medium.
+- **Default without an answer:** C (no contract change).
+- **Cost of change later:** low (an additive frame RPC and the overlay's state).

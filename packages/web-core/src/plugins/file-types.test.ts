@@ -1,7 +1,8 @@
 import type { PluginDto, PluginFileTypeDto } from "@fdash/contracts";
 import { describe, expect, it } from "vitest";
+import { entryRows } from "../listing/listing-view.ts";
 import { mimeTypeOf } from "./file-match.ts";
-import { fileTypeTable, resolveFileType } from "./file-types.ts";
+import { fileTypeTable, resolveFileType, rowIcon } from "./file-types.ts";
 
 function plugin(
   id: string,
@@ -65,5 +66,30 @@ describe("resolveFileType", () => {
     expect(mimeTypeOf("a.PNG")).toBe("image/png");
     expect(mimeTypeOf("a.weird")).toBeUndefined();
     expect(mimeTypeOf(".png")).toBeUndefined();
+  });
+});
+
+describe("rowIcon", () => {
+  const table = fileTypeTable([plugin("file-types", [{ id: "image", extensions: [".jpg"] }])]);
+  const row = (displayName: string, kind: "file" | "directory" | "symlink" = "file") => {
+    const [entry] = entryRows([
+      { path: { rootId: "m", segments: [displayName] }, displayName, kind, mtimeMs: 0, isHidden: false },
+    ]);
+    if (entry === undefined) throw new Error("no row");
+    return entry;
+  };
+
+  it("draws a file of a declared type with its type, others with the generic icons", () => {
+    expect(rowIcon(row("a.JPG"), table)).toMatchObject({ icon: "file", fileType: { id: "image" } });
+    expect(rowIcon(row("a.bin"), table)).toEqual({ icon: "file" });
+    expect(rowIcon(row("photos.jpg", "directory"), table)).toEqual({ icon: "folder" });
+    expect(rowIcon(row("link.jpg", "symlink"), table)).toEqual({ icon: "symlink" });
+  });
+
+  it("falls back to the generic file icon when the declaring plugin is not enabled", () => {
+    const failed = fileTypeTable([
+      plugin("file-types", [{ id: "image", extensions: [".jpg"] }], { status: "failed" }),
+    ]);
+    expect(rowIcon(row("a.jpg"), failed)).toEqual({ icon: "file" });
   });
 });

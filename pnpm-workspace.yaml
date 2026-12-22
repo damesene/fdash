@@ -7,3 +7,7 @@ packages:
 minimumReleaseAgeExclude:
   - globster@1.0.2
   - knip@6.57.0
+# pdf.js (the PDF viewer plugin) lists a native canvas for Node as an optional dependency; fdash
+# runs pdf.js in the browser only, so the native addon is never installed.
+overrides:
+  "pdfjs-dist>@napi-rs/canvas": "-"

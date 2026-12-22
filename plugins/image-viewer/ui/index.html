@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Image viewer</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        font-family: var(--fd-font-sans, system-ui, sans-serif);
+        font-size: var(--fd-font-size, 14px);
+        color: var(--fd-fg, CanvasText);
+        background: var(--fd-list-bg, Canvas);
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+      }
+      body {
+        display: flex;
+        flex-direction: column;
+      }
+      header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.25rem 0.5rem;
+        padding: 0.25rem 0.5rem;
+        border-bottom: 1px solid var(--fd-border, GrayText);
+        background: var(--fd-surface, Canvas);
+        color: var(--fd-muted-fg, GrayText);
+        font-size: 0.85em;
+      }
+      header p {
+        margin: 0;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      #position {
+        flex: 1;
+      }
+      .group {
+        display: flex;
+        align-items: center;
+        gap: 0.25rem;
+      }
+      button {
+        min-width: var(--fd-control-height, 2rem);
+        min-height: var(--fd-control-height, 2rem);
+        padding: 0 0.5rem;
+        border: 1px solid var(--fd-border, GrayText);
+        border-radius: var(--fd-radius-sm, 0.25rem);
+        background: var(--fd-surface, Canvas);
+        color: var(--fd-fg, CanvasText);
+        font: inherit;
+        cursor: pointer;
+      }
+      button:hover:not(:disabled) {
+        background: var(--fd-hover-bg, Canvas);
+      }
+      button:disabled {
+        color: var(--fd-muted-fg, GrayText);
+        cursor: default;
+      }
+      button:focus-visible,
+      main:focus-visible {
+        outline: 2px solid var(--fd-accent, Highlight);
+        outline-offset: -2px;
+      }
+      #notice {
+        color: var(--fd-fg, CanvasText);
+      }
+      main {
+        flex: 1;
+        min-height: 0;
+        overflow: auto;
+        display: flex;
+        touch-action: none;
+        user-select: none;
+      }
+      img {
+        margin: auto;
+        flex: none;
+        width: var(--image-width, auto);
+        height: var(--image-height, auto);
+        image-rendering: auto;
+      }
+      img.pixels {
+        image-rendering: pixelated;
+      }
+    </style>
+    <script type="module" src="../src/main.ts"></script>
+  </head>
+  <body>
+    <header>
+      <div class="group">
+        <button id="previous" type="button" aria-label="Previous image" disabled>‹</button>
+        <button id="next" type="button" aria-label="Next image" disabled>›</button>
+      </div>
+      <p id="position" role="status" aria-label="Position">Loading…</p>
+      <div class="group">
+        <button id="zoom-out" type="button" aria-label="Zoom out">−</button>
+        <button id="fit" type="button" aria-label="Fit to window">Fit</button>
+        <button id="actual" type="button" aria-label="Actual size">1:1</button>
+        <button id="zoom-in" type="button" aria-label="Zoom in">+</button>
+        <p id="zoom" role="status" aria-label="Zoom"></p>
+      </div>
+      <p id="notice" role="note" hidden></p>
+    </header>
+    <!-- biome-ignore lint/a11y/noNoninteractiveTabindex: the picture area takes the focus so the keyboard scrolls it and steps through the images (WCAG scrollable-region-focusable). -->
+    <main id="stage" tabindex="0">
+      <img id="image" alt="" draggable="false" />
+    </main>
+  </body>
+</html>

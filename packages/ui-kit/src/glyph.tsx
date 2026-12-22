@@ -1,5 +1,6 @@
 import { cn } from "./cn.ts";
 import { Icon, type IconName } from "./icons.tsx";
+import { MaskIcon } from "./mask-icon.tsx";
 
 /**
  * What a command's icon is drawn from (ADR-0026): an icon name, or a plugin command's look with
@@ -30,11 +31,7 @@ export function Glyph({ source, className }: { readonly source: IconSource; read
     source.svg === undefined ? (
       <Icon name={source.name} className="size-full" />
     ) : (
-      <span
-        data-testid="plugin-icon"
-        className="block size-full bg-current mask-(--fd-glyph-mask) mask-contain mask-center mask-no-repeat"
-        style={{ "--fd-glyph-mask": maskUrl(source.svg) }}
-      />
+      <MaskIcon svg={source.svg} />
     );
   return (
     <span aria-hidden="true" className={cn("relative inline-flex size-(--fd-icon-size) shrink-0", className)}>
@@ -51,9 +48,4 @@ export function Glyph({ source, className }: { readonly source: IconSource; read
       ) : null}
     </span>
   );
-}
-
-/** A CSS `url()` of the markup as a data URL (an image, so it can run nothing). */
-function maskUrl(svg: string): string {
-  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
 }

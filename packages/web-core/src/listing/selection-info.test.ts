@@ -37,7 +37,7 @@ describe("selectionInfo", () => {
         name: "a.mp3",
         path: { rootId: "media", segments: ["Music", "a.mp3"] },
         kind: "file",
-        type: "audio",
+        type: "file",
         size: 300,
         mtimeMs: 1000,
       },

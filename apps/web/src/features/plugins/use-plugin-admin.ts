@@ -1,14 +1,14 @@
 import type { PluginDto, StagedPluginDto } from "@fdash/contracts";
 import type { ClientResult, CoreClientError, UploadFile } from "@fdash/web-core";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
 import { useCallback, useState } from "react";
-import { callValue } from "../core-call.ts";
 import { useCoreClient } from "../core-client-context.tsx";
 import { errorText } from "../errors/error-text.ts";
 import type { PostMessage } from "../shell/use-status-messages.ts";
 import { restartQueryKey } from "../system/restart-keys.ts";
 import { pluginsQueryKey } from "./plugin-keys.ts";
+import { usePluginList } from "./use-plugin-list.ts";
 
 const NO_PLUGINS: readonly PluginDto[] = [];
 
@@ -21,10 +21,7 @@ const NO_PLUGINS: readonly PluginDto[] = [];
 export function usePluginAdmin(t: TFunction, notify: PostMessage) {
   const client = useCoreClient();
   const queryClient = useQueryClient();
-  const query = useQuery({
-    queryKey: pluginsQueryKey,
-    queryFn: async () => (await callValue(client.listPlugins())).plugins,
-  });
+  const query = usePluginList();
   const [staged, setStaged] = useState<StagedPluginDto | null>(null);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);

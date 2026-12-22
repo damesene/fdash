@@ -181,6 +181,9 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+overrides:
+  pdfjs-dist>@napi-rs/canvas: '-'
+
 importers:
 
   .:
@@ -459,6 +462,23 @@ importers:
       '@fdash/plugin-sdk':
         specifier: workspace:*
         version: link:../../packages/plugin-sdk
+
+  plugins/file-types: {}
+
+  plugins/image-viewer:
+    dependencies:
+      '@fdash/plugin-sdk':
+        specifier: workspace:*
+        version: link:../../packages/plugin-sdk
+
+  plugins/pdf-viewer:
+    dependencies:
+      '@fdash/plugin-sdk':
+        specifier: workspace:*
+        version: link:../../packages/plugin-sdk
+      pdfjs-dist:
+        specifier: 6.5.438
+        version: 6.5.438
 
   plugins/text-viewer:
     dependencies:
@@ -2348,6 +2368,10 @@ packages:
   path-scurry@3.0.3:
     resolution: {integrity: sha512-Ie3c3F+7WJOUCr0r8V8uEunY5Sj4PGFDoBZvFw7JmHJs/+H5GZK+GsIM8tHMcZy7c27Zj+U1NOcVzqlC7tBJpg==}
     engines: {node: 18 || 20 || >=22}
+
+  pdfjs-dist@6.5.438:
+    resolution: {integrity: sha512-vg8Pw1x+AFKy4AMDvhuWl5cOYV8d698UoEANoFFhc79hqXDnZQqnOXoxw3HG907WHOg1JYOvLhP756boddFxpA==}
+    engines: {node: '>=22.13.0 || >=24'}
 
   picocolors@1.1.1:
     resolution: {integrity: sha512-xceH2snhtb5M9liqDsmEw56le376mTZkEX/jEb/RxNFyegNul7eNslCXP9FDj/Lcu0X8KEyMceP2ntpaHrDEVA==}
@@ -4524,6 +4548,8 @@ snapshots:
     dependencies:
       lru-cache: 11.6.2
       minipass: 7.1.3
+
+  pdfjs-dist@6.5.438: {}
 
   picocolors@1.1.1: {}
 

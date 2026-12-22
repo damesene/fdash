@@ -1,6 +1,13 @@
 /** Plugin commands in the registry and the menus (brief 8.6), plugin pages and viewers (brief 8.7). */
 export { mimeTypeOf } from "./file-match.ts";
-export { type FileTypeTable, fileTypeTable, type ResolvedFileType, resolveFileType } from "./file-types.ts";
+export {
+  type FileTypeTable,
+  fileTypeTable,
+  type ResolvedFileType,
+  type RowIcon,
+  resolveFileType,
+  rowIcon,
+} from "./file-types.ts";
 export {
   FRAME_THEME_TOKENS,
   type FrameCallResult,
