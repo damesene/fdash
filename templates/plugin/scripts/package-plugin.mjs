@@ -1,5 +1,5 @@
 // Packs the built plugin into `<id>-<version>.fdash-plugin`, the zip archive fdash installs
-// (Settings > Plugins > Install): one folder `<id>/` with `manifest.json`, the build output in
+// ("Plugins…", "Install plugin…"): one folder `<id>/` with `manifest.json`, the build output in
 // `dist/` and the optional `icons/`, `assets/`, `README.md` and `LICENSE`. Sources, tests and
 // build configuration stay out. Checks first that every file the manifest names is in the package.
 //

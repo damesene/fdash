@@ -444,6 +444,10 @@ installed through the staging of the plugins page; built-in plugins ship as fold
   the SDK and contracts, installs them offline into a copy of the template outside the workspace,
   type-checks, tests, builds and packs it, then stages, confirms and applies the package with
   `FsPluginPackageManager` and runs its command in a real plugin host.
+- **Guide.** `docs/plugins.md` (brief 15.5); `tooling/architecture/src/plugin-guide.test.ts` keeps
+  its manifest reference equal to the manifest's JSON Schema (every field, the required flag), its
+  capability table equal to `PLUGIN_CAPABILITIES` and its SDK line list equal to
+  `PLUGIN_SDK_VERSIONS`.
 
 ## Mounted roots and plugin operations
 

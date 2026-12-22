@@ -11,5 +11,9 @@
       "types": "./dist/rules.d.ts",
       "default": "./dist/rules.js"
     }
+  },
+  "dependencies": {
+    "@fdash/contracts": "workspace:*",
+    "zod": "4.6.7"
   }
 }
