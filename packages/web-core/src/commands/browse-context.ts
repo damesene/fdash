@@ -11,6 +11,7 @@ import {
   type WorkspaceState,
 } from "../workspace/workspace-state.ts";
 import type { Command } from "./command-registry.ts";
+import type { TabMoveNote } from "./tab-place.ts";
 import type { ViewerControls } from "./viewer-controls.ts";
 
 /** What the read-only commands of the desktop UI work on, and the calls that leave the model. */
@@ -54,6 +55,11 @@ export interface BrowseContext {
    * live events never call it.
    */
   readonly reloaded?: (location: VfsPathDto | null) => void;
+  /**
+   * Tells the user where a tab went, or why it could not (the status line, read out by screen
+   * readers); absent in contexts that announce nothing.
+   */
+  readonly noteTabMove?: (note: TabMoveNote) => void;
   /** Turns a panel's path bar into a text field (the user types a path). */
   readonly editPath: (panel: PanelIndex) => void;
   /**

@@ -5,7 +5,8 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useDropState } from "../../../features/drag/drop-zones.ts";
 import { useTouchGestures } from "../../../features/gestures/use-touch-gestures.ts";
-import { stripTabs } from "../../strip-tabs.ts";
+import { useTabStripDrag } from "../../../features/tab-drag/use-tab-strip-drag.ts";
+import { allTabsMenu, stripTabs } from "../../strip-tabs.ts";
 import { panelElementId } from "./panel-element-id.ts";
 
 export interface PanelTabsProps {
@@ -28,6 +29,7 @@ export interface PanelTabsProps {
 /**
  * One panel's tab strip in the desktop header, above its panel (owner decision 2026-12-21). Its
  * tabs are drop targets of a drag (`DropZones`); the drag layer says which one is the target now.
+ * Its tabs are dragged to reorder them or onto the other strip (`useTabStripDrag`).
  */
 export function PanelTabs(props: PanelTabsProps) {
   const { t } = useTranslation();
@@ -41,6 +43,7 @@ export function PanelTabs(props: PanelTabsProps) {
       if (pressedTab !== null) props.onTabMenu(pressedTab);
     },
   });
+  const tabDrag = useTabStripDrag(`panel-${props.index}`, strip);
   const dropTabId =
     highlight?.kind === "tab" && props.panel.tabs.some((candidate) => candidate.id === highlight.tabId)
       ? highlight.tabId
@@ -65,6 +68,14 @@ export function PanelTabs(props: PanelTabsProps) {
         onTabClose={props.onTabClose}
         tabRef={(tabId, element) => zones.tab(tabId, element)}
         dropTabId={dropTabId}
+        allTabs={allTabsMenu(
+          t,
+          props.panel.tabs,
+          props.panel.activeTabId,
+          props.roots,
+          t("panel.allTabsOf", { panel: t(props.index === 0 ? "tabMenu.leftPanel" : "tabMenu.rightPanel") }),
+        )}
+        {...tabDrag}
       />
     </div>
   );

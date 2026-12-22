@@ -12,6 +12,7 @@ import { variant } from "./command-look.ts";
 import { CURSOR_COMMANDS, SELECTION_COMMANDS } from "./cursor-commands.ts";
 import { go, goParent, navigateIn } from "./navigation.ts";
 import { openFile } from "./open-file.ts";
+import { TAB_MOVE_COMMANDS } from "./tab-move-commands.ts";
 import { TAB_STRIP_COMMANDS } from "./tab-strip-commands.ts";
 
 const otherPanel = (panel: PanelIndex): PanelIndex => (panel === 0 ? 1 : 0);
@@ -128,6 +129,7 @@ export const BROWSE_COMMANDS: readonly BrowseCommand[] = [
   ...CURSOR_COMMANDS,
   ...SELECTION_COMMANDS,
   ...TAB_STRIP_COMMANDS,
+  ...TAB_MOVE_COMMANDS,
   ...([0, 1] as const).map(
     (panel): BrowseCommand => ({
       id: panel === 0 ? "root.chooseLeft" : "root.chooseRight",

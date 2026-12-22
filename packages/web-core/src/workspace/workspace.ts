@@ -5,6 +5,7 @@
 
 import { isParentName } from "../listing/parent-row-name.ts";
 import { leaveMounts } from "./mounts.ts";
+import { copyTab, moveTab } from "./tab-move.ts";
 import { replaceTabs, restoreTabs } from "./tab-replace.ts";
 import { trailAfter } from "./trail.ts";
 import {
@@ -116,6 +117,10 @@ function reduce(state: WorkspaceState, action: WorkspaceAction): WorkspaceState 
         return { ...panel, tabs, activeTabId: copy.id };
       });
     }
+    case "moveTab":
+      return moveTab(state, action);
+    case "copyTab":
+      return copyTab(state, action);
     case "replaceTabs":
       return replaceTabs(state, action);
     case "restoreTabs":

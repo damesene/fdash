@@ -7,6 +7,8 @@ import { FileTypeIcon } from "./file-type-icon.tsx";
 import { Icon } from "./icons.tsx";
 import { type MenuAnchor, pointAnchor } from "./menu.tsx";
 import { TAB_PRESS_FEEDBACK } from "./press-feedback.ts";
+import { TabInsertionMarker } from "./tab-insertion-marker.tsx";
+import { stripTabMark } from "./tab-strip-geometry.ts";
 import type { TabStripTab } from "./tab-strip-types.ts";
 
 export interface StripTabProps {
@@ -29,6 +31,10 @@ export interface StripTabProps {
   readonly onMenu?: ((tabId: string, anchor?: MenuAnchor) => void) | undefined;
   readonly onClose?: ((tabId: string) => void) | undefined;
   readonly tabRef?: ((tabId: string, element: HTMLElement | null) => void) | undefined;
+  /** A dragged tab would go before or after this one: the insertion marker on that side. */
+  readonly insertion?: "before" | "after" | undefined;
+  /** The tab being dragged (drawn faded). */
+  readonly dragged?: boolean;
 }
 
 /**
@@ -37,7 +43,11 @@ export interface StripTabProps {
  * active one joins its path row below, in the active panel tinted with an accent line on top; its
  * frame draws it. With a finger the strip is finger-high, so the tab is a finger-high target. The close
  * button is the ui-kit `EmbeddedButton` after the tab in the frame (a tab's content is
- * presentational); every closable tab keeps its footprint, so showing it moves nothing. It shows
+ * presentational). A tab's width never depends on it (owner decision 2026-12-22): the frame is a
+ * grid as wide as an invisible copy of the tab's bold text (`TabSizer`, within the tab's minimum
+ * and maximum width), and the tab, which adds no width of its own (`contain: inline-size`), gets
+ * what the button leaves; so a lone tab that becomes closable keeps its width and, with a mouse,
+ * its name gets narrower (with a finger the width keeps room for the button, `TabSizer`). Showing or hiding the button on hover moves nothing either. It shows
  * on the active tab, and with a mouse on a hovered one; a locked tab or a panel's last one has
  * none, a locked one shows a lock instead.
  */
@@ -48,9 +58,11 @@ export function StripTab(props: StripTabProps) {
   return (
     // The tab's frame: the browser tab, holding the tab and its close button.
     <div
+      {...stripTabMark(tab.id)}
       className={cn(
-        "flex shrink-0",
+        "grid shrink-0 grid-cols-[minmax(0,1fr)_auto] grid-rows-1 min-w-(--fd-tab-min-width) max-w-(--fd-tab-max-width)",
         EMBEDDED_HOST,
+        props.dragged === true && "opacity-60",
         // Desktop: the frame is the browser tab, from a little below the strip's top to its bottom line.
         "fine:mt-1 fine:items-stretch fine:rounded-t-md fine:border fine:border-b-0 fine:border-transparent",
         selected ? "fine:border-tab-border fine:bg-tab-active-bg" : "fine:hover:bg-hover-bg",
@@ -70,6 +82,7 @@ export function StripTab(props: StripTabProps) {
         TAB_PRESS_FEEDBACK.frame,
       )}
     >
+      <TabSizer tab={tab} canClose={!tab.locked && props.onClose !== undefined} />
       {/* A roving item of the strip: the tab stop's tab has `tabIndex` 0, the others -1. */}
       <RovingFocus.Item asChild tabStopId={tab.id} active={selected}>
         <Button
@@ -98,7 +111,8 @@ export function StripTab(props: StripTabProps) {
             props.onMenu(tab.id, pointAnchor(event.clientX, event.clientY));
           }}
           className={cn(
-            "h-auto max-w-(--fd-tab-max-width) min-w-(--fd-tab-min-width) flex-1 gap-1.5 self-stretch rounded-none border-0 bg-transparent px-3 hover:bg-transparent focus-visible:ring-inset [-webkit-touch-callout:none]",
+            // In the grid's first column, adding no width (the sizer gives the frame its width).
+            "col-start-1 row-start-1 h-auto min-w-0 gap-1.5 self-stretch rounded-none border-0 bg-transparent px-3 [contain:inline-size] hover:bg-transparent focus-visible:ring-inset [-webkit-touch-callout:none]",
             "fine:justify-start fine:py-key-pad",
             // Phone: as tall as a control in the middle of the strip; its target reaches the strip's height.
             "coarse:h-control coarse:self-center",
@@ -126,14 +140,40 @@ export function StripTab(props: StripTabProps) {
         </Button>
       </RovingFocus.Item>
       {closable ? (
-        <EmbeddedButton
-          icon="dismiss"
-          label={props.closeLabel(tab.label)}
-          reveal={selected ? "always" : "hover"}
-          onClick={() => props.onClose?.(tab.id)}
-        />
+        <span className="col-start-2 row-start-1 flex self-stretch">
+          <EmbeddedButton
+            icon="dismiss"
+            label={props.closeLabel(tab.label)}
+            reveal={selected ? "always" : "hover"}
+            onClick={() => props.onClose?.(tab.id)}
+          />
+        </span>
       ) : null}
+      {props.insertion === undefined ? null : <TabInsertionMarker side={props.insertion} />}
     </div>
+  );
+}
+
+/**
+ * The tab's width: an invisible copy of what it shows, its text bold, across both columns of the
+ * frame's grid; the tab and its close button lie over it. Hidden from assistive technology.
+ */
+function TabSizer({ tab, canClose }: { readonly tab: TabStripTab; readonly canClose: boolean }) {
+  const text = `${tab.start ?? ""}${tab.middle ?? ""}${tab.text ?? tab.label}`;
+  return (
+    <span
+      aria-hidden="true"
+      className="invisible col-span-2 col-start-1 row-start-1 flex min-w-0 items-center gap-1.5 overflow-hidden px-3 font-semibold whitespace-nowrap"
+    >
+      {tab.icon === undefined ? <span>{text}</span> : <span className="block size-[1lh] shrink-0" />}
+      {tab.locked ? <span className="block size-[0.85lh] shrink-0" /> : null}
+      {/*
+       * With a finger only the shown tab has its close button, whose target reaches far over the
+       * name: there the width keeps room for it on every tab that may get one, so the name stays
+       * whole and clear of the target. With a mouse the button takes its room from the name.
+       */}
+      {canClose ? <span className="hidden w-(--fd-embedded-size) shrink-0 coarse:block" /> : null}
+    </span>
   );
 }
 

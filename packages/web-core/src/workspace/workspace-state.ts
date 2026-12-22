@@ -59,6 +59,15 @@ export interface WorkspaceState {
   readonly activePanel: PanelIndex;
 }
 
+/**
+ * A place between a panel's tabs: before the tab now at `index` of `panel` (the tabs as they are,
+ * a tab being moved there included), its tab count for the end.
+ */
+export interface TabSlot {
+  readonly panel: PanelIndex;
+  readonly index: number;
+}
+
 /** A tab to create: its id and where it starts. */
 export interface NewTab {
   readonly id: string;
@@ -85,6 +94,22 @@ export type WorkspaceAction =
   | { readonly type: "closeOtherTabs"; readonly tabId: string }
   /** Opens a copy of `tabId` (folder, history, view options; not the lock) right after it. */
   | { readonly type: "duplicateTab"; readonly tabId: string; readonly id: string }
+  /**
+   * Moves tab `tabId` with its whole state to `slot` (`tab-move.ts`): reordered in its panel or
+   * moved to the other one; it becomes its panel's active tab and its panel the active one.
+   * `emptyTab` is the tab a panel left without tabs gets; without it its last tab stays.
+   */
+  | {
+      readonly type: "moveTab";
+      readonly tabId: string;
+      readonly slot: TabSlot;
+      readonly emptyTab?: { readonly id: string; readonly defaults: TabDefaults };
+    }
+  /**
+   * Opens a copy of `tabId` at `slot` as `tab.copyToOther` does (folder, cursor and view options),
+   * shown in its panel; the active panel stays.
+   */
+  | { readonly type: "copyTab"; readonly tabId: string; readonly id: string; readonly slot: TabSlot }
   /**
    * Replaces the unlocked tabs of both panels (opening a saved tab set, `tab-replace.ts`). Each
    * panel keeps its locked tabs and gets the tabs given after them (a folder a locked tab shows is

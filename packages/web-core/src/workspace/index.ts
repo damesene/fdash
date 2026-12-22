@@ -14,6 +14,14 @@ export {
   stripNeighbour,
   stripTabIds,
 } from "./single-layout.ts";
+export {
+  insertionMarker,
+  type StripTabBox,
+  type TabDropOutcome,
+  type TabInsertion,
+  tabDropOutcome,
+  tabSlotAt,
+} from "./tab-move.ts";
 export { isWithin } from "./trail.ts";
 export { HISTORY_LIMIT, workspaceReducer } from "./workspace.ts";
 export * from "./workspace-layout.ts";
@@ -37,6 +45,7 @@ export {
   sameName,
   type TabDefaults,
   type TabLocation,
+  type TabSlot,
   type TabState,
   type ViewMode,
   type WorkspaceAction,
