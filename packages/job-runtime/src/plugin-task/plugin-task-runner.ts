@@ -9,6 +9,7 @@ import {
 import type {
   ChoiceAnswer,
   ChoiceQuestion,
+  HttpClient,
   ManagedProcess,
   PluginStoreRequest,
   ProcessSpec,
@@ -23,6 +24,7 @@ import {
 } from "@fdash/contracts";
 import { type DomainError, domainError, type JobProgress } from "@fdash/domain";
 import { registryScope, TaskFiles } from "./task-files.ts";
+import { serveHttpFetch } from "./task-http.ts";
 
 type PluginTaskJob = Extract<WorkerJob, { kind: "pluginTask" }>;
 
@@ -45,6 +47,8 @@ export interface PluginTaskEnvironment {
   /** The plugin's `kv` and `settings`, served by the server. */
   readonly store: (request: PluginStoreRequest) => Promise<RuntimeOutcome>;
   readonly log: (level: "debug" | "info" | "warn" | "error", message: string) => void;
+  /** Makes the task's `http.fetch` requests; without it they answer `unsupported`. */
+  readonly http?: HttpClient;
 }
 
 export type PluginTaskOutcome =
@@ -57,7 +61,8 @@ export type PluginTaskOutcome =
  * own (the plugin process entry, Node permission model: read access to the application and the
  * plugin's folder only, no writes, no network, no children), in the worker's process group so it
  * dies with the worker; says `hello` with context `task`, calls `tasks.run` and serves the host
- * imports a task has: `log`, `kv`, `settings`, read-only `files`, `job.progress` and `job.ask`.
+ * imports a task has: `log`, `kv`, `settings`, read-only `files`, `job.progress`, `job.ask` and
+ * `http.fetch` to the hosts of its network permission (made by the worker, brief 8.8).
  * Cancelling the job sends `$/cancel`; the supervisor's escalation kills worker and sandbox.
  */
 export async function runPluginTask(
@@ -123,6 +128,13 @@ export async function runPluginTask(
         return undefined;
       case "job.ask":
         return ask(params.question as pluginRuntime.Question);
+      case "http.fetch":
+        return serveHttpFetch(params.request as pluginRuntime.HttpRequest, {
+          http: env.http,
+          allowlist: job.network,
+          signal: env.signal,
+          openStream: () => child.openStream(),
+        });
       default: {
         const request = storeRequestOf(method, params);
         if (request === undefined) {

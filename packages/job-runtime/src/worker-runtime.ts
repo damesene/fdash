@@ -8,6 +8,7 @@ import {
   toPathDto,
 } from "@fdash/adapters-node";
 import type {
+  HttpClient,
   JobAnswer,
   ManagedProcess,
   MessageTransport,
@@ -55,6 +56,8 @@ export interface WorkerRuntimeOptions {
   readonly spawn?: (spec: ProcessSpec) => ManagedProcess;
   readonly setTimeout?: (callback: () => void, ms: number) => unknown;
   readonly clearTimeout?: (handle: unknown) => void;
+  /** Makes plugin tasks' `http.fetch` requests (brief 8.8); without it they answer `unsupported`. */
+  readonly http?: HttpClient;
 }
 
 /** Completed steps are sent in batches: when this many are waiting, or every flush interval. */
@@ -261,6 +264,7 @@ export class WorkerRuntime {
             },
             store: (request) => this.#store.request(request),
             log: (level, message) => sandboxes.log(job.task.pluginId, level, message),
+            ...(this.#options.http === undefined ? {} : { http: this.#options.http }),
           },
     );
     this.#store.close();

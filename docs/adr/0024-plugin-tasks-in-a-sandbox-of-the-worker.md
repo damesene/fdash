@@ -47,5 +47,7 @@ model for both.
 - Supersedes the part of ADR-0010 that sends plugin tasks no roots and has the supervisor serve
   their files; its intent (plugin code learns no roots, reads only what it may) holds.
 - The same sandbox serves provider and operation code in later layers (ADR-0013).
-- A plugin task costs two processes. Reading inside mounts, `outputs` and `http` in tasks come
-  later and answer `unsupported` until then.
+- A plugin task costs two processes. Reading inside mounts and `outputs` in tasks come later and
+  answer `unsupported` until then. `http` came with m5-plan item 20 (2026-12-22): the worker makes
+  a task's `http.fetch` within the manifest's `permissions.network`, so the sandbox keeps no
+  network (`docs/architecture.md` "HTTP in tasks").

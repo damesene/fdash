@@ -31,6 +31,8 @@ export const PLUGIN_CAPABILITIES = [
   "jobs.drafts",
   // API 0.3 (ADR-0033): an operation with the `download` role streams its file to a browser.
   "operation.download",
+  // Tasks reach the hosts of the manifest's `permissions.network` over `http.fetch` (brief 8.8).
+  "http.fetch",
 ] as const;
 
 export const PluginCapabilitySchema = z.enum(PLUGIN_CAPABILITIES);

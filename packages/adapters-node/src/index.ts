@@ -7,6 +7,7 @@ export {
   toInstanceConfig,
 } from "./config/load-config.ts";
 export { type EventListener, InProcessEventBus } from "./events/in-process-event-bus.ts";
+export { FetchHttpClient } from "./http/fetch-http-client.ts";
 export { AllowAllAccessPolicy } from "./identity/allow-all-access-policy.ts";
 export { SingleUserIdentityProvider } from "./identity/single-user-identity-provider.ts";
 export { ForkPluginHostPool, type ForkPluginHostPoolOptions } from "./plugins/fork-plugin-host-pool.ts";

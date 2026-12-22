@@ -344,6 +344,14 @@ A restart follows the pure state model
   goes back to the server, which stores a plan for the preview and the report (`job_reports`,
   `GET /jobs/:id/report`). Recovery marks tasks of removed plugins `notResumable`; disabling a
   plugin cancels its tasks.
+- **HTTP in tasks** (brief 8.8). A task's `http.fetch` is made by the worker, never by the sandbox
+  (which has no network): `PluginTasks.prepare` passes the manifest's `permissions.network` in the
+  `pluginTask` start (`network`, worker protocol 7), job-runtime `serveHttpFetch` checks the URL
+  (`networkAllows`: `http:` or `https:`, no credentials, a listed host on the scheme's default port
+  or on its listed port, `*.domain` for subdomains) and calls the `HttpClient` port
+  (`FetchHttpClient` in adapters-node, wired by `apps/worker`; no redirects followed, 30 s default
+  and 120 s maximum timeout, aborted with the job). The body goes to the plugin on a binary
+  stream. A request body is text only; the plugin host context answers `unsupported`.
 - **Web.** The enabled plugins' commands are registered as `plugin.<command id>` (their own titles
   and icons, `fromPlugin`) and listed in the file menu and in More (`MenuState.pluginCommandIds`)
   while their `when` clause holds; `usePlugins` runs them and shows the plan preview (Run or

@@ -332,6 +332,7 @@ describe("WorkerRuntime", () => {
         plugin: { id: "p", version: "1.0.0", directory: "/plugins/p", serverEntry: "server.js" },
         caller: { userId: "owner", displayName: "Owner" },
         roots: [],
+        network: [],
         sandbox: { entry: "/app/plugin-host.js", runtimeArgs: [], readPaths: ["/app"] },
         hello: { hostVersion: "test", sdkVersions: ["0.1.0"], capabilities: ["tasks"] },
       },

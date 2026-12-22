@@ -22,7 +22,7 @@ import { PlanSchema } from "../plans.ts";
  * Messages between the server (supervisor side) and a job worker process over the IPC channel.
  * Both sides validate every message; an invalid message is a protocol error and the worker is killed.
  */
-export const WORKER_PROTOCOL_VERSION = 6;
+export const WORKER_PROTOCOL_VERSION = 7;
 
 /**
  * The `protocolVersion` a peer announces in its first message (`ready` from the worker, `start`
@@ -212,6 +212,11 @@ export const WorkerJobSchema = z.discriminatedUnion("kind", [
     /** Who the task acts for (ADR-0020); `user`-scoped storage belongs to this user. */
     caller: RuntimeCallerSchema,
     roots: z.array(WorkerRootSchema),
+    /**
+     * Hosts the task may reach over `http.fetch` (manifest `permissions.network`, protocol 7): the
+     * worker makes the request, the sandbox itself has no network.
+     */
+    network: z.array(z.string().min(1)),
     sandbox: WorkerPluginSandboxSchema,
     hello: WorkerHelloSchema,
   }),

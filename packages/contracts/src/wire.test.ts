@@ -304,12 +304,16 @@ describe("worker IPC protocol", () => {
             provider: { type: "local", osPath: "/data" },
           },
         ],
+        network: ["api.themoviedb.org"],
         sandbox: { entry: "/app/plugin-host.js", runtimeArgs: [], readPaths: ["/plugins/p"] },
         hello: { hostVersion: "1.0.0", sdkVersions: ["0.1.0"], capabilities: ["tasks"] },
       },
       heartbeatIntervalMs: 2000,
     };
     expect(SupervisorToWorkerSchema.safeParse(task).success).toBe(true);
+    // Protocol 7: the hosts of the manifest's network permission travel with every task.
+    const { network: _network, ...withoutNetwork } = task.job;
+    expect(SupervisorToWorkerSchema.safeParse({ ...task, job: withoutNetwork }).success).toBe(false);
     const { sandbox: _sandbox, ...withoutSandbox } = task.job;
     expect(SupervisorToWorkerSchema.safeParse({ ...task, job: withoutSandbox }).success).toBe(false);
   });

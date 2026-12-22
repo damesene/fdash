@@ -5,6 +5,7 @@ export type { Clock } from "./clock.ts";
 export type { DownloadFile, DownloadScheduler } from "./download-scheduler.ts";
 export type { EventPublisher } from "./event-publisher.ts";
 export type { FileWatcher, Unsubscribe } from "./file-watcher.ts";
+export type { HttpClient, HttpRequest, HttpResponse } from "./http-client.ts";
 export type { IdGenerator } from "./id-generator.ts";
 export type { IdentityProvider, RequestMeta } from "./identity-provider.ts";
 export type { JobListFilter, JobLogEntry, JobRepository } from "./job-repository.ts";

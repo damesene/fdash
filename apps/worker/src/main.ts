@@ -1,4 +1,9 @@
-import { connectToParent, ForkProcessLauncher, LocalRootRegistry } from "@fdash/adapters-node";
+import {
+  connectToParent,
+  FetchHttpClient,
+  ForkProcessLauncher,
+  LocalRootRegistry,
+} from "@fdash/adapters-node";
 import { WorkerRuntime } from "@fdash/job-runtime";
 
 /**
@@ -36,6 +41,8 @@ new WorkerRuntime({
   spawn: (spec) => launcher.spawn(spec),
   setTimeout: (callback, ms) => setTimeout(callback, ms),
   clearTimeout: (handle) => clearTimeout(handle as NodeJS.Timeout),
+  // Plugin tasks' `http.fetch` (brief 8.8): the worker makes the request, the sandbox has no network.
+  http: new FetchHttpClient(),
   // Capabilities were probed by the server; the worker uses them as they are.
   roots: (roots) =>
     new LocalRootRegistry(

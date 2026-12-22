@@ -104,6 +104,7 @@ export class PluginTasks implements PluginTaskSupport {
     return ok({
       plugin: spec.value,
       readableRoots,
+      network: [...view.value.permissions.network],
       caller: { userId: job.ownerId, displayName: job.ownerId },
     });
   }
