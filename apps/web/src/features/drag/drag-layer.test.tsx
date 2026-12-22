@@ -158,6 +158,8 @@ function setup(left: VfsPathDto = src, touchDrop: TouchDropPreference = { settin
     onSpringLoad: vi.fn(),
     onUpload: vi.fn(),
     onDragFrom: vi.fn(),
+    onTabDrop: vi.fn(),
+    onTabDragStart: vi.fn(),
   };
   renderWithApp(
     <Layer {...props}>

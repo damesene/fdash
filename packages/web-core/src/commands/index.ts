@@ -55,6 +55,7 @@ export {
   TAB_MENU_COMMANDS,
   type TabMenuContext,
 } from "./tab-commands.ts";
+export { placeTab, type TabMoveNote, type TabPlaceContext, type TabPlacement } from "./tab-place.ts";
 export {
   type PlatformInfo,
   WEB_PLATFORM,

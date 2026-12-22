@@ -1,6 +1,7 @@
 /**
  * Scrolling a container while something is dragged near its top or bottom edge (the phone drag of
- * files, `use-edge-scroll.ts` in the app): the closer the pointer is to the edge, or the further
+ * files, `use-edge-scroll.ts` in the app), or near a tab strip's left or right end (the same step
+ * with x, left and right; `tab-strip-scroll.ts`): the closer the pointer is to the edge, or the further
  * past it, the faster the container scrolls, so a row can be dragged to a place off screen.
  */
 

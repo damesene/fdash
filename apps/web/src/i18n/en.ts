@@ -22,6 +22,9 @@ export const EN = {
     editPath: "Edit path",
     pathInput: "Path",
     newTab: "New tab",
+    allTabs: "All tabs",
+    /** The All tabs button of a desktop panel's strip. */
+    allTabsOf: "All {{panel}} tabs",
     closeTab: "Close {{title}}",
     locked: "locked",
     roots: "Roots",
@@ -169,6 +172,12 @@ export const EN = {
     lock: "Lock tab",
     unlock: "Unlock tab",
     homeSet: "Home folder set.",
+    /** Where a tab went (owner decision 2026-12-22), in the status line. */
+    moved: "Tab moved to position {{position}} of {{count}} in the {{panel}}",
+    copied: "Tab copied to position {{position}} of {{count}} in the {{panel}}",
+    full: "The {{panel}} already has {{max}} tabs",
+    leftPanel: "left panel",
+    rightPanel: "right panel",
   },
   pathMenu: {
     copied: "Path copied.",
@@ -683,6 +692,9 @@ export const EN = {
       closeOthers: "Close other tabs",
       closeAll: "Close all tabs",
       copyToOther: "Copy tab to other panel",
+      moveLeft: "Move tab left",
+      moveRight: "Move tab right",
+      moveToOther: "Move tab to other panel",
       duplicate: "Duplicate tab",
       setHome: "Set as home",
     },

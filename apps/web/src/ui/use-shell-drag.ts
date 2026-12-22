@@ -1,7 +1,9 @@
 import {
   type DeviceSettings,
   type Platform,
+  placeTab,
   SPRING_LOAD_TICK_MS,
+  type TabPlaceContext,
   type WorkspaceState,
 } from "@fdash-app/web-core";
 import { type RefObject, useState } from "react";
@@ -24,6 +26,10 @@ interface ShellDragInput {
   readonly environment: DragEnvironment | undefined;
   /** The device settings ("Drop on touch", the last drop menu choice) and how to store them. */
   readonly device: { readonly settings: DeviceSettings; readonly save: (settings: DeviceSettings) => void };
+  /** The command context: a dropped tab is placed in it (web-core `placeTab`). */
+  readonly context: () => TabPlaceContext;
+  /** The shell's menus: a finger dragging a tab closes the tab menu its long-press opened. */
+  readonly menus: { readonly setMenu: (menu: null) => void };
 }
 
 /**
@@ -60,6 +66,8 @@ export function useShellDrag(input: ShellDragInput): Omit<DragLayerProps, "child
     },
     onTransfer: (drop) => void drops.transferNow(drop),
     onUpload: (dir, dropped) => void drops.uploadDropped(dir, dropped),
+    onTabDrop: (placement) => placeTab(input.context(), placement),
+    onTabDragStart: () => input.menus.setMenu(null),
     onDragFrom: ({ panel, name }) => {
       store.dispatch({ type: "focusPanel", panel });
       store.dispatch({ type: "setCursor", name });

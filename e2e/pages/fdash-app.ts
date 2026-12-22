@@ -20,6 +20,7 @@ import { SettingsDialog } from "./settings-dialog.ts";
 import { ShortcutsDialog } from "./shortcuts-dialog.ts";
 import { SingleLayout } from "./single-layout.ts";
 import { StatusMessages } from "./status-messages.ts";
+import { TabMoves } from "./tab-moves.ts";
 import { TouchDrag } from "./touch-drag.ts";
 import { ViewerTimeline } from "./viewer-timeline.ts";
 import { Viewers } from "./viewers.ts";
@@ -57,6 +58,8 @@ export class FdashApp {
   readonly clipboard: ClipboardDrafts;
   readonly picker: FolderPicker;
   readonly menus: CommandMenus;
+  /** Dragging and moving tabs, and strips with more tabs than fit. */
+  readonly tabMoves: TabMoves;
   /** The single layout (narrow windows, phones). */
   readonly single: SingleLayout;
   /** Drag and drop with a finger in the single layout, and its drop menu. */
@@ -99,6 +102,7 @@ export class FdashApp {
     this.clipboard = new ClipboardDrafts(page, this.jobs);
     this.picker = new FolderPicker(page);
     this.menus = new CommandMenus(page);
+    this.tabMoves = new TabMoves(page);
     this.single = new SingleLayout(page);
     this.touchDrag = new TouchDrag(page, this.single);
     this.fit = new PageFit(page);

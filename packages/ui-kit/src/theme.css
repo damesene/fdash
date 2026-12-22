@@ -45,6 +45,7 @@
   --color-tab-border: var(--fd-tab-border);
   --color-tab-separator: var(--fd-tab-separator);
   --color-tab-accent: var(--fd-tab-accent);
+  --color-tab-insert: var(--fd-tab-insert);
   --color-pathbar-bg: var(--fd-pathbar-bg);
   --color-pathbar-active-bg: var(--fd-pathbar-active-bg);
   --color-columns-bg: var(--fd-columns-bg);
@@ -197,6 +198,8 @@
     --fd-tab-separator: var(--fd-border);
     --fd-tab-accent: var(--fd-accent);
     --fd-tab-accent-line: inset 0 var(--fd-tab-accent-width) 0 var(--fd-tab-accent);
+    /* Where a dragged tab will go (owner decision 2026-12-22): a bar at the edge of a tab. */
+    --fd-tab-insert: var(--fd-accent);
     --fd-pathbar-bg: light-dark(var(--fd-palette-gray-100), var(--fd-palette-gray-850));
     --fd-pathbar-active-bg: light-dark(var(--fd-palette-blue-100), var(--fd-palette-blue-900));
     --fd-columns-bg: light-dark(var(--fd-palette-gray-50), var(--fd-palette-gray-900));
@@ -335,6 +338,13 @@
     --fd-tab-min-width: 110px;
     --fd-tab-max-width: 190px;
     --fd-tab-accent-width: 2px;
+    /*
+     * A dragged tab's insertion marker is this wide; where a strip hides tabs past an end, a fade
+     * this wide covers that end (a tab scrolled into view stays clear of it; read in px by
+     * `tab-strip-scroll.ts`).
+     */
+    --fd-tab-insert-width: 3px;
+    --fd-tab-fade-width: 24px;
     /*
      * An icon button embedded in a tab or a job tile (`EmbeddedButton`): its visible footprint
      * (the icon and a small gap) and its target, a square centred on it that its host clips.

@@ -181,6 +181,8 @@ export function AppShell({
     files,
     environment: dragEnvironment,
     device: { settings: shape.deviceSettings, save: shape.saveDeviceSettings },
+    context: shell.context,
+    menus,
   });
   const panels = usePanelHandlers({
     t,

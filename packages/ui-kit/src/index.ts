@@ -112,6 +112,7 @@ export {
 } from "./status-line.tsx";
 export { StatusMessage, type StatusMessageProps } from "./status-message.tsx";
 export { TabStrip, type TabStripProps, type TabStripTab } from "./tab-strip.tsx";
+export { type StripGeometry, stripGeometry, stripTabAt } from "./tab-strip-geometry.ts";
 export type { TileAction } from "./tile-action.tsx";
 export { TitleBar, type TitleBarProps } from "./title-bar.tsx";
 export {

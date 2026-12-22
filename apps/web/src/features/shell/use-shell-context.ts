@@ -50,6 +50,7 @@ import type { SettingsPatch } from "../settings/use-settings.ts";
 import { useRestartActions, useRestartState } from "../system/use-restart.ts";
 import { useViewers } from "../viewers/use-viewers.ts";
 import type { WorkspaceStore } from "../workspace/workspace-store.ts";
+import { tabMoveText } from "./tab-move-text.ts";
 import type { StatusMessages } from "./use-status-messages.ts";
 
 type Rows = readonly [readonly Row[], readonly Row[]];
@@ -212,6 +213,10 @@ export function useShellContext(deps: ShellContextDeps) {
           ? t("panel.rootsReloaded")
           : t("panel.reloaded", { path: formatPathText(location) }),
       ),
+    noteTabMove: (note) => {
+      const { text, kind } = tabMoveText(t, note);
+      deps.status.post(text, kind);
+    },
     editPath: deps.editPath,
     showInfo: deps.showInfo,
     openContextMenu: deps.openContextMenu,

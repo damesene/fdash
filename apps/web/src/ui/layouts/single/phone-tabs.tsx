@@ -5,7 +5,8 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useDropState } from "../../../features/drag/drop-zones.ts";
 import { useTouchGestures } from "../../../features/gestures/use-touch-gestures.ts";
-import { stripTabs } from "../../strip-tabs.ts";
+import { useTabStripDrag } from "../../../features/tab-drag/use-tab-strip-drag.ts";
+import { allTabsMenu, stripTabs } from "../../strip-tabs.ts";
 
 export interface PhoneTabsProps {
   readonly workspace: WorkspaceState;
@@ -25,7 +26,8 @@ export interface PhoneTabsProps {
  * The single layout's one tab strip for both panels' tabs, in the phone header after the app menu
  * (owner decision 2026-12-21); it scrolls sideways when the tabs do not fit. While items are
  * dragged, its tabs are drop targets that spring open; the drag layer says which one is under the
- * finger.
+ * finger. A long-press on a tab opens its menu; moving the finger on drags the tab along the strip,
+ * across the separator into the other panel too (`useTabStripDrag`).
  */
 export function PhoneTabs(props: PhoneTabsProps) {
   const { t } = useTranslation();
@@ -39,6 +41,7 @@ export function PhoneTabs(props: PhoneTabsProps) {
       if (pressedTab !== null) props.onTabMenu(pressedTab);
     },
   });
+  const tabDrag = useTabStripDrag("single", strip);
   // The strip's tabs in order, the second panel's first one after the separator.
   const items = singleTabStrip(workspace);
   const shownTabs = items.flatMap((item) => {
@@ -71,6 +74,8 @@ export function PhoneTabs(props: PhoneTabsProps) {
         onTabClose={props.onTabClose}
         tabRef={(tabId, element) => zones.tab(tabId, element)}
         dropTabId={highlight?.kind === "tab" ? highlight.tabId : null}
+        allTabs={allTabsMenu(t, shownTabs, activeTab(workspace).id, props.roots)}
+        {...tabDrag}
       />
     </div>
   );

@@ -1,10 +1,13 @@
 import * as RovingFocus from "@radix-ui/react-roving-focus";
 import { type FocusEvent, useEffect, useRef, useState } from "react";
+import { AllTabsButton } from "./all-tabs-button.tsx";
 import { NO_BROWSER_MENU } from "./browser-menu-guard.ts";
 import { cn } from "./cn.ts";
 import { IconButton } from "./icon-button.tsx";
 import { Icon } from "./icons.tsx";
-import type { MenuAnchor } from "./menu.tsx";
+import type { MenuAnchor, MenuItem } from "./menu.tsx";
+import { STRIP_SEPARATOR_MARK } from "./tab-strip-geometry.ts";
+import { useStripScroll } from "./tab-strip-scroll.ts";
 import { StripTab } from "./tab-strip-tab.tsx";
 import type { TabStripTab } from "./tab-strip-types.ts";
 import { NO_DRAG_REGION } from "./window-region.ts";
@@ -49,6 +52,17 @@ export interface TabStripProps {
   readonly tabRef?: (tabId: string, element: HTMLElement | null) => void;
   /** The tab a dragged selection is over (drawn as the drop target). */
   readonly dropTabId?: string | null;
+  /** Where a dragged tab would go: the insertion marker before or after a tab. */
+  readonly insertion?: { readonly tabId: string; readonly side: "before" | "after" } | null;
+  /** The tab being dragged (drawn faded). */
+  readonly draggedTabId?: string | null;
+  /** Something is dragged: a pointer resting near an end of the strip scrolls it. */
+  readonly edgeScroll?: boolean;
+  /**
+   * The "All tabs" button at the strip's end, shown while tabs do not all fit: its name (also the
+   * menu's) and the menu's items (ids are tab ids; choosing one activates it, `onActivate`).
+   */
+  readonly allTabs?: { readonly label: string; readonly items: readonly MenuItem[] };
 }
 
 /**
@@ -73,8 +87,44 @@ function useTabStop(activeTabId: string) {
  * Tabs are switched with the keymap (Alt+, and Alt+.) or the pointer, and the strip is a WAI-ARIA
  * tab list (audit 2026-12-21): one tab stop, the active tab; Left and Right (Home and End) move
  * focus between the tabs, Enter or Space activates the focused one, Tab goes on to what follows.
+ *
+ * More tabs than fit (owner decision 2026-12-22): the strip scrolls sideways (a vertical mouse
+ * wheel too), keeps the active tab in view, fades an end that hides tabs, and offers "All tabs" at
+ * its end; while something is dragged it scrolls near its ends (`useStripScroll`).
  */
 export function TabStrip(props: TabStripProps) {
+  const [list, setList] = useState<HTMLElement | null>(null);
+  const tabsKey = props.tabs.map((tab) => tab.id).join(" ");
+  const hidden = useStripScroll(list, props.activeTabId, tabsKey, props.edgeScroll === true);
+  const fade = "pointer-events-none absolute inset-y-0 w-(--fd-tab-fade-width) from-tabs-bg to-transparent";
+  return (
+    <div className={cn("flex min-w-0 self-stretch", NO_DRAG_REGION)}>
+      <div className="relative flex min-w-0">
+        <StripList {...props} listRef={setList} />
+        {hidden.start ? (
+          <span
+            aria-hidden="true"
+            data-testid="tab-strip-hidden-start"
+            className={cn(fade, "left-0 bg-linear-to-r")}
+          />
+        ) : null}
+        {hidden.end ? (
+          <span
+            aria-hidden="true"
+            data-testid="tab-strip-hidden-end"
+            className={cn(fade, "right-0 bg-linear-to-l")}
+          />
+        ) : null}
+      </div>
+      {hidden.overflow && props.allTabs !== undefined ? (
+        <AllTabsButton label={props.allTabs.label} items={props.allTabs.items} onSelect={props.onActivate} />
+      ) : null}
+    </div>
+  );
+}
+
+/** The tab list itself: the strip's scroll area. */
+function StripList(props: TabStripProps & { readonly listRef: (element: HTMLElement | null) => void }) {
   // The tab a pointer went down on, until the press reaches the strip itself (it bubbles there).
   const pressedTab = useRef<string | null>(null);
   const tabStop = useTabStop(props.activeTabId);
@@ -91,12 +141,13 @@ export function TabStrip(props: TabStripProps) {
       tabIndex={undefined}
     >
       <div
+        ref={props.listRef}
         role="tablist"
         aria-label={props.label}
         aria-orientation="horizontal"
         onBlur={tabStop.onBlur}
         className={cn(
-          "flex min-w-0 items-center self-stretch overflow-x-auto overflow-y-hidden [scrollbar-width:none] fine:items-stretch",
+          "flex min-w-0 items-center self-stretch overflow-x-auto overflow-y-hidden select-none [scrollbar-width:none] fine:items-stretch",
           // With a finger the strip is finger-high, so a tab and its close button are finger-sized targets.
           "coarse:h-strip coarse:gap-(--fd-control-gap) coarse:px-1",
           // It sits in the header, the window's title bar (`TitleBar`): it scrolls, so no drag region.
@@ -116,6 +167,7 @@ export function TabStrip(props: TabStripProps) {
             tab.separatorBefore === true ? (
               <span
                 key={`${tab.id}-separator`}
+                {...STRIP_SEPARATOR_MARK}
                 className="mx-1 h-5 w-0.75 shrink-0 self-center bg-border"
                 aria-hidden="true"
               />
@@ -133,6 +185,8 @@ export function TabStrip(props: TabStripProps) {
                 tab.separatorBefore !== true
               }
               dropTarget={props.dropTabId === tab.id}
+              insertion={props.insertion?.tabId === tab.id ? props.insertion.side : undefined}
+              dragged={props.draggedTabId === tab.id}
               lockedLabel={props.lockedLabel}
               closeLabel={props.closeLabel}
               onActivate={props.onActivate}

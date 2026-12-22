@@ -25,6 +25,7 @@ import {
 import { type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { PanelView } from "../panel/use-panel-view.ts";
+import { TabDragLayer, type TabDragLayerProps } from "../tab-drag/tab-drag-layer.tsx";
 import type { DragEnvironment, DroppedItems } from "./drag-environment.ts";
 import { LongPressDragSensor, MouseDragSensor, sensorOptions } from "./drag-sensors.ts";
 import { type DirectDrop, type Dragged, startOf } from "./dragged.ts";
@@ -70,6 +71,10 @@ export interface DragLayerProps {
   readonly onUpload: (targetDir: VfsPathDto, items: Promise<DroppedItems>) => void;
   /** A mouse drag started on a row outside the selection: that row moves (the cursor goes there). */
   readonly onDragFrom: (row: { readonly panel: PanelIndex; readonly name: EntryNameDto }) => void;
+  /** A tab was dropped on a strip (a tab drag, `TabDragLayer`): move or copy it there. */
+  readonly onTabDrop: TabDragLayerProps["onDrop"];
+  /** A finger began dragging a tab: the menu its long-press opened closes. */
+  readonly onTabDragStart: () => void;
   readonly children: ReactNode;
 }
 
@@ -259,7 +264,14 @@ export function DragLayer(props: DragLayerProps) {
         onDragEnd={end}
         onDragCancel={finish}
       >
-        {props.children}
+        <TabDragLayer
+          workspace={props.workspace}
+          environment={props.environment}
+          onDrop={props.onTabDrop}
+          onTouchDragStart={props.onTabDragStart}
+        >
+          {props.children}
+        </TabDragLayer>
         {dragged === null || over === null || cancelled ? null : (
           <DragBadge
             mode={mode}

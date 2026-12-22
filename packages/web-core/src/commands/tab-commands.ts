@@ -13,6 +13,7 @@ import type { BrowseContext } from "./browse-context.ts";
 import type { CommandIcon } from "./command-icons.ts";
 import type { Command } from "./command-registry.ts";
 import { navigateIn } from "./navigation.ts";
+import { placeTab } from "./tab-place.ts";
 
 export interface TabMenuContext extends BrowseContext {
   /** Makes `path` the user's home folder (settings); `null` makes the roots overview home. */
@@ -76,19 +77,12 @@ export const TAB_MENU_COMMANDS: readonly TabCommand[] = [
     id: "tab.copyToOther",
     titleKey: "commands.tab.copyToOther",
     icon: "tabToOther",
-    // A new tab in the other panel on the same folder, shown there; the keyboard stays here.
-    run: ({ workspace, dispatch, newTabId }) => {
-      const tab = activeTab(workspace);
-      const here = workspace.activePanel;
-      dispatch({
-        type: "openTab",
-        panel: otherPanel(here),
-        id: newTabId(),
-        location: tab.location,
-        defaults: { sort: tab.sort, viewMode: tab.viewMode, showHidden: tab.showHidden },
-        cursor: tab.cursor,
-      });
-      dispatch({ type: "focusPanel", panel: here });
+    // A new tab at the end of the other panel on the same folder, shown there; the keyboard stays
+    // here (`copyTab`, as a Ctrl-drop of the tab on that strip).
+    run: (context) => {
+      const panel = otherPanel(context.workspace.activePanel);
+      const slot = { panel, index: context.workspace.panels[panel].tabs.length };
+      placeTab(context, { tabId: activeTab(context.workspace).id, slot, copy: true });
     },
   },
   {
@@ -124,6 +118,9 @@ export const TAB_MENU_COMMAND_IDS: readonly string[] = [
   "tab.closeOthers",
   "tab.closeAll",
   "tab.copyToOther",
+  "tab.moveToOther",
+  "tab.moveLeft",
+  "tab.moveRight",
   "tab.duplicate",
   "tab.toggleLock",
   "tab.setHome",
