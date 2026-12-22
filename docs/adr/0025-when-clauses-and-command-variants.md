@@ -1,6 +1,6 @@
 # ADR-0025: When clauses and command variants
 
-- **Status:** Proposed
+- **Status:** Accepted (owner decision 2026-12-21, decisions-log 2026-12-21; as-built details decided under owner delegation, 2026-12-22)
 - **Date:** 2026-12-21
 
 ## Context
@@ -61,7 +61,8 @@ import `web-core`. The parser therefore cannot live in `web-core` alone.
    command (the keyboard shortcuts page, the action bar page) use the command's own look. Id and
    keys never change. Built-in variants: `view.toggleHidden` ("Hide hidden files", eye-off while
    shown) and `tab.toggleLock` ("Lock tab" or "Unlock tab", which replaces a special case in the
-   app shell).
+   app shell). `jobs.togglePin` keeps its fixed title: no job state is among the context keys yet
+   (owner decision, decisions-log 2026-12-21).
 
 ## Alternatives considered
 
@@ -81,7 +82,7 @@ import `web-core`. The parser therefore cannot live in `web-core` alone.
 ## Consequences
 
 - The brief's web-core folder line ("when-clause parser and evaluator") is met for evaluation;
-  parsing moves to `contracts`. Brief 8.6 can name the module when the owner confirms.
+  parsing moves to `contracts`. Brief 8.6, 11.1 and 15.2 name the module (2026-12-22).
 - Plugin authors get errors with positions at load time; `docs/plugins.md` (M5 L7) documents the
   language from this ADR.
 - New context keys are appended to `WHEN_CONTEXT_KEYS` and computed in `whenContext`; the types

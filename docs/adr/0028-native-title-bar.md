@@ -1,6 +1,6 @@
 # ADR-0028: Native title bar: the header as the window's title bar
 
-- **Status:** Proposed
+- **Status:** Accepted (owner decision, decisions-log 2026-12-21)
 - **Date:** 2026-12-21
 
 ## Context

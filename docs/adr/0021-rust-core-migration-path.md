@@ -1,6 +1,6 @@
 # ADR-0021: A migration path to a Rust core, kept open but not taken
 
-- **Status:** Proposed
+- **Status:** Accepted (decided under owner delegation, 2026-12-22)
 - **Date:** 2026-12-20
 
 ## Context
