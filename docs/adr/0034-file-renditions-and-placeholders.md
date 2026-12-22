@@ -68,6 +68,23 @@ WebAssembly codecs for any size and more formats (first checking whether a JavaS
 load its own `.wasm` before L8), then more providers (audio cover art, a PDF's first page, a video
 frame).
 
+## Amendment: content probe (decided under owner delegation, 2026-12-22)
+
+Some extensions are ambiguous (`.ts` is MPEG transport stream video or TypeScript) and some files
+have none (`README`, `LICENSE`, logs). A file type may therefore also declare content rules,
+declaratively in the manifest, never as plugin code:
+
+- `magic`: bytes at offsets (MPEG-TS: `0x47` at 0, 188 and 376; JPEG, PNG, PDF, ZIP likewise);
+- `text`: a core rule: no NUL byte, valid UTF-8 (or Latin-1) and almost no control characters in
+  the first bytes, as `git` and `file` decide.
+
+The core reads at most the first 8 KiB and evaluates the rules itself; no plugin runs. It probes
+when a file is opened (Enter, tap, F3, "Open with…") and in Info, and in the list only for visible
+rows whose extension is ambiguous or missing, in the same batch request as the placeholders. The
+result is cached under the same file identity key as renditions. A content match outranks an
+extension match; without a match the extension decides as today. The File types page shows the
+content rules. Delivered with renditions phase 1; until then `.ts` stays with the text viewer.
+
 ## Alternatives considered
 
 - **Plugin-registered HTTP functions** (a plugin declares its own endpoint, the core forwards
