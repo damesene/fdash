@@ -12,7 +12,7 @@ describe("crash policy (brief 8.10)", () => {
     expect(second).toEqual({ history: [0, MINUTE], retryAt: MINUTE + 5_000, disable: false });
     const third = recordFailure(second.history, 2 * MINUTE, DEFAULT_CRASH_POLICY);
     expect(third.disable).toBe(true);
-    expect(third.retryAt).toBe(2 * MINUTE + 30_000);
+    expect(third.retryAt).toBe(2 * MINUTE + 5_000);
   });
 
   it("forgets failures older than the window", () => {
@@ -31,7 +31,7 @@ describe("crash policy (brief 8.10)", () => {
         let history: readonly number[] = [];
         for (const now of sorted) {
           const verdict = recordFailure(history, now, DEFAULT_CRASH_POLICY);
-          if (verdict.retryAt - now > 30_000) return false;
+          if (verdict.retryAt - now > 5_000) return false;
           if (verdict.disable !== verdict.history.length >= 3) return false;
           history = verdict.history;
         }

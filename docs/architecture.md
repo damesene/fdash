@@ -344,7 +344,7 @@ A restart follows the pure state model
 - **Hosts.** `PluginHostCoordinator` (application) owns the lifecycle policy: lazy activation on the
   first call (start, handshake, `activate`), the per-call timeout (a timeout kills the host and counts
   as a failure), idle shutdown (`sweepIdle`, run every 30 s by `main.ts`), restart with backoff (the
-  next call after 1 s, 5 s, 30 s starts the host again; calls during the backoff fail fast with
+  next call after 1 s, then 5 s, starts the host again; calls during the backoff fail fast with
   reason `restarting`) and auto-disable after 3 failures within 10 minutes (brief 8.10).
   `ForkPluginHostPool` (adapters-node) does process mechanics only: one `apps/plugin-host` process
   per plugin under `--permission` (read access to the host code and the plugin folder, no writes,
@@ -395,7 +395,7 @@ A restart follows the pure state model
   plugin cancels its tasks.
 - **HTTP in tasks** (brief 8.8). A task's `http.fetch` is made by the worker, never by the sandbox
   (which has no network): `PluginTasks.prepare` passes the manifest's `permissions.network` in the
-  `pluginTask` start (`network`, worker protocol 7), job-runtime `serveHttpFetch` checks the URL
+  `pluginTask` start (`network`, worker protocol 7 and later), job-runtime `serveHttpFetch` checks the URL
   (`networkAllows`: `http:` or `https:`, no credentials, a listed host on the scheme's default port
   or on its listed port, `*.domain` for subdomains) and calls the `HttpClient` port
   (`FetchHttpClient` in adapters-node, wired by `apps/worker`; no redirects followed, 30 s default
@@ -485,8 +485,8 @@ mounts through the `PluginVfsProviderFactory` port; the pure mount table keeps t
 client, a job or a nested mount holds them. A `pluginOperation` plan step lets plugin code write
 only its declared outputs (declared `file` or `directory` in the manifest) through core streams into
 partial files announced with `stepStarted` and renamed into place when complete, so a kill never
-deletes a finished output (STATUS C-70; the `partialFile` and `outputDone` worker messages are
-reserved and never sent, OQ-15). In a job, plugin code runs in a plugin
+deletes a finished output (STATUS C-70; the former `partialFile` and `outputDone` worker messages
+were removed, OQ-15 A, worker protocol 8). In a job, plugin code runs in a plugin
 sandbox process started by the worker (ADR-0013). Plugin UI is a plain HTML page in a sandboxed
 iframe that talks to fdash only through validated `postMessage` RPC (`FRAME_RPC`) and reads files
 through short-lived capability URLs. Plugins and fdash negotiate capabilities in a handshake

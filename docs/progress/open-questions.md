@@ -327,6 +327,8 @@ recommendation with confidence, the default used if unanswered, and how hard it 
 - **Default without an answer:** C (no behaviour change; the policy comment says so).
 - **Cost of change later:** low (one constant and one brief sentence).
 
+- **Decided (owner delegation 2026-12-22): A.** Two restarts (1 s, 5 s), the third failure disables; brief 8.10 reworded.
+
 ## OQ-15: `partialFile` and `outputDone` in the worker protocol (review M5-15)
 
 - **What and why:** brief 7.3 (and 5.3) lists the worker messages `partialFile` and `outputDone` for plugin
@@ -342,3 +344,5 @@ recommendation with confidence, the default used if unanswered, and how hard it 
   (the review found architecture.md describing `outputDone` as in use).
 - **Default without an answer:** B (no protocol change).
 - **Cost of change later:** low (two schema entries, two handlers, one protocol version).
+
+- **Decided (owner delegation 2026-12-22): A.** Both messages removed, worker protocol 8.

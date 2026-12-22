@@ -77,8 +77,8 @@ path (startup) while keeping the owner's workflow (no rebuild) intact.
   core opens into partial files and renames atomically. Operations run as worker steps with progress,
   heartbeat and cancellation. Manifests declare operations (with `output: "file" | "directory"` and a
   JSON Schema form) and commands that build the plans; command keys are recommendations owned by the
-  keymap, in canonical chord form. A finished output is reported with `outputDone` and no longer
-  treated as partial; directories a failed step created are removed when empty.
+  keymap, in canonical chord form. A finished output is renamed into place from the partial file
+  announced with `stepStarted` (`outputDone` was removed, OQ-15 A); directories a failed step created are removed when empty.
 - **Plugin UI in sandboxed iframes.** The React-and-import-map web extension is replaced: a plugin
   ships plain HTML pages for slots (viewer, side panel), shown in `<iframe sandbox="allow-scripts">`
   from the same origin via `CoreClient.pluginAssetUrl`. All communication is `postMessage` wrapped by

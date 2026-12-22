@@ -128,8 +128,7 @@ export interface WorkerHandle {
  *   each mount chain (the archive's own root first). Plugin code (mount providers, `pluginOperation`
  *   steps) never runs in the worker: the worker starts a plugin sandbox process for it (ADR-0013),
  *   which reads only what the worker serves it and writes only through the worker. Plugin operation
- *   outputs use `stepStarted` partial files (STATUS C-70); `partialFile` and `outputDone` are
- *   reserved and stay protocol errors (OQ-15).
+ *   outputs use `stepStarted` partial files (STATUS C-70).
  * - A `download` job's worker announces its file's stream once (`download`), which is handed on as
  *   the `download` event; a second one, or one of another kind of job, is a protocol error.
  * - Steps completed in earlier attempts reach the worker page by page, as it asks (F-07).

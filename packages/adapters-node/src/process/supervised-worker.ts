@@ -211,11 +211,6 @@ export class SupervisedWorker implements WorkerHandle {
         return ok();
       case "download":
         return this.#download.announce(message.stream, this.#listener);
-      case "partialFile":
-      case "outputDone":
-        return err(
-          domainError("PROTOCOL_ERROR", "Reserved worker messages (partialFile, outputDone) are never sent"),
-        );
     }
   }
 

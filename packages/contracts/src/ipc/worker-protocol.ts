@@ -22,7 +22,7 @@ import { PlanSchema } from "../plans.ts";
  * Messages between the server (supervisor side) and a job worker process over the IPC channel.
  * Both sides validate every message; an invalid message is a protocol error and the worker is killed.
  */
-export const WORKER_PROTOCOL_VERSION = 7;
+export const WORKER_PROTOCOL_VERSION = 8;
 
 /**
  * The `protocolVersion` a peer announces in its first message (`ready` from the worker, `start`
@@ -304,31 +304,6 @@ export const WorkerToSupervisorSchema = z.discriminatedUnion("type", [
      * a protocol error, so a worker cannot make the server delete an arbitrary file.
      */
     partial: VfsPathSchema.optional(),
-  }),
-  /**
-   * Reserved, never sent (STATUS C-70, OQ-15): plugin operation outputs use `stepStarted` partial
-   * files; the supervisor refuses this message as a protocol error.
-   *
-   * A further temporary file of the running step: one per output a `pluginOperation` writes
-   * (`.fdash-partial-<jobId>-<seq>-<part>`). Same deletion rule as `stepStarted.partial`; its location
-   * must satisfy `isPartialLocationAllowed` for one of the step's declared outputs (next to a file
-   * output, anywhere below a directory output; G18).
-   */
-  z.object({ type: z.literal("partialFile"), ref: z.string().min(1), path: VfsPathSchema }),
-  /**
-   * Reserved, never sent (STATUS C-70, OQ-15): the supervisor refuses this message as a protocol
-   * error.
-   *
-   * One output of a running `pluginOperation` is final: its partial file was renamed into place, so
-   * the supervisor stops tracking it (a later kill leaves the finished output alone). For a directory
-   * output, `createdDirectories` lists the directories the step created; if the step fails they are
-   * removed again when empty, so an aborted unpack leaves no empty folder tree behind.
-   */
-  z.object({
-    type: z.literal("outputDone"),
-    ref: z.string().min(1),
-    output: VfsPathSchema,
-    createdDirectories: z.array(VfsPathSchema).optional(),
   }),
   z.object({ type: z.literal("stepsDone"), steps: z.array(WorkerStepSchema).min(1) }),
   /**

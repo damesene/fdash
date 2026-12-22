@@ -1,11 +1,8 @@
 /**
- * When a crashed plugin host may start again and when the plugin is disabled (brief 8.10): restart
- * with backoff 1 s, 5 s, 30 s; three failures within 10 minutes disable it. A failure is a crash, a
- * protocol error, or a call that hung until its timeout. Pure: the coordinator keeps the history.
- *
- * With the defaults the third failure disables the plugin, so only the 1 s and 5 s delays ever
- * apply; the 30 s step is kept as the brief states it and takes effect only with a larger
- * `maxFailures` (M5-22, open question OQ-14).
+ * When a crashed plugin host may start again and when the plugin is disabled (brief 8.10): two
+ * restarts, after 1 s and 5 s; the third failure within 10 minutes disables it (OQ-14 A). A failure
+ * is a crash, a protocol error, or a call that hung until its timeout. Pure: the coordinator keeps
+ * the history.
  */
 export interface CrashPolicy {
   /** Delay before the n-th failure in the window may restart (the last entry repeats). */
@@ -16,7 +13,7 @@ export interface CrashPolicy {
 }
 
 export const DEFAULT_CRASH_POLICY: CrashPolicy = {
-  backoffMs: [1_000, 5_000, 30_000],
+  backoffMs: [1_000, 5_000],
   windowMs: 10 * 60_000,
   maxFailures: 3,
 };

@@ -119,13 +119,15 @@ describe("plugin operations on the wire", () => {
       },
     };
     expect(SupervisorToWorkerSchema.safeParse(start).success).toBe(true);
+    // Plugin operation outputs use `stepStarted` partial files (STATUS C-70); the former
+    // `partialFile` message is gone from the protocol (OQ-15 A).
     expect(
       WorkerToSupervisorSchema.safeParse({
         type: "partialFile",
         ref: "0:a",
         path: pathDto("/media/out/.fdash-partial-job-1-0-2"),
       }).success,
-    ).toBe(true);
+    ).toBe(false);
   });
 });
 
