@@ -1,10 +1,4 @@
-import {
-  formatPathText,
-  formatSegmentDisplay,
-  type RootDto,
-  type TabSetDto,
-  type VfsPathDto,
-} from "@fdash/contracts";
+import { formatPathText, formatSegmentDisplay, type RootDto, type VfsPathDto } from "@fdash/contracts";
 import { Button, ChoiceList, Dialog, FieldGroup, FormError } from "@fdash/ui-kit";
 import { parentOf, sameLocation } from "@fdash/web-core";
 import { useQuery } from "@tanstack/react-query";
@@ -23,7 +17,6 @@ export interface FolderPickerProps {
   readonly roots: readonly RootDto[];
   /** Groups of folders feature modules offer (the bookmarks), after the roots. */
   readonly groups: readonly FolderGroup[];
-  readonly tabSets: readonly TabSetDto[];
   readonly onChoose: (path: VfsPathDto) => void;
   readonly onCancel: () => void;
 }
@@ -109,14 +102,6 @@ function Start(props: FolderPickerProps & { readonly onOpen: (path: VfsPathDto) 
       />
       {props.groups.map((group) => (
         <FolderButtons key={group.id} label={group.label} folders={group.folders} onOpen={props.onOpen} />
-      ))}
-      {props.tabSets.map((set) => (
-        <FolderButtons
-          key={set.id}
-          label={t("picker.tabSet", { name: set.name })}
-          folders={[...set.panels[0], ...set.panels[1]].map((path) => ({ path, name: formatPathText(path) }))}
-          onOpen={props.onOpen}
-        />
       ))}
     </>
   );

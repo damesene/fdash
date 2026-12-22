@@ -85,7 +85,6 @@ export const WsServerMessageSchema = z.discriminatedUnion("type", [
   envelope("plugins.changed", z.object({})),
   envelope("settings.changed", z.object({ revision: z.int().nonnegative() })),
   /** A saved tab set was stored (with its new `revision`) or deleted (no `revision`): reload the list. */
-  envelope("tabSets.changed", z.object({ id: IdSchema, revision: z.int().positive().optional() })),
   /**
    * Per-user data of a feature changed (ADR-0032): a document (`revision`), a collection item stored
    * (`id` and `revision`) or deleted (`id` only). Reload the key when the revision is newer than the

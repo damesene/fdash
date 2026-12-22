@@ -4,7 +4,7 @@ import type { RestartState } from "./restart.ts";
 
 /**
  * Events the core publishes. The transport forwards each only to the clients allowed to see it
- * (G23): job, settings, tab set and per-user data events to their owner's connections, `fs.changed` to
+ * (G23): job, settings and per-user data events to their owner's connections, `fs.changed` to
  * connections watching that folder, `mounts.closed` to connections that hold one of the roots in
  * use, and `plugins.changed` and `system.restart` to everyone.
  */
@@ -28,13 +28,6 @@ export type CoreEvent =
   | { readonly type: "fs.changed"; readonly path: VfsPath }
   | { readonly type: "plugins.changed" }
   | { readonly type: "settings.changed"; readonly userId: UserId; readonly revision: number }
-  /** A saved tab set was stored (`revision` set) or deleted (no `revision`). */
-  | {
-      readonly type: "tabSets.changed";
-      readonly userId: UserId;
-      readonly id: string;
-      readonly revision?: number;
-    }
   /**
    * A feature's per-user data changed (ADR-0032): a document (`revision`), an item stored (`id` and
    * `revision`) or deleted (`id` only).

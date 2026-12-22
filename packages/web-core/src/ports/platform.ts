@@ -41,8 +41,9 @@ export interface Platform {
   /** The current time in milliseconds since the epoch (the UI's clock; tests set it). */
   readonly now: () => number;
   /**
-   * A fresh random id, a version 4 UUID (idempotency keys, new tab sets). Not a security token:
-   * the browser falls back to a non-cryptographic source where Web Crypto is missing entirely.
+   * A fresh random id, a version 4 UUID (idempotency keys, new items of a module's collection).
+   * Not a security token: the browser falls back to a non-cryptographic source where Web Crypto
+   * is missing entirely.
    */
   readonly newId: () => string;
 }

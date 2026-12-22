@@ -12,7 +12,7 @@ afterEach(cleanup);
 describe("the shell's modules", () => {
   it("do nothing while every module is switched off: typing, narrowing and the panel foot", () => {
     const store = new WorkspaceStore();
-    const { result } = renderHookWithApp(() => useModules(store, []));
+    const { result } = renderHookWithApp(() => useModules(store, () => "id", []));
     expect(() => result.current.type("abc")).not.toThrow();
     expect(result.current.narrowing(activeTab(store.getState()))).toBeNull();
     expect(result.current.panelFooter(0, "t")).toEqual([]);
@@ -36,7 +36,7 @@ describe("the shell's modules", () => {
       }),
     });
     const { result } = renderHookWithApp(() =>
-      useModules(store, [module("a", false), module("b", true), module("c", true)]),
+      useModules(store, () => "id", [module("a", false), module("b", true), module("c", true)]),
     );
     result.current.type("x");
     expect(typed).toEqual(["a:x", "b:x"]);

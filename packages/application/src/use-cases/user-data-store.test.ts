@@ -66,6 +66,28 @@ describe("the per-user data use cases", () => {
     });
   });
 
+  it("replace items by revision, refuse stale revisions and creating an existing item, per user", async () => {
+    const { deps: d, events } = deps();
+    const save = new SaveUserDataItem(d);
+    unwrap(await save.execute(OWNER_IDENTITY, "sets", { id: "a", value: 1 }, undefined));
+    const again = await save.execute(OWNER_IDENTITY, "sets", { id: "a", value: 1 }, undefined);
+    expect(!again.ok && again.error).toMatchObject({ code: "CONFLICT", details: { currentRevision: 1 } });
+    expect(unwrap(await save.execute(OWNER_IDENTITY, "sets", { id: "a", value: 2 }, 1))).toMatchObject({
+      revision: 2,
+      value: 2,
+    });
+    const stale = await new DeleteUserDataItem(d).execute(OWNER_IDENTITY, "sets", "a", 1);
+    expect(!stale.ok && stale.error.code).toBe("CONFLICT");
+    const guest: UserIdentity = { id: "guest" as never, displayName: "Guest" };
+    expect(unwrap(await new GetUserData(d).execute(guest, "sets"))).toEqual({
+      shape: "collection",
+      items: [],
+    });
+    const foreign = await new DeleteUserDataItem(d).execute(guest, "sets", "a", 2);
+    expect(!foreign.ok && foreign.error.code).toBe("NOT_FOUND");
+    expect(events.events).toHaveLength(2);
+  });
+
   it("refuse unknown keys and the wrong shape", async () => {
     const { deps: d } = deps();
     const unknown = await new GetUserData(d).execute(OWNER_IDENTITY, "other");

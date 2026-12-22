@@ -13,3 +13,4 @@ export {
   MODULE_REGISTRY,
   moduleCommandsForListing,
 } from "./registry.ts";
+export * from "./tab-sets/index.ts";

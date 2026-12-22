@@ -120,22 +120,6 @@ export class HttpCoreClient implements CoreClient {
     return this.#caller.call(routes.updateSettings, { body: patch, revision: baseRevision });
   }
 
-  listTabSets() {
-    return this.#caller.call(routes.listTabSets);
-  }
-
-  saveTabSet(id: string, tabSet: RouteBody<typeof routes.saveTabSet>, baseRevision?: number) {
-    return this.#caller.call(routes.saveTabSet, {
-      params: { id },
-      body: tabSet,
-      ...(baseRevision === undefined ? {} : { revision: baseRevision }),
-    });
-  }
-
-  deleteTabSet(id: string, baseRevision: number) {
-    return this.#caller.call(routes.deleteTabSet, { params: { id }, revision: baseRevision });
-  }
-
   getUserData(key: string) {
     return this.#caller.call(routes.getUserData, { params: { key } });
   }

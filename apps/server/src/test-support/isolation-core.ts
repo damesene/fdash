@@ -23,7 +23,6 @@ import { type AccessPolicy, type CrashPolicy, PluginStore } from "@fdash/applica
 import {
   FakeIdentityProvider,
   FixedAccessPolicy,
-  InMemoryTabSetRepository,
   InMemoryUserDataStore,
   InMemoryUserSettingsRepository,
   RecordingLogger,
@@ -99,7 +98,6 @@ export async function createIsolationCore(
     clock,
     ids: new UuidV7IdGenerator(),
     settings: new InMemoryUserSettingsRepository(),
-    tabSets: new InMemoryTabSetRepository(),
     userData: new InMemoryUserDataStore([]),
     jobs: new SqliteJobRepository(database),
     plans: new MemoryPlanStore({ clock, ttlMs: 60_000, maxPerUser: 10, maxTotalBytes: 1 << 20 }),

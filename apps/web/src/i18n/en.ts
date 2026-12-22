@@ -149,7 +149,6 @@ export const EN = {
     moveTitle: "Move to folder",
     openTabs: "Open tabs",
     roots: "Roots",
-    tabSet: "Tab set {{name}}",
     folder: "Folder",
     up: "Up one folder",
     subfolders: "Folders",
@@ -161,15 +160,6 @@ export const EN = {
   places: {
     title: "Bookmarks",
     roots: "Roots",
-    tabSets: "Saved tab sets",
-    noTabSets: "No saved tab sets yet.",
-  },
-  tabSets: {
-    saveTitle: "Save tab set",
-    name: "Name",
-    save: "Save",
-    cancel: "Cancel",
-    saved: "Tab set “{{name}}” saved.",
   },
   tabMenu: {
     title: "Tab {{name}}",
@@ -581,7 +571,6 @@ export const EN = {
       duplicate: "Duplicate tab",
       setHome: "Set as home",
     },
-    tabSet: { save: "Save tab set", open: "Open tab set" },
     places: { show: "Show bookmarks" },
     settings: { open: "Settings" },
     root: { chooseLeft: "Choose root for left panel", chooseRight: "Choose root for right panel" },

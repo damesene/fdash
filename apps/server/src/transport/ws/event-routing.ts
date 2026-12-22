@@ -51,15 +51,6 @@ export function routeEvent(
       return event.userId === viewer
         ? { type: "settings.changed", version: 1, payload: { revision: event.revision } }
         : undefined;
-    case "tabSets.changed":
-      return event.userId === viewer
-        ? {
-            type: "tabSets.changed",
-            version: 1,
-            payload:
-              event.revision === undefined ? { id: event.id } : { id: event.id, revision: event.revision },
-          }
-        : undefined;
     case "userData.changed":
       return event.userId === viewer
         ? {

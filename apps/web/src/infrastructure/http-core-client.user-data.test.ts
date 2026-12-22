@@ -30,7 +30,6 @@ const draftJob = {
   createdAt: 1,
   attempt: 1,
 };
-const tabSet = { id: "work", name: "Work", panels: [[path("media")], []], updatedAt: 1, revision: 1 };
 
 describe("HttpCoreClient clipboard, tab sets and per-user data", () => {
   it("creates, extends and pastes drafts with an idempotency key on each call", async () => {
@@ -60,31 +59,6 @@ describe("HttpCoreClient clipboard, tab sets and per-user data", () => {
     expect(fake.body(3)).toEqual({ targetDir: path("media", "out") });
     const sentKeys = fake.calls.map((_call, index) => fake.header(index, "idempotency-key"));
     expect(new Set(sentKeys).size).toBe(4);
-  });
-
-  it("creates a tab set without If-Match, replaces and deletes it with the revision", async () => {
-    const fake = server([
-      { status: 200, body: tabSet },
-      { status: 200, body: { ...tabSet, revision: 2 } },
-      { status: 204 },
-      { status: 200, body: { tabSets: [tabSet] } },
-    ]);
-    const client = new HttpCoreClient({ fetch: fake.fetch, newKey });
-    const body: Parameters<HttpCoreClient["saveTabSet"]>[1] = { name: "Work", panels: [[path("media")], []] };
-    expect((await client.saveTabSet("work", body)).ok).toBe(true);
-    expect(fake.header(0, "if-match")).toBeNull();
-    expect((await client.saveTabSet("work", body, 1)).ok).toBe(true);
-    expect(fake.header(1, "if-match")).toBe('"1"');
-    expect(await client.deleteTabSet("work", 2)).toEqual({ ok: true, value: null });
-    expect(fake.calls[2]?.init.method).toBe("DELETE");
-    expect(fake.header(2, "if-match")).toBe('"2"');
-    expect(await client.listTabSets()).toEqual({ ok: true, value: { tabSets: [tabSet] } });
-    expect(fake.calls.map((call) => call.url)).toEqual([
-      "/api/v1/me/tab-sets/work",
-      "/api/v1/me/tab-sets/work",
-      "/api/v1/me/tab-sets/work",
-      "/api/v1/me/tab-sets",
-    ]);
   });
 
   it("reads and changes per-user data by key, with revisions in If-Match, reporting a conflict", async () => {

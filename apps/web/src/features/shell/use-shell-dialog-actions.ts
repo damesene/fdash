@@ -1,32 +1,22 @@
-import { type DeviceSettings, tabSetOf } from "@fdash/web-core";
+import type { DeviceSettings } from "@fdash/web-core";
 import type { TFunction } from "i18next";
 import { useState } from "react";
-import { errorText, failureText } from "../errors/error-text.ts";
+import { failureText } from "../errors/error-text.ts";
 import type { SettingsDraft } from "../settings/settings-draft.ts";
 import type { SettingsPatch, useSaveSettings } from "../settings/use-settings.ts";
-import type { useUserDataActions } from "../user-data/use-user-data.ts";
-import type { WorkspaceStore } from "../workspace/workspace-store.ts";
 import type { PostMessage } from "./use-status-messages.ts";
 
-/** The tab set name dialog's state: saving, or the error of the last attempt. */
-export interface SavingTabSet {
-  readonly busy: boolean;
-  readonly error: string | null;
-}
-
 /**
- * The settings dialog, the keyboard shortcuts and action bar pages and the tab set name dialog: whether they are
- * open, and what saving them does (device settings stay on the device; user settings and tab sets go to the core).
+ * The settings dialog and the keyboard shortcuts and action bar pages: whether they are open, and
+ * what saving them does (device settings stay on the device; user settings go to the core).
  */
 export function useShellDialogActions(options: {
   readonly t: TFunction;
-  readonly store: WorkspaceStore;
   readonly save: ReturnType<typeof useSaveSettings>;
-  readonly userData: ReturnType<typeof useUserDataActions>;
   readonly saveDeviceSettings: (settings: DeviceSettings) => void;
   readonly setNotice: PostMessage;
 }) {
-  const { t, store, save, userData, setNotice } = options;
+  const { t, save, setNotice } = options;
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [actionBarOpen, setActionBarOpen] = useState(false);
@@ -40,18 +30,6 @@ export function useShellDialogActions(options: {
   const backToSettings = () => {
     if (settingsDraft !== null) setSettingsOpen(true);
   };
-  const [savingTabSet, setSavingTabSet] = useState<SavingTabSet | null>(null);
-
-  const saveTabSet = (name: string) => {
-    setSavingTabSet({ busy: true, error: null });
-    void userData.saveTabSet(name, tabSetOf(store.getState()).panels).then((error) => {
-      if (error === null) {
-        setSavingTabSet(null);
-        setNotice(t("tabSets.saved", { name }));
-      } else setSavingTabSet({ busy: false, error: errorText(t, error) });
-    });
-  };
-
   const saveSettings = (patch: SettingsPatch, device: DeviceSettings) => {
     options.saveDeviceSettings(device);
     if (Object.keys(patch).length === 0) {
@@ -135,9 +113,5 @@ export function useShellDialogActions(options: {
     },
     closeSettings,
     saveSettings,
-    savingTabSet,
-    askTabSetName: () => setSavingTabSet({ busy: false, error: null }),
-    closeTabSet: () => setSavingTabSet(null),
-    saveTabSet,
   };
 }

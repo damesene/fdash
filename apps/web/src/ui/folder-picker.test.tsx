@@ -55,7 +55,6 @@ function open(overrides: Partial<FolderPickerProps> = {}) {
           folders: [{ path: { rootId: "work", segments: ["dst"] }, name: "Drop zone" }],
         },
       ]}
-      tabSets={[]}
       onChoose={(path) => void chosen.push(path)}
       onCancel={() => void chosen.push(null)}
       {...overrides}

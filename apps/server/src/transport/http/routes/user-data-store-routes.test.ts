@@ -1,7 +1,6 @@
 import { AllowAllAccessPolicy, SingleUserIdentityProvider, SystemClock } from "@fdash/adapters-node";
 import {
   InMemoryRootRegistry,
-  InMemoryTabSetRepository,
   InMemoryUserDataStore,
   InMemoryUserSettingsRepository,
   RecordingLogger,
@@ -41,7 +40,6 @@ describe("per-user data routes", () => {
       logger: new RecordingLogger(),
       clock: new SystemClock(),
       settings: new InMemoryUserSettingsRepository(),
-      tabSets: new InMemoryTabSetRepository(),
       userData: new InMemoryUserDataStore(
         [
           { key: "notes", shape: "document" },
@@ -102,7 +100,11 @@ describe("per-user data routes", () => {
       (await send("PUT", "sets/work", { value: { name: "Job" } }, '"1"')).json<{ revision: number }>()
         .revision,
     ).toBe(2);
-    expect((await send("PUT", "sets/work", { value: { name: "Again" } })).statusCode).toBe(409);
+    const again = await send("PUT", "sets/work", { value: { name: "Again" } });
+    expect(again.statusCode).toBe(409);
+    expect(again.json()).toMatchObject({ error: { code: "CONFLICT", details: { currentRevision: 2 } } });
+    const unnamed = await send("DELETE", "sets/work");
+    expect(unnamed.json()).toMatchObject({ error: { details: { reason: "ifMatchRequired" } } });
     const listed = UserDataResponseSchema.parse((await send("GET", "sets")).json());
     expect(listed.shape === "collection" && listed.items.map((item) => item.value)).toEqual([
       { name: "Job" },

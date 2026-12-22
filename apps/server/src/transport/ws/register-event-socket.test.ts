@@ -5,7 +5,6 @@ import { AllowAllAccessPolicy, SingleUserIdentityProvider, SystemClock } from "@
 import type { CoreEvent } from "@fdash/application";
 import {
   InMemoryRootRegistry,
-  InMemoryTabSetRepository,
   InMemoryUserDataStore,
   InMemoryUserSettingsRepository,
   RecordingLogger,
@@ -150,7 +149,6 @@ describe("WS /api/v1/events", () => {
       logger: new RecordingLogger(),
       clock,
       settings: new InMemoryUserSettingsRepository(),
-      tabSets: new InMemoryTabSetRepository(),
       userData: new InMemoryUserDataStore([]),
       ...jobTestDeps(clock),
     });

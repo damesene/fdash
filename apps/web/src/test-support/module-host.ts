@@ -7,6 +7,7 @@ import { iconOf } from "../ui/command-icon.ts";
 
 /**
  * A module's host for tests: the store, `run`, `focusList` and `notify` doing nothing unless given,
+ * `newId` answering `new-id`,
  * `t` returning the key, every command enabled, and the
  * per-user data reached through `client` (with its own query cache, `queryClient`).
  */
@@ -25,6 +26,7 @@ export function testModuleHost(
     t: parts.t ?? (((key: string) => key) as unknown as ModuleHost["t"]),
     commandState: parts.commandState ?? (() => ({ enabled: true, icon: iconOf(undefined) })),
     notify: parts.notify ?? (() => undefined),
+    newId: parts.newId ?? (() => "new-id"),
     userData: userDataAccess((parts.client ?? {}) as CoreClient, queryClient),
   };
 }

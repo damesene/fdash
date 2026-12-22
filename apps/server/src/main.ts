@@ -8,7 +8,6 @@ import {
   findWorkerOrphans,
   heartbeatIntervalFor,
   InProcessEventBus,
-  JsonTabSetRepository,
   JsonUserDataStore,
   JsonUserSettingsRepository,
   killProcessGroup,
@@ -56,15 +55,14 @@ const logger = PinoLogger.create({ level: config.server.logLevel });
 
 // State files live next to the configuration (`/config/users/<userId>/settings.json`, brief 13).
 const settings = new JsonUserSettingsRepository(dirname(configFile));
-const tabSets = new JsonTabSetRepository(dirname(configFile));
 // Features' per-user data (ADR-0032): the keys the contracts' registry declares.
 const userData = new JsonUserDataStore({
   folder: dirname(configFile),
   definitions: USER_DATA_DEFINITIONS,
   logger,
-  coreFiles: ["settings.json", "tab-sets.json"],
+  coreFiles: ["settings.json"],
 });
-for (const store of [settings, tabSets, userData]) {
+for (const store of [settings, userData]) {
   const stored = await store.verifyAll();
   if (!stored.ok) {
     // Brief 10.2: an invalid state file stops startup; it is never silently replaced.
@@ -142,7 +140,6 @@ const core = createCore({
   clock,
   ids,
   settings,
-  tabSets,
   userData,
   jobs: new SqliteJobRepository(database),
   plans: new MemoryPlanStore({

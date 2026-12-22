@@ -7,7 +7,6 @@ import {
   SystemClock,
 } from "@fdash/adapters-node";
 import {
-  InMemoryTabSetRepository,
   InMemoryUserDataStore,
   InMemoryUserSettingsRepository,
   RecordingLogger,
@@ -45,7 +44,6 @@ describe("upload job routes (ADR-0029)", () => {
       logger: new RecordingLogger(),
       clock,
       settings: new InMemoryUserSettingsRepository(),
-      tabSets: new InMemoryTabSetRepository(),
       userData: new InMemoryUserDataStore([]),
       ...deps,
       limits: { ...deps.limits, maxUploadBytes: 1000 },

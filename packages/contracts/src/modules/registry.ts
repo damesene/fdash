@@ -7,9 +7,11 @@
  */
 import type { UserDataDefinition } from "../user-data/define-user-data.ts";
 import { BOOKMARKS_DATA } from "./bookmarks/index.ts";
+import { TAB_SETS_DATA } from "./tab-sets/index.ts";
 
 export const USER_DATA_REGISTRY: Readonly<Record<string, UserDataDefinition>> = {
   bookmarks: BOOKMARKS_DATA,
+  "tab-sets": TAB_SETS_DATA,
 };
 
 /** Every declared key, in registry order. */

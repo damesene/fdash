@@ -17,12 +17,11 @@ const state = (enabled: readonly string[], overrides: Partial<MenuState> = {}): 
 });
 
 describe("the bookmarks module's contributions", () => {
-  it("lists only the bookmark command that applies, after Save tab set in the tab menu", () => {
+  it("lists only the bookmark command that applies, at the end of the tab menu", () => {
     const add = menuCommandIds("tab", state(["bookmark.add"]));
-    expect(add.slice(-2)).toEqual(["tabSet.save", "bookmark.add"]);
+    expect(add.at(-1)).toBe("bookmark.add");
     expect(add).not.toContain("bookmark.remove");
-    const remove = menuCommandIds("tab", state(["bookmark.remove"]));
-    expect(remove.slice(-2)).toEqual(["tabSet.save", "bookmark.remove"]);
+    expect(menuCommandIds("tab", state(["bookmark.remove"])).at(-1)).toBe("bookmark.remove");
   });
 
   it("stays out of the More menu and opens the hotlist with Ctrl+D", () => {

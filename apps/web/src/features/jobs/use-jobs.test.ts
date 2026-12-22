@@ -130,14 +130,4 @@ describe("live job state", () => {
     );
     stop();
   });
-
-  it("reloads tab sets on every change (M4)", () => {
-    const { queryClient, stale } = setup();
-    queryClient.setQueryData(["tabSets"], []);
-    applySignal(queryClient, {
-      type: "event",
-      message: { seq: 3, type: "tabSets.changed", version: 1, payload: { id: "s1", revision: 2 } },
-    });
-    expect(stale(["tabSets"])).toBe(true);
-  });
 });

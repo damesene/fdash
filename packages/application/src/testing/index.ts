@@ -6,10 +6,7 @@ export { FixedAccessPolicy } from "./fixed-access-policy.ts";
 export { InMemoryJobRepository } from "./in-memory-job-repository.ts";
 export { InMemoryPlanStore } from "./in-memory-plan-store.ts";
 export { InMemoryRootRegistry } from "./in-memory-root-registry.ts";
-export {
-  InMemoryTabSetRepository,
-  InMemoryUserSettingsRepository,
-} from "./in-memory-settings-repositories.ts";
+export { InMemoryUserSettingsRepository } from "./in-memory-settings-repositories.ts";
 export { createTransportPair, InMemoryTransport } from "./in-memory-transport.ts";
 export { InMemoryUserDataStore } from "./in-memory-user-data-store.ts";
 export { InMemoryVfs, type InMemoryVfsOptions } from "./in-memory-vfs.ts";

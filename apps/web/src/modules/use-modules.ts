@@ -45,6 +45,8 @@ export interface Modules {
   readonly folderGroups: () => readonly FolderGroup[];
   /** The menus and dialogs the modules have open. */
   readonly overlays: () => ReactNode;
+  /** Whether a module has a menu or dialog open (an upload's question waits meanwhile). */
+  readonly overlayOpen: () => boolean;
   readonly instances: readonly ModuleInstance[];
   /** Where {@link useModuleShell} binds the shell's services. */
   readonly services: RefObject<ShellServices | null>;
@@ -55,7 +57,11 @@ export interface Modules {
  * renders the shell again whenever one of them changed. Their host reaches the shell's services
  * that {@link useModuleShell} binds later in the render.
  */
-export function useModules(store: WorkspaceStore, modules?: readonly WebModule[]): Modules {
+export function useModules(
+  store: WorkspaceStore,
+  newId: () => string,
+  modules?: readonly WebModule[],
+): Modules {
   const services = useRef<ShellServices | null>(null);
   const client = useCoreClient();
   const queryClient = useQueryClient();
@@ -70,6 +76,7 @@ export function useModules(store: WorkspaceStore, modules?: readonly WebModule[]
       commandState: (commandId, extra) =>
         services.current?.commandState(commandId, extra) ?? { enabled: false, icon: iconOf(undefined) },
       notify: (message, tone) => services.current?.notify(message, tone),
+      newId,
     };
     return (modules ?? enabledWebModules()).map((module) => module.create(host));
   });
@@ -101,6 +108,7 @@ export function useModules(store: WorkspaceStore, modules?: readonly WebModule[]
     placesSections: (props) => each((instance) => instance.placesSection?.(props)),
     folderGroups: () => instances.flatMap((instance) => instance.folderGroups?.() ?? []),
     overlays: () => each((instance) => instance.overlay?.()),
+    overlayOpen: () => instances.some((instance) => (instance.overlay?.() ?? null) !== null),
   };
 }
 

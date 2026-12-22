@@ -125,7 +125,7 @@ test("the overflow check itself catches a shell that overflows or scrolls", asyn
   await expect(app.expectNoPageOverflow()).rejects.toThrow(/content (width|height)|scroll/);
 });
 
-test("menus and the tab set, copy or move and conflict dialogs fit the window", async ({ page }) => {
+test("menus and the copy or move and conflict dialogs fit the window", async ({ page }) => {
   const app = new FdashApp(page);
   const start = app.viewportWidth();
   await app.open();
@@ -143,13 +143,6 @@ test("menus and the tab set, copy or move and conflict dialogs fit the window", 
     await app.press("Escape");
     await app.menus.expectClosed(menu.title);
   }
-
-  await app.any.openTabMenu("src");
-  await app.menus.choose("Tab src", "Save tab set");
-  await expect(app.tabSetDialog.dialog).toBeVisible();
-  await sweep();
-  await app.press("Escape");
-  await expect(app.tabSetDialog.dialog).toBeHidden();
 
   // c.txt exists in dst: copying it there asks about the conflict (a finger's drop opens the drop menu first).
   await app.any.copyByDragToTab("c.txt", "dst", sweep);

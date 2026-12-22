@@ -7,7 +7,6 @@ import {
   SystemClock,
 } from "@fdash/adapters-node";
 import {
-  InMemoryTabSetRepository,
   InMemoryUserDataStore,
   InMemoryUserSettingsRepository,
   RecordingLogger,
@@ -43,7 +42,6 @@ describe("PUT /fs/upload under one idempotency key", () => {
       logger: new RecordingLogger(),
       clock: new SystemClock(),
       settings: new InMemoryUserSettingsRepository(),
-      tabSets: new InMemoryTabSetRepository(),
       userData: new InMemoryUserDataStore([]),
       ...jobTestDeps(new SystemClock()),
     });

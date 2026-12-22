@@ -5,7 +5,6 @@ import {
   InMemoryPluginDiscovery,
   InMemoryPluginStateRepository,
   InMemoryRootRegistry,
-  InMemoryTabSetRepository,
   InMemoryUserDataStore,
   InMemoryUserSettingsRepository,
   RecordingLogger,
@@ -51,7 +50,6 @@ describe("plugin routes", () => {
       logger: new RecordingLogger(),
       clock: new SystemClock(),
       settings: new InMemoryUserSettingsRepository(),
-      tabSets: new InMemoryTabSetRepository(),
       userData: new InMemoryUserDataStore([]),
       ...deps,
       plugins: {

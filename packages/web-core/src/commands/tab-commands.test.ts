@@ -1,4 +1,4 @@
-import { MAX_TABS_PER_PANEL, type TabSetDto, type VfsPathDto } from "@fdash/contracts";
+import { MAX_TABS_PER_PANEL, type VfsPathDto } from "@fdash/contracts";
 import { describe, expect, it } from "vitest";
 import { workspaceReducer } from "../workspace/workspace.ts";
 import {
@@ -12,8 +12,6 @@ import { TAB_MENU_COMMANDS, type TabMenuContext } from "./tab-commands.ts";
 import { TAB_STRIP_COMMANDS } from "./tab-strip-commands.ts";
 
 const movies: VfsPathDto = { rootId: "media", segments: ["Movies"] };
-const music: VfsPathDto = { rootId: "media", segments: ["Music"] };
-const set: TabSetDto = { id: "s1", name: "Work", panels: [[music], [movies]], updatedAt: 1, revision: 1 };
 
 /** The last segment of a test path (all are text). */
 const name = (path: VfsPathDto): string => {
@@ -43,9 +41,7 @@ function setup(options: { location?: VfsPathDto | null } = {}) {
     refresh: async () => true,
     editPath: () => undefined,
     showInfo: () => undefined,
-    tabSets: [set],
     setHome: (path) => void calls.push(`home ${name(path)}`),
-    saveTabSet: () => void calls.push("save set"),
     copyPath: (path) => void calls.push(`copy ${name(path)}`),
     ...extra,
   });
@@ -77,15 +73,14 @@ describe("tab menu commands", () => {
     ).toBe(true);
   });
 
-  it("needs a folder for home, copying the path and saving a set", async () => {
+  it("needs a folder for home and copying the path", async () => {
     const roots = setup({ location: null });
-    for (const id of ["tab.setHome", "path.copy", "tabSet.save"])
+    for (const id of ["tab.setHome", "path.copy"])
       expect(roots.registry.isEnabled(id, roots.context()), id).toBe(false);
     const folder = setup();
     await folder.registry.execute("tab.setHome", folder.context());
     await folder.registry.execute("path.copy", folder.context());
-    await folder.registry.execute("tabSet.save", folder.context());
-    expect(folder.calls).toEqual(["home Movies", "copy Movies", "save set"]);
+    expect(folder.calls).toEqual(["home Movies", "copy Movies"]);
   });
 
   it("duplicates the active tab and closes the others", async () => {
@@ -120,16 +115,5 @@ describe("tab menu commands", () => {
       ["n3"],
     ]);
     expect(workspace().activePanel).toBe(0);
-  });
-
-  it("opens the saved set the command names", async () => {
-    const { registry, context, workspace } = setup();
-    expect(registry.isEnabled("tabSet.open", context())).toBe(false);
-    expect(registry.isEnabled("tabSet.open", context({ targetTabSetId: "s1" }))).toBe(true);
-    await registry.execute("tabSet.open", context({ targetTabSetId: "s1" }));
-    expect(workspace().panels.map((panel) => panel.tabs.map((tab) => tab.location))).toEqual([
-      [music],
-      [movies],
-    ]);
   });
 });

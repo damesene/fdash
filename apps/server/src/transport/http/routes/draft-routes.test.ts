@@ -7,7 +7,6 @@ import {
   SystemClock,
 } from "@fdash/adapters-node";
 import {
-  InMemoryTabSetRepository,
   InMemoryUserDataStore,
   InMemoryUserSettingsRepository,
   RecordingLogger,
@@ -42,7 +41,6 @@ describe("clipboard draft routes", () => {
       logger: new RecordingLogger(),
       clock,
       settings: new InMemoryUserSettingsRepository(),
-      tabSets: new InMemoryTabSetRepository(),
       userData: new InMemoryUserDataStore([]),
       ...deps,
     });

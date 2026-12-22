@@ -16,7 +16,6 @@ import { useCoreClient } from "../core-client-context.tsx";
 import { rootsQueryKey } from "../panel/use-panel-view.ts";
 import { pluginsQueryKey } from "../plugins/plugin-keys.ts";
 import { type StoredSettings, settingsQueryKey } from "../settings/use-settings.ts";
-import { tabSetsQueryKey } from "../user-data/use-user-data.ts";
 import { userDataQueryKey } from "../user-data/user-data-sync.ts";
 
 export const jobsQueryKey = ["jobs"] as const;
@@ -40,18 +39,11 @@ export function useJobs(): {
 /**
  * Applies a live signal to the query cache: job events patch the job list, a finished job and a
  * resync refresh listings (file watching arrives in M4), `settings.changed` and `userData.changed`
- * reload newer data, `tabSets.changed` reloads the tab sets. Exported for tests.
+ * reload newer data. Exported for tests.
  */
 export function applySignal(queryClient: QueryClient, signal: CoreSignal): void {
   if (signal.type === "resync") {
-    for (const key of [
-      jobsQueryKey,
-      settingsQueryKey,
-      listingsKey,
-      rootsQueryKey,
-      tabSetsQueryKey,
-      ["userData"],
-    ]) {
+    for (const key of [jobsQueryKey, settingsQueryKey, listingsKey, rootsQueryKey, ["userData"]]) {
       void queryClient.invalidateQueries({ queryKey: key });
     }
     return;
@@ -78,10 +70,6 @@ export function applySignal(queryClient: QueryClient, signal: CoreSignal): void 
     ) {
       void queryClient.invalidateQueries({ queryKey: key });
     }
-    return;
-  }
-  if (message.type === "tabSets.changed") {
-    void queryClient.invalidateQueries({ queryKey: tabSetsQueryKey });
     return;
   }
   if (message.type === "plugins.changed") {

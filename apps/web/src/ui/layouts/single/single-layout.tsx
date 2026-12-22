@@ -75,7 +75,6 @@ export function SingleLayout({ frame, header, workspace: model, bar, status, job
           pagerView={pagerView}
           view={views[active]}
           roots={model.roots}
-          tabSets={model.tabSets}
           formats={model.settings}
           collator={model.collator}
           narrowing={model.narrowing}
@@ -107,10 +106,6 @@ export function SingleLayout({ frame, header, workspace: model, bar, status, job
           onOpenFolder={(path) => {
             setPagerView(INITIAL_PAGER_VIEW);
             model.openFolder(path);
-          }}
-          onOpenTabSet={(tabSetId) => {
-            setPagerView(INITIAL_PAGER_VIEW);
-            model.run("tabSet.open", { targetTabSetId: tabSetId });
           }}
           placesSections={model.placesSections({
             open: (path) => {

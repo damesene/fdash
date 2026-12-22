@@ -89,7 +89,6 @@ describe("the More menu", () => {
       "tab.close",
       "tab.duplicate",
       "tab.toggleLock",
-      "tabSet.save",
       "path.edit",
       "path.copy",
       "jobs.toggle",
@@ -147,7 +146,6 @@ describe("the tab menu", () => {
       "tab.duplicate",
       "tab.toggleLock",
       "tab.setHome",
-      "tabSet.save",
     ]);
     for (const entry of ENABLED_MODULES.menus.filter((candidate) => candidate.menu === "tab")) {
       const listed = (enabled: readonly string[]) =>

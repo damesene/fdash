@@ -1,4 +1,4 @@
-import type { ConflictPolicyDto, RootDto, TabSetDto, UserSettingsDto, VfsPathDto } from "@fdash/contracts";
+import type { ConflictPolicyDto, RootDto, UserSettingsDto, VfsPathDto } from "@fdash/contracts";
 import { Dialog, Menu } from "@fdash/ui-kit";
 import {
   activeTab,
@@ -28,7 +28,6 @@ import { DraftChoiceDialog } from "./draft-choice-dialog.tsx";
 import { FileDialogs } from "./file-action-dialog.tsx";
 import { FolderPicker } from "./folder-picker.tsx";
 import { InfoSheet } from "./info-sheet.tsx";
-import { NameDialog } from "./name-dialog.tsx";
 import { tabTitle } from "./panel-parts.tsx";
 import { PlacesView } from "./places-view.tsx";
 import { SettingsDialog } from "./settings-dialog.tsx";
@@ -50,7 +49,6 @@ export interface ShellDialogsProps {
   readonly defaultPolicy: ConflictPolicyDto;
   readonly picker: ReturnType<typeof useFolderPicker>;
   readonly roots: readonly RootDto[];
-  readonly tabSets: readonly TabSetDto[];
   /** What modules add to the places view and the folder picker, and the menus they have open. */
   readonly modules: Pick<Modules, "placesSections" | "folderGroups" | "overlays">;
   readonly onOpenFolder: (path: VfsPathDto) => void;
@@ -69,16 +67,18 @@ export interface ShellDialogsProps {
 
 /** Whether one of the shell's own dialogs or menus is open (`ShellDialogs`; file dialogs aside). */
 export function shellDialogOpen(
-  open: Pick<ShellDialogsProps, "menu" | "picker" | "clipboard" | "dialogs" | "info">,
+  open: Pick<ShellDialogsProps, "menu" | "picker" | "clipboard" | "dialogs" | "info"> & {
+    readonly modules: Pick<Modules, "overlayOpen">;
+  },
 ): boolean {
   return (
+    open.modules.overlayOpen() ||
     open.menu !== null ||
     open.picker.request !== null ||
     open.clipboard.choice !== null ||
     open.dialogs.settingsOpen ||
     open.dialogs.shortcutsOpen ||
     open.dialogs.actionBarOpen ||
-    open.dialogs.savingTabSet !== null ||
     open.info !== null
   );
 }
@@ -103,12 +103,7 @@ export function ShellDialogs(props: ShellDialogsProps) {
         <Dialog title={t("places.title")} onClose={props.onMenuClose}>
           <PlacesView
             roots={props.roots}
-            tabSets={props.tabSets}
             onOpen={open}
-            onOpenTabSet={(tabSetId) => {
-              props.onMenuClose();
-              props.run("tabSet.open", { targetTabSetId: tabSetId });
-            }}
             sections={props.modules.placesSections({ open, done: props.onMenuClose })}
           />
         </Dialog>
@@ -142,7 +137,6 @@ export function ShellDialogs(props: ShellDialogsProps) {
           openTabs={openTabs}
           roots={props.roots}
           groups={props.modules.folderGroups()}
-          tabSets={props.tabSets}
           onChoose={props.picker.finish}
           onCancel={() => props.picker.finish(null)}
         />
@@ -152,16 +146,6 @@ export function ShellDialogs(props: ShellDialogsProps) {
           request={clipboard.choice}
           existingTitle={jobLabelTexts(t, clipboard.choice.existing.label).short}
           onAnswer={clipboard.answer}
-        />
-      )}
-      {dialogs.savingTabSet === null ? null : (
-        <NameDialog
-          title={t("tabSets.saveTitle")}
-          confirmLabel={t("tabSets.save")}
-          busy={dialogs.savingTabSet.busy}
-          error={dialogs.savingTabSet.error}
-          onConfirm={dialogs.saveTabSet}
-          onClose={dialogs.closeTabSet}
         />
       )}
       {dialogs.settingsOpen ? (

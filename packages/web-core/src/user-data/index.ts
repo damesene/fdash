@@ -1,5 +1,4 @@
-/** Tab sets and the client of the per-user data store (ADR-0032). */
-export { openTabSet, type TabSetContent, tabSetOf } from "./tab-sets.ts";
+/** The client of the per-user data store (ADR-0032). */
 export {
   changeDocument,
   documentOf,

@@ -1,4 +1,4 @@
-import type { RootDto, TabSetDto, UserSettingsDto, VfsPathDto } from "@fdash/contracts";
+import type { RootDto, UserSettingsDto, VfsPathDto } from "@fdash/contracts";
 import type { JobCardItem, JobsSection } from "@fdash/ui-kit";
 import type {
   CommandRegistry,
@@ -99,7 +99,6 @@ interface WorkspaceModel {
   readonly workspace: WorkspaceState;
   readonly views: readonly [PanelView, PanelView];
   readonly roots: readonly RootDto[];
-  readonly tabSets: readonly TabSetDto[];
   readonly settings: UserSettingsDto;
   readonly deviceSettings: DeviceSettings;
   /** Keeps this device's settings (the dual layout's panel split). */

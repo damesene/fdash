@@ -1,7 +1,8 @@
+import { MAX_TABS_PER_PANEL, TabSetSchema } from "@fdash/contracts";
 import { describe, expect, it } from "vitest";
-import { workspaceReducer } from "../workspace/workspace.ts";
-import { createWorkspace, DEFAULT_TAB_DEFAULTS } from "../workspace/workspace-state.ts";
-import { openTabSet, tabSetOf } from "./tab-sets.ts";
+import { workspaceReducer } from "../../workspace/workspace.ts";
+import { createWorkspace, DEFAULT_TAB_DEFAULTS } from "../../workspace/workspace-state.ts";
+import { openTabSet, tabSetOf } from "./tab-set-content.ts";
 
 const movies = { rootId: "media", segments: ["Movies"] };
 const music = { rootId: "media", segments: ["Music"] };
@@ -31,5 +32,19 @@ describe("tab sets", () => {
       emptyIds: ["t3", "t4"],
       defaults: DEFAULT_TAB_DEFAULTS,
     });
+  });
+
+  it("fits a full panel into a stored set", () => {
+    let state = createWorkspace({ panels: ["left", "right"], tabs: ["l1", "r1"] });
+    for (let index = 1; index < MAX_TABS_PER_PANEL; index += 1) {
+      state = workspaceReducer(state, {
+        type: "openTab",
+        panel: 0,
+        id: `t${index}`,
+        location: { rootId: "media", segments: [`${index}`] },
+        defaults: DEFAULT_TAB_DEFAULTS,
+      });
+    }
+    expect(TabSetSchema.safeParse({ name: "All", ...tabSetOf(state) }).success).toBe(true);
   });
 });

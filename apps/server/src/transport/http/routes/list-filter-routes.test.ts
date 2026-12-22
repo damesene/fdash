@@ -2,7 +2,6 @@ import { AllowAllAccessPolicy, SingleUserIdentityProvider } from "@fdash/adapter
 import {
   FakeClock,
   InMemoryRootRegistry,
-  InMemoryTabSetRepository,
   InMemoryUserDataStore,
   InMemoryUserSettingsRepository,
   InMemoryVfs,
@@ -36,7 +35,6 @@ describe("listing filter over a paged provider", () => {
       logger: new RecordingLogger(),
       clock,
       settings: new InMemoryUserSettingsRepository(),
-      tabSets: new InMemoryTabSetRepository(),
       userData: new InMemoryUserDataStore([]),
       ...jobTestDeps(clock),
     });

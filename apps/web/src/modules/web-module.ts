@@ -35,6 +35,8 @@ export interface ModuleHost {
   ) => { readonly enabled: boolean; readonly icon: IconSource };
   /** Shows a message in the status line (an error stays until the user acts). */
   readonly notify: (message: string, tone?: "info" | "error") => void;
+  /** A new unique id (for an item of a collection). */
+  readonly newId: () => string;
 }
 
 /** What a module's end of a path row gets: the panel and the tab the row shows. */

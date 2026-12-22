@@ -1,14 +1,7 @@
-import { z } from "zod";
-import {
-  SaveTabSetRequestSchema,
-  TabSetSchema,
-  UserSchema,
-  UserSettingsPatchSchema,
-  UserSettingsResponseSchema,
-} from "../settings.ts";
-import { IdParams, type RouteContract } from "./route.ts";
+import { UserSchema, UserSettingsPatchSchema, UserSettingsResponseSchema } from "../settings.ts";
+import type { RouteContract } from "./route.ts";
 
-/** The user and their data: settings and saved tab sets (part of `routes`). */
+/** The user and their settings (part of `routes`; features' data: `userDataRoutes`). */
 export const userRoutes = {
   me: { method: "GET", path: "/me", response: UserSchema, mutating: false },
   getSettings: { method: "GET", path: "/me/settings", response: UserSettingsResponseSchema, mutating: false },
@@ -17,29 +10,6 @@ export const userRoutes = {
     path: "/me/settings",
     body: UserSettingsPatchSchema,
     response: UserSettingsResponseSchema,
-    mutating: true,
-    revision: "required",
-  },
-  listTabSets: {
-    method: "GET",
-    path: "/me/tab-sets",
-    response: z.object({ tabSets: z.array(TabSetSchema) }),
-    mutating: false,
-  },
-  saveTabSet: {
-    method: "PUT",
-    path: "/me/tab-sets/:id",
-    params: IdParams,
-    body: SaveTabSetRequestSchema,
-    response: TabSetSchema,
-    mutating: true,
-    revision: "optional",
-  },
-  deleteTabSet: {
-    method: "DELETE",
-    path: "/me/tab-sets/:id",
-    params: IdParams,
-    response: null,
     mutating: true,
     revision: "required",
   },

@@ -36,7 +36,6 @@ import { jobName } from "../jobs/job-label-text.ts";
 import { downloadFile, openFileOrMount } from "../panel/open-file.ts";
 import { listingQueryKey, rootsQueryKey } from "../panel/use-panel-view.ts";
 import { usePlugins } from "../plugins/use-plugins.ts";
-import type { useTabSets, useUserDataActions } from "../user-data/use-user-data.ts";
 import type { WorkspaceStore } from "../workspace/workspace-store.ts";
 import type { StatusMessages } from "./use-status-messages.ts";
 
@@ -46,9 +45,7 @@ type Rows = readonly [readonly Row[], readonly Row[]];
  * What a run may add to the context: the draft, tab set, tab, job or module item it targets, a
  * context menu's scope.
  */
-export type RunExtra = Partial<
-  Pick<AppContext, "targetTabSetId" | "targetTabId" | "targetJobId" | "targetItem" | "menuScope">
->;
+export type RunExtra = Partial<Pick<AppContext, "targetTabId" | "targetJobId" | "targetItem" | "menuScope">>;
 
 /** What the command context is built from: the shell's features and state. */
 export interface ShellContextDeps {
@@ -75,10 +72,7 @@ export interface ShellContextDeps {
   /** The status line's message, which `STATUS_COMMANDS` open or dismiss. */
   readonly status: StatusMessages;
   readonly setQuestions: (update: (state: QuestionState) => QuestionState) => void;
-  readonly tabSets: ReturnType<typeof useTabSets>;
-  readonly userData: ReturnType<typeof useUserDataActions>;
   readonly saveSettingsPatch: (patch: { readonly homeFolder: VfsPathDto }, done: string) => void;
-  readonly saveTabSet: () => void;
   readonly showPlaces: () => void;
   readonly showPlacesPage: () => void;
   readonly settingsAvailable: boolean;
@@ -228,9 +222,7 @@ export function useShellContext(deps: ShellContextDeps) {
       if (job !== undefined) plugins.showReport(jobId, jobName(t, job.label));
     },
     reviewJobPlan: (_jobId, planId) => plugins.reviewPlan(planId),
-    tabSets: deps.tabSets,
     setHome: (path) => deps.saveSettingsPatch({ homeFolder: path }, t("tabMenu.homeSet")),
-    saveTabSet: deps.saveTabSet,
     showPlaces: deps.showPlaces,
     showPlacesPage: deps.showPlacesPage,
     settingsAvailable: deps.settingsAvailable,

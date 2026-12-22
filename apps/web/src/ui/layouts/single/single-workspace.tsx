@@ -1,4 +1,4 @@
-import type { RootDto, TabSetDto, VfsPathDto } from "@fdash/contracts";
+import type { RootDto, VfsPathDto } from "@fdash/contracts";
 import { cn, PullIndicator } from "@fdash/ui-kit";
 import {
   activeTab,
@@ -29,7 +29,6 @@ export interface SingleWorkspaceProps {
   /** The listing of the shown tab (the active panel's active tab). */
   readonly view: PanelView;
   readonly roots: readonly RootDto[];
-  readonly tabSets: readonly TabSetDto[];
   readonly formats: Formats;
   readonly collator: Intl.Collator;
   /** How a tab's view is narrowed (type to filter), for the pages beside the shown one. */
@@ -52,7 +51,6 @@ export interface SingleWorkspaceProps {
   /** Whether a horizontal swipe may page now, given whether items are dragged. */
   readonly canSwipe: (dragging: boolean) => boolean;
   readonly onOpenFolder: (path: VfsPathDto) => void;
-  readonly onOpenTabSet: (tabSetId: string) => void;
   /** What feature modules add to the places page (the bookmarks). */
   readonly placesSections: ReactNode;
   readonly viewportWidth: () => number;
@@ -83,13 +81,7 @@ export function SingleWorkspace(props: SingleWorkspaceProps) {
     if (page.kind === "places") {
       return (
         <section aria-label={t("single.placesPage")} className={PAGE}>
-          <PlacesView
-            roots={props.roots}
-            tabSets={props.tabSets}
-            onOpen={props.onOpenFolder}
-            onOpenTabSet={props.onOpenTabSet}
-            sections={props.placesSections}
-          />
+          <PlacesView roots={props.roots} onOpen={props.onOpenFolder} sections={props.placesSections} />
         </section>
       );
     }

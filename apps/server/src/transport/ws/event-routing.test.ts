@@ -15,25 +15,6 @@ describe("routeEvent", () => {
     expect(routeEvent(event, other)).toBeUndefined();
   });
 
-  it("sends tab set changes only to their owner, as valid messages", () => {
-    const changed = { type: "tabSets.changed", userId: owner, id: "work", revision: 3 } as const;
-    const deleted = { type: "tabSets.changed", userId: owner, id: "work" } as const;
-    expect(routeEvent(changed, owner)).toEqual({
-      type: "tabSets.changed",
-      version: 1,
-      payload: { id: "work", revision: 3 },
-    });
-    expect(routeEvent(deleted, owner)).toEqual({
-      type: "tabSets.changed",
-      version: 1,
-      payload: { id: "work" },
-    });
-    for (const event of [changed, deleted]) {
-      expect(WsServerMessageSchema.safeParse({ seq: 1, ...routeEvent(event, owner) }).success).toBe(true);
-      expect(routeEvent(event, other)).toBeUndefined();
-    }
-  });
-
   it("sends per-user data changes only to their owner, as valid messages", () => {
     const document = { type: "userData.changed", userId: owner, key: "notes", revision: 2 } as const;
     const stored = { type: "userData.changed", userId: owner, key: "sets", id: "a", revision: 5 } as const;

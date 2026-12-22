@@ -11,7 +11,7 @@ import { FilePanel } from "./file-panel.ts";
 import { FolderPicker } from "./folder-picker.ts";
 import { JobsBar } from "./jobs-bar.ts";
 import { JobsDrawer } from "./jobs-drawer.ts";
-import { CommandMenus, PlacesList, TabSetDialog } from "./menus.ts";
+import { CommandMenus, PlacesList } from "./menus.ts";
 import { ListMouse } from "./mouse.ts";
 import { PageFit } from "./page-fit.ts";
 import { PanelSplitter } from "./panel-splitter.ts";
@@ -55,7 +55,6 @@ export class FdashApp {
   readonly clipboard: ClipboardDrafts;
   readonly picker: FolderPicker;
   readonly menus: CommandMenus;
-  readonly tabSetDialog: TabSetDialog;
   /** The single layout (narrow windows, phones). */
   readonly single: SingleLayout;
   /** Drag and drop with a finger in the single layout, and its drop menu. */
@@ -94,7 +93,6 @@ export class FdashApp {
     this.clipboard = new ClipboardDrafts(page, this.jobs);
     this.picker = new FolderPicker(page);
     this.menus = new CommandMenus(page);
-    this.tabSetDialog = new TabSetDialog(page);
     this.single = new SingleLayout(page);
     this.touchDrag = new TouchDrag(page, this.single);
     this.fit = new PageFit(page);
@@ -270,7 +268,7 @@ export class FdashApp {
   }
 
   /**
-   * The places view (roots, what modules add, saved tab sets) opened with its key (Alt+B): a dialog in the dual layout; on a phone the full-screen
+   * The places view (roots and what modules add) opened with its key (Alt+B): a dialog in the dual layout; on a phone the full-screen
    * first page of the pager, never a dialog (owner decision 2026-12-21).
    */
   async openPlaces(): Promise<PlacesList> {

@@ -21,7 +21,6 @@ import {
   PluginTasks,
   type RootRegistry,
   RootResolver,
-  type TabSetRepository,
   type UseCases,
   type UserDataStore,
   type UserSettingsRepository,
@@ -55,7 +54,6 @@ export interface CoreDependencies {
   readonly clock: Clock;
   readonly ids: IdGenerator;
   readonly settings: UserSettingsRepository;
-  readonly tabSets: TabSetRepository;
   /** Features' per-user data (ADR-0032). */
   readonly userData: UserDataStore;
   /** The declared keys; the contracts' registry when not given (tests pass their own). */
@@ -182,7 +180,6 @@ export function createCore(deps: CoreDependencies): Core {
       resolver,
       access: deps.access,
       settings: deps.settings,
-      tabSets: deps.tabSets,
       userData: deps.userData,
       userDataKeys: userDataDefinitions.map(({ key, shape, limits }) =>
         limits.maxItems === undefined ? { key, shape } : { key, shape, maxItems: limits.maxItems },

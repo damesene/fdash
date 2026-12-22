@@ -2,7 +2,6 @@ import type { RootResolver } from "../mounts/root-resolver.ts";
 import type { AccessPolicy } from "../ports/access-policy.ts";
 import type { EventPublisher } from "../ports/event-publisher.ts";
 import type { RootRegistry } from "../ports/root-registry.ts";
-import type { TabSetRepository } from "../ports/tab-set-repository.ts";
 import type { UploadScheduler } from "../ports/upload-scheduler.ts";
 import type { UserSettingsRepository } from "../ports/user-settings-repository.ts";
 import { CreateUploadJob } from "./create-upload-job.ts";
@@ -27,7 +26,6 @@ import { StatEntry } from "./stat-entry.ts";
 import { SubmitPlan } from "./submit-plan.ts";
 import { UpdateSettings } from "./update-settings.ts";
 import { UploadFile } from "./upload-file.ts";
-import { DeleteTabSet, ListTabSets, SaveTabSet } from "./user-data.ts";
 import {
   DeleteUserDataItem,
   GetUserData,
@@ -47,7 +45,6 @@ export interface UseCaseDeps
   readonly resolver: RootResolver;
   readonly access: AccessPolicy;
   readonly settings: UserSettingsRepository;
-  readonly tabSets: TabSetRepository;
   readonly events: EventPublisher;
   /** Upload jobs (ADR-0029): the `JobCoordinator`'s `uploads`. */
   readonly uploads: UploadScheduler;
@@ -71,9 +68,6 @@ export function createUseCases(deps: UseCaseDeps) {
     readContent: new ReadContent(deps),
     getSettings: new GetSettings(deps),
     updateSettings: new UpdateSettings(deps),
-    listTabSets: new ListTabSets(deps),
-    saveTabSet: new SaveTabSet(deps),
-    deleteTabSet: new DeleteTabSet(deps),
     getUserData: new GetUserData(deps),
     saveUserDocument: new SaveUserDocument(deps),
     saveUserDataItem: new SaveUserDataItem(deps),

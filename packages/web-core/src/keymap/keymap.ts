@@ -57,7 +57,7 @@ const CORE_KEYMAP: KeymapBindings = {
   "path.edit": ["Alt+L"],
   "panel.swap": ["Ctrl+U"],
   "jobs.toggle": ["Alt+J"],
-  // The places view (roots, saved tab sets, what modules add) without a module's own entry point.
+  // The places view (roots and what modules add) without a module's own entry point.
   "places.show": ["Alt+B"],
 };
 

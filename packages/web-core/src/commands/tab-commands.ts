@@ -1,26 +1,20 @@
 /**
  * Commands of the tab menu and the path bar menu (brief 11.7 item 9, 11.5): close others,
- * duplicate, set as home, save the tabs as a set, open a saved set and copy the folder's path
- * (modules add entries, such as bookmarking the folder). The tab menu acts on the active tab (a
+ * duplicate, set as home and copy the folder's path (modules add entries, such as saving the
+ * tabs as a set or bookmarking the folder). The tab menu acts on the active tab (a
  * long-press or right-click on a tab header activates it first). Calls that leave the model go
  * through the context.
  */
 
-import type { TabSetDto, VfsPathDto } from "@fdash/contracts";
-import { openTabSet } from "../user-data/tab-sets.ts";
+import type { VfsPathDto } from "@fdash/contracts";
 import { activeTab, canOpenTab, type PanelIndex } from "../workspace/workspace-state.ts";
 import type { BrowseContext } from "./browse-context.ts";
 import type { CommandIcon } from "./command-icons.ts";
 import type { Command } from "./command-registry.ts";
 
 export interface TabMenuContext extends BrowseContext {
-  readonly tabSets: readonly TabSetDto[];
-  /** The saved set a command opens (a button of the places view). */
-  readonly targetTabSetId?: string;
   /** Makes `path` the user's home folder (settings). */
   readonly setHome: (path: VfsPathDto) => void;
-  /** Asks for a name and saves the open tabs as a set. */
-  readonly saveTabSet: () => void;
   /** Puts the folder's path (text form) on the system clipboard. */
   readonly copyPath: (path: VfsPathDto) => void;
 }
@@ -102,24 +96,6 @@ export const TAB_MENU_COMMANDS: readonly TabCommand[] = [
       dispatch({ type: "duplicateTab", tabId: activeTab(workspace).id, id: newTabId() }),
   },
   onFolder("tab.setHome", "commands.tab.setHome", "home", (context, path) => context.setHome(path)),
-  {
-    id: "tabSet.save",
-    titleKey: "commands.tabSet.save",
-    icon: "saveTabSet",
-    isEnabled: ({ workspace }) =>
-      workspace.panels.some((panel) => panel.tabs.some((tab) => tab.location !== null)),
-    run: (context) => context.saveTabSet(),
-  },
-  {
-    id: "tabSet.open",
-    titleKey: "commands.tabSet.open",
-    icon: "openTabSet",
-    isEnabled: (context) => context.tabSets.some((set) => set.id === context.targetTabSetId),
-    run: (context) => {
-      const set = context.tabSets.find((candidate) => candidate.id === context.targetTabSetId);
-      if (set !== undefined) context.dispatch(openTabSet(set, context.newTabId, context.tabDefaults));
-    },
-  },
   onFolder("path.copy", "commands.path.copy", "copyPath", (context, path) => context.copyPath(path)),
 ];
 
@@ -132,7 +108,6 @@ export const TAB_MENU_COMMAND_IDS: readonly string[] = [
   "tab.duplicate",
   "tab.toggleLock",
   "tab.setHome",
-  "tabSet.save",
 ];
 
 /** The path bar menu's commands (brief 11.7 item 9). */

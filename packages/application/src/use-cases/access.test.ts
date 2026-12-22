@@ -17,10 +17,7 @@ import { PluginManager } from "../plugins/plugin-manager.ts";
 import { FakeClock } from "../testing/fake-clock.ts";
 import { FixedAccessPolicy } from "../testing/fixed-access-policy.ts";
 import { InMemoryRootRegistry } from "../testing/in-memory-root-registry.ts";
-import {
-  InMemoryTabSetRepository,
-  InMemoryUserSettingsRepository,
-} from "../testing/in-memory-settings-repositories.ts";
+import { InMemoryUserSettingsRepository } from "../testing/in-memory-settings-repositories.ts";
 import { InMemoryUserDataStore } from "../testing/in-memory-user-data-store.ts";
 import { InMemoryVfs } from "../testing/in-memory-vfs.ts";
 import { jobTestDeps } from "../testing/job-test-deps.ts";
@@ -50,7 +47,6 @@ const FINISHED_JOB = "job-finished";
 const FAILED_JOB = "job-failed";
 const DRAFT_JOB = "job-draft";
 const UPLOAD_JOB = "job-upload";
-const TAB_SET = "tab-set";
 const PLUGIN = "checksum";
 const COMMAND = "checksum.sha256";
 
@@ -134,16 +130,6 @@ const PROBES: Record<keyof UseCases, Probe> = {
     if (!cleared.ok) return "denied";
     return cleared.value === 0 ? "nothingVisible" : "allowed";
   },
-  listTabSets: async (useCases) => denied(await useCases.listTabSets.execute(OWNER_IDENTITY)),
-  saveTabSet: async (useCases) =>
-    denied(
-      await useCases.saveTabSet.execute(
-        OWNER_IDENTITY,
-        { id: "new", name: "New", panels: [[file], []] },
-        undefined,
-      ),
-    ),
-  deleteTabSet: async (useCases) => denied(await useCases.deleteTabSet.execute(OWNER_IDENTITY, TAB_SET, 1)),
   getUserData: async (useCases) => denied(await useCases.getUserData.execute(OWNER_IDENTITY, "notes")),
   saveUserDocument: async (useCases) =>
     denied(await useCases.saveUserDocument.execute(OWNER_IDENTITY, "notes", ["note"], 0)),
@@ -243,12 +229,6 @@ async function build(decision: "allow" | "deny") {
       upload,
     ),
   );
-  const tabSets = new InMemoryTabSetRepository();
-  void tabSets.save(
-    OWNER_IDENTITY.id,
-    { id: TAB_SET, ownerId: OWNER_IDENTITY.id, name: "Saved", panels: [[file], []], updatedAt: 0 },
-    undefined,
-  );
   const userDataKeys = [
     { key: "notes", shape: "document" as const },
     { key: "sets", shape: "collection" as const },
@@ -283,7 +263,6 @@ async function build(decision: "allow" | "deny") {
       resolver,
       access,
       settings: new InMemoryUserSettingsRepository(),
-      tabSets,
       userData,
       userDataKeys,
       ...jobDeps,

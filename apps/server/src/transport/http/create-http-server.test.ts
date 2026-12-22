@@ -4,7 +4,6 @@ import {
   FakeIdentityProvider,
   FixedAccessPolicy,
   InMemoryRootRegistry,
-  InMemoryTabSetRepository,
   InMemoryUserDataStore,
   InMemoryUserSettingsRepository,
   InMemoryVfs,
@@ -67,7 +66,6 @@ describe("HTTP transport", () => {
       logger,
       clock,
       settings: new InMemoryUserSettingsRepository(),
-      tabSets: new InMemoryTabSetRepository(),
       userData: new InMemoryUserDataStore([]),
       ...jobTestDeps(clock),
     });

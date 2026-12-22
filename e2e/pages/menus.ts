@@ -250,7 +250,7 @@ export class CommandMenus {
 }
 
 /**
- * The places view: roots, what modules add (bookmarks) and saved tab sets; a dialog in the dual
+ * The places view: roots and what modules add (bookmarks, saved tab sets); a dialog in the dual
  * layout, a phantom page in the single one.
  */
 export class PlacesList {
@@ -272,7 +272,7 @@ export class PlacesList {
     await this.#press(target);
   }
 
-  /** The entries of a group ("Roots", "Saved tab sets", a module's), in order (their names). */
+  /** The entries of a group ("Roots" or a module's, such as "Bookmarks"), in order (their names). */
   async expectGroup(group: string, names: readonly string[]): Promise<void> {
     await expect(this.group(group).getByRole("listitem")).toHaveText([...names]);
   }
@@ -283,20 +283,5 @@ export class PlacesList {
 
   group(group: string): Locator {
     return this.#scope.getByRole("group", { name: group });
-  }
-}
-
-/** The dialog asking for a tab set's name. */
-export class TabSetDialog {
-  readonly dialog: Locator;
-
-  constructor(page: Page) {
-    this.dialog = page.getByRole("dialog", { name: "Save tab set" });
-  }
-
-  async save(name: string): Promise<void> {
-    await this.dialog.getByRole("textbox", { name: "Name" }).fill(name);
-    await this.dialog.getByRole("button", { name: "Save" }).click();
-    await expect(this.dialog).toBeHidden();
   }
 }
