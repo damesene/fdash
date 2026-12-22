@@ -183,6 +183,7 @@ recommendation with confidence, the default used if unanswered, and how hard it 
   If more per-device feature settings come, A becomes worth it.
 - **Default without an answer:** B (nothing changes); listed in STATUS "To confirm afterwards".
 - **Cost of change later:** medium for A (stored shape, dialog, policy), none for B.
+- **Decided 2026-12-22 (owner):** B. The right-button setting stays core; ADR-0031 amended.
 
 ## OQ-9: The share target as a feature module (ADR-0031)
 
@@ -208,6 +209,7 @@ recommendation with confidence, the default used if unanswered, and how hard it 
   rule says; the generated manifest is one Vite plugin.
 - **Default without an answer:** unchanged (the feature stays where it is) until the owner picks.
 - **Cost of change later:** low for B or C, medium for A.
+- **Decided 2026-12-22 (owner):** A. The share target becomes a module; the manifest's `share_target` is generated at build time from the registry flag.
 
 ## OQ-10: Zip downloads deflate already compressed files
 
@@ -251,6 +253,7 @@ recommendation with confidence, the default used if unanswered, and how hard it 
   resolver keeps the parameter, so A adds only storage and UI.
 - **Cost of change later:** low (a settings field with a migration and one dialog; no plugin
   contract change).
+- **Decided 2026-12-22 (owner):** deferred until a second plugin declares file types (third-party plugins win until then). Instead, a read-only overview of what the system has: file types with their extensions and MIME types, icon, providing plugin, the viewers that open them (default marked) and download formats.
 
 ## OQ-12: A viewer page that moves to another file (image viewer Next and Previous)
 
@@ -272,6 +275,7 @@ recommendation with confidence, the default used if unanswered, and how hard it 
 - **Recommendation:** A, confidence medium.
 - **Default without an answer:** C (no contract change).
 - **Cost of change later:** low (an additive frame RPC and the overlay's state).
+- **Decided 2026-12-22 (owner):** A. An additive frame call by which a viewer reports the file it shows; fdash updates the dialog title and the panel cursor.
 
 ## OQ-13: The deployment in the plugin runtime (brief 14.1 item 7)
 
@@ -295,3 +299,4 @@ recommendation with confidence, the default used if unanswered, and how hard it 
 - **Default without an answer:** B (nothing changes now).
 - **Cost of change later:** low (an additive field and capability; plugins that ignore it keep
   working).
+- **Decided 2026-12-22 (owner delegation, recommendation kept):** B, wait for the desktop work.

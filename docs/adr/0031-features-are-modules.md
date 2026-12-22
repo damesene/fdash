@@ -52,6 +52,11 @@ Approved split (owner 2026-12-21):
   the edge swipe to the places page, pull to refresh, the share target, Retry, Clear finished, job
   times, the right-button setting.
 
+Amended (owner 2026-12-22, OQ-8): the right-button setting stays core. It is a branch of the core
+pointer policy and a field of the device settings; a module would need per-device module settings,
+a settings-dialog slot and a pointer-policy contribution for one choice. The share target becomes a
+module with the manifest's `share_target` generated at build time from its registry flag (OQ-9).
+
 ## Alternatives considered
 
 - **Feature flags inside the shell** (conditions around existing code): switching off is possible,
