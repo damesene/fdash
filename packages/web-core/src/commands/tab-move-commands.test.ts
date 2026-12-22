@@ -88,7 +88,7 @@ describe("tab move commands", () => {
     // The last tab of a panel leaves a new roots tab behind.
     context().dispatch({ type: "focusPanel", panel: 0 });
     await registry.execute("tab.moveToOther", context());
-    expect(ids(0)).toEqual(["n2"]);
+    expect(ids(0)).toEqual(["n1"]);
     expect(workspace().panels[0].tabs[0]?.location).toBeNull();
     expect(ids(1)).toEqual(["r1", "r2", "l2", "l1"]);
   });
@@ -122,7 +122,24 @@ describe("tab move commands", () => {
     placeTab(context(), { tabId: "r1", slot: { panel: 0, index: 1 }, copy: false });
     expect(ids(0)).toEqual(["l1", "r1", "l2"]);
     placeTab(context(), { tabId: "l1", slot: { panel: 0, index: 3 }, copy: true });
-    expect(ids(0)).toEqual(["l1", "r1", "l2", "n2"]);
+    expect(ids(0)).toEqual(["l1", "r1", "l2", "n1"]);
+  });
+
+  it("leaves a new tab on the home folder in a panel whose last tab moves out, the roots without home", () => {
+    const { context, ids, workspace } = setup();
+    placeTab(context(), { tabId: "r1", slot: { panel: 0, index: 0 }, copy: false });
+    placeTab(
+      { ...context(), homeFolder: movies },
+      { tabId: "r2", slot: { panel: 0, index: 0 }, copy: false },
+    );
+    expect(ids(1)).toEqual(["n1"]);
+    expect(workspace().panels[1].tabs[0]?.location).toEqual(movies);
+    // A locked last tab moves too; without a home its panel gets the roots overview.
+    context().dispatch({ type: "setLocked", tabId: "n1", locked: true });
+    placeTab(context(), { tabId: "n1", slot: { panel: 0, index: 0 }, copy: false });
+    expect(ids(1)).toEqual(["n2"]);
+    expect(workspace().panels[1].tabs[0]?.location).toBeNull();
+    expect(workspace().panels[0].tabs[0]).toMatchObject({ id: "n1", locked: true });
   });
 
   it("are in the tab menu and have default keys (decisions-log 2026-12-22)", () => {

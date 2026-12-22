@@ -10,6 +10,7 @@ import {
   type PanelIndex,
   type PanelState,
   panelOf,
+  replacedPanel,
   type TabSlot,
   type TabState,
   type WorkspaceAction,
@@ -41,9 +42,9 @@ function withPanels(
  * Moves the tab to its slot, keeping its whole state (history, trail, cursor, selection, view
  * options, lock). It becomes the active tab of the target panel, which becomes the active panel.
  * In the source panel the tab to the right takes over if the moved one was active (as closing
- * it does); a source panel left empty gets `emptyTab` on the roots overview (as a panel without
- * tabs gets after opening a tab set). Refused (state unchanged): an unknown tab, a full target
- * panel, or a panel left empty without `emptyTab` (or with an id in use).
+ * it does); a source panel left empty gets `replacement` (owner decision 2026-12-22: a new tab on
+ * the home folder, or the roots overview). Refused (state unchanged): an unknown tab, a full
+ * target panel, or a panel left empty without `replacement` (or with an id in use).
  */
 export function moveTab(state: WorkspaceState, action: MoveTab): WorkspaceState {
   const from = panelOf(state, action.tabId);
@@ -63,20 +64,14 @@ export function moveTab(state: WorkspaceState, action: MoveTab): WorkspaceState 
   }
   const destination = state.panels[to];
   if (destination.tabs.length >= MAX_TABS_PER_PANEL) return state;
-  let left: readonly TabState[] = rest;
-  let activeTabId = source.activeTabId;
   const neighbour = rest[Math.min(fromIndex, rest.length - 1)];
-  if (neighbour === undefined) {
-    const empty = action.emptyTab;
-    if (empty === undefined || panelOf(state, empty.id) !== undefined) return state;
-    left = [createTab(empty.id, null, empty.defaults)];
-    activeTabId = empty.id;
-  } else if (activeTabId === tab.id) {
-    activeTabId = neighbour.id;
-  }
+  let left: PanelState | null = { ...source, tabs: rest };
+  if (neighbour === undefined) left = replacedPanel(state, source, action.replacement);
+  else if (source.activeTabId === tab.id) left = { ...source, tabs: rest, activeTabId: neighbour.id };
+  if (left === null) return state;
   const tabs = insertAt(destination.tabs, clampIndex(action.slot.index, destination.tabs.length), tab);
   return withPanels(state, to, {
-    [from]: { ...source, tabs: left, activeTabId },
+    [from]: left,
     [to]: { ...destination, tabs, activeTabId: tab.id },
   });
 }

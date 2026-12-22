@@ -148,6 +148,17 @@ export class CommandMenus {
     expect(Math.abs((menu?.x ?? 0) - at.x)).toBeLessThan(16);
   }
 
+  /**
+   * The menu lies sideways inside `region` (a panel, measured before the menu opened): an anchored
+   * menu stays in its panel when it fits (owner decision 2026-12-22).
+   */
+  async expectInside(title: string, region: Box): Promise<void> {
+    const menu = await this.named(title).boundingBox();
+    if (menu === null) throw new Error(`The menu ${title} is not shown`);
+    expect(menu.x).toBeGreaterThanOrEqual(region.x - 0.5);
+    expect(menu.x + menu.width).toBeLessThanOrEqual(region.x + region.width + 0.5);
+  }
+
   /** The menu lists `item` with the key chord `shortcut` as its hint. */
   async expectShortcut(title: string, item: string, shortcut: string): Promise<void> {
     await expect(this.named(title).getByRole("menuitem", { name: item, exact: true })).toHaveAttribute(

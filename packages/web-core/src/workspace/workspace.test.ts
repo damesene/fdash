@@ -50,8 +50,29 @@ describe("tabs", () => {
     expect(apply(initial, { type: "openTab", panel: 1, id: "l1", location: null, defaults })).toBe(initial);
   });
 
-  it("never closes the last tab of a panel or a locked tab", () => {
+  it("closes a panel's last tab only with a replacement, and never a locked tab", () => {
     expect(apply(initial, { type: "closeTab", tabId: "l1" })).toBe(initial);
+    const home = { rootId: "media", segments: ["Movies"] };
+    const replaced = apply(initial, {
+      type: "closeTab",
+      tabId: "l1",
+      replacement: { id: "n1", location: home, defaults },
+    });
+    expect(replaced.panels[0].tabs.map((tab) => tab.id)).toEqual(["n1"]);
+    expect(replaced.panels[0].activeTabId).toBe("n1");
+    expect(activeTab(replaced, 0).location).toEqual(home);
+    // A replacement id in use is refused.
+    expect(
+      apply(initial, { type: "closeTab", tabId: "l1", replacement: { id: "r1", location: null, defaults } }),
+    ).toBe(initial);
+    const lockedLast = apply(initial, { type: "setLocked", tabId: "l1", locked: true });
+    expect(
+      apply(lockedLast, {
+        type: "closeTab",
+        tabId: "l1",
+        replacement: { id: "n1", location: null, defaults },
+      }),
+    ).toBe(lockedLast);
     const locked = apply(
       initial,
       { type: "openTab", panel: 0, id: "l2", location: null, defaults },

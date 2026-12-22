@@ -12,7 +12,7 @@ export interface TabStripTab {
   /** Where the strip has tabs of the same name: the folders kept between start and name ("…/a/"). */
   readonly middle?: string;
   readonly locked: boolean;
-  /** `false`: the tab cannot be closed (a panel's last tab) and has no close button. */
+  /** `false`: the tab cannot be closed (a locked tab) and has no close button. */
   readonly closable?: boolean;
   /**
    * An icon shown instead of the name (which stays the tab's accessible name), e.g. the roots

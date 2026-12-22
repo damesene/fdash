@@ -41,6 +41,17 @@ test("a tab dragged past the separator moves to the other panel; the pager follo
   await app.single.expectFolder("Movies");
 });
 
+test("a tab dropped with a finger past the last tab goes to the strip's end", async ({ page }) => {
+  const app = new FdashApp(page);
+  await twoTabs(app);
+  const moves = app.tabMoves;
+  const past = await moves.pastStrip(app.single.strip, await moves.windowWidth());
+  await moves.touchDrag(app.single.touch, app.single.tab("Movies"), past);
+  await app.single.expectTabNames(["Music", "Roots", "Movies"]);
+  await expect(app.single.activeTab).toHaveAccessibleName("Movies");
+  await app.single.expectFolder("Movies");
+});
+
 test("a long-press on the shown tab's close button opens its menu or drags the tab; it does not close it", async ({
   page,
 }) => {

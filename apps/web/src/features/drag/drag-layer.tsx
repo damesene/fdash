@@ -7,7 +7,7 @@ import {
   useSensors,
 } from "@dnd-kit/core";
 import type { VfsPathDto } from "@fdash-app/contracts";
-import { DragBadge, fileListViewportIn } from "@fdash-app/ui-kit";
+import { DragBadge, fileListViewportIn, useDragCursor } from "@fdash-app/ui-kit";
 import {
   activeTab,
   canStartDrag,
@@ -152,6 +152,7 @@ export function DragLayer(props: DragLayerProps) {
         live.current = { ...live.current, shift: down };
         setShift(down);
       },
+      ctrl: () => undefined,
       escape: () => {
         live.current = { ...live.current, cancelled: true };
         setCancelled(true);
@@ -250,6 +251,8 @@ export function DragLayer(props: DragLayerProps) {
   const asked = props.question;
   const count = dragged?.items.length ?? 0;
   const mode = cancelled || outcome === null ? "refused" : dragImageMode(outcome);
+  // A mouse drag shows the closed hand, or the copy cursor while a drop would copy (as a tab drag).
+  useDragCursor(dragged?.pointer === "mouse" ? (mode === "copy" ? "copy" : "grabbing") : null);
   return (
     <DropStateContext.Provider
       value={{ zones, highlight: highlight ?? fileHighlight, dragging: dragged !== null }}

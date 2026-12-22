@@ -74,6 +74,17 @@ export interface NewTab {
   readonly location: TabLocation;
 }
 
+/**
+ * The tab a panel gets when its last tab is closed or moved out (owner decision 2026-12-22): a
+ * new tab on the user's home folder, or on the roots overview while none is set
+ * (`lastTabReplacement`).
+ */
+export interface ReplacementTab {
+  readonly id: string;
+  readonly location: TabLocation;
+  readonly defaults: TabDefaults;
+}
+
 /** How a selection changes: replace it, add or remove names, or toggle each name. */
 export type SelectMode = "replace" | "add" | "remove" | "toggle";
 
@@ -89,7 +100,11 @@ export type WorkspaceAction =
       /** Opens the tab behind the others: the active panel and its active tab stay as they are. */
       readonly background?: boolean;
     }
-  | { readonly type: "closeTab"; readonly tabId: string }
+  /**
+   * Closes an unlocked tab. A panel's last tab closes only with `replacement`, which then becomes
+   * the panel's one tab; without it the last tab stays.
+   */
+  | { readonly type: "closeTab"; readonly tabId: string; readonly replacement?: ReplacementTab }
   /** Closes every other unlocked tab of the panel holding `tabId`, which becomes active. */
   | { readonly type: "closeOtherTabs"; readonly tabId: string }
   /** Opens a copy of `tabId` (folder, history, view options; not the lock) right after it. */
@@ -97,13 +112,13 @@ export type WorkspaceAction =
   /**
    * Moves tab `tabId` with its whole state to `slot` (`tab-move.ts`): reordered in its panel or
    * moved to the other one; it becomes its panel's active tab and its panel the active one.
-   * `emptyTab` is the tab a panel left without tabs gets; without it its last tab stays.
+   * `replacement` is the tab a panel left without tabs gets; without it its last tab stays.
    */
   | {
       readonly type: "moveTab";
       readonly tabId: string;
       readonly slot: TabSlot;
-      readonly emptyTab?: { readonly id: string; readonly defaults: TabDefaults };
+      readonly replacement?: ReplacementTab;
     }
   /**
    * Opens a copy of `tabId` at `slot` as `tab.copyToOther` does (folder, cursor and view options),
@@ -247,11 +262,24 @@ export function canOpenTab(state: WorkspaceState, panel: PanelIndex): boolean {
   return state.panels[panel].tabs.length < MAX_TABS_PER_PANEL;
 }
 
-/** Whether the tab `tabId` may be closed: it is not locked and not its panel's last tab. */
+/**
+ * Whether the tab `tabId` may be closed: it is not locked. A panel's last tab may be closed too
+ * (owner decision 2026-12-22): a replacement tab takes its place (`lastTabReplacement`).
+ */
 export function canCloseTab(state: WorkspaceState, tabId: string): boolean {
   const tab = findTab(state, tabId);
-  const panel = panelOf(state, tabId);
-  return tab !== undefined && panel !== undefined && !tab.locked && state.panels[panel].tabs.length > 1;
+  return tab !== undefined && !tab.locked;
+}
+
+/** A panel's tabs after its last one left: the replacement alone, or `null` (refused). */
+export function replacedPanel(
+  state: WorkspaceState,
+  panel: PanelState,
+  replacement: ReplacementTab | undefined,
+): PanelState | null {
+  if (replacement === undefined || panelOf(state, replacement.id) !== undefined) return null;
+  const tab = createTab(replacement.id, replacement.location, replacement.defaults);
+  return { ...panel, tabs: [tab], activeTabId: tab.id };
 }
 
 /**

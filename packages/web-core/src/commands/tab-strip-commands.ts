@@ -6,6 +6,7 @@ import { stripNeighbour, stripTabIds } from "../workspace/single-layout.ts";
 import { activeTab, canCloseTab, canOpenTab, findTab, type TabState } from "../workspace/workspace-state.ts";
 import type { BrowseCommand, BrowseContext } from "./browse-context.ts";
 import { variant } from "./command-look.ts";
+import { lastTabReplacement } from "./tab-place.ts";
 
 /** Tab ids the tab commands walk: the active panel's, or the whole strip in the single layout. */
 function tabsInReach({ workspace, layout }: BrowseContext): readonly string[] {
@@ -40,15 +41,16 @@ export const TAB_STRIP_COMMANDS: readonly BrowseCommand[] = [
     id: "tab.close",
     titleKey: "commands.tab.close",
     icon: "closeTab",
-    // The target tab (a middle click on its header), else the active one; never a panel's last
-    // tab or a locked one.
+    // The target tab (a middle click on its header), else the active one; never a locked one. A
+    // panel's last tab closes too: a new tab on the home folder takes its place.
     isEnabled: (context) => {
       const tab = targetTab(context);
       return tab !== undefined && canCloseTab(context.workspace, tab.id);
     },
     run: (context) => {
       const tab = targetTab(context);
-      if (tab !== undefined) context.dispatch({ type: "closeTab", tabId: tab.id });
+      if (tab === undefined) return;
+      context.dispatch({ type: "closeTab", tabId: tab.id, ...lastTabReplacement(context, tab.id) });
     },
   },
   ...(["previous", "next"] as const).map(

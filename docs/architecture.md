@@ -1039,7 +1039,12 @@ Input type changes styles through `fine:`/`coarse:` tokens; where it changes the
 `Menu`) or a number (the virtualised list's row height) the choice sits in one ui-kit primitive.
 Menus are popups at the pointer or their anchor on fine input (never centred dialogs) and sheets
 on coarse input; their items are web-core data (`menuEntries`, ESLint bans literal `Menu` items in
-apps/web, `menu-items.test.ts`).
+apps/web, `menu-items.test.ts`). An anchored popup stays sideways inside the region its anchor
+belongs to when it fits (owner decision 2026-12-22): the dual layout's panels and their header
+columns carry ui-kit `MENU_BOUNDARY_MARK`, and `Menu` (`menu-boundary.tsx`) gives Radix a collision
+boundary as wide as the marked region around its anchor (an element, or the element under a point)
+and as tall as the window, so a menu in the left panel shifts left instead of reaching over the
+right one, and leaves its panel only when it is wider than the panel.
 
 **Header and native title bar** (owner decisions 2026-12-21, ADR-0028): the header
 is one row. On a desktop it uses the panels' columns (`split-columns.ts`, the same grid as the
@@ -1092,12 +1097,26 @@ and posts where it went through the context's `noteTabMove` (the status line, a 
 commands (`commands/tab-move-commands.ts`) walk the active panel's tabs, or the single layout's one
 strip across its separator. A drag: `useTabStripDrag` (`features/tab-drag/`) registers each strip
 and turns a mouse press moved 6 px on a tab, or a finger's long-press then move, into a tab drag;
-`TabDragLayer` (inside the drag layer) finds the strip under the pointer (`DragEnvironment.elementAt`),
-reads its tabs' centres (ui-kit `stripGeometry`) and asks web-core `tabSlotAt` for the slot (across
-the phone strip's separator its centre decides the panel); the strips draw `insertionMarker` as the
+`TabDragLayer` (inside the drag layer) finds the strip whose drop region holds the pointer (by the
+registered strips' boxes; ui-kit `stripDropBox`: the nearest element marked `STRIP_DROP_REGION_MARK`,
+which is the desktop header's column above each panel, app menu and empty space included, and the
+phone header's area after the app menu), reads its tabs' centres (ui-kit `stripGeometry`) and asks
+web-core `tabSlotAt` for the slot: past the last tab is the end, before the first the start (across
+the phone strip's separator its centre decides the panel). So a tab reaches the other panel anywhere
+in that panel's header column, never over a file list. The strips draw `insertionMarker` as the
 ui-kit `TabInsertionMarker` (`--fd-tab-insert`, `--fd-tab-insert-width`) and fade the dragged tab.
-Ctrl at the drop copies, Escape cancels. A tab drag starts only on a tab and a file drag only on a
-list row, so dropping files on a tab works as before. Only strips take a tab, never a file list.
+Ctrl copies (read on every pointer move and on Ctrl's own key events, so it switches live), Escape
+cancels. A mouse drag of a tab or of files shows its cursor on the whole app through ui-kit
+`useDragCursor`: `UiRoot` holds `data-drag-cursor` (`grabbing`, or `copy` while a drop would copy)
+and its Tailwind utilities give every element under it that cursor until the drag ends. A tab drag
+starts only on a tab and a file drag only on a list row, so dropping files on a tab works as before.
+
+**A panel's last tab** (owner decision 2026-12-22) closes and moves out like any other: the panel
+gets a new tab at once, on the home folder (`homeFolder` setting) or the roots overview while none
+is set. The reducer's `closeTab` and `moveTab` take it as `replacement` (refusing a last tab
+without one); web-core `lastTabReplacement` (`commands/tab-place.ts`) builds it for both the close
+command and `placeTab`, so `canCloseTab` only refuses locked tabs. A locked last tab cannot be
+closed but may be moved out, with the same replacement.
 
 **More tabs than fit** (owner decision 2026-12-22): ui-kit `TabStrip` (`tab-strip-scroll.ts`)
 scrolls the active tab into view, clear of the fades, whenever it or the tabs change; fades an end
@@ -1264,6 +1283,16 @@ shadcn/ui style, all in `ui-kit`.
     states `--fd-selected-fg`, `--fd-selected-bg`, `--fd-cursor-bg`, `--fd-cursor-outline`,
     `--fd-cursor-outline-style`, `--fd-cursor-inactive-bg`, `--fd-cursor-inactive-outline`,
     `--fd-cursor-inactive-outline-style`, `--fd-drop-outline`.
+  - **Accent tints** (owner decision 2026-12-22): `--fd-accent-tint` and `--fd-accent-tint-strong`
+    are `color-mix(in oklch, var(--fd-accent) N%, ...)`, towards white in the light theme (15% and
+    21%) and towards black in the dark theme (40% and 47%; a mix with the dark surface's grey
+    cannot keep the tints' saturation). `--fd-notice-bg`, `--fd-folder-icon-fill`,
+    `--fd-pathbar-active-bg` and `--fd-cursor-bg` are the weak tint, `--fd-selected-bg`,
+    `--fd-drop-bg` and `--fd-job-progress-bg` the strong one. Changing `--fd-accent` alone
+    recolours every token derived from it; a theme may still set any of them itself.
+    `theme-tokens.test.ts` evaluates `color-mix()` like Chromium (`colour-mix.ts`: srgb, oklab,
+    oklch with powerless hues) for its contrast checks and proves each derived token follows the
+    accent.
 
   Type `--fd-font-sans`, `--fd-font-mono`, `--fd-font-size`; spacing unit `--fd-space`; radii
   `--fd-radius-sm|md|lg`; density `--fd-control-height`, `--fd-row-height`, `--fd-row2-height`,

@@ -1,4 +1,4 @@
-import { stripGeometry } from "@fdash-app/ui-kit";
+import { stripDropBox, stripGeometry, useDragCursor } from "@fdash-app/ui-kit";
 import {
   insertionMarker,
   type TabDropOutcome,
@@ -50,17 +50,31 @@ export function TabDragLayer(props: TabDragLayerProps) {
 
   const environment = props.environment;
   const dragging = running !== null;
+  const actions = useRef<TabDrag | null>(null);
   useEffect(() => {
     if (!dragging || environment === undefined) return undefined;
-    return environment.watchKeys({ shift: () => undefined, escape: () => setRunning(null) });
+    return environment.watchKeys({
+      shift: () => undefined,
+      // Ctrl pressed or released without moving the pointer switches between move and copy.
+      ctrl: (down) => {
+        const at = live.current?.at;
+        if (at !== null && at !== undefined && at.copy !== down) actions.current?.move(at.x, at.y, down);
+      },
+      escape: () => actions.current?.cancel(),
+    });
   }, [dragging, environment]);
+  // A mouse drag shows the closed hand on the whole app, the copy cursor with Ctrl held.
+  const copying = running?.at?.copy === true;
+  useDragCursor(running?.pointer === "mouse" ? (copying ? "copy" : "grabbing") : null);
 
   const value = useMemo((): TabDrag => {
     // By the strips' boxes, not the element at the point: the menu a finger's long-press opened
-    // may still cover the page while it closes.
+    // may still cover the page while it closes. A strip takes a tab anywhere in its drop region
+    // (the header's column above its panel, `STRIP_DROP_REGION_MARK`): past its last tab it goes
+    // to the end, before its first to the start.
     const slotAt = (x: number, y: number): TabSlot | null => {
       for (const element of strips.values()) {
-        const box = element.getBoundingClientRect();
+        const box = stripDropBox(element);
         if (x < box.left || x > box.right || y < box.top || y > box.bottom) continue;
         const geometry = stripGeometry(element);
         return tabSlotAt(latest.current.workspace, geometry.tabs, geometry.separator, x);
@@ -121,6 +135,7 @@ export function TabDragLayer(props: TabDragLayerProps) {
     };
   }, [running, props.workspace, strips]);
 
+  actions.current = value;
   return <TabDragContext.Provider value={value}>{props.children}</TabDragContext.Provider>;
 }
 

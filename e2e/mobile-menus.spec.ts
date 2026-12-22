@@ -54,10 +54,10 @@ test("a long-press on a tab header opens the tab menu", async ({ page }) => {
   await app.menus.expectClosed("Tab src");
 
   await app.single.longPressTab("Roots");
-  // The second panel's only tab cannot be closed.
-  await app.menus.expectDisabled("Tab Roots", "Close tab");
-  await app.press("Escape");
+  // The second panel's only tab can be closed too: a new tab on the roots takes its place.
+  await app.menus.choose("Tab Roots", "Close tab");
   await app.menus.expectClosed("Tab Roots");
+  await app.single.expectTabNames(["src", "Roots"]);
 
   await app.single.longPressTab("src");
   await app.menus.choose("Tab src", "Duplicate tab");

@@ -132,12 +132,8 @@
     --fd-palette-gray-925: #181b20;
     --fd-palette-gray-950: #121418;
     --fd-palette-blue-50: #e8f0fc;
-    --fd-palette-blue-100: #dbe7fb;
-    --fd-palette-blue-200: #c9dcf8;
     --fd-palette-blue-400: #6aa8ff;
     --fd-palette-blue-700: #1a52c4;
-    --fd-palette-blue-800: #24395a;
-    --fd-palette-blue-900: #1d2c44;
     --fd-palette-blue-950: #1a2638;
     --fd-palette-red-50: #fdecec;
     --fd-palette-red-200: #f2b8b5;
@@ -172,8 +168,22 @@
     --fd-hover-bg: color-mix(in srgb, var(--fd-fg) 9%, transparent);
     /* Pressed buttons and menu items (`press-feedback.ts`): a stronger veil, over any background. */
     --fd-pressed-bg: color-mix(in srgb, var(--fd-fg) 18%, transparent);
-    --fd-notice-bg: light-dark(var(--fd-palette-blue-100), var(--fd-palette-blue-900));
-    --fd-folder-icon-fill: light-dark(var(--fd-palette-blue-100), var(--fd-palette-blue-900));
+    /*
+     * Accent tints (owner decision 2026-12-22): the accent mixed in oklch towards the light theme's
+     * surface (white) or, in the dark theme, towards black (a mix with the dark surface's grey
+     * loses the tints' colour). Every tint below comes from these two, so changing `--fd-accent`
+     * alone recolours them all; a theme may still set any of them on its own.
+     */
+    --fd-accent-tint: light-dark(
+      color-mix(in oklch, var(--fd-accent) 15%, var(--fd-palette-white)),
+      color-mix(in oklch, var(--fd-accent) 40%, var(--fd-palette-black))
+    );
+    --fd-accent-tint-strong: light-dark(
+      color-mix(in oklch, var(--fd-accent) 21%, var(--fd-palette-white)),
+      color-mix(in oklch, var(--fd-accent) 47%, var(--fd-palette-black))
+    );
+    --fd-notice-bg: var(--fd-accent-tint);
+    --fd-folder-icon-fill: var(--fd-accent-tint);
 
     /*
      * Areas of the screen, top to bottom, each a step apart (Total Commander style): the app
@@ -201,7 +211,7 @@
     /* Where a dragged tab will go (owner decision 2026-12-22): a bar at the edge of a tab. */
     --fd-tab-insert: var(--fd-accent);
     --fd-pathbar-bg: light-dark(var(--fd-palette-gray-100), var(--fd-palette-gray-850));
-    --fd-pathbar-active-bg: light-dark(var(--fd-palette-blue-100), var(--fd-palette-blue-900));
+    --fd-pathbar-active-bg: var(--fd-accent-tint);
     --fd-columns-bg: light-dark(var(--fd-palette-gray-50), var(--fd-palette-gray-900));
     --fd-columns-hover-bg: light-dark(var(--fd-palette-gray-150), var(--fd-palette-gray-750));
     --fd-columns-sort-fg: var(--fd-accent);
@@ -217,8 +227,8 @@
      * a token here, so a theme changes them without touching components.
      */
     --fd-selected-fg: light-dark(var(--fd-palette-red-700), var(--fd-palette-red-400));
-    --fd-selected-bg: light-dark(var(--fd-palette-blue-200), var(--fd-palette-blue-800));
-    --fd-cursor-bg: light-dark(var(--fd-palette-blue-100), var(--fd-palette-blue-900));
+    --fd-selected-bg: var(--fd-accent-tint-strong);
+    --fd-cursor-bg: var(--fd-accent-tint);
     --fd-cursor-outline: var(--fd-accent);
     --fd-cursor-outline-style: solid;
     --fd-cursor-inactive-bg: transparent;
@@ -229,7 +239,7 @@
      * Dragging: the folder row a drop goes into is tinted inside a drop outline; the drag image's
      * document icon carries a plus in the copy colour, or a minus in the move colour (Shift).
      */
-    --fd-drop-bg: light-dark(var(--fd-palette-blue-200), var(--fd-palette-blue-800));
+    --fd-drop-bg: var(--fd-accent-tint-strong);
     --fd-drag-copy: var(--fd-accent);
     --fd-drag-move: light-dark(var(--fd-palette-red-800), var(--fd-palette-red-400));
     /* The puzzle badge on a plugin command's icon (ADR-0026): a small accent disc. */
@@ -243,7 +253,7 @@
     --fd-job-chip-bg: var(--fd-surface);
     --fd-job-chip-border: var(--fd-border);
     --fd-job-waiting-bg: light-dark(var(--fd-palette-amber-100), var(--fd-palette-amber-900));
-    --fd-job-progress-bg: light-dark(var(--fd-palette-blue-200), var(--fd-palette-blue-800));
+    --fd-job-progress-bg: var(--fd-accent-tint-strong);
     --fd-job-failed-bg: light-dark(var(--fd-palette-red-50), var(--fd-palette-red-900));
     --fd-job-failed-border: var(--fd-danger);
   }

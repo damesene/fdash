@@ -2,6 +2,12 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { LONG_PRESS_MS } from "../../packages/web-core/src/gestures/gesture-constants.ts";
 import type { Point, Touch } from "./touch.ts";
 
+/** What `expectCursor` reads in the page (the e2e code is compiled without the DOM types). */
+interface CursorWindow {
+  readonly document: { elementFromPoint(x: number, y: number): unknown };
+  getComputedStyle(element: unknown): { readonly cursor: string };
+}
+
 /** Which part of a target tab the pointer goes to: its left or right edge area, or its centre. */
 export type TabSide = "start" | "end" | "centre";
 const FRACTION: Record<TabSide, number> = { start: 0.15, end: 0.85, centre: 0.5 };
@@ -14,6 +20,8 @@ const FRACTION: Record<TabSide, number> = { start: 0.15, end: 0.85, centre: 0.5 
  */
 export class TabMoves {
   readonly #page: Page;
+  /** Where the mouse pointer was last moved by a drag here. */
+  #at: Point = { x: 0, y: 0 };
 
   constructor(page: Page) {
     this.#page = page;
@@ -31,10 +39,66 @@ export class TabMoves {
     return this.#page.getByTestId("tab-insertion-marker");
   }
 
-  async #point(target: Locator, side: TabSide): Promise<Point> {
+  async #point(target: Locator | Point, side: TabSide): Promise<Point> {
+    if (!("boundingBox" in target)) return target;
     const box = await target.boundingBox();
     if (box === null) throw new Error("The tab to drag to is not shown");
     return { x: box.x + box.width * FRACTION[side], y: box.y + box.height / 2 };
+  }
+
+  /**
+   * A point past a strip's tabs (owner decision 2026-12-22: the whole strip area takes a dragged
+   * tab), at the strip's height: halfway through the header's empty space from the strip's end
+   * (after the New tab button) to `end`, the x where its area ends (its panel's right edge, the
+   * window's on a phone); where the strip fills the area, 2 px before `end`.
+   */
+  async pastStrip(strip: Locator, end: number): Promise<Point> {
+    const box = await strip.boundingBox();
+    if (box === null) throw new Error("The strip is not shown");
+    const after = box.x + box.width;
+    const x = end - after >= 16 ? (after + end) / 2 : end - 2;
+    return { x, y: box.y + box.height / 2 };
+  }
+
+  /** The right edge of a region (a panel), for `pastStrip`. */
+  async rightEdge(region: Locator): Promise<number> {
+    const box = await region.boundingBox();
+    if (box === null) throw new Error("The region is not shown");
+    return box.x + box.width;
+  }
+
+  /** The window's width, for `pastStrip` on a phone. */
+  async windowWidth(): Promise<number> {
+    const size = this.#page.viewportSize();
+    if (size === null) throw new Error("The page has no viewport size");
+    return size.width;
+  }
+
+  /**
+   * The mouse pointer's look where the pointer is now (the element under it, its computed
+   * `cursor`): `grabbing` while a tab is dragged, `copy` with Ctrl held (owner decision 2026-12-22).
+   */
+  async expectCursor(cursor: "grabbing" | "copy"): Promise<void> {
+    await expect.poll(() => this.#cursor()).toBe(cursor);
+  }
+
+  /** After the drag the pointer has its usual look again, neither `grabbing` nor `copy`. */
+  async expectDragCursorGone(): Promise<void> {
+    await expect.poll(async () => ["grabbing", "copy"].includes(await this.#cursor())).toBe(false);
+  }
+
+  #cursor(): Promise<string> {
+    return this.#page.evaluate(({ x, y }) => {
+      const page = globalThis as unknown as CursorWindow;
+      const element = page.document.elementFromPoint(x, y);
+      return element === null ? "" : page.getComputedStyle(element).cursor;
+    }, this.#at);
+  }
+
+  /** Presses or releases Ctrl (copy instead of move) in the middle of a drag. */
+  async holdCopyKey(down: boolean): Promise<void> {
+    if (down) await this.#page.keyboard.down("Control");
+    else await this.#page.keyboard.up("Control");
   }
 
   /**
@@ -44,7 +108,7 @@ export class TabMoves {
    */
   async drag(
     from: Locator,
-    target: Locator,
+    target: Locator | Point,
     options: {
       readonly side?: TabSide;
       readonly copy?: boolean;
@@ -61,6 +125,7 @@ export class TabMoves {
     // Look again after the steps: the strip may have scrolled under the pointer.
     const settled = await this.#point(target, options.side ?? "centre");
     await mouse.move(settled.x, settled.y, { steps: 2 });
+    this.#at = settled;
     await options.whileOver?.();
     if (options.cancel === true) await this.#page.keyboard.press("Escape");
     if (options.copy === true) await this.#page.keyboard.down("Control");
@@ -116,7 +181,12 @@ export class TabMoves {
   }
 
   /** With a finger: a long-press on `from`, then moved in steps onto `target` (`side`), lifted. */
-  async touchDrag(touch: Touch, from: Locator, target: Locator, side: TabSide = "centre"): Promise<void> {
+  async touchDrag(
+    touch: Touch,
+    from: Locator,
+    target: Locator | Point,
+    side: TabSide = "centre",
+  ): Promise<void> {
     const start = await touch.pointOf(from);
     // Where to go is read first: the menu the long-press opens hides the header from roles.
     const to = await this.#point(target, side);
