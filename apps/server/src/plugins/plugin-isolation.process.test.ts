@@ -7,16 +7,17 @@ import type { FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Core } from "../core/bootstrap.ts";
 import { createIsolationCore, type IsolationCore, untilStatus } from "../test-support/isolation-core.ts";
-import { writeTestPlugin } from "../test-support/plugin-fixtures.ts";
+import { TEST_PLUGIN_RUNTIMES, writeTestPlugin } from "../test-support/plugin-fixtures.ts";
 import { createTempDir, type TempDir } from "../test-support/temp-dir.ts";
 import { createHttpServer } from "../transport/http/create-http-server.ts";
 
 /**
  * The M5 plugin isolation suite (brief 8.1, 15.2): plugins in real plugin host processes next to
  * jobs in real worker processes. A plugin that hangs or crashes must not affect the server, the
- * HTTP API the UI uses, or a running job; after repeated crashes it is disabled automatically.
+ * HTTP API the UI uses, or a running job; after repeated crashes it is disabled automatically. The
+ * same for JavaScript plugins and WebAssembly components (a trap ends the process, ADR-0037).
  */
-describe("plugins in real host processes", () => {
+describe.each(TEST_PLUGIN_RUNTIMES)("%s plugins in real host processes", (runtime) => {
   let dir: TempDir;
   let isolated: IsolationCore | undefined;
   let app: FastifyInstance | undefined;
@@ -28,7 +29,8 @@ describe("plugins in real host processes", () => {
     writeFileSync(join(dir.path, "media", "docs", "a.txt"), "hello");
     writeFileSync(join(dir.path, "media", "docs", "b.txt"), "bbb");
     writeFileSync(join(dir.path, "media", "out", "a.txt"), "old");
-    for (const id of ["hung", "crashy", "steady"]) writeTestPlugin(join(dir.path, "builtin"), id);
+    for (const id of ["hung", "crashy", "steady"])
+      writeTestPlugin(join(dir.path, "builtin"), id, { runtime });
   });
 
   afterEach(async () => {

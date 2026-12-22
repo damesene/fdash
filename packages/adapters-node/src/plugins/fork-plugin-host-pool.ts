@@ -63,14 +63,6 @@ export class ForkPluginHostPool implements PluginHostPool {
 
   async activate(spec: PluginHostSpec): Promise<Result<PluginHelloAnswer, DomainError>> {
     if (this.#hosts.has(spec.pluginId)) await this.kill(spec.pluginId);
-    if (spec.runtime !== "js") {
-      return err(
-        domainError("PLUGIN_ERROR", "WebAssembly plugins are not supported yet", {
-          pluginId: spec.pluginId,
-          reason: "runtime",
-        }),
-      );
-    }
     let host: PluginHostProcess;
     try {
       const child = this.#options.launcher.spawn({

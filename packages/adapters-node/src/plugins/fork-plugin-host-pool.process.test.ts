@@ -285,11 +285,19 @@ describe("ForkPluginHostPool", () => {
     expect(events).toEqual([{ type: "exited", pluginIds: ["echo"], reason: "crashed" }]);
   });
 
-  it("refuses a WebAssembly plugin and a host that does not answer the handshake", async () => {
-    const { pool, hosts } = setup(() => undefined);
+  it("starts a WebAssembly plugin the same way, in the same host entry (ADR-0037)", async () => {
+    const { pool, specs } = setup();
     const wasm = await pool.activate(spec({ runtime: "wasm", serverEntry: "plugin.wasm" }));
-    expect(wasm.ok ? undefined : wasm.error.details).toMatchObject({ reason: "runtime" });
-    expect(hosts).toHaveLength(0);
+    expect(wasm.ok).toBe(true);
+    expect(specs[0]).toMatchObject({
+      entry: "/app/apps/plugin-host/dist/main.js",
+      args: ["--fdash-plugin=echo", "--plugin-dir=/app/plugins/echo", "--plugin-entry=plugin.wasm"],
+      permissions: { fsRead: ["/app", "/app/plugins/echo"], fsWrite: [], allowWorkers: false },
+    });
+  });
+
+  it("kills a host that does not answer the handshake", async () => {
+    const { pool, hosts } = setup(() => undefined);
     const silent = await pool.activate(spec());
     expect(silent.ok ? undefined : silent.error.details).toMatchObject({ reason: "timeout" });
     expect(hosts[0]?.signals).toEqual(["SIGKILL"]);

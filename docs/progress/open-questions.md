@@ -132,6 +132,8 @@ recommendation with confidence, the default used if unanswered, and how hard it 
   types`) and transport zod schemas generated from it, and a coarse message-based API. Owner decides.
 
 - **Decided 2026-12-21 (owner direction and spike data):** B with WIT as the single source of truth; TypeScript SDK and transport zod schemas generated; JavaScript host first, Wasm loader second; JS is never compiled to Wasm (decisions log 2026-12-21).
+- **Built 2026-12-22 (m5-plan item 24, ADR-0037):** the Wasm loader in the plugin process; a Rust
+  test plugin passes the same plugin host and sandbox process tests as the JavaScript one.
 
 ## OQ-7: File types and icons contributed by plugins
 

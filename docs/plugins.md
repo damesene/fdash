@@ -2,7 +2,7 @@
 
 A plugin adds commands, file types, viewers, archive formats and long-running tasks to fdash
 without changing fdash. It is a folder with a `manifest.json`, optional server code (one ES module
-built with `@fdash/plugin-sdk`) and optional HTML pages. This guide goes from an empty folder to an
+built with `@fdash/plugin-sdk`, or a WebAssembly component) and optional HTML pages. This guide goes from an empty folder to an
 installed plugin and then describes every part. It matches SDK 0.4.0.
 
 Plugins run in their own processes and never change files themselves: they return plans that fdash
@@ -24,6 +24,7 @@ plugins its owner trusts (brief 8.8).
 - [VFS providers](#vfs-providers)
 - [HTTP and the network allowlist](#http-and-the-network-allowlist)
 - [Viewers and frame pages](#viewers-and-frame-pages)
+- [WebAssembly plugins](#webassembly-plugins)
 - [Testing with the harness](#testing-with-the-harness)
 - [Building, packaging and installing](#building-packaging-and-installing)
 - [Versioning and compatibility](#versioning-and-compatibility)
@@ -60,7 +61,8 @@ at the next start (brief 8.4); enabling and disabling take effect at once.
 
 The host and the sandboxes run under the Node permission model: read access to the plugin's own
 folder, no writes, no network, no child processes. A plugin reads files only through fdash and
-writes only by returning plans or through an operation's declared outputs.
+writes only by returning plans or through an operation's declared outputs. A WebAssembly plugin
+runs in the same processes with the same limits (see [WebAssembly plugins](#webassembly-plugins)).
 
 ## The package
 
@@ -68,6 +70,7 @@ writes only by returning plans or through an operation's declared outputs.
 <id>/
   manifest.json
   dist/server.js     server code, one ES module (manifest entry.server), the SDK bundled in
+  dist/plugin.wasm   or server code as a WebAssembly component (entry.runtime "wasm")
   dist/ui/           built pages (manifest viewers[].page)
   icons/             SVG icons named by the manifest
   assets/            anything else the plugin reads from its folder
@@ -96,7 +99,7 @@ default; arrays default to empty.
 | `description`                                    |          | One or two sentences, shown on the plugins page and in the install dialog.                                                                     |
 | `entry`                                          |          | Server code.                                                                                                                                   |
 | `entry.server`                                   |          | The server module, relative (`dist/server.js`); `.js`, `.mjs` or `.wasm`. Without it the plugin is declarative only.                           |
-| `entry.runtime`                                  |          | `js` (default) or `wasm` (a WebAssembly component; not loaded yet, OQ-6).                                                                      |
+| `entry.runtime`                                  |          | `js` (default) or `wasm` (a WebAssembly component, see [WebAssembly plugins](#webassembly-plugins)).                                           |
 | `capabilities`                                   |          | What the plugin needs from fdash ([Capabilities](#capabilities)).                                                                              |
 | `capabilities.requires`                          |          | Capabilities it cannot work without; a plugin missing one is not started and shows why.                                                        |
 | `capabilities.uses`                              |          | Capabilities it uses when fdash offers them.                                                                                                   |
@@ -412,6 +415,77 @@ switching) are forwarded by the SDK. Mark the viewer `"mobile": true` only when 
 touch. Several viewers can open one file: the user chooses the default per type, and "Open
 with…" lists the others.
 
+## WebAssembly plugins
+
+Server code may be a WebAssembly component instead of JavaScript (OQ-6, ADR-0037), written in Rust
+or any language that builds components. fdash runs it in the same plugin host and job sandboxes,
+with the same handshake, capabilities, calls, limits and crash handling as a JavaScript plugin;
+the rest of fdash cannot tell them apart. Pages stay HTML and JavaScript.
+
+**The interface** is the WIT package `fdash:plugin@0.4.0` in `packages/contracts/wit` of the fdash
+repository, the same definition the SDK's TypeScript types are generated from. A component imports
+any of the host interfaces of the world `base` (`log`, `kv`, `settings`, `source`, `files`,
+`outputs`, `job`, `http`, `bytes`), exports `lifecycle` and the guest interfaces it contributes:
+
+```wit
+package acme:word-count;
+
+world plugin {
+  include fdash:plugin/base@0.4.0;
+  export fdash:plugin/commands@0.4.0;
+  export fdash:plugin/tasks@0.4.0;
+}
+```
+
+**Building with Rust** (`wit-bindgen` 0.49, the target `wasm32-unknown-unknown`, `wasm-tools`):
+
+```sh
+rustup target add wasm32-unknown-unknown
+cargo build --release --target wasm32-unknown-unknown
+wasm-tools component new target/wasm32-unknown-unknown/release/word_count.wasm -o dist/plugin.wasm
+```
+
+with `crate-type = ["cdylib"]` and `wit_bindgen::generate!({ inline: "<the world above>", path:
+"<fdash>/packages/contracts/wit", generate_all })`. A complete example is
+`tooling/wasm-test-plugin` in the fdash repository (a command and task plugin with file streams,
+progress, questions and kv). In the manifest:
+
+```json
+"entry": { "server": "dist/plugin.wasm", "runtime": "wasm" }
+```
+
+The template's `npm run package` packs it like any file under `dist/`.
+
+**What a component sees:**
+
+- WIT types as the bindings of its language. `json` values are JSON text (parse and serialise them
+  yourself), 64-bit integers are integers (fdash refuses values above 2^53 on the wire), paths are
+  the flat `vfs-path` with `path-segment` names, never OS paths.
+- Host calls are ordinary synchronous calls; fdash suspends the component while the core answers
+  (JSPI). Bytes come through `bytes.read` and `bytes.write` on stream ids, as for JavaScript.
+- Expected failures are the `err` case of a result: return `plugin-error { code, message, details }`
+  and fdash shows the message; a failed host call returns its `plugin-error`.
+- No WASI: build for `wasm32-unknown-unknown`. A component importing anything outside
+  `fdash:plugin` (clocks, files, random, environment) is refused at load, as is one built against
+  another package version.
+
+**Limits and differences:**
+
+- One call at a time per component instance; further calls wait (a JavaScript plugin may overlap
+  calls).
+- A trap (a Rust panic, `unreachable`, out-of-bounds memory) ends the plugin process: fdash counts
+  it as a crash, restarts the host after a backoff and disables the plugin after repeated crashes,
+  and a task fails with reason `crashed`. Return errors instead of panicking.
+- Cancellation arrives as `cancelled` errors of host calls; a long computation without host calls
+  is ended by the call timeout or the job's cancel, which kills the process.
+- Loading a component takes about half a second and a Wasm plugin process uses about 110 MB of
+  memory, against about 40 MB for a JavaScript plugin, because fdash generates the component's
+  JavaScript bindings when the process starts (ADR-0037).
+- The SDK's test harness (`@fdash/plugin-sdk/testing`) runs JavaScript plugins only; test a
+  component's logic with your language's tests and the component through a local fdash.
+- Panic messages are not shown (`panic = "abort"` on `wasm32-unknown-unknown`); log with
+  `log.write` before returning an error.
+
 ## Testing with the harness
 
 `@fdash/plugin-sdk/testing` runs your server module in memory with the harness playing fdash, so
@@ -491,6 +565,5 @@ is installed already.
 
 Declared in the manifest and validated, but not used by this fdash: plugin column values
 (`contributes.columns`, capability `columns`), forms opened by commands (`openForm` answers
-"cannot show plugin forms yet"), editing plugin settings in the UI, side panels, named reports,
-and WebAssembly plugins (`entry.runtime: "wasm"`, OQ-6). Plugins may declare them now; their
-manifests keep loading when fdash adds them.
+"cannot show plugin forms yet"), editing plugin settings in the UI, side panels and named
+reports. Plugins may declare them now; their manifests keep loading when fdash adds them.

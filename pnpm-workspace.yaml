@@ -12,3 +12,11 @@ minimumReleaseAgeExclude:
 # runs pdf.js in the browser only, so the native addon is never installed.
 overrides:
   "pdfjs-dist>@napi-rs/canvas": "-"
+  # The Wasm plugin loader (apps/plugin-host) uses only the bindings generator that jco-transpile
+  # vendors as a WebAssembly component (ADR-0037). Its optimiser (binaryen), minifier (a native
+  # addon), WASI shims and component runtime are never loaded, so they are not installed.
+  "@bytecodealliance/jco-transpile>binaryen": "-"
+  "@bytecodealliance/jco-transpile>oxc-minify": "-"
+  "@bytecodealliance/jco-transpile>@bytecodealliance/preview2-shim": "-"
+  "@bytecodealliance/jco-transpile>@bytecodealliance/preview3-shim": "-"
+  "@bytecodealliance/jco-transpile>@bytecodealliance/jco-cm-runtime": "-"

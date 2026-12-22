@@ -1,8 +1,10 @@
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { connectToParent } from "@fdash/adapters-node";
 import { parsePluginHostArgs } from "@fdash/contracts";
 import { PluginProcess } from "./plugin-process.ts";
+import { loadWasmPlugin } from "./wasm/wasm-plugin.ts";
 
 /**
  * Entry point of a plugin process (brief 8.1, ADR-0003, ADR-0013): a plugin host started by the
@@ -54,9 +56,18 @@ new PluginProcess({
   link: transport,
   pluginId: args.pluginId,
   load: async () => {
-    const module = (await import(pathToFileURL(join(args.location, ...args.entry.split("/"))).href)) as {
-      default?: unknown;
-    };
+    const file = join(args.location, ...args.entry.split("/"));
+    // The core accepts a `.wasm` entry only with `runtime: "wasm"` (checkManifest), so the
+    // extension tells the runtimes apart.
+    if (args.entry.endsWith(".wasm")) {
+      return loadWasmPlugin(await readFile(file), {
+        onTrap: (error) => {
+          console.error(`fdash plugin process: the WebAssembly plugin trapped: ${error.message}`);
+          endNow();
+        },
+      });
+    }
+    const module = (await import(pathToFileURL(file).href)) as { default?: unknown };
     return module.default;
   },
   exit: () => endNow(),
