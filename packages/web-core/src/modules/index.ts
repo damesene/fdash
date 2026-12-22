@@ -13,6 +13,7 @@ export type {
   ModuleEntry,
   PageSwipeTarget,
   PluginCommandGroups,
+  WebManifestMembers,
 } from "./core-module.ts";
 export * from "./edge-swipe/index.ts";
 export * from "./filter/index.ts";
@@ -28,4 +29,5 @@ export {
   moduleCommandsForListing,
 } from "./registry.ts";
 export * from "./retry/index.ts";
+export * from "./share-target/index.ts";
 export * from "./tab-sets/index.ts";

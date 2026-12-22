@@ -1,15 +1,10 @@
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 import { expect, test } from "./fixtures/test.ts";
-import { WORK_ROOT } from "./fixtures/work-root.ts";
 import { FdashApp } from "./pages/fdash-app.ts";
 import { Pwa } from "./pages/pwa.ts";
 
 /** The installable app (brief 11.9). Playwright's Chromium on 127.0.0.1 is a secure context. */
 
-test("links a valid manifest with icons, a share target for files and the title bar overlay", async ({
-  page,
-}) => {
+test("links a valid manifest with icons and the title bar overlay", async ({ page }) => {
   const app = new FdashApp(page);
   const pwa = new Pwa(page);
   await app.open();
@@ -27,12 +22,6 @@ test("links a valid manifest with icons, a share target for files and the title 
     expect(file.status, icon.src).toBe(200);
     expect(file.contentType, icon.src).toContain(icon.type ?? "image/");
   }
-  expect(manifest.body.share_target).toMatchObject({
-    action: "/share-target",
-    method: "POST",
-    enctype: "multipart/form-data",
-    params: { files: [{ name: "files" }] },
-  });
 });
 
 test("the service worker activates and never keeps an old page after a new build", async ({ page }) => {
@@ -65,55 +54,4 @@ test("the app shell opens offline and core calls fail with a message", async ({ 
   }
   await pwa.reload();
   await expect(app.left.row("work")).toBeVisible();
-});
-
-/** Shares two files and waits for the folder picker asking where they go. */
-async function shareTwoFiles(app: FdashApp, pwa: Pwa): Promise<string> {
-  await app.open();
-  await pwa.expectWorkerControlsPage();
-  await pwa.shareFiles([
-    { name: "shared one.txt", content: "first" },
-    { name: "shared two.txt", content: "second" },
-  ]);
-  const title = pwa.sharePickerTitle(2);
-  await app.picker.expectOpen(title);
-  return title;
-}
-
-test("files shared by another app are uploaded into the folder chosen in the picker", async ({ page }) => {
-  const app = new FdashApp(page);
-  const pwa = new Pwa(page);
-  const title = await shareTwoFiles(app, pwa);
-  // A read-only root cannot take the files.
-  await app.picker.open(title, "Roots", "archive");
-  await app.picker.expectFolder(title, "/archive");
-  await app.picker.expectChooseDisabled(title);
-  await app.picker.up(title);
-  await app.picker.open(title, "Roots", "work");
-  await app.picker.openFolder(title, "dst");
-  await app.picker.expectFolder(title, "/work/dst");
-  await app.picker.choose(title);
-  await app.picker.expectClosed(title);
-  await expect(app.notice).toHaveText("Done: Upload 2 items to /work/dst");
-  expect(readFileSync(join(WORK_ROOT, "dst", "shared one.txt"), "utf8")).toBe("first");
-  expect(readFileSync(join(WORK_ROOT, "dst", "shared two.txt"), "utf8")).toBe("second");
-  await app.showFolder("/work/dst", "dst");
-  await app.expectEntry("shared one.txt");
-  await app.expectEntry("shared two.txt");
-  // Handled shares are gone: opening the app again asks nothing.
-  await pwa.reload();
-  await expect(await app.activeList()).toBeVisible();
-  await app.picker.expectClosed(title);
-});
-
-test("cancelling the folder picker discards the shared files", async ({ page }) => {
-  const app = new FdashApp(page);
-  const pwa = new Pwa(page);
-  const title = await shareTwoFiles(app, pwa);
-  await app.picker.cancel(title);
-  await app.picker.expectClosed(title);
-  await pwa.reload();
-  await expect(await app.activeList()).toBeVisible();
-  await app.picker.expectClosed(title);
-  expect(existsSync(join(WORK_ROOT, "dst", "shared one.txt"))).toBe(false);
 });

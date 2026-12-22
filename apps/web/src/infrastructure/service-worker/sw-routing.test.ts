@@ -10,46 +10,72 @@ import {
   shareEntryPath,
   shareIdOf,
   shareLandingUrl,
+  shareTargetRoute,
   shellCacheName,
   stalePrecacheEntries,
   withoutShare,
 } from "./sw-routing.ts";
 
 const ORIGIN = "https://files.example";
+const SHARE = { path: "/share-target", filesField: "files" };
 const get = (path: string, mode = "cors") => ({ method: "GET", url: `${ORIGIN}${path}`, mode });
 
 describe("service worker routing (brief 11.9)", () => {
   it("serves page loads network first, with the cached shell only as the offline fallback", () => {
-    expect(chooseStrategy(get("/", "navigate"), ORIGIN)).toBe("navigation");
-    expect(chooseStrategy(get("/media/Movies?x=1", "navigate"), ORIGIN)).toBe("navigation");
+    expect(chooseStrategy(get("/", "navigate"), ORIGIN, SHARE)).toBe("navigation");
+    expect(chooseStrategy(get("/media/Movies?x=1", "navigate"), ORIGIN, SHARE)).toBe("navigation");
   });
 
   it("never intercepts the API, its WebSocket, downloads or other origins", () => {
-    expect(chooseStrategy(get("/api/v1/roots"), ORIGIN)).toBe("passThrough");
-    expect(chooseStrategy(get("/api"), ORIGIN)).toBe("passThrough");
-    expect(chooseStrategy(get("/api/v1/events", "websocket"), ORIGIN)).toBe("passThrough");
+    expect(chooseStrategy(get("/api/v1/roots"), ORIGIN, SHARE)).toBe("passThrough");
+    expect(chooseStrategy(get("/api"), ORIGIN, SHARE)).toBe("passThrough");
+    expect(chooseStrategy(get("/api/v1/events", "websocket"), ORIGIN, SHARE)).toBe("passThrough");
     // A download is a navigation to the API; it must reach the server untouched.
-    expect(chooseStrategy(get("/api/v1/content?path=a", "navigate"), ORIGIN)).toBe("passThrough");
-    expect(chooseStrategy({ method: "POST", url: `${ORIGIN}/api/v1/upload`, mode: "cors" }, ORIGIN)).toBe(
-      "passThrough",
-    );
+    expect(chooseStrategy(get("/api/v1/content?path=a", "navigate"), ORIGIN, SHARE)).toBe("passThrough");
+    expect(
+      chooseStrategy({ method: "POST", url: `${ORIGIN}/api/v1/upload`, mode: "cors" }, ORIGIN, SHARE),
+    ).toBe("passThrough");
     const elsewhere = { method: "GET", url: "https://cdn.example/assets/app.js", mode: "cors" };
-    expect(chooseStrategy(elsewhere, ORIGIN)).toBe("passThrough");
+    expect(chooseStrategy(elsewhere, ORIGIN, SHARE)).toBe("passThrough");
   });
 
   it("serves hashed assets cache first and other app files network first", () => {
-    expect(chooseStrategy(get("/assets/index-B_QX_9ea.js"), ORIGIN)).toBe("cacheFirst");
-    expect(chooseStrategy(get("/manifest.webmanifest"), ORIGIN)).toBe("networkFirst");
-    expect(chooseStrategy(get("/icons/icon-192.png"), ORIGIN)).toBe("networkFirst");
-    expect(chooseStrategy(get("/sw.js"), ORIGIN)).toBe("passThrough");
+    expect(chooseStrategy(get("/assets/index-B_QX_9ea.js"), ORIGIN, SHARE)).toBe("cacheFirst");
+    expect(chooseStrategy(get("/manifest.webmanifest"), ORIGIN, SHARE)).toBe("networkFirst");
+    expect(chooseStrategy(get("/icons/icon-192.png"), ORIGIN, SHARE)).toBe("networkFirst");
+    expect(chooseStrategy(get("/sw.js"), ORIGIN, SHARE)).toBe("passThrough");
   });
 
   it("receives shared files only as a POST to the share target", () => {
     const post = (path: string) => ({ method: "POST", url: `${ORIGIN}${path}`, mode: "navigate" });
-    expect(chooseStrategy(post("/share-target"), ORIGIN)).toBe("shareTarget");
-    expect(chooseStrategy(post("/share-target/x"), ORIGIN)).toBe("passThrough");
-    expect(chooseStrategy(get("/share-target", "navigate"), ORIGIN)).toBe("navigation");
-    expect(chooseStrategy({ method: "PUT", url: `${ORIGIN}/x`, mode: "cors" }, ORIGIN)).toBe("passThrough");
+    expect(chooseStrategy(post("/share-target"), ORIGIN, SHARE)).toBe("shareTarget");
+    expect(chooseStrategy(post("/share-target/x"), ORIGIN, SHARE)).toBe("passThrough");
+    expect(chooseStrategy(get("/share-target", "navigate"), ORIGIN, SHARE)).toBe("navigation");
+    expect(chooseStrategy({ method: "PUT", url: `${ORIGIN}/x`, mode: "cors" }, ORIGIN, SHARE)).toBe(
+      "passThrough",
+    );
+    // Built without a share target (the module is off), the worker receives nothing.
+    expect(chooseStrategy(post("/share-target"), ORIGIN, null)).toBe("passThrough");
+  });
+
+  it("takes the share route from the manifest's share target, and none from anything else", () => {
+    const target = (overrides: Record<string, unknown> = {}) => ({
+      share_target: {
+        action: "/share-target",
+        method: "POST",
+        enctype: "multipart/form-data",
+        params: { files: [{ name: "files", accept: ["*/*"] }] },
+        ...overrides,
+      },
+    });
+    expect(shareTargetRoute(target())).toEqual({ path: "/share-target", filesField: "files" });
+    expect(shareTargetRoute({ name: "fdash" })).toBeNull();
+    expect(shareTargetRoute(target({ method: "GET" }))).toBeNull();
+    expect(shareTargetRoute(target({ enctype: "application/x-www-form-urlencoded" }))).toBeNull();
+    expect(shareTargetRoute(target({ action: "https://elsewhere.example/share" }))).toBeNull();
+    expect(shareTargetRoute(target({ action: "//elsewhere.example/share" }))).toBeNull();
+    expect(shareTargetRoute(target({ params: { title: "t" } }))).toBeNull();
+    expect(shareTargetRoute(target({ params: { files: [{ name: "" }] } }))).toBeNull();
   });
 
   it("names shell caches after the build and removes only other builds' shell caches", () => {

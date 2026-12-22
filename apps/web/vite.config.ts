@@ -1,18 +1,86 @@
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
-import { build, defineConfig, type Plugin } from "vite";
+import { build, defaultServerConditions, defineConfig, type Plugin, runnerImport } from "vite";
+import type { GeneratedWebManifest, generateWebManifest } from "./src/infrastructure/web-manifest.ts";
 
 /** The service worker's source, relative to the web app's root. */
 const SERVICE_WORKER_ENTRY = "src/infrastructure/service-worker/service-worker.ts";
+/** The manifest's generator, run when the app is built (and by the dev server). */
+const WEB_MANIFEST_ENTRY = "/src/infrastructure/web-manifest.ts";
+/** Where the manifest is served (`index.html` links it). */
+const WEB_MANIFEST_FILE = "manifest.webmanifest";
+/** Workspace packages export their TypeScript sources under this condition. */
+const SOURCE_CONDITION = "@fdash/source";
+const WORKSPACE_PACKAGES = /^@fdash\//;
+
+/**
+ * Runs the manifest's generator (`src/infrastructure/web-manifest.ts`) on the sources, so it
+ * reads the web-core module registry as it is now: the manifest offers what the enabled modules
+ * add (the share target's `share_target`, OQ-9), and nothing of a module switched off.
+ */
+async function loadWebManifest(root: string): Promise<GeneratedWebManifest> {
+  const { module } = await runnerImport<{ generateWebManifest: typeof generateWebManifest }>(
+    WEB_MANIFEST_ENTRY,
+    {
+      configFile: false,
+      root,
+      logLevel: "warn",
+      // The workspace packages are run from their sources too, never from a stale build.
+      environments: {
+        inline: {
+          resolve: {
+            conditions: [SOURCE_CONDITION, ...defaultServerConditions],
+            externalConditions: [SOURCE_CONDITION],
+            noExternal: WORKSPACE_PACKAGES,
+          },
+        },
+      },
+    },
+  );
+  return module.generateWebManifest();
+}
+
+/**
+ * Generates the web app manifest (brief 11.9) at `/manifest.webmanifest`: written into the build
+ * and served by the dev server. `manifest()` gives the same result to the service worker's build.
+ */
+function webManifest(): Plugin & { readonly manifest: () => Promise<GeneratedWebManifest> } {
+  let root = "";
+  let generated: Promise<GeneratedWebManifest> | undefined;
+  const manifest = () => {
+    generated ??= loadWebManifest(root);
+    return generated;
+  };
+  return {
+    name: "fdash-web-manifest",
+    manifest,
+    configResolved(config) {
+      root = config.root;
+    },
+    async generateBundle() {
+      this.emitFile({ type: "asset", fileName: WEB_MANIFEST_FILE, source: (await manifest()).text });
+    },
+    configureServer(server) {
+      server.middlewares.use(`/${WEB_MANIFEST_FILE}`, (_request, response, next) => {
+        // A fresh one per request: the dev server follows changes of the registry.
+        loadWebManifest(root).then((fresh) => {
+          response.setHeader("content-type", "application/manifest+json");
+          response.end(fresh.text);
+        }, next);
+      });
+    },
+  };
+}
 
 /**
  * Builds the service worker (brief 11.9) after the app: one self-contained classic script at
  * `/sw.js`, so it shares no chunk with the app and runs in every browser. It gets the list of this
  * build's files to precache; that list also makes `sw.js` differ for every build, which is how the
  * browser notices a new version of the worker. (Files of `public/` are precached by the worker
- * itself from the manifest, so this file needs no Node built-ins.)
+ * itself from the manifest, so this file needs no Node built-ins.) It also gets the manifest's
+ * share route, so it receives shared files only when the manifest offers a share target.
  */
-function serviceWorker(): Plugin {
+function serviceWorker(manifest: () => Promise<GeneratedWebManifest>): Plugin {
   let root = "";
   let outDir = "";
   let files: string[] = [];
@@ -35,7 +103,10 @@ function serviceWorker(): Plugin {
         root,
         logLevel: "warn",
         resolve: { conditions: ["@fdash/source"] },
-        define: { __FDASH_PRECACHE__: JSON.stringify(files) },
+        define: {
+          __FDASH_PRECACHE__: JSON.stringify(files),
+          __FDASH_SHARE_TARGET__: JSON.stringify((await manifest()).shareTarget),
+        },
         build: {
           outDir,
           emptyOutDir: false,
@@ -53,8 +124,10 @@ function serviceWorker(): Plugin {
   };
 }
 
+const manifest = webManifest();
+
 export default defineConfig({
-  plugins: [react(), tailwindcss(), serviceWorker()],
+  plugins: [react(), tailwindcss(), manifest, serviceWorker(manifest.manifest)],
   resolve: { conditions: ["@fdash/source"] },
   server: {
     host: "127.0.0.1",

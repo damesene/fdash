@@ -7,10 +7,6 @@
 const SHELL_CACHE_PREFIX = "fdash-shell-";
 /** Files received through the share target until the app takes them; kept across builds. */
 export const SHARE_CACHE = "fdash-share";
-/** Where the manifest's `share_target` posts the shared files. */
-const SHARE_TARGET_PATH = "/share-target";
-/** Form field of the shared files (the manifest's `share_target.params.files[].name`). */
-export const SHARE_FILES_FIELD = "files";
 /** Query parameter naming the share the app is opened for. */
 const SHARE_PARAM = "share";
 /** Response headers of a stored shared file: its name (URI-encoded) and when it was shared. */
@@ -61,6 +57,35 @@ export function manifestIconPaths(manifest: unknown, origin: string): string[] {
 }
 
 /**
+ * Where the manifest's `share_target` posts shared files (`path`, a same-origin path) and the form
+ * field that holds them (`filesField`).
+ */
+export interface ShareTargetRoute {
+  readonly path: string;
+  readonly filesField: string;
+}
+
+/**
+ * The share route a manifest declares: a multipart POST of files to a path of the app; `null`
+ * without a share target or for one the worker cannot receive. The worker is built with it (the
+ * manifest is generated at build time), so it receives shares exactly when the manifest offers
+ * fdash as a share target.
+ */
+export function shareTargetRoute(manifest: Readonly<Record<string, unknown>>): ShareTargetRoute | null {
+  const target = manifest.share_target;
+  if (typeof target !== "object" || target === null) return null;
+  const { action, method, enctype, params } = target as Record<string, unknown>;
+  if (typeof action !== "string" || !action.startsWith("/") || action.startsWith("//")) return null;
+  if (method !== "POST" || enctype !== "multipart/form-data") return null;
+  const files =
+    typeof params === "object" && params !== null ? (params as Record<string, unknown>).files : null;
+  const first: unknown = Array.isArray(files) ? files[0] : null;
+  if (typeof first !== "object" || first === null) return null;
+  const name = (first as Record<string, unknown>).name;
+  return typeof name === "string" && name !== "" ? { path: action, filesField: name } : null;
+}
+
+/**
  * Entries of the shell cache that are not part of this build (`precache` from {@link precacheList}):
  * builds without a build id share one cache name, so the files of the previous one are pruned.
  */
@@ -75,7 +100,8 @@ export function stalePrecacheEntries(urls: readonly string[], precache: readonly
  * - `navigation`: network first; the cached shell page only when the network fails (offline);
  * - `cacheFirst`: hashed build assets, which never change under their name;
  * - `networkFirst`: other files of the app (manifest, icons), cached copy only offline;
- * - `shareTarget`: files shared by another app, stored for the app to take.
+ * - `shareTarget`: files shared by another app (a POST to the share route, when the build has
+ *   one), stored for the app to take.
  */
 export type FetchStrategy = "passThrough" | "navigation" | "cacheFirst" | "networkFirst" | "shareTarget";
 
@@ -86,12 +112,16 @@ export interface RequestFacts {
   readonly mode: string;
 }
 
-export function chooseStrategy(request: RequestFacts, origin: string): FetchStrategy {
+export function chooseStrategy(
+  request: RequestFacts,
+  origin: string,
+  shareTarget: ShareTargetRoute | null,
+): FetchStrategy {
   const url = new URL(request.url);
   if (url.origin !== origin) return "passThrough";
   const path = url.pathname;
   if (path === API_PREFIX || path.startsWith(`${API_PREFIX}/`)) return "passThrough";
-  if (request.method === "POST" && path === SHARE_TARGET_PATH) return "shareTarget";
+  if (request.method === "POST" && shareTarget !== null && path === shareTarget.path) return "shareTarget";
   if (request.method !== "GET") return "passThrough";
   if (request.mode === "navigate") return "navigation";
   if (path.startsWith("/assets/")) return "cacheFirst";

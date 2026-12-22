@@ -2,8 +2,8 @@
  * What a web-core module contributes to the app (AGENTS.md "Features are modules"). A module is a
  * folder under `modules/` with an `index.ts`; it is wired in at one place, `modules/registry.ts`,
  * which also holds its on/off flag. The core reads the contributions of the enabled modules only:
- * default keys (`DEFAULT_DESKTOP_KEYMAP`) and entries of the phone's action bar lists
- * (`DEFAULT_ACTION_BAR_ORDER`). Commands that need the app's services are built by the app's half
+ * default keys (`DEFAULT_DESKTOP_KEYMAP`), entries of the phone's action bar lists
+ * (`DEFAULT_ACTION_BAR_ORDER`) and members of the web app manifest (read when the app is built). Commands that need the app's services are built by the app's half
  * of the module (`apps/web/src/modules/<name>`) from factories the module exports.
  *
  * The keymap and action bar shapes are written out here instead of imported from `keymap/` and
@@ -75,6 +75,9 @@ export type PageSwipeTarget = (swipe: {
   readonly fromLeftEdge: boolean;
 }) => number | null;
 
+/** Top-level members of a web app manifest, as plain JSON. */
+export type WebManifestMembers = Readonly<Record<string, unknown>>;
+
 export interface CoreModule {
   /** The module's id, the name of its folder and of its registry entry. */
   readonly id: string;
@@ -85,6 +88,12 @@ export interface CoreModule {
   readonly jobActions?: readonly JobActionContribution[];
   readonly pluginCommandGroups?: PluginCommandGroups;
   readonly swipeTarget?: PageSwipeTarget;
+  /**
+   * Members the module adds to the web app manifest (`share_target`, for example). The manifest is
+   * generated when the app is built (`apps/web/vite.config.ts`), so they reach the browser only
+   * while the module is switched on; a later module's member of the same name wins.
+   */
+  readonly webManifest?: WebManifestMembers;
   /**
    * The module's commands, built for the services the app's half of the module passes (each module
    * names its own; `never` here so any factory fits). Lists of every command (icons, the shortcuts

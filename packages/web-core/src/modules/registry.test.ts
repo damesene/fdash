@@ -35,6 +35,7 @@ describe("the module registry", () => {
       jobActions: [],
       pluginCommandGroups: [],
       swipeTargets: [],
+      webManifest: {},
     });
     const off = composeModules({
       probe: { module: PROBE, enabled: false },
@@ -50,8 +51,22 @@ describe("the module registry", () => {
       jobActions: [],
       pluginCommandGroups: [],
       swipeTargets: [],
+      webManifest: {},
     });
     expect(DEFAULT_DESKTOP_KEYMAP["probe.run"]).toBeUndefined();
+  });
+
+  it("merges the manifest members of enabled modules, a later module's member winning", () => {
+    const module = (id: string, webManifest: Readonly<Record<string, unknown>>): CoreModule => ({
+      id,
+      webManifest,
+    });
+    const composed = composeModules({
+      a: { module: module("a", { share_target: { action: "/a" }, note: 1 }), enabled: true },
+      b: { module: module("b", { note: 2 }), enabled: true },
+      c: { module: module("c", { off: true }), enabled: false },
+    });
+    expect(composed.webManifest).toEqual({ share_target: { action: "/a" }, note: 2 });
   });
 
   it("places action bar entries after the item they name, or last", () => {

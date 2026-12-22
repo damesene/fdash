@@ -6,8 +6,9 @@
  * commands, a narrowing of a tab's view, typing in a file list, a footer at the bottom of a panel,
  * the end of a path row, a section of the places view, folder groups of the folder picker,
  * overlays (menus and dialogs a module opens), details of a job's row in the jobs list, the
- * jobs list's heading row, the gestures on the shown list with an overlay over it (phone), and a
- * section of the read-only "File types" page.
+ * jobs list's heading row, the gestures on the shown list with an overlay over it (phone), a
+ * section of the read-only "File types" page, and a start once the shell is up (members of the web
+ * app manifest come from the web-core half, read when the app is built).
  */
 import type { JobDto, PluginDto, VfsPathDto } from "@fdash/contracts";
 import type { IconSource } from "@fdash/ui-kit";
@@ -18,10 +19,13 @@ import type {
   GestureState,
   ListingNarrowing,
   PanelIndex,
+  SharedFilesSource,
   TabState,
+  UploadFile,
 } from "@fdash/web-core";
 import type { TFunction } from "i18next";
 import type { ReactNode } from "react";
+import type { FolderPickerRequest } from "../features/folder-picker/use-folder-picker.ts";
 import type { Formatters } from "../features/panel/format.ts";
 import type { RunExtra } from "../features/shell/use-shell-context.ts";
 import type { UserDataAccess } from "../features/user-data/user-data-sync.ts";
@@ -58,6 +62,17 @@ export interface ModuleHost {
   readonly plugins: () => readonly PluginDto[];
   /** Has the browser download a URL (`Platform.download`), as the core's Download does. */
   readonly download: (url: string) => void;
+  /** Files another app shared with fdash (`Platform.sharedFiles`). */
+  readonly sharedFiles: SharedFilesSource;
+  /** Opens the folder picker; the chosen folder, `null` when the user cancels. */
+  readonly pickFolder: (request: FolderPickerRequest) => Promise<VfsPathDto | null>;
+  /** Whether files may be written into a folder (its root is writable), by the roots known now. */
+  readonly isWritable: (path: VfsPathDto) => boolean;
+  /**
+   * Uploads files into a folder through the core's upload path (its question about existing
+   * names included); `false` when it cannot start now (another upload runs).
+   */
+  readonly upload: (dir: VfsPathDto, files: readonly UploadFile[]) => Promise<boolean>;
 }
 
 /** What a module's end of a path row gets: the panel and the tab the row shows. */
@@ -143,6 +158,11 @@ export interface ModuleInstance {
   readonly listOverlay?: (props: ListOverlayProps) => ReactNode;
   /** What the module adds to the "File types" page after the file types, read only (`null`: nothing). */
   readonly fileTypesSection?: () => ReactNode;
+  /**
+   * Runs once the shell is up and the host's services are bound (each time the shell mounts; a
+   * module that must act once per page load keeps its own flag).
+   */
+  readonly start?: () => void;
 }
 
 export interface WebModule {

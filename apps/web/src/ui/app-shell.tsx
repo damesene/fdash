@@ -27,7 +27,6 @@ import { createFormatters } from "../features/panel/format.ts";
 import { usePanelViews } from "../features/panel/use-panel-view.ts";
 import { useTabsFollowRows } from "../features/panel/use-tabs-follow-rows.ts";
 import { useTabDefaultsSync } from "../features/settings/use-tab-defaults-sync.ts";
-import { useSharedFilesPicker } from "../features/share/use-share-target.ts";
 import { useActionBar } from "../features/shell/use-action-bar.ts";
 import { useNavigation } from "../features/shell/use-navigation.ts";
 import { usePagerView } from "../features/shell/use-pager-view.ts";
@@ -88,7 +87,7 @@ export function AppShell({
   const collator = useMemo(() => nameCollator(i18n.language), [i18n.language]);
   const signals = usePanelSignals(workspace.activePanel);
   // Feature modules (type to filter) reach the shell only through `useModules` and `useModuleShell`.
-  const modules = useModules(store, platform.newId);
+  const modules = useModules(store, platform);
   const { views, rowsRef } = usePanelViews(workspace, collator, modules.narrowing);
   useTabsFollowRows(store, views, modules.narrowing);
   const pageSizes = useRef<[number, number]>([20, 20]);
@@ -155,9 +154,7 @@ export function AppShell({
   });
   const { registry, run } = shell;
   const keymap = useKeymap(settings.keymap, registry);
-  useModuleShell(modules, { ...shell, ...signals, store, rowsRef, notify: notices.setNotice });
-
-  useSharedFilesPicker({ platform, upload: files.upload, picker, isWritable: shell.isWritable });
+  useModuleShell(modules, { ...shell, ...signals, store, rowsRef, notify: notices.setNotice, picker, files });
   useKeyboard({ platform, keymap, run, onType: modules.type });
   const backEnds = layout !== undefined && backEndsSelection(layout, activeTab(workspace));
   useNavigation(navigation, { t, run, store, setMessage: signals.setMessage, backEndsSelection: backEnds });
