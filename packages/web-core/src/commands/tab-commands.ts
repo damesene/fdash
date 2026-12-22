@@ -15,8 +15,8 @@ import type { Command } from "./command-registry.ts";
 import { navigateIn } from "./navigation.ts";
 
 export interface TabMenuContext extends BrowseContext {
-  /** Makes `path` the user's home folder (settings). */
-  readonly setHome: (path: VfsPathDto) => void;
+  /** Makes `path` the user's home folder (settings); `null` makes the roots overview home. */
+  readonly setHome: (path: VfsPathDto | null) => void;
   /** The user's home folder (settings); `null` while none is set. */
   readonly homeFolder: VfsPathDto | null;
   /** Puts the folder's path (text form) on the system clipboard. */
@@ -99,7 +99,13 @@ export const TAB_MENU_COMMANDS: readonly TabCommand[] = [
     run: ({ workspace, dispatch, newTabId }) =>
       dispatch({ type: "duplicateTab", tabId: activeTab(workspace).id, id: newTabId() }),
   },
-  onFolder("tab.setHome", "commands.tab.setHome", "home", (context, path) => context.setHome(path)),
+  {
+    id: "tab.setHome",
+    titleKey: "commands.tab.setHome",
+    icon: "home",
+    // The roots overview may be home too (owner 2026-12-22): it is the home of a user with none set.
+    run: (context) => context.setHome(folder(context)),
+  },
   onFolder("path.copy", "commands.path.copy", "copyPath", (context, path) => context.copyPath(path)),
   {
     id: "navigate.home",

@@ -36,4 +36,13 @@ test("Go home opens the roots until a home is set, then the home from either pat
   await app.press("Alt+g");
   await app.left.expectFolder("src");
   await expect(app.right.tabs).toHaveText(["Movies"]);
+  // The roots overview may be home too: Set as home there makes Go home open it again.
+  await app.left.goTo("/");
+  await app.left.expectFolder("Roots");
+  await app.left.openTabMenu("Roots");
+  await app.menus.choose("Tab Roots", "Set as home");
+  await app.left.goTo("/media/Music");
+  await app.left.expectFolder("Music");
+  await left.press();
+  await app.left.expectFolder("Roots");
 });

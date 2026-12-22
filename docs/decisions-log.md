@@ -583,3 +583,4 @@ Significant decisions get an ADR in `adr/` instead.
 - 2026-12-22: M5-28: a JSON state file that does not parse is reported as `<file> is not valid JSON` (with V8's position when it names one), never with the parser's message, which quotes the text around the error; this covers every store built on `readJsonFile` (plugin settings, plugin state, per-user files, the user data store). A plugin settings file that parses but does not match its format reports a fixed reason too.
 - 2026-12-22: M5-30: plugin column values are cached per caller (the user id is part of the key), since the plugin computes as the caller.
 - 2026-12-22: Owner: Go home is always enabled; with no home folder set it opens the roots overview (`/`), like a new tab with "home" as its start.
+- 2026-12-22: Owner: "Set as home" works on the roots overview too; it clears the home folder (`homeFolder: null`), so Go home opens the roots.

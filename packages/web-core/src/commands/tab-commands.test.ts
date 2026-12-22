@@ -41,7 +41,7 @@ function setup(options: { location?: VfsPathDto | null } = {}) {
     refresh: async () => true,
     editPath: () => undefined,
     showInfo: () => undefined,
-    setHome: (path) => void calls.push(`home ${name(path)}`),
+    setHome: (path) => void calls.push(`home ${path === null ? "roots" : name(path)}`),
     homeFolder: null,
     copyPath: (path) => void calls.push(`copy ${name(path)}`),
     ...extra,
@@ -74,10 +74,12 @@ describe("tab menu commands", () => {
     ).toBe(true);
   });
 
-  it("needs a folder for home and copying the path", async () => {
+  it("needs a folder for copying the path; the roots overview may be home", async () => {
     const roots = setup({ location: null });
-    for (const id of ["tab.setHome", "path.copy"])
-      expect(roots.registry.isEnabled(id, roots.context()), id).toBe(false);
+    expect(roots.registry.isEnabled("path.copy", roots.context())).toBe(false);
+    expect(roots.registry.isEnabled("tab.setHome", roots.context())).toBe(true);
+    await roots.registry.execute("tab.setHome", roots.context());
+    expect(roots.calls).toEqual(["home roots"]);
     const folder = setup();
     await folder.registry.execute("tab.setHome", folder.context());
     await folder.registry.execute("path.copy", folder.context());
