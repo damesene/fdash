@@ -608,3 +608,10 @@ Significant decisions get an ADR in `adr/` instead.
 - 2026-12-22: Renditions phase 1: a plugin's `vite.config.ts` is build tooling like the template's packaging script, so `plugins-no-io-builtins` does not apply to it (the renditions build copies `wasm-vips` and the licence texts into `dist`); plugin source stays under the rule, and `rules.test.ts` proves both.
 - 2026-12-22: Renditions phase 1: the core's content probe reads `[0, min(8 KiB, size))`; providers fail a range past the end of a file, and `InMemoryVfs` now does too, so use case tests catch it.
 - 2026-12-22: C-124 to C-128 (renditions phase 1 as built) decided under owner delegation: C-124 to C-126 kept as built; C-127 (list thumbnails as core) is changed to a feature module, and C-128's gaps are built, both as follow-ups in STATUS queue item 7 before m6-done.
+- 2026-12-22: Owner: viewers as tabs (several open, switched like tabs, Escape or F3 back) go to the backlog, first after v0.9.0; design in brief section 16 backlog.
+- 2026-12-22: Owner: tab sets save only folder tabs; viewer (non-folder) tabs are never saved into a tab set.
+- 2026-12-22: Owner: the warm viewer page (kept about 5 minutes after closing, content cleared) is built together with viewers as tabs after v0.9.0, on one frame keeper.
+- 2026-12-22: Owner: how long a closed viewer page is kept ready is a device setting (off releases it at once, or seconds, default 300), part of the viewers-as-tabs step.
+- 2026-12-22: Owner: resumable uploads including surviving a browser reload (file handle in IndexedDB on Chromium, choose the file again elsewhere); cancelling removes the partial file at once; backlog after v0.9.0, about 10 to 15 hours.
+- 2026-12-22: Owner: viewer tabs are built so tabs can have further kinds later (for example a plugin page): a tab kind registry, a new kind is one registration.
+- 2026-12-22: Owner: the image viewer's zoom text keeps one width (11ch, tabular digits), so the zoom buttons never move (image viewer 1.2.1).

@@ -62,6 +62,13 @@ export class ImageViewerPage {
     return this.#frame.getByRole("button", { name, exact: true });
   }
 
+  /** Where a button sits horizontally, in CSS pixels (its left edge in the page). */
+  async buttonLeft(name: "Zoom out" | "Zoom in" | "Fit to window"): Promise<number> {
+    const box = await this.button(name).boundingBox();
+    if (box === null) throw new Error(`The button ${name} is not drawn`);
+    return box.x;
+  }
+
   /** The drawn width of the picture, in CSS pixels. */
   async drawnWidth(name: string): Promise<number> {
     const box = await this.image(name).boundingBox();

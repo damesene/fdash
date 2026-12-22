@@ -44,6 +44,15 @@
       #position {
         flex: 1;
       }
+      /*
+       * The zoom text keeps one width ("Fit · 1000 %" fits), with digits of one width, so the zoom
+       * buttons before it never move when "Fit" appears or the percentage changes (owner 2026-12-22).
+       */
+      #zoom {
+        min-width: 11ch;
+        font-variant-numeric: tabular-nums;
+        text-align: start;
+      }
       .group {
         display: flex;
         align-items: center;

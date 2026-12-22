@@ -54,13 +54,18 @@ test("F3 shows an image fitted, steps through the folder's images and zooms", as
   await expect(viewer.zoom).toHaveText(/^Fit · \d+ %$/);
   expect(await viewer.drawnWidth("b-wide.png")).toBeLessThan(1600);
 
+  // The zoom buttons stay put whether the zoom text says "Fit · n %" or "n %" (owner 2026-12-22).
+  const zoomOutAtFit = await viewer.buttonLeft("Zoom out");
   await viewer.press("1");
   await expect(viewer.zoom).toHaveText("100 %");
   expect(await viewer.drawnWidth("b-wide.png")).toBe(1600);
+  expect(await viewer.buttonLeft("Zoom out")).toBe(zoomOutAtFit);
   await viewer.button("Zoom in").click();
   await expect(viewer.zoom).toHaveText("150 %");
+  expect(await viewer.buttonLeft("Zoom out")).toBe(zoomOutAtFit);
   await viewer.button("Fit to window").click();
   await expect(viewer.zoom).toHaveText(/^Fit · \d+ %$/);
+  expect(await viewer.buttonLeft("Zoom out")).toBe(zoomOutAtFit);
 
   await viewer.button("Next image").click();
   await expect(viewer.position).toHaveText(`3 of ${IMAGES} · c-shape.svg`);
