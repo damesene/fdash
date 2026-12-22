@@ -7,7 +7,9 @@ import { join } from "node:path";
  * through `source.read` as a real archive plugin reads its file. An archive with the key
  * `__crash` ends the plugin process when opened; one with `__hang` never answers.
  * Its operation `unpack` writes each entry of its input archive into its directory output; the
- * command `jsonarc.unpack` proposes a plan unpacking the selection into the folder shown.
+ * command `jsonarc.unpack` proposes a plan unpacking the selection into the folder shown. Its
+ * operation `pack` (`output: "file"`) writes its input files as one new archive; the command
+ * `jsonarc.pack` proposes packing the selection into `packed.arc` in the folder shown.
  */
 const SERVER_CODE = `
 const text = (val) => ({ tag: "text", val });
@@ -15,14 +17,24 @@ const enc = new TextEncoder();
 
 export default {
   create(host) {
-    const readAll = async (stream) => {
+    const readText = async (stream) => {
       const chunks = [];
       for (;;) {
         const chunk = await host.bytes.read(stream, 65536);
         if (chunk.length === 0) break;
         chunks.push(...chunk);
       }
-      return JSON.parse(new TextDecoder().decode(new Uint8Array(chunks)));
+      return new TextDecoder().decode(new Uint8Array(chunks));
+    };
+    const readAll = async (stream) => JSON.parse(await readText(stream));
+    const writeFile = async (call, target, data) => {
+      const stream = await host.bytes.open(call.id);
+      if ((await host.outputs.begin(call.id, target, stream)) === "skip") {
+        host.bytes.abort(stream);
+        return;
+      }
+      await host.bytes.write(stream, enc.encode(data));
+      await host.bytes.finish(stream);
     };
     const send = async (call, data) => {
       const stream = await host.bytes.open(call.id);
@@ -46,6 +58,22 @@ export default {
       },
       commands: {
         invoke(call, request) {
+          if (request.commandId === "jsonarc.pack") {
+            const target = { ...request.cwd, segments: [...request.cwd.segments, text("packed.arc")] };
+            return {
+              tag: "submitPlan",
+              val: {
+                title: "Pack",
+                conflictPolicy: "ask",
+                operations: [
+                  {
+                    tag: "pluginOperation",
+                    val: { operationId: "pack", input: null, inputs: request.selection, declaredOutputs: [target] },
+                  },
+                ],
+              },
+            };
+          }
           return {
             tag: "submitPlan",
             val: {
@@ -84,18 +112,18 @@ export default {
       },
       operations: {
         async run(call, request) {
-          const [input] = request.inputs;
           const [output] = request.outputs;
-          const archive = await readAll(await host.files.read(call.id, input));
-          for (const [name, content] of Object.entries(archive)) {
-            const target = { ...output, segments: [...output.segments, text(name)] };
-            const stream = await host.bytes.open(call.id);
-            if ((await host.outputs.begin(call.id, target, stream)) === "skip") {
-              host.bytes.abort(stream);
-              continue;
+          if (request.operationId === "pack") {
+            const packed = {};
+            for (const input of request.inputs) {
+              packed[input.segments.at(-1).val] = await readText(await host.files.read(call.id, input));
             }
-            await host.bytes.write(stream, enc.encode(content));
-            await host.bytes.finish(stream);
+            await writeFile(call, output, JSON.stringify(packed));
+            return;
+          }
+          const archive = await readAll(await host.files.read(call.id, request.inputs[0]));
+          for (const [name, content] of Object.entries(archive)) {
+            await writeFile(call, { ...output, segments: [...output.segments, text(name)] }, content);
           }
         },
       },
@@ -116,12 +144,18 @@ export function writeArchivePlugin(dir: string): void {
       sdk: "^0.1.0",
       entry: { server: "server.js" },
       capabilities: { requires: ["commands", "vfs.provider", "operation.streams"], uses: [] },
-      activation: ["onVfsProvider:arc", "onCommand:jsonarc.unpack"],
+      activation: ["onVfsProvider:arc", "onCommand:jsonarc.unpack", "onCommand:jsonarc.pack"],
       permissions: { fs: "read", network: [] },
       contributes: {
-        commands: [{ id: "jsonarc.unpack", title: "Unpack", placements: ["palette"] }],
+        commands: [
+          { id: "jsonarc.unpack", title: "Unpack", placements: ["palette"] },
+          { id: "jsonarc.pack", title: "Pack", placements: ["palette"] },
+        ],
         vfsProviders: [{ id: "arc", label: "JSON archive", extensions: [".arc"] }],
-        operations: [{ id: "unpack", title: "Unpack", output: "directory" }],
+        operations: [
+          { id: "unpack", title: "Unpack", output: "directory" },
+          { id: "pack", title: "Pack", output: "file" },
+        ],
       },
     }),
   );
