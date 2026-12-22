@@ -45,4 +45,25 @@ describe("shell commands", () => {
     });
     expect(calls).toEqual([]);
   });
+
+  it("mark Settings while plugin changes wait for a restart (brief 11.11)", () => {
+    const { registry, context } = setup(true);
+    const settings = registry.get("settings.open");
+    expect(settings?.attention?.(context)).toBeUndefined();
+    expect(settings?.attention?.({ ...context, restartPending: true })).toBe(
+      "commands.settings.restartPending",
+    );
+  });
+
+  it("cancel a scheduled restart only while one is scheduled", async () => {
+    const { calls, registry, context } = setup(true);
+    expect(registry.isEnabled("restart.cancel", context)).toBe(false);
+    const scheduled = {
+      ...context,
+      restartScheduled: true,
+      cancelRestart: () => calls.push("cancel restart"),
+    };
+    await registry.execute("restart.cancel", scheduled);
+    expect(calls).toEqual(["cancel restart"]);
+  });
 });

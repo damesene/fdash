@@ -31,6 +31,7 @@ import { FolderPicker } from "./folder-picker.tsx";
 import { InfoSheet } from "./info-sheet.tsx";
 import { tabTitle } from "./panel-parts.tsx";
 import { PlacesView } from "./places-view.tsx";
+import { PluginsDialog } from "./plugins-dialog.tsx";
 import { SettingsDialog } from "./settings-dialog.tsx";
 import { ShortcutsDialog } from "./shortcuts-dialog.tsx";
 
@@ -81,6 +82,7 @@ export function shellDialogOpen(
     open.dialogs.shortcutsOpen ||
     open.dialogs.actionBarOpen ||
     open.dialogs.aboutOpen ||
+    open.dialogs.pluginsOpen ||
     open.info !== null
   );
 }
@@ -91,6 +93,7 @@ export function ShellDialogs(props: ShellDialogsProps) {
   const workspace = context.workspace;
   const openTabs = allTabs(workspace).flatMap((tab) => (tab.location === null ? [] : [tab.location]));
   const { hasDraft } = props;
+  const pluginsAttention = context.restartPending === true ? t("plugins.restart.notice") : undefined;
   const open = (path: VfsPathDto) => {
     props.onMenuClose();
     props.onOpenFolder(path);
@@ -159,6 +162,8 @@ export function ShellDialogs(props: ShellDialogsProps) {
           onSave={dialogs.saveSettings}
           onOpenShortcuts={dialogs.openShortcuts}
           onOpenActionBar={dialogs.openActionBar}
+          onOpenPlugins={dialogs.openPlugins}
+          {...(pluginsAttention === undefined ? {} : { pluginsAttention })}
           {...(dialogs.settingsDraft === null ? {} : { draft: dialogs.settingsDraft })}
         />
       ) : null}
@@ -188,6 +193,9 @@ export function ShellDialogs(props: ShellDialogsProps) {
         />
       ) : null}
       {dialogs.aboutOpen ? <AboutDialog onClose={dialogs.closeAbout} /> : null}
+      {dialogs.pluginsOpen ? (
+        <PluginsDialog onClose={dialogs.closePlugins} pickFiles={dialogs.pickFiles} notify={dialogs.notify} />
+      ) : null}
       {props.info === null ? null : (
         <InfoSheet info={props.info} formats={props.formats} onClose={props.onInfoClose} />
       )}

@@ -13,6 +13,7 @@ import {
   type MenuCommandEntry,
   type MenuScope,
   type MenuState,
+  menuAttention,
   menuEntries,
   type PluginCommandContext,
   pluginMenuCommandIds,
@@ -101,7 +102,20 @@ export function menuState(
     lookOf: (id) => commandLook(registry.get(id), id, lookup),
     pluginCommandIds: pluginMenuCommandIds(registry.all()),
     groupOf: (id) => registry.get(id)?.group,
+    attentionOf: (id) => registry.get(id)?.attention?.(context),
   };
+}
+
+/** What waits behind the app menu's commands, translated: the logo shows a dot (brief 11.11). */
+export function appMenuAttention(
+  t: TFunction,
+  registry: CommandRegistry<AppContext>,
+  context: AppContext,
+  hasDraft: boolean,
+  actionBar: ActionBarState,
+): string | undefined {
+  const key = menuAttention("app", menuState(registry, context, hasDraft, actionBar));
+  return key === undefined ? undefined : t(key);
 }
 
 /**
@@ -124,6 +138,7 @@ export function menuItems(
     disabled: !entry.enabled,
     ...(entry.shortcut === null ? {} : { shortcut: entry.shortcut }),
     ...(entry.separatorBefore === true ? { separatorBefore: true } : {}),
+    ...(entry.attention === undefined ? {} : { attention: t(entry.attention) }),
   });
   const state = {
     ...menuState(registry, context, hasDraft, actionBar),

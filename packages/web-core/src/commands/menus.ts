@@ -76,6 +76,8 @@ export interface MenuState {
   readonly groupOf?: (commandId: string) => CommandGroup | undefined;
   /** The title a look shows (translated), for sorting the plugins' entries; default its own text or key. */
   readonly titleOf?: (look: CommandLook) => string;
+  /** What waits behind a command (`Command.attention`): an i18next key, or `undefined`. */
+  readonly attentionOf?: (commandId: string) => string | undefined;
 }
 
 /** The action bar's items: the icons that fit, then More with the rest of the mode's list. */
@@ -130,6 +132,18 @@ export function menuCommandIds(menu: CommandMenuKind, state: MenuState): readonl
   return [...core, ...plugins];
 }
 
+/**
+ * What waits behind a menu's commands (the first one's `attention`, an i18next key): the button
+ * that opens the menu shows a dot too (brief 11.11: the logo, for Settings in the app menu).
+ */
+export function menuAttention(menu: CommandMenuKind, state: MenuState): string | undefined {
+  const { attentionOf } = state;
+  if (attentionOf === undefined) return undefined;
+  return menuCommandIds(menu, state)
+    .map((commandId) => attentionOf(commandId))
+    .find((attention) => attention !== undefined);
+}
+
 function menuParts(
   menu: CommandMenuKind,
   state: MenuState,
@@ -163,6 +177,8 @@ export interface MenuCommandEntry {
   readonly shortcut: string | null;
   /** A separator line goes before it: the plugins' entries start after the core's. */
   readonly separatorBefore?: true;
+  /** What waits behind it (`Command.attention`), as an i18next key; its item shows a dot. */
+  readonly attention?: string;
 }
 
 /**
@@ -193,13 +209,17 @@ export function menuEntries(
   chordsOf: (commandId: string) => readonly string[],
 ): readonly MenuEntry[] {
   const { core, plugins } = menuParts(menu, state);
-  const entry = (commandId: string): MenuCommandEntry => ({
-    kind: "command",
-    commandId,
-    look: state.lookOf(commandId),
-    enabled: state.isEnabled(commandId),
-    shortcut: chordsOf(commandId)[0] ?? null,
-  });
+  const entry = (commandId: string): MenuCommandEntry => {
+    const attention = state.attentionOf?.(commandId);
+    return {
+      kind: "command",
+      commandId,
+      look: state.lookOf(commandId),
+      enabled: state.isEnabled(commandId),
+      shortcut: chordsOf(commandId)[0] ?? null,
+      ...(attention === undefined ? {} : { attention }),
+    };
+  };
   const grouped = groupEntries(
     plugins.map((commandId) => ({ ...entry(commandId), group: state.groupOf?.(commandId) })),
     state.titleOf ?? ((look) => look.title ?? look.titleKey),

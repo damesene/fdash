@@ -1,4 +1,4 @@
-import type { DeviceSettings } from "@fdash/web-core";
+import type { DeviceSettings, UploadFile } from "@fdash/web-core";
 import type { TFunction } from "i18next";
 import { useState } from "react";
 import { failureText } from "../errors/error-text.ts";
@@ -7,7 +7,7 @@ import type { SettingsPatch, useSaveSettings } from "../settings/use-settings.ts
 import type { PostMessage } from "./use-status-messages.ts";
 
 /**
- * The settings dialog and the keyboard shortcuts and action bar pages, and About: whether they are
+ * The settings dialog and the keyboard shortcuts, action bar and plugins pages, and About: whether they are
  * open, and what saving them does (device settings stay on the device; user settings go to the core).
  */
 export function useShellDialogActions(options: {
@@ -15,12 +15,15 @@ export function useShellDialogActions(options: {
   readonly save: ReturnType<typeof useSaveSettings>;
   readonly saveDeviceSettings: (settings: DeviceSettings) => void;
   readonly setNotice: PostMessage;
+  /** Lets the user choose files (`Platform.pickFiles`): the plugins page's package. */
+  readonly pickFiles: () => Promise<readonly UploadFile[]>;
 }) {
   const { t, save, setNotice } = options;
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [actionBarOpen, setActionBarOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
+  const [pluginsOpen, setPluginsOpen] = useState(false);
   // The settings dialog's unsaved edits while a page opened from it is shown (M4-10).
   const [settingsDraft, setSettingsDraft] = useState<SettingsDraft | null>(null);
   const closeSettings = () => {
@@ -108,6 +111,19 @@ export function useShellDialogActions(options: {
       backToSettings();
     },
     saveActionBar,
+    pluginsOpen,
+    /** The settings dialog gives way to the plugins page and comes back after it. */
+    openPlugins: (draft: SettingsDraft) => {
+      setSettingsDraft(draft);
+      setSettingsOpen(false);
+      setPluginsOpen(true);
+    },
+    closePlugins: () => {
+      setPluginsOpen(false);
+      backToSettings();
+    },
+    pickFiles: options.pickFiles,
+    notify: setNotice,
     openSettings: () => {
       setSettingsDraft(null);
       setSettingsOpen(true);

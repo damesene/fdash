@@ -40,11 +40,12 @@ import { useShellMenus } from "../features/shell/use-shell-menus.ts";
 import { useShellNotices } from "../features/shell/use-shell-notices.ts";
 import { useWorkspace, type WorkspaceStore } from "../features/workspace/workspace-store.ts";
 import { useModuleShell, useModules } from "../modules/index.ts";
-import { shownSelectionSummary, standingMessages } from "./app-shell-parts.ts";
+import { appMenuAttention, shownSelectionSummary, standingMessages } from "./app-shell-parts.ts";
 import { jobsModel } from "./job-items.ts";
 import { JobQuestions } from "./job-questions.tsx";
 import { LAYOUTS } from "./layouts/layouts.ts";
 import { PluginDialogs } from "./plugin-dialogs.tsx";
+import { RestartOverlay } from "./restart-overlay.tsx";
 import { ShellDialogs, shellDialogOpen } from "./shell-dialogs.tsx";
 import { useListEvents } from "./use-list-events.ts";
 import { useShellDrag } from "./use-shell-drag.ts";
@@ -111,6 +112,7 @@ export function AppShell({
     save,
     saveDeviceSettings: shape.saveDeviceSettings,
     setNotice: notices.setNotice,
+    pickFiles: () => platform.pickFiles(),
   });
   // An upload's question about existing names waits while another dialog is open (R-W2).
   const otherDialogOpen =
@@ -206,6 +208,7 @@ export function AppShell({
           header={{
             menuOpen: menus.menu?.kind === "app",
             openMenu: (anchor) => menus.setMenu({ kind: "app", anchor }),
+            attention: appMenuAttention(t, registry, commandContext, hasDraft, actionBar),
           }}
           frame={{
             top: reloadSuggested ? (
@@ -228,6 +231,7 @@ export function AppShell({
               (job) => modules.jobDetails({ job, formats: formatters, now: platform.now() }),
             ),
             headingEnd: modules.jobsHeading(),
+            restartScheduled: commandContext.restartScheduled === true,
           }}
           workspace={{
             store,
@@ -278,6 +282,7 @@ export function AppShell({
         onNotice={notices.setNotice}
       />
       <PluginDialogs shell={shell} platform={platform} onNotice={notices.setNotice} />
+      <RestartOverlay onReload={onReload} />
       <ShellDialogs
         t={t}
         registry={registry}

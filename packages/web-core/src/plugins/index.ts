@@ -10,6 +10,18 @@ export {
   type FrameStart,
 } from "./frame-host.ts";
 export {
+  newlyAutoDisabled,
+  type PluginActions,
+  type PluginText,
+  pendingChangeText,
+  permissionTexts,
+  pluginActions,
+  pluginStatusText,
+  restartAttention,
+  restartPhase,
+  stagedTitle,
+} from "./plugin-admin.ts";
+export {
   type PluginCall,
   type PluginCommand,
   type PluginCommandContext,

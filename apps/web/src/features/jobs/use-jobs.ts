@@ -16,6 +16,7 @@ import { useCoreClient } from "../core-client-context.tsx";
 import { rootsQueryKey } from "../panel/use-panel-view.ts";
 import { pluginsQueryKey } from "../plugins/plugin-keys.ts";
 import { type StoredSettings, settingsQueryKey } from "../settings/use-settings.ts";
+import { restartQueryKey } from "../system/restart-keys.ts";
 import { userDataQueryKey } from "../user-data/user-data-sync.ts";
 
 export const jobsQueryKey = ["jobs"] as const;
@@ -43,7 +44,8 @@ export function useJobs(): {
  */
 export function applySignal(queryClient: QueryClient, signal: CoreSignal): void {
   if (signal.type === "resync") {
-    for (const key of [jobsQueryKey, settingsQueryKey, listingsKey, rootsQueryKey, ["userData"]]) {
+    const keys = [jobsQueryKey, settingsQueryKey, listingsKey, rootsQueryKey, ["userData"]];
+    for (const key of [...keys, pluginsQueryKey, restartQueryKey]) {
       void queryClient.invalidateQueries({ queryKey: key });
     }
     return;
@@ -73,7 +75,13 @@ export function applySignal(queryClient: QueryClient, signal: CoreSignal): void 
     return;
   }
   if (message.type === "plugins.changed") {
+    // A staged or applied change also changes whether a restart is needed.
     void queryClient.invalidateQueries({ queryKey: pluginsQueryKey });
+    void queryClient.invalidateQueries({ queryKey: restartQueryKey });
+    return;
+  }
+  if (message.type === "system.restart") {
+    queryClient.setQueryData(restartQueryKey, message.payload.state);
     return;
   }
   const jobs = queryClient.getQueryData<readonly JobDto[]>(jobsQueryKey);

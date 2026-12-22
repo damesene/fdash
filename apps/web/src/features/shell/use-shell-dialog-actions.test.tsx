@@ -43,6 +43,7 @@ function setup() {
     } as unknown as Options["save"],
     saveDeviceSettings: () => undefined,
     setNotice: () => undefined,
+    pickFiles: async () => [],
   } satisfies Options;
   return renderHook(() => useShellDialogActions(options));
 }

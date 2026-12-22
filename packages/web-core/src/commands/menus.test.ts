@@ -8,6 +8,7 @@ import {
   type MenuCommandEntry,
   type MenuEntry,
   type MenuState,
+  menuAttention,
   menuCommandIds,
   menuEntries,
 } from "./menus.ts";
@@ -180,6 +181,15 @@ describe("the app menu (the logo in the header, owner decision 2026-12-21)", () 
       "settings.open",
       "app.about",
     ]);
+  });
+
+  it("marks the entries that ask for attention, and the menu with the first of them (brief 11.11)", () => {
+    const attentionOf = (id: string) => (id === "settings.open" ? "restart.pending" : undefined);
+    const entries = commands(menuEntries("app", state([], { attentionOf }), () => []));
+    expect(entries.map((entry) => entry.attention)).toEqual([undefined, "restart.pending", undefined]);
+    expect(menuAttention("app", state([], { attentionOf }))).toBe("restart.pending");
+    expect(menuAttention("app", state([]))).toBeUndefined();
+    expect(menuAttention("file", state([], { attentionOf }))).toBeUndefined();
   });
 
   it("offers neither bookmarks nor jobs (the path rows' stars and the status line do) and lists no plugin commands", () => {

@@ -54,6 +54,26 @@ describe("live job state", () => {
     expect(stale(jobsQueryKey)).toBe(true);
   });
 
+  it("keeps the restart state from its event and reloads it with the plugins and after a resync", () => {
+    const { queryClient, stale } = setup();
+    const state = { status: "idle", pendingChanges: true, runningJobs: 0, startId: "s1" } as const;
+    queryClient.setQueryData(["plugins"], []);
+    applySignal(queryClient, {
+      type: "event",
+      message: { seq: 1, type: "system.restart", version: 1, payload: { state } },
+    });
+    expect(queryClient.getQueryData(["restart"])).toEqual(state);
+    applySignal(queryClient, {
+      type: "event",
+      message: { seq: 2, type: "plugins.changed", version: 1, payload: {} },
+    });
+    expect(stale(["plugins"])).toBe(true);
+    expect(stale(["restart"])).toBe(true);
+    queryClient.setQueryData(["restart"], state);
+    applySignal(queryClient, { type: "resync" });
+    expect(stale(["restart"])).toBe(true);
+  });
+
   it("reloads per-user data of a key when a newer document revision or an item change is announced", () => {
     const { queryClient, stale } = setup();
     queryClient.setQueryData(["userData", "notes"], { revision: 2, value: [] });

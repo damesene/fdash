@@ -1,5 +1,5 @@
 import type { UserSettingsDto } from "@fdash/contracts";
-import { Button, Checkbox, Dialog, Field, FieldGroup, Select } from "@fdash/ui-kit";
+import { AttentionDot, Button, Checkbox, Dialog, Field, FieldGroup, Select } from "@fdash/ui-kit";
 import type { DeviceSettings } from "@fdash/web-core";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -16,6 +16,9 @@ export interface SettingsDialogProps {
   readonly onClose: () => void;
   /** Leaves this dialog for the keyboard shortcuts page, handing over the unsaved edits. */
   readonly onOpenShortcuts: (draft: SettingsDraft) => void;
+  /** Opens the plugins page (brief 11.11); `pluginsAttention` says what waits there (a dot). */
+  readonly onOpenPlugins: (draft: SettingsDraft) => void;
+  readonly pluginsAttention?: string;
   /** Leaves this dialog for the action bar page, handing over the unsaved edits. */
   readonly onOpenActionBar: (draft: SettingsDraft) => void;
   /** Unsaved edits to show again (back from the keyboard shortcuts or action bar page). */
@@ -33,6 +36,8 @@ export function SettingsDialog({
   onSave,
   onClose,
   onOpenShortcuts,
+  onOpenPlugins,
+  pluginsAttention,
   onOpenActionBar,
   draft,
 }: SettingsDialogProps) {
@@ -112,6 +117,13 @@ export function SettingsDialog({
       <div className="flex flex-wrap gap-2">
         <Button onClick={() => onOpenShortcuts(current)}>{t("shortcuts.open")}</Button>
         <Button onClick={() => onOpenActionBar(current)}>{t("actionBarSettings.open")}</Button>
+        <Button
+          onClick={() => onOpenPlugins(current)}
+          {...(pluginsAttention === undefined ? {} : { "aria-description": pluginsAttention })}
+        >
+          {t("plugins.open")}
+          {pluginsAttention === undefined ? null : <AttentionDot className="ml-1" />}
+        </Button>
       </div>
       <FieldGroup label={t("settings.device")} boxed>
         <Field label={t("settings.layout")}>

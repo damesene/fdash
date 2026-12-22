@@ -14,12 +14,18 @@ export interface PhoneHeaderProps extends HeaderModel {
  * and a chevron; Upload and Settings in a sheet) and the tab strip, which scrolls sideways. The
  * app's messages show in the status line.
  */
-export function PhoneHeader({ menuOpen, openMenu, tabs }: PhoneHeaderProps) {
+export function PhoneHeader({ menuOpen, openMenu, attention, tabs }: PhoneHeaderProps) {
   const { t } = useTranslation();
   return (
     <TitleBar className="flex items-center gap-x-1 pr-(--fd-titlebar-end) pl-[calc(var(--fd-titlebar-start)+var(--fd-space))]">
       <h1 className="m-0 flex shrink-0">
-        <AppMenuButton iconSrc={APP_ICON_SRC} label={t("app.title")} expanded={menuOpen} onOpen={openMenu} />
+        <AppMenuButton
+          iconSrc={APP_ICON_SRC}
+          label={t("app.title")}
+          expanded={menuOpen}
+          onOpen={openMenu}
+          {...(attention === undefined ? {} : { attention })}
+        />
       </h1>
       {tabs}
     </TitleBar>

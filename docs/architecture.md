@@ -249,6 +249,22 @@ A restart follows the pure state model
   container again (`tooling/docker/check-image.sh` checks it); in development and e2e the
   supervisor `apps/server/src/dev/supervise.ts` starts the server again on exit code 75 (`pnpm dev`
   also restarts it on a source change, replacing `node --watch`, which would wait for a change).
+- **In the UI** (brief 11.11). The plugins page is a page of the settings (`ui/plugins-dialog.tsx`,
+  `plugin-list-item.tsx`, `plugin-change-dialogs.tsx`; data and actions in
+  `features/plugins/use-plugin-admin.ts`, texts and rules in web-core `plugins/plugin-admin.ts`):
+  each plugin with status, reason, permissions and pending change, enable and disable, Remove
+  (keep or delete data), "Keep as it is" (cancel the change), "Install plugin…" (upload, then the
+  confirmation with permissions and the trust statement), and above the list the restart notice
+  ("Restart now", "After jobs finish", or the scheduled restart with its cancel). The restart state
+  lives in the query cache (`features/system/use-restart.ts`), set by `system.restart` and reloaded
+  on `plugins.changed` and resync. A command can ask for attention (`Command.attention`, an i18n
+  key): `settings.open` does while changes wait, so its menu item and the logo (`menuAttention`)
+  show a dot (ui-kit `AttentionDot`, the note as `aria-description`). Held queued jobs read
+  "Waiting for application restart" and the jobs list offers `restart.cancel`. `RestartOverlay`
+  (ui-kit `BusyOverlay`, "Restarting…") shows from the moment a restart begins, asks for the state
+  every second and reloads the page once another `startId` answers. A plugin newly
+  `autoDisabled` is announced once (`newlyAutoDisabled`, `usePlugins`). Plugin commands reach the
+  phone's More menu through `pluginMenuCommandIds` (already since M5 L3).
 
 ## Plugin manager and plugin hosts (M5, layer 1)
 

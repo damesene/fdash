@@ -13,6 +13,8 @@ export interface MenuItem {
   readonly separatorBefore?: boolean;
   /** The default choice: drawn in the accent colour, and focus starts on it. */
   readonly preferred?: boolean;
+  /** Something behind it waits for the user: a dot after the label, this text its description. */
+  readonly attention?: string;
   /**
    * The item opens a submenu of these items instead of being selected: a flyout beside it on fine
    * input, the sheet drilled into them on coarse input.

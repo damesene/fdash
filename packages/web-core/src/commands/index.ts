@@ -42,6 +42,7 @@ export {
   type MenuEntry,
   type MenuState,
   type MenuSubmenuEntry,
+  menuAttention,
   menuCommandIds,
   menuEntries,
 } from "./menus.ts";

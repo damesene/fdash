@@ -13,5 +13,6 @@ export function statusText(t: TFunction, job: JobDto): string {
   }
   if (job.status === "failed" && job.retriedAs !== undefined) return t("jobs.retried");
   if (job.status === "interrupted" && job.notResumable !== undefined) return t("jobs.notResumable");
+  if (job.status === "queued" && job.holdReason === "restart") return t("jobs.waitingForRestart");
   return t(`jobs.status.${job.status}`);
 }

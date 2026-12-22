@@ -33,6 +33,11 @@ export interface Command<Context> {
   readonly group?: CommandGroup;
   /** Whether the command can run in this context (disabled menu items, ignored shortcuts). */
   readonly isEnabled?: (context: Context) => boolean;
+  /**
+   * Something behind the command waits for the user (brief 11.11: plugin changes before a
+   * restart): the i18next key of what, drawn as a dot on its menu item; `undefined` when nothing.
+   */
+  readonly attention?: (context: Context) => string | undefined;
   readonly run: (context: Context) => void | Promise<void>;
 }
 

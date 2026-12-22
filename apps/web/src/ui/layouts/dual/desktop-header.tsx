@@ -20,7 +20,7 @@ export interface DesktopHeaderProps extends HeaderModel {
  * the window's title bar under the Window Controls Overlay (`TitleBar`, ADR-0028): the OS buttons'
  * insets stay free and its empty parts drag the window.
  */
-export function DesktopHeader({ menuOpen, openMenu, split, tabs }: DesktopHeaderProps) {
+export function DesktopHeader({ menuOpen, openMenu, attention, split, tabs }: DesktopHeaderProps) {
   const { t } = useTranslation();
   return (
     <TitleBar>
@@ -34,6 +34,7 @@ export function DesktopHeader({ menuOpen, openMenu, split, tabs }: DesktopHeader
                 showName
                 expanded={menuOpen}
                 onOpen={openMenu}
+                {...(attention === undefined ? {} : { attention })}
               />
             </h1>
           </div>

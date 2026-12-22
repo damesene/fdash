@@ -3,6 +3,7 @@ import {
   encodeQuery,
   type JobAnswerDto,
   type JobStatusDto,
+  type RestartMode,
   type RouteBody,
   routes,
   type VfsPathDto,
@@ -271,6 +272,52 @@ export class HttpCoreClient implements CoreClient {
 
   clearFinishedJobs() {
     return this.#caller.call(routes.clearFinishedJobs, {});
+  }
+
+  enablePlugin(id: string) {
+    return this.#caller.call(routes.enablePlugin, { params: { id } });
+  }
+
+  disablePlugin(id: string) {
+    return this.#caller.call(routes.disablePlugin, { params: { id } });
+  }
+
+  async installPlugin(file: UploadFile, options: CallOptions = {}) {
+    if (!(file instanceof Blob)) {
+      return { ok: false as const, error: { kind: "protocol" as const, message: "Not a browser file" } };
+    }
+    return this.#caller.call(routes.installPlugin, {
+      query: { name: file.name },
+      raw: file,
+      signal: options.signal,
+    });
+  }
+
+  confirmPluginInstall(token: string) {
+    return this.#caller.call(routes.confirmPluginInstall, { params: { token } });
+  }
+
+  removePlugin(id: string, deleteData: boolean) {
+    return this.#caller.call(routes.removePlugin, {
+      params: { id },
+      query: { deleteData: deleteData ? "true" : "false" },
+    });
+  }
+
+  cancelPluginChange(id: string) {
+    return this.#caller.call(routes.cancelPluginChange, { params: { id } });
+  }
+
+  getRestartState() {
+    return this.#caller.call(routes.getRestartState);
+  }
+
+  requestRestart(mode: RestartMode) {
+    return this.#caller.call(routes.requestRestart, { body: { mode } });
+  }
+
+  cancelRestart() {
+    return this.#caller.call(routes.cancelRestart, {});
   }
 
   createUploadJob(request: RouteBody<typeof routes.createUploadJob>, options: CallOptions = {}) {

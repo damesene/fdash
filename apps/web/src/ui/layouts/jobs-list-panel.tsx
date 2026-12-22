@@ -1,4 +1,4 @@
-import { CornerPanel, JobsDrawer } from "@fdash/ui-kit";
+import { Button, CornerPanel, JobsDrawer } from "@fdash/ui-kit";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { JobsModel } from "./layout-props.ts";
@@ -42,6 +42,15 @@ export function JobsListPanel({ jobs, anchor, pinned, controls, closeOnBack = fa
         {...(jobs.focusJobId === undefined ? {} : { focusId: jobs.focusJobId })}
         headerAction={
           <>
+            {jobs.restartScheduled === true ? (
+              <Button
+                size="sm"
+                aria-description={t("jobs.restartScheduled")}
+                onClick={() => jobs.run("restart.cancel")}
+              >
+                {t("commands.restart.cancel")}
+              </Button>
+            ) : null}
             {jobs.headingEnd}
             {controls}
           </>
