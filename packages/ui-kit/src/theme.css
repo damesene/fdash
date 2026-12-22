@@ -293,6 +293,8 @@
     --fd-text-area-height: 4.5rem;
     /* The details list's columns (header and rows): name, extension, size, modified. */
     --fd-details-columns: minmax(0, 1fr) 4rem 6rem 9rem;
+    /* The width of each further column of the details list (a plugin's column). */
+    --fd-extra-column-width: 7rem;
     /*
      * Paddings: of a thin line's content (the status line, the list's column headers), of a
      * function key and a desktop tab (vertical), and of a banner (vertical).

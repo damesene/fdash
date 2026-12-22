@@ -5,6 +5,9 @@ import {
   ListPluginsResponseSchema,
   PluginAssetParams,
   PluginChangeResponseSchema,
+  PluginColumnParams,
+  PluginColumnRequestSchema,
+  PluginColumnResponseSchema,
   PluginCommandParams,
   PluginCommandResultSchema,
   PluginFileUrlQuery,
@@ -136,6 +139,19 @@ export const pluginRoutes = {
     response: PluginCommandResultSchema,
     mutating: true,
     bodyLimitBytes: LARGE_BODY_LIMIT_BYTES,
+  },
+  /**
+   * Values of a plugin's column for entries the client shows (API 5.1.0, brief 8.6), computed in
+   * one plugin call within its timeout and cached by path, size and modification time. Mutating
+   * only in that it runs plugin code: it needs the CSRF header.
+   */
+  computePluginColumn: {
+    method: "POST",
+    path: "/plugins/:id/columns/:columnId",
+    params: PluginColumnParams,
+    body: PluginColumnRequestSchema,
+    response: PluginColumnResponseSchema,
+    mutating: true,
   },
   /** Closes a plugin form unanswered; closing a closed form is fine. */
   cancelPluginForm: {

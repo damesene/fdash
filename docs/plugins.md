@@ -18,6 +18,7 @@ plugins its owner trusts (brief 8.8).
 - [Capabilities](#capabilities)
 - [Server code](#server-code)
 - [Commands and actions](#commands-and-actions)
+- [Columns](#columns)
 - [Tasks](#tasks)
 - [Plans and plan operations](#plans-and-plan-operations)
 - [Plugin operations and the download role](#plugin-operations-and-the-download-role)
@@ -124,7 +125,7 @@ default; arrays default to empty.
 | `contributes.categories[].id`                    | yes      | Category id (same rule as a plugin id, not prefixed).                                                                                          |
 | `contributes.categories[].title`                 | yes      | Submenu title. A well-known category keeps fdash's title.                                                                                      |
 | `contributes.categories[].icon`                  |          | SVG icon of the submenu.                                                                                                                       |
-| `contributes.columns`                            |          | List columns. Declared and validated; fdash does not compute plugin column values yet.                                                         |
+| `contributes.columns`                            |          | Columns of the details list, computed by `columns` handlers (SDK 0.5) for the rows shown.                                                      |
 | `contributes.columns[].id`                       | yes      | `<plugin id>.<name>`.                                                                                                                          |
 | `contributes.columns[].title`                    | yes      | Column header.                                                                                                                                 |
 | `contributes.columns[].type`                     | yes      | `text`, `number`, `date` or `badge`.                                                                                                           |
@@ -236,7 +237,7 @@ new names; names are never reused.
 | `frame.v1`             | pages (viewers)                            |
 | `frame.viewer.showing` | `page.showing(path)` in a viewer           |
 | `forms`                | `actions.openForm` (SDK 0.5)               |
-| `columns`              | column values; not offered by fdash yet    |
+| `columns`              | column values (SDK 0.5)                    |
 
 ## Server code
 
@@ -253,6 +254,7 @@ export default definePlugin({
   commands: { "word-count.count": (request, ctx) => actions.startTask("count", {}) },
   tasks: { count: async (input, t) => ({ report: undefined }) },
   vfsProviders: {}, // by contributes.vfsProviders[].id
+  columns: {}, // by contributes.columns[].id: (entries, ctx) => one JSON value per entry
   operations: {}, // by contributes.operations[].id
 });
 ```
@@ -308,6 +310,21 @@ A `VfsPath` is `{ rootId, mounts, segments }`; each segment is `{ tag: "text", v
 name that is not UTF-8, `{ tag: "bytes", val: <base64> }`. Keep paths structured: never join
 names into strings. The SDK's path types are interfaces, so convert a path to plain JSON for task
 input (the template's `pathJson`).
+
+## Columns
+
+A column (`contributes.columns`, capability `columns`, SDK 0.5) adds a cell to every row of the
+details list. fdash asks the handler only for the rows on screen, in batches of at most 200
+entries (`{ path, kind, size?, mtimeMs? }`), within the call budget, and caches the answers by
+plugin version, path, size and modification time; the listing never waits for them. Answer one
+value per entry in order: a number for `number` and `date` (epoch milliseconds) columns, a string
+for `text` and `badge`, `null` for none. A value of another type shows as empty.
+
+```ts
+columns: {
+  "word-count.size-kb": (entries) => entries.map((e) => (e.size === undefined ? null : Math.ceil(e.size / 1024))),
+},
+```
 
 ## Tasks
 
@@ -593,6 +610,5 @@ is installed already.
 
 ## Not available yet
 
-Declared in the manifest and validated, but not used by this fdash: plugin column values
-(`contributes.columns`, capability `columns`), side panels and named
+Declared in the manifest and validated, but not used by this fdash: side panels and named
 reports. Plugins may declare them now; their manifests keep loading when fdash adds them.

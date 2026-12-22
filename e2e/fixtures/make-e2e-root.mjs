@@ -40,7 +40,7 @@ symlinkSync("readme.txt", join(root, "link to readme"));
 // propose a plan (a folder `from-plugin`, or `first` and `second`, in the folder shown), one that starts a slow task
 // reporting its progress in steps, and settings (a greeting and a secret key) that "Greet" reads
 // through its runtime and reports (the key only as set or not), and "Name a folder…", which asks
-// for the name in a form and then proposes the folder. Plain JavaScript in the module shape `definePlugin` produces.
+// for the name in a form and then proposes the folder; a details-list column "Name length". Plain JavaScript in the module shape `definePlugin` produces.
 const demo = join(config, "plugins", "e2e-demo", "1.0.0");
 mkdirSync(demo, { recursive: true });
 writeFileSync(
@@ -57,8 +57,10 @@ writeFileSync(
       "onCommand:e2e-demo.slow",
       "onCommand:e2e-demo.greet",
       "onCommand:e2e-demo.name-folder",
+      "onColumn:e2e-demo.name-length",
     ],
     contributes: {
+      columns: [{ id: "e2e-demo.name-length", title: "Name length", type: "text" }],
       settings: {
         type: "object",
         properties: {
@@ -99,7 +101,7 @@ export default {
   create(host) {
     return {
       lifecycle: {
-        hello: () => ({ sdkVersion: "0.1.0", requires: ["commands", "tasks", "settings.read"], uses: ["forms"] }),
+        hello: () => ({ sdkVersion: "0.1.0", requires: ["commands", "tasks", "settings.read"], uses: ["forms", "columns"] }),
         activate() {},
         deactivate() {},
       },
@@ -148,6 +150,14 @@ export default {
             tag: "submitPlan",
             val: { title: "Create from-plugin", operations: [mkdir("from-plugin")], conflictPolicy: "skip" },
           };
+        },
+      },
+      columns: {
+        compute(call, columnId, entries) {
+          return entries.map((entry) => {
+            const last = entry.path.segments.at(-1);
+            return last?.tag === "text" ? \`\${last.val.length} chars\` : null;
+          });
         },
       },
       tasks: {

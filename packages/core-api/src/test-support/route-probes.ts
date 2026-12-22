@@ -203,6 +203,12 @@ export const PROBES: Record<RouteName, Probe> = {
   submitPluginForm: {
     ...json("submitPluginForm", { params: { id: PLUGIN, formId: "form-1" }, body: { values: {} } }),
   },
+  computePluginColumn: {
+    ...json("computePluginColumn", {
+      params: { id: PLUGIN, columnId: `${PLUGIN}.size` },
+      body: { paths: [file] },
+    }),
+  },
   cancelPluginForm: { ...json("cancelPluginForm", { params: { id: PLUGIN, formId: "form-1" } }) },
   pluginAsset: {
     request: { params: { id: PLUGIN, version: "1.0.0", "*": "ui/index.html" } },

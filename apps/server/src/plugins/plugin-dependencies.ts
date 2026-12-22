@@ -55,6 +55,8 @@ const OFFERED_CAPABILITIES: readonly string[] = [
   "frame.viewer.showing",
   // SDK 0.5: plugin forms (`open-form`, answered through `POST /plugins/:id/forms/:formId`).
   "forms",
+  // SDK 0.5: column values for the details list (`POST /plugins/:id/columns/:columnId`).
+  "columns",
 ];
 
 const PLUGIN_OFFER: PluginHostOffer = {

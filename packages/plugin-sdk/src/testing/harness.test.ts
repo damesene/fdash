@@ -11,6 +11,7 @@ const manifest = {
   capabilities: { requires: ["commands", "tasks"], uses: ["kv.user"] },
   permissions: { fs: "read", network: ["api.example.org"] },
   contributes: {
+    columns: [{ id: "demo.length", title: "Length", type: "number" }],
     commands: [
       { id: "demo.count", title: "Count", placements: ["palette"] },
       { id: "demo.ask", title: "Ask", placements: ["palette"] },
@@ -38,6 +39,9 @@ const plugin = definePlugin({
             "info",
             `${JSON.stringify(request.formValues)} ${JSON.stringify(request.formContext)}`,
           ),
+  },
+  columns: {
+    "demo.length": (entries) => entries.map((entry) => (entry.kind === "file" ? (entry.size ?? 0) : null)),
   },
   tasks: {
     async count(_input, t) {
@@ -163,6 +167,17 @@ describe("plugin test harness", () => {
     expect(await harness.command("demo.ask", { formValues: { name: "b" }, formContext: 3 })).toEqual(
       actions.message("info", '{"name":"b"} 3'),
     );
+  });
+
+  it("computes a column's values for the entries, in order (SDK 0.5)", async () => {
+    const harness = createPluginHarness(plugin, { manifest });
+    const entry = (kind: "file" | "directory", size?: number) => ({
+      path: harness.path("a"),
+      kind,
+      ...(size === undefined ? {} : { size }),
+    });
+    expect(await harness.columns("demo.length", [entry("file", 3), entry("directory")])).toEqual([3, null]);
+    await expect(harness.columns("demo.other", [])).rejects.toThrow("Unknown column");
   });
 
   it("serves fake files, records progress, logs and the caller's key-value data", async () => {

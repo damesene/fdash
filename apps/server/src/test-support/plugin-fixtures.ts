@@ -137,6 +137,11 @@ export default {
           }
         },
       },
+      columns: {
+        compute(call, columnId, entries) {
+          return entries.map((entry) => columnId + ":" + entry.kind + ":" + nameOf(entry.path) + ":" + (entry.size ?? "-"));
+        },
+      },
       tasks: {
         run(call, request) {
           const task = tasks[request.taskId];

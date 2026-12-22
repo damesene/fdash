@@ -43,6 +43,15 @@ export interface PluginView extends Plugin {
   readonly downloads: readonly (PluginDownloadRole & { readonly operationId: string })[];
   /** The schema of its settings (brief 8.8); absent when it has none. */
   readonly settings?: FormSchema;
+  /** Columns of the details list it computes (brief 8.6); none for an invalid manifest. */
+  readonly columns: readonly PluginColumnDeclaration[];
+}
+
+/** A column a plugin computes for listed entries; `id` is the full manifest id. */
+export interface PluginColumnDeclaration {
+  readonly id: string;
+  readonly title: string;
+  readonly type: "text" | "number" | "date" | "badge";
 }
 
 /** A viewer page (brief 8.6, 8.7): the files it opens, and its page in the plugin folder. */

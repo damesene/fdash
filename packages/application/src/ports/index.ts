@@ -21,6 +21,7 @@ export type { Platform, PlatformCapabilities } from "./platform.ts";
 export type { PluginAsset, PluginAssetReader } from "./plugin-asset-reader.ts";
 export type { DiscoveredPlugin, PluginDiscovery } from "./plugin-discovery.ts";
 export type {
+  PluginColumnEntry,
   PluginGuestCall,
   PluginGuestResults,
   PluginHelloAnswer,

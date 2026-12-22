@@ -212,6 +212,12 @@ export interface CoreClient {
     formId: string,
     answer: RouteBody<typeof routes.submitPluginForm>,
   ): Promise<ClientResult<RouteResponse<typeof routes.submitPluginForm>>>;
+  /** Values of a plugin's column for listed entries (API 5.1.0), one per path, in order. */
+  computePluginColumn(
+    pluginId: string,
+    columnId: string,
+    request: RouteBody<typeof routes.computePluginColumn>,
+  ): Promise<ClientResult<RouteResponse<typeof routes.computePluginColumn>>>;
   /** Closes a plugin form unanswered. */
   cancelPluginForm(pluginId: string, formId: string): Promise<ClientResult<null>>;
   /**

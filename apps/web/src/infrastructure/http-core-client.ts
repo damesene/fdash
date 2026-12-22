@@ -9,6 +9,7 @@ import {
   type VfsPathDto,
 } from "@fdash-app/contracts";
 import type { CallOptions, CoreClient, CoreSignal, ServerVersions, UploadFile } from "@fdash-app/web-core";
+import { HttpPluginCalls } from "./http-plugin-calls.ts";
 import { randomUuid } from "./random-uuid.ts";
 import { type FetchFunction, RouteCaller } from "./route-caller.ts";
 
@@ -37,25 +38,30 @@ export interface HttpCoreClientOptions {
  * `CoreClient` over HTTP (and, from M1, a WebSocket). Every request goes through a
  * {@link RouteCaller}, which validates the response against the same contract the server uses.
  */
-export class HttpCoreClient implements CoreClient {
+export class HttpCoreClient extends HttpPluginCalls implements CoreClient {
   readonly #baseUrl: string;
   readonly #caller: RouteCaller;
-  readonly #versionListeners: ((versions: ServerVersions) => void)[] = [];
+  readonly #versionListeners: ((versions: ServerVersions) => void)[];
   readonly #events: EventStream | undefined;
   readonly #pageUrl: string | undefined;
 
   constructor(options: HttpCoreClientOptions = {}) {
-    this.#pageUrl = options.pageUrl ?? globalThis.location?.href;
+    const versionListeners: ((versions: ServerVersions) => void)[] = [];
     const onVersions = (versions: ServerVersions) => {
-      for (const listener of this.#versionListeners) listener(versions);
+      for (const listener of versionListeners) listener(versions);
     };
-    this.#baseUrl = options.baseUrl ?? "";
-    this.#caller = new RouteCaller({
-      baseUrl: this.#baseUrl,
+    const baseUrl = options.baseUrl ?? "";
+    const caller = new RouteCaller({
+      baseUrl,
       fetch: options.fetch ?? ((input, init) => fetch(input, init)),
       newKey: options.newKey ?? (() => randomUuid()),
       onVersions,
     });
+    super(caller);
+    this.#versionListeners = versionListeners;
+    this.#pageUrl = options.pageUrl ?? globalThis.location?.href;
+    this.#baseUrl = baseUrl;
+    this.#caller = caller;
     this.#events = options.events;
     this.#events?.onVersions(onVersions);
   }
@@ -205,31 +211,6 @@ export class HttpCoreClient implements CoreClient {
     return this.#caller.call(routes.getJobReport, { params: { id } });
   }
 
-  listPlugins() {
-    return this.#caller.call(routes.listPlugins);
-  }
-
-  invokePluginCommand(
-    pluginId: string,
-    commandId: string,
-    request: RouteBody<typeof routes.invokePluginCommand>,
-    options: CallOptions = {},
-  ) {
-    return this.#caller.call(routes.invokePluginCommand, {
-      params: { id: pluginId, commandId },
-      body: request,
-      signal: options.signal,
-    });
-  }
-
-  submitPluginForm(pluginId: string, formId: string, answer: RouteBody<typeof routes.submitPluginForm>) {
-    return this.#caller.call(routes.submitPluginForm, { params: { id: pluginId, formId }, body: answer });
-  }
-
-  cancelPluginForm(pluginId: string, formId: string) {
-    return this.#caller.call(routes.cancelPluginForm, { params: { id: pluginId, formId } });
-  }
-
   submitJob(request: RouteBody<typeof routes.submitJob>, options: CallOptions = {}) {
     return this.#caller.call(routes.submitJob, { body: request, signal: options.signal });
   }
@@ -280,56 +261,6 @@ export class HttpCoreClient implements CoreClient {
 
   clearFinishedJobs() {
     return this.#caller.call(routes.clearFinishedJobs, {});
-  }
-
-  enablePlugin(id: string) {
-    return this.#caller.call(routes.enablePlugin, { params: { id } });
-  }
-
-  disablePlugin(id: string) {
-    return this.#caller.call(routes.disablePlugin, { params: { id } });
-  }
-
-  async installPlugin(file: UploadFile, options: CallOptions = {}) {
-    if (!(file instanceof Blob)) {
-      return { ok: false as const, error: { kind: "protocol" as const, message: "Not a browser file" } };
-    }
-    return this.#caller.call(routes.installPlugin, {
-      query: { name: file.name },
-      raw: file,
-      signal: options.signal,
-    });
-  }
-
-  confirmPluginInstall(token: string) {
-    return this.#caller.call(routes.confirmPluginInstall, { params: { token } });
-  }
-
-  removePlugin(id: string, deleteData: boolean) {
-    return this.#caller.call(routes.removePlugin, {
-      params: { id },
-      query: { deleteData: deleteData ? "true" : "false" },
-    });
-  }
-
-  cancelPluginChange(id: string) {
-    return this.#caller.call(routes.cancelPluginChange, { params: { id } });
-  }
-
-  getPluginSettings(id: string) {
-    return this.#caller.call(routes.getPluginSettings, { params: { id } });
-  }
-
-  updatePluginSettings(
-    id: string,
-    patch: RouteBody<typeof routes.updatePluginSettings>,
-    baseRevision: number,
-  ) {
-    return this.#caller.call(routes.updatePluginSettings, {
-      params: { id },
-      body: patch,
-      revision: baseRevision,
-    });
   }
 
   getRestartState() {

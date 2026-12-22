@@ -94,6 +94,7 @@ function checksumPlugin() {
         },
       ],
       settings: { type: "object", properties: { greeting: { type: "string" } } },
+      columns: [{ id: `${PLUGIN}.size`, title: "Size", type: "number" }],
       viewers: [
         {
           id: `${PLUGIN}.view`,

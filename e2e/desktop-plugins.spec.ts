@@ -8,7 +8,7 @@ import { PluginsPage } from "./pages/plugins-page.ts";
 /**
  * Plugins with a mouse (M5 L3): the built-in Checksum plugin hashes the selected files as a task
  * and shows its report; the installed test plugin `e2e-demo` proposes a plan, previewed before it
- * runs, and runs a slow task whose progress shows with the jobs.
+ * runs, and runs a slow task whose progress shows with the jobs; its settings, form and column.
  */
 const FILE_MENU = "File actions";
 const DEMO = "E2E demo";
@@ -153,4 +153,11 @@ test("a plugin's form: refused until valid, then its answer leads to the plan", 
   await app.plugins.runPlan("Create from-form");
   await expect(app.left.row("from-form")).toBeVisible();
   expect(existsSync(join(WORK_ROOT, "src", "from-form"))).toBe(true);
+});
+
+test("a plugin's column shows its values in the details list", async ({ page }) => {
+  const app = new FdashApp(page);
+  await openSrc(app);
+  await expect(app.left.row("a.txt")).toContainText("5 chars");
+  await expect(app.left.row("c.txt")).toContainText("5 chars");
 });

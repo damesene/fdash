@@ -372,6 +372,14 @@ A restart follows the pure state model
   with `formValues` and `formContext`. The web app shows it in `PluginFormDialog` (ui-kit `Modal`
   and `FormFields`). Routes `POST /plugins/:id/commands/:commandId`,
   `POST`/`DELETE /plugins/:id/forms/:formId`.
+- **Plugin columns.** `ComputePluginColumn` (SDK 0.5, capability `columns`) checks access, that
+  the plugin is enabled and declares the column, stats the paths (at most 200) and calls
+  `columns.compute` in the plugin host once for the entries it has no value for; values are kept
+  in a 10,000-entry cache keyed by plugin, version, column, path, size and modification time.
+  Route `POST /plugins/:id/columns/:columnId`. In the web app `usePluginColumnCells` asks per
+  column for 50-row blocks of the rows the `FileList` reports on screen (`onVisibleRange`) through
+  React Query and fills the rows' `extra` cells; the listing never waits for them, and the
+  two-line rows show no plugin columns.
 - **Host imports.** The host and the sandbox serve `log`, `kv` (scopes `global` and the caller's
   `user`) and `settings` (read); `files` (read-only), `job.progress` and `job.ask` only in a task.
   `kv` and `settings` always reach the server's `PluginStore` (SQLite `plugin_kv`,

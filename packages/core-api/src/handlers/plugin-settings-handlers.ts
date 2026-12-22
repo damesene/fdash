@@ -4,13 +4,20 @@ import { ok } from "@fdash-app/domain";
 import type { JsonHandlers } from "../dispatch/api-types.ts";
 import type { HandlerContext } from "../dispatch/handler-context.ts";
 import { commandResultToDto, formSchemaToDto, formValuesToDto } from "../mapping/plugin-dto.ts";
+import { pathsFromDto } from "../wire/plan-dto.ts";
 
-type FormRoutes = "getPluginSettings" | "updatePluginSettings" | "submitPluginForm" | "cancelPluginForm";
+type FormRoutes =
+  | "getPluginSettings"
+  | "updatePluginSettings"
+  | "submitPluginForm"
+  | "cancelPluginForm"
+  | "computePluginColumn";
 
 /**
  * Plugin forms and settings (brief 8.6, 8.8, API 5.1.0): settings read with secrets masked and
  * changed based on a revision (`null` in a change clears the field); the answer to a form a
- * command opened, which runs the plugin's command; closing a form unanswered.
+ * command opened, which runs the plugin's command; closing a form unanswered; and the values of a
+ * plugin's column for listed entries.
  */
 export function pluginSettingsHandlers({ core }: HandlerContext): Pick<JsonHandlers, FormRoutes> {
   const { useCases } = core;
@@ -44,6 +51,18 @@ export function pluginSettingsHandlers({ core }: HandlerContext): Pick<JsonHandl
         body.values,
       );
       return outcome.ok ? ok(commandResultToDto(outcome.value)) : outcome;
+    },
+
+    computePluginColumn: async ({ identity, params, body }) => {
+      const paths = pathsFromDto(body.paths);
+      if (!paths.ok) return paths;
+      const values = await useCases.computePluginColumn.execute(
+        identity,
+        params.id,
+        params.columnId,
+        paths.value,
+      );
+      return values.ok ? ok({ values: [...values.value] }) : values;
     },
 
     cancelPluginForm: async ({ identity, params }) => {

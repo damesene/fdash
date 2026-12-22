@@ -15,7 +15,7 @@ import { type DomainError, domainError, err, ok, type Result } from "@fdash-app/
 import type { PoolTimers } from "../process/worker-pool-options.ts";
 import { PluginHostProcess } from "./plugin-host-process.ts";
 import { fromRuntimeAction } from "./runtime-actions.ts";
-import { toRuntimeCommandRequest } from "./runtime-mapping.ts";
+import { toRuntimeColumnEntry, toRuntimeCommandRequest } from "./runtime-mapping.ts";
 import { callVfs, isVfsCall } from "./vfs-calls.ts";
 
 export interface ForkPluginHostPoolOptions {
@@ -132,6 +132,20 @@ export class ForkPluginHostPool implements PluginHostPool {
         PluginGuestResults[C["method"]],
         DomainError
       >;
+    }
+    if (call.method === "columns.compute") {
+      const values = await host.call(
+        "columns.compute",
+        (id) => ({
+          call: { id, caller: request.caller },
+          columnId: call.columnId,
+          entries: call.entries.map(toRuntimeColumnEntry),
+        }),
+        request.caller,
+        request.timeoutMs,
+      );
+      // The peer validated the answer against the generated result schema (JSON values).
+      return values as Result<PluginGuestResults[C["method"]], DomainError>;
     }
     const answer = await host.call(
       "commands.invoke",

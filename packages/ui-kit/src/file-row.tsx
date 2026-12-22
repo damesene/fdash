@@ -20,6 +20,8 @@ export interface FileListRow {
   readonly count?: string;
   readonly selected: boolean;
   readonly hidden: boolean;
+  /** Texts of the list's extra columns (`FileListProps.extraColumns`), in their order. */
+  readonly extra?: readonly string[];
   /** Read out after the name, e.g. "read-only" for a root. */
   readonly description?: string;
   /** The accessible name when it is not the visible name (the parent row: `..` is "Parent folder"). */
@@ -40,7 +42,8 @@ export interface RowClick {
 }
 
 /** The columns of the details list (header and rows share them). */
-export const DETAILS_COLUMNS = "grid grid-cols-(--fd-details-columns) items-center";
+/** The details grid: `--list-columns` is set by the list (the fixed columns and any extra ones). */
+export const DETAILS_COLUMNS = "grid grid-cols-(--list-columns) items-center";
 
 const CELL = "min-w-0 truncate pr-2";
 
@@ -160,6 +163,12 @@ function DetailsContent({ row }: { readonly row: FileListRow }) {
       <span className={CELL}>{row.ext}</span>
       <span className={cn(CELL, "text-right")}>{row.size}</span>
       <span className={CELL}>{row.modified}</span>
+      {row.extra?.map((text, column) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: the cells follow the list's extra columns, by position.
+        <span key={column} className={CELL}>
+          {text}
+        </span>
+      ))}
     </>
   );
 }

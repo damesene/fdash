@@ -103,6 +103,15 @@ export function pluginToDto(plugin: PluginView, osPaths: readonly string[]): Plu
       ? {}
       : { downloads: plugin.downloads.map((download) => ({ ...download })) }),
     ...(plugin.settings === undefined ? {} : { hasSettings: true }),
+    ...(plugin.columns.length === 0
+      ? {}
+      : {
+          columns: plugin.columns.map((column) => ({
+            id: column.id,
+            title: column.title,
+            type: column.type,
+          })),
+        }),
     ...(plugin.pending === undefined ? {} : { pending: plugin.pending }),
     ...(plugin.pendingError === undefined
       ? {}

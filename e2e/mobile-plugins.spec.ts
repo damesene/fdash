@@ -139,3 +139,10 @@ test("a plugin's form: refused until valid, then its answer leads to the plan", 
   await app.plugins.runPlan("Create from-form");
   await expect.poll(() => existsSync(join(WORK_ROOT, "src", "from-form"))).toBe(true);
 });
+
+test("plugin columns stay out of the phone's two-line rows", async ({ page }) => {
+  const app = new FdashApp(page);
+  await openSrc(app);
+  await expect(app.single.row("a.txt")).toBeVisible();
+  await expect(app.single.row("a.txt")).not.toContainText("chars");
+});

@@ -21,6 +21,7 @@ import { ListDirectory } from "./list-directory.ts";
 import { ListRoots } from "./list-roots.ts";
 import { ListMountProviders, OpenMount } from "./mounts.ts";
 import { DiscardPlan, GetPlan } from "./pending-plans.ts";
+import { ComputePluginColumn } from "./plugin-columns.ts";
 import { GetJobReport, InvokePluginCommand, type PluginCaller } from "./plugin-commands.ts";
 import { CancelPluginForm, SubmitPluginForm } from "./plugin-forms.ts";
 import {
@@ -129,6 +130,7 @@ export function createUseCases(deps: UseCaseDeps) {
     removePlugin: new RemovePlugin(deps),
     cancelPluginChange: new CancelPluginChange(deps),
     invokePluginCommand,
+    computePluginColumn: new ComputePluginColumn(deps),
     submitPluginForm: new SubmitPluginForm({ access: deps.access, forms, commands: invokePluginCommand }),
     cancelPluginForm: new CancelPluginForm({ access: deps.access, forms }),
     getJobReport: new GetJobReport(deps),

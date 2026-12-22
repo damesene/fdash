@@ -6,7 +6,7 @@ import {
   InMemoryPluginSettingsRepository,
   RecordingLogger,
 } from "@fdash-app/application/testing";
-import { unwrap } from "@fdash-app/domain";
+import { parseEntryName, type RootId, unwrap, VfsPath } from "@fdash-app/domain";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { PLUGIN_HOST_ENTRY } from "../test-support/isolation-core.ts";
 import { writeTestPlugin } from "../test-support/plugin-fixtures.ts";
@@ -107,6 +107,26 @@ describe("plugin host processes", () => {
       code: "PLUGIN_ERROR",
       details: { reason: "notFound" },
     });
+  });
+
+  it("computes column values in the host, entries mapped to the runtime's paths (SDK 0.5)", async () => {
+    writeTestPlugin(dir.path, "echo", { requires: ["commands"] });
+    unwrap(await pool.activate(spec("echo")));
+    const path = (name: string) => VfsPath.fromSegments("files" as RootId, [unwrap(parseEntryName(name))]);
+    const values = await pool.call({
+      pluginId: "echo",
+      call: {
+        method: "columns.compute",
+        columnId: "echo.size",
+        entries: [
+          { path: path("a.txt"), kind: "file", size: 3, mtimeMs: 1 },
+          { path: path("d"), kind: "directory" },
+        ],
+      },
+      caller,
+      timeoutMs: 5_000,
+    });
+    expect(unwrap(values)).toEqual(["echo.size:file:a.txt:3", "echo.size:directory:d:-"]);
   });
 
   it("reports a crash once, fails the call in flight and keeps other hosts running", async () => {

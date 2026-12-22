@@ -37,6 +37,13 @@ export {
   stagedTitle,
 } from "./plugin-admin.ts";
 export {
+  COLUMN_BLOCK_ROWS,
+  columnBlocks,
+  columnCellText,
+  type PluginColumnRef,
+  pluginColumns,
+} from "./plugin-columns.ts";
+export {
   type PluginCall,
   type PluginCommand,
   type PluginCommandContext,

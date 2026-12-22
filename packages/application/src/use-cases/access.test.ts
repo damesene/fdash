@@ -208,6 +208,8 @@ const PROBES: Record<keyof UseCases, Probe> = {
         pointer: "fine",
       }),
     ),
+  computePluginColumn: async (useCases) =>
+    denied(await useCases.computePluginColumn.execute(OWNER_IDENTITY, PLUGIN, "checksum.size", [file])),
   submitPluginForm: async (useCases) => {
     // The plugin answers the command with a form (see `build`); the probe answers that form.
     const opened = await useCases.invokePluginCommand.execute(OWNER_IDENTITY, PLUGIN, COMMAND, {
@@ -346,6 +348,7 @@ async function build(decision: "allow" | "deny") {
               },
             ],
             settings: { type: "object", properties: { greeting: { type: "string" } } },
+            columns: [{ id: "checksum.size", title: "Size", type: "number" }],
             viewers: [
               {
                 id: `${PLUGIN}.view`,
@@ -405,7 +408,9 @@ async function build(decision: "allow" | "deny") {
                   type: "openForm",
                   form: { title: "Ask", schema: { type: "object", properties: {} }, submitCommand: COMMAND },
                 }
-              : { type: "none" },
+              : call.method === "columns.compute"
+                ? call.entries.map(() => 1)
+                : { type: "none" },
           ) as never,
       },
       pluginAssets: new InMemoryPluginAssetReader().seed(`/plugins/${PLUGIN}`, "ui/index.html", "<p>"),
