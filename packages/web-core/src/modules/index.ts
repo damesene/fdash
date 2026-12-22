@@ -5,6 +5,7 @@
 export * from "./bookmarks/index.ts";
 export type { ActionBarContribution, CoreModule, MenuContribution, ModuleEntry } from "./core-module.ts";
 export * from "./filter/index.ts";
+export * from "./job-times/index.ts";
 export {
   type ComposedModules,
   composeModules,

@@ -48,8 +48,6 @@ test("Copy waits as a job that is not started; Start turns that same job into th
   await app.jobs.expectRows("Pending", []);
   await app.jobs.expectRows("Finished", ['Copy "a.txt" to /work/dst']);
   expect(await app.jobs.jobId('Copy "a.txt" to /work/dst')).toBe(waiting);
-  // A finished row says when it ran.
-  await app.jobs.expectRanToday('Copy "a.txt" to /work/dst', "Done");
   await app.jobs.close();
   await app.jobsBar.expectChips([]);
 

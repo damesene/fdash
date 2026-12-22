@@ -4,14 +4,15 @@
  * `modules/registry.ts`. It runs only while its web-core half (same id) is switched on in the
  * web-core registry. The shell knows modules only through the extension points below (ADR-0031):
  * commands, a narrowing of a tab's view, typing in a file list, a footer at the bottom of a panel,
- * the end of a path row, a section of the places view, folder groups of the folder picker and
- * overlays (menus and dialogs a module opens).
+ * the end of a path row, a section of the places view, folder groups of the folder picker,
+ * overlays (menus and dialogs a module opens) and details of a job's row in the jobs list.
  */
-import type { VfsPathDto } from "@fdash/contracts";
+import type { JobDto, VfsPathDto } from "@fdash/contracts";
 import type { IconSource } from "@fdash/ui-kit";
 import type { Command, ListingNarrowing, PanelIndex, TabState } from "@fdash/web-core";
 import type { TFunction } from "i18next";
 import type { ReactNode } from "react";
+import type { Formatters } from "../features/panel/format.ts";
 import type { RunExtra } from "../features/shell/use-shell-context.ts";
 import type { UserDataAccess } from "../features/user-data/user-data-sync.ts";
 import type { WorkspaceStore } from "../features/workspace/workspace-store.ts";
@@ -67,6 +68,13 @@ export interface PanelFooterProps {
   readonly tabId: string;
 }
 
+/** What a module's detail of a job's row gets: the job, the app's formatters and the time now. */
+export interface JobDetailProps {
+  readonly job: JobDto;
+  readonly formats: Formatters;
+  readonly now: number;
+}
+
 /** A module running in the shell. */
 export interface ModuleInstance {
   /**
@@ -89,6 +97,10 @@ export interface ModuleInstance {
   readonly folderGroups?: () => readonly FolderGroup[];
   /** Menus and dialogs the module has open, drawn once by the shell. */
   readonly overlay?: () => ReactNode;
+  /**
+   * A part of a job row's second line in the jobs list, after the job's state (`null`: nothing).
+   */
+  readonly jobDetail?: (props: JobDetailProps) => string | null;
 }
 
 export interface WebModule {

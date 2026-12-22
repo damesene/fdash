@@ -225,7 +225,7 @@ export function AppShell({
             jobs,
             run,
             (commandId, jobId) => registry.isEnabled(commandId, { ...commandContext, targetJobId: jobId }),
-            (ms) => formatters.shortDate(ms, platform.now()),
+            (job) => modules.jobDetails({ job, formats: formatters, now: platform.now() }),
           )}
           workspace={{
             store,

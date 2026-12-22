@@ -49,7 +49,9 @@ switched off or removed without touching the rest (AGENTS.md "Features are modul
   `pathRowEnd(panel, tabId)` (the end of a tab's path row, ui-kit `PathBar` `end`),
   `placesSection` (a section of the places view after the roots), `folderGroups()` (groups of the
   folder picker), `overlay()` (menus and dialogs the module has open; while one is open an
-  upload's question waits, `Modules.overlayOpen`) and strings merged into the i18n dictionary
+  upload's question waits, `Modules.overlayOpen`), `jobDetail({ job, formats, now })` (a part of
+  a job row's second line in the jobs list, after the state; `Modules.jobDetails`) and strings
+  merged into the i18n dictionary
   (`withModuleStrings`). A module reaches the shell through its `ModuleHost` (`store`, `run`,
   `focusList`, `t`, `commandState`, `notify`, `newId`, `userData`: its per-user data in the store,
   ADR-0032).
@@ -86,6 +88,9 @@ switched off or removed without touching the rest (AGENTS.md "Features are modul
   home"; apps/web `modules/tab-sets/` holds `TabSetsRuntime` (the sets through
   `host.userData.collection`, new ids from `host.newId`), the name dialog (an overlay), the section
   of the places view and one folder picker group per set.
+- Job times (`job-times`): web-core `modules/job-times/` holds `jobTime` (when a job ran: ended,
+  started or created, owner decision 2026-12-21); apps/web `modules/job-times/` adds it to each
+  job row's second line through `jobDetail`, written short by `Formatters.shortDate`.
 
 ## Processes
 
@@ -638,10 +643,10 @@ glyphs), the same for its chip and its row in the list. The jobs bar is web-core
 that ended well a moment ago, which `jobs/job-linger.ts` keeps for `JOB_CHIP_LINGER_MS`;
 `jobsBarAllItem`, the jobs button's counts); the list is `jobs/jobs-panel-list.ts`
 (pending, then finished, each newest first). Both are translated by `ui/jobs-bar-model.ts`
-(`jobTileItem`) and `ui/job-items.ts` (rows with a second detail line: the state, then when the job
-ran, web-core `jobTime`: ended, started or created, written short by web-core `createDateFormat`,
-`listing/date-format.ts`, which the file list's dates use too: the time alone today, else the day
-with it, owner decision 2026-12-21) and drawn by ui-kit
+(`jobTileItem`) and `ui/job-items.ts` (rows with a second detail line: the state, then what the
+feature modules add, `Modules.jobDetails`: the `job-times` module's when the job ran, written short
+by web-core `createDateFormat`, `listing/date-format.ts`, which the file list's dates use too: the
+time alone today, else the day with it, owner decision 2026-12-21) and drawn by ui-kit
 `JobTile`: `JobsBar` draws as many chips as fit at `--fd-job-chip-min` (measured in the
 primitive), `JobsDrawer` the rows under "Pending" and "Finished" below its heading row ("Jobs" and "Clear
 finished" at its end: `jobs.clearFinished`, `ClearFinishedButton`), which stays put while only the

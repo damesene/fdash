@@ -66,8 +66,6 @@ describe("jobsBarItems", () => {
       kind: "notStarted",
       label: unpackLabel,
       createdAt: 9,
-      // A waiting job's row says when it was created.
-      time: 9,
       leadCommandId: "job.start",
       endCommandId: "job.discard",
       detailsCommandId: "job.showDetails",

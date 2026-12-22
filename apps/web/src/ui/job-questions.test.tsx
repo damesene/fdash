@@ -82,7 +82,7 @@ function Harness({
           t,
           jobs,
           (commandId, jobId) => registry.isEnabled(commandId, context(jobId)),
-          () => "09:15",
+          () => [],
         )}
         onAction={(jobId, actionId) => void registry.execute(actionId, context(jobId))}
       />

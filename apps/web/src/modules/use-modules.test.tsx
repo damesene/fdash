@@ -1,7 +1,9 @@
 // @vitest-environment happy-dom
+import type { JobDto } from "@fdash/contracts";
 import { activeTab } from "@fdash/web-core";
 import { cleanup } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
+import { createFormatters } from "../features/panel/format.ts";
 import { WorkspaceStore } from "../features/workspace/workspace-store.ts";
 import { renderHookWithApp } from "../test-support/render.tsx";
 import { useModules } from "./use-modules.ts";
@@ -41,5 +43,37 @@ describe("the shell's modules", () => {
     result.current.type("x");
     expect(typed).toEqual(["a:x", "b:x"]);
     expect(result.current.narrowing(activeTab(store.getState()))?.serverFilter).toBe("b");
+  });
+
+  it("collect the details modules add to a job row, in module order, skipping those that add none", () => {
+    const store = new WorkspaceStore();
+    const module = (id: string, detail: string | null): WebModule => ({
+      id,
+      create: () => ({
+        subscribe: () => () => undefined,
+        jobDetail: ({ job }) => detail && `${detail} ${job.id}`,
+      }),
+    });
+    const { result } = renderHookWithApp(() =>
+      useModules(store, () => "id", [module("a", "first"), module("b", null), module("c", "last")]),
+    );
+    const job: JobDto = {
+      id: "j",
+      kind: "plan",
+      status: "queued",
+      label: { kind: "copy", items: { names: ["a.txt"], count: 1 } },
+      progress: { phase: "working", bytesDone: 0, itemsDone: 0 },
+      createdAt: 1,
+      attempt: 1,
+    };
+    const formats = createFormatters({ sizeFormat: "binary", dateFormat: "iso" });
+    expect(result.current.jobDetails({ job, formats, now: 2 })).toEqual(["first j", "last j"]);
+    expect(
+      renderHookWithApp(() => useModules(store, () => "id", [])).result.current.jobDetails({
+        job,
+        formats,
+        now: 2,
+      }),
+    ).toEqual([]);
   });
 });

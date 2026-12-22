@@ -19,7 +19,14 @@ import type { AppContext } from "../ui/app-shell-parts.ts";
 import { iconOf } from "../ui/command-icon.ts";
 import { focusPanelList } from "./focus-panel-list.ts";
 import { enabledWebModules } from "./registry.ts";
-import type { FolderGroup, ModuleHost, ModuleInstance, PlacesSectionProps, WebModule } from "./web-module.ts";
+import type {
+  FolderGroup,
+  JobDetailProps,
+  ModuleHost,
+  ModuleInstance,
+  PlacesSectionProps,
+  WebModule,
+} from "./web-module.ts";
 
 /** The shell's services a module reaches through its host, bound once the shell has them. */
 interface ShellServices {
@@ -47,6 +54,8 @@ export interface Modules {
   readonly overlays: () => ReactNode;
   /** Whether a module has a menu or dialog open (an upload's question waits meanwhile). */
   readonly overlayOpen: () => boolean;
+  /** The parts the modules add to a job row's second line, in module order. */
+  readonly jobDetails: (props: JobDetailProps) => readonly string[];
   readonly instances: readonly ModuleInstance[];
   /** Where {@link useModuleShell} binds the shell's services. */
   readonly services: RefObject<ShellServices | null>;
@@ -109,6 +118,11 @@ export function useModules(
     folderGroups: () => instances.flatMap((instance) => instance.folderGroups?.() ?? []),
     overlays: () => each((instance) => instance.overlay?.()),
     overlayOpen: () => instances.some((instance) => (instance.overlay?.() ?? null) !== null),
+    jobDetails: (props) =>
+      instances.flatMap((instance) => {
+        const detail = instance.jobDetail?.(props) ?? null;
+        return detail === null ? [] : [detail];
+      }),
   };
 }
 

@@ -10,8 +10,8 @@ const COPY_A: JobLabelDto = {
   items: { names: ["a.txt"], count: 1 },
   target: { rootId: "work", segments: ["dst"] },
 };
-/** Times as `@<ms>`, so a row's second line shows which time it took. */
-const at = (ms: number) => `@${ms}`;
+/** A module's detail of each row, `@<created>`, so a row's second line shows where details go. */
+const at = (job: JobDto) => [`@${job.createdAt}`];
 const plugin = (title: string): JobLabelDto => ({ kind: "plugin", pluginId: "p", title });
 
 function job(status: JobDto["status"], extra: Partial<JobDto> = {}): JobDto {
@@ -94,7 +94,7 @@ describe("job items", () => {
     expect(pending?.items.map((item) => [item.text, item.detail])).toEqual([
       ["Move · Alien.mkv", "Not started · @3"],
       ["Copy · 3 items", "Not started · @2"],
-      ["Copy · a.txt", 'Copy "a.txt" to /work/dst · Running, 25 % · @4'],
+      ["Copy · a.txt", 'Copy "a.txt" to /work/dst · Running, 25 % · @1'],
     ]);
     expect(pending?.items[2]?.label).toBe('Copy "a.txt" to /work/dst');
     // A row looks like its chip: the same glyphs, but its label is text, not a details button.
@@ -144,20 +144,20 @@ describe("job items", () => {
       tone: "failed",
       lead: { id: "job.retry", label: 'Retry Copy "a.txt" to /work/dst' },
       end: { id: "job.remove" },
-      detail: 'Copy "a.txt" to /work/dst · Failed: There is not enough space. · @9',
+      detail: 'Copy "a.txt" to /work/dst · Failed: There is not enough space. · @2',
     });
     expect(sections[1]?.items[0]).toMatchObject({
       tone: "plain",
       marker: "done",
       progress: { label: "Progress of Checksums", fraction: 1 },
       end: { id: "job.remove", label: "Remove Checksums" },
-      detail: "Done · @7",
+      detail: "Done · @5",
       actions: [{ id: "job.showReport", text: "Report", label: "Report Checksums" }],
     });
     expect(sections[1]?.items[1]).toMatchObject({
       tone: "muted",
       marker: "cancelled",
-      detail: "Cancelled · @10",
+      detail: "Cancelled · @3",
     });
   });
 
@@ -173,7 +173,7 @@ describe("job items", () => {
       },
     });
     const [pending] = jobsSections(t, [running], () => true, at);
-    // Not started by the worker yet as far as the client knows: the time it was created.
+    // What modules add comes after the state, before the item worked on and the counts.
     expect(pending?.items[0]?.detail).toBe(
       'Copy "a.txt" to /work/dst · Running, 25 % · @1 · b.txt · 2 of 5 items',
     );

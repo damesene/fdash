@@ -22,11 +22,6 @@ export interface JobsBarItem {
   /** What the job does, as the core describes it (rendered by `job-label.ts`). */
   readonly label: JobLabelDto;
   readonly createdAt: number;
-  /**
-   * When the job ran, as its row in the jobs list shows it (owner decision 2026-12-21): see
-   * {@link jobTime}.
-   */
-  readonly time: number;
   /** Done fraction from 0 to 1 of a running job when its totals are known; 1 for a done job. */
   readonly fraction?: number;
   /** The command of the glyph at the tile's start: Start, Retry or Answer; absent: none. */
@@ -46,7 +41,6 @@ export function waitingTile(waiting: WaitingJob): JobsBarItem {
     kind: "notStarted",
     label: waiting.label,
     createdAt: waiting.createdAt,
-    time: waiting.createdAt,
     leadCommandId: "job.start",
     endCommandId: "job.discard",
     detailsCommandId: DETAILS,
@@ -69,7 +63,6 @@ export function jobTile(job: JobDto): JobsBarItem {
     jobId: job.id,
     label: job.label,
     createdAt: job.createdAt,
-    time: jobTime(job),
     detailsCommandId: DETAILS,
   };
   const cancel = canCancel(job) ? { endCommandId: "job.cancel" as const } : {};
@@ -102,28 +95,6 @@ export function jobTile(job: JobDto): JobsBarItem {
       return { ...base, kind: "done", fraction: 1, ...remove };
     case "cancelled":
       return { ...base, kind: "cancelled", ...remove };
-  }
-}
-
-/**
- * When a job ran, for its row: a finished job (done, failed, interrupted, cancelled) when it
- * ended, a running one (also asking or cancelling) when it started, a waiting or queued one when
- * it was created. A time the core does not know yet falls back to the creation.
- */
-export function jobTime(job: JobDto): number {
-  switch (job.status) {
-    case "succeeded":
-    case "failed":
-    case "interrupted":
-    case "cancelled":
-      return job.finishedAt ?? job.startedAt ?? job.createdAt;
-    case "running":
-    case "waitingInput":
-    case "cancelling":
-      return job.startedAt ?? job.createdAt;
-    case "draft":
-    case "queued":
-      return job.createdAt;
   }
 }
 
