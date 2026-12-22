@@ -127,28 +127,28 @@ export class HttpCoreClient implements CoreClient {
     return this.#caller.call(routes.updateSettings, { body: patch, revision: baseRevision });
   }
 
-  listTabSets() {
-    return this.#caller.call(routes.listTabSets);
+  getUserData(key: string) {
+    return this.#caller.call(routes.getUserData, { params: { key } });
   }
 
-  saveTabSet(id: string, tabSet: RouteBody<typeof routes.saveTabSet>, baseRevision?: number) {
-    return this.#caller.call(routes.saveTabSet, {
-      params: { id },
-      body: tabSet,
+  saveUserDocument(key: string, value: unknown, baseRevision: number) {
+    return this.#caller.call(routes.saveUserDocument, {
+      params: { key },
+      body: { value },
+      revision: baseRevision,
+    });
+  }
+
+  saveUserDataItem(key: string, id: string, value: unknown, baseRevision?: number) {
+    return this.#caller.call(routes.saveUserDataItem, {
+      params: { key, id },
+      body: { value },
       ...(baseRevision === undefined ? {} : { revision: baseRevision }),
     });
   }
 
-  deleteTabSet(id: string, baseRevision: number) {
-    return this.#caller.call(routes.deleteTabSet, { params: { id }, revision: baseRevision });
-  }
-
-  getBookmarks() {
-    return this.#caller.call(routes.getBookmarks);
-  }
-
-  saveBookmarks(request: RouteBody<typeof routes.saveBookmarks>, baseRevision: number) {
-    return this.#caller.call(routes.saveBookmarks, { body: request, revision: baseRevision });
+  deleteUserDataItem(key: string, id: string, baseRevision: number) {
+    return this.#caller.call(routes.deleteUserDataItem, { params: { key, id }, revision: baseRevision });
   }
 
   contentUrl(path: string, disposition: "inline" | "attachment"): string {

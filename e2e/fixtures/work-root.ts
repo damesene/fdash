@@ -86,26 +86,6 @@ export async function clearJobs(request: APIRequestContext): Promise<void> {
   throw new Error("Jobs of earlier tests could not be removed");
 }
 
-/** Removes the saved tab sets and bookmarks of earlier tests through the API. */
-export async function clearUserData(request: APIRequestContext): Promise<void> {
-  const headers = { "x-fdash": "1" };
-  const { tabSets } = (await (await request.get("/api/v1/me/tab-sets")).json()) as {
-    tabSets: { id: string; revision: number }[];
-  };
-  for (const set of tabSets) {
-    const response = await request.delete(`/api/v1/me/tab-sets/${set.id}`, {
-      headers: { ...headers, "if-match": `"${set.revision}"` },
-    });
-    if (response.status() !== 204) throw new Error(`Tab set not removed: ${response.status()}`);
-  }
-  const bookmarks = await request.get("/api/v1/me/bookmarks");
-  const saved = await request.put("/api/v1/me/bookmarks", {
-    headers: { ...headers, "if-match": bookmarks.headers().etag ?? "" },
-    data: { bookmarks: [] },
-  });
-  if (saved.status() !== 200) throw new Error(`Bookmarks not cleared: ${saved.status()}`);
-}
-
 /** Creates `count` files `file-001.txt`, ... in `folder` of the work root (a list that scrolls). */
 export function writeManyFiles(folder: string, count: number): void {
   mkdirSync(join(WORK_ROOT, folder), { recursive: true });

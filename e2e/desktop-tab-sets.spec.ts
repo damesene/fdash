@@ -1,13 +1,20 @@
 import { expect, test } from "./fixtures/test.ts";
 import { FdashApp } from "./pages/fdash-app.ts";
+import { InsecureContext } from "./pages/insecure-context.ts";
+import { clearTabSets, TabSetDialog } from "./pages/tab-sets-dialog.ts";
 
 /**
- * Saved tab sets and bookmarks (brief 11.5, M4 plan): the tab menu saves the open tabs under a
- * name and bookmarks the tab's folder; the Bookmarks dialog lists roots, bookmarks and sets.
+ * Saved tab sets (brief 11.5, M4 plan): the tab menu saves the open tabs under a name; the places
+ * dialog (Alt+B) lists them and opens one.
  */
+
+test.beforeEach(async ({ request }) => {
+  await clearTabSets(request);
+});
 
 test("saves the open tabs as a set and opens the set again", async ({ page }) => {
   const app = new FdashApp(page);
+  const dialog = new TabSetDialog(page);
   await app.open();
   await app.left.goTo("/work/src");
   await app.left.expectFolder("src");
@@ -20,54 +27,32 @@ test("saves the open tabs as a set and opens the set again", async ({ page }) =>
   await app.right.openTabMenu("Movies");
   await app.menus.expectOpen("Tab Movies");
   await app.menus.choose("Tab Movies", "Save tab set");
-  await app.tabSetDialog.save("Work");
+  await app.expectNoPageOverflow();
+  await dialog.save("Work");
   await expect(app.notice).toHaveText("Tab set “Work” saved.");
 
   // Other tabs meanwhile; opening the set brings its tabs back.
   await app.left.openTabMenu("dst");
   await app.menus.choose("Tab dst", "Close other tabs");
   await expect(app.left.tabs).toHaveCount(1);
-  const bookmarks = await app.openBookmarks();
-  await bookmarks.expectGroup("Saved tab sets", ["Work"]);
-  await bookmarks.open("Saved tab sets", "Work");
+  const places = await app.openPlaces();
+  await places.expectGroup("Saved tab sets", ["Work"]);
+  await places.open("Saved tab sets", "Work");
   await expect(app.left.tabs).toHaveText(["src", "dst"]);
   await expect(app.right.tabs).toHaveText(["Movies"]);
   await app.left.expectFolder("src");
 });
 
-test("bookmarks a tab's folder from the tab menu and opens it from the Bookmarks dialog", async ({
-  page,
-}) => {
+test("saves a tab set without crypto.randomUUID (plain HTTP)", async ({ page }) => {
+  const insecure = new InsecureContext(page);
+  await insecure.removeRandomUuid();
   const app = new FdashApp(page);
   await app.open();
-  await app.left.goTo("/media/Movies");
-  await app.left.expectFolder("Movies");
-  await app.left.openTabMenu("Movies");
-  await app.menus.expectItems("Tab Movies", [
-    "Close tab",
-    "Close other tabs",
-    "Close all tabs",
-    "Copy tab to other panel",
-    "Duplicate tab",
-    "Lock tab",
-    "Set as home",
-    "Save tab set",
-    "Bookmark this folder",
-  ]);
-  await app.menus.choose("Tab Movies", "Bookmark this folder");
-  await expect(app.notice).toHaveText("Bookmark added.");
-
-  await app.left.goTo("/work");
-  await app.left.expectFolder("work");
-  const bookmarks = await app.openBookmarks();
-  await bookmarks.expectGroup("Bookmarks", ["/media/Movies"]);
-  await bookmarks.open("Bookmarks", "/media/Movies");
-  await app.left.expectFolder("Movies");
-
-  // The menu now offers to remove it.
-  await app.left.openTabMenu("Movies");
-  await app.menus.choose("Tab Movies", "Remove bookmark");
-  await expect(app.notice).toHaveText("Bookmark removed.");
-  await app.openBookmarks();
-  await bookmarks.expectGroup("Bookmarks", []);
+  await insecure.expectRandomUuidMissing();
+  await app.left.goTo("/work/src");
+  await app.left.expectFolder("src");
+  await app.left.openTabMenu("src");
+  await app.menus.choose("Tab src", "Save tab set");
+  await new TabSetDialog(page).save("Insecure");
+  await expect(app.notice).toHaveText("Tab set “Insecure” saved.");
 });

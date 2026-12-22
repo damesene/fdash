@@ -9,9 +9,8 @@ function setup(settingsAvailable: boolean, layout?: Layout) {
   for (const command of SHELL_COMMANDS) registry.register(command);
   const context: ShellCommandContext = {
     ...(layout === undefined ? {} : { layout }),
-    showBookmarks: () => calls.push("bookmarks"),
-    showBookmarksPage: () => calls.push("bookmarks page"),
-    openHotlist: () => calls.push("hotlist"),
+    showPlaces: () => calls.push("places"),
+    showPlacesPage: () => calls.push("places page"),
     settingsAvailable,
     openSettings: () => calls.push("settings"),
   };
@@ -19,21 +18,20 @@ function setup(settingsAvailable: boolean, layout?: Layout) {
 }
 
 describe("shell commands", () => {
-  it("open the bookmarks, the hotlist and the settings", async () => {
+  it("open the places view and the settings", async () => {
     const { calls, registry, context } = setup(true);
-    await registry.execute("bookmarks.show", context);
-    await registry.execute("bookmarks.hotlist", context);
+    await registry.execute("places.show", context);
     await registry.execute("settings.open", context);
-    expect(calls).toEqual(["bookmarks", "hotlist", "settings"]);
+    expect(calls).toEqual(["places", "settings"]);
   });
 
-  it("open the bookmarks dialog on the dual layout and the Bookmarks page on the single one", async () => {
+  it("open the places dialog on the dual layout and the places page on the single one", async () => {
     const dual = setup(true, "dual");
-    await dual.registry.execute("bookmarks.show", dual.context);
-    expect(dual.calls).toEqual(["bookmarks"]);
+    await dual.registry.execute("places.show", dual.context);
+    expect(dual.calls).toEqual(["places"]);
     const single = setup(true, "single");
-    await single.registry.execute("bookmarks.show", single.context);
-    expect(single.calls).toEqual(["bookmarks page"]);
+    await single.registry.execute("places.show", single.context);
+    expect(single.calls).toEqual(["places page"]);
   });
 
   it("cannot open the settings while they did not load", async () => {

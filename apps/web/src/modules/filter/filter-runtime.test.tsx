@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { RunExtra } from "../../features/shell/use-shell-context.ts";
 import { WorkspaceStore } from "../../features/workspace/workspace-store.ts";
+import { testModuleHost } from "../../test-support/module-host.ts";
 import { renderWithApp } from "../../test-support/render.tsx";
 import { FilterRuntime } from "./filter-runtime.ts";
 
@@ -16,11 +17,12 @@ function setup() {
   store.dispatch({ type: "navigate", location: docs });
   const runs: { readonly commandId: string; readonly extra?: RunExtra }[] = [];
   const focused: { readonly panel: PanelIndex; readonly firstRow: boolean }[] = [];
-  const runtime = new FilterRuntime({
-    store,
-    run: (commandId, extra) => void runs.push({ commandId, ...(extra === undefined ? {} : { extra }) }),
-    focusList: (panel, options) => void focused.push({ panel, firstRow: options?.firstRow === true }),
-  });
+  const runtime = new FilterRuntime(
+    testModuleHost(store, {
+      run: (commandId, extra) => void runs.push({ commandId, ...(extra === undefined ? {} : { extra }) }),
+      focusList: (panel, options) => void focused.push({ panel, firstRow: options?.firstRow === true }),
+    }),
+  );
   const stop = runtime.subscribe(() => undefined);
   const tabId = activeTab(store.getState()).id;
   return { store, runtime, runs, focused, stop, tabId };

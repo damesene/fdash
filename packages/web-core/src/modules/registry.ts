@@ -6,11 +6,15 @@
  */
 import type { BrowseContext } from "../commands/browse-context.ts";
 import type { Command } from "../commands/command-registry.ts";
-import type { ActionBarContribution, CoreModule, ModuleEntry } from "./core-module.ts";
+import { BOOKMARKS_MODULE } from "./bookmarks/index.ts";
+import type { ActionBarContribution, CoreModule, MenuContribution, ModuleEntry } from "./core-module.ts";
 import { FILTER_MODULE } from "./filter/index.ts";
+import { TAB_SETS_MODULE } from "./tab-sets/index.ts";
 
 export const MODULE_REGISTRY: Readonly<Record<string, ModuleEntry>> = {
   filter: { module: FILTER_MODULE, enabled: true },
+  bookmarks: { module: BOOKMARKS_MODULE, enabled: true },
+  "tab-sets": { module: TAB_SETS_MODULE, enabled: true },
 };
 
 /** What the enabled modules of a registry contribute together. */
@@ -19,6 +23,7 @@ export interface ComposedModules {
   readonly ids: readonly string[];
   readonly keymap: Readonly<Record<string, readonly string[]>>;
   readonly actionBar: readonly ActionBarContribution[];
+  readonly menus: readonly MenuContribution[];
 }
 
 export function composeModules(registry: Readonly<Record<string, ModuleEntry>>): ComposedModules {
@@ -32,6 +37,7 @@ export function composeModules(registry: Readonly<Record<string, ModuleEntry>>):
       {},
     ),
     actionBar: enabled.flatMap((module) => module.actionBar ?? []),
+    menus: enabled.flatMap((module) => module.menus ?? []),
   };
 }
 

@@ -1,6 +1,5 @@
-import { MAX_TABS_PER_PANEL, SaveTabSetRequestSchema, type VfsPathDto } from "@fdash/contracts";
+import { MAX_TABS_PER_PANEL, type VfsPathDto } from "@fdash/contracts";
 import { describe, expect, it } from "vitest";
-import { tabSetOf } from "../user-data/tab-sets.ts";
 import { workspaceReducer } from "./workspace.ts";
 import {
   encodeWorkspaceLayout,
@@ -93,7 +92,6 @@ describe("the stored workspace", () => {
     const restored = restoreWorkspace(stored, ids())?.workspace.panels[0];
     expect(restored?.tabs).toHaveLength(MAX_TABS_PER_PANEL);
     expect(restored?.activeTabId).toBe(restored?.tabs.at(-1)?.id);
-    expect(SaveTabSetRequestSchema.safeParse({ name: "All", ...tabSetOf(state) }).success).toBe(true);
   });
 
   it("walks migration steps up to the current version and stops on a step that makes no progress (M4-20)", () => {

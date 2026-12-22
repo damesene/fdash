@@ -6,6 +6,7 @@ import { Banner } from "./banner.tsx";
 import { COARSE_METRICS, type Density, FINE_METRICS } from "./density.ts";
 import { FileList, type FileListProps, type FileListRow } from "./file-list.tsx";
 import { FunctionKeyBar } from "./function-key-bar.tsx";
+import { IconButton } from "./icon-button.tsx";
 import { PathBar } from "./path-bar.tsx";
 import { StatusMessage } from "./status-message.tsx";
 import { TabStrip } from "./tab-strip.tsx";
@@ -326,9 +327,8 @@ describe("PathBar", () => {
     fireEvent.submit(input);
     expect(events).toEqual(["crumb 0", "crumb 1", "done", "go /media/Music"]);
   });
-  it("ends with the bookmarks star, described while the folder is bookmarked", () => {
-    const opened: string[] = [];
-    const bar = (starred: boolean) => (
+  it("ends with what its end slot holds, before the path menu", () => {
+    render(
       <PathBar
         label="Left panel path"
         crumbs={[{ id: "r", label: "Media" }]}
@@ -339,27 +339,12 @@ describe("PathBar", () => {
         onSubmit={() => undefined}
         editToken={0}
         onDone={() => undefined}
-        bookmarks={{
-          label: "Bookmarks",
-          starred,
-          starredText: "This folder is bookmarked",
-          onOpen: (anchor) => opened.push(anchor.getAttribute("aria-label") ?? ""),
-        }}
+        end={<IconButton label="Extra">x</IconButton>}
         menu={{ label: "Path actions", onOpen: () => undefined }}
-      />
+      />,
     );
-    const { rerender } = render(bar(false));
-    const star = screen.getByRole("button", { name: "Bookmarks" });
-    expect(star.getAttribute("aria-haspopup")).toBe("menu");
-    expect(star.getAttribute("aria-description")).toBeNull();
-    // The star sits before the path menu (⋮) at the end of the row.
     const buttons = screen.getAllByRole("button").map((button) => button.getAttribute("aria-label"));
-    expect(buttons.slice(-2)).toEqual(["Bookmarks", "Path actions"]);
-    fireEvent.click(star);
-    expect(opened).toEqual(["Bookmarks"]);
-    rerender(bar(true));
-    const filled = screen.getByRole("button", { name: "Bookmarks" });
-    expect(filled.getAttribute("aria-description")).toBe("This folder is bookmarked");
+    expect(buttons.slice(-2)).toEqual(["Extra", "Path actions"]);
   });
 });
 

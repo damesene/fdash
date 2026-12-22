@@ -11,7 +11,7 @@ import { FilePanel } from "./file-panel.ts";
 import { FolderPicker } from "./folder-picker.ts";
 import { JobsBar } from "./jobs-bar.ts";
 import { JobsDrawer } from "./jobs-drawer.ts";
-import { BookmarksList, CommandMenus, TabSetDialog } from "./menus.ts";
+import { CommandMenus, PlacesList } from "./menus.ts";
 import { ListMouse } from "./mouse.ts";
 import { PageFit } from "./page-fit.ts";
 import { PanelSplitter } from "./panel-splitter.ts";
@@ -56,7 +56,6 @@ export class FdashApp {
   readonly clipboard: ClipboardDrafts;
   readonly picker: FolderPicker;
   readonly menus: CommandMenus;
-  readonly tabSetDialog: TabSetDialog;
   /** The single layout (narrow windows, phones). */
   readonly single: SingleLayout;
   /** Drag and drop with a finger in the single layout, and its drop menu. */
@@ -97,7 +96,6 @@ export class FdashApp {
     this.clipboard = new ClipboardDrafts(page, this.jobs);
     this.picker = new FolderPicker(page);
     this.menus = new CommandMenus(page);
-    this.tabSetDialog = new TabSetDialog(page);
     this.single = new SingleLayout(page);
     this.touchDrag = new TouchDrag(page, this.single);
     this.fit = new PageFit(page);
@@ -274,25 +272,26 @@ export class FdashApp {
   }
 
   /**
-   * Roots, bookmarks and tab sets: "Manage bookmarks…" of the shown path row's star. A dialog in
-   * the dual layout; on a phone the full-screen "Bookmarks" page of the pager, never a dialog
-   * (owner decision 2026-12-21).
+   * The places view (roots and what modules add) opened with its key (Alt+B): a dialog in the dual layout; on a phone the full-screen
+   * first page of the pager, never a dialog (owner decision 2026-12-21).
    */
-  async openBookmarks(): Promise<BookmarksList> {
-    const single = await this.isSingle();
-    const hotlist = single ? this.single.hotlist : this.left.hotlist;
-    await hotlist.open();
-    await hotlist.choose("Manage bookmarks…");
+  async openPlaces(): Promise<PlacesList> {
+    await this.press("Alt+B");
+    return this.expectPlaces();
+  }
+
+  /** The places view, once something opened it. */
+  async expectPlaces(): Promise<PlacesList> {
     const dialog = this.#page.getByRole("dialog", { name: "Bookmarks" });
-    if (!single) {
+    if (!(await this.isSingle())) {
       await expect(dialog).toBeVisible();
-      return new BookmarksList(dialog);
+      return new PlacesList(dialog);
     }
     await expect(dialog).toBeHidden();
-    const shown = this.single.bookmarksPage;
+    const shown = this.single.placesPage;
     await expect(shown.scope).toBeVisible();
     await this.single.expectSettled();
-    return new BookmarksList(shown.scope, (target) => this.single.touch.tap(target));
+    return new PlacesList(shown.scope, (target) => this.single.touch.tap(target));
   }
 
   /** The application shell, identified by its main heading. */

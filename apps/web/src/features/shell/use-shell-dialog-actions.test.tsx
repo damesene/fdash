@@ -36,13 +36,11 @@ const draft: SettingsDraft = {
 function setup() {
   const options = {
     t: ((key: string) => key) as unknown as TFunction,
-    store: {} as Options["store"],
     // A save that succeeds at once.
     save: {
       mutate: (_patch: unknown, callbacks: { onSuccess: (result: { outcome: string }) => void }) =>
         callbacks.onSuccess({ outcome: "saved" }),
     } as unknown as Options["save"],
-    userData: {} as Options["userData"],
     saveDeviceSettings: () => undefined,
     setNotice: () => undefined,
   } satisfies Options;

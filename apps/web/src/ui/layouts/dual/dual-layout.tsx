@@ -63,13 +63,13 @@ export function DualLayout({ frame, header, workspace: model, bar, status, jobs 
       active={workspace.activePanel === panel}
       view={views[panel]}
       roots={model.roots}
-      bookmarks={model.bookmarks}
       formats={model.settings}
       focusToken={signals.focusTokens[panel]}
       editToken={signals.editTokens[panel]}
       onLongPress={model.onLongPress}
       viewportWidth={model.viewportWidth}
       footer={model.panelFooter(panel, workspace.panels[panel].activeTabId)}
+      pathRowEnd={model.pathRowEnd(panel, workspace.panels[panel].activeTabId)}
       {...model.listEvents(panel)}
       {...model.handlers(panel)}
     />

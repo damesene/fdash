@@ -1,4 +1,4 @@
-import type { BookmarkDto, RootDto, TabSetDto, VfsPathDto } from "@fdash/contracts";
+import type { RootDto, VfsPathDto } from "@fdash/contracts";
 import { cn, PullIndicator } from "@fdash/ui-kit";
 import {
   activeTab,
@@ -12,15 +12,14 @@ import {
   type TabState,
   type WorkspaceState,
 } from "@fdash/web-core";
-import { useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useDropState } from "../../../features/drag/drop-zones.ts";
 import { usePullToRefresh } from "../../../features/gestures/use-pull-to-refresh.ts";
 import { useTouchGestures } from "../../../features/gestures/use-touch-gestures.ts";
 import type { PanelView } from "../../../features/panel/use-panel-view.ts";
-import type { BookmarkRowActions } from "../../bookmark-rows.tsx";
-import { BookmarksView } from "../../bookmarks-view.tsx";
 import { type Formats, type ListEvents, TabPathBar } from "../../panel-parts.tsx";
+import { PlacesView } from "../../places-view.tsx";
 import { Pager } from "./pager.tsx";
 import { NeighbourTab, PAGE, pageKey, ShownTab } from "./single-pages.tsx";
 
@@ -30,8 +29,6 @@ export interface SingleWorkspaceProps {
   /** The listing of the shown tab (the active panel's active tab). */
   readonly view: PanelView;
   readonly roots: readonly RootDto[];
-  readonly bookmarks: readonly BookmarkDto[];
-  readonly tabSets: readonly TabSetDto[];
   readonly formats: Formats;
   readonly collator: Intl.Collator;
   /** How a tab's view is narrowed (type to filter), for the pages beside the shown one. */
@@ -42,28 +39,26 @@ export interface SingleWorkspaceProps {
   readonly onNavigate: (location: TabLocation) => void;
   readonly onSubmitPath: (text: string) => void;
   readonly onPathDone: () => void;
-  /** The pager came to rest on page `index` of `pages(workspace)`. */
+  /** The pager came to rest on page `index` of `pages(workspace, pagerView)`. */
   readonly onSnap: (index: number) => void;
   /** Opens the path menu (a long-press on the path, or its ⋮ button, at `anchor`). */
   readonly onPathMenu: (anchor?: HTMLElement) => void;
-  /** The path row's star: the shown tab's bookmark hotlist (a sheet on touch). */
-  readonly onHotlist: (anchor: HTMLElement) => void;
-  readonly starRef: (element: HTMLElement | null) => void;
+  /** What feature modules show at the end of the shown tab's path row (the bookmark button). */
+  readonly pathRowEnd: ReactNode;
   /** A finger was held on a row of the shown list (reported through `list.onRowPress`). */
   readonly onLongPress: () => void;
   readonly onRefresh: () => void;
   /** Whether a horizontal swipe may page now, given whether items are dragged. */
   readonly canSwipe: (dragging: boolean) => boolean;
   readonly onOpenFolder: (path: VfsPathDto) => void;
-  readonly onOpenTabSet: (tabSetId: string) => void;
-  /** The buttons after each bookmark of the "Bookmarks" page (move, remove). */
-  readonly bookmarkActions: BookmarkRowActions;
+  /** What feature modules add to the places page (the bookmarks). */
+  readonly placesSections: ReactNode;
   readonly viewportWidth: () => number;
 }
 
 /**
  * The workspace of the single layout (brief 11.2, 11.7): the shown tab's path bar, its tabs as
- * horizontally paged views with the phantom "Bookmarks" and "New tab" pages. The header with the
+ * horizontally paged views with the phantom places and "New tab" pages. The header with the
  * tab strip (`PhoneTabs`), the jobs row, the status line and the action bar belong to `SingleLayout`.
  */
 export function SingleWorkspace(props: SingleWorkspaceProps) {
@@ -80,20 +75,13 @@ export function SingleWorkspace(props: SingleWorkspaceProps) {
   const { dragging } = useDropState();
   useTouchGestures(pathArea, { viewportWidth: props.viewportWidth, onLongPress: () => props.onPathMenu() });
 
-  const all = pages(workspace);
+  const all = pages(workspace, props.pagerView);
   const current = currentPageIndex(workspace, props.pagerView);
   const renderPage = (page: Page, index: number) => {
-    if (page.kind === "bookmarks") {
+    if (page.kind === "places") {
       return (
-        <section aria-label={t("single.bookmarksPage")} className={PAGE}>
-          <BookmarksView
-            roots={props.roots}
-            bookmarks={props.bookmarks}
-            tabSets={props.tabSets}
-            onOpen={props.onOpenFolder}
-            onOpenTabSet={props.onOpenTabSet}
-            bookmarkActions={props.bookmarkActions}
-          />
+        <section aria-label={t("single.placesPage")} className={PAGE}>
+          <PlacesView roots={props.roots} onOpen={props.onOpenFolder} sections={props.placesSections} />
         </section>
       );
     }
@@ -135,9 +123,7 @@ export function SingleWorkspace(props: SingleWorkspaceProps) {
           onSubmitPath={props.onSubmitPath}
           onPathDone={props.onPathDone}
           onPathMenu={(anchor) => props.onPathMenu(anchor)}
-          bookmarks={props.bookmarks}
-          onHotlist={props.onHotlist}
-          starRef={props.starRef}
+          end={props.pathRowEnd}
         />
       </div>
       {/* The spinner slides over the list; nothing moves when it shows (W-3). */}

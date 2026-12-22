@@ -40,7 +40,6 @@
   --color-tabs-bg: var(--fd-tabs-bg);
   --color-tab-active-bg: var(--fd-tab-active-bg);
   --color-tab-current-bg: var(--fd-tab-current-bg);
-  --color-tab-pill-bg: var(--fd-tab-pill-bg);
   --color-tab-border: var(--fd-tab-border);
   --color-tab-separator: var(--fd-tab-separator);
   --color-tab-accent: var(--fd-tab-accent);
@@ -187,7 +186,6 @@
      */
     --fd-tab-active-bg: var(--fd-pathbar-bg);
     --fd-tab-current-bg: var(--fd-pathbar-active-bg);
-    --fd-tab-pill-bg: light-dark(var(--fd-palette-blue-100), var(--fd-palette-blue-900));
     --fd-tab-border: var(--fd-border);
     --fd-tab-separator: var(--fd-border);
     --fd-tab-accent: var(--fd-accent);

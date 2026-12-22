@@ -1,4 +1,5 @@
 import type { CommandRegistry, ListingNarrowing, PanelIndex, Row, TabState } from "@fdash/web-core";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   createElement,
   Fragment,
@@ -9,17 +10,23 @@ import {
   useRef,
   useState,
 } from "react";
+import { useTranslation } from "react-i18next";
+import { useCoreClient } from "../features/core-client-context.tsx";
 import type { RunExtra } from "../features/shell/use-shell-context.ts";
+import { userDataAccess } from "../features/user-data/user-data-sync.ts";
 import type { WorkspaceStore } from "../features/workspace/workspace-store.ts";
 import type { AppContext } from "../ui/app-shell-parts.ts";
+import { iconOf } from "../ui/command-icon.ts";
 import { focusPanelList } from "./focus-panel-list.ts";
 import { enabledWebModules } from "./registry.ts";
-import type { ModuleHost, ModuleInstance, WebModule } from "./web-module.ts";
+import type { FolderGroup, ModuleHost, ModuleInstance, PlacesSectionProps, WebModule } from "./web-module.ts";
 
 /** The shell's services a module reaches through its host, bound once the shell has them. */
 interface ShellServices {
   readonly run: (commandId: string, extra?: RunExtra) => void;
   readonly focusList: ModuleHost["focusList"];
+  readonly commandState: ModuleHost["commandState"];
+  readonly notify: ModuleHost["notify"];
 }
 
 /** The modules running in the shell, through their extension points. */
@@ -30,6 +37,16 @@ export interface Modules {
   readonly type: (text: string) => void;
   /** What the modules show at the bottom of a panel. */
   readonly panelFooter: (panel: PanelIndex, tabId: string) => ReactNode;
+  /** What the modules show at the end of a tab's path row. */
+  readonly pathRowEnd: (panel: PanelIndex, tabId: string) => ReactNode;
+  /** The modules' sections of the places view. */
+  readonly placesSections: (props: PlacesSectionProps) => ReactNode;
+  /** The modules' folder groups of the folder picker. */
+  readonly folderGroups: () => readonly FolderGroup[];
+  /** The menus and dialogs the modules have open. */
+  readonly overlays: () => ReactNode;
+  /** Whether a module has a menu or dialog open (an upload's question waits meanwhile). */
+  readonly overlayOpen: () => boolean;
   readonly instances: readonly ModuleInstance[];
   /** Where {@link useModuleShell} binds the shell's services. */
   readonly services: RefObject<ShellServices | null>;
@@ -40,13 +57,26 @@ export interface Modules {
  * renders the shell again whenever one of them changed. Their host reaches the shell's services
  * that {@link useModuleShell} binds later in the render.
  */
-export function useModules(store: WorkspaceStore, modules?: readonly WebModule[]): Modules {
+export function useModules(
+  store: WorkspaceStore,
+  newId: () => string,
+  modules?: readonly WebModule[],
+): Modules {
   const services = useRef<ShellServices | null>(null);
+  const client = useCoreClient();
+  const queryClient = useQueryClient();
+  const { t } = useTranslation();
   const [instances] = useState(() => {
     const host: ModuleHost = {
       store,
+      userData: userDataAccess(client, queryClient),
+      t,
       run: (commandId, extra) => services.current?.run(commandId, extra),
       focusList: (panel, options) => services.current?.focusList(panel, options),
+      commandState: (commandId, extra) =>
+        services.current?.commandState(commandId, extra) ?? { enabled: false, icon: iconOf(undefined) },
+      notify: (message, tone) => services.current?.notify(message, tone),
+      newId,
     };
     return (modules ?? enabledWebModules()).map((module) => module.create(host));
   });
@@ -57,6 +87,9 @@ export function useModules(store: WorkspaceStore, modules?: readonly WebModule[]
       for (const stop of stops) stop();
     };
   }, [instances]);
+  /** What each module contributes to one slot, as siblings keyed by module. */
+  const each = (slot: (instance: ModuleInstance) => ReactNode) =>
+    instances.map((instance, index) => createElement(Fragment, { key: index }, slot(instance) ?? null));
   return {
     instances,
     services,
@@ -70,28 +103,40 @@ export function useModules(store: WorkspaceStore, modules?: readonly WebModule[]
     type: (text) => {
       for (const instance of instances) if (instance.type?.(text) === true) return;
     },
-    panelFooter: (panel, tabId) =>
-      instances.map((instance, index) =>
-        createElement(Fragment, { key: index }, instance.panelFooter?.({ panel, tabId }) ?? null),
-      ),
+    panelFooter: (panel, tabId) => each((instance) => instance.panelFooter?.({ panel, tabId })),
+    pathRowEnd: (panel, tabId) => each((instance) => instance.pathRowEnd?.({ panel, tabId })),
+    placesSections: (props) => each((instance) => instance.placesSection?.(props)),
+    folderGroups: () => instances.flatMap((instance) => instance.folderGroups?.() ?? []),
+    overlays: () => each((instance) => instance.overlay?.()),
+    overlayOpen: () => instances.some((instance) => (instance.overlay?.() ?? null) !== null),
   };
 }
 
-/** What {@link useModuleShell} binds: the command registry, `run` and the panels' lists. */
+/**
+ * What {@link useModuleShell} binds: the command registry and context, `run`, the panels' lists and
+ * the status line.
+ */
 export interface ModuleShell {
   readonly store: WorkspaceStore;
   readonly registry: CommandRegistry<AppContext>;
+  readonly context: () => AppContext;
   readonly run: (commandId: string, extra?: RunExtra) => void;
   readonly rowsRef: RefObject<readonly [readonly Row[], readonly Row[]]>;
   readonly focusList: (panel: PanelIndex) => void;
+  readonly notify: (message: string, tone?: "info" | "error") => void;
 }
 
 /** Binds the shell's services to the modules and registers their commands while the shell runs. */
 export function useModuleShell(modules: Modules, shell: ModuleShell): void {
-  const { store, rowsRef, focusList, run, registry } = shell;
+  const { store, rowsRef, focusList, run, registry, context, notify } = shell;
   modules.services.current = {
     run,
     focusList: (panel, options) => focusPanelList(store, rowsRef.current[panel], panel, options, focusList),
+    commandState: (commandId, extra) => ({
+      enabled: registry.isEnabled(commandId, { ...context(), ...extra }),
+      icon: iconOf(registry.get(commandId)),
+    }),
+    notify,
   };
   useEffect(() => {
     const unregister = modules.instances.flatMap((instance) =>

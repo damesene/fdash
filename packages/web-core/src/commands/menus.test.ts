@@ -15,7 +15,11 @@ import { PATH_MENU_COMMAND_IDS } from "./tab-commands.ts";
 
 /** Ids without the entries feature modules add (each module tests its own place). */
 const withoutModules = (ids: readonly string[]): string[] =>
-  ids.filter((id) => !ENABLED_MODULES.actionBar.some((entry) => entry.commandId === id));
+  ids.filter(
+    (id) =>
+      !ENABLED_MODULES.actionBar.some((entry) => entry.commandId === id) &&
+      !ENABLED_MODULES.menus.some((entry) => entry.commandId === id),
+  );
 
 const state = (enabled: readonly string[], overrides: Partial<MenuState> = {}): MenuState => ({
   selectionMode: false,
@@ -85,9 +89,6 @@ describe("the More menu", () => {
       "tab.close",
       "tab.duplicate",
       "tab.toggleLock",
-      "tabSet.save",
-      "bookmark.add",
-      "bookmark.remove",
       "path.edit",
       "path.copy",
       "jobs.toggle",
@@ -141,8 +142,9 @@ describe("Copy to and Move to", () => {
 });
 
 describe("the tab menu", () => {
-  it("lists only the bookmark command that applies, and disabled commands too", () => {
-    expect(menuCommandIds("tab", state(["bookmark.add"]))).toEqual([
+  it("lists its commands, disabled ones too, and a module's entry only while it can run", () => {
+    const core = withoutModules(menuCommandIds("tab", state([])));
+    expect(core).toEqual([
       "tab.close",
       "tab.closeOthers",
       "tab.closeAll",
@@ -150,11 +152,13 @@ describe("the tab menu", () => {
       "tab.duplicate",
       "tab.toggleLock",
       "tab.setHome",
-      "tabSet.save",
-      "bookmark.add",
     ]);
-    expect(menuCommandIds("tab", state(["bookmark.remove"]))).toContain("bookmark.remove");
-    expect(menuCommandIds("tab", state(["bookmark.remove"]))).not.toContain("bookmark.add");
+    for (const entry of ENABLED_MODULES.menus.filter((candidate) => candidate.menu === "tab")) {
+      const listed = (enabled: readonly string[]) =>
+        menuCommandIds("tab", state(enabled)).includes(entry.commandId);
+      expect(listed([entry.commandId]), entry.commandId).toBe(true);
+      if (entry.onlyWhenEnabled === true) expect(listed([]), entry.commandId).toBe(false);
+    }
   });
 });
 
@@ -174,7 +178,7 @@ describe("the app menu (the logo in the header, owner decision 2026-12-21)", () 
   it("offers neither bookmarks nor jobs (the path rows' stars and the status line do) and lists no plugin commands", () => {
     const ids = menuCommandIds("app", state(["plugin:x.y"], { pluginCommandIds: ["plugin:x.y"] }));
     expect(ids).toEqual(APP_MENU_COMMAND_IDS);
-    expect(ids).not.toContain("bookmarks.show");
+    expect(ids).not.toContain("places.show");
     expect(ids).not.toContain("jobs.toggle");
     expect(new Set(ids).size).toBe(ids.length);
   });

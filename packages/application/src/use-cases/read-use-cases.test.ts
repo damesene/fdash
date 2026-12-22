@@ -6,11 +6,8 @@ import { FakeArchiveProviderFactory } from "../testing/fake-archive-provider-fac
 import { FakeClock } from "../testing/fake-clock.ts";
 import { FixedAccessPolicy } from "../testing/fixed-access-policy.ts";
 import { InMemoryRootRegistry } from "../testing/in-memory-root-registry.ts";
-import {
-  InMemoryBookmarkRepository,
-  InMemoryTabSetRepository,
-  InMemoryUserSettingsRepository,
-} from "../testing/in-memory-settings-repositories.ts";
+import { InMemoryUserSettingsRepository } from "../testing/in-memory-settings-repositories.ts";
+import { InMemoryUserDataStore } from "../testing/in-memory-user-data-store.ts";
 import { InMemoryVfs } from "../testing/in-memory-vfs.ts";
 import { jobTestDeps } from "../testing/job-test-deps.ts";
 import { testPath as p } from "../testing/test-path.ts";
@@ -38,8 +35,8 @@ function setup() {
       resolver,
       access: new FixedAccessPolicy("allow"),
       settings: new InMemoryUserSettingsRepository(),
-      tabSets: new InMemoryTabSetRepository(),
-      bookmarks: new InMemoryBookmarkRepository(),
+      userData: new InMemoryUserDataStore([]),
+      userDataKeys: [],
       ...jobTestDeps(clock),
     }),
   };
@@ -68,8 +65,8 @@ describe("read use cases", () => {
       resolver: new RootResolver({ registry: roots, clock, idleGraceMs: 1000 }),
       access: new FixedAccessPolicy("allow"),
       settings: new InMemoryUserSettingsRepository(),
-      tabSets: new InMemoryTabSetRepository(),
-      bookmarks: new InMemoryBookmarkRepository(),
+      userData: new InMemoryUserDataStore([]),
+      userDataKeys: [],
       ...jobTestDeps(clock),
     });
     const list = (options: { filter?: string; cursor?: string; limit?: number; showHidden?: boolean }) =>
@@ -158,8 +155,8 @@ describe("read use cases", () => {
       resolver,
       access: new FixedAccessPolicy("allow"),
       settings: new InMemoryUserSettingsRepository(),
-      tabSets: new InMemoryTabSetRepository(),
-      bookmarks: new InMemoryBookmarkRepository(),
+      userData: new InMemoryUserDataStore([]),
+      userDataKeys: [],
       ...jobTestDeps(clock),
     });
     const root = await useCases.getRoot.execute(OWNER_IDENTITY, p("/media/b.zip//acme-zip.zip:/"));
@@ -186,8 +183,8 @@ describe("read use cases", () => {
       resolver: new RootResolver({ registry: roots, clock, idleGraceMs: 1 }),
       access,
       settings: new InMemoryUserSettingsRepository(),
-      tabSets: new InMemoryTabSetRepository(),
-      bookmarks: new InMemoryBookmarkRepository(),
+      userData: new InMemoryUserDataStore([]),
+      userDataKeys: [],
       ...jobTestDeps(clock),
     });
     const result = await useCases.readContent.execute(OWNER_IDENTITY, p("/media/open-link"));

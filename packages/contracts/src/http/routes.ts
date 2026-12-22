@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { RestartRequestSchema, RestartStateSchema } from "../system.ts";
+import { userDataRoutes } from "../user-data/user-data-routes.ts";
 import { fileRoutes } from "./file-routes.ts";
 import { jobRoutes } from "./job-routes.ts";
 import { pluginRoutes } from "./plugin-routes.ts";
@@ -22,6 +23,7 @@ export const routes = {
   },
 
   ...userRoutes,
+  ...userDataRoutes,
   ...fileRoutes,
   ...jobRoutes,
   ...pluginRoutes,

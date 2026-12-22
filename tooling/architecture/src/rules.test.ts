@@ -192,6 +192,14 @@ function buildCases(): Case[] {
       rule: "module-entry-only",
     },
     {
+      file: "packages/contracts/src/http/deep-module.ts",
+      content: importFrom(
+        "packages/contracts/src/http/deep-module.ts",
+        "packages/contracts/src/modules/alpha/inner.ts",
+      ),
+      rule: "module-entry-only",
+    },
+    {
       file: "apps/web/src/modules/registry.ts",
       content: importFrom("apps/web/src/modules/registry.ts", "apps/web/src/modules/alpha/index.ts"),
       rule: undefined,
@@ -239,7 +247,7 @@ function scaffold(root: string, cases: readonly Case[]): void {
   write(root, "packages/application/src/testing/index.ts", "export const marker = 1;\n");
   write(root, "packages/web-core/src/testing/index.ts", "export const marker = 1;\n");
   write(root, "packages/ui-kit/src/theme.css", '@import "tailwindcss";\n');
-  for (const dir of ["apps/web", "packages/web-core"]) {
+  for (const dir of ["apps/web", "packages/web-core", "packages/contracts"]) {
     write(root, `${dir}/src/modules/alpha/index.ts`, "export const marker = 1;\n");
     write(root, `${dir}/src/modules/alpha/inner.ts`, "export const marker = 1;\n");
   }

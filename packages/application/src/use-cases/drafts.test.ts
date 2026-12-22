@@ -13,11 +13,8 @@ import { FakeClock } from "../testing/fake-clock.ts";
 import { FakeWorkerPool } from "../testing/fake-job-control.ts";
 import { FixedAccessPolicy } from "../testing/fixed-access-policy.ts";
 import { InMemoryRootRegistry } from "../testing/in-memory-root-registry.ts";
-import {
-  InMemoryBookmarkRepository,
-  InMemoryTabSetRepository,
-  InMemoryUserSettingsRepository,
-} from "../testing/in-memory-settings-repositories.ts";
+import { InMemoryUserSettingsRepository } from "../testing/in-memory-settings-repositories.ts";
+import { InMemoryUserDataStore } from "../testing/in-memory-user-data-store.ts";
 import { InMemoryVfs } from "../testing/in-memory-vfs.ts";
 import { jobTestDeps } from "../testing/job-test-deps.ts";
 import { RecordingLogger } from "../testing/recording-logger.ts";
@@ -62,8 +59,8 @@ function setup() {
     resolver: new RootResolver({ registry: roots, clock, idleGraceMs: 1000 }),
     access: new FixedAccessPolicy("allow"),
     settings: new InMemoryUserSettingsRepository(),
-    tabSets: new InMemoryTabSetRepository(),
-    bookmarks: new InMemoryBookmarkRepository(),
+    userData: new InMemoryUserDataStore([]),
+    userDataKeys: [],
   });
   return { useCases, fakes, pool, coordinator, clock };
 }

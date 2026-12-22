@@ -199,18 +199,21 @@ export function buildForbiddenRules(): IForbiddenRuleType[] {
         'A feature module is reached only through its index.ts (AGENTS.md "Features are modules"), so removing it means deleting its folder and its registry line',
       severity: "error",
       from: {
-        path: "^(packages/web-core|apps/web)/src/",
-        pathNot: "^(packages/web-core|apps/web)/src/modules/[^/]+/",
+        path: "^(packages/web-core|packages/contracts|apps/web)/src/",
+        pathNot: "^(packages/web-core|packages/contracts|apps/web)/src/modules/[^/]+/",
       },
-      to: { path: "^(packages/web-core|apps/web)/src/modules/[^/]+/", pathNot: "/index\\.tsx?$" },
+      to: {
+        path: "^(packages/web-core|packages/contracts|apps/web)/src/modules/[^/]+/",
+        pathNot: "/index\\.tsx?$",
+      },
     },
     {
       name: "modules-isolated",
       comment: "A feature module reaches another module only through that module's index.ts",
       severity: "error",
-      from: { path: "^((packages/web-core|apps/web)/src/modules/[^/]+)/" },
+      from: { path: "^((packages/web-core|packages/contracts|apps/web)/src/modules/[^/]+)/" },
       to: {
-        path: "^(packages/web-core|apps/web)/src/modules/[^/]+/",
+        path: "^(packages/web-core|packages/contracts|apps/web)/src/modules/[^/]+/",
         pathNot: ["^$1/", "/index\\.tsx?$"],
       },
     },

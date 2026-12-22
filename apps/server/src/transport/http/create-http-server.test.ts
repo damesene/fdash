@@ -3,9 +3,8 @@ import {
   FakeClock,
   FakeIdentityProvider,
   FixedAccessPolicy,
-  InMemoryBookmarkRepository,
   InMemoryRootRegistry,
-  InMemoryTabSetRepository,
+  InMemoryUserDataStore,
   InMemoryUserSettingsRepository,
   InMemoryVfs,
   RecordingLogger,
@@ -67,8 +66,7 @@ describe("HTTP transport", () => {
       logger,
       clock,
       settings: new InMemoryUserSettingsRepository(),
-      tabSets: new InMemoryTabSetRepository(),
-      bookmarks: new InMemoryBookmarkRepository(),
+      userData: new InMemoryUserDataStore([]),
       ...jobTestDeps(clock),
     });
     app = await createHttpServer(core, { publicUrl, version: "1.2.3" });

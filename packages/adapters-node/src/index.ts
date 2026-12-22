@@ -58,8 +58,7 @@ export type {
   PoolTimers,
   WorkerPluginTaskOptions,
 } from "./process/worker-pool-options.ts";
-export { JsonBookmarkRepository } from "./storage/json-bookmark-repository.ts";
-export { JsonTabSetRepository } from "./storage/json-tab-set-repository.ts";
+export { JsonUserDataStore } from "./storage/json-user-data-store.ts";
 export { JsonUserSettingsRepository } from "./storage/json-user-settings-repository.ts";
 export {
   defineVersionedFormat,

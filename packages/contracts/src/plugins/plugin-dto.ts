@@ -106,9 +106,9 @@ export const PluginSchema = z.object({
   commands: z.array(PluginCommandSchema),
   /** Command categories it declares (owner decision 2026-12-21); absent when it declares none. */
   categories: z.array(PluginCategorySchema).optional(),
-  /** Viewer pages (API 2.4.0, M5 L5); absent when it contributes none. */
+  /** Viewer pages (API 4.1.0, M5 L5); absent when it contributes none. */
   viewers: z.array(PluginViewerSchema).optional(),
-  /** File types with icons (API 2.4.0, OQ-7); absent when it contributes none. */
+  /** File types with icons (API 4.1.0, OQ-7); absent when it contributes none. */
   fileTypes: z.array(PluginFileTypeSchema).optional(),
 });
 

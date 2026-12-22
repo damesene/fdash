@@ -3,11 +3,10 @@ import type { PluginManifestInfo } from "@fdash/application";
 import {
   discovered,
   FakeClock,
-  InMemoryBookmarkRepository,
   InMemoryPluginAssetReader,
   InMemoryPluginDiscovery,
   InMemoryRootRegistry,
-  InMemoryTabSetRepository,
+  InMemoryUserDataStore,
   InMemoryUserSettingsRepository,
   InMemoryVfs,
   RecordingLogger,
@@ -65,8 +64,7 @@ describe("plugin page routes", () => {
       logger: new RecordingLogger(),
       clock,
       settings: new InMemoryUserSettingsRepository(),
-      tabSets: new InMemoryTabSetRepository(),
-      bookmarks: new InMemoryBookmarkRepository(),
+      userData: new InMemoryUserDataStore([]),
       ...deps,
       plugins: {
         ...deps.plugins,

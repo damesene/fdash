@@ -8,8 +8,7 @@ import {
   findWorkerOrphans,
   heartbeatIntervalFor,
   InProcessEventBus,
-  JsonBookmarkRepository,
-  JsonTabSetRepository,
+  JsonUserDataStore,
   JsonUserSettingsRepository,
   killProcessGroup,
   LocalRootRegistry,
@@ -29,6 +28,7 @@ import {
   SqlitePluginKvStore,
 } from "@fdash/adapters-node/server";
 import { PluginStore } from "@fdash/application";
+import { USER_DATA_DEFINITIONS } from "@fdash/contracts";
 import { createCore } from "./core/bootstrap.ts";
 import { MAINTENANCE_INTERVAL_MS, scheduleMaintenance } from "./core/maintenance-schedule.ts";
 import {
@@ -55,9 +55,14 @@ const logger = PinoLogger.create({ level: config.server.logLevel });
 
 // State files live next to the configuration (`/config/users/<userId>/settings.json`, brief 13).
 const settings = new JsonUserSettingsRepository(dirname(configFile));
-const tabSets = new JsonTabSetRepository(dirname(configFile));
-const bookmarks = new JsonBookmarkRepository(dirname(configFile));
-for (const store of [settings, tabSets, bookmarks]) {
+// Features' per-user data (ADR-0032): the keys the contracts' registry declares.
+const userData = new JsonUserDataStore({
+  folder: dirname(configFile),
+  definitions: USER_DATA_DEFINITIONS,
+  logger,
+  coreFiles: ["settings.json"],
+});
+for (const store of [settings, userData]) {
   const stored = await store.verifyAll();
   if (!stored.ok) {
     // Brief 10.2: an invalid state file stops startup; it is never silently replaced.
@@ -135,8 +140,7 @@ const core = createCore({
   clock,
   ids,
   settings,
-  tabSets,
-  bookmarks,
+  userData,
   jobs: new SqliteJobRepository(database),
   plans: new MemoryPlanStore({
     clock,

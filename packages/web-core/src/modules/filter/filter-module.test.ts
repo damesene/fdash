@@ -17,6 +17,7 @@ describe("the type-to-filter module", () => {
       ids: [],
       keymap: {},
       actionBar: [],
+      menus: [],
     });
   });
 });

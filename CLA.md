@@ -3,7 +3,7 @@
 Version 1, 2026-12-21
 
 Thank you for contributing to fdash. This agreement makes clear what rights you give the
-maintainer of fdash (GitHub user `damesene`, "the Maintainer") in your contributions. You keep the
+maintainer of fdash, Ondřej Slíva (GitHub user `damesene`, "the Maintainer") in your contributions. You keep the
 copyright in everything you contribute; this agreement only grants licences. Read it before you
 sign it: you sign by commenting on your pull request as the CLA bot asks.
 

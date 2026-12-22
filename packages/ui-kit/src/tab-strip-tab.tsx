@@ -31,9 +31,10 @@ export interface StripTabProps {
 }
 
 /**
- * One tab of a `TabStrip` (owner decision 2026-12-21): a browser tab with a mouse (rounded top
- * corners; the active one joins its path row below, in the active panel tinted with an accent line
- * on top), a pill with a finger (the shown one accent-tinted); its frame draws it. The close
+ * One tab of a `TabStrip`: a browser tab with a mouse and with a finger alike (owner decisions
+ * 2026-12-21 and 2026-12-22: the phone's pills became browser tabs too): rounded top corners, the
+ * active one joins its path row below, in the active panel tinted with an accent line on top; its
+ * frame draws it. With a finger the strip is finger-high, so the tab is a finger-high target. The close
  * button is the ui-kit `EmbeddedButton` after the tab in the frame (a tab's content is
  * presentational); every closable tab keeps its footprint, so showing it moves nothing. It shows
  * on the active tab, and with a mouse on a hovered one; a locked tab or a panel's last one has
@@ -44,22 +45,27 @@ export function StripTab(props: StripTabProps) {
   const closable = !tab.locked && tab.closable !== false && props.onClose !== undefined;
   const label = tab.locked ? `${tab.label}, ${props.lockedLabel}` : tab.label;
   return (
-    // The tab's frame: the browser tab or the pill, holding the tab and its close button.
+    // The tab's frame: the browser tab, holding the tab and its close button.
     <div
       className={cn(
         "flex shrink-0",
         EMBEDDED_HOST,
-        // Desktop: a browser tab from a little below the strip's top to its bottom line.
+        // Desktop: the frame is the browser tab, from a little below the strip's top to its bottom line.
         "fine:mt-1 fine:items-stretch fine:rounded-t-md fine:border fine:border-b-0 fine:border-transparent",
         selected ? "fine:border-tab-border fine:bg-tab-active-bg" : "fine:hover:bg-hover-bg",
         current && "fine:bg-tab-current-bg fine:shadow-(--fd-tab-accent-line)",
         props.separated &&
           "fine:before:absolute fine:before:inset-y-2 fine:before:left-0 fine:before:w-px fine:before:bg-tab-separator",
-        // Phone: the strip's full height, so the finger-high targets of the tab and its close
-        // button fit in the frame; the pill is drawn as tall as a control in its middle.
+        // Phone: the frame is as tall as the strip, so the finger-high targets of the tab and its
+        // close button fit in it; the same browser tab is drawn behind them, from half the gap
+        // between a control and the strip below the strip's top down to its bottom line; a small
+        // gap between the tabs separates them, so no separator line.
         "coarse:h-strip coarse:items-center",
-        "coarse:before:absolute coarse:before:inset-x-0 coarse:before:top-[calc((var(--fd-strip-height)-var(--fd-control-height))/2)] coarse:before:-z-1 coarse:before:h-control coarse:before:rounded-full",
-        selected && "coarse:before:bg-tab-pill-bg",
+        "coarse:before:absolute coarse:before:inset-x-0 coarse:before:bottom-0 coarse:before:top-[calc((var(--fd-strip-height)-var(--fd-control-height))/2)] coarse:before:-z-1 coarse:before:rounded-t-md coarse:before:border coarse:before:border-b-0 coarse:before:border-transparent",
+        selected && "coarse:before:border-tab-border coarse:before:bg-tab-active-bg",
+        // The phone's path row is never accent-tinted (one panel), so the shown tab keeps the path
+        // row's colour to join it and shows only the accent line.
+        current && "coarse:before:shadow-(--fd-tab-accent-line)",
       )}
     >
       {/* A roving item of the strip: the tab stop's tab has `tabIndex` 0, the others -1. */}
@@ -92,7 +98,7 @@ export function StripTab(props: StripTabProps) {
           className={cn(
             "h-auto max-w-(--fd-tab-max-width) min-w-(--fd-tab-min-width) flex-1 gap-1.5 self-stretch rounded-none border-0 bg-transparent px-3 hover:bg-transparent focus-visible:ring-inset [-webkit-touch-callout:none]",
             "fine:justify-start fine:py-key-pad",
-            // Phone: as tall as the pill; its target reaches the strip's height.
+            // Phone: as tall as a control in the middle of the strip; its target reaches the strip's height.
             "coarse:h-control coarse:self-center",
             // The close button follows: the name ends close to it.
             closable && "pr-0.5",

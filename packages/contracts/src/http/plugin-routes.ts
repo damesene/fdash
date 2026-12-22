@@ -48,7 +48,7 @@ export const pluginRoutes = {
     bodyLimitBytes: LARGE_BODY_LIMIT_BYTES,
   },
   /**
-   * A file of an enabled plugin's pages (brief 8.7, 14.1 item 6; API 2.4.0): only below the folder
+   * A file of an enabled plugin's pages (brief 8.7, 14.1 item 6; API 4.1.0): only below the folder
    * of a declared page or in `assets/`, only for the plugin's current version. Served with the
    * sandbox CSP, `Access-Control-Allow-Origin: *` (the page has an opaque origin) and immutable
    * caching. Clients never build this URL themselves: `CoreClient.pluginAssetUrl`.
@@ -63,7 +63,7 @@ export const pluginRoutes = {
   },
   /**
    * A capability for reading one file through `GET /fs/cap?token=` (brief 8.7 `file.url`, C-33;
-   * API 2.4.0): for an enabled plugin whose manifest grants `permissions.fs: "read"`, a file the
+   * API 4.1.0): for an enabled plugin whose manifest grants `permissions.fs: "read"`, a file the
    * caller may read. Nothing is stored: the token is signed and expires.
    */
   pluginFileUrl: {
@@ -75,7 +75,7 @@ export const pluginRoutes = {
     mutating: false,
   },
   /**
-   * File content by capability (brief 8.7, C-33; API 2.4.0): no identity and no cookies, the token
+   * File content by capability (brief 8.7, C-33; API 4.1.0): no identity and no cookies, the token
    * names the file, the user and the plugin. `Range` support, `Access-Control-Allow-Origin: *`, the
    * sandbox CSP and `nosniff`; `PERMISSION_DENIED` once the token expired or its plugin was
    * disabled.

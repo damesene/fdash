@@ -5,8 +5,7 @@ import {
   FakeClock,
   FakeWorkerPool,
   FixedAccessPolicy,
-  InMemoryBookmarkRepository,
-  InMemoryTabSetRepository,
+  InMemoryUserDataStore,
   InMemoryUserSettingsRepository,
   jobTestDeps,
   RecordingLogger,
@@ -66,8 +65,8 @@ describe("upload jobs on a local root", () => {
       resolver: new RootResolver({ registry: roots, clock, idleGraceMs: 1000 }),
       access: new FixedAccessPolicy("allow"),
       settings: new InMemoryUserSettingsRepository(),
-      tabSets: new InMemoryTabSetRepository(),
-      bookmarks: new InMemoryBookmarkRepository(),
+      userData: new InMemoryUserDataStore([]),
+      userDataKeys: [],
       limits: { maxWriteFileBytes: 1024, maxUploadBytes: 1024 * 1024 },
     });
     return { base, coordinator, useCases };

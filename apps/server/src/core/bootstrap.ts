@@ -1,6 +1,5 @@
 import {
   type AccessPolicy,
-  type BookmarkRepository,
   type Clock,
   createUseCases,
   type EventPublisher,
@@ -23,12 +22,13 @@ import {
   PluginTasks,
   type RootRegistry,
   RootResolver,
-  type TabSetRepository,
   type UrlSigner,
   type UseCases,
+  type UserDataStore,
   type UserSettingsRepository,
   type WorkerPool,
 } from "@fdash/application";
+import { USER_DATA_DEFINITIONS, type UserDataDefinition } from "@fdash/contracts";
 import { OWNER_IDENTITY } from "@fdash/domain";
 
 /** Limits from `fdash.yaml` the core enforces. */
@@ -56,8 +56,10 @@ export interface CoreDependencies {
   readonly clock: Clock;
   readonly ids: IdGenerator;
   readonly settings: UserSettingsRepository;
-  readonly tabSets: TabSetRepository;
-  readonly bookmarks: BookmarkRepository;
+  /** Features' per-user data (ADR-0032). */
+  readonly userData: UserDataStore;
+  /** The declared keys; the contracts' registry when not given (tests pass their own). */
+  readonly userDataDefinitions?: readonly UserDataDefinition[];
   readonly jobs: JobRepository;
   readonly plans: PlanStore;
   readonly pool: WorkerPool;
@@ -100,6 +102,8 @@ export interface Core {
    * (`setClientMounts`); the composition root closes idle mounts with `sweep` periodically.
    */
   readonly mounts: RootResolver;
+  /** The declared per-user data keys the store serves; the transport checks values with them. */
+  readonly userDataDefinitions: readonly UserDataDefinition[];
 }
 
 /**
@@ -109,6 +113,7 @@ export interface Core {
  */
 export function createCore(deps: CoreDependencies): Core {
   const { maxWriteFileBytes, maxUploadBytes, jobRetentionMs, draftExpiryMs, ...jobLimits } = deps.limits;
+  const userDataDefinitions = deps.userDataDefinitions ?? USER_DATA_DEFINITIONS;
   const plugins = new PluginManager({
     discovery: deps.plugins.discovery,
     state: deps.plugins.state,
@@ -162,6 +167,7 @@ export function createCore(deps: CoreDependencies): Core {
     plugins,
     pluginHosts,
     mounts: resolver,
+    userDataDefinitions,
     identity: deps.identity,
     logger: deps.logger,
     coordinator,
@@ -180,8 +186,10 @@ export function createCore(deps: CoreDependencies): Core {
       resolver,
       access: deps.access,
       settings: deps.settings,
-      tabSets: deps.tabSets,
-      bookmarks: deps.bookmarks,
+      userData: deps.userData,
+      userDataKeys: userDataDefinitions.map(({ key, shape, limits }) =>
+        limits.maxItems === undefined ? { key, shape } : { key, shape, maxItems: limits.maxItems },
+      ),
       events: deps.events,
       jobs: deps.jobs,
       plans: deps.plans,

@@ -1,4 +1,4 @@
-import type { BookmarkDto, RootDto } from "@fdash/contracts";
+import type { RootDto } from "@fdash/contracts";
 import { cn, type MenuAnchor } from "@fdash/ui-kit";
 import type { PanelIndex, PanelState, TabLocation } from "@fdash/web-core";
 import { type ReactNode, useState } from "react";
@@ -16,7 +16,6 @@ export interface PanelProps extends ListEvents {
   readonly active: boolean;
   readonly view: PanelView;
   readonly roots: readonly RootDto[];
-  readonly bookmarks: readonly BookmarkDto[];
   readonly formats: Formats;
   readonly focusToken: number;
   readonly onNavigate: (location: TabLocation) => void;
@@ -26,14 +25,13 @@ export interface PanelProps extends ListEvents {
   /** Editing the path ended (Enter or Escape). */
   readonly onPathDone: () => void;
   readonly onPathMenu: (anchor: MenuAnchor) => void;
-  /** The path row's star: this panel's bookmark hotlist. */
-  readonly onHotlist: (anchor: HTMLElement) => void;
-  readonly starRef: (element: HTMLElement | null) => void;
   /** A finger was held on the list (the pressed row was reported through `onRowPress`). */
   readonly onLongPress: () => void;
   readonly viewportWidth: () => number;
   /** What feature modules show at the bottom of the panel (the filter input), under the list. */
   readonly footer: ReactNode;
+  /** What feature modules show at the end of the path row (the bookmark button). */
+  readonly pathRowEnd: ReactNode;
 }
 
 /**
@@ -75,9 +73,7 @@ export function Panel(props: PanelProps) {
         onSubmitPath={props.onSubmitPath}
         onPathDone={props.onPathDone}
         onPathContextMenu={props.onPathMenu}
-        bookmarks={props.bookmarks}
-        onHotlist={props.onHotlist}
-        starRef={props.starRef}
+        end={props.pathRowEnd}
       />
       <div
         className="grid min-h-0 min-w-0"

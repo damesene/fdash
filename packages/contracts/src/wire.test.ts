@@ -417,22 +417,14 @@ describe("restart and plugin lifecycle", () => {
 });
 
 describe("revisions of user data", () => {
-  it("names the base revision in If-Match and creates tab sets without one", async () => {
-    const { UserSettingsPatchSchema, SaveTabSetRequestSchema } = await import("./settings.ts");
+  it("names the base revision in If-Match and creates collection items without one", async () => {
+    const { UserSettingsPatchSchema } = await import("./settings.ts");
     const { parseRevisionTag, revisionTag } = await import("./http/route.ts");
     expect(routes.updateSettings.revision).toBe("required");
-    expect(routes.deleteTabSet.revision).toBe("required");
-    expect(routes.saveTabSet.revision).toBe("optional");
+    expect(routes.deleteUserDataItem.revision).toBe("required");
+    expect(routes.saveUserDataItem.revision).toBe("optional");
     expect(UserSettingsPatchSchema.safeParse({ theme: "dark" }).success).toBe(true);
     expect(UserSettingsPatchSchema.safeParse({ colour: "red" }).success).toBe(false);
-    expect(SaveTabSetRequestSchema.safeParse({ name: "Work", panels: [[], []] }).success).toBe(true);
-    const { MAX_TABS_PER_PANEL } = await import("./settings.ts");
-    const tabs = (count: number) => Array.from({ length: count }, (_, index) => pathDto(`/media/t${index}`));
-    const save = (left: number, right: number) =>
-      SaveTabSetRequestSchema.safeParse({ name: "Many", panels: [tabs(left), tabs(right)] }).success;
-    expect(save(MAX_TABS_PER_PANEL, MAX_TABS_PER_PANEL)).toBe(true);
-    expect(save(MAX_TABS_PER_PANEL + 1, 0)).toBe(false);
-    expect(save(0, MAX_TABS_PER_PANEL + 1)).toBe(false);
     expect(parseRevisionTag(revisionTag(7))).toBe(7);
     for (const bad of ['W/"7"', "7", '"07"', '"7", "8"', "*"])
       expect(parseRevisionTag(bad), bad).toBeUndefined();
