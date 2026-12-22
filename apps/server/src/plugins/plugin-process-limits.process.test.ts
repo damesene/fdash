@@ -66,6 +66,16 @@ describe("plugin process limits", { timeout: 60_000 }, () => {
   const invoke = (core: Core, command: string) =>
     core.useCases.invokePluginCommand.execute(OWNER_IDENTITY, "netty", `netty.${command}`, context());
 
+  /** Retries `call` until it succeeds, for at most 15 s; answers its last result. */
+  async function eventually<T extends { readonly ok: boolean }>(call: () => Promise<T>): Promise<T> {
+    const until = Date.now() + 15_000;
+    for (;;) {
+      const result = await call();
+      if (result.ok || Date.now() > until) return result;
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    }
+  }
+
   async function runTask(core: Core, task: string) {
     const outcome = unwrap(await invoke(core, `task-${task}`));
     if (outcome.type !== "task") throw new Error(`expected a task, got ${outcome.type}`);
@@ -93,12 +103,17 @@ describe("plugin process limits", { timeout: 60_000 }, () => {
     expect(connections).toBe(0);
   });
 
+  // The hog keeps about 320 MB, which Node's default heap limit allows: without the configured
+  // limit the task succeeds and these tests fail (M5-29).
   it("ends a task's sandbox over its heap limit as crashed", async () => {
     const core = await start();
     const id = await runTask(core, "hog");
     const failed = await untilStatus(core, id, ["failed", "succeeded"], 30_000);
+    expect(failed.job.status).toBe("failed");
     expect(failed.job.error).toMatchObject({ code: "PLUGIN_ERROR", details: { reason: "crashed" } });
     expect((await core.useCases.listRoots.execute(OWNER_IDENTITY)).length).toBeGreaterThan(0);
+    const next = await untilStatus(core, await runTask(core, "pid"), ["failed", "succeeded"], 30_000);
+    expect(next.job.status, JSON.stringify(next.job.error)).toBe("succeeded");
   });
 
   it("ends a plugin host over its heap limit and keeps serving the plugin", async () => {
@@ -108,5 +123,10 @@ describe("plugin process limits", { timeout: 60_000 }, () => {
     expect(
       isolated?.logger.records.some((record) => record.message === "Plugin host ended unexpectedly"),
     ).toBe(true);
+    // A crash restarts the host after the crash policy's first backoff (1 s, OQ-14 A).
+    expect(await eventually(() => invoke(core, "echo"))).toMatchObject({
+      ok: true,
+      value: { type: "message", text: "selected 1" },
+    });
   });
 });
