@@ -1,6 +1,7 @@
 /** Plugin commands in the registry and the menus (brief 8.6), plugin pages and viewers (brief 8.7). */
 
 export type { ViewerControls } from "../commands/viewer-controls.ts";
+export { hintItems, LIST_THUMBNAIL_EDGE, probedType } from "./file-hints.ts";
 export { mimeTypeOf } from "./file-match.ts";
 export {
   type FileTypeTable,

@@ -582,6 +582,41 @@ capability `operation.download`); `GET /plugins` lists the enabled roles as `Plu
   Download (`entry.download`, `/fs/content`) applies to exactly one file and is listed only then
   (`LISTED_ONLY_WHEN_ENABLED`, which also takes module entries marked `onlyWhenEnabled`).
 
+## Renditions and the content probe (ADR-0034, phase 1)
+
+- **Hints.** `POST /fs/hints` (`FileHints`, access-checked, at most 200 items) answers per file
+  the content probe (`probe`) and the rendition state (`rendition`): the core reads at most the
+  first 8 KiB and evaluates the file types' declarative `content` rules (domain `probeContent`:
+  priority, then the longer match); for renditions it picks the provider by role (a third-party
+  plugin before a built-in one; extension or file type), the bucket from the client's `edge`
+  (domain `renditionBucketFor`, 128 to 2048) and signs a token (`rendition-token.ts`, HMAC, no
+  expiry). States: `ready` (cached, with its placeholder), `available`, `failed`, `none`.
+- **Rendering.** `GET /fs/rendition?token=` (`ReadRendition`, identity from the token) serves the
+  cached bytes or asks `RenditionRenderer`: one render at a time per plugin, duplicate requests
+  joined, requests whose caller left dropped, a call timeout (`renderTimeoutMs`), and the host
+  recycled after a failed call. The plugin reads the file through the host's source stream
+  (`renditions.render`, capability `renditions`) and answers WebP bytes plus a placeholder
+  (ThumbHash). Immutable caching headers, `Access-Control-Allow-Origin: *`, CSP sandbox, `nosniff`.
+- **Cache.** `FsRenditionCache` (adapters-node, port `RenditionCache`): files under
+  `<config>/cache/renditions/<xx>/<hash>.<format>`, an SQLite index (`index.db`) with key, size,
+  placeholder and last use, LRU eviction above `renditions.cacheMegabytes` (default 1024) and
+  remembered failures (at most 100,000). The key holds the path, size, mtime, plugin id and
+  version, bucket and format. Only the server writes it.
+- **Worker threads for one plugin.** `ForkPluginHostPool` starts a host with `--allow-worker` and
+  offers `wasm.threads` only to entries of `trustedWorkerPlugins`: the built-in `renditions` plugin
+  with the SHA-256 of its package (`pluginPackageDigest`) taken from the app folder at startup and
+  checked again at every activation.
+- **Built-in plugin.** `plugins/renditions`: JPEG, PNG and WebP to WebP at every bucket, EXIF
+  orientation and the EXIF thumbnail fast path, header checks before decoding (64 MiB, 24 MP),
+  `wasm-vips` with worker threads, else the Squoosh codecs (`@jsquash/*`).
+- **Web.** `TabList` takes the visible 50-row blocks (`useVisibleBlocks`) for plugin columns and
+  `useFileHints`, which asks one hints request per block (web-core `hintItems`: files whose type
+  waits for the probe, and with the device setting `thumbnails` files a rendition plugin may
+  cover) and gives rows their probed icon (the neutral icon until the answer) and a `thumbnail`
+  (rendition URL from `CoreClient.renditionUrl`, ThumbHash decoded to a tiny PNG by
+  `placeholderImage`). ui-kit `RowThumbnail` draws the placeholder, then the picture, and falls back
+  to the type icon. `ListThumbnailsProvider` gives lists the device setting.
+
 ## Plugin pages and viewers (M5, layer 5)
 
 Server side (brief 8.7, 14.1 item 6):

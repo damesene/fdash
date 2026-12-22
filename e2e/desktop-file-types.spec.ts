@@ -19,6 +19,10 @@ test("draws the File types plugin's icons, and the generic ones while it is disa
   const app = new FdashApp(page);
   const plugins = new PluginsPage(page);
   await app.open();
+  // Pictures would show thumbnails in place of their icons (ADR-0034).
+  await app.openSettings();
+  await app.settings.setThumbnails(false);
+  await app.settings.save();
   await app.left.goTo("/work/media");
   await app.left.expectTypeIcons(OWN, GENERIC);
 
@@ -44,9 +48,9 @@ test("the File types page lists each type with its viewers and follows Always us
       "Image viewer (default for .jpg, .jpeg, .png, .gif, .webp, .bmp, .svg, .avif, .ico); Text viewer",
   });
   await fileTypes.expectFacts("Text", {
-    Extensions: ".txt, .md, .log, .nfo, .srt, .csv",
+    Extensions: ".txt, .md, .log, .nfo, .srt, .csv, .ts",
     "MIME types": "None",
-    Viewers: "Text viewer (default for .txt, .md, .nfo, .srt, .csv); Log viewer (default for .log)",
+    Viewers: "Text viewer (default for .txt, .md, .nfo, .srt, .csv, .ts); Log viewer (default for .log)",
   });
   await fileTypes.expectFacts("Archive", { Viewers: "None" });
   // Closing it brings the settings back.

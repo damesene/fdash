@@ -1,6 +1,7 @@
 import type { MouseEvent, ReactNode } from "react";
 import { cn } from "./cn.ts";
 import { type FileIconType, FileTypeIcon } from "./file-type-icon.tsx";
+import { RowThumbnail, type RowThumbnailImage } from "./row-thumbnail.tsx";
 
 /** How a click was made: a finger taps, a mouse or pen clicks (brief 11.3: per event). */
 /** One entry of a file list, formatted for display. */
@@ -16,6 +17,8 @@ export interface FileListRow {
   readonly icon: FileIconType;
   /** A file type's own icon from its plugin (sanitised SVG, drawn as a mask; OQ-7). */
   readonly iconSvg?: string;
+  /** A picture of the file drawn in place of the icon (ADR-0034); the icon stays if it fails. */
+  readonly thumbnail?: RowThumbnailImage;
   /** Direct children of a folder, formatted; shown as "(N)" on a two-line row. Absent: unknown. */
   readonly count?: string;
   readonly selected: boolean;
@@ -148,8 +151,19 @@ function cursorState(cursor: RowCursor): string | false {
   );
 }
 
-function rowIconProps(row: FileListRow) {
-  return row.iconSvg === undefined ? { type: row.icon } : { type: row.icon, svg: row.iconSvg };
+/** The row's thumbnail, or its type icon (also while there is none or when it fails). */
+function RowIcon({ row, className }: { readonly row: FileListRow; readonly className?: string }) {
+  const props = row.iconSvg === undefined ? { type: row.icon } : { type: row.icon, svg: row.iconSvg };
+  const icon = <FileTypeIcon {...props} {...(className === undefined ? {} : { className })} />;
+  if (row.thumbnail === undefined) return icon;
+  return (
+    <RowThumbnail
+      key={row.thumbnail.src}
+      image={row.thumbnail}
+      fallback={icon}
+      {...(className === undefined ? {} : { className })}
+    />
+  );
 }
 
 function DetailsContent({ row }: { readonly row: FileListRow }) {
@@ -157,7 +171,7 @@ function DetailsContent({ row }: { readonly row: FileListRow }) {
     <>
       <span className={cn(CELL, "flex items-center gap-1.5")}>
         {/* The file type icon, as in the two-line rows, at the size of the compact rows. */}
-        <FileTypeIcon {...rowIconProps(row)} className="size-(--fd-icon-size)" />
+        <RowIcon row={row} className="size-(--fd-icon-size)" />
         <span className="min-w-0 truncate">{row.name}</span>
       </span>
       <span className={CELL}>{row.ext}</span>
@@ -184,7 +198,7 @@ function TwoLineContent({
   return (
     <>
       <IconTarget onClick={onIconClick}>
-        <FileTypeIcon {...rowIconProps(row)} />
+        <RowIcon row={row} />
       </IconTarget>
       <span className="grid min-w-0 flex-1 leading-tight">
         <span className="truncate text-name">{row.name}</span>

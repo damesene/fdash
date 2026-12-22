@@ -584,3 +584,11 @@ Significant decisions get an ADR in `adr/` instead.
 - 2026-12-22: M5-30: plugin column values are cached per caller (the user id is part of the key), since the plugin computes as the caller.
 - 2026-12-22: Owner: Go home is always enabled; with no home folder set it opens the roots overview (`/`), like a new tab with "home" as its start.
 - 2026-12-22: Owner: "Set as home" works on the roots overview too; it clears the home folder (`homeFolder: null`), so Go home opens the roots.
+- 2026-12-22: Renditions phase 1: the list asks every thumbnail at edge 128 (a 32 px icon at a pixel ratio of 4), so every density and screen shares one rendition per file.
+- 2026-12-22: Renditions phase 1: a probed file (no extension or an ambiguous one) is also asked for a rendition when thumbnails are on, since its probed type may be covered; the core answers `none` otherwise.
+- 2026-12-22: Renditions phase 1: the plugin's input limits (64 MiB, 24 MP) answer the plugin error `unsupported` (there is no "too large" code); the core caches it as a failure and the route answers 501.
+- 2026-12-22: Renditions phase 1: list thumbnails are core list behaviour behind the device setting `thumbnails` (device settings format 6), not a feature module: the picture replaces the row icon inside ui-kit `FileList` (ADR-0034 as-built amendment).
+- 2026-12-22: Renditions phase 1: `.ts` is an extension of both Video and Text in the File types plugin (1.1.0); the content probe decides, and an unprobed `.ts` keeps the text viewer.
+- 2026-12-22: Renditions phase 1: a viewer that declares file types does not match a file by extension when the probe named another type (`viewersFor` `contentType`), so a `.ts` video leaves the text viewer.
+- 2026-12-22: Renditions phase 1: a plugin's `vite.config.ts` is build tooling like the template's packaging script, so `plugins-no-io-builtins` does not apply to it (the renditions build copies `wasm-vips` and the licence texts into `dist`); plugin source stays under the rule, and `rules.test.ts` proves both.
+- 2026-12-22: Renditions phase 1: the core's content probe reads `[0, min(8 KiB, size))`; providers fail a range past the end of a file, and `InMemoryVfs` now does too, so use case tests catch it.

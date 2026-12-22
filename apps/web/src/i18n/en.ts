@@ -478,6 +478,7 @@ export const EN = {
     density: "Touch sizes",
     densityCompact: "Compact",
     densityComfortable: "Comfortable",
+    thumbnails: "Thumbnails in the list",
     mouseSelection: "Mouse selection",
     mouseTotalCommander: "Total Commander (a click moves the cursor)",
     mouseStandard: "Standard (click selects, right button opens the menu)",

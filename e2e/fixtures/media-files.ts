@@ -25,6 +25,23 @@ export function writeMediaFiles(): void {
   writeFileSync(join(folder, "data.bin"), Buffer.from([0, 1, 2, 3]));
 }
 
+/**
+ * Files whose type only their content tells (ADR-0034 content probe), in `/work/probe`: a `.ts`
+ * that is TypeScript, one that is an MPEG transport stream (sync bytes every 188 bytes), a text
+ * file and a binary file without an extension.
+ */
+export function writeProbeFiles(): void {
+  const folder = join(WORK_ROOT, "probe");
+  rmSync(folder, { recursive: true, force: true });
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(join(folder, "app.ts"), 'export const greeting = "hello";\n');
+  const stream = Buffer.alloc(188 * 4);
+  for (let packet = 0; packet < 4; packet += 1) stream[packet * 188] = 0x47;
+  writeFileSync(join(folder, "clip.ts"), stream);
+  writeFileSync(join(folder, "README"), "Read me first.\n");
+  writeFileSync(join(folder, "blob"), Buffer.from([0, 159, 146, 150, 0, 1, 2, 3]));
+}
+
 /** A PNG of one colour (8-bit RGB), written without an image library. */
 function png(width: number, height: number, [r, g, b]: readonly [number, number, number]): Buffer {
   const row = Buffer.alloc(1 + width * 3);
