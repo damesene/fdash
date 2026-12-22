@@ -118,13 +118,12 @@ describe("tab menu commands", () => {
     expect(workspace().activePanel).toBe(0);
   });
 
-  it("goes home in the active panel, a fresh trail, only once a home is set", async () => {
+  it("goes home in the active panel with a fresh trail; the roots while no home is set", async () => {
     const music: VfsPathDto = { rootId: "media", segments: ["Music"] };
     const { registry, context, workspace } = setup();
-    expect(registry.isEnabled("navigate.home", context())).toBe(false);
+    expect(registry.isEnabled("navigate.home", context())).toBe(true);
     await registry.execute("navigate.home", context());
-    expect(workspace().panels[0].tabs.map((tab) => tab.location)).toEqual([movies]);
-    expect(registry.isEnabled("navigate.home", context({ homeFolder: music }))).toBe(true);
+    expect(workspace().panels[0].tabs.map((tab) => tab.location)).toEqual([null]);
     await registry.execute("navigate.home", context({ homeFolder: music }));
     expect(workspace().panels[0].tabs.map((tab) => [tab.location, tab.trail])).toEqual([[music, music]]);
     // A locked tab keeps its folder: home opens in a new tab.

@@ -194,7 +194,6 @@ export const EN = {
   pathBar: {
     menu: "Path actions",
     goHome: "Go home",
-    noHome: "Go home: no home folder set (Set as home in the tab menu sets one)",
   },
   about: {
     title: "About fdash",

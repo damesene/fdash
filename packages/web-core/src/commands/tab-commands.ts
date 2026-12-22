@@ -2,7 +2,7 @@
  * Commands of the tab menu and the path bar menu (brief 11.7 item 9, 11.5): close others,
  * duplicate, set as home and copy the folder's path (modules add entries, such as saving the
  * tabs as a set or bookmarking the folder), and Go home, which opens the folder set as home (the
- * path bar's button, owner decision 2026-12-22). The tab menu acts on the active tab (a
+ * path bar's button, owner decision 2026-12-22), or the roots while none is set. The tab menu acts on the active tab (a
  * long-press or right-click on a tab header activates it first). Calls that leave the model go
  * through the context.
  */
@@ -105,14 +105,10 @@ export const TAB_MENU_COMMANDS: readonly TabCommand[] = [
     id: "navigate.home",
     titleKey: "commands.navigate.home",
     icon: "home",
-    // Like a typed path: a new trail starts at home, and a locked tab opens it in a new tab.
-    isEnabled: ({ homeFolder }) => homeFolder !== null,
-    run: (context) => {
-      const { homeFolder } = context;
-      if (homeFolder !== null) {
-        navigateIn(context, context.workspace.activePanel, homeFolder, null, { freshTrail: true });
-      }
-    },
+    // Like a typed path: a new trail starts at home, and a locked tab opens it in a new tab. With
+    // no home folder set, home is the roots overview (owner 2026-12-22), as for a new tab.
+    run: (context) =>
+      navigateIn(context, context.workspace.activePanel, context.homeFolder, null, { freshTrail: true }),
   },
 ];
 

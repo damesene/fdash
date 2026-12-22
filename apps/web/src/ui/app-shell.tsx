@@ -244,10 +244,7 @@ export function AppShell({
             collator,
             narrowing: modules.narrowing,
             panelFooter: modules.panelFooter,
-            pathRowEnd: pathRowEndWithHome(
-              { t, registry, context: commandContext, store, run },
-              modules.pathRowEnd,
-            ),
+            pathRowEnd: pathRowEndWithHome({ t, registry, store, run }, modules.pathRowEnd),
             placesSections: modules.placesSections,
             listGesture: modules.listGesture,
             listOverlay: modules.listOverlay,

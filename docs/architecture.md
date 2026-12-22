@@ -984,7 +984,7 @@ strip elides the middle part first (cut at its start), never the start or the na
 **Path row end and jobs bar** (owner decisions 2026-12-20, 2026-12-21 and 2026-12-22, brief 11.6, 11.7 item 13): every
 path row (`TabPathBar` from `panel-parts.tsx`, so both layouts get it) ends with the core's Go
 home button (`ui/go-home-button.tsx` `pathRowEndWithHome`, composed once in `AppShell`: it runs
-`navigate.home` in its panel, Alt+G in the active one, and is disabled while no home folder is set),
+`navigate.home` in its panel, Alt+G in the active one, and opens the roots overview while no home folder is set),
 then what modules put there (`pathRowEnd`; the bookmarks module's button and hotlist, see "Features
 are modules"). The jobs are
 `LayoutProps.jobs` (`JobsModel`: open, pinned, the job shown in view, the jobs row, the jobs

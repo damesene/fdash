@@ -190,7 +190,7 @@ The owner approved finishing M5 and M6 autonomously, in this order:
    panel. The places view uses the same row. The row's trailing action is a generic ui-kit `Menu`
    item action and Undo a generic message action, not tab-set special cases; (2) "Go home" as an icon
    button in the path bar next to the bookmark icon, opening the home folder set by "Set as home"
-   (disabled while none is set), with a key in the keymap. Done 2026-12-22: `tabSet.choose`,
+   (the roots while none is set, owner 2026-12-22), with a key in the keymap. Done 2026-12-22: `tabSet.choose`,
    `tabSet.add`, `tabSet.undo`, ui-kit `MenuItem.action`, `StatusMessageAction`, `navigate.home`
    (Alt+G) with the path row's Go home button, API 5.2.0 (C-122).
 7. Renditions phase 1 (ADR-0034, owner 2026-12-22): rendition role, cache, ThumbHash placeholders,
