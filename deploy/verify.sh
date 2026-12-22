@@ -137,6 +137,18 @@ if [[ "$listing" == *'verify-me.txt'* ]]; then pass "the media root lists its fi
 page="$("${CURL[@]}" -b "$jar" -o /dev/null -w '%{http_code}' "$FILES/")"
 if [ "$page" = 200 ]; then pass "the web app loads"; else fail "web app: got $page"; fi
 
+# ---- 3b. plugin pages: sandboxed frames send no cookies, so Authelia lets two routes through ----
+# A built-in plugin's page file loads without a session (it holds no user data).
+code="$("${CURL[@]}" -o /dev/null -w '%{http_code}' "$FILES/api/v1/plugins/text-viewer/1.0.0/assets/dist/ui/index.html")"
+if [ "$code" = 200 ]; then pass "a plugin page file loads without a session"; else fail "plugin page file: got $code"; fi
+# A capability URL reaches fdash without a session, and fdash refuses a forged token itself.
+code="$("${CURL[@]}" -o /dev/null -w '%{http_code}' "$FILES/api/v1/fs/cap?token=forged")"
+# (400 for a token it cannot read, 403 for one that fails its signature; a 302 would be Authelia.)
+if [ "$code" = 400 ] || [ "$code" = 403 ]; then pass "fdash refuses a forged capability token ($code)"; else fail "forged capability token: got $code"; fi
+# Everything else of the plugin API still needs a session.
+code="$("${CURL[@]}" -o /dev/null -w '%{http_code}' "$FILES/api/v1/plugins")"
+if [ "$code" != 200 ]; then pass "the plugin list still needs a session ($code)"; else fail "the plugin list answered 200 without a session"; fi
+
 # ---- 4. no published port, internal network only ----
 fdash_id="$(compose ps -q fdash)"
 bindings="$(docker inspect -f '{{json .HostConfig.PortBindings}}' "$fdash_id")"
