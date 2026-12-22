@@ -39,5 +39,5 @@ export {
   pluginMenuCommandIds,
 } from "./plugin-commands.ts";
 export { reportCells, reportTsv } from "./report.ts";
-export { VIEWER_COMMANDS, type ViewerCommandContext } from "./viewer-commands.ts";
+export { followShownFile, VIEWER_COMMANDS, type ViewerCommandContext } from "./viewer-commands.ts";
 export { type ViewerMatches, type ViewerOption, type ViewerQuery, viewersFor } from "./viewers.ts";

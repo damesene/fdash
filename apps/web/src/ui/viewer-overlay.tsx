@@ -1,7 +1,7 @@
 import { formatPathText } from "@fdash/contracts";
 import { Checkbox, ChoiceList, Icon, IconButton, Modal, ViewerFrame } from "@fdash/ui-kit";
 import type { Platform } from "@fdash/web-core";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useCoreClient } from "../features/core-client-context.tsx";
 import type { PostMessage } from "../features/shell/use-status-messages.ts";
@@ -59,6 +59,9 @@ function ViewerPage({
   const { t, i18n } = useTranslation();
   const client = useCoreClient();
   const { viewer } = shown;
+  // The page's host keeps the calls it was made with: they read the file shown now through this.
+  const shownNow = useRef(shown.showing.path);
+  shownNow.current = shown.showing.path;
   const frameRef = useFrameHost({
     platform,
     start: {
@@ -72,13 +75,14 @@ function ViewerPage({
     calls: frameCalls({
       client,
       pluginId: viewer.pluginId,
-      file: shown.path,
+      file: () => shownNow.current,
       runOnFile,
       openFolder: (path) => {
         run("viewer.close");
         openFolder(path);
       },
       showMessage: (level, text) => onNotice(text, level === "error" ? "error" : "info"),
+      showing: viewers.showing,
     }),
     onKey: () => run("viewer.close"),
     onFocusLeave: () => undefined,
@@ -86,7 +90,7 @@ function ViewerPage({
   });
   return (
     <ViewerFrame
-      title={shown.name}
+      title={shown.showing.name}
       src={client.pluginAssetUrl(viewer.pluginId, viewer.pluginVersion, viewer.page)}
       frameLabel={viewer.title}
       closeLabel={t("commands.viewer.close")}

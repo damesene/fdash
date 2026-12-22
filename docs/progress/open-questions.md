@@ -275,7 +275,7 @@ recommendation with confidence, the default used if unanswered, and how hard it 
 - **Recommendation:** A, confidence medium.
 - **Default without an answer:** C (no contract change).
 - **Cost of change later:** low (an additive frame RPC and the overlay's state).
-- **Decided 2026-12-22 (owner):** A. An additive frame call by which a viewer reports the file it shows; fdash updates the dialog title and the panel cursor.
+- **Decided 2026-12-22 (owner):** A. An additive frame call by which a viewer reports the file it shows; fdash updates the dialog title and the panel cursor. Implemented 2026-12-22: frame call `viewer.showing`, capability `frame.viewer.showing`, SDK 0.4.0, image-viewer 1.1.0 (STATUS C-117).
 
 ## OQ-13: The deployment in the plugin runtime (brief 14.1 item 7)
 

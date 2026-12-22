@@ -5,18 +5,24 @@ import { Viewers } from "./viewers.ts";
 const TITLE = "Image viewer";
 
 /**
- * The built-in image viewer's page (M5 L7) inside a viewer opened on `fileName`: the picture named
- * after the file shown, the Position and Zoom statuses and the buttons named by what they do.
+ * The built-in image viewer's page (M5 L7) inside the open viewer, whatever image it shows (the
+ * viewer is renamed after each one, OQ-12): the picture named after the file shown, the Position
+ * and Zoom statuses and the buttons named by what they do.
  */
 export class ImageViewerPage {
   readonly #page: Page;
   readonly #frame: FrameLocator;
-  readonly #fileName: string;
+  readonly #element: Locator;
 
-  constructor(page: Page, fileName: string) {
+  constructor(page: Page) {
     this.#page = page;
-    this.#fileName = fileName;
-    this.#frame = new Viewers(page).page(fileName, TITLE);
+    this.#element = new Viewers(page).shownFrameElement;
+    this.#frame = this.#element.contentFrame();
+  }
+
+  /** The open viewer is the image viewer. */
+  async expectOpen(): Promise<void> {
+    await expect(this.#element).toHaveAttribute("title", TITLE);
   }
 
   image(name: string): Locator {
@@ -53,7 +59,7 @@ export class ImageViewerPage {
 
   /** A key pressed in the page (the picture area has the focus from the start). */
   async press(key: string): Promise<void> {
-    await expect(new Viewers(this.#page).frameElement(this.#fileName, TITLE)).toBeFocused();
+    await expect(this.#element).toBeFocused();
     await this.#page.keyboard.press(key);
   }
 

@@ -1,3 +1,4 @@
+import { formatPathText, type VfsPathDto } from "@fdash/contracts";
 import type { BrowseContext } from "../commands/browse-context.ts";
 import type { Command } from "../commands/command-registry.ts";
 import type { Row } from "../listing/listing-view.ts";
@@ -64,3 +65,20 @@ export const VIEWER_COMMANDS: readonly Command<ViewerCommandContext>[] = [
     run: (context) => context.viewers?.close(),
   },
 ];
+
+/**
+ * A viewer shows another file of its folder now (OQ-12, frame call `viewer.showing`, checked by
+ * `FrameHost`): the active tab's cursor moves to it when the tab lists that file, so closing the
+ * viewer leaves the cursor on the last file shown. A file the tab does not list (hidden, filtered
+ * out, or the tab shows another folder) leaves the cursor where it is.
+ */
+export function followShownFile(
+  context: Pick<BrowseContext, "workspace" | "dispatch" | "rowsOf">,
+  path: VfsPathDto,
+): void {
+  const text = formatPathText(path);
+  const row = (context.rowsOf(context.workspace.activePanel) ?? []).find(
+    (candidate) => candidate.kind === "file" && formatPathText(candidate.path) === text,
+  );
+  if (row !== undefined) context.dispatch({ type: "setCursor", name: row.name });
+}

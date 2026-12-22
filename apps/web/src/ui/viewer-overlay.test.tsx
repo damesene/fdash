@@ -24,6 +24,7 @@ function viewers(overrides: Partial<ReturnType<typeof useViewers>>): ReturnType<
     open: null,
     question: null,
     choose: vi.fn(),
+    showing: vi.fn(),
     download: vi.fn(),
     dismissQuestion: vi.fn(),
     themeKey: "system",
@@ -51,7 +52,15 @@ function overlay(state: ReturnType<typeof useViewers>, run = vi.fn(), switchable
 describe("ViewerOverlay", () => {
   it("shows the viewer's page from the plugin's assets and closes and switches by command", () => {
     const { run, connectFrame } = overlay(
-      viewers({ open: { path: PATH, name: "notes.txt", viewer: TEXT, count: 2 } }),
+      viewers({
+        open: {
+          path: PATH,
+          name: "notes.txt",
+          viewer: TEXT,
+          count: 2,
+          showing: { path: PATH, name: "notes.txt" },
+        },
+      }),
     );
     const dialog = screen.getByRole("dialog", { name: "notes.txt" });
     const frame = within(dialog).getByTestId("viewer-page");
@@ -104,5 +113,20 @@ describe("ViewerOverlay", () => {
     );
     expect(screen.queryByRole("checkbox")).toBeNull();
     expect(screen.getByRole("dialog").textContent).toContain("cannot be remembered");
+  });
+
+  it("is named after the file the page shows now", () => {
+    overlay(
+      viewers({
+        open: {
+          path: PATH,
+          name: "notes.txt",
+          viewer: TEXT,
+          count: 1,
+          showing: { path: { rootId: "media", segments: ["later.txt"] }, name: "later.txt" },
+        },
+      }),
+    );
+    expect(screen.getByRole("dialog", { name: "later.txt" })).toBeTruthy();
   });
 });

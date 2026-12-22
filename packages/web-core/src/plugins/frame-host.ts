@@ -1,9 +1,11 @@
 import {
   type ErrorBody,
+  FRAME_CALL_CAPABILITIES,
   FRAME_PROTOCOL_VERSION,
   FRAME_RPC,
   type FrameRpcMethod,
   FrameToHostSchema,
+  formatPathText,
   type HostToFrame,
   type VfsPathDto,
 } from "@fdash/contracts";
@@ -21,6 +23,8 @@ export interface FrameCalls {
   invokeCommand(commandId: string): Promise<FrameCallResult>;
   openPath(path: VfsPathDto): Promise<FrameCallResult>;
   showMessage(level: "info" | "warning" | "error", text: string): Promise<FrameCallResult>;
+  /** A viewer shows another file of its folder now (checked by the host before this is reached). */
+  showing(path: VfsPathDto): Promise<FrameCallResult>;
 }
 
 /** The page's start: what `init` tells it. */
@@ -54,8 +58,9 @@ const FILE_METHODS: ReadonlySet<FrameRpcMethod> = new Set(["listDirectory", "sta
  * message whose `event.source` is the frame's window, and posts what it sends. Every message is
  * validated (`FrameToHostSchema`), every call's params and result against its `FRAME_RPC` entry;
  * an invalid message is dropped, an invalid call answered with `VALIDATION_ERROR`. File calls need
- * the plugin's `permissions.fs`; `invokeCommand` reaches only the plugin's own commands. Keys are
- * forwarded only when the app announced them in `init`.
+ * the plugin's `permissions.fs`; `invokeCommand` reaches only the plugin's own commands;
+ * `viewer.showing` is taken only from a viewer and only for a file of the folder it was opened in
+ * (OQ-12). Keys are forwarded only when the app announced them in `init`.
  */
 export class FrameHost {
   readonly #deps: FrameHostDeps;
@@ -88,6 +93,7 @@ export class FrameHost {
           locale: start.locale,
           appKeys: [...start.appKeys],
           ...(start.file === undefined ? {} : { file: start.file }),
+          capabilities: Object.values(FRAME_CALL_CAPABILITIES),
         });
         return;
       }
@@ -166,8 +172,25 @@ export class FrameHost {
         return calls.openPath(params.path as VfsPathDto);
       case "showMessage":
         return calls.showMessage(params.level as "info" | "warning" | "error", params.text as string);
+      case "viewer.showing": {
+        const path = params.path as VfsPathDto;
+        const opened = this.#deps.start.slot === "viewer" ? this.#deps.start.file?.path : undefined;
+        if (opened === undefined) return failure("PERMISSION_DENIED", "Only a viewer shows a file");
+        if (!inFolderOf(path, opened)) {
+          return failure("PERMISSION_DENIED", "A viewer shows only files of the folder it was opened in");
+        }
+        return calls.showing(path);
+      }
     }
   }
+}
+
+/** Whether `path` names a file in the folder holding `file` (same root, mount and parent). */
+function inFolderOf(path: VfsPathDto, file: VfsPathDto): boolean {
+  const parent = (of: VfsPathDto) => formatPathText({ ...of, segments: of.segments.slice(0, -1) });
+  return (
+    path.segments.length > 0 && path.segments.length === file.segments.length && parent(path) === parent(file)
+  );
 }
 
 function failure(code: ErrorBody["code"], message: string): FrameCallResult {

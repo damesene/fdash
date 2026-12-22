@@ -9,6 +9,7 @@ import {
   chooseQuestion,
   DISCARD_JOB_COMMAND,
   FILE_COMMANDS,
+  followShownFile,
   isWritableLocation,
   JOB_COMMANDS,
   type JobActionKind,
@@ -165,6 +166,15 @@ export function useShellContext(deps: ShellContextDeps) {
     pointer: deps.pointer,
     saveDefaultViewers: (defaultViewers, done) => deps.saveSettingsPatch({ defaultViewers }, done),
     download,
+    onShowing: (path) =>
+      followShownFile(
+        {
+          workspace: store.getState(),
+          dispatch: store.dispatch,
+          rowsOf: (panel) => deps.rowsRef.current[panel],
+        },
+        path,
+      ),
     setNotice: deps.status.post,
   });
 

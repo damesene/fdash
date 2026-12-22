@@ -494,7 +494,8 @@ Server side (brief 8.7, 14.1 item 6):
   preflight for `Range`. A restart ends every token. The token is in the query because it carries
   the path and may be longer than a path parameter.
 - `GET /plugins` lists each plugin's `viewers` and `fileTypes` (icons sanitised by the discovery
-  with the command icon sanitiser, ADR-0026). The host offers capability `frame.v1`.
+  with the command icon sanitiser, ADR-0026). The host offers capabilities `frame.v1` and
+  `frame.viewer.showing` (SDK 0.4, OQ-12).
 
 Web side:
 
@@ -520,7 +521,15 @@ Web side:
   (`CoreClient.pluginFileUrl`, an absolute capability URL).
 - `@fdash/plugin-sdk/web` `connect(window)` is the page's side: it says `ready`, accepts messages
   from the parent window only, validates them, applies the theme to the root element, forwards the
-  announced keys and offers `call`, `fileUrl`, `onFile`, `onFocus` and `giveBackFocus`.
+  announced keys and offers `call`, `fileUrl`, `onFile`, `onFocus`, `giveBackFocus` and
+  `showing`.
+- A viewer page that steps through its folder (the image viewer's Next and Previous) reports the
+  file it shows with the frame call `viewer.showing` (OQ-12): `init.capabilities` tells the page
+  whether the host answers it (`FRAME_CALL_CAPABILITIES`; the SDK's `showing` resolves `false`
+  without a call on an older fdash), `FrameHost` takes it only from a viewer and only for a file of
+  the folder the viewer was opened in, `useViewers` renames the viewer dialog after that file while
+  its page stays loaded (`OpenViewer.showing`), and web-core `followShownFile` puts the active
+  tab's cursor on it when the tab lists it, so closing the viewer leaves the cursor there.
 - `plugins/text-viewer` is the first built-in viewer, a page only (no server entry): see
   decisions-log for its reading and decoding rules.
 - `plugins/image-viewer` is a page too: `<img>` from a capability URL, fit and zoom

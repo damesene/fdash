@@ -7,11 +7,13 @@ export type RunOnFile = (pluginId: string, commandId: string, file: VfsPathDto) 
 export interface FrameCallDeps {
   readonly client: CoreClient;
   readonly pluginId: string;
-  /** The file the page shows: a command the page runs gets it as its selection. */
-  readonly file: VfsPathDto;
+  /** The file the page shows now: a command the page runs gets it as its selection. */
+  readonly file: () => VfsPathDto;
   readonly runOnFile: RunOnFile;
   readonly openFolder: (path: VfsPathDto) => void;
   readonly showMessage: (level: "info" | "warning" | "error", text: string) => void;
+  /** A viewer shows another file of its folder now (checked by `FrameHost`, OQ-12). */
+  readonly showing: (path: VfsPathDto) => void;
 }
 
 /** A failure as the frame protocol says it: the core's code, or `IO_ERROR` when it was not reached. */
@@ -38,7 +40,7 @@ export function frameCalls(deps: FrameCallDeps): FrameCalls {
     stat: async (path) => answer(await client.stat(formatPathText(path))),
     fileUrl: async (path) => answer(await client.pluginFileUrl(pluginId, formatPathText(path))),
     invokeCommand: async (commandId) => {
-      deps.runOnFile(pluginId, commandId, deps.file);
+      deps.runOnFile(pluginId, commandId, deps.file());
       return { ok: true, value: null };
     },
     openPath: async (path) => {
@@ -47,6 +49,10 @@ export function frameCalls(deps: FrameCallDeps): FrameCalls {
     },
     showMessage: async (level, text) => {
       deps.showMessage(level, text);
+      return { ok: true, value: null };
+    },
+    showing: async (path) => {
+      deps.showing(path);
       return { ok: true, value: null };
     },
   };

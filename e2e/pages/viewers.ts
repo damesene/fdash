@@ -16,6 +16,24 @@ export class Viewers {
     return this.#page.getByRole("dialog", { name: fileName, exact: true });
   }
 
+  /**
+   * The open viewer whatever file it shows now (a page that steps through its folder renames it,
+   * OQ-12): the dialog holding a viewer's page.
+   */
+  get shown(): Locator {
+    return this.#page.getByRole("dialog").filter({ has: this.#page.getByTestId("viewer-page") });
+  }
+
+  /** The open viewer's page element and the page in it, whatever file it shows. */
+  get shownFrameElement(): Locator {
+    return this.shown.getByTestId("viewer-page");
+  }
+
+  /** The open viewer is named after the file it shows now. */
+  async expectShowing(fileName: string): Promise<void> {
+    await expect(this.shown).toHaveAccessibleName(fileName);
+  }
+
   /** The viewer's page element (its title names the viewer: `expectOpen` checks it). */
   frameElement(fileName: string, _viewerTitle: string): Locator {
     return this.viewer(fileName).getByTestId("viewer-page");

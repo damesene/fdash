@@ -4,7 +4,7 @@ import { type FrameCalls, FrameHost } from "./frame-host.ts";
 
 const PATH = { rootId: "media", segments: ["a.txt"] };
 
-function setup(readsFiles = true) {
+function setup(readsFiles = true, slot: "viewer" | "sidePanel" = "viewer") {
   const posted: HostToFrame[] = [];
   const keys: string[] = [];
   const called: string[] = [];
@@ -20,11 +20,12 @@ function setup(readsFiles = true) {
     invokeCommand: answer("invokeCommand", { type: "none" }),
     openPath: answer("openPath", null),
     showMessage: answer("showMessage", null),
+    showing: answer("showing", null),
   };
   const host = new FrameHost({
     start: {
       pluginId: "text-viewer",
-      slot: "viewer",
+      slot,
       theme: { "--fd-bg": "#fff" },
       locale: "en",
       appKeys: ["Escape", "F3"],
@@ -61,6 +62,7 @@ describe("FrameHost", () => {
         locale: "en",
         appKeys: ["Escape", "F3"],
         file: { path: PATH, displayName: "a.txt", size: 5 },
+        capabilities: ["frame.viewer.showing"],
       },
     ]);
     host.theme({ "--fd-bg": "#000" });
@@ -151,5 +153,48 @@ describe("FrameHost", () => {
     expect(keys).toEqual(["Escape", "F3"]);
     host.receive({ type: "focus.leave" });
     expect(left()).toBe(1);
+  });
+
+  it("takes viewer.showing only from a viewer and only for a file of the folder it was opened in", async () => {
+    const { host, posted, called, settle } = setup();
+    host.receive({ type: "ready", protocolVersion: 1 });
+    const call = (id: number, path: unknown) =>
+      host.receive({ type: "rpc.call", id, method: "viewer.showing", params: { path } });
+    call(1, { rootId: "media", segments: ["b.txt"] });
+    call(2, { rootId: "media", segments: ["sub", "c.txt"] });
+    call(3, { rootId: "other", segments: ["b.txt"] });
+    call(4, { rootId: "media", segments: [] });
+    call(5, { rootId: "media", segments: ["b.txt"], extra: true });
+    await settle();
+    expect(called).toEqual(["showing"]);
+    const byId = (message: HostToFrame) => ("id" in message ? message.id : -1);
+    expect(posted.slice(1).sort((a, b) => byId(a) - byId(b))).toEqual([
+      { type: "rpc.result", id: 1, result: null },
+      ...[2, 3, 4].map((id) => ({
+        type: "rpc.error",
+        id,
+        error: {
+          code: "PERMISSION_DENIED",
+          message: "A viewer shows only files of the folder it was opened in",
+        },
+      })),
+      {
+        type: "rpc.error",
+        id: 5,
+        error: { code: "VALIDATION_ERROR", message: "Invalid params of viewer.showing" },
+      },
+    ]);
+
+    const panel = setup(true, "sidePanel");
+    panel.host.receive({ type: "ready", protocolVersion: 1 });
+    panel.host.receive({
+      type: "rpc.call",
+      id: 1,
+      method: "viewer.showing",
+      params: { path: { rootId: "media", segments: ["b.txt"] } },
+    });
+    await panel.settle();
+    expect(panel.called).toEqual([]);
+    expect(panel.posted.at(-1)).toMatchObject({ type: "rpc.error", error: { code: "PERMISSION_DENIED" } });
   });
 });

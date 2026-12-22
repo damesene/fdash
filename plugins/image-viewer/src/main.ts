@@ -87,6 +87,10 @@ class ImageViewer {
     const index = stepIndex(this.#index, this.#images.length, step);
     if (index < 0 || index === this.#index) return;
     this.#index = index;
+    const shown = this.#current;
+    // fdash names the viewer after the image and puts the panel's cursor on it (SDK 0.4, OQ-12);
+    // an older fdash does not offer it, and a refusal only leaves the title as it was.
+    if (shown !== undefined) void this.#page.showing(shown.path).catch(() => false);
     await this.show();
   }
 
