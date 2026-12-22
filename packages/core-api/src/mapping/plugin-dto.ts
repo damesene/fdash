@@ -112,6 +112,14 @@ export function pluginToDto(plugin: PluginView, osPaths: readonly string[]): Plu
             type: column.type,
           })),
         }),
+    ...(plugin.vfsProviders.length === 0
+      ? {}
+      : {
+          vfsProviders: plugin.vfsProviders.map((provider) => ({
+            ...provider,
+            extensions: [...provider.extensions],
+          })),
+        }),
     ...(plugin.pending === undefined ? {} : { pending: plugin.pending }),
     ...(plugin.pendingError === undefined
       ? {}

@@ -42,14 +42,17 @@ function overlay(state: ReturnType<typeof useViewers>, run = vi.fn(), switchable
   renderWithApp(
     <ViewerOverlay
       viewers={state}
-      platform={{ connectFrame }}
+      platform={{ connectFrame, themeTokens: () => ({ "--fd-fg": "#111", "--fd-list-bg": "#fff" }) }}
       run={run}
       isEnabled={() => switchable}
       runOnFile={() => undefined}
       openFolder={() => undefined}
       onNotice={() => undefined}
     />,
-    { pluginAssetUrl: (id, version, file) => `/assets/${id}/${version}/${file}` },
+    {
+      pluginAssetUrl: (id, version, file) => `/assets/${id}/${version}/${file}`,
+      pluginFileUrl: async () => ({ ok: true, value: { url: "/cap?token=a", expiresInSeconds: 60 } }),
+    },
   );
   return { run, connectFrame };
 }
@@ -70,7 +73,10 @@ describe("ViewerOverlay", () => {
     const dialog = screen.getByRole("dialog", { name: "notes.txt" });
     const frame = within(dialog).getByTestId("viewer-page");
     expect(frame.getAttribute("title")).toBe("Text");
-    expect(frame.getAttribute("src")).toBe("/assets/text-viewer/1.0.0/dist/ui/index.html");
+    // The theme rides in the fragment, so the page is styled from its first paint (m6-plan item 17).
+    expect(frame.getAttribute("src")).toBe(
+      "/assets/text-viewer/1.0.0/dist/ui/index.html#--fd-fg=%23111&--fd-list-bg=%23fff",
+    );
     expect(connectFrame).toHaveBeenCalledWith(frame, expect.any(Function));
     fireEvent.click(within(dialog).getByRole("button", { name: "Open with another viewer" }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Close viewer" }));

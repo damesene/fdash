@@ -87,7 +87,7 @@ describe("plugin template against the packed SDK", () => {
 
   afterAll(() => dir.remove());
 
-  it("installs the SDK with its three entries and only its published files", () => {
+  it("installs the SDK with its entries and only its published files", () => {
     const sdk = join(project, "node_modules", "@fdash-app", "plugin-sdk");
     const json = JSON.parse(readFileSync(join(sdk, "package.json"), "utf8")) as {
       license: string;
@@ -95,7 +95,9 @@ describe("plugin template against the packed SDK", () => {
       dependencies: Record<string, string>;
     };
     expect(json.license).toBe("Apache-2.0");
-    expect(Object.keys(json.exports)).toEqual(["./server", "./web", "./testing"]);
+    expect(Object.keys(json.exports)).toEqual(["./server", "./web", "./testing", "./page/fdash-theme.js"]);
+    // The page head script that applies fdash's theme before the first paint (m6-plan item 17).
+    expect(readdirSync(join(sdk, "page"))).toEqual(["fdash-theme.js"]);
     // Published without the repository's source condition, with the contracts at its own version.
     expect(JSON.stringify(json.exports)).not.toContain("@fdash-app/source");
     expect(json.dependencies).toEqual({ "@fdash-app/contracts": "0.5.0" });
@@ -153,6 +155,7 @@ describe("plugin template against the packed SDK", () => {
       "dist/ui",
       "dist/ui/assets",
       expect.stringMatching(/^dist\/ui\/assets\/index-[\w-]+\.js$/),
+      "dist/ui/fdash-theme.js",
       "dist/ui/index.html",
       "icons",
       "icons/count.svg",

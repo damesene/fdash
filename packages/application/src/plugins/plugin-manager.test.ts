@@ -49,6 +49,14 @@ describe("plugin manager", () => {
     expect((await manager.get("nope")).ok).toBe(false);
   });
 
+  it("lists a plugin's VFS providers with their full ids and extensions (m6-plan item 17)", async () => {
+    const { manager } = await setup();
+    expect(unwrap(await manager.get("acme-zip")).vfsProviders).toEqual([
+      { id: "acme-zip.zip", label: "Zip", extensions: [".zip"] },
+    ]);
+    expect(unwrap(await manager.get("viewer")).vfsProviders).toEqual([]);
+  });
+
   it("disables and enables without a restart, stores the choice and announces it", async () => {
     const { manager, state, events } = await setup();
     expect(unwrap(await manager.disable("acme-zip"))).toMatchObject({ status: "disabled" });

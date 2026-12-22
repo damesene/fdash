@@ -3,6 +3,8 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- fdash's theme from the URL, applied before the first paint: the plugin SDK's head script, copied as it is (`publicDir`, `vite-ignore`). -->
+    <script vite-ignore src="fdash-theme.js"></script>
     <title>Image viewer</title>
     <style>
       :root {
@@ -113,6 +115,7 @@
         <p id="zoom" role="status" aria-label="Zoom"></p>
       </div>
       <p id="notice" role="note" hidden></p>
+      <button id="retry" type="button" hidden>Retry</button>
     </header>
     <!-- biome-ignore lint/a11y/noNoninteractiveTabindex: the picture area takes the focus so the keyboard scrolls it and steps through the images (WCAG scrollable-region-focusable). -->
     <main id="stage" tabindex="0">

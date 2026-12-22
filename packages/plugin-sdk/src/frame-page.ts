@@ -44,7 +44,20 @@ export interface FrameWindow {
   readonly document: {
     readonly documentElement: { readonly style: { setProperty(name: string, value: string): void } };
   };
+  /**
+   * Timers, for the time limit of a call (a browser window has them); without them a call waits
+   * for its answer however long it takes.
+   */
+  readonly setTimeout?: (handler: () => void, ms: number) => unknown;
+  readonly clearTimeout?: (timer: never) => void;
 }
+
+/**
+ * How long a call waits for fdash's answer: fdash answers within seconds or not at all (the
+ * server restarted, the connection dropped), and a page shows an error with Retry rather than
+ * waiting forever (m6-plan item 16).
+ */
+export const FRAME_CALL_TIMEOUT_MS = 20_000;
 
 /** A refused call: fdash's error code and message. */
 export class FrameCallError extends Error {
@@ -73,7 +86,9 @@ export interface FramePage {
   call<M extends FrameRpcMethod>(method: M, params: Params<M>): Promise<Result<M>>;
   /**
    * A URL for reading a file's content (`fetch` with `Range`, `<img src>`, `<video src>`),
-   * valid for `expiresInSeconds`. Needs `permissions.fs: "read"` in the manifest.
+   * valid for `expiresInSeconds`. Needs `permissions.fs: "read"` in the manifest. The first call
+   * for the file a viewer opened on answers at once with the URL fdash sent in `init`; any later
+   * call (after the URL expired or a read failed) asks fdash for a new one.
    */
   fileUrl(path: FrameFile["path"]): Promise<Result<"file.url">>;
   /**
@@ -95,6 +110,7 @@ interface Pending {
   readonly method: FrameRpcMethod;
   readonly resolve: (value: unknown) => void;
   readonly reject: (error: Error) => void;
+  readonly timer: unknown;
 }
 
 /**
@@ -147,6 +163,7 @@ export function connect(view: FrameWindow): Promise<FramePage> {
           const call = pending.get(message.id);
           if (call === undefined) return;
           pending.delete(message.id);
+          view.clearTimeout?.(call.timer as never);
           const result = FRAME_RPC[call.method].result.safeParse(message.result);
           if (result.success) call.resolve(result.data);
           else
@@ -158,6 +175,7 @@ export function connect(view: FrameWindow): Promise<FramePage> {
         case "rpc.error": {
           const call = pending.get(message.id);
           pending.delete(message.id);
+          if (call !== undefined) view.clearTimeout?.(call.timer as never);
           call?.reject(new FrameCallError(message.error));
           return;
         }
@@ -197,10 +215,24 @@ export function connect(view: FrameWindow): Promise<FramePage> {
         }
         const id = nextId;
         nextId += 1;
-        pending.set(id, { method, resolve: resolveCall as (value: unknown) => void, reject });
+        // No answer in time: the call fails, so the page can offer Retry (m6-plan item 16).
+        const timer = view.setTimeout?.(() => {
+          if (!pending.delete(id)) return;
+          reject(new FrameCallError({ code: "IO_ERROR", message: `fdash did not answer ${method} in time` }));
+        }, FRAME_CALL_TIMEOUT_MS);
+        pending.set(id, { method, resolve: resolveCall as (value: unknown) => void, reject, timer });
         post({ type: "rpc.call", token: pageToken, id, method, params: params as never });
       });
     const capabilities = init.capabilities ?? [];
+    // The content URL fdash sent with `init`, for the first `fileUrl` of the opened file (item 17).
+    let preloaded =
+      init.fileUrl === undefined || init.file === undefined
+        ? undefined
+        : {
+            path: JSON.stringify(init.file.path),
+            url: init.fileUrl,
+            until: Date.now() + init.fileUrl.expiresInSeconds * 1000,
+          };
     return {
       pluginId: init.pluginId,
       slot: init.slot,
@@ -208,7 +240,14 @@ export function connect(view: FrameWindow): Promise<FramePage> {
       file: init.file,
       capabilities,
       call,
-      fileUrl: (path) => call("file.url", { path }),
+      fileUrl: (path) => {
+        const ready = preloaded;
+        if (ready !== undefined && ready.path === JSON.stringify(path)) {
+          preloaded = undefined;
+          if (Date.now() < ready.until) return Promise.resolve(ready.url);
+        }
+        return call("file.url", { path });
+      },
       showing: async (path) => {
         if (!capabilities.includes(FRAME_CALL_CAPABILITIES["viewer.showing"])) return false;
         await call("viewer.showing", { path });

@@ -21,6 +21,7 @@ import { ShortcutsDialog } from "./shortcuts-dialog.ts";
 import { SingleLayout } from "./single-layout.ts";
 import { StatusMessages } from "./status-messages.ts";
 import { TouchDrag } from "./touch-drag.ts";
+import { ViewerTimeline } from "./viewer-timeline.ts";
 import { Viewers } from "./viewers.ts";
 
 /** What `expectColours` reads from the UI root (the e2e code has no DOM types). */
@@ -76,6 +77,8 @@ export class FdashApp {
   readonly plugins: PluginDialogs;
   /** Viewers of plugins and "Open with…". */
   readonly viewers: Viewers;
+  /** How long opening a viewer takes, and the requests it waits for. */
+  readonly viewerTimeline: ViewerTimeline;
   /** The title and actions of a dialog stay in view while its body scrolls. */
   readonly dialogFrame: DialogFrame;
 
@@ -106,6 +109,7 @@ export class FdashApp {
     this.splitter = new PanelSplitter(page);
     this.plugins = new PluginDialogs(page);
     this.viewers = new Viewers(page);
+    this.viewerTimeline = new ViewerTimeline(page);
     this.dialogFrame = new DialogFrame(page);
   }
 

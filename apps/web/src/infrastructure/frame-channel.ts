@@ -42,15 +42,19 @@ export function connectFrame(frame: object, receive: (data: unknown) => void): F
       if (open) iframe.contentWindow?.postMessage(message, "*");
     },
     // Custom properties inherit: the frame element sees the theme of the app around it.
-    theme: (names) => {
-      const style = view?.getComputedStyle(iframe);
-      const tokens: Record<string, string> = {};
-      for (const name of names) {
-        const value = style?.getPropertyValue(name).trim() ?? "";
-        if (value !== "" && value.length <= 200) tokens[name] = value;
-      }
-      return tokens;
-    },
+    theme: (names) => themeTokens(iframe, names),
     close,
   };
+}
+
+/** The computed values of theme tokens on an element; empty ones and long ones are left out. */
+export function themeTokens(element: object | null, names: readonly string[]): Record<string, string> {
+  const tokens: Record<string, string> = {};
+  if (!(element instanceof Element)) return tokens;
+  const style = element.ownerDocument.defaultView?.getComputedStyle(element);
+  for (const name of names) {
+    const value = style?.getPropertyValue(name).trim() ?? "";
+    if (value !== "" && value.length <= 200) tokens[name] = value;
+  }
+  return tokens;
 }

@@ -100,6 +100,17 @@ export const PluginDownloadSchema = z.object({
   mime: z.string().min(3).max(255),
 });
 
+/**
+ * A VFS provider the plugin contributes (API 5.3.0, m6-plan item 17): enough for a client to know
+ * that a file no provider names by extension never opens as a folder on Enter, so it opens the
+ * file without asking `GET /mounts/providers` first. Signatures stay on the server.
+ */
+export const PluginVfsProviderSchema = z.object({
+  id: z.string().min(1),
+  label: z.string().min(1),
+  extensions: ExtensionListSchema,
+});
+
 /** A column a plugin computes (`POST /plugins/:id/columns/:columnId`); `date` values are epoch ms. */
 export const PluginColumnSchema = z.object({
   id: z.string().min(1).max(130),
@@ -136,6 +147,8 @@ export const PluginSchema = z.object({
   hasSettings: z.boolean().optional(),
   /** Columns of the details list it computes (API 5.1.0); absent when it contributes none. */
   columns: z.array(PluginColumnSchema).optional(),
+  /** VFS providers it contributes (API 5.3.0); absent when it contributes none. */
+  vfsProviders: z.array(PluginVfsProviderSchema).optional(),
 });
 
 export const ListPluginsResponseSchema = z.object({

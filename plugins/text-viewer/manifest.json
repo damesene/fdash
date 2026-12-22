@@ -1,7 +1,7 @@
 {
   "id": "text-viewer",
   "name": "Text viewer",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "sdk": "^0.2.0",
   "description": "Views text files (F3): large files are read in parts as you scroll, text that is not UTF-8 is shown as Windows-1252 and binary files never break it.",
   "capabilities": { "requires": ["frame.v2"], "uses": [] },

@@ -4,6 +4,8 @@ import { type FrameCalls, FrameHost } from "./frame-host.ts";
 
 const PATH = { rootId: "media", segments: ["a.txt"] };
 const TOKEN = "page-token-0123456789abcdef";
+/** Another file than the one the viewer opened on (whose URL the host asked for at its start). */
+const OTHER = { rootId: "media", segments: ["b.txt"] };
 
 function setup(readsFiles = true, slot: "viewer" | "sidePanel" = "viewer") {
   const posted: HostToFrame[] = [];
@@ -41,6 +43,8 @@ function setup(readsFiles = true, slot: "viewer" | "sidePanel" = "viewer") {
       left += 1;
     },
   });
+  // The content URL a viewer asks for at its start (m6-plan item 17), apart from the page's calls.
+  const prefetched = called.splice(0);
   // A call answers after a few promise turns (validation, the call, the result check).
   const settle = async () => {
     for (let turn = 0; turn < 10; turn += 1) await Promise.resolve();
@@ -50,7 +54,7 @@ function setup(readsFiles = true, slot: "viewer" | "sidePanel" = "viewer") {
     host.receive({ type: "ready", protocolVersion: 2 });
     posted.length = 0;
   };
-  return { host, posted, keys, called, settle, ready, left: () => left };
+  return { host, posted, keys, called, prefetched, settle, ready, left: () => left };
 }
 
 describe("FrameHost", () => {
@@ -81,6 +85,45 @@ describe("FrameHost", () => {
     ]);
   });
 
+  it("asks for the viewer's content URL at once and sends it in init when it came by ready", async () => {
+    const { host, posted, called, prefetched, settle } = setup();
+    expect(prefetched).toEqual(["fileUrl"]);
+    await settle();
+    host.receive({ type: "ready", protocolVersion: 2 });
+    expect(posted[0]).toMatchObject({
+      type: "init",
+      fileUrl: { url: "https://files/api/v1/fs/cap?token=a.b", expiresInSeconds: 3600 },
+    });
+    // Used once: the page's own call for a new URL reaches the core.
+    posted.length = 0;
+    host.receive({ type: "rpc.call", token: TOKEN, id: 1, method: "file.url", params: { path: PATH } });
+    await settle();
+    expect(called).toEqual(["fileUrl"]);
+    expect(posted).toMatchObject([{ type: "rpc.result", id: 1 }]);
+  });
+
+  it("answers the page's first file.url from the content URL still on its way, without asking again", async () => {
+    const { host, posted, called, settle, ready } = setup();
+    ready();
+    host.receive({
+      type: "rpc.call",
+      token: TOKEN,
+      id: 2,
+      method: "file.url",
+      params: { path: OTHER },
+    });
+    host.receive({ type: "rpc.call", token: TOKEN, id: 3, method: "file.url", params: { path: PATH } });
+    await settle();
+    // Another file is asked for; the opened one comes from the request made at the start.
+    expect(called).toEqual(["fileUrl"]);
+    expect(posted.map((message) => message.type === "rpc.result" && message.id).sort()).toEqual([2, 3]);
+  });
+
+  it("asks for no content URL for a page that may not read files or is not a viewer", () => {
+    expect(setup(false).prefetched).toEqual([]);
+    expect(setup(true, "sidePanel").prefetched).toEqual([]);
+  });
+
   it("drops messages that are not frame messages", () => {
     const { host, posted } = setup();
     for (const junk of [
@@ -98,7 +141,7 @@ describe("FrameHost", () => {
   it("runs a valid call and answers its validated result", async () => {
     const { host, posted, called, settle, ready } = setup();
     ready();
-    host.receive({ type: "rpc.call", token: TOKEN, id: 7, method: "file.url", params: { path: PATH } });
+    host.receive({ type: "rpc.call", token: TOKEN, id: 7, method: "file.url", params: { path: OTHER } });
     await settle();
     expect(called).toEqual(["fileUrl"]);
     expect(posted).toEqual([
@@ -218,7 +261,7 @@ describe("FrameHost", () => {
       token: TOKEN,
       id: 1,
       method: "viewer.showing",
-      params: { path: { rootId: "media", segments: ["b.txt"] } },
+      params: { path: OTHER },
     });
     await panel.settle();
     expect(panel.called).toEqual([]);
@@ -300,7 +343,7 @@ describe("FrameHost", () => {
   it("drops the answer of a call that was running when the host closed", async () => {
     const { host, posted, called, settle, ready } = setup();
     ready();
-    host.receive({ type: "rpc.call", token: TOKEN, id: 1, method: "file.url", params: { path: PATH } });
+    host.receive({ type: "rpc.call", token: TOKEN, id: 1, method: "file.url", params: { path: OTHER } });
     host.receive({ type: "ready", protocolVersion: 2 });
     await settle();
     expect(called).toEqual(["fileUrl"]);

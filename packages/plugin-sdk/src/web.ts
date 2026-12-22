@@ -7,6 +7,7 @@
 export type { FrameRpcMethod, FrameToHost, HostToFrame, PluginManifest } from "@fdash-app/contracts";
 export {
   connect,
+  FRAME_CALL_TIMEOUT_MS,
   FrameCallError,
   type FrameFile,
   type FrameKeyEvent,

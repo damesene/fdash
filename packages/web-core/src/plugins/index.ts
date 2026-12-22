@@ -24,6 +24,7 @@ export {
   type FrameHostDeps,
   type FrameStart,
 } from "./frame-host.ts";
+export { mayOpenAsFolder } from "./mount-match.ts";
 export {
   newlyAutoDisabled,
   type PluginActions,

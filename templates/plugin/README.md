@@ -3,15 +3,16 @@
 A starting point for an fdash plugin, licensed Apache-2.0 so your plugin may use any licence. The
 example plugin, "Word count", shows the three kinds of plugin code:
 
-| File                                  | What it is                                                                  |
-| ------------------------------------- | --------------------------------------------------------------------------- |
-| `manifest.json`                       | What the plugin contributes and needs: a command, a viewer, permissions     |
-| `src/server.ts`                       | Server code: the command handler and the `count` task (`definePlugin`)      |
-| `src/count-task.ts`                   | The task: reads the selected files as streams and returns a report          |
-| `ui/index.html`, `src/page.ts`        | The viewer page, shown in a sandboxed iframe (`connect` from the SDK)       |
-| `src/server.test.ts`                  | The contract test: the server code in the SDK's test harness                |
-| `vite.config.ts`, `vite.ui.config.ts` | The two builds: `dist/server.js` and `dist/ui/`                             |
-| `scripts/package-plugin.mjs`          | Packs the build into `<id>-<version>.fdash-plugin`, the file fdash installs |
+| File                                   | What it is                                                                  |
+| -------------------------------------- | --------------------------------------------------------------------------- |
+| `manifest.json`                        | What the plugin contributes and needs: a command, a viewer, permissions     |
+| `src/server.ts`                        | Server code: the command handler and the `count` task (`definePlugin`)      |
+| `src/count-task.ts`                    | The task: reads the selected files as streams and returns a report          |
+| `ui/index.html`, `src/page.ts`         | The viewer page, shown in a sandboxed iframe (`connect` from the SDK)       |
+| `fdash-theme.js` (copied from the SDK) | The page's head script: fdash's theme before the first paint                |
+| `src/server.test.ts`                   | The contract test: the server code in the SDK's test harness                |
+| `vite.config.ts`, `vite.ui.config.ts`  | The two builds: `dist/server.js` and `dist/ui/`                             |
+| `scripts/package-plugin.mjs`           | Packs the build into `<id>-<version>.fdash-plugin`, the file fdash installs |
 
 ## Start
 

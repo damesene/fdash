@@ -1,6 +1,14 @@
-import { formatPathText } from "@fdash-app/contracts";
-import { Checkbox, ChoiceList, Icon, IconButton, Modal, ViewerFrame } from "@fdash-app/ui-kit";
-import type { Platform } from "@fdash-app/web-core";
+import { formatPathText, frameThemeFragment } from "@fdash-app/contracts";
+import {
+  Checkbox,
+  ChoiceList,
+  Icon,
+  IconButton,
+  Modal,
+  usePortalContainer,
+  ViewerFrame,
+} from "@fdash-app/ui-kit";
+import { FRAME_THEME_TOKENS, type Platform } from "@fdash-app/web-core";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useCoreClient } from "../features/core-client-context.tsx";
@@ -14,7 +22,7 @@ const VIEWER_APP_KEYS = ["Escape", "F3"];
 
 export interface ViewerOverlayProps {
   readonly viewers: ReturnType<typeof useViewers>;
-  readonly platform: Pick<Platform, "connectFrame">;
+  readonly platform: Pick<Platform, "connectFrame" | "themeTokens">;
   readonly run: (commandId: string) => void;
   readonly isEnabled: (commandId: string) => boolean;
   readonly runOnFile: RunOnFile;
@@ -62,7 +70,13 @@ function ViewerPage({
   // The page's host keeps the calls it was made with: they read the file shown now through this.
   const shownNow = useRef(shown.showing.path);
   shownNow.current = shown.showing.path;
-  const { frameRef, shown: pageShown } = useFrameHost({
+  // The theme travels in the page URL's fragment, read once: the page is styled from its first
+  // paint (m6-plan item 17); later changes reach it as messages, so the URL never changes.
+  const container = usePortalContainer();
+  const [themeFragment] = useState(() =>
+    frameThemeFragment(platform.themeTokens(container, FRAME_THEME_TOKENS)),
+  );
+  const { frameRef, failed } = useFrameHost({
     platform,
     start: {
       pluginId: viewer.pluginId,
@@ -91,12 +105,12 @@ function ViewerPage({
   return (
     <ViewerFrame
       title={shown.showing.name}
-      src={client.pluginAssetUrl(viewer.pluginId, viewer.pluginVersion, viewer.page)}
+      src={`${client.pluginAssetUrl(viewer.pluginId, viewer.pluginVersion, viewer.page)}${themeFragment}`}
       frameLabel={viewer.title}
       closeLabel={t("commands.viewer.close")}
       onClose={() => run("viewer.close")}
       frameRef={frameRef}
-      pageShown={pageShown}
+      {...(failed ? { failure: { message: t("viewers.pageFailed"), retryLabel: t("viewers.retry") } } : {})}
       tools={
         isEnabled("viewer.switch") ? (
           <IconButton

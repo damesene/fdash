@@ -11,6 +11,26 @@ import { ImageViewerPage } from "./pages/image-viewer.ts";
  */
 const IMAGES = "3";
 
+// m6-plan item 16: an image that cannot be read now offers Retry, which shows it once it can.
+test("an image whose read fails offers Retry and is shown once the server answers again", async ({
+  page,
+}) => {
+  writeMediaFiles();
+  const app = new FdashApp(page);
+  await app.open();
+  await app.left.goTo("/work/media");
+  const offline = await app.traffic.dropContentReads();
+  await app.left.cursorTo("a-red.png");
+  await app.left.list.press("F3");
+  const viewer = new ImageViewerPage(page);
+  await expect(viewer.note).toHaveText("This image could not be read: fdash did not answer.");
+  await offline.restore();
+  await viewer.button("Retry").click();
+  await viewer.expectImage("a-red.png", 320, 200);
+  await expect(viewer.note).toBeHidden();
+  await expect(viewer.button("Retry")).toBeHidden();
+});
+
 test("F3 shows an image fitted, steps through the folder's images and zooms", async ({ page }) => {
   writeMediaFiles();
   const app = new FdashApp(page);

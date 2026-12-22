@@ -3,6 +3,8 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- fdash's theme from the URL, applied before the first paint: the plugin SDK's head script, copied as it is (`publicDir`, `vite-ignore`). -->
+    <script vite-ignore src="fdash-theme.js"></script>
     <title>Text viewer</title>
     <style>
       :root {
@@ -24,6 +26,7 @@
       header {
         display: flex;
         flex-wrap: wrap;
+        align-items: center;
         gap: 0.25rem 1rem;
         padding: 0.25rem 0.75rem;
         border-bottom: 1px solid var(--fd-border, GrayText);
@@ -36,6 +39,23 @@
       }
       #notice {
         color: var(--fd-fg, CanvasText);
+      }
+      button {
+        min-height: var(--fd-control-height, 2rem);
+        padding: 0 0.5rem;
+        border: 1px solid var(--fd-border, GrayText);
+        border-radius: var(--fd-radius-sm, 0.25rem);
+        background: var(--fd-surface, Canvas);
+        color: var(--fd-fg, CanvasText);
+        font: inherit;
+        cursor: pointer;
+      }
+      button:focus-visible {
+        outline: 2px solid var(--fd-accent, Highlight);
+        outline-offset: -2px;
+      }
+      button:hover {
+        background: var(--fd-hover-bg, Canvas);
       }
       main {
         flex: 1;
@@ -65,6 +85,7 @@
     <header>
       <p id="status" role="status">Reading…</p>
       <p id="notice" role="note" hidden></p>
+      <button id="retry" type="button" hidden>Retry</button>
     </header>
     <!-- biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region takes the focus so the keyboard scrolls it (WCAG scrollable-region-focusable). -->
     <main id="scroller" tabindex="0">

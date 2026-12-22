@@ -30,8 +30,28 @@ export const FRAME_PROTOCOL_VERSION = 2;
 /** The per-page secret of a frame channel (protocol 2): random, at least 128 bits, as text. */
 export const FrameTokenSchema = z.string().min(22).max(128);
 
+const FRAME_THEME_NAME = /^--fd-[a-z0-9-]+$/;
+const FRAME_THEME_VALUE_MAX = 200;
+
 /** Theme as CSS custom properties (`--fd-color-bg: #fff`), applied by the SDK to the page root. */
-export const FrameThemeSchema = z.record(z.string().regex(/^--fd-[a-z0-9-]+$/), z.string().max(200));
+export const FrameThemeSchema = z.record(
+  z.string().regex(FRAME_THEME_NAME),
+  z.string().max(FRAME_THEME_VALUE_MAX),
+);
+
+/**
+ * The theme in the fragment of a plugin page's URL (m6-plan item 17), so the page is styled from
+ * its first paint: `#--fd-fg=...&--fd-surface=...`, names and values URI-encoded, read by the SDK's
+ * head script (`@fdash-app/plugin-sdk/page/fdash-theme.js`) as URL search parameters. A fragment
+ * never reaches a server, and the page URL stays the cached one. Tokens `FrameThemeSchema` refuses
+ * are left out; "" when none is left. Only the theme travels here: the channel's token never does.
+ */
+export function frameThemeFragment(theme: Readonly<Record<string, string>>): string {
+  const pairs = Object.entries(theme)
+    .filter(([name, value]) => FRAME_THEME_NAME.test(name) && value.length <= FRAME_THEME_VALUE_MAX)
+    .map(([name, value]) => `${encodeURIComponent(name)}=${encodeURIComponent(value)}`);
+  return pairs.length === 0 ? "" : `#${pairs.join("&")}`;
+}
 
 export const FrameFileSchema = z.object({
   path: VfsPathSchema,
@@ -103,6 +123,13 @@ export const HostToFrameSchema = z.discriminatedUnion("type", [
     /** Shortcuts owned by fdash (Escape, F3, tab switching); the SDK forwards them as `key`. */
     appKeys: z.array(KeyChordSchema),
     file: FrameFileSchema.optional(),
+    /**
+     * A capability URL of `file`, as `file.url` answers it, when fdash had it by `ready` (m6-plan
+     * item 17): fdash asks for it while the frame loads, so a viewer fetches at once. Absent when
+     * the plugin may not read files or the URL came later; `file.url` is then answered from the
+     * same request. The SDK hands it to the page's first `fileUrl` call for that file.
+     */
+    fileUrl: FRAME_RPC["file.url"].result.optional(),
     /**
      * Capabilities of the frame calls this host answers beyond protocol 1's first set
      * (`FRAME_CALL_CAPABILITIES`); absent from hosts before SDK 0.4. Plain strings, so a page

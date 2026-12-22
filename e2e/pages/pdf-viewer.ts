@@ -58,7 +58,12 @@ export class PdfViewerPage {
     return this.#frame.getByRole("status", { name: "Zoom" });
   }
 
-  button(name: "Previous page" | "Next page" | "Zoom in" | "Zoom out" | "Fit to width"): Locator {
+  /** Why the document is not shown (a read failed, a password), when it is not. */
+  get note(): Locator {
+    return this.#frame.getByRole("note");
+  }
+
+  button(name: "Previous page" | "Next page" | "Zoom in" | "Zoom out" | "Fit to width" | "Retry"): Locator {
     return this.#frame.getByRole("button", { name, exact: true });
   }
 

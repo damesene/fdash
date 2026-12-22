@@ -1,7 +1,8 @@
 import type { FrameToHost } from "@fdash-app/contracts";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   connect,
+  FRAME_CALL_TIMEOUT_MS,
   FrameCallError,
   type FrameKeyEvent,
   type FrameMessageEvent,
@@ -104,6 +105,62 @@ describe("connect", () => {
     const refused = connected.call("stat", { path: PATH });
     page.fromParent({ type: "rpc.error", id: 2, error: { code: "PERMISSION_DENIED", message: "No" } });
     await expect(refused).rejects.toBeInstanceOf(FrameCallError);
+  });
+
+  it("answers the first fileUrl of the opened file with the URL init carried, later ones by a call", async () => {
+    const page = fakeWindow();
+    const connecting = connect(page.view);
+    const preloaded = { url: "https://x/cap?token=first", expiresInSeconds: 60 };
+    page.fromParent({ ...INIT, fileUrl: preloaded });
+    const connected = await connecting;
+    // Another file first: it is asked for, and the opened file's URL stays for its first call.
+    void connected.fileUrl({ rootId: "media", segments: ["b.txt"] });
+    expect(page.sent).toHaveLength(2);
+    await expect(connected.fileUrl(PATH)).resolves.toEqual(preloaded);
+    expect(page.sent).toHaveLength(2);
+    void connected.fileUrl(PATH);
+    expect(page.sent.at(-1)).toMatchObject({ type: "rpc.call", method: "file.url", params: { path: PATH } });
+  });
+
+  it("asks again when the URL init carried expired", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const page = fakeWindow();
+      const connecting = connect(page.view);
+      page.fromParent({ ...INIT, fileUrl: { url: "https://x/cap", expiresInSeconds: 60 } });
+      const connected = await connecting;
+      vi.setSystemTime(Date.now() + 61_000);
+      void connected.fileUrl(PATH);
+      expect(page.sent.at(-1)).toMatchObject({ type: "rpc.call", method: "file.url" });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("fails a call fdash does not answer in time, and ignores a late answer (m6-plan item 16)", async () => {
+    const page = fakeWindow();
+    const timers: { readonly run: () => void; readonly ms: number }[] = [];
+    const cleared: unknown[] = [];
+    const view = {
+      ...page.view,
+      setTimeout: (run: () => void, ms: number) => timers.push({ run, ms }),
+      clearTimeout: (timer: unknown) => cleared.push(timer),
+    };
+    const connecting = connect(view);
+    page.fromParent(INIT);
+    const connected = await connecting;
+    const answered = connected.call("stat", { path: PATH });
+    page.fromParent({ type: "rpc.error", id: 0, error: { code: "NOT_FOUND", message: "Gone" } });
+    await expect(answered).rejects.toMatchObject({ code: "NOT_FOUND" });
+    expect(cleared).toEqual([1]);
+    const lost = connected.call("stat", { path: PATH });
+    expect(timers.map((timer) => timer.ms)).toEqual([FRAME_CALL_TIMEOUT_MS, FRAME_CALL_TIMEOUT_MS]);
+    timers[1]?.run();
+    await expect(lost).rejects.toMatchObject({
+      code: "IO_ERROR",
+      message: "fdash did not answer stat in time",
+    });
+    page.fromParent({ type: "rpc.error", id: 1, error: { code: "NOT_FOUND", message: "Late" } });
   });
 
   // Both sides validate (brief 8.7, M5-26): a page's invalid call never reaches fdash.

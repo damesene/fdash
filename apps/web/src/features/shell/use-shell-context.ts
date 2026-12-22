@@ -1,4 +1,10 @@
-import { formatPathText, type JobDto, type RootDto, type VfsPathDto } from "@fdash-app/contracts";
+import {
+  formatPathText,
+  type JobDto,
+  type PluginDto,
+  type RootDto,
+  type VfsPathDto,
+} from "@fdash-app/contracts";
 import {
   activeTab,
   BROWSE_COMMANDS,
@@ -38,6 +44,7 @@ import type { useFolderPicker } from "../folder-picker/use-folder-picker.ts";
 import { jobName } from "../jobs/job-label-text.ts";
 import { downloadFile, mountFile } from "../panel/open-file.ts";
 import { listingQueryKey, rootsQueryKey } from "../panel/use-panel-view.ts";
+import { pluginsQueryKey } from "../plugins/plugin-keys.ts";
 import { usePlugins } from "../plugins/use-plugins.ts";
 import type { SettingsPatch } from "../settings/use-settings.ts";
 import { useRestartActions, useRestartState } from "../system/use-restart.ts";
@@ -146,8 +153,10 @@ export function useShellContext(deps: ShellContextDeps) {
       mountFile(client, path, {
         openFolder: openFolderHere,
         fail: (error) => deps.status.post(t("mounts.openFailed", { message: errorText(t, error) }), "error"),
+        // The shared plugin list (loaded once, refreshed on `plugins.changed`): no request here.
+        plugins: queryClient.getQueryData<readonly PluginDto[]>(pluginsQueryKey),
       }),
-    [client, openFolderHere, deps.status.post, t],
+    [client, openFolderHere, deps.status.post, t, queryClient],
   );
   const download = useCallback(
     (path: VfsPathDto) => downloadFile(client, path, (url) => platform.download(url)),
