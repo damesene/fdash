@@ -96,8 +96,20 @@ keeper. Rules:
 - the window that holds a tab is its only writer; moving a tab to another window sends its `data`,
   waits for the other window to report it shown, then removes it here (no tab lost or doubled);
 - the new window loads the page again (fact 1) and restores the view state (2);
-- closing a detached window returns its tab to the main window (as the last tab of the active
-  panel), it is not lost; "Attach" does the same on purpose;
+- closing a detached window closes it with its tab, as in browsers (owner 2026-12-22); "Attach
+  back" in the tab menu (and a key) returns it to the main window;
+- tear-off by drag, as in browsers (owner 2026-12-22): a tab dragged within a strip reorders;
+  released outside the fdash window it becomes a new window at that point (in Electron with the
+  live page). Later, like Chrome, the window may appear as soon as the tab leaves the strip and
+  follow the pointer;
+- attach by drag: a detached window has a small bar with its tab; dragging that bar over a tab
+  strip of the main window shows the insertion marker, and dropping it there moves the tab back
+  (in Electron with the live page) and closes the window;
+- limits to check in the Electron spike: on Linux under Wayland an app can neither place its
+  windows nor read the pointer outside them, so the new window goes where the system puts it and
+  attaching relies on the menu and key; X11, Windows and macOS allow both. In the web build a
+  release outside the window counts as a user gesture, so tear-off is expected to work in
+  Chromium; attaching by drag across browser windows is less certain, the menu always works;
 - after a reload, a web build returns detached tabs to the main window (fact 3); Electron reopens
   their windows;
 - browsers cannot move a live page between windows (an iframe removed from one document and

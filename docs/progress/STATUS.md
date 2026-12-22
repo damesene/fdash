@@ -208,12 +208,13 @@ The owner approved finishing M5 and M6 autonomously, in this order:
    wasm-vips about 0.5 s and 230 to 350 MB against Squoosh about 1.7 s and 520 to 775 MB for a
    12 MP JPEG. Follow-ups, before `m6-done`: (a) list thumbnails become a feature module through a
    generic row decoration extension point (features-isolated rule; C-127 recorded it as core
-   because no such point existed); (b) the image viewer shows a large rendition first; (c) the
+   because no such point existed); (b) the image viewer shows a large rendition first (owner 2026-12-22, phones above all): the file's ThumbHash at once while loading (handed in `init`, no extra request), then a rendition sized to the viewer's area times the device pixel ratio, the original only when zoom goes past the rendition's resolution or for Actual size, or at once when the original is not larger than the rendition would be; the next and previous images' renditions requested ahead; formats the browser cannot show (HEIC) always through renditions; (c) the
    content probe is used on open (Enter, tap, F3), in Info and on the File types page; (d) a host
    restart above a memory threshold (m6-plan item 12). Then the rest of M6 (m6-plan), tag `m6-done`.
 8. Electron spike on Electron 46 (Node 26) under `spikes/`; result into ADR-0006. Also check that a
    plugin page in a `WebContentsView` moves between `BrowserWindow`s without a reload (ADR-0038,
-   owner requirement for detached windows in the desktop app).
+   owner requirement for detached windows in the desktop app), and how tear-off by dragging a tab out of
+   the window and attaching back by dragging behave on X11, Wayland, Windows and macOS.
 9. Release workflow: GitHub draft releases only (the owner publishes): `v0.9.0` (server image to
    Docker Hub `damson/fdash` and GHCR `ghcr.io/damesene/fdash`, pushed only on publish) and
    `desktop-v0.1.0` (Electron, Linux, macOS, Windows experimental, unsigned). Before it, remind
