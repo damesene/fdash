@@ -187,6 +187,8 @@ test("lists the core's commands, a separator and the Archive submenu, opened by 
   // Checksum's only command and the test plugin's commands in the menu itself.
   await app.menus.expectEntries(FILE_MENU, [
     "Open",
+    "View",
+    "Open with…",
     "Open in new tab",
     "Download",
     "Copy to clipboard",

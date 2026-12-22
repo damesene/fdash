@@ -69,6 +69,7 @@ export class BookmarkRows {
     const keyboard = handle.page().keyboard;
     await keyboard.press("Space");
     await this.expectHeard({ part: `Picked up ${name}` });
+    await this.#sensorListening();
     const picked = /position (\d+) of (\d+)/.exec(await this.heard());
     const count = Number(picked?.[2] ?? 0);
     let position = Number(picked?.[1] ?? 0);
@@ -87,10 +88,21 @@ export class BookmarkRows {
     const keyboard = handle.page().keyboard;
     await keyboard.press("Space");
     await this.expectHeard({ part: `Picked up ${name}` });
+    await this.#sensorListening();
     await keyboard.press(key);
     await this.expectHeard({ part: `${name} moved to position` });
     await keyboard.press("Escape");
     await this.expectHeard({ part: `Moving ${name} cancelled` });
+  }
+
+  /**
+   * Lets the page run its zero-delay timers. The list starts listening for arrow keys in one,
+   * queued by the Space that picked the item up (dnd-kit's keyboard sensor), and Chrome handles
+   * input before timers, so an arrow key sent as soon as "Picked up" is heard could arrive first
+   * and be lost (CI, 2026-12-22: 11 ms after Space). A timer queued now runs after that one.
+   */
+  async #sensorListening(): Promise<void> {
+    await this.places.scope.page().evaluate(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
   }
 
   /** What a screen reader last heard about a move (the list's live region, a `status`). */
