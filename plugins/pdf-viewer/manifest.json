@@ -1,0 +1,21 @@
+{
+  "id": "pdf-viewer",
+  "name": "PDF viewer",
+  "version": "1.0.0",
+  "sdk": "^0.2.0",
+  "description": "Views PDF documents (F3) with pdf.js: pages are read and drawn as they scroll into view, fitted to the width or zoomed.",
+  "capabilities": { "requires": ["frame.v1"], "uses": [] },
+  "permissions": { "fs": "read", "network": [] },
+  "contributes": {
+    "viewers": [
+      {
+        "id": "pdf-viewer.pdf",
+        "title": "PDF viewer",
+        "page": "dist/ui/index.html",
+        "extensions": [".pdf"],
+        "mimeTypes": ["application/pdf"],
+        "mobile": true
+      }
+    ]
+  }
+}

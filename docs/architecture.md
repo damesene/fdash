@@ -506,6 +506,15 @@ Web side:
   (`src/zoom.ts`), pointer gestures (`src/gestures.ts`: swipe, drag, pinch; the picture area has
   `touch-action: none`), and Next and Previous among the folder's images, which it lists itself
   through `listDirectory` (`src/siblings.ts`). fdash's dialog keeps the opened file's title (OQ-12).
+- `plugins/pdf-viewer` shows PDF documents with pdf.js (`pdfjs-dist`, bundled by Vite). The browser's
+  own PDF viewer cannot run there: the page CSP has `default-src 'none'` (no `object-src` or
+  `frame-src`) and the page is sandboxed. A sandboxed page cannot start a worker either (its origin
+  is opaque), so pdf.js runs its worker code in the page (`globalThis.pdfjsWorker`, a chunk of its
+  own), reads the document through the capability URL in ranges, and uses its JavaScript image
+  decoders (`useWasm: false`: the CSP compiles no WebAssembly). Its data files (character maps,
+  Foxit standard fonts, the decoders) are copied by the build to `dist/ui/pdfjs/` under the names
+  pdf.js asks for (`src/pdf-data.ts`, `vite.config.ts`). Each page is a canvas drawn when it scrolls
+  into view (`aria-busy` until drawn); no text layer, links or forms yet.
 
 File types and icons (OQ-7):
 

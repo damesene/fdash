@@ -17,6 +17,7 @@
     { "path": "plugins/archive-zip" },
     { "path": "plugins/text-viewer" },
     { "path": "plugins/image-viewer" },
+    { "path": "plugins/pdf-viewer" },
     { "path": "e2e" },
     { "path": "tooling/architecture" },
     { "path": "tooling/wit-codegen" }
