@@ -1,7 +1,8 @@
 import { formatPathText, formatSegmentDisplay, type PlanDto } from "@fdash-app/contracts";
-import { Button, DataTable, Dialog } from "@fdash-app/ui-kit";
+import { Button, Checkbox, DataTable, Dialog } from "@fdash-app/ui-kit";
 import { type Platform, reportCells, reportTsv } from "@fdash-app/web-core";
 import type { TFunction } from "i18next";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ShownReport } from "../features/plugins/use-plugins.ts";
 import type { useShellContext } from "../features/shell/use-shell-context.ts";
@@ -30,46 +31,81 @@ function operationText(t: TFunction, operation: PlanDto["operations"][number]): 
       return t("plugins.operation.pluginOperation", {
         operation: operation.operationId,
         plugin: operation.pluginId,
+        from: operation.inputs.map(formatPathText).join(", "),
+        to: operation.declaredOutputs.map(formatPathText).join(", "),
       });
   }
 }
 
 export interface PlanPreviewDialogProps {
   readonly plan: PlanDto;
-  /** `true`: run the plan as a job; `false`: discard it. */
-  readonly onDecide: (run: boolean) => void;
+  /**
+   * `true`: run the plan as a job without the operations at the indexes `excluded` (the core
+   * validates the rest again); `false`: discard it.
+   */
+  readonly onDecide: (run: boolean, excluded: readonly number[]) => void;
 }
 
-/** A plan a plugin proposed (brief 8.5): every operation listed; nothing changes until Run. */
+/**
+ * A plan a plugin proposed (brief 8.5, 8.6): every operation listed with a checkbox, all ticked;
+ * the user unticks wrong ones (a bad match of the movie organizer) and nothing changes until Run,
+ * which needs at least one ticked operation.
+ */
 export function PlanPreviewDialog({ plan, onDecide }: PlanPreviewDialogProps) {
   const { t } = useTranslation();
+  const [excluded, setExcluded] = useState<ReadonlySet<number>>(new Set());
   const origin = plan.origin.kind === "plugin" ? plan.origin.pluginId : "fdash";
+  const total = plan.operations.length;
+  const chosen = total - excluded.size;
+  const toggle = (index: number, checked: boolean) =>
+    setExcluded((current) => {
+      const next = new Set(current);
+      if (checked) next.delete(index);
+      else next.add(index);
+      return next;
+    });
   return (
     <Dialog
       title={t("plugins.planTitle", { title: plan.title })}
-      onClose={() => onDecide(false)}
+      onClose={() => onDecide(false, [])}
       actions={
         <>
-          <Button onClick={() => onDecide(false)}>{t("plugins.cancelPlan")}</Button>
-          <Button variant="primary" data-autofocus onClick={() => onDecide(true)}>
+          <Button onClick={() => onDecide(false, [])}>{t("plugins.cancelPlan")}</Button>
+          <Button
+            variant="primary"
+            data-autofocus
+            disabled={chosen === 0}
+            onClick={() =>
+              onDecide(
+                true,
+                [...excluded].sort((a, b) => a - b),
+              )
+            }
+          >
             {t("plugins.confirmPlan")}
           </Button>
         </>
       }
     >
       <p className="m-0">{t("plugins.planBy", { plugin: origin })}</p>
-      <ol
-        aria-label={t("plugins.planOperations", { count: plan.operations.length })}
-        className="m-0 grid gap-1 pl-5"
-      >
+      <ol aria-label={t("plugins.planOperations", { count: total })} className="m-0 grid list-none p-0">
         {plan.operations.map((operation, index) => (
           // Operations are listed in plan order, which never changes while the dialog is open.
           // biome-ignore lint/suspicious/noArrayIndexKey: the plan is fixed data.
           <li key={index} className="wrap-anywhere">
-            {operationText(t, operation)}
+            <Checkbox
+              label={operationText(t, operation)}
+              checked={!excluded.has(index)}
+              onCheckedChange={(checked) => toggle(index, checked)}
+            />
           </li>
         ))}
       </ol>
+      {chosen < total ? (
+        <p role="status" className="m-0 text-muted-fg">
+          {t("plugins.planChosen", { chosen, total })}
+        </p>
+      ) : null}
     </Dialog>
   );
 }

@@ -2,7 +2,7 @@ import { expect, type Locator, type Page } from "@playwright/test";
 
 /**
  * What plugin commands lead to (M5): the preview of a plan a plugin proposes ("Plan: <title>", its
- * operations as a list, Run or Cancel) and the report of a plugin task ("Report: <title>", a table
+ * operations as a list of checkboxes, Run or Cancel) and the report of a plugin task ("Report: <title>", a table
  * with Copy and Close). Plugin commands themselves are items of the file menu and of More.
  */
 export class PluginDialogs {
@@ -20,6 +20,11 @@ export class PluginDialogs {
   async expectOperations(title: string, operations: readonly string[]): Promise<void> {
     const list = this.plan(title).getByRole("list");
     await expect(list.getByRole("listitem")).toHaveText([...operations]);
+  }
+
+  /** Unticks an operation of the plan (named by its text), so Run leaves it out. */
+  async untick(title: string, operation: string): Promise<void> {
+    await this.plan(title).getByRole("checkbox", { name: operation, exact: true }).uncheck();
   }
 
   async runPlan(title: string): Promise<void> {

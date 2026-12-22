@@ -36,8 +36,8 @@ writeFileSync(
 );
 symlinkSync("readme.txt", join(root, "link to readme"));
 
-// An installed test plugin (`<config>/plugins/e2e-demo/1.0.0`) for the plugin flows: a command that
-// proposes a plan (a folder `from-plugin` in the folder shown) and one that starts a slow task
+// An installed test plugin (`<config>/plugins/e2e-demo/1.0.0`) for the plugin flows: commands that
+// propose a plan (a folder `from-plugin`, or `first` and `second`, in the folder shown), one that starts a slow task
 // reporting its progress in steps. Plain JavaScript in the module shape `definePlugin` produces.
 const demo = join(config, "plugins", "e2e-demo", "1.0.0");
 mkdirSync(demo, { recursive: true });
@@ -49,12 +49,18 @@ writeFileSync(
     version: "1.0.0",
     sdk: "^0.1.0",
     entry: { server: "server.js" },
-    activation: ["onCommand:e2e-demo.plan", "onCommand:e2e-demo.slow"],
+    activation: ["onCommand:e2e-demo.plan", "onCommand:e2e-demo.plan-two", "onCommand:e2e-demo.slow"],
     contributes: {
       commands: [
         {
           id: "e2e-demo.plan",
           title: "Propose a folder",
+          placements: ["contextMenu"],
+          when: "targetCount > 0",
+        },
+        {
+          id: "e2e-demo.plan-two",
+          title: "Propose two folders",
           placements: ["contextMenu"],
           when: "targetCount > 0",
         },
@@ -81,13 +87,16 @@ export default {
             return { tag: "startTask", val: { taskId: "slow", input: null, label: "Slow demo task" } };
           }
           const at = request.cwd;
+          const mkdir = (name) => ({ tag: "mkdir", val: { path: { ...at, segments: [...at.segments, text(name)] } } });
+          if (request.commandId === "e2e-demo.plan-two") {
+            return {
+              tag: "submitPlan",
+              val: { title: "Create two folders", operations: [mkdir("first"), mkdir("second")], conflictPolicy: "skip" },
+            };
+          }
           return {
             tag: "submitPlan",
-            val: {
-              title: "Create from-plugin",
-              operations: [{ tag: "mkdir", val: { path: { ...at, segments: [...at.segments, text("from-plugin")] } } }],
-              conflictPolicy: "skip",
-            },
+            val: { title: "Create from-plugin", operations: [mkdir("from-plugin")], conflictPolicy: "skip" },
           };
         },
       },

@@ -111,9 +111,12 @@ export function usePlugins(deps: PluginDeps) {
     [client, pointer, outcome, failed],
   );
 
-  /** Runs the previewed plan as a job (`true`), or discards it (`false`). */
+  /**
+   * Runs the previewed plan as a job without the operations the user unticked (`true`), or
+   * discards it (`false`).
+   */
   const decide = useCallback(
-    (run: boolean) => {
+    (run: boolean, excluded: readonly number[] = []) => {
       const plan = preview;
       setPreview(null);
       if (plan === null) return;
@@ -121,7 +124,9 @@ export function usePlugins(deps: PluginDeps) {
         void client.discardPlan(plan.id);
         return;
       }
-      void client.submitJob({ planId: plan.id }).then((result) => {
+      const request =
+        excluded.length === 0 ? { planId: plan.id } : { planId: plan.id, excludedOperations: [...excluded] };
+      void client.submitJob(request).then((result) => {
         if (!result.ok) return failed(result.error);
         rememberJob(queryClient, result.value);
         setNotice(t("plugins.planSubmitted", { title: plan.title }));

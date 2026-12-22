@@ -83,3 +83,21 @@ test("previews a plugin's plan: Cancel changes nothing, Run creates the folder",
   await expect(app.left.row("from-plugin")).toBeVisible();
   expect(existsSync(join(WORK_ROOT, "src", "from-plugin"))).toBe(true);
 });
+
+test("an operation unticked in the preview is left out of the job", async ({ page }) => {
+  const app = new FdashApp(page);
+  await openSrc(app);
+  await app.left.click("a.txt");
+  await app.left.list.press("Shift+F10");
+  await app.menus.choose(FILE_MENU, "Propose two folders");
+  await app.plugins.expectOperations("Create two folders", [
+    "Create folder /work/src/first",
+    "Create folder /work/src/second",
+  ]);
+  await app.plugins.untick("Create two folders", "Create folder /work/src/second");
+  await app.plugins.runPlan("Create two folders");
+  await expect.poll(() => existsSync(join(WORK_ROOT, "src", "first"))).toBe(true);
+  await app.jobs.open();
+  await app.jobs.expectStatus("Create two folders", "Done");
+  expect(existsSync(join(WORK_ROOT, "src", "second"))).toBe(false);
+});

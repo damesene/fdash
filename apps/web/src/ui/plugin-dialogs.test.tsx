@@ -37,7 +37,55 @@ describe("plan preview", () => {
     expect(dialog.textContent).toContain("Proposed by the plugin organizer.");
     fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Run" }));
-    expect(onDecide.mock.calls).toEqual([[false], [true]]);
+    expect(onDecide.mock.calls).toEqual([
+      [false, []],
+      [true, []],
+    ]);
+  });
+
+  it("runs without the operations the user unticked, and not at all with none ticked", () => {
+    const onDecide = vi.fn();
+    renderWithApp(<PlanPreviewDialog plan={plan} onDecide={onDecide} />);
+    const dialog = screen.getByRole("dialog", { name: "Plan: Organize" });
+    const move = within(dialog).getByRole("checkbox", { name: "Move /media/a.mkv to /media/Movies/a.mkv" });
+    const mkdir = within(dialog).getByRole("checkbox", { name: "Create folder /media/Movies" });
+    expect([mkdir, move].map((box) => (box as HTMLInputElement).checked)).toEqual([true, true]);
+    fireEvent.click(move);
+    expect(within(dialog).getByRole("status").textContent).toBe("1 of 2 will run.");
+    fireEvent.click(mkdir);
+    expect(within(dialog).getByRole("button", { name: "Run" })).toHaveProperty("disabled", true);
+    fireEvent.click(mkdir);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Run" }));
+    expect(onDecide.mock.calls).toEqual([[true, [1]]]);
+  });
+
+  it("says what a plugin operation reads and writes", () => {
+    renderWithApp(
+      <PlanPreviewDialog
+        plan={{
+          ...plan,
+          operations: [
+            {
+              type: "pluginOperation",
+              pluginId: "archive-zip",
+              operationId: "pack",
+              input: null,
+              inputs: [
+                { rootId: "media", segments: ["a.txt"] },
+                { rootId: "media", segments: ["b.txt"] },
+              ],
+              declaredOutputs: [{ rootId: "media", segments: ["a.zip"] }],
+            },
+          ],
+        }}
+        onDecide={() => undefined}
+      />,
+    );
+    expect(
+      screen.getByRole("checkbox", {
+        name: "pack by archive-zip: /media/a.txt, /media/b.txt → /media/a.zip",
+      }),
+    ).toBeDefined();
   });
 });
 

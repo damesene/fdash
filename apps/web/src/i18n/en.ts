@@ -272,7 +272,9 @@ export const EN = {
     draftCreated: "{{label}} waits in the jobs bar: open the folder to use and press Start",
     failed: "The plugin command failed: {{message}}",
     planTitle: "Plan: {{title}}",
-    planBy: "Proposed by the plugin {{plugin}}. Nothing changes until you confirm.",
+    planBy:
+      "Proposed by the plugin {{plugin}}. Nothing changes until you confirm. Untick what should not run.",
+    planChosen: "{{chosen}} of {{total}} will run.",
     planOperations_one: "{{count}} operation",
     planOperations_other: "{{count}} operations",
     confirmPlan: "Run",
@@ -345,7 +347,7 @@ export const EN = {
       rename: "Rename {{path}} to {{name}}",
       delete: "Delete {{path}}",
       writeFile: "Write file {{path}}",
-      pluginOperation: "{{operation}} by {{plugin}}",
+      pluginOperation: "{{operation}} by {{plugin}}: {{from}} → {{to}}",
     },
   },
   conflict: {
