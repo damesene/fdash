@@ -53,7 +53,7 @@ function setup(fail = false) {
 describe("Clear finished in the shell", () => {
   it("draws its button on the jobs list's heading row; a press clears on the core and reads the jobs again", async () => {
     const { runtime, client, reloads, ran } = setup();
-    renderWithApp(<>{runtime.jobsHeading()}</>);
+    renderWithApp(runtime.jobsHeading());
     const button = screen.getByRole("button", { name: "jobs.clearFinished" });
     expect(button.hasAttribute("disabled")).toBe(false);
     fireEvent.click(button);

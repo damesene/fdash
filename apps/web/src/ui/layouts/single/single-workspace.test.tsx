@@ -61,7 +61,7 @@ function props(
     onLongPress: ignore,
     listGesture: {
       move: (state) => {
-        const atTop = state !== null && state.listAtTop && state.dy >= PULL_TO_REFRESH_PX;
+        const atTop = state?.listAtTop && state.dy >= PULL_TO_REFRESH_PX;
         if (atTop && !events.includes("pulled at the top")) events.push("pulled at the top");
       },
       end: (kind) => events.push(`end ${kind}`),

@@ -19,9 +19,11 @@ function pair(plugin: Handler, core: Handler = () => null) {
   const errors: string[] = [];
   const corePeer: RuntimePeer = new RuntimePeer({
     link: {
-      send: (message) => (
-        toPlugin.push(message), queueMicrotask(() => pluginPeer.receive(copy(message))), true
-      ),
+      send: (message) => {
+        toPlugin.push(message);
+        queueMicrotask(() => pluginPeer.receive(copy(message)));
+        return true;
+      },
     },
     serves: pluginRuntime.HOST_METHODS,
     calls: pluginRuntime.GUEST_METHODS,
@@ -32,7 +34,11 @@ function pair(plugin: Handler, core: Handler = () => null) {
   });
   const pluginPeer: RuntimePeer = new RuntimePeer({
     link: {
-      send: (message) => (toCore.push(message), queueMicrotask(() => corePeer.receive(copy(message))), true),
+      send: (message) => {
+        toCore.push(message);
+        queueMicrotask(() => corePeer.receive(copy(message)));
+        return true;
+      },
     },
     serves: pluginRuntime.GUEST_METHODS,
     calls: pluginRuntime.HOST_METHODS,

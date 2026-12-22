@@ -75,7 +75,7 @@ describe("the filter in the shell", () => {
 
   it("draws an editable input at the panel's foot while the filter is open", () => {
     const { runtime, runs, focused, tabId } = setup();
-    renderWithApp(<>{runtime.panelFooter({ panel: 0, tabId })}</>);
+    renderWithApp(runtime.panelFooter({ panel: 0, tabId }));
     expect(screen.queryByRole("searchbox")).toBeNull();
     act(() => void runtime.type("re"));
     const input = screen.getByRole("searchbox", { name: "Filter names" });

@@ -51,7 +51,12 @@ function runPlugin(id: string) {
   const hostImports: string[] = [];
   let toPlugin: (message: unknown) => void = () => undefined;
   const core: RuntimePeer = new RuntimePeer({
-    link: { send: (message) => (queueMicrotask(() => toPlugin(JSON.parse(JSON.stringify(message)))), true) },
+    link: {
+      send: (message) => {
+        queueMicrotask(() => toPlugin(JSON.parse(JSON.stringify(message))));
+        return true;
+      },
+    },
     serves: pluginRuntime.HOST_METHODS,
     calls: pluginRuntime.GUEST_METHODS,
     timers,
@@ -66,7 +71,10 @@ function runPlugin(id: string) {
   });
   new PluginProcess({
     link: {
-      send: (message) => (queueMicrotask(() => core.receive(JSON.parse(JSON.stringify(message)))), true),
+      send: (message) => {
+        queueMicrotask(() => core.receive(JSON.parse(JSON.stringify(message))));
+        return true;
+      },
       onMessage: (listener) => {
         toPlugin = listener;
       },

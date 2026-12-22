@@ -36,24 +36,22 @@ function setup() {
     isWritable: (path) => path.rootId === "work",
   };
   render(
-    <>
-      {[0, 1].map((panel) => (
-        <section key={panel} aria-label={`Panel ${panel}`}>
-          <div role="listbox" aria-label={`List ${panel}`}>
-            {(panel === 0 ? rows : []).map((row, index) => (
-              <div
-                key={row.displayName}
-                role="option"
-                tabIndex={-1}
-                aria-selected={false}
-                aria-posinset={index + 1}
-                aria-label={row.displayName}
-              />
-            ))}
-          </div>
-        </section>
-      ))}
-    </>,
+    [0, 1].map((panel) => (
+      <section key={panel} aria-label={`Panel ${panel}`}>
+        <div role="listbox" aria-label={`List ${panel}`}>
+          {(panel === 0 ? rows : []).map((row, index) => (
+            <div
+              key={row.displayName}
+              role="option"
+              tabIndex={-1}
+              aria-selected={false}
+              aria-posinset={index + 1}
+              aria-label={row.displayName}
+            />
+          ))}
+        </div>
+      </section>
+    )),
   );
   const zones = new DropZones();
   for (const panel of [0, 1] as const) {

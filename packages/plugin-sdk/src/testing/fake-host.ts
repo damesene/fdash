@@ -96,9 +96,10 @@ export function fakeHost(setup: FakeHostSetup, record: FakeHostRecord): Host {
       },
     },
     kv: {
-      get: async (call, scope, key) => (
-        log("kv.get", [scope, key]), record.kv.get(kvKey(call, scope, key)) ?? null
-      ),
+      get: async (call, scope, key) => {
+        log("kv.get", [scope, key]);
+        return record.kv.get(kvKey(call, scope, key)) ?? null;
+      },
       set: async (call, scope, key, value) => {
         log("kv.set", [scope, key, value]);
         record.kv.set(kvKey(call, scope, key), value);
@@ -116,7 +117,12 @@ export function fakeHost(setup: FakeHostSetup, record: FakeHostRecord): Host {
           .sort();
       },
     },
-    settings: { get: async () => (log("settings.get", []), setup.settings) },
+    settings: {
+      get: async () => {
+        log("settings.get", []);
+        return setup.settings;
+      },
+    },
     source: {
       read: async (_call, mount, offset, length) => {
         log("source.read", [mount, offset, length]);
@@ -126,10 +132,16 @@ export function fakeHost(setup: FakeHostSetup, record: FakeHostRecord): Host {
       },
     },
     files: {
-      stat: async (_call, path) => (log("files.stat", [path]), readable(), setup.files.stat(path)),
-      listDir: async (_call, path, cursor) => (
-        log("files.listDir", [path, cursor]), readable(), setup.files.list(path, cursor)
-      ),
+      stat: async (_call, path) => {
+        log("files.stat", [path]);
+        readable();
+        return setup.files.stat(path);
+      },
+      listDir: async (_call, path, cursor) => {
+        log("files.listDir", [path, cursor]);
+        readable();
+        return setup.files.list(path, cursor);
+      },
       read: async (_call, path, offset, length) => {
         log("files.read", [path, offset, length]);
         readable();

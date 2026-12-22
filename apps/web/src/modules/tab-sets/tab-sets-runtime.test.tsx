@@ -59,7 +59,7 @@ describe("tab sets in the shell", () => {
     const { runtime, store, client, notices, stop } = setup();
     await vi.waitFor(() => expect(runtime.sets.map((set) => set.value.name)).toEqual(["Work"]));
     await save(runtime, store);
-    renderWithApp(<>{runtime.overlay()}</>);
+    renderWithApp(runtime.overlay());
     fireEvent.change(await screen.findByRole("textbox", { name: "tabSets.name" }), {
       target: { value: " Films " },
     });

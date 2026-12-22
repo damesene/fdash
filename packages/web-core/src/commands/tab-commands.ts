@@ -73,7 +73,7 @@ export const TAB_MENU_COMMANDS: readonly TabCommand[] = [
     titleKey: "commands.tab.copyToOther",
     icon: "tabToOther",
     // A new tab in the other panel on the same folder, shown there; the keyboard stays here.
-    run: ({ workspace, dispatch, newTabId, tabDefaults }) => {
+    run: ({ workspace, dispatch, newTabId }) => {
       const tab = activeTab(workspace);
       const here = workspace.activePanel;
       dispatch({

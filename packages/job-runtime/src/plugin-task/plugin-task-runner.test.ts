@@ -214,7 +214,7 @@ describe("runPluginTask", () => {
   });
 
   it("reports a sandbox that dies during the task as crashed", async () => {
-    let crash = () => undefined as void;
+    let crash: () => void = () => undefined;
     const box = sandbox(() => {
       setTimeout(crash, 5);
       return new Promise(() => undefined);

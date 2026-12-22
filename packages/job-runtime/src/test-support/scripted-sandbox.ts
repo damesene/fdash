@@ -85,7 +85,10 @@ export function scriptedSandbox(
   };
   const specs: ProcessSpec[] = [];
   return {
-    spawn: (spec: ProcessSpec) => (specs.push(spec), child),
+    spawn: (spec: ProcessSpec) => {
+      specs.push(spec);
+      return child;
+    },
     specs,
     streams,
     signals,

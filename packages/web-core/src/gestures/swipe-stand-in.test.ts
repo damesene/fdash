@@ -24,7 +24,12 @@ describe("a swipe's stand-in", () => {
 
   it("tells the module where the swipe began", () => {
     const seen: unknown[] = [];
-    swipeStandIn(3, true, [(swipe) => (seen.push(swipe), null)]);
+    swipeStandIn(3, true, [
+      (swipe) => {
+        seen.push(swipe);
+        return null;
+      },
+    ]);
     expect(seen).toEqual([{ current: 3, fromLeftEdge: true }]);
   });
 });
