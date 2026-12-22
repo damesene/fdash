@@ -189,12 +189,21 @@ export class SingleLayoutChecks {
     await expect(row).toHaveAccessibleName(name);
     const icon = row.getByTestId("row-icon");
     await expect(icon).toBeVisible();
+    // A type icon is either a built-in glyph (an SVG) or a plugin's icon drawn as a CSS mask.
     expect(
-      await icon.evaluate((element: { querySelector(selector: string): unknown }) =>
-        element.querySelector("svg"),
+      await icon.evaluate(
+        (element: {
+          querySelector(selector: string): unknown;
+          readonly ownerDocument: { defaultView: { getComputedStyle(e: unknown): { maskImage: string } } };
+        }) => {
+          if (element.querySelector("svg") !== null) return true;
+          const mask = element.querySelector('[data-testid="plugin-icon"]');
+          if (mask === null) return false;
+          return element.ownerDocument.defaultView.getComputedStyle(mask).maskImage.startsWith("url(");
+        },
       ),
       "type icon drawn",
-    ).not.toBeNull();
+    ).toBe(true);
     const lines = await row.evaluate(
       (element: {
         querySelectorAll(selector: string): ArrayLike<{
