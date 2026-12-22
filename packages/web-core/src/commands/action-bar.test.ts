@@ -58,7 +58,7 @@ describe("action bar", () => {
       "selection.info",
       "menu:more",
     ]);
-    expect(more(bar)).toEqual([
+    expect(withoutModules(more(bar))).toEqual([
       "clipboard.paste",
       "entry.download",
       "folder.create",
@@ -93,7 +93,7 @@ describe("action bar", () => {
     expect(more(bar).at(-1)).toBe("view.refresh");
   });
 
-  it("keeps items that cannot run in place, disabled", () => {
+  it("keeps items that cannot run in place, disabled; Download shows only where it applies", () => {
     const bar = actionBar(
       input({ selectionMode: true, slots: 6, isEnabled: (id) => id === "clipboard.copy" }),
     );
@@ -102,12 +102,10 @@ describe("action bar", () => {
       { kind: "command", commandId: "clipboard.copy", enabled: true },
       { kind: "command", commandId: "clipboard.cut", enabled: false },
     ]);
-    expect(more(bar)).toEqual([
-      "entry.download",
-      "folder.create",
-      "file.upload",
-      "entry.view",
-      "entry.openWith",
-    ]);
+    expect(more(bar)).toEqual(["folder.create", "file.upload", "entry.view", "entry.openWith"]);
+    const oneFile = actionBar(
+      input({ selectionMode: true, slots: 6, isEnabled: (id) => id === "entry.download" }),
+    );
+    expect(more(oneFile)[0]).toBe("entry.download");
   });
 });

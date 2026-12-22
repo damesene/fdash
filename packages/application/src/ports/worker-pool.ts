@@ -1,5 +1,6 @@
 import type {
   DomainError,
+  DownloadRun,
   Job,
   JobProgress,
   JobResult,
@@ -12,6 +13,7 @@ import type {
 import type { JobAnswer, JobQuestion } from "../jobs.ts";
 import type { PluginTaskOutput } from "../plugins.ts";
 import type { JobLogEntry } from "./job-repository.ts";
+import type { IncomingBinaryStream } from "./message-transport.ts";
 import type { PluginHostSpec } from "./plugin-host-pool.ts";
 
 /** Why a worker process ended. */
@@ -33,6 +35,8 @@ export type WorkerEvent =
   | { readonly type: "stepStarted"; readonly ref: StepRef; readonly current?: VfsPath }
   | { readonly type: "stepsDone"; readonly steps: readonly JobStep[] }
   | { readonly type: "question"; readonly question: JobQuestion }
+  /** The file of a download job begins; its bytes come on `stream` (ADR-0033). */
+  | { readonly type: "download"; readonly stream: IncomingBinaryStream }
   | { readonly type: "log"; readonly entry: JobLogEntry }
   | {
       readonly type: "result";
@@ -58,6 +62,17 @@ export interface WorkerStartRequest {
   readonly pluginTask?: PluginTaskLaunch;
   /** The plugins a plan job's mounts and plugin operations need (absent when it needs none). */
   readonly planPlugins?: PlanPluginsLaunch;
+  /** What a `download` job runs (required for that kind, ADR-0033). */
+  readonly download?: DownloadLaunch;
+}
+
+/**
+ * A download job's run (ADR-0033): its plugin operation, the items it packs and the file's name,
+ * with the operation's plugin and the providers of mounts the items lie in.
+ */
+export interface DownloadLaunch {
+  readonly run: DownloadRun;
+  readonly plugins: PlanPluginsLaunch;
 }
 
 /**
@@ -73,8 +88,8 @@ export interface PlanPlugin {
   readonly plugin: PluginHostSpec;
   /** Full ids of the plugin's VFS providers (`<pluginId>.<id>`). */
   readonly providers: readonly string[];
-  /** Output kind of each of its operations, by operation id. */
-  readonly operationOutputs: Readonly<Record<string, "file" | "directory">>;
+  /** Output kind of each of its operations, by operation id (`download`: a download job's, ADR-0033). */
+  readonly operationOutputs: Readonly<Record<string, "file" | "directory" | "download">>;
 }
 
 /** How a plugin task runs (ADR-0013, ADR-0024): the plugin, what it may read, whom it acts for. */
@@ -112,6 +127,8 @@ export interface WorkerHandle {
  *   steps) never runs in the worker: the worker starts a plugin sandbox process for it (ADR-0013),
  *   which reads only what the worker serves it and writes only through the worker. Mounts and plugin
  *   operations in jobs arrive in M5; until then `partialFile` and `outputDone` are protocol errors.
+ * - A `download` job's worker announces its file's stream once (`download`), which is handed on as
+ *   the `download` event; a second one, or one of another kind of job, is a protocol error.
  * - Steps completed in earlier attempts reach the worker page by page, as it asks (F-07).
  * - Temporary files announced by `stepStarted` (and from M5 by `partialFile`) are removed through
  *   the root's `VfsProvider` when the worker is killed or crashes, every one whose step was not

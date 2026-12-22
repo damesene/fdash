@@ -10,6 +10,7 @@ import { CLEAR_FINISHED_WEB_MODULE } from "./clear-finished/index.ts";
 import { COMMAND_CATEGORIES_WEB_MODULE } from "./command-categories/index.ts";
 import { EDGE_SWIPE_WEB_MODULE } from "./edge-swipe/index.ts";
 import { FILTER_WEB_MODULE } from "./filter/index.ts";
+import { FOLDER_DOWNLOAD_WEB_MODULE } from "./folder-download/index.ts";
 import { JOB_TIMES_WEB_MODULE } from "./job-times/index.ts";
 import { PULL_TO_REFRESH_WEB_MODULE } from "./pull-to-refresh/index.ts";
 import { RETRY_WEB_MODULE } from "./retry/index.ts";
@@ -26,6 +27,7 @@ const WEB_MODULES: Readonly<Record<string, WebModule>> = {
   "command-categories": COMMAND_CATEGORIES_WEB_MODULE,
   "pull-to-refresh": PULL_TO_REFRESH_WEB_MODULE,
   "edge-swipe": EDGE_SWIPE_WEB_MODULE,
+  "folder-download": FOLDER_DOWNLOAD_WEB_MODULE,
 };
 
 /** The modules that run: registered here and switched on in web-core. */

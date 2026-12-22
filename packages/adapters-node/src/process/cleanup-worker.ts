@@ -117,6 +117,7 @@ export function runCleanupWorker(
         case "partialFile":
         case "outputDone":
         case "storeRequest":
+        case "download":
           kill("The cleanup worker sent a message a cleanup does not use");
       }
     });

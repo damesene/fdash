@@ -11,6 +11,7 @@ import {
 } from "./common.ts";
 import { JobLabelSchema } from "./job-label.ts";
 import { MAX_PLAN_SOURCES, PlanSchema } from "./plans.ts";
+import { PLUGIN_ID_PATTERN } from "./plugins/manifest-contributions.ts";
 
 /** Most rows of a plugin report (brief 8.6); a task returning more fails with a clear message. */
 export const MAX_REPORT_ROWS = 10_000;
@@ -137,8 +138,12 @@ export const JobDraftSchema = z.discriminatedUnion("kind", [TransferDraftSchema,
 
 export const JobSchema = z.object({
   id: IdSchema,
-  /** `upload` since API 2.2 (`job.updated` v4): files the browser streams, written by the server (ADR-0029). */
-  kind: z.enum(["plan", "pluginTask", "upload"]),
+  /**
+   * `upload` since API 2.2 (`job.updated` v4): files the browser streams, written by the server
+   * (ADR-0029). `download` since API 4.3 (`job.updated` v5): a plugin's operation packs the
+   * selection into one file streamed to the browser (ADR-0033).
+   */
+  kind: z.enum(["plan", "pluginTask", "upload", "download"]),
   status: JobStatusSchema,
   /** What the job does, as data clients render (API 2.0; a text before). */
   label: JobLabelSchema,
@@ -225,6 +230,17 @@ export const CreateUploadResponseSchema = z.discriminatedUnion("outcome", [
 /** `PUT /jobs/:id/files/:index`: the upload job after the file (API 2.2). */
 export const UploadFileResponseSchema = z.object({ job: JobSchema });
 
+/**
+ * `POST /jobs/download` (API 4.3, ADR-0033): one download job that packs `sources` (items of one
+ * folder) with the plugin operation `operationId` of `pluginId`, which must declare the `download`
+ * role. The browser then fetches `GET /jobs/:id/download`, which starts the job and streams it.
+ */
+export const CreateDownloadRequestSchema = z.object({
+  sources: z.array(VfsPathSchema).min(1).max(MAX_PLAN_SOURCES),
+  pluginId: z.string().regex(PLUGIN_ID_PATTERN),
+  operationId: z.string().min(1).max(64),
+});
+
 /** `POST /jobs/clear-finished` (API 1.3): how many done and cancelled jobs it removed. */
 export const ClearFinishedJobsResponseSchema = z.object({ removed: z.int().nonnegative() });
 
@@ -232,6 +248,7 @@ export type JobDto = z.infer<typeof JobSchema>;
 export type UploadFileDto = z.infer<typeof UploadFileSchema>;
 export type CreateUploadRequestDto = z.infer<typeof CreateUploadRequestSchema>;
 export type CreateUploadResponseDto = z.infer<typeof CreateUploadResponseSchema>;
+export type CreateDownloadRequestDto = z.infer<typeof CreateDownloadRequestSchema>;
 export type JobDraftDto = z.infer<typeof JobDraftSchema>;
 export type JobStatusDto = z.infer<typeof JobStatusSchema>;
 export type JobProgressDto = z.infer<typeof JobProgressSchema>;

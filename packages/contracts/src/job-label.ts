@@ -63,6 +63,16 @@ const UploadLabelSchema = z.object({
   target: VfsPathSchema,
 });
 
+/**
+ * Download `items` (one folder, or several items of one folder) packed into one file named
+ * `fileName` (API 4.3, ADR-0033).
+ */
+const DownloadLabelSchema = z.object({
+  kind: z.literal("download"),
+  items: JobLabelItemsSchema,
+  fileName: PathSegmentSchema,
+});
+
 /** A job stored before labels were structured: its text label, shown as it is. */
 const TextLabelSchema = z.object({ kind: z.literal("text"), text: z.string() });
 
@@ -73,6 +83,7 @@ export const JobLabelSchema = z.discriminatedUnion("kind", [
   NewFolderLabelSchema,
   PluginLabelSchema,
   UploadLabelSchema,
+  DownloadLabelSchema,
   TextLabelSchema,
 ]);
 

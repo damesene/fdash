@@ -13,7 +13,8 @@ export interface PluginHostOffer {
  * qualified contribution ids carry the plugin id as prefix and are unique per kind; the SDK range
  * accepts a version this fdash implements; the required capabilities are offered; the server entry
  * fits its runtime; a file type names an extension or a MIME type; a page lies in a folder of its
- * own (only page folders and `assets/` are served, brief 8.7). Returns every problem found, in
+ * own (only page folders and `assets/` are served, brief 8.7); an operation with the download role
+ * writes one file and its plugin names `operation.download` (ADR-0033). Returns every problem found, in
  * a stable order; empty means the plugin can be loaded.
  */
 export function checkManifest(manifest: PluginManifestInfo, offer: PluginHostOffer): readonly string[] {
@@ -62,6 +63,18 @@ export function checkManifest(manifest: PluginManifestInfo, offer: PluginHostOff
     problems.push(
       `requires SDK ${manifest.sdk}; this fdash implements ${offer.sdkVersions.join(", ") || "no SDK version"}`,
     );
+  }
+  const named = [...manifest.capabilities.requires, ...manifest.capabilities.uses];
+  for (const operation of contributes.operations) {
+    if (operation.download === undefined) continue;
+    if (operation.output !== "file") {
+      problems.push(`operation '${operation.id}' has the download role but does not write one file`);
+    }
+    if (!named.includes("operation.download")) {
+      problems.push(
+        `operation '${operation.id}' has the download role without the capability operation.download`,
+      );
+    }
   }
   const missing = manifest.capabilities.requires.filter((name) => !offer.capabilities.includes(name));
   if (missing.length > 0)

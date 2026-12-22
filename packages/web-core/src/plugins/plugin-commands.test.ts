@@ -4,6 +4,7 @@ import { CommandRegistry } from "../commands/command-registry.ts";
 import { FILE_MENU_COMMAND_IDS, type MenuState, menuCommandIds } from "../commands/menus.ts";
 import { pluginCommandId } from "../commands/plugin-command-id.ts";
 import { entryRows, nameCollator, rootRows, viewEntries, withParentRow } from "../listing/listing-view.ts";
+import { ENABLED_MODULES } from "../modules/registry.ts";
 import { workspaceReducer } from "../workspace/workspace.ts";
 import { createWorkspace, DEFAULT_TAB_DEFAULTS, type WorkspaceState } from "../workspace/workspace-state.ts";
 import {
@@ -124,12 +125,13 @@ describe("plugin commands", () => {
       lookOf: (id) => ({ titleKey: id, icon: "command", fromPlugin: true }),
       pluginCommandIds: ids,
     };
-    expect(menuCommandIds("file", state)).toEqual([...FILE_MENU_COMMAND_IDS, "plugin.checksum.run"]);
+    // Without the entries feature modules add (each module tests its own place).
+    const moduleIds = new Set(ENABLED_MODULES.menus.map((entry) => entry.commandId));
+    const file = (current: MenuState) => menuCommandIds("file", current).filter((id) => !moduleIds.has(id));
+    expect(file(state)).toEqual([...FILE_MENU_COMMAND_IDS, "plugin.checksum.run"]);
     expect(menuCommandIds("more", state)).toEqual(["plugin.checksum.run"]);
     expect(menuCommandIds("tab", state)).not.toContain("plugin.checksum.run");
-    expect(menuCommandIds("file", { ...state, isEnabled: (id) => !id.startsWith("plugin.") })).toEqual(
-      FILE_MENU_COMMAND_IDS,
-    );
+    expect(file({ ...state, isEnabled: (id) => !id.startsWith("plugin.") })).toEqual(FILE_MENU_COMMAND_IDS);
   });
 
   it("shows a command only where its when clause holds; its key does nothing elsewhere", async () => {
@@ -165,10 +167,12 @@ describe("plugin commands", () => {
       lookOf: (id) => ({ titleKey: id, icon: "command", fromPlugin: true }),
       pluginCommandIds: pluginMenuCommandIds(registry.all()),
     });
-    expect(menuCommandIds("file", state(context()))).toEqual(FILE_MENU_COMMAND_IDS);
+    // The core's Download is listed only where it runs (not in this registry).
+    const core = FILE_MENU_COMMAND_IDS.filter((id) => id !== "entry.download");
+    expect(menuCommandIds("file", state(context()))).toEqual(core);
     dispatch({ type: "setCursor", name: "c.zip" });
     expect(registry.isEnabled(unpack, context())).toBe(true);
-    expect(menuCommandIds("file", state(context()))).toEqual([...FILE_MENU_COMMAND_IDS, unpack]);
+    expect(menuCommandIds("file", state(context()))).toEqual([...core, unpack]);
     expect(registry.available(context()).map((command) => command.id)).toEqual([unpack]);
   });
 });

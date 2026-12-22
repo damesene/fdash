@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import { testPath as p } from "@fdash/application/testing";
 import {
+  createDownloadJob,
   createPlan,
   createPlanJob,
   createUploadJob,
@@ -309,7 +310,7 @@ describe("SqliteJobRepository", () => {
     }
     const raw = db.connection.prepare("SELECT label, label_json FROM jobs WHERE id = 'l1'").get();
     expect(raw?.label).toBe("");
-    expect(String(raw?.label_json)).toContain('"schemaVersion":2');
+    expect(String(raw?.label_json)).toContain('"schemaVersion":3');
   });
 
   it("reads a label of format version 1 (before upload jobs) and stores an upload job with its label", async () => {
@@ -333,6 +334,26 @@ describe("SqliteJobRepository", () => {
     };
     unwrap(await repository.save(upload));
     expect(unwrap(await repository.get(upload.id))).toEqual(upload);
+  });
+
+  it("reads a label of format version 2 (before download jobs) and stores a download job with its label", async () => {
+    unwrap(await repository.save(planJob("v2")));
+    const v2 = JSON.stringify({ schemaVersion: 2, kind: "delete", items: { names: ["a.txt"], count: 1 } });
+    db.connection.prepare("UPDATE jobs SET label_json = ? WHERE id = 'v2'").run(v2);
+    expect(unwrap(await repository.get("v2" as JobId)).label).toEqual({
+      kind: "delete",
+      items: { names: ["a.txt"], count: 1 },
+    });
+    const run = {
+      pluginId: "archive-zip",
+      operationId: "pack",
+      sources: [p("/media/in/photos"), p("/media/in/b.txt")],
+      fileName: "in.zip" as EntryName,
+      mime: "application/zip",
+    };
+    const download = unwrap(createDownloadJob({ id: "dl" as JobId, ownerId: alice, run, now: 1 }));
+    unwrap(await repository.save(download));
+    expect(unwrap(await repository.get(download.id))).toEqual(download);
   });
 
   it("reads the text label of a version 4 database as a text label and stores structured ones from now on", async () => {

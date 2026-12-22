@@ -20,6 +20,7 @@ import type {
 } from "./core-module.ts";
 import { EDGE_SWIPE_MODULE } from "./edge-swipe/index.ts";
 import { FILTER_MODULE } from "./filter/index.ts";
+import { FOLDER_DOWNLOAD_MODULE } from "./folder-download/index.ts";
 import { JOB_TIMES_MODULE } from "./job-times/index.ts";
 import { PULL_TO_REFRESH_MODULE } from "./pull-to-refresh/index.ts";
 import { RETRY_MODULE } from "./retry/index.ts";
@@ -35,6 +36,7 @@ export const MODULE_REGISTRY: Readonly<Record<string, ModuleEntry>> = {
   "command-categories": { module: COMMAND_CATEGORIES_MODULE, enabled: true },
   "pull-to-refresh": { module: PULL_TO_REFRESH_MODULE, enabled: true },
   "edge-swipe": { module: EDGE_SWIPE_MODULE, enabled: true },
+  "folder-download": { module: FOLDER_DOWNLOAD_MODULE, enabled: true },
 };
 
 /** What the enabled modules of a registry contribute together. */

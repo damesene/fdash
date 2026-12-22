@@ -21,6 +21,8 @@ export interface ActionBarContribution {
   readonly commandId: string;
   /** The list item it follows; at the end when that item is not in the list. */
   readonly after: string;
+  /** Shown only while it can run (on the bar and in More), like a plugin's command. */
+  readonly onlyWhenEnabled?: boolean;
 }
 
 /**

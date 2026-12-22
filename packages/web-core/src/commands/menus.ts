@@ -8,6 +8,7 @@ import {
   type ActionBarItem,
   type ActionBarMenu,
   actionBar,
+  LISTED_ONLY_WHEN_ENABLED,
   SELECTION_MENU_COMMAND_IDS,
   SORT_COMMAND_IDS,
 } from "./action-bar.ts";
@@ -114,15 +115,11 @@ const FIXED_MENUS: Readonly<Record<FixedMenu, readonly string[]>> = {
   selection: withModuleMenuEntries("selection", SELECTION_MENU_COMMAND_IDS),
 };
 
-/** Module entries listed only while they can run (`MenuContribution.onlyWhenEnabled`). */
-const ONLY_WHEN_ENABLED: ReadonlySet<string> = new Set(
-  ENABLED_MODULES.menus.filter((entry) => entry.onlyWhenEnabled === true).map((entry) => entry.commandId),
-);
-
 /**
  * The commands a menu lists, in order: the core's with the modules' entries, then the plugins'
  * (`pluginCommandIds`). A module entry marked `onlyWhenEnabled` is listed only where it can run
- * (of a module's "Bookmark this folder" and "Remove bookmark" only the one that applies); a plugin
+ * (of a module's "Bookmark this folder" and "Remove bookmark" only the one that applies), and so
+ * is the core's Download (`LISTED_ONLY_WHEN_ENABLED`); a plugin
  * command only where it can run (its `when` clause holds, ADR-0025: an Unpack on a text file is
  * hidden, not shown disabled); other commands are listed even when they cannot run now (shown
  * disabled).
@@ -162,7 +159,7 @@ function menuParts(
         )
       : FIXED_MENUS[menu];
   return {
-    core: core.filter((id) => !ONLY_WHEN_ENABLED.has(id) || state.isEnabled(id)),
+    core: core.filter((id) => !LISTED_ONLY_WHEN_ENABLED.has(id) || state.isEnabled(id)),
     plugins,
   };
 }

@@ -1,3 +1,4 @@
+import type { PluginDto } from "@fdash/contracts";
 import type { CommandRegistry, ListingNarrowing, PanelIndex, Row, TabState } from "@fdash/web-core";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -38,6 +39,8 @@ interface ShellServices {
   readonly commandState: ModuleHost["commandState"];
   readonly notify: ModuleHost["notify"];
   readonly jobs: ModuleHost["jobs"];
+  readonly plugins: ModuleHost["plugins"];
+  readonly download: ModuleHost["download"];
 }
 
 /** The modules running in the shell, through their extension points. */
@@ -99,6 +102,8 @@ export function useModules(
       client,
       jobs: () => services.current?.jobs() ?? [],
       reloadJobs: () => void queryClient.invalidateQueries({ queryKey: jobsQueryKey }),
+      plugins: () => services.current?.plugins() ?? [],
+      download: (url) => services.current?.download(url),
     };
     return (modules ?? enabledWebModules()).map((module) => module.create(host));
   });
@@ -161,11 +166,15 @@ export interface ModuleShell {
   readonly rowsRef: RefObject<readonly [readonly Row[], readonly Row[]]>;
   readonly focusList: (panel: PanelIndex) => void;
   readonly notify: (message: string, tone?: "info" | "error") => void;
+  /** The installed plugins (`usePlugins`). */
+  readonly plugins: { readonly list: readonly PluginDto[] };
+  /** Has the browser download a URL (`Platform.download`). */
+  readonly download: (url: string) => void;
 }
 
 /** Binds the shell's services to the modules and registers their commands while the shell runs. */
 export function useModuleShell(modules: Modules, shell: ModuleShell): void {
-  const { store, rowsRef, focusList, run, registry, context, notify } = shell;
+  const { store, rowsRef, focusList, run, registry, context, notify, plugins, download } = shell;
   modules.services.current = {
     run,
     focusList: (panel, options) => focusPanelList(store, rowsRef.current[panel], panel, options, focusList),
@@ -175,6 +184,8 @@ export function useModuleShell(modules: Modules, shell: ModuleShell): void {
     }),
     notify,
     jobs: () => context().jobs,
+    plugins: () => plugins.list,
+    download,
   };
   useEffect(() => {
     const unregister = modules.instances.flatMap((instance) =>

@@ -10,6 +10,8 @@ export const COMMAND_ICONS = [
   "openInNewTab",
   "contextMenu",
   "download",
+  "downloadItems",
+  "downloadAs",
   "upload",
   "newFolder",
   "rename",

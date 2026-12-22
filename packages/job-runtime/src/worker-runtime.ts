@@ -25,10 +25,10 @@ import {
   type WorkerToSupervisor,
 } from "@fdash/contracts";
 import { domainError, type JobResult, type StepRef } from "@fdash/domain";
-import { runCleanupJob } from "./cleanup-job.ts";
+import { executeJob } from "./execute-job.ts";
 import type { ExecutionOutcome, ExecutionReporter } from "./executor/types.ts";
 import { type NewQuestion, PendingQuestions } from "./pending-questions.ts";
-import { runPlanJob } from "./plan-job.ts";
+import type { SandboxEnvironment } from "./plugin-sandbox/plan-sandboxes.ts";
 import { pluginTaskResult } from "./plugin-task/plugin-task-result.ts";
 import { StoreRequests } from "./plugin-task/store-requests.ts";
 
@@ -207,63 +207,50 @@ export class WorkerRuntime {
     this.#finish(WORKER_EXIT_CODES.completed);
   }
 
-  async #execute(job: WorkerJob, completed: ReadonlySet<StepRef>): Promise<ExecutionOutcome> {
-    if (job.kind === "cleanup") {
-      return runCleanupJob(
-        job,
-        this.#options.roots(job.roots),
-        this.#abort.signal,
-        (interruptedJobId, removed) =>
-          this.#send({
-            type: "log",
-            level: "info",
-            message: "Removed partial files of an interrupted job",
-            fields: { interruptedJobId, removed },
-          }),
-      );
-    }
+  #execute(job: WorkerJob, completed: ReadonlySet<StepRef>): Promise<ExecutionOutcome> {
     if (job.kind === "pluginTask") throw new Error("plugin tasks run in #runPluginTask");
-    const { spawn, setTimeout, clearTimeout } = this.#options;
-    return runPlanJob(job, {
+    return executeJob(job, {
       roots: this.#options.roots(job.roots),
       completed,
       signal: this.#abort.signal,
-      reporter: this.#reporter(),
       clock: { now: () => this.#options.timers.now() },
-      sandboxes:
-        spawn === undefined || setTimeout === undefined || clearTimeout === undefined
-          ? undefined
-          : {
-              spawn,
-              setTimeout,
-              clearTimeout,
-              log: (pluginId, level, message) =>
-                this.#send({ type: "log", level, message, fields: { pluginId } }),
-            },
+      send: (message) => this.#send(message),
+      reporter: this.#reporter(),
+      sandboxes: this.#sandboxes(),
+      openStream: () => this.#options.channel.openStream(),
     });
   }
 
-  async #runPluginTask(job: Extract<WorkerJob, { kind: "pluginTask" }>): Promise<void> {
+  /** How plugin sandboxes start in this worker; `undefined` when it cannot start processes. */
+  #sandboxes(): Omit<SandboxEnvironment, "signal"> | undefined {
     const { spawn, setTimeout, clearTimeout } = this.#options;
+    if (spawn === undefined || setTimeout === undefined || clearTimeout === undefined) return undefined;
+    return {
+      spawn,
+      setTimeout,
+      clearTimeout,
+      log: (pluginId, level, message) => this.#send({ type: "log", level, message, fields: { pluginId } }),
+    };
+  }
+
+  async #runPluginTask(job: Extract<WorkerJob, { kind: "pluginTask" }>): Promise<void> {
+    const sandboxes = this.#sandboxes();
     const result = await pluginTaskResult(
       job,
-      spawn === undefined || setTimeout === undefined || clearTimeout === undefined
+      sandboxes === undefined
         ? undefined
         : {
-            spawn,
+            ...sandboxes,
             roots: this.#options.roots(job.roots),
             signal: this.#abort.signal,
             now: () => this.#options.timers.now(),
-            setTimeout,
-            clearTimeout,
             progress: (progress) => this.#send({ type: "progress", progress: progressToDto(progress) }),
             ask: async (question) => {
               const answer = await this.#ask(question);
               return answer !== undefined && "choice" in answer ? answer : undefined;
             },
             store: (request) => this.#store.request(request),
-            log: (level, message) =>
-              this.#send({ type: "log", level, message, fields: { pluginId: job.task.pluginId } }),
+            log: (level, message) => sandboxes.log(job.task.pluginId, level, message),
           },
     );
     this.#store.close();

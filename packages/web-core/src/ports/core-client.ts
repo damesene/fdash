@@ -255,6 +255,16 @@ export interface CoreClient {
     options?: CallOptions,
   ): Promise<ClientResult<RouteResponse<typeof routes.createUploadJob>>>;
   /**
+   * Creates a download job (ADR-0033): `sources` packed into one file by a plugin operation of the
+   * download role. Nothing runs until the browser fetches {@link downloadJobUrl}.
+   */
+  createDownloadJob(
+    request: RouteBody<typeof routes.createDownloadJob>,
+    options?: CallOptions,
+  ): Promise<ClientResult<RouteResponse<typeof routes.createDownloadJob>>>;
+  /** URL of a download job's file; fetching it starts the job, closing it cancels the job. */
+  downloadJobUrl(id: string): string;
+  /**
    * Streams file `index` of upload job `id` (in the order given when it was created); the file
    * comes from `Platform.pickFiles`, a drop or a share. Answers the job after the file.
    */

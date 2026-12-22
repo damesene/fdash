@@ -13,6 +13,7 @@ import type { CoreEvent } from "../events.ts";
 import type { JobAnswer } from "../jobs.ts";
 import type { PluginTaskSupport } from "../plugins/plugin-tasks.ts";
 import type { Clock } from "../ports/clock.ts";
+import type { DownloadScheduler } from "../ports/download-scheduler.ts";
 import type { EventPublisher } from "../ports/event-publisher.ts";
 import type { JobRepository } from "../ports/job-repository.ts";
 import type { JobScheduler, LiveJob } from "../ports/job-scheduler.ts";
@@ -20,14 +21,16 @@ import type { Logger } from "../ports/logger.ts";
 import type { UploadScheduler } from "../ports/upload-scheduler.ts";
 import type { WorkerEvent, WorkerPool } from "../ports/worker-pool.ts";
 import type { RestartJobs } from "../restart-coordinator.ts";
+import { DownloadJobs } from "./download-jobs.ts";
 import { JobDrafts } from "./job-drafts.ts";
 import { recoverJobs } from "./job-recovery.ts";
 import { hasRoom, type Lane, laneOf, rootsOf } from "./job-rules.ts";
 import { JobSaver } from "./job-saver.ts";
+import { cancelInMemory, interruptAll, type JobsInMemory } from "./job-stops.ts";
 import { RestartHold } from "./restart-hold.ts";
 import { applyWorkerEvent, finishRunningJob, type RunningJob } from "./running-job.ts";
 import { UploadJobs } from "./upload-jobs.ts";
-import { answerRunningJob, startWorker } from "./worker-start.ts";
+import { answerRunningJob, launchJob } from "./worker-start.ts";
 
 export interface JobCoordinatorLimits {
   /** Jobs running at once in the normal lane (brief 7.2, default 4). */
@@ -68,9 +71,11 @@ export class JobCoordinator implements JobScheduler, RestartJobs {
   readonly #deps: JobCoordinatorDeps;
   readonly #queued: Job[] = [];
   readonly #running = new Map<JobId, RunningJob>();
+  readonly #inMemory: JobsInMemory = { queued: this.#queued, running: this.#running };
   readonly #saver: JobSaver;
   readonly #drafts: JobDrafts;
   readonly #uploads: UploadJobs;
+  readonly #downloads: DownloadJobs;
   #chain: Promise<unknown> = Promise.resolve();
   /** A restart is scheduled or in progress: queued jobs wait (brief 8.4). */
   readonly #hold = new RestartHold();
@@ -94,11 +99,24 @@ export class JobCoordinator implements JobScheduler, RestartJobs {
       (work) => this.#serial(work),
       () => this.#hold.held,
     );
+    this.#downloads = new DownloadJobs(deps.clock, this.#saver, (work) => this.#serial(work), {
+      enqueue: async (job) => {
+        this.#queued.push(job);
+        await this.#pump();
+      },
+      cancel: (id) => this.cancel(id),
+      held: () => this.#hold.held,
+    });
   }
 
   /** Upload jobs (ADR-0029): their states, on this coordinator's chain, without a worker. */
   get uploads(): UploadScheduler {
     return this.#uploads;
+  }
+
+  /** Download jobs (ADR-0033): unclaimed until their browser fetches them, then run in a worker. */
+  get downloads(): DownloadScheduler {
+    return this.#downloads;
   }
 
   /** Startup recovery (brief 7.4, {@link recoverJobs}), then the recovered queue is started. */
@@ -198,24 +216,10 @@ export class JobCoordinator implements JobScheduler, RestartJobs {
     return this.#serial(async () => {
       const upload = await this.#uploads.cancelOnChain(id);
       if (upload !== undefined) return upload;
-      const at = this.#queued.findIndex((job) => job.id === id);
-      const queuedJob = this.#queued[at];
-      if (queuedJob !== undefined) {
-        const cancelled = await this.#saver.transitionAndSave(queuedJob, "cancelled");
-        if (!cancelled.ok) return cancelled;
-        this.#queued.splice(at, 1);
-        return ok();
-      }
-      const running = this.#running.get(id);
-      if (running !== undefined) {
-        if (running.job.status === "cancelling") return ok();
-        const moved = await this.#saver.transitionAndSave(running.job, "cancelling");
-        if (!moved.ok) return moved;
-        running.job = moved.value;
-        running.question = undefined;
-        running.handle?.cancel("user");
-        return ok();
-      }
+      const download = await this.#downloads.cancelOnChain(id);
+      if (download !== undefined) return download;
+      const inMemory = await cancelInMemory(id, this.#inMemory, this.#saver, (job) => this.#ended(job));
+      if (inMemory !== undefined) return inMemory;
       // Not in memory: a draft or an interrupted job is discarded; anything else is refused.
       const stored = await this.#saver.load(id);
       if (!stored.ok) return stored;
@@ -238,13 +242,7 @@ export class JobCoordinator implements JobScheduler, RestartJobs {
 
   interruptRunning(): Promise<void> {
     return this.#serial(async () => {
-      const running = [...this.#running.values()];
-      // Removed first, so the exit each kill causes is not taken for a crash.
-      this.#running.clear();
-      await Promise.all(
-        running.flatMap((entry) => (entry.handle === undefined ? [] : [entry.handle.kill()])),
-      );
-      for (const entry of running) await this.#saver.settleAndRemember(entry.job, "interrupted");
+      for (const job of await interruptAll(this.#inMemory, this.#saver)) this.#ended(job);
     });
   }
 
@@ -261,7 +259,7 @@ export class JobCoordinator implements JobScheduler, RestartJobs {
     if (running === undefined) {
       const held = this.#hold.live(this.#queued, id);
       if (held !== undefined) return held;
-      const current = this.#uploads.current(id) ?? this.#saver.unsaved(id);
+      const current = this.#uploads.current(id) ?? this.#downloads.current(id) ?? this.#saver.unsaved(id);
       return current === undefined ? undefined : { job: current };
     }
     return running.question === undefined
@@ -295,6 +293,7 @@ export class JobCoordinator implements JobScheduler, RestartJobs {
       this.#running.get(id)?.job ??
       this.#queued.find((job) => job.id === id) ??
       this.#uploads.current(id) ??
+      this.#downloads.current(id) ??
       this.#saver.unsaved(id)
     );
   }
@@ -305,9 +304,11 @@ export class JobCoordinator implements JobScheduler, RestartJobs {
     for (let index = 0; index < this.#queued.length; ) {
       const job = this.#queued[index];
       if (job === undefined) break;
+      // A download's lane and roots follow from what it runs (its plugin operation).
+      const planned = this.#downloads.planned(job);
       // Without fast-lane slots, small plans share the normal lane instead of waiting forever.
-      const lane = this.#deps.limits.fastLaneSlots > 0 ? laneOf(job) : "normal";
-      const roots = rootsOf(job);
+      const lane = this.#deps.limits.fastLaneSlots > 0 ? laneOf(planned) : "normal";
+      const roots = rootsOf(planned);
       const fits = hasRoom(lane, roots, this.#running.values(), this.#deps.limits);
       if (!fits) {
         index += 1;
@@ -324,39 +325,38 @@ export class JobCoordinator implements JobScheduler, RestartJobs {
   }
 
   /** False when the job could not be marked running and must stay queued. */
-  async #launch(job: Job, lane: Lane, roots: ReadonlySet<string>): Promise<boolean> {
-    const moved = await this.#saver.transitionAndSave(job, "running");
-    if (!moved.ok) return false;
-    const entry: RunningJob = {
-      job: moved.value,
-      lane,
-      roots,
-      handle: undefined,
-      question: undefined,
-      result: undefined,
-    };
-    this.#running.set(job.id, entry);
-    const started = await startWorker(entry, this.#deps, this.#saver, (event) => {
-      void this.#serial(() => this.#onWorkerEvent(job.id, event));
+  #launch(job: Job, lane: Lane, roots: ReadonlySet<string>): Promise<boolean> {
+    const run = this.#downloads.run(job.id);
+    return launchJob(job, lane, roots, {
+      deps: this.#deps,
+      saver: this.#saver,
+      running: this.#running,
+      onEvent: (event) => void this.#serial(() => this.#onWorkerEvent(job.id, event)),
+      ended: (ended) => this.#ended(ended),
+      download: (planned) =>
+        run === undefined ? undefined : { run, planned: this.#downloads.planned(planned) },
     });
-    if (!started.ok) {
-      this.#running.delete(job.id);
-      await this.#saver.settleAndRemember(entry.job, "failed", started.error);
-      return true;
-    }
-    entry.handle = started.value;
-    return true;
   }
 
   async #onWorkerEvent(id: JobId, event: WorkerEvent): Promise<void> {
     const running = this.#running.get(id);
     if (running === undefined) return;
+    if (event.type === "download") {
+      this.#downloads.offer(id, event.stream);
+      return;
+    }
     if (event.type !== "exited") {
       await applyWorkerEvent(running, event, this.#deps, this.#saver);
       return;
     }
     this.#running.delete(id);
-    await finishRunningJob(running, event, this.#deps, this.#saver);
+    const finished = await finishRunningJob(running, event, this.#deps, this.#saver);
+    if (finished !== undefined) this.#ended(finished);
     await this.#pump();
+  }
+
+  /** A job ended: a download's file that has not come never will (ADR-0033). */
+  #ended(job: Job): void {
+    if (job.kind === "download") this.#downloads.ended(job);
   }
 }

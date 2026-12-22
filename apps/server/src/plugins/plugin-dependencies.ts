@@ -46,6 +46,8 @@ const OFFERED_CAPABILITIES: readonly string[] = [
   "jobs.drafts",
   // M5 layer 5: pages in sandboxed iframes talking over `postMessage` (brief 8.7).
   "frame.v1",
+  // ADR-0033: operations with the `download` role stream their file to a browser.
+  "operation.download",
 ];
 
 const PLUGIN_OFFER: PluginHostOffer = {

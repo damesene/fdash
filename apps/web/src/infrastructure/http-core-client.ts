@@ -324,6 +324,14 @@ export class HttpCoreClient implements CoreClient {
     return this.#caller.call(routes.createUploadJob, { body: request, signal: options.signal });
   }
 
+  createDownloadJob(request: RouteBody<typeof routes.createDownloadJob>, options: CallOptions = {}) {
+    return this.#caller.call(routes.createDownloadJob, { body: request, signal: options.signal });
+  }
+
+  downloadJobUrl(id: string): string {
+    return `${this.#baseUrl}${API_PREFIX}/jobs/${encodeURIComponent(id)}/download`;
+  }
+
   async sendUploadFile(id: string, index: number, file: UploadFile, options: CallOptions = {}) {
     if (!(file instanceof Blob)) {
       return { ok: false as const, error: { kind: "protocol" as const, message: "Not a browser file" } };

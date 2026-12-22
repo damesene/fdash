@@ -386,8 +386,12 @@ export interface MountInfo {
   root?: Listing | undefined;
 }
 
-/** From the manifest's `output` of the operation. */
-export type OutputKind = "file" | "directory";
+/**
+ * From the manifest's `output` of the operation.
+ *
+ * - `download`: The operation packs its inputs into one file the core streams to a browser (API 0.3, the manifest's `download` role, capability `operation.download`, ADR-0033). `outputs` holds one path that is only the file name: `root-id` empty, no mount steps, the name as its one segment. The plugin writes it with `outputs.begin` like a file output; `outputs.mkdir` fails.
+ */
+export type OutputKind = "file" | "directory" | "download";
 
 export interface OperationRequest {
   operationId: string;

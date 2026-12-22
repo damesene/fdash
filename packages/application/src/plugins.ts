@@ -37,6 +37,8 @@ export interface PluginView extends Plugin {
   readonly viewers: readonly PluginViewerDeclaration[];
   /** File types with icons it contributes (OQ-7); none for an invalid manifest. */
   readonly fileTypes: readonly PluginFileTypeDeclaration[];
+  /** Download formats: its operations with the `download` role (ADR-0033); none for an invalid manifest. */
+  readonly downloads: readonly (PluginDownloadRole & { readonly operationId: string })[];
 }
 
 /** A viewer page (brief 8.6, 8.7): the files it opens, and its page in the plugin folder. */
@@ -205,4 +207,15 @@ export interface PluginOperationDeclaration {
   /** Kind of each declared output; feeds `pluginOutputKind` of the plan validator. */
   readonly output: "file" | "directory";
   readonly inputSchema: unknown;
+  /** Its download role (ADR-0033): the operation packs its inputs into one file of this type. */
+  readonly download?: PluginDownloadRole;
+}
+
+/** What a download format is (manifest `operations[].download`, ADR-0033). */
+export interface PluginDownloadRole {
+  /** Names the format in "Download as…" ("Zip archive"). */
+  readonly label: string;
+  /** Ends the file name (`.zip`). */
+  readonly extension: string;
+  readonly mime: string;
 }

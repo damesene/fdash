@@ -57,6 +57,28 @@ describe("manifest rules beyond the schema", () => {
     ]);
   });
 
+  it("gives the download role only to an operation writing one file, of a plugin naming the capability", () => {
+    const download = { label: "Zip archive", extension: ".zip", mime: "application/zip" };
+    const manifest = testPluginManifest("acme-zip", {
+      contributes: {
+        ...base.contributes,
+        operations: [
+          { id: "pack", title: "Pack", output: "file", download },
+          { id: "unpack", title: "Unpack", output: "directory", download },
+        ],
+      },
+    });
+    expect(checkManifest(manifest, offer)).toEqual([
+      "operation 'pack' has the download role without the capability operation.download",
+      "operation 'unpack' has the download role but does not write one file",
+      "operation 'unpack' has the download role without the capability operation.download",
+    ]);
+    const declared = { ...manifest, capabilities: { requires: [], uses: ["operation.download"] } };
+    expect(checkManifest(declared, offer)).toEqual([
+      "operation 'unpack' has the download role but does not write one file",
+    ]);
+  });
+
   it("checks the SDK range against the implemented SDK versions", () => {
     expect(checkManifest(testPluginManifest("a", { sdk: "^0.2.0" }), offer)).toEqual([
       "requires SDK ^0.2.0; this fdash implements 0.1.0",

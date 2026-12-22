@@ -4,6 +4,7 @@ import {
   ErrorBodySchema,
   ErrorCodeSchema,
   IdSchema,
+  PathSegmentSchema,
   RootIdSchema,
   VfsPathSchema,
 } from "../common.ts";
@@ -21,7 +22,7 @@ import { PlanSchema } from "../plans.ts";
  * Messages between the server (supervisor side) and a job worker process over the IPC channel.
  * Both sides validate every message; an invalid message is a protocol error and the worker is killed.
  */
-export const WORKER_PROTOCOL_VERSION = 4;
+export const WORKER_PROTOCOL_VERSION = 5;
 
 /**
  * The `protocolVersion` a peer announces in its first message (`ready` from the worker, `start`
@@ -88,8 +89,11 @@ export const WorkerPluginCodeSchema = z.object({
   directory: z.string().min(1),
   /** Server entry module, relative to `directory`. */
   serverEntry: z.string().min(1),
-  /** What each of the plugin's operations writes (manifest `output`), by operation id. */
-  operationOutputs: z.record(z.string(), z.enum(["file", "directory"])).optional(),
+  /**
+   * What each of the plugin's operations writes (manifest `output`), by operation id; `download`
+   * for the operation a download job runs (its role, ADR-0033).
+   */
+  operationOutputs: z.record(z.string(), z.enum(["file", "directory", "download"])).optional(),
   /** Full ids of the plugin's VFS providers (`<pluginId>.<id>`). */
   providers: z.array(z.string().min(1)).optional(),
 });
@@ -200,6 +204,28 @@ export const WorkerJobSchema = z.discriminatedUnion("kind", [
     sandbox: WorkerPluginSandboxSchema,
     hello: WorkerHelloSchema,
   }),
+  /**
+   * A download (ADR-0033): the worker runs `operation` (a plugin operation of the `download` role)
+   * in a plugin sandbox, with `inputs` as its only readable items, and forwards the one file it
+   * writes, named `fileName`, on a binary stream announced with `download`. `plugins` holds the
+   * operation's plugin and the providers of mounts the inputs lie in.
+   */
+  z.strictObject({
+    kind: z.literal("download"),
+    id: IdSchema,
+    attempt: z.int().positive(),
+    operation: z.object({
+      pluginId: z.string().min(1),
+      operationId: z.string().min(1),
+      inputs: z.array(VfsPathSchema).min(1),
+    }),
+    fileName: PathSegmentSchema,
+    roots: z.array(WorkerRootSchema).min(1),
+    plugins: z.array(WorkerPluginCodeSchema).min(1),
+    sandbox: WorkerPluginSandboxSchema,
+    hello: WorkerHelloSchema,
+    caller: RuntimeCallerSchema,
+  }),
 ]);
 
 export const SupervisorToWorkerSchema = z.discriminatedUnion("type", [
@@ -283,6 +309,12 @@ export const WorkerToSupervisorSchema = z.discriminatedUnion("type", [
     createdDirectories: z.array(VfsPathSchema).optional(),
   }),
   z.object({ type: z.literal("stepsDone"), steps: z.array(WorkerStepSchema).min(1) }),
+  /**
+   * The file of a download job begins (ADR-0033): its bytes follow on binary stream `stream` of this
+   * link, which ends normally when the file is complete and aborts when the job fails or is
+   * cancelled. At most one per job.
+   */
+  z.object({ type: z.literal("download"), stream: z.int().nonnegative() }),
   z.object({ type: z.literal("question"), question: JobQuestionSchema }),
   z.object({
     type: z.literal("log"),

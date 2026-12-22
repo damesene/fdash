@@ -125,6 +125,30 @@ describe("HttpCoreClient jobs and plans", () => {
     });
   });
 
+  it("creates a download job and names the URL that streams its file (API 4.3.0)", async () => {
+    const job = {
+      id: "d1",
+      kind: "download",
+      status: "queued",
+      label: { kind: "download", items: { names: ["photos"], count: 1 }, fileName: "photos.zip" },
+      progress: { phase: "scanning", bytesDone: 0, itemsDone: 0 },
+      createdAt: 1,
+      attempt: 1,
+    };
+    const fake = server([{ status: 200, body: job }]);
+    const client = new HttpCoreClient({ fetch: fake.fetch, newKey });
+    const request = {
+      sources: [{ rootId: "media", segments: ["photos"] }],
+      pluginId: "archive-zip",
+      operationId: "pack",
+    };
+    expect(await client.createDownloadJob(request)).toMatchObject({ ok: true, value: { kind: "download" } });
+    expect(fake.calls[0]?.init.method).toBe("POST");
+    expect(fake.calls[0]?.url).toBe("/api/v1/jobs/download");
+    expect(JSON.parse(fake.calls[0]?.init.body as string)).toEqual(request);
+    expect(client.downloadJobUrl("d1")).toBe("/api/v1/jobs/d1/download");
+  });
+
   it("uploads a plugin package as raw bytes and manages plugins and the restart (API 4.2.0)", async () => {
     const restart = { status: "idle", pendingChanges: false, runningJobs: 0, startId: "s" };
     const staged = {

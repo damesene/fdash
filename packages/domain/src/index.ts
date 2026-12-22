@@ -1,5 +1,15 @@
 export type { Brand } from "./brand.ts";
 export { CONFLICT_POLICIES, type ConflictPolicy, type ConflictResolution, numberedName } from "./conflict.ts";
+export {
+  createDownloadJob,
+  type DownloadInterruption,
+  type DownloadRun,
+  downloadFileName,
+  downloadInterrupted,
+  downloadLabel,
+  downloadPlan,
+  MAX_DOWNLOAD_ITEMS,
+} from "./download-job.ts";
 export type { DirectoryListing, Entry, EntryKind } from "./entry.ts";
 export {
   displayName,

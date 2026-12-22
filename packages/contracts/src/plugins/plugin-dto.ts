@@ -87,6 +87,17 @@ export const PluginFileTypeSchema = z.object({
   badge: z.string().min(1).max(4).optional(),
 });
 
+/**
+ * A download format the plugin offers (ADR-0033, API 4.3.0): its operation with the `download`
+ * role, the label "Download as…" shows, the extension of the file name and its MIME type.
+ */
+export const PluginDownloadSchema = z.object({
+  operationId: z.string().min(1),
+  label: z.string().min(1),
+  extension: z.string().regex(/^(?:\.[a-z0-9]+)+$/),
+  mime: z.string().min(3).max(255),
+});
+
 export const PluginSchema = z.object({
   id: z.string().min(1),
   /** From the manifest; the id when the manifest could not be read. */
@@ -110,6 +121,8 @@ export const PluginSchema = z.object({
   viewers: z.array(PluginViewerSchema).optional(),
   /** File types with icons (API 4.1.0, OQ-7); absent when it contributes none. */
   fileTypes: z.array(PluginFileTypeSchema).optional(),
+  /** Download formats (API 4.3.0, ADR-0033); absent when it offers none. */
+  downloads: z.array(PluginDownloadSchema).optional(),
 });
 
 export const ListPluginsResponseSchema = z.object({
@@ -241,5 +254,6 @@ export type PluginCommandDto = z.infer<typeof PluginCommandSchema>;
 export type PluginCategoryDto = z.infer<typeof PluginCategorySchema>;
 export type PluginViewerDto = z.infer<typeof PluginViewerSchema>;
 export type PluginFileTypeDto = z.infer<typeof PluginFileTypeSchema>;
+export type PluginDownloadDto = z.infer<typeof PluginDownloadSchema>;
 export type InvokePluginCommandRequestDto = z.infer<typeof InvokePluginCommandRequestSchema>;
 export type PluginCommandResultDto = z.infer<typeof PluginCommandResultSchema>;

@@ -74,6 +74,8 @@ export interface OperationIo {
   /** A sink for the file, or `undefined` when the conflict policy skips it. */
   begin(path: VfsPath, mtimeMs: number | undefined): Promise<Result<OutputSink | undefined, DomainError>>;
   progress(update: { readonly bytesTotal?: number; readonly itemsTotal?: number }): void;
+  /** Bytes of the inputs the plugin read (a download job's progress, ADR-0033). */
+  readonly inputBytes?: (bytes: number) => void;
 }
 
 export type ExecutionOutcome =

@@ -2,6 +2,7 @@ export type { AccessAction, AccessPolicy, AccessResource } from "./access-policy
 export type { ApplicationLifecycle } from "./application-lifecycle.ts";
 export type { CancellationSignal } from "./cancellation-signal.ts";
 export type { Clock } from "./clock.ts";
+export type { DownloadFile, DownloadScheduler } from "./download-scheduler.ts";
 export type { EventPublisher } from "./event-publisher.ts";
 export type { FileWatcher, Unsubscribe } from "./file-watcher.ts";
 export type { IdGenerator } from "./id-generator.ts";
@@ -67,6 +68,7 @@ export type {
   WriteOptions,
 } from "./vfs-provider.ts";
 export type {
+  DownloadLaunch,
   PlanPlugin,
   PlanPluginsLaunch,
   PluginTaskLaunch,

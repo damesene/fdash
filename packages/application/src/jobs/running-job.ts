@@ -87,27 +87,31 @@ export async function applyWorkerEvent(
     case "result":
       running.result = event;
       return;
+    case "download":
+      // Handed to the download jobs by the coordinator before this is called.
+      event.stream.cancel();
+      return;
   }
 }
 
 /**
  * Settles a job whose worker exited: the outcome follows from its result and the exit, and a
- * plugin task's output is completed by its plugin first.
+ * plugin task's output is completed by its plugin first. Answers the job as it ended (`undefined`
+ * when the transition was invalid).
  */
 export async function finishRunningJob(
   running: RunningJob,
   exit: Extract<WorkerEvent, { type: "exited" }>,
   deps: { readonly pluginTasks?: PluginTaskSupport },
   saver: JobSaver,
-): Promise<void> {
+): Promise<Job | undefined> {
   const { job, result } = running;
   const outcome = outcomeOf(job, result, exit);
   const output = result?.pluginOutput;
   if (outcome.to === "succeeded" && output !== undefined && deps.pluginTasks !== undefined) {
     const done = await completePluginTask(job, result?.result, output, deps.pluginTasks);
-    await saver.settleAndRemember(done.job, done.to, done.error);
-    return;
+    return saver.settleAndRemember(done.job, done.to, done.error);
   }
   const finished: Job = result?.result === undefined ? job : { ...job, result: result.result };
-  await saver.settleAndRemember(finished, outcome.to, outcome.error);
+  return saver.settleAndRemember(finished, outcome.to, outcome.error);
 }

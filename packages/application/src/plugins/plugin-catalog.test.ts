@@ -26,6 +26,31 @@ describe("plugin catalog", () => {
     ]);
   });
 
+  it("lists the download formats of a plugin: its operations with the download role", () => {
+    const zip = { label: "Zip archive", extension: ".zip", mime: "application/zip" };
+    const base = testPluginManifest("archive-zip");
+    const [entry] = buildCatalog(
+      [
+        discovered(
+          testPluginManifest("archive-zip", {
+            capabilities: { requires: [], uses: ["operation.download"] },
+            contributes: {
+              ...base.contributes,
+              operations: [
+                { id: "pack", title: "Pack", output: "file", download: zip },
+                { id: "unpack", title: "Unpack", output: "directory" },
+              ],
+            },
+          }),
+        ),
+      ],
+      [],
+      offer,
+    );
+    expect(entry?.view.status).toBe("enabled");
+    expect(entry?.view.downloads).toEqual([{ operationId: "pack", ...zip }]);
+  });
+
   it("lists unreadable packages as failed with their problem", () => {
     const [entry] = buildCatalog(
       [

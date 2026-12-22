@@ -13,6 +13,7 @@ const WORDS: Readonly<Record<string, string>> = {
   "jobLabel.short.rename": "Rename · {{what}}",
   "jobLabel.short.newFolder": "New folder · {{what}}",
   "jobLabel.short.upload": "Upload · {{what}}",
+  "jobLabel.short.download": "Download · {{what}}",
   "jobLabel.short.plugin": "{{title}} · {{what}}",
   "jobLabel.long.copy": "Copy {{what}} to {{target}}",
   "jobLabel.long.move": "Move {{what}} to {{target}}",
@@ -21,6 +22,7 @@ const WORDS: Readonly<Record<string, string>> = {
   "jobLabel.long.newFolder_one": "Create folder {{what}}",
   "jobLabel.long.newFolder_other": "Create {{count}} folders in {{target}}",
   "jobLabel.long.upload": "Upload {{what}} to {{target}}",
+  "jobLabel.long.download": "Download {{what}} as {{fileName}}",
 };
 
 const translate: Translate = (key, values = {}) => {
@@ -70,6 +72,16 @@ describe("job labels in words", () => {
       { kind: "upload", items: items(["photos"]), target: dst },
       "Upload · photos",
       'Upload "photos" to /work/dst',
+    ],
+    [
+      { kind: "download", items: items(["photos"]), fileName: "photos.zip" },
+      "Download · photos.zip",
+      'Download "photos" as photos.zip',
+    ],
+    [
+      { kind: "download", items: items(["a.jpg", "b.jpg"], 2), fileName: "trip.zip" },
+      "Download · trip.zip",
+      "Download 2 items as trip.zip",
     ],
     [
       { kind: "newFolder", items: items(["a", "b"], 3), target: dst },

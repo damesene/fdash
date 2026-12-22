@@ -3,6 +3,7 @@ import { IdSchema } from "../common.ts";
 import {
   AddToDraftRequestSchema,
   ClearFinishedJobsResponseSchema,
+  CreateDownloadRequestSchema,
   CreateDraftRequestSchema,
   CreateUploadRequestSchema,
   CreateUploadResponseSchema,
@@ -203,6 +204,30 @@ export const jobRoutes = {
     response: UploadFileResponseSchema,
     mutating: true,
     streaming: "request",
+  },
+  /**
+   * Creates a download job (API 4.3, ADR-0033): packs the sources with a plugin operation of the
+   * `download` role. Nothing runs until the browser fetches `GET /jobs/:id/download`.
+   */
+  createDownloadJob: {
+    method: "POST",
+    path: "/jobs/download",
+    body: CreateDownloadRequestSchema,
+    response: JobSchema,
+    mutating: true,
+    bodyLimitBytes: LARGE_BODY_LIMIT_BYTES,
+  },
+  /**
+   * The download job's file (API 4.3): starts the job and streams the plugin's output as an
+   * attachment. Only once per job; the browser closing it early cancels the job.
+   */
+  downloadJob: {
+    method: "GET",
+    path: "/jobs/:id/download",
+    params: IdParams,
+    response: null,
+    mutating: false,
+    streaming: "response",
   },
   // Controlled restart (brief 8.4). Used from M5, when plugin changes need it.
 } as const satisfies Record<string, RouteContract>;

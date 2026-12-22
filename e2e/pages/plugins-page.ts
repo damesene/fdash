@@ -59,6 +59,14 @@ export class PluginsPage {
     await expect(this.dialog).toBeVisible();
   }
 
+  /** Disables or enables a listed plugin (no restart needed) and waits for its new status. */
+  async setEnabled(name: string, enabled: boolean): Promise<void> {
+    await this.plugin(name)
+      .getByRole("button", { name: enabled ? "Enable" : "Disable", exact: true })
+      .click();
+    await expect(this.plugin(name)).toContainText(enabled ? "Enabled" : "Disabled");
+  }
+
   /** Stages the plugin's removal, keeping or deleting its data. */
   async remove(name: string, deleteData: boolean): Promise<void> {
     await this.plugin(name).getByRole("button", { name: "Remove…" }).click();
