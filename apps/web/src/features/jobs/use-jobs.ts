@@ -126,7 +126,7 @@ export function rememberJob(queryClient: QueryClient, job: JobDto): void {
 
 export type JobAction = JobActionKind;
 
-/** Runs a job action, the answer to a question and "Clear finished"; resolves to the error or `null`. */
+/** Runs a job action and the answer to a question; resolves to the error or `null`. */
 export function useJobActions() {
   const client = useCoreClient();
   const queryClient = useQueryClient();
@@ -167,12 +167,7 @@ async function runJobAction(
       );
     return null;
   }
-  const result =
-    action === "cancel"
-      ? await client.cancelJob(jobId)
-      : action === "retry"
-        ? await client.retryJob(jobId)
-        : await client.resumeJob(jobId);
+  const result = action === "cancel" ? await client.cancelJob(jobId) : await client.resumeJob(jobId);
   if (!result.ok) return result.error;
   rememberJob(queryClient, result.value);
   return null;

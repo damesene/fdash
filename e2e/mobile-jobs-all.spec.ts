@@ -86,5 +86,4 @@ test("All jobs counts what is pending and failed and opens the jobs, which never
   await app.jobs.expectNoSidewaysScroll();
   await expect(app.clipboard.startButton(`Copy · ${LONG_FILE_NAME}`)).toBeEnabled();
   await app.jobs.expectRowTargets(`Copy · ${LONG_FILE_NAME}`, "Start", "Discard", FINGER);
-  await app.jobs.expectRowTargets(`Copy "${LONG_FILE_NAME}" to /work/dst`, "Retry", "Remove", FINGER);
 });

@@ -18,6 +18,7 @@ describe("the type-to-filter module", () => {
       keymap: {},
       actionBar: [],
       menus: [],
+      jobActions: [],
     });
   });
 });

@@ -8,9 +8,10 @@
 import type { JobDto } from "@fdash/contracts";
 import type { CommandIcon } from "../commands/command-icons.ts";
 import type { Command } from "../commands/command-registry.ts";
-import { canCancel, canDiscard, canResume, canRetry, isActiveJob } from "./job-list.ts";
+import { ENABLED_MODULES } from "../modules/registry.ts";
+import { canCancel, canDiscard, canResume, isActiveJob } from "./job-list.ts";
 
-export type JobActionKind = "cancel" | "resume" | "retry" | "discard";
+export type JobActionKind = "cancel" | "resume" | "discard";
 
 export interface JobsContext {
   readonly jobs: readonly JobDto[];
@@ -101,16 +102,6 @@ export const JOB_COMMANDS: readonly JobCommand[] = [
   onJob("job.remove", "commands.job.remove", "remove", canDiscard, (context, job) =>
     context.runJobAction(job.id, "discard"),
   ),
-  // Retry on a failed chip of the jobs bar and on a failed job in the list (owner decisions
-  // 2026-12-21): an interrupted job is resumed (the same job, its finished steps skipped), a
-  // failed one runs again as a new job from its plan (the failed one stays in the history).
-  onJob(
-    "job.retry",
-    "commands.job.retry",
-    "retry",
-    (job) => canResume(job) || canRetry(job),
-    (context, job) => context.runJobAction(job.id, job.status === "interrupted" ? "resume" : "retry"),
-  ),
   onJob(
     "job.showDetails",
     "commands.job.showDetails",
@@ -152,12 +143,16 @@ export const JOB_COMMANDS: readonly JobCommand[] = [
 export const JOB_ROW_EXTRA_COMMAND_IDS = ["job.showReport", "job.reviewPlan"] as const;
 
 /**
- * Ids of the commands an outcome card in the corner offers, in order: Retry on a failure, the
- * report or plan of a plugin task, and Dismiss; removing the job stays in the panel.
+ * Ids of the core's commands an outcome card in the corner offers, in order: the report or plan
+ * of a plugin task, and Dismiss; removing the job stays in the panel.
  */
-export const JOB_CARD_COMMAND_IDS = [
-  "job.retry",
-  "job.showReport",
-  "job.reviewPlan",
-  "job.dismissCard",
-] as const;
+const CORE_JOB_CARD_COMMAND_IDS = ["job.showReport", "job.reviewPlan", "job.dismissCard"] as const;
+
+/**
+ * Ids of the commands an outcome card in the corner offers, in order: the enabled modules' job
+ * actions for cards (such as Retry on a failure), then the core's.
+ */
+export const JOB_CARD_COMMAND_IDS: readonly string[] = [
+  ...ENABLED_MODULES.jobActions.filter((action) => action.card === true).map((action) => action.commandId),
+  ...CORE_JOB_CARD_COMMAND_IDS,
+];

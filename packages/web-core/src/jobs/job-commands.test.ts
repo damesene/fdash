@@ -1,6 +1,7 @@
 import type { JobDto } from "@fdash/contracts";
 import { describe, expect, it } from "vitest";
 import { CommandRegistry } from "../commands/command-registry.ts";
+import { ENABLED_MODULES } from "../modules/registry.ts";
 import {
   JOB_CARD_COMMAND_IDS,
   JOB_COMMANDS,
@@ -8,14 +9,8 @@ import {
   type JobsContext,
 } from "./job-commands.ts";
 
-/** The commands a job's glyphs and buttons may run (`job-tiles.ts` picks one per edge). */
-const JOB_ACTION_COMMAND_IDS = [
-  "job.retry",
-  "job.answer",
-  ...JOB_ROW_EXTRA_COMMAND_IDS,
-  "job.cancel",
-  "job.remove",
-];
+/** The core's commands a job's glyphs and buttons may run (`job-tiles.ts` picks one per edge). */
+const JOB_ACTION_COMMAND_IDS = ["job.answer", ...JOB_ROW_EXTRA_COMMAND_IDS, "job.cancel", "job.remove"];
 
 const question = {
   questionId: "q1",
@@ -69,17 +64,25 @@ describe("job commands", () => {
     expect(calls).toEqual(["pin"]);
   });
 
-  it("offers on an outcome card Retry on a failure and Dismiss once the job ended", async () => {
+  it("offers on an outcome card Dismiss once the job ended", async () => {
     const jobs = [job("r", "running"), job("f", "failed"), job("i", "interrupted"), job("d", "succeeded")];
     const { registry, calls, context } = setup(jobs);
     const enabled = (id: string) =>
       JOB_CARD_COMMAND_IDS.filter((command) => registry.isEnabled(command, context(id)));
     expect(enabled("r")).toEqual([]);
-    expect(enabled("f")).toEqual(["job.retry", "job.dismissCard"]);
-    expect(enabled("i")).toEqual(["job.retry", "job.dismissCard"]);
-    expect(enabled("d")).toEqual(["job.dismissCard"]);
+    for (const id of ["f", "i", "d"]) expect(enabled(id)).toEqual(["job.dismissCard"]);
     await registry.execute("job.dismissCard", context("f"));
     expect(calls).toEqual(["dismiss f"]);
+  });
+
+  it("puts the enabled modules' card actions before the core's on an outcome card", () => {
+    const modules = ENABLED_MODULES.jobActions.filter((action) => action.card === true);
+    expect(JOB_CARD_COMMAND_IDS).toEqual([
+      ...modules.map((action) => action.commandId),
+      "job.showReport",
+      "job.reviewPlan",
+      "job.dismissCard",
+    ]);
   });
 
   it("acts on the target job only when the action applies to it", async () => {
@@ -88,7 +91,7 @@ describe("job commands", () => {
     const enabled = (id: string) =>
       JOB_ACTION_COMMAND_IDS.filter((command) => registry.isEnabled(command, context(id)));
     expect(enabled("w")).toEqual(["job.answer", "job.cancel"]);
-    expect(enabled("i")).toEqual(["job.retry", "job.remove"]);
+    expect(enabled("i")).toEqual(["job.remove"]);
     expect(enabled("d")).toEqual(["job.remove"]);
     expect(enabled("missing")).toEqual([]);
     // From the keyboard there is no target: job commands do nothing.
@@ -121,26 +124,11 @@ describe("job commands", () => {
     expect(calls).toEqual(["report r", "review p plan-1"]);
   });
 
-  it("retries by state: resumes an interrupted job, runs a failed plan again; shows details", async () => {
-    const jobs = [
-      job("i", "interrupted"),
-      job("n", "interrupted", { notResumable: { reason: "plugin removed" } }),
-      job("f", "failed"),
-      job("again", "failed", { retriedAs: "f2" }),
-      job("task", "failed", { kind: "pluginTask" }),
-    ];
-    const { registry, calls, context } = setup(jobs);
-    expect(registry.isEnabled("job.retry", context("i"))).toBe(true);
-    expect(registry.isEnabled("job.retry", context("n"))).toBe(false);
-    expect(registry.isEnabled("job.retry", context("f"))).toBe(true);
-    expect(registry.isEnabled("job.retry", context("again"))).toBe(false);
-    expect(registry.isEnabled("job.retry", context("task"))).toBe(false);
-    expect(registry.isEnabled("job.retry", context())).toBe(false);
+  it("shows a job's details only for a target job", async () => {
+    const { registry, calls, context } = setup([job("f", "failed")]);
     expect(registry.isEnabled("job.showDetails", context("f"))).toBe(true);
     expect(registry.isEnabled("job.showDetails", context())).toBe(false);
-    await registry.execute("job.retry", context("i"));
-    await registry.execute("job.retry", context("f"));
     await registry.execute("job.showDetails", context("f"));
-    expect(calls).toEqual(["resume i", "retry f", "show f"]);
+    expect(calls).toEqual(["show f"]);
   });
 });

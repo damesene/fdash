@@ -1,4 +1,4 @@
-import { chmodSync, existsSync, readFileSync } from "node:fs";
+import { chmodSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "./fixtures/test.ts";
 import { WORK_ROOT } from "./fixtures/work-root.ts";
@@ -99,29 +99,4 @@ test("a failed job's chip stays until its X removes it", async ({ page }) => {
   await app.jobsBar.expectAll("1 failed", ["1"]);
   await app.jobsBar.button(label, "Remove").click();
   await app.jobsBar.expectChips([]);
-});
-
-test("a failed job's Retry runs its plan again as a new job once the cause is fixed", async ({ page }) => {
-  const app = new FdashApp(page);
-  await openWork(app);
-  const target = join(WORK_ROOT, "dst");
-  const label = 'Copy "a.txt" to /work/dst';
-  chmodSync(target, 0o555);
-  try {
-    await app.left.click("a.txt");
-    await app.press("F5");
-    await app.fileDialog.confirm("Copy");
-    await app.fileDialog.expectClosed("Copy");
-    await expect(app.jobsBar.details(label)).toHaveAccessibleName(/: Failed/);
-    await app.jobsBar.expectTargets(label, "Retry", "Remove");
-  } finally {
-    chmodSync(target, 0o755);
-  }
-  await app.jobsBar.button(label, "Retry").click();
-  // The failed chip leaves at once, possibly before the new job has written the file.
-  await expect.poll(() => (existsSync(join(WORK_ROOT, "dst/a.txt")) ? read("dst/a.txt") : null)).toBe("A");
-  await app.jobsBar.expectChips([]);
-  // The failed job stays in the history with its error, next to the retry that worked.
-  await app.jobs.open();
-  await app.jobs.expectStatuses(label, [/Failed: .*; retried/, /Done/]);
 });

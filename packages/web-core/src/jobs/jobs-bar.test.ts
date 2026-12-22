@@ -1,9 +1,24 @@
 import type { JobDto, JobLabelDto } from "@fdash/contracts";
 import { describe, expect, it } from "vitest";
+import { ENABLED_MODULES } from "../modules/registry.ts";
 import { jobsSummary } from "./job-cards.ts";
 import { jobsBarAllItem, jobsBarItems } from "./jobs-bar.ts";
 
 const source = { rootId: "w", segments: ["a.txt"] };
+
+/** The expected tiles with the lead an enabled module's job action gives where the core gives none. */
+function withModuleLeads<T extends { readonly jobId: string; readonly leadCommandId: string | undefined }>(
+  jobs: readonly JobDto[],
+  tiles: readonly T[],
+): T[] {
+  return tiles.map((tile) => {
+    const job = jobs.find((known) => known.id === tile.jobId);
+    const lead = ENABLED_MODULES.jobActions.find((action) => job !== undefined && action.lead?.applies(job));
+    return tile.leadCommandId === undefined && lead !== undefined
+      ? { ...tile, leadCommandId: lead.commandId }
+      : tile;
+  });
+}
 
 function job(id: string, status: JobDto["status"], createdAt: number, extra: Partial<JobDto> = {}): JobDto {
   return {
@@ -100,64 +115,67 @@ describe("jobsBarItems", () => {
         detailsCommandId,
       }),
     );
-    expect(shape).toEqual([
-      {
-        jobId: "d",
-        kind: "notStarted",
-        leadCommandId: "job.start",
-        endCommandId: "job.discard",
-        detailsCommandId: "job.showDetails",
-      },
-      {
-        jobId: "q",
-        kind: "queued",
-        leadCommandId: undefined,
-        endCommandId: "job.cancel",
-        detailsCommandId: "job.showDetails",
-      },
-      {
-        jobId: "r",
-        kind: "running",
-        leadCommandId: undefined,
-        endCommandId: "job.cancel",
-        detailsCommandId: "job.showDetails",
-      },
-      {
-        jobId: "c",
-        kind: "running",
-        leadCommandId: undefined,
-        endCommandId: undefined,
-        detailsCommandId: "job.showDetails",
-      },
-      {
-        jobId: "w",
-        kind: "asking",
-        leadCommandId: "job.answer",
-        endCommandId: "job.cancel",
-        detailsCommandId: "job.showDetails",
-      },
-      {
-        jobId: "i",
-        kind: "failed",
-        leadCommandId: "job.retry",
-        endCommandId: "job.remove",
-        detailsCommandId: "job.showDetails",
-      },
-      {
-        jobId: "f",
-        kind: "failed",
-        leadCommandId: "job.retry",
-        endCommandId: "job.remove",
-        detailsCommandId: "job.showDetails",
-      },
-      {
-        jobId: "t",
-        kind: "failed",
-        leadCommandId: undefined,
-        endCommandId: "job.remove",
-        detailsCommandId: "job.showDetails",
-      },
-    ]);
+    // Where the core puts no glyph at a tile's start, a module's job action may (Retry).
+    expect(shape).toEqual(
+      withModuleLeads(jobs, [
+        {
+          jobId: "d",
+          kind: "notStarted",
+          leadCommandId: "job.start",
+          endCommandId: "job.discard",
+          detailsCommandId: "job.showDetails",
+        },
+        {
+          jobId: "q",
+          kind: "queued",
+          leadCommandId: undefined,
+          endCommandId: "job.cancel",
+          detailsCommandId: "job.showDetails",
+        },
+        {
+          jobId: "r",
+          kind: "running",
+          leadCommandId: undefined,
+          endCommandId: "job.cancel",
+          detailsCommandId: "job.showDetails",
+        },
+        {
+          jobId: "c",
+          kind: "running",
+          leadCommandId: undefined,
+          endCommandId: undefined,
+          detailsCommandId: "job.showDetails",
+        },
+        {
+          jobId: "w",
+          kind: "asking",
+          leadCommandId: "job.answer",
+          endCommandId: "job.cancel",
+          detailsCommandId: "job.showDetails",
+        },
+        {
+          jobId: "i",
+          kind: "failed",
+          leadCommandId: undefined,
+          endCommandId: "job.remove",
+          detailsCommandId: "job.showDetails",
+        },
+        {
+          jobId: "f",
+          kind: "failed",
+          leadCommandId: undefined,
+          endCommandId: "job.remove",
+          detailsCommandId: "job.showDetails",
+        },
+        {
+          jobId: "t",
+          kind: "failed",
+          leadCommandId: undefined,
+          endCommandId: "job.remove",
+          detailsCommandId: "job.showDetails",
+        },
+      ]),
+    );
   });
 
   it("drops a failed job once it was retried: its retry has a chip of its own", () => {

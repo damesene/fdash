@@ -38,8 +38,12 @@ switched off or removed without touching the rest (AGENTS.md "Features are modul
 - A web-core module (`CoreModule`) contributes default keys (merged into `DEFAULT_DESKTOP_KEYMAP`),
   entries of the phone's action bar lists (`withModuleEntries`, placed after a named item, into
   `DEFAULT_ACTION_BAR_ORDER`), entries of the fixed menus (`menus`, placed after a named item,
-  optionally only while they can run) and a command factory. A command on one of a module's own
-  items gets it as the generic `targetItem` (an id the module chooses). Only enabled modules contribute
+  optionally only while they can run), job actions (`jobActions`: a command on one job, with the
+  keys of its text and name; its `lead` is the glyph at the start of the tile of a job it applies
+  to where the core puts none, `card` a button on the job's outcome card before the core's; read by
+  `jobTile` and `JOB_CARD_COMMAND_IDS`) and a command factory. A command on one of a module's own
+  items gets it as the generic `targetItem` (an id the module chooses); a job action gets its job as
+  `targetJobId`. Only enabled modules contribute
   (`ENABLED_MODULES`); the app's half runs only while web-core enables it (`isModuleEnabled`).
 - The shell reaches the app's modules through generic extension points only (`useModules`,
   `useModuleShell`): commands registered in the registry, `type(text)` (text typed in a file list;
@@ -98,6 +102,12 @@ switched off or removed without touching the rest (AGENTS.md "Features are modul
   `modules/clear-finished/` holds `ClearFinishedRuntime` (calls the core's `clearFinishedJobs`
   through `host.client`, then `host.reloadJobs`; a failure goes to the status line) and the button
   on the jobs list's heading row (`jobsHeading`).
+- Retry (`retry`): web-core `modules/retry/` holds `canRetry`, `retryApplies` (an interrupted job
+  that can resume, or a failed plan not retried yet), the command `job.retry` and its job action
+  (`lead`: the danger glyph `retry`; `card`); apps/web `modules/retry/` holds `RetryRuntime`
+  (`resumeJob` for an interrupted job, else `retryJob`, through `host.client`, then
+  `host.reloadJobs`; a failure goes to the status line). The core's `JobActionKind` has no `retry`
+  any more.
 
 ## Processes
 
@@ -429,7 +439,8 @@ that recorded a finished step and whose sources are gone; `retryConflictPolicy` 
 whose plugin or inputs are gone fails with the reason) and hands both to `JobScheduler.retry`,
 which marks the failed job `retriedAs` (column `retried_as`, SQLite schema version 4) and queues
 the new one on its chain. A retried job answers its retry again (idempotent per job). Only plan
-jobs are retried; a failed plugin task is removed and started again from its command. The failed
+jobs are retried; a failed plugin task is removed and started again from its command. The web
+app's Retry is the feature module `retry` ("Features are modules"); the route stays a core API. The failed
 job stays in the history ("Failed: ...; retried"); the jobs bar shows only the retry.
 
 **Job labels** (owner decision 2026-12-21): the core never sends a finished sentence for a job.
@@ -665,8 +676,8 @@ panels, the row and the two status lines together being the anchor of the jobs `
 hidden, and never covers a status line; the single layout above its status line, the row and
 that line being the anchor of the same panel (`JobsPanel`, owner decision 2026-12-21, replacing
 the jobs sheet), so the Jobs button stays in view and closes it again. `JobsListPanel` draws the
-panel for both. Chip buttons run `job.start`, `job.retry` (resumes
-an interrupted job, retries a failed one as a new job; also in the jobs list rows and cards),
+panel for both. Chip buttons run `job.start`, a module's job action (the `retry` module's
+`job.retry`; also in the jobs list rows and cards),
 `job.answer`, `job.discard`, `job.cancel`, `job.remove` and `job.showDetails` on their job
 (`targetJobId`); the jobs button at the end of the status line (ui-kit `JobsButton`, "All jobs"
 on a desktop, "Jobs" on a phone, always there) runs `jobs.toggle`.

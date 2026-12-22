@@ -21,7 +21,7 @@ const failed: JobRowItem = {
   text: "Delete 1 item",
   label: "Delete 1 item",
   tone: "failed",
-  lead: { id: "job.retry", label: "Retry Delete 1 item", icon: "retry", tone: "danger" },
+  lead: { id: "job.lead", label: "Retry Delete 1 item", icon: "retry", tone: "danger" },
   end: { id: "job.remove", label: "Remove Delete 1 item" },
   detail: "Failed: disk full",
   actions: [],
@@ -82,7 +82,7 @@ describe("JobsDrawer", () => {
     fireEvent.click(within(failedRow).getByRole("button", { name: "Remove Delete 1 item" }));
     const finished = within(drawer).getByRole("list", { name: "Finished" });
     fireEvent.click(within(finished).getByRole("button", { name: "Report Checksums" }));
-    expect(calls).toEqual(["job.retry j2", "job.remove j2", "job.showReport j3"]);
+    expect(calls).toEqual(["job.lead j2", "job.remove j2", "job.showReport j3"]);
   });
 
   it("says so when there are no jobs, and keeps its controls without a heading", () => {

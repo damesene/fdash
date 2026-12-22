@@ -95,14 +95,11 @@ export class JobsDrawer {
   }
 
   /** A job's action button; its accessible name names the job (`Cancel Copy "a.txt" to /work/dst`). */
-  action(label: string, action: "Cancel" | "Retry" | "Remove" | "Answer" | "Report" | "Review"): Locator {
+  action(label: string, action: string): Locator {
     return this.job(label).getByRole("button", { name: `${action} ${label}`, exact: true });
   }
 
-  async run(
-    label: string,
-    action: "Cancel" | "Retry" | "Remove" | "Answer" | "Report" | "Review",
-  ): Promise<void> {
+  async run(label: string, action: string): Promise<void> {
     await this.action(label, action).click();
   }
 
@@ -132,7 +129,7 @@ export class JobsDrawer {
     await expect(this.toggle).toBeVisible();
   }
 
-  /** A row's glyph targets are its chip's: Start or Retry from its start edge, X from its end. */
+  /** A row's glyph targets are its chip's: the start glyph from its start edge, X from its end. */
   async expectRowTargets(label: string, start: ChipButton, end: ChipButton, minSize = 0): Promise<void> {
     await this.job(label).scrollIntoViewIfNeeded();
     const rows = this.region.getByRole("listitem");

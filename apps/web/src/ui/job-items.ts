@@ -1,6 +1,7 @@
 import { formatSegmentDisplay, type JobDto } from "@fdash/contracts";
 import type { JobCardItem, JobRowItem, JobsSection, JobTileItem, TileAction } from "@fdash/ui-kit";
 import {
+  ENABLED_MODULES,
   isActiveJob,
   JOB_CARD_COMMAND_IDS,
   JOB_ROW_EXTRA_COMMAND_IDS,
@@ -15,30 +16,30 @@ import { type JobCommandEnabled, statusText } from "./job-status.ts";
 import { jobsBarModel, jobsButtonModel, jobTileItem, tileStatus } from "./jobs-bar-model.ts";
 import type { JobsModel } from "./layouts/layout-props.ts";
 
-/** Button text and accessible name of each job command drawn as a text button. */
-const ACTIONS: Readonly<
-  Record<
-    (typeof JOB_ROW_EXTRA_COMMAND_IDS)[number] | (typeof JOB_CARD_COMMAND_IDS)[number],
-    { text: string; label: string }
-  >
-> = {
+/** Button text and accessible name of each core job command drawn as a text button. */
+const ACTIONS: Readonly<Record<string, { readonly text: string; readonly label: string }>> = {
   "job.showReport": { text: "jobs.report", label: "jobs.reportJob" },
   "job.reviewPlan": { text: "jobs.reviewPlan", label: "jobs.reviewPlanJob" },
-  "job.retry": { text: "jobs.retry", label: "jobs.retryJob" },
   "job.dismissCard": { text: "jobs.dismiss", label: "jobs.dismissJob" },
 };
+
+/** A text button's keys: the core's, or those of the module whose job action it is. */
+function actionKeys(id: string): { readonly text: string; readonly label: string } {
+  const module = ENABLED_MODULES.jobActions.find((action) => action.commandId === id);
+  return ACTIONS[id] ?? { text: module?.textKey ?? id, label: module?.labelKey ?? id };
+}
 
 /** The job commands that apply as tile actions; each action's id is its command id. */
 function actions(
   t: TFunction,
   jobId: string,
   label: string,
-  ids: readonly (keyof typeof ACTIONS)[],
+  ids: readonly string[],
   isEnabled: JobCommandEnabled,
 ): readonly TileAction[] {
   return ids
     .filter((id) => isEnabled(id, jobId))
-    .map((id) => ({ id, text: t(ACTIONS[id].text), label: t(ACTIONS[id].label, { label }) }));
+    .map((id) => ({ id, text: t(actionKeys(id).text), label: t(actionKeys(id).label, { label }) }));
 }
 
 /** What the feature modules add to a job's row after its state (`Modules.jobDetails`). */

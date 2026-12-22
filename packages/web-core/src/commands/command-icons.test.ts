@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { CLIPBOARD_COMMANDS } from "../clipboard/clipboard-commands.ts";
 import { JOB_CARD_COMMAND_IDS, JOB_COMMANDS, JOB_ROW_EXTRA_COMMAND_IDS } from "../jobs/job-commands.ts";
 import { DISCARD_JOB_COMMAND, START_JOB_COMMAND, WAITING_JOB_COMMAND_IDS } from "../jobs/start-job.ts";
-import { moduleCommandsForListing } from "../modules/index.ts";
+import { ENABLED_MODULES, moduleCommandsForListing } from "../modules/index.ts";
 import { VIEWER_COMMANDS } from "../plugins/viewer-commands.ts";
 import { STATUS_COMMANDS } from "../status/status-commands.ts";
 import { MENU_OPENING_COMMANDS, SELECTION_MENU_COMMAND_IDS, SORT_COMMAND_IDS } from "./action-bar.ts";
@@ -48,7 +48,6 @@ const LISTS: Readonly<Record<string, readonly string[]>> = {
   // Every command a jobs bar chip or its All jobs button runs (owner decision 2026-12-21).
   "jobs bar": [
     "job.start",
-    "job.retry",
     "job.answer",
     "job.discard",
     "job.cancel",
@@ -59,7 +58,9 @@ const LISTS: Readonly<Record<string, readonly string[]>> = {
   "function keys": FUNCTION_KEY_ENTRIES.map((entry) => entry.commandId),
   "waiting job": WAITING_JOB_COMMAND_IDS,
   "job card": JOB_CARD_COMMAND_IDS,
-  "job row": [...JOB_ROW_EXTRA_COMMAND_IDS, "job.retry", "job.answer", "job.cancel", "job.remove"],
+  "job row": [...JOB_ROW_EXTRA_COMMAND_IDS, "job.answer", "job.cancel", "job.remove"],
+  // A module's job action is the glyph at a tile's start and a button of the row and card.
+  "job actions of modules": ENABLED_MODULES.jobActions.map((action) => action.commandId),
   "jobs list": ["jobs.togglePin"],
 };
 

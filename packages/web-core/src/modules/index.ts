@@ -4,7 +4,13 @@
  */
 export * from "./bookmarks/index.ts";
 export * from "./clear-finished/index.ts";
-export type { ActionBarContribution, CoreModule, MenuContribution, ModuleEntry } from "./core-module.ts";
+export type {
+  ActionBarContribution,
+  CoreModule,
+  JobActionContribution,
+  MenuContribution,
+  ModuleEntry,
+} from "./core-module.ts";
 export * from "./filter/index.ts";
 export * from "./job-times/index.ts";
 export {
@@ -15,4 +21,5 @@ export {
   MODULE_REGISTRY,
   moduleCommandsForListing,
 } from "./registry.ts";
+export * from "./retry/index.ts";
 export * from "./tab-sets/index.ts";
