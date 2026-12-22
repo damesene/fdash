@@ -48,6 +48,21 @@ const capabilityToken = new FakeUrlSigner().sign(
   JSON.stringify({ v: 1, p: fileText, u: OWNER_IDENTITY.id, g: PLUGIN, e: Number.MAX_SAFE_INTEGER }),
 );
 
+/** A rendition token for the seeded file, as the fixture's `FakeUrlSigner` signs it. */
+const renditionToken = new FakeUrlSigner().sign(
+  JSON.stringify({
+    v: "r1",
+    p: fileText,
+    u: OWNER_IDENTITY.id,
+    s: 1,
+    m: 0,
+    g: PLUGIN,
+    n: "1.0.0",
+    r: "text",
+    e: 128,
+  }),
+);
+
 /** A JSON route with its valid request. */
 const json = (name: Parameters<CoreApi["handle"]>[0], request: ApiRequest = {}) => ({
   request,
@@ -221,6 +236,16 @@ export const PROBES: Record<RouteName, Probe> = {
     run: ({ api }, request) =>
       stream(api.prepare("capabilityContent", request, META), (input) =>
         api.streams.capabilityContent(input)(whole),
+      ),
+  },
+  fileHints: {
+    ...json("fileHints", { body: { items: [{ path: file, probe: true, rendition: true }], edge: 128 } }),
+  },
+  renditionContent: {
+    request: { query: { token: renditionToken } },
+    run: ({ api }, request) =>
+      stream(api.prepare("renditionContent", request, META), (input) =>
+        api.streams.renditionContent(input, () => true),
       ),
   },
   getRestartState: { ...json("getRestartState") },

@@ -87,6 +87,27 @@ export const PluginFileTypeSchema = z.object({
   mimeTypes: MimeTypeListSchema,
   iconSvg: PluginIconSvgSchema,
   badge: z.string().min(1).max(4).optional(),
+  /**
+   * Content rules (API 5.3.0, ADR-0034): magic bytes (`offset`, lower-case `hex`, all must match)
+   * or the core's text test, each with its priority; absent when the type declares none. The core
+   * evaluates them (`POST /fs/hints`); the client shows them on the File types page.
+   */
+  content: z
+    .array(
+      z.object({
+        priority: z.int().min(0).max(100),
+        magic: z.array(z.object({ offset: z.int().nonnegative(), hex: z.string().min(2) })).optional(),
+        text: z.boolean().optional(),
+      }),
+    )
+    .optional(),
+});
+
+/** The rendition role of a plugin (API 5.3.0, ADR-0034): the files it makes renditions of. */
+export const PluginRenditionSchema = z.object({
+  id: z.string().min(1),
+  fileTypes: z.array(z.string().regex(PLUGIN_ID_PATTERN)),
+  extensions: ExtensionListSchema,
 });
 
 /**
@@ -136,6 +157,8 @@ export const PluginSchema = z.object({
   hasSettings: z.boolean().optional(),
   /** Columns of the details list it computes (API 5.1.0); absent when it contributes none. */
   columns: z.array(PluginColumnSchema).optional(),
+  /** Renditions it makes (API 5.3.0, ADR-0034); absent when it has no rendition role. */
+  renditions: z.array(PluginRenditionSchema).optional(),
 });
 
 export const ListPluginsResponseSchema = z.object({
@@ -306,6 +329,7 @@ export type PluginCommandDto = z.infer<typeof PluginCommandSchema>;
 export type PluginCategoryDto = z.infer<typeof PluginCategorySchema>;
 export type PluginViewerDto = z.infer<typeof PluginViewerSchema>;
 export type PluginFileTypeDto = z.infer<typeof PluginFileTypeSchema>;
+export type PluginRenditionDto = z.infer<typeof PluginRenditionSchema>;
 export type PluginDownloadDto = z.infer<typeof PluginDownloadSchema>;
 export type InvokePluginCommandRequestDto = z.infer<typeof InvokePluginCommandRequestSchema>;
 export type PluginCommandResultDto = z.infer<typeof PluginCommandResultSchema>;

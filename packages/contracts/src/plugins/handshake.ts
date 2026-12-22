@@ -39,6 +39,12 @@ export const PLUGIN_CAPABILITIES = [
   "forms",
   // Frame protocol 2 (M5-7): pages bound to their first document by a per-page token.
   "frame.v2",
+  // Renditions phase 1 (ADR-0034): the `renditions` export makes thumbnails and screen sizes.
+  "renditions",
+  // Worker threads for a WebAssembly codec built with threads (ADR-0034, codec choice): offered
+  // only in a host the core starts with `--allow-worker`, which it grants by its own allowlist of
+  // built-in plugin ids and package digests, never because a manifest asks.
+  "wasm.threads",
 ] as const;
 
 /**

@@ -22,6 +22,7 @@ import {
   WORKER_JOB_ARG,
 } from "@fdash-app/adapters-node";
 import {
+  FsRenditionCache,
   JsonPluginSettingsRepository,
   MemoryPlanStore,
   SqliteDatabase,
@@ -36,6 +37,7 @@ import {
   nodePluginDependencies,
   type PluginWiringOptions,
   pluginTaskOptions,
+  trustedWorkerPlugins,
 } from "./plugins/plugin-dependencies.ts";
 import { createHttpServer } from "./transport/http/create-http-server.ts";
 
@@ -92,9 +94,17 @@ const appDir = fileURLToPath(new URL("../../../", import.meta.url));
 const version = env.FDASH_VERSION ?? "dev";
 const pluginKv = new SqlitePluginKvStore(database);
 const pluginSettings = new JsonPluginSettingsRepository(stateDir);
+// Thumbnails and previews (ADR-0034): a cache, so a missing or damaged folder only costs renders.
+const renditionCache = await FsRenditionCache.open({
+  dir: join(stateDir, "cache", "renditions"),
+  maxBytes: config.renditions.cacheMegabytes * 1024 * 1024,
+  clock,
+  logger: logger.child({ component: "renditions" }),
+});
+const builtinPluginsDir = resolve(env.FDASH_BUILTIN_PLUGINS_DIR ?? join(appDir, "plugins"));
 const pluginWiring: PluginWiringOptions = {
   configDir: stateDir,
-  builtinDir: resolve(env.FDASH_BUILTIN_PLUGINS_DIR ?? join(appDir, "plugins")),
+  builtinDir: builtinPluginsDir,
   hostEntry: resolve(env.FDASH_PLUGIN_HOST_ENTRY ?? join(appDir, "apps", "plugin-host", "dist", "main.js")),
   hostReadPaths: [appDir],
   version,
@@ -107,6 +117,9 @@ const pluginWiring: PluginWiringOptions = {
   kv: pluginKv,
   settings: pluginSettings,
   clock,
+  trustedWorkerPlugins: await trustedWorkerPlugins(builtinPluginsDir),
+  renderTimeoutMs: config.renditions.renderTimeoutSeconds * 1000,
+  renditionCache,
 };
 /** Heap limit of one worker process (P-14); copies stream, so a job needs far less. */
 const WORKER_MAX_HEAP_MEGABYTES = 1024;
@@ -142,6 +155,7 @@ const startId = ids.next();
 const shutdown = async () => {
   await Promise.all([app.close(), core.mounts.dispose().then(() => core.pluginHosts.stopAll())]);
   database.close();
+  renditionCache.close();
 };
 // A restart (brief 8.4) shuts down and exits with code 75; Docker's restart policy, the dev
 // supervisor and the e2e server start it again.

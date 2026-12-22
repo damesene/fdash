@@ -70,5 +70,9 @@ describe("generated plugin runtime types", () => {
     expectTypeOf<z.infer<typeof schemas.MountInfoSchema>>().toEqualTypeOf<types.MountInfo>();
     expectTypeOf<z.infer<typeof schemas.OutputKindSchema>>().toEqualTypeOf<types.OutputKind>();
     expectTypeOf<z.infer<typeof schemas.OperationRequestSchema>>().toEqualTypeOf<types.OperationRequest>();
+    expectTypeOf<z.infer<typeof schemas.RasterFormatSchema>>().toEqualTypeOf<types.RasterFormat>();
+    expectTypeOf<z.infer<typeof schemas.RenditionRequestSchema>>().toEqualTypeOf<types.RenditionRequest>();
+    expectTypeOf<z.infer<typeof schemas.PlaceholderSchema>>().toEqualTypeOf<types.Placeholder>();
+    expectTypeOf<z.infer<typeof schemas.RenditionSchema>>().toEqualTypeOf<types.Rendition>();
   });
 });

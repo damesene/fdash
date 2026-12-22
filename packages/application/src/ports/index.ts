@@ -30,6 +30,7 @@ export type {
   PluginHostExitReason,
   PluginHostPool,
   PluginHostSpec,
+  PluginRendition,
 } from "./plugin-host-pool.ts";
 export type { PluginKvScope, PluginKvStore } from "./plugin-kv-store.ts";
 export type {
@@ -55,6 +56,7 @@ export type {
   ProcessPermissions,
   ProcessSpec,
 } from "./process-launcher.ts";
+export type { CachedRendition, RenditionCache, RenditionInfo } from "./rendition-cache.ts";
 export type { RootRegistry } from "./root-registry.ts";
 export type { UploadFileOutcome, UploadFileTicket, UploadScheduler } from "./upload-scheduler.ts";
 export type { UrlSigner } from "./url-signer.ts";

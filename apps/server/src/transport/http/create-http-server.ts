@@ -20,6 +20,7 @@ import { registerDownloadJobRoutes } from "./routes/download-job-routes.ts";
 import { registerFileRoutes } from "./routes/file-routes.ts";
 import { registerPluginPackageRoutes } from "./routes/plugin-package-routes.ts";
 import { registerPluginPageRoutes } from "./routes/plugin-page-routes.ts";
+import { registerRenditionRoutes } from "./routes/rendition-routes.ts";
 import { registerUploadJobRoutes } from "./routes/upload-job-routes.ts";
 import { registerUploadRoute } from "./routes/upload-route.ts";
 import { staticCacheControl } from "./static-cache.ts";
@@ -108,6 +109,7 @@ export async function createHttpServer(core: Core, options: HttpServerOptions): 
   registerDownloadJobRoutes(app, context);
   registerPluginPackageRoutes(app, context);
   registerPluginPageRoutes(app, context);
+  registerRenditionRoutes(app, context);
   if (options.eventSocket !== undefined) {
     await registerEventSocket(app, context, { ...options.eventSocket, build: options.version });
   }

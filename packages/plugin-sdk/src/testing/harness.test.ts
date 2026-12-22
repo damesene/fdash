@@ -281,6 +281,47 @@ describe("plugin test harness", () => {
   });
 });
 
+describe("renditions", () => {
+  const thumbs = definePlugin({
+    uses: ["renditions", "wasm.threads"],
+    renditions: {
+      async image(source, ask, ctx) {
+        const head = await source.read(1, 2);
+        return {
+          format: ask.formats[0] ?? "png",
+          width: ask.maxEdge,
+          height: 1,
+          placeholder: { format: "thumbhash", value: ctx.offered("wasm.threads") ? "threads" : "single" },
+          bytes: Uint8Array.from([...head, source.size]),
+        };
+      },
+    },
+  });
+
+  it("renders from the source through fdash and streams the image back", async () => {
+    const harness = createPluginHarness(thumbs, { capabilities: ["renditions"] });
+    await harness.hello();
+    const made = await harness.render("image", Uint8Array.from([9, 8, 7, 6]), {
+      maxEdge: 64,
+      formats: ["jpeg"],
+    });
+    expect(made).toEqual({
+      format: "jpeg",
+      width: 64,
+      height: 1,
+      placeholder: { format: "thumbhash", value: "single" },
+      bytes: Uint8Array.from([8, 7, 4]),
+    });
+    await expect(harness.render("other", new Uint8Array(1))).rejects.toThrow(/Unknown rendition/);
+  });
+
+  it("tells the plugin which capabilities the handshake offered", async () => {
+    const harness = createPluginHarness(thumbs, { capabilities: ["renditions", "wasm.threads"] });
+    await harness.hello();
+    expect((await harness.render("image", new Uint8Array(3))).placeholder?.value).toBe("threads");
+  });
+});
+
 describe("text conversion", () => {
   it("round-trips UTF-8 and replaces invalid bytes", () => {
     const text = "aé€😀";

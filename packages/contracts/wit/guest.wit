@@ -226,3 +226,49 @@ interface operations {
 
   run: func(call: call-info, request: operation-request) -> result<_, plugin-error>;
 }
+
+/// Renditions (manifest `contributes.renditions`, capability `renditions`, ADR-0034): a smaller
+/// raster image of a file, made in the plugin host. The core numbers the file like a mount and
+/// serves `source.read` of it until the call returns; the plugin answers the image on a stream and,
+/// optionally, a placeholder computed from the small image it holds, so the file is decoded once.
+/// Expected failures (`unsupported`, `invalid-input`: a broken, too large or unsupported file) are
+/// remembered by the core until the file or the plugin changes.
+interface renditions {
+  use types.{call-info, mount-id, path-segment, plugin-error, stream-id};
+
+  enum raster-format {
+    webp,
+    jpeg,
+    png,
+  }
+
+  record rendition-request {
+    /// The rendition id from the manifest, without the plugin id.
+    rendition-id: string,
+    /// The file, read with `source.read` under this id while the call runs.
+    source: mount-id,
+    source-name: path-segment,
+    source-size: u64,
+    /// The longest edge of the image, at most; a smaller image is never enlarged.
+    max-edge: u32,
+    /// Formats the core accepts, preferred first.
+    formats: list<raster-format>,
+  }
+
+  record placeholder {
+    /// `thumbhash` (a ThumbHash in base64); other formats may follow.
+    format: string,
+    value: string,
+  }
+
+  record rendition {
+    format: raster-format,
+    width: u32,
+    height: u32,
+    placeholder: option<placeholder>,
+    /// The image bytes on a stream the plugin opened with `bytes.open` for this call.
+    bytes: stream-id,
+  }
+
+  render: func(call: call-info, request: rendition-request) -> result<rendition, plugin-error>;
+}

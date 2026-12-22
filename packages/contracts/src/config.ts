@@ -50,6 +50,8 @@ const PLUGINS_DEFAULTS = {
   maxHeapMegabytes: DEFAULT_PLUGIN_MAX_HEAP_MEGABYTES,
 } as const;
 
+const RENDITIONS_DEFAULTS = { cacheMegabytes: 1024, renderTimeoutSeconds: 15 } as const;
+
 /**
  * Only constructs that convert to JSON Schema without loss (C2): defaults are plain values, and
  * rules JSON Schema cannot state (unique root ids) are checked by the loader.
@@ -107,6 +109,15 @@ export const FdashConfigSchema = z.strictObject({
       maxHeapMegabytes: z.int().min(32).default(PLUGINS_DEFAULTS.maxHeapMegabytes),
     })
     .default(PLUGINS_DEFAULTS),
+  /** Thumbnails and previews made by plugins (ADR-0034). */
+  renditions: z
+    .strictObject({
+      /** Size of the rendition cache in `<config>/cache/renditions`; the oldest used go first. */
+      cacheMegabytes: positiveInt.default(RENDITIONS_DEFAULTS.cacheMegabytes),
+      /** How long one render may take before its plugin process is killed and started again. */
+      renderTimeoutSeconds: positiveInt.default(RENDITIONS_DEFAULTS.renderTimeoutSeconds),
+    })
+    .default(RENDITIONS_DEFAULTS),
 });
 
 export type FdashConfigInput = z.input<typeof FdashConfigSchema>;

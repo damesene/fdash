@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { testPluginManifest } from "../testing/plugin-fakes.ts";
 import { checkManifest } from "./check-manifest.ts";
+import type { PluginManifestInfo } from "./plugin-manifest.ts";
 
 const offer = { sdkVersions: ["0.1.0"], capabilities: ["commands", "kv.user"] };
 const base = testPluginManifest("acme-zip");
@@ -27,7 +28,9 @@ describe("manifest rules beyond the schema", () => {
       contributes: {
         ...base.contributes,
         vfsProviders: [provider, provider],
-        fileTypes: [{ id: "archive", title: "Archive", extensions: [], mimeTypes: [], icon: "a.svg" }],
+        fileTypes: [
+          { id: "archive", title: "Archive", extensions: [], mimeTypes: [], icon: "a.svg", content: [] },
+        ],
       },
     });
     expect(checkManifest(manifest, offer)).toEqual([
@@ -106,5 +109,58 @@ describe("manifest rules beyond the schema", () => {
       checkManifest(testPluginManifest("a", { entry: { server: "p.wasm", runtime: "wasm" } }), offer),
     ).toEqual([]);
     expect(checkManifest(testPluginManifest("a", { entry: { runtime: "js" } }), offer)).toEqual([]);
+  });
+  it("takes a content rule as either magic or text, within the probed bytes (ADR-0034)", () => {
+    const type = (content: PluginManifestInfo["contributes"]["fileTypes"][number]["content"]) => ({
+      id: "video",
+      title: "Video",
+      extensions: [".ts"],
+      mimeTypes: [],
+      icon: "v.svg",
+      content,
+    });
+    const manifest = testPluginManifest("acme-zip", {
+      contributes: {
+        ...base.contributes,
+        fileTypes: [
+          type([
+            {
+              priority: 60,
+              magic: [
+                { offset: 0, hex: "47" },
+                { offset: 188, hex: "47" },
+              ],
+            },
+          ]),
+          type([{ priority: 10, text: true }]),
+          type([{ priority: 10 }]),
+          type([{ priority: 10, text: true, magic: [{ offset: 0, hex: "47" }] }]),
+          type([{ priority: 10, magic: [{ offset: 8191, hex: "4747" }] }]),
+        ],
+      },
+    });
+    expect(checkManifest(manifest, offer)).toEqual([
+      "fileTypes id 'video' is declared twice",
+      "fileTypes id 'video' is declared twice",
+      "fileTypes id 'video' is declared twice",
+      "fileTypes id 'video' is declared twice",
+      "a content rule of file type 'video' needs either magic or text, not both or neither",
+      "a content rule of file type 'video' needs either magic or text, not both or neither",
+      "a content rule of file type 'video' reads past the first 8192 bytes",
+    ]);
+  });
+
+  it("gives the rendition role only to server code naming the capability renditions", () => {
+    const renditions = [{ id: "image", fileTypes: ["image"], extensions: [] }];
+    const without = testPluginManifest("acme-zip", { contributes: { ...base.contributes, renditions } });
+    expect(checkManifest(without, offer)).toEqual([
+      "renditions are declared without the capability renditions",
+    ]);
+    const declarative = testPluginManifest("acme-zip", {
+      entry: { runtime: "js" },
+      capabilities: { requires: [], uses: ["renditions"] },
+      contributes: { ...base.contributes, renditions },
+    });
+    expect(checkManifest(declarative, offer)).toEqual(["renditions need server code (entry.server)"]);
   });
 });

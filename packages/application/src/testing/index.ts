@@ -5,6 +5,7 @@ export { FakeFileWatcher, FakeJobScheduler, FakeWorker, FakeWorkerPool } from ".
 export { FixedAccessPolicy } from "./fixed-access-policy.ts";
 export { InMemoryJobRepository } from "./in-memory-job-repository.ts";
 export { InMemoryPlanStore } from "./in-memory-plan-store.ts";
+export { InMemoryRenditionCache } from "./in-memory-rendition-cache.ts";
 export { InMemoryRootRegistry } from "./in-memory-root-registry.ts";
 export { InMemoryUserSettingsRepository } from "./in-memory-settings-repositories.ts";
 export { createTransportPair, InMemoryTransport } from "./in-memory-transport.ts";

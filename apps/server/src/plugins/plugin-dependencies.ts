@@ -6,8 +6,10 @@ import {
   FsPluginDiscovery,
   FsPluginPackageManager,
   HmacUrlSigner,
+  pluginPackageDigest,
   SYSTEM_POOL_TIMERS,
   SystemClock,
+  type TrustedWorkerPlugin,
 } from "@fdash-app/adapters-node";
 import { JsonPluginStateRepository } from "@fdash-app/adapters-node/server";
 import {
@@ -18,6 +20,7 @@ import {
   type PluginKvStore,
   type PluginSettingsRepository,
   type PluginStoreAccess,
+  type RenditionCache,
 } from "@fdash-app/application";
 import {
   DEFAULT_PLUGIN_MAX_HEAP_MEGABYTES,
@@ -37,9 +40,18 @@ import type { PluginDependencies } from "@fdash-app/core-api";
 // Empty since plugin columns landed (M5-2); a future capability waits here until it is built.
 const NOT_YET_OFFERED: readonly PluginCapability[] = [];
 
+/**
+ * Capabilities the core grants per process, never to every plugin: `wasm.threads` only to a
+ * trusted built-in plugin's host (ADR-0034, `ForkPluginHostPool.trustedWorkerPlugins`).
+ */
+const GRANTED_PER_PROCESS: readonly PluginCapability[] = ["wasm.threads"];
+
 /** Host capabilities this build offers plugins: what a plugin may require (ADR-0020). */
 export const OFFERED_CAPABILITIES: readonly string[] = PLUGIN_CAPABILITIES.filter(
-  (capability) => !NOT_YET_OFFERED.includes(capability) && !(capability in WITHDRAWN_PLUGIN_CAPABILITIES),
+  (capability) =>
+    !NOT_YET_OFFERED.includes(capability) &&
+    !GRANTED_PER_PROCESS.includes(capability) &&
+    !(capability in WITHDRAWN_PLUGIN_CAPABILITIES),
 );
 
 const PLUGIN_OFFER: PluginHostOffer = {
@@ -75,6 +87,12 @@ export interface PluginWiringOptions {
   readonly clock?: Clock;
   /** Plugin settings the owner edits; the same store `store` serves to plugin code. */
   readonly settings?: PluginSettingsRepository;
+  /** Built-in plugins whose host may start worker threads, by id and package digest (ADR-0034). */
+  readonly trustedWorkerPlugins?: readonly TrustedWorkerPlugin[];
+  /** Renditions made by plugins; nothing is kept between requests without it. */
+  readonly renditionCache?: RenditionCache;
+  /** How long one render may take (`renditions.renderTimeoutSeconds`); the call timeout otherwise. */
+  readonly renderTimeoutMs?: number;
 }
 
 /** The Node adapters of the plugin ports, as the server and its process tests wire them. */
@@ -108,15 +126,20 @@ export function nodePluginDependencies(options: PluginWiringOptions): PluginDepe
       handshakeTimeoutMs: Math.max(options.callTimeoutMs, 10_000),
       stopGraceMs: 2_000,
       store: options.store,
+      ...(options.trustedWorkerPlugins === undefined
+        ? {}
+        : { trustedWorkerPlugins: options.trustedWorkerPlugins }),
     }),
     offer: PLUGIN_OFFER,
     limits: {
       callTimeoutMs: options.callTimeoutMs,
+      ...(options.renderTimeoutMs === undefined ? {} : { renderTimeoutMs: options.renderTimeoutMs }),
       idleMs: options.idleMs,
       crashPolicy: DEFAULT_CRASH_POLICY,
     },
     assets: new FsPluginAssetReader(),
     urlSigner: new HmacUrlSigner(),
+    ...(options.renditionCache === undefined ? {} : { renditionCache: options.renditionCache }),
   };
 }
 
@@ -138,4 +161,26 @@ export function pluginTaskOptions(options: PluginWiringOptions) {
     hello: { hostVersion: options.version, ...PLUGIN_OFFER },
     store: options.store,
   };
+}
+
+/** The built-in plugin whose host may start worker threads (`wasm-vips`, ADR-0034). */
+const RENDITIONS_PLUGIN_ID = "renditions";
+
+/**
+ * The trusted worker plugins: the built-in renditions plugin with the digest of its package as
+ * shipped in the application folder (read-only in the image), taken at startup. The pool computes
+ * the digest again at each activation, so a package changed or installed elsewhere under the same
+ * id does not match. Empty when the plugin is not there.
+ */
+export async function trustedWorkerPlugins(builtinDir: string): Promise<TrustedWorkerPlugin[]> {
+  try {
+    return [
+      {
+        pluginId: RENDITIONS_PLUGIN_ID,
+        sha256: await pluginPackageDigest(join(builtinDir, RENDITIONS_PLUGIN_ID)),
+      },
+    ];
+  } catch {
+    return [];
+  }
 }

@@ -55,6 +55,7 @@ export function buildCatalog(
           fileTypes: [],
           downloads: [],
           columns: [],
+          renditions: [],
         },
       });
       continue;
@@ -129,9 +130,15 @@ export function buildCatalog(
                   mimeTypes: type.mimeTypes,
                   iconSvg: type.iconSvg,
                   ...(type.badge === undefined ? {} : { badge: type.badge }),
+                  content: type.content,
                 },
               ],
         ),
+        renditions: manifest.contributes.renditions.map((rendition) => ({
+          id: rendition.id,
+          fileTypes: rendition.fileTypes,
+          extensions: rendition.extensions,
+        })),
       },
     });
   }

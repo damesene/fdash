@@ -20,6 +20,11 @@ export interface CallContext {
   readonly kv: CallKv;
   /** The plugin's settings (manifest `contributes.settings`). */
   settings(): Promise<JsonValue>;
+  /**
+   * Whether this process was offered a capability in the handshake: one the plugin `uses` and
+   * adapts to, or `wasm.threads`, which fdash grants only to its own built-in plugins (ADR-0034).
+   */
+  offered(capability: string): boolean;
 }
 
 /** Read-only files of a task (brief 8.8): what the manifest's `fs` permission allows. */

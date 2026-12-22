@@ -119,6 +119,32 @@ export const GUEST_COMPONENT_TYPES: Readonly<Record<string, ComponentTypeBody>> 
       ["outputKind", { ref: "OutputKind" }],
     ],
   },
+  RasterFormat: { enum: { webp: "webp", jpeg: "jpeg", png: "png" } },
+  RenditionRequest: {
+    record: [
+      ["renditionId", "string"],
+      ["source", "int"],
+      ["sourceName", { ref: "PathSegment" }],
+      ["sourceSize", "bigint"],
+      ["maxEdge", "int"],
+      ["formats", { list: { ref: "RasterFormat" } }],
+    ],
+  },
+  Placeholder: {
+    record: [
+      ["format", "string"],
+      ["value", "string"],
+    ],
+  },
+  Rendition: {
+    record: [
+      ["format", { ref: "RasterFormat" }],
+      ["width", "int"],
+      ["height", "int"],
+      ["placeholder", { option: { ref: "Placeholder" } }],
+      ["bytes", "int"],
+    ],
+  },
 };
 
 /** Functions of the guest interfaces, which a component exports. */
@@ -240,5 +266,13 @@ export const COMPONENT_EXPORTS: readonly ComponentFunction[] = [
     func: "run",
     params: [{ ref: "CallInfo" }, { ref: "OperationRequest" }],
     result: { ok: null },
+  },
+  {
+    method: "renditions.render",
+    interface: "renditions",
+    wit: "render",
+    func: "render",
+    params: [{ ref: "CallInfo" }, { ref: "RenditionRequest" }],
+    result: { ok: { ref: "Rendition" } },
   },
 ];

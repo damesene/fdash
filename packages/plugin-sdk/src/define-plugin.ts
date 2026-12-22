@@ -2,6 +2,7 @@ import type { PluginModule, pluginRuntime } from "@fdash-app/contracts";
 import type { CallContext, CallKv, TaskFiles } from "./call-context.ts";
 import { filesOf, type OperationHandler, operationsExport } from "./operation-support.ts";
 import { pluginError } from "./plugin-error.ts";
+import { type RenditionHandler, renditionsExport } from "./rendition-support.ts";
 import { httpOf, type TaskHttp } from "./task-http.ts";
 import { PLUGIN_API_VERSION } from "./version.ts";
 import { type VfsProviderDefinition, vfsExport } from "./vfs-support.ts";
@@ -62,6 +63,8 @@ export interface PluginDefinition {
   readonly operations?: Readonly<Record<string, OperationHandler>>;
   /** Column handlers by full column id (`<plugin>.<name>`, manifest `contributes.columns`). */
   readonly columns?: Readonly<Record<string, ColumnHandler>>;
+  /** Rendition handlers by their manifest id (`contributes.renditions`, capability `renditions`). */
+  readonly renditions?: Readonly<Record<string, RenditionHandler>>;
 }
 
 /** Builds the actions a command returns (brief 8.5). */
@@ -102,6 +105,7 @@ export const actions = {
 export function definePlugin(definition: PluginDefinition): PluginModule {
   return {
     create(host, runtime) {
+      let offered: ReadonlySet<string> = new Set();
       const context = (call: pluginRuntime.CallInfo): CallContext => ({
         call,
         signal: runtime.signal(call.id),
@@ -113,14 +117,18 @@ export function definePlugin(definition: PluginDefinition): PluginModule {
           list: (scope, prefix) => host.kv.list(call.id, scope, prefix),
         },
         settings: () => host.settings.get(call.id),
+        offered: (capability) => offered.has(capability),
       });
       const exports: pluginRuntime.PluginGuestExports = {
         lifecycle: {
-          hello: () => ({
-            sdkVersion: PLUGIN_API_VERSION,
-            requires: [...(definition.requires ?? [])],
-            uses: [...(definition.uses ?? [])],
-          }),
+          hello: (hello) => {
+            offered = new Set(hello.capabilities);
+            return {
+              sdkVersion: PLUGIN_API_VERSION,
+              requires: [...(definition.requires ?? [])],
+              uses: [...(definition.uses ?? [])],
+            };
+          },
           activate: (activation) => definition.activate?.(activation),
           deactivate: () => definition.deactivate?.(),
         },
@@ -157,6 +165,9 @@ export function definePlugin(definition: PluginDefinition): PluginModule {
                 },
               },
             }),
+        ...(definition.renditions === undefined
+          ? {}
+          : { renditions: renditionsExport(host, definition.renditions, context) }),
         ...(definition.vfsProviders === undefined
           ? {}
           : { vfs: vfsExport(host, definition.vfsProviders, context) }),

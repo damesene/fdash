@@ -1,17 +1,22 @@
+import { DEFAULT_RENDITION_LIMITS, type RenditionLimits } from "@fdash-app/domain";
 import type { RootResolver } from "../mounts/root-resolver.ts";
 import { PendingForms } from "../plugins/pending-forms.ts";
 import type { AccessPolicy } from "../ports/access-policy.ts";
 import type { DownloadScheduler } from "../ports/download-scheduler.ts";
 import type { EventPublisher } from "../ports/event-publisher.ts";
+import type { Logger } from "../ports/logger.ts";
 import type { PluginAssetReader } from "../ports/plugin-asset-reader.ts";
 import type { PluginSettingsRepository } from "../ports/plugin-settings-repository.ts";
+import type { RenditionCache } from "../ports/rendition-cache.ts";
 import type { RootRegistry } from "../ports/root-registry.ts";
 import type { UploadScheduler } from "../ports/upload-scheduler.ts";
 import type { UrlSigner } from "../ports/url-signer.ts";
 import type { UserSettingsRepository } from "../ports/user-settings-repository.ts";
+import { NO_RENDITION_CACHE, RenditionRenderer } from "../renditions/rendition-renderer.ts";
 import { CreateUploadJob } from "./create-upload-job.ts";
 import { CreateDownloadJob, OpenDownload } from "./download-jobs.ts";
 import { AddToDraft, CreateDraft, PasteDraft } from "./drafts.ts";
+import { GetFileHints } from "./file-hints.ts";
 import { GetRoot } from "./get-root.ts";
 import { GetSettings } from "./get-settings.ts";
 import { AnswerJob, CancelJob, ClearFinishedJobs, DiscardJob, ResumeJob } from "./job-control.ts";
@@ -35,6 +40,7 @@ import { GetPluginSettings, UpdatePluginSettings } from "./plugin-settings.ts";
 import { DisablePlugin, EnablePlugin, ListPlugins, type PluginUseCaseDeps } from "./plugins.ts";
 import { PreparePlan } from "./prepare-plan.ts";
 import { ReadContent } from "./read-content.ts";
+import { ReadRendition } from "./read-rendition.ts";
 import { CancelRestart, GetRestartState, RequestRestart, type RestartUseCaseDeps } from "./restart.ts";
 import { RetryJob } from "./retry-job.ts";
 import { SendUploadFile } from "./send-upload-file.ts";
@@ -56,8 +62,9 @@ export interface UseCaseDeps
     PluginUseCaseDeps,
     Omit<UserDataStoreDeps, "access" | "events" | "clock">,
     RestartUseCaseDeps {
-  /** Plugin hosts: stopped on disable, called for plugin commands. */
-  readonly pluginHosts: PluginCaller & PluginUseCaseDeps["pluginHosts"];
+  /** Plugin hosts: stopped on disable, called for plugin commands, recycled after a failed render. */
+  readonly pluginHosts: PluginCaller &
+    PluginUseCaseDeps["pluginHosts"] & { recycle?(pluginId: string): Promise<void> };
   readonly roots: RootRegistry;
   /** Resolves any path, mounts included, to its provider. */
   readonly resolver: RootResolver;
@@ -74,6 +81,12 @@ export interface UseCaseDeps
   readonly urlSigner: UrlSigner;
   /** Plugin settings (brief 8.8); without it reading and changing them is `UNSUPPORTED`. */
   readonly pluginSettings?: PluginSettingsRepository;
+  /** Renditions and their placeholders (ADR-0034); without it nothing is kept (tests). */
+  readonly renditionCache?: RenditionCache;
+  /** Warnings of the rendition cache and plugin failures; silent when absent. */
+  readonly logger?: Logger;
+  /** Limits of making renditions; `DEFAULT_RENDITION_LIMITS` when absent. */
+  readonly renditionLimits?: RenditionLimits;
 }
 
 /**
@@ -81,12 +94,29 @@ export interface UseCaseDeps
  * through this object, and the access test iterates over it, so a new use case cannot be added
  * without proving it asks the `AccessPolicy`.
  */
+/** A logger that drops everything (use cases built without one: tests). */
+const SILENT_LOGGER: Logger = {
+  debug: () => undefined,
+  info: () => undefined,
+  warn: () => undefined,
+  error: () => undefined,
+  child: () => SILENT_LOGGER,
+};
+
 export function createUseCases(deps: UseCaseDeps) {
   // One writer of uploaded files: it knows the temporary files of uploads in progress.
   const uploadFile = new UploadFile(deps);
   // Plugin forms waiting for their answers (in memory), and the command runner they answer to.
   const forms = new PendingForms(deps);
   const invokePluginCommand = new InvokePluginCommand({ ...deps, forms });
+  // One renderer: it serialises renders per plugin and shares a render between equal requests.
+  const renditionCache = deps.renditionCache ?? NO_RENDITION_CACHE;
+  const renditions = new RenditionRenderer({
+    pluginHosts: deps.pluginHosts,
+    cache: renditionCache,
+    logger: deps.logger ?? SILENT_LOGGER,
+    maxInputBytes: (deps.renditionLimits ?? DEFAULT_RENDITION_LIMITS).maxInputBytes,
+  });
   return {
     listRoots: new ListRoots(deps),
     getRoot: new GetRoot(deps),
@@ -131,6 +161,8 @@ export function createUseCases(deps: UseCaseDeps) {
     cancelPluginChange: new CancelPluginChange(deps),
     invokePluginCommand,
     computePluginColumn: new ComputePluginColumn(deps),
+    getFileHints: new GetFileHints({ ...deps, renditionCache }),
+    readRendition: new ReadRendition({ ...deps, renditionCache, renditions }),
     submitPluginForm: new SubmitPluginForm({ access: deps.access, forms, commands: invokePluginCommand }),
     cancelPluginForm: new CancelPluginForm({ access: deps.access, forms }),
     getJobReport: new GetJobReport(deps),
