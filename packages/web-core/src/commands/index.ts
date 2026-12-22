@@ -10,11 +10,21 @@ export {
   shownOnBar,
 } from "./action-bar.ts";
 export * from "./action-bar-order.ts";
-export { type BarItem, functionKeyItems, headerItems } from "./bar-items.ts";
+export * from "./action-bar-plugins.ts";
+export { type BarBadge, type BarItem, functionKeyItems } from "./bar-items.ts";
 export { BROWSE_COMMANDS } from "./browse-commands.ts";
 export type { BrowseContext } from "./browse-context.ts";
+export type { CommandGroup } from "./command-group.ts";
 export * from "./command-icons.ts";
-export { type Command, type CommandOutcome, CommandRegistry } from "./command-registry.ts";
+export {
+  type CommandLook,
+  type CommandVariant,
+  commandLook,
+  type LookSource,
+  lookTitle,
+  variant,
+} from "./command-look.ts";
+export { type Command, type CommandOutcome, CommandRegistry, commandTitle } from "./command-registry.ts";
 export {
   type ActionItem,
   actionItems,
@@ -23,16 +33,21 @@ export {
   type FileContext,
   type TargetRequest,
 } from "./file-commands.ts";
+export { groupedTitle } from "./grouped-title.ts";
 export {
   actionBarItems,
   type CommandMenuKind,
   FILE_MENU_COMMAND_IDS,
+  type MenuCommandEntry,
   type MenuEntry,
   type MenuState,
+  type MenuSubmenuEntry,
+  menuAttention,
   menuCommandIds,
   menuEntries,
 } from "./menus.ts";
 export { navigateIn, parentOf } from "./navigation.ts";
+export { isPluginCommandId, pluginCommandId } from "./plugin-command-id.ts";
 export { SHELL_COMMANDS, type ShellCommandContext } from "./shell-commands.ts";
 export {
   PATH_MENU_COMMAND_IDS,
@@ -40,3 +55,11 @@ export {
   TAB_MENU_COMMANDS,
   type TabMenuContext,
 } from "./tab-commands.ts";
+export {
+  type PlatformInfo,
+  WEB_PLATFORM,
+  type WhenContext,
+  type WhenContextSource,
+  whenContext,
+  whenLookup,
+} from "./when-context.ts";

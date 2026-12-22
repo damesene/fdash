@@ -1,15 +1,20 @@
 import type {
   DomainError,
+  DownloadRun,
   Job,
   JobProgress,
   JobResult,
   JobStep,
   Result,
+  RootId,
   StepRef,
   VfsPath,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 import type { JobAnswer, JobQuestion } from "../jobs.ts";
+import type { PluginTaskOutput } from "../plugins.ts";
 import type { JobLogEntry } from "./job-repository.ts";
+import type { IncomingBinaryStream } from "./message-transport.ts";
+import type { PluginHostSpec } from "./plugin-host-pool.ts";
 
 /** Why a worker process ended. */
 export type WorkerExitReason =
@@ -30,12 +35,16 @@ export type WorkerEvent =
   | { readonly type: "stepStarted"; readonly ref: StepRef; readonly current?: VfsPath }
   | { readonly type: "stepsDone"; readonly steps: readonly JobStep[] }
   | { readonly type: "question"; readonly question: JobQuestion }
+  /** The file of a download job begins; its bytes come on `stream` (ADR-0033). */
+  | { readonly type: "download"; readonly stream: IncomingBinaryStream }
   | { readonly type: "log"; readonly entry: JobLogEntry }
   | {
       readonly type: "result";
       readonly status: "succeeded" | "failed" | "cancelled";
       readonly result?: JobResult;
       readonly error?: DomainError;
+      /** What a succeeded plugin task returned, read and mapped by the adapter (not yet validated). */
+      readonly pluginOutput?: PluginTaskOutput;
     }
   /** Always the last event of a worker. */
   | {
@@ -49,6 +58,48 @@ export interface WorkerStartRequest {
   readonly job: Job;
   /** Steps completed in earlier attempts, skipped on resume. Empty for a first run. */
   readonly completedSteps: ReadonlySet<StepRef>;
+  /** What a `pluginTask` job needs to run its plugin (required for that kind). */
+  readonly pluginTask?: PluginTaskLaunch;
+  /** The plugins a plan job's mounts and plugin operations need (absent when it needs none). */
+  readonly planPlugins?: PlanPluginsLaunch;
+  /** What a `download` job runs (required for that kind, ADR-0033). */
+  readonly download?: DownloadLaunch;
+}
+
+/**
+ * A download job's run (ADR-0033): its plugin operation, the items it packs and the file's name,
+ * with the operation's plugin and the providers of mounts the items lie in.
+ */
+export interface DownloadLaunch {
+  readonly run: DownloadRun;
+  readonly plugins: PlanPluginsLaunch;
+}
+
+/**
+ * The plugin code a plan job runs in sandboxes of its worker (ADR-0013): VFS providers of the
+ * mounts it reads from, plugin operations it executes.
+ */
+export interface PlanPluginsLaunch {
+  readonly plugins: readonly PlanPlugin[];
+  readonly caller: { readonly userId: string; readonly displayName: string };
+}
+
+export interface PlanPlugin {
+  readonly plugin: PluginHostSpec;
+  /** Full ids of the plugin's VFS providers (`<pluginId>.<id>`). */
+  readonly providers: readonly string[];
+  /** Output kind of each of its operations, by operation id (`download`: a download job's, ADR-0033). */
+  readonly operationOutputs: Readonly<Record<string, "file" | "directory" | "download">>;
+}
+
+/** How a plugin task runs (ADR-0013, ADR-0024): the plugin, what it may read, whom it acts for. */
+export interface PluginTaskLaunch {
+  readonly plugin: PluginHostSpec;
+  /** Roots the task may read: its manifest grants `fs: "read"` and the job's owner may read them. */
+  readonly readableRoots: readonly RootId[];
+  /** Hosts the task may reach over `http.fetch`: the manifest's `permissions.network` (brief 8.8). */
+  readonly network: readonly string[];
+  readonly caller: { readonly userId: string; readonly displayName: string };
 }
 
 /** Control of one running worker. */
@@ -76,16 +127,17 @@ export interface WorkerHandle {
  * - A plan job gets the roots it touches; a plan that reads from mounted roots gets every root of
  *   each mount chain (the archive's own root first). Plugin code (mount providers, `pluginOperation`
  *   steps) never runs in the worker: the worker starts a plugin sandbox process for it (ADR-0013),
- *   which reads only what the worker serves it and writes only through the worker. Mounts and plugin
- *   operations in jobs arrive in M5; until then `partialFile` and `outputDone` are protocol errors.
+ *   which reads only what the worker serves it and writes only through the worker. Plugin operation
+ *   outputs use `stepStarted` partial files (STATUS C-70).
+ * - A `download` job's worker announces its file's stream once (`download`), which is handed on as
+ *   the `download` event; a second one, or one of another kind of job, is a protocol error.
  * - Steps completed in earlier attempts reach the worker page by page, as it asks (F-07).
- * - Temporary files announced by `stepStarted` (and from M5 by `partialFile`) are removed through
+ * - Temporary files announced by `stepStarted` are removed through
  *   the root's `VfsProvider` when the worker is killed or crashes, every one whose step was not
  *   reported done. The pool accepts an announced file only when `isPartialFileFor(path, jobId)`
  *   holds, the path is not inside a mount and it lies in a root the plan writes to; any other
- *   announced path is a protocol error (`protocolError`). From M5 the location is also checked
- *   with `isPartialLocationAllowed` against the step's outputs. `partialFile`, `outputDone` and
- *   created directories are handled inside the pool; they are not `WorkerEvent`s.
+ *   announced path is a protocol error (`protocolError`). Created directories are handled inside
+ *   the pool; they are not `WorkerEvent`s.
  * - A worker of another protocol version fails its job with `UNSUPPORTED` (reason
  *   `incompatibleWorkerProtocol`, G19), reported as a `result` before `exited`.
  */

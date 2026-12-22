@@ -18,6 +18,12 @@ const THEME_SPACING = [
   "strip",
   "pathbar",
   "app-icon",
+  "icon-badge",
+  "line-pad",
+  "key-pad",
+  "banner-pad",
+  "inline-icon",
+  "text-area",
 ] as const;
 const THEME_TEXT = ["name", "meta"] as const;
 

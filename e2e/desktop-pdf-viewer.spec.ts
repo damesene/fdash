@@ -1,0 +1,42 @@
+import { writeMediaFiles } from "./fixtures/media-files.ts";
+import { expect, test } from "./fixtures/test.ts";
+import { FdashApp } from "./pages/fdash-app.ts";
+import { PdfViewerPage } from "./pages/pdf-viewer.ts";
+
+/**
+ * The built-in PDF viewer (M1-17): F3 on a PDF draws its pages with pdf.js inside the sandboxed
+ * page (headless Chromium has no PDF viewer of its own, so this is what users get everywhere), with
+ * the page count, page steps and zoom.
+ */
+test("F3 draws a PDF's pages, steps through them and zooms", async ({ page }) => {
+  writeMediaFiles();
+  const app = new FdashApp(page);
+  await app.open();
+  await app.left.goTo("/work/media");
+  await app.left.cursorTo("guide.pdf");
+  await app.left.list.press("F3");
+  await app.viewers.expectOpen("guide.pdf", "PDF viewer");
+  const viewer = new PdfViewerPage(page, "guide.pdf");
+  await viewer.expectDrawn(1);
+  expect(await viewer.hasInk(1)).toBe(true);
+  await expect(viewer.position).toHaveText("Page 1 of 2");
+  await expect(viewer.zoom).toHaveText(/^Fit · \d+ %$/);
+  await expect(viewer.button("Previous page")).toBeDisabled();
+
+  await viewer.button("Next page").click();
+  await viewer.expectDrawn(2);
+  await expect(viewer.position).toHaveText("Page 2 of 2");
+  await expect(viewer.button("Next page")).toBeDisabled();
+  await viewer.press("Home");
+  await expect(viewer.position).toHaveText("Page 1 of 2");
+
+  await viewer.button("Zoom out").click();
+  await expect(viewer.zoom).toHaveText(/^\d+ %$/);
+  await viewer.expectDrawn(1);
+  await viewer.button("Fit to width").click();
+  await expect(viewer.zoom).toHaveText(/^Fit · \d+ %$/);
+
+  await viewer.press("Escape");
+  await app.viewers.expectClosed("guide.pdf");
+  await app.left.expectCursor("guide.pdf");
+});

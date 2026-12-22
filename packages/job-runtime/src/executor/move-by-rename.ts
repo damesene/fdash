@@ -1,5 +1,5 @@
-import type { DomainError, Entry, Result, StepRef, VfsPath } from "@fdash/domain";
-import { ok } from "@fdash/domain";
+import type { DomainError, Entry, Result, StepRef, VfsPath } from "@fdash-app/domain";
+import { ok } from "@fdash-app/domain";
 import type { ExecutionState } from "./execution-state.ts";
 import { scanTree } from "./scanner.ts";
 

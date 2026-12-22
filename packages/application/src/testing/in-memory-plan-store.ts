@@ -7,7 +7,7 @@ import {
   type PlanId,
   type Result,
   type UserId,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 import type { Clock } from "../ports/clock.ts";
 import type { PlanStore, StoredPlan } from "../ports/plan-store.ts";
 

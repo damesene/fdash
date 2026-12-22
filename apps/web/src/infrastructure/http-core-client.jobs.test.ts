@@ -6,7 +6,7 @@ const job = {
   id: "j1",
   kind: "plan",
   status: "queued",
-  label: "Copy",
+  label: { kind: "copy", items: { names: ["a"], count: 1 } },
   progress: { phase: "scanning", bytesDone: 0, itemsDone: 0 },
   createdAt: 1,
   attempt: 1,
@@ -46,6 +46,15 @@ describe("HttpCoreClient jobs and plans", () => {
     expect(fake.header(1, "idempotency-key")).toBeNull();
   });
 
+  it("clears finished jobs with one idempotent POST", async () => {
+    const fake = server([{ status: 200, body: { removed: 2 } }]);
+    const client = new HttpCoreClient({ fetch: fake.fetch, newKey });
+    expect(await client.clearFinishedJobs()).toEqual({ ok: true, value: { removed: 2 } });
+    expect(fake.calls[0]?.url).toBe("/api/v1/jobs/clear-finished");
+    expect(fake.calls[0]?.init.method).toBe("POST");
+    expect(fake.header(0, "idempotency-key")).toMatch(/^key-/);
+  });
+
   it("sends a change once more with the same key when the network failed, never twice after an answer", async () => {
     const fake = server(["down", { status: 200, body: job }]);
     const client = new HttpCoreClient({ fetch: fake.fetch, newKey });
@@ -71,24 +80,101 @@ describe("HttpCoreClient jobs and plans", () => {
     expect(reads.calls).toHaveLength(1);
   });
 
-  it("reads an empty answer as null and uploads a file as raw bytes", async () => {
-    const entry = {
-      path: { rootId: "media", segments: ["up", "a b.txt"] },
-      displayName: "a b.txt",
-      kind: "file",
-      size: 3,
-      mtimeMs: 1,
-      isHidden: false,
+  it("reads an empty answer as null, starts an upload job and sends its files as raw bytes", async () => {
+    const job = {
+      id: "u1",
+      kind: "upload",
+      status: "running",
+      label: {
+        kind: "upload",
+        items: { names: ["a b.txt"], count: 1 },
+        target: { rootId: "media", segments: ["up"] },
+      },
+      progress: { phase: "working", bytesDone: 0, bytesTotal: 3, itemsDone: 0, itemsTotal: 1 },
+      createdAt: 1,
+      attempt: 1,
     };
-    const fake = server([{ status: 204 }, { status: 200, body: entry }]);
+    const fake = server([
+      { status: 204 },
+      { status: 200, body: { outcome: "started", job } },
+      { status: 200, body: { job: { ...job, status: "succeeded" } } },
+    ]);
     const client = new HttpCoreClient({ fetch: fake.fetch, newKey });
     expect(await client.discardJob("j1")).toEqual({ ok: true, value: null });
+    const request = {
+      targetDir: { rootId: "media", segments: ["up"] },
+      files: [{ path: ["a b.txt"], size: 3 }],
+      folders: [],
+      conflictPolicy: "ask" as const,
+    };
+    expect(await client.createUploadJob(request)).toMatchObject({ ok: true, value: { outcome: "started" } });
+    expect(fake.calls[1]?.init.method).toBe("POST");
+    expect(fake.calls[1]?.url).toBe("/api/v1/jobs/upload");
+    expect(JSON.parse(fake.calls[1]?.init.body as string)).toEqual(request);
     const file = new File(["abc"], "a b.txt");
-    expect(await client.upload("/media/up", file, "rename")).toMatchObject({ ok: true, value: { size: 3 } });
-    expect(fake.calls[1]?.init.method).toBe("PUT");
-    expect(fake.calls[1]?.url).toBe("/api/v1/fs/upload?dir=%2Fmedia%2Fup&name=a%20b.txt&conflict=rename");
-    expect(fake.calls[1]?.init.body).toBe(file);
-    expect(await client.upload("/media/up", { name: "x", size: 1 }, "fail")).toMatchObject({
+    expect(await client.sendUploadFile("u1", 0, file)).toMatchObject({
+      ok: true,
+      value: { job: { status: "succeeded" } },
+    });
+    expect(fake.calls[2]?.init.method).toBe("PUT");
+    expect(fake.calls[2]?.url).toBe("/api/v1/jobs/u1/files/0");
+    expect(fake.calls[2]?.init.body).toBe(file);
+    expect(await client.sendUploadFile("u1", 0, { name: "x", size: 1 })).toMatchObject({
+      ok: false,
+      error: { kind: "protocol" },
+    });
+  });
+
+  it("creates a download job and names the URL that streams its file (API 4.3.0)", async () => {
+    const job = {
+      id: "d1",
+      kind: "download",
+      status: "queued",
+      label: { kind: "download", items: { names: ["photos"], count: 1 }, fileName: "photos.zip" },
+      progress: { phase: "scanning", bytesDone: 0, itemsDone: 0 },
+      createdAt: 1,
+      attempt: 1,
+    };
+    const fake = server([{ status: 200, body: job }]);
+    const client = new HttpCoreClient({ fetch: fake.fetch, newKey });
+    const request = {
+      sources: [{ rootId: "media", segments: ["photos"] }],
+      pluginId: "archive-zip",
+      operationId: "pack",
+    };
+    expect(await client.createDownloadJob(request)).toMatchObject({ ok: true, value: { kind: "download" } });
+    expect(fake.calls[0]?.init.method).toBe("POST");
+    expect(fake.calls[0]?.url).toBe("/api/v1/jobs/download");
+    expect(JSON.parse(fake.calls[0]?.init.body as string)).toEqual(request);
+    expect(client.downloadJobUrl("d1")).toBe("/api/v1/jobs/d1/download");
+  });
+
+  it("uploads a plugin package as raw bytes and manages plugins and the restart (API 4.2.0)", async () => {
+    const restart = { status: "idle", pendingChanges: false, runningJobs: 0, startId: "s" };
+    const staged = {
+      token: "staged-token-0001",
+      plugin: { id: "movies", name: "Movies", version: "1.0.0", permissions: { fs: "none", network: [] } },
+      expiresAt: 5,
+    };
+    const fake = server([
+      { status: 200, body: staged },
+      { status: 204 },
+      { status: 200, body: { ...restart, status: "restarting", mode: "afterJobs", requestedAt: 1 } },
+    ]);
+    const client = new HttpCoreClient({ fetch: fake.fetch, newKey });
+    const file = new File(["zip"], "movies 1.0.fdash-plugin");
+    expect(await client.installPlugin(file)).toEqual({ ok: true, value: staged });
+    expect(fake.calls[0]?.init.method).toBe("POST");
+    expect(fake.calls[0]?.url).toBe("/api/v1/plugins?name=movies%201.0.fdash-plugin");
+    expect(fake.calls[0]?.init.body).toBe(file);
+    expect(fake.header(0, "content-type")).toBe("application/octet-stream");
+    expect(await client.cancelPluginChange("movies")).toEqual({ ok: true, value: null });
+    expect(fake.calls[1]?.init.method).toBe("DELETE");
+    expect(fake.calls[1]?.url).toBe("/api/v1/plugins/movies/pending");
+    expect((await client.requestRestart("afterJobs")).ok).toBe(true);
+    expect(fake.calls[2]?.url).toBe("/api/v1/system/restart");
+    expect(JSON.parse(fake.calls[2]?.init.body as string)).toEqual({ mode: "afterJobs" });
+    expect(await client.installPlugin({ name: "x", size: 1 })).toMatchObject({
       ok: false,
       error: { kind: "protocol" },
     });

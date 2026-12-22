@@ -102,6 +102,7 @@ describe("plugin operations on the wire", () => {
           conflictPolicy: "ask",
           requiresConfirmation: false,
         },
+        writeFileStreams: [],
         roots: [
           { id: "media", capabilities: caps(true), provider: { type: "local", osPath: "/data/media" } },
         ],
@@ -118,13 +119,15 @@ describe("plugin operations on the wire", () => {
       },
     };
     expect(SupervisorToWorkerSchema.safeParse(start).success).toBe(true);
+    // Plugin operation outputs use `stepStarted` partial files (STATUS C-70); the former
+    // `partialFile` message is gone from the protocol (OQ-15 A).
     expect(
       WorkerToSupervisorSchema.safeParse({
         type: "partialFile",
         ref: "0:a",
         path: pathDto("/media/out/.fdash-partial-job-1-0-2"),
       }).success,
-    ).toBe(true);
+    ).toBe(false);
   });
 });
 
@@ -216,10 +219,12 @@ describe("archive plugin manifest", () => {
 });
 
 describe("plugin iframe protocol", () => {
+  const TOKEN = "page-token-0123456789abcdef";
   it("initialises a page with theme, app keys and a file, and accepts its calls", () => {
     const init = {
       type: "init",
       protocolVersion: FRAME_PROTOCOL_VERSION,
+      token: TOKEN,
       pluginId: "acme-zip",
       slot: "viewer",
       theme: { "--fd-color-bg": "#fff" },
@@ -229,6 +234,18 @@ describe("plugin iframe protocol", () => {
     };
     expect(HostToFrameSchema.safeParse(init).success).toBe(true);
     expect(HostToFrameSchema.safeParse({ ...init, theme: { color: "red" } }).success).toBe(false);
+    // Frame protocol 2 (M5-7): init carries the page's token, at least 22 characters.
+    expect(HostToFrameSchema.safeParse({ ...init, token: undefined }).success).toBe(false);
+    expect(HostToFrameSchema.safeParse({ ...init, token: "short" }).success).toBe(false);
+    expect(
+      FrameToHostSchema.safeParse({
+        type: "rpc.call",
+        token: TOKEN,
+        id: 1,
+        method: "file.url",
+        params: { path: pathDto("/media/a.zip") },
+      }).success,
+    ).toBe(true);
     expect(
       FrameToHostSchema.safeParse({
         type: "rpc.call",
@@ -236,7 +253,7 @@ describe("plugin iframe protocol", () => {
         method: "file.url",
         params: { path: pathDto("/media/a.zip") },
       }).success,
-    ).toBe(true);
+    ).toBe(false);
     expect(parseFrameRpcParams("file.url", { path: pathDto("/media/a.zip") })).toEqual({
       path: pathDto("/media/a.zip"),
     });
@@ -246,11 +263,13 @@ describe("plugin iframe protocol", () => {
       false,
     );
     expect(
-      FrameToHostSchema.safeParse({ type: "rpc.call", id: 1, method: "deleteFile", params: {} }).success,
+      FrameToHostSchema.safeParse({ type: "rpc.call", token: TOKEN, id: 1, method: "deleteFile", params: {} })
+        .success,
     ).toBe(false);
     expect(
       FrameToHostSchema.safeParse({
         type: "key",
+        token: TOKEN,
         code: "Escape",
         ctrl: false,
         alt: false,

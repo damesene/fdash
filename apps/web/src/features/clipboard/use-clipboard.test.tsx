@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import type { CoreClient } from "@fdash/web-core";
+import type { CoreClient } from "@fdash-app/web-core";
 import { act, cleanup } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderHookWithApp } from "../../test-support/render.tsx";
@@ -13,11 +13,11 @@ const draftJob = (id: string) => ({
   id,
   kind: "plan",
   status: "draft",
-  label: "Copy",
+  label: { kind: "copy", items: { names: ["a.txt"], count: 1 } },
   progress: { phase: "draft", bytesDone: 0, itemsDone: 0 },
   createdAt: 1,
   attempt: 1,
-  draft: { mode: "copy", sources: [a] },
+  draft: { kind: "transfer" as const, mode: "copy", sources: [a] },
 });
 
 function events(): ClipboardEvents & { readonly log: string[] } {
@@ -25,18 +25,22 @@ function events(): ClipboardEvents & { readonly log: string[] } {
   return {
     log,
     onStored: (mode, count) => void log.push(`stored ${mode} ${count}`),
-    onPasted: (label) => void log.push(`pasted ${label}`),
+    onPasted: (label) => void log.push(`pasted ${label.kind === "text" ? label.text : label.kind}`),
     onFailed: (error) => void log.push(`failed ${error.kind}`),
   };
 }
 
 describe("useClipboard", () => {
-  it("creates drafts, pastes asking about existing names, and clears by discarding the job", async () => {
+  it("creates drafts, pastes asking about existing names, starts a waiting job and discards a job", async () => {
     const client = {
       createDraft: vi.fn(async () => ({ ok: true as const, value: draftJob("d1") })),
       pasteDraft: vi.fn(async () => ({
         ok: true as const,
-        value: { ...draftJob("p1"), label: "Copy a.txt" },
+        value: { ...draftJob("p1"), label: { kind: "text", text: "Copy a.txt" } },
+      })),
+      startDraft: vi.fn(async () => ({
+        ok: true as const,
+        value: { ...draftJob("u1"), status: "queued", label: { kind: "text", text: "Unpack a.zip" } },
       })),
       discardJob: vi.fn(async () => ({ ok: true as const, value: null })),
     } as unknown as Partial<CoreClient>;
@@ -44,11 +48,13 @@ describe("useClipboard", () => {
     const { result } = renderHookWithApp(() => useClipboard(log), client);
     await act(() => result.current.actions.createDraft("copy", [a]));
     await act(() => result.current.actions.pasteDraft("d1", dst));
+    await act(() => result.current.actions.startDraft("u1", dst));
     await act(() => result.current.actions.clearDraft("d1"));
+    expect(client.startDraft).toHaveBeenCalledWith("u1", { targetDir: dst });
     expect(client.createDraft).toHaveBeenCalledWith({ kind: "copy", sources: [a] });
     expect(client.pasteDraft).toHaveBeenCalledWith("d1", { targetDir: dst, conflictPolicy: "ask" });
     expect(client.discardJob).toHaveBeenCalledWith("d1");
-    expect(log.log).toEqual(["stored copy 1", "pasted Copy a.txt"]);
+    expect(log.log).toEqual(["stored copy 1", "pasted Copy a.txt", "pasted Unpack a.zip"]);
   });
 
   it("asks new or add, and adds to the existing draft when told so", async () => {

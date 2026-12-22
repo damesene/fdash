@@ -1,4 +1,4 @@
-import type { CoreClient } from "@fdash/web-core";
+import type { CoreClient } from "@fdash-app/web-core";
 import { describe, expect, it } from "vitest";
 import { resolveTypedPath } from "./open-path.ts";
 
@@ -18,7 +18,15 @@ function fakeCore() {
       calls.push(`stat ${path}`);
       if (path === "/media/Movies") return { ok: true, value: { kind: "directory", path: movies } };
       if (path === "/media/a.txt") return { ok: true, value: { kind: "file", path: movies } };
+      if (path.startsWith("/media/gone")) {
+        return { ok: false, error: { kind: "api", code: "NOT_FOUND", message: "Not found" } };
+      }
       return { ok: false, error: { kind: "api", code: "VALIDATION_ERROR", message: "Bad path" } };
+    },
+    parsePath: async (path: string) => {
+      calls.push(`parse ${path}`);
+      const [, rootId = "", ...segments] = path.split("/");
+      return { ok: true, value: { path: { rootId, segments } } };
     },
   } as unknown as CoreClient;
   return { client, calls };
@@ -54,5 +62,23 @@ describe("resolveTypedPath", () => {
     const result = await resolveTypedPath(client, "media:/Movies");
     expect(result.ok).toBe(false);
     expect(calls).toEqual(["stat media:/Movies"]);
+  });
+
+  it("opens a path that does not exist, parsed by the core, so the tab shows the usual error", async () => {
+    const { client, calls } = fakeCore();
+    expect(await resolveTypedPath(client, "/media/gone/deeper/")).toEqual({
+      ok: true,
+      value: { location: { rootId: "media", segments: ["gone", "deeper"] } },
+    });
+    expect(await resolveTypedPath(client, "/nosuch")).toEqual({
+      ok: true,
+      value: { location: { rootId: "nosuch", segments: [] } },
+    });
+    expect(calls).toEqual([
+      "stat /media/gone/deeper",
+      "parse /media/gone/deeper",
+      "root /nosuch",
+      "parse /nosuch",
+    ]);
   });
 });

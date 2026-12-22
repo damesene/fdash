@@ -1,20 +1,27 @@
 import { type Download, expect, type Locator, type Page } from "@playwright/test";
 import { ActionBarSettings } from "./action-bar-settings.ts";
 import { AnyLayout } from "./any-layout.ts";
+import { AppHeader } from "./app-header.ts";
 import { BrowserHistory } from "./browser-history.ts";
 import { ClipboardDrafts } from "./clipboard-drafts.ts";
 import { CoreTraffic } from "./core-traffic.ts";
+import { DialogFrame } from "./dialog-frame.ts";
 import { ConflictDialog, FileActionDialog, UploadConflictDialog } from "./file-dialogs.ts";
 import { FilePanel } from "./file-panel.ts";
 import { FolderPicker } from "./folder-picker.ts";
+import { JobsBar } from "./jobs-bar.ts";
 import { JobsDrawer } from "./jobs-drawer.ts";
-import { BookmarksList, CommandMenus, TabSetDialog } from "./menus.ts";
+import { CommandMenus, PlacesList } from "./menus.ts";
 import { ListMouse } from "./mouse.ts";
 import { PageFit } from "./page-fit.ts";
 import { PanelSplitter } from "./panel-splitter.ts";
+import { PluginDialogs } from "./plugin-dialogs.ts";
 import { SettingsDialog } from "./settings-dialog.ts";
 import { ShortcutsDialog } from "./shortcuts-dialog.ts";
 import { SingleLayout } from "./single-layout.ts";
+import { StatusMessages } from "./status-messages.ts";
+import { TouchDrag } from "./touch-drag.ts";
+import { Viewers } from "./viewers.ts";
 
 /** What `expectColours` reads from the UI root (the e2e code has no DOM types). */
 interface StyledElement {
@@ -31,21 +38,28 @@ export class FdashApp {
   readonly #page: Page;
   readonly left: FilePanel;
   readonly right: FilePanel;
+  /** The header: the app menu at the logo (Upload, Settings) and the tabs, one row. */
+  readonly header: AppHeader;
   readonly settings: SettingsDialog;
   readonly shortcuts: ShortcutsDialog;
   /** The "Action bar" settings page. */
   readonly actionBarSettings: ActionBarSettings;
   readonly jobs: JobsDrawer;
+  /** The jobs bar: a chip per pending job, newest on the left, and All jobs. */
+  readonly jobsBar: JobsBar;
+  /** The app's message in the status line (`notice` is its live region). */
+  readonly messages: StatusMessages;
   readonly fileDialog: FileActionDialog;
   readonly conflict: ConflictDialog;
   readonly uploadConflict: UploadConflictDialog;
-  /** Clipboard drafts waiting with the jobs (cards, the jobs panel or sheet). */
+  /** Clipboard drafts waiting with the jobs (cards, the jobs panel). */
   readonly clipboard: ClipboardDrafts;
   readonly picker: FolderPicker;
   readonly menus: CommandMenus;
-  readonly tabSetDialog: TabSetDialog;
   /** The single layout (narrow windows, phones). */
   readonly single: SingleLayout;
+  /** Drag and drop with a finger in the single layout, and its drop menu. */
+  readonly touchDrag: TouchDrag;
   /** The rule that the page as a whole never scrolls or overflows. */
   readonly fit: PageFit;
   /** Actions done the same way in whichever layout is shown. */
@@ -58,29 +72,41 @@ export class FdashApp {
   readonly mouse: ListMouse;
   /** The splitter between the panels of the dual layout. */
   readonly splitter: PanelSplitter;
+  /** A plugin's plan preview and a plugin task's report. */
+  readonly plugins: PluginDialogs;
+  /** Viewers of plugins and "Open with…". */
+  readonly viewers: Viewers;
+  /** The title and actions of a dialog stay in view while its body scrolls. */
+  readonly dialogFrame: DialogFrame;
 
   constructor(page: Page) {
     this.#page = page;
     this.left = new FilePanel(page, "Left");
     this.right = new FilePanel(page, "Right");
+    this.header = new AppHeader(page);
     this.settings = new SettingsDialog(page);
     this.shortcuts = new ShortcutsDialog(page);
     this.actionBarSettings = new ActionBarSettings(page);
     this.jobs = new JobsDrawer(page);
+    this.jobsBar = new JobsBar(page);
+    this.messages = new StatusMessages(page);
     this.fileDialog = new FileActionDialog(page);
     this.conflict = new ConflictDialog(page);
     this.uploadConflict = new UploadConflictDialog(page);
     this.clipboard = new ClipboardDrafts(page, this.jobs);
     this.picker = new FolderPicker(page);
     this.menus = new CommandMenus(page);
-    this.tabSetDialog = new TabSetDialog(page);
     this.single = new SingleLayout(page);
+    this.touchDrag = new TouchDrag(page, this.single);
     this.fit = new PageFit(page);
-    this.any = new AnyLayout(this.single, this.left, this.right, this.fileDialog);
+    this.any = new AnyLayout(this.single, this.left, this.right, this.touchDrag);
     this.traffic = new CoreTraffic(page);
     this.history = new BrowserHistory(page);
     this.mouse = new ListMouse(page);
     this.splitter = new PanelSplitter(page);
+    this.plugins = new PluginDialogs(page);
+    this.viewers = new Viewers(page);
+    this.dialogFrame = new DialogFrame(page);
   }
 
   /**
@@ -89,6 +115,21 @@ export class FdashApp {
    */
   async controlTime(): Promise<void> {
     await this.#page.clock.install();
+  }
+
+  /**
+   * Stops the page's clock (after {@link controlTime} and {@link open}): its timers fire only when
+   * {@link passTime} moves it on, so a test can look at the moments between them.
+   */
+  async stopTime(): Promise<void> {
+    const now = Number(await this.#page.evaluate("Date.now()"));
+    // A moment ahead: the clock runs on while this call travels, and cannot be set back.
+    await this.#page.clock.pauseAt(now + 1000);
+  }
+
+  /** Lets the page's clock run on by itself again after {@link stopTime}. */
+  async runTime(): Promise<void> {
+    await this.#page.clock.resume();
   }
 
   /** Moves the page's clock on by `ms` milliseconds, firing the timers due (see `controlTime`). */
@@ -141,6 +182,11 @@ export class FdashApp {
   }
 
   /** Records haptic feedback (`navigator.vibrate`) from the next page load on. */
+  /** The text on the system clipboard (needs the `clipboard-read` permission). */
+  async clipboardText(): Promise<string> {
+    return this.#page.evaluate<string>("navigator.clipboard.readText()");
+  }
+
   async recordVibrations(): Promise<void> {
     await this.#page.addInitScript(`
       window.__fdashVibrations = 0;
@@ -158,7 +204,6 @@ export class FdashApp {
     return this.#page.viewportSize()?.width ?? 0;
   }
 
-  /** Changes the window's width (the height stays). */
   /**
    * Stands in for the phone's on-screen keyboard: the page keeps only the part of its height above
    * the keyboard, as `interactive-widget=resizes-content` makes the browser do.
@@ -168,8 +213,17 @@ export class FdashApp {
     await this.#page.setViewportSize({ width: size.width, height: size.height - keyboardHeight });
   }
 
-  async resizeTo(width: number): Promise<void> {
-    const height = this.#page.viewportSize()?.height ?? 800;
+  /**
+   * Leaves little height: the on-screen keyboard on a phone (single layout), a 420 px high window
+   * on the desktop.
+   */
+  async lowerWindow(): Promise<void> {
+    if (await this.isSingle()) await this.showKeyboard();
+    else await this.resizeTo(this.viewportWidth(), 420);
+  }
+
+  /** Changes the window's width; the height stays unless given. */
+  async resizeTo(width: number, height = this.#page.viewportSize()?.height ?? 800): Promise<void> {
     await this.#page.setViewportSize({ width, height });
     // The layout follows the shell's size from a resize observer: let it run and render.
     await this.#page.evaluate(
@@ -217,12 +271,27 @@ export class FdashApp {
     await expect((await this.activeList()).getByRole("option", { name, exact: true })).toBeVisible();
   }
 
-  /** The roots, bookmarks and tab sets dialog: "Manage bookmarks…" of the shown path row's star. */
-  async openBookmarks(): Promise<BookmarksList> {
-    const hotlist = (await this.isSingle()) ? this.single.hotlist : this.left.hotlist;
-    await hotlist.open();
-    await hotlist.choose("Manage bookmarks…");
-    return new BookmarksList(this.#page.getByRole("dialog", { name: "Bookmarks" }));
+  /**
+   * The places view (roots and what modules add) opened with its key (Alt+B): a dialog in the dual layout; on a phone the full-screen
+   * first page of the pager, never a dialog (owner decision 2026-12-21).
+   */
+  async openPlaces(): Promise<PlacesList> {
+    await this.press("Alt+B");
+    return this.expectPlaces();
+  }
+
+  /** The places view, once something opened it. */
+  async expectPlaces(): Promise<PlacesList> {
+    const dialog = this.#page.getByRole("dialog", { name: "Bookmarks" });
+    if (!(await this.isSingle())) {
+      await expect(dialog).toBeVisible();
+      return new PlacesList(dialog);
+    }
+    await expect(dialog).toBeHidden();
+    const shown = this.single.placesPage;
+    await expect(shown.scope).toBeVisible();
+    await this.single.expectSettled();
+    return new PlacesList(shown.scope, (target) => this.single.touch.tap(target));
   }
 
   /** The application shell, identified by its main heading. */
@@ -230,22 +299,31 @@ export class FdashApp {
     return this.#page.getByRole("heading", { name: "fdash", level: 1 });
   }
 
-  /** Short notices of the app (settings saved, a job that ended, ...). */
+  /**
+   * The app's message in the status line (settings saved, a job that ended, ...; owner decision
+   * 2026-12-21): an info for 5 s, an error until the user acts on it.
+   */
   get notice(): Locator {
-    return this.#page.getByRole("banner").getByRole("status");
+    return this.messages.region;
   }
 
-  get uploadButton(): Locator {
-    return this.#page.getByRole("banner").getByRole("button", { name: "Upload" });
-  }
-
-  /** Uploads files into the active panel's folder through the Upload button and the file chooser. */
+  /** Uploads files into the active panel's folder through the app menu's Upload and the file chooser. */
   async upload(files: readonly { readonly name: string; readonly content: string }[]): Promise<void> {
     const chooser = this.#page.waitForEvent("filechooser");
-    await this.uploadButton.click();
+    await this.header.choose("Upload");
     await (await chooser).setFiles(
       files.map(({ name, content }) => ({ name, mimeType: "text/plain", buffer: Buffer.from(content) })),
     );
+  }
+
+  /**
+   * Uploads files from the disk (absolute paths) through the app menu's Upload and the file
+   * chooser, for files too large to pass as a buffer.
+   */
+  async uploadFromDisk(paths: readonly string[]): Promise<void> {
+    const chooser = this.#page.waitForEvent("filechooser");
+    await this.header.choose("Upload");
+    await (await chooser).setFiles([...paths]);
   }
 
   /** The button of the notice offering a reload to a newer build. */
@@ -301,6 +379,15 @@ export class FdashApp {
     return (await this.#page.evaluate("window.__fdashKept")) === true;
   }
 
+  /** Counts the downloads the page starts from now on (tap and Enter never download silently). */
+  countDownloads(): () => number {
+    let count = 0;
+    this.#page.on("download", () => {
+      count += 1;
+    });
+    return () => count;
+  }
+
   /** Runs `action` and returns the download it starts. */
   async download(action: () => Promise<void>): Promise<Download> {
     const download = this.#page.waitForEvent("download");
@@ -341,12 +428,13 @@ export class FdashApp {
       .toBe(scheme);
   }
 
-  /** Focus is back on the Settings button (where it was before the dialog opened). */
-  async expectSettingsButtonFocused(): Promise<void> {
-    await expect(this.#page.getByRole("button", { name: "Settings" })).toBeFocused();
+  /** Focus is back on the logo that opened the app menu (where it was before the dialog opened). */
+  async expectSettingsOpenerFocused(): Promise<void> {
+    await this.header.expectLogoFocused();
   }
 
+  /** Opens the settings from the app menu at the logo. */
   async openSettings(): Promise<void> {
-    await this.#page.getByRole("button", { name: "Settings" }).click();
+    await this.header.choose("Settings");
   }
 }

@@ -1,0 +1,242 @@
+import {
+  type ErrorBody,
+  FRAME_CALL_CAPABILITIES,
+  FRAME_PROTOCOL_VERSION,
+  FRAME_RPC,
+  type FrameRpcMethod,
+  type FrameToHost,
+  type HostToFrame,
+  HostToFrameSchema,
+  parseFrameRpcParams,
+} from "@fdash-app/contracts";
+
+type Init = Extract<HostToFrame, { type: "init" }>;
+/** The file a viewer shows: its path, display name and, when known, size and MIME type. */
+export type FrameFile = NonNullable<Init["file"]>;
+// The schemas have no transforms: what a call sends is what fdash parses.
+type Params<M extends FrameRpcMethod> = ReturnType<(typeof FRAME_RPC)[M]["params"]["parse"]>;
+type Result<M extends FrameRpcMethod> = ReturnType<(typeof FRAME_RPC)[M]["result"]["parse"]>;
+
+/** A key press as the page sees it; a DOM `KeyboardEvent` has these fields. */
+export interface FrameKeyEvent {
+  readonly code: string;
+  readonly ctrlKey: boolean;
+  readonly altKey: boolean;
+  readonly shiftKey: boolean;
+  readonly metaKey: boolean;
+  preventDefault(): void;
+}
+
+/** A message event as the page sees it; a DOM `MessageEvent` has these fields. */
+export interface FrameMessageEvent {
+  readonly data: unknown;
+  readonly source: unknown;
+}
+
+/**
+ * What the SDK needs of the page's window (pass `window`): its parent to post to, its events and
+ * its root element for the theme. Typed structurally, so the SDK needs no DOM types.
+ */
+export interface FrameWindow {
+  readonly parent: unknown;
+  addEventListener(type: "message", listener: (event: FrameMessageEvent) => void): void;
+  addEventListener(type: "keydown", listener: (event: FrameKeyEvent) => void, capture: boolean): void;
+  readonly document: {
+    readonly documentElement: { readonly style: { setProperty(name: string, value: string): void } };
+  };
+}
+
+/** A refused call: fdash's error code and message. */
+export class FrameCallError extends Error {
+  readonly code: ErrorBody["code"];
+
+  constructor(error: ErrorBody) {
+    super(error.message);
+    this.name = "FrameCallError";
+    this.code = error.code;
+  }
+}
+
+/** A plugin page connected to fdash (brief 8.7). */
+export interface FramePage {
+  readonly pluginId: string;
+  readonly slot: "viewer" | "sidePanel";
+  readonly locale: string;
+  /** The file a viewer was opened on. */
+  readonly file: FrameFile | undefined;
+  /**
+   * Capabilities of the frame calls fdash answers beyond protocol 1's first set
+   * (`frame.viewer.showing`); empty on an fdash before SDK 0.4.
+   */
+  readonly capabilities: readonly string[];
+  /** Calls fdash; rejects with {@link FrameCallError} when fdash refuses. */
+  call<M extends FrameRpcMethod>(method: M, params: Params<M>): Promise<Result<M>>;
+  /**
+   * A URL for reading a file's content (`fetch` with `Range`, `<img src>`, `<video src>`),
+   * valid for `expiresInSeconds`. Needs `permissions.fs: "read"` in the manifest.
+   */
+  fileUrl(path: FrameFile["path"]): Promise<Result<"file.url">>;
+  /**
+   * Tells fdash the viewer shows another file of its folder now (SDK 0.4, OQ-12): fdash names the
+   * viewer after it and puts the panel's cursor on it. Resolves to `false` without asking when
+   * fdash does not offer it (capability `frame.viewer.showing`); rejects with
+   * {@link FrameCallError} for a file outside the folder the viewer was opened in.
+   */
+  showing(path: FrameFile["path"]): Promise<boolean>;
+  /** Called when fdash shows another file in this page. */
+  onFile(listener: (file: FrameFile) => void): void;
+  /** Called when fdash hands the focus to the page. */
+  onFocus(listener: () => void): void;
+  /** Gives the focus back to fdash (Tab past the page's last control, say). */
+  giveBackFocus(): void;
+}
+
+interface Pending {
+  readonly method: FrameRpcMethod;
+  readonly resolve: (value: unknown) => void;
+  readonly reject: (error: Error) => void;
+}
+
+/**
+ * Connects a plugin page to fdash: says `ready`, waits for `init`, applies the theme (`--fd-*`
+ * custom properties on the root element) and keeps it current, forwards the keys fdash owns
+ * (Escape closes a viewer) and validates every message: only those from the parent window, of the
+ * protocol's shape, and results of the method called. Every message after `ready` carries the
+ * token fdash sent in `init` (frame protocol 2).
+ */
+export function connect(view: FrameWindow): Promise<FramePage> {
+  const post = (message: FrameToHost) =>
+    (view.parent as { postMessage(message: unknown, target: string): void }).postMessage(message, "*");
+  const pending = new Map<number, Pending>();
+  const fileListeners: ((file: FrameFile) => void)[] = [];
+  const focusListeners: (() => void)[] = [];
+  let nextId = 0;
+  let appKeys = new Set<string>();
+  // The channel's token from `init` (frame protocol 2): every later message carries it, so fdash
+  // can tell this page from a document the frame navigates to (M5-7). Only the first `init` counts.
+  let token: string | undefined;
+  const applyTheme = (theme: Readonly<Record<string, string>>) => {
+    const { style } = view.document.documentElement;
+    // The protocol allows only `--fd-*` names (`FrameThemeSchema`), so these are custom properties.
+    for (const [name, value] of Object.entries(theme)) style.setProperty(`--fd-${name.slice(5)}`, value);
+  };
+  return new Promise((resolve) => {
+    view.addEventListener("message", (event) => {
+      if (event.source !== view.parent) return;
+      const parsed = HostToFrameSchema.safeParse(event.data);
+      if (!parsed.success) return;
+      const message = parsed.data;
+      switch (message.type) {
+        case "init":
+          if (token !== undefined) return;
+          token = message.token;
+          appKeys = new Set(message.appKeys);
+          applyTheme(message.theme);
+          resolve(page(message));
+          return;
+        case "theme":
+          applyTheme(message.theme);
+          return;
+        case "file.show":
+          for (const listener of fileListeners) listener(message.file);
+          return;
+        case "focus.enter":
+          for (const listener of focusListeners) listener();
+          return;
+        case "rpc.result": {
+          const call = pending.get(message.id);
+          if (call === undefined) return;
+          pending.delete(message.id);
+          const result = FRAME_RPC[call.method].result.safeParse(message.result);
+          if (result.success) call.resolve(result.data);
+          else
+            call.reject(
+              new FrameCallError({ code: "PROTOCOL_ERROR", message: `Invalid result of ${call.method}` }),
+            );
+          return;
+        }
+        case "rpc.error": {
+          const call = pending.get(message.id);
+          pending.delete(message.id);
+          call?.reject(new FrameCallError(message.error));
+          return;
+        }
+        case "event":
+          return;
+      }
+    });
+    view.addEventListener(
+      "keydown",
+      (event) => {
+        const chord = chordOf(event);
+        if (token === undefined || chord === null || !appKeys.has(chord)) return;
+        event.preventDefault();
+        post({
+          type: "key",
+          token,
+          code: event.code,
+          ctrl: event.ctrlKey,
+          alt: event.altKey,
+          shift: event.shiftKey,
+          meta: event.metaKey,
+        });
+      },
+      true,
+    );
+    post({ type: "ready", protocolVersion: FRAME_PROTOCOL_VERSION });
+  });
+
+  function page(init: Init): FramePage {
+    const { token: pageToken } = init;
+    const call = <M extends FrameRpcMethod>(method: M, params: Params<M>): Promise<Result<M>> =>
+      new Promise((resolveCall, reject) => {
+        // Both sides validate (brief 8.7): invalid params never leave the page.
+        if (parseFrameRpcParams(method, params) === undefined) {
+          reject(new FrameCallError({ code: "VALIDATION_ERROR", message: `Invalid params of ${method}` }));
+          return;
+        }
+        const id = nextId;
+        nextId += 1;
+        pending.set(id, { method, resolve: resolveCall as (value: unknown) => void, reject });
+        post({ type: "rpc.call", token: pageToken, id, method, params: params as never });
+      });
+    const capabilities = init.capabilities ?? [];
+    return {
+      pluginId: init.pluginId,
+      slot: init.slot,
+      locale: init.locale,
+      file: init.file,
+      capabilities,
+      call,
+      fileUrl: (path) => call("file.url", { path }),
+      showing: async (path) => {
+        if (!capabilities.includes(FRAME_CALL_CAPABILITIES["viewer.showing"])) return false;
+        await call("viewer.showing", { path });
+        return true;
+      },
+      onFile: (listener) => fileListeners.push(listener),
+      onFocus: (listener) => focusListeners.push(listener),
+      giveBackFocus: () => post({ type: "focus.leave", token: pageToken }),
+    };
+  }
+}
+
+const MODIFIERS = /^(?:Control|Alt|Shift|Meta|OS)(?:Left|Right)$/;
+
+/** The canonical chord of a key press (`Ctrl+Shift+K`, `F3`), the form fdash's `appKeys` use. */
+function chordOf(event: FrameKeyEvent): string | null {
+  if (event.code === "" || MODIFIERS.test(event.code)) return null;
+  const key = /^Key[A-Z]$/.test(event.code)
+    ? event.code.slice(3)
+    : /^Digit[0-9]$/.test(event.code)
+      ? event.code.slice(5)
+      : event.code;
+  const parts = [
+    event.ctrlKey ? "Ctrl" : "",
+    event.altKey ? "Alt" : "",
+    event.shiftKey ? "Shift" : "",
+    event.metaKey ? "Meta" : "",
+    key,
+  ];
+  return parts.filter((part) => part !== "").join("+");
+}

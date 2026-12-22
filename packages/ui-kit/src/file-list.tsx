@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { NO_BROWSER_MENU } from "./browser-menu-guard.ts";
 import { Button } from "./button.tsx";
 import { cn } from "./cn.ts";
 import { listMetrics } from "./density.ts";
@@ -25,6 +26,8 @@ export interface ListPointerEvent {
   readonly phase: "down" | "move" | "up" | "cancel";
   readonly index: number | null;
   readonly button: number;
+  /** Ctrl (or Command on macOS) was held. */
+  readonly ctrl: boolean;
   readonly x: number;
   readonly y: number;
   readonly time: number;
@@ -76,6 +79,13 @@ export interface FileListProps {
   readonly dropIndex?: number;
   /** Receives the scrolling element (the app reads whether it is at its top, for pull to refresh). */
   readonly viewportRef?: Ref<HTMLDivElement>;
+  /**
+   * Columns after the fixed ones in the details variant (a plugin's), not sortable; each row's
+   * `extra` holds their texts. The compact variant does not show them.
+   */
+  readonly extraColumns?: readonly { readonly id: string; readonly label: string }[];
+  /** The rows rendered now (`first` to `last`, exclusive), as they change with scrolling. */
+  readonly onVisibleRange?: (first: number, last: number) => void;
 }
 
 /** Rows rendered above and below the visible part. */
@@ -140,6 +150,11 @@ export function FileList(props: FileListProps) {
 
   const first = Math.max(0, Math.floor(scrollTop / rowHeight) - OVERSCAN);
   const last = Math.min(rows.length, first + pageRows + 2 * OVERSCAN);
+  const { onVisibleRange } = props;
+  useEffect(() => {
+    onVisibleRange?.(first, last);
+  }, [first, last, onVisibleRange]);
+  const extraCount = twoLine ? 0 : (props.extraColumns?.length ?? 0);
   const rowId = (index: number) => `${id}-row-${index}`;
   const cursorRow = rows[cursorIndex];
   // The cursor row is always rendered, so `aria-activedescendant` never names a missing element
@@ -167,6 +182,7 @@ export function FileList(props: FileListProps) {
       phase,
       index: inside && at >= 0 && at < rows.length ? at : null,
       button: event.button,
+      ctrl: event.ctrlKey || event.metaKey,
       x: event.clientX,
       y: event.clientY,
       time: event.timeStamp,
@@ -174,15 +190,20 @@ export function FileList(props: FileListProps) {
   };
 
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: only keeps the browser's context menu away; the listbox inside is the interactive element.
     <div
       className="grid min-h-0 min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)]"
+      style={{
+        "--list-columns":
+          extraCount === 0
+            ? "var(--fd-details-columns)"
+            : `var(--fd-details-columns) repeat(${extraCount}, var(--fd-extra-column-width))`,
+      }}
       onPointerDown={() => {
         props.onRowPress?.(pressedRow.current);
         pressedRow.current = null;
       }}
       // The browser's context menu never opens over a file list (owner decision 2026-12-20).
-      onContextMenu={(event) => event.preventDefault()}
+      {...NO_BROWSER_MENU}
     >
       {twoLine ? <div /> : <ListHeader {...props} />}
       <div
@@ -207,7 +228,7 @@ export function FileList(props: FileListProps) {
             if (row === undefined) return null;
             return (
               <FileRow
-                key={row.key}
+                key={row.id}
                 id={rowId(index)}
                 row={row}
                 index={index}
@@ -242,7 +263,7 @@ function ListHeader(props: FileListProps) {
           aria-pressed={props.sort.key === column}
           onClick={() => props.onSortClick(column)}
           className={cn(
-            "h-auto min-h-0 min-w-0 justify-start rounded-none border-0 px-2 py-[0.2rem] text-muted-fg hover:bg-columns-hover-bg",
+            "h-auto min-h-0 min-w-0 justify-start rounded-none border-0 px-2 py-line-pad text-muted-fg hover:bg-columns-hover-bg",
             props.sort.key === column && "text-columns-sort-fg",
           )}
         >
@@ -251,6 +272,11 @@ function ListHeader(props: FileListProps) {
             {props.sort.key === column ? (props.sort.dir === "asc" ? " ▲" : " ▼") : ""}
           </span>
         </Button>
+      ))}
+      {props.extraColumns?.map((column) => (
+        <span key={column.id} className="min-w-0 truncate px-2 py-line-pad text-muted-fg">
+          {column.label}
+        </span>
       ))}
     </div>
   );

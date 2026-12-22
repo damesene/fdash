@@ -5,18 +5,17 @@ import {
   LocalRootRegistry,
   SingleUserIdentityProvider,
   SystemClock,
-} from "@fdash/adapters-node";
+} from "@fdash-app/adapters-node";
 import {
-  InMemoryBookmarkRepository,
-  InMemoryTabSetRepository,
+  InMemoryUserDataStore,
   InMemoryUserSettingsRepository,
   RecordingLogger,
-} from "@fdash/application/testing";
-import { CSRF_HEADER, encodeQuery, IDEMPOTENCY_KEY_HEADER } from "@fdash/contracts";
-import { domainError, err } from "@fdash/domain";
+} from "@fdash-app/application/testing";
+import { CSRF_HEADER, encodeQuery, IDEMPOTENCY_KEY_HEADER } from "@fdash-app/contracts";
+import { type Core, createCore } from "@fdash-app/core-api";
+import { domainError, err } from "@fdash-app/domain";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { type Core, createCore } from "../../../core/bootstrap.ts";
 import { jobTestDeps } from "../../../test-support/job-test-deps.ts";
 import { createTempDir, type TempDir } from "../../../test-support/temp-dir.ts";
 import { createHttpServer } from "../create-http-server.ts";
@@ -43,8 +42,7 @@ describe("PUT /fs/upload under one idempotency key", () => {
       logger: new RecordingLogger(),
       clock: new SystemClock(),
       settings: new InMemoryUserSettingsRepository(),
-      tabSets: new InMemoryTabSetRepository(),
-      bookmarks: new InMemoryBookmarkRepository(),
+      userData: new InMemoryUserDataStore([]),
       ...jobTestDeps(new SystemClock()),
     });
     const real = core.useCases.uploadFile;

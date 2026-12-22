@@ -5,7 +5,7 @@ import { KeyChordSchema } from "./manifest.ts";
 
 /**
  * DRAFT for M5: messages between fdash and a plugin page shown in a sandboxed iframe (viewer, side
- * panel; brief 8.7). `postMessage` only; `@fdash/plugin-sdk/web` wraps them for plugin authors.
+ * panel; brief 8.7). `postMessage` only; `@fdash-app/plugin-sdk/web` wraps them for plugin authors.
  * Both sides validate every message, including the params and result of every RPC method
  * (`FRAME_RPC`), and drop invalid ones; the host accepts a message only when `event.source` is the
  * frame's window, because an opaque origin (`null`) identifies nobody.
@@ -17,8 +17,18 @@ import { KeyChordSchema } from "./manifest.ts";
  * `Content-Security-Policy: sandbox allow-scripts` plus the strict CSP, so a top-level visit to a
  * page URL never runs plugin code with the app's origin. Frame RPC that reads files is allowed only
  * when the plugin's manifest grants `permissions.fs`.
+ *
+ * Protocol 2 (M5-7) binds the channel to the page that said `ready`: `init` carries a random
+ * `token` and the page sends it with every later message (`rpc.call`, `key`, `focus.leave`). A
+ * frame's window stays the same object when the frame navigates, so `event.source` cannot tell the
+ * first document from a page a link led to; the token can, because only the first document received
+ * it. The host answers nothing without the token and closes the channel on a wrong or missing one.
+ * Protocol 1 pages (capability `frame.v1`, withdrawn) are not served.
  */
-export const FRAME_PROTOCOL_VERSION = 1;
+export const FRAME_PROTOCOL_VERSION = 2;
+
+/** The per-page secret of a frame channel (protocol 2): random, at least 128 bits, as text. */
+export const FrameTokenSchema = z.string().min(22).max(128);
 
 /** Theme as CSS custom properties (`--fd-color-bg: #fff`), applied by the SDK to the page root. */
 export const FrameThemeSchema = z.record(z.string().regex(/^--fd-[a-z0-9-]+$/), z.string().max(200));
@@ -43,10 +53,14 @@ export const FRAME_RPC = {
     params: z.strictObject({ path: VfsPathSchema }),
     result: z.strictObject({ url: z.string().min(1), expiresInSeconds: z.int().positive().max(3600) }),
   },
-  /** One of the page's own plugin commands. */
+  /**
+   * Runs one of the page's own plugin commands, like a menu does, on the file the page shows.
+   * Fire and forget: `null` says fdash took the call, not that the command succeeded; its outcome
+   * (a message, a plan to confirm, a job) shows in fdash as from a menu (M5-8).
+   */
   invokeCommand: {
-    params: z.strictObject({ commandId: z.string().min(1), args: z.json().optional() }),
-    result: z.json(),
+    params: z.strictObject({ commandId: z.string().min(1) }),
+    result: z.null(),
   },
   openPath: { params: z.strictObject({ path: VfsPathSchema }), result: z.null() },
   showMessage: {
@@ -56,15 +70,32 @@ export const FRAME_RPC = {
     }),
     result: z.null(),
   },
+  /**
+   * A viewer reports the file it shows now (OQ-12, SDK 0.4, capability `frame.viewer.showing`):
+   * a file of the folder the viewer was opened in. fdash names the viewer after it and puts the
+   * panel's cursor on it; any other path is refused (`PERMISSION_DENIED`).
+   */
+  "viewer.showing": { params: z.strictObject({ path: VfsPathSchema }), result: z.null() },
 } as const;
 
 export type FrameRpcMethod = keyof typeof FRAME_RPC;
 export const FRAME_RPC_METHODS = Object.keys(FRAME_RPC) as [FrameRpcMethod, ...FrameRpcMethod[]];
 
+/**
+ * Frame calls added after protocol 1's first set, each behind a capability (ADR-0020): a host
+ * lists the ones it answers in `init.capabilities`, so a page can tell an older fdash, which drops
+ * such a call, from one that takes it. Append only.
+ */
+export const FRAME_CALL_CAPABILITIES = {
+  "viewer.showing": "frame.viewer.showing",
+} as const satisfies Partial<Record<FrameRpcMethod, string>>;
+
 export const HostToFrameSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("init"),
     protocolVersion: z.literal(FRAME_PROTOCOL_VERSION),
+    /** The channel's token: the page sends it with every message after `ready` (M5-7). */
+    token: FrameTokenSchema,
     pluginId: z.string().min(1),
     slot: z.enum(["viewer", "sidePanel"]),
     theme: FrameThemeSchema,
@@ -72,6 +103,12 @@ export const HostToFrameSchema = z.discriminatedUnion("type", [
     /** Shortcuts owned by fdash (Escape, F3, tab switching); the SDK forwards them as `key`. */
     appKeys: z.array(KeyChordSchema),
     file: FrameFileSchema.optional(),
+    /**
+     * Capabilities of the frame calls this host answers beyond protocol 1's first set
+     * (`FRAME_CALL_CAPABILITIES`); absent from hosts before SDK 0.4. Plain strings, so a page
+     * built against an older SDK accepts names it does not know.
+     */
+    capabilities: z.array(z.string().min(1)).optional(),
   }),
   z.object({ type: z.literal("theme"), theme: FrameThemeSchema }),
   z.object({ type: z.literal("file.show"), file: FrameFileSchema }),
@@ -91,6 +128,7 @@ export const FrameToHostSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("ready"), protocolVersion: z.literal(FRAME_PROTOCOL_VERSION) }),
   z.object({
     type: z.literal("rpc.call"),
+    token: FrameTokenSchema,
     id: z.int().nonnegative(),
     method: z.enum(FRAME_RPC_METHODS),
     /** Validated against `FRAME_RPC[method].params`. */
@@ -99,6 +137,7 @@ export const FrameToHostSchema = z.discriminatedUnion("type", [
   /** An app-owned shortcut pressed inside the iframe (physical key code plus modifiers). */
   z.object({
     type: z.literal("key"),
+    token: FrameTokenSchema,
     code: z.string().min(1),
     ctrl: z.boolean(),
     alt: z.boolean(),
@@ -106,7 +145,7 @@ export const FrameToHostSchema = z.discriminatedUnion("type", [
     meta: z.boolean(),
   }),
   /** The page gives focus back to fdash (for example on Tab past its last control). */
-  z.object({ type: z.literal("focus.leave") }),
+  z.object({ type: z.literal("focus.leave"), token: FrameTokenSchema }),
 ]);
 
 export type HostToFrame = z.infer<typeof HostToFrameSchema>;

@@ -1,0 +1,148 @@
+import {
+  type ConflictPolicy,
+  createPlan,
+  createPlanJob,
+  domainError,
+  type JobId,
+  type Operation,
+  OWNER_IDENTITY,
+  type PlanId,
+  stepRef,
+  type UserIdentity,
+  unwrap,
+} from "@fdash-app/domain";
+import { describe, expect, it } from "vitest";
+import { JobCoordinator } from "../jobs/job-coordinator.ts";
+import { RootResolver } from "../mounts/root-resolver.ts";
+import { FakeClock } from "../testing/fake-clock.ts";
+import { FakeWorkerPool } from "../testing/fake-job-control.ts";
+import { FixedAccessPolicy } from "../testing/fixed-access-policy.ts";
+import { InMemoryRootRegistry } from "../testing/in-memory-root-registry.ts";
+import { InMemoryUserSettingsRepository } from "../testing/in-memory-settings-repositories.ts";
+import { InMemoryUserDataStore } from "../testing/in-memory-user-data-store.ts";
+import { InMemoryVfs } from "../testing/in-memory-vfs.ts";
+import { jobTestDeps } from "../testing/job-test-deps.ts";
+import { RecordingLogger } from "../testing/recording-logger.ts";
+import { testPath as p } from "../testing/test-path.ts";
+import { createUseCases } from "./use-cases.ts";
+
+const guest: UserIdentity = { id: "guest" as never, displayName: "Guest" };
+
+async function failedJob(operations: readonly Operation[], conflictPolicy: ConflictPolicy = "ask") {
+  const clock = new FakeClock(1_000);
+  const media = new InMemoryVfs({ rootId: "media" as never, clock })
+    .seedFile("/docs/a.txt", "a")
+    .seedFile("/docs/b.txt", "b")
+    .seedDir("/backup");
+  const roots = new InMemoryRootRegistry([media]);
+  const fakes = jobTestDeps(clock);
+  const pool = new FakeWorkerPool();
+  const scheduler = new JobCoordinator({
+    jobs: fakes.jobs,
+    pool,
+    events: fakes.events,
+    clock,
+    logger: new RecordingLogger(),
+    limits: { maxConcurrent: 4, maxConcurrentPerRoot: 2, fastLaneSlots: 2 },
+  });
+  const deps = {
+    ...fakes,
+    scheduler,
+    roots,
+    resolver: new RootResolver({ registry: roots, clock, idleGraceMs: 1000 }),
+    access: new FixedAccessPolicy("allow"),
+    settings: new InMemoryUserSettingsRepository(),
+    userData: new InMemoryUserDataStore([]),
+    userDataKeys: [],
+  };
+  const plan = createPlan({
+    id: "job-1" as PlanId,
+    title: "Copy",
+    origin: { kind: "core" },
+    operations,
+    conflictPolicy,
+  });
+  const job = {
+    ...createPlanJob({ id: "job-1" as JobId, ownerId: OWNER_IDENTITY.id, plan, now: 1 }),
+    status: "failed" as const,
+    error: domainError("PERMISSION_DENIED", "The target is read-only"),
+  };
+  unwrap(await deps.jobs.save(job));
+  return { useCases: createUseCases(deps), deps, fakes, pool, job, media };
+}
+
+const copyA: Operation = { type: "copy", from: p("/media/docs/a.txt"), to: p("/media/backup/a.txt") };
+const moveA: Operation = { type: "move", from: p("/media/docs/a.txt"), to: p("/media/backup/a.txt") };
+const moveB: Operation = { type: "move", from: p("/media/docs/b.txt"), to: p("/media/backup/b.txt") };
+
+describe("retrying a failed job", () => {
+  it("runs a new job with the plan and marks the failed one, once", async () => {
+    const { useCases, deps, fakes, pool, job } = await failedJob([copyA], "ask");
+    const retried = unwrap(await useCases.retryJob.execute(OWNER_IDENTITY, job.id));
+    expect(retried.job.id).not.toBe(job.id);
+    expect(retried.job).toMatchObject({ kind: "plan", status: "running", attempt: 1 });
+    expect(retried.job.label).toEqual(job.label);
+    expect(retried.job.plan?.operations).toEqual([copyA]);
+    // `ask` would ask about every item the failed run copied already.
+    expect(retried.job.plan?.conflictPolicy).toBe("skip");
+    expect(pool.workers.map((worker) => worker.request.job.id)).toEqual([retried.job.id]);
+    const old = unwrap(await deps.jobs.get(job.id));
+    expect(old).toMatchObject({ status: "failed", retriedAs: retried.job.id, error: job.error });
+    expect(fakes.events.ofType("job.updated").map((event) => event.job.id)).toContain(job.id);
+    // A repeat answers the same retry instead of starting another one.
+    const again = unwrap(await useCases.retryJob.execute(OWNER_IDENTITY, job.id));
+    expect(again.job.id).toBe(retried.job.id);
+    expect(pool.workers).toHaveLength(1);
+  });
+
+  it("leaves out operations that removed their source and finished", async () => {
+    const { useCases, deps, job, media } = await failedJob([moveA, moveB], "overwrite");
+    unwrap(
+      await deps.jobs.saveSteps(job.id, [
+        { seq: 1, operationIndex: 0, ref: stepRef(0, []), status: "done", bytes: 1 },
+      ]),
+    );
+    unwrap(await media.remove(p("/media/docs/a.txt"), { recursive: false }));
+    const retried = unwrap(await useCases.retryJob.execute(OWNER_IDENTITY, job.id));
+    expect(retried.job.plan?.operations).toEqual([moveB]);
+    // The retry keeps its failed job's label (two items), so the two read alike in the history.
+    expect(retried.job.label).toEqual({
+      kind: "move",
+      items: { names: ["a.txt", "b.txt"], count: 2 },
+      target: p("/media/backup"),
+    });
+    expect(retried.job.plan?.conflictPolicy).toBe("overwrite");
+  });
+
+  it("refuses a plan whose sources are gone, with the reason, and keeps the failed job", async () => {
+    const { useCases, deps, job, media } = await failedJob([copyA]);
+    unwrap(await media.remove(p("/media/docs/a.txt"), { recursive: false }));
+    const refused = await useCases.retryJob.execute(OWNER_IDENTITY, job.id);
+    expect(!refused.ok && refused.error.code).toBe("NOT_FOUND");
+    expect(unwrap(await deps.jobs.get(job.id)).retriedAs).toBeUndefined();
+  });
+
+  it("refuses a job that did not fail and someone else's job", async () => {
+    const { useCases, deps, job } = await failedJob([copyA]);
+    const foreign = await useCases.retryJob.execute(guest, job.id);
+    expect(!foreign.ok && foreign.error.code).toBe("NOT_FOUND");
+    unwrap(await deps.jobs.save({ ...job, status: "succeeded" }));
+    const done = await useCases.retryJob.execute(OWNER_IDENTITY, job.id);
+    expect(!done.ok && done.error.code).toBe("INVALID_TRANSITION");
+  });
+
+  it("refuses a plugin plan whose plugin no longer offers the operation", async () => {
+    const { useCases, job } = await failedJob([
+      {
+        type: "pluginOperation",
+        pluginId: "archive-zip",
+        operationId: "unpack",
+        input: null,
+        inputs: [p("/media/docs/a.txt")],
+        declaredOutputs: [p("/media/backup")],
+      },
+    ]);
+    const refused = await useCases.retryJob.execute(OWNER_IDENTITY, job.id);
+    expect(refused.ok).toBe(false);
+  });
+});

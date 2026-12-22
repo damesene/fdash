@@ -1,12 +1,20 @@
 import { z } from "zod";
+import { IdSchema } from "../common.ts";
 import {
   AddToDraftRequestSchema,
+  ClearFinishedJobsResponseSchema,
+  CreateDownloadRequestSchema,
   CreateDraftRequestSchema,
+  CreateUploadRequestSchema,
+  CreateUploadResponseSchema,
   JobAnswerSchema,
+  JobReportSchema,
   JobSchema,
   JobStatusSchema,
   PasteDraftRequestSchema,
+  StartDraftRequestSchema,
   SubmitJobRequestSchema,
+  UploadFileResponseSchema,
 } from "../jobs.ts";
 import {
   CreateFolderPlanRequestSchema,
@@ -103,6 +111,15 @@ export const jobRoutes = {
     response: JobSchema,
     mutating: true,
   },
+  /** Start on any job waiting for it (ADR-0027, API 1.2): a clipboard draft or a plan template. */
+  startDraft: {
+    method: "POST",
+    path: "/jobs/drafts/:id/start",
+    params: IdParams,
+    body: StartDraftRequestSchema,
+    response: JobSchema,
+    mutating: true,
+  },
   listJobs: {
     method: "GET",
     path: "/jobs",
@@ -111,6 +128,14 @@ export const jobRoutes = {
     mutating: false,
   },
   getJob: { method: "GET", path: "/jobs/:id", params: IdParams, response: JobSchema, mutating: false },
+  /** The report a plugin task produced (`result.report`); `NOT_FOUND` when it has none. */
+  getJobReport: {
+    method: "GET",
+    path: "/jobs/:id/report",
+    params: IdParams,
+    response: JobReportSchema,
+    mutating: false,
+  },
   cancelJob: {
     method: "POST",
     path: "/jobs/:id/cancel",
@@ -133,6 +158,76 @@ export const jobRoutes = {
     response: JobSchema,
     mutating: true,
   },
+  /**
+   * Runs a failed job's plan again as a new job (API 1.1); the failed job stays, marked
+   * `retriedAs`. A repeat answers the retry created first.
+   */
+  retryJob: {
+    method: "POST",
+    path: "/jobs/:id/retry",
+    params: IdParams,
+    response: JobSchema,
+    mutating: true,
+  },
   discardJob: { method: "DELETE", path: "/jobs/:id", params: IdParams, response: null, mutating: true },
+  /**
+   * "Clear finished" (API 1.3): removes the user's done and cancelled jobs from the history;
+   * failed, interrupted and unfinished jobs stay. Answers how many went; a repeat removes nothing.
+   */
+  clearFinishedJobs: {
+    method: "POST",
+    path: "/jobs/clear-finished",
+    response: ClearFinishedJobsResponseSchema,
+    mutating: true,
+  },
+  /**
+   * Starts an upload as one job (API 2.2, ADR-0029): checks the names, creates the folders and
+   * answers the job, or the files whose names exist (policy `ask`).
+   */
+  createUploadJob: {
+    method: "POST",
+    path: "/jobs/upload",
+    body: CreateUploadRequestSchema,
+    response: CreateUploadResponseSchema,
+    mutating: true,
+    bodyLimitBytes: LARGE_BODY_LIMIT_BYTES,
+  },
+  /**
+   * Streams file `index` of an upload job (API 2.2); the body is the raw bytes. Files go in order,
+   * one at a time; a file received already is answered again without writing (idempotent by
+   * index). Cancelling the job stops it.
+   */
+  sendUploadFile: {
+    method: "PUT",
+    path: "/jobs/:id/files/:index",
+    params: z.object({ id: IdSchema, index: z.string().regex(/^(0|[1-9][0-9]{0,8})$/) }),
+    response: UploadFileResponseSchema,
+    mutating: true,
+    streaming: "request",
+  },
+  /**
+   * Creates a download job (API 4.3, ADR-0033): packs the sources with a plugin operation of the
+   * `download` role. Nothing runs until the browser fetches `GET /jobs/:id/download`.
+   */
+  createDownloadJob: {
+    method: "POST",
+    path: "/jobs/download",
+    body: CreateDownloadRequestSchema,
+    response: JobSchema,
+    mutating: true,
+    bodyLimitBytes: LARGE_BODY_LIMIT_BYTES,
+  },
+  /**
+   * The download job's file (API 4.3): starts the job and streams the plugin's output as an
+   * attachment. Only once per job; the browser closing it early cancels the job.
+   */
+  downloadJob: {
+    method: "GET",
+    path: "/jobs/:id/download",
+    params: IdParams,
+    response: null,
+    mutating: false,
+    streaming: "response",
+  },
   // Controlled restart (brief 8.4). Used from M5, when plugin changes need it.
 } as const satisfies Record<string, RouteContract>;

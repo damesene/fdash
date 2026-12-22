@@ -51,6 +51,9 @@ export default tseslint.config(
       ".preview-data/**",
       // Agent worktrees are full copies of the repository.
       ".claude/**",
+      // Throwaway spikes (docs/progress/m5-spike-*.md) are outside the TypeScript project; Biome
+      // still formats and lints them.
+      "spikes/**",
       "**/*.mjs",
       "**/*.cjs",
       "**/*.js",
@@ -109,6 +112,25 @@ export default tseslint.config(
     rules: { "max-lines": ["error", MAX_LINES] },
   },
   {
+    // Random ids come from one abstraction (decisions-log 2026-12-21): the web app's `randomUuid`
+    // (`apps/web/src/infrastructure/random-uuid.ts`, reached through `Platform.newId`) and the
+    // server's `IdGenerator` port. `crypto.randomUUID` is missing outside a secure context (plain
+    // HTTP), so reading it anywhere else, on any object or destructured, is an error. Proven by
+    // tooling/architecture/src/random-uuid.test.ts.
+    files: ["**/*.ts", "**/*.tsx"],
+    ignores: ["apps/web/src/infrastructure/random-uuid.ts"],
+    rules: {
+      "no-restricted-properties": [
+        "error",
+        {
+          property: "randomUUID",
+          message:
+            "Use the id abstraction: Platform.newId (randomUuid in apps/web/src/infrastructure) or the IdGenerator port.",
+        },
+      ],
+    },
+  },
+  {
     // data-testid values must be literals so tooling/architecture/src/testids.test.ts can check them against the registry.
     files: ["**/*.ts", "**/*.tsx"],
     rules: { "no-restricted-syntax": ["error", ...literalTestIds] },
@@ -123,6 +145,7 @@ export default tseslint.config(
       "apps/server/src/**/*.ts",
       "apps/worker/src/**/*.ts",
       "apps/plugin-host/src/**/*.ts",
+      "packages/core-api/src/**/*.ts",
       "packages/adapters-node/src/**/*.ts",
       "packages/job-runtime/src/**/*.ts",
     ],
@@ -193,20 +216,20 @@ export default tseslint.config(
         ...literalTestIds,
         {
           selector: "JSXOpeningElement[name.name='button']",
-          message: "Use Button, IconButton, ToolbarButton or Menu from @fdash/ui-kit.",
+          message: "Use Button, IconButton, ToolbarButton or Menu from @fdash-app/ui-kit.",
         },
         {
           selector: "JSXOpeningElement[name.name='dialog']",
-          message: "Use Dialog or Sheet from @fdash/ui-kit.",
+          message: "Use Dialog or Sheet from @fdash-app/ui-kit.",
         },
         {
           selector:
             "JSXOpeningElement[name.name='input'] > JSXAttribute[name.name='type'][value.value='button']",
-          message: "Use Button from @fdash/ui-kit.",
+          message: "Use Button from @fdash-app/ui-kit.",
         },
         {
           selector: "JSXAttribute[name.name='role'][value.value='menu']",
-          message: "Use Menu from @fdash/ui-kit.",
+          message: "Use Menu from @fdash-app/ui-kit.",
         },
         {
           // Menu content is data from web-core (`menuEntries`, commands by id), never listed in a

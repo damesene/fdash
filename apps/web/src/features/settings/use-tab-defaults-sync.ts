@@ -1,5 +1,5 @@
-import type { UserSettingsDto } from "@fdash/contracts";
-import type { TabDefaults } from "@fdash/web-core";
+import type { UserSettingsDto } from "@fdash-app/contracts";
+import type { TabDefaults } from "@fdash-app/web-core";
 import { useEffect, useMemo } from "react";
 import type { WorkspaceStore } from "../workspace/workspace-store.ts";
 

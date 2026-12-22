@@ -5,9 +5,10 @@
  * `jobs.toggle` has a default key.
  */
 
-import type { JobDto } from "@fdash/contracts";
+import type { JobDto } from "@fdash-app/contracts";
 import type { CommandIcon } from "../commands/command-icons.ts";
 import type { Command } from "../commands/command-registry.ts";
+import { ENABLED_MODULES } from "../modules/registry.ts";
 import { canCancel, canDiscard, canResume, isActiveJob } from "./job-list.ts";
 
 export type JobActionKind = "cancel" | "resume" | "discard";
@@ -19,14 +20,30 @@ export interface JobsContext {
   readonly toggleJobs: () => void;
   /** Keeps the jobs panel open when the user clicks elsewhere, or lets it close again. */
   readonly toggleJobsPin: () => void;
+  /** Opens the jobs list with this job scrolled into view (a jobs bar chip's text). */
+  readonly showJob: (jobId: string) => void;
   /** Hides a job's card in the corner (the job stays in the panel). */
   readonly dismissJobCard: (jobId: string) => void;
   /** Shows the job's conflict question. */
   readonly answerJob: (jobId: string) => void;
   readonly runJobAction: (jobId: string, action: JobActionKind) => void;
+  /** Shows the report a plugin task produced (M5); without it the command is disabled. */
+  readonly showJobReport?: (jobId: string) => void;
+  /** Shows the plan a plugin task proposed, to confirm or discard it (M5). */
+  readonly reviewJobPlan?: (jobId: string, planId: string) => void;
 }
 
 type JobCommand = Command<JobsContext>;
+
+/** A plugin task that ended with a report (its rows come from the core on request). */
+function hasReport(job: JobDto): boolean {
+  return job.kind === "pluginTask" && job.status === "succeeded" && job.result?.report !== undefined;
+}
+
+/** A plugin task that ended proposing a plan, which waits for the user's confirmation. */
+function proposedPlan(job: JobDto): boolean {
+  return job.kind === "pluginTask" && job.status === "succeeded" && job.result?.planId !== undefined;
+}
 
 function target(context: JobsContext): JobDto | undefined {
   return context.targetJobId === undefined
@@ -86,6 +103,31 @@ export const JOB_COMMANDS: readonly JobCommand[] = [
     context.runJobAction(job.id, "discard"),
   ),
   onJob(
+    "job.showDetails",
+    "commands.job.showDetails",
+    "info",
+    () => true,
+    (context, job) => context.showJob(job.id),
+  ),
+  {
+    ...onJob("job.showReport", "commands.job.showReport", "viewFile", hasReport, (context, job) =>
+      context.showJobReport?.(job.id),
+    ),
+    isEnabled: (context) => {
+      const job = target(context);
+      return context.showJobReport !== undefined && job !== undefined && hasReport(job);
+    },
+  },
+  {
+    ...onJob("job.reviewPlan", "commands.job.reviewPlan", "open", proposedPlan, (context, job) => {
+      if (job.result?.planId !== undefined) context.reviewJobPlan?.(job.id, job.result.planId);
+    }),
+    isEnabled: (context) => {
+      const job = target(context);
+      return context.reviewJobPlan !== undefined && job !== undefined && proposedPlan(job);
+    },
+  },
+  onJob(
     "job.dismissCard",
     "commands.job.dismissCard",
     "dismiss",
@@ -94,11 +136,23 @@ export const JOB_COMMANDS: readonly JobCommand[] = [
   ),
 ];
 
-/** Ids of the job commands, in the order the jobs panel shows them. */
-export const JOB_ACTION_COMMAND_IDS = ["job.answer", "job.cancel", "job.resume", "job.remove"] as const;
+/**
+ * Ids of the commands a row of the jobs list offers as text buttons below its label, besides the
+ * glyphs it shares with its chip (`job-tiles.ts`): a plugin task's report and proposed plan.
+ */
+export const JOB_ROW_EXTRA_COMMAND_IDS = ["job.showReport", "job.reviewPlan"] as const;
 
 /**
- * Ids of the commands a job card offers, in order (no Pause: no job can pause yet). A card of a
- * job that ended offers Dismiss instead; removing the job stays in the panel.
+ * Ids of the core's commands an outcome card in the corner offers, in order: the report or plan
+ * of a plugin task, and Dismiss; removing the job stays in the panel.
  */
-export const JOB_CARD_COMMAND_IDS = ["job.answer", "job.cancel", "job.resume", "job.dismissCard"] as const;
+const CORE_JOB_CARD_COMMAND_IDS = ["job.showReport", "job.reviewPlan", "job.dismissCard"] as const;
+
+/**
+ * Ids of the commands an outcome card in the corner offers, in order: the enabled modules' job
+ * actions for cards (such as Retry on a failure), then the core's.
+ */
+export const JOB_CARD_COMMAND_IDS: readonly string[] = [
+  ...ENABLED_MODULES.jobActions.filter((action) => action.card === true).map((action) => action.commandId),
+  ...CORE_JOB_CARD_COMMAND_IDS,
+];

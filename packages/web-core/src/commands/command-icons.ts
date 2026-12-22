@@ -10,6 +10,8 @@ export const COMMAND_ICONS = [
   "openInNewTab",
   "contextMenu",
   "download",
+  "downloadItems",
+  "downloadAs",
   "upload",
   "newFolder",
   "rename",
@@ -17,6 +19,7 @@ export const COMMAND_ICONS = [
   "copyTo",
   "moveTo",
   "viewFile",
+  "openWith",
   "info",
   // The clipboard
   "copy",
@@ -39,11 +42,13 @@ export const COMMAND_ICONS = [
   // View
   "refresh",
   "showHidden",
+  "hideHidden",
   "sort",
   "sortName",
   "sortExt",
   "sortSize",
   "sortDate",
+  "filter",
   // Navigation and the path
   "parent",
   "back",
@@ -64,6 +69,7 @@ export const COMMAND_ICONS = [
   "nextTab",
   "gotoTab",
   "lock",
+  "unlock",
   "home",
   "saveTabSet",
   "openTabSet",
@@ -72,17 +78,26 @@ export const COMMAND_ICONS = [
   "bookmarks",
   "bookmarkAdd",
   "bookmarkRemove",
+  "moveUp",
+  "moveDown",
   "hotlist",
   "jobs",
   "pin",
+  "clearFinished",
   "answer",
   "cancel",
+  "start",
   "resume",
+  "retry",
   "remove",
   "dismiss",
   "settings",
   // A command without its own icon (a plugin's)
   "command",
+  // Command categories (submenus of plugin commands): fdash's well-known ones, and the generic one
+  "archive",
+  "checksum",
+  "category",
 ] as const;
 
 export type CommandIcon = (typeof COMMAND_ICONS)[number];

@@ -1,4 +1,4 @@
-import type { JobAnswerDto, JobDto } from "@fdash/contracts";
+import type { JobAnswerDto, JobDto } from "@fdash-app/contracts";
 import {
   applyJobEvent,
   type CallOptions,
@@ -8,14 +8,16 @@ import {
   isFinished,
   type JobActionKind,
   sortJobs,
-} from "@fdash/web-core";
+} from "@fdash-app/web-core";
 import { type QueryClient, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useState } from "react";
 import { callValue } from "../core-call.ts";
 import { useCoreClient } from "../core-client-context.tsx";
 import { rootsQueryKey } from "../panel/use-panel-view.ts";
+import { pluginsQueryKey } from "../plugins/plugin-keys.ts";
 import { type StoredSettings, settingsQueryKey } from "../settings/use-settings.ts";
-import { bookmarksQueryKey, type StoredBookmarks, tabSetsQueryKey } from "../user-data/use-user-data.ts";
+import { restartQueryKey } from "../system/restart-keys.ts";
+import { userDataQueryKey } from "../user-data/user-data-sync.ts";
 
 export const jobsQueryKey = ["jobs"] as const;
 const listingsKey = ["listing"] as const;
@@ -37,19 +39,13 @@ export function useJobs(): {
 
 /**
  * Applies a live signal to the query cache: job events patch the job list, a finished job and a
- * resync refresh listings (file watching arrives in M4), `settings.changed` and `bookmarks.changed`
- * reload newer data, `tabSets.changed` reloads the tab sets. Exported for tests.
+ * resync refresh listings (file watching arrives in M4), `settings.changed` and `userData.changed`
+ * reload newer data. Exported for tests.
  */
 export function applySignal(queryClient: QueryClient, signal: CoreSignal): void {
   if (signal.type === "resync") {
-    for (const key of [
-      jobsQueryKey,
-      settingsQueryKey,
-      listingsKey,
-      rootsQueryKey,
-      tabSetsQueryKey,
-      bookmarksQueryKey,
-    ]) {
+    const keys = [jobsQueryKey, settingsQueryKey, listingsKey, rootsQueryKey, ["userData"]];
+    for (const key of [...keys, pluginsQueryKey, restartQueryKey]) {
       void queryClient.invalidateQueries({ queryKey: key });
     }
     return;
@@ -63,15 +59,29 @@ export function applySignal(queryClient: QueryClient, signal: CoreSignal): void 
     }
     return;
   }
-  if (message.type === "bookmarks.changed") {
-    const known = queryClient.getQueryData<StoredBookmarks>(bookmarksQueryKey);
-    if (known === undefined || known.revision < message.payload.revision) {
-      void queryClient.invalidateQueries({ queryKey: bookmarksQueryKey });
+  if (message.type === "userData.changed") {
+    // A document's revision tells whether it is newer than the one known; items always reload.
+    const key = userDataQueryKey(message.payload.key);
+    const known = queryClient.getQueryData<{ readonly revision?: number }>(key);
+    const { revision, id } = message.payload;
+    if (
+      id !== undefined ||
+      known?.revision === undefined ||
+      revision === undefined ||
+      known.revision < revision
+    ) {
+      void queryClient.invalidateQueries({ queryKey: key });
     }
     return;
   }
-  if (message.type === "tabSets.changed") {
-    void queryClient.invalidateQueries({ queryKey: tabSetsQueryKey });
+  if (message.type === "plugins.changed") {
+    // A staged or applied change also changes whether a restart is needed.
+    void queryClient.invalidateQueries({ queryKey: pluginsQueryKey });
+    void queryClient.invalidateQueries({ queryKey: restartQueryKey });
+    return;
+  }
+  if (message.type === "system.restart") {
+    queryClient.setQueryData(restartQueryKey, message.payload.state);
     return;
   }
   const jobs = queryClient.getQueryData<readonly JobDto[]>(jobsQueryKey);
@@ -105,12 +115,21 @@ export function useCoreEvents(): boolean {
 /**
  * Adds a job the core returned to the list when its event has not arrived yet. A job already listed
  * stays as its events left it: a reply can arrive after a newer event (the job finished between
- * the core's reply and its arrival), and events are ordered while replies are not.
+ * the core's reply and its arrival), and events are ordered while replies are not. One exception:
+ * a listed job still waiting for Start that the reply shows started (a paste or Start turns the
+ * waiting job itself into the job, with its id) takes the reply, so its chip changes in place at
+ * once and a second Ctrl+V does not find it.
  */
 export function rememberJob(queryClient: QueryClient, job: JobDto): void {
   const jobs = queryClient.getQueryData<readonly JobDto[]>(jobsQueryKey);
-  if (jobs === undefined || jobs.some((known) => known.id === job.id)) return;
-  queryClient.setQueryData(jobsQueryKey, [...jobs, job]);
+  if (jobs === undefined) return;
+  const known = jobs.find((listed) => listed.id === job.id);
+  if (known === undefined) queryClient.setQueryData(jobsQueryKey, [...jobs, job]);
+  else if (known.status === "draft" && job.status !== "draft")
+    queryClient.setQueryData(
+      jobsQueryKey,
+      jobs.map((listed) => (listed.id === job.id ? job : listed)),
+    );
 }
 
 export type JobAction = JobActionKind;

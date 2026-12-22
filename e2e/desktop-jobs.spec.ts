@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "./fixtures/test.ts";
 import { patchSettings, rawNames, WORK_ROOT, writeRawName } from "./fixtures/work-root.ts";
@@ -19,6 +19,36 @@ async function openWork(app: FdashApp): Promise<void> {
   await app.left.goTo("/work/src");
   await app.left.expectFolder("src");
 }
+
+test("after a delete the cursor goes to the row below; marked rows elsewhere leave it in place", async ({
+  page,
+}) => {
+  // Owner decision 2026-12-21: the cursor takes the place of its deleted row, the row below it
+  // (above at the end); deleting only marked rows away from the cursor does not move it.
+  for (const name of ["d.txt", "e.txt"]) writeFileSync(join(WORK_ROOT, "src", name), name);
+  const app = new FdashApp(page);
+  await openWork(app);
+
+  await app.left.click("b.txt");
+  await app.press("F8");
+  await app.fileDialog.confirm("Delete");
+  await expect(app.left.row("b.txt")).toBeHidden();
+  await app.left.expectCursor("c.txt");
+
+  await app.left.click("d.txt", ["Control"]);
+  await app.left.click("e.txt", ["Control"]);
+  await app.left.cursorTo("a.txt");
+  await app.press("F8");
+  await app.fileDialog.confirm("Delete");
+  await expect(app.left.row("e.txt")).toBeHidden();
+  await app.left.expectCursor("a.txt");
+
+  await app.left.click("c.txt");
+  await app.press("F8");
+  await app.fileDialog.confirm("Delete");
+  await expect(app.left.row("c.txt")).toBeHidden();
+  await app.left.expectCursor("a.txt");
+});
 
 test("copies with F5, moves with F6 and deletes with F8, each as a job", async ({ page }) => {
   const app = new FdashApp(page);
@@ -43,9 +73,9 @@ test("copies with F5, moves with F6 and deletes with F8, each as a job", async (
   await app.left.click("a.txt");
   await app.press("F8");
   await app.fileDialog.expectOpen("Delete");
-  // Deleting starts on Cancel, so Enter alone deletes nothing.
-  await app.fileDialog.expectFocusedButton("Delete", "Cancel");
-  await app.fileDialog.confirm("Delete");
+  // Enter runs the primary action, here Delete (owner decision 2026-12-21).
+  await app.fileDialog.expectFocusedButton("Delete", "Delete");
+  await app.press("Enter");
   await app.fileDialog.expectClosed("Delete");
   await expect(app.left.row("a.txt")).toBeHidden();
   expect(existsSync(join(WORK_ROOT, "src", "a.txt"))).toBe(false);
@@ -86,6 +116,26 @@ test("asks about an existing file and follows the answer", async ({ page }) => {
   await app.jobs.open();
   await app.jobs.expectStatus('Copy "c.txt" to /work/dst', "Done");
   expect(read("dst/c.txt")).toBe("C");
+});
+
+test("asks again when a second copy meets an existing file after the first was answered", async ({
+  page,
+}) => {
+  // Question ids count per job (every job's first question is q1): answering the first job's must
+  // not hide the second's (owner report 2026-12-21).
+  const app = new FdashApp(page);
+  await openWork(app);
+  await app.left.click("c.txt");
+  await app.press("F5");
+  await app.fileDialog.confirm("Copy");
+  await app.conflict.answer("Overwrite");
+  await expect(app.conflict.dialog).toBeHidden();
+  await app.left.click("c.txt");
+  await app.press("F5");
+  await app.fileDialog.confirm("Copy");
+  await expect(app.conflict.dialog).toBeVisible();
+  await app.conflict.answer("Skip");
+  await expect(app.conflict.dialog).toBeHidden();
 });
 
 test("shows the right job state after the browser is closed and opened again", async ({ browser }) => {
@@ -184,7 +234,7 @@ test("cancels a waiting job from the drawer and removes it", async ({ page }) =>
   await app.fileDialog.confirm("Copy");
   await expect(app.conflict.dialog).toBeVisible();
   await app.press("Escape");
-  await app.jobs.expectActiveCount(1);
+  await app.jobsBar.expectAll("1 running", ["1"]);
   await app.jobs.open();
   await app.jobs.expectToggleControlsDrawer();
   const label = 'Copy "c.txt" to /work/dst';
@@ -192,7 +242,7 @@ test("cancels a waiting job from the drawer and removes it", async ({ page }) =>
   await app.jobs.run(label, "Cancel");
   await app.jobs.expectStatus(label, "Cancelled");
   await expect(app.notice).toHaveText(`Cancelled: ${label}`);
-  await app.jobs.expectActiveCount(0);
+  await app.jobs.expectNothingPending();
   await app.jobs.run(label, "Remove");
   await app.jobs.expectGone(label);
   expect(read("dst/c.txt")).toBe("old C");
@@ -208,7 +258,8 @@ test("uploads files and asks about names that exist", async ({ page }) => {
   await expect(app.uploadConflict.dialog).toBeVisible();
   await app.uploadConflict.choose("Overwrite");
   await expect(app.uploadConflict.dialog).toBeHidden();
-  await expect(app.notice).toHaveText("Uploaded 1 file.");
+  // One job for both files, announced like any job (ADR-0029).
+  await expect(app.notice).toHaveText("Done: Upload 2 items to /work/src");
   await expect(app.left.row("d.txt")).toBeVisible();
   // The chosen overwrite runs in the background after the question closed.
   await expect.poll(() => read("src/c.txt")).toBe("new C");
@@ -237,7 +288,7 @@ test("a dialog whose request never answers can still be closed, and nothing runs
   await app.fileDialog.expectOpen("New folder");
   await app.press("Escape");
   await app.fileDialog.expectClosed("New folder");
-  await app.jobs.expectActiveCount(0);
+  await app.jobs.expectNothingPending();
   expect(existsSync(join(WORK_ROOT, "dst", "a.txt"))).toBe(false);
 });
 
@@ -246,9 +297,13 @@ test("shows why a path or a folder cannot be shown in the user's words, not the 
 }) => {
   const app = new FdashApp(page);
   await openWork(app);
+  // A typed path that does not exist is opened and its listing error says why.
   await app.left.goTo("/work/nope");
-  await expect(app.left.status).toHaveText("The item does not exist (any more).");
+  await expect(app.left.listError).toHaveText(
+    /^Cannot show this folder\s*The item does not exist \(any more\)\.$/,
+  );
   // The folder shown disappears: the listing error says why in the same words.
+  await app.left.goTo("/work/src");
   await app.left.click("a.txt");
   rmSync(join(WORK_ROOT, "src"), { recursive: true });
   await app.press("Alt+R");

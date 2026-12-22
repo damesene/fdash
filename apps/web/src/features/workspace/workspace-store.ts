@@ -6,7 +6,7 @@ import {
   type WorkspaceAction,
   type WorkspaceState,
   workspaceReducer,
-} from "@fdash/web-core";
+} from "@fdash-app/web-core";
 import { useSyncExternalStore } from "react";
 
 const PANEL_IDS = ["left", "right"] as const;

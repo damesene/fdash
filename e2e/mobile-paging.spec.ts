@@ -35,8 +35,10 @@ test("pages between tabs by swiping and renders only the shown tab and its neigh
   await single.swipeLeft();
   await expect(single.activeTab).toHaveAccessibleName("dst");
 
-  // A short movement turns no page.
+  // A short movement turns no page: it is a tap, which opens the file in its viewer.
   await single.wiggle("c.txt");
+  await app.viewers.expectOpen("c.txt", "Text viewer");
+  await app.viewers.close("c.txt");
   await expect(single.activeTab).toHaveAccessibleName("dst");
 
   // Keyboard shortcuts stay active in the single layout (brief 11.3).
@@ -71,9 +73,9 @@ test("swiping past the last tab opens a new tab in the current folder; before th
   await expect(single.tabs).toHaveCount(3);
   await single.swipeRight();
   // The phantom "Bookmarks" page: roots, bookmarks and saved tab sets.
-  await single.bookmarksPage.expectGroup("Roots", ["media", "archive", "work"]);
+  await single.placesPage.expectGroup("Roots", ["media", "archive", "work"]);
   await expect(single.activeTab).toHaveCount(0);
-  await single.bookmarksPage.open("Roots", "work");
+  await single.placesPage.open("Roots", "work");
   await single.expectFolder("work");
   await expect(single.activeTab).toHaveAccessibleName("work");
   await expect(single.tabs).toHaveCount(3);
@@ -115,4 +117,16 @@ test("a page let go halfway glides on to the next tab instead of jumping", async
   const shown = `positions after the release: ${glide.positions.map(Math.round).join(", ")}`;
   expect(glide.between, shown).toBeGreaterThanOrEqual(3);
   expect(glide.onlyForward, shown).toBe(true);
+});
+
+test("tapping another tab moves no tab although the active title is bold", async ({ page }) => {
+  const app = new FdashApp(page);
+  await app.openSingle();
+  const single = app.single;
+  await single.goTo("/work/src");
+  await single.expectFolder("src");
+  await single.newTab();
+  await single.goTo("/media/Movies");
+  await single.expectFolder("Movies");
+  await single.expectTabsStayWhenTapping("src");
 });

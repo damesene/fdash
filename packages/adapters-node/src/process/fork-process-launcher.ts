@@ -8,7 +8,7 @@ import type {
   ProcessLauncher,
   ProcessPermissions,
   ProcessSpec,
-} from "@fdash/application";
+} from "@fdash-app/application";
 import { CHILD_BINARY_IN_FD, CHILD_BINARY_OUT_FD } from "./binary-fds.ts";
 import { StreamTransport } from "./stream-transport.ts";
 
@@ -28,7 +28,7 @@ export class ForkProcessLauncher implements ProcessLauncher {
   }
 
   spawn(spec: ProcessSpec): ManagedProcess {
-    const ownGroup = this.#platform !== "win32";
+    const ownGroup = this.#platform !== "win32" && spec.sameGroup !== true;
     const child = fork(spec.entry, [...(spec.args ?? [])], {
       detached: ownGroup,
       execArgv: [...(spec.runtimeArgs ?? []), ...permissionArgs(spec.permissions)],

@@ -9,7 +9,7 @@ import {
   type StepRef,
   stepRef,
   type VfsPath,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 import type { ExecutionState } from "./execution-state.ts";
 import { copyFile, verifyCopy } from "./file-copy.ts";
 import { tryRename } from "./move-by-rename.ts";

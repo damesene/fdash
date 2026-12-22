@@ -99,11 +99,16 @@ describe("inline styles", () => {
       `element.style.setProperty("color", "red");`,
       `element.style.setProperty("--offset", "3px");`,
       `element.dataset.gliding = "";`,
+      `element.style.setProperty(\`--fd-\${token}\`, value);`,
+      `element.style.setProperty(\`\${name}\`, value);`,
+      "element.style.setProperty(name, value);",
     ].join("\n");
     expect(inlineStyleViolations("apps/web/src/x.tsx", source)).toEqual([
       'apps/web/src/x.tsx:1: inline style "scrollSnapType"',
       'apps/web/src/x.tsx:2: inline style "height"',
       'apps/web/src/x.tsx:3: inline style "color"',
+      'apps/web/src/x.tsx:7: inline style "?"',
+      'apps/web/src/x.tsx:8: inline style "?"',
     ]);
   });
 
@@ -123,19 +128,24 @@ describe("hard-coded colours and sizes", () => {
     expect(files.flatMap((file) => hardCodedStyleViolations(file, read(file)))).toEqual([]);
   });
 
-  it("fails on pixel sizes and colour literals, and allows token expressions", () => {
+  it("fails on pixel, rem and em sizes and colour literals, and allows token expressions", () => {
     const source = [
       `const a = <div className="h-[13px] p-2" />;`,
       // `$\{` keeps the placeholder in the probe source instead of evaluating it here.
       `const b = cn(\`text-[#c62828] $\{x}\`, 'bg-[rgb(0_0_0)]');`,
-      `const c = <div className="h-[max(100%,var(--fd-hit-area))] w-[min(32rem,calc(100vw-1rem))]" />;`,
+      `const c = <div className="h-[max(100%,var(--fd-hit-area))] w-(--fd-dialog-width) py-line-pad" />;`,
       `const d = { danger: "border-[hsl(0,50%,50%)]" };`,
+      `const e = <div className="w-[min(32rem,calc(100vw-1rem))] fine:py-[0.3rem] size-[1em] grid-cols-[1fr_4rem]" />;`,
     ].join("\n");
     expect(hardCodedStyleViolations("x.tsx", source)).toEqual([
       "x.tsx:1: [13px] (use a token)",
       "x.tsx:2: [#c62828] (use a token)",
       "x.tsx:2: [rgb(0_0_0)] (use a token)",
       "x.tsx:4: [hsl(0,50%,50%)] (use a token)",
+      "x.tsx:5: [min(32rem,calc(100vw-1rem))] (use a token)",
+      "x.tsx:5: [0.3rem] (use a token)",
+      "x.tsx:5: [1em] (use a token)",
+      "x.tsx:5: [1fr_4rem] (use a token)",
     ]);
   });
 });

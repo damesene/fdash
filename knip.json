@@ -2,7 +2,12 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "workspaces": {
     ".": {
-      "entry": ["tooling/preview/*.mjs"]
+      "entry": [
+        "tooling/preview/*.mjs",
+        "tooling/wit-rust-guest/*.mjs",
+        "tooling/docker/*.mjs",
+        "tooling/startup/*.mjs"
+      ]
     },
     "packages/adapters-node": {
       "entry": ["test-fixtures/*.mjs"]
@@ -13,5 +18,6 @@
     "apps/web": {
       "entry": ["src/infrastructure/service-worker/service-worker.ts"]
     }
-  }
+  },
+  "ignore": ["spikes/**"]
 }

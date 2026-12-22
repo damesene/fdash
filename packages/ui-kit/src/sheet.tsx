@@ -2,10 +2,12 @@ import * as RadixDialog from "@radix-ui/react-dialog";
 import type { ReactNode } from "react";
 import { useBackEntry } from "./back-entry.tsx";
 import { cn } from "./cn.ts";
+import { DialogFrame, type DialogSlots } from "./dialog-frame.tsx";
+import { enterRunsPrimary } from "./dialog-primary.ts";
 import { useFocusReturn } from "./focus-return.ts";
 import { usePortalContainer } from "./ui-root.tsx";
 
-export interface SheetProps {
+export interface SheetProps extends DialogSlots {
   /** The accessible name and visible heading. */
   readonly title: string;
   /** Escape, or a tap on the backdrop: the owner closes the sheet by unmounting it. */
@@ -16,9 +18,10 @@ export interface SheetProps {
 
 /**
  * A modal bottom sheet for touch layouts: a dialog docked to the bottom edge, full width, at most
- * 85 % of the screen high and scrolling inside. Same focus and Escape behaviour as `Dialog`.
+ * 85 % of the screen high; only its body scrolls, the title and the `actions` stay in view. Same
+ * focus and Escape behaviour as `Dialog`.
  */
-export function Sheet({ title, onClose, children, className }: SheetProps) {
+export function Sheet({ title, onClose, children, className, ...slots }: SheetProps) {
   const container = usePortalContainer();
   const focus = useFocusReturn();
   useBackEntry(onClose);
@@ -34,15 +37,17 @@ export function Sheet({ title, onClose, children, className }: SheetProps) {
         <RadixDialog.Content
           aria-describedby={undefined}
           {...focus}
+          onKeyDown={enterRunsPrimary}
           className={cn(
-            "fixed inset-x-0 bottom-0 z-50 grid max-h-[85dvh] gap-2 overflow-auto",
-            "rounded-t-lg border border-b-0 border-border bg-surface px-3 pt-3 pb-4 text-fg wrap-anywhere",
+            "fixed inset-x-0 bottom-0 z-50 flex max-h-[85dvh] flex-col overflow-hidden",
+            "rounded-t-lg border border-b-0 border-border bg-surface pt-3 text-fg wrap-anywhere",
             "outline-none",
             className,
           )}
         >
-          <RadixDialog.Title className="m-0 text-base font-semibold">{title}</RadixDialog.Title>
-          {children}
+          <DialogFrame title={title} titleClassName="text-base font-semibold" inset="px-3" {...slots}>
+            {children}
+          </DialogFrame>
         </RadixDialog.Content>
       </RadixDialog.Portal>
     </RadixDialog.Root>

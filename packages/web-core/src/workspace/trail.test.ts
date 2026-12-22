@@ -70,6 +70,21 @@ describe("the trail in the workspace", () => {
     expect(activeTab(run(go(alien), go(music), { type: "back" })).trail).toEqual(alien);
   });
 
+  it("starts a new trail on a typed path to a folder on the old trail, but keeps it when the folder stays", () => {
+    const typed = (location: TabLocation): WorkspaceAction => ({
+      type: "navigate",
+      location,
+      freshTrail: true,
+    });
+    expect(activeTab(run(go(alien), go(media), typed(movies)))).toMatchObject({
+      location: movies,
+      trail: movies,
+    });
+    const same = run(go(alien), go(movies), typed(movies));
+    expect(activeTab(same)).toMatchObject({ location: movies, trail: alien });
+    expect(workspaceReducer(same, typed(movies))).toBe(same);
+  });
+
   it("leaves the state untouched by actions that do not move a tab", () => {
     const state = run(go(alien), go(movies));
     expect(workspaceReducer(state, { type: "focusPanel", panel: 0 })).toBe(state);

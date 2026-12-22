@@ -5,17 +5,22 @@ import {
   LocalRootRegistry,
   SingleUserIdentityProvider,
   SystemClock,
-} from "@fdash/adapters-node";
+} from "@fdash-app/adapters-node";
 import {
-  InMemoryBookmarkRepository,
-  InMemoryTabSetRepository,
+  InMemoryUserDataStore,
   InMemoryUserSettingsRepository,
   RecordingLogger,
-} from "@fdash/application/testing";
-import { CSRF_HEADER, DirectoryListingSchema, EntrySchema, encodeQuery, RootSchema } from "@fdash/contracts";
+} from "@fdash-app/application/testing";
+import {
+  CSRF_HEADER,
+  DirectoryListingSchema,
+  EntrySchema,
+  encodeQuery,
+  RootSchema,
+} from "@fdash-app/contracts";
+import { createCore } from "@fdash-app/core-api";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createCore } from "../../../core/bootstrap.ts";
 import { jobTestDeps } from "../../../test-support/job-test-deps.ts";
 import { createTempDir, type TempDir } from "../../../test-support/temp-dir.ts";
 import { createHttpServer } from "../create-http-server.ts";
@@ -49,8 +54,7 @@ describe("file routes over a real root", () => {
       logger: new RecordingLogger(),
       clock: new SystemClock(),
       settings: new InMemoryUserSettingsRepository(),
-      tabSets: new InMemoryTabSetRepository(),
-      bookmarks: new InMemoryBookmarkRepository(),
+      userData: new InMemoryUserDataStore([]),
       ...jobTestDeps(new SystemClock()),
     });
     app = await createHttpServer(core, { publicUrl: null, version: "test", osPaths: [media] });
@@ -83,11 +87,54 @@ describe("file routes over a real root", () => {
     expect(all.entries).toHaveLength(6);
   });
 
+  it("filters a listing by name before paging (type to filter, API 2.3.0)", async () => {
+    const list = async (query: string) => {
+      const response = await get(`/api/v1/fs/list?path=${q("/media/docs")}${query}`);
+      expect(response.statusCode, query).toBe(200);
+      return DirectoryListingSchema.parse(response.json());
+    };
+    const names = (listing: { readonly entries: readonly { readonly displayName: string }[] }) =>
+      listing.entries.map((entry) => entry.displayName).sort();
+    // A substring, case and diacritics ignored; with spaces, word starts in order.
+    expect(names(await list("&filter=AGE"))).toEqual(["page.html"]);
+    expect(names(await list(`&filter=${encodeURIComponent("c 1")}`))).toEqual(["colon: 100%.txt"]);
+    expect(names(await list(`&filter=${encodeURIComponent("t h")}`))).toEqual([]);
+    // Names that are not valid UTF-8 match on their display name.
+    expect(names(await list("&filter=xff"))).toEqual(["b\\xFF.t"]);
+    // Hidden entries only with hidden=true; the filter comes with paging options.
+    expect(names(await list("&filter=hid"))).toEqual([]);
+    expect(names(await list("&filter=hid&hidden=true&limit=1"))).toEqual([".hidden"]);
+    const page = await list("&filter=t&limit=2");
+    expect(page.complete).toBe(true);
+    expect(names(page)).toEqual(["a b.txt", "b\\xFF.t", "colon: 100%.txt", "empty", "page.html"]);
+    // An empty or too long filter is refused at the boundary.
+    for (const bad of ["&filter=", `&filter=${"x".repeat(257)}`]) {
+      const response = await get(`/api/v1/fs/list?path=${q("/media/docs")}${bad}`);
+      expect(response.statusCode, bad).toBe(400);
+    }
+  });
+
   it("answers stat and root lookups with contract-valid bodies", async () => {
     const stat = await get(`/api/v1/fs/stat?path=${q("/media/docs/a b.txt")}`);
     expect(EntrySchema.parse(stat.json())).toMatchObject({ kind: "file", size: 10, displayName: "a b.txt" });
     const root = await get(`/api/v1/root?path=${q("/media/docs")}`);
     expect(RootSchema.parse(root.json()).label).toBe("media");
+  });
+
+  it("parses a path text without looking at the disk, also one that does not exist", async () => {
+    const missing = await get(`/api/v1/fs/parse?path=${q("/media/gone/a%3Ab")}`);
+    expect(missing.statusCode).toBe(200);
+    expect(missing.json()).toEqual({ path: { rootId: "media", segments: ["gone", "a:b"] } });
+    const mounted = await get(`/api/v1/fs/parse?path=${q("/media/a.zip//acme-zip.zip:/x")}`);
+    expect(mounted.json()).toEqual({
+      path: {
+        rootId: "media",
+        mount: { providerId: "acme-zip.zip", source: { rootId: "media", segments: ["a.zip"] } },
+        segments: ["x"],
+      },
+    });
+    const invalid = await get(`/api/v1/fs/parse?path=${q("/media/../x")}`);
+    expect(invalid.statusCode).toBe(400);
   });
 
   it("downloads whole files and ranges", async () => {

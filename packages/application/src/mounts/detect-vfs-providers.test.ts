@@ -1,4 +1,4 @@
-import type { ProviderId } from "@fdash/domain";
+import type { ProviderId } from "@fdash-app/domain";
 import { describe, expect, it } from "vitest";
 import type { VfsProviderDeclaration } from "../plugins.ts";
 import { detectVfsProviders, signatureLength } from "./detect-vfs-providers.ts";

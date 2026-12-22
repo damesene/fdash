@@ -1,9 +1,12 @@
 import { join } from "node:path";
-import { testPath as p } from "@fdash/application/testing";
+import { testPath as p } from "@fdash-app/application/testing";
 import {
+  createDownloadJob,
   createPlan,
   createPlanJob,
+  createUploadJob,
   domainError,
+  type EntryName,
   entryNameFromBytes,
   type Job,
   type JobId,
@@ -13,7 +16,7 @@ import {
   stepRef,
   type UserId,
   unwrap,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createTempDir, type TempDir } from "../../test-support/temp-dir.ts";
 import { MIGRATIONS } from "./migrations.ts";
@@ -180,7 +183,7 @@ describe("SqliteJobRepository", () => {
       await repository.save({
         ...noPlan,
         status: "draft",
-        draft: { mode: "copy", sources: [p("/media/a.txt")] },
+        draft: { kind: "transfer", mode: "copy", sources: [p("/media/a.txt")] },
       }),
     );
     expect(unwrap(await repository.prune({ finishedBefore: 50 }))).toBe(1);
@@ -260,6 +263,164 @@ describe("SqliteJobRepository", () => {
     ]);
     expect(steps[0]?.source?.segments).toEqual(["a:b"]);
     old.close();
+  });
+
+  it("reads a job of a version 3 database without a retry and keeps a retry from now on", async () => {
+    const oldFile = join(temp.path, "v3.db");
+    const old = SqliteDatabase.open(oldFile);
+    old.connection.exec(
+      "CREATE TABLE schema_meta (version INTEGER NOT NULL); INSERT INTO schema_meta VALUES (3)",
+    );
+    for (const sql of MIGRATIONS.slice(0, 3)) old.connection.exec(sql);
+    old.connection
+      .prepare(
+        `INSERT INTO jobs (id, kind, status, owner_id, label, progress_json, attempt, created_at, step_ref_format)
+         VALUES ('j1', 'plan', 'failed', 'alice', 'Copy', '{}', 1, 1, 1)`,
+      )
+      .run();
+    const migrated = new SqliteJobRepository(old);
+    const job = unwrap(await migrated.get("j1" as JobId));
+    expect(job.status).toBe("failed");
+    expect(job.retriedAs).toBeUndefined();
+    unwrap(await migrated.save({ ...job, retriedAs: "j2" as JobId }));
+    expect(unwrap(await migrated.get("j1" as JobId)).retriedAs).toBe("j2");
+    old.close();
+  });
+
+  it("stores every kind of label structured, names that are not UTF-8 included", async () => {
+    const labels: Job["label"][] = [
+      { kind: "copy", items: { names: [byteName], count: 1 } },
+      { kind: "move", items: { names: ["a" as EntryName, byteName], count: 12 }, target: p("/backup/x") },
+      { kind: "delete", items: { names: [], count: 3 } },
+      { kind: "rename", items: { names: ["a.txt" as EntryName], count: 1 }, newName: byteName },
+      { kind: "newFolder", items: { names: ["new" as EntryName], count: 1 }, target: p("/media") },
+      { kind: "plugin", pluginId: "archive-zip", commandId: "archive-zip.unpack", title: "Unpack a.zip" },
+      { kind: "plugin", pluginId: "checksum", title: "SHA-256", items: { names: [], count: 2 } },
+      {
+        kind: "upload",
+        items: { names: ["photos" as EntryName, byteName], count: 5 },
+        target: p("/media/in"),
+      },
+      { kind: "text", text: "Copy 2 items" },
+    ];
+    for (const [index, label] of labels.entries()) {
+      const job = { ...planJob(`l${index}`), label };
+      unwrap(await repository.save(job));
+      expect(unwrap(await repository.get(job.id)).label).toEqual(label);
+    }
+    const raw = db.connection.prepare("SELECT label, label_json FROM jobs WHERE id = 'l1'").get();
+    expect(raw?.label).toBe("");
+    expect(String(raw?.label_json)).toContain('"schemaVersion":3');
+  });
+
+  it("reads a label of format version 1 (before upload jobs) and stores an upload job with its label", async () => {
+    unwrap(await repository.save(planJob("v1")));
+    const v1 = JSON.stringify({ schemaVersion: 1, kind: "delete", items: { names: ["a.txt"], count: 1 } });
+    db.connection.prepare("UPDATE jobs SET label_json = ? WHERE id = 'v1'").run(v1);
+    expect(unwrap(await repository.get("v1" as JobId)).label).toEqual({
+      kind: "delete",
+      items: { names: ["a.txt"], count: 1 },
+    });
+    const run = {
+      target: p("/media/in"),
+      files: [{ path: ["photos" as EntryName, byteName], size: 3 }],
+      folders: [],
+      conflictPolicy: "ask" as const,
+    };
+    const upload = {
+      ...unwrap(createUploadJob({ id: "up" as JobId, ownerId: alice, run, now: 1 })),
+      status: "running" as const,
+      startedAt: 2,
+    };
+    unwrap(await repository.save(upload));
+    expect(unwrap(await repository.get(upload.id))).toEqual(upload);
+  });
+
+  it("reads a label of format version 2 (before download jobs) and stores a download job with its label", async () => {
+    unwrap(await repository.save(planJob("v2")));
+    const v2 = JSON.stringify({ schemaVersion: 2, kind: "delete", items: { names: ["a.txt"], count: 1 } });
+    db.connection.prepare("UPDATE jobs SET label_json = ? WHERE id = 'v2'").run(v2);
+    expect(unwrap(await repository.get("v2" as JobId)).label).toEqual({
+      kind: "delete",
+      items: { names: ["a.txt"], count: 1 },
+    });
+    const run = {
+      pluginId: "archive-zip",
+      operationId: "pack",
+      sources: [p("/media/in/photos"), p("/media/in/b.txt")],
+      fileName: "in.zip" as EntryName,
+      mime: "application/zip",
+    };
+    const download = unwrap(createDownloadJob({ id: "dl" as JobId, ownerId: alice, run, now: 1 }));
+    unwrap(await repository.save(download));
+    expect(unwrap(await repository.get(download.id))).toEqual(download);
+  });
+
+  it("reads the text label of a version 4 database as a text label and stores structured ones from now on", async () => {
+    const oldFile = join(temp.path, "v4.db");
+    const old = SqliteDatabase.open(oldFile);
+    old.connection.exec(
+      "CREATE TABLE schema_meta (version INTEGER NOT NULL); INSERT INTO schema_meta VALUES (4)",
+    );
+    for (const sql of MIGRATIONS.slice(0, 4)) old.connection.exec(sql);
+    old.connection
+      .prepare(
+        `INSERT INTO jobs (id, kind, status, owner_id, label, progress_json, attempt, created_at, step_ref_format)
+         VALUES ('j1', 'plan', 'succeeded', 'alice', 'Copy "a.txt" to /work/dst', '{}', 1, 1, 1)`,
+      )
+      .run();
+    const migrated = new SqliteJobRepository(old);
+    const job = unwrap(await migrated.get("j1" as JobId));
+    expect(job.label).toEqual({ kind: "text", text: 'Copy "a.txt" to /work/dst' });
+    // Saved again, it keeps its text.
+    unwrap(await migrated.save(job));
+    expect(unwrap(await migrated.get("j1" as JobId)).label).toEqual(job.label);
+    const label = { kind: "delete", items: { names: ["a.txt" as EntryName], count: 1 } } as const;
+    unwrap(await migrated.save({ ...job, label }));
+    expect(unwrap(await migrated.get("j1" as JobId)).label).toEqual(label);
+    old.close();
+  });
+
+  it("reads a job whose stored label cannot be read with its text label", async () => {
+    unwrap(await repository.save({ ...planJob("j1"), label: { kind: "text", text: "Old" } }));
+    db.connection.prepare(`UPDATE jobs SET label_json = '{"schemaVersion":99}' WHERE id = 'j1'`).run();
+    expect(unwrap(await repository.get("j1" as JobId)).label).toEqual({ kind: "text", text: "Old" });
+  });
+
+  it("reads a draft of format version 1 as a clipboard draft and keeps a plan template", async () => {
+    const { plan: _plan, ...noPlan } = planJob("old", alice, 5);
+    unwrap(
+      await repository.save({
+        ...noPlan,
+        status: "draft",
+        draft: { kind: "transfer", mode: "cut", sources: [p("/media/a.txt")] },
+      }),
+    );
+    // As version 1 stored it: no kind.
+    db.connection
+      .prepare(
+        `UPDATE jobs SET draft_json = '{"schemaVersion":1,"mode":"cut","sources":[{"rootId":"media","segments":["a.txt"]}]}' WHERE id = 'old'`,
+      )
+      .run();
+    const old = unwrap(await repository.get("old" as JobId));
+    expect(old.draft).toEqual({ kind: "transfer", mode: "cut", sources: [p("/media/a.txt")] });
+    const template = {
+      kind: "planTemplate" as const,
+      title: "Unpack a.zip",
+      pluginId: "archive-zip",
+      pluginVersion: "1.1.0",
+      operations: [
+        {
+          operationId: "unpack",
+          input: { level: 1 },
+          inputs: [p("/media/a.zip")],
+          declaredOutputs: [["a" as EntryName], []],
+        },
+      ],
+      conflictPolicy: "skip" as const,
+    };
+    unwrap(await repository.save({ ...noPlan, id: "template" as JobId, status: "draft", draft: template }));
+    expect(unwrap(await repository.get("template" as JobId)).draft).toEqual(template);
   });
 
   it("migrates once and refuses a database newer than this build", () => {

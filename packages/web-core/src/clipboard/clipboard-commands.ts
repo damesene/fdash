@@ -1,9 +1,10 @@
 /**
- * Clipboard commands (brief 11.4 and 11.5): Ctrl+C, Ctrl+X and Ctrl+V, plus "Paste here" and
- * "Discard" on a draft's card with the jobs (owner decision 2026-12-20). They decide what is copied and where it is pasted; the calls to the core go
- * through {@link ClipboardActions}, which the app implements with the `CoreClient`.
+ * Clipboard commands (brief 11.4 and 11.5): Ctrl+C, Ctrl+X, Ctrl+V and clearing the clipboard.
+ * They decide what is copied and where it is pasted; the calls to the core go through
+ * {@link ClipboardActions}, which the app implements with the `CoreClient`. A draft's own Start
+ * and Discard buttons with the jobs are `job.start` and `job.discard` (`jobs/start-job.ts`).
  */
-import type { VfsPathDto } from "@fdash/contracts";
+import type { VfsPathDto } from "@fdash-app/contracts";
 import type { Command } from "../commands/command-registry.ts";
 import { actionItems, type FileContext } from "../commands/file-commands.ts";
 import type { JobsContext } from "../jobs/job-commands.ts";
@@ -22,9 +23,14 @@ export interface ClipboardActions {
   readonly createDraft: (mode: DraftMode, sources: readonly VfsPathDto[]) => void | Promise<void>;
   /** Adds `sources` to an existing draft. */
   readonly addToDraft: (draftId: string, sources: readonly VfsPathDto[]) => void | Promise<void>;
-  /** Pastes a draft into `targetDir` (a cut draft is consumed by its first paste). */
+  /** Pastes a draft into `targetDir` (the draft becomes the job: a paste uses it up). */
   readonly pasteDraft: (draftId: string, targetDir: VfsPathDto) => void | Promise<void>;
-  /** Discards a draft. */
+  /**
+   * Starts a job waiting for Start, of any kind, into `targetDir` (`job.start`, ADR-0027): a
+   * clipboard draft is pasted (asking about conflicts), a plugin's job runs with its own policy.
+   */
+  readonly startDraft: (draftId: string, targetDir: VfsPathDto) => void | Promise<void>;
+  /** Discards a job waiting for Start (a clipboard draft or a plugin's job). */
   readonly clearDraft: (draftId: string) => void | Promise<void>;
   /**
    * Asks the user "New clipboard" or "Add to existing" (`existing`), then calls `createDraft` or
@@ -64,23 +70,28 @@ function toClipboard(mode: DraftMode, id: string, titleKey: string): ClipboardCo
   };
 }
 
+/**
+ * Pastes a draft into the folder of the active tab: the newest from the keyboard (Ctrl+V), else
+ * the draft a button acts on (`targetJobId`). A draft's own "Start" is `job.start`.
+ */
+const PASTE_COMMAND: ClipboardCommand = {
+  id: "clipboard.paste",
+  titleKey: "commands.clipboard.paste",
+  icon: "paste",
+  isEnabled: (context) =>
+    writableActiveFolder(context) !== null &&
+    draftToUse(clipboardDrafts(context.jobs), "paste", context.targetJobId) !== undefined,
+  run: async (context) => {
+    const draft = draftToUse(clipboardDrafts(context.jobs), "paste", context.targetJobId);
+    const targetDir = writableActiveFolder(context);
+    if (draft !== undefined && targetDir !== null) await context.clipboard.pasteDraft(draft.jobId, targetDir);
+  },
+};
+
 export const CLIPBOARD_COMMANDS: readonly ClipboardCommand[] = [
   toClipboard("copy", "clipboard.copy", "commands.clipboard.copy"),
   toClipboard("cut", "clipboard.cut", "commands.clipboard.cut"),
-  {
-    id: "clipboard.paste",
-    titleKey: "commands.clipboard.paste",
-    icon: "paste",
-    isEnabled: (context) =>
-      writableActiveFolder(context) !== null &&
-      draftToUse(clipboardDrafts(context.jobs), "paste", context.targetJobId) !== undefined,
-    run: async (context) => {
-      const draft = draftToUse(clipboardDrafts(context.jobs), "paste", context.targetJobId);
-      const targetDir = writableActiveFolder(context);
-      if (draft !== undefined && targetDir !== null)
-        await context.clipboard.pasteDraft(draft.jobId, targetDir);
-    },
-  },
+  PASTE_COMMAND,
   {
     id: "clipboard.clear",
     titleKey: "commands.clipboard.clear",
@@ -93,6 +104,3 @@ export const CLIPBOARD_COMMANDS: readonly ClipboardCommand[] = [
     },
   },
 ];
-
-/** The buttons of a draft's card and row in the jobs list, in order: "Paste here", then "Discard" (X). */
-export const DRAFT_CARD_COMMAND_IDS = ["clipboard.paste", "clipboard.clear"] as const;

@@ -60,6 +60,11 @@ recommendation with confidence, the default used if unanswered, and how hard it 
   `routes.ts` already declares the M1 to M3 and restart contracts), around a day of mechanical moves
   after M3.
 
+- **Decided (owner 2026-12-22): A.** New package `packages/core-api`; brief section 4 updated when it lands.
+- **Implemented (2026-12-22):** `packages/core-api` (`createCore`, `createCoreApi`, handlers keyed by
+  route name, stream routes, event protocol, DTO mapping, error bodies); `apps/server` keeps the
+  Fastify glue. The wire codecs moved into `core-api` too (STATUS C-121). Brief 4 and 4.1 updated.
+
 ## OQ-4: Install confirmation in the plugin API (recheck finding N-03)
 
 - **What and why:** brief 8.4 and `PluginPackageManager` install in two steps (stage and show the
@@ -106,7 +111,7 @@ recommendation with confidence, the default used if unanswered, and how hard it 
   - A. JavaScript only (brief as written). Pros: simplest for authors and for M5. Cons: one language;
     a later Wasm format is a breaking change or a second SDK added afterwards.
   - B. Both formats behind one interface: the plugin API is defined once (WIT, generated from or
-    together with the `@fdash/contracts` plugin RPC schemas); the TypeScript SDK is generated from it;
+    together with the `@fdash-app/contracts` plugin RPC schemas); the TypeScript SDK is generated from it;
     the manifest names the runtime (`js` runs natively in the Node plugin host, `wasm` runs as a
     component); both pass the same data-driven contract tests. Pros: any language, stronger sandbox,
     Rust-ready. Cons: M5 grows (estimate 1 to 2 weeks), Wasm debugging is weaker.
@@ -123,6 +128,15 @@ recommendation with confidence, the default used if unanswered, and how hard it 
 - **Owner direction 2026-12-20:** agrees with B (both formats, TypeScript SDK generated) and with the
   mitigations; the final decision is made at the start of M5 from the spike's measurements. Until then
   the brief stays as written.
+- **Spike result 2026-12-21** ([m5-spike-oq6.md](m5-spike-oq6.md)): B confirmed with JavaScript plugins
+  running natively (JavaScript compiled to Wasm is about 100 times slower on byte work and 1.5 to 11 MB
+  per plugin), Rust components through `jco transpile` in the same sandbox process (start and memory
+  as JavaScript, hashing at 60 % of `node:crypto`), one WIT definition with TypeScript types (`jco
+  types`) and transport zod schemas generated from it, and a coarse message-based API. Owner decides.
+
+- **Decided 2026-12-21 (owner direction and spike data):** B with WIT as the single source of truth; TypeScript SDK and transport zod schemas generated; JavaScript host first, Wasm loader second; JS is never compiled to Wasm (decisions log 2026-12-21).
+- **Built 2026-12-22 (m5-plan item 24, ADR-0037):** the Wasm loader in the plugin process; a Rust
+  test plugin passes the same plugin host and sandbox process tests as the JavaScript one.
 
 ## OQ-7: File types and icons contributed by plugins
 
@@ -149,3 +163,186 @@ recommendation with confidence, the default used if unanswered, and how hard it 
 - **Recommendation:** as above, confidence medium-high.
 - **Default without an answer:** as above, implemented in M5 (decided together with OQ-6).
 - **Cost of change later:** low until M5, medium once third-party plugins exist.
+- **Built 2026-12-22 (m5-plan item 17):** as above, with the built-in `plugins/file-types`; the
+  user's choice is resolved but not yet stored or edited (OQ-11).
+
+## OQ-8: The right-button setting as a feature module (ADR-0031)
+
+- **What and why:** ADR-0031 lists the right-button setting as a feature. It is a field of the
+  stored device settings (`DeviceSettings.rightButton`, schema version 5, decoded in
+  `web-core/layout/device-settings.ts`), a branch of the core's pointer policy
+  (`rightPressOpensMenu` in `listing/pointer-policy.ts`, read through `mouseSettings`) and a select
+  in the settings dialog. A module has no generic way yet to keep a value per device, to add a field
+  to the settings dialog's draft, or to change the pointer policy, so moving it needs three new
+  extension points. The other features of the 2026-12-22 batch moved without new storage.
+- **Options:**
+  - A. Generic module device settings: `DeviceSettings.modules: Record<moduleId, unknown>`
+    (schema version 6, older versions read as empty; no migration needed before v1), each module
+    decoding its own part; a settings dialog slot (`deviceSettingsSection({ value, onChange })`)
+    that joins the dialog's draft; a web-core contribution `mouseSettings(stored) =>
+    Partial<MouseSettings>` merged into `mouseSettings`. Pros: the setting and its UI live in one
+    module; later device-level features get the same path. Cons: three extension points for one
+    select; the pointer policy keeps the `rightButton` branch (only its value comes from a module).
+  - B. Keep it core: it changes how a core interaction (the right button in a list) behaves and has
+    no code of its own beyond one condition. Amend ADR-0031's split.
+- **Recommendation:** B, confidence medium: the setting is a parameter of the core pointer policy
+  rather than behaviour on top of core APIs, and option A adds more generic surface than it removes.
+  If more per-device feature settings come, A becomes worth it.
+- **Default without an answer:** B (nothing changes); listed in STATUS "To confirm afterwards".
+- **Cost of change later:** medium for A (stored shape, dialog, policy), none for B.
+- **Decided 2026-12-22 (owner):** B. The right-button setting stays core; ADR-0031 amended.
+
+## OQ-9: The share target as a feature module (ADR-0031)
+
+- **What and why:** ADR-0031 lists the PWA share target as a feature. Its parts: the manifest's
+  `share_target` (`apps/web/public/manifest.webmanifest`, a static file), the service worker route
+  that stores posted files (`infrastructure/service-worker/sw-routing.ts`), the browser adapter
+  `infrastructure/shared-files.ts` (`Platform.sharedFiles`) and the app part
+  `features/share/use-share-target.ts` (asks for a folder, uploads). Only the app part can move
+  into `apps/web/src/modules/share-target/` with the existing slots (it needs the platform's
+  `sharedFiles`, the folder picker and the upload path through the host). Switched off, the
+  manifest would still offer fdash as a share target and the service worker would keep the files
+  nobody takes, which breaks "switched off contributes nothing".
+- **Options:**
+  - A. Move the app part into a module (host gains `sharedFiles`, `askFolder` and `upload`); the
+    manifest's `share_target` is generated at build time from the web-core registry flag (Vite
+    plugin writes the manifest), and the service worker route stays core infrastructure but only
+    answers when the manifest declares it. Pros: the feature switches off completely. Cons: the
+    static manifest becomes generated; build reads the registry.
+  - B. Move only the app part; document that the manifest entry and service worker route are core
+    infrastructure that stays. Pros: small. Cons: off leaves a dead share target.
+  - C. Keep it core and amend ADR-0031.
+- **Recommendation:** A, confidence medium: it is the only option where the flag does what the
+  rule says; the generated manifest is one Vite plugin.
+- **Default without an answer:** unchanged (the feature stays where it is) until the owner picks.
+- **Cost of change later:** low for B or C, medium for A.
+- **Decided 2026-12-22 (owner):** A. The share target becomes a module; the manifest's `share_target` is generated at build time from the registry flag.
+- **Implemented 2026-12-22:** modules `share-target` in web-core and apps/web (C-118). The manifest
+  is generated at build time from the registry (`generateWebManifest`, Vite plugin
+  `fdash-web-manifest`); the service worker is built with the generated manifest's share route,
+  so without the module it has none. `pnpm check:module-removal share-target` passes.
+
+## OQ-10: Zip downloads deflate already compressed files
+
+- **What and why:** a folder download through the zip plugin's `pack` deflates every file
+  (ADR-0033, "Measured throughput"): 31 MiB/s on incompressible data on the development machine,
+  against about 260 MiB/s for the streams alone. Photos and videos, the usual content, are already
+  compressed, so deflate costs time and gains nothing. The fix belongs to the zip plugin, not the
+  core.
+- **Options:**
+  - A. The zip plugin stores entries whose extension names a compressed type (jpg, png, mp4, mkv,
+    zip, ...). Pros: simple, near store-mode speed for media folders. Cons: a list to keep.
+  - B. The plugin deflates a first block and stores the entry when it does not shrink. Pros: no
+    list, catches every incompressible file. Cons: the entry's method must be decided before its
+    data is written, so the first block is held back; a little more code.
+  - C. Keep deflating everything.
+- **Recommendation:** A, confidence medium; B later if users download unusual formats.
+- **Default without an answer:** C (unchanged plugin).
+- **Cost of change later:** low (the zip plugin only; no contract changes).
+- **Decided 2026-12-22 (owner delegation, obvious case):** A. archive-zip 1.3.1 stores entries
+  whose extension names an already compressed format (`plugins/archive-zip/src/zip/precompressed.ts`);
+  B stays possible if users download unusual formats.
+
+## OQ-11: Where the user chooses a file type when plugins disagree (OQ-7)
+
+- **What and why:** OQ-7 puts the user's choice first when resolving a file type, and web-core
+  `resolveFileType` already takes it (extension to type id). Nothing stores or edits that choice
+  yet: with the built-in "File types" plugin alone there is never a choice to make, and a stored
+  setting needs a contract change (`UserSettingsDto`, stored settings format 4). Once a second
+  plugin declares types for the same extensions, the user needs a way to pick.
+- **Options:**
+  - A. A user setting `fileTypeChoices` (extension to type id), edited from the Info sheet's Type
+    row ("Change…", listing the types of every enabled plugin that matches the file, like "Open
+    with…" for viewers). Pros: chosen where the type is seen; mirrors `defaultViewers`. Cons: a
+    contract and stored format change; one more dialog.
+  - B. The same setting edited on the plugins page (per plugin: "Use its file types first").
+    Pros: one switch per plugin. Cons: coarse, cannot mix types of two plugins.
+  - C. No user choice: third-party plugins always win over the built-in one, ties by plugin id.
+- **Recommendation:** A, confidence medium; build it when the first third-party file type plugin
+  appears (Shelve may be one).
+- **Default without an answer:** C for now (what `resolveFileType` does without a choice); the
+  resolver keeps the parameter, so A adds only storage and UI.
+- **Cost of change later:** low (a settings field with a migration and one dialog; no plugin
+  contract change).
+- **Decided 2026-12-22 (owner):** deferred until a second plugin declares file types (third-party plugins win until then). Instead, a read-only overview of what the system has: file types with their extensions and MIME types, icon, providing plugin, the viewers that open them (default marked) and download formats. Implemented 2026-12-22: Settings, "File types…" (web-core `fileTypesOverview`, ui-kit `InfoCard`, module extension point `fileTypesSection`).
+
+## OQ-12: A viewer page that moves to another file (image viewer Next and Previous)
+
+- **What and why:** the built-in image viewer steps through the folder's images itself (it lists
+  the folder with `listDirectory` and reads each image through `file.url`). The frame protocol has
+  no way for a page to tell fdash which file it shows now, so the viewer dialog keeps the opened
+  file's name as its title, and the panel's cursor stays on that file when the viewer closes. The
+  page shows the current name and position in its own header.
+- **Options:**
+  - A. A frame RPC `viewer.showing { path }` (frame protocol 1, additive, capability `frame.v1`
+    unchanged or a new `frame.v1.showing`): the host checks the path is in the shown file's folder,
+    updates the dialog's title and, on close, puts the cursor on that file. Pros: the app and the
+    page agree; the cursor follows as in Total Commander's Lister. Cons: a contract change and the
+    viewer overlay must change the shown file without reloading the page.
+  - B. fdash drives Next and Previous (keys in the app, `file.show` to the page). Pros: the
+    order is the panel's own sort. Cons: every viewer must handle `file.show`; the keys must be
+    forwarded from the page.
+  - C. Leave it: the page's header names the file.
+- **Recommendation:** A, confidence medium.
+- **Default without an answer:** C (no contract change).
+- **Cost of change later:** low (an additive frame RPC and the overlay's state).
+- **Decided 2026-12-22 (owner):** A. An additive frame call by which a viewer reports the file it shows; fdash updates the dialog title and the panel cursor. Implemented 2026-12-22: frame call `viewer.showing`, capability `frame.viewer.showing`, SDK 0.4.0, image-viewer 1.1.0 (STATUS C-117).
+
+## OQ-13: The deployment in the plugin runtime (brief 14.1 item 7)
+
+- **What and why:** brief 14.1 item 7 promises plugins `ctx.platform`:
+  `{ host: "server" | "desktop", capabilities: { openWithSystem, revealInOs, ... } }`, and item 9
+  asks the contract tests to run every built-in plugin in both configurations. So far `host` and
+  the platform capabilities exist only as when clause keys (`WHEN_CONTEXT_KEYS`, computed by
+  web-core); the runtime interface's `host-hello` (WIT `fdash:plugin@0.3.0`) carries no platform,
+  and the SDK offers no `ctx.platform`. The contract tests of m5-plan item 20 therefore prove only
+  that built-in plugins answer both deployments alike and that no built-in when clause depends on
+  the deployment (`docs/testing.md` "Plugin contract tests").
+- **Options:**
+  - A. Add `platform: { host, capabilities }` to `host-hello` (an optional field, WIT 0.4.0, a new
+    capability name `platform`) and `ctx.platform` to the SDK (a minor version); the server always
+    sends `host: "server"` with every capability false; the contract tests then run each plugin
+    with both values.
+  - B. Wait for the desktop work (ADR-0006, Electron spike) and add it with the first desktop-only
+    feature.
+- **Recommendation:** B, confidence medium: no plugin needs it yet, and the desktop host decides
+  which capabilities exist; the when clause keys already hide desktop-only commands on the web.
+- **Default without an answer:** B (nothing changes now).
+- **Cost of change later:** low (an additive field and capability; plugins that ignore it keep
+  working).
+- **Decided 2026-12-22 (owner delegation, recommendation kept):** B, wait for the desktop work.
+
+## OQ-14: The 30 s backoff step after a plugin host crash (review M5-22)
+
+- **What and why:** brief 8.10 says "restart with backoff (1 s, 5 s, 30 s). Three crashes within
+  10 minutes disable the plugin". The third failure disables the plugin, so the 30 s delay is never
+  used (`crash-policy.ts`, `DEFAULT_CRASH_POLICY`). The code follows the brief literally.
+- **Options:**
+  - A. Reword the brief: two restarts (after 1 s and 5 s), the third failure within 10 minutes
+    disables the plugin; drop the 30 s entry from the default policy.
+  - B. Disable from the fourth failure, so the 30 s step applies once.
+  - C. Leave both as they are (the 30 s entry documented as unreachable with the defaults).
+- **Recommendation:** A, confidence medium-high: the behaviour users see today stays, and the
+  brief then says what happens.
+- **Default without an answer:** C (no behaviour change; the policy comment says so).
+- **Cost of change later:** low (one constant and one brief sentence).
+
+- **Decided (owner delegation 2026-12-22): A.** Two restarts (1 s, 5 s), the third failure disables; brief 8.10 reworded.
+
+## OQ-15: `partialFile` and `outputDone` in the worker protocol (review M5-15)
+
+- **What and why:** brief 7.3 (and 5.3) lists the worker messages `partialFile` and `outputDone` for plugin
+  operation outputs. The implementation (STATUS C-70) gives each output its partial file through
+  `stepStarted` and renames it into place when complete, so a kill never deletes a finished output
+  and nothing sends either message; the supervisor refuses them as protocol errors. They are marked
+  reserved in `worker-protocol.ts` and the `WorkerPool` port.
+- **Options:**
+  - A. Remove both messages (worker protocol bump) and reword the brief's protocol list and
+    sections on plugin operation outputs after C-70.
+  - B. Keep them reserved as now; remove them at the v1 protocol baseline.
+- **Recommendation:** A, confidence medium: dead protocol surface misleads the next implementer
+  (the review found architecture.md describing `outputDone` as in use).
+- **Default without an answer:** B (no protocol change).
+- **Cost of change later:** low (two schema entries, two handlers, one protocol version).
+
+- **Decided (owner delegation 2026-12-22): A.** Both messages removed, worker protocol 8.

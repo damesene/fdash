@@ -1,38 +1,60 @@
 /**
- * Commands of the app shell that open its own views: the bookmarks dialog (roots, bookmarks and
- * saved tab sets), the active panel's bookmark hotlist and the settings. Headers, menus and keys
- * run them by id like any other command.
+ * Commands of the app shell that open its own views: the places view (the roots and what modules
+ * add, such as bookmarks and saved tab sets: a dialog, or on the single layout its full-screen
+ * first page), the settings, About, and cancelling a scheduled restart. Headers, menus and keys run
+ * them by id like any other command.
  */
+import type { Layout } from "../layout/layout-policy.ts";
 import type { Command } from "./command-registry.ts";
 
 export interface ShellCommandContext {
-  /** Opens roots, bookmarks and saved tab sets. */
-  readonly showBookmarks: () => void;
-  /** Opens the active panel's bookmark hotlist at its path row's star (Ctrl+D). */
-  readonly openHotlist: () => void;
+  /** The layout shown; `dual` when not given. */
+  readonly layout?: Layout;
+  /** Opens the places view in a dialog. */
+  readonly showPlaces: () => void;
+  /** Turns the single layout's pager to its places page (the same page a swipe reveals). */
+  readonly showPlacesPage: () => void;
   /** Whether the settings loaded (they cannot be edited otherwise). */
   readonly settingsAvailable: boolean;
   readonly openSettings: () => void;
+  /** Shows who made fdash, where its source is and which versions run (owner decision 2026-12-21). */
+  readonly openAbout: () => void;
+  /** Plugin changes wait for a restart, or a restart is scheduled (brief 11.11: Settings shows a dot). */
+  readonly restartPending?: boolean;
+  /** A restart waits for the running jobs (mode "After jobs finish"); it can be cancelled. */
+  readonly restartScheduled?: boolean;
+  readonly cancelRestart?: () => void;
 }
 
 export const SHELL_COMMANDS: readonly Command<ShellCommandContext>[] = [
   {
-    id: "bookmarks.show",
-    titleKey: "commands.bookmarks.show",
+    id: "places.show",
+    titleKey: "commands.places.show",
     icon: "bookmarks",
-    run: (context) => context.showBookmarks(),
-  },
-  {
-    id: "bookmarks.hotlist",
-    titleKey: "commands.bookmarks.hotlist",
-    icon: "hotlist",
-    run: (context) => context.openHotlist(),
+    // Owner decision 2026-12-21: the phone shows the full-screen page, never a second dialog.
+    run: (context) => (context.layout === "single" ? context.showPlacesPage() : context.showPlaces()),
   },
   {
     id: "settings.open",
     titleKey: "commands.settings.open",
     icon: "settings",
     isEnabled: (context) => context.settingsAvailable,
+    attention: (context) =>
+      context.restartPending === true ? "commands.settings.restartPending" : undefined,
     run: (context) => context.openSettings(),
+  },
+  {
+    // Brief 11.11: the jobs panel offers it while queued jobs wait for the restart.
+    id: "restart.cancel",
+    titleKey: "commands.restart.cancel",
+    icon: "cancel",
+    isEnabled: (context) => context.restartScheduled === true && context.cancelRestart !== undefined,
+    run: (context) => context.cancelRestart?.(),
+  },
+  {
+    id: "app.about",
+    titleKey: "commands.app.about",
+    icon: "info",
+    run: (context) => context.openAbout(),
   },
 ];

@@ -1,10 +1,10 @@
 // @vitest-environment happy-dom
 import { cleanup, render, screen, within } from "@testing-library/react";
-import { Ban, FileMinus, FilePlus } from "lucide-react";
+import { Ban, File, FileMinus, FilePlus } from "lucide-react";
 import { afterEach, describe, expect, it } from "vitest";
 import { DragBadge } from "./drag-badge.tsx";
 import { FileList, type FileListRow } from "./file-list.tsx";
-import { fileListRowAt } from "./file-row.tsx";
+import { fileListRowAt, fileListViewportIn } from "./file-row.tsx";
 import { UiRoot } from "./ui-root.tsx";
 
 afterEach(cleanup);
@@ -25,13 +25,18 @@ function hasIcon(label: string, inner: string): boolean {
 }
 
 describe("DragBadge", () => {
-  it("shows a document with a plus to copy, with a minus to move, a sign where nothing can go", () => {
-    const icons = { copy: iconMarkup(FilePlus), move: iconMarkup(FileMinus), refused: iconMarkup(Ban) };
-    for (const mode of ["copy", "move", "refused"] as const) {
+  it("shows a document with a plus to copy, a minus to move, nothing when the drop asks, a sign where nothing can go", () => {
+    const icons = {
+      copy: iconMarkup(FilePlus),
+      move: iconMarkup(FileMinus),
+      ask: iconMarkup(File),
+      refused: iconMarkup(Ban),
+    };
+    for (const mode of ["copy", "move", "ask", "refused"] as const) {
       render(<DragBadge mode={mode} count="3" x={100} y={50} label={`${mode} 3 items`} />);
       const badge = screen.getByRole("img", { name: `${mode} 3 items` });
       expect(badge.textContent).toBe("3");
-      for (const other of ["copy", "move", "refused"] as const) {
+      for (const other of ["copy", "move", "ask", "refused"] as const) {
         expect(hasIcon(`${mode} 3 items`, icons[other]), `${mode} shows the ${other} icon`).toBe(
           other === mode,
         );
@@ -49,7 +54,7 @@ describe("DragBadge", () => {
 });
 
 const row = (name: string): FileListRow => ({
-  key: name,
+  id: name,
   name,
   ext: "",
   size: "",
@@ -62,7 +67,7 @@ const row = (name: string): FileListRow => ({
 
 describe("FileList while dragging", () => {
   it("frames the drop target row and finds the row under an element", () => {
-    render(
+    const { container } = render(
       <UiRoot input="fine" density="compact" theme="system">
         <FileList
           label="Files in work"
@@ -86,5 +91,8 @@ describe("FileList while dragging", () => {
     expect(fileListRowAt(screen.getByRole("option", { name: "b" }))).toBe(1);
     expect(fileListRowAt(screen.getByRole("listbox", { name: "Files in work" }))).toBeNull();
     expect(fileListRowAt(null)).toBeNull();
+    // The scrolling list a drag scrolls near its edges.
+    expect(fileListViewportIn(container)).toBe(screen.getByRole("listbox", { name: "Files in work" }));
+    expect(fileListViewportIn(screen.getByRole("option", { name: "a" }))).toBeNull();
   });
 });

@@ -1,4 +1,4 @@
-import type { VfsPath } from "@fdash/domain";
+import type { VfsPath } from "@fdash-app/domain";
 
 export type Unsubscribe = () => void;
 

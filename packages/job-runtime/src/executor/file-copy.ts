@@ -1,4 +1,12 @@
-import { type DomainError, domainError, type Entry, err, ok, type Result, type VfsPath } from "@fdash/domain";
+import {
+  type DomainError,
+  domainError,
+  type Entry,
+  err,
+  ok,
+  type Result,
+  type VfsPath,
+} from "@fdash-app/domain";
 import { counted, sha256 } from "./byte-sources.ts";
 import type { ExecutionState } from "./execution-state.ts";
 

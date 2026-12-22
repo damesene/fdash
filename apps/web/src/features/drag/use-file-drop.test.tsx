@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import type { EntryDto, VfsPathDto } from "@fdash/contracts";
+import type { EntryDto, VfsPathDto } from "@fdash-app/contracts";
 import {
   createWorkspace,
   type DropContext,
@@ -7,7 +7,7 @@ import {
   type PanelIndex,
   withParentRow,
   workspaceReducer,
-} from "@fdash/web-core";
+} from "@fdash-app/web-core";
 import { act, cleanup, render, renderHook, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DragEnvironment, DroppedItems, FileDragListener } from "./drag-environment.ts";
@@ -36,24 +36,22 @@ function setup() {
     isWritable: (path) => path.rootId === "work",
   };
   render(
-    <>
-      {[0, 1].map((panel) => (
-        <section key={panel} aria-label={`Panel ${panel}`}>
-          <div role="listbox" aria-label={`List ${panel}`}>
-            {(panel === 0 ? rows : []).map((row, index) => (
-              <div
-                key={row.displayName}
-                role="option"
-                tabIndex={-1}
-                aria-selected={false}
-                aria-posinset={index + 1}
-                aria-label={row.displayName}
-              />
-            ))}
-          </div>
-        </section>
-      ))}
-    </>,
+    [0, 1].map((panel) => (
+      <section key={panel} aria-label={`Panel ${panel}`}>
+        <div role="listbox" aria-label={`List ${panel}`}>
+          {(panel === 0 ? rows : []).map((row, index) => (
+            <div
+              key={row.displayName}
+              role="option"
+              tabIndex={-1}
+              aria-selected={false}
+              aria-posinset={index + 1}
+              aria-label={row.displayName}
+            />
+          ))}
+        </div>
+      </section>
+    )),
   );
   const zones = new DropZones();
   for (const panel of [0, 1] as const) {

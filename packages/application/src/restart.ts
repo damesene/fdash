@@ -1,4 +1,4 @@
-import { type DomainError, domainError, err, ok, type Result } from "@fdash/domain";
+import { type DomainError, domainError, err, ok, type Result } from "@fdash-app/domain";
 
 /**
  * Controlled restart of the application (brief 8.4). Installing, upgrading and removing plugins take
@@ -67,3 +67,12 @@ export function onRunningJobsChanged(state: RestartState, runningJobs: number): 
     ? { status: "restarting", mode: "afterJobs", requestedAt: state.requestedAt }
     : state;
 }
+
+/** The restart state as clients see it (`GET /system/restart`, `system.restart`). */
+export type RestartView = RestartState & {
+  /** Plugin changes wait for the restart (brief 11.11). */
+  readonly pendingChanges: boolean;
+  readonly runningJobs: number;
+  /** This start of the application; a client that sees another one reloads. */
+  readonly startId: string;
+};

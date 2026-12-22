@@ -1,5 +1,5 @@
-import type { Platform, SharedFilesSource } from "@fdash/web-core";
-import { MemoryNavigationHistory } from "@fdash/web-core/testing";
+import type { Platform, SharedFilesSource } from "@fdash-app/web-core";
+import { MemoryNavigationHistory } from "@fdash-app/web-core/testing";
 
 const noShares: SharedFilesSource = {
   pendingShare: () => null,
@@ -11,6 +11,7 @@ const noShares: SharedFilesSource = {
 export function fakePlatform(overrides: Partial<Platform> = {}) {
   const pointerListeners = new Set<(coarse: boolean) => void>();
   let coarse = false;
+  let nextId = 0;
   const platform: Platform = {
     download: () => undefined,
     onKeyDown: () => () => undefined,
@@ -25,6 +26,16 @@ export function fakePlatform(overrides: Partial<Platform> = {}) {
     history: new MemoryNavigationHistory(),
     copyText: () => Promise.resolve(true),
     now: () => 0,
+    newId: () => {
+      nextId += 1;
+      return `id-${String(nextId)}`;
+    },
+    connectFrame: () => ({
+      token: "fake-frame-token-0123456789",
+      post: () => undefined,
+      theme: () => ({}),
+      close: () => undefined,
+    }),
     ...overrides,
   };
   return {

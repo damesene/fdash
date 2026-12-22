@@ -1,12 +1,12 @@
-import type { ConflictResolutionDto, JobQuestionDto } from "@fdash/contracts";
-import { Button, Checkbox, DetailList, Dialog, DialogActions, FormError } from "@fdash/ui-kit";
+import type { ConflictResolutionDto, JobQuestionDto } from "@fdash-app/contracts";
+import { Button, Checkbox, DetailList, Dialog, FormError } from "@fdash-app/ui-kit";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Formatters } from "../features/panel/format.ts";
 
 export interface ConflictDialogProps {
   readonly jobLabel: string;
-  readonly question: JobQuestionDto;
+  readonly question: Extract<JobQuestionDto, { kind: "conflict" }>;
   /** The paths of the question as the user reads them. */
   readonly sourceLabel: string;
   readonly targetLabel: string;
@@ -31,34 +31,32 @@ export function ConflictDialog(props: ConflictDialogProps) {
       .filter((part) => part !== null)
       .join(", ");
   return (
-    <Dialog title={t("conflict.title")} onClose={props.onClose}>
-      <div className="grid gap-3">
-        <p>{t("conflict.question", { job: props.jobLabel, target: props.targetLabel })}</p>
-        <DetailList
-          items={[
-            [t("conflict.existing"), describe(question.targetSize, question.targetMtimeMs)],
-            [
-              t("conflict.incoming", { source: props.sourceLabel }),
-              describe(question.sourceSize, question.sourceMtimeMs),
-            ],
-          ]}
-        />
-        <Checkbox label={t("conflict.applyToAll")} checked={applyToAll} onCheckedChange={setApplyToAll} />
-        {props.error === null ? null : <FormError>{props.error}</FormError>}
-        <DialogActions>
-          {(["skip", "rename", "overwrite"] as const).map((resolution, index) => (
-            <Button
-              key={resolution}
-              disabled={props.busy}
-              // The safest answer (skip) takes focus.
-              data-autofocus={index === 0 ? "" : undefined}
-              onClick={() => props.onAnswer(resolution, applyToAll)}
-            >
-              {t(`conflict.${resolution}`)}
-            </Button>
-          ))}
-        </DialogActions>
-      </div>
+    <Dialog
+      title={t("conflict.title")}
+      onClose={props.onClose}
+      actions={(["skip", "rename", "overwrite"] as const).map((resolution, index) => (
+        <Button
+          key={resolution}
+          disabled={props.busy}
+          // The safest answer (skip) takes focus.
+          data-autofocus={index === 0 ? "" : undefined}
+          onClick={() => props.onAnswer(resolution, applyToAll)}
+        >
+          {t(`conflict.${resolution}`)}
+        </Button>
+      ))}
+    >
+      <p>{t("conflict.question", { job: props.jobLabel, target: props.targetLabel })}</p>
+      <DetailList
+        items={[
+          [t("conflict.existing"), describe(question.targetSize, question.targetMtimeMs)],
+          [t("conflict.incoming"), describe(question.sourceSize, question.sourceMtimeMs)],
+          // The source's path is a value: as a term it took the width its size and date need.
+          [t("conflict.from"), props.sourceLabel],
+        ]}
+      />
+      <Checkbox label={t("conflict.applyToAll")} checked={applyToAll} onCheckedChange={setApplyToAll} />
+      {props.error === null ? null : <FormError>{props.error}</FormError>}
     </Dialog>
   );
 }

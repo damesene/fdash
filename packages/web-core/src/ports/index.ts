@@ -10,6 +10,6 @@ export type {
 } from "./core-client.ts";
 export type { DeviceSettingsStore } from "./device-settings-store.ts";
 export type { NavigationHistory, NavigationHistoryEntry } from "./navigation-history.ts";
-export type { KeyEventLike, Platform } from "./platform.ts";
+export type { FrameConnection, KeyEventLike, Platform } from "./platform.ts";
 export type { SharedFilesSource } from "./shared-files.ts";
 export type { WorkspaceLayoutStore } from "./workspace-layout-store.ts";

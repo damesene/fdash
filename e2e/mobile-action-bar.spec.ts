@@ -1,4 +1,5 @@
 import { expect, test } from "./fixtures/test.ts";
+import { writeZip } from "./fixtures/zip-file.ts";
 import { FdashApp } from "./pages/fdash-app.ts";
 
 /**
@@ -24,16 +25,27 @@ test("moving Refresh to the end puts it into More, survives a reload, and Reset 
 
   await openActionBarPage(app);
   // This screen shows eight icons and More: the marker follows the eighth item that shows.
-  await app.actionBarSettings.expectMarkerAfter("While browsing", "Delete");
+  await app.actionBarSettings.expectMarkerAfter("While browsing", "Rename");
   await app.actionBarSettings.moveToEnd("While browsing", "Refresh");
-  await app.actionBarSettings.expectMarkerAfter("While browsing", "Download");
+  await app.actionBarSettings.expectMarkerAfter("While browsing", "Delete");
   await app.actionBarSettings.save();
   await app.settings.cancel();
 
   await app.single.expectActionShown("Refresh", false);
   await app.single.action("More actions");
   await app.menus.expectOpen("More actions");
-  await app.menus.expectLastItem("More actions", "Refresh");
+  // The user's list ends with Refresh; the plugins' commands that apply to the cursor's text file
+  // follow (Zip archives' Pack but not its Unpack, Checksum, the e2e test plugin).
+  await app.menus.expectLastItems("More actions", [
+    "Refresh",
+    "Pack into zip…",
+    "SHA-256 checksums",
+    "Greet",
+    "Name a folder…",
+    "Propose a folder",
+    "Propose two folders",
+    "Slow task",
+  ]);
   // Every item of More shows its icon before its label.
   await app.menus.expectIcons("More actions");
   await app.menus.choose("More actions", "Refresh");
@@ -45,17 +57,17 @@ test("moving Refresh to the end puts it into More, survives a reload, and Reset 
   await openActionBarPage(app);
   expect((await app.actionBarSettings.items("While browsing")).at(-1)).toBe("Refresh");
   await app.actionBarSettings.reset();
-  // The default order (owner decision 2026-12-20): Paste, New folder, Select all, Sort, Refresh
-  // first, Show hidden files last.
+  // The default order (owner decisions 2026-12-20 and 2026-12-21): Paste, New folder, Select all,
+  // Sort, Filter, Refresh first, Show hidden files last.
   const reset = await app.actionBarSettings.items("While browsing");
-  expect(reset[4]).toBe("Refresh");
+  expect(reset[5]).toBe("Refresh");
   expect(reset.at(-1)).toBe("Show hidden files");
   await app.actionBarSettings.save();
   await app.settings.cancel();
   await app.single.expectActionShown("Refresh", true);
 });
 
-test("a finger drags an item by its grip to another place", async ({ page }) => {
+test("a finger drags an item by its handle to another place", async ({ page }) => {
   const app = new FdashApp(page);
   await app.openSingle();
   await openActionBarPage(app);
@@ -87,4 +99,31 @@ test("a finger drags an item by its grip to another place", async ({ page }) => 
     "Properties",
     "More actions",
   ]);
+});
+
+test("a plugin command put on the bar shows on a zip only, with the plugin badge, and runs (owner 2026-12-21)", async ({
+  page,
+}) => {
+  writeZip("src", "docs.zip", { "readme.txt": "R" });
+  const app = new FdashApp(page);
+  await app.openSingle();
+  await app.single.goTo("/work/src");
+  await app.single.expectFolder("src");
+  await openActionBarPage(app);
+  await app.actionBarSettings.addPluginCommand("In selection mode", "Unpack here");
+  await app.actionBarSettings.expectPluginBadge("In selection mode", "Unpack here");
+  await app.actionBarSettings.moveToTop("In selection mode", "Unpack here");
+  await app.actionBarSettings.save();
+  await app.settings.cancel();
+
+  await app.single.longPressRow("a.txt");
+  await app.single.expectActionShown("Done", true);
+  await app.single.expectActionShown("Unpack here", false);
+  await app.single.done();
+  await app.single.longPressRow("docs.zip");
+  await app.single.expectActionShown("Unpack here", true);
+  await app.single.expectActionPluginBadge("Unpack here");
+  await app.single.action("Unpack here");
+  await app.plugins.runPlan("Unpack the archive");
+  await expect(app.single.row("readme.txt")).toBeVisible();
 });

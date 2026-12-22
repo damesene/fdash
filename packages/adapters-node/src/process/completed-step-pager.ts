@@ -1,5 +1,5 @@
-import { COMPLETED_STEPS_PAGE_SIZE } from "@fdash/contracts";
-import type { StepRef } from "@fdash/domain";
+import { COMPLETED_STEPS_PAGE_SIZE } from "@fdash-app/contracts";
+import type { StepRef } from "@fdash-app/domain";
 
 /**
  * Pages of the step refs a job completed in earlier attempts (F-07): the first page goes with the

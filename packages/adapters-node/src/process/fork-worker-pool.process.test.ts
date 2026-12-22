@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type {
@@ -9,7 +10,7 @@ import type {
   ProcessLauncher,
   ProcessSpec,
   WorkerEvent,
-} from "@fdash/application";
+} from "@fdash-app/application";
 import {
   createTransportPair,
   FakeClock,
@@ -18,19 +19,20 @@ import {
   InMemoryVfs,
   testPath as p,
   RecordingLogger,
-} from "@fdash/application/testing";
-import { COMPLETED_STEPS_PAGE_SIZE, WORKER_PROTOCOL_VERSION } from "@fdash/contracts";
+} from "@fdash-app/application/testing";
+import { COMPLETED_STEPS_PAGE_SIZE, WORKER_PROTOCOL_VERSION } from "@fdash-app/contracts";
+import { toPathDto } from "@fdash-app/core-api/wire";
 import {
   createPlan,
   createPlanJob,
   type JobId,
+  type Operation,
   type PlanId,
   type StepRef,
   type UserId,
   unwrap,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 import { afterEach, describe, expect, it } from "vitest";
-import { toPathDto } from "../wire/path-dto.ts";
 import { ForkProcessLauncher } from "./fork-process-launcher.ts";
 import {
   DEFAULT_CLEANUP_TIME_LIMIT_MS,
@@ -124,7 +126,9 @@ const settle = async () => {
   for (let index = 0; index < 10; index += 1) await new Promise((resolve) => setTimeout(resolve, 0));
 };
 
-function setup(overrides: { readonly logger?: RecordingLogger } = {}) {
+function setup(
+  overrides: { readonly logger?: RecordingLogger; readonly operations?: readonly Operation[] } = {},
+) {
   const clock = new FakeClock(1);
   const media = new InMemoryVfs({ rootId: "media" as never, clock }).seedFile("/a.txt", "a").seedDir("/out");
   const roots = new InMemoryRootRegistry([media]);
@@ -173,7 +177,9 @@ function setup(overrides: { readonly logger?: RecordingLogger } = {}) {
     id: "job-1" as PlanId,
     title: "Copy",
     origin: { kind: "core" },
-    operations: [{ type: "copy", from: p("/media/a.txt"), to: p("/media/out/a.txt") }],
+    operations: overrides.operations ?? [
+      { type: "copy", from: p("/media/a.txt"), to: p("/media/out/a.txt") },
+    ],
     conflictPolicy: "ask",
   });
   const job = createPlanJob({ id: "job-1" as JobId, ownerId: "owner" as UserId, plan, now: 1 });
@@ -219,6 +225,49 @@ describe("ForkWorkerPool", () => {
         completedSteps: [],
       },
     });
+  });
+
+  it("sends writeFile content on a binary stream after start, never in a message (P-13)", async () => {
+    const nfo = new TextEncoder().encode("<movie/>");
+    const empty = new Uint8Array(0);
+    const { started } = setup({
+      operations: [
+        { type: "writeFile", path: p("/media/out/movie.nfo"), content: nfo },
+        { type: "mkdir", path: p("/media/out/extras") },
+        { type: "writeFile", path: p("/media/out/empty.txt"), content: empty },
+      ],
+    });
+    const { process, received } = started();
+    const streams = new Map<number, Promise<string>>();
+    process.worker.onStream((stream) => {
+      streams.set(
+        stream.id,
+        (async () => {
+          const chunks: Uint8Array[] = [];
+          for await (const chunk of stream) chunks.push(chunk);
+          return Buffer.concat(chunks).toString("utf8");
+        })(),
+      );
+    });
+    process.worker.send({ type: "ready", protocolVersion: WORKER_PROTOCOL_VERSION });
+    await settle();
+    const start = received[0] as {
+      job: {
+        plan: { operations: unknown[] };
+        writeFileStreams: { operationIndex: number; stream: number }[];
+      };
+    };
+    expect(JSON.stringify(received)).not.toContain(Buffer.from(nfo).toString("base64"));
+    expect(start.job.plan.operations[0]).toEqual({
+      type: "writeFile",
+      path: toPathDto(p("/media/out/movie.nfo")),
+      size: nfo.byteLength,
+      sha256: createHash("sha256").update(nfo).digest("hex"),
+    });
+    expect(start.job.writeFileStreams.map((entry) => entry.operationIndex)).toEqual([0, 2]);
+    const [first, second] = start.job.writeFileStreams;
+    expect(await streams.get(first?.stream ?? -1)).toBe("<movie/>");
+    expect(await streams.get(second?.stream ?? -1)).toBe("");
   });
 
   it("sends completed steps of a resumed job page by page, as the worker asks", async () => {

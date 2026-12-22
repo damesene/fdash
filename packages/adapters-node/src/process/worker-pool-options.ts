@@ -1,5 +1,5 @@
-import type { Logger, ProcessLauncher, RootRegistry } from "@fdash/application";
-import type { WorkerRoot } from "@fdash/contracts";
+import type { Logger, PluginStoreAccess, ProcessLauncher, RootRegistry } from "@fdash-app/application";
+import type { WorkerRoot } from "@fdash-app/contracts";
 
 export interface PoolTimers {
   setTimeout(callback: () => void, ms: number): unknown;
@@ -35,4 +35,23 @@ export interface ForkWorkerPoolOptions {
   /** Finds leftover workers of a previous server run; empty where the platform cannot tell. */
   readonly findOrphans?: (jobIds: ReadonlySet<string>) => Promise<readonly number[]>;
   readonly killPid?: (pid: number) => void;
+  /** How plugin tasks run (ADR-0013, ADR-0024); without it they fail as unsupported. */
+  readonly pluginTasks?: WorkerPluginTaskOptions;
+}
+
+/** What a worker needs to run plugin code in a sandbox process of its own. */
+export interface WorkerPluginTaskOptions {
+  /** The plugin process entry (`apps/plugin-host/dist/main.js`). */
+  readonly sandboxEntry: string;
+  readonly runtimeArgs: readonly string[];
+  /** Locations the sandbox's own code needs to read (the application folder). */
+  readonly readPaths: readonly string[];
+  /** What the sandbox announces in `lifecycle.hello` (context `task`). */
+  readonly hello: {
+    readonly hostVersion: string;
+    readonly sdkVersions: readonly string[];
+    readonly capabilities: readonly string[];
+  };
+  /** Serves the task's `kv` and `settings` requests (only the server writes them). */
+  readonly store: PluginStoreAccess;
 }

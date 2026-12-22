@@ -1,5 +1,15 @@
 export type { Brand } from "./brand.ts";
 export { CONFLICT_POLICIES, type ConflictPolicy, type ConflictResolution, numberedName } from "./conflict.ts";
+export {
+  createDownloadJob,
+  type DownloadInterruption,
+  type DownloadRun,
+  downloadFileName,
+  downloadInterrupted,
+  downloadLabel,
+  downloadPlan,
+  MAX_DOWNLOAD_ITEMS,
+} from "./download-job.ts";
 export type { DirectoryListing, Entry, EntryKind } from "./entry.ts";
 export {
   displayName,
@@ -42,14 +52,34 @@ export {
   type JobResult,
   type JobStatus,
   type JobTask,
+  type PlanTemplateDraft,
+  type TemplateOperation,
+  type TransferDraft,
 } from "./job.ts";
 export {
   addToDraft,
-  consumeCutDraft,
+  consumeDraft,
   createDraftJob,
   createPlanJob,
+  createPluginTaskJob,
   MAX_DRAFT_SOURCES,
 } from "./job-factory.ts";
+export {
+  draftLabel,
+  type JobLabel,
+  type JobLabelItems,
+  type JobLabelKind,
+  labelItems,
+  MAX_LABEL_NAMES,
+  planLabel,
+} from "./job-label.ts";
+export {
+  buildRetryPlan,
+  checkRetryable,
+  markRetried,
+  removesSource,
+  retryConflictPolicy,
+} from "./job-retry.ts";
 export {
   canTransition,
   isActive,
@@ -60,6 +90,7 @@ export {
 } from "./job-state-machine.ts";
 export { type JobStep, type JobStepStatus, type StepRef, stepRef } from "./job-step.ts";
 export { mountChain, pathLineage } from "./mount.ts";
+export { matchesNameFilter } from "./name-filter.ts";
 export {
   type JsonValue,
   type Operation,
@@ -85,9 +116,56 @@ export {
   buildTransferPlan,
   type TransferPlanInput,
 } from "./plan-builder.ts";
+export {
+  createTemplateDraftJob,
+  MAX_TEMPLATE_OPERATIONS,
+  materializeTemplate,
+  type PlanTemplateInput,
+} from "./plan-template.ts";
 export { type PlanIssue, type PlanValidationContext, validatePlan } from "./plan-validator.ts";
+export {
+  autoDisablePlugin,
+  disablePlugin,
+  enablePlugin,
+  failPlugin,
+  isPluginActive,
+  PLUGIN_STATUSES,
+  type Plugin,
+  type PluginId,
+  type PluginSource,
+  type PluginStatus,
+  parsePluginId,
+} from "./plugin.ts";
+export {
+  checkFormValues,
+  type FormFieldSchema,
+  type FormProblem,
+  type FormSchema,
+  type FormValue,
+  type FormValues,
+  formDefaults,
+  secretFields,
+} from "./plugin-form.ts";
 export { andThen, type Err, err, mapResult, type Ok, ok, type Result, unwrap } from "./result.ts";
 export type { Root, RootCapabilities } from "./root.ts";
+export {
+  compareVersions,
+  isValidRange,
+  parseVersion,
+  type SemanticVersion,
+  satisfiesRange,
+} from "./semver.ts";
+export {
+  createUploadJob,
+  MAX_UPLOAD_ITEMS,
+  type UploadConflictPolicy,
+  type UploadFileSpec,
+  type UploadInterruption,
+  type UploadRun,
+  uploadFolders,
+  uploadInterrupted,
+  uploadLabel,
+} from "./upload-job.ts";
 export {
   decodeSegment,
   encodeSegment,

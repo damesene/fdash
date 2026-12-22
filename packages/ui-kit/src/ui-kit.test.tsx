@@ -6,6 +6,7 @@ import { Banner } from "./banner.tsx";
 import { COARSE_METRICS, type Density, FINE_METRICS } from "./density.ts";
 import { FileList, type FileListProps, type FileListRow } from "./file-list.tsx";
 import { FunctionKeyBar } from "./function-key-bar.tsx";
+import { IconButton } from "./icon-button.tsx";
 import { PathBar } from "./path-bar.tsx";
 import { StatusMessage } from "./status-message.tsx";
 import { TabStrip } from "./tab-strip.tsx";
@@ -17,7 +18,7 @@ afterEach(cleanup);
 
 function row(name: string, overrides: Partial<FileListRow> = {}): FileListRow {
   return {
-    key: name,
+    id: name,
     name,
     ext: "",
     size: "1 B",
@@ -60,6 +61,31 @@ function fileList(
 }
 
 describe("FileList", () => {
+  it("shows extra columns after the fixed ones and reports the rendered rows", () => {
+    const ranges: string[] = [];
+    fileList({
+      rows: [row("a.mkv", { extra: ["2001"] }), row("b.mkv", { extra: [""] })],
+      extraColumns: [{ id: "movies.year", label: "Year" }],
+      onVisibleRange: (first, last) => ranges.push(`${first}-${last}`),
+    });
+    const list = screen.getByRole("listbox", { name: "Files in Movies" });
+    expect(within(list).getByRole("option", { name: "a.mkv" }).textContent).toContain("2001");
+    // The header of an extra column is plain text (not sortable), so it is read from the page.
+    expect(list.ownerDocument.body.textContent).toContain("Year");
+    expect(ranges).toEqual(["0-2"]);
+  });
+
+  it("leaves extra columns out of the two-line rows", () => {
+    fileList({
+      rows: [row("a.mkv", { extra: ["2001"] })],
+      extraColumns: [{ id: "movies.year", label: "Year" }],
+      variant: "compact",
+    });
+    const text = screen.getByRole("listbox", { name: "Files in Movies" }).ownerDocument.body.textContent;
+    expect(text).not.toContain("Year");
+    expect(text).not.toContain("2001");
+  });
+
   it("is a listbox of options with selection and the cursor as active descendant", () => {
     fileList({ cursorIndex: 2 });
     const list = screen.getByRole("listbox", { name: "Files in Movies" });
@@ -124,14 +150,22 @@ describe("FileList", () => {
     expect(top("c.mkv")).toBe(`${2 * COARSE_METRICS.comfortable.twoLineRowHeight}px`);
   });
 
+  const AUDIO_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9 18V5"/></svg>';
+
   it("shows two-line rows with the date and size, a folder's child count, and an icon that toggles", () => {
     const events = fileList({
       variant: "compact",
       rows: [
         row("Docs", { kind: "directory", icon: "folder", size: "", modified: "2026-01-02", count: "12" }),
-        row("a.mp3", { icon: "audio", modified: "2026-01-03", size: "3 MiB" }),
+        row("a.mp3", { icon: "file", iconSvg: AUDIO_SVG, modified: "2026-01-03", size: "3 MiB" }),
       ],
     });
+    // A file type's own icon from its plugin is a CSS mask, never inline markup (OQ-7).
+    const audio = screen.getByRole("option", { name: "a.mp3" });
+    expect(within(audio).getByTestId("plugin-icon").style.getPropertyValue("--fd-glyph-mask")).toContain(
+      encodeURIComponent("M9 18V5"),
+    );
+    expect(audio.innerHTML).not.toContain("M9 18V5");
     const docs = screen.getByRole("option", { name: "Docs" });
     expect(docs.textContent).toBe("Docs2026-01-02(12)");
     expect(screen.getByRole("option", { name: "a.mp3" }).textContent).toBe("a.mp32026-01-03 | 3 MiB");
@@ -165,7 +199,7 @@ describe("FileList", () => {
 
   it("shows the parent row as `..` named Parent folder, with the up icon and no metadata", () => {
     const parent = row("..", {
-      key: "t..",
+      id: "t..",
       kind: "parent",
       icon: "parent",
       size: "",
@@ -202,12 +236,14 @@ describe("TabStrip", () => {
       <TabStrip
         label="Left panel tabs"
         tabs={[
-          { id: "t1", title: "Movies", locked: false },
-          { id: "t2", title: "Music", locked: true },
+          { id: "t1", label: "Movies", locked: false },
+          { id: "t2", label: "Music", locked: true },
         ]}
         activeTabId="t1"
         lockedLabel="locked"
         newTabLabel="New tab"
+        panelActive
+        closeLabel={(tabLabel) => `Close ${tabLabel}`}
         onActivate={(id) => activated.push(id)}
         onNewTab={() => activated.push("new")}
       />,
@@ -223,10 +259,12 @@ describe("TabStrip", () => {
     render(
       <TabStrip
         label="Tabs"
-        tabs={[{ id: "r", title: "Roots", locked: false, icon: "root" }]}
+        tabs={[{ id: "r", label: "Roots", locked: false, icon: "root" }]}
         activeTabId="r"
         lockedLabel="locked"
         newTabLabel="New tab"
+        panelActive
+        closeLabel={(tabLabel) => `Close ${tabLabel}`}
         onActivate={() => undefined}
         onNewTab={() => undefined}
       />,
@@ -241,7 +279,7 @@ describe("PathBar", () => {
     return (
       <PathBar
         label="Left panel path"
-        crumbs={[{ key: "r", label: "Media" }]}
+        crumbs={[{ id: "r", label: "Media" }]}
         text="/media"
         editLabel="Edit path"
         inputLabel="Path"
@@ -258,7 +296,7 @@ describe("PathBar", () => {
     render(
       <PathBar
         label="Left panel path"
-        crumbs={["Roots", "Media", "Movies", "Alien"].map((label) => ({ key: label, label }))}
+        crumbs={["Roots", "Media", "Movies", "Alien"].map((label) => ({ id: label, label }))}
         current={2}
         text="/media/Movies"
         copyText="/media/Movies/Alien"
@@ -294,9 +332,9 @@ describe("PathBar", () => {
       <PathBar
         label="Left panel path"
         crumbs={[
-          { key: "r", label: "Roots" },
-          { key: "d", label: "Media" },
-          { key: "m", label: "Movies" },
+          { id: "r", label: "Roots" },
+          { id: "d", label: "Media" },
+          { id: "m", label: "Movies" },
         ]}
         text="/media/Movies"
         editLabel="Edit path"
@@ -322,12 +360,11 @@ describe("PathBar", () => {
     fireEvent.submit(input);
     expect(events).toEqual(["crumb 0", "crumb 1", "done", "go /media/Music"]);
   });
-  it("ends with the bookmarks star, described while the folder is bookmarked", () => {
-    const opened: string[] = [];
-    const bar = (starred: boolean) => (
+  it("ends with what its end slot holds, before the path menu", () => {
+    render(
       <PathBar
         label="Left panel path"
-        crumbs={[{ key: "r", label: "Media" }]}
+        crumbs={[{ id: "r", label: "Media" }]}
         text="/media"
         editLabel="Edit path"
         inputLabel="Path"
@@ -335,27 +372,12 @@ describe("PathBar", () => {
         onSubmit={() => undefined}
         editToken={0}
         onDone={() => undefined}
-        bookmarks={{
-          label: "Bookmarks",
-          starred,
-          starredText: "This folder is bookmarked",
-          onOpen: (anchor) => opened.push(anchor.getAttribute("aria-label") ?? ""),
-        }}
+        end={<IconButton label="Extra">x</IconButton>}
         menu={{ label: "Path actions", onOpen: () => undefined }}
-      />
+      />,
     );
-    const { rerender } = render(bar(false));
-    const star = screen.getByRole("button", { name: "Bookmarks" });
-    expect(star.getAttribute("aria-haspopup")).toBe("menu");
-    expect(star.getAttribute("aria-description")).toBeNull();
-    // The star sits before the path menu (⋮) at the end of the row.
     const buttons = screen.getAllByRole("button").map((button) => button.getAttribute("aria-label"));
-    expect(buttons.slice(-2)).toEqual(["Bookmarks", "Path actions"]);
-    fireEvent.click(star);
-    expect(opened).toEqual(["Bookmarks"]);
-    rerender(bar(true));
-    const filled = screen.getByRole("button", { name: "Bookmarks" });
-    expect(filled.getAttribute("aria-description")).toBe("This folder is bookmarked");
+    expect(buttons.slice(-2)).toEqual(["Extra", "Path actions"]);
   });
 });
 
@@ -365,10 +387,10 @@ describe("FunctionKeyBar and Banner", () => {
       <FunctionKeyBar
         label="Function keys"
         keys={[
-          { key: "F5", label: "Copy", icon: "copy", enabled: true, commandId: "entry.copy" },
-          { key: "F9", label: "Plain", enabled: true, commandId: "entry.plain" },
+          { key: "F5", label: "Copy", icon: "copy", enabled: true, id: "entry.copy" },
+          { key: "F9", label: "Plain", enabled: true, id: "entry.plain" },
         ]}
-        onRun={() => undefined}
+        onSelect={() => undefined}
       />,
     );
     const copy = screen.getByRole("button", { name: "F5 Copy" });
@@ -384,10 +406,10 @@ describe("FunctionKeyBar and Banner", () => {
         <FunctionKeyBar
           label="Function keys"
           keys={[
-            { key: "F3", label: "View", enabled: false, commandId: "entry.view" },
-            { key: "F5", label: "Copy", enabled: true, commandId: "entry.copy" },
+            { key: "F3", label: "View", enabled: false, id: "entry.view" },
+            { key: "F5", label: "Copy", enabled: true, id: "entry.copy" },
           ]}
-          onRun={(id) => ran.push(id)}
+          onSelect={(id) => ran.push(id)}
         />
         <Banner
           message="A new version is available."
@@ -406,10 +428,10 @@ describe("FunctionKeyBar and Banner", () => {
 
 describe("StatusMessage", () => {
   it("announces errors as alerts and other messages as status", () => {
-    render(<StatusMessage tone="error" title="Offline" detail="Retrying" />);
+    render(<StatusMessage tone="error" text="Offline" detail="Retrying" />);
     expect(screen.getByRole("alert").textContent).toContain("Retrying");
     cleanup();
-    render(<StatusMessage tone="info" title="Loading" />);
+    render(<StatusMessage tone="info" text="Loading" />);
     expect(screen.getByRole("status").textContent).toContain("Loading");
   });
 });
@@ -420,9 +442,9 @@ describe("PathBar with a menu", () => {
       <PathBar
         label="Left panel path"
         crumbs={[
-          { key: "r", label: "Roots" },
-          { key: "d", label: "media" },
-          { key: "m", label: "50% off" },
+          { id: "r", label: "Roots" },
+          { id: "d", label: "media" },
+          { id: "m", label: "50% off" },
         ]}
         text="/media/50%25 off"
         editLabel="Edit path"
@@ -452,8 +474,8 @@ describe("PathBar with a menu", () => {
       <PathBar
         label="Path"
         crumbs={[
-          { key: "r", label: "Roots" },
-          { key: "m", label: "media" },
+          { id: "r", label: "Roots" },
+          { id: "m", label: "media" },
         ]}
         text="/media"
         editLabel="Edit path"

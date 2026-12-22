@@ -1,14 +1,15 @@
 import {
+  applySettingsPatch,
   DEFAULT_USER_SETTINGS,
   type Revisioned,
   type UserSettings,
   type UserSettingsPatch,
   type UserSettingsRepository,
-} from "@fdash/application";
-import { VfsPathSchema } from "@fdash/contracts";
-import { type DomainError, err, ok, type Result, type UserId } from "@fdash/domain";
+} from "@fdash-app/application";
+import { VfsPathSchema } from "@fdash-app/contracts";
+import { fromPathDto, toPathDto } from "@fdash-app/core-api/wire";
+import { type DomainError, err, ok, type Result, type UserId } from "@fdash-app/domain";
 import { z } from "zod";
-import { fromPathDto, toPathDto } from "../wire/path-dto.ts";
 import { PerUserJsonFile, revisionConflict } from "./per-user-json-file.ts";
 import { defineVersionedFormat } from "./versioned-format.ts";
 
@@ -35,18 +36,24 @@ const StoredSettingsSchema = z.object({
     showHidden: z.boolean(),
     homeFolder: VfsPathSchema.optional(),
     actionBar: StoredActionBarSchema,
+    defaultViewers: z.record(z.string(), z.string()),
   }),
 });
 
 const USER_SETTINGS_FORMAT = defineVersionedFormat({
   name: "user-settings",
   schema: StoredSettingsSchema,
-  currentVersion: 2,
+  currentVersion: 3,
   migrations: {
     // Version 2 adds the phone's action bar order; version 1 files keep the default order.
     1: (document) => {
       const settings = (document.settings ?? {}) as Record<string, unknown>;
       return { ...document, settings: { ...settings, actionBar: { browsing: [], selection: [] } } };
+    },
+    // Version 3 adds the viewers chosen per extension (M5 L5); none chosen yet.
+    2: (document) => {
+      const settings = (document.settings ?? {}) as Record<string, unknown>;
+      return { ...document, settings: { ...settings, defaultViewers: {} } };
     },
   },
 });
@@ -82,7 +89,7 @@ export class JsonUserSettingsRepository implements UserSettingsRepository {
   ): Promise<Result<Revisioned<UserSettings>, DomainError>> {
     return this.#file.update(userId, (current) =>
       current.revision === baseRevision
-        ? ok({ value: { ...current.value, ...patch }, revision: current.revision + 1 })
+        ? ok({ value: applySettingsPatch(current.value, patch), revision: current.revision + 1 })
         : err(revisionConflict("settings", current.revision)),
     );
   }
@@ -110,6 +117,7 @@ function toStored(settings: Revisioned<UserSettings>): z.output<typeof StoredSet
       ...rest,
       keymap: { ...rest.keymap } as Record<string, string[]>,
       actionBar: { browsing: [...rest.actionBar.browsing], selection: [...rest.actionBar.selection] },
+      defaultViewers: { ...rest.defaultViewers },
       ...(homeFolder === undefined ? {} : { homeFolder: toPathDto(homeFolder) }),
     },
   };

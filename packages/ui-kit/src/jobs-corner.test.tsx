@@ -1,35 +1,15 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it } from "vitest";
+import { BackEntryProvider } from "./back-entry.tsx";
 import { Button } from "./button.tsx";
 import { CornerPanel } from "./corner-panel.tsx";
 import { type JobCardItem, JobCards } from "./job-cards.tsx";
-import { JobsIndicator } from "./jobs-indicator.tsx";
 import { ProgressBar } from "./progress-bar.tsx";
-import { ProgressRing } from "./progress-ring.tsx";
-import { ProgressStrip } from "./progress-strip.tsx";
 import { UiRoot } from "./ui-root.tsx";
 
 afterEach(cleanup);
-
-describe("ProgressRing", () => {
-  it("fills by the fraction and turns while the progress is unknown", () => {
-    const { rerender } = render(<ProgressRing fraction={0.4} label="40 %" />);
-    const ring = () => screen.getByRole("img", { name: "40 %" });
-    expect(ring().innerHTML).toContain('stroke-dasharray="40 100"');
-    expect(ring().getAttribute("class")).not.toContain("animate-spin");
-    rerender(<ProgressRing label="40 %" />);
-    expect(ring().getAttribute("class")).toContain("animate-spin");
-    rerender(<ProgressRing fraction={3} label="40 %" />);
-    expect(ring().innerHTML).toContain('stroke-dasharray="100 100"');
-  });
-
-  it("is hidden from assistive technology without a label", () => {
-    render(<ProgressRing fraction={0.4} />);
-    expect(screen.queryByRole("img")).toBeNull();
-  });
-});
 
 describe("ProgressBar", () => {
   it("is a named progress bar with its value in percent, or without one while unknown", () => {
@@ -41,41 +21,6 @@ describe("ProgressBar", () => {
   });
 });
 
-describe("JobsIndicator", () => {
-  it("is named by its label, says what it controls while open and toggles on click", () => {
-    const clicks: string[] = [];
-    const { rerender } = render(
-      <JobsIndicator
-        label="Jobs"
-        text="Jobs"
-        running={false}
-        expanded={false}
-        controls="panel"
-        onClick={() => clicks.push("x")}
-      />,
-    );
-    const button = screen.getByRole("button", { name: "Jobs" });
-    expect(button.getAttribute("aria-expanded")).toBe("false");
-    expect(button.getAttribute("aria-controls")).toBeNull();
-    fireEvent.click(button);
-    expect(clicks).toEqual(["x"]);
-    rerender(
-      <JobsIndicator
-        label="Jobs, 2 running, 40 %"
-        text="2"
-        running
-        fraction={0.4}
-        expanded
-        controls="panel"
-        onClick={() => undefined}
-      />,
-    );
-    const open = screen.getByRole("button", { name: "Jobs, 2 running, 40 %" });
-    expect(open.getAttribute("aria-controls")).toBe("panel");
-    expect(open.textContent).toBe("2");
-  });
-});
-
 const card = (id: string, extra: Partial<JobCardItem> = {}): JobCardItem => ({
   id,
   label: `Copy ${id}`,
@@ -83,7 +28,7 @@ const card = (id: string, extra: Partial<JobCardItem> = {}): JobCardItem => ({
   failed: false,
   showProgress: true,
   fraction: 0.5,
-  actions: [{ id: "job.cancel", label: "Cancel", name: `Cancel Copy ${id}` }],
+  actions: [{ id: "job.cancel", text: "Cancel", label: `Cancel Copy ${id}` }],
   ...extra,
 });
 
@@ -111,7 +56,7 @@ describe("JobCards", () => {
     expect(within(b).queryByRole("progressbar")).toBeNull();
   });
 
-  it('draws a draft\'s "Paste here" as the primary button and its X as an icon button', () => {
+  it("draws a draft's Start as a primary icon button and its X as an icon button", () => {
     const ran: string[] = [];
     const draft = (canPaste: boolean): JobCardItem => ({
       id: "d",
@@ -121,13 +66,13 @@ describe("JobCards", () => {
       showProgress: false,
       actions: [
         {
-          id: "clipboard.paste",
-          label: "Paste here",
-          name: "Paste Copy · a.txt here",
-          primary: true,
+          id: "job.start",
+          label: "Start Copy · a.txt here",
+          tone: "primary",
+          icon: "start",
           disabled: !canPaste,
         },
-        { id: "clipboard.clear", label: "Discard", name: "Discard Copy · a.txt", icon: "remove" },
+        { id: "clipboard.clear", label: "Discard Copy · a.txt", icon: "remove" },
       ],
     });
     const { rerender } = render(
@@ -140,14 +85,16 @@ describe("JobCards", () => {
     );
     const item = screen.getByRole("listitem", { name: "Copy · a.txt" });
     expect(item.textContent).toContain("Not started");
-    const paste = within(item).getByRole("button", { name: "Paste Copy · a.txt here" });
-    expect(paste.textContent).toBe("Paste here");
+    // An icon alone; the accessible name and the tooltip say what starts where.
+    const start = within(item).getByRole("button", { name: "Start Copy · a.txt here" });
+    expect(start.textContent).toBe("");
+    expect(start.getAttribute("title")).toBe("Start Copy · a.txt here");
     const discard = within(item).getByRole("button", { name: "Discard Copy · a.txt" });
     expect(discard.textContent).toBe("");
     expect(discard.getAttribute("title")).toBe("Discard Copy · a.txt");
-    fireEvent.click(paste);
+    fireEvent.click(start);
     fireEvent.click(discard);
-    expect(ran).toEqual(["d clipboard.paste", "d clipboard.clear"]);
+    expect(ran).toEqual(["d job.start", "d clipboard.clear"]);
     rerender(
       <JobCards
         label="Job progress"
@@ -156,7 +103,7 @@ describe("JobCards", () => {
         onAction={() => undefined}
       />,
     );
-    expect(screen.getByRole("button", { name: "Paste Copy · a.txt here" })).toHaveProperty("disabled", true);
+    expect(screen.getByRole("button", { name: "Start Copy · a.txt here" })).toHaveProperty("disabled", true);
   });
 
   it('offers "+N more", and shows nothing without cards', () => {
@@ -184,46 +131,21 @@ describe("JobCards", () => {
   });
 });
 
-describe("ProgressStrip", () => {
-  it("is one button named by the progress, with the bar as its picture, that opens the jobs", () => {
-    const opened: string[] = [];
-    render(
-      <ProgressStrip
-        label="Jobs, 1 running, 10 %"
-        text="1 job running · 10 %"
-        fraction={0.1}
-        onOpen={() => opened.push("sheet")}
-      />,
-    );
-    const strip = screen.getByRole("button", { name: "Jobs, 1 running, 10 %" });
-    expect(strip.getAttribute("aria-haspopup")).toBe("dialog");
-    expect(within(strip).queryByRole("progressbar")).toBeNull();
-    fireEvent.click(strip);
-    expect(opened).toEqual(["sheet"]);
-  });
-
-  it("draws no bar while only drafts wait to be pasted", () => {
-    render(
-      <ProgressStrip
-        label="Jobs, 1 waiting to paste"
-        text="1 waiting to paste"
-        showProgress={false}
-        onOpen={() => undefined}
-      />,
-    );
-    const strip = screen.getByRole("button", { name: "Jobs, 1 waiting to paste" });
-    expect(within(strip).queryByRole("progressbar", { hidden: true })).toBeNull();
-    expect(strip.textContent).toBe("1 waiting to paste");
-  });
-});
-
-function Corner({ pinned, log }: { readonly pinned: boolean; readonly log: string[] }) {
+function Corner({
+  pinned,
+  log,
+  closeOnBack = false,
+}: {
+  readonly pinned: boolean;
+  readonly log: string[];
+  readonly closeOnBack?: boolean;
+}) {
   const [open, setOpen] = useState(true);
   return (
     <UiRoot input="fine" theme="system">
       <Button>Elsewhere</Button>
       <CornerPanel
-        title="Jobs panel"
+        label="Jobs panel"
         open={open}
         pinned={pinned}
         onClose={() => {
@@ -231,6 +153,7 @@ function Corner({ pinned, log }: { readonly pinned: boolean; readonly log: strin
           setOpen(false);
         }}
         anchor={<Button onClick={() => setOpen((now) => !now)}>Toggle</Button>}
+        closeOnBack={closeOnBack}
       >
         <section aria-label="Jobs">content</section>
       </CornerPanel>
@@ -265,5 +188,51 @@ describe("CornerPanel", () => {
     fireEvent.click(screen.getByRole("button", { name: "Toggle" }));
     expect(log).toEqual([]);
     expect(screen.queryByRole("region", { name: "Jobs" })).toBeNull();
+  });
+
+  it("is not modal", () => {
+    render(<Corner pinned={false} log={[]} />);
+    expect(screen.getByRole("dialog", { name: "Jobs panel" }).getAttribute("aria-modal")).toBeNull();
+  });
+
+  it("closes on Back when asked to, and its Back entry goes when it closes another way", () => {
+    const live: (() => void)[] = [];
+    const add = (onBack: () => void) => {
+      live.push(onBack);
+      return () => {
+        const index = live.indexOf(onBack);
+        if (index >= 0) live.splice(index, 1);
+      };
+    };
+    const log: string[] = [];
+    render(
+      <BackEntryProvider addBackEntry={add}>
+        <Corner pinned={false} log={log} closeOnBack />
+      </BackEntryProvider>,
+    );
+    expect(live).toHaveLength(1);
+    act(() => live.pop()?.());
+    expect(log).toEqual(["close"]);
+    expect(screen.queryByRole("region", { name: "Jobs" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Toggle" }));
+    expect(live).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Toggle" }));
+    expect(live).toHaveLength(0);
+  });
+
+  it("leaves Back alone by default", () => {
+    const live: (() => void)[] = [];
+    render(
+      <BackEntryProvider
+        addBackEntry={(onBack) => {
+          live.push(onBack);
+          return () => undefined;
+        }}
+      >
+        <Corner pinned={false} log={[]} />
+      </BackEntryProvider>,
+    );
+    expect(screen.getByRole("region", { name: "Jobs" })).toBeTruthy();
+    expect(live).toHaveLength(0);
   });
 });

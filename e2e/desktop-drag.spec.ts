@@ -181,6 +181,10 @@ test("uploads a folder dropped from the computer with its subfolders, an empty o
   expect(read("src/album/2026/a.jpg")).toBe("a");
   expect(exists("src/album/empty")).toBe(true);
   await expect(app.left.row("album")).toBeVisible();
+  // The whole tree is one upload job (ADR-0029).
+  await app.jobs.open();
+  await app.jobs.expectRows("Finished", ['Upload "album" to /work/src']);
+  await app.jobs.expectStatus('Upload "album" to /work/src', "Done");
 });
 
 test("refuses files dropped on the roots overview, on a root row too", async ({ page }) => {

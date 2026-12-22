@@ -1,6 +1,6 @@
-import type { UserSettingsDto } from "@fdash/contracts";
-import { Button, Checkbox, Dialog, DialogActions, Field, FieldGroup, Select } from "@fdash/ui-kit";
-import type { DeviceSettings } from "@fdash/web-core";
+import type { UserSettingsDto } from "@fdash-app/contracts";
+import { AttentionDot, Button, Checkbox, Dialog, Field, FieldGroup, Select } from "@fdash-app/ui-kit";
+import type { DeviceSettings } from "@fdash-app/web-core";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { SettingsDraft } from "../features/settings/settings-draft.ts";
@@ -16,6 +16,11 @@ export interface SettingsDialogProps {
   readonly onClose: () => void;
   /** Leaves this dialog for the keyboard shortcuts page, handing over the unsaved edits. */
   readonly onOpenShortcuts: (draft: SettingsDraft) => void;
+  /** Opens the plugins page (brief 11.11); `pluginsAttention` says what waits there (a dot). */
+  readonly onOpenPlugins: (draft: SettingsDraft) => void;
+  readonly pluginsAttention?: string;
+  /** Opens the read-only file types page (OQ-11), handing over the unsaved edits. */
+  readonly onOpenFileTypes: (draft: SettingsDraft) => void;
   /** Leaves this dialog for the action bar page, handing over the unsaved edits. */
   readonly onOpenActionBar: (draft: SettingsDraft) => void;
   /** Unsaved edits to show again (back from the keyboard shortcuts or action bar page). */
@@ -33,6 +38,9 @@ export function SettingsDialog({
   onSave,
   onClose,
   onOpenShortcuts,
+  onOpenPlugins,
+  pluginsAttention,
+  onOpenFileTypes,
   onOpenActionBar,
   draft,
 }: SettingsDialogProps) {
@@ -51,7 +59,9 @@ export function SettingsDialog({
     device.input !== deviceSettings.input ||
     device.newTabStart !== deviceSettings.newTabStart ||
     device.density !== deviceSettings.density ||
-    device.mouseSelection !== deviceSettings.mouseSelection;
+    device.mouseSelection !== deviceSettings.mouseSelection ||
+    device.rightButton !== deviceSettings.rightButton ||
+    device.touchDrop !== deviceSettings.touchDrop;
   const patch: SettingsPatch = {
     ...(theme === settings.theme ? {} : { theme }),
     ...(dateFormat === settings.dateFormat ? {} : { dateFormat }),
@@ -60,111 +70,12 @@ export function SettingsDialog({
   };
 
   return (
-    <Dialog title={t("settings.title")} onClose={onClose}>
-      <form
-        className="grid gap-3"
-        onSubmit={(event) => {
-          event.preventDefault();
-          onSave(patch, device);
-        }}
-      >
-        <Field label={t("settings.theme")}>
-          <Select
-            data-autofocus
-            value={theme}
-            onChange={(event) => setTheme(event.target.value as typeof theme)}
-          >
-            <option value="system">{t("settings.themeSystem")}</option>
-            <option value="light">{t("settings.themeLight")}</option>
-            <option value="dark">{t("settings.themeDark")}</option>
-          </Select>
-        </Field>
-        <Field label={t("settings.dateFormat")}>
-          <Select
-            value={dateFormat}
-            onChange={(event) => setDateFormat(event.target.value as typeof dateFormat)}
-          >
-            <option value="locale">{t("settings.dateLocale")}</option>
-            <option value="iso">{t("settings.dateIso")}</option>
-          </Select>
-        </Field>
-        <Field label={t("settings.sizeFormat")}>
-          <Select
-            value={sizeFormat}
-            onChange={(event) => setSizeFormat(event.target.value as typeof sizeFormat)}
-          >
-            <option value="binary">{t("settings.sizeBinary")}</option>
-            <option value="decimal">{t("settings.sizeDecimal")}</option>
-          </Select>
-        </Field>
-        <Checkbox label={t("settings.showHidden")} checked={showHidden} onCheckedChange={setShowHidden} />
-        <div className="flex flex-wrap gap-2">
-          <Button onClick={() => onOpenShortcuts(current)}>{t("shortcuts.open")}</Button>
-          <Button onClick={() => onOpenActionBar(current)}>{t("actionBarSettings.open")}</Button>
-        </div>
-        <FieldGroup label={t("settings.device")} boxed>
-          <Field label={t("settings.layout")}>
-            <Select
-              value={device.layout}
-              onChange={(event) =>
-                setDevice({ ...device, layout: event.target.value as DeviceSettings["layout"] })
-              }
-            >
-              <option value="auto">{t("settings.layoutAuto")}</option>
-              <option value="single">{t("settings.layoutSingle")}</option>
-              <option value="dual">{t("settings.layoutDual")}</option>
-            </Select>
-          </Field>
-          <Field label={t("settings.input")}>
-            <Select
-              value={device.input}
-              onChange={(event) =>
-                setDevice({ ...device, input: event.target.value as DeviceSettings["input"] })
-              }
-            >
-              <option value="auto">{t("settings.inputAuto")}</option>
-              <option value="touch">{t("settings.inputTouch")}</option>
-              <option value="mouse">{t("settings.inputMouse")}</option>
-            </Select>
-          </Field>
-          <Field label={t("settings.density")}>
-            <Select
-              value={device.density}
-              onChange={(event) =>
-                setDevice({ ...device, density: event.target.value as DeviceSettings["density"] })
-              }
-            >
-              <option value="compact">{t("settings.densityCompact")}</option>
-              <option value="comfortable">{t("settings.densityComfortable")}</option>
-            </Select>
-          </Field>
-          <Field label={t("settings.mouseSelection")}>
-            <Select
-              value={device.mouseSelection}
-              onChange={(event) =>
-                setDevice({
-                  ...device,
-                  mouseSelection: event.target.value as DeviceSettings["mouseSelection"],
-                })
-              }
-            >
-              <option value="totalCommander">{t("settings.mouseTotalCommander")}</option>
-              <option value="standard">{t("settings.mouseStandard")}</option>
-            </Select>
-          </Field>
-          <Field label={t("settings.newTabStart")}>
-            <Select
-              value={device.newTabStart}
-              onChange={(event) =>
-                setDevice({ ...device, newTabStart: event.target.value as DeviceSettings["newTabStart"] })
-              }
-            >
-              <option value="currentFolder">{t("settings.newTabCurrent")}</option>
-              <option value="homeRoot">{t("settings.newTabHome")}</option>
-            </Select>
-          </Field>
-        </FieldGroup>
-        <DialogActions>
+    <Dialog
+      title={t("settings.title")}
+      onClose={onClose}
+      onSubmit={() => onSave(patch, device)}
+      actions={
+        <>
           <Button onClick={onClose}>{t("settings.cancel")}</Button>
           <Button
             type="submit"
@@ -173,8 +84,138 @@ export function SettingsDialog({
           >
             {t("settings.save")}
           </Button>
-        </DialogActions>
-      </form>
+        </>
+      }
+    >
+      <Field label={t("settings.theme")}>
+        <Select
+          data-autofocus
+          value={theme}
+          onChange={(event) => setTheme(event.target.value as typeof theme)}
+        >
+          <option value="system">{t("settings.themeSystem")}</option>
+          <option value="light">{t("settings.themeLight")}</option>
+          <option value="dark">{t("settings.themeDark")}</option>
+        </Select>
+      </Field>
+      <Field label={t("settings.dateFormat")}>
+        <Select
+          value={dateFormat}
+          onChange={(event) => setDateFormat(event.target.value as typeof dateFormat)}
+        >
+          <option value="locale">{t("settings.dateLocale")}</option>
+          <option value="iso">{t("settings.dateIso")}</option>
+        </Select>
+      </Field>
+      <Field label={t("settings.sizeFormat")}>
+        <Select
+          value={sizeFormat}
+          onChange={(event) => setSizeFormat(event.target.value as typeof sizeFormat)}
+        >
+          <option value="binary">{t("settings.sizeBinary")}</option>
+          <option value="decimal">{t("settings.sizeDecimal")}</option>
+        </Select>
+      </Field>
+      <Checkbox label={t("settings.showHidden")} checked={showHidden} onCheckedChange={setShowHidden} />
+      <div className="flex flex-wrap gap-2">
+        <Button onClick={() => onOpenShortcuts(current)}>{t("shortcuts.open")}</Button>
+        <Button onClick={() => onOpenActionBar(current)}>{t("actionBarSettings.open")}</Button>
+        <Button
+          onClick={() => onOpenPlugins(current)}
+          {...(pluginsAttention === undefined ? {} : { "aria-description": pluginsAttention })}
+        >
+          {t("plugins.open")}
+          {pluginsAttention === undefined ? null : <AttentionDot className="ml-1" />}
+        </Button>
+        <Button onClick={() => onOpenFileTypes(current)}>{t("fileTypes.open")}</Button>
+      </div>
+      <FieldGroup label={t("settings.device")} boxed>
+        <Field label={t("settings.layout")}>
+          <Select
+            value={device.layout}
+            onChange={(event) =>
+              setDevice({ ...device, layout: event.target.value as DeviceSettings["layout"] })
+            }
+          >
+            <option value="auto">{t("settings.layoutAuto")}</option>
+            <option value="single">{t("settings.layoutSingle")}</option>
+            <option value="dual">{t("settings.layoutDual")}</option>
+          </Select>
+        </Field>
+        <Field label={t("settings.input")}>
+          <Select
+            value={device.input}
+            onChange={(event) =>
+              setDevice({ ...device, input: event.target.value as DeviceSettings["input"] })
+            }
+          >
+            <option value="auto">{t("settings.inputAuto")}</option>
+            <option value="touch">{t("settings.inputTouch")}</option>
+            <option value="mouse">{t("settings.inputMouse")}</option>
+          </Select>
+        </Field>
+        <Field label={t("settings.density")}>
+          <Select
+            value={device.density}
+            onChange={(event) =>
+              setDevice({ ...device, density: event.target.value as DeviceSettings["density"] })
+            }
+          >
+            <option value="compact">{t("settings.densityCompact")}</option>
+            <option value="comfortable">{t("settings.densityComfortable")}</option>
+          </Select>
+        </Field>
+        <Field label={t("settings.mouseSelection")}>
+          <Select
+            value={device.mouseSelection}
+            onChange={(event) =>
+              setDevice({
+                ...device,
+                mouseSelection: event.target.value as DeviceSettings["mouseSelection"],
+              })
+            }
+          >
+            <option value="totalCommander">{t("settings.mouseTotalCommander")}</option>
+            <option value="standard">{t("settings.mouseStandard")}</option>
+          </Select>
+        </Field>
+        {/* Total Commander mode only: shown but disabled in Standard, so the dialog does not shift. */}
+        <Field label={t("settings.rightButton")}>
+          <Select
+            value={device.rightButton}
+            disabled={device.mouseSelection !== "totalCommander"}
+            onChange={(event) =>
+              setDevice({ ...device, rightButton: event.target.value as DeviceSettings["rightButton"] })
+            }
+          >
+            <option value="marks">{t("settings.rightButtonMarks")}</option>
+            <option value="menu">{t("settings.rightButtonMenu")}</option>
+          </Select>
+        </Field>
+        <Field label={t("settings.newTabStart")}>
+          <Select
+            value={device.newTabStart}
+            onChange={(event) =>
+              setDevice({ ...device, newTabStart: event.target.value as DeviceSettings["newTabStart"] })
+            }
+          >
+            <option value="currentFolder">{t("settings.newTabCurrent")}</option>
+            <option value="homeRoot">{t("settings.newTabHome")}</option>
+          </Select>
+        </Field>
+        <Field label={t("settings.touchDrop")}>
+          <Select
+            value={device.touchDrop}
+            onChange={(event) =>
+              setDevice({ ...device, touchDrop: event.target.value as DeviceSettings["touchDrop"] })
+            }
+          >
+            <option value="ask">{t("settings.touchDropAsk")}</option>
+            <option value="copy">{t("settings.touchDropCopy")}</option>
+            <option value="move">{t("settings.touchDropMove")}</option>
+          </Select>
+        </Field>
+      </FieldGroup>
     </Dialog>
   );
 }

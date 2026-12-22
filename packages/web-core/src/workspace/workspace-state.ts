@@ -4,7 +4,7 @@
  * through `workspaceReducer` (workspace.ts), and it is serialisable for tab sets and for the single
  * layout (M4). This module holds the shapes, constructors and queries.
  */
-import { MAX_TABS_PER_PANEL, type PathSegmentDto, type VfsPathDto } from "@fdash/contracts";
+import { MAX_TABS_PER_PANEL, type PathSegmentDto, type VfsPathDto } from "@fdash-app/contracts";
 
 export type PanelIndex = 0 | 1;
 
@@ -86,8 +86,10 @@ export type WorkspaceAction =
   /** Opens a copy of `tabId` (folder, history, view options; not the lock) right after it. */
   | { readonly type: "duplicateTab"; readonly tabId: string; readonly id: string }
   /**
-   * Replaces the tabs of both panels (opening a saved tab set). Each panel gets the tabs given, or
-   * one roots overview tab when none; the first tab of each panel becomes its active tab.
+   * Replaces the unlocked tabs of both panels (opening a saved tab set, `tab-replace.ts`). Each
+   * panel keeps its locked tabs and gets the tabs given after them (a folder a locked tab shows is
+   * not opened twice), or one roots overview tab when it has none; the first tab given (else the
+   * first locked one) becomes its active tab.
    */
   | {
       readonly type: "replaceTabs";
@@ -95,12 +97,28 @@ export type WorkspaceAction =
       readonly emptyIds: readonly [string, string];
       readonly defaults: TabDefaults;
     }
+  /** Puts back the tabs of both panels as they were (Undo after opening a tab set). */
+  | {
+      readonly type: "restoreTabs";
+      readonly panels: readonly [PanelState, PanelState];
+      readonly activePanel: PanelIndex;
+    }
   | { readonly type: "activateTab"; readonly tabId: string }
-  /** Shows `location` in the active tab; `cursor` places the cursor (for example on the folder left). */
-  | { readonly type: "navigate"; readonly location: TabLocation; readonly cursor?: EntryNameDto | null }
+  /**
+   * Shows `location` in the active tab; `cursor` places the cursor (for example on the folder left).
+   * `freshTrail` starts a new breadcrumb trail at `location` even when it is on the old one (a
+   * typed path or a loaded address); staying in the same folder keeps the trail.
+   */
+  | {
+      readonly type: "navigate";
+      readonly location: TabLocation;
+      readonly cursor?: EntryNameDto | null;
+      readonly freshTrail?: boolean;
+    }
   | { readonly type: "back" }
   | { readonly type: "forward" }
-  | { readonly type: "setCursor"; readonly name: EntryNameDto | null }
+  /** Moves the cursor of the active tab, or of tab `tabId` (a row gone from a panel not active). */
+  | { readonly type: "setCursor"; readonly name: EntryNameDto | null; readonly tabId?: string }
   /** Changes the selection of the active tab, or of tab `tabId` (a drag's source, wherever focus went). */
   | {
       readonly type: "select";
@@ -120,7 +138,9 @@ export type WorkspaceAction =
    */
   | { readonly type: "applyTabDefaults"; readonly previous: TabDefaults; readonly next: TabDefaults }
   | { readonly type: "setLocked"; readonly tabId: string; readonly locked: boolean }
-  | { readonly type: "swapPanels" };
+  | { readonly type: "swapPanels" }
+  /** Tabs inside these closed mounts move to the folder of the outermost archive (`mounts.closed`). */
+  | { readonly type: "leaveMounts"; readonly roots: readonly VfsPathDto[] };
 
 /** Exact comparison of two names (no normalisation; bytes and text never equal). */
 export function sameName(a: EntryNameDto, b: EntryNameDto): boolean {
@@ -200,6 +220,13 @@ export function findTab(state: WorkspaceState, tabId: string): TabState | undefi
  */
 export function canOpenTab(state: WorkspaceState, panel: PanelIndex): boolean {
   return state.panels[panel].tabs.length < MAX_TABS_PER_PANEL;
+}
+
+/** Whether the tab `tabId` may be closed: it is not locked and not its panel's last tab. */
+export function canCloseTab(state: WorkspaceState, tabId: string): boolean {
+  const tab = findTab(state, tabId);
+  const panel = panelOf(state, tabId);
+  return tab !== undefined && panel !== undefined && !tab.locked && state.panels[panel].tabs.length > 1;
 }
 
 /**

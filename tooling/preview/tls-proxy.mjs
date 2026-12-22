@@ -1,17 +1,17 @@
 // HTTPS in front of the preview container, for development only: service workers, installing the
-// PWA and the share target need a secure origin. Runs inside the preview container's network
-// namespace and forwards HTTP and WebSocket upgrades to the fdash server on 127.0.0.1:8080. The
+// PWA and the share target need a secure origin. Runs in its own container on the preview network
+// and forwards HTTP and WebSocket upgrades to the fdash server at <upstream host>:8080. The
 // certificate is signed by a development CA (tooling/preview/make-dev-cert.sh) that the tester
 // installs on the phone once; the CA certificate is served at /fdash-dev-ca.crt.
-// Usage: node tls-proxy.mjs <tls dir> <listen port>
+// Usage: node tls-proxy.mjs <tls dir> <listen port> <upstream host>
 import { readFileSync } from "node:fs";
 import { request } from "node:http";
 import { createServer } from "node:https";
 import { connect } from "node:net";
 import { join } from "node:path";
 
-const [dir = "/tls", port = "8443"] = process.argv.slice(2);
-const UPSTREAM = { host: "127.0.0.1", port: 8080 };
+const [dir = "/tls", port = "8443", upstreamHost = "127.0.0.1"] = process.argv.slice(2);
+const UPSTREAM = { host: upstreamHost, port: 8080 };
 const ca = readFileSync(join(dir, "ca.crt"));
 
 const server = createServer(

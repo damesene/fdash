@@ -1,16 +1,17 @@
 import { z } from "zod";
 import { RestartRequestSchema, RestartStateSchema } from "../system.ts";
+import { userDataRoutes } from "../user-data/user-data-routes.ts";
 import { fileRoutes } from "./file-routes.ts";
 import { jobRoutes } from "./job-routes.ts";
+import { pluginRoutes } from "./plugin-routes.ts";
 import type { RouteContract } from "./route.ts";
 import { userRoutes } from "./user-routes.ts";
 
 export const HealthResponseSchema = z.object({ status: z.literal("ok"), version: z.string() });
 
 /**
- * Every HTTP endpoint used by milestones M1 to M4 (brief section 9), plus the restart endpoints;
- * user, file and job endpoints are listed in their own modules. Plugin endpoints are added in M5
- * (drafts in `plugins/`). Server and web client both import this table: there is no code generation.
+ * Every HTTP endpoint (brief section 9); user, file, job and plugin endpoints are listed in their
+ * own modules. Server and web client both import this table: there is no code generation.
  */
 export const routes = {
   health: {
@@ -22,8 +23,10 @@ export const routes = {
   },
 
   ...userRoutes,
+  ...userDataRoutes,
   ...fileRoutes,
   ...jobRoutes,
+  ...pluginRoutes,
 
   getRestartState: { method: "GET", path: "/system/restart", response: RestartStateSchema, mutating: false },
   requestRestart: {

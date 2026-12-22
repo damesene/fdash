@@ -1,5 +1,5 @@
-import { ActionBar, type MenuAnchor } from "@fdash/ui-kit";
-import { MENU_OPENING_COMMANDS } from "@fdash/web-core";
+import { ActionBar, type MenuAnchor } from "@fdash-app/ui-kit";
+import { MENU_OPENING_COMMANDS } from "@fdash-app/web-core";
 import { useTranslation } from "react-i18next";
 import { actionBarButtons } from "../../action-bar-buttons.ts";
 import type { BarModel } from "../layout-props.ts";

@@ -1,5 +1,5 @@
-import type { JobAnswer, WorkerEvent, WorkerHandle } from "@fdash/application";
-import type { DomainError, JobProgress, Result } from "@fdash/domain";
+import type { JobAnswer, WorkerEvent, WorkerHandle } from "@fdash-app/application";
+import type { DomainError, JobProgress, Result } from "@fdash-app/domain";
 
 const WAITING_PROGRESS: JobProgress = { phase: "scanning", waiting: true, bytesDone: 0, itemsDone: 0 };
 

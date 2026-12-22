@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { ManagedProcess } from "@fdash/application";
+import type { ManagedProcess } from "@fdash-app/application";
 import { afterEach, describe, expect, it } from "vitest";
 import { createTempDir, type TempDir } from "../test-support/temp-dir.ts";
 import { ForkProcessLauncher, permissionArgs } from "./fork-process-launcher.ts";

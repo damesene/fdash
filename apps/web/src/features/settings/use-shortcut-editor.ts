@@ -17,7 +17,7 @@ import {
   shortcutSections,
   startRecording,
   startShortcutEditor,
-} from "@fdash/web-core";
+} from "@fdash-app/web-core";
 import { useMemo, useState } from "react";
 
 /**

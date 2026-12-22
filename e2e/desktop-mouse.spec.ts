@@ -82,6 +82,54 @@ test("the right button held opens the file menu at the pointer, never the browse
   await app.left.expectCursor("b.txt");
 });
 
+test("Ctrl+right press opens the file menu at once at the pointer, marking nothing", async ({ page }) => {
+  const app = new FdashApp(page);
+  await openSrc(app);
+  await app.mouse.watchNativeMenus();
+  await app.mouse.rightClick(app.left.row("a.txt"));
+  await app.left.expectSelected(["a.txt"]);
+  // A quick press, no hold: the menu opens at once, the marks stay as they were.
+  const point = await app.mouse.ctrlRightClick(app.left.row("b.txt"));
+  await app.menus.expectOpen(FILE_MENU);
+  await app.menus.expectAt(FILE_MENU, point);
+  await app.mouse.expectNoNativeMenu();
+  await app.menus.close(FILE_MENU);
+  await app.left.expectSelected(["a.txt"]);
+  await app.left.expectCursor("b.txt");
+});
+
+test("Right button reversed: a right press opens the menu at once, Ctrl+right press marks and paints", async ({
+  page,
+}) => {
+  const app = new FdashApp(page);
+  await openSrc(app);
+  await app.openSettings();
+  // The setting belongs to the Total Commander mode: Standard disables it.
+  await app.settings.expectRightButtonEnabled(true);
+  await app.settings.chooseMouseSelection("Standard");
+  await app.settings.expectRightButtonEnabled(false);
+  await app.settings.chooseMouseSelection("Total Commander");
+  await app.settings.chooseRightButton("Opens the menu, Ctrl marks");
+  await app.settings.save();
+  await app.mouse.watchNativeMenus();
+  const point = await app.mouse.rightClickAtCentre(app.left.row("b.txt"));
+  await app.menus.expectOpen(FILE_MENU);
+  await app.menus.expectAt(FILE_MENU, point);
+  await app.mouse.expectNoNativeMenu();
+  await app.menus.close(FILE_MENU);
+  await app.left.expectSelected([]);
+  await app.left.expectCursor("b.txt");
+  await app.mouse.ctrlRightClick(app.left.row("a.txt"));
+  await app.left.expectSelected(["a.txt"]);
+  await app.menus.expectClosed(FILE_MENU);
+  await app.mouse.rightDragAcross([app.left.row("b.txt"), app.left.row("c.txt")], { ctrl: true });
+  await app.left.expectSelected(["a.txt", "b.txt", "c.txt"]);
+  await app.menus.expectClosed(FILE_MENU);
+  // A plain left click still only moves the cursor.
+  await app.left.click("a.txt");
+  await app.left.expectSelected(["a.txt", "b.txt", "c.txt"]);
+});
+
 test("Shift+F10 opens the file menu at the cursor row", async ({ page }) => {
   const app = new FdashApp(page);
   await openSrc(app);
@@ -104,6 +152,15 @@ test("a middle click on a tab closes it; the last tab of a panel stays", async (
   await app.mouse.middleClick(app.left.activeTab);
   await expect(app.left.tabs).toHaveCount(1);
   await app.left.expectFolder("src");
+});
+
+test("switching tabs moves no tab although the active title is bold", async ({ page }) => {
+  const app = new FdashApp(page);
+  await openSrc(app);
+  await app.left.list.press("Alt+T");
+  await app.left.goTo("/media/Movies");
+  await app.left.expectFolder("Movies");
+  await app.left.expectTabsStayWhenClicking("src");
 });
 
 test("a middle click on a folder opens it in a new tab behind the active one", async ({ page }) => {
@@ -207,6 +264,8 @@ test("going up by the path row keeps the deeper folders there until another fold
   // A folder off the trail starts a new one.
   await app.left.goTo("/work/src");
   await app.left.expectTrail(["Roots", "work", "src"], "src");
+  // The root's `/` joins the first folder like the separators after it.
+  await app.left.expectRootCrumbJoins("work");
 });
 
 test("the rows of the desktop list show the icons of folders and files", async ({ page }) => {

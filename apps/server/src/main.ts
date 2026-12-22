@@ -8,22 +8,35 @@ import {
   findWorkerOrphans,
   heartbeatIntervalFor,
   InProcessEventBus,
-  JsonBookmarkRepository,
-  JsonTabSetRepository,
+  JsonUserDataStore,
   JsonUserSettingsRepository,
   killProcessGroup,
   LocalRootRegistry,
   loadConfig,
   PinoLogger,
+  ProcessExitLifecycle,
   SingleUserIdentityProvider,
   SYSTEM_POOL_TIMERS,
   SystemClock,
   UuidV7IdGenerator,
   WORKER_JOB_ARG,
-} from "@fdash/adapters-node";
-import { MemoryPlanStore, SqliteDatabase, SqliteJobRepository } from "@fdash/adapters-node/server";
-import { createCore } from "./core/bootstrap.ts";
+} from "@fdash-app/adapters-node";
+import {
+  JsonPluginSettingsRepository,
+  MemoryPlanStore,
+  SqliteDatabase,
+  SqliteJobRepository,
+  SqlitePluginKvStore,
+} from "@fdash-app/adapters-node/server";
+import { PluginStore } from "@fdash-app/application";
+import { USER_DATA_DEFINITIONS } from "@fdash-app/contracts";
+import { createCore } from "@fdash-app/core-api";
 import { MAINTENANCE_INTERVAL_MS, scheduleMaintenance } from "./core/maintenance-schedule.ts";
+import {
+  nodePluginDependencies,
+  type PluginWiringOptions,
+  pluginTaskOptions,
+} from "./plugins/plugin-dependencies.ts";
 import { createHttpServer } from "./transport/http/create-http-server.ts";
 
 /**
@@ -43,9 +56,14 @@ const logger = PinoLogger.create({ level: config.server.logLevel });
 
 // State files live next to the configuration (`/config/users/<userId>/settings.json`, brief 13).
 const settings = new JsonUserSettingsRepository(dirname(configFile));
-const tabSets = new JsonTabSetRepository(dirname(configFile));
-const bookmarks = new JsonBookmarkRepository(dirname(configFile));
-for (const store of [settings, tabSets, bookmarks]) {
+// Features' per-user data (ADR-0032): the keys the contracts' registry declares.
+const userData = new JsonUserDataStore({
+  folder: dirname(configFile),
+  definitions: USER_DATA_DEFINITIONS,
+  logger,
+  coreFiles: ["settings.json"],
+});
+for (const store of [settings, userData]) {
   const stored = await store.verifyAll();
   if (!stored.ok) {
     // Brief 10.2: an invalid state file stops startup; it is never silently replaced.
@@ -69,6 +87,27 @@ try {
   process.exit(1);
 }
 const roots = await LocalRootRegistry.open(config.roots);
+/** The application folder (`<app>`, holding `apps/`, `plugins/` and the dependencies). */
+const appDir = fileURLToPath(new URL("../../../", import.meta.url));
+const version = env.FDASH_VERSION ?? "dev";
+const pluginKv = new SqlitePluginKvStore(database);
+const pluginSettings = new JsonPluginSettingsRepository(stateDir);
+const pluginWiring: PluginWiringOptions = {
+  configDir: stateDir,
+  builtinDir: resolve(env.FDASH_BUILTIN_PLUGINS_DIR ?? join(appDir, "plugins")),
+  hostEntry: resolve(env.FDASH_PLUGIN_HOST_ENTRY ?? join(appDir, "apps", "plugin-host", "dist", "main.js")),
+  hostReadPaths: [appDir],
+  version,
+  logger,
+  callTimeoutMs: config.plugins.callTimeoutSeconds * 1000,
+  idleMs: config.plugins.idleShutdownMinutes * 60_000,
+  maxHeapMegabytes: config.plugins.maxHeapMegabytes,
+  // Plugin key-value data and settings; only the server writes them (principle 5).
+  store: new PluginStore({ kv: pluginKv, settings: pluginSettings }),
+  kv: pluginKv,
+  settings: pluginSettings,
+  clock,
+};
 /** Heap limit of one worker process (P-14); copies stream, so a job needs far less. */
 const WORKER_MAX_HEAP_MEGABYTES = 1024;
 // The built worker entry next to this app (`apps/worker/dist/main.js`, brief 7.1).
@@ -93,9 +132,25 @@ const pool = new ForkWorkerPool({
   verifyCrossDeviceMoveWithChecksum: config.jobs.verifyCrossDeviceMoveWithChecksum,
   findOrphans: (jobIds) => findWorkerOrphans(workerEntry, WORKER_JOB_ARG, jobIds),
   killPid: killProcessGroup,
+  pluginTasks: pluginTaskOptions(pluginWiring),
 });
 const ids = new UuidV7IdGenerator();
 const events = new InProcessEventBus(logger);
+// A new id for every start: a reconnecting client then knows its state is from before (G36).
+const startId = ids.next();
+/** Ends the server: HTTP and WebSocket connections, mounts, plugin hosts, the database. */
+const shutdown = async () => {
+  await Promise.all([app.close(), core.mounts.dispose().then(() => core.pluginHosts.stopAll())]);
+  database.close();
+};
+// A restart (brief 8.4) shuts down and exits with code 75; Docker's restart policy, the dev
+// supervisor and the e2e server start it again.
+const lifecycle = new ProcessExitLifecycle({
+  startId,
+  shutdown,
+  exit: (code) => process.exit(code),
+  logger,
+});
 const core = createCore({
   roots,
   identity: new SingleUserIdentityProvider(),
@@ -104,8 +159,7 @@ const core = createCore({
   clock,
   ids,
   settings,
-  tabSets,
-  bookmarks,
+  userData,
   jobs: new SqliteJobRepository(database),
   plans: new MemoryPlanStore({
     clock,
@@ -124,7 +178,17 @@ const core = createCore({
     jobRetentionMs: config.jobs.retentionDays * 24 * 60 * 60 * 1000,
     draftExpiryMs: config.jobs.draftExpiryHours * 60 * 60 * 1000,
   },
+  plugins: nodePluginDependencies(pluginWiring),
+  lifecycle,
 });
+// Brief 10.2: an unreadable plugin state file stops startup like the other state files. Pending
+// package changes are applied first (brief 8.4); discovery reads manifests only; no plugin code runs
+// before its first use.
+const pluginsLoaded = await core.plugins.load();
+if (!pluginsLoaded.ok) {
+  console.error(`${pluginsLoaded.error.message}: ${JSON.stringify(pluginsLoaded.error.details)}`);
+  process.exit(1);
+}
 await core.coordinator.start();
 // Plan sweep and job pruning at startup and every few minutes (brief 10.3, 10.4).
 scheduleMaintenance(core.maintenance, {
@@ -135,14 +199,17 @@ scheduleMaintenance(core.maintenance, {
   intervalMs: MAINTENANCE_INTERVAL_MS,
   logger,
 });
+// Idle plugin hosts are stopped (brief 8.4); a sweep every 30 s keeps the overshoot small.
+setInterval(() => void core.pluginHosts.sweepIdle(), 30_000).unref();
+// Mounted archives nobody uses close after their grace period (brief 5.3); then their hosts may idle.
+setInterval(() => void core.mounts.sweep(), 15_000).unref();
 
 const app = await createHttpServer(core, {
   publicUrl: config.server.publicUrl,
-  version: env.FDASH_VERSION ?? "dev",
+  version,
   osPaths: config.roots.map((root) => root.path),
   ...(env.FDASH_WEB_DIR === undefined ? {} : { staticDir: resolve(env.FDASH_WEB_DIR) }),
-  // A new id for every start: a reconnecting client then knows its state is from before (G36).
-  eventSocket: { events, startId: ids.next() },
+  eventSocket: { events, startId },
 });
 
 if (!isLoopback(config.server.host)) {
@@ -165,7 +232,7 @@ logger.info("fdash started", {
 for (const signal of ["SIGTERM", "SIGINT"] as const) {
   process.once(signal, () => {
     logger.info("Shutting down", { signal });
-    app.close().then(
+    shutdown().then(
       () => process.exit(0),
       (error: unknown) => {
         logger.error("Shutdown failed", { error: String(error) });

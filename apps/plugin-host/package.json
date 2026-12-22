@@ -1,11 +1,14 @@
 {
-  "name": "@fdash/plugin-host",
+  "name": "@fdash-app/plugin-host",
   "version": "0.0.0",
+  "license": "AGPL-3.0-or-later",
   "private": true,
   "description": "Entry point of a plugin host process.",
   "type": "module",
   "main": "./dist/main.js",
   "dependencies": {
-    "@fdash/adapters-node": "workspace:*"
+    "@bytecodealliance/jco-transpile": "0.26.0",
+    "@fdash-app/adapters-node": "workspace:*",
+    "@fdash-app/contracts": "workspace:*"
   }
 }

@@ -1,5 +1,14 @@
 /** The keymap: chords, default bindings and the keyboard shortcuts page's model. */
-export { canonicalChord, chordOf, isTypingKey, type KeyInput, keyName } from "./chord.ts";
+export {
+  canonicalChord,
+  characterOf,
+  chordOf,
+  isCharacterChord,
+  isTypingKey,
+  type KeyInput,
+  keyName,
+} from "./chord.ts";
+export { type KeyPressAction, keyPressAction } from "./key-press.ts";
 export {
   allowedInTextInput,
   buildKeymap,

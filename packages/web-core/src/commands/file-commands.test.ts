@@ -1,4 +1,4 @@
-import type { EntryDto, VfsPathDto } from "@fdash/contracts";
+import type { EntryDto, VfsPathDto } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
 import { entryRows, nameCollator, rootRows, viewEntries, withParentRow } from "../listing/listing-view.ts";
 import { workspaceReducer } from "../workspace/workspace.ts";
@@ -54,8 +54,9 @@ function setup(left: TabLocation, right: TabLocation) {
       return withParentRow(view, location);
     },
     pageSize: 10,
-    openFile: () => undefined,
-    refresh: () => undefined,
+    mountFile: async () => false,
+    downloadFile: () => undefined,
+    refresh: async () => true,
     editPath: () => undefined,
     showInfo: () => undefined,
     isWritable: (path) => path.rootId === "media" && path.mount === undefined,

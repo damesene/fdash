@@ -1,4 +1,4 @@
-import type { EntryDto } from "@fdash/contracts";
+import type { EntryDto } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
 import { entryIcon } from "./file-type.ts";
 import { entryRows, rootRows } from "./listing-view.ts";
@@ -12,12 +12,14 @@ function row(displayName: string, kind: EntryDto["kind"] = "file") {
 }
 
 describe("entryIcon", () => {
-  it("picks the icon of a file by its extension, ignoring case", () => {
-    expect(
-      ["a.MP3", "b.jpeg", "c.mkv", "d.pdf", "e.tar", "f.bin", "noext", ".hidden"].map((name) =>
-        entryIcon(row(name)),
-      ),
-    ).toEqual(["audio", "image", "video", "document", "archive", "file", "file", "file"]);
+  it("gives every file the generic file icon: formats are file types of plugins (OQ-7)", () => {
+    expect(["a.MP3", "b.jpeg", "f.bin", "noext", ".hidden"].map((name) => entryIcon(row(name)))).toEqual([
+      "file",
+      "file",
+      "file",
+      "file",
+      "file",
+    ]);
   });
 
   it("uses the kind for folders, links, other items and roots", () => {

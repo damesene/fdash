@@ -1,4 +1,4 @@
-import type { JobDto } from "@fdash/contracts";
+import type { JobDto } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
 import {
   chooseQuestion,
@@ -14,7 +14,7 @@ function job(id: string, status: JobDto["status"], createdAt: number, questionId
     id,
     kind: "plan",
     status,
-    label: `Job ${id}`,
+    label: { kind: "text", text: `Job ${id}` },
     progress: { phase: "working", bytesDone: 0, itemsDone: 0 },
     createdAt,
     attempt: 1,
@@ -41,22 +41,29 @@ describe("questionToAsk", () => {
   });
 
   it("asks the next question once the first is closed, and none after both are", () => {
-    const one = dismissQuestion(INITIAL_QUESTION_STATE, "q1");
+    const one = dismissQuestion(INITIAL_QUESTION_STATE, "j1", "q1");
     expect(questionToAsk(jobs, one)?.id).toBe("j2");
-    expect(questionToAsk(jobs, dismissQuestion(one, "q2"))).toBeUndefined();
+    expect(questionToAsk(jobs, dismissQuestion(one, "j2", "q2"))).toBeUndefined();
   });
 
   it("asks the question of the job the user chose, even a closed one", () => {
-    const closed = dismissQuestion(dismissQuestion(INITIAL_QUESTION_STATE, "q1"), "q2");
+    const closed = dismissQuestion(dismissQuestion(INITIAL_QUESTION_STATE, "j1", "q1"), "j2", "q2");
     expect(questionToAsk(jobs, chooseQuestion(closed, second))?.id).toBe("j2");
     expect(questionToAsk(jobs, chooseQuestion(INITIAL_QUESTION_STATE, second))?.id).toBe("j2");
     // Closing it again forgets the choice.
-    expect(questionToAsk(jobs, dismissQuestion(chooseQuestion(closed, second), "q2"))).toBeUndefined();
+    expect(questionToAsk(jobs, dismissQuestion(chooseQuestion(closed, second), "j2", "q2"))).toBeUndefined();
   });
 
   it("asks a new question of a job whose earlier question was closed", () => {
-    const closed = dismissQuestion(INITIAL_QUESTION_STATE, "q1");
+    const closed = dismissQuestion(INITIAL_QUESTION_STATE, "j1", "q1");
     expect(questionToAsk([job("j1", "waitingInput", 1, "q1b")], closed)?.id).toBe("j1");
+  });
+
+  it("asks a later job's question that has the same question id as one answered before", () => {
+    // Question ids count per job: every job's first question is q1.
+    const answered = dismissQuestion(INITIAL_QUESTION_STATE, "j1", "q1");
+    const later = job("j4", "waitingInput", 4, "q1");
+    expect(questionToAsk([job("j1", "running", 1), later], answered)?.id).toBe("j4");
   });
 
   it("falls back to the oldest question when the chosen job no longer asks", () => {

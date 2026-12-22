@@ -1,4 +1,6 @@
+import type { CommandGroup } from "./command-group.ts";
 import type { CommandIcon } from "./command-icons.ts";
+import { type CommandVariant, commandLook, lookTitle } from "./command-look.ts";
 
 /**
  * User actions are commands with ids (architecture principle 7). Keyboard shortcuts, menus, the
@@ -11,11 +13,44 @@ export interface Command<Context> {
   readonly id: string;
   /** i18next key of the title shown in menus, the palette and the function-key bar. */
   readonly titleKey: string;
+  /** A title shown as it is instead of `titleKey` (a plugin's command names itself). */
+  readonly title?: string;
   /** The icon by meaning (`command-icons.ts`): on a bar alone, in a menu before the title. */
   readonly icon?: CommandIcon;
+  /** A plugin's own icon, sanitised SVG markup (ADR-0026); drawn instead of `icon`. */
+  readonly iconSvg?: string;
+  /** The command comes from a plugin: its icon carries the plugin badge. */
+  readonly fromPlugin?: boolean;
+  /**
+   * Titles and icons by state (ADR-0025): the first variant whose when clause holds replaces the
+   * title and icon (`commandLook`); the id, keys and behaviour stay.
+   */
+  readonly variants?: readonly CommandVariant[];
+  /**
+   * The group whose submenu lists it in menus (a plugin's command, assigned by a module); flat
+   * lists of every command show "Group › Title".
+   */
+  readonly group?: CommandGroup;
   /** Whether the command can run in this context (disabled menu items, ignored shortcuts). */
   readonly isEnabled?: (context: Context) => boolean;
+  /**
+   * Something behind the command waits for the user (brief 11.11: plugin changes before a
+   * restart): the i18next key of what, drawn as a dot on its menu item; `undefined` when nothing.
+   */
+  readonly attention?: (context: Context) => string | undefined;
   readonly run: (context: Context) => void | Promise<void>;
+}
+
+/**
+ * The title a command shows when no state is known (lists of every command): its own `title`,
+ * else its `titleKey` translated. Where the state is known, use `commandLook` with a lookup.
+ */
+export function commandTitle(
+  translate: (key: string) => string,
+  command: Pick<Command<never>, "titleKey" | "title"> | undefined,
+  fallback: string,
+): string {
+  return lookTitle(translate, commandLook(command, fallback));
 }
 
 export type CommandOutcome =

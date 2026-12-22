@@ -1,17 +1,18 @@
 import { type RefObject, useCallback, useLayoutEffect, useRef } from "react";
 import { Button } from "./button.tsx";
 import { cn } from "./cn.ts";
+import { Glyph, type IconSource } from "./glyph.tsx";
 import { IconButton } from "./icon-button.tsx";
-import { Icon, type IconName } from "./icons.tsx";
+import { Icon } from "./icons.tsx";
 import { useMenuPopup } from "./menu.tsx";
 import { Toolbar, ToolbarItem } from "./toolbar.tsx";
 
 export interface ActionBarButton {
-  /** What pressing it does (a command id or a menu); passed back to `onSelect`. */
-  readonly key: string;
+  /** The button's id (what pressing it does), passed back to `onSelect`. */
+  readonly id: string;
   /** The accessible name and tooltip (the command's title). */
   readonly label: string;
-  readonly icon: IconName;
+  readonly icon: IconSource;
   readonly enabled: boolean;
   /** The button opens a menu (`aria-haspopup`). */
   readonly menu?: boolean;
@@ -36,7 +37,7 @@ export interface ActionBarProps {
   /** The buttons in order; the last one is More, which is always there. */
   readonly buttons: readonly ActionBarButton[];
   /** A button was pressed; `anchor` is the button (where a menu it opens drops down). */
-  readonly onSelect: (key: string, anchor: HTMLElement) => void;
+  readonly onSelect: (id: string, anchor: HTMLElement) => void;
   /** Present in selection mode (brief 11.7 items 5 and 7). */
   readonly selection?: ActionBarSelection;
   /**
@@ -149,16 +150,16 @@ export function ActionBar({ label, buttons, onSelect, selection, onSlotsChange }
         </>
       )}
       {buttons.map((button, index) => (
-        <ToolbarItem key={button.key}>
+        <ToolbarItem key={button.id}>
           <IconButton
             {...(index === buttons.length - 1 ? { ref: last } : {})}
             label={button.label}
             variant="ghost"
             disabled={!button.enabled}
             aria-haspopup={button.menu === true ? popup : undefined}
-            onClick={(event) => onSelect(button.key, event.currentTarget)}
+            onClick={(event) => onSelect(button.id, event.currentTarget)}
           >
-            <Icon name={button.icon} />
+            <Glyph source={button.icon} />
           </IconButton>
         </ToolbarItem>
       ))}

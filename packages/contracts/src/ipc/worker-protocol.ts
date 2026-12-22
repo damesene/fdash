@@ -4,10 +4,17 @@ import {
   ErrorBodySchema,
   ErrorCodeSchema,
   IdSchema,
+  PathSegmentSchema,
   RootIdSchema,
   VfsPathSchema,
 } from "../common.ts";
 import { RootCapabilitiesSchema } from "../entries.ts";
+import {
+  KvScopeSchema,
+  CallerSchema as RuntimeCallerSchema,
+  PlanSchema as RuntimePlanSchema,
+  ReportSchema as RuntimeReportSchema,
+} from "../generated/plugin-runtime-schemas.ts";
 import { JobProgressSchema, JobQuestionSchema, JobResultSchema } from "../jobs.ts";
 import { PlanSchema } from "../plans.ts";
 
@@ -15,7 +22,7 @@ import { PlanSchema } from "../plans.ts";
  * Messages between the server (supervisor side) and a job worker process over the IPC channel.
  * Both sides validate every message; an invalid message is a protocol error and the worker is killed.
  */
-export const WORKER_PROTOCOL_VERSION = 2;
+export const WORKER_PROTOCOL_VERSION = 8;
 
 /**
  * The `protocolVersion` a peer announces in its first message (`ready` from the worker, `start`
@@ -59,6 +66,15 @@ function versionText(version: unknown): string {
 export const COMPLETED_STEPS_PAGE_SIZE = 1000;
 
 /**
+ * Where the content of one `writeFile` operation comes (P-13, protocol 6): the plan names only its
+ * size and digest; the supervisor writes the bytes on binary stream `stream` right after `start`.
+ */
+export const WriteFileStreamSchema = z.object({
+  operationIndex: z.int().nonnegative(),
+  stream: z.int().nonnegative(),
+});
+
+/**
  * How the worker reaches a root's storage. A union on `type` so new providers (SFTP, cloud) are
  * additive; the worker builds the matching `VfsProvider` through a factory in `adapters-node`.
  * Provider details never leave the server side (they are never sent to the browser).
@@ -82,6 +98,45 @@ export const WorkerPluginCodeSchema = z.object({
   directory: z.string().min(1),
   /** Server entry module, relative to `directory`. */
   serverEntry: z.string().min(1),
+  /**
+   * What each of the plugin's operations writes (manifest `output`), by operation id; `download`
+   * for the operation a download job runs (its role, ADR-0033).
+   */
+  operationOutputs: z.record(z.string(), z.enum(["file", "directory", "download"])).optional(),
+  /** Full ids of the plugin's VFS providers (`<pluginId>.<id>`). */
+  providers: z.array(z.string().min(1)).optional(),
+});
+
+/**
+ * How a worker starts a plugin sandbox process (ADR-0013): the plugin process entry
+ * (`apps/plugin-host`), runtime flags and the folders its own code needs to read. Server side only.
+ */
+export const WorkerPluginSandboxSchema = z.object({
+  entry: z.string().min(1),
+  runtimeArgs: z.array(z.string()),
+  readPaths: z.array(z.string().min(1)),
+});
+
+/** A request of plugin code for stored plugin data, which only the server writes (principle 5). */
+export const PluginStoreRequestSchema = z.discriminatedUnion("method", [
+  z.object({ method: z.literal("kv.get"), scope: KvScopeSchema, key: z.string() }),
+  z.object({ method: z.literal("kv.set"), scope: KvScopeSchema, key: z.string(), value: z.json() }),
+  z.object({ method: z.literal("kv.delete"), scope: KvScopeSchema, key: z.string() }),
+  z.object({ method: z.literal("kv.list"), scope: KvScopeSchema, prefix: z.string().optional() }),
+  z.object({ method: z.literal("settings.get") }),
+]);
+
+/** The plan and report a plugin task returned, in the runtime interface's form (ADR-0023). */
+export const PluginTaskOutputSchema = z.object({
+  plan: RuntimePlanSchema.optional(),
+  report: RuntimeReportSchema.optional(),
+});
+
+/** What a sandbox announces in `lifecycle.hello` (ADR-0020). */
+const WorkerHelloSchema = z.object({
+  hostVersion: z.string().min(1),
+  sdkVersions: z.array(z.string().min(1)).min(1),
+  capabilities: z.array(z.string().min(1)),
 });
 
 /** A configured root as a plan worker needs it. Mounts are derived from the plan's paths. */
@@ -95,9 +150,9 @@ export const WorkerRootSchema = z.object({
  * The job a worker runs.
  * - `plan`: executes a validated plan; receives the roots it touches and the steps completed in
  *   earlier attempts.
- * - `pluginTask`: runs plugin code. It receives no roots and no provider details: plugin code must
- *   not learn OS locations or credentials, and reads files only through the supervisor (read-only
- *   request messages, defined with the plugin task runtime in M5, ADR-0010).
+ * - `pluginTask`: runs plugin code in a sandbox process the worker starts (ADR-0013, ADR-0024). The
+ *   worker gets the roots the task may read; plugin code never learns OS locations or credentials
+ *   and reads files only through the worker, read-only.
  */
 export const WorkerJobSchema = z.discriminatedUnion("kind", [
   z.object({
@@ -105,9 +160,16 @@ export const WorkerJobSchema = z.discriminatedUnion("kind", [
     id: IdSchema,
     attempt: z.int().positive(),
     plan: PlanSchema,
+    /** One stream per `writeFile` operation of `plan`, carrying its content (P-13). */
+    writeFileStreams: z.array(WriteFileStreamSchema),
     roots: z.array(WorkerRootSchema).min(1),
     /** Code of the plugins whose providers or operations the plan uses. */
     plugins: z.array(WorkerPluginCodeSchema),
+    /** How the worker starts their sandboxes (ADR-0013); present when `plugins` is not empty. */
+    sandbox: WorkerPluginSandboxSchema.optional(),
+    hello: WorkerHelloSchema.optional(),
+    /** Whom the plugin calls act for (ADR-0020). */
+    caller: RuntimeCallerSchema.optional(),
     /** First page of the refs of steps completed in earlier attempts. */
     completedSteps: z.array(z.string()).max(COMPLETED_STEPS_PAGE_SIZE),
     /**
@@ -135,12 +197,50 @@ export const WorkerJobSchema = z.discriminatedUnion("kind", [
       }),
     ),
   }),
-  // Strict: a stray `roots` field is a protocol error, never silently dropped.
+  /**
+   * A plugin task (brief 8.1, ADR-0024): the worker starts a plugin sandbox process (ADR-0013) with
+   * `sandbox` and `plugin`, says `hello`, runs `tasks.run` and serves the plugin's host imports.
+   * `roots` are the roots the task may read (the manifest grants `fs: "read"` and the owner may
+   * read them); the worker serves them read-only and the plugin never learns their locations.
+   */
   z.strictObject({
     kind: z.literal("pluginTask"),
     id: IdSchema,
     attempt: z.int().positive(),
-    task: z.object({ pluginId: z.string().min(1), taskName: z.string().min(1), input: z.unknown() }),
+    task: z.object({ pluginId: z.string().min(1), taskName: z.string().min(1), input: z.json() }),
+    plugin: WorkerPluginCodeSchema,
+    /** Who the task acts for (ADR-0020); `user`-scoped storage belongs to this user. */
+    caller: RuntimeCallerSchema,
+    roots: z.array(WorkerRootSchema),
+    /**
+     * Hosts the task may reach over `http.fetch` (manifest `permissions.network`, protocol 7): the
+     * worker makes the request, the sandbox itself has no network.
+     */
+    network: z.array(z.string().min(1)),
+    sandbox: WorkerPluginSandboxSchema,
+    hello: WorkerHelloSchema,
+  }),
+  /**
+   * A download (ADR-0033): the worker runs `operation` (a plugin operation of the `download` role)
+   * in a plugin sandbox, with `inputs` as its only readable items, and forwards the one file it
+   * writes, named `fileName`, on a binary stream announced with `download`. `plugins` holds the
+   * operation's plugin and the providers of mounts the inputs lie in.
+   */
+  z.strictObject({
+    kind: z.literal("download"),
+    id: IdSchema,
+    attempt: z.int().positive(),
+    operation: z.object({
+      pluginId: z.string().min(1),
+      operationId: z.string().min(1),
+      inputs: z.array(VfsPathSchema).min(1),
+    }),
+    fileName: PathSegmentSchema,
+    roots: z.array(WorkerRootSchema).min(1),
+    plugins: z.array(WorkerPluginCodeSchema).min(1),
+    sandbox: WorkerPluginSandboxSchema,
+    hello: WorkerHelloSchema,
+    caller: RuntimeCallerSchema,
   }),
 ]);
 
@@ -163,6 +263,15 @@ export const SupervisorToWorkerSchema = z.discriminatedUnion("type", [
     questionId: z.string().min(1),
     resolution: ConflictResolutionSchema,
     applyToAll: z.boolean(),
+  }),
+  /** The answer to a `choice` question of a plugin task. */
+  z.object({ type: z.literal("choice"), questionId: z.string().min(1), choice: z.string().min(1) }),
+  /** The answer to `storeRequest`: a JSON result, or the plugin error it failed with. */
+  z.object({
+    type: z.literal("storeResult"),
+    requestId: z.int().nonnegative(),
+    result: z.json().optional(),
+    error: z.object({ code: z.string(), message: z.string() }).optional(),
   }),
 ]);
 
@@ -196,26 +305,13 @@ export const WorkerToSupervisorSchema = z.discriminatedUnion("type", [
      */
     partial: VfsPathSchema.optional(),
   }),
-  /**
-   * A further temporary file of the running step: one per output a `pluginOperation` writes
-   * (`.fdash-partial-<jobId>-<seq>-<part>`). Same deletion rule as `stepStarted.partial`; its location
-   * must satisfy `isPartialLocationAllowed` for one of the step's declared outputs (next to a file
-   * output, anywhere below a directory output; G18).
-   */
-  z.object({ type: z.literal("partialFile"), ref: z.string().min(1), path: VfsPathSchema }),
-  /**
-   * One output of a running `pluginOperation` is final: its partial file was renamed into place, so
-   * the supervisor stops tracking it (a later kill leaves the finished output alone). For a directory
-   * output, `createdDirectories` lists the directories the step created; if the step fails they are
-   * removed again when empty, so an aborted unpack leaves no empty folder tree behind.
-   */
-  z.object({
-    type: z.literal("outputDone"),
-    ref: z.string().min(1),
-    output: VfsPathSchema,
-    createdDirectories: z.array(VfsPathSchema).optional(),
-  }),
   z.object({ type: z.literal("stepsDone"), steps: z.array(WorkerStepSchema).min(1) }),
+  /**
+   * The file of a download job begins (ADR-0033): its bytes follow on binary stream `stream` of this
+   * link, which ends normally when the file is complete and aborts when the job fails or is
+   * cancelled. At most one per job.
+   */
+  z.object({ type: z.literal("download"), stream: z.int().nonnegative() }),
   z.object({ type: z.literal("question"), question: JobQuestionSchema }),
   z.object({
     type: z.literal("log"),
@@ -223,11 +319,19 @@ export const WorkerToSupervisorSchema = z.discriminatedUnion("type", [
     message: z.string(),
     fields: z.record(z.string(), z.unknown()).optional(),
   }),
+  /** Plugin key-value data or settings for the running plugin task; answered by `storeResult`. */
+  z.object({
+    type: z.literal("storeRequest"),
+    requestId: z.int().nonnegative(),
+    request: PluginStoreRequestSchema,
+  }),
   z.object({
     type: z.literal("result"),
     status: z.enum(["succeeded", "failed", "cancelled"]),
     result: JobResultSchema.optional(),
     error: ErrorBodySchema.optional(),
+    /** What a succeeded plugin task returned; the server validates and stores it. */
+    pluginOutput: PluginTaskOutputSchema.optional(),
   }),
 ]);
 
@@ -237,3 +341,6 @@ export type WorkerJob = z.infer<typeof WorkerJobSchema>;
 export type SupervisorToWorker = z.infer<typeof SupervisorToWorkerSchema>;
 export type WorkerToSupervisor = z.infer<typeof WorkerToSupervisorSchema>;
 export type WorkerStep = z.infer<typeof WorkerStepSchema>;
+export type WriteFileStream = z.infer<typeof WriteFileStreamSchema>;
+export type PluginStoreRequest = z.infer<typeof PluginStoreRequestSchema>;
+export type PluginTaskOutput = z.infer<typeof PluginTaskOutputSchema>;

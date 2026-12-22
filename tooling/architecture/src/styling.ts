@@ -95,7 +95,7 @@ function visit(node: ts.Node, callback: (node: ts.Node) => void): void {
 /**
  * The CSS property a DOM style write sets: `x.style.prop = ...`, `x.style["prop"] = ...` or
  * `x.style.setProperty("prop", ...)`; `null` for anything else, `"?"` when the name is not a
- * literal.
+ * literal (a template starting with a literal `--` counts as a custom property).
  */
 function styleWrite(node: ts.Node): string | null {
   const isStyle = (expression: ts.Expression) =>
@@ -114,7 +114,10 @@ function styleWrite(node: ts.Node): string | null {
     isStyle(node.expression.expression)
   ) {
     const [name] = node.arguments;
-    return name !== undefined && ts.isStringLiteral(name) ? name.text : "?";
+    if (name === undefined) return "?";
+    if (ts.isStringLiteral(name) || ts.isNoSubstitutionTemplateLiteral(name)) return name.text;
+    // A template whose literal start is `--` names a custom property whatever follows.
+    return ts.isTemplateExpression(name) && name.head.text.startsWith("--") ? name.head.text : "?";
   }
   return null;
 }
@@ -156,11 +159,14 @@ export function inlineStyleViolations(
   return violations;
 }
 
-/** A Tailwind arbitrary value (`[...]`) holding a pixel size or a colour literal. */
+/**
+ * A Tailwind arbitrary value (`[...]`) holding a size in pixels, rem or em, or a colour literal
+ * (audit 2026-12-21: rem and em literals were a loophole; widths and paddings are tokens too).
+ */
 const ARBITRARY = /\[[^\]\s]*\]/g;
-const HARD_CODED = /\d(\.\d+)?px\b|#[0-9a-fA-F]{3,8}\b|\b(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\(/;
+const HARD_CODED = /\d(\.\d+)?(px|r?em)\b|#[0-9a-fA-F]{3,8}\b|\b(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\(/;
 
-/** String literals in a source file whose Tailwind arbitrary values hard-code a colour or pixel size. */
+/** String literals in a source file whose Tailwind arbitrary values hard-code a colour or a size. */
 export function hardCodedStyleViolations(fileName: string, source: string): string[] {
   const file = parse(fileName, source);
   const violations: string[] = [];

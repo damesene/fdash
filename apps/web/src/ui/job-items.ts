@@ -1,169 +1,135 @@
-import { formatSegmentDisplay, type JobDto } from "@fdash/contracts";
-import type { JobAction, JobCardItem, JobItem } from "@fdash/ui-kit";
+import { formatSegmentDisplay, type JobDto } from "@fdash-app/contracts";
+import type { JobCardItem, JobRowItem, JobsSection, JobTileItem, TileAction } from "@fdash-app/ui-kit";
 import {
-  type ClipboardDraft,
+  ENABLED_MODULES,
   isActiveJob,
-  JOB_ACTION_COMMAND_IDS,
   JOB_CARD_COMMAND_IDS,
-  type JobsSummary,
+  JOB_ROW_EXTRA_COMMAND_IDS,
+  type JobsBarItem,
   jobsPanelList,
   progressFraction,
-} from "@fdash/web-core";
+} from "@fdash-app/web-core";
 import type { TFunction } from "i18next";
-import { reasonText } from "../features/errors/error-text.ts";
+import { jobName } from "../features/jobs/job-label-text.ts";
 import type { JobCorner } from "../features/jobs/use-job-corner.ts";
-import { draftTitle } from "./app-shell-parts.ts";
+import { type JobCommandEnabled, statusText } from "./job-status.ts";
+import { jobsBarModel, jobsButtonModel, jobTileItem, tileStatus } from "./jobs-bar-model.ts";
 import type { JobsModel } from "./layouts/layout-props.ts";
 
-/** Whether a job command applies to a job now (the command registry, with `targetJobId`). */
-export type JobCommandEnabled = (commandId: string, jobId: string) => boolean;
-
-/** Button text and accessible name of each job command. */
-const ACTIONS: Readonly<
-  Record<
-    (typeof JOB_ACTION_COMMAND_IDS)[number] | (typeof JOB_CARD_COMMAND_IDS)[number],
-    { label: string; name: string }
-  >
-> = {
-  "job.answer": { label: "jobs.answer", name: "jobs.answerJob" },
-  "job.cancel": { label: "jobs.cancel", name: "jobs.cancelJob" },
-  "job.resume": { label: "jobs.resume", name: "jobs.resumeJob" },
-  "job.remove": { label: "jobs.remove", name: "jobs.removeJob" },
-  "job.dismissCard": { label: "jobs.dismiss", name: "jobs.dismissJob" },
+/** Button text and accessible name of each core job command drawn as a text button. */
+const ACTIONS: Readonly<Record<string, { readonly text: string; readonly label: string }>> = {
+  "job.showReport": { text: "jobs.report", label: "jobs.reportJob" },
+  "job.reviewPlan": { text: "jobs.reviewPlan", label: "jobs.reviewPlanJob" },
+  "job.dismissCard": { text: "jobs.dismiss", label: "jobs.dismissJob" },
 };
 
+/** A text button's keys: the core's, or those of the module whose job action it is. */
+function actionKeys(id: string): { readonly text: string; readonly label: string } {
+  const module = ENABLED_MODULES.jobActions.find((action) => action.commandId === id);
+  return ACTIONS[id] ?? { text: module?.textKey ?? id, label: module?.labelKey ?? id };
+}
+
+/** The job commands that apply as tile actions; each action's id is its command id. */
 function actions(
   t: TFunction,
-  job: JobDto,
-  ids: readonly (keyof typeof ACTIONS)[],
+  jobId: string,
+  label: string,
+  ids: readonly string[],
   isEnabled: JobCommandEnabled,
-) {
+): readonly TileAction[] {
   return ids
-    .filter((id) => isEnabled(id, job.id))
-    .map((id) => ({ id, label: t(ACTIONS[id].label), name: t(ACTIONS[id].name, { label: job.label }) }));
+    .filter((id) => isEnabled(id, jobId))
+    .map((id) => ({ id, text: t(actionKeys(id).text), label: t(actionKeys(id).label, { label }) }));
 }
 
-/** A job's state in words, e.g. "Running" or "Failed: disk full". */
-function statusText(t: TFunction, job: JobDto): string {
-  if (job.status === "failed" && job.error !== undefined) {
-    return t("jobs.failedWith", { message: reasonText(t, job.error.code) });
+/** What the feature modules add to a job's row after its state (`Modules.jobDetails`). */
+export type JobDetails = (job: JobDto) => readonly string[];
+
+/**
+ * A row's second line: the long label when it says more than the short one on the first line
+ * (`Copy "a.txt" to /work/dst`), the state (with the error or the progress), what the modules add
+ * (`details`), the item worked on, the counts.
+ */
+function rowDetail(
+  t: TFunction,
+  item: JobsBarItem,
+  job: JobDto | undefined,
+  tile: JobTileItem,
+  details: JobDetails,
+): string {
+  const parts = [
+    ...(tile.label === tile.text ? [] : [tile.label]),
+    tileStatus(t, item, job),
+    ...(job === undefined ? [] : details(job)),
+  ];
+  if (job !== undefined && isActiveJob(job)) {
+    const current = job.progress.currentItem;
+    if (current !== undefined) parts.push(formatSegmentDisplay(current.segments.at(-1) ?? current.rootId));
+    const { itemsDone, itemsTotal } = job.progress;
+    if (itemsTotal !== undefined && itemsTotal > 0) {
+      parts.push(t("jobs.itemsCount", { done: itemsDone, total: itemsTotal }));
+    }
   }
-  if (job.status === "interrupted" && job.notResumable !== undefined) return t("jobs.notResumable");
-  return t(`jobs.status.${job.status}`);
+  return parts.join(" · ");
 }
 
-/** A job as the jobs panel and sheet list it: state, progress, the item being worked on, actions. */
-export function jobListItem(t: TFunction, job: JobDto, isEnabled: JobCommandEnabled): JobItem {
-  const fraction = progressFraction(job);
-  const current = job.progress.currentItem;
+/**
+ * A job as a row of the jobs list (owner decision 2026-12-21): its tile as its chip on the jobs
+ * bar draws it (label, colours, fill, Start, Retry or Answer and the X), its details on a second
+ * line, and a plugin task's Report or Review as text buttons there.
+ */
+function jobRow(
+  t: TFunction,
+  item: JobsBarItem,
+  jobs: readonly JobDto[],
+  isEnabled: JobCommandEnabled,
+  details: JobDetails,
+): JobRowItem {
+  const job = jobs.find((known) => known.id === item.jobId);
+  const tile = jobTileItem(t, item, job, isEnabled, false);
   return {
-    id: job.id,
-    label: job.label,
-    status: statusText(t, job),
-    showProgress: isActiveJob(job),
-    ...(fraction === undefined ? {} : { fraction }),
-    ...(current === undefined || !isActiveJob(job)
-      ? {}
-      : { detail: formatSegmentDisplay(current.segments.at(-1) ?? current.rootId) }),
-    actions: actions(t, job, JOB_ACTION_COMMAND_IDS, isEnabled),
+    ...tile,
+    detail: rowDetail(t, item, job, tile, details),
+    actions: actions(t, item.jobId, tile.label, JOB_ROW_EXTRA_COMMAND_IDS, isEnabled),
   };
 }
 
-/** A job as its card in the corner shows it. */
+/** A job's outcome as its card in the corner shows it (failed, a plugin task's report or plan). */
 export function jobCardItem(t: TFunction, job: JobDto, isEnabled: JobCommandEnabled): JobCardItem {
   const fraction = progressFraction(job);
+  const label = jobName(t, job.label);
   return {
     id: job.id,
-    label: job.label,
+    label,
     status: statusText(t, job),
     failed: job.status === "failed" || job.status === "interrupted",
     showProgress: isActiveJob(job),
     ...(fraction === undefined ? {} : { fraction }),
-    actions: actions(t, job, JOB_CARD_COMMAND_IDS, isEnabled),
+    actions: actions(t, job.id, label, JOB_CARD_COMMAND_IDS, isEnabled),
   };
 }
 
-/**
- * A clipboard draft as a job that has not started (owner decision 2026-12-20, MiXplorer): "Copy ·
- * a.txt", "Not started", the primary "Paste here" (disabled where it cannot go) and an X that
- * discards it. Both run clipboard commands on this draft (`targetJobId`).
- */
-function draftActions(t: TFunction, draft: ClipboardDraft, isEnabled: JobCommandEnabled): JobAction[] {
-  const label = draftTitle(t, draft);
+/** The jobs list in two groups: pending, then finished (web-core `jobsPanelList`). */
+export function jobsSections(
+  t: TFunction,
+  jobs: readonly JobDto[],
+  isEnabled: JobCommandEnabled,
+  details: JobDetails,
+): readonly JobsSection[] {
+  const list = jobsPanelList(jobs);
+  const rows = (items: readonly JobsBarItem[]) =>
+    items.map((item) => jobRow(t, item, jobs, isEnabled, details));
   return [
-    {
-      id: "clipboard.paste",
-      label: t("jobs.pasteHere"),
-      name: t("jobs.pasteHereJob", { label }),
-      primary: true,
-      disabled: !isEnabled("clipboard.paste", draft.jobId),
-    },
-    {
-      id: "clipboard.clear",
-      label: t("jobs.discard"),
-      name: t("jobs.discardJob", { label }),
-      icon: "discard",
-    },
+    { title: t("jobs.pendingGroup"), items: rows(list.pending) },
+    { title: t("jobs.finishedGroup"), items: rows(list.finished) },
   ];
 }
 
-function draftListItem(t: TFunction, draft: ClipboardDraft, isEnabled: JobCommandEnabled): JobItem {
-  return {
-    id: draft.jobId,
-    label: draftTitle(t, draft),
-    status: t("jobs.notStarted"),
-    showProgress: false,
-    actions: draftActions(t, draft, isEnabled),
-  };
-}
-
-function draftCardItem(t: TFunction, draft: ClipboardDraft, isEnabled: JobCommandEnabled): JobCardItem {
-  return { ...draftListItem(t, draft, isEnabled), failed: false };
-}
-
-/** The parts of the indicator's and the strip's words: jobs running (and how far), drafts waiting. */
-function summaryParts(t: TFunction, summary: JobsSummary) {
-  const { active: count, waiting, percent } = summary;
-  const waitingText = waiting === 0 ? [] : [t("jobs.waiting", { count: waiting })];
-  if (count === 0) return { running: [], runningText: [], strip: [], waitingText };
-  if (percent === undefined) {
-    return {
-      running: [t("jobs.running", { count })],
-      runningText: [t("jobs.indicatorText", { count })],
-      strip: [t("jobs.stripText", { count })],
-      waitingText,
-    };
-  }
-  return {
-    running: [t("jobs.runningProgress", { count, percent })],
-    runningText: [t("jobs.indicatorTextProgress", { count, percent })],
-    strip: [t("jobs.stripTextProgress", { count, percent })],
-    waitingText,
-  };
-}
-
 /**
- * What the jobs indicator and the phone's strip say: their accessible name ("Jobs, 2 running, 40
- * %, 1 waiting to paste") and their text. Drafts are counted apart from running jobs.
- */
-export function jobsLabels(
-  t: TFunction,
-  summary: JobsSummary,
-): { readonly label: string; readonly text: string; readonly stripText: string } {
-  const parts = summaryParts(t, summary);
-  const said = [...parts.running, ...parts.waitingText];
-  if (said.length === 0) return { label: t("jobs.indicator"), text: t("jobs.indicator"), stripText: "" };
-  const separator = t("jobs.separator");
-  return {
-    label: [t("jobs.indicator"), ...said].join(", "),
-    text: [...parts.runningText, ...parts.waitingText].join(separator),
-    stripText: [...parts.strip, ...parts.waitingText].join(separator),
-  };
-}
-
-/**
- * The jobs as every layout gets them (`LayoutProps.jobs`): the corner's state, the list and the
- * cards, the clipboard drafts waiting to be pasted first in both.
+ * The jobs as every layout gets them (`LayoutProps.jobs`): the jobs row, the jobs button, the list's state, the
+ * list in two groups (pending, then finished; web-core `jobsPanelList`) and the outcome cards of
+ * the desktop's corner. What feature modules put on the list's heading row is added by the shell
+ * (`JobsModel.headingEnd`).
  */
 export function jobsModel(
   t: TFunction,
@@ -171,21 +137,17 @@ export function jobsModel(
   jobs: readonly JobDto[],
   run: JobsModel["run"],
   isEnabled: JobCommandEnabled,
+  details: JobDetails,
 ): JobsModel {
-  const list = jobsPanelList(jobs);
   return {
     open: corner.open,
     pinned: corner.pinned,
     panelId: corner.panelId,
-    summary: corner.summary,
-    items: [
-      ...list.drafts.map((draft) => draftListItem(t, draft, isEnabled)),
-      ...list.jobs.map((job) => jobListItem(t, job, isEnabled)),
-    ],
-    cards: [
-      ...corner.cards.drafts.map((draft) => draftCardItem(t, draft, isEnabled)),
-      ...corner.cards.cards.map((job) => jobCardItem(t, job, isEnabled)),
-    ],
+    ...(corner.focusJobId === undefined ? {} : { focusJobId: corner.focusJobId }),
+    bar: jobsBarModel(t, jobs, corner.lingering, isEnabled),
+    all: jobsButtonModel(t, corner.summary, corner),
+    sections: jobsSections(t, jobs, isEnabled, details),
+    cards: corner.cards.cards.map((job) => jobCardItem(t, job, isEnabled)),
     more: corner.cards.more,
     run,
   };

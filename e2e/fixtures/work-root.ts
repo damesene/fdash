@@ -42,10 +42,11 @@ export async function patchSettings(
 }
 
 /**
- * The settings every test starts with: the server's defaults (`DEFAULT_USER_SETTINGS`). A home
- * folder cannot be removed through the API, so no test sets one.
+ * The settings every test starts with: the server's defaults (`DEFAULT_USER_SETTINGS`), without a
+ * home folder (`null` removes one a test set, API 5.2.0).
  */
 const DEFAULT_SETTINGS = {
+  homeFolder: null,
   theme: "system",
   dateFormat: "locale",
   sizeFormat: "binary",
@@ -56,11 +57,28 @@ const DEFAULT_SETTINGS = {
   defaultSort: { key: "name", dir: "asc" },
   showHidden: false,
   actionBar: { browsing: [], selection: [] },
+  defaultViewers: {},
 };
 
 /** Puts the stored settings back to the defaults (a test may have changed them). */
 export async function resetSettings(request: APIRequestContext): Promise<void> {
   await patchSettings(request, DEFAULT_SETTINGS);
+}
+
+/** The plugin whose settings the plugin settings specs change (`make-e2e-root.mjs`). */
+const SETTINGS_PLUGIN = "e2e-demo";
+
+/** Puts the demo plugin's settings back to their defaults (secrets removed). */
+export async function resetPluginSettings(request: APIRequestContext): Promise<void> {
+  const url = `/api/v1/plugins/${SETTINGS_PLUGIN}/settings`;
+  const current = await request.get(url);
+  if (current.status() !== 200) throw new Error(`Plugin settings not read: ${current.status()}`);
+  const { schema } = (await current.json()) as { schema: { properties: Record<string, unknown> } };
+  const response = await request.patch(url, {
+    headers: { "x-fdash": "1", "if-match": current.headers().etag ?? "" },
+    data: { values: Object.fromEntries(Object.keys(schema.properties).map((key) => [key, null])) },
+  });
+  if (response.status() !== 200) throw new Error(`Plugin settings not reset: ${response.status()}`);
 }
 
 /** Removes every job (clipboard drafts included) through the API, cancelling those still running. */
@@ -85,26 +103,6 @@ export async function clearJobs(request: APIRequestContext): Promise<void> {
   throw new Error("Jobs of earlier tests could not be removed");
 }
 
-/** Removes the saved tab sets and bookmarks of earlier tests through the API. */
-export async function clearUserData(request: APIRequestContext): Promise<void> {
-  const headers = { "x-fdash": "1" };
-  const { tabSets } = (await (await request.get("/api/v1/me/tab-sets")).json()) as {
-    tabSets: { id: string; revision: number }[];
-  };
-  for (const set of tabSets) {
-    const response = await request.delete(`/api/v1/me/tab-sets/${set.id}`, {
-      headers: { ...headers, "if-match": `"${set.revision}"` },
-    });
-    if (response.status() !== 204) throw new Error(`Tab set not removed: ${response.status()}`);
-  }
-  const bookmarks = await request.get("/api/v1/me/bookmarks");
-  const saved = await request.put("/api/v1/me/bookmarks", {
-    headers: { ...headers, "if-match": bookmarks.headers().etag ?? "" },
-    data: { bookmarks: [] },
-  });
-  if (saved.status() !== 200) throw new Error(`Bookmarks not cleared: ${saved.status()}`);
-}
-
 /** Creates `count` files `file-001.txt`, ... in `folder` of the work root (a list that scrolls). */
 export function writeManyFiles(folder: string, count: number): void {
   mkdirSync(join(WORK_ROOT, folder), { recursive: true });
@@ -127,4 +125,59 @@ export function writeLongNames(): void {
   mkdirSync(join(WORK_ROOT, ...deep), { recursive: true });
   writeFileSync(join(WORK_ROOT, ...deep, LONG_FILE_NAME), "long");
   writeFileSync(join(WORK_ROOT, ...deep, "short.txt"), "short");
+}
+
+/** Creates the folder `path` (with its parents) in the work root, e.g. `src/deep/dst`. */
+export function makeWorkFolder(path: string): void {
+  mkdirSync(join(WORK_ROOT, path), { recursive: true });
+}
+
+/** Where tests put files "on the user's computer", outside every root. */
+const COMPUTER = resolve(".test-tmp/e2e-computer");
+
+/** Writes a file of `bytes` bytes on "the user's computer" and returns its absolute path. */
+export function writeComputerFile(name: string, bytes: number): string {
+  mkdirSync(COMPUTER, { recursive: true });
+  const path = join(COMPUTER, name);
+  writeFileSync(path, Buffer.alloc(bytes, 120));
+  return path;
+}
+
+/** The names in a folder of the work root, sorted, temporary upload files (`.fdash-upload-*`) too. */
+export function workNames(folder: string): string[] {
+  return readdirSync(join(WORK_ROOT, folder)).sort();
+}
+
+/**
+ * Files for the viewers in `work/texts`: plain UTF-8, a large file read in parts (580 kB of numbered
+ * lines), text that is not UTF-8, a binary file and a log two viewers open.
+ */
+export function writeViewerFiles(): void {
+  const folder = join(WORK_ROOT, "texts");
+  rmSync(folder, { recursive: true, force: true });
+  mkdirSync(folder);
+  writeFileSync(join(folder, "hello.txt"), "Hello from fdash\nčeština, 日本語\n");
+  const lines = Array.from(
+    { length: 20_000 },
+    (_, index) => `Line ${String(index + 1).padStart(5, "0")} of the large file`,
+  );
+  writeFileSync(join(folder, "large.txt"), `${lines.join("\n")}\n`);
+  writeFileSync(join(folder, "latin1.txt"), Buffer.from([0x63, 0x61, 0x66, 0xe9, 0x20, 0x80, 0x0a]));
+  writeFileSync(join(folder, "binary.txt"), Buffer.from([0x7f, 0x45, 0x4c, 0x46, 0x00, 0x01, 0x02, 0xff]));
+  writeFileSync(join(folder, "app.log"), "2026-12-21 started\n2026-12-21 ready\n");
+  // No viewer opens it: tap or Enter asks "Open with…", which offers Download.
+  writeFileSync(join(folder, "data.bin"), Buffer.from([0, 1, 2, 3]));
+}
+
+/** Enables every plugin a test disabled (Settings, Plugins), so each test starts with all enabled. */
+export async function enablePlugins(request: APIRequestContext): Promise<void> {
+  const plugins = (await (await request.get("/api/v1/plugins")).json()) as {
+    plugins: { id: string; status: string }[];
+  };
+  for (const plugin of plugins.plugins.filter((each) => each.status === "disabled")) {
+    const response = await request.post(`/api/v1/plugins/${plugin.id}/enable`, {
+      headers: { "x-fdash": "1" },
+    });
+    if (response.status() !== 200) throw new Error(`Plugin ${plugin.id} not enabled: ${response.status()}`);
+  }
 }

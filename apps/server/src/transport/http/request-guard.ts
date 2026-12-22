@@ -1,5 +1,5 @@
-import { CSRF_HEADER, CSRF_HEADER_VALUE } from "@fdash/contracts";
-import { type DomainError, domainError } from "@fdash/domain";
+import { CSRF_HEADER, CSRF_HEADER_VALUE } from "@fdash-app/contracts";
+import { type DomainError, domainError } from "@fdash-app/domain";
 
 export interface GuardRequest {
   readonly headers: Readonly<Record<string, string | string[] | undefined>>;

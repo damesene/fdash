@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import type { EntryDto, RootDto, VfsPathDto } from "@fdash/contracts";
+import type { EntryDto, RootDto, VfsPathDto } from "@fdash-app/contracts";
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { renderWithApp } from "../test-support/render.tsx";
@@ -48,8 +48,13 @@ function open(overrides: Partial<FolderPickerProps> = {}) {
         { rootId: "work", segments: ["src"] },
       ]}
       roots={roots}
-      bookmarks={[{ path: { rootId: "work", segments: ["dst"] }, label: "Drop zone" }]}
-      tabSets={[]}
+      groups={[
+        {
+          id: "places",
+          label: "Places",
+          folders: [{ path: { rootId: "work", segments: ["dst"] }, name: "Drop zone" }],
+        },
+      ]}
       onChoose={(path) => void chosen.push(path)}
       onCancel={() => void chosen.push(null)}
       {...overrides}
@@ -65,11 +70,11 @@ const group = (dialog: HTMLElement, name: string) =>
     .map((button) => button.textContent);
 
 describe("FolderPicker", () => {
-  it("starts with open tabs (once each), roots and bookmarks", () => {
+  it("starts with open tabs (once each), roots and the groups modules offer", () => {
     const { dialog } = open();
     expect(group(dialog, "Open tabs")).toEqual(["/work/src"]);
     expect(group(dialog, "Roots")).toEqual(["work", "archive"]);
-    expect(group(dialog, "Bookmarks")).toEqual(["Drop zone"]);
+    expect(group(dialog, "Places")).toEqual(["Drop zone"]);
     expect(within(dialog).queryByRole("button", { name: "Choose this folder" })).toBeNull();
   });
 

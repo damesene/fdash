@@ -1,20 +1,22 @@
 {
-  "name": "@fdash/job-runtime",
+  "name": "@fdash-app/job-runtime",
   "version": "0.0.0",
+  "license": "AGPL-3.0-or-later",
   "private": true,
   "description": "Code executed inside job worker processes.",
   "type": "module",
   "exports": {
     ".": {
-      "@fdash/source": "./src/index.ts",
+      "@fdash-app/source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     }
   },
   "dependencies": {
-    "@fdash/adapters-node": "workspace:*",
-    "@fdash/application": "workspace:*",
-    "@fdash/contracts": "workspace:*",
-    "@fdash/domain": "workspace:*"
+    "@fdash-app/adapters-node": "workspace:*",
+    "@fdash-app/application": "workspace:*",
+    "@fdash-app/contracts": "workspace:*",
+    "@fdash-app/core-api": "workspace:*",
+    "@fdash-app/domain": "workspace:*"
   }
 }

@@ -1,4 +1,4 @@
-import type { VfsPathDto } from "@fdash/contracts";
+import type { VfsPathDto } from "@fdash-app/contracts";
 import type { Layout } from "../layout/layout-policy.ts";
 import { cursorRow as cursorRowOf, type Row } from "../listing/listing-view.ts";
 import type { MenuScope } from "../listing/pointer-policy.ts";
@@ -11,6 +11,7 @@ import {
   type WorkspaceState,
 } from "../workspace/workspace-state.ts";
 import type { Command } from "./command-registry.ts";
+import type { ViewerControls } from "./viewer-controls.ts";
 
 /** What the read-only commands of the desktop UI work on, and the calls that leave the model. */
 export interface BrowseContext {
@@ -27,10 +28,27 @@ export interface BrowseContext {
   readonly rowsOf: (panel: PanelIndex) => readonly Row[] | undefined;
   /** Rows visible at once in the active panel (PageUp and PageDown). */
   readonly pageSize: number;
-  /** Delivers a file to the user (M2: download; viewers come with plugins). */
-  readonly openFile: (path: VfsPathDto) => void;
-  /** Loads a panel's listing again. */
-  readonly refresh: (panel: PanelIndex) => void;
+  /**
+   * Mounts a file a VFS provider opens on Enter (an archive) and shows its root (a failure is
+   * reported where mounts report it); resolves to `false` when no provider opens the file, so
+   * nothing happened (`openFile` then shows it in a viewer).
+   */
+  readonly mountFile: (path: VfsPathDto) => Promise<boolean>;
+  /** The viewers of plugins (View, "Open with…", opening a file); absent before they are known. */
+  readonly viewers?: ViewerControls;
+  /** Downloads a file, an archive too: the Download command never mounts it. */
+  readonly downloadFile: (path: VfsPathDto) => void;
+  /**
+   * Loads a panel's listing again; resolves to whether it loaded (a listing that fails shows its
+   * error where it always does).
+   */
+  readonly refresh: (panel: PanelIndex) => Promise<boolean>;
+  /**
+   * Tells the user that a reload they asked for is done (owner decision 2026-12-21: an info in the
+   * status line, "Reloaded /media/Movies"); `null`: the roots overview. Automatic reloads from
+   * live events never call it.
+   */
+  readonly reloaded?: (location: VfsPathDto | null) => void;
   /** Turns a panel's path bar into a text field (the user types a path). */
   readonly editPath: (panel: PanelIndex) => void;
   /**
@@ -45,6 +63,11 @@ export interface BrowseContext {
   readonly menuScope?: MenuScope;
   /** The tab a tab command acts on (a middle click on a tab header); the active tab without it. */
   readonly targetTabId?: string;
+  /**
+   * An item of a feature module's own list a command acts on, by its id (a bookmark of the
+   * hotlist): a generic target, so the shell knows no module's items (ADR-0031).
+   */
+  readonly targetItem?: string;
   /** Opens the file context menu at the cursor row (Shift+F10, the ContextMenu key). */
   readonly openContextMenu?: () => void;
   /** Opens the Sort menu (`view.sortMenu`, from More when Sort is not one of the bar's icons). */

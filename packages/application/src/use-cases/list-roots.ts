@@ -1,4 +1,4 @@
-import type { Root, UserIdentity } from "@fdash/domain";
+import type { Root, UserIdentity } from "@fdash-app/domain";
 import type { AccessPolicy } from "../ports/access-policy.ts";
 import type { RootRegistry } from "../ports/root-registry.ts";
 

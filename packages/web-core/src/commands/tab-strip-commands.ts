@@ -3,8 +3,9 @@
  * the single layout they walk the one strip holding both panels' tabs.
  */
 import { stripNeighbour, stripTabIds } from "../workspace/single-layout.ts";
-import { activeTab, canOpenTab, findTab, panelOf, type TabState } from "../workspace/workspace-state.ts";
+import { activeTab, canCloseTab, canOpenTab, findTab, type TabState } from "../workspace/workspace-state.ts";
 import type { BrowseCommand, BrowseContext } from "./browse-context.ts";
+import { variant } from "./command-look.ts";
 
 /** Tab ids the tab commands walk: the active panel's, or the whole strip in the single layout. */
 function tabsInReach({ workspace, layout }: BrowseContext): readonly string[] {
@@ -43,13 +44,7 @@ export const TAB_STRIP_COMMANDS: readonly BrowseCommand[] = [
     // tab or a locked one.
     isEnabled: (context) => {
       const tab = targetTab(context);
-      const panel = tab === undefined ? undefined : panelOf(context.workspace, tab.id);
-      return (
-        tab !== undefined &&
-        panel !== undefined &&
-        !tab.locked &&
-        context.workspace.panels[panel].tabs.length > 1
-      );
+      return tab !== undefined && canCloseTab(context.workspace, tab.id);
     },
     run: (context) => {
       const tab = targetTab(context);
@@ -93,6 +88,11 @@ export const TAB_STRIP_COMMANDS: readonly BrowseCommand[] = [
     id: "tab.toggleLock",
     titleKey: "commands.tab.toggleLock",
     icon: "lock",
+    // The menu says what a choice does: "Lock tab", or "Unlock tab" on a locked tab.
+    variants: [
+      variant("tabLocked", { titleKey: "tabMenu.unlock", icon: "unlock" }),
+      variant("!tabLocked", { titleKey: "tabMenu.lock" }),
+    ],
     run: ({ workspace, dispatch }) => {
       const tab = activeTab(workspace);
       dispatch({ type: "setLocked", tabId: tab.id, locked: !tab.locked });

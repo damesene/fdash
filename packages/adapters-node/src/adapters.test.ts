@@ -1,6 +1,6 @@
-import type { CoreEvent } from "@fdash/application";
-import { RecordingLogger } from "@fdash/application/testing";
-import { OWNER_IDENTITY, type RootId, type UserId, unwrap, type VfsPath } from "@fdash/domain";
+import type { CoreEvent } from "@fdash-app/application";
+import { RecordingLogger } from "@fdash-app/application/testing";
+import { OWNER_IDENTITY, type RootId, type UserId, unwrap, type VfsPath } from "@fdash-app/domain";
 import { describe, expect, it } from "vitest";
 import { InProcessEventBus } from "./events/in-process-event-bus.ts";
 import { SingleUserIdentityProvider } from "./identity/single-user-identity-provider.ts";

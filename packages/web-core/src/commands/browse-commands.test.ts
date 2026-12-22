@@ -1,4 +1,4 @@
-import type { EntryDto, VfsPathDto } from "@fdash/contracts";
+import type { EntryDto, VfsPathDto } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
 import {
   entryRows,
@@ -19,8 +19,10 @@ import {
 } from "../workspace/workspace-state.ts";
 import { BROWSE_COMMANDS } from "./browse-commands.ts";
 import type { BrowseContext } from "./browse-context.ts";
+import { commandLook } from "./command-look.ts";
 import { CommandRegistry } from "./command-registry.ts";
 import { navigateIn, parentOf } from "./navigation.ts";
+import { whenLookup } from "./when-context.ts";
 
 const movies: VfsPathDto = { rootId: "media", segments: ["Movies"] };
 
@@ -50,8 +52,17 @@ function setup() {
   let workspace: WorkspaceState = createWorkspace({ panels: ["left", "right"], tabs: ["l1", "r1"] });
   let next = 0;
   const opened: VfsPathDto[] = [];
+  const viewed: string[] = [];
+  const asked: string[] = [];
+  /** Names of files a VFS provider mounts on Enter, and how many viewers open a file. */
+  const mountable = new Set<string>();
+  let viewerCount = 0;
+  const downloaded: VfsPathDto[] = [];
   const refreshed: PanelIndex[] = [];
   const edited: PanelIndex[] = [];
+  const reloaded: (VfsPathDto | null)[] = [];
+  /** Whether the next reloads load; a failed one shows its error in the panel instead. */
+  let loads = true;
   let infos = 0;
   const rowsFor = (location: TabLocation): readonly Row[] | undefined => {
     if (location === null) {
@@ -80,8 +91,24 @@ function setup() {
     tabDefaults: DEFAULT_TAB_DEFAULTS,
     rowsOf: (panel) => rowsFor(activeTab(workspace, panel).location),
     pageSize: 3,
-    openFile: (path) => void opened.push(path),
-    refresh: (panel) => void refreshed.push(panel),
+    mountFile: async (path) => {
+      if (!mountable.has(JSON.stringify(path.segments.at(-1)))) return false;
+      opened.push(path);
+      return true;
+    },
+    viewers: {
+      count: () => viewerCount,
+      view: (_path, name) => void viewed.push(name),
+      chooseViewer: (_path, name) => void asked.push(name),
+      shown: () => null,
+      close: () => undefined,
+    },
+    downloadFile: (path) => void downloaded.push(path),
+    refresh: async (panel) => {
+      refreshed.push(panel);
+      return loads;
+    },
+    reloaded: (location) => void reloaded.push(location),
     editPath: (panel) => void edited.push(panel),
     showInfo: () => {
       infos += 1;
@@ -90,7 +117,28 @@ function setup() {
   const run = async (...ids: string[]) => {
     for (const id of ids) await registry.execute(id, context());
   };
-  return { registry, context, run, state: () => workspace, opened, refreshed, edited, infos: () => infos };
+  const failReloads = () => {
+    loads = false;
+  };
+  return {
+    registry,
+    context,
+    run,
+    state: () => workspace,
+    opened,
+    viewed,
+    asked,
+    mountable,
+    setViewerCount: (count: number) => {
+      viewerCount = count;
+    },
+    downloaded,
+    refreshed,
+    edited,
+    reloaded,
+    failReloads,
+    infos: () => infos,
+  };
 }
 
 describe("browse commands", () => {
@@ -107,11 +155,50 @@ describe("browse commands", () => {
     expect(activeTab(state())).toMatchObject({ location: null, cursor: "media" });
   });
 
-  it("downloads a file opened with Enter", async () => {
-    const { run, opened, context } = setup();
+  it("Download downloads the cursor file and never opens it, an archive neither", async () => {
+    const { run, opened, downloaded, context } = setup();
+    context().dispatch({ type: "navigate", location: movies });
+    await run("cursor.last", "entry.download");
+    expect(downloaded).toEqual([{ rootId: "media", segments: ["Movies", "d.mkv"] }]);
+    expect(opened).toEqual([]);
+  });
+
+  it("Download applies to one file only: a marked file, never a folder or several items", async () => {
+    const { run, registry, downloaded, context } = setup();
+    context().dispatch({ type: "navigate", location: movies });
+    await run("cursor.last");
+    context().dispatch({ type: "select", names: ["a.mkv", "b.mkv"], mode: "replace" });
+    expect(registry.isEnabled("entry.download", context())).toBe(false);
+    context().dispatch({ type: "select", names: ["b.mkv"], mode: "replace" });
+    await run("entry.download");
+    expect(downloaded).toEqual([{ rootId: "media", segments: ["Movies", "b.mkv"] }]);
+    context().dispatch({ type: "select", names: [], mode: "replace" });
+    context().dispatch({ type: "navigate", location: { rootId: "media", segments: [] } });
+    context().dispatch({ type: "setCursor", name: "Movies" });
+    expect(registry.isEnabled("entry.download", context())).toBe(false);
+  });
+
+  it("Enter mounts a file a provider opens, else shows it in its default viewer, never downloading", async () => {
+    const { run, opened, viewed, asked, mountable, setViewerCount, downloaded, context } = setup();
+    context().dispatch({ type: "navigate", location: movies });
+    setViewerCount(2);
+    await run("cursor.last", "entry.open");
+    expect(viewed).toEqual(["d.mkv"]);
+    mountable.add(JSON.stringify("d.mkv"));
+    await run("entry.open");
+    expect(opened).toEqual([{ rootId: "media", segments: ["Movies", "d.mkv"] }]);
+    expect(viewed).toEqual(["d.mkv"]);
+    expect(asked).toEqual([]);
+    expect(downloaded).toEqual([]);
+  });
+
+  it("Enter on a file no viewer opens asks how to open it (Open with offers Download)", async () => {
+    const { run, viewed, asked, downloaded, context } = setup();
     context().dispatch({ type: "navigate", location: movies });
     await run("cursor.last", "entry.open");
-    expect(opened).toEqual([{ rootId: "media", segments: ["Movies", "d.mkv"] }]);
+    expect(asked).toEqual(["d.mkv"]);
+    expect(viewed).toEqual([]);
+    expect(downloaded).toEqual([]);
   });
 
   it("moves the cursor by pages and to the ends", async () => {
@@ -249,6 +336,41 @@ describe("browse commands", () => {
     expect(activeTab(state())).toMatchObject({ showHidden: true, sort: { key: "size", dir: "desc" } });
     expect(refreshed).toEqual([0]);
     expect(edited).toEqual([0]);
+  });
+
+  it("says a reload is done with the folder reloaded, and says nothing when it fails", async () => {
+    const { run, refreshed, reloaded, failReloads } = setup();
+    await run("view.refresh");
+    expect(reloaded).toEqual([null]);
+    await run("cursor.down", "entry.open", "entry.open", "view.refresh");
+    expect(reloaded).toEqual([null, movies]);
+    failReloads();
+    await run("view.refresh");
+    expect(refreshed).toEqual([0, 0, 0]);
+    expect(reloaded).toEqual([null, movies]);
+  });
+
+  it("names the hidden-files and lock toggles by what they do now (variants)", async () => {
+    const { run, registry, context } = setup();
+    const look = (id: string) =>
+      commandLook(
+        registry.get(id),
+        id,
+        whenLookup({ ...context(), isWritable: () => true, requestAction: () => undefined }),
+      );
+    expect(look("view.toggleHidden")).toMatchObject({
+      titleKey: "commands.view.toggleHidden",
+      icon: "showHidden",
+    });
+    expect(look("tab.toggleLock")).toMatchObject({ titleKey: "tabMenu.lock", icon: "lock" });
+    await run("view.toggleHidden", "tab.toggleLock");
+    expect(look("view.toggleHidden")).toMatchObject({
+      titleKey: "commands.view.hideHidden",
+      icon: "hideHidden",
+    });
+    expect(look("tab.toggleLock")).toMatchObject({ titleKey: "tabMenu.unlock", icon: "unlock" });
+    // Lists of every command (the shortcuts page) show the command's own title.
+    expect(commandLook(registry.get("tab.toggleLock"), "x").titleKey).toBe("commands.tab.toggleLock");
   });
 
   it("does not extend a selection in the roots overview", async () => {

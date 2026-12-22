@@ -54,6 +54,6 @@ Electron's availability of `node:sqlite` is checked when desktop work starts (AD
 ## Consequences
 
 - Every dependency upgrade is a deliberate change of this table.
-- Workspace packages publish TypeScript source through the custom export condition `@fdash/source`
-  (used by Vitest, Vite and `node --conditions=@fdash/source` in development) and compiled `dist`
+- Workspace packages publish TypeScript source through the custom export condition `@fdash-app/source`
+  (used by Vitest, Vite and `node --conditions=@fdash-app/source` in development) and compiled `dist`
   for production. How `dist` is produced is ADR-0009.

@@ -1,19 +1,5 @@
-import {
-  type ConflictPolicyDto,
-  formatPathText,
-  type JobDto,
-  type PathSegmentDto,
-  type VfsPathDto,
-} from "@fdash/contracts";
-import type {
-  ActionItem,
-  CallOptions,
-  ClientResult,
-  CoreClient,
-  CoreClientError,
-  FileAction,
-  UploadFile,
-} from "@fdash/web-core";
+import type { ConflictPolicyDto, JobDto, PathSegmentDto, VfsPathDto } from "@fdash-app/contracts";
+import type { CallOptions, ClientResult, CoreClient, FileAction } from "@fdash-app/web-core";
 
 /** What the user filled in the dialog of an action. */
 export interface ActionInput {
@@ -22,22 +8,9 @@ export interface ActionInput {
   readonly name?: PathSegmentDto;
   /** Where a transfer goes when the user changed the target (already resolved to a folder). */
   readonly targetDir?: VfsPathDto;
-  /** What a drop does: the button chosen in the action dialog. */
-  readonly mode?: "copy" | "move";
 }
 
-/**
- * Items dropped on a tab or the other panel (brief 11.5 "drag to tab"): the action dialog asks
- * "Copy here" or "Move here"; moving is offered only when the items may leave their folder.
- */
-export interface DropAction {
-  readonly kind: "drop";
-  readonly items: readonly ActionItem[];
-  readonly targetDir: VfsPathDto;
-  readonly canMove: boolean;
-}
-
-export type DialogAction = Exclude<FileAction, { readonly kind: "upload" }> | DropAction;
+export type DialogAction = Exclude<FileAction, { readonly kind: "upload" }>;
 
 /**
  * Prepares the plan of an action on the core and submits it as a job (brief 9: plan, then execute).
@@ -77,16 +50,6 @@ function preparePlan(client: CoreClient, action: DialogAction, input: ActionInpu
         },
         options,
       );
-    case "drop":
-      return client.transferPlan(
-        {
-          kind: input.mode ?? "copy",
-          sources: action.items.map((item) => item.path),
-          targetDir: action.targetDir,
-          conflictPolicy: input.conflictPolicy ?? "ask",
-        },
-        options,
-      );
     case "mkdir":
       return client.mkdirPlan({ parent: action.parent, name: input.name ?? "" }, options);
     case "rename":
@@ -94,32 +57,4 @@ function preparePlan(client: CoreClient, action: DialogAction, input: ActionInpu
     case "delete":
       return client.deletePlan({ paths: action.items.map((item) => item.path) }, options);
   }
-}
-
-export interface UploadOutcome {
-  readonly uploaded: number;
-  /** Files whose name exists already (asked about with `fail`). */
-  readonly conflicts: readonly UploadFile[];
-  readonly errors: readonly { readonly name: string; readonly error: CoreClientError }[];
-}
-
-/** Uploads files one after another; existing names are collected for the user to decide. */
-export async function uploadFiles(
-  client: CoreClient,
-  dir: VfsPathDto,
-  files: readonly UploadFile[],
-  conflict: "fail" | "overwrite" | "rename" | "skip",
-): Promise<UploadOutcome> {
-  let uploaded = 0;
-  const conflicts: UploadFile[] = [];
-  const errors: { name: string; error: CoreClientError }[] = [];
-  if (conflict === "skip") return { uploaded, conflicts, errors };
-  for (const file of files) {
-    const result = await client.upload(formatPathText(dir), file, conflict);
-    if (result.ok) uploaded += 1;
-    else if (result.error.kind === "api" && result.error.code === "ALREADY_EXISTS" && conflict === "fail") {
-      conflicts.push(file);
-    } else errors.push({ name: file.name, error: result.error });
-  }
-  return { uploaded, conflicts, errors };
 }

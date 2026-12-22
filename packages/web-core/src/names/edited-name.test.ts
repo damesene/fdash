@@ -1,4 +1,4 @@
-import { formatSegmentDisplay } from "@fdash/contracts";
+import { formatSegmentDisplay } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
 import { editableName, parseEditedName, sameSegment } from "./edited-name.ts";
 

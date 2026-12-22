@@ -1,8 +1,9 @@
-import { formatPathText } from "@fdash/contracts";
-import { Button, DetailList, DialogActions, Modal } from "@fdash/ui-kit";
-import type { SelectionInfo } from "@fdash/web-core";
+import { formatPathText } from "@fdash-app/contracts";
+import { Button, DetailList, Modal } from "@fdash-app/ui-kit";
+import { resolveFileType, type SelectionInfo } from "@fdash-app/web-core";
 import { useTranslation } from "react-i18next";
 import type { Formatters } from "../features/panel/format.ts";
+import { useFileTypes } from "../features/plugins/use-file-types.ts";
 
 export interface InfoSheetProps {
   readonly info: SelectionInfo;
@@ -17,11 +18,14 @@ export interface InfoSheetProps {
  */
 export function InfoSheet({ info, formats, onClose }: InfoSheetProps) {
   const { t } = useTranslation();
+  const fileTypes = useFileTypes();
   const rows: (readonly [string, string])[] = [];
   if (info.kind === "one") {
     const { item } = info;
     rows.push([t("info.name"), item.name], [t("info.path"), formatPathText(item.path)]);
-    rows.push([t("info.type"), t(`info.types.${item.type}`)]);
+    // A file's type is the one a plugin declares (its title, OQ-7), else the core's kind.
+    const fileType = item.kind === "file" ? resolveFileType(item.name, fileTypes) : undefined;
+    rows.push([t("info.type"), fileType?.title ?? t(`info.types.${item.type}`)]);
     if (item.size !== undefined) rows.push([t("info.size"), formats.size(item.size)]);
     if (item.childCount !== undefined) {
       rows.push([
@@ -39,13 +43,16 @@ export function InfoSheet({ info, formats, onClose }: InfoSheetProps) {
     if (info.folder !== null) rows.push([t("info.path"), formatPathText(info.folder)]);
   }
   return (
-    <Modal title={t("info.title")} onClose={onClose}>
-      <DetailList items={rows} />
-      <DialogActions>
+    <Modal
+      title={t("info.title")}
+      onClose={onClose}
+      actions={
         <Button data-autofocus onClick={onClose}>
           {t("info.close")}
         </Button>
-      </DialogActions>
+      }
+    >
+      <DetailList items={rows} />
     </Modal>
   );
 }

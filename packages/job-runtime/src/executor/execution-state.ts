@@ -1,4 +1,4 @@
-import type { VfsProvider } from "@fdash/application";
+import type { VfsProvider } from "@fdash-app/application";
 import {
   type DomainError,
   domainError,
@@ -12,7 +12,7 @@ import {
   type Result,
   type StepRef,
   type VfsPath,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 import { ConflictResolver } from "./conflict-resolver.ts";
 import { ProgressTracker } from "./progress-tracker.ts";
 import type { ExecutionInput } from "./types.ts";
@@ -32,14 +32,20 @@ export class ExecutionState {
     this.conflicts = new ConflictResolver(this);
   }
 
-  /** The provider of a path's root. Paths inside mounted archives need plugins (M5). */
+  /**
+   * The provider of a path's root. A mounted root (an archive) was opened before the plan ran
+   * (`input.mounts`); it is read-only, so writing into it fails with `ROOT_READ_ONLY`.
+   */
   provider(path: VfsPath): Result<VfsProvider, DomainError> {
     if (path.mount !== undefined) {
-      return err(
-        domainError("UNSUPPORTED", "Files inside archives cannot be changed or copied yet", {
-          path: path.toString(),
-        }),
-      );
+      const mounted = this.input.mounts?.get(path.rootKey);
+      return mounted === undefined
+        ? err(
+            domainError("UNSUPPORTED", "This job cannot open the archive this path is in", {
+              path: path.toString(),
+            }),
+          )
+        : ok(mounted);
     }
     return this.input.roots.provider(path.rootId);
   }

@@ -1,5 +1,5 @@
-import type { JobDto, VfsPathDto } from "@fdash/contracts";
-import type { ClipboardActions, ClipboardDraft, CoreClientError, DraftMode } from "@fdash/web-core";
+import type { JobDto, JobLabelDto, VfsPathDto } from "@fdash-app/contracts";
+import type { ClipboardActions, ClipboardDraft, CoreClientError, DraftMode } from "@fdash-app/web-core";
 import { useQueryClient } from "@tanstack/react-query";
 import { useMemo, useRef, useState } from "react";
 import { useCoreClient } from "../core-client-context.tsx";
@@ -15,8 +15,8 @@ export interface DraftChoiceRequest {
 export interface ClipboardEvents {
   /** Items went to the clipboard (a new or an extended draft): the selection did its job. */
   readonly onStored: (mode: DraftMode, count: number) => void;
-  /** A paste started as a job (its label). */
-  readonly onPasted: (label: string) => void;
+  /** A paste started as a job (its label, which the app renders). */
+  readonly onPasted: (label: JobLabelDto) => void;
   readonly onFailed: (error: CoreClientError) => void;
 }
 
@@ -53,10 +53,17 @@ export function useClipboard(events: ClipboardEvents) {
             jobsQueryKey,
             jobs.map((job) => (job.id === draftId && job.status === "draft" ? result.value : job)),
           );
-        stored(result.value, result.value.draft?.mode ?? "copy", sources.length);
+        const draft = result.value.draft;
+        stored(result.value, draft?.kind === "transfer" ? draft.mode : "copy", sources.length);
       },
       pasteDraft: async (draftId, targetDir) => {
         const result = await client.pasteDraft(draftId, { targetDir, conflictPolicy: "ask" });
+        if (!result.ok) return latest.current.onFailed(result.error);
+        rememberJob(queryClient, result.value);
+        latest.current.onPasted(result.value.label);
+      },
+      startDraft: async (draftId, targetDir) => {
+        const result = await client.startDraft(draftId, { targetDir });
         if (!result.ok) return latest.current.onFailed(result.error);
         rememberJob(queryClient, result.value);
         latest.current.onPasted(result.value.label);

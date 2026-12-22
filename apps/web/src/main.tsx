@@ -12,7 +12,7 @@ import { registerServiceWorker } from "./infrastructure/service-worker-registrat
 import { sessionStore } from "./infrastructure/session-storage.ts";
 import { watchServerVersions } from "./infrastructure/version-watcher.ts";
 import { BrowserEventStream, eventsUrl } from "./infrastructure/ws-event-stream.ts";
-import "@fdash/ui-kit/theme.css";
+import "@fdash-app/ui-kit/theme.css";
 
 // Transitional: removed when every component is migrated to ui-kit primitives (docs/progress/m4-plan.md item 10).
 

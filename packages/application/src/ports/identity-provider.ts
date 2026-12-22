@@ -1,4 +1,4 @@
-import type { DomainError, Result, UserIdentity } from "@fdash/domain";
+import type { DomainError, Result, UserIdentity } from "@fdash-app/domain";
 
 /**
  * What the transport knows about a request, without framework types. A desktop transport may pass

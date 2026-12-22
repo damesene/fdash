@@ -4,6 +4,8 @@
  */
 
 import { isParentName } from "../listing/parent-row-name.ts";
+import { leaveMounts } from "./mounts.ts";
+import { replaceTabs, restoreTabs } from "./tab-replace.ts";
 import { trailAfter } from "./trail.ts";
 import {
   canOpenTab,
@@ -48,6 +50,8 @@ function withTrails(before: WorkspaceState, after: WorkspaceState): WorkspaceSta
     const tabs = panel.tabs.map((tab) => {
       const old = previous.get(tab.id);
       if (old === undefined || old === tab || sameLocation(old.location, tab.location)) return tab;
+      // The action set the trail itself (`navigate` with `freshTrail`).
+      if (tab.trail !== old.trail) return tab;
       changed = true;
       return { ...tab, trail: trailAfter(old.trail, tab.location) };
     });
@@ -112,20 +116,10 @@ function reduce(state: WorkspaceState, action: WorkspaceAction): WorkspaceState 
         return { ...panel, tabs, activeTabId: copy.id };
       });
     }
-    case "replaceTabs": {
-      const ids = [...action.panels[0], ...action.panels[1]].map((tab) => tab.id);
-      if (new Set([...ids, ...action.emptyIds]).size !== ids.length + 2) return state;
-      const fill = (index: PanelIndex): PanelState => {
-        const wanted = action.panels[index];
-        const tabs =
-          wanted.length > 0
-            ? wanted.map((tab) => createTab(tab.id, tab.location, action.defaults))
-            : [createTab(action.emptyIds[index], null, action.defaults)];
-        const first = tabs[0] ?? createTab(action.emptyIds[index], null, action.defaults);
-        return { ...state.panels[index], tabs, activeTabId: first.id };
-      };
-      return { panels: [fill(0), fill(1)], activePanel: 0 };
-    }
+    case "replaceTabs":
+      return replaceTabs(state, action);
+    case "restoreTabs":
+      return restoreTabs(state, action);
     case "activateTab": {
       const panelIndex = panelOf(state, action.tabId);
       if (panelIndex === undefined) return state;
@@ -143,6 +137,7 @@ function reduce(state: WorkspaceState, action: WorkspaceAction): WorkspaceState 
           history: { back: pushLimited(tab.history.back, tab.location), forward: [] },
           selection: [],
           cursor: action.cursor ?? null,
+          ...(action.freshTrail === true ? { trail: action.location } : {}),
         };
       });
     case "back":
@@ -175,13 +170,18 @@ function reduce(state: WorkspaceState, action: WorkspaceAction): WorkspaceState 
           cursor: null,
         };
       });
-    case "setCursor":
-      return updateActiveTab(state, (tab) =>
+    case "setCursor": {
+      const move = (tab: TabState): TabState =>
         tab.cursor === action.name ||
         (tab.cursor !== null && action.name !== null && sameName(tab.cursor, action.name))
           ? tab
-          : { ...tab, cursor: action.name },
-      );
+          : { ...tab, cursor: action.name };
+      const { tabId } = action;
+      if (tabId === undefined) return updateActiveTab(state, move);
+      const panelIndex = panelOf(state, tabId);
+      if (panelIndex === undefined) return state;
+      return updatePanel(state, panelIndex, (panel) => updateTab(panel, tabId, move));
+    }
     case "select": {
       const select = (tab: TabState): TabState => {
         const selection = applySelection(tab.selection, action.names, action.mode);
@@ -242,6 +242,8 @@ function reduce(state: WorkspaceState, action: WorkspaceAction): WorkspaceState 
         ),
       );
     }
+    case "leaveMounts":
+      return leaveMounts(state, action.roots);
     case "swapPanels":
       // Panels keep their ids and positions; their contents change places, and focus stays on the
       // same side.

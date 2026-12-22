@@ -6,6 +6,7 @@ export {
   type DeviceSettings,
   decodeDeviceSettings,
   encodeDeviceSettings,
+  mouseSettings,
   type NewTabStart,
   type StoredDeviceSettings,
 } from "./device-settings.ts";

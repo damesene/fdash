@@ -1,34 +1,30 @@
-import { type DeviceSettings, tabSetOf } from "@fdash/web-core";
+import type { DeviceSettings, UploadFile } from "@fdash-app/web-core";
 import type { TFunction } from "i18next";
 import { useState } from "react";
-import { errorText, failureText } from "../errors/error-text.ts";
+import { failureText } from "../errors/error-text.ts";
 import type { SettingsDraft } from "../settings/settings-draft.ts";
 import type { SettingsPatch, useSaveSettings } from "../settings/use-settings.ts";
-import type { useUserDataActions } from "../user-data/use-user-data.ts";
-import type { WorkspaceStore } from "../workspace/workspace-store.ts";
-
-/** The tab set name dialog's state: saving, or the error of the last attempt. */
-export interface SavingTabSet {
-  readonly busy: boolean;
-  readonly error: string | null;
-}
+import type { PostMessage } from "./use-status-messages.ts";
 
 /**
- * The settings dialog, the keyboard shortcuts and action bar pages and the tab set name dialog: whether they are
- * open, and what saving them does (device settings stay on the device; user settings and tab sets go to the core).
+ * The settings dialog and the keyboard shortcuts, action bar, plugins and file types pages, and About: whether they are
+ * open, and what saving them does (device settings stay on the device; user settings go to the core).
  */
 export function useShellDialogActions(options: {
   readonly t: TFunction;
-  readonly store: WorkspaceStore;
   readonly save: ReturnType<typeof useSaveSettings>;
-  readonly userData: ReturnType<typeof useUserDataActions>;
   readonly saveDeviceSettings: (settings: DeviceSettings) => void;
-  readonly setNotice: (notice: string) => void;
+  readonly setNotice: PostMessage;
+  /** Lets the user choose files (`Platform.pickFiles`): the plugins page's package. */
+  readonly pickFiles: () => Promise<readonly UploadFile[]>;
 }) {
-  const { t, store, save, userData, setNotice } = options;
+  const { t, save, setNotice } = options;
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [actionBarOpen, setActionBarOpen] = useState(false);
+  const [aboutOpen, setAboutOpen] = useState(false);
+  const [pluginsOpen, setPluginsOpen] = useState(false);
+  const [fileTypesOpen, setFileTypesOpen] = useState(false);
   // The settings dialog's unsaved edits while a page opened from it is shown (M4-10).
   const [settingsDraft, setSettingsDraft] = useState<SettingsDraft | null>(null);
   const closeSettings = () => {
@@ -39,18 +35,6 @@ export function useShellDialogActions(options: {
   const backToSettings = () => {
     if (settingsDraft !== null) setSettingsOpen(true);
   };
-  const [savingTabSet, setSavingTabSet] = useState<SavingTabSet | null>(null);
-
-  const saveTabSet = (name: string) => {
-    setSavingTabSet({ busy: true, error: null });
-    void userData.saveTabSet(name, tabSetOf(store.getState()).panels).then((error) => {
-      if (error === null) {
-        setSavingTabSet(null);
-        setNotice(t("tabSets.saved", { name }));
-      } else setSavingTabSet({ busy: false, error: errorText(t, error) });
-    });
-  };
-
   const saveSettings = (patch: SettingsPatch, device: DeviceSettings) => {
     options.saveDeviceSettings(device);
     if (Object.keys(patch).length === 0) {
@@ -63,7 +47,7 @@ export function useShellDialogActions(options: {
         closeSettings();
         setNotice(outcome === "saved" ? t("settings.saved") : t("settings.conflictRetried"));
       },
-      onError: (error) => setNotice(t("settings.failed", { message: failureText(t, error) })),
+      onError: (error) => setNotice(t("settings.failed", { message: failureText(t, error) }), "error"),
     });
   };
 
@@ -74,7 +58,7 @@ export function useShellDialogActions(options: {
         close();
         setNotice(outcome === "saved" ? saved : t("settings.conflictRetried"));
       },
-      onError: (error) => setNotice(t("settings.failed", { message: failureText(t, error) })),
+      onError: (error) => setNotice(t("settings.failed", { message: failureText(t, error) }), "error"),
     });
   };
 
@@ -128,15 +112,38 @@ export function useShellDialogActions(options: {
       backToSettings();
     },
     saveActionBar,
+    pluginsOpen,
+    /** The settings dialog gives way to the plugins page and comes back after it. */
+    openPlugins: (draft: SettingsDraft) => {
+      setSettingsDraft(draft);
+      setSettingsOpen(false);
+      setPluginsOpen(true);
+    },
+    closePlugins: () => {
+      setPluginsOpen(false);
+      backToSettings();
+    },
+    fileTypesOpen,
+    /** The settings dialog gives way to the file types page and comes back after it. */
+    openFileTypes: (draft: SettingsDraft) => {
+      setSettingsDraft(draft);
+      setSettingsOpen(false);
+      setFileTypesOpen(true);
+    },
+    closeFileTypes: () => {
+      setFileTypesOpen(false);
+      backToSettings();
+    },
+    pickFiles: options.pickFiles,
+    notify: setNotice,
     openSettings: () => {
       setSettingsDraft(null);
       setSettingsOpen(true);
     },
     closeSettings,
     saveSettings,
-    savingTabSet,
-    askTabSetName: () => setSavingTabSet({ busy: false, error: null }),
-    closeTabSet: () => setSavingTabSet(null),
-    saveTabSet,
+    aboutOpen,
+    openAbout: () => setAboutOpen(true),
+    closeAbout: () => setAboutOpen(false),
   };
 }

@@ -1,4 +1,4 @@
-import type { DomainError, Entry, Result, UserIdentity, VfsPath } from "@fdash/domain";
+import type { DomainError, Entry, Result, UserIdentity, VfsPath } from "@fdash-app/domain";
 import { type ReadDeps, readableProvider } from "./read-access.ts";
 
 /** Metadata of one item (a final symlink is not followed). */

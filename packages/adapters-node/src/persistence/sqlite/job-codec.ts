@@ -1,4 +1,5 @@
-import { PathSegmentSchema, VfsPathSchema } from "@fdash/contracts";
+import { PathSegmentSchema, VfsPathSchema } from "@fdash-app/contracts";
+import { fromPathDto, operationFromDto, operationToDto, toPathDto } from "@fdash-app/core-api/wire";
 import {
   createPlan,
   type DomainError,
@@ -6,7 +7,6 @@ import {
   domainError,
   err,
   isDomainErrorCode,
-  type JobDraft,
   type JobProgress,
   type JobResult,
   type JobTask,
@@ -15,11 +15,9 @@ import {
   type Plan,
   type PlanId,
   type Result,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 import { z } from "zod";
 import { defineVersionedFormat, type VersionedFormat } from "../../storage/versioned-format.ts";
-import { fromPathDto, toPathDto } from "../../wire/path-dto.ts";
-import { operationFromDto, operationToDto, pathsFromDto } from "../../wire/plan-dto.ts";
 
 /*
  * The JSON columns of the `jobs` table (brief 10.3, ADR-0018). Each is a versioned format of its
@@ -27,7 +25,8 @@ import { operationFromDto, operationToDto, pathsFromDto } from "../../wire/plan-
  * lone surrogates in JSON or SQLite (G15). These shapes belong to this adapter, not to the wire.
  */
 
-const ConflictPolicy = z.enum(["ask", "overwrite", "skip", "rename", "overwriteIfNewer"]);
+/** Conflict policies as stored (also by `draft-codec.ts`). */
+export const ConflictPolicy = z.enum(["ask", "overwrite", "skip", "rename", "overwriteIfNewer"]);
 
 const StoredOperationSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("mkdir"), path: VfsPathSchema }),
@@ -72,12 +71,35 @@ const StoredErrorSchema = z.object({
   details: z.record(z.string(), z.json()).optional(),
 });
 
-const StoredDraftSchema = z.object({ mode: z.enum(["copy", "cut"]), sources: z.array(VfsPathSchema) });
-const StoredTaskSchema = z.object({ pluginId: z.string(), taskName: z.string(), input: z.json() });
+const StoredTaskSchema = z.object({
+  pluginId: z.string(),
+  taskName: z.string(),
+  input: z.json(),
+  /** Version 2 (OQ-5); `""` for tasks stored before, so they restart with the installed version. */
+  pluginVersion: z.string(),
+});
 const StoredResultSchema = z.object({
   planId: z.string().optional(),
   itemsSkipped: z.int().nonnegative().optional(),
   warnings: z.array(z.string()).optional(),
+  /** Version 2: the summary of a plugin task's report (the rows are in `job_reports`). */
+  report: z.object({ title: z.string().optional(), rows: z.int().nonnegative() }).optional(),
+});
+
+const StoredReportSchema = z.object({
+  title: z.string().optional(),
+  columns: z.array(
+    z.object({ id: z.string(), title: z.string(), kind: z.enum(["text", "number", "date", "badge"]) }),
+  ),
+  rows: z.array(z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()]))),
+});
+
+/** The `report_json` column of `job_reports`. */
+export const REPORT_FORMAT = defineVersionedFormat({
+  name: "job-report",
+  schema: StoredReportSchema,
+  currentVersion: 1,
+  migrations: {},
 });
 
 export const PLAN_FORMAT = defineVersionedFormat({
@@ -98,23 +120,23 @@ export const ERROR_FORMAT = defineVersionedFormat({
   currentVersion: 1,
   migrations: {},
 });
-export const DRAFT_FORMAT = defineVersionedFormat({
-  name: "job-draft",
-  schema: StoredDraftSchema,
-  currentVersion: 1,
-  migrations: {},
-});
 export const TASK_FORMAT = defineVersionedFormat({
   name: "job-task",
   schema: StoredTaskSchema,
-  currentVersion: 1,
-  migrations: {},
+  currentVersion: 2,
+  migrations: {
+    // 1 -> 2: the plugin version a task was started with is unknown for older tasks.
+    1: (document) => ({ ...document, pluginVersion: "" }),
+  },
 });
 export const RESULT_FORMAT = defineVersionedFormat({
   name: "job-result",
   schema: StoredResultSchema,
-  currentVersion: 1,
-  migrations: {},
+  currentVersion: 2,
+  migrations: {
+    // 1 -> 2: `report` is new and optional; older results have none.
+    1: (document) => document,
+  },
 });
 
 /** Encodes a value of a format as JSON text for its column. */
@@ -143,15 +165,40 @@ export function planToStored(plan: Plan): StoredPlan {
     id: plan.id,
     title: plan.title,
     origin: plan.origin,
-    operations: plan.operations.map(operationToDto),
+    operations: plan.operations.map(operationToStored),
     conflictPolicy: plan.conflictPolicy,
   };
+}
+
+type StoredOperation = z.output<typeof StoredOperationSchema>;
+
+/** The stored form keeps `writeFile` content, which the wire form leaves out (P-13). */
+function operationToStored(operation: Operation): StoredOperation {
+  return operation.type === "writeFile"
+    ? {
+        type: "writeFile",
+        path: toPathDto(operation.path),
+        contentBase64: Buffer.from(operation.content).toString("base64"),
+      }
+    : (operationToDto(operation) as Exclude<StoredOperation, { type: "writeFile" }>);
+}
+
+function operationFromStored(stored: StoredOperation): Result<Operation, DomainError> {
+  if (stored.type !== "writeFile") return operationFromDto(stored);
+  const at = fromPathDto(stored.path);
+  return at.ok
+    ? ok({
+        type: "writeFile",
+        path: at.value,
+        content: new Uint8Array(Buffer.from(stored.contentBase64, "base64")),
+      })
+    : at;
 }
 
 export function planFromStored(stored: StoredPlan): Result<Plan, string> {
   const operations: Operation[] = [];
   for (const operation of stored.operations) {
-    const decoded = operationFromDto(operation);
+    const decoded = operationFromStored(operation);
     if (!decoded.ok) return err(`job-plan: ${decoded.error.message}`);
     operations.push(decoded.value);
   }
@@ -203,19 +250,13 @@ export function errorFromStored(stored: z.output<typeof StoredErrorSchema>): Dom
   return domainError(code, stored.message, stored.details);
 }
 
-export function draftToStored(draft: JobDraft): z.output<typeof StoredDraftSchema> {
-  return { mode: draft.mode, sources: draft.sources.map(toPathDto) };
-}
-
-export function draftFromStored(stored: z.output<typeof StoredDraftSchema>): Result<JobDraft, string> {
-  const sources = pathsFromDto(stored.sources);
-  return sources.ok
-    ? ok({ mode: stored.mode, sources: sources.value })
-    : err(`job-draft: ${sources.error.message}`);
-}
-
 export function taskToStored(task: JobTask): z.output<typeof StoredTaskSchema> {
-  return { pluginId: task.pluginId, taskName: task.taskName, input: task.input as z.core.util.JSONType };
+  return {
+    pluginId: task.pluginId,
+    taskName: task.taskName,
+    input: task.input as z.core.util.JSONType,
+    pluginVersion: task.pluginVersion,
+  };
 }
 
 export function taskFromStored(stored: z.output<typeof StoredTaskSchema>): JobTask {
@@ -227,6 +268,7 @@ export function resultToStored(result: JobResult): z.output<typeof StoredResultS
     ...(result.planId === undefined ? {} : { planId: result.planId }),
     ...(result.itemsSkipped === undefined ? {} : { itemsSkipped: result.itemsSkipped }),
     ...(result.warnings === undefined ? {} : { warnings: [...result.warnings] }),
+    ...(result.report === undefined ? {} : { report: { ...result.report } }),
   };
 }
 
@@ -235,5 +277,10 @@ export function resultFromStored(stored: z.output<typeof StoredResultSchema>): J
     ...(stored.planId === undefined ? {} : { planId: stored.planId as PlanId }),
     ...(stored.itemsSkipped === undefined ? {} : { itemsSkipped: stored.itemsSkipped }),
     ...(stored.warnings === undefined ? {} : { warnings: stored.warnings }),
+    ...(stored.report === undefined ? {} : { report: reportSummary(stored.report) }),
   };
+}
+
+function reportSummary(report: { readonly title?: string | undefined; readonly rows: number }) {
+  return report.title === undefined ? { rows: report.rows } : { title: report.title, rows: report.rows };
 }

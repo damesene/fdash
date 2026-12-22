@@ -3,6 +3,9 @@ import { ProviderIdSchema, VfsPathSchema, VfsPathTextSchema } from "../common.ts
 import { DirectoryListingSchema, EntrySchema, ListingCursorSchema, RootSchema } from "../entries.ts";
 import type { RouteContract } from "./route.ts";
 
+/** The name filter of a listing: what the user typed, at most 256 characters. */
+const ListingFilterSchema = z.string().min(1).max(256);
+
 /** `true` or `false` in a query string (the server maps it to a boolean). */
 const BooleanQuerySchema = z.enum(["true", "false"]);
 
@@ -52,6 +55,11 @@ export const fileRoutes = {
     response: RootSchema,
     mutating: false,
   },
+  /**
+   * One page of a folder. `filter` (API 2.3.0, type to filter) keeps only entries whose display
+   * name matches it (domain `matchesNameFilter`: case and diacritics ignored, a substring, or with
+   * spaces word starts in order), applied before paging.
+   */
   listDirectory: {
     method: "GET",
     path: "/fs/list",
@@ -63,6 +71,7 @@ export const fileRoutes = {
         .string()
         .regex(/^[1-9][0-9]{0,5}$/)
         .optional(),
+      filter: ListingFilterSchema.optional(),
     }),
     response: DirectoryListingSchema,
     mutating: false,
@@ -72,6 +81,18 @@ export const fileRoutes = {
     path: "/fs/stat",
     query: z.object({ path: VfsPathTextSchema }),
     response: EntrySchema,
+    mutating: false,
+  },
+  /**
+   * The structured form of a path text, without looking at the filesystem: the app opens a typed
+   * path or a loaded address that does not exist (it then shows the folder's "does not exist"
+   * error). `VALIDATION_ERROR` or `INVALID_NAME` when the text is not a valid path.
+   */
+  parsePath: {
+    method: "GET",
+    path: "/fs/parse",
+    query: z.object({ path: VfsPathTextSchema }),
+    response: z.object({ path: VfsPathSchema }),
     mutating: false,
   },
   /** Streams file content; the response is raw bytes, not JSON. Supports `Range`. */

@@ -2,11 +2,13 @@ import type {
   ErrorCode,
   JobAnswerDto,
   JobStatusDto,
+  RestartMode,
   RouteBody,
   RouteResponse,
   routes,
+  VfsPathDto,
   WsServerMessage,
-} from "@fdash/contracts";
+} from "@fdash-app/contracts";
 import type { ServerVersions } from "../sync/version-check.ts";
 
 /**
@@ -53,8 +55,8 @@ export type ClientResult<T> =
  * WebSocket; a desktop shell can implement it over IPC. Every method validates the response against
  * its contract and never throws for expected failures.
  *
- * Grows milestone by milestone: listing and plans in M1, jobs in M3, clipboard, tab sets and
- * bookmarks in M4.
+ * Grows milestone by milestone: listing and plans in M1, jobs in M3, the clipboard in M4, the
+ * per-user data store of feature modules in M5.
  */
 export interface CoreClient {
   /**
@@ -66,13 +68,31 @@ export interface CoreClient {
   me(): Promise<ClientResult<RouteResponse<typeof routes.me>>>;
   listRoots(): Promise<ClientResult<RouteResponse<typeof routes.listRoots>>>;
   /** The root a path is in (`path` in text form, `VfsPath.toString` on the server). */
+  /** Which VFS providers open the file (`onEnter` on Enter, `openAs` for "Open as"). */
+  listMountProviders(source: string): Promise<ClientResult<RouteResponse<typeof routes.listMountProviders>>>;
+  /** Opens a file as a folder; the mount stays open while a tab reports it ({@link reportMountsInUse}). */
+  openMount(
+    source: VfsPathDto,
+    providerId?: string,
+  ): Promise<ClientResult<RouteResponse<typeof routes.openMount>>>;
+  /** The locations inside mounts the tabs show (`mounts.inUse`), sent again after a reconnect. */
+  reportMountsInUse(paths: readonly VfsPathDto[]): void;
   getRoot(path: string, options?: CallOptions): Promise<ClientResult<RouteResponse<typeof routes.getRoot>>>;
   /** One page of a directory listing; pass the previous page's `cursor` while `complete` is false. */
+  /**
+   * One page of a folder; `filter` keeps only names that match it (API 2.3.0, type to filter),
+   * applied by the core before paging.
+   */
   listDirectory(
     path: string,
-    options?: { readonly showHidden?: boolean; readonly cursor?: string },
+    options?: { readonly showHidden?: boolean; readonly cursor?: string; readonly filter?: string },
   ): Promise<ClientResult<RouteResponse<typeof routes.listDirectory>>>;
   stat(path: string, options?: CallOptions): Promise<ClientResult<RouteResponse<typeof routes.stat>>>;
+  /** The structured form of a path text; the core parses it without looking at the filesystem. */
+  parsePath(
+    path: string,
+    options?: CallOptions,
+  ): Promise<ClientResult<RouteResponse<typeof routes.parsePath>>>;
   /** The caller's settings with their revision. */
   getSettings(): Promise<ClientResult<RouteResponse<typeof routes.getSettings>>>;
   /**
@@ -83,25 +103,25 @@ export interface CoreClient {
     patch: RouteBody<typeof routes.updateSettings>,
     baseRevision: number,
   ): Promise<ClientResult<RouteResponse<typeof routes.updateSettings>>>;
-  /** The caller's saved tab sets, each with its revision. */
-  listTabSets(): Promise<ClientResult<RouteResponse<typeof routes.listTabSets>>>;
   /**
-   * Stores a tab set under `id`: without `baseRevision` it creates the set (`CONFLICT` when it
-   * exists), with it it replaces that revision (`CONFLICT` when the set changed elsewhere).
+   * A feature's per-user data (ADR-0032): the document with its revision, or the collection's
+   * items. The value is still unchecked: `user-data/` in web-core checks it with the declaration.
    */
-  saveTabSet(
-    id: string,
-    tabSet: RouteBody<typeof routes.saveTabSet>,
-    baseRevision?: number,
-  ): Promise<ClientResult<RouteResponse<typeof routes.saveTabSet>>>;
-  deleteTabSet(id: string, baseRevision: number): Promise<ClientResult<null>>;
-  /** The caller's bookmarks with their revision (0 when never stored). */
-  getBookmarks(): Promise<ClientResult<RouteResponse<typeof routes.getBookmarks>>>;
-  /** Replaces the whole bookmark list, based on the revision last read (`CONFLICT` when stale). */
-  saveBookmarks(
-    request: RouteBody<typeof routes.saveBookmarks>,
+  getUserData(key: string): Promise<ClientResult<RouteResponse<typeof routes.getUserData>>>;
+  /** Replaces a document, based on the revision last read (`CONFLICT` when stale). */
+  saveUserDocument(
+    key: string,
+    value: unknown,
     baseRevision: number,
-  ): Promise<ClientResult<RouteResponse<typeof routes.saveBookmarks>>>;
+  ): Promise<ClientResult<RouteResponse<typeof routes.saveUserDocument>>>;
+  /** Stores an item: without `baseRevision` it creates it, with it it replaces that revision. */
+  saveUserDataItem(
+    key: string,
+    id: string,
+    value: unknown,
+    baseRevision?: number,
+  ): Promise<ClientResult<RouteResponse<typeof routes.saveUserDataItem>>>;
+  deleteUserDataItem(key: string, id: string, baseRevision: number): Promise<ClientResult<null>>;
   /** URL that downloads a file (or shows it inline in a viewer); the browser streams it. */
   contentUrl(path: string, disposition: "inline" | "attachment"): string;
 
@@ -129,6 +149,8 @@ export interface CoreClient {
     options?: CallOptions,
   ): Promise<ClientResult<RouteResponse<typeof routes.deletePlan>>>;
   discardPlan(id: string): Promise<ClientResult<null>>;
+  /** A pending plan (a plugin's proposal shown for confirmation). */
+  getPlan(id: string): Promise<ClientResult<RouteResponse<typeof routes.getPlan>>>;
   /** Runs a prepared plan as a job; submitting the same plan twice returns the same job. */
   submitJob(
     request: RouteBody<typeof routes.submitJob>,
@@ -136,7 +158,7 @@ export interface CoreClient {
   ): Promise<ClientResult<RouteResponse<typeof routes.submitJob>>>;
   /**
    * Clipboard (M4, brief 11.5): Copy or Cut stores a draft job on the server; adding appends
-   * sources; pasting runs it into a folder (a copy draft stays, a cut draft becomes the job).
+   * sources; pasting runs it into a folder (the draft itself becomes the job, with its id).
    * Clearing a draft is `discardJob`.
    */
   createDraft(
@@ -153,6 +175,12 @@ export interface CoreClient {
     request: RouteBody<typeof routes.pasteDraft>,
     options?: CallOptions,
   ): Promise<ClientResult<RouteResponse<typeof routes.pasteDraft>>>;
+  /** Start on any job waiting for it (ADR-0027). */
+  startDraft(
+    id: string,
+    request: RouteBody<typeof routes.startDraft>,
+    options?: CallOptions,
+  ): Promise<ClientResult<RouteResponse<typeof routes.startDraft>>>;
   listJobs(statuses?: readonly JobStatusDto[]): Promise<ClientResult<RouteResponse<typeof routes.listJobs>>>;
   getJob(id: string): Promise<ClientResult<RouteResponse<typeof routes.getJob>>>;
   cancelJob(id: string): Promise<ClientResult<RouteResponse<typeof routes.cancelJob>>>;
@@ -162,13 +190,112 @@ export interface CoreClient {
     options?: CallOptions,
   ): Promise<ClientResult<RouteResponse<typeof routes.answerJob>>>;
   resumeJob(id: string): Promise<ClientResult<RouteResponse<typeof routes.resumeJob>>>;
+  /** Runs a failed job again as a new job; answers the new job. */
+  retryJob(id: string): Promise<ClientResult<RouteResponse<typeof routes.retryJob>>>;
   discardJob(id: string): Promise<ClientResult<null>>;
-  /** Streams a file into a folder (`dir` in text form); the file comes from `Platform.pickFiles`. */
-  upload(
-    dir: string,
+  /** "Clear finished": removes the done and cancelled jobs; answers how many went. */
+  clearFinishedJobs(): Promise<ClientResult<RouteResponse<typeof routes.clearFinishedJobs>>>;
+  /** The report a plugin task produced (`NOT_FOUND` when it has none). */
+  getJobReport(id: string): Promise<ClientResult<RouteResponse<typeof routes.getJobReport>>>;
+
+  // Plugins (M5, brief 8): the installed plugins with their commands, and running a command.
+  listPlugins(): Promise<ClientResult<RouteResponse<typeof routes.listPlugins>>>;
+  invokePluginCommand(
+    pluginId: string,
+    commandId: string,
+    request: RouteBody<typeof routes.invokePluginCommand>,
+    options?: CallOptions,
+  ): Promise<ClientResult<RouteResponse<typeof routes.invokePluginCommand>>>;
+  /** Answers a form a plugin command opened (API 5.1.0); the outcome is that of the command it runs. */
+  submitPluginForm(
+    pluginId: string,
+    formId: string,
+    answer: RouteBody<typeof routes.submitPluginForm>,
+  ): Promise<ClientResult<RouteResponse<typeof routes.submitPluginForm>>>;
+  /** Values of a plugin's column for listed entries (API 5.1.0), one per path, in order. */
+  computePluginColumn(
+    pluginId: string,
+    columnId: string,
+    request: RouteBody<typeof routes.computePluginColumn>,
+  ): Promise<ClientResult<RouteResponse<typeof routes.computePluginColumn>>>;
+  /** Closes a plugin form unanswered. */
+  cancelPluginForm(pluginId: string, formId: string): Promise<ClientResult<null>>;
+  /**
+   * The URL of a file of a plugin's pages (brief 8.7, 14.1 item 6), for a sandboxed iframe: over
+   * HTTP `/api/v1/plugins/<id>/<version>/assets/<file>`, in a desktop shell a custom protocol.
+   * Plugin pages never build URLs to the core themselves.
+   */
+  pluginAssetUrl(pluginId: string, version: string, file: string): string;
+  /**
+   * A capability URL for reading one file, for a plugin page (`file.url`, C-33): absolute, valid
+   * for `expiresInSeconds`, readable without cookies. `PERMISSION_DENIED` when the plugin may not
+   * read files.
+   */
+  pluginFileUrl(
+    pluginId: string,
+    path: string,
+  ): Promise<ClientResult<{ readonly url: string; readonly expiresInSeconds: number }>>;
+  /**
+   * Plugin administration (brief 8.4, 11.11; API 4.2.0). Enabling and disabling act at once;
+   * installs, upgrades and removals wait for a restart. Installing is two calls: the package is
+   * uploaded and checked (`installPlugin` answers what it asks for), then confirmed.
+   */
+  enablePlugin(id: string): Promise<ClientResult<RouteResponse<typeof routes.enablePlugin>>>;
+  disablePlugin(id: string): Promise<ClientResult<RouteResponse<typeof routes.disablePlugin>>>;
+  installPlugin(
     file: UploadFile,
-    conflict: "fail" | "overwrite" | "rename",
-  ): Promise<ClientResult<RouteResponse<typeof routes.upload>>>;
+    options?: CallOptions,
+  ): Promise<ClientResult<RouteResponse<typeof routes.installPlugin>>>;
+  confirmPluginInstall(
+    token: string,
+  ): Promise<ClientResult<RouteResponse<typeof routes.confirmPluginInstall>>>;
+  /** Stages a removal; `deleteData` also deletes its settings and stored data. */
+  removePlugin(
+    id: string,
+    deleteData: boolean,
+  ): Promise<ClientResult<RouteResponse<typeof routes.removePlugin>>>;
+  /** Drops a plugin's staged install, upgrade or removal. */
+  cancelPluginChange(id: string): Promise<ClientResult<null>>;
+  /** A plugin's settings (API 5.1.0): secrets only as "set or not". */
+  getPluginSettings(id: string): Promise<ClientResult<RouteResponse<typeof routes.getPluginSettings>>>;
+  /** Changes a plugin's settings based on the revision shown; `CONFLICT` when they changed meanwhile. */
+  updatePluginSettings(
+    id: string,
+    patch: RouteBody<typeof routes.updatePluginSettings>,
+    baseRevision: number,
+  ): Promise<ClientResult<RouteResponse<typeof routes.updatePluginSettings>>>;
+  /** The controlled restart (brief 8.4): its state, a request, cancelling a scheduled one. */
+  getRestartState(): Promise<ClientResult<RouteResponse<typeof routes.getRestartState>>>;
+  requestRestart(mode: RestartMode): Promise<ClientResult<RouteResponse<typeof routes.requestRestart>>>;
+  cancelRestart(): Promise<ClientResult<RouteResponse<typeof routes.cancelRestart>>>;
+  /**
+   * Starts an upload as one job (ADR-0029): the files and folders of one user action. Answers the
+   * job, or (policy `ask`) the files whose names exist, nothing created.
+   */
+  createUploadJob(
+    request: RouteBody<typeof routes.createUploadJob>,
+    options?: CallOptions,
+  ): Promise<ClientResult<RouteResponse<typeof routes.createUploadJob>>>;
+  /**
+   * Creates a download job (ADR-0033): `sources` packed into one file by a plugin operation of the
+   * download role. Nothing runs until the browser fetches {@link downloadJobUrl}.
+   */
+  createDownloadJob(
+    request: RouteBody<typeof routes.createDownloadJob>,
+    options?: CallOptions,
+  ): Promise<ClientResult<RouteResponse<typeof routes.createDownloadJob>>>;
+  /** URL of a download job's file; fetching it starts the job, closing it cancels the job. */
+  downloadJobUrl(id: string): string;
+  /**
+   * Streams file `index` of upload job `id` (in the order given when it was created); the file
+   * comes from `Platform.pickFiles`, a drop or a share. Answers the job after the file.
+   */
+  sendUploadFile(
+    id: string,
+    index: number,
+    file: UploadFile,
+    options?: CallOptions,
+  ): Promise<ClientResult<RouteResponse<typeof routes.sendUploadFile>>>;
 
   /**
    * Live events of the core (WebSocket in the browser). The client keeps the connection, numbers

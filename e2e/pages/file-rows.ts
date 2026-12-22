@@ -51,6 +51,9 @@ export abstract class FileRows {
 
   /** The first row of the list is the parent row. */
   async expectParentRowFirst(): Promise<void> {
+    // The folder's name can show before its rows: wait for the rows, then read the first one
+    // (its locator retries the name, so a list still being replaced settles).
+    await expect(this.allRows).not.toHaveCount(0);
     const [first] = await this.allRows.all();
     if (first === undefined) throw new Error("The list has no rows");
     await expect(first).toHaveAccessibleName(PARENT_ROW);
@@ -63,6 +66,18 @@ export abstract class FileRows {
 
   row(name: string): Locator {
     return this.list.getByRole("option", { name, exact: true });
+  }
+
+  /**
+   * The named rows draw their file type's own icon from a plugin (`own`, a CSS mask; OQ-7) or the
+   * core's generic icon (`generic`): no plugin names their type, or it is disabled.
+   */
+  async expectTypeIcons(own: readonly string[], generic: readonly string[]): Promise<void> {
+    for (const name of [...own, ...generic]) {
+      const icon = this.row(name).getByTestId("file-type-icon");
+      await expect(icon).toBeVisible();
+      await expect(icon.getByTestId("plugin-icon")).toHaveCount(own.includes(name) ? 1 : 0);
+    }
   }
 
   get selectedRows(): Locator {

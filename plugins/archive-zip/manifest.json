@@ -1,0 +1,94 @@
+{
+  "id": "archive-zip",
+  "name": "Zip archives",
+  "version": "1.4.0",
+  "sdk": "^0.5.0",
+  "description": "Opens .zip archives as folders, copies files out of them, unpacks them (here, to a folder, or later where you start it) and packs files into new archives, asking for the names.",
+  "entry": { "server": "dist/server.js" },
+  "capabilities": {
+    "requires": [
+      "commands",
+      "vfs.provider",
+      "operation.streams",
+      "files.read",
+      "job.progress",
+      "jobs.drafts"
+    ],
+    "uses": ["operation.download", "forms"]
+  },
+  "activation": [
+    "onVfsProvider:zip",
+    "onCommand:archive-zip.unpack",
+    "onCommand:archive-zip.unpack-here",
+    "onCommand:archive-zip.unpack-to-folder",
+    "onCommand:archive-zip.unpack-to",
+    "onCommand:archive-zip.pack"
+  ],
+  "permissions": { "fs": "read", "network": [] },
+  "contributes": {
+    "commands": [
+      {
+        "id": "archive-zip.unpack",
+        "icon": "icons/unpack.svg",
+        "title": "Unpack",
+        "placements": ["contextMenu", "palette"],
+        "category": "archive",
+        "when": "allFiles && targetExtensions in ['.zip'] && !inMount",
+        "keys": []
+      },
+      {
+        "id": "archive-zip.unpack-here",
+        "icon": "icons/unpack-here.svg",
+        "title": "Unpack here",
+        "placements": ["contextMenu", "palette"],
+        "category": "archive",
+        "when": "allFiles && targetExtensions in ['.zip'] && folderWritable && !inMount",
+        "keys": ["Alt+F9"]
+      },
+      {
+        "id": "archive-zip.unpack-to-folder",
+        "icon": "icons/unpack-to-folder.svg",
+        "title": "Unpack to folder",
+        "placements": ["contextMenu", "palette"],
+        "category": "archive",
+        "when": "allFiles && targetExtensions in ['.zip'] && folderWritable && !inMount",
+        "keys": ["Alt+Shift+F9"]
+      },
+      {
+        "id": "archive-zip.unpack-to",
+        "icon": "icons/unpack-to-folder.svg",
+        "title": "Unpack to…",
+        "placements": ["contextMenu", "palette"],
+        "category": "archive",
+        "when": "allFiles && targetExtensions in ['.zip'] && folderWritable && !inMount",
+        "keys": []
+      },
+      {
+        "id": "archive-zip.pack",
+        "icon": "icons/pack.svg",
+        "title": "Pack into zip…",
+        "placements": ["contextMenu", "palette"],
+        "category": "archive",
+        "when": "targetCount > 0 && folderWritable && !inMount",
+        "keys": ["Alt+F5"]
+      }
+    ],
+    "vfsProviders": [
+      {
+        "id": "zip",
+        "label": "Zip archive",
+        "extensions": [".zip"],
+        "signatures": [{ "offset": 0, "hex": "504b0304" }, { "offset": 0, "hex": "504b0506" }]
+      }
+    ],
+    "operations": [
+      { "id": "unpack", "title": "Unpack", "output": "directory" },
+      {
+        "id": "pack",
+        "title": "Pack",
+        "output": "file",
+        "download": { "label": "Zip archive", "extension": ".zip", "mime": "application/zip" }
+      }
+    ]
+  }
+}

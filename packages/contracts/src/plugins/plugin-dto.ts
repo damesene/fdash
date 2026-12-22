@@ -1,8 +1,13 @@
 import { z } from "zod";
-import { ErrorBodySchema } from "../common.ts";
+import { ErrorBodySchema, TimestampSchema, VfsPathSchema, VfsPathTextSchema } from "../common.ts";
+import { JobSchema } from "../jobs.ts";
+import { MAX_PLAN_SOURCES, PlanSchema } from "../plans.ts";
+import { PLUGIN_ID_PATTERN } from "./manifest-contributions.ts";
+import { FormSchemaSchema } from "./manifest-forms.ts";
+import { FormValuesSchema } from "./plugin-settings-dto.ts";
 
 /**
- * DRAFT for M5: plugins as `GET /plugins` returns them, including changes staged for the next start
+ * Plugins as `GET /plugins` returns them (brief 9), including changes staged for the next start
  * (brief 8.4). The UI shows "Installs after restart", "Removed after restart" or "Updates to <version>
  * after restart" from `pending`.
  */
@@ -12,15 +17,125 @@ export const PluginPendingChangeSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("remove") }),
 ]);
 
+/**
+ * `enabled`: shown and started on first use; `disabled`: by the owner; `autoDisabled`: by the core
+ * after repeated crashes (enable to try again); `failed`: cannot run on this fdash (`reason` says
+ * why), only another version helps.
+ */
+export const PluginStatusSchema = z.enum(["enabled", "disabled", "autoDisabled", "failed"]);
+
+/**
+ * A command a plugin contributes (manifest `contributes.commands`, brief 8.6), for menus, the palette
+ * and the keymap. `keys` are recommendations; the keymap applies them only when the chord is free.
+ */
+/** A plugin's command icon: SVG markup the core sanitised (ADR-0026), drawn as a CSS mask. */
+const PluginIconSvgSchema = z.string().min(1).max(8192);
+
+export const PluginCommandSchema = z.object({
+  id: z.string().min(1),
+  title: z.string().min(1),
+  placements: z.array(z.enum(["contextMenu", "toolbar", "actionDialog", "palette"])),
+  when: z.string().optional(),
+  keys: z.array(z.string()),
+  iconSvg: PluginIconSvgSchema.optional(),
+  /** Titles and icons by state (ADR-0025); absent when the command has none. */
+  variants: z
+    .array(
+      z.object({
+        when: z.string().min(1),
+        title: z.string().min(1).optional(),
+        iconSvg: PluginIconSvgSchema.optional(),
+      }),
+    )
+    .optional(),
+  /** The menu category it is listed in (owner decision 2026-12-21); absent when it has none. */
+  category: z.string().regex(PLUGIN_ID_PATTERN).optional(),
+});
+
+/** A command category the plugin declares (manifest `contributes.categories`). */
+export const PluginCategorySchema = z.object({
+  id: z.string().regex(PLUGIN_ID_PATTERN),
+  title: z.string().min(1),
+  iconSvg: PluginIconSvgSchema.optional(),
+});
+
+/** File extensions and MIME types as manifests declare them (lower case, `.tar.gz`, `image/*`). */
+const ExtensionListSchema = z.array(z.string().regex(/^(?:\.[a-z0-9]+)+$/));
+const MimeTypeListSchema = z.array(z.string().min(3).max(255));
+
+/**
+ * A viewer page the plugin contributes (brief 8.7, M5 L5): shown in a sandboxed iframe for the
+ * files it matches by file type id, extension or MIME type. `page` is a file of the plugin's,
+ * loaded through `CoreClient.pluginAssetUrl`.
+ */
+export const PluginViewerSchema = z.object({
+  id: z.string().min(1),
+  title: z.string().min(1),
+  page: z.string().min(1),
+  fileTypes: z.array(z.string().regex(PLUGIN_ID_PATTERN)),
+  extensions: ExtensionListSchema,
+  mimeTypes: MimeTypeListSchema,
+  /** The page works on touch layouts (`mobile` in the manifest). */
+  mobile: z.boolean(),
+});
+
+/** A file type with its icon (OQ-7): sanitised SVG markup drawn as a CSS mask, never as markup. */
+export const PluginFileTypeSchema = z.object({
+  id: z.string().regex(PLUGIN_ID_PATTERN),
+  title: z.string().min(1),
+  extensions: ExtensionListSchema,
+  mimeTypes: MimeTypeListSchema,
+  iconSvg: PluginIconSvgSchema,
+  badge: z.string().min(1).max(4).optional(),
+});
+
+/**
+ * A download format the plugin offers (ADR-0033, API 4.3.0): its operation with the `download`
+ * role, the label "Download as…" shows, the extension of the file name and its MIME type.
+ */
+export const PluginDownloadSchema = z.object({
+  operationId: z.string().min(1),
+  label: z.string().min(1),
+  extension: z.string().regex(/^(?:\.[a-z0-9]+)+$/),
+  mime: z.string().min(3).max(255),
+});
+
+/** A column a plugin computes (`POST /plugins/:id/columns/:columnId`); `date` values are epoch ms. */
+export const PluginColumnSchema = z.object({
+  id: z.string().min(1).max(130),
+  title: z.string().max(200),
+  type: z.enum(["text", "number", "date", "badge"]),
+});
+
 export const PluginSchema = z.object({
   id: z.string().min(1),
+  /** From the manifest; the id when the manifest could not be read. */
+  name: z.string().min(1),
+  description: z.string().optional(),
   version: z.string().min(1),
   source: z.enum(["builtin", "installed"]),
-  enabled: z.boolean(),
-  disabledReason: z.string().optional(),
+  status: PluginStatusSchema,
+  /** Why the plugin is not enabled, for the owner. */
+  reason: z.string().optional(),
+  /** What the plugin may do (brief 8.8), shown before it is installed and in the list. */
+  permissions: z.object({ fs: z.enum(["none", "read"]), network: z.array(z.string()) }),
   pending: PluginPendingChangeSchema.optional(),
   /** Applying the pending change at the last start failed. */
   pendingError: ErrorBodySchema.optional(),
+  /** Commands the plugin contributes; shown only while it is `enabled`. */
+  commands: z.array(PluginCommandSchema),
+  /** Command categories it declares (owner decision 2026-12-21); absent when it declares none. */
+  categories: z.array(PluginCategorySchema).optional(),
+  /** Viewer pages (API 4.1.0, M5 L5); absent when it contributes none. */
+  viewers: z.array(PluginViewerSchema).optional(),
+  /** File types with icons (API 4.1.0, OQ-7); absent when it contributes none. */
+  fileTypes: z.array(PluginFileTypeSchema).optional(),
+  /** Download formats (API 4.3.0, ADR-0033); absent when it offers none. */
+  downloads: z.array(PluginDownloadSchema).optional(),
+  /** The plugin has settings the owner edits (API 5.1.0, `GET /plugins/:id/settings`). */
+  hasSettings: z.boolean().optional(),
+  /** Columns of the details list it computes (API 5.1.0); absent when it contributes none. */
+  columns: z.array(PluginColumnSchema).optional(),
 });
 
 export const ListPluginsResponseSchema = z.object({
@@ -34,5 +149,166 @@ export const PluginChangeResponseSchema = z.object({
   effective: z.enum(["afterRestart", "now"]),
 });
 
+/** A staging token of an uploaded plugin package (OQ-4): random, URL-safe. */
+const StagingTokenSchema = z.string().regex(/^[A-Za-z0-9_-]{16,64}$/);
+
+/**
+ * `POST /plugins` (OQ-4, API 4.2.0): the package was unpacked and checked but nothing is installed
+ * yet. The client shows the requested permissions and the trust statement (brief 8.8); the owner
+ * confirms with `POST /plugins/staged/:token/confirm` before `expiresAt`, or the staged package is
+ * discarded.
+ */
+export const StagedPluginSchema = z.object({
+  token: StagingTokenSchema,
+  plugin: z.object({
+    id: z.string().regex(PLUGIN_ID_PATTERN),
+    name: z.string().min(1),
+    description: z.string().optional(),
+    version: z.string().min(1),
+    permissions: PluginSchema.shape.permissions,
+  }),
+  /** The installed version this package replaces at the next start; absent for a new plugin. */
+  upgradeFrom: z.string().min(1).optional(),
+  expiresAt: TimestampSchema,
+});
+
+/** `POST /plugins?name=`: the uploaded file's name; the body is the package's raw bytes. */
+export const InstallPluginQuery = z.object({ name: z.string().min(1).max(255) });
+
+/** `:token` of `POST /plugins/staged/:token/confirm`. */
+export const StagedPluginParams = z.object({ token: StagingTokenSchema });
+
+/** `DELETE /plugins/:id?deleteData=true` also deletes the plugin's settings and stored data. */
+export const RemovePluginQuery = z.object({ deleteData: z.enum(["true", "false"]).optional() });
+
+/** `:id` of plugin routes. */
+export const PluginIdParams = z.object({ id: z.string().regex(PLUGIN_ID_PATTERN) });
+
+/**
+ * `:id`, `:version` and the file (`*`) of `GET /plugins/:id/:version/assets/*`: a file of a plugin
+ * page, relative to the plugin folder (`/`-separated, no `..`, no leading `/`).
+ */
+export const PluginAssetParams = z.object({
+  id: z.string().regex(PLUGIN_ID_PATTERN),
+  version: z.string().regex(/^[0-9A-Za-z.+-]{1,64}$/),
+  "*": z
+    .string()
+    .min(1)
+    .max(1024)
+    .regex(/^(?!\/)(?!.*(?:^|\/)\.\.?(?:\/|$))[A-Za-z0-9._/-]+$/),
+});
+
+/** Most seconds a capability URL for file content stays valid (brief 8.7, C-33). */
+export const MAX_FILE_URL_SECONDS = 3600;
+
+/**
+ * `GET /plugins/:id/file-url`: a capability for reading one file, for a plugin page that the
+ * manifest grants `permissions.fs` (brief 8.7). The client turns the token into a URL
+ * (`CoreClient.pluginFileUrl`).
+ */
+export const PluginFileUrlQuery = z.object({ path: VfsPathTextSchema });
+export const PluginFileUrlResponseSchema = z.object({
+  token: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/)
+    .max(65_536),
+  expiresInSeconds: z.int().positive().max(MAX_FILE_URL_SECONDS),
+});
+
+/**
+ * `GET /fs/cap?token=`: in the query, because the token carries the path and can be longer than
+ * a path parameter may be.
+ */
+export const CapabilityQuery = z.object({
+  token: PluginFileUrlResponseSchema.shape.token,
+});
+
+/** `:id` and `:commandId` of `POST /plugins/:id/commands/:commandId`. */
+export const PluginCommandParams = z.object({
+  id: z.string().regex(PLUGIN_ID_PATTERN),
+  commandId: z.string().min(1).max(130),
+});
+
+export const PluginColumnParams = z.object({
+  id: z.string().regex(PLUGIN_ID_PATTERN),
+  columnId: z.string().min(1).max(130),
+});
+
+/** The most entries one column request asks for. */
+export const MAX_PLUGIN_COLUMN_BATCH = 200;
+
+/** The entries of the details list whose column values the client shows. */
+export const PluginColumnRequestSchema = z.object({
+  paths: z.array(VfsPathSchema).max(MAX_PLUGIN_COLUMN_BATCH),
+});
+
+/** One value per requested entry, in order; `null` for none. */
+export const PluginColumnResponseSchema = z.object({
+  values: z.array(z.union([z.string(), z.number(), z.null()])),
+});
+
+export const PluginFormParams = z.object({
+  id: z.string().regex(PLUGIN_ID_PATTERN),
+  formId: z.string().min(1).max(64),
+});
+
+/**
+ * Where a plugin command was invoked (brief 8.5): the selection, the folder of the active panel
+ * (absent in the roots overview), the layout and the pointer.
+ */
+export const InvokePluginCommandRequestSchema = z.object({
+  selection: z.array(VfsPathSchema).max(MAX_PLAN_SOURCES),
+  cwd: VfsPathSchema.optional(),
+  layout: z.string().min(1).max(32),
+  pointer: z.string().min(1).max(32),
+});
+
+/**
+ * What the client does after a plugin command (brief 8.5 actions, resolved by the core): nothing,
+ * show a message, follow a started task job, preview a plugin plan (always confirmed by the user,
+ * then submitted with `POST /jobs`), or open a folder.
+ */
+export const PluginCommandResultSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("none") }),
+  z.object({
+    type: z.literal("message"),
+    level: z.enum(["info", "warning", "error"]),
+    text: z.string().max(4_000),
+  }),
+  z.object({ type: z.literal("task"), job: JobSchema }),
+  z.object({ type: z.literal("plan"), plan: PlanSchema }),
+  z.object({ type: z.literal("openPath"), path: VfsPathSchema }),
+  /** A job that waits for Start was created (API 1.2, ADR-0027); it shows on the jobs bar. */
+  z.object({ type: z.literal("draft"), job: JobSchema }),
+  /**
+   * A form to show (API 5.1.0, brief 8.6): its answer goes to `POST /plugins/:id/forms/:formId`,
+   * closing it unanswered to `DELETE` there. `values` are the initial values.
+   */
+  z.object({
+    type: z.literal("form"),
+    form: z.object({
+      id: z.string().min(1).max(64),
+      title: z.string().max(200),
+      schema: FormSchemaSchema,
+      values: FormValuesSchema,
+    }),
+  }),
+]);
+
+/** The answer to a plugin form; the core checks it against the form's schema. */
+export const PluginFormAnswerSchema = z.object({ values: FormValuesSchema });
+
 export type PluginPendingChangeDto = z.infer<typeof PluginPendingChangeSchema>;
 export type PluginDto = z.infer<typeof PluginSchema>;
+export type StagedPluginDto = z.infer<typeof StagedPluginSchema>;
+export type PluginChangeResponseDto = z.infer<typeof PluginChangeResponseSchema>;
+export type PluginCommandDto = z.infer<typeof PluginCommandSchema>;
+export type PluginCategoryDto = z.infer<typeof PluginCategorySchema>;
+export type PluginViewerDto = z.infer<typeof PluginViewerSchema>;
+export type PluginFileTypeDto = z.infer<typeof PluginFileTypeSchema>;
+export type PluginDownloadDto = z.infer<typeof PluginDownloadSchema>;
+export type InvokePluginCommandRequestDto = z.infer<typeof InvokePluginCommandRequestSchema>;
+export type PluginCommandResultDto = z.infer<typeof PluginCommandResultSchema>;
+export type PluginFormAnswerDto = z.infer<typeof PluginFormAnswerSchema>;
+export type PluginColumnDto = z.infer<typeof PluginColumnSchema>;
+export type PluginColumnResponseDto = z.infer<typeof PluginColumnResponseSchema>;

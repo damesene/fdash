@@ -4,26 +4,37 @@
  * shows twice. The order is stored in the user settings (`actionBar`, an empty list meaning the
  * default order); this module decodes and encodes it, reorders it and splits it by the number of
  * slots the bar has. Pure; the bar measures its slots, the settings page draws the lists.
+ *
+ * Plugin commands (owner 2026-12-21) are in a list only where the user added them
+ * (`action-bar-plugins.ts`); they are stored by their registry id like the built-in ones, and kept
+ * while their plugin is disabled or uninstalled, so they come back to their place with it.
  */
+import type { ActionBarContribution } from "../modules/core-module.ts";
+import { ENABLED_MODULES } from "../modules/registry.ts";
+import { isPluginCommandId } from "./plugin-command-id.ts";
 
 /** Browsing (nothing selected) or selection mode: each has its own list. */
 export type ActionBarMode = "browsing" | "selection";
 
 export const ACTION_BAR_MODES: readonly ActionBarMode[] = ["browsing", "selection"];
 
-/** Both lists, complete: every command of the mode exactly once, in the user's order. */
+/**
+ * Both lists, complete: every built-in command of the mode exactly once and the plugin commands
+ * the user added, in the user's order.
+ */
 export type ActionBarOrder = Readonly<Record<ActionBarMode, readonly string[]>>;
 
 /**
  * The default order (owner decisions 2026-12-20). Browsing: Paste (only while a draft exists), New
  * folder, Select all, Sort, Refresh, then the actions on the cursor's entry and the folder, and
  * Show hidden files last, so it lands in More ("hidden files only in the menu"). Selection mode:
- * Delete, Copy, Cut, Rename, Properties, then Paste, Download, New folder, Upload (Select all and
+ * Delete, Copy, Cut, Rename, Properties, then Paste, Download, New folder, Upload, View and Open
+ * with (M5 L5: the phone reaches viewers there; Select all and
  * Invert are in the selection menu of the selected count). Each list holds exactly the commands
  * its mode can offer; unknown ids are dropped on decode. A stored empty list means this order, so
  * users who never reordered follow it; a stored order is kept.
  */
-export const DEFAULT_ACTION_BAR_ORDER: ActionBarOrder = {
+const CORE_ACTION_BAR_ORDER: ActionBarOrder = {
   browsing: [
     "clipboard.paste",
     "folder.create",
@@ -50,8 +61,35 @@ export const DEFAULT_ACTION_BAR_ORDER: ActionBarOrder = {
     "entry.download",
     "folder.create",
     "file.upload",
+    "entry.view",
+    "entry.openWith",
   ],
 };
+
+/** The core's lists with the entries of modules, each after the item it names (at the end without it). */
+export function withModuleEntries(
+  order: ActionBarOrder,
+  entries: readonly ActionBarContribution[],
+): ActionBarOrder {
+  const place = (mode: ActionBarMode): readonly string[] =>
+    entries
+      .filter((entry) => entry.mode === mode)
+      .reduce<readonly string[]>((list, entry) => {
+        const after = list.indexOf(entry.after);
+        const at = after === -1 ? list.length : after + 1;
+        return [...list.slice(0, at), entry.commandId, ...list.slice(at)];
+      }, order[mode]);
+  return { browsing: place("browsing"), selection: place("selection") };
+}
+
+/**
+ * The default order of the core and the enabled modules (type to filter adds Filter after Sort,
+ * owner decision 2026-12-21).
+ */
+export const DEFAULT_ACTION_BAR_ORDER: ActionBarOrder = withModuleEntries(
+  CORE_ACTION_BAR_ORDER,
+  ENABLED_MODULES.actionBar,
+);
 
 /** The stored lists (user settings `actionBar`): any ids, empty for the default order. */
 export interface StoredActionBarOrder {
@@ -60,13 +98,14 @@ export interface StoredActionBarOrder {
 }
 
 /**
- * A stored list made complete: ids the mode does not offer (removed or unknown commands) and
- * repeats are dropped, commands missing from it (new ones) are appended in the default order.
+ * A stored list made complete: ids the mode does not offer (removed or unknown built-in commands)
+ * and repeats are dropped, built-in commands missing from it (new ones) are appended in the default
+ * order. Plugin commands stay where they are, registered now or not.
  */
 export function decodeActionBarList(mode: ActionBarMode, stored: readonly string[]): readonly string[] {
   const known = new Set(DEFAULT_ACTION_BAR_ORDER[mode]);
   const kept: string[] = [];
-  for (const id of stored) if (known.has(id) && !kept.includes(id)) kept.push(id);
+  for (const id of stored) if ((known.has(id) || isPluginCommandId(id)) && !kept.includes(id)) kept.push(id);
   return [...kept, ...DEFAULT_ACTION_BAR_ORDER[mode].filter((id) => !kept.includes(id))];
 }
 

@@ -1,0 +1,74 @@
+// Generated from packages/contracts/wit by tooling/wit-codegen (ADR-0023). Do not edit:
+// change the WIT and run `pnpm gen:plugin-runtime`.
+
+import { describe, expectTypeOf, it } from "vitest";
+import type { z } from "zod";
+import type * as schemas from "./plugin-runtime-schemas.ts";
+import type * as types from "./plugin-runtime-types.ts";
+
+describe("generated plugin runtime types", () => {
+  it("equal the types the zod schemas infer", () => {
+    expectTypeOf<z.infer<typeof schemas.JsonValueSchema>>().toEqualTypeOf<types.JsonValue>();
+    expectTypeOf<z.infer<typeof schemas.StreamIdSchema>>().toEqualTypeOf<types.StreamId>();
+    expectTypeOf<z.infer<typeof schemas.CallIdSchema>>().toEqualTypeOf<types.CallId>();
+    expectTypeOf<z.infer<typeof schemas.MountIdSchema>>().toEqualTypeOf<types.MountId>();
+    expectTypeOf<z.infer<typeof schemas.TimeMsSchema>>().toEqualTypeOf<types.TimeMs>();
+    expectTypeOf<z.infer<typeof schemas.ErrorCodeSchema>>().toEqualTypeOf<types.ErrorCode>();
+    expectTypeOf<z.infer<typeof schemas.PluginErrorSchema>>().toEqualTypeOf<types.PluginError>();
+    expectTypeOf<z.infer<typeof schemas.CallerSchema>>().toEqualTypeOf<types.Caller>();
+    expectTypeOf<z.infer<typeof schemas.CallInfoSchema>>().toEqualTypeOf<types.CallInfo>();
+    expectTypeOf<z.infer<typeof schemas.PathSegmentSchema>>().toEqualTypeOf<types.PathSegment>();
+    expectTypeOf<z.infer<typeof schemas.MountStepSchema>>().toEqualTypeOf<types.MountStep>();
+    expectTypeOf<z.infer<typeof schemas.VfsPathSchema>>().toEqualTypeOf<types.VfsPath>();
+    expectTypeOf<z.infer<typeof schemas.EntryKindSchema>>().toEqualTypeOf<types.EntryKind>();
+    expectTypeOf<z.infer<typeof schemas.EntrySchema>>().toEqualTypeOf<types.Entry>();
+    expectTypeOf<z.infer<typeof schemas.ListingSchema>>().toEqualTypeOf<types.Listing>();
+    expectTypeOf<z.infer<typeof schemas.ConflictPolicySchema>>().toEqualTypeOf<types.ConflictPolicy>();
+    expectTypeOf<z.infer<typeof schemas.MkdirOpSchema>>().toEqualTypeOf<types.MkdirOp>();
+    expectTypeOf<z.infer<typeof schemas.TransferOpSchema>>().toEqualTypeOf<types.TransferOp>();
+    expectTypeOf<z.infer<typeof schemas.RenameOpSchema>>().toEqualTypeOf<types.RenameOp>();
+    expectTypeOf<z.infer<typeof schemas.DeleteOpSchema>>().toEqualTypeOf<types.DeleteOp>();
+    expectTypeOf<z.infer<typeof schemas.FileContentSchema>>().toEqualTypeOf<types.FileContent>();
+    expectTypeOf<z.infer<typeof schemas.WriteFileOpSchema>>().toEqualTypeOf<types.WriteFileOp>();
+    expectTypeOf<z.infer<typeof schemas.PluginOperationOpSchema>>().toEqualTypeOf<types.PluginOperationOp>();
+    expectTypeOf<z.infer<typeof schemas.OperationSchema>>().toEqualTypeOf<types.Operation>();
+    expectTypeOf<z.infer<typeof schemas.TargetPathSchema>>().toEqualTypeOf<types.TargetPath>();
+    expectTypeOf<z.infer<typeof schemas.TemplateOperationSchema>>().toEqualTypeOf<types.TemplateOperation>();
+    expectTypeOf<z.infer<typeof schemas.PlanTemplateSchema>>().toEqualTypeOf<types.PlanTemplate>();
+    expectTypeOf<z.infer<typeof schemas.PlanSchema>>().toEqualTypeOf<types.Plan>();
+    expectTypeOf<z.infer<typeof schemas.ColumnKindSchema>>().toEqualTypeOf<types.ColumnKind>();
+    expectTypeOf<z.infer<typeof schemas.ReportColumnSchema>>().toEqualTypeOf<types.ReportColumn>();
+    expectTypeOf<z.infer<typeof schemas.ReportSchema>>().toEqualTypeOf<types.Report>();
+    expectTypeOf<z.infer<typeof schemas.LogLevelSchema>>().toEqualTypeOf<types.LogLevel>();
+    expectTypeOf<z.infer<typeof schemas.KvScopeSchema>>().toEqualTypeOf<types.KvScope>();
+    expectTypeOf<z.infer<typeof schemas.OutputDecisionSchema>>().toEqualTypeOf<types.OutputDecision>();
+    expectTypeOf<z.infer<typeof schemas.ProgressPhaseSchema>>().toEqualTypeOf<types.ProgressPhase>();
+    expectTypeOf<z.infer<typeof schemas.ProgressUpdateSchema>>().toEqualTypeOf<types.ProgressUpdate>();
+    expectTypeOf<z.infer<typeof schemas.ChoiceSchema>>().toEqualTypeOf<types.Choice>();
+    expectTypeOf<z.infer<typeof schemas.QuestionSchema>>().toEqualTypeOf<types.Question>();
+    expectTypeOf<z.infer<typeof schemas.AnswerSchema>>().toEqualTypeOf<types.Answer>();
+    expectTypeOf<z.infer<typeof schemas.HttpHeaderSchema>>().toEqualTypeOf<types.HttpHeader>();
+    expectTypeOf<z.infer<typeof schemas.HttpBodySchema>>().toEqualTypeOf<types.HttpBody>();
+    expectTypeOf<z.infer<typeof schemas.HttpRequestSchema>>().toEqualTypeOf<types.HttpRequest>();
+    expectTypeOf<z.infer<typeof schemas.HttpResponseSchema>>().toEqualTypeOf<types.HttpResponse>();
+    expectTypeOf<z.infer<typeof schemas.RunContextSchema>>().toEqualTypeOf<types.RunContext>();
+    expectTypeOf<z.infer<typeof schemas.HostHelloSchema>>().toEqualTypeOf<types.HostHello>();
+    expectTypeOf<z.infer<typeof schemas.HelloReplySchema>>().toEqualTypeOf<types.HelloReply>();
+    expectTypeOf<z.infer<typeof schemas.ActivationSchema>>().toEqualTypeOf<types.Activation>();
+    expectTypeOf<z.infer<typeof schemas.HostEventSchema>>().toEqualTypeOf<types.HostEvent>();
+    expectTypeOf<z.infer<typeof schemas.CommandRequestSchema>>().toEqualTypeOf<types.CommandRequest>();
+    expectTypeOf<z.infer<typeof schemas.MessageLevelSchema>>().toEqualTypeOf<types.MessageLevel>();
+    expectTypeOf<z.infer<typeof schemas.MessageSchema>>().toEqualTypeOf<types.Message>();
+    expectTypeOf<z.infer<typeof schemas.FormRequestSchema>>().toEqualTypeOf<types.FormRequest>();
+    expectTypeOf<z.infer<typeof schemas.TaskStartSchema>>().toEqualTypeOf<types.TaskStart>();
+    expectTypeOf<z.infer<typeof schemas.ActionSchema>>().toEqualTypeOf<types.Action>();
+    expectTypeOf<z.infer<typeof schemas.ColumnEntrySchema>>().toEqualTypeOf<types.ColumnEntry>();
+    expectTypeOf<z.infer<typeof schemas.SettingProblemSchema>>().toEqualTypeOf<types.SettingProblem>();
+    expectTypeOf<z.infer<typeof schemas.TaskRequestSchema>>().toEqualTypeOf<types.TaskRequest>();
+    expectTypeOf<z.infer<typeof schemas.TaskResultSchema>>().toEqualTypeOf<types.TaskResult>();
+    expectTypeOf<z.infer<typeof schemas.MountRequestSchema>>().toEqualTypeOf<types.MountRequest>();
+    expectTypeOf<z.infer<typeof schemas.MountInfoSchema>>().toEqualTypeOf<types.MountInfo>();
+    expectTypeOf<z.infer<typeof schemas.OutputKindSchema>>().toEqualTypeOf<types.OutputKind>();
+    expectTypeOf<z.infer<typeof schemas.OperationRequestSchema>>().toEqualTypeOf<types.OperationRequest>();
+  });
+});

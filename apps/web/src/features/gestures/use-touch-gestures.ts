@@ -5,29 +5,32 @@ import {
   LONG_PRESS_MS,
   moveGesture,
   type PointerSample,
-  type PullProgress,
-  pullProgress,
   startGesture,
   tickGesture,
-} from "@fdash/web-core";
+} from "@fdash-app/web-core";
 import { useEffect, useRef } from "react";
 
 export interface TouchGestureHandlers {
-  /** Width of the viewport in CSS pixels (edge exclusion). */
+  /** Width of the viewport in CSS pixels (the right edge's exclusion). */
   readonly viewportWidth: () => number;
-  /** Whether the list under the finger is scrolled to its top (pull to refresh). */
+  /** Whether the list under the finger is scrolled to its top (a pull down there is a `refresh`). */
   readonly listAtTop?: () => boolean;
   /** Whether a horizontal movement may page between tabs now (not in selection mode). */
   readonly canSwipe?: () => boolean;
   /** The finger was held still long enough (450 ms). */
   readonly onLongPress?: () => void;
-  /** A horizontal swipe moved by `dx` pixels since it began. */
-  readonly onSwipeMove?: (dx: number) => void;
+  /**
+   * A horizontal swipe moved by `dx` pixels since it began; `fromLeftEdge`: it started within
+   * `LEFT_EDGE_SWIPE_PX` of the left screen edge (a module may page further, web-core `swipeStandIn`).
+   */
+  readonly onSwipeMove?: (dx: number, fromLeftEdge: boolean) => void;
   /** A horizontal swipe ended (`dx` in pixels, `velocity` in pixels per millisecond). */
   readonly onSwipeEnd?: (dx: number, velocity: number) => void;
-  /** Pull to refresh moved: where the spinner is and whether releasing refreshes; `null`: no pull. */
-  readonly onPull?: (pull: PullProgress | null) => void;
-  readonly onRefresh?: () => void;
+  /**
+   * The gesture's state after each finger move, `null` once it ended or was cancelled (a feature
+   * module follows a pull at the top of the list with it).
+   */
+  readonly onGesture?: (state: GestureState | null) => void;
   /** The gesture ended (also when it was ignored); `end` says what it was. */
   readonly onEnd?: (end: GestureEnd) => void;
 }
@@ -36,7 +39,7 @@ export interface TouchGestureHandlers {
  * Feeds the web-core gesture tracker (brief 11.7 items 3, 4, 5 and 10) with the finger's
  * positions on `element`. Touch events are used for fingers, not pointer events: once the browser
  * scrolls a list vertically it sends `pointercancel` and no more pointer moves, but touch moves keep
- * coming, and pull to refresh needs them. Horizontal paging is the app's own (the pager allows
+ * coming, and a pull at the top of the list needs them. Horizontal paging is the app's own (the pager allows
  * only vertical panning), so the direction lock decides it before anything moves sideways.
  */
 export function useTouchGestures(element: HTMLElement | null, handlers: TouchGestureHandlers): void {
@@ -48,7 +51,6 @@ export function useTouchGestures(element: HTMLElement | null, handlers: TouchGes
     let state: GestureState | null = null;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let swiping = false;
-    let pull: PullProgress | null = null;
     let last = { x: 0, time: 0 };
     let velocity = 0;
 
@@ -59,17 +61,13 @@ export function useTouchGestures(element: HTMLElement | null, handlers: TouchGes
       time,
       viewportWidth: latest.current.viewportWidth(),
     });
-    const setPull = (next: typeof pull) => {
-      if (next === pull || (next !== null && pull !== null && next.offset === pull.offset)) return;
-      pull = next;
-      latest.current.onPull?.(next);
-    };
     let inSidewaysScroller = false;
     const reset = () => {
       clearTimeout(timer);
+      const ran = state !== null;
       state = null;
       swiping = false;
-      setPull(null);
+      if (ran) latest.current.onGesture?.(null);
     };
 
     const start = (event: TouchEvent) => {
@@ -108,9 +106,15 @@ export function useTouchGestures(element: HTMLElement | null, handlers: TouchGes
       if (state.phase === "horizontal") {
         // A row that scrolls sideways itself (long breadcrumbs) keeps the finger; it never pages.
         if (!swiping && !inSidewaysScroller) swiping = latest.current.canSwipe?.() ?? false;
-        if (swiping) latest.current.onSwipeMove?.(state.dx);
+        if (swiping) {
+          // The swipe is the app's: the browser must not scroll the list by the finger's slight
+          // vertical drift, or it flings on after the lift, and Chrome drops the next tap (on a tab)
+          // that stops that fling. Once the browser scrolls, the move cannot be cancelled anymore.
+          if (event.cancelable) event.preventDefault();
+          latest.current.onSwipeMove?.(state.dx, state.fromLeftEdge);
+        }
       }
-      setPull(pullProgress(state));
+      latest.current.onGesture?.(state);
     };
 
     const end = () => {
@@ -120,7 +124,6 @@ export function useTouchGestures(element: HTMLElement | null, handlers: TouchGes
       const wasSwiping = swiping;
       reset();
       if (kind === "swipe" && wasSwiping) latest.current.onSwipeEnd?.(ended.dx, velocity);
-      if (kind === "refresh") latest.current.onRefresh?.();
       latest.current.onEnd?.(kind);
     };
 
@@ -132,7 +135,8 @@ export function useTouchGestures(element: HTMLElement | null, handlers: TouchGes
     };
 
     element.addEventListener("touchstart", start, { passive: true });
-    element.addEventListener("touchmove", move, { passive: true });
+    // Not passive where it may swipe (the pager): a swipe's moves cancel the browser's scrolling.
+    element.addEventListener("touchmove", move, { passive: latest.current.onSwipeMove === undefined });
     element.addEventListener("touchend", end);
     element.addEventListener("touchcancel", cancel);
     return () => {

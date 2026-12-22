@@ -1,5 +1,5 @@
-import type { Clock } from "@fdash/application";
-import type { JobProgress, VfsPath } from "@fdash/domain";
+import type { Clock } from "@fdash-app/application";
+import type { JobProgress, VfsPath } from "@fdash-app/domain";
 
 /** At most four progress messages per second (brief 7.3). */
 const PROGRESS_INTERVAL_MS = 250;

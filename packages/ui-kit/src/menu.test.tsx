@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Button } from "./button.tsx";
+import { Dialog } from "./dialog.tsx";
 import { Menu, type MenuAnchor, pointAnchor } from "./menu.tsx";
 import { type InputDensity, UiRoot } from "./ui-root.tsx";
 
@@ -31,7 +32,7 @@ function Harness({
       <Button onClick={() => setOpen(true)}>More</Button>
       {open ? (
         <Menu
-          title="More actions"
+          label="More actions"
           items={ITEMS}
           {...(withAnchor ? { anchor } : {})}
           onClose={() => {
@@ -125,7 +126,7 @@ describe("Menu on fine input", () => {
     render(
       <UiRoot input="fine" theme="system">
         <Menu
-          title="File actions"
+          label="File actions"
           items={ITEMS}
           anchor={at}
           onClose={() => undefined}
@@ -150,7 +151,7 @@ describe("Menu on fine input", () => {
     render(
       <UiRoot input="fine" theme="system">
         <Menu
-          title="File actions"
+          label="File actions"
           items={[{ id: "delete", label: "Delete", shortcut: "F8" }]}
           onClose={() => undefined}
           onSelect={() => undefined}
@@ -166,7 +167,7 @@ describe("Menu on fine input", () => {
     render(
       <UiRoot input="fine" theme="system">
         <Menu
-          title="Bookmarks"
+          label="Bookmarks"
           items={[
             { id: "a", label: "/media/Movies" },
             { id: "add", label: "Add current folder", separatorBefore: true },
@@ -198,7 +199,7 @@ describe("Menu on fine input", () => {
       render(
         <UiRoot input={input} theme="system">
           <Menu
-            title="File"
+            label="File"
             items={[
               { id: "copy", label: "Copy", icon: "copy" },
               { id: "plain", label: "Plain" },
@@ -217,4 +218,111 @@ describe("Menu on fine input", () => {
       ).toBeNull();
     },
   );
+});
+
+describe("Menu at a point on coarse input (popupOnTouch)", () => {
+  const CHOICES = [
+    { id: "copy", label: "Copy here" },
+    { id: "move", label: "Move here", preferred: true },
+  ];
+
+  it("opens as a popup at the point, not as a bottom sheet", async () => {
+    const asked: string[] = [];
+    const point = pointAnchor(120, 300);
+    const at: MenuAnchor = {
+      getBoundingClientRect: () => {
+        asked.push("point");
+        return point.getBoundingClientRect();
+      },
+    };
+    render(
+      <UiRoot input="coarse" theme="system">
+        <Menu
+          label="Drop"
+          items={CHOICES}
+          anchor={at}
+          popupOnTouch
+          onClose={() => undefined}
+          onSelect={() => undefined}
+        />
+      </UiRoot>,
+    );
+    expect(screen.getByRole("menu", { name: "Drop" })).toBeDefined();
+    // A sheet carries the title as a heading; the popup is named by it only.
+    expect(screen.queryByRole("heading", { name: "Drop" })).toBeNull();
+    await waitFor(() => expect(asked).toContain("point"));
+  });
+
+  it("stays a bottom sheet without an anchor", () => {
+    render(
+      <UiRoot input="coarse" theme="system">
+        <Menu
+          label="Drop"
+          items={CHOICES}
+          popupOnTouch
+          onClose={() => undefined}
+          onSelect={() => undefined}
+        />
+      </UiRoot>,
+    );
+    expect(screen.getByRole("heading", { name: "Drop" })).toBeDefined();
+  });
+
+  it("starts focus on the preferred item and closes on Escape", async () => {
+    const log: string[] = [];
+    render(
+      <UiRoot input="coarse" theme="system">
+        <Menu
+          label="Drop"
+          items={CHOICES}
+          anchor={anchor}
+          popupOnTouch
+          onClose={() => log.push("close")}
+          onSelect={(id) => log.push(id)}
+        />
+      </UiRoot>,
+    );
+    const move = screen.getByRole("menuitem", { name: "Move here" });
+    await waitFor(() => expect(move.ownerDocument.activeElement).toBe(move));
+    fireEvent.keyDown(move, { key: "Escape" });
+    expect(log).toEqual(["close"]);
+  });
+});
+
+/** A menu whose item opens a dialog (the app menu's Settings). */
+function MenuThenDialog({ input }: { readonly input: InputDensity }) {
+  const [shown, setShown] = useState<"none" | "menu" | "dialog">("none");
+  return (
+    <UiRoot input={input} theme="system">
+      <Button onClick={() => setShown("menu")}>App</Button>
+      {shown === "menu" ? (
+        <Menu
+          label="App menu"
+          items={[{ id: "settings", label: "Settings" }]}
+          onClose={() => setShown("none")}
+          onSelect={() => setShown("dialog")}
+        />
+      ) : null}
+      {shown === "dialog" ? (
+        <Dialog title="Settings" onClose={() => setShown("none")}>
+          <Button>Inside</Button>
+        </Dialog>
+      ) : null}
+    </UiRoot>
+  );
+}
+
+describe.each<InputDensity>(["fine", "coarse"])("a dialog opened from a menu item (%s)", (input) => {
+  it("returns focus to the menu's button when it closes", async () => {
+    render(<MenuThenDialog input={input} />);
+    const opener = screen.getByRole("button", { name: "App" });
+    opener.focus();
+    fireEvent.click(opener);
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Settings" }));
+    const dialog = await screen.findByRole("dialog", { name: "Settings" });
+    await waitFor(() => expect(dialog.contains(dialog.ownerDocument.activeElement)).toBe(true));
+    fireEvent.keyDown(within(dialog).getByRole("button", { name: "Inside" }), { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Settings" })).toBeNull());
+    await waitFor(() => expect(opener.ownerDocument.activeElement).toBe(opener));
+  });
 });

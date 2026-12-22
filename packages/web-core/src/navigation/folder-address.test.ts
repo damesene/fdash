@@ -1,4 +1,4 @@
-import { formatPathText, type VfsPathDto } from "@fdash/contracts";
+import { formatPathText, type VfsPathDto } from "@fdash-app/contracts";
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { addressNamesFolder, addressOf, pathTextOfAddress } from "./folder-address.ts";

@@ -1,7 +1,7 @@
-import { FunctionKeyBar } from "@fdash/ui-kit";
-import { functionKeyItems } from "@fdash/web-core";
+import { FunctionKeyBar } from "@fdash-app/ui-kit";
+import { functionKeyItems } from "@fdash-app/web-core";
 import { useTranslation } from "react-i18next";
-import { iconOf } from "../../command-icon.ts";
+import { commandView } from "../../command-icon.ts";
 import type { BarModel } from "../layout-props.ts";
 
 /**
@@ -14,13 +14,13 @@ export function FunctionKeys({ keymap, registry, context, run }: BarModel) {
     <FunctionKeyBar
       label={t("functionKeys.label")}
       keys={functionKeyItems((id) => registry.isEnabled(id, context)).map((item) => ({
-        commandId: item.commandId,
+        id: item.commandId,
         key: keymap.chordsOf(item.commandId)[0] ?? "",
         label: t(item.labelKey),
-        icon: iconOf(registry.get(item.commandId)),
+        icon: commandView(t, registry, item.commandId, context).icon,
         enabled: item.enabled,
       }))}
-      onRun={run}
+      onSelect={run}
     />
   );
 }

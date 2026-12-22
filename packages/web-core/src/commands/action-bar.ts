@@ -4,7 +4,9 @@
  * keys and menus; this module decides which ids the bar shows as icons and which More lists: the
  * user's ordered list of the mode (`action-bar-order.ts`), split by the slots the bar has.
  */
+import { ENABLED_MODULES } from "../modules/registry.ts";
 import { type ActionBarMode, type ActionBarOrder, splitActionBar } from "./action-bar-order.ts";
+import { isPluginCommandId } from "./plugin-command-id.ts";
 
 /** Menus the bar opens: sorting, the selection's options and the rest of the list ("More"). */
 export type ActionBarMenu = "sort" | "selection" | "more";
@@ -54,18 +56,46 @@ export interface ActionBarInput {
   readonly isEnabled: (commandId: string) => boolean;
 }
 
+/**
+ * Commands listed (on the bar, in More and in the menus) only while they can run: the core's
+ * Download, which applies to one file (owner decision 2026-12-21: Download of a folder or several
+ * items comes from a module, hidden without a plugin that packs them, ADR-0033), and module entries
+ * marked `onlyWhenEnabled`.
+ */
+export const LISTED_ONLY_WHEN_ENABLED: ReadonlySet<string> = new Set([
+  "entry.download",
+  ...ENABLED_MODULES.actionBar
+    .filter((entry) => entry.onlyWhenEnabled === true)
+    .map((entry) => entry.commandId),
+  ...ENABLED_MODULES.menus.filter((entry) => entry.onlyWhenEnabled === true).map((entry) => entry.commandId),
+]);
+
 /** Whether an item of a list shows on the bar or in More now: Paste only while a draft exists. */
 export function shownOnBar(commandId: string, hasDraft: boolean): boolean {
   return commandId !== "clipboard.paste" || hasDraft;
 }
 
-/** The list the bar shows in a mode: the user's order without what does not show now. */
-function actionBarList(input: Pick<ActionBarInput, "selectionMode" | "hasDraft" | "order">): {
+/**
+ * The list the bar shows in a mode: the user's order without what does not show now. A plugin
+ * command the user put in the list shows only where it can run (owner 2026-12-21): hidden, like
+ * in the menus (ADR-0025), where its `when` clause does not hold (Unpack on a text file) and while
+ * its plugin is disabled or uninstalled (not registered); the items after it move up, as they do
+ * for Paste without a draft, so the bar never holds a button that cannot apply. The same holds for
+ * {@link LISTED_ONLY_WHEN_ENABLED}.
+ */
+function actionBarList(input: Pick<ActionBarInput, "selectionMode" | "hasDraft" | "order" | "isEnabled">): {
   readonly mode: ActionBarMode;
   readonly ids: readonly string[];
 } {
   const mode: ActionBarMode = input.selectionMode ? "selection" : "browsing";
-  return { mode, ids: input.order[mode].filter((id) => shownOnBar(id, input.hasDraft)) };
+  return {
+    mode,
+    ids: input.order[mode].filter(
+      (id) =>
+        shownOnBar(id, input.hasDraft) &&
+        ((!isPluginCommandId(id) && !LISTED_ONLY_WHEN_ENABLED.has(id)) || input.isEnabled(id)),
+    ),
+  };
 }
 
 /**

@@ -1,0 +1,190 @@
+import { expect, type FrameLocator, type Locator, type Page } from "@playwright/test";
+
+/** An element whose computed custom properties are read (the e2e code has no DOM types). */
+interface ThemedElement {
+  readonly ownerDocument: {
+    readonly documentElement: unknown;
+    readonly defaultView: {
+      getComputedStyle(element: unknown): { getPropertyValue(name: string): string };
+    } | null;
+  };
+}
+
+function tokenOf(element: ThemedElement, name: string): string {
+  const view = element.ownerDocument.defaultView;
+  return view === null ? "" : view.getComputedStyle(element).getPropertyValue(name).trim();
+}
+
+/** The token on the root element of the element's document (where the plugin SDK sets it). */
+function rootTokenOf(element: ThemedElement, name: string): string {
+  const view = element.ownerDocument.defaultView;
+  const root = element.ownerDocument.documentElement;
+  return view === null ? "" : view.getComputedStyle(root).getPropertyValue(name).trim();
+}
+
+/**
+ * Viewers of plugins (M5 L5, brief 8.7): a viewer fills the window as a dialog named after the
+ * file, its page in a frame named after the viewer; "Open <name> with" lists the viewers of a file
+ * and Download, with "Always use for .ext" when a viewer opens it.
+ */
+export class Viewers {
+  readonly #page: Page;
+
+  constructor(page: Page) {
+    this.#page = page;
+  }
+
+  viewer(fileName: string): Locator {
+    return this.#page.getByRole("dialog", { name: fileName, exact: true });
+  }
+
+  /**
+   * The open viewer whatever file it shows now (a page that steps through its folder renames it,
+   * OQ-12): the dialog holding a viewer's page.
+   */
+  get shown(): Locator {
+    return this.#page.getByRole("dialog").filter({ has: this.#page.getByTestId("viewer-page") });
+  }
+
+  /** The open viewer's page element and the page in it, whatever file it shows. */
+  get shownFrameElement(): Locator {
+    return this.shown.getByTestId("viewer-page");
+  }
+
+  /** The open viewer is named after the file it shows now. */
+  async expectShowing(fileName: string): Promise<void> {
+    await expect(this.shown).toHaveAccessibleName(fileName);
+  }
+
+  /** The viewer's page element (its title names the viewer: `expectOpen` checks it). */
+  frameElement(fileName: string, _viewerTitle: string): Locator {
+    return this.viewer(fileName).getByTestId("viewer-page");
+  }
+
+  /** The page inside the viewer's frame. */
+  page(fileName: string, viewerTitle: string): FrameLocator {
+    return this.frameElement(fileName, viewerTitle).contentFrame();
+  }
+
+  async expectOpen(fileName: string, viewerTitle: string): Promise<void> {
+    await expect(this.frameElement(fileName, viewerTitle)).toBeVisible();
+    await expect(this.frameElement(fileName, viewerTitle)).toHaveAttribute("title", viewerTitle);
+  }
+
+  /** The test log viewer's page: its heading and its text region, named "Log". */
+  async expectLogPage(fileName: string, heading: string, text: string): Promise<void> {
+    const page = this.page(fileName, "Log viewer");
+    await expect(page.getByRole("heading")).toHaveText(heading);
+    await expect(page.getByLabel("Log", { exact: true })).toContainText(text);
+  }
+
+  /**
+   * A theme token (`--fd-surface`) as the viewer's page has it on its root element, which the SDK
+   * sets from what fdash sent (brief 8.7), and as fdash has it around the page's frame. Read
+   * through the page's `main` region (the built-in viewers have one).
+   */
+  async themeToken(
+    fileName: string,
+    viewerTitle: string,
+    name: string,
+  ): Promise<{ readonly page: string; readonly app: string }> {
+    const page = await this.page(fileName, viewerTitle).getByRole("main").evaluate(rootTokenOf, name);
+    const app = await this.frameElement(fileName, viewerTitle).evaluate(tokenOf, name);
+    return { page, app };
+  }
+
+  /** The viewer's page has fdash's current value of a theme token, and it is not empty. */
+  async expectThemeFollowed(fileName: string, viewerTitle: string, name: string): Promise<string> {
+    await expect
+      .poll(async () => {
+        const token = await this.themeToken(fileName, viewerTitle, name);
+        return token.page !== "" && token.page === token.app;
+      })
+      .toBe(true);
+    return (await this.themeToken(fileName, viewerTitle, name)).page;
+  }
+
+  async expectClosed(fileName: string): Promise<void> {
+    await expect(this.viewer(fileName)).toBeHidden();
+  }
+
+  /** The text viewer's text (its focusable text region, named by the file). */
+  textOf(fileName: string): Locator {
+    return this.page(fileName, "Text viewer").getByLabel(fileName, { exact: true });
+  }
+
+  /**
+   * What the viewer's page can reach of fdash, tried from inside it: fdash's page (its document)
+   * and cookies, and its origin. A sandboxed page gets `blocked`, `blocked` and `null`.
+   */
+  async sandboxProbe(fileName: string, viewerTitle: string): Promise<readonly string[]> {
+    const element = await this.frameElement(fileName, viewerTitle).elementHandle();
+    const handle = await element?.contentFrame();
+    if (handle == null) throw new Error("The viewer has no page");
+    return handle.evaluate(`(() => {
+      const attempt = (read) => { try { read(); return "reachable"; } catch { return "blocked"; } };
+      return [attempt(() => window.parent.document.title), attempt(() => document.cookie), String(window.origin)];
+    })()`);
+  }
+
+  /** The text viewer's status line (size, encoding) and its note (an encoding fallback). */
+  statusOf(fileName: string): Locator {
+    return this.page(fileName, "Text viewer").getByRole("status");
+  }
+
+  noteOf(fileName: string): Locator {
+    return this.page(fileName, "Text viewer").getByRole("note");
+  }
+
+  /** Scrolls the text viewer to its end, again and again until `text` shows (parts load on the way). */
+  async scrollUntilShown(fileName: string, text: string): Promise<void> {
+    const region = this.textOf(fileName);
+    const main = this.page(fileName, "Text viewer").getByRole("main");
+    await expect(async () => {
+      await main.evaluate((element: { scrollTop: number; scrollHeight: number }) => {
+        element.scrollTop = element.scrollHeight;
+      });
+      await expect(region).toContainText(text, { timeout: 1000 });
+    }).toPass({ timeout: 20_000 });
+  }
+
+  /** A key pressed while the viewer's page has the focus (it starts with it). */
+  async pressInPage(fileName: string, viewerTitle: string, key: string): Promise<void> {
+    await expect(this.frameElement(fileName, viewerTitle)).toBeFocused();
+    await this.#page.keyboard.press(key);
+  }
+
+  async close(fileName: string): Promise<void> {
+    await this.viewer(fileName).getByRole("button", { name: "Close viewer", exact: true }).click();
+    await this.expectClosed(fileName);
+  }
+
+  /** The open viewer's "Open with another viewer". */
+  async switchViewer(fileName: string): Promise<void> {
+    await this.viewer(fileName)
+      .getByRole("button", { name: "Open with another viewer", exact: true })
+      .click();
+  }
+
+  openWith(fileName: string): Locator {
+    return this.#page.getByRole("dialog", { name: `Open ${fileName} with`, exact: true });
+  }
+
+  async expectChoices(fileName: string, viewers: readonly string[]): Promise<void> {
+    await expect(this.openWith(fileName).getByRole("listitem")).toHaveText([...viewers]);
+  }
+
+  /** Chooses "Download" in "Open <name> with" (the browser downloads the file, no viewer opens). */
+  async download(fileName: string): Promise<void> {
+    await this.openWith(fileName).getByRole("button", { name: "Download", exact: true }).click();
+  }
+
+  /** Chooses a viewer, with "Always use for <extension>" ticked first when `always` is given. */
+  async choose(fileName: string, viewer: string, always?: string): Promise<void> {
+    const dialog = this.openWith(fileName);
+    if (always !== undefined)
+      await dialog.getByRole("checkbox", { name: `Always use for ${always}` }).check();
+    await dialog.getByRole("button", { name: viewer, exact: true }).click();
+    await expect(dialog).toBeHidden();
+  }
+}

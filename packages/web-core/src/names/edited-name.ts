@@ -5,7 +5,7 @@
  * edited text is decoded back to bytes, so the parts the user did not touch keep their exact bytes
  * and the escaped display text (`\xFF`) never becomes a literal name.
  */
-import { formatSegmentDisplay, formatSegmentText, type PathSegmentDto } from "@fdash/contracts";
+import { formatSegmentDisplay, formatSegmentText, type PathSegmentDto } from "@fdash-app/contracts";
 
 export interface EditableName {
   /** What the name field starts with. */

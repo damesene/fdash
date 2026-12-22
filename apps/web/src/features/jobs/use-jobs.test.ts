@@ -1,4 +1,4 @@
-import type { JobDto } from "@fdash/contracts";
+import type { JobDto } from "@fdash-app/contracts";
 import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
 import { applySignal, jobsQueryKey, rememberJob } from "./use-jobs.ts";
@@ -7,7 +7,7 @@ const job = (id: string, status: JobDto["status"]): JobDto => ({
   id,
   kind: "plan",
   status,
-  label: id,
+  label: { kind: "text", text: id },
   progress: { phase: "working", bytesDone: 0, itemsDone: 0 },
   createdAt: 1,
   attempt: 1,
@@ -27,13 +27,13 @@ describe("live job state", () => {
     const { queryClient, stale } = setup();
     applySignal(queryClient, {
       type: "event",
-      message: { seq: 1, type: "job.updated", version: 1, payload: { job: job("b", "queued") } },
+      message: { seq: 1, type: "job.updated", version: 6, payload: { job: job("b", "queued") } },
     });
     expect(queryClient.getQueryData<JobDto[]>(jobsQueryKey)?.map((j) => j.id)).toEqual(["a", "b"]);
     expect(stale(["listing", "/media"])).toBe(false);
     applySignal(queryClient, {
       type: "event",
-      message: { seq: 2, type: "job.updated", version: 1, payload: { job: job("a", "succeeded") } },
+      message: { seq: 2, type: "job.updated", version: 6, payload: { job: job("a", "succeeded") } },
     });
     expect(stale(["listing", "/media"])).toBe(true);
   });
@@ -54,18 +54,68 @@ describe("live job state", () => {
     expect(stale(jobsQueryKey)).toBe(true);
   });
 
+  it("keeps the restart state from its event and reloads it with the plugins and after a resync", () => {
+    const { queryClient, stale } = setup();
+    const state = { status: "idle", pendingChanges: true, runningJobs: 0, startId: "s1" } as const;
+    queryClient.setQueryData(["plugins"], []);
+    applySignal(queryClient, {
+      type: "event",
+      message: { seq: 1, type: "system.restart", version: 1, payload: { state } },
+    });
+    expect(queryClient.getQueryData(["restart"])).toEqual(state);
+    applySignal(queryClient, {
+      type: "event",
+      message: { seq: 2, type: "plugins.changed", version: 1, payload: {} },
+    });
+    expect(stale(["plugins"])).toBe(true);
+    expect(stale(["restart"])).toBe(true);
+    queryClient.setQueryData(["restart"], state);
+    applySignal(queryClient, { type: "resync" });
+    expect(stale(["restart"])).toBe(true);
+  });
+
+  it("reloads per-user data of a key when a newer document revision or an item change is announced", () => {
+    const { queryClient, stale } = setup();
+    queryClient.setQueryData(["userData", "notes"], { revision: 2, value: [] });
+    queryClient.setQueryData(["userData", "sets"], []);
+    const changed = (payload: { key: string; id?: string; revision?: number }, seq: number) =>
+      applySignal(queryClient, {
+        type: "event",
+        message: { seq, type: "userData.changed", version: 1, payload },
+      });
+    changed({ key: "notes", revision: 2 }, 1);
+    expect(stale(["userData", "notes"])).toBe(false);
+    changed({ key: "sets", id: "a", revision: 5 }, 2);
+    expect(stale(["userData", "sets"])).toBe(true);
+    expect(stale(["userData", "notes"])).toBe(false);
+    changed({ key: "notes", revision: 3 }, 3);
+    expect(stale(["userData", "notes"])).toBe(true);
+  });
+
   it("adds a job returned by a request, but never replaces the state its events set", () => {
     const { queryClient } = setup();
     rememberJob(queryClient, job("c", "queued"));
     applySignal(queryClient, {
       type: "event",
-      message: { seq: 1, type: "job.updated", version: 1, payload: { job: job("c", "succeeded") } },
+      message: { seq: 1, type: "job.updated", version: 6, payload: { job: job("c", "succeeded") } },
     });
     // The reply to an earlier request arrives after the job finished.
     rememberJob(queryClient, job("c", "running"));
     expect(queryClient.getQueryData<JobDto[]>(jobsQueryKey)?.map((j) => [j.id, j.status])).toEqual([
       ["a", "running"],
       ["c", "succeeded"],
+    ]);
+  });
+
+  it("replaces a listed job waiting for Start with the reply that started it, in place", () => {
+    const { queryClient } = setup();
+    rememberJob(queryClient, job("d", "draft"));
+    rememberJob(queryClient, job("d", "running"));
+    // A reply never takes a job back to waiting.
+    rememberJob(queryClient, job("d", "draft"));
+    expect(queryClient.getQueryData<JobDto[]>(jobsQueryKey)?.map((j) => [j.id, j.status])).toEqual([
+      ["a", "running"],
+      ["d", "running"],
     ]);
   });
 
@@ -90,7 +140,7 @@ describe("live job state", () => {
     serverJobs = [job("a", "succeeded")];
     applySignal(queryClient, {
       type: "event",
-      message: { seq: 1, type: "job.updated", version: 1, payload: { job: job("a", "succeeded") } },
+      message: { seq: 1, type: "job.updated", version: 6, payload: { job: job("a", "succeeded") } },
     });
     answers[0]?.();
     await vi.waitFor(() => expect(answers).toHaveLength(2));
@@ -99,26 +149,5 @@ describe("live job state", () => {
       expect(queryClient.getQueryData<JobDto[]>(jobsQueryKey)?.map((j) => j.status)).toEqual(["succeeded"]),
     );
     stop();
-  });
-
-  it("reloads bookmarks only when newer and tab sets on every change (M4)", () => {
-    const { queryClient, stale } = setup();
-    queryClient.setQueryData(["bookmarks"], { revision: 4, bookmarks: [] });
-    queryClient.setQueryData(["tabSets"], []);
-    applySignal(queryClient, {
-      type: "event",
-      message: { seq: 1, type: "bookmarks.changed", version: 1, payload: { revision: 4 } },
-    });
-    expect(stale(["bookmarks"])).toBe(false);
-    applySignal(queryClient, {
-      type: "event",
-      message: { seq: 2, type: "bookmarks.changed", version: 1, payload: { revision: 5 } },
-    });
-    expect(stale(["bookmarks"])).toBe(true);
-    applySignal(queryClient, {
-      type: "event",
-      message: { seq: 3, type: "tabSets.changed", version: 1, payload: { id: "s1", revision: 2 } },
-    });
-    expect(stale(["tabSets"])).toBe(true);
   });
 });

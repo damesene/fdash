@@ -7,7 +7,12 @@ export type JsonFileRead =
   | { readonly status: "read"; readonly value: unknown }
   | { readonly status: "invalid"; readonly message: string };
 
-/** Reads and parses a JSON file; a missing file is not an error. */
+/**
+ * Reads and parses a JSON file; a missing file is not an error. The message of an invalid file
+ * names the file and, where the parser knows it, the position, never the parser's text: V8 quotes
+ * the text around the error, which can be part of a stored secret, and the message reaches the
+ * API as an error's `details.reason` (M5-28).
+ */
 export async function readJsonFile(path: string): Promise<JsonFileRead> {
   let text: string;
   try {
@@ -19,8 +24,14 @@ export async function readJsonFile(path: string): Promise<JsonFileRead> {
   try {
     return { status: "read", value: JSON.parse(text) as unknown };
   } catch (error) {
-    return { status: "invalid", message: `${basename(path)} is not valid JSON: ${String(error)}` };
+    return { status: "invalid", message: `${basename(path)} is not valid JSON${positionOf(error)}` };
   }
+}
+
+/** ` at position N` when the parser's message names one (V8 does for some errors), else nothing. */
+function positionOf(error: unknown): string {
+  const position = /\bat position (\d+)/.exec(String(error))?.[1];
+  return position === undefined ? "" : ` at position ${position}`;
 }
 
 /**

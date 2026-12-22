@@ -14,7 +14,7 @@ shell (ADR-0006).
 Three contexts, as in brief section 11:
 
 1. **Web context:** plain HTML pages in sandboxed iframes, talking to fdash only through
-   `postMessage` via the `web` entry of `@fdash/plugin-sdk` (revised 2026-12-19, see below; first
+   `postMessage` via the `web` entry of `@fdash-app/plugin-sdk` (revised 2026-12-19, see below; first
    decided as ES modules loaded through an import map).
 2. **Plugin host process:** one Node process per plugin (`apps/plugin-host`), started through
    `ProcessLauncher` with the Node permission model, speaking JSON-RPC 2.0 over the IPC channel. It
@@ -77,12 +77,12 @@ path (startup) while keeping the owner's workflow (no rebuild) intact.
   core opens into partial files and renames atomically. Operations run as worker steps with progress,
   heartbeat and cancellation. Manifests declare operations (with `output: "file" | "directory"` and a
   JSON Schema form) and commands that build the plans; command keys are recommendations owned by the
-  keymap, in canonical chord form. A finished output is reported with `outputDone` and no longer
-  treated as partial; directories a failed step created are removed when empty.
+  keymap, in canonical chord form. A finished output is renamed into place from the partial file
+  announced with `stepStarted` (`outputDone` was removed, OQ-15 A); directories a failed step created are removed when empty.
 - **Plugin UI in sandboxed iframes.** The React-and-import-map web extension is replaced: a plugin
   ships plain HTML pages for slots (viewer, side panel), shown in `<iframe sandbox="allow-scripts">`
   from the same origin via `CoreClient.pluginAssetUrl`. All communication is `postMessage` wrapped by
-  `@fdash/plugin-sdk/web`, validated against `contracts/plugins/frame-protocol.ts` (per-method params
+  `@fdash-app/plugin-sdk/web`, validated against `contracts/plugins/frame-protocol.ts` (per-method params
   and result schemas, `FRAME_RPC`; messages accepted only from the frame's own window). File content
   reaches a page through `file.url`, a short-lived read-only capability URL served over HTTP with
   `Range` (replacing `file.read` chunks); pages are served with `Content-Security-Policy: sandbox
@@ -115,6 +115,33 @@ sandbox for plugin UI.
 ## Consequences
 
 - The permission model is defence in depth, not a security boundary against hostile code; the brief
-  treats installed plugins as trusted by the owner.
-- Each enabled plugin costs one Node process (its memory cost is measured in M5). Lazy activation keeps idle
-  plugins stopped.
+  treats installed plugins as trusted by the owner. The Node documentation says the same: code can
+  bypass the model (for example `process._debugProcess`, or a worker started with empty `execArgv`
+  where `--allow-worker` is granted).
+- Note for later (owner 2026-12-22): a WebAssembly component plugin (ADR-0037) is a real boundary,
+  since it reaches nothing but the host functions the core imports into it (no files, network or
+  processes of its own). If fdash ever accepts plugins from authors the owner does not fully trust,
+  requiring them to be Wasm components (an "untrusted" install mode) is the path; see the backlog
+  in brief section 16.
+- Each enabled plugin costs one Node process while it is active. Lazy activation keeps unused
+  plugins stopped, and idle shutdown (5 minutes by default) stops them again.
+
+### Memory per plugin host (measured 2026-12-22, m5-plan item 23)
+
+`pnpm measure:plugin-memory` (`tooling/startup/measure-plugin-host-memory.mjs`, after `tsc -b`)
+starts plugin hosts as the server does (the built `apps/plugin-host/dist/main.js` through
+`ForkPluginHostPool`, under the permission model) and reads `/proc/<pid>/smaps_rollup` after the
+handshake and one command call. Node 26.15.0, Linux x86_64, 3-core development machine, two runs:
+
+| Host for                                  | RSS        | PSS        | Private (USS) |
+| ----------------------------------------- | ---------- | ---------- | ------------- |
+| A minimal plugin (average of 4 hosts)     | 72.7, 73.2 | 43.3, 43.8 | 38.6, 39.1    |
+| The checksum plugin (`dist/server.js`)    | 73.5, 73.9 | 44.1, 44.6 | 39.3, 39.9    |
+| The archive-zip plugin (`dist/server.js`) | 72.5, 72.9 | 43.1, 43.2 | 38.4, 38.5    |
+
+All figures in MiB. RSS counts the Node binary's shared pages in every process; PSS splits them,
+so the sum of PSS is what the hosts cost together: about **44 MiB per active plugin**, about 39 MiB
+of it private. The cost is the Node runtime and the host's own code; the built-in plugins add
+under 1 MiB. Ten plugins active at once cost about 440 MiB, which matters on a small NAS; the
+answers stay lazy activation and idle shutdown, and a shared host (one process with a
+`worker_thread` per plugin) remains possible behind `PluginHostPool` if it is ever needed.

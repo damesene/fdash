@@ -1,4 +1,4 @@
-import { type DomainError, type Job, type JobId, type JobStatus, ok, type Result } from "@fdash/domain";
+import { type DomainError, type Job, type JobId, type JobStatus, ok, type Result } from "@fdash-app/domain";
 import type { Clock } from "../ports/clock.ts";
 import type { EventPublisher } from "../ports/event-publisher.ts";
 import type { JobRepository } from "../ports/job-repository.ts";

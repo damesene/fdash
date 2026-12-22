@@ -1,5 +1,5 @@
-import type { UserSettingsDto } from "@fdash/contracts";
-import type { DeviceSettings } from "@fdash/web-core";
+import type { UserSettingsDto } from "@fdash-app/contracts";
+import type { DeviceSettings } from "@fdash-app/web-core";
 
 /**
  * The settings dialog's unsaved state: the settings it showed when it opened (changes are

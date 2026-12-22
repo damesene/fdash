@@ -6,7 +6,7 @@ import {
   type Layout,
   type WorkspaceState,
   workspaceReducer,
-} from "@fdash/web-core";
+} from "@fdash-app/web-core";
 import { cleanup, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { useSelectionBack } from "./use-selection-back.ts";

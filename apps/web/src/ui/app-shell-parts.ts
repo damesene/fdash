@@ -1,67 +1,87 @@
-import { formatSegmentDisplay } from "@fdash/contracts";
-import type { MenuAnchor, MenuItem } from "@fdash/ui-kit";
+import type { MenuAnchor, MenuItem } from "@fdash-app/ui-kit";
 import {
   activeTab,
   type ClipboardContext,
-  type ClipboardDraft,
+  type CommandLook,
   type CommandMenuKind,
   type CommandRegistry,
-  commandIcon,
+  commandLook,
   inSelectionMode,
   type JobsContext,
   type Keymap,
+  lookTitle,
+  type MenuCommandEntry,
   type MenuScope,
   type MenuState,
+  menuAttention,
   menuEntries,
+  type PluginCommandContext,
+  pluginMenuCommandIds,
   type ShellCommandContext,
+  type StandingMessage,
+  type StatusCommandContext,
+  selectionSummary,
   type TabMenuContext,
-} from "@fdash/web-core";
+  type ViewerCommandContext,
+  type WorkspaceState,
+  whenLookup,
+} from "@fdash-app/web-core";
 import type { TFunction } from "i18next";
 import { failureText } from "../features/errors/error-text.ts";
+import type { PanelView } from "../features/panel/use-panel-view.ts";
 import type { ActionBarState } from "../features/shell/use-action-bar.ts";
 import { iconOf } from "./command-icon.ts";
 
 /** What commands see: the file panels, the jobs, the clipboard, the tab menu's and the shell's services. */
-export type AppContext = JobsContext & ClipboardContext & TabMenuContext & ShellCommandContext;
+export type AppContext = JobsContext &
+  ClipboardContext &
+  TabMenuContext &
+  ShellCommandContext &
+  StatusCommandContext &
+  PluginCommandContext &
+  ViewerCommandContext;
 
 /**
  * The menu or sheet the shell has open: a menu of commands (a popup at `anchor` on fine input;
- * the file menu acts on `scope`), the active panel's bookmark hotlist, or the bookmarks dialog.
+ * the file menu acts on `scope`) or the places view in a dialog.
  */
 export type ShellMenu =
   | { readonly kind: CommandMenuKind; readonly anchor?: MenuAnchor; readonly scope?: MenuScope }
-  | { readonly kind: "hotlist"; readonly anchor?: MenuAnchor }
-  | { readonly kind: "bookmarks" };
+  | { readonly kind: "places" };
 
 /**
- * The header's notice: the latest one, else why the settings could not load, else the keys of the
- * user's keymap that are invalid.
+ * The status line's standing messages, shown while nothing was posted (web-core
+ * `statusLineMessage`): reconnecting while live events do not arrive, why the settings could not
+ * load, the keys of the user's keymap that are invalid.
  */
-export function headerNotice(
+export function standingMessages(
   t: TFunction,
-  notice: string | null,
-  settingsError: unknown,
+  connected: boolean,
+  settings: { readonly isError: boolean; readonly error: unknown },
   keymap: Keymap,
-): string | null {
-  if (notice !== null) return notice;
-  if (settingsError !== null) return t("settings.loadFailed", { message: failureText(t, settingsError) });
-  if (keymap.invalid.length === 0) return null;
-  return t("settings.invalidKeys", {
-    keys: keymap.invalid.map(({ commandId, chord }) => `${chord} (${commandId})`).join(", "),
-  });
-}
-
-/**
- * What a draft holds, as its card and row with the jobs name it: "Copy · a.txt", "Copy · 3 items"
- * or, for a cut, "Move · Alien.mkv" (owner decision 2026-12-20, MiXplorer).
- */
-export function draftTitle(t: TFunction, draft: ClipboardDraft): string {
-  const [only] = draft.sources;
-  const what =
-    draft.sources.length === 1 && only !== undefined
-      ? formatSegmentDisplay(only.segments.at(-1) ?? only.rootId)
-      : t("clipboard.items", { count: draft.sources.length });
-  return t(draft.mode === "copy" ? "clipboard.copyDraft" : "clipboard.cutDraft", { what });
+): StandingMessage[] {
+  const settingsError = settings.isError ? settings.error : null;
+  return [
+    ...(connected ? [] : [{ kind: "info" as const, text: t("app.reconnecting") }]),
+    ...(settingsError === null
+      ? []
+      : [
+          {
+            kind: "error" as const,
+            text: t("settings.loadFailed", { message: failureText(t, settingsError) }),
+          },
+        ]),
+    ...(keymap.invalid.length === 0
+      ? []
+      : [
+          {
+            kind: "error" as const,
+            text: t("settings.invalidKeys", {
+              keys: keymap.invalid.map(({ commandId, chord }) => `${chord} (${commandId})`).join(", "),
+            }),
+          },
+        ]),
+  ];
 }
 
 /** What the menus need to know about the shell's state now. */
@@ -72,19 +92,35 @@ export function menuState(
   actionBar: ActionBarState,
 ): MenuState {
   const tab = activeTab(context.workspace);
+  const lookup = whenLookup(context);
   return {
     selectionMode: inSelectionMode(tab),
     selectionCount: tab.selection.length,
     hasDraft,
     actionBar,
     isEnabled: (id) => registry.isEnabled(id, context),
-    iconOf: (id) => commandIcon(registry.get(id)),
+    lookOf: (id) => commandLook(registry.get(id), id, lookup),
+    pluginCommandIds: pluginMenuCommandIds(registry.all()),
+    groupOf: (id) => registry.get(id)?.group,
+    attentionOf: (id) => registry.get(id)?.attention?.(context),
   };
 }
 
+/** What waits behind the app menu's commands, translated: the logo shows a dot (brief 11.11). */
+export function appMenuAttention(
+  t: TFunction,
+  registry: CommandRegistry<AppContext>,
+  context: AppContext,
+  hasDraft: boolean,
+  actionBar: ActionBarState,
+): string | undefined {
+  const key = menuAttention("app", menuState(registry, context, hasDraft, actionBar));
+  return key === undefined ? undefined : t(key);
+}
+
 /**
- * The items a menu shows (`menuEntries`, web-core): titles, whether they can run now and the
- * keymap's shortcut hints.
+ * The items a menu shows (`menuEntries`, web-core): titles and icons as the state selects them,
+ * whether they can run now and the keymap's shortcut hints.
  */
 export function menuItems(
   t: TFunction,
@@ -95,17 +131,39 @@ export function menuItems(
   keymap: Keymap,
   actionBar: ActionBarState,
 ): readonly MenuItem[] {
-  const locked = activeTab(context.workspace).locked;
-  return menuEntries(menu, menuState(registry, context, hasDraft, actionBar), keymap.chordsOf).map(
-    (entry) => ({
-      id: entry.commandId,
-      label:
-        entry.commandId === "tab.toggleLock"
-          ? t(locked ? "tabMenu.unlock" : "tabMenu.lock")
-          : t(registry.get(entry.commandId)?.titleKey ?? entry.commandId),
-      icon: iconOf({ icon: entry.icon }),
-      disabled: !entry.enabled,
-      ...(entry.shortcut === null ? {} : { shortcut: entry.shortcut }),
-    }),
+  const item = (entry: MenuCommandEntry): MenuItem => ({
+    id: entry.commandId,
+    label: lookTitle(t, entry.look),
+    icon: iconOf(entry.look),
+    disabled: !entry.enabled,
+    ...(entry.shortcut === null ? {} : { shortcut: entry.shortcut }),
+    ...(entry.separatorBefore === true ? { separatorBefore: true } : {}),
+    ...(entry.attention === undefined ? {} : { attention: t(entry.attention) }),
+  });
+  const state = {
+    ...menuState(registry, context, hasDraft, actionBar),
+    titleOf: (look: CommandLook) => lookTitle(t, look),
+  };
+  return menuEntries(menu, state, keymap.chordsOf).map((entry) =>
+    entry.kind === "command"
+      ? item(entry)
+      : {
+          id: `group:${entry.id}`,
+          label: lookTitle(t, entry.look),
+          icon: iconOf(entry.look),
+          children: entry.children.map(item),
+          ...(entry.separatorBefore === true ? { separatorBefore: true } : {}),
+        },
   );
+}
+
+/** The count and size of the shown tab's selection for the bar, or null when nothing is selected. */
+export function shownSelectionSummary(
+  workspace: WorkspaceState,
+  views: readonly [PanelView, PanelView],
+): { readonly count: number; readonly bytes: number } | null {
+  const shown = activeTab(workspace);
+  return shown.selection.length === 0
+    ? null
+    : selectionSummary(views[workspace.activePanel].rows, shown.selection);
 }

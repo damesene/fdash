@@ -31,6 +31,7 @@
   --color-hover-bg: var(--fd-hover-bg);
   --color-accent: var(--fd-accent);
   --color-accent-fg: var(--fd-accent-fg);
+  --color-link-fg: var(--fd-link-fg);
   --color-danger: var(--fd-danger);
   --color-danger-fg: var(--fd-danger-fg);
   --color-backdrop: var(--fd-backdrop);
@@ -39,6 +40,10 @@
   --color-header-bg: var(--fd-header-bg);
   --color-tabs-bg: var(--fd-tabs-bg);
   --color-tab-active-bg: var(--fd-tab-active-bg);
+  --color-tab-current-bg: var(--fd-tab-current-bg);
+  --color-tab-border: var(--fd-tab-border);
+  --color-tab-separator: var(--fd-tab-separator);
+  --color-tab-accent: var(--fd-tab-accent);
   --color-pathbar-bg: var(--fd-pathbar-bg);
   --color-pathbar-active-bg: var(--fd-pathbar-active-bg);
   --color-columns-bg: var(--fd-columns-bg);
@@ -56,6 +61,14 @@
   --color-drop-bg: var(--fd-drop-bg);
   --color-drag-copy: var(--fd-drag-copy);
   --color-drag-move: var(--fd-drag-move);
+  --color-plugin-badge-bg: var(--fd-plugin-badge-bg);
+  --color-plugin-badge-fg: var(--fd-plugin-badge-fg);
+  --color-job-chip-bg: var(--fd-job-chip-bg);
+  --color-job-chip-border: var(--fd-job-chip-border);
+  --color-job-waiting-bg: var(--fd-job-waiting-bg);
+  --color-job-progress-bg: var(--fd-job-progress-bg);
+  --color-job-failed-bg: var(--fd-job-failed-bg);
+  --color-job-failed-border: var(--fd-job-failed-border);
   --color-transparent: transparent;
 
   --font-sans: var(--fd-font-sans);
@@ -72,6 +85,12 @@
   --spacing-strip: var(--fd-strip-height);
   --spacing-pathbar: var(--fd-pathbar-height);
   --spacing-app-icon: var(--fd-app-icon-size);
+  --spacing-icon-badge: var(--fd-icon-badge-size);
+  --spacing-line-pad: var(--fd-line-pad-y);
+  --spacing-key-pad: var(--fd-key-pad);
+  --spacing-banner-pad: var(--fd-banner-pad-y);
+  --spacing-inline-icon: var(--fd-inline-icon-size);
+  --spacing-text-area: var(--fd-text-area-height);
 
   --text-name: var(--fd-name-size);
   --text-meta: var(--fd-meta-size);
@@ -118,11 +137,15 @@
     --fd-palette-blue-800: #24395a;
     --fd-palette-blue-900: #1d2c44;
     --fd-palette-blue-950: #1a2638;
+    --fd-palette-red-50: #fdecec;
     --fd-palette-red-200: #f2b8b5;
     --fd-palette-red-400: #ff7b72;
     --fd-palette-red-700: #c4221a;
     --fd-palette-red-800: #b3261e;
+    --fd-palette-red-900: #3d2224;
     --fd-palette-red-950: #601410;
+    --fd-palette-amber-100: #fff4d6;
+    --fd-palette-amber-900: #3d3420;
 
     /*
      * Colours, tier 2: semantic tokens by role, the only colours components use. `light-dark()`
@@ -133,6 +156,8 @@
     --fd-muted-fg: light-dark(var(--fd-palette-gray-600), var(--fd-palette-gray-400));
     --fd-border: light-dark(var(--fd-palette-gray-300), var(--fd-palette-gray-700));
     --fd-accent: light-dark(var(--fd-palette-blue-700), var(--fd-palette-blue-400));
+    /* A link to a page outside fdash (ui-kit `ExternalLink`). */
+    --fd-link-fg: var(--fd-accent);
     --fd-accent-fg: light-dark(var(--fd-palette-white), var(--fd-palette-gray-950));
     --fd-danger: light-dark(var(--fd-palette-red-800), var(--fd-palette-red-200));
     --fd-danger-fg: light-dark(var(--fd-palette-white), var(--fd-palette-red-950));
@@ -141,18 +166,34 @@
     --fd-surface: light-dark(var(--fd-palette-white), var(--fd-palette-gray-900));
     /* Hovered buttons and menu items: a veil over whatever surface they sit on. */
     --fd-hover-bg: color-mix(in srgb, var(--fd-fg) 9%, transparent);
+    /* Pressed buttons and menu items (`press-feedback.ts`): a stronger veil, over any background. */
+    --fd-pressed-bg: color-mix(in srgb, var(--fd-fg) 18%, transparent);
     --fd-notice-bg: light-dark(var(--fd-palette-blue-100), var(--fd-palette-blue-900));
     --fd-folder-icon-fill: light-dark(var(--fd-palette-blue-100), var(--fd-palette-blue-900));
 
     /*
      * Areas of the screen, top to bottom, each a step apart (Total Commander style): the app
-     * header, the tab strip (the active tab has the list's colour and joins its panel), the path
+     * header, the tab strip (the active tab has its path row's colour and joins it), the path
      * row (accent-tinted in the active panel), the column header, the list, and the status line
      * and function-key bar at the header's level.
      */
     --fd-header-bg: light-dark(var(--fd-palette-gray-150), var(--fd-palette-gray-800));
     --fd-tabs-bg: light-dark(var(--fd-palette-gray-200), var(--fd-palette-gray-925));
-    --fd-tab-active-bg: var(--fd-list-bg);
+    /* The header's bottom line, drawn inside it, so the active desktop tab covers it. */
+    --fd-header-line: inset 0 -1px 0 var(--fd-border);
+    /*
+     * Tabs (owner decision 2026-12-21). Desktop: browser tabs; the active tab of each panel has
+     * its path row's colour and a border without a bottom edge, so it joins the path row below;
+     * in the active panel it is accent-tinted like its path row (`--fd-tab-current-bg`) with an
+     * accent line along its top. Thin separators stand between neighbouring inactive tabs.
+     * Phone: pills; the shown tab's pill is accent-tinted.
+     */
+    --fd-tab-active-bg: var(--fd-pathbar-bg);
+    --fd-tab-current-bg: var(--fd-pathbar-active-bg);
+    --fd-tab-border: var(--fd-border);
+    --fd-tab-separator: var(--fd-border);
+    --fd-tab-accent: var(--fd-accent);
+    --fd-tab-accent-line: inset 0 var(--fd-tab-accent-width) 0 var(--fd-tab-accent);
     --fd-pathbar-bg: light-dark(var(--fd-palette-gray-100), var(--fd-palette-gray-850));
     --fd-pathbar-active-bg: light-dark(var(--fd-palette-blue-100), var(--fd-palette-blue-900));
     --fd-columns-bg: light-dark(var(--fd-palette-gray-50), var(--fd-palette-gray-900));
@@ -185,6 +226,20 @@
     --fd-drop-bg: light-dark(var(--fd-palette-blue-200), var(--fd-palette-blue-800));
     --fd-drag-copy: var(--fd-accent);
     --fd-drag-move: light-dark(var(--fd-palette-red-800), var(--fd-palette-red-400));
+    /* The puzzle badge on a plugin command's icon (ADR-0026): a small accent disc. */
+    --fd-plugin-badge-bg: var(--fd-accent);
+    --fd-plugin-badge-fg: var(--fd-accent-fg);
+    /*
+     * The jobs bar (owner decision 2026-12-21): a chip per pending job on the bar's colour; a job
+     * waiting for Start is tinted amber, a running one fills from the left in the progress colour,
+     * a failed one is tinted and bordered in the danger colour.
+     */
+    --fd-job-chip-bg: var(--fd-surface);
+    --fd-job-chip-border: var(--fd-border);
+    --fd-job-waiting-bg: light-dark(var(--fd-palette-amber-100), var(--fd-palette-amber-900));
+    --fd-job-progress-bg: light-dark(var(--fd-palette-blue-200), var(--fd-palette-blue-800));
+    --fd-job-failed-bg: light-dark(var(--fd-palette-red-50), var(--fd-palette-red-900));
+    --fd-job-failed-border: var(--fd-danger);
   }
 
   /* Sizes do not depend on the theme: only `:root` declares them, with the default scheme. */
@@ -208,15 +263,86 @@
     --fd-name-size: 14px;
     --fd-meta-size: 11px;
     --fd-icon-size: 16px;
+    /* The plugin badge in a corner of a command icon. */
+    --fd-icon-badge-size: 10px;
     --fd-app-icon-size: 18px;
     --fd-bar-height: auto;
     --fd-strip-height: auto;
     /* The path row (breadcrumbs): only as tall as its controls on fine input. */
     --fd-pathbar-height: auto;
     --fd-hit-area: 0px;
+    /* How far right of the pointer the drag image sits; a finger covers more (owner 2026-12-21). */
+    --fd-drag-offset-x: 0.75rem;
     --fd-control-gap: 0.25rem;
+    /* The space a phone keeps free at the bottom edge (home indicator), below a dialog's actions. */
+    --fd-safe-bottom: env(safe-area-inset-bottom, 0px);
     /* The smallest width of a panel of the dual layout: `PANEL_MIN_WIDTH_PX` (density.ts). */
     --fd-panel-min-width: 280px;
+    /*
+     * Overlays keep this much of the window free, both sides together (the 8 px collision padding
+     * on each side): a dialog (and a wide one, a plugin's report table) at most this wide and high,
+     * the jobs panel rising from the bottom-right corner and the outcome cards above it.
+     */
+    --fd-screen-inset: 1rem;
+    --fd-dialog-width: min(32rem, calc(100vw - var(--fd-screen-inset)));
+    --fd-dialog-wide-width: min(56rem, calc(100vw - var(--fd-screen-inset)));
+    --fd-dialog-max-height: calc(100dvh - var(--fd-screen-inset));
+    --fd-panel-width: min(40rem, calc(100vw - var(--fd-screen-inset)));
+    --fd-job-card-width: min(24rem, calc(100vw - var(--fd-screen-inset)));
+    /* The smallest height of a text field of several lines (a plugin form's list of texts). */
+    --fd-text-area-height: 4.5rem;
+    /* The details list's columns (header and rows): name, extension, size, modified. */
+    --fd-details-columns: minmax(0, 1fr) 4rem 6rem 9rem;
+    /* The width of each further column of the details list (a plugin's column). */
+    --fd-extra-column-width: 7rem;
+    /*
+     * Paddings: of a thin line's content (the status line, the list's column headers), of a
+     * function key and a desktop tab (vertical), and of a banner (vertical).
+     */
+    --fd-line-pad-y: 0.2rem;
+    --fd-key-pad: 0.3rem;
+    --fd-banner-pad-y: 0.4rem;
+    /* An icon as big as the text it sits in (the app menu's chevron). */
+    --fd-inline-icon-size: 1em;
+    /*
+     * The header is the window's title bar when the installed app runs with the Window Controls
+     * Overlay (ADR-0028): the OS draws its window buttons in the insets at its start (macOS) and
+     * end (Windows, Linux), and the title bar area sets the header's height and top. Without the
+     * overlay the `titlebar-area-*` variables are not defined: the insets are zero and the header
+     * is as tall as its content (`TitleBar`).
+     */
+    --fd-titlebar-start: env(titlebar-area-x, 0px);
+    --fd-titlebar-end: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw));
+    --fd-titlebar-top: env(titlebar-area-y, 0px);
+    --fd-header-height: env(titlebar-area-height, auto);
+    /*
+     * The desktop header (owner decision 2026-12-21): the app menu (logo, "fdash" and a chevron)
+     * is this wide, and each panel's tabs start this far from their panel's left edge, the left
+     * panel's after the menu, the right panel's after an empty space as wide (one token, so both
+     * offsets stay equal).
+     */
+    --fd-app-menu-width: 8rem;
+    --fd-tabs-offset: calc(var(--fd-titlebar-start) + var(--fd-app-menu-width));
+    /*
+     * A tab is at least and at most this wide (its name ends in an ellipsis) and, in the active
+     * panel, draws an accent line this thick on top.
+     */
+    --fd-tab-min-width: 110px;
+    --fd-tab-max-width: 190px;
+    --fd-tab-accent-width: 2px;
+    /*
+     * An icon button embedded in a tab or a job tile (`EmbeddedButton`): its visible footprint
+     * (the icon and a small gap) and its target, a square centred on it that its host clips.
+     */
+    --fd-embedded-size: 20px;
+    --fd-embedded-hit: 28px;
+    /*
+     * The jobs bar's chips: their height and the narrowest and widest a chip gets; the bar shows
+     * as many chips as fit at their narrowest. Their Start, Retry and X are `EdgeButton`s.
+     */
+    --fd-job-chip-height: 26px;
+    --fd-job-chip-min: 128px;
+    --fd-job-chip-max: 208px;
   }
 
   /*
@@ -233,9 +359,12 @@
     --fd-name-size: 14px;
     --fd-meta-size: 11px;
     --fd-icon-size: 20px;
+    --fd-icon-badge-size: 12px;
     --fd-app-icon-size: 24px;
     --fd-bar-height: 48px;
     --fd-strip-height: 44px;
+    /* The phone's header is the tab strip's row (the title bar's height under the overlay). */
+    --fd-header-height: env(titlebar-area-height, var(--fd-strip-height));
     /*
      * The path row is a row of the list's height, not 44 px (owner decision 2026-12-20: it is
      * mostly read, not tapped): its crumbs are 36 px tall and at least 44 px wide to tap.
@@ -243,7 +372,18 @@
      */
     --fd-pathbar-height: 36px;
     --fd-hit-area: 44px;
+    /* Pills: a finger wide at least. */
+    --fd-tab-min-width: var(--fd-hit-area);
+    --fd-tab-max-width: 11rem;
+    /* An embedded button stays small; its target is a finger wide, over the host's text. */
+    --fd-embedded-size: 24px;
+    --fd-embedded-hit: var(--fd-hit-area);
+    --fd-drag-offset-x: 3.5rem;
     --fd-control-gap: 8px;
+    /* Finger-sized chips: 40 px tall; four fit on a typical phone (412 px), three on a narrow one. */
+    --fd-job-chip-height: 40px;
+    --fd-job-chip-min: 96px;
+    --fd-job-chip-max: 160px;
   }
 
   /* Coarse input, comfortable density (a device setting): larger rows and icons. */

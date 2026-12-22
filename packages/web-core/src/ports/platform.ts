@@ -40,6 +40,31 @@ export interface Platform {
   copyText(text: string): Promise<boolean>;
   /** The current time in milliseconds since the epoch (the UI's clock; tests set it). */
   readonly now: () => number;
+  /**
+   * A fresh random id, a version 4 UUID (idempotency keys, new items of a module's collection).
+   * Not a security token: the browser falls back to a non-cryptographic source where Web Crypto
+   * is missing entirely.
+   */
+  readonly newId: () => string;
+  /**
+   * Connects to a plugin page shown in `frame`, the environment's frame element (brief 8.7):
+   * `receive` gets only the messages whose source is that frame's window.
+   */
+  connectFrame(frame: object, receive: (data: unknown) => void): FrameConnection;
+}
+
+/** The app's end of a plugin page's message channel. */
+export interface FrameConnection {
+  /**
+   * A random secret for this page (frame protocol 2, M5-7): `FrameHost` sends it in `init` and
+   * answers only messages that carry it. Unguessable (cryptographic randomness).
+   */
+  readonly token: string;
+  /** Sends a message to the page (dropped while it has no window). */
+  post(message: unknown): void;
+  /** The current values of the given `--fd-*` theme tokens where the frame is. */
+  theme(names: readonly string[]): Record<string, string>;
+  close(): void;
 }
 
 /** The parts of a key event the keymap reads, plus what it needs to decide and to stop the default. */

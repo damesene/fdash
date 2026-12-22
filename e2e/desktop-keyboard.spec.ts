@@ -12,8 +12,7 @@ async function openMedia(app: FdashApp): Promise<void> {
   await app.open();
   await app.left.expectFocused();
   await app.left.expectCursor("archive");
-  await app.type("me");
-  await app.left.expectCursor("media");
+  await app.left.cursorTo("media");
   await app.press("Enter");
   await app.left.expectFolder("media");
   // The listing has arrived once the cursor sits on its first row.
@@ -91,18 +90,16 @@ test("selects with Insert, Space, Shift+arrows and Ctrl+A, clears with Escape", 
   await expect(app.left.selectedRows).toHaveCount(0);
 });
 
-test("jumps by typing the start of a name (quick search)", async ({ page }) => {
+test("inverts the selection with *, the typed character on any layout", async ({ page }) => {
   const app = new FdashApp(page);
   await openMedia(app);
-  await app.type("rea");
-  await app.left.expectCursor("readme.txt");
-  await expect(app.left.status).toContainText("Quick search: rea");
-  await app.type("x");
-  await app.left.expectCursor("readme.txt");
-  // Escape ends the search (so does a pause); the next letters start a new one.
-  await app.press("Escape");
-  await app.type("b1");
-  await app.left.expectCursor("b10.txt");
+  await app.press("Insert", "Insert");
+  await app.left.expectSelected(["Documents", "Movies"]);
+  await app.press("*");
+  await expect(app.left.selectedRows).toHaveCount(7);
+  await expect(app.left.row("Documents")).toHaveAttribute("aria-selected", "false");
+  await app.press("*");
+  await app.left.expectSelected(["Documents", "Movies"]);
 });
 
 test("shows hidden files with Alt+H", async ({ page }) => {
@@ -114,10 +111,10 @@ test("shows hidden files with Alt+H", async ({ page }) => {
   await expect(app.left.rows).toHaveCount(10);
 });
 
-test("shows a file created meanwhile after Alt+R", async ({ page }) => {
+test("shows a file created meanwhile after Alt+R, and says the folder reloaded", async ({ page }) => {
   const app = new FdashApp(page);
   await openMedia(app);
-  await app.type("mu");
+  await app.left.cursorTo("Music");
   await app.press("Enter");
   await app.left.expectFolder("Music");
   await app.left.expectEmptyFolder();
@@ -126,6 +123,7 @@ test("shows a file created meanwhile after Alt+R", async ({ page }) => {
   try {
     await app.press("Alt+r");
     await expect(app.left.row("new song.flac")).toBeVisible();
+    await app.messages.expectInfo("Reloaded /media/Music");
   } finally {
     rmSync(created, { force: true });
   }
@@ -148,6 +146,49 @@ test("manages tabs with Alt+T, Alt+W, Alt+comma, Alt+period and Alt+number", asy
   await expect(app.left.tabs).toHaveCount(2);
 });
 
+test("switches tabs with the keyboard alone: one tab stop per strip, arrows move, Enter and Space activate", async ({
+  page,
+}) => {
+  const app = new FdashApp(page);
+  await openMedia(app);
+  await app.press("Alt+t", "Enter");
+  await expect(app.left.activeTab).toHaveAccessibleName("Documents");
+  await app.press("Alt+1");
+  await expect(app.left.activeTab).toHaveAccessibleName("media");
+  // Tab enters the left strip on its active tab.
+  await app.header.focusLogo();
+  await app.press("Tab");
+  await app.left.expectTabFocused("media");
+  // Arrows move focus without activating; Enter activates the focused tab, focus stays on it.
+  await app.press("ArrowRight");
+  await app.left.expectTabFocused("Documents");
+  await expect(app.left.activeTab).toHaveAccessibleName("media");
+  await app.press("Enter");
+  await expect(app.left.activeTab).toHaveAccessibleName("Documents");
+  await app.left.expectFolder("Documents");
+  await app.left.expectTabFocused("Documents");
+  await app.press("Home");
+  await app.left.expectTabFocused("media");
+  await app.press("Space");
+  await expect(app.left.activeTab).toHaveAccessibleName("media");
+  await app.press("End");
+  await app.left.expectTabFocused("Documents");
+  await app.press("ArrowRight");
+  await app.left.expectTabFocused("media");
+  // Tab leaves the strip for the next one (the right panel's, in the header) and Shift+Tab returns.
+  await app.press("Tab");
+  await app.right.expectTabFocused("Roots");
+  await app.press("Shift+Tab");
+  await app.left.expectTabFocused("media");
+  // The app's own tab keys still work there, and the tab stop follows the active tab.
+  await app.press("Alt+Period");
+  await expect(app.left.activeTab).toHaveAccessibleName("Documents");
+  await app.press("Shift+Tab");
+  await app.header.expectLogoFocused();
+  await app.press("Tab");
+  await app.left.expectTabFocused("Documents");
+});
+
 test("keeps the browser's own function keys away (F3, F5, F7 do not reload or search)", async ({ page }) => {
   const app = new FdashApp(page);
   await openMedia(app);
@@ -167,14 +208,28 @@ test("keeps the browser's own function keys away (F3, F5, F7 do not reload or se
   await expect(app.left.tabs).toHaveCount(2);
 });
 
-test("downloads the file under the cursor with Enter", async ({ page }) => {
+test("Enter opens the file under the cursor in its viewer; Open with downloads a file no viewer opens", async ({
+  page,
+}) => {
   const app = new FdashApp(page);
   await openMedia(app);
-  await app.type("readme");
-  await app.left.expectCursor("readme.txt");
-  const file = await app.download(() => app.press("Enter"));
-  expect(file.suggestedFilename()).toBe("readme.txt");
-  expect(readFileSync(await file.path(), "utf8")).toBe("fdash end-to-end fixture\n");
+  const downloads = app.countDownloads();
+  await app.left.cursorTo("readme.txt");
+  await app.press("Enter");
+  await app.viewers.expectOpen("readme.txt", "Text viewer");
+  await expect(app.viewers.textOf("readme.txt")).toHaveText("fdash end-to-end fixture\n");
+  await app.viewers.pressInPage("readme.txt", "Text viewer", "Escape");
+  await app.viewers.expectClosed("readme.txt");
+  await app.left.cursorTo("Movies");
+  await app.press("Enter");
+  await app.left.expectFolder("Movies");
+  await app.left.cursorTo("Alien (1979).mkv");
+  await app.press("Enter");
+  await app.viewers.expectChoices("Alien (1979).mkv", ["Download"]);
+  expect(downloads()).toBe(0);
+  const file = await app.download(() => app.viewers.download("Alien (1979).mkv"));
+  expect(file.suggestedFilename()).toBe("Alien (1979).mkv");
+  expect(readFileSync(await file.path(), "utf8")).toBe("0123456789");
 });
 
 test("works with the mouse too: click, Ctrl+click, Shift+click, double-click, sort by column", async ({
@@ -243,7 +298,7 @@ test("the settings dialog is modal: keys stay inside, Escape closes it and focus
   await app.press("Escape");
   await expect(app.settings.dialog).toHaveCount(0);
   await expect(app.left.tabs).toHaveCount(1);
-  await app.expectSettingsButtonFocused();
+  await app.expectSettingsOpenerFocused();
   await app.press("Alt+t");
   await expect(app.left.tabs).toHaveCount(2);
 });

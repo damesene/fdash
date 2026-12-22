@@ -1,16 +1,16 @@
 import { randomBytes } from "node:crypto";
 import { connect } from "node:net";
 import type { WebSocket } from "@fastify/websocket";
-import { AllowAllAccessPolicy, SingleUserIdentityProvider, SystemClock } from "@fdash/adapters-node";
-import type { CoreEvent } from "@fdash/application";
+import { AllowAllAccessPolicy, SingleUserIdentityProvider, SystemClock } from "@fdash-app/adapters-node";
+import type { CoreEvent } from "@fdash-app/application";
 import {
-  InMemoryBookmarkRepository,
   InMemoryRootRegistry,
-  InMemoryTabSetRepository,
+  InMemoryUserDataStore,
   InMemoryUserSettingsRepository,
   RecordingLogger,
-} from "@fdash/application/testing";
-import { WsServerMessageSchema } from "@fdash/contracts";
+} from "@fdash-app/application/testing";
+import { API_VERSION, WsServerMessageSchema } from "@fdash-app/contracts";
+import { createCore } from "@fdash-app/core-api";
 import {
   createPlanJob,
   type JobId,
@@ -19,10 +19,9 @@ import {
   type UserId,
   unwrap,
   VfsPath,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 import type { FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createCore } from "../../core/bootstrap.ts";
 import { jobTestDeps } from "../../test-support/job-test-deps.ts";
 import { createHttpServer } from "../http/create-http-server.ts";
 import type { EventSource } from "./register-event-socket.ts";
@@ -150,8 +149,7 @@ describe("WS /api/v1/events", () => {
       logger: new RecordingLogger(),
       clock,
       settings: new InMemoryUserSettingsRepository(),
-      tabSets: new InMemoryTabSetRepository(),
-      bookmarks: new InMemoryBookmarkRepository(),
+      userData: new InMemoryUserDataStore([]),
       ...jobTestDeps(clock),
     });
     app = await createHttpServer(core, {
@@ -176,7 +174,7 @@ describe("WS /api/v1/events", () => {
       seq: 0,
       type: "welcome",
       version: 1,
-      payload: { apiVersion: "1.0.0", build: "build-7", startId: "start-1", resumed: false },
+      payload: { apiVersion: API_VERSION, build: "build-7", startId: "start-1", resumed: false },
     });
     source.publish({ type: "job.updated", job: job("someone-elses", "other" as UserId) });
     source.publish({ type: "fs.changed", path: unwrap(VfsPath.parseText("/media/secret")) });

@@ -1,4 +1,4 @@
-import type { EntryDto } from "@fdash/contracts";
+import type { EntryDto } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
 import { workspaceReducer } from "../workspace/workspace.ts";
 import { activeTab, createWorkspace, type WorkspaceState } from "../workspace/workspace-state.ts";
@@ -37,7 +37,7 @@ describe("selectionInfo", () => {
         name: "a.mp3",
         path: { rootId: "media", segments: ["Music", "a.mp3"] },
         kind: "file",
-        type: "audio",
+        type: "file",
         size: 300,
         mtimeMs: 1000,
       },

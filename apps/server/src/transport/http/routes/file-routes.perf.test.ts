@@ -4,17 +4,16 @@ import {
   LocalRootRegistry,
   SingleUserIdentityProvider,
   SystemClock,
-} from "@fdash/adapters-node";
+} from "@fdash-app/adapters-node";
 import {
-  InMemoryBookmarkRepository,
-  InMemoryTabSetRepository,
+  InMemoryUserDataStore,
   InMemoryUserSettingsRepository,
   RecordingLogger,
-} from "@fdash/application/testing";
-import { DirectoryListingSchema, encodeQuery } from "@fdash/contracts";
+} from "@fdash-app/application/testing";
+import { DirectoryListingSchema, encodeQuery } from "@fdash-app/contracts";
+import { createCore } from "@fdash-app/core-api";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createCore } from "../../../core/bootstrap.ts";
 import { jobTestDeps } from "../../../test-support/job-test-deps.ts";
 import { persistentEmptyFiles } from "../../../test-support/temp-dir.ts";
 import { createHttpServer } from "../create-http-server.ts";
@@ -38,8 +37,7 @@ describe("listing performance (brief section 16, M1 acceptance)", () => {
       logger: new RecordingLogger(),
       clock: new SystemClock(),
       settings: new InMemoryUserSettingsRepository(),
-      tabSets: new InMemoryTabSetRepository(),
-      bookmarks: new InMemoryBookmarkRepository(),
+      userData: new InMemoryUserDataStore([]),
       ...jobTestDeps(new SystemClock()),
     });
     app = await createHttpServer(core, { publicUrl: null, version: "test", osPaths: [media] });

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
-import type { JobDto } from "@fdash/contracts";
-import { JobsDrawer } from "@fdash/ui-kit";
+import type { JobDto } from "@fdash-app/contracts";
+import { JobsDrawer } from "@fdash-app/ui-kit";
 import {
   CommandRegistry,
   type CoreClient,
@@ -9,7 +9,7 @@ import {
   JOB_COMMANDS,
   type JobsContext,
   type QuestionState,
-} from "@fdash/web-core";
+} from "@fdash-app/web-core";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -17,7 +17,7 @@ import { createFormatters } from "../features/panel/format.ts";
 import { DEFAULT_SETTINGS } from "../features/settings/use-settings.ts";
 import { createI18n } from "../i18n/i18n.ts";
 import { renderWithApp } from "../test-support/render.tsx";
-import { jobListItem } from "./job-items.ts";
+import { jobsSections } from "./job-items.ts";
 import { JobQuestions } from "./job-questions.tsx";
 
 afterEach(cleanup);
@@ -27,7 +27,7 @@ function job(id: string, status: JobDto["status"], createdAt: number, questionId
     id,
     kind: "plan",
     status,
-    label: `Job ${id}`,
+    label: { kind: "text", text: `Job ${id}` },
     progress: { phase: "working", bytesDone: 0, itemsDone: 0 },
     createdAt,
     attempt: 1,
@@ -55,7 +55,7 @@ function Harness({
   onRun,
 }: {
   readonly jobs: readonly JobDto[];
-  readonly onNotice: (message: string) => void;
+  readonly onNotice: (message: string, kind?: "info" | "error") => void;
   readonly onRun: (jobId: string, action: string) => void;
 }) {
   const [questions, setQuestions] = useState<QuestionState>(INITIAL_QUESTION_STATE);
@@ -64,6 +64,7 @@ function Harness({
     targetJobId,
     toggleJobs: () => undefined,
     toggleJobsPin: () => undefined,
+    showJob: () => undefined,
     dismissJobCard: () => undefined,
     answerJob: (id) => {
       const chosen = jobs.find((known) => known.id === id);
@@ -76,11 +77,13 @@ function Harness({
       <JobsDrawer
         title="Jobs"
         emptyText="No jobs."
-        progressLabel={(label) => label}
-        items={jobs.map((one) =>
-          jobListItem(t, one, (commandId, jobId) => registry.isEnabled(commandId, context(jobId))),
+        sections={jobsSections(
+          t,
+          jobs,
+          (commandId, jobId) => registry.isEnabled(commandId, context(jobId)),
+          () => [],
         )}
-        onAction={(jobId, commandId) => void registry.execute(commandId, context(jobId))}
+        onAction={(jobId, actionId) => void registry.execute(actionId, context(jobId))}
       />
       <JobQuestions
         jobs={jobs}
@@ -159,21 +162,20 @@ describe("JobQuestions with the jobs list", () => {
       job("run", "running", 3),
       job("int", "interrupted", 2),
       job("done", "succeeded", 1),
+      job("bad", "failed", 0),
     ]);
     fireEvent.click(within(drawerJob("Job run")).getByRole("button", { name: "Cancel Job run" }));
-    fireEvent.click(within(drawerJob("Job int")).getByRole("button", { name: "Resume Job int" }));
     fireEvent.click(within(drawerJob("Job int")).getByRole("button", { name: "Remove Job int" }));
     fireEvent.click(within(drawerJob("Job done")).getByRole("button", { name: "Remove Job done" }));
     expect(within(drawerJob("Job done")).queryByRole("button", { name: /^Cancel/ })).toBeNull();
     expect(onRun.mock.calls).toEqual([
       ["run", "cancel"],
-      ["int", "resume"],
       ["int", "discard"],
       ["done", "discard"],
     ]);
   });
 
-  it("announces jobs that end, but not those that had ended before (W-10)", () => {
+  it("announces jobs that end, a failure as an error, but not those that had ended before (W-10)", () => {
     const { onNotice, update } = show([job("a", "running", 2), job("old", "succeeded", 1)]);
     expect(onNotice).not.toHaveBeenCalled();
     act(() =>
@@ -182,14 +184,14 @@ describe("JobQuestions with the jobs list", () => {
         job("old", "succeeded", 1),
       ]),
     );
-    expect(onNotice).toHaveBeenLastCalledWith("Failed: Job a (There is not enough space.)");
+    expect(onNotice).toHaveBeenLastCalledWith("Failed: Job a (There is not enough space.)", "error");
     act(() => update([job("b", "succeeded", 3), job("old", "succeeded", 1)]));
-    expect(onNotice).toHaveBeenLastCalledWith("Done: Job b");
+    expect(onNotice).toHaveBeenLastCalledWith("Done: Job b", "info");
     expect(onNotice).toHaveBeenCalledTimes(2);
     // A failure without an error code: no empty parentheses (R-W4).
     act(() => update([job("b", "succeeded", 3), job("c", "running", 4), job("old", "succeeded", 1)]));
     act(() => update([job("b", "succeeded", 3), job("c", "failed", 4), job("old", "succeeded", 1)]));
-    expect(onNotice).toHaveBeenLastCalledWith("Failed: Job c");
+    expect(onNotice).toHaveBeenLastCalledWith("Failed: Job c", "error");
   });
 
   it("closes a question whose answer never arrives, aborts it and ignores its late result (R-W1)", async () => {

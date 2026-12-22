@@ -22,11 +22,10 @@ test("drags the selection onto a tab and copies it there", async ({ page }) => {
   await app.single.longPressRow("a.txt");
   await app.single.tapRowIcon("b.txt");
   await app.single.expectSelected(["a.txt", "b.txt"]);
-  // A long-press on a selected item starts the drag; the tabs become drop targets.
-  await app.single.dragRowToTab("b.txt", "dst");
-  await app.fileDialog.expectOpen("Copy or move");
-  await app.fileDialog.confirm("Copy or move", "Copy here");
-  await app.fileDialog.expectClosed("Copy or move");
+  // A long-press on a selected item starts the drag; a tab of the strip takes the drop.
+  await app.touchDrag.toTab("b.txt", "dst");
+  await app.touchDrag.expectMenu(["Copy here", "Move here", "Cancel"], "Copy here");
+  await app.touchDrag.choose("Copy here");
   await expect.poll(() => existsSync(join(WORK_ROOT, "dst", "b.txt"))).toBe(true);
   expect(readFileSync(join(WORK_ROOT, "dst", "a.txt"), "utf8")).toBe("A");
   // Haptic feedback on entering selection mode and on the drop.
@@ -39,7 +38,7 @@ test("a long-press on a tab header opens the tab menu", async ({ page }) => {
   await app.single.goTo("/work/src");
   await app.single.expectFolder("src");
   await app.single.longPressTab("src");
-  await app.menus.expectItems("Tab src", [
+  await app.menus.expectFirstItems("Tab src", [
     "Close tab",
     "Close other tabs",
     "Close all tabs",
@@ -47,27 +46,15 @@ test("a long-press on a tab header opens the tab menu", async ({ page }) => {
     "Duplicate tab",
     "Lock tab",
     "Set as home",
-    "Save tab set",
-    "Bookmark this folder",
   ]);
-  await app.menus.choose("Tab src", "Bookmark this folder");
-  await expect(app.notice).toHaveText("Bookmark added.");
-  await app.single.longPressTab("src");
-  await app.menus.choose("Tab src", "Save tab set");
-  await app.tabSetDialog.save("Phone");
+  await app.press("Escape");
+  await app.menus.expectClosed("Tab src");
 
   await app.single.longPressTab("Roots");
   // The second panel's only tab cannot be closed.
   await app.menus.expectDisabled("Tab Roots", "Close tab");
   await app.press("Escape");
   await app.menus.expectClosed("Tab Roots");
-
-  // Bookmarks and tab sets show on the "Bookmarks" page before the first tab.
-  await app.single.tapTab("src");
-  await app.single.swipeRight();
-  await app.single.bookmarksPage.expectGroup("Bookmarks", ["/work/src"]);
-  await app.single.bookmarksPage.expectGroup("Saved tab sets", ["Phone"]);
-  await app.single.swipeLeft();
 
   await app.single.longPressTab("src");
   await app.menus.choose("Tab src", "Duplicate tab");

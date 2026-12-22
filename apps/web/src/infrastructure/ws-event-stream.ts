@@ -1,4 +1,4 @@
-import { API_PREFIX, API_VERSION } from "@fdash/contracts";
+import { API_PREFIX, API_VERSION, type VfsPathDto } from "@fdash-app/contracts";
 import {
   type CoreSignal,
   type EventSequence,
@@ -7,7 +7,7 @@ import {
   reconnectDelayMs,
   resumeFrom,
   type ServerVersions,
-} from "@fdash/web-core";
+} from "@fdash-app/web-core";
 import type { EventStream } from "./http-core-client.ts";
 
 /**
@@ -53,6 +53,8 @@ export class BrowserEventStream implements EventStream {
   #sequence: EventSequence = INITIAL_EVENT_SEQUENCE;
   #attempt = 0;
   #timer: unknown;
+  #mountsInUse: readonly VfsPathDto[] = [];
+  #ready = false;
 
   constructor(options: BrowserEventStreamOptions) {
     this.#options = options;
@@ -60,6 +62,11 @@ export class BrowserEventStream implements EventStream {
 
   onVersions(listener: (versions: ServerVersions) => void): void {
     this.#versionListeners.push(listener);
+  }
+
+  reportMountsInUse(paths: readonly VfsPathDto[]): void {
+    this.#mountsInUse = paths;
+    if (this.#ready) this.#sendMounts();
   }
 
   subscribe(listener: (signal: CoreSignal) => void): () => void {
@@ -81,6 +88,7 @@ export class BrowserEventStream implements EventStream {
     socket.onclose = () => {
       if (this.#socket !== socket) return;
       this.#socket = undefined;
+      this.#ready = false;
       this.#emit({ type: "connection", connected: false });
       this.#scheduleReconnect();
     };
@@ -101,10 +109,17 @@ export class BrowserEventStream implements EventStream {
     }
     if (outcome.versions !== undefined) {
       this.#attempt = 0;
+      // The server forgets a connection's mounts when it ends: report them again after `welcome`.
+      this.#ready = true;
+      if (this.#mountsInUse.length > 0) this.#sendMounts();
       this.#emit({ type: "connection", connected: true });
       for (const listener of this.#versionListeners) listener(outcome.versions);
     }
     for (const signal of outcome.signals) this.#emit(signal);
+  }
+
+  #sendMounts(): void {
+    this.#socket?.send(JSON.stringify({ type: "mounts.inUse", paths: this.#mountsInUse }));
   }
 
   #scheduleReconnect(): void {
@@ -121,6 +136,7 @@ export class BrowserEventStream implements EventStream {
   #disconnect(): void {
     const socket = this.#socket;
     this.#socket = undefined;
+    this.#ready = false;
     socket?.close();
     if (this.#timer !== undefined) {
       (this.#options.clearTimer ?? ((timer) => clearTimeout(timer as ReturnType<typeof setTimeout>)))(

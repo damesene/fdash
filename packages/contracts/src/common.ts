@@ -106,6 +106,10 @@ export const ERROR_CODES = [
   "WORKER_UNRESPONSIVE",
   "PROTOCOL_ERROR",
   "PLAN_EXPIRED",
+  /** An upload job ended because its bytes stopped coming (API 2.2, ADR-0029). */
+  "UPLOAD_INTERRUPTED",
+  /** A download job ended because its browser request is gone (API 4.3, ADR-0033). */
+  "DOWNLOAD_INTERRUPTED",
 ] as const;
 
 export const ErrorCodeSchema = z.enum(ERROR_CODES);

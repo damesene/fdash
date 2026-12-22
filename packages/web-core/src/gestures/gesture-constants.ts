@@ -7,8 +7,17 @@
 export const DIRECTION_LOCK_DISTANCE_PX = 10;
 /** A gesture steeper than this angle from horizontal is vertical (scrolling only). */
 export const VERTICAL_ANGLE_DEG = 30;
-/** Gestures starting this close to the left or right screen edge are left to the system. */
+/**
+ * Gestures starting this close to the right screen edge are left to the system (the back gesture
+ * on that side). The left edge is the app's (owner decision 2026-12-21): {@link LEFT_EDGE_SWIPE_PX}.
+ */
 export const EDGE_EXCLUSION_PX = 20;
+/**
+ * A horizontal swipe to the right starting this close to the left screen edge opens the
+ * "Bookmarks" page from any tab of the single layout (owner decision 2026-12-21); taps, long-presses
+ * and vertical scrolling starting there are ordinary gestures.
+ */
+export const LEFT_EDGE_SWIPE_PX = 20;
 /** Holding a finger this long without moving is a long-press. */
 export const LONG_PRESS_MS = 450;
 /**
@@ -33,5 +42,19 @@ export const PAGE_SETTLE_MAX_MS = 280;
  * without moving opens its context menu at the pointer (Total Commander mouse selection).
  */
 export const RIGHT_HOLD_MENU_MS = 500;
+/**
+ * The ring that fills at the pointer while the right button is held (owner request 2026-12-21)
+ * shows after this delay, so a quick right click never flashes it.
+ */
+export const HOLD_INDICATOR_DELAY_MS = 150;
 /** Movement a held mouse button tolerates before the press counts as a drag. */
 export const MOUSE_HOLD_SLOP_PX = 4;
+
+/**
+ * Touch drag and drop (owner decision 2026-12-21, brief 11.5): a finger dragging items held this
+ * long over another tab of the tab strip switches to that tab (spring-loaded); the drag goes on in
+ * its list.
+ */
+export const SPRING_LOAD_MS = 600;
+/** The short haptic tick when a spring-loaded tab opens. */
+export const SPRING_LOAD_TICK_MS = 10;

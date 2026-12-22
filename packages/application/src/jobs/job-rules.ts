@@ -3,12 +3,14 @@ import {
   type DomainError,
   domainError,
   type Job,
+  type JobId,
   type JobStatus,
   operationSources,
   operationWrites,
   type Result,
   transitionJob,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
+import { answerFits, type JobAnswer, type JobQuestion } from "../jobs.ts";
 import type { WorkerEvent } from "../ports/worker-pool.ts";
 
 /** Pure rules of the `JobCoordinator`: lanes, room, roots, transitions and worker outcomes. */
@@ -140,4 +142,20 @@ export function outcomeOf(
           result.error ?? domainError("WORKER_CRASHED", "The worker reported a failure without a reason"),
       };
   }
+}
+
+/** Why `answer` cannot answer `question` of job `id`, or `undefined` when it fits. */
+export function answerProblem(id: JobId, question: JobQuestion, answer: JobAnswer): DomainError | undefined {
+  if (question.questionId !== answer.questionId) {
+    return domainError("VALIDATION_ERROR", "The answer is for another question", {
+      jobId: id,
+      questionId: answer.questionId,
+    });
+  }
+  return answerFits(question, answer)
+    ? undefined
+    : domainError("VALIDATION_ERROR", "The answer does not fit the question", {
+        jobId: id,
+        questionId: answer.questionId,
+      });
 }

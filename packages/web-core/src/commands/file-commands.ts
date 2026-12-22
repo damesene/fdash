@@ -7,7 +7,7 @@
  * plan. Nothing here talks to the core.
  */
 
-import type { VfsPathDto } from "@fdash/contracts";
+import type { VfsPathDto } from "@fdash-app/contracts";
 import { isEntryRow } from "../listing/listing-view.ts";
 import { targetRows } from "../listing/target-rows.ts";
 import { resolveTransferTarget } from "../targets/target-resolver.ts";
@@ -43,7 +43,7 @@ export interface TargetRequest {
 
 export interface FileContext extends BrowseContext {
   /**
-   * Opens the folder picker (open tabs first, then roots and saved tab sets) for a transfer whose
+   * Opens the folder picker (open tabs first, then roots and modules' groups) for a transfer whose
    * target must be chosen. Without it, such transfers are disabled.
    */
   readonly askTarget?: (request: TargetRequest) => void;

@@ -110,7 +110,8 @@ describe("test suites", () => {
     expect(STARTS_PROCESS.test("const pool = new ForkWorkerPool(options);")).toBe(true);
     expect(RUNS_COMMAND.test('execFileSync("mkfifo", [path]);')).toBe(true);
     expect(RUNS_COMMAND.test("spawnSync(command);")).toBe(true);
-    expect(suitesOf("templates/plugin/src/x.test.ts")).toEqual([]);
+    expect(suitesOf("templates/other/src/x.test.ts")).toEqual([]);
+    expect(suitesOf("templates/plugin/src/x.test.ts")).toEqual(["node"]);
     expect(inPerfRun("packages/adapters-node/src/vfs/x.perf.test.ts")).toBe(true);
     expect(inPerfRun("docs/x.perf.test.ts")).toBe(false);
     expect(IO_IMPORT.test('import { readFile } from "node:fs/promises";')).toBe(true);

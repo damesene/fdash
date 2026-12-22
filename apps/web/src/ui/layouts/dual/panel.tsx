@@ -1,22 +1,14 @@
-import type { BookmarkDto, RootDto } from "@fdash/contracts";
-import { cn, type MenuAnchor, TabStrip } from "@fdash/ui-kit";
-import type { PanelIndex, PanelState, TabLocation } from "@fdash/web-core";
-import { useState } from "react";
+import type { RootDto } from "@fdash-app/contracts";
+import { cn, type MenuAnchor } from "@fdash-app/ui-kit";
+import type { PanelIndex, PanelState, TabLocation } from "@fdash-app/web-core";
+import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useListDraggable } from "../../../features/drag/drop-targets.tsx";
 import { useDropState } from "../../../features/drag/drop-zones.ts";
 import { useTouchGestures } from "../../../features/gestures/use-touch-gestures.ts";
 import type { PanelView } from "../../../features/panel/use-panel-view.ts";
-import {
-  DROP_OVER,
-  type Formats,
-  type ListEvents,
-  StatusLine,
-  TabList,
-  TabPathBar,
-  tabIcon,
-  tabTitle,
-} from "../../panel-parts.tsx";
+import { DROP_OVER, type Formats, type ListEvents, TabList, TabPathBar } from "../../panel-parts.tsx";
+import { panelElementId } from "./panel-element-id.ts";
 
 export interface PanelProps extends ListEvents {
   readonly index: PanelIndex;
@@ -24,35 +16,29 @@ export interface PanelProps extends ListEvents {
   readonly active: boolean;
   readonly view: PanelView;
   readonly roots: readonly RootDto[];
-  readonly bookmarks: readonly BookmarkDto[];
   readonly formats: Formats;
-  readonly quickSearch: string | null;
   readonly focusToken: number;
-  readonly message: string | null;
-  readonly onActivateTab: (tabId: string) => void;
-  readonly onNewTab: () => void;
   readonly onNavigate: (location: TabLocation) => void;
   readonly onSubmitPath: (text: string) => void;
   /** Changes whenever the path bar should open its text field. */
   readonly editToken: number;
   /** Editing the path ended (Enter or Escape). */
   readonly onPathDone: () => void;
-  /** Opens the tab menu of a tab (right-click at the pointer, or a long-press with a finger). */
-  readonly onTabMenu: (tabId: string, anchor?: MenuAnchor) => void;
   readonly onPathMenu: (anchor: MenuAnchor) => void;
-  /** The path row's star: this panel's bookmark hotlist. */
-  readonly onHotlist: (anchor: HTMLElement) => void;
-  readonly starRef: (element: HTMLElement | null) => void;
-  /** A middle click on a tab closes it. */
-  readonly onTabClose: (tabId: string) => void;
   /** A finger was held on the list (the pressed row was reported through `onRowPress`). */
   readonly onLongPress: () => void;
   readonly viewportWidth: () => number;
+  /** What feature modules show at the bottom of the panel (the filter input), under the list. */
+  readonly footer: ReactNode;
+  /** What feature modules show at the end of the path row (the bookmark button). */
+  readonly pathRowEnd: ReactNode;
 }
 
 /**
- * One file panel of the dual layout: tab strip, path bar, file list and status line (brief 11.6).
- * The panel, its rows and its tab headers are drop zones of a drag (`DropZones`); the drag layer
+ * One file panel of the dual layout: path bar and file list (brief 11.6); its tabs are in the
+ * header above it (`PanelTabs`, owner decision 2026-12-21) and its status line sits under the jobs
+ * row with the other panel's (`DualLayout`).
+ * The panel and its rows are drop zones of a drag (`DropZones`); the drag layer
  * says which one is the target now, and it is drawn here. Its list is where a drag starts.
  */
 export function Panel(props: PanelProps) {
@@ -64,51 +50,19 @@ export function Panel(props: PanelProps) {
   const drag = useListDraggable(`list-${props.index}`);
   const here = (target: typeof highlight) =>
     target !== null && "panel" in target && target.panel === props.index;
-  const dropTabId =
-    highlight?.kind === "tab" && props.panel.tabs.some((candidate) => candidate.id === highlight.tabId)
-      ? highlight.tabId
-      : null;
   const [listArea, setListArea] = useState<HTMLElement | null>(null);
-  const [strip, setStrip] = useState<HTMLElement | null>(null);
-  const [pressedTab, setPressedTab] = useState<string | null>(null);
   useTouchGestures(listArea, { viewportWidth: props.viewportWidth, onLongPress: props.onLongPress });
-  useTouchGestures(strip, {
-    viewportWidth: props.viewportWidth,
-    onLongPress: () => {
-      if (pressedTab !== null) props.onTabMenu(pressedTab);
-    },
-  });
 
   return (
     <section
+      id={panelElementId(props.index)}
       ref={(element) => zones.panel(props.index, element)}
       className={cn(
-        "grid min-h-0 min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_minmax(0,1fr)_auto]",
+        "grid min-h-0 min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto]",
         highlight?.kind === "panel" && here(highlight) && DROP_OVER,
       )}
       aria-label={panelName}
     >
-      <div ref={setStrip}>
-        <TabStrip
-          label={t("panel.tabs", { panel: panelName })}
-          tabs={props.panel.tabs.map((candidate) => ({
-            id: candidate.id,
-            title: tabTitle(candidate.location, props.roots, t("panel.roots")),
-            ...tabIcon(candidate.location),
-            locked: candidate.locked,
-          }))}
-          activeTabId={props.panel.activeTabId}
-          lockedLabel={t("panel.locked")}
-          newTabLabel={t("panel.newTab")}
-          onActivate={props.onActivateTab}
-          onNewTab={props.onNewTab}
-          onTabPress={setPressedTab}
-          onTabMenu={props.onTabMenu}
-          onTabClose={props.onTabClose}
-          tabRef={(tabId, element) => zones.tab(tabId, element)}
-          dropTabId={dropTabId}
-        />
-      </div>
       <TabPathBar
         tab={tab}
         roots={props.roots}
@@ -119,9 +73,7 @@ export function Panel(props: PanelProps) {
         onSubmitPath={props.onSubmitPath}
         onPathDone={props.onPathDone}
         onPathContextMenu={props.onPathMenu}
-        bookmarks={props.bookmarks}
-        onHotlist={props.onHotlist}
-        starRef={props.starRef}
+        end={props.pathRowEnd}
       />
       <div
         className="grid min-h-0 min-w-0"
@@ -152,14 +104,7 @@ export function Panel(props: PanelProps) {
           {...(props.onListElement === undefined ? {} : { onListElement: props.onListElement })}
         />
       </div>
-      <StatusLine
-        tab={tab}
-        view={props.view}
-        formats={props.formats}
-        label={t("panel.status", { panel: panelName })}
-        quickSearch={props.quickSearch}
-        message={props.message}
-      />
+      <div className="min-w-0">{props.footer}</div>
     </section>
   );
 }

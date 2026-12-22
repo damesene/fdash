@@ -1,95 +1,76 @@
 // @vitest-environment happy-dom
-import { FILE_COMMANDS, headerItems, SHELL_COMMANDS } from "@fdash/web-core";
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
-import type { ComponentType } from "react";
+import type { ReactNode } from "react";
 import { afterEach, describe, expect, it } from "vitest";
-import { createI18n } from "../../i18n/i18n.ts";
 import { renderWithApp } from "../../test-support/render.tsx";
 import { DesktopHeader } from "./dual/desktop-header.tsx";
-import { headerActions } from "./header-actions.ts";
 import type { HeaderModel } from "./layout-props.ts";
 import { PhoneHeader } from "./single/phone-header.tsx";
 
 afterEach(cleanup);
 
-const { t } = createI18n();
-function model(overrides: { readonly disabled?: readonly string[] } = {}) {
-  const ran: string[] = [];
-  const header: HeaderModel = {
-    notice: null,
-    connected: true,
-    actions: headerActions(
-      t,
-      headerItems((id) => !(overrides.disabled ?? []).includes(id)),
-      (id) => [...SHELL_COMMANDS, ...FILE_COMMANDS].find((command) => command.id === id),
-    ),
-    run: (id) => void ran.push(id),
-  };
-  return { header, ran };
+function model(menuOpen = false) {
+  const opened: HTMLElement[] = [];
+  const header: HeaderModel = { menuOpen, openMenu: (anchor) => void opened.push(anchor) };
+  return { header, opened };
 }
 
-const HEADERS: readonly (readonly [string, ComponentType<HeaderModel>])[] = [
-  ["DesktopHeader", DesktopHeader],
-  ["PhoneHeader", PhoneHeader],
+/** Stand-ins for the tab strips the layouts pass in. */
+const strip = (name: string) => <div role="tablist" aria-label={name} />;
+
+const HEADERS: readonly (readonly [string, (header: HeaderModel) => ReactNode])[] = [
+  [
+    "DesktopHeader",
+    (header) => (
+      <DesktopHeader {...header} split={50} tabs={[strip("Left panel tabs"), strip("Right panel tabs")]} />
+    ),
+  ],
+  ["PhoneHeader", (header) => <PhoneHeader {...header} tabs={strip("Tabs")} />],
 ];
 
-describe.each(HEADERS)("%s", (_name, Header) => {
-  it("is headed by the app's name, next to the app icon", () => {
-    renderWithApp(<Header {...model().header} />);
-    expect(screen.getByRole("heading", { level: 1, name: "fdash" })).toBeTruthy();
+describe.each(HEADERS)("%s", (_name, render) => {
+  it("is one banner headed by the app's name, its logo opening the app menu", () => {
+    const { header, opened } = model();
+    renderWithApp(render(header));
+    const banner = screen.getByRole("banner");
+    expect(within(banner).getByRole("heading", { level: 1, name: "fdash" })).toBeTruthy();
+    const logo = within(banner).getByRole("button", { name: "fdash" });
+    expect(logo.getAttribute("aria-expanded")).toBe("false");
+    expect(logo.getAttribute("aria-haspopup")).toMatch(/^(menu|dialog)$/);
+    fireEvent.click(logo);
+    expect(opened).toEqual([logo]);
   });
 
-  it("disables a command that cannot run (upload while one runs) and shows the notice", () => {
-    renderWithApp(<Header {...model({ disabled: ["file.upload"] }).header} notice="Uploading 2 files…" />);
-    expect(screen.getByRole("button", { name: "Upload" })).toHaveProperty("disabled", true);
-    expect(screen.getByRole("status").textContent).toBe("Uploading 2 files…");
+  it("says when the app menu is open", () => {
+    renderWithApp(render(model(true).header));
+    expect(screen.getByRole("button", { name: "fdash" }).getAttribute("aria-expanded")).toBe("true");
   });
 
-  it("offers the same commands by the same names and runs them by id", () => {
-    const { header, ran } = model();
-    renderWithApp(<Header {...header} />);
-    for (const name of ["Upload", "Settings"]) {
-      fireEvent.click(screen.getByRole("button", { name }));
-    }
-    expect(ran).toEqual(["file.upload", "settings.open"]);
-  });
-
-  it("has no Bookmarks or Jobs button: the path rows' stars and the jobs corner offer them", () => {
-    renderWithApp(<Header {...model().header} />);
-    expect(screen.queryByRole("button", { name: "Bookmarks" })).toBeNull();
-    expect(screen.queryByRole("button", { name: /^Jobs/ })).toBeNull();
-  });
-
-  it("says it reconnects while live events do not arrive", () => {
-    renderWithApp(<Header {...model().header} connected={false} />);
-    expect(screen.getAllByRole("status").map((status) => status.textContent)).toContain(
-      "Connection lost, reconnecting…",
-    );
+  it("holds the tabs and no other command, and no messages", () => {
+    renderWithApp(render(model().header));
+    const banner = screen.getByRole("banner");
+    expect(within(banner).getAllByRole("tablist").length).toBeGreaterThan(0);
+    expect(within(banner).getAllByRole("button")).toEqual([
+      within(banner).getByRole("button", { name: "fdash" }),
+    ]);
+    expect(screen.queryByRole("status")).toBeNull();
   });
 });
 
-describe("the desktop header's commands", () => {
-  it("draw the command's icon before the text, decorative (M4-27)", () => {
-    renderWithApp(<DesktopHeader {...model().header} />);
-    for (const name of ["Upload", "Settings"]) {
-      const button = screen.getByRole("button", { name });
-      expect(button.textContent).toBe(name);
-      expect(within(button).getByTestId("leading-icon").getAttribute("aria-hidden")).toBe("true");
-    }
+describe("the desktop header", () => {
+  it("shows the app's name after the icon in its logo, the icon decorative", () => {
+    renderWithApp(<DesktopHeader {...model().header} split={40} tabs={[null, null]} />);
+    const logo = screen.getByRole("button", { name: "fdash" });
+    expect(logo.textContent).toBe("fdash");
+    expect(within(logo).queryByRole("img", { name: "fdash" })).toBeNull();
   });
 });
 
-describe("the app icon", () => {
-  it("stands before the title on desktop, decorative", () => {
-    renderWithApp(<DesktopHeader {...model().header} />);
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("fdash");
-    expect(screen.queryByRole("img", { name: "fdash" })).toBeNull();
-  });
-
-  it("is the title on a phone, named fdash", () => {
-    renderWithApp(<PhoneHeader {...model().header} />);
-    const heading = screen.getByRole("heading", { level: 1 });
-    expect(heading.textContent).toBe("");
-    expect(within(heading).getByRole("img", { name: "fdash" })).toBeTruthy();
+describe("the phone header", () => {
+  it("shows only the app icon in its logo, named fdash, and the chevron", () => {
+    renderWithApp(<PhoneHeader {...model().header} tabs={null} />);
+    const logo = screen.getByRole("button", { name: "fdash" });
+    expect(logo.textContent).toBe("");
+    expect(within(logo).getByRole("img", { name: "fdash" })).toBeTruthy();
   });
 });

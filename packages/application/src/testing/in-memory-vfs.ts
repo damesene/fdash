@@ -11,7 +11,7 @@ import {
   type RootId,
   unwrap,
   VfsPath,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 import type { Clock } from "../ports/clock.ts";
 import {
   type ByteRange,
@@ -42,6 +42,11 @@ export interface InMemoryVfsOptions {
   readonly capacityBytes?: number;
   /** Roots sharing a device id can be moved between with one rename. Defaults to the root id. */
   readonly deviceId?: string;
+  /**
+   * Lists in pages of at most this many entries, by name (a provider that pages a huge folder);
+   * without it every listing is one complete page, as v1 providers do.
+   */
+  readonly pageSize?: number;
 }
 
 /**
@@ -55,6 +60,7 @@ export class InMemoryVfs implements VfsProvider {
   readonly #clock: Clock;
   readonly #capabilities: RootCapabilities;
   readonly #capacity: number | undefined;
+  readonly #pageSize: number | undefined;
   readonly #root: DirNode;
 
   constructor(options: InMemoryVfsOptions) {
@@ -62,6 +68,7 @@ export class InMemoryVfs implements VfsProvider {
     this.deviceId = options.deviceId ?? this.root.rootKey;
     this.#clock = options.clock;
     this.#capacity = options.capacityBytes;
+    this.#pageSize = options.pageSize;
     this.#capabilities = {
       writable: true,
       caseSensitive: true,
@@ -143,7 +150,19 @@ export class InMemoryVfs implements VfsProvider {
       return node;
     }
     const entries = [...node.value.children.values()].map((child) => entryOf(dir.child(child.name), child));
-    return ok({ entries, complete: true });
+    if (this.#pageSize === undefined) return ok({ entries, complete: true });
+    entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+    const start = options?.cursor === undefined ? 0 : Number(options.cursor);
+    if (!Number.isInteger(start) || start < 0 || start > entries.length) {
+      return err(domainError("VALIDATION_ERROR", "Unknown listing cursor", { path: dir.toString() }));
+    }
+    const end = Math.min(entries.length, start + Math.min(this.#pageSize, options?.limit ?? this.#pageSize));
+    const page = entries.slice(start, end);
+    return ok(
+      end >= entries.length
+        ? { entries: page, complete: true }
+        : { entries: page, complete: false, cursor: String(end) },
+    );
   }
 
   async stat(path: VfsPath): Promise<Result<Entry, DomainError>> {

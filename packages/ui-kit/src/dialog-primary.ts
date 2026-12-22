@@ -1,0 +1,66 @@
+import type { KeyboardEvent } from "react";
+
+/**
+ * Enter and the primary action of a modal view (owner decision 2026-12-21): the main button of the
+ * actions bar runs on Enter wherever focus is in the view, unless the focused element gives Enter
+ * a meaning of its own. Decided here once for every `Dialog`, `Sheet` and `Modal`.
+ */
+
+/** Marks the actions bar of a `DialogFrame`. */
+export const ACTIONS_ATTRIBUTE = "data-dialog-actions";
+
+/** Elements where Enter does something itself: a new line, pressing that button, following a link. */
+const OWN_ENTER =
+  "textarea, button, a[href], select, summary, [contenteditable=''], [contenteditable='true'], " +
+  "[role=button], [role=link], [role=menuitem], [role=option], [role=checkbox], [role=switch], " +
+  "[role=radio], [role=tab], [role=combobox], [role=slider]";
+
+const FOCUSABLE =
+  "button:not([disabled]), a[href], input:not([disabled]):not([type=hidden]), select:not([disabled]), " +
+  "textarea:not([disabled]), [tabindex]:not([tabindex='-1'])";
+
+/**
+ * The primary action of a modal view: the submit button of its actions bar, else the one drawn as
+ * primary or dangerous (`Button` variant `primary` or `danger`). `null` when it has none (a
+ * question whose answers weigh the same, such as a conflict).
+ */
+function primaryAction(view: Element): HTMLButtonElement | null {
+  const bar = view.querySelector(`[${ACTIONS_ATTRIBUTE}]`);
+  if (bar === null) return null;
+  return (
+    bar.querySelector<HTMLButtonElement>("button[type=submit]") ??
+    bar.querySelector<HTMLButtonElement>("button[data-variant=primary], button[data-variant=danger]")
+  );
+}
+
+/**
+ * Where focus starts when the view marks no element (`data-autofocus`): on the primary action when
+ * the body has no control of its own, so Enter confirms (focus would otherwise land on the first
+ * button of the bar, often Cancel); `null` leaves the choice to Radix (the first control).
+ */
+export function startOnPrimary(view: Element): HTMLButtonElement | null {
+  const inBody = [...view.querySelectorAll(FOCUSABLE)].some(
+    (element) => element.closest(`[${ACTIONS_ATTRIBUTE}]`) === null,
+  );
+  if (inBody) return null;
+  const primary = primaryAction(view);
+  return primary === null || primary.disabled ? null : primary;
+}
+
+/**
+ * Enter anywhere in the view runs its primary action, as a click (a submit button submits the
+ * form); a disabled one does nothing. Enter keeps its own meaning in a text area, on a button (Tab
+ * moved focus to Cancel: Enter cancels), a link or another widget, and with a modifier key.
+ */
+export function enterRunsPrimary(event: KeyboardEvent<HTMLElement>): void {
+  if (event.key !== "Enter" || event.defaultPrevented || event.nativeEvent.isComposing) return;
+  if (event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) return;
+  const target = event.target;
+  if (!(target instanceof Element) || target.closest(OWN_ENTER) !== null) return;
+  // React passes events up through portals: a view opened over this one answers its own Enter.
+  if (!event.currentTarget.contains(target)) return;
+  const primary = primaryAction(event.currentTarget);
+  if (primary === null) return;
+  event.preventDefault();
+  if (!primary.disabled) primary.click();
+}

@@ -1,20 +1,32 @@
 import { expect, type Locator, type Page } from "@playwright/test";
+import { expectRootCrumbJoins } from "./crumb-gap.ts";
 import { FileRows } from "./file-rows.ts";
-import { BookmarkHotlist } from "./hotlist.ts";
 import { MouseDrag } from "./mouse-drag.ts";
+import { expectTabsStayWhenSwitching } from "./tab-edges.ts";
+import { TabLooks } from "./tab-looks.ts";
 
-/** One file panel ("Left panel" or "Right panel"): tabs, path, file list and status line. */
+/**
+ * One file panel ("Left panel" or "Right panel"): its tabs (in the header above it), path and file
+ * list, and its status line, which sits under the jobs row with the other panel's (owner decisions
+ * 2026-12-21).
+ */
 export class FilePanel extends FileRows {
   readonly #page: Page;
   readonly region: Locator;
-  /** The star at the end of the path row and the bookmark hotlist it opens. */
-  readonly hotlist: BookmarkHotlist;
+  /** The panel's tab strip, in the header above the panel (owner decision 2026-12-21). */
+  readonly tabStrip: Locator;
+  /** The count of the panel's status line ("3 items"), named "Left panel status". */
+  readonly status: Locator;
+  /** How the panel's tabs look: icons, close buttons, long names, the accent. */
+  readonly tabLooks: TabLooks;
 
   constructor(page: Page, side: "Left" | "Right") {
     super();
     this.#page = page;
     this.region = page.getByRole("region", { name: `${side} panel` });
-    this.hotlist = new BookmarkHotlist(page, this.region);
+    this.tabStrip = page.getByRole("tablist", { name: `${side} panel tabs`, exact: true });
+    this.status = page.getByRole("status", { name: `${side} panel status`, exact: true });
+    this.tabLooks = new TabLooks(this.tabStrip);
   }
 
   /** The file list (or the roots overview) of the active tab. */
@@ -23,11 +35,11 @@ export class FilePanel extends FileRows {
   }
 
   get tabs(): Locator {
-    return this.region.getByRole("tablist").getByRole("tab");
+    return this.tabStrip.getByRole("tab");
   }
 
   tab(name: string): Locator {
-    return this.region.getByRole("tablist").getByRole("tab", { name, exact: true });
+    return this.tabStrip.getByRole("tab", { name, exact: true });
   }
 
   /** Opens a tab's menu with a right-click on its header. */
@@ -106,7 +118,24 @@ export class FilePanel extends FileRows {
   }
 
   get activeTab(): Locator {
-    return this.region.getByRole("tablist").getByRole("tab", { selected: true });
+    return this.tabStrip.getByRole("tab", { selected: true });
+  }
+
+  /**
+   * The strip is a WAI-ARIA tab list: the tab `name` has keyboard focus, and the active tab is the
+   * strip's only tab stop (the focused tab is one too while focus moves inside the strip).
+   */
+  async expectTabFocused(name: string): Promise<void> {
+    await expect(this.tab(name)).toBeFocused();
+    const tabIndexes = await Promise.all(
+      (await this.tabStrip.getByRole("tab").all()).map((tab) => tab.getAttribute("tabindex")),
+    );
+    expect(tabIndexes.filter((value) => value === "0")).toHaveLength(1);
+  }
+
+  /** Clicking the tab `name` makes it active without moving or resizing any tab. */
+  async expectTabsStayWhenClicking(name: string): Promise<void> {
+    await expectTabsStayWhenSwitching(this.tabs, this.activeTab, () => this.tab(name).click());
   }
 
   /** Waits until the list is sorted by `column` (the pressed column header shows the direction). */
@@ -159,6 +188,11 @@ export class FilePanel extends FileRows {
     );
   }
 
+  /** The root crumb's `/` sits right before the crumb named `next`, with no gap of its own. */
+  async expectRootCrumbJoins(next: string): Promise<void> {
+    await expectRootCrumbJoins(this.crumbs, "Roots", next);
+  }
+
   /** Whether a crumb lies fully inside the breadcrumb row (not scrolled out of it). */
   async expectCrumbShown(name: string, shown: boolean): Promise<void> {
     const crumb = this.crumbs.getByRole("button", { name, exact: true });
@@ -174,10 +208,6 @@ export class FilePanel extends FileRows {
   /** The text field of the path bar (shown after Alt+L or the edit button). */
   get pathField(): Locator {
     return this.region.getByRole("textbox", { name: "Path" });
-  }
-
-  get status(): Locator {
-    return this.region.getByRole("status");
   }
 
   /** The error shown instead of the file list when the folder cannot be listed (its alert). */
@@ -201,6 +231,20 @@ export class FilePanel extends FileRows {
 
   async expectCursor(name: string): Promise<void> {
     await expect.poll(() => this.cursor()).toBe(name);
+  }
+
+  /**
+   * Moves the cursor to the row `name` with the keyboard only (Home, then Down until it is there),
+   * in the list that has the focus; fails when the row is not in the list.
+   */
+  async cursorTo(name: string): Promise<void> {
+    await expect(this.row(name)).toHaveCount(1);
+    await this.#page.keyboard.press("Home");
+    const count = await this.allRows.count();
+    for (let step = 0; step <= count && (await this.cursor()) !== name; step += 1) {
+      await this.#page.keyboard.press("ArrowDown");
+    }
+    await this.expectCursor(name);
   }
 
   /** Whether the list has keyboard focus now (no waiting). */

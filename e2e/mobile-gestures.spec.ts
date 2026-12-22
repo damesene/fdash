@@ -1,19 +1,13 @@
-import { writeFileSync } from "node:fs";
-import { join } from "node:path";
 import { expect, test } from "./fixtures/test.ts";
-import {
-  DEEP_PATH,
-  LONG_FILE_NAME,
-  WORK_ROOT,
-  writeLongNames,
-  writeManyFiles,
-} from "./fixtures/work-root.ts";
+import { DEEP_PATH, LONG_FILE_NAME, writeLongNames, writeManyFiles } from "./fixtures/work-root.ts";
 import { FdashApp } from "./pages/fdash-app.ts";
 
 /**
- * Brief 11.7 items 3, 4, 10 and 11 on a phone: the direction lock, edge exclusion, pull to refresh,
- * compact rows, 44 px touch targets and a list that never scrolls sideways; presses on empty space
- * act on nothing (M4 review W-1, W-6) and the layout of the parts (W-3 to W-5).
+ * Brief 11.7 items 3, 4, 10 and 11 on a phone: the direction lock, the left edge zone (the swipe
+ * from it to "Bookmarks" is the `edge-swipe` module's, `mobile-edge-swipe.spec.ts`), compact rows,
+ * 44 px touch targets
+ * and a list that never scrolls sideways; presses on empty space act on nothing (M4 review W-1,
+ * W-6) and the layout of the parts (W-3 to W-5).
  */
 
 test.beforeEach(() => {
@@ -41,17 +35,66 @@ test("a mostly vertical gesture only scrolls the list, never turns the page", as
   await app.single.expectSettled();
 });
 
-test("a gesture from the screen edge is left to the system", async ({ page }) => {
+/** Three tabs: many, src, dst; src (the middle one) is shown. */
+async function openThreeTabs(app: FdashApp): Promise<void> {
+  await openTwoTabs(app);
+  await app.single.tapTab("src");
+  await app.single.newTab();
+  await app.single.goTo("/work/dst");
+  await app.single.expectFolder("dst");
+  await app.single.expectTabNames(["many", "src", "dst", "Roots"]);
+  await app.single.tapTab("src");
+  await app.single.expectFolder("src");
+}
+
+test("a swipe from inside the screen on a middle tab turns to the previous tab", async ({ page }) => {
+  const app = new FdashApp(page);
+  await openThreeTabs(app);
+  await app.single.swipeRight();
+  await expect(app.single.activeTab).toHaveAccessibleName("many");
+  await app.single.expectPlacesPageShown(false);
+});
+
+test("a swipe from the first tab opens the Bookmarks page from the edge and from inside", async ({
+  page,
+}) => {
+  const app = new FdashApp(page);
+  await openTwoTabs(app);
+  await app.single.swipeFromLeftEdge();
+  await app.single.expectPlacesPageShown(true);
+  await app.single.tapTab("many");
+  await app.single.expectFolder("many");
+  await app.single.swipeRight();
+  await app.single.expectPlacesPageShown(true);
+});
+
+test("a vertical scroll starting in the left edge zone scrolls the list and turns no page", async ({
+  page,
+}) => {
   const app = new FdashApp(page);
   await openTwoTabs(app);
   await app.single.tapTab("src");
-  await app.single.expectFolder("src");
-  await app.single.swipeFromLeftEdge();
-  await app.single.expectSettled();
-  await expect(app.single.activeTab).toHaveAccessibleName("src");
-  // The same swipe starting inside the screen turns the page.
-  await app.single.swipeRight();
+  await app.single.tapTab("many");
+  await app.single.expectFolder("many");
+  expect(await app.single.listScrollTop()).toBe(0);
+  await app.single.scrollListDownFromLeftEdge();
+  await expect.poll(() => app.single.listScrollTop()).toBeGreaterThan(100);
   await expect(app.single.activeTab).toHaveAccessibleName("many");
+  await app.single.expectSettled();
+});
+
+test("a tap and a long-press on a row in the left edge zone select it as before", async ({ page }) => {
+  const app = new FdashApp(page);
+  await openThreeTabs(app);
+  // The zone lies on the row's type icon: a tap toggles the row's selection.
+  await app.single.tapRowAtLeftEdge("a.txt");
+  await app.single.expectSelected(["a.txt"]);
+  await app.single.tapRowAtLeftEdge("a.txt");
+  await app.single.expectSelected([]);
+  await app.single.longPressRowAtLeftEdge("b.txt");
+  await app.single.expectSelected(["b.txt"]);
+  await expect(app.single.activeTab).toHaveAccessibleName("src");
+  await app.single.expectPlacesPageShown(false);
 });
 
 test("a second finger during a swipe puts the page back, and tabs still turn it (M4-1)", async ({ page }) => {
@@ -65,15 +108,33 @@ test("a second finger during a swipe puts the page back, and tabs still turn it 
   await app.single.expectSettled();
 });
 
-test("pulling down at the top of the list refreshes it", async ({ page }) => {
+test("a tap on a tab while the pages still glide after a swipe turns to that tab at once", async ({
+  page,
+}) => {
   const app = new FdashApp(page);
-  await app.openSingle();
-  await app.single.goTo("/work/src");
+  await openTwoTabs(app);
+  await app.single.swipeLeft();
+  await expect(app.single.activeTab).toHaveAccessibleName("src");
+  await app.single.swipeRight();
+  await expect(app.single.activeTab).toHaveAccessibleName("many");
+  await app.single.swipeLeft();
+  await expect(app.single.activeTab).toHaveAccessibleName("src");
+  // The last swipe, from src back to many, still glides when the finger taps src.
+  await app.single.swipeRightThenTap(app.single.tab("src"));
+  await expect(app.single.activeTab).toHaveAccessibleName("src");
   await app.single.expectFolder("src");
-  await expect(app.single.rows).toHaveCount(3);
-  writeFileSync(join(WORK_ROOT, "src", "new.txt"), "new");
-  await app.single.pullToRefresh();
-  await expect(app.single.row("new.txt")).toBeVisible();
+});
+
+test("after two flicks between tabs, the first tap on a tab turns to it", async ({ page }) => {
+  const app = new FdashApp(page);
+  await openTwoTabs(app);
+  await app.single.flick("left");
+  await expect(app.single.activeTab).toHaveAccessibleName("src");
+  await app.single.flick("right");
+  await expect(app.single.activeTab).toHaveAccessibleName("many");
+  await app.single.tapTab("src");
+  await expect(app.single.activeTab).toHaveAccessibleName("src");
+  await app.single.expectFolder("src");
 });
 
 test("rows are compact (36 px) with 44 px touch targets, and the list never scrolls sideways", async ({
@@ -88,6 +149,8 @@ test("rows are compact (36 px) with 44 px touch targets, and the list never scro
   await app.single.checks.expectTouchTargets(app.single.headerTargets);
   await app.single.checks.expectPathRowHeight();
   await app.single.checks.expectTouchTargets(app.single.pathRowTargets, "pathRow");
+  await app.single.checks.expectRootCrumbJoins("work");
+  await app.single.checks.expectRootCrumbTarget();
   await app.single.checks.expectTouchTargets(app.single.newTabTarget);
   await app.single.action("More actions");
   await app.single.checks.expectTouchTargets(app.menus.items("More actions"));
@@ -106,19 +169,6 @@ test("the comfortable density of this device makes rows 44 px tall", async ({ pa
   await app.single.checks.expectTouchTargets(app.single.rowIconTargets, "rowIcon", "comfortable");
   await app.single.checks.expectTouchTargets(app.single.actionTargets);
   await app.single.expectCompactRow("file-001.txt");
-});
-
-test("pulling to refresh works after switching away from a scrolled tab (W-2)", async ({ page }) => {
-  const app = new FdashApp(page);
-  await openTwoTabs(app);
-  await app.single.scrollListDown();
-  await expect.poll(() => app.single.listScrollTop()).toBeGreaterThan(100);
-  await app.single.tapTab("src");
-  await app.single.expectFolder("src");
-  expect(await app.single.listScrollTop()).toBe(0);
-  writeFileSync(join(WORK_ROOT, "src", "new.txt"), "new");
-  await app.single.pullToRefresh();
-  await expect(app.single.row("new.txt")).toBeVisible();
 });
 
 test("a long-press on empty list space or on the New tab button acts on nothing pressed before", async ({
@@ -140,11 +190,11 @@ test("a long-press on empty list space or on the New tab button acts on nothing 
     "New folder",
     "Select all",
     "Sort",
+    "Filter",
     "Refresh",
     "Copy to clipboard",
     "Cut to clipboard",
     "Rename",
-    "Delete",
     "More actions",
   ]);
   // W-6: the last tab pressed was src; "+" is no tab.

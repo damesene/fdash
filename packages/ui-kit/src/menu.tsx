@@ -1,26 +1,14 @@
 import * as Popover from "@radix-ui/react-popover";
-import * as RovingFocus from "@radix-ui/react-roving-focus";
-import { Fragment, type MouseEvent, type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { useBackEntry } from "./back-entry.tsx";
+import { NO_BROWSER_MENU } from "./browser-menu-guard.ts";
 import { cn } from "./cn.ts";
 import { useFocusReturn } from "./focus-return.ts";
-import { HIT_AREA } from "./hit-area.ts";
-import { Icon, type IconName } from "./icons.tsx";
+import { DrillMenu } from "./menu-drill.tsx";
+import type { MenuItem } from "./menu-item.ts";
+import { MenuList } from "./menu-list.tsx";
 import { Sheet } from "./sheet.tsx";
 import { useInputDensity, usePortalContainer } from "./ui-root.tsx";
-
-export interface MenuItem {
-  /** Passed to `onSelect`; usually a command id. */
-  readonly id: string;
-  readonly label: string;
-  /** An icon before the label (decorative: the item is named by its label). */
-  readonly icon?: IconName;
-  readonly disabled?: boolean;
-  /** The key chord that runs it too, shown after the label as a hint (e.g. "F8"). */
-  readonly shortcut?: string;
-  /** A separator line goes before the item (a group of items starts). */
-  readonly separatorBefore?: boolean;
-}
 
 /** Something with a position on screen to open a dropdown at: an element or a virtual point. */
 export interface MenuAnchor {
@@ -29,10 +17,15 @@ export interface MenuAnchor {
 
 export interface MenuProps {
   /** The accessible name of the menu (and the heading of the sheet or dialog that holds it). */
-  readonly title: string;
+  readonly label: string;
   readonly items: readonly MenuItem[];
   /** Runs an item; `onClose` is called first, so the menu is gone before the item runs. */
   readonly onSelect: (id: string) => void;
+  /**
+   * Runs an item's trailing button (`MenuItem.action`) with the action's id and the item's;
+   * `onClose` is called first, as for `onSelect`.
+   */
+  readonly onAction?: (actionId: string, itemId: string) => void;
   /** Escape, or a click outside: the owner closes the menu by unmounting it. */
   readonly onClose: () => void;
   /**
@@ -40,7 +33,20 @@ export interface MenuProps {
    * Without it, the element that has focus when the menu opens.
    */
   readonly anchor?: MenuAnchor;
+  /**
+   * A popup at `anchor` on coarse input too, instead of the bottom sheet: for a menu that belongs
+   * to the point a finger just left (the drop menu of a touch drag, owner decision 2026-12-21).
+   * Its items keep the coarse touch size. Needs `anchor`.
+   */
+  readonly popupOnTouch?: boolean;
+  /**
+   * The accessible name of the back row of a submenu the sheet drilled into (coarse input), given
+   * the submenu's label; the row shows "‹ <submenu>".
+   */
+  readonly backLabel?: (submenuLabel: string) => string;
 }
+
+export type { MenuItem } from "./menu-item.ts";
 
 /** A point on screen to open a menu at (the pointer). */
 export function pointAnchor(x: number, y: number): MenuAnchor {
@@ -59,32 +65,48 @@ export function useMenuPopup(): "menu" | "dialog" {
 /**
  * A menu of commands, shown while mounted. On coarse input it is a bottom `Sheet`; on fine input
  * (mouse and keyboard) always a popup at `anchor`, never a centred dialog (owner decision
- * 2026-12-20). The items are a `menu` with arrow-key navigation (Radix roving focus, Home and End,
- * wrapping); disabled items are skipped. Focus starts on the first enabled item and returns where
- * it was when the menu closes. The browser's own context menu never opens over it.
+ * 2026-12-20). An item with `children` opens a submenu (owner decision 2026-12-21): a flyout beside
+ * it on fine input, the sheet drilled into it on coarse input; the choice is made here only. The items are a `menu` with arrow-key navigation (Radix roving focus, Home and End,
+ * wrapping); disabled items are skipped. Focus starts on the preferred item, else the first
+ * enabled one, and returns where it was when the menu closes. The browser's own context menu never opens over it.
  */
-export function Menu({ title, items, onSelect, onClose, anchor }: MenuProps) {
+export function Menu({
+  label,
+  items,
+  onSelect,
+  onAction,
+  onClose,
+  anchor,
+  popupOnTouch = false,
+  backLabel = (submenuLabel) => `Back from ${submenuLabel}`,
+}: MenuProps) {
   const input = useInputDensity();
-  const list = (
-    <MenuList
-      title={title}
-      items={items}
-      onSelect={(id) => {
-        onClose();
-        onSelect(id);
-      }}
-    />
-  );
-  if (input === "coarse") {
+  const select = (id: string) => {
+    onClose();
+    onSelect(id);
+  };
+  const actions =
+    onAction === undefined
+      ? {}
+      : {
+          onAction: (actionId: string, itemId: string) => {
+            onClose();
+            onAction(actionId, itemId);
+          },
+        };
+  if (input === "coarse" && !(popupOnTouch && anchor !== undefined)) {
     return (
-      <Sheet title={title} onClose={onClose}>
-        {list}
+      <Sheet title={label} onClose={onClose}>
+        <DrillMenu label={label} items={items} onSelect={select} backLabel={backLabel} {...actions} />
       </Sheet>
     );
   }
-  if (anchor === undefined) return <AtFocusedElement title={title} onClose={onClose} list={list} />;
+  const list = (
+    <MenuList label={label} items={items} onSelect={select} submenus={{ kind: "flyout" }} {...actions} />
+  );
+  if (anchor === undefined) return <AtFocusedElement label={label} onClose={onClose} list={list} />;
   return (
-    <MenuDropdown title={title} anchor={anchor} onClose={onClose}>
+    <MenuDropdown label={label} anchor={anchor} onClose={onClose}>
       {list}
     </MenuDropdown>
   );
@@ -95,7 +117,7 @@ export function Menu({ title, items, onSelect, onClose, anchor }: MenuProps) {
  * rendered first to read it (before focus moves into the menu), then the popup.
  */
 function AtFocusedElement(props: {
-  readonly title: string;
+  readonly label: string;
   readonly onClose: () => void;
   readonly list: ReactNode;
 }) {
@@ -108,22 +130,20 @@ function AtFocusedElement(props: {
   }, []);
   if (anchor === null) return <span ref={probe} hidden />;
   return (
-    <MenuDropdown title={props.title} anchor={anchor} onClose={props.onClose}>
+    <MenuDropdown label={props.label} anchor={anchor} onClose={props.onClose}>
       {props.list}
     </MenuDropdown>
   );
 }
 
-const suppress = (event: MouseEvent) => event.preventDefault();
-
 interface MenuDropdownProps {
-  readonly title: string;
+  readonly label: string;
   readonly anchor: MenuAnchor;
   readonly onClose: () => void;
   readonly children: ReactNode;
 }
 
-function MenuDropdown({ title, anchor, onClose, children }: MenuDropdownProps) {
+function MenuDropdown({ label, anchor, onClose, children }: MenuDropdownProps) {
   const container = usePortalContainer();
   const focus = useFocusReturn();
   useBackEntry(onClose);
@@ -138,12 +158,12 @@ function MenuDropdown({ title, anchor, onClose, children }: MenuDropdownProps) {
       <Popover.Anchor virtualRef={{ current: anchor }} />
       <Popover.Portal container={container}>
         <Popover.Content
-          aria-label={title}
+          aria-label={label}
           side="bottom"
           align="start"
           collisionPadding={8}
           // A right button released over the menu (Windows opens the browser's menu on release).
-          onContextMenu={suppress}
+          {...NO_BROWSER_MENU}
           {...focus}
           className={cn(
             "z-50 max-h-(--radix-popover-content-available-height) min-w-48 overflow-auto",
@@ -154,59 +174,5 @@ function MenuDropdown({ title, anchor, onClose, children }: MenuDropdownProps) {
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>
-  );
-}
-
-interface MenuListProps {
-  readonly title: string;
-  readonly items: readonly MenuItem[];
-  readonly onSelect: (id: string) => void;
-}
-
-function MenuList({ title, items, onSelect }: MenuListProps) {
-  return (
-    <RovingFocus.Root asChild orientation="vertical" loop>
-      <div role="menu" aria-label={title} aria-orientation="vertical" className="grid gap-(--fd-control-gap)">
-        {items.map((item) => (
-          <Fragment key={item.id}>
-            {item.separatorBefore === true ? <hr className="my-0.5 h-px w-full border-0 bg-border" /> : null}
-            <RovingFocus.Item asChild focusable={item.disabled !== true}>
-              <button
-                type="button"
-                role="menuitem"
-                // Named by the label alone; the shortcut is announced as a shortcut.
-                aria-label={item.label}
-                {...(item.shortcut === undefined ? {} : { "aria-keyshortcuts": item.shortcut })}
-                disabled={item.disabled === true}
-                onClick={() => onSelect(item.id)}
-                className={cn(
-                  "flex min-h-control w-full cursor-default items-center rounded-sm border-0 bg-transparent px-2",
-                  "text-left font-[inherit] text-[length:inherit] text-fg wrap-anywhere outline-none",
-                  "hover:bg-hover-bg focus-visible:bg-hover-bg focus-visible:ring-2 focus-visible:ring-accent",
-                  "disabled:opacity-50",
-                  HIT_AREA,
-                )}
-              >
-                {item.icon === undefined ? null : (
-                  <span
-                    aria-hidden="true"
-                    data-testid="menu-item-icon"
-                    className="mr-2 flex shrink-0 text-muted-fg"
-                  >
-                    <Icon name={item.icon} className="size-(--fd-icon-size)" />
-                  </span>
-                )}
-                <span className="min-w-0 flex-1">{item.label}</span>
-                {item.shortcut === undefined ? null : (
-                  <span className="shrink-0 pl-4 text-meta text-muted-fg coarse:hidden" aria-hidden="true">
-                    {item.shortcut}
-                  </span>
-                )}
-              </button>
-            </RovingFocus.Item>
-          </Fragment>
-        ))}
-      </div>
-    </RovingFocus.Root>
   );
 }

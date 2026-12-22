@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Text viewer</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        font-family: var(--fd-font-sans, system-ui, sans-serif);
+        font-size: var(--fd-font-size, 14px);
+        color: var(--fd-fg, CanvasText);
+        background: var(--fd-list-bg, Canvas);
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+      }
+      body {
+        display: flex;
+        flex-direction: column;
+      }
+      header {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.25rem 1rem;
+        padding: 0.25rem 0.75rem;
+        border-bottom: 1px solid var(--fd-border, GrayText);
+        background: var(--fd-surface, Canvas);
+        color: var(--fd-muted-fg, GrayText);
+        font-size: 0.85em;
+      }
+      header p {
+        margin: 0;
+      }
+      #notice {
+        color: var(--fd-fg, CanvasText);
+      }
+      main {
+        flex: 1;
+        min-height: 0;
+        overflow: auto;
+      }
+      pre {
+        margin: 0;
+        padding: 0.5rem 0.75rem;
+        font-family: var(--fd-font-mono, ui-monospace, monospace);
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        tab-size: 4;
+      }
+      /* The reading region fills the page and takes the focus on open, so keys scroll it: an
+         outline around the whole page would show nothing (owner 2026-12-22). */
+      main:focus {
+        outline: none;
+      }
+      #more {
+        height: 1px;
+      }
+    </style>
+    <script type="module" src="../src/main.ts"></script>
+  </head>
+  <body>
+    <header>
+      <p id="status" role="status">Reading…</p>
+      <p id="notice" role="note" hidden></p>
+    </header>
+    <!-- biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region takes the focus so the keyboard scrolls it (WCAG scrollable-region-focusable). -->
+    <main id="scroller" tabindex="0">
+      <pre id="text"></pre>
+      <div id="more" aria-hidden="true"></div>
+    </main>
+  </body>
+</html>

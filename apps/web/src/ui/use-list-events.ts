@@ -1,17 +1,17 @@
-import type { VfsPathDto } from "@fdash/contracts";
-import type { FileListColumn, MenuAnchor, RowClick } from "@fdash/ui-kit";
+import type { VfsPathDto } from "@fdash-app/contracts";
+import type { FileListColumn, MenuAnchor, RowClick } from "@fdash-app/ui-kit";
 import {
   activeTab,
   inSelectionMode,
   longPressRow,
   type MenuScope,
-  type MouseSelection,
+  type MouseSettings,
   type PanelIndex,
   type Platform,
   type Row,
   tapRow,
   tapRowIcon,
-} from "@fdash/web-core";
+} from "@fdash-app/web-core";
 import { type RefObject, useRef } from "react";
 import type { PressedRow } from "../features/drag/drag-layer.tsx";
 import { HAPTIC_MS } from "../features/gestures/haptics.ts";
@@ -27,9 +27,10 @@ export interface ListEventsDeps {
   /** Rows visible at once per panel (PageUp and PageDown). */
   readonly pageSizes: RefObject<[number, number]>;
   readonly run: (commandId: string) => void;
-  readonly openFile: (path: VfsPathDto) => void;
-  /** The device setting "Mouse selection" (web-core pointer policy). */
-  readonly mouseSelection: MouseSelection;
+  /** Downloads a file (the Download button of a link to a file, whose listing fails). */
+  readonly downloadFile: (path: VfsPathDto) => void;
+  /** The device settings "Mouse selection" and "Right button" (web-core pointer policy). */
+  readonly mouse: MouseSettings;
   readonly menus: {
     /** Opens the file context menu at `anchor`, acting on `scope`. */
     readonly openFileMenu: (anchor: MenuAnchor, scope: MenuScope) => void;
@@ -54,7 +55,7 @@ export function useListEvents(deps: ListEventsDeps) {
   const mouse = useListMouse({
     store: deps.store,
     rowsRef: deps.rowsRef,
-    mode: deps.mouseSelection,
+    mouse: deps.mouse,
     run: deps.run,
     openFileMenu: deps.menus.openFileMenu,
   });
@@ -75,7 +76,7 @@ export function useListEvents(deps: ListEventsDeps) {
   };
 
   const listEvents = (panel: PanelIndex): ListEvents => {
-    const { store, rowsRef, pageSizes, run, openFile } = latest.current;
+    const { store, rowsRef, pageSizes, run, downloadFile } = latest.current;
     return {
       onFocus: () => store.dispatch({ type: "focusPanel", panel }),
       onPageSize: (rows: number) => {
@@ -125,10 +126,11 @@ export function useListEvents(deps: ListEventsDeps) {
       },
       onDownloadCurrent: () => {
         const location = activeTab(store.getState(), panel).location;
-        if (location !== null) openFile(location);
+        if (location !== null) downloadFile(location);
       },
     };
   };
 
-  return { pressed, longPress, listEvents };
+  /** The ring at the pointer while the right button is held on a row, or `null`. */
+  return { pressed, longPress, listEvents, hold: mouse.hold };
 }

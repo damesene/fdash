@@ -1,14 +1,15 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import {
   EDGE_EXCLUSION_PX,
-  PULL_TO_REFRESH_PX,
+  LEFT_EDGE_SWIPE_PX,
+  LONG_PRESS_MS,
 } from "../../packages/web-core/src/gestures/gesture-constants.ts";
 import { FileRows } from "./file-rows.ts";
 import { Touch } from "./touch.ts";
 
 /**
  * The pages of the single layout (brief 11.7) and the gestures on them, with real touch input:
- * paging between tabs, the direction lock against scrolling, pull to refresh. `SingleLayout`
+ * paging between tabs, the direction lock against scrolling. `SingleLayout`
  * adds the parts around the pages.
  */
 export class SinglePager extends FileRows {
@@ -30,14 +31,15 @@ export class SinglePager extends FileRows {
     return this.main.getByRole("listbox");
   }
 
-  /** The pull-to-refresh spinner (decorative; its state is announced by a status). */
-  get pullSpinner(): Locator {
-    return this.page.getByTestId("pull-spinner");
+  /** Name of the row under the shown list's cursor (the listbox's active descendant). */
+  async cursor(): Promise<string> {
+    const id = await this.list.getAttribute("aria-activedescendant");
+    if (id === null) return "";
+    return (await this.page.locator(`[id="${id}"]`).getAttribute("aria-label")) ?? "";
   }
 
-  /** The spoken state of pull to refresh: "Pull down to refresh", "Release to refresh", "Refreshing". */
-  get pullStatus(): Locator {
-    return this.page.getByRole("status", { name: "Pull to refresh" });
+  async expectCursor(name: string): Promise<void> {
+    await expect.poll(() => this.cursor()).toBe(name);
   }
 
   /** How far the shown list is scrolled down. */
@@ -110,6 +112,36 @@ export class SinglePager extends FileRows {
     await this.touch.secondFingerThenLift(to, await this.touch.pointOf(page, 0.5, 0.8));
   }
 
+  /**
+   * Swipes the shown page to the right and taps `target` at once, while the pages still glide
+   * after the finger lifted (a quick tap on a tab right after a swipe).
+   */
+  async swipeRightThenTap(target: Locator): Promise<void> {
+    await this.expectSettled();
+    const page = this.#shownPage;
+    const from = await this.touch.pointOf(page, 0.2, 0.5);
+    const to = await this.touch.pointOf(page, 0.85, 0.5);
+    const point = await this.touch.pointOf(target);
+    await this.touch.press(from);
+    await this.touch.moveTo(from, to);
+    await this.touch.releaseAtOnce(to);
+    await this.touch.holdAt(point, 50);
+    await this.expectSettled();
+  }
+
+  /**
+   * Flicks the shown page sideways with a slight upward drift, the finger lifting while it moves
+   * (how a hand swipes), then waits until the pages rest.
+   */
+  async flick(direction: "left" | "right"): Promise<void> {
+    await this.expectSettled();
+    const page = this.#shownPage;
+    const from = await this.touch.pointOf(page, direction === "left" ? 0.8 : 0.2, 0.55);
+    const to = await this.touch.pointOf(page, direction === "left" ? 0.15 : 0.85, 0.5);
+    await this.touch.flick(from, to);
+    await this.expectSettled();
+  }
+
   /** Swipes the shown page to the left (towards the next tab). */
   async swipeLeft(): Promise<void> {
     await this.#swipe("left");
@@ -120,14 +152,20 @@ export class SinglePager extends FileRows {
     await this.#swipe("right");
   }
 
-  /** A swipe starting inside the screen edge (the system back gesture's area). */
+  /**
+   * A swipe to the right starting in the left edge zone (the `edge-swipe` module brings in the
+   * "Bookmarks" page from any tab; from the first tab it is the left neighbour anyway).
+   */
   async swipeFromLeftEdge(): Promise<void> {
-    await this.swipeFromEdge("left", EDGE_EXCLUSION_PX / 2);
+    await this.expectSettled();
+    await this.swipeFromEdge("left", LEFT_EDGE_SWIPE_PX / 2);
+    await this.expectSettled();
   }
 
   /**
    * A swipe across the page starting `offset` px from the left or right screen edge, towards the
-   * other side. Inside {@link EDGE_EXCLUSION_PX} it belongs to the system.
+   * other side. Inside {@link LEFT_EDGE_SWIPE_PX} of the left edge it is an edge swipe;
+   * inside {@link EDGE_EXCLUSION_PX} of the right edge it belongs to the system.
    */
   async swipeFromEdge(edge: "left" | "right", offset: number): Promise<void> {
     const middle = await this.#listPoint(0.5, 0.5);
@@ -156,39 +194,53 @@ export class SinglePager extends FileRows {
     await this.touch.swipe(from, to, 300, 16);
   }
 
+  /**
+   * Puts a finger down in the left edge zone and drags it slowly to the right by `fraction` of the
+   * screen width. Returns the left edge of the "Bookmarks" page while the finger is down (`null`
+   * when it is not drawn; the page is inert until it is in view) and a release that lifts it.
+   */
+  async dragFromLeftEdge(
+    fraction: number,
+  ): Promise<{ readonly bookmarksX: number | null; readonly release: () => Promise<void> }> {
+    await this.expectSettled();
+    const middle = await this.#listPoint(0.5, 0.5);
+    const width = this.page.viewportSize()?.width ?? 0;
+    const from = { x: LEFT_EDGE_SWIPE_PX / 2, y: middle.y };
+    const to = { x: from.x + width * fraction, y: middle.y };
+    await this.touch.press(from);
+    await this.touch.moveTo(from, to, 600, 12);
+    const drawn = this.main.getByRole("region", { name: "Bookmarks", includeHidden: true });
+    const box = (await drawn.count()) === 1 ? await drawn.boundingBox() : null;
+    return { bookmarksX: box === null ? null : box.x, release: () => this.touch.release(to) };
+  }
+
+  /** Scrolls the shown list down by a vertical swipe starting in the left edge zone. */
+  async scrollListDownFromLeftEdge(): Promise<void> {
+    const from = await this.#listPoint(0.5, 0.85);
+    const x = LEFT_EDGE_SWIPE_PX / 2;
+    await this.touch.swipe({ x, y: from.y }, { x, y: from.y - 400 }, 300, 16);
+  }
+
+  /** A point of the row `name` in the left edge zone. */
+  async #rowAtLeftEdge(name: string) {
+    await this.expectSettled();
+    const { y } = await this.touch.pointOf(this.row(name));
+    return { x: LEFT_EDGE_SWIPE_PX / 2, y };
+  }
+
+  /** Taps the row `name` in the left edge zone. */
+  async tapRowAtLeftEdge(name: string): Promise<void> {
+    await this.touch.holdAt(await this.#rowAtLeftEdge(name), 50);
+  }
+
+  /** Long-presses the row `name` in the left edge zone. */
+  async longPressRowAtLeftEdge(name: string): Promise<void> {
+    await this.touch.holdAt(await this.#rowAtLeftEdge(name), LONG_PRESS_MS + 250);
+  }
+
   /** Scrolls the shown list down by a vertical swipe. */
   async scrollListDown(): Promise<void> {
     const from = await this.#listPoint(0.5, 0.85);
     await this.touch.swipe(from, { x: from.x, y: from.y - 400 }, 300, 16);
-  }
-
-  /** Pulls the list down from its top by `distance` px (twice the threshold by default), and lets go. */
-  async pullToRefresh(distance = PULL_TO_REFRESH_PX * 2): Promise<void> {
-    const from = await this.#listPoint(0.5, 0.15);
-    await this.touch.swipe(from, { x: from.x, y: from.y + distance }, 400, 16);
-  }
-
-  /**
-   * Pulls the list down by `distance` px and holds the finger there; `release` lets go. Between
-   * the two a test checks the spinner (armed or not).
-   */
-  async pullAndHold(distance: number): Promise<{ readonly release: () => Promise<void> }> {
-    const from = await this.#listPoint(0.5, 0.15);
-    const to = { x: from.x, y: from.y + distance };
-    await this.touch.press(from);
-    await this.touch.moveTo(from, to, 300, 12);
-    return { release: () => this.touch.release(to) };
-  }
-
-  /** The spinner shows `phase` (`idle`, `pulling`, `armed`, `refreshing`) and the matching status. */
-  async expectPull(phase: "idle" | "pulling" | "armed" | "refreshing"): Promise<void> {
-    await expect(this.pullSpinner).toHaveAttribute("data-phase", phase);
-    const spoken = {
-      idle: "",
-      pulling: "Pull down to refresh",
-      armed: "Release to refresh",
-      refreshing: "Refreshing",
-    };
-    await expect(this.pullStatus).toHaveText(spoken[phase]);
   }
 }

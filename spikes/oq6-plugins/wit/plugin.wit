@@ -1,0 +1,47 @@
+// Spike interface of an fdash server plugin (OQ-6). Hand-written reference; schema/ generates an
+// equivalent file from zod to test "one definition, two outputs".
+package fdash:spike@0.1.0;
+
+interface types {
+  /// One directory entry given to the plan function.
+  record entry {
+    name: string,
+    size: u64,
+    is-dir: bool,
+  }
+
+  enum op-kind {
+    mkdir,
+    move,
+  }
+
+  /// One plan operation; paths are segment lists (ADR-0004), never joined strings.
+  record operation {
+    kind: op-kind,
+    source: list<string>,
+    target: list<string>,
+  }
+
+  record image-info {
+    format: string,
+    width: u32,
+    height: u32,
+  }
+}
+
+world plugin {
+  use types.{entry, operation, image-info};
+
+  /// Smallest possible call, for per-call overhead.
+  export ping: func(n: u32) -> u32;
+  /// Streaming SHA-256: begin returns a handle, update takes one chunk, finish returns hex.
+  export hash-begin: func() -> u32;
+  export hash-update: func(handle: u32, chunk: list<u8>);
+  export hash-finish: func(handle: u32) -> string;
+  /// Metadata from the first bytes of a file (PNG IHDR or JPEG SOF).
+  export image-info: func(header: list<u8>) -> option<image-info>;
+  /// Call-heavy plan: move every file into a folder named after its extension.
+  export plan: func(entries: list<entry>) -> list<operation>;
+  /// The same plan as one JSON message in and one out (the message-based style of OQ-6 option B).
+  export plan-json: func(entries: string) -> string;
+}

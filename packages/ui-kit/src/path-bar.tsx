@@ -1,4 +1,5 @@
-import { type Ref, useEffect, useEffectEvent, useRef, useState } from "react";
+import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from "react";
+import { NO_BROWSER_MENU } from "./browser-menu-guard.ts";
 import { Button } from "./button.tsx";
 import { cn } from "./cn.ts";
 import { Input } from "./form.tsx";
@@ -7,7 +8,7 @@ import { Icon } from "./icons.tsx";
 import { useDragScroll } from "./use-drag-scroll.ts";
 
 export interface PathCrumb {
-  readonly key: string;
+  readonly id: string;
   readonly label: string;
 }
 
@@ -34,19 +35,8 @@ export interface PathBarProps {
   readonly editToken: number;
   /** Editing ended with Enter or Escape; the app returns focus to the list. */
   readonly onDone: () => void;
-  /**
-   * The star at the end that opens the folder's bookmark hotlist, named `label` ("Bookmarks").
-   * Drawn filled when the folder is bookmarked, which `starredText` then also says (its
-   * accessible description).
-   */
-  readonly bookmarks?: {
-    readonly label: string;
-    readonly starred: boolean;
-    readonly starredText: string;
-    readonly onOpen: (anchor: HTMLElement) => void;
-    /** Receives the star (the hotlist opened from the keyboard is anchored there). */
-    readonly ref?: Ref<HTMLButtonElement>;
-  };
+  /** Buttons at the end of the bar, before its menu button (what feature modules add there). */
+  readonly end?: ReactNode;
   /** An overflow (⋮) button at the end that opens the path's menu, named `menu.label`. */
   readonly menu?: { readonly label: string; readonly onOpen: (anchor: HTMLElement) => void };
   /**
@@ -133,6 +123,8 @@ export function PathBar(props: PathBarProps) {
     // biome-ignore lint/a11y/noStaticElementInteractions: a right click opens the app's path menu; the crumbs and buttons inside are the controls.
     <div
       className={barClass(props.active)}
+      // The browser's context menu never opens over the path row (owner decision 2026-12-20).
+      {...NO_BROWSER_MENU}
       onContextMenu={
         props.onContextMenu === undefined
           ? undefined
@@ -163,7 +155,15 @@ export function PathBar(props: PathBarProps) {
         {/* On touch the list keeps room inside its scroll box for the crumbs' 44 px hit areas. */}
         <ol className="m-0 flex h-full flex-none list-none p-0 whitespace-nowrap coarse:gap-0 coarse:px-1">
           {props.crumbs.map((crumb, index) => (
-            <li key={crumb.key} className="flex max-w-full flex-none items-center">
+            <li
+              key={crumb.id}
+              className={cn(
+                "flex max-w-full flex-none items-center",
+                // On touch the crumb after the root starts at the root's centre and lies over the
+                // root's right half (owner decision 2026-12-21: the root is tapped further left).
+                index === 0 && "coarse:-mr-[calc(var(--fd-hit-area)/2)]",
+              )}
+            >
               {/* The first crumb is the `/` of the path; every later folder is preceded by one. */}
               {index > 1 ? (
                 <span aria-hidden="true" className="text-muted-fg">
@@ -180,6 +180,11 @@ export function PathBar(props: PathBarProps) {
                   // On touch every crumb is at least a finger wide, so a short name (or the `/`) is
                   // hit over its own area and never through its neighbour, which sits right next to it.
                   "max-w-56 min-w-0 border-0 px-0.5 coarse:min-w-(--fd-hit-area)",
+                  // The root's `/` joins the first folder like the separators between later crumbs
+                  // (owner decision 2026-12-21): its left padding stays, it has none on the right.
+                  // On touch it ends at the middle of its finger-wide area, so it stays where it
+                  // was and the next crumb, pulled over the right half, follows right after it.
+                  index === 0 && "justify-end pr-0 coarse:pr-[calc(var(--fd-hit-area)/2)]",
                   // The folder shown stands out; the rest of the trail, above and below it, is muted.
                   index === current ? "font-semibold" : "text-muted-fg hover:text-fg",
                 )}
@@ -201,19 +206,7 @@ export function PathBar(props: PathBarProps) {
       >
         <Icon name="edit" />
       </IconButton>
-      {props.bookmarks === undefined ? null : (
-        <IconButton
-          {...(props.bookmarks.ref === undefined ? {} : { ref: props.bookmarks.ref })}
-          label={props.bookmarks.label}
-          variant="ghost"
-          tabIndex={-1}
-          aria-haspopup="menu"
-          aria-description={props.bookmarks.starred ? props.bookmarks.starredText : undefined}
-          onClick={(event) => props.bookmarks?.onOpen(event.currentTarget)}
-        >
-          <Icon name="star" className={cn(props.bookmarks.starred && "fill-current text-accent")} />
-        </IconButton>
-      )}
+      {props.end}
       {props.menu === undefined ? null : (
         <IconButton
           label={props.menu.label}

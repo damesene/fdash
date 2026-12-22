@@ -1,10 +1,4 @@
-import {
-  type BookmarkDto,
-  formatPathText,
-  ROOTS_TEXT,
-  type RootDto,
-  type UserSettingsDto,
-} from "@fdash/contracts";
+import { formatPathText, ROOTS_TEXT, type RootDto, type UserSettingsDto } from "@fdash-app/contracts";
 import {
   Button,
   FileList,
@@ -17,27 +11,29 @@ import {
   pointAnchor,
   type RowClick,
   StatusMessage,
-} from "@fdash/ui-kit";
+} from "@fdash-app/ui-kit";
 import {
+  crumbsOf,
   cursorIndex as cursorIndexOf,
-  entryIcon,
   extensionOf,
-  isStarred,
+  type FileTypeTable,
   isWithin,
   itemCount,
   nameKey,
   type Row,
+  rowIcon,
   sameLocation,
   selectionSummary,
   type TabLocation,
   type TabState,
-} from "@fdash/web-core";
-import { type Ref, useCallback, useMemo } from "react";
+} from "@fdash-app/web-core";
+import { type ReactNode, type Ref, useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { errorText } from "../features/errors/error-text.ts";
-import { crumbsOf } from "../features/panel/crumbs.ts";
 import { createFormatters, type Formatters } from "../features/panel/format.ts";
 import type { PanelView } from "../features/panel/use-panel-view.ts";
+import { useFileTypes } from "../features/plugins/use-file-types.ts";
+import { usePluginColumnCells } from "../features/plugins/use-plugin-column-cells.ts";
 
 /** How a drop target looks while dragged items are over it. */
 export const DROP_OVER = "outline-2 -outline-offset-2 outline-drop-outline outline-dashed";
@@ -84,21 +80,31 @@ export function TabList(props: TabListProps) {
   const { t } = useTranslation();
   const { tab, view } = props;
   const formats = useFormatters(props.formats);
+  const fileTypes = useFileTypes();
   // Formatting every row is the costly part; it does not depend on the selection, which changes
   // with every Space or Insert. Marking selected rows afterwards is a cheap pass.
   const cells = useMemo(
     () =>
       view.rows.map(
         (row): FileListRow =>
-          toFileListRow(row, formats, { readOnly: t("panel.readOnly"), parent: t("panel.parentRow") }),
+          toFileListRow(row, formats, fileTypes, {
+            readOnly: t("panel.readOnly"),
+            parent: t("panel.parentRow"),
+          }),
       ),
-    [view.rows, formats, t],
+    [view.rows, formats, fileTypes, t],
+  );
+  const { withColumns, extraColumns, onVisibleRange } = usePluginColumnCells(
+    view.rows,
+    props.variant,
+    formats,
   );
   const rows = useMemo(() => {
-    if (tab.selection.length === 0) return cells;
+    const shown = withColumns(cells);
+    if (tab.selection.length === 0) return shown;
     const selected = new Set(tab.selection.map(nameKey));
-    return cells.map((cell) => (selected.has(cell.key) ? { ...cell, selected: true } : cell));
-  }, [cells, tab.selection]);
+    return shown.map((cell) => (selected.has(cell.id) ? { ...cell, selected: true } : cell));
+  }, [cells, withColumns, tab.selection]);
   const cursorIndex = cursorIndexOf(view.rows, tab.cursor);
   const { viewportRef, onListElement } = props;
   const listRef = useCallback(
@@ -116,7 +122,7 @@ export function TabList(props: TabListProps) {
       <div className="grid content-start justify-items-start gap-3 p-4">
         <StatusMessage
           tone="error"
-          title={t("panel.cannotList")}
+          text={t("panel.cannotList")}
           detail={view.error === undefined ? "" : errorText(t, view.error.error)}
         />
         {view.error?.error.kind === "api" && view.error.error.code === "NOT_A_DIRECTORY" ? (
@@ -149,6 +155,8 @@ export function TabList(props: TabListProps) {
       {...(props.onRowPress === undefined ? {} : { onRowPress: props.onRowPress })}
       {...(props.onListPointer === undefined ? {} : { onListPointer: props.onListPointer })}
       viewportRef={listRef}
+      extraColumns={extraColumns}
+      onVisibleRange={onVisibleRange}
     />
   );
 }
@@ -167,15 +175,11 @@ export interface TabPathBarProps {
   readonly onPathContextMenu?: (anchor: MenuAnchor) => void;
   /** The bar of the active one of several panels side by side (drawn accent-tinted). */
   readonly active?: boolean;
-  /** The user's bookmarks: the star is filled when the tab's folder is one of them. */
-  readonly bookmarks: readonly BookmarkDto[];
-  /** The star: the bookmark hotlist of this tab, at the star. */
-  readonly onHotlist: (anchor: HTMLElement) => void;
-  /** Receives the star (the hotlist opened with Ctrl+D is anchored there). */
-  readonly starRef: (element: HTMLElement | null) => void;
+  /** What feature modules show at the end of the row (`pathRowEnd`, e.g. the bookmark button). */
+  readonly end?: ReactNode;
 }
 
-/** The path bar of a tab: breadcrumbs, the typed path and the bookmarks star. */
+/** The path bar of a tab: breadcrumbs, the typed path and what modules add at its end. */
 export function TabPathBar(props: TabPathBarProps) {
   const { t } = useTranslation();
   const { location } = props.tab;
@@ -186,7 +190,7 @@ export function TabPathBar(props: TabPathBarProps) {
     <PathBar
       key={props.tab.id}
       label={props.label}
-      crumbs={crumbs.map((crumb, index) => ({ key: String(index), label: crumb.label }))}
+      crumbs={crumbs.map((crumb, index) => ({ id: String(index), label: crumb.label }))}
       current={Math.max(
         0,
         crumbs.findIndex((crumb) => sameLocation(crumb.location, location)),
@@ -202,13 +206,7 @@ export function TabPathBar(props: TabPathBarProps) {
       onSubmit={props.onSubmitPath}
       editToken={props.editToken}
       onDone={props.onPathDone}
-      bookmarks={{
-        label: t("hotlist.title"),
-        starred: isStarred(props.bookmarks, props.tab.location),
-        starredText: t("hotlist.starred"),
-        onOpen: props.onHotlist,
-        ref: props.starRef,
-      }}
+      end={props.end}
       {...(props.active === undefined ? {} : { active: props.active })}
       {...(props.onPathMenu === undefined
         ? {}
@@ -223,45 +221,50 @@ export function TabPathBar(props: TabPathBarProps) {
   );
 }
 
-export interface StatusLineProps {
+export interface PanelCountProps {
   readonly tab: TabState;
   readonly view: PanelView;
   readonly formats: Formats;
   readonly label: string;
-  readonly quickSearch: string | null;
   readonly message: string | null;
 }
 
-/** What the status line says: loading, quick search, a message, the selection or the item count. */
-export function StatusLine({ tab, view, label, quickSearch, message, ...props }: StatusLineProps) {
+/**
+ * What a panel's status line counts: loading, the panel's message, the selection or the item count,
+ * of a narrowed view "12 of 340 items" (a live region named after the panel; the line around it is
+ * ui-kit `StatusLine`).
+ */
+export function PanelCount({ tab, view, label, message, ...props }: PanelCountProps) {
   const { t } = useTranslation();
   const formats = useFormatters(props.formats);
   const summary = selectionSummary(view.rows, tab.selection);
   // The parent row is not an item of the folder.
   const items = itemCount(view.rows);
   return (
-    <p
-      className="m-0 truncate border-t border-border bg-statusbar-bg px-2 py-[0.2rem] text-muted-fg coarse:py-0.5 coarse:text-meta"
-      role="status"
-      aria-label={label}
-    >
+    <p className="m-0 truncate" role="status" aria-label={label}>
       {view.status === "loading"
         ? t("panel.loading")
-        : quickSearch !== null
-          ? t("panel.quickSearch", { query: quickSearch })
-          : message !== null
-            ? message
-            : items === 0 && view.status === "ready"
-              ? tab.location === null
-                ? t("panel.noRoots")
-                : t("panel.empty")
-              : summary.count > 0
-                ? t("panel.selection", {
-                    count: summary.count,
-                    selected: formats.count(summary.count),
-                    total: formats.count(items),
-                    size: formats.size(summary.bytes),
+        : message !== null
+          ? message
+          : summary.count > 0
+            ? t("panel.selection", {
+                count: summary.count,
+                selected: formats.count(summary.count),
+                total: formats.count(items),
+                size: formats.size(summary.bytes),
+              })
+            : view.narrowed !== null
+              ? view.narrowed.of === null
+                ? t("panel.matching", { count: items, formatted: formats.count(items) })
+                : t("panel.itemsOf", {
+                    count: view.narrowed.of,
+                    shown: formats.count(items),
+                    formatted: formats.count(view.narrowed.of),
                   })
+              : items === 0 && view.status === "ready"
+                ? tab.location === null
+                  ? t("panel.noRoots")
+                  : t("panel.empty")
                 : t("panel.items", {
                     count: items,
                     formatted: formats.count(items),
@@ -280,9 +283,16 @@ export function tabIcon(location: TabLocation): { readonly icon?: "root" } {
   return location === null ? { icon: "root" } : {};
 }
 
+/** A row's icon as the list draws it: the core's kind, and a file type's own icon (OQ-7). */
+function iconOf(row: Row, fileTypes: FileTypeTable): Pick<FileListRow, "icon" | "iconSvg"> {
+  const { icon, fileType } = rowIcon(row, fileTypes);
+  return fileType === undefined ? { icon } : { icon, iconSvg: fileType.iconSvg };
+}
+
 function toFileListRow(
   row: Row,
   formats: Formatters,
+  fileTypes: FileTypeTable,
   texts: { readonly readOnly: string; readonly parent: string },
 ): FileListRow {
   const { readOnly } = texts;
@@ -291,8 +301,8 @@ function toFileListRow(
     const parent = { name: row.displayName, ext: "", size: "", modified: "", kind: row.kind };
     return {
       ...parent,
-      key: nameKey(row.name),
-      icon: entryIcon(row),
+      id: nameKey(row.name),
+      ...iconOf(row, fileTypes),
       selected: false,
       hidden: false,
       label: texts.parent,
@@ -300,13 +310,13 @@ function toFileListRow(
     };
   }
   return {
-    key: nameKey(row.name),
+    id: nameKey(row.name),
     name: row.displayName,
     ext: extensionOf(row),
     size: row.kind === "file" && row.size !== undefined ? formats.size(row.size) : "",
     modified: row.kind === "root" ? "" : formats.date(row.mtimeMs),
     kind: row.kind,
-    icon: entryIcon(row),
+    ...iconOf(row, fileTypes),
     ...(row.childCount === undefined ? {} : { count: formats.count(row.childCount) }),
     selected: false,
     hidden: row.isHidden,

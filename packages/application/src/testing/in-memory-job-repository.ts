@@ -9,7 +9,8 @@ import {
   ok,
   type Result,
   type StepRef,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
+import type { JobReport } from "../plugins.ts";
 import type { JobListFilter, JobLogEntry, JobRepository } from "../ports/job-repository.ts";
 
 const MAX_LOGS_PER_JOB = 1000;
@@ -18,6 +19,7 @@ export class InMemoryJobRepository implements JobRepository {
   readonly #jobs = new Map<JobId, Job>();
   readonly #steps = new Map<JobId, Map<StepRef, JobStep>>();
   readonly #logs = new Map<JobId, JobLogEntry[]>();
+  readonly #reports = new Map<JobId, JobReport>();
 
   async save(job: Job): Promise<Result<void, DomainError>> {
     this.#jobs.set(job.id, job);
@@ -57,7 +59,20 @@ export class InMemoryJobRepository implements JobRepository {
     return ok();
   }
 
+  async saveReport(jobId: JobId, report: JobReport): Promise<Result<void, DomainError>> {
+    this.#reports.set(jobId, report);
+    return ok();
+  }
+
+  async report(jobId: JobId): Promise<Result<JobReport, DomainError>> {
+    const report = this.#reports.get(jobId);
+    return report === undefined
+      ? err(domainError("NOT_FOUND", "The job has no report", { jobId }))
+      : ok(report);
+  }
+
   async delete(id: JobId): Promise<Result<void, DomainError>> {
+    this.#reports.delete(id);
     if (!this.#jobs.delete(id)) {
       return err(domainError("NOT_FOUND", "Job not found", { jobId: id }));
     }

@@ -48,7 +48,7 @@ measured, several times the CPU time.
   0.7 s/GiB child to parent and 1.0 s/GiB parent to child, base64 over JSON about 3.3 s/GiB.
   `tooling/architecture/src/ipc-boundary.test.ts` fails when code outside the transport adapters uses
   `process.send`, `process.on("message")` or similar directly.
-- In-memory pair for tests: `createTransportPair()` in `@fdash/application/testing`.
+- In-memory pair for tests: `createTransportPair()` in `@fdash-app/application/testing`.
 
 ## Alternatives considered
 

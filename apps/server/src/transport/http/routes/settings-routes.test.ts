@@ -1,15 +1,14 @@
-import { AllowAllAccessPolicy, SingleUserIdentityProvider, SystemClock } from "@fdash/adapters-node";
+import { AllowAllAccessPolicy, SingleUserIdentityProvider, SystemClock } from "@fdash-app/adapters-node";
 import {
-  InMemoryBookmarkRepository,
   InMemoryRootRegistry,
-  InMemoryTabSetRepository,
+  InMemoryUserDataStore,
   InMemoryUserSettingsRepository,
   RecordingLogger,
-} from "@fdash/application/testing";
-import { CSRF_HEADER, UserSettingsResponseSchema } from "@fdash/contracts";
+} from "@fdash-app/application/testing";
+import { CSRF_HEADER, UserSettingsResponseSchema } from "@fdash-app/contracts";
+import { createCore } from "@fdash-app/core-api";
 import type { FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createCore } from "../../../core/bootstrap.ts";
 import { jobTestDeps } from "../../../test-support/job-test-deps.ts";
 import { createHttpServer } from "../create-http-server.ts";
 
@@ -24,8 +23,7 @@ describe("settings routes", () => {
       logger: new RecordingLogger(),
       clock: new SystemClock(),
       settings: new InMemoryUserSettingsRepository(),
-      tabSets: new InMemoryTabSetRepository(),
-      bookmarks: new InMemoryBookmarkRepository(),
+      userData: new InMemoryUserDataStore([]),
       ...jobTestDeps(new SystemClock()),
     });
     app = await createHttpServer(core, { publicUrl: null, version: "test", osPaths: [] });
@@ -72,6 +70,15 @@ describe("settings routes", () => {
         actionBar: { browsing: ["view.refresh", "folder.create"], selection: [] },
       },
     });
+  });
+
+  it("removes the home folder for a null home (API 5.2.0)", async () => {
+    expect((await patch({ homeFolder: { rootId: "media", segments: ["Movies"] } }, '"0"')).statusCode).toBe(
+      200,
+    );
+    const cleared = await patch({ homeFolder: null }, '"1"');
+    expect(cleared.statusCode, cleared.body).toBe(200);
+    expect(UserSettingsResponseSchema.parse(cleared.json()).settings).not.toHaveProperty("homeFolder");
   });
 
   it("answers a repeated Idempotency-Key with the first result instead of a CONFLICT", async () => {

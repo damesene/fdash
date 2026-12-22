@@ -1,4 +1,5 @@
-/** Sizes, dates and counts for the file list, through `Intl` (brief 11.10). */
+/** Sizes, dates and counts for the file list and the jobs list, through `Intl` (brief 11.10). */
+import { createDateFormat } from "@fdash-app/web-core";
 
 const BINARY = ["B", "KiB", "MiB", "GiB", "TiB", "PiB"] as const;
 const DECIMAL = ["B", "kB", "MB", "GB", "TB", "PB"] as const;
@@ -6,6 +7,8 @@ const DECIMAL = ["B", "kB", "MB", "GB", "TB", "PB"] as const;
 export interface Formatters {
   readonly size: (bytes: number) => string;
   readonly date: (ms: number) => string;
+  /** The short form of the jobs list: the time alone today, else the day too (web-core `createDateFormat`). */
+  readonly shortDate: (ms: number, now: number) => string;
   readonly count: (value: number) => string;
 }
 
@@ -21,8 +24,10 @@ export function createFormatters(
   const units = options.sizeFormat === "binary" ? BINARY : DECIMAL;
   const whole = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 });
   const oneDecimal = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
-  const dates = new Intl.DateTimeFormat(locale, { dateStyle: "short", timeStyle: "short" });
-  const pad = (value: number) => String(value).padStart(2, "0");
+  const dates = createDateFormat({
+    dateFormat: options.dateFormat,
+    ...(locale === undefined ? {} : { locale }),
+  });
   return {
     size: (bytes) => {
       let value = bytes;
@@ -34,11 +39,8 @@ export function createFormatters(
       const number = (unit > 0 && value < 10 ? oneDecimal : whole).format(value);
       return `${number} ${units[unit] ?? "B"}`;
     },
-    date: (ms) => {
-      const date = new Date(ms);
-      if (options.dateFormat === "locale") return dates.format(date);
-      return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
-    },
+    date: dates.full,
+    shortDate: dates.short,
     count: (value) => whole.format(value),
   };
 }

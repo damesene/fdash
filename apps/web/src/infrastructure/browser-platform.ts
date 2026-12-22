@@ -1,5 +1,7 @@
-import type { KeyEventLike, Platform } from "@fdash/web-core";
+import type { KeyEventLike, Platform } from "@fdash-app/web-core";
 import { BrowserNavigationHistory } from "./browser-navigation-history.ts";
+import { connectFrame } from "./frame-channel.ts";
+import { randomUuid } from "./random-uuid.ts";
 import { CacheStorageSharedFiles } from "./shared-files.ts";
 
 const COARSE_POINTER = "(pointer: coarse)";
@@ -54,6 +56,10 @@ export const browserPlatform: Platform = {
   history: new BrowserNavigationHistory(window),
 
   now: () => Date.now(),
+
+  newId: () => randomUuid(),
+
+  connectFrame,
 
   async copyText(text) {
     try {

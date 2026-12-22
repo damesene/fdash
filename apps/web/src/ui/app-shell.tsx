@@ -1,21 +1,18 @@
-import { Banner, UiRoot } from "@fdash/ui-kit";
+import { Banner, UiRoot } from "@fdash-app/ui-kit";
 import {
   activeTab,
   backEndsSelection,
-  buildKeymap,
   clipboardDrafts,
-  DEFAULT_DESKTOP_KEYMAP,
   type DeviceSettingsStore,
-  headerItems,
   INITIAL_QUESTION_STATE,
-  knownOverrides,
+  mouseSettings,
   type NavigationController,
   nameCollator,
   type Platform,
   type QuestionState,
   questionToAsk,
-  selectionSummary,
-} from "@fdash/web-core";
+  shownTabId,
+} from "@fdash-app/web-core";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useClipboard } from "../features/clipboard/use-clipboard.ts";
@@ -24,27 +21,31 @@ import { useFileActions } from "../features/files/use-file-actions.ts";
 import { useFolderPicker } from "../features/folder-picker/use-folder-picker.ts";
 import { useJobCorner } from "../features/jobs/use-job-corner.ts";
 import { useKeyboard } from "../features/keyboard/use-keyboard.ts";
+import { useKeymap } from "../features/keyboard/use-keymap.ts";
 import { useLayout } from "../features/layout/use-layout.ts";
 import { createFormatters } from "../features/panel/format.ts";
 import { usePanelViews } from "../features/panel/use-panel-view.ts";
+import { useTabsFollowRows } from "../features/panel/use-tabs-follow-rows.ts";
 import { useTabDefaultsSync } from "../features/settings/use-tab-defaults-sync.ts";
-import { useSharedFilesPicker } from "../features/share/use-share-target.ts";
 import { useActionBar } from "../features/shell/use-action-bar.ts";
 import { useNavigation } from "../features/shell/use-navigation.ts";
+import { usePagerView } from "../features/shell/use-pager-view.ts";
 import { usePanelHandlers } from "../features/shell/use-panel-handlers.ts";
 import { usePanelSignals } from "../features/shell/use-panel-signals.ts";
-import { useQuickSearch } from "../features/shell/use-quick-search.ts";
 import { useShellContext } from "../features/shell/use-shell-context.ts";
 import { useShellData } from "../features/shell/use-shell-data.ts";
 import { useShellDialogActions } from "../features/shell/use-shell-dialog-actions.ts";
 import { useShellMenus } from "../features/shell/use-shell-menus.ts";
 import { useShellNotices } from "../features/shell/use-shell-notices.ts";
 import { useWorkspace, type WorkspaceStore } from "../features/workspace/workspace-store.ts";
-import { headerNotice } from "./app-shell-parts.ts";
+import { useModuleShell, useModules } from "../modules/index.ts";
+import { appMenuAttention, shownSelectionSummary, standingMessages } from "./app-shell-parts.ts";
+import { pathRowEndWithHome } from "./go-home-button.tsx";
 import { jobsModel } from "./job-items.ts";
 import { JobQuestions } from "./job-questions.tsx";
-import { headerActions } from "./layouts/header-actions.ts";
 import { LAYOUTS } from "./layouts/layouts.ts";
+import { PluginDialogs } from "./plugin-dialogs.tsx";
+import { RestartOverlay } from "./restart-overlay.tsx";
 import { ShellDialogs, shellDialogOpen } from "./shell-dialogs.tsx";
 import { useListEvents } from "./use-list-events.ts";
 import { useShellDrag } from "./use-shell-drag.ts";
@@ -83,13 +84,16 @@ export function AppShell({
   // `undefined` until the shell was measured (before the first paint): no composition is shown.
   const { layout } = shape;
   const data = useShellData();
-  const { settingsQuery, settings, save, roots, tabSets, bookmarks, userData, jobs, jobActions } = data;
+  const { settingsQuery, settings, save, roots, jobs, jobActions } = data;
   const collator = useMemo(() => nameCollator(i18n.language), [i18n.language]);
-  const { views, rowsRef } = usePanelViews(workspace, collator);
+  const signals = usePanelSignals(workspace.activePanel);
+  // Feature modules (type to filter) reach the shell only through `useModules` and `useModuleShell`.
+  const modules = useModules(store, platform);
+  const { views, rowsRef } = usePanelViews(workspace, collator, modules.narrowing);
+  useTabsFollowRows(store, views, modules.narrowing);
   const pageSizes = useRef<[number, number]>([20, 20]);
   const tabDefaults = useTabDefaultsSync(store, settings, settingsQuery.data !== undefined);
-  const signals = usePanelSignals(workspace.activePanel);
-  const quickSearch = useQuickSearch(store, rowsRef, collator);
+  const pager = usePagerView(shownTabId(workspace), navigation);
   const corner = useJobCorner(jobs, data.jobsLoaded, platform.now);
   const menus = useShellMenus(store, rowsRef);
   const [questions, setQuestions] = useState<QuestionState>(INITIAL_QUESTION_STATE);
@@ -101,19 +105,18 @@ export function AppShell({
     () => store.dispatch({ type: "select", names: [], mode: "replace" }),
     [store],
   );
-  const notices = useShellNotices({ t, clearSelection, save });
+  const notices = useShellNotices({ t, clearSelection, save, now: platform.now });
   const clipboard = useClipboard(notices.clipboardEvents);
   const dialogs = useShellDialogActions({
     t,
-    store,
     save,
-    userData,
     saveDeviceSettings: shape.saveDeviceSettings,
     setNotice: notices.setNotice,
+    pickFiles: () => platform.pickFiles(),
   });
   // An upload's question about existing names waits while another dialog is open (R-W2).
   const otherDialogOpen =
-    shellDialogOpen({ menu: menus.menu, picker, clipboard, dialogs, info: menus.info }) ||
+    shellDialogOpen({ menu: menus.menu, picker, clipboard, dialogs, info: menus.info, modules }) ||
     questionToAsk(jobs, questions) !== undefined;
   const files = useFileActions(platform, notices.fileEvents, otherDialogOpen);
   const shell = useShellContext({
@@ -131,54 +134,43 @@ export function AppShell({
     jobs,
     runJobAction: jobActions.run,
     toggleJobs: corner.toggle,
+    showJob: corner.show,
     toggleJobsPin: corner.togglePin,
     dismissJobCard: corner.dismiss,
+    openJobs: corner.openList,
+    status: notices.status,
     setQuestions,
-    setNotice: notices.setNotice,
-    bookmarks,
-    tabSets,
-    userData,
-    reportUserData: notices.reportUserData,
     saveSettingsPatch: notices.saveSettingsPatch,
-    saveTabSet: dialogs.askTabSetName,
-    showBookmarks: () => menus.setMenu({ kind: "bookmarks" }),
-    openHotlist: () => menus.openHotlist(),
+    homeFolder: settings.homeFolder ?? null,
+    showPlaces: () => menus.setMenu({ kind: "places" }),
+    showPlacesPage: pager.showPlaces,
     settingsAvailable: !settingsQuery.isError,
     openSettings: dialogs.openSettings,
+    openAbout: dialogs.openAbout,
     editPath: signals.editPath,
     showInfo: menus.showInfo,
     openContextMenu: menus.openContextMenu,
     openSortMenu: () => menus.setMenu({ kind: "sort" }),
-    beforeRun: () => {
-      quickSearch.end();
-      signals.clearMessages();
-    },
+    beforeRun: signals.clearMessages,
+    pointer: shape.input,
   });
   const { registry, run } = shell;
-  const keymap = useMemo(
-    () =>
-      buildKeymap(
-        DEFAULT_DESKTOP_KEYMAP,
-        knownOverrides(DEFAULT_DESKTOP_KEYMAP, settings.keymap, (id) => registry.get(id) !== undefined),
-      ),
-    [settings.keymap, registry],
-  );
-
-  useSharedFilesPicker({ platform, upload: files.upload, picker, isWritable: shell.isWritable });
-  useKeyboard({ platform, keymap, run, onType: quickSearch.type });
+  const keymap = useKeymap(settings.keymap, registry);
+  useModuleShell(modules, { ...shell, ...signals, store, rowsRef, notify: notices.setNotice, picker, files });
+  useKeyboard({ platform, keymap, run, onType: modules.type });
   const backEnds = layout !== undefined && backEndsSelection(layout, activeTab(workspace));
   useNavigation(navigation, { t, run, store, setMessage: signals.setMessage, backEndsSelection: backEnds });
-  const { pressed, longPress, listEvents } = useListEvents({
+  const { pressed, longPress, listEvents, hold } = useListEvents({
     store,
     platform,
     rowsRef,
     pageSizes,
     run,
-    openFile: shell.openFile,
-    mouseSelection: shape.deviceSettings.mouseSelection,
+    downloadFile: shell.downloadFile,
+    mouse: mouseSettings(shape.deviceSettings),
     menus,
   });
-  const { drag, dragging } = useShellDrag({
+  const drag = useShellDrag({
     store,
     workspace,
     views,
@@ -188,6 +180,7 @@ export function AppShell({
     events: notices.fileEvents,
     files,
     environment: dragEnvironment,
+    device: { settings: shape.deviceSettings, save: shape.saveDeviceSettings },
   });
   const panels = usePanelHandlers({
     t,
@@ -198,11 +191,7 @@ export function AppShell({
     menus,
   });
   const commandContext = shell.context();
-  const shownTab = activeTab(workspace);
-  const shownSelection =
-    shownTab.selection.length === 0
-      ? null
-      : selectionSummary(views[workspace.activePanel].rows, shownTab.selection);
+  const shownSelection = shownSelectionSummary(workspace, views);
   const Composition = layout === undefined ? null : LAYOUTS[layout];
 
   return (
@@ -216,47 +205,57 @@ export function AppShell({
       {Composition === null ? null : (
         <Composition
           header={{
-            notice: headerNotice(
-              t,
-              notices.notice,
-              settingsQuery.isError ? settingsQuery.error : null,
-              keymap,
-            ),
-            connected: data.connected,
-            actions: headerActions(
-              t,
-              headerItems((commandId) => registry.isEnabled(commandId, commandContext)),
-              (commandId) => registry.get(commandId),
-            ),
-            run,
+            menuOpen: menus.menu?.kind === "app",
+            openMenu: (anchor) => menus.setMenu({ kind: "app", anchor }),
+            attention: appMenuAttention(t, registry, commandContext, hasDraft, actionBar),
           }}
           frame={{
             top: reloadSuggested ? (
               <Banner message={t("app.reloadMessage")} actionLabel={t("app.reload")} onAction={onReload} />
             ) : null,
             drag,
+            hold,
           }}
-          jobs={jobsModel(t, corner, jobs, run, (commandId, jobId) =>
-            registry.isEnabled(commandId, { ...commandContext, targetJobId: jobId }),
-          )}
+          status={{
+            message: notices.status.message(standingMessages(t, data.connected, settingsQuery, keymap)),
+            run,
+          }}
+          jobs={{
+            ...jobsModel(
+              t,
+              corner,
+              jobs,
+              run,
+              (commandId, jobId) => registry.isEnabled(commandId, { ...commandContext, targetJobId: jobId }),
+              (job) => modules.jobDetails({ job, formats: formatters, now: platform.now() }),
+            ),
+            headingEnd: modules.jobsHeading(),
+            restartScheduled: commandContext.restartScheduled === true,
+          }}
           workspace={{
             store,
             workspace,
             views,
             roots,
-            bookmarks,
-            tabSets,
             settings,
             deviceSettings: shape.deviceSettings,
             saveDeviceSettings: shape.saveDeviceSettings,
             tabDefaults,
             collator,
-            quick: quickSearch.quick,
+            narrowing: modules.narrowing,
+            panelFooter: modules.panelFooter,
+            pathRowEnd: pathRowEndWithHome(
+              { t, registry, context: commandContext, store, run },
+              modules.pathRowEnd,
+            ),
+            placesSections: modules.placesSections,
+            listGesture: modules.listGesture,
+            listOverlay: modules.listOverlay,
             signals,
+            pager,
             listEvents,
             onLongPress: longPress,
             handlers: panels.handlers,
-            dragging,
             viewportWidth: () => shape.width,
             run,
             openFolder: panels.openFolder,
@@ -284,6 +283,8 @@ export function AppShell({
         onQuestions={setQuestions}
         onNotice={notices.setNotice}
       />
+      <PluginDialogs shell={shell} platform={platform} onNotice={notices.setNotice} />
+      <RestartOverlay onReload={onReload} />
       <ShellDialogs
         t={t}
         registry={registry}
@@ -298,8 +299,7 @@ export function AppShell({
         defaultPolicy={settings.defaultConflictPolicy}
         picker={picker}
         roots={roots}
-        bookmarks={bookmarks}
-        tabSets={tabSets}
+        modules={modules}
         onOpenFolder={panels.openFolder}
         clipboard={clipboard}
         dialogs={dialogs}

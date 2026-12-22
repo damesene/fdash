@@ -1,0 +1,30 @@
+{
+  "id": "image-viewer",
+  "name": "Image viewer",
+  "version": "1.1.2",
+  "sdk": "^0.4.0",
+  "description": "Views images the browser can show (F3): fitted to the window or zoomed, with the folder's next and previous image a key or a swipe away.",
+  "capabilities": { "requires": ["frame.v2"], "uses": ["frame.viewer.showing"] },
+  "permissions": { "fs": "read", "network": [] },
+  "contributes": {
+    "viewers": [
+      {
+        "id": "image-viewer.image",
+        "title": "Image viewer",
+        "page": "dist/ui/index.html",
+        "extensions": [".jpg", ".jpeg", ".png", ".gif", ".webp", ".avif", ".bmp", ".svg", ".ico"],
+        "mimeTypes": [
+          "image/jpeg",
+          "image/png",
+          "image/gif",
+          "image/webp",
+          "image/avif",
+          "image/bmp",
+          "image/svg+xml",
+          "image/x-icon"
+        ],
+        "mobile": true
+      }
+    ]
+  }
+}

@@ -1,0 +1,211 @@
+package fdash:plugin@0.5.0;
+
+// The plugin runtime interface of fdash (ADR-0023). This package is the one definition of what
+// plugin server code can call and must implement. TypeScript types and the zod schemas of the
+// JSON-RPC transport are generated from it (`pnpm gen:plugin-runtime`); never edit the generated
+// files by hand. Conventions (enforced by the generator): docs/adr/0023-plugin-runtime-interface-in-wit.md.
+
+/// Data types shared by the host and guest interfaces.
+interface types {
+  /// JSON text. On the JSON-RPC transport and for JavaScript plugins it is an embedded JSON value;
+  /// a WebAssembly component receives and returns the text.
+  type json = string;
+
+  /// A binary stream on the process link (ADR-0014). File content never travels in a message: a
+  /// message names the stream and the bytes follow on it, read and written through `bytes`.
+  type stream-id = u32;
+
+  /// One call from the host into the plugin. Host functions that act for a call take its id.
+  type call-id = u32;
+
+  /// A mounted file (an archive opened as a folder), numbered by the host.
+  type mount-id = u32;
+
+  /// Milliseconds since the Unix epoch; negative before 1970.
+  type time-ms = s64;
+
+  /// Why a call failed. Expected failures are values: every request returns `result<_, plugin-error>`.
+  enum error-code {
+    not-found,
+    already-exists,
+    not-a-directory,
+    permission-denied,
+    invalid-input,
+    unsupported,
+    cancelled,
+    timeout,
+    io-error,
+    plugin-error,
+  }
+
+  record plugin-error {
+    code: error-code,
+    /// Readable text for the user; never file content or secrets.
+    message: string,
+    details: option<json>,
+  }
+
+  /// Who a call acts for (ADR-0020). Always the owner in v1.
+  record caller {
+    user-id: string,
+    display-name: string,
+  }
+
+  /// Passed as the first argument of every guest call that acts for a user.
+  record call-info {
+    id: call-id,
+    caller: caller,
+  }
+
+  /// One name. Text when the name is valid UTF-8, otherwise the raw bytes in base64 (ADR-0004).
+  /// Names are never normalised and compared exactly.
+  variant path-segment {
+    text(string),
+    bytes(string),
+  }
+
+  /// A file opened as a folder on the way to a path: the file, relative to the previous step (the
+  /// root for the first step), and the provider that opened it (`<plugin-id>.<provider-id>`).
+  record mount-step {
+    source: list<path-segment>,
+    provider-id: string,
+  }
+
+  /// A location in fdash: a configured root, the chain of opened files leading into it (empty
+  /// outside archives) and the names below the last one. The flat form of the core `VfsPath`
+  /// (WIT types cannot nest); plugins never see OS paths and never join names into strings.
+  record vfs-path {
+    root-id: string,
+    mounts: list<mount-step>,
+    segments: list<path-segment>,
+  }
+
+  enum entry-kind {
+    file,
+    directory,
+    symlink,
+    other,
+  }
+
+  record entry {
+    name: path-segment,
+    kind: entry-kind,
+    size: option<u64>,
+    mtime-ms: option<time-ms>,
+    /// Number of direct children of a directory, when known.
+    child-count: option<u32>,
+  }
+
+  /// One page of a folder. More entries follow while `cursor` is present.
+  record listing {
+    entries: list<entry>,
+    cursor: option<string>,
+  }
+
+  enum conflict-policy {
+    ask,
+    overwrite,
+    skip,
+    rename,
+    overwrite-if-newer,
+  }
+
+  record mkdir-op {
+    path: vfs-path,
+  }
+
+  record transfer-op {
+    %from: vfs-path,
+    to: vfs-path,
+  }
+
+  record rename-op {
+    path: vfs-path,
+    new-name: path-segment,
+  }
+
+  record delete-op {
+    path: vfs-path,
+  }
+
+  /// Small file content inside a plan (at most 1 MiB, such as an `.nfo`).
+  variant file-content {
+    text(string),
+    base64(string),
+  }
+
+  record write-file-op {
+    path: vfs-path,
+    content: file-content,
+  }
+
+  /// A step that runs this plugin's operation (manifest `contributes.operations`) in a job. The
+  /// plugin writes only `declared-outputs`, through streams the core opens and finalises.
+  record plugin-operation-op {
+    operation-id: string,
+    input: json,
+    inputs: list<vfs-path>,
+    declared-outputs: list<vfs-path>,
+  }
+
+  variant operation {
+    mkdir(mkdir-op),
+    copy(transfer-op),
+    move(transfer-op),
+    rename(rename-op),
+    delete(delete-op),
+    write-file(write-file-op),
+    plugin-operation(plugin-operation-op),
+  }
+
+  /// A path below the folder chosen when a waiting job starts (`plan-template`); no segments: that
+  /// folder itself.
+  record target-path {
+    segments: list<path-segment>,
+  }
+
+  /// A plugin operation of a `plan-template`: its inputs are fixed, its outputs lie below the
+  /// folder chosen at Start.
+  record template-operation {
+    operation-id: string,
+    input: json,
+    inputs: list<vfs-path>,
+    declared-outputs: list<target-path>,
+  }
+
+  /// A job that waits for Start (API 0.2, capability `jobs.drafts`, ADR-0027): the core keeps it
+  /// as a not-started job; Start runs it as a plan into the folder shown then, without a preview,
+  /// with `conflict-policy`. `title` is the job's label and the plan's title.
+  record plan-template {
+    title: string,
+    operations: list<template-operation>,
+    conflict-policy: conflict-policy,
+  }
+
+  /// A plan proposed by a plugin. The core validates it and always shows the preview.
+  record plan {
+    title: string,
+    operations: list<operation>,
+    conflict-policy: conflict-policy,
+  }
+
+  enum column-kind {
+    text,
+    number,
+    date,
+    badge,
+  }
+
+  record report-column {
+    id: string,
+    title: string,
+    kind: column-kind,
+  }
+
+  /// A table the core renders. `rows` is a JSON array of objects keyed by column id.
+  record report {
+    title: option<string>,
+    columns: list<report-column>,
+    rows: json,
+  }
+}

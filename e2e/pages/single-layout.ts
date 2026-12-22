@@ -3,15 +3,17 @@ import {
   DIRECTION_LOCK_DISTANCE_PX,
   LONG_PRESS_MS,
 } from "../../packages/web-core/src/gestures/gesture-constants.ts";
-import { BookmarkHotlist } from "./hotlist.ts";
-import { BookmarksList } from "./menus.ts";
+import { PlacesList } from "./menus.ts";
 import { SingleLayoutChecks } from "./single-layout-checks.ts";
 import { SinglePager } from "./single-pager.ts";
+import { expectTabsStayWhenSwitching } from "./tab-edges.ts";
+import { TabLooks } from "./tab-looks.ts";
 
 /**
- * The single layout (brief 11.7): one tab strip for both panels, the shown tab's path bar and list
- * as paged views, the phantom pages, the bottom action bar. Gestures are real touch input; the
- * gestures on the pages themselves (paging, pull to refresh) are `SinglePager`'s.
+ * The single layout (brief 11.7): one tab strip for both panels (in the header after the app menu,
+ * owner decision 2026-12-21), the shown tab's path bar and list as paged views, the phantom pages,
+ * the bottom action bar. Gestures are real touch input; the gestures on the pages themselves
+ * (paging, pull to refresh) are `SinglePager`'s.
  */
 export class SingleLayout extends SinglePager {
   /** Geometry checks: touch targets, rows, header, path bar and the order of the parts. */
@@ -22,13 +24,13 @@ export class SingleLayout extends SinglePager {
     this.checks = new SingleLayoutChecks(page);
   }
 
-  /** The star at the end of the shown tab's path row and its bookmark hotlist (a sheet). */
-  get hotlist(): BookmarkHotlist {
-    return new BookmarkHotlist(this.page, this.main, (target) => this.touch.tap(target));
-  }
-
   get strip(): Locator {
     return this.page.getByRole("tablist", { name: "Tabs", exact: true });
+  }
+
+  /** How the strip's tabs look: icons, the shown tab's close button, long names. */
+  get tabLooks(): TabLooks {
+    return new TabLooks(this.strip, (target) => this.touch.tap(target));
   }
 
   get tabs(): Locator {
@@ -54,13 +56,43 @@ export class SingleLayout extends SinglePager {
   }
 
   /**
+   * The tab `name` is the shown one and stays so for a while: no other tab was shown on the way
+   * and none takes its place later (a page that leaves goes straight back to its tab).
+   */
+  async expectShownTabStays(name: string): Promise<void> {
+    await this.expectSettled();
+    // The selected tab's name sampled every 16 ms for 1.5 s, recorded in the page.
+    type Strip = { querySelector(selector: string): { getAttribute(name: string): string | null } | null };
+    const seen = await this.strip.evaluate(
+      (strip: Strip) =>
+        new Promise<string[]>((resolve) => {
+          const selected = '[role="tab"][aria-selected="true"]';
+          const names = new Set<string>();
+          const end = Date.now() + 1500;
+          const sample = () => {
+            names.add(strip.querySelector(selected)?.getAttribute("aria-label") ?? "");
+            if (Date.now() < end) setTimeout(sample, 16);
+            else resolve([...names]);
+          };
+          sample();
+        }),
+    );
+    expect(seen).toEqual([name]);
+  }
+
+  /** Tapping the tab `name` makes it active without moving or resizing any tab. */
+  async expectTabsStayWhenTapping(name: string): Promise<void> {
+    await expectTabsStayWhenSwitching(this.tabs, this.activeTab, () => this.tapTab(name));
+  }
+
+  /**
    * Neither the shown list nor any of its rows draws a frame or a cursor outline (the keyboard's
    * cursor belongs to a fine pointer only).
    */
   async expectNoKeyboardFrames(): Promise<void> {
     await this.expectNoListFrame();
+    await expect(this.allRows).not.toHaveCount(0);
     const rows = await this.allRows.all();
-    expect(rows.length).toBeGreaterThan(0);
     for (const row of rows) await expect(row).toHaveCSS("outline-style", "none");
   }
 
@@ -78,7 +110,7 @@ export class SingleLayout extends SinglePager {
 
   /** Opens a new tab with the strip's "+" button. */
   async newTab(): Promise<void> {
-    await this.touch.tap(this.main.getByRole("button", { name: "New tab", exact: true }));
+    await this.touch.tap(this.newTabTarget);
   }
 
   get pathBar(): Locator {
@@ -132,9 +164,14 @@ export class SingleLayout extends SinglePager {
     return this.main.getByRole("textbox", { name: "Path" });
   }
 
-  /** The status line of the shown tab. */
+  /** The error shown instead of the shown tab's list when its folder cannot be listed (its alert). */
+  get listError(): Locator {
+    return this.main.getByRole("alert");
+  }
+
+  /** The count of the status line (the shown tab's), under the list and the jobs row. */
   get status(): Locator {
-    return this.main.getByRole("status", { name: /status$/ });
+    return this.page.getByRole("status", { name: /panel status$/ });
   }
 
   /** The phantom "+ New tab" page after the last tab. */
@@ -142,9 +179,20 @@ export class SingleLayout extends SinglePager {
     return this.page.getByTestId("new-tab-page");
   }
 
-  /** The phantom "Bookmarks" page before the first tab. */
-  get bookmarksPage(): BookmarksList {
-    return new BookmarksList(this.main.getByRole("region", { name: "Bookmarks" }));
+  /** The phantom places page before the first tab (titled "Bookmarks"). */
+  get placesPage(): PlacesList {
+    return new PlacesList(this.main.getByRole("region", { name: "Bookmarks" }));
+  }
+
+  /** Whether the places page is in view at rest; while it is, no tab is active. */
+  async expectPlacesPageShown(shown: boolean): Promise<void> {
+    if (shown) {
+      await expect(this.placesPage.scope).toBeVisible();
+      await expect(this.activeTab).toHaveCount(0);
+      await this.expectSettled();
+    } else {
+      await expect(this.placesPage.scope).toBeHidden();
+    }
   }
 
   get actionBar(): Locator {
@@ -185,6 +233,14 @@ export class SingleLayout extends SinglePager {
       .toBe(label);
   }
 
+  /** The action bar button's icon carries the plugin badge (a plugin's command, ADR-0026). */
+  async expectActionPluginBadge(label: string): Promise<void> {
+    const badge = this.actionBar
+      .getByRole("button", { name: label, exact: true })
+      .getByTestId("plugin-badge");
+    await expect(badge).toBeVisible();
+  }
+
   /** Whether an action bar button can be used now. */
   async expectActionEnabled(label: string, enabled: boolean): Promise<void> {
     const button = this.actionBar.getByRole("button", { name: label, exact: true });
@@ -218,9 +274,9 @@ export class SingleLayout extends SinglePager {
     await this.touch.tap(this.actionBar.getByRole("button", { name: label, exact: true }));
   }
 
-  /** While items are dragged: a tab as a drop target. */
-  dropTarget(name: string): Locator {
-    return this.page.getByRole("list", { name: "Drop targets" }).getByRole("listitem", { name, exact: true });
+  /** Clicks a button of the action bar with the mouse (a narrow desktop window). */
+  async clickAction(label: string): Promise<void> {
+    await this.actionBar.getByRole("button", { name: label, exact: true }).click();
   }
 
   /** A small movement that stays below the direction lock distance. */
@@ -251,7 +307,7 @@ export class SingleLayout extends SinglePager {
 
   /** A long-press on the strip's "+" (New tab) button. */
   async longPressNewTabButton(): Promise<void> {
-    await this.touch.longPress(this.main.getByRole("button", { name: "New tab", exact: true }));
+    await this.touch.longPress(this.newTabTarget);
   }
 
   async longPressTab(name: string): Promise<void> {
@@ -264,11 +320,6 @@ export class SingleLayout extends SinglePager {
 
   async tapTab(name: string): Promise<void> {
     await this.touch.tap(this.tab(name));
-  }
-
-  /** Drags the selection (by its row `name`) onto the tab `tab` of the drop target list. */
-  async dragRowToTab(name: string, tab: string): Promise<void> {
-    await this.touch.drag(this.row(name), () => this.dropTarget(tab));
   }
 
   /**
@@ -345,27 +396,36 @@ export class SingleLayout extends SinglePager {
     return this.tabs;
   }
 
-  /** The header's buttons (Upload, Settings). */
+  /**
+   * The header's buttons: the logo (app menu) and the tab strip's New tab. Not the shown tab's
+   * close button: an icon embedded at the tab's end, its target grows over the tab's text and
+   * stops at the tab's edge (owner decision 2026-12-21), checked by `TabLooks.expectCloseTarget`.
+   */
   get headerTargets(): Locator {
-    return this.page.getByRole("banner").getByRole("button");
+    return this.page.getByRole("banner").getByRole("button", { name: /^(?!Close )/ });
   }
 
   /**
-   * The breadcrumbs (the first is the leading `/`, named "Roots"), "Edit path", the bookmarks star,
+   * The breadcrumbs (the first is the leading `/`, named "Roots"), "Edit path", what modules add (the bookmark button),
    * the path menu and "New tab".
    */
-  /** The controls of the path row: the crumbs, Edit path, the bookmarks star and Path actions. */
+  /**
+   * The controls of the path row: the crumbs, Edit path, Go home, what modules add (the bookmark
+   * button) and Path actions.
+   */
   get pathRowTargets(): Locator {
+    // The root crumb is tapped over its left half only (`checks.expectRootCrumbTarget`).
     return this.pathBar
-      .getByRole("button")
+      .getByRole("button", { name: /^(?!Roots$)/ })
       .or(this.main.getByRole("button", { name: "Edit path" }))
+      .or(this.main.getByRole("button", { name: /^Go home/ }))
       .or(this.main.getByRole("button", { name: "Bookmarks", exact: true }))
       .or(this.main.getByRole("button", { name: "Path actions" }));
   }
 
-  /** The tab strip's "New tab" button. */
+  /** The tab strip's "New tab" button, in the header. */
   get newTabTarget(): Locator {
-    return this.main.getByRole("button", { name: "New tab", exact: true });
+    return this.page.getByRole("banner").getByRole("button", { name: "New tab", exact: true });
   }
 
   /** Opens the path menu with the ⋮ button at the end of the breadcrumb row. */

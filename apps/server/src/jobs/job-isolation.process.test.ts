@@ -13,11 +13,18 @@ import {
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
-import { findWorkerOrphans, WORKER_JOB_ARG } from "@fdash/adapters-node";
-import { testPath as p } from "@fdash/application/testing";
-import { type JobId, OWNER_IDENTITY, unwrap } from "@fdash/domain";
+import { findWorkerOrphans, WORKER_JOB_ARG } from "@fdash-app/adapters-node";
+import { testPath as p } from "@fdash-app/application/testing";
+import type { Core } from "@fdash-app/core-api";
+import {
+  createPlan,
+  createPlanJob,
+  type JobId,
+  OWNER_IDENTITY,
+  type PlanId,
+  unwrap,
+} from "@fdash-app/domain";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { Core } from "../core/bootstrap.ts";
 import {
   createIsolationCore,
   type IsolationCore,
@@ -59,7 +66,7 @@ describe("jobs in real worker processes", () => {
     writeFileSync(join(dir.path, "media", "docs", "b.txt"), "bbb");
   });
 
-  afterEach((context) => {
+  afterEach(async (context) => {
     if (context.task.result?.state === "fail" && isolated !== undefined) {
       // What the core and the pool logged, kept for diagnosis next to the other test files.
       writeFileSync(
@@ -67,7 +74,7 @@ describe("jobs in real worker processes", () => {
         JSON.stringify(isolated.logger.records, null, 1),
       );
     }
-    isolated?.close();
+    await isolated?.close();
     isolated = undefined;
     dir.remove();
   });
@@ -112,6 +119,28 @@ describe("jobs in real worker processes", () => {
     expect((await untilStatus(core, id, ["succeeded", "failed"])).job.status).toBe("succeeded");
     expect(readFileSync(join(dir.path, "media", "out", "a.txt"), "utf8")).toBe("hello");
     await untilNoWorker(id);
+  }, 30_000);
+
+  it("writes writeFile content that reaches the worker on a binary stream, not in a message (P-13)", async () => {
+    const core = await start();
+    const content = new TextEncoder().encode("<movie><title>Alien</title></movie>\n");
+    const plan = createPlan({
+      id: "plan-nfo" as PlanId,
+      title: "Write an .nfo file",
+      origin: { kind: "core" },
+      operations: [
+        { type: "mkdir", path: p("/media/out/Alien (1979)") },
+        { type: "writeFile", path: p("/media/out/Alien (1979)/movie.nfo"), content },
+      ],
+      conflictPolicy: "ask",
+    });
+    const job = createPlanJob({ id: "job-nfo" as JobId, ownerId: OWNER_IDENTITY.id, plan, now: Date.now() });
+    unwrap(await core.coordinator.submit(job));
+    expect((await untilStatus(core, job.id, ["succeeded", "failed"])).job.status).toBe("succeeded");
+    expect(readFileSync(join(dir.path, "media", "out", "Alien (1979)", "movie.nfo"))).toEqual(
+      Buffer.from(content),
+    );
+    await untilNoWorker(job.id);
   }, 30_000);
 
   it("asks about an existing file and follows the answer", async () => {
@@ -211,7 +240,7 @@ describe("jobs in real worker processes", () => {
 
   it("makes a job interrupted when the server dies, and resumes it after the restart", async () => {
     writeFileSync(join(dir.path, "media", "out", "a.txt"), "old");
-    const server = spawn(process.execPath, ["--conditions=@fdash/source", SERVER_FIXTURE, dir.path], {
+    const server = spawn(process.execPath, ["--conditions=@fdash-app/source", SERVER_FIXTURE, dir.path], {
       stdio: ["ignore", "pipe", "inherit"],
     });
     const exited = new Promise((resolve) => server.once("exit", resolve));

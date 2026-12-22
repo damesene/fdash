@@ -1,14 +1,19 @@
 {
-  "name": "@fdash/architecture",
+  "name": "@fdash-app/architecture",
+  "license": "AGPL-3.0-or-later",
   "version": "0.0.0",
   "private": true,
   "description": "Dependency rules of brief section 4.1 and tests proving that every rule fails on a violation.",
   "type": "module",
   "exports": {
     ".": {
-      "@fdash/source": "./src/rules.ts",
+      "@fdash-app/source": "./src/rules.ts",
       "types": "./dist/rules.d.ts",
       "default": "./dist/rules.js"
     }
+  },
+  "dependencies": {
+    "@fdash-app/contracts": "workspace:*",
+    "zod": "4.6.7"
   }
 }

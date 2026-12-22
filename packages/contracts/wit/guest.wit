@@ -1,0 +1,228 @@
+package fdash:plugin@0.5.0;
+
+// Interfaces a plugin implements (exports of the plugin). Only `lifecycle` is required; a plugin
+// exports the others it contributes in its manifest (ADR-0020 capabilities).
+
+/// Handshake and activation (ADR-0020). `hello` is the first call in every plugin process.
+interface lifecycle {
+  use types.{plugin-error};
+
+  /// Where the plugin code runs (brief 8.1).
+  enum run-context {
+    /// The plugin host: short calls (commands, columns, settings, browsing mounts).
+    host,
+    /// A job worker running a plugin task.
+    task,
+    /// A plugin sandbox started by a plan job (copy out of a mount, plugin operations).
+    sandbox,
+  }
+
+  record host-hello {
+    /// fdash build, for messages and diagnostics only.
+    host-version: string,
+    /// Versions of this interface (`fdash:plugin`) the host implements, newest first.
+    sdk-versions: list<string>,
+    /// Capabilities the host offers in this context; unknown names are ignored.
+    capabilities: list<string>,
+    context: run-context,
+    plugin-id: string,
+  }
+
+  record hello-reply {
+    /// Version of this interface the plugin was built against.
+    sdk-version: string,
+    /// Without these the plugin cannot work; the host stops it with a clear message.
+    requires: list<string>,
+    /// Used when present; the plugin degrades without them.
+    uses: list<string>,
+  }
+
+  record activation {
+    /// The activation event that started the plugin (`onCommand:<id>`, `onColumn:<id>`, ...).
+    event: string,
+  }
+
+  hello: func(hello: host-hello) -> result<hello-reply, plugin-error>;
+  /// Plugin host only, once after `hello`, before any other call.
+  activate: func(activation: activation) -> result<_, plugin-error>;
+  /// Before the host stops (idle shutdown, disable, restart); short.
+  deactivate: func() -> result<_, plugin-error>;
+}
+
+/// Events the host sends to an active plugin.
+interface events {
+  use types.{json};
+
+  record host-event {
+    /// `settings.changed` in this version; unknown names are ignored.
+    name: string,
+    payload: option<json>,
+  }
+
+  /// One-way.
+  deliver: func(event: host-event);
+}
+
+/// Command handlers (manifest `contributes.commands`): short, they return an action.
+interface commands {
+  use types.{call-info, json, plan, plan-template, plugin-error, vfs-path};
+
+  record command-request {
+    command-id: string,
+    selection: list<vfs-path>,
+    /// The folder shown in the active panel; absent in the roots overview.
+    cwd: option<vfs-path>,
+    /// `single` or `dual` today; a string so new layouts need no new interface version.
+    layout: string,
+    /// `fine` or `coarse`.
+    pointer: string,
+    /// Values of the form an earlier `open-form` action showed.
+    form-values: option<json>,
+    /// `context` of that `open-form` action.
+    form-context: option<json>,
+  }
+
+  enum message-level {
+    info,
+    warning,
+    error,
+  }
+
+  record message {
+    level: message-level,
+    text: string,
+  }
+
+  /// A JSON Schema form (brief 8.6 subset); submitting it invokes `submit-command`.
+  record form-request {
+    title: string,
+    schema: json,
+    initial-values: option<json>,
+    submit-command: string,
+    context: option<json>,
+  }
+
+  /// Starts a task of this plugin as a `pluginTask` job.
+  record task-start {
+    task-id: string,
+    input: json,
+    label: option<string>,
+  }
+
+  variant action {
+    none,
+    show-message(message),
+    open-form(form-request),
+    start-task(task-start),
+    /// Always previewed before it runs.
+    submit-plan(plan),
+    open-path(vfs-path),
+    /// A job that waits for Start (API 0.2; the plugin requires or uses `jobs.drafts`).
+    create-draft(plan-template),
+  }
+
+  invoke: func(call: call-info, request: command-request) -> result<action, plugin-error>;
+}
+
+/// Column values (manifest `contributes.columns`), computed in batches and cached by the core.
+interface columns {
+  use types.{call-info, entry-kind, json, plugin-error, time-ms, vfs-path};
+
+  record column-entry {
+    path: vfs-path,
+    kind: entry-kind,
+    size: option<u64>,
+    mtime-ms: option<time-ms>,
+  }
+
+  /// One value per entry, in order; JSON `null` for none.
+  compute: func(call: call-info, column-id: string, entries: list<column-entry>) -> result<list<json>, plugin-error>;
+}
+
+/// Checks settings before the core saves them.
+interface settings-validation {
+  use types.{call-info, json, plugin-error};
+
+  record setting-problem {
+    key: string,
+    message: string,
+  }
+
+  /// An empty list accepts the settings.
+  validate: func(call: call-info, settings: json) -> result<list<setting-problem>, plugin-error>;
+}
+
+/// Long work in a job worker (manifest tasks): scanning, network lookups, analysis.
+interface tasks {
+  use types.{call-info, json, plan, plugin-error, report};
+
+  record task-request {
+    task-id: string,
+    input: json,
+  }
+
+  /// The plan is always previewed; the report is shown as a table.
+  record task-result {
+    plan: option<plan>,
+    report: option<report>,
+  }
+
+  run: func(call: call-info, request: task-request) -> result<task-result, plugin-error>;
+}
+
+/// VFS providers (manifest `contributes.vfsProviders`): a file opened as a read-only folder. Runs
+/// in the plugin host for browsing and in a plan job's sandbox for copying out. The host numbers the
+/// mounts, reads the source for the plugin (`source.read`, also inside nested mounts) and closes idle
+/// mounts with `close`. A provider keeps nothing between mounts.
+interface vfs {
+  use types.{call-info, entry, listing, mount-id, path-segment, plugin-error, stream-id};
+
+  record mount-request {
+    mount: mount-id,
+    /// The provider id from the manifest, without the plugin id.
+    provider-id: string,
+    source-name: path-segment,
+    source-size: u64,
+  }
+
+  record mount-info {
+    /// Entries of the mount's root, when cheap to give with the open.
+    root: option<listing>,
+  }
+
+  open: func(call: call-info, request: mount-request) -> result<mount-info, plugin-error>;
+  /// `path` is relative to the mount's root; empty for the root itself.
+  stat: func(call: call-info, mount: mount-id, path: list<path-segment>) -> result<entry, plugin-error>;
+  list-dir: func(call: call-info, mount: mount-id, path: list<path-segment>, cursor: option<string>) -> result<listing, plugin-error>;
+  /// The bytes of a file, from `offset`, at most `length`, on a stream the plugin opened with
+  /// `bytes.open` for this call (announced at once, so the host reads while the plugin writes).
+  read: func(call: call-info, mount: mount-id, path: list<path-segment>, offset: option<u64>, length: option<u64>) -> result<stream-id, plugin-error>;
+  close: func(call: call-info, mount: mount-id) -> result<_, plugin-error>;
+}
+
+/// Plugin operations (manifest `contributes.operations`): a `plugin-operation` plan step in a
+/// job's sandbox. Reads only `inputs` (`files`), writes only `outputs` (`outputs`).
+interface operations {
+  use types.{call-info, json, plugin-error, vfs-path};
+
+  /// From the manifest's `output` of the operation.
+  enum output-kind {
+    file,
+    directory,
+    /// The operation packs its inputs into one file the core streams to a browser (API 0.3, the
+    /// manifest's `download` role, capability `operation.download`, ADR-0033). `outputs` holds one
+    /// path that is only the file name: `root-id` empty, no mount steps, the name as its one
+    /// segment. The plugin writes it with `outputs.begin` like a file output; `outputs.mkdir` fails.
+    download,
+  }
+
+  record operation-request {
+    operation-id: string,
+    input: json,
+    inputs: list<vfs-path>,
+    outputs: list<vfs-path>,
+    output-kind: output-kind,
+  }
+
+  run: func(call: call-info, request: operation-request) -> result<_, plugin-error>;
+}

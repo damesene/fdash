@@ -1,4 +1,4 @@
-import { DEFAULT_DEVICE_SETTINGS, decodeDeviceSettings, encodeDeviceSettings } from "@fdash/web-core";
+import { DEFAULT_DEVICE_SETTINGS, decodeDeviceSettings, encodeDeviceSettings } from "@fdash-app/web-core";
 import { describe, expect, it } from "vitest";
 import { DEVICE_SETTINGS_KEY, type KeyValueStorage, localDeviceSettings } from "./local-device-settings.ts";
 
@@ -20,11 +20,14 @@ describe("localDeviceSettings", () => {
       newTabStart: "homeRoot",
       density: "comfortable",
       mouseSelection: "standard",
+      rightButton: "menu",
       split: 40,
+      touchDrop: "copy",
+      lastTouchDrop: "move",
     } as const;
     localDeviceSettings(storage).save(encodeDeviceSettings(settings));
     expect(JSON.parse(storage.items.get(DEVICE_SETTINGS_KEY) ?? "")).toEqual({
-      schemaVersion: 3,
+      schemaVersion: 5,
       ...settings,
     });
     expect(decodeDeviceSettings(localDeviceSettings(storage).load())).toEqual(settings);

@@ -1,6 +1,6 @@
 import { readdir } from "node:fs/promises";
 import { join } from "node:path";
-import { type DomainError, domainError, err, ok, type Result, type UserId } from "@fdash/domain";
+import { type DomainError, domainError, err, ok, type Result, type UserId } from "@fdash-app/domain";
 import { readJsonFile, writeJsonFileAtomic } from "./atomic-json-file.ts";
 import type { VersionedFormat } from "./versioned-format.ts";
 

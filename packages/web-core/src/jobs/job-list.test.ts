@@ -1,4 +1,4 @@
-import type { JobDto, WsServerMessage } from "@fdash/contracts";
+import type { JobDto, WsServerMessage } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
 import {
   applyJobEvent,
@@ -14,7 +14,7 @@ const job = (id: string, status: JobDto["status"], createdAt = 1): JobDto => ({
   id,
   kind: "plan",
   status,
-  label: `Job ${id}`,
+  label: { kind: "text", text: `Job ${id}` },
   progress: { phase: "working", bytesDone: 0, itemsDone: 0 },
   createdAt,
   attempt: 1,

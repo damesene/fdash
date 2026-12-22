@@ -1,19 +1,21 @@
-import type { RootDto } from "@fdash/contracts";
-import { cn } from "@fdash/ui-kit";
-import { allTabs, type Page, type TabState, type WorkspaceState } from "@fdash/web-core";
+import type { RootDto } from "@fdash-app/contracts";
+import { cn } from "@fdash-app/ui-kit";
+import type { ListingNarrowing, Page, PanelIndex, TabState } from "@fdash-app/web-core";
 import type { RefObject } from "react";
-import { useTranslation } from "react-i18next";
-import { useDropTarget, useListDraggable } from "../../../features/drag/drop-targets.tsx";
+import { useListDraggable } from "../../../features/drag/drop-targets.tsx";
+import { useDropState } from "../../../features/drag/drop-zones.ts";
 import { type PanelView, usePanelView } from "../../../features/panel/use-panel-view.ts";
-import { DROP_OVER, type Formats, type ListEvents, TabList, tabTitle } from "../../panel-parts.tsx";
+import { DROP_OVER, type Formats, type ListEvents, TabList } from "../../panel-parts.tsx";
 
-/** Pages of the single layout's pager: the shown tab, its neighbours, and the drop targets of a drag. */
+/** Pages of the single layout's pager: the shown tab and its neighbours. */
 
 /** What the pages need of the single layout's props. */
 export interface PageProps {
   readonly roots: readonly RootDto[];
   readonly formats: Formats;
   readonly collator: Intl.Collator;
+  /** How a tab's view is narrowed (type to filter): a neighbour shows what it will show. */
+  readonly narrowing: (tab: TabState) => ListingNarrowing | null;
   readonly focusToken: number;
   readonly list: ListEvents;
 }
@@ -23,23 +25,40 @@ export function pageKey(page: Page | undefined): string {
   return page.kind === "tab" ? `tab-${page.tabId}` : page.kind;
 }
 
-/** The tab in view: its list is where touches, long-presses and drags start. */
+/**
+ * The tab in view: its list is where touches, long-presses and drags start, and a drag stays in
+ * it (owner decision 2026-12-21): it is its panel's drop zone, its folder rows and the parent row
+ * are drop targets, framed like on the desktop, and the page is outlined for a drop on its folder.
+ */
 export function ShownTab({
   tab,
+  panel,
   name,
   view,
   props,
   listRef,
 }: {
   readonly tab: TabState;
+  readonly panel: PanelIndex;
   readonly name: string;
   readonly view: PanelView;
   readonly props: PageProps;
   readonly listRef: RefObject<HTMLDivElement | null>;
 }) {
   const drag = useListDraggable("list-shown");
+  const { zones, highlight } = useDropState();
+  const here = highlight !== null && "panel" in highlight && highlight.panel === panel;
   return (
-    <section aria-label={name} className={PAGE} ref={drag.setNodeRef} {...drag.listeners}>
+    <section
+      aria-label={name}
+      className={cn(PAGE, here && highlight.kind === "panel" && DROP_OVER)}
+      ref={(element) => {
+        drag.setNodeRef(element);
+        zones.panel(panel, element);
+        zones.list(panel, element);
+      }}
+      {...drag.listeners}
+    >
       <TabList
         tab={tab}
         view={view}
@@ -49,6 +68,7 @@ export function ShownTab({
         focusToken={props.focusToken}
         variant="compact"
         viewportRef={listRef}
+        dropIndex={here && highlight.kind === "row" ? highlight.index : -1}
         {...props.list}
       />
     </section>
@@ -70,7 +90,7 @@ export function NeighbourTab({
   readonly name: string;
   readonly props: PageProps;
 }) {
-  const view = usePanelView(tab, props.collator);
+  const view = usePanelView(tab, props.collator, props.narrowing(tab));
   return (
     <section aria-label={name} className={PAGE}>
       <TabList
@@ -89,47 +109,5 @@ export function NeighbourTab({
         onDownloadCurrent={ignore}
       />
     </section>
-  );
-}
-
-/** While items are dragged, every tab is a large drop target (brief 11.7 item 8). */
-export function DropTargetList({
-  workspace,
-  roots,
-}: {
-  readonly workspace: WorkspaceState;
-  readonly roots: readonly RootDto[];
-}) {
-  const { t } = useTranslation();
-  const tabs = allTabs(workspace);
-  return (
-    <div className="absolute inset-0 z-20 overflow-auto bg-surface p-3">
-      <p className="mt-0">{t("single.dropOnTab")}</p>
-      <ul className="m-0 grid list-none gap-1 p-0" aria-label={t("single.dropTargets")}>
-        {tabs.map((tab) => (
-          <DropTargetItem
-            key={tab.id}
-            tabId={tab.id}
-            title={tabTitle(tab.location, roots, t("panel.roots"))}
-          />
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-function DropTargetItem({ tabId, title }: { readonly tabId: string; readonly title: string }) {
-  const drop = useDropTarget(`drop-tab-${tabId}`, { kind: "tab", tabId });
-  return (
-    <li
-      ref={drop.setNodeRef}
-      aria-label={title}
-      className={cn(
-        "flex min-h-12 items-center rounded-sm border border-border px-3 wrap-anywhere",
-        drop.isOver && DROP_OVER,
-      )}
-    >
-      {title}
-    </li>
   );
 }

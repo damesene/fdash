@@ -64,6 +64,17 @@ function allSchemas(): [string, z.ZodType][] {
   for (const [name, value] of Object.entries(contracts as Record<string, unknown>)) {
     if (value instanceof z.ZodType) found.push([name, value]);
   }
+  // The generated plugin runtime interface (ADR-0023), exported as a namespace.
+  for (const [name, value] of Object.entries(contracts.pluginRuntime as Record<string, unknown>)) {
+    if (value instanceof z.ZodType) found.push([`pluginRuntime.${name}`, value]);
+  }
+  for (const [name, method] of Object.entries({
+    ...contracts.pluginRuntime.HOST_METHODS,
+    ...contracts.pluginRuntime.GUEST_METHODS,
+  })) {
+    found.push([`pluginRuntime.${name}.params`, method.paramsSchema]);
+    if (method.resultSchema !== null) found.push([`pluginRuntime.${name}.result`, method.resultSchema]);
+  }
   for (const [name, route] of Object.entries(routes)) {
     for (const part of ["params", "query", "body", "response"] as const) {
       const schema: unknown = (route as Record<string, unknown>)[part];
@@ -76,6 +87,7 @@ function allSchemas(): [string, z.ZodType][] {
 describe("contracts as JSON Schema", () => {
   it("covers every exported schema and route part", () => {
     expect(allSchemas().length).toBeGreaterThan(60);
+    expect(allSchemas().filter(([name]) => name.startsWith("pluginRuntime.")).length).toBeGreaterThan(100);
   });
 
   it("converts every schema without loss", () => {

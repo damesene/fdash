@@ -1,5 +1,5 @@
-import type { Logger, ProcessLauncher } from "@fdash/application";
-import { WORKER_PROTOCOL_VERSION, type WorkerJob, WorkerToSupervisorSchema } from "@fdash/contracts";
+import type { Logger, ProcessLauncher } from "@fdash-app/application";
+import { WORKER_PROTOCOL_VERSION, type WorkerJob, WorkerToSupervisorSchema } from "@fdash-app/contracts";
 
 export interface CleanupWorkerOptions {
   readonly launcher: ProcessLauncher;
@@ -114,8 +114,8 @@ export function runCleanupWorker(
         case "stepStarted":
         case "stepsDone":
         case "question":
-        case "partialFile":
-        case "outputDone":
+        case "storeRequest":
+        case "download":
           kill("The cleanup worker sent a message a cleanup does not use");
       }
     });

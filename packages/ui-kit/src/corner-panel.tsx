@@ -1,17 +1,24 @@
 import * as Popover from "@radix-ui/react-popover";
 import { type ReactNode, useRef } from "react";
+import { useBackEntry } from "./back-entry.tsx";
 import { usePortalContainer } from "./ui-root.tsx";
 
 export interface CornerPanelProps {
   /** The accessible name of the panel. */
-  readonly title: string;
+  readonly label: string;
   readonly open: boolean;
   /** A pinned panel stays open when the user clicks elsewhere, and on Escape. */
   readonly pinned: boolean;
   /** A click elsewhere, or Escape, while not pinned: the owner closes the panel. */
   readonly onClose: () => void;
-  /** The control the panel rises from (its toggle), at the bottom-right corner. */
+  /** What the panel rises from at the bottom (the jobs bar, or an empty strip while it is hidden). */
   readonly anchor: ReactNode;
+  /**
+   * The environment's Back (a phone's back gesture) closes the open panel first, as it closes a
+   * sheet (`useBackEntry`); off by default, so the desktop's Back keeps navigating.
+   */
+  readonly closeOnBack?: boolean;
+  /** The panel's content, which scrolls itself where it must (the panel does not scroll). */
   readonly children: ReactNode;
 }
 
@@ -20,17 +27,26 @@ export interface CornerPanelProps {
  * 2026-12-20): docked above it and aligned to its right edge, never a centred dialog. It is not
  * modal and does not take focus, so the file panels keep the keyboard, and focus moving elsewhere
  * (a dialog a job asks with) does not close it; clicking the control again toggles it through the
- * owner. The control's hit area is clipped to the panel's corner (it would reach past the window).
+ * owner. The anchor's hit areas are clipped to it (they would reach past the window). At most about
+ * 60 % of the screen high (less where the space above the anchor is smaller) and as wide as the
+ * window allows up to `--fd-panel-width` (40rem), so on a phone the full width less the collision padding.
  */
-export function CornerPanel({ title, open, pinned, onClose, anchor, children }: CornerPanelProps) {
+export function CornerPanel({
+  label,
+  open,
+  pinned,
+  onClose,
+  anchor,
+  closeOnBack = false,
+  children,
+}: CornerPanelProps) {
   const container = usePortalContainer();
   const anchorRef = useRef<HTMLSpanElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
   const keep = (event: { readonly target: EventTarget | null; preventDefault: () => void }) => {
-    const target = event.target;
-    // The toggle handles its own clicks; a pinned panel ignores the rest.
-    if (pinned || (target instanceof Node && anchorRef.current?.contains(target) === true)) {
-      event.preventDefault();
-    }
+    // The anchor (the jobs bar), and any other control of the panel (`aria-controls` naming an
+    // element in it), handles its own clicks; a pinned panel ignores the rest.
+    if (pinned || isToggle(event.target, anchorRef.current, contentRef.current)) event.preventDefault();
   };
   return (
     <Popover.Root
@@ -46,7 +62,8 @@ export function CornerPanel({ title, open, pinned, onClose, anchor, children }: 
       </Popover.Anchor>
       <Popover.Portal container={container}>
         <Popover.Content
-          aria-label={title}
+          ref={contentRef}
+          aria-label={label}
           side="top"
           align="end"
           collisionPadding={8}
@@ -57,11 +74,32 @@ export function CornerPanel({ title, open, pinned, onClose, anchor, children }: 
           onEscapeKeyDown={(event) => {
             if (pinned) event.preventDefault();
           }}
-          className="z-40 grid max-h-[min(60vh,var(--radix-popover-content-available-height))] w-[min(40rem,calc(100vw-1rem))] overflow-auto rounded-t-md border border-b-0 border-border bg-surface text-fg shadow-md outline-none"
+          className="z-40 flex max-h-[min(60dvh,var(--radix-popover-content-available-height))] w-(--fd-panel-width) flex-col overflow-hidden rounded-t-md border border-b-0 border-border bg-surface text-fg shadow-md outline-none"
         >
+          {closeOnBack ? <CloseOnBack onClose={onClose} /> : null}
           {children}
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>
   );
+}
+
+/** While the panel is open, Back closes it (the entry goes when the panel closes otherwise). */
+function CloseOnBack({ onClose }: { readonly onClose: () => void }) {
+  useBackEntry(onClose);
+  return null;
+}
+
+/** Whether a press lands on the panel's anchor or on a control naming an element inside it. */
+function isToggle(
+  target: EventTarget | null,
+  anchor: HTMLElement | null,
+  content: HTMLElement | null,
+): boolean {
+  if (!(target instanceof Element)) return false;
+  if (anchor?.contains(target) === true) return true;
+  const controls = target.closest("[aria-controls]")?.getAttribute("aria-controls");
+  if (controls === null || controls === undefined || content === null) return false;
+  const controlled = content.ownerDocument.getElementById(controls);
+  return controlled !== null && content.contains(controlled);
 }

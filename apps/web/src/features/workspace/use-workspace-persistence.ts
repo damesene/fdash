@@ -1,4 +1,4 @@
-import { encodeWorkspaceLayout, type WorkspaceLayoutStore } from "@fdash/web-core";
+import { encodeWorkspaceLayout, type WorkspaceLayoutStore } from "@fdash-app/web-core";
 import { useEffect } from "react";
 import type { WorkspaceStore } from "./workspace-store.ts";
 

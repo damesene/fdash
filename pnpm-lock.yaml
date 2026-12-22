@@ -181,6 +181,14 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+overrides:
+  pdfjs-dist>@napi-rs/canvas: '-'
+  '@bytecodealliance/jco-transpile>binaryen': '-'
+  '@bytecodealliance/jco-transpile>oxc-minify': '-'
+  '@bytecodealliance/jco-transpile>@bytecodealliance/preview2-shim': '-'
+  '@bytecodealliance/jco-transpile>@bytecodealliance/preview3-shim': '-'
+  '@bytecodealliance/jco-transpile>@bytecodealliance/jco-cm-runtime': '-'
+
 importers:
 
   .:
@@ -227,9 +235,15 @@ importers:
 
   apps/plugin-host:
     dependencies:
-      '@fdash/adapters-node':
+      '@bytecodealliance/jco-transpile':
+        specifier: 0.26.0
+        version: 0.26.0
+      '@fdash-app/adapters-node':
         specifier: workspace:*
         version: link:../../packages/adapters-node
+      '@fdash-app/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
 
   apps/server:
     dependencies:
@@ -239,16 +253,19 @@ importers:
       '@fastify/websocket':
         specifier: 11.3.8
         version: 11.3.8
-      '@fdash/adapters-node':
+      '@fdash-app/adapters-node':
         specifier: workspace:*
         version: link:../../packages/adapters-node
-      '@fdash/application':
+      '@fdash-app/application':
         specifier: workspace:*
         version: link:../../packages/application
-      '@fdash/contracts':
+      '@fdash-app/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
-      '@fdash/domain':
+      '@fdash-app/core-api':
+        specifier: workspace:*
+        version: link:../../packages/core-api
+      '@fdash-app/domain':
         specifier: workspace:*
         version: link:../../packages/domain
       fastify:
@@ -263,13 +280,13 @@ importers:
       '@dnd-kit/core':
         specifier: 6.3.1
         version: 6.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@fdash/contracts':
+      '@fdash-app/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
-      '@fdash/ui-kit':
+      '@fdash-app/ui-kit':
         specifier: workspace:*
         version: link:../../packages/ui-kit
-      '@fdash/web-core':
+      '@fdash-app/web-core':
         specifier: workspace:*
         version: link:../../packages/web-core
       '@tanstack/react-query':
@@ -312,25 +329,28 @@ importers:
 
   apps/worker:
     dependencies:
-      '@fdash/adapters-node':
+      '@fdash-app/adapters-node':
         specifier: workspace:*
         version: link:../../packages/adapters-node
-      '@fdash/contracts':
+      '@fdash-app/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
-      '@fdash/job-runtime':
+      '@fdash-app/job-runtime':
         specifier: workspace:*
         version: link:../../packages/job-runtime
 
   packages/adapters-node:
     dependencies:
-      '@fdash/application':
+      '@fdash-app/application':
         specifier: workspace:*
         version: link:../application
-      '@fdash/contracts':
+      '@fdash-app/contracts':
         specifier: workspace:*
         version: link:../contracts
-      '@fdash/domain':
+      '@fdash-app/core-api':
+        specifier: workspace:*
+        version: link:../core-api
+      '@fdash-app/domain':
         specifier: workspace:*
         version: link:../domain
       pino:
@@ -345,7 +365,7 @@ importers:
 
   packages/application:
     dependencies:
-      '@fdash/domain':
+      '@fdash-app/domain':
         specifier: workspace:*
         version: link:../domain
 
@@ -355,31 +375,55 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
 
+  packages/core-api:
+    dependencies:
+      '@fdash-app/application':
+        specifier: workspace:*
+        version: link:../application
+      '@fdash-app/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@fdash-app/domain':
+        specifier: workspace:*
+        version: link:../domain
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+
   packages/domain: {}
 
   packages/job-runtime:
     dependencies:
-      '@fdash/adapters-node':
+      '@fdash-app/adapters-node':
         specifier: workspace:*
         version: link:../adapters-node
-      '@fdash/application':
+      '@fdash-app/application':
         specifier: workspace:*
         version: link:../application
-      '@fdash/contracts':
+      '@fdash-app/contracts':
         specifier: workspace:*
         version: link:../contracts
-      '@fdash/domain':
+      '@fdash-app/core-api':
+        specifier: workspace:*
+        version: link:../core-api
+      '@fdash-app/domain':
         specifier: workspace:*
         version: link:../domain
 
   packages/plugin-sdk:
     dependencies:
-      '@fdash/contracts':
+      '@fdash-app/contracts':
         specifier: workspace:*
         version: link:../contracts
 
   packages/ui-kit:
     dependencies:
+      '@dnd-kit/core':
+        specifier: 6.3.1
+        version: 6.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@dnd-kit/sortable':
+        specifier: 10.0.0
+        version: 10.0.0(@dnd-kit/core@6.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
       '@radix-ui/react-dialog':
         specifier: 1.3.6
         version: 1.3.6(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -435,11 +479,70 @@ importers:
 
   packages/web-core:
     dependencies:
-      '@fdash/contracts':
+      '@fdash-app/contracts':
         specifier: workspace:*
         version: link:../contracts
 
-  tooling/architecture: {}
+  plugins/archive-zip:
+    dependencies:
+      '@fdash-app/plugin-sdk':
+        specifier: workspace:*
+        version: link:../../packages/plugin-sdk
+
+  plugins/checksum:
+    dependencies:
+      '@fdash-app/plugin-sdk':
+        specifier: workspace:*
+        version: link:../../packages/plugin-sdk
+
+  plugins/file-types: {}
+
+  plugins/image-viewer:
+    dependencies:
+      '@fdash-app/plugin-sdk':
+        specifier: workspace:*
+        version: link:../../packages/plugin-sdk
+
+  plugins/pdf-viewer:
+    dependencies:
+      '@fdash-app/plugin-sdk':
+        specifier: workspace:*
+        version: link:../../packages/plugin-sdk
+      pdfjs-dist:
+        specifier: 6.5.438
+        version: 6.5.438
+
+  plugins/text-viewer:
+    dependencies:
+      '@fdash-app/plugin-sdk':
+        specifier: workspace:*
+        version: link:../../packages/plugin-sdk
+
+  templates/plugin:
+    devDependencies:
+      '@fdash-app/plugin-sdk':
+        specifier: workspace:^
+        version: link:../../packages/plugin-sdk
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+      vite:
+        specifier: 8.4.4
+        version: 8.4.4(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1)
+      vitest:
+        specifier: 5.1.2
+        version: 5.1.2(@types/node@26.6.12)(happy-dom@21.0.4)(vite@8.4.4(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1))
+
+  tooling/architecture:
+    dependencies:
+      '@fdash-app/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+
+  tooling/wit-codegen: {}
 
 packages:
 
@@ -524,6 +627,9 @@ packages:
     cpu: [x64]
     os: [win32]
 
+  '@bytecodealliance/jco-transpile@0.26.0':
+    resolution: {integrity: sha512-aU8HcKdsyBwmSwqKAgfquYz7y8zkG/1ZyoApH1IzGEoWwsFtbRM7/ybTy4E5ArAbxDNJHVb7spXFJdNPbETUKQ==}
+
   '@cacheable/memory@2.2.0':
     resolution: {integrity: sha512-CTLKqLItRCEixEAewD3/j9DB3/o96gpTPD4eJ1v+DGOlxZRZncRQkGYqqnAGCscYd6RNeXfGeiuCphsPtqyIfQ==}
 
@@ -540,6 +646,12 @@ packages:
     peerDependencies:
       react: '>=16.8.0'
       react-dom: '>=16.8.0'
+
+  '@dnd-kit/sortable@10.0.0':
+    resolution: {integrity: sha512-+xqhmIIzvAYMGfBYYnbKuNicfSsk4RksY2XdmJhT+HAC01nix6fHCztU68jooFiMUB01Ky3F0FyOvhG/BZrWkg==}
+    peerDependencies:
+      '@dnd-kit/core': ^6.3.0
+      react: '>=16.8.0'
 
   '@dnd-kit/utilities@3.2.2':
     resolution: {integrity: sha512-+MKAJEOfaBe5SmV6t34p80MMKhjvUz0vRrvVJbPT0WElzaOJ/1xs+D+KDv+tD/NE5ujfrChEcshd4fLn0wpiqg==}
@@ -2314,6 +2426,10 @@ packages:
     resolution: {integrity: sha512-Ie3c3F+7WJOUCr0r8V8uEunY5Sj4PGFDoBZvFw7JmHJs/+H5GZK+GsIM8tHMcZy7c27Zj+U1NOcVzqlC7tBJpg==}
     engines: {node: 18 || 20 || >=22}
 
+  pdfjs-dist@6.5.438:
+    resolution: {integrity: sha512-vg8Pw1x+AFKy4AMDvhuWl5cOYV8d698UoEANoFFhc79hqXDnZQqnOXoxw3HG907WHOg1JYOvLhP756boddFxpA==}
+    engines: {node: '>=22.13.0 || >=24'}
+
   picocolors@1.1.1:
     resolution: {integrity: sha512-xceH2snhtb5M9liqDsmEw56le376mTZkEX/jEb/RxNFyegNul7eNslCXP9FDj/Lcu0X8KEyMceP2ntpaHrDEVA==}
 
@@ -2856,6 +2972,8 @@ snapshots:
   '@biomejs/cli-win32-x64@2.6.11':
     optional: true
 
+  '@bytecodealliance/jco-transpile@0.26.0': {}
+
   '@cacheable/memory@2.2.0':
     dependencies:
       '@cacheable/utils': 2.5.0
@@ -2879,6 +2997,13 @@ snapshots:
       '@dnd-kit/utilities': 3.2.2(react@19.3.1)
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
+      tslib: 2.9.1
+
+  '@dnd-kit/sortable@10.0.0(@dnd-kit/core@6.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)':
+    dependencies:
+      '@dnd-kit/core': 6.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@dnd-kit/utilities': 3.2.2(react@19.3.1)
+      react: 19.3.1
       tslib: 2.9.1
 
   '@dnd-kit/utilities@3.2.2(react@19.3.1)':
@@ -4482,6 +4607,8 @@ snapshots:
     dependencies:
       lru-cache: 11.6.2
       minipass: 7.1.3
+
+  pdfjs-dist@6.5.438: {}
 
   picocolors@1.1.1: {}
 

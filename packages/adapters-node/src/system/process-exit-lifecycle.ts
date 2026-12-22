@@ -1,4 +1,4 @@
-import type { ApplicationLifecycle, Logger } from "@fdash/application";
+import type { ApplicationLifecycle, Logger } from "@fdash-app/application";
 
 /**
  * Exit code that means "restart me" (EX_TEMPFAIL). In Docker the restart policy

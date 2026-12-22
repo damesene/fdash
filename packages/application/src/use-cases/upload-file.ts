@@ -12,7 +12,7 @@ import {
   type UserIdentity,
   uploadTempFileName,
   type VfsPath,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 import type { CancellationSignal } from "../ports/cancellation-signal.ts";
 import { type ByteSource, ByteSourceError, type VfsProvider } from "../ports/vfs-provider.ts";
 import type { JobDeps } from "./job-deps.ts";

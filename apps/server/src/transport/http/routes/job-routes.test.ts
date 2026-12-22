@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { request as httpRequest } from "node:http";
 import { join } from "node:path";
@@ -6,17 +7,25 @@ import {
   LocalRootRegistry,
   SingleUserIdentityProvider,
   SystemClock,
-} from "@fdash/adapters-node";
+} from "@fdash-app/adapters-node";
 import {
-  InMemoryBookmarkRepository,
-  InMemoryTabSetRepository,
+  InMemoryUserDataStore,
   InMemoryUserSettingsRepository,
   RecordingLogger,
-} from "@fdash/application/testing";
-import { CSRF_HEADER, EntrySchema, encodeQuery, JobSchema, PlanSchema } from "@fdash/contracts";
+} from "@fdash-app/application/testing";
+import { CSRF_HEADER, EntrySchema, encodeQuery, JobSchema, PlanSchema } from "@fdash-app/contracts";
+import { createCore } from "@fdash-app/core-api";
+import {
+  createPlan,
+  createPlanJob,
+  type JobId,
+  OWNER_IDENTITY,
+  type PlanId,
+  unwrap,
+  VfsPath,
+} from "@fdash-app/domain";
 import type { FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createCore } from "../../../core/bootstrap.ts";
 import { jobTestDeps } from "../../../test-support/job-test-deps.ts";
 import { createTempDir, type TempDir } from "../../../test-support/temp-dir.ts";
 import { createHttpServer } from "../create-http-server.ts";
@@ -37,6 +46,7 @@ describe("plan, job and upload routes", () => {
   let deps: ReturnType<typeof jobTestDeps>;
   /** How often the idempotency cache was entered: it reads the clock once per request (R-B4). */
   let idempotencyRuns: number;
+  let core: ReturnType<typeof createCore>;
 
   beforeEach(async () => {
     temp = createTempDir("job-routes");
@@ -46,15 +56,14 @@ describe("plan, job and upload routes", () => {
     writeFileSync(join(media, "docs", "a.txt"), "aaaa");
     const clock = new SystemClock();
     deps = jobTestDeps(clock);
-    const core = createCore({
+    core = createCore({
       roots: new LocalRootRegistry([{ id: "media", path: media, writable: true }]),
       identity: new SingleUserIdentityProvider(),
       access: new AllowAllAccessPolicy(),
       logger: new RecordingLogger(),
       clock,
       settings: new InMemoryUserSettingsRepository(),
-      tabSets: new InMemoryTabSetRepository(),
-      bookmarks: new InMemoryBookmarkRepository(),
+      userData: new InMemoryUserDataStore([]),
       ...deps,
       limits: { ...deps.limits, maxUploadBytes: 16 },
     });
@@ -118,6 +127,33 @@ describe("plan, job and upload routes", () => {
     expect(deps.pool.workers).toHaveLength(1);
   });
 
+  it("shows a writeFile operation's size and digest in jobs, never its content (P-13)", async () => {
+    const content = new TextEncoder().encode("<movie><title>Alien</title></movie>");
+    const plan = createPlan({
+      id: "plan-nfo" as PlanId,
+      title: "Write an .nfo file",
+      origin: { kind: "plugin", pluginId: "movies" },
+      operations: [{ type: "writeFile", path: unwrap(VfsPath.parseText("/media/out/movie.nfo")), content }],
+      conflictPolicy: "skip",
+    });
+    const job = createPlanJob({ id: "job-nfo" as JobId, ownerId: OWNER_IDENTITY.id, plan, now: 1 });
+    unwrap(await core.coordinator.submit(job));
+    const listed = await app.inject({ method: "GET", url: "/api/v1/jobs" });
+    const shown = await app.inject({ method: "GET", url: "/api/v1/jobs/job-nfo" });
+    for (const body of [listed.body, shown.body]) {
+      expect(body).not.toContain(Buffer.from(content).toString("base64"));
+      expect(body).not.toContain("contentBase64");
+    }
+    expect(JobSchema.parse(shown.json()).plan?.operations).toEqual([
+      {
+        type: "writeFile",
+        path: path("media", "out", "movie.nfo"),
+        size: content.byteLength,
+        sha256: createHash("sha256").update(content).digest("hex"),
+      },
+    ]);
+  });
+
   it("lists, gets, cancels and removes jobs", async () => {
     const plan = await transferPlan();
     const job = JobSchema.parse((await post("/jobs", { planId: plan.id })).json());
@@ -141,6 +177,68 @@ describe("plan, job and upload routes", () => {
     });
     expect(removed.statusCode).toBe(204);
     expect((await app.inject({ method: "GET", url: `/api/v1/jobs/${job.id}` })).statusCode).toBe(404);
+  });
+
+  it("clears done and cancelled jobs, keeps the rest, and removes nothing more when repeated", async () => {
+    const finish = async (status: "succeeded" | "cancelled" | "failed") => {
+      const plan = await transferPlan();
+      const job = JobSchema.parse((await post("/jobs", { planId: plan.id })).json());
+      if (status === "cancelled") await post(`/jobs/${job.id}/cancel`);
+      const worker = deps.pool.workerFor(job.id as never);
+      worker?.emit(
+        status === "failed"
+          ? { type: "result", status, error: { code: "IO_ERROR", message: "disk" } }
+          : { type: "result", status },
+      );
+      worker?.emit({ type: "exited", reason: "completed", exitCode: 0, signal: null });
+      await until(() =>
+        deps.events.ofType("job.updated").some((e) => e.job.id === job.id && e.job.status === status),
+      );
+      return job.id;
+    };
+    const done = await finish("succeeded");
+    const cancelled = await finish("cancelled");
+    const failed = await finish("failed");
+    const first = await post("/jobs/clear-finished", undefined, { "idempotency-key": "clear-0001" });
+    expect(first.json()).toEqual({ removed: 2 });
+    for (const id of [done, cancelled]) {
+      expect((await app.inject({ method: "GET", url: `/api/v1/jobs/${id}` })).statusCode).toBe(404);
+    }
+    expect((await app.inject({ method: "GET", url: `/api/v1/jobs/${failed}` })).statusCode).toBe(200);
+    expect((await post("/jobs/clear-finished")).json()).toEqual({ removed: 0 });
+  });
+
+  it("retries a failed job as a new job, once per idempotency key, and keeps the failed one", async () => {
+    const plan = await transferPlan();
+    const job = JobSchema.parse((await post("/jobs", { planId: plan.id })).json());
+    const worker = deps.pool.workerFor(job.id as never);
+    worker?.emit({
+      type: "result",
+      status: "failed",
+      error: { code: "PERMISSION_DENIED", message: "The target is read-only" },
+    });
+    worker?.emit({ type: "exited", reason: "completed", exitCode: 0, signal: null });
+    await until(() => deps.events.ofType("job.updated").some((event) => event.job.status === "failed"));
+    const send = () => post(`/jobs/${job.id}/retry`, undefined, { "idempotency-key": "retry-0001" });
+    const first = await send();
+    expect(first.statusCode).toBe(200);
+    const retry = JobSchema.parse(first.json());
+    expect(retry.id).not.toBe(job.id);
+    expect(retry).toMatchObject({ kind: "plan", status: "running", plan: { conflictPolicy: "skip" } });
+    expect((await send()).json()).toEqual(first.json());
+    // Without a key a repeat still answers the same retry.
+    expect(JobSchema.parse((await post(`/jobs/${job.id}/retry`)).json()).id).toBe(retry.id);
+    expect(deps.pool.workers).toHaveLength(2);
+    const failed = JobSchema.parse(
+      (await app.inject({ method: "GET", url: `/api/v1/jobs/${job.id}` })).json(),
+    );
+    expect(failed).toMatchObject({
+      status: "failed",
+      retriedAs: retry.id,
+      error: { code: "PERMISSION_DENIED" },
+    });
+    const running = await post(`/jobs/${retry.id}/retry`);
+    expect(running.json()).toMatchObject({ error: { code: "INVALID_TRANSITION" } });
   });
 
   it("refuses invalid plans with the domain's errors", async () => {

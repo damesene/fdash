@@ -2,9 +2,11 @@
 import {
   DIRECTION_LOCK_DISTANCE_PX,
   EDGE_EXCLUSION_PX,
+  type GestureState,
+  LEFT_EDGE_SWIPE_PX,
   LONG_PRESS_MS,
   PULL_TO_REFRESH_PX,
-} from "@fdash/web-core";
+} from "@fdash-app/web-core";
 import { cleanup, render, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type TouchGestureHandlers, useTouchGestures } from "./use-touch-gestures.ts";
@@ -32,8 +34,13 @@ beforeEach(() => {
 const WIDTH = 400;
 
 /** A touch event as the browser sends it: one finger at `x`, `y` at `time` ms (none when lifted). */
-function touch(element: HTMLElement, type: string, point: readonly [number, number] | null, time: number) {
-  touches(element, type, point === null ? [] : [point], time);
+function touch(
+  element: HTMLElement,
+  type: string,
+  point: readonly [number, number] | null,
+  time: number,
+): Event {
+  return touches(element, type, point === null ? [] : [point], time);
 }
 
 /** A touch event with every finger on the screen at `time` ms. */
@@ -42,25 +49,36 @@ function touches(
   type: string,
   points: readonly (readonly [number, number])[],
   time: number,
-) {
+): Event {
   const event = new Event(type, { bubbles: true, cancelable: true });
   const touches = points.map((point) => ({ clientX: point[0], clientY: point[1] }));
   Object.defineProperty(event, "touches", { value: touches });
   Object.defineProperty(event, "timeStamp", { value: time });
   element.dispatchEvent(event);
+  return event;
+}
+
+/** How far a gesture pulls the list down at its top, as the core classifies it. */
+function pullOf(state: GestureState | null): string {
+  if (state === null || state.phase !== "vertical" || !state.listAtTop || state.dy <= 0) return "none";
+  return state.dy >= PULL_TO_REFRESH_PX ? "armed" : "pulling";
 }
 
 function setup(handlers: Partial<TouchGestureHandlers> = {}) {
   const element = renderedElement();
   const events: string[] = [];
+  let pull = "none";
   const all: TouchGestureHandlers = {
     viewportWidth: () => WIDTH,
     canSwipe: () => true,
     onLongPress: () => events.push("longPress"),
-    onSwipeMove: (dx) => events.push(`move ${dx}`),
+    onSwipeMove: (dx, fromLeftEdge) => events.push(`move ${dx}${fromLeftEdge ? " from edge" : ""}`),
     onSwipeEnd: (dx) => events.push(`swipe ${dx}`),
-    onPull: (pull) => events.push(`pull ${pull === null ? "none" : pull.armed ? "armed" : "pulling"}`),
-    onRefresh: () => events.push("refresh"),
+    onGesture: (state) => {
+      const next = pullOf(state);
+      if (next !== pull) events.push(`pull ${next}`);
+      pull = next;
+    },
     onEnd: (end) => events.push(`end ${end}`),
     ...handlers,
   };
@@ -89,6 +107,32 @@ describe("useTouchGestures", () => {
     expect(events.at(-1)).toBe("end swipe");
   });
 
+  it("keeps the browser from scrolling during a swipe, so it starts no fling of its own", () => {
+    // A fling the browser starts from a swipe's slight vertical drift swallows the next tap
+    // (Chrome drops a tap that stops a fling): the swipe's moves cancel the browser's scrolling.
+    const { element } = setup();
+    touch(element, "touchstart", [200, 100], 0);
+    const moves = [160, 120, 80].map((x, index) => touch(element, "touchmove", [x, 103], (index + 1) * 10));
+    touch(element, "touchend", null, 50);
+    expect(moves.map((event) => event.defaultPrevented)).toEqual([true, true, true]);
+  });
+
+  it("leaves vertical scrolling and taps to the browser", () => {
+    const { element } = setup();
+    touch(element, "touchstart", [200, 100], 0);
+    const moves = [140, 180, 220].map((y, index) => touch(element, "touchmove", [202, y], (index + 1) * 10));
+    touch(element, "touchend", null, 50);
+    expect(moves.some((event) => event.defaultPrevented)).toBe(false);
+  });
+
+  it("does not hold up the browser's scrolling where nothing swipes (the passive listener)", () => {
+    const { element } = setup({ canSwipe: () => false });
+    touch(element, "touchstart", [200, 100], 0);
+    const moves = [160, 120, 80].map((x, index) => touch(element, "touchmove", [x, 103], (index + 1) * 10));
+    touch(element, "touchend", null, 50);
+    expect(moves.some((event) => event.defaultPrevented)).toBe(false);
+  });
+
   it("does not swipe below the direction lock distance (a tap)", () => {
     const { element, events } = setup();
     gesture(element, [200, 100], [200 - DIRECTION_LOCK_DISTANCE_PX + 2, 100], 1);
@@ -101,14 +145,36 @@ describe("useTouchGestures", () => {
     expect(events.filter((event) => event.startsWith("swipe") || event.startsWith("move"))).toEqual([]);
   });
 
-  it("leaves a touch starting at either screen edge to the system", () => {
-    for (const x of [EDGE_EXCLUSION_PX - 1, WIDTH - EDGE_EXCLUSION_PX + 1]) {
-      const { element, events } = setup();
-      gesture(element, [x, 100], [x === EDGE_EXCLUSION_PX - 1 ? x + 150 : x - 150, 100]);
-      vi.advanceTimersByTime(LONG_PRESS_MS);
-      expect(events).toEqual(["end ignored"]);
-      cleanup();
-    }
+  it("leaves a touch starting at the right screen edge to the system", () => {
+    const { element, events } = setup();
+    const x = WIDTH - EDGE_EXCLUSION_PX + 1;
+    gesture(element, [x, 100], [x - 150, 100]);
+    vi.advanceTimersByTime(LONG_PRESS_MS);
+    expect(events).toEqual(["end ignored"]);
+  });
+
+  it("reports a swipe starting in the left edge zone as one from the edge, and only that one", () => {
+    const edge = setup();
+    gesture(edge.element, [LEFT_EDGE_SWIPE_PX - 1, 100], [LEFT_EDGE_SWIPE_PX + 149, 100]);
+    expect(edge.events).toContain("move 150 from edge");
+    expect(edge.events.slice(-2)).toEqual(["swipe 150", "end swipe"]);
+    cleanup();
+    const inside = setup();
+    gesture(inside.element, [LEFT_EDGE_SWIPE_PX, 100], [LEFT_EDGE_SWIPE_PX + 150, 100]);
+    expect(inside.events).toContain("move 150");
+  });
+
+  it("long-presses and scrolls from the left edge zone as anywhere else", () => {
+    const held = setup();
+    touch(held.element, "touchstart", [5, 100], 0);
+    vi.advanceTimersByTime(LONG_PRESS_MS);
+    touch(held.element, "touchend", null, LONG_PRESS_MS + 50);
+    expect(held.events).toEqual(["longPress", "end longPress"]);
+    cleanup();
+    const scrolled = setup();
+    gesture(scrolled.element, [5, 300], [8, 100]);
+    expect(scrolled.events.filter((event) => event.startsWith("move"))).toEqual([]);
+    expect(scrolled.events.at(-1)).toBe("end scroll");
   });
 
   it("fires a long-press after the hold time with a still finger, not before", () => {
@@ -122,11 +188,11 @@ describe("useTouchGestures", () => {
     expect(events).toEqual(["longPress", "end longPress"]);
   });
 
-  it("arms pull to refresh only at the top of the list, and refreshes on release", () => {
+  it("reports a pull armed only at the top of the list, and ends it as a refresh on release", () => {
     const top = setup({ listAtTop: () => true });
     gesture(top.element, [200, 100], [200, 100 + PULL_TO_REFRESH_PX]);
     expect(top.events).toContain("pull armed");
-    expect(top.events.slice(-3)).toEqual(["pull none", "refresh", "end refresh"]);
+    expect(top.events.slice(-2)).toEqual(["pull none", "end refresh"]);
     cleanup();
     const scrolled = setup({ listAtTop: () => false });
     gesture(scrolled.element, [200, 100], [200, 100 + PULL_TO_REFRESH_PX]);
@@ -138,13 +204,13 @@ describe("useTouchGestures", () => {
     const { element, events } = setup({ listAtTop: () => atTop });
     atTop = true;
     gesture(element, [200, 100], [200, 100 + PULL_TO_REFRESH_PX]);
-    expect(events).toContain("refresh");
+    expect(events).toContain("end refresh");
   });
 
   it("a short pull does not refresh", () => {
     const { element, events } = setup({ listAtTop: () => true });
     gesture(element, [200, 100], [200, 100 + PULL_TO_REFRESH_PX - 8]);
-    expect(events).not.toContain("refresh");
+    expect(events).not.toContain("end refresh");
     expect(events.at(-1)).toBe("end scroll");
   });
 

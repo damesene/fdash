@@ -1,4 +1,4 @@
-import type { RootDto, VfsPathDto } from "@fdash/contracts";
+import type { RootDto, VfsPathDto } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
 import { workspaceReducer } from "../workspace/workspace.ts";
 import { createWorkspace } from "../workspace/workspace-state.ts";

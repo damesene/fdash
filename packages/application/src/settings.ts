@@ -1,4 +1,4 @@
-import type { ConflictPolicy, UserId, VfsPath } from "@fdash/domain";
+import type { ConflictPolicy, VfsPath } from "@fdash-app/domain";
 
 export type SortKey = "name" | "ext" | "size" | "mtime";
 export type SortDirection = "asc" | "desc";
@@ -27,6 +27,8 @@ export interface UserSettings {
    * mode; an empty list is the default order. The web app interprets the ids.
    */
   readonly actionBar: ActionBarOrder;
+  /** The viewer chosen per extension (`.log` to a viewer id); the web app interprets the ids. */
+  readonly defaultViewers: Readonly<Record<string, string>>;
 }
 
 export interface ActionBarOrder {
@@ -34,7 +36,20 @@ export interface ActionBarOrder {
   readonly selection: readonly string[];
 }
 
-export type UserSettingsPatch = Partial<UserSettings>;
+/** Settings to change; `homeFolder: null` removes the home folder (API 5.2.0). */
+export type UserSettingsPatch = Partial<Omit<UserSettings, "homeFolder">> & {
+  readonly homeFolder?: VfsPath | null;
+};
+
+/** The settings after a change: each given key replaces the stored one, a `null` home removes it. */
+export function applySettingsPatch(current: UserSettings, patch: UserSettingsPatch): UserSettings {
+  const { homeFolder, ...rest } = patch;
+  const merged: UserSettings = { ...current, ...rest };
+  if (homeFolder === undefined) return merged;
+  if (homeFolder !== null) return { ...merged, homeFolder };
+  const { homeFolder: _removed, ...withoutHome } = merged;
+  return withoutHome;
+}
 
 /**
  * User data with its revision (D2, ADR-0019). The revision grows by one on every change; a change
@@ -57,24 +72,5 @@ export const DEFAULT_USER_SETTINGS: UserSettings = {
   defaultSort: { key: "name", dir: "asc" },
   showHidden: false,
   actionBar: { browsing: [], selection: [] },
+  defaultViewers: {},
 };
-
-/** A named, saved set of tabs, shared across devices. */
-export interface TabSet {
-  readonly id: string;
-  readonly ownerId: UserId;
-  readonly name: string;
-  /** Tab locations of the two panels, in order. */
-  readonly panels: readonly [readonly VfsPath[], readonly VfsPath[]];
-  /** Milliseconds since the Unix epoch. */
-  readonly updatedAt: number;
-  /** Grows by one on every save, starting at 1 (D2). */
-  readonly revision: number;
-}
-
-/** A bookmarked folder (brief 11.7 item 2), shown on the "Bookmarks" page with roots and tab sets. */
-export interface Bookmark {
-  readonly path: VfsPath;
-  /** Shown instead of the folder name when set. */
-  readonly label?: string;
-}

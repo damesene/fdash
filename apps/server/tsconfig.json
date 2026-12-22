@@ -18,6 +18,9 @@
     },
     {
       "path": "../../packages/adapters-node"
+    },
+    {
+      "path": "../../packages/core-api"
     }
   ]
 }

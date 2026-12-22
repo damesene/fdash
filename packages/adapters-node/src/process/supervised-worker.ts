@@ -5,28 +5,25 @@ import type {
   WorkerExitReason,
   WorkerHandle,
   WorkerStartRequest,
-} from "@fdash/application";
+} from "@fdash-app/application";
 import {
   announcedWorkerProtocolVersion,
   incompatibleWorkerProtocolDetails,
   WORKER_PROTOCOL_VERSION,
+  type WorkerJob,
   type WorkerRoot,
   type WorkerToSupervisor,
   WorkerToSupervisorSchema,
-} from "@fdash/contracts";
-import { type DomainError, domainError, err, type JobId, ok, type Result, type StepRef } from "@fdash/domain";
-import {
-  errorFromDto,
-  progressFromDto,
-  questionFromDto,
-  stepFromDto,
-  workerResultFromDto,
-} from "../wire/job-event-dto.ts";
-import { fromPathDto } from "../wire/path-dto.ts";
-import { planToDto } from "../wire/plan-dto.ts";
+} from "@fdash-app/contracts";
+import { planToDto, progressFromDto, questionFromDto } from "@fdash-app/core-api/wire";
+import { type DomainError, domainError, err, type JobId, ok, type Result } from "@fdash-app/domain";
 import { AnnouncedPartials } from "./announced-partials.ts";
 import { CompletedStepPager } from "./completed-step-pager.ts";
+import { DownloadStream, downloadWorkerJob } from "./download-wire.ts";
+import { planPluginFields, pluginTaskWorkerJob, serveStoreRequest } from "./plugin-task-wire.ts";
+import { finishedSteps, resultEvent, stepStartedEvent } from "./worker-message-events.ts";
 import type { ForkWorkerPoolOptions } from "./worker-pool-options.ts";
+import { WriteFileContentStreams } from "./write-file-wire.ts";
 
 /**
  * One job's worker process under supervision (brief 7.1, 7.3, 7.4): validates every message,
@@ -51,6 +48,10 @@ export class SupervisedWorker implements WorkerHandle {
   /** Completed step refs not yet sent; the worker asks for them page by page (F-07). */
   readonly #completed: CompletedStepPager;
   #ended = false;
+  /** The file stream of a download job (ADR-0033). */
+  readonly #download: DownloadStream;
+  /** The `writeFile` contents of a plan job, sent on streams after `start` (P-13). */
+  #writeFiles: WriteFileContentStreams | undefined;
 
   constructor(
     options: ForkWorkerPoolOptions,
@@ -66,6 +67,7 @@ export class SupervisedWorker implements WorkerHandle {
     this.#listener = listener;
     this.#partials = new AnnouncedPartials(request.job);
     this.#completed = new CompletedStepPager(request.completedSteps);
+    this.#download = new DownloadStream(child, options.timers, request.job.kind === "download");
     this.#exited = new Promise((resolve) => {
       this.#resolveExited = resolve;
     });
@@ -97,12 +99,16 @@ export class SupervisedWorker implements WorkerHandle {
 
   answer(answer: JobAnswer): void {
     if (this.#ended) return;
-    this.#child.send({
-      type: "answer",
-      questionId: answer.questionId,
-      resolution: answer.resolution,
-      applyToAll: answer.applyToAll,
-    });
+    this.#child.send(
+      "choice" in answer
+        ? { type: "choice", questionId: answer.questionId, choice: answer.choice }
+        : {
+            type: "answer",
+            questionId: answer.questionId,
+            resolution: answer.resolution,
+            applyToAll: answer.applyToAll,
+          },
+    );
   }
 
   async kill(): Promise<void> {
@@ -140,6 +146,7 @@ export class SupervisedWorker implements WorkerHandle {
           job: this.#workerJob(),
           heartbeatIntervalMs: this.#options.heartbeatIntervalMs,
         });
+        void this.#writeFiles?.send(this.#options.logger, this.#jobId);
         return ok();
       case "heartbeat":
         return ok();
@@ -158,29 +165,21 @@ export class SupervisedWorker implements WorkerHandle {
         return ok();
       }
       case "stepStarted": {
-        const current = message.current === undefined ? undefined : fromPathDto(message.current);
-        if (current !== undefined && !current.ok) return current;
+        const event = stepStartedEvent(message);
+        if (!event.ok) return event;
         if (message.partial !== undefined) {
           const announced = this.#partials.announce(message.ref, message.partial);
           if (!announced.ok) return announced;
         }
-        this.#listener({
-          type: "stepStarted",
-          ref: message.ref as StepRef,
-          ...(current === undefined ? {} : { current: current.value }),
-        });
+        this.#listener(event.value);
         return ok();
       }
       case "stepsDone": {
-        const steps = [];
-        for (const dto of message.steps) {
-          const step = stepFromDto(dto);
-          if (!step.ok) return step;
-          steps.push(step.value);
-        }
+        const steps = finishedSteps(message);
+        if (!steps.ok) return steps;
         // A finished step leaves no partial file behind; steps not in this batch may still write.
-        for (const step of steps) this.#partials.done(step.ref);
-        this.#listener({ type: "stepsDone", steps });
+        for (const step of steps.value) this.#partials.done(step.ref);
+        this.#listener({ type: "stepsDone", steps: steps.value });
         return ok();
       }
       case "question": {
@@ -200,37 +199,39 @@ export class SupervisedWorker implements WorkerHandle {
           entry: { ts: this.#options.timers.now(), level: message.level, message: message.message },
         });
         return ok();
+      case "storeRequest":
+        return serveStoreRequest(this.#request.job, message, this.#options.pluginTasks?.store, (reply) => {
+          if (!this.#ended) this.#child.send(reply);
+        });
       case "result":
         this.#result = true;
         // The worker reports its result after every step ended and removed its own partial file.
         this.#partials.clear();
-        this.#listener({
-          type: "result",
-          status: message.status,
-          ...(message.result === undefined ? {} : { result: workerResultFromDto(message.result) }),
-          ...(message.error === undefined ? {} : { error: errorFromDto(message.error) }),
-        });
+        this.#listener(resultEvent(this.#request.job, message));
         return ok();
-      case "partialFile":
-      case "outputDone":
-        return err(
-          domainError("PROTOCOL_ERROR", "Plugin operation messages in a job without plugin operations"),
-        );
+      case "download":
+        return this.#download.announce(message.stream, this.#listener);
     }
   }
 
-  #workerJob() {
+  #workerJob(): WorkerJob {
     const { job } = this.#request;
+    const task = pluginTaskWorkerJob(this.#request, this.#roots, this.#options.pluginTasks);
+    if (task !== undefined) return task;
+    const download = downloadWorkerJob(this.#request, this.#roots, this.#options.pluginTasks);
+    if (download !== undefined) return download;
     const plan = job.plan;
     if (plan === undefined) throw new Error("start() refuses jobs without a plan");
     const first = this.#completed.nextPage();
+    this.#writeFiles = new WriteFileContentStreams(plan, () => this.#child.openStream());
     return {
-      kind: "plan" as const,
+      kind: "plan",
       id: job.id,
       attempt: job.attempt,
       plan: planToDto(plan),
+      writeFileStreams: [...this.#writeFiles.announced],
       roots: [...this.#roots],
-      plugins: [],
+      ...planPluginFields(this.#request, this.#options.pluginTasks),
       completedSteps: first.refs,
       ...(first.more ? { moreCompletedSteps: true } : {}),
       verifyCrossDeviceMoveWithChecksum: this.#options.verifyCrossDeviceMoveWithChecksum,
@@ -280,6 +281,8 @@ export class SupervisedWorker implements WorkerHandle {
       if (timer !== undefined) this.#options.timers.clearTimeout(timer);
     }
     await this.#partials.removeAll(this.#options.roots, this.#options.logger);
+    // A download's file is handed on before the job ends.
+    await this.#download.settled();
     const reason: WorkerExitReason = this.#reason ?? (this.#result ? "completed" : "crashed");
     this.#listener({ type: "exited", reason, exitCode, signal });
     this.#resolveExited();

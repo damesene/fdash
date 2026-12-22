@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { DEFAULT_DEVICE_SETTINGS, type DeviceSettingsStore, encodeDeviceSettings } from "@fdash/web-core";
+import { DEFAULT_DEVICE_SETTINGS, type DeviceSettingsStore, encodeDeviceSettings } from "@fdash-app/web-core";
 import { act, cleanup, render, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakePlatform } from "../../test-support/fake-platform.ts";

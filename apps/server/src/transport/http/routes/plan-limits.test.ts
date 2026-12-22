@@ -5,18 +5,17 @@ import {
   LocalRootRegistry,
   SingleUserIdentityProvider,
   SystemClock,
-} from "@fdash/adapters-node";
+} from "@fdash-app/adapters-node";
 import {
-  InMemoryBookmarkRepository,
-  InMemoryTabSetRepository,
+  InMemoryUserDataStore,
   InMemoryUserSettingsRepository,
   RecordingLogger,
-} from "@fdash/application/testing";
-import { CSRF_HEADER, MAX_PLAN_SOURCES, PlanSchema } from "@fdash/contracts";
-import { MAX_DRAFT_SOURCES } from "@fdash/domain";
+} from "@fdash-app/application/testing";
+import { CSRF_HEADER, MAX_PLAN_SOURCES, PlanSchema } from "@fdash-app/contracts";
+import { createCore } from "@fdash-app/core-api";
+import { MAX_DRAFT_SOURCES } from "@fdash-app/domain";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createCore } from "../../../core/bootstrap.ts";
 import { jobTestDeps } from "../../../test-support/job-test-deps.ts";
 import { createTempDir, type TempDir } from "../../../test-support/temp-dir.ts";
 import { createHttpServer } from "../create-http-server.ts";
@@ -44,8 +43,7 @@ describe("plan request limits (G30)", () => {
       logger: new RecordingLogger(),
       clock,
       settings: new InMemoryUserSettingsRepository(),
-      tabSets: new InMemoryTabSetRepository(),
-      bookmarks: new InMemoryBookmarkRepository(),
+      userData: new InMemoryUserDataStore([]),
       ...jobTestDeps(clock),
     });
     app = await createHttpServer(core, { publicUrl: null, version: "test", osPaths: [media] });

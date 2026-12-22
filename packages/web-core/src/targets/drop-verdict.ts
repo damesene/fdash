@@ -4,7 +4,7 @@
  * layer reports what is under the pointer as a {@link DropTarget}; everything else is decided
  * here: the folder, copy or move (Shift held), the element to highlight, and refusals.
  */
-import type { VfsPathDto } from "@fdash/contracts";
+import type { VfsPathDto } from "@fdash-app/contracts";
 import { parentOf } from "../commands/navigation.ts";
 import { indexOfName, isFolder, type Row } from "../listing/listing-view.ts";
 import { isWithin } from "../workspace/trail.ts";

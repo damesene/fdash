@@ -86,6 +86,7 @@ const TEXT_SURFACES = [
   "--fd-header-bg",
   "--fd-tabs-bg",
   "--fd-tab-active-bg",
+  "--fd-tab-current-bg",
   "--fd-pathbar-bg",
   "--fd-pathbar-active-bg",
   "--fd-columns-bg",
@@ -95,6 +96,9 @@ const TEXT_SURFACES = [
   "--fd-selected-bg",
   "--fd-cursor-bg",
   "--fd-drop-bg",
+  "--fd-job-chip-bg",
+  "--fd-job-waiting-bg",
+  "--fd-job-progress-bg",
 ];
 
 /** Text (4.5:1) and outline (3:1) colours with the surfaces they are drawn on. */
@@ -105,19 +109,33 @@ const PAIRS: ReadonlyArray<readonly [string, readonly string[], number]> = [
   ["--fd-columns-sort-fg", ["--fd-columns-bg", "--fd-columns-hover-bg"], 4.5],
   ["--fd-accent", ["--fd-tabs-bg", "--fd-list-bg", "--fd-surface"], 4.5],
   ["--fd-accent-fg", ["--fd-accent"], 4.5],
-  ["--fd-danger", ["--fd-surface"], 4.5],
+  ["--fd-link-fg", ["--fd-surface"], 4.5],
+  // An error in the status line (owner decision 2026-12-21) is drawn on its background.
+  ["--fd-danger", ["--fd-surface", "--fd-statusbar-bg"], 4.5],
   ["--fd-danger-fg", ["--fd-danger"], 4.5],
   ["--fd-cursor-outline", ["--fd-list-bg", "--fd-selected-bg", "--fd-cursor-bg"], 3],
   ["--fd-cursor-inactive-outline", ["--fd-list-bg"], 3],
   ["--fd-drop-outline", ["--fd-list-bg", "--fd-tabs-bg", "--fd-drop-bg"], 3],
   ["--fd-drag-copy", ["--fd-surface"], 4.5],
   ["--fd-drag-move", ["--fd-surface"], 4.5],
+  ["--fd-plugin-badge-fg", ["--fd-plugin-badge-bg"], 4.5],
+  // Tabs (owner decision 2026-12-21): the active panel's accent line on its tab and the strip, the
+  // borders and separators of the browser tabs on the strip.
+  ["--fd-tab-accent", ["--fd-tab-current-bg", "--fd-tabs-bg"], 3],
+  // The jobs bar's chips: labels and glyphs on every chip tint (owner decision 2026-12-21).
+  ["--fd-fg", ["--fd-job-failed-bg"], 4.5],
+  ["--fd-danger", ["--fd-job-failed-bg"], 4.5],
+  ["--fd-accent", ["--fd-job-waiting-bg", "--fd-job-chip-bg"], 4.5],
+  ["--fd-muted-fg", ["--fd-job-failed-bg"], 4.5],
+  ["--fd-job-failed-border", ["--fd-statusbar-bg"], 3],
+  ["--fd-plugin-badge-bg", ["--fd-surface", "--fd-list-bg", "--fd-header-bg", "--fd-statusbar-bg"], 3],
 ];
 
 /** Neighbouring areas that must be told apart (top to bottom in a panel). */
 const NEIGHBOURS: ReadonlyArray<readonly [string, string]> = [
   ["--fd-header-bg", "--fd-tabs-bg"],
   ["--fd-tabs-bg", "--fd-tab-active-bg"],
+  ["--fd-tabs-bg", "--fd-tab-current-bg"],
   ["--fd-tabs-bg", "--fd-pathbar-bg"],
   ["--fd-pathbar-bg", "--fd-pathbar-active-bg"],
   ["--fd-pathbar-bg", "--fd-columns-bg"],

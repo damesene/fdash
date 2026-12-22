@@ -35,3 +35,202 @@ writeFileSync(
   "bytes",
 );
 symlinkSync("readme.txt", join(root, "link to readme"));
+
+// An installed test plugin (`<config>/plugins/e2e-demo/1.0.0`) for the plugin flows: commands that
+// propose a plan (a folder `from-plugin`, or `first` and `second`, in the folder shown), one that starts a slow task
+// reporting its progress in steps, and settings (a greeting and a secret key) that "Greet" reads
+// through its runtime and reports (the key only as set or not), and "Name a folder…", which asks
+// for the name in a form and then proposes the folder; a details-list column "Name length". Plain JavaScript in the module shape `definePlugin` produces.
+const demo = join(config, "plugins", "e2e-demo", "1.0.0");
+mkdirSync(demo, { recursive: true });
+writeFileSync(
+  join(demo, "manifest.json"),
+  JSON.stringify({
+    id: "e2e-demo",
+    name: "E2E demo",
+    version: "1.0.0",
+    sdk: "^0.1.0",
+    entry: { server: "server.js" },
+    activation: [
+      "onCommand:e2e-demo.plan",
+      "onCommand:e2e-demo.plan-two",
+      "onCommand:e2e-demo.slow",
+      "onCommand:e2e-demo.greet",
+      "onCommand:e2e-demo.name-folder",
+      "onColumn:e2e-demo.name-length",
+    ],
+    contributes: {
+      columns: [{ id: "e2e-demo.name-length", title: "Name length", type: "text" }],
+      settings: {
+        type: "object",
+        properties: {
+          greeting: { type: "string", title: "Greeting", default: "Hello", minLength: 1 },
+          apiKey: { type: "string", title: "API key", secret: true },
+        },
+      },
+      commands: [
+        {
+          id: "e2e-demo.plan",
+          title: "Propose a folder",
+          placements: ["contextMenu"],
+          when: "targetCount > 0",
+        },
+        {
+          id: "e2e-demo.plan-two",
+          title: "Propose two folders",
+          placements: ["contextMenu"],
+          when: "targetCount > 0",
+        },
+        { id: "e2e-demo.slow", title: "Slow task", placements: ["contextMenu"], when: "targetCount > 0" },
+        { id: "e2e-demo.greet", title: "Greet", placements: ["contextMenu"], when: "targetCount > 0" },
+        {
+          id: "e2e-demo.name-folder",
+          title: "Name a folder…",
+          placements: ["contextMenu"],
+          when: "targetCount > 0",
+        },
+      ],
+    },
+  }),
+);
+writeFileSync(
+  join(demo, "server.js"),
+  `const text = (val) => ({ tag: "text", val });
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+export default {
+  create(host) {
+    return {
+      lifecycle: {
+        hello: () => ({ sdkVersion: "0.1.0", requires: ["commands", "tasks", "settings.read"], uses: ["forms", "columns"] }),
+        activate() {},
+        deactivate() {},
+      },
+      commands: {
+        async invoke(call, request) {
+          if (request.commandId === "e2e-demo.greet") {
+            const settings = await host.settings.get(call.id);
+            const key = typeof settings.apiKey === "string" ? "key set" : "no key";
+            return { tag: "showMessage", val: { level: "info", text: \`\${settings.greeting ?? "Hello"} (\${key})\` } };
+          }
+          if (request.commandId === "e2e-demo.slow") {
+            return { tag: "startTask", val: { taskId: "slow", input: null, label: "Slow demo task" } };
+          }
+          const at = request.cwd;
+          const mkdir = (name) => ({ tag: "mkdir", val: { path: { ...at, segments: [...at.segments, text(name)] } } });
+          if (request.commandId === "e2e-demo.name-folder") {
+            // A form first; its answer runs this command again, with the values.
+            if (request.formValues === undefined) {
+              return {
+                tag: "openForm",
+                val: {
+                  title: "Name the folder",
+                  schema: {
+                    type: "object",
+                    properties: { name: { type: "string", title: "Folder name", minLength: 1, maxLength: 40 } },
+                    required: ["name"],
+                  },
+                  initialValues: { name: "named" },
+                  submitCommand: "e2e-demo.name-folder",
+                },
+              };
+            }
+            const name = request.formValues.name;
+            return {
+              tag: "submitPlan",
+              val: { title: \`Create \${name}\`, operations: [mkdir(name)], conflictPolicy: "skip" },
+            };
+          }
+          if (request.commandId === "e2e-demo.plan-two") {
+            return {
+              tag: "submitPlan",
+              val: { title: "Create two folders", operations: [mkdir("first"), mkdir("second")], conflictPolicy: "skip" },
+            };
+          }
+          return {
+            tag: "submitPlan",
+            val: { title: "Create from-plugin", operations: [mkdir("from-plugin")], conflictPolicy: "skip" },
+          };
+        },
+      },
+      columns: {
+        compute(call, columnId, entries) {
+          return entries.map((entry) => {
+            const last = entry.path.segments.at(-1);
+            return last?.tag === "text" ? \`\${last.val.length} chars\` : null;
+          });
+        },
+      },
+      tasks: {
+        async run(call) {
+          for (let step = 0; step < 4; step += 1) {
+            host.job.progress(call.id, { itemsDone: step, itemsTotal: 4 });
+            await pause(1000);
+          }
+          return { report: { title: "Slow demo", columns: [{ id: "steps", title: "Steps", kind: "number" }], rows: [{ steps: 4 }] } };
+        },
+      },
+    };
+  },
+};
+`,
+);
+
+// An installed viewer for `.log` files (`<config>/plugins/e2e-logs/1.0.0`): with the built-in text
+// viewer it makes two viewers for one file, for the default rule and "Open with…". A page without
+// a server entry, speaking frame protocol 2 by hand (every message after `ready` carries the
+// token of `init`): it shows the file's name and first bytes, read through a capability URL, and
+// hands Escape back to fdash.
+const logs = join(config, "plugins", "e2e-logs", "1.0.0");
+mkdirSync(join(logs, "ui"), { recursive: true });
+writeFileSync(
+  join(logs, "manifest.json"),
+  JSON.stringify({
+    id: "e2e-logs",
+    name: "E2E logs",
+    version: "1.0.0",
+    sdk: "^0.2.0",
+    capabilities: { requires: ["frame.v2"], uses: [] },
+    permissions: { fs: "read", network: [] },
+    contributes: {
+      viewers: [
+        {
+          id: "e2e-logs.log",
+          title: "Log viewer",
+          page: "ui/index.html",
+          extensions: [".log"],
+          mobile: true,
+        },
+      ],
+    },
+  }),
+);
+writeFileSync(
+  join(logs, "ui", "index.html"),
+  `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Log viewer</title>
+<script src="page.js" defer></script></head><body><h1 id="name">Log viewer</h1><pre id="text" tabindex="0" aria-label="Log"></pre></body></html>
+`,
+);
+writeFileSync(
+  join(logs, "ui", "page.js"),
+  `const post = (message) => parent.postMessage(message, "*");
+let token;
+window.addEventListener("message", async (event) => {
+  if (event.source !== parent || event.data?.type === undefined) return;
+  const message = event.data;
+  if (message.type === "init") {
+    token = message.token;
+    document.getElementById("name").textContent = "Log: " + message.file.displayName;
+    post({ type: "rpc.call", token, id: 1, method: "file.url", params: { path: message.file.path } });
+  }
+  if (message.type === "rpc.result" && message.id === 1) {
+    const response = await fetch(message.result.url, { headers: { Range: "bytes=0-99" } });
+    document.getElementById("text").textContent = await response.text();
+  }
+});
+window.addEventListener("keydown", (event) => {
+  if (event.code === "Escape") post({ type: "key", token, code: "Escape", ctrl: false, alt: false, shift: false, meta: false });
+});
+document.addEventListener("DOMContentLoaded", () => document.getElementById("text").focus());
+post({ type: "ready", protocolVersion: 2 });
+`,
+);

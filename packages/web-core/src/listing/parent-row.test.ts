@@ -1,4 +1,4 @@
-import type { EntryDto, VfsPathDto } from "@fdash/contracts";
+import type { EntryDto, VfsPathDto } from "@fdash-app/contracts";
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { canStartDrag, dragPayload } from "../targets/drag-drop.ts";
@@ -11,7 +11,7 @@ import {
   type WorkspaceState,
 } from "../workspace/workspace-state.ts";
 import { entryIcon } from "./file-type.ts";
-import { clickRow, typeInQuickSearch } from "./interaction.ts";
+import { clickRow } from "./interaction.ts";
 import {
   cursorIndex,
   cursorRow,
@@ -19,12 +19,12 @@ import {
   itemCount,
   moveCursor,
   nameCollator,
-  quickSearch,
   rangeNames,
   selectionSummary,
   viewEntries,
   withParentRow,
 } from "./listing-view.ts";
+import { narrowView } from "./narrowing.ts";
 import { leftClick, MOUSE_BUTTON, pointerDown, pointerMove, pointerUp } from "./pointer-policy.ts";
 import { selectionInfo } from "./selection-info.ts";
 import { longPressRow, tapRowIcon } from "./touch-interaction.ts";
@@ -123,12 +123,12 @@ describe("the parent row", () => {
     expect(moveCursor(rows, "..", { by: 1 })).toBe("Zeta");
   });
 
-  it("is left out of ranges, quick search and the properties", () => {
+  it("is left out of ranges and the properties, and a narrowed view keeps it", () => {
     const rows = view();
     expect(rangeNames(rows, "..", "a.txt")).toEqual(["Zeta", "a.txt"]);
     expect(rangeNames(rows, "..", "..")).toEqual([]);
-    expect(quickSearch(rows, ".", 0, collator)).toBeNull();
-    expect(typeInQuickSearch(null, ".", rows, "..", collator).cursor).toBeNull();
+    const nothing = narrowView(rows, { keeps: () => false, serverFilter: "x" });
+    expect(nothing.map((row) => row.name)).toEqual([".."]);
     const tab = tabOf(apply(start(), [{ type: "setCursor", name: ".." }]));
     expect(selectionInfo(tab, rows)).toEqual({ kind: "none" });
   });
@@ -158,15 +158,20 @@ describe("the parent row", () => {
   it("is not marked by a right click or a right drag painting over it", () => {
     const rows = view();
     const state = start();
-    const press = { index: 0, button: MOUSE_BUTTON.right, x: 5, y: 5, time: 0 };
-    const down = pointerDown("totalCommander", tabOf(state), rows, press);
+    const press = { index: 0, button: MOUSE_BUTTON.right, ctrl: false, x: 5, y: 5, time: 0 };
+    const down = pointerDown(
+      { selection: "totalCommander", rightButton: "marks" },
+      tabOf(state),
+      rows,
+      press,
+    );
     const up = pointerUp("totalCommander", down.state, tabOf(state), rows, { ...press, time: 10 });
     if (up.intent?.kind !== "actions") throw new Error("expected actions");
     expect(tabOf(apply(state, up.intent.actions)).selection).toEqual([]);
     const moved = pointerMove(down.state, tabOf(state), rows, { ...press, index: 2, y: 60, time: 5 });
     if (moved.intent?.kind !== "actions") throw new Error("expected actions");
     expect(tabOf(apply(state, moved.intent.actions)).selection).toEqual(["Zeta", "a.txt"]);
-    const standard = pointerDown("standard", tabOf(state), rows, press);
+    const standard = pointerDown({ selection: "standard", rightButton: "marks" }, tabOf(state), rows, press);
     if (standard.intent?.kind !== "actions") throw new Error("expected actions");
     expect(tabOf(apply(state, standard.intent.actions)).selection).toEqual([]);
   });

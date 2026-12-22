@@ -1,5 +1,6 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
+import { ENABLED_MODULES } from "../modules/registry.ts";
 import {
   ACTION_BAR_MODES,
   DEFAULT_ACTION_BAR_ORDER,
@@ -17,10 +18,14 @@ import {
 
 const defaults = decodeActionBarOrder({ browsing: [], selection: [] });
 
+/** The order without the entries feature modules add (each module tests its own place). */
+const withoutModules = (ids: readonly string[]): string[] =>
+  ids.filter((id) => !ENABLED_MODULES.actionBar.some((entry) => entry.commandId === id));
+
 describe("the action bar order", () => {
   it("decodes empty lists as the default order: Paste, New folder, Select all, Sort, Refresh first, Show hidden files last (M4-31)", () => {
     expect(defaults).toEqual(DEFAULT_ACTION_BAR_ORDER);
-    expect(defaults.browsing.slice(0, 5)).toEqual([
+    expect(withoutModules(defaults.browsing).slice(0, 5)).toEqual([
       "clipboard.paste",
       "folder.create",
       "selection.all",
@@ -47,30 +52,37 @@ describe("the action bar order", () => {
     expect(DEFAULT_ACTION_BAR_ORDER.selection).not.toContain("selection.invert");
   });
 
-  it("drops unknown and repeated ids and appends commands missing from a stored list", () => {
+  it("drops unknown and repeated ids, keeps plugin commands and appends commands missing from a stored list", () => {
     const decoded = decodeActionBarList("browsing", [
       "selection.info",
       "plugin.gone",
       "file.copyTo",
       "selection.info",
+      "plugin.gone",
       "view.refresh",
     ]);
-    expect(decoded.slice(0, 2)).toEqual(["selection.info", "view.refresh"]);
-    expect(decoded.slice(2)).toEqual(
+    // A plugin command keeps its place whether its plugin is there now or not (owner 2026-12-21).
+    expect(decoded.slice(0, 3)).toEqual(["selection.info", "plugin.gone", "view.refresh"]);
+    expect(decoded.slice(3)).toEqual(
       DEFAULT_ACTION_BAR_ORDER.browsing.filter((id) => id !== "selection.info" && id !== "view.refresh"),
     );
     // A command of the other mode only is unknown here.
     expect(decodeActionBarList("selection", ["view.refresh"])).toEqual(DEFAULT_ACTION_BAR_ORDER.selection);
   });
 
-  it("always decodes to every command of the mode exactly once", async () => {
+  it("always decodes to every built-in command of the mode exactly once, plugin commands at most once", async () => {
+    const pluginId = fc.string().map((id) => `plugin.${id}`);
     for (const mode of ACTION_BAR_MODES) {
       await fc.assert(
         fc.property(
-          fc.array(fc.oneof(fc.constantFrom(...DEFAULT_ACTION_BAR_ORDER[mode]), fc.string())),
+          fc.array(fc.oneof(fc.constantFrom(...DEFAULT_ACTION_BAR_ORDER[mode]), fc.string(), pluginId)),
           (ids) => {
             const decoded = decodeActionBarList(mode, ids);
-            expect([...decoded].sort()).toEqual([...DEFAULT_ACTION_BAR_ORDER[mode]].sort());
+            const builtIn = decoded.filter((id) => !id.startsWith("plugin."));
+            expect([...builtIn].sort()).toEqual([...DEFAULT_ACTION_BAR_ORDER[mode]].sort());
+            expect(new Set(decoded).size).toBe(decoded.length);
+            const plugins = decoded.filter((id) => id.startsWith("plugin."));
+            expect(plugins).toEqual([...new Set(ids.filter((id) => id.startsWith("plugin.")))]);
           },
         ),
       );
@@ -79,7 +91,12 @@ describe("the action bar order", () => {
 
   it("stores a list in the default order empty, another one complete", () => {
     expect(encodeActionBarOrder(defaults)).toEqual({ browsing: [], selection: [] });
-    const moved = reorderActionBar(defaults, "browsing", 4, defaults.browsing.length - 1);
+    const moved = reorderActionBar(
+      defaults,
+      "browsing",
+      defaults.browsing.indexOf("view.refresh"),
+      defaults.browsing.length - 1,
+    );
     const stored = encodeActionBarOrder(moved);
     expect(stored.selection).toEqual([]);
     expect(stored.browsing.at(-1)).toBe("view.refresh");

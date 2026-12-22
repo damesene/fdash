@@ -35,7 +35,7 @@ M0 is split in two by the owner's instructions:
 - Node 26 LTS (`node:sqlite` and `crypto.randomUUIDv7` built in, permission model with `--allow-net`).
 - TypeScript 6.0: typescript-eslint does not support TypeScript 7 yet (peer range `<6.1`).
 - Packages are compiled with `tsc -b` (project references). Each package exports `src/index.ts`
-  under a custom `@fdash/source` condition for Vitest and Vite, and `dist/` for Node.
+  under a custom `@fdash-app/source` condition for Vitest and Vite, and `dist/` for Node.
 - `erasableSyntaxOnly` and `verbatimModuleSyntax`, so source files also run under Node type stripping.
 - Hand-written SQL on `node:sqlite`: stable Drizzle has no `node:sqlite` driver.
 
@@ -83,4 +83,4 @@ From `architecture-review.md`; each milestone plan picks up its items and its re
 | Worker loading plugin provider and operation code with single-file and input-only permissions; `partialFile` cleanup                                | M5 (worker side of plan jobs in M3 keeps the provider union open) |
 | Use cases `GetRoot`, `ListMountProviders`, `OpenMount`, `ReportClientMounts`, `SweepMounts` on `RootResolver`; config key for the idle grace period | M1 (read use cases use `RootResolver`), M5 (mount use cases)      |
 | SDK contract test with a fake archive plugin: browse, copy out, pack, unpack                                                                        | M5                                                                |
-| Iframe host in the web app, `@fdash/plugin-sdk/web` runtime, theme variables, key forwarding, focus hand-over                                       | M5                                                                |
+| Iframe host in the web app, `@fdash-app/plugin-sdk/web` runtime, theme variables, key forwarding, focus hand-over                                   | M5                                                                |

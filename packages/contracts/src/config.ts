@@ -36,8 +36,19 @@ const PLANS_DEFAULTS = {
   maxTotalMegabytes: 50,
   maxWriteFileKilobytes: 1024,
 } as const;
+/**
+ * Upper bound of `plans.maxWriteFileKilobytes` (P-13): a plugin hands its plan to the core in a JSON
+ * message, so `writeFile` content stays within the "about 1 MiB" a message may carry (principle 15).
+ */
+export const MAX_WRITE_FILE_KILOBYTES = 1024;
 const UPLOADS_DEFAULTS = { maxFileMegabytes: 4096 } as const;
-const PLUGINS_DEFAULTS = { idleShutdownMinutes: 5, callTimeoutSeconds: 5 } as const;
+/** Heap limit of one plugin process when `plugins.maxHeapMegabytes` is not set (M5-17). */
+export const DEFAULT_PLUGIN_MAX_HEAP_MEGABYTES = 256;
+const PLUGINS_DEFAULTS = {
+  idleShutdownMinutes: 5,
+  callTimeoutSeconds: 5,
+  maxHeapMegabytes: DEFAULT_PLUGIN_MAX_HEAP_MEGABYTES,
+} as const;
 
 /**
  * Only constructs that convert to JSON Schema without loss (C2): defaults are plain values, and
@@ -75,8 +86,10 @@ export const FdashConfigSchema = z.strictObject({
       ttlMinutes: positiveInt.default(PLANS_DEFAULTS.ttlMinutes),
       maxPerUser: positiveInt.default(PLANS_DEFAULTS.maxPerUser),
       maxTotalMegabytes: positiveInt.default(PLANS_DEFAULTS.maxTotalMegabytes),
-      /** Size limit of `writeFile` content (brief: default 1 MiB). */
-      maxWriteFileKilobytes: positiveInt.default(PLANS_DEFAULTS.maxWriteFileKilobytes),
+      /** Size limit of `writeFile` content (brief: default 1 MiB), at most `MAX_WRITE_FILE_KILOBYTES`. */
+      maxWriteFileKilobytes: positiveInt
+        .max(MAX_WRITE_FILE_KILOBYTES)
+        .default(PLANS_DEFAULTS.maxWriteFileKilobytes),
     })
     .default(PLANS_DEFAULTS),
   uploads: z
@@ -86,6 +99,12 @@ export const FdashConfigSchema = z.strictObject({
     .strictObject({
       idleShutdownMinutes: positiveInt.default(PLUGINS_DEFAULTS.idleShutdownMinutes),
       callTimeoutSeconds: positiveInt.default(PLUGINS_DEFAULTS.callTimeoutSeconds),
+      /**
+       * Heap limit of every plugin process, host and job sandbox alike (Node's
+       * `--max-old-space-size`, M5-17): a runaway plugin ends as crashed instead of taking the
+       * container's memory. WebAssembly linear memory is not counted in it.
+       */
+      maxHeapMegabytes: z.int().min(32).default(PLUGINS_DEFAULTS.maxHeapMegabytes),
     })
     .default(PLUGINS_DEFAULTS),
 });

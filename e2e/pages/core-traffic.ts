@@ -130,6 +130,32 @@ export class CoreTraffic {
     );
   }
 
+  /**
+   * Slows the page's uploads to about `bytesPerSecond` (Chromium's network throttling), so a test
+   * can act while a file is on its way; `restore` lifts it.
+   */
+  async throttleUploads(bytesPerSecond: number): Promise<{ readonly restore: () => Promise<void> }> {
+    const session = await this.#page.context().newCDPSession(this.#page);
+    await session.send("Network.enable");
+    await session.send("Network.emulateNetworkConditions", {
+      offline: false,
+      latency: 0,
+      downloadThroughput: -1,
+      uploadThroughput: bytesPerSecond,
+    });
+    return {
+      restore: async () => {
+        await session.send("Network.emulateNetworkConditions", {
+          offline: false,
+          latency: 0,
+          downloadThroughput: -1,
+          uploadThroughput: -1,
+        });
+        await session.detach();
+      },
+    };
+  }
+
   /** Counts the page's requests to the core API path `path` from now on (call `count()` to read). */
   async countRequests(path: string): Promise<{ readonly count: () => number }> {
     let count = 0;

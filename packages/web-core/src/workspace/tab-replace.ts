@@ -1,0 +1,68 @@
+/**
+ * Replacing and restoring the tabs of both panels (opening a saved tab set and its Undo, owner
+ * decision 2026-12-22): the workspace reducer's `replaceTabs` and `restoreTabs`. Locked tabs stay,
+ * since a lock means the tab keeps its place.
+ */
+import { MAX_TABS_PER_PANEL } from "@fdash-app/contracts";
+import {
+  createTab,
+  type PanelIndex,
+  type PanelState,
+  sameLocation,
+  type WorkspaceAction,
+  type WorkspaceState,
+} from "./workspace-state.ts";
+
+type ReplaceTabs = Extract<WorkspaceAction, { readonly type: "replaceTabs" }>;
+type RestoreTabs = Extract<WorkspaceAction, { readonly type: "restoreTabs" }>;
+
+/**
+ * Each panel keeps its locked tabs and gets the new tabs after them, a folder a locked tab shows
+ * not twice, up to `MAX_TABS_PER_PANEL`; a panel left without tabs shows the roots overview. The
+ * first new tab (else the first locked one) is active, and the first panel has the focus. Ids used
+ * twice leave the state unchanged.
+ */
+export function replaceTabs(state: WorkspaceState, action: ReplaceTabs): WorkspaceState {
+  const kept = (index: PanelIndex) => state.panels[index].tabs.filter((tab) => tab.locked);
+  const ids = [
+    ...[...action.panels[0], ...action.panels[1]].map((tab) => tab.id),
+    ...[...kept(0), ...kept(1)].map((tab) => tab.id),
+  ];
+  if (new Set([...ids, ...action.emptyIds]).size !== ids.length + 2) return state;
+  const fill = (index: PanelIndex): PanelState => {
+    const locked = kept(index);
+    const added = action.panels[index]
+      .filter((tab) => !locked.some((lockedTab) => sameLocation(lockedTab.location, tab.location)))
+      .slice(0, MAX_TABS_PER_PANEL - locked.length)
+      .map((tab) => createTab(tab.id, tab.location, action.defaults));
+    const tabs = [...locked, ...added];
+    const active = added[0] ?? tabs[0];
+    if (active === undefined) {
+      const empty = createTab(action.emptyIds[index], null, action.defaults);
+      return { ...state.panels[index], tabs: [empty], activeTabId: empty.id };
+    }
+    return { ...state.panels[index], tabs, activeTabId: active.id };
+  };
+  return { panels: [fill(0), fill(1)], activePanel: 0 };
+}
+
+/**
+ * Puts back panels saved earlier (the workspace before a tab set opened), keeping the panels' own
+ * ids. Panels that break an invariant (no tab, an active tab not among them, ids used twice) leave
+ * the state unchanged.
+ */
+export function restoreTabs(state: WorkspaceState, action: RestoreTabs): WorkspaceState {
+  const ids = [...action.panels[0].tabs, ...action.panels[1].tabs].map((tab) => tab.id);
+  const valid = action.panels.every(
+    (panel) =>
+      panel.tabs.length > 0 &&
+      panel.tabs.length <= MAX_TABS_PER_PANEL &&
+      panel.tabs.some((tab) => tab.id === panel.activeTabId),
+  );
+  if (!valid || new Set(ids).size !== ids.length) return state;
+  const restore = (index: PanelIndex): PanelState => ({
+    ...action.panels[index],
+    id: state.panels[index].id,
+  });
+  return { panels: [restore(0), restore(1)], activePanel: action.activePanel };
+}

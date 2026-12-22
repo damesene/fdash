@@ -1,0 +1,53 @@
+# Minimal Authelia configuration for fdash (deploy/compose.yml), written for Authelia 4.39.
+# Secrets are not in this file: compose passes them as files from ./secrets (generate-secrets.sh).
+# See the Authelia documentation for everything else (two-factor methods, SMTP, LDAP, ...).
+
+server:
+  address: "tcp://:9091"
+
+log:
+  level: info
+
+authentication_backend:
+  file:
+    # Users and their password hashes (users_database.yml, mounted read-only).
+    path: /config/users_database.yml
+  password_reset:
+    # No mail is configured, so resetting passwords by mail is switched off.
+    disable: true
+
+access_control:
+  default_policy: deny
+  rules:
+    # Plugin pages run in sandboxed frames with an opaque origin, so their requests carry no
+    # cookies (brief 8.7): their files (no user data) and capability URLs for file content (each
+    # signed for one file, one user and an hour) must pass without a login. First match wins.
+    - domain: files.example.com
+      resources:
+        - "^/api/v1/plugins/[^/]+/[^/]+/assets/"
+        - "^/api/v1/fs/cap([?].*)?$"
+      policy: bypass
+    # one_factor: user name and password. two_factor is stronger and recommended once you have
+    # registered a second factor (TOTP or WebAuthn) for every user.
+    - domain: files.example.com
+      policy: one_factor
+
+session:
+  cookies:
+    - domain: example.com
+      authelia_url: https://auth.example.com
+      default_redirection_url: https://files.example.com
+
+regulation:
+  max_retries: 5
+  find_time: 2m
+  ban_time: 10m
+
+storage:
+  local:
+    path: /data/db.sqlite3
+
+notifier:
+  # Writes would-be e-mails to a file instead of sending them; configure SMTP for real mail.
+  filesystem:
+    filename: /data/notification.txt

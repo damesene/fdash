@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
-import type { UserSettingsDto } from "@fdash/contracts";
-import { DEFAULT_DEVICE_SETTINGS } from "@fdash/web-core";
+import type { UserSettingsDto } from "@fdash-app/contracts";
+import { DEFAULT_DEVICE_SETTINGS } from "@fdash-app/web-core";
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SettingsDraft } from "../features/settings/settings-draft.ts";
@@ -20,6 +20,7 @@ const settings: UserSettingsDto = {
   defaultSort: { key: "name", dir: "asc" },
   showHidden: false,
   actionBar: { browsing: [], selection: [] },
+  defaultViewers: {},
 };
 
 describe("SettingsDialog, this device (M4)", () => {
@@ -34,6 +35,8 @@ describe("SettingsDialog, this device (M4)", () => {
         onClose={() => undefined}
         onOpenShortcuts={() => undefined}
         onOpenActionBar={() => undefined}
+        onOpenPlugins={() => undefined}
+        onOpenFileTypes={() => undefined}
       />,
     );
     const save = screen.getByRole("button", { name: "Save" });
@@ -48,6 +51,37 @@ describe("SettingsDialog, this device (M4)", () => {
     expect(onSave).toHaveBeenCalledWith({}, { ...DEFAULT_DEVICE_SETTINGS, layout: "single", input: "touch" });
   });
 
+  it("offers the Right button only in the Total Commander mouse mode and saves it", () => {
+    const onSave = vi.fn();
+    renderWithApp(
+      <SettingsDialog
+        settings={settings}
+        deviceSettings={DEFAULT_DEVICE_SETTINGS}
+        saving={false}
+        onSave={onSave}
+        onClose={() => undefined}
+        onOpenShortcuts={() => undefined}
+        onOpenActionBar={() => undefined}
+        onOpenPlugins={() => undefined}
+        onOpenFileTypes={() => undefined}
+      />,
+    );
+    const device = screen.getByRole("group", { name: "This device" });
+    const rightButton = within(device).getByRole("combobox", { name: "Right button" });
+    expect(rightButton).toHaveProperty("value", "marks");
+    expect(rightButton).toHaveProperty("disabled", false);
+    fireEvent.change(within(device).getByRole("combobox", { name: "Mouse selection" }), {
+      target: { value: "standard" },
+    });
+    expect(rightButton).toHaveProperty("disabled", true);
+    fireEvent.change(within(device).getByRole("combobox", { name: "Mouse selection" }), {
+      target: { value: "totalCommander" },
+    });
+    fireEvent.change(rightButton, { target: { value: "menu" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(onSave).toHaveBeenCalledWith({}, { ...DEFAULT_DEVICE_SETTINGS, rightButton: "menu" });
+  });
+
   it("hands its unsaved edits to the pages it opens and shows them again (M4-10)", () => {
     const onOpenShortcuts = vi.fn<(draft: SettingsDraft) => void>();
     renderWithApp(
@@ -59,6 +93,8 @@ describe("SettingsDialog, this device (M4)", () => {
         onClose={() => undefined}
         onOpenShortcuts={onOpenShortcuts}
         onOpenActionBar={() => undefined}
+        onOpenPlugins={() => undefined}
+        onOpenFileTypes={() => undefined}
       />,
     );
     fireEvent.change(screen.getByRole("combobox", { name: "Theme" }), { target: { value: "dark" } });
@@ -78,6 +114,8 @@ describe("SettingsDialog, this device (M4)", () => {
         onClose={() => undefined}
         onOpenShortcuts={() => undefined}
         onOpenActionBar={() => undefined}
+        onOpenPlugins={() => undefined}
+        onOpenFileTypes={() => undefined}
         draft={draft}
       />,
     );

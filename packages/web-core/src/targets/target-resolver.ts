@@ -4,7 +4,7 @@
  * "ask" (the app opens the folder picker). A target is never guessed silently: when the other
  * panel shows no folder (the roots overview) the answer is "ask" too.
  */
-import type { VfsPathDto } from "@fdash/contracts";
+import type { VfsPathDto } from "@fdash-app/contracts";
 import type { Layout } from "../layout/layout-policy.ts";
 import { activeTab, type PanelIndex, type WorkspaceState } from "../workspace/workspace-state.ts";
 

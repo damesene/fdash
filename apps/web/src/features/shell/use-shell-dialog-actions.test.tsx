@@ -1,11 +1,13 @@
 // @vitest-environment happy-dom
-import type { UserSettingsDto } from "@fdash/contracts";
-import { DEFAULT_DEVICE_SETTINGS } from "@fdash/web-core";
-import { act, renderHook } from "@testing-library/react";
+import type { UserSettingsDto } from "@fdash-app/contracts";
+import { DEFAULT_DEVICE_SETTINGS } from "@fdash-app/web-core";
+import { act, cleanup, renderHook } from "@testing-library/react";
 import type { TFunction } from "i18next";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import type { SettingsDraft } from "../settings/settings-draft.ts";
 import { useShellDialogActions } from "./use-shell-dialog-actions.ts";
+
+afterEach(cleanup);
 
 type Options = Parameters<typeof useShellDialogActions>[0];
 
@@ -20,6 +22,7 @@ const shown: UserSettingsDto = {
   defaultSort: { key: "name", dir: "asc" },
   showHidden: false,
   actionBar: { browsing: [], selection: [] },
+  defaultViewers: {},
 };
 const draft: SettingsDraft = {
   shown,
@@ -33,15 +36,14 @@ const draft: SettingsDraft = {
 function setup() {
   const options = {
     t: ((key: string) => key) as unknown as TFunction,
-    store: {} as Options["store"],
     // A save that succeeds at once.
     save: {
       mutate: (_patch: unknown, callbacks: { onSuccess: (result: { outcome: string }) => void }) =>
         callbacks.onSuccess({ outcome: "saved" }),
     } as unknown as Options["save"],
-    userData: {} as Options["userData"],
     saveDeviceSettings: () => undefined,
     setNotice: () => undefined,
+    pickFiles: async () => [],
   } satisfies Options;
   return renderHook(() => useShellDialogActions(options));
 }

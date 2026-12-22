@@ -1,5 +1,5 @@
 import { readdir, rename, unlink } from "node:fs/promises";
-import { type DomainError, domainError, err, ok, type Result, type VfsPath } from "@fdash/domain";
+import { type DomainError, domainError, err, ok, type Result, type VfsPath } from "@fdash-app/domain";
 import { createError, fsError } from "./fs-error.ts";
 import type { Location } from "./location.ts";
 import { lstatOrUndefined } from "./lstat-or-undefined.ts";

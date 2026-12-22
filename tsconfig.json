@@ -4,6 +4,7 @@
     { "path": "packages/domain" },
     { "path": "packages/application" },
     { "path": "packages/contracts" },
+    { "path": "packages/core-api" },
     { "path": "packages/adapters-node" },
     { "path": "packages/job-runtime" },
     { "path": "packages/plugin-sdk" },
@@ -13,7 +14,13 @@
     { "path": "apps/worker" },
     { "path": "apps/plugin-host" },
     { "path": "apps/web" },
+    { "path": "plugins/checksum" },
+    { "path": "plugins/archive-zip" },
+    { "path": "plugins/text-viewer" },
+    { "path": "plugins/image-viewer" },
+    { "path": "plugins/pdf-viewer" },
     { "path": "e2e" },
-    { "path": "tooling/architecture" }
+    { "path": "tooling/architecture" },
+    { "path": "tooling/wit-codegen" }
   ]
 }

@@ -8,7 +8,7 @@ import {
   type RootId,
   type RootKey,
   type VfsPath,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 import type { RootRegistry } from "../ports/root-registry.ts";
 import type { VfsProvider } from "../ports/vfs-provider.ts";
 import { InMemoryVfs } from "./in-memory-vfs.ts";

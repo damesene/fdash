@@ -1,0 +1,201 @@
+#!/usr/bin/env bash
+# Checks a built fdash image (CI job "Docker image", or locally after `docker build`):
+#   1. its size stays under the budget (IMAGE_BUDGET_MB, set from the measured size plus a margin);
+#   2. it starts healthy with a read-only root filesystem, /tmp as tmpfs, no-new-privileges and
+#      PUID/PGID, the files the server and a job worker write get that owner, and a built-in
+#      plugin works in its own host process (a zip opened as a folder);
+#   3. it starts healthy with `--user` instead (no root at all, PUID/PGID ignored) and comes back
+#      after a controlled restart (exit code 75 and the restart policy, brief 8.4);
+#   4. it refuses PUID 0;
+#   5. `docker stop` ends it cleanly (exit code 0) well within Docker's 10 s timeout.
+# Everything it creates is named fdash-check-<random> and removed at the end. No host port is
+# published: requests run inside the container (node's fetch), so it never collides with anything.
+#
+# Usage: tooling/docker/check-image.sh <image> [summary-file]
+set -euo pipefail
+
+# Measured 2026-12-21: 284 MB (base node:26-slim 254 MB, fdash 30 MB). The margin allows normal
+# growth of dependencies and the web bundle; reinstalling dev or web packages (about +390 MB) fails.
+IMAGE_BUDGET_MB=320
+# Seconds from `docker run` to the health status "healthy"; measured about 1.5 s.
+HEALTHY_BUDGET_S=20
+# `docker stop` sends SIGTERM and kills after 10 s; a clean stop must be far quicker.
+STOP_BUDGET_S=5
+
+# A zip holding inside.txt, opened by the built-in archive-zip plugin.
+ZIP_BASE64="UEsDBBQAAAAIAAqllV0YAS6eFQAAABMAAAAKAAAAaW5zaWRlLnR4dMtIzcnJV0grys9VKMlIVajKLOACAFBLAQIUAxQAAAAIAAqllV0YAS6eFQAAABMAAAAKAAAAAAAAAAAAAACAAQAAAABpbnNpZGUudHh0UEsFBgAAAAABAAEAOAAAAD0AAAAAAA=="
+
+IMAGE="${1:?usage: check-image.sh <image> [summary-file]}"
+SUMMARY="${2:-/dev/null}"
+PREFIX="fdash-check-$RANDOM$RANDOM"
+CONFIG="$PREFIX-config"
+DATA="$PREFIX-data"
+failures=0
+
+cleanup() {
+  docker rm -f "$PREFIX-a" "$PREFIX-b" "$PREFIX-c" >/dev/null 2>&1 || true
+  docker volume rm "$CONFIG" "$DATA" >/dev/null 2>&1 || true
+}
+trap cleanup EXIT
+
+fail() {
+  echo "FAIL: $*" >&2
+  failures=$((failures + 1))
+}
+
+# Runs JavaScript inside a container (the image has no curl): `in_container <name> <script>`.
+in_container() {
+  local name="$1" script="$2"
+  shift 2
+  docker exec "$name" node -e "$script" "$@"
+}
+
+wait_healthy() {
+  local name="$1" started="$2" status
+  for _ in $(seq 1 $((HEALTHY_BUDGET_S * 4))); do
+    status="$(docker inspect -f '{{.State.Health.Status}}' "$name")"
+    if [ "$status" = healthy ]; then
+      echo $(( ($(date +%s%N) - started) / 1000000 ))
+      return 0
+    fi
+    if [ "$(docker inspect -f '{{.State.Running}}' "$name")" != true ]; then break; fi
+    sleep 0.25
+  done
+  docker logs "$name" >&2 || true
+  return 1
+}
+
+# ---- 1. size ----
+size_bytes="$(docker image inspect -f '{{.Size}}' "$IMAGE")"
+size_mb=$((size_bytes / 1000 / 1000))
+echo "Image $IMAGE: $size_mb MB (budget $IMAGE_BUDGET_MB MB)"
+docker history --format '{{.Size}}\t{{.CreatedBy}}' "$IMAGE" | grep -v '^0B' | cut -c1-110
+[ "$size_mb" -le "$IMAGE_BUDGET_MB" ] || fail "image is $size_mb MB, over the budget of $IMAGE_BUDGET_MB MB"
+
+# ---- 2. hardened start with PUID/PGID ----
+docker volume create "$CONFIG" >/dev/null
+docker volume create "$DATA" >/dev/null
+# The data root belongs to the user fdash runs as, as it would on a real host.
+docker run --rm -v "$DATA:/data" --entrypoint chown "$IMAGE" 1234:2345 /data
+started="$(date +%s%N)"
+docker run -d --name "$PREFIX-a" --read-only --tmpfs /tmp --security-opt no-new-privileges \
+  -e PUID=1234 -e PGID=2345 -e FDASH_ROOTS=data=/data \
+  -v "$CONFIG:/config" -v "$DATA:/data" "$IMAGE" >/dev/null
+if healthy_ms="$(wait_healthy "$PREFIX-a" "$started")"; then
+  echo "Healthy after $healthy_ms ms (read-only root, PUID 1234, PGID 2345)"
+  owner="$(docker exec "$PREFIX-a" sh -c 'grep -E "^(Uid|Gid):" /proc/1/status | cut -f2 | tr "\n" " "')"
+  [ "$owner" = "1234 2345 " ] || fail "the server runs as uid/gid '$owner', not 1234 2345"
+  [ "$(docker exec "$PREFIX-a" stat -c %u:%g /config/fdash.db)" = 1234:2345 ] \
+    || fail "/config/fdash.db is not owned by 1234:2345"
+  # A file written by the server (upload) and a folder written by a job worker (mkdir job).
+  in_container "$PREFIX-a" '
+    const base = "http://127.0.0.1:8080/api/v1";
+    const headers = { "X-Fdash": "1", Origin: "http://127.0.0.1:8080", "Content-Type": "application/json" };
+    const call = async (method, path, body) => {
+      const response = await fetch(base + path, { method, headers, body });
+      if (!response.ok) throw new Error(`${method} ${path}: ${response.status} ${await response.text()}`);
+      return response.json();
+    };
+    (async () => {
+      await call("PUT", "/fs/upload?dir=%2Fdata&name=uploaded.txt", "hello");
+      const plan = await call("POST", "/plans/mkdir", JSON.stringify({ parent: { rootId: "data", segments: [] }, name: "made-by-job" }));
+      let job = await call("POST", "/jobs", JSON.stringify({ planId: plan.id }));
+      for (let i = 0; i < 100 && !["succeeded", "failed", "cancelled"].includes(job.status); i += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        job = await call("GET", `/jobs/${job.id}`);
+      }
+      if (job.status !== "succeeded") throw new Error(`mkdir job ended ${job.status}`);
+      // A built-in plugin in its own host process (Node permission model): open a zip as a folder.
+      const zip = Buffer.from(process.argv[1], "base64");
+      await call("PUT", "/fs/upload?dir=%2Fdata&name=check.zip", zip);
+      await call("POST", "/mounts", JSON.stringify({ source: { rootId: "data", segments: ["check.zip"] } }));
+      const inside = await call("GET", `/fs/list?path=${encodeURIComponent("/data/check.zip//archive-zip.zip:/")}`);
+      if (!inside.entries.some((entry) => entry.displayName === "inside.txt")) {
+        throw new Error(`the zip lists ${JSON.stringify(inside.entries)}`);
+      }
+    })().catch((error) => { console.error(String(error)); process.exit(1); });
+  ' "$ZIP_BASE64" || fail "upload, mkdir job or zip plugin failed"
+  for written in /data/uploaded.txt /data/made-by-job; do
+    [ "$(docker exec "$PREFIX-a" stat -c %u:%g "$written" 2>/dev/null)" = 1234:2345 ] \
+      || fail "$written is not owned by 1234:2345"
+  done
+  stop_started="$(date +%s%N)"
+  docker stop "$PREFIX-a" >/dev/null
+  stop_ms=$(( ($(date +%s%N) - stop_started) / 1000000 ))
+  exit_code="$(docker inspect -f '{{.State.ExitCode}}' "$PREFIX-a")"
+  echo "docker stop took $stop_ms ms, exit code $exit_code"
+  [ "$exit_code" = 0 ] || fail "the server exited with $exit_code on SIGTERM"
+  [ "$stop_ms" -le $((STOP_BUDGET_S * 1000)) ] || fail "docker stop took $stop_ms ms (budget ${STOP_BUDGET_S} s)"
+else
+  fail "the container did not become healthy within ${HEALTHY_BUDGET_S} s"
+  healthy_ms="-"
+  stop_ms="-"
+fi
+
+# ---- 3. --user instead of PUID/PGID, and a controlled restart ----
+started="$(date +%s%N)"
+docker run -d --name "$PREFIX-b" --read-only --tmpfs /tmp --user 1234:2345 --cap-drop ALL \
+  --restart unless-stopped \
+  -e FDASH_ROOTS=data=/data -v "$CONFIG:/config" -v "$DATA:/data" "$IMAGE" >/dev/null
+if user_ms="$(wait_healthy "$PREFIX-b" "$started")"; then
+  echo "Healthy after $user_ms ms with --user 1234:2345 and no capabilities"
+  # A controlled restart (brief 8.4) exits with code 75; the restart policy starts the container
+  # again, and the server answers with a new start id. The request runs inside the container that
+  # restarts, so Docker may end it before it prints the answer: the restart is proven by the restart
+  # count and a new start id, and the request fails only when the server refuses it.
+  start_id_script='
+    fetch("http://127.0.0.1:8080/api/v1/system/restart", { headers: { "X-Fdash": "1" } })
+      .then((response) => response.json())
+      .then((view) => process.stdout.write(view.startId))
+      .catch((error) => { console.error(String(error)); process.exit(1); });
+  '
+  start_before="$(in_container "$PREFIX-b" "$start_id_script" || true)"
+  refused="$(in_container "$PREFIX-b" '
+    const base = "http://127.0.0.1:8080/api/v1";
+    const headers = { "X-Fdash": "1", Origin: "http://127.0.0.1:8080", "Content-Type": "application/json" };
+    fetch(base + "/system/restart", { method: "POST", headers, body: JSON.stringify({ mode: "now" }) })
+      .then(async (response) => {
+        if (!response.ok) process.stdout.write(`refused: ${response.status} ${await response.text()}`);
+      })
+      .catch(() => undefined);
+  ' 2>/dev/null || true)"
+  [ -z "$refused" ] || fail "the restart request was $refused"
+  restarted=no
+  for _ in $(seq 1 120); do
+    if [ "$(docker inspect -f '{{.RestartCount}}' "$PREFIX-b")" -ge 1 ]; then restarted=yes; break; fi
+    sleep 0.25
+  done
+  if [ "$restarted" = yes ] && wait_healthy "$PREFIX-b" "$(date +%s%N)" >/dev/null; then
+    start_after="$(in_container "$PREFIX-b" "$start_id_script" || true)"
+    if [ -n "$start_before" ] && [ -n "$start_after" ] && [ "$start_before" != "$start_after" ]; then
+      echo "Restarted after a controlled restart (exit code 75) and healthy again with a new start id"
+    else
+      fail "the restarted server has no new start id (before '$start_before', after '$start_after')"
+    fi
+  else
+    fail "the container did not come back after a controlled restart"
+  fi
+else
+  fail "the container started with --user did not become healthy"
+fi
+
+# ---- 4. PUID 0 is refused ----
+docker run --name "$PREFIX-c" -e PUID=0 "$IMAGE" >/dev/null 2>&1 || true
+refused="$(docker inspect -f '{{.State.ExitCode}}' "$PREFIX-c")"
+[ "$refused" = 64 ] || fail "PUID=0 was not refused (exit code $refused)"
+
+{
+  echo "### Docker image"
+  echo
+  echo "| Check | Value | Budget |"
+  echo "| --- | --- | --- |"
+  echo "| Image size | $size_mb MB | $IMAGE_BUDGET_MB MB |"
+  echo "| Run to healthy (read-only root, PUID/PGID) | $healthy_ms ms | ${HEALTHY_BUDGET_S} s |"
+  echo "| docker stop | $stop_ms ms | ${STOP_BUDGET_S} s |"
+} >> "$SUMMARY"
+
+if [ "$failures" -gt 0 ]; then
+  echo "$failures check(s) failed" >&2
+  exit 1
+fi
+echo "All image checks passed"

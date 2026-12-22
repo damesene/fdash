@@ -185,6 +185,14 @@ describe("selection", () => {
     expect(apply(state, { type: "select", names: [], mode: "replace", tabId: "gone" })).toBe(state);
   });
 
+  it("moves the cursor of the tab named, not the active one, and ignores a tab gone", () => {
+    const state = apply(initial, { type: "setCursor", name: "a" }, { type: "focusPanel", panel: 1 });
+    const moved = apply(state, { type: "setCursor", name: "z", tabId: "l1" });
+    expect(moved.panels[0].tabs[0]?.cursor).toBe("z");
+    expect(activeTab(moved).cursor).toBe(activeTab(state).cursor);
+    expect(apply(state, { type: "setCursor", name: "z", tabId: "gone" })).toBe(state);
+  });
+
   it("drops names that no longer exist", () => {
     const state = apply(
       initial,

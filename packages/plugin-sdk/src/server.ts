@@ -1,28 +1,36 @@
 /**
- * Server entry of the plugin SDK (runs in a plugin host process and, for VFS providers and plugin
- * operations, in job workers). M0 skeleton: the API version, the manifest type and the M5 draft
- * runtime interfaces, which are types in `@fdash/contracts`.
+ * Server entry of the plugin SDK (runs in a plugin host process, in a job worker for tasks and in a
+ * plugin sandbox for VFS providers and operations). The runtime interface plugins program against
+ * is generated from the WIT in `@fdash-app/contracts` (ADR-0023) and re-exported here as types; nothing
+ * in it is Node-specific (`tooling/architecture/src/plugin-sdk-neutral.test.ts`).
  */
 
 export type {
-  MountedVfs,
   PluginAbortSignal,
-  PluginInputFs,
   PluginManifest,
-  PluginOperationContext,
-  PluginOperationImplementation,
-  PluginOutputStream,
-  PluginVfsEntry,
-  RandomAccessSource,
-  VfsProviderImplementation,
-} from "@fdash/contracts";
+  PluginModule,
+  PluginRuntimeServices,
+} from "@fdash-app/contracts";
 export {
   missingCapabilities,
   PLUGIN_CAPABILITIES,
-  type PluginCaller,
   type PluginCapability,
-  type PluginHelloReply,
-  type PluginHostHello,
-  type PluginKvScope,
-} from "@fdash/contracts";
+} from "@fdash-app/contracts";
+export {
+  actions,
+  type CallContext,
+  type CallKv,
+  type ColumnHandler,
+  type CommandHandler,
+  definePlugin,
+  type PluginDefinition,
+  type TaskContext,
+  type TaskFiles,
+  type TaskHandler,
+} from "./define-plugin.ts";
+export type * from "./generated/runtime-types.ts";
+export type { OperationContext, OperationHandler, OperationOutputs } from "./operation-support.ts";
+export { pluginError } from "./plugin-error.ts";
+export type { TaskHttp, TaskHttpRequest, TaskHttpResponse } from "./task-http.ts";
 export { PLUGIN_API_STABILITY, PLUGIN_API_VERSION } from "./version.ts";
+export type { MountedFolder, VfsProviderDefinition, VfsSource } from "./vfs-support.ts";

@@ -1,15 +1,18 @@
-import { type EntryDto, formatPathText, type RootDto } from "@fdash/contracts";
+import { type EntryDto, formatPathText, type RootDto } from "@fdash-app/contracts";
 import {
   activeTab,
   type CoreClient,
   entryRows,
+  itemCount,
+  type ListingNarrowing,
+  narrowView,
   type Row,
   rootRows,
   type TabState,
   viewEntries,
   type WorkspaceState,
   withParentRow,
-} from "@fdash/web-core";
+} from "@fdash-app/web-core";
 import { useQuery } from "@tanstack/react-query";
 import { type RefObject, useMemo, useRef } from "react";
 import { CoreCallError, callValue } from "../core-call.ts";
@@ -27,10 +30,23 @@ export interface PanelView {
   readonly total: number;
   /** A request for the listing is running (also a refresh of a shown one). */
   readonly fetching: boolean;
+  /**
+   * The view is narrowed (type to filter): `of` counts the items without the narrowing ("12 of
+   * 340 items"), `null` while the whole listing has not arrived. `null` when nothing narrows it.
+   */
+  readonly narrowed: { readonly of: number | null } | null;
 }
+
+/** How a tab's view is narrowed (a module such as the filter decides), `null` for no narrowing. */
+export type NarrowingOf = (tab: TabState) => ListingNarrowing | null;
+
+const NO_NARROWING: NarrowingOf = () => null;
 
 export const rootsQueryKey = ["roots"] as const;
 export const listingQueryKey = (text: string) => ["listing", text] as const;
+/** A listing narrowed by the core (`filter`); under `listingQueryKey`, so live events refresh it. */
+const filteredListingQueryKey = (text: string, filter: string) =>
+  ["listing", text, "filter", filter] as const;
 
 export function useRoots() {
   const client = useCoreClient();
@@ -40,13 +56,24 @@ export function useRoots() {
   });
 }
 
-/** A whole folder listing (`text` form), hidden entries included; pages are joined. */
-export async function fetchListing(client: CoreClient, text: string): Promise<readonly EntryDto[]> {
+/**
+ * A whole folder listing (`text` form), hidden entries included; pages are joined. With `filter`
+ * only the entries whose names match it (the core filters before paging).
+ */
+export async function fetchListing(
+  client: CoreClient,
+  text: string,
+  filter?: string,
+): Promise<readonly EntryDto[]> {
   const entries: EntryDto[] = [];
   let cursor: string | undefined;
   for (;;) {
     const page = await callValue(
-      client.listDirectory(text, { showHidden: true, ...(cursor === undefined ? {} : { cursor }) }),
+      client.listDirectory(text, {
+        showHidden: true,
+        ...(cursor === undefined ? {} : { cursor }),
+        ...(filter === undefined ? {} : { filter }),
+      }),
     );
     entries.push(...page.entries);
     if (page.complete || page.cursor === undefined) return entries;
@@ -57,8 +84,16 @@ export async function fetchListing(client: CoreClient, text: string): Promise<re
 /**
  * What a tab shows: the roots overview, or a folder's listing. Hidden entries are always fetched and
  * filtered here, so toggling them needs no request; pages of a large listing are joined.
+ *
+ * A narrowed tab (type to filter) filters the listing here while the client holds all of it; until
+ * then the core filters (`GET /fs/list?filter=`), so a folder still loading shows its matches. Live
+ * events refresh both under the `listing` key.
  */
-export function usePanelView(tab: TabState, collator: Intl.Collator): PanelView {
+export function usePanelView(
+  tab: TabState,
+  collator: Intl.Collator,
+  narrowing: ListingNarrowing | null = null,
+): PanelView {
   const client = useCoreClient();
   const roots = useRoots();
   const text = tab.location === null ? null : formatPathText(tab.location);
@@ -67,16 +102,31 @@ export function usePanelView(tab: TabState, collator: Intl.Collator): PanelView 
     enabled: text !== null,
     queryFn: () => (text === null ? Promise.resolve([]) : fetchListing(client, text)),
   });
-  const source = tab.location === null ? roots : listing;
+  const serverFilter = narrowing?.serverFilter ?? "";
+  const filtered = useQuery({
+    queryKey: filteredListingQueryKey(text ?? "", serverFilter),
+    enabled: text !== null && narrowing !== null && listing.data === undefined,
+    queryFn: () => (text === null ? Promise.resolve([]) : fetchListing(client, text, serverFilter)),
+  });
+  // The core's filtered listing stands in only while the whole one has not arrived.
+  const byCore = narrowing !== null && listing.data === undefined && filtered.data !== undefined;
+  const source = tab.location === null ? roots : byCore ? filtered : listing;
   const all = useMemo(
-    () => (tab.location === null ? rootRows(roots.data ?? []) : entryRows(listing.data ?? [])),
-    [tab.location, roots.data, listing.data],
+    () =>
+      tab.location === null
+        ? rootRows(roots.data ?? [])
+        : entryRows((byCore ? filtered.data : listing.data) ?? []),
+    [tab.location, roots.data, listing.data, filtered.data, byCore],
   );
-  const loaded = tab.location === null ? roots.data !== undefined : listing.data !== undefined;
-  const rows = useMemo(() => {
+  const loaded = source.data !== undefined;
+  const whole = useMemo(() => {
     const entries = viewEntries(all, { sort: tab.sort, showHidden: tab.showHidden, collator });
     return loaded ? withParentRow(entries, tab.location) : entries;
   }, [all, tab.sort, tab.showHidden, collator, loaded, tab.location]);
+  const rows = useMemo(
+    () => (narrowing === null || byCore ? whole : narrowView(whole, narrowing)),
+    [whole, narrowing, byCore],
+  );
   const error = source.error instanceof CoreCallError ? source.error : undefined;
   return {
     status: source.isPending ? "loading" : source.isError ? "error" : "ready",
@@ -86,6 +136,7 @@ export function usePanelView(tab: TabState, collator: Intl.Collator): PanelView 
     rows,
     total: all.length,
     fetching: source.isFetching,
+    narrowed: narrowing === null ? null : { of: byCore ? null : itemCount(whole) },
   };
 }
 
@@ -96,13 +147,15 @@ export function usePanelView(tab: TabState, collator: Intl.Collator): PanelView 
 export function usePanelViews(
   workspace: WorkspaceState,
   collator: Intl.Collator,
+  narrowingOf: NarrowingOf = NO_NARROWING,
 ): {
   readonly views: readonly [PanelView, PanelView];
   readonly rowsRef: RefObject<readonly [readonly Row[], readonly Row[]]>;
 } {
+  const tabs = [activeTab(workspace, 0), activeTab(workspace, 1)] as const;
   const views = [
-    usePanelView(activeTab(workspace, 0), collator),
-    usePanelView(activeTab(workspace, 1), collator),
+    usePanelView(tabs[0], collator, narrowingOf(tabs[0])),
+    usePanelView(tabs[1], collator, narrowingOf(tabs[1])),
   ] as const;
   const rowsRef = useRef<readonly [readonly Row[], readonly Row[]]>([views[0].rows, views[1].rows]);
   rowsRef.current = [views[0].rows, views[1].rows];

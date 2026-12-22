@@ -1,13 +1,14 @@
 {
-  "name": "@fdash/worker",
+  "name": "@fdash-app/worker",
   "version": "0.0.0",
+  "license": "AGPL-3.0-or-later",
   "private": true,
   "description": "Entry point of a job worker process.",
   "type": "module",
   "main": "./dist/main.js",
   "dependencies": {
-    "@fdash/contracts": "workspace:*",
-    "@fdash/adapters-node": "workspace:*",
-    "@fdash/job-runtime": "workspace:*"
+    "@fdash-app/contracts": "workspace:*",
+    "@fdash-app/adapters-node": "workspace:*",
+    "@fdash-app/job-runtime": "workspace:*"
   }
 }

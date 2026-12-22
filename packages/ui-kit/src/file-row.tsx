@@ -5,19 +5,23 @@ import { type FileIconType, FileTypeIcon } from "./file-type-icon.tsx";
 /** How a click was made: a finger taps, a mouse or pen clicks (brief 11.3: per event). */
 /** One entry of a file list, formatted for display. */
 export interface FileListRow {
-  /** Stable key of the entry (unique in the list). */
-  readonly key: string;
+  /** Stable id of the entry (unique in the list). */
+  readonly id: string;
   readonly name: string;
   readonly ext: string;
   readonly size: string;
   readonly modified: string;
   readonly kind: "root" | "parent" | "directory" | "file" | "symlink" | "other";
-  /** The type icon of a two-line row. */
+  /** The type icon of the row: the core's kind of item. */
   readonly icon: FileIconType;
+  /** A file type's own icon from its plugin (sanitised SVG, drawn as a mask; OQ-7). */
+  readonly iconSvg?: string;
   /** Direct children of a folder, formatted; shown as "(N)" on a two-line row. Absent: unknown. */
   readonly count?: string;
   readonly selected: boolean;
   readonly hidden: boolean;
+  /** Texts of the list's extra columns (`FileListProps.extraColumns`), in their order. */
+  readonly extra?: readonly string[];
   /** Read out after the name, e.g. "read-only" for a root. */
   readonly description?: string;
   /** The accessible name when it is not the visible name (the parent row: `..` is "Parent folder"). */
@@ -38,7 +42,8 @@ export interface RowClick {
 }
 
 /** The columns of the details list (header and rows share them). */
-export const DETAILS_COLUMNS = "grid grid-cols-[minmax(0,1fr)_4rem_6rem_9rem] items-center";
+/** The details grid: `--list-columns` is set by the list (the fixed columns and any extra ones). */
+export const DETAILS_COLUMNS = "grid grid-cols-(--list-columns) items-center";
 
 const CELL = "min-w-0 truncate pr-2";
 
@@ -143,17 +148,27 @@ function cursorState(cursor: RowCursor): string | false {
   );
 }
 
+function rowIconProps(row: FileListRow) {
+  return row.iconSvg === undefined ? { type: row.icon } : { type: row.icon, svg: row.iconSvg };
+}
+
 function DetailsContent({ row }: { readonly row: FileListRow }) {
   return (
     <>
       <span className={cn(CELL, "flex items-center gap-1.5")}>
         {/* The file type icon, as in the two-line rows, at the size of the compact rows. */}
-        <FileTypeIcon type={row.icon} className="size-(--fd-icon-size)" />
+        <FileTypeIcon {...rowIconProps(row)} className="size-(--fd-icon-size)" />
         <span className="min-w-0 truncate">{row.name}</span>
       </span>
       <span className={CELL}>{row.ext}</span>
       <span className={cn(CELL, "text-right")}>{row.size}</span>
       <span className={CELL}>{row.modified}</span>
+      {row.extra?.map((text, column) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: the cells follow the list's extra columns, by position.
+        <span key={column} className={CELL}>
+          {text}
+        </span>
+      ))}
     </>
   );
 }
@@ -169,7 +184,7 @@ function TwoLineContent({
   return (
     <>
       <IconTarget onClick={onIconClick}>
-        <FileTypeIcon type={row.icon} />
+        <FileTypeIcon {...rowIconProps(row)} />
       </IconTarget>
       <span className="grid min-w-0 flex-1 leading-tight">
         <span className="truncate text-name">{row.name}</span>
@@ -213,6 +228,14 @@ export function fileListRowAt(element: Element | null): number | null {
   const option = element?.closest('[role="option"]');
   const position = Number(option?.getAttribute("aria-posinset"));
   return Number.isInteger(position) && position > 0 ? position - 1 : null;
+}
+
+/**
+ * The scrolling list of the file list inside `container`, which a drag scrolls near its top and
+ * bottom edges; `null` when there is none.
+ */
+export function fileListViewportIn(container: Element): HTMLElement | null {
+  return container.querySelector<HTMLElement>('[role="listbox"]');
 }
 
 /** A click's pointer: browsers send clicks as `PointerEvent`s with `pointerType`; others are a mouse. */

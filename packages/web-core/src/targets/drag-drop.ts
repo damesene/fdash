@@ -2,7 +2,7 @@
  * Drag to tab and to the other panel (brief 11.5, 11.7 item 8): what a drag carries and where a
  * drop goes. The app's drag layer only reports the pressed row and the drop target.
  */
-import type { VfsPathDto } from "@fdash/contracts";
+import type { VfsPathDto } from "@fdash-app/contracts";
 import type { ActionItem } from "../commands/file-commands.ts";
 import { isEntryRow, type Row } from "../listing/listing-view.ts";
 import { markedRows } from "../listing/target-rows.ts";
@@ -27,28 +27,6 @@ export type DropTarget =
       readonly name: EntryNameDto;
       readonly index: number;
     };
-
-const isPanel = (value: unknown): value is PanelIndex => value === 0 || value === 1;
-
-const isName = (value: unknown): value is EntryNameDto =>
-  typeof value === "string" ||
-  (typeof value === "object" && value !== null && "bytes" in value && typeof value.bytes === "string");
-
-export function isDropTarget(value: unknown): value is DropTarget {
-  if (typeof value !== "object" || value === null || !("kind" in value)) return false;
-  if (value.kind === "tab") return "tabId" in value && typeof value.tabId === "string";
-  if (value.kind === "row") {
-    return (
-      "panel" in value &&
-      isPanel(value.panel) &&
-      "name" in value &&
-      isName(value.name) &&
-      "index" in value &&
-      Number.isInteger(value.index)
-    );
-  }
-  return value.kind === "panel" && "panel" in value && isPanel(value.panel);
-}
 
 export interface DragPayload {
   /** The folder the items are dragged from. */
@@ -98,4 +76,13 @@ export function dragPayload(tab: TabState, rows: readonly Row[], index: number |
     items: chosen.map((item) => ({ path: item.path, displayName: item.displayName })),
     single: inSelection ? null : row.name,
   };
+}
+
+/**
+ * Whether the list under the pointer scrolls while a drag nears its top or bottom edge (owner
+ * decision 2026-12-21): a finger's drag stays in the list it started in and reaches rows off
+ * screen that way; the mouse keeps the desktop behaviour.
+ */
+export function scrollsAtEdges(pointer: "mouse" | "touch"): boolean {
+  return pointer === "touch";
 }

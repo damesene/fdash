@@ -3,6 +3,8 @@ import { cva, type VariantProps } from "class-variance-authority";
 import type { ButtonHTMLAttributes, Ref } from "react";
 import { cn } from "./cn.ts";
 import { HIT_AREA } from "./hit-area.ts";
+import { PRESS_FEEDBACK } from "./press-feedback.ts";
+import { NO_DRAG_REGION } from "./window-region.ts";
 
 /** Classes of a button by variant and size; also used by toolbar buttons and menu items. */
 export const buttonVariants = cva(
@@ -12,6 +14,9 @@ export const buttonVariants = cva(
     "outline-none focus-visible:ring-2 focus-visible:ring-accent",
     "disabled:pointer-events-none disabled:opacity-50 aria-disabled:opacity-50",
     HIT_AREA,
+    PRESS_FEEDBACK,
+    // Clickable inside the window's title bar (the header, `TitleBar`).
+    NO_DRAG_REGION,
   ],
   {
     variants: {
@@ -29,6 +34,11 @@ export const buttonVariants = cva(
         item: "min-h-control w-full justify-start px-2 py-1 text-left whitespace-normal wrap-anywhere",
         /** Fills a cell of a bar (function keys, action bar). */
         bar: "h-control min-w-0 flex-1 rounded-none",
+        /**
+         * Fills the height of a status line (owner decision 2026-12-21: a low line, its buttons
+         * wide rather than tall); the press area is the button itself, never past the line.
+         */
+        line: "h-auto min-h-0 self-stretch rounded-none px-1.5 py-0 after:content-none [&_svg]:size-[1lh]",
       },
     },
     defaultVariants: { variant: "default", size: "md" },
@@ -50,5 +60,6 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 export function Button({ variant, size, asChild = false, className, type, ...props }: ButtonProps) {
   const classes = cn(buttonVariants({ variant, size }), className);
   if (asChild) return <Slot className={classes} {...props} />;
-  return <button type={type ?? "button"} className={classes} {...props} />;
+  // The variant is also an attribute: a dialog finds its primary action by it (`dialog-primary.ts`).
+  return <button type={type ?? "button"} data-variant={variant} className={classes} {...props} />;
 }

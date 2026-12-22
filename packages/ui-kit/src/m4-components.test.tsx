@@ -19,9 +19,9 @@ describe("ActionBar", () => {
       <ActionBar
         label="Actions"
         buttons={[
-          { key: "entry.copy", label: "Copy", icon: "copy", enabled: true },
-          { key: "entry.delete", label: "Delete", icon: "delete", enabled: false },
-          { key: "menu:more", label: "More", icon: "more", enabled: true, menu: true },
+          { id: "entry.copy", label: "Copy", icon: "copy", enabled: true },
+          { id: "entry.delete", label: "Delete", icon: "delete", enabled: false },
+          { id: "menu:more", label: "More", icon: "more", enabled: true, menu: true },
         ]}
         onSelect={(key) => pressed.push(key)}
       />,
@@ -40,7 +40,7 @@ describe("ActionBar", () => {
       <UiRoot input="coarse" theme="system">
         <ActionBar
           label="Actions"
-          buttons={[{ key: "menu:more", label: "More", icon: "more", enabled: true, menu: true }]}
+          buttons={[{ id: "menu:more", label: "More", icon: "more", enabled: true, menu: true }]}
           onSelect={() => undefined}
           selection={{
             doneLabel: "Done",
@@ -65,7 +65,7 @@ describe("ActionBar", () => {
     render(
       <ActionBar
         label="Actions"
-        buttons={[{ key: "entry.delete", label: "Delete", icon: "delete", enabled: true }]}
+        buttons={[{ id: "entry.delete", label: "Delete", icon: "delete", enabled: true }]}
         onSelect={(key) => pressed.push(key)}
         selection={{
           doneLabel: "Done",
@@ -100,8 +100,8 @@ describe("ActionBar slots", () => {
     onMenu: () => undefined,
   };
   const buttons = [
-    { key: "entry.copy", label: "Copy", icon: "copy" as const, enabled: true },
-    { key: "menu:more", label: "More", icon: "more" as const, enabled: true, menu: true },
+    { id: "entry.copy", label: "Copy", icon: "copy" as const, enabled: true },
+    { id: "menu:more", label: "More", icon: "more" as const, enabled: true, menu: true },
   ];
 
   it("reports how many buttons of More's width fit, less the room Done and the count take", () => {
@@ -154,12 +154,14 @@ describe("TabStrip (M4)", () => {
       <TabStrip
         label="Tabs"
         tabs={[
-          { id: "a", title: "src", locked: false },
-          { id: "b", title: "Roots", locked: false, separatorBefore: true },
+          { id: "a", label: "src", locked: false },
+          { id: "b", label: "Roots", locked: false, separatorBefore: true },
         ]}
         activeTabId="a"
         lockedLabel="locked"
         newTabLabel="New tab"
+        panelActive
+        closeLabel={(tabLabel) => `Close ${tabLabel}`}
         onActivate={(id) => events.push(`activate ${id}`)}
         onNewTab={() => events.push("new")}
         onTabPress={(id) => events.push(`press ${id}`)}
@@ -180,10 +182,12 @@ describe("TabStrip (M4)", () => {
     render(
       <TabStrip
         label="Tabs"
-        tabs={[{ id: "a", title: "src", locked: false }]}
+        tabs={[{ id: "a", label: "src", locked: false }]}
         activeTabId="a"
         lockedLabel="locked"
         newTabLabel="New tab"
+        panelActive
+        closeLabel={(tabLabel) => `Close ${tabLabel}`}
         onActivate={() => undefined}
         onNewTab={() => undefined}
         onTabPress={(id) => pressed.push(id)}

@@ -1,7 +1,28 @@
+# The build needs the workspace sources, the lockfile and the shared tooling only (Dockerfile).
+# Everything else stays out of the build context: dependencies and outputs are rebuilt, and test
+# data, documentation, local state and anything that may hold secrets never reach an image.
 **/node_modules
 **/dist
-.test-tmp
-.git
-coverage
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+**/*.crt
+**/*.p12
 *.log
+.git
+.github
+.claude
+.test-tmp
 .preview-data
+.turbo
+coverage
+deploy
+docs
+e2e
+playwright.config.ts
+spikes
+templates
+# The plugin template is a workspace project: its manifest only, so the frozen install finds it.
+!templates/plugin/package.json
+tooling/wit-rust-guest/target

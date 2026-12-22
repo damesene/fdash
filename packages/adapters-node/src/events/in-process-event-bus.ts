@@ -1,4 +1,4 @@
-import type { CoreEvent, EventPublisher, Logger, Unsubscribe } from "@fdash/application";
+import type { CoreEvent, EventPublisher, Logger, Unsubscribe } from "@fdash-app/application";
 
 export type EventListener = (event: CoreEvent) => void;
 

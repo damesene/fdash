@@ -1,0 +1,20 @@
+{
+  "name": "fdash-plugin-word-count",
+  "version": "1.0.0",
+  "license": "Apache-2.0",
+  "private": true,
+  "description": "Template for fdash plugins: counts lines and words of text files (a command, a task with a report, a viewer page).",
+  "type": "module",
+  "scripts": {
+    "build": "vite build && vite build --config vite.ui.config.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "package": "node scripts/package-plugin.mjs"
+  },
+  "devDependencies": {
+    "@fdash-app/plugin-sdk": "workspace:^",
+    "typescript": "6.0.3",
+    "vite": "8.4.4",
+    "vitest": "5.1.2"
+  }
+}

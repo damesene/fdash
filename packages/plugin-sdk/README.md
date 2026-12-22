@@ -1,0 +1,14 @@
+# @fdash-app/plugin-sdk
+
+The SDK for [fdash](https://github.com/damesene/fdash) plugins. Apache-2.0, so a plugin may use
+any licence.
+
+| Entry                           | For                                                                                 |
+| ------------------------------- | ----------------------------------------------------------------------------------- |
+| `@fdash-app/plugin-sdk/server`  | Server code: `definePlugin` (commands, tasks, VFS providers, operations), `actions` |
+| `@fdash-app/plugin-sdk/web`     | Pages in fdash's sandboxed iframes (viewers, side panels): `connect(window)`        |
+| `@fdash-app/plugin-sdk/testing` | Tests: `createPluginHarness`, your server code against an in-memory fdash           |
+
+Start from the plugin template (`templates/plugin` in the fdash repository) and read the plugin
+guide (`docs/plugins.md`). The SDK is `0.x` and experimental until fdash 1.0: a minor version may
+change calls; a plugin declares the versions it works with in its manifest's `sdk` range.

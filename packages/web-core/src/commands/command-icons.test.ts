@@ -1,15 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { CLIPBOARD_COMMANDS, DRAFT_CARD_COMMAND_IDS } from "../clipboard/clipboard-commands.ts";
-import { JOB_ACTION_COMMAND_IDS, JOB_CARD_COMMAND_IDS, JOB_COMMANDS } from "../jobs/job-commands.ts";
-import { hotlistItems } from "../user-data/hotlist.ts";
+import { CLIPBOARD_COMMANDS } from "../clipboard/clipboard-commands.ts";
+import { JOB_CARD_COMMAND_IDS, JOB_COMMANDS, JOB_ROW_EXTRA_COMMAND_IDS } from "../jobs/job-commands.ts";
+import { DISCARD_JOB_COMMAND, START_JOB_COMMAND, WAITING_JOB_COMMAND_IDS } from "../jobs/start-job.ts";
+import { ENABLED_MODULES, moduleCommandsForListing } from "../modules/index.ts";
+import { VIEWER_COMMANDS } from "../plugins/viewer-commands.ts";
+import { STATUS_COMMANDS } from "../status/status-commands.ts";
 import { MENU_OPENING_COMMANDS, SELECTION_MENU_COMMAND_IDS, SORT_COMMAND_IDS } from "./action-bar.ts";
 import { ACTION_BAR_MODES, DEFAULT_ACTION_BAR_ORDER } from "./action-bar-order.ts";
-import { FUNCTION_KEY_ENTRIES, HEADER_ENTRIES } from "./bar-items.ts";
+import { FUNCTION_KEY_ENTRIES } from "./bar-items.ts";
 import { BROWSE_COMMANDS } from "./browse-commands.ts";
 import { COMMAND_ICONS, commandIcon, GENERIC_COMMAND_ICON } from "./command-icons.ts";
 import type { Command } from "./command-registry.ts";
 import { FILE_COMMANDS } from "./file-commands.ts";
-import { FILE_MENU_COMMAND_IDS } from "./menus.ts";
+import { APP_MENU_COMMAND_IDS, FILE_MENU_COMMAND_IDS } from "./menus.ts";
 import { SHELL_COMMANDS } from "./shell-commands.ts";
 import { PATH_MENU_COMMAND_IDS, TAB_MENU_COMMAND_IDS, TAB_MENU_COMMANDS } from "./tab-commands.ts";
 
@@ -19,15 +22,20 @@ const COMMANDS: readonly Command<never>[] = [
   ...FILE_COMMANDS,
   ...JOB_COMMANDS,
   ...CLIPBOARD_COMMANDS,
+  START_JOB_COMMAND,
+  DISCARD_JOB_COMMAND,
   ...TAB_MENU_COMMANDS,
   ...SHELL_COMMANDS,
+  ...STATUS_COMMANDS,
+  ...VIEWER_COMMANDS,
+  ...moduleCommandsForListing(),
 ] as readonly Command<never>[];
 const byId = new Map(COMMANDS.map((command) => [command.id, command]));
 
-/** Listed before a command exists: F3 View arrives with the viewer plugins (M5), with the generic icon. */
-const NOT_YET_REGISTERED = new Set(["entry.view"]);
+/** Listed before a command exists (none now: F3 View came with the viewer plugins, M5 L5). */
+const NOT_YET_REGISTERED = new Set<string>();
 
-/** Every list a menu, a bar, the header or a card draws commands from. */
+/** Every list a menu, a bar or a card draws commands from. */
 const LISTS: Readonly<Record<string, readonly string[]>> = {
   "file menu": FILE_MENU_COMMAND_IDS,
   "tab menu": TAB_MENU_COMMAND_IDS,
@@ -36,17 +44,24 @@ const LISTS: Readonly<Record<string, readonly string[]>> = {
   "selection menu": SELECTION_MENU_COMMAND_IDS,
   "action bar (browsing)": DEFAULT_ACTION_BAR_ORDER.browsing,
   "action bar (selection)": DEFAULT_ACTION_BAR_ORDER.selection,
-  header: HEADER_ENTRIES.map((entry) => entry.commandId),
-  "function keys": FUNCTION_KEY_ENTRIES.map((entry) => entry.commandId),
-  "draft card": DRAFT_CARD_COMMAND_IDS,
-  "job card": JOB_CARD_COMMAND_IDS,
-  "job row": JOB_ACTION_COMMAND_IDS,
-  hotlist: [
-    ...hotlistItems([], null).map((item) => item.commandId),
-    ...hotlistItems([{ path: { rootId: "r", segments: [] } }], { rootId: "r", segments: [] }).map(
-      (item) => item.commandId,
-    ),
+  "app menu": APP_MENU_COMMAND_IDS,
+  // Every command a jobs bar chip or its All jobs button runs (owner decision 2026-12-21).
+  "jobs bar": [
+    "job.start",
+    "job.answer",
+    "job.discard",
+    "job.cancel",
+    "job.remove",
+    "job.showDetails",
+    "jobs.toggle",
   ],
+  "function keys": FUNCTION_KEY_ENTRIES.map((entry) => entry.commandId),
+  "waiting job": WAITING_JOB_COMMAND_IDS,
+  "job card": JOB_CARD_COMMAND_IDS,
+  "job row": [...JOB_ROW_EXTRA_COMMAND_IDS, "job.answer", "job.cancel", "job.remove"],
+  // A module's job action is the glyph at a tile's start and a button of the row and card.
+  "job actions of modules": ENABLED_MODULES.jobActions.map((action) => action.commandId),
+  "jobs list": ["jobs.togglePin"],
 };
 
 describe("command icons", () => {

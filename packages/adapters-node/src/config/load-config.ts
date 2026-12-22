@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
-import type { InstanceConfig } from "@fdash/application";
-import { CONFIG_VERSION, type FdashConfig, FdashConfigSchema } from "@fdash/contracts";
+import type { InstanceConfig } from "@fdash-app/application";
+import { CONFIG_VERSION, type FdashConfig, FdashConfigSchema } from "@fdash-app/contracts";
 import { parse as parseYaml } from "yaml";
 
 /** Why configuration could not be loaded. `message` is meant for the operator, verbatim. */

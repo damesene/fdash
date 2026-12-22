@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { type Density, listMetrics, PATH_ROW_HEIGHT_PX } from "../../packages/ui-kit/src/density.ts";
 import { MIN_TOUCH_TARGET_PX } from "../../packages/web-core/src/gestures/gesture-constants.ts";
+import { expectRootCrumbJoins } from "./crumb-gap.ts";
 
 /**
  * Controls look compact on a phone (owner, M4 review): at most this tall, while their hit area
@@ -16,6 +17,7 @@ interface HitElement {
   readonly tagName: string;
   getAttribute(name: string): string | null;
   getBoundingClientRect(): { left: number; top: number; width: number; height: number };
+  closest(selector: string): HitElement | null;
   contains(other: unknown): boolean;
   readonly ownerDocument: { elementFromPoint(x: number, y: number): HitElement | null };
 }
@@ -40,6 +42,10 @@ function hits(element: HitElement, reach: { readonly x: number; readonly y: numb
     const hit = element.ownerDocument.elementFromPoint(px, py);
     if (hit !== null && (hit === element || element.contains(hit))) return true;
     if (hit === null) return "nothing";
+    // A tab's own close button may take the tab's end: its target lies over the tab's text by
+    // design (owner decision 2026-12-21); it never reaches another tab (`expectCloseTarget`).
+    const closes = `Close ${element.getAttribute("aria-label") ?? ""}`;
+    if (hit.closest("button")?.getAttribute("aria-label") === closes) return true;
     const name = hit.getAttribute("aria-label") ?? hit.getAttribute("role") ?? "";
     return `${hit.tagName.toLowerCase()} ${name} at ${Math.round(px)},${Math.round(py)}`.trim();
   });
@@ -116,6 +122,48 @@ export class SingleLayoutChecks {
     expect(checked, "touch targets checked").toBeGreaterThan(0);
   }
 
+  /**
+   * The root crumb (owner decision 2026-12-21: tapped further left) keeps its `/` where it was, in
+   * the middle of its finger-wide area, and is hit over that area's left half, the whole row tall;
+   * the crumb after it lies over the right half.
+   */
+  async expectRootCrumbTarget(): Promise<void> {
+    const root = this.#main.getByRole("navigation").getByRole("button", { name: "Roots", exact: true });
+    const box = await root.boundingBox();
+    const slash = await root.evaluate(
+      (element: { firstElementChild: { getBoundingClientRect(): { right: number } } | null }) =>
+        element.firstElementChild?.getBoundingClientRect().right ?? 0,
+    );
+    if (box === null) throw new Error("The root crumb has no box");
+    expect(box.width, "root crumb width").toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+    expect(Math.abs(slash - (box.x + box.width / 2)), "the / ends in the middle").toBeLessThanOrEqual(1);
+    const half = MIN_TOUCH_TARGET_PX / 2;
+    const y = box.y + box.height / 2;
+    const reachY = PATH_ROW_HEIGHT_PX / 2 - 1;
+    for (const [x, py] of [
+      [box.x + 2, y],
+      [box.x + half - 2, y],
+      [box.x + half / 2, y - reachY],
+      [box.x + half / 2, y + reachY],
+    ] as const) {
+      const hit = await root.evaluate(
+        (element: HitElement, [px, ppy]: readonly [number, number]) => {
+          const at = element.ownerDocument.elementFromPoint(px, ppy);
+          return at !== null && (at === element || element.contains(at));
+        },
+        [x, py] as const,
+      );
+      expect(hit, `root crumb hit at ${Math.round(x)},${Math.round(py)}`).toBe(true);
+    }
+  }
+
+  /**
+   * The root crumb's `/` sits right before the crumb named `next` (owner decision 2026-12-21).
+   */
+  async expectRootCrumbJoins(next: string): Promise<void> {
+    await expectRootCrumbJoins(this.#main.getByRole("navigation"), "Roots", next);
+  }
+
   /** Whether the row lies fully inside the list's visible area. */
   async #fullyShown(row: Locator): Promise<boolean> {
     const box = await row.boundingBox();
@@ -141,12 +189,21 @@ export class SingleLayoutChecks {
     await expect(row).toHaveAccessibleName(name);
     const icon = row.getByTestId("row-icon");
     await expect(icon).toBeVisible();
+    // A type icon is either a built-in glyph (an SVG) or a plugin's icon drawn as a CSS mask.
     expect(
-      await icon.evaluate((element: { querySelector(selector: string): unknown }) =>
-        element.querySelector("svg"),
+      await icon.evaluate(
+        (element: {
+          querySelector(selector: string): unknown;
+          readonly ownerDocument: { defaultView: { getComputedStyle(e: unknown): { maskImage: string } } };
+        }) => {
+          if (element.querySelector("svg") !== null) return true;
+          const mask = element.querySelector('[data-testid="plugin-icon"]');
+          if (mask === null) return false;
+          return element.ownerDocument.defaultView.getComputedStyle(mask).maskImage.startsWith("url(");
+        },
       ),
       "type icon drawn",
-    ).not.toBeNull();
+    ).toBe(true);
     const lines = await row.evaluate(
       (element: {
         querySelectorAll(selector: string): ArrayLike<{
@@ -172,17 +229,16 @@ export class SingleLayoutChecks {
   }
 
   /**
-   * Top to bottom: header, tab strip, path bar, list, the shown tab's status line, action bar; the
-   * status line sits right under the list (W-3).
+   * Top to bottom: header (with the tab strip, owner decision 2026-12-21), path bar, list, the shown
+   * tab's status line, action bar; the status line sits right under the list (W-3).
    */
   async expectOrder(list: Locator): Promise<void> {
     const page = this.#page;
     const parts = [
       page.getByRole("banner"),
-      page.getByRole("tablist", { name: "Tabs", exact: true }),
       this.#main.getByRole("navigation"),
       list,
-      this.#main.getByRole("status", { name: /status$/ }),
+      page.getByRole("status", { name: /panel status$/ }),
       page.getByRole("toolbar", { name: "Actions" }),
     ];
     const boxes = [];
@@ -201,18 +257,26 @@ export class SingleLayoutChecks {
     }
   }
 
-  /** `part` sits right above the action bar, full width (the jobs' progress strip). */
-  async expectAboveActionBar(part: Locator): Promise<void> {
+  /**
+   * `part` (the jobs row) sits right above the status line, which sits right on the action bar,
+   * both full width (owner decision 2026-12-21).
+   */
+  async expectAboveStatusLine(part: Locator): Promise<void> {
     const box = await part.boundingBox();
+    const line = await this.#page.getByRole("status", { name: "Messages", exact: true }).boundingBox();
     const bar = await this.#page.getByRole("toolbar", { name: "Actions" }).boundingBox();
-    if (box === null || bar === null) throw new Error("The part or the action bar is not shown");
-    expect(Math.abs(box.y + box.height - bar.y)).toBeLessThan(2);
+    if (box === null || line === null || bar === null)
+      throw new Error("The part, status line or action bar is not shown");
+    // The status line's top border lies between the row and its messages.
+    expect(Math.abs(box.y + box.height - line.y), "the row on the status line").toBeLessThan(3);
+    expect(Math.abs(line.y + line.height - bar.y), "the status line on the action bar").toBeLessThan(3);
     expect(Math.abs(box.width - bar.width)).toBeLessThan(2);
   }
 
   /**
-   * The header is one row: title and buttons side by side, no taller than a touch target; the
-   * notice takes no room while it has no text (W-4).
+   * The header is one row (owner decision 2026-12-21): the title (the logo of the app menu), the
+   * tabs and New tab side by side, no taller than a touch target, and no messages (they show in
+   * the status line; W-4).
    */
   async expectOneRowHeader(): Promise<void> {
     const banner = this.#page.getByRole("banner");
@@ -220,13 +284,15 @@ export class SingleLayoutChecks {
     expect(header?.height ?? 0).toBeLessThanOrEqual(MIN_TOUCH_TARGET_PX + 4);
     const title = await banner.getByRole("heading", { level: 1 }).boundingBox();
     const tops = [title === null ? -1 : Math.round(title.y + title.height / 2)];
-    for (const button of await banner.getByRole("button").all()) {
-      const box = await button.boundingBox();
+    for (const control of await banner.getByRole("button").or(banner.getByRole("tab")).all()) {
+      const box = await control.boundingBox();
       tops.push(box === null ? -1 : Math.round(box.y + box.height / 2));
     }
-    expect(Math.max(...tops) - Math.min(...tops), "title and buttons on one line").toBeLessThanOrEqual(2);
-    const notice = await banner.getByRole("status").boundingBox();
-    expect((notice?.width ?? 0) * (notice?.height ?? 0), "empty notice area").toBeLessThanOrEqual(1);
+    expect(tops.length, "the logo, a tab and New tab").toBeGreaterThanOrEqual(4);
+    expect(Math.max(...tops) - Math.min(...tops), "title, tabs and buttons on one line").toBeLessThanOrEqual(
+      2,
+    );
+    await expect(banner.getByRole("status")).toHaveCount(0);
   }
 
   /** The path row is as tall as `PATH_ROW_HEIGHT_PX` (36 px, a list row; owner decision 2026-12-20). */

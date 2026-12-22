@@ -1,6 +1,6 @@
-import { type ConflictPolicyDto, formatPathText } from "@fdash/contracts";
-import { Button, Dialog, DialogActions, Field, FormError, Input, Select } from "@fdash/ui-kit";
-import { editableName, parseEditedName, sameSegment } from "@fdash/web-core";
+import { type ConflictPolicyDto, formatPathText } from "@fdash-app/contracts";
+import { Button, Dialog, Field, FormError, Input, Select } from "@fdash-app/ui-kit";
+import { editableName, parseEditedName, sameSegment } from "@fdash-app/web-core";
 import type { TFunction } from "i18next";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -55,9 +55,8 @@ export function FileActionDialog({
   );
   const [name, setName] = useState(initialName.text);
   const [target, setTarget] = useState(action.kind === "transfer" ? formatPathText(action.targetDir) : "");
-  const items =
-    action.kind === "transfer" || action.kind === "delete" || action.kind === "drop" ? action.items : [];
-  const choosesPolicy = action.kind === "transfer" || action.kind === "drop";
+  const items = action.kind === "transfer" || action.kind === "delete" ? action.items : [];
+  const choosesPolicy = action.kind === "transfer";
   const needsName = action.kind === "mkdir" || action.kind === "rename";
   const parsedName = needsName ? parseEditedName(name, initialName.escaped) : null;
   const original = action.kind === "rename" ? action.item.path.segments.at(-1) : undefined;
@@ -70,125 +69,88 @@ export function FileActionDialog({
       title={title}
       onClose={onClose}
       {...(action.kind === "delete" ? { role: "alertdialog" as const } : {})}
-    >
-      <form
-        className="grid gap-3"
-        aria-busy={busy}
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (busy || !targetUsable) return;
-          if (needsName) {
-            if (parsedName !== null && nameUsable) onConfirm({ name: parsedName });
-            return;
-          }
-          if (action.kind === "drop") {
-            // Enter copies: the safe choice of the two buttons.
-            const submitter = event.nativeEvent.submitter;
-            const mode =
-              submitter instanceof HTMLButtonElement && submitter.value === "move" ? "move" : "copy";
-            onConfirm({ conflictPolicy: policy, mode });
-            return;
-          }
-          onConfirm(action.kind === "transfer" ? { conflictPolicy: policy, targetText: target } : {});
-        }}
-      >
-        {action.kind === "transfer" ? (
-          <p>{t(`fileActions.${action.mode}.question`, { count: items.length })}</p>
-        ) : null}
-        {action.kind === "delete" ? <p>{t("fileActions.delete.question", { count: items.length })}</p> : null}
-        {action.kind === "drop" ? (
-          <p>
-            {t("fileActions.drop.question", {
-              count: items.length,
-              target: formatPathText(action.targetDir),
-            })}
-          </p>
-        ) : null}
-        {items.length > 0 ? (
-          <ul className={ITEMS} aria-label={t("fileActions.items")}>
-            {items.slice(0, LISTED).map((item) => (
-              <li key={JSON.stringify(item.path)}>{item.displayName}</li>
-            ))}
-            {items.length > LISTED ? (
-              <li>{t("fileActions.more", { count: items.length - LISTED })}</li>
-            ) : null}
-          </ul>
-        ) : null}
-        {choosesPolicy ? (
-          <>
-            {action.kind === "transfer" ? (
-              <Field label={t("fileActions.target")}>
-                <Input
-                  value={target}
-                  readOnly={busy}
-                  spellCheck={false}
-                  autoComplete="off"
-                  onChange={(event) => setTarget(event.target.value)}
-                  aria-invalid={!targetUsable}
-                />
-              </Field>
-            ) : null}
-            <Field label={t("fileActions.policy")}>
-              <Select
-                value={policy}
-                disabled={busy}
-                onChange={(event) => setPolicy(event.target.value as ConflictPolicyDto)}
-              >
-                {(["ask", "overwrite", "overwriteIfNewer", "skip", "rename"] as const).map((value) => (
-                  <option key={value} value={value}>
-                    {t(`fileActions.policies.${value}`)}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-          </>
-        ) : null}
-        {needsName ? (
-          <Field label={t("fileActions.name")}>
-            <Input
-              data-autofocus
-              value={name}
-              readOnly={busy}
-              spellCheck={false}
-              autoComplete="off"
-              onChange={(event) => setName(event.target.value)}
-              aria-invalid={name !== "" && parsedName === null}
-              {...(initialName.escaped ? { "aria-describedby": hintId } : {})}
-            />
-          </Field>
-        ) : null}
-        {initialName.escaped ? <p id={hintId}>{t("fileActions.escapedName")}</p> : null}
-        {error === null ? null : <FormError>{actionErrorText(t, error)}</FormError>}
-        <DialogActions>
+      busy={busy}
+      onSubmit={() => {
+        if (busy || !targetUsable) return;
+        if (needsName) {
+          if (parsedName !== null && nameUsable) onConfirm({ name: parsedName });
+          return;
+        }
+        onConfirm(action.kind === "transfer" ? { conflictPolicy: policy, targetText: target } : {});
+      }}
+      actions={
+        <>
+          <Button onClick={onClose}>{t("fileActions.cancel")}</Button>
           <Button
-            onClick={onClose}
-            // Deleting starts on Cancel, so Enter alone deletes nothing.
-            data-autofocus={action.kind === "delete" ? "" : undefined}
+            type="submit"
+            variant={action.kind === "delete" ? "danger" : "primary"}
+            disabled={busy || (needsName && !nameUsable) || !targetUsable}
+            // The copy and move target is a field, but the confirming button takes focus. Delete
+            // has no field: its primary button takes focus by itself, and Enter deletes.
+            data-autofocus={action.kind === "transfer" ? "" : undefined}
           >
-            {t("fileActions.cancel")}
+            {confirmLabel}
           </Button>
-          {action.kind === "drop" ? (
-            <>
-              <Button type="submit" variant="primary" value="copy" disabled={busy} data-autofocus="">
-                {t("fileActions.drop.copy")}
-              </Button>
-              <Button type="submit" value="move" disabled={busy || !action.canMove}>
-                {t("fileActions.drop.move")}
-              </Button>
-            </>
-          ) : (
-            <Button
-              type="submit"
-              variant={action.kind === "delete" ? "danger" : "primary"}
-              disabled={busy || (needsName && !nameUsable) || !targetUsable}
-              // Without a field, the confirming button takes focus.
-              data-autofocus={action.kind === "transfer" ? "" : undefined}
+        </>
+      }
+    >
+      {action.kind === "transfer" ? (
+        <p>{t(`fileActions.${action.mode}.question`, { count: items.length })}</p>
+      ) : null}
+      {action.kind === "delete" ? <p>{t("fileActions.delete.question", { count: items.length })}</p> : null}
+      {items.length > 0 ? (
+        <ul className={ITEMS} aria-label={t("fileActions.items")}>
+          {items.slice(0, LISTED).map((item) => (
+            <li key={JSON.stringify(item.path)}>{item.displayName}</li>
+          ))}
+          {items.length > LISTED ? <li>{t("fileActions.more", { count: items.length - LISTED })}</li> : null}
+        </ul>
+      ) : null}
+      {choosesPolicy ? (
+        <>
+          {action.kind === "transfer" ? (
+            <Field label={t("fileActions.target")}>
+              <Input
+                value={target}
+                readOnly={busy}
+                spellCheck={false}
+                autoComplete="off"
+                onChange={(event) => setTarget(event.target.value)}
+                aria-invalid={!targetUsable}
+              />
+            </Field>
+          ) : null}
+          <Field label={t("fileActions.policy")}>
+            <Select
+              value={policy}
+              disabled={busy}
+              onChange={(event) => setPolicy(event.target.value as ConflictPolicyDto)}
             >
-              {confirmLabel}
-            </Button>
-          )}
-        </DialogActions>
-      </form>
+              {(["ask", "overwrite", "overwriteIfNewer", "skip", "rename"] as const).map((value) => (
+                <option key={value} value={value}>
+                  {t(`fileActions.policies.${value}`)}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        </>
+      ) : null}
+      {needsName ? (
+        <Field label={t("fileActions.name")}>
+          <Input
+            data-autofocus
+            value={name}
+            readOnly={busy}
+            spellCheck={false}
+            autoComplete="off"
+            onChange={(event) => setName(event.target.value)}
+            aria-invalid={name !== "" && parsedName === null}
+            {...(initialName.escaped ? { "aria-describedby": hintId } : {})}
+          />
+        </Field>
+      ) : null}
+      {initialName.escaped ? <p id={hintId}>{t("fileActions.escapedName")}</p> : null}
+      {error === null ? null : <FormError>{actionErrorText(t, error)}</FormError>}
     </Dialog>
   );
 }
@@ -205,23 +167,22 @@ interface UploadConflictDialogProps {
 function UploadConflictDialog({ names, onChoose }: UploadConflictDialogProps) {
   const { t } = useTranslation();
   return (
-    <Dialog title={t("upload.conflictTitle")} onClose={() => onChoose("skip")}>
-      <div className="grid gap-3">
-        <p>{t("upload.conflictQuestion", { count: names.length })}</p>
-        <ul className={ITEMS} aria-label={t("fileActions.items")}>
-          {names.slice(0, LISTED).map((name) => (
-            <li key={name}>{name}</li>
-          ))}
-          {names.length > LISTED ? <li>{t("fileActions.more", { count: names.length - LISTED })}</li> : null}
-        </ul>
-        <DialogActions>
-          {(["skip", "rename", "overwrite"] as const).map((choice) => (
-            <Button key={choice} onClick={() => onChoose(choice)}>
-              {t(`conflict.${choice}`)}
-            </Button>
-          ))}
-        </DialogActions>
-      </div>
+    <Dialog
+      title={t("upload.conflictTitle")}
+      onClose={() => onChoose("skip")}
+      actions={(["skip", "rename", "overwrite"] as const).map((choice) => (
+        <Button key={choice} onClick={() => onChoose(choice)}>
+          {t(`conflict.${choice}`)}
+        </Button>
+      ))}
+    >
+      <p>{t("upload.conflictQuestion", { count: names.length })}</p>
+      <ul className={ITEMS} aria-label={t("fileActions.items")}>
+        {names.slice(0, LISTED).map((name) => (
+          <li key={name}>{name}</li>
+        ))}
+        {names.length > LISTED ? <li>{t("fileActions.more", { count: names.length - LISTED })}</li> : null}
+      </ul>
     </Dialog>
   );
 }

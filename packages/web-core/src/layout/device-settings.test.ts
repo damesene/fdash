@@ -4,6 +4,7 @@ import {
   type DeviceSettings,
   decodeDeviceSettings,
   encodeDeviceSettings,
+  mouseSettings,
 } from "./device-settings.ts";
 
 describe("device settings", () => {
@@ -14,7 +15,10 @@ describe("device settings", () => {
       newTabStart: "currentFolder",
       density: "compact",
       mouseSelection: "totalCommander",
+      rightButton: "marks",
       split: 50,
+      touchDrop: "ask",
+      lastTouchDrop: "copy",
     });
   });
 
@@ -25,10 +29,13 @@ describe("device settings", () => {
       newTabStart: "homeRoot",
       density: "comfortable",
       mouseSelection: "standard",
+      rightButton: "menu",
       split: 62.5,
+      touchDrop: "move",
+      lastTouchDrop: "move",
     };
     const stored = JSON.parse(JSON.stringify(encodeDeviceSettings(settings))) as unknown;
-    expect(stored).toEqual({ schemaVersion: 3, ...settings });
+    expect(stored).toEqual({ schemaVersion: 5, ...settings });
     expect(decodeDeviceSettings(stored)).toEqual(settings);
   });
 
@@ -36,7 +43,7 @@ describe("device settings", () => {
     expect(decodeDeviceSettings(undefined)).toEqual(DEFAULT_DEVICE_SETTINGS);
     expect(decodeDeviceSettings("dual")).toEqual(DEFAULT_DEVICE_SETTINGS);
     expect(decodeDeviceSettings({ layout: "dual" })).toEqual(DEFAULT_DEVICE_SETTINGS);
-    expect(decodeDeviceSettings({ schemaVersion: 4, layout: "dual" })).toEqual(DEFAULT_DEVICE_SETTINGS);
+    expect(decodeDeviceSettings({ schemaVersion: 6, layout: "dual" })).toEqual(DEFAULT_DEVICE_SETTINGS);
     expect(
       decodeDeviceSettings({ schemaVersion: 3, layout: "dual", mouseSelection: "left", split: 140 }),
     ).toEqual({ ...DEFAULT_DEVICE_SETTINGS, layout: "dual" });
@@ -59,7 +66,10 @@ describe("device settings", () => {
       newTabStart: "homeRoot",
       density: "compact",
       mouseSelection: "totalCommander",
+      rightButton: "marks",
       split: 50,
+      touchDrop: "ask",
+      lastTouchDrop: "copy",
     });
   });
 
@@ -78,7 +88,71 @@ describe("device settings", () => {
       newTabStart: "currentFolder",
       density: "comfortable",
       mouseSelection: "totalCommander",
+      rightButton: "marks",
       split: 50,
+      touchDrop: "ask",
+      lastTouchDrop: "copy",
+    });
+  });
+
+  it("read version 3 (no touch drop) with ask and copy", () => {
+    const version3 = {
+      schemaVersion: 3,
+      layout: "single",
+      input: "touch",
+      newTabStart: "homeRoot",
+      density: "compact",
+      mouseSelection: "standard",
+      split: 40,
+    };
+    expect(decodeDeviceSettings(version3)).toEqual({
+      layout: "single",
+      input: "touch",
+      newTabStart: "homeRoot",
+      density: "compact",
+      mouseSelection: "standard",
+      rightButton: "marks",
+      split: 40,
+      touchDrop: "ask",
+      lastTouchDrop: "copy",
+    });
+    expect(decodeDeviceSettings({ schemaVersion: 4, touchDrop: "always", lastTouchDrop: "link" })).toEqual(
+      DEFAULT_DEVICE_SETTINGS,
+    );
+  });
+
+  it("read version 4 (no right button) with marks, the right button it had", () => {
+    const version4 = {
+      schemaVersion: 4,
+      layout: "dual",
+      input: "mouse",
+      newTabStart: "currentFolder",
+      density: "compact",
+      mouseSelection: "totalCommander",
+      split: 55,
+      touchDrop: "move",
+      lastTouchDrop: "move",
+    };
+    expect(decodeDeviceSettings(version4)).toEqual({
+      layout: "dual",
+      input: "mouse",
+      newTabStart: "currentFolder",
+      density: "compact",
+      mouseSelection: "totalCommander",
+      rightButton: "marks",
+      split: 55,
+      touchDrop: "move",
+      lastTouchDrop: "move",
+    });
+    expect(decodeDeviceSettings({ schemaVersion: 5, rightButton: "both" })).toEqual(DEFAULT_DEVICE_SETTINGS);
+  });
+
+  it("give the mouse policy its two settings", () => {
+    expect(
+      mouseSettings({ ...DEFAULT_DEVICE_SETTINGS, mouseSelection: "standard", rightButton: "menu" }),
+    ).toEqual({
+      selection: "standard",
+      rightButton: "menu",
     });
   });
 });

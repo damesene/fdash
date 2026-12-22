@@ -9,6 +9,7 @@ import {
   WORKER_PROTOCOL_VERSION,
   WorkerToSupervisorSchema,
 } from "./ipc/worker-protocol.ts";
+import { JobLabelSchema } from "./job-label.ts";
 import { JobSchema } from "./jobs.ts";
 import { PlanSchema } from "./plans.ts";
 import { parsePluginManifest } from "./plugins/manifest.ts";
@@ -18,13 +19,16 @@ import { RestartRequestSchema, RestartStateSchema } from "./system.ts";
 import { pathDto } from "./test-paths.ts";
 import { readWsServerFrame, WsClientMessageSchema, WsServerMessageSchema } from "./ws.ts";
 
+/** SHA-256 of "hello". */
+const HELLO_SHA256 = "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824";
+
 const plan = {
   id: "plan-1",
   title: "Copy",
   origin: { kind: "core" },
   operations: [
     { type: "copy", from: pathDto("/media/a"), to: pathDto("/backup/a") },
-    { type: "writeFile", path: pathDto("/media/a.nfo"), contentBase64: "aGVsbG8=" },
+    { type: "writeFile", path: pathDto("/media/a.nfo"), size: 5, sha256: HELLO_SHA256 },
   ],
   conflictPolicy: "ask",
   requiresConfirmation: false,
@@ -34,7 +38,7 @@ const job = {
   id: "job-1",
   kind: "plan",
   status: "running",
-  label: "Copy",
+  label: { kind: "copy", items: { names: ["a"], count: 1 }, target: pathDto("/backup") },
   plan,
   progress: { phase: "working", bytesDone: 10, bytesTotal: 20, itemsDone: 1, itemsTotal: 2 },
   createdAt: 1,
@@ -72,6 +76,32 @@ describe("shared shapes", () => {
     expect(JobSchema.parse(job)).toEqual(job);
   });
 
+  it.each([
+    { kind: "copy", items: { names: ["a.txt"], count: 1 } },
+    { kind: "move", items: { names: ["a", { bytes: "/w==" }], count: 12 }, target: pathDto("/work/dst") },
+    { kind: "delete", items: { names: [], count: 3 } },
+    { kind: "rename", items: { names: ["a.txt"], count: 1 }, newName: "b.txt" },
+    { kind: "newFolder", items: { names: ["x"], count: 1 }, target: pathDto("/work") },
+    { kind: "plugin", pluginId: "archive-zip", commandId: "archive-zip.unpack", title: "Unpack backup.zip" },
+    { kind: "plugin", pluginId: "checksum", title: "SHA-256", items: { names: ["a"], count: 1 } },
+    { kind: "upload", items: { names: ["a.txt", "photos"], count: 12 }, target: pathDto("/work/in") },
+    { kind: "text", text: 'Copy "a.txt" to /work/dst' },
+  ])("round-trips the job label $kind unchanged", (label) => {
+    expect(JobLabelSchema.parse(label)).toEqual(label);
+  });
+
+  it("refuses a job label with a text sentence, too many names or an unknown kind", () => {
+    expect(JobSchema.safeParse({ ...job, label: "Copy" }).success).toBe(false);
+    const items = { names: ["a", "b", "c"], count: 3 };
+    expect(JobLabelSchema.safeParse({ kind: "delete", items }).success).toBe(false);
+    expect(JobLabelSchema.safeParse({ kind: "share", items: { names: [], count: 1 } }).success).toBe(false);
+    // An upload always names its target folder.
+    expect(JobLabelSchema.safeParse({ kind: "upload", items: { names: [], count: 1 } }).success).toBe(false);
+    expect(JobLabelSchema.safeParse({ kind: "newFolder", items: { names: [], count: 1 } }).success).toBe(
+      false,
+    );
+  });
+
   it("accepts file times before 1970 and rejects fractional ones", () => {
     const entry = {
       path: pathDto("/media/old.txt"),
@@ -100,12 +130,18 @@ describe("shared shapes", () => {
     expect(EntrySchema.safeParse({ ...folder, childCount: 1.5 }).success).toBe(false);
   });
 
-  it("rejects non-base64 writeFile content", () => {
-    const bad = {
-      ...plan,
-      operations: [{ type: "writeFile", path: pathDto("/media/a"), contentBase64: "%%%" }],
-    };
-    expect(PlanSchema.safeParse(bad).success).toBe(false);
+  it("carries a writeFile operation's size and digest, never its content (P-13)", () => {
+    const withOperation = (operation: Record<string, unknown>) => ({ ...plan, operations: [operation] });
+    const write = { type: "writeFile", path: pathDto("/media/a"), size: 5, sha256: HELLO_SHA256 };
+    const parsed = PlanSchema.parse(withOperation({ ...write, contentBase64: "aGVsbG8=" }));
+    expect(parsed.operations[0]).toEqual(write);
+    expect(PlanSchema.safeParse(withOperation({ ...write, sha256: "ABC" })).success).toBe(false);
+    expect(
+      PlanSchema.safeParse(withOperation({ ...write, sha256: HELLO_SHA256.toUpperCase() })).success,
+    ).toBe(false);
+    expect(PlanSchema.safeParse(withOperation({ ...write, size: -1 })).success).toBe(false);
+    const { size: _size, ...withoutSize } = write;
+    expect(PlanSchema.safeParse(withOperation(withoutSize)).success).toBe(false);
   });
 
   it("only accepts known error codes in error bodies", () => {
@@ -167,10 +203,10 @@ describe("WebSocket messages", () => {
   });
 
   it("wraps every server event in the envelope { seq, type, version, payload }", () => {
-    const message = { seq: 7, type: "job.updated", version: 1, payload: { job } };
+    const message = { seq: 7, type: "job.updated", version: 6, payload: { job } };
     expect(WsServerMessageSchema.parse(message)).toEqual(message);
     expect(WsServerMessageSchema.safeParse({ type: "job.updated", job }).success).toBe(false);
-    expect(WsServerMessageSchema.safeParse({ ...message, version: 2 }).success).toBe(false);
+    expect(WsServerMessageSchema.safeParse({ ...message, version: 7 }).success).toBe(false);
   });
 
   it("starts with hello and welcome, and can resume or resync", () => {
@@ -191,7 +227,7 @@ describe("WebSocket messages", () => {
   });
 
   it("reads messages of a newer server without losing their seq (G34)", () => {
-    const updated = { seq: 3, type: "job.updated", version: 1, payload: { job: { ...job, newField: 1 } } };
+    const updated = { seq: 3, type: "job.updated", version: 6, payload: { job: { ...job, newField: 1 } } };
     const read = readWsServerFrame(updated);
     expect(read.kind).toBe("event");
     expect(read.kind === "event" && read.message.payload).toEqual({ job });
@@ -200,7 +236,10 @@ describe("WebSocket messages", () => {
       kind: "unknownType",
       seq: 4,
     });
-    expect(readWsServerFrame({ ...updated, seq: 5, version: 2 })).toEqual({ kind: "unknownVersion", seq: 5 });
+    expect(readWsServerFrame({ ...updated, seq: 5, version: 7 })).toEqual({ kind: "unknownVersion", seq: 5 });
+    // job.updated is version 6 since API 5.0 (writeFile operations without content, P-13); a
+    // payload of an older version is not read either.
+    expect(readWsServerFrame({ ...updated, seq: 6, version: 5 })).toEqual({ kind: "unknownVersion", seq: 6 });
     expect(readWsServerFrame({ ...updated, payload: { job: { id: "x" } } })).toEqual({ kind: "invalid" });
     expect(readWsServerFrame({ type: "job.updated" })).toEqual({ kind: "invalid" });
   });
@@ -216,6 +255,7 @@ describe("worker IPC protocol", () => {
         kind: "plan",
         attempt: 1,
         plan,
+        writeFileStreams: [{ operationIndex: 1, stream: 1 }],
         roots: [
           {
             id: "media",
@@ -236,22 +276,46 @@ describe("worker IPC protocol", () => {
     };
     expect(SupervisorToWorkerSchema.safeParse(start).success).toBe(true);
     expect(SupervisorToWorkerSchema.safeParse({ ...start, protocolVersion: 99 }).success).toBe(false);
+    const { writeFileStreams: _streams, ...withoutStreams } = start.job;
+    expect(SupervisorToWorkerSchema.safeParse({ ...start, job: withoutStreams }).success).toBe(false);
     expect(WorkerToSupervisorSchema.safeParse({ type: "ready", protocolVersion: 99 }).success).toBe(false);
   });
 
-  it("never gives plugin tasks roots or provider details", () => {
+  it("starts a plugin task with its plugin, sandbox, caller and readable roots", () => {
     const task = {
       type: "start",
       protocolVersion: WORKER_PROTOCOL_VERSION,
-      job: { id: "job-2", kind: "pluginTask", attempt: 1, task: { pluginId: "p", taskName: "t", input: {} } },
+      job: {
+        id: "job-2",
+        kind: "pluginTask",
+        attempt: 1,
+        task: { pluginId: "p", taskName: "t", input: {} },
+        plugin: { id: "p", version: "1.0.0", directory: "/plugins/p", serverEntry: "dist/server.js" },
+        caller: { userId: "owner", displayName: "Owner" },
+        roots: [
+          {
+            id: "media",
+            capabilities: {
+              writable: false,
+              caseSensitive: true,
+              supportsSymlinks: true,
+              supportsPosixPermissions: true,
+            },
+            provider: { type: "local", osPath: "/data" },
+          },
+        ],
+        network: ["api.themoviedb.org"],
+        sandbox: { entry: "/app/plugin-host.js", runtimeArgs: [], readPaths: ["/plugins/p"] },
+        hello: { hostVersion: "1.0.0", sdkVersions: ["0.1.0"], capabilities: ["tasks"] },
+      },
       heartbeatIntervalMs: 2000,
     };
     expect(SupervisorToWorkerSchema.safeParse(task).success).toBe(true);
-    const withRoots = SupervisorToWorkerSchema.safeParse({
-      ...task,
-      job: { ...task.job, roots: [{ id: "media", provider: { type: "local", osPath: "/data" } }] },
-    });
-    expect(withRoots.success).toBe(false);
+    // Protocol 7: the hosts of the manifest's network permission travel with every task.
+    const { network: _network, ...withoutNetwork } = task.job;
+    expect(SupervisorToWorkerSchema.safeParse({ ...task, job: withoutNetwork }).success).toBe(false);
+    const { sandbox: _sandbox, ...withoutSandbox } = task.job;
+    expect(SupervisorToWorkerSchema.safeParse({ ...task, job: withoutSandbox }).success).toBe(false);
   });
 
   it("announces temporary files as VfsPaths, never as OS paths", () => {
@@ -350,9 +414,12 @@ describe("restart and plugin lifecycle", () => {
   it("describes pending plugin changes", () => {
     const plugin = {
       id: "checksum",
+      name: "Checksum",
       version: "1.0.0",
       source: "installed",
-      enabled: true,
+      status: "enabled",
+      permissions: { fs: "read", network: [] },
+      commands: [],
       pending: { kind: "upgrade", version: "1.1.0" },
     };
     expect(
@@ -366,22 +433,14 @@ describe("restart and plugin lifecycle", () => {
 });
 
 describe("revisions of user data", () => {
-  it("names the base revision in If-Match and creates tab sets without one", async () => {
-    const { UserSettingsPatchSchema, SaveTabSetRequestSchema } = await import("./settings.ts");
+  it("names the base revision in If-Match and creates collection items without one", async () => {
+    const { UserSettingsPatchSchema } = await import("./settings.ts");
     const { parseRevisionTag, revisionTag } = await import("./http/route.ts");
     expect(routes.updateSettings.revision).toBe("required");
-    expect(routes.deleteTabSet.revision).toBe("required");
-    expect(routes.saveTabSet.revision).toBe("optional");
+    expect(routes.deleteUserDataItem.revision).toBe("required");
+    expect(routes.saveUserDataItem.revision).toBe("optional");
     expect(UserSettingsPatchSchema.safeParse({ theme: "dark" }).success).toBe(true);
     expect(UserSettingsPatchSchema.safeParse({ colour: "red" }).success).toBe(false);
-    expect(SaveTabSetRequestSchema.safeParse({ name: "Work", panels: [[], []] }).success).toBe(true);
-    const { MAX_TABS_PER_PANEL } = await import("./settings.ts");
-    const tabs = (count: number) => Array.from({ length: count }, (_, index) => pathDto(`/media/t${index}`));
-    const save = (left: number, right: number) =>
-      SaveTabSetRequestSchema.safeParse({ name: "Many", panels: [tabs(left), tabs(right)] }).success;
-    expect(save(MAX_TABS_PER_PANEL, MAX_TABS_PER_PANEL)).toBe(true);
-    expect(save(MAX_TABS_PER_PANEL + 1, 0)).toBe(false);
-    expect(save(0, MAX_TABS_PER_PANEL + 1)).toBe(false);
     expect(parseRevisionTag(revisionTag(7))).toBe(7);
     for (const bad of ['W/"7"', "7", '"07"', '"7", "8"', "*"])
       expect(parseRevisionTag(bad), bad).toBeUndefined();
@@ -403,6 +462,7 @@ describe("response enums (decisions log, G34)", () => {
         defaultSort: { key: "name", dir: "asc" },
         showHidden: false,
         actionBar: { browsing: ["view.refresh"], selection: [] },
+        defaultViewers: { ".log": "text-viewer.text" },
       },
     };
     expect(UserSettingsResponseSchema.safeParse({ ...stored, addedLater: 1 }).success).toBe(true);

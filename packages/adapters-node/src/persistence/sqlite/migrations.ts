@@ -53,6 +53,27 @@ export const MIGRATIONS: readonly string[] = [
   // `/media/a`, `media:/` becomes `/media`. Only the root prefix changes; a root id has no `:`, so
   // the first `:` ends it, and a mount part (`//provider:/x`) stays as it is.
   `UPDATE job_steps SET source = ${unixPathSql("source")}, target = ${unixPathSql("target")};`,
+  // 2 -> 3 (M5): reports of plugin tasks, removed with their job, and plugin key-value data
+  // (ADR-0020: `scope` is `global` with an empty owner, or `user` with the owner's id).
+  `CREATE TABLE job_reports (
+     job_id TEXT PRIMARY KEY REFERENCES jobs (id) ON DELETE CASCADE,
+     report_json TEXT NOT NULL
+   );
+   CREATE TABLE plugin_kv (
+     plugin_id TEXT NOT NULL,
+     scope TEXT NOT NULL,
+     owner_id TEXT NOT NULL,
+     key TEXT NOT NULL,
+     value_json TEXT NOT NULL,
+     PRIMARY KEY (plugin_id, scope, owner_id, key)
+   );`,
+  // 3 -> 4: a failed job the user retried names its retry (owner decision 2026-12-21, domain
+  // `markRetried`); older rows have none.
+  `ALTER TABLE jobs ADD COLUMN retried_as TEXT;`,
+  // 4 -> 5: a job's label is structured data (`label_json`, `label-codec.ts`; owner decision
+  // 2026-12-21). Older rows keep their text in `label` and no `label_json`; they read as a text
+  // label. Newer rows keep `label` empty unless the label is such a text.
+  `ALTER TABLE jobs ADD COLUMN label_json TEXT;`,
 ];
 
 /** SQL rewriting a step path column from `rootId:/rest` to `/rootId/rest`; other values stay. */

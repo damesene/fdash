@@ -1,4 +1,4 @@
-import { domainError, err, OWNER_IDENTITY, ok, unwrap } from "@fdash/domain";
+import { domainError, err, OWNER_IDENTITY, ok, unwrap } from "@fdash-app/domain";
 import { describe, expect, it } from "vitest";
 import { RootResolver } from "../mounts/root-resolver.ts";
 import type { AccessPolicy } from "../ports/access-policy.ts";
@@ -6,11 +6,8 @@ import { FakeArchiveProviderFactory } from "../testing/fake-archive-provider-fac
 import { FakeClock } from "../testing/fake-clock.ts";
 import { FixedAccessPolicy } from "../testing/fixed-access-policy.ts";
 import { InMemoryRootRegistry } from "../testing/in-memory-root-registry.ts";
-import {
-  InMemoryBookmarkRepository,
-  InMemoryTabSetRepository,
-  InMemoryUserSettingsRepository,
-} from "../testing/in-memory-settings-repositories.ts";
+import { InMemoryUserSettingsRepository } from "../testing/in-memory-settings-repositories.ts";
+import { InMemoryUserDataStore } from "../testing/in-memory-user-data-store.ts";
 import { InMemoryVfs } from "../testing/in-memory-vfs.ts";
 import { jobTestDeps } from "../testing/job-test-deps.ts";
 import { testPath as p } from "../testing/test-path.ts";
@@ -38,8 +35,8 @@ function setup() {
       resolver,
       access: new FixedAccessPolicy("allow"),
       settings: new InMemoryUserSettingsRepository(),
-      tabSets: new InMemoryTabSetRepository(),
-      bookmarks: new InMemoryBookmarkRepository(),
+      userData: new InMemoryUserDataStore([]),
+      userDataKeys: [],
       ...jobTestDeps(clock),
     }),
   };
@@ -54,6 +51,51 @@ describe("read use cases", () => {
         .sort();
     expect(await names(false)).toEqual(["a.txt", "sub"]);
     expect(await names(true)).toEqual([".hidden", "a.txt", "sub"]);
+  });
+
+  it("filters a listing by name before paging, across the provider's pages", async () => {
+    const clock = new FakeClock();
+    const media = new InMemoryVfs({ rootId: "media" as never, clock, pageSize: 3 });
+    for (const name of ["a-folder", "b", "c", "d-my-file", "e", "f", "g", "MyFolder", ".my-hidden", "zz"]) {
+      media.seedFile(`/big/${name}`, "x");
+    }
+    const roots = new InMemoryRootRegistry([media]);
+    const useCases = createUseCases({
+      roots,
+      resolver: new RootResolver({ registry: roots, clock, idleGraceMs: 1000 }),
+      access: new FixedAccessPolicy("allow"),
+      settings: new InMemoryUserSettingsRepository(),
+      userData: new InMemoryUserDataStore([]),
+      userDataKeys: [],
+      ...jobTestDeps(clock),
+    });
+    const list = (options: { filter?: string; cursor?: string; limit?: number; showHidden?: boolean }) =>
+      useCases.listDirectory.execute(OWNER_IDENTITY, p("/media/big"), { showHidden: false, ...options });
+
+    // Unfiltered, the provider's pages come through as they are (hidden entries dropped).
+    const first = unwrap(await list({}));
+    expect(first.entries.map((entry) => entry.name)).toEqual(["MyFolder", "a-folder"]);
+    expect(first.complete).toBe(false);
+
+    // "m f" matches on word starts; one page holds at least `limit` matches unless it is the last.
+    const page = unwrap(await list({ filter: "m f", limit: 1 }));
+    expect(page.entries.map((entry) => entry.name)).toEqual(["MyFolder"]);
+    expect(page.complete).toBe(false);
+    const rest = unwrap(
+      await list({ filter: "m f", limit: 1, ...(page.cursor === undefined ? {} : { cursor: page.cursor }) }),
+    );
+    expect(rest.entries.map((entry) => entry.name)).toEqual(["d-my-file"]);
+    const last = unwrap(
+      await list({ filter: "m f", limit: 1, ...(rest.cursor === undefined ? {} : { cursor: rest.cursor }) }),
+    );
+    expect(last).toEqual({ entries: [], complete: true });
+
+    // Without a limit the whole folder is read; hidden entries stay hidden unless asked for.
+    const all = unwrap(await list({ filter: "my" }));
+    expect(all.entries.map((entry) => entry.name)).toEqual(["MyFolder", "d-my-file"]);
+    expect(all.complete).toBe(true);
+    const hidden = unwrap(await list({ filter: "my", showHidden: true }));
+    expect(hidden.entries.map((entry) => entry.name)).toEqual([".my-hidden", "MyFolder", "d-my-file"]);
   });
 
   it("reads a whole file or a range checked against its size", async () => {
@@ -113,8 +155,8 @@ describe("read use cases", () => {
       resolver,
       access: new FixedAccessPolicy("allow"),
       settings: new InMemoryUserSettingsRepository(),
-      tabSets: new InMemoryTabSetRepository(),
-      bookmarks: new InMemoryBookmarkRepository(),
+      userData: new InMemoryUserDataStore([]),
+      userDataKeys: [],
       ...jobTestDeps(clock),
     });
     const root = await useCases.getRoot.execute(OWNER_IDENTITY, p("/media/b.zip//acme-zip.zip:/"));
@@ -141,8 +183,8 @@ describe("read use cases", () => {
       resolver: new RootResolver({ registry: roots, clock, idleGraceMs: 1 }),
       access,
       settings: new InMemoryUserSettingsRepository(),
-      tabSets: new InMemoryTabSetRepository(),
-      bookmarks: new InMemoryBookmarkRepository(),
+      userData: new InMemoryUserDataStore([]),
+      userDataKeys: [],
       ...jobTestDeps(clock),
     });
     const result = await useCases.readContent.execute(OWNER_IDENTITY, p("/media/open-link"));

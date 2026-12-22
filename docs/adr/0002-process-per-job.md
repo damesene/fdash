@@ -13,7 +13,7 @@ jobs, and that every job is killable.
 
 Exactly one OS process per running job, started with `child_process.fork` through the
 `ProcessLauncher` port (`ForkProcessLauncher`): a link with zod-validated JSON messages
-(`@fdash/contracts` worker protocol) and raw binary streams, used only through the `MessageTransport`
+(`@fdash-app/contracts` worker protocol) and raw binary streams, used only through the `MessageTransport`
 port (ADR-0014; stdio `["ignore", "inherit", "inherit", "ipc", "pipe", "pipe"]`, fork IPC with
 `serialization: "json"` plus binary pipes on fd 4 and 5), `detached: true` on POSIX so the worker leads its own process
 group, and kill through `process.kill(-pid, signal)` so the worker and anything it started die

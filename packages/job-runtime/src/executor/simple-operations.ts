@@ -6,7 +6,7 @@ import {
   type Result,
   stepRef,
   type VfsPath,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 import { single } from "./byte-sources.ts";
 import type { ExecutionState } from "./execution-state.ts";
 import { invalidTarget } from "./transfer.ts";

@@ -1,4 +1,4 @@
-import type { DomainError, Result, UserIdentity } from "@fdash/domain";
+import type { DomainError, Result, UserIdentity } from "@fdash-app/domain";
 import type { AccessPolicy } from "../ports/access-policy.ts";
 import type { EventPublisher } from "../ports/event-publisher.ts";
 import type { UserSettingsRepository } from "../ports/user-settings-repository.ts";

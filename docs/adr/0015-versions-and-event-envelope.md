@@ -13,7 +13,9 @@ events, and a payload could not evolve without breaking old clients.
 ## Decision
 
 - **Versions** (`contracts/src/versioning.ts`): `API_VERSION` is the semver of the HTTP and WebSocket
-  contracts (now `1.0.0`). Every HTTP response carries `x-fdash-api-version` and `x-fdash-build`
+  contracts (`1.0.0` at first; `1.1.0` adds job retry, `1.2.0` jobs that wait for Start (ADR-0027), `1.3.0` the path parse route (`GET /fs/parse`), `1.4.0` "Clear finished" (`POST /jobs/clear-finished`), `2.0.0` structured job labels (`JobDto.label` is a `JobLabelSchema` object instead of a text, an incompatible change, so the major version), `2.1.0` a paste of a copy draft consumes the draft and answers its own job (no shape change, owner decision 2026-12-21), `2.2.0` upload jobs (`POST /jobs/upload`, `PUT /jobs/:id/files/:index`, job and label kind `upload`, error code `UPLOAD_INTERRUPTED`; ADR-0029), `2.3.0` the optional listing filter (`GET /fs/list?filter=`, type to filter, owner decision 2026-12-21), `2.4.0` the generic per-user data store (`GET/PUT /me/data/:key`, `PUT/DELETE /me/data/:key/:id`, event `userData.changed`; ADR-0032), all 2026-12-21; `3.0.0` bookmarks moved to the per-user data store as the `bookmarks` key: `GET/PUT /me/bookmarks` and the event `bookmarks.changed` are removed, an incompatible change, 2026-12-22; `4.0.0` tab sets moved to the store as the `tab-sets` key: `GET /me/tab-sets`, `PUT` and `DELETE /me/tab-sets/:id` and the event `tabSets.changed` are removed, 2026-12-22; `5.0.0` a plan's `writeFile` operation carries `size` and `sha256` instead of
+  `contentBase64`, so no plan, job or event carries file content (P-13), an incompatible change,
+  2026-12-22). Every HTTP response carries `x-fdash-api-version` and `x-fdash-build`
   (build from `FDASH_VERSION`, `dev` otherwise; set by an `onSend` hook in `apps/server`). The
   WebSocket `welcome` message carries both too.
 - **Client reaction** (`web-core/src/sync/version-check.ts`, pure): a different API major version is
@@ -24,7 +26,11 @@ events, and a payload could not evolve without breaking old clients.
 - **Service worker** (M4): serves the app shell network first and never blocks a new version.
 - **WebSocket envelope** (`contracts/src/ws.ts`): every server message is
   `{ seq, type, version, payload }`. `seq` grows by one per event on this server instance; `version`
-  is the payload schema version (1 for all types now). The client's first message is
+  is the payload schema version (1 for all types, except `job.updated`: 2 since API 1.2, a job's
+  `draft` became a union, ADR-0027; 3 since API 2.0, a job's `label` became structured data; 4 since
+  API 2.2, a job may be an upload, ADR-0029; 5 since API 4.3, download jobs, ADR-0033; 6 since API
+  5.0, `writeFile` operations without content, P-13;
+  `WS_PAYLOAD_VERSIONS` in `ws.ts`). The client's first message is
   `hello { apiVersion, lastSeq? }`; the server answers `welcome { apiVersion, build, resumed }` and
   then either replays the events after `lastSeq` from a short buffer or sends `resync`, after which
   the client reloads its state over HTTP. v1 may always answer `resync`.

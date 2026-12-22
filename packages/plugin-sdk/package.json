@@ -1,22 +1,66 @@
 {
-  "name": "@fdash/plugin-sdk",
-  "version": "0.1.0",
-  "private": true,
-  "description": "Public, semver-versioned API for plugin authors.",
+  "name": "@fdash-app/plugin-sdk",
+  "version": "0.5.0",
+  "license": "Apache-2.0",
+  "description": "SDK for fdash plugins: definePlugin for server code, connect for iframe pages, a test harness. Semver; 0.x is experimental.",
+  "keywords": [
+    "fdash",
+    "plugin",
+    "sdk",
+    "file-manager"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/damesene/fdash.git",
+    "directory": "packages/plugin-sdk"
+  },
   "type": "module",
+  "sideEffects": false,
   "exports": {
     "./server": {
-      "@fdash/source": "./src/server.ts",
+      "@fdash-app/source": "./src/server.ts",
       "types": "./dist/server.d.ts",
       "default": "./dist/server.js"
     },
     "./web": {
-      "@fdash/source": "./src/web.ts",
+      "@fdash-app/source": "./src/web.ts",
       "types": "./dist/web.d.ts",
       "default": "./dist/web.js"
+    },
+    "./testing": {
+      "@fdash-app/source": "./src/testing.ts",
+      "types": "./dist/testing.d.ts",
+      "default": "./dist/testing.js"
+    }
+  },
+  "files": [
+    "dist",
+    "src",
+    "!**/*.test.*",
+    "!**/test-paths.*",
+    "!dist/.tsbuildinfo"
+  ],
+  "scripts": {
+    "prepack": "tsc -b"
+  },
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      "./server": {
+        "types": "./dist/server.d.ts",
+        "default": "./dist/server.js"
+      },
+      "./web": {
+        "types": "./dist/web.d.ts",
+        "default": "./dist/web.js"
+      },
+      "./testing": {
+        "types": "./dist/testing.d.ts",
+        "default": "./dist/testing.js"
+      }
     }
   },
   "dependencies": {
-    "@fdash/contracts": "workspace:*"
+    "@fdash-app/contracts": "workspace:*"
   }
 }

@@ -1,7 +1,7 @@
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { DEFAULT_USER_SETTINGS } from "@fdash/application";
-import { OWNER_IDENTITY, unwrap, VfsPath } from "@fdash/domain";
+import { DEFAULT_USER_SETTINGS } from "@fdash-app/application";
+import { OWNER_IDENTITY, unwrap, VfsPath } from "@fdash-app/domain";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createTempDir, type TempDir } from "../test-support/temp-dir.ts";
 import { JsonUserSettingsRepository } from "./json-user-settings-repository.ts";
@@ -36,8 +36,18 @@ describe("JsonUserSettingsRepository", () => {
       string,
       unknown
     >;
-    expect(stored).toMatchObject({ schemaVersion: 2, revision: 1, settings: { showHidden: true } });
+    expect(stored).toMatchObject({ schemaVersion: 3, revision: 1, settings: { showHidden: true } });
     expect(readdirSync(join(dir, "users", owner))).toEqual(["settings.json"]);
+  });
+
+  it("removes the home folder for a null home and keeps the other settings", async () => {
+    const home = unwrap(VfsPath.parseText("/media/Movies"));
+    unwrap(await repository.update(owner, { showHidden: true, homeFolder: home }, 0));
+    const cleared = unwrap(await repository.update(owner, { homeFolder: null }, 1));
+    expect(cleared.value.homeFolder).toBeUndefined();
+    const reread = unwrap(await new JsonUserSettingsRepository(dir).get(owner));
+    expect(reread.value).not.toHaveProperty("homeFolder");
+    expect(reread.value.showHidden).toBe(true);
   });
 
   it("stores the action bar order and reads it back after a restart", async () => {
@@ -83,10 +93,10 @@ describe("JsonUserSettingsRepository", () => {
         actionBar: { browsing: [], selection: [] },
       },
     });
-    // The next change writes version 2.
+    // The next change writes the current version.
     unwrap(await repository.update(owner, { showHidden: true }, 4));
     expect(JSON.parse(readFileSync(file, "utf8"))).toMatchObject({
-      schemaVersion: 2,
+      schemaVersion: 3,
       revision: 5,
       settings: { theme: "dark", actionBar: { browsing: [], selection: [] } },
     });

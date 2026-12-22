@@ -1,10 +1,13 @@
 /** The workspace model: state, reducer, single layout, trail and stored workspace. */
+
+export { mountsInUse } from "./mounts.ts";
 export {
   currentPageIndex,
   INITIAL_PAGER_VIEW,
   type NewTabOptions,
   type Page,
   type PagerView,
+  PLACES_PAGER_VIEW,
   pages,
   pagesToRender,
   type StripItem,
@@ -20,6 +23,7 @@ export * from "./workspace-layout.ts";
 export {
   activeTab,
   allTabs,
+  canCloseTab,
   createTab,
   createWorkspace,
   DEFAULT_TAB_DEFAULTS,

@@ -13,7 +13,17 @@ export const OperationSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("move"), from: VfsPathSchema, to: VfsPathSchema }),
   z.object({ type: z.literal("rename"), path: VfsPathSchema, newName: PathSegmentSchema }),
   z.object({ type: z.literal("delete"), path: VfsPathSchema }),
-  z.object({ type: z.literal("writeFile"), path: VfsPathSchema, contentBase64: z.base64() }),
+  /**
+   * A small file the plan writes (brief 5.2). Its content never travels in a plan, job DTO or event
+   * (P-13, API 5.0): only its size in bytes and its SHA-256 digest as lowercase hex. The worker that
+   * writes it gets the bytes on a binary stream (`WorkerJob.writeFileStreams`).
+   */
+  z.object({
+    type: z.literal("writeFile"),
+    path: VfsPathSchema,
+    size: z.int().nonnegative(),
+    sha256: z.string().regex(/^[0-9a-f]{64}$/),
+  }),
   /** Plugin code run in the job worker; writes only `declaredOutputs`, through core streams. */
   z.object({
     type: z.literal("pluginOperation"),

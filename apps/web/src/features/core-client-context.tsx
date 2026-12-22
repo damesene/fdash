@@ -1,4 +1,4 @@
-import type { CoreClient } from "@fdash/web-core";
+import type { CoreClient } from "@fdash-app/web-core";
 import { createContext, type ReactNode, useContext } from "react";
 
 const CoreClientContext = createContext<CoreClient | null>(null);

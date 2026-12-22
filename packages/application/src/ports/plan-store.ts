@@ -1,4 +1,4 @@
-import type { DomainError, Plan, PlanId, Result, UserId } from "@fdash/domain";
+import type { DomainError, Plan, PlanId, Result, UserId } from "@fdash-app/domain";
 
 /** A pending plan and when it expires (ms since the epoch), as of the last access. */
 export interface StoredPlan {

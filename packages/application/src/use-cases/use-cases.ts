@@ -1,36 +1,79 @@
 import type { RootResolver } from "../mounts/root-resolver.ts";
+import { PendingForms } from "../plugins/pending-forms.ts";
 import type { AccessPolicy } from "../ports/access-policy.ts";
-import type { BookmarkRepository } from "../ports/bookmark-repository.ts";
+import type { DownloadScheduler } from "../ports/download-scheduler.ts";
 import type { EventPublisher } from "../ports/event-publisher.ts";
+import type { PluginAssetReader } from "../ports/plugin-asset-reader.ts";
+import type { PluginSettingsRepository } from "../ports/plugin-settings-repository.ts";
 import type { RootRegistry } from "../ports/root-registry.ts";
-import type { TabSetRepository } from "../ports/tab-set-repository.ts";
+import type { UploadScheduler } from "../ports/upload-scheduler.ts";
+import type { UrlSigner } from "../ports/url-signer.ts";
 import type { UserSettingsRepository } from "../ports/user-settings-repository.ts";
+import { CreateUploadJob } from "./create-upload-job.ts";
+import { CreateDownloadJob, OpenDownload } from "./download-jobs.ts";
 import { AddToDraft, CreateDraft, PasteDraft } from "./drafts.ts";
 import { GetRoot } from "./get-root.ts";
 import { GetSettings } from "./get-settings.ts";
-import { AnswerJob, CancelJob, DiscardJob, ResumeJob } from "./job-control.ts";
+import { AnswerJob, CancelJob, ClearFinishedJobs, DiscardJob, ResumeJob } from "./job-control.ts";
 import type { JobDeps } from "./job-deps.ts";
 import { GetJob, ListJobs } from "./job-queries.ts";
 import { ListDirectory } from "./list-directory.ts";
 import { ListRoots } from "./list-roots.ts";
+import { ListMountProviders, OpenMount } from "./mounts.ts";
 import { DiscardPlan, GetPlan } from "./pending-plans.ts";
+import { ComputePluginColumn } from "./plugin-columns.ts";
+import { GetJobReport, InvokePluginCommand, type PluginCaller } from "./plugin-commands.ts";
+import { CancelPluginForm, SubmitPluginForm } from "./plugin-forms.ts";
+import {
+  CancelPluginChange,
+  ConfirmPluginInstall,
+  RemovePlugin,
+  StagePluginInstall,
+} from "./plugin-packages.ts";
+import { CreateFileUrl, ReadContentByCapability, ReadPluginAsset } from "./plugin-pages.ts";
+import { GetPluginSettings, UpdatePluginSettings } from "./plugin-settings.ts";
+import { DisablePlugin, EnablePlugin, ListPlugins, type PluginUseCaseDeps } from "./plugins.ts";
 import { PreparePlan } from "./prepare-plan.ts";
 import { ReadContent } from "./read-content.ts";
+import { CancelRestart, GetRestartState, RequestRestart, type RestartUseCaseDeps } from "./restart.ts";
+import { RetryJob } from "./retry-job.ts";
+import { SendUploadFile } from "./send-upload-file.ts";
+import { StartDraft } from "./start-draft.ts";
 import { StatEntry } from "./stat-entry.ts";
 import { SubmitPlan } from "./submit-plan.ts";
 import { UpdateSettings } from "./update-settings.ts";
 import { UploadFile } from "./upload-file.ts";
-import { DeleteTabSet, GetBookmarks, ListTabSets, SaveBookmarks, SaveTabSet } from "./user-data.ts";
+import {
+  DeleteUserDataItem,
+  GetUserData,
+  SaveUserDataItem,
+  SaveUserDocument,
+  type UserDataStoreDeps,
+} from "./user-data-store.ts";
 
-export interface UseCaseDeps extends JobDeps {
+export interface UseCaseDeps
+  extends Omit<JobDeps, "plugins">,
+    PluginUseCaseDeps,
+    Omit<UserDataStoreDeps, "access" | "events" | "clock">,
+    RestartUseCaseDeps {
+  /** Plugin hosts: stopped on disable, called for plugin commands. */
+  readonly pluginHosts: PluginCaller & PluginUseCaseDeps["pluginHosts"];
   readonly roots: RootRegistry;
   /** Resolves any path, mounts included, to its provider. */
   readonly resolver: RootResolver;
   readonly access: AccessPolicy;
   readonly settings: UserSettingsRepository;
-  readonly tabSets: TabSetRepository;
-  readonly bookmarks: BookmarkRepository;
   readonly events: EventPublisher;
+  /** Upload jobs (ADR-0029): the `JobCoordinator`'s `uploads`. */
+  readonly uploads: UploadScheduler;
+  /** Download jobs (ADR-0033): the `JobCoordinator`'s `downloads`. */
+  readonly downloads: DownloadScheduler;
+  /** Files of plugin pages (brief 8.7). */
+  readonly pluginAssets: PluginAssetReader;
+  /** Signs capability URLs for file content (C-33). */
+  readonly urlSigner: UrlSigner;
+  /** Plugin settings (brief 8.8); without it reading and changing them is `UNSUPPORTED`. */
+  readonly pluginSettings?: PluginSettingsRepository;
 }
 
 /**
@@ -39,19 +82,25 @@ export interface UseCaseDeps extends JobDeps {
  * without proving it asks the `AccessPolicy`.
  */
 export function createUseCases(deps: UseCaseDeps) {
+  // One writer of uploaded files: it knows the temporary files of uploads in progress.
+  const uploadFile = new UploadFile(deps);
+  // Plugin forms waiting for their answers (in memory), and the command runner they answer to.
+  const forms = new PendingForms(deps);
+  const invokePluginCommand = new InvokePluginCommand({ ...deps, forms });
   return {
     listRoots: new ListRoots(deps),
     getRoot: new GetRoot(deps),
+    listMountProviders: new ListMountProviders(deps),
+    openMount: new OpenMount(deps),
     listDirectory: new ListDirectory(deps),
     statEntry: new StatEntry(deps),
     readContent: new ReadContent(deps),
     getSettings: new GetSettings(deps),
     updateSettings: new UpdateSettings(deps),
-    listTabSets: new ListTabSets(deps),
-    saveTabSet: new SaveTabSet(deps),
-    deleteTabSet: new DeleteTabSet(deps),
-    getBookmarks: new GetBookmarks(deps),
-    saveBookmarks: new SaveBookmarks(deps),
+    getUserData: new GetUserData(deps),
+    saveUserDocument: new SaveUserDocument(deps),
+    saveUserDataItem: new SaveUserDataItem(deps),
+    deleteUserDataItem: new DeleteUserDataItem(deps),
     preparePlan: new PreparePlan(deps),
     getPlan: new GetPlan(deps),
     discardPlan: new DiscardPlan(deps),
@@ -61,11 +110,38 @@ export function createUseCases(deps: UseCaseDeps) {
     cancelJob: new CancelJob(deps),
     answerJob: new AnswerJob(deps),
     resumeJob: new ResumeJob(deps),
+    retryJob: new RetryJob(deps),
     discardJob: new DiscardJob(deps),
+    clearFinishedJobs: new ClearFinishedJobs(deps),
     createDraft: new CreateDraft(deps),
     addToDraft: new AddToDraft(deps),
     pasteDraft: new PasteDraft(deps),
-    uploadFile: new UploadFile(deps),
+    startDraft: new StartDraft(deps),
+    uploadFile,
+    createUploadJob: new CreateUploadJob(deps),
+    sendUploadFile: new SendUploadFile(deps, uploadFile),
+    createDownloadJob: new CreateDownloadJob(deps),
+    openDownload: new OpenDownload(deps),
+    listPlugins: new ListPlugins(deps),
+    enablePlugin: new EnablePlugin(deps),
+    disablePlugin: new DisablePlugin(deps),
+    stagePluginInstall: new StagePluginInstall(deps),
+    confirmPluginInstall: new ConfirmPluginInstall(deps),
+    removePlugin: new RemovePlugin(deps),
+    cancelPluginChange: new CancelPluginChange(deps),
+    invokePluginCommand,
+    computePluginColumn: new ComputePluginColumn(deps),
+    submitPluginForm: new SubmitPluginForm({ access: deps.access, forms, commands: invokePluginCommand }),
+    cancelPluginForm: new CancelPluginForm({ access: deps.access, forms }),
+    getJobReport: new GetJobReport(deps),
+    readPluginAsset: new ReadPluginAsset(deps),
+    createFileUrl: new CreateFileUrl(deps),
+    readContentByCapability: new ReadContentByCapability(deps),
+    getPluginSettings: new GetPluginSettings(deps),
+    updatePluginSettings: new UpdatePluginSettings(deps),
+    getRestartState: new GetRestartState(deps),
+    requestRestart: new RequestRestart(deps),
+    cancelRestart: new CancelRestart(deps),
   } as const;
 }
 

@@ -3,28 +3,29 @@ import {
   buildTransferPlan,
   type ConflictPolicy,
   createDraftJob,
-  createPlanJob,
   type DomainError,
   domainError,
   err,
   type Job,
+  type JobDraft,
   type JobId,
   ok,
   type PlanId,
   type Result,
   type RootKey,
+  type TransferDraft,
   type UserIdentity,
   type VfsPath,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 import type { JobDeps, JobView } from "./job-deps.ts";
 import { ownJob } from "./job-queries.ts";
-import { checkPlanAccess, checkPlanPaths, validateWithRoots } from "./plan-checks.ts";
+import { checkedPlan } from "./plan-checks.ts";
 
 /**
- * Clipboard drafts (brief 11.5): Copy or Cut stores the selection as a `draft` job, so it survives
- * reloads and other devices see it through job events. A copy draft can be pasted into any number
- * of folders, each paste a new job; a cut draft becomes the job of its first paste. Clearing a
- * draft is `DiscardJob`.
+ * Clipboard drafts (brief 11.5): Copy or Cut stores the selection as a `draft` job (kind
+ * `transfer`), so it survives reloads and other devices see it through job events. A draft, copy
+ * or cut, becomes the job of its first paste, with its id (owner decision 2026-12-21); another copy
+ * is copied again. Clearing a draft is `DiscardJob`.
  */
 
 export type DraftMode = "copy" | "cut";
@@ -107,24 +108,34 @@ const caseRule =
 /** Rounds of `AddToDraft` that find roots another addition brought in meanwhile, before giving up. */
 const MAX_ADD_ROUNDS = 3;
 
-/** The caller's draft, or `INVALID_TRANSITION` for a job that is not (or no longer) a draft. */
-async function ownDraft(
+/** A job waiting for Start with what it holds. */
+export type DraftJob<D extends JobDraft = JobDraft> = Job & { readonly draft: D };
+
+/**
+ * The caller's job waiting for Start (any kind with `kind` undefined, else that kind), or
+ * `INVALID_TRANSITION` for a job that is not (or no longer) such a draft.
+ */
+export async function ownDraft<K extends JobDraft["kind"]>(
   deps: Pick<JobDeps, "jobs" | "access" | "scheduler">,
   identity: UserIdentity,
   id: JobId,
-): Promise<Result<Job & { readonly draft: NonNullable<Job["draft"]> }, DomainError>> {
+  kind?: K,
+): Promise<Result<DraftJob<Extract<JobDraft, { readonly kind: K }>>, DomainError>> {
   const own = await ownJob(deps, identity, id, "control");
   if (!own.ok) return own;
   const { job } = own.value;
-  if (job.status !== "draft" || job.draft === undefined) {
+  if (job.status !== "draft" || job.draft === undefined || (kind !== undefined && job.draft.kind !== kind)) {
     return err(
-      domainError("INVALID_TRANSITION", "The job is not a clipboard draft (any more)", {
-        jobId: id,
-        status: job.status,
-      }),
+      domainError(
+        "INVALID_TRANSITION",
+        kind === "transfer"
+          ? "The job is not a clipboard draft (any more)"
+          : "The job is not waiting for Start (any more)",
+        { jobId: id, status: job.status },
+      ),
     );
   }
-  return ok({ ...job, draft: job.draft });
+  return ok(job as DraftJob<Extract<JobDraft, { readonly kind: K }>>);
 }
 
 /** Copy or Cut: a new draft holding the sources (duplicates dropped). Nothing is read from disk. */
@@ -172,7 +183,7 @@ export class AddToDraft {
     id: JobId,
     sources: readonly VfsPath[],
   ): Promise<Result<JobView, DomainError>> {
-    const draft = await ownDraft(this.#deps, identity, id);
+    const draft = await ownDraft(this.#deps, identity, id, "transfer");
     if (!draft.ok) return draft;
     const { mode } = draft.value.draft;
     const allowed = await checkSourceAccess(this.#deps, identity, mode, sources);
@@ -188,7 +199,8 @@ export class AddToDraft {
       const known = roots.value;
       let unknown: readonly VfsPath[] = [];
       const updated = await this.#deps.scheduler.updateDraft(id, (current) => {
-        unknown = (current.draft?.sources ?? []).filter((path) => !known.has(path.rootKey));
+        const held = current.draft?.kind === "transfer" ? current.draft.sources : [];
+        unknown = held.filter((path) => !known.has(path.rootKey));
         if (unknown.length > 0) {
           return err(domainError("CONFLICT", "The clipboard changed meanwhile; add the items again"));
         }
@@ -204,10 +216,33 @@ export class AddToDraft {
 
 /**
  * Paste: the draft's sources become a copy (copy draft) or move (cut draft) plan into `targetDir`,
- * checked like a plan from `POST /plans/transfer` and run at once. A copy draft stays and the paste
- * is a new job; a cut draft becomes the job itself, so a second paste of it is
+ * checked like a plan from `POST /plans/transfer` and run at once. The draft becomes the job
+ * itself, with its id (owner decision 2026-12-21), so a second paste of it is
  * `INVALID_TRANSITION`. A paste that fails its checks leaves the draft as it was.
  */
+export async function pasteTransfer(
+  deps: JobDeps,
+  identity: UserIdentity,
+  draft: DraftJob<TransferDraft>,
+  request: { readonly targetDir: VfsPath; readonly conflictPolicy: ConflictPolicy },
+): Promise<Result<JobView, DomainError>> {
+  const { mode, sources } = draft.draft;
+  // The job keeps the draft's id, and its plan takes the same id like submitted plans.
+  const built = buildTransferPlan({
+    id: draft.id as string as PlanId,
+    kind: mode === "cut" ? "move" : "copy",
+    sources,
+    targetDir: request.targetDir,
+    conflictPolicy: request.conflictPolicy,
+  });
+  if (!built.ok) return built;
+  const checked = await checkedPlan(deps, identity, built.value);
+  if (!checked.ok) return checked;
+  const job = await deps.scheduler.consumeDraft(draft, checked.value);
+  return job.ok ? ok({ job: job.value }) : job;
+}
+
+/** `POST /jobs/drafts/:id/paste`: {@link pasteTransfer} of a clipboard draft. */
 export class PasteDraft {
   readonly #deps: JobDeps;
 
@@ -220,36 +255,8 @@ export class PasteDraft {
     id: JobId,
     request: { readonly targetDir: VfsPath; readonly conflictPolicy: ConflictPolicy },
   ): Promise<Result<JobView, DomainError>> {
-    const draft = await ownDraft(this.#deps, identity, id);
+    const draft = await ownDraft(this.#deps, identity, id, "transfer");
     if (!draft.ok) return draft;
-    const { mode, sources } = draft.value.draft;
-    // A cut draft's job keeps the draft's id, and its plan takes the same id like submitted plans.
-    const planId = (mode === "cut" ? id : this.#deps.ids.next()) as PlanId;
-    const built = buildTransferPlan({
-      id: planId,
-      kind: mode === "cut" ? "move" : "copy",
-      sources,
-      targetDir: request.targetDir,
-      conflictPolicy: request.conflictPolicy,
-    });
-    if (!built.ok) return built;
-    const access = await checkPlanAccess(this.#deps, identity, built.value);
-    if (!access.ok) return access;
-    const valid = await validateWithRoots(this.#deps, built.value);
-    if (!valid.ok) return valid;
-    const paths = await checkPlanPaths(this.#deps, valid.value);
-    if (!paths.ok) return paths;
-    const job =
-      mode === "cut"
-        ? await this.#deps.scheduler.consumeDraft(draft.value, valid.value)
-        : await this.#deps.scheduler.submit(
-            createPlanJob({
-              id: planId as string as JobId,
-              ownerId: identity.id,
-              plan: valid.value,
-              now: this.#deps.clock.now(),
-            }),
-          );
-    return job.ok ? ok({ job: job.value }) : job;
+    return pasteTransfer(this.#deps, identity, draft.value, request);
   }
 }

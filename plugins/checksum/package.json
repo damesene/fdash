@@ -1,0 +1,14 @@
+{
+  "name": "@fdash-app/plugin-checksum",
+  "version": "1.1.0",
+  "license": "AGPL-3.0-or-later",
+  "private": true,
+  "description": "Built-in plugin: SHA-256 checksums of the selected files as a report.",
+  "type": "module",
+  "scripts": {
+    "build": "vite build"
+  },
+  "dependencies": {
+    "@fdash-app/plugin-sdk": "workspace:*"
+  }
+}

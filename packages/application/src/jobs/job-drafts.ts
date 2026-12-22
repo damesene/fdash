@@ -1,14 +1,15 @@
 import {
-  consumeCutDraft,
+  consumeDraft,
   type DomainError,
   domainError,
   err,
   type Job,
   type JobId,
+  markRetried,
   ok,
   type Plan,
   type Result,
-} from "@fdash/domain";
+} from "@fdash-app/domain";
 import type { Clock } from "../ports/clock.ts";
 import type { EventPublisher } from "../ports/event-publisher.ts";
 import type { JobRepository } from "../ports/job-repository.ts";
@@ -29,8 +30,9 @@ export interface DraftHost {
 }
 
 /**
- * Clipboard drafts as jobs: created, changed, pasted (a cut draft becomes the queued
- * job of its first paste) and expired. The `JobCoordinator` calls these on its chain, so they
+ * Jobs that are not started yet or start again: clipboard drafts as jobs (created, changed,
+ * pasted: a draft becomes the queued job of its first paste or Start, and expired) and the retry of a
+ * failed job (a new queued job). The `JobCoordinator` calls these on its chain, so they
  * never interleave with other status changes.
  */
 export class JobDrafts {
@@ -85,12 +87,39 @@ export class JobDrafts {
         domainError("CONFLICT", "The clipboard changed meanwhile; paste again", { jobId: basedOn.id }),
       );
     }
-    const queued = consumeCutDraft(draft.value, plan, this.#deps.clock.now());
+    const queued = consumeDraft(draft.value, plan, this.#deps.clock.now());
     if (!queued.ok) return queued;
     const saved = await this.#saver.save(queued.value);
     if (!saved.ok) return saved;
     await this.#host.enqueue(queued.value);
     return ok(this.#host.current(basedOn.id) ?? queued.value);
+  }
+
+  /**
+   * A failed job's retry (`JobScheduler.retry`): marks the failed job `retriedAs`, then saves and
+   * queues the new job; when the new job cannot be saved the mark is taken back.
+   */
+  async retry(failedId: JobId, retry: Job): Promise<Result<Job, DomainError>> {
+    const current = this.#host.current(failedId);
+    const failed = current === undefined ? await this.#saver.load(failedId) : ok(current);
+    if (!failed.ok) return failed;
+    const marked = markRetried(failed.value, retry.id);
+    if (!marked.ok) return marked;
+    if (retry.status !== "queued" || this.#host.current(retry.id) !== undefined) {
+      return err(domainError("INVALID_TRANSITION", "A retry must be a new queued job", { jobId: retry.id }));
+    }
+    if ((await this.#deps.jobs.get(retry.id)).ok) {
+      return err(domainError("CONFLICT", "A job with this id exists", { jobId: retry.id }));
+    }
+    const savedMark = await this.#saver.save(marked.value);
+    if (!savedMark.ok) return savedMark;
+    const saved = await this.#saver.save(retry);
+    if (!saved.ok) {
+      await this.#saver.save(failed.value);
+      return saved;
+    }
+    await this.#host.enqueue(retry);
+    return ok(this.#host.current(retry.id) ?? retry);
   }
 
   async expire(createdBefore: number): Promise<Result<number, DomainError>> {
@@ -111,14 +140,14 @@ export class JobDrafts {
     return ok(removed);
   }
 
-  /** A stored draft; `INVALID_TRANSITION` when the job is something else (a pasted cut draft). */
+  /** A stored draft; `INVALID_TRANSITION` when the job is something else (a draft already pasted or started). */
   async #load(id: JobId): Promise<Result<Job, DomainError>> {
     const current = this.#host.current(id);
     const job = current === undefined ? await this.#saver.load(id) : ok(current);
     if (!job.ok) return job;
     if (job.value.status !== "draft" || job.value.draft === undefined) {
       return err(
-        domainError("INVALID_TRANSITION", "The job is not a clipboard draft (any more)", {
+        domainError("INVALID_TRANSITION", "The job is not waiting for Start (any more)", {
           jobId: id,
           status: job.value.status,
         }),
@@ -128,9 +157,15 @@ export class JobDrafts {
   }
 }
 
-/** Whether two drafts list the same sources in the same order. */
+/**
+ * Whether two drafts hold the same: a clipboard draft the same sources in the same order (it may
+ * gain sources), a plan template always (it never changes).
+ */
 function sameSources(a: Job, b: Job): boolean {
-  const left = a.draft?.sources ?? [];
-  const right = b.draft?.sources ?? [];
-  return left.length === right.length && left.every((path, index) => right[index]?.equals(path) === true);
+  if (a.draft?.kind !== "transfer" || b.draft?.kind !== "transfer") return a.draft?.kind === b.draft?.kind;
+  const right = b.draft.sources;
+  return (
+    a.draft.sources.length === right.length &&
+    a.draft.sources.every((path, index) => right[index]?.equals(path) === true)
+  );
 }

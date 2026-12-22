@@ -1,4 +1,11 @@
-import type { DirectoryListing, DomainError, Entry, Result, RootCapabilities, VfsPath } from "@fdash/domain";
+import type {
+  DirectoryListing,
+  DomainError,
+  Entry,
+  Result,
+  RootCapabilities,
+  VfsPath,
+} from "@fdash-app/domain";
 import type { CancellationSignal } from "./cancellation-signal.ts";
 
 /**

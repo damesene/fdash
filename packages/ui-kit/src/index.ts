@@ -6,9 +6,13 @@ export {
   type ActionBarProps,
   type ActionBarSelection,
 } from "./action-bar.tsx";
+export { AddList } from "./add-list.tsx";
 export { AppIcon, type AppIconProps } from "./app-icon.tsx";
+export { AppMenuButton, type AppMenuButtonProps } from "./app-menu-button.tsx";
+export { AttentionDot } from "./attention-dot.tsx";
 export { type AddBackEntry, BackEntryProvider } from "./back-entry.tsx";
 export { Banner, type BannerProps } from "./banner.tsx";
+export { BusyOverlay, type BusyOverlayProps } from "./busy-overlay.tsx";
 export {
   Button,
   type ButtonProps,
@@ -16,9 +20,11 @@ export {
   type ButtonVariant,
   buttonVariants,
 } from "./button.tsx";
-export { type Choice, ChoiceList, type ChoiceListProps } from "./choice-list.tsx";
+export { type Choice, type ChoiceAction, ChoiceList, type ChoiceListProps } from "./choice-list.tsx";
 export { cn } from "./cn.ts";
 export { CornerPanel, type CornerPanelProps } from "./corner-panel.tsx";
+export { type CountBadge, CountBadges } from "./count-badges.tsx";
+export { DataTable, type DataTableColumn, type DataTableProps } from "./data-table.tsx";
 export {
   ACTION_BAR_RESERVED_PX,
   ACTION_BAR_SLOT_PX,
@@ -30,8 +36,16 @@ export {
   PANEL_MIN_WIDTH_PX,
 } from "./density.ts";
 export { DetailList, type DetailListProps } from "./detail-list.tsx";
-export { Dialog, DialogActions, type DialogProps } from "./dialog.tsx";
+export { Dialog, type DialogProps } from "./dialog.tsx";
+export type { DialogSlots } from "./dialog-frame.tsx";
 export { DragBadge, type DragBadgeMode, type DragBadgeProps } from "./drag-badge.tsx";
+export { edgeScrollStep } from "./edge-scroll.ts";
+export {
+  EMBEDDED_HOST,
+  EmbeddedButton,
+  type EmbeddedButtonProps,
+} from "./embedded-button.tsx";
+export { ExternalLink, type ExternalLinkProps } from "./external-link.tsx";
 export {
   FileList,
   type FileListColumn,
@@ -40,7 +54,7 @@ export {
   type FileListVariant,
   type ListPointerEvent,
 } from "./file-list.tsx";
-export { type ClickPointer, fileListRowAt, type RowClick } from "./file-row.tsx";
+export { type ClickPointer, fileListRowAt, fileListViewportIn, type RowClick } from "./file-row.tsx";
 export { type FileIconType, FileTypeIcon } from "./file-type-icon.tsx";
 export {
   Checkbox,
@@ -54,14 +68,21 @@ export {
   type InputProps,
   Select,
   type SelectProps,
+  TextArea,
+  type TextAreaProps,
 } from "./form.tsx";
+export { type FormFieldInput, type FormFieldItem, FormFields, type FormFieldsProps } from "./form-fields.tsx";
 export { type FunctionKey, FunctionKeyBar, type FunctionKeyBarProps } from "./function-key-bar.tsx";
+export { Glyph, type IconSource } from "./glyph.tsx";
+export { HoldIndicator, type HoldIndicatorProps } from "./hold-indicator.tsx";
 export { IconButton, type IconButtonProps, TipBubble } from "./icon-button.tsx";
 export { ICON_NAMES, Icon, type IconName } from "./icons.tsx";
-export type { JobAction } from "./job-action.tsx";
+export { InfoCard, type InfoCardProps } from "./info-card.tsx";
 export { type JobCardItem, JobCards, type JobCardsProps } from "./job-cards.tsx";
-export { type JobItem, JobsDrawer, type JobsDrawerProps } from "./jobs-drawer.tsx";
-export { JobsIndicator, type JobsIndicatorProps } from "./jobs-indicator.tsx";
+export type { JobTileItem } from "./job-tile.tsx";
+export { JobsBar, type JobsBarProps } from "./jobs-bar.tsx";
+export { JobsButton, type JobsButtonProps } from "./jobs-button.tsx";
+export { type JobRowItem, JobsDrawer, type JobsDrawerProps, type JobsSection } from "./jobs-drawer.tsx";
 export { KeyRecorder, type KeyRecorderProps, type RecordedKey } from "./key-recorder.tsx";
 export { Keycap, type KeycapProps } from "./keycap.tsx";
 export { LeadingIcon } from "./leading-icon.tsx";
@@ -69,14 +90,28 @@ export { Menu, type MenuAnchor, type MenuItem, type MenuProps, pointAnchor } fro
 export { Modal, type ModalProps } from "./modal.tsx";
 export { PathBar, type PathBarProps, type PathCrumb } from "./path-bar.tsx";
 export { ProgressBar, type ProgressBarProps } from "./progress-bar.tsx";
-export { ProgressRing, type ProgressRingProps } from "./progress-ring.tsx";
-export { ProgressStrip, type ProgressStripProps } from "./progress-strip.tsx";
 export { PullIndicator, type PullIndicatorProps, type PullPhase } from "./pull-indicator.tsx";
-export { ReorderList, type ReorderListItem, type ReorderListProps } from "./reorder-list.tsx";
+export { SearchField, type SearchFieldProps } from "./search-field.tsx";
 export { Sheet, type SheetProps } from "./sheet.tsx";
+export {
+  SortableList,
+  type SortableListItem,
+  type SortableListProps,
+  type SortableListStrings,
+} from "./sortable-list.tsx";
 export { Splitter, type SplitterKey, type SplitterProps } from "./splitter.tsx";
+export {
+  StatusBand,
+  StatusLine,
+  StatusLineEnd,
+  type StatusLineMessages,
+  type StatusLineProps,
+  type StatusNote,
+} from "./status-line.tsx";
 export { StatusMessage, type StatusMessageProps } from "./status-message.tsx";
 export { TabStrip, type TabStripProps, type TabStripTab } from "./tab-strip.tsx";
+export type { TileAction } from "./tile-action.tsx";
+export { TitleBar, type TitleBarProps } from "./title-bar.tsx";
 export {
   Toolbar,
   ToolbarButton,
@@ -92,3 +127,4 @@ export {
   type UiRootProps,
   usePortalContainer,
 } from "./ui-root.tsx";
+export { ViewerFrame, type ViewerFrameProps } from "./viewer-frame.tsx";

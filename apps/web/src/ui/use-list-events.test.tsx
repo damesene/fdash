@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
-import type { ListPointerEvent } from "@fdash/ui-kit";
-import { activeTab, entryRows, type MouseSelection, RIGHT_HOLD_MENU_MS, type Row } from "@fdash/web-core";
+import type { ListPointerEvent } from "@fdash-app/ui-kit";
+import { activeTab, entryRows, type MouseSelection, RIGHT_HOLD_MENU_MS, type Row } from "@fdash-app/web-core";
 import { cleanup, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { WorkspaceStore } from "../features/workspace/workspace-store.ts";
@@ -35,8 +35,8 @@ function setup(mouseSelection: MouseSelection = "totalCommander") {
       rowsRef: { current: [rows, []] },
       pageSizes: { current: [20, 20] },
       run: (commandId) => void run.push(commandId),
-      openFile: () => undefined,
-      mouseSelection,
+      downloadFile: () => undefined,
+      mouse: { selection: mouseSelection, rightButton: "marks" },
       menus: {
         openFileMenu: (anchor, scope) => {
           const { x, y } = anchor.getBoundingClientRect();
@@ -123,6 +123,7 @@ const right = (phase: ListPointerEvent["phase"], index: number | null, time = 0)
   phase,
   index,
   button: phase === "move" ? -1 : 2,
+  ctrl: false,
   x: 30,
   y: 40 + (index ?? 0) * 28,
   time,
