@@ -62,7 +62,7 @@ function ViewerPage({
   // The page's host keeps the calls it was made with: they read the file shown now through this.
   const shownNow = useRef(shown.showing.path);
   shownNow.current = shown.showing.path;
-  const frameRef = useFrameHost({
+  const { frameRef, shown: pageShown } = useFrameHost({
     platform,
     start: {
       pluginId: viewer.pluginId,
@@ -96,6 +96,7 @@ function ViewerPage({
       closeLabel={t("commands.viewer.close")}
       onClose={() => run("viewer.close")}
       frameRef={frameRef}
+      pageShown={pageShown}
       tools={
         isEnabled("viewer.switch") ? (
           <IconButton

@@ -20,6 +20,11 @@ export interface ViewerFrameProps {
   readonly onClose: () => void;
   /** The page's element, for its message channel. */
   readonly frameRef?: Ref<HTMLIFrameElement>;
+  /**
+   * Whether the page is painted yet (default true). The owner keeps it hidden until the page has its
+   * theme, so it never flashes unstyled; it keeps its size and focus meanwhile.
+   */
+  readonly pageShown?: boolean;
   /** Controls of the header besides Close (switching to another viewer). */
   readonly tools?: ReactNode;
 }
@@ -38,6 +43,7 @@ export function ViewerFrame({
   onClose,
   frameRef,
   tools,
+  pageShown = true,
 }: ViewerFrameProps) {
   const container = usePortalContainer();
   const focus = useFocusReturn();
@@ -74,7 +80,7 @@ export function ViewerFrame({
             referrerPolicy="no-referrer"
             data-autofocus=""
             data-testid="viewer-page"
-            className={cn("min-h-0 w-full flex-1 border-0 bg-surface")}
+            className={cn("min-h-0 w-full flex-1 border-0 bg-surface", !pageShown && "opacity-0")}
           />
         </RadixDialog.Content>
       </RadixDialog.Portal>
