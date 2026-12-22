@@ -287,6 +287,7 @@ export class PluginHostCoordinator {
 function activationEvent(call: PluginGuestCall): string {
   if (call.method === "commands.invoke") return `onCommand:${call.commandId}`;
   if (call.method === "vfs.open") return `onVfsProvider:${call.providerId}`;
+  if (call.method === "columns.compute") return `onColumn:${call.columnId}`;
   return "onStartup";
 }
 

@@ -68,7 +68,10 @@ export {
   type InputProps,
   Select,
   type SelectProps,
+  TextArea,
+  type TextAreaProps,
 } from "./form.tsx";
+export { type FormFieldInput, type FormFieldItem, FormFields, type FormFieldsProps } from "./form-fields.tsx";
 export { type FunctionKey, FunctionKeyBar, type FunctionKeyBarProps } from "./function-key-bar.tsx";
 export { Glyph, type IconSource } from "./glyph.tsx";
 export { HoldIndicator, type HoldIndicatorProps } from "./hold-indicator.tsx";

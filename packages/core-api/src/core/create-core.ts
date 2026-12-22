@@ -22,6 +22,7 @@ import {
   PluginMountFactory,
   type PluginPackageManager,
   type PluginShutdownDeps,
+  type PluginSettingsRepository,
   type PluginStateRepository,
   PluginTasks,
   RestartCoordinator,
@@ -91,6 +92,8 @@ export interface PluginDependencies {
   readonly packages?: PluginPackageManager;
   /** Plugin key-value data, deleted with a removal that asks for it. */
   readonly kv?: Pick<PluginKvStore, "deletePlugin">;
+  /** Plugin settings the owner edits (brief 8.8); without it the settings routes are `UNSUPPORTED`. */
+  readonly settings?: PluginSettingsRepository;
 }
 
 /** How long a mounted archive nobody uses stays open (brief 5.3). */
@@ -245,6 +248,7 @@ export function createCore(deps: CoreDependencies): Core {
       ...(restart === undefined ? {} : { restart }),
       pluginAssets: deps.plugins.assets,
       urlSigner: deps.plugins.urlSigner,
+      ...(deps.plugins.settings === undefined ? {} : { pluginSettings: deps.plugins.settings }),
     }),
   };
 }

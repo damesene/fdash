@@ -206,6 +206,20 @@ export interface CoreClient {
     request: RouteBody<typeof routes.invokePluginCommand>,
     options?: CallOptions,
   ): Promise<ClientResult<RouteResponse<typeof routes.invokePluginCommand>>>;
+  /** Answers a form a plugin command opened (API 5.1.0); the outcome is that of the command it runs. */
+  submitPluginForm(
+    pluginId: string,
+    formId: string,
+    answer: RouteBody<typeof routes.submitPluginForm>,
+  ): Promise<ClientResult<RouteResponse<typeof routes.submitPluginForm>>>;
+  /** Values of a plugin's column for listed entries (API 5.1.0), one per path, in order. */
+  computePluginColumn(
+    pluginId: string,
+    columnId: string,
+    request: RouteBody<typeof routes.computePluginColumn>,
+  ): Promise<ClientResult<RouteResponse<typeof routes.computePluginColumn>>>;
+  /** Closes a plugin form unanswered. */
+  cancelPluginForm(pluginId: string, formId: string): Promise<ClientResult<null>>;
   /**
    * The URL of a file of a plugin's pages (brief 8.7, 14.1 item 6), for a sandboxed iframe: over
    * HTTP `/api/v1/plugins/<id>/<version>/assets/<file>`, in a desktop shell a custom protocol.
@@ -242,6 +256,14 @@ export interface CoreClient {
   ): Promise<ClientResult<RouteResponse<typeof routes.removePlugin>>>;
   /** Drops a plugin's staged install, upgrade or removal. */
   cancelPluginChange(id: string): Promise<ClientResult<null>>;
+  /** A plugin's settings (API 5.1.0): secrets only as "set or not". */
+  getPluginSettings(id: string): Promise<ClientResult<RouteResponse<typeof routes.getPluginSettings>>>;
+  /** Changes a plugin's settings based on the revision shown; `CONFLICT` when they changed meanwhile. */
+  updatePluginSettings(
+    id: string,
+    patch: RouteBody<typeof routes.updatePluginSettings>,
+    baseRevision: number,
+  ): Promise<ClientResult<RouteResponse<typeof routes.updatePluginSettings>>>;
   /** The controlled restart (brief 8.4): its state, a request, cancelling a scheduled one. */
   getRestartState(): Promise<ClientResult<RouteResponse<typeof routes.getRestartState>>>;
   requestRestart(mode: RestartMode): Promise<ClientResult<RouteResponse<typeof routes.requestRestart>>>;

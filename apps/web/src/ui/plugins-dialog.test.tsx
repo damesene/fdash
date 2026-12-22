@@ -86,6 +86,51 @@ function show(client: Partial<CoreClient>, files: readonly UploadFile[] = []) {
 }
 
 describe("PluginsDialog (brief 8.8, 11.11)", () => {
+  it("opens a plugin's settings: a secret is only set or not, Save sends what changed", async () => {
+    const { calls, client } = core([{ ...crashed, hasSettings: true }]);
+    const patches: unknown[] = [];
+    client.getPluginSettings = async () => ({
+      ok: true,
+      value: {
+        revision: 4,
+        schema: {
+          type: "object",
+          properties: {
+            apiKey: { type: "string", title: "API key", secret: true },
+            folderTemplate: { type: "string", title: "Folder name", default: "{title}" },
+          },
+        },
+        values: {},
+        secrets: { apiKey: false },
+      },
+    });
+    client.updatePluginSettings = async (id, patch, revision) => {
+      patches.push([id, patch, revision]);
+      return {
+        ok: true,
+        value: {
+          revision: 5,
+          schema: { type: "object", properties: {} },
+          values: {},
+          secrets: { apiKey: true },
+        },
+      };
+    };
+    const { dialog, notices } = show(client);
+    const movies = await within(dialog()).findByRole("region", { name: "Movies" });
+    fireEvent.click(within(movies).getByRole("button", { name: "Settings…" }));
+    const page = await screen.findByRole("dialog", { name: "Settings: Movies" });
+    const key = await within(page).findByLabelText("API key");
+    expect(key).toHaveProperty("value", "");
+    expect(page.textContent).toContain("Not set");
+    expect(within(page).getByRole("textbox", { name: "Folder name" })).toHaveProperty("value", "{title}");
+    fireEvent.change(key, { target: { value: "k-123" } });
+    fireEvent.click(within(page).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(patches).toEqual([["movies", { values: { apiKey: "k-123" } }, 4]]));
+    await waitFor(() => expect(notices).toEqual(["Settings of Movies saved."]));
+    expect(calls).toEqual([]);
+  });
+
   it("lists each plugin with its status, reason, permissions and the actions that apply", async () => {
     const { calls, client } = core([enabled, crashed]);
     const { dialog } = show(client);

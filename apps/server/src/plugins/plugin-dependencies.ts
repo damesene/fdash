@@ -16,6 +16,7 @@ import {
   type Logger,
   type PluginHostOffer,
   type PluginKvStore,
+  type PluginSettingsRepository,
   type PluginStoreAccess,
 } from "@fdash-app/application";
 import {
@@ -32,10 +33,8 @@ import type { PluginDependencies } from "@fdash-app/core-api";
  * `contracts` and implementing one removes it here (M5-20). One list for every run context: a host
  * import that a context lacks (`files` in the plugin host) answers `unsupported` there.
  */
-const NOT_YET_OFFERED: readonly PluginCapability[] = [
-  // Plugin columns (brief 8.6): no core code computes a plugin's column values yet.
-  "columns",
-];
+// Empty since plugin columns landed (M5-2); a future capability waits here until it is built.
+const NOT_YET_OFFERED: readonly PluginCapability[] = [];
 
 /** Host capabilities this build offers plugins: what a plugin may require (ADR-0020). */
 export const OFFERED_CAPABILITIES: readonly string[] = PLUGIN_CAPABILITIES.filter(
@@ -73,6 +72,8 @@ export interface PluginWiringOptions {
   readonly kv?: Pick<PluginKvStore, "deletePlugin">;
   /** Expiry of staged packages; the system clock by default. */
   readonly clock?: Clock;
+  /** Plugin settings the owner edits; the same store `store` serves to plugin code. */
+  readonly settings?: PluginSettingsRepository;
 }
 
 /** The Node adapters of the plugin ports, as the server and its process tests wire them. */
@@ -93,6 +94,7 @@ export function nodePluginDependencies(options: PluginWiringOptions): PluginDepe
       logger: options.logger,
     }),
     ...(options.kv === undefined ? {} : { kv: options.kv }),
+    ...(options.settings === undefined ? {} : { settings: options.settings }),
     state: new JsonPluginStateRepository(options.configDir),
     hosts: new ForkPluginHostPool({
       launcher: new ForkProcessLauncher(),

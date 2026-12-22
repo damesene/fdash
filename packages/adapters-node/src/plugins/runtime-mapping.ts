@@ -1,4 +1,9 @@
-import type { JobReport, PluginCommandContext, PluginPlanDraft } from "@fdash-app/application";
+import type {
+  JobReport,
+  PluginColumnEntry,
+  PluginCommandContext,
+  PluginPlanDraft,
+} from "@fdash-app/application";
 import type { pluginRuntime } from "@fdash-app/contracts";
 import { fromSegmentDto, toSegmentDto } from "@fdash-app/core-api/wire";
 import {
@@ -83,6 +88,16 @@ export function runtimePaths(paths: readonly pluginRuntime.VfsPath[]): Result<Vf
   return ok(decoded);
 }
 
+/** An entry a plugin column is computed for (WIT `column-entry`). */
+export function toRuntimeColumnEntry(entry: PluginColumnEntry): pluginRuntime.ColumnEntry {
+  return {
+    path: toRuntimePath(entry.path),
+    kind: entry.kind,
+    ...(entry.size === undefined ? {} : { size: entry.size }),
+    ...(entry.mtimeMs === undefined ? {} : { mtimeMs: entry.mtimeMs }),
+  };
+}
+
 export function toRuntimeCommandRequest(
   commandId: string,
   context: PluginCommandContext,
@@ -93,6 +108,12 @@ export function toRuntimeCommandRequest(
     ...(context.cwd === undefined ? {} : { cwd: toRuntimePath(context.cwd) }),
     layout: context.layout,
     pointer: context.pointer,
+    ...(context.formValues === undefined
+      ? {}
+      : { formValues: context.formValues as pluginRuntime.JsonValue }),
+    ...(context.formContext === undefined
+      ? {}
+      : { formContext: context.formContext as pluginRuntime.JsonValue }),
   };
 }
 

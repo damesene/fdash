@@ -1,5 +1,27 @@
 import { expect, type FrameLocator, type Locator, type Page } from "@playwright/test";
 
+/** An element whose computed custom properties are read (the e2e code has no DOM types). */
+interface ThemedElement {
+  readonly ownerDocument: {
+    readonly documentElement: unknown;
+    readonly defaultView: {
+      getComputedStyle(element: unknown): { getPropertyValue(name: string): string };
+    } | null;
+  };
+}
+
+function tokenOf(element: ThemedElement, name: string): string {
+  const view = element.ownerDocument.defaultView;
+  return view === null ? "" : view.getComputedStyle(element).getPropertyValue(name).trim();
+}
+
+/** The token on the root element of the element's document (where the plugin SDK sets it). */
+function rootTokenOf(element: ThemedElement, name: string): string {
+  const view = element.ownerDocument.defaultView;
+  const root = element.ownerDocument.documentElement;
+  return view === null ? "" : view.getComputedStyle(root).getPropertyValue(name).trim();
+}
+
 /**
  * Viewers of plugins (M5 L5, brief 8.7): a viewer fills the window as a dialog named after the
  * file, its page in a frame named after the viewer; "Open <name> with" lists the viewers of a file
@@ -54,6 +76,32 @@ export class Viewers {
     const page = this.page(fileName, "Log viewer");
     await expect(page.getByRole("heading")).toHaveText(heading);
     await expect(page.getByLabel("Log", { exact: true })).toContainText(text);
+  }
+
+  /**
+   * A theme token (`--fd-surface`) as the viewer's page has it on its root element, which the SDK
+   * sets from what fdash sent (brief 8.7), and as fdash has it around the page's frame. Read
+   * through the page's `main` region (the built-in viewers have one).
+   */
+  async themeToken(
+    fileName: string,
+    viewerTitle: string,
+    name: string,
+  ): Promise<{ readonly page: string; readonly app: string }> {
+    const page = await this.page(fileName, viewerTitle).getByRole("main").evaluate(rootTokenOf, name);
+    const app = await this.frameElement(fileName, viewerTitle).evaluate(tokenOf, name);
+    return { page, app };
+  }
+
+  /** The viewer's page has fdash's current value of a theme token, and it is not empty. */
+  async expectThemeFollowed(fileName: string, viewerTitle: string, name: string): Promise<string> {
+    await expect
+      .poll(async () => {
+        const token = await this.themeToken(fileName, viewerTitle, name);
+        return token.page !== "" && token.page === token.app;
+      })
+      .toBe(true);
+    return (await this.themeToken(fileName, viewerTitle, name)).page;
   }
 
   async expectClosed(fileName: string): Promise<void> {

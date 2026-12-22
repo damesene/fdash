@@ -27,6 +27,17 @@ export type CommandHandler = (
   ctx: CallContext,
 ) => pluginRuntime.Action | Promise<pluginRuntime.Action>;
 
+/**
+ * Values of a column for entries of the details list (SDK 0.5, capability `columns`): one JSON
+ * value per entry, in order, `null` for none; a number for `number` and `date` (epoch ms) columns,
+ * a string for `text` and `badge`. fdash asks only for the rows it shows and caches the values by
+ * path, size and modification time, so keep it quick: it runs within the call budget.
+ */
+export type ColumnHandler = (
+  entries: readonly pluginRuntime.ColumnEntry[],
+  ctx: CallContext,
+) => readonly JsonValue[] | Promise<readonly JsonValue[]>;
+
 export type TaskHandler = (
   input: JsonValue,
   t: TaskContext,
@@ -49,6 +60,8 @@ export interface PluginDefinition {
   readonly vfsProviders?: Readonly<Record<string, VfsProviderDefinition>>;
   /** Operations by their manifest id: `pluginOperation` steps of plans, run in a job's sandbox. */
   readonly operations?: Readonly<Record<string, OperationHandler>>;
+  /** Column handlers by full column id (`<plugin>.<name>`, manifest `contributes.columns`). */
+  readonly columns?: Readonly<Record<string, ColumnHandler>>;
 }
 
 /** Builds the actions a command returns (brief 8.5). */
@@ -64,6 +77,12 @@ export const actions = {
   }),
   submitPlan: (plan: pluginRuntime.Plan): pluginRuntime.Action => ({ tag: "submitPlan", val: plan }),
   openPath: (path: VfsPath): pluginRuntime.Action => ({ tag: "openPath", val: path }),
+  /**
+   * Shows a form (SDK 0.5, capability `forms`): fdash draws it from `schema` (the form schema
+   * subset), checks the answer against it and then runs this plugin's `submitCommand` where the
+   * form was opened, with the answer in `request.formValues` and `context` in `request.formContext`.
+   */
+  openForm: (form: pluginRuntime.FormRequest): pluginRuntime.Action => ({ tag: "openForm", val: form }),
   /**
    * A job that waits on the jobs bar until the user starts it (SDK 0.2, ADR-0027): Start runs the
    * template as a plan into the folder shown then, outputs below it. The plugin's manifest must
@@ -127,6 +146,17 @@ export function definePlugin(definition: PluginDefinition): PluginModule {
             });
           },
         },
+        ...(definition.columns === undefined
+          ? {}
+          : {
+              columns: {
+                compute: async (call, columnId, entries) => {
+                  const handler = own(definition.columns, columnId);
+                  if (handler === undefined) throw pluginError("unsupported", `Unknown column '${columnId}'`);
+                  return [...(await handler(entries, context(call)))];
+                },
+              },
+            }),
         ...(definition.vfsProviders === undefined
           ? {}
           : { vfs: vfsExport(host, definition.vfsProviders, context) }),

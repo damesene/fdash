@@ -1,10 +1,10 @@
-import type { PluginId } from "@fdash-app/domain";
+import type { FormSchema, PluginId } from "@fdash-app/domain";
 
 /**
  * A plugin manifest as the core reads it (brief 8.2), mapped from the `@fdash-app/contracts` schema by
- * the discovery adapter. Defaults are applied; ids are as written. Form and settings schemas stay
- * opaque JSON here: only the web UI renders them. Optional fields may be `undefined`, as zod reads
- * them.
+ * the discovery adapter. Defaults are applied; ids are as written. Form schemas of operations and
+ * `forms` stay opaque JSON here; the settings schema is typed, because the core checks settings
+ * against it. Optional fields may be `undefined`, as zod reads them.
  */
 export interface PluginManifestInfo {
   readonly id: PluginId;
@@ -85,5 +85,6 @@ export interface PluginContributions {
     readonly mobile: boolean;
   })[];
   readonly sidePanels: readonly (Contribution & { readonly page: string; readonly mobile: boolean })[];
-  readonly settings?: unknown;
+  /** The plugin's settings, edited by the owner (brief 8.8); secret fields are write-only. */
+  readonly settings?: FormSchema | undefined;
 }

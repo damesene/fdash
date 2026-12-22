@@ -20,6 +20,7 @@ export {
   actions,
   type CallContext,
   type CallKv,
+  type ColumnHandler,
   type CommandHandler,
   definePlugin,
   type PluginDefinition,

@@ -21,6 +21,7 @@ export type { Platform, PlatformCapabilities } from "./platform.ts";
 export type { PluginAsset, PluginAssetReader } from "./plugin-asset-reader.ts";
 export type { DiscoveredPlugin, PluginDiscovery } from "./plugin-discovery.ts";
 export type {
+  PluginColumnEntry,
   PluginGuestCall,
   PluginGuestResults,
   PluginHelloAnswer,
@@ -40,7 +41,11 @@ export type {
   StagedPluginPackage,
 } from "./plugin-package-manager.ts";
 export type { PluginRegistry } from "./plugin-registry.ts";
-export type { PluginSettingsRepository } from "./plugin-settings-repository.ts";
+export type {
+  PluginSettingsChange,
+  PluginSettingsRepository,
+  PluginSettingsValues,
+} from "./plugin-settings-repository.ts";
 export type { PluginStateRecord, PluginStateRepository } from "./plugin-state-repository.ts";
 export type { MountOpenRequest, PluginVfsProviderFactory } from "./plugin-vfs-provider-factory.ts";
 export type {

@@ -67,15 +67,22 @@ describe("plugin administration (brief 8.8, 11.11)", () => {
       disable: true,
       remove: true,
       cancelChange: false,
+      settings: false,
     });
     expect(pluginActions(plugin({ status: "autoDisabled" })).enable).toBe(true);
     expect(pluginActions(plugin({ source: "builtin" })).remove).toBe(false);
-    const staged = plugin({ status: "disabled", pending: { kind: "install", version: "1.0.0" } });
+    expect(pluginActions(plugin({ hasSettings: true })).settings).toBe(true);
+    const staged = plugin({
+      status: "disabled",
+      hasSettings: true,
+      pending: { kind: "install", version: "1.0.0" },
+    });
     expect(pluginActions(staged)).toEqual({
       enable: false,
       disable: false,
       remove: false,
       cancelChange: true,
+      settings: false,
     });
   });
 

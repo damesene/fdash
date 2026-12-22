@@ -78,6 +78,42 @@ export class PluginsPage {
     await expect(this.dialog).toBeVisible();
   }
 
+  /** The settings page of a listed plugin. */
+  settingsOf(name: string): Locator {
+    return this.#page.getByRole("dialog", { name: `Settings: ${name}` });
+  }
+
+  /** Opens a plugin's settings page from its entry in the list. */
+  async openSettings(name: string): Promise<void> {
+    await this.plugin(name).getByRole("button", { name: "Settings…" }).click();
+    await expect(this.settingsOf(name)).toBeVisible();
+  }
+
+  /** Types into a field of the open settings page (a secret field too). */
+  async fillSetting(name: string, label: string, value: string): Promise<void> {
+    await this.settingsOf(name).getByLabel(label, { exact: true }).fill(value);
+  }
+
+  /** A field of the open settings page shows `value` and, under it, `note` (a secret: set or not). */
+  async expectSetting(name: string, label: string, value: string, note?: string): Promise<void> {
+    const field = this.settingsOf(name).getByLabel(label, { exact: true });
+    await expect(field).toHaveValue(value);
+    if (note !== undefined) await expect(field).toHaveAccessibleDescription(new RegExp(`^${note}`));
+  }
+
+  /** Saves the settings page; the plugins page comes back. */
+  async saveSettings(name: string): Promise<void> {
+    await this.settingsOf(name).getByRole("button", { name: "Save", exact: true }).click();
+    await expect(this.settingsOf(name)).toHaveCount(0);
+    await expect(this.dialog).toBeVisible();
+  }
+
+  /** Leaves the settings page unsaved. */
+  async cancelSettings(name: string): Promise<void> {
+    await this.settingsOf(name).getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(this.dialog).toBeVisible();
+  }
+
   /** "Restart now" from the notice above the list; the overlay shows, then the page reloads. */
   async restartNow(): Promise<void> {
     const notice = this.dialog.getByRole("region", { name: RESTART_NOTICE });

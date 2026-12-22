@@ -1,5 +1,5 @@
 import { failPlugin, type Plugin, type PluginId, type PluginStatus } from "@fdash-app/domain";
-import { PLUGIN_COMMAND_PLACEMENTS, type PluginView } from "../plugins.ts";
+import { PLUGIN_COMMAND_PLACEMENTS, type PluginColumnDeclaration, type PluginView } from "../plugins.ts";
 import type { DiscoveredPlugin } from "../ports/plugin-discovery.ts";
 import type { PluginStateRecord } from "../ports/plugin-state-repository.ts";
 import { checkManifest, type PluginHostOffer } from "./check-manifest.ts";
@@ -54,6 +54,7 @@ export function buildCatalog(
           viewers: [],
           fileTypes: [],
           downloads: [],
+          columns: [],
         },
       });
       continue;
@@ -106,6 +107,12 @@ export function buildCatalog(
           extensions: viewer.extensions,
           mimeTypes: viewer.mimeTypes,
           mobile: viewer.mobile,
+        })),
+        ...(manifest.contributes.settings === undefined ? {} : { settings: manifest.contributes.settings }),
+        columns: manifest.contributes.columns.map((column) => ({
+          id: column.id,
+          title: column.title,
+          type: column.type as PluginColumnDeclaration["type"],
         })),
         downloads: manifest.contributes.operations.flatMap((operation) =>
           operation.download === undefined ? [] : [{ operationId: operation.id, ...operation.download }],

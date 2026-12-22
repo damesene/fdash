@@ -11,11 +11,13 @@ import {
   type UserIdentity,
   type VfsPath,
 } from "@fdash-app/domain";
+import type { PendingForms } from "../plugins/pending-forms.ts";
 import { storePluginPlan } from "../plugins/plugin-tasks.ts";
 import type { PluginCommandContext, PluginOperationDeclaration, PluginView } from "../plugins.ts";
 import type { StoredPlan } from "../ports/plan-store.ts";
 import type { PluginGuestCall, PluginGuestResults } from "../ports/plugin-host-pool.ts";
 import type { JobDeps, JobView } from "./job-deps.ts";
+import { openPluginForm, type PluginFormView } from "./plugin-forms.ts";
 import { createTemplateDraft } from "./template-drafts.ts";
 
 /** The capability a plugin declares to create jobs that wait for Start (ADR-0020, ADR-0027). */
@@ -31,7 +33,9 @@ export type PluginCommandOutcome =
   | { readonly type: "plan"; readonly plan: StoredPlan }
   | { readonly type: "openPath"; readonly path: VfsPath }
   /** A job that waits for Start was created (ADR-0027); it shows on the jobs bar. */
-  | { readonly type: "draft"; readonly job: JobView };
+  | { readonly type: "draft"; readonly job: JobView }
+  /** The client shows the form and sends the answer (`SubmitPluginForm`). */
+  | { readonly type: "form"; readonly form: PluginFormView };
 
 /** Calls into plugin code (`PluginHostCoordinator`). */
 export interface PluginCaller {
@@ -48,6 +52,8 @@ export interface PluginCommandDeps extends JobDeps {
     operations(): Promise<Result<readonly PluginOperationDeclaration[], DomainError>>;
   };
   readonly pluginHosts: PluginCaller;
+  /** Forms plugin commands opened, waiting for their answers. */
+  readonly forms: PendingForms;
 }
 
 /**
@@ -55,7 +61,7 @@ export interface PluginCommandDeps extends JobDeps {
  * does the core's part of its action: a task becomes a queued `pluginTask` job, a plan is checked
  * and stored for the preview (never run without the user's confirmation), a plan template becomes
  * a job waiting for Start (only for a plugin declaring `jobs.drafts`), a path to open must be
- * readable. Only enabled plugins and commands their manifest declares can run.
+ * readable, a form waits for its answer (`SubmitPluginForm`). Only enabled plugins and commands their manifest declares can run.
  */
 export class InvokePluginCommand {
   readonly #deps: PluginCommandDeps;
@@ -107,13 +113,10 @@ export class InvokePluginCommand {
         const readable = await this.#deps.access.check(identity, "read", { kind: "path", path: value.path });
         return readable.ok ? ok({ type: "openPath", path: value.path }) : readable;
       }
-      case "openForm":
-        return err(
-          domainError("UNSUPPORTED", "This fdash cannot show plugin forms yet", {
-            pluginId,
-            reason: "forms",
-          }),
-        );
+      case "openForm": {
+        const form = openPluginForm(this.#deps.forms, identity, plugin.value, value.form, context);
+        return form.ok ? ok({ type: "form", form: form.value }) : form;
+      }
       case "submitPlan": {
         const stored = await storePluginPlan(this.#deps, identity, pluginId, value.plan);
         return stored.ok ? ok({ type: "plan", plan: stored.value }) : stored;

@@ -1,6 +1,14 @@
 import type { PluginAction, PluginPlanTemplate } from "@fdash-app/application";
-import type { pluginRuntime } from "@fdash-app/contracts";
-import { type DomainError, type EntryName, ok, type Result, type TemplateOperation } from "@fdash-app/domain";
+import { FormSchemaSchema, type pluginRuntime } from "@fdash-app/contracts";
+import {
+  type DomainError,
+  domainError,
+  type EntryName,
+  err,
+  ok,
+  type Result,
+  type TemplateOperation,
+} from "@fdash-app/domain";
 import {
   asPluginError,
   fromRuntimePath,
@@ -25,7 +33,7 @@ export function fromRuntimeAction(
     case "showMessage":
       return ok({ type: "showMessage", level: action.val.level, text: action.val.text });
     case "openForm":
-      return ok({ type: "openForm", title: action.val.title });
+      return fromRuntimeForm(action.val, pluginId);
     case "startTask":
       return ok({
         type: "startTask",
@@ -48,6 +56,32 @@ export function fromRuntimeAction(
         : asPluginError(template.error, pluginId);
     }
   }
+}
+
+/** A form request: its schema must be the form subset fdash renders (brief 8.6). */
+function fromRuntimeForm(
+  form: pluginRuntime.FormRequest,
+  pluginId: string,
+): Result<PluginAction, DomainError> {
+  const schema = FormSchemaSchema.safeParse(form.schema);
+  if (!schema.success) {
+    return err(
+      domainError("PLUGIN_ERROR", `Plugin '${pluginId}' opened a form with an invalid schema`, {
+        pluginId,
+        issues: schema.error.issues.slice(0, 5).map((issue) => `${issue.path.join(".")}: ${issue.message}`),
+      }),
+    );
+  }
+  return ok({
+    type: "openForm",
+    form: {
+      title: form.title,
+      schema: schema.data,
+      submitCommand: form.submitCommand,
+      ...(form.initialValues === undefined ? {} : { initialValues: form.initialValues }),
+      ...(form.context === undefined ? {} : { context: form.context }),
+    },
+  });
 }
 
 /**

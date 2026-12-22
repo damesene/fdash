@@ -61,6 +61,31 @@ function fileList(
 }
 
 describe("FileList", () => {
+  it("shows extra columns after the fixed ones and reports the rendered rows", () => {
+    const ranges: string[] = [];
+    fileList({
+      rows: [row("a.mkv", { extra: ["2001"] }), row("b.mkv", { extra: [""] })],
+      extraColumns: [{ id: "movies.year", label: "Year" }],
+      onVisibleRange: (first, last) => ranges.push(`${first}-${last}`),
+    });
+    const list = screen.getByRole("listbox", { name: "Files in Movies" });
+    expect(within(list).getByRole("option", { name: "a.mkv" }).textContent).toContain("2001");
+    // The header of an extra column is plain text (not sortable), so it is read from the page.
+    expect(list.ownerDocument.body.textContent).toContain("Year");
+    expect(ranges).toEqual(["0-2"]);
+  });
+
+  it("leaves extra columns out of the two-line rows", () => {
+    fileList({
+      rows: [row("a.mkv", { extra: ["2001"] })],
+      extraColumns: [{ id: "movies.year", label: "Year" }],
+      variant: "compact",
+    });
+    const text = screen.getByRole("listbox", { name: "Files in Movies" }).ownerDocument.body.textContent;
+    expect(text).not.toContain("Year");
+    expect(text).not.toContain("2001");
+  });
+
   it("is a listbox of options with selection and the cursor as active descendant", () => {
     fileList({ cursorIndex: 2 });
     const list = screen.getByRole("listbox", { name: "Files in Movies" });

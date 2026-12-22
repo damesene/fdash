@@ -1,4 +1,4 @@
-import type { DomainError, EntryName, Result } from "@fdash-app/domain";
+import type { DomainError, EntryKind, EntryName, Result, VfsPath } from "@fdash-app/domain";
 import type { MountEntryInfo, MountHandle, MountPage } from "../mounts/mount-calls.ts";
 import type { PluginAction, PluginCommandContext } from "../plugins.ts";
 import type { ByteRange, ByteSource } from "./vfs-provider.ts";
@@ -67,7 +67,21 @@ export type PluginGuestCall =
       readonly path: readonly EntryName[];
       readonly range?: ByteRange;
     }
-  | { readonly method: "vfs.close"; readonly mount: MountHandle };
+  | { readonly method: "vfs.close"; readonly mount: MountHandle }
+  /** Values of the plugin's column `columnId` (its full manifest id) for these entries, in order. */
+  | {
+      readonly method: "columns.compute";
+      readonly columnId: string;
+      readonly entries: readonly PluginColumnEntry[];
+    };
+
+/** An entry a plugin column is computed for. */
+export interface PluginColumnEntry {
+  readonly path: VfsPath;
+  readonly kind: EntryKind;
+  readonly size?: number;
+  readonly mtimeMs?: number;
+}
 
 /** What each guest call answers. */
 export interface PluginGuestResults {
@@ -78,6 +92,8 @@ export interface PluginGuestResults {
   readonly "vfs.listDir": MountPage;
   readonly "vfs.read": ByteSource;
   readonly "vfs.close": undefined;
+  /** One JSON value per entry; the core checks them against the column's type. */
+  readonly "columns.compute": readonly unknown[];
 }
 
 export interface PluginHostCall<C extends PluginGuestCall = PluginGuestCall> {

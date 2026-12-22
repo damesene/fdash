@@ -77,6 +77,7 @@ export async function createIsolationCore(
   ]);
   const database = SqliteDatabase.open(join(dir, "fdash.db"));
   const clock = new SystemClock();
+  const pluginSettings = new JsonPluginSettingsRepository(dir);
   const pluginWiring: PluginWiringOptions = {
     configDir: dir,
     builtinDir: options.builtinPluginsDir ?? join(dir, "builtin-plugins"),
@@ -90,10 +91,8 @@ export async function createIsolationCore(
     ...(options.pluginMaxHeapMegabytes === undefined
       ? {}
       : { maxHeapMegabytes: options.pluginMaxHeapMegabytes }),
-    store: new PluginStore({
-      kv: new SqlitePluginKvStore(database),
-      settings: new JsonPluginSettingsRepository(dir),
-    }),
+    store: new PluginStore({ kv: new SqlitePluginKvStore(database), settings: pluginSettings }),
+    settings: pluginSettings,
   };
   const core = createCore({
     roots,

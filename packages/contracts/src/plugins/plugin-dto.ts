@@ -3,6 +3,8 @@ import { ErrorBodySchema, TimestampSchema, VfsPathSchema, VfsPathTextSchema } fr
 import { JobSchema } from "../jobs.ts";
 import { MAX_PLAN_SOURCES, PlanSchema } from "../plans.ts";
 import { PLUGIN_ID_PATTERN } from "./manifest-contributions.ts";
+import { FormSchemaSchema } from "./manifest-forms.ts";
+import { FormValuesSchema } from "./plugin-settings-dto.ts";
 
 /**
  * Plugins as `GET /plugins` returns them (brief 9), including changes staged for the next start
@@ -98,6 +100,13 @@ export const PluginDownloadSchema = z.object({
   mime: z.string().min(3).max(255),
 });
 
+/** A column a plugin computes (`POST /plugins/:id/columns/:columnId`); `date` values are epoch ms. */
+export const PluginColumnSchema = z.object({
+  id: z.string().min(1).max(130),
+  title: z.string().max(200),
+  type: z.enum(["text", "number", "date", "badge"]),
+});
+
 export const PluginSchema = z.object({
   id: z.string().min(1),
   /** From the manifest; the id when the manifest could not be read. */
@@ -123,6 +132,10 @@ export const PluginSchema = z.object({
   fileTypes: z.array(PluginFileTypeSchema).optional(),
   /** Download formats (API 4.3.0, ADR-0033); absent when it offers none. */
   downloads: z.array(PluginDownloadSchema).optional(),
+  /** The plugin has settings the owner edits (API 5.1.0, `GET /plugins/:id/settings`). */
+  hasSettings: z.boolean().optional(),
+  /** Columns of the details list it computes (API 5.1.0); absent when it contributes none. */
+  columns: z.array(PluginColumnSchema).optional(),
 });
 
 export const ListPluginsResponseSchema = z.object({
@@ -216,6 +229,29 @@ export const PluginCommandParams = z.object({
   commandId: z.string().min(1).max(130),
 });
 
+export const PluginColumnParams = z.object({
+  id: z.string().regex(PLUGIN_ID_PATTERN),
+  columnId: z.string().min(1).max(130),
+});
+
+/** The most entries one column request asks for. */
+export const MAX_PLUGIN_COLUMN_BATCH = 200;
+
+/** The entries of the details list whose column values the client shows. */
+export const PluginColumnRequestSchema = z.object({
+  paths: z.array(VfsPathSchema).max(MAX_PLUGIN_COLUMN_BATCH),
+});
+
+/** One value per requested entry, in order; `null` for none. */
+export const PluginColumnResponseSchema = z.object({
+  values: z.array(z.union([z.string(), z.number(), z.null()])),
+});
+
+export const PluginFormParams = z.object({
+  id: z.string().regex(PLUGIN_ID_PATTERN),
+  formId: z.string().min(1).max(64),
+});
+
 /**
  * Where a plugin command was invoked (brief 8.5): the selection, the folder of the active panel
  * (absent in the roots overview), the layout and the pointer.
@@ -244,7 +280,23 @@ export const PluginCommandResultSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("openPath"), path: VfsPathSchema }),
   /** A job that waits for Start was created (API 1.2, ADR-0027); it shows on the jobs bar. */
   z.object({ type: z.literal("draft"), job: JobSchema }),
+  /**
+   * A form to show (API 5.1.0, brief 8.6): its answer goes to `POST /plugins/:id/forms/:formId`,
+   * closing it unanswered to `DELETE` there. `values` are the initial values.
+   */
+  z.object({
+    type: z.literal("form"),
+    form: z.object({
+      id: z.string().min(1).max(64),
+      title: z.string().max(200),
+      schema: FormSchemaSchema,
+      values: FormValuesSchema,
+    }),
+  }),
 ]);
+
+/** The answer to a plugin form; the core checks it against the form's schema. */
+export const PluginFormAnswerSchema = z.object({ values: FormValuesSchema });
 
 export type PluginPendingChangeDto = z.infer<typeof PluginPendingChangeSchema>;
 export type PluginDto = z.infer<typeof PluginSchema>;
@@ -257,3 +309,6 @@ export type PluginFileTypeDto = z.infer<typeof PluginFileTypeSchema>;
 export type PluginDownloadDto = z.infer<typeof PluginDownloadSchema>;
 export type InvokePluginCommandRequestDto = z.infer<typeof InvokePluginCommandRequestSchema>;
 export type PluginCommandResultDto = z.infer<typeof PluginCommandResultSchema>;
+export type PluginFormAnswerDto = z.infer<typeof PluginFormAnswerSchema>;
+export type PluginColumnDto = z.infer<typeof PluginColumnSchema>;
+export type PluginColumnResponseDto = z.infer<typeof PluginColumnResponseSchema>;

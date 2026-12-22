@@ -22,6 +22,7 @@ import { errorText } from "../errors/error-text.ts";
 import { jobName } from "../jobs/job-label-text.ts";
 import { rememberJob } from "../jobs/use-jobs.ts";
 import type { PostMessage } from "../shell/use-status-messages.ts";
+import type { OpenPluginForm } from "./use-plugin-form.ts";
 import { usePluginList } from "./use-plugin-list.ts";
 
 const NO_PLUGINS: readonly PluginDto[] = [];
@@ -43,8 +44,8 @@ export interface PluginDeps {
 
 /**
  * The plugins' commands and what they lead to (M5, brief 8.5 and 8.6): the enabled plugins' commands
- * in the registry and the menus, running one in the core, and the plan preview and the report the
- * outcome may bring. A plan is never run before the user confirms it.
+ * in the registry and the menus, running one in the core, and the form, the plan preview and the
+ * report the outcome may bring. A plan is never run before the user confirms it.
  */
 export function usePlugins(deps: PluginDeps) {
   const { t, registry, setNotice, openFolder, pointer } = deps;
@@ -69,13 +70,14 @@ export function usePlugins(deps: PluginDeps) {
   }, [commands, registry]);
   const [preview, setPreview] = useState<PlanDto | null>(null);
   const [report, setReport] = useState<ShownReport | null>(null);
+  const [form, setForm] = useState<OpenPluginForm | null>(null);
   const failed = useCallback(
     (error: CoreClientError) => setNotice(t("plugins.failed", { message: errorText(t, error) }), "error"),
     [t, setNotice],
   );
 
   const outcome = useCallback(
-    (result: PluginCommandResultDto) => {
+    (pluginId: string, result: PluginCommandResultDto) => {
       switch (result.type) {
         case "none":
           return;
@@ -97,6 +99,9 @@ export function usePlugins(deps: PluginDeps) {
         case "openPath":
           openFolder(result.path);
           return;
+        case "form":
+          setForm({ pluginId, form: result.form });
+          return;
       }
     },
     [t, setNotice, openFolder, queryClient],
@@ -106,14 +111,17 @@ export function usePlugins(deps: PluginDeps) {
     (call: PluginCall) => {
       void client
         .invokePluginCommand(call.pluginId, call.commandId, { ...call.request, pointer })
-        .then((result) => (result.ok ? outcome(result.value) : failed(result.error)));
+        .then((result) => (result.ok ? outcome(call.pluginId, result.value) : failed(result.error)));
     },
     [client, pointer, outcome, failed],
   );
 
-  /** Runs the previewed plan as a job (`true`), or discards it (`false`). */
+  /**
+   * Runs the previewed plan as a job without the operations the user unticked (`true`), or
+   * discards it (`false`).
+   */
   const decide = useCallback(
-    (run: boolean) => {
+    (run: boolean, excluded: readonly number[] = []) => {
       const plan = preview;
       setPreview(null);
       if (plan === null) return;
@@ -121,7 +129,9 @@ export function usePlugins(deps: PluginDeps) {
         void client.discardPlan(plan.id);
         return;
       }
-      void client.submitJob({ planId: plan.id }).then((result) => {
+      const request =
+        excluded.length === 0 ? { planId: plan.id } : { planId: plan.id, excludedOperations: [...excluded] };
+      void client.submitJob(request).then((result) => {
         if (!result.ok) return failed(result.error);
         rememberJob(queryClient, result.value);
         setNotice(t("plugins.planSubmitted", { title: plan.title }));
@@ -157,6 +167,18 @@ export function usePlugins(deps: PluginDeps) {
     report,
     showReport,
     closeReport: useCallback(() => setReport(null), []),
+    /** The form a plugin command opened, until it is answered or closed. */
+    form,
+    /** The command that answered a form led here (it may open another form). */
+    formAnswered: useCallback(
+      (pluginId: string, result: PluginCommandResultDto) => {
+        setForm(null);
+        outcome(pluginId, result);
+      },
+      [outcome],
+    ),
+    formFailed: failed,
+    closeForm: useCallback(() => setForm(null), []),
     reviewPlan,
   };
 }

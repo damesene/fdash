@@ -37,6 +37,13 @@ export {
   stagedTitle,
 } from "./plugin-admin.ts";
 export {
+  COLUMN_BLOCK_ROWS,
+  columnBlocks,
+  columnCellText,
+  type PluginColumnRef,
+  pluginColumns,
+} from "./plugin-columns.ts";
+export {
   type PluginCall,
   type PluginCommand,
   type PluginCommandContext,
@@ -44,6 +51,17 @@ export {
   pluginCommands,
   pluginMenuCommandIds,
 } from "./plugin-commands.ts";
+export {
+  clearedSecretOf,
+  type FormAnswer,
+  type FormDraft,
+  type FormFieldKind,
+  type FormFieldModel,
+  type FormProblemCode,
+  formAnswer,
+  formDraft,
+  formFields,
+} from "./plugin-form.ts";
 export { reportCells, reportTsv } from "./report.ts";
 export { followShownFile, VIEWER_COMMANDS, type ViewerCommandContext } from "./viewer-commands.ts";
 export { type ViewerMatches, type ViewerOption, type ViewerQuery, viewersFor } from "./viewers.ts";

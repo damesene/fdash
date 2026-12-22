@@ -1,5 +1,5 @@
 import { expect, test } from "./fixtures/test.ts";
-import { writeViewerFiles } from "./fixtures/work-root.ts";
+import { patchSettings, writeViewerFiles } from "./fixtures/work-root.ts";
 import { FdashApp } from "./pages/fdash-app.ts";
 
 /**
@@ -31,6 +31,26 @@ test("F3 shows a text file in the text viewer; Escape in the page closes it", as
   await app.viewers.expectClosed("hello.txt");
   await app.left.expectCursor("hello.txt");
   await expect(app.left.list).toBeFocused();
+});
+
+test("the viewer page gets fdash's theme and follows a theme change made while it is open", async ({
+  page,
+  request,
+}) => {
+  const app = new FdashApp(page);
+  await page.emulateMedia({ colorScheme: "light" });
+  await openTexts(app);
+  await app.left.cursorTo("hello.txt");
+  await app.left.list.press("F3");
+  await app.viewers.expectOpen("hello.txt", "Text viewer");
+  const light = await app.viewers.expectThemeFollowed("hello.txt", "Text viewer", "--fd-surface");
+  await app.viewers.expectThemeFollowed("hello.txt", "Text viewer", "--fd-font-sans");
+  // Another device switches to the dark theme; the open page is recoloured without reopening.
+  await patchSettings(request, { theme: "dark" });
+  await app.expectColours("dark");
+  const dark = await app.viewers.expectThemeFollowed("hello.txt", "Text viewer", "--fd-surface");
+  expect(dark).not.toBe(light);
+  await app.viewers.close("hello.txt");
 });
 
 test("reads a large file in parts as it scrolls", async ({ page }) => {

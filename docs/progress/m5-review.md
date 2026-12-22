@@ -124,6 +124,19 @@ plugin columns are never computed (m5-plan item 10, brief 16 M5 scope).**
   plan request, a JSON Schema subset form renderer in ui-kit with the follow-up handler call, a
   column use case with the `(path, mtime, size)` cache), or have the owner move them out of M5
   with a decisions-log line and a backlog entry in brief 16.
+- Resolution: fixed 2026-12-22. Checkboxes: each operation of a plugin's plan has a checkbox in
+  the preview; Run sends the unticked operation ids and the core validates the remaining plan again
+  (commit 7153656, e2e "an operation unticked in the preview is left out of the job"). Forms
+  (SDK 0.5, capability `forms`): `openForm` returns a pending form; the ui-kit `FormFields`
+  renders the schema subset in a `Modal` (dialog on fine input, sheet on coarse); the core
+  validates the answer against the schema (`POST /plugins/:id/forms/:formId`) and runs the
+  command again with `formValues` (commit 8db9c36). Columns (capability `columns`): the
+  `ComputePluginColumn` use case behind `POST /plugins/:id/columns/:columnId` calls the plugin's
+  `columns.compute` for at most 200 entries and caches values by plugin version, path, size and
+  modification time; the details list asks per column for 50-row blocks of the rows on screen,
+  shows empty cells until they answer and never waits for them; the phone's two-line rows show no
+  plugin columns (e2e "a plugin's column shows its values in the details list"). The movie
+  organizer's "Year" column is still a command (outside this change).
 
 **M5-3 (major): plugin settings cannot be edited; `GET/PATCH /plugins/:id/settings` and
 write-only secrets are missing (m5-plan item 11, brief 8.2, 8.8, 9).**
@@ -137,6 +150,12 @@ write-only secrets are missing (m5-plan item 11, brief 8.2, 8.8, 9).**
 - Fix: add the two routes (GET masks `secret` fields, PATCH validates against the manifest's
   settings schema, idempotent, `AccessPolicy` with a deny-all probe) and a settings form on the
   plugins page, or defer with the owner as in M5-2.
+- Resolution: fixed 2026-12-22 (commit 8db9c36). `GET/PATCH /plugins/:id/settings`: PATCH is
+  validated against the manifest's settings schema, carries a revision (If-Match, ADR-0019), is
+  idempotent and access-checked with deny-all probes; `secret` fields are write-only (GET answers
+  set or not set, never the value; never logged) and the plugin reads them through
+  `settings.get`. The plugins page has a "Settings…" item per plugin with settings (e2e "a
+  plugin's settings: a secret is write-only and the plugin reads them", desktop and android).
 
 **M5-4 (major): one hang with several concurrent calls auto-disables the plugin at once.**
 
@@ -273,6 +292,9 @@ counting a failure" (both failed before).
 - Verified: reading the fixture and the test names.
 - Fix: add a `pack` operation (`output: "file"`) and command to the fixture and a process test
   that packs two files into a new archive that then opens as a mount.
+- Resolution: fixed 2026-12-22 (commit 88c5525): the fixture has a `pack` command and operation
+  (`output: "file"`); `plugin-mounts.process.test.ts` packs two files into a new archive and opens
+  it as a mount.
 
 **M5-11 (minor): no end-to-end check that a viewer page receives the theme.**
 
@@ -284,6 +306,9 @@ counting a failure" (both failed before).
 - Verified: grep for `theme` in e2e and in the viewer tests.
 - Fix: a page-object method that reads a `--fd-*` value inside the viewer frame, asserted after
   open and after switching the theme in Settings.
+- Resolution: fixed 2026-12-22 (commit 88c5525): the viewers page object reads a `--fd-*` value
+  inside the viewer frame; the desktop and mobile viewer specs assert it after opening and after a
+  theme change in Settings while the viewer is open.
 
 **M5-12 (minor): no process test proves that a sandbox cannot reach the network (m5-plan item 8).**
 

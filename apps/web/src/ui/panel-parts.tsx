@@ -33,6 +33,7 @@ import { errorText } from "../features/errors/error-text.ts";
 import { createFormatters, type Formatters } from "../features/panel/format.ts";
 import type { PanelView } from "../features/panel/use-panel-view.ts";
 import { useFileTypes } from "../features/plugins/use-file-types.ts";
+import { usePluginColumnCells } from "../features/plugins/use-plugin-column-cells.ts";
 
 /** How a drop target looks while dragged items are over it. */
 export const DROP_OVER = "outline-2 -outline-offset-2 outline-drop-outline outline-dashed";
@@ -93,11 +94,17 @@ export function TabList(props: TabListProps) {
       ),
     [view.rows, formats, fileTypes, t],
   );
+  const { withColumns, extraColumns, onVisibleRange } = usePluginColumnCells(
+    view.rows,
+    props.variant,
+    formats,
+  );
   const rows = useMemo(() => {
-    if (tab.selection.length === 0) return cells;
+    const shown = withColumns(cells);
+    if (tab.selection.length === 0) return shown;
     const selected = new Set(tab.selection.map(nameKey));
-    return cells.map((cell) => (selected.has(cell.id) ? { ...cell, selected: true } : cell));
-  }, [cells, tab.selection]);
+    return shown.map((cell) => (selected.has(cell.id) ? { ...cell, selected: true } : cell));
+  }, [cells, withColumns, tab.selection]);
   const cursorIndex = cursorIndexOf(view.rows, tab.cursor);
   const { viewportRef, onListElement } = props;
   const listRef = useCallback(
@@ -148,6 +155,8 @@ export function TabList(props: TabListProps) {
       {...(props.onRowPress === undefined ? {} : { onRowPress: props.onRowPress })}
       {...(props.onListPointer === undefined ? {} : { onListPointer: props.onListPointer })}
       viewportRef={listRef}
+      extraColumns={extraColumns}
+      onVisibleRange={onVisibleRange}
     />
   );
 }

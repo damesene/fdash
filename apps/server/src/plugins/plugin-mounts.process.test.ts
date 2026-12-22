@@ -13,7 +13,8 @@ const archive = (entries: Record<string, string>) => JSON.stringify(entries);
 /**
  * VFS mounts and plugin operations in real processes (brief 8.1, ADR-0013): browsing runs in the
  * plugin host, copying out of a mount and plugin operations run in a job whose plugin code runs
- * in a sandbox. A provider that crashes or hangs fails its own request only.
+ * in a sandbox. A provider that crashes or hangs fails its own request only. With the fake archive
+ * plugin this is the contract test of brief 8.12: browse, copy out, pack and unpack.
  */
 describe("plugin mounts in real processes", { timeout: 30_000 }, () => {
   let dir: TempDir;
@@ -111,6 +112,35 @@ describe("plugin mounts in real processes", { timeout: 30_000 }, () => {
     expect(done.job.status, JSON.stringify(done.job.error)).toBe("succeeded");
     expect(readdirSync(join(dir.path, "media", "out")).sort()).toEqual(["x.txt", "y.txt"]);
     expect(readFileSync(join(dir.path, "media", "out", "x.txt"), "utf8")).toBe("inside x");
+  });
+
+  it("packs files with a plugin operation into a new archive that then opens as a mount", async () => {
+    const core = await start();
+    writeFileSync(join(dir.path, "media", "out", "one.txt"), "first");
+    writeFileSync(join(dir.path, "media", "out", "two.txt"), "second");
+    const outcome = unwrap(
+      await core.useCases.invokePluginCommand.execute(OWNER_IDENTITY, "jsonarc", "jsonarc.pack", {
+        selection: [p("/media/out/one.txt"), p("/media/out/two.txt")],
+        cwd: p("/media/out"),
+        layout: "dual",
+        pointer: "fine",
+      }),
+    );
+    if (outcome.type !== "plan") throw new Error(`expected a plan, got ${outcome.type}`);
+    const id = unwrap(await core.useCases.submitPlan.execute(OWNER_IDENTITY, outcome.plan.plan.id)).job.id;
+    const done = await untilStatus(core, id, ["succeeded", "failed"]);
+    expect(done.job.status, JSON.stringify(done.job.error)).toBe("succeeded");
+    expect(readdirSync(join(dir.path, "media", "out")).sort()).toEqual(["one.txt", "packed.arc", "two.txt"]);
+    const root = unwrap(await core.useCases.openMount.execute(OWNER_IDENTITY, p("/media/out/packed.arc")));
+    expect(await names(core, root.path)).toEqual(["one.txt", "two.txt"]);
+    const copied = await runPlan(core, {
+      kind: "copy",
+      sources: [root.path.child("two.txt" as never)],
+      targetDir: p("/media"),
+      conflictPolicy: "ask",
+    });
+    expect(copied.job.status, JSON.stringify(copied.job.error)).toBe("succeeded");
+    expect(readFileSync(join(dir.path, "media", "two.txt"), "utf8")).toBe("second");
   });
 
   it("a provider that crashes or hangs fails its own mount; browsing and jobs go on", async () => {

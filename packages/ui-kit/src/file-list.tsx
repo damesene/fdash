@@ -79,6 +79,13 @@ export interface FileListProps {
   readonly dropIndex?: number;
   /** Receives the scrolling element (the app reads whether it is at its top, for pull to refresh). */
   readonly viewportRef?: Ref<HTMLDivElement>;
+  /**
+   * Columns after the fixed ones in the details variant (a plugin's), not sortable; each row's
+   * `extra` holds their texts. The compact variant does not show them.
+   */
+  readonly extraColumns?: readonly { readonly id: string; readonly label: string }[];
+  /** The rows rendered now (`first` to `last`, exclusive), as they change with scrolling. */
+  readonly onVisibleRange?: (first: number, last: number) => void;
 }
 
 /** Rows rendered above and below the visible part. */
@@ -143,6 +150,11 @@ export function FileList(props: FileListProps) {
 
   const first = Math.max(0, Math.floor(scrollTop / rowHeight) - OVERSCAN);
   const last = Math.min(rows.length, first + pageRows + 2 * OVERSCAN);
+  const { onVisibleRange } = props;
+  useEffect(() => {
+    onVisibleRange?.(first, last);
+  }, [first, last, onVisibleRange]);
+  const extraCount = twoLine ? 0 : (props.extraColumns?.length ?? 0);
   const rowId = (index: number) => `${id}-row-${index}`;
   const cursorRow = rows[cursorIndex];
   // The cursor row is always rendered, so `aria-activedescendant` never names a missing element
@@ -180,6 +192,12 @@ export function FileList(props: FileListProps) {
   return (
     <div
       className="grid min-h-0 min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)]"
+      style={{
+        "--list-columns":
+          extraCount === 0
+            ? "var(--fd-details-columns)"
+            : `var(--fd-details-columns) repeat(${extraCount}, var(--fd-extra-column-width))`,
+      }}
       onPointerDown={() => {
         props.onRowPress?.(pressedRow.current);
         pressedRow.current = null;
@@ -254,6 +272,11 @@ function ListHeader(props: FileListProps) {
             {props.sort.key === column ? (props.sort.dir === "asc" ? " ▲" : " ▼") : ""}
           </span>
         </Button>
+      ))}
+      {props.extraColumns?.map((column) => (
+        <span key={column.id} className="min-w-0 truncate px-2 py-line-pad text-muted-fg">
+          {column.label}
+        </span>
       ))}
     </div>
   );
