@@ -44,20 +44,26 @@ test("shows plugin commands only where they apply (when clauses)", async ({ page
   await app.menus.expectNoItem(FILE_MENU, "Unpack here");
   await app.menus.expectNoItem(FILE_MENU, "Unpack to folder");
   await app.menus.expectNoItem(FILE_MENU, ARCHIVE);
-  await app.menus.expectItem(FILE_MENU, "Pack into zip");
+  await app.menus.expectItem(FILE_MENU, "Pack into zip…");
   await app.menus.expectItem(FILE_MENU, "SHA-256 checksums");
   // Plugin commands carry the plugin badge on their icon; the core's do not.
-  await app.menus.expectPluginBadge(FILE_MENU, "Pack into zip", true);
+  await app.menus.expectPluginBadge(FILE_MENU, "Pack into zip…", true);
   await app.menus.expectPluginBadge(FILE_MENU, "SHA-256 checksums", true);
   await app.menus.expectPluginBadge(FILE_MENU, "Rename", false);
   await app.menus.close(FILE_MENU);
 
-  // A zip: Unpack (later, where it is started), Unpack here and Unpack to folder, with Pack in the
+  // A zip: Unpack (later, where it is started), Unpack here, Unpack to folder and Unpack to…, with Pack in the
   // "Archive" submenu, each with the plugin badge.
   await menuOn("docs.zip");
   await app.menus.expectNoItem(FILE_MENU, "Unpack");
   await app.menus.openSubmenu(FILE_MENU, ARCHIVE, "hover");
-  await app.menus.expectItems(ARCHIVE, ["Pack into zip", "Unpack", "Unpack here", "Unpack to folder"]);
+  await app.menus.expectItems(ARCHIVE, [
+    "Pack into zip…",
+    "Unpack",
+    "Unpack here",
+    "Unpack to folder",
+    "Unpack to…",
+  ]);
   await app.menus.expectPluginBadge(ARCHIVE, "Unpack here", true);
   await app.menus.close(ARCHIVE);
   await app.menus.close(FILE_MENU);
@@ -65,14 +71,14 @@ test("shows plugin commands only where they apply (when clauses)", async ({ page
   // A folder: no Checksum, but Pack.
   await menuOn("inner");
   await app.menus.expectNoItem(FILE_MENU, "SHA-256 checksums");
-  await app.menus.expectItem(FILE_MENU, "Pack into zip");
+  await app.menus.expectItem(FILE_MENU, "Pack into zip…");
   await app.menus.close(FILE_MENU);
 
   // Inside the archive (read-only): neither Pack nor Unpack, Checksum still hashes a file.
   await app.left.click("docs.zip");
   await app.left.list.press("Enter");
   await menuOn("readme.txt");
-  await app.menus.expectNoItem(FILE_MENU, "Pack into zip");
+  await app.menus.expectNoItem(FILE_MENU, "Pack into zip…");
   await app.menus.expectNoItem(FILE_MENU, "Unpack here");
   await app.menus.expectItem(FILE_MENU, "SHA-256 checksums");
   await app.menus.close(FILE_MENU);
@@ -105,15 +111,24 @@ test("lists the core's commands, a separator and the Archive submenu, opened by 
     "---",
     ARCHIVE,
     "SHA-256 checksums",
+    "Greet",
+    "Name a folder…",
     "Propose a folder",
+    "Propose two folders",
     "Slow task",
   ]);
   await app.menus.expectSubmenu(FILE_MENU, ARCHIVE);
   await app.menus.expectNoItem(FILE_MENU, "Unpack here");
 
-  // The mouse over it opens the flyout beside it with the plugin's four commands.
+  // The mouse over it opens the flyout beside it with the plugin's five commands.
   await app.menus.openSubmenu(FILE_MENU, ARCHIVE, "hover");
-  await app.menus.expectItems(ARCHIVE, ["Pack into zip", "Unpack", "Unpack here", "Unpack to folder"]);
+  await app.menus.expectItems(ARCHIVE, [
+    "Pack into zip…",
+    "Unpack",
+    "Unpack here",
+    "Unpack to folder",
+    "Unpack to…",
+  ]);
   await app.menus.expectBeside(ARCHIVE, FILE_MENU);
   // Left Arrow closes the flyout and keeps the menu; Right Arrow opens it again.
   await app.menus.closeSubmenuWithLeftArrow(ARCHIVE, "Unpack");

@@ -32,28 +32,34 @@ test("More lists plugin commands only where they apply (when clauses)", async ({
   await moreOn("a.txt");
   await app.menus.expectNoItem(MORE, "Unpack here");
   await app.menus.expectNoItem(MORE, ARCHIVE);
-  await app.menus.expectItem(MORE, "Pack into zip");
+  await app.menus.expectItem(MORE, "Pack into zip…");
   await app.menus.expectItem(MORE, "SHA-256 checksums");
-  await app.menus.expectPluginBadge(MORE, "Pack into zip", true);
+  await app.menus.expectPluginBadge(MORE, "Pack into zip…", true);
   await app.menus.expectPluginBadge(MORE, "Refresh", false);
   await leave();
 
   await moreOn("docs.zip");
   await app.menus.expectNoItem(MORE, "Unpack");
   await app.menus.openSubmenu(MORE, ARCHIVE, "tap");
-  await app.menus.expectItems(ARCHIVE, ["Pack into zip", "Unpack", "Unpack here", "Unpack to folder"]);
+  await app.menus.expectItems(ARCHIVE, [
+    "Pack into zip…",
+    "Unpack",
+    "Unpack here",
+    "Unpack to folder",
+    "Unpack to…",
+  ]);
   await app.menus.expectPluginBadge(ARCHIVE, "Unpack here", true);
   await app.menus.backRow(ARCHIVE).tap();
   await leave();
 
   await moreOn("inner");
   await app.menus.expectNoItem(MORE, "SHA-256 checksums");
-  await app.menus.expectItem(MORE, "Pack into zip");
+  await app.menus.expectItem(MORE, "Pack into zip…");
   await leave();
 
   await app.single.tapRow("docs.zip");
   await moreOn("readme.txt");
-  await app.menus.expectNoItem(MORE, "Pack into zip");
+  await app.menus.expectNoItem(MORE, "Pack into zip…");
   await app.menus.expectNoItem(MORE, "Unpack here");
   await app.menus.expectItem(MORE, "SHA-256 checksums");
 });
@@ -72,7 +78,13 @@ test("More drills into the Archive submenu; the back row and Back return before 
 
   // A tap drills in under a back row; the row returns.
   await app.menus.openSubmenu(MORE, ARCHIVE, "tap");
-  await app.menus.expectItems(ARCHIVE, ["Pack into zip", "Unpack", "Unpack here", "Unpack to folder"]);
+  await app.menus.expectItems(ARCHIVE, [
+    "Pack into zip…",
+    "Unpack",
+    "Unpack here",
+    "Unpack to folder",
+    "Unpack to…",
+  ]);
   await expect(app.menus.backRow(ARCHIVE)).toBeVisible();
   await app.menus.backRow(ARCHIVE).tap();
   await app.menus.expectClosed(ARCHIVE);

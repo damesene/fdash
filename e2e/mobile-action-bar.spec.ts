@@ -38,9 +38,12 @@ test("moving Refresh to the end puts it into More, survives a reload, and Reset 
   // follow (Zip archives' Pack but not its Unpack, Checksum, the e2e test plugin).
   await app.menus.expectLastItems("More actions", [
     "Refresh",
-    "Pack into zip",
+    "Pack into zip…",
     "SHA-256 checksums",
+    "Greet",
+    "Name a folder…",
     "Propose a folder",
+    "Propose two folders",
     "Slow task",
   ]);
   // Every item of More shows its icon before its label.

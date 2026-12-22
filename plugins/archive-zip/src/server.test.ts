@@ -181,17 +181,23 @@ describe("zip plugin: operations", () => {
 });
 
 describe("zip plugin: commands", () => {
-  const request = (commandId: string, selection: VfsPath[], cwd?: VfsPath) => ({
+  const request = (
+    commandId: string,
+    selection: VfsPath[],
+    cwd?: VfsPath,
+    formValues?: { name: string },
+  ) => ({
     commandId,
     selection,
     layout: "dual",
     pointer: "fine",
     ...(cwd === undefined ? {} : { cwd }),
+    ...(formValues === undefined ? {} : { formValues }),
   });
-  const invoke = (commandId: string, selection: VfsPath[], cwd?: VfsPath) =>
+  const invoke = (commandId: string, selection: VfsPath[], cwd?: VfsPath, formValues?: { name: string }) =>
     plugin
       .create(fakeHost().host, runtime)
-      .commands?.invoke({ id: 1, caller }, request(commandId, selection, cwd));
+      .commands?.invoke({ id: 1, caller }, request(commandId, selection, cwd, formValues));
 
   it("unpacks the selected archives here or into folders named after them", async () => {
     const here = await invoke("archive-zip.unpack-here", [path("w", "a.zip"), path("w", "b.txt")], path("w"));
@@ -244,18 +250,70 @@ describe("zip plugin: commands", () => {
     });
   });
 
-  it("packs into an archive named after the single item or the folder", async () => {
+  it("asks for the archive's name, suggested after the single item or the folder", async () => {
     const single = await invoke("archive-zip.pack", [path("w", "report.txt")], path("w"));
     expect(single).toMatchObject({
-      val: { operations: [{ val: { operationId: "pack", declaredOutputs: [path("w", "report.txt.zip")] } }] },
+      tag: "openForm",
+      val: {
+        title: "Pack into zip",
+        initialValues: { name: "report.txt.zip" },
+        submitCommand: "archive-zip.pack",
+      },
     });
     const many = await invoke("archive-zip.pack", [path("w", "a"), path("w", "b")], path("w"));
-    expect(many).toMatchObject({ val: { operations: [{ val: { declaredOutputs: [path("w", "w.zip")] } }] } });
+    expect(many).toMatchObject({ val: { initialValues: { name: "w.zip" } } });
     const inArchive: VfsPath = {
       ...path("x"),
       mounts: [{ source: [text("a.zip")], providerId: "archive-zip.zip" }],
     };
     expect(await invoke("archive-zip.pack", [path("w", "a")], inArchive)).toMatchObject({
+      tag: "showMessage",
+    });
+  });
+
+  it("packs into the archive named in the form, adding .zip when it is missing", async () => {
+    const named = await invoke("archive-zip.pack", [path("w", "a"), path("w", "b")], path("w"), {
+      name: "Bundle",
+    });
+    expect(named).toMatchObject({
+      tag: "submitPlan",
+      val: { operations: [{ val: { operationId: "pack", declaredOutputs: [path("w", "Bundle.zip")] } }] },
+    });
+    const kept = await invoke("archive-zip.pack", [path("w", "a")], path("w"), { name: "x.ZIP" });
+    expect(kept).toMatchObject({ val: { operations: [{ val: { declaredOutputs: [path("w", "x.ZIP")] } }] } });
+    for (const name of ["a/b", "..", ""]) {
+      expect(await invoke("archive-zip.pack", [path("w", "a")], path("w"), { name })).toMatchObject({
+        tag: "showMessage",
+        val: { level: "error" },
+      });
+    }
+  });
+
+  it("Unpack to asks for a folder, then unpacks one archive into it and several below it", async () => {
+    const asked = await invoke("archive-zip.unpack-to", [path("w", "Photos.ZIP")], path("w"));
+    expect(asked).toMatchObject({
+      tag: "openForm",
+      val: { title: "Unpack to", initialValues: { name: "Photos" } },
+    });
+    const one = await invoke("archive-zip.unpack-to", [path("w", "Photos.ZIP")], path("w"), { name: "out" });
+    expect(one).toMatchObject({
+      tag: "submitPlan",
+      val: {
+        operations: [{ val: { inputs: [path("w", "Photos.ZIP")], declaredOutputs: [path("w", "out")] } }],
+      },
+    });
+    const two = await invoke("archive-zip.unpack-to", [path("w", "a.zip"), path("w", "b.zip")], path("w"), {
+      name: "out",
+    });
+    expect(two).toMatchObject({
+      val: {
+        operations: [
+          { val: { declaredOutputs: [path("w", "out", "a")] } },
+          { val: { declaredOutputs: [path("w", "out", "b")] } },
+        ],
+      },
+    });
+    expect(await invoke("archive-zip.unpack-to", [path("w", "notes.txt")], path("w"))).toMatchObject({
       tag: "showMessage",
     });
   });
