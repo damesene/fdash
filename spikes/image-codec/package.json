@@ -1,0 +1,16 @@
+{
+  "name": "fdash-spike-image-codec",
+  "license": "AGPL-3.0-or-later",
+  "private": true,
+  "type": "module",
+  "description": "Spike: WebAssembly image codecs in the plugin host and sandbox under the Node permission model. Not part of the workspace.",
+  "dependencies": {
+    "@jsquash/jpeg": "1.6.0",
+    "@jsquash/png": "3.1.1",
+    "@jsquash/resize": "2.1.1",
+    "@jsquash/webp": "1.5.0",
+    "jpeg-js": "0.4.4",
+    "pngjs": "7.0.0",
+    "wasm-vips": "0.0.20"
+  }
+}
