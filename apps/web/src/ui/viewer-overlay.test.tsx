@@ -24,6 +24,7 @@ function viewers(overrides: Partial<ReturnType<typeof useViewers>>): ReturnType<
     open: null,
     question: null,
     choose: vi.fn(),
+    download: vi.fn(),
     dismissQuestion: vi.fn(),
     themeKey: "system",
     ...overrides,
@@ -73,8 +74,26 @@ describe("ViewerOverlay", () => {
     overlay(state);
     const dialog = screen.getByRole("dialog", { name: "Open notes.txt with" });
     fireEvent.click(within(dialog).getByRole("checkbox", { name: "Always use for .txt" }));
+    expect(
+      within(dialog)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual(["Text", "Hex", "Download"]);
     fireEvent.click(within(dialog).getByRole("button", { name: "Hex" }));
     expect(state.choose).toHaveBeenCalledWith(HEX, true);
+  });
+
+  it("offers Download alone for a file no viewer opens, without Always use", () => {
+    const state = viewers({
+      question: { path: PATH, name: "film.mkv", matches: { viewers: [], extension: ".mkv", chosen: false } },
+    });
+    overlay(state);
+    const dialog = screen.getByRole("dialog", { name: "Open film.mkv with" });
+    expect(dialog.textContent).toContain("No viewer opens this file.");
+    expect(within(dialog).queryByRole("checkbox")).toBeNull();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Download" }));
+    expect(state.download).toHaveBeenCalled();
+    expect(state.choose).not.toHaveBeenCalled();
   });
 
   it("says a file without an extension cannot be remembered", () => {

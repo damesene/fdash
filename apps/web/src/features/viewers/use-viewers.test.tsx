@@ -35,6 +35,7 @@ const row = { kind: "file", displayName: "app.log", path: PATH } as Row;
 
 function setup(defaultViewers: Record<string, string> = {}) {
   const saveDefaultViewers = vi.fn();
+  const download = vi.fn();
   const getSettings = async () => ({
     ok: true as const,
     value: { revision: 1, settings: { ...DEFAULT_SETTINGS, defaultViewers }, syncedAt: 0 },
@@ -46,11 +47,12 @@ function setup(defaultViewers: Record<string, string> = {}) {
         plugins: PLUGINS,
         pointer: "fine",
         saveDefaultViewers,
+        download,
         setNotice: () => undefined,
       }),
     { getSettings },
   );
-  return { hook, saveDefaultViewers };
+  return { hook, saveDefaultViewers, download };
 }
 
 describe("useViewers", () => {
@@ -83,5 +85,16 @@ describe("useViewers", () => {
       act(() => hook.result.current.controls.view(PATH, "app.log"));
       expect(hook.result.current.open?.viewer.id).toBe("text-viewer.text");
     });
+  });
+
+  it("asks also about a file no viewer opens, and Download downloads it", () => {
+    const { hook, download } = setup();
+    const movie = { rootId: "media", segments: ["film.mkv"] };
+    act(() => hook.result.current.controls.chooseViewer(movie, "film.mkv"));
+    expect(hook.result.current.question).toMatchObject({ name: "film.mkv", matches: { viewers: [] } });
+    act(() => hook.result.current.download());
+    expect(download).toHaveBeenCalledWith(movie);
+    expect(hook.result.current.question).toBeNull();
+    expect(hook.result.current.open).toBeNull();
   });
 });

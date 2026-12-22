@@ -167,7 +167,7 @@ export function AppShell({
     rowsRef,
     pageSizes,
     run,
-    openFile: shell.openFile,
+    downloadFile: shell.downloadFile,
     mouse: mouseSettings(shape.deviceSettings),
     menus,
   });

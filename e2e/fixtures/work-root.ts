@@ -148,6 +148,8 @@ export function writeViewerFiles(): void {
   writeFileSync(join(folder, "latin1.txt"), Buffer.from([0x63, 0x61, 0x66, 0xe9, 0x20, 0x80, 0x0a]));
   writeFileSync(join(folder, "binary.txt"), Buffer.from([0x7f, 0x45, 0x4c, 0x46, 0x00, 0x01, 0x02, 0xff]));
   writeFileSync(join(folder, "app.log"), "2026-12-21 started\n2026-12-21 ready\n");
+  // No viewer opens it: tap or Enter asks "Open with…", which offers Download.
+  writeFileSync(join(folder, "data.bin"), Buffer.from([0, 1, 2, 3]));
 }
 
 /** Enables every plugin a test disabled (Settings, Plugins), so each test starts with all enabled. */

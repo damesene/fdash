@@ -3,7 +3,7 @@ import { expect, type FrameLocator, type Locator, type Page } from "@playwright/
 /**
  * Viewers of plugins (M5 L5, brief 8.7): a viewer fills the window as a dialog named after the
  * file, its page in a frame named after the viewer; "Open <name> with" lists the viewers of a file
- * with "Always use for .ext".
+ * and Download, with "Always use for .ext" when a viewer opens it.
  */
 export class Viewers {
   readonly #page: Page;
@@ -106,6 +106,11 @@ export class Viewers {
 
   async expectChoices(fileName: string, viewers: readonly string[]): Promise<void> {
     await expect(this.openWith(fileName).getByRole("listitem")).toHaveText([...viewers]);
+  }
+
+  /** Chooses "Download" in "Open <name> with" (the browser downloads the file, no viewer opens). */
+  async download(fileName: string): Promise<void> {
+    await this.openWith(fileName).getByRole("button", { name: "Download", exact: true }).click();
   }
 
   /** Chooses a viewer, with "Always use for <extension>" ticked first when `always` is given. */

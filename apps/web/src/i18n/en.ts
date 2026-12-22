@@ -267,6 +267,8 @@ export const EN = {
     alwaysUse: "Always use for {{extension}}",
     noExtension: "The file has no extension: the choice cannot be remembered",
     remembered: "{{viewer}} now opens {{extension}} files",
+    noViewer: "No viewer opens this file.",
+    download: "Download",
     fileUrlFailed: "The viewer could not read the file: {{message}}",
   },
   plugins: {

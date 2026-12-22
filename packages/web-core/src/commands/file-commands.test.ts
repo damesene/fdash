@@ -54,7 +54,7 @@ function setup(left: TabLocation, right: TabLocation) {
       return withParentRow(view, location);
     },
     pageSize: 10,
-    openFile: () => undefined,
+    mountFile: async () => false,
     downloadFile: () => undefined,
     refresh: async () => true,
     editPath: () => undefined,

@@ -1,6 +1,6 @@
 /**
  * Read-only commands of the desktop UI (M2): navigation, cursor, selection, tabs, panels, view
- * options and download. Keys, the function-key bar and menus all run them by id; what they do is
+ * options and download (of one file; tap and Enter open a file in a viewer, `open-file.ts`). Keys, the function-key bar and menus all run them by id; what they do is
  * decided here and tested without React. Cursor, selection and tab strip commands live in their
  * own modules and are listed here in the same order as before.
  */
@@ -11,6 +11,7 @@ import { type BrowseCommand, type BrowseContext, cursorRow, rows } from "./brows
 import { variant } from "./command-look.ts";
 import { CURSOR_COMMANDS, SELECTION_COMMANDS } from "./cursor-commands.ts";
 import { go, goParent, navigateIn } from "./navigation.ts";
+import { openFile } from "./open-file.ts";
 import { TAB_STRIP_COMMANDS } from "./tab-strip-commands.ts";
 
 const otherPanel = (panel: PanelIndex): PanelIndex => (panel === 0 ? 1 : 0);
@@ -46,13 +47,13 @@ export const BROWSE_COMMANDS: readonly BrowseCommand[] = [
     titleKey: "commands.entry.open",
     icon: "open",
     isEnabled: (context) => cursorRow(context) !== undefined,
-    run: (context) => {
+    run: async (context) => {
       const row = cursorRow(context);
       if (row === undefined) return;
       // Links are opened as folders; a link to a file shows the error and the download action.
       if (row.kind === "parent") goParent(context);
       else if (isFolder(row) || row.kind === "symlink") go(context, row.path);
-      else if (row.kind === "file") context.openFile(row.path);
+      else if (row.kind === "file") await openFile(context, row);
     },
   },
   {

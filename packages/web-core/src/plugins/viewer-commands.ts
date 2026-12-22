@@ -1,28 +1,11 @@
-import type { VfsPathDto } from "@fdash/contracts";
 import type { BrowseContext } from "../commands/browse-context.ts";
 import type { Command } from "../commands/command-registry.ts";
 import type { Row } from "../listing/listing-view.ts";
 import { targetRows } from "../listing/target-rows.ts";
 import { activeTab } from "../workspace/workspace-state.ts";
 
-/** The app's viewer host as commands reach it (brief 8.7). */
-export interface ViewerControls {
-  /** How many viewers open the file (`viewersFor`); 0 hides View and Open with. */
-  count(row: Row): number;
-  /** Opens the file in its default viewer (F3). */
-  view(path: VfsPathDto, name: string): void;
-  /** Asks which viewer opens the file ("Open with…"). */
-  chooseViewer(path: VfsPathDto, name: string): void;
-  /** The file an open viewer shows and how many viewers open it; `null` while none is open. */
-  shown(): { readonly path: VfsPathDto; readonly name: string; readonly count: number } | null;
-  /** Closes the open viewer. */
-  close(): void;
-}
-
-export interface ViewerCommandContext extends BrowseContext {
-  /** Absent before plugins are known: View and Open with are disabled. */
-  readonly viewers?: ViewerControls;
-}
+/** View and "Open with…" run in the browse context, which carries the viewers (`ViewerControls`). */
+export type ViewerCommandContext = BrowseContext;
 
 /**
  * The one file the action is on (the marked row, else the cursor's; a context menu's scope) when

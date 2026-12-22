@@ -19,7 +19,7 @@ export interface OpenViewer {
   readonly count: number;
 }
 
-/** The "Open with…" question: every viewer that opens the file, the default first. */
+/** The "Open with…" question: every viewer that opens the file, the default first (maybe none). */
 export interface ViewerQuestion {
   readonly path: VfsPathDto;
   readonly name: string;
@@ -31,6 +31,8 @@ export interface ViewerDeps {
   readonly plugins: readonly PluginDto[];
   readonly pointer: "fine" | "coarse";
   readonly saveDefaultViewers: (defaultViewers: Readonly<Record<string, string>>, done: string) => void;
+  /** Downloads a file ("Download" in "Open with…"). */
+  readonly download: (path: VfsPathDto) => void;
   readonly setNotice: PostMessage;
 }
 
@@ -40,7 +42,7 @@ export interface ViewerDeps {
  * "Open with…" question. Commands reach it through `ViewerControls`.
  */
 export function useViewers(deps: ViewerDeps) {
-  const { t, plugins, pointer, saveDefaultViewers } = deps;
+  const { t, plugins, pointer, saveDefaultViewers, download } = deps;
   const settings = useSettings().data?.settings;
   const choices = settings?.defaultViewers;
   const fileTypes = useMemo(() => fileTypeTable(plugins), [plugins]);
@@ -66,10 +68,8 @@ export function useViewers(deps: ViewerDeps) {
         const [first] = viewers;
         if (first !== undefined) show(path, name, first, viewers.length);
       },
-      chooseViewer: (path, name) => {
-        const matches = matchesOf(name);
-        if (matches.viewers.length > 0) setQuestion({ path, name, matches });
-      },
+      // Also with no viewer: the question then offers Download only (owner decision 2026-12-22).
+      chooseViewer: (path, name) => setQuestion({ path, name, matches: matchesOf(name) }),
       shown: () => {
         const current = openRef.current;
         return current === null ? null : { path: current.path, name: current.name, count: current.count };
@@ -95,11 +95,19 @@ export function useViewers(deps: ViewerDeps) {
     [question, show, choices, saveDefaultViewers, t],
   );
 
+  /** Downloads the file of the question ("Download" in "Open with…"). */
+  const downloadAsked = useCallback(() => {
+    if (question === null) return;
+    setQuestion(null);
+    download(question.path);
+  }, [question, download]);
+
   return {
     controls,
     open,
     question,
     choose,
+    download: downloadAsked,
     dismissQuestion: useCallback(() => setQuestion(null), []),
     /** The theme the pages follow; a change is sent to the open page. */
     themeKey: settings?.theme ?? "system",

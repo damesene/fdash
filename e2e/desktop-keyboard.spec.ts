@@ -208,13 +208,28 @@ test("keeps the browser's own function keys away (F3, F5, F7 do not reload or se
   await expect(app.left.tabs).toHaveCount(2);
 });
 
-test("downloads the file under the cursor with Enter", async ({ page }) => {
+test("Enter opens the file under the cursor in its viewer; Open with downloads a file no viewer opens", async ({
+  page,
+}) => {
   const app = new FdashApp(page);
   await openMedia(app);
+  const downloads = app.countDownloads();
   await app.left.cursorTo("readme.txt");
-  const file = await app.download(() => app.press("Enter"));
-  expect(file.suggestedFilename()).toBe("readme.txt");
-  expect(readFileSync(await file.path(), "utf8")).toBe("fdash end-to-end fixture\n");
+  await app.press("Enter");
+  await app.viewers.expectOpen("readme.txt", "Text viewer");
+  await expect(app.viewers.textOf("readme.txt")).toHaveText("fdash end-to-end fixture\n");
+  await app.viewers.pressInPage("readme.txt", "Text viewer", "Escape");
+  await app.viewers.expectClosed("readme.txt");
+  await app.left.cursorTo("Movies");
+  await app.press("Enter");
+  await app.left.expectFolder("Movies");
+  await app.left.cursorTo("Alien (1979).mkv");
+  await app.press("Enter");
+  await app.viewers.expectChoices("Alien (1979).mkv", ["Download"]);
+  expect(downloads()).toBe(0);
+  const file = await app.download(() => app.viewers.download("Alien (1979).mkv"));
+  expect(file.suggestedFilename()).toBe("Alien (1979).mkv");
+  expect(readFileSync(await file.path(), "utf8")).toBe("0123456789");
 });
 
 test("works with the mouse too: click, Ctrl+click, Shift+click, double-click, sort by column", async ({

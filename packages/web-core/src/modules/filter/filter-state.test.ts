@@ -74,7 +74,7 @@ function setup() {
     tabDefaults: DEFAULT_TAB_DEFAULTS,
     rowsOf: () => shown(),
     pageSize: 3,
-    openFile: () => undefined,
+    mountFile: async () => false,
     downloadFile: () => undefined,
     refresh: async () => true,
     editPath: () => undefined,

@@ -45,7 +45,7 @@ function setup(options: { bookmarks?: readonly BookmarkDto[]; location?: VfsPath
     tabDefaults: DEFAULT_TAB_DEFAULTS,
     rowsOf: () => [],
     pageSize: 10,
-    openFile: () => undefined,
+    mountFile: async () => false,
     downloadFile: () => undefined,
     refresh: async () => true,
     editPath: () => undefined,

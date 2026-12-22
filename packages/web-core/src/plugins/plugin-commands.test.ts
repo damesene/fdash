@@ -62,7 +62,7 @@ function setup(invoke = true) {
       return withParentRow(view, location);
     },
     pageSize: 10,
-    openFile: () => undefined,
+    mountFile: async () => false,
     downloadFile: () => undefined,
     refresh: async () => true,
     editPath: () => undefined,

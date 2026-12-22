@@ -52,6 +52,11 @@ function setup() {
   let workspace: WorkspaceState = createWorkspace({ panels: ["left", "right"], tabs: ["l1", "r1"] });
   let next = 0;
   const opened: VfsPathDto[] = [];
+  const viewed: string[] = [];
+  const asked: string[] = [];
+  /** Names of files a VFS provider mounts on Enter, and how many viewers open a file. */
+  const mountable = new Set<string>();
+  let viewerCount = 0;
   const downloaded: VfsPathDto[] = [];
   const refreshed: PanelIndex[] = [];
   const edited: PanelIndex[] = [];
@@ -86,7 +91,18 @@ function setup() {
     tabDefaults: DEFAULT_TAB_DEFAULTS,
     rowsOf: (panel) => rowsFor(activeTab(workspace, panel).location),
     pageSize: 3,
-    openFile: (path) => void opened.push(path),
+    mountFile: async (path) => {
+      if (!mountable.has(JSON.stringify(path.segments.at(-1)))) return false;
+      opened.push(path);
+      return true;
+    },
+    viewers: {
+      count: () => viewerCount,
+      view: (_path, name) => void viewed.push(name),
+      chooseViewer: (_path, name) => void asked.push(name),
+      shown: () => null,
+      close: () => undefined,
+    },
     downloadFile: (path) => void downloaded.push(path),
     refresh: async (panel) => {
       refreshed.push(panel);
@@ -110,6 +126,12 @@ function setup() {
     run,
     state: () => workspace,
     opened,
+    viewed,
+    asked,
+    mountable,
+    setViewerCount: (count: number) => {
+      viewerCount = count;
+    },
     downloaded,
     refreshed,
     edited,
@@ -156,11 +178,27 @@ describe("browse commands", () => {
     expect(registry.isEnabled("entry.download", context())).toBe(false);
   });
 
-  it("downloads a file opened with Enter", async () => {
-    const { run, opened, context } = setup();
+  it("Enter mounts a file a provider opens, else shows it in its default viewer, never downloading", async () => {
+    const { run, opened, viewed, asked, mountable, setViewerCount, downloaded, context } = setup();
+    context().dispatch({ type: "navigate", location: movies });
+    setViewerCount(2);
+    await run("cursor.last", "entry.open");
+    expect(viewed).toEqual(["d.mkv"]);
+    mountable.add(JSON.stringify("d.mkv"));
+    await run("entry.open");
+    expect(opened).toEqual([{ rootId: "media", segments: ["Movies", "d.mkv"] }]);
+    expect(viewed).toEqual(["d.mkv"]);
+    expect(asked).toEqual([]);
+    expect(downloaded).toEqual([]);
+  });
+
+  it("Enter on a file no viewer opens asks how to open it (Open with offers Download)", async () => {
+    const { run, viewed, asked, downloaded, context } = setup();
     context().dispatch({ type: "navigate", location: movies });
     await run("cursor.last", "entry.open");
-    expect(opened).toEqual([{ rootId: "media", segments: ["Movies", "d.mkv"] }]);
+    expect(asked).toEqual(["d.mkv"]);
+    expect(viewed).toEqual([]);
+    expect(downloaded).toEqual([]);
   });
 
   it("moves the cursor by pages and to the ends", async () => {

@@ -526,3 +526,4 @@ Significant decisions get an ADR in `adr/` instead.
 - 2026-12-22: Owner: the action bar settings reorder items by a drag handle (`SortableList`), like bookmarks.
 - 2026-12-22: Owner: the bookmarks page keeps the title "Bookmarks" (not "Places").
 - 2026-12-22: Owner: `docs/brief.md` is updated to the current approved state, each change pointing to its ADR or decisions-log line.
+- 2026-12-22: Opening a file (owner decision of the day): web-core `openFile` (`commands/open-file.ts`) mounts a file a VFS provider opens on Enter (archives keep their behaviour), else opens the default viewer, else "Open with…". "Open with…" always lists Download after the viewers (also when viewers exist, so the choice is in one place) and offers "Always use" only when a viewer opens the file. `BrowseContext.openFile` became `mountFile` (resolves whether a provider opened it) and `viewers` moved into `BrowseContext`; the Download button of a link to a file downloads instead of opening.

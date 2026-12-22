@@ -505,6 +505,10 @@ Web side:
 - Commands `entry.view` (F3), `entry.openWith`, `viewer.switch` and `viewer.close` reach the app
   through `ViewerControls` in the command context (`useViewers` in `features/viewers`); they act on
   exactly one file. The file menu lists View and Open with; the phone has them in More.
+- Opening a file (`entry.open`: Enter, a double-click, a tap; owner decision 2026-12-22) is
+  web-core `commands/open-file.ts`: a file a VFS provider opens on Enter is mounted
+  (`BrowseContext.mountFile`), any other opens in its default viewer, and a file no viewer opens
+  gets "Open with…", which always offers Download after the viewers. Tap or Enter never downloads.
 - A viewer is the ui-kit `ViewerFrame`: a full-window dialog with the page in
   `<iframe sandbox="allow-scripts">`, its URL from `CoreClient.pluginAssetUrl`. The page talks to
   fdash only through `postMessage`: `Platform.connectFrame` (browser: `infrastructure/frame-channel.ts`)

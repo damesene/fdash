@@ -35,7 +35,7 @@ function setup(mouseSelection: MouseSelection = "totalCommander") {
       rowsRef: { current: [rows, []] },
       pageSizes: { current: [20, 20] },
       run: (commandId) => void run.push(commandId),
-      openFile: () => undefined,
+      downloadFile: () => undefined,
       mouse: { selection: mouseSelection, rightButton: "marks" },
       menus: {
         openFileMenu: (anchor, scope) => {
