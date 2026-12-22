@@ -1,0 +1,425 @@
+# M5 review: plugins
+
+Independent review of `git diff m4-done..0d07e21` (234 commits, 1544 files) against `docs/brief.md`
+(sections 8, 9, 12, 15 and 16), `AGENTS.md`, `docs/progress/m5-plan.md` (acceptance criteria, items
+1 to 25) and `docs/progress/review-checklist.md`. Read: the plugin domain, application (manager,
+host coordinator, crash policy, plugin use cases, restart), contracts (manifest, frame protocol,
+generated runtime interface), adapters-node (package manager, zip extraction, pending area, host
+pool, process launcher, asset reader, URL signer), job-runtime (task runner, plan sandboxes, task
+HTTP), apps/server (wiring, plugin routes), apps/plugin-host (JavaScript and Wasm loading),
+plugin-sdk, web-core and apps/web (frame host, frame channel, viewers, plugins page), the built-in
+plugins, the e2e specs and the docs (`docs/plugins.md`, `docs/architecture.md`, ADR-0013 on).
+Date: 2026-12-22.
+
+**Verdict of the first pass: not clean** (0 blocker, 5 major, 13 minor, 9 nit). M5 cannot be
+tagged `m5-done` until the majors are fixed or the owner moves the missing scope (M5-2, M5-3) out
+of M5 explicitly. Every finding below was checked against the code at `0d07e21`; each says how.
+Findings that could not be confirmed are left out.
+
+## What was run
+
+| Command                                                                                                                                                                                                                                                                                                                                                                                                                      | Result                                                                                                                                                                                                                 |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `flock .test-tmp/heavy.lock pnpm check`                                                                                                                                                                                                                                                                                                                                                                                      | exit 0 in 165.1 s: typecheck, Biome (29 warnings, 5 infos), dependency-cruiser ("no dependency violations found", 1406 modules), Knip, ESLint, Vitest 401 files and 3185 tests passed, perf 4 files and 9 tests passed |
+| `flock .test-tmp/heavy.lock pnpm test:process`                                                                                                                                                                                                                                                                                                                                                                               | exit 0, 12 files and 92 tests passed (53 s); repeated 10 times in a row for checklist item 13, see "Process tests 10 times"                                                                                            |
+| `FDASH_E2E_PORT=18084 flock .test-tmp/heavy.lock pnpm exec playwright test` with the plugin specs: `desktop-plugins`, `mobile-plugins`, `plugin-admin`, `desktop-viewers`, `mobile-viewers`, `desktop-archives`, `mobile-archives`, `desktop-folder-download`, `mobile-folder-download`, `desktop-file-types`, `mobile-file-types`, `desktop-image-viewer`, `mobile-image-viewer`, `desktop-pdf-viewer`, `mobile-pdf-viewer` | exit 0, 40 passed in 2.0 min (desktop-chromium and android-chromium)                                                                                                                                                   |
+| Scratch probes (not committed) against the built `packages/application/dist` and `packages/job-runtime/dist`                                                                                                                                                                                                                                                                                                                 | used to confirm M5-4 and M5-9 and to check `networkAllows` against tricky URLs                                                                                                                                         |
+
+The heap out-of-memory and `MODULE_NOT_FOUND` stacks in the logs come from isolation tests that
+expect them.
+
+### Process tests 10 times
+
+`pnpm test:process` (the whole process project, 12 files: the seven `apps/server/src/plugins/*.process.test.ts`,
+`job-isolation`, `apps/worker/src/main`, `fork-plugin-host-pool`, `fork-process-launcher` and
+`fork-worker-pool`) ran 10 times in a row under the
+lock: every run exit 0 with 12 files and 92 tests passed.
+
+## Acceptance criteria (brief 16, M5)
+
+| Criterion                                                                                      | State  | Evidence                                                                                                                                                                                                                                                                                              |
+| ---------------------------------------------------------------------------------------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A plugin is installed from a package and removed without rebuilding, with a controlled restart | met    | `e2e/plugin-admin.spec.ts` (install, restart now, remove, restart) passed on both projects; `FsPluginPackageManager`, `pending-area.ts`                                                                                                                                                               |
+| Disabling and enabling work without a restart                                                  | met    | routes `POST /plugins/:id/enable` and `/disable`; UI through `PluginsPage.setEnabled` in `desktop-file-types`, `desktop-folder-download`, `mobile-folder-download` (all passed); see M5-6 for what a disable does not stop                                                                            |
+| Killing a plugin host does not affect the UI or running jobs                                   | met    | `apps/server/src/plugins/plugin-isolation.process.test.ts` passed                                                                                                                                                                                                                                     |
+| The movie-organizer contract test passes                                                       | met    | `apps/server/src/plugins/plugin-movie-organizer.process.test.ts` passed; step 5 of brief 8.11 (the user deselects wrong matches) is not possible, see M5-2                                                                                                                                            |
+| The fake archive plugin passes all four actions without core changes                           | partly | `plugin-mounts.process.test.ts` with `test-support/archive-plugin-fixture.ts` covers browse, copy out and unpack; the fixture has no `pack` operation (M5-10). Pack is covered by the real `archive-zip` plugin (`desktop-archives`, `mobile-archives` e2e, `plugins/archive-zip/src/server.test.ts`) |
+| A viewer page in an iframe receives the theme and a file and forwards Escape                   | partly | file and Escape: `e2e/desktop-viewers.spec.ts` "F3 shows a text file ... Escape in the page closes it" (passed); theme: only unit tests (`packages/plugin-sdk/src/frame-page.test.ts`, `use-frame-host.ts`), no end-to-end check that the page got the values (M5-11)                                 |
+
+## Plan items
+
+| #   | Item                                     | State                      | Evidence and gaps                                                                                                                                                                                   |
+| --- | ---------------------------------------- | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Manifest schema                          | done                       | `packages/contracts/src/plugins/manifest*.ts`, `check-manifest.ts`; JSON Schema test in `pnpm check`; `pluginFile()` refuses a leading `/`, `..` and backslash; SVG icon allow-list (`svg-icon.ts`) |
+| 2   | Plugin domain model                      | done                       | unit and property tests in `packages/domain`                                                                                                                                                        |
+| 3   | Plugin manager                           | done                       | `plugin-manager.ts`; `state.json` versioned (`defineVersionedFormat`) with revision; deny-all probes in `use-cases/access.test.ts`                                                                  |
+| 4   | Plugin host lifecycle                    | done, with defects         | backoff, window, 5 s timeout, 5 min idle match brief 8.10 (`crash-policy.ts`, `contracts/src/config.ts:45`); M5-4, M5-9                                                                             |
+| 5   | Plugin routes and `plugins.changed`      | done                       | `contracts/src/http/plugin-routes.ts`, all mutating routes `mutating: true` (idempotency applied by core-api)                                                                                       |
+| 6   | WIT, generators, staleness check         | done (plan says "planned") | `packages/contracts/wit`, `tooling/wit-codegen` with `emit.test.ts` and `staleness.test.ts`, `pnpm gen:plugin-runtime`; M5-13                                                                       |
+| 7   | Plugin tasks as jobs                     | done                       | `plugin-task-runner.ts`, `task-http.ts` (allowlist, `redirect: "manual"`, no credentials); the SDK has `t.http` (`plugin-sdk/src/task-http.ts`) although the plan says it does not                  |
+| 8   | Plugin sandbox process                   | done, test gap             | `--permission` read-only, no network, `env: {}`; "cannot reach the network" is asserted only on the spawn arguments (M5-12)                                                                         |
+| 9   | OQ-5 `pluginVersion`                     | done                       | recovery tests in application                                                                                                                                                                       |
+| 10  | Plan preview, forms, columns, `when`     | partly                     | preview with Run or Cancel, reports, command invocation, `when` clauses done; checkboxes per operation, forms and columns missing (M5-2)                                                            |
+| 11  | KV store, plugin settings routes         | partly                     | `SqlitePluginKvStore` and settings read done; `GET/PATCH /plugins/:id/settings` and write-only secrets missing (M5-3)                                                                               |
+| 12  | Install and upgrade with staging         | done                       | zip extraction limits (10,000 entries, 256 MiB declared total, 64 MiB upload, CRC and size verified, no links, no `..`); M5-14, M5-23, M5-24, M5-25                                                 |
+| 13  | Controlled restart                       | done                       | `RestartCoordinator` (`now`, `afterJobs`, cancel, exit code 75); e2e covers "Restart now" only                                                                                                      |
+| 14  | Plugins page                             | done                       | `plugin-admin.spec.ts` on both projects                                                                                                                                                             |
+| 15  | Plugin pages in sandboxed iframes        | done, with defects         | `viewer-frame.tsx` (`sandbox="allow-scripts"`, `referrerpolicy="no-referrer"`), CSP in `plugin-page-headers.ts`; M5-7, M5-8, M5-26                                                                  |
+| 16  | Capability URLs, viewers, inline PDF     | done                       | `hmac-url-signer.ts` (HMAC-SHA256, per-process key, constant-time compare, bound to path, user and plugin, 3600 s checked server-side), access rechecked at use; `pdf-viewer` e2e                   |
+| 17  | File types and icons                     | done                       | `resolveFileType`, `plugins/file-types`, `file-types` e2e                                                                                                                                           |
+| 18  | VFS providers with mounted roots         | done                       | `plugin-mounts.process.test.ts`, archives e2e                                                                                                                                                       |
+| 19  | Plugin operations                        | done                       | outputs through `stepStarted` partials (C-70); docs still say `outputDone` (M5-15)                                                                                                                  |
+| 20  | Contract tests                           | partly                     | movie organizer and built-ins done; fake archive lacks pack (M5-10)                                                                                                                                 |
+| 21  | P-13 `writeFile` content out of messages | done                       | sizes and digests in DTOs, bytes on binary streams                                                                                                                                                  |
+| 21a | Jobs that wait for Start                 | done                       | archives e2e "Unpack waits on the jobs bar" on both projects                                                                                                                                        |
+| 22  | Published SDK, template, guide           | done                       | `plugin-template.process.test.ts` passed; `plugin-guide.test.ts`                                                                                                                                    |
+| 23  | Built-in plugins                         | done                       | checksum, text viewer, image viewer, file types, PDF viewer, zip; e2e passed                                                                                                                        |
+| 24  | Wasm component loader                    | done                       | `apps/plugin-host/src/main.ts` loads and transpiles inside the sandboxed process, WASI imports refused; `tooling/wasm-test-plugin` in the isolation and task process tests                          |
+| 25  | Review, fixes, tag, preview              | in progress                | this file                                                                                                                                                                                           |
+
+## Findings
+
+### Major
+
+**M5-1 (major): a plugin host gets unscoped network access as soon as its manifest lists any host.**
+
+- Where: `packages/application/src/plugins/plugin-manager.ts:216` (`network:
+  manifest.permissions.network.length > 0`), `packages/adapters-node/src/plugins/fork-plugin-host-pool.ts:75`
+  (`allowNetwork: spec.network`), `packages/adapters-node/src/process/fork-process-launcher.ts:51`
+  (plain `--allow-net`); `fork-plugin-host-pool.process.test.ts:188-189` asserts it.
+- What is wrong: Node's `--allow-net` is not scoped to hosts, so command handlers, column code and
+  VFS providers of a plugin that lists `api.themoviedb.org` can `fetch` or `net.connect` anything
+  reachable from the server: the reverse proxy, Authelia, other internal services, cloud metadata.
+  The allowlist is enforced only for tasks, whose HTTP the worker makes (`task-http.ts`, C-116), so
+  the host no longer needs the network at all.
+- Contradicts: brief 8.8 ("`t.http` only reaches allowlisted hosts", "network allowlists are
+  enforced for server-side code"), `docs/plugins.md:62-63` ("no network") and the guide's HTTP
+  section; only `docs/architecture.md:349` describes the actual behaviour, so the docs disagree.
+- Verified: code trace of the three lines above and the process test that expects the flag.
+- Fix: launch hosts with `allowNetwork: false` and drop `PluginHostSpec.network`; if a host ever
+  needs HTTP, serve `http.fetch` to it through the core with the same `networkAllows` check. Update
+  the process test (assert no `--allow-net`) and `architecture.md:349`.
+
+**M5-2 (major): the plan preview has no per-operation checkboxes, plugin forms are refused and
+plugin columns are never computed (m5-plan item 10, brief 16 M5 scope).**
+
+- Where: `apps/web/src/ui/plugin-dialogs.tsx` (Run or Cancel only, no checkbox, no "before → after"
+  per operation); `packages/application/src/use-cases/plugin-commands.ts:110-116` (`openForm`
+  returns `UNSUPPORTED` "This fdash cannot show plugin forms yet"); no core code calls the
+  plugin's column export (grep for `columns.` in application and apps/server finds none; STATUS
+  C-116 and m5-plan item 20 say the "Year" column is shown by a command instead).
+- Why it matters: brief 16 lists "plan preview" and "declarative contributions (commands with
+  recommended keys, columns, forms, reports)" as M5 scope; brief 8.6 requires a checkbox per
+  operation, and brief 8.11 step 5 (the user deselects wrong matches) cannot be done, so the
+  movie-organizer scenario passes only without that step. `docs/plugins.md` lists `columns` as not
+  offered, consistent with the code, but the milestone scope is not met.
+- Verified: code reading and grep; the plan itself marks item 10 "partial".
+- Fix: implement the three parts (checkbox per operation with a "submit with these operation ids"
+  plan request, a JSON Schema subset form renderer in ui-kit with the follow-up handler call, a
+  column use case with the `(path, mtime, size)` cache), or have the owner move them out of M5
+  with a decisions-log line and a backlog entry in brief 16.
+
+**M5-3 (major): plugin settings cannot be edited; `GET/PATCH /plugins/:id/settings` and
+write-only secrets are missing (m5-plan item 11, brief 8.2, 8.8, 9).**
+
+- Where: `packages/contracts/src/http/plugin-routes.ts` has no settings route; the server only
+  reads `/config/plugin-data/<id>/settings.json`.
+- Why it matters: the manifest's `contributes.settings` (an API key, the movie organizer's
+  `folderTemplate`) has no way to be set except by editing a file in the container; brief 8.8's
+  "secrets are never sent back to the UI" has nothing to enforce yet.
+- Verified: grep of the route table; the plan marks item 11 "partial".
+- Fix: add the two routes (GET masks `secret` fields, PATCH validates against the manifest's
+  settings schema, idempotent, `AccessPolicy` with a deny-all probe) and a settings form on the
+  plugins page, or defer with the owner as in M5-2.
+
+**M5-4 (major): one hang with several concurrent calls auto-disables the plugin at once.**
+
+- Where: `packages/application/src/plugins/plugin-host-coordinator.ts:107-111`: every call that
+  returns `reason: "timeout"` runs `#stop(kill)` and `#failure(...)`;
+  `packages/adapters-node/src/plugins/plugin-host-process.ts:214` maps only calls still pending at
+  exit to the exit reason.
+- What is wrong: concurrent calls to a hung host (a listing that sends several `vfs.stat` or
+  `vfs.listDir`) time out on their own timers before the kill is seen, so N hung calls record N
+  failures; three disable the plugin. The backoff (1 s, 5 s, 30 s) and "3 within 10 minutes" of
+  brief 8.10 are skipped.
+- Verified: code trace, and a scratch probe with `FakePluginHostPool`: three concurrent
+  `commands.invoke` that time out end with status `autoDisabled` after one hang.
+- Fix: give each active slot a generation; count a timeout only when the call ran on the current
+  generation (`this.#slots.get(pluginId) === slot`). Coordinator test: 3 concurrent timeouts give
+  one failure and a 1 s backoff.
+
+**M5-5 (major): the handshake check exists three times and has drifted: plugin tasks and
+operation sandboxes accept a plugin built for an SDK line fdash does not implement.**
+
+- Where: hosts use `incompatibility()` in `plugin-host-coordinator.ts:295-311` (missing
+  capabilities and the SDK line); `packages/job-runtime/src/plugin-task/plugin-task-runner.ts:184`
+  and `packages/job-runtime/src/plugin-sandbox/plan-sandboxes.ts:228` check only
+  `missingCapabilities`. The task runner also builds `lifecycle.hello` by hand instead of
+  `PluginHostProcess.handshake`.
+- Why it matters: brief 8.5 requires the same handshake "at the start of every plugin task or
+  operation sandbox"; a plugin refused by its host still runs code as a task or operation. One rule
+  in three places is the scattering checklist item 15 asks about.
+- Verified: code reading of the three call sites.
+- Fix: move `incompatibility` into `contracts/src/plugins/handshake.ts` next to
+  `missingCapabilities`, use it at all three sites, and have the task runner call `handshake()`;
+  add a sandbox test with a wrong SDK line.
+
+### Minor
+
+**M5-6 (minor): auto-disable, a handshake failure and a manual disable stop different things.**
+
+- Where: `apps/server/src/create-core.ts:138-145` passes `PluginManager` as the coordinator's
+  `PluginDirectory`; `PluginManager.autoDisable` and `fail` (`plugin-manager.ts:269-284`) only
+  change the status and publish `plugins.changed`. `DisablePlugin`
+  (`packages/application/src/use-cases/plugins.ts:101-120`) alone cancels tasks, closes mounts and
+  stops the host, and it cancels only `pluginTask` jobs (line 111): `plan` and `download` jobs
+  running the plugin's operations or reading its mounts in a sandbox keep going.
+- Why it matters: brief 8.4 "Disable: cancel running tasks of the plugin, stop the host, hide its
+  contributions"; after an auto-disable the plugin's code keeps running in workers and mounts stay
+  open with failing calls.
+- Verified: code trace (no other caller of `closeMountsOf` or the cancel loop).
+- Fix: one application function "after a plugin is disabled" used by `DisablePlugin` and by a
+  `PluginDirectory` wrapper for `autoDisable` and `fail`; let it cancel active `plan` and
+  `download` jobs whose operations or mount roots name the plugin (a helper next to
+  `planPluginsLaunch`). Tests for both paths.
+
+**M5-7 (minor): a plugin page keeps its full frame RPC after its frame navigates elsewhere.**
+
+- Where: `apps/web/src/infrastructure/frame-channel.ts:13` accepts any message whose `event.source`
+  is the frame's window, which stays the same object across navigations;
+  `packages/web-core/src/plugins/frame-host.ts:84` answers every `ready` with a new `init`.
+- Why it matters: a benign viewer with `permissions.fs: "read"` that renders a link from user
+  content (a Markdown or HTML viewer) lets a clicked third-party page post `ready`, receive
+  `init`, and call `file.url` or `listDirectory` for anything the owner can read; capability URLs
+  carry `Access-Control-Allow-Origin: *`. Brief 8.8 accepts that a malicious plugin can navigate
+  its own frame, not that a third party inherits a benign plugin's rights.
+- Verified: code trace; `frame-host.test.ts` has no test for a second `ready`.
+- Fix: ignore a second `ready` in `FrameHost`; in `useFrameHost`, close the connection on the
+  frame's second `load` (or reload the page URL with a new host). A test for each.
+
+**M5-8 (minor): the frame call `invokeCommand` drops `args` and always answers `null`.**
+
+- Where: `FRAME_RPC.invokeCommand` takes `{ commandId, args? }` with result `z.json()`
+  (`packages/contracts/src/plugins/frame-protocol.ts`); `frame-host.ts:169` passes only
+  `commandId`; `apps/web/src/features/viewers/frame-calls.ts:48-51` returns `{ ok: true, value:
+  null }` before the command ran; `InvokePluginCommandRequestSchema` has no `args`.
+- Why it matters: the contract promises what the app never does; a page cannot tell success from
+  failure, and arguments vanish silently.
+- Verified: code reading of the four places.
+- Fix: remove `args` and make the result `z.null()` documented as fire and forget (simplest, the
+  server has no `args`), or carry both end to end.
+
+**M5-9 (minor): stopping a plugin during its activation can orphan a later host.**
+
+- Where: `plugin-host-coordinator.ts:194-203` (`settle` checks only `phase === "activating"`, not
+  that the slot is still its own) and `stop()` at `:138-141`.
+- What is wrong: after `stop()` (disable or remove with effect now) during an activation, a new
+  call starts a second activation; when the first one then fails it deletes the second's slot and
+  records a failure, and the second host stays running with no slot, so idle shutdown never stops
+  it. A stop during a handshake also adds a failure right after `stop()` cleared the history.
+- Verified: scratch probe with a deferred `activate`: after the sequence `pool.isRunning` was
+  still true after `sweepIdle()`.
+- Fix: compare slot identity in `settle` and release the host of a superseded activation; skip
+  `#failure` for an activation stopped on purpose (a stop epoch per plugin). Coordinator test.
+
+**M5-10 (minor): the fake archive contract test has no pack action.**
+
+- Where: `apps/server/src/test-support/archive-plugin-fixture.ts` declares only `unpack`
+  (`output: "directory"`); `plugin-mounts.process.test.ts` covers browse, copy out and unpack.
+- Why it matters: brief 16 asks the fake archive plugin to pass all four actions; an operation
+  with `output: "file"` through a fake plugin is the path a third-party archive format would take.
+- Verified: reading the fixture and the test names.
+- Fix: add a `pack` operation (`output: "file"`) and command to the fixture and a process test
+  that packs two files into a new archive that then opens as a mount.
+
+**M5-11 (minor): no end-to-end check that a viewer page receives the theme.**
+
+- Where: `e2e/desktop-viewers.spec.ts`, `e2e/mobile-viewers.spec.ts`; the theme is covered only by
+  `packages/plugin-sdk/src/frame-page.test.ts` and component tests with a fake connection.
+- Why it matters: it is half of an acceptance criterion; the real path (`connectFrame` reading
+  computed `--fd-*` values, the SDK applying them in the sandboxed page, the update on a theme
+  change) is untested in a browser.
+- Verified: grep for `theme` in e2e and in the viewer tests.
+- Fix: a page-object method that reads a `--fd-*` value inside the viewer frame, asserted after
+  open and after switching the theme in Settings.
+
+**M5-12 (minor): no process test proves that a sandbox cannot reach the network (m5-plan item 8).**
+
+- Where: `plugin-task-runner.test.ts:154-175` asserts `allowNetwork: false` on the spawn
+  arguments; `plugin-tasks.process.test.ts:192` proves only that writes fail.
+- Fix: a fixture task that tries `fetch` and `net.connect` to a local listener started by the
+  test, asserting both fail in a real sandbox.
+
+**M5-13 (minor): progress documents are stale.**
+
+- `docs/progress/m5-plan.md`: item 6 says "planned" (the generators, `staleness.test.ts` and
+  `pnpm gen:plugin-runtime` exist); item 7 says "the SDK has no `t.http` helper yet"
+  (`plugin-sdk/src/task-http.ts` exists); the L5 row says "next" while items 15 to 17 are done;
+  five of six acceptance boxes are unticked although the evidence above exists.
+- `docs/architecture.md:6-8` still has the heading "Current state (M2: read-only desktop UI)";
+  line 637 gives the WIT package as `fdash:plugin@0.1.0`, the `.wit` files declare `@0.4.0`.
+- `docs/progress/STATUS.md` "Carried over" still lists M1-17 (inline PDF) and G16/G21 for M5,
+  done per m5-plan items 8, 16 and 19.
+- Verified: reading the files and the referenced code.
+- Fix: update the statuses and tick the criteria with evidence (as in the tables above).
+
+**M5-14 (minor): a crash during `applyPending` can leave a pending folder that is never shown or
+cleaned.**
+
+- Where: `packages/adapters-node/src/plugins/package/pending-area.ts`: the rename of `package`
+  into place (`:110`, `:119`) happens before `rm(.pending/<id>)` (`:88`); on the next start a
+  folder with neither `remove.json` nor `package/` is only logged as unreadable and kept, after an
+  upgrade with `previous/`, a full copy of the old version.
+- Verified: code trace.
+- Fix: treat a pending folder with neither marker as finished and remove it, with a test.
+
+**M5-15 (minor): `outputDone` is documented and in the worker protocol, but nothing sends it.**
+
+- Where: `docs/architecture.md:477` ("each finalised with `outputDone`"), STATUS C-35 (not marked
+  superseded by C-70), `packages/contracts/src/ipc/worker-protocol.ts:322` and the handler in
+  `supervised-worker.ts:215`; no sender in `packages/job-runtime/src` or `apps/worker/src`.
+- Fix: correct architecture.md, mark C-35 superseded by C-70, and remove the unused messages with
+  a worker protocol bump (or mark them reserved).
+
+**M5-16 (minor): the network allowlist rule is implemented twice and the copies disagree.**
+
+- Where: `packages/plugin-sdk/src/testing/network.ts` (a regex over the authority) and
+  `packages/job-runtime/src/plugin-task/task-http.ts:15-26` (WHATWG `URL`). `https://host:0443/`
+  is allowed by fdash (the URL parser normalises the port) and refused by the harness; IPv6
+  literals split wrongly in the harness.
+- Why it matters: plugin authors test against a rule that is not the one fdash enforces.
+- Fix: one pure `networkAllows(url, allowlist)` in `contracts`, used by both, with one shared test
+  table.
+
+**M5-17 (minor): plugin hosts and sandboxes run without a heap limit.**
+
+- Where: `apps/server/src/main.ts:94-108` (`pluginWiring` has no `runtimeArgs`);
+  `apps/server/src/plugins/plugin-dependencies.ts:107,131` default to `[]`; workers get
+  `--max-old-space-size=1024` (`main.ts:119`, P-14) but the sandboxes they spawn replace
+  execArgv and do not inherit it.
+- Why it matters: brief 12 and P-14 bound memory per process so a runaway job does not take the
+  container down; a plugin is the least trusted code and has no bound (Wasm linear memory neither).
+- Fix: a configured `--max-old-space-size` for hosts and sandboxes (a `plugins` config key), a
+  process test that an over-allocating sandbox is reported as crashed; optionally cap Wasm memory.
+
+**M5-18 (minor): Biome reports 29 warnings (5 at M4), some in shipped code.**
+
+- Where: `packages/plugin-sdk/src/testing/fake-host.ts:101,120,130,132` (comma operator, part of the
+  published SDK), `packages/web-core/src/modules/registry.ts:66,77` (accumulating spread),
+  `packages/web-core/src/commands/tab-commands.ts:76` (unused parameter),
+  `apps/web/src/features/drag/drag-layer.tsx:102` (confusing void type), `playwright.config.ts:5`
+  (undeclared env var), `spikes/oq6-plugins/host/probes.mjs:39` (unused suppression), the rest in
+  tests.
+- Verified: the Biome section of the `pnpm check` log.
+- Fix: fix them, then make Biome warnings fail `pnpm check` (or allow-list the remaining ones with
+  reasons) so the count cannot grow again.
+
+### Nit
+
+**M5-19 (nit): `pnpm check` sits at the 2 minute budget of AGENTS.md.** Three runs: 165.1 s
+(cold, other processes on the machine), 124.1 s and 119.4 s; ESLint (about 100 s) and Vitest
+(about 104 s) dominate. Fix: profile ESLint's type-aware rules and the slowest test files before
+the next milestone adds more.
+
+**M5-20 (nit): the capabilities offered by the server are a hand copy.**
+`apps/server/src/plugins/plugin-dependencies.ts:31-55` repeats `PLUGIN_CAPABILITIES` without
+`columns`; a new capability needs two edits. Fix: derive it as `PLUGIN_CAPABILITIES` minus a
+named `NOT_YET_OFFERED` list.
+
+**M5-21 (nit): the `files.stat`, `files.listDir` and `files.read` host imports are dispatched
+twice** (`plugin-task-runner.ts:116-125`, `plugin-sandbox/operation-imports.ts:63-72`, each with
+casts). Fix: one `serveFiles(files)` helper.
+
+**M5-22 (nit): the 30 s backoff step cannot apply.** `crash-policy.ts:14-17`: the third failure
+disables the plugin, so the third delay is never used; brief 8.10 says the same. Fix: clarify the
+brief (two restarts, then disable) or count the disable from the fourth failure.
+
+**M5-23 (nit): `stageRemove` joins an unchecked id into paths.**
+`fs-plugin-package-manager.ts:174-190` runs `rm(join(pendingDir, pluginId), { recursive: true })`
+without the `PLUGIN_ID_PATTERN` guard that `cancelPending` (`:198`) has. Not reachable today
+(core-api validates `PluginIdParams`). Fix: the same guard.
+
+**M5-24 (nit): some invalid packages fail as `IO_ERROR` instead of `VALIDATION_ERROR`.**
+`zip-extract.ts:73-96`: a file `a` plus `a/b`, or names that differ only in case on a
+case-insensitive filesystem, pass the duplicate check and fail in `mkdir`/`writeFile`. Fails safe.
+Fix: compare case-folded keys and reject a file name that is another entry's directory.
+
+**M5-25 (nit): a refused upload is drained without a limit.** `plugin-package-routes.ts:29` calls
+`body?.resume()` after refusing (for example over `maxPackageBytes`). Fix: destroy the request
+once more than the limit arrived.
+
+**M5-26 (nit): the SDK does not validate outgoing frame params, and the asset containment check
+misses another drive.** `packages/plugin-sdk/src/frame-page.ts` (`connect().call`) posts params
+unchecked although brief 8.7 says both sides validate (the host does); in
+`packages/adapters-node/src/plugins/fs-plugin-asset-reader.ts:24`, `relative(base, real)` is
+absolute when the target is on another Windows drive. Fix: `parseFrameRpcParams` before `post`;
+also refuse `isAbsolute(inside)`.
+
+**M5-27 (nit): small leftovers.** ADR numbers 0022 and 0036 do not exist while
+`docs/adr/README.md:3` says ADRs are numbered sequentially (note them as unused);
+`PluginStore.checkKey` (`plugin-store.ts:88-96`) counts UTF-16 code units but says "characters".
+
+## Checked and found correct
+
+- Zip extraction: absolute paths, `..`, `.`, empty segments, backslash, `:`, control characters,
+  non-UTF-8 names without the flag, symlink entries, encrypted entries and Zip64 are refused; at
+  most 10,000 entries and 256 MiB declared; inflate bounded by the declared size with size and CRC
+  verified; upload capped at 64 MiB while streaming; staging token 24 random bytes checked by a
+  pattern before any path use, with TTL; built-in id collisions and reinstalling the same version
+  refused; `applyPending` order remove, upgrade, install with restore on a failed upgrade.
+- Manifest paths and ids: id `^[a-z0-9][a-z0-9-]{0,63}$`, version without `/`, entry, pages and
+  icons through `pluginFile()`; manifest id and version must match their folders.
+- Task network (`task-http.ts`): http and https only, `redirect: "manual"`, userinfo refused,
+  default port enforced, `*.` matches subdomains only; a probe confirmed uppercase hosts,
+  `host.evil.com`, `evil.com#@host`, backslash tricks, trailing dot, hex IPs and wrong ports.
+- Process flags: `env: {}`, explicit execArgv, `--permission` with read access to the app and the
+  plugin folder only, no writes, child processes, workers or addons; call timeouts kill the host.
+- Wasm loader: the component is read and transpiled inside the sandboxed plugin process, glue
+  imported from a `data:` URL, no on-disk cache, WASI imports refused.
+- Plugin asset route: wildcard limited to `[A-Za-z0-9._/-]` without `.` or `..` segments, only
+  page folders and `assets/`, realpath containment, enabled plugin and current version only; CSP
+  `sandbox allow-scripts; default-src 'none'; ... frame-ancestors 'self'; base-uri 'none';
+  form-action 'none'`, `nosniff`, `no-referrer`, set on error answers too; `immutable` on success
+  only (`plugin-page-routes.test.ts` run separately: 6 of 6 passed).
+- Capability URLs: stateless HMAC tokens, expiry checked on the server, access checked at issue
+  and at use as the token's user, `Range` with 416, `ACAO: *`, active types served as
+  octet-stream, tokens not logged; deny-all probes in `access.test.ts:212-216`.
+- Frame RPC: `event.source` checked on both sides, params and results validated by the host and
+  results by the SDK, file calls gated on `readsFiles`, `invokeCommand` only for the plugin's own
+  commands, keys forwarded only from `appKeys`, theme names `--fd-*` and values at most 200
+  characters.
+- Command route: `control` on the plugin, `read` on each selected path, enabled plugin and
+  declared command; `submitPlan` goes through plan access and path checks and every plugin plan
+  has `requiresConfirmation`; `createDraft` needs `jobs.drafts`.
+- Lifecycle: concurrent first calls share one activation; handshake failure releases the host;
+  5 s call timeout, 5 min idle, backoff and window per brief 8.10; pending calls rejected when a
+  host dies; the auto-disable notice is shown once.
+- Architecture: dependency-cruiser clean; no `node:*` or zod in domain or application; the worker
+  and the plugin host reach KV and settings only over IPC (one writer); plugin RPC validated on
+  both sides by `RuntimePeer`; `vfs.read` content on binary streams; every plugin, package and
+  restart use case calls `AccessPolicy` with a deny-all probe; every mutating plugin route is
+  idempotent through core-api; `state.json` versioned with revision.
+- Tests: no `.skip`, `.only` or `.todo` in the M5 diff; no new suppression without a reason; no
+  `any` in plugin code; every `data-testid` of the plugin UI is in `docs/testing.md`; process
+  tests write under temp folders in `.test-tmp`.
+
+## Checklist
+
+| #   | Item                                                         | Result                                                                                                                                                                                                                    |
+| --- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Acceptance criteria                                          | 4 met, 2 partly (M5-10, M5-11); scope gaps M5-2, M5-3                                                                                                                                                                     |
+| 2   | Hard constraints of brief 2, 4, 15                           | M5-1 (network permission), M5-17 (memory bound); otherwise held                                                                                                                                                           |
+| 3   | dependency-cruiser                                           | clean                                                                                                                                                                                                                     |
+| 4   | Change scenarios                                             | not worse: shared plugin host stays behind `PluginHostPool`, live installation behind `PluginPackageManager`, archive plugin proven by `archive-zip` and the fixture, Rust worker and Wasm plugins over the same protocol |
+| 5   | Tests test behaviour                                         | yes; gaps M5-10, M5-11, M5-12                                                                                                                                                                                             |
+| 6   | Security (brief 12)                                          | M5-1, M5-7, M5-17; nits M5-23 to M5-26                                                                                                                                                                                    |
+| 7   | No `any`, `@ts-ignore`, unexplained suppressions             | held                                                                                                                                                                                                                      |
+| 8   | UI tests through page objects, roles and documented test ids | held                                                                                                                                                                                                                      |
+| 9   | Documentation                                                | M5-13, M5-15, docs part of M5-1                                                                                                                                                                                           |
+| 10  | `MessageTransport` only, no file content in JSON             | held                                                                                                                                                                                                                      |
+| 11  | `AccessPolicy` and idempotency                               | held                                                                                                                                                                                                                      |
+| 12  | Stored formats, JSON Schema, structured paths                | held (pre-v1 exception for migrations)                                                                                                                                                                                    |
+| 13  | Process tests 10 times                                       | held: 10 of 10 runs green                                                                                                                                                                                                 |
+| 14  | Rust option open                                             | held: WIT is the single definition, plugin protocol free of Node types                                                                                                                                                    |
+| 15  | Scattering                                                   | M5-5, M5-16, M5-20, M5-21                                                                                                                                                                                                 |
+| 16  | No layout or input branches in components                    | held (`layout-selection.test.ts` in `pnpm check`)                                                                                                                                                                         |
