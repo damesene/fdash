@@ -206,6 +206,9 @@ describe("plugin test harness", () => {
     ]) {
       await expect(harness.task("lookup", url)).rejects.toMatchObject({ code: "permissionDenied" });
     }
+    // The same rule as fdash's (M5-16): the URL is read as `fetch` reads it.
+    await harness.task("lookup", "https://API.example.org:0443/movie?id=2");
+    expect(requests).toHaveLength(2);
   });
 
   it("collects the outputs an operation writes", async () => {

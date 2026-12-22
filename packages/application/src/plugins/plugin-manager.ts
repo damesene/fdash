@@ -213,7 +213,6 @@ export class PluginManager implements PluginRegistry {
       location,
       serverEntry: manifest.entry.server,
       runtime: manifest.entry.runtime,
-      network: manifest.permissions.network.length > 0,
     });
   }
 

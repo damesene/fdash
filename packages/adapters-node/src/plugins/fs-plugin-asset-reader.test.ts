@@ -1,8 +1,8 @@
 import { mkdir, symlink, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { join, posix, win32 } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createTempDir, type TempDir } from "../test-support/temp-dir.ts";
-import { FsPluginAssetReader } from "./fs-plugin-asset-reader.ts";
+import { FsPluginAssetReader, isStrictlyInside } from "./fs-plugin-asset-reader.ts";
 
 let temp: TempDir;
 let dir: string;
@@ -44,5 +44,22 @@ describe("FsPluginAssetReader", () => {
         error: { code: "NOT_FOUND" },
       });
     }
+  });
+});
+
+describe("isStrictlyInside", () => {
+  it("takes only paths below the folder", () => {
+    expect(isStrictlyInside("/p/x", "/p/x/a/b.js", posix)).toBe(true);
+    expect(isStrictlyInside("/p/x", "/p/x", posix)).toBe(false);
+    expect(isStrictlyInside("/p/x", "/p/y/a.js", posix)).toBe(false);
+    expect(isStrictlyInside("/p/x", "/p", posix)).toBe(false);
+    expect(isStrictlyInside("/p/x", "/p/x/..a/b.js", posix)).toBe(true);
+  });
+
+  // `relative` answers an absolute path for another drive (M5-26).
+  it("refuses a file on another Windows drive", () => {
+    expect(isStrictlyInside("C:\\plugins\\x", "C:\\plugins\\x\\page.html", win32)).toBe(true);
+    expect(isStrictlyInside("C:\\plugins\\x", "D:\\secret.txt", win32)).toBe(false);
+    expect(isStrictlyInside("C:\\plugins\\x", "C:\\plugins\\y\\a.js", win32)).toBe(false);
   });
 });

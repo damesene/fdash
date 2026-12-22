@@ -306,6 +306,9 @@ export const WorkerToSupervisorSchema = z.discriminatedUnion("type", [
     partial: VfsPathSchema.optional(),
   }),
   /**
+   * Reserved, never sent (STATUS C-70, OQ-15): plugin operation outputs use `stepStarted` partial
+   * files; the supervisor refuses this message as a protocol error.
+   *
    * A further temporary file of the running step: one per output a `pluginOperation` writes
    * (`.fdash-partial-<jobId>-<seq>-<part>`). Same deletion rule as `stepStarted.partial`; its location
    * must satisfy `isPartialLocationAllowed` for one of the step's declared outputs (next to a file
@@ -313,6 +316,9 @@ export const WorkerToSupervisorSchema = z.discriminatedUnion("type", [
    */
   z.object({ type: z.literal("partialFile"), ref: z.string().min(1), path: VfsPathSchema }),
   /**
+   * Reserved, never sent (STATUS C-70, OQ-15): the supervisor refuses this message as a protocol
+   * error.
+   *
    * One output of a running `pluginOperation` is final: its partial file was renamed into place, so
    * the supervisor stops tracking it (a later kill leaves the finished output alone). For a directory
    * output, `createdDirectories` lists the directories the step created; if the step fails they are

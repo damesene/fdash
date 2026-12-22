@@ -1,29 +1,10 @@
 import { pumpToStream, RuntimeFailure, runtimeError } from "@fdash-app/adapters-node";
 import type { CancellationSignal, HttpClient, OutgoingBinaryStream } from "@fdash-app/application";
-import type { pluginRuntime } from "@fdash-app/contracts";
+import { networkAllows, type pluginRuntime } from "@fdash-app/contracts";
 
 /** A request without `timeoutMs` ends after this long; a longer one is cut to the maximum. */
 const DEFAULT_TIMEOUT_MS = 30_000;
 const MAX_TIMEOUT_MS = 120_000;
-
-/**
- * Whether `url` may be requested by a plugin whose manifest lists `allowlist` in
- * `permissions.network` (brief 8.8). Only `http:` and `https:`; an entry is a host name or IP
- * address, optionally with `:port`, or `*.` and a domain for its subdomains (not the domain
- * itself). An entry without a port allows the scheme's default port only.
- */
-export function networkAllows(url: URL, allowlist: readonly string[]): boolean {
-  if (url.protocol !== "http:" && url.protocol !== "https:") return false;
-  if (url.username !== "" || url.password !== "") return false;
-  const host = url.hostname.toLowerCase();
-  const port = url.port === "" ? (url.protocol === "https:" ? "443" : "80") : url.port;
-  return allowlist.some((entry) => {
-    const [pattern = "", entryPort] = entry.toLowerCase().split(":");
-    const expectedPort = entryPort ?? (url.protocol === "https:" ? "443" : "80");
-    if (port !== expectedPort) return false;
-    return pattern.startsWith("*.") ? host.endsWith(pattern.slice(1)) : host === pattern;
-  });
-}
 
 /**
  * Serves a task's `http.fetch` (WIT `http`): checks the URL against the allowlist, makes the

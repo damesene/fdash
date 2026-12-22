@@ -127,18 +127,18 @@ export interface WorkerHandle {
  * - A plan job gets the roots it touches; a plan that reads from mounted roots gets every root of
  *   each mount chain (the archive's own root first). Plugin code (mount providers, `pluginOperation`
  *   steps) never runs in the worker: the worker starts a plugin sandbox process for it (ADR-0013),
- *   which reads only what the worker serves it and writes only through the worker. Mounts and plugin
- *   operations in jobs arrive in M5; until then `partialFile` and `outputDone` are protocol errors.
+ *   which reads only what the worker serves it and writes only through the worker. Plugin operation
+ *   outputs use `stepStarted` partial files (STATUS C-70); `partialFile` and `outputDone` are
+ *   reserved and stay protocol errors (OQ-15).
  * - A `download` job's worker announces its file's stream once (`download`), which is handed on as
  *   the `download` event; a second one, or one of another kind of job, is a protocol error.
  * - Steps completed in earlier attempts reach the worker page by page, as it asks (F-07).
- * - Temporary files announced by `stepStarted` (and from M5 by `partialFile`) are removed through
+ * - Temporary files announced by `stepStarted` are removed through
  *   the root's `VfsProvider` when the worker is killed or crashes, every one whose step was not
  *   reported done. The pool accepts an announced file only when `isPartialFileFor(path, jobId)`
  *   holds, the path is not inside a mount and it lies in a root the plan writes to; any other
- *   announced path is a protocol error (`protocolError`). From M5 the location is also checked
- *   with `isPartialLocationAllowed` against the step's outputs. `partialFile`, `outputDone` and
- *   created directories are handled inside the pool; they are not `WorkerEvent`s.
+ *   announced path is a protocol error (`protocolError`). Created directories are handled inside
+ *   the pool; they are not `WorkerEvent`s.
  * - A worker of another protocol version fails its job with `UNSUPPORTED` (reason
  *   `incompatibleWorkerProtocol`, G19), reported as a `result` before `exited`.
  */

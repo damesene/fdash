@@ -21,6 +21,7 @@ export {
 } from "./plugins/package/fs-plugin-package-manager.ts";
 export {
   type ExtraImports,
+  exchangeHello,
   type PluginHostHello,
   PluginHostProcess,
   storeRequestOf,

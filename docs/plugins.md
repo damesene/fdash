@@ -60,8 +60,13 @@ at the next start (brief 8.4); enabling and disabling take effect at once.
 | Pages (viewers)                   | a sandboxed iframe in the browser (`sandbox="allow-scripts"`)      | messages to fdash through `@fdash-app/plugin-sdk/web` only      |
 
 The host and the sandboxes run under the Node permission model: read access to the plugin's own
-folder, no writes, no network, no child processes. A plugin reads files only through fdash and
-writes only by returning plans or through an operation's declared outputs. A WebAssembly plugin
+folder, no writes, no network, no child processes. "No network" holds whatever the manifest's
+`permissions.network` lists: a task reaches those hosts only through `t.http`, whose requests its
+job worker makes. Each process also runs under a heap limit (`plugins.maxHeapMegabytes` in
+`fdash.yaml`, default 256 MiB); a plugin that allocates past it ends as crashed (a host counts a
+failure, a task or operation fails its job). WebAssembly linear memory is not part of that limit.
+A plugin reads files only through fdash and writes only by returning plans or through an
+operation's declared outputs. A WebAssembly plugin
 runs in the same processes with the same limits (see [WebAssembly plugins](#webassembly-plugins)).
 
 ## The package
@@ -206,8 +211,10 @@ entries, else the entry under the cursor. Example: `"allFiles && targetExtension
 
 Features of fdash a plugin relies on are named capabilities (ADR-0020). The manifest lists them
 in `capabilities.requires` and `uses`, `definePlugin` repeats them (fdash compares the two in the
-handshake), and a plugin requiring one fdash does not offer is not started. New features arrive as
-new names; names are never reused.
+handshake), and a plugin requiring one fdash does not offer is not started; nor is one built
+against an SDK line fdash does not implement (same major; for `0.x`, same minor). The check is the
+same for the plugin host, a task and an operation. New features arrive as new names; names are
+never reused.
 
 | Capability             | Needed for                                 |
 | ---------------------- | ------------------------------------------ |
@@ -403,6 +410,11 @@ page.giveBackFocus();
 await page.showing(otherPath); // viewer moved to another file of its folder
 await page.call("listDirectory", { path }); // also: stat, invokeCommand, openPath, showMessage
 ```
+
+`invokeCommand { commandId }` runs one of the plugin's own commands on the file the page shows,
+as a menu would, and answers `null` as soon as fdash took it: the command's outcome (a message, a
+plan to confirm, a job) shows in fdash, not in the page. The SDK checks every call's params before
+sending (a `FrameCallError` with `VALIDATION_ERROR` otherwise), and fdash checks them again.
 
 The calls (`FRAME_RPC`): `listDirectory`, `stat` and `file.url` (need `permissions.fs`),
 `invokeCommand` (the plugin's own commands), `openPath`, `showMessage`, and `viewer.showing`

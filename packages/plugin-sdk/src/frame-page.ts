@@ -7,6 +7,7 @@ import {
   type FrameToHost,
   type HostToFrame,
   HostToFrameSchema,
+  parseFrameRpcParams,
 } from "@fdash-app/contracts";
 
 type Init = Extract<HostToFrame, { type: "init" }>;
@@ -181,6 +182,11 @@ export function connect(view: FrameWindow): Promise<FramePage> {
   function page(init: Init): FramePage {
     const call = <M extends FrameRpcMethod>(method: M, params: Params<M>): Promise<Result<M>> =>
       new Promise((resolveCall, reject) => {
+        // Both sides validate (brief 8.7): invalid params never leave the page.
+        if (parseFrameRpcParams(method, params) === undefined) {
+          reject(new FrameCallError({ code: "VALIDATION_ERROR", message: `Invalid params of ${method}` }));
+          return;
+        }
         const id = nextId;
         nextId += 1;
         pending.set(id, { method, resolve: resolveCall as (value: unknown) => void, reject });

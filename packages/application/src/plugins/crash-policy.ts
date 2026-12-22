@@ -2,6 +2,10 @@
  * When a crashed plugin host may start again and when the plugin is disabled (brief 8.10): restart
  * with backoff 1 s, 5 s, 30 s; three failures within 10 minutes disable it. A failure is a crash, a
  * protocol error, or a call that hung until its timeout. Pure: the coordinator keeps the history.
+ *
+ * With the defaults the third failure disables the plugin, so only the 1 s and 5 s delays ever
+ * apply; the 30 s step is kept as the brief states it and takes effect only with a larger
+ * `maxFailures` (M5-22, open question OQ-14).
  */
 export interface CrashPolicy {
   /** Delay before the n-th failure in the window may restart (the last entry repeats). */

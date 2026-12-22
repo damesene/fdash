@@ -18,41 +18,29 @@ import {
   type PluginKvStore,
   type PluginStoreAccess,
 } from "@fdash-app/application";
-import { PLUGIN_SDK_VERSIONS } from "@fdash-app/contracts";
+import {
+  DEFAULT_PLUGIN_MAX_HEAP_MEGABYTES,
+  PLUGIN_CAPABILITIES,
+  PLUGIN_SDK_VERSIONS,
+  type PluginCapability,
+} from "@fdash-app/contracts";
 import type { PluginDependencies } from "@fdash-app/core-api";
 
 /**
- * Host capabilities this build offers plugins (ADR-0020). Each M5 layer adds the names it
- * implements (m5-plan): a plugin requiring one that is not here is refused with a clear reason
- * instead of failing on its first call. One list for every run context: a host import that a
- * context lacks (`files` in the plugin host, `kv` nowhere missing) answers `unsupported` there.
- * Append only.
+ * Capabilities of the plugin runtime this build does not implement yet (ADR-0020), each with its
+ * reason. Every other name of `PLUGIN_CAPABILITIES` is offered, so a new capability is one edit in
+ * `contracts` and implementing one removes it here (M5-20). One list for every run context: a host
+ * import that a context lacks (`files` in the plugin host) answers `unsupported` there.
  */
-const OFFERED_CAPABILITIES: readonly string[] = [
-  // M5 layer 3: commands, tasks as jobs and their host imports.
-  "commands",
-  "tasks",
-  "kv.global",
-  "kv.user",
-  "log",
-  "settings.read",
-  "files.read",
-  "job.progress",
-  "job.ask",
-  // M5 layer 6: VFS providers (mounted archives) and plugin operations writing through streams.
-  "vfs.provider",
-  "operation.streams",
-  // ADR-0027: commands may create jobs that wait for Start.
-  "jobs.drafts",
-  // M5 layer 5: pages in sandboxed iframes talking over `postMessage` (brief 8.7).
-  "frame.v1",
-  // ADR-0033: operations with the `download` role stream their file to a browser.
-  "operation.download",
-  // Tasks only: `http.fetch` to the manifest's `permissions.network` hosts, served by the worker.
-  "http.fetch",
-  // OQ-12: viewer pages report the file they show (frame call `viewer.showing`).
-  "frame.viewer.showing",
+const NOT_YET_OFFERED: readonly PluginCapability[] = [
+  // Plugin columns (brief 8.6): no core code computes a plugin's column values yet.
+  "columns",
 ];
+
+/** Host capabilities this build offers plugins: what a plugin may require (ADR-0020). */
+export const OFFERED_CAPABILITIES: readonly string[] = PLUGIN_CAPABILITIES.filter(
+  (capability) => !NOT_YET_OFFERED.includes(capability),
+);
 
 const PLUGIN_OFFER: PluginHostOffer = {
   sdkVersions: PLUGIN_SDK_VERSIONS,
@@ -69,6 +57,11 @@ export interface PluginWiringOptions {
   /** What the host's own code needs to read (the application folder with its dependencies). */
   readonly hostReadPaths: readonly string[];
   readonly runtimeArgs?: readonly string[];
+  /**
+   * Heap limit of each plugin process, host and job sandbox (`plugins.maxHeapMegabytes`, M5-17);
+   * the configuration's default when absent, so no plugin process runs unbounded.
+   */
+  readonly maxHeapMegabytes?: number;
   /** Build version announced to plugins in `hello`. */
   readonly version: string;
   readonly logger: Logger;
@@ -104,7 +97,7 @@ export function nodePluginDependencies(options: PluginWiringOptions): PluginDepe
     hosts: new ForkPluginHostPool({
       launcher: new ForkProcessLauncher(),
       hostEntry: options.hostEntry,
-      runtimeArgs: options.runtimeArgs ?? [],
+      runtimeArgs: pluginRuntimeArgs(options),
       hostReadPaths: options.hostReadPaths,
       hello: { hostVersion: options.version, ...PLUGIN_OFFER },
       logger: options.logger,
@@ -124,11 +117,20 @@ export function nodePluginDependencies(options: PluginWiringOptions): PluginDepe
   };
 }
 
+/**
+ * Runtime flags of every plugin process: the configured ones plus the heap limit. A sandbox gets
+ * them explicitly; it does not inherit its worker's own limit.
+ */
+function pluginRuntimeArgs(options: PluginWiringOptions): string[] {
+  const megabytes = options.maxHeapMegabytes ?? DEFAULT_PLUGIN_MAX_HEAP_MEGABYTES;
+  return [...(options.runtimeArgs ?? []), `--max-old-space-size=${megabytes}`];
+}
+
 /** How job workers run plugin tasks: the same plugin process entry as hosts, context `task`. */
 export function pluginTaskOptions(options: PluginWiringOptions) {
   return {
     sandboxEntry: options.hostEntry,
-    runtimeArgs: options.runtimeArgs ?? [],
+    runtimeArgs: pluginRuntimeArgs(options),
     readPaths: options.hostReadPaths,
     hello: { hostVersion: options.version, ...PLUGIN_OFFER },
     store: options.store,

@@ -181,7 +181,6 @@ describe("plugin template against the packed SDK", () => {
         location,
         serverEntry: "dist/server.js",
         runtime: "js" as const,
-        network: false,
       };
       expect(unwrap(await pool.activate(spec))).toEqual({
         sdkVersion: "0.4.0",

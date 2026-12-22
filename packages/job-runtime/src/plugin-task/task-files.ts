@@ -60,6 +60,24 @@ export class TaskFiles {
     this.#counted = counted;
   }
 
+  /**
+   * Serves one `files` host import (`files.stat`, `files.listDir`, `files.read`) of a task or an
+   * operation; `undefined` for any other method.
+   */
+  serve(method: string, params: Readonly<Record<string, unknown>>): Promise<unknown> | undefined {
+    const path = params.path as pluginRuntime.VfsPath;
+    switch (method) {
+      case "files.stat":
+        return this.stat(path);
+      case "files.listDir":
+        return this.listDir(path, params.cursor as string | undefined);
+      case "files.read":
+        return this.read(path, params.offset as number | undefined, params.length as number | undefined);
+      default:
+        return undefined;
+    }
+  }
+
   async stat(path: pluginRuntime.VfsPath): Promise<pluginRuntime.Entry> {
     const { provider, at } = await this.#resolve(path);
     const entry = await provider.stat(at);

@@ -63,6 +63,17 @@ describe("extractZip", () => {
     expect(big.result.ok ? undefined : big.result.error.message).toMatch(/more than 10 bytes/);
   });
 
+  // These failed as IO_ERROR in mkdir or writeFile instead of as an invalid package (M5-24).
+  it.each([
+    ["a file that is also a folder", ["a", "a/b"]],
+    ["a file that is also a folder, listed later", ["a/b", "a"]],
+    ["names that differ only in case", ["Read.me", "read.ME"]],
+    ["a file and a folder that differ only in case", ["A", "a/b"]],
+  ])("refuses %s as an invalid package", async (_what, names) => {
+    const { result } = await extract(names.map((name) => ({ name, content: "x" })));
+    expect(result.ok ? undefined : result.error.code).toBe("VALIDATION_ERROR");
+  });
+
   it("refuses an entry that unpacks to more than it declares (a zip bomb)", async () => {
     const { result } = await extract([
       { name: "bomb.txt", content: "0".repeat(100_000), deflate: true, declaredSize: 100 },

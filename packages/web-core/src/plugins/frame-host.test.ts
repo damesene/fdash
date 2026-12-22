@@ -17,7 +17,7 @@ function setup(readsFiles = true, slot: "viewer" | "sidePanel" = "viewer") {
     listDirectory: answer("listDirectory", { entries: [], complete: true }),
     stat: answer("stat", { bogus: true }),
     fileUrl: answer("fileUrl", { url: "https://files/api/v1/fs/cap?token=a.b", expiresInSeconds: 3600 }),
-    invokeCommand: answer("invokeCommand", { type: "none" }),
+    invokeCommand: answer("invokeCommand", null),
     openPath: answer("openPath", null),
     showMessage: answer("showMessage", null),
     showing: answer("showing", null),
@@ -43,7 +43,12 @@ function setup(readsFiles = true, slot: "viewer" | "sidePanel" = "viewer") {
   const settle = async () => {
     for (let turn = 0; turn < 10; turn += 1) await Promise.resolve();
   };
-  return { host, posted, keys, called, settle, left: () => left };
+  /** The page says `ready`; its `init` is taken out of `posted`. */
+  const ready = () => {
+    host.receive({ type: "ready", protocolVersion: 1 });
+    posted.length = 0;
+  };
+  return { host, posted, keys, called, settle, ready, left: () => left };
 }
 
 describe("FrameHost", () => {
@@ -83,7 +88,8 @@ describe("FrameHost", () => {
   });
 
   it("runs a valid call and answers its validated result", async () => {
-    const { host, posted, called, settle } = setup();
+    const { host, posted, called, settle, ready } = setup();
+    ready();
     host.receive({ type: "rpc.call", id: 7, method: "file.url", params: { path: PATH } });
     await settle();
     expect(called).toEqual(["fileUrl"]);
@@ -98,6 +104,7 @@ describe("FrameHost", () => {
 
   it("refuses invalid params, invalid results, file calls without permission and other plugins' commands", async () => {
     const strict = setup();
+    strict.ready();
     strict.host.receive({ type: "rpc.call", id: 1, method: "stat", params: { path: "a.txt" } });
     strict.host.receive({ type: "rpc.call", id: 2, method: "stat", params: { path: PATH } });
     strict.host.receive({
@@ -117,6 +124,7 @@ describe("FrameHost", () => {
     ]);
     expect(strict.called).toEqual(["stat"]);
     const blind = setup(false);
+    blind.ready();
     blind.host.receive({ type: "rpc.call", id: 4, method: "listDirectory", params: { path: PATH } });
     blind.host.receive({
       type: "rpc.call",
@@ -137,7 +145,8 @@ describe("FrameHost", () => {
   });
 
   it("forwards only the keys the app announced, and hands focus back", () => {
-    const { host, keys, left } = setup();
+    const { host, keys, left, ready } = setup();
+    ready();
     const key = (code: string, shift = false) => ({
       type: "key",
       code,
@@ -196,5 +205,69 @@ describe("FrameHost", () => {
     await panel.settle();
     expect(panel.called).toEqual([]);
     expect(panel.posted.at(-1)).toMatchObject({ type: "rpc.error", error: { code: "PERMISSION_DENIED" } });
+  });
+
+  // The contract promises only what fdash does (M5-8): no arguments, `null` once the command is taken.
+  it("runs the plugin's own command without arguments and answers null", async () => {
+    const { host, posted, called, settle, ready } = setup();
+    ready();
+    host.receive({
+      type: "rpc.call",
+      id: 1,
+      method: "invokeCommand",
+      params: { commandId: "text-viewer.wrap" },
+    });
+    host.receive({
+      type: "rpc.call",
+      id: 2,
+      method: "invokeCommand",
+      params: { commandId: "text-viewer.wrap", args: { lines: 2 } },
+    });
+    await settle();
+    expect(called).toEqual(["invokeCommand"]);
+    expect(posted).toContainEqual({ type: "rpc.result", id: 1, result: null });
+    expect(posted).toContainEqual({
+      type: "rpc.error",
+      id: 2,
+      error: { code: "VALIDATION_ERROR", message: "Invalid params of invokeCommand" },
+    });
+    expect(posted).toHaveLength(2);
+  });
+
+  it("takes nothing but ready before ready", async () => {
+    const { host, posted, called, keys, settle } = setup();
+    host.receive({ type: "rpc.call", id: 1, method: "file.url", params: { path: PATH } });
+    host.receive({ type: "key", code: "Escape", ctrl: false, alt: false, shift: false, meta: false });
+    await settle();
+    expect(called).toEqual([]);
+    expect(keys).toEqual([]);
+    expect(posted).toEqual([]);
+  });
+
+  // A frame that navigated (a link in user content) keeps its window object: the new document must
+  // not inherit the plugin's calls (M5-7).
+  it("closes on a second ready and answers nothing more", async () => {
+    const { host, posted, called, keys, settle, ready } = setup();
+    ready();
+    host.receive({ type: "ready", protocolVersion: 1 });
+    expect(host.closed).toBe(true);
+    host.receive({ type: "rpc.call", id: 1, method: "file.url", params: { path: PATH } });
+    host.receive({ type: "key", code: "Escape", ctrl: false, alt: false, shift: false, meta: false });
+    host.theme({ "--fd-bg": "#000" });
+    host.focusEntered();
+    await settle();
+    expect(posted).toEqual([]);
+    expect(called).toEqual([]);
+    expect(keys).toEqual([]);
+  });
+
+  it("drops the answer of a call that was running when the host closed", async () => {
+    const { host, posted, called, settle, ready } = setup();
+    ready();
+    host.receive({ type: "rpc.call", id: 1, method: "file.url", params: { path: PATH } });
+    host.receive({ type: "ready", protocolVersion: 1 });
+    await settle();
+    expect(called).toEqual(["fileUrl"]);
+    expect(posted).toEqual([]);
   });
 });

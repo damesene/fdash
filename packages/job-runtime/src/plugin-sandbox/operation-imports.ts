@@ -59,17 +59,9 @@ export function operationImports(
     return parsed.value;
   };
   return (method, params) => {
+    const served = files.serve(method, params);
+    if (served !== undefined) return served;
     switch (method) {
-      case "files.stat":
-        return files.stat(params.path as pluginRuntime.VfsPath);
-      case "files.listDir":
-        return files.listDir(params.path as pluginRuntime.VfsPath, params.cursor as string | undefined);
-      case "files.read":
-        return files.read(
-          params.path as pluginRuntime.VfsPath,
-          params.offset as number | undefined,
-          params.length as number | undefined,
-        );
       case "outputs.mkdir":
         if (download !== undefined) {
           return Promise.reject(

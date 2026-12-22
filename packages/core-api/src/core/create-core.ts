@@ -21,11 +21,13 @@ import {
   PluginManager,
   PluginMountFactory,
   type PluginPackageManager,
+  type PluginShutdownDeps,
   type PluginStateRepository,
   PluginTasks,
   RestartCoordinator,
   type RootRegistry,
   RootResolver,
+  stoppingPluginDirectory,
   type UrlSigner,
   type UseCases,
   type UserDataStore,
@@ -135,9 +137,20 @@ export function createCore(deps: CoreDependencies): Core {
     ...(deps.plugins.packages === undefined ? {} : { packages: deps.plugins.packages }),
     ...(deps.plugins.kv === undefined ? {} : { kv: deps.plugins.kv }),
   });
-  const pluginHosts = new PluginHostCoordinator({
+  const pluginHosts: PluginHostCoordinator = new PluginHostCoordinator({
     pool: deps.plugins.hosts,
-    plugins,
+    // An auto-disable or a handshake failure stops the plugin's work like a disable (M5-6).
+    plugins: stoppingPluginDirectory(
+      plugins,
+      (): PluginShutdownDeps => ({
+        jobs: deps.jobs,
+        scheduler: coordinator,
+        pluginHosts,
+        resolver,
+        events: deps.events,
+        downloads: coordinator.downloads,
+      }),
+    ),
     clock: deps.clock,
     logger: deps.logger,
     offer: deps.plugins.offer,

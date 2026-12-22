@@ -43,10 +43,14 @@ export const FRAME_RPC = {
     params: z.strictObject({ path: VfsPathSchema }),
     result: z.strictObject({ url: z.string().min(1), expiresInSeconds: z.int().positive().max(3600) }),
   },
-  /** One of the page's own plugin commands. */
+  /**
+   * Runs one of the page's own plugin commands, like a menu does, on the file the page shows.
+   * Fire and forget: `null` says fdash took the call, not that the command succeeded; its outcome
+   * (a message, a plan to confirm, a job) shows in fdash as from a menu (M5-8).
+   */
   invokeCommand: {
-    params: z.strictObject({ commandId: z.string().min(1), args: z.json().optional() }),
-    result: z.json(),
+    params: z.strictObject({ commandId: z.string().min(1) }),
+    result: z.null(),
   },
   openPath: { params: z.strictObject({ path: VfsPathSchema }), result: z.null() },
   showMessage: {

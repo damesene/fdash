@@ -133,7 +133,6 @@ describe("plugin manager", () => {
       location: "/plugins/acme-zip",
       serverEntry: "server.js",
       runtime: "js",
-      network: false,
     });
     const noCode = manager.hostSpec("viewer");
     expect(noCode.ok ? undefined : noCode.error.code).toBe("UNSUPPORTED");

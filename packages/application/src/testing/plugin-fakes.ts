@@ -112,6 +112,12 @@ export class FakePluginHostPool implements PluginHostPool {
   readonly calls: PluginHostCall[] = [];
   readonly hello = new Map<string, Result<PluginHelloAnswer, DomainError>>();
   behaviour: FakeCallBehaviour = () => ok(undefined);
+  /**
+   * When set, every `activate` waits until the test settles it with {@link finishActivation}, in
+   * the order they started; the host runs once its answer is `ok`.
+   */
+  deferActivations = false;
+  readonly #deferred: ((answer: Result<PluginHelloAnswer, DomainError>) => void)[] = [];
   readonly #running = new Set<string>();
   #listener: (event: PluginHostEvent) => void = () => undefined;
 
@@ -121,9 +127,21 @@ export class FakePluginHostPool implements PluginHostPool {
 
   async activate(spec: PluginHostSpec): Promise<Result<PluginHelloAnswer, DomainError>> {
     this.activated.push(spec.pluginId);
-    const answer = this.hello.get(spec.pluginId) ?? ok({ sdkVersion: "0.1.0", requires: [], uses: [] });
+    const answer = this.deferActivations
+      ? await new Promise<Result<PluginHelloAnswer, DomainError>>((resolve) => this.#deferred.push(resolve))
+      : (this.hello.get(spec.pluginId) ?? ok({ sdkVersion: "0.1.0", requires: [], uses: [] }));
     if (answer.ok) this.#running.add(spec.pluginId);
     return answer;
+  }
+
+  /** Settles deferred activation `index` (0 for the first that started) with `answer`. */
+  finishActivation(
+    index: number,
+    answer: Result<PluginHelloAnswer, DomainError> = ok({ sdkVersion: "0.1.0", requires: [], uses: [] }),
+  ): void {
+    const resolve = this.#deferred[index];
+    if (resolve === undefined) throw new Error(`No deferred activation ${index}`);
+    resolve(answer);
   }
 
   async call<C extends PluginGuestCall>(

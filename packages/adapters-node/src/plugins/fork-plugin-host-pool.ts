@@ -45,7 +45,8 @@ export interface ForkPluginHostPoolOptions {
 /**
  * One plugin host process per plugin (brief 8.4 default), started through `ProcessLauncher` with
  * the Node permission model (ADR-0003): read access to the host code and the plugin's folder, no
- * writes, network only when the manifest lists hosts, no child processes or workers. Process
+ * writes, no network (whatever the manifest lists: Node's `--allow-net` is not scoped to hosts,
+ * and a plugin's HTTP goes through the core, M5-1), no child processes or workers. Process
  * mechanics only; lifecycle policy is the application's `PluginHostCoordinator`.
  */
 export class ForkPluginHostPool implements PluginHostPool {
@@ -72,7 +73,7 @@ export class ForkPluginHostPool implements PluginHostPool {
         permissions: {
           fsRead: [...this.#options.hostReadPaths, spec.location],
           fsWrite: [],
-          allowNetwork: spec.network,
+          allowNetwork: false,
           allowChildProcess: false,
           allowWorkers: false,
         },

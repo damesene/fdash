@@ -1,4 +1,5 @@
 import {
+  exchangeHello,
   fromRuntimeError,
   RuntimeFailure,
   type RuntimeOutcome,
@@ -15,14 +16,9 @@ import type {
   ProcessSpec,
   RootRegistry,
 } from "@fdash-app/application";
-import {
-  missingCapabilities,
-  type PluginTaskOutput,
-  pluginHostArgs,
-  pluginRuntime,
-  type WorkerJob,
-} from "@fdash-app/contracts";
+import { type PluginTaskOutput, pluginHostArgs, pluginRuntime, type WorkerJob } from "@fdash-app/contracts";
 import { type DomainError, domainError, type JobProgress } from "@fdash-app/domain";
+import { handshakeRefusal } from "../plugin-sandbox/handshake-refusal.ts";
 import { registryScope, TaskFiles } from "./task-files.ts";
 import { serveHttpFetch } from "./task-http.ts";
 
@@ -109,20 +105,12 @@ export async function runPluginTask(
   );
 
   const serve = async (method: string, params: Readonly<Record<string, unknown>>): Promise<unknown> => {
+    const served = files.serve(method, params);
+    if (served !== undefined) return served;
     switch (method) {
       case "log.write":
         env.log(params.level as "debug" | "info" | "warn" | "error", String(params.message).slice(0, 4_000));
         return undefined;
-      case "files.stat":
-        return files.stat(params.path as pluginRuntime.VfsPath);
-      case "files.listDir":
-        return files.listDir(params.path as pluginRuntime.VfsPath, params.cursor as string | undefined);
-      case "files.read":
-        return files.read(
-          params.path as pluginRuntime.VfsPath,
-          params.offset as number | undefined,
-          params.length as number | undefined,
-        );
       case "job.progress":
         progress.update(params.update as pluginRuntime.ProgressUpdate);
         return undefined;
@@ -166,24 +154,10 @@ export async function runPluginTask(
   });
 
   try {
-    const hello = await peer.request(
-      "lifecycle.hello",
-      {
-        hello: {
-          hostVersion: job.hello.hostVersion,
-          sdkVersions: job.hello.sdkVersions,
-          capabilities: job.hello.capabilities,
-          context: "task",
-          pluginId,
-        },
-      },
-      SANDBOX_HELLO_TIMEOUT_MS,
-    );
+    const hello = await exchangeHello(peer, pluginId, job.hello, "task", SANDBOX_HELLO_TIMEOUT_MS);
     if (!hello.ok) return endedOr(fail(`The plugin could not start: ${hello.error.message}`, "loadFailed"));
-    const reply = hello.value as pluginRuntime.HelloReply;
-    const missing = missingCapabilities(job.hello, reply);
-    if (missing.length > 0)
-      return fail(`The plugin needs ${missing.join(", ")}, which tasks do not offer`, "handshake");
+    const refused = handshakeRefusal(pluginId, hello.value, job.hello);
+    if (refused !== undefined) return { status: "failed", error: refused };
     if (env.signal.aborted) return { status: "cancelled" };
     const run = peer.start("tasks.run", (id) => ({
       call: { id, caller: job.caller },

@@ -136,6 +136,37 @@ describe("FsPluginPackageManager", () => {
     expect(await readdir(join(config, "plugin-data"))).toEqual(["keep"]);
   });
 
+  it("refuses to stage the removal of an id that is not a plugin id (M5-23)", async () => {
+    const { manager } = await setup();
+    const staged = unwrap(
+      await manager.stageInstall(pkg([{ name: "manifest.json", content: manifest("demo", "1.0.0") }])),
+    );
+    unwrap(await manager.commit(staged.token));
+    await manager.applyPending();
+    for (const id of ["demo/../demo", "../plugins/demo", ""]) {
+      const refused = await manager.stageRemove(id, { deleteData: true });
+      expect(refused.ok ? undefined : refused.error.code).toBe("NOT_FOUND");
+    }
+    expect(unwrap(await manager.listPending())).toEqual([]);
+  });
+
+  // A start that crashed after moving the package into place but before removing its pending
+  // folder left a folder with neither marker; the next start finishes the cleanup (M5-14).
+  it("removes a pending folder left without a package or removal marker at the next start", async () => {
+    const { manager, discovery, config } = await setup();
+    const staged = unwrap(
+      await manager.stageInstall(pkg([{ name: "manifest.json", content: manifest("demo", "1.0.0") }])),
+    );
+    unwrap(await manager.commit(staged.token));
+    await manager.applyPending();
+    const leftover = join(config, "plugins", ".pending", "demo", "previous", "0.9.0");
+    await mkdir(leftover, { recursive: true });
+    await writeFile(join(leftover, "manifest.json"), "{}");
+    expect(await manager.applyPending()).toEqual([]);
+    expect(await readdir(join(config, "plugins", ".pending"))).toEqual([]);
+    expect(await installed(discovery)).toEqual(["demo@1.0.0"]);
+  });
+
   it("cancels a pending change and refuses built-in ids, unknown plugins and the installed version", async () => {
     const { manager } = await setup();
     const builtin = await manager.stageInstall(

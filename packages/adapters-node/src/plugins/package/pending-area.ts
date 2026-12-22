@@ -1,4 +1,4 @@
-import { mkdir, readdir, rename, rm } from "node:fs/promises";
+import { mkdir, readdir, rename, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 import type { AppliedPluginChange, Logger, PendingPluginChange } from "@fdash-app/application";
 import { PLUGIN_ID_PATTERN } from "@fdash-app/contracts";
@@ -80,6 +80,7 @@ async function readChange(
  * possible and it stays pending.
  */
 export async function applyPendingChanges(paths: PendingAreaPaths): Promise<readonly AppliedPluginChange[]> {
+  await removeFinished(paths);
   const pending = await readPendingChanges(paths);
   const applied: AppliedPluginChange[] = [];
   for (const change of pending.ok ? pending.value : []) {
@@ -92,6 +93,30 @@ export async function applyPendingChanges(paths: PendingAreaPaths): Promise<read
     }
   }
   return applied;
+}
+
+/**
+ * Removes pending folders with neither `remove.json` nor `package/`: a change applied by a start
+ * that stopped before it removed the folder (the package was moved into place, an upgrade's
+ * `previous/` copy may remain). Never shown and never applied, they would stay for good (M5-14).
+ */
+async function removeFinished(paths: PendingAreaPaths): Promise<void> {
+  let ids: string[];
+  try {
+    ids = (await readdir(paths.pendingDir)).filter((name) => PLUGIN_ID_PATTERN.test(name));
+  } catch {
+    return;
+  }
+  for (const pluginId of ids) {
+    const folder = join(paths.pendingDir, pluginId);
+    const markers = await Promise.all([
+      isFile(join(folder, "remove.json")),
+      isDirectory(join(folder, "package")),
+    ]);
+    if (markers.some(Boolean)) continue;
+    paths.logger.info("Removing the rest of a pending plugin change that was applied", { pluginId });
+    await rm(folder, { recursive: true, force: true });
+  }
 }
 
 async function applyOne(paths: PendingAreaPaths, change: PendingPluginChange): Promise<void> {
@@ -130,4 +155,12 @@ function applyError(change: PendingPluginChange, error: unknown): DomainError {
     pluginId: change.pluginId,
     reason: error instanceof Error && "code" in error ? String(error.code) : "unknown",
   });
+}
+
+async function isFile(path: string): Promise<boolean> {
+  try {
+    return (await stat(path)).isFile();
+  } catch {
+    return false;
+  }
 }

@@ -263,8 +263,8 @@ next start; enabling and disabling are immediate (ADR-0012).
 - **Packages (M5 L4).** `FsPluginPackageManager` (adapters-node `plugins/package/`) takes an upload
   in two calls (OQ-4): `POST /plugins` streams the `.fdash-plugin` zip (raw body, like
   `PUT /fs/upload`) into `<config>/plugins/.staging/<token>/`, unpacks it with its own zip reader
-  (`zip-extract.ts`: no links, absolute or `..` paths, encryption or Zip64; entry, size and CRC
-  limits), reads it with the discovery's `readPluginPackage` and `checkManifest`, refuses built-in
+  (`zip-extract.ts`: no links, absolute or `..` paths, encryption or Zip64, no two names equal
+  when case-folded, no file that is also a folder; entry, size and CRC limits), reads it with the discovery's `readPluginPackage` and `checkManifest`, refuses built-in
   ids and the installed version, and answers the token, the plugin and its permissions.
   `POST /plugins/staged/:token/confirm` moves the package to `.pending/<id>/package/` (it expires
   unconfirmed after 30 minutes); `DELETE /plugins/:id` writes `.pending/<id>/remove.json`
@@ -274,7 +274,9 @@ next start; enabling and disabling are immediate (ADR-0012).
   packages never confirmed are deleted. A removal with `deleteData` also deletes
   `plugin-data/<id>/`, the plugin's `plugin_kv` rows (`PluginKvStore.deletePlugin`) and its state
   record. A failed change stays pending and is shown on its plugin as `pendingError`; the server
-  starts anyway.
+  starts anyway. A pending folder with neither `package/` nor `remove.json` is the rest of a change
+  a crashed start applied already and is removed first (M5-14). A refused upload's body is read
+  for at most 1 MiB more, then its connection is closed (M5-25).
 - **Listing.** `withPendingChanges` adds each pending change to its plugin; a new plugin whose
   install is staged is listed `disabled` with `staged: true` (no contributions, cannot be enabled).
   `ListPlugins` answers `restartRequired` while any change is pending.
@@ -346,17 +348,25 @@ A restart follows the pure state model
   reason `restarting`) and auto-disable after 3 failures within 10 minutes (brief 8.10).
   `ForkPluginHostPool` (adapters-node) does process mechanics only: one `apps/plugin-host` process
   per plugin under `--permission` (read access to the host code and the plugin folder, no writes,
-  network only when the manifest lists hosts, no child processes), JSON-RPC calls with timeouts and
+  no network whatever the manifest lists, because Node's `--allow-net` cannot be scoped to hosts:
+  M5-1; no child processes) and `--max-old-space-size` (`plugins.maxHeapMegabytes`, also given to
+  job sandboxes, which do not inherit their worker's limit: M5-17), JSON-RPC calls with timeouts and
   validation of every message (an invalid one kills the host as `protocolError`).
+  `plugin-process-limits.process.test.ts` proves a host whose manifest lists hosts and a task's
+  sandbox reach no listener, and that both end as crashed over the heap limit.
 - **Handshake.** The core calls `lifecycle.hello` (host version, SDK versions, capabilities, the
   context `host` or `task`, the plugin id); the plugin process loads the server entry and answers
   the plugin's SDK version and its required and used capabilities. The coordinator refuses an
-  incompatible answer before calling `lifecycle.activate`. Both sides use `RuntimePeer`
+  incompatible answer before calling `lifecycle.activate`. The exchange (`exchangeHello`,
+  adapters-node) and the rule (`incompatibility`, application: a missing required capability or
+  another SDK line) are one implementation each, used by the host, a task's sandbox and an
+  operation sandbox alike (M5-5), so a plugin its host refuses runs no task or operation either. Both sides use `RuntimePeer`
   (adapters-node) over the generated runtime interface (M5 layer 3), so every message is validated
   on both ends. A plugin process ends itself with SIGKILL (also when plugin code calls
   `process.exit`), because a normal exit can hang on the pending read of the binary pipe.
 - **API.** `GET /plugins`, `POST /plugins/:id/enable` and `POST /plugins/:id/disable` (idempotent,
-  access-checked by `ListPlugins`, `EnablePlugin` and `DisablePlugin`); disabling stops the host.
+  access-checked by `ListPlugins`, `EnablePlugin` and `DisablePlugin`); disabling stops the
+  plugin's work (`stopPluginWork`, see "Mounted roots and plugin operations").
   `plugins.changed` reaches every client over the WebSocket.
 
 ## Plugin commands and tasks (M5, layer 3)
@@ -474,7 +484,9 @@ Watching inside a mount watches the outermost source file; a change closes the m
 mounts through the `PluginVfsProviderFactory` port; the pure mount table keeps them open while a
 client, a job or a nested mount holds them. A `pluginOperation` plan step lets plugin code write
 only its declared outputs (declared `file` or `directory` in the manifest) through core streams into
-partial files, each finalised with `outputDone` (ADR-0003). In a job, plugin code runs in a plugin
+partial files announced with `stepStarted` and renamed into place when complete, so a kill never
+deletes a finished output (STATUS C-70; the `partialFile` and `outputDone` worker messages are
+reserved and never sent, OQ-15). In a job, plugin code runs in a plugin
 sandbox process started by the worker (ADR-0013). Plugin UI is a plain HTML page in a sandboxed
 iframe that talks to fdash only through validated `postMessage` RPC (`FRAME_RPC`) and reads files
 through short-lived capability URLs. Plugins and fdash negotiate capabilities in a handshake
@@ -495,8 +507,12 @@ As built (M5 layer 6):
   `RootResolver.setClientMounts` holds them, `sweep` (every 15 s in `main.ts`) closes unheld
   mounts after the grace period, and `mounts.closed` reaches only the connections that showed
   them. The web moves tabs in a closed mount to the folder holding the archive (`leaveMounts`).
-- Disabling a plugin cancels its tasks, closes its mounts (`closeMountsOf`, reason
-  `pluginUnavailable`) and stops its host.
+- A plugin that can no longer run has its work stopped by one function, `stopPluginWork`
+  (application, M5-6): its active tasks and the plan and download jobs that run its operations or
+  read its mounts are cancelled (`jobUsesPlugin`), its mounts close (`closeMountsOf`, reason
+  `pluginUnavailable`) and its host stops. `DisablePlugin` calls it, a removal that takes effect at
+  once too, and `create-core.ts` hands the host coordinator a `stoppingPluginDirectory`, so an
+  auto-disable after crashes and a handshake failure stop the same things.
 - Jobs. `planPluginsLaunch` lists the plugins a plan job needs (providers of every mount in its
   paths, plugins of its `pluginOperation` steps); the worker (protocol v4) starts one plugin
   sandbox process per plugin (`PlanSandboxes`), opens every mount up front through its own
@@ -584,8 +600,11 @@ Web side:
   fdash only through `postMessage`: `Platform.connectFrame` (browser: `infrastructure/frame-channel.ts`)
   delivers only messages whose `event.source` is that frame's window, and web-core `FrameHost`
   validates each message (`FrameToHostSchema`), the params and results of each call (`FRAME_RPC`),
-  allows file calls only to plugins with `permissions.fs: "read"` and `invokeCommand` only for the
-  page's own plugin. `init` carries the theme (`FRAME_THEME_TOKENS`), the locale, the file and the
+  allows file calls only to plugins with `permissions.fs: "read"` and `invokeCommand` (fire and
+  forget, `null`, no arguments: M5-8) only for the page's own plugin. A frame's window object
+  survives a navigation, so the channel serves only the first document: `FrameHost` takes nothing
+  before `ready` and closes on a second `ready`, and `connectFrame` closes on the frame's second
+  `load` (M5-7). The SDK validates a call's params before posting it (M5-26). `init` carries the theme (`FRAME_THEME_TOKENS`), the locale, the file and the
   keys the app keeps (Escape and F3 close a viewer); file content comes from `file.url`
   (`CoreClient.pluginFileUrl`, an absolute capability URL).
 - `@fdash-app/plugin-sdk/web` `connect(window)` is the page's side: it says `ready`, accepts messages

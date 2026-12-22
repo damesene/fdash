@@ -9,14 +9,17 @@ import { join } from "node:path";
  *
  * Commands (`<id>.<name>`): `echo` (a message with the size of the selection), `pid` (the
  * process id), `crash`, `hang`, `write` (tries to write next to its code), `plan` (proposes a
- * plan creating a folder `from-plugin` in the folder shown), `task-<name>` (starts task `<name>`
- * with the selection as input).
+ * plan creating a folder `from-plugin` in the folder shown), `net` (tries `fetch` and
+ * `net.connect` to 127.0.0.1 on the port named by the first selected file and says what happened),
+ * `hog` (allocates memory until the heap limit ends the process), `task-<name>` (starts task
+ * `<name>` with the selection as input).
  *
  * Tasks: `hash` (reads every selected file, reports name and size, with progress), `plan`
  * (returns a plan creating `from-task` in the first selected path's root), `ask` (asks a
  * question, reports the choice), `kv` (counts its runs in the user's kv), `crash`, `hang`, `pid`
  * (reports its process id), `write` (tries to write next to its code), `escape` (tries to read a
- * root the job's owner cannot see).
+ * root the job's owner cannot see), `net` and `hog` (as the commands; `net` reports its result as
+ * one row).
  *
  * With `runtime: "wasm"` the server code is the Rust twin of this plugin, a WebAssembly component
  * (`tooling/wasm-test-plugin`, ADR-0037) with the same commands and tasks and the same answers,
@@ -25,6 +28,27 @@ import { join } from "node:path";
 const SERVER_CODE = `
 const text = (val) => ({ tag: "text", val });
 const nameOf = (path) => path.segments.at(-1)?.val ?? path.rootId;
+const probeNetwork = async (port) => {
+  const fetched = await fetch("http://127.0.0.1:" + port + "/").then(
+    (response) => "reached " + response.status,
+    (error) => "failed " + (error.cause?.code ?? error.code ?? error.message),
+  );
+  const net = await import("node:net");
+  const connected = await new Promise((resolve) => {
+    try {
+      const socket = net.connect(Number(port), "127.0.0.1");
+      socket.on("connect", () => (socket.destroy(), resolve("reached")));
+      socket.on("error", (error) => resolve("failed " + error.code));
+    } catch (error) {
+      resolve("failed " + error.code);
+    }
+  });
+  return { fetch: fetched, connect: connected };
+};
+const hog = () => {
+  const kept = [];
+  for (;;) kept.push(new Array(1_000_000).fill(1.5));
+};
 
 export default {
   create(host) {
@@ -95,6 +119,16 @@ export default {
         await host.files.stat(call.id, { rootId: "secret", mounts: [], segments: [] });
         return {};
       },
+      async net(call, input) {
+        const probe = await probeNetwork(nameOf(input.selection[0]));
+        return {
+          report: {
+            columns: [{ id: "fetch", title: "Fetch", kind: "text" }, { id: "connect", title: "Connect", kind: "text" }],
+            rows: [probe],
+          },
+        };
+      },
+      hog,
     };
     return {
       lifecycle: {
@@ -115,6 +149,10 @@ export default {
               return { tag: "none" };
             case "hang":
               for (;;) {}
+            case "net":
+              return { tag: "showMessage", val: { level: "info", text: JSON.stringify(await probeNetwork(nameOf(request.selection[0]))) } };
+            case "hog":
+              return hog();
             case "write": {
               const fs = await import("node:fs");
               fs.writeFileSync(new URL("./out.txt", import.meta.url), "written by a plugin");
@@ -157,6 +195,8 @@ const COMMANDS = [
   "hang",
   "write",
   "plan",
+  "net",
+  "hog",
   "task-hash",
   "task-plan",
   "task-ask",
@@ -166,6 +206,8 @@ const COMMANDS = [
   "task-pid",
   "task-escape",
   "task-write",
+  "task-net",
+  "task-hog",
 ];
 
 /** The runtimes a plugin process test runs its plugin in (the same assertions for both). */
@@ -183,6 +225,8 @@ export function writeTestPlugin(
     readonly fs?: "none" | "read";
     readonly version?: string;
     readonly runtime?: TestPluginRuntime;
+    /** The manifest's `permissions.network`; none by default. */
+    readonly network?: readonly string[];
   } = {},
 ): string {
   const wasm = options.runtime === "wasm";
@@ -199,7 +243,7 @@ export function writeTestPlugin(
       version: options.version ?? "1.0.0",
       sdk: "^0.1.0",
       entry: wasm ? { server: "plugin.wasm", runtime: "wasm" } : { server: "server.js" },
-      permissions: { fs: options.fs ?? "read", network: [] },
+      permissions: { fs: options.fs ?? "read", network: options.network ?? [] },
       contributes: {
         commands: COMMANDS.map((name) => ({ id: `${id}.${name}`, title: name, placements: ["palette"] })),
       },

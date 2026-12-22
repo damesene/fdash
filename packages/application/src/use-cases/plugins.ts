@@ -1,4 +1,5 @@
 import { type DomainError, ok, type Result, type UserIdentity, type VfsPath } from "@fdash-app/domain";
+import { stopPluginWork } from "../plugins/plugin-shutdown.ts";
 import type {
   PluginOperationDeclaration,
   PluginPages,
@@ -6,6 +7,7 @@ import type {
   VfsProviderDeclaration,
 } from "../plugins.ts";
 import type { AccessPolicy } from "../ports/access-policy.ts";
+import type { DownloadScheduler } from "../ports/download-scheduler.ts";
 import type { EventPublisher } from "../ports/event-publisher.ts";
 import type { JobRepository } from "../ports/job-repository.ts";
 import type { JobScheduler } from "../ports/job-scheduler.ts";
@@ -36,6 +38,8 @@ export interface PluginUseCaseDeps {
   /** Open mounts; a disabled plugin's mounts close (`RootResolver`). */
   readonly resolver?: { closeMountsOf(pluginId: string): Promise<readonly VfsPath[]> };
   readonly events?: EventPublisher;
+  /** Download jobs: a disabled plugin's downloads are cancelled too. */
+  readonly downloads?: Pick<DownloadScheduler, "planned">;
   /** Installs, upgrades and removes packages (brief 8.4); without it those use cases are `UNSUPPORTED`. */
   readonly packages?: PluginPackageManager;
 }
@@ -88,8 +92,9 @@ export class EnablePlugin {
 }
 
 /**
- * Disables a plugin without a restart (brief 8.4): stored, announced, its queued and running tasks
- * cancelled, its mounts closed (tabs showing them leave, `mounts.closed`) and its host stopped.
+ * Disables a plugin without a restart (brief 8.4): stored, announced, and its work stopped
+ * (`stopPluginWork`: its active tasks, plan and download jobs cancelled, its mounts closed, its
+ * host stopped), as after an auto-disable.
  */
 export class DisablePlugin {
   readonly #deps: PluginUseCaseDeps;
@@ -103,19 +108,7 @@ export class DisablePlugin {
     if (!allowed.ok) return allowed;
     const disabled = await this.#deps.plugins.disable(pluginId);
     if (!disabled.ok) return disabled;
-    const active = await this.#deps.jobs.list({
-      owner: "all",
-      statuses: ["queued", "running", "waitingInput"],
-    });
-    for (const job of active.ok ? active.value : []) {
-      if (job.kind === "pluginTask" && job.task?.pluginId === pluginId)
-        await this.#deps.scheduler.cancel(job.id);
-    }
-    const closed = (await this.#deps.resolver?.closeMountsOf(pluginId)) ?? [];
-    if (closed.length > 0) {
-      this.#deps.events?.publish({ type: "mounts.closed", roots: closed, reason: "pluginUnavailable" });
-    }
-    await this.#deps.pluginHosts.stop(pluginId);
+    await stopPluginWork(this.#deps, pluginId);
     return disabled;
   }
 }

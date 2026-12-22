@@ -6,16 +6,11 @@ import type {
   PluginGuestResults,
   ProcessSpec,
 } from "@fdash-app/application";
-import {
-  missingCapabilities,
-  pluginHostArgs,
-  type pluginRuntime,
-  type WorkerJob,
-} from "@fdash-app/contracts";
+import { pluginHostArgs, type pluginRuntime, type WorkerJob } from "@fdash-app/contracts";
 import { type DomainError, domainError, err, ok, type Result } from "@fdash-app/domain";
 import type { OperationIo, PluginOperationRunner, PluginOperationStep } from "../executor/types.ts";
 import { TaskFiles } from "../plugin-task/task-files.ts";
-
+import { handshakeRefusal } from "./handshake-refusal.ts";
 import { type DownloadOutput, type Handler, operationImports } from "./operation-imports.ts";
 
 /** What sandboxes need of a job: its plugins and how to start them (a plan or a download job). */
@@ -225,15 +220,10 @@ export class PlanSandboxes implements MountHostCalls, PluginOperationRunner {
       host.kill("SIGKILL");
       return answer;
     }
-    const missing = missingCapabilities(hello, answer.value);
-    if (missing.length > 0) {
+    const refused = handshakeRefusal(pluginId, answer.value, hello);
+    if (refused !== undefined) {
       host.kill("SIGKILL");
-      return err(
-        domainError("PLUGIN_ERROR", `The plugin needs ${missing.join(", ")}, which jobs do not offer`, {
-          pluginId,
-          reason: "handshake",
-        }),
-      );
+      return err(refused);
     }
     return ok({ host, child, handlers });
   }
