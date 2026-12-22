@@ -4,6 +4,7 @@ import {
   DndContext,
   type DragEndEvent,
   KeyboardSensor,
+  MeasuringStrategy,
   type Modifier,
   PointerSensor,
   type UniqueIdentifier,
@@ -51,6 +52,9 @@ export interface SortableListProps {
 
 /** Items move up and down only. */
 const verticalOnly: Modifier = ({ transform }) => ({ ...transform, x: 0 });
+
+/** Rows are measured before a move starts (see `measuring` below). */
+const MEASURING = { droppable: { strategy: MeasuringStrategy.Always } };
 
 /**
  * A list the user puts in order by dragging (owner decision 2026-12-22, the bookmarks): each row
@@ -111,6 +115,10 @@ export function SortableList({ items, onMove, strings }: SortableListProps) {
     <DndContext
       sensors={sensors}
       collisionDetection={closestCenter}
+      // The rows are measured before a move starts, not after it: otherwise an arrow key pressed
+      // right after Space picked an item up finds no measured rows and is lost (a short list, so
+      // measuring always costs nothing).
+      measuring={MEASURING}
       modifiers={[verticalOnly]}
       accessibility={{
         announcements,
