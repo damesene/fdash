@@ -114,7 +114,7 @@ describe("plugin template against the packed SDK", () => {
       dataDir: join(config, "plugin-data"),
       offer: {
         sdkVersions: ["0.5.0"],
-        capabilities: ["commands", "tasks", "files.read", "job.progress", "frame.v1"],
+        capabilities: ["commands", "tasks", "files.read", "job.progress", "frame.v2"],
       },
       clock: new FakeClock(1_000),
       logger,
@@ -184,7 +184,7 @@ describe("plugin template against the packed SDK", () => {
       };
       expect(unwrap(await pool.activate(spec))).toEqual({
         sdkVersion: "0.5.0",
-        requires: ["commands", "tasks", "files.read", "job.progress", "frame.v1"],
+        requires: ["commands", "tasks", "files.read", "job.progress", "frame.v2"],
         uses: [],
       });
       const answer = await pool.call({

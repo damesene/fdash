@@ -41,6 +41,11 @@ export interface FrameStart {
 
 export interface FrameHostDeps {
   readonly start: FrameStart;
+  /**
+   * The channel's random per-page token (frame protocol 2, M5-7), from the app's frame connection:
+   * sent in `init`, required on every later message from the page.
+   */
+  readonly token: string;
   /** The plugin's manifest grants `permissions.fs: "read"`: file calls are allowed. */
   readonly readsFiles: boolean;
   readonly calls: FrameCalls;
@@ -53,6 +58,8 @@ export interface FrameHostDeps {
 }
 
 const FILE_METHODS: ReadonlySet<FrameRpcMethod> = new Set(["listDirectory", "stat", "file.url"]);
+/** The page's messages that carry the channel's token (frame protocol 2). */
+const TOKEN_MESSAGES: ReadonlySet<unknown> = new Set(["rpc.call", "key", "focus.leave"]);
 
 /**
  * fdash's side of a plugin page (brief 8.7, M5 L5), without the DOM: the app hands it every
@@ -66,7 +73,10 @@ const FILE_METHODS: ReadonlySet<FrameRpcMethod> = new Set(["listDirectory", "sta
  * One page, one `ready`: nothing but `ready` is taken before it, and a second `ready` means the
  * frame now shows another document (it navigated, perhaps to a third-party page a link led to), so
  * the host closes and answers nothing more; a benign plugin's rights never pass to that page
- * (M5-7). The app also closes the channel when the frame loads a second time.
+ * (M5-7). The navigated page need not say `ready` and can call before the frame's `load` event, so
+ * the channel is bound to the first page by a token: `init` carries it, every later message must
+ * carry it, and a frame message without it (or with another) closes the host. The app also closes
+ * the channel when the frame loads a second time.
  */
 export class FrameHost {
   readonly #deps: FrameHostDeps;
@@ -90,6 +100,10 @@ export class FrameHost {
   /** A message from the frame's window; anything that is not a valid frame message is ignored. */
   receive(data: unknown): void {
     if (this.#closed) return;
+    if (this.#started && this.#foreign(data)) {
+      this.#closed = true;
+      return;
+    }
     const parsed = FrameToHostSchema.safeParse(data);
     if (!parsed.success) return;
     const message = parsed.data;
@@ -105,6 +119,7 @@ export class FrameHost {
         this.#deps.post({
           type: "init",
           protocolVersion: FRAME_PROTOCOL_VERSION,
+          token: this.#deps.token,
           pluginId: start.pluginId,
           slot: start.slot,
           theme: { ...start.theme },
@@ -134,6 +149,13 @@ export class FrameHost {
         this.#deps.onFocusLeave();
         return;
     }
+  }
+
+  /** A frame message after `ready` that lacks this page's token: another document sent it. */
+  #foreign(data: unknown): boolean {
+    if (typeof data !== "object" || data === null) return false;
+    const { type, token } = data as { readonly type?: unknown; readonly token?: unknown };
+    return TOKEN_MESSAGES.has(type) && token !== this.#deps.token;
   }
 
   /** Sends the theme again (it changed). */

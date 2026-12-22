@@ -37,7 +37,21 @@ export const PLUGIN_CAPABILITIES = [
   "frame.viewer.showing",
   // SDK 0.5 (API 5.1.0): a command may answer `open-form`; the answer runs its `submit-command`.
   "forms",
+  // Frame protocol 2 (M5-7): pages bound to their first document by a per-page token.
+  "frame.v2",
 ] as const;
+
+/**
+ * Capabilities no longer offered, each with its replacement: a plugin requiring one is refused
+ * with a clear message instead of failing later. The names stay in `PLUGIN_CAPABILITIES`, so they
+ * are never reused.
+ */
+export const WITHDRAWN_PLUGIN_CAPABILITIES: Readonly<
+  Partial<Record<(typeof PLUGIN_CAPABILITIES)[number], string>>
+> = {
+  // Frame protocol 1 pages: a page a frame navigated to could call as the plugin (M5-7).
+  "frame.v1": "frame.v2",
+};
 
 export const PluginCapabilitySchema = z.enum(PLUGIN_CAPABILITIES);
 

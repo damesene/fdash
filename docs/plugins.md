@@ -226,25 +226,26 @@ against an SDK line fdash does not implement (same major; for `0.x`, same minor)
 same for the plugin host, a task and an operation. New features arrive as new names; names are
 never reused.
 
-| Capability             | Needed for                                 |
-| ---------------------- | ------------------------------------------ |
-| `commands`             | command handlers                           |
-| `tasks`                | tasks                                      |
-| `files.read`           | `t.files` in tasks and operations          |
-| `job.progress`         | `t.progress`                               |
-| `job.ask`              | `t.ask`                                    |
-| `settings.read`        | `ctx.settings()`                           |
-| `kv.global`, `kv.user` | `ctx.kv` with the `global` or `user` scope |
-| `log`                  | `ctx.log`                                  |
-| `http.fetch`           | `t.http` in tasks                          |
-| `vfs.provider`         | VFS providers                              |
-| `operation.streams`    | plugin operations                          |
-| `operation.download`   | the download role of an operation          |
-| `jobs.drafts`          | `actions.createDraft`                      |
-| `frame.v1`             | pages (viewers)                            |
-| `frame.viewer.showing` | `page.showing(path)` in a viewer           |
-| `forms`                | `actions.openForm` (SDK 0.5)               |
-| `columns`              | column values (SDK 0.5)                    |
+| Capability             | Needed for                                  |
+| ---------------------- | ------------------------------------------- |
+| `commands`             | command handlers                            |
+| `tasks`                | tasks                                       |
+| `files.read`           | `t.files` in tasks and operations           |
+| `job.progress`         | `t.progress`                                |
+| `job.ask`              | `t.ask`                                     |
+| `settings.read`        | `ctx.settings()`                            |
+| `kv.global`, `kv.user` | `ctx.kv` with the `global` or `user` scope  |
+| `log`                  | `ctx.log`                                   |
+| `http.fetch`           | `t.http` in tasks                           |
+| `vfs.provider`         | VFS providers                               |
+| `operation.streams`    | plugin operations                           |
+| `operation.download`   | the download role of an operation           |
+| `jobs.drafts`          | `actions.createDraft`                       |
+| `frame.v2`             | pages (viewers), frame protocol 2           |
+| `frame.v1`             | withdrawn: frame protocol 1, use `frame.v2` |
+| `frame.viewer.showing` | `page.showing(path)` in a viewer            |
+| `forms`                | `actions.openForm` (SDK 0.5)                |
+| `columns`              | column values (SDK 0.5)                     |
 
 ## Server code
 
@@ -440,7 +441,7 @@ install dialog says so.
 
 A viewer is a plain HTML page (`ui/index.html` with its script) that fdash shows in an
 `<iframe sandbox="allow-scripts">` with a strict Content-Security-Policy: scripts only from the
-plugin's own files, no cookies, no access to fdash's page. It needs `frame.v1`, and
+plugin's own files, no cookies, no access to fdash's page. It needs `frame.v2`, and
 `permissions.fs: "read"` to read files. The page talks to fdash only through
 `@fdash-app/plugin-sdk/web`, bundled into the page:
 
@@ -462,6 +463,13 @@ await page.call("listDirectory", { path }); // also: stat, invokeCommand, openPa
 as a menu would, and answers `null` as soon as fdash took it: the command's outcome (a message, a
 plan to confirm, a job) shows in fdash, not in the page. The SDK checks every call's params before
 sending (a `FrameCallError` with `VALIDATION_ERROR` otherwise), and fdash checks them again.
+
+The channel belongs to the document that connected (frame protocol 2): fdash sends a random token
+in its first message and answers only messages that carry it, which the SDK does for you. If the
+page navigates its frame (a link the user follows, a reload), the new document has no token and
+fdash stops answering, so a page reached from a plugin page never gets the plugin's file access.
+A page built with an SDK before frame protocol 2 requires `frame.v1`, which fdash no longer
+offers: rebuild it with the current SDK and require `frame.v2`.
 
 The calls (`FRAME_RPC`): `listDirectory`, `stat` and `file.url` (need `permissions.fs`),
 `invokeCommand` (the plugin's own commands), `openPath`, `showMessage`, and `viewer.showing`

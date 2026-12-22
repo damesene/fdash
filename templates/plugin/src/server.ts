@@ -8,7 +8,7 @@ import { pathJson } from "./paths.ts";
  * long work runs as a task in a job.
  */
 export default definePlugin({
-  requires: ["commands", "tasks", "files.read", "job.progress", "frame.v1"],
+  requires: ["commands", "tasks", "files.read", "job.progress", "frame.v2"],
   commands: {
     "word-count.count": (request) => {
       const count = request.selection.length;

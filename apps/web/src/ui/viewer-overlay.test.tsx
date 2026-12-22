@@ -33,7 +33,12 @@ function viewers(overrides: Partial<ReturnType<typeof useViewers>>): ReturnType<
 }
 
 function overlay(state: ReturnType<typeof useViewers>, run = vi.fn(), switchable = true) {
-  const connectFrame = vi.fn(() => ({ post: () => undefined, theme: () => ({}), close: () => undefined }));
+  const connectFrame = vi.fn(() => ({
+    token: "fake-frame-token-0123456789",
+    post: () => undefined,
+    theme: () => ({}),
+    close: () => undefined,
+  }));
   renderWithApp(
     <ViewerOverlay
       viewers={state}

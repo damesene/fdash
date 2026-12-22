@@ -101,7 +101,8 @@ interface Pending {
  * Connects a plugin page to fdash: says `ready`, waits for `init`, applies the theme (`--fd-*`
  * custom properties on the root element) and keeps it current, forwards the keys fdash owns
  * (Escape closes a viewer) and validates every message: only those from the parent window, of the
- * protocol's shape, and results of the method called.
+ * protocol's shape, and results of the method called. Every message after `ready` carries the
+ * token fdash sent in `init` (frame protocol 2).
  */
 export function connect(view: FrameWindow): Promise<FramePage> {
   const post = (message: FrameToHost) =>
@@ -111,6 +112,9 @@ export function connect(view: FrameWindow): Promise<FramePage> {
   const focusListeners: (() => void)[] = [];
   let nextId = 0;
   let appKeys = new Set<string>();
+  // The channel's token from `init` (frame protocol 2): every later message carries it, so fdash
+  // can tell this page from a document the frame navigates to (M5-7). Only the first `init` counts.
+  let token: string | undefined;
   const applyTheme = (theme: Readonly<Record<string, string>>) => {
     const { style } = view.document.documentElement;
     // The protocol allows only `--fd-*` names (`FrameThemeSchema`), so these are custom properties.
@@ -124,6 +128,8 @@ export function connect(view: FrameWindow): Promise<FramePage> {
       const message = parsed.data;
       switch (message.type) {
         case "init":
+          if (token !== undefined) return;
+          token = message.token;
           appKeys = new Set(message.appKeys);
           applyTheme(message.theme);
           resolve(page(message));
@@ -163,10 +169,11 @@ export function connect(view: FrameWindow): Promise<FramePage> {
       "keydown",
       (event) => {
         const chord = chordOf(event);
-        if (chord === null || !appKeys.has(chord)) return;
+        if (token === undefined || chord === null || !appKeys.has(chord)) return;
         event.preventDefault();
         post({
           type: "key",
+          token,
           code: event.code,
           ctrl: event.ctrlKey,
           alt: event.altKey,
@@ -180,6 +187,7 @@ export function connect(view: FrameWindow): Promise<FramePage> {
   });
 
   function page(init: Init): FramePage {
+    const { token: pageToken } = init;
     const call = <M extends FrameRpcMethod>(method: M, params: Params<M>): Promise<Result<M>> =>
       new Promise((resolveCall, reject) => {
         // Both sides validate (brief 8.7): invalid params never leave the page.
@@ -190,7 +198,7 @@ export function connect(view: FrameWindow): Promise<FramePage> {
         const id = nextId;
         nextId += 1;
         pending.set(id, { method, resolve: resolveCall as (value: unknown) => void, reject });
-        post({ type: "rpc.call", id, method, params: params as never });
+        post({ type: "rpc.call", token: pageToken, id, method, params: params as never });
       });
     const capabilities = init.capabilities ?? [];
     return {
@@ -208,7 +216,7 @@ export function connect(view: FrameWindow): Promise<FramePage> {
       },
       onFile: (listener) => fileListeners.push(listener),
       onFocus: (listener) => focusListeners.push(listener),
-      giveBackFocus: () => post({ type: "focus.leave" }),
+      giveBackFocus: () => post({ type: "focus.leave", token: pageToken }),
     };
   }
 }
