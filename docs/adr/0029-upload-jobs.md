@@ -1,6 +1,6 @@
 # ADR-0029: An upload is a job
 
-- **Status:** Proposed
+- **Status:** Accepted (owner decision, decisions-log 2026-12-21)
 - **Date:** 2026-12-21
 
 ## Context

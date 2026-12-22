@@ -1,7 +1,10 @@
 # ADR-0010: Plugin tasks get no roots and read files through the supervisor
 
-- **Status:** Accepted (owner delegation, 2026-12-20)
+- **Status:** Superseded by ADR-0024 (accepted under owner delegation 2026-12-20; superseded 2026-12-22)
 - **Date:** 2026-12-19
+- **Superseded:** ADR-0024 (2026-12-22) runs plugin code of a task in a sandbox process of its
+  worker, which serves the job owner's readable roots read-only; the intent below (plugin code
+  learns no roots or OS paths and reads only what it may) still holds.
 
 ## Context
 

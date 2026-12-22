@@ -1,6 +1,6 @@
 # ADR-0024: Plugin tasks run in a sandbox process of their worker
 
-- **Status:** Proposed
+- **Status:** Accepted (decided under owner delegation, 2026-12-22)
 - **Date:** 2026-12-21
 
 ## Context

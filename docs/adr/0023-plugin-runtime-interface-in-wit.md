@@ -1,6 +1,6 @@
 # ADR-0023: Plugin runtime interface in WIT
 
-- **Status:** Proposed
+- **Status:** Accepted (decided under owner delegation, 2026-12-22)
 - **Date:** 2026-12-21
 
 ## Context

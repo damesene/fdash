@@ -1,6 +1,6 @@
 # ADR-0026: Plugin command icons and the plugin badge
 
-- **Status:** Proposed
+- **Status:** Accepted (owner decision 2026-12-21, decisions-log 2026-12-21; as-built details decided under owner delegation, 2026-12-22)
 - **Date:** 2026-12-21
 
 ## Context

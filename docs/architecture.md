@@ -824,7 +824,7 @@ Menus are popups at the pointer or their anchor on fine input (never centred dia
 on coarse input; their items are web-core data (`menuEntries`, ESLint bans literal `Menu` items in
 apps/web, `menu-items.test.ts`).
 
-**Header and native title bar** (owner decisions 2026-12-21, ADR-0028, status Proposed): the header
+**Header and native title bar** (owner decisions 2026-12-21, ADR-0028): the header
 is one row. On a desktop it uses the panels' columns (`split-columns.ts`, the same grid as the
 panels and the status lines): the app menu (ui-kit `AppMenuButton`: logo, "fdash", chevron) and
 the left panel's tabs above the left panel, and the right panel's tabs above the right one after
