@@ -108,6 +108,23 @@ test("a second finger during a swipe puts the page back, and tabs still turn it 
   await app.single.expectSettled();
 });
 
+test("a tap on a tab while the pages still glide after a swipe turns to that tab at once", async ({
+  page,
+}) => {
+  const app = new FdashApp(page);
+  await openTwoTabs(app);
+  await app.single.swipeLeft();
+  await expect(app.single.activeTab).toHaveAccessibleName("src");
+  await app.single.swipeRight();
+  await expect(app.single.activeTab).toHaveAccessibleName("many");
+  await app.single.swipeLeft();
+  await expect(app.single.activeTab).toHaveAccessibleName("src");
+  // The last swipe, from src back to many, still glides when the finger taps src.
+  await app.single.swipeRightThenTap(app.single.tab("src"));
+  await expect(app.single.activeTab).toHaveAccessibleName("src");
+  await app.single.expectFolder("src");
+});
+
 test("rows are compact (36 px) with 44 px touch targets, and the list never scrolls sideways", async ({
   page,
 }) => {

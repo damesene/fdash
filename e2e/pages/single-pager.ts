@@ -101,6 +101,23 @@ export class SinglePager extends FileRows {
     await this.touch.secondFingerThenLift(to, await this.touch.pointOf(page, 0.5, 0.8));
   }
 
+  /**
+   * Swipes the shown page to the right and taps `target` at once, while the pages still glide
+   * after the finger lifted (a quick tap on a tab right after a swipe).
+   */
+  async swipeRightThenTap(target: Locator): Promise<void> {
+    await this.expectSettled();
+    const page = this.#shownPage;
+    const from = await this.touch.pointOf(page, 0.2, 0.5);
+    const to = await this.touch.pointOf(page, 0.85, 0.5);
+    const point = await this.touch.pointOf(target);
+    await this.touch.press(from);
+    await this.touch.moveTo(from, to);
+    await this.touch.releaseAtOnce(to);
+    await this.touch.holdAt(point, 50);
+    await this.expectSettled();
+  }
+
   /** Swipes the shown page to the left (towards the next tab). */
   async swipeLeft(): Promise<void> {
     await this.#swipe("left");

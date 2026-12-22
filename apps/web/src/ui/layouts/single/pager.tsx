@@ -66,10 +66,14 @@ export function Pager(props: PagerProps) {
   const width = () => element?.clientWidth ?? 0;
 
   const glide = useRef<number | null>(null);
+  // Removes the listener that ends a glide early (a press outside the pages, see `settleOn`).
+  const unlistenGlide = useRef<(() => void) | null>(null);
 
   const stopGlide = () => {
     if (glide.current !== null) cancelAnimationFrame(glide.current);
     glide.current = null;
+    unlistenGlide.current?.();
+    unlistenGlide.current = null;
   };
 
   const settleOn = (index: number, velocity: number) => {
@@ -78,7 +82,7 @@ export function Pager(props: PagerProps) {
     settling.current = true;
     const plan = planPageSettle(element.scrollLeft, index * width(), velocity);
     const finish = () => {
-      glide.current = null;
+      stopGlide();
       element.scrollLeft = plan.to;
       element.removeAttribute("data-gliding");
       settling.current = false;
@@ -90,6 +94,16 @@ export function Pager(props: PagerProps) {
       finish();
       return;
     }
+    // A press anywhere outside the pages while they glide (a tab, a button) ends the glide at once,
+    // so the swipe's page is shown before that press acts: a tab tapped mid-glide is not undone by
+    // the glide coming to rest afterwards. A press on the pages catches them instead (a new swipe).
+    const document = element.ownerDocument;
+    const pressOutside = (event: Event) => {
+      if (!element.contains(event.target as Node | null)) finish();
+    };
+    document.addEventListener("pointerdown", pressOutside, { capture: true });
+    unlistenGlide.current = () =>
+      document.removeEventListener("pointerdown", pressOutside, { capture: true });
     let start: number | null = null;
     const frame = (now: number) => {
       start ??= now;
@@ -108,6 +122,7 @@ export function Pager(props: PagerProps) {
   useLayoutEffect(
     () => () => {
       if (glide.current !== null) cancelAnimationFrame(glide.current);
+      unlistenGlide.current?.();
     },
     [],
   );

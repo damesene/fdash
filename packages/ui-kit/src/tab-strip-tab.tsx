@@ -6,6 +6,7 @@ import { EMBEDDED_HOST, EmbeddedButton } from "./embedded-button.tsx";
 import { FileTypeIcon } from "./file-type-icon.tsx";
 import { Icon } from "./icons.tsx";
 import { type MenuAnchor, pointAnchor } from "./menu.tsx";
+import { TAB_PRESS_FEEDBACK } from "./press-feedback.ts";
 import type { TabStripTab } from "./tab-strip-types.ts";
 
 export interface StripTabProps {
@@ -66,6 +67,7 @@ export function StripTab(props: StripTabProps) {
         // The phone's path row is never accent-tinted (one panel), so the shown tab keeps the path
         // row's colour to join it and shows only the accent line.
         current && "coarse:before:shadow-(--fd-tab-accent-line)",
+        TAB_PRESS_FEEDBACK.frame,
       )}
     >
       {/* A roving item of the strip: the tab stop's tab has `tabIndex` 0, the others -1. */}
@@ -104,6 +106,7 @@ export function StripTab(props: StripTabProps) {
             closable && "pr-0.5",
             selected ? "font-semibold" : "text-muted-fg hover:text-fg",
             props.dropTarget && "outline-2 -outline-offset-2 outline-drop-outline outline-dashed",
+            TAB_PRESS_FEEDBACK.control,
           )}
         >
           {tab.icon === undefined ? (

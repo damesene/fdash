@@ -3,8 +3,11 @@ import type { Touch } from "./touch.ts";
 
 /** What the checks read from a control (the e2e code has no DOM types). */
 interface Styled {
+  readonly parentElement: Styled | null;
   readonly ownerDocument: {
-    readonly defaultView: { getComputedStyle(element: unknown): { readonly boxShadow: string } } | null;
+    readonly defaultView: {
+      getComputedStyle(element: unknown, pseudo?: string): { readonly boxShadow: string };
+    } | null;
   };
 }
 
@@ -60,4 +63,35 @@ export async function expectActionPressShows(touch: Touch, actionBar: Locator, n
 /** An item of an open menu (a popup or a sheet), by its name, held by a finger. */
 export async function expectMenuItemPressShows(touch: Touch, menu: Locator, name: string): Promise<void> {
   await expectTouchPressShows(touch, menu.getByRole("menuitem", { name, exact: true }));
+}
+
+/**
+ * The veil of a tab's shape: its frame draws the browser tab (itself on a mouse, its `::before`
+ * with a finger), so the veil is there and keeps the rounded corners; the tab button draws none.
+ */
+async function tabShapeVeil(tab: ElementHandle): Promise<{ shape: string; button: string }> {
+  return tab.evaluate((element: Styled) => {
+    const view = element.ownerDocument.defaultView;
+    const frame = element.parentElement;
+    if (view === null || frame === null) return { shape: "", button: "" };
+    return {
+      shape: `${view.getComputedStyle(frame).boxShadow} ${view.getComputedStyle(frame, "::before").boxShadow}`,
+      button: view.getComputedStyle(element).boxShadow,
+    };
+  });
+}
+
+/** The veil: an inset shadow spread over the whole box (a tab's accent line is a thin inset shadow too). */
+const VEIL = /0px 0px 0px [1-9]\d{2,}(?:\.\d+)?px inset/;
+
+/** Holds a finger on a tab: its rounded shape shows the veil while the finger is down, never its rectangle. */
+export async function expectTabPressShows(touch: Touch, tab: Locator): Promise<void> {
+  const control = await tab.elementHandle();
+  await expect.poll(async () => (await tabShapeVeil(control)).shape).not.toMatch(VEIL);
+  const point = await touch.pointOf(tab);
+  await touch.press(point);
+  await expect.poll(async () => (await tabShapeVeil(control)).shape).toMatch(VEIL);
+  expect((await tabShapeVeil(control)).button).not.toMatch(VEIL);
+  await touch.release(point);
+  await expect.poll(async () => (await tabShapeVeil(control)).shape).not.toMatch(VEIL);
 }

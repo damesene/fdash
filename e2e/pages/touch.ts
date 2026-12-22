@@ -140,6 +140,15 @@ export class Touch {
     await this.#page.evaluate(QUIET);
   }
 
+  /** Lifts a finger that rests at `point` without waiting for the page to become quiet. */
+  async releaseAtOnce(point: Point): Promise<void> {
+    for (let rest = 0; rest < 3; rest += 1) {
+      await pause(40);
+      await this.#send("touchMove", point);
+    }
+    await this.#send("touchEnd");
+  }
+
   /**
    * Lifts a finger that rests at `point` and returns the left edge of `watched` on every frame
    * until the page is quiet, to see how it moves after the release.

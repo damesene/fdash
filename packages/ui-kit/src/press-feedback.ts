@@ -7,3 +7,22 @@
  */
 export const PRESS_FEEDBACK =
   "transition-shadow duration-200 data-pressed:shadow-[inset_0_0_0_100vmax_var(--fd-pressed-bg)] data-pressed:duration-0";
+
+/**
+ * The press veil of a tab, whose visible shape its frame draws (the browser tab: the frame itself
+ * on a mouse, the frame's rounded `::before` with a finger). The tab draws no veil, the shape does
+ * while the tab is held, so the veil keeps the shape's rounded corners instead of filling the tab
+ * button's rectangle. As an inset shadow of its own layer it adds to the shape's other shadows
+ * (the accent line). The close button beside the tab keeps its own veil.
+ */
+export const TAB_PRESS_FEEDBACK = {
+  /** On the tab (a direct child of the frame). */
+  control: "data-pressed:shadow-none",
+  /** On the tab's frame. */
+  frame: [
+    "fine:transition-shadow fine:duration-200",
+    "fine:has-[>[role=tab][data-pressed]]:inset-shadow-[0_0_0_100vmax_var(--fd-pressed-bg)] fine:has-[>[role=tab][data-pressed]]:duration-0",
+    "coarse:before:transition-shadow coarse:before:duration-200",
+    "coarse:has-[>[role=tab][data-pressed]]:before:inset-shadow-[0_0_0_100vmax_var(--fd-pressed-bg)] coarse:has-[>[role=tab][data-pressed]]:before:duration-0",
+  ].join(" "),
+} as const;
