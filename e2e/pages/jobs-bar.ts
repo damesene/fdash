@@ -109,8 +109,9 @@ export class JobsBar {
 
   /**
    * The chips shown, left to right; `[]`: the bar is hidden. A finished job's chip may linger a
-   * moment first (3 s, `JOB_CHIP_LINGER_MS`): for `[]` the page's clock moves on a second on each
-   * look, so no real time passes waiting for it to leave.
+   * moment first (3 s, `JOB_CHIP_LINGER_MS`): the page's clock moves on a second on each look, so
+   * lingering chips leave without waiting for real time (in CI a lingering chip once outlived
+   * 10 s of real waiting); a chip that stays (waiting, running, failed) is not timed.
    */
   async expectChips(labels: readonly string[]): Promise<void> {
     if (labels.length === 0) {
@@ -127,12 +128,14 @@ export class JobsBar {
     }
     await expect
       .poll(
-        () =>
-          this.region
+        async () => {
+          await this.#page.clock.runFor(1000);
+          return this.region
             .getByRole("listitem")
             .evaluateAll((elements: { getAttribute(name: string): string | null }[]) =>
               elements.map((element) => element.getAttribute("aria-label")),
-            ),
+            );
+        },
         { timeout: LINGER_TIMEOUT },
       )
       .toEqual([...labels]);
