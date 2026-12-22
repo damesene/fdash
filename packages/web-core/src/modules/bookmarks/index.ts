@@ -20,10 +20,9 @@ export {
 } from "./bookmark-commands.ts";
 export {
   bookmarkId,
-  canMoveBookmark,
+  bookmarkMovedTo,
   findBookmark,
   isBookmarked,
-  movedBookmark,
   withBookmark,
   withoutBookmark,
 } from "./bookmark-list.ts";

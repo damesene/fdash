@@ -21,25 +21,20 @@ export function withoutBookmark(bookmarks: readonly BookmarkDto[], path: VfsPath
 }
 
 /**
- * The list with the bookmark of `path` moved one place up (`-1`) or down (`1`); the same list when
- * it is not there or already first or last.
+ * The list with the bookmark of `path` moved so it ends up at `to` (an index of the list after the
+ * move, clamped to the list); the same list when it is not there or already at `to`.
  */
-export function movedBookmark(
+export function bookmarkMovedTo(
   bookmarks: readonly BookmarkDto[],
   path: VfsPathDto,
-  by: -1 | 1,
+  to: number,
 ): readonly BookmarkDto[] {
   const from = bookmarks.findIndex((bookmark) => sameLocation(bookmark.path, path));
-  const to = from + by;
   const moving = bookmarks[from];
-  if (from === -1 || moving === undefined || to < 0 || to >= bookmarks.length) return bookmarks;
+  const at = Math.max(0, Math.min(to, bookmarks.length - 1));
+  if (from === -1 || moving === undefined || at === from) return bookmarks;
   const rest = bookmarks.filter((_, index) => index !== from);
-  return [...rest.slice(0, to), moving, ...rest.slice(to)];
-}
-
-/** Whether the bookmark of `path` can move one place up (`-1`) or down (`1`). */
-export function canMoveBookmark(bookmarks: readonly BookmarkDto[], path: VfsPathDto, by: -1 | 1): boolean {
-  return movedBookmark(bookmarks, path, by) !== bookmarks;
+  return [...rest.slice(0, at), moving, ...rest.slice(at)];
 }
 
 /** The id a bookmark goes by in commands (`targetItem`) and lists: its path's text form. */

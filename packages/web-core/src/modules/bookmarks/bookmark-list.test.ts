@@ -1,11 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  canMoveBookmark,
-  isBookmarked,
-  movedBookmark,
-  withBookmark,
-  withoutBookmark,
-} from "./bookmark-list.ts";
+import { bookmarkMovedTo, isBookmarked, withBookmark, withoutBookmark } from "./bookmark-list.ts";
 
 const movies = { rootId: "media", segments: ["Movies"] };
 const music = { rootId: "media", segments: ["Music"] };
@@ -25,24 +19,32 @@ describe("moving a bookmark", () => {
   const docs = { rootId: "media", segments: ["Docs"] };
   const list = [{ path: movies }, { path: music, label: "Tunes" }, { path: docs }];
 
-  it("swaps it with its neighbour, keeping its label, and leaves the list at the ends", () => {
-    expect(movedBookmark(list, music, -1)).toEqual([
+  it("puts it at the index given, keeping its label", () => {
+    expect(bookmarkMovedTo(list, docs, 0)).toEqual([
+      { path: docs },
+      { path: movies },
+      { path: music, label: "Tunes" },
+    ]);
+    expect(bookmarkMovedTo(list, movies, 2)).toEqual([
+      { path: music, label: "Tunes" },
+      { path: docs },
+      { path: movies },
+    ]);
+    expect(bookmarkMovedTo(list, music, 0)).toEqual([
       { path: music, label: "Tunes" },
       { path: movies },
       { path: docs },
     ]);
-    expect(movedBookmark(list, music, 1)).toEqual([
-      { path: movies },
-      { path: docs },
-      { path: music, label: "Tunes" },
-    ]);
-    expect(movedBookmark(list, movies, -1)).toBe(list);
-    expect(movedBookmark(list, docs, 1)).toBe(list);
-    expect(movedBookmark(list, { rootId: "media", segments: ["Gone"] }, 1)).toBe(list);
   });
 
-  it("tells whether it can move", () => {
-    expect([canMoveBookmark(list, movies, -1), canMoveBookmark(list, movies, 1)]).toEqual([false, true]);
-    expect([canMoveBookmark(list, docs, -1), canMoveBookmark(list, docs, 1)]).toEqual([true, false]);
+  it("clamps the index and leaves the list when nothing moves", () => {
+    expect(bookmarkMovedTo(list, movies, 9)).toEqual([
+      { path: music, label: "Tunes" },
+      { path: docs },
+      { path: movies },
+    ]);
+    expect(bookmarkMovedTo(list, docs, -3)[0]).toEqual({ path: docs });
+    expect(bookmarkMovedTo(list, music, 1)).toBe(list);
+    expect(bookmarkMovedTo(list, { rootId: "media", segments: ["Gone"] }, 0)).toBe(list);
   });
 });

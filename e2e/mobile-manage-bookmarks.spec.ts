@@ -5,18 +5,17 @@ import { FdashApp } from "./pages/fdash-app.ts";
 
 /**
  * Managing bookmarks on a phone (owner decisions 2026-12-21): "Manage bookmarks…" of the bookmark button
- * shows the full-screen "Bookmarks" page of the pager, not a dialog; each bookmark is moved up or
- * down and removed with a tap on its buttons, which are finger-sized (`--fd-hit-area`); the order
- * is stored and the hotlist follows it. Tapping a tab leaves the page.
+ * shows the full-screen "Bookmarks" page of the pager, not a dialog; a finger reorders the
+ * bookmarks by their handles (owner decision 2026-12-22) and removes one with a tap; the handle
+ * and Remove are finger-sized (`--fd-hit-area`); the order is stored and the hotlist follows it.
+ * Tapping a tab leaves the page.
  */
 
 test.beforeEach(async ({ request }) => {
   await clearBookmarks(request);
 });
 
-test("taps move bookmarks and remove one; the order is kept and the buttons are finger-sized", async ({
-  page,
-}) => {
+test("a finger drags bookmarks by their handles and taps remove one; the order is kept", async ({ page }) => {
   const app = new FdashApp(page);
   await app.openSingle();
   const hotlist = singleHotlist(page, app.single);
@@ -30,11 +29,11 @@ test("taps move bookmarks and remove one; the order is kept and the buttons are 
   await bookmarks.places.expectGroup("Bookmarks", ["/work/src", "/work/dst"]);
   await app.single.checks.expectTouchTargets(bookmarks.buttons("/work/src"));
 
-  await bookmarks.action("/work/dst", "Move up");
+  await bookmarks.drag("/work/dst", "/work/src");
   await bookmarks.places.expectGroup("Bookmarks", ["/work/dst", "/work/src"]);
-  await bookmarks.action("/work/dst", "Move down");
+  await bookmarks.drag("/work/dst", "/work/src");
   await bookmarks.places.expectGroup("Bookmarks", ["/work/src", "/work/dst"]);
-  await bookmarks.action("/work/src", "Remove");
+  await bookmarks.remove("/work/src");
   await bookmarks.places.expectGroup("Bookmarks", ["/work/dst"]);
   await app.single.expectPlacesPageShown(true);
   await app.single.tapTab("dst");

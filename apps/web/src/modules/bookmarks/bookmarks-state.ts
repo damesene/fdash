@@ -14,6 +14,8 @@ export interface BookmarksState {
   readonly bookmarks: readonly BookmarkDto[];
   /** A bookmark's name: its label, else its path. */
   nameOf(bookmark: BookmarkDto): string;
+  /** Moves the bookmark `id` to `toIndex` (a drop in the places view) and saves the list. */
+  moveTo(id: string, toIndex: number): void;
   /** Whether the folder a tab shows is bookmarked (the button is drawn filled). */
   isTabBookmarked(tabId: string): boolean;
   /** Keeps a panel's bookmark button (the hotlist opened with Ctrl+D is anchored there). */

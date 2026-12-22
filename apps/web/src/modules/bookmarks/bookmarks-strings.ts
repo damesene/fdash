@@ -6,7 +6,17 @@ export const BOOKMARKS_STRINGS = {
     added: "Bookmark added.",
     removed: "Bookmark removed.",
     /** The buttons on a bookmark's row of the places view (`BOOKMARK_ROW_ITEMS`). */
-    row: { moveUp: "Move {{name}} up", moveDown: "Move {{name}} down", remove: "Remove {{name}}" },
+    row: { remove: "Remove {{name}}" },
+    /** Reordering by dragging a row's handle (owner decision 2026-12-22), and what a screen reader hears. */
+    sort: {
+      handle: "Move {{name}}",
+      instructions:
+        "To move a bookmark, press Space or Enter, use the arrow keys, then press Space or Enter again to drop it, or Escape to cancel.",
+      pickedUp: "Picked up {{name}}, position {{position}} of {{count}}.",
+      movedTo: "{{name}} moved to position {{position}} of {{count}}.",
+      dropped: "{{name}} dropped at position {{position}} of {{count}}.",
+      cancelled: "Moving {{name}} cancelled, back at position {{position}} of {{count}}.",
+    },
     failed: "The bookmarks could not be changed: {{message}}",
     picker: "Bookmarks",
   },
@@ -22,8 +32,6 @@ export const BOOKMARKS_STRINGS = {
       add: "Bookmark this folder",
       remove: "Remove bookmark",
       open: "Open bookmark",
-      moveUp: "Move bookmark up",
-      moveDown: "Move bookmark down",
       removeItem: "Remove this bookmark",
     },
     bookmarks: { hotlist: "Bookmark hotlist" },

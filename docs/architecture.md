@@ -72,8 +72,8 @@ switched off or removed without touching the rest (AGENTS.md "Features are modul
   tab's whole listing has not arrived.
 - Bookmarks (`bookmarks`): contracts `modules/bookmarks/` declares the list (`BOOKMARKS_DATA`, a
   `document` of at most 1000 bookmarks, schema version 2); web-core `modules/bookmarks/` holds the
-  list operations, the hotlist items (`hotlistItems`), the commands (`bookmarkCommands`: add,
-  remove, open, move, remove a row, the hotlist on Ctrl+D) and the tab menu entries after "Set as
+  list operations (`bookmarkMovedTo` for a drop), the hotlist items (`hotlistItems`), the commands
+  (`bookmarkCommands`: add, remove, open, remove a row, the hotlist on Ctrl+D) and the tab menu entries after "Set as
   home"; apps/web `modules/bookmarks/` holds `BookmarksRuntime` (the list through
   `host.userData.document`, the open hotlist), the bookmark button of each path row, the hotlist
   menu, the bookmarks section of the places view and the bookmarks group of the folder picker. The
@@ -770,7 +770,7 @@ shadcn/ui style, all in `ui-kit`.
   `Menu`
   (sheet on coarse, a popup at the pointer or its anchor on fine), `Splitter`, `Toolbar` with `ToolbarButton`, `ToolbarItem` and
   `ToolbarSeparator` (roving focus), form controls `Input`, `Select`, `Checkbox`, `Field`,
-  `FieldGroup`, `FormError`, `ChoiceList` (choices with optional icon buttons acting on each, e.g. a bookmark's Move up, Move down and Remove from web-core's `BOOKMARK_ROW_ITEMS`), and `PullIndicator`. The app's components
+  `FieldGroup`, `FormError`, `ChoiceList` (choices with optional icon buttons acting on each, e.g. a bookmark's Remove from web-core's `BOOKMARK_ROW_ITEMS`; with `sort` the choices are reordered by dragging), `SortableList` (rows with a drag handle on the left, dnd-kit sortable: mouse, pen or finger on the handle only, keyboard Space or Enter, arrows, Space or Enter, Escape, with screen reader announcements; `onMove(id, toIndex)`), and `PullIndicator`. The app's components
   (`FileList` with `FileRow`, `ActionBar`, `FunctionKeyBar`, `TabStrip`, `PathBar`, ...) are built
   from them. Apps build their UI from these, so a change is made once.
 - **Enforced** by `tooling/architecture/src/styling.test.ts` (one style file, no class selectors

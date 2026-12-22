@@ -87,6 +87,12 @@ export { PullIndicator, type PullIndicatorProps, type PullPhase } from "./pull-i
 export { ReorderList, type ReorderListItem, type ReorderListProps } from "./reorder-list.tsx";
 export { SearchField, type SearchFieldProps } from "./search-field.tsx";
 export { Sheet, type SheetProps } from "./sheet.tsx";
+export {
+  SortableList,
+  type SortableListItem,
+  type SortableListProps,
+  type SortableListStrings,
+} from "./sortable-list.tsx";
 export { Splitter, type SplitterKey, type SplitterProps } from "./splitter.tsx";
 export {
   StatusBand,

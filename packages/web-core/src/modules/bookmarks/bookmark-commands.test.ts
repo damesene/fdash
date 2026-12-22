@@ -28,7 +28,6 @@ function setup(options: { bookmarks?: readonly BookmarkDto[]; location?: VfsPath
     bookmarks: () => list,
     add: (path) => void calls.push(`add ${name(path)}`),
     remove: (path) => void calls.push(`remove ${name(path)}`),
-    move: (path, by) => void calls.push(`move ${name(path)} ${by}`),
     openHotlist: () => void calls.push("hotlist"),
   })) {
     registry.register(command);
@@ -91,23 +90,19 @@ describe("the bookmarks module's commands", () => {
     expect(panel.activeTabId).toBe("n1");
   });
 
-  it("move the target bookmark up or down and remove it", async () => {
+  it("remove the target bookmark and open the hotlist", async () => {
     const { registry, calls, context } = setup({ bookmarks: [{ path: movies }, { path: music }] });
-    await registry.execute("bookmark.moveDown", context(movies));
-    await registry.execute("bookmark.moveUp", context(music));
     await registry.execute("bookmark.removeItem", context(music));
     await registry.execute("bookmarks.hotlist", context());
-    expect(calls).toEqual(["move Movies 1", "move Music -1", "remove Music", "hotlist"]);
+    expect(calls).toEqual(["remove Music", "hotlist"]);
   });
 
-  it("enable a row's buttons only where they change something, and never without a target", () => {
+  it("enable a row's buttons only with a target that is bookmarked", () => {
     const { registry, context } = setup({ bookmarks: [{ path: movies }, { path: music }] });
     const enabled = (target?: VfsPathDto) =>
       BOOKMARK_ROW_ITEMS.map((item) => registry.isEnabled(item.commandId, context(target)));
-    // Move up, Move down, Remove.
-    expect(enabled(movies)).toEqual([false, true, true]);
-    expect(enabled(music)).toEqual([true, false, true]);
-    expect(enabled({ rootId: "media", segments: ["Gone"] })).toEqual([false, false, false]);
-    expect(enabled()).toEqual([false, false, false]);
+    expect(enabled(movies)).toEqual([true]);
+    expect(enabled({ rootId: "media", segments: ["Gone"] })).toEqual([false]);
+    expect(enabled()).toEqual([false]);
   });
 });

@@ -2,10 +2,11 @@ import { BOOKMARKS_DATA, type BookmarkDto, formatPathText, type VfsPathDto } fro
 import {
   activeTab,
   bookmarkCommands,
+  bookmarkMovedTo,
   type CoreClientError,
+  findBookmark,
   findTab,
   isBookmarkedLocation,
-  movedBookmark,
   type PanelIndex,
   withBookmark,
   withoutBookmark,
@@ -46,7 +47,6 @@ export class BookmarksRuntime implements ModuleInstance, BookmarksState {
       bookmarks: () => this.bookmarks,
       add: (path) => this.#change((list) => withBookmark(list, path), host.t("bookmarks.added")),
       remove: (path) => this.#change((list) => withoutBookmark(list, path), host.t("bookmarks.removed")),
-      move: (path, by) => this.#change((list) => movedBookmark(list, path, by), null),
       openHotlist: () => this.openHotlist(host.store.getState().activePanel),
     });
   }
@@ -87,6 +87,12 @@ export class BookmarksRuntime implements ModuleInstance, BookmarksState {
   /** A bookmark's name: its label, else its path. */
   nameOf(bookmark: BookmarkDto): string {
     return bookmark.label ?? formatPathText(bookmark.path);
+  }
+
+  /** Moves the bookmark `id` (`bookmarkId`) to `toIndex` (a drop in the places view) and saves the list. */
+  moveTo(id: string, toIndex: number): void {
+    const bookmark = findBookmark(this.bookmarks, id);
+    if (bookmark !== undefined) this.#change((list) => bookmarkMovedTo(list, bookmark.path, toIndex), null);
   }
 
   /** Whether the folder a tab shows is bookmarked (the button is drawn filled). */
