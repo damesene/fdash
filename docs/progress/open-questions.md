@@ -311,3 +311,34 @@ recommendation with confidence, the default used if unanswered, and how hard it 
 - **Cost of change later:** low (an additive field and capability; plugins that ignore it keep
   working).
 - **Decided 2026-12-22 (owner delegation, recommendation kept):** B, wait for the desktop work.
+
+## OQ-14: The 30 s backoff step after a plugin host crash (review M5-22)
+
+- **What and why:** brief 8.10 says "restart with backoff (1 s, 5 s, 30 s). Three crashes within
+  10 minutes disable the plugin". The third failure disables the plugin, so the 30 s delay is never
+  used (`crash-policy.ts`, `DEFAULT_CRASH_POLICY`). The code follows the brief literally.
+- **Options:**
+  - A. Reword the brief: two restarts (after 1 s and 5 s), the third failure within 10 minutes
+    disables the plugin; drop the 30 s entry from the default policy.
+  - B. Disable from the fourth failure, so the 30 s step applies once.
+  - C. Leave both as they are (the 30 s entry documented as unreachable with the defaults).
+- **Recommendation:** A, confidence medium-high: the behaviour users see today stays, and the
+  brief then says what happens.
+- **Default without an answer:** C (no behaviour change; the policy comment says so).
+- **Cost of change later:** low (one constant and one brief sentence).
+
+## OQ-15: `partialFile` and `outputDone` in the worker protocol (review M5-15)
+
+- **What and why:** brief 7.3 (and 5.3) lists the worker messages `partialFile` and `outputDone` for plugin
+  operation outputs. The implementation (STATUS C-70) gives each output its partial file through
+  `stepStarted` and renames it into place when complete, so a kill never deletes a finished output
+  and nothing sends either message; the supervisor refuses them as protocol errors. They are marked
+  reserved in `worker-protocol.ts` and the `WorkerPool` port.
+- **Options:**
+  - A. Remove both messages (worker protocol bump) and reword the brief's protocol list and
+    sections on plugin operation outputs after C-70.
+  - B. Keep them reserved as now; remove them at the v1 protocol baseline.
+- **Recommendation:** A, confidence medium: dead protocol surface misleads the next implementer
+  (the review found architecture.md describing `outputDone` as in use).
+- **Default without an answer:** B (no protocol change).
+- **Cost of change later:** low (two schema entries, two handlers, one protocol version).

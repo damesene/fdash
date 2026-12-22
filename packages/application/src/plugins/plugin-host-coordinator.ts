@@ -41,8 +41,12 @@ export interface PluginHostCoordinatorDeps {
   readonly limits: PluginHostLimits;
 }
 
+/**
+ * A plugin's host as the coordinator sees it. A slot is replaced, never reused: a call or an
+ * activation that finds another slot than its own learns that its host was stopped meanwhile.
+ */
 type Slot =
-  | { readonly phase: "activating"; readonly ready: Promise<Result<void, DomainError>> }
+  | { readonly phase: "activating"; ready: Promise<Result<void, DomainError>> }
   | { readonly phase: "active"; lastUsed: number; inFlight: number };
 
 interface Health {
@@ -96,7 +100,9 @@ export class PluginHostCoordinator {
     });
     slot.inFlight -= 1;
     slot.lastUsed = this.#deps.clock.now();
-    if (!result.ok && result.error.details?.reason === "timeout") {
+    // One hang is one failure: concurrent calls to a hung host each time out, but only the first
+    // still finds the host it ran on; the others see it stopped already (M5-4).
+    if (!result.ok && result.error.details?.reason === "timeout" && this.#slots.get(pluginId) === slot) {
       this.#deps.logger.warn("Plugin call timed out; stopping its host", { pluginId, method: call.method });
       await this.#stop(pluginId, "kill");
       await this.#failure(pluginId, "timed out");
@@ -172,36 +178,44 @@ export class PluginHostCoordinator {
         }),
       );
     }
-    const ready = this.#activate(spec.value, caller, activationEvent(call));
-    this.#slots.set(pluginId, { phase: "activating", ready });
-    return ready;
+    // `ready` is set right below, before anything else can see the slot.
+    const starting: Extract<Slot, { phase: "activating" }> = {
+      phase: "activating",
+      ready: Promise.resolve(ok()),
+    };
+    this.#slots.set(pluginId, starting);
+    starting.ready = this.#activate(spec.value, caller, activationEvent(call), starting);
+    return starting.ready;
   }
 
+  /**
+   * Activates a plugin for `slot`. When the slot is no longer the plugin's (the plugin was stopped
+   * meanwhile, and maybe activated again), the outcome changes nothing: no failure is counted, no
+   * later slot is touched, and a host this activation started is released unless a newer one took
+   * its place (M5-9).
+   */
   async #activate(
     spec: PluginHostSpec,
     caller: UserIdentity,
     event: string,
+    slot: Slot,
   ): Promise<Result<void, DomainError>> {
     const { pluginId } = spec;
-    const settle = (result: Result<void, DomainError>) => {
-      if (this.#slots.get(pluginId)?.phase === "activating") {
-        if (result.ok) {
-          this.#slots.set(pluginId, { phase: "active", lastUsed: this.#deps.clock.now(), inFlight: 0 });
-        } else {
-          this.#slots.delete(pluginId);
-        }
-      }
-      return result;
+    const current = () => this.#slots.get(pluginId) === slot;
+    const superseded = async (): Promise<Result<void, DomainError>> => {
+      if (this.#slots.get(pluginId) === undefined) await this.#stop(pluginId, "release");
+      return err(pluginError(pluginId, "The plugin was stopped while it started", "stopped"));
     };
     const hello = await this.#deps.pool.activate(spec);
+    if (!current()) return hello.ok ? superseded() : hello;
     if (!hello.ok) {
+      this.#slots.delete(pluginId);
       await this.#failure(pluginId, hello.error.message);
-      return settle(hello);
+      return hello;
     }
     const refusal = incompatibility(hello.value, this.#deps.offer);
     if (refusal !== undefined) {
       this.#deps.logger.warn("Plugin refused at the handshake", { pluginId, reason: refusal });
-      this.#slots.delete(pluginId);
       await this.#stop(pluginId, "release");
       await this.#deps.plugins.fail(pluginId, refusal);
       return err(domainError("PLUGIN_ERROR", refusal, { pluginId, reason: "handshake" }));
@@ -212,13 +226,14 @@ export class PluginHostCoordinator {
       caller: { userId: caller.id, displayName: caller.displayName },
       timeoutMs: this.#deps.limits.callTimeoutMs,
     });
+    if (!current()) return activated.ok ? superseded() : activated;
     if (!activated.ok) {
-      settle(activated);
       await this.#stop(pluginId, "kill");
       await this.#failure(pluginId, activated.error.message);
       return activated;
     }
-    return settle(ok(undefined));
+    this.#slots.set(pluginId, { phase: "active", lastUsed: this.#deps.clock.now(), inFlight: 0 });
+    return ok();
   }
 
   async #stop(pluginId: string, how: "release" | "kill"): Promise<void> {

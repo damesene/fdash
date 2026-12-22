@@ -163,6 +163,58 @@ describe("plugin host coordinator", () => {
     expect(waiting.ok ? undefined : waiting.error.details).toMatchObject({ reason: "restarting" });
   });
 
+  it("counts concurrent calls that time out on one hung host as one failure (M5-4)", async () => {
+    const { pool, manager, call } = await setup();
+    pool.behaviour = (request) => (request.call.method === "commands.invoke" ? "timeout" : ok(undefined));
+    const results = await Promise.all([call(), call(), call()]);
+    expect(results.map((result) => (result.ok ? undefined : result.error.details?.reason))).toEqual([
+      "timeout",
+      "timeout",
+      "timeout",
+    ]);
+    expect(pool.killed).toEqual(["echo"]);
+    expect(unwrap(await manager.get("echo")).status).toBe("enabled");
+    const waiting = await call();
+    expect(waiting.ok ? undefined : waiting.error.details).toMatchObject({
+      reason: "restarting",
+      retryAfterMs: 1_000,
+    });
+  });
+
+  it("leaves a later activation alone when an earlier one stopped during it fails (M5-9)", async () => {
+    const { clock, pool, call, coordinator } = await setup();
+    pool.deferActivations = true;
+    const first = call();
+    await settle();
+    await coordinator.stop("echo");
+    const second = call();
+    await settle();
+    pool.finishActivation(0, err(domainError("PLUGIN_ERROR", "load failed", { reason: "loadFailed" })));
+    expect((await first).ok).toBe(false);
+    pool.finishActivation(1);
+    expect((await second).ok).toBe(true);
+    expect(coordinator.isActive("echo")).toBe(true);
+    // No failure was counted, and the running host is still the coordinator's to stop when idle.
+    expect((await call()).ok).toBe(true);
+    clock.advance(IDLE_MS);
+    await coordinator.sweepIdle();
+    expect(pool.isRunning("echo")).toBe(false);
+  });
+
+  it("releases the host of an activation stopped while it started, without counting a failure", async () => {
+    const { pool, call, coordinator } = await setup();
+    pool.deferActivations = true;
+    const first = call();
+    await settle();
+    await coordinator.stop("echo");
+    pool.finishActivation(0);
+    expect(await first).toMatchObject({ ok: false, error: { details: { reason: "stopped" } } });
+    expect(pool.isRunning("echo")).toBe(false);
+    expect(coordinator.isActive("echo")).toBe(false);
+    pool.deferActivations = false;
+    expect((await call()).ok).toBe(true);
+  });
+
   it("does not count a host it stopped itself as a crash", async () => {
     const { pool, call, coordinator } = await setup();
     await call();
