@@ -35,6 +35,7 @@
   --color-danger: var(--fd-danger);
   --color-danger-fg: var(--fd-danger-fg);
   --color-backdrop: var(--fd-backdrop);
+  --color-drawer-scrim: var(--fd-drawer-scrim);
   --color-notice-bg: var(--fd-notice-bg);
   --color-folder-icon-fill: var(--fd-folder-icon-fill);
   --color-header-bg: var(--fd-header-bg);
@@ -162,6 +163,8 @@
     --fd-danger: light-dark(var(--fd-palette-red-800), var(--fd-palette-red-200));
     --fd-danger-fg: light-dark(var(--fd-palette-white), var(--fd-palette-red-950));
     --fd-backdrop: color-mix(in srgb, var(--fd-palette-black) 35%, transparent);
+    /* What shows of the content under a drawer (ui-kit `Drawer`), at full strength once it is open. */
+    --fd-drawer-scrim: var(--fd-backdrop);
     /* Controls, dialogs, menus and sheets. */
     --fd-surface: light-dark(var(--fd-palette-white), var(--fd-palette-gray-900));
     /* Hovered buttons and menu items: a veil over whatever surface they sit on. */
@@ -288,6 +291,8 @@
     --fd-dialog-wide-width: min(56rem, calc(100vw - var(--fd-screen-inset)));
     --fd-dialog-max-height: calc(100dvh - var(--fd-screen-inset));
     --fd-panel-width: min(40rem, calc(100vw - var(--fd-screen-inset)));
+    /* A drawer sliding in from the left (the phone's places drawer): most of the screen, never wider than a phone's. */
+    --fd-drawer-width: min(85vw, 26rem);
     --fd-job-card-width: min(24rem, calc(100vw - var(--fd-screen-inset)));
     /* The smallest height of a text field of several lines (a plugin form's list of texts). */
     --fd-text-area-height: 4.5rem;

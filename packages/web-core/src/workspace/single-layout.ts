@@ -1,9 +1,8 @@
 /**
  * The single layout's view of the workspace (brief 11.2 and 11.7 items 1 and 2). The model keeps
  * its two panels; the single layout shows them as one tab strip (the first panel's tabs, a
- * separator, the second panel's tabs) and as horizontally paged tabs framed by two phantom pages,
- * the places page ("Bookmarks") before the first tab and "New tab" after the last. Nothing here changes the panels'
- * structure, so switching back to the dual layout shows both panels as they were.
+ * separator, the second panel's tabs) and as horizontally paged tabs followed by the phantom
+ * "New tab" page. Nothing here changes the panels' structure, so switching back to the dual layout shows both panels as they were.
  */
 import type { NewTabStart } from "../layout/device-settings.ts";
 import {
@@ -52,41 +51,23 @@ export function stripNeighbour(workspace: WorkspaceState, step: number): string 
 }
 
 export type Page =
-  | { readonly kind: "places" }
-  | { readonly kind: "tab"; readonly tabId: string; readonly panel: PanelIndex }
-  | { readonly kind: "newTab" };
-
-/** What the pager shows besides the tabs: the phantom places page or the shown tab. */
-export interface PagerView {
-  readonly placesShown: boolean;
-}
-
-export const INITIAL_PAGER_VIEW: PagerView = { placesShown: false };
-
-/** The pager on its places page (a swipe, or `places.show` on the single layout). */
-export const PLACES_PAGER_VIEW: PagerView = { placesShown: true };
+  { readonly kind: "tab"; readonly tabId: string; readonly panel: PanelIndex } | { readonly kind: "newTab" };
 
 /**
- * The pages in order: the places page, every tab as in the strip, "New tab" (left out while the active
- * panel holds the most tabs it may, {@link canOpenTab}). While the places page is shown it has one
- * neighbour, the tab it was opened from (the shown tab), so leaving it by a swipe goes straight
- * back to that tab and never past the first tab on the way.
+ * The pages in order: every tab as in the strip, then "New tab" (left out while the active panel
+ * holds the most tabs it may, {@link canOpenTab}). The places view is not a page: it is a drawer
+ * over the shown tab (owner decision 2026-12-22, `drawer-swipe.ts`).
  */
-export function pages(workspace: WorkspaceState, view: PagerView = INITIAL_PAGER_VIEW): readonly Page[] {
-  if (view.placesShown) {
-    const shown = activeTab(workspace).id;
-    return [{ kind: "places" }, { kind: "tab", tabId: shown, panel: workspace.activePanel }];
-  }
+export function pages(workspace: WorkspaceState): readonly Page[] {
   const tabs = singleTabStrip(workspace).flatMap((item): Page[] => (item.kind === "tab" ? [item] : []));
   const newTab: Page[] = canOpenTab(workspace, workspace.activePanel) ? [{ kind: "newTab" }] : [];
-  return [{ kind: "places" }, ...tabs, ...newTab];
+  return [...tabs, ...newTab];
 }
 
-/** Index of the page in view: the places page while shown, else the shown tab. */
-export function currentPageIndex(workspace: WorkspaceState, view: PagerView): number {
-  if (view.placesShown) return 0;
+/** Index of the page in view: the shown tab. */
+export function currentPageIndex(workspace: WorkspaceState): number {
   const id = shownTabId(workspace);
-  return pages(workspace, view).findIndex((page) => page.kind === "tab" && page.tabId === id);
+  return pages(workspace).findIndex((page) => page.kind === "tab" && page.tabId === id);
 }
 
 /**
@@ -95,10 +76,9 @@ export function currentPageIndex(workspace: WorkspaceState, view: PagerView): nu
  */
 export function pagesToRender(
   workspace: WorkspaceState,
-  view: PagerView,
 ): readonly { readonly index: number; readonly page: Page }[] {
-  const all = pages(workspace, view);
-  const current = currentPageIndex(workspace, view);
+  const all = pages(workspace);
+  const current = currentPageIndex(workspace);
   return all.map((page, index) => ({ index, page })).filter(({ index }) => Math.abs(index - current) <= 1);
 }
 
@@ -111,35 +91,32 @@ export interface NewTabOptions {
 }
 
 /**
- * The pager snapped to page `index` of `pages(workspace, view)`: a tab becomes the shown (active) tab; the places page is shown
- * without changing tabs; "New tab" opens a tab in the active panel (a copy of the current folder
- * or the home root, per device setting) and shows it, so a new "New tab" page follows it.
+ * The pager snapped to page `index` of `pages(workspace)`: a tab becomes the shown (active) tab;
+ * "New tab" opens a tab in the active panel (a copy of the current folder or the home root, per
+ * device setting) and shows it, so a new "New tab" page follows it.
  */
 export function snapToPage(
   workspace: WorkspaceState,
   index: number,
   options: NewTabOptions,
-  view: PagerView = INITIAL_PAGER_VIEW,
-): { readonly actions: readonly WorkspaceAction[]; readonly view: PagerView } {
-  const page = pages(workspace, view)[index];
-  const shown = { placesShown: false };
+): readonly WorkspaceAction[] {
+  const page = pages(workspace)[index];
   switch (page?.kind) {
     case undefined:
-      return { actions: [], view: { placesShown: false } };
-    case "places":
-      return { actions: [], view: PLACES_PAGER_VIEW };
+      return [];
     case "tab":
-      return { actions: [{ type: "activateTab", tabId: page.tabId }], view: shown };
+      return [{ type: "activateTab", tabId: page.tabId }];
     case "newTab": {
       const location = options.newTabStart === "homeRoot" ? options.home : activeTab(workspace).location;
-      const action: WorkspaceAction = {
-        type: "openTab",
-        panel: workspace.activePanel,
-        id: options.newTabId(),
-        location,
-        defaults: options.tabDefaults,
-      };
-      return { actions: [action], view: shown };
+      return [
+        {
+          type: "openTab",
+          panel: workspace.activePanel,
+          id: options.newTabId(),
+          location,
+          defaults: options.tabDefaults,
+        },
+      ];
     }
   }
 }

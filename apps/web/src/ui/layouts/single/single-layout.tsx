@@ -1,19 +1,17 @@
-import {
-  activeTab,
-  canSwipeTabs,
-  INITIAL_PAGER_VIEW,
-  inSelectionMode,
-  snapToPage,
-} from "@fdash-app/web-core";
+import type { VfsPathDto } from "@fdash-app/contracts";
+import { activeTab, canSwipeTabs, inSelectionMode, snapToPage } from "@fdash-app/web-core";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
+import { PlacesView } from "../../places-view.tsx";
 import type { LayoutProps } from "../layout-props.ts";
 import { ShellFrame } from "../shell-frame.tsx";
 import { JobsLineButton, PanelStatusLine, statusLineMessages } from "../status-line-slot.tsx";
+import { usePlacesDrawerFinger } from "./drawer-finger.ts";
 import { JobsPanel } from "./jobs-panel.tsx";
 import { PhoneActionBar } from "./phone-action-bar.tsx";
 import { PhoneHeader } from "./phone-header.tsx";
 import { PhoneTabs } from "./phone-tabs.tsx";
+import { PlacesDrawer } from "./places-drawer.tsx";
 import { SingleWorkspace } from "./single-workspace.tsx";
 
 /**
@@ -21,32 +19,54 @@ import { SingleWorkspace } from "./single-workspace.tsx";
  * owner decision 2026-12-21), the shown tab's path bar and paged tabs and, from the bottom (owner decision 2026-12-21), the action bar, the low
  * status line (the count, or the app's message in its place, and the wide Jobs button at its end)
  * and the jobs row while something is pending, with the jobs panel rising from the top of those
- * two. Which page the pager shows (the phantom
- * "Bookmarks" page) the shell keeps (`usePagerView`), so `bookmarks.show` can turn it there.
+ * two. Over everything below the header slides the places drawer ("Bookmarks", owner decision
+ * 2026-12-22); whether it is open the shell keeps (`usePlacesDrawer`), so `places.show` can open it.
  */
 export function SingleLayout({ frame, header, workspace: model, bar, status, jobs }: LayoutProps) {
   const { t } = useTranslation();
   const { store, workspace, views, signals } = model;
-  const { view: pagerView, setView: setPagerView } = model.pager;
-  // The layout starts on the shown tab, never on a "Bookmarks" page left from before a switch.
-  useEffect(() => setPagerView(INITIAL_PAGER_VIEW), [setPagerView]);
+  const { open: placesOpen, setOpen: setPlacesOpen } = model.places;
+  // The layout starts on the shown tab, never under a drawer left open from before a switch.
+  useEffect(() => setPlacesOpen(false), [setPlacesOpen]);
+  const finger = usePlacesDrawerFinger(placesOpen, setPlacesOpen);
 
   const active = workspace.activePanel;
   const handlers = model.handlers(active);
   const activateTab = (tabId: string) => {
-    setPagerView(INITIAL_PAGER_VIEW);
+    setPlacesOpen(false);
     handlers.onActivateTab(tabId);
+  };
+  const openFromPlaces = (path: VfsPathDto) => {
+    setPlacesOpen(false);
+    model.openFolder(path);
   };
   return (
     <ShellFrame
       slots={frame}
+      below={(parts) => (
+        <PlacesDrawer
+          open={placesOpen}
+          onClose={() => setPlacesOpen(false)}
+          finger={finger}
+          viewportWidth={model.viewportWidth}
+          content={
+            <PlacesView
+              roots={model.roots}
+              onOpen={openFromPlaces}
+              sections={model.placesSections({ open: openFromPlaces, done: () => setPlacesOpen(false) })}
+            />
+          }
+        >
+          {parts}
+        </PlacesDrawer>
+      )}
       header={
         <PhoneHeader
           {...header}
           tabs={
             <PhoneTabs
               workspace={workspace}
-              placesShown={pagerView.placesShown}
+              placesOpen={placesOpen}
               roots={model.roots}
               onActivateTab={activateTab}
               onNewTab={handlers.onNewTab}
@@ -78,7 +98,6 @@ export function SingleLayout({ frame, header, workspace: model, bar, status, job
       <main className="min-h-0 min-w-0 flex-1">
         <SingleWorkspace
           workspace={workspace}
-          pagerView={pagerView}
           view={views[active]}
           roots={model.roots}
           formats={model.settings}
@@ -91,19 +110,13 @@ export function SingleLayout({ frame, header, workspace: model, bar, status, job
           onSubmitPath={handlers.onSubmitPath}
           onPathDone={handlers.onPathDone}
           onSnap={(index) => {
-            const outcome = snapToPage(
-              store.getState(),
-              index,
-              {
-                newTabId: store.newTabId,
-                tabDefaults: model.tabDefaults,
-                newTabStart: model.deviceSettings.newTabStart,
-                home: model.settings.homeFolder ?? null,
-              },
-              pagerView,
-            );
-            for (const action of outcome.actions) store.dispatch(action);
-            setPagerView(outcome.view);
+            const actions = snapToPage(store.getState(), index, {
+              newTabId: store.newTabId,
+              tabDefaults: model.tabDefaults,
+              newTabStart: model.deviceSettings.newTabStart,
+              home: model.settings.homeFolder ?? null,
+            });
+            for (const action of actions) store.dispatch(action);
           }}
           onPathMenu={(anchor) =>
             model.onMenu(anchor === undefined ? { kind: "path" } : { kind: "path", anchor })
@@ -115,17 +128,7 @@ export function SingleLayout({ frame, header, workspace: model, bar, status, job
           canSwipe={(dragging) =>
             canSwipeTabs({ selectionMode: inSelectionMode(activeTab(store.getState())), dragging })
           }
-          onOpenFolder={(path) => {
-            setPagerView(INITIAL_PAGER_VIEW);
-            model.openFolder(path);
-          }}
-          placesSections={model.placesSections({
-            open: (path) => {
-              setPagerView(INITIAL_PAGER_VIEW);
-              model.openFolder(path);
-            },
-            done: () => setPagerView(INITIAL_PAGER_VIEW),
-          })}
+          drawer={finger.finger}
           viewportWidth={model.viewportWidth}
         />
       </main>

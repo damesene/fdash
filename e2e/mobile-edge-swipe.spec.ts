@@ -4,8 +4,9 @@ import { writeManyFiles } from "./fixtures/work-root.ts";
 import { FdashApp } from "./pages/fdash-app.ts";
 
 /**
- * The edge swipe on a phone (the feature module `edge-swipe`, owner decision 2026-12-21): a swipe
- * to the right that starts in the left edge zone brings in the "Bookmarks" page from any tab.
+ * The edge swipe on a phone (the feature module `edge-swipe`, owner decisions 2026-12-21 and
+ * 2026-12-22): a swipe to the right that starts in the left edge zone pulls in the places drawer
+ * ("Bookmarks") over any tab.
  */
 
 test.beforeEach(() => {
@@ -36,52 +37,47 @@ async function openThreeTabs(app: FdashApp): Promise<void> {
   await app.single.expectFolder("src");
 }
 
-test("a swipe from the left edge opens the Bookmarks page from a middle and the last tab", async ({
-  page,
-}) => {
+test("a swipe from the left edge opens the drawer over a middle and the last tab", async ({ page }) => {
   const app = new FdashApp(page);
   await openThreeTabs(app);
   await app.single.swipeFromLeftEdge();
-  await app.single.expectPlacesPageShown(true);
-  await app.single.placesPage.expectGroup("Roots", ["media", "archive", "work"]);
-  // Tapping a tab leaves the page; the tabs are as they were.
+  await app.single.places.expectOpen(true);
+  await app.single.places.list.expectGroup("Roots", ["media", "archive", "work"]);
+  // Tapping a tab closes the drawer and shows that tab; the tabs are as they were.
   await app.single.tapTab("dst");
   await app.single.expectFolder("dst");
-  await app.single.expectPlacesPageShown(false);
+  await app.single.places.expectOpen(false);
   await app.single.expectTabNames(["many", "src", "dst", "Roots"]);
   await app.single.swipeFromLeftEdge();
-  await app.single.expectPlacesPageShown(true);
-  // Swiping left from it goes straight back to the tab it was opened from (owner bug report
-  // 2026-12-22; before, it showed the first tab).
-  await app.single.swipeLeft();
-  await expect(app.single.activeTab).toHaveAccessibleName("dst");
+  await app.single.places.expectOpen(true);
+  // Pushing it away shows the tab it was opened over, and no other on the way.
+  await app.single.places.swipeClosed();
+  await app.single.places.expectOpen(false);
+  await app.single.expectShownTabStays("dst");
 });
 
-test("the Bookmarks page follows a finger from the left edge, then opens or springs back", async ({
-  page,
-}) => {
+test("the drawer follows a finger from the left edge, then opens or springs back", async ({ page }) => {
   const app = new FdashApp(page);
   await openThreeTabs(app);
-  const width = app.viewportWidth();
-  // Past a quarter of the width: the page is drawn left of the tab, in step with the finger.
-  const far = await app.single.dragFromLeftEdge(0.4);
-  expect(far.bookmarksX).not.toBeNull();
-  expect(far.bookmarksX ?? 0).toBeGreaterThan(-width * 0.7);
-  expect(far.bookmarksX ?? 0).toBeLessThan(-width * 0.5);
+  // Past a quarter of its width: the drawer is drawn over the tab, in step with the finger.
+  const far = await app.single.places.dragFromLeftEdge(await app.single.listMiddleY(), 0.4);
+  expect(far.box).not.toBeNull();
+  const { x, width } = far.box ?? { x: 0, width: 0 };
+  expect(Math.abs(x - (far.moved - width))).toBeLessThan(width * 0.1);
   await far.release();
-  await app.single.expectPlacesPageShown(true);
-  // Less than a quarter, slowly: it springs back to the tab.
+  await app.single.places.expectOpen(true);
+  // Less than a quarter, slowly: it springs back, and the tab under it never changed.
   await app.single.tapTab("src");
   await app.single.expectFolder("src");
-  const short = await app.single.dragFromLeftEdge(0.15);
-  expect(short.bookmarksX).not.toBeNull();
+  const short = await app.single.places.dragFromLeftEdge(await app.single.listMiddleY(), 0.15);
+  expect(short.box).not.toBeNull();
   await short.release();
+  await app.single.places.expectOpen(false);
   await app.single.expectSettled();
   await expect(app.single.activeTab).toHaveAccessibleName("src");
-  await app.single.expectPlacesPageShown(false);
 });
 
-test("a swipe 1 px inside the left edge zone opens Bookmarks and 1 px outside turns the page", async ({
+test("a swipe 1 px inside the left edge zone opens the drawer and 1 px outside turns the page", async ({
   page,
 }) => {
   const app = new FdashApp(page);
@@ -89,11 +85,12 @@ test("a swipe 1 px inside the left edge zone opens Bookmarks and 1 px outside tu
   await app.single.tapTab("src");
   await app.single.expectFolder("src");
   await app.single.swipeFromEdge("left", LEFT_EDGE_SWIPE_PX - 1);
-  await app.single.expectSettled();
-  await app.single.expectPlacesPageShown(true);
+  await app.single.places.expectOpen(true);
   await app.single.tapTab("src");
   await app.single.expectFolder("src");
+  await app.single.places.expectOpen(false);
   await app.single.swipeFromEdge("left", LEFT_EDGE_SWIPE_PX + 1);
   await expect(app.single.activeTab).toHaveAccessibleName("many");
   await app.single.expectSettled();
+  await app.single.places.expectOpen(false);
 });

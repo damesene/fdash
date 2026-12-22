@@ -229,7 +229,7 @@ export const EN = {
   },
   single: {
     tabs: "Tabs",
-    placesPage: "Bookmarks",
+    placesDrawer: "Bookmarks",
   },
   drag: {
     copy_one: "Copy {{count}} item",

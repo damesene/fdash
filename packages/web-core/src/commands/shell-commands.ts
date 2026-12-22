@@ -12,8 +12,8 @@ export interface ShellCommandContext {
   readonly layout?: Layout;
   /** Opens the places view in a dialog. */
   readonly showPlaces: () => void;
-  /** Turns the single layout's pager to its places page (the same page a swipe reveals). */
-  readonly showPlacesPage: () => void;
+  /** Opens the single layout's places drawer (the same drawer a swipe pulls in). */
+  readonly showPlacesDrawer: () => void;
   /** Whether the settings loaded (they cannot be edited otherwise). */
   readonly settingsAvailable: boolean;
   readonly openSettings: () => void;
@@ -32,7 +32,7 @@ export const SHELL_COMMANDS: readonly Command<ShellCommandContext>[] = [
     titleKey: "commands.places.show",
     icon: "bookmarks",
     // Owner decision 2026-12-21: the phone shows the full-screen page, never a second dialog.
-    run: (context) => (context.layout === "single" ? context.showPlacesPage() : context.showPlaces()),
+    run: (context) => (context.layout === "single" ? context.showPlacesDrawer() : context.showPlaces()),
   },
   {
     id: "settings.open",

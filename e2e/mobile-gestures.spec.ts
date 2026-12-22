@@ -4,7 +4,7 @@ import { FdashApp } from "./pages/fdash-app.ts";
 
 /**
  * Brief 11.7 items 3, 4, 10 and 11 on a phone: the direction lock, the left edge zone (the swipe
- * from it to "Bookmarks" is the `edge-swipe` module's, `mobile-edge-swipe.spec.ts`), compact rows,
+ * from it to the places drawer is the `edge-swipe` module's, `mobile-edge-swipe.spec.ts`), compact rows,
  * 44 px touch targets
  * and a list that never scrolls sideways; presses on empty space act on nothing (M4 review W-1,
  * W-6) and the layout of the parts (W-3 to W-5).
@@ -52,20 +52,22 @@ test("a swipe from inside the screen on a middle tab turns to the previous tab",
   await openThreeTabs(app);
   await app.single.swipeRight();
   await expect(app.single.activeTab).toHaveAccessibleName("many");
-  await app.single.expectPlacesPageShown(false);
+  await app.single.places.expectOpen(false);
 });
 
-test("a swipe from the first tab opens the Bookmarks page from the edge and from inside", async ({
+test("a swipe to the right on the first tab opens the places drawer from the edge and from inside", async ({
   page,
 }) => {
   const app = new FdashApp(page);
   await openTwoTabs(app);
   await app.single.swipeFromLeftEdge();
-  await app.single.expectPlacesPageShown(true);
+  await app.single.places.expectOpen(true);
   await app.single.tapTab("many");
   await app.single.expectFolder("many");
+  await app.single.places.expectOpen(false);
   await app.single.swipeRight();
-  await app.single.expectPlacesPageShown(true);
+  await app.single.places.expectOpen(true);
+  await app.single.places.expectWidth();
 });
 
 test("a vertical scroll starting in the left edge zone scrolls the list and turns no page", async ({
@@ -94,7 +96,7 @@ test("a tap and a long-press on a row in the left edge zone select it as before"
   await app.single.longPressRowAtLeftEdge("b.txt");
   await app.single.expectSelected(["b.txt"]);
   await expect(app.single.activeTab).toHaveAccessibleName("src");
-  await app.single.expectPlacesPageShown(false);
+  await app.single.places.expectOpen(false);
 });
 
 test("a second finger during a swipe puts the page back, and tabs still turn it (M4-1)", async ({ page }) => {

@@ -15,9 +15,9 @@ import type { ReactNode } from "react";
 import type { Formatters } from "../../features/panel/format.ts";
 import type { PanelView } from "../../features/panel/use-panel-view.ts";
 import type { ActionBarState } from "../../features/shell/use-action-bar.ts";
-import type { PagerViewState } from "../../features/shell/use-pager-view.ts";
 import type { PanelHandlers } from "../../features/shell/use-panel-handlers.ts";
 import type { usePanelSignals } from "../../features/shell/use-panel-signals.ts";
+import type { PlacesDrawerState } from "../../features/shell/use-places-drawer.ts";
 import type { RunExtra } from "../../features/shell/use-shell-context.ts";
 import type { WorkspaceStore } from "../../features/workspace/workspace-store.ts";
 import type { ListGestureListener, ListOverlayProps, PlacesSectionProps } from "../../modules/index.ts";
@@ -125,8 +125,8 @@ interface WorkspaceModel {
   /** What feature modules draw over the shown list of a phone's pages (the pull spinner). */
   readonly listOverlay: (props: ListOverlayProps) => ReactNode;
   readonly signals: ReturnType<typeof usePanelSignals>;
-  /** Which page the single layout's pager shows besides the tabs (the places page). */
-  readonly pager: PagerViewState;
+  /** Whether the single layout's places drawer is open. */
+  readonly places: PlacesDrawerState;
   readonly listEvents: (panel: PanelIndex) => ListEvents;
   readonly onLongPress: () => void;
   readonly handlers: (panel: PanelIndex) => PanelHandlers;

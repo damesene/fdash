@@ -34,7 +34,7 @@ describe("the module registry", () => {
       menus: [],
       jobActions: [],
       pluginCommandGroups: [],
-      swipeTargets: [],
+      drawerSwipes: [],
       webManifest: {},
     });
     const off = composeModules({
@@ -50,7 +50,7 @@ describe("the module registry", () => {
       menus: [],
       jobActions: [],
       pluginCommandGroups: [],
-      swipeTargets: [],
+      drawerSwipes: [],
       webManifest: {},
     });
     expect(DEFAULT_DESKTOP_KEYMAP["probe.run"]).toBeUndefined();

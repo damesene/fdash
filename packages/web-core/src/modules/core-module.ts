@@ -67,13 +67,11 @@ export interface JobActionContribution {
 export type PluginCommandGroups = (plugins: readonly PluginDto[]) => ReadonlyMap<string, CommandGroup>;
 
 /**
- * The page a swipe of the single layout's pager brings in instead of the left neighbour, for the
- * swipe as it begins (`swipeStandIn`); `null`: the neighbour, as usual.
+ * Whether a swipe to the right on the single layout's pager, as it begins on page `current`, pulls
+ * in the places drawer instead of turning to the previous tab (`swipeOpensDrawer`; on the first
+ * tab it always does).
  */
-export type PageSwipeTarget = (swipe: {
-  readonly current: number;
-  readonly fromLeftEdge: boolean;
-}) => number | null;
+export type DrawerSwipe = (swipe: { readonly current: number; readonly fromLeftEdge: boolean }) => boolean;
 
 /** Top-level members of a web app manifest, as plain JSON. */
 export type WebManifestMembers = Readonly<Record<string, unknown>>;
@@ -87,7 +85,7 @@ export interface CoreModule {
   readonly menus?: readonly MenuContribution[];
   readonly jobActions?: readonly JobActionContribution[];
   readonly pluginCommandGroups?: PluginCommandGroups;
-  readonly swipeTarget?: PageSwipeTarget;
+  readonly drawerSwipe?: DrawerSwipe;
   /**
    * Members the module adds to the web app manifest (`share_target`, for example). The manifest is
    * generated when the app is built (`apps/web/vite.config.ts`), so they reach the browser only

@@ -48,7 +48,8 @@ export interface GestureState {
   readonly dragging: boolean;
   /**
    * A finger started within {@link LEFT_EDGE_SWIPE_PX} of the left screen edge: a swipe of it
-   * may bring in another page (`swipeStandIn`; the `edge-swipe` module: "Bookmarks" from any tab); anything else it does is as elsewhere.
+   * to the right may pull in the places drawer (`swipeOpensDrawer`; the `edge-swipe` module: from any
+   * tab); anything else it does is as elsewhere.
    */
   readonly fromLeftEdge: boolean;
 }

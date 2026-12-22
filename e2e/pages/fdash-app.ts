@@ -272,8 +272,8 @@ export class FdashApp {
   }
 
   /**
-   * The places view (roots and what modules add) opened with its key (Alt+B): a dialog in the dual layout; on a phone the full-screen
-   * first page of the pager, never a dialog (owner decision 2026-12-21).
+   * The places view (roots and what modules add) opened with its key (Alt+B): a dialog in the dual
+   * layout; on a phone the drawer that slides in from the left (owner decision 2026-12-22).
    */
   async openPlaces(): Promise<PlacesList> {
     await this.press("Alt+B");
@@ -287,11 +287,8 @@ export class FdashApp {
       await expect(dialog).toBeVisible();
       return new PlacesList(dialog);
     }
-    await expect(dialog).toBeHidden();
-    const shown = this.single.placesPage;
-    await expect(shown.scope).toBeVisible();
-    await this.single.expectSettled();
-    return new PlacesList(shown.scope, (target) => this.single.touch.tap(target));
+    await this.single.places.expectOpen(true);
+    return this.single.places.list;
   }
 
   /** The application shell, identified by its main heading. */

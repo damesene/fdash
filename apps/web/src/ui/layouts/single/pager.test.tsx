@@ -5,10 +5,10 @@ import { Pager } from "./pager.tsx";
 
 afterEach(cleanup);
 
-/** Brings in page 1 for a swipe from the left edge zone, as a module may. */
-const toPageOne = [({ fromLeftEdge }: { readonly fromLeftEdge: boolean }) => (fromLeftEdge ? 1 : null)];
+/** Claims a swipe from the left edge zone for the drawer, as a module may. */
+const fromEdge = [({ fromLeftEdge }: { readonly fromLeftEdge: boolean }) => fromLeftEdge];
 
-function pager(current: number) {
+function pager(current: number, pulls: string[] = []) {
   return (
     <Pager
       count={6}
@@ -17,12 +17,16 @@ function pager(current: number) {
       renderPage={(index) => <button type="button">Page {index}</button>}
       gestures={{ viewportWidth: () => 400, canSwipe: () => true }}
       onSnap={() => undefined}
-      swipeTargets={toPageOne}
+      drawer={{
+        move: (dx) => pulls.push(`move ${dx}`),
+        end: (dx, velocity) => pulls.push(`end ${dx} ${velocity}`),
+      }}
+      drawerSwipes={fromEdge}
     />
   );
 }
 
-/** Puts a finger down at `x` on the page in view and moves it 60 px to the right (no lift). */
+/** Puts a finger down at `x` on the page in view, moves it 60 px to the right and lifts it. */
 function dragRight(element: Element, x: number) {
   const send = (type: string, at: number, time: number) => {
     // The touches bubble from the page to the pager, which tracks them.
@@ -35,6 +39,7 @@ function dragRight(element: Element, x: number) {
     send("touchstart", x, 0);
     send("touchmove", x + 30, 10);
     send("touchmove", x + 60, 20);
+    send("touchend", x + 60, 30);
   });
 }
 
@@ -48,16 +53,25 @@ describe("Pager", () => {
     expect(rendered).toEqual(["Page 1", "Page 2", "Page 3"]);
   });
 
-  it("draws the page a swipe target names left of the page in view during that swipe", () => {
-    render(pager(3));
-    dragRight(screen.getByRole("button", { name: "Page 3" }), 5);
-    expect(renderedPages()).toEqual(["Page 1", "Page 3", "Page 4"]);
+  it("moves the drawer, not the pages, for a swipe to the right on the first page", () => {
+    const pulls: string[] = [];
+    render(pager(0, pulls));
+    dragRight(screen.getByRole("button", { name: "Page 0" }), 100);
+    expect(pulls[0]).toMatch(/^move /);
+    expect(pulls.at(-1)).toMatch(/^end 60 /);
+    expect(renderedPages()).toEqual(["Page 0", "Page 1"]);
   });
 
-  it("keeps the previous tab left of the page in view during a swipe no target sends further", () => {
-    render(pager(3));
+  it("moves the drawer for a swipe a module claims, and turns pages for any other", () => {
+    const pulls: string[] = [];
+    const { unmount } = render(pager(3, pulls));
+    dragRight(screen.getByRole("button", { name: "Page 3" }), 5);
+    expect(pulls.at(-1)).toMatch(/^end 60 /);
+    unmount();
+    const none: string[] = [];
+    render(pager(3, none));
     dragRight(screen.getByRole("button", { name: "Page 3" }), 100);
-    expect(renderedPages()).toEqual(["Page 2", "Page 3", "Page 4"]);
+    expect(none).toEqual([]);
   });
 
   it("keeps the neighbours out of reach: hidden from assistive technology and inert", () => {

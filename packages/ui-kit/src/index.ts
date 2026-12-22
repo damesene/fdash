@@ -39,6 +39,7 @@ export { DetailList, type DetailListProps } from "./detail-list.tsx";
 export { Dialog, type DialogProps } from "./dialog.tsx";
 export type { DialogSlots } from "./dialog-frame.tsx";
 export { DragBadge, type DragBadgeMode, type DragBadgeProps } from "./drag-badge.tsx";
+export { Drawer, type DrawerProps } from "./drawer.tsx";
 export { edgeScrollStep } from "./edge-scroll.ts";
 export {
   EMBEDDED_HOST,
