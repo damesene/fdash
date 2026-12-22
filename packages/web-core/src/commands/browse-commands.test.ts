@@ -141,6 +141,21 @@ describe("browse commands", () => {
     expect(opened).toEqual([]);
   });
 
+  it("Download applies to one file only: a marked file, never a folder or several items", async () => {
+    const { run, registry, downloaded, context } = setup();
+    context().dispatch({ type: "navigate", location: movies });
+    await run("cursor.last");
+    context().dispatch({ type: "select", names: ["a.mkv", "b.mkv"], mode: "replace" });
+    expect(registry.isEnabled("entry.download", context())).toBe(false);
+    context().dispatch({ type: "select", names: ["b.mkv"], mode: "replace" });
+    await run("entry.download");
+    expect(downloaded).toEqual([{ rootId: "media", segments: ["Movies", "b.mkv"] }]);
+    context().dispatch({ type: "select", names: [], mode: "replace" });
+    context().dispatch({ type: "navigate", location: { rootId: "media", segments: [] } });
+    context().dispatch({ type: "setCursor", name: "Movies" });
+    expect(registry.isEnabled("entry.download", context())).toBe(false);
+  });
+
   it("downloads a file opened with Enter", async () => {
     const { run, opened, context } = setup();
     context().dispatch({ type: "navigate", location: movies });

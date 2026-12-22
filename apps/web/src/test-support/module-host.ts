@@ -8,7 +8,7 @@ import { iconOf } from "../ui/command-icon.ts";
 /**
  * A module's host for tests: the store, `run`, `focusList` and `notify` doing nothing unless given,
  * `newId` answering `new-id`,
- * `t` returning the key, every command enabled, no jobs, and the core (`client`, also behind the
+ * `t` returning the key, every command enabled, no jobs, no plugins, `download` doing nothing, and the core (`client`, also behind the
  * per-user data, with its own query cache, `queryClient`).
  */
 export function testModuleHost(
@@ -31,5 +31,7 @@ export function testModuleHost(
     client: (parts.client ?? {}) as CoreClient,
     jobs: parts.jobs ?? (() => []),
     reloadJobs: parts.reloadJobs ?? (() => undefined),
+    plugins: parts.plugins ?? (() => []),
+    download: parts.download ?? (() => undefined),
   };
 }

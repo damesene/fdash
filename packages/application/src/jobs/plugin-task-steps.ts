@@ -1,5 +1,6 @@
 import {
   type DomainError,
+  type DownloadRun,
   domainError,
   err,
   type Job,
@@ -11,7 +12,7 @@ import {
 import type { PluginTaskSupport } from "../plugins/plugin-tasks.ts";
 import type { PluginTaskOutput } from "../plugins.ts";
 import type { Logger } from "../ports/logger.ts";
-import type { PlanPluginsLaunch, PluginTaskLaunch } from "../ports/worker-pool.ts";
+import type { DownloadLaunch, PlanPluginsLaunch, PluginTaskLaunch } from "../ports/worker-pool.ts";
 
 /**
  * What a plugin task's worker needs before it starts (OQ-5): its plugin, readable roots and caller.
@@ -52,8 +53,38 @@ export async function preparePlanPlugins(
   job: Job,
   deps: { readonly pluginTasks?: PluginTaskSupport | undefined },
 ): Promise<Result<PlanPluginsLaunch | undefined, DomainError>> {
-  if (job.kind !== "plan" || deps.pluginTasks === undefined) return ok(undefined);
+  if ((job.kind !== "plan" && job.kind !== "download") || deps.pluginTasks === undefined)
+    return ok(undefined);
   return deps.pluginTasks.preparePlan(job);
+}
+
+/**
+ * What a download job's worker runs (ADR-0033): the plugins of its plan (`planned`: the job with
+ * its one plugin operation as plan), its operation marked as the `download` output kind.
+ */
+export async function prepareDownload(
+  planned: Job,
+  run: DownloadRun,
+  deps: { readonly pluginTasks?: PluginTaskSupport | undefined },
+): Promise<Result<DownloadLaunch, DomainError>> {
+  const launch = await preparePlanPlugins(planned, deps);
+  if (!launch.ok) return launch;
+  if (launch.value === undefined) {
+    return err(
+      domainError("UNSUPPORTED", "This fdash does not run plugin operations", { jobId: planned.id }),
+    );
+  }
+  return ok({
+    run,
+    plugins: {
+      ...launch.value,
+      plugins: launch.value.plugins.map((plugin) =>
+        plugin.plugin.pluginId === run.pluginId
+          ? { ...plugin, operationOutputs: { ...plugin.operationOutputs, [run.operationId]: "download" } }
+          : plugin,
+      ),
+    },
+  });
 }
 
 /**

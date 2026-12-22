@@ -206,3 +206,21 @@ recommendation with confidence, the default used if unanswered, and how hard it 
   rule says; the generated manifest is one Vite plugin.
 - **Default without an answer:** unchanged (the feature stays where it is) until the owner picks.
 - **Cost of change later:** low for B or C, medium for A.
+
+## OQ-10: Zip downloads deflate already compressed files
+
+- **What and why:** a folder download through the zip plugin's `pack` deflates every file
+  (ADR-0033, "Measured throughput"): 31 MiB/s on incompressible data on the development machine,
+  against about 260 MiB/s for the streams alone. Photos and videos, the usual content, are already
+  compressed, so deflate costs time and gains nothing. The fix belongs to the zip plugin, not the
+  core.
+- **Options:**
+  - A. The zip plugin stores entries whose extension names a compressed type (jpg, png, mp4, mkv,
+    zip, ...). Pros: simple, near store-mode speed for media folders. Cons: a list to keep.
+  - B. The plugin deflates a first block and stores the entry when it does not shrink. Pros: no
+    list, catches every incompressible file. Cons: the entry's method must be decided before its
+    data is written, so the first block is held back; a little more code.
+  - C. Keep deflating everything.
+- **Recommendation:** A, confidence medium; B later if users download unusual formats.
+- **Default without an answer:** C (unchanged plugin).
+- **Cost of change later:** low (the zip plugin only; no contract changes).

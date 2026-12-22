@@ -4,15 +4,26 @@
  * decided here and tested without React. Cursor, selection and tab strip commands live in their
  * own modules and are listed here in the same order as before.
  */
-import { isFolder } from "../listing/listing-view.ts";
+import { isFolder, type Row } from "../listing/listing-view.ts";
+import { targetRows } from "../listing/target-rows.ts";
 import { activeTab, type PanelIndex } from "../workspace/workspace-state.ts";
-import { type BrowseCommand, cursorRow } from "./browse-context.ts";
+import { type BrowseCommand, type BrowseContext, cursorRow, rows } from "./browse-context.ts";
 import { variant } from "./command-look.ts";
 import { CURSOR_COMMANDS, SELECTION_COMMANDS } from "./cursor-commands.ts";
 import { go, goParent, navigateIn } from "./navigation.ts";
 import { TAB_STRIP_COMMANDS } from "./tab-strip-commands.ts";
 
 const otherPanel = (panel: PanelIndex): PanelIndex => (panel === 0 ? 1 : 0);
+
+/**
+ * The one file Download acts on: the only marked row, else the cursor's (the menu's scope). A
+ * folder or several items are downloaded as one file by a module (ADR-0033), never here.
+ */
+function downloadable(context: BrowseContext): Row | undefined {
+  const targets = targetRows(activeTab(context.workspace), rows(context), context.menuScope);
+  const [row] = targets;
+  return targets.length === 1 && row?.kind === "file" ? row : undefined;
+}
 
 const SORT_ICONS = { name: "sortName", ext: "sortExt", size: "sortSize", mtime: "sortDate" } as const;
 
@@ -84,10 +95,10 @@ export const BROWSE_COMMANDS: readonly BrowseCommand[] = [
     id: "entry.download",
     titleKey: "commands.entry.download",
     icon: "download",
-    isEnabled: (context) => cursorRow(context)?.kind === "file",
+    isEnabled: (context) => downloadable(context) !== undefined,
     run: (context) => {
-      const row = cursorRow(context);
-      if (row?.kind === "file") context.downloadFile(row.path);
+      const row = downloadable(context);
+      if (row !== undefined) context.downloadFile(row.path);
     },
   },
   {

@@ -1,6 +1,7 @@
 export type { CoreEvent, CoreEventType } from "./events.ts";
 export { IdempotencyCache, type IdempotencyCacheOptions } from "./idempotency/idempotency-cache.ts";
 export type { InstanceConfig } from "./instance-config.ts";
+export { DOWNLOAD_CLAIM_MS } from "./jobs/download-jobs.ts";
 export {
   JobCoordinator,
   type JobCoordinatorDeps,
@@ -86,6 +87,7 @@ export type {
   PluginAction,
   PluginCommandContext,
   PluginCommandDeclaration,
+  PluginDownloadRole,
   PluginOperationDeclaration,
   PluginPendingChange,
   PluginPlanDraft,
@@ -122,6 +124,7 @@ export {
   type ViewMode,
 } from "./settings.ts";
 export type { CreateUploadOutcome } from "./use-cases/create-upload-job.ts";
+export type { DownloadRequest } from "./use-cases/download-jobs.ts";
 export type { DraftMode } from "./use-cases/drafts.ts";
 export type { JobView } from "./use-cases/job-deps.ts";
 export { ListRoots } from "./use-cases/list-roots.ts";

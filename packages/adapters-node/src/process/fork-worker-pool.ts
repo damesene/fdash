@@ -68,6 +68,7 @@ export class ForkWorkerPool implements WorkerPool {
   ): Result<WorkerHandle, DomainError> {
     const { job } = request;
     if (job.kind === "pluginTask") return this.#startPluginTask(request, listener);
+    if (job.kind === "download") return this.#startDownload(request, listener);
     if (job.plan === undefined) {
       return err(domainError("UNSUPPORTED", "Only plan jobs run in workers yet", { jobId: job.id }));
     }
@@ -103,6 +104,29 @@ export class ForkWorkerPool implements WorkerPool {
       const root = this.#options.describeRoot(rootId);
       if (root !== undefined)
         roots.push({ ...root, capabilities: { ...root.capabilities, writable: false } });
+    }
+    return this.#spawn(request, roots, listener);
+  }
+
+  /**
+   * A download (ADR-0033): the worker gets the roots of the items it packs, never as writable (it
+   * writes nothing), and runs the plugin operation in a sandbox process of its own.
+   */
+  #startDownload(
+    request: WorkerStartRequest,
+    listener: (event: WorkerEvent) => void,
+  ): Result<WorkerHandle, DomainError> {
+    const { job, download } = request;
+    if (download === undefined || this.#options.pluginTasks === undefined) {
+      return err(domainError("UNSUPPORTED", "This fdash does not run downloads", { jobId: job.id }));
+    }
+    const roots: WorkerRoot[] = [];
+    for (const rootId of new Set(download.run.sources.map((source) => source.rootId))) {
+      const root = this.#options.describeRoot(rootId);
+      if (root === undefined) {
+        return err(domainError("NOT_FOUND", `Unknown root '${rootId}'`, { jobId: job.id, rootId }));
+      }
+      roots.push({ ...root, capabilities: { ...root.capabilities, writable: false } });
     }
     return this.#spawn(request, roots, listener);
   }

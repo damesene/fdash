@@ -34,8 +34,16 @@ describe("scheduleMaintenance", () => {
           prunedJobs: number;
           expiredDrafts: number;
           stalledUploads: number;
+          unclaimedDownloads: number;
         }>((resolve) => {
-          release = () => resolve({ expiredPlans: 0, prunedJobs: 0, expiredDrafts: 0, stalledUploads: 0 });
+          release = () =>
+            resolve({
+              expiredPlans: 0,
+              prunedJobs: 0,
+              expiredDrafts: 0,
+              stalledUploads: 0,
+              unclaimedDownloads: 0,
+            });
         });
       },
     };

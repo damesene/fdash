@@ -376,7 +376,7 @@ export const MountInfoSchema = z.object({
 });
 
 /** JSON form of {@link OutputKind}. */
-export const OutputKindSchema = z.enum(["file", "directory"]);
+export const OutputKindSchema = z.enum(["file", "directory", "download"]);
 
 /** JSON form of {@link OperationRequest}. */
 export const OperationRequestSchema = z.object({

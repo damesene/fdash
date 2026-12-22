@@ -159,6 +159,19 @@ const OperationContributionSchema = z.strictObject({
    */
   output: z.enum(["file", "directory"]),
   form: FormSchemaSchema.optional(),
+  /**
+   * The download role (ADR-0033): the operation packs its inputs into one file of this type, which
+   * the core streams to a browser ("Download" on a folder or several items). Only with `output:
+   * "file"`; the plugin names the capability `operation.download` in `requires` or `uses`.
+   * `label` names the format in "Download as…", `extension` (`.zip`) ends the file name.
+   */
+  download: z
+    .strictObject({
+      label: z.string().min(1).max(64),
+      extension: FileExtensionSchema,
+      mime: MimeTypeSchema,
+    })
+    .optional(),
 });
 
 /**

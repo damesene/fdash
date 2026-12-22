@@ -114,6 +114,7 @@ export const EN = {
       rename: "Rename · {{what}}",
       newFolder: "New folder · {{what}}",
       upload: "Upload · {{what}}",
+      download: "Download · {{what}}",
       plugin: "{{title}} · {{what}}",
     },
     long: {
@@ -124,6 +125,7 @@ export const EN = {
       newFolder_one: "Create folder {{what}}",
       newFolder_other: "Create {{count}} folders in {{target}}",
       upload: "Upload {{what}} to {{target}}",
+      download: "Download {{what}} as {{fileName}}",
     },
   },
   clipboard: {
@@ -549,6 +551,8 @@ export const EN = {
     WORKER_UNRESPONSIVE: "The job's worker process stopped responding.",
     PROTOCOL_ERROR: "fdash parts could not understand each other; reload the page.",
     PLAN_EXPIRED: "The prepared action expired; start it again.",
+    DOWNLOAD_INTERRUPTED:
+      "The download stopped: the browser did not fetch it or fdash restarted; download it again.",
     UPLOAD_INTERRUPTED:
       "The upload stopped: the browser stopped sending or fdash restarted; upload the files again.",
     network: "fdash cannot be reached; check the connection.",

@@ -1,4 +1,5 @@
 import {
+  createDownloadJob,
   createPlan,
   createPlanJob,
   createUploadJob,
@@ -51,6 +52,7 @@ describe("Maintenance", () => {
       jobs,
       scheduler: coordinator,
       uploads: coordinator.uploads,
+      downloads: coordinator.downloads,
       clock,
       logger: new RecordingLogger(),
       jobRetentionMs: 30 * DAY,
@@ -95,13 +97,40 @@ describe("Maintenance", () => {
       const job = unwrap(createUploadJob({ id: id as JobId, ownerId: OWNER_USER_ID, run, now: clock.now() }));
       return coordinator.uploads.startUpload(job, run);
     };
+    // A download its browser never fetched fails; a fresh one waits on.
+    const download = (id: string) => {
+      const run = {
+        pluginId: "archive-zip",
+        operationId: "pack",
+        sources: [unwrap(VfsPath.parseText("/media/photos"))],
+        fileName: unwrap(parseEntryName("photos.zip")),
+        mime: "application/zip",
+      };
+      const job = unwrap(
+        createDownloadJob({ id: id as JobId, ownerId: OWNER_USER_ID, run, now: clock.now() }),
+      );
+      return coordinator.downloads.createDownload(job, run);
+    };
     unwrap(await upload("stalled-upload"));
+    unwrap(await download("unclaimed-download"));
     clock.advance(UPLOAD_IDLE_MS);
     unwrap(await upload("fresh-upload"));
+    unwrap(await download("fresh-download"));
     clock.advance(2000);
     await plans.put(plan("fresh-plan"), OWNER_USER_ID);
     const report = await maintenance.run();
-    expect(report).toEqual({ expiredPlans: 1, prunedJobs: 3, expiredDrafts: 1, stalledUploads: 1 });
+    expect(report).toEqual({
+      expiredPlans: 1,
+      prunedJobs: 3,
+      expiredDrafts: 1,
+      stalledUploads: 1,
+      unclaimedDownloads: 1,
+    });
+    expect(unwrap(await jobs.get("unclaimed-download" as JobId))).toMatchObject({
+      status: "failed",
+      error: { code: "DOWNLOAD_INTERRUPTED", details: { reason: "notFetched" } },
+    });
+    expect(unwrap(await jobs.get("fresh-download" as JobId)).status).toBe("queued");
     expect(unwrap(await jobs.get("stalled-upload" as JobId))).toMatchObject({
       status: "failed",
       error: { code: "UPLOAD_INTERRUPTED", details: { reason: "stalled" } },
@@ -122,6 +151,8 @@ describe("Maintenance", () => {
         "recent-draft",
         "recent-succeeded",
         "stalled-upload",
+        "unclaimed-download",
+        "fresh-download",
         "fresh-upload",
       ].sort(),
     );

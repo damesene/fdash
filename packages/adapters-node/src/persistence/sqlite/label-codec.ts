@@ -21,6 +21,8 @@ const StoredLabelSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("newFolder"), items: StoredItemsSchema, target: VfsPathSchema }),
   // Version 2: upload jobs (ADR-0029).
   z.object({ kind: z.literal("upload"), items: StoredItemsSchema, target: VfsPathSchema }),
+  // Version 3: download jobs (ADR-0033).
+  z.object({ kind: z.literal("download"), items: StoredItemsSchema, fileName: PathSegmentSchema }),
   z.object({
     kind: z.literal("plugin"),
     pluginId: z.string(),
@@ -34,10 +36,12 @@ const StoredLabelSchema = z.discriminatedUnion("kind", [
 const LABEL_FORMAT = defineVersionedFormat({
   name: "job-label",
   schema: StoredLabelSchema,
-  currentVersion: 2,
+  currentVersion: 3,
   migrations: {
     // 1 -> 2: the `upload` kind is new; every label of version 1 reads as it is.
     1: (document) => document,
+    // 2 -> 3: the `download` kind is new; every label of version 2 reads as it is.
+    2: (document) => document,
   },
 });
 

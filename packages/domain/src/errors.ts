@@ -22,6 +22,8 @@ export const DOMAIN_ERROR_CODES = [
   "PLAN_EXPIRED",
   /** An upload job ended because its bytes stopped coming: the browser went away or fdash restarted (ADR-0029). */
   "UPLOAD_INTERRUPTED",
+  /** A download job ended because its browser request is gone: fdash restarted, or it was never fetched (ADR-0033). */
+  "DOWNLOAD_INTERRUPTED",
 ] as const;
 
 export type DomainErrorCode = (typeof DOMAIN_ERROR_CODES)[number];

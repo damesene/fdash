@@ -280,5 +280,7 @@ export function useShellContext(deps: ShellContextDeps) {
     plugins,
     viewers,
     runOnFile,
+    /** Has the browser download a URL (feature modules' downloads). */
+    download: platform.download.bind(platform),
   };
 }

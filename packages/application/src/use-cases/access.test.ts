@@ -1,4 +1,5 @@
 import {
+  createDownloadJob,
   createDraftJob,
   createPlan,
   createPlanJob,
@@ -49,6 +50,7 @@ const FINISHED_JOB = "job-finished";
 const FAILED_JOB = "job-failed";
 const DRAFT_JOB = "job-draft";
 const UPLOAD_JOB = "job-upload";
+const DOWNLOAD_JOB = "job-download";
 const PLUGIN = "checksum";
 const NEW_PACKAGE = "new.fdash-plugin";
 const STAGED_TOKEN = "staged-token-0001";
@@ -128,6 +130,16 @@ const PROBES: Record<keyof UseCases, Probe> = {
         })(),
       ),
     ),
+  createDownloadJob: async (useCases) =>
+    denied(
+      await useCases.createDownloadJob.execute(OWNER_IDENTITY, {
+        sources: [file],
+        pluginId: PLUGIN,
+        operationId: "pack",
+      }),
+    ),
+  openDownload: async (useCases) =>
+    denied(await useCases.openDownload.execute(OWNER_IDENTITY, DOWNLOAD_JOB as JobId)),
   discardJob: async (useCases) =>
     denied(await useCases.discardJob.execute(OWNER_IDENTITY, FINISHED_JOB as JobId)),
   clearFinishedJobs: async (useCases) => {
@@ -265,6 +277,21 @@ async function build(decision: "allow" | "deny") {
       upload,
     ),
   );
+  const download = {
+    pluginId: PLUGIN,
+    operationId: "pack",
+    sources: [file],
+    fileName: "a.txt.zip" as never,
+    mime: "application/zip",
+  };
+  unwrap(
+    await jobDeps.downloads.createDownload(
+      unwrap(
+        createDownloadJob({ id: DOWNLOAD_JOB as JobId, ownerId: OWNER_IDENTITY.id, run: download, now: 0 }),
+      ),
+      download,
+    ),
+  );
   const userDataKeys = [
     { key: "notes", shape: "document" as const },
     { key: "sets", shape: "collection" as const },
@@ -286,6 +313,14 @@ async function build(decision: "allow" | "deny") {
             commands: [
               { id: COMMAND, title: "SHA-256", placements: ["contextMenu"], keys: [], variants: [] },
             ],
+            operations: [
+              {
+                id: "pack",
+                title: "Pack",
+                output: "file",
+                download: { label: "Zip archive", extension: ".zip", mime: "application/zip" },
+              },
+            ],
             viewers: [
               {
                 id: `${PLUGIN}.view`,
@@ -299,6 +334,7 @@ async function build(decision: "allow" | "deny") {
             ],
           },
           permissions: { fs: "read", network: [] },
+          capabilities: { requires: [], uses: ["operation.download"] },
         }),
       ),
     ]),

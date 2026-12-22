@@ -45,11 +45,19 @@ export class TaskFiles {
   readonly #scope: FileScope;
   readonly #openStream: OpenStream;
   readonly #signal: AbortSignal;
+  readonly #counted: ((bytes: number) => void) | undefined;
 
-  constructor(scope: FileScope, openStream: OpenStream, signal: AbortSignal) {
+  /** `counted` hears the bytes of every file read, as they are read. */
+  constructor(
+    scope: FileScope,
+    openStream: OpenStream,
+    signal: AbortSignal,
+    counted?: (bytes: number) => void,
+  ) {
     this.#scope = scope;
     this.#openStream = openStream;
     this.#signal = signal;
+    this.#counted = counted;
   }
 
   async stat(path: pluginRuntime.VfsPath): Promise<pluginRuntime.Entry> {
@@ -81,7 +89,9 @@ export class TaskFiles {
     );
     if (!source.ok) throw new RuntimeFailure(toRuntimeError(source.error));
     const stream = this.#openStream();
-    void pumpToStream(source.value, stream, () => this.#signal.aborted);
+    const counted = this.#counted;
+    const bytes = counted === undefined ? source.value : counting(source.value, counted);
+    void pumpToStream(bytes, stream, () => this.#signal.aborted);
     return stream.id;
   }
 
@@ -91,6 +101,16 @@ export class TaskFiles {
     const provider = await this.#scope(at.value);
     if (!provider.ok) throw new RuntimeFailure(toRuntimeError(provider.error));
     return { provider: provider.value, at: at.value };
+  }
+}
+
+async function* counting(
+  source: AsyncIterable<Uint8Array>,
+  counted: (bytes: number) => void,
+): AsyncGenerator<Uint8Array> {
+  for await (const chunk of source) {
+    counted(chunk.byteLength);
+    yield chunk;
   }
 }
 

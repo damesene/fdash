@@ -72,7 +72,8 @@ is told to stop, the sandbox is killed and the stream aborts, so the server ends
 without its final chunk and the browser shows the download as failed. The browser closing or
 cancelling the download ends the response early; the server then cancels the job. A plugin
 failure fails the job with the plugin's error and aborts the response the same way. A download
-not claimed within `DOWNLOAD_CLAIM_MS` (2 minutes) is cancelled by the maintenance pass. A server
+not claimed within `DOWNLOAD_CLAIM_MS` (2 minutes) fails in the maintenance pass with
+`DOWNLOAD_INTERRUPTED` (`reason: "notFetched"`). A server
 restart fails active and queued downloads with `DOWNLOAD_INTERRUPTED` (`reason:
 "serverRestarted"`): their browser request is gone, so they cannot be resumed, and Retry does not
 apply (it runs plan jobs only).
@@ -88,7 +89,10 @@ format 3 (identity migration from 2). Worker protocol 5: message `download`, wor
 store (`defineUserData`, ADR-0032). Its commands: "Download" for a folder or several items (the
 default format: the user's remembered choice, else a third-party plugin before a built-in one,
 then by plugin id), and "Download as…" when two or more formats exist, a dialog listing them with
-"Always use" to remember the default. The core's single-file Download is unchanged.
+"Always use" to remember the default. The core's Download keeps serving one file through
+`/fs/content`; it is now listed (menus, the phone's More) only where it applies, exactly one file,
+so a folder or a selection never shows two "Download" items. Without a format the module's
+commands do not apply and are not listed either.
 
 ## Alternatives considered
 
@@ -118,6 +122,23 @@ then by plugin id), and "Download as…" when two or more formats exist, a dialo
 
 ## Measured throughput
 
-To be recorded with the implementation: the throughput of store-mode streaming (bytes passed
-through unchanged) from the inputs through the plugin sandbox and the worker to the server, and of
-the zip plugin's `pack`, which deflates.
+Measured 2026-12-22 on the development container (3 CPU cores, 10 GB RAM, files on local disk),
+the server, worker and plugin host running from TypeScript sources as in `pnpm dev`:
+
+- **Store mode** (bytes passed through unchanged): the test plugin `concat` of
+  `apps/server/src/plugins/plugin-downloads.process.test.ts` writes its inputs' bytes as they come
+  (`FDASH_DOWNLOAD_MEASURE_MB=1024`, two runs). First byte after 830 to 845 ms (worker and sandbox
+  start), then 260 to 267 MiB/s while streaming, 214 to 219 MiB/s over the whole request. 512 MiB:
+  191 MiB/s overall; the default 16 MiB of the test: 18 MiB/s overall, all start-up. Not slow:
+  the two binary stream hops (sandbox to worker, worker to server) add little over a plain read.
+- **The zip plugin's `pack`** (deflate, CRC-32), timed with `curl` against a server started like the
+  e2e one: 512 MiB of random bytes (incompressible) in 16.4 s, 31 MiB/s; 512 MiB of a repeating
+  pattern (2 MB archive) in 3.8 s, 134 MiB/s of input. First byte after about 570 ms.
+
+The zip download is CPU bound in the plugin: deflate (`CompressionStream("deflate-raw")`, level
+fixed by the runtime) on incompressible data, plus the plugin's CRC-32 in JavaScript. Photos and
+videos, the usual content of a file manager's folders, are already compressed, so a folder of them
+downloads at about 30 MiB/s, slower than a fast network. The streams themselves are not the
+bottleneck. Storing entries whose type is already compressed (by extension, or when a first block
+does not shrink) would bring such folders close to the store-mode figure; that is a change of the
+zip plugin, not of the core (open question OQ-10).

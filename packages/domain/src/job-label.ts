@@ -49,6 +49,8 @@ export type JobLabel =
    * `target` (ADR-0029).
    */
   | { readonly kind: "upload"; readonly items: JobLabelItems; readonly target: VfsPath }
+  /** Download `items` (one folder, or items of one folder) as one file `fileName` (ADR-0033). */
+  | { readonly kind: "download"; readonly items: JobLabelItems; readonly fileName: EntryName }
   /** The text label of a job stored before labels were structured (schema 4 and older). */
   | { readonly kind: "text"; readonly text: string };
 

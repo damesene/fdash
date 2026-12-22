@@ -72,6 +72,10 @@ export interface PluginContributions {
   readonly operations: readonly (Contribution & {
     readonly output: "file" | "directory";
     readonly form?: unknown;
+    /** The download role (ADR-0033). */
+    readonly download?:
+      | { readonly label: string; readonly extension: string; readonly mime: string }
+      | undefined;
   })[];
   readonly viewers: readonly (Contribution & {
     readonly page: string;

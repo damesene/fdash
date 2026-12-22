@@ -18,6 +18,7 @@ import type { HttpContext } from "./register-route.ts";
 import { sendError } from "./register-route.ts";
 import { checkMutatingRequest } from "./request-guard.ts";
 import { registerCoreRoutes } from "./routes/core-routes.ts";
+import { registerDownloadJobRoutes } from "./routes/download-job-routes.ts";
 import { registerFileRoutes } from "./routes/file-routes.ts";
 import { registerJobRoutes } from "./routes/job-routes.ts";
 import { registerPluginPackageRoutes } from "./routes/plugin-package-routes.ts";
@@ -118,6 +119,7 @@ export async function createHttpServer(core: Core, options: HttpServerOptions): 
   registerJobRoutes(app, context);
   registerUploadRoute(app, context);
   registerUploadJobRoutes(app, context);
+  registerDownloadJobRoutes(app, context);
   registerPluginRoutes(app, context);
   registerPluginPackageRoutes(app, context);
   registerPluginPageRoutes(app, context);

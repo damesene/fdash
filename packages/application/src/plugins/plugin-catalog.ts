@@ -53,6 +53,7 @@ export function buildCatalog(
           capabilities: [],
           viewers: [],
           fileTypes: [],
+          downloads: [],
         },
       });
       continue;
@@ -106,6 +107,9 @@ export function buildCatalog(
           mimeTypes: viewer.mimeTypes,
           mobile: viewer.mobile,
         })),
+        downloads: manifest.contributes.operations.flatMap((operation) =>
+          operation.download === undefined ? [] : [{ operationId: operation.id, ...operation.download }],
+        ),
         // A type whose icon was not read (only fakes skip the discovery) is left out.
         fileTypes: manifest.contributes.fileTypes.flatMap((type) =>
           type.iconSvg === undefined

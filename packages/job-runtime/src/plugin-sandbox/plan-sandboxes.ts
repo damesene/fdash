@@ -11,9 +11,10 @@ import { type DomainError, domainError, err, ok, type Result } from "@fdash/doma
 import type { OperationIo, PluginOperationRunner, PluginOperationStep } from "../executor/types.ts";
 import { TaskFiles } from "../plugin-task/task-files.ts";
 
-import { type Handler, operationImports } from "./operation-imports.ts";
+import { type DownloadOutput, type Handler, operationImports } from "./operation-imports.ts";
 
-type PlanJob = Extract<WorkerJob, { kind: "plan" }>;
+/** What sandboxes need of a job: its plugins and how to start them (a plan or a download job). */
+type SandboxJob = Pick<Extract<WorkerJob, { kind: "plan" }>, "plugins" | "sandbox" | "hello" | "caller">;
 
 /** How long the handshake (loading the plugin included) may take. */
 const SANDBOX_HELLO_TIMEOUT_MS = 30_000;
@@ -41,14 +42,15 @@ interface Sandbox {
  * folder only, no writes, no network, no children, in the worker's process group), context
  * `sandbox`. They serve the job's mounts (VFS provider calls, `source.read` from the mount's
  * source) and run its plugin operations, whose host imports are `files` (inputs only), `outputs`
- * and `job.progress`. Cancelling the job kills them.
+ * and `job.progress`. Cancelling the job kills them. A download job (ADR-0033) runs its one
+ * operation in them the same way.
  */
 export class PlanSandboxes implements MountHostCalls, PluginOperationRunner {
-  readonly #job: PlanJob;
+  readonly #job: SandboxJob;
   readonly #env: SandboxEnvironment;
   readonly #sandboxes = new Map<string, Promise<Result<Sandbox, DomainError>>>();
 
-  constructor(job: PlanJob, env: SandboxEnvironment) {
+  constructor(job: SandboxJob, env: SandboxEnvironment) {
     this.#job = job;
     this.#env = env;
     env.signal.addEventListener("abort", () => this.#killAll(), { once: true });
@@ -77,25 +79,36 @@ export class PlanSandboxes implements MountHostCalls, PluginOperationRunner {
     return () => undefined;
   }
 
+  /** An operation a plan runs; one run as a download job's (ADR-0033) is none. */
   outputKind(pluginId: string, operationId: string): "file" | "directory" | undefined {
-    const plugin = this.#job.plugins.find((candidate) => candidate.id === pluginId);
-    const outputs = plugin?.operationOutputs;
-    return outputs !== undefined && Object.hasOwn(outputs, operationId) ? outputs[operationId] : undefined;
+    const kind = this.#declaredKind(pluginId, operationId);
+    return kind === "download" ? undefined : kind;
   }
 
-  async run(operation: PluginOperationStep, io: OperationIo): Promise<Result<void, DomainError>> {
-    const kind = this.outputKind(operation.pluginId, operation.operationId);
+  /**
+   * Runs a plan's plugin operation, or with `download` a download job's (ADR-0033): its one output
+   * is the download's file, which goes where `download` sends it.
+   */
+  async run(
+    operation: PluginOperationStep,
+    io: OperationIo,
+    download?: DownloadOutput,
+  ): Promise<Result<void, DomainError>> {
+    const kind = this.#declaredKind(operation.pluginId, operation.operationId);
     const sandbox = await this.#sandbox(operation.pluginId);
     if (!sandbox.ok) return sandbox;
-    if (kind === undefined) return err(domainError("PLUGIN_ERROR", "Unknown operation"));
+    if (kind === undefined || (kind === "download") !== (download !== undefined)) {
+      return err(domainError("PLUGIN_ERROR", "Unknown operation"));
+    }
     const { host, child, handlers } = sandbox.value;
     const writes: Promise<Result<void, DomainError>>[] = [];
     const files = new TaskFiles(
       (path) => io.input(path),
       () => child.openStream(),
       this.#env.signal,
+      io.inputBytes,
     );
-    const handler = operationImports(host, files, io, writes);
+    const handler = operationImports(host, files, io, writes, download);
     let callId: number | undefined;
     const caller = this.#caller();
     const done = await host.call(
@@ -109,7 +122,7 @@ export class PlanSandboxes implements MountHostCalls, PluginOperationRunner {
             operationId: operation.operationId,
             input: operation.input as pluginRuntime.JsonValue,
             inputs: operation.inputs.map(toRuntimePath),
-            outputs: operation.declaredOutputs.map(toRuntimePath),
+            outputs: download === undefined ? operation.declaredOutputs.map(toRuntimePath) : [download.path],
             outputKind: kind,
           } satisfies pluginRuntime.OperationRequest,
         };
@@ -122,6 +135,12 @@ export class PlanSandboxes implements MountHostCalls, PluginOperationRunner {
     if (this.#env.signal.aborted) return err(domainError("CANCELLED", "The job was cancelled"));
     if (!done.ok) return done;
     return written.find((result) => !result.ok) ?? ok();
+  }
+
+  #declaredKind(pluginId: string, operationId: string): "file" | "directory" | "download" | undefined {
+    const plugin = this.#job.plugins.find((candidate) => candidate.id === pluginId);
+    const outputs = plugin?.operationOutputs;
+    return outputs !== undefined && Object.hasOwn(outputs, operationId) ? outputs[operationId] : undefined;
   }
 
   /** Ends every sandbox: closes its link and kills it when it does not end within 2 s. */

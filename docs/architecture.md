@@ -125,6 +125,17 @@ switched off or removed without touching the rest (AGENTS.md "Features are modul
   (`resumeJob` for an interrupted job, else `retryJob`, through `host.client`, then
   `host.reloadJobs`; a failure goes to the status line). The core's `JobActionKind` has no `retry`
   any more.
+- Folder download (`folder-download`, ADR-0033): contracts `modules/folder-download/` declares
+  the default format (`FOLDER_DOWNLOAD_DATA`, a `document` `{ defaultFormat }`, schema version 1);
+  web-core `modules/folder-download/` holds `downloadFormats` (the enabled plugins' download roles,
+  the user's choice first, then third-party before built-in, plugin id, declaration order),
+  `downloadSources` (a folder or several items of the menu's scope) and the commands
+  `entry.downloadItems` ("Download") and `entry.downloadAs` ("Download as…", two or more formats),
+  placed after the core's Download in the file menu and the selection list of the action bar and
+  listed only while they apply; apps/web `modules/folder-download/` holds `FolderDownloadRuntime`
+  (creates the job through `host.client.createDownloadJob`, then `host.download` of its
+  `downloadJobUrl`; the formats from `host.plugins`) and the "Download as…" dialog (an overlay with
+  "Always use"). The download jobs, their routes and the plugin role are core.
 - Command categories (`command-categories`): assigns plugin commands to groups through
   `pluginCommandGroups` (see "Command categories" under plugins); its app half holds only the
   well-known titles.
@@ -408,6 +419,35 @@ As built (M5 layer 6):
   below), applies the conflict policy per file, writes each file through a partial file
   announced with `stepStarted` (so the existing resume and cleanup apply) and removes folders it
   created when the step fails.
+
+## Downloads of folders and selections (ADR-0033)
+
+A folder or several items download as one file that a plugin's operation packs while the browser
+receives it; nothing is written to disk and the core has no archive code. A manifest operation
+with `output: "file"` may declare the role `download: { label, extension, mime }` (with the
+capability `operation.download`); `GET /plugins` lists the enabled roles as `PluginDto.downloads`.
+
+- `POST /jobs/download { sources, pluginId, operationId }`: `CreateDownloadJob` checks read access
+  to each source, the role (an enabled plugin's operation), that the sources exist and share a
+  folder, names the file (domain `downloadFileName`: the item, or the folder of several, plus the
+  extension) and hands the job to the `DownloadScheduler` port. The `JobCoordinator`
+  (`jobs/download-jobs.ts`) keeps it `queued` and unclaimed: no worker yet.
+- `GET /jobs/:id/download` (`routes/download-job-routes.ts`): `OpenDownload` claims the job once for
+  its owner, the coordinator queues it (lane and roots from its plan of one `pluginOperation`) and
+  the response waits for the first bytes, then streams with the declared MIME type, an attachment
+  disposition and no length. The response closing early cancels the job.
+- The worker (`job-runtime/src/download-job.ts`) runs the operation in a plugin sandbox with the
+  output kind `download`: one output, the file name only (`outputs.begin` once, `outputs.mkdir`
+  refused). It opens a binary stream to the server, announced by the worker message
+  `download { stream }` (worker protocol 5); `SupervisedWorker` hands it to the coordinator as the
+  `WorkerEvent` `download`, which gives it to the waiting response. Progress counts the input bytes
+  the plugin read.
+- Unclaimed downloads fail after `DOWNLOAD_CLAIM_MS` (2 minutes) in the maintenance pass, and a
+  restart fails active and queued ones, both with `DOWNLOAD_INTERRUPTED`; a download is never
+  resumed or retried.
+- The web side is the feature module `folder-download` ("Features are modules"). The core's
+  Download (`entry.download`, `/fs/content`) applies to exactly one file and is listed only then
+  (`LISTED_ONLY_WHEN_ENABLED`, which also takes module entries marked `onlyWhenEnabled`).
 
 ## Plugin pages and viewers (M5, layer 5)
 

@@ -16,7 +16,7 @@ import { SequentialIdGenerator } from "./sequential-id-generator.ts";
  * for tests that do not look at jobs or plugins: spread them into the deps
  * (`{ ...jobTestDeps(clock), roots, resolver, access, settings }`). `events` records what the use
  * cases publish. `uploads` are a real coordinator's upload jobs on the same repository (an upload
- * needs no worker); `scheduler` is a fake, so cancelling an upload needs the coordinator itself.
+ * needs no worker), `downloads` its download jobs; `scheduler` is a fake, so cancelling an upload needs the coordinator itself.
  */
 export function jobTestDeps(clock: Clock) {
   const jobs = new InMemoryJobRepository();
@@ -36,6 +36,7 @@ export function jobTestDeps(clock: Clock) {
     jobs,
     scheduler: new FakeJobScheduler(jobs),
     uploads: coordinator.uploads,
+    downloads: coordinator.downloads,
     ids: new SequentialIdGenerator("plan"),
     events,
     plugins: new PluginManager({

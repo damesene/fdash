@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ENABLED_MODULES } from "../modules/registry.ts";
+import { LISTED_ONLY_WHEN_ENABLED } from "./action-bar.ts";
 import { DEFAULT_ACTION_BAR_ORDER, reorderActionBar } from "./action-bar-order.ts";
 import {
   APP_MENU_COMMAND_IDS,
@@ -42,11 +43,13 @@ const commands = (entries: readonly MenuEntry[]): readonly MenuCommandEntry[] =>
 
 describe("the More menu", () => {
   it("lists the rest of the mode's list after the bar's icons, those that cannot run too", () => {
+    // Download (and module entries like it) is listed only where it applies.
     expect(menuCommandIds("more", state([]))).toEqual(
       DEFAULT_ACTION_BAR_ORDER.browsing
         .slice(6)
         .filter((id) => id !== "clipboard.paste")
-        .slice(1),
+        .slice(1)
+        .filter((id) => !LISTED_ONLY_WHEN_ENABLED.has(id)),
     );
     const entries = commands(menuEntries("more", state(["entry.download"]), () => []));
     expect(entries.find((entry) => entry.commandId === "entry.download")?.enabled).toBe(true);
@@ -113,7 +116,6 @@ describe("the More menu", () => {
       "menu:more",
     ]);
     expect(menuCommandIds("more", current)).toEqual([
-      "entry.download",
       "folder.create",
       "file.upload",
       "entry.view",
@@ -210,7 +212,11 @@ describe("other menus", () => {
 
 describe("the file context menu", () => {
   it("lists what can be done with the items and in the folder, disabled ones too", () => {
-    expect(menuCommandIds("file", state([]))).toEqual(FILE_MENU_COMMAND_IDS);
+    // Download only while it applies (one file).
+    expect(menuCommandIds("file", state([]))).toEqual(
+      FILE_MENU_COMMAND_IDS.filter((id) => id !== "entry.download"),
+    );
+    expect(withoutModules(menuCommandIds("file", state(["entry.download"])))).toEqual(FILE_MENU_COMMAND_IDS);
     expect(FILE_MENU_COMMAND_IDS).toEqual(
       expect.arrayContaining([
         "entry.open",

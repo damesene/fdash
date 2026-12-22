@@ -1,5 +1,6 @@
 import type { RootResolver } from "../mounts/root-resolver.ts";
 import type { AccessPolicy } from "../ports/access-policy.ts";
+import type { DownloadScheduler } from "../ports/download-scheduler.ts";
 import type { EventPublisher } from "../ports/event-publisher.ts";
 import type { PluginAssetReader } from "../ports/plugin-asset-reader.ts";
 import type { RootRegistry } from "../ports/root-registry.ts";
@@ -7,6 +8,7 @@ import type { UploadScheduler } from "../ports/upload-scheduler.ts";
 import type { UrlSigner } from "../ports/url-signer.ts";
 import type { UserSettingsRepository } from "../ports/user-settings-repository.ts";
 import { CreateUploadJob } from "./create-upload-job.ts";
+import { CreateDownloadJob, OpenDownload } from "./download-jobs.ts";
 import { AddToDraft, CreateDraft, PasteDraft } from "./drafts.ts";
 import { GetRoot } from "./get-root.ts";
 import { GetSettings } from "./get-settings.ts";
@@ -59,6 +61,8 @@ export interface UseCaseDeps
   readonly events: EventPublisher;
   /** Upload jobs (ADR-0029): the `JobCoordinator`'s `uploads`. */
   readonly uploads: UploadScheduler;
+  /** Download jobs (ADR-0033): the `JobCoordinator`'s `downloads`. */
+  readonly downloads: DownloadScheduler;
   /** Files of plugin pages (brief 8.7). */
   readonly pluginAssets: PluginAssetReader;
   /** Signs capability URLs for file content (C-33). */
@@ -106,6 +110,8 @@ export function createUseCases(deps: UseCaseDeps) {
     uploadFile,
     createUploadJob: new CreateUploadJob(deps),
     sendUploadFile: new SendUploadFile(deps, uploadFile),
+    createDownloadJob: new CreateDownloadJob(deps),
+    openDownload: new OpenDownload(deps),
     listPlugins: new ListPlugins(deps),
     enablePlugin: new EnablePlugin(deps),
     disablePlugin: new DisablePlugin(deps),

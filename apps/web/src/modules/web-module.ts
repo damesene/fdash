@@ -8,7 +8,7 @@
  * overlays (menus and dialogs a module opens), details of a job's row in the jobs list, the
  * jobs list's heading row, and the gestures on the shown list with an overlay over it (phone).
  */
-import type { JobDto, VfsPathDto } from "@fdash/contracts";
+import type { JobDto, PluginDto, VfsPathDto } from "@fdash/contracts";
 import type { IconSource } from "@fdash/ui-kit";
 import type {
   Command,
@@ -53,6 +53,10 @@ export interface ModuleHost {
   readonly jobs: () => readonly JobDto[];
   /** Reads the user's jobs again (after a module changed them through `client`). */
   readonly reloadJobs: () => void;
+  /** The installed plugins as the shell knows them now (empty until they are known). */
+  readonly plugins: () => readonly PluginDto[];
+  /** Has the browser download a URL (`Platform.download`), as the core's Download does. */
+  readonly download: (url: string) => void;
 }
 
 /** What a module's end of a path row gets: the panel and the tab the row shows. */

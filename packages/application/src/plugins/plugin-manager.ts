@@ -185,6 +185,7 @@ export class PluginManager implements PluginRegistry {
           title: operation.title,
           output: operation.output,
           inputSchema: operation.form ?? { type: "object", properties: {} },
+          ...(operation.download === undefined ? {} : { download: operation.download }),
         })),
       ),
     );

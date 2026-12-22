@@ -27,6 +27,7 @@ import { fromPathDto } from "../wire/path-dto.ts";
 import { planToDto } from "../wire/plan-dto.ts";
 import { AnnouncedPartials } from "./announced-partials.ts";
 import { CompletedStepPager } from "./completed-step-pager.ts";
+import { DownloadStream, downloadWorkerJob } from "./download-wire.ts";
 import {
   planPluginFields,
   pluginOutputOf,
@@ -58,6 +59,8 @@ export class SupervisedWorker implements WorkerHandle {
   /** Completed step refs not yet sent; the worker asks for them page by page (F-07). */
   readonly #completed: CompletedStepPager;
   #ended = false;
+  /** The file stream of a download job (ADR-0033). */
+  readonly #download: DownloadStream;
 
   constructor(
     options: ForkWorkerPoolOptions,
@@ -73,6 +76,7 @@ export class SupervisedWorker implements WorkerHandle {
     this.#listener = listener;
     this.#partials = new AnnouncedPartials(request.job);
     this.#completed = new CompletedStepPager(request.completedSteps);
+    this.#download = new DownloadStream(child, options.timers, request.job.kind === "download");
     this.#exited = new Promise((resolve) => {
       this.#resolveExited = resolve;
     });
@@ -236,6 +240,8 @@ export class SupervisedWorker implements WorkerHandle {
         });
         return ok();
       }
+      case "download":
+        return this.#download.announce(message.stream, this.#listener);
       case "partialFile":
       case "outputDone":
         return err(
@@ -248,6 +254,8 @@ export class SupervisedWorker implements WorkerHandle {
     const { job } = this.#request;
     const task = pluginTaskWorkerJob(this.#request, this.#roots, this.#options.pluginTasks);
     if (task !== undefined) return task;
+    const download = downloadWorkerJob(this.#request, this.#roots, this.#options.pluginTasks);
+    if (download !== undefined) return download;
     const plan = job.plan;
     if (plan === undefined) throw new Error("start() refuses jobs without a plan");
     const first = this.#completed.nextPage();
@@ -307,6 +315,8 @@ export class SupervisedWorker implements WorkerHandle {
       if (timer !== undefined) this.#options.timers.clearTimeout(timer);
     }
     await this.#partials.removeAll(this.#options.roots, this.#options.logger);
+    // A download's file is handed on before the job ends.
+    await this.#download.settled();
     const reason: WorkerExitReason = this.#reason ?? (this.#result ? "completed" : "crashed");
     this.#listener({ type: "exited", reason, exitCode, signal });
     this.#resolveExited();

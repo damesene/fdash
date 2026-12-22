@@ -86,14 +86,20 @@ function shape(entries: readonly MenuEntry[]): readonly unknown[] {
   });
 }
 
-const pluginPart = (entries: readonly MenuEntry[]) => shape(entries).slice(FILE_MENU_COMMAND_IDS.length);
+/** The core's part: the file menu's commands with the entries feature modules add (each tests its own place). */
+const corePart = (entries: readonly MenuEntry[]) =>
+  entries.filter((entry) => entry.kind === "command" && !entry.look.fromPlugin);
+const pluginPart = (entries: readonly MenuEntry[]) => shape(entries).slice(corePart(entries).length);
 
 describe("command categories in menus (owner decision 2026-12-21)", () => {
   it("lists the core's commands, a separator, then a category of two or more commands as a submenu", () => {
     const entries = fileMenu([ZIP, CHECKSUM, TOOLS]);
-    expect(shape(entries).slice(0, FILE_MENU_COMMAND_IDS.length)).toEqual(
-      FILE_MENU_COMMAND_IDS.map((id) => `t:${id}`),
-    );
+    const moduleIds = new Set(ENABLED_MODULES.menus.map((entry) => entry.commandId));
+    expect(
+      corePart(entries)
+        .map((entry) => (entry.kind === "command" ? entry.commandId : ""))
+        .filter((id) => !moduleIds.has(id)),
+    ).toEqual(FILE_MENU_COMMAND_IDS);
     expect(pluginPart(entries)).toEqual([
       "---",
       { "t:commandCategories.archive": ["Pack into zip", "Unpack", "Unpack here", "Unpack to folder"] },

@@ -106,6 +106,9 @@ export function pluginToDto(plugin: PluginView, context: HttpContext): PluginDto
             mimeTypes: [...type.mimeTypes],
           })),
         }),
+    ...(plugin.downloads.length === 0
+      ? {}
+      : { downloads: plugin.downloads.map((download) => ({ ...download })) }),
     ...(plugin.pending === undefined ? {} : { pending: plugin.pending }),
     ...(plugin.pendingError === undefined
       ? {}

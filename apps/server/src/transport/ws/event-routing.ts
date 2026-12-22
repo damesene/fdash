@@ -26,7 +26,7 @@ export function routeEvent(
       return event.job.ownerId === viewer
         ? {
             type: "job.updated",
-            version: 4,
+            version: 5,
             payload: {
               job: toJobDto({
                 job: event.job,
