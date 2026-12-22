@@ -69,7 +69,7 @@ function useTabStop(activeTabId: string) {
 
 /**
  * The tabs of a panel, drawn in the header (owner decision 2026-12-21; the header gives the
- * background and the line under it): browser tabs with a mouse, pills with a finger (`StripTab`).
+ * background and the line under it): browser tabs with a mouse and a finger alike (`StripTab`).
  * Tabs are switched with the keymap (Alt+, and Alt+.) or the pointer, and the strip is a WAI-ARIA
  * tab list (audit 2026-12-21): one tab stop, the active tab; Left and Right (Home and End) move
  * focus between the tabs, Enter or Space activates the focused one, Tab goes on to what follows.
@@ -97,6 +97,7 @@ export function TabStrip(props: TabStripProps) {
         onBlur={tabStop.onBlur}
         className={cn(
           "flex min-w-0 items-center self-stretch overflow-x-auto overflow-y-hidden [scrollbar-width:none] fine:items-stretch",
+          // With a finger the strip is finger-high, so a tab and its close button are finger-sized targets.
           "coarse:h-strip coarse:gap-(--fd-control-gap) coarse:px-1",
           // It sits in the header, the window's title bar (`TitleBar`): it scrolls, so no drag region.
           NO_DRAG_REGION,

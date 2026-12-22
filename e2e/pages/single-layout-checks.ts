@@ -42,7 +42,7 @@ function hits(element: HitElement, reach: { readonly x: number; readonly y: numb
     const hit = element.ownerDocument.elementFromPoint(px, py);
     if (hit !== null && (hit === element || element.contains(hit))) return true;
     if (hit === null) return "nothing";
-    // A tab's own close button may take the tab's end: its target lies over the pill's text by
+    // A tab's own close button may take the tab's end: its target lies over the tab's text by
     // design (owner decision 2026-12-21); it never reaches another tab (`expectCloseTarget`).
     const closes = `Close ${element.getAttribute("aria-label") ?? ""}`;
     if (hit.closest("button")?.getAttribute("aria-label") === closes) return true;

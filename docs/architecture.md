@@ -560,12 +560,11 @@ across the header's bottom line (an inset shadow, `--fd-header-line`, which the 
 active panel (`panelActive`) it is accent-tinted (`--fd-tab-current-bg`) with an accent line on top
 (`--fd-tab-accent-line`, an inset shadow). Inactive tabs are muted, with thin separators between
 inactive neighbours; tabs are `--fd-tab-min-width` to `--fd-tab-max-width` wide. With a finger
-they are pills, the shown one tinted (`--fd-tab-pill-bg`). No folder icon: the roots tab shows its
+they look the same (owner decision 2026-12-22, the pills are gone) in a finger-high strip. No folder icon: the roots tab shows its
 drive, a locked tab a lock after its name. A close button named "Close <title>" runs `tab.close`
 on its tab: at the active tab's end and, with a mouse, on a hovered tab; none where web-core
 `canCloseTab` says no (locked, a panel's last tab). The close button is an `EmbeddedButton` after
-the tab in the tab's frame (the element drawing the browser tab or the pill, the button's host,
-as tall as the strip on a phone with the pill drawn in its middle); every closable tab keeps its
+the tab in the tab's frame (the element drawing the browser tab, the button's host); every closable tab keeps its
 footprint, and every tab keeps room for its bold name, so switching tabs moves nothing. What a tab shows comes from web-core
 `tabTitles` (`navigation/tab-titles.ts`, over `crumbsOf`): the folder's name, or for tabs of the
 same name in one strip the path's start and end with the folders between left out
@@ -702,7 +701,7 @@ shadcn/ui style, all in `ui-kit`.
     `--fd-accent-fg`, `--fd-danger`, `--fd-danger-fg`; `--fd-notice-bg`,
     `--fd-folder-icon-fill`; screen areas top to bottom `--fd-header-bg`, `--fd-tabs-bg`,
     `--fd-tab-active-bg` (= `--fd-pathbar-bg`, the active tab joins its path row),
-    `--fd-tab-current-bg` (= `--fd-pathbar-active-bg`), `--fd-tab-pill-bg`, `--fd-tab-border`,
+    `--fd-tab-current-bg` (= `--fd-pathbar-active-bg`), `--fd-tab-border`,
     `--fd-tab-separator`, `--fd-tab-accent`, `--fd-pathbar-bg`,
     `--fd-pathbar-active-bg` (accent tint in the active panel), `--fd-columns-bg`,
     `--fd-columns-hover-bg`, `--fd-columns-sort-fg` (the sorted column), `--fd-list-bg`,

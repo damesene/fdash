@@ -48,7 +48,7 @@ test("the header is one row holding the tabs, which work there", async ({ page }
   await app.single.expectNoHorizontalScroll();
 });
 
-test("pills: no folder icon, the path's start and end where names repeat, the shown tab's close button", async ({
+test("tabs: no folder icon, the path's start and end where names repeat, the shown tab's close button", async ({
   page,
 }) => {
   makeWorkFolder("src/deep/dst");
@@ -70,7 +70,7 @@ test("pills: no folder icon, the path's start and end where names repeat, the sh
   await expect(looks.closeButton("/work/src/deep/dst")).toBeVisible();
   await expect(looks.closeButton("/work/dst")).toHaveCount(0);
   await app.single.checks.expectTouchTargets(app.single.tabs);
-  // The close button's target is a finger, over the pill's text, never past its pill (owner
+  // The close button's target is a finger, over the tab's text, never past its tab (owner
   // decision 2026-12-21).
   await looks.expectCloseTarget("/work/src/deep/dst", FINGER);
 
@@ -89,7 +89,7 @@ test("pills: no folder icon, the path's start and end where names repeat, the sh
   await expect(looks.closeButton("Roots")).toHaveCount(0);
 });
 
-test("a close button's target stops at its pill through any wrappers, and at a clipping wrapper", async ({
+test("a close button's target stops at its tab through any wrappers, and at a clipping wrapper", async ({
   page,
 }) => {
   const app = new FdashApp(page);
@@ -102,7 +102,7 @@ test("a close button's target stops at its pill through any wrappers, and at a c
   await expect(app.single.tab("src")).toBeVisible();
   const direct = await looks.expectCloseTarget("src", FINGER);
 
-  // Three plain wrappers deep, the target is the same: the pill clips it, not the button's parent.
+  // Three plain wrappers deep, the target is the same: the tab clips it, not the button's parent.
   await looks.rewrapClose("src", 3);
   const nested = await looks.expectCloseTarget("src", FINGER);
   expect(nested.hit).toEqual(direct.hit);
