@@ -50,9 +50,10 @@
         overflow-wrap: anywhere;
         tab-size: 4;
       }
-      main:focus-visible {
-        outline: 2px solid var(--fd-accent, Highlight);
-        outline-offset: -2px;
+      /* The reading region fills the page and takes the focus on open, so keys scroll it: an
+         outline around the whole page would show nothing (owner 2026-12-22). */
+      main:focus {
+        outline: none;
       }
       #more {
         height: 1px;

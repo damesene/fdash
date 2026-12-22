@@ -65,10 +65,14 @@
         color: var(--fd-muted-fg, GrayText);
         cursor: default;
       }
-      button:focus-visible,
-      main:focus-visible {
+      button:focus-visible {
         outline: 2px solid var(--fd-accent, Highlight);
         outline-offset: -2px;
+      }
+      /* The picture region fills the page and takes the focus on open: no outline around the
+         whole page (owner 2026-12-22); buttons keep theirs. */
+      main:focus {
+        outline: none;
       }
       #notice {
         color: var(--fd-fg, CanvasText);

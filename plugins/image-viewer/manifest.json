@@ -1,7 +1,7 @@
 {
   "id": "image-viewer",
   "name": "Image viewer",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "sdk": "^0.4.0",
   "description": "Views images the browser can show (F3): fitted to the window or zoomed, with the folder's next and previous image a key or a swipe away.",
   "capabilities": { "requires": ["frame.v1"], "uses": ["frame.viewer.showing"] },
