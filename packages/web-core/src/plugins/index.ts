@@ -11,6 +11,12 @@ export {
   rowIcon,
 } from "./file-types.ts";
 export {
+  type FileTypeOverview,
+  type FileTypesQuery,
+  type FileTypeViewer,
+  fileTypesOverview,
+} from "./file-types-overview.ts";
+export {
   FRAME_THEME_TOKENS,
   type FrameCallResult,
   type FrameCalls,

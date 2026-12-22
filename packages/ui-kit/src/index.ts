@@ -74,6 +74,7 @@ export { Glyph, type IconSource } from "./glyph.tsx";
 export { HoldIndicator, type HoldIndicatorProps } from "./hold-indicator.tsx";
 export { IconButton, type IconButtonProps, TipBubble } from "./icon-button.tsx";
 export { ICON_NAMES, Icon, type IconName } from "./icons.tsx";
+export { InfoCard, type InfoCardProps } from "./info-card.tsx";
 export { type JobCardItem, JobCards, type JobCardsProps } from "./job-cards.tsx";
 export type { JobTileItem } from "./job-tile.tsx";
 export { JobsBar, type JobsBarProps } from "./jobs-bar.tsx";

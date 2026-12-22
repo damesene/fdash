@@ -61,8 +61,10 @@ switched off or removed without touching the rest (AGENTS.md "Features are modul
   (controls on the jobs list's heading row, before the layout's pin; `JobsModel.headingEnd`),
   `listGesture` (`move(state)` and `end(kind)`: the finger's gestures on the shown list of the
   single layout's pages, `useTouchGestures` `onGesture`/`onEnd`; `Modules.listGesture` hands them
-  to every module), `listOverlay({ fetching })` (drawn over the shown list without moving it) and
-  strings merged into the i18n dictionary
+  to every module), `listOverlay({ fetching })` (drawn over the shown list without moving it),
+  `fileTypesSection()` (a read-only section of the "File types" page after the file types; folder
+  download lists its formats there, `DownloadFormatsCard`) and strings merged into the i18n
+  dictionary
   (`withModuleStrings`). A module reaches the shell through its `ModuleHost` (`store`, `run`,
   `focusList`, `t`, `commandState`, `notify`, `newId`, `userData`: its per-user data in the store,
   ADR-0032; `client`: the core's API, `jobs`: the user's jobs as the shell knows them,
@@ -269,6 +271,14 @@ A restart follows the pure state model
   container again (`tooling/docker/check-image.sh` checks it); in development and e2e the
   supervisor `apps/server/src/dev/supervise.ts` starts the server again on exit code 75 (`pnpm dev`
   also restarts it on a source change, replacing `node --watch`, which would wait for a change).
+- **File types page** (OQ-11, owner decision 2026-12-22). "File types…" next to "Plugins…" in
+  the settings opens a read-only page (`ui/file-types-dialog.tsx`, same give-way-and-come-back
+  pattern as the plugins page): every file type of the enabled plugins as a ui-kit `InfoCard`
+  (icon, extensions, MIME types, plugin, viewers), sorted by title. web-core `fileTypesOverview`
+  computes it with `viewersFor` per extension, so the default marked ("default", or "default for
+  .log" when it opens only some of the type's extensions) is exactly what opening a file would
+  choose, the user's "Always use" choices and this device's input included. Modules add sections
+  through `fileTypesSection()`. Editing the choice among plugins that disagree is deferred (OQ-11).
 - **In the UI** (brief 11.11). The plugins page is a page of the settings (`ui/plugins-dialog.tsx`,
   `plugin-list-item.tsx`, `plugin-change-dialogs.tsx`; data and actions in
   `features/plugins/use-plugin-admin.ts`, texts and rules in web-core `plugins/plugin-admin.ts`):

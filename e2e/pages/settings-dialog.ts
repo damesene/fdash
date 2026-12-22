@@ -61,6 +61,12 @@ export class SettingsDialog {
     await expect(this.dialog).toBeHidden();
   }
 
+  /** Opens the read-only file types page (OQ-11); the settings dialog gives way to it. */
+  async openFileTypes(): Promise<void> {
+    await this.dialog.getByRole("button", { name: "File types…", exact: true }).click();
+    await expect(this.dialog).toBeHidden();
+  }
+
   async setShowHidden(show: boolean): Promise<void> {
     await this.dialog.getByRole("checkbox", { name: "Show hidden files" }).setChecked(show);
   }

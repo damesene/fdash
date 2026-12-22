@@ -4,6 +4,7 @@ import { createElement, type ReactNode } from "react";
 import { errorText } from "../../features/errors/error-text.ts";
 import type { ModuleHost, ModuleInstance } from "../web-module.ts";
 import { DownloadAsDialog } from "./download-as-dialog.tsx";
+import { DownloadFormatsCard } from "./download-formats-card.tsx";
 
 /**
  * Folder download in the shell (ADR-0033): Download of a folder or several items creates a
@@ -69,6 +70,10 @@ export class FolderDownloadRuntime implements ModuleInstance {
       onClose: () => this.closeChooser(),
     });
   };
+
+  /** The formats on the "File types" page, the one Download uses marked. */
+  readonly fileTypesSection = (): ReactNode =>
+    createElement(DownloadFormatsCard, { t: this.host.t, formats: this.formats() });
 
   /** Starts the download: the job in the core, then the browser fetches its file. */
   download(sources: readonly VfsPathDto[], format: DownloadFormat): void {

@@ -23,6 +23,7 @@ export const ALLOWED_FIELDS: Readonly<Record<string, string>> = {
   "JobsDrawerProps.title": "the jobs list's visible heading, which names its region",
   "JobsSection.title": "a group's visible heading, which names its list",
   "DataTableColumn.title": "the column's visible header",
+  "InfoCardProps.title": "the card's visible heading, which names its region",
   "FileListRow.name": "the file's name: data shown in the row, not a name of the control",
   "FunctionKey.key": 'the keyboard key shown on the button ("F5"), not an id',
   "RecordedKey.key": "the keyboard key recorded (`KeyboardEvent.key`), not an id",

@@ -6,7 +6,8 @@
  * commands, a narrowing of a tab's view, typing in a file list, a footer at the bottom of a panel,
  * the end of a path row, a section of the places view, folder groups of the folder picker,
  * overlays (menus and dialogs a module opens), details of a job's row in the jobs list, the
- * jobs list's heading row, and the gestures on the shown list with an overlay over it (phone).
+ * jobs list's heading row, the gestures on the shown list with an overlay over it (phone), and a
+ * section of the read-only "File types" page.
  */
 import type { JobDto, PluginDto, VfsPathDto } from "@fdash/contracts";
 import type { IconSource } from "@fdash/ui-kit";
@@ -140,6 +141,8 @@ export interface ModuleInstance {
   readonly listGesture?: ListGestureListener;
   /** What the module draws over the shown list (single layout), without moving it. */
   readonly listOverlay?: (props: ListOverlayProps) => ReactNode;
+  /** What the module adds to the "File types" page after the file types, read only (`null`: nothing). */
+  readonly fileTypesSection?: () => ReactNode;
 }
 
 export interface WebModule {

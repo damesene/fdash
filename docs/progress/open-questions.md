@@ -253,7 +253,7 @@ recommendation with confidence, the default used if unanswered, and how hard it 
   resolver keeps the parameter, so A adds only storage and UI.
 - **Cost of change later:** low (a settings field with a migration and one dialog; no plugin
   contract change).
-- **Decided 2026-12-22 (owner):** deferred until a second plugin declares file types (third-party plugins win until then). Instead, a read-only overview of what the system has: file types with their extensions and MIME types, icon, providing plugin, the viewers that open them (default marked) and download formats.
+- **Decided 2026-12-22 (owner):** deferred until a second plugin declares file types (third-party plugins win until then). Instead, a read-only overview of what the system has: file types with their extensions and MIME types, icon, providing plugin, the viewers that open them (default marked) and download formats. Implemented 2026-12-22: Settings, "File types…" (web-core `fileTypesOverview`, ui-kit `InfoCard`, module extension point `fileTypesSection`).
 
 ## OQ-12: A viewer page that moves to another file (image viewer Next and Previous)
 

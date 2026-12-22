@@ -172,7 +172,7 @@ The owner approved finishing M5 and M6 autonomously, in this order:
    L8, the M5 review, tag `m5-done` (the movie-organizer contract test is done, item 20).
    Progress: tap or Enter opens the default viewer or "Open with…" with Download (done); action
    bar settings reorder by `SortableList` handles (done); viewers report the file they show
-   (OQ-12, C-117, done).
+   (OQ-12, C-117, done); the read-only "File types" page (OQ-11, done).
 7. The rest of M6 (m6-plan), tag `m6-done`.
 8. Electron spike on Electron 46 (Node 26) under `spikes/`; result into ADR-0006.
 9. Release workflow: GitHub draft releases only (the owner publishes): `v0.9.0` (server image to
