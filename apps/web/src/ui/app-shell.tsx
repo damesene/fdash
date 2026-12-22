@@ -131,7 +131,6 @@ export function AppShell({
     clipboard: clipboard.actions,
     jobs,
     runJobAction: jobActions.run,
-    clearFinishedJobs: jobActions.clearFinished,
     toggleJobs: corner.toggle,
     showJob: corner.show,
     toggleJobsPin: corner.togglePin,
@@ -219,14 +218,17 @@ export function AppShell({
             message: notices.status.message(standingMessages(t, data.connected, settingsQuery, keymap)),
             run,
           }}
-          jobs={jobsModel(
-            t,
-            corner,
-            jobs,
-            run,
-            (commandId, jobId) => registry.isEnabled(commandId, { ...commandContext, targetJobId: jobId }),
-            (job) => modules.jobDetails({ job, formats: formatters, now: platform.now() }),
-          )}
+          jobs={{
+            ...jobsModel(
+              t,
+              corner,
+              jobs,
+              run,
+              (commandId, jobId) => registry.isEnabled(commandId, { ...commandContext, targetJobId: jobId }),
+              (job) => modules.jobDetails({ job, formats: formatters, now: platform.now() }),
+            ),
+            headingEnd: modules.jobsHeading(),
+          }}
           workspace={{
             store,
             workspace,

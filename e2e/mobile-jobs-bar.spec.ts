@@ -143,7 +143,7 @@ test("a failed job's Retry runs it again once the cause is fixed", async ({ page
   expect(read("dst/a.txt")).toBe("A");
 });
 
-test("a finished job's chip lingers 3 s; Clear finished in the jobs panel keeps the failed job", async ({
+test("a finished job's chip lingers 3 s, then the job waits in the jobs panel's finished list", async ({
   page,
 }) => {
   const app = new FdashApp(page);
@@ -180,10 +180,5 @@ test("a finished job's chip lingers 3 s; Clear finished in the jobs panel keeps 
   await app.jobs.expectRows("Pending", [failed]);
   await app.jobs.expectRows("Finished", [done]);
   await app.jobs.expectStatus(done, "Done");
-  await app.single.touch.tap(app.jobs.clearFinished);
-  await app.jobs.expectRows("Finished", []);
-  await app.jobs.expectRows("Pending", [failed]);
-  await expect(app.jobs.action(failed, "Retry")).toBeVisible();
-  await expect(app.jobs.clearFinished).toBeDisabled();
   await app.jobs.expectNoSidewaysScroll();
 });

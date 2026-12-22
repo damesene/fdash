@@ -8,12 +8,12 @@ import { iconOf } from "../ui/command-icon.ts";
 /**
  * A module's host for tests: the store, `run`, `focusList` and `notify` doing nothing unless given,
  * `newId` answering `new-id`,
- * `t` returning the key, every command enabled, and the
- * per-user data reached through `client` (with its own query cache, `queryClient`).
+ * `t` returning the key, every command enabled, no jobs, and the core (`client`, also behind the
+ * per-user data, with its own query cache, `queryClient`).
  */
 export function testModuleHost(
   store: WorkspaceStore,
-  parts: Partial<Omit<ModuleHost, "store" | "userData">> & {
+  parts: Partial<Omit<ModuleHost, "store" | "userData" | "client">> & {
     readonly client?: Partial<CoreClient>;
     readonly queryClient?: QueryClient;
   } = {},
@@ -28,5 +28,8 @@ export function testModuleHost(
     notify: parts.notify ?? (() => undefined),
     newId: parts.newId ?? (() => "new-id"),
     userData: userDataAccess((parts.client ?? {}) as CoreClient, queryClient),
+    client: (parts.client ?? {}) as CoreClient,
+    jobs: parts.jobs ?? (() => []),
+    reloadJobs: parts.reloadJobs ?? (() => undefined),
   };
 }

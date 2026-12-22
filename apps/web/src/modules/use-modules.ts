@@ -12,6 +12,7 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import { useCoreClient } from "../features/core-client-context.tsx";
+import { jobsQueryKey } from "../features/jobs/use-jobs.ts";
 import type { RunExtra } from "../features/shell/use-shell-context.ts";
 import { userDataAccess } from "../features/user-data/user-data-sync.ts";
 import type { WorkspaceStore } from "../features/workspace/workspace-store.ts";
@@ -34,6 +35,7 @@ interface ShellServices {
   readonly focusList: ModuleHost["focusList"];
   readonly commandState: ModuleHost["commandState"];
   readonly notify: ModuleHost["notify"];
+  readonly jobs: ModuleHost["jobs"];
 }
 
 /** The modules running in the shell, through their extension points. */
@@ -56,6 +58,8 @@ export interface Modules {
   readonly overlayOpen: () => boolean;
   /** The parts the modules add to a job row's second line, in module order. */
   readonly jobDetails: (props: JobDetailProps) => readonly string[];
+  /** What the modules show on the jobs list's heading row. */
+  readonly jobsHeading: () => ReactNode;
   readonly instances: readonly ModuleInstance[];
   /** Where {@link useModuleShell} binds the shell's services. */
   readonly services: RefObject<ShellServices | null>;
@@ -86,6 +90,9 @@ export function useModules(
         services.current?.commandState(commandId, extra) ?? { enabled: false, icon: iconOf(undefined) },
       notify: (message, tone) => services.current?.notify(message, tone),
       newId,
+      client,
+      jobs: () => services.current?.jobs() ?? [],
+      reloadJobs: () => void queryClient.invalidateQueries({ queryKey: jobsQueryKey }),
     };
     return (modules ?? enabledWebModules()).map((module) => module.create(host));
   });
@@ -118,6 +125,7 @@ export function useModules(
     folderGroups: () => instances.flatMap((instance) => instance.folderGroups?.() ?? []),
     overlays: () => each((instance) => instance.overlay?.()),
     overlayOpen: () => instances.some((instance) => (instance.overlay?.() ?? null) !== null),
+    jobsHeading: () => each((instance) => instance.jobsHeading?.()),
     jobDetails: (props) =>
       instances.flatMap((instance) => {
         const detail = instance.jobDetail?.(props) ?? null;
@@ -151,6 +159,7 @@ export function useModuleShell(modules: Modules, shell: ModuleShell): void {
       icon: iconOf(registry.get(commandId)),
     }),
     notify,
+    jobs: () => context().jobs,
   };
   useEffect(() => {
     const unregister = modules.instances.flatMap((instance) =>

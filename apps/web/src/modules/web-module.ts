@@ -5,11 +5,12 @@
  * web-core registry. The shell knows modules only through the extension points below (ADR-0031):
  * commands, a narrowing of a tab's view, typing in a file list, a footer at the bottom of a panel,
  * the end of a path row, a section of the places view, folder groups of the folder picker,
- * overlays (menus and dialogs a module opens) and details of a job's row in the jobs list.
+ * overlays (menus and dialogs a module opens), details of a job's row in the jobs list and the
+ * jobs list's heading row.
  */
 import type { JobDto, VfsPathDto } from "@fdash/contracts";
 import type { IconSource } from "@fdash/ui-kit";
-import type { Command, ListingNarrowing, PanelIndex, TabState } from "@fdash/web-core";
+import type { Command, CoreClient, ListingNarrowing, PanelIndex, TabState } from "@fdash/web-core";
 import type { TFunction } from "i18next";
 import type { ReactNode } from "react";
 import type { Formatters } from "../features/panel/format.ts";
@@ -38,6 +39,12 @@ export interface ModuleHost {
   readonly notify: (message: string, tone?: "info" | "error") => void;
   /** A new unique id (for an item of a collection). */
   readonly newId: () => string;
+  /** The core's API (ADR-0031: a module calls core APIs, the core has no code for it). */
+  readonly client: CoreClient;
+  /** The user's jobs as the shell knows them now. */
+  readonly jobs: () => readonly JobDto[];
+  /** Reads the user's jobs again (after a module changed them through `client`). */
+  readonly reloadJobs: () => void;
 }
 
 /** What a module's end of a path row gets: the panel and the tab the row shows. */
@@ -101,6 +108,8 @@ export interface ModuleInstance {
    * A part of a job row's second line in the jobs list, after the job's state (`null`: nothing).
    */
   readonly jobDetail?: (props: JobDetailProps) => string | null;
+  /** What the module shows on the jobs list's heading row, before the layout's own controls. */
+  readonly jobsHeading?: () => ReactNode;
 }
 
 export interface WebModule {

@@ -7,6 +7,7 @@
 import type { BrowseContext } from "../commands/browse-context.ts";
 import type { Command } from "../commands/command-registry.ts";
 import { BOOKMARKS_MODULE } from "./bookmarks/index.ts";
+import { CLEAR_FINISHED_MODULE } from "./clear-finished/index.ts";
 import type { ActionBarContribution, CoreModule, MenuContribution, ModuleEntry } from "./core-module.ts";
 import { FILTER_MODULE } from "./filter/index.ts";
 import { JOB_TIMES_MODULE } from "./job-times/index.ts";
@@ -17,6 +18,7 @@ export const MODULE_REGISTRY: Readonly<Record<string, ModuleEntry>> = {
   bookmarks: { module: BOOKMARKS_MODULE, enabled: true },
   "tab-sets": { module: TAB_SETS_MODULE, enabled: true },
   "job-times": { module: JOB_TIMES_MODULE, enabled: true },
+  "clear-finished": { module: CLEAR_FINISHED_MODULE, enabled: true },
 };
 
 /** What the enabled modules of a registry contribute together. */

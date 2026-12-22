@@ -147,15 +147,7 @@ export function useJobActions() {
     },
     [client, queryClient],
   );
-  // The core announces each removed job (`job.removed`); the list is read again as well, so it
-  // matches the core even when an event was missed.
-  const clearFinished = useCallback(async (): Promise<CoreClientError | null> => {
-    const result = await client.clearFinishedJobs();
-    if (!result.ok) return result.error;
-    void queryClient.invalidateQueries({ queryKey: jobsQueryKey });
-    return null;
-  }, [client, queryClient]);
-  return { run, answer, clearFinished };
+  return { run, answer };
 }
 
 async function runJobAction(

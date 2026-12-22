@@ -126,8 +126,9 @@ export function jobsSections(
 
 /**
  * The jobs as every layout gets them (`LayoutProps.jobs`): the jobs row, the jobs button, the list's state, the
- * list in two groups (pending, then finished; web-core `jobsPanelList`) with whether "Clear
- * finished" has anything to remove, and the outcome cards of the desktop's corner.
+ * list in two groups (pending, then finished; web-core `jobsPanelList`) and the outcome cards of
+ * the desktop's corner. What feature modules put on the list's heading row is added by the shell
+ * (`JobsModel.headingEnd`).
  */
 export function jobsModel(
   t: TFunction,
@@ -145,7 +146,6 @@ export function jobsModel(
     bar: jobsBarModel(t, jobs, corner.lingering, isEnabled),
     all: jobsButtonModel(t, corner.summary, corner),
     sections: jobsSections(t, jobs, isEnabled, details),
-    canClearFinished: jobsPanelList(jobs).clearable,
     cards: corner.cards.cards.map((job) => jobCardItem(t, job, isEnabled)),
     more: corner.cards.more,
     run,

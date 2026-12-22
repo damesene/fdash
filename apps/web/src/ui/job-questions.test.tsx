@@ -71,7 +71,6 @@ function Harness({
       if (chosen !== undefined) setQuestions((state) => chooseQuestion(state, chosen));
     },
     runJobAction: onRun,
-    clearFinishedJobs: () => undefined,
   });
   return (
     <>

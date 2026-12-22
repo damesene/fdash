@@ -6,15 +6,12 @@
  * matches its chip.
  */
 import type { JobDto } from "@fdash/contracts";
-import { canClear } from "./job-list.ts";
 import { isPendingJob, type JobsBarItem, jobTile, newestFirst, waitingTile } from "./job-tiles.ts";
 import { waitingJobs } from "./waiting-jobs.ts";
 
 export interface JobsPanelList {
   readonly pending: readonly JobsBarItem[];
   readonly finished: readonly JobsBarItem[];
-  /** Whether "Clear finished" has anything to remove (done or cancelled jobs). */
-  readonly clearable: boolean;
 }
 
 export function jobsPanelList(jobs: readonly JobDto[]): JobsPanelList {
@@ -23,6 +20,5 @@ export function jobsPanelList(jobs: readonly JobDto[]): JobsPanelList {
   return {
     pending: newestFirst(pending),
     finished: newestFirst(finished.map(jobTile)),
-    clearable: jobs.some(canClear),
   };
 }

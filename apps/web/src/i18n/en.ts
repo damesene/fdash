@@ -329,7 +329,6 @@ export const EN = {
     empty: "No jobs.",
     pendingGroup: "Pending",
     finishedGroup: "Finished",
-    clearFinished: "Clear finished",
     itemsCount: "{{done}} of {{total}} items",
     running_one: "{{count}} running",
     running_other: "{{count}} running",
@@ -534,7 +533,6 @@ export const EN = {
     jobs: {
       toggle: "Show or hide jobs",
       togglePin: "Keep the jobs open",
-      clearFinished: "Clear the finished jobs",
     },
     status: {
       openMessage: "Show the jobs the message is about",

@@ -3,6 +3,7 @@
  * and the public API of each module (only its `index.ts`).
  */
 export * from "./bookmarks/index.ts";
+export * from "./clear-finished/index.ts";
 export type { ActionBarContribution, CoreModule, MenuContribution, ModuleEntry } from "./core-module.ts";
 export * from "./filter/index.ts";
 export * from "./job-times/index.ts";

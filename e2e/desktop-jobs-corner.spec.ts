@@ -187,9 +187,7 @@ test("All jobs ends the right status line, always; the messages band runs up to 
   await expect(app.jobs.region).toBeHidden();
 });
 
-test("the panel's heading row with Clear finished stays put while its jobs scroll; at most about 60 % high", async ({
-  page,
-}) => {
+test("the panel's heading row stays put while its jobs scroll; at most about 60 % high", async ({ page }) => {
   const name = (index: number) => `f${String(index).padStart(2, "0")}.txt`;
   for (let index = 1; index <= 14; index += 1) writeFileSync(join(WORK_ROOT, "src", name(index)), "F");
   const app = new FdashApp(page);
@@ -204,7 +202,6 @@ test("the panel's heading row with Clear finished stays put while its jobs scrol
   await app.jobs.open();
   await app.jobs.expectPanelAtCorner();
   await app.jobs.expectHeightAtMost(0.6);
-  await app.jobs.expectClearFinishedOnHeadingRow();
   await app.jobs.expectHeadingStaysWhileScrolling(`Delete "${name(14)}"`, `Delete "${name(1)}"`);
   await app.jobs.closeFromBar();
 });

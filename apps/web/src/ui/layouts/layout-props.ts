@@ -85,8 +85,8 @@ export interface JobsModel {
   readonly all: JobsButtonModel;
   /** The jobs list: pending jobs, then finished ones. */
   readonly sections: readonly JobsSection[];
-  /** Whether "Clear finished" (`jobs.clearFinished`) has done or cancelled jobs to remove. */
-  readonly canClearFinished: boolean;
+  /** What the feature modules put on the jobs list's heading row, before the layout's controls. */
+  readonly headingEnd?: ReactNode;
   readonly cards: readonly JobCardItem[];
   /** Cards that did not fit ("+N more"). */
   readonly more: number;

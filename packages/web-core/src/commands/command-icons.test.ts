@@ -60,7 +60,7 @@ const LISTS: Readonly<Record<string, readonly string[]>> = {
   "waiting job": WAITING_JOB_COMMAND_IDS,
   "job card": JOB_CARD_COMMAND_IDS,
   "job row": [...JOB_ROW_EXTRA_COMMAND_IDS, "job.retry", "job.answer", "job.cancel", "job.remove"],
-  "jobs list": ["jobs.togglePin", "jobs.clearFinished"],
+  "jobs list": ["jobs.togglePin"],
 };
 
 describe("command icons", () => {

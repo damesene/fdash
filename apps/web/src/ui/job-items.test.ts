@@ -111,7 +111,6 @@ describe("job items", () => {
     expect(pending?.items[1]?.lead?.disabled).toBe(true);
     expect(model.bar?.items[2]).toMatchObject({ id: "r", details: { id: "job.showDetails" } });
     expect(pending?.items[2]?.details).toBeUndefined();
-    expect(model.canClearFinished).toBe(false);
   });
 
   it("list finished jobs after the pending ones, done full and checked, with Report and Remove", () => {
@@ -268,7 +267,6 @@ describe("job items", () => {
     expect(idle.bar).toBeNull();
     // The jobs button stays in the status line without anything pending.
     expect(idle.all.long.text).toBe("All jobs");
-    expect(idle.canClearFinished).toBe(true);
     const lingering = jobsModel(
       t,
       { ...corner, lingering: new Set(["j"]) },

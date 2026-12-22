@@ -6,6 +6,7 @@
  */
 import { isModuleEnabled } from "@fdash/web-core";
 import { BOOKMARKS_WEB_MODULE } from "./bookmarks/index.ts";
+import { CLEAR_FINISHED_WEB_MODULE } from "./clear-finished/index.ts";
 import { FILTER_WEB_MODULE } from "./filter/index.ts";
 import { JOB_TIMES_WEB_MODULE } from "./job-times/index.ts";
 import { TAB_SETS_WEB_MODULE } from "./tab-sets/index.ts";
@@ -16,6 +17,7 @@ const WEB_MODULES: Readonly<Record<string, WebModule>> = {
   bookmarks: BOOKMARKS_WEB_MODULE,
   "tab-sets": TAB_SETS_WEB_MODULE,
   "job-times": JOB_TIMES_WEB_MODULE,
+  "clear-finished": CLEAR_FINISHED_WEB_MODULE,
 };
 
 /** The modules that run: registered here and switched on in web-core. */
