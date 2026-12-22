@@ -192,6 +192,33 @@ On `docker stop` fdash stops within a second: running jobs end as interrupted, t
 are removed at the next start, and they can be resumed. The image has a health check on
 `/api/v1/health` (no curl needed).
 
+### Upload size and the reverse proxy
+
+`uploads.maxFileMegabytes` (default 4096, in MiB) is the largest file one upload may send. The web
+app knows the limit and refuses a larger file before sending anything, naming the file and the
+limit; the server enforces it anyway: a request announcing more is refused before anything is
+written, a stream that passes the limit is cut off, and its partial file is removed.
+
+A reverse proxy may have a body limit of its own, smaller than fdash's. Keep it at least as large as
+`uploads.maxFileMegabytes`, and let uploads stream instead of buffering them:
+
+- **Caddy** has no body limit by default (the example sets none). To set one, use
+  `request_body { max_size 4GiB }` in the fdash site block, before `reverse_proxy`.
+- **nginx** refuses bodies over 1 MB by default. In the fdash `location`:
+  `client_max_body_size 4g;` and `proxy_request_buffering off;` (stream to fdash instead of
+  writing the whole file to the proxy's disk first), and raise `proxy_read_timeout` and
+  `proxy_send_timeout` for slow uploads.
+- **Traefik** has no body limit unless a `buffering` middleware sets `maxRequestBodyBytes`.
+
+### Content-Security-Policy
+
+fdash sends its own policies; do not add a `Content-Security-Policy` header at the proxy (a
+browser enforces every policy it gets, so a second one can break the app). The app is served with
+`default-src 'self'`, scripts only from its own files (no inline scripts, no `eval`) and it can
+not be framed by other sites. User files are served in a sandbox where no script runs, and plugin
+pages in a sandbox with an opaque origin. Security headers such as HSTS belong to the proxy, which
+terminates TLS.
+
 ## Upgrades
 
 1. Back up `/config` (below).

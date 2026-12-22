@@ -254,6 +254,8 @@ export const EN = {
     unreadable_one: "{{name}} could not be read and was not uploaded.",
     unreadable_other: "{{count}} dropped items could not be read and were not uploaded, {{name}} among them.",
     busy: "An upload is already running; the dropped files were not uploaded.",
+    tooLarge: "{{name}} is larger than the upload limit of {{limit}}; nothing was uploaded.",
+    tooLargeAny: "A file is larger than the upload limit of {{limit}}; nothing was uploaded.",
   },
   choice: {
     asks: "{{job}} asks:",

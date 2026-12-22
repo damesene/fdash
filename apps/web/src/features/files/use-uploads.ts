@@ -1,7 +1,15 @@
 import { formatPathText, type JobLabelDto, type VfsPathDto } from "@fdash-app/contracts";
-import type { ClientResult, CoreClientError, Platform, UploadFile } from "@fdash-app/web-core";
-import { useQueryClient } from "@tanstack/react-query";
+import {
+  type ClientResult,
+  type CoreClientError,
+  firstTooLarge,
+  type Platform,
+  tooLargeRefusal,
+  type UploadFile,
+} from "@fdash-app/web-core";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useRef, useState } from "react";
+import { callValue } from "../core-call.ts";
 import { useCoreClient } from "../core-client-context.tsx";
 import { rememberJob } from "../jobs/use-jobs.ts";
 import { listingQueryKey } from "../panel/use-panel-view.ts";
@@ -37,6 +45,11 @@ export interface UploadEvents {
   readonly onUploadBusy: () => void;
   /** The upload could not start, or its files could not reach the core. */
   readonly onUploadFailed: (error: CoreClientError) => void;
+  /**
+   * A file is larger than the server takes (`uploads.maxFileMegabytes`): nothing was uploaded.
+   * `name` is the file's, when known.
+   */
+  readonly onUploadTooLarge: (name: string | undefined, maxBytes: number) => void;
 }
 
 /**
@@ -45,11 +58,14 @@ export interface UploadEvents {
  * this browser sending. One upload runs at a time here (`uploading`); the Upload command is
  * disabled meanwhile and while its question waits. Existing names are asked about before the job
  * starts (the core answers them instead of starting): Overwrite and Rename start it with that
- * policy, Skip without those files.
+ * policy, Skip without those files. A file larger than the server's limit (`GET /me`) stops the
+ * upload before anything is sent, with a message naming the file and the limit (m6-plan item 10).
  */
 export function useUploads(platform: Pick<Platform, "pickFiles">, events: UploadEvents) {
   const client = useCoreClient();
   const queryClient = useQueryClient();
+  const me = useQuery({ queryKey: ["me"], queryFn: () => callValue(client.me()), staleTime: 60_000 });
+  const maxUploadBytes = me.data?.limits.maxUploadFileBytes;
   const [question, setQuestionState] = useState<UploadQuestion | null>(null);
   const [uploading, setUploading] = useState<number | null>(null);
   const questionRef = useRef<UploadQuestion | null>(null);
@@ -69,11 +85,24 @@ export function useUploads(platform: Pick<Platform, "pickFiles">, events: Upload
       if (unreadable.length > 0) events.onUnreadable(unreadable);
       // Nothing readable was dropped: nothing to upload.
       if (items.files.length + items.folders.length === 0) return;
+      const fileName = (index: number | undefined) =>
+        index === undefined ? undefined : items.files[index]?.file.name;
+      const tooLarge = firstTooLarge(
+        items.files.map(({ file }) => file.size),
+        maxUploadBytes,
+      );
+      if (tooLarge !== undefined) return events.onUploadTooLarge(fileName(tooLarge.index), tooLarge.maxBytes);
       running.current = true;
       setUploading(items.files.length);
       try {
         const started = await startUpload(client, items, policy);
-        if (!started.ok) return events.onUploadFailed(started.error);
+        if (!started.ok) {
+          // The limit was not known yet, or changed: the server says it.
+          const refused = tooLargeRefusal(started.error);
+          if (refused !== undefined)
+            return events.onUploadTooLarge(fileName(refused.index), refused.maxBytes);
+          return events.onUploadFailed(started.error);
+        }
         if (started.value.kind === "exists") {
           setQuestion({ items, existing: started.value.files });
           return;
@@ -97,7 +126,7 @@ export function useUploads(platform: Pick<Platform, "pickFiles">, events: Upload
         setUploading(null);
       }
     },
-    [client, queryClient, events, setQuestion],
+    [client, queryClient, events, setQuestion, maxUploadBytes],
   );
 
   /** The Upload command: files chosen in the file chooser go into `dir`. */

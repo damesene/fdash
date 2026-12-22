@@ -1,4 +1,5 @@
 import { extname } from "node:path";
+import { FILE_CONTENT_CSP } from "./security-headers.ts";
 
 const TYPES: Readonly<Record<string, string>> = {
   ".txt": "text/plain; charset=utf-8",
@@ -45,8 +46,7 @@ export function contentDisposition(kind: "inline" | "attachment", fileName: stri
 
 /** Headers every file content response carries. */
 export const CONTENT_SECURITY_HEADERS = {
-  "content-security-policy":
-    "sandbox; default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'",
+  "content-security-policy": FILE_CONTENT_CSP,
   "x-content-type-options": "nosniff",
   "cross-origin-resource-policy": "same-origin",
 } as const;

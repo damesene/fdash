@@ -124,6 +124,28 @@ function serviceWorker(manifest: () => Promise<GeneratedWebManifest>): Plugin {
   };
 }
 
+/**
+ * The dev server's Content-Security-Policy, in development only: the production policy
+ * (`apps/server/src/transport/http/security-headers.ts`, `APP_CSP`) relaxed by what Vite's dev
+ * mode needs: the inline React Refresh preamble (`script-src 'unsafe-inline'`) and the hot reload
+ * socket. Answers proxied from the server keep the server's own policies. The built app never
+ * gets this policy; the e2e suite runs the build under the production one.
+ */
+const DEV_CSP = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "media-src 'self' blob:",
+  "connect-src 'self' ws: wss:",
+  "frame-src 'self'",
+  "worker-src 'self'",
+  "object-src 'none'",
+  "base-uri 'none'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join("; ");
+
 const manifest = webManifest();
 
 export default defineConfig({
@@ -131,6 +153,7 @@ export default defineConfig({
   resolve: { conditions: ["@fdash-app/source"] },
   server: {
     host: "127.0.0.1",
+    headers: { "content-security-policy": DEV_CSP },
     proxy: { "/api": { target: "http://127.0.0.1:8080", ws: true } },
   },
   build: { outDir: "dist", sourcemap: true },

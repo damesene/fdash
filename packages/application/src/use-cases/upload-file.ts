@@ -24,6 +24,12 @@ export interface UploadRequest {
   /** `fail` refuses an existing file, `rename` picks `name (2).ext`, `overwrite` replaces a file. */
   readonly conflict: "fail" | "overwrite" | "rename";
   readonly signal?: CancellationSignal;
+  /**
+   * The exact size the client announced (an upload job's declared size, a `Content-Length`):
+   * more than the limit is refused before anything is written, and a stream that ends with a
+   * different number of bytes is refused (`VALIDATION_ERROR`, reason `sizeMismatch`).
+   */
+  readonly expectedBytes?: number;
 }
 
 type UploadDeps = Pick<JobDeps, "resolver" | "access" | "ids" | "limits" | "clock">;
@@ -44,7 +50,9 @@ const MAX_SWEPT_FOLDERS = 10_000;
  * Writes an uploaded file (brief 7.1: uploads are streamed by the server, not a job). The bytes go
  * to a temporary `.fdash-upload-<id>` file in the folder, renamed to the final name only when
  * complete, so a broken upload never leaves a half file under the real name. Larger than the
- * configured limit is `VALIDATION_ERROR` with reason `tooLarge`.
+ * configured limit is `VALIDATION_ERROR` with reason `tooLarge` and the limit as `maxBytes`:
+ * refused at once when the announced size is larger, else cut off when the stream passes it, its
+ * temporary file removed.
  *
  * With `rename`, a name taken by another file while the bytes were streamed moves the upload to
  * the next free number instead of losing it. Temporary files left by uploads cut off by a crash are
@@ -66,6 +74,10 @@ export class UploadFile {
     const { dir, name } = request;
     const allowed = await this.#deps.access.check(identity, "write", { kind: "path", path: dir.child(name) });
     if (!allowed.ok) return allowed;
+    const { maxUploadBytes } = this.#deps.limits;
+    if (request.expectedBytes !== undefined && request.expectedBytes > maxUploadBytes) {
+      return err(tooLarge(maxUploadBytes));
+    }
     const provider = await this.#deps.resolver.provider(dir);
     if (!provider.ok) return provider;
     const folder = await provider.value.stat(dir);
@@ -105,10 +117,14 @@ export class UploadFile {
     target: VfsPath,
     request: UploadRequest,
   ): Promise<Result<VfsPath, DomainError>> {
-    const written = await provider.write(partial, limited(request.data, this.#deps.limits.maxUploadBytes), {
-      overwrite: false,
-      ...(request.signal === undefined ? {} : { signal: request.signal }),
-    });
+    const written = await provider.write(
+      partial,
+      limited(request.data, this.#deps.limits.maxUploadBytes, request.expectedBytes),
+      {
+        overwrite: false,
+        ...(request.signal === undefined ? {} : { signal: request.signal }),
+      },
+    );
     if (!written.ok) return written;
     let current = target;
     for (let attempt = 0; ; attempt += 1) {
@@ -174,18 +190,35 @@ export class UploadFile {
   }
 }
 
-async function* limited(source: ByteSource, maxBytes: number): ByteSource {
+/** The answer to a file larger than uploads allow. */
+function tooLarge(maxBytes: number): DomainError {
+  return domainError("VALIDATION_ERROR", "The file is larger than uploads allow", {
+    reason: "tooLarge",
+    maxBytes,
+  });
+}
+
+/**
+ * Passes `source` on and stops it with an error as soon as it passes `maxBytes` or the announced
+ * `expectedBytes`, or when it ends short of `expectedBytes`; the write fails then and its
+ * temporary file is removed.
+ */
+async function* limited(source: ByteSource, maxBytes: number, expectedBytes: number | undefined): ByteSource {
   let total = 0;
   for await (const chunk of source) {
     total += chunk.byteLength;
-    if (total > maxBytes) {
-      throw new ByteSourceError(
-        domainError("VALIDATION_ERROR", "The file is larger than uploads allow", {
-          reason: "tooLarge",
-          maxBytes,
-        }),
-      );
-    }
+    if (total > maxBytes) throw new ByteSourceError(tooLarge(maxBytes));
+    if (expectedBytes !== undefined && total > expectedBytes)
+      throw new ByteSourceError(sizeMismatch(expectedBytes));
     yield chunk;
   }
+  if (expectedBytes !== undefined && total !== expectedBytes)
+    throw new ByteSourceError(sizeMismatch(expectedBytes));
+}
+
+function sizeMismatch(expectedBytes: number): DomainError {
+  return domainError("VALIDATION_ERROR", "The upload's bytes differ from its announced size", {
+    reason: "sizeMismatch",
+    expectedBytes,
+  });
 }

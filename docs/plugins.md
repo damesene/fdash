@@ -481,7 +481,9 @@ install dialog says so.
 
 A viewer is a plain HTML page (`ui/index.html` with its script) that fdash shows in an
 `<iframe sandbox="allow-scripts">` with a strict Content-Security-Policy: scripts only from the
-plugin's own files, no cookies, no access to fdash's page. It needs `frame.v2`, and
+plugin's own files, no cookies, no access to fdash's page. The policy has no `'unsafe-eval'` either; the
+SDK's message schemas validate without generating code in a browser, so a page needs nothing for
+that, but a library that uses `eval` or `new Function` fails there. It needs `frame.v2`, and
 `permissions.fs: "read"` to read files. The page talks to fdash only through
 `@fdash-app/plugin-sdk/web`, bundled into the page:
 

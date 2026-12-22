@@ -1,3 +1,6 @@
+// First, before any schema is made: no code generation outside Node (schema-mode.ts).
+import "./schema-mode.ts";
+
 export * from "./common.ts";
 export * from "./config.ts";
 export * from "./entries.ts";

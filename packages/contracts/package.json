@@ -12,7 +12,12 @@
     "directory": "packages/contracts"
   },
   "type": "module",
-  "sideEffects": false,
+  "sideEffects": [
+    "./src/index.ts",
+    "./src/schema-mode.ts",
+    "./dist/index.js",
+    "./dist/schema-mode.js"
+  ],
   "exports": {
     ".": {
       "@fdash-app/source": "./src/index.ts",

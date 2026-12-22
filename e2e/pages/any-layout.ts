@@ -52,6 +52,17 @@ export class AnyLayout {
     }
   }
 
+  /** Goes to `path` in the active tab and waits until it shows `folder`. */
+  async goTo(path: string, folder: string): Promise<void> {
+    if (await this.#isSingle()) {
+      await this.#single.goTo(path);
+      await this.#single.expectFolder(folder);
+    } else {
+      await this.#left.goTo(path);
+      await this.#left.expectFolder(folder);
+    }
+  }
+
   /** Waits until the active tab shows `folder` ("Roots" for the roots overview). */
   async expectFolder(folder: string): Promise<void> {
     if (await this.#isSingle()) await this.#single.expectFolder(folder);

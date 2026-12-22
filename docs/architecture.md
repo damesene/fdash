@@ -267,6 +267,23 @@ generated violation test per forbidden pair or category.
   `core-api` (`mapping/`, `wire/`).
 - Mutating HTTP routes require `X-Fdash: 1` and a matching `Origin` (the full origin of
   `server.publicUrl`, or the `Host` header when unset). `/health` resolves no identity.
+- Content-Security-Policies (brief 12, m6-plan item 9) live in one file,
+  `apps/server/src/transport/http/security-headers.ts`, one per kind of response: `APP_CSP` for
+  every file of the web app and the SPA fallback (`default-src 'self'`, scripts only from the
+  app's files, no inline script or `eval`, `<style>` elements allowed for Radix's scroll lock,
+  `frame-ancestors 'none'`); `FILE_CONTENT_CSP` for user file content (`sandbox`, nothing runs);
+  `PLUGIN_PAGE_CSP` for plugin page files (`sandbox allow-scripts`, own files only); and
+  `DEFAULT_CSP` (allows nothing) for every other answer, set by the `onSend` hook when a route set
+  none. The Vite dev server has its own relaxed policy (`apps/web/vite.config.ts`, inline React
+  Refresh preamble and the hot reload socket), in development only. The e2e suite runs every test
+  under the production policy and fails on any reported violation (the `csp` fixture).
+- Upload limits (m6-plan item 10): `uploads.maxFileMegabytes` reaches the client in `GET /me`
+  (`limits.maxUploadFileBytes`, API 5.4.0), which refuses a larger file before sending. The server
+  enforces it in `UploadFile`: a `Content-Length` over the limit is refused before anything is
+  written; a stream that passes it is cut off and its temporary file removed (`VALIDATION_ERROR`,
+  reason `tooLarge`). A file of an upload job must be exactly its announced size: a request length
+  or a stream that differs is `sizeMismatch`. What is left of a refused body is read only up to
+  `REFUSED_BODY_DRAIN_BYTES` (1 MiB), then the connection is closed.
 - Tests write scratch files under `.test-tmp/` in the repository, not the OS temp directory (which can
   be memory-backed).
 

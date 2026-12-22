@@ -122,7 +122,12 @@ export const PROBES: Record<RouteName, Probe> = {
     request: { query: { dir: "/media/out", name: "u.txt" } },
     run: ({ api }, request) =>
       stream(api.prepare("upload", request, META), async (input) => {
-        const { outcome } = await api.streams.upload(input, bytes("u"), new AbortController().signal);
+        const { outcome } = await api.streams.upload(
+          input,
+          bytes("u"),
+          new AbortController().signal,
+          undefined,
+        );
         return outcome;
       }),
   },
@@ -177,7 +182,7 @@ export const PROBES: Record<RouteName, Probe> = {
     request: { params: { id: UPLOAD_JOB, index: "0" } },
     run: ({ api }, request) =>
       stream(api.prepare("sendUploadFile", request, META), (input) =>
-        api.streams.sendUploadFile(input, bytes("s"), new AbortController().signal),
+        api.streams.sendUploadFile(input, bytes("s"), new AbortController().signal, undefined),
       ),
   },
   createDownloadJob: {

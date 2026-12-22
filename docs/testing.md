@@ -226,6 +226,12 @@ fixture survives removing the module. Specs keep no
 resets or restores of their own; a `beforeEach` only adds data a file needs (many files, long
 names). Device settings live in the browser context, which is new for every test.
 
+The second automatic fixture, `csp`, watches every test's page and frames for
+Content-Security-Policy violations (`securitypolicyviolation`, reported on the console by an init
+script, page object `CspViolations`) and fails the test when there is one: the whole suite runs
+the built app under its production policy. A test that provokes a violation on purpose checks it
+and calls `csp.forget()`.
+
 Specs named `desktop-*.spec.ts` run only on `desktop-chromium`, `mobile-*.spec.ts` only on
 `android-chromium` (Pixel 7 with real touch); the others run on both.
 

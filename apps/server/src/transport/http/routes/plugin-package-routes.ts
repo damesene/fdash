@@ -1,11 +1,8 @@
 import type { Readable } from "node:stream";
 import { API_PREFIX, routes } from "@fdash-app/contracts";
 import type { FastifyInstance } from "fastify";
-import { drainAtMost } from "../drain-body.ts";
+import { contentLength, drainAtMost, REFUSED_BODY_DRAIN_BYTES } from "../drain-body.ts";
 import { type HttpContext, prepareRequest, sendApiError } from "../register-route.ts";
-
-/** What is read of a refused package's body to keep its connection; more closes it (M5-25). */
-const REFUSED_BODY_DRAIN_BYTES = 1024 * 1024;
 
 /**
  * `POST /plugins` (brief 8.4, OQ-4, API 4.2.0): takes a plugin package as the raw request body in
@@ -23,11 +20,10 @@ export function registerPluginPackageRoutes(app: FastifyInstance, context: HttpC
         const prepared = await prepareRequest(request, context, "installPlugin");
         if (!prepared.ok) return sendApiError(reply, prepared.error);
         const body = request.body as Readable | undefined;
-        const length = Number(request.headers["content-length"]);
         const staged = await context.api.streams.installPlugin(
           prepared.value,
           body,
-          Number.isSafeInteger(length) && length >= 0 ? length : undefined,
+          contentLength(request.headers),
         );
         // A refused package may leave its body unread; drain a little of it so the connection is
         // reusable, never all of it.

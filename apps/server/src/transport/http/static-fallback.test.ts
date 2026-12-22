@@ -13,6 +13,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { jobTestDeps } from "../../test-support/job-test-deps.ts";
 import { createTempDir, type TempDir } from "../../test-support/temp-dir.ts";
 import { createHttpServer } from "./create-http-server.ts";
+import { APP_CSP, DEFAULT_CSP } from "./security-headers.ts";
 
 describe("serving the web app", () => {
   let web: TempDir;
@@ -96,5 +97,28 @@ describe("serving the web app", () => {
   it("lets browsers keep hashed assets for good", async () => {
     const asset = await app.inject({ method: "GET", url: "/assets/app-1.js" });
     expect(asset.headers["cache-control"]).toBe("public, max-age=31536000, immutable");
+  });
+
+  it("serves every file of the web app with the app's policy, and other answers with one that allows nothing (brief 12)", async () => {
+    const files = await Promise.all(
+      ["/", "/index.html", "/assets/app-1.js", "/sw.js", "/manifest.webmanifest"].map((url) =>
+        app.inject({ method: "GET", url }),
+      ),
+    );
+    const fallback = await app.inject({
+      method: "GET",
+      url: "/media/Movies",
+      headers: { "sec-fetch-dest": "document" },
+    });
+    for (const response of [...files, fallback]) {
+      expect(response.statusCode).toBe(200);
+      expect(response.headers["content-security-policy"]).toBe(APP_CSP);
+      expect(response.headers["x-content-type-options"]).toBe("nosniff");
+    }
+    // JSON answers and errors, also a missing asset, name the policy that allows nothing.
+    for (const url of ["/api/v1/health", "/api/v1/nothing", "/assets/app-0.js"]) {
+      const response = await app.inject({ method: "GET", url, headers: { "sec-fetch-dest": "script" } });
+      expect(response.headers["content-security-policy"], url).toBe(DEFAULT_CSP);
+    }
   });
 });

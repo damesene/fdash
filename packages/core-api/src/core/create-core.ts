@@ -126,6 +126,8 @@ export interface Core {
   readonly userDataDefinitions: readonly UserDataDefinition[];
   /** The controlled restart (brief 8.4); absent without a lifecycle. */
   readonly restart?: RestartCoordinator;
+  /** Limits a client checks before it asks (`GET /me`): a larger upload is refused (m6-plan item 10). */
+  readonly limits: { readonly maxUploadBytes: number };
 }
 
 /**
@@ -210,6 +212,7 @@ export function createCore(deps: CoreDependencies): Core {
           pendingChanges: () => plugins.hasPendingChanges(),
         });
   return {
+    limits: { maxUploadBytes },
     plugins,
     pluginHosts,
     ...(restart === undefined ? {} : { restart }),
