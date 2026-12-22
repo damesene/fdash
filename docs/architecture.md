@@ -318,6 +318,30 @@ Server side (brief 8.7, 14.1 item 6):
 - `GET /plugins` lists each plugin's `viewers` and `fileTypes` (icons sanitised by the discovery
   with the command icon sanitiser, ADR-0026). The host offers capability `frame.v1`.
 
+Web side:
+
+- Which viewers open a file is pure web-core (`plugins/viewers.ts`, `viewersFor`): the user's
+  choice per extension (settings `defaultViewers`), else extension, MIME type (guessed from the
+  extension, `file-match.ts`) and file type, a third-party plugin before a built-in one on a tie
+  (decisions-log). File types resolve the same way (`resolveFileType`).
+- Commands `entry.view` (F3), `entry.openWith`, `viewer.switch` and `viewer.close` reach the app
+  through `ViewerControls` in the command context (`useViewers` in `features/viewers`); they act on
+  exactly one file. The file menu lists View and Open with; the phone has them in More.
+- A viewer is the ui-kit `ViewerFrame`: a full-window dialog with the page in
+  `<iframe sandbox="allow-scripts">`, its URL from `CoreClient.pluginAssetUrl`. The page talks to
+  fdash only through `postMessage`: `Platform.connectFrame` (browser: `infrastructure/frame-channel.ts`)
+  delivers only messages whose `event.source` is that frame's window, and web-core `FrameHost`
+  validates each message (`FrameToHostSchema`), the params and results of each call (`FRAME_RPC`),
+  allows file calls only to plugins with `permissions.fs: "read"` and `invokeCommand` only for the
+  page's own plugin. `init` carries the theme (`FRAME_THEME_TOKENS`), the locale, the file and the
+  keys the app keeps (Escape and F3 close a viewer); file content comes from `file.url`
+  (`CoreClient.pluginFileUrl`, an absolute capability URL).
+- `@fdash/plugin-sdk/web` `connect(window)` is the page's side: it says `ready`, accepts messages
+  from the parent window only, validates them, applies the theme to the root element, forwards the
+  announced keys and offers `call`, `fileUrl`, `onFile`, `onFocus` and `giveBackFocus`.
+- `plugins/text-viewer` is the first built-in viewer, a page only (no server entry): see
+  decisions-log for its reading and decoding rules.
+
 ## Plugin runtime interface (M5)
 
 What plugin server code calls and implements is defined once in WIT, `packages/contracts/wit`

@@ -21,6 +21,7 @@ import { ShortcutsDialog } from "./shortcuts-dialog.ts";
 import { SingleLayout } from "./single-layout.ts";
 import { StatusMessages } from "./status-messages.ts";
 import { TouchDrag } from "./touch-drag.ts";
+import { Viewers } from "./viewers.ts";
 
 /** What `expectColours` reads from the UI root (the e2e code has no DOM types). */
 interface StyledElement {
@@ -74,6 +75,8 @@ export class FdashApp {
   readonly splitter: PanelSplitter;
   /** A plugin's plan preview and a plugin task's report. */
   readonly plugins: PluginDialogs;
+  /** Viewers of plugins and "Open with…". */
+  readonly viewers: Viewers;
   /** The title and actions of a dialog stay in view while its body scrolls. */
   readonly dialogFrame: DialogFrame;
 
@@ -104,6 +107,7 @@ export class FdashApp {
     this.mouse = new ListMouse(page);
     this.splitter = new PanelSplitter(page);
     this.plugins = new PluginDialogs(page);
+    this.viewers = new Viewers(page);
     this.dialogFrame = new DialogFrame(page);
   }
 

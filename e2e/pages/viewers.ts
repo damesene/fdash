@@ -1,0 +1,119 @@
+import { expect, type FrameLocator, type Locator, type Page } from "@playwright/test";
+
+/**
+ * Viewers of plugins (M5 L5, brief 8.7): a viewer fills the window as a dialog named after the
+ * file, its page in a frame named after the viewer; "Open <name> with" lists the viewers of a file
+ * with "Always use for .ext".
+ */
+export class Viewers {
+  readonly #page: Page;
+
+  constructor(page: Page) {
+    this.#page = page;
+  }
+
+  viewer(fileName: string): Locator {
+    return this.#page.getByRole("dialog", { name: fileName, exact: true });
+  }
+
+  /** The viewer's page element (its title names the viewer: `expectOpen` checks it). */
+  frameElement(fileName: string, _viewerTitle: string): Locator {
+    return this.viewer(fileName).getByTestId("viewer-page");
+  }
+
+  /** The page inside the viewer's frame. */
+  page(fileName: string, viewerTitle: string): FrameLocator {
+    return this.frameElement(fileName, viewerTitle).contentFrame();
+  }
+
+  async expectOpen(fileName: string, viewerTitle: string): Promise<void> {
+    await expect(this.frameElement(fileName, viewerTitle)).toBeVisible();
+    await expect(this.frameElement(fileName, viewerTitle)).toHaveAttribute("title", viewerTitle);
+  }
+
+  /** The test log viewer's page: its heading and its text region, named "Log". */
+  async expectLogPage(fileName: string, heading: string, text: string): Promise<void> {
+    const page = this.page(fileName, "Log viewer");
+    await expect(page.getByRole("heading")).toHaveText(heading);
+    await expect(page.getByLabel("Log", { exact: true })).toContainText(text);
+  }
+
+  async expectClosed(fileName: string): Promise<void> {
+    await expect(this.viewer(fileName)).toBeHidden();
+  }
+
+  /** The text viewer's text (its focusable text region, named by the file). */
+  textOf(fileName: string): Locator {
+    return this.page(fileName, "Text viewer").getByLabel(fileName, { exact: true });
+  }
+
+  /**
+   * What the viewer's page can reach of fdash, tried from inside it: fdash's page (its document)
+   * and cookies, and its origin. A sandboxed page gets `blocked`, `blocked` and `null`.
+   */
+  async sandboxProbe(fileName: string, viewerTitle: string): Promise<readonly string[]> {
+    const element = await this.frameElement(fileName, viewerTitle).elementHandle();
+    const handle = await element?.contentFrame();
+    if (handle == null) throw new Error("The viewer has no page");
+    return handle.evaluate(`(() => {
+      const attempt = (read) => { try { read(); return "reachable"; } catch { return "blocked"; } };
+      return [attempt(() => window.parent.document.title), attempt(() => document.cookie), String(window.origin)];
+    })()`);
+  }
+
+  /** The text viewer's status line (size, encoding) and its note (an encoding fallback). */
+  statusOf(fileName: string): Locator {
+    return this.page(fileName, "Text viewer").getByRole("status");
+  }
+
+  noteOf(fileName: string): Locator {
+    return this.page(fileName, "Text viewer").getByRole("note");
+  }
+
+  /** Scrolls the text viewer to its end, again and again until `text` shows (parts load on the way). */
+  async scrollUntilShown(fileName: string, text: string): Promise<void> {
+    const region = this.textOf(fileName);
+    const main = this.page(fileName, "Text viewer").getByRole("main");
+    await expect(async () => {
+      await main.evaluate((element: { scrollTop: number; scrollHeight: number }) => {
+        element.scrollTop = element.scrollHeight;
+      });
+      await expect(region).toContainText(text, { timeout: 1000 });
+    }).toPass({ timeout: 20_000 });
+  }
+
+  /** A key pressed while the viewer's page has the focus (it starts with it). */
+  async pressInPage(fileName: string, viewerTitle: string, key: string): Promise<void> {
+    await expect(this.frameElement(fileName, viewerTitle)).toBeFocused();
+    await this.#page.keyboard.press(key);
+  }
+
+  async close(fileName: string): Promise<void> {
+    await this.viewer(fileName).getByRole("button", { name: "Close viewer", exact: true }).click();
+    await this.expectClosed(fileName);
+  }
+
+  /** The open viewer's "Open with another viewer". */
+  async switchViewer(fileName: string): Promise<void> {
+    await this.viewer(fileName)
+      .getByRole("button", { name: "Open with another viewer", exact: true })
+      .click();
+  }
+
+  openWith(fileName: string): Locator {
+    return this.#page.getByRole("dialog", { name: `Open ${fileName} with`, exact: true });
+  }
+
+  async expectChoices(fileName: string, viewers: readonly string[]): Promise<void> {
+    await expect(this.openWith(fileName).getByRole("listitem")).toHaveText([...viewers]);
+  }
+
+  /** Chooses a viewer, with "Always use for <extension>" ticked first when `always` is given. */
+  async choose(fileName: string, viewer: string, always?: string): Promise<void> {
+    const dialog = this.openWith(fileName);
+    if (always !== undefined)
+      await dialog.getByRole("checkbox", { name: `Always use for ${always}` }).check();
+    await dialog.getByRole("button", { name: viewer, exact: true }).click();
+    await expect(dialog).toBeHidden();
+  }
+}

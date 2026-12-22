@@ -105,3 +105,60 @@ export default {
 };
 `,
 );
+
+// An installed viewer for `.log` files (`<config>/plugins/e2e-logs/1.0.0`): with the built-in text
+// viewer it makes two viewers for one file, for the default rule and "Open with…". A page without
+// a server entry, speaking the frame protocol by hand: it shows the file's name and first bytes,
+// read through a capability URL, and hands Escape back to fdash.
+const logs = join(config, "plugins", "e2e-logs", "1.0.0");
+mkdirSync(join(logs, "ui"), { recursive: true });
+writeFileSync(
+  join(logs, "manifest.json"),
+  JSON.stringify({
+    id: "e2e-logs",
+    name: "E2E logs",
+    version: "1.0.0",
+    sdk: "^0.2.0",
+    capabilities: { requires: ["frame.v1"], uses: [] },
+    permissions: { fs: "read", network: [] },
+    contributes: {
+      viewers: [
+        {
+          id: "e2e-logs.log",
+          title: "Log viewer",
+          page: "ui/index.html",
+          extensions: [".log"],
+          mobile: true,
+        },
+      ],
+    },
+  }),
+);
+writeFileSync(
+  join(logs, "ui", "index.html"),
+  `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Log viewer</title>
+<script src="page.js" defer></script></head><body><h1 id="name">Log viewer</h1><pre id="text" tabindex="0" aria-label="Log"></pre></body></html>
+`,
+);
+writeFileSync(
+  join(logs, "ui", "page.js"),
+  `const post = (message) => parent.postMessage(message, "*");
+window.addEventListener("message", async (event) => {
+  if (event.source !== parent || event.data?.type === undefined) return;
+  const message = event.data;
+  if (message.type === "init") {
+    document.getElementById("name").textContent = "Log: " + message.file.displayName;
+    post({ type: "rpc.call", id: 1, method: "file.url", params: { path: message.file.path } });
+  }
+  if (message.type === "rpc.result" && message.id === 1) {
+    const response = await fetch(message.result.url, { headers: { Range: "bytes=0-99" } });
+    document.getElementById("text").textContent = await response.text();
+  }
+});
+window.addEventListener("keydown", (event) => {
+  if (event.code === "Escape") post({ type: "key", code: "Escape", ctrl: false, alt: false, shift: false, meta: false });
+});
+document.addEventListener("DOMContentLoaded", () => document.getElementById("text").focus());
+post({ type: "ready", protocolVersion: 1 });
+`,
+);
