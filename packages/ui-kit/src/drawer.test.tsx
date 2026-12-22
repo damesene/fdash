@@ -60,9 +60,8 @@ describe("Drawer", () => {
     settle();
     const dialog = screen.getByRole("dialog", { name: "Bookmarks" });
     expect(dialog.contains(dialog.ownerDocument.activeElement)).toBe(true);
-    // What it covers is out of reach (inert, and hidden from assistive technology).
-    expect(screen.queryByRole("main")).toBeNull();
-    expect(screen.getByRole("main", { hidden: true })).toBeTruthy();
+    // What it covers is out of reach.
+    expect(screen.getByRole("main").matches("[inert] *")).toBe(true);
   });
 
   it("closes on Escape, slides out and gives focus back", () => {
@@ -72,7 +71,7 @@ describe("Drawer", () => {
     fireEvent.click(opener);
     settle();
     fireEvent.keyDown(opener.ownerDocument.activeElement ?? opener, { key: "Escape" });
-    expect(screen.getByRole("main")).toBeTruthy();
+    expect(screen.getByRole("main").matches("[inert] *")).toBe(false);
     settle();
     expect(screen.queryByRole("dialog")).toBeNull();
     settle(); // Radix gives focus back a task after the dialog went.
@@ -105,6 +104,6 @@ describe("Drawer", () => {
   it("shows while a finger pulls it closed, without making what it covers inert", () => {
     render(<Harness drag={40} />);
     expect(screen.getByRole("dialog", { name: "Bookmarks" })).toBeTruthy();
-    expect(screen.getByRole("main")).toBeTruthy();
+    expect(screen.getByRole("main").matches("[inert] *")).toBe(false);
   });
 });

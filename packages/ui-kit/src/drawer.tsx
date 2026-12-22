@@ -96,12 +96,7 @@ export function Drawer({ label, open, drag, settleMs, onClose, panelRef, content
       className="relative isolate flex min-h-0 min-w-0 flex-1 flex-col"
       style={{ "--drawer-shift": shift, "--drawer-shown": progress, "--drawer-settle": `${settle}ms` }}
     >
-      {/* `aria-hidden` as well, for assistive technology that does not know `inert` yet. */}
-      <div
-        inert={open}
-        aria-hidden={open ? true : undefined}
-        className="isolate flex min-h-0 min-w-0 flex-1 flex-col *:shrink-0"
-      >
+      <div inert={open} className="isolate flex min-h-0 min-w-0 flex-1 flex-col *:shrink-0">
         {children}
       </div>
       {present ? (
