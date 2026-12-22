@@ -7,7 +7,6 @@ import {
   SystemClock,
 } from "@fdash/adapters-node";
 import {
-  InMemoryBookmarkRepository,
   InMemoryTabSetRepository,
   InMemoryUserDataStore,
   InMemoryUserSettingsRepository,
@@ -51,7 +50,6 @@ describe("file routes over a real root", () => {
       clock: new SystemClock(),
       settings: new InMemoryUserSettingsRepository(),
       tabSets: new InMemoryTabSetRepository(),
-      bookmarks: new InMemoryBookmarkRepository(),
       userData: new InMemoryUserDataStore([]),
       ...jobTestDeps(new SystemClock()),
     });

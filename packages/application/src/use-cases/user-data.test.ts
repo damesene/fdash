@@ -5,7 +5,6 @@ import { FakeClock } from "../testing/fake-clock.ts";
 import { FixedAccessPolicy } from "../testing/fixed-access-policy.ts";
 import { InMemoryRootRegistry } from "../testing/in-memory-root-registry.ts";
 import {
-  InMemoryBookmarkRepository,
   InMemoryTabSetRepository,
   InMemoryUserSettingsRepository,
 } from "../testing/in-memory-settings-repositories.ts";
@@ -26,7 +25,6 @@ function setup() {
     access: new FixedAccessPolicy("allow"),
     settings: new InMemoryUserSettingsRepository(),
     tabSets: new InMemoryTabSetRepository(),
-    bookmarks: new InMemoryBookmarkRepository(),
     userData: new InMemoryUserDataStore([]),
     userDataKeys: [],
   };
@@ -66,21 +64,5 @@ describe("saved tab sets", () => {
     const foreign = await useCases.deleteTabSet.execute(guest, "work", 1);
     expect(!foreign.ok && foreign.error.code).toBe("NOT_FOUND");
     expect(events.ofType("tabSets.changed")).toHaveLength(1);
-  });
-});
-
-describe("bookmarks", () => {
-  it("starts empty at revision 0 and replaces the list by revision, announcing each change", async () => {
-    const { useCases, events } = setup();
-    expect(unwrap(await useCases.getBookmarks.execute(OWNER_IDENTITY))).toEqual({ value: [], revision: 0 });
-    const list = [{ path: p("/media/Movies"), label: "Films" }, { path: p("/backup") }];
-    const saved = unwrap(await useCases.saveBookmarks.execute(OWNER_IDENTITY, list, 0));
-    expect(saved).toEqual({ value: list, revision: 1 });
-    const stale = await useCases.saveBookmarks.execute(OWNER_IDENTITY, [], 0);
-    expect(!stale.ok && stale.error).toMatchObject({ code: "CONFLICT", details: { currentRevision: 1 } });
-    expect(unwrap(await useCases.getBookmarks.execute(guest)).revision).toBe(0);
-    expect(events.ofType("bookmarks.changed")).toEqual([
-      { type: "bookmarks.changed", userId: OWNER_IDENTITY.id, revision: 1 },
-    ]);
   });
 });

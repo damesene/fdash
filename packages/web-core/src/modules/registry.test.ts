@@ -27,14 +27,19 @@ describe("the module registry", () => {
 
   it("contributes the keys and action bar entries of enabled modules only", () => {
     const on = composeModules({ probe: { module: PROBE, enabled: true } });
-    expect(on).toEqual({ ids: ["probe"], keymap: { "probe.run": ["Alt+Q"] }, actionBar: PROBE.actionBar });
+    expect(on).toEqual({
+      ids: ["probe"],
+      keymap: { "probe.run": ["Alt+Q"] },
+      actionBar: PROBE.actionBar,
+      menus: [],
+    });
     const off = composeModules({
       probe: { module: PROBE, enabled: false },
       ...Object.fromEntries(
         Object.entries(MODULE_REGISTRY).map(([name, entry]) => [name, { ...entry, enabled: false }]),
       ),
     });
-    expect(off).toEqual({ ids: [], keymap: {}, actionBar: [] });
+    expect(off).toEqual({ ids: [], keymap: {}, actionBar: [], menus: [] });
     expect(DEFAULT_DESKTOP_KEYMAP["probe.run"]).toBeUndefined();
   });
 

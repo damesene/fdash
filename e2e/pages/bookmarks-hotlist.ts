@@ -1,10 +1,12 @@
 import { expect, type Locator, type Page } from "@playwright/test";
+import type { FilePanel } from "./file-panel.ts";
+import type { SingleLayout } from "./single-layout.ts";
 
 /**
- * The bookmark hotlist of a path row (owner decision 2026-12-20): the star at the end of the row,
- * filled while the tab's folder is bookmarked, opens a menu "Bookmarks" (a popup at the star with
- * a mouse, a bottom sheet on a phone) with the bookmarks, then "Add current folder" or "Remove
- * current folder", then "Manage bookmarks…".
+ * The bookmark hotlist of a path row (owner decision 2026-12-20; the bookmarks module): the
+ * bookmark button at the end of the row, filled while the tab's folder is bookmarked, opens a menu
+ * "Bookmarks" (a popup at the button with a mouse, a bottom sheet on a phone) with the bookmarks,
+ * then "Add current folder" or "Remove current folder", then "Manage bookmarks…".
  */
 export class BookmarkHotlist {
   readonly #page: Page;
@@ -18,8 +20,8 @@ export class BookmarkHotlist {
     this.#tap = tap;
   }
 
-  /** The star at the end of the path row. */
-  get star(): Locator {
+  /** The bookmark button at the end of the path row. */
+  get button(): Locator {
     return this.#scope.getByRole("button", { name: "Bookmarks", exact: true });
   }
 
@@ -27,17 +29,17 @@ export class BookmarkHotlist {
     return this.#page.getByRole("menu", { name: "Bookmarks", exact: true });
   }
 
-  /** The star is filled, and says so, while the tab's folder is bookmarked. */
-  async expectStarred(starred: boolean): Promise<void> {
+  /** The button is filled, and says so, while the tab's folder is bookmarked. */
+  async expectBookmarked(bookmarked: boolean): Promise<void> {
     const said = "This folder is bookmarked";
-    if (starred) await expect(this.star).toHaveAccessibleDescription(said);
-    else await expect(this.star).not.toHaveAccessibleDescription(said);
+    if (bookmarked) await expect(this.button).toHaveAccessibleDescription(said);
+    else await expect(this.button).not.toHaveAccessibleDescription(said);
   }
 
-  /** Opens the hotlist with the star (a click, or a tap on a phone). */
+  /** Opens the hotlist with the button (a click, or a tap on a phone). */
   async open(): Promise<void> {
-    if (this.#tap === undefined) await this.star.click();
-    else await this.#tap(this.star);
+    if (this.#tap === undefined) await this.button.click();
+    else await this.#tap(this.button);
     await expect(this.menu).toBeVisible();
   }
 
@@ -61,16 +63,16 @@ export class BookmarkHotlist {
     await expect(this.menu).toBeHidden();
   }
 
-  /** Opened with a mouse: a popup just below the star (measured before it opened), not a centred dialog. */
-  async expectAtStar(star: {
+  /** Opened with a mouse: a popup just below the button (measured before it opened), not a centred dialog. */
+  async expectAtButton(button: {
     readonly x: number;
     readonly y: number;
     readonly height: number;
   }): Promise<void> {
     const box = await this.menu.boundingBox();
     expect(box).not.toBeNull();
-    expect(Math.abs((box?.y ?? 0) - (star.y + star.height))).toBeLessThan(16);
-    expect(Math.abs((box?.x ?? 0) - star.x)).toBeLessThan(24);
+    expect(Math.abs((box?.y ?? 0) - (button.y + button.height))).toBeLessThan(16);
+    expect(Math.abs((box?.x ?? 0) - button.x)).toBeLessThan(24);
   }
 
   /** Opened on a phone: a bottom sheet named "Bookmarks" docked to the bottom edge, holding the menu. */
@@ -82,10 +84,20 @@ export class BookmarkHotlist {
     expect(Math.abs((box?.y ?? 0) + (box?.height ?? 0) - height)).toBeLessThan(2);
   }
 
-  /** The star's box now (to check where the hotlist opens). */
-  async starBox(): Promise<{ readonly x: number; readonly y: number; readonly height: number }> {
-    const box = await this.star.boundingBox();
-    if (box === null) throw new Error("The star is not shown");
+  /** The button's box now (to check where the hotlist opens). */
+  async buttonBox(): Promise<{ readonly x: number; readonly y: number; readonly height: number }> {
+    const box = await this.button.boundingBox();
+    if (box === null) throw new Error("The bookmark button is not shown");
     return box;
   }
+}
+
+/** The hotlist of a panel's path row (dual layout). */
+export function panelHotlist(page: Page, panel: FilePanel): BookmarkHotlist {
+  return new BookmarkHotlist(page, panel.region);
+}
+
+/** The hotlist of the shown tab's path row on a phone (a sheet, pressed with a finger). */
+export function singleHotlist(page: Page, single: SingleLayout): BookmarkHotlist {
+  return new BookmarkHotlist(page, single.main, (target) => single.touch.tap(target));
 }

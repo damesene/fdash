@@ -2,7 +2,6 @@ import { AllowAllAccessPolicy, SingleUserIdentityProvider, SystemClock } from "@
 import {
   discovered,
   FakePluginHostPool,
-  InMemoryBookmarkRepository,
   InMemoryPluginDiscovery,
   InMemoryPluginStateRepository,
   InMemoryRootRegistry,
@@ -53,7 +52,6 @@ describe("plugin routes", () => {
       clock: new SystemClock(),
       settings: new InMemoryUserSettingsRepository(),
       tabSets: new InMemoryTabSetRepository(),
-      bookmarks: new InMemoryBookmarkRepository(),
       userData: new InMemoryUserDataStore([]),
       ...deps,
       plugins: {

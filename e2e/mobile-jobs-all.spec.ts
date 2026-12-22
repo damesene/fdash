@@ -6,34 +6,10 @@ import { FINGER } from "./pages/embedded-targets.ts";
 import { FdashApp } from "./pages/fdash-app.ts";
 
 /**
- * The bookmark hotlist and the jobs on a phone (owner decision 2026-12-20): the star next to the
- * path menu (⋮) opens the hotlist as a bottom sheet. While the jobs list holds something not
- * finished, the jobs bar above the action bar shows a chip per job and All jobs with its counts,
- * which opens the jobs panel above the status line (owner decision 2026-12-21, replacing the
+ * The jobs on a phone: while the jobs list holds something not finished, the jobs bar above the
+ * action bar shows a chip per job and All jobs with its counts, which opens the jobs panel above the status line (owner decision 2026-12-21, replacing the
  * progress strip, the jobs sheet and the header's jobs button).
  */
-
-test("the star opens the hotlist as a sheet, adds the folder and opens a bookmark", async ({ page }) => {
-  const app = new FdashApp(page);
-  await app.openSingle();
-  await app.single.goTo("/work/dst");
-  await app.single.expectFolder("dst");
-  const { hotlist } = app.single;
-  await hotlist.expectStarred(false);
-  await hotlist.open();
-  await hotlist.expectSheet();
-  await hotlist.expectItems(["Add current folder", "Manage bookmarks…"]);
-  await hotlist.choose("Add current folder");
-  await hotlist.expectStarred(true);
-
-  await app.single.goTo("/work/src");
-  await app.single.expectFolder("src");
-  await hotlist.expectStarred(false);
-  await hotlist.open();
-  await hotlist.choose("/work/dst");
-  await app.single.expectFolder("dst");
-  await hotlist.expectStarred(true);
-});
 
 test("the jobs bar shows a waiting job above the action bar; All jobs opens them", async ({ page }) => {
   const app = new FdashApp(page);

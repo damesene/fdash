@@ -3,8 +3,7 @@ import {
   DIRECTION_LOCK_DISTANCE_PX,
   LONG_PRESS_MS,
 } from "../../packages/web-core/src/gestures/gesture-constants.ts";
-import { BookmarkHotlist } from "./hotlist.ts";
-import { BookmarksList } from "./menus.ts";
+import { PlacesList } from "./menus.ts";
 import { SingleLayoutChecks } from "./single-layout-checks.ts";
 import { SinglePager } from "./single-pager.ts";
 import { expectTabsStayWhenSwitching } from "./tab-edges.ts";
@@ -23,11 +22,6 @@ export class SingleLayout extends SinglePager {
   constructor(page: Page) {
     super(page);
     this.checks = new SingleLayoutChecks(page);
-  }
-
-  /** The star at the end of the shown tab's path row and its bookmark hotlist (a sheet). */
-  get hotlist(): BookmarkHotlist {
-    return new BookmarkHotlist(this.page, this.main, (target) => this.touch.tap(target));
   }
 
   get strip(): Locator {
@@ -160,19 +154,19 @@ export class SingleLayout extends SinglePager {
     return this.page.getByTestId("new-tab-page");
   }
 
-  /** The phantom "Bookmarks" page before the first tab. */
-  get bookmarksPage(): BookmarksList {
-    return new BookmarksList(this.main.getByRole("region", { name: "Bookmarks" }));
+  /** The phantom places page before the first tab (titled "Bookmarks"). */
+  get placesPage(): PlacesList {
+    return new PlacesList(this.main.getByRole("region", { name: "Bookmarks" }));
   }
 
-  /** Whether the "Bookmarks" page is in view at rest; while it is, no tab is active. */
-  async expectBookmarksPageShown(shown: boolean): Promise<void> {
+  /** Whether the places page is in view at rest; while it is, no tab is active. */
+  async expectPlacesPageShown(shown: boolean): Promise<void> {
     if (shown) {
-      await expect(this.bookmarksPage.scope).toBeVisible();
+      await expect(this.placesPage.scope).toBeVisible();
       await expect(this.activeTab).toHaveCount(0);
       await this.expectSettled();
     } else {
-      await expect(this.bookmarksPage.scope).toBeHidden();
+      await expect(this.placesPage.scope).toBeHidden();
     }
   }
 
@@ -387,10 +381,10 @@ export class SingleLayout extends SinglePager {
   }
 
   /**
-   * The breadcrumbs (the first is the leading `/`, named "Roots"), "Edit path", the bookmarks star,
+   * The breadcrumbs (the first is the leading `/`, named "Roots"), "Edit path", what modules add (the bookmark button),
    * the path menu and "New tab".
    */
-  /** The controls of the path row: the crumbs, Edit path, the bookmarks star and Path actions. */
+  /** The controls of the path row: the crumbs, Edit path, what modules add (the bookmark button) and Path actions. */
   get pathRowTargets(): Locator {
     // The root crumb is tapped over its left half only (`checks.expectRootCrumbTarget`).
     return this.pathBar

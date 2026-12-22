@@ -8,7 +8,6 @@ import {
   SystemClock,
 } from "@fdash/adapters-node";
 import {
-  InMemoryBookmarkRepository,
   InMemoryTabSetRepository,
   InMemoryUserDataStore,
   InMemoryUserSettingsRepository,
@@ -55,7 +54,6 @@ describe("plan, job and upload routes", () => {
       clock,
       settings: new InMemoryUserSettingsRepository(),
       tabSets: new InMemoryTabSetRepository(),
-      bookmarks: new InMemoryBookmarkRepository(),
       userData: new InMemoryUserDataStore([]),
       ...deps,
       limits: { ...deps.limits, maxUploadBytes: 16 },

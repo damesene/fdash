@@ -136,14 +136,6 @@ export class HttpCoreClient implements CoreClient {
     return this.#caller.call(routes.deleteTabSet, { params: { id }, revision: baseRevision });
   }
 
-  getBookmarks() {
-    return this.#caller.call(routes.getBookmarks);
-  }
-
-  saveBookmarks(request: RouteBody<typeof routes.saveBookmarks>, baseRevision: number) {
-    return this.#caller.call(routes.saveBookmarks, { body: request, revision: baseRevision });
-  }
-
   getUserData(key: string) {
     return this.#caller.call(routes.getUserData, { params: { key } });
   }

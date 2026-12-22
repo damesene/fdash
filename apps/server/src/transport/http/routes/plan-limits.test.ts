@@ -7,7 +7,6 @@ import {
   SystemClock,
 } from "@fdash/adapters-node";
 import {
-  InMemoryBookmarkRepository,
   InMemoryTabSetRepository,
   InMemoryUserDataStore,
   InMemoryUserSettingsRepository,
@@ -46,7 +45,6 @@ describe("plan request limits (G30)", () => {
       clock,
       settings: new InMemoryUserSettingsRepository(),
       tabSets: new InMemoryTabSetRepository(),
-      bookmarks: new InMemoryBookmarkRepository(),
       userData: new InMemoryUserDataStore([]),
       ...jobTestDeps(clock),
     });

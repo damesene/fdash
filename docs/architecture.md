@@ -37,15 +37,21 @@ switched off or removed without touching the rest (AGENTS.md "Features are modul
 
 - A web-core module (`CoreModule`) contributes default keys (merged into `DEFAULT_DESKTOP_KEYMAP`),
   entries of the phone's action bar lists (`withModuleEntries`, placed after a named item, into
-  `DEFAULT_ACTION_BAR_ORDER`) and a command factory. Only enabled modules contribute
+  `DEFAULT_ACTION_BAR_ORDER`), entries of the fixed menus (`menus`, placed after a named item,
+  optionally only while they can run) and a command factory. A command on one of a module's own
+  items gets it as the generic `targetItem` (an id the module chooses). Only enabled modules contribute
   (`ENABLED_MODULES`); the app's half runs only while web-core enables it (`isModuleEnabled`).
 - The shell reaches the app's modules through generic extension points only (`useModules`,
   `useModuleShell`): commands registered in the registry, `type(text)` (text typed in a file list;
   nothing happens without a module taking it), `narrowing(tab)` (a `ListingNarrowing` for
   `usePanelView`), `panelFooter(panel, tabId)` (rendered by each layout at the bottom of a panel:
-  above the status line in the dual layout, above the action bar in the single one) and strings
-  merged into the i18n dictionary (`withModuleStrings`). A module reaches the shell through its
-  `ModuleHost` (`store`, `run`, `focusList`, `userData`: its per-user data in the store, ADR-0032).
+  above the status line in the dual layout, above the action bar in the single one),
+  `pathRowEnd(panel, tabId)` (the end of a tab's path row, ui-kit `PathBar` `end`),
+  `placesSection` (a section of the places view after the roots), `folderGroups()` (groups of the
+  folder picker), `overlay()` (menus and dialogs the module has open) and strings merged into the
+  i18n dictionary (`withModuleStrings`). A module reaches the shell through its `ModuleHost`
+  (`store`, `run`, `focusList`, `t`, `commandState`, `notify`, `userData`: its per-user data in
+  the store, ADR-0032).
 - dependency-cruiser enforces it: outside `modules/<name>/` a module is imported only through its
   `index.ts` (`module-entry-only`), and modules reach each other only through their entries
   (`modules-isolated`). `pnpm check:module-removal <name>` (`tooling/check/module-removal.mjs`)
@@ -63,6 +69,15 @@ switched off or removed without touching the rest (AGENTS.md "Features are modul
   `tooling/architecture/src/name-filter-vectors.test.ts`. The client filters what it holds and asks
   the core (a separate query key under the listing's, so live events refresh it) only while a
   tab's whole listing has not arrived.
+- Bookmarks (`bookmarks`): contracts `modules/bookmarks/` declares the list (`BOOKMARKS_DATA`, a
+  `document` of at most 1000 bookmarks, schema version 2); web-core `modules/bookmarks/` holds the
+  list operations, the hotlist items (`hotlistItems`), the commands (`bookmarkCommands`: add,
+  remove, open, move, remove a row, the hotlist on Ctrl+D) and the tab menu entries after "Set as
+  home"; apps/web `modules/bookmarks/` holds `BookmarksRuntime` (the list through
+  `host.userData.document`, the open hotlist), the bookmark button of each path row, the hotlist
+  menu, the bookmarks section of the places view and the bookmarks group of the folder picker. The
+  places view itself (roots, module sections, saved tab sets; `places.show`, Alt+B, a dialog or
+  the single layout's first page) is core.
 
 ## Processes
 
@@ -311,10 +326,10 @@ builds from the same WIT (`tooling/wit-rust-guest`, local only). The SDK exposes
 ## Stored state
 
 Every stored JSON format has a `schemaVersion` and migrations (`defineVersionedFormat`, ADR-0018);
-`fdash.yaml` has `version: 1`. User settings, tab sets (one revision per set, taken from a counter
-per user file so it never repeats after a delete; at most 200 sets of 50 tabs per panel) and the
-bookmark list carry a revision, and a stale change fails with `CONFLICT` (ADR-0019). Per user, they
-live in `/config/users/<userId>/settings.json`, `tab-sets.json` and `bookmarks.json`; an invalid file
+`fdash.yaml` has `version: 1`. User settings and tab sets (one revision per set, taken from a counter
+per user file so it never repeats after a delete; at most 200 sets of 50 tabs per panel) carry a
+revision, and a stale change fails with `CONFLICT` (ADR-0019). Per user, they live in
+`/config/users/<userId>/settings.json` and `tab-sets.json`; an invalid file
 stops startup. Features keep per-user data in the generic store (ADR-0032): each declares a key with
 `defineUserData` (contracts `modules/<name>/`, one line in `USER_DATA_REGISTRY`), a `document` (one
 value, one revision) or a `collection` (items by id, a revision per item from a counter of the
@@ -552,11 +567,9 @@ same name in one strip the path's start and end with the folders between left ou
 `apps/web/src/ui/strip-tabs.ts` turns a strip's tabs into `TabStripTab`s for both layouts. The tab list is the strip's scroll area itself, holding the tabs and the New tab button, so it never reaches past the window. The
 strip elides the middle part first (cut at its start), never the start or the name.
 
-**Bookmark hotlist and jobs bar** (owner decisions 2026-12-20 and 2026-12-21, brief 11.6, 11.7 item 13): every
-path row ends with a star (`TabPathBar` from `panel-parts.tsx`, so both layouts get it); a click
-opens the shell menu `hotlist` for that panel (`useShellMenus.openHotlist` focuses the panel and
-anchors the menu at the star; Ctrl+D runs `bookmarks.hotlist`, which anchors it at the active
-panel's star). Its items are `hotlistItems` (web-core) drawn by `hotlist-menu.ts`. The jobs are
+**Path row end and jobs bar** (owner decisions 2026-12-20 and 2026-12-21, brief 11.6, 11.7 item 13): every
+path row (`TabPathBar` from `panel-parts.tsx`, so both layouts get it) ends with what modules put
+there (`pathRowEnd`; the bookmarks module's button and hotlist, see "Features are modules"). The jobs are
 `LayoutProps.jobs` (`JobsModel`: open, pinned, the job shown in view, the jobs row, the jobs
 button, the list sections, whether "Clear finished" applies, the cards), built by `jobsModel`
 from `useJobCorner`.

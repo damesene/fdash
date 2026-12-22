@@ -16,7 +16,7 @@ import { useCoreClient } from "../core-client-context.tsx";
 import { rootsQueryKey } from "../panel/use-panel-view.ts";
 import { pluginsQueryKey } from "../plugins/plugin-keys.ts";
 import { type StoredSettings, settingsQueryKey } from "../settings/use-settings.ts";
-import { bookmarksQueryKey, type StoredBookmarks, tabSetsQueryKey } from "../user-data/use-user-data.ts";
+import { tabSetsQueryKey } from "../user-data/use-user-data.ts";
 import { userDataQueryKey } from "../user-data/user-data-sync.ts";
 
 export const jobsQueryKey = ["jobs"] as const;
@@ -39,7 +39,7 @@ export function useJobs(): {
 
 /**
  * Applies a live signal to the query cache: job events patch the job list, a finished job and a
- * resync refresh listings (file watching arrives in M4), `settings.changed` and `bookmarks.changed`
+ * resync refresh listings (file watching arrives in M4), `settings.changed` and `userData.changed`
  * reload newer data, `tabSets.changed` reloads the tab sets. Exported for tests.
  */
 export function applySignal(queryClient: QueryClient, signal: CoreSignal): void {
@@ -50,7 +50,6 @@ export function applySignal(queryClient: QueryClient, signal: CoreSignal): void 
       listingsKey,
       rootsQueryKey,
       tabSetsQueryKey,
-      bookmarksQueryKey,
       ["userData"],
     ]) {
       void queryClient.invalidateQueries({ queryKey: key });
@@ -63,13 +62,6 @@ export function applySignal(queryClient: QueryClient, signal: CoreSignal): void 
     const known = queryClient.getQueryData<StoredSettings>(settingsQueryKey);
     if (known === undefined || known.revision < message.payload.revision) {
       void queryClient.invalidateQueries({ queryKey: settingsQueryKey });
-    }
-    return;
-  }
-  if (message.type === "bookmarks.changed") {
-    const known = queryClient.getQueryData<StoredBookmarks>(bookmarksQueryKey);
-    if (known === undefined || known.revision < message.payload.revision) {
-      void queryClient.invalidateQueries({ queryKey: bookmarksQueryKey });
     }
     return;
   }

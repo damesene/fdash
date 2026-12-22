@@ -2,10 +2,15 @@
  * The app's half of a feature module (AGENTS.md "Features are modules"): a folder under
  * `apps/web/src/modules/` with an `index.ts` exporting a {@link WebModule}, wired in at one place,
  * `modules/registry.ts`. It runs only while its web-core half (same id) is switched on in the
- * web-core registry. The shell knows modules only through the extension points below: commands, a
- * narrowing of a tab's view, typing in a file list and a footer at the bottom of a panel.
+ * web-core registry. The shell knows modules only through the extension points below (ADR-0031):
+ * commands, a narrowing of a tab's view, typing in a file list, a footer at the bottom of a panel,
+ * the end of a path row, a section of the places view, folder groups of the folder picker and
+ * overlays (menus and dialogs a module opens).
  */
+import type { VfsPathDto } from "@fdash/contracts";
+import type { IconSource } from "@fdash/ui-kit";
 import type { Command, ListingNarrowing, PanelIndex, TabState } from "@fdash/web-core";
+import type { TFunction } from "i18next";
 import type { ReactNode } from "react";
 import type { RunExtra } from "../features/shell/use-shell-context.ts";
 import type { UserDataAccess } from "../features/user-data/user-data-sync.ts";
@@ -21,6 +26,36 @@ export interface ModuleHost {
   readonly focusList: (panel: PanelIndex, options?: { readonly firstRow?: boolean }) => void;
   /** The module's per-user data in the core's store (ADR-0032), by its `defineUserData` declaration. */
   readonly userData: UserDataAccess;
+  /** The app's strings (the module's own are merged in). */
+  readonly t: TFunction;
+  /** Whether a command can run now (with `extra` added to the context) and its icon. */
+  readonly commandState: (
+    commandId: string,
+    extra?: RunExtra,
+  ) => { readonly enabled: boolean; readonly icon: IconSource };
+  /** Shows a message in the status line (an error stays until the user acts). */
+  readonly notify: (message: string, tone?: "info" | "error") => void;
+}
+
+/** What a module's end of a path row gets: the panel and the tab the row shows. */
+export interface PathRowEndProps {
+  readonly panel: PanelIndex;
+  readonly tabId: string;
+}
+
+/** What a module's section of the places view gets. */
+export interface PlacesSectionProps {
+  /** Shows a folder in the shown tab and closes the view. */
+  readonly open: (path: VfsPathDto) => void;
+  /** Closes the view (after a command that changed the tabs). */
+  readonly done: () => void;
+}
+
+/** A group of folders a module offers in the folder picker (a label and the folders). */
+export interface FolderGroup {
+  readonly id: string;
+  readonly label: string;
+  readonly folders: readonly { readonly path: VfsPathDto; readonly name: string }[];
 }
 
 /** What the footer at the bottom of a panel gets (above its status line; on a phone above the action bar). */
@@ -44,6 +79,14 @@ export interface ModuleInstance {
   readonly type?: (text: string) => boolean;
   /** What the module shows at the bottom of a panel (`null`: nothing). */
   readonly panelFooter?: (props: PanelFooterProps) => ReactNode;
+  /** What the module shows at the end of a tab's path row, before its menu button. */
+  readonly pathRowEnd?: (props: PathRowEndProps) => ReactNode;
+  /** The module's section of the places view, after the roots. */
+  readonly placesSection?: (props: PlacesSectionProps) => ReactNode;
+  /** Folder groups the folder picker lists after the roots. */
+  readonly folderGroups?: () => readonly FolderGroup[];
+  /** Menus and dialogs the module has open, drawn once by the shell. */
+  readonly overlay?: () => ReactNode;
 }
 
 export interface WebModule {

@@ -1,4 +1,3 @@
-import type { CoreClientError } from "@fdash/web-core";
 import type { TFunction } from "i18next";
 import { useMemo } from "react";
 import type { ClipboardEvents } from "../clipboard/use-clipboard.ts";
@@ -56,13 +55,5 @@ export function useShellNotices(options: {
       onError: (error) => setNotice(t("settings.failed", { message: failureText(t, error) }), "error"),
     });
 
-  /** Reports a bookmark or tab set change. */
-  /** Reports a user data change: `done` on success (null: silent, for repeated moves), else the error. */
-  const reportUserData = (promise: Promise<CoreClientError | null>, done: string | null) =>
-    void promise.then((error) => {
-      if (error !== null) setNotice(t("bookmarks.failed", { message: errorText(t, error) }), "error");
-      else if (done !== null) setNotice(done);
-    });
-
-  return { status, setNotice, fileEvents, clipboardEvents, saveSettingsPatch, reportUserData };
+  return { status, setNotice, fileEvents, clipboardEvents, saveSettingsPatch };
 }

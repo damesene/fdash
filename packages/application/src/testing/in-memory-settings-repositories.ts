@@ -1,9 +1,7 @@
 import { type DomainError, domainError, err, ok, type Result, type UserId } from "@fdash/domain";
-import type { BookmarkRepository } from "../ports/bookmark-repository.ts";
 import type { TabSetRepository } from "../ports/tab-set-repository.ts";
 import type { UserSettingsRepository } from "../ports/user-settings-repository.ts";
 import {
-  type Bookmark,
   DEFAULT_USER_SETTINGS,
   type Revisioned,
   type TabSet,
@@ -82,27 +80,5 @@ export class InMemoryTabSetRepository implements TabSetRepository {
     }
     this.#sets.delete(id);
     return ok();
-  }
-}
-
-export class InMemoryBookmarkRepository implements BookmarkRepository {
-  readonly #lists = new Map<UserId, Revisioned<readonly Bookmark[]>>();
-
-  async get(userId: UserId): Promise<Result<Revisioned<readonly Bookmark[]>, DomainError>> {
-    return ok(this.#lists.get(userId) ?? { value: [], revision: 0 });
-  }
-
-  async replace(
-    userId: UserId,
-    bookmarks: readonly Bookmark[],
-    baseRevision: number,
-  ): Promise<Result<Revisioned<readonly Bookmark[]>, DomainError>> {
-    const current = this.#lists.get(userId) ?? { value: [], revision: 0 };
-    if (current.revision !== baseRevision) {
-      return err(conflict(current.revision));
-    }
-    const next = { value: [...bookmarks], revision: current.revision + 1 };
-    this.#lists.set(userId, next);
-    return ok(next);
   }
 }

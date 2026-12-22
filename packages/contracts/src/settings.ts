@@ -76,31 +76,7 @@ export const SaveTabSetRequestSchema = z.strictObject({
   panels: TabSetSchema.shape.panels,
 });
 
-/** Most bookmarks a user keeps; the whole list travels in one request. */
-export const MAX_BOOKMARKS = 1000;
-
-/** A bookmarked folder with an optional label (shown instead of the folder name). */
-export const BookmarkSchema = z.strictObject({
-  path: VfsPathSchema,
-  label: z.string().min(1).max(200).optional(),
-});
-
-/** `GET /me/bookmarks` and the result of a change: the whole list, in the user's order. */
-export const BookmarksResponseSchema = z.object({
-  revision: RevisionSchema,
-  bookmarks: z.array(BookmarkSchema).max(MAX_BOOKMARKS),
-});
-
-/**
- * `PUT /me/bookmarks` with `If-Match`: replaces the whole list (adding, removing and reordering are
- * all one call), like settings: revision 0 when none were ever stored.
- */
-export const SaveBookmarksRequestSchema = z.strictObject({
-  bookmarks: BookmarksResponseSchema.shape.bookmarks,
-});
-
 export type UserDto = z.infer<typeof UserSchema>;
 export type UserSettingsDto = z.infer<typeof UserSettingsSchema>;
 export type ActionBarOrderDto = z.infer<typeof ActionBarOrderSchema>;
 export type TabSetDto = z.infer<typeof TabSetSchema>;
-export type BookmarkDto = z.infer<typeof BookmarkSchema>;

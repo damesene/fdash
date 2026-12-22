@@ -1,4 +1,4 @@
-import { BOOKMARKS_PAGER_VIEW, INITIAL_PAGER_VIEW, type PagerView } from "@fdash/web-core";
+import { INITIAL_PAGER_VIEW, type PagerView, PLACES_PAGER_VIEW } from "@fdash/web-core";
 import { useCallback, useEffect, useState } from "react";
 
 /** Which page the single layout's pager shows besides the tabs, and how to change it. */
@@ -13,11 +13,11 @@ export interface PagerViewState {
  * "Bookmarks" page gives way when another tab is shown (keys, the strip, an opened folder); the
  * single layout also starts on the shown tab whenever it is shown.
  */
-export function usePagerView(shownTabId: string): PagerViewState & { readonly showBookmarks: () => void } {
+export function usePagerView(shownTabId: string): PagerViewState & { readonly showPlaces: () => void } {
   const [view, setView] = useState<PagerView>(INITIAL_PAGER_VIEW);
   useEffect(() => {
     if (shownTabId !== "") setView(INITIAL_PAGER_VIEW);
   }, [shownTabId]);
-  const showBookmarks = useCallback(() => setView(BOOKMARKS_PAGER_VIEW), []);
-  return { view, setView, showBookmarks };
+  const showPlaces = useCallback(() => setView(PLACES_PAGER_VIEW), []);
+  return { view, setView, showPlaces };
 }

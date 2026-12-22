@@ -85,7 +85,10 @@ export async function clearJobs(request: APIRequestContext): Promise<void> {
   throw new Error("Jobs of earlier tests could not be removed");
 }
 
-/** Removes the saved tab sets and bookmarks of earlier tests through the API. */
+/**
+ * Removes the saved tab sets of earlier tests through the API. A feature module's own per-user data
+ * is cleared by its specs (the bookmarks: `clearBookmarks`).
+ */
 export async function clearUserData(request: APIRequestContext): Promise<void> {
   const headers = { "x-fdash": "1" };
   const { tabSets } = (await (await request.get("/api/v1/me/tab-sets")).json()) as {
@@ -97,12 +100,6 @@ export async function clearUserData(request: APIRequestContext): Promise<void> {
     });
     if (response.status() !== 204) throw new Error(`Tab set not removed: ${response.status()}`);
   }
-  const bookmarks = await request.get("/api/v1/me/bookmarks");
-  const saved = await request.put("/api/v1/me/bookmarks", {
-    headers: { ...headers, "if-match": bookmarks.headers().etag ?? "" },
-    data: { bookmarks: [] },
-  });
-  if (saved.status() !== 200) throw new Error(`Bookmarks not cleared: ${saved.status()}`);
 }
 
 /** Creates `count` files `file-001.txt`, ... in `folder` of the work root (a list that scrolls). */

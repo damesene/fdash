@@ -18,7 +18,6 @@ import { FakeClock } from "../testing/fake-clock.ts";
 import { FixedAccessPolicy } from "../testing/fixed-access-policy.ts";
 import { InMemoryRootRegistry } from "../testing/in-memory-root-registry.ts";
 import {
-  InMemoryBookmarkRepository,
   InMemoryTabSetRepository,
   InMemoryUserSettingsRepository,
 } from "../testing/in-memory-settings-repositories.ts";
@@ -145,9 +144,6 @@ const PROBES: Record<keyof UseCases, Probe> = {
       ),
     ),
   deleteTabSet: async (useCases) => denied(await useCases.deleteTabSet.execute(OWNER_IDENTITY, TAB_SET, 1)),
-  getBookmarks: async (useCases) => denied(await useCases.getBookmarks.execute(OWNER_IDENTITY)),
-  saveBookmarks: async (useCases) =>
-    denied(await useCases.saveBookmarks.execute(OWNER_IDENTITY, [{ path: file.rootPath }], 0)),
   getUserData: async (useCases) => denied(await useCases.getUserData.execute(OWNER_IDENTITY, "notes")),
   saveUserDocument: async (useCases) =>
     denied(await useCases.saveUserDocument.execute(OWNER_IDENTITY, "notes", ["note"], 0)),
@@ -288,7 +284,6 @@ async function build(decision: "allow" | "deny") {
       access,
       settings: new InMemoryUserSettingsRepository(),
       tabSets,
-      bookmarks: new InMemoryBookmarkRepository(),
       userData,
       userDataKeys,
       ...jobDeps,

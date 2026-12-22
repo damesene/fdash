@@ -38,7 +38,7 @@ test("a long-press on a tab header opens the tab menu", async ({ page }) => {
   await app.single.goTo("/work/src");
   await app.single.expectFolder("src");
   await app.single.longPressTab("src");
-  await app.menus.expectItems("Tab src", [
+  await app.menus.expectFirstItems("Tab src", [
     "Close tab",
     "Close other tabs",
     "Close all tabs",
@@ -47,11 +47,7 @@ test("a long-press on a tab header opens the tab menu", async ({ page }) => {
     "Lock tab",
     "Set as home",
     "Save tab set",
-    "Bookmark this folder",
   ]);
-  await app.menus.choose("Tab src", "Bookmark this folder");
-  await expect(app.notice).toHaveText("Bookmark added.");
-  await app.single.longPressTab("src");
   await app.menus.choose("Tab src", "Save tab set");
   await app.tabSetDialog.save("Phone");
 
@@ -61,11 +57,10 @@ test("a long-press on a tab header opens the tab menu", async ({ page }) => {
   await app.press("Escape");
   await app.menus.expectClosed("Tab Roots");
 
-  // Bookmarks and tab sets show on the "Bookmarks" page before the first tab.
+  // Tab sets show on the places page before the first tab.
   await app.single.tapTab("src");
   await app.single.swipeRight();
-  await app.single.bookmarksPage.expectGroup("Bookmarks", ["/work/src"]);
-  await app.single.bookmarksPage.expectGroup("Saved tab sets", ["Phone"]);
+  await app.single.placesPage.expectGroup("Saved tab sets", ["Phone"]);
   await app.single.swipeLeft();
 
   await app.single.longPressTab("src");

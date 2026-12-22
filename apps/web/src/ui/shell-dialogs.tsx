@@ -1,11 +1,4 @@
-import type {
-  BookmarkDto,
-  ConflictPolicyDto,
-  RootDto,
-  TabSetDto,
-  UserSettingsDto,
-  VfsPathDto,
-} from "@fdash/contracts";
+import type { ConflictPolicyDto, RootDto, TabSetDto, UserSettingsDto, VfsPathDto } from "@fdash/contracts";
 import { Dialog, Menu } from "@fdash/ui-kit";
 import {
   activeTab,
@@ -27,18 +20,17 @@ import type { Formatters } from "../features/panel/format.ts";
 import type { ActionBarState } from "../features/shell/use-action-bar.ts";
 import type { RunExtra } from "../features/shell/use-shell-context.ts";
 import type { useShellDialogActions } from "../features/shell/use-shell-dialog-actions.ts";
+import type { Modules } from "../modules/index.ts";
 import { ActionBarDialog } from "./action-bar-dialog.tsx";
 import { type AppContext, menuItems, type ShellMenu } from "./app-shell-parts.ts";
-import { bookmarkRowActions } from "./bookmark-rows.tsx";
-import { BookmarksView } from "./bookmarks-view.tsx";
 import { iconOf } from "./command-icon.ts";
 import { DraftChoiceDialog } from "./draft-choice-dialog.tsx";
 import { FileDialogs } from "./file-action-dialog.tsx";
 import { FolderPicker } from "./folder-picker.tsx";
-import { hotlistMenu } from "./hotlist-menu.ts";
 import { InfoSheet } from "./info-sheet.tsx";
 import { NameDialog } from "./name-dialog.tsx";
 import { tabTitle } from "./panel-parts.tsx";
+import { PlacesView } from "./places-view.tsx";
 import { SettingsDialog } from "./settings-dialog.tsx";
 import { ShortcutsDialog } from "./shortcuts-dialog.tsx";
 
@@ -58,8 +50,9 @@ export interface ShellDialogsProps {
   readonly defaultPolicy: ConflictPolicyDto;
   readonly picker: ReturnType<typeof useFolderPicker>;
   readonly roots: readonly RootDto[];
-  readonly bookmarks: readonly BookmarkDto[];
   readonly tabSets: readonly TabSetDto[];
+  /** What modules add to the places view and the folder picker, and the menus they have open. */
+  readonly modules: Pick<Modules, "placesSections" | "folderGroups" | "overlays">;
   readonly onOpenFolder: (path: VfsPathDto) => void;
   /** The question which clipboard draft to add to. */
   readonly clipboard: Pick<ReturnType<typeof useClipboard>, "choice" | "answer">;
@@ -96,40 +89,29 @@ export function ShellDialogs(props: ShellDialogsProps) {
   const workspace = context.workspace;
   const openTabs = allTabs(workspace).flatMap((tab) => (tab.location === null ? [] : [tab.location]));
   const { hasDraft } = props;
+  const open = (path: VfsPathDto) => {
+    props.onMenuClose();
+    props.onOpenFolder(path);
+  };
   // The file menu acts on the selection or on the cursor row alone (a menu on an unmarked row).
   const scope = menu !== null && "scope" in menu && menu.scope !== undefined ? { menuScope: menu.scope } : {};
-  const hotlist = menu?.kind === "hotlist" ? hotlistMenu(t, props.registry, context) : null;
   return (
     <>
       <FileDialogs files={props.files} defaultPolicy={props.defaultPolicy} />
-      {menu === null ? null : menu.kind === "bookmarks" ? (
-        <Dialog title={t("bookmarks.title")} onClose={props.onMenuClose}>
-          <BookmarksView
+      {props.modules.overlays()}
+      {menu === null ? null : menu.kind === "places" ? (
+        <Dialog title={t("places.title")} onClose={props.onMenuClose}>
+          <PlacesView
             roots={props.roots}
-            bookmarks={props.bookmarks}
             tabSets={props.tabSets}
-            onOpen={(path) => {
-              props.onMenuClose();
-              props.onOpenFolder(path);
-            }}
+            onOpen={open}
             onOpenTabSet={(tabSetId) => {
               props.onMenuClose();
               props.run("tabSet.open", { targetTabSetId: tabSetId });
             }}
-            bookmarkActions={bookmarkRowActions(t, props.registry, context, props.run)}
+            sections={props.modules.placesSections({ open, done: props.onMenuClose })}
           />
         </Dialog>
-      ) : menu.kind === "hotlist" ? (
-        <Menu
-          label={t("hotlist.title")}
-          items={hotlist?.items ?? []}
-          onSelect={(id) => {
-            const chosen = hotlist?.select(id);
-            if (chosen !== undefined && chosen !== null) props.run(...chosen);
-          }}
-          onClose={props.onMenuClose}
-          {...(menu.anchor === undefined ? {} : { anchor: menu.anchor })}
-        />
       ) : (
         <Menu
           label={
@@ -159,7 +141,7 @@ export function ShellDialogs(props: ShellDialogsProps) {
           request={props.picker.request}
           openTabs={openTabs}
           roots={props.roots}
-          bookmarks={props.bookmarks}
+          groups={props.modules.folderGroups()}
           tabSets={props.tabSets}
           onChoose={props.picker.finish}
           onCancel={() => props.picker.finish(null)}

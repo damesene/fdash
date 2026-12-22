@@ -1,7 +1,6 @@
 import { AllowAllAccessPolicy, SingleUserIdentityProvider } from "@fdash/adapters-node";
 import {
   FakeClock,
-  InMemoryBookmarkRepository,
   InMemoryRootRegistry,
   InMemoryTabSetRepository,
   InMemoryUserDataStore,
@@ -38,7 +37,6 @@ describe("listing filter over a paged provider", () => {
       clock,
       settings: new InMemoryUserSettingsRepository(),
       tabSets: new InMemoryTabSetRepository(),
-      bookmarks: new InMemoryBookmarkRepository(),
       userData: new InMemoryUserDataStore([]),
       ...jobTestDeps(clock),
     });

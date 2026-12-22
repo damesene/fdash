@@ -7,7 +7,6 @@ import { FakeClock } from "../testing/fake-clock.ts";
 import { FixedAccessPolicy } from "../testing/fixed-access-policy.ts";
 import { InMemoryRootRegistry } from "../testing/in-memory-root-registry.ts";
 import {
-  InMemoryBookmarkRepository,
   InMemoryTabSetRepository,
   InMemoryUserSettingsRepository,
 } from "../testing/in-memory-settings-repositories.ts";
@@ -40,7 +39,6 @@ function setup() {
       access: new FixedAccessPolicy("allow"),
       settings: new InMemoryUserSettingsRepository(),
       tabSets: new InMemoryTabSetRepository(),
-      bookmarks: new InMemoryBookmarkRepository(),
       userData: new InMemoryUserDataStore([]),
       userDataKeys: [],
       ...jobTestDeps(clock),
@@ -72,7 +70,6 @@ describe("read use cases", () => {
       access: new FixedAccessPolicy("allow"),
       settings: new InMemoryUserSettingsRepository(),
       tabSets: new InMemoryTabSetRepository(),
-      bookmarks: new InMemoryBookmarkRepository(),
       userData: new InMemoryUserDataStore([]),
       userDataKeys: [],
       ...jobTestDeps(clock),
@@ -164,7 +161,6 @@ describe("read use cases", () => {
       access: new FixedAccessPolicy("allow"),
       settings: new InMemoryUserSettingsRepository(),
       tabSets: new InMemoryTabSetRepository(),
-      bookmarks: new InMemoryBookmarkRepository(),
       userData: new InMemoryUserDataStore([]),
       userDataKeys: [],
       ...jobTestDeps(clock),
@@ -194,7 +190,6 @@ describe("read use cases", () => {
       access,
       settings: new InMemoryUserSettingsRepository(),
       tabSets: new InMemoryTabSetRepository(),
-      bookmarks: new InMemoryBookmarkRepository(),
       userData: new InMemoryUserDataStore([]),
       userDataKeys: [],
       ...jobTestDeps(clock),

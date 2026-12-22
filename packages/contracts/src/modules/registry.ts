@@ -6,8 +6,11 @@
  * and its lines in this file and `modules/index.ts`.
  */
 import type { UserDataDefinition } from "../user-data/define-user-data.ts";
+import { BOOKMARKS_DATA } from "./bookmarks/index.ts";
 
-export const USER_DATA_REGISTRY: Readonly<Record<string, UserDataDefinition>> = {};
+export const USER_DATA_REGISTRY: Readonly<Record<string, UserDataDefinition>> = {
+  bookmarks: BOOKMARKS_DATA,
+};
 
 /** Every declared key, in registry order. */
 export const USER_DATA_DEFINITIONS: readonly UserDataDefinition[] = Object.values(USER_DATA_REGISTRY);

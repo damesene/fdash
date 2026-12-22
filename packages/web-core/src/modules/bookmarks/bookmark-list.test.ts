@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { workspaceReducer } from "../workspace/workspace.ts";
-import { createWorkspace, DEFAULT_TAB_DEFAULTS } from "../workspace/workspace-state.ts";
-import { canMoveBookmark, isBookmarked, movedBookmark, withBookmark, withoutBookmark } from "./bookmarks.ts";
-import { openTabSet, tabSetOf } from "./tab-sets.ts";
+import {
+  canMoveBookmark,
+  isBookmarked,
+  movedBookmark,
+  withBookmark,
+  withoutBookmark,
+} from "./bookmark-list.ts";
 
 const movies = { rootId: "media", segments: ["Movies"] };
 const music = { rootId: "media", segments: ["Music"] };
@@ -41,33 +44,5 @@ describe("moving a bookmark", () => {
   it("tells whether it can move", () => {
     expect([canMoveBookmark(list, movies, -1), canMoveBookmark(list, movies, 1)]).toEqual([false, true]);
     expect([canMoveBookmark(list, docs, -1), canMoveBookmark(list, docs, 1)]).toEqual([true, false]);
-  });
-});
-
-describe("tab sets", () => {
-  it("stores the folders of both panels' tabs, without roots overviews", () => {
-    const workspace = [
-      { type: "navigate", location: movies } as const,
-      { type: "openTab", panel: 0, id: "l2", location: null, defaults: DEFAULT_TAB_DEFAULTS } as const,
-      { type: "openTab", panel: 1, id: "r2", location: music, defaults: DEFAULT_TAB_DEFAULTS } as const,
-    ].reduce(workspaceReducer, createWorkspace({ panels: ["left", "right"], tabs: ["l1", "r1"] }));
-    expect(tabSetOf(workspace)).toEqual({ panels: [[movies], [music]] });
-  });
-
-  it("opens a set as new tabs with fresh ids", () => {
-    let next = 0;
-    const action = openTabSet({ panels: [[movies, music], []] }, () => `t${++next}`, DEFAULT_TAB_DEFAULTS);
-    expect(action).toEqual({
-      type: "replaceTabs",
-      panels: [
-        [
-          { id: "t1", location: movies },
-          { id: "t2", location: music },
-        ],
-        [],
-      ],
-      emptyIds: ["t3", "t4"],
-      defaults: DEFAULT_TAB_DEFAULTS,
-    });
   });
 });

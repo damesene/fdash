@@ -78,7 +78,7 @@ test("every dialog fits the window", async ({ page }) => {
     { name: "Rename", actions: ["Cancel", "Rename"], open: () => app.press("F2") },
     { name: "Delete", actions: ["Cancel", "Delete"], open: () => app.press("F8") },
     { name: "Copy to folder", actions: ["Cancel"], open: () => app.press("F5") },
-    { name: "Bookmarks", actions: [], open: async () => void (await app.openBookmarks()) },
+    { name: "Bookmarks", actions: [], open: async () => void (await app.openPlaces()) },
   ];
   for (const dialog of dialogs) {
     // The last width was the widest: the dual layout.

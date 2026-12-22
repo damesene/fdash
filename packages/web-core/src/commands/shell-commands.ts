@@ -1,7 +1,7 @@
 /**
- * Commands of the app shell that open its own views: the bookmarks (roots, bookmarks and saved tab
- * sets: a dialog, or on the single layout its full-screen "Bookmarks" page), the active panel's
- * bookmark hotlist and the settings. Headers, menus and keys run them by id like any other command.
+ * Commands of the app shell that open its own views: the places view (the roots and what modules
+ * add, such as bookmarks and saved tab sets: a dialog, or on the single layout its full-screen
+ * first page) and the settings. Headers, menus and keys run them by id like any other command.
  */
 import type { Layout } from "../layout/layout-policy.ts";
 import type { Command } from "./command-registry.ts";
@@ -9,12 +9,10 @@ import type { Command } from "./command-registry.ts";
 export interface ShellCommandContext {
   /** The layout shown; `dual` when not given. */
   readonly layout?: Layout;
-  /** Opens roots, bookmarks and saved tab sets in the bookmarks dialog. */
-  readonly showBookmarks: () => void;
-  /** Turns the single layout's pager to its "Bookmarks" page (the same page a swipe reveals). */
-  readonly showBookmarksPage: () => void;
-  /** Opens the active panel's bookmark hotlist at its path row's star (Ctrl+D). */
-  readonly openHotlist: () => void;
+  /** Opens the places view in a dialog. */
+  readonly showPlaces: () => void;
+  /** Turns the single layout's pager to its places page (the same page a swipe reveals). */
+  readonly showPlacesPage: () => void;
   /** Whether the settings loaded (they cannot be edited otherwise). */
   readonly settingsAvailable: boolean;
   readonly openSettings: () => void;
@@ -22,17 +20,11 @@ export interface ShellCommandContext {
 
 export const SHELL_COMMANDS: readonly Command<ShellCommandContext>[] = [
   {
-    id: "bookmarks.show",
-    titleKey: "commands.bookmarks.show",
+    id: "places.show",
+    titleKey: "commands.places.show",
     icon: "bookmarks",
     // Owner decision 2026-12-21: the phone shows the full-screen page, never a second dialog.
-    run: (context) => (context.layout === "single" ? context.showBookmarksPage() : context.showBookmarks()),
-  },
-  {
-    id: "bookmarks.hotlist",
-    titleKey: "commands.bookmarks.hotlist",
-    icon: "hotlist",
-    run: (context) => context.openHotlist(),
+    run: (context) => (context.layout === "single" ? context.showPlacesPage() : context.showPlaces()),
   },
   {
     id: "settings.open",

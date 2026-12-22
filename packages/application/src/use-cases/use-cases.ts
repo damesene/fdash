@@ -1,6 +1,5 @@
 import type { RootResolver } from "../mounts/root-resolver.ts";
 import type { AccessPolicy } from "../ports/access-policy.ts";
-import type { BookmarkRepository } from "../ports/bookmark-repository.ts";
 import type { EventPublisher } from "../ports/event-publisher.ts";
 import type { RootRegistry } from "../ports/root-registry.ts";
 import type { TabSetRepository } from "../ports/tab-set-repository.ts";
@@ -28,7 +27,7 @@ import { StatEntry } from "./stat-entry.ts";
 import { SubmitPlan } from "./submit-plan.ts";
 import { UpdateSettings } from "./update-settings.ts";
 import { UploadFile } from "./upload-file.ts";
-import { DeleteTabSet, GetBookmarks, ListTabSets, SaveBookmarks, SaveTabSet } from "./user-data.ts";
+import { DeleteTabSet, ListTabSets, SaveTabSet } from "./user-data.ts";
 import {
   DeleteUserDataItem,
   GetUserData,
@@ -49,7 +48,6 @@ export interface UseCaseDeps
   readonly access: AccessPolicy;
   readonly settings: UserSettingsRepository;
   readonly tabSets: TabSetRepository;
-  readonly bookmarks: BookmarkRepository;
   readonly events: EventPublisher;
   /** Upload jobs (ADR-0029): the `JobCoordinator`'s `uploads`. */
   readonly uploads: UploadScheduler;
@@ -76,8 +74,6 @@ export function createUseCases(deps: UseCaseDeps) {
     listTabSets: new ListTabSets(deps),
     saveTabSet: new SaveTabSet(deps),
     deleteTabSet: new DeleteTabSet(deps),
-    getBookmarks: new GetBookmarks(deps),
-    saveBookmarks: new SaveBookmarks(deps),
     getUserData: new GetUserData(deps),
     saveUserDocument: new SaveUserDocument(deps),
     saveUserDataItem: new SaveUserDataItem(deps),

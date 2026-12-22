@@ -2,7 +2,6 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { AllowAllAccessPolicy, SingleUserIdentityProvider, SystemClock } from "@fdash/adapters-node";
 import {
-  InMemoryBookmarkRepository,
   InMemoryRootRegistry,
   InMemoryTabSetRepository,
   InMemoryUserDataStore,
@@ -35,7 +34,6 @@ describe("serving the web app", () => {
       clock: new SystemClock(),
       settings: new InMemoryUserSettingsRepository(),
       tabSets: new InMemoryTabSetRepository(),
-      bookmarks: new InMemoryBookmarkRepository(),
       userData: new InMemoryUserDataStore([]),
       ...jobTestDeps(new SystemClock()),
     });

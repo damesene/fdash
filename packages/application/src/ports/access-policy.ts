@@ -17,7 +17,7 @@ export type AccessResource =
   /** A pending plan (before it becomes a job); only its owner sees it. */
   | { readonly kind: "plan"; readonly planId: PlanId; readonly ownerId: UserId }
   | { readonly kind: "plugin"; readonly pluginId: string }
-  /** A user's own data: personal settings, saved tab sets and bookmarks. */
+  /** A user's own data: personal settings, saved tab sets and the per-user data store. */
   | { readonly kind: "settings"; readonly ownerId: UserId }
   | { readonly kind: "system" };
 

@@ -1,7 +1,6 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { expectRootCrumbJoins } from "./crumb-gap.ts";
 import { FileRows } from "./file-rows.ts";
-import { BookmarkHotlist } from "./hotlist.ts";
 import { MouseDrag } from "./mouse-drag.ts";
 import { expectTabsStayWhenSwitching } from "./tab-edges.ts";
 import { TabLooks } from "./tab-looks.ts";
@@ -18,8 +17,6 @@ export class FilePanel extends FileRows {
   readonly tabStrip: Locator;
   /** The count of the panel's status line ("3 items"), named "Left panel status". */
   readonly status: Locator;
-  /** The star at the end of the path row and the bookmark hotlist it opens. */
-  readonly hotlist: BookmarkHotlist;
   /** How the panel's tabs look: icons, close buttons, long names, the accent. */
   readonly tabLooks: TabLooks;
 
@@ -29,7 +26,6 @@ export class FilePanel extends FileRows {
     this.region = page.getByRole("region", { name: `${side} panel` });
     this.tabStrip = page.getByRole("tablist", { name: `${side} panel tabs`, exact: true });
     this.status = page.getByRole("status", { name: `${side} panel status`, exact: true });
-    this.hotlist = new BookmarkHotlist(page, this.region);
     this.tabLooks = new TabLooks(this.tabStrip);
   }
 

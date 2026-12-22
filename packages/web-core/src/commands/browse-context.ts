@@ -59,6 +59,11 @@ export interface BrowseContext {
   readonly menuScope?: MenuScope;
   /** The tab a tab command acts on (a middle click on a tab header); the active tab without it. */
   readonly targetTabId?: string;
+  /**
+   * An item of a feature module's own list a command acts on, by its id (a bookmark of the
+   * hotlist): a generic target, so the shell knows no module's items (ADR-0031).
+   */
+  readonly targetItem?: string;
   /** Opens the file context menu at the cursor row (Shift+F10, the ContextMenu key). */
   readonly openContextMenu?: () => void;
   /** Opens the Sort menu (`view.sortMenu`, from More when Sort is not one of the bar's icons). */

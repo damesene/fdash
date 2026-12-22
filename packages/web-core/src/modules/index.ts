@@ -2,7 +2,8 @@
  * Feature modules (AGENTS.md "Features are modules"): the registry and the shapes of a module,
  * and the public API of each module (only its `index.ts`).
  */
-export type { ActionBarContribution, CoreModule, ModuleEntry } from "./core-module.ts";
+export * from "./bookmarks/index.ts";
+export type { ActionBarContribution, CoreModule, MenuContribution, ModuleEntry } from "./core-module.ts";
 export * from "./filter/index.ts";
 export {
   type ComposedModules,

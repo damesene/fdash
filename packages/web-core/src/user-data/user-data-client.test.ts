@@ -66,4 +66,13 @@ describe("the per-user data client", () => {
     });
     expect(saveUserDocument.mock.calls.map((call: unknown[]) => call[2])).toEqual([3, 4]);
   });
+
+  it("gives up after a second conflict, and reads the document first when none is known", async () => {
+    const saveUserDocument = vi.fn(async () => conflict);
+    const getUserData = vi.fn(async () => document(1, { browsing: [], selection: [] }));
+    const client = { getUserData, saveUserDocument } as unknown as CoreClient;
+    expect(await changeDocument(client, NOTES, undefined, (bar) => bar)).toEqual(conflict);
+    expect(getUserData).toHaveBeenCalledTimes(2);
+    expect(saveUserDocument).toHaveBeenCalledTimes(2);
+  });
 });

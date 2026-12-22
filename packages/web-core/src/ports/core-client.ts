@@ -54,8 +54,8 @@ export type ClientResult<T> =
  * WebSocket; a desktop shell can implement it over IPC. Every method validates the response against
  * its contract and never throws for expected failures.
  *
- * Grows milestone by milestone: listing and plans in M1, jobs in M3, clipboard, tab sets and
- * bookmarks in M4.
+ * Grows milestone by milestone: listing and plans in M1, jobs in M3, clipboard and tab sets in
+ * M4, the per-user data store of feature modules in M5.
  */
 export interface CoreClient {
   /**
@@ -114,13 +114,6 @@ export interface CoreClient {
     baseRevision?: number,
   ): Promise<ClientResult<RouteResponse<typeof routes.saveTabSet>>>;
   deleteTabSet(id: string, baseRevision: number): Promise<ClientResult<null>>;
-  /** The caller's bookmarks with their revision (0 when never stored). */
-  getBookmarks(): Promise<ClientResult<RouteResponse<typeof routes.getBookmarks>>>;
-  /** Replaces the whole bookmark list, based on the revision last read (`CONFLICT` when stale). */
-  saveBookmarks(
-    request: RouteBody<typeof routes.saveBookmarks>,
-    baseRevision: number,
-  ): Promise<ClientResult<RouteResponse<typeof routes.saveBookmarks>>>;
   /**
    * A feature's per-user data (ADR-0032): the document with its revision, or the collection's
    * items. The value is still unchecked: `user-data/` in web-core checks it with the declaration.

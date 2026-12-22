@@ -1,7 +1,5 @@
 import { z } from "zod";
 import {
-  BookmarksResponseSchema,
-  SaveBookmarksRequestSchema,
   SaveTabSetRequestSchema,
   TabSetSchema,
   UserSchema,
@@ -10,7 +8,7 @@ import {
 } from "../settings.ts";
 import { IdParams, type RouteContract } from "./route.ts";
 
-/** The user and their data: settings, saved tab sets and bookmarks (part of `routes`). */
+/** The user and their data: settings and saved tab sets (part of `routes`). */
 export const userRoutes = {
   me: { method: "GET", path: "/me", response: UserSchema, mutating: false },
   getSettings: { method: "GET", path: "/me/settings", response: UserSettingsResponseSchema, mutating: false },
@@ -42,20 +40,6 @@ export const userRoutes = {
     path: "/me/tab-sets/:id",
     params: IdParams,
     response: null,
-    mutating: true,
-    revision: "required",
-  },
-  getBookmarks: {
-    method: "GET",
-    path: "/me/bookmarks",
-    response: BookmarksResponseSchema,
-    mutating: false,
-  },
-  saveBookmarks: {
-    method: "PUT",
-    path: "/me/bookmarks",
-    body: SaveBookmarksRequestSchema,
-    response: BookmarksResponseSchema,
     mutating: true,
     revision: "required",
   },

@@ -3,7 +3,6 @@ import {
   FakeClock,
   FakeIdentityProvider,
   FixedAccessPolicy,
-  InMemoryBookmarkRepository,
   InMemoryRootRegistry,
   InMemoryTabSetRepository,
   InMemoryUserDataStore,
@@ -69,7 +68,6 @@ describe("HTTP transport", () => {
       clock,
       settings: new InMemoryUserSettingsRepository(),
       tabSets: new InMemoryTabSetRepository(),
-      bookmarks: new InMemoryBookmarkRepository(),
       userData: new InMemoryUserDataStore([]),
       ...jobTestDeps(clock),
     });

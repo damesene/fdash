@@ -57,7 +57,8 @@ const CORE_KEYMAP: KeymapBindings = {
   "path.edit": ["Alt+L"],
   "panel.swap": ["Ctrl+U"],
   "jobs.toggle": ["Alt+J"],
-  "bookmarks.hotlist": ["Ctrl+D"],
+  // The places view (roots, saved tab sets, what modules add) without a module's own entry point.
+  "places.show": ["Alt+B"],
 };
 
 /** The default desktop keymap: the core's keys and those of the enabled modules. */

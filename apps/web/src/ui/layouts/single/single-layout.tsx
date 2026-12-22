@@ -1,7 +1,6 @@
 import { activeTab, canSwipeTabs, INITIAL_PAGER_VIEW, inSelectionMode, snapToPage } from "@fdash/web-core";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import { bookmarkRowActions } from "../../bookmark-rows.tsx";
 import type { LayoutProps } from "../layout-props.ts";
 import { ShellFrame } from "../shell-frame.tsx";
 import { JobsLineButton, PanelStatusLine, statusLineMessages } from "../status-line-slot.tsx";
@@ -41,7 +40,7 @@ export function SingleLayout({ frame, header, workspace: model, bar, status, job
           tabs={
             <PhoneTabs
               workspace={workspace}
-              bookmarksShown={pagerView.bookmarksShown}
+              placesShown={pagerView.placesShown}
               roots={model.roots}
               onActivateTab={activateTab}
               onNewTab={handlers.onNewTab}
@@ -76,7 +75,6 @@ export function SingleLayout({ frame, header, workspace: model, bar, status, job
           pagerView={pagerView}
           view={views[active]}
           roots={model.roots}
-          bookmarks={model.bookmarks}
           tabSets={model.tabSets}
           formats={model.settings}
           collator={model.collator}
@@ -100,8 +98,7 @@ export function SingleLayout({ frame, header, workspace: model, bar, status, job
           onPathMenu={(anchor) =>
             model.onMenu(anchor === undefined ? { kind: "path" } : { kind: "path", anchor })
           }
-          onHotlist={handlers.onHotlist}
-          starRef={handlers.starRef}
+          pathRowEnd={model.pathRowEnd(active, activeTab(workspace).id)}
           onLongPress={model.onLongPress}
           onRefresh={() => model.run("view.refresh")}
           canSwipe={(dragging) =>
@@ -115,7 +112,13 @@ export function SingleLayout({ frame, header, workspace: model, bar, status, job
             setPagerView(INITIAL_PAGER_VIEW);
             model.run("tabSet.open", { targetTabSetId: tabSetId });
           }}
-          bookmarkActions={bookmarkRowActions(t, bar.registry, bar.context, model.run)}
+          placesSections={model.placesSections({
+            open: (path) => {
+              setPagerView(INITIAL_PAGER_VIEW);
+              model.openFolder(path);
+            },
+            done: () => setPagerView(INITIAL_PAGER_VIEW),
+          })}
           viewportWidth={model.viewportWidth}
         />
       </main>

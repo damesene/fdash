@@ -1,6 +1,5 @@
 import {
   type AccessPolicy,
-  type BookmarkRepository,
   type Clock,
   createUseCases,
   type EventPublisher,
@@ -57,7 +56,6 @@ export interface CoreDependencies {
   readonly ids: IdGenerator;
   readonly settings: UserSettingsRepository;
   readonly tabSets: TabSetRepository;
-  readonly bookmarks: BookmarkRepository;
   /** Features' per-user data (ADR-0032). */
   readonly userData: UserDataStore;
   /** The declared keys; the contracts' registry when not given (tests pass their own). */
@@ -185,7 +183,6 @@ export function createCore(deps: CoreDependencies): Core {
       access: deps.access,
       settings: deps.settings,
       tabSets: deps.tabSets,
-      bookmarks: deps.bookmarks,
       userData: deps.userData,
       userDataKeys: userDataDefinitions.map(({ key, shape, limits }) =>
         limits.maxItems === undefined ? { key, shape } : { key, shape, maxItems: limits.maxItems },

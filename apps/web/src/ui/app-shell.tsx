@@ -83,7 +83,7 @@ export function AppShell({
   // `undefined` until the shell was measured (before the first paint): no composition is shown.
   const { layout } = shape;
   const data = useShellData(platform.newId);
-  const { settingsQuery, settings, save, roots, tabSets, bookmarks, userData, jobs, jobActions } = data;
+  const { settingsQuery, settings, save, roots, tabSets, userData, jobs, jobActions } = data;
   const collator = useMemo(() => nameCollator(i18n.language), [i18n.language]);
   const signals = usePanelSignals(workspace.activePanel);
   // Feature modules (type to filter) reach the shell only through `useModules` and `useModuleShell`.
@@ -141,15 +141,12 @@ export function AppShell({
     openJobs: corner.openList,
     status: notices.status,
     setQuestions,
-    bookmarks,
     tabSets,
     userData,
-    reportUserData: notices.reportUserData,
     saveSettingsPatch: notices.saveSettingsPatch,
     saveTabSet: dialogs.askTabSetName,
-    showBookmarks: () => menus.setMenu({ kind: "bookmarks" }),
-    showBookmarksPage: pager.showBookmarks,
-    openHotlist: () => menus.openHotlist(),
+    showPlaces: () => menus.setMenu({ kind: "places" }),
+    showPlacesPage: pager.showPlaces,
     settingsAvailable: !settingsQuery.isError,
     openSettings: dialogs.openSettings,
     editPath: signals.editPath,
@@ -161,7 +158,7 @@ export function AppShell({
   });
   const { registry, run } = shell;
   const keymap = useKeymap(settings.keymap, registry);
-  useModuleShell(modules, { store, registry, run, rowsRef, focusList: signals.focusList });
+  useModuleShell(modules, { ...shell, ...signals, store, rowsRef, notify: notices.setNotice });
 
   useSharedFilesPicker({ platform, upload: files.upload, picker, isWritable: shell.isWritable });
   useKeyboard({ platform, keymap, run, onType: modules.type });
@@ -239,7 +236,6 @@ export function AppShell({
             workspace,
             views,
             roots,
-            bookmarks,
             tabSets,
             settings,
             deviceSettings: shape.deviceSettings,
@@ -248,6 +244,8 @@ export function AppShell({
             collator,
             narrowing: modules.narrowing,
             panelFooter: modules.panelFooter,
+            pathRowEnd: modules.pathRowEnd,
+            placesSections: modules.placesSections,
             signals,
             pager,
             listEvents,
@@ -299,8 +297,8 @@ export function AppShell({
         defaultPolicy={settings.defaultConflictPolicy}
         picker={picker}
         roots={roots}
-        bookmarks={bookmarks}
         tabSets={tabSets}
+        modules={modules}
         onOpenFolder={panels.openFolder}
         clipboard={clipboard}
         dialogs={dialogs}

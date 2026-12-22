@@ -1,6 +1,5 @@
 import { AllowAllAccessPolicy, SingleUserIdentityProvider, SystemClock } from "@fdash/adapters-node";
 import {
-  InMemoryBookmarkRepository,
   InMemoryRootRegistry,
   InMemoryTabSetRepository,
   InMemoryUserDataStore,
@@ -43,7 +42,6 @@ describe("per-user data routes", () => {
       clock: new SystemClock(),
       settings: new InMemoryUserSettingsRepository(),
       tabSets: new InMemoryTabSetRepository(),
-      bookmarks: new InMemoryBookmarkRepository(),
       userData: new InMemoryUserDataStore(
         [
           { key: "notes", shape: "document" },

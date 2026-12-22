@@ -4,11 +4,9 @@ import { JOB_CARD_COMMAND_IDS, JOB_COMMANDS, JOB_ROW_EXTRA_COMMAND_IDS } from ".
 import { DISCARD_JOB_COMMAND, START_JOB_COMMAND, WAITING_JOB_COMMAND_IDS } from "../jobs/start-job.ts";
 import { moduleCommandsForListing } from "../modules/index.ts";
 import { STATUS_COMMANDS } from "../status/status-commands.ts";
-import { hotlistItems } from "../user-data/hotlist.ts";
 import { MENU_OPENING_COMMANDS, SELECTION_MENU_COMMAND_IDS, SORT_COMMAND_IDS } from "./action-bar.ts";
 import { ACTION_BAR_MODES, DEFAULT_ACTION_BAR_ORDER } from "./action-bar-order.ts";
 import { FUNCTION_KEY_ENTRIES } from "./bar-items.ts";
-import { BOOKMARK_COMMANDS, BOOKMARK_ROW_ITEMS } from "./bookmark-commands.ts";
 import { BROWSE_COMMANDS } from "./browse-commands.ts";
 import { COMMAND_ICONS, commandIcon, GENERIC_COMMAND_ICON } from "./command-icons.ts";
 import type { Command } from "./command-registry.ts";
@@ -26,7 +24,6 @@ const COMMANDS: readonly Command<never>[] = [
   START_JOB_COMMAND,
   DISCARD_JOB_COMMAND,
   ...TAB_MENU_COMMANDS,
-  ...BOOKMARK_COMMANDS,
   ...SHELL_COMMANDS,
   ...STATUS_COMMANDS,
   ...moduleCommandsForListing(),
@@ -62,13 +59,6 @@ const LISTS: Readonly<Record<string, readonly string[]>> = {
   "job card": JOB_CARD_COMMAND_IDS,
   "job row": [...JOB_ROW_EXTRA_COMMAND_IDS, "job.retry", "job.answer", "job.cancel", "job.remove"],
   "jobs list": ["jobs.togglePin", "jobs.clearFinished"],
-  "bookmark row": BOOKMARK_ROW_ITEMS.map((item) => item.commandId),
-  hotlist: [
-    ...hotlistItems([], null).map((item) => item.commandId),
-    ...hotlistItems([{ path: { rootId: "r", segments: [] } }], { rootId: "r", segments: [] }).map(
-      (item) => item.commandId,
-    ),
-  ],
 };
 
 describe("command icons", () => {

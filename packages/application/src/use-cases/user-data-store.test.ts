@@ -1,4 +1,4 @@
-import { OWNER_IDENTITY, unwrap } from "@fdash/domain";
+import { OWNER_IDENTITY, type UserIdentity, unwrap } from "@fdash/domain";
 import { describe, expect, it } from "vitest";
 import { FakeClock } from "../testing/fake-clock.ts";
 import { FixedAccessPolicy } from "../testing/fixed-access-policy.ts";
@@ -26,13 +26,19 @@ function deps() {
 }
 
 describe("the per-user data use cases", () => {
-  it("store a document and announce it to the owner's clients", async () => {
+  it("store a document by revision, per user, and announce it to the owner's clients", async () => {
     const { deps: d, events } = deps();
     expect(unwrap(await new GetUserData(d).execute(OWNER_IDENTITY, "notes"))).toEqual({
       shape: "document",
       document: { value: [], revision: 0 },
     });
     unwrap(await new SaveUserDocument(d).execute(OWNER_IDENTITY, "notes", ["a"], 0));
+    const stale = await new SaveUserDocument(d).execute(OWNER_IDENTITY, "notes", [], 0);
+    expect(!stale.ok && stale.error).toMatchObject({ code: "CONFLICT", details: { currentRevision: 1 } });
+    const guest: UserIdentity = { id: "guest" as never, displayName: "Guest" };
+    expect(unwrap(await new GetUserData(d).execute(guest, "notes"))).toMatchObject({
+      document: { revision: 0 },
+    });
     expect(events.events).toEqual([
       { type: "userData.changed", userId: OWNER_IDENTITY.id, key: "notes", revision: 1 },
     ]);
