@@ -144,6 +144,7 @@ describe("zip plugin: operations", () => {
   it("packs files and folders into a new archive that reads back", async () => {
     const fake = fakeHost({
       "one.txt": utf8("first"),
+      "photo.JPG": big,
       folder: "dir",
       "folder/two.bin": big,
       "folder/empty": "dir",
@@ -153,7 +154,7 @@ describe("zip plugin: operations", () => {
       {
         operationId: "pack",
         input: null,
-        inputs: [path("one.txt"), path("folder")],
+        inputs: [path("one.txt"), path("photo.JPG"), path("folder")],
         outputs: [path("new.zip")],
         outputKind: "file",
       },
@@ -164,12 +165,18 @@ describe("zip plugin: operations", () => {
     const index = await readZipIndex(memoryReader(archive).read, archive.length);
     expect(index.entries.map((entry) => entry.segments.map((segment) => segment.val).join("/"))).toEqual([
       "one.txt",
+      "photo.JPG",
       "folder",
       "folder/two.bin",
       "folder/empty",
     ]);
+    // Already compressed formats are stored (method 0), the rest deflated (method 8).
+    expect(index.entries.filter((entry) => !entry.isDirectory).map((entry) => entry.method)).toEqual([
+      8, 0, 8,
+    ]);
     const reopened = await mounted(archive, 3);
     expect(await reopened.read(["folder", "two.bin"])).toEqual(big);
+    expect(await reopened.read(["photo.JPG"])).toEqual(big);
   });
 });
 

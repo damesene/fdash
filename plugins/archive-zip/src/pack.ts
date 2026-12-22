@@ -7,6 +7,7 @@ import {
   type VfsPath,
 } from "@fdash/plugin-sdk/server";
 import { ByteChannel } from "./byte-channel.ts";
+import { isPrecompressed } from "./zip/precompressed.ts";
 import { ZipWriter } from "./zip/writer.ts";
 
 interface Item {
@@ -20,7 +21,7 @@ interface Item {
  * The `pack` operation: the inputs (files and folders, with everything below them) into one new
  * zip archive, the file output. The archive is written as a stream while the inputs are read, so
  * neither is held in memory; names keep their exact bytes (UTF-8 flag, raw bytes for names that
- * are not UTF-8).
+ * are not UTF-8). Files of already compressed formats are stored, the rest deflated.
  */
 export const pack: OperationHandler = async (_input, ctx) => {
   const [output] = ctx.request.outputs;
@@ -48,7 +49,10 @@ export const pack: OperationHandler = async (_input, ctx) => {
       if (item.entry.kind === "directory") {
         await writer.addDirectory(item.segments, mtime);
       } else {
-        await writer.addFile(item.segments, mtime, item.entry.size ?? 0, ctx.files.read(item.path));
+        const name = item.segments.at(-1);
+        await writer.addFile(item.segments, mtime, item.entry.size ?? 0, ctx.files.read(item.path), {
+          store: name !== undefined && isPrecompressed(name),
+        });
       }
     }
     await writer.finish();

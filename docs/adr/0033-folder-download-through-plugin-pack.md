@@ -141,4 +141,5 @@ videos, the usual content of a file manager's folders, are already compressed, s
 downloads at about 30 MiB/s, slower than a fast network. The streams themselves are not the
 bottleneck. Storing entries whose type is already compressed (by extension, or when a first block
 does not shrink) would bring such folders close to the store-mode figure; that is a change of the
-zip plugin, not of the core (open question OQ-10).
+zip plugin, not of the core (open question OQ-10). Decided 2026-12-22: archive-zip 1.3.1 stores
+entries by extension (OQ-10 option A).

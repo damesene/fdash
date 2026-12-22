@@ -160,7 +160,7 @@ The owner approved finishing M5 and M6 autonomously, in this order:
 4. L4: plugins page, install, upgrade, uninstall, controlled restart (done 2026-12-22).
 5. Folder and selection download: a job streaming a plugin's pack operation (WIT `output-kind`
    `download`, capability `operation.download`), ADR first (done 2026-12-22: ADR-0033, C-109 to
-   C-111; zip speed in OQ-10).
+   C-111; the zip plugin stores already compressed formats, OQ-10 A).
 6. L7, L8, the movie-organizer contract test, the M5 review, tag `m5-done`.
 7. The rest of M6 (m6-plan), tag `m6-done`.
 8. Electron spike on Electron 46 (Node 26) under `spikes/`; result into ADR-0006.

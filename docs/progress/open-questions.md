@@ -224,3 +224,6 @@ recommendation with confidence, the default used if unanswered, and how hard it 
 - **Recommendation:** A, confidence medium; B later if users download unusual formats.
 - **Default without an answer:** C (unchanged plugin).
 - **Cost of change later:** low (the zip plugin only; no contract changes).
+- **Decided 2026-12-22 (owner delegation, obvious case):** A. archive-zip 1.3.1 stores entries
+  whose extension names an already compressed format (`plugins/archive-zip/src/zip/precompressed.ts`);
+  B stays possible if users download unusual formats.
