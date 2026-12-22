@@ -72,7 +72,7 @@ test("Open with lists every viewer of a file; Always use makes the choice the de
   await app.viewers.expectLogPage("app.log", "Log: app.log", "2026-12-21 started");
   // The open viewer switches to another one.
   await app.viewers.switchViewer("app.log");
-  await app.viewers.expectChoices("app.log", ["Log viewer", "Text viewer"]);
+  await app.viewers.expectChoices("app.log", ["Log viewer", "Text viewer", "Download"]);
   await app.viewers.choose("app.log", "Text viewer");
   await app.viewers.expectOpen("app.log", "Text viewer");
   await app.viewers.close("app.log");
@@ -95,4 +95,29 @@ test("View and Open with are offered only for a file a viewer opens", async ({ p
   await app.left.list.press("Shift+F10");
   await app.menus.expectDisabled(FILE_MENU, "View");
   await app.menus.expectDisabled(FILE_MENU, "Open with…");
+});
+
+test("Enter opens a file in its default viewer; a file no viewer opens asks, offering Download", async ({
+  page,
+}) => {
+  const app = new FdashApp(page);
+  await openTexts(app);
+  const downloads = app.countDownloads();
+  await app.left.cursorTo("hello.txt");
+  await app.left.list.press("Enter");
+  await app.viewers.expectOpen("hello.txt", "Text viewer");
+  await app.viewers.pressInPage("hello.txt", "Text viewer", "Escape");
+  await app.viewers.expectClosed("hello.txt");
+  // A double-click opens the same way.
+  await app.left.openWithDoubleClick("app.log");
+  await app.viewers.expectOpen("app.log", "Log viewer");
+  await app.viewers.close("app.log");
+
+  await app.left.cursorTo("data.bin");
+  await app.left.list.press("Enter");
+  await app.viewers.expectChoices("data.bin", ["Download"]);
+  expect(downloads()).toBe(0);
+  const file = await app.download(() => app.viewers.download("data.bin"));
+  expect(file.suggestedFilename()).toBe("data.bin");
+  await expect(app.viewers.openWith("data.bin")).toBeHidden();
 });

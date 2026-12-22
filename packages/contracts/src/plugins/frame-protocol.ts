@@ -56,10 +56,25 @@ export const FRAME_RPC = {
     }),
     result: z.null(),
   },
+  /**
+   * A viewer reports the file it shows now (OQ-12, SDK 0.4, capability `frame.viewer.showing`):
+   * a file of the folder the viewer was opened in. fdash names the viewer after it and puts the
+   * panel's cursor on it; any other path is refused (`PERMISSION_DENIED`).
+   */
+  "viewer.showing": { params: z.strictObject({ path: VfsPathSchema }), result: z.null() },
 } as const;
 
 export type FrameRpcMethod = keyof typeof FRAME_RPC;
 export const FRAME_RPC_METHODS = Object.keys(FRAME_RPC) as [FrameRpcMethod, ...FrameRpcMethod[]];
+
+/**
+ * Frame calls added after protocol 1's first set, each behind a capability (ADR-0020): a host
+ * lists the ones it answers in `init.capabilities`, so a page can tell an older fdash, which drops
+ * such a call, from one that takes it. Append only.
+ */
+export const FRAME_CALL_CAPABILITIES = {
+  "viewer.showing": "frame.viewer.showing",
+} as const satisfies Partial<Record<FrameRpcMethod, string>>;
 
 export const HostToFrameSchema = z.discriminatedUnion("type", [
   z.object({
@@ -72,6 +87,12 @@ export const HostToFrameSchema = z.discriminatedUnion("type", [
     /** Shortcuts owned by fdash (Escape, F3, tab switching); the SDK forwards them as `key`. */
     appKeys: z.array(KeyChordSchema),
     file: FrameFileSchema.optional(),
+    /**
+     * Capabilities of the frame calls this host answers beyond protocol 1's first set
+     * (`FRAME_CALL_CAPABILITIES`); absent from hosts before SDK 0.4. Plain strings, so a page
+     * built against an older SDK accepts names it does not know.
+     */
+    capabilities: z.array(z.string().min(1)).optional(),
   }),
   z.object({ type: z.literal("theme"), theme: FrameThemeSchema }),
   z.object({ type: z.literal("file.show"), file: FrameFileSchema }),

@@ -50,6 +50,8 @@ const OFFERED_CAPABILITIES: readonly string[] = [
   "operation.download",
   // Tasks only: `http.fetch` to the manifest's `permissions.network` hosts, served by the worker.
   "http.fetch",
+  // OQ-12: viewer pages report the file they show (frame call `viewer.showing`).
+  "frame.viewer.showing",
 ];
 
 const PLUGIN_OFFER: PluginHostOffer = {

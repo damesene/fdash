@@ -64,7 +64,7 @@ test("moving Refresh to the end puts it into More, survives a reload, and Reset 
   await app.single.expectActionShown("Refresh", true);
 });
 
-test("a finger drags an item by its grip to another place", async ({ page }) => {
+test("a finger drags an item by its handle to another place", async ({ page }) => {
   const app = new FdashApp(page);
   await app.openSingle();
   await openActionBarPage(app);

@@ -16,7 +16,7 @@ import {
   useSortable,
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
 import { cn } from "./cn.ts";
 import { HIT_AREA } from "./hit-area.ts";
 import { Icon } from "./icons.tsx";
@@ -43,10 +43,17 @@ export interface SortableListStrings {
 }
 
 export interface SortableListProps {
+  /** Accessible name of the list (when the page holds more than one). */
+  readonly label?: string;
   readonly items: readonly SortableListItem[];
   /** The item `id` was dropped so it ends up at `toIndex` (an index of the list after the move). */
   readonly onMove: (id: string, toIndex: number) => void;
   readonly strings: SortableListStrings;
+  /**
+   * A marker line before the item at `index` (`items.length`: after the last), saying what the
+   * items above and below it are ("Shown as icons on this screen ↑", "In More ↓").
+   */
+  readonly divider?: { readonly index: number; readonly above: string; readonly below: string };
 }
 
 /** Items move up and down only. */
@@ -58,9 +65,11 @@ const verticalOnly: Modifier = ({ transform }) => ({ ...transform, x: 0 });
  * pen or a finger drags the row by its handle only, so a swipe elsewhere still scrolls the list.
  * The keyboard works on the focused handle: Space or Enter picks the item up, the arrow keys move
  * it, Space or Enter drops it and Escape cancels; a screen reader hears each step
- * (`strings`). Props in, `onMove` out: the list draws `items` in the order given.
+ * (`strings`). Each row is named after its item. An optional marker line splits the list in two
+ * named parts (the action bar settings: icons and More). Props in, `onMove` out: the list draws
+ * `items` in the order given.
  */
-export function SortableList({ items, onMove, strings }: SortableListProps) {
+export function SortableList({ label, items, onMove, strings, divider }: SortableListProps) {
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
@@ -125,13 +134,34 @@ export function SortableList({ items, onMove, strings }: SortableListProps) {
       onDragEnd={dropped}
     >
       <SortableContext items={ids} strategy={verticalListSortingStrategy}>
-        <ul ref={setList} className="m-0 grid list-none gap-1 p-0 coarse:gap-(--fd-control-gap) coarse:py-1">
-          {items.map((item) => (
-            <SortableRow key={item.id} item={item} handleLabel={strings.handle(item.label)} />
+        <ul
+          ref={setList}
+          aria-label={label}
+          className="m-0 grid list-none gap-1 p-0 coarse:gap-(--fd-control-gap) coarse:py-1"
+        >
+          {items.map((item, index) => (
+            <Fragment key={item.id}>
+              {divider?.index === index ? <Divider {...divider} /> : null}
+              <SortableRow item={item} handleLabel={strings.handle(item.label)} />
+            </Fragment>
           ))}
+          {divider?.index === items.length ? <Divider {...divider} /> : null}
         </ul>
       </SortableContext>
     </DndContext>
+  );
+}
+
+/** The marker line between two parts of the list: a separator named by both parts. */
+function Divider({ above, below }: { readonly above: string; readonly below: string }) {
+  return (
+    <li role="none" className="grid gap-0.5 px-1 text-meta text-muted-fg">
+      <hr aria-label={`${above} ${below}`} className="m-0 border-0 border-t-2 border-dashed border-accent" />
+      <span aria-hidden="true" className="flex justify-between gap-2">
+        <span>{above}</span>
+        <span>{below}</span>
+      </span>
+    </li>
   );
 }
 
@@ -148,6 +178,7 @@ function SortableRow({
   return (
     <li
       ref={setNodeRef}
+      aria-label={item.label}
       style={{ "--sort-y": `${transform?.y ?? 0}px` }}
       className={cn(
         "flex min-w-0 translate-y-(--sort-y) items-center gap-1 coarse:gap-(--fd-control-gap)",

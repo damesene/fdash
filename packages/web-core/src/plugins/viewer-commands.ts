@@ -1,28 +1,12 @@
-import type { VfsPathDto } from "@fdash/contracts";
+import { formatPathText, type VfsPathDto } from "@fdash/contracts";
 import type { BrowseContext } from "../commands/browse-context.ts";
 import type { Command } from "../commands/command-registry.ts";
 import type { Row } from "../listing/listing-view.ts";
 import { targetRows } from "../listing/target-rows.ts";
 import { activeTab } from "../workspace/workspace-state.ts";
 
-/** The app's viewer host as commands reach it (brief 8.7). */
-export interface ViewerControls {
-  /** How many viewers open the file (`viewersFor`); 0 hides View and Open with. */
-  count(row: Row): number;
-  /** Opens the file in its default viewer (F3). */
-  view(path: VfsPathDto, name: string): void;
-  /** Asks which viewer opens the file ("Open with…"). */
-  chooseViewer(path: VfsPathDto, name: string): void;
-  /** The file an open viewer shows and how many viewers open it; `null` while none is open. */
-  shown(): { readonly path: VfsPathDto; readonly name: string; readonly count: number } | null;
-  /** Closes the open viewer. */
-  close(): void;
-}
-
-export interface ViewerCommandContext extends BrowseContext {
-  /** Absent before plugins are known: View and Open with are disabled. */
-  readonly viewers?: ViewerControls;
-}
+/** View and "Open with…" run in the browse context, which carries the viewers (`ViewerControls`). */
+export type ViewerCommandContext = BrowseContext;
 
 /**
  * The one file the action is on (the marked row, else the cursor's; a context menu's scope) when
@@ -81,3 +65,20 @@ export const VIEWER_COMMANDS: readonly Command<ViewerCommandContext>[] = [
     run: (context) => context.viewers?.close(),
   },
 ];
+
+/**
+ * A viewer shows another file of its folder now (OQ-12, frame call `viewer.showing`, checked by
+ * `FrameHost`): the active tab's cursor moves to it when the tab lists that file, so closing the
+ * viewer leaves the cursor on the last file shown. A file the tab does not list (hidden, filtered
+ * out, or the tab shows another folder) leaves the cursor where it is.
+ */
+export function followShownFile(
+  context: Pick<BrowseContext, "workspace" | "dispatch" | "rowsOf">,
+  path: VfsPathDto,
+): void {
+  const text = formatPathText(path);
+  const row = (context.rowsOf(context.workspace.activePanel) ?? []).find(
+    (candidate) => candidate.kind === "file" && formatPathText(candidate.path) === text,
+  );
+  if (row !== undefined) context.dispatch({ type: "setCursor", name: row.name });
+}

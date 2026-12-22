@@ -1,7 +1,7 @@
 import { formatPathText } from "@fdash/contracts";
 import { Checkbox, ChoiceList, Icon, IconButton, Modal, ViewerFrame } from "@fdash/ui-kit";
 import type { Platform } from "@fdash/web-core";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useCoreClient } from "../features/core-client-context.tsx";
 import type { PostMessage } from "../features/shell/use-status-messages.ts";
@@ -34,6 +34,7 @@ export function ViewerOverlay(props: ViewerOverlayProps) {
         <OpenWithDialog
           question={viewers.question}
           onChoose={viewers.choose}
+          onDownload={viewers.download}
           onClose={viewers.dismissQuestion}
         />
       )}
@@ -58,6 +59,9 @@ function ViewerPage({
   const { t, i18n } = useTranslation();
   const client = useCoreClient();
   const { viewer } = shown;
+  // The page's host keeps the calls it was made with: they read the file shown now through this.
+  const shownNow = useRef(shown.showing.path);
+  shownNow.current = shown.showing.path;
   const frameRef = useFrameHost({
     platform,
     start: {
@@ -71,13 +75,14 @@ function ViewerPage({
     calls: frameCalls({
       client,
       pluginId: viewer.pluginId,
-      file: shown.path,
+      file: () => shownNow.current,
       runOnFile,
       openFolder: (path) => {
         run("viewer.close");
         openFolder(path);
       },
       showMessage: (level, text) => onNotice(text, level === "error" ? "error" : "info"),
+      showing: viewers.showing,
     }),
     onKey: () => run("viewer.close"),
     onFocusLeave: () => undefined,
@@ -85,7 +90,7 @@ function ViewerPage({
   });
   return (
     <ViewerFrame
-      title={shown.name}
+      title={shown.showing.name}
       src={client.pluginAssetUrl(viewer.pluginId, viewer.pluginVersion, viewer.page)}
       frameLabel={viewer.title}
       closeLabel={t("commands.viewer.close")}
@@ -109,24 +114,36 @@ function ViewerPage({
 interface OpenWithDialogProps {
   readonly question: ViewerQuestion;
   readonly onChoose: ReturnType<typeof useViewers>["choose"];
+  readonly onDownload: () => void;
   readonly onClose: () => void;
 }
 
-/** Every viewer that opens the file, the default first; "Always use" remembers the choice. */
-function OpenWithDialog({ question, onChoose, onClose }: OpenWithDialogProps) {
+/** The choice that downloads the file instead; no viewer has this id (viewer ids hold a dot). */
+const DOWNLOAD_CHOICE = "download";
+
+/**
+ * Every viewer that opens the file, the default first, then Download (owner decision 2026-12-22:
+ * a file no viewer opens comes here on tap or Enter, so Download is always offered); "Always use"
+ * remembers the viewer chosen.
+ */
+function OpenWithDialog({ question, onChoose, onDownload, onClose }: OpenWithDialogProps) {
   const { t } = useTranslation();
   const [always, setAlways] = useState(false);
   const { extension, viewers } = question.matches;
   return (
     <Modal title={t("viewers.openWithTitle", { name: question.name })} onClose={onClose}>
+      {viewers.length === 0 ? <p className="m-0 text-muted-fg">{t("viewers.noViewer")}</p> : null}
       <ChoiceList
-        choices={viewers.map((viewer) => ({
-          id: viewer.id,
-          label: viewer.title,
-          onSelect: () => onChoose(viewer, always),
-        }))}
+        choices={[
+          ...viewers.map((viewer) => ({
+            id: viewer.id,
+            label: viewer.title,
+            onSelect: () => onChoose(viewer, always),
+          })),
+          { id: DOWNLOAD_CHOICE, label: t("viewers.download"), onSelect: onDownload },
+        ]}
       />
-      {extension === "" ? (
+      {viewers.length === 0 ? null : extension === "" ? (
         <p className="m-0 text-muted-fg">{t("viewers.noExtension")}</p>
       ) : (
         <Checkbox

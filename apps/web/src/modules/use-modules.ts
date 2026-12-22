@@ -59,6 +59,8 @@ export interface Modules {
   readonly folderGroups: () => readonly FolderGroup[];
   /** The menus and dialogs the modules have open. */
   readonly overlays: () => ReactNode;
+  /** What the modules add to the "File types" page. */
+  readonly fileTypesSections: () => ReactNode;
   /** Whether a module has a menu or dialog open (an upload's question waits meanwhile). */
   readonly overlayOpen: () => boolean;
   /** The parts the modules add to a job row's second line, in module order. */
@@ -135,6 +137,7 @@ export function useModules(
     placesSections: (props) => each((instance) => instance.placesSection?.(props)),
     folderGroups: () => instances.flatMap((instance) => instance.folderGroups?.() ?? []),
     overlays: () => each((instance) => instance.overlay?.()),
+    fileTypesSections: () => each((instance) => instance.fileTypesSection?.()),
     overlayOpen: () => instances.some((instance) => (instance.overlay?.() ?? null) !== null),
     jobsHeading: () => each((instance) => instance.jobsHeading?.()),
     listGesture: {

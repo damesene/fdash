@@ -379,6 +379,15 @@ export class FdashApp {
     return (await this.#page.evaluate("window.__fdashKept")) === true;
   }
 
+  /** Counts the downloads the page starts from now on (tap and Enter never download silently). */
+  countDownloads(): () => number {
+    let count = 0;
+    this.#page.on("download", () => {
+      count += 1;
+    });
+    return () => count;
+  }
+
   /** Runs `action` and returns the download it starts. */
   async download(action: () => Promise<void>): Promise<Download> {
     const download = this.#page.waitForEvent("download");

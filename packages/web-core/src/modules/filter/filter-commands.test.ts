@@ -22,7 +22,7 @@ describe("the filter's commands", () => {
       tabDefaults: DEFAULT_TAB_DEFAULTS,
       rowsOf: () => [],
       pageSize: 1,
-      openFile: () => undefined,
+      mountFile: async () => false,
       downloadFile: () => undefined,
       refresh: async () => true,
       editPath: () => undefined,

@@ -19,6 +19,8 @@ export interface SettingsDialogProps {
   /** Opens the plugins page (brief 11.11); `pluginsAttention` says what waits there (a dot). */
   readonly onOpenPlugins: (draft: SettingsDraft) => void;
   readonly pluginsAttention?: string;
+  /** Opens the read-only file types page (OQ-11), handing over the unsaved edits. */
+  readonly onOpenFileTypes: (draft: SettingsDraft) => void;
   /** Leaves this dialog for the action bar page, handing over the unsaved edits. */
   readonly onOpenActionBar: (draft: SettingsDraft) => void;
   /** Unsaved edits to show again (back from the keyboard shortcuts or action bar page). */
@@ -38,6 +40,7 @@ export function SettingsDialog({
   onOpenShortcuts,
   onOpenPlugins,
   pluginsAttention,
+  onOpenFileTypes,
   onOpenActionBar,
   draft,
 }: SettingsDialogProps) {
@@ -124,6 +127,7 @@ export function SettingsDialog({
           {t("plugins.open")}
           {pluginsAttention === undefined ? null : <AttentionDot className="ml-1" />}
         </Button>
+        <Button onClick={() => onOpenFileTypes(current)}>{t("fileTypes.open")}</Button>
       </div>
       <FieldGroup label={t("settings.device")} boxed>
         <Field label={t("settings.layout")}>

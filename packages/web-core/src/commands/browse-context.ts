@@ -11,6 +11,7 @@ import {
   type WorkspaceState,
 } from "../workspace/workspace-state.ts";
 import type { Command } from "./command-registry.ts";
+import type { ViewerControls } from "./viewer-controls.ts";
 
 /** What the read-only commands of the desktop UI work on, and the calls that leave the model. */
 export interface BrowseContext {
@@ -28,10 +29,13 @@ export interface BrowseContext {
   /** Rows visible at once in the active panel (PageUp and PageDown). */
   readonly pageSize: number;
   /**
-   * Opens a file as Enter does: a file a VFS provider opens (an archive) is mounted and shown, any
-   * other file is downloaded (viewers come with plugins).
+   * Mounts a file a VFS provider opens on Enter (an archive) and shows its root (a failure is
+   * reported where mounts report it); resolves to `false` when no provider opens the file, so
+   * nothing happened (`openFile` then shows it in a viewer).
    */
-  readonly openFile: (path: VfsPathDto) => void;
+  readonly mountFile: (path: VfsPathDto) => Promise<boolean>;
+  /** The viewers of plugins (View, "Open with…", opening a file); absent before they are known. */
+  readonly viewers?: ViewerControls;
   /** Downloads a file, an archive too: the Download command never mounts it. */
   readonly downloadFile: (path: VfsPathDto) => void;
   /**

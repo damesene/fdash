@@ -1,4 +1,6 @@
 /** Plugin commands in the registry and the menus (brief 8.6), plugin pages and viewers (brief 8.7). */
+
+export type { ViewerControls } from "../commands/viewer-controls.ts";
 export { mimeTypeOf } from "./file-match.ts";
 export {
   type FileTypeTable,
@@ -8,6 +10,12 @@ export {
   resolveFileType,
   rowIcon,
 } from "./file-types.ts";
+export {
+  type FileTypeOverview,
+  type FileTypesQuery,
+  type FileTypeViewer,
+  fileTypesOverview,
+} from "./file-types-overview.ts";
 export {
   FRAME_THEME_TOKENS,
   type FrameCallResult,
@@ -37,5 +45,5 @@ export {
   pluginMenuCommandIds,
 } from "./plugin-commands.ts";
 export { reportCells, reportTsv } from "./report.ts";
-export { VIEWER_COMMANDS, type ViewerCommandContext, type ViewerControls } from "./viewer-commands.ts";
+export { followShownFile, VIEWER_COMMANDS, type ViewerCommandContext } from "./viewer-commands.ts";
 export { type ViewerMatches, type ViewerOption, type ViewerQuery, viewersFor } from "./viewers.ts";

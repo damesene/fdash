@@ -1,4 +1,14 @@
-import { AddList, Button, Dialog, FieldGroup, type IconSource, ReorderList } from "@fdash/ui-kit";
+import {
+  AddList,
+  Button,
+  Dialog,
+  FieldGroup,
+  Glyph,
+  Icon,
+  IconButton,
+  type IconSource,
+  SortableList,
+} from "@fdash/ui-kit";
 import {
   ACTION_BAR_MODES,
   type ActionBarMode,
@@ -45,8 +55,9 @@ export interface ActionBarDialogProps {
 
 /**
  * The "Action bar" settings page (owner decision 2026-12-20): the two lists of the phone's action
- * bar, reordered by dragging or with Move up and Move down; a line marks which items this screen
- * shows as icons and which go to More. Plugin commands can be added under each list and removed
+ * bar, reordered by the handle before each item (ui-kit `SortableList`, owner decision 2026-12-22:
+ * dragged with a mouse or a finger, or moved with the keyboard, like the bookmarks); a line marks
+ * which items this screen shows as icons and which go to More. Plugin commands can be added under each list and removed
  * again (owner 2026-12-21). The model is web-core's (`action-bar-order.ts`, `action-bar-plugins.ts`).
  */
 export function ActionBarDialog({
@@ -68,20 +79,44 @@ export function ActionBarDialog({
     const shown = presentActionBarList(order[mode], registered);
     return (
       <FieldGroup key={mode} label={t(`actionBarSettings.${mode}`)} boxed>
-        <ReorderList
+        <SortableList
           label={t(`actionBarSettings.${mode}`)}
-          items={shown.map((id) => ({ ...item(id), removable: isPluginCommandId(id) }))}
-          onMove={(from, to) =>
-            setOrder((current) => reorderPresentActionBar(current, mode, registered, from, to))
+          items={shown.map((id) => {
+            const { label, icon } = item(id);
+            return {
+              id,
+              label,
+              content: (
+                <>
+                  <Glyph source={icon} className="size-(--fd-icon-size) shrink-0" />
+                  <span className="min-w-0 flex-1 truncate">{label}</span>
+                  {isPluginCommandId(id) ? (
+                    <IconButton
+                      label={t("actionBarSettings.remove", { item: label })}
+                      variant="ghost"
+                      onClick={() => setOrder((current) => removeFromActionBar(current, mode, id))}
+                    >
+                      <Icon name="remove" />
+                    </IconButton>
+                  ) : null}
+                </>
+              ),
+            };
+          })}
+          onMove={(id, to) =>
+            setOrder((current) => reorderPresentActionBar(current, mode, registered, shown.indexOf(id), to))
           }
-          moveUpLabel={(label) => t("actionBarSettings.moveUp", { item: label })}
-          moveDownLabel={(label) => t("actionBarSettings.moveDown", { item: label })}
-          remove={{
-            label: (label) => t("actionBarSettings.remove", { item: label }),
-            onRemove: (index) => {
-              const id = shown[index];
-              if (id !== undefined) setOrder((current) => removeFromActionBar(current, mode, id));
-            },
+          strings={{
+            handle: (label) => t("actionBarSettings.sort.handle", { item: label }),
+            instructions: t("actionBarSettings.sort.instructions"),
+            pickedUp: (label, position, count) =>
+              t("actionBarSettings.sort.pickedUp", { item: label, position, count }),
+            movedTo: (label, position, count) =>
+              t("actionBarSettings.sort.movedTo", { item: label, position, count }),
+            dropped: (label, position, count) =>
+              t("actionBarSettings.sort.dropped", { item: label, position, count }),
+            cancelled: (label, position, count) =>
+              t("actionBarSettings.sort.cancelled", { item: label, position, count }),
           }}
           divider={{
             index: moreStartsAt(shown, slots[mode], (id) => !shownOnBar(id, hasDraft)),

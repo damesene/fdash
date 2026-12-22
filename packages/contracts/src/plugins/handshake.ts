@@ -33,6 +33,8 @@ export const PLUGIN_CAPABILITIES = [
   "operation.download",
   // Tasks reach the hosts of the manifest's `permissions.network` over `http.fetch` (brief 8.8).
   "http.fetch",
+  // SDK 0.4 (OQ-12): a viewer page reports the file it shows (frame call `viewer.showing`).
+  "frame.viewer.showing",
 ] as const;
 
 export const PluginCapabilitySchema = z.enum(PLUGIN_CAPABILITIES);

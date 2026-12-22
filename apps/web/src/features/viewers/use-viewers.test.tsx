@@ -35,6 +35,8 @@ const row = { kind: "file", displayName: "app.log", path: PATH } as Row;
 
 function setup(defaultViewers: Record<string, string> = {}) {
   const saveDefaultViewers = vi.fn();
+  const download = vi.fn();
+  const onShowing = vi.fn();
   const getSettings = async () => ({
     ok: true as const,
     value: { revision: 1, settings: { ...DEFAULT_SETTINGS, defaultViewers }, syncedAt: 0 },
@@ -46,11 +48,13 @@ function setup(defaultViewers: Record<string, string> = {}) {
         plugins: PLUGINS,
         pointer: "fine",
         saveDefaultViewers,
+        download,
+        onShowing,
         setNotice: () => undefined,
       }),
     { getSettings },
   );
-  return { hook, saveDefaultViewers };
+  return { hook, saveDefaultViewers, download, onShowing };
 }
 
 describe("useViewers", () => {
@@ -83,5 +87,30 @@ describe("useViewers", () => {
       act(() => hook.result.current.controls.view(PATH, "app.log"));
       expect(hook.result.current.open?.viewer.id).toBe("text-viewer.text");
     });
+  });
+
+  it("asks also about a file no viewer opens, and Download downloads it", () => {
+    const { hook, download } = setup();
+    const movie = { rootId: "media", segments: ["film.mkv"] };
+    act(() => hook.result.current.controls.chooseViewer(movie, "film.mkv"));
+    expect(hook.result.current.question).toMatchObject({ name: "film.mkv", matches: { viewers: [] } });
+    act(() => hook.result.current.download());
+    expect(download).toHaveBeenCalledWith(movie);
+    expect(hook.result.current.question).toBeNull();
+    expect(hook.result.current.open).toBeNull();
+  });
+
+  it("follows the file the page shows now: the name, the shown file and the cursor, not the page", () => {
+    const { hook, onShowing } = setup();
+    act(() => hook.result.current.controls.view(PATH, "app.log"));
+    const other = { rootId: "media", segments: ["other.log"] };
+    act(() => hook.result.current.showing(other));
+    expect(hook.result.current.open).toMatchObject({
+      path: PATH,
+      name: "app.log",
+      showing: { path: other, name: "other.log" },
+    });
+    expect(hook.result.current.controls.shown()).toEqual({ path: other, name: "other.log", count: 2 });
+    expect(onShowing).toHaveBeenCalledWith(other);
   });
 });

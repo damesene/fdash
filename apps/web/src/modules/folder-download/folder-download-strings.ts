@@ -8,6 +8,9 @@ export const FOLDER_DOWNLOAD_STRINGS = {
     /** A format in the dialog: its label and the plugin that offers it. */
     format: "{{label}} ({{plugin}})",
     alwaysUse: "Always use this format",
+    /** The download formats on the "File types" page. */
+    formats: "Download formats",
+    formatDefault: "{{extension}}, used by Download",
     failed: "The download could not start: {{message}}",
     saveFailed: "The download format could not be saved: {{message}}",
   },

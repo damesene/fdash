@@ -1,5 +1,6 @@
 import {
   type ErrorBody,
+  FRAME_CALL_CAPABILITIES,
   FRAME_PROTOCOL_VERSION,
   FRAME_RPC,
   type FrameRpcMethod,
@@ -62,6 +63,11 @@ export interface FramePage {
   readonly locale: string;
   /** The file a viewer was opened on. */
   readonly file: FrameFile | undefined;
+  /**
+   * Capabilities of the frame calls fdash answers beyond protocol 1's first set
+   * (`frame.viewer.showing`); empty on an fdash before SDK 0.4.
+   */
+  readonly capabilities: readonly string[];
   /** Calls fdash; rejects with {@link FrameCallError} when fdash refuses. */
   call<M extends FrameRpcMethod>(method: M, params: Params<M>): Promise<Result<M>>;
   /**
@@ -69,6 +75,13 @@ export interface FramePage {
    * valid for `expiresInSeconds`. Needs `permissions.fs: "read"` in the manifest.
    */
   fileUrl(path: FrameFile["path"]): Promise<Result<"file.url">>;
+  /**
+   * Tells fdash the viewer shows another file of its folder now (SDK 0.4, OQ-12): fdash names the
+   * viewer after it and puts the panel's cursor on it. Resolves to `false` without asking when
+   * fdash does not offer it (capability `frame.viewer.showing`); rejects with
+   * {@link FrameCallError} for a file outside the folder the viewer was opened in.
+   */
+  showing(path: FrameFile["path"]): Promise<boolean>;
   /** Called when fdash shows another file in this page. */
   onFile(listener: (file: FrameFile) => void): void;
   /** Called when fdash hands the focus to the page. */
@@ -173,13 +186,20 @@ export function connect(view: FrameWindow): Promise<FramePage> {
         pending.set(id, { method, resolve: resolveCall as (value: unknown) => void, reject });
         post({ type: "rpc.call", id, method, params: params as never });
       });
+    const capabilities = init.capabilities ?? [];
     return {
       pluginId: init.pluginId,
       slot: init.slot,
       locale: init.locale,
       file: init.file,
+      capabilities,
       call,
       fileUrl: (path) => call("file.url", { path }),
+      showing: async (path) => {
+        if (!capabilities.includes(FRAME_CALL_CAPABILITIES["viewer.showing"])) return false;
+        await call("viewer.showing", { path });
+        return true;
+      },
       onFile: (listener) => fileListeners.push(listener),
       onFocus: (listener) => focusListeners.push(listener),
       giveBackFocus: () => post({ type: "focus.leave" }),

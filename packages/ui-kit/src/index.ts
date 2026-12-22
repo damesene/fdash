@@ -74,6 +74,7 @@ export { Glyph, type IconSource } from "./glyph.tsx";
 export { HoldIndicator, type HoldIndicatorProps } from "./hold-indicator.tsx";
 export { IconButton, type IconButtonProps, TipBubble } from "./icon-button.tsx";
 export { ICON_NAMES, Icon, type IconName } from "./icons.tsx";
+export { InfoCard, type InfoCardProps } from "./info-card.tsx";
 export { type JobCardItem, JobCards, type JobCardsProps } from "./job-cards.tsx";
 export type { JobTileItem } from "./job-tile.tsx";
 export { JobsBar, type JobsBarProps } from "./jobs-bar.tsx";
@@ -87,7 +88,6 @@ export { Modal, type ModalProps } from "./modal.tsx";
 export { PathBar, type PathBarProps, type PathCrumb } from "./path-bar.tsx";
 export { ProgressBar, type ProgressBarProps } from "./progress-bar.tsx";
 export { PullIndicator, type PullIndicatorProps, type PullPhase } from "./pull-indicator.tsx";
-export { ReorderList, type ReorderListItem, type ReorderListProps } from "./reorder-list.tsx";
 export { SearchField, type SearchFieldProps } from "./search-field.tsx";
 export { Sheet, type SheetProps } from "./sheet.tsx";
 export {

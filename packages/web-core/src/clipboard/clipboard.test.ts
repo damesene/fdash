@@ -103,7 +103,7 @@ function setup(location: TabLocation, jobs: readonly JobDto[]) {
             collator: nameCollator("en"),
           }),
     pageSize: 10,
-    openFile: () => undefined,
+    mountFile: async () => false,
     downloadFile: () => undefined,
     refresh: async () => true,
     editPath: () => undefined,

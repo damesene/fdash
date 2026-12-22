@@ -7,7 +7,7 @@ import type { SettingsPatch, useSaveSettings } from "../settings/use-settings.ts
 import type { PostMessage } from "./use-status-messages.ts";
 
 /**
- * The settings dialog and the keyboard shortcuts, action bar and plugins pages, and About: whether they are
+ * The settings dialog and the keyboard shortcuts, action bar, plugins and file types pages, and About: whether they are
  * open, and what saving them does (device settings stay on the device; user settings go to the core).
  */
 export function useShellDialogActions(options: {
@@ -24,6 +24,7 @@ export function useShellDialogActions(options: {
   const [actionBarOpen, setActionBarOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
   const [pluginsOpen, setPluginsOpen] = useState(false);
+  const [fileTypesOpen, setFileTypesOpen] = useState(false);
   // The settings dialog's unsaved edits while a page opened from it is shown (M4-10).
   const [settingsDraft, setSettingsDraft] = useState<SettingsDraft | null>(null);
   const closeSettings = () => {
@@ -120,6 +121,17 @@ export function useShellDialogActions(options: {
     },
     closePlugins: () => {
       setPluginsOpen(false);
+      backToSettings();
+    },
+    fileTypesOpen,
+    /** The settings dialog gives way to the file types page and comes back after it. */
+    openFileTypes: (draft: SettingsDraft) => {
+      setSettingsDraft(draft);
+      setSettingsOpen(false);
+      setFileTypesOpen(true);
+    },
+    closeFileTypes: () => {
+      setFileTypesOpen(false);
       backToSettings();
     },
     pickFiles: options.pickFiles,

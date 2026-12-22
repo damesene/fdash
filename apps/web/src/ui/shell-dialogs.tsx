@@ -27,6 +27,7 @@ import { type AppContext, menuItems, type ShellMenu } from "./app-shell-parts.ts
 import { iconOf } from "./command-icon.ts";
 import { DraftChoiceDialog } from "./draft-choice-dialog.tsx";
 import { FileDialogs } from "./file-action-dialog.tsx";
+import { FileTypesDialog } from "./file-types-dialog.tsx";
 import { FolderPicker } from "./folder-picker.tsx";
 import { InfoSheet } from "./info-sheet.tsx";
 import { tabTitle } from "./panel-parts.tsx";
@@ -52,7 +53,7 @@ export interface ShellDialogsProps {
   readonly picker: ReturnType<typeof useFolderPicker>;
   readonly roots: readonly RootDto[];
   /** What modules add to the places view and the folder picker, and the menus they have open. */
-  readonly modules: Pick<Modules, "placesSections" | "folderGroups" | "overlays">;
+  readonly modules: Pick<Modules, "placesSections" | "folderGroups" | "overlays" | "fileTypesSections">;
   readonly onOpenFolder: (path: VfsPathDto) => void;
   /** The question which clipboard draft to add to. */
   readonly clipboard: Pick<ReturnType<typeof useClipboard>, "choice" | "answer">;
@@ -83,6 +84,7 @@ export function shellDialogOpen(
     open.dialogs.actionBarOpen ||
     open.dialogs.aboutOpen ||
     open.dialogs.pluginsOpen ||
+    open.dialogs.fileTypesOpen ||
     open.info !== null
   );
 }
@@ -163,6 +165,7 @@ export function ShellDialogs(props: ShellDialogsProps) {
           onOpenShortcuts={dialogs.openShortcuts}
           onOpenActionBar={dialogs.openActionBar}
           onOpenPlugins={dialogs.openPlugins}
+          onOpenFileTypes={dialogs.openFileTypes}
           {...(pluginsAttention === undefined ? {} : { pluginsAttention })}
           {...(dialogs.settingsDraft === null ? {} : { draft: dialogs.settingsDraft })}
         />
@@ -195,6 +198,13 @@ export function ShellDialogs(props: ShellDialogsProps) {
       {dialogs.aboutOpen ? <AboutDialog onClose={dialogs.closeAbout} /> : null}
       {dialogs.pluginsOpen ? (
         <PluginsDialog onClose={dialogs.closePlugins} pickFiles={dialogs.pickFiles} notify={dialogs.notify} />
+      ) : null}
+      {dialogs.fileTypesOpen ? (
+        <FileTypesDialog
+          input={context.input ?? "fine"}
+          sections={props.modules.fileTypesSections()}
+          onClose={dialogs.closeFileTypes}
+        />
       ) : null}
       {props.info === null ? null : (
         <InfoSheet info={props.info} formats={props.formats} onClose={props.onInfoClose} />

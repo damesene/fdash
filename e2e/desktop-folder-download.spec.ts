@@ -1,5 +1,6 @@
 import { expect, test } from "./fixtures/test.ts";
 import { FdashApp } from "./pages/fdash-app.ts";
+import { FileTypesPage } from "./pages/file-types-page.ts";
 import { writeRandomFile, writeWorkFiles, zipEntries } from "./pages/folder-download-files.ts";
 import { PluginsPage } from "./pages/plugins-page.ts";
 
@@ -68,4 +69,23 @@ test("offers no Download for a folder while Zip archives is disabled", async ({ 
   await app.left.list.press("Shift+F10");
   await app.menus.expectOpen(FILE_MENU);
   await app.menus.expectNoItem(FILE_MENU, "Download");
+});
+
+test("the File types page lists the download formats, none while Zip archives is disabled", async ({
+  page,
+}) => {
+  const app = new FdashApp(page);
+  const plugins = new PluginsPage(page);
+  const fileTypes = new FileTypesPage(page);
+  await app.open();
+  await app.openSettings();
+  await app.settings.openFileTypes();
+  await fileTypes.expectFacts("Download formats", { "Zip archive (Zip archives)": ".zip, used by Download" });
+  await fileTypes.close();
+
+  await app.settings.openPlugins();
+  await plugins.setEnabled("Zip archives", false);
+  await plugins.close();
+  await app.settings.openFileTypes();
+  await fileTypes.expectAbsent("Download formats");
 });

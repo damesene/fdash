@@ -51,7 +51,7 @@ function setup(writable = (path: VfsPathDto) => path.rootId === "media" && path.
       return withParentRow(view, location);
     },
     pageSize: 10,
-    openFile: () => undefined,
+    mountFile: async () => false,
     downloadFile: () => undefined,
     refresh: async () => true,
     editPath: () => undefined,

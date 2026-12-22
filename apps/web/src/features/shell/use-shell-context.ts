@@ -9,6 +9,7 @@ import {
   chooseQuestion,
   DISCARD_JOB_COMMAND,
   FILE_COMMANDS,
+  followShownFile,
   isWritableLocation,
   JOB_COMMANDS,
   type JobActionKind,
@@ -35,7 +36,7 @@ import { errorText } from "../errors/error-text.ts";
 import type { useFileActions } from "../files/use-file-actions.ts";
 import type { useFolderPicker } from "../folder-picker/use-folder-picker.ts";
 import { jobName } from "../jobs/job-label-text.ts";
-import { downloadFile, openFileOrMount } from "../panel/open-file.ts";
+import { downloadFile, mountFile } from "../panel/open-file.ts";
 import { listingQueryKey, rootsQueryKey } from "../panel/use-panel-view.ts";
 import { usePlugins } from "../plugins/use-plugins.ts";
 import type { SettingsPatch } from "../settings/use-settings.ts";
@@ -138,14 +139,13 @@ export function useShellContext(deps: ShellContextDeps) {
     },
     [store],
   );
-  const openFile = useCallback(
+  const mount = useCallback(
     (path: VfsPathDto) =>
-      void openFileOrMount(client, path, {
-        download: (url) => platform.download(url),
+      mountFile(client, path, {
         openFolder: openFolderHere,
         fail: (error) => deps.status.post(t("mounts.openFailed", { message: errorText(t, error) }), "error"),
       }),
-    [platform, client, openFolderHere, deps.status.post, t],
+    [client, openFolderHere, deps.status.post, t],
   );
   const download = useCallback(
     (path: VfsPathDto) => downloadFile(client, path, (url) => platform.download(url)),
@@ -165,6 +165,16 @@ export function useShellContext(deps: ShellContextDeps) {
     plugins: plugins.list,
     pointer: deps.pointer,
     saveDefaultViewers: (defaultViewers, done) => deps.saveSettingsPatch({ defaultViewers }, done),
+    download,
+    onShowing: (path) =>
+      followShownFile(
+        {
+          workspace: store.getState(),
+          dispatch: store.dispatch,
+          rowsOf: (panel) => deps.rowsRef.current[panel],
+        },
+        path,
+      ),
     setNotice: deps.status.post,
   });
 
@@ -177,7 +187,7 @@ export function useShellContext(deps: ShellContextDeps) {
     tabDefaults: deps.tabDefaults,
     rowsOf: (panel) => deps.rowsRef.current[panel],
     pageSize: deps.pageSizes.current[store.getState().activePanel],
-    openFile,
+    mountFile: mount,
     downloadFile: download,
     refresh: async (panel) => {
       const location = activeTab(store.getState(), panel).location;
@@ -275,7 +285,7 @@ export function useShellContext(deps: ShellContextDeps) {
     contextRef,
     run,
     isWritable,
-    openFile,
+    downloadFile: download,
     openFolder: openFolderHere,
     plugins,
     viewers,

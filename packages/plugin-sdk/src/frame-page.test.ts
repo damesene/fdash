@@ -127,4 +127,32 @@ describe("connect", () => {
     page.fromParent({ type: "focus.enter" });
     expect(seen).toEqual(["b.txt", "focus"]);
   });
+
+  it("reports the file a viewer shows only to an fdash offering it, as a validated call", async () => {
+    const older = fakeWindow();
+    const connectingOlder = connect(older.view);
+    older.fromParent(INIT);
+    const onOlder = await connectingOlder;
+    expect(onOlder.capabilities).toEqual([]);
+    await expect(onOlder.showing(PATH)).resolves.toBe(false);
+    expect(older.sent).toEqual([{ type: "ready", protocolVersion: 1 }]);
+
+    const page = fakeWindow();
+    const connecting = connect(page.view);
+    page.fromParent({ ...INIT, capabilities: ["frame.viewer.showing", "frame.future"] });
+    const connected = await connecting;
+    const next = { rootId: "media", segments: ["b.txt"] };
+    const shown = connected.showing(next);
+    expect(page.sent.at(-1)).toEqual({
+      type: "rpc.call",
+      id: 0,
+      method: "viewer.showing",
+      params: { path: next },
+    });
+    page.fromParent({ type: "rpc.result", id: 0, result: null });
+    await expect(shown).resolves.toBe(true);
+    const outside = connected.showing({ rootId: "media", segments: ["x", "c.txt"] });
+    page.fromParent({ type: "rpc.error", id: 1, error: { code: "PERMISSION_DENIED", message: "No" } });
+    await expect(outside).rejects.toBeInstanceOf(FrameCallError);
+  });
 });

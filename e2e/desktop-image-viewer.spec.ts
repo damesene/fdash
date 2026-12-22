@@ -6,7 +6,8 @@ import { ImageViewerPage } from "./pages/image-viewer.ts";
 /**
  * The built-in image viewer with a keyboard and a mouse (M5 L7): F3 shows an image fitted to the
  * window (a small one at its own size), the keys and buttons zoom, and the arrows step through the
- * folder's images in name order, stopping at its ends. Escape closes it.
+ * folder's images in name order, stopping at its ends; the viewer is named after the image shown
+ * and the panel's cursor follows it (OQ-12). Escape closes it.
  */
 const IMAGES = "3";
 
@@ -18,7 +19,8 @@ test("F3 shows an image fitted, steps through the folder's images and zooms", as
   await app.left.cursorTo("a-red.png");
   await app.left.list.press("F3");
   await app.viewers.expectOpen("a-red.png", "Image viewer");
-  const viewer = new ImageViewerPage(page, "a-red.png");
+  const viewer = new ImageViewerPage(page);
+  await viewer.expectOpen();
   await viewer.expectImage("a-red.png", 320, 200);
   // A small image is never enlarged to fit.
   await expect(viewer.zoom).toHaveText("Fit · 100 %");
@@ -28,6 +30,7 @@ test("F3 shows an image fitted, steps through the folder's images and zooms", as
   await viewer.press("ArrowRight");
   await viewer.expectImage("b-wide.png", 1600, 400);
   await expect(viewer.position).toHaveText(`2 of ${IMAGES} · b-wide.png`);
+  await app.viewers.expectShowing("b-wide.png");
   await expect(viewer.zoom).toHaveText(/^Fit · \d+ %$/);
   expect(await viewer.drawnWidth("b-wide.png")).toBeLessThan(1600);
 
@@ -41,12 +44,18 @@ test("F3 shows an image fitted, steps through the folder's images and zooms", as
 
   await viewer.button("Next image").click();
   await expect(viewer.position).toHaveText(`3 of ${IMAGES} · c-shape.svg`);
+  await app.viewers.expectShowing("c-shape.svg");
   await expect(viewer.image("c-shape.svg")).toBeVisible();
   await expect(viewer.button("Next image")).toBeDisabled();
   await viewer.press("Home");
   await expect(viewer.position).toHaveText(`1 of ${IMAGES} · a-red.png`);
+  await app.viewers.expectShowing("a-red.png");
+  await viewer.press("ArrowRight");
+  await app.viewers.expectShowing("b-wide.png");
 
+  // Closed, the panel's cursor is on the last image shown.
   await viewer.press("Escape");
-  await app.viewers.expectClosed("a-red.png");
-  await app.left.expectCursor("a-red.png");
+  await app.viewers.expectClosed("b-wide.png");
+  await app.left.expectCursor("b-wide.png");
+  await expect(app.left.list).toBeFocused();
 });
