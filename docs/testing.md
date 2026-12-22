@@ -165,7 +165,7 @@ Authelia images and is run by hand, not in CI.
 | `PlacesDrawer`                                           | `e2e/pages/places-drawer.ts`           | The single layout's places drawer ("Bookmarks" dialog, `SingleLayout.places`): open at rest, width, the places view in it, closing by a swipe and the scrim, a slow drag from the left edge, and the parts it covers out of reach                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `FileRows`                                               | `e2e/pages/file-rows.ts`               | Rows of a file list and its selection, shared by `FilePanel` and `SinglePager`; `rows` are the entries, `allRows` adds the parent row, `parentRow` (`PARENT_ROW`, "Parent folder")                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `SingleLayoutChecks`                                     | `e2e/pages/single-layout-checks.ts`    | Geometry on a phone: touch target hit areas, 44 px rows, order of the parts, one-row header, path alignment                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| `Touch`                                                  | `e2e/pages/touch.ts`                   | Real touch input over CDP `Input.dispatchTouchEvent`: tap, hold, long-press, swipe, touch drag                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `Touch`                                                  | `e2e/pages/touch.ts`                   | Real touch input over CDP `Input.dispatchTouchEvent` on the page's clock: tap, hold, long-press, rest, swipe, touch drag                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `MouseDrag`                                              | `e2e/pages/mouse-drag.ts`              | A mouse drag in progress (`FilePanel.startDrag`): over a target, Shift down or up, Escape, drop; the drag image by its name ("Copy 2 items", "Move 1 item", "Cannot drop here"). `FileRows.expectDropTargetRow` checks the framed row, `FilePanel.dropFiles` drops files from the computer (drag events with a `DataTransfer`), `FilePanel.dropFromDisk` drops real files and folders from the disk over CDP `Input.dispatchDragEvent`, so folders arrive as folder entries                                                                                                                                                                                     |
 | `PluginDialogs`                                          | `e2e/pages/plugin-dialogs.ts`          | A plugin's plan preview ("Plan: <title>": operations, Run, Cancel) and a plugin task's report ("Report: <title>": table, Copy, Close); the test plugin `e2e-demo` is written by `make-e2e-root.mjs`                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `FileTypesPage`                                          | `e2e/pages/file-types-page.ts`         | The read-only "File types" page of the settings (OQ-11): each file type, and each module section (download formats), as a region named by its heading; `expectFacts` reads its terms and values (`term`, `definition` roles), `expectAbsent`, `close`                                                                                                                                                                                                                                                                                                                                                                                                           |
@@ -211,7 +211,8 @@ element hit there as Windows does on the release (`rightClickAsWindows`, `holdRi
 the left edge zone, edge exclusion, pull distance, 44 px targets) from `web-core/gestures`, so tests and app agree;
 `mobile-thresholds.spec.ts` touches just inside and just outside each of them. A swipe rests the
 finger before lifting it, so Chrome starts no fling (a tap during a fling only stops it, no click,
-as on a phone), then waits until the page had no scroll or pointer events for 150 ms.
+as on a phone), then lets the pages' glide run on the page's clock and waits until the browser's
+own scrolling is at rest (no scroll event for six rendered frames; see "Time and motion").
 
 Touch targets are checked by their hit area, not their box (`SingleLayoutChecks.expectTouchTargets`):
 `elementFromPoint` 21 px above, below, left and right of a control's centre must hit the control,
@@ -236,6 +237,45 @@ Specs named `desktop-*.spec.ts` run only on `desktop-chromium`, `mobile-*.spec.t
 `android-chromium` (Pixel 7 with real touch); the others run on both.
 
 Planned with their features: `PluginSettings` (M5).
+
+## Time and motion
+
+The end-to-end suite never waits for real time to pass and never for an animation (owner decision
+2026-12-22). This is test support only: the app is styled and timed as always, and the styling
+rules (AGENTS.md "Styling") concern the app, not these test helpers.
+
+- **Motion off.** `playwright.config.ts` sets `reducedMotion: "reduce"`, and the automatic
+  `stillPage` fixture (`e2e/fixtures/still-page.ts`) adds to every document of the page, frames
+  included, a stylesheet that under reduced motion sets `transition: none`, `animation: none` and
+  `scroll-behavior: auto` with `!important` on every element. A test that checks an animation's
+  course turns motion on with `FdashApp.allowMotion()` (reduced motion off, which also lifts the
+  stylesheet), never with CSS in a spec: `desktop-hold-indicator.spec.ts` (the ring fills).
+- **The page's clock is the test's.** The same fixture installs Playwright's clock
+  (`page.clock.install()`) before the page opens anything; it runs as usual until a page object
+  moves it on with `page.clock.runFor(ms)`, which fires the timers, intervals and animation frames
+  due. Every timer of the app runs on it: `setTimeout`, `requestAnimationFrame`, `Date.now()` (the
+  web `Platform.now` clock behind the long-press, the right-hold menu, the pull spinner's minimum
+  spin, status message and job chip times, the spring-loaded tabs). A hold (`Touch.holdAt`,
+  `longPress`, `rest`, `ListMouse.holdRight`), a gesture's pace (`Touch.moveTo`) and the time
+  something lingers (`StatusMessages.expectInfoGoes`, `JobsBar.expectChips([])`,
+  `PullToRefresh.expectSpinEnds`) move the clock. Touch events carry the clock's time as their CDP
+  `timestamp`, so `event.timeStamp`, the app's speeds and the browser's fling see the gesture at the
+  pace it describes. `FdashApp.stopTime()` stops the clock so a test looks at each moment
+  (`passTime(ms)` moves it), `runTime()` lets it run again.
+- **Waits are for a state.** Page objects wait with web-first assertions, `expect.poll` or
+  `page.waitForFunction`; `waitFrames(page, n)` (`e2e/pages/frames.ts`) waits for real rendered
+  frames where the browser does something on its own (resize observers, its scrolling). No
+  `waitForTimeout`, no `setTimeout`/`setInterval`, also not in a script for the page: ESLint
+  forbids them in `e2e/**/*.ts` (`noRealTime` in `eslint.config.mjs`, proven by
+  `tooling/architecture/src/e2e-real-time.test.ts`).
+- **The one exception** is `desktop-viewer-timeline.spec.ts`, which measures the viewer's real
+  speed: it opts out with `test.use({ realClock: true, reducedMotion: "no-preference" })` and polls
+  its marks every 20 ms with `expect.poll`.
+- **Server time is not the page's.** Moving the page's clock moves it ahead of the server's, and the
+  app compares the two where a job's end time (server) meets the page's `now`: a finished job's chip
+  lingers 3 s counted from the server's end time, so a test that moved the clock on by seconds
+  before a job ends sees that chip for a shorter time. Tests that look at the linger stop the clock
+  first and move it in small steps.
 
 ## The page never scrolls
 

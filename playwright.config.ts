@@ -18,8 +18,14 @@ export default defineConfig({
   fullyParallel: true,
   workers: 1,
   reporter: "list",
-  // UI language fixed to English (docs/testing.md rule 4).
-  use: { baseURL: `http://127.0.0.1:${PORT}`, trace: "retain-on-failure", locale: "en-US" },
+  // UI language fixed to English (docs/testing.md rule 4). Reduced motion: no test waits for an
+  // animation (with `e2e/fixtures/still-page.ts`, docs/testing.md "Time and motion").
+  use: {
+    baseURL: `http://127.0.0.1:${PORT}`,
+    trace: "retain-on-failure",
+    locale: "en-US",
+    reducedMotion: "reduce",
+  },
   projects: [
     // Specs named `desktop-*` drive the dual layout with mouse and keys, `mobile-*` the single
     // layout with real touch input; the others (smoke tests) run on both.

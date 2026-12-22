@@ -34,7 +34,6 @@ test("a finished copy lingers on the jobs bar as done for 3 s, then leaves; no c
   page,
 }) => {
   const app = new FdashApp(page);
-  await app.controlTime();
   await openWork(app);
   await app.jobs.expectNothingPending();
   // The page's clock stands still from here: the chip leaves only when the test moves it on.
@@ -57,7 +56,6 @@ test("a finished copy lingers on the jobs bar as done for 3 s, then leaves; no c
 
 test("a failed job's card stays until it is dismissed", async ({ page }) => {
   const app = new FdashApp(page);
-  await app.controlTime();
   await openWork(app);
   const target = join(WORK_ROOT, "dst");
   chmodSync(target, 0o555);
@@ -162,7 +160,7 @@ test("All jobs ends the right status line, always; the messages band runs up to 
   await app.press("Control+c");
   await expect(app.notice).toHaveText("Copied 1 item to the clipboard.");
   await app.messages.expectBandSpan();
-  await app.messages.expectNone();
+  await app.messages.expectInfoGoes();
 
   const target = join(WORK_ROOT, "dst");
   chmodSync(target, 0o555);

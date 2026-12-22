@@ -2,8 +2,6 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { LONG_PRESS_MS } from "../../packages/web-core/src/gestures/gesture-constants.ts";
 import type { Point, Touch } from "./touch.ts";
 
-const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
 /** Which part of a target tab the pointer goes to: its left or right edge area, or its centre. */
 export type TabSide = "start" | "end" | "centre";
 const FRACTION: Record<TabSide, number> = { start: 0.15, end: 0.85, centre: 0.5 };
@@ -85,7 +83,7 @@ export class TabMoves {
     await mouse.down();
     await mouse.move(x, y, { steps: 12 });
     for (let waited = 0; waited < restMs; waited += 100) {
-      await pause(100);
+      await this.#page.clock.runFor(100);
       await mouse.move(x, y + (waited % 200 === 0 ? 1 : 0));
     }
     await mouse.up();
@@ -108,10 +106,10 @@ export class TabMoves {
     if (box === null) throw new Error("The strip is not shown");
     const to = { x: end === "end" ? box.x + box.width - 4 : box.x + 4, y: box.y + box.height / 2 };
     await touch.press(start);
-    await pause(LONG_PRESS_MS + 250);
+    await touch.rest(LONG_PRESS_MS + 250);
     await touch.moveTo(start, to, 300, 12);
     for (let waited = 0; waited < restMs; waited += 100) {
-      await pause(100);
+      await touch.rest(100);
       await touch.moveTo(to, { x: to.x, y: to.y + (waited % 200 === 0 ? 1 : 0) }, 0, 1);
     }
     await touch.release(to);
@@ -123,7 +121,7 @@ export class TabMoves {
     // Where to go is read first: the menu the long-press opens hides the header from roles.
     const to = await this.#point(target, side);
     await touch.press(start);
-    await pause(LONG_PRESS_MS + 250);
+    await touch.rest(LONG_PRESS_MS + 250);
     await touch.moveTo(start, to, 300, 12);
     await touch.release(to);
   }

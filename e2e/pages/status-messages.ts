@@ -1,5 +1,9 @@
 import { expect, type Locator, type Page } from "@playwright/test";
+import { STATUS_INFO_MS } from "../../packages/web-core/src/status/status-messages.ts";
 import { JobsBar } from "./jobs-bar.ts";
+
+/** How far from an info's end `expectInfoGoes` looks (the clock runs on while the test talks to the page). */
+const INFO_MARGIN_MS = 500;
 
 /** An element as the hit test in the page sees it (the e2e code has no DOM types). */
 interface HitElement {
@@ -61,8 +65,20 @@ export class StatusMessages {
   }
 
   /** No message shows (the line shows its count again). */
-  async expectNone(timeout = 10_000): Promise<void> {
-    await expect(this.region).toHaveText("", { timeout });
+  async expectNone(timeout?: number): Promise<void> {
+    await expect(this.region).toHaveText("", timeout === undefined ? {} : { timeout });
+  }
+
+  /**
+   * The info shown goes by itself after its time (`STATUS_INFO_MS`, on the page's clock): it still
+   * shows just before, and no message shows after it.
+   */
+  async expectInfoGoes(): Promise<void> {
+    const text = await this.region.textContent();
+    await this.#page.clock.runFor(STATUS_INFO_MS - INFO_MARGIN_MS);
+    await expect(this.region).toHaveText(text ?? "");
+    await this.#page.clock.runFor(INFO_MARGIN_MS * 2);
+    await this.expectNone();
   }
 
   /**

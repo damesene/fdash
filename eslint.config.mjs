@@ -36,6 +36,21 @@ const literalTestIds = [
     message: "data-testid values are string literals listed in docs/testing.md.",
   },
 ];
+// The end-to-end suite never waits for real time to pass (owner decision 2026-12-22, docs/testing.md
+// "Time and motion"): holds, minimum durations and delays move the page's clock (`page.clock`),
+// waits are for a state. No sleep by `waitForTimeout`, a timer, or a timer in a script for the page.
+// Proven by tooling/architecture/src/e2e-real-time.test.ts.
+const REAL_TIME_MESSAGE =
+  'e2e code never sleeps: move the page\'s clock (page.clock.runFor) or wait for a state (docs/testing.md "Time and motion").';
+const noRealTime = [
+  { selector: "CallExpression[callee.property.name='waitForTimeout']", message: REAL_TIME_MESSAGE },
+  { selector: "Identifier[name=/^(setTimeout|setInterval)$/]", message: REAL_TIME_MESSAGE },
+  { selector: "Literal[value=/\\b(setTimeout|setInterval|waitForTimeout)\\b/]", message: REAL_TIME_MESSAGE },
+  {
+    selector: "TemplateElement[value.raw=/\\b(setTimeout|setInterval|waitForTimeout)\\b/]",
+    message: REAL_TIME_MESSAGE,
+  },
+];
 const restrictedLocators = ["getByText", "getByTitle", "getByPlaceholder", "getByAltText"].map((type) => ({
   type,
   message: TEXT_SELECTOR,
@@ -181,9 +196,11 @@ export default tseslint.config(
       "playwright/no-restricted-locators": ["error", restrictedLocators],
       // Page objects assert through `expect...` methods (expectCursor, expectFolder, ...).
       "playwright/expect-expect": ["warn", { assertFunctionPatterns: ["^expect", "\\.expect[A-Z]\\w*$"] }],
+      "playwright/no-wait-for-timeout": "error",
       "no-restricted-syntax": [
         "error",
         ...literalTestIds,
+        ...noRealTime,
         { selector: "Property[key.name=/^has(Not)?Text$/]", message: TEXT_SELECTOR },
       ],
     },
@@ -195,6 +212,7 @@ export default tseslint.config(
       "no-restricted-syntax": [
         "error",
         ...literalTestIds,
+        ...noRealTime,
         { selector: "Property[key.name=/^has(Not)?Text$/]", message: TEXT_SELECTOR },
         {
           selector:

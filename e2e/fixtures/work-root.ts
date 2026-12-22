@@ -1,6 +1,6 @@
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import type { APIRequestContext } from "@playwright/test";
+import { type APIRequestContext, expect } from "@playwright/test";
 
 /** The writable root of the job flows (`work` in `playwright.config.ts`). */
 export const WORK_ROOT = resolve(".test-tmp/e2e-work");
@@ -92,15 +92,19 @@ export async function clearJobs(request: APIRequestContext): Promise<void> {
       await request.post(`/api/v1/jobs/${job.id}/cancel`, { headers });
     }
   }
-  for (let attempt = 0; attempt < 50; attempt += 1) {
-    const left = (await (await request.get("/api/v1/jobs")).json()) as {
-      jobs: { id: string; status: string }[];
-    };
-    if (left.jobs.length === 0) return;
-    for (const job of left.jobs) await request.delete(`/api/v1/jobs/${job.id}`, { headers });
-    await new Promise((resolve) => setTimeout(resolve, 100));
-  }
-  throw new Error("Jobs of earlier tests could not be removed");
+  // Cancelled jobs end in their workers first; removed once ended, until none is left.
+  await expect
+    .poll(
+      async () => {
+        const left = (await (await request.get("/api/v1/jobs")).json()) as {
+          jobs: { id: string; status: string }[];
+        };
+        for (const job of left.jobs) await request.delete(`/api/v1/jobs/${job.id}`, { headers });
+        return left.jobs.length;
+      },
+      { message: "Jobs of earlier tests could not be removed" },
+    )
+    .toBe(0);
 }
 
 /** Creates `count` files `file-001.txt`, ... in `folder` of the work root (a list that scrolls). */

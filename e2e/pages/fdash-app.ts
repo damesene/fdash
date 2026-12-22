@@ -9,6 +9,7 @@ import { DialogFrame } from "./dialog-frame.ts";
 import { ConflictDialog, FileActionDialog, UploadConflictDialog } from "./file-dialogs.ts";
 import { FilePanel } from "./file-panel.ts";
 import { FolderPicker } from "./folder-picker.ts";
+import { waitFrames } from "./frames.ts";
 import { JobsBar } from "./jobs-bar.ts";
 import { JobsDrawer } from "./jobs-drawer.ts";
 import { CommandMenus, PlacesList } from "./menus.ts";
@@ -118,16 +119,9 @@ export class FdashApp {
   }
 
   /**
-   * Lets the test move the page's clock on (`passTime`) instead of waiting; time otherwise runs
-   * as usual. Call before {@link open}.
-   */
-  async controlTime(): Promise<void> {
-    await this.#page.clock.install();
-  }
-
-  /**
-   * Stops the page's clock (after {@link controlTime} and {@link open}): its timers fire only when
-   * {@link passTime} moves it on, so a test can look at the moments between them.
+   * Stops the page's clock (after {@link open}): its timers fire only when {@link passTime} moves
+   * it on, so a test can look at the moments between them. The clock is the test's from the start
+   * (`e2e/fixtures/still-page.ts`); until stopped, it runs as usual.
    */
   async stopTime(): Promise<void> {
     const now = Number(await this.#page.evaluate("Date.now()"));
@@ -140,9 +134,17 @@ export class FdashApp {
     await this.#page.clock.resume();
   }
 
-  /** Moves the page's clock on by `ms` milliseconds, firing the timers due (see `controlTime`). */
+  /** Moves the page's clock on by `ms` milliseconds, firing the timers due. */
   async passTime(ms: number): Promise<void> {
-    await this.#page.clock.fastForward(ms);
+    await this.#page.clock.runFor(ms);
+  }
+
+  /**
+   * Turns animations back on (the suite runs with reduced motion and none,
+   * `e2e/fixtures/still-page.ts`) for a test that checks an animation's course.
+   */
+  async allowMotion(): Promise<void> {
+    await this.#page.emulateMedia({ reducedMotion: "no-preference" });
   }
 
   async open(path = "/"): Promise<void> {
@@ -234,9 +236,7 @@ export class FdashApp {
   async resizeTo(width: number, height = this.#page.viewportSize()?.height ?? 800): Promise<void> {
     await this.#page.setViewportSize({ width, height });
     // The layout follows the shell's size from a resize observer: let it run and render.
-    await this.#page.evaluate(
-      "new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done))))",
-    );
+    await waitFrames(this.#page, 3);
   }
 
   /** The app never scrolls or overflows as a whole (see {@link PageFit}). */

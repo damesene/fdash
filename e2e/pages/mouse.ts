@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test";
+import { RIGHT_HOLD_MENU_MS } from "../../packages/web-core/src/gestures/gesture-constants.ts";
 
 /** A point on the page in CSS pixels. */
 export interface Point {
@@ -96,14 +97,15 @@ export class ListMouse {
   }
 
   /**
-   * Holds the right button still on `target` until `menu` shows, then releases it. Returns where
-   * the pointer was.
+   * Holds the right button still on `target` for the hold time (on the page's clock) and until
+   * `menu` shows, then releases it. Returns where the pointer was.
    */
   async holdRight(target: Locator, menu: Locator): Promise<Point> {
     const point = await pointOn(target);
     const mouse = this.#page.mouse;
     await mouse.move(point.x, point.y);
     await mouse.down({ button: "right" });
+    await this.#page.clock.runFor(RIGHT_HOLD_MENU_MS);
     await expect(menu).toBeVisible();
     await mouse.up({ button: "right" });
     return point;

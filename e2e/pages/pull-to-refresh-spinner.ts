@@ -55,6 +55,20 @@ export class PullToRefresh {
     await expect(this.status).toHaveText(spoken[phase]);
   }
 
+  /**
+   * The refresh's spin ends: the spinner turns at least a minimum time (`MIN_SPIN_MS`), which
+   * passes on the page's clock (a tenth of a second on each look) instead of in real time.
+   */
+  async expectSpinEnds(): Promise<void> {
+    await expect
+      .poll(async () => {
+        await this.#page.clock.runFor(100);
+        return this.spinner.getAttribute("data-phase");
+      })
+      .toBe("idle");
+    await this.expectPhase("idle");
+  }
+
   /** A point near the top of the shown list, once the pages are at rest. */
   async #top() {
     await this.#pager.expectSettled();

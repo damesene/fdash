@@ -315,6 +315,9 @@ UI tests (brief 15.2, `docs/testing.md`):
 - End-to-end specs use only page objects from `e2e/pages/`; selectors live only there.
 - Tests run in English. A missing role or name is an accessibility bug: fix it instead of adding a
   `data-testid`.
+- End-to-end tests never wait for real time or an animation (owner decision 2026-12-22): motion is
+  off, holds and delays move the page's clock (`page.clock.runFor`), waits are for a state; no
+  `waitForTimeout` or timers in e2e code (lint-enforced; docs/testing.md "Time and motion").
 
 Every layer has tests as described in brief section 15.2: pure unit and property tests for `domain`;
 in-memory adapters for every use case in `application`; real temp directories and a real SQLite file
