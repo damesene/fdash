@@ -1,4 +1,5 @@
 import { AppIcon } from "./app-icon.tsx";
+import { AttentionDot } from "./attention-dot.tsx";
 import { Button } from "./button.tsx";
 import { Icon } from "./icons.tsx";
 import { useMenuPopup } from "./menu.tsx";
@@ -14,6 +15,8 @@ export interface AppMenuButtonProps {
   readonly expanded: boolean;
   /** Opens the app menu at the button. */
   readonly onOpen: (anchor: HTMLElement) => void;
+  /** Something in the menu waits for the user (`MenuItem.attention`): a dot, this its description. */
+  readonly attention?: string;
 }
 
 /**
@@ -22,13 +25,21 @@ export interface AppMenuButtonProps {
  * parent gives it. The popup it announces follows the input (`useMenuPopup`: a menu, or the sheet
  * of a coarse input).
  */
-export function AppMenuButton({ iconSrc, label, showName = false, expanded, onOpen }: AppMenuButtonProps) {
+export function AppMenuButton({
+  iconSrc,
+  label,
+  showName = false,
+  expanded,
+  onOpen,
+  attention,
+}: AppMenuButtonProps) {
   const popup = useMenuPopup();
   return (
     <Button
       variant="ghost"
       aria-haspopup={popup}
       aria-expanded={expanded}
+      {...(attention === undefined ? {} : { "aria-description": attention })}
       onClick={(event) => onOpen(event.currentTarget)}
       className="w-full min-w-0 justify-start gap-1.5 px-1.5 font-semibold aria-expanded:bg-hover-bg"
     >
@@ -36,6 +47,7 @@ export function AppMenuButton({ iconSrc, label, showName = false, expanded, onOp
       {showName ? <AppIcon src={iconSrc} /> : <AppIcon src={iconSrc} label={label} />}
       {showName ? <span className="min-w-0 truncate text-base">{label}</span> : null}
       <Icon name="expand" className="size-inline-icon shrink-0 text-muted-fg" />
+      {attention === undefined ? null : <AttentionDot />}
     </Button>
   );
 }

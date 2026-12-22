@@ -51,7 +51,7 @@ export {
 } from "./mounts/plugin-mount-factory.ts";
 export { PluginMountProvider } from "./mounts/plugin-mount-provider.ts";
 export { RootResolver, type RootResolverOptions } from "./mounts/root-resolver.ts";
-export type { PluginHostOffer } from "./plugins/check-manifest.ts";
+export { checkManifest, type PluginHostOffer } from "./plugins/check-manifest.ts";
 export { type CrashPolicy, DEFAULT_CRASH_POLICY } from "./plugins/crash-policy.ts";
 export { type PlanPluginDirectory, planPluginsLaunch } from "./plugins/plan-plugins.ts";
 export {
@@ -103,8 +103,14 @@ export {
   onRunningJobsChanged,
   type RestartMode,
   type RestartState,
+  type RestartView,
   requestRestart,
 } from "./restart.ts";
+export {
+  RestartCoordinator,
+  type RestartCoordinatorDeps,
+  type RestartJobs,
+} from "./restart-coordinator.ts";
 export {
   type ActionBarOrder,
   DEFAULT_USER_SETTINGS,
@@ -121,6 +127,7 @@ export type { JobView } from "./use-cases/job-deps.ts";
 export { ListRoots } from "./use-cases/list-roots.ts";
 export type { MountProviderChoice, MountProviderChoices } from "./use-cases/mounts.ts";
 export type { PluginCommandOutcome } from "./use-cases/plugin-commands.ts";
+export type { PluginChange } from "./use-cases/plugin-packages.ts";
 export { FILE_URL_SECONDS, type FileUrlGrant } from "./use-cases/plugin-pages.ts";
 export type { PluginAdmin, PluginList } from "./use-cases/plugins.ts";
 export type { PlanRequest } from "./use-cases/prepare-plan.ts";

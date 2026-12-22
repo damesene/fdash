@@ -2,13 +2,14 @@ import type { JobReportDto, PlanDto, PluginCommandResultDto, PluginDto, VfsPathD
 import {
   type CommandRegistry,
   type CoreClientError,
+  newlyAutoDisabled,
   type PluginCall,
   pluginCommands,
   pluginMenuCommandIds,
 } from "@fdash/web-core";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AppContext } from "../../ui/app-shell-parts.ts";
 import { callValue } from "../core-call.ts";
 import { useCoreClient } from "../core-client-context.tsx";
@@ -49,6 +50,15 @@ export function usePlugins(deps: PluginDeps) {
     queryFn: async () => (await callValue(client.listPlugins())).plugins,
   });
   const commands = useMemo(() => pluginCommands(query.data ?? []), [query.data]);
+  // Brief 8.10: a plugin the core disabled after repeated crashes is announced once.
+  const known = useRef<readonly PluginDto[] | undefined>(undefined);
+  useEffect(() => {
+    if (query.data === undefined) return;
+    for (const plugin of newlyAutoDisabled(known.current, query.data)) {
+      setNotice(t("plugins.autoDisabled", { name: plugin.name }), "error");
+    }
+    known.current = query.data;
+  }, [query.data, setNotice, t]);
   useEffect(() => {
     const unregister = commands.map((command) => registry.register(command));
     return () => {

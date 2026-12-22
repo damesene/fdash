@@ -30,10 +30,12 @@ export type {
 } from "./plugin-host-pool.ts";
 export type { PluginKvScope, PluginKvStore } from "./plugin-kv-store.ts";
 export type {
+  AppliedPluginChange,
   PendingPluginChange,
   PluginChangeEffect,
   PluginPackageManager,
   PluginPackageUpload,
+  StagedPluginPackage,
 } from "./plugin-package-manager.ts";
 export type { PluginRegistry } from "./plugin-registry.ts";
 export type { PluginSettingsRepository } from "./plugin-settings-repository.ts";

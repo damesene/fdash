@@ -53,15 +53,23 @@ export class UploadJobs implements UploadScheduler {
   readonly #serial: Serial;
   readonly #entries = new Map<JobId, UploadEntry>();
 
-  constructor(deps: UploadJobsDeps, saver: JobSaver, serial: Serial) {
+  readonly #held: () => boolean;
+
+  constructor(deps: UploadJobsDeps, saver: JobSaver, serial: Serial, held: () => boolean = () => false) {
     this.#deps = deps;
     this.#saver = saver;
     this.#serial = serial;
+    this.#held = held;
   }
 
   /** The upload's job as held in memory, if it runs. */
   current(id: JobId): Job | undefined {
     return this.#entries.get(id)?.job;
+  }
+
+  /** Uploads running now. */
+  activeCount(): number {
+    return this.#entries.size;
   }
 
   startUpload(job: Job, run: UploadRun): Promise<Result<Job, DomainError>> {
@@ -89,6 +97,10 @@ export class UploadJobs implements UploadScheduler {
       return err(
         domainError("INVALID_TRANSITION", "Only a new queued upload job can start", { jobId: job.id }),
       );
+    }
+    // A scheduled restart waits for running jobs; a new upload would only keep it waiting.
+    if (this.#held()) {
+      return err(domainError("CONFLICT", "fdash restarts soon; upload after the restart", { jobId: job.id }));
     }
     const running = await this.#saver.transitionAndSave(job, "running");
     if (!running.ok) return running;

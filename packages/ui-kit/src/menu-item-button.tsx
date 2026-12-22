@@ -1,5 +1,6 @@
 import * as RovingFocus from "@radix-ui/react-roving-focus";
 import type { KeyboardEvent, MouseEvent, PointerEvent, Ref } from "react";
+import { AttentionDot } from "./attention-dot.tsx";
 import { cn } from "./cn.ts";
 import { Glyph } from "./glyph.tsx";
 import { HIT_AREA } from "./hit-area.ts";
@@ -35,6 +36,7 @@ export function MenuItemButton({
         // Named by the label alone; the shortcut is announced as a shortcut.
         aria-label={item.label}
         {...(item.shortcut === undefined ? {} : { "aria-keyshortcuts": item.shortcut })}
+        {...(item.attention === undefined ? {} : { "aria-description": item.attention })}
         {...(submenu === undefined
           ? {}
           : { "aria-haspopup": "menu" as const, "aria-expanded": submenu.expanded })}
@@ -64,6 +66,7 @@ export function MenuItemButton({
           </span>
         )}
         <span className="min-w-0 flex-1">{item.label}</span>
+        {item.attention === undefined ? null : <AttentionDot className="ml-2" />}
         {item.shortcut === undefined ? null : (
           <span className="shrink-0 pl-4 text-meta text-muted-fg coarse:hidden" aria-hidden="true">
             {item.shortcut}

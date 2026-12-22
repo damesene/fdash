@@ -21,6 +21,8 @@ export interface PluginKvStore {
   ): Promise<Result<void, DomainError>>;
   /** Removing an absent key is not an error. */
   delete(pluginId: string, scope: PluginKvScope, key: string): Promise<Result<void, DomainError>>;
+  /** Removes every entry of the plugin in every scope (a removal that deletes its data, brief 8.4). */
+  deletePlugin(pluginId: string): Promise<Result<void, DomainError>>;
   /** Keys of the scope, sorted, optionally only those starting with `prefix`. */
   list(
     pluginId: string,

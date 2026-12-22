@@ -39,6 +39,8 @@ export interface HeaderModel {
   readonly menuOpen: boolean;
   /** Opens the app menu at the logo. */
   readonly openMenu: (anchor: HTMLElement) => void;
+  /** Something in the app menu waits for the user (a dot on the logo, brief 11.11), translated. */
+  readonly attention?: string | undefined;
 }
 
 /** What every bottom bar can show: the commands now, the clipboard and the shown selection. */
@@ -87,6 +89,8 @@ export interface JobsModel {
   readonly sections: readonly JobsSection[];
   /** What the feature modules put on the jobs list's heading row, before the layout's controls. */
   readonly headingEnd?: ReactNode;
+  /** A restart waits for the running jobs: the list offers "Cancel scheduled restart" (brief 11.11). */
+  readonly restartScheduled?: boolean;
   readonly cards: readonly JobCardItem[];
   /** Cards that did not fit ("+N more"). */
   readonly more: number;

@@ -1,0 +1,92 @@
+import { expect, type Locator, type Page } from "@playwright/test";
+import { zipBytes } from "../fixtures/zip-file.ts";
+
+/** A plugin package for the install flow: a manifest only, asking to read files and one host. */
+export const POSTERS_PACKAGE = {
+  fileName: "posters-1.0.0.fdash-plugin",
+  name: "E2E posters",
+  version: "1.0.0",
+  manifest: {
+    id: "e2e-posters",
+    name: "E2E posters",
+    version: "1.0.0",
+    sdk: "^0.2.0",
+    description: "Installed and removed by the plugin administration spec.",
+    permissions: { fs: "read", network: ["posters.example.org"] },
+  },
+} as const;
+
+const RESTART_NOTICE = "Changes take effect after a restart";
+
+/** The plugins page of the settings (brief 8.8, 11.11) and the restart it leads to. */
+export class PluginsPage {
+  readonly #page: Page;
+  readonly dialog: Locator;
+
+  constructor(page: Page) {
+    this.#page = page;
+    this.dialog = page.getByRole("dialog", { name: "Plugins" });
+  }
+
+  /** A listed plugin: a region named after it. */
+  plugin(name: string): Locator {
+    return this.dialog.getByRole("region", { name, exact: true });
+  }
+
+  async expectListed(name: string, texts: readonly string[]): Promise<void> {
+    for (const text of texts) await expect(this.plugin(name)).toContainText(text);
+  }
+
+  async expectAbsent(name: string): Promise<void> {
+    await expect(this.dialog).toBeVisible();
+    await expect(this.plugin(name)).toHaveCount(0);
+  }
+
+  /** Chooses the package in the file chooser and checks the confirmation before installing it. */
+  async install(pkg: typeof POSTERS_PACKAGE): Promise<void> {
+    const chooser = this.#page.waitForEvent("filechooser");
+    await this.dialog.getByRole("button", { name: "Install plugin…" }).click();
+    await (await chooser).setFiles({
+      name: pkg.fileName,
+      mimeType: "application/zip",
+      buffer: zipBytes({ "manifest.json": JSON.stringify(pkg.manifest) }),
+    });
+    const confirm = this.#page.getByRole("dialog", { name: `Install ${pkg.name} ${pkg.version}?` });
+    await expect(confirm).toContainText("Read your files");
+    await expect(confirm).toContainText(`Connect to ${pkg.manifest.permissions.network[0]} from the server`);
+    await expect(confirm).toContainText("Install only plugins you trust");
+    await confirm.getByRole("button", { name: "Install", exact: true }).click();
+    await expect(this.dialog).toBeVisible();
+  }
+
+  /** Stages the plugin's removal, keeping or deleting its data. */
+  async remove(name: string, deleteData: boolean): Promise<void> {
+    await this.plugin(name).getByRole("button", { name: "Remove…" }).click();
+    const ask = this.#page.getByRole("dialog", { name: `Remove ${name}?` });
+    await ask
+      .getByRole("checkbox", { name: "Also delete its settings and stored data" })
+      .setChecked(deleteData);
+    await ask.getByRole("button", { name: "Remove", exact: true }).click();
+    await expect(this.dialog).toBeVisible();
+  }
+
+  /** "Restart now" from the notice above the list; the overlay shows, then the page reloads. */
+  async restartNow(): Promise<void> {
+    const notice = this.dialog.getByRole("region", { name: RESTART_NOTICE });
+    await notice.getByRole("button", { name: "Restart now" }).click();
+    const overlay = this.#page.getByRole("alertdialog", { name: "Restarting…" });
+    await expect(overlay).toBeVisible();
+    // The page reloads by itself once the new start answers: the overlay goes with the old page.
+    await expect(overlay).toBeHidden({ timeout: 60_000 });
+  }
+
+  async expectRestartNotice(shown: boolean): Promise<void> {
+    await expect(this.dialog.getByRole("region", { name: RESTART_NOTICE })).toHaveCount(shown ? 1 : 0);
+  }
+
+  /** Closes the page; the settings dialog it was opened from comes back. */
+  async close(): Promise<void> {
+    await this.dialog.getByRole("button", { name: "Close", exact: true }).click();
+    await expect(this.dialog).toHaveCount(0);
+  }
+}

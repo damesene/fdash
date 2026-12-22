@@ -193,6 +193,13 @@ export class InMemoryPluginKvStore implements PluginKvStore {
     return ok();
   }
 
+  async deletePlugin(pluginId: string): Promise<Result<void, DomainError>> {
+    for (const stored of [...this.#values.keys()]) {
+      if (stored.startsWith(JSON.stringify([pluginId]).slice(0, -1))) this.#values.delete(stored);
+    }
+    return ok();
+  }
+
   async list(
     pluginId: string,
     scope: PluginKvScope,

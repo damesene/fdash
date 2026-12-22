@@ -11,6 +11,8 @@ export interface CatalogEntry {
   /** Absent for a package whose manifest could not be read. */
   readonly manifest?: PluginManifestInfo;
   readonly location: string;
+  /** A new plugin whose installation waits for the next start: listed, never run (brief 8.4). */
+  readonly staged?: boolean;
 }
 
 const NO_PERMISSIONS = { fs: "none", network: [] } as const;

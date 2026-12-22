@@ -55,6 +55,12 @@ export class SettingsDialog {
     await this.dialog.getByLabel("Drop on touch").selectOption({ label: choice });
   }
 
+  /** Opens the plugins page (brief 11.11); the settings dialog gives way to it. */
+  async openPlugins(): Promise<void> {
+    await this.dialog.getByRole("button", { name: "Plugins…", exact: true }).click();
+    await expect(this.dialog).toBeHidden();
+  }
+
   async setShowHidden(show: boolean): Promise<void> {
     await this.dialog.getByRole("checkbox", { name: "Show hidden files" }).setChecked(show);
   }

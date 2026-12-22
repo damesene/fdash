@@ -125,6 +125,37 @@ describe("HttpCoreClient jobs and plans", () => {
     });
   });
 
+  it("uploads a plugin package as raw bytes and manages plugins and the restart (API 4.2.0)", async () => {
+    const restart = { status: "idle", pendingChanges: false, runningJobs: 0, startId: "s" };
+    const staged = {
+      token: "staged-token-0001",
+      plugin: { id: "movies", name: "Movies", version: "1.0.0", permissions: { fs: "none", network: [] } },
+      expiresAt: 5,
+    };
+    const fake = server([
+      { status: 200, body: staged },
+      { status: 204 },
+      { status: 200, body: { ...restart, status: "restarting", mode: "afterJobs", requestedAt: 1 } },
+    ]);
+    const client = new HttpCoreClient({ fetch: fake.fetch, newKey });
+    const file = new File(["zip"], "movies 1.0.fdash-plugin");
+    expect(await client.installPlugin(file)).toEqual({ ok: true, value: staged });
+    expect(fake.calls[0]?.init.method).toBe("POST");
+    expect(fake.calls[0]?.url).toBe("/api/v1/plugins?name=movies%201.0.fdash-plugin");
+    expect(fake.calls[0]?.init.body).toBe(file);
+    expect(fake.header(0, "content-type")).toBe("application/octet-stream");
+    expect(await client.cancelPluginChange("movies")).toEqual({ ok: true, value: null });
+    expect(fake.calls[1]?.init.method).toBe("DELETE");
+    expect(fake.calls[1]?.url).toBe("/api/v1/plugins/movies/pending");
+    expect((await client.requestRestart("afterJobs")).ok).toBe(true);
+    expect(fake.calls[2]?.url).toBe("/api/v1/system/restart");
+    expect(JSON.parse(fake.calls[2]?.init.body as string)).toEqual({ mode: "afterJobs" });
+    expect(await client.installPlugin({ name: "x", size: 1 })).toMatchObject({
+      ok: false,
+      error: { kind: "protocol" },
+    });
+  });
+
   it("gives up on a request that never answers when its caller aborts, and does not send it again", async () => {
     const calls: RequestInit[] = [];
     // Never answers; fails only when the request is aborted, like the browser's fetch.

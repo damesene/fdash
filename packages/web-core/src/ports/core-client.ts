@@ -2,6 +2,7 @@ import type {
   ErrorCode,
   JobAnswerDto,
   JobStatusDto,
+  RestartMode,
   RouteBody,
   RouteResponse,
   routes,
@@ -220,6 +221,31 @@ export interface CoreClient {
     pluginId: string,
     path: string,
   ): Promise<ClientResult<{ readonly url: string; readonly expiresInSeconds: number }>>;
+  /**
+   * Plugin administration (brief 8.4, 11.11; API 4.2.0). Enabling and disabling act at once;
+   * installs, upgrades and removals wait for a restart. Installing is two calls: the package is
+   * uploaded and checked (`installPlugin` answers what it asks for), then confirmed.
+   */
+  enablePlugin(id: string): Promise<ClientResult<RouteResponse<typeof routes.enablePlugin>>>;
+  disablePlugin(id: string): Promise<ClientResult<RouteResponse<typeof routes.disablePlugin>>>;
+  installPlugin(
+    file: UploadFile,
+    options?: CallOptions,
+  ): Promise<ClientResult<RouteResponse<typeof routes.installPlugin>>>;
+  confirmPluginInstall(
+    token: string,
+  ): Promise<ClientResult<RouteResponse<typeof routes.confirmPluginInstall>>>;
+  /** Stages a removal; `deleteData` also deletes its settings and stored data. */
+  removePlugin(
+    id: string,
+    deleteData: boolean,
+  ): Promise<ClientResult<RouteResponse<typeof routes.removePlugin>>>;
+  /** Drops a plugin's staged install, upgrade or removal. */
+  cancelPluginChange(id: string): Promise<ClientResult<null>>;
+  /** The controlled restart (brief 8.4): its state, a request, cancelling a scheduled one. */
+  getRestartState(): Promise<ClientResult<RouteResponse<typeof routes.getRestartState>>>;
+  requestRestart(mode: RestartMode): Promise<ClientResult<RouteResponse<typeof routes.requestRestart>>>;
+  cancelRestart(): Promise<ClientResult<RouteResponse<typeof routes.cancelRestart>>>;
   /**
    * Starts an upload as one job (ADR-0029): the files and folders of one user action. Answers the
    * job, or (policy `ask`) the files whose names exist, nothing created.

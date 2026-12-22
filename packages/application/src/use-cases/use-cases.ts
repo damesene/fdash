@@ -18,10 +18,17 @@ import { ListRoots } from "./list-roots.ts";
 import { ListMountProviders, OpenMount } from "./mounts.ts";
 import { DiscardPlan, GetPlan } from "./pending-plans.ts";
 import { GetJobReport, InvokePluginCommand, type PluginCaller } from "./plugin-commands.ts";
+import {
+  CancelPluginChange,
+  ConfirmPluginInstall,
+  RemovePlugin,
+  StagePluginInstall,
+} from "./plugin-packages.ts";
 import { CreateFileUrl, ReadContentByCapability, ReadPluginAsset } from "./plugin-pages.ts";
 import { DisablePlugin, EnablePlugin, ListPlugins, type PluginUseCaseDeps } from "./plugins.ts";
 import { PreparePlan } from "./prepare-plan.ts";
 import { ReadContent } from "./read-content.ts";
+import { CancelRestart, GetRestartState, RequestRestart, type RestartUseCaseDeps } from "./restart.ts";
 import { RetryJob } from "./retry-job.ts";
 import { SendUploadFile } from "./send-upload-file.ts";
 import { StartDraft } from "./start-draft.ts";
@@ -40,7 +47,8 @@ import {
 export interface UseCaseDeps
   extends Omit<JobDeps, "plugins">,
     PluginUseCaseDeps,
-    Omit<UserDataStoreDeps, "access" | "events" | "clock"> {
+    Omit<UserDataStoreDeps, "access" | "events" | "clock">,
+    RestartUseCaseDeps {
   /** Plugin hosts: stopped on disable, called for plugin commands. */
   readonly pluginHosts: PluginCaller & PluginUseCaseDeps["pluginHosts"];
   readonly roots: RootRegistry;
@@ -101,11 +109,18 @@ export function createUseCases(deps: UseCaseDeps) {
     listPlugins: new ListPlugins(deps),
     enablePlugin: new EnablePlugin(deps),
     disablePlugin: new DisablePlugin(deps),
+    stagePluginInstall: new StagePluginInstall(deps),
+    confirmPluginInstall: new ConfirmPluginInstall(deps),
+    removePlugin: new RemovePlugin(deps),
+    cancelPluginChange: new CancelPluginChange(deps),
     invokePluginCommand: new InvokePluginCommand(deps),
     getJobReport: new GetJobReport(deps),
     readPluginAsset: new ReadPluginAsset(deps),
     createFileUrl: new CreateFileUrl(deps),
     readContentByCapability: new ReadContentByCapability(deps),
+    getRestartState: new GetRestartState(deps),
+    requestRestart: new RequestRestart(deps),
+    cancelRestart: new CancelRestart(deps),
   } as const;
 }
 

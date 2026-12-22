@@ -61,7 +61,8 @@ function commandResultToDto(outcome: PluginCommandOutcome): PluginCommandResultD
   }
 }
 
-function pluginToDto(plugin: PluginView, context: HttpContext): PluginDto {
+/** A plugin as `GET /plugins` and the package routes answer it. */
+export function pluginToDto(plugin: PluginView, context: HttpContext): PluginDto {
   return {
     id: plugin.id,
     name: plugin.name,

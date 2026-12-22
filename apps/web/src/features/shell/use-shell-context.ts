@@ -18,6 +18,7 @@ import {
   type Platform,
   type QuestionState,
   type Row,
+  restartAttention,
   SHELL_COMMANDS,
   START_JOB_COMMAND,
   STATUS_COMMANDS,
@@ -38,6 +39,7 @@ import { downloadFile, openFileOrMount } from "../panel/open-file.ts";
 import { listingQueryKey, rootsQueryKey } from "../panel/use-panel-view.ts";
 import { usePlugins } from "../plugins/use-plugins.ts";
 import type { SettingsPatch } from "../settings/use-settings.ts";
+import { useRestartActions, useRestartState } from "../system/use-restart.ts";
 import { useViewers } from "../viewers/use-viewers.ts";
 import type { WorkspaceStore } from "../workspace/workspace-store.ts";
 import type { StatusMessages } from "./use-status-messages.ts";
@@ -120,6 +122,10 @@ export function useShellContext(deps: ShellContextDeps) {
   const { t, store, platform, roots, files, picker } = deps;
 
   const client = useCoreClient();
+  const restart = useRestartState();
+  const restartActions = useRestartActions((error) =>
+    deps.status.post(t("plugins.adminFailed", { message: errorText(t, error) }), "error"),
+  );
   const isWritable = (path: VfsPathDto) => isWritableLocation(roots, path);
   const openFolderHere = useCallback(
     (path: VfsPathDto) => {
@@ -234,6 +240,9 @@ export function useShellContext(deps: ShellContextDeps) {
     settingsAvailable: deps.settingsAvailable,
     openSettings: deps.openSettings,
     openAbout: deps.openAbout,
+    restartPending: restartAttention(restart.data),
+    restartScheduled: restart.data?.status === "scheduled",
+    cancelRestart: restartActions.cancel,
     copyPath: (path) =>
       void platform
         .copyText(formatPathText(path))

@@ -9,8 +9,10 @@ export {
 export { AddList } from "./add-list.tsx";
 export { AppIcon, type AppIconProps } from "./app-icon.tsx";
 export { AppMenuButton, type AppMenuButtonProps } from "./app-menu-button.tsx";
+export { AttentionDot } from "./attention-dot.tsx";
 export { type AddBackEntry, BackEntryProvider } from "./back-entry.tsx";
 export { Banner, type BannerProps } from "./banner.tsx";
+export { BusyOverlay, type BusyOverlayProps } from "./busy-overlay.tsx";
 export {
   Button,
   type ButtonProps,

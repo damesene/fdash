@@ -4,14 +4,18 @@ import {
   ForkProcessLauncher,
   FsPluginAssetReader,
   FsPluginDiscovery,
+  FsPluginPackageManager,
   HmacUrlSigner,
   SYSTEM_POOL_TIMERS,
+  SystemClock,
 } from "@fdash/adapters-node";
 import { JsonPluginStateRepository } from "@fdash/adapters-node/server";
 import {
+  type Clock,
   DEFAULT_CRASH_POLICY,
   type Logger,
   type PluginHostOffer,
+  type PluginKvStore,
   type PluginStoreAccess,
 } from "@fdash/application";
 import { PLUGIN_SDK_VERSIONS } from "@fdash/contracts";
@@ -66,6 +70,10 @@ export interface PluginWiringOptions {
   readonly idleMs: number;
   /** Serves the plugins' `kv` and `settings` host imports. */
   readonly store: PluginStoreAccess;
+  /** Plugin key-value data, deleted with a removal that asks for it (brief 8.4). */
+  readonly kv?: Pick<PluginKvStore, "deletePlugin">;
+  /** Expiry of staged packages; the system clock by default. */
+  readonly clock?: Clock;
 }
 
 /** The Node adapters of the plugin ports, as the server and its process tests wire them. */
@@ -76,6 +84,16 @@ export function nodePluginDependencies(options: PluginWiringOptions): PluginDepe
       installedDir: join(options.configDir, "plugins"),
       logger: options.logger,
     }),
+    // Installed packages and their staged changes, applied at the next start (brief 8.4).
+    packages: new FsPluginPackageManager({
+      pluginsDir: join(options.configDir, "plugins"),
+      builtinDir: options.builtinDir,
+      dataDir: join(options.configDir, "plugin-data"),
+      offer: PLUGIN_OFFER,
+      clock: options.clock ?? new SystemClock(),
+      logger: options.logger,
+    }),
+    ...(options.kv === undefined ? {} : { kv: options.kv }),
     state: new JsonPluginStateRepository(options.configDir),
     hosts: new ForkPluginHostPool({
       launcher: new ForkProcessLauncher(),

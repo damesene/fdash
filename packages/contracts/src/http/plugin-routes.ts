@@ -1,14 +1,19 @@
 import {
   CapabilityQuery,
+  InstallPluginQuery,
   InvokePluginCommandRequestSchema,
   ListPluginsResponseSchema,
   PluginAssetParams,
+  PluginChangeResponseSchema,
   PluginCommandParams,
   PluginCommandResultSchema,
   PluginFileUrlQuery,
   PluginFileUrlResponseSchema,
   PluginIdParams,
   PluginSchema,
+  RemovePluginQuery,
+  StagedPluginParams,
+  StagedPluginSchema,
 } from "../plugins/plugin-dto.ts";
 import { LARGE_BODY_LIMIT_BYTES, type RouteContract } from "./route.ts";
 
@@ -31,6 +36,50 @@ export const pluginRoutes = {
     path: "/plugins/:id/disable",
     params: PluginIdParams,
     response: PluginSchema,
+    mutating: true,
+  },
+  /**
+   * Installs or upgrades a plugin, first step (OQ-4, API 4.2.0): the body is a `.fdash-plugin`
+   * package (a zip) as raw bytes, like `PUT /fs/upload`. The core unpacks and checks it and answers
+   * what it asks for; nothing is installed until the owner confirms.
+   */
+  installPlugin: {
+    method: "POST",
+    path: "/plugins",
+    query: InstallPluginQuery,
+    response: StagedPluginSchema,
+    mutating: true,
+    streaming: "request",
+  },
+  /**
+   * Installs or upgrades a staged package, second step (OQ-4): it becomes active at the next start
+   * (brief 8.4, `effective: "afterRestart"`); until then the plugin lists its pending change.
+   */
+  confirmPluginInstall: {
+    method: "POST",
+    path: "/plugins/staged/:token/confirm",
+    params: StagedPluginParams,
+    response: PluginChangeResponseSchema,
+    mutating: true,
+  },
+  /**
+   * Removes an installed plugin at the next start (brief 8.4); it keeps working until then. Its
+   * data is kept unless `deleteData=true`. Built-in plugins cannot be removed (`CONFLICT`).
+   */
+  removePlugin: {
+    method: "DELETE",
+    path: "/plugins/:id",
+    params: PluginIdParams,
+    query: RemovePluginQuery,
+    response: PluginChangeResponseSchema,
+    mutating: true,
+  },
+  /** Discards a plugin's pending install, upgrade or removal (`NOT_FOUND` when it has none). */
+  cancelPluginChange: {
+    method: "DELETE",
+    path: "/plugins/:id/pending",
+    params: PluginIdParams,
+    response: null,
     mutating: true,
   },
   /**

@@ -53,6 +53,13 @@ export class SqlitePluginKvStore implements PluginKvStore {
     return done.ok ? ok() : done;
   }
 
+  async deletePlugin(pluginId: string): Promise<Result<void, DomainError>> {
+    const done = this.#query(() =>
+      this.#db.connection.prepare("DELETE FROM plugin_kv WHERE plugin_id = ?").run(pluginId),
+    );
+    return done.ok ? ok() : done;
+  }
+
   async list(
     pluginId: string,
     scope: PluginKvScope,

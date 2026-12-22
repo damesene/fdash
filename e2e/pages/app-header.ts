@@ -87,6 +87,23 @@ export class AppHeader {
       .getByRole("button", { name: APP_MENU, exact: true, ...hidden });
   }
 
+  /**
+   * The dot on the logo and on Settings while plugin changes wait for a restart (brief 11.11),
+   * read as their descriptions: `null` when nothing waits.
+   */
+  async expectAttention(description: string | null): Promise<void> {
+    if (description === null) {
+      await expect(this.logo).not.toHaveAttribute("aria-description");
+      return;
+    }
+    await expect(this.logo).toHaveAccessibleDescription(description);
+    await this.openMenu();
+    await expect(
+      this.menu.getByRole("menuitem", { name: "Settings", exact: true }),
+    ).toHaveAccessibleDescription(description);
+    await this.closeMenu();
+  }
+
   /** Runs `item` (Upload, Settings) from the app menu. */
   async choose(item: string): Promise<void> {
     await this.openMenu();

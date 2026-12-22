@@ -30,7 +30,9 @@ export class FsPluginDiscovery implements PluginDiscovery {
   async discover(): Promise<readonly DiscoveredPlugin[]> {
     const found: DiscoveredPlugin[] = [];
     for (const id of await this.#folders(this.#options.builtinDir)) {
-      found.push(this.#warn(await readPackage("builtin", join(this.#options.builtinDir, id), id, undefined)));
+      found.push(
+        this.#warn(await readPluginPackage("builtin", join(this.#options.builtinDir, id), id, undefined)),
+      );
     }
     for (const id of await this.#folders(this.#options.installedDir)) {
       const versions = (await this.#folders(join(this.#options.installedDir, id))).sort(newestFirst);
@@ -44,7 +46,9 @@ export class FsPluginDiscovery implements PluginDiscovery {
         });
       }
       found.push(
-        this.#warn(await readPackage("installed", join(this.#options.installedDir, id, newest), id, newest)),
+        this.#warn(
+          await readPluginPackage("installed", join(this.#options.installedDir, id, newest), id, newest),
+        ),
       );
     }
     this.#warnCategories(found);
@@ -110,7 +114,8 @@ export class FsPluginDiscovery implements PluginDiscovery {
   }
 }
 
-async function readPackage(
+/** Reads and checks one package folder as discovery does (also used for staged packages). */
+export async function readPluginPackage(
   source: PluginSource,
   location: string,
   folderId: string,

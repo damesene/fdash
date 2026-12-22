@@ -1,7 +1,8 @@
 /**
  * Commands of the app shell that open its own views: the places view (the roots and what modules
  * add, such as bookmarks and saved tab sets: a dialog, or on the single layout its full-screen
- * first page) and the settings. Headers, menus and keys run them by id like any other command.
+ * first page), the settings, About, and cancelling a scheduled restart. Headers, menus and keys run
+ * them by id like any other command.
  */
 import type { Layout } from "../layout/layout-policy.ts";
 import type { Command } from "./command-registry.ts";
@@ -18,6 +19,11 @@ export interface ShellCommandContext {
   readonly openSettings: () => void;
   /** Shows who made fdash, where its source is and which versions run (owner decision 2026-12-21). */
   readonly openAbout: () => void;
+  /** Plugin changes wait for a restart, or a restart is scheduled (brief 11.11: Settings shows a dot). */
+  readonly restartPending?: boolean;
+  /** A restart waits for the running jobs (mode "After jobs finish"); it can be cancelled. */
+  readonly restartScheduled?: boolean;
+  readonly cancelRestart?: () => void;
 }
 
 export const SHELL_COMMANDS: readonly Command<ShellCommandContext>[] = [
@@ -33,7 +39,17 @@ export const SHELL_COMMANDS: readonly Command<ShellCommandContext>[] = [
     titleKey: "commands.settings.open",
     icon: "settings",
     isEnabled: (context) => context.settingsAvailable,
+    attention: (context) =>
+      context.restartPending === true ? "commands.settings.restartPending" : undefined,
     run: (context) => context.openSettings(),
+  },
+  {
+    // Brief 11.11: the jobs panel offers it while queued jobs wait for the restart.
+    id: "restart.cancel",
+    titleKey: "commands.restart.cancel",
+    icon: "cancel",
+    isEnabled: (context) => context.restartScheduled === true && context.cancelRestart !== undefined,
+    run: (context) => context.cancelRestart?.(),
   },
   {
     id: "app.about",

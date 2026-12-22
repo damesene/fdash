@@ -21,8 +21,9 @@ export function parsePluginId(value: string): Result<PluginId, DomainError> {
 export type PluginSource = "builtin" | "installed";
 
 /**
- * What the core does with a plugin. Every listed plugin is installed (built-in or under
- * `plugins/<id>/<version>/`); a staged installation is a pending change, not a status.
+ * What the core does with a plugin. A staged installation is a pending change, not a status: a new
+ * plugin waiting for the next start is listed as `disabled` with its pending install (brief 8.4)
+ * and cannot be enabled before it is installed.
  * - `enabled`: its contributions are shown and its host starts on first use.
  * - `disabled`: switched off by the owner; nothing runs, nothing is shown.
  * - `autoDisabled`: switched off by the core after repeated crashes (brief 8.10); the owner can

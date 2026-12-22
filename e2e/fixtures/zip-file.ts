@@ -9,6 +9,11 @@ import { WORK_ROOT } from "./work-root.ts";
  * Names are UTF-8 with the UTF-8 flag set. Built here so specs need no zip tool.
  */
 export function writeZip(folder: string, name: string, entries: Readonly<Record<string, string>>): void {
+  writeFileSync(join(WORK_ROOT, folder, name), zipBytes(entries));
+}
+
+/** A zip archive of stored entries as bytes, as {@link writeZip} writes it (a plugin package). */
+export function zipBytes(entries: Readonly<Record<string, string>>): Buffer {
   const locals: Buffer[] = [];
   const centrals: Buffer[] = [];
   let offset = 0;
@@ -47,5 +52,5 @@ export function writeZip(folder: string, name: string, entries: Readonly<Record<
   end.writeUInt16LE(Object.keys(entries).length, 10);
   end.writeUInt32LE(directory.length, 12);
   end.writeUInt32LE(offset, 16);
-  writeFileSync(join(WORK_ROOT, folder, name), Buffer.concat([...locals, directory, end]));
+  return Buffer.concat([...locals, directory, end]);
 }

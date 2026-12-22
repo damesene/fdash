@@ -2,7 +2,7 @@ import { progressToDto, questionToDto, toPathDto } from "@fdash/adapters-node";
 import type { CoreEvent } from "@fdash/application";
 import type { WsServerMessage } from "@fdash/contracts";
 import type { UserId } from "@fdash/domain";
-import { toJobDto } from "../http/mappers.ts";
+import { restartToDto, toJobDto } from "../http/mappers.ts";
 
 /** A server event without its `seq`, which the connection assigns. */
 export type OutgoingEvent = Omit<WsServerMessage, "seq">;
@@ -12,10 +12,9 @@ export type OutgoingEvent = Omit<WsServerMessage, "seq">;
  * see it (G23): job, settings, tab set and per-user data events go only to their owner.
  *
  * `mounts.closed` goes to a connection only with the closed mounts its tabs show (`mountsInUse`,
- * root keys from `mounts.inUse`). Not forwarded yet, because nothing produces them before their
- * milestone: `fs.changed` (needs the per-connection `watch` set with a read check) and
- * `system.restart` (the restart route, M5 L4). Sending them to everyone would reveal paths in roots
- * a user cannot read.
+ * root keys from `mounts.inUse`); `plugins.changed` and `system.restart` go to everyone. Not
+ * forwarded yet: `fs.changed` (needs the per-connection `watch` set with a read check); sending it
+ * to everyone would reveal paths in roots a user cannot read.
  */
 export function routeEvent(
   event: CoreEvent,
@@ -25,7 +24,16 @@ export function routeEvent(
   switch (event.type) {
     case "job.updated":
       return event.job.ownerId === viewer
-        ? { type: "job.updated", version: 4, payload: { job: toJobDto({ job: event.job }) } }
+        ? {
+            type: "job.updated",
+            version: 4,
+            payload: {
+              job: toJobDto({
+                job: event.job,
+                ...(event.holdReason === undefined ? {} : { holdReason: event.holdReason }),
+              }),
+            },
+          }
         : undefined;
     case "job.removed":
       return event.ownerId === viewer
@@ -75,8 +83,9 @@ export function routeEvent(
             payload: { roots: roots.map(toPathDto), reason: event.reason },
           };
     }
-    case "fs.changed":
     case "system.restart":
+      return { type: "system.restart", version: 1, payload: { state: restartToDto(event.state) } };
+    case "fs.changed":
       return undefined;
   }
 }

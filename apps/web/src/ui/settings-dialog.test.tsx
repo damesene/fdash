@@ -35,6 +35,7 @@ describe("SettingsDialog, this device (M4)", () => {
         onClose={() => undefined}
         onOpenShortcuts={() => undefined}
         onOpenActionBar={() => undefined}
+        onOpenPlugins={() => undefined}
       />,
     );
     const save = screen.getByRole("button", { name: "Save" });
@@ -60,6 +61,7 @@ describe("SettingsDialog, this device (M4)", () => {
         onClose={() => undefined}
         onOpenShortcuts={() => undefined}
         onOpenActionBar={() => undefined}
+        onOpenPlugins={() => undefined}
       />,
     );
     const device = screen.getByRole("group", { name: "This device" });
@@ -89,6 +91,7 @@ describe("SettingsDialog, this device (M4)", () => {
         onClose={() => undefined}
         onOpenShortcuts={onOpenShortcuts}
         onOpenActionBar={() => undefined}
+        onOpenPlugins={() => undefined}
       />,
     );
     fireEvent.change(screen.getByRole("combobox", { name: "Theme" }), { target: { value: "dark" } });
@@ -108,6 +111,7 @@ describe("SettingsDialog, this device (M4)", () => {
         onClose={() => undefined}
         onOpenShortcuts={() => undefined}
         onOpenActionBar={() => undefined}
+        onOpenPlugins={() => undefined}
         draft={draft}
       />,
     );
