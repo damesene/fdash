@@ -106,7 +106,13 @@ design holds; three refinements follow:
   formats, runs in Node), slower than native libvips but cached and inside the sandbox; native
   image libraries in the core stay out, as the core knows no formats.
 
-## Alternatives considered
+## Amendment: common images in phase 1 (owner 2026-12-22)
+
+With the Wasm component loader done (ADR-0037), phase 1 also renders JPEG, PNG and WebP at every
+size bucket, so ordinary images (no embedded EXIF thumbnail) get list thumbnails and screen-sized
+viewer renditions before 0.9. A half-day feasibility check of a WebAssembly codec (`wasm-vips` or
+the Squoosh codecs) inside the plugin sandbox comes first; if it fails, pure JavaScript decoders
+with a megapixel limit take its place. Further formats and providers stay in phase 2.
 
 - **Plugin-registered HTTP functions** (a plugin declares its own endpoint, the core forwards
   requests): most general, but every plugin would handle caching, limits, access and response
