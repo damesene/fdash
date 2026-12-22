@@ -27,9 +27,12 @@ docker run -d --name fdash-preview --restart unless-stopped --user "$(id -u):$(i
   -v "$PWD/.preview-data/backup:/data/backup:ro" \
   -v "$PWD/.preview-data/config:/config" \
   fdash:preview
-# The HTTPS proxy reaches the preview container by name on the preview network.
+# The HTTPS proxy reaches the preview container by name on the preview network. It runs the fdash
+# image with another entrypoint, so it gets its own health check (the image's checks port 8080):
+# the health route through the proxy, over its self-signed certificate.
 docker run -d --name fdash-preview-tls --restart unless-stopped --user "$(id -u):$(id -g)" \
   --network fdash-preview-net -p "$TLS_BIND:8443" \
+  --health-cmd "node -e \"require('node:https').get({host:'127.0.0.1',port:8443,path:'/api/v1/health',rejectUnauthorized:false},r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))\"" \
   -v "$PWD/.preview-data/tls:/tls:ro" \
   -v "$PWD/tooling/preview/tls-proxy.mjs:/proxy/tls-proxy.mjs:ro" \
   --entrypoint node fdash:preview /proxy/tls-proxy.mjs /tls 8443 fdash-preview
