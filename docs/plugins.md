@@ -284,7 +284,7 @@ renditions: {
 fdash picks the size (buckets of 128, 256, 512, 1024 and 2048 pixels), renders one file at a time
 per plugin within `renditions.renderTimeoutSeconds`, caches the result by path, size, modification
 time, plugin version and size, and remembers expected failures (`pluginError("invalidInput", ...)`,
-`unsupported`, `tooLarge`) so a file is not tried again until it changes. After a failure the
+`unsupported`, `notFound`; a file over the input limit counts too) so a file is not tried again until it changes. After a failure the
 plugin's host process is started fresh. The harness tests a handler with `harness.render(id, bytes)`.
 
 ## Server code

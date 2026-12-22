@@ -68,6 +68,11 @@ export async function createIsolationCore(
     readonly access?: AccessPolicy;
     /** Heap limit of plugin processes; the configuration's default when absent. */
     readonly pluginMaxHeapMegabytes?: number;
+    /** Rendition wiring (ADR-0034): trusted worker plugins, the cache and the render timeout. */
+    readonly renditions?: Pick<
+      PluginWiringOptions,
+      "trustedWorkerPlugins" | "renditionCache" | "renderTimeoutMs"
+    >;
   } = {},
 ): Promise<IsolationCore> {
   const logger = new RecordingLogger();
@@ -93,6 +98,7 @@ export async function createIsolationCore(
       : { maxHeapMegabytes: options.pluginMaxHeapMegabytes }),
     store: new PluginStore({ kv: new SqlitePluginKvStore(database), settings: pluginSettings }),
     settings: pluginSettings,
+    ...options.renditions,
   };
   const core = createCore({
     roots,

@@ -101,7 +101,11 @@ const CONTEXTS = ["host", "task", "sandbox"] as const;
 
 describe("built-in plugins against a fake host (brief 14.1 item 9)", () => {
   it("covers every built-in plugin with server code, built from src/server.ts", () => {
-    expect(withServerCode.map((plugin) => plugin.id).sort()).toEqual(["archive-zip", "checksum"]);
+    expect(withServerCode.map((plugin) => plugin.id).sort()).toEqual([
+      "archive-zip",
+      "checksum",
+      "renditions",
+    ]);
     for (const plugin of builtinPlugins()) expect(plugin.manifest.success, plugin.id).toBe(true);
     for (const plugin of withServerCode) expect(plugin.manifest.data.entry.server).toBe("dist/server.js");
   });

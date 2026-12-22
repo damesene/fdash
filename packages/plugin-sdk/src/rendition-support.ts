@@ -36,7 +36,7 @@ export interface RenditionImage {
  * Makes a smaller image of a file (SDK 0.5, capability `renditions`, manifest
  * `contributes.renditions`). Runs one at a time per plugin in the plugin's host process within
  * the render timeout; fdash caches the result and an expected failure (throw `pluginError` with
- * `unsupported`, `invalidInput` or `tooLarge`), so a file is not tried again until it changes.
+ * `unsupported`, `invalidInput` or `notFound`), so a file is not tried again until it changes.
  */
 export type RenditionHandler = (
   source: RenditionSource,
