@@ -56,7 +56,7 @@ describe("bookmarks in the shell", () => {
   it("opens the active panel's hotlist with Ctrl+D's command and closes it", async () => {
     const { runtime, stop } = setup();
     await run(runtime, "bookmarks.hotlist");
-    renderWithApp(<>{runtime.overlay()}</>);
+    renderWithApp(runtime.overlay());
     expect(await screen.findByRole("menu", { name: "hotlist.title" })).toBeTruthy();
     runtime.closeHotlist();
     expect(runtime.overlay()).toBeNull();

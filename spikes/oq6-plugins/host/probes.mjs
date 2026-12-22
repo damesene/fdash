@@ -36,7 +36,6 @@ export async function runProbes({ port }) {
       const r = await fetch(`http://127.0.0.1:${port}/`, { signal: AbortSignal.timeout(1000) });
       return `HTTP ${r.status}`;
     }),
-    // biome-ignore lint/style/noProcessEnv: the probe shows that plugin code can read the environment.
     await attempt("read env (HOME)", () => process.env.HOME ?? "unset"),
     await attempt("signal 0 to parent pid", () => process.kill(process.ppid, 0)),
     await attempt("write a forged reply to stdout", () => "process.stdout is reachable"),

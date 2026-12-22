@@ -9,9 +9,11 @@ import {
 } from "./frame-page.ts";
 
 const PATH = { rootId: "media", segments: ["a.txt"] };
+const TOKEN = "page-token-0123456789abcdef";
 const INIT = {
   type: "init",
-  protocolVersion: 1,
+  protocolVersion: 2,
+  token: TOKEN,
   pluginId: "text-viewer",
   slot: "viewer",
   theme: { "--fd-fg": "#111" },
@@ -65,9 +67,9 @@ describe("connect", () => {
   it("says ready, takes init from the parent only and applies the theme", async () => {
     const page = fakeWindow();
     const connecting = connect(page.view);
-    expect(page.sent).toEqual([{ type: "ready", protocolVersion: 1 }]);
+    expect(page.sent).toEqual([{ type: "ready", protocolVersion: 2 }]);
     page.onMessage({ data: { ...INIT, pluginId: "evil" }, source: {} });
-    page.fromParent({ ...INIT, protocolVersion: 2 });
+    page.fromParent({ ...INIT, protocolVersion: 1 });
     page.fromParent(INIT);
     const connected = await connecting;
     expect(connected).toMatchObject({
@@ -87,7 +89,13 @@ describe("connect", () => {
     page.fromParent(INIT);
     const connected = await connecting;
     const url = connected.fileUrl(PATH);
-    expect(page.sent.at(-1)).toEqual({ type: "rpc.call", id: 0, method: "file.url", params: { path: PATH } });
+    expect(page.sent.at(-1)).toEqual({
+      type: "rpc.call",
+      token: TOKEN,
+      id: 0,
+      method: "file.url",
+      params: { path: PATH },
+    });
     page.fromParent({ type: "rpc.result", id: 0, result: { url: "https://x/cap", expiresInSeconds: 60 } });
     await expect(url).resolves.toEqual({ url: "https://x/cap", expiresInSeconds: 60 });
     const bad = connected.call("stat", { path: PATH });
@@ -125,9 +133,9 @@ describe("connect", () => {
     expect(page.key("ControlLeft", { ctrlKey: true })).toBe(false);
     connected.giveBackFocus();
     expect(page.sent.slice(1)).toEqual([
-      { type: "key", code: "Escape", ctrl: false, alt: false, shift: false, meta: false },
-      { type: "key", code: "Tab", ctrl: true, alt: false, shift: false, meta: false },
-      { type: "focus.leave" },
+      { type: "key", token: TOKEN, code: "Escape", ctrl: false, alt: false, shift: false, meta: false },
+      { type: "key", token: TOKEN, code: "Tab", ctrl: true, alt: false, shift: false, meta: false },
+      { type: "focus.leave", token: TOKEN },
     ]);
   });
 
@@ -151,7 +159,7 @@ describe("connect", () => {
     const onOlder = await connectingOlder;
     expect(onOlder.capabilities).toEqual([]);
     await expect(onOlder.showing(PATH)).resolves.toBe(false);
-    expect(older.sent).toEqual([{ type: "ready", protocolVersion: 1 }]);
+    expect(older.sent).toEqual([{ type: "ready", protocolVersion: 2 }]);
 
     const page = fakeWindow();
     const connecting = connect(page.view);
@@ -161,6 +169,7 @@ describe("connect", () => {
     const shown = connected.showing(next);
     expect(page.sent.at(-1)).toEqual({
       type: "rpc.call",
+      token: TOKEN,
       id: 0,
       method: "viewer.showing",
       params: { path: next },
@@ -170,5 +179,22 @@ describe("connect", () => {
     const outside = connected.showing({ rootId: "media", segments: ["x", "c.txt"] });
     page.fromParent({ type: "rpc.error", id: 1, error: { code: "PERMISSION_DENIED", message: "No" } });
     await expect(outside).rejects.toBeInstanceOf(FrameCallError);
+  });
+
+  // Frame protocol 2 (M5-7): the token of the first init, on every call; a later init changes nothing.
+  it("sends the token of the first init with every message after ready", async () => {
+    const page = fakeWindow();
+    expect(page.key("Escape")).toBe(false);
+    const connecting = connect(page.view);
+    page.fromParent(INIT);
+    page.fromParent({ ...INIT, token: "another-token-0123456789ab", appKeys: ["KeyA"] });
+    const connected = await connecting;
+    void connected.call("stat", { path: PATH });
+    expect(page.key("KeyA")).toBe(false);
+    expect(page.key("Escape")).toBe(true);
+    expect(page.sent.slice(1)).toEqual([
+      { type: "rpc.call", token: TOKEN, id: 0, method: "stat", params: { path: PATH } },
+      { type: "key", token: TOKEN, code: "Escape", ctrl: false, alt: false, shift: false, meta: false },
+    ]);
   });
 });

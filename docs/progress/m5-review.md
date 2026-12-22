@@ -245,7 +245,8 @@ Resolution: fixed in 6330aee. `FrameHost` takes nothing before `ready` and close
 `ready` (answers of running calls are dropped); `connectFrame` closes on the frame's second `load`.
 Tests: `frame-host.test.ts` (nothing before ready; a second ready closes; a running call's answer is
 dropped) and the new `apps/web/src/infrastructure/frame-channel.test.ts` "closes when the frame
-loads a second document (M5-7)" (failed on the old `connectFrame`).
+loads a second document (M5-7)" (failed on the old `connectFrame`). Reopened by the re-review; see
+the resolution under "Reopened".
 
 **M5-8 (minor): the frame call `invokeCommand` drops `args` and always answers `null`.**
 
@@ -334,6 +335,8 @@ both fail in a real sandbox.
 - Verified: reading the files and the referenced code.
 - Fix: update the statuses and tick the criteria with evidence (as in the tables above).
 
+Resolution: reopened by the re-review; see the resolution under "Reopened".
+
 **M5-14 (minor): a crash during `applyPending` can leave a pending folder that is never shown or
 cleaned.**
 
@@ -359,7 +362,9 @@ left without a package or removal marker at the next start".
 Resolution: fixed in 9fec539 by marking the messages reserved (OQ-15, default B: kept, no worker
 protocol bump): `worker-protocol.ts` and the `WorkerPool` port say so, the supervisor's protocol
 error names them, `architecture.md` describes `stepStarted` partial files and STATUS C-35 points at
-C-70. Docs and comments only; no test.
+C-70. Docs and comments only; no test. Superseded by OQ-15 A (3de2859): both messages and their
+supervisor case were removed with worker protocol 8; STATUS C-35 and C-70 say so since the M5-13
+fix.
 
 **M5-16 (minor): the network allowlist rule is implemented twice and the copies disagree.**
 
@@ -406,12 +411,25 @@ verified: that the heap tests fail without the limit (the fixture would allocate
 - Fix: fix them, then make Biome warnings fail `pnpm check` (or allow-list the remaining ones with
   reasons) so the count cannot grow again.
 
+Resolution: fixed in f9dcfae and 0f9df4c. The code was changed, no rule weakened and no
+suppression added (one unused suppression removed): statement bodies instead of comma operators,
+no useless fragments, typed refs instead of `undefined as void`, the unused `tabDefaults`
+parameter removed, `Object.fromEntries` and a loop instead of accumulating spreads in the module
+registry, the literal key read through a typed object, the viewer pages' CSS rules ordered by
+specificity (six more warnings in `ui/index.html` of the image and PDF viewers), and
+`FDASH_E2E_PORT` declared in `turbo.json` (`globalPassThroughEnv`). `biome ci` now runs with
+`--error-on-warnings` (`lint:biome`, used by `pnpm check` and CI). Test: `pnpm run lint:biome`
+exits 0 with no warning; a file with a comma operator added made it exit 1 (removed again).
+
 ### Nit
 
 **M5-19 (nit): `pnpm check` sits at the 2 minute budget of AGENTS.md.** Three runs: 165.1 s
 (cold, other processes on the machine), 124.1 s and 119.4 s; ESLint (about 100 s) and Vitest
 (about 104 s) dominate. Fix: profile ESLint's type-aware rules and the slowest test files before
 the next milestone adds more.
+
+Resolution: carried over to M6 (STATUS "Carried over", m6-plan item 13). `pnpm check` took 157.1 s
+on the M5 fixes of 2026-12-22 (ESLint 104.6 s, Vitest 120.9 s).
 
 **M5-20 (nit): the capabilities offered by the server are a hand copy.**
 `apps/server/src/plugins/plugin-dependencies.ts:31-55` repeats `PLUGIN_CAPABILITIES` without
@@ -434,7 +452,9 @@ brief (two restarts, then disable) or count the disable from the fourth failure.
 
 Resolution: not a defect in the code, because `crash-policy.ts` follows brief 8.10 as written (the
 third failure disables). Recorded as OQ-14 in `open-questions.md` (default: no change); the comment
-in `crash-policy.ts` now says the third step is unused (5ecefbd).
+in `crash-policy.ts` now says the third step is unused (5ecefbd). Superseded by OQ-14 A:
+`DEFAULT_CRASH_POLICY.backoffMs` is `[1_000, 5_000]`, brief 8.10 says two restarts then disable,
+`crash-policy.test.ts` covers it, and m5-plan item 4 says so since the M5-13 fix.
 
 **M5-23 (nit): `stageRemove` joins an unchecked id into paths.**
 `fs-plugin-package-manager.ts:174-190` runs `rm(join(pendingDir, pluginId), { recursive: true })`
@@ -615,6 +635,26 @@ file was restored, nothing of it is committed).
   without it. A frame protocol bump; a `frame-host.test.ts` case "an rpc.call without the init token is
   not answered".
 
+Resolution: fixed in 0bbcfe2 and ff60d68 (the e2e log viewer fixture). Frame protocol 2: `connectFrame` draws a token of 128 random bits
+per connection (`apps/web/src/infrastructure/frame-token.ts`, `crypto.getRandomValues`, no
+fallback), `FrameHost` sends it in `init` and closes on any `rpc.call`, `key` or `focus.leave`
+without it, and the SDK's `connect` keeps the token of the first `init` and sends it with every
+such message. New capability `frame.v2`; `frame.v1` is withdrawn (`WITHDRAWN_PLUGIN_CAPABILITIES`,
+not offered), so a protocol 1 page is refused at install; the built-in viewers (text 1.0.2, image
+1.1.2, PDF 1.0.2) and the template require `frame.v2`; `docs/plugins.md`, `architecture.md`,
+ADR-0020 and the decisions log updated. Posts still go to target `"*"`: the frame's origin is
+opaque, so no concrete target exists; only the answer to a call the first page made just before it
+navigated can still reach the next document before the second `load` (recorded in the decisions
+log). Tests: `frame-host.test.ts` "an rpc.call without the init token is not answered and closes
+the host" (no token, a wrong one, a number) and "closes on a key or focus message without the init
+token" both failed with the token check reverted; `frame-page.test.ts` "sends the token of the
+first init with every message after ready"; `frame-token.test.ts`; `frame-channel.test.ts` "carries
+a fresh random token per connection"; contract and capability tests. E2E: the 15 plugin, viewer,
+archive, file type and folder download specs on both projects; the first run failed 5 tests
+because the hand-written e2e log viewer fixture still spoke protocol 1 (`frame.v1`, refused), and
+passed after ff60d68: 52 passed on desktop-chromium and android-chromium. `pnpm test:process`:
+13 files, 98 tests passed (run once, not 10 times).
+
 **M5-13 (reopened, should fix): progress documents are still stale** (no resolution line).
 
 - `docs/progress/m5-plan.md`: all six acceptance boxes but one unticked; L5 row "next"; item 4
@@ -629,6 +669,16 @@ file was restored, nothing of it is committed).
 - This file: the resolution lines of M5-15 and M5-22 describe the defaults that OQ-15 A and
   OQ-14 A replaced.
 - Fix: update them as listed and tick the acceptance criteria with the evidence below.
+
+Resolution: fixed 2026-12-22 in the commit that adds this line. `m5-plan.md`: all six acceptance
+boxes ticked with their evidence, L5 done, item 4 backoff 1 s and 5 s (OQ-14 A), item 6 done
+(WIT `fdash:plugin@0.5.0`, generator, staleness test), item 7 names `t.http.fetch`, items 8 and 19
+no longer name `outputDone` (removed, OQ-15 A), item 8 done with G21 resolved and G16 moved to M6,
+item 25 in progress. `architecture.md`: heading "Current state (M5: plugins)" with a paragraph on
+M3 to M5, WIT `@0.5.0` in both places (and in a `bindgen.ts` comment). `STATUS.md`: M1-17 and G21
+leave "Carried over" (resolved in M5), G16 and M5-19 carried to M6 (also m6-plan item 13), C-32
+superseded by the settings revision (8db9c36), C-35 and C-70 say `outputDone` and `partialFile` were
+removed. The resolution lines of M5-15 and M5-22 name OQ-15 A and OQ-14 A. Docs only; no test.
 
 ### New findings
 
@@ -647,6 +697,16 @@ file was restored, nothing of it is committed).
   parser error without the snippet; a repository test with a broken file holding a secret that
   asserts the error details do not contain it.
 
+Resolution: fixed in 1622bad, at the source for every JSON store: `readJsonFile` reports
+`<file> is not valid JSON`, plus `at position N` when V8 names one, never the parser's message.
+The same path fed `details.reason` of the plugin state (`plugins/state.json`), per-user JSON files
+(user settings) and the generic user data store, which are fixed with it. A plugin settings file
+that parses but does not match its format reports a fixed reason instead of the zod issues. The
+repository has no logger, so nothing is logged (the error itself names the file). Tests:
+`atomic-json-file.test.ts` "reports %s as invalid without quoting it" (four broken files holding
+`sk-secret123`) and `json-plugin-settings-repository.test.ts` "reports a broken file %s without any
+of its text"; both failed with the old message (five cases).
+
 **M5-29 (should fix): the heap limit tests pass without the heap limit.**
 
 - Where: the `hog` fixture allocates without bound (`apps/server/src/test-support/plugin-fixtures.ts:48-51`);
@@ -660,6 +720,13 @@ file was restored, nothing of it is committed).
   Node's default (for example 300 MB against 96 MB) and report success when it gets there, so the
   test fails without the limit; assert that a following call of the plugin succeeds.
 
+Resolution: fixed in 9c21df6. The `hog` command and task keep about 320 MB (40 arrays of 8 MB) and
+then answer with the amount. The sandbox test asserts the job failed as crashed and that a
+following `pid` task succeeds; the host test asserts that a following `echo` command is answered
+(retried for up to 15 s across the 1 s restart backoff). With `--max-old-space-size` removed from
+`pluginRuntimeArgs` both tests failed ("expected 'succeeded' to be 'failed'", and the hog command
+answered `ok: true`); restored, all four tests of the file passed.
+
 **M5-30 (nit): plugin column values are cached across users.**
 
 - Where: `packages/application/src/use-cases/plugin-columns.ts:72-80`: the cache key is plugin,
@@ -670,6 +737,10 @@ file was restored, nothing of it is committed).
   another. Not reachable in v1 (one owner).
 - Fix: add the caller's id to the key, or document that column values must not depend on the
   caller.
+
+Resolution: fixed in 54bd609. The cache key starts with the caller's user id. Test:
+`plugin-columns.test.ts` "keeps one user's values from another" (owner, guest, owner again: two
+plugin calls); it failed with the id taken out of the key.
 
 ### Changes since the first review, by checklist item
 

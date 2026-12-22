@@ -24,6 +24,7 @@ import {
   PLUGIN_CAPABILITIES,
   PLUGIN_SDK_VERSIONS,
   type PluginCapability,
+  WITHDRAWN_PLUGIN_CAPABILITIES,
 } from "@fdash-app/contracts";
 import type { PluginDependencies } from "@fdash-app/core-api";
 
@@ -38,7 +39,7 @@ const NOT_YET_OFFERED: readonly PluginCapability[] = [];
 
 /** Host capabilities this build offers plugins: what a plugin may require (ADR-0020). */
 export const OFFERED_CAPABILITIES: readonly string[] = PLUGIN_CAPABILITIES.filter(
-  (capability) => !NOT_YET_OFFERED.includes(capability),
+  (capability) => !NOT_YET_OFFERED.includes(capability) && !(capability in WITHDRAWN_PLUGIN_CAPABILITIES),
 );
 
 const PLUGIN_OFFER: PluginHostOffer = {

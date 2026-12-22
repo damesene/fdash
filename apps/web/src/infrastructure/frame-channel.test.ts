@@ -41,4 +41,12 @@ describe("connectFrame", () => {
     expect(received).toEqual(["first page"]);
     expect(posted).toEqual([]);
   });
+
+  // The token binds the channel to the first document (frame protocol 2): each page gets its own.
+  it("carries a fresh random token per connection", () => {
+    const first = connectFrame(frame().element, () => undefined);
+    const second = connectFrame(frame().element, () => undefined);
+    expect(first.token).toMatch(/^[0-9a-f]{32}$/);
+    expect(second.token).not.toBe(first.token);
+  });
 });

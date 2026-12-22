@@ -177,8 +177,9 @@ export default {
 
 // An installed viewer for `.log` files (`<config>/plugins/e2e-logs/1.0.0`): with the built-in text
 // viewer it makes two viewers for one file, for the default rule and "Open with…". A page without
-// a server entry, speaking the frame protocol by hand: it shows the file's name and first bytes,
-// read through a capability URL, and hands Escape back to fdash.
+// a server entry, speaking frame protocol 2 by hand (every message after `ready` carries the
+// token of `init`): it shows the file's name and first bytes, read through a capability URL, and
+// hands Escape back to fdash.
 const logs = join(config, "plugins", "e2e-logs", "1.0.0");
 mkdirSync(join(logs, "ui"), { recursive: true });
 writeFileSync(
@@ -188,7 +189,7 @@ writeFileSync(
     name: "E2E logs",
     version: "1.0.0",
     sdk: "^0.2.0",
-    capabilities: { requires: ["frame.v1"], uses: [] },
+    capabilities: { requires: ["frame.v2"], uses: [] },
     permissions: { fs: "read", network: [] },
     contributes: {
       viewers: [
@@ -212,12 +213,14 @@ writeFileSync(
 writeFileSync(
   join(logs, "ui", "page.js"),
   `const post = (message) => parent.postMessage(message, "*");
+let token;
 window.addEventListener("message", async (event) => {
   if (event.source !== parent || event.data?.type === undefined) return;
   const message = event.data;
   if (message.type === "init") {
+    token = message.token;
     document.getElementById("name").textContent = "Log: " + message.file.displayName;
-    post({ type: "rpc.call", id: 1, method: "file.url", params: { path: message.file.path } });
+    post({ type: "rpc.call", token, id: 1, method: "file.url", params: { path: message.file.path } });
   }
   if (message.type === "rpc.result" && message.id === 1) {
     const response = await fetch(message.result.url, { headers: { Range: "bytes=0-99" } });
@@ -225,9 +228,9 @@ window.addEventListener("message", async (event) => {
   }
 });
 window.addEventListener("keydown", (event) => {
-  if (event.code === "Escape") post({ type: "key", code: "Escape", ctrl: false, alt: false, shift: false, meta: false });
+  if (event.code === "Escape") post({ type: "key", token, code: "Escape", ctrl: false, alt: false, shift: false, meta: false });
 });
 document.addEventListener("DOMContentLoaded", () => document.getElementById("text").focus());
-post({ type: "ready", protocolVersion: 1 });
+post({ type: "ready", protocolVersion: 2 });
 `,
 );

@@ -26,7 +26,8 @@ type Settings = Revisioned<PluginSettingsValues>;
 /**
  * Settings of each plugin as a JSON file (`<config>/plugin-data/<id>/settings.json`), written
  * atomically by the server only (principle 5), with a revision (ADR-0019). Updates run one after
- * another; an unreadable file is an `IO_ERROR` and is never replaced.
+ * another; an unreadable file is an `IO_ERROR` and is never replaced. Its `details.reason` says only
+ * why the file is unreadable, never any of its text (it may hold secrets, M5-28).
  */
 export class JsonPluginSettingsRepository implements PluginSettingsRepository {
   readonly #folder: string;
@@ -53,9 +54,10 @@ export class JsonPluginSettingsRepository implements PluginSettingsRepository {
     if (read.status === "missing") return ok({ value: {}, revision: 0 });
     if (read.status === "invalid") return invalid(read.message);
     const decoded = PLUGIN_SETTINGS_FORMAT.decode(read.value);
+    // A fixed reason: the file may hold secrets, which never go back to the UI (brief 8.8, M5-28).
     return decoded.ok
       ? ok({ value: decoded.value.values, revision: decoded.value.revision })
-      : invalid(decoded.error.message);
+      : invalid("settings.json does not match the plugin settings format");
   }
 
   update(

@@ -17,8 +17,18 @@ import { KeyChordSchema } from "./manifest.ts";
  * `Content-Security-Policy: sandbox allow-scripts` plus the strict CSP, so a top-level visit to a
  * page URL never runs plugin code with the app's origin. Frame RPC that reads files is allowed only
  * when the plugin's manifest grants `permissions.fs`.
+ *
+ * Protocol 2 (M5-7) binds the channel to the page that said `ready`: `init` carries a random
+ * `token` and the page sends it with every later message (`rpc.call`, `key`, `focus.leave`). A
+ * frame's window stays the same object when the frame navigates, so `event.source` cannot tell the
+ * first document from a page a link led to; the token can, because only the first document received
+ * it. The host answers nothing without the token and closes the channel on a wrong or missing one.
+ * Protocol 1 pages (capability `frame.v1`, withdrawn) are not served.
  */
-export const FRAME_PROTOCOL_VERSION = 1;
+export const FRAME_PROTOCOL_VERSION = 2;
+
+/** The per-page secret of a frame channel (protocol 2): random, at least 128 bits, as text. */
+export const FrameTokenSchema = z.string().min(22).max(128);
 
 /** Theme as CSS custom properties (`--fd-color-bg: #fff`), applied by the SDK to the page root. */
 export const FrameThemeSchema = z.record(z.string().regex(/^--fd-[a-z0-9-]+$/), z.string().max(200));
@@ -84,6 +94,8 @@ export const HostToFrameSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("init"),
     protocolVersion: z.literal(FRAME_PROTOCOL_VERSION),
+    /** The channel's token: the page sends it with every message after `ready` (M5-7). */
+    token: FrameTokenSchema,
     pluginId: z.string().min(1),
     slot: z.enum(["viewer", "sidePanel"]),
     theme: FrameThemeSchema,
@@ -116,6 +128,7 @@ export const FrameToHostSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("ready"), protocolVersion: z.literal(FRAME_PROTOCOL_VERSION) }),
   z.object({
     type: z.literal("rpc.call"),
+    token: FrameTokenSchema,
     id: z.int().nonnegative(),
     method: z.enum(FRAME_RPC_METHODS),
     /** Validated against `FRAME_RPC[method].params`. */
@@ -124,6 +137,7 @@ export const FrameToHostSchema = z.discriminatedUnion("type", [
   /** An app-owned shortcut pressed inside the iframe (physical key code plus modifiers). */
   z.object({
     type: z.literal("key"),
+    token: FrameTokenSchema,
     code: z.string().min(1),
     ctrl: z.boolean(),
     alt: z.boolean(),
@@ -131,7 +145,7 @@ export const FrameToHostSchema = z.discriminatedUnion("type", [
     meta: z.boolean(),
   }),
   /** The page gives focus back to fdash (for example on Tab past its last control). */
-  z.object({ type: z.literal("focus.leave") }),
+  z.object({ type: z.literal("focus.leave"), token: FrameTokenSchema }),
 ]);
 
 export type HostToFrame = z.infer<typeof HostToFrameSchema>;

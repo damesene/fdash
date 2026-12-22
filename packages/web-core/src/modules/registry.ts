@@ -62,10 +62,7 @@ export function composeModules(registry: Readonly<Record<string, ModuleEntry>>):
     .map((entry) => entry.module);
   return {
     ids: enabled.map((module) => module.id),
-    keymap: enabled.reduce<Readonly<Record<string, readonly string[]>>>(
-      (keymap, module) => ({ ...keymap, ...module.keymap }),
-      {},
-    ),
+    keymap: Object.fromEntries(enabled.flatMap((module) => Object.entries(module.keymap ?? {}))),
     actionBar: enabled.flatMap((module) => module.actionBar ?? []),
     menus: enabled.flatMap((module) => module.menus ?? []),
     jobActions: enabled.flatMap((module) => module.jobActions ?? []),
@@ -73,10 +70,7 @@ export function composeModules(registry: Readonly<Record<string, ModuleEntry>>):
       module.pluginCommandGroups === undefined ? [] : [module.pluginCommandGroups],
     ),
     swipeTargets: enabled.flatMap((module) => (module.swipeTarget === undefined ? [] : [module.swipeTarget])),
-    webManifest: enabled.reduce<WebManifestMembers>(
-      (members, module) => ({ ...members, ...module.webManifest }),
-      {},
-    ),
+    webManifest: mergedManifest(enabled),
   };
 }
 
@@ -96,4 +90,11 @@ export function moduleCommandsForListing(): readonly Command<BrowseContext>[] {
 /** Whether the module `id` is registered and switched on (the app's half asks before it runs). */
 export function isModuleEnabled(id: string): boolean {
   return ENABLED_MODULES.ids.includes(id);
+}
+
+/** The modules' web manifest members; a later module's member replaces an earlier one's. */
+function mergedManifest(modules: readonly CoreModule[]): WebManifestMembers {
+  const members: WebManifestMembers = {};
+  for (const module of modules) Object.assign(members, module.webManifest);
+  return members;
 }

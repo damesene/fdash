@@ -99,7 +99,7 @@ export function DragLayer(props: DragLayerProps) {
   const [zones] = useState(() => new DropZones());
   const latest = useRef(props);
   latest.current = props;
-  const finger = useRef((_x: number, _y: number) => undefined as void);
+  const finger = useRef<(x: number, y: number) => void>(() => undefined);
 
   const context = useMemo(
     () => ({

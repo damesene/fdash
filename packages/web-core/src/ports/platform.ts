@@ -55,6 +55,11 @@ export interface Platform {
 
 /** The app's end of a plugin page's message channel. */
 export interface FrameConnection {
+  /**
+   * A random secret for this page (frame protocol 2, M5-7): `FrameHost` sends it in `init` and
+   * answers only messages that carry it. Unguessable (cryptographic randomness).
+   */
+  readonly token: string;
   /** Sends a message to the page (dropped while it has no window). */
   post(message: unknown): void;
   /** The current values of the given `--fd-*` theme tokens where the frame is. */

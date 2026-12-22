@@ -1,4 +1,5 @@
 import type { FrameConnection } from "@fdash-app/web-core";
+import { frameToken } from "./frame-token.ts";
 
 /**
  * The browser side of a plugin page's messages (brief 8.7): `postMessage` to and from one
@@ -8,6 +9,8 @@ import type { FrameConnection } from "@fdash-app/web-core";
  * The frame's window stays the same object when the frame navigates, so the channel serves only
  * the document the frame loaded first: on the frame's second `load` (a link followed, a reload) it
  * closes and neither receives nor posts any more (M5-7). The app connects before the first load.
+ * A navigated document can post before that `load`, so the connection also carries a random token
+ * that only the first document receives (in `init`); `FrameHost` answers only messages with it.
  */
 export function connectFrame(frame: object, receive: (data: unknown) => void): FrameConnection {
   if (!(frame instanceof HTMLIFrameElement)) throw new Error("connectFrame needs an iframe element");
@@ -30,8 +33,11 @@ export function connectFrame(frame: object, receive: (data: unknown) => void): F
   view?.addEventListener("message", listener);
   iframe.addEventListener("load", onLoad);
   return {
-    // The frame's origin is opaque, so the only target origin that reaches it is "*"; the messages
-    // hold nothing the page may not see.
+    token: frameToken(),
+    // The frame's origin is opaque, so the only target origin that reaches it is "*" (no concrete
+    // target is possible). A navigated document never gets the token, so it gets no answers once
+    // it calls; only the answer to a call the first document made just before it navigated can
+    // still arrive before the second `load` closes the channel.
     post: (message) => {
       if (open) iframe.contentWindow?.postMessage(message, "*");
     },

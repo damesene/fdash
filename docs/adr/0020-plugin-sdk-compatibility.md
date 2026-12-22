@@ -21,8 +21,11 @@ storage must be ready for several users.
   `jobs.drafts` (SDK 0.2, ADR-0027: a command may create a job that waits for Start), and later
   ones as `PLUGIN_CAPABILITIES` lists them (`frame.viewer.showing`, SDK 0.4: a viewer page reports
   the file it shows; a frame host names the frame calls it answers in `init.capabilities`;
-  `forms`, SDK 0.5: a command answers `open-form` and the answer runs its `submit-command`). New
-  features arrive as new capabilities; existing calls keep their shape within an SDK major version.
+  `forms`, SDK 0.5: a command answers `open-form` and the answer runs its `submit-command`;
+  `frame.v2`, frame protocol 2, M5-7). New features arrive as new capabilities; existing calls keep
+  their shape within an SDK major version. A capability fdash stops offering stays in the list and
+  is named in `WITHDRAWN_PLUGIN_CAPABILITIES` with its replacement (2026-12-22: `frame.v1`, replaced
+  by `frame.v2`), so a plugin requiring it is refused at install and activation with a clear message.
 - **Caller identity.** Every call from the core into plugin code carries `caller { userId,
   displayName }` (`PluginCallerSchema`) in its params, and the runtime context exposes it
   (`PluginOperationContext.user`). v1 always passes the owner.

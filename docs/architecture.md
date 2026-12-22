@@ -3,7 +3,7 @@
 Living overview of fdash, kept in sync with the code. Update it in the same change that alters the
 architecture. The target design is `brief.md`; this file describes what exists.
 
-## Current state (M2: read-only desktop UI)
+## Current state (M5: plugins)
 
 All packages of brief section 4 exist with a public API. Working end to end: configuration, the roots
 overview through every layer (web UI, `CoreClient`, HTTP, `ListRoots`, `RootRegistry`), the worker
@@ -22,7 +22,14 @@ CSP), a global CSRF and `Origin` check before routing, and strict query decoding
 M2 adds the read-only desktop UI: two panels with tabs, keyboard-first browsing through the keymap
 and commands of `web-core`, a virtualised listbox per panel, breadcrumbs and a typed path, quick
 search, downloads, and personal settings stored per user as a versioned JSON file with revisions
-(`If-Match`). Plans, jobs, the WebSocket, the mobile layout and plugins arrive in M3 to M5.
+(`If-Match`).
+
+M3 adds plans and background jobs: every change is a validated `Plan` run by the `JobCoordinator`
+in worker processes, with progress and questions over the WebSocket. M4 adds the mobile layout, the
+clipboard, the PWA and addresses in the browser history. M5 adds plugins: the manifest, plugin
+hosts and sandboxes, the runtime interface in WIT, tasks, mounted roots and plugin operations,
+install with a controlled restart, plugin pages and viewers in sandboxed frames, settings, forms,
+columns and WebAssembly plugins (the sections below). M6 (hardening and release) is next.
 
 ## Features are modules
 
@@ -603,8 +610,8 @@ Server side (brief 8.7, 14.1 item 6):
   preflight for `Range`. A restart ends every token. The token is in the query because it carries
   the path and may be longer than a path parameter.
 - `GET /plugins` lists each plugin's `viewers` and `fileTypes` (icons sanitised by the discovery
-  with the command icon sanitiser, ADR-0026). The host offers capabilities `frame.v1` and
-  `frame.viewer.showing` (SDK 0.4, OQ-12).
+  with the command icon sanitiser, ADR-0026). The host offers capabilities `frame.v2` and
+  `frame.viewer.showing` (SDK 0.4, OQ-12); `frame.v1` (frame protocol 1) is withdrawn (M5-7).
 
 Web side:
 
@@ -628,13 +635,20 @@ Web side:
   forget, `null`, no arguments: M5-8) only for the page's own plugin. A frame's window object
   survives a navigation, so the channel serves only the first document: `FrameHost` takes nothing
   before `ready` and closes on a second `ready`, and `connectFrame` closes on the frame's second
-  `load` (M5-7). The SDK validates a call's params before posting it (M5-26). `init` carries the theme (`FRAME_THEME_TOKENS`), the locale, the file and the
-  keys the app keeps (Escape and F3 close a viewer); file content comes from `file.url`
+  `load` (M5-7). A navigated document can post before that `load`, so frame protocol 2 binds the
+  channel to the first page with a token: `connectFrame` draws 128 random bits per connection
+  (`frame-token.ts`, Web Crypto only), `init` carries it, the SDK sends it with every later
+  message (`rpc.call`, `key`, `focus.leave`), and `FrameHost` closes on a frame message without
+  it. Posts go to target `"*"` (the frame's origin is opaque), so the answer to a call the first
+  page made just before navigating can still reach the next document until the second `load`.
+  The SDK validates a call's params before posting it (M5-26). `init` carries the theme
+  (`FRAME_THEME_TOKENS`), the locale, the file and the keys the app keeps (Escape and F3 close a
+  viewer); file content comes from `file.url`
   (`CoreClient.pluginFileUrl`, an absolute capability URL).
 - `@fdash-app/plugin-sdk/web` `connect(window)` is the page's side: it says `ready`, accepts messages
-  from the parent window only, validates them, applies the theme to the root element, forwards the
-  announced keys and offers `call`, `fileUrl`, `onFile`, `onFocus`, `giveBackFocus` and
-  `showing`.
+  from the parent window only, keeps the token of the first `init`, validates them, applies the
+  theme to the root element, forwards the announced keys and offers `call`, `fileUrl`, `onFile`,
+  `onFocus`, `giveBackFocus` and `showing`.
 - A viewer page that steps through its folder (the image viewer's Next and Previous) reports the
   file it shows with the frame call `viewer.showing` (OQ-12): `init.capabilities` tells the page
   whether the host answers it (`FRAME_CALL_CAPABILITIES`; the SDK's `showing` resolves `false`
@@ -677,7 +691,7 @@ File types and icons (OQ-7):
 ## Plugin runtime interface (M5)
 
 What plugin server code calls and implements is defined once in WIT, `packages/contracts/wit`
-(package `fdash:plugin@0.1.0`, ADR-0023): shared types (`types`), host interfaces a plugin imports
+(package `fdash:plugin@0.5.0`, ADR-0023): shared types (`types`), host interfaces a plugin imports
 (`log`, `kv`, `settings`, `source`, `files`, `outputs`, `job`, `http`, and `bytes`, which is local
 to the plugin process), guest interfaces it exports (`lifecycle`, required; `events`, `commands`,
 `columns`, `settings-validation`, `tasks`, `vfs`, `operations`), and the worlds `base` and
@@ -696,7 +710,7 @@ builds from the same WIT (`tooling/wit-rust-guest`, local only). The SDK exposes
 ## WebAssembly plugins (M5, layer 8)
 
 ADR-0037. A plugin with `entry.runtime: "wasm"` names a `.wasm` component built against
-`fdash:plugin@0.4.0` for `wasm32-unknown-unknown`. The core, install, `ForkPluginHostPool` and the
+`fdash:plugin@0.5.0` for `wasm32-unknown-unknown`. The core, install, `ForkPluginHostPool` and the
 sandbox launchers do not distinguish it: the same `apps/plugin-host` entry runs it, and
 `PluginProcess` serves it over the same handshake and method tables. Only the loading differs
 (`apps/plugin-host/src/wasm/`): `main.ts` picks the loader by the entry's extension;

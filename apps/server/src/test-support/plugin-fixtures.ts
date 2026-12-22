@@ -11,7 +11,8 @@ import { join } from "node:path";
  * process id), `crash`, `hang`, `write` (tries to write next to its code), `plan` (proposes a
  * plan creating a folder `from-plugin` in the folder shown), `net` (tries `fetch` and
  * `net.connect` to 127.0.0.1 on the port named by the first selected file and says what happened),
- * `hog` (allocates memory until the heap limit ends the process), `task-<name>` (starts task
+ * `hog` (keeps about 320 MB allocated, then says so: only a heap limit below that ends the
+ * process first), `task-<name>` (starts task
  * `<name>` with the selection as input).
  *
  * Tasks: `hash` (reads every selected file, reports name and size, with progress), `plan`
@@ -45,9 +46,13 @@ const probeNetwork = async (port) => {
   });
   return { fetch: fetched, connect: connected };
 };
+// About 320 MB of live arrays (8 MB each): far above the process tests' heap limit, far below
+// Node's default one, so the allocation ends the process only when the limit is applied (M5-29).
+const HOG_ARRAYS = 40;
 const hog = () => {
   const kept = [];
-  for (;;) kept.push(new Array(1_000_000).fill(1.5));
+  for (let index = 0; index < HOG_ARRAYS; index += 1) kept.push(new Array(1_000_000).fill(1.5));
+  return kept.length * 8;
 };
 
 export default {
@@ -128,7 +133,9 @@ export default {
           },
         };
       },
-      hog,
+      hog: () => ({
+        report: { columns: [{ id: "megabytes", title: "MB", kind: "number" }], rows: [{ megabytes: hog() }] },
+      }),
     };
     return {
       lifecycle: {
@@ -152,7 +159,7 @@ export default {
             case "net":
               return { tag: "showMessage", val: { level: "info", text: JSON.stringify(await probeNetwork(nameOf(request.selection[0]))) } };
             case "hog":
-              return hog();
+              return { tag: "showMessage", val: { level: "info", text: "allocated " + hog() + " MB" } };
             case "write": {
               const fs = await import("node:fs");
               fs.writeFileSync(new URL("./out.txt", import.meta.url), "written by a plugin");

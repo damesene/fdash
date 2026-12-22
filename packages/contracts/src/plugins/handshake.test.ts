@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { missingCapabilities, PLUGIN_CAPABILITIES } from "./handshake.ts";
+import { missingCapabilities, PLUGIN_CAPABILITIES, WITHDRAWN_PLUGIN_CAPABILITIES } from "./handshake.ts";
 
 describe("plugin handshake", () => {
   it("names the capabilities a plugin needs but the host lacks, unknown ones included", () => {
@@ -21,5 +21,14 @@ describe("plugin handshake", () => {
       "operation.streams",
       "frame.v1",
     ]);
+  });
+
+  it("names an offered replacement for every withdrawn capability", () => {
+    for (const [withdrawn, replacement] of Object.entries(WITHDRAWN_PLUGIN_CAPABILITIES)) {
+      expect(PLUGIN_CAPABILITIES).toContain(withdrawn);
+      expect(PLUGIN_CAPABILITIES).toContain(replacement);
+      expect(replacement).not.toBe(withdrawn);
+      expect(replacement in WITHDRAWN_PLUGIN_CAPABILITIES).toBe(false);
+    }
   });
 });

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { type FrameCalls, FrameHost } from "./frame-host.ts";
 
 const PATH = { rootId: "media", segments: ["a.txt"] };
+const TOKEN = "page-token-0123456789abcdef";
 
 function setup(readsFiles = true, slot: "viewer" | "sidePanel" = "viewer") {
   const posted: HostToFrame[] = [];
@@ -23,6 +24,7 @@ function setup(readsFiles = true, slot: "viewer" | "sidePanel" = "viewer") {
     showing: answer("showing", null),
   };
   const host = new FrameHost({
+    token: TOKEN,
     start: {
       pluginId: "text-viewer",
       slot,
@@ -45,7 +47,7 @@ function setup(readsFiles = true, slot: "viewer" | "sidePanel" = "viewer") {
   };
   /** The page says `ready`; its `init` is taken out of `posted`. */
   const ready = () => {
-    host.receive({ type: "ready", protocolVersion: 1 });
+    host.receive({ type: "ready", protocolVersion: 2 });
     posted.length = 0;
   };
   return { host, posted, keys, called, settle, ready, left: () => left };
@@ -55,12 +57,13 @@ describe("FrameHost", () => {
   it("answers ready with init: theme, file and the app's keys", () => {
     const { host, posted } = setup();
     expect(host.started).toBe(false);
-    host.receive({ type: "ready", protocolVersion: 1 });
+    host.receive({ type: "ready", protocolVersion: 2 });
     expect(host.started).toBe(true);
     expect(posted).toEqual([
       {
         type: "init",
-        protocolVersion: 1,
+        protocolVersion: 2,
+        token: TOKEN,
         pluginId: "text-viewer",
         slot: "viewer",
         theme: { "--fd-bg": "#fff" },
@@ -80,7 +83,12 @@ describe("FrameHost", () => {
 
   it("drops messages that are not frame messages", () => {
     const { host, posted } = setup();
-    for (const junk of [null, "ready", { type: "ready", protocolVersion: 2 }, { type: "rpc.call", id: -1 }]) {
+    for (const junk of [
+      null,
+      "ready",
+      { type: "ready", protocolVersion: 1 },
+      { type: "rpc.call", token: TOKEN, id: -1 },
+    ]) {
       host.receive(junk);
     }
     expect(posted).toEqual([]);
@@ -90,7 +98,7 @@ describe("FrameHost", () => {
   it("runs a valid call and answers its validated result", async () => {
     const { host, posted, called, settle, ready } = setup();
     ready();
-    host.receive({ type: "rpc.call", id: 7, method: "file.url", params: { path: PATH } });
+    host.receive({ type: "rpc.call", token: TOKEN, id: 7, method: "file.url", params: { path: PATH } });
     await settle();
     expect(called).toEqual(["fileUrl"]);
     expect(posted).toEqual([
@@ -105,10 +113,11 @@ describe("FrameHost", () => {
   it("refuses invalid params, invalid results, file calls without permission and other plugins' commands", async () => {
     const strict = setup();
     strict.ready();
-    strict.host.receive({ type: "rpc.call", id: 1, method: "stat", params: { path: "a.txt" } });
-    strict.host.receive({ type: "rpc.call", id: 2, method: "stat", params: { path: PATH } });
+    strict.host.receive({ type: "rpc.call", token: TOKEN, id: 1, method: "stat", params: { path: "a.txt" } });
+    strict.host.receive({ type: "rpc.call", token: TOKEN, id: 2, method: "stat", params: { path: PATH } });
     strict.host.receive({
       type: "rpc.call",
+      token: TOKEN,
       id: 3,
       method: "invokeCommand",
       params: { commandId: "other.run" },
@@ -125,9 +134,16 @@ describe("FrameHost", () => {
     expect(strict.called).toEqual(["stat"]);
     const blind = setup(false);
     blind.ready();
-    blind.host.receive({ type: "rpc.call", id: 4, method: "listDirectory", params: { path: PATH } });
     blind.host.receive({
       type: "rpc.call",
+      token: TOKEN,
+      id: 4,
+      method: "listDirectory",
+      params: { path: PATH },
+    });
+    blind.host.receive({
+      type: "rpc.call",
+      token: TOKEN,
       id: 5,
       method: "showMessage",
       params: { level: "info", text: "Hi" },
@@ -149,6 +165,7 @@ describe("FrameHost", () => {
     ready();
     const key = (code: string, shift = false) => ({
       type: "key",
+      token: TOKEN,
       code,
       ctrl: false,
       alt: false,
@@ -160,15 +177,15 @@ describe("FrameHost", () => {
     host.receive(key("F3", true));
     host.receive(key("KeyA"));
     expect(keys).toEqual(["Escape", "F3"]);
-    host.receive({ type: "focus.leave" });
+    host.receive({ type: "focus.leave", token: TOKEN });
     expect(left()).toBe(1);
   });
 
   it("takes viewer.showing only from a viewer and only for a file of the folder it was opened in", async () => {
     const { host, posted, called, settle } = setup();
-    host.receive({ type: "ready", protocolVersion: 1 });
+    host.receive({ type: "ready", protocolVersion: 2 });
     const call = (id: number, path: unknown) =>
-      host.receive({ type: "rpc.call", id, method: "viewer.showing", params: { path } });
+      host.receive({ type: "rpc.call", token: TOKEN, id, method: "viewer.showing", params: { path } });
     call(1, { rootId: "media", segments: ["b.txt"] });
     call(2, { rootId: "media", segments: ["sub", "c.txt"] });
     call(3, { rootId: "other", segments: ["b.txt"] });
@@ -195,9 +212,10 @@ describe("FrameHost", () => {
     ]);
 
     const panel = setup(true, "sidePanel");
-    panel.host.receive({ type: "ready", protocolVersion: 1 });
+    panel.host.receive({ type: "ready", protocolVersion: 2 });
     panel.host.receive({
       type: "rpc.call",
+      token: TOKEN,
       id: 1,
       method: "viewer.showing",
       params: { path: { rootId: "media", segments: ["b.txt"] } },
@@ -213,12 +231,14 @@ describe("FrameHost", () => {
     ready();
     host.receive({
       type: "rpc.call",
+      token: TOKEN,
       id: 1,
       method: "invokeCommand",
       params: { commandId: "text-viewer.wrap" },
     });
     host.receive({
       type: "rpc.call",
+      token: TOKEN,
       id: 2,
       method: "invokeCommand",
       params: { commandId: "text-viewer.wrap", args: { lines: 2 } },
@@ -236,8 +256,16 @@ describe("FrameHost", () => {
 
   it("takes nothing but ready before ready", async () => {
     const { host, posted, called, keys, settle } = setup();
-    host.receive({ type: "rpc.call", id: 1, method: "file.url", params: { path: PATH } });
-    host.receive({ type: "key", code: "Escape", ctrl: false, alt: false, shift: false, meta: false });
+    host.receive({ type: "rpc.call", token: TOKEN, id: 1, method: "file.url", params: { path: PATH } });
+    host.receive({
+      type: "key",
+      token: TOKEN,
+      code: "Escape",
+      ctrl: false,
+      alt: false,
+      shift: false,
+      meta: false,
+    });
     await settle();
     expect(called).toEqual([]);
     expect(keys).toEqual([]);
@@ -249,10 +277,18 @@ describe("FrameHost", () => {
   it("closes on a second ready and answers nothing more", async () => {
     const { host, posted, called, keys, settle, ready } = setup();
     ready();
-    host.receive({ type: "ready", protocolVersion: 1 });
+    host.receive({ type: "ready", protocolVersion: 2 });
     expect(host.closed).toBe(true);
-    host.receive({ type: "rpc.call", id: 1, method: "file.url", params: { path: PATH } });
-    host.receive({ type: "key", code: "Escape", ctrl: false, alt: false, shift: false, meta: false });
+    host.receive({ type: "rpc.call", token: TOKEN, id: 1, method: "file.url", params: { path: PATH } });
+    host.receive({
+      type: "key",
+      token: TOKEN,
+      code: "Escape",
+      ctrl: false,
+      alt: false,
+      shift: false,
+      meta: false,
+    });
     host.theme({ "--fd-bg": "#000" });
     host.focusEntered();
     await settle();
@@ -264,10 +300,48 @@ describe("FrameHost", () => {
   it("drops the answer of a call that was running when the host closed", async () => {
     const { host, posted, called, settle, ready } = setup();
     ready();
-    host.receive({ type: "rpc.call", id: 1, method: "file.url", params: { path: PATH } });
-    host.receive({ type: "ready", protocolVersion: 1 });
+    host.receive({ type: "rpc.call", token: TOKEN, id: 1, method: "file.url", params: { path: PATH } });
+    host.receive({ type: "ready", protocolVersion: 2 });
     await settle();
     expect(called).toEqual(["fileUrl"]);
     expect(posted).toEqual([]);
+  });
+
+  // A page the frame navigated to keeps the frame's window, need not say ready and can call before
+  // the frame's load event; it never received init, so it lacks the token (M5-7).
+  it("an rpc.call without the init token is not answered and closes the host", async () => {
+    for (const token of [undefined, "page-token-guessed-wrongly", 7]) {
+      const { host, posted, called, keys, settle, ready } = setup();
+      ready();
+      host.receive({ type: "rpc.call", token, id: 1, method: "file.url", params: { path: PATH } });
+      expect(host.closed).toBe(true);
+      host.receive({ type: "rpc.call", token: TOKEN, id: 2, method: "file.url", params: { path: PATH } });
+      host.receive({
+        type: "key",
+        token: TOKEN,
+        code: "Escape",
+        ctrl: false,
+        alt: false,
+        shift: false,
+        meta: false,
+      });
+      await settle();
+      expect(called).toEqual([]);
+      expect(keys).toEqual([]);
+      expect(posted).toEqual([]);
+    }
+  });
+
+  it("closes on a key or focus message without the init token", () => {
+    const keyed = setup();
+    keyed.ready();
+    keyed.host.receive({ type: "key", code: "Escape", ctrl: false, alt: false, shift: false, meta: false });
+    expect(keyed.host.closed).toBe(true);
+    expect(keyed.keys).toEqual([]);
+    const focus = setup();
+    focus.ready();
+    focus.host.receive({ type: "focus.leave" });
+    expect(focus.host.closed).toBe(true);
+    expect(focus.left()).toBe(0);
   });
 });

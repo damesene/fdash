@@ -57,6 +57,7 @@ export function useFrameHost(options: FrameHostOptions) {
     const connection = platform.connectFrame(frame, (data) => created?.receive(data));
     const theme = () => connection.theme(FRAME_THEME_TOKENS);
     created = new FrameHost({
+      token: connection.token,
       start: { ...start, theme: theme() },
       readsFiles,
       calls: latest.current.calls,

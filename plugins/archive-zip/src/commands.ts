@@ -19,7 +19,7 @@ function child(folder: VfsPath, name: PathSegment): VfsPath {
 /** The `name` field of a form's answer. */
 function answeredName(values: unknown): unknown {
   return typeof values === "object" && values !== null && !Array.isArray(values)
-    ? (values as Record<string, unknown>)["name"]
+    ? (values as { readonly name?: unknown }).name
     : undefined;
 }
 
