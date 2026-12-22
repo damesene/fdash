@@ -163,16 +163,23 @@ describe("the tab menu", () => {
 });
 
 describe("the app menu (the logo in the header, owner decision 2026-12-21)", () => {
-  it("lists Upload and Settings in order, those that cannot run too, with icons and key hints", () => {
-    expect(menuCommandIds("app", state([]))).toEqual(["file.upload", "settings.open"]);
+  it("lists Upload, Settings and About in order, those that cannot run too, with icons and key hints", () => {
+    expect(menuCommandIds("app", state([]))).toEqual(["file.upload", "settings.open", "app.about"]);
     const entries = commands(
-      menuEntries("app", state(["settings.open"]), (id) => (id === "settings.open" ? ["Ctrl+,"] : [])),
+      menuEntries("app", state(["settings.open", "app.about"]), (id) =>
+        id === "settings.open" ? ["Ctrl+,"] : [],
+      ),
     );
     expect(entries.map((entry) => [entry.commandId, entry.enabled, entry.shortcut])).toEqual([
       ["file.upload", false, null],
       ["settings.open", true, "Ctrl+,"],
+      ["app.about", true, null],
     ]);
-    expect(entries.map((entry) => entry.look.titleKey)).toEqual(["file.upload", "settings.open"]);
+    expect(entries.map((entry) => entry.look.titleKey)).toEqual([
+      "file.upload",
+      "settings.open",
+      "app.about",
+    ]);
   });
 
   it("offers neither bookmarks nor jobs (the path rows' stars and the status line do) and lists no plugin commands", () => {

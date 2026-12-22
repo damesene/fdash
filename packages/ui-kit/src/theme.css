@@ -31,6 +31,7 @@
   --color-hover-bg: var(--fd-hover-bg);
   --color-accent: var(--fd-accent);
   --color-accent-fg: var(--fd-accent-fg);
+  --color-link-fg: var(--fd-link-fg);
   --color-danger: var(--fd-danger);
   --color-danger-fg: var(--fd-danger-fg);
   --color-backdrop: var(--fd-backdrop);
@@ -154,6 +155,8 @@
     --fd-muted-fg: light-dark(var(--fd-palette-gray-600), var(--fd-palette-gray-400));
     --fd-border: light-dark(var(--fd-palette-gray-300), var(--fd-palette-gray-700));
     --fd-accent: light-dark(var(--fd-palette-blue-700), var(--fd-palette-blue-400));
+    /* A link to a page outside fdash (ui-kit `ExternalLink`). */
+    --fd-link-fg: var(--fd-accent);
     --fd-accent-fg: light-dark(var(--fd-palette-white), var(--fd-palette-gray-950));
     --fd-danger: light-dark(var(--fd-palette-red-800), var(--fd-palette-red-200));
     --fd-danger-fg: light-dark(var(--fd-palette-white), var(--fd-palette-red-950));

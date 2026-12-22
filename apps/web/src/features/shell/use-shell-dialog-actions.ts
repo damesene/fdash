@@ -7,8 +7,8 @@ import type { SettingsPatch, useSaveSettings } from "../settings/use-settings.ts
 import type { PostMessage } from "./use-status-messages.ts";
 
 /**
- * The settings dialog and the keyboard shortcuts and action bar pages: whether they are open, and
- * what saving them does (device settings stay on the device; user settings go to the core).
+ * The settings dialog and the keyboard shortcuts and action bar pages, and About: whether they are
+ * open, and what saving them does (device settings stay on the device; user settings go to the core).
  */
 export function useShellDialogActions(options: {
   readonly t: TFunction;
@@ -20,6 +20,7 @@ export function useShellDialogActions(options: {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [actionBarOpen, setActionBarOpen] = useState(false);
+  const [aboutOpen, setAboutOpen] = useState(false);
   // The settings dialog's unsaved edits while a page opened from it is shown (M4-10).
   const [settingsDraft, setSettingsDraft] = useState<SettingsDraft | null>(null);
   const closeSettings = () => {
@@ -113,5 +114,8 @@ export function useShellDialogActions(options: {
     },
     closeSettings,
     saveSettings,
+    aboutOpen,
+    openAbout: () => setAboutOpen(true),
+    closeAbout: () => setAboutOpen(false),
   };
 }

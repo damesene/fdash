@@ -16,6 +16,8 @@ export interface ShellCommandContext {
   /** Whether the settings loaded (they cannot be edited otherwise). */
   readonly settingsAvailable: boolean;
   readonly openSettings: () => void;
+  /** Shows who made fdash, where its source is and which versions run (owner decision 2026-12-21). */
+  readonly openAbout: () => void;
 }
 
 export const SHELL_COMMANDS: readonly Command<ShellCommandContext>[] = [
@@ -32,5 +34,11 @@ export const SHELL_COMMANDS: readonly Command<ShellCommandContext>[] = [
     icon: "settings",
     isEnabled: (context) => context.settingsAvailable,
     run: (context) => context.openSettings(),
+  },
+  {
+    id: "app.about",
+    titleKey: "commands.app.about",
+    icon: "info",
+    run: (context) => context.openAbout(),
   },
 ];

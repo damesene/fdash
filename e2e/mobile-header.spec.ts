@@ -1,5 +1,6 @@
 import { expect, test } from "./fixtures/test.ts";
 import { makeWorkFolder } from "./fixtures/work-root.ts";
+import { AboutDialog } from "./pages/about-dialog.ts";
 import { FINGER } from "./pages/embedded-targets.ts";
 import { FdashApp } from "./pages/fdash-app.ts";
 
@@ -13,12 +14,23 @@ test("the logo opens the app menu as a sheet, and Settings opens from it", async
   const app = new FdashApp(page);
   await app.openSingle();
   await app.header.openMenu();
-  await app.header.expectMenuItems(["Upload", "Settings"]);
+  await app.header.expectMenuItems(["Upload", "Settings", "About fdash"]);
   await app.header.expectMenuAsSheet();
   await app.single.checks.expectTouchTargets(app.menus.items("fdash"));
   await app.header.closeMenu();
   await app.openSettings();
   await expect(app.settings.dialog).toBeVisible();
+});
+
+test("About at the end of the app menu opens as a sheet with the author, the source and the versions", async ({
+  page,
+}) => {
+  const app = new FdashApp(page);
+  await app.openSingle();
+  await app.header.choose("About fdash");
+  const about = new AboutDialog(page);
+  await about.expectContents();
+  await about.close();
 });
 
 test("Upload in the app menu uploads into the shown tab's folder", async ({ page }) => {

@@ -37,10 +37,9 @@ export const FILE_MENU_COMMAND_IDS: readonly string[] = [
 
 /**
  * The app menu, opened from the logo at the start of the header (owner decision 2026-12-21): what
- * the header offered before the tabs moved into it. Later app-wide entries (About, the version) go
- * here too.
+ * the header offered before the tabs moved into it, and About at its end (owner decision 2026-12-21).
  */
-export const APP_MENU_COMMAND_IDS: readonly string[] = ["file.upload", "settings.open"];
+export const APP_MENU_COMMAND_IDS: readonly string[] = ["file.upload", "settings.open", "app.about"];
 
 /**
  * A menu of commands: the file and tab context menus, the path bar menu, the app menu and the

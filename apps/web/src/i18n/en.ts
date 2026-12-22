@@ -194,6 +194,18 @@ export const EN = {
     selected_other: "{{formatted}} selected, {{size}}: selection options",
   },
   pathBar: { menu: "Path actions" },
+  about: {
+    title: "About fdash",
+    tagline: "A self-hosted file manager for the browser, on the desktop and on the phone.",
+    author: "Author",
+    core: "Version",
+    web: "Web app",
+    api: "API",
+    license: "Licence",
+    unknown: "unknown (the server did not answer)",
+    source: "Source code:",
+    close: "Close",
+  },
   info: {
     title: "Properties",
     name: "Name",
@@ -582,6 +594,7 @@ export const EN = {
     },
     places: { show: "Show bookmarks" },
     settings: { open: "Settings" },
+    app: { about: "About fdash" },
     root: { chooseLeft: "Choose root for left panel", chooseRight: "Choose root for right panel" },
     path: { edit: "Edit path", copy: "Copy path" },
     view: {

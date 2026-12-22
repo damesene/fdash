@@ -144,6 +144,7 @@ export function AppShell({
     showPlacesPage: pager.showPlaces,
     settingsAvailable: !settingsQuery.isError,
     openSettings: dialogs.openSettings,
+    openAbout: dialogs.openAbout,
     editPath: signals.editPath,
     showInfo: menus.showInfo,
     openContextMenu: menus.openContextMenu,

@@ -80,6 +80,7 @@ export interface ShellContextDeps {
   readonly showPlacesPage: () => void;
   readonly settingsAvailable: boolean;
   readonly openSettings: () => void;
+  readonly openAbout: () => void;
   readonly editPath: (panel: 0 | 1) => void;
   /** Shows the properties of the selection (or the cursor item) of the active tab. */
   readonly showInfo: (scope: MenuScope) => void;
@@ -239,6 +240,7 @@ export function useShellContext(deps: ShellContextDeps) {
     showPlacesPage: deps.showPlacesPage,
     settingsAvailable: deps.settingsAvailable,
     openSettings: deps.openSettings,
+    openAbout: deps.openAbout,
     copyPath: (path) =>
       void platform
         .copyText(formatPathText(path))

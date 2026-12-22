@@ -109,6 +109,7 @@ const PAIRS: ReadonlyArray<readonly [string, readonly string[], number]> = [
   ["--fd-columns-sort-fg", ["--fd-columns-bg", "--fd-columns-hover-bg"], 4.5],
   ["--fd-accent", ["--fd-tabs-bg", "--fd-list-bg", "--fd-surface"], 4.5],
   ["--fd-accent-fg", ["--fd-accent"], 4.5],
+  ["--fd-link-fg", ["--fd-surface"], 4.5],
   // An error in the status line (owner decision 2026-12-21) is drawn on its background.
   ["--fd-danger", ["--fd-surface", "--fd-statusbar-bg"], 4.5],
   ["--fd-danger-fg", ["--fd-danger"], 4.5],

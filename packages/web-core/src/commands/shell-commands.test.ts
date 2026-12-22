@@ -13,6 +13,7 @@ function setup(settingsAvailable: boolean, layout?: Layout) {
     showPlacesPage: () => calls.push("places page"),
     settingsAvailable,
     openSettings: () => calls.push("settings"),
+    openAbout: () => calls.push("about"),
   };
   return { calls, registry, context };
 }
@@ -22,7 +23,8 @@ describe("shell commands", () => {
     const { calls, registry, context } = setup(true);
     await registry.execute("places.show", context);
     await registry.execute("settings.open", context);
-    expect(calls).toEqual(["places", "settings"]);
+    await registry.execute("app.about", context);
+    expect(calls).toEqual(["places", "settings", "about"]);
   });
 
   it("open the places dialog on the dual layout and the places page on the single one", async () => {

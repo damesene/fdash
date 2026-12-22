@@ -1,5 +1,6 @@
 import { expect, test } from "./fixtures/test.ts";
 import { makeWorkFolder } from "./fixtures/work-root.ts";
+import { AboutDialog } from "./pages/about-dialog.ts";
 import { FdashApp } from "./pages/fdash-app.ts";
 
 /**
@@ -19,7 +20,7 @@ test("the logo opens the app menu below it, with Upload and Settings, and Settin
   const app = new FdashApp(page);
   await app.open();
   await app.header.openMenu();
-  await app.header.expectMenuItems(["Upload", "Settings"]);
+  await app.header.expectMenuItems(["Upload", "Settings", "About fdash"]);
   await app.header.expectMenuUnderLogo();
   await app.menus.expectIcons("fdash");
   await app.header.closeMenu();
@@ -29,6 +30,17 @@ test("the logo opens the app menu below it, with Upload and Settings, and Settin
   await app.press("Escape");
   await expect(app.settings.dialog).toHaveCount(0);
   await app.expectSettingsOpenerFocused();
+});
+
+test("About at the end of the app menu names the author, the source code and the versions", async ({
+  page,
+}) => {
+  const app = new FdashApp(page);
+  await app.open();
+  await app.header.choose("About fdash");
+  const about = new AboutDialog(page);
+  await about.expectContents();
+  await about.close();
 });
 
 test("Upload in the app menu uploads into the active panel's folder", async ({ page }) => {

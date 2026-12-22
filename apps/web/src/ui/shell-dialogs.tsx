@@ -21,6 +21,7 @@ import type { ActionBarState } from "../features/shell/use-action-bar.ts";
 import type { RunExtra } from "../features/shell/use-shell-context.ts";
 import type { useShellDialogActions } from "../features/shell/use-shell-dialog-actions.ts";
 import type { Modules } from "../modules/index.ts";
+import { AboutDialog } from "./about-dialog.tsx";
 import { ActionBarDialog } from "./action-bar-dialog.tsx";
 import { type AppContext, menuItems, type ShellMenu } from "./app-shell-parts.ts";
 import { iconOf } from "./command-icon.ts";
@@ -79,6 +80,7 @@ export function shellDialogOpen(
     open.dialogs.settingsOpen ||
     open.dialogs.shortcutsOpen ||
     open.dialogs.actionBarOpen ||
+    open.dialogs.aboutOpen ||
     open.info !== null
   );
 }
@@ -185,6 +187,7 @@ export function ShellDialogs(props: ShellDialogsProps) {
           onSave={dialogs.saveActionBar}
         />
       ) : null}
+      {dialogs.aboutOpen ? <AboutDialog onClose={dialogs.closeAbout} /> : null}
       {props.info === null ? null : (
         <InfoSheet info={props.info} formats={props.formats} onClose={props.onInfoClose} />
       )}
