@@ -211,7 +211,9 @@ The owner approved finishing M5 and M6 autonomously, in this order:
    because no such point existed); (b) the image viewer shows a large rendition first; (c) the
    content probe is used on open (Enter, tap, F3), in Info and on the File types page; (d) a host
    restart above a memory threshold (m6-plan item 12). Then the rest of M6 (m6-plan), tag `m6-done`.
-8. Electron spike on Electron 46 (Node 26) under `spikes/`; result into ADR-0006.
+8. Electron spike on Electron 46 (Node 26) under `spikes/`; result into ADR-0006. Also check that a
+   plugin page in a `WebContentsView` moves between `BrowserWindow`s without a reload (ADR-0038,
+   owner requirement for detached windows in the desktop app).
 9. Release workflow: GitHub draft releases only (the owner publishes): `v0.9.0` (server image to
    Docker Hub `damson/fdash` and GHCR `ghcr.io/damesene/fdash`, pushed only on publish) and
    `desktop-v0.1.0` (Electron, Linux, macOS, Windows experimental, unsigned). Before it, remind
