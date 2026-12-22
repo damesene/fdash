@@ -63,7 +63,9 @@ export function StripTab(props: StripTabProps) {
         "coarse:h-strip coarse:items-center",
         "coarse:before:absolute coarse:before:inset-x-0 coarse:before:bottom-0 coarse:before:top-[calc((var(--fd-strip-height)-var(--fd-control-height))/2)] coarse:before:-z-1 coarse:before:rounded-t-md coarse:before:border coarse:before:border-b-0 coarse:before:border-transparent",
         selected && "coarse:before:border-tab-border coarse:before:bg-tab-active-bg",
-        current && "coarse:before:bg-tab-current-bg coarse:before:shadow-(--fd-tab-accent-line)",
+        // The phone's path row is never accent-tinted (one panel), so the shown tab keeps the path
+        // row's colour to join it and shows only the accent line.
+        current && "coarse:before:shadow-(--fd-tab-accent-line)",
       )}
     >
       {/* A roving item of the strip: the tab stop's tab has `tabIndex` 0, the others -1. */}
