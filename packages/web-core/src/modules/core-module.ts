@@ -9,8 +9,9 @@
  * The keymap and action bar shapes are written out here instead of imported from `keymap/` and
  * `commands/action-bar-order.ts`, which read the registry: the module types stay free of cycles.
  */
-import type { JobDto } from "@fdash/contracts";
+import type { JobDto, PluginDto } from "@fdash/contracts";
 import type { BrowseContext } from "../commands/browse-context.ts";
+import type { CommandGroup } from "../commands/command-group.ts";
 import type { CommandIcon } from "../commands/command-icons.ts";
 import type { Command } from "../commands/command-registry.ts";
 
@@ -57,6 +58,12 @@ export interface JobActionContribution {
   readonly card?: boolean;
 }
 
+/**
+ * Groups for the enabled plugins' commands, by the command id a plugin declares
+ * (`checksum.sha256`): menus list a group of two or more as a submenu, flat lists prefix the title.
+ */
+export type PluginCommandGroups = (plugins: readonly PluginDto[]) => ReadonlyMap<string, CommandGroup>;
+
 export interface CoreModule {
   /** The module's id, the name of its folder and of its registry entry. */
   readonly id: string;
@@ -65,6 +72,7 @@ export interface CoreModule {
   readonly actionBar?: readonly ActionBarContribution[];
   readonly menus?: readonly MenuContribution[];
   readonly jobActions?: readonly JobActionContribution[];
+  readonly pluginCommandGroups?: PluginCommandGroups;
   /**
    * The module's commands, built for the services the app's half of the module passes (each module
    * names its own; `never` here so any factory fits). Lists of every command (icons, the shortcuts

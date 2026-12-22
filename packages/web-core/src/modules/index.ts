@@ -4,12 +4,14 @@
  */
 export * from "./bookmarks/index.ts";
 export * from "./clear-finished/index.ts";
+export * from "./command-categories/index.ts";
 export type {
   ActionBarContribution,
   CoreModule,
   JobActionContribution,
   MenuContribution,
   ModuleEntry,
+  PluginCommandGroups,
 } from "./core-module.ts";
 export * from "./filter/index.ts";
 export * from "./job-times/index.ts";

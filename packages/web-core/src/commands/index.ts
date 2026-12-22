@@ -14,6 +14,7 @@ export * from "./action-bar-plugins.ts";
 export { type BarBadge, type BarItem, functionKeyItems } from "./bar-items.ts";
 export { BROWSE_COMMANDS } from "./browse-commands.ts";
 export type { BrowseContext } from "./browse-context.ts";
+export type { CommandGroup } from "./command-group.ts";
 export * from "./command-icons.ts";
 export {
   type CommandLook,
@@ -32,6 +33,7 @@ export {
   type FileContext,
   type TargetRequest,
 } from "./file-commands.ts";
+export { groupedTitle } from "./grouped-title.ts";
 export {
   actionBarItems,
   type CommandMenuKind,

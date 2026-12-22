@@ -182,11 +182,6 @@ export const EN = {
     /** The back row of a submenu a phone's menu sheet drilled into (its accessible name). */
     backFrom: "Back from {{name}}",
   },
-  /** fdash's well-known categories of plugin commands, the submenus they are listed in. */
-  commandCategories: {
-    archive: "Archive",
-    checksum: "Checksums",
-  },
   actionBar: {
     label: "Actions",
     done: "Done",

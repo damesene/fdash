@@ -100,7 +100,7 @@ export function menuState(
     isEnabled: (id) => registry.isEnabled(id, context),
     lookOf: (id) => commandLook(registry.get(id), id, lookup),
     pluginCommandIds: pluginMenuCommandIds(registry.all()),
-    categoryOf: (id) => registry.get(id)?.category,
+    groupOf: (id) => registry.get(id)?.group,
   };
 }
 
@@ -133,7 +133,7 @@ export function menuItems(
     entry.kind === "command"
       ? item(entry)
       : {
-          id: `category:${entry.id}`,
+          id: `group:${entry.id}`,
           label: lookTitle(t, entry.look),
           icon: iconOf(entry.look),
           children: entry.children.map(item),

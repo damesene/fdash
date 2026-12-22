@@ -7,6 +7,7 @@
 import { isModuleEnabled } from "@fdash/web-core";
 import { BOOKMARKS_WEB_MODULE } from "./bookmarks/index.ts";
 import { CLEAR_FINISHED_WEB_MODULE } from "./clear-finished/index.ts";
+import { COMMAND_CATEGORIES_WEB_MODULE } from "./command-categories/index.ts";
 import { FILTER_WEB_MODULE } from "./filter/index.ts";
 import { JOB_TIMES_WEB_MODULE } from "./job-times/index.ts";
 import { RETRY_WEB_MODULE } from "./retry/index.ts";
@@ -20,6 +21,7 @@ const WEB_MODULES: Readonly<Record<string, WebModule>> = {
   "job-times": JOB_TIMES_WEB_MODULE,
   "clear-finished": CLEAR_FINISHED_WEB_MODULE,
   retry: RETRY_WEB_MODULE,
+  "command-categories": COMMAND_CATEGORIES_WEB_MODULE,
 };
 
 /** The modules that run: registered here and switched on in web-core. */

@@ -19,6 +19,7 @@ describe("the type-to-filter module", () => {
       actionBar: [],
       menus: [],
       jobActions: [],
+      pluginCommandGroups: [],
     });
   });
 });

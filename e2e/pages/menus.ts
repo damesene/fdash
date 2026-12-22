@@ -217,6 +217,44 @@ export class CommandMenus {
   }
 
   /**
+   * Runs the plugin command `item` wherever the menu `title` lists it: in the menu itself, or in
+   * one of its submenus (a command group a feature module may put it in), opened with the mouse
+   * over it or a tap. Specs that only run a plugin command stay independent of the grouping.
+   */
+  async choosePluginCommand(title: string, item: string, how: "hover" | "tap" = "hover"): Promise<void> {
+    await this.expectOpen(title);
+    const menu = this.named(title);
+    if ((await menu.getByRole("menuitem", { name: item, exact: true }).count()) > 0) {
+      await this.choose(title, item);
+      return;
+    }
+    const names = await menu
+      .getByRole("menuitem")
+      .evaluateAll((elements: { getAttribute(name: string): string | null }[]) =>
+        elements
+          .filter((element) => element.getAttribute("aria-haspopup") === "menu")
+          .map((element) => element.getAttribute("aria-label") ?? ""),
+      );
+    for (const group of names) {
+      await this.openSubmenu(title, group, how);
+      const items = await this.named(group)
+        .getByRole("menuitem")
+        .evaluateAll((elements: { getAttribute(name: string): string | null }[]) =>
+          elements.map((element) => element.getAttribute("aria-label") ?? ""),
+        );
+      if (items.includes(item)) {
+        await this.choose(group, item);
+        return;
+      }
+      if (how === "tap") {
+        await this.backRow(group).tap();
+        await this.expectClosed(group);
+      } else await this.closeSubmenuWithLeftArrow(group, items[0] ?? "");
+    }
+    throw new Error(`The menu "${title}" lists no "${item}"`);
+  }
+
+  /**
    * The submenu `title` is a flyout beside its parent menu (left or right of it, overlapping its
    * top and bottom range) and inside the window.
    */

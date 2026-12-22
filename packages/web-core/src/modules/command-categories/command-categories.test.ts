@@ -1,12 +1,14 @@
 import type { PluginDto } from "@fdash/contracts";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_ACTION_BAR_ORDER } from "../../commands/action-bar-order.ts";
+import type { CommandGroup } from "../../commands/command-group.ts";
 import type { CommandLook } from "../../commands/command-look.ts";
+import { groupedTitle } from "../../commands/grouped-title.ts";
 import { FILE_MENU_COMMAND_IDS, type MenuEntry, type MenuState, menuEntries } from "../../commands/menus.ts";
 import { pluginCommandId } from "../../commands/plugin-command-id.ts";
 import { pluginCommands } from "../../plugins/plugin-commands.ts";
-import { categorizedTitle } from "./categorized-title.ts";
-import { type CommandCategory, pluginCategories } from "./command-category.ts";
+import { ENABLED_MODULES } from "../registry.ts";
+import { categoryGroups, pluginCategories } from "./command-category.ts";
 
 type CommandDto = PluginDto["commands"][number];
 
@@ -67,7 +69,7 @@ function fileMenu(
           };
     },
     pluginCommandIds: [...commands.keys()],
-    categoryOf: (id) => commands.get(id)?.category,
+    groupOf: (id) => commands.get(id)?.group,
     titleOf: (look) => look.title ?? `t:${look.titleKey}`,
   };
   return menuEntries("file", state, () => []);
@@ -119,7 +121,7 @@ describe("command categories in menus (owner decision 2026-12-21)", () => {
         isEnabled: () => true,
         lookOf: (id) => ({ titleKey: id, title: id, icon: "command", fromPlugin: true }),
         pluginCommandIds: commands.map((each) => each.id),
-        categoryOf: (id) => commands.find((each) => each.id === id)?.category,
+        groupOf: (id) => commands.find((each) => each.id === id)?.group,
       },
       (id) => (id === pluginCommandId("archive-zip.unpack-here") ? ["Alt+F9"] : []),
     );
@@ -199,7 +201,7 @@ describe("which declaration names a category", () => {
       media("zeta", "Zeta media"),
       media("alpha", "Alpha media", "<svg a/>"),
     ]);
-    expect(categories.get("media")).toEqual<CommandCategory>({
+    expect(categories.get("media")).toEqual<CommandGroup>({
       id: "media",
       look: {
         titleKey: "media",
@@ -213,7 +215,7 @@ describe("which declaration names a category", () => {
       media("zeta", "Zeta media"),
       { ...media("alpha", "Alpha media"), status: "disabled" },
     ]);
-    expect(commands.map((each) => each.category?.look.title)).toEqual(["Zeta media"]);
+    expect(commands.map((each) => each.group?.look.title)).toEqual(["Zeta media"]);
   });
 
   it("titles a category nobody declares from its id", () => {
@@ -226,8 +228,15 @@ describe("which declaration names a category", () => {
     });
   });
 
-  it("gives no command a category while the feature is off", () => {
-    expect(pluginCategories([ZIP, CHECKSUM], { enabled: false }).size).toBe(0);
+  it("groups the commands while the module is on, and none without it", () => {
+    expect(ENABLED_MODULES.pluginCommandGroups).toContain(categoryGroups);
+    expect(pluginCommands([ZIP, CHECKSUM], []).map((each) => each.group)).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ]);
   });
 });
 
@@ -235,9 +244,9 @@ describe("flat lists of every command", () => {
   it("show 'Category › Title' for a command in a category, else the title", () => {
     const [unpack] = pluginCommands([ZIP]);
     const translate = (key: string) => (key === "commandCategories.archive" ? "Archive" : key);
-    expect(categorizedTitle(translate, unpack, "x")).toBe("Archive › Unpack");
+    expect(groupedTitle(translate, unpack, "x")).toBe("Archive › Unpack");
     const [zap] = pluginCommands([TOOLS]);
-    expect(categorizedTitle(translate, zap, "x")).toBe("Zap");
-    expect(categorizedTitle(translate, undefined, "gone")).toBe("gone");
+    expect(groupedTitle(translate, zap, "x")).toBe("Zap");
+    expect(groupedTitle(translate, undefined, "gone")).toBe("gone");
   });
 });

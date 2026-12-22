@@ -4,9 +4,9 @@ import {
   activeTab,
   allTabs,
   type CommandRegistry,
-  categorizedTitle,
   commandTitle,
   type DeviceSettings,
+  groupedTitle,
   type Keymap,
   pluginBarCommandIds,
   type SelectionInfo,
@@ -166,7 +166,7 @@ export function ShellDialogs(props: ShellDialogsProps) {
         <ShortcutsDialog
           commands={props.registry
             .all()
-            .map((command) => ({ id: command.id, title: categorizedTitle(t, command, command.id) }))}
+            .map((command) => ({ id: command.id, title: groupedTitle(t, command, command.id) }))}
           keymap={props.settings.keymap}
           saving={props.saving}
           onClose={dialogs.closeShortcuts}

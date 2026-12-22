@@ -41,7 +41,8 @@ switched off or removed without touching the rest (AGENTS.md "Features are modul
   optionally only while they can run), job actions (`jobActions`: a command on one job, with the
   keys of its text and name; its `lead` is the glyph at the start of the tile of a job it applies
   to where the core puts none, `card` a button on the job's outcome card before the core's; read by
-  `jobTile` and `JOB_CARD_COMMAND_IDS`) and a command factory. A command on one of a module's own
+  `jobTile` and `JOB_CARD_COMMAND_IDS`), groups of plugin commands (`pluginCommandGroups`, read
+  by `pluginCommands`; menus show a group as a submenu) and a command factory. A command on one of a module's own
   items gets it as the generic `targetItem` (an id the module chooses); a job action gets its job as
   `targetJobId`. Only enabled modules contribute
   (`ENABLED_MODULES`); the app's half runs only while web-core enables it (`isModuleEnabled`).
@@ -108,6 +109,9 @@ switched off or removed without touching the rest (AGENTS.md "Features are modul
   (`resumeJob` for an interrupted job, else `retryJob`, through `host.client`, then
   `host.reloadJobs`; a failure goes to the status line). The core's `JobActionKind` has no `retry`
   any more.
+- Command categories (`command-categories`): assigns plugin commands to groups through
+  `pluginCommandGroups` (see "Command categories" under plugins); its app half holds only the
+  well-known titles.
 
 ## Processes
 
@@ -274,16 +278,18 @@ The coordinators that drive this arrive with jobs (M3) and plugins (M5).
   (well-known ids `WELL_KNOWN_COMMAND_CATEGORIES` win, then the first declaration by plugin id,
   else a title made from the id): the discovery logs its warnings (clashes, undeclared ids) and
   `GET /plugins` carries `category` and `categories` (icons sanitised like command icons). The web
-  side is one feature folder, `web-core/src/features/command-categories/`: `feature.ts` (the switch
-  `COMMAND_CATEGORIES_FEATURE.enabled`), `well-known.ts` (translated titles and icons of the
-  well-known ids), `command-category.ts` (`pluginCategories`, called once in
-  `plugins/plugin-commands.ts`, which puts `Command.category` on each plugin command),
-  `group-by-category.ts` (called once in `commands/menus.ts`: `menuEntries` returns the core's
-  commands, then the plugins' entries after `separatorBefore`, sorted by title; a category with two
-  or more commands is a `MenuSubmenuEntry` with `children`, one with a single command shows it
-  inline) and `categorized-title.ts` ("Category › Title" on the shortcuts page). Switched off, no
-  command gets a category and menus list plugin commands flat; removing it means deleting the
-  folder, `Command.category` and the two call sites. ui-kit `Menu` draws a `MenuItem` with
+  side is the feature module `command-categories` ("Features are modules"): web-core
+  `modules/command-categories/` holds `well-known.ts` (titles and icons of the well-known ids) and
+  `command-category.ts` (`pluginCategories`; `categoryGroups`, the module's `pluginCommandGroups`),
+  apps/web `modules/command-categories/` the well-known titles. The core offers generic command
+  groups: `CommandGroup { id, look }`, a module contribution `pluginCommandGroups` (groups by the
+  command id a plugin declares; `pluginCommands` puts `Command.group` on each plugin command, the
+  first module's group winning), `groupEntries` (`commands/group-entries.ts`, called once in
+  `menuEntries`: the core's commands, then the plugins' entries after `separatorBefore`, sorted by
+  title; a group with two or more commands is a `MenuSubmenuEntry` with `children`, one with a
+  single command shows it inline) and `groupedTitle` ("Group › Title" on the shortcuts page).
+  Without the module no command has a group and menus list plugin commands flat, sorted by title.
+  ui-kit `Menu` draws a `MenuItem` with
   `children` as a submenu: a Radix popover flyout beside the item on fine input
   (`menu-submenu.tsx`: hover, Right Arrow or Enter opens it, Left Arrow or Escape closes it), a
   drill-down in the sheet on coarse input (`menu-drill.tsx`: a "‹ <submenu>" back row, a Back

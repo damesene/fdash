@@ -8,12 +8,14 @@ import type { BrowseContext } from "../commands/browse-context.ts";
 import type { Command } from "../commands/command-registry.ts";
 import { BOOKMARKS_MODULE } from "./bookmarks/index.ts";
 import { CLEAR_FINISHED_MODULE } from "./clear-finished/index.ts";
+import { COMMAND_CATEGORIES_MODULE } from "./command-categories/index.ts";
 import type {
   ActionBarContribution,
   CoreModule,
   JobActionContribution,
   MenuContribution,
   ModuleEntry,
+  PluginCommandGroups,
 } from "./core-module.ts";
 import { FILTER_MODULE } from "./filter/index.ts";
 import { JOB_TIMES_MODULE } from "./job-times/index.ts";
@@ -27,6 +29,7 @@ export const MODULE_REGISTRY: Readonly<Record<string, ModuleEntry>> = {
   "job-times": { module: JOB_TIMES_MODULE, enabled: true },
   "clear-finished": { module: CLEAR_FINISHED_MODULE, enabled: true },
   retry: { module: RETRY_MODULE, enabled: true },
+  "command-categories": { module: COMMAND_CATEGORIES_MODULE, enabled: true },
 };
 
 /** What the enabled modules of a registry contribute together. */
@@ -37,6 +40,7 @@ export interface ComposedModules {
   readonly actionBar: readonly ActionBarContribution[];
   readonly menus: readonly MenuContribution[];
   readonly jobActions: readonly JobActionContribution[];
+  readonly pluginCommandGroups: readonly PluginCommandGroups[];
 }
 
 export function composeModules(registry: Readonly<Record<string, ModuleEntry>>): ComposedModules {
@@ -52,6 +56,9 @@ export function composeModules(registry: Readonly<Record<string, ModuleEntry>>):
     actionBar: enabled.flatMap((module) => module.actionBar ?? []),
     menus: enabled.flatMap((module) => module.menus ?? []),
     jobActions: enabled.flatMap((module) => module.jobActions ?? []),
+    pluginCommandGroups: enabled.flatMap((module) =>
+      module.pluginCommandGroups === undefined ? [] : [module.pluginCommandGroups],
+    ),
   };
 }
 

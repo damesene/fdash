@@ -33,6 +33,7 @@ describe("the module registry", () => {
       actionBar: PROBE.actionBar,
       menus: [],
       jobActions: [],
+      pluginCommandGroups: [],
     });
     const off = composeModules({
       probe: { module: PROBE, enabled: false },
@@ -40,7 +41,14 @@ describe("the module registry", () => {
         Object.entries(MODULE_REGISTRY).map(([name, entry]) => [name, { ...entry, enabled: false }]),
       ),
     });
-    expect(off).toEqual({ ids: [], keymap: {}, actionBar: [], menus: [], jobActions: [] });
+    expect(off).toEqual({
+      ids: [],
+      keymap: {},
+      actionBar: [],
+      menus: [],
+      jobActions: [],
+      pluginCommandGroups: [],
+    });
     expect(DEFAULT_DESKTOP_KEYMAP["probe.run"]).toBeUndefined();
   });
 
