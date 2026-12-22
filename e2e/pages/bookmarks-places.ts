@@ -131,7 +131,7 @@ async function shownHotlist(page: Page, app: FdashApp): Promise<BookmarkHotlist>
 
 /**
  * "Manage bookmarks…" of the shown path row's hotlist: the places view, a dialog in the dual layout,
- * on a phone the full-screen first page of the pager, never a dialog (owner decision 2026-12-21).
+ * on a phone the places drawer (owner decision 2026-12-22).
  */
 export async function manageBookmarks(page: Page, app: FdashApp): Promise<BookmarkRows> {
   const hotlist = await shownHotlist(page, app);

@@ -1,4 +1,4 @@
-import type { RootDto, VfsPathDto } from "@fdash-app/contracts";
+import type { RootDto } from "@fdash-app/contracts";
 import { cn } from "@fdash-app/ui-kit";
 import {
   activeTab,
@@ -6,7 +6,6 @@ import {
   findTab,
   type ListingNarrowing,
   type Page,
-  type PagerView,
   pages,
   type TabLocation,
   type TabState,
@@ -19,13 +18,11 @@ import { useTouchGestures } from "../../../features/gestures/use-touch-gestures.
 import type { PanelView } from "../../../features/panel/use-panel-view.ts";
 import type { ListGestureListener, ListOverlayProps } from "../../../modules/index.ts";
 import { type Formats, type ListEvents, TabPathBar } from "../../panel-parts.tsx";
-import { PlacesView } from "../../places-view.tsx";
-import { Pager } from "./pager.tsx";
+import { type DrawerFinger, Pager } from "./pager.tsx";
 import { NeighbourTab, PAGE, pageKey, ShownTab } from "./single-pages.tsx";
 
 export interface SingleWorkspaceProps {
   readonly workspace: WorkspaceState;
-  readonly pagerView: PagerView;
   /** The listing of the shown tab (the active panel's active tab). */
   readonly view: PanelView;
   readonly roots: readonly RootDto[];
@@ -39,7 +36,7 @@ export interface SingleWorkspaceProps {
   readonly onNavigate: (location: TabLocation) => void;
   readonly onSubmitPath: (text: string) => void;
   readonly onPathDone: () => void;
-  /** The pager came to rest on page `index` of `pages(workspace, pagerView)`. */
+  /** The pager came to rest on page `index` of `pages(workspace)`. */
   readonly onSnap: (index: number) => void;
   /** Opens the path menu (a long-press on the path, or its ⋮ button, at `anchor`). */
   readonly onPathMenu: (anchor?: HTMLElement) => void;
@@ -53,15 +50,15 @@ export interface SingleWorkspaceProps {
   readonly listOverlay: (props: ListOverlayProps) => ReactNode;
   /** Whether a horizontal swipe may page now, given whether items are dragged. */
   readonly canSwipe: (dragging: boolean) => boolean;
-  readonly onOpenFolder: (path: VfsPathDto) => void;
-  /** What feature modules add to the places page (the bookmarks). */
-  readonly placesSections: ReactNode;
+  /** A swipe to the right that pulls in the places drawer (on the first tab, or from the edge). */
+  readonly drawer: DrawerFinger;
   readonly viewportWidth: () => number;
 }
 
 /**
  * The workspace of the single layout (brief 11.2, 11.7): the shown tab's path bar, its tabs as
- * horizontally paged views with the phantom places and "New tab" pages. The header with the
+ * horizontally paged views with the phantom "New tab" page. The places drawer slides over it
+ * (`PlacesDrawer`); a swipe here may pull it in. The header with the
  * tab strip (`PhoneTabs`), the jobs row, the status line and the action bar belong to `SingleLayout`.
  */
 export function SingleWorkspace(props: SingleWorkspaceProps) {
@@ -77,16 +74,9 @@ export function SingleWorkspace(props: SingleWorkspaceProps) {
   const { dragging } = useDropState();
   useTouchGestures(pathArea, { viewportWidth: props.viewportWidth, onLongPress: () => props.onPathMenu() });
 
-  const all = pages(workspace, props.pagerView);
-  const current = currentPageIndex(workspace, props.pagerView);
+  const all = pages(workspace);
+  const current = currentPageIndex(workspace);
   const renderPage = (page: Page, index: number) => {
-    if (page.kind === "places") {
-      return (
-        <section aria-label={t("single.placesPage")} className={PAGE}>
-          <PlacesView roots={props.roots} onOpen={props.onOpenFolder} sections={props.placesSections} />
-        </section>
-      );
-    }
     if (page.kind === "newTab") {
       return (
         <div
@@ -148,6 +138,7 @@ export function SingleWorkspace(props: SingleWorkspaceProps) {
             onEnd: props.listGesture.end,
           }}
           onSnap={props.onSnap}
+          drawer={props.drawer}
         />
       </div>
     </div>

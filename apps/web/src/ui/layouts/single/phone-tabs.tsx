@@ -9,8 +9,8 @@ import { stripTabs } from "../../strip-tabs.ts";
 
 export interface PhoneTabsProps {
   readonly workspace: WorkspaceState;
-  /** The phantom "Bookmarks" page is shown: no tab is selected. */
-  readonly placesShown: boolean;
+  /** The places drawer ("Bookmarks") is open over the shown tab: no tab is selected. */
+  readonly placesOpen: boolean;
   readonly roots: readonly RootDto[];
   readonly onActivateTab: (tabId: string) => void;
   readonly onNewTab: () => void;
@@ -59,7 +59,7 @@ export function PhoneTabs(props: PhoneTabsProps) {
       <TabStrip
         label={t("single.tabs")}
         tabs={tabs}
-        activeTabId={props.placesShown ? "" : activeTab(workspace).id}
+        activeTabId={props.placesOpen ? "" : activeTab(workspace).id}
         panelActive
         lockedLabel={t("panel.locked")}
         newTabLabel={t("panel.newTab")}

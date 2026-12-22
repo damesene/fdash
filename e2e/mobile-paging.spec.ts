@@ -48,7 +48,7 @@ test("pages between tabs by swiping and renders only the shown tab and its neigh
   await single.expectFolder("src");
 });
 
-test("swiping past the last tab opens a new tab in the current folder; before the first one shows the Bookmarks page", async ({
+test("swiping past the last tab opens a new tab in the current folder; before the first one opens the places drawer", async ({
   page,
 }) => {
   const app = new FdashApp(page);
@@ -72,10 +72,11 @@ test("swiping past the last tab opens a new tab in the current folder; before th
   await single.swipeRight();
   await expect(single.tabs).toHaveCount(3);
   await single.swipeRight();
-  // The phantom "Bookmarks" page: roots, bookmarks and saved tab sets.
-  await single.placesPage.expectGroup("Roots", ["media", "archive", "work"]);
-  await expect(single.activeTab).toHaveCount(0);
-  await single.placesPage.open("Roots", "work");
+  // No page before the first tab: the places drawer ("Bookmarks") slides over it, with the roots,
+  // bookmarks and saved tab sets.
+  await single.places.expectOpen(true);
+  await single.places.list.expectGroup("Roots", ["media", "archive", "work"]);
+  await single.places.list.open("Roots", "work");
   await single.expectFolder("work");
   await expect(single.activeTab).toHaveAccessibleName("work");
   await expect(single.tabs).toHaveCount(3);

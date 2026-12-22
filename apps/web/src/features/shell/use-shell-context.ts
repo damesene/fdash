@@ -88,7 +88,7 @@ export interface ShellContextDeps {
   /** The user's home folder (settings), which Go home opens; `null` while none is set. */
   readonly homeFolder: VfsPathDto | null;
   readonly showPlaces: () => void;
-  readonly showPlacesPage: () => void;
+  readonly showPlacesDrawer: () => void;
   readonly settingsAvailable: boolean;
   readonly openSettings: () => void;
   readonly openAbout: () => void;
@@ -258,7 +258,7 @@ export function useShellContext(deps: ShellContextDeps) {
     setHome: (path) => deps.saveSettingsPatch({ homeFolder: path }, t("tabMenu.homeSet")),
     homeFolder: deps.homeFolder,
     showPlaces: deps.showPlaces,
-    showPlacesPage: deps.showPlacesPage,
+    showPlacesDrawer: deps.showPlacesDrawer,
     settingsAvailable: deps.settingsAvailable,
     openSettings: deps.openSettings,
     openAbout: deps.openAbout,

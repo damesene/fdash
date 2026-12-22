@@ -3,7 +3,7 @@ import {
   DIRECTION_LOCK_DISTANCE_PX,
   LONG_PRESS_MS,
 } from "../../packages/web-core/src/gestures/gesture-constants.ts";
-import { PlacesList } from "./menus.ts";
+import { PlacesDrawer } from "./places-drawer.ts";
 import { SingleLayoutChecks } from "./single-layout-checks.ts";
 import { SinglePager } from "./single-pager.ts";
 import { expectTabsStayWhenSwitching } from "./tab-edges.ts";
@@ -11,17 +11,20 @@ import { TabLooks } from "./tab-looks.ts";
 
 /**
  * The single layout (brief 11.7): one tab strip for both panels (in the header after the app menu,
- * owner decision 2026-12-21), the shown tab's path bar and list as paged views, the phantom pages,
- * the bottom action bar. Gestures are real touch input; the gestures on the pages themselves
+ * owner decision 2026-12-21), the shown tab's path bar and list as paged views, the phantom "New
+ * tab" page, the bottom action bar and the places drawer over them (`PlacesDrawer`). Gestures are real touch input; the gestures on the pages themselves
  * (paging, pull to refresh) are `SinglePager`'s.
  */
 export class SingleLayout extends SinglePager {
   /** Geometry checks: touch targets, rows, header, path bar and the order of the parts. */
   readonly checks: SingleLayoutChecks;
+  /** The places drawer ("Bookmarks") that slides over everything below the header. */
+  readonly places: PlacesDrawer;
 
   constructor(page: Page) {
     super(page);
     this.checks = new SingleLayoutChecks(page);
+    this.places = new PlacesDrawer(page, this.touch, this.activeTab);
   }
 
   get strip(): Locator {
@@ -78,6 +81,18 @@ export class SingleLayout extends SinglePager {
         }),
     );
     expect(seen).toEqual([name]);
+  }
+
+  /** The selected tab is the strip's tab at `index` (from 0), for tabs that share a name. */
+  async expectActiveTabAt(index: number): Promise<void> {
+    type Tab = { getAttribute(name: string): string | null };
+    await expect
+      .poll(async () =>
+        (
+          await this.tabs.evaluateAll((tabs: Tab[]) => tabs.map((tab) => tab.getAttribute("aria-selected")))
+        ).indexOf("true"),
+      )
+      .toBe(index);
   }
 
   /** Tapping the tab `name` makes it active without moving or resizing any tab. */
@@ -177,22 +192,6 @@ export class SingleLayout extends SinglePager {
   /** The phantom "+ New tab" page after the last tab. */
   get newTabPage(): Locator {
     return this.page.getByTestId("new-tab-page");
-  }
-
-  /** The phantom places page before the first tab (titled "Bookmarks"). */
-  get placesPage(): PlacesList {
-    return new PlacesList(this.main.getByRole("region", { name: "Bookmarks" }));
-  }
-
-  /** Whether the places page is in view at rest; while it is, no tab is active. */
-  async expectPlacesPageShown(shown: boolean): Promise<void> {
-    if (shown) {
-      await expect(this.placesPage.scope).toBeVisible();
-      await expect(this.activeTab).toHaveCount(0);
-      await this.expectSettled();
-    } else {
-      await expect(this.placesPage.scope).toBeHidden();
-    }
   }
 
   get actionBar(): Locator {

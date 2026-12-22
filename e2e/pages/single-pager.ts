@@ -53,9 +53,9 @@ export class SinglePager extends FileRows {
     return this.touch.pointOf(this.list, fx, fy);
   }
 
-  /** The page in view: the shown tab's list, or the "Bookmarks" page. */
+  /** The page in view: the shown tab's list (the places drawer slides over it, never in its place). */
   get #shownPage(): Locator {
-    return this.list.or(this.main.getByRole("region", { name: "Bookmarks" }));
+    return this.list;
   }
 
   /** Waits until the pages came to rest with one page exactly in view. */
@@ -153,8 +153,8 @@ export class SinglePager extends FileRows {
   }
 
   /**
-   * A swipe to the right starting in the left edge zone (the `edge-swipe` module brings in the
-   * "Bookmarks" page from any tab; from the first tab it is the left neighbour anyway).
+   * A swipe to the right starting in the left edge zone (the `edge-swipe` module pulls in the
+   * places drawer from any tab; from the first tab any swipe to the right does).
    */
   async swipeFromLeftEdge(): Promise<void> {
     await this.expectSettled();
@@ -194,24 +194,9 @@ export class SinglePager extends FileRows {
     await this.touch.swipe(from, to, 300, 16);
   }
 
-  /**
-   * Puts a finger down in the left edge zone and drags it slowly to the right by `fraction` of the
-   * screen width. Returns the left edge of the "Bookmarks" page while the finger is down (`null`
-   * when it is not drawn; the page is inert until it is in view) and a release that lifts it.
-   */
-  async dragFromLeftEdge(
-    fraction: number,
-  ): Promise<{ readonly bookmarksX: number | null; readonly release: () => Promise<void> }> {
-    await this.expectSettled();
-    const middle = await this.#listPoint(0.5, 0.5);
-    const width = this.page.viewportSize()?.width ?? 0;
-    const from = { x: LEFT_EDGE_SWIPE_PX / 2, y: middle.y };
-    const to = { x: from.x + width * fraction, y: middle.y };
-    await this.touch.press(from);
-    await this.touch.moveTo(from, to, 600, 12);
-    const drawn = this.main.getByRole("region", { name: "Bookmarks", includeHidden: true });
-    const box = (await drawn.count()) === 1 ? await drawn.boundingBox() : null;
-    return { bookmarksX: box === null ? null : box.x, release: () => this.touch.release(to) };
+  /** The height of the middle of the shown list, where gestures across it start. */
+  async listMiddleY(): Promise<number> {
+    return (await this.#listPoint(0.5, 0.5)).y;
   }
 
   /** Scrolls the shown list down by a vertical swipe starting in the left edge zone. */

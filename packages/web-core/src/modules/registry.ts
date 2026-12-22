@@ -12,10 +12,10 @@ import { COMMAND_CATEGORIES_MODULE } from "./command-categories/index.ts";
 import type {
   ActionBarContribution,
   CoreModule,
+  DrawerSwipe,
   JobActionContribution,
   MenuContribution,
   ModuleEntry,
-  PageSwipeTarget,
   PluginCommandGroups,
   WebManifestMembers,
 } from "./core-module.ts";
@@ -51,7 +51,7 @@ export interface ComposedModules {
   readonly menus: readonly MenuContribution[];
   readonly jobActions: readonly JobActionContribution[];
   readonly pluginCommandGroups: readonly PluginCommandGroups[];
-  readonly swipeTargets: readonly PageSwipeTarget[];
+  readonly drawerSwipes: readonly DrawerSwipe[];
   /** The members the modules add to the web app manifest, merged in module order. */
   readonly webManifest: WebManifestMembers;
 }
@@ -69,7 +69,7 @@ export function composeModules(registry: Readonly<Record<string, ModuleEntry>>):
     pluginCommandGroups: enabled.flatMap((module) =>
       module.pluginCommandGroups === undefined ? [] : [module.pluginCommandGroups],
     ),
-    swipeTargets: enabled.flatMap((module) => (module.swipeTarget === undefined ? [] : [module.swipeTarget])),
+    drawerSwipes: enabled.flatMap((module) => (module.drawerSwipe === undefined ? [] : [module.drawerSwipe])),
     webManifest: mergedManifest(enabled),
   };
 }

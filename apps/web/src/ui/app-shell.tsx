@@ -29,9 +29,9 @@ import { useTabsFollowRows } from "../features/panel/use-tabs-follow-rows.ts";
 import { useTabDefaultsSync } from "../features/settings/use-tab-defaults-sync.ts";
 import { useActionBar } from "../features/shell/use-action-bar.ts";
 import { useNavigation } from "../features/shell/use-navigation.ts";
-import { usePagerView } from "../features/shell/use-pager-view.ts";
 import { usePanelHandlers } from "../features/shell/use-panel-handlers.ts";
 import { usePanelSignals } from "../features/shell/use-panel-signals.ts";
+import { usePlacesDrawer } from "../features/shell/use-places-drawer.ts";
 import { useShellContext } from "../features/shell/use-shell-context.ts";
 import { useShellData } from "../features/shell/use-shell-data.ts";
 import { useShellDialogActions } from "../features/shell/use-shell-dialog-actions.ts";
@@ -93,7 +93,7 @@ export function AppShell({
   useTabsFollowRows(store, views, modules.narrowing);
   const pageSizes = useRef<[number, number]>([20, 20]);
   const tabDefaults = useTabDefaultsSync(store, settings, settingsQuery.data !== undefined);
-  const pager = usePagerView(shownTabId(workspace), navigation);
+  const places = usePlacesDrawer(shownTabId(workspace));
   const corner = useJobCorner(jobs, data.jobsLoaded, platform.now);
   const menus = useShellMenus(store, rowsRef);
   const [questions, setQuestions] = useState<QuestionState>(INITIAL_QUESTION_STATE);
@@ -143,7 +143,7 @@ export function AppShell({
     saveSettingsPatch: notices.saveSettingsPatch,
     homeFolder: settings.homeFolder ?? null,
     showPlaces: () => menus.setMenu({ kind: "places" }),
-    showPlacesPage: pager.showPlaces,
+    showPlacesDrawer: places.showPlaces,
     settingsAvailable: !settingsQuery.isError,
     openSettings: dialogs.openSettings,
     openAbout: dialogs.openAbout,
@@ -249,7 +249,7 @@ export function AppShell({
             listGesture: modules.listGesture,
             listOverlay: modules.listOverlay,
             signals,
-            pager,
+            places,
             listEvents,
             onLongPress: longPress,
             handlers: panels.handlers,

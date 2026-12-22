@@ -8,10 +8,10 @@ export * from "./command-categories/index.ts";
 export type {
   ActionBarContribution,
   CoreModule,
+  DrawerSwipe,
   JobActionContribution,
   MenuContribution,
   ModuleEntry,
-  PageSwipeTarget,
   PluginCommandGroups,
   WebManifestMembers,
 } from "./core-module.ts";
