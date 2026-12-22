@@ -47,6 +47,7 @@ function events(): FileActionEvents & { readonly log: string[] } {
     onAbandoned: (action) => void log.push(`abandoned ${action.kind}`),
     onFailed: (error) => void log.push(`failed ${error.message}`),
     onUploadBusy: () => void log.push("upload busy"),
+    onUploadTooLarge: (name, maxBytes) => void log.push(`upload too large ${name ?? "?"} ${maxBytes}`),
   };
 }
 
@@ -73,9 +74,12 @@ function uploadCore(
   options: {
     readonly create?: (body: CreateBody) => Promise<ClientResult<unknown>>;
     readonly send?: (index: number, file: UploadFile, signal: AbortSignal) => Promise<ClientResult<unknown>>;
+    /** The upload limit `GET /me` answers; without it `me` is never answered. */
+    readonly maxUploadFileBytes?: number;
   } = {},
 ) {
   const listeners = new Set<(signal: CoreSignal) => void>();
+  let meCalls = 0;
   const created: CreateBody[] = [];
   const sent: string[] = [];
   const client = {
@@ -90,6 +94,15 @@ function uploadCore(
       },
     ),
     cancelJob: vi.fn(async () => ({ ok: true, value: uploadJob("cancelled") })),
+    me: () => {
+      meCalls += 1;
+      const max = options.maxUploadFileBytes;
+      if (max === undefined) return new Promise(() => undefined);
+      return Promise.resolve({
+        ok: true,
+        value: { id: "owner", displayName: "Owner", limits: { maxUploadFileBytes: max } },
+      });
+    },
     subscribe: (listener: (signal: CoreSignal) => void) => {
       listeners.add(listener);
       return () => listeners.delete(listener);
@@ -98,7 +111,14 @@ function uploadCore(
   const emit = (message: unknown) => {
     for (const listener of listeners) listener({ type: "event", message } as CoreSignal);
   };
-  return { client: client as unknown as Partial<CoreClient>, created, sent, emit, listeners };
+  return {
+    client: client as unknown as Partial<CoreClient>,
+    created,
+    sent,
+    emit,
+    listeners,
+    meCalls: () => meCalls,
+  };
 }
 
 const exists = (files: number[]): Promise<ClientResult<unknown>> =>
@@ -306,6 +326,50 @@ describe("useFileActions", () => {
     act(() => result.current.resolveUploads("skip"));
     await waitFor(() => expect(core.sent).toEqual(["u1 0 d.txt"]));
     expect(core.created[1]?.files).toEqual([{ path: ["d.txt"], size: 1 }]);
+  });
+
+  it("refuses a file larger than the server's limit before anything is sent, naming it and the limit", async () => {
+    const core = uploadCore({ maxUploadFileBytes: 100 });
+    const log = events();
+    const picked = [
+      { name: "small.txt", size: 100 },
+      { name: "huge.iso", size: 101 },
+    ];
+    const { result } = renderHookWithApp(() => useFileActions(platform(picked), log), core.client);
+    // The limit comes with `GET /me`, asked when the hook starts; let its answer arrive.
+    await waitFor(() => expect(core.meCalls()).toBe(1));
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    await act(async () => result.current.request({ kind: "upload", dir: src }));
+    await waitFor(() => expect(log.log).toEqual(["upload too large huge.iso 100"]));
+    expect(core.created).toEqual([]);
+    expect(core.sent).toEqual([]);
+    expect(result.current.uploading).toBeNull();
+  });
+
+  it("says the server's limit when the server refuses a file too large", async () => {
+    const core = uploadCore({
+      create: () =>
+        Promise.resolve({
+          ok: false,
+          error: {
+            kind: "api",
+            code: "VALIDATION_ERROR",
+            message: "The file is larger than uploads allow",
+            details: { reason: "tooLarge", maxBytes: 50, index: 1 },
+          },
+        }),
+    });
+    const log = events();
+    const picked = [
+      { name: "a.txt", size: 1 },
+      { name: "b.bin", size: 60 },
+    ];
+    const { result } = renderHookWithApp(() => useFileActions(platform(picked), log), core.client);
+    await act(async () => result.current.request({ kind: "upload", dir: src }));
+    await waitFor(() => expect(log.log).toEqual(["upload too large b.bin 50"]));
+    expect(core.sent).toEqual([]);
   });
 
   it("stops sending at once when the job is cancelled, here or on another device", async () => {

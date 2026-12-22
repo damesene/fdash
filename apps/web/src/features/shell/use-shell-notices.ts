@@ -17,8 +17,10 @@ export function useShellNotices(options: {
   readonly clearSelection: () => void;
   readonly save: ReturnType<typeof useSaveSettings>;
   readonly now: () => number;
+  /** A size in the user's format (the upload limit). */
+  readonly size: (bytes: number) => string;
 }) {
-  const { t, clearSelection, save } = options;
+  const { t, clearSelection, save, size } = options;
   const status = useStatusMessages(options.now);
   const setNotice = status.post;
 
@@ -29,6 +31,13 @@ export function useShellNotices(options: {
       onUnreadable: (paths) =>
         setNotice(t("upload.unreadable", { count: paths.length, name: paths[0] ?? "" }), "error"),
       onUploadFailed: (error) => setNotice(t("upload.failed", { message: errorText(t, error) }), "error"),
+      onUploadTooLarge: (name, maxBytes) =>
+        setNotice(
+          name === undefined
+            ? t("upload.tooLargeAny", { limit: size(maxBytes) })
+            : t("upload.tooLarge", { name, limit: size(maxBytes) }),
+          "error",
+        ),
       onUploadBusy: () => setNotice(t("upload.busy")),
       onSubmitted: (action) => {
         if (action.kind === "transfer" || action.kind === "delete") clearSelection();
@@ -36,7 +45,7 @@ export function useShellNotices(options: {
       onAbandoned: () => setNotice(t("fileActions.abandoned")),
       onFailed: (error) => setNotice(t("drag.failed", { message: errorText(t, error) }), "error"),
     }),
-    [t, clearSelection, setNotice],
+    [t, clearSelection, setNotice, size],
   );
 
   const clipboardEvents: ClipboardEvents = {

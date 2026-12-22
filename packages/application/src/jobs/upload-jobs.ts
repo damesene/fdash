@@ -146,7 +146,7 @@ export class UploadJobs implements UploadScheduler {
     entry.inFlight = { index, abort };
     entry.lastActivity = this.#deps.clock.now();
     const dir = file.path.slice(0, -1).reduce((folder, segment) => folder.child(segment), entry.run.target);
-    return ok({ kind: "write", dir, name, conflictPolicy: entry.run.conflictPolicy });
+    return ok({ kind: "write", dir, name, conflictPolicy: entry.run.conflictPolicy, size: file.size });
   }
 
   fileProgress(id: JobId, index: number, bytes: number): void {

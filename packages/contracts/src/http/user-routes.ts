@@ -1,9 +1,9 @@
-import { UserSchema, UserSettingsPatchSchema, UserSettingsResponseSchema } from "../settings.ts";
+import { MeResponseSchema, UserSettingsPatchSchema, UserSettingsResponseSchema } from "../settings.ts";
 import type { RouteContract } from "./route.ts";
 
 /** The user and their settings (part of `routes`; features' data: `userDataRoutes`). */
 export const userRoutes = {
-  me: { method: "GET", path: "/me", response: UserSchema, mutating: false },
+  me: { method: "GET", path: "/me", response: MeResponseSchema, mutating: false },
   getSettings: { method: "GET", path: "/me/settings", response: UserSettingsResponseSchema, mutating: false },
   updateSettings: {
     method: "PATCH",

@@ -44,12 +44,17 @@ export interface StreamApi {
     input: RouteInput<Routes["upload"]>,
     data: ByteSource | undefined,
     signal: CancellationSignal,
+    sizeBytes: number | undefined,
   ): Promise<{ readonly outcome: ApiOutcome<EntryDto>; readonly replayed: boolean }>;
-  /** `PUT /jobs/:id/files/:index`: one file of an upload job (ADR-0029). */
+  /**
+   * `PUT /jobs/:id/files/:index`: one file of an upload job (ADR-0029). `sizeBytes` is the
+   * request's `Content-Length`, when it has one: it must be the file's announced size.
+   */
   sendUploadFile(
     input: RouteInput<Routes["sendUploadFile"]>,
     data: ByteSource | undefined,
     signal: CancellationSignal,
+    sizeBytes: number | undefined,
   ): Promise<ApiOutcome<{ job: JobDto }>>;
   /** `POST /plugins`: stages a package and answers what it asks for (OQ-4). */
   installPlugin(
@@ -78,15 +83,15 @@ export function createStreamApi(handlers: StreamHandlers, errors: ApiErrors): St
     },
     pluginAsset: async (input) => errors.outcome(await handlers.pluginAsset(input)),
     downloadJob: async (input) => errors.outcome(await handlers.downloadJob(input)),
-    upload: async (input, data, signal) => {
-      const { result, replayed } = await handlers.upload(input, data, signal);
+    upload: async (input, data, signal, sizeBytes) => {
+      const { result, replayed } = await handlers.upload(input, data, signal, sizeBytes);
       return {
         outcome: result.ok ? checked(routes.upload, result.value) : errors.outcome(result),
         replayed,
       };
     },
-    sendUploadFile: async (input, data, signal) => {
-      const result = await handlers.sendUploadFile(input, data, signal);
+    sendUploadFile: async (input, data, signal, sizeBytes) => {
+      const result = await handlers.sendUploadFile(input, data, signal, sizeBytes);
       return result.ok ? checked(routes.sendUploadFile, result.value) : errors.outcome(result);
     },
     installPlugin: async (input, data, sizeBytes) => {

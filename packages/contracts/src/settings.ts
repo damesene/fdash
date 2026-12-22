@@ -3,6 +3,15 @@ import { ConflictPolicySchema, IdSchema, VfsPathSchema } from "./common.ts";
 
 export const UserSchema = z.object({ id: IdSchema, displayName: z.string() });
 
+/**
+ * The caller and what the server allows them (`GET /me`, API 5.4.0): `maxUploadFileBytes` is
+ * `uploads.maxFileMegabytes`, so the web app refuses a larger file before sending it (m6-plan
+ * item 10); the server enforces it anyway.
+ */
+export const MeResponseSchema = UserSchema.extend({
+  limits: z.strictObject({ maxUploadFileBytes: z.int().positive() }),
+});
+
 /** Most commands one action bar list holds. */
 export const MAX_ACTION_BAR_ITEMS = 200;
 
@@ -70,5 +79,6 @@ export const UserSettingsPatchSchema = UserSettingsSchema.partial()
 export const MAX_TABS_PER_PANEL = 50;
 
 export type UserDto = z.infer<typeof UserSchema>;
+export type MeResponseDto = z.infer<typeof MeResponseSchema>;
 export type UserSettingsDto = z.infer<typeof UserSettingsSchema>;
 export type ActionBarOrderDto = z.infer<typeof ActionBarOrderSchema>;

@@ -26,6 +26,7 @@ function events(): FileActionEvents & { readonly log: string[] } {
     onAbandoned: (action) => void log.push(`abandoned ${action.kind}`),
     onFailed: (error) => void log.push(`failed ${error.message}`),
     onUploadBusy: () => void log.push("upload busy"),
+    onUploadTooLarge: (name, maxBytes) => void log.push(`upload too large ${name ?? "?"} ${maxBytes}`),
   };
 }
 

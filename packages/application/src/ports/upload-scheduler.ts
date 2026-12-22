@@ -18,6 +18,8 @@ export type UploadFileTicket =
       readonly dir: VfsPath;
       readonly name: EntryName;
       readonly conflictPolicy: UploadConflictPolicy;
+      /** The size the job announced for this file: exactly this many bytes must arrive. */
+      readonly size: number;
     }
   | { readonly kind: "received" };
 

@@ -105,7 +105,7 @@ export function AppShell({
     () => store.dispatch({ type: "select", names: [], mode: "replace" }),
     [store],
   );
-  const notices = useShellNotices({ t, clearSelection, save, now: platform.now });
+  const notices = useShellNotices({ t, clearSelection, save, now: platform.now, size: formatters.size });
   const clipboard = useClipboard(notices.clipboardEvents);
   const dialogs = useShellDialogActions({
     t,

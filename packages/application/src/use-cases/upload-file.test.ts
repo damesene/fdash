@@ -100,6 +100,53 @@ describe("UploadFile", () => {
     expect(await names(media)).toEqual(["a.txt", "dir"]);
   });
 
+  it("refuses an announced size over the limit before reading a byte", async () => {
+    const { media, upload } = setup();
+    let read = false;
+    async function* watched(): ByteSource {
+      read = true;
+      yield encodeUtf8("x");
+    }
+    const result = await upload.execute(OWNER_IDENTITY, {
+      dir: p("/media/up"),
+      name: name("big.bin"),
+      data: watched(),
+      conflict: "fail",
+      expectedBytes: 11,
+    });
+    expect(!result.ok && result.error).toMatchObject({ details: { reason: "tooLarge", maxBytes: 10 } });
+    expect(read).toBe(false);
+    expect(await names(media)).toEqual(["a.txt", "dir"]);
+  });
+
+  it("refuses bytes that run past or end short of the announced size, leaving nothing behind", async () => {
+    const { media, upload } = setup();
+    for (const parts of [["1234", "56"], ["12"]]) {
+      const result = await upload.execute(OWNER_IDENTITY, {
+        dir: p("/media/up"),
+        name: name("f.bin"),
+        data: bytes(...parts),
+        conflict: "fail",
+        expectedBytes: 4,
+      });
+      expect(!result.ok && result.error, parts.join()).toMatchObject({
+        code: "VALIDATION_ERROR",
+        details: { reason: "sizeMismatch", expectedBytes: 4 },
+      });
+    }
+    expect(await names(media)).toEqual(["a.txt", "dir"]);
+    unwrap(
+      await upload.execute(OWNER_IDENTITY, {
+        dir: p("/media/up"),
+        name: name("f.bin"),
+        data: bytes("12", "34"),
+        conflict: "fail",
+        expectedBytes: 4,
+      }),
+    );
+    expect(await text(media, "/media/up/f.bin")).toBe("1234");
+  });
+
   it("checks write access for the final name, also a renamed one", async () => {
     const access: AccessPolicy = {
       check: async (_identity, action, resource) =>

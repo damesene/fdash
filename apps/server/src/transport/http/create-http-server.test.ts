@@ -117,9 +117,18 @@ describe("HTTP transport", () => {
 
   it("resolves the identity for every request", async () => {
     const owner = await app.inject({ method: "GET", url: "/api/v1/me" });
-    expect(owner.json()).toEqual({ id: "owner", displayName: "Owner" });
+    expect(owner.json()).toMatchObject({ id: "owner", displayName: "Owner" });
     const bob = await app.inject({ method: "GET", url: "/api/v1/me", headers: { "x-test-user": "bob" } });
-    expect(bob.json()).toEqual({ id: "bob", displayName: "bob" });
+    expect(bob.json()).toMatchObject({ id: "bob", displayName: "bob" });
+  });
+
+  it("tells the caller the largest file an upload may send (m6-plan item 10)", async () => {
+    const me = await app.inject({ method: "GET", url: "/api/v1/me" });
+    expect(me.json()).toEqual({
+      id: "owner",
+      displayName: "Owner",
+      limits: { maxUploadFileBytes: 1024 * 1024 },
+    });
   });
 
   it("answers the health check without resolving an identity", async () => {
