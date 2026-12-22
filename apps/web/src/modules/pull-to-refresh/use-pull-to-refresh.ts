@@ -7,7 +7,7 @@ const START_TIMEOUT_MS = 1000;
  * The spinner spins at least this long, so a refresh served at once still shows a clear turn
  * instead of a tiny twitch that looks like a bug (owner 2026-12-22).
  */
-export const MIN_SPIN_MS = 1000;
+export const MIN_SPIN_MS = 500;
 
 export interface PullToRefresh {
   readonly indicator: PullIndicatorState;

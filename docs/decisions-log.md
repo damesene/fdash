@@ -598,7 +598,7 @@ Significant decisions get an ADR in `adr/` instead.
 - 2026-12-22: While the drawer slides out after closing, its scrim and panel take no touches, so a swipe or tap right after closing reaches the tab at once; a tap on the scrim itself closes the drawer on its click and never reaches a row under it.
 - 2026-12-22: Owner confirmed the brief edit of 11.7 items 2, 4 and 13: on a phone, places (Bookmarks) are a drawer over the tab, not a pager page.
 - 2026-12-22: Owner: letting go of a pull changes nothing at once: the refresh spin keeps the armed colour and size and spins on from the turn the finger gave it; a pull let go below the threshold slides back keeping its turn and muted colour.
-- 2026-12-22: Owner: the pull-to-refresh spinner spins at least 1 s (MIN_SPIN_MS), so a refresh served at once shows a clear turn instead of a twitch that looks like a bug.
+- 2026-12-22: Owner: the pull-to-refresh spinner spins at least 1 s (MIN_SPIN_MS; lowered to 500 ms by the owner the same day), so a refresh served at once shows a clear turn instead of a twitch that looks like a bug.
 - 2026-12-22: Renditions phase 1: the list asks every thumbnail at edge 128 (a 32 px icon at a pixel ratio of 4), so every density and screen shares one rendition per file.
 - 2026-12-22: Renditions phase 1: a probed file (no extension or an ambiguous one) is also asked for a rendition when thumbnails are on, since its probed type may be covered; the core answers `none` otherwise.
 - 2026-12-22: Renditions phase 1: the plugin's input limits (64 MiB, 24 MP) answer the plugin error `unsupported` (there is no "too large" code); the core caches it as a failure and the route answers 501.
