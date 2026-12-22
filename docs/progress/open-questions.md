@@ -251,3 +251,24 @@ recommendation with confidence, the default used if unanswered, and how hard it 
   resolver keeps the parameter, so A adds only storage and UI.
 - **Cost of change later:** low (a settings field with a migration and one dialog; no plugin
   contract change).
+
+## OQ-12: A viewer page that moves to another file (image viewer Next and Previous)
+
+- **What and why:** the built-in image viewer steps through the folder's images itself (it lists
+  the folder with `listDirectory` and reads each image through `file.url`). The frame protocol has
+  no way for a page to tell fdash which file it shows now, so the viewer dialog keeps the opened
+  file's name as its title, and the panel's cursor stays on that file when the viewer closes. The
+  page shows the current name and position in its own header.
+- **Options:**
+  - A. A frame RPC `viewer.showing { path }` (frame protocol 1, additive, capability `frame.v1`
+    unchanged or a new `frame.v1.showing`): the host checks the path is in the shown file's folder,
+    updates the dialog's title and, on close, puts the cursor on that file. Pros: the app and the
+    page agree; the cursor follows as in Total Commander's Lister. Cons: a contract change and the
+    viewer overlay must change the shown file without reloading the page.
+  - B. fdash drives Next and Previous (keys in the app, `file.show` to the page). Pros: the
+    order is the panel's own sort. Cons: every viewer must handle `file.show`; the keys must be
+    forwarded from the page.
+  - C. Leave it: the page's header names the file.
+- **Recommendation:** A, confidence medium.
+- **Default without an answer:** C (no contract change).
+- **Cost of change later:** low (an additive frame RPC and the overlay's state).

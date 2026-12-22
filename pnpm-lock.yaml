@@ -462,6 +462,12 @@ importers:
 
   plugins/file-types: {}
 
+  plugins/image-viewer:
+    dependencies:
+      '@fdash/plugin-sdk':
+        specifier: workspace:*
+        version: link:../../packages/plugin-sdk
+
   plugins/text-viewer:
     dependencies:
       '@fdash/plugin-sdk':

@@ -1,0 +1,52 @@
+import { writeMediaFiles } from "./fixtures/media-files.ts";
+import { expect, test } from "./fixtures/test.ts";
+import { FdashApp } from "./pages/fdash-app.ts";
+import { ImageViewerPage } from "./pages/image-viewer.ts";
+
+/**
+ * The built-in image viewer with a keyboard and a mouse (M5 L7): F3 shows an image fitted to the
+ * window (a small one at its own size), the keys and buttons zoom, and the arrows step through the
+ * folder's images in name order, stopping at its ends. Escape closes it.
+ */
+const IMAGES = "3";
+
+test("F3 shows an image fitted, steps through the folder's images and zooms", async ({ page }) => {
+  writeMediaFiles();
+  const app = new FdashApp(page);
+  await app.open();
+  await app.left.goTo("/work/media");
+  await app.left.cursorTo("a-red.png");
+  await app.left.list.press("F3");
+  await app.viewers.expectOpen("a-red.png", "Image viewer");
+  const viewer = new ImageViewerPage(page, "a-red.png");
+  await viewer.expectImage("a-red.png", 320, 200);
+  // A small image is never enlarged to fit.
+  await expect(viewer.zoom).toHaveText("Fit · 100 %");
+  await expect(viewer.position).toHaveText(`1 of ${IMAGES} · a-red.png`);
+  await expect(viewer.button("Previous image")).toBeDisabled();
+
+  await viewer.press("ArrowRight");
+  await viewer.expectImage("b-wide.png", 1600, 400);
+  await expect(viewer.position).toHaveText(`2 of ${IMAGES} · b-wide.png`);
+  await expect(viewer.zoom).toHaveText(/^Fit · \d+ %$/);
+  expect(await viewer.drawnWidth("b-wide.png")).toBeLessThan(1600);
+
+  await viewer.press("1");
+  await expect(viewer.zoom).toHaveText("100 %");
+  expect(await viewer.drawnWidth("b-wide.png")).toBe(1600);
+  await viewer.button("Zoom in").click();
+  await expect(viewer.zoom).toHaveText("150 %");
+  await viewer.button("Fit to window").click();
+  await expect(viewer.zoom).toHaveText(/^Fit · \d+ %$/);
+
+  await viewer.button("Next image").click();
+  await expect(viewer.position).toHaveText(`3 of ${IMAGES} · c-shape.svg`);
+  await expect(viewer.image("c-shape.svg")).toBeVisible();
+  await expect(viewer.button("Next image")).toBeDisabled();
+  await viewer.press("Home");
+  await expect(viewer.position).toHaveText(`1 of ${IMAGES} · a-red.png`);
+
+  await viewer.press("Escape");
+  await app.viewers.expectClosed("a-red.png");
+  await app.left.expectCursor("a-red.png");
+});

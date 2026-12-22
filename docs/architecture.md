@@ -502,6 +502,10 @@ Web side:
   announced keys and offers `call`, `fileUrl`, `onFile`, `onFocus` and `giveBackFocus`.
 - `plugins/text-viewer` is the first built-in viewer, a page only (no server entry): see
   decisions-log for its reading and decoding rules.
+- `plugins/image-viewer` is a page too: `<img>` from a capability URL, fit and zoom
+  (`src/zoom.ts`), pointer gestures (`src/gestures.ts`: swipe, drag, pinch; the picture area has
+  `touch-action: none`), and Next and Previous among the folder's images, which it lists itself
+  through `listDirectory` (`src/siblings.ts`). fdash's dialog keeps the opened file's title (OQ-12).
 
 File types and icons (OQ-7):
 
