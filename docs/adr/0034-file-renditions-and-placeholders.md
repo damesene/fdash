@@ -82,7 +82,10 @@ The core reads at most the first 8 KiB and evaluates the rules itself; no plugin
 when a file is opened (Enter, tap, F3, "Open with…") and in Info, and in the list only for visible
 rows whose extension is ambiguous or missing, in the same batch request as the placeholders. The
 result is cached under the same file identity key as renditions. A content match outranks an
-extension match; without a match the extension decides as today. The File types page shows the
+extension match; without a match the extension decides as today. The listing itself never reads file
+content, so a row with an ambiguous extension first shows a neutral file icon (not a guess that
+might flip from text to video) and gets its type icon when the batch answers, usually within the
+first moments of showing the folder; from the cache it is immediate. The File types page shows the
 content rules. Delivered with renditions phase 1; until then `.ts` stays with the text viewer.
 
 ## Alternatives considered
