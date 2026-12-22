@@ -182,6 +182,14 @@ The owner approved finishing M5 and M6 autonomously, in this order:
    bar settings reorder by `SortableList` handles (done); viewers report the file they show
    (OQ-12, C-117, done); the read-only "File types" page (OQ-11, done); the share target as a
    module (OQ-9 A, C-118, done). L8: the Wasm component loader (m5-plan item 24, ADR-0037, done 2026-12-22).
+   6a. Owner 2026-12-22, small UI items after the M5 review fixes: (1) the tab menu gets one entry "Tab sets…" under "Save tab set": a menu of the saved sets
+   (popup on fine input, sheet on coarse) where a tap on a set opens it (replaces the tabs of both
+   panels, keeps locked tabs, a message with Undo restores the previous tabs) and a trailing "+"
+   button on its row ("Add <name> to tabs") appends its tabs, skipping folders already open in the
+   panel. The places view uses the same row. The row's trailing action is a generic ui-kit `Menu`
+   item action and Undo a generic message action, not tab-set special cases; (2) "Go home" as an icon
+   button in the path bar next to the bookmark icon, opening the home folder set by "Set as home"
+   (disabled while none is set), with a key in the keymap.
 7. Renditions phase 1 (ADR-0034, owner 2026-12-22): rendition role, cache, ThumbHash placeholders,
    list thumbnails (device setting on or off), viewer use, built-in EXIF thumbnail plugin, and
    JPEG, PNG and WebP renditions at any bucket (owner 2026-12-22): first a half-day feasibility
