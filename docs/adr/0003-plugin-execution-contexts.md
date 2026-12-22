@@ -115,7 +115,14 @@ sandbox for plugin UI.
 ## Consequences
 
 - The permission model is defence in depth, not a security boundary against hostile code; the brief
-  treats installed plugins as trusted by the owner.
+  treats installed plugins as trusted by the owner. The Node documentation says the same: code can
+  bypass the model (for example `process._debugProcess`, or a worker started with empty `execArgv`
+  where `--allow-worker` is granted).
+- Note for later (owner 2026-12-22): a WebAssembly component plugin (ADR-0037) is a real boundary,
+  since it reaches nothing but the host functions the core imports into it (no files, network or
+  processes of its own). If fdash ever accepts plugins from authors the owner does not fully trust,
+  requiring them to be Wasm components (an "untrusted" install mode) is the path; see the backlog
+  in brief section 16.
 - Each enabled plugin costs one Node process while it is active. Lazy activation keeps unused
   plugins stopped, and idle shutdown (5 minutes by default) stops them again.
 
