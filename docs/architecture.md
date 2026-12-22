@@ -596,8 +596,11 @@ Web side:
   fdash only through `postMessage`: `Platform.connectFrame` (browser: `infrastructure/frame-channel.ts`)
   delivers only messages whose `event.source` is that frame's window, and web-core `FrameHost`
   validates each message (`FrameToHostSchema`), the params and results of each call (`FRAME_RPC`),
-  allows file calls only to plugins with `permissions.fs: "read"` and `invokeCommand` only for the
-  page's own plugin. `init` carries the theme (`FRAME_THEME_TOKENS`), the locale, the file and the
+  allows file calls only to plugins with `permissions.fs: "read"` and `invokeCommand` (fire and
+  forget, `null`, no arguments: M5-8) only for the page's own plugin. A frame's window object
+  survives a navigation, so the channel serves only the first document: `FrameHost` takes nothing
+  before `ready` and closes on a second `ready`, and `connectFrame` closes on the frame's second
+  `load` (M5-7). The SDK validates a call's params before posting it (M5-26). `init` carries the theme (`FRAME_THEME_TOKENS`), the locale, the file and the
   keys the app keeps (Escape and F3 close a viewer); file content comes from `file.url`
   (`CoreClient.pluginFileUrl`, an absolute capability URL).
 - `@fdash-app/plugin-sdk/web` `connect(window)` is the page's side: it says `ready`, accepts messages

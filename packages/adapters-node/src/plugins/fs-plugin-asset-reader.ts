@@ -1,5 +1,5 @@
 import { open, realpath, stat } from "node:fs/promises";
-import { join, relative, sep } from "node:path";
+import path, { join } from "node:path";
 import type { ByteSource, PluginAsset, PluginAssetReader } from "@fdash-app/application";
 import { type DomainError, domainError, err, ok, type Result } from "@fdash-app/domain";
 
@@ -20,8 +20,7 @@ export class FsPluginAssetReader implements PluginAssetReader {
     } catch {
       return missing;
     }
-    const inside = relative(base, real);
-    if (inside === "" || inside.startsWith(`..${sep}`) || inside === "..") return missing;
+    if (!isStrictlyInside(base, real)) return missing;
     try {
       const info = await stat(real);
       if (!info.isFile()) return missing;
@@ -30,6 +29,21 @@ export class FsPluginAssetReader implements PluginAssetReader {
       return missing;
     }
   }
+}
+
+/**
+ * Whether `target` lies below `base` (both resolved). `paths` is the platform's path module; on
+ * Windows a target on another drive gives an absolute relative path, which is outside too (M5-26).
+ */
+export function isStrictlyInside(
+  base: string,
+  target: string,
+  paths: Pick<typeof path, "relative" | "isAbsolute" | "sep"> = path,
+): boolean {
+  const inside = paths.relative(base, target);
+  return (
+    inside !== "" && inside !== ".." && !inside.startsWith(`..${paths.sep}`) && !paths.isAbsolute(inside)
+  );
 }
 
 /** The first `size` bytes of the file (the size announced to the client). */

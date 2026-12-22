@@ -20,6 +20,7 @@ export interface FrameCalls {
   listDirectory(path: VfsPathDto, cursor: string | undefined): Promise<FrameCallResult>;
   stat(path: VfsPathDto): Promise<FrameCallResult>;
   fileUrl(path: VfsPathDto): Promise<FrameCallResult>;
+  /** Runs the command on the shown file and answers `null` at once (fire and forget, M5-8). */
   invokeCommand(commandId: string): Promise<FrameCallResult>;
   openPath(path: VfsPathDto): Promise<FrameCallResult>;
   showMessage(level: "info" | "warning" | "error", text: string): Promise<FrameCallResult>;
@@ -61,10 +62,16 @@ const FILE_METHODS: ReadonlySet<FrameRpcMethod> = new Set(["listDirectory", "sta
  * the plugin's `permissions.fs`; `invokeCommand` reaches only the plugin's own commands;
  * `viewer.showing` is taken only from a viewer and only for a file of the folder it was opened in
  * (OQ-12). Keys are forwarded only when the app announced them in `init`.
+ *
+ * One page, one `ready`: nothing but `ready` is taken before it, and a second `ready` means the
+ * frame now shows another document (it navigated, perhaps to a third-party page a link led to), so
+ * the host closes and answers nothing more; a benign plugin's rights never pass to that page
+ * (M5-7). The app also closes the channel when the frame loads a second time.
  */
 export class FrameHost {
   readonly #deps: FrameHostDeps;
   #started = false;
+  #closed = false;
 
   constructor(deps: FrameHostDeps) {
     this.#deps = deps;
@@ -75,13 +82,24 @@ export class FrameHost {
     return this.#started;
   }
 
+  /** Whether the host stopped answering (a second `ready`). */
+  get closed(): boolean {
+    return this.#closed;
+  }
+
   /** A message from the frame's window; anything that is not a valid frame message is ignored. */
   receive(data: unknown): void {
+    if (this.#closed) return;
     const parsed = FrameToHostSchema.safeParse(data);
     if (!parsed.success) return;
     const message = parsed.data;
+    if (message.type !== "ready" && !this.#started) return;
     switch (message.type) {
       case "ready": {
+        if (this.#started) {
+          this.#closed = true;
+          return;
+        }
         this.#started = true;
         const { start } = this.#deps;
         this.#deps.post({
@@ -120,16 +138,17 @@ export class FrameHost {
 
   /** Sends the theme again (it changed). */
   theme(theme: Readonly<Record<string, string>>): void {
-    if (this.#started) this.#deps.post({ type: "theme", theme: { ...theme } });
+    if (this.#started && !this.#closed) this.#deps.post({ type: "theme", theme: { ...theme } });
   }
 
   /** Tells the page it has the focus now. */
   focusEntered(): void {
-    if (this.#started) this.#deps.post({ type: "focus.enter" });
+    if (this.#started && !this.#closed) this.#deps.post({ type: "focus.enter" });
   }
 
   async #call(id: number, method: FrameRpcMethod, params: unknown): Promise<void> {
     const answer = await this.#answer(method, params);
+    if (this.#closed) return;
     if (!answer.ok) {
       this.#deps.post({ type: "rpc.error", id, error: answer.error });
       return;

@@ -98,6 +98,22 @@ describe("connect", () => {
     await expect(refused).rejects.toBeInstanceOf(FrameCallError);
   });
 
+  // Both sides validate (brief 8.7, M5-26): a page's invalid call never reaches fdash.
+  it("refuses a call with invalid params without sending it", async () => {
+    const page = fakeWindow();
+    const connecting = connect(page.view);
+    page.fromParent(INIT);
+    const connected = await connecting;
+    const before = page.sent.length;
+    const invalid = { path: "a.txt" } as unknown as Parameters<typeof connected.call<"stat">>[1];
+    await expect(connected.call("stat", invalid)).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+    const withArgs = { commandId: "text-viewer.wrap", args: [1] } as unknown as { commandId: string };
+    await expect(connected.call("invokeCommand", withArgs)).rejects.toMatchObject({
+      code: "VALIDATION_ERROR",
+    });
+    expect(page.sent).toHaveLength(before);
+  });
+
   it("forwards only the keys fdash owns, and hands focus back", async () => {
     const page = fakeWindow();
     const connecting = connect(page.view);

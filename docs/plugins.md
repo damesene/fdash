@@ -411,6 +411,11 @@ await page.showing(otherPath); // viewer moved to another file of its folder
 await page.call("listDirectory", { path }); // also: stat, invokeCommand, openPath, showMessage
 ```
 
+`invokeCommand { commandId }` runs one of the plugin's own commands on the file the page shows,
+as a menu would, and answers `null` as soon as fdash took it: the command's outcome (a message, a
+plan to confirm, a job) shows in fdash, not in the page. The SDK checks every call's params before
+sending (a `FrameCallError` with `VALIDATION_ERROR` otherwise), and fdash checks them again.
+
 The calls (`FRAME_RPC`): `listDirectory`, `stat` and `file.url` (need `permissions.fs`),
 `invokeCommand` (the plugin's own commands), `openPath`, `showMessage`, and `viewer.showing`
 (capability `frame.viewer.showing`; `page.showing` resolves `false` when fdash does not offer
