@@ -110,7 +110,7 @@ export function useModules(
       focusList: (panel, options) => services.current?.focusList(panel, options),
       commandState: (commandId, extra) =>
         services.current?.commandState(commandId, extra) ?? { enabled: false, icon: iconOf(undefined) },
-      notify: (message, tone) => services.current?.notify(message, tone),
+      notify: (message, tone, action) => services.current?.notify(message, tone, action),
       newId: () => platform.newId(),
       client,
       jobs: () => services.current?.jobs() ?? [],
@@ -186,7 +186,7 @@ export interface ModuleShell {
   readonly run: (commandId: string, extra?: RunExtra) => void;
   readonly rowsRef: RefObject<readonly [readonly Row[], readonly Row[]]>;
   readonly focusList: (panel: PanelIndex) => void;
-  readonly notify: (message: string, tone?: "info" | "error") => void;
+  readonly notify: ModuleHost["notify"];
   /** The installed plugins (`usePlugins`). */
   readonly plugins: { readonly list: readonly PluginDto[] };
   /** Has the browser download a URL (`Platform.download`). */

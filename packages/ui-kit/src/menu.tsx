@@ -21,6 +21,11 @@ export interface MenuProps {
   readonly items: readonly MenuItem[];
   /** Runs an item; `onClose` is called first, so the menu is gone before the item runs. */
   readonly onSelect: (id: string) => void;
+  /**
+   * Runs an item's trailing button (`MenuItem.action`) with the action's id and the item's;
+   * `onClose` is called first, as for `onSelect`.
+   */
+  readonly onAction?: (actionId: string, itemId: string) => void;
   /** Escape, or a click outside: the owner closes the menu by unmounting it. */
   readonly onClose: () => void;
   /**
@@ -69,6 +74,7 @@ export function Menu({
   label,
   items,
   onSelect,
+  onAction,
   onClose,
   anchor,
   popupOnTouch = false,
@@ -79,14 +85,25 @@ export function Menu({
     onClose();
     onSelect(id);
   };
+  const actions =
+    onAction === undefined
+      ? {}
+      : {
+          onAction: (actionId: string, itemId: string) => {
+            onClose();
+            onAction(actionId, itemId);
+          },
+        };
   if (input === "coarse" && !(popupOnTouch && anchor !== undefined)) {
     return (
       <Sheet title={label} onClose={onClose}>
-        <DrillMenu label={label} items={items} onSelect={select} backLabel={backLabel} />
+        <DrillMenu label={label} items={items} onSelect={select} backLabel={backLabel} {...actions} />
       </Sheet>
     );
   }
-  const list = <MenuList label={label} items={items} onSelect={select} submenus={{ kind: "flyout" }} />;
+  const list = (
+    <MenuList label={label} items={items} onSelect={select} submenus={{ kind: "flyout" }} {...actions} />
+  );
   if (anchor === undefined) return <AtFocusedElement label={label} onClose={onClose} list={list} />;
   return (
     <MenuDropdown label={label} anchor={anchor} onClose={onClose}>

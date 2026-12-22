@@ -1,7 +1,8 @@
 /**
  * Commands of the tab menu and the path bar menu (brief 11.7 item 9, 11.5): close others,
  * duplicate, set as home and copy the folder's path (modules add entries, such as saving the
- * tabs as a set or bookmarking the folder). The tab menu acts on the active tab (a
+ * tabs as a set or bookmarking the folder), and Go home, which opens the folder set as home (the
+ * path bar's button, owner decision 2026-12-22). The tab menu acts on the active tab (a
  * long-press or right-click on a tab header activates it first). Calls that leave the model go
  * through the context.
  */
@@ -11,10 +12,13 @@ import { activeTab, canOpenTab, type PanelIndex } from "../workspace/workspace-s
 import type { BrowseContext } from "./browse-context.ts";
 import type { CommandIcon } from "./command-icons.ts";
 import type { Command } from "./command-registry.ts";
+import { navigateIn } from "./navigation.ts";
 
 export interface TabMenuContext extends BrowseContext {
   /** Makes `path` the user's home folder (settings). */
   readonly setHome: (path: VfsPathDto) => void;
+  /** The user's home folder (settings); `null` while none is set. */
+  readonly homeFolder: VfsPathDto | null;
   /** Puts the folder's path (text form) on the system clipboard. */
   readonly copyPath: (path: VfsPathDto) => void;
 }
@@ -97,6 +101,19 @@ export const TAB_MENU_COMMANDS: readonly TabCommand[] = [
   },
   onFolder("tab.setHome", "commands.tab.setHome", "home", (context, path) => context.setHome(path)),
   onFolder("path.copy", "commands.path.copy", "copyPath", (context, path) => context.copyPath(path)),
+  {
+    id: "navigate.home",
+    titleKey: "commands.navigate.home",
+    icon: "home",
+    // Like a typed path: a new trail starts at home, and a locked tab opens it in a new tab.
+    isEnabled: ({ homeFolder }) => homeFolder !== null,
+    run: (context) => {
+      const { homeFolder } = context;
+      if (homeFolder !== null) {
+        navigateIn(context, context.workspace.activePanel, homeFolder, null, { freshTrail: true });
+      }
+    },
+  },
 ];
 
 /** The tab menu's commands in the order shown (brief 11.7 item 9). */

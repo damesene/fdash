@@ -36,7 +36,20 @@ export interface ActionBarOrder {
   readonly selection: readonly string[];
 }
 
-export type UserSettingsPatch = Partial<UserSettings>;
+/** Settings to change; `homeFolder: null` removes the home folder (API 5.2.0). */
+export type UserSettingsPatch = Partial<Omit<UserSettings, "homeFolder">> & {
+  readonly homeFolder?: VfsPath | null;
+};
+
+/** The settings after a change: each given key replaces the stored one, a `null` home removes it. */
+export function applySettingsPatch(current: UserSettings, patch: UserSettingsPatch): UserSettings {
+  const { homeFolder, ...rest } = patch;
+  const merged: UserSettings = { ...current, ...rest };
+  if (homeFolder === undefined) return merged;
+  if (homeFolder !== null) return { ...merged, homeFolder };
+  const { homeFolder: _removed, ...withoutHome } = merged;
+  return withoutHome;
+}
 
 /**
  * User data with its revision (D2, ADR-0019). The revision grows by one on every change; a change

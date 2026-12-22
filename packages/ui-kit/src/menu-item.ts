@@ -20,6 +20,20 @@ export interface MenuItem {
    * input, the sheet drilled into them on coarse input.
    */
   readonly children?: readonly MenuItem[];
+  /**
+   * A button at the end of the item's row that acts on the item in another way (a saved tab set's
+   * "Add <name> to tabs"): a menu item of its own, after the item; a press passes its id and the
+   * item's to the menu's `onAction`.
+   */
+  readonly action?: MenuItemAction;
+}
+
+/** The trailing button of a menu item: its id, its accessible name (and tooltip) and its icon. */
+export interface MenuItemAction {
+  readonly id: string;
+  readonly label: string;
+  readonly icon: IconSource;
+  readonly disabled?: boolean;
 }
 
 /** Whether the item opens a submenu. */

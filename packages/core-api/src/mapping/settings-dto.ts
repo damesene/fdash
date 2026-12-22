@@ -21,9 +21,14 @@ export function toSettingsResponse(settings: Revisioned<UserSettings>): {
   };
 }
 
-type SettingsPatchDto = { readonly [K in keyof UserSettingsDto]?: UserSettingsDto[K] | undefined };
+type SettingsPatchDto = {
+  readonly [K in keyof UserSettingsDto]?:
+    | UserSettingsDto[K]
+    | (K extends "homeFolder" ? null : never)
+    | undefined;
+};
 
-/** The settings a `PATCH /me/settings` body changes. */
+/** The settings a `PATCH /me/settings` body changes; `homeFolder: null` removes the home folder. */
 export function toSettingsPatch(body: SettingsPatchDto): Result<UserSettingsPatch, DomainError> {
   const { homeFolder, ...given } = body;
   // A key sent as `undefined` (absent in JSON) changes nothing.
@@ -31,6 +36,7 @@ export function toSettingsPatch(body: SettingsPatchDto): Result<UserSettingsPatc
     Object.entries(given).filter(([, value]) => value !== undefined),
   ) as UserSettingsPatch;
   if (homeFolder === undefined) return ok(rest);
+  if (homeFolder === null) return ok({ ...rest, homeFolder: null });
   const home = fromPathDto(homeFolder);
   return home.ok ? ok({ ...rest, homeFolder: home.value }) : err(home.error);
 }

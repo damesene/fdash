@@ -78,6 +78,8 @@ export interface ShellContextDeps {
   readonly status: StatusMessages;
   readonly setQuestions: (update: (state: QuestionState) => QuestionState) => void;
   readonly saveSettingsPatch: (patch: SettingsPatch, done: string) => void;
+  /** The user's home folder (settings), which Go home opens; `null` while none is set. */
+  readonly homeFolder: VfsPathDto | null;
   readonly showPlaces: () => void;
   readonly showPlacesPage: () => void;
   readonly settingsAvailable: boolean;
@@ -245,6 +247,7 @@ export function useShellContext(deps: ShellContextDeps) {
     },
     reviewJobPlan: (_jobId, planId) => plugins.reviewPlan(planId),
     setHome: (path) => deps.saveSettingsPatch({ homeFolder: path }, t("tabMenu.homeSet")),
+    homeFolder: deps.homeFolder,
     showPlaces: deps.showPlaces,
     showPlacesPage: deps.showPlacesPage,
     settingsAvailable: deps.settingsAvailable,

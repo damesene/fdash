@@ -20,6 +20,7 @@ import type {
   ListingNarrowing,
   PanelIndex,
   SharedFilesSource,
+  StatusMessageAction,
   TabState,
   UploadFile,
 } from "@fdash-app/web-core";
@@ -48,8 +49,11 @@ export interface ModuleHost {
     commandId: string,
     extra?: RunExtra,
   ) => { readonly enabled: boolean; readonly icon: IconSource };
-  /** Shows a message in the status line (an error stays until the user acts). */
-  readonly notify: (message: string, tone?: "info" | "error") => void;
+  /**
+   * Shows a message in the status line (an error stays until the user acts); `action` puts a
+   * button on it that runs a command by id (Undo).
+   */
+  readonly notify: (message: string, tone?: "info" | "error", action?: StatusMessageAction) => void;
   /** A new unique id (for an item of a collection). */
   readonly newId: () => string;
   /** The core's API (ADR-0031: a module calls core APIs, the core has no code for it). */

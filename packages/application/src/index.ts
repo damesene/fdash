@@ -117,6 +117,7 @@ export {
 } from "./restart-coordinator.ts";
 export {
   type ActionBarOrder,
+  applySettingsPatch,
   DEFAULT_USER_SETTINGS,
   type Revisioned,
   type SortDirection,

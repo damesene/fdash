@@ -1,4 +1,5 @@
 import {
+  applySettingsPatch,
   DEFAULT_USER_SETTINGS,
   type Revisioned,
   type UserSettings,
@@ -88,7 +89,7 @@ export class JsonUserSettingsRepository implements UserSettingsRepository {
   ): Promise<Result<Revisioned<UserSettings>, DomainError>> {
     return this.#file.update(userId, (current) =>
       current.revision === baseRevision
-        ? ok({ value: { ...current.value, ...patch }, revision: current.revision + 1 })
+        ? ok({ value: applySettingsPatch(current.value, patch), revision: current.revision + 1 })
         : err(revisionConflict("settings", current.revision)),
     );
   }

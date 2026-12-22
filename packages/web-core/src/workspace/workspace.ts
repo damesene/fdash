@@ -5,6 +5,7 @@
 
 import { isParentName } from "../listing/parent-row-name.ts";
 import { leaveMounts } from "./mounts.ts";
+import { replaceTabs, restoreTabs } from "./tab-replace.ts";
 import { trailAfter } from "./trail.ts";
 import {
   canOpenTab,
@@ -115,20 +116,10 @@ function reduce(state: WorkspaceState, action: WorkspaceAction): WorkspaceState 
         return { ...panel, tabs, activeTabId: copy.id };
       });
     }
-    case "replaceTabs": {
-      const ids = [...action.panels[0], ...action.panels[1]].map((tab) => tab.id);
-      if (new Set([...ids, ...action.emptyIds]).size !== ids.length + 2) return state;
-      const fill = (index: PanelIndex): PanelState => {
-        const wanted = action.panels[index];
-        const tabs =
-          wanted.length > 0
-            ? wanted.map((tab) => createTab(tab.id, tab.location, action.defaults))
-            : [createTab(action.emptyIds[index], null, action.defaults)];
-        const first = tabs[0] ?? createTab(action.emptyIds[index], null, action.defaults);
-        return { ...state.panels[index], tabs, activeTabId: first.id };
-      };
-      return { panels: [fill(0), fill(1)], activePanel: 0 };
-    }
+    case "replaceTabs":
+      return replaceTabs(state, action);
+    case "restoreTabs":
+      return restoreTabs(state, action);
     case "activateTab": {
       const panelIndex = panelOf(state, action.tabId);
       if (panelIndex === undefined) return state;

@@ -86,14 +86,22 @@ export type WorkspaceAction =
   /** Opens a copy of `tabId` (folder, history, view options; not the lock) right after it. */
   | { readonly type: "duplicateTab"; readonly tabId: string; readonly id: string }
   /**
-   * Replaces the tabs of both panels (opening a saved tab set). Each panel gets the tabs given, or
-   * one roots overview tab when none; the first tab of each panel becomes its active tab.
+   * Replaces the unlocked tabs of both panels (opening a saved tab set, `tab-replace.ts`). Each
+   * panel keeps its locked tabs and gets the tabs given after them (a folder a locked tab shows is
+   * not opened twice), or one roots overview tab when it has none; the first tab given (else the
+   * first locked one) becomes its active tab.
    */
   | {
       readonly type: "replaceTabs";
       readonly panels: readonly [readonly NewTab[], readonly NewTab[]];
       readonly emptyIds: readonly [string, string];
       readonly defaults: TabDefaults;
+    }
+  /** Puts back the tabs of both panels as they were (Undo after opening a tab set). */
+  | {
+      readonly type: "restoreTabs";
+      readonly panels: readonly [PanelState, PanelState];
+      readonly activePanel: PanelIndex;
     }
   | { readonly type: "activateTab"; readonly tabId: string }
   /**

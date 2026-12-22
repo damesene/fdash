@@ -17,6 +17,8 @@ const CORE_KEYMAP: KeymapBindings = {
   "navigate.parent": ["Backspace"],
   "navigate.back": ["Alt+ArrowLeft"],
   "navigate.forward": ["Alt+ArrowRight"],
+  // Not Alt+Home: the browser opens its home page with it (decisions-log 2026-12-22).
+  "navigate.home": ["Alt+G"],
   "cursor.up": ["ArrowUp"],
   "cursor.down": ["ArrowDown"],
   "cursor.pageUp": ["PageUp"],
