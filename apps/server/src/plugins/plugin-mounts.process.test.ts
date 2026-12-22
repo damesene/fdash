@@ -1,9 +1,9 @@
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { testPath as p } from "@fdash/application/testing";
+import type { Core } from "@fdash/core-api";
 import { type JobId, OWNER_IDENTITY, unwrap, type VfsPath } from "@fdash/domain";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { Core } from "../core/bootstrap.ts";
 import { writeArchivePlugin } from "../test-support/archive-plugin-fixture.ts";
 import { createIsolationCore, type IsolationCore, untilStatus } from "../test-support/isolation-core.ts";
 import { createTempDir, type TempDir } from "../test-support/temp-dir.ts";

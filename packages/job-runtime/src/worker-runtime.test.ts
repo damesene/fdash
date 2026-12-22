@@ -1,5 +1,4 @@
 import { createHash } from "node:crypto";
-import { toPathDto } from "@fdash/adapters-node";
 import {
   createTransportPair,
   FakeClock,
@@ -8,6 +7,7 @@ import {
   testPath as p,
 } from "@fdash/application/testing";
 import { WORKER_PROTOCOL_VERSION, WorkerToSupervisorSchema } from "@fdash/contracts";
+import { toPathDto } from "@fdash/core-api/wire";
 import { unwrap } from "@fdash/domain";
 import { describe, expect, it } from "vitest";
 import { WORKER_EXIT_CODES, WorkerRuntime, type WorkerTimers } from "./worker-runtime.ts";

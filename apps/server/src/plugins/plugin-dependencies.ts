@@ -19,7 +19,7 @@ import {
   type PluginStoreAccess,
 } from "@fdash/application";
 import { PLUGIN_SDK_VERSIONS } from "@fdash/contracts";
-import type { PluginDependencies } from "../core/bootstrap.ts";
+import type { PluginDependencies } from "@fdash/core-api";
 
 /**
  * Host capabilities this build offers plugins (ADR-0020). Each M5 layer adds the names it

@@ -34,15 +34,15 @@ framework, as long as the UI stays a web UI. Owner decision of 2026-12-19 (brief
 Vitest tests are split by what they need, defined once in `tooling/architecture/src/test-suites.ts`
 and run as Vitest projects (`pnpm test:<suite>`). CI runs each suite in its own parallel job.
 
-| Suite     | What it covers                                                           | Needs             |
-| --------- | ------------------------------------------------------------------------ | ----------------- |
-| `unit`    | domain, application, contracts, web-core, plugin-sdk, architecture rules | nothing           |
-| `web`     | apps/web and ui-kit in a simulated DOM                                   | happy-dom         |
-| `node`    | adapters-node, job-runtime, server, worker and plugins in one process    | temp dirs, SQLite |
-| `process` | files named `*.process.test.ts`: real worker and plugin host processes   | `tsc -b` first    |
-| `perf`    | files named `*.perf.test.ts`, serially (see "Timing tests")              | `tsc -b` first    |
-| startup   | `pnpm measure:startup`: cold starts of the built server (see below)      | `tsc -b` first    |
-| image     | `tooling/docker/check-image.sh <image>`: the built Docker image          | Docker, an image  |
+| Suite     | What it covers                                                         | Needs             |
+| --------- | ---------------------------------------------------------------------- | ----------------- |
+| `unit`    | domain, application, contracts, core-api, web-core, plugin-sdk, rules  | nothing           |
+| `web`     | apps/web and ui-kit in a simulated DOM                                 | happy-dom         |
+| `node`    | adapters-node, job-runtime, server, worker and plugins in one process  | temp dirs, SQLite |
+| `process` | files named `*.process.test.ts`: real worker and plugin host processes | `tsc -b` first    |
+| `perf`    | files named `*.perf.test.ts`, serially (see "Timing tests")            | `tsc -b` first    |
+| startup   | `pnpm measure:startup`: cold starts of the built server (see below)    | `tsc -b` first    |
+| image     | `tooling/docker/check-image.sh <image>`: the built Docker image        | Docker, an image  |
 
 The `unit`, `web` and `node` suites run without per-file isolation (`isolate: false`): the files
 of one Vitest worker share modules and the simulated DOM, which saves most of the import and DOM

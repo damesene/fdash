@@ -1,5 +1,4 @@
 import { API_PREFIX, routes } from "@fdash/contracts";
-import { ok } from "@fdash/domain";
 import type { FastifyInstance } from "fastify";
 import { sendContent, startStream } from "../content-response.ts";
 import {
@@ -9,31 +8,27 @@ import {
   PLUGIN_ASSET_HEADERS,
   pluginAssetType,
 } from "../plugin-page-headers.ts";
-import { type HttpContext, prepareRequest, registerRoute, sendError } from "../register-route.ts";
-import { pathFromQuery } from "./file-routes.ts";
+import { type HttpContext, prepareRequest, sendApiError, sendError } from "../register-route.ts";
 
 /**
- * Plugin pages (brief 8.7, M5 L5): the files of their pages, capability tokens for the files they
- * show, and the content those tokens read. Streamed routes are registered by hand with the same
- * contract validation as every other route; HEAD is its own route (M1-08).
+ * Plugin pages (brief 8.7, M5 L5): the files of their pages and the content capability tokens read
+ * (the tokens themselves come from the JSON route `GET /plugins/:id/file-url`). Streamed routes are
+ * registered by hand with the same contract validation as every other route; HEAD is its own route
+ * (M1-08).
  */
 export function registerPluginPageRoutes(app: FastifyInstance, context: HttpContext): void {
-  const { useCases } = context.core;
-
   app.route({
     method: ["GET", "HEAD"],
     url: `${API_PREFIX}${routes.pluginAsset.path}`,
     exposeHeadRoute: false,
     handler: async (request, reply) => {
       reply.headers(PLUGIN_ASSET_HEADERS);
-      const prepared = await prepareRequest(request, context, routes.pluginAsset);
-      if (!prepared.ok) return sendError(reply, prepared.error, context);
-      const { identity, params } = prepared.value;
-      const file = params["*"];
-      const asset = await useCases.readPluginAsset.execute(identity, params.id, params.version, file);
-      if (!asset.ok) return sendError(reply, asset.error, context);
+      const prepared = await prepareRequest(request, context, "pluginAsset");
+      if (!prepared.ok) return sendApiError(reply, prepared.error);
+      const asset = await context.api.streams.pluginAsset(prepared.value);
+      if (!asset.ok) return sendApiError(reply, asset.error);
       reply.headers({
-        "content-type": pluginAssetType(file),
+        "content-type": pluginAssetType(asset.value.file),
         "content-length": String(asset.value.size),
         "cache-control": PLUGIN_ASSET_CACHE,
       });
@@ -43,38 +38,22 @@ export function registerPluginPageRoutes(app: FastifyInstance, context: HttpCont
     },
   });
 
-  registerRoute(app, context, routes.pluginFileUrl, async ({ identity, params, query }) => {
-    const path = pathFromQuery(query.path);
-    if (!path.ok) return path;
-    const grant = await useCases.createFileUrl.execute(identity, params.id, path.value);
-    return grant.ok
-      ? ok({ token: grant.value.token, expiresInSeconds: grant.value.expiresInSeconds })
-      : grant;
-  });
-
   const capabilityUrl = `${API_PREFIX}${routes.capabilityContent.path}`;
   app.route({
     method: ["GET", "HEAD"],
     url: capabilityUrl,
     exposeHeadRoute: false,
     handler: async (request, reply) => {
-      const prepared = await prepareRequest(request, context, routes.capabilityContent);
+      const prepared = await prepareRequest(request, context, "capabilityContent");
       if (!prepared.ok) {
         reply.headers(CAPABILITY_CONTENT_HEADERS);
-        return sendError(reply, prepared.error, context);
+        return sendApiError(reply, prepared.error);
       }
-      const { token } = prepared.value.query;
-      return sendContent(
-        request,
-        reply,
-        context,
-        (pick) => useCases.readContentByCapability.execute(token, pick),
-        {
-          disposition: "inline",
-          headers: CAPABILITY_CONTENT_HEADERS,
-          cacheControl: "private, no-cache",
-        },
-      );
+      return sendContent(request, reply, context, context.api.streams.capabilityContent(prepared.value), {
+        disposition: "inline",
+        headers: CAPABILITY_CONTENT_HEADERS,
+        cacheControl: "private, no-cache",
+      });
     },
   });
   // A page that reads a file in parts sends `Range`; a browser may ask first (CORS preflight).

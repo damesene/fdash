@@ -1,6 +1,6 @@
-import { progressToDto } from "@fdash/adapters-node";
 import type { Clock, OutgoingBinaryStream, RootRegistry } from "@fdash/application";
 import type { WorkerJob, WorkerToSupervisor } from "@fdash/contracts";
+import { progressToDto } from "@fdash/core-api/wire";
 import type { StepRef } from "@fdash/domain";
 import { runCleanupJob } from "./cleanup-job.ts";
 import { runDownloadJob } from "./download-job.ts";

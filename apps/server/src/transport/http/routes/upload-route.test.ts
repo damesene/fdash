@@ -12,10 +12,10 @@ import {
   RecordingLogger,
 } from "@fdash/application/testing";
 import { CSRF_HEADER, encodeQuery, IDEMPOTENCY_KEY_HEADER } from "@fdash/contracts";
+import { type Core, createCore } from "@fdash/core-api";
 import { domainError, err } from "@fdash/domain";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { type Core, createCore } from "../../../core/bootstrap.ts";
 import { jobTestDeps } from "../../../test-support/job-test-deps.ts";
 import { createTempDir, type TempDir } from "../../../test-support/temp-dir.ts";
 import { createHttpServer } from "../create-http-server.ts";

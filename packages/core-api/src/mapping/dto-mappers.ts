@@ -1,13 +1,3 @@
-import {
-  errorToDto,
-  labelToDto,
-  planToDto,
-  progressToDto,
-  questionToDto,
-  resultToDto,
-  toPathDto,
-  toSegmentDto,
-} from "@fdash/adapters-node";
 import type { JobView, RestartView } from "@fdash/application";
 import type {
   DirectoryListingDto,
@@ -27,6 +17,16 @@ import {
   type UserIdentity,
   type VfsPath,
 } from "@fdash/domain";
+import {
+  errorToDto,
+  labelToDto,
+  planToDto,
+  progressToDto,
+  questionToDto,
+  resultToDto,
+  toPathDto,
+  toSegmentDto,
+} from "../wire/index.ts";
 
 /** Domain to wire mapping lives at the boundary (brief 4.1): contracts know nothing about the domain. */
 

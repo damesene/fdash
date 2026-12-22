@@ -27,8 +27,8 @@ import {
   InMemoryUserSettingsRepository,
   RecordingLogger,
 } from "@fdash/application/testing";
+import { type Core, createCore, type PluginDependencies } from "@fdash/core-api";
 import { type JobId, type JobStatus, OWNER_IDENTITY, unwrap } from "@fdash/domain";
-import { type Core, createCore, type PluginDependencies } from "../core/bootstrap.ts";
 import {
   nodePluginDependencies,
   type PluginWiringOptions,

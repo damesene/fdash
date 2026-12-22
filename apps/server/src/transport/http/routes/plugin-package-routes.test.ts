@@ -17,10 +17,10 @@ import {
   PluginChangeResponseSchema,
   StagedPluginSchema,
 } from "@fdash/contracts";
+import { type Core, createCore } from "@fdash/core-api";
 import { unwrap } from "@fdash/domain";
 import type { FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { type Core, createCore } from "../../../core/bootstrap.ts";
 import { jobTestDeps } from "../../../test-support/job-test-deps.ts";
 import { createHttpServer } from "../create-http-server.ts";
 

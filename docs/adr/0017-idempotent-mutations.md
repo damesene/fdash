@@ -22,8 +22,9 @@ A lost response, a double click or a reconnect makes a client repeat a mutating 
   - same key, different fingerprint: `CONFLICT` (client bug);
   - an exception (a bug) is not remembered.
 - The cache is in memory with a lifetime of 10 minutes and at most 10,000 keys (oldest forgotten
-  first), created by `createHttpServer` with an injectable clock. `registerRoute` applies it to every
-  route marked `mutating` (`runIdempotent`).
+  first), created by `createCoreApi` (`@fdash/core-api`, OQ-3 A) with an injectable clock. The core
+  API applies it to every route marked `mutating` (`runIdempotent`); over HTTP the key comes from
+  the `Idempotency-Key` header, over another transport from its request.
 - A restart forgets the keys; that is safe because plan submission is idempotent by itself and other
   mutations are either naturally idempotent (settings with revisions, ADR-0019) or cheap to repeat.
 

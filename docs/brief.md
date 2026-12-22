@@ -31,8 +31,9 @@ Each change is also marked in place with its source in parentheses: an ADR, a `d
 21. 2026-12-22: the read-only "File types" overview (OQ-11), viewers report the file they show (OQ-12), `ctx.platform` waits for the desktop work (OQ-13): 8.6, 8.7, 14.1, 16.
 22. 2026-12-22: renditions (thumbnails) and ThumbHash placeholders from plugins, phase 1 before the 0.9 release (ADR-0034): 1.3, 8.1, 8.5, 8.6, 8.7, 9, 10.3, 11.6, 11.7, 13, 16.
 23. 2026-12-22, backlog decided under owner delegation (decisions-log 2026-12-22): ADR-0021 (Rust core path kept open, not taken), ADR-0023 (WIT conventions), ADR-0024 (plugin tasks in a sandbox of the worker; supersedes ADR-0010), ADR-0025 (when clauses in `contracts`, command variants), ADR-0026 (plugin command icons and badge) accepted, ADR-0028 and ADR-0029 recorded as the owner's decisions, and every STATUS "To confirm afterwards" row up to C-118 confirmed: 5.4 (cleared or expired drafts are deleted, C-51), 8.1 (plugin task row), 8.6 (command icons, variants, when clauses), 9 (`POST /plugins` raw body, C-106), 11.1, 11.4, 15.2.
+24. 2026-12-22: the transport-neutral core API in a new package `packages/core-api` (OQ-3 A, owner 2026-12-22): `createCore`, a dispatcher keyed by route name, validation, identity resolution, DTO mapping and error bodies move out of `apps/server`, which keeps the Fastify glue; the domain to wire codecs move from `adapters-node` to `core-api` (entry `@fdash/core-api/wire`): 4, 4.1, 5.1, 14.
 
-Still pending: the open OQ-3 (where the transport-neutral core API lives; its default, the current structure, is in place) and any row added to STATUS "To confirm afterwards" after C-118. See `docs/progress/STATUS.md` and `docs/progress/open-questions.md`.
+Still pending: any row added to STATUS "To confirm afterwards" after C-118. See `docs/progress/STATUS.md` and `docs/progress/open-questions.md`.
 
 ## How to use this document
 
@@ -144,7 +145,7 @@ Rejected alternatives (do not reopen without an ADR): NestJS (decorators couple 
 ```
 fdash/
   apps/
-    server/          Composition root: config, core bootstrap, HTTP/WS transport, job supervisor, plugin manager, static web assets
+    server/          Composition root: config, wiring of the ports, HTTP/WS transport (Fastify glue over core-api), static web assets
     worker/          Entry point of a job worker process
     plugin-host/     Entry point of a plugin host process
     web/             React single-page app (UI layer and browser adapters), PWA
@@ -152,6 +153,7 @@ fdash/
     domain/          Entities, value objects, domain services, domain errors. Pure TypeScript.
     application/     Use cases and port interfaces. Pure TypeScript.
     contracts/       zod schemas for every wire format (HTTP, WebSocket, worker IPC, plugin RPC, plugin manifest, config)
+    core-api/        Transport-neutral core API: createCore, a dispatcher keyed by route name, validation, identity, DTO mapping, error bodies, event protocol, wire codecs (OQ-3 A, owner 2026-12-22)
     adapters-node/   Node.js implementations of application ports (local VFS, SQLite, processes, watcher, clock, ids, logger, HTTP client)
     job-runtime/     Code executed inside worker processes: step executors, IPC client, plugin task runner
     plugin-sdk/      Public semver-versioned API for plugin authors, entry points `server` and `web`
@@ -176,12 +178,13 @@ fdash/
 | `domain` | nothing | any workspace package, `node:*`, DOM, React, zod, any I/O library |
 | `application` | `domain` | everything else, `node:*`, DOM, React, zod |
 | `contracts` | nothing (third party: zod) | any workspace package |
-| `adapters-node` | `domain`, `application`, `contracts` | `web-core`, `ui-kit`, any app, `plugin-sdk` |
-| `job-runtime` | `domain`, `application`, `contracts`, `adapters-node` | web packages, apps |
+| `core-api` | `domain`, `application`, `contracts` (third party: zod) (OQ-3 A, owner 2026-12-22) | `adapters-node`, `job-runtime`, `plugin-sdk`, web packages, apps, I/O built-ins (`node:fs`, `node:net`, `node:child_process`, ...) |
+| `adapters-node` | `domain`, `application`, `contracts`, `core-api` (only its `wire` entry) | `web-core`, `ui-kit`, any app, `plugin-sdk` |
+| `job-runtime` | `domain`, `application`, `contracts`, `core-api` (only its `wire` entry), `adapters-node` | web packages, apps |
 | `plugin-sdk` | `contracts` | `domain`, `application`, `adapters-node`, `job-runtime`, web packages, apps |
 | `web-core` | `contracts` | React, DOM globals (use ports), Node packages, `ui-kit`, apps |
 | `ui-kit` | nothing internal (third party: React, Radix, Tailwind) | any workspace package |
-| `apps/server` | `domain`, `application`, `contracts`, `adapters-node` | `job-runtime`, web packages |
+| `apps/server` | `domain`, `application`, `contracts`, `core-api`, `adapters-node` | `job-runtime`, web packages |
 | `apps/worker` | `domain`, `contracts`, `adapters-node`, `job-runtime` | web packages, `apps/*` |
 | `apps/plugin-host` | `contracts`, `adapters-node` | `domain`, `application`, `job-runtime`, `plugin-sdk`, web packages |
 | `apps/web` | `web-core`, `ui-kit`, `contracts` | Node packages, `domain`, `application`, `plugin-sdk` (plugin UI runs in sandboxed iframes and bundles the SDK itself, section 8.7) |
@@ -189,10 +192,11 @@ fdash/
 
 Additional rules:
 
-- No deep imports across packages. Each package exposes its public API through `src/index.ts` (and `plugin-sdk` through its `server` and `web` entry points and `testing`, its test harness for plugin authors, C-119; `application` also through `testing` for in-memory fakes; `adapters-node` also through `server`, its persistence adapters, importable only by `apps/server` so that only the server can write state, STATUS C-17, accepted under owner delegation 2026-12-20).
+- No deep imports across packages. Each package exposes its public API through `src/index.ts` (and `plugin-sdk` through its `server` and `web` entry points and `testing`, its test harness for plugin authors, C-119; `application` also through `testing` for in-memory fakes; `adapters-node` also through `server`, its persistence adapters, importable only by `apps/server` so that only the server can write state, STATUS C-17, accepted under owner delegation 2026-12-20; `core-api` also through `wire`, the domain to wire codecs, the only part of it `adapters-node` and `job-runtime` may import, OQ-3 A).
 - Optional features are modules (ADR-0031): `modules/<name>/` folders in `web-core`, `apps/web` and, for per-user data, `contracts`, reached by other code only through the module's `index.ts` and wired in by one line in each side's `modules/registry.ts` (section 11.1).
 - Code on either side of a process link uses only the `MessageTransport` port (ADR-0014); direct fork IPC calls outside the transport adapters fail an architecture test.
-- `contracts` knows nothing about the domain. Mapping between wire DTOs and domain types lives in the code that crosses the boundary: the HTTP transport in `apps/server`, the IPC client in `job-runtime`, and the adapters in `adapters-node`.
+- `contracts` knows nothing about the domain. Mapping between wire DTOs and domain types lives in `core-api` (OQ-3 A, owner 2026-12-22): its request handlers map API DTOs, and its `wire` codecs are shared by every boundary that crosses it (the core API, the IPC client in `job-runtime`, the adapters in `adapters-node`).
+- Request handling that is not specific to one transport lives in `core-api` (OQ-3 A, owner 2026-12-22): validation against the contracts, identity resolution, idempotency keys, use case calls, DTO mapping, response validation and the mapping of errors to the contracts' error bodies. A transport (HTTP in `apps/server`, the desktop IPC channel later) keeps only its framing: headers, CSRF, status codes, streaming bodies, WebSocket frames.
 - The runtime interfaces that plugins program against (plugin context, task context, actions) are defined as types in `contracts`. `plugin-sdk` re-exports them with helpers such as `definePlugin`; `apps/plugin-host` and `job-runtime` implement them. This is why neither of them imports `plugin-sdk`.
 - Inside `apps/web`, only files under `src/infrastructure/` may use `fetch`, `WebSocket`, `localStorage` or other browser I/O APIs.
 - Enforce all of the above with dependency-cruiser and lint import restrictions (Biome `noRestrictedImports`). M0 must include a deliberately broken fixture proving that CI fails on a violation.
@@ -209,7 +213,7 @@ Additional rules:
   - `mount` is present when the location is inside a file opened as a folder: `{ source: VfsPath, providerId }` (see mounted roots below).
   - `segments` are `EntryName`s relative to the root or mount directory.
   - Instances are immutable and created only through factories (`VfsPath.root`, `fromSegments`, `mountRoot`, `parse`, `parseText`); helpers `rootPath`, `rootKey`, `mountDepth`, `pathText`, `mountChain`, `pathLineage` live in the domain.
-  - Wire and storage use the structured form (contracts `VfsPathSchema`; a segment on the wire is a string, or `{ bytes: base64 }` for a name that is not valid UTF-8). Mapping happens at the boundaries (`adapters-node/src/wire/path-dto.ts`, server mappers).
+  - Wire and storage use the structured form (contracts `VfsPathSchema`; a segment on the wire is a string, or `{ bytes: base64 }` for a name that is not valid UTF-8). Mapping happens at the boundaries (`core-api/src/wire/path-dto.ts`, the core API's mappers; OQ-3 A).
   - **Text form for display and URLs only**, Unix-like with the root id as the first segment (owner decision 2026-12-20): `/media/Movies/Alien (1979)`, the root itself `/media`, inside a mount `/media/a.zip//acme-zip.zip:/dir/file`, nested `/media/a.zip//acme-zip.zip:/b.tar//acme-tar.tar:/x`. The roots overview is `/` where a text is needed (path bar, editing); it is not a path. Root ids cannot contain `/`, `%` or `:` (`^[a-z0-9][a-z0-9_-]{0,31}$`), so the first segment is unambiguous, and a root has no trailing `/`. In names, `%`, `/`, `:`, control characters and escaped bytes are percent-encoded (`encodeSegment`, `decodeSegment`), so the text is unambiguous for every name, including names with a colon or a slash. Only the canonical escape is accepted (an escape that spells valid UTF-8 must be written literally), so each path has exactly one text. HTTP query parameters use the text form (`VfsPathTextSchema`); request and response bodies use the structured form.
   - `rootKey(path)` identifies the tree a path lives in (the configured root id, or a canonical text for a mount). It is the key of maps (providers, capabilities, mount lifetimes); it is never parsed.
 - **EntryName** (A1): one segment. Names whose bytes are valid UTF-8 are Unicode strings, never normalised and compared exactly (case folding only by root capability, `pathKey`). Bytes that are not valid UTF-8 (possible on Linux) are kept reversibly as lone surrogates U+DC80 to U+DCFF ("surrogate escape", `entryNameFromBytes`, `entryNameToBytes`); valid UTF-8 never decodes to a lone surrogate, so every file can be listed, opened, copied and renamed. Validation is generic: empty, `.`, `..`, NUL and other lone surrogates are rejected; `/`, `\` and `:` are allowed in the domain because paths are structured. A provider rejects names its platform cannot store (`/` on POSIX, reserved names on Windows) with `INVALID_NAME`. `displayName` renders escaped bytes as `\xNN` for messages. Property tests (fast-check) cover byte round trips, text round trips and canonical escapes.
@@ -1095,12 +1099,12 @@ The web application is the priority. A desktop application is a future vision. I
 
 Owner decisions of 2026-12-21: an Electron spike on Electron 46 (Node 26), its result going into ADR-0006 (STATUS "Queue to the first release"), and a first Electron build released as a preview, `desktop-v0.1.0`, next to the server's `v0.9.0` (decisions-log 2026-12-21, section 13). The rest of this section still applies.
 
-The desktop application will reuse `domain`, `application`, `contracts`, `adapters-node`, `job-runtime`, the plugin system, `web-core`, `ui-kit` and most of `apps/web`.
+The desktop application will reuse `domain`, `application`, `contracts`, `core-api`, `adapters-node`, `job-runtime`, the plugin system, `web-core`, `ui-kit` and most of `apps/web`.
 
 Constraints that must hold from M0:
 
 1. The web UI talks to the core only through the `CoreClient` port. A future `IpcCoreClient` replaces `HttpWsCoreClient`.
-2. `apps/server` separates **core bootstrap** (create adapters, use cases, supervisor, plugin manager) from **HTTP transport** (Fastify routes and WebSocket). The desktop app reuses the core bootstrap with a different transport, or runs Fastify bound to localhost.
+2. `apps/server` separates **core bootstrap** (create adapters, use cases, supervisor, plugin manager) from **HTTP transport** (Fastify routes and WebSocket). The desktop app reuses the core bootstrap with a different transport, or runs Fastify bound to localhost. Since OQ-3 A (owner 2026-12-22) the core bootstrap (`createCore`) and the transport-neutral request handling (`createCoreApi`: validation, identity, idempotency, DTO mapping, error bodies, the event protocol) live in `packages/core-api`; a desktop IPC transport is an adapter over `CoreApi` and needs no local port (ADR-0006).
 3. No Docker or Linux assumptions outside adapters and the Docker files: OS paths only in VFS adapters, process control only through `ProcessLauncher`, ownership and permissions only as optional capabilities.
 4. The local VFS adapter is written portably: `node:path` functions, no string concatenation of paths, case sensitivity as a capability. Windows tests come later, but the code must not prevent them.
 5. Identity goes through `IdentityProvider` (the desktop app uses a single local user).

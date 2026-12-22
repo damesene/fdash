@@ -20,6 +20,7 @@
   "dependencies": {
     "@fdash/application": "workspace:*",
     "@fdash/contracts": "workspace:*",
+    "@fdash/core-api": "workspace:*",
     "@fdash/domain": "workspace:*",
     "pino": "10.4.0",
     "yaml": "2.9.1",

@@ -1,6 +1,6 @@
 import { domainError } from "@fdash/domain";
 import { describe, expect, it } from "vitest";
-import { toApiError } from "./error-mapping.ts";
+import { toApiError } from "./api-error.ts";
 
 describe("toApiError", () => {
   const osPaths = ["/srv/media", "/srv/media/archive", "/"];

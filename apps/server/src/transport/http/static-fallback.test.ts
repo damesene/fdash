@@ -7,9 +7,9 @@ import {
   InMemoryUserSettingsRepository,
   RecordingLogger,
 } from "@fdash/application/testing";
+import { createCore } from "@fdash/core-api";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createCore } from "../../core/bootstrap.ts";
 import { jobTestDeps } from "../../test-support/job-test-deps.ts";
 import { createTempDir, type TempDir } from "../../test-support/temp-dir.ts";
 import { createHttpServer } from "./create-http-server.ts";

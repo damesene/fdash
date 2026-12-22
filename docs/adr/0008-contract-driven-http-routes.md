@@ -28,3 +28,7 @@ inferred from the contract. About 150 lines, no extra dependency.
 
 - Easy to reverse: replacing the body of `registerRoute` with the type provider touches one file.
 - OpenAPI generation, if ever wanted, can be produced from the contract table directly.
+- Amendment 2026-12-22 (OQ-3 A): validation, identity, idempotency, response validation and error
+  bodies moved into the transport-neutral `@fdash/core-api` (`createCoreApi`, handlers keyed by route
+  name). `registerRoute(app, context, routeName)` now registers a contract route by name and keeps
+  only the HTTP part: the CSRF and Origin check, headers, status codes and `ETag`.

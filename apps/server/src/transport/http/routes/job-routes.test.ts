@@ -14,6 +14,7 @@ import {
   RecordingLogger,
 } from "@fdash/application/testing";
 import { CSRF_HEADER, EntrySchema, encodeQuery, JobSchema, PlanSchema } from "@fdash/contracts";
+import { createCore } from "@fdash/core-api";
 import {
   createPlan,
   createPlanJob,
@@ -25,7 +26,6 @@ import {
 } from "@fdash/domain";
 import type { FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createCore } from "../../../core/bootstrap.ts";
 import { jobTestDeps } from "../../../test-support/job-test-deps.ts";
 import { createTempDir, type TempDir } from "../../../test-support/temp-dir.ts";
 import { createHttpServer } from "../create-http-server.ts";

@@ -61,6 +61,9 @@ recommendation with confidence, the default used if unanswered, and how hard it 
   after M3.
 
 - **Decided (owner 2026-12-22): A.** New package `packages/core-api`; brief section 4 updated when it lands.
+- **Implemented (2026-12-22):** `packages/core-api` (`createCore`, `createCoreApi`, handlers keyed by
+  route name, stream routes, event protocol, DTO mapping, error bodies); `apps/server` keeps the
+  Fastify glue. The wire codecs moved into `core-api` too (STATUS C-121). Brief 4 and 4.1 updated.
 
 ## OQ-4: Install confirmation in the plugin API (recheck finding N-03)
 

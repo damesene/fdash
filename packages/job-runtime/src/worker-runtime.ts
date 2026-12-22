@@ -1,12 +1,4 @@
-import {
-  errorToDto,
-  IncomingStreams,
-  progressToDto,
-  questionToDto,
-  resultToDto,
-  stepToDto,
-  toPathDto,
-} from "@fdash/adapters-node";
+import { IncomingStreams } from "@fdash/adapters-node";
 import type {
   HttpClient,
   JobAnswer,
@@ -26,6 +18,14 @@ import {
   type WorkerStep,
   type WorkerToSupervisor,
 } from "@fdash/contracts";
+import {
+  errorToDto,
+  progressToDto,
+  questionToDto,
+  resultToDto,
+  stepToDto,
+  toPathDto,
+} from "@fdash/core-api/wire";
 import { domainError, type JobResult, type StepRef } from "@fdash/domain";
 import { executeJob } from "./execute-job.ts";
 import type { ExecutionOutcome, ExecutionReporter } from "./executor/types.ts";

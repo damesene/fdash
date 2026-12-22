@@ -23,7 +23,7 @@ virtual roots). The first version (a branded `RootId` that also encoded mounts, 
   `mountDepth`, `pathText`, `toString`; `mount.ts` keeps `mountChain` and `pathLineage`.
 - **Wire and storage use the structured form** (`contracts` `VfsPathSchema`, recursive through
   `MountSchema`); a segment is a string, or `{ bytes: base64 }` for a name that is not valid UTF-8.
-  Mapping lives at the boundaries (`adapters-node/src/wire/path-dto.ts`, server mappers), with a
+  Mapping lives at the boundaries (`core-api/src/wire/path-dto.ts`, the core API's mappers), with a
   property test for the round trip.
 - **Text form for display and URLs only**, Unix-like since 2026-12-20 (see "Amendment"):
   `/media/Movies/Alien (1979)`, the root `/media`, inside a mount
@@ -125,7 +125,7 @@ a path; the path bar shows it), `/media` a root, `/media/Deep/level 1` a folder,
   `<source>//<providerId>:/<path>` (only the prefix of the innermost source changed), the
   structured form on the wire and in storage.
 - Implemented in `VfsPath.toString` and `parseText` (domain) and `formatPathText` (contracts),
-  held together by the property test in `adapters-node/src/wire/path-dto.test.ts`.
+  held together by the property test in `core-api/src/wire/path-dto.test.ts`.
 - Stored data: only `job_steps.source` and `job_steps.target` in SQLite held the text form; schema
   migration 2 rewrites them (`adapters-node/src/persistence/sqlite/migrations.ts`, tested with a
   version 1 database). Job labels written before keep the old spelling (display text, never parsed).

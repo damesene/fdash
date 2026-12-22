@@ -54,6 +54,14 @@ describe("routeEvent", () => {
     }
   });
 
+  it("announces plugin changes to every user, as a valid message", () => {
+    for (const viewer of [owner, other]) {
+      const routed = routeEvent({ type: "plugins.changed" }, viewer);
+      expect(routed).toEqual({ type: "plugins.changed", version: 1, payload: {} });
+      expect(WsServerMessageSchema.safeParse({ seq: 1, ...routed }).success).toBe(true);
+    }
+  });
+
   it("sends the restart state to every user, as a valid message", () => {
     const event = {
       type: "system.restart",

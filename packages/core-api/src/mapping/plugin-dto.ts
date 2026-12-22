@@ -1,50 +1,14 @@
-import { fromPathDto, pathsFromDto, planToDto, toPathDto } from "@fdash/adapters-node";
-import type { PluginCommandOutcome, PluginView } from "@fdash/application";
-import { type PluginCommandResultDto, type PluginDto, routes } from "@fdash/contracts";
-import { ok } from "@fdash/domain";
-import type { FastifyInstance } from "fastify";
-import { toApiError } from "../error-mapping.ts";
-import { toJobDto } from "../mappers.ts";
-import { type HttpContext, registerRoute } from "../register-route.ts";
+import type { PluginCommandOutcome, PluginView, StagedPluginPackage } from "@fdash/application";
+import type { PluginCommandResultDto, PluginDto, StagedPluginDto } from "@fdash/contracts";
+import { toPathDto } from "../wire/path-dto.ts";
+import { planToDto } from "../wire/plan-dto.ts";
+import { toApiError } from "./api-error.ts";
+import { toJobDto } from "./dto-mappers.ts";
 
-/** Plugin management (brief 9): list, enable and disable without a restart; plugin commands. */
-export function registerPluginRoutes(app: FastifyInstance, context: HttpContext): void {
-  const { useCases } = context.core;
-  const toDto = (plugin: PluginView) => pluginToDto(plugin, context);
+/** Plugins, their command outcomes and staged packages as clients see them (brief 8, 9). */
 
-  registerRoute(app, context, routes.listPlugins, async ({ identity }) => {
-    const listed = await useCases.listPlugins.execute(identity);
-    return listed.ok
-      ? ok({ plugins: listed.value.plugins.map(toDto), restartRequired: listed.value.restartRequired })
-      : listed;
-  });
-
-  registerRoute(app, context, routes.enablePlugin, async ({ identity, params }) => {
-    const enabled = await useCases.enablePlugin.execute(identity, params.id);
-    return enabled.ok ? ok(toDto(enabled.value)) : enabled;
-  });
-
-  registerRoute(app, context, routes.disablePlugin, async ({ identity, params }) => {
-    const disabled = await useCases.disablePlugin.execute(identity, params.id);
-    return disabled.ok ? ok(toDto(disabled.value)) : disabled;
-  });
-
-  registerRoute(app, context, routes.invokePluginCommand, async ({ identity, params, body }) => {
-    const selection = pathsFromDto(body.selection);
-    if (!selection.ok) return selection;
-    const cwd = body.cwd === undefined ? undefined : fromPathDto(body.cwd);
-    if (cwd !== undefined && !cwd.ok) return cwd;
-    const outcome = await useCases.invokePluginCommand.execute(identity, params.id, params.commandId, {
-      selection: selection.value,
-      ...(cwd === undefined ? {} : { cwd: cwd.value }),
-      layout: body.layout,
-      pointer: body.pointer,
-    });
-    return outcome.ok ? ok(commandResultToDto(outcome.value)) : outcome;
-  });
-}
-
-function commandResultToDto(outcome: PluginCommandOutcome): PluginCommandResultDto {
+/** What a plugin command did, as `POST /plugins/:id/commands/:commandId` answers it. */
+export function commandResultToDto(outcome: PluginCommandOutcome): PluginCommandResultDto {
   switch (outcome.type) {
     case "none":
       return { type: "none" };
@@ -62,7 +26,7 @@ function commandResultToDto(outcome: PluginCommandOutcome): PluginCommandResultD
 }
 
 /** A plugin as `GET /plugins` and the package routes answer it. */
-export function pluginToDto(plugin: PluginView, context: HttpContext): PluginDto {
+export function pluginToDto(plugin: PluginView, osPaths: readonly string[]): PluginDto {
   return {
     id: plugin.id,
     name: plugin.name,
@@ -112,6 +76,22 @@ export function pluginToDto(plugin: PluginView, context: HttpContext): PluginDto
     ...(plugin.pending === undefined ? {} : { pending: plugin.pending }),
     ...(plugin.pendingError === undefined
       ? {}
-      : { pendingError: toApiError(plugin.pendingError, context.osPaths).error }),
+      : { pendingError: toApiError(plugin.pendingError, osPaths).error }),
+  };
+}
+
+/** A staged package and the permissions it asks for (OQ-4). */
+export function stagedToDto(staged: StagedPluginPackage): StagedPluginDto {
+  return {
+    token: staged.token,
+    plugin: {
+      id: staged.pluginId,
+      name: staged.name,
+      ...(staged.description === undefined ? {} : { description: staged.description }),
+      version: staged.version,
+      permissions: { fs: staged.permissions.fs, network: [...staged.permissions.network] },
+    },
+    ...(staged.upgradeFrom === undefined ? {} : { upgradeFrom: staged.upgradeFrom }),
+    expiresAt: staged.expiresAt,
   };
 }

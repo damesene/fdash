@@ -34,9 +34,9 @@ export const TEST_SUITES: readonly TestSuite[] = [
   {
     name: "unit",
     description:
-      "Pure logic: no disk, network, processes or DOM (domain, application, contracts, web-core, rules)",
+      "Pure logic: no disk, network, processes or DOM (domain, application, contracts, core-api, web-core, rules)",
     include: [
-      "packages/{domain,application,contracts,web-core,plugin-sdk}/src/**/*.test.{ts,tsx}",
+      "packages/{domain,application,contracts,core-api,web-core,plugin-sdk}/src/**/*.test.{ts,tsx}",
       "tooling/*/src/**/*.test.ts",
     ],
     exclude: [...COMMON_EXCLUDE, PROCESS_TESTS],

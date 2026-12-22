@@ -1,15 +1,11 @@
 import { Readable } from "node:stream";
-import { ByteSourceError, type ContentRange, type FileContent } from "@fdash/application";
+import { ByteSourceError } from "@fdash/application";
+import type { ContentReader } from "@fdash/core-api";
 import { type DomainError, displayName, domainError, err, ok, type Result } from "@fdash/domain";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { contentDisposition, inlineContentType } from "./content-headers.ts";
 import { parseRange } from "./http-range.ts";
-import { type HttpContext, sendError } from "./register-route.ts";
-
-/** Reads the file content a response sends: whole, or the range `pick` chooses from the size. */
-export type ContentReader = (
-  pick: (size: number) => Result<ContentRange | undefined, DomainError>,
-) => Promise<Result<FileContent, DomainError>>;
+import { type HttpContext, sendApiError, sendError } from "./register-route.ts";
 
 export interface ContentResponseOptions {
   readonly disposition: "inline" | "attachment";
@@ -46,7 +42,7 @@ export async function sendContent(
       .headers({ "accept-ranges": "bytes", "content-range": `bytes */${unsatisfiableSize}` })
       .send();
   }
-  if (!content.ok) return sendError(reply, content.error, context);
+  if (!content.ok) return sendApiError(reply, content.error);
   const { entry, range, requestedName } = content.value;
   // GET pulls the first chunk before any header is set: the file is opened and verified then,
   // and a failure (replaced, gone) is still answered as a normal error (M1 recheck).

@@ -21,6 +21,7 @@ import {
   RecordingLogger,
 } from "@fdash/application/testing";
 import { COMPLETED_STEPS_PAGE_SIZE, WORKER_PROTOCOL_VERSION } from "@fdash/contracts";
+import { toPathDto } from "@fdash/core-api/wire";
 import {
   createPlan,
   createPlanJob,
@@ -32,7 +33,6 @@ import {
   unwrap,
 } from "@fdash/domain";
 import { afterEach, describe, expect, it } from "vitest";
-import { toPathDto } from "../wire/path-dto.ts";
 import { ForkProcessLauncher } from "./fork-process-launcher.ts";
 import {
   DEFAULT_CLEANUP_TIME_LIMIT_MS,

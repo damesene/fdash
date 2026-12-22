@@ -1,8 +1,8 @@
 import { PathSegmentSchema, VfsPathSchema } from "@fdash/contracts";
+import { labelFromDto, labelToDto } from "@fdash/core-api/wire";
 import { err, type JobLabel, type Result } from "@fdash/domain";
 import { z } from "zod";
 import { defineVersionedFormat } from "../../storage/versioned-format.ts";
-import { labelFromDto, labelToDto } from "../../wire/job-label-dto.ts";
 import { decodeColumn, encodeColumn } from "./job-codec.ts";
 
 /*

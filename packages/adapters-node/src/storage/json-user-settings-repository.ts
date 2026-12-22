@@ -6,9 +6,9 @@ import {
   type UserSettingsRepository,
 } from "@fdash/application";
 import { VfsPathSchema } from "@fdash/contracts";
+import { fromPathDto, toPathDto } from "@fdash/core-api/wire";
 import { type DomainError, err, ok, type Result, type UserId } from "@fdash/domain";
 import { z } from "zod";
-import { fromPathDto, toPathDto } from "../wire/path-dto.ts";
 import { PerUserJsonFile, revisionConflict } from "./per-user-json-file.ts";
 import { defineVersionedFormat } from "./versioned-format.ts";
 

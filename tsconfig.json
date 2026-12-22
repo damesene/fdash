@@ -4,6 +4,7 @@
     { "path": "packages/domain" },
     { "path": "packages/application" },
     { "path": "packages/contracts" },
+    { "path": "packages/core-api" },
     { "path": "packages/adapters-node" },
     { "path": "packages/job-runtime" },
     { "path": "packages/plugin-sdk" },

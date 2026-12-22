@@ -2,7 +2,7 @@ import { access } from "node:fs/promises";
 import { join, relative, sep } from "node:path";
 import fastifyStatic from "@fastify/static";
 import { SystemClock } from "@fdash/adapters-node";
-import { type Clock, IdempotencyCache } from "@fdash/application";
+import type { Clock } from "@fdash/application";
 import {
   API_PREFIX,
   API_VERSION,
@@ -10,25 +10,18 @@ import {
   BUILD_VERSION_HEADER,
   decodeQuery,
 } from "@fdash/contracts";
+import { type Core, createCoreApi, JSON_ROUTE_NAMES } from "@fdash/core-api";
 import { domainError } from "@fdash/domain";
 import Fastify, { type FastifyInstance } from "fastify";
-import type { Core } from "../../core/bootstrap.ts";
 import { type EventSocketOptions, registerEventSocket } from "../ws/register-event-socket.ts";
-import type { HttpContext } from "./register-route.ts";
-import { sendError } from "./register-route.ts";
+import { type HttpContext, registerRoute, sendError } from "./register-route.ts";
 import { checkMutatingRequest } from "./request-guard.ts";
-import { registerCoreRoutes } from "./routes/core-routes.ts";
 import { registerDownloadJobRoutes } from "./routes/download-job-routes.ts";
 import { registerFileRoutes } from "./routes/file-routes.ts";
-import { registerJobRoutes } from "./routes/job-routes.ts";
 import { registerPluginPackageRoutes } from "./routes/plugin-package-routes.ts";
 import { registerPluginPageRoutes } from "./routes/plugin-page-routes.ts";
-import { registerPluginRoutes } from "./routes/plugin-routes.ts";
-import { registerSettingsRoutes } from "./routes/settings-routes.ts";
-import { registerSystemRoutes } from "./routes/system-routes.ts";
 import { registerUploadJobRoutes } from "./routes/upload-job-routes.ts";
 import { registerUploadRoute } from "./routes/upload-route.ts";
-import { registerUserDataStoreRoutes } from "./routes/user-data-store-routes.ts";
 import { staticCacheControl } from "./static-cache.ts";
 
 export interface HttpServerOptions {
@@ -46,15 +39,14 @@ export interface HttpServerOptions {
   readonly eventSocket?: Omit<EventSocketOptions, "build">;
 }
 
-/** Idempotency keys live this long (B3); retries after a lost response come within seconds. */
-const IDEMPOTENCY_TTL_MS = 10 * 60 * 1000;
-const IDEMPOTENCY_MAX_KEYS = 10_000;
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 const INVALID_QUERY: Record<string, string> = Object.freeze({});
 
 /**
- * The HTTP transport: a thin Fastify layer over the core. Knows nothing about how the core was
- * built, so a desktop shell can reuse the core with a different transport.
+ * The HTTP transport: a thin Fastify layer over the transport-neutral core API (`@fdash/core-api`).
+ * It owns only what is HTTP: routing, headers, the CSRF and Origin rules, status codes, streamed
+ * bodies, WebSocket framing and the web app's files. Knows nothing about how the core was built,
+ * so a desktop shell can serve the same core API over a different transport.
  */
 export async function createHttpServer(core: Core, options: HttpServerOptions): Promise<FastifyInstance> {
   const app = Fastify({
@@ -67,16 +59,12 @@ export async function createHttpServer(core: Core, options: HttpServerOptions): 
       querystringParser: (query) => decodeQuery(query) ?? INVALID_QUERY,
     },
   });
-  const context: HttpContext = {
-    core,
-    publicUrl: options.publicUrl,
-    osPaths: options.osPaths ?? [],
-    idempotency: new IdempotencyCache({
-      clock: options.clock ?? new SystemClock(),
-      ttlMs: IDEMPOTENCY_TTL_MS,
-      maxEntries: IDEMPOTENCY_MAX_KEYS,
-    }),
-  };
+  const api = createCoreApi(core, {
+    version: options.version,
+    clock: options.clock ?? new SystemClock(),
+    ...(options.osPaths === undefined ? {} : { osPaths: options.osPaths }),
+  });
+  const context: HttpContext = { api, publicUrl: options.publicUrl };
 
   // Every response names the API and build version, so any client notices a skew (C3).
   app.addHook("onSend", async (_request, reply, payload) => {
@@ -112,18 +100,14 @@ export async function createHttpServer(core: Core, options: HttpServerOptions): 
     return sendError(reply, domainError("IO_ERROR", "Internal server error"), context);
   });
 
-  registerCoreRoutes(app, context, options.version);
+  for (const name of JSON_ROUTE_NAMES) registerRoute(app, context, name);
+  // The stream routes: their bytes bypass JSON (F-19).
   registerFileRoutes(app, context);
-  registerSettingsRoutes(app, context);
-  registerUserDataStoreRoutes(app, context);
-  registerJobRoutes(app, context);
   registerUploadRoute(app, context);
   registerUploadJobRoutes(app, context);
   registerDownloadJobRoutes(app, context);
-  registerPluginRoutes(app, context);
   registerPluginPackageRoutes(app, context);
   registerPluginPageRoutes(app, context);
-  registerSystemRoutes(app, context);
   if (options.eventSocket !== undefined) {
     await registerEventSocket(app, context, { ...options.eventSocket, build: options.version });
   }
