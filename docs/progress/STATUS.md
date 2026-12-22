@@ -126,6 +126,27 @@ Superseded by the owner's additions of 2026-12-19: C-3 (unsupported entries; nam
 | P-13     | `writeFile` content out of plan and job DTOs and messages                                             | M5         |
 | G28      | Batch access checks for plans with many sources                                                       | multi-user |
 
+## Queue to the first release (owner, 2026-12-21)
+
+The owner approved finishing M5 and M6 autonomously, in this order:
+
+1. Feature modules (ADR-0031) and the generic per-user data store (ADR-0032), then the remaining
+   feature migrations (bookmarks, tab sets, edge swipe, pull to refresh, share target, Retry, Clear
+   finished, job times, right-button setting, menu categories).
+2. L5: plugin pages, capability URLs, viewers (F3, "Open with…"), built-in text viewer, file types.
+3. About at the bottom of the app menu (m6-plan item 15).
+4. L4: plugins page, install, upgrade, uninstall, controlled restart.
+5. Folder and selection download: a job streaming a plugin's pack operation (WIT `output-kind`
+   `download`, capability `operation.download`), ADR first.
+6. L7, L8, the movie-organizer contract test, the M5 review, tag `m5-done`.
+7. The rest of M6 (m6-plan), tag `m6-done`.
+8. Electron spike on Electron 46 (Node 26) under `spikes/`; result into ADR-0006.
+9. Release workflow: GitHub draft releases only (the owner publishes): `v0.9.0` (server image to
+   Docker Hub `damson/fdash` and GHCR `ghcr.io/damesene/fdash`, pushed only on publish) and
+   `desktop-v0.1.0` (Electron, Linux, macOS, Windows experimental, unsigned).
+10. Movie organizer plugin, not built in, on its own branch (brief 8.11 plus the owner's Fix Match
+    design).
+
 ## Owner requests during M5
 
 | Date       | Request                                                                                                                                                                                                                                                                                              | State                                                                                                                                                                                                                                                                              |
