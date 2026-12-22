@@ -639,3 +639,4 @@ Significant decisions get an ADR in `adr/` instead.
 - 2026-12-22: Owner: the pull to refresh distance is longer, 80 px instead of 64 (about a quarter).
 - 2026-12-22: Owner: detached windows come by dragging a tab out of the window and go back by dragging onto a tab strip; closing a detached window closes its tab (Attach back in the tab menu returns it); ADR-0038.
 - 2026-12-22: Owner: the image viewer shows the ThumbHash while loading and a screen-sized rendition unless zoomed in, the original only when zoom needs it (renditions follow-up b).
+- 2026-12-22: A press on a tab's close button is a press on the tab: held it opens the tab menu or drags the tab (also with a mouse, as in browsers); a tap or click still closes it.

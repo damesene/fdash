@@ -54,6 +54,11 @@ export class SingleLayout extends SinglePager {
     return this.strip.getByRole("tab", { name, exact: true });
   }
 
+  /** A tab's close button (only a tab that can be closed has one). */
+  closeTabButton(name: string): Locator {
+    return this.strip.getByRole("button", { name: `Close ${name}`, exact: true });
+  }
+
   get activeTab(): Locator {
     return this.strip.getByRole("tab", { selected: true });
   }

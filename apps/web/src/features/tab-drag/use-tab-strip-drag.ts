@@ -7,10 +7,13 @@ import { type TabDrag, useTabDrag } from "./tab-drag-context.ts";
 /** How far a mouse moves with the button held on a tab before the tab is dragged (as files). */
 const MOUSE_DRAG_PX = 6;
 
-/** The tab pressed under an event's target: on the tab itself, not on its close button. */
+/**
+ * The tab pressed under an event's target: anywhere in its frame, its close button too (owner
+ * 2026-12-22: on a phone the shown tab's close target covers much of it, and a drag from there
+ * must move the tab as from anywhere else; a tap there still closes it).
+ */
 function pressedTab(target: EventTarget | null): string | null {
-  if (!(target instanceof Element) || target.closest('[role="tab"]') === null) return null;
-  return stripTabAt(target);
+  return target instanceof Element ? stripTabAt(target) : null;
 }
 
 const far = (dx: number, dy: number, limit: number) => Math.hypot(dx, dy) > limit;

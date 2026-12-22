@@ -41,6 +41,27 @@ test("a tab dragged past the separator moves to the other panel; the pager follo
   await app.single.expectFolder("Movies");
 });
 
+test("a long-press on the shown tab's close button opens its menu or drags the tab; it does not close it", async ({
+  page,
+}) => {
+  const app = new FdashApp(page);
+  await twoTabs(app);
+  await app.single.touch.longPress(app.single.closeTabButton("Music"));
+  await app.menus.expectOpen("Tab Music");
+  await app.menus.close("Tab Music");
+  await app.single.expectTabNames(["Movies", "Music", "Roots"]);
+  await app.tabMoves.touchDrag(
+    app.single.touch,
+    app.single.closeTabButton("Music"),
+    app.single.tab("Movies"),
+    "start",
+  );
+  await app.single.expectTabNames(["Music", "Movies", "Roots"]);
+  await expect(app.single.activeTab).toHaveAccessibleName("Music");
+  await app.single.closeTabButton("Music").tap();
+  await app.single.expectTabNames(["Movies", "Roots"]);
+});
+
 test("a long-press without moving still opens the tab menu, which moves the tab", async ({ page }) => {
   const app = new FdashApp(page);
   await twoTabs(app);

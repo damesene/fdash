@@ -140,7 +140,11 @@ export function StripTab(props: StripTabProps) {
         </Button>
       </RovingFocus.Item>
       {closable ? (
-        <span className="col-start-2 row-start-1 flex self-stretch">
+        // A press here is a press on the tab too: held, it opens the tab's menu or drags the tab.
+        <span
+          className="col-start-2 row-start-1 flex self-stretch"
+          onPointerDown={() => props.onPress(tab.id)}
+        >
           <EmbeddedButton
             icon="dismiss"
             label={props.closeLabel(tab.label)}
