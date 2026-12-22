@@ -1,4 +1,13 @@
-import { domainError, err, OWNER_IDENTITY, ok, type RootId, unwrap } from "@fdash-app/domain";
+import {
+  domainError,
+  err,
+  OWNER_IDENTITY,
+  ok,
+  type RootId,
+  type UserId,
+  type UserIdentity,
+  unwrap,
+} from "@fdash-app/domain";
 import { describe, expect, it } from "vitest";
 import { RootResolver } from "../mounts/root-resolver.ts";
 import { PluginManager } from "../plugins/plugin-manager.ts";
@@ -20,7 +29,7 @@ import { ComputePluginColumn, MAX_COLUMN_BATCH } from "./plugin-columns.ts";
 
 const COLUMN = "movies.year";
 
-async function setup(answer: (call: PluginGuestCall) => unknown = () => undefined) {
+async function setup(answer: (call: PluginGuestCall, identity: UserIdentity) => unknown = () => undefined) {
   const clock = new FakeClock();
   const vfs = new InMemoryVfs({ rootId: "media" as RootId, clock })
     .seedFile("/a.txt", "a")
@@ -53,9 +62,9 @@ async function setup(answer: (call: PluginGuestCall) => unknown = () => undefine
     access: new FixedAccessPolicy("allow"),
     resolver: new RootResolver({ registry: roots, clock, idleGraceMs: 1_000 }),
     pluginHosts: {
-      call: async (_pluginId, call) => {
+      call: async (_pluginId, call, identity) => {
         calls.push(call);
-        const value = answer(call);
+        const value = answer(call, identity);
         return (value === "fails" ? err(domainError("PLUGIN_ERROR", "boom")) : ok(value)) as never;
       },
     },
@@ -86,6 +95,20 @@ describe("ComputePluginColumn (brief 8.6)", () => {
     const more = [p("/media/a.txt"), p("/media/b.txt")];
     expect(unwrap(await useCase.execute(OWNER_IDENTITY, "movies", COLUMN, more))).toEqual([2001, 2001]);
     expect(calls.at(-1)).toMatchObject({ entries: [{ path: p("/media/b.txt") }] });
+    expect(calls).toHaveLength(2);
+  });
+
+  // The plugin computes as the caller (its user store, user settings): values are per user (M5-30).
+  it("keeps one user's values from another", async () => {
+    const guest: UserIdentity = { id: "guest" as UserId, displayName: "Guest" };
+    const { useCase, calls } = await setup((call, identity) =>
+      call.method === "columns.compute" ? call.entries.map(() => identity.id) : [],
+    );
+    const paths = [p("/media/a.txt")];
+    const column = "movies.genre";
+    expect(unwrap(await useCase.execute(OWNER_IDENTITY, "movies", column, paths))).toEqual(["owner"]);
+    expect(unwrap(await useCase.execute(guest, "movies", column, paths))).toEqual(["guest"]);
+    expect(unwrap(await useCase.execute(OWNER_IDENTITY, "movies", column, paths))).toEqual(["owner"]);
     expect(calls).toHaveLength(2);
   });
 
