@@ -38,6 +38,7 @@ Statuses: `Proposed`, `Accepted`, `Superseded by ADR-NNNN`, `Rejected`.
 | [0030](0030-licensing.md)                                | Licensing: AGPL for the application, Apache 2.0 for the plugin SDK, a CLA     | Accepted |
 | [0031](0031-features-are-modules.md)                     | Features are modules; the criterion core or feature                           | Accepted |
 | [0032](0032-per-user-data-store.md)                      | A generic per-user data store for features                                    | Accepted |
+| [0033](0033-folder-download-through-plugin-pack.md)      | Folder and selection download through a plugin's pack operation               | Accepted |
 
 ADRs required in milestone M0 (brief section 15.5):
 
