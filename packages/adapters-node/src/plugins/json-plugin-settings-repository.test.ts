@@ -64,4 +64,20 @@ describe("JsonPluginSettingsRepository", () => {
     expect(broken.ok ? undefined : broken.error.code).toBe("IO_ERROR");
     expect(readFileSync(file, "utf8")).toBe("{ broken");
   });
+
+  // V8 quotes the text around a JSON syntax error; that text must not reach the API (M5-28).
+  it.each([
+    ['{"apiKey": sk-secret123}'],
+    ['{"schemaVersion": 2, "revision": 1, "values": {"apiKey": "sk-secret123"}, }'],
+    ['{"schemaVersion": 2, "revision": "sk-secret123", "values": {}}'],
+  ])("reports a broken file %s without any of its text", async (content) => {
+    const folder = join(temp.path, "plugin-data", "checksum");
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(join(folder, "settings.json"), content);
+    const read = await new JsonPluginSettingsRepository(temp.path).get("checksum");
+    expect(read.ok ? undefined : read.error.code).toBe("IO_ERROR");
+    const error = JSON.stringify(read.ok ? undefined : read.error);
+    expect(error).not.toMatch(/sk-secr|secret/);
+    expect(error).toContain("settings.json");
+  });
 });
