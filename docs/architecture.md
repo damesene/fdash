@@ -1143,6 +1143,24 @@ its `hold` slot, which fills by a CSS transition).
 `dual/use-split.ts` turns them into a ratio with `web-core/layout/split.ts` (minimum panel width
 `PANEL_MIN_WIDTH_PX`, equal to `--fd-panel-min-width`) and saves it in `DeviceSettings.split`; the
 layout passes it to its grid as `--split`.
+
+**Inline rename** (owner decision 2026-12-22, Total Commander style). The rename command
+(`entry.rename`) decides where the name is edited: `renameUi(context.input)` (web-core
+`commands/inline-rename.ts`, the input as `decideInput` decided it) gives `inline` on fine input
+and `dialog` on coarse; a name that is not valid UTF-8 always goes to the dialog, which explains
+its `%XX` form. An inline rename puts the cursor on the edited row and requests the rename action
+with `inline` (panel, tab, name, folder). `useFileActions` holds it like a dialog and runs it the
+same way (same plan, core validation and conflict handling); `FileDialogs` draws no dialog for it.
+`features/files/use-inline-rename.ts` keeps the edited text and its selection (web-core
+`names/name-range.ts`: the first F2 selects the base name, a further F2 toggles between it and the
+whole name), checks Enter (`names/inline-rename-check.ts`: unchanged closes, invalid or a name a
+shown entry has keeps the editor open with the reason) and moves the cursor to the new name once
+the listing shows it, if it is still on the old one. Its editor reaches every tab list through the
+`ShellFrame` slot `inlineEditor` (a context `TabList` reads), and ui-kit `FileList` draws it in the
+row's name cell (`editor`, the primitive `InlineNameEditor`). The editor holds the focus, so the
+app keymap sees a text field (only Escape, which the editor takes first); Enter submits, Escape and
+focus leaving cancel, Ctrl+A is the browser's, other function keys are swallowed, and pointer events
+do not reach the list. When it ends and the focus went nowhere else, the list takes it back.
 `tooling/architecture/src/layout-selection.test.ts` enforces this: no file but the allow-listed
 selection point and policy files reads the layout or compares with a layout name, a layout's
 folder is imported only by `layouts.ts`, and the input type is read in JavaScript only in the

@@ -30,6 +30,7 @@ import {
 import { type ReactNode, type Ref, useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { errorText } from "../features/errors/error-text.ts";
+import { useInlineEditor } from "../features/files/inline-editor-context.tsx";
 import { createFormatters, type Formatters } from "../features/panel/format.ts";
 import type { PanelView } from "../features/panel/use-panel-view.ts";
 import { useListThumbnails } from "../features/plugins/list-thumbnails-context.tsx";
@@ -107,6 +108,7 @@ export function TabList(props: TabListProps) {
     return shown.map((cell) => (selected.has(cell.id) ? { ...cell, selected: true } : cell));
   }, [cells, withColumns, withHints, tab.selection]);
   const cursorIndex = cursorIndexOf(view.rows, tab.cursor);
+  const editor = useInlineEditor()(tab.id, view.rows);
   const { viewportRef, onListElement } = props;
   const listRef = useCallback(
     (element: HTMLDivElement | null) => {
@@ -158,6 +160,7 @@ export function TabList(props: TabListProps) {
       viewportRef={listRef}
       extraColumns={extraColumns}
       onVisibleRange={onVisibleRange}
+      editor={editor}
     />
   );
 }

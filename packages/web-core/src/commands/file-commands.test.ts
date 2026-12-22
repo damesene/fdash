@@ -203,4 +203,23 @@ describe("file commands", () => {
     await registry.execute("entry.copy", { ...context(), askTarget: (r) => void asked.push(r) });
     expect(asked).toEqual([{ mode: "copy", items: [item("a.txt")] }]);
   });
+
+  it("edits a rename inline on fine input, on the one target, and moves the cursor to it", async () => {
+    const { registry, context, dispatch, requested } = setup(docs, out);
+    dispatch({ type: "select", names: ["c.txt"], mode: "replace" });
+    dispatch({ type: "setCursor", name: "a.txt" });
+    const tabId = context().workspace.panels[0].tabs[0]?.id ?? "";
+    await registry.execute("entry.rename", { ...context(), input: "fine" });
+    expect(requested).toEqual([
+      { kind: "rename", item: item("c.txt"), inline: { panel: 0, tabId, name: "c.txt", folder: false } },
+    ]);
+    expect(context().workspace.panels[0].tabs[0]?.cursor).toBe("c.txt");
+  });
+
+  it("edits a rename in the dialog on coarse input", async () => {
+    const { registry, context, dispatch, requested } = setup(docs, out);
+    dispatch({ type: "setCursor", name: "b.txt" });
+    await registry.execute("entry.rename", { ...context(), input: "coarse" });
+    expect(requested).toEqual([{ kind: "rename", item: item("b.txt") }]);
+  });
 });

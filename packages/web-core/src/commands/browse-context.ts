@@ -1,5 +1,5 @@
 import type { VfsPathDto } from "@fdash-app/contracts";
-import type { Layout } from "../layout/layout-policy.ts";
+import type { InputMode, Layout } from "../layout/layout-policy.ts";
 import { cursorRow as cursorRowOf, type Row } from "../listing/listing-view.ts";
 import type { MenuScope } from "../listing/pointer-policy.ts";
 import {
@@ -20,6 +20,11 @@ export interface BrowseContext {
    * holding both panels' tabs.
    */
   readonly layout?: Layout;
+  /**
+   * The primary pointer as `decideInput` decided it; unknown when not given (commands that depend
+   * on it choose their conservative variant, the rename dialog).
+   */
+  readonly input?: InputMode;
   readonly workspace: WorkspaceState;
   readonly dispatch: (action: WorkspaceAction) => void;
   readonly newTabId: () => string;

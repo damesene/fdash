@@ -62,11 +62,11 @@ test("every dialog fits the window", async ({ page }) => {
   await app.open();
   await app.showFolder(DEEP_PATH, DEEP_FOLDER);
 
-  // The actions of each dialog stay in view at every width (owner 2026-12-21).
+  // The actions of each dialog stay in view at every width (owner 2026-12-21). Rename is no dialog
+  // on a desktop (it edits in the row, owner decision 2026-12-22); its phone dialog is New folder's.
   const dialogs: { name: string; actions: string[]; open: () => Promise<void> }[] = [
     { name: "Settings", actions: ["Cancel", "Save"], open: () => app.openSettings() },
     { name: "New folder", actions: ["Cancel", "Create"], open: () => app.press("F7") },
-    { name: "Rename", actions: ["Cancel", "Rename"], open: () => app.press("F2") },
     { name: "Delete", actions: ["Cancel", "Delete"], open: () => app.press("F8") },
     { name: "Copy to folder", actions: ["Cancel"], open: () => app.press("F5") },
     { name: "Bookmarks", actions: [], open: async () => void (await app.openPlaces()) },
@@ -74,7 +74,7 @@ test("every dialog fits the window", async ({ page }) => {
   for (const dialog of dialogs) {
     // The last width was the widest: the dual layout.
     await (await app.activeList()).focus();
-    // Rename and Delete need an entry under the cursor (the parent row has no actions).
+    // Delete needs an entry under the cursor (the parent row has no actions).
     await app.cursorToFirstEntry();
     await dialog.open();
     const shown = app.dialog(dialog.name);

@@ -2,6 +2,8 @@ import { HoldIndicator } from "@fdash-app/ui-kit";
 import type { HoldIndicator as Hold } from "@fdash-app/web-core";
 import type { ReactNode } from "react";
 import { DragLayer, type DragLayerProps } from "../../features/drag/drag-layer.tsx";
+import { InlineEditorProvider } from "../../features/files/inline-editor-context.tsx";
+import type { InlineEditorFor } from "../../features/files/use-inline-rename.ts";
 import { ListThumbnailsProvider } from "../../features/plugins/list-thumbnails-context.tsx";
 
 /** The shell's parts every layout shows in the same place, built by the app shell. */
@@ -14,6 +16,8 @@ export interface ShellFrameSlots {
   readonly hold: Hold | null;
   /** File lists show thumbnails (the device setting, ADR-0034), for every list of the layout. */
   readonly thumbnails: boolean;
+  /** The rename edited in its row (fine input), for every list of the layout (`useInlineRename`). */
+  readonly inlineEditor: InlineEditorFor;
 }
 
 export interface ShellFrameProps {
@@ -42,13 +46,15 @@ export function ShellFrame({ slots, header, bar, children, below = (parts) => pa
       <DragLayer {...slots.drag}>
         {header}
         <ListThumbnailsProvider enabled={slots.thumbnails}>
-          {below(
-            <>
-              {slots.top}
-              {children}
-              {bar}
-            </>,
-          )}
+          <InlineEditorProvider editorFor={slots.inlineEditor}>
+            {below(
+              <>
+                {slots.top}
+                {children}
+                {bar}
+              </>,
+            )}
+          </InlineEditorProvider>
         </ListThumbnailsProvider>
       </DragLayer>
       {slots.hold === null ? null : (
