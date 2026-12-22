@@ -1,0 +1,97 @@
+{
+  "node": "v26.15.0",
+  "results": [
+    {
+      "codec": "purejs",
+      "image": "photo-12mp.jpg",
+      "bootMs": 41.294097,
+      "importMs": 15.757072999999998,
+      "initMs": 0.01736100000000107,
+      "readyMs": 57.068531,
+      "rssReadyMb": 42.46484375,
+      "runs": [
+        {
+          "size": 256,
+          "format": "jpeg",
+          "firstMs": 1559.676193,
+          "medianMs": 1402.8691850000005,
+          "width": 256,
+          "height": 192,
+          "outBytes": 6623,
+          "peakRssMb": 589.2578125,
+          "verified": true
+        },
+        {
+          "size": 2048,
+          "format": "jpeg",
+          "firstMs": 1699.4847410000002,
+          "medianMs": 1699.4847410000002,
+          "width": 2048,
+          "height": 1536,
+          "outBytes": 822130,
+          "peakRssMb": 648.2734375,
+          "verified": true
+        }
+      ],
+      "peakRssMb": 648.2734375
+    },
+    {
+      "codec": "purejs",
+      "image": "alpha-4000x3000.png",
+      "bootMs": 26.150932,
+      "importMs": 18.139655,
+      "initMs": 0.017443000000000097,
+      "readyMs": 44.30803,
+      "rssReadyMb": 42.5390625,
+      "runs": [
+        {
+          "size": 256,
+          "format": "jpeg",
+          "firstMs": 615.784179,
+          "medianMs": 615.784179,
+          "width": 256,
+          "height": 192,
+          "outBytes": 6607,
+          "peakRssMb": 383.203125,
+          "verified": true
+        },
+        {
+          "size": 2048,
+          "format": "jpeg",
+          "firstMs": 1030.8545069999998,
+          "medianMs": 888.686792,
+          "width": 2048,
+          "height": 1536,
+          "outBytes": 813917,
+          "peakRssMb": 433.98046875,
+          "verified": true
+        }
+      ],
+      "peakRssMb": 433.98046875
+    },
+    {
+      "codec": "purejs",
+      "image": "photo-2mp.webp",
+      "bootMs": 23.737422,
+      "importMs": 15.302081000000005,
+      "initMs": 0.018008999999999276,
+      "readyMs": 39.057512,
+      "rssReadyMb": 42.51171875,
+      "runs": [
+        {
+          "size": 256,
+          "format": "jpeg",
+          "error": "pure JavaScript fallback cannot decode webp",
+          "peakRssMb": 59.5390625
+        },
+        {
+          "size": 2048,
+          "format": "jpeg",
+          "error": "pure JavaScript fallback cannot decode webp",
+          "peakRssMb": 59.5390625
+        }
+      ],
+      "peakRssMb": 59.5390625
+    }
+  ]
+}

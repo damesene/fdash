@@ -1,0 +1,59 @@
+{
+  "node": "v26.15.0",
+  "report": [
+    {
+      "codec": "vips",
+      "flags": "(sandbox)",
+      "loads": true,
+      "rendered": false,
+      "errors": [
+        "ERR_ACCESS_DENIED Access to this API has been restricted. Use --allow-worker to manage permissions."
+      ]
+    },
+    {
+      "codec": "vips",
+      "flags": "(sandbox) --allow-worker",
+      "loads": true,
+      "rendered": true,
+      "errors": []
+    },
+    {
+      "codec": "jsquash",
+      "flags": "(sandbox)",
+      "loads": true,
+      "rendered": true,
+      "errors": []
+    },
+    {
+      "codec": "purejs",
+      "flags": "(sandbox)",
+      "loads": true,
+      "rendered": true,
+      "errors": []
+    },
+    {
+      "svg": "{\"initMs\":204.77819200000002,\"renderMs\":453.43485100000004,\"width\":1024,\"height\":768,\"bands\":4,\"pngBytes\":67309,\"loaders\":\"svgload_buffer\"}"
+    },
+    {
+      "denied": "{\"read /etc/hostname\":\"ERR_ACCESS_DENIED\",\"write into the plugin folder\":\"ERR_ACCESS_DENIED\",\"worker thread\":\"ERR_ACCESS_DENIED\",\"child process\":\"ERR_ACCESS_DENIED\",\"WebAssembly threads memory\":\"allowed\"}"
+    },
+    {
+      "workerWithAllowWorker": [
+        {
+          "execArgv": "inherited",
+          "read": "ERR_ACCESS_DENIED",
+          "spawn": "ERR_ACCESS_DENIED",
+          "nestedWorker": "allowed",
+          "permission": false
+        },
+        {
+          "execArgv": [],
+          "read": "allowed",
+          "spawn": "allowed",
+          "nestedWorker": "allowed",
+          "permission": "n/a"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,173 @@
+{
+  "node": "v26.15.0",
+  "results": [
+    {
+      "codec": "jsquash-lean",
+      "image": "photo-12mp.jpg",
+      "bootMs": 23.606447,
+      "importMs": 21.62756,
+      "initMs": 41.917717,
+      "readyMs": 87.151724,
+      "rssReadyMb": 54.28125,
+      "runs": [
+        {
+          "size": 256,
+          "format": "webp",
+          "firstMs": 1206.751332,
+          "medianMs": 570.1546629999998,
+          "width": 256,
+          "height": 192,
+          "outBytes": 2496,
+          "peakRssMb": 492.984375,
+          "verified": true
+        },
+        {
+          "size": 256,
+          "format": "jpeg",
+          "firstMs": 589.5695230000001,
+          "medianMs": 589.5695230000001,
+          "width": 256,
+          "height": 192,
+          "outBytes": 4299,
+          "peakRssMb": 588.83984375,
+          "verified": true
+        },
+        {
+          "size": 2048,
+          "format": "webp",
+          "firstMs": 1665.101912,
+          "medianMs": 1300.193142,
+          "width": 2048,
+          "height": 1536,
+          "outBytes": 658856,
+          "peakRssMb": 756.21875,
+          "verified": true
+        },
+        {
+          "size": 2048,
+          "format": "jpeg",
+          "firstMs": 1552.8535040000006,
+          "medianMs": 1547.238115,
+          "width": 2048,
+          "height": 1536,
+          "outBytes": 443129,
+          "peakRssMb": 802.6328125,
+          "verified": true
+        }
+      ],
+      "peakRssMb": 802.6328125
+    },
+    {
+      "codec": "jsquash-lean",
+      "image": "alpha-4000x3000.png",
+      "bootMs": 20.194057,
+      "importMs": 24.048122,
+      "initMs": 36.167961,
+      "readyMs": 80.41014,
+      "rssReadyMb": 54.30859375,
+      "runs": [
+        {
+          "size": 256,
+          "format": "webp",
+          "firstMs": 1591.462578,
+          "medianMs": 884.9393419999999,
+          "width": 256,
+          "height": 192,
+          "outBytes": 29936,
+          "peakRssMb": 636.78515625,
+          "verified": true
+        },
+        {
+          "size": 256,
+          "format": "jpeg",
+          "firstMs": 877.683841,
+          "medianMs": 865.3225819999998,
+          "width": 256,
+          "height": 192,
+          "outBytes": 4189,
+          "peakRssMb": 640.0078125,
+          "verified": true
+        },
+        {
+          "size": 2048,
+          "format": "webp",
+          "firstMs": 2876.079242,
+          "medianMs": 2764.8595079999996,
+          "width": 2048,
+          "height": 1536,
+          "outBytes": 1130982,
+          "peakRssMb": 897.9453125,
+          "verified": true
+        },
+        {
+          "size": 2048,
+          "format": "jpeg",
+          "firstMs": 1867.767199,
+          "medianMs": 1861.381300000001,
+          "width": 2048,
+          "height": 1536,
+          "outBytes": 440665,
+          "peakRssMb": 964.890625,
+          "verified": true
+        }
+      ],
+      "peakRssMb": 964.890625
+    },
+    {
+      "codec": "jsquash-lean",
+      "image": "photo-2mp.webp",
+      "bootMs": 22.018417,
+      "importMs": 20.118019000000004,
+      "initMs": 51.284437999999994,
+      "readyMs": 93.420874,
+      "rssReadyMb": 53.4609375,
+      "runs": [
+        {
+          "size": 256,
+          "format": "webp",
+          "firstMs": 273.778223,
+          "medianMs": 141.27905199999998,
+          "width": 256,
+          "height": 171,
+          "outBytes": 1692,
+          "peakRssMb": 143.95703125,
+          "verified": true
+        },
+        {
+          "size": 256,
+          "format": "jpeg",
+          "firstMs": 154.27572600000008,
+          "medianMs": 141.40594599999997,
+          "width": 256,
+          "height": 171,
+          "outBytes": 3234,
+          "peakRssMb": 169.9296875,
+          "verified": true
+        },
+        {
+          "size": 2048,
+          "format": "webp",
+          "firstMs": 437.2676160000001,
+          "medianMs": 437.2676160000001,
+          "width": 1732,
+          "height": 1155,
+          "outBytes": 682618,
+          "peakRssMb": 214.88671875,
+          "verified": true
+        },
+        {
+          "size": 2048,
+          "format": "jpeg",
+          "firstMs": 770.3046439999998,
+          "medianMs": 712.4066080000002,
+          "width": 1732,
+          "height": 1155,
+          "outBytes": 507811,
+          "peakRssMb": 237.98046875,
+          "verified": true
+        }
+      ],
+      "peakRssMb": 237.98046875
+    }
+  ]
+}
