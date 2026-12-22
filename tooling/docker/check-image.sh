@@ -141,13 +141,19 @@ if user_ms="$(wait_healthy "$PREFIX-b" "$started")"; then
   echo "Healthy after $user_ms ms with --user 1234:2345 and no capabilities"
   # A controlled restart (brief 8.4) exits with code 75; the restart policy starts the container
   # again, and the server answers with a new start id.
-  in_container "$PREFIX-b" '
+  # The server exits right after it answers, which can end this `docker exec` with an error before
+  # node does, so the request counts as accepted by its printed answer, not by the exit code.
+  accepted="$(in_container "$PREFIX-b" '
     const base = "http://127.0.0.1:8080/api/v1";
     const headers = { "X-Fdash": "1", Origin: "http://127.0.0.1:8080", "Content-Type": "application/json" };
     fetch(base + "/system/restart", { method: "POST", headers, body: JSON.stringify({ mode: "now" }) })
-      .then(async (response) => { if (!response.ok) throw new Error(`restart: ${response.status} ${await response.text()}`); })
+      .then(async (response) => {
+        if (!response.ok) throw new Error(`restart: ${response.status} ${await response.text()}`);
+        process.stdout.write("accepted");
+      })
       .catch((error) => { console.error(String(error)); process.exit(1); });
-  ' || fail "the restart request failed"
+  ' || true)"
+  [ "$accepted" = accepted ] || fail "the restart request failed"
   restarted=no
   for _ in $(seq 1 120); do
     if [ "$(docker inspect -f '{{.RestartCount}}' "$PREFIX-b")" -ge 1 ]; then restarted=yes; break; fi
