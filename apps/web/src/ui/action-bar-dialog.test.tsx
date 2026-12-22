@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { DEFAULT_ACTION_BAR_ORDER, ENABLED_MODULES, reorderActionBar } from "@fdash/web-core";
-import { cleanup, fireEvent, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderWithApp } from "../test-support/render.tsx";
 import { ActionBarDialog } from "./action-bar-dialog.tsx";
@@ -35,6 +35,42 @@ function withMarker(list: HTMLElement): (string | null)[] {
     names.push(row.getAttribute("aria-label"));
   }
   return marked ? names : [...names, "---"];
+}
+
+/** Gives each row of `list` a box by its place now (happy-dom lays nothing out), 40 px a row. */
+function measureRows(list: HTMLElement): void {
+  for (const row of within(list).getAllByRole("listitem"))
+    vi.spyOn(row, "getBoundingClientRect").mockImplementation(() => {
+      const index = within(list).getAllByRole("listitem").indexOf(row);
+      return new DOMRect(0, index * 40, 300, 40);
+    });
+}
+
+/** Lets the list's zero-delay timers run (the keyboard sensor listens from one). */
+async function settle(): Promise<void> {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+}
+
+/** Moves `item` with its handle and the keyboard: Space, `key` `times`, Space. */
+async function moveWithKeys(
+  list: HTMLElement,
+  item: string,
+  key: "ArrowUp" | "ArrowDown",
+  times: number,
+): Promise<void> {
+  measureRows(list);
+  const handle = within(list).getByRole("button", { name: `Move ${item}` });
+  handle.focus();
+  fireEvent.keyDown(handle, { code: "Space", key: " " });
+  await settle();
+  for (let step = 0; step < times; step += 1) {
+    fireEvent.keyDown(list.ownerDocument, { code: key, key });
+    await settle();
+  }
+  fireEvent.keyDown(list.ownerDocument, { code: "Space", key: " " });
+  await settle();
 }
 
 function open(
@@ -84,14 +120,22 @@ describe("ActionBarDialog", () => {
     expect(withDraft.parts("In selection mode").indexOf("---")).toBe(3);
   });
 
-  it("moves Refresh to the end, saves the whole list, and resets to the defaults", () => {
+  it("starts each row with a handle named after the item; built-in items have no Remove", () => {
+    const { list } = open();
+    const rows = within(list("While browsing")).getAllByRole("listitem");
+    expect(rows.map((row) => within(row).getAllByRole("button")[0]?.getAttribute("aria-label"))).toEqual(
+      rows.map((row) => `Move ${row.getAttribute("aria-label")}`),
+    );
+    expect(within(list("While browsing")).queryByRole("button", { name: "Remove Refresh" })).toBeNull();
+  });
+
+  it("moves Refresh to the end with the keyboard, saves the whole list, and resets to the defaults", async () => {
     const { dialog, list, parts, onSave } = open();
     const save = within(dialog).getByRole("button", { name: "Save" });
     expect(save).toHaveProperty("disabled", true);
     const refresh = DEFAULT_ACTION_BAR_ORDER.browsing.indexOf("view.refresh");
     const steps = DEFAULT_ACTION_BAR_ORDER.browsing.length - 1 - refresh;
-    for (let step = 0; step < steps; step += 1)
-      fireEvent.click(within(list("While browsing")).getByRole("button", { name: "Move Refresh down" }));
+    await moveWithKeys(list("While browsing"), "Refresh", "ArrowDown", steps);
     expect(parts("While browsing").at(-1)).toBe("Refresh");
     fireEvent.click(save);
     expect(onSave).toHaveBeenCalledWith({
@@ -114,7 +158,7 @@ describe("ActionBarDialog", () => {
     expect(onSave).toHaveBeenCalledWith({ browsing: [], selection: [] });
   });
 
-  it("adds a plugin command under a list, moves it onto the bar, removes it and saves it with the list", () => {
+  it("adds a plugin command under a list, moves it onto the bar, removes it and saves it with the list", async () => {
     const plugins = { offered: [UNPACK, SHA], registered: [UNPACK, SHA] };
     const { dialog, list, parts, onSave } = open(DEFAULT_ACTION_BAR_ORDER, false, plugins);
     const offers = () => within(dialog).getAllByRole("list", { name: "Plugin commands you can add" });
@@ -124,9 +168,12 @@ describe("ActionBarDialog", () => {
     fireEvent.click(within(offers()[0] as HTMLElement).getByRole("button", { name: "Add Unpack here" }));
     expect(parts("While browsing").at(-1)).toBe("Unpack here");
     expect(within(offers()[0] as HTMLElement).queryByRole("button", { name: "Add Unpack here" })).toBeNull();
-    const steps = DEFAULT_ACTION_BAR_ORDER.browsing.length;
-    for (let step = 0; step < steps; step += 1)
-      fireEvent.click(within(list("While browsing")).getByRole("button", { name: "Move Unpack here up" }));
+    await moveWithKeys(
+      list("While browsing"),
+      "Unpack here",
+      "ArrowUp",
+      DEFAULT_ACTION_BAR_ORDER.browsing.length,
+    );
     expect(parts("While browsing")[0]).toBe("Unpack here");
     fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
     expect(onSave).toHaveBeenCalledWith({
@@ -137,11 +184,11 @@ describe("ActionBarDialog", () => {
     expect(parts("While browsing")).not.toContain("Unpack here");
   });
 
-  it("hides the command of a disabled plugin but keeps it in the saved list at its place", () => {
+  it("hides the command of a disabled plugin but keeps it in the saved list at its place", async () => {
     const order = { ...DEFAULT_ACTION_BAR_ORDER, browsing: [UNPACK, ...DEFAULT_ACTION_BAR_ORDER.browsing] };
     const { dialog, list, parts, onSave } = open(order, false, { offered: [SHA], registered: [SHA] });
     expect(parts("While browsing")).not.toContain("Unpack here");
-    fireEvent.click(within(list("While browsing")).getByRole("button", { name: "Move New folder up" }));
+    await moveWithKeys(list("While browsing"), "New folder", "ArrowUp", 1);
     fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
     const browsing = [...order.browsing];
     // New folder and Paste traded places among the shown items; Unpack kept the first place.

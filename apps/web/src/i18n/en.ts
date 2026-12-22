@@ -485,8 +485,16 @@ export const EN = {
     selection: "In selection mode",
     icons: "↑ Shown as icons on this screen",
     more: "In More ↓",
-    moveUp: "Move {{item}} up",
-    moveDown: "Move {{item}} down",
+    /** Reordering by dragging an item's handle (owner decision 2026-12-22), and what a screen reader hears. */
+    sort: {
+      handle: "Move {{item}}",
+      instructions:
+        "To move an item, press Space or Enter, use the arrow keys, then press Space or Enter again to drop it, or Escape to cancel.",
+      pickedUp: "Picked up {{item}}, position {{position}} of {{count}}.",
+      movedTo: "{{item}} moved to position {{position}} of {{count}}.",
+      dropped: "{{item}} dropped at position {{position}} of {{count}}.",
+      cancelled: "Moving {{item}} cancelled, back at position {{position}} of {{count}}.",
+    },
     remove: "Remove {{item}}",
     pluginCommands: "Plugin commands you can add",
     add: "Add {{item}}",
