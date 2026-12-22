@@ -16,6 +16,11 @@
       "@fdash/source": "./src/web.ts",
       "types": "./dist/web.d.ts",
       "default": "./dist/web.js"
+    },
+    "./testing": {
+      "@fdash/source": "./src/testing.ts",
+      "types": "./dist/testing.d.ts",
+      "default": "./dist/testing.js"
     }
   },
   "dependencies": {

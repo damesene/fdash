@@ -2,6 +2,7 @@ import type { PluginModule, pluginRuntime } from "@fdash/contracts";
 import type { CallContext, CallKv, TaskFiles } from "./call-context.ts";
 import { filesOf, type OperationHandler, operationsExport } from "./operation-support.ts";
 import { pluginError } from "./plugin-error.ts";
+import { httpOf, type TaskHttp } from "./task-http.ts";
 import { PLUGIN_API_VERSION } from "./version.ts";
 import { type VfsProviderDefinition, vfsExport } from "./vfs-support.ts";
 
@@ -13,6 +14,8 @@ export type { CallContext, CallKv, TaskFiles };
 /** What a task handler gets besides its input (brief 8.5 `t`). */
 export interface TaskContext extends CallContext {
   readonly files: TaskFiles;
+  /** HTTP to the manifest's `permissions.network` hosts (capability `http.fetch`). */
+  readonly http: TaskHttp;
   /** Reports progress; the core throttles it. */
   progress(update: pluginRuntime.ProgressUpdate): void;
   /** Asks the user; the job waits until it is answered. Rejects with code `cancelled` on cancel. */
@@ -118,6 +121,7 @@ export function definePlugin(definition: PluginDefinition): PluginModule {
             return handler(request.input, {
               ...base,
               files: filesOf(host, call.id),
+              http: httpOf(host, call.id),
               progress: (update) => host.job.progress(call.id, update),
               ask: (question) => host.job.ask(call.id, question),
             });

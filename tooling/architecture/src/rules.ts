@@ -184,7 +184,7 @@ export function buildForbiddenRules(): IForbiddenRuleType[] {
         pathNot: [
           "^$1/$2/",
           "^packages/[^/]+/src/index\\.tsx?$",
-          "^packages/plugin-sdk/src/(server|web)\\.ts$",
+          "^packages/plugin-sdk/src/(server|web|testing)\\.ts$",
           "^packages/adapters-node/src/server\\.ts$",
           // In-memory fakes for tests (AGENTS.md "Allowed imports").
           "^packages/(application|web-core)/src/testing/index\\.ts$",

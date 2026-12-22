@@ -1,0 +1,245 @@
+import { describe, expect, it } from "vitest";
+import { actions, definePlugin } from "../define-plugin.ts";
+import { utf8Bytes, utf8Text } from "../utf8.ts";
+import { createPluginHarness } from "./harness.ts";
+
+const manifest = {
+  id: "demo",
+  name: "Demo",
+  version: "1.0.0",
+  sdk: "^0.4.0",
+  capabilities: { requires: ["commands", "tasks"], uses: ["kv.user"] },
+  permissions: { fs: "read", network: ["api.example.org"] },
+  contributes: {
+    commands: [{ id: "demo.count", title: "Count", placements: ["palette"] }],
+  },
+};
+
+const plugin = definePlugin({
+  requires: ["commands", "tasks"],
+  uses: ["kv.user"],
+  commands: {
+    "demo.count": (request) => actions.startTask("count", { size: request.selection.length }),
+    "demo.hidden": () => actions.none(),
+  },
+  tasks: {
+    async count(_input, t) {
+      const names: string[] = [];
+      for await (const entry of t.files.list({
+        rootId: "test",
+        mounts: [],
+        segments: [{ tag: "text", val: "docs" }],
+      })) {
+        names.push(entry.name.val);
+      }
+      let bytes = 0;
+      for await (const chunk of t.files.read({
+        rootId: "test",
+        mounts: [],
+        segments: [
+          { tag: "text", val: "docs" },
+          { tag: "text", val: "a.txt" },
+        ],
+      })) {
+        bytes += chunk.length;
+      }
+      t.progress({ itemsDone: names.length });
+      await t.kv.set("user", "last", names.length);
+      t.log.write("info", "counted", { bytes });
+      return {
+        report: {
+          columns: [{ id: "n", title: "N", kind: "number" }],
+          rows: [{ n: bytes }, { names }] as never,
+        },
+      };
+    },
+    async lookup(input, t) {
+      const answer = await t.ask({
+        title: "Go?",
+        message: "Really?",
+        choices: [{ id: "yes", label: "Yes" }],
+      });
+      if (answer.choice !== "yes") return {};
+      const response = await t.http.fetch({
+        url: typeof input === "string" ? input : "",
+        headers: [{ name: "Accept", value: "application/json" }],
+      });
+      const found = (await response.json()) as { title: string };
+      return {
+        report: { columns: [], rows: [{ title: found.title, type: response.header("content-type") ?? "" }] },
+      };
+    },
+  },
+  operations: {
+    async pack(_input, ctx) {
+      await ctx.outputs.mkdir(ctx.request.outputs[0] ?? ctx.request.inputs[0]!);
+      async function* data() {
+        yield utf8Bytes("he");
+        yield utf8Bytes("llo");
+      }
+      await ctx.outputs.write(
+        { rootId: "test", mounts: [], segments: [{ tag: "text", val: "out.txt" }] },
+        data(),
+      );
+    },
+  },
+  vfsProviders: {
+    lines: {
+      open: async (source) => {
+        const text = utf8Text(await source.read(0, source.size));
+        const lines = text.split("\n");
+        const name = (index: number) => ({ tag: "text" as const, val: `line-${index}.txt` });
+        return {
+          stat: (path) => ({ name: path[0] ?? source.name, kind: path.length === 0 ? "directory" : "file" }),
+          list: () =>
+            lines.map((line, index) => ({ name: name(index), kind: "file" as const, size: line.length })),
+          async *read(path) {
+            const index = Number(path[0]?.val.slice(5, -4));
+            yield utf8Bytes(lines[index] ?? "");
+          },
+        };
+      },
+    },
+  },
+});
+
+describe("plugin test harness", () => {
+  it("runs the handshake and refuses a plugin whose required capability is not offered", async () => {
+    const harness = createPluginHarness(plugin, { manifest });
+    expect(await harness.hello("task")).toEqual({
+      sdkVersion: "0.4.0",
+      requires: ["commands", "tasks"],
+      uses: ["kv.user"],
+    });
+    const poor = createPluginHarness(plugin, { manifest, capabilities: ["commands"] });
+    await expect(poor.hello()).rejects.toThrow("tasks");
+  });
+
+  it("validates the manifest as fdash does", () => {
+    expect(() => createPluginHarness(plugin, { manifest: { ...manifest, version: "one" } })).toThrow(
+      "version",
+    );
+  });
+
+  it("invokes only commands the manifest declares, with fdash's defaults", async () => {
+    const harness = createPluginHarness(plugin, { manifest });
+    expect(
+      await harness.command("demo.count", { selection: [harness.path("a"), harness.path("b")] }),
+    ).toEqual({
+      tag: "startTask",
+      val: { taskId: "count", input: { size: 2 } },
+    });
+    expect(() => harness.command("demo.hidden")).toThrow("not a command of the manifest");
+    expect(harness.messages[0]).toMatchObject({
+      to: "plugin",
+      method: "commands.invoke",
+      params: [{ layout: "dual" }],
+    });
+  });
+
+  it("serves fake files, records progress, logs and the caller's key-value data", async () => {
+    const harness = createPluginHarness(plugin, {
+      manifest,
+      files: { "docs/a.txt": "hello", "docs/b.bin": new Uint8Array(3), "docs/empty/": "" },
+      chunkSize: 2,
+      caller: { userId: "ann", displayName: "Ann" },
+    });
+    const result = await harness.task("count", null);
+    expect(result.report?.rows).toEqual([{ n: 5 }, { names: ["a.txt", "b.bin", "empty"] }]);
+    expect(harness.progress).toEqual([{ itemsDone: 3 }]);
+    expect(harness.kv.get("user/ann/last")).toBe(3);
+    expect(harness.logs).toEqual([{ level: "info", message: "counted", fields: { bytes: 5 } }]);
+    expect(harness.messages.map((message) => `${message.to} ${message.method}`)).toEqual([
+      "plugin tasks.run",
+      "host files.listDir",
+      "host files.read",
+      "host job.progress",
+      "host kv.set",
+      "host log.write",
+    ]);
+  });
+
+  it("enforces the manifest's file permission", async () => {
+    const harness = createPluginHarness(plugin, {
+      manifest: { ...manifest, permissions: { fs: "none" } },
+      files: { "docs/a.txt": "x" },
+    });
+    await expect(harness.task("count", null)).rejects.toMatchObject({ code: "permissionDenied" });
+  });
+
+  it("answers questions with the test's handler and fails them without one", async () => {
+    const harness = createPluginHarness(plugin, { answer: () => ({ choice: "no" }) });
+    expect(await harness.task("lookup", "x")).toEqual({});
+    await expect(createPluginHarness(plugin).task("lookup", "x")).rejects.toMatchObject({
+      code: "unsupported",
+    });
+  });
+
+  it("serves HTTP with the test's handler, only to the manifest's hosts", async () => {
+    const requests: unknown[] = [];
+    const harness = createPluginHarness(plugin, {
+      manifest,
+      answer: () => ({ choice: "yes" }),
+      http: (request) => {
+        requests.push(request);
+        return {
+          status: 200,
+          headers: [{ name: "Content-Type", value: "application/json" }],
+          body: '{"title":"Alien"}',
+        };
+      },
+    });
+    const result = await harness.task("lookup", "https://api.example.org/movie?id=1");
+    expect(result.report?.rows).toEqual([{ title: "Alien", type: "application/json" }]);
+    expect(requests).toEqual([
+      {
+        method: "GET",
+        url: "https://api.example.org/movie?id=1",
+        headers: [{ name: "Accept", value: "application/json" }],
+        body: undefined,
+      },
+    ]);
+    for (const url of [
+      "https://evil.example.com/",
+      "http://api.example.org:8080/",
+      "https://u@api.example.org/",
+    ]) {
+      await expect(harness.task("lookup", url)).rejects.toMatchObject({ code: "permissionDenied" });
+    }
+  });
+
+  it("collects the outputs an operation writes", async () => {
+    const harness = createPluginHarness(plugin);
+    await harness.operation("pack", { inputs: [harness.path("in")], outputs: [harness.path("out")] });
+    expect(harness.folders).toEqual(["out"]);
+    expect(harness.writtenText("out.txt")).toBe("hello");
+    const skipping = createPluginHarness(plugin, { decideOutput: () => "skip" });
+    await skipping.operation("pack", { inputs: [skipping.path("in")], outputs: [skipping.path("out")] });
+    expect(skipping.written.size).toBe(0);
+  });
+
+  it("mounts a source with a VFS provider and reads through it", async () => {
+    const harness = createPluginHarness(plugin);
+    const mount = await harness.mount("lines", utf8Bytes("one\ntwo"), "list.txt");
+    expect((await mount.list("")).map((entry) => entry.name.val)).toEqual(["line-0.txt", "line-1.txt"]);
+    expect(utf8Text(await mount.read("line-1.txt"))).toBe("two");
+    await mount.close();
+    expect(
+      harness.messages.filter((message) => message.to === "host").map((message) => message.method),
+    ).toEqual(["source.read"]);
+  });
+
+  it("fails clearly when the plugin does not export what is called", async () => {
+    const empty = createPluginHarness(definePlugin({}));
+    await expect(empty.columns("demo.year", [])).rejects.toThrow("exports no 'columns'");
+  });
+});
+
+describe("text conversion", () => {
+  it("round-trips UTF-8 and replaces invalid bytes", () => {
+    const text = "aé€😀";
+    expect(utf8Text(utf8Bytes(text))).toBe(text);
+    expect(utf8Bytes("é")).toEqual(Uint8Array.from([0xc3, 0xa9]));
+    expect(utf8Text(Uint8Array.from([0x61, 0xc3, 0x28, 0xff]))).toBe("a\ufffd(\ufffd");
+  });
+});
