@@ -23,4 +23,6 @@ e2e
 playwright.config.ts
 spikes
 templates
+# The plugin template is a workspace project: its manifest only, so the frozen install finds it.
+!templates/plugin/package.json
 tooling/wit-rust-guest/target

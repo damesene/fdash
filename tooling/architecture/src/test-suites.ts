@@ -55,6 +55,7 @@ export const TEST_SUITES: readonly TestSuite[] = [
     include: [
       "{packages/adapters-node,packages/job-runtime,apps/server,apps/worker,apps/plugin-host}/src/**/*.test.{ts,tsx}",
       "plugins/*/src/**/*.test.{ts,tsx}",
+      "templates/plugin/src/**/*.test.ts",
     ],
     exclude: [...COMMON_EXCLUDE, PROCESS_TESTS],
     isolate: false,

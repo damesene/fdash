@@ -152,7 +152,8 @@ export function buildForbiddenRules(): IForbiddenRuleType[] {
       name: "plugins-no-io-builtins",
       comment: "Plugin code reaches files, network and processes only through the SDK (brief 14.1)",
       severity: "error",
-      from: { path: dirsOf(["plugins", "plugin-template"]) },
+      // The template's packaging script is build tooling run by the author, not plugin code.
+      from: { path: dirsOf(["plugins", "plugin-template"]), pathNot: "^templates/plugin/scripts/" },
       to: { dependencyTypes: ["core"], path: `^(node:)?(${PLUGIN_FORBIDDEN_BUILTINS.join("|")})$` },
     },
     {

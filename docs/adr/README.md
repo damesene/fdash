@@ -39,6 +39,7 @@ Statuses: `Proposed`, `Accepted`, `Superseded by ADR-NNNN`, `Rejected`.
 | [0031](0031-features-are-modules.md)                     | Features are modules; the criterion core or feature                           | Accepted |
 | [0032](0032-per-user-data-store.md)                      | A generic per-user data store for features                                    | Accepted |
 | [0033](0033-folder-download-through-plugin-pack.md)      | Folder and selection download through a plugin's pack operation               | Accepted |
+| [0035](0035-plugin-sdk-publishing-and-plugin-builds.md)  | Publishing the plugin SDK, and how plugins are built and packaged             | Proposed |
 
 ADRs required in milestone M0 (brief section 15.5):
 

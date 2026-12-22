@@ -1,9 +1,16 @@
 {
   "name": "@fdash/contracts",
-  "version": "0.0.0",
+  "version": "0.4.0",
   "license": "Apache-2.0",
-  "private": true,
-  "description": "zod schemas for every wire format.",
+  "description": "Wire formats of fdash as zod schemas; published as the dependency of @fdash/plugin-sdk, whose version it shares. Plugins import the SDK, not this package.",
+  "keywords": [
+    "fdash"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/damesene/fdash.git",
+    "directory": "packages/contracts"
+  },
   "type": "module",
   "sideEffects": false,
   "exports": {
@@ -11,6 +18,25 @@
       "@fdash/source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "src",
+    "!**/*.test.*",
+    "!**/test-paths.*",
+    "!dist/.tsbuildinfo"
+  ],
+  "scripts": {
+    "prepack": "tsc -b"
+  },
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
     }
   },
   "dependencies": {

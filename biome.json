@@ -83,8 +83,10 @@
         "*.config.ts",
         "*.config.mjs",
         "**/vite.config.ts",
+        "**/vite.*.config.ts",
         "eslint.config.mjs",
-        "plugins/*/src/server.ts"
+        "plugins/*/src/server.ts",
+        "templates/plugin/src/server.ts"
       ],
       "linter": {
         "rules": {
@@ -135,7 +137,7 @@
       }
     },
     {
-      "includes": ["plugins/**", "templates/plugin/**"],
+      "includes": ["plugins/**", "templates/plugin/**", "!templates/plugin/scripts/**"],
       "linter": {
         "rules": {
           "style": {
