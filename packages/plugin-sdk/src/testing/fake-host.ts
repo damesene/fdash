@@ -1,9 +1,8 @@
-import type { PluginModule, pluginRuntime } from "@fdash-app/contracts";
+import { networkAllows, type PluginModule, type pluginRuntime } from "@fdash-app/contracts";
 import { pluginError } from "../plugin-error.ts";
 import { utf8Bytes } from "../utf8.ts";
 import type { FakeFiles } from "./fake-files.ts";
 import type { FakeStreams } from "./fake-streams.ts";
-import { networkAllows } from "./network.ts";
 
 type Host = Parameters<PluginModule["create"]>[0];
 type JsonValue = pluginRuntime.JsonValue;
