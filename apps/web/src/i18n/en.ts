@@ -350,6 +350,27 @@ export const EN = {
       pluginOperation: "{{operation}} by {{plugin}}: {{from}} → {{to}}",
     },
   },
+  pluginForms: {
+    ok: "OK",
+    cancel: "Cancel",
+    secretSet: "Set. Type a new one to replace it, or leave the field empty to keep it.",
+    secretNotSet: "Not set",
+    removeSecret: "Remove the stored {{label}}",
+    problem: {
+      required: "Required",
+      number: "Enter a number",
+      integer: "Enter a whole number",
+    },
+  },
+  pluginSettings: {
+    open: "Settings…",
+    title: "Settings: {{name}}",
+    save: "Save",
+    cancel: "Cancel",
+    saved: "Settings of {{name}} saved.",
+    changedElsewhere: "The settings were changed elsewhere and are shown again. Check them and save again.",
+    failed: "The settings could not be saved: {{message}}",
+  },
   conflict: {
     title: "Item exists",
     question: "{{job}}: {{target}} exists already.",

@@ -1,4 +1,10 @@
-import type { InputHTMLAttributes, ReactNode, Ref, SelectHTMLAttributes } from "react";
+import type {
+  InputHTMLAttributes,
+  ReactNode,
+  Ref,
+  SelectHTMLAttributes,
+  TextareaHTMLAttributes,
+} from "react";
 import { cn } from "./cn.ts";
 
 /**
@@ -15,13 +21,22 @@ const FIELD_CONTROL = cn(
 
 export interface InputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "type"> {
   /** Text-like types only; a checkbox is {@link Checkbox}, a button is `Button`. */
-  readonly type?: "text" | "search" | "url";
+  readonly type?: "text" | "search" | "url" | "password";
   readonly ref?: Ref<HTMLInputElement>;
 }
 
 /** A one-line text field. */
 export function Input({ className, type = "text", ...props }: InputProps) {
   return <input type={type} className={cn(FIELD_CONTROL, className)} {...props} />;
+}
+
+export interface TextAreaProps extends TextareaHTMLAttributes<HTMLTextAreaElement> {
+  readonly ref?: Ref<HTMLTextAreaElement>;
+}
+
+/** A text field of several lines. */
+export function TextArea({ className, ...props }: TextAreaProps) {
+  return <textarea className={cn(FIELD_CONTROL, "min-h-text-area py-1", className)} {...props} />;
 }
 
 export interface SelectProps extends SelectHTMLAttributes<HTMLSelectElement> {

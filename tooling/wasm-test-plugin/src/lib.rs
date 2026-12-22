@@ -10,9 +10,9 @@ wit_bindgen::generate!({
         package fdash:test-plugin;
 
         world test-plugin {
-            include fdash:plugin/base@0.4.0;
-            export fdash:plugin/commands@0.4.0;
-            export fdash:plugin/tasks@0.4.0;
+            include fdash:plugin/base@0.5.0;
+            export fdash:plugin/commands@0.5.0;
+            export fdash:plugin/tasks@0.5.0;
         }
     "#,
     path: "../../packages/contracts/wit",

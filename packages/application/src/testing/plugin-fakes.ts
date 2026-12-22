@@ -11,7 +11,11 @@ import type {
   PluginHostSpec,
 } from "../ports/plugin-host-pool.ts";
 import type { PluginKvScope, PluginKvStore } from "../ports/plugin-kv-store.ts";
-import type { PluginSettingsRepository } from "../ports/plugin-settings-repository.ts";
+import type {
+  PluginSettingsChange,
+  PluginSettingsRepository,
+  PluginSettingsValues,
+} from "../ports/plugin-settings-repository.ts";
 import type { PluginStateRecord, PluginStateRepository } from "../ports/plugin-state-repository.ts";
 import type { Revisioned } from "../settings.ts";
 
@@ -220,19 +224,30 @@ function kvKey(pluginId: string, scope: PluginKvScope, key: string): string {
   return JSON.stringify([pluginId, scope.kind, scope.kind === "user" ? scope.ownerId : ""]).concat(key);
 }
 
-/** Plugin settings in memory. */
+/** Plugin settings in memory, with revisions like the JSON files (ADR-0019). */
 export class InMemoryPluginSettingsRepository implements PluginSettingsRepository {
-  readonly #settings = new Map<string, Readonly<Record<string, unknown>>>();
+  readonly #settings = new Map<string, Revisioned<PluginSettingsValues>>();
 
-  async get(pluginId: string): Promise<Result<Readonly<Record<string, unknown>>, DomainError>> {
-    return ok(this.#settings.get(pluginId) ?? {});
+  async get(pluginId: string): Promise<Result<Revisioned<PluginSettingsValues>, DomainError>> {
+    return ok(this.#settings.get(pluginId) ?? { value: {}, revision: 0 });
   }
 
   async update(
     pluginId: string,
-    patch: Readonly<Record<string, unknown>>,
-  ): Promise<Result<Readonly<Record<string, unknown>>, DomainError>> {
-    const next = { ...(this.#settings.get(pluginId) ?? {}), ...patch };
+    change: PluginSettingsChange,
+    baseRevision: number,
+  ): Promise<Result<Revisioned<PluginSettingsValues>, DomainError>> {
+    const current = this.#settings.get(pluginId) ?? { value: {}, revision: 0 };
+    if (current.revision !== baseRevision) {
+      return err(
+        domainError("CONFLICT", "The plugin settings changed meanwhile", {
+          currentRevision: current.revision,
+        }),
+      );
+    }
+    const value: Record<string, unknown> = { ...current.value, ...change.set };
+    for (const key of change.remove) delete value[key];
+    const next = { value, revision: current.revision + 1 };
     this.#settings.set(pluginId, next);
     return ok(next);
   }

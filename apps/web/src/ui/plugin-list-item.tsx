@@ -16,6 +16,8 @@ export interface PluginListItemProps {
   readonly onDisable: (id: string) => void;
   readonly onRemove: (plugin: PluginDto) => void;
   readonly onCancelChange: (id: string) => void;
+  /** Opens the plugin's settings page. */
+  readonly onSettings: (plugin: PluginDto) => void;
 }
 
 export function pluginText(t: TFunction, text: PluginText): string {
@@ -59,6 +61,11 @@ export function PluginListItem({ t, ...props }: PluginListItemProps & { readonly
             .join("; ")}
         </p>
         <div className="flex flex-wrap gap-2 pt-1">
+          {actions.settings ? (
+            <Button size="sm" onClick={() => props.onSettings(plugin)}>
+              {t("pluginSettings.open")}
+            </Button>
+          ) : null}
           {actions.enable ? (
             <Button size="sm" onClick={() => props.onEnable(plugin.id)}>
               {t("plugins.enable")}

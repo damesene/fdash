@@ -1,7 +1,8 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
 /**
- * What plugin commands lead to (M5): the preview of a plan a plugin proposes ("Plan: <title>", its
+ * What plugin commands lead to (M5): a form a plugin opens (named by its title, OK or Cancel), the
+ * preview of a plan a plugin proposes ("Plan: <title>", its
  * operations as a list of checkboxes, Run or Cancel) and the report of a plugin task ("Report: <title>", a table
  * with Copy and Close). Plugin commands themselves are items of the file menu and of More.
  */
@@ -10,6 +11,35 @@ export class PluginDialogs {
 
   constructor(page: Page) {
     this.#page = page;
+  }
+
+  form(title: string): Locator {
+    return this.#page.getByRole("dialog", { name: title, exact: true });
+  }
+
+  /** A field of a plugin form shows `value`. */
+  async expectField(title: string, label: string, value: string): Promise<void> {
+    await expect(this.form(title).getByLabel(label, { exact: true })).toHaveValue(value);
+  }
+
+  async fillField(title: string, label: string, value: string): Promise<void> {
+    await this.form(title).getByLabel(label, { exact: true }).fill(value);
+  }
+
+  /** OK refused: the field is marked invalid with `problem` as its description; the form stays. */
+  async expectRefused(title: string, label: string, problem: string): Promise<void> {
+    const field = this.form(title).getByLabel(label, { exact: true });
+    await expect(field).toHaveAttribute("aria-invalid", "true");
+    await expect(field).toHaveAccessibleDescription(problem);
+  }
+
+  async confirmForm(title: string): Promise<void> {
+    await this.form(title).getByRole("button", { name: "OK", exact: true }).click();
+  }
+
+  async cancelForm(title: string): Promise<void> {
+    await this.form(title).getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(this.form(title)).toBeHidden();
   }
 
   plan(title: string): Locator {

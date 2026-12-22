@@ -1,8 +1,10 @@
 import type { RootResolver } from "../mounts/root-resolver.ts";
+import { PendingForms } from "../plugins/pending-forms.ts";
 import type { AccessPolicy } from "../ports/access-policy.ts";
 import type { DownloadScheduler } from "../ports/download-scheduler.ts";
 import type { EventPublisher } from "../ports/event-publisher.ts";
 import type { PluginAssetReader } from "../ports/plugin-asset-reader.ts";
+import type { PluginSettingsRepository } from "../ports/plugin-settings-repository.ts";
 import type { RootRegistry } from "../ports/root-registry.ts";
 import type { UploadScheduler } from "../ports/upload-scheduler.ts";
 import type { UrlSigner } from "../ports/url-signer.ts";
@@ -20,6 +22,7 @@ import { ListRoots } from "./list-roots.ts";
 import { ListMountProviders, OpenMount } from "./mounts.ts";
 import { DiscardPlan, GetPlan } from "./pending-plans.ts";
 import { GetJobReport, InvokePluginCommand, type PluginCaller } from "./plugin-commands.ts";
+import { CancelPluginForm, SubmitPluginForm } from "./plugin-forms.ts";
 import {
   CancelPluginChange,
   ConfirmPluginInstall,
@@ -27,6 +30,7 @@ import {
   StagePluginInstall,
 } from "./plugin-packages.ts";
 import { CreateFileUrl, ReadContentByCapability, ReadPluginAsset } from "./plugin-pages.ts";
+import { GetPluginSettings, UpdatePluginSettings } from "./plugin-settings.ts";
 import { DisablePlugin, EnablePlugin, ListPlugins, type PluginUseCaseDeps } from "./plugins.ts";
 import { PreparePlan } from "./prepare-plan.ts";
 import { ReadContent } from "./read-content.ts";
@@ -67,6 +71,8 @@ export interface UseCaseDeps
   readonly pluginAssets: PluginAssetReader;
   /** Signs capability URLs for file content (C-33). */
   readonly urlSigner: UrlSigner;
+  /** Plugin settings (brief 8.8); without it reading and changing them is `UNSUPPORTED`. */
+  readonly pluginSettings?: PluginSettingsRepository;
 }
 
 /**
@@ -77,6 +83,9 @@ export interface UseCaseDeps
 export function createUseCases(deps: UseCaseDeps) {
   // One writer of uploaded files: it knows the temporary files of uploads in progress.
   const uploadFile = new UploadFile(deps);
+  // Plugin forms waiting for their answers (in memory), and the command runner they answer to.
+  const forms = new PendingForms(deps);
+  const invokePluginCommand = new InvokePluginCommand({ ...deps, forms });
   return {
     listRoots: new ListRoots(deps),
     getRoot: new GetRoot(deps),
@@ -119,11 +128,15 @@ export function createUseCases(deps: UseCaseDeps) {
     confirmPluginInstall: new ConfirmPluginInstall(deps),
     removePlugin: new RemovePlugin(deps),
     cancelPluginChange: new CancelPluginChange(deps),
-    invokePluginCommand: new InvokePluginCommand(deps),
+    invokePluginCommand,
+    submitPluginForm: new SubmitPluginForm({ access: deps.access, forms, commands: invokePluginCommand }),
+    cancelPluginForm: new CancelPluginForm({ access: deps.access, forms }),
     getJobReport: new GetJobReport(deps),
     readPluginAsset: new ReadPluginAsset(deps),
     createFileUrl: new CreateFileUrl(deps),
     readContentByCapability: new ReadContentByCapability(deps),
+    getPluginSettings: new GetPluginSettings(deps),
+    updatePluginSettings: new UpdatePluginSettings(deps),
     getRestartState: new GetRestartState(deps),
     requestRestart: new RequestRestart(deps),
     cancelRestart: new CancelRestart(deps),

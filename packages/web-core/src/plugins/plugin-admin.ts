@@ -57,6 +57,8 @@ export interface PluginActions {
   readonly remove: boolean;
   /** Drop the change waiting for the restart. */
   readonly cancelChange: boolean;
+  /** Open its settings (API 5.1.0): a plugin with settings that is not waiting to be installed. */
+  readonly settings: boolean;
 }
 
 export function pluginActions(plugin: PluginDto): PluginActions {
@@ -66,6 +68,7 @@ export function pluginActions(plugin: PluginDto): PluginActions {
     disable: plugin.status === "enabled",
     remove: plugin.source === "installed" && plugin.pending === undefined,
     cancelChange: plugin.pending !== undefined,
+    settings: !staged && plugin.hasSettings === true,
   };
 }
 

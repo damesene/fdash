@@ -35,6 +35,8 @@ export const PLUGIN_CAPABILITIES = [
   "http.fetch",
   // SDK 0.4 (OQ-12): a viewer page reports the file it shows (frame call `viewer.showing`).
   "frame.viewer.showing",
+  // SDK 0.5 (API 5.1.0): a command may answer `open-form`; the answer runs its `submit-command`.
+  "forms",
 ] as const;
 
 export const PluginCapabilitySchema = z.enum(PLUGIN_CAPABILITIES);

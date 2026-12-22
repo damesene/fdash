@@ -3,6 +3,7 @@ import { fileHandlers } from "../handlers/file-handlers.ts";
 import { jobHandlers } from "../handlers/job-handlers.ts";
 import { planHandlers } from "../handlers/plan-handlers.ts";
 import { pluginHandlers } from "../handlers/plugin-handlers.ts";
+import { pluginSettingsHandlers } from "../handlers/plugin-settings-handlers.ts";
 import { settingsHandlers } from "../handlers/settings-handlers.ts";
 import { systemHandlers } from "../handlers/system-handlers.ts";
 import { transferHandlers } from "../handlers/transfer-handlers.ts";
@@ -24,6 +25,7 @@ export function createJsonHandlers(context: HandlerContext): JsonHandlers {
     ...jobHandlers(context),
     ...transferHandlers(context),
     ...pluginHandlers(context),
+    ...pluginSettingsHandlers(context),
     ...systemHandlers(context),
   };
 }

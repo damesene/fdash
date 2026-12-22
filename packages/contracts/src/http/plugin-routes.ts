@@ -9,12 +9,15 @@ import {
   PluginCommandResultSchema,
   PluginFileUrlQuery,
   PluginFileUrlResponseSchema,
+  PluginFormAnswerSchema,
+  PluginFormParams,
   PluginIdParams,
   PluginSchema,
   RemovePluginQuery,
   StagedPluginParams,
   StagedPluginSchema,
 } from "../plugins/plugin-dto.ts";
+import { PluginSettingsPatchSchema, PluginSettingsResponseSchema } from "../plugins/plugin-settings-dto.ts";
 import { LARGE_BODY_LIMIT_BYTES, type RouteContract } from "./route.ts";
 
 /**
@@ -83,6 +86,30 @@ export const pluginRoutes = {
     mutating: true,
   },
   /**
+   * A plugin's settings (brief 8.8, 9; API 5.1.0), for the owner: values of the fields that are not
+   * secret, and whether each secret is set. The revision is also the `ETag`.
+   */
+  getPluginSettings: {
+    method: "GET",
+    path: "/plugins/:id/settings",
+    params: PluginIdParams,
+    response: PluginSettingsResponseSchema,
+    mutating: false,
+  },
+  /**
+   * Changes a plugin's settings based on the revision the client saw (`If-Match`, ADR-0019),
+   * checked against the manifest's settings schema; idempotent with `Idempotency-Key` (ADR-0017).
+   */
+  updatePluginSettings: {
+    method: "PATCH",
+    path: "/plugins/:id/settings",
+    params: PluginIdParams,
+    body: PluginSettingsPatchSchema,
+    response: PluginSettingsResponseSchema,
+    mutating: true,
+    revision: "required",
+  },
+  /**
    * Runs a plugin command (brief 9) and resolves its action: a task starts a job, a plan is
    * validated and stored for the preview. Not idempotent by nature: a repeat with the same
    * `Idempotency-Key` returns the first outcome (ADR-0017).
@@ -95,6 +122,28 @@ export const pluginRoutes = {
     response: PluginCommandResultSchema,
     mutating: true,
     bodyLimitBytes: LARGE_BODY_LIMIT_BYTES,
+  },
+  /**
+   * Answers a form a plugin command opened (API 5.1.0, brief 8.6): `VALIDATION_ERROR` with
+   * `details.problems` keeps it open; otherwise the plugin's command runs and its outcome is the
+   * answer, as for `invokePluginCommand`. `NOT_FOUND` once the form is closed or expired.
+   */
+  submitPluginForm: {
+    method: "POST",
+    path: "/plugins/:id/forms/:formId",
+    params: PluginFormParams,
+    body: PluginFormAnswerSchema,
+    response: PluginCommandResultSchema,
+    mutating: true,
+    bodyLimitBytes: LARGE_BODY_LIMIT_BYTES,
+  },
+  /** Closes a plugin form unanswered; closing a closed form is fine. */
+  cancelPluginForm: {
+    method: "DELETE",
+    path: "/plugins/:id/forms/:formId",
+    params: PluginFormParams,
+    response: null,
+    mutating: true,
   },
   /**
    * A file of an enabled plugin's pages (brief 8.7, 14.1 item 6; API 4.1.0): only below the folder

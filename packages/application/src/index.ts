@@ -132,6 +132,7 @@ export type { MountProviderChoice, MountProviderChoices } from "./use-cases/moun
 export type { PluginCommandOutcome } from "./use-cases/plugin-commands.ts";
 export type { PluginChange } from "./use-cases/plugin-packages.ts";
 export { FILE_URL_SECONDS, type FileUrlGrant } from "./use-cases/plugin-pages.ts";
+export type { PluginSettingsPatch, PluginSettingsView } from "./use-cases/plugin-settings.ts";
 export type { PluginAdmin, PluginList } from "./use-cases/plugins.ts";
 export type { PlanRequest } from "./use-cases/prepare-plan.ts";
 export type { ContentRange, FileContent } from "./use-cases/read-content.ts";

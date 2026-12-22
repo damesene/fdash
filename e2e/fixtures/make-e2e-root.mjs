@@ -38,7 +38,9 @@ symlinkSync("readme.txt", join(root, "link to readme"));
 
 // An installed test plugin (`<config>/plugins/e2e-demo/1.0.0`) for the plugin flows: commands that
 // propose a plan (a folder `from-plugin`, or `first` and `second`, in the folder shown), one that starts a slow task
-// reporting its progress in steps. Plain JavaScript in the module shape `definePlugin` produces.
+// reporting its progress in steps, and settings (a greeting and a secret key) that "Greet" reads
+// through its runtime and reports (the key only as set or not), and "Name a folder…", which asks
+// for the name in a form and then proposes the folder. Plain JavaScript in the module shape `definePlugin` produces.
 const demo = join(config, "plugins", "e2e-demo", "1.0.0");
 mkdirSync(demo, { recursive: true });
 writeFileSync(
@@ -49,8 +51,21 @@ writeFileSync(
     version: "1.0.0",
     sdk: "^0.1.0",
     entry: { server: "server.js" },
-    activation: ["onCommand:e2e-demo.plan", "onCommand:e2e-demo.plan-two", "onCommand:e2e-demo.slow"],
+    activation: [
+      "onCommand:e2e-demo.plan",
+      "onCommand:e2e-demo.plan-two",
+      "onCommand:e2e-demo.slow",
+      "onCommand:e2e-demo.greet",
+      "onCommand:e2e-demo.name-folder",
+    ],
     contributes: {
+      settings: {
+        type: "object",
+        properties: {
+          greeting: { type: "string", title: "Greeting", default: "Hello", minLength: 1 },
+          apiKey: { type: "string", title: "API key", secret: true },
+        },
+      },
       commands: [
         {
           id: "e2e-demo.plan",
@@ -65,6 +80,13 @@ writeFileSync(
           when: "targetCount > 0",
         },
         { id: "e2e-demo.slow", title: "Slow task", placements: ["contextMenu"], when: "targetCount > 0" },
+        { id: "e2e-demo.greet", title: "Greet", placements: ["contextMenu"], when: "targetCount > 0" },
+        {
+          id: "e2e-demo.name-folder",
+          title: "Name a folder…",
+          placements: ["contextMenu"],
+          when: "targetCount > 0",
+        },
       ],
     },
   }),
@@ -77,17 +99,45 @@ export default {
   create(host) {
     return {
       lifecycle: {
-        hello: () => ({ sdkVersion: "0.1.0", requires: ["commands", "tasks"], uses: [] }),
+        hello: () => ({ sdkVersion: "0.1.0", requires: ["commands", "tasks", "settings.read"], uses: ["forms"] }),
         activate() {},
         deactivate() {},
       },
       commands: {
-        invoke(call, request) {
+        async invoke(call, request) {
+          if (request.commandId === "e2e-demo.greet") {
+            const settings = await host.settings.get(call.id);
+            const key = typeof settings.apiKey === "string" ? "key set" : "no key";
+            return { tag: "showMessage", val: { level: "info", text: \`\${settings.greeting ?? "Hello"} (\${key})\` } };
+          }
           if (request.commandId === "e2e-demo.slow") {
             return { tag: "startTask", val: { taskId: "slow", input: null, label: "Slow demo task" } };
           }
           const at = request.cwd;
           const mkdir = (name) => ({ tag: "mkdir", val: { path: { ...at, segments: [...at.segments, text(name)] } } });
+          if (request.commandId === "e2e-demo.name-folder") {
+            // A form first; its answer runs this command again, with the values.
+            if (request.formValues === undefined) {
+              return {
+                tag: "openForm",
+                val: {
+                  title: "Name the folder",
+                  schema: {
+                    type: "object",
+                    properties: { name: { type: "string", title: "Folder name", minLength: 1, maxLength: 40 } },
+                    required: ["name"],
+                  },
+                  initialValues: { name: "named" },
+                  submitCommand: "e2e-demo.name-folder",
+                },
+              };
+            }
+            const name = request.formValues.name;
+            return {
+              tag: "submitPlan",
+              val: { title: \`Create \${name}\`, operations: [mkdir(name)], conflictPolicy: "skip" },
+            };
+          }
           if (request.commandId === "e2e-demo.plan-two") {
             return {
               tag: "submitPlan",

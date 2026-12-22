@@ -3,7 +3,7 @@
 A plugin adds commands, file types, viewers, archive formats and long-running tasks to fdash
 without changing fdash. It is a folder with a `manifest.json`, optional server code (one ES module
 built with `@fdash-app/plugin-sdk`, or a WebAssembly component) and optional HTML pages. This guide goes from an empty folder to an
-installed plugin and then describes every part. It matches SDK 0.4.0.
+installed plugin and then describes every part. It matches SDK 0.5.0.
 
 Plugins run in their own processes and never change files themselves: they return plans that fdash
 previews, checks and runs. Process isolation is not a security sandbox, so fdash installs only
@@ -35,7 +35,7 @@ plugins its owner trusts (brief 8.8).
 1. Copy `templates/plugin` from the fdash repository to a folder of your own. It holds a working
    plugin, "Word count": a command, a task that returns a report and a viewer page.
 2. In its `package.json`, set the SDK dependency to the version you build against:
-   `"@fdash-app/plugin-sdk": "^0.4.0"` (inside the fdash repository it reads `workspace:^`).
+   `"@fdash-app/plugin-sdk": "^0.5.0"` (inside the fdash repository it reads `workspace:^`).
 3. Choose a plugin id (lower case letters, digits and `-`, at most 64 characters) and replace
    `word-count` with it in `manifest.json`, in the command and viewer ids and in `src/`.
 4. Install and check: `npm install`, `npm test` (the contract test), `npm run typecheck`.
@@ -95,7 +95,7 @@ default; arrays default to empty.
 | `id`                                             | yes      | Plugin id: `^[a-z0-9][a-z0-9-]{0,63}$`. Also the folder name and the prefix of contribution ids. Built-in ids cannot be installed.             |
 | `name`                                           | yes      | Name shown in fdash.                                                                                                                           |
 | `version`                                        | yes      | Semantic version of the plugin (`1.2.0`). An upgrade needs a different version.                                                                |
-| `sdk`                                            | yes      | SDK versions the plugin works with, as an npm range (`^0.4.0`, `>=0.2.0 <0.5.0`). Checked at install and at every start.                       |
+| `sdk`                                            | yes      | SDK versions the plugin works with, as an npm range (`^0.5.0`, `>=0.2.0 <0.6.0`). Checked at install and at every start.                       |
 | `description`                                    |          | One or two sentences, shown on the plugins page and in the install dialog.                                                                     |
 | `entry`                                          |          | Server code.                                                                                                                                   |
 | `entry.server`                                   |          | The server module, relative (`dist/server.js`); `.js`, `.mjs` or `.wasm`. Without it the plugin is declarative only.                           |
@@ -190,6 +190,15 @@ Forms and settings are a JSON Schema subset: `{ "type": "object", "properties": 
 an optional `enum` of items); each with `title`, `description` and `default`. Nothing else
 (nested objects, `$ref`, conditions) is accepted, so fdash can render and validate every form.
 
+### Settings
+
+A plugin with `contributes.settings` gets a "Settings…" button on the plugins page. fdash draws
+the form from the schema, checks every change against it (`PATCH /plugins/:id/settings`, with a
+revision) and stores the values in `<config>/plugin-data/<id>/settings.json`. A `secret` string
+(an API key) is write-only: the browser only learns whether one is stored, and the settings page
+can replace or remove it. The plugin reads its stored values, secrets included, with
+`ctx.settings()`; a field never saved is absent, so the plugin applies its own default.
+
 ### When clauses
 
 A small expression language over context keys, evaluated by fdash: `&& || !`, `== != < <= > >=`,
@@ -226,6 +235,7 @@ new names; names are never reused.
 | `jobs.drafts`          | `actions.createDraft`                      |
 | `frame.v1`             | pages (viewers)                            |
 | `frame.viewer.showing` | `page.showing(path)` in a viewer           |
+| `forms`                | `actions.openForm` (SDK 0.5)               |
 | `columns`              | column values; not offered by fdash yet    |
 
 ## Server code
@@ -262,8 +272,8 @@ Expected failures are thrown as `pluginError(code, message)`; fdash shows the me
 
 ## Commands and actions
 
-A command handler gets `{ commandId, selection, cwd?, layout, pointer }` (`selection` are the
-targets as `VfsPath`s) and returns an action within the call budget:
+A command handler gets `{ commandId, selection, cwd?, layout, pointer, formValues?, formContext? }`
+(`selection` are the targets as `VfsPath`s) and returns an action within the call budget:
 
 | Action                                 | Effect                                                                       |
 | -------------------------------------- | ---------------------------------------------------------------------------- |
@@ -273,6 +283,26 @@ targets as `VfsPath`s) and returns an action within the call budget:
 | `actions.submitPlan(plan)`             | shows the plan's preview; nothing runs until the user confirms               |
 | `actions.openPath(path)`               | opens the path in fdash (the caller must be able to read it)                 |
 | `actions.createDraft(template)`        | a job that waits on the jobs bar until Start; needs `jobs.drafts` (ADR-0027) |
+| `actions.openForm(form)`               | asks the user with a form, then runs `form.submitCommand`; uses `forms`      |
+
+`actions.openForm({ title, schema, initialValues?, submitCommand, context? })` shows a form drawn
+from `schema` (a [form schema](#form-schemas)): a dialog with a mouse, a bottom sheet on a phone.
+fdash checks the answer against the schema, then runs `submitCommand` (a command of the same
+plugin, often the one that opened the form) where the form was opened, with the answer in
+`request.formValues` and `context` in `request.formContext`. `context` stays in fdash and never
+reaches the browser. A command that sees `formValues` undefined opens the form; with them it acts:
+
+```ts
+"zip.pack": (request) =>
+  request.formValues === undefined
+    ? actions.openForm({
+        title: "Pack into zip",
+        schema: { type: "object", properties: { name: { type: "string", title: "Archive name" } }, required: ["name"] },
+        initialValues: { name: "photos.zip" },
+        submitCommand: "zip.pack",
+      })
+    : actions.submitPlan(packPlan(request, String(request.formValues.name))),
+```
 
 A `VfsPath` is `{ rootId, mounts, segments }`; each segment is `{ tag: "text", val }` or, for a
 name that is not UTF-8, `{ tag: "bytes", val: <base64> }`. Keep paths structured: never join
@@ -422,7 +452,7 @@ or any language that builds components. fdash runs it in the same plugin host an
 with the same handshake, capabilities, calls, limits and crash handling as a JavaScript plugin;
 the rest of fdash cannot tell them apart. Pages stay HTML and JavaScript.
 
-**The interface** is the WIT package `fdash:plugin@0.4.0` in `packages/contracts/wit` of the fdash
+**The interface** is the WIT package `fdash:plugin@0.5.0` in `packages/contracts/wit` of the fdash
 repository, the same definition the SDK's TypeScript types are generated from. A component imports
 any of the host interfaces of the world `base` (`log`, `kv`, `settings`, `source`, `files`,
 `outputs`, `job`, `http`, `bytes`), exports `lifecycle` and the guest interfaces it contributes:
@@ -431,9 +461,9 @@ any of the host interfaces of the world `base` (`log`, `kv`, `settings`, `source
 package acme:word-count;
 
 world plugin {
-  include fdash:plugin/base@0.4.0;
-  export fdash:plugin/commands@0.4.0;
-  export fdash:plugin/tasks@0.4.0;
+  include fdash:plugin/base@0.5.0;
+  export fdash:plugin/commands@0.5.0;
+  export fdash:plugin/tasks@0.5.0;
 }
 ```
 
@@ -549,11 +579,11 @@ is installed already.
 - **Your plugin** follows semver in `version`; install and upgrade need a new version.
 - **The SDK** follows semver and stays `0.x` and experimental (`PLUGIN_API_STABILITY`) until
   fdash 1.0: a minor version may change calls. Its version is the version of the plugin runtime
-  interface (`PLUGIN_API_VERSION`, 0.4.0).
+  interface (`PLUGIN_API_VERSION`, 0.5.0).
 - **`sdk` in the manifest** is the range of SDK versions your plugin works with. fdash implements
-  several SDK lines at once (`PLUGIN_SDK_VERSIONS`: 0.4.0, 0.3.0, 0.2.0, 0.1.0) and refuses a
+  several SDK lines at once (`PLUGIN_SDK_VERSIONS`: 0.5.0, 0.4.0, 0.3.0, 0.2.0, 0.1.0) and refuses a
   plugin whose range contains none of them, at install and at start. Build against the newest
-  SDK whose features you need and keep the range as wide as your tests allow (`^0.4.0`).
+  SDK whose features you need and keep the range as wide as your tests allow (`^0.5.0`).
 - **Capabilities** cover the rest: a feature of a newer fdash is a capability you list in `uses`
   and check before using; a plugin that `requires` it is not started on an older fdash, with a
   clear reason, instead of failing on a call.
@@ -564,6 +594,5 @@ is installed already.
 ## Not available yet
 
 Declared in the manifest and validated, but not used by this fdash: plugin column values
-(`contributes.columns`, capability `columns`), forms opened by commands (`openForm` answers
-"cannot show plugin forms yet"), editing plugin settings in the UI, side panels and named
+(`contributes.columns`, capability `columns`), side panels and named
 reports. Plugins may declare them now; their manifests keep loading when fdash adds them.

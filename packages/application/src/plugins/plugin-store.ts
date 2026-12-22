@@ -50,7 +50,10 @@ export class PluginStore implements PluginStoreAccess {
     caller: PluginStoreCaller,
     request: PluginStoreRequest,
   ): Promise<Result<unknown, DomainError>> {
-    if (request.method === "settings.get") return this.#settings.get(caller.pluginId);
+    if (request.method === "settings.get") {
+      const settings = await this.#settings.get(caller.pluginId);
+      return settings.ok ? ok(settings.value.value) : settings;
+    }
     const scope: PluginKvScope =
       request.scope === "global" ? { kind: "global" } : { kind: "user", ownerId: caller.userId };
     switch (request.method) {

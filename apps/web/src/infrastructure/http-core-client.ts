@@ -222,6 +222,14 @@ export class HttpCoreClient implements CoreClient {
     });
   }
 
+  submitPluginForm(pluginId: string, formId: string, answer: RouteBody<typeof routes.submitPluginForm>) {
+    return this.#caller.call(routes.submitPluginForm, { params: { id: pluginId, formId }, body: answer });
+  }
+
+  cancelPluginForm(pluginId: string, formId: string) {
+    return this.#caller.call(routes.cancelPluginForm, { params: { id: pluginId, formId } });
+  }
+
   submitJob(request: RouteBody<typeof routes.submitJob>, options: CallOptions = {}) {
     return this.#caller.call(routes.submitJob, { body: request, signal: options.signal });
   }
@@ -306,6 +314,22 @@ export class HttpCoreClient implements CoreClient {
 
   cancelPluginChange(id: string) {
     return this.#caller.call(routes.cancelPluginChange, { params: { id } });
+  }
+
+  getPluginSettings(id: string) {
+    return this.#caller.call(routes.getPluginSettings, { params: { id } });
+  }
+
+  updatePluginSettings(
+    id: string,
+    patch: RouteBody<typeof routes.updatePluginSettings>,
+    baseRevision: number,
+  ) {
+    return this.#caller.call(routes.updatePluginSettings, {
+      params: { id },
+      body: patch,
+      revision: baseRevision,
+    });
   }
 
   getRestartState() {

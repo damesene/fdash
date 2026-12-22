@@ -91,6 +91,7 @@ const roots = await LocalRootRegistry.open(config.roots);
 const appDir = fileURLToPath(new URL("../../../", import.meta.url));
 const version = env.FDASH_VERSION ?? "dev";
 const pluginKv = new SqlitePluginKvStore(database);
+const pluginSettings = new JsonPluginSettingsRepository(stateDir);
 const pluginWiring: PluginWiringOptions = {
   configDir: stateDir,
   builtinDir: resolve(env.FDASH_BUILTIN_PLUGINS_DIR ?? join(appDir, "plugins")),
@@ -101,8 +102,9 @@ const pluginWiring: PluginWiringOptions = {
   callTimeoutMs: config.plugins.callTimeoutSeconds * 1000,
   idleMs: config.plugins.idleShutdownMinutes * 60_000,
   // Plugin key-value data and settings; only the server writes them (principle 5).
-  store: new PluginStore({ kv: pluginKv, settings: new JsonPluginSettingsRepository(stateDir) }),
+  store: new PluginStore({ kv: pluginKv, settings: pluginSettings }),
   kv: pluginKv,
+  settings: pluginSettings,
   clock,
 };
 /** Heap limit of one worker process (P-14); copies stream, so a job needs far less. */

@@ -93,6 +93,12 @@ export function toRuntimeCommandRequest(
     ...(context.cwd === undefined ? {} : { cwd: toRuntimePath(context.cwd) }),
     layout: context.layout,
     pointer: context.pointer,
+    ...(context.formValues === undefined
+      ? {}
+      : { formValues: context.formValues as pluginRuntime.JsonValue }),
+    ...(context.formContext === undefined
+      ? {}
+      : { formContext: context.formContext as pluginRuntime.JsonValue }),
   };
 }
 

@@ -365,12 +365,22 @@ A restart follows the pure state model
   the selection, that the plugin is enabled and declares the command, and calls `commands.invoke`
   in the plugin host. The action decides the answer: a message, a started task (a `pluginTask` job
   with the plugin's version), a plan (checked like a core plan and stored as a pending plan the user
-  must confirm), a folder to open; forms are not rendered yet. Route
-  `POST /plugins/:id/commands/:commandId`.
+  must confirm), a folder to open, or a form (SDK 0.5, capability `forms`). The form waits in
+  the application's `PendingForms` (in memory, 30 minutes, at most 20 per user) with the plugin's
+  `submit-command` and `context`, which never reach the browser; `SubmitPluginForm` checks the
+  answer with the domain's `checkFormValues` and runs that command where the form was opened,
+  with `formValues` and `formContext`. The web app shows it in `PluginFormDialog` (ui-kit `Modal`
+  and `FormFields`). Routes `POST /plugins/:id/commands/:commandId`,
+  `POST`/`DELETE /plugins/:id/forms/:formId`.
 - **Host imports.** The host and the sandbox serve `log`, `kv` (scopes `global` and the caller's
   `user`) and `settings` (read); `files` (read-only), `job.progress` and `job.ask` only in a task.
   `kv` and `settings` always reach the server's `PluginStore` (SQLite `plugin_kv`,
-  `<config>/plugin-data/<id>/settings.json`); the worker forwards them (`storeRequest`). Every host
+  `<config>/plugin-data/<id>/settings.json`, format 2 with a revision); the worker forwards them
+  (`storeRequest`). The owner edits the settings through `GetPluginSettings` and
+  `UpdatePluginSettings` (`GET`/`PATCH /plugins/:id/settings`, API 5.1.0): the manifest's form
+  schema is checked by the domain (`checkFormValues`), a change is partial and based on a revision
+  (ADR-0019), and `secret` fields are answered only as set or not. The web app draws the form with
+  the ui-kit `FormFields` from web-core's `formFields`/`formAnswer`. Every host
   capability is in `OFFERED_CAPABILITIES`; a context that cannot serve an import answers
   `unsupported`.
 - **Tasks** (ADR-0024). The `JobCoordinator` asks `PluginTasks` before starting a task: the plugin's

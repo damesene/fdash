@@ -107,6 +107,7 @@ export function buildCatalog(
           mimeTypes: viewer.mimeTypes,
           mobile: viewer.mobile,
         })),
+        ...(manifest.contributes.settings === undefined ? {} : { settings: manifest.contributes.settings }),
         downloads: manifest.contributes.operations.flatMap((operation) =>
           operation.download === undefined ? [] : [{ operationId: operation.id, ...operation.download }],
         ),

@@ -212,7 +212,7 @@ describe("plugin routes", () => {
     });
   });
 
-  it("answers a message, refuses undeclared commands, forms and invalid selections", async () => {
+  it("answers a message, refuses undeclared commands and invalid selections", async () => {
     hosts.behaviour = () => ok({ type: "showMessage", level: "warning", text: "Nothing to do" });
     expect((await invoke(selection)).json()).toEqual({
       type: "message",
@@ -220,12 +220,59 @@ describe("plugin routes", () => {
       text: "Nothing to do",
     });
     expect((await invoke(selection, "checksum.other")).statusCode).toBe(404);
-    hosts.behaviour = () => ok({ type: "openForm", title: "Settings" });
-    expect((await invoke(selection)).json()).toMatchObject({ error: { code: "UNSUPPORTED" } });
     expect(
       (await invoke({ ...selection, selection: [{ rootId: "media", segments: [".."] }] })).statusCode,
     ).toBe(400);
     expect((await invoke(selection, "checksum.sha256", { [CSRF_HEADER]: "" })).statusCode).toBe(403);
+  });
+
+  it("shows a plugin's form and runs its command with the checked answer (brief 8.6)", async () => {
+    const schema = {
+      type: "object",
+      properties: { name: { type: "string", minLength: 1 } },
+      required: ["name"],
+    };
+    hosts.behaviour = (request) =>
+      request.call.method === "commands.invoke" && request.call.context.formValues !== undefined
+        ? ok({
+            type: "showMessage",
+            level: "info",
+            text: `Named ${String(request.call.context.formValues.name)}`,
+          })
+        : ok({
+            type: "openForm",
+            form: {
+              title: "Name",
+              schema,
+              initialValues: { name: "a" },
+              submitCommand: "checksum.sha256",
+              context: 7,
+            },
+          });
+    const opened = PluginCommandResultSchema.parse((await invoke(selection)).json());
+    if (opened.type !== "form") throw new Error(`Expected a form, got ${opened.type}`);
+    expect(opened.form).toMatchObject({ title: "Name", values: { name: "a" } });
+    const answer = (values: object) =>
+      app.inject({
+        method: "POST",
+        url: `/api/v1/plugins/checksum/forms/${opened.form.id}`,
+        headers: { [CSRF_HEADER]: "1" },
+        payload: { values },
+      });
+    const refused = await answer({ name: "" });
+    expect(refused.statusCode).toBe(400);
+    expect(refused.json()).toMatchObject({ error: { code: "VALIDATION_ERROR" } });
+    expect((await answer({ name: "b" })).json()).toEqual({ type: "message", level: "info", text: "Named b" });
+    expect(hosts.calls.at(-1)?.call).toMatchObject({
+      context: { formValues: { name: "b" }, formContext: 7 },
+    });
+    expect((await answer({ name: "c" })).statusCode).toBe(404);
+    const closed = await app.inject({
+      method: "DELETE",
+      url: `/api/v1/plugins/checksum/forms/${opened.form.id}`,
+      headers: { [CSRF_HEADER]: "1" },
+    });
+    expect(closed.statusCode).toBe(204);
   });
 
   it("fetches a plugin task's report; a job without one is not found", async () => {

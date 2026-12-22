@@ -69,13 +69,13 @@ describe("plugin template against the packed SDK", () => {
     const json = JSON.parse(readFileSync(join(project, "package.json"), "utf8")) as {
       devDependencies: Record<string, string>;
     };
-    json.devDependencies["@fdash-app/plugin-sdk"] = `file:${join(packs, "fdash-app-plugin-sdk-0.4.0.tgz")}`;
+    json.devDependencies["@fdash-app/plugin-sdk"] = `file:${join(packs, "fdash-app-plugin-sdk-0.5.0.tgz")}`;
     writeFileSync(join(project, "package.json"), JSON.stringify(json, null, 2));
     // A project of its own (not part of the repository's workspace); the SDK's dependency on the
     // unpublished contracts comes from its tarball too.
     writeFileSync(
       join(project, "pnpm-workspace.yaml"),
-      `packages: []\noverrides:\n  "@fdash-app/contracts": "file:${join(packs, "fdash-app-contracts-0.4.0.tgz")}"\n`,
+      `packages: []\noverrides:\n  "@fdash-app/contracts": "file:${join(packs, "fdash-app-contracts-0.5.0.tgz")}"\n`,
     );
     await pnpm(project, "install", "--prefer-offline");
     await pnpm(project, "run", "typecheck");
@@ -98,7 +98,7 @@ describe("plugin template against the packed SDK", () => {
     expect(Object.keys(json.exports)).toEqual(["./server", "./web", "./testing"]);
     // Published without the repository's source condition, with the contracts at its own version.
     expect(JSON.stringify(json.exports)).not.toContain("@fdash-app/source");
-    expect(json.dependencies).toEqual({ "@fdash-app/contracts": "0.4.0" });
+    expect(json.dependencies).toEqual({ "@fdash-app/contracts": "0.5.0" });
     expect(
       readdirSync(join(sdk, "dist"), { recursive: true }).some((file) => String(file).endsWith(".test.js")),
     ).toBe(false);
@@ -113,7 +113,7 @@ describe("plugin template against the packed SDK", () => {
       builtinDir: join(config, "builtin"),
       dataDir: join(config, "plugin-data"),
       offer: {
-        sdkVersions: ["0.4.0"],
+        sdkVersions: ["0.5.0"],
         capabilities: ["commands", "tasks", "files.read", "job.progress", "frame.v1"],
       },
       clock: new FakeClock(1_000),
@@ -184,7 +184,7 @@ describe("plugin template against the packed SDK", () => {
         network: false,
       };
       expect(unwrap(await pool.activate(spec))).toEqual({
-        sdkVersion: "0.4.0",
+        sdkVersion: "0.5.0",
         requires: ["commands", "tasks", "files.read", "job.progress", "frame.v1"],
         uses: [],
       });

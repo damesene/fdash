@@ -7,11 +7,14 @@ const manifest = {
   id: "demo",
   name: "Demo",
   version: "1.0.0",
-  sdk: "^0.4.0",
+  sdk: "^0.5.0",
   capabilities: { requires: ["commands", "tasks"], uses: ["kv.user"] },
   permissions: { fs: "read", network: ["api.example.org"] },
   contributes: {
-    commands: [{ id: "demo.count", title: "Count", placements: ["palette"] }],
+    commands: [
+      { id: "demo.count", title: "Count", placements: ["palette"] },
+      { id: "demo.ask", title: "Ask", placements: ["palette"] },
+    ],
   },
 };
 
@@ -21,6 +24,20 @@ const plugin = definePlugin({
   commands: {
     "demo.count": (request) => actions.startTask("count", { size: request.selection.length }),
     "demo.hidden": () => actions.none(),
+    // Asks for a name, then runs again with the answer.
+    "demo.ask": (request) =>
+      request.formValues === undefined
+        ? actions.openForm({
+            title: "Name",
+            schema: { type: "object", properties: { name: { type: "string" } } },
+            initialValues: { name: "a" },
+            submitCommand: "demo.ask",
+            context: 3,
+          })
+        : actions.message(
+            "info",
+            `${JSON.stringify(request.formValues)} ${JSON.stringify(request.formContext)}`,
+          ),
   },
   tasks: {
     async count(_input, t) {
@@ -107,7 +124,7 @@ describe("plugin test harness", () => {
   it("runs the handshake and refuses a plugin whose required capability is not offered", async () => {
     const harness = createPluginHarness(plugin, { manifest });
     expect(await harness.hello("task")).toEqual({
-      sdkVersion: "0.4.0",
+      sdkVersion: "0.5.0",
       requires: ["commands", "tasks"],
       uses: ["kv.user"],
     });
@@ -135,6 +152,17 @@ describe("plugin test harness", () => {
       method: "commands.invoke",
       params: [{ layout: "dual" }],
     });
+  });
+
+  it("opens a form whose answer comes back to the command it names (SDK 0.5)", async () => {
+    const harness = createPluginHarness(plugin, { manifest });
+    expect(await harness.command("demo.ask")).toMatchObject({
+      tag: "openForm",
+      val: { title: "Name", submitCommand: "demo.ask", context: 3 },
+    });
+    expect(await harness.command("demo.ask", { formValues: { name: "b" }, formContext: 3 })).toEqual(
+      actions.message("info", '{"name":"b"} 3'),
+    );
   });
 
   it("serves fake files, records progress, logs and the caller's key-value data", async () => {

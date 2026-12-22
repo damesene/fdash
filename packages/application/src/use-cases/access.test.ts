@@ -25,6 +25,7 @@ import { jobTestDeps } from "../testing/job-test-deps.ts";
 import {
   discovered,
   InMemoryPluginDiscovery,
+  InMemoryPluginSettingsRepository,
   InMemoryPluginStateRepository,
   testPluginManifest,
 } from "../testing/plugin-fakes.ts";
@@ -207,12 +208,35 @@ const PROBES: Record<keyof UseCases, Probe> = {
         pointer: "fine",
       }),
     ),
+  submitPluginForm: async (useCases) => {
+    // The plugin answers the command with a form (see `build`); the probe answers that form.
+    const opened = await useCases.invokePluginCommand.execute(OWNER_IDENTITY, PLUGIN, COMMAND, {
+      selection: [file],
+      layout: "dual",
+      pointer: "fine",
+    });
+    const formId = opened.ok && opened.value.type === "form" ? opened.value.form.id : "form-1";
+    return denied(await useCases.submitPluginForm.execute(OWNER_IDENTITY, PLUGIN, formId, {}));
+  },
+  cancelPluginForm: async (useCases) =>
+    denied(await useCases.cancelPluginForm.execute(OWNER_IDENTITY, PLUGIN, "form-1")),
   getJobReport: async (useCases) =>
     denied(await useCases.getJobReport.execute(OWNER_IDENTITY, FINISHED_JOB as JobId)),
   readPluginAsset: async (useCases) =>
     denied(await useCases.readPluginAsset.execute(OWNER_IDENTITY, PLUGIN, "1.0.0", "ui/index.html")),
   createFileUrl: async (useCases) =>
     denied(await useCases.createFileUrl.execute(OWNER_IDENTITY, PLUGIN, file)),
+  getPluginSettings: async (useCases) =>
+    denied(await useCases.getPluginSettings.execute(OWNER_IDENTITY, PLUGIN)),
+  updatePluginSettings: async (useCases) =>
+    denied(
+      await useCases.updatePluginSettings.execute(
+        OWNER_IDENTITY,
+        PLUGIN,
+        { set: { greeting: "Hi" }, clear: [] },
+        0,
+      ),
+    ),
   readContentByCapability: async (useCases) =>
     denied(
       await useCases.readContentByCapability.execute(
@@ -321,6 +345,7 @@ async function build(decision: "allow" | "deny") {
                 download: { label: "Zip archive", extension: ".zip", mime: "application/zip" },
               },
             ],
+            settings: { type: "object", properties: { greeting: { type: "string" } } },
             viewers: [
               {
                 id: `${PLUGIN}.view`,
@@ -370,8 +395,21 @@ async function build(decision: "allow" | "deny") {
         request: async () => ok(IDLE_VIEW),
         cancel: async () => ok(IDLE_VIEW),
       },
-      pluginHosts: { stop: async () => undefined, call: async () => ok({ type: "none" }) as never },
+      pluginHosts: {
+        stop: async () => undefined,
+        // A command opens a form; its answer runs the command again, which then does nothing.
+        call: async (_pluginId, call) =>
+          ok(
+            call.method === "commands.invoke" && call.context.formValues === undefined
+              ? {
+                  type: "openForm",
+                  form: { title: "Ask", schema: { type: "object", properties: {} }, submitCommand: COMMAND },
+                }
+              : { type: "none" },
+          ) as never,
+      },
       pluginAssets: new InMemoryPluginAssetReader().seed(`/plugins/${PLUGIN}`, "ui/index.html", "<p>"),
+      pluginSettings: new InMemoryPluginSettingsRepository(),
     }),
   };
 }

@@ -12,6 +12,7 @@ import {
   InMemoryPluginAssetReader,
   InMemoryPluginDiscovery,
   InMemoryPluginPackageManager,
+  InMemoryPluginSettingsRepository,
   InMemoryPluginStateRepository,
   InMemoryRootRegistry,
   InMemoryUserDataStore,
@@ -92,6 +93,7 @@ function checksumPlugin() {
           download: { label: "Zip archive", extension: ".zip", mime: "application/zip" },
         },
       ],
+      settings: { type: "object", properties: { greeting: { type: "string" } } },
       viewers: [
         {
           id: `${PLUGIN}.view`,
@@ -171,6 +173,7 @@ export async function buildApi(options: { decision?: "allow" | "deny"; identifie
       assets: new InMemoryPluginAssetReader().seed(`/plugins/${PLUGIN}`, "ui/index.html", "<p>"),
       urlSigner,
       packages,
+      settings: new InMemoryPluginSettingsRepository(),
     },
     lifecycle: { startId: "start", restart: async () => undefined },
   });

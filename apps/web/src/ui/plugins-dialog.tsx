@@ -9,6 +9,7 @@ import type { PostMessage } from "../features/shell/use-status-messages.ts";
 import { useRestartActions, useRestartState } from "../features/system/use-restart.ts";
 import { PluginInstallDialog, PluginRemoveDialog } from "./plugin-change-dialogs.tsx";
 import { PluginListItem } from "./plugin-list-item.tsx";
+import { PluginSettingsDialog } from "./plugin-settings-dialog.tsx";
 
 export interface PluginsDialogProps {
   readonly onClose: () => void;
@@ -22,7 +23,8 @@ export interface PluginsDialogProps {
  * "Changes take effect after a restart" with "Restart now" and "After jobs finish" (or the
  * scheduled restart with its cancel); the installed plugins with their status, reason,
  * permissions and pending change; "Install plugin…" uploads a package and asks for the
- * confirmation, Remove asks whether to keep the plugin's data.
+ * confirmation, Remove asks whether to keep the plugin's data; "Settings…" opens a plugin's
+ * settings page in its place.
  */
 export function PluginsDialog({ onClose, pickFiles, notify }: PluginsDialogProps) {
   const { t } = useTranslation();
@@ -33,10 +35,14 @@ export function PluginsDialog({ onClose, pickFiles, notify }: PluginsDialogProps
     setError(t("plugins.adminFailed", { message: errorText(t, cause) })),
   );
   const [removing, setRemoving] = useState<PluginDto | null>(null);
+  const [configuring, setConfiguring] = useState<PluginDto | null>(null);
   if (admin.staged !== null) {
     return (
       <PluginInstallDialog staged={admin.staged} onConfirm={admin.confirm} onCancel={admin.dismissStaged} />
     );
+  }
+  if (configuring !== null) {
+    return <PluginSettingsDialog plugin={configuring} onClose={() => setConfiguring(null)} notify={notify} />;
   }
   if (removing !== null) {
     return (
@@ -99,6 +105,7 @@ export function PluginsDialog({ onClose, pickFiles, notify }: PluginsDialogProps
             onDisable={admin.disable}
             onRemove={setRemoving}
             onCancelChange={admin.cancelChange}
+            onSettings={setConfiguring}
           />
         ))}
       </ul>

@@ -90,6 +90,7 @@
   --spacing-key-pad: var(--fd-key-pad);
   --spacing-banner-pad: var(--fd-banner-pad-y);
   --spacing-inline-icon: var(--fd-inline-icon-size);
+  --spacing-text-area: var(--fd-text-area-height);
 
   --text-name: var(--fd-name-size);
   --text-meta: var(--fd-meta-size);
@@ -288,6 +289,8 @@
     --fd-dialog-max-height: calc(100dvh - var(--fd-screen-inset));
     --fd-panel-width: min(40rem, calc(100vw - var(--fd-screen-inset)));
     --fd-job-card-width: min(24rem, calc(100vw - var(--fd-screen-inset)));
+    /* The smallest height of a text field of several lines (a plugin form's list of texts). */
+    --fd-text-area-height: 4.5rem;
     /* The details list's columns (header and rows): name, extension, size, modified. */
     --fd-details-columns: minmax(0, 1fr) 4rem 6rem 9rem;
     /*

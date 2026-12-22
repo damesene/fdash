@@ -1,6 +1,8 @@
 import type {
   ConflictPolicy,
   DomainError,
+  FormSchema,
+  FormValues,
   Operation,
   Plugin,
   ProviderId,
@@ -39,6 +41,8 @@ export interface PluginView extends Plugin {
   readonly fileTypes: readonly PluginFileTypeDeclaration[];
   /** Download formats: its operations with the `download` role (ADR-0033); none for an invalid manifest. */
   readonly downloads: readonly (PluginDownloadRole & { readonly operationId: string })[];
+  /** The schema of its settings (brief 8.8); absent when it has none. */
+  readonly settings?: FormSchema;
 }
 
 /** A viewer page (brief 8.6, 8.7): the files it opens, and its page in the plugin folder. */
@@ -118,6 +122,19 @@ export interface PluginCommandContext {
   readonly layout: string;
   /** `fine` or `coarse`. */
   readonly pointer: string;
+  /** The answer to a form the plugin opened (`openForm`), checked against its schema. */
+  readonly formValues?: FormValues;
+  /** The `context` the plugin gave that form. */
+  readonly formContext?: unknown;
+}
+
+/** A form a plugin command opens (brief 8.6); answering it runs `submitCommand`. */
+export interface PluginFormRequest {
+  readonly title: string;
+  readonly schema: FormSchema;
+  readonly initialValues?: unknown;
+  readonly submitCommand: string;
+  readonly context?: unknown;
 }
 
 /**
@@ -146,8 +163,8 @@ export interface PluginPlanTemplate {
 export type PluginAction =
   | { readonly type: "none" }
   | { readonly type: "showMessage"; readonly level: "info" | "warning" | "error"; readonly text: string }
-  /** A JSON Schema form; the core does not render plugin forms yet (M5 later layer). */
-  | { readonly type: "openForm"; readonly title: string }
+  /** A form in the JSON Schema subset (API 5.1.0, capability `forms`). */
+  | { readonly type: "openForm"; readonly form: PluginFormRequest }
   | {
       readonly type: "startTask";
       readonly taskId: string;

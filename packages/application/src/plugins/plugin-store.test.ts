@@ -56,7 +56,7 @@ describe("PluginStore", () => {
   it("gives plugin code its settings", async () => {
     const { store, settings, owner } = setup();
     expect(unwrap(await store.handle(owner, { method: "settings.get" }))).toEqual({});
-    unwrap(await settings.update("checksum", { algorithm: "sha256" }));
+    unwrap(await settings.update("checksum", { set: { algorithm: "sha256" }, remove: [] }, 0));
     expect(unwrap(await store.handle(owner, { method: "settings.get" }))).toEqual({ algorithm: "sha256" });
   });
 });

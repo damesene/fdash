@@ -1,24 +1,32 @@
 import { join } from "node:path";
-import type { PluginSettingsRepository } from "@fdash-app/application";
+import type {
+  PluginSettingsChange,
+  PluginSettingsRepository,
+  PluginSettingsValues,
+  Revisioned,
+} from "@fdash-app/application";
 import { type DomainError, domainError, err, ok, parsePluginId, type Result } from "@fdash-app/domain";
 import { z } from "zod";
 import { readJsonFile, writeJsonFileAtomic } from "../storage/atomic-json-file.ts";
 import { defineVersionedFormat } from "../storage/versioned-format.ts";
 
-/** The stored shape of `plugin-data/<id>/settings.json` (brief 10.2, ADR-0018). */
+/** The stored shape of `plugin-data/<id>/settings.json` (brief 10.2, ADR-0018, ADR-0019). */
 const PLUGIN_SETTINGS_FORMAT = defineVersionedFormat({
   name: "plugin settings",
-  schema: z.object({ values: z.record(z.string(), z.json()) }),
-  currentVersion: 1,
-  migrations: {},
+  schema: z.object({ revision: z.int().nonnegative(), values: z.record(z.string(), z.json()) }),
+  currentVersion: 2,
+  migrations: {
+    // Version 2 adds the revision (settings edited in the UI, M5-3); a version 1 file is revision 1.
+    1: (document) => ({ ...document, revision: 1 }),
+  },
 });
 
-type Settings = Readonly<Record<string, unknown>>;
+type Settings = Revisioned<PluginSettingsValues>;
 
 /**
  * Settings of each plugin as a JSON file (`<config>/plugin-data/<id>/settings.json`), written
- * atomically by the server only (principle 5). Updates run one after another; an unreadable file is
- * an `IO_ERROR` and is never replaced.
+ * atomically by the server only (principle 5), with a revision (ADR-0019). Updates run one after
+ * another; an unreadable file is an `IO_ERROR` and is never replaced.
  */
 export class JsonPluginSettingsRepository implements PluginSettingsRepository {
   readonly #folder: string;
@@ -42,25 +50,38 @@ export class JsonPluginSettingsRepository implements PluginSettingsRepository {
     } catch (error) {
       return invalid(errorCode(error));
     }
-    if (read.status === "missing") return ok({});
+    if (read.status === "missing") return ok({ value: {}, revision: 0 });
     if (read.status === "invalid") return invalid(read.message);
     const decoded = PLUGIN_SETTINGS_FORMAT.decode(read.value);
-    return decoded.ok ? ok(decoded.value.values) : invalid(decoded.error.message);
+    return decoded.ok
+      ? ok({ value: decoded.value.values, revision: decoded.value.revision })
+      : invalid(decoded.error.message);
   }
 
-  update(pluginId: string, patch: Settings): Promise<Result<Settings, DomainError>> {
+  update(
+    pluginId: string,
+    change: PluginSettingsChange,
+    baseRevision: number,
+  ): Promise<Result<Settings, DomainError>> {
     const run = async (): Promise<Result<Settings, DomainError>> => {
       const current = await this.get(pluginId);
       if (!current.ok) return current;
-      const values = JSON.parse(JSON.stringify({ ...current.value, ...patch })) as Record<
-        string,
-        z.core.util.JSONType
-      >;
+      if (current.value.revision !== baseRevision) {
+        return err(
+          domainError("CONFLICT", "The plugin settings changed meanwhile", {
+            currentRevision: current.value.revision,
+          }),
+        );
+      }
+      const merged: Record<string, unknown> = { ...current.value.value, ...change.set };
+      for (const key of change.remove) delete merged[key];
+      const values = JSON.parse(JSON.stringify(merged)) as Record<string, z.core.util.JSONType>;
+      const revision = current.value.revision + 1;
       try {
         this.#writes += 1;
         await writeJsonFileAtomic(
           this.#file(pluginId),
-          PLUGIN_SETTINGS_FORMAT.encode({ values }),
+          PLUGIN_SETTINGS_FORMAT.encode({ revision, values }),
           `${process.pid}-${this.#writes}`,
         );
       } catch (error) {
@@ -68,7 +89,7 @@ export class JsonPluginSettingsRepository implements PluginSettingsRepository {
           domainError("IO_ERROR", "The plugin settings could not be saved", { reason: errorCode(error) }),
         );
       }
-      return ok(values);
+      return ok({ value: values, revision });
     };
     const result = this.#queue.then(run, run);
     this.#queue = result;

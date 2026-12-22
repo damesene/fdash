@@ -23,6 +23,7 @@ const THEME_SPACING = [
   "key-pad",
   "banner-pad",
   "inline-icon",
+  "text-area",
 ] as const;
 const THEME_TEXT = ["name", "meta"] as const;
 

@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next";
 import type { ShownReport } from "../features/plugins/use-plugins.ts";
 import type { useShellContext } from "../features/shell/use-shell-context.ts";
 import type { PostMessage } from "../features/shell/use-status-messages.ts";
+import { PluginFormDialog } from "./plugin-form-dialog.tsx";
 import { ViewerOverlay } from "./viewer-overlay.tsx";
 
 /** One operation of a plan in words, paths in their text form. */
@@ -187,6 +188,15 @@ export function PluginDialogs({ shell, platform, onNotice }: PluginDialogsProps)
         openFolder={shell.openFolder}
         onNotice={onNotice}
       />
+      {plugins.form !== null ? (
+        <PluginFormDialog
+          key={plugins.form.form.id}
+          shown={plugins.form}
+          onOutcome={plugins.formAnswered}
+          onFailed={plugins.formFailed}
+          onClose={plugins.closeForm}
+        />
+      ) : null}
       {plugins.preview !== null ? (
         <PlanPreviewDialog plan={plugins.preview} onDecide={plugins.decide} />
       ) : null}

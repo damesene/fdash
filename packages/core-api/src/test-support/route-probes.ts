@@ -186,12 +186,24 @@ export const PROBES: Record<RouteName, Probe> = {
   confirmPluginInstall: { ...json("confirmPluginInstall", { params: { token: STAGED_TOKEN } }) },
   removePlugin: { ...json("removePlugin", { params: { id: PLUGIN } }) },
   cancelPluginChange: { ...json("cancelPluginChange", { params: { id: PLUGIN } }) },
+  getPluginSettings: { ...json("getPluginSettings", { params: { id: PLUGIN } }) },
+  updatePluginSettings: {
+    ...json("updatePluginSettings", {
+      params: { id: PLUGIN },
+      body: { values: { greeting: "Hi" } },
+      baseRevision: 0,
+    }),
+  },
   invokePluginCommand: {
     ...json("invokePluginCommand", {
       params: { id: PLUGIN, commandId: COMMAND },
       body: { selection: [file], layout: "dual", pointer: "fine" },
     }),
   },
+  submitPluginForm: {
+    ...json("submitPluginForm", { params: { id: PLUGIN, formId: "form-1" }, body: { values: {} } }),
+  },
+  cancelPluginForm: { ...json("cancelPluginForm", { params: { id: PLUGIN, formId: "form-1" } }) },
   pluginAsset: {
     request: { params: { id: PLUGIN, version: "1.0.0", "*": "ui/index.html" } },
     run: ({ api }, request) =>

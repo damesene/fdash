@@ -16,6 +16,7 @@ import {
   type Logger,
   type PluginHostOffer,
   type PluginKvStore,
+  type PluginSettingsRepository,
   type PluginStoreAccess,
 } from "@fdash-app/application";
 import { PLUGIN_SDK_VERSIONS } from "@fdash-app/contracts";
@@ -52,6 +53,8 @@ const OFFERED_CAPABILITIES: readonly string[] = [
   "http.fetch",
   // OQ-12: viewer pages report the file they show (frame call `viewer.showing`).
   "frame.viewer.showing",
+  // SDK 0.5: plugin forms (`open-form`, answered through `POST /plugins/:id/forms/:formId`).
+  "forms",
 ];
 
 const PLUGIN_OFFER: PluginHostOffer = {
@@ -80,6 +83,8 @@ export interface PluginWiringOptions {
   readonly kv?: Pick<PluginKvStore, "deletePlugin">;
   /** Expiry of staged packages; the system clock by default. */
   readonly clock?: Clock;
+  /** Plugin settings the owner edits; the same store `store` serves to plugin code. */
+  readonly settings?: PluginSettingsRepository;
 }
 
 /** The Node adapters of the plugin ports, as the server and its process tests wire them. */
@@ -100,6 +105,7 @@ export function nodePluginDependencies(options: PluginWiringOptions): PluginDepe
       logger: options.logger,
     }),
     ...(options.kv === undefined ? {} : { kv: options.kv }),
+    ...(options.settings === undefined ? {} : { settings: options.settings }),
     state: new JsonPluginStateRepository(options.configDir),
     hosts: new ForkPluginHostPool({
       launcher: new ForkProcessLauncher(),

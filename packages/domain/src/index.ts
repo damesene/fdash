@@ -136,6 +136,16 @@ export {
   type PluginStatus,
   parsePluginId,
 } from "./plugin.ts";
+export {
+  checkFormValues,
+  type FormFieldSchema,
+  type FormProblem,
+  type FormSchema,
+  type FormValue,
+  type FormValues,
+  formDefaults,
+  secretFields,
+} from "./plugin-form.ts";
 export { andThen, type Err, err, mapResult, type Ok, ok, type Result, unwrap } from "./result.ts";
 export type { Root, RootCapabilities } from "./root.ts";
 export {

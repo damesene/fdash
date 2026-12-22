@@ -1,6 +1,6 @@
 {
   "name": "@fdash-app/contracts",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "license": "Apache-2.0",
   "description": "Wire formats of fdash as zod schemas; published as the dependency of @fdash-app/plugin-sdk, whose version it shares. Plugins import the SDK, not this package.",
   "keywords": [

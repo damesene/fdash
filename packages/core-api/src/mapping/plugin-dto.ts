@@ -1,5 +1,12 @@
 import type { PluginCommandOutcome, PluginView, StagedPluginPackage } from "@fdash-app/application";
-import type { PluginCommandResultDto, PluginDto, StagedPluginDto } from "@fdash-app/contracts";
+import type {
+  FormSchema as FormSchemaDto,
+  FormValuesDto,
+  PluginCommandResultDto,
+  PluginDto,
+  StagedPluginDto,
+} from "@fdash-app/contracts";
+import type { FormSchema, FormValues } from "@fdash-app/domain";
 import { toPathDto } from "../wire/path-dto.ts";
 import { planToDto } from "../wire/plan-dto.ts";
 import { toApiError } from "./api-error.ts";
@@ -22,7 +29,29 @@ export function commandResultToDto(outcome: PluginCommandOutcome): PluginCommand
       return { type: "openPath", path: toPathDto(outcome.path) };
     case "draft":
       return { type: "draft", job: toJobDto(outcome.job) };
+    case "form":
+      return {
+        type: "form",
+        form: {
+          id: outcome.form.id,
+          title: outcome.form.title,
+          schema: formSchemaToDto(outcome.form.schema),
+          values: formValuesToDto(outcome.form.values),
+        },
+      };
   }
+}
+
+/** A form schema of the domain, as the wire carries it (the same shape, without `readonly`). */
+export function formSchemaToDto(schema: FormSchema): FormSchemaDto {
+  return schema as FormSchemaDto;
+}
+
+/** Form values, lists copied. */
+export function formValuesToDto(values: FormValues): FormValuesDto {
+  return Object.fromEntries(
+    Object.entries(values).map(([key, value]) => [key, typeof value === "object" ? [...value] : value]),
+  );
 }
 
 /** A plugin as `GET /plugins` and the package routes answer it. */
@@ -73,6 +102,7 @@ export function pluginToDto(plugin: PluginView, osPaths: readonly string[]): Plu
     ...(plugin.downloads.length === 0
       ? {}
       : { downloads: plugin.downloads.map((download) => ({ ...download })) }),
+    ...(plugin.settings === undefined ? {} : { hasSettings: true }),
     ...(plugin.pending === undefined ? {} : { pending: plugin.pending }),
     ...(plugin.pendingError === undefined
       ? {}

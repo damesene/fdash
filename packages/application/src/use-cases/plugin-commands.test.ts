@@ -12,6 +12,7 @@ import {
 } from "@fdash-app/domain";
 import { describe, expect, it } from "vitest";
 import { RootResolver } from "../mounts/root-resolver.ts";
+import { PendingForms } from "../plugins/pending-forms.ts";
 import { PluginManager } from "../plugins/plugin-manager.ts";
 import type { PluginAction } from "../plugins.ts";
 import { FakeClock } from "../testing/fake-clock.ts";
@@ -32,6 +33,7 @@ import { RecordingLogger } from "../testing/recording-logger.ts";
 import { SequentialIdGenerator } from "../testing/sequential-id-generator.ts";
 import { testPath as p } from "../testing/test-path.ts";
 import { GetJobReport, InvokePluginCommand } from "./plugin-commands.ts";
+import { CancelPluginForm, SubmitPluginForm } from "./plugin-forms.ts";
 
 const COMMAND = "checksum.sha256";
 const name = (text: string) => text as EntryName;
@@ -69,7 +71,9 @@ async function setup(
   const calls: unknown[] = [];
   const access = new FixedAccessPolicy("allow");
   const plans = new InMemoryPlanStore(clock);
+  const forms = new PendingForms({ clock, ids: new SequentialIdGenerator("form") });
   const useCase = new InvokePluginCommand({
+    forms,
     plugins,
     pluginHosts: {
       call: async (pluginId, call) => {
@@ -86,7 +90,7 @@ async function setup(
     clock,
     limits: { maxWriteFileBytes: 1024, maxUploadBytes: 1024 },
   });
-  return { useCase, scheduler, calls, access, plans, plugins, jobs };
+  return { useCase, scheduler, calls, access, plans, plugins, jobs, forms, clock };
 }
 
 describe("InvokePluginCommand", () => {
@@ -203,13 +207,19 @@ describe("InvokePluginCommand", () => {
         ).useCase.execute(OWNER_IDENTITY, "checksum", COMMAND, context)
       ).ok,
     ).toBe(false);
-    const form = await (await setup({ type: "openForm", title: "Ask" })).useCase.execute(
+    const formFor = (submitCommand: string) =>
+      ({
+        type: "openForm",
+        form: { title: "Ask", schema: { type: "object", properties: {} }, submitCommand },
+      }) as const;
+    const form = await (await setup(formFor("checksum.other"))).useCase.execute(
       OWNER_IDENTITY,
       "checksum",
       COMMAND,
       context,
     );
-    expect(form.ok ? undefined : form.error.code).toBe("UNSUPPORTED");
+    // A form must answer to a command the plugin declares.
+    expect(form.ok ? undefined : form.error.code).toBe("PLUGIN_ERROR");
     const { useCase, calls, plugins } = await setup();
     const undeclared = await useCase.execute(OWNER_IDENTITY, "checksum", "checksum.other", context);
     expect(undeclared.ok ? undefined : undeclared.error.code).toBe("NOT_FOUND");
@@ -258,5 +268,86 @@ describe("GetJobReport", () => {
     expect(hidden.ok ? undefined : hidden.error.code).toBe("NOT_FOUND");
     unwrap(await jobs.save({ ...job, ownerId: OWNER_IDENTITY.id }));
     expect(unwrap(await getReport.execute(OWNER_IDENTITY, job.id)).rows).toEqual([{ n: 1 }]);
+  });
+});
+
+describe("plugin forms (brief 8.6)", () => {
+  const schema = {
+    type: "object",
+    properties: { name: { type: "string", minLength: 1 }, level: { type: "integer", maximum: 9 } },
+    required: ["name"],
+  } as const;
+  const openForm: PluginAction = {
+    type: "openForm",
+    form: {
+      title: "Pack",
+      schema,
+      initialValues: { name: "a.zip" },
+      submitCommand: COMMAND,
+      context: { k: 1 },
+    },
+  };
+
+  async function formSetup() {
+    const setupResult = await setup(openForm);
+    const submit = new SubmitPluginForm({
+      access: setupResult.access,
+      forms: setupResult.forms,
+      commands: setupResult.useCase,
+    });
+    const cancel = new CancelPluginForm({ access: setupResult.access, forms: setupResult.forms });
+    return { ...setupResult, submit, cancel };
+  }
+
+  it("keeps the form and answers it by running the plugin's command where it was opened", async () => {
+    const { useCase, submit, calls } = await formSetup();
+    const outcome = unwrap(await useCase.execute(OWNER_IDENTITY, "checksum", COMMAND, context));
+    // The client gets the form without the plugin's command or context.
+    expect(outcome).toEqual({
+      type: "form",
+      form: { id: "form-000001", title: "Pack", schema, values: { name: "a.zip" } },
+    });
+    const refused = await submit.execute(OWNER_IDENTITY, "checksum", "form-000001", { name: "", level: 12 });
+    expect(refused.ok ? undefined : refused.error.code).toBe("VALIDATION_ERROR");
+    // A refused answer leaves the form open; a valid one runs the command with values and context.
+    unwrap(await submit.execute(OWNER_IDENTITY, "checksum", "form-000001", { name: "b.zip", level: 3 }));
+    expect(calls.at(-1)).toEqual({
+      pluginId: "checksum",
+      call: {
+        method: "commands.invoke",
+        commandId: COMMAND,
+        context: { ...context, formValues: { name: "b.zip", level: 3 }, formContext: { k: 1 } },
+      },
+    });
+    const again = await submit.execute(OWNER_IDENTITY, "checksum", "form-000001", { name: "b.zip" });
+    expect(again.ok ? undefined : again.error.code).toBe("NOT_FOUND");
+  });
+
+  it("closes a cancelled or expired form, and refuses another owner's or plugin's answer", async () => {
+    const { useCase, submit, cancel, clock } = await formSetup();
+    unwrap(await useCase.execute(OWNER_IDENTITY, "checksum", COMMAND, context));
+    const stranger = { ...OWNER_IDENTITY, id: "someone" as typeof OWNER_IDENTITY.id };
+    const foreign = await submit.execute(stranger, "checksum", "form-000001", { name: "x" });
+    expect(foreign.ok ? undefined : foreign.error.code).toBe("NOT_FOUND");
+    const otherPlugin = await submit.execute(OWNER_IDENTITY, "other", "form-000001", { name: "x" });
+    expect(otherPlugin.ok ? undefined : otherPlugin.error.code).toBe("NOT_FOUND");
+    unwrap(await cancel.execute(OWNER_IDENTITY, "checksum", "form-000001"));
+    unwrap(await cancel.execute(OWNER_IDENTITY, "checksum", "form-000001"));
+    const cancelled = await submit.execute(OWNER_IDENTITY, "checksum", "form-000001", { name: "x" });
+    expect(cancelled.ok ? undefined : cancelled.error.code).toBe("NOT_FOUND");
+    unwrap(await useCase.execute(OWNER_IDENTITY, "checksum", COMMAND, context));
+    clock.advance(31 * 60_000);
+    const expired = await submit.execute(OWNER_IDENTITY, "checksum", "form-000002", { name: "x" });
+    expect(expired.ok ? undefined : expired.error.code).toBe("NOT_FOUND");
+  });
+
+  it("refuses a form whose initial values do not fit its schema", async () => {
+    const bad: PluginAction = {
+      type: "openForm",
+      form: { title: "Pack", schema, initialValues: { name: 3 }, submitCommand: COMMAND },
+    };
+    const { useCase } = await setup(bad);
+    const opened = await useCase.execute(OWNER_IDENTITY, "checksum", COMMAND, context);
+    expect(opened.ok ? undefined : opened.error.code).toBe("PLUGIN_ERROR");
   });
 });
