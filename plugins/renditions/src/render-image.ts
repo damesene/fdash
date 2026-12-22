@@ -8,9 +8,9 @@ import { type ImageHeader, readImageHeader } from "./image-header.ts";
 /** Bytes read first: the header and, in camera files, the EXIF data with its thumbnail. */
 const HEAD_BYTES = 64 * 1024;
 /** Files larger than this are not decoded (ADR-0034); the core has the same limit. */
-export const MAX_INPUT_BYTES = 64 * 1024 * 1024;
+const MAX_INPUT_BYTES = 64 * 1024 * 1024;
 /** Images with more pixels are not decoded: a decoder would need about 1 GB (spike). */
-export const MAX_PIXELS = 24_000_000;
+const MAX_PIXELS = 24_000_000;
 /** Bytes per `source.read` call. */
 const READ_CHUNK = 4 * 1024 * 1024;
 /** How far an EXIF thumbnail's aspect ratio may differ from the image's (letterboxed ones do). */

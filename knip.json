@@ -17,6 +17,9 @@
     },
     "apps/web": {
       "entry": ["src/infrastructure/service-worker/service-worker.ts"]
+    },
+    "plugins/renditions": {
+      "ignoreDependencies": ["wasm-vips"]
     }
   },
   "ignore": ["spikes/**"]

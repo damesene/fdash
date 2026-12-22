@@ -167,7 +167,7 @@ export class GetFileHints {
     const known = this.#probes.get(key);
     if (known !== undefined) return known;
     const candidates = contentCandidates(file.name, plugins);
-    const head = candidates.length === 0 ? undefined : await readHead(provider, path);
+    const head = candidates.length === 0 ? undefined : await readHead(provider, path, file.size);
     const found = head === undefined ? null : (probeContent(head, candidates) ?? null);
     this.#probes.set(key, found);
     if (this.#probes.size > PROBE_CACHE_SIZE) {
@@ -178,9 +178,17 @@ export class GetFileHints {
   }
 }
 
-/** The first {@link CONTENT_PROBE_BYTES} of a file; `undefined` when it cannot be read. */
-async function readHead(provider: VfsProvider, path: VfsPath): Promise<Uint8Array | undefined> {
-  const opened = await provider.read(path, { start: 0, end: CONTENT_PROBE_BYTES });
+/**
+ * The first {@link CONTENT_PROBE_BYTES} of a file; `undefined` when it cannot be read. The range
+ * ends at the file's size: providers fail a range past the end (a file that shrank while read).
+ */
+async function readHead(
+  provider: VfsProvider,
+  path: VfsPath,
+  size: number | undefined,
+): Promise<Uint8Array | undefined> {
+  const end = Math.min(CONTENT_PROBE_BYTES, size ?? CONTENT_PROBE_BYTES);
+  const opened = await provider.read(path, { start: 0, end });
   if (!opened.ok) return undefined;
   const head = new Uint8Array(CONTENT_PROBE_BYTES);
   let length = 0;

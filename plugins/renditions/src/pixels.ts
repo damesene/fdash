@@ -6,7 +6,7 @@ export interface Pixels {
 }
 
 /** Whether an EXIF orientation swaps width and height (5 to 8: turned by 90 degrees). */
-export const swapsAxes = (orientation: number) => orientation >= 5 && orientation <= 8;
+const swapsAxes = (orientation: number) => orientation >= 5 && orientation <= 8;
 
 /**
  * Turns stored pixels upright by their EXIF orientation (1 as stored, 2 mirrored, 3 turned 180,
