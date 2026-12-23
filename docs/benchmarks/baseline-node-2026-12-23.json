@@ -1,0 +1,1710 @@
+{
+  "schema": "fdash-bench/1",
+  "startedAt": "2026-12-23T13:59:46.342Z",
+  "finishedAt": "2026-12-23T14:10:06.093Z",
+  "mode": "full",
+  "core": {
+    "label": "node",
+    "build": "dev",
+    "apiVersion": "5.6.0",
+    "command": "/usr/bin/node apps/server/dist/main.js",
+    "baseUrl": "http://127.0.0.1:18084",
+    "commit": "f183156e"
+  },
+  "machine": {
+    "cpuModel": "Intel(R) Core(TM) i3-9100 CPU @ 3.60GHz",
+    "cores": 3,
+    "memoryMiB": 12288,
+    "os": "Linux #1 SMP PREEMPT_DYNAMIC Tue Jun  2 19:45:50 UTC 2026",
+    "kernel": "6.12.91-production+truenas",
+    "arch": "x64",
+    "node": "v26.15.0",
+    "loadAverageBefore": [3.76, 3.6, 3.91],
+    "loadAverageAfter": [3.66, 3.07, 3.36],
+    "freeDiskMiB": 213815
+  },
+  "memorySupported": true,
+  "scenarios": [
+    {
+      "id": "cold-start",
+      "title": "Cold start to health and to the first 10,000-entry listing",
+      "status": "ok",
+      "warmup": 1,
+      "repetitions": 5,
+      "wallMs": 5722.316985,
+      "parameters": {
+        "entries": 10000
+      },
+      "metrics": {
+        "healthMs": {
+          "unit": "ms",
+          "samples": [602.7134719999999, 620.465678, 572.861879, 600.3042859999996, 583.8909980000008],
+          "median": 600.3042859999996,
+          "p95": 620.465678,
+          "min": 572.861879,
+          "max": 620.465678
+        },
+        "firstListingMs": {
+          "unit": "ms",
+          "samples": [841.8688819999998, 839.6022979999998, 799.780886, 833.8308880000004, 809.7706710000002],
+          "median": 833.8308880000004,
+          "p95": 841.8688819999998,
+          "min": 799.780886,
+          "max": 841.8688819999998
+        },
+        "stopMs": {
+          "unit": "ms",
+          "samples": [
+            32.98426900000004, 27.75016199999982, 48.271309000000656, 53.274601000000075, 45.58050900000035
+          ],
+          "median": 45.58050900000035,
+          "p95": 53.274601000000075,
+          "min": 27.75016199999982,
+          "max": 53.274601000000075
+        },
+        "pssMiB": {
+          "unit": "MiB",
+          "samples": [137.966796875, 137.4013671875, 136.4921875, 136.724609375, 136.2802734375],
+          "median": 136.724609375,
+          "p95": 137.966796875,
+          "min": 136.2802734375,
+          "max": 137.966796875
+        },
+        "rssMiB": {
+          "unit": "MiB",
+          "samples": [157.328125, 156.640625, 155.796875, 156.0546875, 155.56640625],
+          "median": 156.0546875,
+          "p95": 157.328125,
+          "min": 155.56640625,
+          "max": 157.328125
+        },
+        "processes": {
+          "unit": "count",
+          "samples": [1, 1, 1, 1, 1],
+          "median": 1,
+          "p95": 1,
+          "min": 1,
+          "max": 1
+        }
+      }
+    },
+    {
+      "id": "list-small",
+      "title": "Listing of a folder with 10,000 entries",
+      "status": "ok",
+      "warmup": 1,
+      "repetitions": 5,
+      "wallMs": 2112.699836,
+      "parameters": {
+        "entries": 10000
+      },
+      "metrics": {
+        "ms": {
+          "unit": "ms",
+          "samples": [
+            161.9278059999997, 144.15525200000047, 113.59094600000026, 104.9073070000004, 113.50466299999971
+          ],
+          "median": 113.59094600000026,
+          "p95": 161.9278059999997,
+          "min": 104.9073070000004,
+          "max": 161.9278059999997
+        },
+        "bytes": {
+          "unit": "B",
+          "samples": [1707857, 1707857, 1707857, 1707857, 1707857],
+          "median": 1707857,
+          "p95": 1707857,
+          "min": 1707857,
+          "max": 1707857
+        },
+        "coreCpuMs": {
+          "unit": "ms",
+          "samples": [330, 290, 230, 200, 220],
+          "median": 230,
+          "p95": 330,
+          "min": 200,
+          "max": 330
+        }
+      },
+      "memory": {
+        "idle": {
+          "pssKiB": 140731,
+          "rssKiB": 160444,
+          "processes": 1,
+          "byRole": {
+            "server": {
+              "pssKiB": 140731,
+              "rssKiB": 160444,
+              "processes": 1
+            }
+          }
+        },
+        "peak": {
+          "pssKiB": 202303,
+          "rssKiB": 222016,
+          "processes": 1,
+          "byRole": {
+            "server": {
+              "pssKiB": 202303,
+              "rssKiB": 222016,
+              "processes": 1
+            }
+          }
+        },
+        "after": {
+          "pssKiB": 202265,
+          "rssKiB": 222016,
+          "processes": 1,
+          "byRole": {
+            "server": {
+              "pssKiB": 202265,
+              "rssKiB": 222016,
+              "processes": 1
+            }
+          }
+        },
+        "samples": 9
+      },
+      "cpu": {
+        "totalMs": 1270,
+        "serverMs": 1270,
+        "byRoleMs": {
+          "server": 1270
+        }
+      },
+      "events": {
+        "count": 0,
+        "bytes": 0,
+        "perSecond": 0,
+        "byType": {}
+      }
+    },
+    {
+      "id": "list-large",
+      "title": "Listing of a folder with 100,000 entries",
+      "status": "ok",
+      "warmup": 1,
+      "repetitions": 5,
+      "wallMs": 14576.324655,
+      "parameters": {
+        "entries": 100000
+      },
+      "metrics": {
+        "ms": {
+          "unit": "ms",
+          "samples": [
+            1224.8200460000007, 1309.4967450000004, 1102.2839090000016, 1252.1760570000006, 1363.111165000002
+          ],
+          "median": 1252.1760570000006,
+          "p95": 1363.111165000002,
+          "min": 1102.2839090000016,
+          "max": 1363.111165000002
+        },
+        "bytes": {
+          "unit": "B",
+          "samples": [17277857, 17277857, 17277857, 17277857, 17277857],
+          "median": 17277857,
+          "p95": 17277857,
+          "min": 17277857,
+          "max": 17277857
+        },
+        "coreCpuMs": {
+          "unit": "ms",
+          "samples": [2290, 2420, 2170, 2460, 2660],
+          "median": 2420,
+          "p95": 2660,
+          "min": 2170,
+          "max": 2660
+        }
+      },
+      "memory": {
+        "idle": {
+          "pssKiB": 316231,
+          "rssKiB": 335936,
+          "processes": 1,
+          "byRole": {
+            "server": {
+              "pssKiB": 316231,
+              "rssKiB": 335936,
+              "processes": 1
+            }
+          }
+        },
+        "peak": {
+          "pssKiB": 568427,
+          "rssKiB": 588132,
+          "processes": 1,
+          "byRole": {
+            "server": {
+              "pssKiB": 568427,
+              "rssKiB": 588132,
+              "processes": 1
+            }
+          }
+        },
+        "after": {
+          "pssKiB": 468883,
+          "rssKiB": 488588,
+          "processes": 1,
+          "byRole": {
+            "server": {
+              "pssKiB": 468883,
+              "rssKiB": 488588,
+              "processes": 1
+            }
+          }
+        },
+        "samples": 61
+      },
+      "cpu": {
+        "totalMs": 12000,
+        "serverMs": 12000,
+        "byRoleMs": {
+          "server": 12000
+        }
+      },
+      "events": {
+        "count": 0,
+        "bytes": 0,
+        "perSecond": 0,
+        "byType": {}
+      }
+    },
+    {
+      "id": "list-large-first-page",
+      "title": "First page (limit) of the 100,000-entry folder",
+      "status": "ok",
+      "warmup": 1,
+      "repetitions": 5,
+      "wallMs": 11886.724607,
+      "parameters": {
+        "entries": 100000,
+        "limit": 1000
+      },
+      "metrics": {
+        "ms": {
+          "unit": "ms",
+          "samples": [
+            1276.2002180000018, 1269.1474659999985, 1360.57445, 1395.8397220000006, 1342.4653530000032
+          ],
+          "median": 1342.4653530000032,
+          "p95": 1395.8397220000006,
+          "min": 1269.1474659999985,
+          "max": 1395.8397220000006
+        },
+        "bytes": {
+          "unit": "B",
+          "samples": [17277857, 17277857, 17277857, 17277857, 17277857],
+          "median": 17277857,
+          "p95": 17277857,
+          "min": 17277857,
+          "max": 17277857
+        },
+        "coreCpuMs": {
+          "unit": "ms",
+          "samples": [2590, 2500, 2500, 2650, 2570],
+          "median": 2570,
+          "p95": 2650,
+          "min": 2500,
+          "max": 2650
+        }
+      },
+      "memory": {
+        "idle": {
+          "pssKiB": 526175,
+          "rssKiB": 545880,
+          "processes": 1,
+          "byRole": {
+            "server": {
+              "pssKiB": 526175,
+              "rssKiB": 545880,
+              "processes": 1
+            }
+          }
+        },
+        "peak": {
+          "pssKiB": 574611,
+          "rssKiB": 594316,
+          "processes": 1,
+          "byRole": {
+            "server": {
+              "pssKiB": 574611,
+              "rssKiB": 594316,
+              "processes": 1
+            }
+          }
+        },
+        "after": {
+          "pssKiB": 433283,
+          "rssKiB": 452992,
+          "processes": 1,
+          "byRole": {
+            "server": {
+              "pssKiB": 433283,
+              "rssKiB": 452992,
+              "processes": 1
+            }
+          }
+        },
+        "samples": 65
+      },
+      "cpu": {
+        "totalMs": 12810,
+        "serverMs": 12810,
+        "byRoleMs": {
+          "server": 12810
+        }
+      },
+      "events": {
+        "count": 0,
+        "bytes": 0,
+        "perSecond": 0,
+        "byType": {}
+      }
+    },
+    {
+      "id": "list-large-paged",
+      "title": "The 100,000-entry folder page by page (cursor)",
+      "status": "ok",
+      "warmup": 1,
+      "repetitions": 5,
+      "wallMs": 11724.807525999997,
+      "parameters": {
+        "entries": 100000,
+        "limit": 5000
+      },
+      "metrics": {
+        "ms": {
+          "unit": "ms",
+          "samples": [
+            1690.6062420000017, 1679.0266760000013, 1838.2850229999967, 1731.0252899999978, 1899.7638490000027
+          ],
+          "median": 1731.0252899999978,
+          "p95": 1899.7638490000027,
+          "min": 1679.0266760000013,
+          "max": 1899.7638490000027
+        },
+        "bytes": {
+          "unit": "B",
+          "samples": [17277857, 17277857, 17277857, 17277857, 17277857],
+          "median": 17277857,
+          "p95": 17277857,
+          "min": 17277857,
+          "max": 17277857
+        },
+        "pages": {
+          "unit": "count",
+          "samples": [1, 1, 1, 1, 1],
+          "median": 1,
+          "p95": 1,
+          "min": 1,
+          "max": 1
+        },
+        "coreCpuMs": {
+          "unit": "ms",
+          "samples": [2580, 2450, 2630, 2620, 2760],
+          "median": 2620,
+          "p95": 2760,
+          "min": 2450,
+          "max": 2760
+        }
+      },
+      "memory": {
+        "idle": {
+          "pssKiB": 488811,
+          "rssKiB": 508528,
+          "processes": 1,
+          "byRole": {
+            "server": {
+              "pssKiB": 488811,
+              "rssKiB": 508528,
+              "processes": 1
+            }
+          }
+        },
+        "peak": {
+          "pssKiB": 528995,
+          "rssKiB": 548712,
+          "processes": 1,
+          "byRole": {
+            "server": {
+              "pssKiB": 528995,
+              "rssKiB": 548712,
+              "processes": 1
+            }
+          }
+        },
+        "after": {
+          "pssKiB": 467615,
+          "rssKiB": 487332,
+          "processes": 1,
+          "byRole": {
+            "server": {
+              "pssKiB": 467615,
+              "rssKiB": 487332,
+              "processes": 1
+            }
+          }
+        },
+        "samples": 64
+      },
+      "cpu": {
+        "totalMs": 13040,
+        "serverMs": 13040,
+        "byRoleMs": {
+          "server": 13040
+        }
+      },
+      "events": {
+        "count": 0,
+        "bytes": 0,
+        "perSecond": 0,
+        "byType": {}
+      }
+    },
+    {
+      "id": "list-large-filter",
+      "title": "Server-side name filter over the 100,000-entry folder",
+      "status": "ok",
+      "warmup": 1,
+      "repetitions": 5,
+      "wallMs": 6582.188846999998,
+      "parameters": {
+        "entries": 100000,
+        "filter": "file-9999"
+      },
+      "metrics": {
+        "ms": {
+          "unit": "ms",
+          "samples": [883.596759, 852.381398999998, 962.383600000001, 881.3760350000011, 847.0127680000005],
+          "median": 881.3760350000011,
+          "p95": 962.383600000001,
+          "min": 847.0127680000005,
+          "max": 962.383600000001
+        },
+        "bytes": {
+          "unit": "B",
+          "samples": [1978, 1978, 1978, 1978, 1978],
+          "median": 1978,
+          "p95": 1978,
+          "min": 1978,
+          "max": 1978
+        },
+        "matches": {
+          "unit": "count",
+          "samples": [11, 11, 11, 11, 11],
+          "median": 11,
+          "p95": 11,
+          "min": 11,
+          "max": 11
+        },
+        "coreCpuMs": {
+          "unit": "ms",
+          "samples": [2080, 2020, 2240, 2080, 2020],
+          "median": 2080,
+          "p95": 2240,
+          "min": 2020,
+          "max": 2240
+        }
+      },
+      "memory": {
+        "idle": {
+          "pssKiB": 472311,
+          "rssKiB": 492028,
+          "processes": 1,
+          "byRole": {
+            "server": {
+              "pssKiB": 472311,
+              "rssKiB": 492028,
+              "processes": 1
+            }
+          }
+        },
+        "peak": {
+          "pssKiB": 492983,
+          "rssKiB": 512700,
+          "processes": 1,
+          "byRole": {
+            "server": {
+              "pssKiB": 492983,
+              "rssKiB": 512700,
+              "processes": 1
+            }
+          }
+        },
+        "after": {
+          "pssKiB": 457883,
+          "rssKiB": 477600,
+          "processes": 1,
+          "byRole": {
+            "server": {
+              "pssKiB": 457883,
+              "rssKiB": 477600,
+              "processes": 1
+            }
+          }
+        },
+        "samples": 42
+      },
+      "cpu": {
+        "totalMs": 10450,
+        "serverMs": 10450,
+        "byRoleMs": {
+          "server": 10450
+        }
+      },
+      "events": {
+        "count": 0,
+        "bytes": 0,
+        "perSecond": 0,
+        "byType": {}
+      }
+    },
+    {
+      "id": "list-large-sorted",
+      "title": "Server-side sorting of the 100,000-entry folder",
+      "status": "unsupported",
+      "reason": "the listing API has no server-side sort (clients sort, web-core view sort)",
+      "warmup": 1,
+      "repetitions": 5,
+      "wallMs": 0,
+      "parameters": {
+        "entries": 100000
+      },
+      "metrics": {}
+    },
+    {
+      "id": "copy-small-files",
+      "title": "Copy a folder of 10,000 small files (job)",
+      "status": "ok",
+      "warmup": 1,
+      "repetitions": 5,
+      "wallMs": 229683.63839699997,
+      "parameters": {
+        "files": 10000,
+        "fileBytes": 1024
+      },
+      "metrics": {
+        "ms": {
+          "unit": "ms",
+          "samples": [37644.38443199999, 38701.760364, 37523.92626500002, 37326.27286200001, 37116.529587],
+          "median": 37523.92626500002,
+          "p95": 38701.760364,
+          "min": 37116.529587,
+          "max": 38701.760364
+        },
+        "planMs": {
+          "unit": "ms",
+          "samples": [
+            3.0964249999960884, 2.6630329999898095, 2.735653000010643, 2.6938870000012685, 2.2693340000114404
+          ],
+          "median": 2.6938870000012685,
+          "p95": 3.0964249999960884,
+          "min": 2.2693340000114404,
+          "max": 3.0964249999960884
+        },
+        "filesPerSecond": {
+          "unit": "1/s",
+          "samples": [
+            265.6438709487676, 258.38617949022034, 266.4966328251044, 267.9078095198863, 269.4217404286225
+          ],
+          "median": 266.4966328251044,
+          "p95": 269.4217404286225,
+          "min": 258.38617949022034,
+          "max": 269.4217404286225
+        },
+        "coreCpuMs": {
+          "unit": "ms",
+          "samples": [45810, 48030, 45240, 45060, 45050],
+          "median": 45240,
+          "p95": 48030,
+          "min": 45050,
+          "max": 48030
+        }
+      },
+      "memory": {
+        "idle": {
+          "pssKiB": 185960,
+          "rssKiB": 205792,
+          "processes": 1,
+          "byRole": {
+            "server": {
+              "pssKiB": 185960,
+              "rssKiB": 205792,
+              "processes": 1
+            }
+          }
+        },
+        "peak": {
+          "pssKiB": 276982,
+          "rssKiB": 327752,
+          "processes": 2,
+          "byRole": {
+            "server": {
+              "pssKiB": 187942,
+              "rssKiB": 207820,
+              "processes": 1
+            },
+            "worker": {
+              "pssKiB": 95406,
+              "rssKiB": 120356,
+              "processes": 1
+            }
+          }
+        },
+        "after": {
+          "pssKiB": 187735,
+          "rssKiB": 207588,
+          "processes": 1,
+          "byRole": {
+            "server": {
+              "pssKiB": 187735,
+              "rssKiB": 207588,
+              "processes": 1
+            }
+          }
+        },
+        "samples": 1793
+      },
+      "cpu": {
+        "totalMs": 229190,
+        "serverMs": 6230,
+        "byRoleMs": {
+          "server": 6230,
+          "worker": 222560
+        }
+      },
+      "events": {
+        "count": 708,
+        "bytes": 205559,
+        "perSecond": 3.7101922141216166,
+        "byType": {
+          "job.updated": 15,
+          "job.progress": 693
+        }
+      }
+    },
+    {
+      "id": "copy-big-file",
+      "title": "Copy one 2 GiB file (job)",
+      "status": "ok",
+      "warmup": 1,
+      "repetitions": 3,
+      "wallMs": 21285.72375600005,
+      "parameters": {
+        "bytes": 2147483648
+      },
+      "metrics": {
+        "ms": {
+          "unit": "ms",
+          "samples": [3115.7201789999963, 6903.816989000014, 2671.8405419999617],
+          "median": 3115.7201789999963,
+          "p95": 6903.816989000014,
+          "min": 2671.8405419999617,
+          "max": 6903.816989000014
+        },
+        "mibPerSecond": {
+          "unit": "MiB/s",
+          "samples": [657.3119158143767, 296.64749272223156, 766.5128093561316],
+          "median": 657.3119158143767,
+          "p95": 766.5128093561316,
+          "min": 296.64749272223156,
+          "max": 766.5128093561316
+        },
+        "coreCpuMs": {
+          "unit": "ms",
+          "samples": [3280, 4380, 3250],
+          "median": 3280,
+          "p95": 4380,
+          "min": 3250,
+          "max": 4380
+        }
+      },
+      "memory": {
+        "idle": {
+          "pssKiB": 187730,
+          "rssKiB": 207592,
+          "processes": 1,
+          "byRole": {
+            "server": {
+              "pssKiB": 187730,
+              "rssKiB": 207592,
+              "processes": 1
+            }
+          }
+        },
+        "peak": {
+          "pssKiB": 304809,
+          "rssKiB": 355496,
+          "processes": 2,
+          "byRole": {
+            "server": {
+              "pssKiB": 187730,
+              "rssKiB": 207628,
+              "processes": 1
+            },
+            "worker": {
+              "pssKiB": 122992,
+              "rssKiB": 147956,
+              "processes": 1
+            }
+          }
+        },
+        "after": {
+          "pssKiB": 182542,
+          "rssKiB": 202404,
+          "processes": 1,
+          "byRole": {
+            "server": {
+              "pssKiB": 182542,
+              "rssKiB": 202404,
+              "processes": 1
+            }
+          }
+        },
+        "samples": 122
+      },
+      "cpu": {
+        "totalMs": 10910,
+        "serverMs": 70,
+        "byRoleMs": {
+          "server": 70,
+          "worker": 10740
+        }
+      },
+      "events": {
+        "count": 63,
+        "bytes": 20535,
+        "perSecond": 4.540191051521943,
+        "byType": {
+          "job.updated": 9,
+          "job.progress": 54
+        }
+      }
+    },
+    {
+      "id": "move-within-root",
+      "title": "Move a folder of 10,000 small files within a root (job)",
+      "status": "ok",
+      "warmup": 1,
+      "repetitions": 5,
+      "wallMs": 12646.478166999994,
+      "parameters": {
+        "files": 10000,
+        "fileBytes": 1024
+      },
+      "metrics": {
+        "ms": {
+          "unit": "ms",
+          "samples": [
+            316.81698699999833, 315.06665400002385, 318.9117700000061, 315.1823990000412, 322.34960800001863
+          ],
+          "median": 316.81698699999833,
+          "p95": 322.34960800001863,
+          "min": 315.06665400002385,
+          "max": 322.34960800001863
+        },
+        "planMs": {
+          "unit": "ms",
+          "samples": [
+            2.9555490000057034, 2.5285969999968074, 2.604825000045821, 2.2764160000369884, 2.538457000046037
+          ],
+          "median": 2.538457000046037,
+          "p95": 2.9555490000057034,
+          "min": 2.2764160000369884,
+          "max": 2.9555490000057034
+        },
+        "filesPerSecond": {
+          "unit": "1/s",
+          "samples": [
+            31563.96408756975, 31739.315706825775, 31356.635096910373, 31727.660020757354, 31022.218584486138
+          ],
+          "median": 31563.96408756975,
+          "p95": 31739.315706825775,
+          "min": 31022.218584486138,
+          "max": 31739.315706825775
+        },
+        "coreCpuMs": {
+          "unit": "ms",
+          "samples": [390, 390, 390, 380, 390],
+          "median": 390,
+          "p95": 390,
+          "min": 380,
+          "max": 390
+        }
+      },
+      "memory": {
+        "idle": {
+          "pssKiB": 182542,
+          "rssKiB": 202404,
+          "processes": 1,
+          "byRole": {
+            "server": {
+              "pssKiB": 182542,
+              "rssKiB": 202404,
+              "processes": 1
+            }
+          }
+        },
+        "peak": {
+          "pssKiB": 226420,
+          "rssKiB": 276852,
+          "processes": 2,
+          "byRole": {
+            "server": {
+              "pssKiB": 182554,
+              "rssKiB": 202416,
+              "processes": 1
+            },
+            "worker": {
+              "pssKiB": 50419,
+              "rssKiB": 75052,
+              "processes": 1
+            }
+          }
+        },
+        "after": {
+          "pssKiB": 181946,
+          "rssKiB": 201808,
+          "processes": 1,
+          "byRole": {
+            "server": {
+              "pssKiB": 181946,
+              "rssKiB": 201808,
+              "processes": 1
+            }
+          }
+        },
+        "samples": 83
+      },
+      "cpu": {
+        "totalMs": 1940,
+        "serverMs": 40,
+        "byRoleMs": {
+          "server": 40,
+          "worker": 1390
+        }
+      },
+      "events": {
+        "count": 30,
+        "bytes": 14490,
+        "perSecond": 2.7928589354503286,
+        "byType": {
+          "job.updated": 15,
+          "job.progress": 15
+        }
+      }
+    },
+    {
+      "id": "move-across-roots",
+      "title": "Move a folder of 10,000 small files to another root (job)",
+      "status": "ok",
+      "warmup": 1,
+      "repetitions": 5,
+      "wallMs": 12589.138541999971,
+      "parameters": {
+        "files": 10000,
+        "fileBytes": 1024
+      },
+      "metrics": {
+        "ms": {
+          "unit": "ms",
+          "samples": [
+            362.03590200003237, 318.5477199999732, 363.6792189999833, 318.4843669999973, 321.92258399998536
+          ],
+          "median": 321.92258399998536,
+          "p95": 363.6792189999833,
+          "min": 318.4843669999973,
+          "max": 363.6792189999833
+        },
+        "planMs": {
+          "unit": "ms",
+          "samples": [
+            2.9615559999947436, 2.463707999966573, 3.0555850000237115, 2.2827030000044033, 3.054933000006713
+          ],
+          "median": 2.9615559999947436,
+          "p95": 3.0555850000237115,
+          "min": 2.2827030000044033,
+          "max": 3.0555850000237115
+        },
+        "filesPerSecond": {
+          "unit": "1/s",
+          "samples": [
+            27621.569973463862, 31392.470804690867, 27496.759445032956, 31398.715403824157, 31063.368949599557
+          ],
+          "median": 31063.368949599557,
+          "p95": 31398.715403824157,
+          "min": 27496.759445032956,
+          "max": 31398.715403824157
+        },
+        "coreCpuMs": {
+          "unit": "ms",
+          "samples": [420, 390, 400, 390, 380],
+          "median": 390,
+          "p95": 420,
+          "min": 380,
+          "max": 420
+        }
+      },
+      "memory": {
+        "idle": {
+          "pssKiB": 181946,
+          "rssKiB": 201808,
+          "processes": 1,
+          "byRole": {
+            "server": {
+              "pssKiB": 181946,
+              "rssKiB": 201808,
+              "processes": 1
+            }
+          }
+        },
+        "peak": {
+          "pssKiB": 231846,
+          "rssKiB": 283036,
+          "processes": 2,
+          "byRole": {
+            "server": {
+              "pssKiB": 181990,
+              "rssKiB": 201852,
+              "processes": 1
+            },
+            "worker": {
+              "pssKiB": 55971,
+              "rssKiB": 81220,
+              "processes": 1
+            }
+          }
+        },
+        "after": {
+          "pssKiB": 181990,
+          "rssKiB": 201852,
+          "processes": 1,
+          "byRole": {
+            "server": {
+              "pssKiB": 181990,
+              "rssKiB": 201852,
+              "processes": 1
+            }
+          }
+        },
+        "samples": 83
+      },
+      "cpu": {
+        "totalMs": 1980,
+        "serverMs": 50,
+        "byRoleMs": {
+          "server": 50,
+          "worker": 1550
+        }
+      },
+      "events": {
+        "count": 30,
+        "bytes": 14508,
+        "perSecond": 2.8172464354312567,
+        "byType": {
+          "job.updated": 15,
+          "job.progress": 15
+        }
+      }
+    },
+    {
+      "id": "delete-small-files",
+      "title": "Delete a folder of 10,000 small files (job)",
+      "status": "ok",
+      "warmup": 1,
+      "repetitions": 5,
+      "wallMs": 75999.63545900001,
+      "parameters": {
+        "files": 10000,
+        "fileBytes": 1024
+      },
+      "metrics": {
+        "ms": {
+          "unit": "ms",
+          "samples": [
+            11174.445462000032, 11193.57104499999, 11261.079932999972, 11274.240136999986, 11219.32274699997
+          ],
+          "median": 11219.32274699997,
+          "p95": 11274.240136999986,
+          "min": 11174.445462000032,
+          "max": 11274.240136999986
+        },
+        "planMs": {
+          "unit": "ms",
+          "samples": [
+            2.2376880000228994, 2.091735999973025, 1.983269999967888, 3.2887009999831207, 2.0503659999812953
+          ],
+          "median": 2.091735999973025,
+          "p95": 3.2887009999831207,
+          "min": 1.983269999967888,
+          "max": 3.2887009999831207
+        },
+        "filesPerSecond": {
+          "unit": "1/s",
+          "samples": [
+            894.8989937805981, 893.3699495717999, 888.0142987614851, 886.9777367240774, 891.3193982831081
+          ],
+          "median": 891.3193982831081,
+          "p95": 894.8989937805981,
+          "min": 886.9777367240774,
+          "max": 894.8989937805981
+        },
+        "coreCpuMs": {
+          "unit": "ms",
+          "samples": [11530, 11530, 11520, 11580, 11540],
+          "median": 11530,
+          "p95": 11580,
+          "min": 11520,
+          "max": 11580
+        }
+      },
+      "memory": {
+        "idle": {
+          "pssKiB": 181998,
+          "rssKiB": 201860,
+          "processes": 1,
+          "byRole": {
+            "server": {
+              "pssKiB": 181998,
+              "rssKiB": 201860,
+              "processes": 1
+            }
+          }
+        },
+        "peak": {
+          "pssKiB": 288836,
+          "rssKiB": 339576,
+          "processes": 2,
+          "byRole": {
+            "server": {
+              "pssKiB": 182006,
+              "rssKiB": 201908,
+              "processes": 1
+            },
+            "worker": {
+              "pssKiB": 112936,
+              "rssKiB": 137868,
+              "processes": 1
+            }
+          }
+        },
+        "after": {
+          "pssKiB": 181954,
+          "rssKiB": 201816,
+          "processes": 1,
+          "byRole": {
+            "server": {
+              "pssKiB": 181954,
+              "rssKiB": 201816,
+              "processes": 1
+            }
+          }
+        },
+        "samples": 598
+      },
+      "cpu": {
+        "totalMs": 57700,
+        "serverMs": 90,
+        "byRoleMs": {
+          "server": 90,
+          "worker": 57260
+        }
+      },
+      "events": {
+        "count": 175,
+        "bytes": 51963,
+        "perSecond": 2.75067053441416,
+        "byType": {
+          "job.updated": 15,
+          "job.progress": 160
+        }
+      }
+    },
+    {
+      "id": "checksum-big-file",
+      "title": "SHA-256 of a 1 GiB file (plugin task job)",
+      "status": "ok",
+      "warmup": 1,
+      "repetitions": 3,
+      "wallMs": 47967.10068600002,
+      "parameters": {
+        "bytes": 1073741824,
+        "plugin": "checksum"
+      },
+      "metrics": {
+        "ms": {
+          "unit": "ms",
+          "samples": [11492.570441000047, 11539.297511000012, 11505.694546000042],
+          "median": 11505.694546000042,
+          "p95": 11539.297511000012,
+          "min": 11492.570441000047,
+          "max": 11539.297511000012
+        },
+        "mibPerSecond": {
+          "unit": "MiB/s",
+          "samples": [89.10104186499942, 88.74023735187141, 88.9994077198924],
+          "median": 88.9994077198924,
+          "p95": 89.10104186499942,
+          "min": 88.74023735187141,
+          "max": 89.10104186499942
+        },
+        "coreCpuMs": {
+          "unit": "ms",
+          "samples": [14440, 14560, 14630],
+          "median": 14560,
+          "p95": 14630,
+          "min": 14440,
+          "max": 14630
+        }
+      },
+      "memory": {
+        "idle": {
+          "pssKiB": 230546,
+          "rssKiB": 281096,
+          "processes": 2,
+          "byRole": {
+            "server": {
+              "pssKiB": 178226,
+              "rssKiB": 203868,
+              "processes": 1
+            },
+            "plugin-host": {
+              "pssKiB": 52320,
+              "rssKiB": 77228,
+              "processes": 1
+            }
+          }
+        },
+        "peak": {
+          "pssKiB": 408248,
+          "rssKiB": 528196,
+          "processes": 4,
+          "byRole": {
+            "server": {
+              "pssKiB": 178226,
+              "rssKiB": 203968,
+              "processes": 1
+            },
+            "plugin-host": {
+              "pssKiB": 52320,
+              "rssKiB": 77228,
+              "processes": 1
+            },
+            "worker": {
+              "pssKiB": 114509,
+              "rssKiB": 144636,
+              "processes": 1
+            },
+            "plugin-sandbox": {
+              "pssKiB": 73964,
+              "rssKiB": 103724,
+              "processes": 1
+            }
+          }
+        },
+        "after": {
+          "pssKiB": 216962,
+          "rssKiB": 267512,
+          "processes": 2,
+          "byRole": {
+            "server": {
+              "pssKiB": 176990,
+              "rssKiB": 202632,
+              "processes": 1
+            },
+            "plugin-host": {
+              "pssKiB": 39972,
+              "rssKiB": 64880,
+              "processes": 1
+            }
+          }
+        },
+        "samples": 319
+      },
+      "cpu": {
+        "totalMs": 43630,
+        "serverMs": 90,
+        "byRoleMs": {
+          "server": 90,
+          "plugin-host": 50,
+          "worker": 9580,
+          "plugin-sandbox": 33450
+        }
+      },
+      "events": {
+        "count": 168,
+        "bytes": 37446,
+        "perSecond": 4.722252087023359,
+        "byType": {
+          "job.updated": 9,
+          "job.progress": 159
+        }
+      }
+    },
+    {
+      "id": "download-big-file",
+      "title": "Download a 1 GiB file over HTTP (GET /fs/content)",
+      "status": "ok",
+      "warmup": 1,
+      "repetitions": 3,
+      "wallMs": 6063.0652810000465,
+      "parameters": {
+        "bytes": 1073741824
+      },
+      "metrics": {
+        "ms": {
+          "unit": "ms",
+          "samples": [1123.1483909999952, 1068.6233609999763, 1034.3608590000076],
+          "median": 1068.6233609999763,
+          "p95": 1123.1483909999952,
+          "min": 1034.3608590000076,
+          "max": 1123.1483909999952
+        },
+        "firstByteMs": {
+          "unit": "ms",
+          "samples": [7.7136139999493025, 6.423234999994747, 6.448672000027727],
+          "median": 6.448672000027727,
+          "p95": 7.7136139999493025,
+          "min": 6.423234999994747,
+          "max": 7.7136139999493025
+        },
+        "mibPerSecond": {
+          "unit": "MiB/s",
+          "samples": [911.7228036878383, 958.2421996107034, 989.9833226384609],
+          "median": 958.2421996107034,
+          "p95": 989.9833226384609,
+          "min": 911.7228036878383,
+          "max": 989.9833226384609
+        },
+        "coreCpuMs": {
+          "unit": "ms",
+          "samples": [1430, 1370, 1310],
+          "median": 1370,
+          "p95": 1430,
+          "min": 1310,
+          "max": 1430
+        }
+      },
+      "memory": {
+        "idle": {
+          "pssKiB": 240433,
+          "rssKiB": 291116,
+          "processes": 2,
+          "byRole": {
+            "server": {
+              "pssKiB": 200464,
+              "rssKiB": 226236,
+              "processes": 1
+            },
+            "plugin-host": {
+              "pssKiB": 39969,
+              "rssKiB": 64880,
+              "processes": 1
+            }
+          }
+        },
+        "peak": {
+          "pssKiB": 247097,
+          "rssKiB": 297780,
+          "processes": 2,
+          "byRole": {
+            "server": {
+              "pssKiB": 207128,
+              "rssKiB": 232900,
+              "processes": 1
+            },
+            "plugin-host": {
+              "pssKiB": 39969,
+              "rssKiB": 64880,
+              "processes": 1
+            }
+          }
+        },
+        "after": {
+          "pssKiB": 245329,
+          "rssKiB": 295996,
+          "processes": 2,
+          "byRole": {
+            "server": {
+              "pssKiB": 205352,
+              "rssKiB": 231116,
+              "processes": 1
+            },
+            "plugin-host": {
+              "pssKiB": 39977,
+              "rssKiB": 64880,
+              "processes": 1
+            }
+          }
+        },
+        "samples": 30
+      },
+      "cpu": {
+        "totalMs": 4120,
+        "serverMs": 4120,
+        "byRoleMs": {
+          "server": 4120,
+          "plugin-host": 0
+        }
+      },
+      "events": {
+        "count": 0,
+        "bytes": 0,
+        "perSecond": 0,
+        "byType": {}
+      }
+    },
+    {
+      "id": "upload-put",
+      "title": "Upload 512 MiB with PUT /fs/upload",
+      "status": "ok",
+      "warmup": 1,
+      "repetitions": 3,
+      "wallMs": 3932.084544000041,
+      "parameters": {
+        "bytes": 536870912
+      },
+      "metrics": {
+        "ms": {
+          "unit": "ms",
+          "samples": [692.3162349999766, 628.0235349999857, 586.803460999974],
+          "median": 628.0235349999857,
+          "p95": 692.3162349999766,
+          "min": 586.803460999974,
+          "max": 692.3162349999766
+        },
+        "mibPerSecond": {
+          "unit": "MiB/s",
+          "samples": [739.5464299634939, 815.256071573833, 872.523824463303],
+          "median": 815.256071573833,
+          "p95": 872.523824463303,
+          "min": 739.5464299634939,
+          "max": 872.523824463303
+        },
+        "coreCpuMs": {
+          "unit": "ms",
+          "samples": [1190, 1050, 1000],
+          "median": 1050,
+          "p95": 1190,
+          "min": 1000,
+          "max": 1190
+        }
+      },
+      "memory": {
+        "idle": {
+          "pssKiB": 246469,
+          "rssKiB": 297152,
+          "processes": 2,
+          "byRole": {
+            "server": {
+              "pssKiB": 206492,
+              "rssKiB": 232272,
+              "processes": 1
+            },
+            "plugin-host": {
+              "pssKiB": 39977,
+              "rssKiB": 64880,
+              "processes": 1
+            }
+          }
+        },
+        "peak": {
+          "pssKiB": 249117,
+          "rssKiB": 299800,
+          "processes": 2,
+          "byRole": {
+            "server": {
+              "pssKiB": 209140,
+              "rssKiB": 234920,
+              "processes": 1
+            },
+            "plugin-host": {
+              "pssKiB": 39977,
+              "rssKiB": 64880,
+              "processes": 1
+            }
+          }
+        },
+        "after": {
+          "pssKiB": 249117,
+          "rssKiB": 299800,
+          "processes": 2,
+          "byRole": {
+            "server": {
+              "pssKiB": 209140,
+              "rssKiB": 234920,
+              "processes": 1
+            },
+            "plugin-host": {
+              "pssKiB": 39977,
+              "rssKiB": 64880,
+              "processes": 1
+            }
+          }
+        },
+        "samples": 20
+      },
+      "cpu": {
+        "totalMs": 3240,
+        "serverMs": 3240,
+        "byRoleMs": {
+          "server": 3240,
+          "plugin-host": 0
+        }
+      },
+      "events": {
+        "count": 0,
+        "bytes": 0,
+        "perSecond": 0,
+        "byType": {}
+      }
+    },
+    {
+      "id": "upload-job",
+      "title": "Upload 512 MiB as an upload job (POST /jobs/upload, PUT /jobs/:id/files/0)",
+      "status": "ok",
+      "warmup": 1,
+      "repetitions": 3,
+      "wallMs": 3890.6999829999986,
+      "parameters": {
+        "bytes": 536870912
+      },
+      "metrics": {
+        "ms": {
+          "unit": "ms",
+          "samples": [699.1493710000068, 638.2237190000014, 667.9484349999693],
+          "median": 667.9484349999693,
+          "p95": 699.1493710000068,
+          "min": 638.2237190000014,
+          "max": 699.1493710000068
+        },
+        "mibPerSecond": {
+          "unit": "MiB/s",
+          "samples": [732.3184733294926, 802.2265308506951, 766.5262364152758],
+          "median": 766.5262364152758,
+          "p95": 802.2265308506951,
+          "min": 732.3184733294926,
+          "max": 802.2265308506951
+        },
+        "coreCpuMs": {
+          "unit": "ms",
+          "samples": [1110, 1080, 1090],
+          "median": 1090,
+          "p95": 1110,
+          "min": 1080,
+          "max": 1110
+        }
+      },
+      "memory": {
+        "idle": {
+          "pssKiB": 249257,
+          "rssKiB": 299948,
+          "processes": 2,
+          "byRole": {
+            "server": {
+              "pssKiB": 209280,
+              "rssKiB": 235068,
+              "processes": 1
+            },
+            "plugin-host": {
+              "pssKiB": 39977,
+              "rssKiB": 64880,
+              "processes": 1
+            }
+          }
+        },
+        "peak": {
+          "pssKiB": 249361,
+          "rssKiB": 300052,
+          "processes": 2,
+          "byRole": {
+            "server": {
+              "pssKiB": 209384,
+              "rssKiB": 235172,
+              "processes": 1
+            },
+            "plugin-host": {
+              "pssKiB": 39977,
+              "rssKiB": 64880,
+              "processes": 1
+            }
+          }
+        },
+        "after": {
+          "pssKiB": 249332,
+          "rssKiB": 300040,
+          "processes": 2,
+          "byRole": {
+            "server": {
+              "pssKiB": 209363,
+              "rssKiB": 235160,
+              "processes": 1
+            },
+            "plugin-host": {
+              "pssKiB": 39969,
+              "rssKiB": 64880,
+              "processes": 1
+            }
+          }
+        },
+        "samples": 21
+      },
+      "cpu": {
+        "totalMs": 3280,
+        "serverMs": 3280,
+        "byRoleMs": {
+          "server": 3280,
+          "plugin-host": 0
+        }
+      },
+      "events": {
+        "count": 12,
+        "bytes": 3873,
+        "perSecond": 3.8276212462942776,
+        "byType": {
+          "job.updated": 6,
+          "job.progress": 6
+        }
+      }
+    },
+    {
+      "id": "many-jobs",
+      "title": "200 small copy jobs queued at once",
+      "status": "ok",
+      "warmup": 1,
+      "repetitions": 3,
+      "wallMs": 149380.18684000004,
+      "parameters": {
+        "jobs": 200,
+        "fileBytes": 1024,
+        "submitParallel": 8
+      },
+      "metrics": {
+        "ms": {
+          "unit": "ms",
+          "samples": [37164.218259999936, 37315.034682000056, 37052.90181499999],
+          "median": 37164.218259999936,
+          "p95": 37315.034682000056,
+          "min": 37052.90181499999,
+          "max": 37315.034682000056
+        },
+        "submitMs": {
+          "unit": "ms",
+          "samples": [889.1172050000168, 844.9267130000517, 868.984645999968],
+          "median": 868.984645999968,
+          "p95": 889.1172050000168,
+          "min": 844.9267130000517,
+          "max": 889.1172050000168
+        },
+        "jobsPerSecond": {
+          "unit": "1/s",
+          "samples": [5.381520434542845, 5.359769907877791, 5.39768790575627],
+          "median": 5.381520434542845,
+          "p95": 5.39768790575627,
+          "min": 5.359769907877791,
+          "max": 5.39768790575627
+        },
+        "eventsPerSecond": {
+          "unit": "1/s",
+          "samples": [32.28912260725707, 32.158619447266744, 32.38612743453762],
+          "median": 32.28912260725707,
+          "p95": 32.38612743453762,
+          "min": 32.158619447266744,
+          "max": 32.38612743453762
+        },
+        "coreCpuMs": {
+          "unit": "ms",
+          "samples": [81610, 81880, 81360],
+          "median": 81610,
+          "p95": 81880,
+          "min": 81360,
+          "max": 81880
+        }
+      },
+      "memory": {
+        "idle": {
+          "pssKiB": 245328,
+          "rssKiB": 296036,
+          "processes": 2,
+          "byRole": {
+            "server": {
+              "pssKiB": 205359,
+              "rssKiB": 231156,
+              "processes": 1
+            },
+            "plugin-host": {
+              "pssKiB": 39969,
+              "rssKiB": 64880,
+              "processes": 1
+            }
+          }
+        },
+        "peak": {
+          "pssKiB": 354606,
+          "rssKiB": 474388,
+          "processes": 4,
+          "byRole": {
+            "server": {
+              "pssKiB": 220871,
+              "rssKiB": 246668,
+              "processes": 1
+            },
+            "plugin-host": {
+              "pssKiB": 39969,
+              "rssKiB": 64880,
+              "processes": 1
+            },
+            "worker": {
+              "pssKiB": 103519,
+              "rssKiB": 163312,
+              "processes": 2
+            },
+            "unknown": {
+              "pssKiB": 52131,
+              "rssKiB": 81928,
+              "processes": 1
+            }
+          }
+        },
+        "after": {
+          "pssKiB": 245137,
+          "rssKiB": 295828,
+          "processes": 2,
+          "byRole": {
+            "server": {
+              "pssKiB": 205160,
+              "rssKiB": 230948,
+              "processes": 1
+            },
+            "plugin-host": {
+              "pssKiB": 39977,
+              "rssKiB": 64880,
+              "processes": 1
+            }
+          }
+        },
+        "samples": 993
+      },
+      "cpu": {
+        "totalMs": 244850,
+        "serverMs": 5440,
+        "byRoleMs": {
+          "server": 5440,
+          "plugin-host": 0,
+          "worker": 195160,
+          "unknown": 2940
+        }
+      },
+      "events": {
+        "count": 3600,
+        "bytes": 1753980,
+        "perSecond": 31.96578423116375,
+        "byType": {
+          "job.updated": 1800,
+          "job.progress": 1800
+        }
+      }
+    }
+  ]
+}
