@@ -3,6 +3,7 @@ import {
   activeTab,
   type CoreClient,
   entryRows,
+  folderOf,
   itemCount,
   type ListingNarrowing,
   narrowView,
@@ -97,7 +98,8 @@ export function usePanelView(
 ): PanelView {
   const client = useCoreClient();
   const roots = useRoots();
-  const text = tab.location === null ? null : formatPathText(tab.location);
+  const folder = folderOf(tab);
+  const text = folder === null ? null : formatPathText(folder);
   const listing = useQuery({
     queryKey: listingQueryKey(text ?? ""),
     enabled: text !== null,
@@ -111,19 +113,17 @@ export function usePanelView(
   });
   // The core's filtered listing stands in only while the whole one has not arrived.
   const byCore = narrowing !== null && listing.data === undefined && filtered.data !== undefined;
-  const source = tab.location === null ? roots : byCore ? filtered : listing;
+  const source = folder === null ? roots : byCore ? filtered : listing;
   const all = useMemo(
     () =>
-      tab.location === null
-        ? rootRows(roots.data ?? [])
-        : entryRows((byCore ? filtered.data : listing.data) ?? []),
-    [tab.location, roots.data, listing.data, filtered.data, byCore],
+      folder === null ? rootRows(roots.data ?? []) : entryRows((byCore ? filtered.data : listing.data) ?? []),
+    [folder, roots.data, listing.data, filtered.data, byCore],
   );
   const loaded = source.data !== undefined;
   const whole = useMemo(() => {
     const entries = viewEntries(all, { sort: tab.sort, showHidden: tab.showHidden, collator });
-    return loaded ? withParentRow(entries, tab.location) : entries;
-  }, [all, tab.sort, tab.showHidden, collator, loaded, tab.location]);
+    return loaded ? withParentRow(entries, folder) : entries;
+  }, [all, tab.sort, tab.showHidden, collator, loaded, folder]);
   const rows = useMemo(
     () => (narrowing === null || byCore ? whole : narrowView(whole, narrowing)),
     [whole, narrowing, byCore],

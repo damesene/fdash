@@ -8,7 +8,7 @@
  */
 
 import type { Layout } from "../layout/layout-policy.ts";
-import { sameName, type TabState, type WorkspaceAction } from "../workspace/workspace-state.ts";
+import { folderOf, sameName, type TabState, type WorkspaceAction } from "../workspace/workspace-state.ts";
 import { isParentRow, type Row, rangeNames } from "./listing-view.ts";
 
 /** Whether a tab is in selection mode. */
@@ -58,7 +58,7 @@ export function tapRow(_tab: TabState, rows: readonly Row[], index: number): Tou
 export function tapRowIcon(tab: TabState, rows: readonly Row[], index: number): TouchOutcome {
   const row = rows[index];
   if (row === undefined) return NOTHING;
-  if (tab.location === null || isParentRow(row)) return tapRow(tab, rows, index);
+  if (folderOf(tab) === null || isParentRow(row)) return tapRow(tab, rows, index);
   return {
     intent: "select",
     actions: [
@@ -76,7 +76,7 @@ export function tapRowIcon(tab: TabState, rows: readonly Row[], index: number): 
  */
 export function longPressRow(tab: TabState, rows: readonly Row[], index: number): TouchOutcome {
   const row = rows[index];
-  if (row === undefined || tab.location === null || isParentRow(row)) return NOTHING;
+  if (row === undefined || folderOf(tab) === null || isParentRow(row)) return NOTHING;
   const cursor: WorkspaceAction = { type: "setCursor", name: row.name };
   if (!inSelectionMode(tab)) {
     return { intent: "select", actions: [{ type: "select", names: [row.name], mode: "replace" }, cursor] };

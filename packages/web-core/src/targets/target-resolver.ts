@@ -6,7 +6,7 @@
  */
 import type { VfsPathDto } from "@fdash-app/contracts";
 import type { Layout } from "../layout/layout-policy.ts";
-import { activeTab, type PanelIndex, type WorkspaceState } from "../workspace/workspace-state.ts";
+import { activeTab, folderOf, type PanelIndex, type WorkspaceState } from "../workspace/workspace-state.ts";
 
 export type TransferTarget =
   | {
@@ -21,6 +21,7 @@ export function resolveTransferTarget(workspace: WorkspaceState, layout: Layout)
   if (layout === "single") return { kind: "ask", reason: "singleLayout" };
   const panel: PanelIndex = workspace.activePanel === 0 ? 1 : 0;
   const tab = activeTab(workspace, panel);
-  if (tab.location === null) return { kind: "ask", reason: "noFolderOpposite" };
-  return { kind: "folder", panel, tabId: tab.id, dir: tab.location };
+  const dir = folderOf(tab);
+  if (dir === null) return { kind: "ask", reason: "noFolderOpposite" };
+  return { kind: "folder", panel, tabId: tab.id, dir };
 }

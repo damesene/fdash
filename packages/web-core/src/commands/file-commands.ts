@@ -12,7 +12,7 @@ import { isEntryRow } from "../listing/listing-view.ts";
 import { targetRows } from "../listing/target-rows.ts";
 import { resolveTransferTarget } from "../targets/target-resolver.ts";
 import { writableActiveFolder } from "../targets/writable-location.ts";
-import { activeTab, sameLocation } from "../workspace/workspace-state.ts";
+import { activeTab, folderOf, sameLocation } from "../workspace/workspace-state.ts";
 import type { BrowseContext } from "./browse-context.ts";
 import type { CommandIcon } from "./command-icons.ts";
 import type { Command } from "./command-registry.ts";
@@ -64,7 +64,7 @@ type FileCommand = Command<FileContext>;
 
 /** The folder shown in the active panel; `null` in the roots overview. */
 function here(context: FileContext): VfsPathDto | null {
-  return activeTab(context.workspace).location;
+  return folderOf(activeTab(context.workspace));
 }
 
 /**

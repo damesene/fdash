@@ -15,6 +15,7 @@ import {
   chooseQuestion,
   DISCARD_JOB_COMMAND,
   FILE_COMMANDS,
+  folderOf,
   followShownFile,
   type InputMode,
   isWritableLocation,
@@ -205,7 +206,7 @@ export function useShellContext(deps: ShellContextDeps) {
     mountFile: mount,
     downloadFile: download,
     refresh: async (panel) => {
-      const location = activeTab(store.getState(), panel).location;
+      const location = folderOf(activeTab(store.getState(), panel));
       const queryKey = location === null ? rootsQueryKey : listingQueryKey(formatPathText(location));
       await queryClient.invalidateQueries({ queryKey });
       return queryClient.getQueryState(queryKey)?.status === "success";

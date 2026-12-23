@@ -15,7 +15,7 @@ A: the worst places, fixed first; B: further places, planned after A.
 | B1  | Settings fields spelled out in several places.                                                                                                                                                                                                                                                                                                    | Done 2026-12-23 (`settings-fields.test.ts`)              |
 | B2  | Shell dialogs as six booleans.                                                                                                                                                                                                                                                                                                                    | Done 2026-12-23 (`dialog-flags.test.ts`)                 |
 | B3  | Module menus rebuild command items by hand.                                                                                                                                                                                                                                                                                                       | Done 2026-12-23 (`command-items.test.ts`)                |
-| B4  | About 50 files read `tab.location` directly; first step of ADR-0038: `folderOf(tab)`.                                                                                                                                                                                                                                                             | Planned                                                  |
+| B4  | About 50 files read `tab.location` directly; first step of ADR-0038: `folderOf(tab)`.                                                                                                                                                                                                                                                             | Done 2026-12-23 (`tab-folder.test.ts`)                   |
 | B5  | `AppShell` and `useShellContext` are hubs; `places` sits in the generic `LayoutProps`.                                                                                                                                                                                                                                                            | Planned                                                  |
 | B6  | `docs/architecture.md` is too detailed: it changes in about a third of the commits.                                                                                                                                                                                                                                                               | Planned                                                  |
 | B7  | A hand-written client method per route.                                                                                                                                                                                                                                                                                                           | Planned                                                  |
@@ -83,3 +83,15 @@ A: the worst places, fixed first; B: further places, planned after A.
   `Glyph` and the run). Check: `tooling/architecture/src/command-items.test.ts` fails, in a module's
   production code, on reading `commandState` and on an object literal with both `icon` and
   `disabled`, proven on a violation and on the three old files.
+- B4: code outside the workspace model reads the folder a tab shows only through
+  `folderOf(tab)` (and `tabFolders(tabs)` for the folders of several tabs, roots overview left
+  out) in `packages/web-core/src/workspace/workspace-state.ts`; 34 production files of web-core
+  and apps/web moved to it. It is the first step of ADR-0038: when a tab becomes
+  `{ id, kind, data }`, `folderOf` asks the tab's kind and a tab of another kind answers the folder
+  it belongs to, so its callers stay. It takes `Pick<TabState, "location">` today. Check:
+  `tooling/architecture/src/tab-folder.test.ts` fails on `.location` read from a value that names a
+  tab (an identifier containing "tab", `activeTab(...)`, `findTab(...)`, `...tabs[i]`) in
+  production code of web-core and apps/web outside `packages/web-core/src/workspace/`, proven on a
+  violation and on the old tree (over 40 reads). Syntactic, so a tab held in a variable named
+  otherwise is not seen (the one such variable, `previous` in `navigation/replay.ts`, is now
+  `previousTab`); tests may still read the field.

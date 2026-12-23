@@ -8,7 +8,7 @@ import { DEFAULT_INPUT } from "../layout/layout-policy.ts";
 import { extensionOf, isEntryRow, type Row } from "../listing/listing-view.ts";
 import { targetRows } from "../listing/target-rows.ts";
 import { inSelectionMode } from "../listing/touch-interaction.ts";
-import { activeTab } from "../workspace/workspace-state.ts";
+import { activeTab, folderOf } from "../workspace/workspace-state.ts";
 import type { FileContext } from "./file-commands.ts";
 
 /** Where the core runs and what the environment can do natively (brief 18). */
@@ -39,7 +39,7 @@ export type WhenContext = Readonly<Record<WhenContextKey, WhenValue>>;
 /** Every context key's value now. */
 export function whenContext(source: WhenContextSource): WhenContext {
   const tab = activeTab(source.workspace);
-  const location = tab.location;
+  const location = folderOf(tab);
   const rows = source.rowsOf(source.workspace.activePanel) ?? [];
   const targets = location === null ? [] : targetRows(tab, rows, source.menuScope).filter(isEntryRow);
   const kinds = distinct(targets.map((row) => row.kind));

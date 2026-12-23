@@ -6,10 +6,12 @@ import {
   type CommandRegistry,
   commandTitle,
   type DeviceSettings,
+  folderOf,
   groupedTitle,
   type Keymap,
   pluginBarCommandIds,
   type SelectionInfo,
+  tabFolders,
 } from "@fdash-app/web-core";
 import type { TFunction } from "i18next";
 import type { useClipboard } from "../features/clipboard/use-clipboard.ts";
@@ -88,7 +90,7 @@ export function shellDialogOpen(
 export function ShellDialogs(props: ShellDialogsProps) {
   const { t, menu, commandContext: context, clipboard, dialogs } = props;
   const workspace = context.workspace;
-  const openTabs = allTabs(workspace).flatMap((tab) => (tab.location === null ? [] : [tab.location]));
+  const openTabs = tabFolders(allTabs(workspace));
   const { hasDraft } = props;
   const pluginsAttention = context.restartPending === true ? t("plugins.restart.notice") : undefined;
   const open = (path: VfsPathDto) => {
@@ -114,7 +116,7 @@ export function ShellDialogs(props: ShellDialogsProps) {
           label={
             menu.kind === "tab"
               ? t("tabMenu.title", {
-                  name: tabTitle(activeTab(workspace).location, props.roots, t("panel.roots")),
+                  name: tabTitle(folderOf(activeTab(workspace)), props.roots, t("panel.roots")),
                 })
               : t(`menus.${menu.kind}`)
           }

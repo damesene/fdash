@@ -6,7 +6,7 @@
  */
 import { isFolder, type Row } from "../listing/listing-view.ts";
 import { targetRows } from "../listing/target-rows.ts";
-import { activeTab, type PanelIndex } from "../workspace/workspace-state.ts";
+import { activeTab, folderOf, type PanelIndex } from "../workspace/workspace-state.ts";
 import { type BrowseCommand, type BrowseContext, cursorRow, rows } from "./browse-context.ts";
 import { variant } from "./command-look.ts";
 import { CURSOR_COMMANDS, SELECTION_COMMANDS } from "./cursor-commands.ts";
@@ -110,7 +110,7 @@ export const BROWSE_COMMANDS: readonly BrowseCommand[] = [
     id: "navigate.parent",
     titleKey: "commands.navigate.parent",
     icon: "parent",
-    isEnabled: ({ workspace }) => activeTab(workspace).location !== null,
+    isEnabled: ({ workspace }) => folderOf(activeTab(workspace)) !== null,
     run: goParent,
   },
   {
@@ -140,7 +140,7 @@ export const BROWSE_COMMANDS: readonly BrowseCommand[] = [
       icon: "roots",
       // Shows the roots overview in that panel, cursor on the root shown now.
       run: (context) => {
-        const location = activeTab(context.workspace, panel).location;
+        const location = folderOf(activeTab(context.workspace, panel));
         if (location === null) context.dispatch({ type: "focusPanel", panel });
         else navigateIn(context, panel, null, location.rootId);
       },
@@ -159,7 +159,7 @@ export const BROWSE_COMMANDS: readonly BrowseCommand[] = [
     // An explicit reload (the key, the action bar, a menu, pull to refresh) says so when it is done.
     run: async ({ workspace, refresh, reloaded }) => {
       const panel = workspace.activePanel;
-      const location = activeTab(workspace, panel).location;
+      const location = folderOf(activeTab(workspace, panel));
       if (await refresh(panel)) reloaded?.(location);
     },
   },

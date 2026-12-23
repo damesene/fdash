@@ -6,6 +6,7 @@ import {
   type CoreClientError,
   findBookmark,
   findTab,
+  folderOf,
   isBookmarkedLocation,
   type PanelIndex,
   withBookmark,
@@ -97,7 +98,8 @@ export class BookmarksRuntime implements ModuleInstance, BookmarksState {
 
   /** Whether the folder a tab shows is bookmarked (the button is drawn filled). */
   isTabBookmarked(tabId: string): boolean {
-    return isBookmarkedLocation(this.bookmarks, findTab(this.host.store.getState(), tabId)?.location ?? null);
+    const tab = findTab(this.host.store.getState(), tabId);
+    return isBookmarkedLocation(this.bookmarks, tab === undefined ? null : folderOf(tab));
   }
 
   /** Keeps a panel's bookmark button (the hotlist opened with Ctrl+D is anchored there). */
@@ -123,7 +125,7 @@ export class BookmarksRuntime implements ModuleInstance, BookmarksState {
 
   /** The folder of the active tab of the active panel (the hotlist acts on it). */
   activeLocation(): VfsPathDto | null {
-    return activeTab(this.host.store.getState()).location;
+    return folderOf(activeTab(this.host.store.getState()));
   }
 
   #change(change: (list: readonly BookmarkDto[]) => readonly BookmarkDto[], done: string | null): void {

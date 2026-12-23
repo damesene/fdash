@@ -23,7 +23,7 @@
  * `entry.openInNewTab` after the intent's actions put the cursor there).
  */
 import { MOUSE_HOLD_SLOP_PX, RIGHT_HOLD_MENU_MS } from "../gestures/gesture-constants.ts";
-import { sameName, type TabState, type WorkspaceAction } from "../workspace/workspace-state.ts";
+import { folderOf, sameName, type TabState, type WorkspaceAction } from "../workspace/workspace-state.ts";
 import { clickRow } from "./interaction.ts";
 import { isFolder, type Row, rangeNames } from "./listing-view.ts";
 
@@ -155,7 +155,7 @@ export function pointerDown(
   if (press.button !== MOUSE_BUTTON.right || row === undefined || press.index === null) return NOTHING;
   if (mouse.selection === "standard") {
     const select: WorkspaceAction[] =
-      tab.location !== null && !isMarked(tab, row)
+      folderOf(tab) !== null && !isMarked(tab, row)
         ? [{ type: "select", names: [row.name], mode: "replace" }]
         : [];
     return { state: IDLE_POINTER, intent: actions([...select, cursorTo(row)]) };
@@ -202,7 +202,7 @@ export function pointerMove(
   const row = move.index === null ? undefined : rows[move.index];
   const from = rows[right.painted ?? right.index];
   const onNewRow = move.index !== null && move.index !== (right.painted ?? right.index);
-  if (row === undefined || from === undefined || tab.location === null || !onNewRow) {
+  if (row === undefined || from === undefined || folderOf(tab) === null || !onNewRow) {
     return { state: { right: { ...right, moved } }, intent: null };
   }
   const names = rangeNames(rows, from.name, row.name);
@@ -262,7 +262,7 @@ export function pointerUp(
   const { right } = state;
   if (right === null || right.menuShown || right.painted !== null) return NOTHING;
   const pressed = rows[right.index];
-  if (pressed === undefined || tab.location === null) return NOTHING;
+  if (pressed === undefined || folderOf(tab) === null) return NOTHING;
   return {
     state: IDLE_POINTER,
     intent: actions([{ type: "select", names: [pressed.name], mode: "toggle" }, cursorTo(pressed)]),

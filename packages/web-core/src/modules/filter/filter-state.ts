@@ -7,6 +7,7 @@
 import type { ListingNarrowing } from "../../listing/narrowing.ts";
 import {
   allTabs,
+  folderOf,
   sameLocation,
   type TabLocation,
   type TabState,
@@ -31,7 +32,7 @@ export function setFilter(state: FilterState, tab: TabState, query?: string): Fi
   const current = state[tab.id];
   const next = query ?? current?.query ?? "";
   if (current !== undefined && current.query === next) return state;
-  return { ...state, [tab.id]: { query: next, location: tab.location } };
+  return { ...state, [tab.id]: { query: next, location: folderOf(tab) } };
 }
 
 /** Adds typed text to the filter of `tab`, opening it. */
@@ -54,7 +55,7 @@ export function reconcileFilters(state: FilterState, workspace: WorkspaceState):
   const tabs = new Map(allTabs(workspace).map((tab) => [tab.id, tab]));
   const stale = Object.entries(state).filter(([tabId, filter]) => {
     const tab = tabs.get(tabId);
-    return tab === undefined || !sameLocation(tab.location, filter.location);
+    return tab === undefined || !sameLocation(folderOf(tab), filter.location);
   });
   return stale.reduce((next, [tabId]) => closeFilter(next, tabId), state);
 }

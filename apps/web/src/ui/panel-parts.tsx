@@ -15,6 +15,7 @@ import {
 import {
   crumbsOf,
   cursorIndex as cursorIndexOf,
+  folderOf,
   isWithin,
   itemCount,
   nameKey,
@@ -121,7 +122,7 @@ export function TabList(props: TabListProps) {
     },
     [viewportRef, onListElement],
   );
-  const folder = crumbsOf(tab.location, props.roots, t("panel.roots")).at(-1)?.label ?? "";
+  const folder = crumbsOf(folderOf(tab), props.roots, t("panel.roots")).at(-1)?.label ?? "";
 
   if (view.status === "error") {
     return (
@@ -142,7 +143,7 @@ export function TabList(props: TabListProps) {
       {/* The modules' row decorators draw nothing; they report what replaces rows' icons. */}
       {decorators}
       <FileList
-        label={tab.location === null ? t("panel.roots") : t("panel.files", { folder })}
+        label={folderOf(tab) === null ? t("panel.roots") : t("panel.files", { folder })}
         rows={rows}
         cursorIndex={cursorIndex}
         active={props.active}
@@ -273,7 +274,7 @@ export function PanelCount({ tab, view, label, message, ...props }: PanelCountPr
                     formatted: formats.count(view.narrowed.of),
                   })
               : items === 0 && view.status === "ready"
-                ? tab.location === null
+                ? folderOf(tab) === null
                   ? t("panel.noRoots")
                   : t("panel.empty")
                 : t("panel.items", {

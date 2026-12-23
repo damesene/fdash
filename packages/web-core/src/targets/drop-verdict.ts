@@ -11,6 +11,7 @@ import { isWithin } from "../workspace/trail.ts";
 import {
   activeTab,
   findTab,
+  folderOf,
   type PanelIndex,
   sameLocation,
   type WorkspaceState,
@@ -86,12 +87,14 @@ function resolve(
   target: DropTarget,
 ): { readonly dir: VfsPathDto | null; readonly highlight: DropTarget } {
   switch (target.kind) {
-    case "tab":
-      return { dir: findTab(context.workspace, target.tabId)?.location ?? null, highlight: target };
+    case "tab": {
+      const tab = findTab(context.workspace, target.tabId);
+      return { dir: tab === undefined ? null : folderOf(tab), highlight: target };
+    }
     case "panel":
-      return { dir: activeTab(context.workspace, target.panel).location, highlight: target };
+      return { dir: folderOf(activeTab(context.workspace, target.panel)), highlight: target };
     case "row": {
-      const location = activeTab(context.workspace, target.panel).location;
+      const location = folderOf(activeTab(context.workspace, target.panel));
       // The roots overview takes no drop, on its root rows neither (brief 11.5).
       if (location === null) return { dir: null, highlight: target };
       // By name: rows may have moved since the pointer came (a refresh); the frame follows the row.

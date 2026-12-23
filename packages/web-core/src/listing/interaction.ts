@@ -3,7 +3,7 @@
  * tested without React). The app turns their results into workspace actions.
  */
 
-import type { TabState, WorkspaceAction } from "../workspace/workspace-state.ts";
+import { folderOf, type TabState, type WorkspaceAction } from "../workspace/workspace-state.ts";
 import { cursorRow, type Row, rangeNames } from "./listing-view.ts";
 
 /**
@@ -20,7 +20,7 @@ export function clickRow(
   const row = rows[index];
   if (row === undefined) return [];
   const cursor: WorkspaceAction = { type: "setCursor", name: row.name };
-  if (tab.location === null) return [cursor];
+  if (folderOf(tab) === null) return [cursor];
   if (modifiers.range) {
     const anchor = cursorRow(rows, tab.cursor)?.name ?? row.name;
     return [{ type: "select", names: rangeNames(rows, anchor, row.name), mode: "replace" }, cursor];
