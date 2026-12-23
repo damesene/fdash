@@ -31,7 +31,7 @@ Vite; nothing is obfuscated.
 Published only when the owner publishes a release, never when the draft is created:
 
 - Docker Hub `damson/fdash`
-- GHCR `ghcr.io/damesene/fdash`
+- GHCR `ghcr.io/fdash-app/fdash`
 
 Each for `linux/amd64` and `linux/arm64` (arm64 built under QEMU emulation, so the publish job
 takes much longer than CI's image build), with SBOM and provenance attestations. Tags:
@@ -101,7 +101,7 @@ publish.
 docker pull damson/fdash:0.9.0
 tooling/docker/check-image.sh damson/fdash:0.9.0
 docker run --rm --entrypoint node damson/fdash:0.9.0 -e "console.log(process.env.FDASH_VERSION)"   # 0.9.0
-docker buildx imagetools inspect ghcr.io/damesene/fdash:0.9.0   # lists linux/amd64 and linux/arm64
+docker buildx imagetools inspect ghcr.io/fdash-app/fdash:0.9.0   # lists linux/amd64 and linux/arm64
 ```
 
 `check-image.sh` takes an optional second argument, a file to append a Markdown summary to. On an
@@ -167,24 +167,24 @@ auto-update, and builds for a second architecture per OS.
 
 ## Before the first release (owner)
 
-1. **Move the repository to the organisation `fdash-app`** (decisions-log 2026-12-22). GitHub
-   redirects the old URLs, but these name the repository or its images and change with the move:
-   - `.github/workflows/release.yml`: `GHCR_IMAGE` becomes `ghcr.io/fdash-app/fdash` (the GHCR
-     package is created under the organisation; make it public there);
-   - `.github/workflows/cla.yml`: `path-to-document` (the CLA link);
-   - `apps/web/src/features/about/use-about.ts` `SOURCE_URL` (About and the AGPL source offer),
-     with `apps/web/src/ui/about-dialog.test.tsx` and `e2e/pages/about-dialog.ts`;
-   - `packages/contracts/package.json` and `packages/plugin-sdk/package.json` `repository.url`,
-     and the links in their `README.md`;
-   - `apps/desktop/package.json` `homepage` (copied into the shipped app by
-     `tooling/desktop/stage-desktop.mjs`);
-   - this file, the README's image names (the Images table and the GHCR line of the quick start)
-     and `docs/architecture.md` "Build and delivery"; the Docker Hub image `damson/fdash` stays.
+1. **Repository in the organisation `fdash-app`**: transferred on 2026-12-24 (decisions-log), and
+   every address in the repository names `fdash-app/fdash`; the Docker Hub image `damson/fdash`
+   stays. GitHub redirects the old URLs. `tooling/architecture/src/repository-address.test.ts`
+   fails when a living file names the old address (history and the brief are its exceptions).
+   Still to do:
    - Check that the secrets `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` exist in the moved
      repository (the CLA workflow needs none but `GITHUB_TOKEN`).
-   - Afterwards, `grep -rni damesene --exclude-dir=node_modules --exclude-dir=.git .` should list
-     only history (decisions-log, progress files, the brief), `CLA.md` (it names the maintainer's
-     GitHub account, not the repository) and the desktop app id below.
+   - The GHCR package is created under the organisation by the first publish; make it public there
+     ("One-time setup").
+   - In every other clone, point `origin` at the new address. The history of `dev` was squashed on
+     2026-12-23, so check out `origin/dev` afresh instead of pulling (commit or copy away local
+     work first; the last command resets the local `dev`):
+
+     ```sh
+     git remote set-url origin https://github.com/fdash-app/fdash.git
+     git fetch origin
+     git checkout -B dev origin/dev
+     ```
 
    The app id `io.github.damesene.fdash` of the desktop app
    (`apps/desktop/electron-builder.config.cjs`) is an owner decision of its own: changing it later

@@ -11,7 +11,7 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/damesene/fdash.git",
+    "url": "git+https://github.com/fdash-app/fdash.git",
     "directory": "packages/plugin-sdk"
   },
   "type": "module",

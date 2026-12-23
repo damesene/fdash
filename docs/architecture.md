@@ -239,8 +239,7 @@ touch input over CDP.
   and checks the image, then creates a draft release with notes from `tooling/release` (Node
   built-ins only: the tag against the root `package.json` version, Conventional Commits since the
   previous tag of the line, the API version, the image names). Publishing the draft builds amd64
-  and arm64 and pushes Docker Hub `damson/fdash` and GHCR `ghcr.io/damesene/fdash` (the owner
-  moves the repository to `fdash-app` before v0.9.0, docs/releasing.md). The root
+  and arm64 and pushes Docker Hub `damson/fdash` and GHCR `ghcr.io/fdash-app/fdash`. The root
   `package.json` `version` is the server line's release version; the image gets it as
   `FDASH_VERSION`. A pushed `desktop-v<version>` tag builds the desktop app (docs/releasing.md "Desktop line").
 

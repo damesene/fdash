@@ -30,13 +30,16 @@ the squash, kept on the branch `backup/dev-before-squash` and in a git bundle ou
 The hashes in the M0 to M3 reviews ([architecture-review.md](architecture-review.md) to
 [m3-review.md](m3-review.md)) are older still: they were already missing from that history.
 
-## Next work (2026-12-23)
+## Next work (2026-12-24)
+
+The repository was transferred to `fdash-app/fdash` on 2026-12-24 and its addresses are updated. Other
+clones: `git remote set-url origin https://github.com/fdash-app/fdash.git`, `git fetch`, then a fresh
+checkout of `origin/dev` instead of a plain pull, because the history of `dev` was squashed
+([releasing.md](../releasing.md) "Before the first release").
 
 In this order:
 
-1. Transfer of the repository to `fdash-app/fdash` (the owner), then the address changes listed in
-   [releasing.md](../releasing.md) "Before the first release".
-2. Performance of the Node core, on its own branch:
+1. Performance of the Node core, on its own branch (started):
    - `pnpm bench:core` measures the shipped bundle instead of the `tsc` output;
    - fewer filesystem calls in copy and delete;
    - `yaml` and `pino` out of the worker bundle;
@@ -44,7 +47,7 @@ In this order:
      2026-12-23), adaptive and with an off switch. That work brings its ADR and the change of the
      "No synchronous calls" rule in AGENTS.md; until then the rule holds unchanged;
    - then a new Node baseline (docs/benchmarks.md).
-3. The Rust core (ADR-0021), only after the owner says so.
+2. The Rust core (ADR-0021), only after the owner says so.
 
 ## To confirm afterwards
 
@@ -264,15 +267,14 @@ The owner approved finishing M5 and M6 autonomously, in this order:
    in a `utilityProcess`, IPC with JSON text plus a `fdash:` scheme; live view moves, tear-off and
    attach verified on X11; Wayland, Windows and macOS not verifiable here.
 9. Release workflow: GitHub draft releases only (the owner publishes): `v0.9.0` (server image to
-   Docker Hub `damson/fdash` and GHCR `ghcr.io/damesene/fdash`, pushed only on publish) and
-   `desktop-v0.1.0` (Electron, Linux, macOS, Windows experimental, unsigned). Before it, remind
-   the owner: he transfers `damesene/fdash` to the GitHub organisation `fdash-app` (and checks the
-   Actions secrets); then the repository URLs, the CLA and the image path
-   `ghcr.io/fdash-app/fdash` follow. npm publishing of `@fdash-app/contracts` and
+   Docker Hub `damson/fdash` and GHCR `ghcr.io/fdash-app/fdash`, pushed only on publish) and
+   `desktop-v0.1.0` (Electron, Linux, macOS, Windows experimental, unsigned). The repository is
+   in the GitHub organisation `fdash-app` since 2026-12-24; the owner still checks the Actions
+   secrets there. npm publishing of `@fdash-app/contracts` and
    `@fdash-app/plugin-sdk` is his step too (ADR-0035).
    Workflow prepared 2026-12-23 (m6-plan item 14, `docs/releasing.md`): server drafts and image
-   publishing; the desktop jobs build `desktop-v*` tags since 2026-12-23. The owner's steps (secrets, repository
-   move, npm, the first tag and publish) are listed in `docs/releasing.md`.
+   publishing; the desktop jobs build `desktop-v*` tags since 2026-12-23. The owner's steps (secrets,
+   npm, the first tag and publish) are listed in `docs/releasing.md`.
 10. Movie organizer plugin, not built in, on its own branch (brief 8.11 plus the owner's Fix Match
     design).
 

@@ -29,10 +29,10 @@ approved plan is [`docs/brief.md`](docs/brief.md), the progress
 
 ## Images
 
-| Registry   | Image                    | Tags                                       |
-| ---------- | ------------------------ | ------------------------------------------ |
-| Docker Hub | `damson/fdash`           | `0.9.0`, `0.9`, `latest` (amd64 and arm64) |
-| GHCR       | `ghcr.io/damesene/fdash` | the same tags                              |
+| Registry   | Image                     | Tags                                       |
+| ---------- | ------------------------- | ------------------------------------------ |
+| Docker Hub | `damson/fdash`            | `0.9.0`, `0.9`, `latest` (amd64 and arm64) |
+| GHCR       | `ghcr.io/fdash-app/fdash` | the same tags                              |
 
 Pin `damson/fdash:0.9` (patch releases) or `damson/fdash:0.9.0` (exactly this release). To build
 the image yourself, see [Building the image yourself](#building-the-image-yourself).
@@ -101,7 +101,7 @@ certificates.
    docker pull damson/fdash:0.9
    ```
 
-   GHCR has the same image: `ghcr.io/damesene/fdash:0.9`.
+   GHCR has the same image: `ghcr.io/fdash-app/fdash:0.9`.
 
 2. Copy `deploy/` to where the stack should live and edit it:
    - replace `example.com` with your domain in `compose.yml`, `Caddyfile` and

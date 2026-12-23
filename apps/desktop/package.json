@@ -7,7 +7,7 @@
   "author": {
     "name": "Ondřej Slíva"
   },
-  "homepage": "https://github.com/damesene/fdash",
+  "homepage": "https://github.com/fdash-app/fdash",
   "type": "module",
   "main": "./dist/main/main.js",
   "scripts": {

@@ -33,8 +33,8 @@ describe("AboutDialog", () => {
       API: API_VERSION,
       Licence: "AGPL-3.0-or-later",
     });
-    const source = within(dialog).getByRole("link", { name: "github.com/damesene/fdash" });
-    expect(source.getAttribute("href")).toBe("https://github.com/damesene/fdash");
+    const source = within(dialog).getByRole("link", { name: "github.com/fdash-app/fdash" });
+    expect(source.getAttribute("href")).toBe("https://github.com/fdash-app/fdash");
     expect(source.getAttribute("target")).toBe("_blank");
     expect(source.getAttribute("rel")).toBe("noopener noreferrer");
   });

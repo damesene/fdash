@@ -36,7 +36,7 @@ describe("release notes", () => {
         commit("chore: bump"),
       ],
       apiVersion: "5.6.0",
-      images: ["damson/fdash:0.9.0", "ghcr.io/damesene/fdash:0.9.0"],
+      images: ["damson/fdash:0.9.0", "ghcr.io/fdash-app/fdash:0.9.0"],
     });
     expect(notes).toContain("# fdash 0.9.0");
     expect(notes).toContain("Changes since v0.8.0.");
@@ -50,7 +50,7 @@ describe("release notes", () => {
     expect(notes).toContain("- **jobs:** retry once (0123456)");
     expect(notes.slice(other)).toContain("- releasing (0123456)");
     expect(notes).toContain("- API version: 5.6.0");
-    expect(notes).toContain("- `ghcr.io/damesene/fdash:0.9.0`");
+    expect(notes).toContain("- `ghcr.io/fdash-app/fdash:0.9.0`");
   });
 
   it("leaves out empty groups and says when it is the first release", () => {
