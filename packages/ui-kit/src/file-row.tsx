@@ -1,6 +1,7 @@
 import type { MouseEvent, ReactNode } from "react";
 import { cn } from "./cn.ts";
 import { type FileIconType, FileTypeIcon } from "./file-type-icon.tsx";
+import { Icon } from "./icons.tsx";
 import { InlineNameEditor, type InlineNameEditorProps } from "./inline-name-editor.tsx";
 
 /**
@@ -74,8 +75,6 @@ export interface FileRowProps {
   readonly onClick: (index: number, click: RowClick) => void;
   readonly onOpen: (index: number) => void;
   readonly onPress: (index: number) => void;
-  /** The name is edited in place (an inline rename): the editor replaces the name. */
-  readonly editor?: InlineNameEditorProps | undefined;
 }
 
 /**
@@ -99,7 +98,6 @@ export function FileRow({
   onClick,
   onOpen,
   onPress,
-  editor,
 }: FileRowProps) {
   const click = (icon: boolean) => (event: MouseEvent) => {
     if (icon) event.stopPropagation();
@@ -125,9 +123,7 @@ export function FileRow({
       className={cn(
         "absolute inset-x-0 top-(--row-top) h-(--row-height) cursor-default select-none [-webkit-touch-callout:none]",
         twoLine ? "flex items-center pr-3" : cn(DETAILS_COLUMNS, "px-2"),
-        row.hidden && "opacity-60",
-        // The editor's message reaches over the rows below.
-        editor !== undefined && "z-10",
+        row.hidden && "text-hidden-fg",
         twoLine ? row.selected && "bg-selected-bg" : row.selected && "text-selected-fg",
         // The drop frame replaces the cursor's look while it lasts (the cursor's `fine:` utilities would win).
         dropTarget
@@ -140,9 +136,9 @@ export function FileRow({
       onPointerDown={() => onPress(index)}
     >
       {twoLine ? (
-        <TwoLineContent row={row} editor={editor} onIconClick={click(true)} />
+        <TwoLineContent row={row} editor={undefined} onIconClick={click(true)} />
       ) : (
-        <DetailsContent row={row} editor={editor} />
+        <DetailsContent row={row} editor={undefined} />
       )}
       {/* Marks the row a drop would go into, for tests: the frame itself is only a style. */}
       {dropTarget ? <span data-testid="drop-target-row" className="hidden" /> : null}
@@ -151,24 +147,76 @@ export function FileRow({
 }
 
 /**
- * The cursor, as in Total Commander: in the active panel a pale accent fill with a solid accent
- * outline inside the row, in the other one a dashed muted outline and no fill. Fill, outline
- * colour and outline style are theme tokens (`--fd-cursor-*`, `--fd-cursor-inactive-*`). Drawn with a fine pointer only: on touch there is no keyboard to steer it.
+ * The inline rename's field over a row (m6-accessibility item 12): a text field may not sit inside
+ * an option, so the list draws it outside the listbox, laid out as the row is (its other parts
+ * invisible) so the field covers the row's name. Its message reaches over the rows below.
  */
-function cursorState(cursor: RowCursor): string | false {
+export function FileRowEditor({
+  row,
+  top,
+  twoLine,
+  editor,
+}: {
+  readonly row: FileListRow;
+  /** The row's offset from the top of the visible part of the list, in pixels. */
+  readonly top: number;
+  readonly twoLine: boolean;
+  readonly editor: InlineNameEditorProps;
+}) {
   return (
-    cursor !== "none" &&
-    cn(
-      "fine:outline-1 fine:-outline-offset-1",
-      cursor === "active"
-        ? "fine:bg-cursor-bg fine:outline-cursor-outline fine:[outline-style:var(--fd-cursor-outline-style)]"
-        : "fine:bg-cursor-inactive-bg fine:outline-cursor-inactive-outline fine:[outline-style:var(--fd-cursor-inactive-outline-style)]",
-    )
+    <div
+      className={cn(
+        "invisible pointer-events-none absolute inset-x-0 top-(--row-top) z-10 h-(--row-height)",
+        twoLine ? "flex items-center pr-3" : cn(DETAILS_COLUMNS, "px-2"),
+      )}
+      style={{ "--row-top": `${top}px` }}
+    >
+      {twoLine ? (
+        <TwoLineContent row={row} editor={editor} onIconClick={() => undefined} />
+      ) : (
+        <DetailsContent row={row} editor={editor} />
+      )}
+    </div>
   );
 }
 
-/** The row's type icon, or what its decoration draws in its place. */
+/**
+ * The cursor, as in Total Commander: in the active panel a pale accent fill with a solid accent
+ * outline inside the row, in the other one a dashed muted outline and no fill. Fill, outline
+ * colour and outline style are theme tokens (`--fd-cursor-*`, `--fd-cursor-inactive-*`). Drawn
+ * with a fine pointer, and on any input once a key was pressed in the focused listbox
+ * (`data-keyed`, a phone or tablet with a keyboard; m6-accessibility item 4): the cursor row is the list's focus
+ * indicator. On touch alone there is no keyboard to steer it, so it is not drawn.
+ */
+function cursorState(cursor: RowCursor): string | false {
+  if (cursor === "none") return false;
+  return cursor === "active"
+    ? cn(
+        "fine:outline-1 fine:-outline-offset-1 fine:bg-cursor-bg fine:outline-cursor-outline fine:[outline-style:var(--fd-cursor-outline-style)]",
+        "group-data-keyed/list:outline-1 group-data-keyed/list:-outline-offset-1 group-data-keyed/list:bg-cursor-bg group-data-keyed/list:outline-cursor-outline group-data-keyed/list:[outline-style:var(--fd-cursor-outline-style)]",
+      )
+    : cn(
+        "fine:outline-1 fine:-outline-offset-1 fine:bg-cursor-inactive-bg fine:outline-cursor-inactive-outline fine:[outline-style:var(--fd-cursor-inactive-outline-style)]",
+        "group-data-keyed/list:outline-1 group-data-keyed/list:-outline-offset-1 group-data-keyed/list:bg-cursor-inactive-bg group-data-keyed/list:outline-cursor-inactive-outline group-data-keyed/list:[outline-style:var(--fd-cursor-inactive-outline-style)]",
+      );
+}
+
+/**
+ * The row's type icon, or what its decoration draws in its place; a selected row shows a check
+ * mark instead (owner decision 2026-12-23, m6-accessibility item 3), so the selection is not told
+ * by colour alone. Decorative like the icon: the option's `aria-selected` carries the state.
+ */
 function RowIcon({ row, className }: { readonly row: FileListRow; readonly className?: string }) {
+  if (row.selected) {
+    return (
+      <span
+        data-testid="row-selected-mark"
+        className={cn("inline-flex shrink-0 text-selected-mark", className ?? "size-row-icon")}
+      >
+        <Icon name="rowSelected" className="size-full" />
+      </span>
+    );
+  }
   const props = row.iconSvg === undefined ? { type: row.icon } : { type: row.icon, svg: row.iconSvg };
   const icon = <FileTypeIcon {...props} {...(className === undefined ? {} : { className })} />;
   return row.leading === undefined ? icon : row.leading(icon, className);
@@ -190,7 +238,9 @@ function DetailsContent({
         {editor === undefined ? (
           <span className="min-w-0 truncate">{row.name}</span>
         ) : (
-          <InlineNameEditor {...editor} />
+          <span className="pointer-events-auto visible flex min-w-0 flex-1">
+            <InlineNameEditor {...editor} />
+          </span>
         )}
       </span>
       <span className={CELL}>{row.ext}</span>
@@ -225,14 +275,22 @@ function TwoLineContent({
         {editor === undefined ? (
           <span className="truncate text-name">{row.name}</span>
         ) : (
-          <span className="flex min-w-0 text-name">
+          <span className="pointer-events-auto visible flex min-w-0 text-name">
             <InlineNameEditor {...editor} />
           </span>
         )}
-        {meta === "" ? null : <span className="truncate text-meta text-muted-fg">{meta}</span>}
+        {meta === "" ? null : (
+          <span className={cn("truncate text-meta", row.hidden ? "text-hidden-muted-fg" : "text-muted-fg")}>
+            {meta}
+          </span>
+        )}
       </span>
       {row.count === undefined ? null : (
-        <span className="shrink-0 pl-2 text-meta text-muted-fg">({row.count})</span>
+        <span
+          className={cn("shrink-0 pl-2 text-meta", row.hidden ? "text-hidden-muted-fg" : "text-muted-fg")}
+        >
+          ({row.count})
+        </span>
       )}
     </>
   );

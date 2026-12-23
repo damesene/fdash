@@ -76,7 +76,9 @@ function ViewerPage({
   const [themeFragment] = useState(() =>
     frameThemeFragment(platform.themeTokens(container, FRAME_THEME_TOKENS)),
   );
-  const { frameRef, failed } = useFrameHost({
+  // Where focus goes when the page hands it back (Tab past its last control): the Close button.
+  const closeButton = useRef<HTMLButtonElement>(null);
+  const { frameRef, failed, focusEntered } = useFrameHost({
     platform,
     start: {
       pluginId: viewer.pluginId,
@@ -101,7 +103,7 @@ function ViewerPage({
       showing: viewers.showing,
     }),
     onKey: () => run("viewer.close"),
-    onFocusLeave: () => undefined,
+    onFocusLeave: () => closeButton.current?.focus(),
     themeKey: viewers.themeKey,
   });
   return (
@@ -112,6 +114,8 @@ function ViewerPage({
       closeLabel={t("commands.viewer.close")}
       onClose={() => run("viewer.close")}
       frameRef={frameRef}
+      onFrameFocus={focusEntered}
+      closeRef={closeButton}
       {...(failed ? { failure: { message: t("viewers.pageFailed"), retryLabel: t("viewers.retry") } } : {})}
       tools={
         isEnabled("viewer.switch") ? (

@@ -21,13 +21,22 @@ export class InlineRenameEditor {
 
   /** The field editing the entry named `name`. */
   field(name: string): Locator {
-    return this.#rows.list.getByRole("textbox", { name: `New name of ${name}`, exact: true });
+    return this.#rows.listArea.getByRole("textbox", { name: `New name of ${name}`, exact: true });
   }
 
-  /** The field is open in the row of `name` and has the focus. */
+  /**
+   * The field is open over the row of `name` and has the focus. It lies over the row, outside the
+   * listbox, whose options hold no controls (m6-accessibility item 12).
+   */
   async expectOpen(name: string): Promise<void> {
     await expect(this.field(name)).toBeFocused();
-    await expect(this.#rows.row(name).getByRole("textbox")).toHaveCount(1);
+    await expect(this.#rows.listArea.getByRole("textbox")).toHaveCount(1);
+    const row = await this.#rows.row(name).boundingBox();
+    const field = await this.field(name).boundingBox();
+    if (row === null || field === null) throw new Error(`The row ${name} or its field is not shown`);
+    const middle = field.y + field.height / 2;
+    expect(middle, "the field lies over its row").toBeGreaterThanOrEqual(row.y);
+    expect(middle, "the field lies over its row").toBeLessThanOrEqual(row.y + row.height);
   }
 
   async expectClosed(name: string): Promise<void> {
@@ -49,7 +58,7 @@ export class InlineRenameEditor {
   async expectError(name: string, text: string | RegExp): Promise<void> {
     await expect(this.field(name)).toHaveAttribute("aria-invalid", "true");
     await expect(this.field(name)).toHaveAccessibleDescription(text);
-    await expect(this.#rows.list.getByRole("alert")).toHaveText(text);
+    await expect(this.#rows.listArea.getByRole("alert")).toHaveText(text);
   }
 
   /** The cursor row of the list is `name`. */

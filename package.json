@@ -36,6 +36,7 @@
     "measure:plugin-memory": "node tooling/startup/measure-plugin-host-memory.mjs"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
     "@biomejs/biome": "2.6.11",
     "@playwright/test": "1.66.1",
     "@types/node": "26.6.12",

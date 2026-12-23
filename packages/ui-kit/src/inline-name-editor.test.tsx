@@ -121,11 +121,11 @@ describe("FileList with an editor", () => {
     );
   }
 
-  it("edits the name in its row; clicks in the editor do not reach the row; the list takes the focus back", () => {
+  it("edits the name over its row; clicks in the editor do not reach the row; the list takes the focus back", () => {
     const onRowClick = vi.fn();
     const view = render(renderList(true, onRowClick));
-    const option = screen.getByRole("option", { name: "b.txt" });
-    expect(option.contains(field())).toBe(true);
+    // A text field may not sit inside an option (m6-accessibility item 12): it lies over the row.
+    expect(screen.getByRole("listbox", { name: "Files" }).contains(field())).toBe(false);
     fireEvent.click(field());
     expect(onRowClick).not.toHaveBeenCalled();
     field().blur();

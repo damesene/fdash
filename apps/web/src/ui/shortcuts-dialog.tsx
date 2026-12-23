@@ -53,6 +53,7 @@ export function ShortcutsDialog({ commands, keymap, saving, onSave, onClose }: S
         />
         <Button onClick={editor.resetAll}>{t("shortcuts.resetAll")}</Button>
       </div>
+      <p className="m-0 text-muted-fg">{t("shortcuts.tabHelp")}</p>
       {editor.sections.length === 0 ? <p className="m-0 text-muted-fg">{t("shortcuts.noMatch")}</p> : null}
       {editor.sections.map((section) => (
         <FieldGroup key={section.group} label={t(`shortcuts.groups.${section.group}`)} boxed>

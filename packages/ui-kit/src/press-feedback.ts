@@ -6,7 +6,7 @@
  * visible; it appears at once on the press. Every `Button` and menu item carries it.
  */
 export const PRESS_FEEDBACK =
-  "transition-shadow duration-200 data-pressed:shadow-[inset_0_0_0_100vmax_var(--fd-pressed-bg)] data-pressed:duration-0";
+  "transition-shadow duration-200 motion-reduce:transition-none data-pressed:shadow-[inset_0_0_0_100vmax_var(--fd-pressed-bg)] data-pressed:duration-0";
 
 /**
  * The press veil of a tab, whose visible shape its frame draws (the browser tab: the frame itself
@@ -20,9 +20,9 @@ export const TAB_PRESS_FEEDBACK = {
   control: "data-pressed:shadow-none",
   /** On the tab's frame. */
   frame: [
-    "fine:transition-shadow fine:duration-200",
+    "fine:transition-shadow fine:duration-200 fine:motion-reduce:transition-none",
     "fine:has-[>[role=tab][data-pressed]]:inset-shadow-[0_0_0_100vmax_var(--fd-pressed-bg)] fine:has-[>[role=tab][data-pressed]]:duration-0",
-    "coarse:before:transition-shadow coarse:before:duration-200",
+    "coarse:before:transition-shadow coarse:before:duration-200 coarse:before:motion-reduce:transition-none",
     "coarse:has-[>[role=tab][data-pressed]]:before:inset-shadow-[0_0_0_100vmax_var(--fd-pressed-bg)] coarse:has-[>[role=tab][data-pressed]]:before:duration-0",
   ].join(" "),
 } as const;

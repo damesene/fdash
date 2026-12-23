@@ -23,7 +23,7 @@ export function ProgressBar({ label, fraction, className }: ProgressBarProps) {
       <span
         className={cn(
           "block h-full rounded-full bg-accent",
-          percent === undefined ? "w-1/3 animate-pulse" : "w-(--progress)",
+          percent === undefined ? "w-1/3 animate-pulse motion-reduce:animate-none" : "w-(--progress)",
         )}
         style={{ "--progress": percent === undefined ? undefined : `${percent}%` }}
       />

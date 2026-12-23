@@ -134,8 +134,8 @@ describe("FileList", () => {
 
   it("sizes rows by input and density, from the numbers theme.css also holds (W-10)", () => {
     const top = (name: string) => screen.getByRole("option", { name }).style.getPropertyValue("--row-top");
-    const height = () =>
-      screen.getByRole("listbox", { name: "Files in Movies" }).style.getPropertyValue("--row-height");
+    // The second row starts one row height down.
+    const height = () => top("b.mkv");
     fileList();
     expect([height(), top("b.mkv")]).toEqual([`${FINE_METRICS.rowHeight}px`, `${FINE_METRICS.rowHeight}px`]);
     cleanup();

@@ -41,7 +41,7 @@ export function PullIndicator({ phase, offset, rotation, label, text }: PullIndi
         data-testid="pull-spinner"
         data-phase={phase}
         className={cn(
-          "pointer-events-none absolute top-0 left-1/2 z-10 grid size-10 -translate-x-1/2 place-items-center rounded-full border border-border bg-bg shadow-md",
+          "pointer-events-none absolute top-0 left-1/2 z-10 grid size-10 -translate-x-1/2 place-items-center rounded-full border border-border bg-surface shadow-md",
           "-mt-10 translate-y-(--pull)",
           // Following the finger must not lag; sliding back and settling are animated.
           moving ? "transition-[opacity,scale,color]" : "transition-[translate,opacity,scale,color]",

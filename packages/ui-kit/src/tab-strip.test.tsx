@@ -31,8 +31,8 @@ describe("TabStrip close buttons", () => {
       { id: "t1", label: "Movies", locked: false },
       { id: "t2", label: "Music", locked: false },
     ]);
-    fireEvent.click(screen.getByRole("button", { name: "Close Music" }));
-    fireEvent.click(screen.getByRole("button", { name: "Close Movies" }));
+    fireEvent.click(screen.getByRole("button", { name: "Close Music", hidden: true }));
+    fireEvent.click(screen.getByRole("button", { name: "Close Movies", hidden: true }));
     expect(log).toEqual(["close t2", "close t1"]);
   });
 
@@ -45,18 +45,18 @@ describe("TabStrip close buttons", () => {
       ],
     );
     expect(screen.getByRole("tab", { name: "Movies, locked" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Close Movies" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Close Music" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Close Movies", hidden: true })).toBeNull();
+    expect(screen.getByRole("button", { name: "Close Music", hidden: true })).toBeTruthy();
   });
 
   it("gives a tab that cannot be closed (a panel's last) no close button", () => {
     renderStrip([], [{ id: "t1", label: "Movies", locked: false, closable: false }]);
-    expect(screen.queryByRole("button", { name: "Close Movies" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Close Movies", hidden: true })).toBeNull();
   });
 
   it("draws no close buttons when the app cannot close tabs", () => {
     renderStrip([], [{ id: "t1", label: "Movies", locked: false }], false);
-    expect(screen.queryByRole("button", { name: "Close Movies" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Close Movies", hidden: true })).toBeNull();
   });
 });
 
@@ -78,7 +78,7 @@ describe("TabStrip names", () => {
     );
     expect(screen.getByRole("tab", { name: "/media/music/audio" }).textContent).toBe("/media/…/audio");
     expect(screen.getByRole("tab", { name: "src" }).textContent).toBe("src");
-    expect(screen.getByRole("button", { name: "Close /media/music/audio" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Close /media/music/audio", hidden: true })).toBeTruthy();
   });
 });
 
@@ -98,7 +98,9 @@ describe("TabStrip keyboard (WAI-ARIA tabs)", () => {
     expect(stops()).toEqual(["Movies:0", "Music:-1", "Photos:-1"]);
     expect(screen.getByRole("tablist").getAttribute("tabindex")).toBeNull();
     expect(screen.getByRole("button", { name: "New tab" }).getAttribute("tabindex")).toBe("-1");
-    expect(screen.getByRole("button", { name: "Close Movies" }).getAttribute("tabindex")).toBe("-1");
+    expect(screen.getByRole("button", { name: "Close Movies", hidden: true }).getAttribute("tabindex")).toBe(
+      "-1",
+    );
   });
 
   it("moves focus with Right, Left, Home and End, wrapping, and activates with Enter", async () => {
@@ -156,5 +158,35 @@ describe("TabStrip keyboard (WAI-ARIA tabs)", () => {
       "panel-0",
       null,
     ]);
+  });
+});
+
+describe("TabStrip tab menu by keyboard (m6-accessibility item 8)", () => {
+  it.each([
+    ["Shift+F10", { key: "F10", shiftKey: true }],
+    ["ContextMenu", { key: "ContextMenu" }],
+  ])("opens the focused tab's menu at the tab on %s", (_name, key) => {
+    const opened: [string, unknown][] = [];
+    render(
+      <TabStrip
+        label="Tabs"
+        tabs={[
+          { id: "t1", label: "Movies", locked: false },
+          { id: "t2", label: "Music", locked: false },
+        ]}
+        activeTabId="t1"
+        panelActive
+        lockedLabel="locked"
+        newTabLabel="New tab"
+        closeLabel={(tabLabel) => `Close ${tabLabel}`}
+        onActivate={() => undefined}
+        onNewTab={() => undefined}
+        onTabMenu={(id, anchor) => opened.push([id, anchor])}
+      />,
+    );
+    const tab = screen.getByRole("tab", { name: "Music" });
+    fireEvent.keyDown(tab, key);
+    fireEvent.keyDown(tab, { key: "F10" });
+    expect(opened).toEqual([["t2", tab]]);
   });
 });

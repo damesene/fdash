@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Button } from "./button.tsx";
 import { cn } from "./cn.ts";
 import { EMBEDDED_CLEAR, EMBEDDED_HOST, EmbeddedButton, EmbeddedMark } from "./embedded-button.tsx";
+import { FOCUS_RING_INSET, FOCUS_RING_OUTLINED } from "./focus-ring.ts";
 import type { IconName } from "./icons.tsx";
 import type { TileAction } from "./tile-action.tsx";
 
@@ -84,6 +85,7 @@ export function JobTile({
   onAction,
   current = false,
   children,
+  roving,
 }: {
   readonly item: JobTileItem;
   readonly shape: "chip" | "row";
@@ -93,6 +95,11 @@ export function JobTile({
   readonly current?: boolean;
   /** A row's second line: details and extra buttons. */
   readonly children?: ReactNode;
+  /**
+   * A row of the jobs list's roving composite (m6-accessibility item 1): focusable, the list's
+   * tab stop when `stop` (its glyphs are then tab stops too), else reached with the arrow keys.
+   */
+  readonly roving?: { readonly stop: boolean };
 }) {
   const run = (action: TileAction) => {
     if (action.disabled !== true) onAction(item.id, action.id);
@@ -102,12 +109,20 @@ export function JobTile({
     progress?.fraction === undefined
       ? undefined
       : Math.round(Math.min(1, Math.max(0, progress.fraction)) * 100);
+  const stop = roving?.stop === true;
+  const focusable =
+    roving === undefined ? {} : { tabIndex: stop ? 0 : -1, "data-autofocus": stop ? "" : undefined };
   return (
     <li
       aria-label={item.label}
       data-job-id={item.id}
       aria-current={current ? "true" : undefined}
-      className={cn(tile({ tone: item.tone, shape }), EMBEDDED_HOST)}
+      {...focusable}
+      className={cn(
+        tile({ tone: item.tone, shape }),
+        EMBEDDED_HOST,
+        roving !== undefined && FOCUS_RING_OUTLINED,
+      )}
     >
       {progress === undefined ? null : (
         <span
@@ -118,7 +133,7 @@ export function JobTile({
           aria-valuenow={percent}
           className={cn(
             "pointer-events-none absolute inset-y-0 left-0 bg-job-progress-bg",
-            percent === undefined ? "w-1/3 animate-pulse" : "w-(--progress)",
+            percent === undefined ? "w-1/3 animate-pulse motion-reduce:animate-none" : "w-(--progress)",
           )}
           style={{ "--progress": percent === undefined ? undefined : `${percent}%` }}
         />
@@ -133,6 +148,7 @@ export function JobTile({
           tone={lead.tone === "danger" ? "danger" : lead.tone === undefined ? "muted" : "accent"}
           filled={lead.tone === "primary"}
           disabled={lead.disabled === true}
+          focusable={stop}
           onClick={() => run(lead)}
         />
       )}
@@ -153,7 +169,8 @@ export function JobTile({
           title={item.label}
           onClick={() => run(details)}
           className={cn(
-            "h-full min-w-0 flex-1 justify-start rounded-none border-0 text-[color:inherit] focus-visible:ring-inset",
+            "h-full min-w-0 flex-1 justify-start rounded-none border-0 text-[color:inherit]",
+            FOCUS_RING_INSET,
             padding(item, shape),
           )}
         >
@@ -165,6 +182,7 @@ export function JobTile({
           icon={end.icon ?? "discard"}
           label={end.label}
           disabled={end.disabled === true}
+          focusable={stop}
           onClick={() => run(end)}
         />
       )}

@@ -53,9 +53,12 @@ describe("TitleBar (ADR-0028)", () => {
     renderBar();
     for (const button of screen.getAllByRole("button")) expect(has(button, NO_DRAG_REGION)).toBe(true);
     for (const tab of screen.getAllByRole("tab")) expect(has(tab, NO_DRAG_REGION)).toBe(true);
-    // The tab list is the strip's scroll area, holding the tabs and the New tab button.
-    const scrollArea = screen.getByRole("tablist");
+    // The strip's scroll area holds the tab list and the New tab button, which is no tab, so it
+    // is outside the tab list (m6-accessibility item 13).
+    const scrollArea = screen.getByTestId("tab-strip-scroller");
+    expect(within(scrollArea).getByRole("tablist")).toBeTruthy();
     expect(within(scrollArea).getByRole("button", { name: "New tab" })).toBeTruthy();
+    expect(within(screen.getByRole("tablist")).queryByRole("button", { name: "New tab" })).toBeNull();
     expect(has(scrollArea, `overflow-x-auto ${NO_DRAG_REGION}`)).toBe(true);
   });
 

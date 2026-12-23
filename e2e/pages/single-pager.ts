@@ -31,6 +31,10 @@ export class SinglePager extends FileRows {
     return this.main.getByRole("listbox");
   }
 
+  get listArea(): Locator {
+    return this.main;
+  }
+
   /** Name of the row under the shown list's cursor (the listbox's active descendant). */
   async cursor(): Promise<string> {
     const id = await this.list.getAttribute("aria-activedescendant");

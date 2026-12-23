@@ -34,6 +34,9 @@ export const BROWSE_COMMANDS: readonly BrowseCommand[] = [
     id: "panel.focusOther",
     titleKey: "commands.panel.focusOther",
     icon: "focusOther",
+    // The single layout shows one panel: Tab there leaves the list in the page's order instead
+    // (m6-accessibility item 9, `PASS_WHEN_DISABLED`).
+    isEnabled: (context) => (context.layout ?? "dual") === "dual",
     run: ({ workspace, dispatch }) =>
       dispatch({ type: "focusPanel", panel: otherPanel(workspace.activePanel) }),
   },

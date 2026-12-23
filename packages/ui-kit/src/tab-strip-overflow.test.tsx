@@ -48,7 +48,7 @@ describe("TabStrip with more tabs than fit", () => {
   it("fades the ends that hide tabs, offers All tabs, and activates the tab chosen there", async () => {
     const log: string[] = [];
     renderStrip(log);
-    const list = screen.getByRole("tablist", { name: "Tabs" });
+    const list = screen.getByTestId("tab-strip-scroller");
     layout(list, 900, 300);
     fireEvent.scroll(list);
     expect(screen.queryByTestId("tab-strip-hidden-start")).toBeNull();
@@ -65,7 +65,7 @@ describe("TabStrip with more tabs than fit", () => {
 
   it("scrolls sideways with a vertical mouse wheel", () => {
     renderStrip([]);
-    const list = screen.getByRole("tablist", { name: "Tabs" });
+    const list = screen.getByTestId("tab-strip-scroller");
     layout(list, 900, 300);
     act(() => {
       list.dispatchEvent(new WheelEvent("wheel", { deltaY: 120, cancelable: true }));

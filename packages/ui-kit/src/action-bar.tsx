@@ -25,7 +25,7 @@ export interface ActionBarSelection {
   readonly count: string;
   /** Total size of the selected files, formatted ("20.0 MiB"). */
   readonly size: string;
-  /** Accessible name of the count button, e.g. "3 selected, 20.0 MiB: selection options". */
+  /** Accessible name of the count button, e.g. "3, 20.0 MiB selected: selection options". */
   readonly menuLabel: string;
   readonly onDone: () => void;
   /** Opens the selection menu, at the count button on fine input. */
@@ -141,6 +141,7 @@ export function ActionBar({ label, buttons, onSelect, selection, onSlotsChange }
             >
               <span className="grid justify-items-start gap-0.5">
                 <span className="font-semibold">{selection.count}</span>
+                {/* Not drawn in the grid; keeps the two texts apart as words (its name starts with them). */}{" "}
                 <span className="text-meta text-muted-fg">{selection.size}</span>
               </span>
               <Icon name="expand" className="size-4!" />

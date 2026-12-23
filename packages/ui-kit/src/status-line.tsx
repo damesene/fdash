@@ -62,7 +62,12 @@ export function StatusLine({ count, messages, end }: StatusLineProps) {
   );
 }
 
-const LINE_SURFACE = "border-t border-border bg-statusbar-bg text-muted-fg coarse:text-meta";
+/**
+ * The line's surface. On coarse input it is at least tall enough for 24 px targets
+ * (`--fd-line-min-height`, owner decision 2026-12-23), which its buttons fill.
+ */
+const LINE_SURFACE =
+  "min-h-(--fd-line-min-height) border-t border-border bg-statusbar-bg text-muted-fg coarse:text-meta";
 
 /**
  * The desktop's message band (owner decision 2026-12-21): the live region "Messages" laid over

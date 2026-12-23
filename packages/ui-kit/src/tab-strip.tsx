@@ -131,86 +131,92 @@ function StripList(props: TabStripProps & { readonly listRef: (element: HTMLElem
   const pressedTab = useRef<string | null>(null);
   const tabStop = useTabStop(props.activeTabId);
   return (
-    // The tab list is the strip's scroll area itself, so it never reaches past the window however
-    // many or wide its tabs are; its tabs and the New tab button scroll inside it. It is no tab
-    // stop itself (`tabIndex` unset): the roving stop is a tab.
-    <RovingFocus.Root
-      asChild
-      orientation="horizontal"
-      loop
-      currentTabStopId={tabStop.stop}
-      onCurrentTabStopIdChange={(id) => tabStop.setStop(id ?? props.activeTabId)}
-      tabIndex={undefined}
+    // The strip's scroll area, so it never reaches past the window however many or wide its tabs
+    // are: it holds the tab list and, after it, the New tab button, which is no tab and so not in
+    // the tab list (m6-accessibility item 13).
+    <div
+      ref={props.listRef}
+      data-testid="tab-strip-scroller"
+      className={cn(
+        "flex min-w-0 items-center self-stretch overflow-x-auto overflow-y-hidden select-none [scrollbar-width:none] fine:items-stretch",
+        // With a finger the strip is finger-high, so a tab and its close button are finger-sized targets.
+        "coarse:h-strip coarse:gap-(--fd-control-gap) coarse:px-1",
+        // It sits in the header, the window's title bar (`TitleBar`): it scrolls, so no drag region.
+        NO_DRAG_REGION,
+      )}
+      onPointerDown={() => {
+        props.onTabPress?.(pressedTab.current);
+        pressedTab.current = null;
+      }}
+      // The browser's context menu never opens over the tab strip (owner decision 2026-12-20).
+      {...NO_BROWSER_MENU}
     >
-      <div
-        ref={props.listRef}
-        role="tablist"
-        aria-label={props.label}
-        aria-orientation="horizontal"
-        onBlur={tabStop.onBlur}
-        className={cn(
-          "flex min-w-0 items-center self-stretch overflow-x-auto overflow-y-hidden select-none [scrollbar-width:none] fine:items-stretch",
-          // With a finger the strip is finger-high, so a tab and its close button are finger-sized targets.
-          "coarse:h-strip coarse:gap-(--fd-control-gap) coarse:px-1",
-          // It sits in the header, the window's title bar (`TitleBar`): it scrolls, so no drag region.
-          NO_DRAG_REGION,
-        )}
-        onPointerDown={() => {
-          props.onTabPress?.(pressedTab.current);
-          pressedTab.current = null;
-        }}
-        // The browser's context menu never opens over the tab strip (owner decision 2026-12-20).
-        {...NO_BROWSER_MENU}
+      {/* The tab list is no tab stop itself (`tabIndex` unset): the roving stop is a tab. */}
+      <RovingFocus.Root
+        asChild
+        orientation="horizontal"
+        loop
+        currentTabStopId={tabStop.stop}
+        onCurrentTabStopIdChange={(id) => tabStop.setStop(id ?? props.activeTabId)}
+        tabIndex={undefined}
       >
-        {props.tabs.map((tab, index) => {
-          const selected = tab.id === props.activeTabId;
-          const previous = props.tabs[index - 1];
-          return [
-            tab.separatorBefore === true ? (
-              <span
-                key={`${tab.id}-separator`}
-                {...STRIP_SEPARATOR_MARK}
-                className="mx-1 h-5 w-0.75 shrink-0 self-center bg-border"
-                aria-hidden="true"
-              />
-            ) : null,
-            <StripTab
-              key={tab.id}
-              tab={tab}
-              selected={selected}
-              {...(selected && props.controls !== undefined ? { controls: props.controls } : {})}
-              current={selected && props.panelActive}
-              separated={
-                previous !== undefined &&
-                !selected &&
-                previous.id !== props.activeTabId &&
-                tab.separatorBefore !== true
-              }
-              dropTarget={props.dropTabId === tab.id}
-              insertion={props.insertion?.tabId === tab.id ? props.insertion.side : undefined}
-              dragged={props.draggedTabId === tab.id}
-              lockedLabel={props.lockedLabel}
-              closeLabel={props.closeLabel}
-              onActivate={props.onActivate}
-              onPress={(tabId) => {
-                pressedTab.current = tabId;
-              }}
-              onMenu={props.onTabMenu}
-              onClose={props.onTabClose}
-              tabRef={props.tabRef}
-            />,
-          ];
-        })}
-        <IconButton
-          label={props.newTabLabel}
-          variant="ghost"
-          tabIndex={-1}
-          onClick={props.onNewTab}
-          className="shrink-0 fine:mt-1 fine:h-auto fine:w-auto fine:rounded-none fine:rounded-t-md fine:border-0 fine:px-3 fine:py-key-pad [-webkit-touch-callout:none]"
+        <div
+          role="tablist"
+          aria-label={props.label}
+          aria-orientation="horizontal"
+          onBlur={tabStop.onBlur}
+          className="flex shrink-0 items-center self-stretch fine:items-stretch coarse:gap-(--fd-control-gap)"
         >
-          <Icon name="add" />
-        </IconButton>
-      </div>
-    </RovingFocus.Root>
+          {props.tabs.map((tab, index) => {
+            const selected = tab.id === props.activeTabId;
+            const previous = props.tabs[index - 1];
+            return [
+              tab.separatorBefore === true ? (
+                <span
+                  key={`${tab.id}-separator`}
+                  {...STRIP_SEPARATOR_MARK}
+                  className="mx-1 h-5 w-0.75 shrink-0 self-center bg-border"
+                  aria-hidden="true"
+                />
+              ) : null,
+              <StripTab
+                key={tab.id}
+                tab={tab}
+                selected={selected}
+                {...(selected && props.controls !== undefined ? { controls: props.controls } : {})}
+                current={selected && props.panelActive}
+                separated={
+                  previous !== undefined &&
+                  !selected &&
+                  previous.id !== props.activeTabId &&
+                  tab.separatorBefore !== true
+                }
+                dropTarget={props.dropTabId === tab.id}
+                insertion={props.insertion?.tabId === tab.id ? props.insertion.side : undefined}
+                dragged={props.draggedTabId === tab.id}
+                lockedLabel={props.lockedLabel}
+                closeLabel={props.closeLabel}
+                onActivate={props.onActivate}
+                onPress={(tabId) => {
+                  pressedTab.current = tabId;
+                }}
+                onMenu={props.onTabMenu}
+                onClose={props.onTabClose}
+                tabRef={props.tabRef}
+              />,
+            ];
+          })}
+        </div>
+      </RovingFocus.Root>
+      <IconButton
+        label={props.newTabLabel}
+        variant="ghost"
+        tabIndex={-1}
+        onClick={props.onNewTab}
+        className="shrink-0 fine:mt-1 fine:h-auto fine:w-auto fine:rounded-none fine:rounded-t-md fine:border-0 fine:px-3 fine:py-key-pad [-webkit-touch-callout:none]"
+      >
+        <Icon name="add" />
+      </IconButton>
+    </div>
   );
 }

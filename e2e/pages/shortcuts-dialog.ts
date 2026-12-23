@@ -75,4 +75,10 @@ export class ShortcutsDialog {
     await this.dialog.getByRole("button", { name: "Save" }).click();
     await expect(this.dialog).toBeHidden();
   }
+
+  /** Leaves the page without saving. */
+  async cancel(): Promise<void> {
+    await this.dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(this.dialog).toBeHidden();
+  }
 }

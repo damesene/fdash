@@ -117,6 +117,13 @@ export function ActionBarDialog({
               t("actionBarSettings.sort.dropped", { item: label, position, count }),
             cancelled: (label, position, count) =>
               t("actionBarSettings.sort.cancelled", { item: label, position, count }),
+            move: {
+              label: (label) => t("actionBarSettings.sort.handle", { item: label }),
+              up: t("sortMenu.up"),
+              down: t("sortMenu.down"),
+              top: t("sortMenu.top"),
+              bottom: t("sortMenu.bottom"),
+            },
           }}
           divider={{
             index: moreStartsAt(shown, slots[mode], (id) => !shownOnBar(id, hasDraft)),

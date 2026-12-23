@@ -3,8 +3,12 @@ import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
+  FOCUS_RING_FILE,
+  focusRingViolations,
   hardCodedStyleViolations,
   inlineStyleViolations,
+  opacityViolations,
+  reducedMotionViolations,
   strayCssFiles,
   THEME_CSS,
   themeCssViolations,
@@ -146,6 +150,81 @@ describe("hard-coded colours and sizes", () => {
       "x.tsx:5: [0.3rem] (use a token)",
       "x.tsx:5: [1em] (use a token)",
       "x.tsx:5: [1fr_4rem] (use a token)",
+    ]);
+  });
+});
+
+describe("focus rings (m6-accessibility item 2)", () => {
+  it("come from FOCUS_RING in every ui-kit control", () => {
+    const files = sources(["packages/ui-kit/src"], /\.tsx?$/);
+    expect(files).toContain(FOCUS_RING_FILE);
+    expect(files).toContain("packages/ui-kit/src/button.tsx");
+    expect(files.flatMap((file) => focusRingViolations(file, read(file)))).toEqual([]);
+  });
+
+  it("fails on outline-none without the ring and on a ring written by hand", () => {
+    const source = [
+      `const a = <button className="outline-none p-2" />;`,
+      `const b = cn("rounded-sm", "focus-visible:ring-2 focus-visible:ring-accent");`,
+      `const c = cn(FOCUS_RING, "hover:bg-hover-bg outline-hidden");`,
+      `const d = "coarse:focus-visible:ring-inset";`,
+    ].join("\n");
+    expect(focusRingViolations("packages/ui-kit/src/x.tsx", source)).toEqual([
+      "packages/ui-kit/src/x.tsx:1: outline-none without FOCUS_RING",
+      "packages/ui-kit/src/x.tsx:2: focus-visible:ring-2 (use FOCUS_RING)",
+      "packages/ui-kit/src/x.tsx:2: focus-visible:ring-accent (use FOCUS_RING)",
+      "packages/ui-kit/src/x.tsx:4: coarse:focus-visible:ring-inset (use FOCUS_RING)",
+    ]);
+    expect(
+      focusRingViolations("packages/ui-kit/src/x.tsx", source, { "packages/ui-kit/src/x.tsx": "test" }),
+    ).toHaveLength(3);
+    expect(focusRingViolations(FOCUS_RING_FILE, source)).toEqual([]);
+  });
+});
+
+describe("opacity on text (m6-accessibility item 5)", () => {
+  it("is used only to show, hide or mark a disabled or read-only control in ui-kit", () => {
+    const files = sources(["packages/ui-kit/src"], /\.tsx?$/);
+    expect(files.flatMap((file) => opacityViolations(file, read(file)))).toEqual([]);
+  });
+
+  it("fails on a dimmed row or a hover fade, and allows disabled, read-only and on/off", () => {
+    const source = [
+      `const a = cn("p-2", hidden && "opacity-60");`,
+      `const b = "border-accent hover:opacity-90 disabled:opacity-50 read-only:opacity-80";`,
+      `const c = cn(loaded ? "opacity-100" : "opacity-0", "aria-disabled:opacity-50");`,
+      `const d = "[&_svg]:opacity-40";`,
+    ].join("\n");
+    expect(opacityViolations("packages/ui-kit/src/x.tsx", source)).toEqual([
+      "packages/ui-kit/src/x.tsx:1: opacity-60 (use a colour token)",
+      "packages/ui-kit/src/x.tsx:2: hover:opacity-90 (use a colour token)",
+      "packages/ui-kit/src/x.tsx:4: [&_svg]:opacity-40 (use a colour token)",
+    ]);
+    expect(
+      opacityViolations("packages/ui-kit/src/x.tsx", source, { "packages/ui-kit/src/x.tsx": "test" }),
+    ).toEqual([]);
+  });
+});
+
+describe("reduced motion (m6-accessibility item 15)", () => {
+  it("stops every ui-kit animation and transition", () => {
+    const files = sources(["packages/ui-kit/src"], /\.tsx?$/);
+    expect(files).toContain("packages/ui-kit/src/drawer.tsx");
+    expect(files.flatMap((file) => reducedMotionViolations(file, read(file)))).toEqual([]);
+  });
+
+  it("fails on a transition or animation without its partner under the same variants", () => {
+    const source = [
+      `const a = "transition-transform duration-200";`,
+      `const b = cn("animate-pulse", "motion-reduce:animate-none");`,
+      `const c = "fine:transition-shadow fine:duration-200";`,
+      `const d = "coarse:before:transition-shadow coarse:before:motion-reduce:transition-none data-held:transition-none";`,
+      `const e = "motion-safe:animate-spin transition-[translate,opacity]";`,
+    ].join("\n");
+    expect(reducedMotionViolations("packages/ui-kit/src/x.tsx", source)).toEqual([
+      "packages/ui-kit/src/x.tsx:1: transition-transform without motion-reduce:transition-none",
+      "packages/ui-kit/src/x.tsx:3: fine:transition-shadow without fine:motion-reduce:transition-none",
+      "packages/ui-kit/src/x.tsx:5: transition-[translate,opacity] without motion-reduce:transition-none",
     ]);
   });
 });
