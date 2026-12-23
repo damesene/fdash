@@ -7,8 +7,9 @@ plugins installed without rebuilding the application.
 
 **Status:** pre-release. Milestones M0 to M4 are done, M5 (plugins) is in progress and M6
 (hardening and release) is being prepared. See [`docs/progress/STATUS.md`](docs/progress/STATUS.md)
-and the approved plan in [`docs/brief.md`](docs/brief.md). No image is published to a registry yet:
-build it from this repository (below).
+and the approved plan in [`docs/brief.md`](docs/brief.md). Released images are published to
+Docker Hub (`damson/fdash`) and GHCR (`ghcr.io/damesene/fdash`) for amd64 and arm64; until the
+first release (v0.9.0), build the image from this repository (below).
 
 ## Security model: read this first
 
@@ -250,6 +251,7 @@ entrypoint gives them to `PUID:PGID`.
 - [`docs/architecture.md`](docs/architecture.md): current architecture.
 - [`docs/adr/`](docs/adr/): architecture decision records.
 - [`docs/testing.md`](docs/testing.md): test suites, UI test rules and the `data-testid` contract.
+- [`docs/releasing.md`](docs/releasing.md): versions, tags, draft releases and the published images.
 - [`CONTRIBUTING.md`](CONTRIBUTING.md): how to contribute; every contributor signs the
   [Contributor License Agreement](CLA.md) once.
 

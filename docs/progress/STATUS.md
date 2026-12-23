@@ -227,6 +227,9 @@ The owner approved finishing M5 and M6 autonomously, in this order:
    Actions secrets); then the repository URLs, the CLA and the image path
    `ghcr.io/fdash-app/fdash` follow. npm publishing of `@fdash-app/contracts` and
    `@fdash-app/plugin-sdk` is his step too (ADR-0035).
+   Workflow prepared 2026-12-23 (m6-plan item 14, `docs/releasing.md`): server drafts and image
+   publishing; the desktop job waits for the Electron app. The owner's steps (secrets, repository
+   move, npm, the first tag and publish) are listed in `docs/releasing.md`.
 10. Movie organizer plugin, not built in, on its own branch (brief 8.11 plus the owner's Fix Match
     design).
 

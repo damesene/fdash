@@ -579,6 +579,12 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
 
+  tooling/release:
+    devDependencies:
+      '@fdash-app/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+
   tooling/wit-codegen: {}
 
 packages:

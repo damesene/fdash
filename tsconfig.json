@@ -21,6 +21,7 @@
     { "path": "plugins/pdf-viewer" },
     { "path": "e2e" },
     { "path": "tooling/architecture" },
-    { "path": "tooling/wit-codegen" }
+    { "path": "tooling/wit-codegen" },
+    { "path": "tooling/release" }
   ]
 }
