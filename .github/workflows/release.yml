@@ -7,7 +7,8 @@ name: Release
 # Desktop line: a pushed `desktop-v<version>` tag builds the Electron app on Linux (AppImage, deb),
 # macOS (dmg) and Windows (NSIS, experimental: its failure does not stop the release), unsigned,
 # then creates a DRAFT pre-release with the files and generated notes naming the embedded core.
-# A push to dev that touches the desktop app or its packaging, and a manual run (workflow_dispatch,
+# A push to dev that touches the desktop app or its packaging (including the shared runtime staging
+# and the release tooling), and a manual run (workflow_dispatch,
 # offered by GitHub only once this file is on the default branch), are dry runs of the desktop
 # builds on all three systems: the files become workflow artifacts and no release is created, so
 # packaging problems on macOS and Windows show before a tag is pushed.
@@ -22,6 +23,8 @@ on:
     paths:
       - apps/desktop/**
       - tooling/desktop/**
+      - tooling/docker/stage-runtime.mjs
+      - tooling/release/**
       - .github/workflows/release.yml
   release:
     types: [published]
