@@ -13,6 +13,13 @@ import { type DomainError, domainError, type Entry, err, type Result, type VfsPa
 /** Entries per `files.list-dir` page, so a page stays a small message. */
 const LIST_PAGE_SIZE = 1_000;
 
+/**
+ * Listings kept between the pages of a `files.list-dir`, so a folder of n entries is read once,
+ * not once per page (n / 1,000 times). A plugin that stops paging early leaves its listing here
+ * until newer ones push it out.
+ */
+const OPEN_LISTINGS = 4;
+
 /** Opens an outgoing binary stream on the link to the sandbox. */
 export type OpenStream = () => OutgoingBinaryStream;
 
@@ -46,6 +53,8 @@ export class TaskFiles {
   readonly #openStream: OpenStream;
   readonly #signal: AbortSignal;
   readonly #counted: ((bytes: number) => void) | undefined;
+  /** Listings whose later pages are still to come, by path text (oldest first). */
+  readonly #listings = new Map<string, readonly Entry[]>();
 
   /** `counted` hears the bytes of every file read, as they are read. */
   constructor(
@@ -91,11 +100,24 @@ export class TaskFiles {
     if (!Number.isSafeInteger(start) || start < 0) {
       throw new RuntimeFailure(runtimeError("invalidInput", "Unknown listing cursor"));
     }
+    const key = at.toString();
+    const all = (start > 0 ? this.#listings.get(key) : undefined) ?? (await this.#list(provider, at));
+    this.#listings.delete(key);
+    const end = start + LIST_PAGE_SIZE;
+    const entries = all.slice(start, end).map(toRuntimeEntry);
+    if (end >= all.length) return { entries };
+    this.#listings.set(key, all);
+    for (const oldest of this.#listings.keys()) {
+      if (this.#listings.size <= OPEN_LISTINGS) break;
+      this.#listings.delete(oldest);
+    }
+    return { entries, cursor: String(end) };
+  }
+
+  async #list(provider: VfsProvider, at: VfsPath): Promise<readonly Entry[]> {
     const listing = await provider.list(at);
     if (!listing.ok) throw new RuntimeFailure(toRuntimeError(listing.error));
-    const end = start + LIST_PAGE_SIZE;
-    const entries = listing.value.entries.slice(start, end).map(toRuntimeEntry);
-    return end < listing.value.entries.length ? { entries, cursor: String(end) } : { entries };
+    return listing.value.entries;
   }
 
   async read(path: pluginRuntime.VfsPath, offset?: number, length?: number): Promise<number> {
