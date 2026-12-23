@@ -30,6 +30,16 @@ export const DesktopClientMessageSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("events.close"), id: z.string().min(1).max(64) }),
 ]);
 
+/**
+ * The window buttons' colours a page sends to the main process (`fdash:window-controls`, ADR-0028):
+ * exactly two `#rrggbb` values, nothing else.
+ */
+export const DesktopWindowControlsSchema = z.strictObject({
+  color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+  symbolColor: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+});
+export type DesktopWindowControls = z.infer<typeof DesktopWindowControlsSchema>;
+
 /** The API and build version the core runs, as the HTTP headers report them (C3). */
 export const DesktopVersionsSchema = z.object({ apiVersion: z.string(), build: z.string() });
 
