@@ -16,12 +16,13 @@ import {
   VfsPath,
 } from "@fdash-app/domain";
 import { LocalVfsProvider } from "./local-vfs-provider.ts";
+import { defaultNameRules, type ProbedNameRules, probeNameRules } from "./probe-name-rules.ts";
 import { renameLocated } from "./rename-located.ts";
 
 /** Capabilities found on disk at startup; anything missing keeps the platform default. */
 export type ProbedCapabilities = Partial<
   Pick<RootCapabilities, "caseSensitive" | "supportsSymlinks" | "supportsPosixPermissions">
->;
+> & { readonly nameRules?: ProbedNameRules | undefined };
 
 /**
  * Roots from `fdash.yaml` on the local filesystem. Capabilities beyond `writable` are platform
@@ -76,6 +77,10 @@ export class LocalRootRegistry implements RootRegistry {
             probed.get(root.id)?.caseSensitive ?? (platform !== "win32" && platform !== "darwin"),
           supportsSymlinks: probed.get(root.id)?.supportsSymlinks ?? posix,
           supportsPosixPermissions: probed.get(root.id)?.supportsPosixPermissions ?? posix,
+          nameRules:
+            root.windowsNames === true
+              ? defaultNameRules("win32")
+              : { ...defaultNameRules(platform), ...probed.get(root.id)?.nameRules },
         },
       };
     });
@@ -182,8 +187,9 @@ async function probeReadOnlyRoot(osPath: string): Promise<ProbedCapabilities> {
 
 /**
  * Probes a writable root in a temporary folder `.fdash-probe-<random>` inside it: a file under two
- * spellings (case sensitivity), a symlink, and a mode change that must read back. The folder is
- * removed again; a root that cannot be probed keeps the platform defaults.
+ * spellings (case sensitivity), a symlink, a mode change that must read back, and names a
+ * Windows-like file system refuses (G45). The folder is removed again; a root that cannot be
+ * probed keeps the platform defaults.
  */
 export async function probeWritableRoot(osPath: string): Promise<ProbedCapabilities> {
   let dir: string;
@@ -223,6 +229,7 @@ export async function probeWritableRoot(osPath: string): Promise<ProbedCapabilit
     } catch {
       result.supportsPosixPermissions = false;
     }
+    result.nameRules = await probeNameRules(dir);
   } finally {
     await rm(dir, { recursive: true, force: true }).catch(() => undefined);
   }

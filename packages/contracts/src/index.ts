@@ -9,6 +9,7 @@ export * from "./http/query-string.ts";
 export * from "./http/rendition-routes.ts";
 export * from "./http/route.ts";
 export * from "./http/routes.ts";
+export * from "./ipc/framing.ts";
 export * from "./ipc/worker-protocol.ts";
 export * from "./job-label.ts";
 export * from "./jobs.ts";

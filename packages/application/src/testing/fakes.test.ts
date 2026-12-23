@@ -4,6 +4,7 @@ import {
   type JobId,
   OWNER_IDENTITY,
   type PlanId,
+  type StepRef,
   stepRef,
   type UserId,
   unwrap,
@@ -58,7 +59,17 @@ describe("InMemoryJobRepository", () => {
       { seq: 1, operationIndex: 0, ref: stepRef(0, []), status: "done", bytes: 1 },
       { seq: 2, operationIndex: 1, ref: stepRef(1, []), status: "failed", bytes: 0, errorCode: "IO_ERROR" },
     ]);
-    expect([...unwrap(await repo.completedStepRefs(a.id))]).toEqual(["0:"]);
+    expect(unwrap(await repo.completedStepRefs(a.id, { limit: 5 }))).toEqual({ refs: ["0:"], more: false });
+    await repo.saveSteps(a.id, [
+      { seq: 3, operationIndex: 2, ref: stepRef(2, []), status: "skipped", bytes: 0 },
+      { seq: 4, operationIndex: 3, ref: stepRef(3, []), status: "done", bytes: 0 },
+    ]);
+    const first = unwrap(await repo.completedStepRefs(a.id, { limit: 2 }));
+    expect(first).toEqual({ refs: ["0:", "2:"], more: true });
+    expect(unwrap(await repo.completedStepRefs(a.id, { after: "2:" as StepRef, limit: 2 }))).toEqual({
+      refs: ["3:"],
+      more: false,
+    });
   });
 
   it("prunes old finished jobs only, never drafts", async () => {

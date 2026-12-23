@@ -3,7 +3,7 @@ export { FakeClock } from "./fake-clock.ts";
 export { FakeIdentityProvider } from "./fake-identity-provider.ts";
 export { FakeFileWatcher, FakeJobScheduler, FakeWorker, FakeWorkerPool } from "./fake-job-control.ts";
 export { FixedAccessPolicy } from "./fixed-access-policy.ts";
-export { InMemoryJobRepository } from "./in-memory-job-repository.ts";
+export { completedStepsOf, InMemoryJobRepository } from "./in-memory-job-repository.ts";
 export { InMemoryPlanStore } from "./in-memory-plan-store.ts";
 export { InMemoryRenditionCache } from "./in-memory-rendition-cache.ts";
 export { InMemoryRootRegistry } from "./in-memory-root-registry.ts";

@@ -1,4 +1,11 @@
-import type { JobAnswerDto, JobDto, JobStatusDto, RootDto, VfsPathDto } from "@fdash-app/contracts";
+import {
+  formatSegmentDisplay,
+  type JobAnswerDto,
+  type JobDto,
+  type JobStatusDto,
+  type RootDto,
+  type VfsPathDto,
+} from "@fdash-app/contracts";
 import {
   dismissQuestion,
   jobEndings,
@@ -17,6 +24,7 @@ import type { Formatters } from "../features/panel/format.ts";
 import type { PostMessage } from "../features/shell/use-status-messages.ts";
 import { ChoiceDialog } from "./choice-dialog.tsx";
 import { ConflictDialog } from "./conflict-dialog.tsx";
+import { InvalidNameDialog } from "./invalid-name-dialog.tsx";
 
 export interface JobQuestionsProps {
   readonly jobs: readonly JobDto[];
@@ -30,7 +38,7 @@ export interface JobQuestionsProps {
 }
 
 /**
- * The question a job asks (a conflict, or a plugin task's choice) and the announcement of jobs that ended, in every layout (the
+ * The question a job asks (a conflict, a name the target cannot store, or a plugin task's choice) and the announcement of jobs that ended, in every layout (the
  * jobs list itself belongs to each layout: the jobs panel each composition anchors). The question
  * shown is the job's the user chose with "Answer", else the oldest one not closed; closing it
  * leaves the job waiting, and the jobs list offers to answer it later. Closing it while an answer
@@ -40,7 +48,7 @@ export interface JobQuestionsProps {
 export function JobQuestions(props: JobQuestionsProps) {
   const { jobs, roots, questions, onQuestions, onNotice } = props;
   const { t } = useTranslation();
-  const { answer } = useJobActions();
+  const { answer, run } = useJobActions();
   // The state of an answer belongs to its question: a new question starts without an error (W-8).
   const [answering, setAnswering] = useState<{
     readonly jobId: string;
@@ -116,6 +124,28 @@ export function JobQuestions(props: JobQuestionsProps) {
         error={error}
         onClose={close}
         onChoose={(choice) => reply({ questionId: question.questionId, choice })}
+      />
+    );
+  }
+  if (question.kind === "invalidName") {
+    return (
+      <InvalidNameDialog
+        key={question.questionId}
+        jobLabel={jobName(t, waiting.label)}
+        question={question}
+        sourceLabel={label(question.source)}
+        targetLabel={label(question.target)}
+        suggestedName={formatSegmentDisplay(question.suggestedName)}
+        busy={busy}
+        error={error}
+        onClose={close}
+        onCancelJob={() => {
+          close();
+          void run(waiting.id, "cancel");
+        }}
+        onAnswer={(resolution, applyToAll) =>
+          reply({ questionId: question.questionId, resolution, applyToAll })
+        }
       />
     );
   }

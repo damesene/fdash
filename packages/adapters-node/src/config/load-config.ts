@@ -132,9 +132,19 @@ function applyEnvOverrides(
   return { ok: true, value: result };
 }
 
-/** `media=/data/media:rw,backup=/data/backup:ro`; the mode suffix is optional (default `rw`). */
-export function parseCompactRoots(text: string): Step<{ id: string; path: string; writable: boolean }[]> {
-  const roots: { id: string; path: string; writable: boolean }[] = [];
+interface CompactRoot {
+  id: string;
+  path: string;
+  writable: boolean;
+  windowsNames?: true;
+}
+
+/**
+ * `media=/data/media:rw,backup=/data/backup:ro,nas=/data/nas:rw:windows`; the mode suffix is
+ * optional (default `rw`), a final `:windows` declares Windows name rules (`windowsNames`, G45).
+ */
+export function parseCompactRoots(text: string): Step<CompactRoot[]> {
+  const roots: CompactRoot[] = [];
   for (const item of text
     .split(",")
     .map((part) => part.trim())
@@ -143,18 +153,20 @@ export function parseCompactRoots(text: string): Step<{ id: string; path: string
     if (equals <= 0) {
       return {
         ok: false,
-        error: { message: `FDASH_ROOTS entry '${item}' must look like id=/path[:rw|:ro]` },
+        error: { message: `FDASH_ROOTS entry '${item}' must look like id=/path[:rw|:ro][:windows]` },
       };
     }
     const id = item.slice(0, equals);
     let path = item.slice(equals + 1);
     let writable = true;
+    const windowsNames = path.endsWith(":windows");
+    if (windowsNames) path = path.slice(0, -":windows".length);
     const mode = /:(rw|ro)$/.exec(path);
     if (mode !== null) {
       writable = mode[1] === "rw";
       path = path.slice(0, -3);
     }
-    roots.push({ id, path, writable });
+    roots.push({ id, path, writable, ...(windowsNames ? { windowsNames } : {}) });
   }
   return { ok: true, value: roots };
 }

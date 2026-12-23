@@ -13,6 +13,7 @@ import {
   type JobStep,
   type PlanId,
   parseEntryName,
+  type StepRef,
   stepRef,
   type UserId,
   unwrap,
@@ -120,6 +121,56 @@ describe("SqliteJobRepository", () => {
     expect(!missing.ok && missing.error.code).toBe("NOT_FOUND");
   });
 
+  it("pages the completed steps of a large job by keyset, on the index, without sorting (F-07)", async () => {
+    const job = planJob("big");
+    unwrap(await repository.save(job));
+    const total = 100_000;
+    const batch: JobStep[] = [];
+    for (let index = 0; index < total; index += 1) {
+      const name = unwrap(parseEntryName(`f${index}`));
+      batch.push({
+        seq: index,
+        operationIndex: 0,
+        ref: stepRef(0, [name]),
+        // Every hundredth step failed: it is not completed and never in a page.
+        status: index % 100 === 0 ? "failed" : "done",
+        bytes: 1,
+      });
+      if (batch.length === 10_000) unwrap(await repository.saveSteps(job.id, batch.splice(0)));
+    }
+    unwrap(await repository.saveSteps(job.id, batch.splice(0)));
+    const plan = db.connection
+      .prepare(
+        `EXPLAIN QUERY PLAN SELECT ref FROM job_steps WHERE job_id = ? AND status IN ('done', 'skipped')
+           AND ref > ? ORDER BY ref LIMIT ?`,
+      )
+      .all("big", "", 10)
+      .map((row) => String(row.detail));
+    expect(plan.join(" ")).toContain("job_steps_completed");
+    expect(plan.join(" ")).not.toContain("TEMP B-TREE");
+
+    let after: StepRef | undefined;
+    let count = 0;
+    let previous = "";
+    for (;;) {
+      const page = unwrap(
+        await repository.completedStepRefs(job.id, {
+          limit: 1000,
+          ...(after === undefined ? {} : { after }),
+        }),
+      );
+      for (const ref of page.refs) {
+        expect(ref > previous).toBe(true);
+        previous = ref;
+      }
+      count += page.refs.length;
+      after = page.refs.at(-1);
+      if (!page.more) break;
+      expect(page.refs).toHaveLength(1000);
+    }
+    expect(count).toBe(total - total / 100);
+  });
+
   it("records steps idempotently per ref and returns the completed ones for a resume", async () => {
     const job = planJob("j1");
     unwrap(await repository.save(job));
@@ -134,7 +185,20 @@ describe("SqliteJobRepository", () => {
     });
     unwrap(await repository.saveSteps(job.id, [step(1, "a", "failed"), step(2, "b", "done")]));
     unwrap(await repository.saveSteps(job.id, [step(3, "a", "done"), step(4, "c", "skipped")]));
-    expect([...unwrap(await repository.completedStepRefs(job.id))].sort()).toEqual(["0:a", "0:b", "0:c"]);
+    expect(unwrap(await repository.completedStepRefs(job.id, { limit: 10 }))).toEqual({
+      refs: ["0:a", "0:b", "0:c"],
+      more: false,
+    });
+    expect(unwrap(await repository.completedStepRefs(job.id, { limit: 2 }))).toEqual({
+      refs: ["0:a", "0:b"],
+      more: true,
+    });
+    expect(unwrap(await repository.completedStepRefs(job.id, { after: "0:b" as StepRef, limit: 2 }))).toEqual(
+      {
+        refs: ["0:c"],
+        more: false,
+      },
+    );
     const steps = unwrap(await repository.steps(job.id));
     expect(steps).toHaveLength(3);
     expect(steps.find((item) => item.ref === "0:a")).toMatchObject({ seq: 3, status: "done" });

@@ -1,3 +1,4 @@
+import type { NameRules } from "./name-rules.ts";
 import type { VfsPath } from "./vfs-path.ts";
 
 /** What a root supports. Rules that depend on the platform are expressed as capabilities. */
@@ -6,6 +7,11 @@ export interface RootCapabilities {
   readonly caseSensitive: boolean;
   readonly supportsSymlinks: boolean;
   readonly supportsPosixPermissions: boolean;
+  /**
+   * Which names the root can store (G45); absent when it stores every valid entry name (a mount,
+   * an in-memory root). A job checks the names it would write against them in its scan phase.
+   */
+  readonly nameRules?: NameRules;
 }
 
 /**

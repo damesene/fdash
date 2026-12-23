@@ -11,7 +11,14 @@ import {
   type StepRef,
 } from "@fdash-app/domain";
 import type { JobReport } from "../plugins.ts";
-import type { JobListFilter, JobLogEntry, JobRepository } from "../ports/job-repository.ts";
+import type {
+  JobListFilter,
+  JobLogEntry,
+  JobRepository,
+  StepRefPage,
+  StepRefPageRequest,
+} from "../ports/job-repository.ts";
+import type { CompletedStepSource } from "../ports/worker-pool.ts";
 
 const MAX_LOGS_PER_JOB = 1000;
 
@@ -48,9 +55,13 @@ export class InMemoryJobRepository implements JobRepository {
     return ok();
   }
 
-  async completedStepRefs(jobId: JobId): Promise<Result<ReadonlySet<StepRef>, DomainError>> {
-    const steps = [...(this.#steps.get(jobId)?.values() ?? [])];
-    return ok(new Set(steps.filter((step) => step.status !== "failed").map((step) => step.ref)));
+  async completedStepRefs(jobId: JobId, page: StepRefPageRequest): Promise<Result<StepRefPage, DomainError>> {
+    const { after } = page;
+    const refs = [...(this.#steps.get(jobId)?.values() ?? [])]
+      .filter((step) => step.status !== "failed" && (after === undefined || step.ref > after))
+      .map((step) => step.ref)
+      .sort((a, b) => (a < b ? -1 : 1));
+    return ok({ refs: refs.slice(0, page.limit), more: refs.length > page.limit });
   }
 
   async appendLogs(jobId: JobId, entries: readonly JobLogEntry[]): Promise<Result<void, DomainError>> {
@@ -98,4 +109,15 @@ export class InMemoryJobRepository implements JobRepository {
   logsOf(jobId: JobId): readonly JobLogEntry[] {
     return this.#logs.get(jobId) ?? [];
   }
+}
+
+/** Completed step refs for a worker in tests: pages of `refs` in keyset order. */
+export function completedStepsOf(refs: Iterable<StepRef>): CompletedStepSource {
+  const sorted = [...new Set(refs)].sort((a, b) => (a < b ? -1 : 1));
+  return {
+    page: async ({ after, limit }) => {
+      const rest = after === undefined ? sorted : sorted.filter((ref) => ref > after);
+      return ok({ refs: rest.slice(0, limit), more: rest.length > limit });
+    },
+  };
 }

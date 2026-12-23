@@ -26,7 +26,7 @@ describe("routeEvent", () => {
     });
     const job = createPlanJob({ id: "job-1" as JobId, ownerId: owner, plan, now: 1 });
     const routed = routeEvent({ type: "job.updated", job }, owner);
-    expect(routed).toMatchObject({ type: "job.updated", version: 6 });
+    expect(routed).toMatchObject({ type: "job.updated", version: 7 });
     expect(WsServerMessageSchema.safeParse({ seq: 1, ...routed }).success).toBe(true);
     const text = JSON.stringify(routed);
     expect(text).not.toContain(Buffer.from(content).toString("base64"));

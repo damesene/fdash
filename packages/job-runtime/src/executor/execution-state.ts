@@ -15,6 +15,7 @@ import {
 } from "@fdash-app/domain";
 import { ConflictResolver } from "./conflict-resolver.ts";
 import { ProgressTracker } from "./progress-tracker.ts";
+import { TargetNames } from "./target-names.ts";
 import type { ExecutionInput } from "./types.ts";
 
 /** Shared state of one plan execution: providers, step numbering, progress, skips and warnings. */
@@ -22,6 +23,8 @@ export class ExecutionState {
   readonly input: ExecutionInput;
   readonly progress: ProgressTracker;
   readonly conflicts: ConflictResolver;
+  /** Names the target roots cannot store (G45), asked about in the scan phase. */
+  readonly names: TargetNames;
   readonly warnings: string[] = [];
   itemsSkipped = 0;
   #seq = 0;
@@ -30,6 +33,10 @@ export class ExecutionState {
     this.input = input;
     this.progress = new ProgressTracker(input.clock, (progress) => input.reporter.progress(progress));
     this.conflicts = new ConflictResolver(this);
+    this.names = new TargetNames({
+      provider: (path) => this.provider(path),
+      ask: (question) => input.reporter.ask(question),
+    });
   }
 
   /**

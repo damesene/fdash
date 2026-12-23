@@ -74,6 +74,9 @@ export const MIGRATIONS: readonly string[] = [
   // 2026-12-21). Older rows keep their text in `label` and no `label_json`; they read as a text
   // label. Newer rows keep `label` empty unless the label is such a text.
   `ALTER TABLE jobs ADD COLUMN label_json TEXT;`,
+  // 5 -> 6 (F-07): completed step refs are read in pages (keyset on `ref`); this partial index
+  // serves them in order without reading failed steps.
+  `CREATE INDEX job_steps_completed ON job_steps (job_id, ref) WHERE status IN ('done', 'skipped');`,
 ];
 
 /** SQL rewriting a step path column from `rootId:/rest` to `/rootId/rest`; other values stay. */

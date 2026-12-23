@@ -64,9 +64,28 @@ export const ChoiceQuestionSchema = z.object({
   defaultChoice: z.string().optional(),
 });
 
-export const JobQuestionSchema = z.discriminatedUnion("kind", [ConflictQuestionSchema, ChoiceQuestionSchema]);
+/**
+ * A copy or move would write a name the target root cannot store (G45), found in the scan phase
+ * before any byte is written. `target` is the path as it would be; `suggestedName` a name the root
+ * accepts. Answered like a conflict, with `skip` or `rename` (to `suggestedName`); the user cancels
+ * the job to stop it.
+ */
+export const InvalidNameQuestionSchema = z.object({
+  questionId: z.string().min(1),
+  kind: z.literal("invalidName"),
+  source: VfsPathSchema,
+  target: VfsPathSchema,
+  problem: z.enum(["notUtf8", "reservedCharacter", "reservedName", "trailingDotOrSpace", "tooLong"]),
+  suggestedName: PathSegmentSchema,
+});
 
-/** The answer to a conflict question. */
+export const JobQuestionSchema = z.discriminatedUnion("kind", [
+  ConflictQuestionSchema,
+  ChoiceQuestionSchema,
+  InvalidNameQuestionSchema,
+]);
+
+/** The answer to a conflict question, and to an `invalidName` question (`skip` or `rename`). */
 export const ConflictAnswerSchema = z.object({
   questionId: z.string().min(1),
   resolution: ConflictResolutionSchema,

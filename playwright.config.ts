@@ -43,7 +43,7 @@ export default defineConfig({
     env: {
       FDASH_CONFIG: `${configDir}/fdash.yaml`,
       FDASH_PORT: String(PORT),
-      FDASH_ROOTS: `media=${smokeRoot},archive=${smokeRoot}:ro,work=${workRoot}`,
+      FDASH_ROOTS: `media=${smokeRoot},archive=${smokeRoot}:ro,work=${workRoot}:rw:windows`,
       FDASH_WEB_DIR: "apps/web/dist",
       FDASH_LOG_LEVEL: "warn",
     },

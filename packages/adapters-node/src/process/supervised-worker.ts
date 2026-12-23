@@ -140,13 +140,7 @@ export class SupervisedWorker implements WorkerHandle {
           return err(domainError("PROTOCOL_ERROR", "The worker announced itself twice"));
         }
         this.#ready = true;
-        this.#child.send({
-          type: "start",
-          protocolVersion: WORKER_PROTOCOL_VERSION,
-          job: this.#workerJob(),
-          heartbeatIntervalMs: this.#options.heartbeatIntervalMs,
-        });
-        void this.#writeFiles?.send(this.#options.logger, this.#jobId);
+        void this.#start();
         return ok();
       case "heartbeat":
         return ok();
@@ -156,7 +150,7 @@ export class SupervisedWorker implements WorkerHandle {
             domainError("PROTOCOL_ERROR", "The worker asked for completed steps it was not offered"),
           );
         }
-        this.#child.send({ type: "completedSteps", ...this.#completed.nextPage() });
+        void this.#sendCompletedSteps();
         return ok();
       case "progress": {
         const progress = progressFromDto(message.progress);
@@ -214,17 +208,57 @@ export class SupervisedWorker implements WorkerHandle {
     }
   }
 
-  #workerJob(): WorkerJob {
+  /** Sends `start` once the first page of completed steps is read (F-07). */
+  async #start(): Promise<void> {
+    const job = await this.#workerJob();
+    if (this.#ended) return;
+    if (!job.ok) {
+      this.#failJob(job.error);
+      return;
+    }
+    this.#child.send({
+      type: "start",
+      protocolVersion: WORKER_PROTOCOL_VERSION,
+      job: job.value,
+      heartbeatIntervalMs: this.#options.heartbeatIntervalMs,
+    });
+    void this.#writeFiles?.send(this.#options.logger, this.#jobId);
+  }
+
+  async #sendCompletedSteps(): Promise<void> {
+    const page = await this.#completed.nextPage();
+    if (this.#ended) return;
+    if (!page.ok) {
+      this.#failJob(page.error);
+      return;
+    }
+    this.#child.send({ type: "completedSteps", ...page.value });
+  }
+
+  /**
+   * The job cannot go on for a reason of the server (its completed steps cannot be read): it fails
+   * with that error and the worker is killed.
+   */
+  #failJob(error: DomainError): void {
+    this.#options.logger.error("The worker's job cannot continue", { jobId: this.#jobId, code: error.code });
+    this.#result = true;
+    this.#listener({ type: "result", status: "failed", error });
+    this.#child.kill("SIGKILL");
+  }
+
+  async #workerJob(): Promise<Result<WorkerJob, DomainError>> {
     const { job } = this.#request;
     const task = pluginTaskWorkerJob(this.#request, this.#roots, this.#options.pluginTasks);
-    if (task !== undefined) return task;
+    if (task !== undefined) return ok(task);
     const download = downloadWorkerJob(this.#request, this.#roots, this.#options.pluginTasks);
-    if (download !== undefined) return download;
+    if (download !== undefined) return ok(download);
     const plan = job.plan;
     if (plan === undefined) throw new Error("start() refuses jobs without a plan");
-    const first = this.#completed.nextPage();
+    const page = await this.#completed.nextPage();
+    if (!page.ok) return page;
+    const first = page.value;
     this.#writeFiles = new WriteFileContentStreams(plan, () => this.#child.openStream());
-    return {
+    return ok({
       kind: "plan",
       id: job.id,
       attempt: job.attempt,
@@ -235,7 +269,7 @@ export class SupervisedWorker implements WorkerHandle {
       completedSteps: first.refs,
       ...(first.more ? { moreCompletedSteps: true } : {}),
       verifyCrossDeviceMoveWithChecksum: this.#options.verifyCrossDeviceMoveWithChecksum,
-    };
+    });
   }
 
   #armHeartbeat(): void {

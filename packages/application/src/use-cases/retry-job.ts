@@ -12,6 +12,7 @@ import {
   removesSource,
   type UserIdentity,
 } from "@fdash-app/domain";
+import { forEachCompletedStepRef } from "../jobs/completed-steps.ts";
 import type { JobDeps, JobView } from "./job-deps.ts";
 import { ownJob } from "./job-queries.ts";
 import { checkedPlan } from "./plan-checks.ts";
@@ -67,9 +68,11 @@ export class RetryJob {
    * source (move, rename, delete), recorded a finished step and their sources are gone now.
    */
   async #finishedOperations(id: JobId, plan: Plan): Promise<Result<ReadonlySet<number>, DomainError>> {
-    const refs = await this.#deps.jobs.completedStepRefs(id);
-    if (!refs.ok) return refs;
-    const stepped = new Set([...refs.value].map((ref) => Number(ref.slice(0, ref.indexOf(":")))));
+    const stepped = new Set<number>();
+    const walked = await forEachCompletedStepRef(this.#deps.jobs, id, (ref) => {
+      stepped.add(Number(ref.slice(0, ref.indexOf(":"))));
+    });
+    if (!walked.ok) return walked;
     const done = new Set<number>();
     for (const [index, operation] of plan.operations.entries()) {
       if (!stepped.has(index) || !removesSource(operation)) continue;

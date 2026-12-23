@@ -203,10 +203,10 @@ describe("WebSocket messages", () => {
   });
 
   it("wraps every server event in the envelope { seq, type, version, payload }", () => {
-    const message = { seq: 7, type: "job.updated", version: 6, payload: { job } };
+    const message = { seq: 7, type: "job.updated", version: 7, payload: { job } };
     expect(WsServerMessageSchema.parse(message)).toEqual(message);
     expect(WsServerMessageSchema.safeParse({ type: "job.updated", job }).success).toBe(false);
-    expect(WsServerMessageSchema.safeParse({ ...message, version: 7 }).success).toBe(false);
+    expect(WsServerMessageSchema.safeParse({ ...message, version: 8 }).success).toBe(false);
   });
 
   it("starts with hello and welcome, and can resume or resync", () => {
@@ -227,7 +227,7 @@ describe("WebSocket messages", () => {
   });
 
   it("reads messages of a newer server without losing their seq (G34)", () => {
-    const updated = { seq: 3, type: "job.updated", version: 6, payload: { job: { ...job, newField: 1 } } };
+    const updated = { seq: 3, type: "job.updated", version: 7, payload: { job: { ...job, newField: 1 } } };
     const read = readWsServerFrame(updated);
     expect(read.kind).toBe("event");
     expect(read.kind === "event" && read.message.payload).toEqual({ job });
@@ -236,10 +236,10 @@ describe("WebSocket messages", () => {
       kind: "unknownType",
       seq: 4,
     });
-    expect(readWsServerFrame({ ...updated, seq: 5, version: 7 })).toEqual({ kind: "unknownVersion", seq: 5 });
-    // job.updated is version 6 since API 5.0 (writeFile operations without content, P-13); a
-    // payload of an older version is not read either.
-    expect(readWsServerFrame({ ...updated, seq: 6, version: 5 })).toEqual({ kind: "unknownVersion", seq: 6 });
+    expect(readWsServerFrame({ ...updated, seq: 5, version: 8 })).toEqual({ kind: "unknownVersion", seq: 5 });
+    // job.updated is version 7 since API 5.5 (the `invalidName` question, G45); a payload of an
+    // older version is not read either.
+    expect(readWsServerFrame({ ...updated, seq: 6, version: 6 })).toEqual({ kind: "unknownVersion", seq: 6 });
     expect(readWsServerFrame({ ...updated, payload: { job: { id: "x" } } })).toEqual({ kind: "invalid" });
     expect(readWsServerFrame({ type: "job.updated" })).toEqual({ kind: "invalid" });
   });
