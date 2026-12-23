@@ -28,7 +28,7 @@ import { SystemClock } from "../system/system-clock.ts";
 import { type ChildCountLimits, DEFAULT_CHILD_COUNT_LIMITS, withChildCounts } from "./child-counts.ts";
 import { entryFromStats } from "./entry-from-stats.ts";
 import { fsError } from "./fs-error.ts";
-import { identityOf, lineageOf } from "./item-identity.ts";
+import { bornOf, identityOf, lineageOf } from "./item-identity.ts";
 import { readLocalFile } from "./local-file-read.ts";
 import { LocalMutations, type MutationHost } from "./local-mutations.ts";
 import { LocalPathResolver } from "./local-path-resolver.ts";
@@ -272,7 +272,7 @@ export class LocalVfsProvider implements VfsProvider, MutationHost {
     return ok(this.#toEntry(path, name, stats, await this.#linkOf(osPath, stats)));
   }
 
-  /** {@link #entry} with the item's identity (bigint stats, which a listing does not pay for). */
+  /** {@link #entry} with the item's identity and creation time (bigint stats, which a listing does not pay for). */
   async #exactEntry(path: VfsPath, name: EntryName, osPath: Buffer): Promise<Result<Entry, DomainError>> {
     try {
       const stats = await lstat(osPath, { bigint: true });
@@ -301,7 +301,12 @@ export class LocalVfsProvider implements VfsProvider, MutationHost {
 
 function withIdentity(entry: Entry, stats: BigIntStats): Entry {
   const identity = identityOf(stats);
-  return identity === undefined ? entry : { ...entry, identity };
+  const born = bornOf(stats);
+  return {
+    ...entry,
+    ...(identity === undefined ? {} : { identity }),
+    ...(born === undefined ? {} : { born }),
+  };
 }
 
 function cancelled(signal: CancellationSignal | undefined): boolean {

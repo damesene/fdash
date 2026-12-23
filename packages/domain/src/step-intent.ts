@@ -7,8 +7,10 @@ export interface ItemMark {
   readonly kind: EntryKind;
   readonly size?: number;
   readonly mtimeMs: number;
-  /** `Entry.identity`: a renamed item keeps it, a copy never has it. */
+  /** `Entry.identity`: a renamed item keeps it, a copy never has it, a later item may get it. */
   readonly identity?: string;
+  /** `Entry.born`, where it is known. */
+  readonly born?: string;
 }
 
 /**
@@ -66,6 +68,7 @@ export function itemMark(entry: Entry): ItemMark {
     ...(entry.size === undefined ? {} : { size: entry.size }),
     mtimeMs: entry.mtimeMs,
     ...(entry.identity === undefined ? {} : { identity: entry.identity }),
+    ...(entry.born === undefined ? {} : { born: entry.born }),
   };
 }
 
@@ -79,9 +82,9 @@ export function stepIntent(source: Entry, replaced: Entry | undefined): StepInte
 
 /**
  * Whether the item at the step's target (`undefined`: nothing) is the one the step was about to
- * put there. `source` is what the source's path holds now. The source's own identity at the target
- * proves a rename once the source has left its path; while it is still there, the target is another
- * hard link of the same file.
+ * put there. `source` is what the source's path holds now. The source itself at the target proves a
+ * rename once it has left its path; while it is still there, the target is another hard link of the
+ * same file.
  */
 export function stepLanded(
   intent: StepIntent,
@@ -91,17 +94,37 @@ export function stepLanded(
   if (target === undefined) return false;
   if (intent.emptied === true) return source === undefined && target.kind === "directory";
   if (wasRenamed(intent, target, source)) return true;
+  if (hasReusedNumber(intent.source, target)) return false;
   return (intent.lookalike !== true || intent.copied === true) && looksLike(intent.source, target);
 }
 
 /**
  * Whether the item itself is at the target. A later step may have put another item under the name
- * the source had: that one must not be taken for the source and moved over it.
+ * the source had: that one must not be taken for the source and moved over it. An equal identity
+ * alone proves nothing, because a filesystem gives the number of a deleted file to a new one: the
+ * creation time has to be equal too or, where it is not known, everything else an unchanged item
+ * keeps.
  */
 export function wasRenamed(intent: StepIntent, target: Entry, source: Entry | undefined): boolean {
   const { identity } = intent.source;
   if (identity === undefined || identity !== target.identity) return false;
-  return source === undefined || (source.identity !== undefined && source.identity !== identity);
+  const left = source === undefined || (source.identity !== undefined && source.identity !== identity);
+  if (!left) return false;
+  const { born } = intent.source;
+  return born === undefined || target.born === undefined
+    ? isUnchanged(intent.source, target)
+    : born === target.born;
+}
+
+/** Whether `entry` is certainly another item that got the file number of the marked one. */
+function hasReusedNumber({ identity, born }: ItemMark, entry: Entry): boolean {
+  return (
+    identity !== undefined &&
+    identity === entry.identity &&
+    born !== undefined &&
+    entry.born !== undefined &&
+    born !== entry.born
+  );
 }
 
 /**

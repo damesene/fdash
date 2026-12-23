@@ -72,6 +72,7 @@ const StepIntentSchema = z.object({
     size: z.number().nonnegative().optional(),
     mtimeMs: z.number(),
     identity: z.string().optional(),
+    born: z.string().optional(),
   }),
   lookalike: z.literal(true).optional(),
   emptied: z.literal(true).optional(),

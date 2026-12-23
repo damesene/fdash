@@ -102,7 +102,8 @@ export interface VfsProvider {
   /**
    * Metadata of one item without following a final symlink. For a symlink, `Entry.symlink.target`
    * carries the target when it resolves inside this root (the copy step uses it to recreate links).
-   * `Entry.identity` is filled when the provider can tell which item it is.
+   * `Entry.identity` is filled when the provider can tell which item it is, `Entry.born` when it
+   * knows its creation time.
    */
   stat(path: VfsPath): Promise<Result<Entry, DomainError>>;
 

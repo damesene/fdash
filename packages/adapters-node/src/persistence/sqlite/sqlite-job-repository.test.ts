@@ -219,7 +219,7 @@ describe("SqliteJobRepository", () => {
     const ref = stepRef(0, []);
     const target = p("/backup").child(byteName);
     const intent: StepIntent = {
-      source: { kind: "file", size: 10, mtimeMs: 5, identity: "local:1:2" },
+      source: { kind: "file", size: 10, mtimeMs: 5, identity: "local:1:2", born: "1734990000123456789" },
       lookalike: true,
     };
     const intended = { operationIndex: 0, ref, source: p("/media/a"), target, intent };

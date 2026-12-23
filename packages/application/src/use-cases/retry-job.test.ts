@@ -147,8 +147,12 @@ describe("retrying a failed job", () => {
     );
     unwrap(await lost.media.remove(moveA.from, { recursive: false }));
     lost.media.seedFile("/backup/a.txt", "someone else's");
-    const refused = await lost.useCases.retryJob.execute(OWNER_IDENTITY, lost.job.id);
-    expect(!refused.ok && refused.error.code).toBe("NOT_FOUND");
+    for (const number of [undefined, intent.source.identity]) {
+      // The second time it has the number the lost file had.
+      if (number !== undefined) lost.media.reuseIdentity("/backup/a.txt", number);
+      const refused = await lost.useCases.retryJob.execute(OWNER_IDENTITY, lost.job.id);
+      expect(!refused.ok && refused.error.code).toBe("NOT_FOUND");
+    }
   });
 
   it("does not repeat an operation whose source's name was used again by a later one", async () => {

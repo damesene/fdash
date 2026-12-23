@@ -474,7 +474,7 @@ describe("ForkWorkerPool", () => {
   it("passes steps about to begin on and tells the worker when they are stored", async () => {
     const { started, events } = setup();
     const { handle, process, received } = started();
-    const intent = { source: { kind: "file", size: 1, mtimeMs: 5, identity: "local:1:2" } };
+    const intent = { source: { kind: "file", size: 1, mtimeMs: 5, identity: "local:1:2", born: "9" } };
     const step = {
       operationIndex: 0,
       ref: "0:",

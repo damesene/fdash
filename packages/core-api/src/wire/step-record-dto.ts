@@ -61,6 +61,7 @@ function intentFromDto({ source, lookalike, emptied, copied }: WorkerRecordedInt
       ...(source.size === undefined ? {} : { size: source.size }),
       mtimeMs: source.mtimeMs,
       ...(source.identity === undefined ? {} : { identity: source.identity }),
+      ...(source.born === undefined ? {} : { born: source.born }),
     },
     ...(lookalike === undefined ? {} : { lookalike }),
     ...(emptied === undefined ? {} : { emptied }),

@@ -60,6 +60,19 @@ describe("a resumed plan", () => {
       expect(failureOf(second)).toBe("NOT_FOUND");
     });
 
+    it(`does not take a new file with the lost one's number for a moved one ${where}`, async () => {
+      for (const content of ["another", "aaaa"]) {
+        const env = setup(sameDevice);
+        const lost = await env.media.stat(p("/media/docs/a.txt"));
+        const first = await runPlan(env, [FILE("move")], { onIntended: () => false });
+        await env.media.remove(p("/media/docs/a.txt"), { recursive: false });
+        env.backup.seedFile("/a.txt", content, 50_000);
+        env.backup.reuseIdentity("/a.txt", (lost.ok && lost.value.identity) || "");
+        const second = await runPlan(env, [FILE("move")], { recorded: first.recorded });
+        expect(failureOf(second)).toBe("NOT_FOUND");
+      }
+    });
+
     it(`does not take what was at the target before for the moved file ${where}`, async () => {
       const env = setup(sameDevice);
       // Same size and time as the source: it proves nothing.

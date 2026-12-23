@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Entry } from "./entry.ts";
 import { unwrap } from "./result.ts";
-import { isUnchanged, itemMark, stepIntent, stepLanded } from "./step-intent.ts";
+import { isUnchanged, itemMark, stepIntent, stepLanded, wasRenamed } from "./step-intent.ts";
 import { VfsPath } from "./vfs-path.ts";
 
 const file = (over: Partial<Entry> = {}): Entry => {
@@ -14,6 +14,7 @@ const file = (over: Partial<Entry> = {}): Entry => {
     mtimeMs: 100_000,
     isHidden: false,
     identity: "1:10",
+    born: "7",
     ...over,
   };
 };
@@ -26,6 +27,34 @@ describe("evidence that a step was done", () => {
     expect(stepLanded(intent, file({ size: 9, mtimeMs: 900_000 }), file())).toBe(false);
     // Another item took the source's name since.
     expect(stepLanded(intent, file({ size: 9, mtimeMs: 900_000 }), file({ identity: "1:77" }))).toBe(true);
+  });
+
+  it("does not take a new item with the source's old number for the source", () => {
+    const intent = stepIntent(file(), undefined);
+    const other = file({ size: 9, mtimeMs: 900_000, born: "8" });
+    expect(stepLanded(intent, other, undefined)).toBe(false);
+    expect(wasRenamed(intent, other, file({ identity: "1:77" }))).toBe(false);
+    // Not even when it looks the same: the creation time says that it is another one.
+    expect(stepLanded(intent, file({ born: "8" }), undefined)).toBe(false);
+  });
+
+  it("asks for the same size and time where a creation time is not known", () => {
+    const unknown = (over: Partial<Entry> = {}): Entry => {
+      const { born: _born, ...rest } = file(over);
+      return rest;
+    };
+    for (const [source, target] of [
+      [unknown(), unknown],
+      [file(), unknown],
+      [unknown(), file],
+    ] as const) {
+      const intent = stepIntent(source, undefined);
+      expect(wasRenamed(intent, target(), undefined)).toBe(true);
+      for (const change of [{ size: 9 }, { mtimeMs: 900_000 }, { kind: "directory" as const }]) {
+        expect(wasRenamed(intent, target(change), undefined)).toBe(false);
+        expect(stepLanded(intent, target(change), undefined)).toBe(false);
+      }
+    }
   });
 
   it("finds a copy by kind, size and time, with the tolerance file systems need", () => {

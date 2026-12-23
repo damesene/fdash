@@ -23,6 +23,7 @@ import {
   type WriteOptions,
 } from "../ports/vfs-provider.ts";
 import {
+  bornOf,
   chunks,
   concatBytes,
   type DirNode,
@@ -30,6 +31,7 @@ import {
   type FileNode,
   identityOf,
   type Node,
+  reuseIdentity,
   usedBytes,
 } from "./in-memory-vfs-nodes.ts";
 import { decodeUtf8, encodeUtf8 } from "./utf8.ts";
@@ -146,6 +148,13 @@ export class InMemoryVfs implements VfsProvider {
     return this;
   }
 
+  /** Gives the item at `pathText` the `identity` of a removed one, as filesystems reuse file numbers. */
+  reuseIdentity(pathText: string, identity: string): void {
+    const node = this.#resolve(this.#parse(pathText));
+    if (!node.ok) throw new Error("reuseIdentity: no such item");
+    reuseIdentity(node.value, identity);
+  }
+
   /** Content of a file as text, or `undefined` when it is missing or a directory. */
   readText(pathText: string): string | undefined {
     const node = this.#resolve(this.#parse(pathText));
@@ -191,7 +200,10 @@ export class InMemoryVfs implements VfsProvider {
     const node = this.#resolve(path);
     if (!node.ok) return node;
     const identity = this.#identityOf(node.value);
-    return ok({ ...entryOf(path, node.value), ...(identity === undefined ? {} : { identity }) });
+    return ok({
+      ...entryOf(path, node.value),
+      ...(identity === undefined ? {} : { identity, born: bornOf(node.value) }),
+    });
   }
 
   #identityOf(node: Node): string | undefined {
