@@ -13,8 +13,10 @@ import { ForkProcessLauncher } from "./fork-process-launcher.ts";
  * The throughput tests prove file content is not encoded on the way: 1 GiB crosses the process
  * boundary in each direction and may take at most {@link MAX_SLOWDOWN} times as long as the same
  * bytes over a bare pipe measured on the same machine in the same run, so the check holds on slow
- * CI runners too. Measured on the dev machine: bare pipe about 0.35 s, transport about 0.7 s,
- * JSON with base64 about 3.3 s per GiB (roughly ten times the bare pipe), which fails.
+ * CI runners too. Measured on the 3-core dev machine (2026-12-23, docs/progress/m6-performance.md):
+ * bare pipe 0.46 to 0.57 s per GiB, transport 0.49 to 0.54 s child to parent (at most 1.11 times
+ * the bare pipe) and 0.41 to 0.43 s parent to child (faster than the bare pipe's file stream:
+ * `PipeReadStream` reads ahead); JSON with base64 about ten times the bare pipe, which fails.
  *
  * The whole file runs in the serial perf run (vitest.perf.config.ts, docs/testing.md): its limits
  * are timings, and its functional tests share the same process helpers.
@@ -25,10 +27,26 @@ const rawFixture = fileURLToPath(new URL("../../test-fixtures/raw-pipe.mjs", imp
 const launcher = new ForkProcessLauncher();
 const started: ManagedProcess[] = [];
 const CHUNK = 1 << 20;
-const patternAt = (offset: number): number => Math.floor(offset / CHUNK) % 251;
+// Content pattern: 64 KiB segment n holds the byte n % 251. Every chunk sent is a view of one
+// buffer made once (as the bare-pipe baseline sends one buffer), so the timing measures the
+// transport and not the allocation of a fresh MiB per chunk. Same code in test-fixtures/binary-peer.mjs.
+const SEGMENT = 1 << 16;
+const PER_CHUNK = CHUNK / SEGMENT;
+const PATTERN = Buffer.alloc((251 + PER_CHUNK) * SEGMENT);
+for (let segment = 0; segment < 251 + PER_CHUNK; segment += 1) {
+  PATTERN.fill(segment % 251, segment * SEGMENT, (segment + 1) * SEGMENT);
+}
+const patternChunk = (index: number): Buffer => {
+  const start = ((index * PER_CHUNK) % 251) * SEGMENT;
+  return PATTERN.subarray(start, start + CHUNK);
+};
+const patternAt = (offset: number): number => Math.floor(offset / SEGMENT) % 251;
 const GIB = 1 << 30;
-/** Allowed time relative to a bare pipe; framing and integrity checks cost well below this. */
-const MAX_SLOWDOWN = 3;
+/**
+ * Allowed time relative to a bare pipe: file bytes move at close to native speed (owner,
+ * 2026-12-23). Measured at most 1.11; never loosen it (docs/testing.md "Timing tests").
+ */
+const MAX_SLOWDOWN = 1.5;
 /** Absolute ceiling, only so a broken machine fails instead of hanging. */
 const MAX_SECONDS_PER_GIB = 30;
 
@@ -202,7 +220,7 @@ describe("StreamTransport over forked processes", () => {
     const startedAt = performance.now();
     const stream = child.openStream();
     for (let index = 0; index * CHUNK < GIB; index += 1) {
-      await stream.write(Buffer.alloc(CHUNK, index % 251));
+      await stream.write(patternChunk(index));
     }
     await stream.end();
     const result = await received;

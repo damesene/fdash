@@ -95,8 +95,16 @@ export class StreamTransport implements MessageTransport {
       if (this.#disconnected) {
         return Promise.reject(new Error("Transport disconnected"));
       }
-      const headerFlushed = this.#out.write(encodeFrameHeader(id, length));
-      const flushed = payload === undefined ? headerFlushed : this.#out.write(payload);
+      const header = encodeFrameHeader(id, length);
+      if (payload === undefined) {
+        return this.#out.write(header) ? Promise.resolve() : this.#drained();
+      }
+      // Header and payload leave in one vectored write: written apart, the 8-byte header costs its
+      // own system call (a thread pool round trip on a file stream) while the pipe runs empty.
+      this.#out.cork();
+      this.#out.write(header);
+      const flushed = this.#out.write(payload);
+      this.#out.uncork();
       return flushed ? Promise.resolve() : this.#drained();
     };
     return {
