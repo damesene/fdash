@@ -17,8 +17,9 @@ import {
  * Partial files a job's worker announced by `stepStarted` whose step has not been reported done,
  * by step ref (brief 7.3, 7.4). Steps are reported in batches, usually after later steps started,
  * so a batch clears only the partial files of its own steps (P-1). Bounded by the worker's batch
- * size plus the running step. Only a partial file of this job in a root the plan writes to is ever
- * accepted, so a worker can never make the supervisor delete anything else.
+ * size plus the running step and the folders an operation tried to mark. Only a partial file of this
+ * job in a root the plan writes to is ever accepted, so a worker can never make the supervisor
+ * delete anything else.
  */
 export class AnnouncedPartials {
   readonly #job: Job;

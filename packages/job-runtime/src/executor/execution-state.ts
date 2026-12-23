@@ -3,6 +3,7 @@ import {
   type DomainError,
   domainError,
   type Entry,
+  type EntryName,
   err,
   type IntendedStep,
   type JobStep,
@@ -17,6 +18,7 @@ import {
   type VfsPath,
 } from "@fdash-app/domain";
 import { ConflictResolver } from "./conflict-resolver.ts";
+import { FolderMarkers } from "./folder-markers.ts";
 import { FolderViews } from "./folder-views.ts";
 import { ProgressTracker } from "./progress-tracker.ts";
 import { StepWindow } from "./step-window.ts";
@@ -34,6 +36,8 @@ export class ExecutionState {
   readonly window: StepWindow;
   /** Finds out when a source and a target folder are one folder behind two paths. */
   readonly views: FolderViews;
+  /** Marks the folder an operation writes into while its source is walked. */
+  readonly markers: FolderMarkers;
   readonly warnings: string[] = [];
   /** Operations whose folder could not be checked against its target in the scan phase. */
   readonly unmarked = new Set<number>();
@@ -45,6 +49,7 @@ export class ExecutionState {
     this.progress = new ProgressTracker(input.clock, (progress) => input.reporter.progress(progress));
     this.window = new StepWindow(this);
     this.views = new FolderViews(this);
+    this.markers = new FolderMarkers(this);
     this.conflicts = new ConflictResolver(this);
     this.names = new TargetNames({
       provider: (path) => this.provider(path),
@@ -113,7 +118,7 @@ export class ExecutionState {
   async ask(question: UserQuestion): Promise<Result<ConflictAnswer, DomainError>> {
     const ran = await this.window.run();
     if (!ran.ok) return ran;
-    return this.views.withoutMarker(async () => {
+    return this.markers.without(async () => {
       const answer = await this.input.reporter.ask(question);
       return answer === undefined ? err(domainError("CANCELLED", "The job was cancelled")) : ok(answer);
     });
@@ -137,10 +142,13 @@ export class ExecutionState {
     return partial === undefined ? { seq } : { seq, partial };
   }
 
-  /** A temporary file of step `ref` in `folder`, announced like the one of a step that writes. */
-  temporaryIn(ref: StepRef, folder: VfsPath): VfsPath {
-    this.#seq += 1;
-    const path = this.#partialIn(folder, this.#seq);
+  /**
+   * A temporary file of step `ref` in `folder`, announced like the one of a step that writes. `name`
+   * is that of an earlier one in another folder, to use it again.
+   */
+  temporaryIn(ref: StepRef, folder: VfsPath, name?: EntryName): VfsPath {
+    if (name === undefined) this.#seq += 1;
+    const path = name === undefined ? this.#partialIn(folder, this.#seq) : folder.child(name);
     this.input.reporter.stepStarted(ref, folder, path);
     return path;
   }

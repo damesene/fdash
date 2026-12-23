@@ -9,7 +9,7 @@ import {
   type VfsPath,
 } from "@fdash-app/domain";
 import type { ExecutionState } from "./execution-state.ts";
-import type { FolderMarker } from "./folder-views.ts";
+import type { FolderMarker } from "./folder-markers.ts";
 import { intoItself, type TargetFolders, type TransferMode, targetFoldersOf } from "./into-itself.ts";
 
 interface Totals {
@@ -122,8 +122,8 @@ interface TreeScan {
 /**
  * Scans the source folder of a whole operation with its target marked: the existing target folder
  * or, before it is made, its parent. So a folder that would take in its own copy is refused before
- * anything is made, also when nothing but the marker shows it. Where no marker can be made yet (an
- * earlier operation makes the parent), the operation scans again when it runs
+ * anything is made, also when nothing but the marker shows it. Where the parent takes no marker (an
+ * earlier operation makes it), the operation scans again when it runs
  * (`ExecutionState.unmarked`). `to`: see {@link scanTree}.
  */
 export async function scanIntoTarget(
@@ -134,11 +134,16 @@ export async function scanIntoTarget(
   to?: VfsPath,
 ): Promise<Result<void, DomainError>> {
   const existing = await state.stat(target);
-  const folder = existing.ok && existing.value.kind === "directory" ? target : target.parent();
+  const merged = existing.ok && existing.value.kind === "directory";
+  const folder = merged ? target : target.parent();
   const marked =
     folder === undefined || path.mount !== undefined
       ? undefined
-      : await state.views.mark(stepRef(tree.index, []), folder);
+      : await state.markers.mark({
+          operationIndex: tree.index,
+          folder,
+          ...(merged ? { mergedFrom: path } : {}),
+        });
   if (marked?.ok === false) state.unmarked.add(tree.index);
   if (marked?.ok !== true) return scanTree(state, tree, path, to);
   try {
@@ -185,12 +190,13 @@ export async function scanTree(
   totals.items += 1;
   if (entry.value.kind === "file" && tree.bytes) totals.bytes += entry.value.size ?? 0;
   if (entry.value.kind !== "directory") return ok();
-  const marked = (await tree.marker?.isIn(path)) ?? ok(false);
+  const marked = (await tree.marker?.isIn(path, relative)) ?? ok(false);
   if (!marked.ok) return marked;
   if (marked.value && tree.mode !== undefined) return err(intoItself(tree.mode, entry.value, to ?? path));
   const listing = await state.list(path);
   if (!listing.ok) return listing;
   for (const child of listing.value) {
+    if (state.markers.isMarker(child.name)) continue;
     const scanned = await scanTree(state, tree, child.path, target?.child(child.name), [
       ...relative,
       child.name,

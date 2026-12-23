@@ -1,4 +1,5 @@
 import {
+  chmodSync,
   existsSync,
   linkSync,
   mkdirSync,
@@ -33,6 +34,9 @@ import { createTempDir, type TempDir } from "../test-support/temp-dir.ts";
  */
 // biome-ignore lint/style/noProcessEnv: test-only, mounts need root and are made outside the test.
 const { FDASH_TEST_MOUNTED_ROOTS, FDASH_TEST_OVERLAY_ROOTS } = process.env;
+
+/** Windows has no folder modes, and root writes everywhere. */
+const CANNOT_CLOSE_FOLDERS = process.platform === "win32" || process.getuid?.() === 0;
 
 interface Overlap {
   readonly name: string;
@@ -162,6 +166,41 @@ describe.each(OVERLAPS)("jobs on $name", ({ make, sameNumbers }) => {
     expect(readFileSync(join(roots.all, "moved", "a.txt"), "utf8")).toBe("content");
     expect(readFileSync(join(roots.all, "moved", "s1", "e1.mkv"), "utf8")).toBe("episode");
   }, 60_000);
+
+  describe.skipIf(CANNOT_CLOSE_FOLDERS)("with a target folder that cannot be written", () => {
+    it("merges what goes into the folders below it", async () => {
+      for (const type of ["copy", "move"] as const) {
+        const target = join(folder(), type);
+        mkdirSync(join(target, "s1"), { recursive: true });
+        chmodSync(target, 0o555);
+        try {
+          const ended = await run([{ type, from: p("/all/media/show"), to: p(`/media/${type}`) }]);
+          expect([type, ended.status, ended.error?.code]).toEqual([type, "succeeded", undefined]);
+          expect(readdirSync(target)).toEqual(["s1"]);
+          expect(readdirSync(join(target, "s1"))).toEqual(["e1.mkv"]);
+          expect(existsSync(join(folder(), "show"))).toBe(type === "copy");
+        } finally {
+          chmodSync(target, 0o755);
+        }
+      }
+    }, 60_000);
+
+    it("still refuses a folder into itself before anything is made", async () => {
+      const target = join(folder(), "show", "into");
+      mkdirSync(join(target, "s1"), { recursive: true });
+      chmodSync(target, 0o555);
+      try {
+        for (const type of ["copy", "move"] as const) {
+          const ended = await run([{ type, from: p("/all/media/show"), to: p("/media/show/into") }]);
+          expect([type, ended.status, ended.error?.code]).toEqual([type, "failed", "CYCLE"]);
+        }
+        expect(readdirSync(join(target, "s1"))).toEqual([]);
+        expect(read("show", "s1", "e1.mkv")).toBe("episode");
+      } finally {
+        chmodSync(target, 0o755);
+      }
+    }, 60_000);
+  });
 
   it("moves a hard link onto another one of the same file without losing it", async () => {
     linkSync(join(folder(), "a.txt"), join(folder(), "show", "a.txt"));

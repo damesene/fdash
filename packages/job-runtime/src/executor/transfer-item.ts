@@ -11,7 +11,7 @@ import {
   type VfsPath,
 } from "@fdash-app/domain";
 import type { ExecutionState } from "./execution-state.ts";
-import type { FolderMarker } from "./folder-views.ts";
+import type { FolderMarker } from "./folder-markers.ts";
 import type { TargetFolders, TransferMode } from "./into-itself.ts";
 import type { Tally } from "./step-window.ts";
 
@@ -21,7 +21,7 @@ export interface Transfer {
   readonly index: number;
   readonly mode: TransferMode;
   readonly targetFolders: TargetFolders;
-  /** In the target folder of the whole operation while its contents go there. */
+  /** In the target folder of the whole operation (or below it) while its contents go there. */
   marker?: FolderMarker;
 }
 

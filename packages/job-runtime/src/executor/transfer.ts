@@ -121,7 +121,7 @@ async function transferDirectory(
     if (!folders.ok) return folders;
     for (const folder of folders.value) targetFolders.add(folder);
   }
-  const marked = (await work.marker?.isIn(entry.path)) ?? ok(false);
+  const marked = (await work.marker?.isIn(entry.path, item.relative)) ?? ok(false);
   if (!marked.ok) return marked;
   if (marked.value || (entry.identity !== undefined && targetFolders.has(entry.identity))) {
     return err(intoItself(mode, entry, to));
@@ -173,10 +173,14 @@ async function markTarget(
   target: VfsPath,
 ): Promise<Result<void, DomainError>> {
   if (item.from.mount !== undefined) return ok();
-  const marked = await work.state.views.mark(item.ref, target);
+  const marked = await work.state.markers.mark({
+    operationIndex: work.index,
+    folder: target,
+    mergedFrom: item.from,
+  });
   if (!marked.ok) return marked;
   work.marker = marked.value;
-  const same = await marked.value.isIn(entry.path);
+  const same = await marked.value.isIn(entry.path, item.relative);
   if (same.ok && !same.value) return ok();
   await marked.value.remove();
   return same.ok ? err(intoItself(work.mode, entry, target)) : same;
@@ -193,6 +197,7 @@ async function transferContents(
   if (!children.ok) return children;
   const tally: Tally = { partly: false };
   for (const child of children.value) {
+    if (state.markers.isMarker(child.name)) continue;
     const relative = [...item.relative, child.name];
     const moved = await transferItem(
       work,
@@ -207,6 +212,9 @@ async function transferContents(
     item.tally.partly = true;
     return ok();
   }
+  // No folder took the marker, so nothing shows that this one is not the target under another path.
+  const unproven = mode === "move" ? work.marker?.refusal() : undefined;
+  if (unproven !== undefined) return err(unproven);
   const whole = item.relative.length === 0;
   if (whole) await work.marker?.remove();
   if (mode === "move") {
