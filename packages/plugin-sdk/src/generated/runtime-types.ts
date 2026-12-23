@@ -62,6 +62,7 @@ export type OperationRequest = pluginRuntime.OperationRequest;
 export type OutputDecision = pluginRuntime.OutputDecision;
 export type OutputKind = pluginRuntime.OutputKind;
 export type PathSegment = pluginRuntime.PathSegment;
+export type PixelSize = pluginRuntime.PixelSize;
 export type Placeholder = pluginRuntime.Placeholder;
 export type Plan = pluginRuntime.Plan;
 export type PlanTemplate = pluginRuntime.PlanTemplate;

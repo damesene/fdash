@@ -11,6 +11,7 @@ const INFO = {
   format: "webp",
   width: 4,
   height: 2,
+  sourceSize: { width: 4000, height: 2000 },
   placeholder: { format: "thumbhash", value: "AQI=" },
 } as const;
 

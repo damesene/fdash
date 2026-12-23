@@ -70,6 +70,11 @@ export interface FrameConnection {
   post(message: unknown): void;
   /** The current values of the given `--fd-*` theme tokens where the frame is. */
   theme(names: readonly string[]): Record<string, string>;
+  /**
+   * The frame's longer edge in device pixels (its CSS size times the device pixel ratio), the size
+   * a viewer's rendition is asked for while the page loads (ADR-0034, viewer use); 0 unknown.
+   */
+  edgeInDevicePixels(): number;
   close(): void;
 }
 

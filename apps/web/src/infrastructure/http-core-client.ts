@@ -163,7 +163,9 @@ export class HttpCoreClient extends HttpPluginCalls implements CoreClient {
   }
 
   renditionUrl(token: string): string {
-    return `${this.#baseUrl}${API_PREFIX}${routes.renditionContent.path}${encodeQuery({ token })}`;
+    // Absolute like `pluginFileUrl`: a viewer page (an opaque origin) reads it too (ADR-0034).
+    const relative = `${this.#baseUrl}${API_PREFIX}${routes.renditionContent.path}${encodeQuery({ token })}`;
+    return this.#pageUrl === undefined ? relative : new URL(relative, this.#pageUrl).href;
   }
 
   pluginAssetUrl(pluginId: string, version: string, file: string): string {

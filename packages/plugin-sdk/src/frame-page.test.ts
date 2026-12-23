@@ -238,6 +238,50 @@ describe("connect", () => {
     await expect(outside).rejects.toBeInstanceOf(FrameCallError);
   });
 
+  it("asks for renditions only of an fdash offering them, the opened file's first from init", async () => {
+    const older = fakeWindow();
+    const connectingOlder = connect(older.view);
+    older.fromParent(INIT);
+    await expect((await connectingOlder).rendition(PATH, 1000)).resolves.toBeUndefined();
+    expect(older.sent).toHaveLength(1);
+
+    const page = fakeWindow();
+    const connecting = connect(page.view);
+    const preloaded = {
+      url: "http://fdash/api/v1/fs/rendition?token=t",
+      edge: 2048,
+      pixelSize: { width: 4000, height: 3000 },
+      placeholder: { format: "thumbhash", value: "AAAA" },
+    };
+    page.fromParent({ ...INIT, capabilities: ["frame.renditions"], rendition: preloaded });
+    const connected = await connecting;
+    // The size fdash chose while the frame loaded covers the ask: answered without a call.
+    await expect(connected.rendition(PATH, 1900)).resolves.toEqual(preloaded);
+    expect(page.sent).toHaveLength(1);
+    // Used once: the next ask is a call, its answer validated.
+    const asked = connected.rendition(PATH, 3000);
+    expect(page.sent.at(-1)).toEqual({
+      type: "rpc.call",
+      token: TOKEN,
+      id: 0,
+      method: "rendition.url",
+      params: { path: PATH, edge: 3000 },
+    });
+    page.fromParent({ type: "rpc.result", id: 0, result: { url: "u", edge: 2048, extra: 1 } });
+    await expect(asked).rejects.toBeInstanceOf(FrameCallError);
+  });
+
+  it("asks again when the preloaded rendition is smaller than the ask", async () => {
+    const page = fakeWindow();
+    const connecting = connect(page.view);
+    page.fromParent({ ...INIT, capabilities: ["frame.renditions"], rendition: { url: "u", edge: 512 } });
+    const connected = await connecting;
+    const asked = connected.rendition(PATH, 1500);
+    expect(page.sent.at(-1)).toMatchObject({ method: "rendition.url", params: { path: PATH, edge: 1500 } });
+    page.fromParent({ type: "rpc.result", id: 0, result: { url: "v", edge: 2048 } });
+    await expect(asked).resolves.toEqual({ url: "v", edge: 2048 });
+  });
+
   // Frame protocol 2 (M5-7): the token of the first init, on every call; a later init changes nothing.
   it("sends the token of the first init with every message after ready", async () => {
     const page = fakeWindow();

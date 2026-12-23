@@ -254,6 +254,7 @@ never reused.
 | `frame.v2`             | pages (viewers), frame protocol 2           |
 | `frame.v1`             | withdrawn: frame protocol 1, use `frame.v2` |
 | `frame.viewer.showing` | `page.showing(path)` in a viewer            |
+| `frame.renditions`     | `page.rendition(path, edge)` in a viewer    |
 | `forms`                | `actions.openForm` (SDK 0.5)                |
 | `columns`              | column values (SDK 0.5)                     |
 | `renditions`           | rendition handlers (thumbnails, previews)   |
@@ -276,10 +277,20 @@ renditions: {
   image: async (source, ask, ctx) => {
     const head = await source.read(0, 65_536); // read through fdash, any offset
     // ... decode, resize so the longer edge is at most ask.maxEdge, encode in ask.formats[0]
-    return { format: "webp", width, height, placeholder: { format: "thumbhash", value }, bytes };
+    return {
+      format: "webp",
+      width,
+      height,
+      sourceSize: { width: sourceWidth, height: sourceHeight }, // the image's own upright size
+      placeholder: { format: "thumbhash", value },
+      bytes,
+    };
   },
 },
 ```
+
+`sourceSize` is optional but worth giving: viewers size and zoom the picture by it before the
+original loads, and load the original only when it is larger than the rendition.
 
 fdash picks the size (buckets of 128, 256, 512, 1024 and 2048 pixels), renders one file at a time
 per plugin within `renditions.renderTimeoutSeconds`, caches the result by path, size, modification
@@ -498,6 +509,7 @@ page.onFile((next) => show(next)); // fdash shows another file in this page
 page.onFocus(() => element.focus());
 page.giveBackFocus();
 await page.showing(otherPath); // viewer moved to another file of its folder
+const shown = await page.rendition(file.path, 1920); // a smaller image of the file, or undefined
 await page.call("listDirectory", { path }); // also: stat, invokeCommand, openPath, showMessage
 ```
 
@@ -537,6 +549,19 @@ A viewer opens fast because fdash asks for the opened file's content URL while t
 hands it over with `init`: `page.fileUrl(page.file.path)` answers the first time without a round
 trip. Later calls (the URL expired, a read failed) ask fdash for a new one.
 
+An image viewer shows a large picture faster from a rendition (ADR-0034): list
+`frame.renditions` in `capabilities.uses` and call `page.rendition(path, edge)` with the longest
+edge the picture is drawn at in device pixels (CSS pixels times `devicePixelRatio`). The answer
+has, each when fdash has it, `url` (a capability URL of the rendition: immutable bytes, readable
+with `fetch` or `<img>`, the file's newest content), `edge` (the size fdash chose: its nearest
+size at least as large, at most 2048), `pixelSize` (the source image's own size) and
+`placeholder` (`{ format: "thumbhash", value }`, a ThumbHash in base64 to draw blurred at once).
+No `url` means fdash has no rendition of the file: show the original. fdash asks for the opened
+file's rendition at the frame's size while the page loads and hands it over with `init`, so the
+first call for it answers without a round trip when that size covers the ask. `page.rendition`
+resolves `undefined` on an fdash without the capability. Load the original (`fileUrl`) only when
+zoom draws more pixels than the rendition has, as the built-in image viewer does.
+
 A page never waits forever: a call fdash has not answered within 20 s
 (`FRAME_CALL_TIMEOUT_MS`) rejects with a `FrameCallError` (`IO_ERROR`), and fdash shows the
 viewer with Retry when the page has not connected within 15 s (its files did not load). When a
@@ -546,9 +571,9 @@ viewers do, rather than leaving "Loading…" on screen. Give your own reads a ti
 (`AbortSignal.timeout`).
 
 The calls (`FRAME_RPC`): `listDirectory`, `stat` and `file.url` (need `permissions.fs`),
-`invokeCommand` (the plugin's own commands), `openPath`, `showMessage`, and `viewer.showing`
+`invokeCommand` (the plugin's own commands), `openPath`, `showMessage`, `viewer.showing`
 (capability `frame.viewer.showing`; `page.showing` resolves `false` when fdash does not offer
-it). File content never travels in messages: read it from `fileUrl`, which stays valid for
+it) and `rendition.url` (capability `frame.renditions`, needs `permissions.fs`). File content never travels in messages: read it from `fileUrl`, which stays valid for
 `expiresInSeconds` (at most an hour). fdash passes its theme as `--fd-*` CSS custom properties
 (`--fd-fg`, `--fd-list-bg`, `--fd-font-sans`, ...) at start and on every change; give each a
 fallback so the page also works alone. The keys fdash owns (Escape closes a viewer, F3, tab

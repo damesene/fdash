@@ -42,11 +42,55 @@ export function writeProbeFiles(): void {
   writeFileSync(join(folder, "blob"), Buffer.from([0, 159, 146, 150, 0, 1, 2, 3]));
 }
 
+/** Photos for the image viewer's renditions (ADR-0034, viewer use): their own size, in pixels. */
+export const PHOTO_SIZE = { width: 2600, height: 1000 } as const;
+
+/**
+ * Three photo-sized pictures in `/work/photos` (`p1.png` to `p3.png`), larger than the largest
+ * rendition (2048) in pixels and in bytes (about 2 MB each, past what a rendition would weigh), so
+ * the viewer shows renditions first and loads an original only when zoom needs it.
+ */
+export function writePhotoFiles(): void {
+  const folder = join(WORK_ROOT, "photos");
+  rmSync(folder, { recursive: true, force: true });
+  mkdirSync(folder, { recursive: true });
+  for (const [index, name] of ["p1.png", "p2.png", "p3.png"].entries()) {
+    writeFileSync(join(folder, name), noisyPng(PHOTO_SIZE.width, PHOTO_SIZE.height, index + 1));
+  }
+}
+
+/**
+ * A PNG that compresses like a photo, not like a flat colour: a gradient with every fourth row of
+ * pseudo-random pixels (a fixed seed, so every run writes the same bytes).
+ */
+function noisyPng(width: number, height: number, seed: number): Buffer {
+  let state = seed * 2_654_435_761;
+  const random = () => {
+    state = (state * 1_103_515_245 + 12_345) >>> 0;
+    return state >>> 24;
+  };
+  const rows: Buffer[] = [];
+  for (let y = 0; y < height; y += 1) {
+    const row = Buffer.alloc(1 + width * 3);
+    for (let x = 0; x < width; x += 1) {
+      const shade = Math.round((x / width) * 200 + (y / height) * 55);
+      const pixel = y % 4 === 0 ? [random(), random(), random()] : [shade, 255 - shade, (seed * 60) % 256];
+      row.set(pixel, 1 + x * 3);
+    }
+    rows.push(row);
+  }
+  return pngOf(width, height, Buffer.concat(rows));
+}
+
 /** A PNG of one colour (8-bit RGB), written without an image library. */
 function png(width: number, height: number, [r, g, b]: readonly [number, number, number]): Buffer {
   const row = Buffer.alloc(1 + width * 3);
   for (let x = 0; x < width; x += 1) row.set([r, g, b], 1 + x * 3);
-  const pixels = Buffer.concat(Array.from({ length: height }, () => row));
+  return pngOf(width, height, Buffer.concat(Array.from({ length: height }, () => row)));
+}
+
+/** A PNG of 8-bit RGB rows, each led by its filter byte. */
+function pngOf(width: number, height: number, pixels: Buffer): Buffer {
   const header = Buffer.alloc(13);
   header.writeUInt32BE(width, 0);
   header.writeUInt32BE(height, 4);

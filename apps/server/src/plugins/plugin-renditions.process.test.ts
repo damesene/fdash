@@ -134,6 +134,8 @@ describe("renditions in real plugin processes", { timeout: 60_000 }, () => {
     expect(ascii(made.bytes ?? new Uint8Array(), 8, 12)).toBe("WEBP");
     const tall = await rendition(core, "drawing.png", 128);
     expect(tall.info).toMatchObject({ width: 64, height: 128 });
+    // The plugin reads the source's own size: viewers zoom by it (ADR-0034, viewer use).
+    expect(tall.info?.sourceSize).toEqual({ width: 300, height: 600 });
     expect(logged()).not.toContain("wasm-vips did not load; using the Squoosh codecs");
     const again = Date.now();
     expect((await rendition(core, "photo.jpg", 256)).bytes).toEqual(made.bytes);

@@ -13,6 +13,12 @@ export const RENDITION_FORMATS = ["webp", "jpeg", "png"] as const;
 
 export type RenditionFormat = (typeof RENDITION_FORMATS)[number];
 
+/** An image's size in pixels (a rendition's, or the source image's own). */
+export interface PixelSize {
+  readonly width: number;
+  readonly height: number;
+}
+
 /** Limits of making one rendition: input size and the time one plugin call may take. */
 export interface RenditionLimits {
   /** Files above this are not given to the plugin (a cached failure). */

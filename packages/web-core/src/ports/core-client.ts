@@ -225,7 +225,10 @@ export interface CoreClient {
   fileHints(
     request: RouteBody<typeof routes.fileHints>,
   ): Promise<ClientResult<RouteResponse<typeof routes.fileHints>>>;
-  /** The URL of a rendition a hint's token names (immutable: it changes with the file). */
+  /**
+   * The URL of a rendition a hint's token names (immutable: it changes with the file); absolute,
+   * as viewer pages read it too (ADR-0034, viewer use).
+   */
   renditionUrl(token: string): string;
   /** Closes a plugin form unanswered. */
   cancelPluginForm(pluginId: string, formId: string): Promise<ClientResult<null>>;
