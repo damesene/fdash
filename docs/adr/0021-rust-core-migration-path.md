@@ -57,3 +57,23 @@ the core. The web client, plugins, plugin host and e2e suite stay unchanged.
   that breaks one needs its own ADR.
 - No cost now beyond that discipline. If resource use becomes a problem, measure first (memory per
   process, job throughput) and start with step 1.
+
+## Amendment 2026-12-23: plugin code under a Rust core (owner discussion, nothing started)
+
+If the core is ever rewritten, JavaScript plugins keep working this way, in this order:
+
+1. **First:** the existing Node plugin host stays a separate process behind `MessageTransport`; no
+   plugin changes. Node then remains in the image only for the plugin host.
+2. **Target:** JavaScript plugins become WebAssembly components at the plugin's own build. The
+   SDK and `templates/plugin` build turns the bundled TypeScript into `dist/server.wasm` against the
+   same WIT (ComponentizeJS or a successor), so authors keep writing TypeScript and the core runs
+   one Wasm runtime for every plugin. Compute-heavy plugins (renditions) are written in Rust
+   instead, since Wasm cannot host the wasm-vips build.
+3. **Rejected by the owner:** the core compiling JavaScript plugins to components at install time.
+   It would ship a compiler and a JavaScript engine in the core (today's tools need Node), surface
+   build errors to users instead of authors, and run code the author never tested. Old JavaScript
+   plugins are bridged by option 1 instead.
+
+Also considered: embedding V8 through `deno_core` in a Rust plugin host (fast, but V8 in the image,
+an often changing API and no stronger isolation than a process), QuickJS (small, no JIT, no
+WebAssembly) and Boa (not mature enough).
