@@ -233,7 +233,7 @@ export async function probeWritableRoot(osPath: string): Promise<ProbedCapabilit
     }
     result.nameRules = await probeNameRules(dir);
   } finally {
-    await rm(dir, { recursive: true, force: true }).catch(() => undefined);
+    await rm(dir, { recursive: true, force: true, maxRetries: 3 }).catch(() => undefined);
   }
   return result;
 }
