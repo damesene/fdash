@@ -1,3 +1,4 @@
+import { spawn as spawnProcess } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -146,6 +147,28 @@ describe("ForkProcessLauncher (probe)", () => {
     parent.kill("SIGKILL");
     await waitFor(() => !isAlive(workerPid), 5000);
   });
+
+  // Only Windows opens a console for a child whose parent has none.
+  it.skipIf(process.platform !== "win32")(
+    "opens no console window when the parent has no console",
+    { timeout: 30_000 },
+    async () => {
+      const report = await new Promise<string>((resolve, reject) => {
+        // `detached` starts it without a console.
+        const parent = spawnProcess(process.execPath, [join(fixtures, "console-less-parent.mjs")], {
+          detached: true,
+          stdio: ["ignore", "pipe", "inherit"],
+        });
+        let stdout = "";
+        parent.stdout.on("data", (chunk: Buffer) => {
+          stdout += chunk.toString("utf8");
+        });
+        parent.once("error", reject);
+        parent.once("close", () => resolve(stdout));
+      });
+      expect(JSON.parse(report)).toEqual({ kind: "ConsoleWindowClass", visible: false });
+    },
+  );
 
   it("reports an exit listener registered after the exit immediately", async () => {
     const child = spawn("echo-child.mjs");
