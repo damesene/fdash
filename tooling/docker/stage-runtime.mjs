@@ -11,6 +11,7 @@
 // tooling/desktop/stage-desktop.mjs): its core process runs this core.
 //
 // Usage: node tooling/docker/stage-runtime.mjs <target> [--with <app folder>]...
+import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 
@@ -113,4 +114,9 @@ for (const plugin of readdirSync(join(repo, "plugins"))) {
   }
 }
 
+// pnpm's hoisted links to workspace packages outside the runtime closure point nowhere here;
+// electron-builder on Windows fails on such a junction, so none may ship.
+execFileSync(process.execPath, [join(repo, "tooling/release/src/cli.ts"), "prune-links", target], {
+  stdio: "inherit",
+});
 console.log(`Staged ${staged.join(", ")}, apps/web/dist and the built-in plugins into ${target}`);
