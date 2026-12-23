@@ -174,7 +174,52 @@ Where phase 1 differs from the text above, and why:
   (ADR-0031): the row's picture replaces its icon inside ui-kit `FileList`, which has no extension
   point for row decorations; the setting is the switch.
 - **Viewer use is not built** in phase 1: it needs a frame call that was being changed at the same
-  time (open, see STATUS).
+  time. Built afterwards: see "Amendment: viewer use, as built".
+
+## Amendment: viewer use, as built (owner 2026-12-22, STATUS queue item 7 (b))
+
+The image viewer shows a large rendition first, phones above all:
+
+- **Frame protocol.** A new frame call `rendition.url` (`{ path, edge }` with `edge` the longest
+  edge the page draws, in device pixels) answers `{ url?, edge?, pixelSize?, placeholder? }`
+  (contracts `FrameRenditionSchema`). It is a capability, `frame.renditions`, that the host lists
+  in `init.capabilities` and a page declares in its manifest's `capabilities.uses`; the web app
+  reads it from the plugin DTO's new `capabilities` (API 5.5.0). It needs `permissions.fs`, never
+  makes a rendition (reading `url` does) and the page never builds a URL: `url` is the core's
+  capability URL (absolute `CoreClient.renditionUrl`). No `url`: no rendition plugin covers the
+  file or it failed, the page shows the original. The protocol stays version 2: the addition is
+  a capability (ADR-0020), and `init` gains the optional `rendition`.
+- **At once, no extra request.** A viewer's `FrameHost` asks for the opened file's rendition at
+  the frame's size (`FrameConnection.edgeInDevicePixels`) while the frame loads, beside its
+  content URL; `init.rendition` carries the answer when it came by `ready`, else it answers the
+  page's first `rendition.url` for the file when its size covers the ask (the SDK does the same
+  with `init.rendition`). So the placeholder and the source's size arrive with `init`.
+- **Placeholder and size from any bucket.** `POST /fs/hints` now gives `ready` and `available`
+  the placeholder and the source's pixel size of the file's cached renditions at any bucket
+  (`cachedFacts`), so a viewer asking for 2048 gets the placeholder the list's 128 thumbnail
+  brought. The plugin reports the source's upright size (WIT `rendition.source-size`, optional;
+  the SDK's `RenditionImage.sourceSize`); the cache index stores it (index version 2, a cache, so
+  the old index is dropped). Without it, a rendition smaller than its bucket is the whole image
+  (never enlarged), so its size is the source's. Nothing is cached when the list had thumbnails
+  off and the file was never shown: then no placeholder shows, and the page asks again for the
+  size once the rendition is made.
+- **What loads.** The page asks for the fitted size (the stage's longer edge times
+  `devicePixelRatio` while the source's size is unknown, else the fitted picture's); the core
+  rounds up to its buckets. The original instead, at once, when the page cannot gain: no
+  rendition, or the source not larger than the bucket (by pixel size), or, with the pixel size
+  unknown, a file no larger than a rendition's estimated bytes (`edge² × 0.75 × 0.25 B`: WebP of
+  a photo at quality 80 is one to two bits per pixel; 786 KB at 2048). The opened file's size
+  comes from `stat` only in that last case. The original later, when zoom draws more device
+  pixels than the rendition has (Actual size on any screen; on a phone at 2.6 sooner), decoded
+  off screen and swapped into the same layout box. A format the browser cannot draw uses the
+  rendition always (no such format is covered yet: the renditions plugin decodes JPEG, PNG and
+  WebP only).
+- **Ahead.** After the shown picture is drawn, the next and previous images' renditions are asked
+  for and fetched into a store of at most three (shown, next, previous; object URLs of the
+  bytes); stepping on cancels the fetches no longer next to the shown image (`AbortController`).
+- **Versions.** API 5.5.0 (hint `pixelSize`, plugin DTO `capabilities`), WIT and SDK stay 0.5.0
+  (unpublished; the frame call is announced by its capability and the record field is optional),
+  image viewer 1.3.0, renditions plugin 1.1.0.
 
 ## Alternatives considered
 

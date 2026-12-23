@@ -58,6 +58,11 @@ export async function callRendition(
     if (format === undefined || !call.formats.includes(format)) return invalid(`format ${rendition.format}`);
     const dimension = (value: number) => Number.isInteger(value) && value >= 1 && value <= MAX_DIMENSION;
     if (!dimension(rendition.width) || !dimension(rendition.height)) return invalid("dimensions");
+    const { sourceSize } = rendition;
+    // Any size up to the dimension limit: the plugin read it from the file, the core only passes it on.
+    if (sourceSize !== undefined && (!dimension(sourceSize.width) || !dimension(sourceSize.height))) {
+      return invalid("source size");
+    }
     const placeholder = rendition.placeholder;
     if (
       placeholder !== undefined &&
@@ -69,6 +74,9 @@ export async function callRendition(
       format,
       width: rendition.width,
       height: rendition.height,
+      ...(sourceSize === undefined
+        ? {}
+        : { sourceSize: { width: sourceSize.width, height: sourceSize.height } }),
       ...(placeholder === undefined
         ? {}
         : { placeholder: { format: placeholder.format, value: placeholder.value } }),

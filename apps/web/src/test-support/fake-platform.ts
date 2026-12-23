@@ -35,6 +35,7 @@ export function fakePlatform(overrides: Partial<Platform> = {}) {
       token: "fake-frame-token-0123456789",
       post: () => undefined,
       theme: () => ({}),
+      edgeInDevicePixels: () => 0,
       close: () => undefined,
     }),
     ...overrides,

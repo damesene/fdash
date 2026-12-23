@@ -13,6 +13,7 @@ export {
   type FrameKeyEvent,
   type FrameMessageEvent,
   type FramePage,
+  type FrameRendition,
   type FrameWindow,
 } from "./frame-page.ts";
 export { PLUGIN_API_VERSION } from "./version.ts";

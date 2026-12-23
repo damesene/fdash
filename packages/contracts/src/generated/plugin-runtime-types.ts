@@ -422,10 +422,21 @@ export interface Placeholder {
   value: string;
 }
 
+/** A size in pixels. */
+export interface PixelSize {
+  width: number;
+  height: number;
+}
+
 export interface Rendition {
   format: RasterFormat;
   width: number;
   height: number;
+  /**
+   * The source image's own size, when the plugin read it (the viewer zooms by it and loads the
+   * original only when it is larger than the rendition).
+   */
+  sourceSize?: PixelSize | undefined;
   placeholder?: Placeholder | undefined;
   /** The image bytes on a stream the plugin opened with `bytes.open` for this call. */
   bytes: StreamId;

@@ -96,14 +96,40 @@
       #notice {
         color: var(--fd-fg, CanvasText);
       }
-      img {
+      /*
+       * One layout box per image (sized by the zoom), whatever is drawn in it: the blurred
+       * placeholder first, then the rendition, then the original in the same box, so a sharper
+       * image replaces a softer one without moving (ADR-0034, viewer use).
+       */
+      #picture {
         margin: auto;
         flex: none;
+        position: relative;
+        overflow: hidden;
         width: var(--image-width, auto);
         height: var(--image-height, auto);
+      }
+      #picture img {
+        display: block;
+        width: 100%;
+        height: 100%;
         image-rendering: auto;
       }
-      img.pixels {
+      #placeholder[hidden] {
+        display: none;
+      }
+      /* The image keeps its layout while it loads (an SVG decodes only in layout), unseen. */
+      #image.pending {
+        visibility: hidden;
+      }
+      #placeholder {
+        position: absolute;
+        inset: 0;
+        /* The tiny ThumbHash image, blurred and slightly enlarged so its soft edges stay inside. */
+        filter: blur(8px);
+        transform: scale(1.05);
+      }
+      #image.pixels {
         image-rendering: pixelated;
       }
     </style>
@@ -127,8 +153,11 @@
       <button id="retry" type="button" hidden>Retry</button>
     </header>
     <!-- biome-ignore lint/a11y/noNoninteractiveTabindex: the picture area takes the focus so the keyboard scrolls it and steps through the images (WCAG scrollable-region-focusable). -->
-    <main id="stage" tabindex="0">
-      <img id="image" alt="" draggable="false" />
+    <main id="stage" tabindex="0" aria-busy="true">
+      <div id="picture">
+        <img id="placeholder" alt="" aria-hidden="true" data-testid="image-placeholder" draggable="false" hidden />
+        <img id="image" class="pending" alt="" draggable="false" />
+      </div>
     </main>
   </body>
 </html>

@@ -1,4 +1,4 @@
-import type { DomainError, RenditionFormat, Result } from "@fdash-app/domain";
+import type { DomainError, PixelSize, RenditionFormat, Result } from "@fdash-app/domain";
 import type { ByteSource } from "./vfs-provider.ts";
 
 /** What a rendition is, without its bytes (ADR-0034). */
@@ -6,6 +6,11 @@ export interface RenditionInfo {
   readonly format: RenditionFormat;
   readonly width: number;
   readonly height: number;
+  /**
+   * The source image's own size, when the plugin reported it: viewers zoom by it and load the
+   * original only when it is larger than the rendition (ADR-0034, viewer use).
+   */
+  readonly sourceSize?: PixelSize;
   /** A placeholder the plugin computed from the small image (`thumbhash`, base64). */
   readonly placeholder?: { readonly format: string; readonly value: string };
 }

@@ -7,7 +7,14 @@ const TOKEN = "page-token-0123456789abcdef";
 /** Another file than the one the viewer opened on (whose URL the host asked for at its start). */
 const OTHER = { rootId: "media", segments: ["b.txt"] };
 
-function setup(readsFiles = true, slot: "viewer" | "sidePanel" = "viewer") {
+const RENDITION = {
+  url: "https://files/api/v1/fs/rendition?token=r",
+  edge: 2048,
+  pixelSize: { width: 4000, height: 3000 },
+  placeholder: { format: "thumbhash", value: "1QcSHQRnh493V4dIh4eXh1h4kJUI" },
+};
+
+function setup(readsFiles = true, slot: "viewer" | "sidePanel" = "viewer", renditionEdge?: number) {
   const posted: HostToFrame[] = [];
   const keys: string[] = [];
   const called: string[] = [];
@@ -24,6 +31,7 @@ function setup(readsFiles = true, slot: "viewer" | "sidePanel" = "viewer") {
     openPath: answer("openPath", null),
     showMessage: answer("showMessage", null),
     showing: answer("showing", null),
+    rendition: answer("rendition", RENDITION),
   };
   const host = new FrameHost({
     token: TOKEN,
@@ -36,6 +44,7 @@ function setup(readsFiles = true, slot: "viewer" | "sidePanel" = "viewer") {
       file: { path: PATH, displayName: "a.txt", size: 5 },
     },
     readsFiles,
+    ...(renditionEdge === undefined ? {} : { renditionEdge }),
     calls,
     post: (message) => posted.push(message),
     onKey: (chord) => keys.push(chord),
@@ -74,7 +83,7 @@ describe("FrameHost", () => {
         locale: "en",
         appKeys: ["Escape", "F3"],
         file: { path: PATH, displayName: "a.txt", size: 5 },
-        capabilities: ["frame.viewer.showing"],
+        capabilities: ["frame.viewer.showing", "frame.renditions"],
       },
     ]);
     host.theme({ "--fd-bg": "#000" });
@@ -117,6 +126,66 @@ describe("FrameHost", () => {
     // Another file is asked for; the opened one comes from the request made at the start.
     expect(called).toEqual(["fileUrl"]);
     expect(posted.map((message) => message.type === "rpc.result" && message.id).sort()).toEqual([2, 3]);
+  });
+
+  it("asks for the viewer's rendition at the frame's size while it loads and sends it in init", async () => {
+    const { host, posted, called, prefetched, settle } = setup(true, "viewer", 1920);
+    expect(prefetched).toEqual(["fileUrl", "rendition"]);
+    await settle();
+    host.receive({ type: "ready", protocolVersion: 2 });
+    expect(posted[0]).toMatchObject({ type: "init", rendition: RENDITION });
+    // Used once: the page's own call reaches the core.
+    posted.length = 0;
+    host.receive({
+      type: "rpc.call",
+      token: TOKEN,
+      id: 1,
+      method: "rendition.url",
+      params: { path: PATH, edge: 1000 },
+    });
+    await settle();
+    expect(called).toEqual(["rendition"]);
+    expect(posted).toEqual([{ type: "rpc.result", id: 1, result: RENDITION }]);
+  });
+
+  it("answers the page's first rendition.url from the prefetch when its size covers the ask", async () => {
+    const covered = setup(true, "viewer", 1920);
+    covered.ready();
+    const ask = (edge: number) => ({
+      type: "rpc.call",
+      token: TOKEN,
+      id: edge,
+      method: "rendition.url",
+      params: { path: PATH, edge },
+    });
+    covered.host.receive(ask(1500));
+    await covered.settle();
+    expect(covered.called).toEqual([]);
+    expect(covered.posted).toEqual([{ type: "rpc.result", id: 1500, result: RENDITION }]);
+
+    // Asked larger than the prefetched size (a 4K screen's stage): the core is asked.
+    const larger = setup(true, "viewer", 1920);
+    larger.ready();
+    larger.host.receive(ask(3000));
+    await larger.settle();
+    expect(larger.called).toEqual(["rendition"]);
+  });
+
+  it("asks for no rendition unless the plugin uses frame.renditions, and none without file access", async () => {
+    expect(setup(true, "viewer").prefetched).toEqual(["fileUrl"]);
+    expect(setup(true, "sidePanel", 1920).prefetched).toEqual([]);
+    const { host, posted, called, settle, ready } = setup(false, "viewer", 1920);
+    ready();
+    host.receive({
+      type: "rpc.call",
+      token: TOKEN,
+      id: 4,
+      method: "rendition.url",
+      params: { path: PATH, edge: 1000 },
+    });
+    await settle();
+    expect(called).toEqual([]);
+    expect(posted).toMatchObject([{ type: "rpc.error", id: 4, error: { code: "PERMISSION_DENIED" } }]);
   });
 
   it("asks for no content URL for a page that may not read files or is not a viewer", () => {

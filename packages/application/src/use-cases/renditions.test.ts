@@ -201,6 +201,38 @@ describe("GetFileHints", () => {
     });
   });
 
+  it("gives a viewer's larger size the placeholder and source size of the list's thumbnail", async () => {
+    const { hints, read } = await setup(() => ({
+      ...rendition(),
+      sourceSize: { width: 4000, height: 3000 },
+    }));
+    const ask = async (edge: number) =>
+      unwrap(await hints.execute(OWNER_IDENTITY, [{ path: p("/media/a.png"), rendition: true }], edge))[0]
+        ?.rendition;
+    const thumbnail = await ask(128);
+    unwrap(await read.execute(thumbnail !== undefined && "token" in thumbnail ? thumbnail.token : ""));
+    // Nothing is made at 2048 yet, but the thumbnail's placeholder and the photo's size are known.
+    expect(await ask(1900)).toMatchObject({
+      state: "available",
+      edge: 2048,
+      placeholder: { format: "thumbhash", value: "AAAA" },
+      pixelSize: { width: 4000, height: 3000 },
+    });
+  });
+
+  it("takes a rendition smaller than its bucket as the source's size when the plugin did not say", async () => {
+    const { hints, read } = await setup(() => ({ ...rendition(false), width: 300, height: 200 }));
+    const ask = async (edge: number) =>
+      unwrap(await hints.execute(OWNER_IDENTITY, [{ path: p("/media/a.png"), rendition: true }], edge))[0]
+        ?.rendition;
+    const shown = await ask(1000);
+    expect(shown).not.toHaveProperty("pixelSize");
+    unwrap(await read.execute(shown !== undefined && "token" in shown ? shown.token : ""));
+    // Asked 1024, made 300 x 200: a rendition is never enlarged, so that is the whole image.
+    expect(await ask(1000)).toMatchObject({ state: "ready", pixelSize: { width: 300, height: 200 } });
+    expect(await ask(2000)).toMatchObject({ state: "available", pixelSize: { width: 300, height: 200 } });
+  });
+
   it("answers none for files no rendition plugin covers, and a probed type rules out the extension", async () => {
     const { hints } = await setup(undefined, [
       {

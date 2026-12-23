@@ -136,11 +136,18 @@ export const GUEST_COMPONENT_TYPES: Readonly<Record<string, ComponentTypeBody>> 
       ["value", "string"],
     ],
   },
+  PixelSize: {
+    record: [
+      ["width", "int"],
+      ["height", "int"],
+    ],
+  },
   Rendition: {
     record: [
       ["format", { ref: "RasterFormat" }],
       ["width", "int"],
       ["height", "int"],
+      ["sourceSize", { option: { ref: "PixelSize" } }],
       ["placeholder", { option: { ref: "Placeholder" } }],
       ["bytes", "int"],
     ],

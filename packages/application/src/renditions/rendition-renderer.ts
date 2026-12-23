@@ -164,6 +164,7 @@ export class RenditionRenderer {
       format: rest.format,
       width: rest.width,
       height: rest.height,
+      ...(rest.sourceSize === undefined ? {} : { sourceSize: rest.sourceSize }),
       ...(rest.placeholder === undefined ? {} : { placeholder: rest.placeholder }),
     };
     const stored = await this.#deps.cache.store(key, info, collected.value);

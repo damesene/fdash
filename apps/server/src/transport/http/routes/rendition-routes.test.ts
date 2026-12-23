@@ -116,6 +116,8 @@ describe("rendition routes", () => {
       token: tokenOf(hint),
       edge: 128,
       placeholder: { format: "thumbhash", value: "AQI=" },
+      // Smaller than its bucket, so the rendition is the whole image at its own size.
+      pixelSize: { width: 4, height: 3 },
     });
   });
 

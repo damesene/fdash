@@ -45,6 +45,9 @@ export const PLUGIN_CAPABILITIES = [
   // only in a host the core starts with `--allow-worker`, which it grants by its own allowlist of
   // built-in plugin ids and package digests, never because a manifest asks.
   "wasm.threads",
+  // ADR-0034 viewer use (API 5.5.0): a viewer page asks for renditions of the files it shows
+  // (frame call `rendition.url`); fdash asks for the shown file's one while the page loads.
+  "frame.renditions",
 ] as const;
 
 /**

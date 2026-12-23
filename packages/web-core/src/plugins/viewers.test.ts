@@ -107,6 +107,7 @@ describe("viewersFor", () => {
       pluginVersion: "1.0.0",
       page: "ui/index.html",
       readsFiles: false,
+      renditions: false,
     });
   });
 });

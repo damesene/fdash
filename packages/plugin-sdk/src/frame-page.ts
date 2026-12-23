@@ -13,6 +13,11 @@ import {
 type Init = Extract<HostToFrame, { type: "init" }>;
 /** The file a viewer shows: its path, display name and, when known, size and MIME type. */
 export type FrameFile = NonNullable<Init["file"]>;
+/**
+ * A rendition of a file (capability `frame.renditions`): its URL and size bucket, the source
+ * image's pixel size and a placeholder, each when fdash has it; no `url` means "show the original".
+ */
+export type FrameRendition = NonNullable<Init["rendition"]>;
 // The schemas have no transforms: what a call sends is what fdash parses.
 type Params<M extends FrameRpcMethod> = ReturnType<(typeof FRAME_RPC)[M]["params"]["parse"]>;
 type Result<M extends FrameRpcMethod> = ReturnType<(typeof FRAME_RPC)[M]["result"]["parse"]>;
@@ -98,6 +103,15 @@ export interface FramePage {
    * {@link FrameCallError} for a file outside the folder the viewer was opened in.
    */
   showing(path: FrameFile["path"]): Promise<boolean>;
+  /**
+   * A rendition of an image file for showing it `edge` device pixels long (CSS pixels times
+   * `devicePixelRatio`); fdash picks the nearest size it makes (`edge` of the answer). Resolves to
+   * `undefined` without asking when fdash does not offer it (capability `frame.renditions`, also
+   * to be listed in the manifest's `capabilities.uses`). The first call for the file a viewer
+   * opened on answers at once with the rendition fdash sent in `init` when its size covers `edge`.
+   * Needs `permissions.fs: "read"`.
+   */
+  rendition(path: FrameFile["path"], edge: number): Promise<FrameRendition | undefined>;
   /** Called when fdash shows another file in this page. */
   onFile(listener: (file: FrameFile) => void): void;
   /** Called when fdash hands the focus to the page. */
@@ -233,6 +247,11 @@ export function connect(view: FrameWindow): Promise<FramePage> {
             url: init.fileUrl,
             until: Date.now() + init.fileUrl.expiresInSeconds * 1000,
           };
+    // The opened file's rendition fdash sent with `init`, for the first `rendition` call of it.
+    let preloadedRendition =
+      init.rendition === undefined || init.file === undefined
+        ? undefined
+        : { path: JSON.stringify(init.file.path), rendition: init.rendition };
     return {
       pluginId: init.pluginId,
       slot: init.slot,
@@ -252,6 +271,17 @@ export function connect(view: FrameWindow): Promise<FramePage> {
         if (!capabilities.includes(FRAME_CALL_CAPABILITIES["viewer.showing"])) return false;
         await call("viewer.showing", { path });
         return true;
+      },
+      rendition: async (path, edge) => {
+        if (!capabilities.includes(FRAME_CALL_CAPABILITIES["rendition.url"])) return undefined;
+        const ready = preloadedRendition;
+        if (ready !== undefined && ready.path === JSON.stringify(path)) {
+          preloadedRendition = undefined;
+          // Without a URL there is none at any size; with one, its size must cover the ask.
+          const { url, edge: made } = ready.rendition;
+          if (url === undefined || (made !== undefined && made >= edge)) return ready.rendition;
+        }
+        return call("rendition.url", { path, edge });
       },
       onFile: (listener) => fileListeners.push(listener),
       onFocus: (listener) => focusListeners.push(listener),

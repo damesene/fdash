@@ -14,9 +14,15 @@ export const PlaceholderSchema = z.object({
   value: z.string().min(1).max(256),
 });
 
+/** An image's size in pixels. */
+export const PixelSizeSchema = z.object({
+  width: z.int().positive().max(65_535),
+  height: z.int().positive().max(65_535),
+});
+
 /**
  * What the core knows of a file's rendition at the requested size:
- * - `ready`: made and cached; `placeholder` when the plugin gave one;
+ * - `ready`: made and cached;
  * - `available`: a rendition plugin covers the file; reading `token` makes it (and caches it);
  * - `failed`: the plugin could not make it (a broken or too large file); remembered until the file
  *   or the plugin changes, so the type icon stays;
@@ -27,7 +33,16 @@ export const PlaceholderSchema = z.object({
 export const RenditionHintSchema = z.object({
   state: z.enum(["ready", "available", "failed", "none"]),
   token: z.string().min(1).max(4096).optional(),
+  /**
+   * With `ready` or `available`: a placeholder from a rendition of the file at any size the core
+   * holds (the list's thumbnail brings one a viewer can show at once), when the plugin gave one.
+   */
   placeholder: PlaceholderSchema.optional(),
+  /**
+   * With `ready` or `available` (API 5.5.0): the source image's own size, when a cached rendition
+   * of the file tells it; a viewer zooms by it and loads the original only when it is larger.
+   */
+  pixelSize: PixelSizeSchema.optional(),
   /** The size bucket the core chose (its `RenditionSizePolicy`), absent with `none`. */
   edge: z.int().positive().optional(),
 });
@@ -90,5 +105,6 @@ export const renditionRoutes = {
 } as const satisfies Record<string, RouteContract>;
 
 export type PlaceholderDto = z.infer<typeof PlaceholderSchema>;
+export type PixelSizeDto = z.infer<typeof PixelSizeSchema>;
 export type RenditionHintDto = z.infer<typeof RenditionHintSchema>;
 export type FileHintDto = z.infer<typeof FileHintSchema>;

@@ -20,8 +20,11 @@ import {
 } from "@fdash-app/domain";
 import { SqliteDatabase } from "../persistence/sqlite/sqlite-database.ts";
 
-/** Version of the index's table; another version is discarded (it is a cache). */
-const INDEX_VERSION = 1;
+/**
+ * Version of the index's table; another version is discarded (it is a cache). 2: the source
+ * image's size (`source_width`, `source_height`).
+ */
+const INDEX_VERSION = 2;
 /** Remembered failures kept at most; the oldest go first. */
 const MAX_FAILURES = 100_000;
 /** A read refreshes an entry's use time at most this often, so serving does not write each time. */
@@ -42,6 +45,8 @@ interface Row {
   readonly format: string | null;
   readonly width: number | null;
   readonly height: number | null;
+  readonly source_width: number | null;
+  readonly source_height: number | null;
   readonly placeholder_format: string | null;
   readonly placeholder_value: string | null;
   readonly bytes: number;
@@ -81,6 +86,8 @@ export class FsRenditionCache implements RenditionCache {
         format TEXT,
         width INTEGER,
         height INTEGER,
+        source_width INTEGER,
+        source_height INTEGER,
         placeholder_format TEXT,
         placeholder_value TEXT,
         bytes INTEGER NOT NULL,
@@ -149,14 +156,17 @@ export class FsRenditionCache implements RenditionCache {
     this.#db.connection
       .prepare(
         `INSERT OR REPLACE INTO renditions
-           (key, kind, format, width, height, placeholder_format, placeholder_value, bytes, reason, used_at)
-         VALUES (?, 'ready', ?, ?, ?, ?, ?, ?, NULL, ?)`,
+           (key, kind, format, width, height, source_width, source_height, placeholder_format,
+            placeholder_value, bytes, reason, used_at)
+         VALUES (?, 'ready', ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)`,
       )
       .run(
         key,
         info.format,
         info.width,
         info.height,
+        info.sourceSize?.width ?? null,
+        info.sourceSize?.height ?? null,
         info.placeholder?.format ?? null,
         info.placeholder?.value ?? null,
         bytes.length,
@@ -231,6 +241,9 @@ function entryOf(row: Row): CachedRendition | undefined {
     format,
     width: row.width ?? 0,
     height: row.height ?? 0,
+    ...(row.source_width === null || row.source_height === null
+      ? {}
+      : { sourceSize: { width: row.source_width, height: row.source_height } }),
     ...(row.placeholder_format === null || row.placeholder_value === null
       ? {}
       : { placeholder: { format: row.placeholder_format, value: row.placeholder_value } }),

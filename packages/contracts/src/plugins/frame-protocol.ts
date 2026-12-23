@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { ErrorBodySchema, VfsPathSchema } from "../common.ts";
 import { DirectoryListingSchema, EntrySchema } from "../entries.ts";
+import { PixelSizeSchema, PlaceholderSchema } from "../http/rendition-routes.ts";
 import { KeyChordSchema } from "./manifest.ts";
 
 /**
@@ -61,6 +62,23 @@ export const FrameFileSchema = z.object({
   mimeType: z.string().optional(),
 });
 
+/**
+ * A rendition of a file for a viewer page (capability `frame.renditions`, ADR-0034 viewer use):
+ * a smaller image the page shows instead of the original until zoom needs more pixels. `url` is a
+ * capability URL of the rendition (immutable bytes, readable without cookies, changes with the
+ * file); absent when no rendition plugin covers the file or it could not make one: the page
+ * shows the original. `edge` is the longest edge of the size fdash chose for the asked one (its
+ * size buckets), with `url`; the image may be smaller, never enlarged. `pixelSize` is the source
+ * image's own size and `placeholder` an image to show at once (`thumbhash`, base64), when fdash
+ * holds them.
+ */
+export const FrameRenditionSchema = z.strictObject({
+  url: z.string().min(1).optional(),
+  edge: z.int().positive().optional(),
+  pixelSize: PixelSizeSchema.optional(),
+  placeholder: PlaceholderSchema.optional(),
+});
+
 /** Core calls a plugin page may make: params and result of each, validated on both sides. */
 export const FRAME_RPC = {
   listDirectory: {
@@ -96,6 +114,16 @@ export const FRAME_RPC = {
    * panel's cursor on it; any other path is refused (`PERMISSION_DENIED`).
    */
   "viewer.showing": { params: z.strictObject({ path: VfsPathSchema }), result: z.null() },
+  /**
+   * A rendition of a file the page may read, for an image shown `edge` device pixels long (its
+   * CSS size times `devicePixelRatio`); fdash picks the nearest size it makes (capability
+   * `frame.renditions`, ADR-0034 viewer use). Needs `permissions.fs: "read"`. Never makes the
+   * rendition itself: reading `url` does.
+   */
+  "rendition.url": {
+    params: z.strictObject({ path: VfsPathSchema, edge: z.int().min(1).max(16_384) }),
+    result: FrameRenditionSchema,
+  },
 } as const;
 
 export type FrameRpcMethod = keyof typeof FRAME_RPC;
@@ -108,6 +136,7 @@ export const FRAME_RPC_METHODS = Object.keys(FRAME_RPC) as [FrameRpcMethod, ...F
  */
 export const FRAME_CALL_CAPABILITIES = {
   "viewer.showing": "frame.viewer.showing",
+  "rendition.url": "frame.renditions",
 } as const satisfies Partial<Record<FrameRpcMethod, string>>;
 
 export const HostToFrameSchema = z.discriminatedUnion("type", [
@@ -130,6 +159,13 @@ export const HostToFrameSchema = z.discriminatedUnion("type", [
      * same request. The SDK hands it to the page's first `fileUrl` call for that file.
      */
     fileUrl: FRAME_RPC["file.url"].result.optional(),
+    /**
+     * The rendition of `file` fdash asked for while the frame loaded, sized to the frame (its longer
+     * edge times the device pixel ratio), when it had the answer by `ready` and the plugin uses
+     * `frame.renditions`: its placeholder shows at once, its `pixelSize` sizes the picture before
+     * any image arrived. Otherwise the page's first `rendition.url` for `file` gets the same answer.
+     */
+    rendition: FrameRenditionSchema.optional(),
     /**
      * Capabilities of the frame calls this host answers beyond protocol 1's first set
      * (`FRAME_CALL_CAPABILITIES`); absent from hosts before SDK 0.4. Plain strings, so a page

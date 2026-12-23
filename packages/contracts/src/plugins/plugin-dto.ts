@@ -172,6 +172,12 @@ export const PluginSchema = z.object({
   vfsProviders: z.array(PluginVfsProviderSchema).optional(),
   /** Renditions it makes (API 5.3.0, ADR-0034); absent when it has no rendition role. */
   renditions: z.array(PluginRenditionSchema).optional(),
+  /**
+   * Capabilities its manifest requires or uses (ADR-0020, API 5.5.0); absent when none. The web
+   * app reads the frame capabilities of its pages here (`frame.renditions`: fdash fetches a
+   * viewer's rendition while the page loads).
+   */
+  capabilities: z.array(z.string().min(1)).optional(),
 });
 
 export const ListPluginsResponseSchema = z.object({
