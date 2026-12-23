@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { HttpCoreClient } from "./http-core-client.ts";
-import type { FetchFunction } from "./route-caller.ts";
+import type { FetchFunction } from "./http-route-transport.ts";
 
 function respond(
   status: number,

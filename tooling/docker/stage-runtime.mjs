@@ -7,12 +7,15 @@
 // The workspace packages to stage are the `workspace:` dependency closure of the runtime apps, read
 // from their package.json files, so a new dependency needs no change here.
 //
-// Usage: node tooling/docker/stage-runtime.mjs <target>
+// The desktop app stages the same files plus its own app (`--with apps/desktop`, see
+// tooling/desktop/stage-desktop.mjs): its core process runs this core.
+//
+// Usage: node tooling/docker/stage-runtime.mjs <target> [--with <app folder>]...
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 /** The processes the image runs (brief 7): the server forks workers and plugin hosts. */
-const RUNTIME_APPS = ["apps/server", "apps/worker", "apps/plugin-host"];
+const IMAGE_APPS = ["apps/server", "apps/worker", "apps/plugin-host"];
 /** Built outputs that are not needed at run time (tests, declarations, source maps, build info). */
 const DROPPED_FILE = /(\.test\.js|\.d\.ts|\.map|\.tsbuildinfo)$/;
 /** Folders of compiled test helpers; production code never imports them. */
@@ -21,11 +24,19 @@ const DROPPED_DIR = new Set(["test-support", "testing"]);
 const PLUGIN_SOURCES = new Set([".turbo", "node_modules", "src", "tsconfig.json", "vite.config.ts"]);
 
 const repo = resolve(".");
-const target = resolve(process.argv[2] ?? "");
-if (process.argv[2] === undefined || target === repo) {
-  console.error("Usage: node tooling/docker/stage-runtime.mjs <target folder>");
+const [targetArgument, ...options] = process.argv.slice(2);
+const target = resolve(targetArgument ?? "");
+const extraApps = options.flatMap((option, index) => (options[index - 1] === "--with" ? [option] : []));
+if (
+  targetArgument === undefined ||
+  target === repo ||
+  options.length !== extraApps.length * 2 ||
+  options.some((option, index) => index % 2 === 0 && option !== "--with")
+) {
+  console.error("Usage: node tooling/docker/stage-runtime.mjs <target folder> [--with <app folder>]...");
   process.exit(2);
 }
+const RUNTIME_APPS = [...IMAGE_APPS, ...extraApps];
 
 const readJson = (file) => JSON.parse(readFileSync(file, "utf8"));
 

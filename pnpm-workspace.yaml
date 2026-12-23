@@ -6,6 +6,11 @@ packages:
   - tooling/architecture
   - tooling/wit-codegen
   - tooling/release
+# Build scripts of dependencies run only when listed here. electron-builder depends on the Squirrel
+# installer for Windows, whose script fdash never needs (Windows builds use NSIS); Electron itself
+# has no install script (it downloads its binary on first use).
+allowBuilds:
+  electron-winstaller: false
 minimumReleaseAgeExclude:
   - globster@1.0.2
   - knip@6.57.0

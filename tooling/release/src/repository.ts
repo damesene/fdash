@@ -13,8 +13,8 @@ const API_VERSION_FILE = "packages/contracts/src/versioning.ts";
 const run = promisify(execFile);
 
 /** The release version of the server line: `version` in the root `package.json`. */
-export async function readPackageVersion(root = REPOSITORY_ROOT): Promise<string> {
-  const text = await readFile(join(root, "package.json"), "utf8");
+export async function readPackageVersion(file = "package.json", root = REPOSITORY_ROOT): Promise<string> {
+  const text = await readFile(join(root, file), "utf8");
   const parsed: unknown = JSON.parse(text);
   if (
     typeof parsed !== "object" ||
@@ -22,7 +22,7 @@ export async function readPackageVersion(root = REPOSITORY_ROOT): Promise<string
     !("version" in parsed) ||
     typeof parsed.version !== "string"
   )
-    throw new Error("package.json has no version");
+    throw new Error(`${file} has no version`);
   return parsed.version;
 }
 

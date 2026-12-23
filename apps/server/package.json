@@ -6,6 +6,13 @@
   "description": "Composition root: config, core bootstrap, HTTP and WebSocket transport.",
   "type": "module",
   "main": "./dist/main.js",
+  "exports": {
+    "./core-host": {
+      "@fdash-app/source": "./src/core-host.ts",
+      "types": "./dist/core-host.d.ts",
+      "default": "./dist/core-host.js"
+    }
+  },
   "dependencies": {
     "@fastify/static": "11.0.0",
     "@fastify/websocket": "11.3.8",

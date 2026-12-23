@@ -179,6 +179,14 @@ export class Viewers {
     await this.#page.keyboard.press(key);
   }
 
+  /** The viewer's page was loaded from `origin` (the desktop app serves pages through `fdash:`). */
+  async expectPageFrom(fileName: string, viewerTitle: string, origin: string): Promise<void> {
+    const source = await this.frameElement(fileName, viewerTitle).evaluate(
+      (element) => (element as { src: string }).src,
+    );
+    expect(source.startsWith(origin), source).toBe(true);
+  }
+
   async close(fileName: string): Promise<void> {
     await this.viewer(fileName).getByRole("button", { name: "Close viewer", exact: true }).click();
     await this.expectClosed(fileName);

@@ -110,7 +110,7 @@ export function AppShell({
     save,
     saveDeviceSettings: shape.saveDeviceSettings,
     setNotice: notices.setNotice,
-    pickFiles: () => platform.pickFiles(),
+    platform,
   });
   // An upload's question about existing names waits while another dialog is open (R-W2).
   const otherDialogOpen =

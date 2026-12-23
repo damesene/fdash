@@ -95,15 +95,24 @@ export function previousTag(current: ReleaseTag, tags: readonly string[]): Relea
   return best;
 }
 
+/** Where each line's version is set, the one place per line (docs/releasing.md). */
+export const VERSION_FILES: Readonly<Record<ReleaseLine, string>> = {
+  server: "package.json",
+  desktop: "apps/desktop/package.json",
+};
+
 /**
- * Checks that a server release tag names the version in the root `package.json`, the one place the
- * release version is set (docs/releasing.md). Returns the problem, or undefined when they match.
+ * Checks that a release tag names the version of its line: the root `package.json` for `v*`, the
+ * desktop app's `package.json` for `desktop-v*`. Returns the problem, or undefined when they match.
  */
-export function serverTagProblem(tag: string, packageVersion: string): string | undefined {
+export function releaseTagProblem(
+  tag: string,
+  versions: Readonly<Record<ReleaseLine, string>>,
+): string | undefined {
   const parsed = parseReleaseTag(tag);
   if (parsed === undefined) return `${tag} is not a release tag (v<semver> or desktop-v<semver>)`;
-  if (parsed.line !== "server") return `${tag} is a ${parsed.line} tag, not a server tag (v<semver>)`;
-  if (parsed.version.text !== packageVersion)
-    return `${tag} does not match the version ${packageVersion} in package.json: set "version" to ${parsed.version.text} first`;
+  const expected = versions[parsed.line];
+  if (parsed.version.text !== expected)
+    return `${tag} does not match the version ${expected} in ${VERSION_FILES[parsed.line]}: set "version" to ${parsed.version.text} first`;
   return undefined;
 }

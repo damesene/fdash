@@ -9,7 +9,7 @@ How the owner releases fdash. The rules come from the owner's decisions of 2026-
 | Line    | What it ships                                            | Tags                 | Version set in                           |
 | ------- | -------------------------------------------------------- | -------------------- | ---------------------------------------- |
 | Server  | The core with the web UI: one Docker image, no web image | `v<version>`         | `version` in the root `package.json`     |
-| Desktop | The Electron app, naming the core version it embeds      | `desktop-v<version>` | Not built yet (see "Desktop line" below) |
+| Desktop | The Electron app, naming the core version it embeds      | `desktop-v<version>` | `version` in `apps/desktop/package.json` |
 
 The first releases are `v0.9.0` and `desktop-v0.1.0`. Until 1.0, stored formats may still change
 without migrations (AGENTS.md). Compatibility between the core and any client is the API version
@@ -96,19 +96,36 @@ arm64 host, the same `check-image.sh` run verifies the arm64 image.
 
 ## Desktop line
 
-The Electron app does not exist yet (spike in `spikes/electron/`, ADR-0006 "Electron spike
-result"), so the workflow has **no desktop job**: a job that builds nothing would be dead code.
-A `desktop-v*` tag triggers nothing today; do not push one until the app exists. When it does,
-add to `release.yml`:
+The desktop app (`apps/desktop`, ADR-0006) has its own version, set in one place:
+`version` in `apps/desktop/package.json`; it embeds the core of the root `package.json`.
+`pnpm release:check-tag desktop-v<version>` checks a tag against it.
 
-- a trigger on `desktop-v[0-9]*` tags and a draft job like the server's
-  (`node tooling/release/src/cli.ts notes desktop-v<version>` already finds the previous
-  desktop tag); the version check reads the desktop app's own `package.json`;
-- a build matrix: Linux (AppImage and deb), macOS (dmg), Windows (experimental), all unsigned and
-  marked preview, app id `io.github.damesene.fdash`;
-- artifacts named `fdash-desktop-<desktop>-core-<core>-<os>-<arch>.<ext>`, for example
-  `fdash-desktop-0.1.0-core-0.9.0-linux-x64.AppImage`, uploaded to the draft; the release notes
-  name the embedded core version.
+1. Set `version` in `apps/desktop/package.json`, commit, push, wait for CI.
+2. Tag and push: `git tag desktop-v0.1.0 && git push origin desktop-v0.1.0`.
+3. The workflow's `desktop-build` job checks the tag and builds on three runners, unsigned:
+   Linux (AppImage and deb), macOS (dmg) and Windows (NSIS, **experimental**: `continue-on-error`,
+   a failed Windows build is left out of the draft). Each build installs and builds the workspace,
+   stages the runtime with a fresh production install (`tooling/desktop/stage-desktop.mjs`, as the
+   Docker image does) and runs electron-builder (`apps/desktop/electron-builder.config.cjs`,
+   app id `io.github.damesene.fdash`).
+4. `desktop-draft` creates a **draft pre-release** "fdash desktop <version> (preview)" with the
+   files and generated notes that name the embedded core version
+   (`node tooling/release/src/cli.ts notes desktop-v<version> --to HEAD` previews them).
+5. The owner downloads the files, tries them, edits the notes and publishes. Nothing else happens
+   on publishing (no image, no auto-update feed).
+
+Files are named `fdash-desktop-<desktop>-core-<core>-<os>-<arch>.<ext>`, for example
+`fdash-desktop-0.1.0-core-0.9.0-linux-x64.AppImage` (`<arch>` in Node's names: `x64`, `arm64`;
+each runner builds its own architecture, so macOS on `macos-latest` gives `arm64`).
+
+To build locally (Linux): `pnpm build`, then the staging commands of the workflow's "Stage the
+app" step (they replace `node_modules` with a production install and restore it), then
+`pnpm --filter @fdash-app/desktop package --linux AppImage deb`. Output in
+`apps/desktop/release/`; `FDASH_DESKTOP_EXECUTABLE=apps/desktop/release/linux-unpacked/fdash-desktop
+xvfb-run -a pnpm test:e2e:desktop` tests the packaged app.
+
+Not covered yet: signing and notarisation (macOS Gatekeeper and Windows SmartScreen warn about the
+unsigned files), auto-update, and builds for a second architecture per OS.
 
 ## Before the first release (owner)
 

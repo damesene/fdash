@@ -51,9 +51,10 @@ export const TEST_SUITES: readonly TestSuite[] = [
   },
   {
     name: "node",
-    description: "Node adapters, job runtime and server in one process, with real temp folders and SQLite",
+    description:
+      "Node adapters, job runtime, server and the desktop app's core side in one process, with real temp folders and SQLite",
     include: [
-      "{packages/adapters-node,packages/job-runtime,apps/server,apps/worker,apps/plugin-host}/src/**/*.test.{ts,tsx}",
+      "{packages/adapters-node,packages/job-runtime,apps/server,apps/worker,apps/plugin-host,apps/desktop}/src/**/*.test.{ts,tsx}",
       "plugins/*/src/**/*.test.{ts,tsx}",
       "templates/plugin/src/**/*.test.ts",
     ],

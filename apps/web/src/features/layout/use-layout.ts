@@ -55,6 +55,10 @@ export function useLayout(store: DeviceSettingsStore, platform: Platform): Layou
     return () => observer.disconnect();
   }, [element, decide]);
 
+  // The measured element is the UI root, which shows the theme: the desktop app recolours its
+  // window buttons over the header to match (ADR-0028).
+  useEffect(() => platform.followTheme(element), [platform, element]);
+
   // A hybrid device can switch its primary pointer (tablet mode, a docked mouse) (W-14).
   useEffect(() => {
     setCoarse(platform.coarsePointer());

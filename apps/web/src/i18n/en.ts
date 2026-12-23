@@ -227,6 +227,8 @@ export const EN = {
     tagline: "A self-hosted file manager for the browser, on the desktop and on the phone.",
     author: "Author",
     core: "Version",
+    desktop: "Desktop app",
+    embeddedCore: "Core",
     web: "Web app",
     api: "API",
     license: "Licence",
