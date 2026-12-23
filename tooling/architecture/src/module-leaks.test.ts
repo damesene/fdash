@@ -66,11 +66,13 @@ describe("feature modules", () => {
     }
   });
 
-  it("have command ids, and namespaces of their own where the core has none", () => {
-    expect(commandIds).toContain("tabSet.save");
-    expect(names.namespaces).toContain("tabSet");
+  it("have command ids, each in a namespace of its own or in one the core has too", () => {
+    // Named generically: removing any module (`pnpm check:module-removal`) keeps this test valid.
     expect(coreNamespaces.has("tab")).toBe(true);
-    expect(names.namespaces).not.toContain("entry");
+    for (const id of commandIds) {
+      const namespace = id.split(".", 1)[0] ?? "";
+      expect(names.namespaces.includes(namespace) !== coreNamespaces.has(namespace), id).toBe(true);
+    }
   });
 
   it("are named by no file outside their folders, specs and page objects", () => {
