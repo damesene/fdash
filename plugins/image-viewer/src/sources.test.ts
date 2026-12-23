@@ -1,33 +1,81 @@
 import { describe, expect, it } from "vitest";
 import {
+  askAgain,
   browserShows,
+  DEFAULT_SIZES,
   firstSource,
-  fittedEdge,
-  needsOriginal,
+  fittedSize,
+  LEVEL_EDGES,
+  neededEdge,
   renditionBytes,
+  type SizeLevel,
+  sizeSettings,
   sourceAfterRendition,
+  upgradeFor,
 } from "./sources.ts";
 
 const PHOTO = { width: 4000, height: 3000 };
 const RENDITION = { url: "https://fdash/api/v1/fs/rendition?token=t", edge: 2048 };
 
-describe("fittedEdge (the size asked for; fdash rounds it up to its rendition sizes)", () => {
-  it("is the stage's longer edge in device pixels while the image's size is unknown", () => {
-    expect(fittedEdge({ width: 1280, height: 640 }, 1, undefined)).toBe(1280);
-    // A phone: 412 CSS pixels at a ratio of 2.625.
-    expect(fittedEdge({ width: 412, height: 780 }, 2.625, undefined)).toBe(2048);
+const PORTRAIT = { width: 3000, height: 4000 };
+const DESKTOP = { width: 1280, height: 720 };
+const PHONE = { width: 412, height: 839 };
+const PHONE_RATIO = 2.625;
+
+describe("the size settings (levels, mapped to rendition sizes in one table)", () => {
+  it("maps the levels to fdash's rendition sizes", () => {
+    expect(LEVEL_EDGES).toEqual({ small: 512, medium: 1024, large: 2048 });
   });
 
-  it("is the fitted image's longer edge once its size is known", () => {
-    // 4000 x 3000 fitted into 1280 x 640: 853 x 640.
-    expect(fittedEdge({ width: 1280, height: 640 }, 1, PHOTO)).toBe(854);
-    expect(fittedEdge({ width: 412, height: 780 }, 2.625, PHOTO)).toBe(1082);
-    // A small image is never enlarged: its own size.
-    expect(fittedEdge({ width: 1280, height: 640 }, 2, { width: 320, height: 200 })).toBe(640);
+  it("reads the stored levels, unknown or absent ones as the defaults (auto)", () => {
+    expect(sizeSettings(undefined)).toEqual(DEFAULT_SIZES);
+    expect(DEFAULT_SIZES).toEqual({ small: "auto", large: "auto" });
+    expect(sizeSettings({ smallScreenSize: "large", largeScreenSize: "small" })).toEqual({
+      small: "large",
+      large: "small",
+    });
+    expect(sizeSettings({ smallScreenSize: "1024", largeScreenSize: 3 })).toEqual(DEFAULT_SIZES);
   });
 
-  it("treats a missing ratio as 1 and never asks for nothing", () => {
-    expect(fittedEdge({ width: 0, height: 0 }, 0, undefined)).toBe(1);
+  it("uses the small-screen level on a phone-sized stage, landscape or portrait", () => {
+    const on = (small: SizeLevel, source: typeof PHOTO | undefined) =>
+      fittedSize({ ...DEFAULT_SIZES, small }, PHONE, PHONE_RATIO, source);
+    for (const source of [PHOTO, PORTRAIT, undefined]) {
+      expect(on("small", source)).toBe(512);
+      expect(on("medium", source)).toBe(1024);
+      expect(on("large", source)).toBe(2048);
+    }
+    // Auto: fdash's rule, at most 1024 on a phone (the landscape photo's 824 becomes 1024 too).
+    expect(on("auto", PHOTO)).toBe(824);
+    expect(on("auto", PORTRAIT)).toBe(1024);
+    expect(on("auto", undefined)).toBe(1024);
+  });
+
+  it("uses the large-screen level elsewhere: auto fits the source in the stage", () => {
+    const on = (large: SizeLevel, source: typeof PHOTO | undefined) =>
+      fittedSize({ ...DEFAULT_SIZES, large }, DESKTOP, 1, source);
+    // A 4:3 photo in 1280 x 720 is drawn 960 x 720: fdash makes 1024 for it, not 2048.
+    expect(on("auto", PHOTO)).toBe(960);
+    expect(on("auto", undefined)).toBe(1280);
+    expect(on("small", PHOTO)).toBe(512);
+    expect(on("medium", PHOTO)).toBe(1024);
+    expect(on("large", PHOTO)).toBe(2048);
+  });
+});
+
+describe("askAgain (the first answer came before the source's size was known)", () => {
+  const offer = (edge: number) => ({ url: "u", edge, pixelSize: PHOTO });
+
+  it("asks again for a smaller bucket at half the answered size or less", () => {
+    expect(askAgain(960, offer(2048))).toBe(true);
+    expect(askAgain(1024, offer(2048))).toBe(true);
+    expect(askAgain(1100, offer(2048))).toBe(false);
+  });
+
+  it("asks again for a larger one when the source has more pixels than the answer", () => {
+    expect(askAgain(2048, offer(1024))).toBe(true);
+    expect(askAgain(2048, { url: "u", edge: 1024, pixelSize: { width: 1000, height: 800 } })).toBe(false);
+    expect(askAgain(512, { edge: 1024 })).toBe(false);
   });
 });
 
@@ -69,30 +117,35 @@ describe("firstSource", () => {
   });
 });
 
-describe("needsOriginal (zoom past the rendition's resolution)", () => {
-  const rendition = { width: 2048, height: 1536 };
-  const ask = (scale: number, devicePixelRatio = 1, fitted = false) =>
-    needsOriginal({ scale, fitted, devicePixelRatio, source: PHOTO, rendition });
+describe("zoom steps through the renditions, then the original", () => {
+  /** The next load of a photo drawn from `rendition` at `scale` on a desktop (ratio 1). */
+  const next = (scale: number, rendition: number, actual = false) => {
+    const needed = neededEdge({ scale, fitted: undefined, devicePixelRatio: 1, source: PHOTO });
+    return upgradeFor({ needed, rendition: { width: rendition, height: (rendition * 3) / 4 }, actual });
+  };
 
-  it("keeps the rendition while it has the pixels drawn", () => {
-    // 4000 at 50 % is 2000 device pixels: within 2048.
-    expect(ask(0.5)).toBe(false);
-    expect(ask(0.512)).toBe(false);
-    expect(ask(0.52)).toBe(true);
+  it("keeps the rendition while it has the pixels drawn, then asks a larger one", () => {
+    // 4000 at 25 % is 1000 device pixels: within 1024.
+    expect(next(0.25, 1024)).toBe("keep");
+    expect(next(0.3, 1024)).toBe("larger");
+    expect(next(0.5, 2048)).toBe("keep");
+    // Past 2048 a larger one is asked; fdash has none, so the viewer loads the original.
+    expect(next(0.6, 2048)).toBe("larger");
   });
 
-  it("needs the original at Actual size, and sooner on a dense screen", () => {
-    expect(ask(1)).toBe(true);
-    // On a phone at 2.625, fitted 412 CSS pixels wide is 1082 device pixels: the rendition is enough.
-    expect(ask(0.103, 2.625, true)).toBe(false);
-    expect(ask(0.25, 2.625)).toBe(true);
+  it("loads the original at once at Actual size", () => {
+    expect(next(1, 1024, true)).toBe("original");
   });
 
-  it("needs it for any zoom past fitting while the source's size is unknown", () => {
-    const unknown = (fitted: boolean) =>
-      needsOriginal({ scale: 0.3, fitted, devicePixelRatio: 1, source: undefined, rendition });
-    expect(unknown(true)).toBe(false);
-    expect(unknown(false)).toBe(true);
+  it("needs the fitted size while fitted, and the largest while the source's size is unknown", () => {
+    expect(neededEdge({ scale: 0.1, fitted: 1024, devicePixelRatio: PHONE_RATIO, source: PHOTO })).toBe(1024);
+    expect(neededEdge({ scale: 0.3, fitted: undefined, devicePixelRatio: 1, source: undefined })).toBe(
+      16_384,
+    );
+    // A dense phone counts 2 device pixels per CSS pixel: 4000 at 25 % is 2000.
+    expect(neededEdge({ scale: 0.25, fitted: undefined, devicePixelRatio: PHONE_RATIO, source: PHOTO })).toBe(
+      2000,
+    );
   });
 });
 

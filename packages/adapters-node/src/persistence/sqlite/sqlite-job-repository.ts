@@ -1,4 +1,11 @@
-import type { JobListFilter, JobLogEntry, JobReport, JobRepository } from "@fdash-app/application";
+import type {
+  JobListFilter,
+  JobLogEntry,
+  JobReport,
+  JobRepository,
+  StepRefPage,
+  StepRefPageRequest,
+} from "@fdash-app/application";
 import {
   type DomainError,
   domainError,
@@ -150,14 +157,24 @@ export class SqliteJobRepository implements JobRepository {
     });
   }
 
-  async completedStepRefs(jobId: JobId): Promise<Result<ReadonlySet<StepRef>, DomainError>> {
+  /**
+   * Keyset paging over the `job_steps_completed` index (F-07): `ref > after ORDER BY ref`, one row
+   * more than the page to know whether another follows. The cost of a page does not grow with the
+   * pages before it.
+   */
+  async completedStepRefs(jobId: JobId, page: StepRefPageRequest): Promise<Result<StepRefPage, DomainError>> {
+    const limit = Math.max(1, Math.floor(page.limit));
     const rows = this.#query(() =>
       this.#db.connection
-        .prepare("SELECT ref FROM job_steps WHERE job_id = ? AND status IN ('done', 'skipped')")
-        .all(jobId),
+        .prepare(
+          `SELECT ref FROM job_steps WHERE job_id = ? AND status IN ('done', 'skipped') AND ref > ?
+           ORDER BY ref LIMIT ?`,
+        )
+        .all(jobId, page.after ?? "", limit + 1),
     );
     if (!rows.ok) return rows;
-    return ok(new Set(rows.value.map((row) => row.ref as StepRef)));
+    const refs = rows.value.slice(0, limit).map((row) => row.ref as StepRef);
+    return ok({ refs, more: rows.value.length > limit });
   }
 
   /** Recorded steps of a job in order (for the job details view and tests). */

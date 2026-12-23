@@ -30,6 +30,8 @@ export interface FormFieldModel {
   readonly description?: string;
   readonly kind: FormFieldKind;
   readonly options?: readonly string[];
+  /** The text shown for each option, in the same order (the schema's `enumTitles`). */
+  readonly optionLabels?: readonly string[];
   readonly required: boolean;
   /** A secret setting that is stored now (only whether, never its value). */
   readonly secretSet?: boolean;
@@ -73,8 +75,10 @@ export function formFields(
           const set = secrets[id] === true;
           fields.push({ ...base, kind: "secret", secretSet: set });
           if (set) fields.push({ id: `${id}${CLEAR}`, label: base.label, kind: "toggle", required: false });
-        } else if (field.enum !== undefined) fields.push({ ...base, kind: "choice", options: field.enum });
-        else fields.push({ ...base, kind: "text" });
+        } else if (field.enum !== undefined) {
+          const labels = field.enumTitles === undefined ? {} : { optionLabels: field.enumTitles };
+          fields.push({ ...base, kind: "choice", options: field.enum, ...labels });
+        } else fields.push({ ...base, kind: "text" });
         break;
       case "number":
       case "integer":

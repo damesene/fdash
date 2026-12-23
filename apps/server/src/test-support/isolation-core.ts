@@ -65,6 +65,8 @@ export async function createIsolationCore(
     readonly pluginCrashPolicy?: CrashPolicy;
     /** Extra roots (`<dir>/<id>`), for tests of what a plugin task may read. */
     readonly extraRoots?: readonly string[];
+    /** Extra roots declared as following Windows name rules (`windowsNames`, G45). */
+    readonly windowsNamesRoots?: readonly string[];
     readonly access?: AccessPolicy;
     /** Heap limit of plugin processes; the configuration's default when absent. */
     readonly pluginMaxHeapMegabytes?: number;
@@ -80,7 +82,12 @@ export async function createIsolationCore(
   const logger = new RecordingLogger();
   const roots = await LocalRootRegistry.open([
     { id: "media", path: join(dir, "media"), writable: true },
-    ...(options.extraRoots ?? []).map((id) => ({ id, path: join(dir, id), writable: true })),
+    ...(options.extraRoots ?? []).map((id) => ({
+      id,
+      path: join(dir, id),
+      writable: true,
+      ...(options.windowsNamesRoots?.includes(id) === true ? { windowsNames: true } : {}),
+    })),
   ]);
   const database = SqliteDatabase.open(join(dir, "fdash.db"));
   const clock = new SystemClock();

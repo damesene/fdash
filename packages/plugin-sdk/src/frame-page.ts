@@ -8,6 +8,7 @@ import {
   type HostToFrame,
   HostToFrameSchema,
   parseFrameRpcParams,
+  preloadedRenditionFits,
 } from "@fdash-app/contracts";
 
 type Init = Extract<HostToFrame, { type: "init" }>;
@@ -112,6 +113,13 @@ export interface FramePage {
    * Needs `permissions.fs: "read"`.
    */
   rendition(path: FrameFile["path"], edge: number): Promise<FrameRendition | undefined>;
+  /**
+   * The plugin's settings for the user (capability `frame.settings`, listed in the manifest's
+   * `capabilities.uses`): the values of the fields that are not secret, a field never saved with
+   * its default. Resolves to `undefined` without asking on an fdash that does not offer it. Read
+   * them at start: a change takes effect the next time the page opens.
+   */
+  settings(): Promise<Result<"settings.get"> | undefined>;
   /** Called when fdash shows another file in this page. */
   onFile(listener: (file: FrameFile) => void): void;
   /** Called when fdash hands the focus to the page. */
@@ -277,11 +285,14 @@ export function connect(view: FrameWindow): Promise<FramePage> {
         const ready = preloadedRendition;
         if (ready !== undefined && ready.path === JSON.stringify(path)) {
           preloadedRendition = undefined;
-          // Without a URL there is none at any size; with one, its size must cover the ask.
-          const { url, edge: made } = ready.rendition;
-          if (url === undefined || (made !== undefined && made >= edge)) return ready.rendition;
+          // fdash's rule for when the rendition it asked while the page loaded answers this ask.
+          if (preloadedRenditionFits(ready.rendition, edge)) return ready.rendition;
         }
         return call("rendition.url", { path, edge });
+      },
+      settings: async () => {
+        if (!capabilities.includes(FRAME_CALL_CAPABILITIES["settings.get"])) return undefined;
+        return call("settings.get", {});
       },
       onFile: (listener) => fileListeners.push(listener),
       onFocus: (listener) => focusListeners.push(listener),

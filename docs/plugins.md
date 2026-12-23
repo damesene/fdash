@@ -206,7 +206,9 @@ when clauses parse. A plugin failing a check is listed as failed with the reason
 Forms and settings are a JSON Schema subset: `{ "type": "object", "properties": { ... },
 "required": [...] }` whose properties are `string` (with `enum`, `minLength`, `maxLength`,
 `secret`), `number` or `integer` (`minimum`, `maximum`), `boolean`, or an `array` of strings (with
-an optional `enum` of items); each with `title`, `description` and `default`. Nothing else
+an optional `enum` of items); each with `title`, `description` and `default`. A string `enum`
+may have `enumTitles`, the text shown for each value in the same order, so the stored value stays a
+stable name (`medium`) while the form says "Medium". Nothing else
 (nested objects, `$ref`, conditions) is accepted, so fdash can render and validate every form.
 
 ### Settings
@@ -217,6 +219,12 @@ revision) and stores the values in `<config>/plugin-data/<id>/settings.json`. A 
 (an API key) is write-only: the browser only learns whether one is stored, and the settings page
 can replace or remove it. The plugin reads its stored values, secrets included, with
 `ctx.settings()`; a field never saved is absent, so the plugin applies its own default.
+
+A page reads its plugin's settings with `page.settings()` (capability `frame.settings` in
+`capabilities.uses`): the values of the fields that are not secret, as the settings page shows them
+(a field never saved has its default); secrets never reach a page. fdash reads them while the page
+loads, so the first call answers at once. Read them at start: a change takes effect the next time
+the page opens. It resolves `undefined` on an fdash without the capability.
 
 ### When clauses
 
@@ -262,6 +270,7 @@ never reused.
 | `columns`              | column values (SDK 0.5)                     |
 | `renditions`           | rendition handlers (thumbnails, previews)   |
 | `wasm.threads`         | granted, never offered: see below           |
+| `frame.settings`       | `page.settings()` in a page                 |
 
 `wasm.threads` lets a plugin's host process start worker threads (Node's `--allow-worker`), which
 a WebAssembly codec built with threads needs. A worker can leave the permission model, so fdash
@@ -528,29 +537,74 @@ fdash stops answering, so a page reached from a plugin page never gets the plugi
 A page built with an SDK before frame protocol 2 requires `frame.v1`, which fdash no longer
 offers: rebuild it with the current SDK and require `frame.v2`.
 
-Start the page's head with the SDK's theme script, before anything else that draws:
+Start the page's head with the SDK's theme script, before anything else that draws, and link the
+SDK's base styles after it:
 
 ```html
 <head>
   <meta charset="utf-8" />
-  <script src="fdash-theme.js"></script>
+  <script vite-ignore src="fdash-theme.js"></script>
+  <link rel="stylesheet" vite-ignore href="fdash-page.css" />
   ...
 </head>
 ```
+
+`fdash-page.css` (`@fdash-app/plugin-sdk/page/fdash-page.css`) is the look fdash's own viewers
+share, in fdash's theme with fallbacks: the page as a column, a `header` (status, note, buttons;
+`.group` keeps controls together, `#notice` is the note) above a `main` that fills the rest,
+scrolls and takes the focus without an outline. Add your own rules in the page; fdash's built-in
+pages never restyle its selectors (`plugin-pages.test.ts`).
 
 fdash puts its theme tokens in the fragment of the page's URL (`#--fd-fg=...`, never sent to a
 server) and this script applies them before the first paint, so the page is styled from its
 first frame; without it the page shows its own fallbacks until `connect` gets the theme. Ship the
 file with the page: it is `@fdash-app/plugin-sdk/page/fdash-theme.js`, a classic script (not
 `type="module"`, `defer` or `async`, which run too late), and the page's CSP runs scripts only
-from the plugin's own files, never inline ones. With Vite, copy it with
-`publicDir: dirname(createRequire(import.meta.url).resolve("@fdash-app/plugin-sdk/page/fdash-theme.js"))`
-and mark the tag `<script vite-ignore src="fdash-theme.js">` so Vite leaves it as it is (the
-template does both).
+from the plugin's own files, never inline ones. With Vite, build the page with the SDK's
+configuration, which copies both files next to it, and mark the tags `vite-ignore` so Vite leaves
+them as they are (the template does both):
+
+```ts
+// vite.ui.config.ts
+import { pageViteConfig } from "@fdash-app/plugin-sdk/vite";
+import { defineConfig } from "vite";
+
+export default defineConfig(pageViteConfig()); // pageViteConfig({ ...your options }) merges them in
+```
+
+`@fdash-app/plugin-sdk/vite` is build-time code for Node, apart from the SDK's runtime entries;
+`vite` is its optional peer dependency.
 
 A viewer opens fast because fdash asks for the opened file's content URL while the page loads and
 hands it over with `init`: `page.fileUrl(page.file.path)` answers the first time without a round
 trip. Later calls (the URL expired, a read failed) ask fdash for a new one.
+
+A URL lives at most an hour and ends when the server restarts. Read through `fileAccess`, which
+applies one rule on every page:
+
+```ts
+import { fileAccess } from "@fdash-app/plugin-sdk/web";
+
+const access = fileAccess(page, file.path);
+const response = await access.fetch((url) => fetch(url, { headers: { Range: "bytes=0-65535" } }));
+await access.load((url) => {
+  image.src = url;
+  return image.decode();
+}); // an element
+access.forget(); // Retry: the next read asks fdash for a new URL
+```
+
+The rule: the URL held is used until 30 s before it ends (`FILE_URL_MARGIN_MS`), then fdash is
+asked again. An answer of 403 or 410, or a network error once the URL has expired, asks fdash for
+a new URL and reads once more, whatever that answers. Any other network error forgets the URL and
+rejects, so the next read (Retry) asks fdash again. An element (`<img>`, `<video>`) cannot see the
+status: any failure of `load` asks for a new URL and loads once more. `contentRangeTotal` reads
+the file size from a `Content-Range` header.
+
+The page shell of fdash's viewers is in the SDK too: `viewerChrome({ status, notice, retry })`
+drives the header (`status`, `note`, `fail(text, { retry, status })`, `clear`, `onRetry`), and
+`openViewer(window, { region, chrome, noFile })` connects, takes the locale, names the reading
+region after the file and gives it the focus now and whenever fdash hands it over.
 
 An image viewer shows a large picture faster from a rendition (ADR-0034): list
 `frame.renditions` in `capabilities.uses` and call `page.rendition(path, edge)` with the longest
@@ -564,6 +618,13 @@ file's rendition at the frame's size while the page loads and hands it over with
 first call for it answers without a round trip when that size covers the ask. `page.rendition`
 resolves `undefined` on an fdash without the capability. Load the original (`fileUrl`) only when
 zoom draws more pixels than the rendition has, as the built-in image viewer does.
+
+fdash asks the opened file's rendition with `defaultFittedEdge(stage, devicePixelRatio,
+pixelSize)` (the SDK exports it, with `fittedEdge`, `fitScale` and `isSmallStage`): the picture
+fitted to the frame, at a pixel ratio of at most 2 (`MAX_RENDITION_PIXEL_RATIO`), at most 1024
+(`SMALL_STAGE_EDGE`) on a stage whose longer edge is at most 1000 CSS pixels
+(`SMALL_STAGE_CSS_EDGE`). When it knows the source's pixel size, the rendition in `init` is sized
+by it, and it answers the page's first `rendition` call for the file whatever size that asks.
 
 A page never waits forever: a call fdash has not answered within 20 s
 (`FRAME_CALL_TIMEOUT_MS`) rejects with a `FrameCallError` (`IO_ERROR`), and fdash shows the
@@ -702,8 +763,9 @@ Plugins are built with Vite (ADR-0035), like fdash's built-in plugins:
 
 - `vite.config.ts`: a library build of `src/server.ts` into `dist/server.js`, one ES module with
   the SDK bundled in, target ES2024.
-- `vite.ui.config.ts`: an app build with `root: "ui"`, `base: "./"` into `dist/ui/`, with
-  `modulePreload: false` (the page may load scripts from its own files only).
+- `vite.ui.config.ts`: the SDK's `pageViteConfig()`, an app build with `root: "ui"`, `base: "./"`
+  into `dist/ui/`, with `modulePreload: false` (the page may load scripts from its own files only)
+  and the SDK's page files copied next to the page.
 
 `npm run build` runs both. `npm run package` (`scripts/package-plugin.mjs`, no dependencies)
 checks that every file the manifest names exists and writes `<id>-<version>.fdash-plugin` with
@@ -715,7 +777,10 @@ is installed already.
 
 ## Versioning and compatibility
 
-- **Your plugin** follows semver in `version`; install and upgrade need a new version.
+- **Your plugin** follows semver in the manifest's `version`; install and upgrade need a new
+  version. The manifest is the only place for it (fdash reads it at install and start, and the
+  package's name carries it); the template's `package.json` has none, and fdash's built-in plugins
+  are checked to have none (`plugin-pages.test.ts`).
 - **The SDK** follows semver and stays `0.x` and experimental (`PLUGIN_API_STABILITY`) until
   fdash 1.0: a minor version may change calls. Its version is the version of the plugin runtime
   interface (`PLUGIN_API_VERSION`, 0.5.0).

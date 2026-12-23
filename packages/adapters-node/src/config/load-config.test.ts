@@ -59,6 +59,17 @@ describe("loadConfig", () => {
     });
   });
 
+  it("reads Windows name rules from the compact FDASH_ROOTS form (G45)", () => {
+    expect(parseCompactRoots("nas=/data/nas:rw:windows,ro=/data/ro:ro,plain=/p")).toEqual({
+      ok: true,
+      value: [
+        { id: "nas", path: "/data/nas", writable: true, windowsNames: true },
+        { id: "ro", path: "/data/ro", writable: false },
+        { id: "plain", path: "/p", writable: true },
+      ],
+    });
+  });
+
   it("works without a file when FDASH_ROOTS provides the roots", async () => {
     const result = await loadConfig({
       file,

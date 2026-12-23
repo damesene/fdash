@@ -18,6 +18,8 @@ export interface ViewerOption {
    * rendition while the page loads.
    */
   readonly renditions: boolean;
+  /** Its plugin uses `frame.settings`: fdash reads the plugin's settings for the page while it loads. */
+  readonly settings: boolean;
 }
 
 /** The viewers that open a file, the default first, and the extension "Always use" applies to. */
@@ -111,6 +113,7 @@ export function viewersFor(plugins: readonly PluginDto[], query: ViewerQuery): V
           page: viewer.page,
           readsFiles: plugin.permissions.fs === "read",
           renditions: (plugin.capabilities ?? []).includes(FRAME_CALL_CAPABILITIES["rendition.url"]),
+          settings: (plugin.capabilities ?? []).includes(FRAME_CALL_CAPABILITIES["settings.get"]),
         };
         return [{ option, rank, builtin: plugin.source === "builtin", order }];
       }),

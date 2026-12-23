@@ -12,7 +12,7 @@ import type {
 } from "@fdash-app/domain";
 import type { JobAnswer, JobQuestion } from "../jobs.ts";
 import type { PluginTaskOutput } from "../plugins.ts";
-import type { JobLogEntry } from "./job-repository.ts";
+import type { JobLogEntry, StepRefPage, StepRefPageRequest } from "./job-repository.ts";
 import type { IncomingBinaryStream } from "./message-transport.ts";
 import type { PluginHostSpec } from "./plugin-host-pool.ts";
 
@@ -56,14 +56,25 @@ export type WorkerEvent =
 
 export interface WorkerStartRequest {
   readonly job: Job;
-  /** Steps completed in earlier attempts, skipped on resume. Empty for a first run. */
-  readonly completedSteps: ReadonlySet<StepRef>;
+  /**
+   * Steps completed in earlier attempts, skipped on resume, read page by page as the worker asks
+   * (F-07); `NO_COMPLETED_STEPS` for a first run.
+   */
+  readonly completedSteps: CompletedStepSource;
   /** What a `pluginTask` job needs to run its plugin (required for that kind). */
   readonly pluginTask?: PluginTaskLaunch;
   /** The plugins a plan job's mounts and plugin operations need (absent when it needs none). */
   readonly planPlugins?: PlanPluginsLaunch;
   /** What a `download` job runs (required for that kind, ADR-0033). */
   readonly download?: DownloadLaunch;
+}
+
+/**
+ * Where a worker's completed step refs come from: pages in keyset order (F-07), read only when the
+ * worker asks, so a resume after millions of steps never holds them all in the server.
+ */
+export interface CompletedStepSource {
+  page(request: StepRefPageRequest): Promise<Result<StepRefPage, DomainError>>;
 }
 
 /**
@@ -131,7 +142,9 @@ export interface WorkerHandle {
  *   outputs use `stepStarted` partial files (STATUS C-70).
  * - A `download` job's worker announces its file's stream once (`download`), which is handed on as
  *   the `download` event; a second one, or one of another kind of job, is a protocol error.
- * - Steps completed in earlier attempts reach the worker page by page, as it asks (F-07).
+ * - Steps completed in earlier attempts reach the worker page by page, as it asks (F-07): the pool
+ *   reads each page from `completedSteps` only then. A page that cannot be read fails the job
+ *   (`result` with the error, then the worker is killed).
  * - Temporary files announced by `stepStarted` are removed through
  *   the root's `VfsProvider` when the worker is killed or crashes, every one whose step was not
  *   reported done. The pool accepts an announced file only when `isPartialFileFor(path, jobId)`

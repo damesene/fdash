@@ -53,9 +53,9 @@ function held(first: string, rest: string) {
   return { source: source(), started, release: () => release() };
 }
 
-function setup() {
+function setup(capabilities: ConstructorParameters<typeof InMemoryVfs>[0]["capabilities"] = {}) {
   const clock = new FakeClock(1000);
-  const media = new InMemoryVfs({ rootId: "media" as never, clock })
+  const media = new InMemoryVfs({ rootId: "media" as never, clock, capabilities })
     .seedFile("/up/a.txt", "old")
     .seedDir("/up/photos");
   const roots = new InMemoryRootRegistry([media]);
@@ -220,6 +220,22 @@ describe("upload jobs", () => {
       run({ files: [{ path: [n("a.txt"), n("inside.txt")], size: 1 }] }),
     );
     expect(!clash.ok && clash.error.code).toBe("ALREADY_EXISTS");
+    expect(unwrap(await base.jobs.list({ owner: "all" }))).toEqual([]);
+  });
+
+  it("refuses a name the target root cannot store before creating anything (G45)", async () => {
+    const { useCases, run, base, media } = setup({
+      nameRules: { charset: "windows", requiresUtf8: true, maxLength: 255 },
+    });
+    const refused = await useCases.createUploadJob.execute(
+      OWNER_IDENTITY,
+      run({ files: [{ path: [n("new"), n("what?.txt")], size: 1 }], folders: [[n("new")]] }),
+    );
+    expect(!refused.ok && refused.error).toMatchObject({
+      code: "INVALID_NAME",
+      details: { path: "/media/up/new/what?.txt", problem: "reservedCharacter", suggestedName: "what_.txt" },
+    });
+    expect(media.exists("/up/new")).toBe(false);
     expect(unwrap(await base.jobs.list({ owner: "all" }))).toEqual([]);
   });
 

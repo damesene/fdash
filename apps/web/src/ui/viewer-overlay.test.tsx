@@ -16,6 +16,7 @@ const TEXT = {
   page: "dist/ui/index.html",
   readsFiles: true,
   renditions: false,
+  settings: false,
 };
 const HEX = { ...TEXT, id: "hex.view", title: "Hex", pluginId: "hex" };
 
@@ -44,7 +45,7 @@ function overlay(state: ReturnType<typeof useViewers>, run = vi.fn(), switchable
       token: "fake-frame-token-0123456789",
       post: (message: unknown) => void posted.push(message),
       theme: () => ({}),
-      edgeInDevicePixels: () => 1000,
+      frameSize: () => ({ width: 1000, height: 500, devicePixelRatio: 1 }),
       close: () => undefined,
     };
   });

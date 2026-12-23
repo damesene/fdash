@@ -1,11 +1,17 @@
 {
   "id": "image-viewer",
   "name": "Image viewer",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "sdk": "^0.5.0",
   "description": "Views images the browser can show (F3): fitted to the window or zoomed, with the folder's next and previous image a key or a swipe away. Shows a screen-sized rendition first and loads the original only when zoom needs it.",
-  "capabilities": { "requires": ["frame.v2"], "uses": ["frame.viewer.showing", "frame.renditions"] },
-  "permissions": { "fs": "read", "network": [] },
+  "capabilities": {
+    "requires": ["frame.v2"],
+    "uses": ["frame.viewer.showing", "frame.renditions", "frame.settings"]
+  },
+  "permissions": {
+    "fs": "read",
+    "network": []
+  },
   "contributes": {
     "viewers": [
       {
@@ -25,6 +31,27 @@
         ],
         "mobile": true
       }
-    ]
+    ],
+    "settings": {
+      "type": "object",
+      "properties": {
+        "smallScreenSize": {
+          "type": "string",
+          "title": "Image size on small screens",
+          "description": "How sharp the picture is when it fits a phone-sized screen. Auto matches the screen (at most medium on a phone); smaller loads faster. Zooming in always loads more detail.",
+          "enum": ["small", "medium", "large", "auto"],
+          "enumTitles": ["Small (faster)", "Medium", "Large (sharper)", "Auto (match the screen)"],
+          "default": "auto"
+        },
+        "largeScreenSize": {
+          "type": "string",
+          "title": "Image size on large screens",
+          "description": "How sharp the picture is when it fits a larger screen. Auto matches the screen; smaller loads faster. Zooming in always loads more detail.",
+          "enum": ["small", "medium", "large", "auto"],
+          "enumTitles": ["Small (faster)", "Medium", "Large (sharper)", "Auto (match the screen)"],
+          "default": "auto"
+        }
+      }
+    }
   }
 }

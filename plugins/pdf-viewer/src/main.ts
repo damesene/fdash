@@ -1,38 +1,45 @@
-import { connect, type FramePage } from "@fdash-app/plugin-sdk/web";
+import {
+  type FileAccess,
+  fileAccess,
+  openViewer,
+  pageElement,
+  viewerChrome,
+} from "@fdash-app/plugin-sdk/web";
 import {
   getDocument,
   InvalidPDFException,
   PasswordException,
+  type PDFDocumentLoadingTask,
   type PDFDocumentProxy,
   type PDFPageProxy,
 } from "pdfjs-dist";
 import { FIT_WIDTH, pageInView, percent, scaleOf, stepZoom, type Zoom } from "./layout.ts";
 import { PDFJS_DATA_FILES, pdfjsDataUrls } from "./pdf-data.ts";
+import { pdfInput } from "./pdf-input.ts";
 
 /**
  * The PDF viewer's page (brief 8.7, M1-17): pdf.js reads the document fdash opened it on through a
  * capability URL (in ranges, as pages are needed) and draws each page into a canvas when it scrolls
  * into view. The browser's own PDF viewer cannot run in a sandboxed page under the plugin CSP, and
- * a sandboxed page cannot start a worker, so pdf.js runs its worker code in the page.
+ * a sandboxed page cannot start a worker, so pdf.js runs its worker code in the page. Its ranges are
+ * read through the SDK's `fileAccess`, which renews an expired URL as on every page.
  */
 
-function element<T extends HTMLElement>(id: string): T {
-  const found = document.getElementById(id);
-  if (found === null) throw new Error(`The page has no #${id}`);
-  return found as T;
-}
-
+const element = <T extends HTMLElement>(id: string) => pageElement<T>(document, id);
 const pages = element<HTMLElement>("pages");
 const position = element<HTMLParagraphElement>("position");
 const zoomStatus = element<HTMLParagraphElement>("zoom");
-const notice = element<HTMLParagraphElement>("notice");
+const chrome = viewerChrome({
+  status: position,
+  notice: element<HTMLParagraphElement>("notice"),
+  retry: element<HTMLButtonElement>("retry"),
+});
 const buttons = {
   previous: element<HTMLButtonElement>("previous"),
   next: element<HTMLButtonElement>("next"),
   zoomOut: element<HTMLButtonElement>("zoom-out"),
   fit: element<HTMLButtonElement>("fit"),
   zoomIn: element<HTMLButtonElement>("zoom-in"),
-  retry: element<HTMLButtonElement>("retry"),
 };
 
 /** Gap and padding around the pages (`main` in the page's style), left out of the fitted width. */
@@ -189,28 +196,40 @@ function bind(view: PdfView): void {
   });
 }
 
-/** Shows why the document is not shown; `retry` offers Retry (it may work later). */
+/** The document being opened or shown, and the transport of its ranges (none for a whole read). */
+let loading: PDFDocumentLoadingTask | undefined;
+let ranges: { retryFailed(): void } | undefined;
+/** The document is shown: a failed part is asked again on Retry, not the whole document. */
+let shown = false;
+
+/** Shows why the document is not (fully) shown; `retry` offers Retry (it may work later). */
 function fail(text: string, retry = false): void {
-  position.textContent = "";
-  notice.textContent = text;
-  notice.hidden = false;
-  buttons.retry.hidden = !retry;
+  chrome.fail(text, shown ? { retry } : { retry, status: "" });
 }
 
-async function open(page: FramePage, path: NonNullable<FramePage["file"]>["path"]): Promise<void> {
+/** fdash or the connection is gone (a restart, a dropped connection): Retry may help (m6-plan item 16). */
+const unreadable = () => fail("This document could not be read: fdash did not answer.", true);
+
+async function open(access: FileAccess): Promise<void> {
+  const previous = loading;
+  loading = undefined;
+  await previous?.destroy();
   try {
     // The worker code runs in the page: pdf.js uses it instead of starting a worker.
     (globalThis as { pdfjsWorker?: unknown }).pdfjsWorker = await import("pdfjs-dist/build/pdf.worker.mjs");
-    const { url } = await page.fileUrl(path);
+    const input = await pdfInput(access, unreadable);
+    ranges = "range" in input ? input.range : undefined;
     const task = getDocument({
-      url,
+      ...input,
       ...pdfjsDataUrls(document.baseURI),
       // The page's CSP compiles no WebAssembly: pdf.js uses its JavaScript decoders right away.
       useWasm: false,
     });
+    loading = task;
     const pdf = await task.promise;
     const view = new PdfView(pdf, await pdf.getPage(1));
     bind(view);
+    shown = true;
     view.layout();
   } catch (error) {
     if (error instanceof PasswordException) {
@@ -218,31 +237,25 @@ async function open(page: FramePage, path: NonNullable<FramePage["file"]>["path"
     } else if (error instanceof InvalidPDFException) {
       fail("This file could not be read as a PDF document.");
     } else {
-      // fdash or the connection is gone (a restart, a dropped connection): Retry may help
-      // (m6-plan item 16), rather than "Reading…" forever.
-      fail("This document could not be read: fdash did not answer.", true);
+      unreadable();
     }
   }
 }
 
 async function start(): Promise<void> {
-  const page = await connect(window);
-  document.documentElement.lang = page.locale;
-  const file = page.file;
-  if (file === undefined || PDFJS_DATA_FILES === 0) {
+  const opened = await openViewer(window, { region: pages, chrome, noFile: "No document to show." });
+  if (opened === undefined) return;
+  if (PDFJS_DATA_FILES === 0) {
     fail("No document to show.");
     return;
   }
-  pages.setAttribute("aria-label", file.displayName);
-  page.onFocus(() => pages.focus());
-  buttons.retry.addEventListener("click", () => {
-    buttons.retry.hidden = true;
-    notice.hidden = true;
-    position.textContent = "Reading…";
-    void open(page, file.path);
+  const access = fileAccess(opened.page, opened.file.path);
+  chrome.onRetry(() => {
+    access.forget();
+    if (shown) ranges?.retryFailed();
+    else void open(access);
   });
-  pages.focus();
-  await open(page, file.path);
+  await open(access);
 }
 
 void start();

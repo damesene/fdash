@@ -1,6 +1,5 @@
 {
   "name": "@fdash-app/plugin-image-viewer",
-  "version": "1.3.0",
   "license": "AGPL-3.0-or-later",
   "private": true,
   "description": "Built-in plugin: views images (fit to the window, zoom, the folder's next and previous image).",

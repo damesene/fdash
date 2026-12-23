@@ -1,11 +1,24 @@
 import { z } from "zod";
 import { FileTimeSchema, VfsPathSchema } from "./common.ts";
 
+/**
+ * Which names a root can store (G45): `posix` refuses only `/`; `windows` also `< > : " \\ | ? *`,
+ * control characters, device names (`CON`, `LPT1`, ...) and a trailing dot or space.
+ * `maxLength` counts UTF-8 bytes on `posix`, UTF-16 code units on `windows`.
+ */
+export const NameRulesSchema = z.object({
+  charset: z.enum(["posix", "windows"]),
+  requiresUtf8: z.boolean(),
+  maxLength: z.int().positive(),
+});
+
 export const RootCapabilitiesSchema = z.object({
   writable: z.boolean(),
   caseSensitive: z.boolean(),
   supportsSymlinks: z.boolean(),
   supportsPosixPermissions: z.boolean(),
+  /** API 5.6.0. Absent: the root stores every valid name (a mount). */
+  nameRules: NameRulesSchema.optional(),
 });
 
 /**

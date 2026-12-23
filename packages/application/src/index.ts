@@ -1,6 +1,7 @@
 export type { CoreEvent, CoreEventType } from "./events.ts";
 export { IdempotencyCache, type IdempotencyCacheOptions } from "./idempotency/idempotency-cache.ts";
 export type { InstanceConfig } from "./instance-config.ts";
+export { NO_COMPLETED_STEPS } from "./jobs/completed-steps.ts";
 export { DOWNLOAD_CLAIM_MS } from "./jobs/download-jobs.ts";
 export {
   JobCoordinator,
@@ -20,6 +21,7 @@ export {
   type ChoiceQuestion,
   type ConflictAnswer,
   type ConflictQuestion,
+  type InvalidNameQuestion,
   type JobAnswer,
   type JobQuestion,
 } from "./jobs.ts";

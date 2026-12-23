@@ -5,13 +5,13 @@ import {
   COMMAND_ICONS,
   CommandRegistry,
   createWorkspace,
-  DEFAULT_TAB_DEFAULTS,
   GENERIC_COMMAND_ICON,
   type PluginCommandContext,
   pluginCommands,
   type WorkspaceState,
   workspaceReducer,
 } from "@fdash-app/web-core";
+import { fakeBrowseContext } from "@fdash-app/web-core/testing";
 import { describe, expect, it } from "vitest";
 import { createI18n } from "../i18n/i18n.ts";
 import { commandView, iconOf } from "./command-icon.ts";
@@ -46,19 +46,12 @@ describe("commandView", () => {
     const registry = new CommandRegistry<PluginCommandContext>();
     for (const command of BROWSE_COMMANDS) registry.register(command);
     const context = (): PluginCommandContext => ({
-      workspace,
-      dispatch: (action) => {
-        workspace = workspaceReducer(workspace, action);
-      },
-      newTabId: () => "t",
-      tabDefaults: DEFAULT_TAB_DEFAULTS,
-      rowsOf: () => [],
-      pageSize: 10,
-      mountFile: async () => false,
-      downloadFile: () => undefined,
-      refresh: async () => true,
-      editPath: () => undefined,
-      showInfo: () => undefined,
+      ...fakeBrowseContext({
+        workspace,
+        dispatch: (action) => {
+          workspace = workspaceReducer(workspace, action);
+        },
+      }),
       isWritable: () => true,
       requestAction: () => undefined,
     });

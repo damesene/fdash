@@ -12,6 +12,21 @@ export interface JobListFilter {
   readonly limit?: number;
 }
 
+/** Where a page of completed step refs starts and how long it is (keyset paging, F-07). */
+export interface StepRefPageRequest {
+  /** The last ref of the previous page; absent for the first page. */
+  readonly after?: StepRef;
+  /** Most refs in the page (at least 1). */
+  readonly limit: number;
+}
+
+/** One page of completed step refs in the store's order (ascending ref). */
+export interface StepRefPage {
+  readonly refs: readonly StepRef[];
+  /** Another page follows; ask for it with `after` set to the last ref of this one. */
+  readonly more: boolean;
+}
+
 export interface JobLogEntry {
   /** Milliseconds since the Unix epoch. */
   readonly ts: number;
@@ -39,8 +54,13 @@ export interface JobRepository {
   /** Records completed steps of a job in one batch. */
   saveSteps(jobId: JobId, steps: readonly JobStep[]): Promise<Result<void, DomainError>>;
 
-  /** Refs of steps already done or skipped, used to resume an interrupted job. */
-  completedStepRefs(jobId: JobId): Promise<Result<ReadonlySet<StepRef>, DomainError>>;
+  /**
+   * One page of the refs of steps already done or skipped, used to resume an interrupted job
+   * (F-07): ascending by ref, the refs after `page.after`, at most `page.limit`. A job of millions
+   * of steps is read page by page, never as one list. Keyset paging: refs saved between two
+   * calls appear in a later page only when they sort after `after`.
+   */
+  completedStepRefs(jobId: JobId, page: StepRefPageRequest): Promise<Result<StepRefPage, DomainError>>;
 
   /** Appends log lines; the store caps the number kept per job. */
   appendLogs(jobId: JobId, entries: readonly JobLogEntry[]): Promise<Result<void, DomainError>>;

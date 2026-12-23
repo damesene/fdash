@@ -1,7 +1,22 @@
-import type { FrameFile, FramePage } from "@fdash-app/plugin-sdk/web";
+import {
+  type FileAccess,
+  type FrameFile,
+  type FramePage,
+  type FrameRendition,
+  fileAccess,
+} from "@fdash-app/plugin-sdk/web";
 import { decodePlaceholder, placeholderSize } from "./placeholder.ts";
 import type { RenditionStore } from "./rendition-store.ts";
-import { browserShows, firstSource, fittedEdge, needsOriginal, sourceAfterRendition } from "./sources.ts";
+import {
+  askAgain,
+  browserShows,
+  firstSource,
+  fittedSize,
+  neededEdge,
+  type SizeSettings,
+  sourceAfterRendition,
+  upgradeFor,
+} from "./sources.ts";
 import type { Size } from "./zoom.ts";
 
 /** An image the viewer steps through: its path, name and, from the listing, its size in bytes. */
@@ -24,16 +39,20 @@ export const keyOf = (shown: Shown): string => JSON.stringify(shown.path);
 
 /**
  * One image's picture (ADR-0034, viewer use): the placeholder fdash holds at once, then a
- * rendition sized to the stage, then the original only when zoom draws more pixels than the
- * rendition has, swapped in once decoded in the same layout box (no jump). A picture fdash offers
+ * rendition of the size the settings choose for the stage, then, as zoom draws more pixels than
+ * the rendition has, a larger rendition (1024, then 2048) and the original only past the largest
+ * or at Actual size, each swapped in once decoded in the same layout box (no jump). A picture fdash offers
  * no rendition of, or whose original is not larger than its rendition, loads the original at once.
  * `natural` is the size zoom works in: the source's own once known, else what is drawn.
  */
 export class Picture {
   readonly shown: Shown;
   readonly #page: FramePage;
+  /** The original's content URL, renewed by the SDK's rule (the same on every page). */
+  readonly #access: FileAccess;
   readonly #elements: PictureElements;
   readonly #store: RenditionStore;
+  readonly #settings: SizeSettings;
   /** Whether this picture is still the one shown. */
   readonly #current: () => boolean;
   /**
@@ -44,9 +63,9 @@ export class Picture {
   #natural: Size = { width: 0, height: 0 };
   #sourceKnown = false;
   #drawn: Drawn = "none";
-  /** The decoded rendition's size, while it is drawn. */
-  #rendition: Size | undefined;
-  /** The original was asked for (once; a failure keeps the rendition). */
+  /** The decoded rendition's size and its bucket, while it is drawn. */
+  #rendition: (Size & { readonly edge: number }) | undefined;
+  /** A larger rendition or the original is on its way (the original once; a failure keeps what is drawn). */
   #upgrading = false;
 
   constructor(options: {
@@ -54,13 +73,16 @@ export class Picture {
     readonly page: FramePage;
     readonly elements: PictureElements;
     readonly store: RenditionStore;
+    readonly settings: SizeSettings;
     readonly current: () => boolean;
     readonly relayout: (rebase?: number) => void;
   }) {
     this.shown = options.shown;
     this.#page = options.page;
+    this.#access = fileAccess(options.page, options.shown.path);
     this.#elements = options.elements;
     this.#store = options.store;
+    this.#settings = options.settings;
     this.#current = options.current;
     this.#relayout = options.relayout;
   }
@@ -85,9 +107,7 @@ export class Picture {
   async load(): Promise<Outcome> {
     const { shown } = this;
     const stage = stageSize(this.#elements.stage);
-    const offer = await this.#page
-      .rendition(shown.path, fittedEdge(stage, devicePixelRatio, undefined))
-      .catch(() => undefined);
+    const offer = await this.#offer(stage);
     if (!this.#current()) return "stale";
     if (offer?.pixelSize !== undefined) this.#setSource(offer.pixelSize);
     this.#drawPlaceholder(offer?.placeholder, stage);
@@ -105,15 +125,64 @@ export class Picture {
     return this.#drawOriginal();
   }
 
-  /** Loads the original when zoom draws more pixels than the rendition has (called on layout). */
-  upgradeIfNeeded(scale: number, fitted: boolean): void {
+  /**
+   * The rendition at the settings' size: asked before the source's size is known (fdash's own
+   * ask while the page loaded answers it), and once more when that size calls for another bucket.
+   */
+  async #offer(stage: Size): Promise<FrameRendition | undefined> {
+    const { path } = this.shown;
+    const first = await this.#page
+      .rendition(path, fittedSize(this.#settings, stage, devicePixelRatio, undefined))
+      .catch(() => undefined);
+    if (first?.pixelSize === undefined || !this.#current()) return first;
+    const wanted = fittedSize(this.#settings, stage, devicePixelRatio, first.pixelSize);
+    if (!askAgain(wanted, first)) return first;
+    const again = await this.#page.rendition(path, wanted).catch(() => undefined);
+    return again === undefined ? first : { ...first, ...again };
+  }
+
+  /**
+   * As the zoom changes (called on layout): Actual size loads the original; more pixels drawn than
+   * the rendition has load a larger rendition first, the original past the largest.
+   */
+  upgradeIfNeeded(scale: number, fitted: boolean, actual: boolean): void {
     const rendition = this.#rendition;
     if (this.#drawn !== "rendition" || rendition === undefined || this.#upgrading) return;
-    if (!browserShows(this.shown.displayName)) return;
     const source = this.#sourceKnown ? this.#natural : undefined;
-    if (!needsOriginal({ scale, fitted, devicePixelRatio, source, rendition })) return;
+    const stage = stageSize(this.#elements.stage);
+    const fittedEdge = fitted ? fittedSize(this.#settings, stage, devicePixelRatio, source) : undefined;
+    const needed = neededEdge({ scale, fitted: fittedEdge, devicePixelRatio, source });
+    const next = upgradeFor({ needed, rendition, actual });
+    if (next === "keep") return;
     this.#upgrading = true;
-    void this.#drawOriginal();
+    if (next === "larger") void this.#drawLarger(needed, rendition.edge);
+    else if (browserShows(this.shown.displayName)) void this.#drawOriginal();
+  }
+
+  /**
+   * A rendition larger than the one shown, decoded off screen and swapped in; when fdash has none
+   * larger, the original (a format the browser draws only).
+   */
+  async #drawLarger(needed: number, shownEdge: number): Promise<void> {
+    const offer = await this.#page.rendition(this.shown.path, needed).catch(() => undefined);
+    if (!this.#current()) return;
+    if (offer?.url === undefined || offer.edge === undefined || offer.edge <= shownEdge) {
+      if (browserShows(this.shown.displayName)) await this.#drawOriginal();
+      return;
+    }
+    const decoding = new Image();
+    decoding.src = offer.url;
+    try {
+      await decoding.decode();
+    } catch {
+      return;
+    }
+    if (!this.#current() || this.#drawn !== "rendition") return;
+    this.#elements.image.src = offer.url;
+    this.#rendition = { width: decoding.naturalWidth, height: decoding.naturalHeight, edge: offer.edge };
+    this.#upgrading = false;
+    // A zoom past this one asks again.
+    this.#relayout();
   }
 
   /** The file's size in bytes, asked of fdash; `undefined` when it does not answer. */
@@ -150,7 +219,7 @@ export class Picture {
     }
     if (!this.#current()) return "stale";
     const decoded = { width: image.naturalWidth, height: image.naturalHeight };
-    this.#rendition = decoded;
+    this.#rendition = { ...decoded, edge: rendition.edge };
     const known = this.#sourceKnown ? this.#natural : undefined;
     const source = sourceAfterRendition(known, decoded, rendition.edge);
     if (source === undefined) {
@@ -176,9 +245,9 @@ export class Picture {
    */
   async #drawOriginal(): Promise<Outcome> {
     const { image } = this.#elements;
-    for (let attempt = 0; attempt < 2; attempt += 1) {
-      try {
-        const { url } = await this.#page.fileUrl(this.shown.path);
+    try {
+      // An element cannot see the answer's status: a failure asks fdash for a new URL, once.
+      return await this.#access.load(async (url): Promise<Outcome> => {
         if (!this.#current()) return "stale";
         const replacing = this.#drawn === "rendition";
         if (replacing) {
@@ -202,11 +271,10 @@ export class Picture {
             : before / this.#natural.width;
         this.#show("original", rebase);
         return "drawn";
-      } catch {
-        if (!this.#current()) return "stale";
-      }
+      });
+    } catch {
+      return this.#current() ? "failed" : "stale";
     }
-    return "failed";
   }
 
   #show(drawn: "rendition" | "original", rebase?: number): void {

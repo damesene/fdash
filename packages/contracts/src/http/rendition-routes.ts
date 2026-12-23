@@ -60,6 +60,13 @@ const FileHintRequestItemSchema = z.object({
   anyType: z.boolean().optional(),
   /** Look up a rendition (thumbnails are on): the answer's `rendition`. */
   rendition: z.boolean().optional(),
+  /**
+   * With `rendition` (API 5.6.0): when no placeholder of the file is cached, the core makes its
+   * smallest rendition now, so the answer carries the placeholder and the source's pixel size. A
+   * viewer's host asks it for the file it opens, so the viewer does not depend on a list having
+   * shown thumbnails; at most one item per request.
+   */
+  facts: z.boolean().optional(),
 });
 
 /** The answer for one item, in request order. */

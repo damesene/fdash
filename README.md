@@ -141,15 +141,15 @@ renditions:
 
 Environment variables override single keys, which is convenient in Compose:
 
-| Variable           | Overrides or sets                                                              |
-| ------------------ | ------------------------------------------------------------------------------ |
-| `FDASH_HOST`       | `server.host` (the image sets `0.0.0.0`)                                       |
-| `FDASH_PORT`       | `server.port` (the image sets `8080`)                                          |
-| `FDASH_PUBLIC_URL` | `server.publicUrl`                                                             |
-| `FDASH_LOG_LEVEL`  | `server.logLevel` (`fatal`, `error`, `warn`, `info`, `debug`, `trace`)         |
-| `FDASH_ROOTS`      | `roots`, compact: `media=/data/media:rw,backup=/data/backup:ro` (default `rw`) |
-| `FDASH_CONFIG`     | Path of the configuration file (image: `/config/fdash.yaml`)                   |
-| `PUID`, `PGID`     | User and group fdash runs as (image entrypoint, default `1000`)                |
+| Variable           | Overrides or sets                                                                                                     |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| `FDASH_HOST`       | `server.host` (the image sets `0.0.0.0`)                                                                              |
+| `FDASH_PORT`       | `server.port` (the image sets `8080`)                                                                                 |
+| `FDASH_PUBLIC_URL` | `server.publicUrl`                                                                                                    |
+| `FDASH_LOG_LEVEL`  | `server.logLevel` (`fatal`, `error`, `warn`, `info`, `debug`, `trace`)                                                |
+| `FDASH_ROOTS`      | `roots`, compact: `media=/data/media:rw,backup=/data/backup:ro` (default `rw`; `:rw:windows` declares `windowsNames`) |
+| `FDASH_CONFIG`     | Path of the configuration file (image: `/config/fdash.yaml`)                                                          |
+| `PUID`, `PGID`     | User and group fdash runs as (image entrypoint, default `1000`)                                                       |
 
 ### Volumes
 

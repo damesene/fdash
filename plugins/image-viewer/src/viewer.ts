@@ -1,8 +1,8 @@
-import type { FramePage } from "@fdash-app/plugin-sdk/web";
+import { type FramePage, fileAccess, type ViewerChrome } from "@fdash-app/plugin-sdk/web";
 import { keyOf, Picture, type Shown, stageSize } from "./picture.ts";
 import type { RenditionStore } from "./rendition-store.ts";
 import { imageSiblings, stepIndex } from "./siblings.ts";
-import { firstSource, fittedEdge } from "./sources.ts";
+import { firstSource, fittedSize, type SizeSettings } from "./sources.ts";
 import { FIT, percent, scaleOf, stepZoom, type Zoom } from "./zoom.ts";
 
 /** How long the check whether the image can be read at all may take (m6-plan item 16). */
@@ -20,10 +20,8 @@ export interface ViewerElements {
   readonly placeholder: HTMLImageElement;
   readonly position: HTMLElement;
   readonly zoomStatus: HTMLElement;
-  readonly notice: HTMLElement;
   readonly previous: HTMLButtonElement;
   readonly next: HTMLButtonElement;
-  readonly retry: HTMLButtonElement;
 }
 
 /**
@@ -35,7 +33,9 @@ export interface ViewerElements {
 export class ImageViewer {
   readonly #page: FramePage;
   readonly #el: ViewerElements;
+  readonly #chrome: ViewerChrome;
   readonly #store: RenditionStore;
+  readonly #settings: SizeSettings;
   #images: Shown[];
   #index = 0;
   #zoom: Zoom = FIT;
@@ -43,9 +43,17 @@ export class ImageViewer {
   /** Keys of the images whose renditions are wanted now (shown, next, previous). */
   #wanted = new Set<string>();
 
-  constructor(page: FramePage, file: Shown, elements: ViewerElements, store: RenditionStore) {
+  constructor(
+    page: FramePage,
+    file: Shown,
+    ui: { readonly elements: ViewerElements; readonly chrome: ViewerChrome },
+    store: RenditionStore,
+    settings: SizeSettings,
+  ) {
     this.#page = page;
-    this.#el = elements;
+    this.#el = ui.elements;
+    this.#chrome = ui.chrome;
+    this.#settings = settings;
     this.#store = store;
     this.#images = [file];
     this.#picture = this.#pictureOf(file);
@@ -103,12 +111,11 @@ export class ImageViewer {
   async show(): Promise<void> {
     const shown = this.#current;
     if (shown === undefined) return;
-    const { image, placeholder, notice, retry, stage } = this.#el;
+    const { image, placeholder, stage } = this.#el;
     const picture = this.#pictureOf(shown);
     this.#picture = picture;
     this.#zoom = FIT;
-    notice.hidden = true;
-    retry.hidden = true;
+    this.#chrome.clear();
     image.classList.add("pending");
     image.removeAttribute("src");
     placeholder.hidden = true;
@@ -129,17 +136,14 @@ export class ImageViewer {
     placeholder.hidden = true;
     // A picture that does not decode is either unreadable (fdash or the connection is gone: Retry
     // helps, m6-plan item 16) or in a format the browser cannot show (it does not).
-    const url = await this.#page
-      .fileUrl(shown.path)
-      .then((answer) => answer.url)
-      .catch(() => undefined);
-    const readable = url !== undefined && (await canRead(url));
+    const readable = await canRead(this.#page, shown);
     if (picture !== this.#picture) return;
-    notice.textContent = readable
-      ? "This image could not be shown: the browser cannot read its format, or it is damaged."
-      : "This image could not be read: fdash did not answer.";
-    notice.hidden = false;
-    retry.hidden = readable;
+    this.#chrome.fail(
+      readable
+        ? "This image could not be shown: the browser cannot read its format, or it is damaged."
+        : "This image could not be read: fdash did not answer.",
+      { retry: !readable },
+    );
   }
 
   zoomTo(zoom: Zoom): void {
@@ -190,7 +194,9 @@ export class ImageViewer {
     // Large zoom shows pixels as squares rather than blurring them.
     this.#el.image.classList.toggle("pixels", scale >= 3);
     this.#update();
-    this.#picture.upgradeIfNeeded(scale, this.fitted);
+    // Actual size (100 %) shows the original's own pixels.
+    const actual = this.#zoom.kind === "scale" && this.#zoom.scale === 1;
+    this.#picture.upgradeIfNeeded(scale, this.fitted, actual);
   }
 
   #pictureOf(shown: Shown): Picture {
@@ -199,6 +205,7 @@ export class ImageViewer {
       page: this.#page,
       elements: this.#el,
       store: this.#store,
+      settings: this.#settings,
       current: () => this.#picture === picture,
       relayout: (rebase) => this.layout(rebase),
     });
@@ -220,7 +227,7 @@ export class ImageViewer {
   }
 
   async #prefetch(shown: Shown): Promise<void> {
-    const edge = fittedEdge(stageSize(this.#el.stage), devicePixelRatio, undefined);
+    const edge = fittedSize(this.#settings, stageSize(this.#el.stage), devicePixelRatio, undefined);
     const offer = await this.#page.rendition(shown.path, edge).catch(() => undefined);
     if (offer?.url === undefined || offer.edge === undefined || !this.#wanted.has(keyOf(shown))) return;
     const rendition = { url: offer.url, edge: offer.edge };
@@ -249,14 +256,12 @@ export class ImageViewer {
   }
 }
 
-/** Whether fdash serves the file at `url` now (a small request, without the content). */
-async function canRead(url: string): Promise<boolean> {
+/** Whether fdash serves the file now (a small request, without the content). */
+async function canRead(page: FramePage, shown: Shown): Promise<boolean> {
   try {
-    const response = await fetch(url, {
-      method: "HEAD",
-      credentials: "omit",
-      signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
-    });
+    const response = await fileAccess(page, shown.path).fetch((url) =>
+      fetch(url, { method: "HEAD", credentials: "omit", signal: AbortSignal.timeout(PROBE_TIMEOUT_MS) }),
+    );
     return response.ok;
   } catch {
     return false;

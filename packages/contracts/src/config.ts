@@ -14,6 +14,14 @@ export const RootConfigSchema = z.strictObject({
   path: z.string().min(1),
   writable: z.boolean().default(true),
   label: z.string().min(1).optional(),
+  /**
+   * The root follows the Windows character rules (an SMB or NTFS volume): names with
+   * `< > : " \\ | ? *`, device names and a trailing dot or space are found before a copy writes
+   * anything (G45). Writable roots are probed at startup; this declares it where the probe cannot
+   * tell (a read-only root, a share that maps such characters). Whether names must be UTF-8 stays
+   * as the platform and the probe say.
+   */
+  windowsNames: z.boolean().optional(),
 });
 
 /** Version of the `fdash.yaml` format. Older files are migrated by the loader (D1). */

@@ -89,6 +89,7 @@ function ViewerPage({
     },
     readsFiles: viewer.readsFiles,
     renditions: viewer.renditions,
+    settings: viewer.settings,
     calls: frameCalls({
       client,
       pluginId: viewer.pluginId,

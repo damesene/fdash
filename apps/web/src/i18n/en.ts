@@ -422,6 +422,23 @@ export const EN = {
     rename: "Keep both",
     overwrite: "Overwrite",
   },
+  invalidName: {
+    title: "Name not allowed",
+    question: "{{job}}: the target cannot store {{target}} ({{reason}}). Nothing has been written yet.",
+    problem: {
+      notUtf8: "the name is not valid UTF-8",
+      reservedCharacter: "the name contains a character the target does not allow",
+      reservedName: "the name is reserved on the target",
+      trailingDotOrSpace: "the name ends with a dot or a space",
+      tooLong: "the name is too long",
+    },
+    suggested: "Suggested name",
+    from: "From",
+    applyToAll: "Do this for all such names of this job",
+    skip: "Skip",
+    rename: "Use suggested name",
+    cancelJob: "Cancel job",
+  },
   jobs: {
     title: "Jobs",
     bar: "Pending jobs",

@@ -200,9 +200,9 @@ browser ──HTTP /api/v1──▶ server (apps/server)        one process, the
 
 - Every process link is a `MessageTransport` (ADR-0014): zod-validated JSON messages over fork IPC
   (`serialization: "json"`) plus raw binary streams on two extra pipes (fd 4 parent to child, fd 5
-  child to parent; frames `[u32 streamId][u32 length][bytes]`, at most 1 MiB per frame, reading
-  paused above 8 MiB buffered). `StreamTransport` implements it on both sides; the child connects
-  with `connectToParent`. An architecture test forbids direct `process.send` and similar elsewhere.
+  child to parent), framed as "Binary stream framing" below describes. `StreamTransport` implements
+  it on both sides; the child connects with `connectToParent`. An architecture test forbids direct
+  `process.send` and similar elsewhere.
 - Children are started by `ForkProcessLauncher`: own process group on POSIX, killed with
   `kill(-pid)`, explicit environment. `ManagedProcess` is a `MessageTransport` plus `pid`, `onExit`
   and `kill`. A worker exits when its link disconnects (ADR-0002).
@@ -218,6 +218,33 @@ browser ──HTTP /api/v1──▶ server (apps/server)        one process, the
   content (`writeFileDigest`). The stored `plan_json` column keeps the content, so an interrupted
   job resumes. `plans.maxWriteFileKilobytes` is at most 1024, since a plugin's plan reaches the core
   in a JSON message.
+
+### Binary stream framing (G16)
+
+The byte format of every process link (server and worker, worker and plugin sandbox, server and
+plugin host) is defined once, in `@fdash-app/contracts` `ipc/framing.ts`, with its tests
+(`framing.test.ts`); `StreamTransport` uses it on both sides and has no format of its own. A peer
+in another language implements that module's rules:
+
+- Frames `[u32 streamId][u32 length][length bytes]`, big endian (`FRAME_HEADER_BYTES` 8). Length 1
+  to `MAX_FRAME_PAYLOAD` (1 MiB) carries payload, `FRAME_END` (0) ends the stream, `FRAME_ABORT`
+  (0xFFFFFFFF) fails it; any other length, or stream id 0, is a protocol error that closes the link
+  (`FrameDecoder` reports it through `FrameSink.invalid`).
+- Ids per direction, 1 to `MAX_STREAM_ID` and wrapping to 1 (`nextStreamId`); the first frame of
+  an id opens the stream at the receiver.
+- A JSON message announces a stream by id, but the channels are independent: a receiver accepts the
+  announcement before or after the first frame. Writes are split into frames of at most 1 MiB so
+  streams interleave; a receiver pauses the pipe above `MAX_BUFFERED_BYTES` (8 MiB) and must
+  consume or cancel every stream.
+- Cancel is local (the receiver drops the bytes); the protocol on the JSON channel tells the sender
+  to stop. An abort carries no reason on the byte pipe; a reason travels as a JSON message.
+- The JSON channel and the byte pipe are independent, so a peer that writes its last frames and
+  exits may have its JSON side reported gone first. `StreamTransport` then sends nothing more but
+  keeps reading: the link ends when the incoming pipe ends (or 5 s later, when an unread stream holds
+  it paused), and every stream whose frames arrived still completes. A worker's download file is
+  the case that showed it (a finished file failed as cancelled under load).
+- The decoder hands payloads on as views of the pipe's chunks (no copy); only a header split across
+  chunks is copied. `stream-transport.perf.test.ts` keeps the 1 GiB throughput limit.
 
 ## Packages and dependencies
 
@@ -664,7 +691,7 @@ capability `operation.download`); `GET /plugins` lists the enabled roles as `Plu
   pixels) and gets `{ url?, edge?, pixelSize?, placeholder? }` (contracts `FrameRenditionSchema`;
   apps/web `frameCalls.rendition` asks `POST /fs/hints` for one file, web-core `frameRendition`
   maps the hint, `CoreClient.renditionUrl` is absolute). A viewer's `FrameHost` asks for the opened
-  file's rendition at the frame's size (`FrameConnection.edgeInDevicePixels`) while the frame
+  file's rendition at the frame's fitted size (`FrameConnection.frameSize`) while the frame
   loads, like its content URL (`Prefetched`), and `init.rendition` carries it when it came by
   `ready`. The image viewer draws the placeholder at once, then the rendition, the original only
   when zoom needs more pixels (`plugins/image-viewer/src/sources.ts`), and fetches the next and
@@ -779,8 +806,25 @@ Web side:
   from the parent window only, keeps the token of the first `init`, validates them, applies the
   theme to the root element, forwards the announced keys and offers `call`, `fileUrl` (its first
   call for the opened file answers with `init.fileUrl` without a message), `onFile`, `onFocus`,
-  `giveBackFocus`, `showing` and `rendition` (capability `frame.renditions`; its first call for
-  the opened file answers with `init.rendition` when that size covers the ask).
+  `giveBackFocus`, `showing`, `rendition` (capability `frame.renditions`; its first call for
+  the opened file answers with `init.rendition` by `preloadedRenditionFits`) and `settings`
+  (capability `frame.settings`, frame call `settings.get`: the plugin's settings without secrets,
+  read by the host while the page loads).
+- The page shell is the SDK's (m6 item 18, A1): every page links `page/fdash-page.css` after the
+  theme script and builds with `pageViteConfig` (`@fdash-app/plugin-sdk/vite`); the viewers use
+  `viewerChrome` (status, note, Retry), `openViewer` (connect, locale, the reading region's name
+  and focus) and `fileAccess`, the one rule for content URLs: kept until 30 s before they end, a
+  new one asked once on 403 or 410 or a network error past the end, forgotten on any other network
+  error, and for elements (`<img>`) asked again once on any failure. The PDF viewer reads through
+  it with a pdf.js range transport (`pdf-input.ts`), so an expired URL is renewed mid-document
+  and a failed range is asked again on Retry. `tooling/architecture/src/plugin-pages.test.ts`
+  checks the pages, their builds and that a plugin's version is in its manifest only.
+- The rendition a viewer asks (ADR-0034 amendment 2026-12-23): contracts `rendition-fit.ts`
+  (`fittedEdge`, `defaultFittedEdge`, `preloadedRenditionFits`), shared by `FrameHost` (its first
+  ask, from `FrameConnection.frameSize()`, with the hints item's `facts` so the core makes the
+  smallest rendition when no placeholder is cached, whether or not the `thumbnails` module runs;
+  again at the fitted size once the pixel size is known)
+  and the image viewer (its settings `auto`, and the zoom steps 1024, 2048, original).
 - A viewer page that steps through its folder (the image viewer's Next and Previous) reports the
   file it shows with the frame call `viewer.showing` (OQ-12): `init.capabilities` tells the page
   whether the host answers it (`FRAME_CALL_CAPABILITIES`; the SDK's `showing` resolves `false`
@@ -887,6 +931,40 @@ only on writable roots) and expire after `jobs.draftExpiryHours`: `Maintenance` 
 `JobRepository.prune` removes finished jobs only. Interrupted jobs that cannot be decoded are
 `notResumable`. A resumed job that waits for the startup cleanup stays `running` with
 `progress.waiting` set (live only, never stored).
+
+**Completed steps of a resumed job** (F-07): `JobRepository.completedStepRefs(jobId, { after, limit })`
+returns one page of refs, ascending, by keyset (`ref > after`); SQLite reads it from the partial
+index `job_steps_completed` (schema version 6), so a page costs the same however many pages came
+before. `WorkerStartRequest.completedSteps` is a `CompletedStepSource`: the application hands the
+pool `storedCompletedSteps(jobs, id)` (`NO_COMPLETED_STEPS` for a first run), and
+`SupervisedWorker`'s `CompletedStepPager` reads a page only when it sends it, the first with
+`start`, the others when the worker asks (`nextCompletedSteps`). A page that cannot be read fails
+the job (`result` with the error, then the worker is killed). `RetryJob` walks the refs page by page
+(`forEachCompletedStepRef`). The server therefore never holds all refs of a job at once; the
+worker keeps them as a set while it runs.
+
+**Names a target root cannot store** (G45): `RootCapabilities.nameRules` (domain `NameRules`:
+`charset` `posix` or `windows`, `requiresUtf8`, `maxLength`; API 5.5 `RootDto`, worker protocol 9)
+says which names a root takes. `LocalRootRegistry` starts from the platform (`defaultNameRules`:
+Linux POSIX without a UTF-8 requirement, macOS POSIX with it, Windows rules on win32), probes
+writable roots in their probe folder (`probeNameRules`: a name with `<` and `?`, one that is not
+UTF-8), and a root configured with `windowsNames: true` gets the Windows character rules whatever
+the probe found (a read-only root, a share that maps characters; in `FDASH_ROOTS` the suffix
+`:rw:windows`), its UTF-8 requirement and length staying as the platform and probe say.
+Mounts have no rules. In the worker,
+`TargetNames` (job-runtime) checks every name a copy or move would write during the scan phase,
+before any byte is written: a refused name becomes the question `invalidName` (source, target,
+`problem`, `suggestedName` from domain `safeName`; contracts `InvalidNameQuestionSchema`, API 5.5,
+`job.updated` v7), answered like a conflict with `skip` or `rename` and optionally for all; the user
+cancels the job to stop it. A skipped folder is not scanned further. The execution asks the same
+`TargetNames` again and gets the recorded answers, so it never asks twice; names are never changed
+without an answer and never normalised. Names a plan gives itself (`mkdir`, `rename`, `writeFile`,
+a plugin operation's declared outputs and folders it creates) fail the job with `INVALID_NAME`
+(details `problem`, `suggestedName`) in the scan or before the folder is made; a file a plugin
+operation writes (unpacking) is asked about before its bytes come. Answers are not stored: a resumed
+job asks again for the names it has not written yet. An upload (ADR-0029, no waiting jobs) is
+refused by `CreateUploadJob` with `INVALID_NAME` before anything is created. The web shows the question in
+`InvalidNameDialog` (Skip, Use suggested name, Cancel job, apply to all).
 
 **Retry of a failed job** (owner decision 2026-12-21): `failed` stays terminal. `RetryJob`
 (`POST /jobs/:id/retry`, API 1.1) builds a new plan job from the failed job's plan (domain

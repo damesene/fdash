@@ -1,6 +1,7 @@
-import { connect } from "@fdash-app/plugin-sdk/web";
+import { openViewer, pageElement, viewerChrome } from "@fdash-app/plugin-sdk/web";
 import { attachGestures } from "./gestures.ts";
 import { RenditionStore } from "./rendition-store.ts";
+import { sizeSettings } from "./sources.ts";
 import { ImageViewer, type ViewerElements } from "./viewer.ts";
 import { FIT, pinchZoom } from "./zoom.ts";
 
@@ -8,26 +9,26 @@ import { FIT, pinchZoom } from "./zoom.ts";
  * The image viewer's page (brief 8.7): shows the image fdash opened it on, fitted to the window
  * or zoomed, and steps through the folder's other images. A placeholder shows at once, then a
  * rendition sized to the screen, the original only when zoom needs it (ADR-0034, viewer use).
- * fdash's keys (Escape, F3) and theme reach it through the SDK.
+ * fdash's keys (Escape, F3) and theme reach it through the SDK, as does the page shell (header,
+ * status, note, Retry, focus).
  */
 
-function element<T extends HTMLElement>(id: string): T {
-  const found = document.getElementById(id);
-  if (found === null) throw new Error(`The page has no #${id}`);
-  return found as T;
-}
-
+const element = <T extends HTMLElement>(id: string) => pageElement<T>(document, id);
+const position = element<HTMLParagraphElement>("position");
+const chrome = viewerChrome({
+  status: position,
+  notice: element<HTMLParagraphElement>("notice"),
+  retry: element<HTMLButtonElement>("retry"),
+});
 const elements: ViewerElements = {
   stage: element("stage"),
   picture: element("picture"),
   image: element("image"),
   placeholder: element("placeholder"),
-  position: element("position"),
+  position,
   zoomStatus: element("zoom"),
-  notice: element("notice"),
   previous: element("previous"),
   next: element("next"),
-  retry: element("retry"),
 };
 const buttons = {
   zoomOut: element<HTMLButtonElement>("zoom-out"),
@@ -92,7 +93,7 @@ function bindButtons(viewer: ImageViewer): void {
   buttons.zoomIn.addEventListener("click", () => viewer.zoomStep("in"));
   buttons.fit.addEventListener("click", () => viewer.zoomTo(FIT));
   buttons.actual.addEventListener("click", () => viewer.zoomTo({ kind: "scale", scale: 1 }));
-  elements.retry.addEventListener("click", () => void viewer.show());
+  chrome.onRetry(() => void viewer.show());
   // A double click switches between fitted and the image's own size.
   stage.addEventListener("dblclick", () => viewer.zoomTo(viewer.fitted ? { kind: "scale", scale: 1 } : FIT));
 }
@@ -109,17 +110,13 @@ const store = new RenditionStore({
 });
 
 async function start(): Promise<void> {
-  const page = await connect(window);
-  document.documentElement.lang = page.locale;
-  const file = page.file;
-  if (file === undefined) {
-    elements.position.textContent = "No image to show.";
-    return;
-  }
-  const viewer = new ImageViewer(page, file, elements, store);
+  const { stage } = elements;
+  const opened = await openViewer(window, { region: stage, chrome, noFile: "No image to show." });
+  if (opened === undefined) return;
+  const settings = sizeSettings(await opened.page.settings());
+  const viewer = new ImageViewer(opened.page, opened.file, { elements, chrome }, store, settings);
   bindKeys(viewer);
   bindButtons(viewer);
-  const { stage } = elements;
   attachGestures(stage, {
     pannable: () => !viewer.fits,
     pan: (dx, dy) => {
@@ -131,9 +128,7 @@ async function start(): Promise<void> {
     pinch: (startScale, ratio) => viewer.zoomTo(pinchZoom(startScale, ratio)),
   });
   new ResizeObserver(() => viewer.layout()).observe(stage);
-  page.onFocus(() => stage.focus());
   window.addEventListener("pagehide", () => store.clear());
-  stage.focus();
   await viewer.show();
   await viewer.loadSiblings();
 }
