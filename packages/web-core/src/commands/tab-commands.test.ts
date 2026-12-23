@@ -1,5 +1,6 @@
 import { MAX_TABS_PER_PANEL, type VfsPathDto } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
+import { fakeBrowseContext } from "../testing/index.ts";
 import { workspaceReducer } from "../workspace/workspace.ts";
 import {
   createWorkspace,
@@ -28,19 +29,13 @@ function setup(options: { location?: VfsPathDto | null } = {}) {
   let next = 0;
   const calls: string[] = [];
   const context = (extra: Partial<TabMenuContext> = {}): TabMenuContext => ({
-    workspace,
-    dispatch: (action: WorkspaceAction) => {
-      workspace = workspaceReducer(workspace, action);
-    },
-    newTabId: () => `n${++next}`,
-    tabDefaults: DEFAULT_TAB_DEFAULTS,
-    rowsOf: () => [],
-    pageSize: 10,
-    mountFile: async () => false,
-    downloadFile: () => undefined,
-    refresh: async () => true,
-    editPath: () => undefined,
-    showInfo: () => undefined,
+    ...fakeBrowseContext({
+      workspace,
+      dispatch: (action: WorkspaceAction) => {
+        workspace = workspaceReducer(workspace, action);
+      },
+      newTabId: () => `n${++next}`,
+    }),
     setHome: (path) => void calls.push(`home ${path === null ? "roots" : name(path)}`),
     homeFolder: null,
     copyPath: (path) => void calls.push(`copy ${name(path)}`),

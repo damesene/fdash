@@ -6,13 +6,9 @@ import type { BrowseContext } from "../../commands/browse-context.ts";
 import { CommandRegistry } from "../../commands/command-registry.ts";
 import { type MenuState, menuCommandIds } from "../../commands/menus.ts";
 import { entryRows, nameCollator, viewEntries, withParentRow } from "../../listing/listing-view.ts";
+import { fakeBrowseContext } from "../../testing/index.ts";
 import { workspaceReducer } from "../../workspace/workspace.ts";
-import {
-  activeTab,
-  createWorkspace,
-  DEFAULT_TAB_DEFAULTS,
-  type WorkspaceState,
-} from "../../workspace/workspace-state.ts";
+import { activeTab, createWorkspace, type WorkspaceState } from "../../workspace/workspace-state.ts";
 import { type DownloadFormat, downloadFormats } from "./download-formats.ts";
 import { folderDownloadCommands } from "./folder-download-commands.ts";
 
@@ -63,29 +59,23 @@ function setup(formats: readonly DownloadFormat[]) {
     chooseFormat: (sources) => void calls.push(`choose: ${sources.length}`),
   });
   for (const command of commands) registry.register(command);
-  const context = (): BrowseContext => ({
-    workspace,
-    dispatch: (action) => {
-      workspace = workspaceReducer(workspace, action);
-    },
-    newTabId: () => "t",
-    tabDefaults: DEFAULT_TAB_DEFAULTS,
-    rowsOf: () =>
-      withParentRow(
-        viewEntries(entryRows(ENTRIES), {
-          sort: { key: "name", dir: "asc" },
-          showHidden: false,
-          collator: nameCollator("en"),
-        }),
-        activeTab(workspace).location,
-      ),
-    pageSize: 3,
-    mountFile: async () => false,
-    downloadFile: () => undefined,
-    refresh: async () => true,
-    editPath: () => undefined,
-    showInfo: () => undefined,
-  });
+  const context = (): BrowseContext =>
+    fakeBrowseContext({
+      workspace,
+      dispatch: (action) => {
+        workspace = workspaceReducer(workspace, action);
+      },
+      rowsOf: () =>
+        withParentRow(
+          viewEntries(entryRows(ENTRIES), {
+            sort: { key: "name", dir: "asc" },
+            showHidden: false,
+            collator: nameCollator("en"),
+          }),
+          activeTab(workspace).location,
+        ),
+      pageSize: 3,
+    });
   const enabled = (id: string) => registry.isEnabled(id, context());
   return { registry, context, calls, enabled };
 }

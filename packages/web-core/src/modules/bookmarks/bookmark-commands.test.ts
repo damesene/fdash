@@ -2,10 +2,10 @@ import type { BookmarkDto, VfsPathDto } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
 import type { BrowseContext } from "../../commands/browse-context.ts";
 import { CommandRegistry } from "../../commands/command-registry.ts";
+import { fakeBrowseContext } from "../../testing/index.ts";
 import { workspaceReducer } from "../../workspace/workspace.ts";
 import {
   createWorkspace,
-  DEFAULT_TAB_DEFAULTS,
   type WorkspaceAction,
   type WorkspaceState,
 } from "../../workspace/workspace-state.ts";
@@ -36,22 +36,15 @@ function setup(options: { bookmarks?: readonly BookmarkDto[]; location?: VfsPath
   const location = options.location === undefined ? movies : options.location;
   if (location !== null) workspace = workspaceReducer(workspace, { type: "navigate", location });
   let next = 0;
-  const context = (target?: VfsPathDto): BrowseContext => ({
-    workspace,
-    dispatch: (action: WorkspaceAction) => {
-      workspace = workspaceReducer(workspace, action);
-    },
-    newTabId: () => `n${++next}`,
-    tabDefaults: DEFAULT_TAB_DEFAULTS,
-    rowsOf: () => [],
-    pageSize: 10,
-    mountFile: async () => false,
-    downloadFile: () => undefined,
-    refresh: async () => true,
-    editPath: () => undefined,
-    showInfo: () => undefined,
-    ...(target === undefined ? {} : { targetItem: bookmarkId(target) }),
-  });
+  const context = (target?: VfsPathDto): BrowseContext =>
+    fakeBrowseContext({
+      workspace,
+      dispatch: (action: WorkspaceAction) => {
+        workspace = workspaceReducer(workspace, action);
+      },
+      newTabId: () => `n${++next}`,
+      ...(target === undefined ? {} : { targetItem: bookmarkId(target) }),
+    });
   return { registry, context, calls, workspace: () => workspace };
 }
 

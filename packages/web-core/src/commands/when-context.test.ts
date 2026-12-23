@@ -1,8 +1,9 @@
 import type { EntryDto, VfsPathDto } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
 import { entryRows, nameCollator, rootRows, viewEntries, withParentRow } from "../listing/listing-view.ts";
+import { fakeBrowseContext } from "../testing/index.ts";
 import { workspaceReducer } from "../workspace/workspace.ts";
-import { createWorkspace, DEFAULT_TAB_DEFAULTS, type WorkspaceState } from "../workspace/workspace-state.ts";
+import { createWorkspace, type WorkspaceState } from "../workspace/workspace-state.ts";
 import { type WhenContextSource, whenContext, whenLookup } from "./when-context.ts";
 
 const docs: VfsPathDto = { rootId: "media", segments: ["docs"] };
@@ -36,26 +37,20 @@ function setup(writable = (path: VfsPathDto) => path.rootId === "media" && path.
     workspace = workspaceReducer(workspace, action);
   };
   const source = (extra: Partial<WhenContextSource> = {}): WhenContextSource => ({
-    workspace,
-    dispatch,
-    newTabId: () => "t",
-    tabDefaults: DEFAULT_TAB_DEFAULTS,
-    rowsOf: (panel) => {
-      const location = workspace.panels[panel].tabs[0]?.location ?? null;
-      if (location === null) return rootRows([]);
-      const view = viewEntries(entryRows(ENTRIES), {
-        sort: { key: "name", dir: "asc" },
-        showHidden: false,
-        collator: nameCollator("en"),
-      });
-      return withParentRow(view, location);
-    },
-    pageSize: 10,
-    mountFile: async () => false,
-    downloadFile: () => undefined,
-    refresh: async () => true,
-    editPath: () => undefined,
-    showInfo: () => undefined,
+    ...fakeBrowseContext({
+      workspace,
+      dispatch,
+      rowsOf: (panel) => {
+        const location = workspace.panels[panel].tabs[0]?.location ?? null;
+        if (location === null) return rootRows([]);
+        const view = viewEntries(entryRows(ENTRIES), {
+          sort: { key: "name", dir: "asc" },
+          showHidden: false,
+          collator: nameCollator("en"),
+        });
+        return withParentRow(view, location);
+      },
+    }),
     isWritable: writable,
     requestAction: () => undefined,
     ...extra,

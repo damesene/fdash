@@ -3,10 +3,10 @@ import { describe, expect, it } from "vitest";
 import { CommandRegistry } from "../commands/command-registry.ts";
 import { DISCARD_JOB_COMMAND, START_JOB_COMMAND } from "../jobs/start-job.ts";
 import { entryRows, nameCollator, rootRows, viewEntries } from "../listing/listing-view.ts";
+import { fakeBrowseContext } from "../testing/index.ts";
 import { workspaceReducer } from "../workspace/workspace.ts";
 import {
   createWorkspace,
-  DEFAULT_TAB_DEFAULTS,
   type TabLocation,
   type WorkspaceAction,
   type WorkspaceState,
@@ -90,24 +90,18 @@ function setup(location: TabLocation, jobs: readonly JobDto[]) {
     (...args: unknown[]) =>
       void calls.push([name, ...args]);
   const context = (extra: Partial<ClipboardContext> = {}): ClipboardContext => ({
-    workspace,
-    dispatch,
-    newTabId: () => "t",
-    tabDefaults: DEFAULT_TAB_DEFAULTS,
-    rowsOf: () =>
-      workspace.panels[0].tabs[0]?.location === null
-        ? rootRows([])
-        : viewEntries(entryRows(["a.txt", "b.txt"].map(entry)), {
-            sort: { key: "name", dir: "asc" },
-            showHidden: false,
-            collator: nameCollator("en"),
-          }),
-    pageSize: 10,
-    mountFile: async () => false,
-    downloadFile: () => undefined,
-    refresh: async () => true,
-    editPath: () => undefined,
-    showInfo: () => undefined,
+    ...fakeBrowseContext({
+      workspace,
+      dispatch,
+      rowsOf: () =>
+        workspace.panels[0].tabs[0]?.location === null
+          ? rootRows([])
+          : viewEntries(entryRows(["a.txt", "b.txt"].map(entry)), {
+              sort: { key: "name", dir: "asc" },
+              showHidden: false,
+              collator: nameCollator("en"),
+            }),
+    }),
     isWritable: (path) => path.rootId === "media",
     requestAction: () => undefined,
     jobs,
