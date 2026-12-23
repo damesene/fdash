@@ -13,7 +13,7 @@ A: the worst places, fixed first; B: further places, planned after A.
 | A5  | Job action tables: the names, lead glyphs and text buttons of core job commands in three apps/web tables (`NAMES`, `LEADS`, `ACTIONS`) apart from the module model, with a silent fallback to the raw id.                                                                                                                                         | Done 2026-12-23 (decisions-log)                          |
 | A6  | Module leaks: a core table mapped the `tabSet` namespace to a shortcuts group, and core tests named module commands (`tabSet.undo`, `tabSet.save`).                                                                                                                                                                                               | Done 2026-12-23 (decisions-log)                          |
 | B1  | Settings fields spelled out in several places.                                                                                                                                                                                                                                                                                                    | Done 2026-12-23 (`settings-fields.test.ts`)              |
-| B2  | Shell dialogs as six booleans.                                                                                                                                                                                                                                                                                                                    | Planned                                                  |
+| B2  | Shell dialogs as six booleans.                                                                                                                                                                                                                                                                                                                    | Done 2026-12-23 (`dialog-flags.test.ts`)                 |
 | B3  | Module menus rebuild command items by hand.                                                                                                                                                                                                                                                                                                       | Planned                                                  |
 | B4  | About 50 files read `tab.location` directly; first step of ADR-0038: `folderOf(tab)`.                                                                                                                                                                                                                                                             | Planned                                                  |
 | B5  | `AppShell` and `useShellContext` are hubs; `places` sits in the generic `LayoutProps`.                                                                                                                                                                                                                                                            | Planned                                                  |
@@ -64,3 +64,13 @@ A: the worst places, fixed first; B: further places, planned after A.
   outside the generic control, proven on a violation. Not changed: the default user settings
   still exist twice, in `application` (server) and `apps/web` (`DEFAULT_SETTINGS`, until loaded),
   as apps/web may not import `application`.
+- B2: the shell's dialogs are one value: `ShellDialog` (`"settings" | "about" | SettingsPage`) in
+  `apps/web/src/features/shell/use-shell-dialog-actions.ts`, with `open` (the dialog shown or
+  `null`), `openPage(page, draft)` and `closePage()` for the pages the settings dialog gives way to,
+  and `SETTINGS_PAGES` (their order and button strings), from which the settings dialog draws its
+  page buttons and calls `onOpenPage(page, draft)` (before: four `onOpen<Page>` props, four pairs
+  of open and close functions and six booleans, each also listed in `shellDialogOpen`, which is now
+  `open !== null`). A new page is a member of `SettingsPage`, a line in `SETTINGS_PAGES` and its
+  view in `ShellDialogs`. Check: `tooling/architecture/src/dialog-flags.test.ts` fails on a React
+  state named `<something>Open` in apps/web production code, proven on a violation and on the old
+  hook (six violations).

@@ -13,6 +13,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { SettingsDraft } from "../features/settings/settings-draft.ts";
 import type { SettingsPatch } from "../features/settings/use-settings.ts";
+import { SETTINGS_PAGES, type SettingsPage } from "../features/shell/use-shell-dialog-actions.ts";
 import { SettingFieldControl } from "./setting-field.tsx";
 
 export interface SettingsDialogProps {
@@ -23,16 +24,14 @@ export interface SettingsDialogProps {
   /** Saves the personal settings changed (`patch`, maybe empty) and this device's settings. */
   readonly onSave: (patch: SettingsPatch, device: DeviceSettings) => void;
   readonly onClose: () => void;
-  /** Leaves this dialog for the keyboard shortcuts page, handing over the unsaved edits. */
-  readonly onOpenShortcuts: (draft: SettingsDraft) => void;
-  /** Opens the plugins page (brief 11.11); `pluginsAttention` says what waits there (a dot). */
-  readonly onOpenPlugins: (draft: SettingsDraft) => void;
+  /**
+   * Leaves this dialog for one of its pages (`SETTINGS_PAGES`: keyboard shortcuts, action bar,
+   * plugins of brief 11.11, the read-only file types of OQ-11), handing over the unsaved edits.
+   */
+  readonly onOpenPage: (page: SettingsPage, draft: SettingsDraft) => void;
+  /** What waits on the plugins page (a dot on its button). */
   readonly pluginsAttention?: string;
-  /** Opens the read-only file types page (OQ-11), handing over the unsaved edits. */
-  readonly onOpenFileTypes: (draft: SettingsDraft) => void;
-  /** Leaves this dialog for the action bar page, handing over the unsaved edits. */
-  readonly onOpenActionBar: (draft: SettingsDraft) => void;
-  /** Unsaved edits to show again (back from the keyboard shortcuts or action bar page). */
+  /** Unsaved edits to show again (back from one of its pages). */
   readonly draft?: SettingsDraft;
 }
 
@@ -46,11 +45,8 @@ export function SettingsDialog({
   saving,
   onSave,
   onClose,
-  onOpenShortcuts,
-  onOpenPlugins,
+  onOpenPage,
   pluginsAttention,
-  onOpenFileTypes,
-  onOpenActionBar,
   draft,
 }: SettingsDialogProps) {
   const { t } = useTranslation();
@@ -96,16 +92,19 @@ export function SettingsDialog({
         />
       ))}
       <div className="flex flex-wrap gap-2">
-        <Button onClick={() => onOpenShortcuts(current)}>{t("shortcuts.open")}</Button>
-        <Button onClick={() => onOpenActionBar(current)}>{t("actionBarSettings.open")}</Button>
-        <Button
-          onClick={() => onOpenPlugins(current)}
-          {...(pluginsAttention === undefined ? {} : { "aria-description": pluginsAttention })}
-        >
-          {t("plugins.open")}
-          {pluginsAttention === undefined ? null : <AttentionDot className="ml-1" />}
-        </Button>
-        <Button onClick={() => onOpenFileTypes(current)}>{t("fileTypes.open")}</Button>
+        {SETTINGS_PAGES.map((page) => {
+          const attention = page.id === "plugins" ? pluginsAttention : undefined;
+          return (
+            <Button
+              key={page.id}
+              onClick={() => onOpenPage(page.id, current)}
+              {...(attention === undefined ? {} : { "aria-description": attention })}
+            >
+              {t(page.textKey)}
+              {attention === undefined ? null : <AttentionDot className="ml-1" />}
+            </Button>
+          );
+        })}
       </div>
       <FieldGroup label={t("settings.device")} boxed>
         {/* The feature modules' settings of this device (ADR-0031), in module order. */}
