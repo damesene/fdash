@@ -46,6 +46,10 @@ Development only: `proptest`, `tempfile`, `insta`, and `serde_json` in `fdash-do
 - All versions stand in `[workspace.dependencies]`, and the foundation declares every one of them, so
   that parallel packages do not collide in `Cargo.lock`. Until the integration cargo's own lint
   `unused_dependencies` is therefore off; step I turns it on. A new dependency is a separate commit.
+- **Platforms: Linux and Windows** (owner, 2026-12-24). There is no code, dependency or CI job for
+  macOS, and `fdash-os` refuses to compile elsewhere with a clear message. Everything that depends on the
+  system stands in `fdash-os` and behind the ports, so another platform is an addition there. The Node
+  core and its desktop build for macOS stay as they are.
 - `edition = "2024"`, `rust-version = "1.100"`. CI pins 1.100.1. There is no `rust-toolchain.toml`,
   because rustup would install another toolchain on every machine that enters the folder.
 
@@ -59,7 +63,7 @@ Development only: `proptest`, `tempfile`, `insta`, and `serde_json` in `fdash-do
   passes; CI always runs it (`--always`).
 - The rules of section 7 that need no compiler are TypeScript tests in `tooling/architecture`, and so
   is the check that generated files are fresh. They run in today's Vitest without Rust.
-- CI: a job `rust` on Linux, Windows and macOS (the whole check; `cargo-deny` on Linux, for the targets
+- CI: a job `rust` on Linux and Windows (the whole check; `cargo-deny` on Linux, for the targets
   named in `rust/deny.toml`), and with step 7 a job that runs the conformance suite (section 8) against
   both cores. `rust-core` is added to the
   branches that start CI. The required job `ci` waits for them.
@@ -152,10 +156,10 @@ process tests check it long before the Rust server exists, and the gain of the w
 can be measured apart. For this the Node launcher on `rust-core` starts an entry that is not
 JavaScript with `spawn` and an `ipc` stdio entry instead of `fork`; the worker protocol is the same.
 
-| Platform     | How the child gets the link                                                                                                                                                                                                                                                                                                                                                                                                 |
-| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Linux, macOS | Socket pairs on fds 3, 4 and 5, `NODE_CHANNEL_FD=3`, `NODE_CHANNEL_SERIALIZATION_MODE=json`, one JSON text per line. **(probe)** A plain Node child on Linux answered on fd 3, read fd 4, wrote fd 5 and saw the link close. The real plugin host was not run this way; macOS **(unverified)**                                                                                                                              |
-| Windows      | Own `CreateProcessW` with the C runtime's table of handles in `lpReserved2` and a list of inherited handles; fd 3 is an overlapped named pipe, 4 and 5 are synchronous. Each write on fd 3 starts with libuv's 16-byte frame (`1, 0, length, 0` as little-endian `u32`). **(probe)** Today's plugin host with the checksum plugin and `--permission` answered `lifecycle.hello` this way. Bytes on 4 and 5 **(unverified)** |
+| Platform | How the child gets the link                                                                                                                                                                                                                                                                                                                                                                                                 |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Linux    | Socket pairs on fds 3, 4 and 5, `NODE_CHANNEL_FD=3`, `NODE_CHANNEL_SERIALIZATION_MODE=json`, one JSON text per line. **(probe)** A plain Node child on Linux answered on fd 3, read fd 4, wrote fd 5 and saw the link close. The real plugin host was not run this way                                                                                                                                                      |
+| Windows  | Own `CreateProcessW` with the C runtime's table of handles in `lpReserved2` and a list of inherited handles; fd 3 is an overlapped named pipe, 4 and 5 are synchronous. Each write on fd 3 starts with libuv's 16-byte frame (`1, 0, length, 0` as little-endian `u32`). **(probe)** Today's plugin host with the checksum plugin and `--permission` answered `lifecycle.hello` this way. Bytes on 4 and 5 **(unverified)** |
 
 - **Start.** Explicit environment (`childEnvironment` rules), all other handles closed, no console
   window on Windows (`CREATE_NO_WINDOW`, as `dev` does since 26750d18). Its own process group, except a
@@ -192,8 +196,8 @@ open a folder, look up, list, open, create exclusively, rename, link, remove, sy
   `EXDEV`. An absolute link into the root fails too, although Node follows it: on `EXDEV` the path is
   resolved as Node does, and the result opened from the root with `RESOLVE_NO_SYMLINKS`. On `ENOSYS` or
   `EPERM` (old kernels, strict profiles) the walk below is used.
-- **macOS and fallback.** One `openat` with `O_NOFOLLOW | O_DIRECTORY` per name; links are read and
-  followed by us, inside the root, at most 40. **(unverified on macOS)**
+- **Fallback on Linux** (old kernels, strict profiles). One `openat` with `O_NOFOLLOW | O_DIRECTORY` per name; links are read and
+  followed by us, inside the root, at most 40.
 - **Windows.** `CreateFileW` with `FILE_FLAG_BACKUP_SEMANTICS`, `GetFinalPathNameByHandleW` on the opened
   handle compared with the root's; items opened with `FILE_FLAG_OPEN_REPARSE_POINT`; rename and delete
   through the handle (`SetFileInformationByHandle`). Long paths and reserved names as in
@@ -208,21 +212,22 @@ open a folder, look up, list, open, create exclusively, rename, link, remove, sy
   (a network disk), the rest is split among 4 tasks, as many as Node's thread pool runs. A listing
   returns the whole folder with `complete: true`, as Node's does.
 - **Copies** read and write in chunks of at most 1 MiB with SHA-256 where Node computes it. No
-  `copy_file_range`, reflink or `CopyFileEx` in the first version (section 11).
+  `copy_file_range`, reflink or `CopyFileEx`: ways of particular file systems are out of scope, also after
+  the comparison (owner, 2026-12-24).
 
 How the guarantees of [file-jobs.md](../architecture/file-jobs.md) are kept:
 
-| Guarantee                             | In Rust                                                                                                                                                                                    |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Identity, `born`, hard links, lineage | `statx` on Linux, `fstatat` on macOS, `GetFileInformationByHandleEx` on Windows. The strings are those of Node (`local:dev:ino`), a creation time equal to the change time or 0 is unknown |
-| Two views of one folder               | The same marker files and lookups (`FolderViews`, `FolderMarkers`)                                                                                                                         |
-| Safe write                            | Partial file created exclusively, written, checked through its handle, renamed; `RENAME_NOREPLACE` where there is no overwrite, else today's check                                         |
-| Last check of a moved source          | The same, immediately before the removal                                                                                                                                                   |
-| Steps recorded before they begin      | The file thread sends `stepsIntended` and waits for `intentsRecorded`. Ended steps leave first on the same channel                                                                         |
-| Groups of 64 steps or 8 MiB, one sync | The same `StepWindow`; the files of a group are synced by up to 4 threads, then each folder once                                                                                           |
-| Resume                                | The table of file-jobs.md row by row, as one function that returns an enum                                                                                                                 |
-| Cancel                                | An atomic flag, looked at before each call and between chunks. A failed or cancelled group still finishes copies already made                                                              |
-| Hung disk                             | The watched heartbeat, the kill, the 10 s limit for removing partial files (ADR-0039)                                                                                                      |
+| Guarantee                             | In Rust                                                                                                                                                                |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Identity, `born`, hard links, lineage | `statx` on Linux, `GetFileInformationByHandleEx` on Windows. The strings are those of Node (`local:dev:ino`), a creation time equal to the change time or 0 is unknown |
+| Two views of one folder               | The same marker files and lookups (`FolderViews`, `FolderMarkers`)                                                                                                     |
+| Safe write                            | Partial file created exclusively, written, checked through its handle, renamed; `RENAME_NOREPLACE` where there is no overwrite, else today's check                     |
+| Last check of a moved source          | The same, immediately before the removal                                                                                                                               |
+| Steps recorded before they begin      | The file thread sends `stepsIntended` and waits for `intentsRecorded`. Ended steps leave first on the same channel                                                     |
+| Groups of 64 steps or 8 MiB, one sync | The same `StepWindow`; the files of a group are synced by up to 4 threads, then each folder once                                                                       |
+| Resume                                | The table of file-jobs.md row by row, as one function that returns an enum                                                                                             |
+| Cancel                                | An atomic flag, looked at before each call and between chunks. A failed or cancelled group still finishes copies already made                                          |
+| Hung disk                             | The watched heartbeat, the kill, the 10 s limit for removing partial files (ADR-0039)                                                                                  |
 
 ## 7. Quality rules
 
@@ -257,19 +262,19 @@ these rules from the foundation, on `rust-core` only.
    passes is a bug in one of them or a line in ADR-0040.
 3. **Today's process tests and the e2e suite**, with the executable exchanged.
 
-| Existing tests                                                                                                                                | Use                                                                                                                    | Package |
-| --------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ------- |
-| `packages/domain` (25 files), `packages/contracts` (19)                                                                                       | Vectors, property tests translated to `proptest`                                                                       | F       |
-| `packages/application` (41), with the same fakes                                                                                              | Translated test by test: the main specification of coordinator and use cases, with the deny-all probe of each use case | B, C    |
-| `adapters-node/src/vfs` (`local-vfs-provider`, `local-mutations`, `overlapping-roots`, `write-new-file`, ...)                                 | Translated, on real folders                                                                                            | A       |
-| `job-runtime/src/executor`, `job-runtime/src/plugin-task`                                                                                     | Translated. The kill matrix is below                                                                                   | A, E    |
-| `adapters-node/src/persistence`, `storage`, `config`, `renditions`, `plans`                                                                   | Translated                                                                                                             | B       |
-| `adapters-node/src/process`, `plugins`                                                                                                        | Translated, with today's plugin host as the child                                                                      | E       |
-| `apps/worker/src/main.process.test.ts`, `apps/server/src/jobs/*.process.test.ts`, `plugins/plugin-tasks`, `plugin-mounts`, `plugin-downloads` | Unchanged against the Node server with the Rust worker (`FDASH_TEST_WORKER_ENTRY`, read by `isolation-core.ts`)        | A, E    |
-| `apps/server/src/transport/http/**`, `transport/ws/register-event-socket.test.ts`                                                             | They use in-process fakes. What can be seen from outside moves to the conformance suite; the rest is translated        | D       |
-| `apps/server/src/composition/start-core.process.test.ts`, `plugins/*.process.test.ts`                                                         | Moved to the conformance suite: start, restart with code 75, end with code 0, crash and recycling of hosts             | D, E, I |
-| `e2e/` (Chromium, desktop and Android profile)                                                                                                | Unchanged. `FDASH_E2E_CORE=rust` lets `playwright.config.ts` start the executable under the same supervisor            | I       |
-| `e2e/electron`, `transport/fetch`                                                                                                             | Not used: the desktop app embeds the Node core                                                                         |         |
+| Existing tests                                                                                                                                | Use                                                                                                                                                         | Package |
+| --------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| `packages/domain` (25 files), `packages/contracts` (19)                                                                                       | Vectors, property tests translated to `proptest`                                                                                                            | F       |
+| `packages/application` (41), with the same fakes                                                                                              | Translated test by test: the main specification of coordinator and use cases, with the deny-all probe of each use case                                      | B, C    |
+| `adapters-node/src/vfs` (`local-vfs-provider`, `local-mutations`, `overlapping-roots`, `write-new-file`, ...)                                 | Translated, on real folders                                                                                                                                 | A       |
+| `job-runtime/src/executor`, `job-runtime/src/plugin-task`                                                                                     | Translated. The kill matrix is below                                                                                                                        | A, E    |
+| `adapters-node/src/persistence`, `storage`, `config`, `renditions`, `plans`                                                                   | Translated                                                                                                                                                  | B       |
+| `adapters-node/src/process`, `plugins`                                                                                                        | Translated, with today's plugin host as the child                                                                                                           | E       |
+| `apps/worker/src/main.process.test.ts`, `apps/server/src/jobs/*.process.test.ts`, `plugins/plugin-tasks`, `plugin-mounts`, `plugin-downloads` | Unchanged against the Node server with the Rust worker (`FDASH_TEST_WORKER_ENTRY`, read by `isolation-core.ts`)                                             | A, E    |
+| `apps/server/src/transport/http/**`, `transport/ws/register-event-socket.test.ts`                                                             | They use in-process fakes. What can be seen from outside moves to the conformance suite; the rest is translated                                             | D       |
+| `apps/server/src/composition/start-core.process.test.ts`, `plugins/*.process.test.ts`                                                         | Moved to the conformance suite: start, restart with code 75, end with code 0, crash and recycling of hosts                                                  | D, E, I |
+| `e2e/` (Chromium, desktop and Android profile)                                                                                                | Unchanged. `FDASH_E2E_CORE=rust` lets `playwright.config.ts` start the executable under the same supervisor                                                 | I       |
+| `e2e/electron`, `transport/fetch`                                                                                                             | Not used until X. With X `e2e/electron` runs unchanged against both cores of the desktop app; the stream routes of `transport/fetch` are translated with it | X       |
 
 **Kill matrix.** The 13 plans of `killed-plan-cases.ts` (`perf/fs-calls`) become data in
 `rust/vectors/killed-plans.json`. The Rust test ends the executor before and after every change of a
@@ -338,13 +343,58 @@ Order between them:
 4. A review by an agent that did not write the code, against ADR-0040, file-jobs.md and the review
    checklist.
 5. The comparison as in ADR-0021, with a profile of each scenario in which Rust is not faster. The
-   results go to the owner. It reports, side by side:
+   results go to the owner; the desktop app follows (X) before the decision. It reports, side by side:
    - the Rust core **with response validation on and off**. The figure with validation on does the same
      work as Node and is the one compared with Node first; the figure without it follows as what the
      release build does (ADR-0040, 7);
    - **the start of the executable on its own line**: from the process start to the worker's first
      message, and to the server's health answer. Every job pays for it, so it must not hide in the
      time of `many-jobs`.
+
+### X: desktop app (one agent, after the server comparison)
+
+The desktop app gets the Rust core as well (owner, 2026-12-24), on `rust-core` only. Its versions with the
+Node and with the Rust core are then compared: memory of the whole process tree, installed size, and time
+from the start to the first listing. The owner decides about replacing Node only after that.
+
+**Design.** Today's app is described in [desktop.md](../architecture/desktop.md). Only the core behind the
+main process changes; the window, the preload and the web build stay.
+
+- **The core is a child process of the app**: the same executable in a third mode, `fdash-server desktop
+  --data=<folder>`. Electron's utility process cannot be used, because it runs only JavaScript.
+- **No port is opened.** The main process starts the core with `spawn` over the link of section 5: Node's
+  IPC channel for JSON text and two byte pipes with the frames of ADR-0014. The ends are handles
+  that only the child inherits; there is no TCP port or address another program could connect to. On
+  Windows libuv makes the IPC channel from a named pipe; that nobody else can take its other end is
+  **(unverified)** and the first thing X checks.
+- **The main process passes messages on.** A window keeps its `MessagePort`, now with the main process
+  at the other end, which adds the window's id and forwards the JSON text without parsing the payload.
+  The core serves many windows over one link: `DesktopClientMessage` and `DesktopCoreMessage` stay as they
+  are, in an envelope with the window's id. A request of the `fdash:` scheme becomes a pair of byte streams
+  with today's credit window, so no side holds a whole file. The cost of the extra hop is part of the
+  measurement.
+- **Start.** The main process sends the settings, the core answers `ready` or `failed` with the text for the
+  user, as today. Workers are started by the core from its own executable. Plugin hosts and sandboxes run
+  on Electron's executable in Node mode (`FDASH_NODE`, `ELECTRON_RUN_AS_NODE=1`), so the app needs no
+  second Node.
+- **End.** `shutdown`, then the same grace as the server's. When the app dies, the link closes and the core
+  ends itself and its children; on Windows the job object does it as well.
+- **Crash.** As today: the main process sees the exit, restarts the core (code 75 at once, otherwise at
+  most 3 times a minute, then the error box with the last lines of the log) and gives every window a new
+  channel. The windows never close because of the core.
+
+**What the earlier packages must do for it**, so that X adds a transport and changes nothing else:
+
+- `fdash-core-api` knows no HTTP library. A JSON route is called by its name with parameters, query, body,
+  revision and idempotency key, and answers a value or an error body; the event protocol takes and gives
+  text messages of a connection. D's HTTP and WebSocket code is one caller, X's link another.
+- Stream routes take a neutral request (method, path, headers, byte stream) and give a neutral response.
+  `axum` types stay in `server/src/http/`. This is what `createFetchHandler` is in the Node core.
+- The composition (`start_core`) takes its data folder, its configuration and its end from the caller and
+  starts no listener itself.
+
+Done when: `e2e/electron` passes with both cores on Windows and Linux, a killed core comes back with the
+windows open, no listening port exists while the app runs, and the comparison is measured.
 
 ## 10. Dependence on `perf/fs-calls`
 
@@ -369,7 +419,6 @@ Not taken: `FsCalls`, `SlowCalls` and `EventLoopTurns` exist only because of Nod
 | The coordinator's order differs, because Rust tasks run in parallel                      | One fair lock, the translated tests of order, random kills                                 |
 | Lone surrogates, number format, sort order                                               | Vectors, solved in F before anything depends on them                                       |
 | `dev` moves on while two cores exist                                                     | Merge before each phase; the conformance suite shows what is missing                       |
-| macOS cannot be tried by hand                                                            | CI builds and tests it; no claim beyond that                                               |
 | Antivirus and disk cache distort file benchmarks                                         | Alternate the cores, same folders, medians, state the spread                               |
 
 What would make the comparison unfair:
@@ -378,7 +427,7 @@ What would make the comparison unfair:
 | ----------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
 | Comparing with the old baseline (`tsc` output, before `perf/fs-calls`)                                            | A debug build, or a Rust build without the release profile                                                              |
 | Paging in the listing scenarios, while Node returns the whole folder. Not done                                    | The plugin host in the memory figures: the same Node process in both. Report with and without                           |
-| Faster system calls that Node could use too (`copy_file_range`, reflink). A later step, measured apart            | `checksum-big-file` measures plugin code in Node under both cores. Marked as such                                       |
+| Faster system calls that Node could use too (`copy_file_range`, reflink). Not used (section 6)                    | `checksum-big-file` measures plugin code in Node under both cores. Marked as such                                       |
 | No response validation (ADR-0040, 7). Both are reported; the figure with it turned on is compared first           | Stronger path checks and job objects, which Node does not have. Named, not subtracted                                   |
 | Fewer syncs, or a larger group. The same numbers are used                                                         | SQLite and OpenSSL builds differ (`rusqlite` bundles its own, `sha2` is pure Rust). Versions are recorded               |
 | Memory shared between server and worker of one executable. Real, but only visible as PSS, so the measure is named | Linux in WSL makes hand-offs between threads dear, which hurts Node; native Linux is needed for a statement about Linux |
@@ -387,11 +436,11 @@ What would make the comparison unfair:
 
 Work goes on with the defaults.
 
-| Question                                                                          | Default                                                                                    |
-| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| What must the comparison show for Rust to replace the Node core?                  | No threshold; the owner decides from the results                                           |
-| How long may both cores live side by side?                                        | Until that decision; then one of them is removed                                           |
-| Does the desktop app get the Rust core?                                           | Not now; it would be a child process of the app, planned only if Rust replaces Node        |
-| Is macOS a supported platform of the Rust core?                                   | Built and tested in CI, not claimed as supported                                           |
-| May `rust-core` be pushed, so that CI runs on Linux, Windows and macOS?           | The main session pushes it after reviewing the foundation; until then macOS stays untested |
-| May the Rust core later use faster copies than Node (reflink, `copy_file_range`)? | Only after the comparison, measured apart                                                  |
+| Question                                                                          | Default                                                                                                          |
+| --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| What must the comparison show for Rust to replace the Node core?                  | No threshold; the owner decides from the results of both comparisons, the server's (I) and the desktop app's (X) |
+| How long may both cores live side by side?                                        | Until that decision; then one of them is removed                                                                 |
+| Does the desktop app get the Rust core?                                           | Decided by the owner on 2026-12-24: yes, on `rust-core`, after the server comparison (package X)                 |
+| Which platforms does the Rust core support?                                       | Decided by the owner on 2026-12-24: Linux and Windows; macOS is out of scope for now                             |
+| May `rust-core` be pushed, so that CI runs on Linux and Windows?                  | The main session pushes it after reviewing the foundation                                                        |
+| May the Rust core later use faster copies than Node (reflink, `copy_file_range`)? | Decided by the owner on 2026-12-24: no, out of scope                                                             |

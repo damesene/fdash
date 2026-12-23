@@ -100,7 +100,13 @@ process boundaries are those of the Node core, one crate per layer. Differences 
   same protocol. The image therefore still contains Node.
 - The HTTP and WebSocket API, so that the web client, the e2e suite and `pnpm bench:core` run
   against both cores. Stored formats and internal protocols may change without migrations.
-- The desktop app embeds the Node core.
+- The desktop app embeds the Node core until the server cores are compared. Then it gets the Rust core
+  too, on `rust-core` (owner, 2026-12-24), as a child process of the app without an open port
+  ([plan](../progress/rust-plan.md), package X).
+- The Rust core runs on Linux and Windows; macOS is out of scope for now (owner, 2026-12-24). The Node
+  core and its desktop build for macOS stay as they are.
+- Files are copied as Node copies them. Faster ways of particular file systems (reflink,
+  `copy_file_range`, `CopyFileEx`) are out of scope, also after the comparison (owner, 2026-12-24).
 - The Node core stays in the repository and works. The Rust work stays on the branch `rust-core`;
   nothing of it enters `dev` before the owner decides.
 
@@ -120,6 +126,7 @@ writes, access checks in every use case, one process per job, kill and resume ar
 5. The start time of the executable on its own line, as a worker and as a server, because every job
    pays for it.
 6. The size of the image, the lines of code and the build and check times of both.
+7. Then the desktop app with each core: memory, installed size and start time.
 
 The results go to the owner, who decides whether the Rust core replaces the Node core, stays beside
 it or is dropped. No threshold decides it automatically.

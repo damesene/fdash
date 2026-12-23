@@ -26,14 +26,15 @@ that is not in this list is a bug.
    With `jobs.synchronousFileCalls: false` nothing is watched. Node stops watching a root it found
    slow (its 16 points); Rust has no such switch.
 3. **Files are opened relative to a directory handle.** Linux `openat2` with `RESOLVE_BENEATH`, an
-   `openat` walk without following links elsewhere, handles on Windows. This closes the race between
+   `openat` walk without following links where that call is missing or forbidden, handles on Windows. This closes the race between
    check and use that ADR-0004 accepts for Node. Results are the same: a link that stays in the root is
    followed, one that leaves it is `OUTSIDE_ROOT`.
 4. **A killed process takes its children with it on Windows** (a job object per child). Node kills
-   the child alone, whose own children end when their link closes. Linux and macOS keep process groups.
+   the child alone, whose own children end when their link closes. Linux keeps process groups.
 5. **One executable** with the modes `server` and `worker`, instead of two entries.
 6. **One more crate than layers:** `fdash-os` holds all `unsafe` code (system calls, starting
-   processes) behind a safe interface.
+   processes) behind a safe interface. It supports Linux and Windows only; the Node core also runs on
+   macOS (owner, 2026-12-24: out of scope for now).
 7. **Responses are not validated at runtime in release builds.** Node checks each response against its
    schema. In Rust the response types are generated from the same schemas; debug builds and tests
    validate, and `FDASH_VALIDATE_RESPONSES=1` turns it on. The comparison reports both, and compares
