@@ -27,7 +27,7 @@ RUN --mount=type=cache,id=fdash-pnpm-store,target=/pnpm-store \
     rm -rf node_modules apps/*/node_modules packages/*/node_modules plugins/*/node_modules tooling/*/node_modules \
  && CI=true pnpm install --frozen-lockfile --prod --offline --ignore-scripts --store-dir /pnpm-store \
       --filter=@fdash-app/server... --filter=@fdash-app/worker... --filter=@fdash-app/plugin-host... \
- && node tooling/docker/stage-runtime.mjs /runtime \
+ && node tooling/docker/stage-runtime.mjs /runtime --core-version "$FDASH_VERSION" \
  && chmod -R u=rwX,go=rX /runtime
 
 # ---- runtime: compiled code and runtime dependencies only ----

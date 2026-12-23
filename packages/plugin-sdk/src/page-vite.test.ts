@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pageViteConfig, SDK_PAGE_DIR, SDK_PAGE_FILES } from "../vite/index.js";
+import { PAGE_LICENSE_FILE, pageViteConfig, SDK_PAGE_DIR, SDK_PAGE_FILES } from "../vite/index.js";
 
 describe("pageViteConfig (the Vite configuration of every plugin page, ADR-0035)", () => {
   it("builds ui/ into dist/ui/ relatively, without module preload, with the SDK's page files", () => {
@@ -8,7 +8,13 @@ describe("pageViteConfig (the Vite configuration of every plugin page, ADR-0035)
       root: "ui",
       base: "./",
       publicDir: SDK_PAGE_DIR,
-      build: { outDir: "../dist/ui", emptyOutDir: true, target: "es2024", modulePreload: false },
+      build: {
+        outDir: "../dist/ui",
+        emptyOutDir: true,
+        target: "es2024",
+        modulePreload: false,
+        license: { fileName: PAGE_LICENSE_FILE },
+      },
     });
     expect(SDK_PAGE_DIR.replaceAll("\\", "/")).toMatch(/\/plugin-sdk\/page\/?$/);
     expect(SDK_PAGE_FILES).toEqual(["fdash-theme.js", "fdash-page.css"]);

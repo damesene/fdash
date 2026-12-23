@@ -219,26 +219,18 @@ jobs:
       - name: The tag names the version in apps/desktop/package.json
         if: github.event_name == 'push' && github.ref_type == 'tag'
         run: node tooling/release/src/cli.ts check-tag "$GITHUB_REF_NAME"
-      - name: Install and build
-        run: |
-          pnpm install --frozen-lockfile
-          pnpm build
-      # As the Docker image: a fresh production install of the app's dependency closure, staged
-      # outside app.asar (tooling/desktop/stage-desktop.mjs), then the full install again for
-      # electron-builder.
-      - name: Stage the app
-        run: |
-          rm -rf node_modules apps/*/node_modules packages/*/node_modules plugins/*/node_modules tooling/*/node_modules templates/*/node_modules e2e/node_modules
-          CI=true pnpm install --frozen-lockfile --prod --offline --ignore-scripts \
-            --filter=@fdash-app/desktop... --filter=@fdash-app/worker... --filter=@fdash-app/plugin-host...
-          node tooling/desktop/stage-desktop.mjs apps/desktop/stage
-          pnpm install --frozen-lockfile
-      - name: Package (unsigned)
-        working-directory: apps/desktop
+      # The web bundle gets the core's version as its build id, the version the packaged core
+      # reports, so the app does not offer a reload on every start (M6-1); the staging step checks it.
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      # One script for CI and local builds (docs/releasing.md "Desktop line"): `pnpm build` with
+      # VITE_FDASH_BUILD = the root version, a fresh production install of the app's dependency
+      # closure staged outside app.asar as the Docker image does (tooling/desktop/stage-desktop.mjs),
+      # the full install again, electron-builder (unsigned) and the AppImage's size budget.
+      - name: Build, stage and package (unsigned)
         env:
-          CSC_IDENTITY_AUTO_DISCOVERY: "false"
           TARGETS: ${{ matrix.targets }}
-        run: pnpm exec electron-builder --config electron-builder.config.cjs --publish never $TARGETS
+        run: node tooling/desktop/package-desktop.mjs $TARGETS
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: desktop-${{ matrix.os }}
