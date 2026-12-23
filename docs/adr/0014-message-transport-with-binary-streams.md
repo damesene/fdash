@@ -85,6 +85,12 @@ docs/architecture.md "Binary stream framing" summarises it.
 Worker protocol 9 (G45): `start` roots carry `capabilities.nameRules`, and a worker may ask the
 `invalidName` question. Protocol 8 to 9 is otherwise unchanged.
 
+Worker protocol 10 (2026-12-23): steps are recorded before they begin. The worker sends
+`stepsIntended { batch, steps }` and changes nothing for them until `intentsRecorded { batch }`;
+`recordedSteps` and `nextRecordedSteps` replace `completedSteps` and `nextCompletedSteps` and carry
+each step's state (`done`, `skipped`, or `started` with its target and intent) instead of a ref.
+docs/architecture/file-jobs.md describes the rules.
+
 ## Amendment 2026-12-23: the desktop app's Electron links
 
 The desktop app (ADR-0006) links its main process, the core's utility process and its windows

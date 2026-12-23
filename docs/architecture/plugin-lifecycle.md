@@ -38,8 +38,9 @@ A restart follows the pure state model
   `system.restart`, which the WebSocket sends to every user.
 - **Jobs during a restart.** The `JobCoordinator` implements `RestartJobs`: `holdQueued` keeps
   queued jobs from starting (a queued job's `job.updated` and its view then carry
-  `holdReason: "restart"`), new uploads are refused with `CONFLICT`, `interruptRunning` kills the
-  running workers and marks their jobs `interrupted` (they resume after the start), and
+  `holdReason: "restart"`), new uploads are refused with `CONFLICT`, `interruptRunning` stops
+  the running workers (asked first, killed after 2 s), saves the steps they still report and marks
+  their jobs `interrupted` (they resume after the start), and
   `onRunningJobsChanged` reports the count after every step, so `afterJobs` restarts when the last
   running job ends. The restart itself runs after the request was answered.
 - **Coming back.** `main.ts` wires `ProcessExitLifecycle` with the shutdown of a signal (HTTP and

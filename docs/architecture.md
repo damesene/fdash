@@ -218,9 +218,9 @@ touch input over CDP.
   configuration folder to `PUID:PGID` (default 1000, the image's `node` user; only entries that do
   not belong to them; never the data roots) and then drops root with `setpriv` (no capabilities,
   no new privileges). Started with `--user` it runs the server unchanged. Workers and plugin hosts
-  are forked by the server and inherit the user. The server is the main process: SIGTERM closes
-  HTTP, mounts and plugin hosts and exits with 0; workers exit when their IPC channel closes, so
-  running jobs become interrupted and are cleaned up and resumable at the next start.
+  are forked by the server and inherit the user. The server is the main process: SIGTERM stops
+  the running jobs (their workers get 2 s, their last steps are saved), closes HTTP, mounts and
+  plugin hosts and exits with 0; the jobs are interrupted and can be resumed at the next start.
 - The image runs with a read-only root filesystem (`read_only: true`, `tmpfs: /tmp`): fdash writes
   only to `/config` and its roots.
 - `.dockerignore` keeps the build context to the workspace sources: no `e2e`, `docs`, `deploy`,
@@ -259,6 +259,7 @@ touch input over CDP.
 - [Plugin pages and viewers (M5, layer 5)](architecture/plugin-pages.md): Plugin pages and viewers in sandboxed frames: asset serving, the frame host and its calls, capability URLs and the viewer rules (brief 8.7).
 - [Plugin runtime interface (M5)](architecture/plugin-runtime.md): The plugin runtime interface defined once in WIT (`packages/contracts/wit`, ADR-0023) and the generated types and schemas.
 - [WebAssembly plugins (M5, layer 8)](architecture/wasm-plugins.md): Plugins built as WebAssembly components, run by the same plugin host (ADR-0037).
+- [File jobs](architecture/file-jobs.md): How copies, moves and resumed jobs never lose a file: identities of items, steps recorded before they begin, groups of steps synced before a source is removed.
 - [Stored state](architecture/stored-state.md): Stored formats: versioned JSON state files, user settings with revisions, the generic per-user data store, the SQLite schema and the retention rules (ADR-0018, ADR-0019, ADR-0032).
 - [PWA (M4)](architecture/pwa.md): The generated web app manifest, the service worker, installation, share target and updates (OQ-9).
 - [Addresses and browser history (M4)](architecture/addresses.md): The address of the active tab's folder and Back and Forward over the folder changes of all tabs (brief 11.12).

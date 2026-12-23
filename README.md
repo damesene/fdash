@@ -206,6 +206,14 @@ renditions:
   renderTimeoutSeconds: 15
 ```
 
+Roots may overlap: one may be a folder of another, or two mounts may show the same folder. fdash
+compares the files themselves, not their paths, so it refuses to copy or move an item onto itself or
+a folder into itself through another root. Between two separate mounts of one disk a move copies
+each file, writes it to disk, checks it and only then removes the source, because the kernel does
+not rename across mounts; one mount with several roots below it makes such a move instant. A network
+or FUSE filesystem that reports no file numbers leaves only the paths to compare, so do not overlap
+roots there.
+
 Environment variables override single keys, which is convenient in Compose:
 
 | Variable           | Overrides or sets                                                                                                     |
@@ -256,8 +264,11 @@ The image is tested with these Compose options (all in the example):
 - `security_opt: [no-new-privileges:true]`.
 - `init: true`: a minimal init process reaps processes left over from a crashed job.
 
-On `docker stop` fdash stops within a second: running jobs end as interrupted, their partial files
-are removed at the next start, and they can be resumed. The image has a health check on
+On `docker stop` fdash stops within about three seconds: running jobs get up to two seconds to
+finish the file they are at and end as interrupted, partial files that are left are removed at the
+next start, and the jobs can be resumed. A resumed job continues after the last finished file, also
+when fdash itself was killed; a file that is gone for another reason fails it instead of counting as
+moved. The image has a health check on
 `/api/v1/health` (no curl needed).
 
 ### Upload size and the reverse proxy

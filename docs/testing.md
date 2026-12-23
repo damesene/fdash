@@ -116,6 +116,21 @@ are and Windows gets its own:
   tests of an unreadable folder fail there: use PowerShell or a shell that is not elevated.
 - Compare repository paths through `repoPath` (`tooling/architecture/src/repo-path.ts`).
 
+## One folder mounted twice
+
+`overlapping-roots.process.test.ts` runs jobs on two roots that show the same files. One root inside
+the other works everywhere. Two separate mounts, where the kernel refuses to rename across, need
+root to make, so that variant runs only with `FDASH_TEST_MOUNTED_ROOTS=<folder>:<folder>`, in a
+container started with `--cap-add SYS_ADMIN`:
+
+```sh
+mkdir -p .test-tmp/mounted /mnt/one /mnt/two   # as root
+mount --bind .test-tmp/mounted /mnt/one && mount --bind .test-tmp/mounted /mnt/two
+FDASH_TEST_MOUNTED_ROOTS=/mnt/one:/mnt/two pnpm test:process overlapping-roots   # as the test user
+```
+
+The same cases run everywhere on in-memory roots (`InMemoryVfs` with `mountOf`).
+
 ## Test fakes
 
 In-memory fakes and fixtures of web-core live in its `testing` entry (`@fdash-app/web-core/testing`,

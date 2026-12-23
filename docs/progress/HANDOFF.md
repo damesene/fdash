@@ -42,7 +42,7 @@ below is done, fold what still matters into STATUS.md and delete this file.
     24 h with a daily key rotation (ADR-0034 amendment), macOS ad-hoc signing (unverified without a
     Mac), `tooling/desktop/package-desktop.mjs` used by CI and by `package:local` (AppImage budget
     170 MB, locally 142.5 MB), `deploy/verify.sh` fixed. Not done: M6-9 (shared stream route table,
-    later), M6-16 (see B items), parts of M6-20; later items M6-28, M6-29, M6-32, M6-34, M6-35.
+    later), parts of M6-20 (M6-16 is done as B5); later items M6-28, M6-29, M6-32, M6-34, M6-35.
   - **B1 to B5** (`m6-change-amplification.md`), each with an architecture check: settings drawn
     from web-core field tables, shell dialogs as one value, `commandItem` for module commands,
     `folderOf(tab)` (ADR-0038 step 1), the app shell split with `LayoutProps.surface`.

@@ -23,16 +23,18 @@ only on writable roots) and expire after `jobs.draftExpiryHours`: `Maintenance` 
 `notResumable`. A resumed job that waits for the startup cleanup stays `running` with
 `progress.waiting` set (live only, never stored).
 
-**Completed steps of a resumed job** (F-07): `JobRepository.completedStepRefs(jobId, { after, limit })`
-returns one page of refs, ascending, by keyset (`ref > after`); SQLite reads it from the partial
-index `job_steps_completed` (schema version 6), so a page costs the same however many pages came
-before. `WorkerStartRequest.completedSteps` is a `CompletedStepSource`: the application hands the
-pool `storedCompletedSteps(jobs, id)` (`NO_COMPLETED_STEPS` for a first run), and
-`SupervisedWorker`'s `CompletedStepPager` reads a page only when it sends it, the first with
-`start`, the others when the worker asks (`nextCompletedSteps`). A page that cannot be read fails
-the job (`result` with the error, then the worker is killed). `RetryJob` walks the refs page by page
-(`forEachCompletedStepRef`). The server therefore never holds all refs of a job at once; the
-worker keeps them as a set while it runs.
+**Recorded steps of a resumed job** (F-07): `JobRepository.recordedSteps(jobId, { after, limit })`
+returns one page of steps that ended or began (with what they were about to do, `saveIntents`;
+[File jobs](file-jobs.md)), ascending by ref, by keyset (`ref > after`); SQLite reads it from the
+partial index `job_steps_recorded` (schema version 7), so a page costs the same however many pages
+came before. `WorkerStartRequest.recordedSteps` is a `RecordedStepSource`: the application hands the
+pool `storedSteps(jobs, id)` (`NO_RECORDED_STEPS` for a first run), and `SupervisedWorker`'s
+`RecordedStepPager` reads a page only when it sends it, the first with `start`, the others when the
+worker asks (`nextRecordedSteps`). A page that cannot be read fails the job (`result` with the
+error, then the worker is killed). `RetryJob` walks the steps page by page (`forEachRecordedStep`).
+The server therefore never holds all steps of a job at once; the worker keeps them as a map while
+it runs. The column `intent_json` is a versioned format (`step-intent-codec.ts`); an intent that
+cannot be read proves nothing.
 
 **Names a target root cannot store** (G45): `RootCapabilities.nameRules` (domain `NameRules`:
 `charset` `posix` or `windows`, `requiresUtf8`, `maxLength`; API 5.6 `RootDto`, worker protocol 9)
