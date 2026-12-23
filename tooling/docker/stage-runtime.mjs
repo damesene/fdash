@@ -1,30 +1,50 @@
-// Stages the runtime files of the Docker image into one folder (Dockerfile, build stage), so the
-// runtime stage copies exactly what the server, the worker and the plugin host need and nothing else:
-// no sources, tests, type declarations, build tools or web-only packages.
+// Stages the runtime files of fdash into one folder: the Docker image's (Dockerfile, build stage)
+// and, with `--desktop`, the desktop app's `resources/core` (tooling/desktop/stage-desktop.mjs).
 //
-// Run after `pnpm build` and after a fresh production install filtered to the runtime apps
-// (`pnpm install --prod --filter <app>...`), so `node_modules` holds their dependency closure only.
-// The workspace packages to stage are the `workspace:` dependency closure of the runtime apps, read
-// from their package.json files, so a new dependency needs no change here.
+// The runtime is a few hundred plain files, no `node_modules` and no links (docs/architecture.md
+// "Runtime bundles"):
+// - one bundled ES module per process at the path tsc gives it (tooling/docker/bundle-runtime.mjs);
+// - what stays files: the WebAssembly bindings generator the plugin host loads at run time, the
+//   static web bundle and the built-in plugins (manifest, built `dist/`, icons; no sources);
+// - the licence texts, those of the bundled npm packages in THIRD-PARTY-LICENSES.md (ADR-0030).
 //
-// The desktop app stages the same files plus its own app (`--with apps/desktop`, see
-// tooling/desktop/stage-desktop.mjs): its core process runs this core.
+// Run from the repository root after `pnpm build` with the normal install: a bundle takes only what
+// its entry imports, so no filtered production install is needed.
 //
-// The staged tree is checked before it can ship (`tooling/release` `check-stage`): the licence
-// texts (ADR-0030) and a web bundle built as `--core-version`, the build id the core reports.
+// The staged tree is checked before it can ship (`tooling/release` `check-stage`): its shape, the
+// licence texts and a web bundle built as `--core-version`, the build id the core reports.
 //
-// Usage: node tooling/docker/stage-runtime.mjs <target> [--with <app folder>]... [--core-version <version>]
+// Usage: node tooling/docker/stage-runtime.mjs <target> [--desktop] [--core-version <version>]
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import {
+  copyFileSync,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
+import { BUNDLED_LICENCES_FILE, bundledLicences } from "../release/src/bundled-licences.ts";
+import { emptyOutputFolder } from "../release/src/output-folder.ts";
+import { bundleRuntime } from "./bundle-runtime.mjs";
 
-/** The processes the image runs (brief 7): the server forks workers and plugin hosts. */
-const IMAGE_APPS = ["apps/server", "apps/worker", "apps/plugin-host"];
+/** The processes a core forks (brief 7). */
+const FORKED_ENTRIES = ["apps/worker/dist/main.js", "apps/plugin-host/dist/main.js"];
+const IMAGE_ENTRIES = ["apps/server/dist/main.js", ...FORKED_ENTRIES];
+/** The Electron app's main process and its core, the server's composition without Fastify (ADR-0006). */
+const DESKTOP_ENTRIES = [
+  "apps/desktop/dist/main/main.js",
+  "apps/desktop/dist/core/core-main.js",
+  ...FORKED_ENTRIES,
+];
+/** The preload is one CommonJS file that needs only `electron`: copied, not bundled. */
+const DESKTOP_PRELOAD = "apps/desktop/dist/preload/preload.cjs";
 /** Built outputs that are not needed at run time (tests, declarations, source maps, build info). */
 const DROPPED_FILE = /(\.test\.js|\.d\.ts|\.map|\.tsbuildinfo)$/;
-/** Folders of compiled test helpers; production code never imports them. */
-const DROPPED_DIR = new Set(["test-support", "testing"]);
 /**
  * Plugin folder entries that are sources or build configuration, not part of the plugin package
  * (`third-party/` holds licence texts the build copies into `dist/licenses/`).
@@ -42,90 +62,42 @@ const ROOT_NOTICES = ["LICENSE", "THIRD-PARTY-NOTICES.md"];
 
 const repo = resolve(".");
 const usage =
-  "Usage: node tooling/docker/stage-runtime.mjs <target folder> [--with <app folder>]... [--core-version <version>]";
+  "Usage: node tooling/docker/stage-runtime.mjs <target folder> [--desktop] [--core-version <version>]";
 let parsed;
 try {
   parsed = parseArgs({
     allowPositionals: true,
-    options: { with: { type: "string", multiple: true }, "core-version": { type: "string" } },
+    options: { desktop: { type: "boolean" }, "core-version": { type: "string" } },
   });
 } catch {
   console.error(usage);
   process.exit(2);
 }
-const [targetArgument] = parsed.positionals;
-const target = resolve(targetArgument ?? "");
-const extraApps = parsed.values.with ?? [];
-/** The build id the core will report (`FDASH_VERSION`): the web bundle must have been built as it. */
-const coreVersion = parsed.values["core-version"] ?? "dev";
-if (targetArgument === undefined || target === repo || parsed.positionals.length !== 1) {
+if (parsed.positionals.length !== 1) {
   console.error(usage);
   process.exit(2);
 }
-const RUNTIME_APPS = [...IMAGE_APPS, ...extraApps];
+const desktop = parsed.values.desktop === true;
+/** The build id the core will report (`FDASH_VERSION`): the web bundle must have been built as it. */
+const coreVersion = parsed.values["core-version"] ?? "dev";
+const target = await emptyOutputFolder(parsed.positionals[0], repo);
 
-const readJson = (file) => JSON.parse(readFileSync(file, "utf8"));
-
-/** Folder of every workspace package by name (pnpm-workspace.yaml globs are one level deep). */
-function workspaceFolders() {
-  const folders = new Map();
-  for (const parent of ["apps", "packages"]) {
-    for (const name of readdirSync(join(repo, parent))) {
-      const file = join(repo, parent, name, "package.json");
-      if (existsSync(file)) folders.set(readJson(file).name, `${parent}/${name}`);
-    }
-  }
-  return folders;
+function copyFile(path) {
+  mkdirSync(join(target, path, ".."), { recursive: true });
+  copyFileSync(join(repo, path), join(target, path));
 }
 
-/** The runtime apps and every workspace package they depend on, directly or not. */
-function runtimeClosure() {
-  const folders = workspaceFolders();
-  const pending = [...RUNTIME_APPS];
-  const seen = new Set();
-  while (pending.length > 0) {
-    const folder = pending.pop();
-    if (folder === undefined || seen.has(folder)) continue;
-    seen.add(folder);
-    const { dependencies = {} } = readJson(join(repo, folder, "package.json"));
-    for (const [name, range] of Object.entries(dependencies)) {
-      if (!String(range).startsWith("workspace:")) continue;
-      const dependency = folders.get(name);
-      if (dependency === undefined) throw new Error(`${folder} depends on unknown ${name}`);
-      pending.push(dependency);
-    }
-  }
-  return [...seen].sort();
-}
+for (const file of ROOT_NOTICES) copyFile(file);
+// The core's version, and `"type": "module"` for the bundles below it.
+const { name, version, license } = JSON.parse(readFileSync(join(repo, "package.json"), "utf8"));
+writeFileSync(
+  join(target, "package.json"),
+  `${JSON.stringify({ name, version, license, private: true, type: "module" }, null, 2)}\n`,
+);
 
-function copyFiltered(from, to) {
-  cpSync(from, to, {
-    recursive: true,
-    verbatimSymlinks: true,
-    filter: (source) => {
-      const name = basename(source);
-      if (statSync(source).isDirectory()) return !DROPPED_DIR.has(name);
-      return !DROPPED_FILE.test(name);
-    },
-  });
-}
-
-rmSync(target, { recursive: true, force: true });
-mkdirSync(target, { recursive: true });
-cpSync(join(repo, "package.json"), join(target, "package.json"));
-for (const file of ROOT_NOTICES) cpSync(join(repo, file), join(target, file));
-// The pnpm virtual store of the filtered production install; package links point into it.
-cpSync(join(repo, "node_modules"), join(target, "node_modules"), { recursive: true, verbatimSymlinks: true });
-
-const staged = runtimeClosure();
-for (const folder of staged) {
-  cpSync(join(repo, folder, "package.json"), join(target, folder, "package.json"));
-  copyFiltered(join(repo, folder, "dist"), join(target, folder, "dist"));
-  const modules = join(repo, folder, "node_modules");
-  if (existsSync(modules)) {
-    cpSync(modules, join(target, folder, "node_modules"), { recursive: true, verbatimSymlinks: true });
-  }
-}
+const packages = await bundleRuntime({ repo, target, entries: desktop ? DESKTOP_ENTRIES : IMAGE_ENTRIES });
+if (desktop) copyFile(DESKTOP_PRELOAD);
+writeFileSync(join(target, BUNDLED_LICENCES_FILE), await bundledLicences(packages));
 
 // The static web bundle: served as files, so no React or other web package is needed at run time.
 cpSync(join(repo, "apps/web/dist"), join(target, "apps/web/dist"), { recursive: true });
@@ -136,16 +108,16 @@ for (const plugin of readdirSync(join(repo, "plugins"))) {
   if (!existsSync(join(folder, "manifest.json"))) continue;
   for (const entry of readdirSync(folder)) {
     if (PLUGIN_SOURCES.has(entry)) continue;
-    copyFiltered(join(folder, entry), join(target, "plugins", plugin, entry));
+    cpSync(join(folder, entry), join(target, "plugins", plugin, entry), {
+      recursive: true,
+      filter: (source) => statSync(source).isDirectory() || !DROPPED_FILE.test(basename(source)),
+    });
   }
 }
 
-// pnpm's hoisted links to workspace packages outside the runtime closure point nowhere here;
-// electron-builder on Windows fails on such a junction, so none may ship.
-execFileSync(process.execPath, [join(repo, "tooling/release/src/cli.ts"), "prune-links", target], {
-  stdio: "inherit",
-});
-console.log(`Staged ${staged.join(", ")}, apps/web/dist and the built-in plugins into ${target}`);
+console.log(
+  `Staged the ${desktop ? "desktop" : "image"} runtime into ${target} (${packages.size} npm packages bundled)`,
+);
 execFileSync(
   process.execPath,
   [join(repo, "tooling/release/src/cli.ts"), "check-stage", target, "--core-version", coreVersion],

@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { bindgenWasiImports } from "./bindgen-wasi.ts";
+import { jcoVendorFolder } from "./jco-vendor.ts";
 import { type CoreModule, webAssembly } from "./webassembly.ts";
 
 /**
@@ -44,9 +45,9 @@ interface GeneratorModule {
   ): Promise<Generator>;
 }
 
-/** The vendored generator's folder (not a package export, hence resolved next to its entry). */
+/** A file of the vendored generator. */
 function vendorUrl(name: string): URL {
-  return new URL(`../vendor/${name}`, import.meta.resolve("@bytecodealliance/jco-transpile"));
+  return new URL(name, jcoVendorFolder());
 }
 
 const GENERATOR = "js-component-bindgen-component";

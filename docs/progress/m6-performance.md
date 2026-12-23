@@ -181,6 +181,56 @@ server mode, as decided (decisions-log 2026-12-23).
 Not measured: Windows, macOS, Wayland, a real window manager, the Chromium sandbox enabled, warm
 starts (an existing data folder), and memory after plugin hosts started.
 
+### Runtime bundles
+
+What ships is one bundled file per process instead of a `node_modules` tree (ADR-0009 amendment,
+docs/architecture.md "Runtime bundles"). Measured on 2026-12-23 on the owner's workstation (8 cores,
+16 threads, 64 GB, Windows 11; Linux: Docker in WSL2 on the same machine), with other sessions'
+work possibly running on it. "Before" is dev at `7f7c6fb6`. Each variant ran twice, alternating;
+both medians are given.
+
+| Files and sizes                                               | Before                                            | After         |
+| ------------------------------------------------------------- | ------------------------------------------------- | ------------- |
+| Desktop runtime (`resources/core`), Linux: files, links, size | 4,732, 237, 57 MB                                 | 298, 0, 29 MB |
+| Unpacked desktop app, Linux: files, size                      | 4,803, 341 MB                                     | 369, 313 MB   |
+| Desktop runtime staged on Windows: files, size                | did not finish (stopped at 573,789 files, 3.1 GB) | 299, 29.4 MB  |
+| Unpacked desktop app, Windows: files, size on disk            | none (see above)                                  | 371, 398 MB   |
+| Docker image, `/app`: files, links, disk use                  | 4,708, 231, 69 MB                                 | 296, 0, 31 MB |
+| Docker image, compressed (containerd image store)             | 103.1 MB                                          | 97.6 MB       |
+
+| Startup and memory                                       | Before          | After           |
+| -------------------------------------------------------- | --------------- | --------------- |
+| Core on Windows: spawn to `/health`                      | 469, 483 ms     | 199, 212 ms     |
+| Core on Windows: spawn to the first 10,000-entry listing | 609, 619 ms     | 328, 337 ms     |
+| Core on Linux: spawn to `/health`                        | 396, 314 ms     | 190, 239 ms     |
+| Core on Linux: spawn to the first 10,000-entry listing   | 951, 869 ms     | 651, 924 ms     |
+| Core on Linux: PSS after that listing                    | 156, 156 MiB    | 125, 126 MiB    |
+| Packaged desktop app on Linux: first window              | 658, 536 ms     | 292, 296 ms     |
+| Packaged desktop app on Linux: roots list shown          | 965, 806 ms     | 452, 457 ms     |
+| Packaged desktop app on Linux: first 10,000-entry rows   | 1,863, 1,746 ms | 1,318, 1,336 ms |
+| Packaged desktop app on Linux: PSS of all processes      | 464, 463 MB     | 440, 437 MB     |
+| Desktop app on Windows (see below): first window         | 517, 555 ms     | 298, 299 ms     |
+| Desktop app on Windows: roots list shown                 | 714, 749 ms     | 510, 498 ms     |
+| Desktop app on Windows: first 10,000-entry rows          | 1,181, 1,212 ms | 972, 962 ms     |
+| Desktop app on Windows: private memory of all processes  | 501, 504 MB     | 473, 451 MB     |
+
+- Core: `pnpm bench:core --only cold-start --command "node <entry>"` (median of 5 after a warm-up),
+  the entry being `apps/server/dist/main.js` before and the staged image's after.
+- Desktop on Linux: `tooling/startup/measure-desktop.mjs 5` under Xvfb against `linux-unpacked` of
+  both versions. Desktop on Windows: the same steps, 7 runs, memory from `Win32_Process`; "before"
+  is the repository build in the development Electron, because the old tree could not be packaged
+  there, so part of that difference may come from packaging rather than bundling.
+
+On Linux the core's first listing varied more between the two rounds than between the variants, so
+only its start and its memory show a clear gain there.
+
+The Docker image therefore uses the same bundles: faster start, about a fifth less memory for the
+core, less than half of fdash's own files on disk, and one staging for both products.
+
+Not measured: macOS (its Release job failed with EMFILE over the old tree's files; whether about 300
+files cure it only that job can show), the size of the Windows installer and of what it installs,
+and jobs' throughput, whose code is the same.
+
 ## 4. Core benchmark baseline (Node core)
 
 `pnpm bench:core` (docs/benchmarks.md) against the built Node server of dev at `f183156e`, run on

@@ -24,6 +24,7 @@ on:
       - apps/desktop/**
       - tooling/desktop/**
       - tooling/docker/stage-runtime.mjs
+      - tooling/docker/bundle-runtime.mjs
       - tooling/release/**
       - .github/workflows/release.yml
   release:
@@ -224,9 +225,8 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
       # One script for CI and local builds (docs/releasing.md "Desktop line"): `pnpm build` with
-      # VITE_FDASH_BUILD = the root version, a fresh production install of the app's dependency
-      # closure staged outside app.asar as the Docker image does (tooling/desktop/stage-desktop.mjs),
-      # the full install again, electron-builder (unsigned) and the AppImage's size budget.
+      # VITE_FDASH_BUILD = the root version, the bundled runtime staged outside app.asar
+      # (tooling/desktop/stage-desktop.mjs), electron-builder (unsigned) and the AppImage's budget.
       - name: Build, stage and package (unsigned)
         env:
           TARGETS: ${{ matrix.targets }}

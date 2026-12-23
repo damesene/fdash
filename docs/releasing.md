@@ -22,7 +22,8 @@ headers and the web bundle carries as its build id; About shows it as the core v
 outside a release keep their own ids (CI the commit SHA, the preview `git describe`, a plain
 `docker build` `dev`).
 
-The server code in the image is the `tsc` output, not minified; the web bundle is minified by
+The server code in the image and in the desktop app is the `tsc` output bundled into one file per
+process (docs/architecture.md "Runtime bundles"), not minified; the web bundle is minified by
 Vite; nothing is obfuscated.
 
 ## Images
@@ -117,8 +118,8 @@ The desktop app (`apps/desktop`, ADR-0006) has its own version, set in one place
 3. The workflow's `desktop-build` job checks the tag and builds on three runners, unsigned:
    Linux (AppImage and deb), macOS (dmg) and Windows (NSIS, **experimental**: `continue-on-error`,
    a failed Windows build is left out of the draft). Each build installs the workspace and runs
-   `tooling/desktop/package-desktop.mjs`: it builds, stages the runtime with a fresh production
-   install (`tooling/desktop/stage-desktop.mjs`, as the Docker image does) and runs electron-builder (`apps/desktop/electron-builder.config.cjs`,
+   `tooling/desktop/package-desktop.mjs`: it builds, stages the bundled runtime
+   (`tooling/desktop/stage-desktop.mjs`, as the Docker image does) and runs electron-builder (`apps/desktop/electron-builder.config.cjs`,
    app id `io.github.damesene.fdash`).
 4. `desktop-draft` creates a **draft pre-release** "fdash desktop <version> (preview)" with the
    files and generated notes that name the embedded core version
@@ -130,7 +131,7 @@ Files are named `fdash-desktop-<desktop>-core-<core>-<os>-<arch>.<ext>`, for exa
 `fdash-desktop-0.1.0-core-0.9.0-linux-x64.AppImage` (`<arch>` in Node's names: `x64`, `arm64`;
 each runner builds its own architecture, so macOS on `macos-latest` gives `arm64`).
 
-To build locally (Linux), after `pnpm install`:
+To build locally, after `pnpm install`:
 
 ```sh
 pnpm --filter @fdash-app/desktop package:local --linux AppImage deb
@@ -138,10 +139,9 @@ pnpm --filter @fdash-app/desktop package:local --linux AppImage deb
 
 It runs `tooling/desktop/package-desktop.mjs`, the same script as the workflow: `pnpm build` with
 `VITE_FDASH_BUILD` set to the root version (otherwise the app suggests a reload on every start, and
-the staging's `check-stage` refuses the tree), the filtered production install, the staging (which
-also removes pnpm links that point nowhere, fatal for electron-builder on Windows), the full install
-again, electron-builder, and the AppImage's size budget (170 MB; 149 MB measured; a staging from the
-full install is about 400 MB). It replaces every `node_modules` folder and restores them. Output in
+the staging's `check-stage` refuses the tree), the staging, electron-builder, and the AppImage's
+size budget (170 MB; 149 MB measured before the runtime was bundled). On Windows, `--win dir` makes
+only the unpacked app (`win-unpacked/fdash.exe`), no installer. Output in
 `apps/desktop/release/`; `FDASH_DESKTOP_EXECUTABLE=apps/desktop/release/linux-unpacked/fdash-desktop
 xvfb-run -a pnpm test:e2e:desktop` tests the packaged app.
 

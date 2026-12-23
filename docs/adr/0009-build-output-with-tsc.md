@@ -26,3 +26,22 @@ Packages and Node apps emit `dist/` with `tsc -b` (ES modules, declarations, sou
 - One compiler, one configuration, declarations for free. `dist` also contains compiled test files,
   which are unused at runtime.
 - Easy to reverse: adding tsup changes only package build scripts.
+
+## Amendment (2026-12-23): what ships is bundled
+
+`tsc -b` stays the one compiler; its `dist/` is what development and the tests run. Staging the
+Docker image and the desktop app now bundles that output into one unminified ES module per process
+(`tooling/docker/bundle-runtime.mjs`, docs/architecture.md "Runtime bundles") instead of shipping a
+production `node_modules` tree.
+
+- **Why.** The owner asked for it for the desktop app (docs/progress/HANDOFF.md): thousands of files
+  and pnpm's links made the Windows install over 1 GB. For the image, "bundling brings no benefit
+  for Node code in a container" did not hold when measured (docs/progress/m6-performance.md "Runtime
+  bundles"): the core is healthy sooner (under half the time on Windows, a quarter to a half less on
+  Linux), uses about a fifth less memory, and one path serves both.
+- **Bundler.** Rolldown, which Vite already installs, at the version Vite pins.
+- **Cost.** The shipped file is not byte for byte the tested one, and a package that looks up its own
+  files at run time breaks in a bundle. The staging fails on an import that does not resolve and on a
+  package without a licence text; a process test, the image checks and the packaged desktop test run
+  the bundles.
+- **To reverse.** Restore the production install and the copy of `node_modules` in the staging.

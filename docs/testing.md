@@ -160,7 +160,7 @@ measured the same way ([benchmarks.md](benchmarks.md)). Its smoke mode runs in t
 collide).
 
 `tooling/docker/check-image.sh <image>` (CI job "Docker image") checks the built image: its size
-against a budget (320 MB, measured 308 MB), that the licence texts are in the image (`LICENSE`,
+against a budget (320 MB), that the licence texts are in the image (`LICENSE`,
 `THIRD-PARTY-NOTICES.md`, the web bundle's licence file, the renditions plugin's LGPL-3.0 text),
 a healthy start with a read-only root filesystem,
 no-new-privileges and PUID/PGID (the owner of a file the server uploads and of a folder a job
@@ -171,9 +171,21 @@ Authelia images and is run by hand, not in CI.
 
 Both the image and the desktop app are staged by `tooling/docker/stage-runtime.mjs`, which ends
 with `node tooling/release/src/cli.ts check-stage <folder> --core-version <version>`: it fails when
-a licence text is missing or the web build's id (`apps/web/dist/build.json`) is not the core's
-version. Its rules (`tooling/release/src/staged-tree.ts`) have unit tests, including that the LGPL
+a licence text is missing, the web build's id (`apps/web/dist/build.json`) is not the core's
+version, or the tree is not a few hundred plain files (500 files or more, over 45 MB, any link,
+any `node_modules` folder, no worker or plugin host entry). Its rules
+(`tooling/release/src/staged-tree.ts`, `staged-shape.ts`) have unit tests, including that the LGPL
 source link names the bundled wasm-vips version.
+
+The staging and packaging scripts empty only their own output folders (`apps/desktop/stage`,
+`apps/desktop/release`, `.test-tmp`), never one that a link leads elsewhere, and refuse a target
+outside the repository that is not empty (`tooling/release/src/output-folder.ts`).
+
+The tests run the unbundled `tsc` output; what ships is bundled (docs/architecture.md "Runtime
+bundles"). `apps/server/src/plugins/plugin-bundled-host.process.test.ts` bundles the plugin host and
+runs a JavaScript and a WebAssembly plugin in it, able to read only the bundle and the plugin;
+`check-image.sh` covers the bundled server, worker and plugin host, and `pnpm test:e2e:desktop` with
+`FDASH_DESKTOP_EXECUTABLE` the packaged desktop app.
 
 ## Desktop app
 

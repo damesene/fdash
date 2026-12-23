@@ -20,6 +20,10 @@ interface RequiredText {
 export const REQUIRED_TEXTS: readonly RequiredText[] = [
   { path: "LICENSE", contains: "GNU AFFERO GENERAL PUBLIC LICENSE" },
   { path: "THIRD-PARTY-NOTICES.md", contains: "Third-party notices" },
+  // The npm packages bundled into the entry points (`bundled-licences.ts`): zod is in every one, the
+  // bindings generator is copied for the plugin host.
+  { path: "THIRD-PARTY-LICENSES.md", contains: "## zod - " },
+  { path: "THIRD-PARTY-LICENSES.md", contains: "## @bytecodealliance/jco-transpile - " },
   // The web bundle's dependencies (Vite's `build.license`) and the one that ships no text.
   { path: "apps/web/dist/THIRD-PARTY-LICENSES.md", contains: "## react - " },
   { path: "apps/web/dist/licenses/thumbhash/LICENSE", contains: "Evan Wallace" },

@@ -65,14 +65,9 @@ below is done, fold what still matters into STATUS.md and delete this file.
 1. **Windows**: read the first `windows` CI job on dev (`gh run list --branch dev`), fix the
    failures behind the ports (open audit items W7, W12, W18 to W20 in windows-support.md), then the
    owner installs a fresh dry-run build. Make the job required once green.
-2. **Desktop bundling**, branch `wip/desktop-bundle` (unfinished, unchecked, never merge as is):
-   bundle the core, worker and plugin host into a few unminified files instead of a `node_modules`
-   tree, target under 500 files in the staged runtime, remove the win32 `dereference` copy; Wasm
-   modules, web build, built plugins and licences stay files. Started files:
-   `tooling/docker/bundle-runtime.mjs`, `tooling/desktop/check-runtime.mjs`,
-   `apps/plugin-host/src/wasm/jco-vendor.ts` and edits to the stage scripts, electron-builder
-   config, release.yml and Dockerfile. Decide with measurements whether the Docker image uses the
-   same bundles. Record file count, sizes, startup and memory before and after.
+2. **Desktop bundling**: done (ADR-0009 amendment, docs/architecture.md "Runtime bundles"; the branch
+   `wip/desktop-bundle` is superseded). Still open: the Release dry run on macOS (EMFILE before) and
+   Windows, and the owner's install of the Windows build.
 3. **B7, item 8 and B6**, branch `wip/b7-derived-client-item8` (WIP commits, do not merge as is):
    - B7, client calls derived from the `routes` table (`RouteCalls`, `createHttpCoreClient`,
      about 60 call sites migrated): `tsc -b` passes; type-aware ESLint ran out of its 3 GB heap,

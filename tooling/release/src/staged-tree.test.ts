@@ -4,7 +4,11 @@ import { REQUIRED_TEXTS, stagedTreeProblems, WEB_BUILD_ID_FILE, webBuildId } fro
 
 /** A complete staged tree whose web bundle was built as `build`. */
 function completeTree(build: string): Map<string, string> {
-  const files = new Map(REQUIRED_TEXTS.map(({ path, contains }) => [path, `text with ${contains} in it`]));
+  const files = new Map<string, string>();
+  // One file may have to contain several texts.
+  for (const { path, contains } of REQUIRED_TEXTS) {
+    files.set(path, `${files.get(path) ?? ""}text with ${contains} in it\n`);
+  }
   files.set(WEB_BUILD_ID_FILE, JSON.stringify({ build }));
   return files;
 }

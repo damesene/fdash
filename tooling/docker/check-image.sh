@@ -15,8 +15,10 @@
 # Usage: tooling/docker/check-image.sh <image> [summary-file]
 set -euo pipefail
 
-# Measured 2026-12-21: 284 MB (base node:26-slim 254 MB, fdash 30 MB). The margin allows normal
-# growth of dependencies and the web bundle; reinstalling dev or web packages (about +390 MB) fails.
+# Measured 2026-12-21: 284 MB (base node:26-slim 254 MB, fdash 30 MB); fdash is 31 MB as bundles
+# (2026-12-23, with the renditions plugin). The margin allows normal growth; what fdash adds has its
+# own budget in the staging (`release check-stage`). Docker with the containerd image store reports
+# the compressed size here.
 IMAGE_BUDGET_MB=320
 # Seconds from `docker run` to the health status "healthy"; measured about 1.5 s.
 HEALTHY_BUDGET_S=20
