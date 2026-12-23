@@ -68,7 +68,7 @@ new package adds its folder to the right suite. End-to-end tests are independent
 CI shards them per test (`--shard`); locally they run with one worker because they share a server.
 
 The number of Vitest workers follows the machine (`tooling/architecture/src/test-workers.ts`): three
-quarters of its hardware threads, at least 3 and at most 12. Set `FDASH_TEST_WORKERS` to run fewer
+quarters of its hardware threads, at least 3 and at most 8. Set `FDASH_TEST_WORKERS` to run fewer
 while another heavy run shares the machine. Timing tests always run one file at a time.
 
 ## Tests on Windows
