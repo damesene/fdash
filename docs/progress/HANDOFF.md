@@ -93,6 +93,50 @@ compromises), a short re-review, tag `m6-done`.
   amendment on plugin code: Node plugin host first, JavaScript plugins compiled to Wasm at the
   plugin's build later, never at install time). Measure with `pnpm bench:core --compare`.
 
+## Owner decisions and leanings from the chat (2026-12-23)
+
+Recorded in the repository where they change something (decisions-log, ADRs, STATUS); listed here
+so a new session does not ask again.
+
+- Accessibility target WCAG 2.2 AA; a selected row shows a check mark instead of its type icon; a
+  click on a sortable list handle opens a Move menu; status line targets at least 24 by 24 px.
+- File transfer speed target close to native (`MAX_SLOWDOWN` 1.5).
+- LGPL (wasm-vips): a link to the upstream source, no mirrored tarball.
+- Rendition tokens expire after 24 h; the signing key rotates daily.
+- Electron desktop ships on 46.0.0-beta.7 as a pre-release, mainly so the later Rust core can be
+  compared against it (memory and size). The owner finds the Electron size worrying; measure again
+  after the bundling fix before discussing alternatives. My proposal, not decided: release the
+  server v0.9.0 first and `desktop-v0.1.0` once Windows works.
+- `pnpm check` under 2 minutes: try, but no compromises (it took 146 to 175 s on the old 3-CPU
+  machine; measure again on the workstation).
+- Not Tauri for now. Alternatives discussed only as information: a Slint desktop UI (would need
+  every plugin page to work in an embedded webview) and Dioxus; nothing approved.
+- Shelve v1 is a TypeScript plugin, not Wasm.
+- Rust core: the owner leans towards a full rewrite, on its own branch after 0.9. Compiling plugins
+  to Wasm inside the core at install time is rejected.
+- Viewers as tabs (ADR-0038) after 0.9; B4 (`folderOf(tab)`) is its first step.
+
+## Known loose ends
+
+- e2e page objects: `FileRows.cursorRow()` builds a locator from an id read earlier and can hang
+  if the cursor row disappears during a poll (same kind of fault as the fixed flaky test); the last
+  step of `desktop-jobs.spec.ts` cannot tell a moved cursor from an unmoved one.
+- B7 work in progress made type-aware ESLint run out of its 3 GB heap; unmeasured whether the
+  mapped route types cause it.
+- B1 to B5 were verified by `pnpm check` and unit tests by their agent; module removal and the full
+  e2e ran only in the merge verification (see the state section).
+- Agents' local worktrees and branches of the old machine are gone; only pushed branches exist.
+
+## The workstation
+
+- Node 26 through nvm4w, pnpm 12.29.0 installed with npm (not winget, whose standalone binary
+  stops at pnpm 11), Git, GitHub CLI, Docker Engine inside WSL2 Ubuntu (no Docker Desktop; run the
+  bash image checks with `wsl bash ...`, keep a clone inside the WSL file system for Docker builds),
+  Rust through rustup with the MSVC build tools, the `wasm32-unknown-unknown` and `wasm32-wasip2`
+  targets and `wasm-tools`.
+- The memory notes copied from the old machine mention its preview, ports and `flock`; those parts
+  do not apply here.
+
 ## Differences on the new machine
 
 - The previous machine had 3 CPUs, so heavy commands ran under `flock .test-tmp/heavy.lock` and
