@@ -148,7 +148,7 @@ export function AppShell({
     openContextMenu: menus.openContextMenu,
     openSortMenu: () => menus.setMenu({ kind: "sort" }),
     beforeRun: signals.clearMessages,
-    pointer: shape.input,
+    input: shape.input,
   });
   const { registry, run } = shell;
   const keymap = useKeymap(settings.keymap, registry);

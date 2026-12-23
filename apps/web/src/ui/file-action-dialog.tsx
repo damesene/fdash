@@ -1,5 +1,5 @@
 import { type ConflictPolicyDto, formatPathText } from "@fdash-app/contracts";
-import { Button, Dialog, Field, FormError, Input, Select } from "@fdash-app/ui-kit";
+import { Button, Field, FormError, Input, Modal, Select } from "@fdash-app/ui-kit";
 import { editableName, parseEditedName, sameSegment } from "@fdash-app/web-core";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -63,7 +63,7 @@ export function FileActionDialog({
   const title = t(`fileActions.${action.kind === "transfer" ? action.mode : action.kind}.title`);
   const confirmLabel = t(`fileActions.${action.kind === "transfer" ? action.mode : action.kind}.confirm`);
   return (
-    <Dialog
+    <Modal
       title={title}
       onClose={onClose}
       {...(action.kind === "delete" ? { role: "alertdialog" as const } : {})}
@@ -149,7 +149,7 @@ export function FileActionDialog({
       ) : null}
       {initialName.escaped ? <p id={hintId}>{t("fileActions.escapedName")}</p> : null}
       {error === null ? null : <FormError>{actionErrorText(t, error)}</FormError>}
-    </Dialog>
+    </Modal>
   );
 }
 
@@ -165,7 +165,7 @@ interface UploadConflictDialogProps {
 function UploadConflictDialog({ names, onChoose }: UploadConflictDialogProps) {
   const { t } = useTranslation();
   return (
-    <Dialog
+    <Modal
       title={t("upload.conflictTitle")}
       onClose={() => onChoose("skip")}
       actions={(["skip", "rename", "overwrite"] as const).map((choice) => (
@@ -181,7 +181,7 @@ function UploadConflictDialog({ names, onChoose }: UploadConflictDialogProps) {
         ))}
         {names.length > LISTED ? <li>{t("fileActions.more", { count: names.length - LISTED })}</li> : null}
       </ul>
-    </Dialog>
+    </Modal>
   );
 }
 

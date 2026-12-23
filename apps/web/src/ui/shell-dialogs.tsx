@@ -1,5 +1,5 @@
 import type { ConflictPolicyDto, RootDto, UserSettingsDto, VfsPathDto } from "@fdash-app/contracts";
-import { Dialog, Menu } from "@fdash-app/ui-kit";
+import { Menu, Modal } from "@fdash-app/ui-kit";
 import {
   activeTab,
   allTabs,
@@ -107,13 +107,13 @@ export function ShellDialogs(props: ShellDialogsProps) {
       <FileDialogs files={props.files} defaultPolicy={props.defaultPolicy} />
       {props.modules.overlays()}
       {menu === null ? null : menu.kind === "places" ? (
-        <Dialog title={t("places.title")} onClose={props.onMenuClose}>
+        <Modal title={t("places.title")} onClose={props.onMenuClose}>
           <PlacesView
             roots={props.roots}
             onOpen={open}
             sections={props.modules.placesSections({ open, done: props.onMenuClose })}
           />
-        </Dialog>
+        </Modal>
       ) : (
         <Menu
           label={
@@ -203,7 +203,7 @@ export function ShellDialogs(props: ShellDialogsProps) {
       ) : null}
       {dialogs.fileTypesOpen ? (
         <FileTypesDialog
-          input={context.input ?? "fine"}
+          input={context.input}
           sections={props.modules.fileTypesSections()}
           onClose={dialogs.closeFileTypes}
         />

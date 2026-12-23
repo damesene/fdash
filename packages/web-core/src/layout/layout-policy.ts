@@ -11,6 +11,9 @@ export type LayoutOverride = "auto" | Layout;
 export type InputMode = "coarse" | "fine";
 export type InputOverride = "auto" | "touch" | "mouse";
 
+/** The input when clauses assume while the context names none (a context built without the device). */
+export const DEFAULT_INPUT: InputMode = "fine";
+
 /** Width at which a first decision (no layout shown yet) picks the dual layout. */
 export const DUAL_LAYOUT_MIN_WIDTH_PX = 900;
 /** The dual layout switches to single only below this width. */
@@ -63,4 +66,12 @@ export function decideInput(input: InputPolicyInput): InputMode {
     case "auto":
       return input.coarsePointer ? "coarse" : "fine";
   }
+}
+
+/**
+ * Whether pages shown on this input need a touch layout: on coarse input a viewer that does not
+ * declare one (`mobile: false`) is left out.
+ */
+export function needsTouchLayout(input: InputMode): boolean {
+  return input === "coarse";
 }

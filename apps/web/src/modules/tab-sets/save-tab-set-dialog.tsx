@@ -1,4 +1,4 @@
-import { Button, Dialog, Field, FormError, Input } from "@fdash-app/ui-kit";
+import { Button, Field, FormError, Input, Modal } from "@fdash-app/ui-kit";
 import { useState } from "react";
 import type { TabSetsState } from "./tab-sets-state.ts";
 
@@ -10,7 +10,7 @@ export function SaveTabSetDialog({ runtime }: { readonly runtime: TabSetsState }
   if (saving === null) return null;
   const usable = name.trim() !== "" && name.trim().length <= 200;
   return (
-    <Dialog
+    <Modal
       title={t("tabSets.saveTitle")}
       onClose={() => runtime.closeSave()}
       busy={saving.busy}
@@ -36,6 +36,6 @@ export function SaveTabSetDialog({ runtime }: { readonly runtime: TabSetsState }
         />
       </Field>
       {saving.error === null ? null : <FormError>{saving.error}</FormError>}
-    </Dialog>
+    </Modal>
   );
 }

@@ -4,6 +4,8 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
   compositionImportViolations,
+  DIALOG_ALLOW_LIST,
+  directDialogViolations,
   INPUT_ALLOW_LIST,
   inputReadViolations,
   LAYOUT_ALLOW_LIST,
@@ -28,6 +30,9 @@ const read = (file: string) => readFileSync(join(repo, file), "utf8");
 const files = [...walk("apps/web/src"), ...walk("packages/ui-kit/src")].filter(
   (file) => !file.startsWith("apps/web/src/i18n/"),
 );
+/** The input is decided in web-core: its code is checked for the input rule as well. */
+const inputFiles = [...files, ...walk("packages/web-core/src")];
+const appFiles = files.filter((file) => file.startsWith("apps/web/src/"));
 
 describe("the layout", () => {
   it("is read only at the selection point and where it is decided", () => {
@@ -106,13 +111,14 @@ describe("the layout compositions", () => {
 
 describe("the input type", () => {
   it("is read in JavaScript only where elements or numbers differ, not styles", () => {
-    expect(files).toContain("packages/ui-kit/src/modal.tsx");
-    expect(files.flatMap((file) => inputReadViolations(file, read(file)))).toEqual([]);
+    expect(inputFiles).toContain("packages/ui-kit/src/modal.tsx");
+    expect(inputFiles).toContain("packages/web-core/src/plugins/viewers.ts");
+    expect(inputFiles.flatMap((file) => inputReadViolations(file, read(file)))).toEqual([]);
   });
 
   it("allow-lists only files that exist, each with a reason", () => {
     for (const [file, reason] of Object.entries(INPUT_ALLOW_LIST)) {
-      expect(files, file).toContain(file);
+      expect(inputFiles, file).toContain(file);
       expect(reason).toMatch(/\S/);
     }
   });
@@ -129,12 +135,60 @@ describe("the input type", () => {
       `const size = props.input !== "fine" ? 44 : 24;`,
       `const touch = platform.coarsePointer();`,
       `const e = <input type="text" />;`,
+      `switch (mode) { case "coarse": break; }`,
     ].join("\n");
     expect(inputReadViolations("apps/web/src/ui/x.tsx", source)).toEqual([
       'apps/web/src/ui/x.tsx:1: compares with "coarse"',
       'apps/web/src/ui/x.tsx:1: reads "useInputDensity"',
       'apps/web/src/ui/x.tsx:2: compares with "fine"',
       'apps/web/src/ui/x.tsx:3: reads "coarsePointer"',
+      'apps/web/src/ui/x.tsx:5: switches on "coarse"',
     ]);
+  });
+
+  it("fails on spelling out an input name instead of using InputMode or its decision", () => {
+    const source = [
+      `interface Props { readonly input: "fine" | "coarse" }`,
+      `const input = context.input ?? "fine";`,
+      `export { decideInput } from "./layout-policy.ts";`,
+      `import { decideInput } from "./layout-policy.ts";`,
+    ].join("\n");
+    expect(inputReadViolations("packages/web-core/src/x.ts", source)).toEqual([
+      'packages/web-core/src/x.ts:1: names "fine"',
+      'packages/web-core/src/x.ts:1: names "coarse"',
+      'packages/web-core/src/x.ts:2: names "fine"',
+      'packages/web-core/src/x.ts:4: reads "decideInput"',
+    ]);
+  });
+});
+
+describe("modal views in the app", () => {
+  it("are Modal, which picks a sheet or a dialog by the input, outside the allow-list", () => {
+    expect(appFiles).toContain("apps/web/src/ui/settings-dialog.tsx");
+    expect(appFiles.flatMap((file) => directDialogViolations(file, read(file)))).toEqual([]);
+  });
+
+  it("allow-lists only files that use Dialog or Sheet directly, each with a reason", () => {
+    for (const [file, reason] of Object.entries(DIALOG_ALLOW_LIST)) {
+      expect(appFiles, file).toContain(file);
+      expect(reason).toMatch(/\S/);
+      expect(directDialogViolations(file, read(file), {}), `${file} needs no entry`).not.toEqual([]);
+    }
+  });
+
+  it("fails on importing Dialog or Sheet from ui-kit", () => {
+    const source = [
+      `import { Button, Dialog } from "@fdash-app/ui-kit";`,
+      `import { Sheet as Bottom } from "@fdash-app/ui-kit";`,
+      `import { Modal, type DialogSlots } from "@fdash-app/ui-kit";`,
+      `import { Dialog } from "./local-dialog.tsx";`,
+    ].join("\n");
+    expect(directDialogViolations("apps/web/src/ui/x.tsx", source)).toEqual([
+      "apps/web/src/ui/x.tsx:1: imports Dialog from @fdash-app/ui-kit; use Modal",
+      "apps/web/src/ui/x.tsx:2: imports Sheet from @fdash-app/ui-kit; use Modal",
+    ]);
+    expect(
+      directDialogViolations("apps/web/src/ui/x.tsx", source, { "apps/web/src/ui/x.tsx": "test" }),
+    ).toEqual([]);
   });
 });

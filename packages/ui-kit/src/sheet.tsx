@@ -13,6 +13,8 @@ export interface SheetProps extends DialogSlots {
   /** Escape, or a tap on the backdrop: the owner closes the sheet by unmounting it. */
   readonly onClose: () => void;
   readonly children: ReactNode;
+  /** "alertdialog" for a question that interrupts (a conflict, a confirmation). */
+  readonly role?: "dialog" | "alertdialog";
   readonly className?: string;
 }
 
@@ -21,7 +23,7 @@ export interface SheetProps extends DialogSlots {
  * 85 % of the screen high; only its body scrolls, the title and the `actions` stay in view. Same
  * focus and Escape behaviour as `Dialog`.
  */
-export function Sheet({ title, onClose, children, className, ...slots }: SheetProps) {
+export function Sheet({ title, onClose, children, role = "dialog", className, ...slots }: SheetProps) {
   const container = usePortalContainer();
   const focus = useFocusReturn();
   useBackEntry(onClose);
@@ -35,6 +37,7 @@ export function Sheet({ title, onClose, children, className, ...slots }: SheetPr
       <RadixDialog.Portal container={container}>
         <RadixDialog.Overlay className="fixed inset-0 z-40 bg-backdrop" />
         <RadixDialog.Content
+          role={role}
           aria-describedby={undefined}
           {...focus}
           onKeyDown={enterRunsPrimary}

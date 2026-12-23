@@ -4,6 +4,7 @@
  * test read the same values.
  */
 import type { VfsPathDto, WhenContextKey, WhenLookup, WhenValue } from "@fdash-app/contracts";
+import { DEFAULT_INPUT } from "../layout/layout-policy.ts";
 import { extensionOf, isEntryRow, type Row } from "../listing/listing-view.ts";
 import { targetRows } from "../listing/target-rows.ts";
 import { inSelectionMode } from "../listing/touch-interaction.ts";
@@ -44,7 +45,7 @@ export function whenContext(source: WhenContextSource): WhenContext {
   const kinds = distinct(targets.map((row) => row.kind));
   const extensions = distinct(targets.map(dottedExtension));
   const platform = source.platform ?? WEB_PLATFORM;
-  const input = source.input ?? "fine";
+  const input = source.input ?? DEFAULT_INPUT;
   return {
     selectionCount: tab.selection.length,
     targetCount: targets.length,
