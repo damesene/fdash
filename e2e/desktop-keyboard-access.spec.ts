@@ -1,5 +1,5 @@
-import { chmodSync } from "node:fs";
 import { join } from "node:path";
+import { setWritable } from "./fixtures/folder-access.ts";
 import { expect, test } from "./fixtures/test.ts";
 import { WORK_ROOT } from "./fixtures/work-root.ts";
 import { FdashApp } from "./pages/fdash-app.ts";
@@ -37,14 +37,14 @@ test("Alt+J takes the focus to the jobs, arrows walk them and Tab and Enter canc
   await openWork(app);
   const failed = 'Copy "a.txt" to /work/dst';
   const waiting = 'Copy "c.txt" to /work/dst';
-  chmodSync(join(WORK_ROOT, "dst"), 0o555);
+  setWritable(join(WORK_ROOT, "dst"), false);
   try {
     await app.left.click("a.txt");
     await app.press("F5");
     await app.fileDialog.confirm("Copy");
     await expect(app.jobs.card(failed)).toContainText("Failed");
   } finally {
-    chmodSync(join(WORK_ROOT, "dst"), 0o755);
+    setWritable(join(WORK_ROOT, "dst"), true);
   }
   await waitingCopy(app, "c.txt");
   await app.left.list.focus();

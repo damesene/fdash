@@ -76,6 +76,14 @@ The number of Vitest workers follows the machine (`tooling/architecture/src/test
 quarters of its hardware threads, at least 3 and at most 8. Set `FDASH_TEST_WORKERS` to run fewer
 while another heavy run shares the machine. Timing tests always run one file at a time.
 
+## End-to-end tests in parallel
+
+The specs of one run share a server and its folders, so a run has one worker. `pnpm test:e2e:parallel`
+builds once and runs the suite as Playwright shards side by side, each with its own port, server and
+folders under `.test-tmp/e2e/<port>` (`e2e/fixtures/run-folders.ts`); `FDASH_E2E_PARTS` sets how many
+(by default half the hardware threads, at most 6). It passes only when every part passed. New specs
+take their folders from `run-folders.ts`, never a fixed path in `.test-tmp`.
+
 ## Tests on Windows
 
 `pnpm check` runs on Windows as on Linux. Where the systems differ, the Linux expectations stay as they
@@ -89,6 +97,11 @@ are and Windows gets its own:
   hang them with `freezeProcess`; never `pgrep`, `/proc` or a negative pid in a test.
 - Start `pnpm` through `tooling/check/pnpm-command.mjs`, other tools through Node: on Windows their
   commands are scripts that `spawn` cannot start without a shell.
+- The end-to-end suite runs there too: names Windows cannot store come from
+  `e2e/fixtures/special-names.ts`, and a folder is made unwritable with `setWritable`
+  (`e2e/fixtures/folder-access.ts`), never `chmod`.
+- An administrator's Git Bash hands its programs the backup privilege, which ignores access lists, so
+  tests of an unreadable folder fail there: use PowerShell or a shell that is not elevated.
 - Compare repository paths through `repoPath` (`tooling/architecture/src/repo-path.ts`).
 
 ## Test fakes

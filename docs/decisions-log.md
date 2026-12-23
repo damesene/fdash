@@ -741,3 +741,5 @@ Significant decisions get an ADR in `adr/` instead.
 - 2026-12-23: Tests that make symlinks are off on Windows for now (`SYMLINKS` in `test-support/platform.ts`); Linux runs them unchanged. Owner decision.
 - 2026-12-23: `pnpm check` exits 1 when any step did not pass, no longer with the worst step's code: on Windows a step that could not start had a negative code, and the check exited 0.
 - 2026-12-23: Vitest workers follow the machine (three quarters of the hardware threads, 3 to 8, `FDASH_TEST_WORKERS` overrides; 12 were no faster than 8 on 16 threads) instead of a fixed 3, so the 16-thread workstation is used and small machines and CI keep 3. Owner request.
+- 2026-12-23: `pnpm test:e2e:parallel` runs the web end-to-end suite as shards with their own port, server and folders (`.test-tmp/e2e/<port>`), at most 6; `pnpm test:e2e` and CI stay as they were. The suite also runs on Windows, with stand-ins for names Windows cannot store.
+- 2026-12-23: The e2e fixture script refuses to empty a folder outside `.test-tmp`, so a wrong argument cannot delete other files.

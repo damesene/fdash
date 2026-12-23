@@ -269,6 +269,25 @@ describe("LocalVfsProvider mutations", () => {
     expect(code(await provider.remove(path("docs", "a.txt"), { recursive: false }))).toBe("NOT_FOUND");
   });
 
+  it("works below a path longer than the 260 characters Windows programs are limited to", async () => {
+    const names = Array.from({ length: 8 }, (_, index) => `folder ${index} ${"x".repeat(40)}`);
+    for (let depth = 1; depth <= names.length; depth++) {
+      unwrap(await provider.mkdir(path(...names.slice(0, depth))));
+    }
+    expect(join(dir, ...names).length).toBeGreaterThan(260);
+    unwrap(await provider.write(path(...names, "a.txt"), chunks("deep"), { overwrite: false }));
+    unwrap(await provider.rename(path(...names, "a.txt"), path(...names, "b.txt"), { overwrite: false }));
+    const listed = unwrap(await provider.list(path(...names)));
+    expect(listed.entries.map((entry) => entry.name)).toEqual(["b.txt"]);
+    let text = "";
+    for await (const chunk of unwrap(await provider.read(path(...names, "b.txt")))) {
+      text += new TextDecoder().decode(chunk);
+    }
+    expect(text).toBe("deep");
+    unwrap(await provider.remove(path(names[0] ?? ""), { recursive: true }));
+    expect(readdirSync(dir)).toEqual(["docs"]);
+  });
+
   it.runIf(SYMLINKS)("creates relative symlinks to targets in the same root only", async () => {
     unwrap(await provider.symlink(path("docs", "link"), path("docs", "a.txt")));
     expect(readlinkSync(join(dir, "docs", "link"))).toBe("a.txt");

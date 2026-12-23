@@ -1,5 +1,5 @@
-import { chmodSync } from "node:fs";
 import { join } from "node:path";
+import { setWritable } from "./fixtures/folder-access.ts";
 import { expect, test } from "./fixtures/test.ts";
 import { DEEP_PATH, LONG_FILE_NAME, WORK_ROOT, writeLongNames } from "./fixtures/work-root.ts";
 import { FINGER } from "./pages/embedded-targets.ts";
@@ -65,13 +65,13 @@ test("All jobs counts what is pending and failed and opens the jobs, which never
   const target = join(WORK_ROOT, "dst");
   await app.single.goTo("/work/dst");
   await app.single.expectFolder("dst");
-  chmodSync(target, 0o555);
+  setWritable(target, false);
   try {
     await app.clipboard.start(`Copy · ${LONG_FILE_NAME}`);
     // Start used the draft up: the failed copy is that job.
     await app.jobsBar.expectAll("1 running, 1 failed", ["1", "1"]);
   } finally {
-    chmodSync(target, 0o755);
+    setWritable(target, true);
   }
   // Another copy of it is copied again and waits beside the failed one.
   await app.showFolder(DEEP_PATH, "fifth-level-folder");

@@ -187,7 +187,8 @@ Additional rules:
   process `*.process.test.ts`.
 - `pnpm check:module-removal <name>`: proves a feature module can be removed (see "Features are
   modules"); run it after changing a module or its extension points.
-- `pnpm test:e2e`: Playwright in Chromium (desktop and one Android profile).
+- `pnpm test:e2e`: Playwright in Chromium (desktop and one Android profile);
+  `pnpm test:e2e:parallel` runs it in parts side by side on a larger machine (docs/testing.md).
 - `pnpm test:e2e:desktop`: Playwright driving the Electron app (`xvfb-run -a` on Linux; with
   `FDASH_DESKTOP_EXECUTABLE` a packaged app; docs/testing.md "Desktop app").
 - `pnpm --filter @fdash-app/desktop package:local <targets>`: build, stage and package the desktop

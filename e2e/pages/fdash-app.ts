@@ -191,12 +191,16 @@ export class FdashApp {
     await expect(this.shell).toBeVisible();
   }
 
-  /** Records haptic feedback (`navigator.vibrate`) from the next page load on. */
-  /** The text on the system clipboard (needs the `clipboard-read` permission). */
+  /**
+   * The text on the clipboard (needs the `clipboard-read` permission). Chromium on Windows turns its
+   * line ends into CR LF; they come back as LF.
+   */
   async clipboardText(): Promise<string> {
-    return this.#page.evaluate<string>("navigator.clipboard.readText()");
+    const text = await this.#page.evaluate<string>("navigator.clipboard.readText()");
+    return text.replaceAll("\r\n", "\n");
   }
 
+  /** Records haptic feedback (`navigator.vibrate`) from the next page load on. */
   async recordVibrations(): Promise<void> {
     await this.#page.addInitScript(`
       window.__fdashVibrations = 0;

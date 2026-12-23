@@ -1,7 +1,8 @@
 // Creates the known folder tree the end-to-end suite browses, and clears stored user state, so
 // every run starts the same. Run by the Playwright web server command before the server starts.
 import { mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { join, resolve, sep } from "node:path";
+import { COLON_NAME, RAW_NAME } from "./special-names.ts";
 
 const [rootArg, configArg, workArg] = process.argv.slice(2);
 if (rootArg === undefined || configArg === undefined || workArg === undefined) {
@@ -9,12 +10,19 @@ if (rootArg === undefined || configArg === undefined || workArg === undefined) {
 }
 const root = resolve(rootArg);
 const config = resolve(configArg);
+const work = resolve(workArg);
+// These folders are emptied: never one outside the scratch folder, whatever the arguments say.
+const scratch = resolve(import.meta.dirname, "../../.test-tmp") + sep;
+for (const folder of [root, config, work]) {
+  if (!folder.startsWith(scratch))
+    throw new Error(`Refusing to empty a folder outside ${scratch}: ${folder}`);
+}
 rmSync(root, { recursive: true, force: true });
 rmSync(config, { recursive: true, force: true });
 mkdirSync(config, { recursive: true });
 // The job flows fill the work root themselves.
-rmSync(resolve(workArg), { recursive: true, force: true });
-mkdirSync(resolve(workArg), { recursive: true });
+rmSync(work, { recursive: true, force: true });
+mkdirSync(work, { recursive: true });
 
 const file = (path, content = "") => {
   mkdirSync(join(root, path, ".."), { recursive: true });
@@ -28,13 +36,12 @@ file("Documents/notes.txt", "hello");
 file("readme.txt", "fdash end-to-end fixture\n");
 file("b2.txt", "two");
 file("b10.txt", "ten");
-file("colon: name.txt", "colon");
+file(COLON_NAME, "colon");
 file(".hidden", "hidden");
-writeFileSync(
-  Buffer.concat([Buffer.from(`${root}/`), Buffer.from([0x62, 0x61, 0x64, 0xff, 0x2e, 0x74, 0x78, 0x74])]),
-  "bytes",
-);
-symlinkSync("readme.txt", join(root, "link to readme"));
+writeFileSync(Buffer.concat([Buffer.from(`${root}/`), RAW_NAME]), "bytes");
+// Making a symlink needs special rights on Windows; an ordinary file takes its place there.
+if (process.platform === "win32") file("link to readme", "fdash end-to-end fixture\n");
+else symlinkSync("readme.txt", join(root, "link to readme"));
 
 // An installed test plugin (`<config>/plugins/e2e-demo/1.0.0`) for the plugin flows: commands that
 // propose a plan (a folder `from-plugin`, or `first` and `second`, in the folder shown), one that starts a slow task

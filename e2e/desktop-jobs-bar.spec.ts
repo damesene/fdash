@@ -1,5 +1,6 @@
-import { chmodSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { setWritable } from "./fixtures/folder-access.ts";
 import { expect, test } from "./fixtures/test.ts";
 import { WORK_ROOT } from "./fixtures/work-root.ts";
 import { FdashApp } from "./pages/fdash-app.ts";
@@ -86,7 +87,7 @@ test("a failed job's chip stays until its X removes it", async ({ page }) => {
   await openWork(app);
   const target = join(WORK_ROOT, "dst");
   const label = 'Copy "a.txt" to /work/dst';
-  chmodSync(target, 0o555);
+  setWritable(target, false);
   try {
     await app.left.click("a.txt");
     await app.press("F5");
@@ -94,7 +95,7 @@ test("a failed job's chip stays until its X removes it", async ({ page }) => {
     await app.fileDialog.expectClosed("Copy");
     await expect(app.jobsBar.details(label)).toHaveAccessibleName(/: Failed/);
   } finally {
-    chmodSync(target, 0o755);
+    setWritable(target, true);
   }
   await app.jobsBar.expectAll("1 failed", ["1"]);
   await app.jobsBar.button(label, "Remove").click();

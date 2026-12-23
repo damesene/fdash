@@ -173,6 +173,8 @@ test("shows the right job state after the browser is closed and opened again", a
 });
 
 test("renames a name that is not UTF-8 and keeps its bytes", async ({ page }) => {
+  // eslint-disable-next-line playwright/no-skipped-test -- the file the test needs cannot exist on Windows; Linux and CI run it.
+  test.skip(process.platform === "win32", "Windows cannot store such a name (windows-support.md, T2)");
   // `bad<0xFF>.txt`: shown as `bad\xFF.txt`, edited as `bad%FF.txt` (ADR-0004). Such a name is
   // edited in the dialog on a desktop too, which explains the %XX form (decisions-log 2026-12-22).
   writeRawName("src", [0x62, 0x61, 0x64, 0xff, 0x2e, 0x74, 0x78, 0x74], "bytes");

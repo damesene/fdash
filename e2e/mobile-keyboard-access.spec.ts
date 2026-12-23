@@ -1,5 +1,5 @@
-import { chmodSync } from "node:fs";
 import { join } from "node:path";
+import { setWritable } from "./fixtures/folder-access.ts";
 import { expect, test } from "./fixtures/test.ts";
 import { WORK_ROOT } from "./fixtures/work-root.ts";
 import { FdashApp } from "./pages/fdash-app.ts";
@@ -37,12 +37,12 @@ test("the status line's buttons are at least 24 px and never overlap (item 16)",
   await app.single.goTo("/work/dst");
   await app.single.expectFolder("dst");
   const target = join(WORK_ROOT, "dst");
-  chmodSync(target, 0o555);
+  setWritable(target, false);
   try {
     await app.single.touch.tap(app.jobsBar.button("Copy · a.txt", "Start"));
     await expect(app.messages.error).toBeVisible();
   } finally {
-    chmodSync(target, 0o755);
+    setWritable(target, true);
   }
   // The error (a button that opens the jobs) and the jobs button share the line.
   await keys.expectStatusLineTargets(app.messages.region, [app.jobs.toggle]);

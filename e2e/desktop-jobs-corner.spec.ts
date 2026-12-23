@@ -1,5 +1,6 @@
-import { chmodSync, existsSync, writeFileSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { setWritable } from "./fixtures/folder-access.ts";
 import { expect, test } from "./fixtures/test.ts";
 import { WORK_ROOT } from "./fixtures/work-root.ts";
 import { FdashApp } from "./pages/fdash-app.ts";
@@ -58,7 +59,7 @@ test("a failed job's card stays until it is dismissed", async ({ page }) => {
   const app = new FdashApp(page);
   await openWork(app);
   const target = join(WORK_ROOT, "dst");
-  chmodSync(target, 0o555);
+  setWritable(target, false);
   try {
     await copy(app, "a.txt");
     const label = 'Copy "a.txt" to /work/dst';
@@ -71,7 +72,7 @@ test("a failed job's card stays until it is dismissed", async ({ page }) => {
     await app.jobs.open();
     await app.jobs.expectStatus(label, "Failed");
   } finally {
-    chmodSync(target, 0o755);
+    setWritable(target, true);
   }
 });
 
@@ -128,12 +129,12 @@ test("the jobs bar shows while jobs run or failed, counts them and opens the pan
   await expect(app.jobs.region).toBeHidden();
 
   const target = join(WORK_ROOT, "dst");
-  chmodSync(target, 0o555);
+  setWritable(target, false);
   try {
     await copy(app, "a.txt");
     await app.jobsBar.expectAll("1 running, 1 failed", ["1", "1"]);
   } finally {
-    chmodSync(target, 0o755);
+    setWritable(target, true);
   }
   await app.jobs.toggle.click();
   await app.jobs.run('Copy "a.txt" to /work/dst', "Remove");
@@ -163,7 +164,7 @@ test("All jobs ends the right status line, always; the messages band runs up to 
   await app.messages.expectInfoGoes();
 
   const target = join(WORK_ROOT, "dst");
-  chmodSync(target, 0o555);
+  setWritable(target, false);
   try {
     await copy(app, "a.txt");
     await expect(app.messages.error).toHaveText(/^Failed: Copy "a.txt" to \/work\/dst/);
@@ -178,7 +179,7 @@ test("All jobs ends the right status line, always; the messages band runs up to 
     await app.messages.expectBandSpan();
     await app.messages.expectDismissAtBandEnd();
   } finally {
-    chmodSync(target, 0o755);
+    setWritable(target, true);
   }
   await app.messages.dismissButton.click();
   await app.messages.expectNone(1000);

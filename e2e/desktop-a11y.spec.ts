@@ -1,5 +1,5 @@
-import { chmodSync } from "node:fs";
 import { join } from "node:path";
+import { setWritable } from "./fixtures/folder-access.ts";
 import { expect, test } from "./fixtures/test.ts";
 import { WORK_ROOT, writeViewerFiles } from "./fixtures/work-root.ts";
 import { AccessibilityScan } from "./pages/accessibility-scan.ts";
@@ -102,14 +102,14 @@ for (const scheme of ["light", "dark"] as const) {
       const app = new FdashApp(page);
       const scan = new AccessibilityScan(page, info);
       await openWork(app);
-      chmodSync(join(WORK_ROOT, "dst"), 0o555);
+      setWritable(join(WORK_ROOT, "dst"), false);
       try {
         await app.left.click("a.txt");
         await app.press("F5");
         await app.fileDialog.confirm("Copy");
         await expect(app.jobs.card('Copy "a.txt" to /work/dst')).toContainText("Failed");
       } finally {
-        chmodSync(join(WORK_ROOT, "dst"), 0o755);
+        setWritable(join(WORK_ROOT, "dst"), true);
       }
       await app.left.click("c.txt");
       await app.press("F5");

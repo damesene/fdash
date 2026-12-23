@@ -20,6 +20,8 @@ async function openSrc(app: FdashApp): Promise<void> {
   await app.open();
   await app.left.goTo("/work/src");
   await app.left.expectFolder("src");
+  // The rows too: the listing needs the clock to run.
+  await expect(app.left.row("a.txt")).toBeVisible();
   await app.stopTime();
 }
 

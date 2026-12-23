@@ -12,6 +12,8 @@ import { InvalidNameDialog } from "./pages/invalid-name-dialog.ts";
  */
 
 test("a copy asks about a name the target cannot store and uses the suggested name", async ({ page }) => {
+  // eslint-disable-next-line playwright/no-skipped-test -- the file the test needs cannot exist on Windows; Linux and CI run it.
+  test.skip(process.platform === "win32", "Windows cannot store the source name (windows-support.md, T2)");
   writeFileSync(join(WORK_ROOT, "src", "what?.txt"), "question");
   const app = new FdashApp(page);
   const invalidName = new InvalidNameDialog(page);

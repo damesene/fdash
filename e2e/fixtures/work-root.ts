@@ -1,9 +1,9 @@
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { type APIRequestContext, expect } from "@playwright/test";
+import { COMPUTER, WORK_ROOT } from "./run-folders.ts";
 
-/** The writable root of the job flows (`work` in `playwright.config.ts`). */
-export const WORK_ROOT = resolve(".test-tmp/e2e-work");
+export { WORK_ROOT };
 
 /** Gives the work root its known contents: `src/a.txt`, `src/b.txt`, `src/c.txt` and `dst/c.txt`. */
 export function resetWorkRoot(): void {
@@ -135,9 +135,6 @@ export function writeLongNames(): void {
 export function makeWorkFolder(path: string): void {
   mkdirSync(join(WORK_ROOT, path), { recursive: true });
 }
-
-/** Where tests put files "on the user's computer", outside every root. */
-const COMPUTER = resolve(".test-tmp/e2e-computer");
 
 /** Writes a file of `bytes` bytes on "the user's computer" and returns its absolute path. */
 export function writeComputerFile(name: string, bytes: number): string {

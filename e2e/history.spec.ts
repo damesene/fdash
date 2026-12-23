@@ -1,5 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
+import { ADDRESS_NAME, ADDRESS_NAME_ESCAPED } from "./fixtures/special-names.ts";
 import { test } from "./fixtures/test.ts";
 import { WORK_ROOT } from "./fixtures/work-root.ts";
 import { FdashApp } from "./pages/fdash-app.ts";
@@ -45,22 +46,22 @@ test("opens the folder of an address loaded directly, keeps it on reload and sti
 });
 
 test("a name with spaces, %, #, ? and accents round-trips through the address", async ({ page }) => {
-  mkdirSync(join(WORK_ROOT, "50% off #1? žluť"));
-  const address = "/?path=/work/50%2525%20off%20%231%3F%20%C5%BElu%C5%A5";
+  mkdirSync(join(WORK_ROOT, ADDRESS_NAME));
+  const address = `/?path=/work/${ADDRESS_NAME_ESCAPED}`;
   const app = new FdashApp(page);
   await app.history.open("/");
-  await app.showFolder("/work/50%25 off #1? žluť", "50% off #1? žluť");
+  await app.showFolder(`/work/${ADDRESS_NAME.replace("%", "%25")}`, ADDRESS_NAME);
   await app.history.expectAddress(address);
   await app.history.reload();
-  await app.any.expectFolder("50% off #1? žluť");
+  await app.any.expectFolder(ADDRESS_NAME);
   // The bare page keeps the restored workspace; `?path=/` names the roots overview.
   await app.history.open("/");
-  await app.any.expectFolder("50% off #1? žluť");
+  await app.any.expectFolder(ADDRESS_NAME);
   await app.history.open("/?path=/");
   await app.any.expectFolder("Roots");
   await app.history.expectAddress("/");
   await app.history.open(address);
-  await app.any.expectFolder("50% off #1? žluť");
+  await app.any.expectFolder(ADDRESS_NAME);
   await app.history.expectAddress(address);
 });
 
