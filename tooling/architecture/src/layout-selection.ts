@@ -22,8 +22,6 @@ export const LAYOUT_ALLOW_LIST: AllowList = {
     "runs the layout policy (`decideLayout`) and holds its result",
   "apps/web/src/features/shell/use-shell-context.ts":
     "puts the layout into the command context; web-core commands decide what it changes (tab walking, transfer targets)",
-  "apps/web/src/ui/settings-dialog.tsx":
-    "edits the device's layout override setting (auto, single, dual), not the layout shown",
 };
 
 /**

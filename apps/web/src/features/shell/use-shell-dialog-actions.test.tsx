@@ -26,10 +26,7 @@ const shown: UserSettingsDto = {
 };
 const draft: SettingsDraft = {
   shown,
-  theme: "dark",
-  dateFormat: "iso",
-  sizeFormat: "binary",
-  showHidden: true,
+  user: { ...shown, theme: "dark", dateFormat: "iso", showHidden: true },
   device: { ...DEFAULT_DEVICE_SETTINGS, layout: "single" },
 };
 

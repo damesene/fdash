@@ -1,6 +1,7 @@
 /** Layout and input policies and the device settings. */
 export {
   DEFAULT_DEVICE_SETTINGS,
+  DEVICE_SETTING_FIELDS,
   DEVICE_SETTINGS_SCHEMA_VERSION,
   type DensitySetting,
   type DeviceSettings,

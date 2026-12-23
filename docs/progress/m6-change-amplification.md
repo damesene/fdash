@@ -12,7 +12,7 @@ A: the worst places, fixed first; B: further places, planned after A.
 | A4  | Hand-built `BrowseContext` fixtures in about 13 tests.                                                                                                                                                                                                                                                                                            | Done 2026-12-23 (decisions-log)                          |
 | A5  | Job action tables: the names, lead glyphs and text buttons of core job commands in three apps/web tables (`NAMES`, `LEADS`, `ACTIONS`) apart from the module model, with a silent fallback to the raw id.                                                                                                                                         | Done 2026-12-23 (decisions-log)                          |
 | A6  | Module leaks: a core table mapped the `tabSet` namespace to a shortcuts group, and core tests named module commands (`tabSet.undo`, `tabSet.save`).                                                                                                                                                                                               | Done 2026-12-23 (decisions-log)                          |
-| B1  | Settings fields spelled out in several places.                                                                                                                                                                                                                                                                                                    | Planned                                                  |
+| B1  | Settings fields spelled out in several places.                                                                                                                                                                                                                                                                                                    | Done 2026-12-23 (`settings-fields.test.ts`)              |
 | B2  | Shell dialogs as six booleans.                                                                                                                                                                                                                                                                                                                    | Planned                                                  |
 | B3  | Module menus rebuild command items by hand.                                                                                                                                                                                                                                                                                                       | Planned                                                  |
 | B4  | About 50 files read `tab.location` directly; first step of ADR-0038: `folderOf(tab)`.                                                                                                                                                                                                                                                             | Planned                                                  |
@@ -51,3 +51,16 @@ A: the worst places, fixed first; B: further places, planned after A.
   web-core and fails on a spelt-out input name (`"fine" | "coarse"`, a `?? "fine"` default) outside
   the allow-list; a new rule fails on importing `Dialog` or `Sheet` from ui-kit in apps/web outside
   `DIALOG_ALLOW_LIST` (empty), each proven to fail on a violation.
+- B1: the settings the dialog edits are data in web-core (`packages/web-core/src/settings/`):
+  `USER_SETTING_FIELDS` and `DEVICE_SETTING_FIELDS` (next to `DeviceSettings`) list each field's key, label string and, for
+  a choice, its options with their strings (option values typed against the setting). The dialog
+  draws them with one control (`apps/web/src/ui/setting-field.tsx`), its draft is the shown and the
+  edited settings (`SettingsDraft { shown, user, device }`), the patch and "device changed" come
+  from `changedSettings`, and `decodeDeviceSettings` reads a stored device choice by the same
+  options. A new choice setting is its type, its default and one table line plus its strings
+  (before: also a state hook, a draft field, a patch line, a comparison, a select with options and
+  a list of allowed values for the decoder). Check: `tooling/architecture/src/settings-fields.test.ts`
+  fails when a file of the settings editor names a field of the tables or spells out an `<option>`
+  outside the generic control, proven on a violation. Not changed: the default user settings
+  still exist twice, in `application` (server) and `apps/web` (`DEFAULT_SETTINGS`, until loaded),
+  as apps/web may not import `application`.

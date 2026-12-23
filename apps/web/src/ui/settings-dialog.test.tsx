@@ -101,7 +101,11 @@ describe("SettingsDialog, this device (M4)", () => {
     fireEvent.click(screen.getByRole("button", { name: /Keyboard shortcuts/ }));
     const draft = onOpenShortcuts.mock.calls[0]?.[0];
     if (draft === undefined) throw new Error("no draft handed over");
-    expect(draft).toMatchObject({ shown: settings, theme: "dark", device: DEFAULT_DEVICE_SETTINGS });
+    expect(draft).toMatchObject({
+      shown: settings,
+      user: { ...settings, theme: "dark" },
+      device: DEFAULT_DEVICE_SETTINGS,
+    });
     cleanup();
 
     const onSave = vi.fn();
