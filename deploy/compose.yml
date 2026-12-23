@@ -46,7 +46,7 @@ services:
       - backend
 
   fdash:
-    image: fdash:latest
+    image: damson/fdash:0.9
     # Required: installing, upgrading or removing a plugin restarts the server process (exit code
     # 75), and the restart policy starts it again. Without it fdash stays stopped.
     restart: unless-stopped

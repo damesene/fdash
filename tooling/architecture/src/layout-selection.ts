@@ -15,15 +15,14 @@ export type AllowList = Readonly<Record<string, string>>;
 
 /** Files that may know which layout is shown. Layout compositions are not listed: they need not. */
 export const LAYOUT_ALLOW_LIST: AllowList = {
-  "apps/web/src/ui/app-shell.tsx":
-    "the selection point: shows the composition `LAYOUTS` maps the layout to, and hands the layout to the command context and to back handling (web-core decides what it changes)",
+  "apps/web/src/ui/app-shell.tsx": "the selection point: shows the composition `LAYOUTS` maps the layout to",
+  "apps/web/src/features/shell/use-shell.ts":
+    "runs the layout policy (`useLayout`) and hands the layout to the command context and to back handling (web-core decides what it changes)",
   "apps/web/src/ui/layouts/layouts.ts": "the map from layout to composition",
   "apps/web/src/features/layout/use-layout.ts":
     "runs the layout policy (`decideLayout`) and holds its result",
   "apps/web/src/features/shell/use-shell-context.ts":
     "puts the layout into the command context; web-core commands decide what it changes (tab walking, transfer targets)",
-  "apps/web/src/ui/settings-dialog.tsx":
-    "edits the device's layout override setting (auto, single, dual), not the layout shown",
 };
 
 /**

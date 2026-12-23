@@ -311,6 +311,8 @@ recommendation with confidence, the default used if unanswered, and how hard it 
 - **Cost of change later:** low (an additive field and capability; plugins that ignore it keep
   working).
 - **Decided 2026-12-22 (owner delegation, recommendation kept):** B, wait for the desktop work.
+- **Note 2026-12-23 (M6-11):** desktop-v0.1.0 ships without `ctx.platform`: no plugin needs a
+  desktop-only capability yet. Deferred past desktop-v0.1.0 to the first desktop-only plugin feature.
 
 ## OQ-14: The 30 s backoff step after a plugin host crash (review M5-22)
 

@@ -4,6 +4,7 @@ import { DEFAULT_DEVICE_SETTINGS } from "@fdash-app/web-core";
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SettingsDraft } from "../features/settings/settings-draft.ts";
+import type { SettingsPage } from "../features/shell/use-shell-dialog-actions.ts";
 import { renderWithApp } from "../test-support/render.tsx";
 import { SettingsDialog } from "./settings-dialog.tsx";
 
@@ -33,10 +34,7 @@ describe("SettingsDialog, this device (M4)", () => {
         saving={false}
         onSave={onSave}
         onClose={() => undefined}
-        onOpenShortcuts={() => undefined}
-        onOpenActionBar={() => undefined}
-        onOpenPlugins={() => undefined}
-        onOpenFileTypes={() => undefined}
+        onOpenPage={() => undefined}
       />,
     );
     const save = screen.getByRole("button", { name: "Save" });
@@ -60,10 +58,7 @@ describe("SettingsDialog, this device (M4)", () => {
         saving={false}
         onSave={onSave}
         onClose={() => undefined}
-        onOpenShortcuts={() => undefined}
-        onOpenActionBar={() => undefined}
-        onOpenPlugins={() => undefined}
-        onOpenFileTypes={() => undefined}
+        onOpenPage={() => undefined}
       />,
     );
     const device = screen.getByRole("group", { name: "This device" });
@@ -83,7 +78,7 @@ describe("SettingsDialog, this device (M4)", () => {
   });
 
   it("hands its unsaved edits to the pages it opens and shows them again (M4-10)", () => {
-    const onOpenShortcuts = vi.fn<(draft: SettingsDraft) => void>();
+    const onOpenPage = vi.fn<(page: SettingsPage, draft: SettingsDraft) => void>();
     renderWithApp(
       <SettingsDialog
         settings={settings}
@@ -91,17 +86,19 @@ describe("SettingsDialog, this device (M4)", () => {
         saving={false}
         onSave={() => undefined}
         onClose={() => undefined}
-        onOpenShortcuts={onOpenShortcuts}
-        onOpenActionBar={() => undefined}
-        onOpenPlugins={() => undefined}
-        onOpenFileTypes={() => undefined}
+        onOpenPage={onOpenPage}
       />,
     );
     fireEvent.change(screen.getByRole("combobox", { name: "Theme" }), { target: { value: "dark" } });
     fireEvent.click(screen.getByRole("button", { name: /Keyboard shortcuts/ }));
-    const draft = onOpenShortcuts.mock.calls[0]?.[0];
+    expect(onOpenPage.mock.calls[0]?.[0]).toBe("shortcuts");
+    const draft = onOpenPage.mock.calls[0]?.[1];
     if (draft === undefined) throw new Error("no draft handed over");
-    expect(draft).toMatchObject({ shown: settings, theme: "dark", device: DEFAULT_DEVICE_SETTINGS });
+    expect(draft).toMatchObject({
+      shown: settings,
+      user: { ...settings, theme: "dark" },
+      device: DEFAULT_DEVICE_SETTINGS,
+    });
     cleanup();
 
     const onSave = vi.fn();
@@ -112,10 +109,7 @@ describe("SettingsDialog, this device (M4)", () => {
         saving={false}
         onSave={onSave}
         onClose={() => undefined}
-        onOpenShortcuts={() => undefined}
-        onOpenActionBar={() => undefined}
-        onOpenPlugins={() => undefined}
-        onOpenFileTypes={() => undefined}
+        onOpenPage={() => undefined}
         draft={draft}
       />,
     );

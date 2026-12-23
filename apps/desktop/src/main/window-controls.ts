@@ -1,17 +1,11 @@
+import { type DesktopWindowControls, DesktopWindowControlsSchema } from "@fdash-app/contracts";
 import type { WebContents, WebFrameMain } from "electron";
-import { APP_URL } from "./app-window.ts";
+import { APP_URL } from "./app-url.ts";
 
-/** The colours a page may set for the window buttons: exactly two `#rrggbb` values. */
-export function windowControlsColors(value: unknown): { color: string; symbolColor: string } | undefined {
-  if (typeof value !== "object" || value === null) return undefined;
-  const { color, symbolColor } = value as { color?: unknown; symbolColor?: unknown };
-  const hex = /^#[0-9a-f]{6}$/i;
-  return typeof color === "string" &&
-    typeof symbolColor === "string" &&
-    hex.test(color) &&
-    hex.test(symbolColor)
-    ? { color, symbolColor }
-    : undefined;
+/** The colours a page may set for the window buttons (the contract's schema), else `undefined`. */
+export function windowControlsColors(value: unknown): DesktopWindowControls | undefined {
+  const parsed = DesktopWindowControlsSchema.safeParse(value);
+  return parsed.success ? parsed.data : undefined;
 }
 
 /**

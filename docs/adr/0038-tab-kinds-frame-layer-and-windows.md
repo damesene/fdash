@@ -43,6 +43,8 @@ registered in one web-core registry (`TAB_KINDS`), each declaring:
 - `keepAlive`: whether its content stays alive while the tab is inactive (viewers: yes, within the
   frame layer's limits).
 
+Code reads a tab's folder only through `folderOf(tab)` (done 2026-12-23, m6-change-amplification
+B4, enforced by `tab-folder.test.ts`), so the move to kinds changes `folderOf`, not its callers.
 Commands that only make sense for a folder say so with a when clause on `tab.kind` (ADR-0025),
 not with checks in their code. `folder` is migrated first with no change in behaviour, then
 `viewer` is added. A plugin page kind later uses a new frame slot `tab` next to `viewer` and

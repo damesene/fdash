@@ -58,7 +58,7 @@ export function renditionKey(request: RenditionRequest): string {
     provider.version,
     provider.renditionId,
     edge,
-    "webp|jpeg|png",
+    RENDITION_OUTPUT_FORMATS.join("|"),
   ]);
 }
 

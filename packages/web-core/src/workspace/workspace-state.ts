@@ -187,6 +187,25 @@ export function sameName(a: EntryNameDto, b: EntryNameDto): boolean {
   return typeof a === "string" || typeof b === "string" ? a === b : a.bytes === b.bytes;
 }
 
+/**
+ * The folder a tab shows (`null`: the roots overview). Code outside the workspace model reads a
+ * tab's folder only through this (m6-change-amplification B4, `tab-folder.test.ts`): it is the
+ * first step of tab kinds (ADR-0038), where a tab is `{ id, kind, data }` and only the `folder`
+ * kind's data holds a location. Then this asks the tab's kind, and a tab of another kind (a viewer)
+ * answers the folder it belongs to, so its callers stay as they are.
+ */
+export function folderOf(tab: Pick<TabState, "location">): TabLocation {
+  return tab.location;
+}
+
+/** The folders some tabs show, in their order; tabs showing the roots overview are left out. */
+export function tabFolders(tabs: readonly Pick<TabState, "location">[]): VfsPathDto[] {
+  return tabs.flatMap((tab) => {
+    const folder = folderOf(tab);
+    return folder === null ? [] : [folder];
+  });
+}
+
 /** Exact comparison of two locations (same root, mount chain and names). */
 export function sameLocation(a: TabLocation, b: TabLocation): boolean {
   if (a === null || b === null) return a === b;

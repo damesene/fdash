@@ -35,17 +35,6 @@ export class SinglePager extends FileRows {
     return this.main;
   }
 
-  /** Name of the row under the shown list's cursor (the listbox's active descendant). */
-  async cursor(): Promise<string> {
-    const id = await this.list.getAttribute("aria-activedescendant");
-    if (id === null) return "";
-    return (await this.page.locator(`[id="${id}"]`).getAttribute("aria-label")) ?? "";
-  }
-
-  async expectCursor(name: string): Promise<void> {
-    await expect.poll(() => this.cursor()).toBe(name);
-  }
-
   /** How far the shown list is scrolled down. */
   async listScrollTop(): Promise<number> {
     return this.list.evaluate((element: { scrollTop: number }) => element.scrollTop);

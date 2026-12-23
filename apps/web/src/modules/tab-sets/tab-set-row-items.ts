@@ -1,12 +1,12 @@
-import { type Choice, Glyph, type MenuItem } from "@fdash-app/ui-kit";
+import type { Choice, MenuItem } from "@fdash-app/ui-kit";
 import { type TabSetRow, tabSetRows } from "@fdash-app/web-core";
-import { createElement } from "react";
+import { type CommandItem, commandChoiceAction, commandItem } from "../command-items.ts";
 import type { TabSetsState } from "./tab-sets-state.ts";
 
 /** A saved set's row with the menu item drawing it. */
 interface RowItem {
   readonly row: TabSetRow;
-  readonly item: MenuItem & { readonly action: NonNullable<MenuItem["action"]> };
+  readonly item: MenuItem & { readonly action: CommandItem };
 }
 
 /**
@@ -14,24 +14,17 @@ interface RowItem {
  * the trailing button "Add <name> to tabs" `tabSet.add`, each enabled as its command says.
  */
 function rowItems(runtime: TabSetsState): readonly RowItem[] {
-  const { t, commandState } = runtime.host;
+  const { t } = runtime.host;
   return tabSetRows(runtime.sets).map((row) => {
-    const target = { targetItem: row.id };
-    const open = commandState(row.commandId, target);
-    const add = commandState(row.action.commandId, target);
+    const extra = { targetItem: row.id };
     return {
       row,
       item: {
-        id: row.id,
-        label: row.name,
-        icon: open.icon,
-        disabled: !open.enabled,
-        action: {
-          id: row.action.commandId,
+        ...commandItem(runtime.host, row.commandId, { id: row.id, label: row.name, extra }),
+        action: commandItem(runtime.host, row.action.commandId, {
           label: t(row.action.labelKey, { name: row.name }),
-          icon: add.icon,
-          disabled: !add.enabled,
-        },
+          extra,
+        }),
       },
     };
   });
@@ -44,22 +37,19 @@ export function tabSetMenuItems(runtime: TabSetsState): readonly MenuItem[] {
 
 /** The same rows as choices of the places view; `done` closes the view before either command runs. */
 export function tabSetChoices(runtime: TabSetsState, done: () => void): readonly Choice[] {
-  const runOn = (commandId: string, id: string) => {
-    done();
-    runtime.host.run(commandId, { targetItem: id });
-  };
   return rowItems(runtime).map(({ row, item }) => ({
     id: row.id,
     label: item.label,
-    onSelect: () => runOn(row.commandId, row.id),
+    onSelect: () => {
+      done();
+      runtime.host.run(row.commandId, { targetItem: row.id });
+    },
     actions: [
-      {
-        id: item.action.id,
+      commandChoiceAction(runtime.host, row.action.commandId, {
         label: item.action.label,
-        icon: createElement(Glyph, { source: item.action.icon }),
-        ...(item.action.disabled === true ? { disabled: true } : {}),
-        onSelect: () => runOn(row.action.commandId, row.id),
-      },
+        extra: { targetItem: row.id },
+        before: done,
+      }),
     ],
   }));
 }

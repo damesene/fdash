@@ -100,7 +100,13 @@ export {
 export { type JobStep, type JobStepStatus, type StepRef, stepRef } from "./job-step.ts";
 export { mountChain, pathLineage } from "./mount.ts";
 export { matchesNameFilter, nameFilter } from "./name-filter.ts";
-export { type NameProblem, type NameRules, nameProblem, safeName } from "./name-rules.ts";
+export {
+  isWindowsDeviceName,
+  type NameProblem,
+  type NameRules,
+  nameProblem,
+  safeName,
+} from "./name-rules.ts";
 export {
   type JsonValue,
   type Operation,

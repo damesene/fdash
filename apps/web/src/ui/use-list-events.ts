@@ -2,6 +2,7 @@ import type { VfsPathDto } from "@fdash-app/contracts";
 import type { FileListColumn, MenuAnchor, RowClick } from "@fdash-app/ui-kit";
 import {
   activeTab,
+  folderOf,
   inSelectionMode,
   longPressRow,
   type MenuScope,
@@ -125,7 +126,7 @@ export function useListEvents(deps: ListEventsDeps) {
         run(`view.sortBy.${column}`);
       },
       onDownloadCurrent: () => {
-        const location = activeTab(store.getState(), panel).location;
+        const location = folderOf(activeTab(store.getState(), panel));
         if (location !== null) downloadFile(location);
       },
     };

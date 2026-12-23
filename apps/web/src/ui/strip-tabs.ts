@@ -1,6 +1,6 @@
 import type { RootDto } from "@fdash-app/contracts";
 import type { MenuItem, TabStripTab } from "@fdash-app/ui-kit";
-import { type AllTabsEntry, allTabsEntries, type TabState, tabTitles } from "@fdash-app/web-core";
+import { type AllTabsEntry, allTabsEntries, folderOf, type TabState, tabTitles } from "@fdash-app/web-core";
 import type { TFunction } from "i18next";
 import { tabIcon } from "./panel-parts.tsx";
 
@@ -16,7 +16,7 @@ export function stripTabs(
   canClose: (tabId: string) => boolean,
 ): TabStripTab[] {
   const titles = tabTitles(
-    tabs.map((tab) => tab.location),
+    tabs.map((tab) => folderOf(tab)),
     roots,
     rootsLabel,
   );
@@ -30,7 +30,7 @@ export function stripTabs(
       middle: title.middle,
       locked: tab.locked,
       closable: canClose(tab.id),
-      ...tabIcon(tab.location),
+      ...tabIcon(folderOf(tab)),
     };
   });
 }

@@ -20,6 +20,9 @@ const ASPECT_TOLERANCE = 0.02;
  * The `image` rendition: JPEG, PNG and WebP to WebP at the size asked for, upright, with a
  * ThumbHash. A camera JPEG's own EXIF thumbnail is used when it is at least as large as asked
  * and has the image's shape, so most list thumbnails decode a few kilobytes instead of the photo.
+ * Nothing over `MAX_PIXELS` is decoded on either path: the photo's header is checked before its
+ * pixels, the thumbnail's before its own, so a forged size cannot make a decoder allocate gigabytes;
+ * a photo over the cap with a usable thumbnail still gets a rendition (large camera sensors).
  */
 export function renderImage(codecFor: (ctx: CallContext) => Promise<ImageCodec>): RenditionHandler {
   return async (source, ask, ctx) => {
@@ -41,15 +44,18 @@ export function renderImage(codecFor: (ctx: CallContext) => Promise<ImageCodec>)
         header,
       );
     }
-    if (header.width * header.height > MAX_PIXELS) {
-      throw pluginError("unsupported", "The image has more than 24 megapixels");
-    }
+    if (overPixelCap(header)) throw pluginError("unsupported", "The image has more than 24 megapixels");
     const input = await readAll(source, head);
     return finish(
       await codec.render(input, { maxEdge: ask.maxEdge, orientation: header.orientation, embedded: false }),
       header,
     );
   };
+}
+
+/** Whether decoding an image of this size could need more memory than allowed. */
+function overPixelCap(size: { readonly width: number; readonly height: number }): boolean {
+  return size.width * size.height > MAX_PIXELS;
 }
 
 /** EXIF orientations 5 to 8 turn the image a quarter: its upright width is its stored height. */
@@ -88,7 +94,7 @@ async function embeddedThumbnail(
       ? head.subarray(at.offset, at.offset + at.length)
       : await source.read(at.offset, at.length);
   const thumbnail = readImageHeader(bytes);
-  if (thumbnail?.format !== "jpeg") return undefined;
+  if (thumbnail?.format !== "jpeg" || overPixelCap(thumbnail)) return undefined;
   if (Math.max(thumbnail.width, thumbnail.height) < maxEdge) return undefined;
   const ratio = header.width / header.height;
   const thumbnailRatio = thumbnail.width / thumbnail.height;

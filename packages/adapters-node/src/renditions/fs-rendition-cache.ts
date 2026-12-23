@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type {
   ByteSource,
@@ -19,6 +19,7 @@ import {
   type Result,
 } from "@fdash-app/domain";
 import { SqliteDatabase } from "../persistence/sqlite/sqlite-database.ts";
+import { renameWithRetry } from "../system/rename-with-retry.ts";
 
 /**
  * Version of the index's table; another version is discarded (it is a cache). 2: the source
@@ -147,7 +148,7 @@ export class FsRenditionCache implements RenditionCache {
     try {
       await mkdir(join(this.#options.dir, hashOf(key).slice(0, 2)), { recursive: true });
       await writeFile(partial, bytes);
-      await rename(partial, file);
+      await renameWithRetry(partial, file);
     } catch (error) {
       await rm(partial, { force: true }).catch(() => undefined);
       return err(domainError("IO_ERROR", "The rendition could not be written", { reason: codeOf(error) }));

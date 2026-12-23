@@ -2,6 +2,7 @@ import {
   activeTab,
   archiveHolder,
   type EntryNameDto,
+  folderOf,
   type PanelIndex,
   type TabLocation,
 } from "../workspace/workspace-state.ts";
@@ -52,7 +53,7 @@ export function go(context: BrowseContext, location: TabLocation, cursor: EntryN
  * parent row).
  */
 export function goParent(context: BrowseContext): void {
-  const parent = parentOf(activeTab(context.workspace).location);
+  const parent = parentOf(folderOf(activeTab(context.workspace)));
   if (parent !== undefined) go(context, parent.location, parent.cursor);
 }
 

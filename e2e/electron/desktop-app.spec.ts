@@ -48,7 +48,14 @@ test("starts, lists 10,000 entries, opens a viewer through fdash: and copies a f
     await expect(app.right.row("readme.txt")).toBeVisible();
     const copied = join(DESKTOP_ROOT, "work", "target", "readme.txt");
     expect(existsSync(copied) && readFileSync(copied, "utf8")).toBe("hello from the desktop app\n");
+    // The web bundle and the core report the same build (M6-1): a packaged app never offers a reload.
+    await expect(app.reloadButton).toBeHidden();
   } finally {
     await electron.close();
   }
+  // The core's output and the main process's own entries reach the log file (docs/architecture.md "Logs").
+  const log = readFileSync(join(dataDir, "logs", "fdash.log"), "utf8");
+  expect(log).toContain('"msg":"fdash desktop starting"');
+  expect(log).toContain('"msg":"fdash desktop core started"');
+  expect(log).toContain('"msg":"The fdash core stopped"');
 });

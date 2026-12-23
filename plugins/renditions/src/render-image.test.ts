@@ -91,6 +91,27 @@ describe("the image rendition", () => {
     ]);
   });
 
+  it("never decodes an EXIF thumbnail or a photo whose header claims more than 24 megapixels", async () => {
+    const { h, seen } = harness(["renditions"]);
+    await h.hello();
+    const code = (promise: Promise<unknown>) =>
+      promise.then(
+        () => "ok",
+        (error: { code?: string }) => error.code,
+      );
+    // Both the photo and its thumbnail forged to 65535 x 65535: no decoder may see either.
+    const forged = jpeg(65535, 65535, [exif(1, jpeg(65535, 65535))]);
+    expect(await code(h.render("image", forged, { maxEdge: 128 }))).toBe("unsupported");
+    // A thumbnail just over the cap in the photo's shape is not used; the photo is decoded instead.
+    await h.render("image", jpeg(4000, 3000, [exif(1, jpeg(6000, 4500))]), { maxEdge: 128 });
+    // A real large sensor (61 MP) keeps its rendition from a thumbnail within the cap.
+    await h.render("image", jpeg(9504, 6336, [exif(1, jpeg(1620, 1080))]), { maxEdge: 256 });
+    expect(seen.map(({ input, embedded }) => ({ input, embedded }))).toEqual([
+      { input: { width: 4000, height: 3000 }, embedded: false },
+      { input: { width: 1620, height: 1080 }, embedded: true },
+    ]);
+  });
+
   it("refuses what it cannot or must not decode, as failures fdash remembers", async () => {
     const { h, seen } = harness(["renditions"]);
     await h.hello();

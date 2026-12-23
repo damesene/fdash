@@ -1,6 +1,6 @@
 import type { VfsPathDto } from "@fdash-app/contracts";
 import { activeTab, canSwipeTabs, inSelectionMode, snapToPage } from "@fdash-app/web-core";
-import { useEffect } from "react";
+import { useCallback, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { PlacesView } from "../../places-view.tsx";
 import type { LayoutProps } from "../layout-props.ts";
@@ -20,14 +20,16 @@ import { SingleWorkspace } from "./single-workspace.tsx";
  * status line (the count, or the app's message in its place, and the wide Jobs button at its end)
  * and the jobs row while something is pending, with the jobs panel rising from the top of those
  * two. Over everything below the header slides the places drawer ("Bookmarks", owner decision
- * 2026-12-22); whether it is open the shell keeps (`usePlacesDrawer`), so `places.show` can open it.
+ * 2026-12-22); whether it is open the shell keeps (`LayoutProps.surface`), so `places.show` can open it.
  */
-export function SingleLayout({ frame, header, workspace: model, bar, status, jobs }: LayoutProps) {
+export function SingleLayout({ frame, header, workspace: model, bar, status, jobs, surface }: LayoutProps) {
   const { t } = useTranslation();
   const { store, workspace, views, signals } = model;
-  const { open: placesOpen, setOpen: setPlacesOpen } = model.places;
+  const placesOpen = surface.shown === "places";
+  const { show, hide } = surface;
+  const setPlacesOpen = useCallback((open: boolean) => (open ? show("places") : hide()), [show, hide]);
   // The layout starts on the shown tab, never under a drawer left open from before a switch.
-  useEffect(() => setPlacesOpen(false), [setPlacesOpen]);
+  useEffect(() => hide(), [hide]);
   const finger = usePlacesDrawerFinger(placesOpen, setPlacesOpen);
 
   const active = workspace.activePanel;

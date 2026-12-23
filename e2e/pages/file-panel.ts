@@ -234,17 +234,6 @@ export class FilePanel extends FileRows {
     return names;
   }
 
-  /** Name of the row under the cursor (the listbox's active descendant). */
-  async cursor(): Promise<string> {
-    const id = await this.list.getAttribute("aria-activedescendant");
-    if (id === null) return "";
-    return (await this.#page.locator(`[id="${id}"]`).getAttribute("aria-label")) ?? "";
-  }
-
-  async expectCursor(name: string): Promise<void> {
-    await expect.poll(() => this.cursor()).toBe(name);
-  }
-
   /**
    * Moves the cursor to the row `name` with the keyboard only (Home, then Down until it is there),
    * in the list that has the focus; fails when the row is not in the list.

@@ -1,5 +1,5 @@
 // Stages the desktop app for electron-builder (docs/releasing.md "Desktop line"), from the repo
-// root after `pnpm build` and a production install filtered to the desktop app
+// root after `VITE_FDASH_BUILD=<root version> pnpm build` and a production install filtered to the desktop app
 // (`pnpm install --prod --frozen-lockfile --filter @fdash-app/desktop...`):
 //
 // - `<out>/core`: the runtime files of the image (`tooling/docker/stage-runtime.mjs`) plus the
@@ -18,11 +18,21 @@ if (process.argv[2] === undefined || out === resolve(".")) {
   process.exit(2);
 }
 const desktop = JSON.parse(readFileSync("apps/desktop/package.json", "utf8"));
+// The packaged core reports the root package.json version (apps/desktop main.ts `coreVersion`), so
+// the web bundle must have been built as it (`VITE_FDASH_BUILD`); the staging check fails otherwise.
+const coreVersion = JSON.parse(readFileSync("package.json", "utf8")).version;
 
 rmSync(out, { recursive: true, force: true });
 execFileSync(
   process.execPath,
-  ["tooling/docker/stage-runtime.mjs", join(out, "core"), "--with", "apps/desktop"],
+  [
+    "tooling/docker/stage-runtime.mjs",
+    join(out, "core"),
+    "--with",
+    "apps/desktop",
+    "--core-version",
+    coreVersion,
+  ],
   { stdio: "inherit" },
 );
 mkdirSync(join(out, "app"), { recursive: true });

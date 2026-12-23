@@ -5,7 +5,7 @@
  * counts as an item and adds no bytes).
  */
 import type { VfsPathDto } from "@fdash-app/contracts";
-import type { TabState } from "../workspace/workspace-state.ts";
+import { folderOf, type TabState } from "../workspace/workspace-state.ts";
 import { type EntryIcon, entryIcon } from "./file-type.ts";
 import type { Row } from "./listing-view.ts";
 import { targetRows } from "./target-rows.ts";
@@ -68,6 +68,6 @@ export function selectionInfo(
     files: items.filter((row) => row.kind === "file").length,
     folders,
     bytes: items.reduce((sum, row) => sum + (row.kind === "file" ? (row.size ?? 0) : 0), 0),
-    folder: tab.location,
+    folder: folderOf(tab),
   };
 }

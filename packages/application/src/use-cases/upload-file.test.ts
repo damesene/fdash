@@ -21,9 +21,12 @@ async function* bytes(...parts: string[]): ByteSource {
   for (const part of parts) yield encodeUtf8(part);
 }
 
-function setup(access: AccessPolicy = new FixedAccessPolicy("allow")) {
+function setup(
+  access: AccessPolicy = new FixedAccessPolicy("allow"),
+  capabilities: ConstructorParameters<typeof InMemoryVfs>[0]["capabilities"] = {},
+) {
   const clock = new FakeClock();
-  const media = new InMemoryVfs({ rootId: "media" as never, clock })
+  const media = new InMemoryVfs({ rootId: "media" as never, clock, capabilities })
     .seedFile("/up/a.txt", "old")
     .seedDir("/up/dir");
   const roots = new InMemoryRootRegistry([media]);
@@ -53,6 +56,23 @@ const names = async (vfs: InMemoryVfs) =>
     .sort();
 
 describe("UploadFile", () => {
+  it("refuses a name the root cannot store before writing anything (G45), as upload jobs do", async () => {
+    const { media, upload } = setup(new FixedAccessPolicy("allow"), {
+      nameRules: { charset: "windows", requiresUtf8: true, maxLength: 255 },
+    });
+    const refused = await upload.execute(OWNER_IDENTITY, {
+      dir: p("/media/up"),
+      name: name("COM0.txt"),
+      data: bytes("x"),
+      conflict: "fail",
+    });
+    expect(!refused.ok && refused.error).toMatchObject({
+      code: "INVALID_NAME",
+      details: { path: "/media/up/COM0.txt", problem: "reservedName", suggestedName: "_COM0.txt" },
+    });
+    expect(await names(media)).toEqual(["a.txt", "dir"]);
+  });
+
   it("writes a new file and answers its entry", async () => {
     const { media, upload } = setup();
     const entry = unwrap(

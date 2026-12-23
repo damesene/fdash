@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { MAX_HELD, RenditionStore } from "./rendition-store.ts";
 
 /** A store whose fetches the test answers; it records cancelled and released ones. */
@@ -78,5 +78,22 @@ describe("RenditionStore", () => {
     // The file changed: another token, another fetch.
     void store.load("a", "u/a2");
     expect([...pending.keys()]).toContain("u/a2");
+  });
+
+  it("reads a renewed URL once when the held one fails (an expired token), and not the same one again", async () => {
+    const { store, pending } = setup();
+    const renewals: string[] = [];
+    const loading = store.loadFresh("a", "u/old", async () => {
+      renewals.push("asked");
+      return "u/new";
+    });
+    pending.get("u/old")?.reject(new Error("403"));
+    await vi.waitFor(() => expect(pending.has("u/new")).toBe(true));
+    pending.get("u/new")?.resolve(new Blob(["x"]));
+    await expect(loading).resolves.toBe("blob:1");
+    expect(renewals).toEqual(["asked"]);
+    const same = store.loadFresh("b", "u/b", async () => "u/b");
+    pending.get("u/b")?.reject(new Error("broken"));
+    await expect(same).resolves.toBeUndefined();
   });
 });

@@ -15,6 +15,7 @@ import {
 import { describe, expect, it } from "vitest";
 import { RootResolver } from "../mounts/root-resolver.ts";
 import { PluginManager } from "../plugins/plugin-manager.ts";
+import { signRenditionToken } from "../renditions/rendition-token.ts";
 import { FakeClock } from "../testing/fake-clock.ts";
 import { FixedAccessPolicy } from "../testing/fixed-access-policy.ts";
 import { InMemoryRootRegistry } from "../testing/in-memory-root-registry.ts";
@@ -247,28 +248,27 @@ const PROBES: Record<keyof UseCases, Probe> = {
         128,
       ),
     ),
-  readRendition: async (useCases) => {
-    // The token of an allowed hints request; under deny-all a token made by hand for the same file.
-    const hints = await useCases.getFileHints.execute(OWNER_IDENTITY, [{ path: file, rendition: true }], 128);
-    const hint = hints.ok ? hints.value[0]?.rendition : undefined;
-    const token =
-      hint !== undefined && "token" in hint
-        ? hint.token
-        : new FakeUrlSigner().sign(
-            JSON.stringify({
-              v: "r1",
-              p: file.toString(),
-              u: "owner",
-              s: 1,
-              m: 0,
-              g: PLUGIN,
-              n: "1.0.0",
-              r: "text",
-              e: 128,
-            }),
-          );
-    return denied(await useCases.readRendition.execute(token));
-  },
+  // A token signed as the hints answer would sign it, without calling `getFileHints` first: the
+  // deny-all run then proves that `readRendition` itself asks the policy (M6-8).
+  readRendition: async (useCases) =>
+    denied(
+      await useCases.readRendition.execute(
+        signRenditionToken(
+          new FakeUrlSigner(),
+          {
+            p: file.toString(),
+            u: OWNER_IDENTITY.id,
+            s: 1,
+            m: new FakeClock().now(),
+            g: PLUGIN,
+            n: "1.0.0",
+            r: "text",
+            e: 128,
+          },
+          new FakeClock().now(),
+        ),
+      ),
+    ),
   readContentByCapability: async (useCases) =>
     denied(
       await useCases.readContentByCapability.execute(

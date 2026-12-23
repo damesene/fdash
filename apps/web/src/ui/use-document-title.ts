@@ -1,5 +1,5 @@
 import type { RootDto } from "@fdash-app/contracts";
-import { activeTab, type Platform, type WorkspaceState } from "@fdash-app/web-core";
+import { activeTab, folderOf, type Platform, type WorkspaceState } from "@fdash-app/web-core";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { tabTitle } from "./panel-parts.tsx";
@@ -14,6 +14,6 @@ export function useDocumentTitle(
   roots: readonly RootDto[],
 ): void {
   const { t } = useTranslation();
-  const folder = tabTitle(activeTab(workspace).location, roots, t("panel.roots"));
+  const folder = tabTitle(folderOf(activeTab(workspace)), roots, t("panel.roots"));
   useEffect(() => platform.showFolderInTitle(folder), [platform, folder]);
 }

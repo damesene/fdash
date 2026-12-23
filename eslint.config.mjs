@@ -24,6 +24,17 @@ const SYNC_MESSAGE =
 
 /** Lines of code per file (blank lines and comments not counted). */
 const MAX_LINES = { max: 300, skipBlankLines: true, skipComments: true };
+/**
+ * The app shell's hubs (m6-change-amplification B5): every shell feature passes through them, so
+ * they stay well under the general limit and are split by meaning before they fill up.
+ */
+const HUB_FILES = [
+  "apps/web/src/ui/app-shell.tsx",
+  "apps/web/src/features/shell/use-shell.ts",
+  "apps/web/src/features/shell/use-shell-context.ts",
+  "apps/web/src/ui/layouts/layout-props.ts",
+];
+const HUB_MAX_LINES = { ...MAX_LINES, max: 220 };
 
 const literalTestIds = [
   {
@@ -125,6 +136,10 @@ export default tseslint.config(
       "apps/web/src/i18n/*.ts",
     ],
     rules: { "max-lines": ["error", MAX_LINES] },
+  },
+  {
+    files: HUB_FILES,
+    rules: { "max-lines": ["error", HUB_MAX_LINES] },
   },
   {
     // Random ids come from one abstraction (decisions-log 2026-12-21): the web app's `randomUuid`

@@ -35,6 +35,12 @@ describe("the cursor when rows go away (owner decision 2026-12-21)", () => {
     expect(cursorAfterRowsChange(before, rowsOf("a", "b"), "d")).toBe("b");
   });
 
+  it("goes above when the rows below went with an earlier delete whose refresh came in the same listing", () => {
+    // desktop-jobs.spec.ts: d and e are deleted by one job, c by the next, and one listing
+    // refresh reports both; the cursor on c goes to a, above it.
+    expect(cursorAfterRowsChange(rowsOf("a", "c", "d", "e"), rowsOf("a"), "c")).toBe("a");
+  });
+
   it("goes to the parent row when every entry is gone", () => {
     expect(cursorAfterRowsChange(before, rowsOf(), "c")).toBe("..");
   });

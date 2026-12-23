@@ -122,6 +122,7 @@ async function setup(
     resolver: new RootResolver({ registry: new InMemoryRootRegistry([vfs]), clock, idleGraceMs: 1_000 }),
     renditionCache: cache,
     urlSigner: new FakeUrlSigner(),
+    clock,
   };
   const renditions = new RenditionRenderer({
     pluginHosts,
@@ -429,5 +430,23 @@ describe("ReadRendition", () => {
     expect(changed.ok ? "" : changed.error.code).toBe("NOT_FOUND");
     const forged = await read.execute(new FakeUrlSigner("other").sign("{}"));
     expect(forged.ok ? "" : forged.error.code).toBe("PERMISSION_DENIED");
+  });
+
+  it("expires a token within a day, keeps its URL for a step and tells the browser how long to keep it", async () => {
+    const { hints, read, clock } = await setup();
+    clock.set(Date.UTC(2026, 0, 1, 7));
+    const token = await tokenFor(hints, "/media/a.png");
+    clock.set(Date.UTC(2026, 0, 1, 11, 59));
+    // The same step (06:00 to 12:00): the same token, so the browser's copy is used again.
+    expect(await tokenFor(hints, "/media/a.png")).toBe(token);
+    const fresh = unwrap(await read.execute(token));
+    await bytesOf(fresh.bytes);
+    // Valid until 06:00 the next day: 18 h 1 min from 11:59.
+    expect(fresh.maxAgeSeconds).toBe((18 * 60 + 1) * 60);
+    clock.set(Date.UTC(2026, 0, 1, 12));
+    expect(await tokenFor(hints, "/media/a.png")).not.toBe(token);
+    clock.set(Date.UTC(2026, 0, 2, 6));
+    const expired = await read.execute(token);
+    expect(expired.ok ? "" : expired.error.code).toBe("PERMISSION_DENIED");
   });
 });

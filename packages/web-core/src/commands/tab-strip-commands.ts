@@ -3,7 +3,14 @@
  * the single layout they walk the one strip holding both panels' tabs.
  */
 import { stripNeighbour, stripTabIds } from "../workspace/single-layout.ts";
-import { activeTab, canCloseTab, canOpenTab, findTab, type TabState } from "../workspace/workspace-state.ts";
+import {
+  activeTab,
+  canCloseTab,
+  canOpenTab,
+  findTab,
+  folderOf,
+  type TabState,
+} from "../workspace/workspace-state.ts";
 import type { BrowseCommand, BrowseContext } from "./browse-context.ts";
 import { variant } from "./command-look.ts";
 import { lastTabReplacement } from "./tab-place.ts";
@@ -32,7 +39,7 @@ export const TAB_STRIP_COMMANDS: readonly BrowseCommand[] = [
         type: "openTab",
         panel: workspace.activePanel,
         id: newTabId(),
-        location: tab.location,
+        location: folderOf(tab),
         defaults: tabDefaults,
       });
     },

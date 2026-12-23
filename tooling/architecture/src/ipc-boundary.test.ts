@@ -7,14 +7,28 @@ import { repoPath } from "./repo-path.ts";
 /**
  * Inter-process links go through the `MessageTransport` port (ADR-0014): only the transport
  * adapter may use Node's IPC channel directly, so a worker or plugin host in another language, or
- * over stdio, needs nothing but a new adapter. Tests and their fixtures are exempt (they probe the
- * channel itself).
+ * over stdio, needs nothing but a new adapter. The desktop app's links (C-135) use Electron's IPC
+ * (`ipcMain`, `ipcRenderer`, `parentPort`, `utilityProcess`, `MessageChannelMain`) only in the
+ * files that set up its channels and hand them to `ChannelPort`. Tests and their fixtures are
+ * exempt (they probe the channel itself).
  */
 
 const repo = fileURLToPath(new URL("../../../", import.meta.url));
 const ALLOWED = new Set(["packages/adapters-node/src/process/parent-transport.ts"]);
 const DIRECT_IPC =
   /process\.(?:send\b|connected\b|disconnect\b|on\(\s*["'](?:message|disconnect)["']|once\(\s*["'](?:message|disconnect)["'])/;
+/** The desktop app's files that open its process links, each with what it does. */
+const ELECTRON_ALLOWED = new Set([
+  // The main process: starts the core utility process and passes it the windows' ports.
+  "apps/desktop/src/main/core-process.ts",
+  // The main process: a window asks for its channel; the window buttons' colours.
+  "apps/desktop/src/main/main.ts",
+  // The preload: the page's end of its channel and the four calls of the bridge.
+  "apps/desktop/src/preload/preload.cts",
+  // The core utility process: its end of the main process link.
+  "apps/desktop/src/core/host-link.ts",
+]);
+const ELECTRON_IPC = /\b(?:ipcMain|ipcRenderer|parentPort|utilityProcess|MessageChannelMain)\b/;
 
 function sourceFiles(dir: string): string[] {
   const absolute = join(repo, dir);
@@ -22,19 +36,30 @@ function sourceFiles(dir: string): string[] {
     if (name === "node_modules" || name === "dist" || name === "test-fixtures") return [];
     const path = join(absolute, name);
     if (statSync(path).isDirectory()) return sourceFiles(join(dir, name));
-    return /\.(ts|tsx|mjs|js)$/.test(name) && !/\.test\.tsx?$/.test(name) ? [repoPath(repo, path)] : [];
+    return /\.(ts|tsx|cts|mjs|js)$/.test(name) && !/\.test\.tsx?$/.test(name) ? [repoPath(repo, path)] : [];
   });
 }
 
-function directIpcUsers(dirs: readonly string[]): string[] {
+function directIpcUsers(dirs: readonly string[], pattern = DIRECT_IPC, allowed = ALLOWED): string[] {
   return dirs
     .flatMap(sourceFiles)
-    .filter((file) => !ALLOWED.has(file) && DIRECT_IPC.test(readFileSync(join(repo, file), "utf8")));
+    .filter((file) => !allowed.has(file) && pattern.test(readFileSync(join(repo, file), "utf8")));
 }
 
 describe("IPC boundary", () => {
   it("uses Node's IPC channel only in the transport adapter", () => {
     expect(directIpcUsers(["apps", "packages", "plugins"])).toEqual([]);
+  });
+
+  it("uses Electron's IPC only where the desktop app opens its channels", () => {
+    expect(directIpcUsers(["apps", "packages", "plugins"], ELECTRON_IPC, ELECTRON_ALLOWED)).toEqual([]);
+  });
+
+  it("detects an Electron IPC violation", () => {
+    expect(ELECTRON_IPC.test('ipcMain.on("x", handle)')).toBe(true);
+    expect(ELECTRON_IPC.test("process.parentPort.on('message', handle)")).toBe(true);
+    expect(ELECTRON_IPC.test("const core = utilityProcess")).toBe(true);
+    expect(ELECTRON_IPC.test("window.postMessage(message, origin)")).toBe(false);
   });
 
   it("detects a violation", () => {

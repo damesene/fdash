@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { mkdir, readdir, rename, rm } from "node:fs/promises";
+import { mkdir, readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import type {
   AppliedPluginChange,
@@ -24,6 +24,7 @@ import {
 } from "@fdash-app/domain";
 import { z } from "zod";
 import { readJsonFile, writeJsonFileAtomic } from "../../storage/atomic-json-file.ts";
+import { renameWithRetry } from "../../system/rename-with-retry.ts";
 import {
   isDirectory,
   isFile,
@@ -159,7 +160,7 @@ export class FsPluginPackageManager implements PluginPackageManager {
       const target = join(this.#pendingDir, pluginId);
       await rm(target, { recursive: true, force: true });
       await mkdir(target, { recursive: true });
-      await rename(join(folder, ...record.data.root), join(target, "package"));
+      await renameWithRetry(join(folder, ...record.data.root), join(target, "package"));
       await rm(folder, { recursive: true, force: true });
     } catch (error) {
       return err(ioError("The package could not be staged", error));

@@ -4,7 +4,7 @@
  * marked; choosing one activates it.
  */
 import type { RootDto } from "@fdash-app/contracts";
-import type { TabState } from "../workspace/workspace-state.ts";
+import { folderOf, type TabState } from "../workspace/workspace-state.ts";
 import { tabTitles } from "./tab-titles.ts";
 
 export interface AllTabsEntry {
@@ -25,14 +25,14 @@ export function allTabsEntries(
   rootsLabel: string,
 ): readonly AllTabsEntry[] {
   const titles = tabTitles(
-    tabs.map((tab) => tab.location),
+    tabs.map((tab) => folderOf(tab)),
     roots,
     rootsLabel,
   );
   return tabs.map((tab, index) => ({
     id: tab.id,
     title: titles[index]?.title ?? "",
-    icon: tab.locked ? "locked" : tab.location === null ? "roots" : "folder",
+    icon: tab.locked ? "locked" : folderOf(tab) === null ? "roots" : "folder",
     active: tab.id === activeTabId,
     locked: tab.locked,
   }));

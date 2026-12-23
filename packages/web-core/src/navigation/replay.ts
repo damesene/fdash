@@ -6,6 +6,7 @@ import { parentOf } from "../commands/navigation.ts";
 import {
   activeTab,
   findTab,
+  folderOf,
   type PanelIndex,
   panelOf,
   sameLocation,
@@ -29,9 +30,9 @@ export function folderChanges(
   const changes: FolderNavigation[] = [];
   for (const panel of after.panels) {
     for (const tab of panel.tabs) {
-      const previous = findTab(before, tab.id);
-      if (previous !== undefined && !sameLocation(previous.location, tab.location)) {
-        changes.push({ loadId, tabId: tab.id, from: previous.location, to: tab.location });
+      const previousTab = findTab(before, tab.id);
+      if (previousTab !== undefined && !sameLocation(folderOf(previousTab), folderOf(tab))) {
+        changes.push({ loadId, tabId: tab.id, from: folderOf(previousTab), to: folderOf(tab) });
       }
     }
   }
@@ -68,7 +69,7 @@ function moveTab(
   leaving: TabLocation,
   newTabId: () => string,
 ): readonly WorkspaceAction[] {
-  if (sameLocation(tab.location, target)) return [];
+  if (sameLocation(folderOf(tab), target)) return [];
   const cursor = cursorFor(leaving, target);
   if (tab.locked) {
     const defaults = { sort: tab.sort, viewMode: tab.viewMode, showHidden: tab.showHidden };

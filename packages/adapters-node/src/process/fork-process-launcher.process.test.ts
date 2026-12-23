@@ -99,6 +99,7 @@ describe("ForkProcessLauncher (probe)", () => {
     "SYSTEMDRIVE",
     "SYSTEMROOT",
     "TEMP",
+    "TMP",
     "USERDOMAIN",
     "USERNAME",
     "USERPROFILE",
@@ -122,6 +123,7 @@ describe("ForkProcessLauncher (probe)", () => {
     }
   });
 
+  // Windows has no process groups; there libuv ties the children of a Node process to its life.
   it("kills the whole process group, including grandchildren", async () => {
     const child = spawn("echo-child.mjs");
     await nextMessage(child, "ready");

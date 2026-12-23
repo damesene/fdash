@@ -1,5 +1,5 @@
 import { formatPathText } from "@fdash-app/contracts";
-import { activeTab, cursorAfterRowsChange, type PanelIndex, type Row } from "@fdash-app/web-core";
+import { activeTab, cursorAfterRowsChange, folderOf, type PanelIndex, type Row } from "@fdash-app/web-core";
 import { useEffect, useRef } from "react";
 import type { WorkspaceStore } from "../workspace/workspace-store.ts";
 import type { NarrowingOf, PanelView } from "./use-panel-view.ts";
@@ -34,8 +34,9 @@ export function useCursorKeepsPlace(
     ] as const satisfies readonly (readonly [PanelIndex, readonly Row[] | null])[]) {
       if (rows === null) continue;
       const tab = activeTab(store.getState(), panel);
-      if (tab.location === null) continue;
-      const source = JSON.stringify([formatPathText(tab.location), narrowingOf(tab)?.serverFilter ?? null]);
+      const folder = folderOf(tab);
+      if (folder === null) continue;
+      const source = JSON.stringify([formatPathText(folder), narrowingOf(tab)?.serverFilter ?? null]);
       const before = shown.current[panel];
       shown.current[panel] = { tabId: tab.id, source, rows };
       if (before === null || before.tabId !== tab.id || before.source !== source) continue;

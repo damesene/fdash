@@ -1,10 +1,15 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, protocol } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, protocol, session, shell } from "electron";
 import { createAppWindow } from "./app-window.ts";
 import { CoreProcess } from "./core-process.ts";
+import { DesktopLog, errorFields } from "./logging/desktop-log.ts";
+import { failureDetail } from "./logging/failure-report.ts";
+import { RotatingLogFile } from "./logging/rotating-log-file.ts";
+import { installPermissionPolicy } from "./permissions.ts";
 import { schemeFetch } from "./scheme-client.ts";
+import { TITLE_BAR_COLORS } from "./title-bar-colors.ts";
 import { isAppFrame, windowControlsColors } from "./window-controls.ts";
 
 /**
@@ -37,6 +42,24 @@ app.setPath(
   process.argv.find((argument) => argument.startsWith(DATA_DIR_ARGUMENT))?.slice(DATA_DIR_ARGUMENT.length) ??
     join(app.getPath("appData"), "fdash"),
 );
+// Logs in `<userData>/logs` on every OS (also macOS, whose default is ~/Library/Logs): a test's or
+// a portable data folder keeps its own. One file holds the main process's entries and the core's
+// output, in the server's JSON shape; it rotates at 5 MiB, keeping 3 older files.
+app.setAppLogsPath(join(app.getPath("userData"), "logs"));
+const logFile = new RotatingLogFile({
+  dir: app.getPath("logs"),
+  name: "fdash",
+  maxBytes: 5 * 1024 * 1024,
+  keep: 3,
+});
+const log = new DesktopLog({ sink: logFile });
+process.on("uncaughtException", (error) => {
+  log.error("Uncaught exception in the main process", errorFields(error));
+  fail(`The desktop app failed: ${error.message}`);
+});
+process.on("unhandledRejection", (reason) =>
+  log.error("Unhandled rejection in the main process", errorFields(reason)),
+);
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();
@@ -48,17 +71,30 @@ if (!app.requestSingleInstanceLock()) {
     window.focus();
   });
   // Not a top-level await on `whenReady`: `ready` fires only after the entry module finished (spike).
-  app.whenReady().then(start, (error: unknown) => fail(String(error)));
+  log.info("fdash desktop starting", {
+    version: DESKTOP_VERSION,
+    electron: process.versions.electron,
+    platform: process.platform,
+    arch: process.arch,
+    packaged: app.isPackaged,
+  });
+  app.whenReady().then(start, (error: unknown) => {
+    log.error("The desktop app cannot start", errorFields(error));
+    fail(String(error));
+  });
 }
 
 async function start(): Promise<void> {
   Menu.setApplicationMenu(null);
+  installPermissionPolicy(app, session.defaultSession);
   const core = new CoreProcess({
     entry: join(appDir, "apps", "desktop", "dist", "core", "core-main.js"),
     appDir,
     // Not the user data folder itself: Chromium keeps its `Cache` there, fdash its `cache`.
     stateDir: join(app.getPath("userData"), "core"),
     version: await coreVersion(),
+    log,
+    echo: !app.isPackaged,
     onFailed: fail,
   });
   core.start();
@@ -81,17 +117,17 @@ async function start(): Promise<void> {
   createAppWindow({
     preload: fileURLToPath(new URL("../preload/preload.cjs", import.meta.url)),
     desktopVersion: DESKTOP_VERSION,
-    // The header's colours of theme.css (`--fd-tabs-bg`, `--fd-fg`) until the page sends its own.
-    controls: dark
-      ? { color: "#181b20", symbolColor: "#e1e5ea" }
-      : { color: "#d9dee5", symbolColor: "#1c2128" },
+    controls: TITLE_BAR_COLORS[dark ? "dark" : "light"],
   });
   let quitting = false;
   app.on("before-quit", (event) => {
     if (quitting) return;
     event.preventDefault();
     quitting = true;
-    void core.stop().finally(() => app.quit());
+    void core
+      .stop()
+      .then(() => logFile.flush())
+      .finally(() => app.quit());
   });
   app.on("window-all-closed", () => app.quit());
 }
@@ -104,7 +140,36 @@ async function coreVersion(): Promise<string> {
   return typeof manifest.version === "string" ? manifest.version : "dev";
 }
 
+let failing = false;
+
+/**
+ * Tells the user that the app cannot run, with the core's latest errors and the log file's path,
+ * and offers to open the log folder; then quits. The log is flushed first so the file is complete.
+ */
 function fail(message: string): void {
-  dialog.showErrorBox("fdash cannot start", message);
-  app.exit(1);
+  if (failing) return;
+  failing = true;
+  log.error("fdash cannot start", { reason: message });
+  const detail = failureDetail({ message, logFile: logFile.path, errorLines: log.coreErrors() });
+  void logFile
+    .flush()
+    .then(async () => {
+      // A message box needs the app to be ready; before that only the plain error box works.
+      if (!app.isReady()) {
+        dialog.showErrorBox("fdash cannot start", `${message}\n\n${detail}`);
+        return;
+      }
+      const { response } = await dialog.showMessageBox({
+        type: "error",
+        title: "fdash cannot start",
+        message,
+        detail,
+        buttons: ["Open log folder", "Quit"],
+        defaultId: 0,
+        cancelId: 1,
+        noLink: true,
+      });
+      if (response === 0) await shell.openPath(logFile.dir);
+    })
+    .finally(() => app.exit(1));
 }

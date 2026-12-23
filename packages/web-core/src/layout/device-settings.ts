@@ -5,6 +5,7 @@
  * stored value is read back.
  */
 import type { MouseSelection, MouseSettings, RightButton } from "../listing/pointer-policy.ts";
+import { fieldsOf, type SettingField } from "../settings/setting-field.ts";
 import type { TouchDropSetting } from "../targets/drop-outcome.ts";
 import type { InputOverride, LayoutOverride } from "./layout-policy.ts";
 import { SPLIT_DEFAULT } from "./split.ts";
@@ -60,6 +61,49 @@ export const DEFAULT_DEVICE_SETTINGS: DeviceSettings = {
   modules: {},
 };
 
+const device = fieldsOf<DeviceSettings>();
+
+/** Settings of this device (brief 11.3), in the dialog's order after the modules' own. */
+export const DEVICE_SETTING_FIELDS: readonly SettingField<DeviceSettings>[] = [
+  device.choice("layout", "settings.layout", [
+    { value: "auto", textKey: "settings.layoutAuto" },
+    { value: "single", textKey: "settings.layoutSingle" },
+    { value: "dual", textKey: "settings.layoutDual" },
+  ]),
+  device.choice("input", "settings.input", [
+    { value: "auto", textKey: "settings.inputAuto" },
+    { value: "touch", textKey: "settings.inputTouch" },
+    { value: "mouse", textKey: "settings.inputMouse" },
+  ]),
+  device.choice("density", "settings.density", [
+    { value: "compact", textKey: "settings.densityCompact" },
+    { value: "comfortable", textKey: "settings.densityComfortable" },
+  ]),
+  device.choice("mouseSelection", "settings.mouseSelection", [
+    { value: "totalCommander", textKey: "settings.mouseTotalCommander" },
+    { value: "standard", textKey: "settings.mouseStandard" },
+  ]),
+  // Total Commander mode only: shown but disabled in Standard, so the dialog does not shift.
+  device.choice(
+    "rightButton",
+    "settings.rightButton",
+    [
+      { value: "marks", textKey: "settings.rightButtonMarks" },
+      { value: "menu", textKey: "settings.rightButtonMenu" },
+    ],
+    (values) => values.mouseSelection !== "totalCommander",
+  ),
+  device.choice("newTabStart", "settings.newTabStart", [
+    { value: "currentFolder", textKey: "settings.newTabCurrent" },
+    { value: "homeRoot", textKey: "settings.newTabHome" },
+  ]),
+  device.choice("touchDrop", "settings.touchDrop", [
+    { value: "ask", textKey: "settings.touchDropAsk" },
+    { value: "copy", textKey: "settings.touchDropCopy" },
+    { value: "move", textKey: "settings.touchDropMove" },
+  ]),
+];
+
 /**
  * Version of the stored form; a change adds a migration in {@link decodeDeviceSettings}.
  * 1: layout, input, newTabStart. 2: adds density (version 1 reads as compact). 3: adds
@@ -85,13 +129,6 @@ export function encodeDeviceSettings(settings: DeviceSettings): StoredDeviceSett
   return { schemaVersion: DEVICE_SETTINGS_SCHEMA_VERSION, ...settings };
 }
 
-const LAYOUTS: readonly LayoutOverride[] = ["auto", "single", "dual"];
-const INPUTS: readonly InputOverride[] = ["auto", "touch", "mouse"];
-const STARTS: readonly NewTabStart[] = ["currentFolder", "homeRoot"];
-const DENSITIES: readonly DensitySetting[] = ["compact", "comfortable"];
-const MOUSE_SELECTIONS: readonly MouseSelection[] = ["totalCommander", "standard"];
-const RIGHT_BUTTONS: readonly RightButton[] = ["marks", "menu"];
-const TOUCH_DROPS: readonly TouchDropSetting[] = ["ask", "copy", "move"];
 const TRANSFER_MODES: readonly ("copy" | "move")[] = ["copy", "move"];
 /** Versions read: older ones get the defaults for the fields they did not have yet. */
 const READABLE_VERSIONS: readonly unknown[] = [1, 2, 3, 4, 5, 6, DEVICE_SETTINGS_SCHEMA_VERSION];
@@ -108,15 +145,27 @@ export function decodeDeviceSettings(stored: unknown): DeviceSettings {
   // touch drop, versions 1 to 4 no right button, versions 1 to 6 no module settings: their other
   // fields read as before and the missing ones are the defaults.
   if (!READABLE_VERSIONS.includes(record.schemaVersion)) return DEFAULT_DEVICE_SETTINGS;
+  // A choice the settings dialog offers reads by the same options (`DEVICE_SETTING_FIELDS`).
+  const choices = Object.fromEntries(
+    DEVICE_SETTING_FIELDS.flatMap((field) =>
+      field.kind === "choice"
+        ? [
+            [
+              field.key,
+              pick(
+                field.options.map((option) => option.value),
+                record[field.key],
+                DEFAULT_DEVICE_SETTINGS[field.key] as string,
+              ),
+            ],
+          ]
+        : [],
+    ),
+  );
   return {
-    layout: pick(LAYOUTS, record.layout, DEFAULT_DEVICE_SETTINGS.layout),
-    input: pick(INPUTS, record.input, DEFAULT_DEVICE_SETTINGS.input),
-    newTabStart: pick(STARTS, record.newTabStart, DEFAULT_DEVICE_SETTINGS.newTabStart),
-    density: pick(DENSITIES, record.density, DEFAULT_DEVICE_SETTINGS.density),
-    mouseSelection: pick(MOUSE_SELECTIONS, record.mouseSelection, DEFAULT_DEVICE_SETTINGS.mouseSelection),
-    rightButton: pick(RIGHT_BUTTONS, record.rightButton, DEFAULT_DEVICE_SETTINGS.rightButton),
+    ...DEFAULT_DEVICE_SETTINGS,
+    ...choices,
     split: percent(record.split, DEFAULT_DEVICE_SETTINGS.split),
-    touchDrop: pick(TOUCH_DROPS, record.touchDrop, DEFAULT_DEVICE_SETTINGS.touchDrop),
     lastTouchDrop: pick(TRANSFER_MODES, record.lastTouchDrop, DEFAULT_DEVICE_SETTINGS.lastTouchDrop),
     modules: moduleValues(record.modules),
   };

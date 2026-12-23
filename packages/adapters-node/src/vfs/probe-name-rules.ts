@@ -1,4 +1,4 @@
-import { writeFile } from "node:fs/promises";
+import { unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { NameRules } from "@fdash-app/domain";
 
@@ -25,11 +25,17 @@ export async function probeNameRules(dir: string): Promise<ProbedNameRules> {
   return result;
 }
 
+/**
+ * Whether the file system takes a file at `path`; the file is removed again at once, by the same
+ * bytes, so a name that is not UTF-8 never reaches the caller's recursive removal of `dir` (which
+ * lists names as text and could leave such a file, and so the folder, behind).
+ */
 async function creates(path: string | Buffer): Promise<boolean> {
   try {
     await writeFile(path, "");
-    return true;
   } catch {
     return false;
   }
+  await unlink(path).catch(() => undefined);
+  return true;
 }

@@ -12,6 +12,16 @@ const WEB_MANIFEST_FILE = "manifest.webmanifest";
 /** Workspace packages export their TypeScript sources under this condition. */
 const SOURCE_CONDITION = "@fdash-app/source";
 const WORKSPACE_PACKAGES = /^@fdash-app\//;
+/**
+ * The build id file: `{"build": "<VITE_FDASH_BUILD or dev>"}`, the id this bundle reports to the
+ * server. Release staging compares it with the core's version (tooling/release `check-stage`), so a
+ * desktop app or an image never ships a bundle that offers a reload on every start (M6-1).
+ */
+const BUILD_ID_FILE = "build.json";
+/** The licences of every bundled dependency (Vite's `build.license`, sorted, so deterministic). */
+const LICENSE_FILE = "THIRD-PARTY-LICENSES.md";
+/** Build outputs the service worker does not precache: the page itself and files nobody fetches offline. */
+const NOT_PRECACHED = new Set(["index.html", BUILD_ID_FILE, LICENSE_FILE]);
 
 /**
  * Runs the manifest's generator (`src/infrastructure/web-manifest.ts`) on the sources, so it
@@ -93,7 +103,7 @@ function serviceWorker(manifest: () => Promise<GeneratedWebManifest>): Plugin {
     },
     writeBundle(_options, bundle) {
       files = Object.keys(bundle)
-        .filter((name) => !name.endsWith(".map") && name !== "index.html")
+        .filter((name) => !name.endsWith(".map") && !NOT_PRECACHED.has(name))
         .map((name) => `/${name}`)
         .sort();
     },
@@ -124,6 +134,22 @@ function serviceWorker(manifest: () => Promise<GeneratedWebManifest>): Plugin {
   };
 }
 
+/** Writes `build.json` with the build id the bundle was made with (`BUILD_ID_FILE`). */
+function buildId(): Plugin {
+  let id = "dev";
+  return {
+    name: "fdash-build-id",
+    apply: "build",
+    configResolved(config) {
+      const value: unknown = config.env.VITE_FDASH_BUILD;
+      if (typeof value === "string" && value !== "") id = value;
+    },
+    generateBundle() {
+      this.emitFile({ type: "asset", fileName: BUILD_ID_FILE, source: `${JSON.stringify({ build: id })}\n` });
+    },
+  };
+}
+
 /**
  * The dev server's Content-Security-Policy, in development only: the production policy
  * (`apps/server/src/transport/http/security-headers.ts`, `APP_CSP`) relaxed by what Vite's dev
@@ -149,12 +175,12 @@ const DEV_CSP = [
 const manifest = webManifest();
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), manifest, serviceWorker(manifest.manifest)],
+  plugins: [react(), tailwindcss(), manifest, serviceWorker(manifest.manifest), buildId()],
   resolve: { conditions: ["@fdash-app/source"] },
   server: {
     host: "127.0.0.1",
     headers: { "content-security-policy": DEV_CSP },
     proxy: { "/api": { target: "http://127.0.0.1:8080", ws: true } },
   },
-  build: { outDir: "dist", sourcemap: true },
+  build: { outDir: "dist", sourcemap: true, license: { fileName: LICENSE_FILE } },
 });

@@ -14,6 +14,7 @@ import {
   type VfsPath,
 } from "@fdash-app/domain";
 import type { PluginView } from "../plugins.ts";
+import type { Clock } from "../ports/clock.ts";
 import type { RenditionCache } from "../ports/rendition-cache.ts";
 import type { UrlSigner } from "../ports/url-signer.ts";
 import type { VfsProvider } from "../ports/vfs-provider.ts";
@@ -34,7 +35,7 @@ import {
 import { signRenditionToken } from "../renditions/rendition-token.ts";
 import { type ReadDeps, readableProvider } from "./read-access.ts";
 
-/** The most items one request asks about. */
+/** The most items one request asks about (the contract's `MAX_FILE_HINTS`; a core-api test keeps them equal). */
 export const MAX_FILE_HINTS = 200;
 /** Probe answers kept; the oldest go first. */
 const PROBE_CACHE_SIZE = 20_000;
@@ -80,6 +81,8 @@ export interface FileHintDeps extends ReadDeps {
   readonly plugins: { list(): Promise<Result<readonly PluginView[], DomainError>> };
   readonly renditionCache: RenditionCache;
   readonly urlSigner: UrlSigner;
+  /** Tokens expire a day after they are made at the latest. */
+  readonly clock: Clock;
   /** Makes the smallest rendition for an item asking `facts`. */
   readonly renditions: Pick<RenditionRenderer, "render">;
 }
@@ -88,8 +91,10 @@ export interface FileHintDeps extends ReadDeps {
  * Hints for the rows a list shows (ADR-0034): the content probe for files whose extension is
  * missing or ambiguous (at most the first 8 KiB, rules of the enabled plugins' file types,
  * evaluated by the core; answers cached by file identity and plugin set), and per file the
- * rendition's state at the size bucket for `edge`, its token and its cached placeholder. Never
- * runs plugin code and never makes a rendition: reading a token does. Each path is read-checked;
+ * rendition's state at the size bucket for `edge`, its token and its cached placeholder. Plugin
+ * code runs only for the one item that asks `facts` (at most one per request): its smallest
+ * rendition is made when no placeholder is cached. Every other rendition is made when its token is
+ * read. Each path is read-checked;
  * a path the caller may not read fails the request, a file that is gone only its item.
  */
 export class GetFileHints {
@@ -154,16 +159,20 @@ export class GetFileHints {
           const source = { path: item.path, name: file.name, size: file.size ?? 0, mtimeMs: file.mtimeMs };
           const edges = [bucket, ...RENDITION_BUCKETS.filter((edge) => edge !== bucket)];
           const keys = edges.map((edge) => ({ edge, key: renditionKey({ source, provider: chosen, edge }) }));
-          const token = signRenditionToken(this.#deps.urlSigner, {
-            p: item.path.toString(),
-            u: identity.id,
-            s: source.size,
-            m: source.mtimeMs,
-            g: chosen.pluginId,
-            n: chosen.version,
-            r: chosen.renditionId,
-            e: bucket,
-          });
+          const token = signRenditionToken(
+            this.#deps.urlSigner,
+            {
+              p: item.path.toString(),
+              u: identity.id,
+              s: source.size,
+              m: source.mtimeMs,
+              g: chosen.pluginId,
+              n: chosen.version,
+              r: chosen.renditionId,
+              e: bucket,
+            },
+            this.#deps.clock.now(),
+          );
           hint.rendition = { state: "available", token, edge: bucket };
           const smallestEdge = RENDITION_BUCKETS[0];
           const smallest =

@@ -9,6 +9,7 @@ import {
   VfsPath,
 } from "@fdash-app/domain";
 import type { PluginView } from "../plugins.ts";
+import type { Clock } from "../ports/clock.ts";
 import type { RenditionCache, RenditionInfo } from "../ports/rendition-cache.ts";
 import type { UrlSigner } from "../ports/url-signer.ts";
 import type { ByteSource } from "../ports/vfs-provider.ts";
@@ -20,10 +21,12 @@ import {
 import { readRenditionToken } from "../renditions/rendition-token.ts";
 import { type ReadDeps, readableProvider } from "./read-access.ts";
 
-/** A rendition to send: what it is and its bytes. */
+/** A rendition to send: what it is, its bytes and how long a browser may keep it. */
 export interface RenditionContent {
   readonly info: RenditionInfo;
   readonly bytes: ByteSource;
+  /** Seconds until the token expires: the browser keeps the image under its URL that long. */
+  readonly maxAgeSeconds: number;
 }
 
 export interface ReadRenditionDeps extends ReadDeps {
@@ -31,12 +34,14 @@ export interface ReadRenditionDeps extends ReadDeps {
   readonly renditionCache: RenditionCache;
   readonly renditions: RenditionRenderer;
   readonly urlSigner: UrlSigner;
+  readonly clock: Clock;
 }
 
 /**
  * The rendition a hint's token names (ADR-0034): read as the token's user (access checked again),
- * only while the file has the size and modification time the token was made for and the plugin is
- * still enabled in the same version; from the cache, or made now by the plugin (one at a time per
+ * only while the token has not expired (at most a day, `PERMISSION_DENIED` after), the file has
+ * the size and modification time the token was made for and the plugin is still enabled in the
+ * same version; from the cache, or made now by the plugin (one at a time per
  * plugin, dropped when `wanted()` turns false before its turn). A remembered failure answers
  * `UNSUPPORTED` without asking the plugin again.
  */
@@ -51,10 +56,12 @@ export class ReadRendition {
     token: string,
     wanted: () => boolean = () => true,
   ): Promise<Result<RenditionContent, DomainError>> {
-    const payload = readRenditionToken(this.#deps.urlSigner, token);
+    const now = this.#deps.clock.now();
+    const payload = readRenditionToken(this.#deps.urlSigner, token, now);
     const gone = err(domainError("NOT_FOUND", "This rendition link is not valid (any more)"));
     if (payload === undefined)
-      return err(domainError("PERMISSION_DENIED", "This rendition link is not valid"));
+      return err(domainError("PERMISSION_DENIED", "This rendition link is not valid (any more)"));
+    const maxAgeSeconds = Math.max(0, Math.floor((payload.x - now) / 1000));
     const path = VfsPath.parseText(payload.p);
     if (!path.ok) return gone;
     const identity: UserIdentity = { id: payload.u as UserId, displayName: payload.u };
@@ -95,12 +102,12 @@ export class ReadRendition {
     }
     if (known?.kind === "ready") {
       const cached = await this.#deps.renditionCache.read(key);
-      if (cached.ok) return cached;
+      if (cached.ok) return ok({ ...cached.value, maxAgeSeconds });
     }
     const made = await this.#deps.renditions.render(identity, request, provider.value, wanted);
     if (!made.ok) return made;
     const { info, bytes } = made.value;
-    return ok({ info, bytes: once(bytes) });
+    return ok({ info, bytes: once(bytes), maxAgeSeconds });
   }
 }
 

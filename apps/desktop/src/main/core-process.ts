@@ -6,6 +6,9 @@ import {
 } from "@fdash-app/contracts";
 import { MessageChannelMain, type UtilityProcess, utilityProcess, type WebContents } from "electron";
 import { type ChannelPort, electronChannel } from "../shared/channel-port.ts";
+import type { DesktopLog } from "./logging/desktop-log.ts";
+import { exitCodeText } from "./logging/failure-report.ts";
+import { LineSplitter } from "./logging/line-splitter.ts";
 
 export interface CoreProcessOptions {
   /** The built core entry (`apps/desktop/dist/core/core-main.js`). */
@@ -16,6 +19,10 @@ export interface CoreProcessOptions {
   readonly stateDir: string;
   /** The core's build version (About, `/health`). */
   readonly version: string;
+  /** Receives the core's stdout and stderr, its exits and restarts. */
+  readonly log: DesktopLog;
+  /** Also copies the core's output to this process's stdout and stderr (development). */
+  readonly echo: boolean;
   /** The core could not start; `message` is meant for the user. */
   readonly onFailed: (message: string) => void;
 }
@@ -27,6 +34,8 @@ const CRASH_WINDOW_MS = 60_000;
 const MAX_QUICK_CRASHES = 3;
 /** How long a scheme request waits for the core to start (a first start runs migrations). */
 const READY_TIMEOUT_MS = 60_000;
+/** After an exit, how long its last output may take to arrive before the exit is handled. */
+const OUTPUT_DRAIN_MS = 1_000;
 
 /**
  * The core in its own Electron utility process (ADR-0006), never in the main process: a crash or
@@ -55,13 +64,46 @@ export class CoreProcess {
       ["--app-dir", appDir, "--state-dir", stateDir, "--version", version],
       {
         serviceName: "fdash core",
-        stdio: "inherit",
+        // Piped into the log file (a packaged app on Windows has no console to inherit).
+        stdio: "pipe",
       },
     );
     this.#child = child;
     this.#ready = false;
+    this.#options.log.coreStarted();
+    const drained = Promise.all([
+      this.#pipe(child.stdout, "stdout", process.stdout),
+      this.#pipe(child.stderr, "stderr", process.stderr),
+    ]);
     child.on("message", (data: unknown) => this.#status(parseStatus(data)));
-    child.on("exit", (code) => this.#exited(child, code));
+    child.on("exit", (code) => {
+      // Its last stderr lines (an uncaught exception) may arrive after the exit event.
+      const timeout = new Promise((resolve) => setTimeout(resolve, OUTPUT_DRAIN_MS));
+      void Promise.race([drained, timeout]).then(() => this.#exited(child, code));
+    });
+  }
+
+  /** Splits one output stream of the core into lines for the log; resolves when it ends. */
+  #pipe(
+    stream: NodeJS.ReadableStream | null,
+    name: "stdout" | "stderr",
+    echo: NodeJS.WritableStream,
+  ): Promise<void> {
+    if (stream === null) return Promise.resolve();
+    const lines = new LineSplitter((line) => this.#options.log.coreLine(name, line));
+    stream.setEncoding("utf8");
+    stream.on("data", (chunk: string) => {
+      lines.push(chunk);
+      if (this.#options.echo) echo.write(chunk);
+    });
+    return new Promise((resolve) => {
+      const done = () => {
+        lines.end();
+        resolve();
+      };
+      stream.once("end", done);
+      stream.once("close", done);
+    });
   }
 
   /** Hands `contents` a channel now and after every restart; forgotten when it is destroyed. */
@@ -93,8 +135,9 @@ export class CoreProcess {
     if (child === undefined) return Promise.resolve();
     return new Promise((resolve) => {
       const timer = setTimeout(() => child.kill(), 10_000);
-      child.once("exit", () => {
+      child.once("exit", (code) => {
         clearTimeout(timer);
+        this.#options.log.info("The fdash core stopped", { exitCode: exitCodeText(code) });
         resolve();
       });
       this.#control(child, { type: "shutdown" });
@@ -129,6 +172,7 @@ export class CoreProcess {
       this.#settleWaiters(true);
       for (const contents of this.#windows) this.#sendChannel(contents);
     } else if (status?.type === "failed") {
+      this.#options.log.error("The fdash core cannot start", { reason: status.message });
       this.#stopping = true;
       this.#settleWaiters(false);
       this.#options.onFailed(status.message);
@@ -139,7 +183,15 @@ export class CoreProcess {
     if (this.#child !== child) return;
     this.#child = undefined;
     this.#ready = false;
+    const { log } = this.#options;
+    // Asked to stop (`stop` logs it) or failed to start (already logged).
     if (this.#stopping) return;
+    if (code === RESTART_EXIT_CODE) log.info("The fdash core asked for a restart");
+    else
+      log.error("The fdash core exited unexpectedly", {
+        exitCode: exitCodeText(code),
+        lastErrors: log.coreErrors(),
+      });
     if (code !== RESTART_EXIT_CODE) {
       const now = Date.now();
       this.#crashes = [...this.#crashes.filter((at) => now - at < CRASH_WINDOW_MS), now];
@@ -147,7 +199,7 @@ export class CoreProcess {
         this.#stopping = true;
         this.#settleWaiters(false);
         this.#options.onFailed(
-          `The fdash core stopped ${MAX_QUICK_CRASHES + 1} times within a minute (exit code ${code}).`,
+          `The fdash core stopped ${MAX_QUICK_CRASHES + 1} times within a minute (exit code ${exitCodeText(code)}).`,
         );
         return;
       }

@@ -30,10 +30,11 @@ export function renderWithApp(
   return { rerender, queryClient };
 }
 
-/** Runs a hook inside the app's providers. */
+/** Runs a hook inside the app's providers; `queryClient` is their query cache. */
 export function renderHookWithApp<Result>(
   hook: () => Result,
   client: Partial<CoreClient> = {},
-): RenderHookResult<Result, unknown> {
-  return renderHook(hook, { wrapper: providers(client).wrapper });
+): RenderHookResult<Result, unknown> & { readonly queryClient: QueryClient } {
+  const { queryClient, wrapper } = providers(client);
+  return { ...renderHook(hook, { wrapper }), queryClient };
 }
