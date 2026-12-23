@@ -11,6 +11,13 @@ and the approved plan in [`docs/brief.md`](docs/brief.md). Released images are p
 Docker Hub (`damson/fdash`) and GHCR (`ghcr.io/damesene/fdash`) for amd64 and arm64; until the
 first release (v0.9.0), build the image from this repository (below).
 
+A **desktop app** (Electron, release line `desktop-v*`, first `desktop-v0.1.0`) runs the same core
+on your own computer without Docker, a port or a proxy: unsigned preview builds for Linux
+(AppImage, deb), macOS (dmg) and Windows (experimental). It keeps its data in the OS's application
+data folder and starts with your home folder as its root; add roots in `core/fdash.yaml` there
+(the configuration file described below). See [`docs/releasing.md`](docs/releasing.md)
+"Desktop line".
+
 ## Security model: read this first
 
 fdash has **no authentication of its own**: no login, no passwords, no sessions. Anyone who can
@@ -247,6 +254,8 @@ entrypoint gives them to `PUID:PGID`.
 ## Development
 
 - `pnpm install`, then `pnpm check` (types, lint, architecture rules, tests) and `pnpm dev`.
+- Desktop app: `pnpm build`, then `pnpm --filter @fdash-app/desktop start` (Electron from
+  `apps/desktop`); `xvfb-run -a pnpm test:e2e:desktop` runs its end-to-end test.
 - [`AGENTS.md`](AGENTS.md): rules for contributors and coding agents.
 - [`docs/architecture.md`](docs/architecture.md): current architecture.
 - [`docs/adr/`](docs/adr/): architecture decision records.

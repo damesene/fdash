@@ -122,3 +122,32 @@ configuration for AppImage and deb, NSIS and dmg, unsigned, `artifactName` for t
 names); the forked entry points, plugins and their dependencies must stay outside the asar archive
 (`asarUnpack` or no asar), because the permission model grants real paths. macOS builds need a
 macOS runner. Auto-update is not part of `desktop-v0.1.0`.
+
+## Implementation (desktop-v0.1.0, 2026-12-23)
+
+Built as recommended above; details in docs/architecture.md "Desktop app". Status stays Accepted.
+
+- Electron 46.0.0-beta.7, still the newest 46.x on npm on 2026-12-23.
+- The core runs in a `utilityProcess` with the server's composition (`startCore`, extracted from
+  `apps/server/src/main.ts` into `apps/server/src/composition/`), without Fastify; workers and
+  plugin hosts are forked from it by the unchanged `ForkProcessLauncher`.
+- Transport: a `MessagePort` per window carrying JSON text (route calls by name to `core-api`, and
+  the WebSocket event protocol), and a privileged `fdash:` scheme for everything that is a URL,
+  served by a new fetch transport (`apps/server/src/transport/fetch`) that shares the content and
+  stream code with the Fastify routes. Bodies cross the scheme in byte frames of 256 KiB with a
+  credit window of 4, so a file is never held in memory.
+- These links (main process, core process and windows) are Electron message ports behind a small
+  `ChannelPort` interface, not `MessageTransport` (ADR-0014): they are not a parent and its forked
+  child but ports Electron hands between processes, and the binary data is framed on them. Listed
+  under "To confirm afterwards" in STATUS.md.
+- The window buttons follow the theme through `Platform.followTheme` and `setTitleBarOverlay`;
+  About shows the desktop and the core version.
+- The roots come from the server's configuration file in the app's data folder; the first start
+  writes one with the home folder as root `home`.
+- Packaged with electron-builder: app.asar holds only a bootstrap, the app and core are real files
+  in `resources/core`. Linux AppImage and deb were built and tested locally; the workflow builds
+  macOS (dmg) and Windows (NSIS, experimental), which were not run here.
+- Verified on Linux (X11 under Xvfb, `--no-sandbox`): the end-to-end test (start, a 10,000-entry
+  listing, a viewer page served through `fdash:`, a copy job in a worker forked from the core
+  process) with the repository's build and with the packaged app. Not verified: Windows, macOS,
+  Wayland, the Chromium sandbox, a real window manager.
