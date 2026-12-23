@@ -101,7 +101,8 @@ function spawn(): ManagedProcess {
   const child = launcher.spawn({
     entry: fixture,
     permissions: {
-      fsRead: [join(fixture, "../..")],
+      // The repository: the transport reads the framing from `@fdash-app/contracts` and its zod.
+      fsRead: [join(fixture, "../../../..")],
       fsWrite: [],
       allowNetwork: false,
       allowChildProcess: false,

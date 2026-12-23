@@ -8,7 +8,13 @@ export type { FileWatcher, Unsubscribe } from "./file-watcher.ts";
 export type { HttpClient, HttpRequest, HttpResponse } from "./http-client.ts";
 export type { IdGenerator } from "./id-generator.ts";
 export type { IdentityProvider, RequestMeta } from "./identity-provider.ts";
-export type { JobListFilter, JobLogEntry, JobRepository } from "./job-repository.ts";
+export type {
+  JobListFilter,
+  JobLogEntry,
+  JobRepository,
+  StepRefPage,
+  StepRefPageRequest,
+} from "./job-repository.ts";
 export type { JobScheduler, LiveJob } from "./job-scheduler.ts";
 export type { LogFields, Logger } from "./logger.ts";
 export type {
@@ -76,6 +82,7 @@ export type {
   WriteOptions,
 } from "./vfs-provider.ts";
 export type {
+  CompletedStepSource,
   DownloadLaunch,
   PlanPlugin,
   PlanPluginsLaunch,

@@ -140,20 +140,30 @@ class OutputScope {
       const made = await this.#ensureFolder(parent);
       if (!made.ok) return made;
     }
-    const name = path.name;
-    if (name === undefined) return err(outside(path));
+    if (path.name === undefined) return err(outside(path));
+    // A file name the target cannot store is asked about before its bytes come (G45).
+    const named = await state.names.decide(path, path);
+    if (!named.ok) return named;
+    const target = named.value.action === "write" ? named.value.to : undefined;
+    const name = target?.name;
+    if (target === undefined || name === undefined) {
+      const { seq } = state.startStep(ref, path);
+      state.finishStep(seq, this.#index, ref, "skipped", { target: path });
+      state.progress.addItems(1);
+      return ok(undefined);
+    }
     const source = {
-      path,
+      path: target,
       name,
       kind: "file" as const,
       mtimeMs: mtimeMs ?? state.input.clock.now(),
       isHidden: false,
     };
-    const decision = await state.conflicts.decide(source, path);
+    const decision = await state.conflicts.decide(source, target);
     if (!decision.ok) return decision;
     if (decision.value.action === "skip") {
       const { seq } = state.startStep(ref, path);
-      state.finishStep(seq, this.#index, ref, "skipped", { target: path });
+      state.finishStep(seq, this.#index, ref, "skipped", { target });
       state.progress.addItems(1);
       return ok(undefined);
     }
@@ -232,6 +242,9 @@ class OutputScope {
     }
     if (!existing.ok) {
       if (existing.error.code !== "NOT_FOUND") return existing;
+      // A folder the target cannot store fails before anything is written into it (G45).
+      const named = this.#state.names.check(folder);
+      if (!named.ok) return named;
       const provider = this.#state.provider(folder);
       if (!provider.ok) return provider;
       const made = await provider.value.mkdir(folder);

@@ -1,18 +1,17 @@
 import type { Readable, Writable } from "node:stream";
 import type { IncomingBinaryStream, MessageTransport, OutgoingBinaryStream } from "@fdash-app/application";
+import {
+  encodeFrameHeader,
+  FRAME_ABORT,
+  FRAME_END,
+  FrameDecoder,
+  MAX_BUFFERED_BYTES,
+  MAX_FRAME_PAYLOAD,
+  nextStreamId,
+} from "@fdash-app/contracts";
 
-/**
- * Binary frames on a dedicated pipe: `[u32 streamId][u32 length][length raw bytes]`, big endian.
- * `length` 0 ends a stream, {@link ABORT} fails it. Payload bytes are written as they are: the only
- * overhead is 8 bytes per frame.
- */
-const HEADER = 8;
-const ABORT = 0xffff_ffff;
-/** Larger writes are split so one stream cannot hold the pipe for long. */
-const MAX_FRAME = 1 << 20;
-/** Incoming bytes buffered across all streams before the pipe is paused. */
-const MAX_BUFFERED = 8 << 20;
-const EMPTY = Buffer.alloc(0);
+/** How long the incoming bytes of a peer that went away may take to end (see `#peerGone`). */
+const DRAIN_TIMEOUT_MS = 5_000;
 
 /** How the JSON side of a link is reached (fork IPC here; stdio lines in another adapter). */
 export interface JsonChannel {
@@ -25,7 +24,8 @@ export interface JsonChannel {
 
 /**
  * {@link MessageTransport} over a JSON channel plus one outgoing and one incoming byte pipe. Used
- * by both sides of a forked process (ADR-0014).
+ * by both sides of a forked process (ADR-0014). The bytes on the pipes are the frames of
+ * `@fdash-app/contracts` `ipc/framing.ts` (G16), which also holds the rules a peer follows.
  */
 export class StreamTransport implements MessageTransport {
   readonly #json: JsonChannel;
@@ -34,24 +34,39 @@ export class StreamTransport implements MessageTransport {
   readonly #incoming = new Map<number, IncomingQueue>();
   readonly #streamListeners: ((stream: IncomingBinaryStream) => void)[] = [];
   readonly #disconnectListeners: (() => void)[] = [];
+  readonly #decoder: FrameDecoder;
   #nextId = 1;
-  #header: Buffer = EMPTY;
-  #frame: { readonly queue: IncomingQueue; remaining: number } | undefined;
   #buffered = 0;
   #disconnected = false;
+  /** The peer's JSON side is gone; its bytes may still be on the way in (see {@link #peerGone}). */
+  #closing = false;
+  #inputEnded = false;
 
   constructor(json: JsonChannel, out: Writable, input: Readable) {
     this.#json = json;
     this.#out = out;
     this.#in = input;
-    json.onDisconnect(() => this.#disconnect());
+    this.#decoder = new FrameDecoder({
+      data: (id, bytes) => this.#data(id, bytes),
+      end: (id) => this.#finish(id),
+      abort: (id) => this.#finish(id, new Error("Stream aborted by sender")),
+      // Bytes that are not frames: the peer is broken, so the link ends.
+      invalid: () => this.close(),
+    });
+    json.onDisconnect(() => this.#peerGone());
     out.on("error", () => this.#disconnect());
     input.on("error", () => this.#disconnect());
     input.on("data", (chunk: Buffer) => this.#receive(chunk));
+    const ended = (): void => {
+      this.#inputEnded = true;
+      if (this.#closing) this.#disconnect();
+    };
+    input.on("end", ended);
+    input.on("close", ended);
   }
 
   send(message: unknown): boolean {
-    return !this.#disconnected && this.#json.send(message);
+    return !this.#disconnected && !this.#closing && this.#json.send(message);
   }
 
   onMessage(listener: (message: unknown) => void): void {
@@ -74,16 +89,13 @@ export class StreamTransport implements MessageTransport {
 
   openStream(): OutgoingBinaryStream {
     const id = this.#nextId;
-    this.#nextId = id === ABORT - 1 ? 1 : id + 1;
+    this.#nextId = nextStreamId(id);
     let done = false;
     const writeFrame = (length: number, payload?: Uint8Array): Promise<void> => {
       if (this.#disconnected) {
         return Promise.reject(new Error("Transport disconnected"));
       }
-      const header = Buffer.allocUnsafe(HEADER);
-      header.writeUInt32BE(id, 0);
-      header.writeUInt32BE(length, 4);
-      const headerFlushed = this.#out.write(header);
+      const headerFlushed = this.#out.write(encodeFrameHeader(id, length));
       const flushed = payload === undefined ? headerFlushed : this.#out.write(payload);
       return flushed ? Promise.resolve() : this.#drained();
     };
@@ -91,20 +103,20 @@ export class StreamTransport implements MessageTransport {
       id,
       write: async (chunk) => {
         if (done) throw new Error("Stream already ended");
-        for (let offset = 0; offset < chunk.length; offset += MAX_FRAME) {
-          const part = chunk.subarray(offset, Math.min(chunk.length, offset + MAX_FRAME));
+        for (let offset = 0; offset < chunk.length; offset += MAX_FRAME_PAYLOAD) {
+          const part = chunk.subarray(offset, Math.min(chunk.length, offset + MAX_FRAME_PAYLOAD));
           await writeFrame(part.length, part);
         }
       },
       end: async () => {
         if (done) return;
         done = true;
-        await writeFrame(0);
+        await writeFrame(FRAME_END);
       },
       abort: () => {
         if (done) return;
         done = true;
-        writeFrame(ABORT).catch(() => undefined);
+        writeFrame(FRAME_ABORT).catch(() => undefined);
       },
     };
   }
@@ -134,53 +146,29 @@ export class StreamTransport implements MessageTransport {
     });
   }
 
-  /**
-   * Parses frames without copying payload: bytes of the current frame are handed to its stream as
-   * slices of the pipe's own chunks, as they arrive. Only a header split across chunks is copied.
-   */
+  /** Frames are parsed without copying payload ({@link FrameDecoder}). */
   #receive(chunk: Buffer): void {
-    let offset = 0;
-    while (offset < chunk.length) {
-      if (this.#frame === undefined) {
-        const needed = HEADER - this.#header.length;
-        const part = chunk.subarray(offset, offset + needed);
-        offset += part.length;
-        this.#header =
-          this.#header.length === 0 && part.length === HEADER ? part : Buffer.concat([this.#header, part]);
-        if (this.#header.length < HEADER) {
-          return;
-        }
-        const id = this.#header.readUInt32BE(0);
-        const length = this.#header.readUInt32BE(4);
-        this.#header = EMPTY;
-        if (length === 0 || length === ABORT) {
-          this.#queue(id).finish(length === ABORT ? new Error("Stream aborted by sender") : undefined);
-          this.#incoming.delete(id);
-          continue;
-        }
-        this.#frame = { queue: this.#queue(id), remaining: length };
-        continue;
-      }
-      const frame = this.#frame;
-      const take = Math.min(frame.remaining, chunk.length - offset);
-      if (!frame.queue.cancelled) {
-        this.#buffered += take;
-        frame.queue.push(chunk.subarray(offset, offset + take));
-      }
-      offset += take;
-      frame.remaining -= take;
-      if (frame.remaining === 0) {
-        this.#frame = undefined;
-      }
-    }
-    if (this.#buffered > MAX_BUFFERED) {
+    this.#decoder.push(chunk);
+    if (this.#buffered > MAX_BUFFERED_BYTES) {
       this.#in.pause();
     }
   }
 
+  #data(id: number, bytes: Uint8Array): void {
+    const queue = this.#queue(id);
+    if (queue.cancelled) return;
+    this.#buffered += bytes.length;
+    queue.push(bytes);
+  }
+
+  #finish(id: number, error?: Error): void {
+    this.#queue(id).finish(error);
+    this.#incoming.delete(id);
+  }
+
   #consumed(bytes: number): void {
     this.#buffered -= bytes;
-    if (this.#buffered <= MAX_BUFFERED / 2 && this.#in.isPaused()) {
+    if (this.#buffered <= MAX_BUFFERED_BYTES / 2 && this.#in.isPaused()) {
       this.#in.resume();
     }
   }
@@ -195,6 +183,24 @@ export class StreamTransport implements MessageTransport {
       }
     }
     return queue;
+  }
+
+  /**
+   * The JSON channel closed (the peer exited or closed the link). JSON and bytes travel on
+   * independent pipes, so frames the peer wrote before it went may still be unread: the link ends
+   * only when the incoming byte pipe has ended too, and every stream that completed on it before
+   * still completes. Nothing is sent any more. A pipe that does not end (a stream nobody reads holds
+   * it paused) ends the link after {@link DRAIN_TIMEOUT_MS}.
+   */
+  #peerGone(): void {
+    if (this.#disconnected || this.#closing) return;
+    if (this.#inputEnded) {
+      this.#disconnect();
+      return;
+    }
+    this.#closing = true;
+    this.#out.end();
+    setTimeout(() => this.#disconnect(), DRAIN_TIMEOUT_MS).unref();
   }
 
   #disconnect(): void {
@@ -219,7 +225,7 @@ export class StreamTransport implements MessageTransport {
 class IncomingQueue implements IncomingBinaryStream {
   readonly id: number;
   cancelled = false;
-  readonly #chunks: Buffer[] = [];
+  readonly #chunks: Uint8Array[] = [];
   readonly #consumed: (bytes: number) => void;
   #end: { error?: Error } | undefined;
   #wake: (() => void) | undefined;
@@ -229,7 +235,7 @@ class IncomingQueue implements IncomingBinaryStream {
     this.#consumed = consumed;
   }
 
-  push(chunk: Buffer): void {
+  push(chunk: Uint8Array): void {
     this.#chunks.push(chunk);
     this.#signal();
   }

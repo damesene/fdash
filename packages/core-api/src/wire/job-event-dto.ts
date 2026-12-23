@@ -18,7 +18,7 @@ import {
   type StepRef,
 } from "@fdash-app/domain";
 import type { z } from "zod";
-import { fromPathDto, toPathDto } from "./path-dto.ts";
+import { fromPathDto, fromSegmentDto, toPathDto, toSegmentDto } from "./path-dto.ts";
 
 type ProgressDto = z.infer<typeof JobProgressSchema>;
 type QuestionDto = z.infer<typeof JobQuestionSchema>;
@@ -49,6 +49,14 @@ export function progressFromDto(dto: ProgressDto): Result<JobProgress, DomainErr
 export function questionToDto(question: JobQuestion): QuestionDto {
   if (question.kind === "choice")
     return { ...question, choices: question.choices.map((choice) => ({ ...choice })) };
+  if (question.kind === "invalidName") {
+    return {
+      ...question,
+      source: toPathDto(question.source),
+      target: toPathDto(question.target),
+      suggestedName: toSegmentDto(question.suggestedName),
+    };
+  }
   return { ...question, source: toPathDto(question.source), target: toPathDto(question.target) };
 }
 
@@ -67,6 +75,18 @@ export function questionFromDto(dto: QuestionDto): Result<JobQuestion, DomainErr
   if (!source.ok) return source;
   const target = fromPathDto(dto.target);
   if (!target.ok) return target;
+  if (dto.kind === "invalidName") {
+    const suggestedName = fromSegmentDto(dto.suggestedName);
+    if (!suggestedName.ok) return suggestedName;
+    return ok({
+      questionId: dto.questionId,
+      kind: dto.kind,
+      source: source.value,
+      target: target.value,
+      problem: dto.problem,
+      suggestedName: suggestedName.value,
+    });
+  }
   return ok({
     questionId: dto.questionId,
     kind: dto.kind,

@@ -41,7 +41,7 @@ async function transferItem(
   index: number,
   mode: Mode,
   from: VfsPath,
-  to: VfsPath,
+  requested: VfsPath,
   relative: readonly EntryName[],
 ): Promise<Result<Moved, DomainError>> {
   const cancelled = state.checkCancelled();
@@ -51,6 +51,15 @@ async function transferItem(
     state.progress.addItems(1);
     return ok("all");
   }
+  const named = await state.names.decide(from, requested);
+  if (!named.ok) return named;
+  if (named.value.action === "skip") {
+    // The user skipped a name the target cannot store (G45); the scan did not count it.
+    const { seq } = state.startStep(ref, from);
+    state.finishStep(seq, index, ref, "skipped", { source: from, target: requested });
+    return ok("partly");
+  }
+  const to = named.value.to;
   const entry = await state.stat(from);
   if (!entry.ok) return entry;
   if (mode === "move" && (await state.input.roots.sameDevice(from, to))) {

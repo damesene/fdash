@@ -4,6 +4,7 @@ import type {
   Clock,
   ConflictAnswer,
   ConflictQuestion,
+  InvalidNameQuestion,
   RootRegistry,
   VfsProvider,
 } from "@fdash-app/application";
@@ -27,8 +28,13 @@ export interface ExecutionReporter {
   /** A step begins; `partial` is the temporary file it writes, deleted if the worker is killed. */
   stepStarted(ref: StepRef, current: VfsPath | undefined, partial: VfsPath | undefined): void;
   stepDone(step: JobStep): void;
-  /** Asks the user; resolves `undefined` when the job is cancelled while it waits. */
-  ask(question: Omit<ConflictQuestion, "questionId">): Promise<ConflictAnswer | undefined>;
+  /**
+   * Asks the user about a conflict or a name the target cannot store (both answered with a
+   * resolution); resolves `undefined` when the job is cancelled while it waits.
+   */
+  ask(
+    question: Omit<ConflictQuestion, "questionId"> | Omit<InvalidNameQuestion, "questionId">,
+  ): Promise<ConflictAnswer | undefined>;
   warn(message: string, fields?: Readonly<Record<string, unknown>>): void;
 }
 
