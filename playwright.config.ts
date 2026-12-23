@@ -28,9 +28,18 @@ export default defineConfig({
   },
   projects: [
     // Specs named `desktop-*` drive the dual layout with mouse and keys, `mobile-*` the single
-    // layout with real touch input; the others (smoke tests) run on both.
-    { name: "desktop-chromium", use: { ...devices["Desktop Chrome"] }, testIgnore: /mobile-.*\.spec\.ts/ },
-    { name: "android-chromium", use: { ...devices["Pixel 7"] }, testIgnore: /desktop-.*\.spec\.ts/ },
+    // layout with real touch input; the others (smoke tests) run on both. `e2e/electron` drives the
+    // desktop app (`playwright.electron.config.ts`).
+    {
+      name: "desktop-chromium",
+      use: { ...devices["Desktop Chrome"] },
+      testIgnore: [/mobile-.*\.spec\.ts/, /electron\//],
+    },
+    {
+      name: "android-chromium",
+      use: { ...devices["Pixel 7"] },
+      testIgnore: [/desktop-.*\.spec\.ts/, /electron\//],
+    },
   ],
   webServer: {
     // The server runs from source; its workers and plugin processes run the built entries

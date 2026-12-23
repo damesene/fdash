@@ -128,6 +128,28 @@ clean `docker stop` (exit code 0 within 5 s). `deploy/verify.sh` checks the READ
 example end to end (README "Verifying the example"); it needs network access for the Caddy and
 Authelia images and is run by hand, not in CI.
 
+## Desktop app
+
+`pnpm test:e2e:desktop` (`playwright.electron.config.ts`, specs in `e2e/electron/`) drives the
+Electron app with Playwright: it starts the repository's build (`pnpm build` first) or the packaged
+executable in `FDASH_DESKTOP_EXECUTABLE`, with a fresh data folder under `.test-tmp/e2e-desktop`
+(`--fdash-data-dir`) whose `fdash.yaml` names a 10,000-file root and a work root
+(`e2e/fixtures/desktop-app.ts`). The test lists the large folder, opens the text viewer (its page
+must come from `fdash://`), and copies a file as a job. It needs a display: `xvfb-run -a` on a
+server. It is not part of `pnpm check` or CI yet (Electron and Xvfb on the runners are not set
+up); run it locally after changing apps/desktop, the fetch transport or the desktop adapters.
+Electron runs with `--no-sandbox` because the machine's Chromium sandbox helper is not installed.
+
+`xvfb-run -a node tooling/startup/measure-desktop.mjs [runs]` measures the desktop app as the
+Electron spike did: medians of spawn to the first window, to the roots list and to the first rows
+of the 10,000-entry folder, and PSS and RSS of all its processes (Linux); results in
+docs/progress/m6-performance.md "Desktop".
+
+The desktop app's core side has ordinary tests: both ends of the `fdash:` scheme and the window
+server over Node message ports (node suite) and the core process under plain Node
+(`core-main.process.test.ts`, with `apps/desktop/test-fixtures/node-core.mjs` standing in for
+Electron's `parentPort`).
+
 ## Page objects
 
 | Page object                                              | File                                   | Covers                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |

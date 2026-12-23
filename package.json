@@ -32,6 +32,7 @@
     "release:check-tag": "node tooling/release/src/cli.ts check-tag",
     "release:notes": "node tooling/release/src/cli.ts notes",
     "test:e2e": "playwright test",
+    "test:e2e:desktop": "playwright test --config playwright.electron.config.ts",
     "measure:startup": "node tooling/startup/measure-startup.mjs",
     "measure:plugin-memory": "node tooling/startup/measure-plugin-host-memory.mjs"
   },
