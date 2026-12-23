@@ -5,8 +5,9 @@ import { FILE_MENU_COMMAND_IDS, type MenuState, menuCommandIds } from "../comman
 import { pluginCommandId } from "../commands/plugin-command-id.ts";
 import { entryRows, nameCollator, rootRows, viewEntries, withParentRow } from "../listing/listing-view.ts";
 import { ENABLED_MODULES } from "../modules/registry.ts";
+import { fakeBrowseContext } from "../testing/index.ts";
 import { workspaceReducer } from "../workspace/workspace.ts";
-import { createWorkspace, DEFAULT_TAB_DEFAULTS, type WorkspaceState } from "../workspace/workspace-state.ts";
+import { createWorkspace, type WorkspaceState } from "../workspace/workspace-state.ts";
 import {
   type PluginCall,
   type PluginCommandContext,
@@ -47,26 +48,20 @@ function setup(invoke = true) {
   };
   const calls: PluginCall[] = [];
   const context = (): PluginCommandContext => ({
-    workspace,
-    dispatch,
-    newTabId: () => "t",
-    tabDefaults: DEFAULT_TAB_DEFAULTS,
-    rowsOf: (panel) => {
-      const location = workspace.panels[panel].tabs[0]?.location ?? null;
-      if (location === null) return rootRows([]);
-      const view = viewEntries(entryRows(["a.txt", "b.txt", "c.zip"].map(entry)), {
-        sort: { key: "name", dir: "asc" },
-        showHidden: false,
-        collator: nameCollator("en"),
-      });
-      return withParentRow(view, location);
-    },
-    pageSize: 10,
-    mountFile: async () => false,
-    downloadFile: () => undefined,
-    refresh: async () => true,
-    editPath: () => undefined,
-    showInfo: () => undefined,
+    ...fakeBrowseContext({
+      workspace,
+      dispatch,
+      rowsOf: (panel) => {
+        const location = workspace.panels[panel].tabs[0]?.location ?? null;
+        if (location === null) return rootRows([]);
+        const view = viewEntries(entryRows(["a.txt", "b.txt", "c.zip"].map(entry)), {
+          sort: { key: "name", dir: "asc" },
+          showHidden: false,
+          collator: nameCollator("en"),
+        });
+        return withParentRow(view, location);
+      },
+    }),
     isWritable: () => true,
     requestAction: () => undefined,
     ...(invoke ? { invokePluginCommand: (call: PluginCall) => void calls.push(call) } : {}),

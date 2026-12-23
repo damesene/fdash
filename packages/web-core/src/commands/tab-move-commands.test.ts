@@ -1,6 +1,7 @@
 import { MAX_TABS_PER_PANEL } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
 import { buildKeymap, DEFAULT_DESKTOP_KEYMAP } from "../keymap/keymap.ts";
+import { fakeBrowseContext } from "../testing/index.ts";
 import { workspaceReducer } from "../workspace/workspace.ts";
 import {
   createWorkspace,
@@ -31,21 +32,16 @@ function setup(layout: "dual" | "single" = "dual") {
   let next = 0;
   const notes: TabMoveNote[] = [];
   const context = (): TabMenuContext => ({
-    layout,
-    workspace,
-    dispatch: (action: WorkspaceAction) => {
-      workspace = workspaceReducer(workspace, action);
-    },
-    newTabId: () => `n${++next}`,
-    tabDefaults: defaults,
-    rowsOf: () => [],
-    pageSize: 10,
-    mountFile: async () => false,
-    downloadFile: () => undefined,
-    refresh: async () => true,
-    editPath: () => undefined,
-    showInfo: () => undefined,
-    noteTabMove: (note) => void notes.push(note),
+    ...fakeBrowseContext({
+      layout,
+      workspace,
+      dispatch: (action: WorkspaceAction) => {
+        workspace = workspaceReducer(workspace, action);
+      },
+      newTabId: () => `n${++next}`,
+      tabDefaults: defaults,
+      noteTabMove: (note) => void notes.push(note),
+    }),
     setHome: () => undefined,
     homeFolder: null,
     copyPath: () => undefined,

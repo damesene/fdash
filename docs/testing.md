@@ -59,6 +59,15 @@ restores timers and storage and fails a file that leaves rendered elements in th
 new package adds its folder to the right suite. End-to-end tests are independent of each other, so
 CI shards them per test (`--shard`); locally they run with one worker because they share a server.
 
+## Test fakes
+
+In-memory fakes and fixtures of web-core live in its `testing` entry (`@fdash-app/web-core/testing`,
+`packages/web-core/src/testing/`), which web-core's own tests, its feature modules' tests and
+apps/web tests import. A test builds a `BrowseContext` (or a wider command context) only with
+`fakeBrowseContext(overrides)` and names just the fields it works with, so a new field of the
+context gets its default in one place; `tooling/architecture/src/browse-context-fixtures.test.ts`
+fails on a context built by hand in a test.
+
 ## Plugin contract tests
 
 The plugin SDK's contract (brief 8.11, 8.12, 14.1 item 9; m5-plan item 20) is proven by these
